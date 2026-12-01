@@ -10,9 +10,10 @@ type Transfers = {
   forgotten: (url: string) => boolean
 }
 
-/** `job` landed as `landed`: read, it is done; failed, it is asked again (`failures.ts`) while its
- *  tries last and someone waits on it — at once, queued behind the transfer that just ended, or
- *  after the wait its server asked —, else it fails. A streamer closed meanwhile records nothing. */
+/** `job` landed as `landed`: read, it is done; failed, it is asked again (`failures.ts`) while
+ *  someone waits on it — after its long wait for a cause that may pass, whatever its tries; at once,
+ *  queued behind the transfer that just ended, or after the wait its server asked, while its tries
+ *  last for one that would fail again —, else it fails. A streamer closed meanwhile records nothing. */
 function settle(context: StreamContext, job: Job, landed: Landed, own: Transfers) {
   const { failures, abort, emit, queue } = context,
     { url } = job

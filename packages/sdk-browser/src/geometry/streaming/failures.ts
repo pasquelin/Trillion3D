@@ -1,45 +1,62 @@
 /**
  * WHEN A READ THAT FAILED IS ASKED AGAIN — the one policy of the page streamer's reads by key, and
- * of the baked texture levels (`materials/texture/heldLevels.ts`). A read that fails, whatever the
- * cause (the network, a timeout, a rate limit, a server error, a missing file), is asked again at
- * once, by the next turn of the loop, with no wait in between, as many times as its owner's
- * `retries` allow (`streamingRetryCount`: a negative count tries without end; none given,
- * `DEFAULT_STREAMING_RETRY_COUNT`); a wait only where its server asked one
- * (`Retry-After`, capped: `retryAfterOf`). One that failed past its tries is given up: its key is
- * refused at once, no request ever sent for it, and the object it belongs to (`objectOf`) is
- * invalid: every key of that object is refused too, the ones waiting included, none asked again for
- * as long as the registry lives. While a wait the server asked runs, its key is held back
- * (`blocked`): the streamer's job waits, its askers still waiting on it, and is queued again once
- * its wait ends (`ended`); a level is refused until then, asked again by the next frame that wants
- * it. A failure is said (`onStalled`) once: when its key is given up — a first failure asked again
- * may pass, and is no news yet —, or, for a key tried without end, at its first failure in a row;
- * again only after the key passed: the session tells its host (`streamFailed`).
+ * of the baked texture levels (`materials/texture/heldLevels.ts`). A read whose cause may pass —
+ * the network, a timeout, a rate limit, a server error, once `checked`'s quick tries are spent
+ * (`transientError`) — is never given up: its key waits (`waiting`) a long spread wait, 30 s, then
+ * 60 s, at most 2 min (`ladder`), never under the wait its server asked (`Retry-After`,
+ * `retryAfterOf`), woken early once the platform says the network may be back (`onLinkBack`:
+ * `online`, the page shown again); its askers wait on, the part drawn meanwhile by what is
+ * resident. A read whose cause would fail again — a missing file (a 404), a refusal (a 403),
+ * bytes that are not those announced — is asked again at once, by the next turn of the loop, as
+ * many times as its owner's `retries` allow (`streamingRetryCount`: a negative count tries without
+ * end; none given, `DEFAULT_STREAMING_RETRY_COUNT`), a wait only where its server asked one; past
+ * them it is given up: its key is refused at once, no request ever sent for it, and the object it
+ * belongs to (`objectOf`) is invalid: every key of that object is refused too, the ones waiting
+ * included, none asked again for as long as the registry lives. While a wait runs, its key is held
+ * back (`blocked`): the streamer's job waits, its askers still waiting on it, and is queued again
+ * once its wait ends (`ended`); a level is refused until then, asked again by the next frame that
+ * wants it. A failure is said (`onStalled`) once: when its key is given up — a first failure asked
+ * again at once may pass, and is no news yet —, or, for a key that waits or is tried without end,
+ * at its first failure in a row; again only after the key passed: the session tells its host
+ * (`streamFailed`).
  *
- * A wait of 0 — the common case — needs no timer: the key stands `over` at once, its read asked
- * again by its owner. The waits the server asked are one heap on their end
- * (`math/src/sequence/heap.ts`) and one timer, set for the first: no timer and no listener per
- * failure. A failure stays, its tries counting on while its key is asked again, till the key
- * passes (`passed`), its owner lets it go (`leaves`) or the registry is cleared.
+ * A wait of 0 needs no timer: the key stands `over` at once, its read asked again by its owner.
+ * The waits are one heap on their end (`math/src/sequence/heap.ts`) and one timer, set for the
+ * first, and one listener of the platform while one runs: no timer and no listener per failure. A
+ * failure stays, its tries counting on while its key is asked again, till the key passes
+ * (`passed`), its owner lets it go (`leaves`) or the registry is cleared.
  */
 import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
-import { retryAfterOf } from '../cluster/checked.ts'
+import { retryAfterOf, transientError } from '../cluster/checked.ts'
+import { ladder } from '../cluster/readBackoff.ts'
+import { onLinkBack } from '../cluster/connectivity.ts'
 import { createHeap } from '../../../../math/src/sequence/heap.ts'
 import { DEFAULT_STREAMING_RETRY_COUNT } from '../../../../sdk-core/src/contracts/streamingOptions.ts'
 
-/** Where a key's failures in a row stand: the wait its server asked runs, no request sent for it
- *  (`waiting`); no wait runs, its key asked again, the failure remembered till it passes (`over`);
- *  or it is given up, no request ever sent for it (`refused`). */
+/** The waits of a key whose cause may pass, ms: 30 s, doubling at each failure in a row, 2 min at most. */
+const PASSING_BASE_MS = 30_000,
+  PASSING_CAP_MS = 120_000
+
+/** Where a key's failures in a row stand: a wait runs, no request sent for it (`waiting`); no wait
+ *  runs, its key asked again, the failure remembered till it passes (`over`); or it is given up, no
+ *  request ever sent for it (`refused`). */
 type FailureState = 'waiting' | 'over' | 'refused'
 
-/** A key's failures in a row: the last one's error, how many, where they stand, when its wait ends,
- *  and its place in the waits' heap, −1 out of it. */
+/** A key's failures in a row: the last one's error, how many — in all, by a cause that would fail
+ *  again (`refusals`), by one that may pass (`passing`) —, where they stand, whether they were said,
+ *  when its wait ends and the wait its server asked (`floor`), and its place in the waits' heap, −1
+ *  out of it. */
 type ReadFailure = {
   key: string
   error: Error
   tries: number
+  refusals: number
+  passing: number
   state: FailureState
+  said: boolean
   due: number
+  floor: number
   slot: number
 }
 
@@ -48,10 +65,11 @@ type ReadFailure = {
 type Blocked = { readonly error: Error; readonly state: Exclude<FailureState, 'over'> }
 
 /** How the failures are weighed and who hears them: `retries`, how many times a read that failed
- *  is tried again before its key is given up, read at each failure — negative: without end;
- *  absent: `DEFAULT_STREAMING_RETRY_COUNT` —; `objectOf`, the object a key belongs to, the one a key given
- *  up makes invalid, if the keys belong to objects; `ended`, each wait over; `onStalled`, a failure
- *  said, once: its key given up (`givenUp`), or, tried without end, its first in a row. */
+ *  by a cause that would fail again is tried again before its key is given up, read at each
+ *  failure — negative: without end; absent: `DEFAULT_STREAMING_RETRY_COUNT` —; `objectOf`, the
+ *  object a key belongs to, the one a key given up makes invalid, if the keys belong to objects;
+ *  `ended`, each wait over; `onStalled`, a failure said, once: its key given up (`givenUp`), or,
+ *  waiting or tried without end, its first in a row. */
 type FailurePolicy = {
   retries?: () => number
   objectOf?: (key: string) => number | undefined
@@ -70,15 +88,19 @@ function failedRead(key: string, tries: number, cause: unknown) {
 }
 
 /** The failures' due times: one heap on their end and one timer, set for the first; `due` hears
- *  each one over, taken out. */
+ *  each one over, taken out. While one waits, the platform is heard (`onLinkBack`): the network
+ *  back, each wait ends now, or once the wait its server asked does (`floor`). */
 function createWaits(due: (failure: ReadFailure) => void) {
   const waits = createHeap<ReadFailure>(
     (a, b) => a.due < b.due,
     (failure, at) => (failure.slot = at),
   )
   let timer: ReturnType<typeof setTimeout> | undefined,
-    armed = Infinity
+    armed = Infinity,
+    unheard: (() => void) | undefined
   const arm = () => {
+    if (waits.size && !unheard) unheard = onLinkBack(back)
+    else if (!waits.size && unheard) unheard = void unheard()
     const first = waits.items[0]?.due ?? Infinity
     if (first === armed) return
     clearTimeout(timer)
@@ -89,6 +111,14 @@ function createWaits(due: (failure: ReadFailure) => void) {
     armed = Infinity
     const now = cpuNow()
     while (waits.size && waits.items[0].due <= now) due(take(waits.items[0]))
+    arm()
+  }
+  const back = () => {
+    const now = cpuNow()
+    for (const failure of waits.items) failure.due = Math.max(now, failure.floor)
+    const all = waits.items.slice()
+    waits.clear()
+    all.forEach((failure) => waits.push(failure))
     arm()
   }
   const take = (failure: ReadFailure) => {
@@ -104,33 +134,39 @@ function createWaits(due: (failure: ReadFailure) => void) {
       arm()
     },
     /** `failure` waits no more. */
-    leave: (failure: ReadFailure) => void (failure.slot >= 0 && take(failure)),
+    leave(failure: ReadFailure) {
+      if (failure.slot < 0) return
+      take(failure)
+      arm()
+    },
     clear() {
-      clearTimeout(timer)
-      armed = Infinity
       waits.clear()
+      arm()
     },
   }
 }
 
 /** A key's first failure in a row, before it is recorded. */
 const fresh = (key: string): ReadFailure => ({
-  key,
-  error: new Error(),
-  tries: 0,
-  state: 'over',
-  due: 0,
-  slot: -1,
+  ...{ key, error: new Error(), tries: 0, refusals: 0, passing: 0 },
+  ...{ state: 'over', said: false, due: 0, floor: 0, slot: -1 },
 })
 
-/** What follows a read's `tries`-th failure in a row, by `cause`: whether it is tried again — the
- *  tries are within what the policy allows — and the wait before it: the one its server asked, 0
- *  else, and none ever when it is not tried again. */
-function nextWait(policy: FailurePolicy, cause: unknown, tries: number) {
+/** What follows `failure`'s next failure, by `cause`, counted: a cause that may pass
+ *  (`transientError`) is always tried again, after its long wait (`ladder`); one that would fail
+ *  again is while its tries are within what the policy allows — or without end —, after the wait
+ *  its server asked, 0 else, none ever when it is not tried again. `floor`, the wait its server
+ *  asked; `endless`, whether the key is tried again whatever comes. */
+function nextWait(policy: FailurePolicy, cause: unknown, failure: ReadFailure) {
+  const floor = retryAfterOf(cause)
+  if (transientError(cause)) {
+    const wait = Math.max(floor, ladder(PASSING_BASE_MS, PASSING_CAP_MS, ++failure.passing))
+    return { again: true, endless: true, wait, floor }
+  }
   const allowed = policy.retries?.() ?? DEFAULT_STREAMING_RETRY_COUNT,
     endless = allowed < 0,
-    again = endless || tries <= allowed
-  return { again, endless, wait: again ? retryAfterOf(cause) : Infinity }
+    again = endless || ++failure.refusals <= allowed
+  return { again, endless, wait: again ? floor : Infinity, floor }
 }
 
 /** How many failures stand in each state, and the moves of a failure between them. */
@@ -185,9 +221,9 @@ type FailureBook = {
 }
 
 /** `key`'s read failed by `cause`, recorded in `book`: the error its read fails with, whether it is
- *  asked again rather than given up (`again`), whether a wait its server asked holds it back first
- *  (`waits`; none — asked again at once — else) and whether it is its first failure in a row
- *  (`first`) (`nextWait`). */
+ *  asked again rather than given up (`again`), whether a wait holds it back first (`waits`; none —
+ *  asked again at once — else) and whether it is its first failure in a row (`first`)
+ *  (`nextWait`). */
 function recordFailure(
   { policy, failures, objects, counts, waits }: FailureBook,
   key: string,
@@ -199,16 +235,20 @@ function recordFailure(
     counts.add()
   }
   const tries = ++failure.tries,
-    { again, endless, wait } = nextWait(policy, cause, tries),
+    { again, endless, wait, floor } = nextWait(policy, cause, failure),
     asks = again && wait > 0
   failure.error = failedRead(key, tries, cause)
   failure.due = cpuNow() + wait
+  failure.floor = cpuNow() + floor
   counts.move(failure, asks ? 'waiting' : again ? 'over' : 'refused')
   if (asks) waits.wait(failure)
   else waits.leave(failure)
   if (!again) objects.giveUp(key, failure.error)
-  // Said once a failure: when given up, or, tried without end, at its first.
-  if (!again || (endless && tries === 1)) policy.onStalled?.({ key, cause, givenUp: !again })
+  // Said once a failure: when given up, or, waiting or tried without end, at its first.
+  if (!again || (endless && !failure.said)) {
+    failure.said = true
+    policy.onStalled?.({ key, cause, givenUp: !again })
+  }
   return { error: failure.error, again, waits: asks, first: tries === 1 }
 }
 
