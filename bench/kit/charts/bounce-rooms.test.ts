@@ -27,6 +27,7 @@ import {
   streetPlace,
   YARD,
 } from './bounceRoomsStreet.ts'
+import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
 
 /** The families a headless world has, none of a page's own: no pictures, no compiler. */
 const ENGINE: ChartEngine = { geometry, light, material, math, object }
@@ -224,7 +225,7 @@ function ajarOpening(variant: Parameters<typeof bounceRoomsBuilding>[1]) {
     if (!(node as { isMesh?: boolean }).isMesh) return
     const mesh = node as unknown as Parameters<typeof footprint>[0]
     const xs = footprint(mesh).map(([x]) => x)
-    if (Math.min(...xs) < x0 - 1e-9 || Math.max(...xs) > x0 + width + 1e-9) return
+    if (minOf(xs) < x0 - 1e-9 || maxOf(xs) > x0 + width + 1e-9) return
     ;(node.parent === (kit.group as unknown) ? meshes : leaves).push(mesh)
   })
   assert.equal(leaves.length, 1, 'one hinged leaf in the bay')

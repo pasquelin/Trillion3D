@@ -9,6 +9,7 @@
 import { WORD_RANGE } from '../../../packages/math/src/constants.ts'
 import { FNV1A_BASIS, fnv1aStep } from '../../../packages/math/src/scalar/textHash.ts'
 import { madeOnce, type ChartEngine, type ChartNode, type Vec3 } from './chart.ts'
+import { hypot2 } from '../../../packages/math/src/float/hypot.ts'
 
 /** A box of a merged shape: its centre, its sizes, and a turn about z in radians, a spoke's. */
 export interface FarDistrictBox {
@@ -87,7 +88,7 @@ function hullOf(geometry: ChartEngine['geometry'], boxes: readonly FarDistrictBo
     high = [-Infinity, -Infinity, -Infinity]
   for (const { c, s, turn } of boxes) {
     // A turned box reaches its half diagonal in x and y.
-    const reach = turn ? Math.hypot(s[0], s[1]) / 2 : 0
+    const reach = turn ? hypot2(s[0], s[1]) / 2 : 0
     for (let a = 0; a < 3; a++) {
       const half = a < 2 && turn ? reach : s[a]! / 2
       low[a] = Math.min(low[a]!, c[a]! - half)
@@ -101,7 +102,7 @@ function hullOf(geometry: ChartEngine['geometry'], boxes: readonly FarDistrictBo
 
 /** `boxes` merged into one shape of hand-written vertex lists, or the plain box of their bounds
  *  where `engine` hands none (`hullOf`). */
-export function farDistrictMerge(
+function farDistrictMerge(
   { geometry, buffer }: Pick<ChartEngine, 'geometry' | 'buffer'>,
   boxes: readonly FarDistrictBox[],
 ): FarDistrictShape {

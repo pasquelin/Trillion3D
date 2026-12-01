@@ -4,6 +4,8 @@
  * shows, and what a bay hands the chart back.
  */
 import type { ChartEngine, ChartMover, ChartWorld, Vec3 } from './chart.ts'
+import { clamp } from '../../../packages/math/src/scalar/reals.ts'
+import { hypot2 } from '../../../packages/math/src/float/hypot.ts'
 
 /** A light the yard makes. */
 export type YardLight = ReturnType<ChartEngine['light']['spot']>
@@ -33,7 +35,7 @@ export interface Bay {
  *  south, ten degrees over the ground, so that every shadow runs east, +x, and long. */
 export const SUN_AT: Vec3 = [-60, 11, 5]
 /** The sun's height over the ground, radians. */
-export const SUN_ELEVATION = Math.atan2(SUN_AT[1], Math.hypot(SUN_AT[0], SUN_AT[2]))
+export const SUN_ELEVATION = Math.atan2(SUN_AT[1], hypot2(SUN_AT[0], SUN_AT[2]))
 
 const NO_TURN: Vec3 = [0, 0, 0]
 const UNIT: Vec3 = [1, 1, 1]
@@ -98,7 +100,7 @@ export function shadowYardShown(world: Pick<ChartWorld, 'scene'>, items: readonl
       return shown
     },
     show(count: number) {
-      const to = Math.min(Math.max(count, 0), items.length)
+      const to = clamp(count, 0, items.length)
       for (; shown < to; shown++) world.scene.add(items[shown]!)
       for (; shown > to; shown--) world.scene.remove(items[shown - 1]!)
     },

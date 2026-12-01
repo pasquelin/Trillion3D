@@ -17,21 +17,27 @@ import type { ManyLightsKit, ManyLightsLamp } from './manyLightsKit.ts'
 /** The glowing room: its west side the hall's west wall, its other walls its own — the north one
  *  before the crowd, the east one, the south one before the moving bay —, each 4 m high under the
  *  hall's 8, open above. */
-export const MANY_LIGHTS_ROOM = { x0: -20, x1: -0.6, z0: -10.6, z1: -0.6, high: 4 } as const
+export const MANY_LIGHTS_ROOM = {
+  ...{ x0: -20, x1: -0.6, z0: -10.6, z1: -0.6, high: 4 },
+  /** Each of its walls' two skins, and the cap over a wall's top, deep, metres. */
+  ...{ skin: 0.1, cap: 0.02 },
+} as const
 /** The room's channel of the light groups, which no lamp of the hall is in: whatever lights what
  *  faces into the room comes through the indirect light alone. The lamps that cast no shadow — the
  *  crowd's beside its north wall, the rail's over its south one — would light it through its walls
  *  else, and a dark room would no longer be a defect a person could see. */
-export const MANY_LIGHTS_ROOM_GROUPS = { channel0: false, channel1: true, channel2: false }
+const MANY_LIGHTS_ROOM_GROUPS = { channel0: false, channel1: true, channel2: false }
 
 /** The glowing room, its glowing matter and the white things it must light. Each wall is two
  *  skins of 10 cm: the one facing into the room on the room's channel, the other lit as the hall's
- *  walls are, the outer ones meeting at the room's outer corners; a cap of 2 cm on the hall's
- *  channel tops both skins, so that a wall's top, outside the room, reads as one lit surface. The
- *  room's share of the floor and of the hall's west wall are its own too. */
+ *  walls are, the outer ones meeting at the room's outer corners. A cap of 2 cm on the hall's
+ *  channel tops each wall from a millimetre behind its inner face to its outer one, so that its top
+ *  reads as one lit surface from above; that millimetre rises with the inner skin, on the room's
+ *  channel, so that what the room's eye sees of a wall's top is the room's own. The room's share
+ *  of the floor and of the hall's west wall are its own too. */
 export function manyLightsGlowRoom(kit: ManyLightsKit) {
   const { geometry } = kit.engine
-  const { x0, x1, z0, z1, high } = MANY_LIGHTS_ROOM
+  const { x0, x1, z0, z1, high, skin, cap } = MANY_LIGHTS_ROOM
   const white = kit.paint('#e4e2dc', 0.85)
   const inside = (node: ChartNode) => {
     node.lightGroups = MANY_LIGHTS_ROOM_GROUPS
@@ -40,19 +46,27 @@ export function manyLightsGlowRoom(kit: ManyLightsKit) {
   // The walls, the skin facing into the room first: the north, the south, then the east one; the
   // outer skins of the north and south ones run on past the east one's to close the corner.
   const span = (a: number, b: number) => [Math.min(a, b), Math.max(a, b)] as const
-  const [skin, cap] = [0.1, 0.02]
+  // A millimetre: the inner face's share of a wall's top.
+  const edge = 0.001
   for (const [z, into] of [
     [z1, -skin],
     [z0, skin],
   ] as const) {
-    inside(kit.slab([x0, x1, 0, high, ...span(z, z + into)], white))
+    const face = z + into,
+      back = face - Math.sign(into) * edge
+    inside(kit.slab([x0, x1, 0, high, ...span(z, face)], white))
     kit.slab([x0, x1 + skin, 0, high, ...span(z, z - into)], white)
-    kit.slab([x0, x1 + skin, high, high + cap, ...span(z + into, z - into)], white)
+    inside(kit.slab([x0, x1 - skin + edge, high, high + cap, ...span(face, back)], white))
+    kit.slab([x0, x1 + skin, high, high + cap, ...span(back, z - into)], white)
   }
   inside(kit.slab([x1 - skin, x1, 0, high, z0, z1], white))
   kit.slab([x1, x1 + skin, 0, high, z0, z1], white)
-  // The east wall's cap between the north and south ones', which cover its ends.
-  kit.slab([x1 - skin, x1 + skin, high, high + cap, z0 + skin, z1 - skin], white)
+  // The east wall's top between the north and south ones', which cover its ends.
+  inside(kit.slab([x1 - skin, x1 - skin + edge, high, high + cap, z0 + skin, z1 - skin], white))
+  kit.slab(
+    [x1 - skin + edge, x1 + skin, high, high + cap, z0 + skin - edge, z1 - skin + edge],
+    white,
+  )
   // Its floor, and its share of the hall's west wall.
   inside(kit.slab([x0, x1, -0.2, 0, z0, z1], kit.paint('#6e6e6e', 0.7)))
   inside(kit.slab([x0 - 0.2, x0, 0, high, z0, z1], kit.paint('#7c7c7c', 0.85)))

@@ -14,6 +14,7 @@ import {
   type ReflectionHallKit,
   type ReflectionHallPaint,
 } from './reflectionHallKit.ts'
+import { hypot2 } from '../../../packages/math/src/float/hypot.ts'
 
 /** The hovering blocks' side, the spacing of their grid, its centre on the floor. */
 const SIDE = 0.45,
@@ -33,7 +34,7 @@ function blockPlaces(): Vec3[] {
   const offset = (i: number) => (i - (side - 1) / 2) * SPACING
   const cells: [number, number][] = []
   for (let i = 0; i < side; i++) for (let j = 0; j < side; j++) cells.push([offset(i), offset(j)])
-  cells.sort(([a, b], [c, d]) => Math.hypot(a, b) - Math.hypot(c, d) || a - c || b - d)
+  cells.sort(([a, b], [c, d]) => hypot2(a, b) - hypot2(c, d) || a - c || b - d)
   return cells.map(([dx, dz], k) => [
     GRID_AT[0] + dx,
     1 + 0.7 * reflectionHallHash(k, 5),

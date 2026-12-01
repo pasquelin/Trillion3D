@@ -7,7 +7,7 @@
  * a flat band; the leaves, at every angle, cast a dapple that crawls when the maps' texels do.
  */
 import { mulberry32 } from '../../../packages/math/src/sequence/random.ts'
-import { TAU } from '../../../packages/math/src/constants.ts'
+import { HALF_PI, QUARTER_PI, TAU } from '../../../packages/math/src/constants.ts'
 import type { Vec3 } from './chart.ts'
 import { shadowYardDiamonds, type Placement, type YardKit } from './shadowYardKit.ts'
 
@@ -39,7 +39,7 @@ function wireGrid(kit: YardKit, z0: number) {
   for (let u = 0; u <= width + 1e-6; u += step)
     wires.push(wire([THIN_X, foot + height / 2, z0 + u], height, 0.003))
   for (let v = 0; v <= height + 1e-6; v += step)
-    wires.push(wire([THIN_X, foot + v, z0 + width / 2], width, 0.003, Math.PI / 2))
+    wires.push(wire([THIN_X, foot + v, z0 + width / 2], width, 0.003, HALF_PI))
   const posts = [z0 - 0.03, z0 + width + 0.03].map((z) =>
     wire([THIN_X, (foot + height) / 2, z], foot + height, 0.04),
   )
@@ -53,12 +53,12 @@ function chainLink(kit: YardKit, z0: number) {
     height = 1.8,
     foot = 0.05
   const wires = shadowYardDiamonds(width, height, 0.06).map(({ middle: [u, v], length, rising }) =>
-    wire([THIN_X, foot + v, z0 + u], length, 0.0025, rising ? Math.PI / 4 : -Math.PI / 4),
+    wire([THIN_X, foot + v, z0 + u], length, 0.0025, rising ? QUARTER_PI : -QUARTER_PI),
   )
   const frame = [
     wire([THIN_X, (foot + height) / 2, z0], foot + height, 0.05),
     wire([THIN_X, (foot + height) / 2, z0 + width], foot + height, 0.05),
-    wire([THIN_X, foot + height, z0 + width / 2], width, 0.035, Math.PI / 2),
+    wire([THIN_X, foot + height, z0 + width / 2], width, 0.035, HALF_PI),
   ]
   kit.crowd(kit.unit, kit.paint(STEEL, 0.45), [...wires, ...frame])
 }

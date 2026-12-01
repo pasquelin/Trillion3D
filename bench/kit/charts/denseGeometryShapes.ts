@@ -21,6 +21,8 @@ import {
   denseGeometrySphereLattice,
   type DensePush,
 } from './denseGeometryNoise.ts'
+import { HALF_PI } from '../../../packages/math/src/constants.ts'
+import { hypot3 } from '../../../packages/math/src/float/hypot.ts'
 
 /**
  * The sphere `push` pushes out (`denseGeometryPushed`), `around` vertices to a ring and `bands`
@@ -38,7 +40,7 @@ export function denseGeometrySphere(
     const x = p[at]!,
       y = p[at + 1]!,
       z = p[at + 2]!
-    const length = Math.hypot(x, y, z) || 1
+    const length = hypot3(x, y, z) || 1
     const scale = radiusAt(x / length, y / length, z / length) / length
     p[at] = x * scale
     p[at + 1] = y * scale
@@ -52,7 +54,7 @@ export function denseGeometrySphere(
 
 /** The avenue's noise sphere of variant `v`: a metre's radius, its surface a tenth of it in and
  *  out — about 260 000 triangles. */
-export const avenuePush = (v: number): DensePush => ({
+const avenuePush = (v: number): DensePush => ({
   seed: 11 + v,
   radius: 1,
   amplitude: 0.12,
@@ -131,7 +133,7 @@ export function denseGeometrySheet(engine: ChartEngine) {
     (x, y) =>
       0.9 * Math.sin(0.45 * x) * Math.cos(0.37 * y) + 0.9 + 0.5 * rough(x * 0.25, y * 0.25, 1),
   )
-  return sheet.rotateX(-Math.PI / 2)
+  return sheet.rotateX(-HALF_PI)
 }
 
 /** The seams' sphere: a metre's radius pushed by noise, its −x half wearing one material and its
@@ -177,5 +179,5 @@ export function denseGeometryGround(
   height: (x: number, z: number) => number,
 ): DenseShape {
   const ground = denseGeometryRelief(engine, [40, 40], [320, 320], (x, y) => height(x, -y))
-  return ground.rotateX(-Math.PI / 2)
+  return ground.rotateX(-HALF_PI)
 }

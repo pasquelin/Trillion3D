@@ -1,24 +1,20 @@
-// What the hard charts' tests share (`hard.ts`): the passages a tour cuts, the solids a glide
-// carries the eye into, and the lamps that move without being `movable`; a shape's box in the world
-// (`worldBox`) and a point on a station's screen (`onScreen`). A glide is a straight line from one
-// station's eye to the next one's (`tourAt`, the same easing on the three axes), so its whole line
-// is tested against every solid laid — each mesh, each copy of an instanced one, its triangles in
-// the world — and the eye is in one where it comes nearer to its surface than the camera's near
-// plane, which then cuts the surface open and shows its inside.
-import type { TestContext } from 'node:test'
-import assert from 'node:assert/strict'
+// The solids a hard chart lays and the glides of its tour that carry the eye into them (`hard.ts`):
+// a shape's box in the world (`worldBox`), every mesh and every copy of an instanced one as a solid
+// (`solidsOf`), and the first one a glide meets (`firstCrossing`). A glide is a straight line from
+// one station's eye to the next one's (`tourAt`, the same easing on the three axes), so its whole
+// line is tested against each solid's triangles in the world, and the eye is in one where it comes
+// nearer to its surface than the camera's near plane, which then cuts the surface open and shows
+// its inside.
 import { DEFAULT_NEAR } from '../../../packages/math/src/projection/camera.ts'
-import { transformPointRow } from '../../../packages/math/src/vector/vector.ts'
+import { boxTransform } from '../../../packages/math/src/geometry/box.ts'
 import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
-import { controls, pressControl } from '../controls.ts'
-import type { Chart, ChartWorld, Vec3 } from './chart.ts'
-import { dressed, freshPanels, STEP_MS } from './charts.fixture.ts'
+import type { ChartWorld, Vec3 } from './chart.ts'
 import type { Station } from './hard.ts'
 
-type Matrix = ReturnType<typeof math.matrix4>
-type Node = ChartWorld['scene']['children'][number]
+export type Matrix = ReturnType<typeof math.matrix4>
+export type Node = ChartWorld['scene']['children'][number]
 /** What a solid's shape is read through. */
-interface Shape {
+export interface Shape {
   computeBoundingBox(): { min: { toArray(): number[] }; max: { toArray(): number[] } }
   attributes: Record<
     string,
@@ -40,17 +36,37 @@ interface Solid {
 /** The step the eye's line is walked at near a solid, metres. */
 const STEP = 0.01
 
-/** The passages of a tour of `stations` that cut (`glide: 0`), each named by the station it
- *  leaves, from 0 (`tourAt`: a station's glide is the passage leaving it toward the next). */
-export const cutsOf = (stations: readonly Station[]) =>
-  stations.flatMap(({ glide }, k) => (glide === 0 ? [k] : []))
-
 /** The translation of the sixteen numbers `e` of a matrix, rounded to the centimetre. */
-const where = (e: ArrayLike<number>) =>
+export const where = (e: ArrayLike<number>) =>
   `(${[e[12]!, e[13]!, e[14]!].map((v) => v.toFixed(2)).join(', ')})`
 
 /** A least and a greatest coordinate along one axis, metres. */
 type Span = [least: number, greatest: number]
+
+/** Three coordinates, x, y and z, a box's corner kept and grown. */
+export type Corner = [number, number, number]
+
+/** A box in the world, from its least corner to its greatest. */
+export interface Box {
+  readonly min: Corner
+  readonly max: Corner
+}
+
+/** The local box carried and the world's box it gives (`carried`), a call's alone. */
+const LOCAL = new Float64Array(6),
+  CARRIED = new Float64Array(6)
+
+/** The world's box of a local box `lo`..`hi` carried by the sixteen numbers `m` of a matrix: the
+ *  engine's own (`boxTransform`). */
+export function carried(lo: readonly number[], hi: readonly number[], m: ArrayLike<number>): Box {
+  LOCAL.set(lo, 0)
+  LOCAL.set(hi, 3)
+  boxTransform(CARRIED, 0, LOCAL, 0, m)
+  return {
+    min: [CARRIED[0]!, CARRIED[1]!, CARRIED[2]!],
+    max: [CARRIED[3]!, CARRIED[4]!, CARRIED[5]!],
+  }
+}
 
 /** The world's box of `shape` carried by `matrix`: its least and greatest x, y and z, in turn. */
 export function worldBox(shape: Pick<Shape, 'computeBoundingBox'>, matrix: Matrix) {
@@ -96,7 +112,7 @@ export function solidsOf(world: ChartWorld): Solid[] {
 
 /** The shares of the way along the segment `a`..`b` inside the box `min`..`max` grown by `grow`
  *  on every side, or none. */
-function within(a: Vec3, b: Vec3, min: Vec3, max: Vec3, grow: number) {
+export function within(a: Vec3, b: Vec3, min: Vec3, max: Vec3, grow: number) {
   let near = 0,
     far = 1
   for (let i = 0; i < 3; i++) {
@@ -176,7 +192,7 @@ function toTriangle(p: Vec3, t: Float64Array, o: number) {
 /** Every solid of `solids` the glide leaving station `k` of `stations` carries the eye into —
  *  nearer to its surface than the camera's near plane —, in the order met: the solid, the share of
  *  the way, where the eye is. None for a cut, which is no passage of the eye. */
-export function crossingsOf(stations: readonly Station[], k: number, solids: readonly Solid[]) {
+function crossingsOf(stations: readonly Station[], k: number, solids: readonly Solid[]) {
   const station = stations[k]!
   if (station.glide === 0) return []
   const a = station.eye,
@@ -216,256 +232,4 @@ export function firstCrossing(stations: readonly Station[], solids: readonly Sol
       return `passage ${k}→${(k + 1) % stations.length} enters ${first.name} at ${first.at}`
   }
   return undefined
-}
-
-export const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-const cross = (a: Vec3, b: Vec3): Vec3 => [
-  a[1] * b[2] - a[2] * b[1],
-  a[2] * b[0] - a[0] * b[2],
-  a[0] * b[1] - a[1] * b[0],
-]
-/** `a` made a metre long. */
-export const norm = (a: Vec3): Vec3 => {
-  const length = Math.hypot(...a)
-  return [a[0] / length, a[1] / length, a[2] / length]
-}
-
-/** The screen point of `point` seen from `station` through an image `aspect` wide for its height,
- *  in the frame's units: −1 to 1 across and up, the world's up the camera's. */
-export function onScreen(
-  { eye, target, fov = 40 }: Station,
-  aspect: number,
-  point: Vec3,
-): [number, number] {
-  const forward = norm(sub(target, eye))
-  const right = norm(cross(forward, [0, 1, 0]))
-  const up = cross(right, forward)
-  const d = sub(point, eye)
-  const depth = dot(d, forward)
-  assert.ok(depth > 0, 'before the eye')
-  const slope = Math.tan((fov * Math.PI) / 360)
-  return [dot(d, right) / (depth * slope * aspect), dot(d, up) / (depth * slope)]
-}
-
-/** `chart` dressed in a headless world, its panel told, at the load a page opens at. */
-async function opened(t: TestContext, chart: Chart) {
-  freshPanels(t)
-  const { world, dressed: chartDressed } = await dressed(t, chart)
-  controls(chart.controls!, chartDressed.onChange)
-  const [least, most] = chart.controls!.load as readonly number[]
-  return { world, least: least!, most: most! }
-}
-
-/** Three coordinates, x, y and z, a box's corner kept and grown. */
-type Corner = [number, number, number]
-
-/** A box in the world, from its least corner to its greatest. */
-interface Box {
-  readonly min: Corner
-  readonly max: Corner
-}
-
-/** A shape of the world over a sweep of its clock (`sweptBoxes`): its name and first place in
- *  words, the box it fills over the whole sweep, whether it moved, and — while it moves — the box
- *  it fills from each image to the next. */
-export interface Swept extends Box {
-  readonly name: string
-  moves: boolean
-  readonly steps: Box[]
-}
-
-/** The world's box of a local box `lo`..`hi` carried by the sixteen numbers `m` of an affine
- *  matrix, each corner summed as the engine carries a point (`transformPointRow`). */
-function carried(lo: readonly number[], hi: readonly number[], m: ArrayLike<number>): Box {
-  const min: Corner = [Infinity, Infinity, Infinity],
-    max: Corner = [-Infinity, -Infinity, -Infinity]
-  for (let c = 0; c < 8; c++) {
-    const x = c & 1 ? hi[0]! : lo[0]!,
-      y = c & 2 ? hi[1]! : lo[1]!,
-      z = c & 4 ? hi[2]! : lo[2]!
-    for (let a = 0; a < 3; a++) {
-      const v = transformPointRow(m, a, x, y, z)
-      if (v < min[a]!) min[a] = v
-      if (v > max[a]!) max[a] = v
-    }
-  }
-  return { min, max }
-}
-
-/** Whether the sixteen numbers of `now` differ from `was`, which takes them. */
-function moved(was: Float64Array, now: ArrayLike<number>) {
-  let differs = false
-  for (let i = 0; i < 16; i++)
-    if (was[i] !== now[i]) {
-      differs = true
-      was[i] = now[i]!
-    }
-  return differs
-}
-
-/**
- * Every shape of `world` — each mesh, each copy of an instanced one — as its clock runs `seconds`
- * on, image after image (`Swept`): a still one's box once, a moving one's whole sweep and each
- * step of it. Read where a test must hold whatever instant meets it: the world's clock and a
- * tour's are not coupled (a speed, a pause), so every phase of a motion meets every place of the
- * eye. The sweep is longer than a motion takes to come round where it must hold all of it.
- */
-export function sweptBoxes(world: ChartWorld, seconds: number): Swept[] {
-  const frames = Math.ceil((seconds * 1000) / STEP_MS)
-  const locals = new Map<Shape, [number[], number[]]>()
-  const local = (shape: Shape) => {
-    let box = locals.get(shape)
-    if (!box) {
-      const { min, max } = shape.computeBoundingBox()
-      locals.set(shape, (box = [min.toArray(), max.toArray()]))
-    }
-    return box
-  }
-  type Entry = {
-    node: Node
-    copy: number
-    local: [number[], number[]]
-    was: Float64Array
-    swept: Swept
-    last: Box
-  }
-  const entries: Entry[] = []
-  const matrix = math.matrix4(),
-    copied = math.matrix4()
-  const pose = (node: Node, copy: number) => {
-    const shaped = node as unknown as {
-      matrixWorld: Matrix
-      getMatrixAt(k: number, target: Matrix): Matrix
-    }
-    if (copy < 0) return shaped.matrixWorld.elements
-    return matrix.copy(shaped.matrixWorld).multiply(shaped.getMatrixAt(copy, copied)).elements
-  }
-  const frame = () => {
-    world.render()
-    world.scene.updateMatrixWorld(true)
-  }
-  frame()
-  world.scene.traverse((node: Node) => {
-    const shaped = node as unknown as {
-      geometry?: Shape
-      count?: number
-      getMatrixAt?: unknown
-      name?: string
-    }
-    if (!shaped.geometry?.computeBoundingBox) return
-    const copies = shaped.getMatrixAt ? (shaped.count ?? 0) : 0
-    for (let copy = shaped.getMatrixAt ? 0 : -1; copy < copies; copy++) {
-      const now = pose(node, copy)
-      const box = carried(...local(shaped.geometry), now)
-      const name = `${shaped.name || 'mesh'}${copy < 0 ? '' : `, copy ${copy}`} at ${where(now)}`
-      entries.push({
-        node,
-        copy,
-        local: local(shaped.geometry),
-        was: Float64Array.from(now),
-        swept: { name, min: [...box.min], max: [...box.max], moves: false, steps: [] },
-        last: box,
-      })
-    }
-  })
-  for (let k = 1; k <= frames; k++) {
-    frame()
-    for (const entry of entries) {
-      const now = pose(entry.node, entry.copy)
-      if (!moved(entry.was, now)) continue
-      const box = carried(...entry.local, now)
-      const { swept, last } = entry
-      swept.moves = true
-      const min: Corner = [0, 0, 0],
-        max: Corner = [0, 0, 0]
-      for (let a = 0; a < 3; a++) {
-        min[a] = Math.min(last.min[a]!, box.min[a]!)
-        max[a] = Math.max(last.max[a]!, box.max[a]!)
-        swept.min[a] = Math.min(swept.min[a]!, min[a]!)
-        swept.max[a] = Math.max(swept.max[a]!, max[a]!)
-      }
-      swept.steps.push({ min, max })
-      entry.last = box
-    }
-  }
-  return entries.map(({ swept }) => swept)
-}
-
-/** The seconds a tour's check sweeps the world's clock over at each load: longer than every
- *  motion of a hard chart takes to come round — the shadow yard's ring, 18 s, the slowest. */
-const TOUR_SWEEP_SECONDS = 20
-
-/** Every load of `chart` (`controls.load`), from the least to the greatest, each with the first
- *  solid the glides of the tour of `stations` carry the eye into, in words: a still one by its
- *  triangles (`firstCrossing`), a moving one by the box it fills from each image to the next as
- *  the world's clock runs over `seconds` (`sweptBoxes`) — whatever instant of it meets the eye, for
- *  the world's clock and the tour's are not coupled. None when the tour glides through air. */
-export async function tourThroughSolids(
-  t: TestContext,
-  chart: Chart,
-  stations: readonly Station[],
-  seconds = TOUR_SWEEP_SECONDS,
-) {
-  const { world, least, most } = await opened(t, chart)
-  const crossed: string[] = []
-  for (let load = least; load <= most; load++) {
-    pressControl('load', load)
-    const movers = sweptBoxes(world, seconds).filter(({ moves }) => moves)
-    const still = firstCrossing(stations, solidsOf(world))
-    if (still) crossed.push(`load ${load}: ${still}`)
-    for (const [k, station] of stations.entries()) {
-      if (station.glide === 0) continue
-      const a = station.eye,
-        b = stations[(k + 1) % stations.length]!.eye
-      // Each step's box lies in the sweep's: a mover whose sweep the passage misses, no step meets.
-      const met = movers.find(
-        (mover) =>
-          within(a, b, mover.min, mover.max, DEFAULT_NEAR) &&
-          mover.steps.some(({ min, max }) => within(a, b, min, max, DEFAULT_NEAR)),
-      )
-      if (met)
-        crossed.push(
-          `load ${load}: passage ${k}→${(k + 1) % stations.length} meets ${met.name}, moving`,
-        )
-    }
-  }
-  return crossed
-}
-
-type Lamp = Node & {
-  isLight?: boolean
-  mobility?: string
-  kind?: string
-  target?: { position: { x: number; y: number; z: number } }
-}
-
-/** Where each light of `world` stands and what it aims at, in the world, by the light. */
-function lampPoses(world: ChartWorld) {
-  world.scene.updateMatrixWorld(true)
-  const poses = new Map<Lamp, string>()
-  world.scene.traverse((node: Node) => {
-    const lamp = node as Lamp
-    if (!lamp.isLight) return
-    const aim = lamp.target?.position
-    const pose = [...(lamp as unknown as { matrixWorld: Matrix }).matrixWorld.elements]
-    if (aim) pose.push(aim.x, aim.y, aim.z)
-    poses.set(lamp, pose.map((v) => v.toFixed(6)).join())
-  })
-  return poses
-}
-
-/** The lights of `chart` whose place or aim its clock moves, at its greatest load, that are not
- *  `movable`, each by its kind and name: none when every lamp that moves says so. */
-export async function stillLampsThatMove(t: TestContext, chart: Chart) {
-  const { world, most } = await opened(t, chart)
-  pressControl('load', most)
-  world.render()
-  const before = lampPoses(world)
-  for (let tick = 0; tick < 7; tick++) world.render()
-  const after = lampPoses(world)
-  return [...after]
-    .filter(([lamp, pose]) => before.has(lamp) && before.get(lamp) !== pose)
-    .filter(([lamp]) => lamp.mobility !== 'movable')
-    .map(([lamp]) => `${lamp.kind} ${lamp.name || ''} (${lamp.mobility})`)
 }

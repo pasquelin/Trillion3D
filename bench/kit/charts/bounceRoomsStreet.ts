@@ -30,6 +30,7 @@ import {
   tableRoom,
   whiteHall,
 } from './bounceRoomsOpen.ts'
+import { TAU } from '../../../packages/math/src/constants.ts'
 
 /** A bay's maker: its building's kit, its inner left face, the building's variant. */
 type Bay = (kit: BounceRoomsKit, x0: number, variant: BounceRoomsVariant) => void
@@ -78,7 +79,7 @@ export const YARD = 20
 /** The first building's variant: red and green, a door ajar four degrees, walls 3 cm thin. */
 export const FIRST: BounceRoomsVariant = {
   sides: ['#c81e1e', '#1ea83c'],
-  ajar: (4 * Math.PI) / 180,
+  ajar: (4 * TAU) / 360,
   thin: 0.03,
   well: 0.25,
   hallOpening: 6,
@@ -99,7 +100,7 @@ export function bounceRoomsVariant(k: number): BounceRoomsVariant {
   while (right === left) right = pick()
   return {
     sides: [left, right],
-    ajar: ((2 + 8 * draw()) * Math.PI) / 180,
+    ajar: ((2 + 8 * draw()) * TAU) / 360,
     thin: 0.02 + 0.03 * draw(),
     well: 0.15 + 0.25 * draw(),
     hallOpening: 3 + 4 * draw(),

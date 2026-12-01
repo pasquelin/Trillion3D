@@ -51,6 +51,8 @@ import { denseGeometryKit, type DenseShape } from './denseGeometryMake.ts'
 import { denseGeometryPushed } from './denseGeometryNoise.ts'
 import { CRACK_PUSH } from './denseGeometryShapes.ts'
 import { hardChart, type Station } from './hard.ts'
+import { HALF_PI } from '../../../packages/math/src/constants.ts'
+import { hypot3 } from '../../../packages/math/src/float/hypot.ts'
 
 /** The views of the `view` setting, by option: the image as drawn, then the cut at work. */
 const VIEWS: Readonly<Record<string, string>> = {
@@ -66,7 +68,7 @@ const VIEWS: Readonly<Record<string, string>> = {
 
 /** The eye a hand's width, 10 cm, off the great sphere's surface, a little above its middle. */
 function handsWidth(): Vec3 {
-  const [x, y, z] = [0, 0.08, 1].map((c) => c / Math.hypot(0, 0.08, 1)) as [number, number, number]
+  const [x, y, z] = [0, 0.08, 1].map((c) => c / hypot3(0, 0.08, 1)) as [number, number, number]
   const off = denseGeometryPushed(CRACK_PUSH)(x, y, z) + 0.1
   return [CRACK_SPHERE_AT[0] + x * off, CRACK_SPHERE_AT[1] + y * off, CRACK_SPHERE_AT[2] + z * off]
 }
@@ -117,7 +119,7 @@ export const denseGeometry = hardChart({
     })
     world.scene.add(sun)
     const ground = engine.geometry.plane(14_000, 14_000)
-    kit.put(world.scene, ground, kit.paint('#6d7656', 0.95), [0, 0, -2000], [-Math.PI / 2, 0, 0])
+    kit.put(world.scene, ground, kit.paint('#6d7656', 0.95), [0, 0, -2000], [-HALF_PI, 0, 0])
     const shapes = madeOnce<DenseShape>()
     let loaded: ((load: number) => void) | undefined
     let turntable: ChartNode | undefined

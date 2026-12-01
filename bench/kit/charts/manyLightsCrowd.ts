@@ -10,6 +10,8 @@ import { shownNodes } from './room.ts'
 import { MANY_LIGHTS_ROOM } from './manyLightsWest.ts'
 import type { Vec3 } from './chart.ts'
 import { manyLightsScatter, type ManyLightsKit, type ManyLightsPaint } from './manyLightsKit.ts'
+import { HALF_PI, RAD2DEG } from '../../../packages/math/src/constants.ts'
+import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 
 /** The hall's half width and depth, its height, metres. */
 export const MANY_LIGHTS_HALF = 20
@@ -43,7 +45,7 @@ export const MANY_LIGHTS_DOWN_FOV = Math.ceil(
     Math.atan(
       Math.max(CROWD.x1 - CROWD.x0, CROWD.z1 - CROWD.z0) / 2 / (MANY_LIGHTS_DOWN_EYE[1] - HIGHEST),
     ) *
-    (180 / Math.PI),
+    RAD2DEG,
 )
 
 /** The crowd's lamps at `load`: eight at 1, doubled at each step. */
@@ -114,7 +116,7 @@ function clutter({ engine, put, paint }: ManyLightsKit) {
     if (kind === 2) node.scale.set(size / 4, tall, size / 4)
     else node.scale.setScalar(kind === 1 ? size / 2 : size)
     node.rotation.y = manyLightsScatter(k, 8) * Math.PI
-    if (lying) node.rotation.z = Math.PI / 2
+    if (lying) node.rotation.z = HALF_PI
   }
 }
 
@@ -125,7 +127,7 @@ export function manyLightsCrowdPlace(
   k: number,
   count: number,
 ): { at: Vec3; floor: number; spacing: number } {
-  const columns = 2 ** Math.ceil(Math.log2(count) / 2),
+  const columns = 2 ** ceilDiv(Math.log2(count), 2),
     rows = count / columns
   const width = (CROWD.x1 - CROWD.x0) / columns,
     depth = (CROWD.z1 - CROWD.z0) / rows

@@ -12,6 +12,7 @@
 import type { Vec3 } from './chart.ts'
 import type { ManyLightsKit } from './manyLightsKit.ts'
 import { MANY_LIGHTS_HALF } from './manyLightsCrowd.ts'
+import { hypot2 } from '../../../packages/math/src/float/hypot.ts'
 
 /** The camera the four plates are tilted for, and the balls' row: every plate mirrors the row's
  *  middle into it. */
@@ -111,7 +112,7 @@ function fourPlates(kit: ManyLightsKit) {
   const { geometry } = kit.engine
   const [ex, ey, ez] = MANY_LIGHTS_PLATES_EYE
   const plate = geometry.box(14, 0.04, 1.1)
-  const unit = (v: number[]) => v.map((c) => c / Math.hypot(v[0]!, v[1]!))
+  const unit = (v: number[]) => v.map((c) => c / hypot2(v[0]!, v[1]!))
   for (const [k, roughness] of [0.02, 0.08, 0.2, 0.45].entries()) {
     const y = 0.5 + 0.35 * k,
       z = 7.6 - 1.4 * k

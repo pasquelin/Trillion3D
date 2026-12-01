@@ -12,7 +12,7 @@
  *   four at a time, spread over the floor.
  */
 import { mulberry32 } from '../../../packages/math/src/sequence/random.ts'
-import { TAU } from '../../../packages/math/src/constants.ts'
+import { HALF_PI, TAU } from '../../../packages/math/src/constants.ts'
 import type { Vec3 } from './chart.ts'
 import { shadowYardShown, type Bay, type YardKit, type YardLight } from './shadowYardKit.ts'
 
@@ -69,7 +69,7 @@ function softEdges(kit: YardKit) {
     height: 1,
     castShadow: true,
   })
-  return kit.place(panel, RECT_AT, [-Math.PI / 2, 0, 0])
+  return kit.place(panel, RECT_AT, [-HALF_PI, 0, 0])
 }
 
 /** Where light `k` hangs: the cells of the grid taken in a stride that spreads each load's four over

@@ -13,6 +13,7 @@ import {
   type ReflectionHallKit,
   type ReflectionHallPlacement,
 } from './reflectionHallKit.ts'
+import { hypot2 } from '../../../packages/math/src/float/hypot.ts'
 
 /** Where the three big chrome spheres stand on the checker, x and z, and the knot. */
 const BIG = [
@@ -44,7 +45,7 @@ function spherePlaces() {
     0.5,
   ])
   const clear = (x: number, z: number, [a, b]: readonly number[], reach: number) =>
-    Math.hypot(x - a!, z - b!) > reach
+    hypot2(x - a!, z - b!) > reach
   const cells: (readonly [number, number])[] = []
   for (let i = 0; i < 10; i++)
     for (let j = 0; j < 10; j++) {

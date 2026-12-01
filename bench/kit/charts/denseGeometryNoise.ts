@@ -6,6 +6,7 @@
  */
 import { lerp, smoothstep } from '../../../packages/math/src/scalar/reals.ts'
 import { mulberry32 } from '../../../packages/math/src/sequence/random.ts'
+import { TAU } from '../../../packages/math/src/constants.ts'
 
 /** The hash of the lattice point `k` under `seed`, in `[0, 1)`: a seeded draw, no state kept. */
 export const denseGeometryHash = (seed: number, k: number) =>
@@ -32,7 +33,7 @@ function latticeOf(seed: number) {
 }
 
 /** Value noise of `seed` in `[0, 1)`: the lattice's hashes blended across each cell. */
-export function denseGeometryNoise(seed: number) {
+function denseGeometryNoise(seed: number) {
   const lattice = latticeOf(seed)
   const at = (i: number, j: number, k: number) =>
     lattice((((i & MASK) * SIDE + (j & MASK)) * SIDE + (k & MASK)) | 0)
@@ -114,7 +115,7 @@ export function denseGeometrySphereLattice(around: number, bands: number) {
     const s = Math.sin(theta),
       y = Math.cos(theta)
     for (let i = 0; i < around; i++) {
-      const phi = (2 * Math.PI * i) / around
+      const phi = (TAU * i) / around
       const o = (1 + (j - 1) * around + i) * 3
       positions[o] = s * Math.sin(phi)
       positions[o + 1] = y
