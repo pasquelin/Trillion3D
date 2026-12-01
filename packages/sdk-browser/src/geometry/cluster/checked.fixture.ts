@@ -12,7 +12,8 @@ let epoch = 0
 /** A server answering each request with the next of `answers` (the last again once they run out),
  *  the clock and its timers in the test's hands, `Math.random` at `random`: when each request was
  *  sent since the test began and with what, and `run`, the clock moved ms by ms till `done` or `ms`
- *  passed. */
+ *  passed. A gate's probe (`HEAD`) takes no answer: it fails while the next one is the network's,
+ *  and is answered else, unless `reachable.now` says otherwise; when each went is `probes`. */
 export function server(t: TestContext, answers: Answer[], random = 0.5) {
   const start = (epoch += 1e7),
     clock = { now: start }
@@ -21,12 +22,19 @@ export function server(t: TestContext, answers: Answer[], random = 0.5) {
   t.mock.timers.reset()
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const sent: number[] = [],
-    asked: { url: string; init: RequestInit }[] = []
+    probes: number[] = [],
+    asked: { url: string; init: RequestInit }[] = [],
+    reachable = { now: undefined as boolean | undefined }
   const fetched = t.mock.method(
     globalThis,
     'fetch',
     async (url: string, init: RequestInit = {}) => {
       const answer = answers[Math.min(sent.length, answers.length - 1)]
+      if (init.method === 'HEAD') {
+        probes.push(clock.now - start)
+        if (!(reachable.now ?? answer !== 'network')) throw new TypeError('Failed to fetch')
+        return new Response(null, { status: 200 })
+      }
       sent.push(clock.now - start)
       asked.push({ url: String(url), init })
       if (answer === 'network') throw new TypeError('Failed to fetch')
@@ -45,7 +53,7 @@ export function server(t: TestContext, answers: Answer[], random = 0.5) {
       await turns()
     }
   }
-  return { sent, asked, run, fetched, answers, clock }
+  return { sent, probes, asked, run, fetched, answers, clock, reachable }
 }
 
 /** `promise`'s outcome as it stands. */

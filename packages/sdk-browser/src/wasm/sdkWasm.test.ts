@@ -10,6 +10,10 @@ import { sha256Hex } from '../geometry/streaming/sha256Hex.ts'
 import { QUICK_TRIES } from '../geometry/cluster/readBackoff.ts'
 import { ownMemoryPages, PAGE_BYTES } from './wasmMemory.ts'
 
+/** A request the network fails. */
+const network = () => {
+  throw new TypeError('network down')
+}
 const MODULE = readFileSync(join(import.meta.dirname, 'kernels.wasm'))
 
 type WasmModule = typeof import('./sdkWasm.ts')
@@ -89,11 +93,14 @@ test('a module whose file the server failed is read again at the next call', asy
 })
 
 test('a read the network fails waits for it, no failure kept: the digest and the cut read its bytes once it is back', async (t) => {
-  let asked = 0
+  let reads = 0,
+    down = true
   t.mock.method(Math, 'random', () => 0) // the connectivity gate's shortest waits
-  t.mock.method(globalThis, 'fetch', async () => {
-    if (++asked <= QUICK_TRIES) throw new TypeError('network down')
-    return new Response(MODULE)
+  t.mock.method(globalThis, 'fetch', async (_: string, init: RequestInit = {}) => {
+    // Its gate's first probe finds the network down; it is back for the next.
+    if (init.method === 'HEAD') return down ? ((down = false), network()) : new Response(null)
+    reads++
+    return down ? network() : new Response(MODULE)
   })
   const { requireSdkWasm, sdkWasmIdentity } = await fresh()
   assert.equal(
@@ -102,22 +109,21 @@ test('a read the network fails waits for it, no failure kept: the digest and the
     'the digest, once the link is back',
   )
   assert.ok(await requireSdkWasm(), "the cut's module, of those bytes")
-  assert.equal(asked, QUICK_TRIES + 1, 'its probes, then its bytes: read once')
+  assert.equal(reads, 4, 'its burst, then its bytes once the gate opened: read once')
 })
 
-test('a body cut on its way at every quick try is a read that failed, read again at the next call: no module that cannot run here', async (t) => {
-  let asked = 0
+test('a body cut on its way time after time is waited out as the network is: the module arrives once one comes whole, never one cut', async (t) => {
+  let reads = 0
   const cut = () =>
     new ReadableStream({ start: (body) => body.error(new TypeError('cut on its way')) })
   t.mock.method(Math, 'random', () => 0)
-  t.mock.method(
-    globalThis,
-    'fetch',
-    async () => new Response(++asked <= QUICK_TRIES ? cut() : MODULE),
-  )
+  t.mock.method(globalThis, 'fetch', async (_: string, init: RequestInit = {}) => {
+    if (init.method === 'HEAD') return new Response(null) // its gate's probe: the server answers
+    return new Response(++reads <= QUICK_TRIES + 1 ? cut() : MODULE)
+  })
   const { requireSdkWasm } = await fresh()
-  await assert.rejects(requireSdkWasm(), /cut on its way/)
-  assert.ok(await requireSdkWasm(), 'the next call reads it again, and instantiates')
+  assert.ok(await requireSdkWasm(), 'the whole body instantiates')
+  assert.equal(reads, QUICK_TRIES + 2, 'its quick tries, its gate, one more cut, then whole')
 })
 
 test('a file the server refuses (a 4xx) stays refused: another request would meet it again', async (t) => {
