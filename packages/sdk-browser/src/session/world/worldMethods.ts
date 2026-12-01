@@ -147,9 +147,9 @@ function worldLoop(parts: WorldParts) {
   }
 }
 
-/** The world's disposal, which stops the watch of its page (`pageLeave.ts`): hidden a while, the
- *  world closes its session — its GPU memory given back — and opens it again once the page is
- *  shown (`openSession`); unloaded, the world is disposed. */
+/** The world's disposal, which stops the watch of its page (`pageLeave.ts`): hidden a while with
+ *  nobody waiting on it (`loading`), the world closes its session — its GPU memory given back — and
+ *  opens it again once the page is shown (`openSession`); unloaded, the world is disposed. */
 function worldDisposal(parts: WorldParts, listener: WorldListener, stopPivot: () => void) {
   const { frames, pools, state, diagnostic, runtime, physics, controls } = parts
   function dispose() {
@@ -174,6 +174,6 @@ function worldDisposal(parts: WorldParts, listener: WorldListener, stopPivot: ()
     // that waits on the gate opens once the page is shown, and is kept.
     if (runtime.holdsSession) void runtime.settled().then(release)
   }
-  const stopLeave = watchPageLeave({ release, dispose })
+  const stopLeave = watchPageLeave({ release, dispose, loading: parts.loading })
   return dispose
 }

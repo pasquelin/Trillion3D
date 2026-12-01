@@ -4,7 +4,9 @@ import type { WorldNotices } from '../../diagnostic/world/worldNotices.ts'
 import { entryOf } from '../../../../math/src/sequence/counts.ts'
 
 /** Why a world's session opens again: a lost device, an option the engine cannot take in place
- *  (a budget split, a scope), or its page shown again after it was hidden a while (`pageLeave.ts`). Content never does: every mesh, material, model and partition joins
+ *  (a budget split, a scope), or its page shown again after it was hidden a while with nobody
+ *  waiting on the world — its first image shown, no session opening, no model loading
+ *  (`pageLeave.ts`). Content never does: every mesh, material, model and partition joins
  *  the session running, and what it cannot take is refused by name (`noticeRefused`). */
 export type ReopenCause = 'device-lost' | 'option' | 'hidden'
 
