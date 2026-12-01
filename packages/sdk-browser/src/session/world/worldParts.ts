@@ -48,8 +48,8 @@ import { createSlotLife } from './slotLife.ts'
 import type { PassSlotFamily } from '../../frame/slots/passSlot.ts'
 import type { PartitionFeed } from '../../geometry/partition/sourceFeed.ts'
 import { followWorldMarks } from '../../modules/marks/world/engine.ts'
-import type { WorldLoadingState } from './loading/state.ts'
-import { firstImageShown, worldLoadingOf } from './loading/follow.ts'
+import { whenFirstImageShown, type WorldLoadingState } from './loading/state.ts'
+import { worldLoadingOf } from './loading/follow.ts'
 import {
   createVehicleSoundsLife,
   createWorldVehicleSounds,
@@ -168,7 +168,7 @@ function worldDrawing(
     () => modules().page.state('benchmark'),
     () => state.disposed,
   )
-  const shown = () => firstImageShown(loading())
+  const shown = () => whenFirstImageShown(loading())
   return { device, benchmark: { life, quality: benchmarkOf(device, life, shown) } }
 }
 
