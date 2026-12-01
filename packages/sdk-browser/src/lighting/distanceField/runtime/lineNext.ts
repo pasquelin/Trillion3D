@@ -12,10 +12,9 @@ const reached = (order: LineOrder, { root, tree, twins }: Build) =>
  *  its view's traces reach first (`LineOrder`), then the others, each in the order asked. */
 export function upNext({ line, order }: Fields, count: number) {
   if (!order?.loading()) return line.slice(0, count)
-  const next = line.filter((build) => reached(order, build)).slice(0, count)
-  for (let at = 0; at < line.length && next.length < count; at++)
-    if (!next.includes(line[at])) next.push(line[at])
-  return next
+  const [near, far]: Build[][] = [[], []]
+  for (const build of line) (reached(order, build) ? near : far).push(build)
+  return near.concat(far).slice(0, count)
 }
 
 /** The builds planned ahead of the device: one once the first image is shown — a world of a thousand meshes holds two plans, not a
