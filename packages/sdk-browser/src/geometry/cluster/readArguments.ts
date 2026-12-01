@@ -1,9 +1,9 @@
 /**
  * WHAT REFUSES A READ BEFORE ANY REQUEST, OR AT ITS FIRST FAILURE (`checked`): what no network
- * would ever answer, refused at once by name rather than waited on as a network down.
+ * would ever answer, refused at once by name rather than waited on as a network down; and the
+ * address a read names, resolved once, and its origin.
  */
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
-import { policyRefuses } from './pagePolicy.ts'
 
 /** Whether an https page may still read `hostname` over http: a local host. */
 const local = (hostname: string) =>
@@ -39,17 +39,19 @@ export function mixedContent(url: string) {
   return protocol === 'http:' && !local(hostname)
 }
 
+/** The origin of `url`, its connectivity gate's (`link`); none for an address with none. */
+export const originOf = (url: string) =>
+  URL.canParse(url, globalThis.location?.href) ? new URL(url, globalThis.location?.href).origin : ''
+
 /** `url` resolved against the page, once: what every request, probe and gate of its read names —
  *  as it is where it does not parse. */
 export const resolved = (url: string) =>
   URL.canParse(url, globalThis.location?.href) ? new URL(url, globalThis.location?.href).href : url
 
-/** Why a request of `url`, of `origin`, failed with no answer would fail again: an address no
- *  network serves (`file:`, `data:`), or one the page's Content-Security-Policy refuses to connect
- *  to; none for one the network may answer yet. */
-export const failsAgain = (url: string, origin: string) =>
-  !/^https?:/i.test(url)
+/** Why a failed request of `url` would fail again: an address no network serves — a file, data, a
+ *  blob, an extension's —; none for any other scheme (an app's own, `app:`, `capacitor:`), which
+ *  goes by the network's policy. */
+export const unserved = (url: string) =>
+  /^(?:file|data|blob|[a-z][a-z\d+.-]*-extension):/i.test(url)
     ? 'no network serves this address'
-    : policyRefuses(origin)
-      ? "blocked by the page's Content-Security-Policy (connect-src)"
-      : undefined
+    : undefined

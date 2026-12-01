@@ -43,12 +43,15 @@ async function answers(url: string, init: RequestInit, caller?: AbortSignal, as 
  * `HEAD` in `no-cors` — an opaque answer is one —, for an address that sends no CORS. A page
  * isolated cross-origin (COEP `require-corp`) is answered by the first where the second fails.
  * Redirects are followed: the Fetch standard fails a cross-origin `no-cors` request of another
- * redirect mode. An address with a query of its own — a signed one, which an extra query breaks
- * into a 403 that sends no CORS — failing both is asked once more as it is, in `cors`.
+ * redirect mode. On a page isolated cross-origin, an address with a query of its own — a signed
+ * one, which an extra query breaks into a 403 that sends no CORS, its `no-cors` HEAD refused by
+ * COEP — failing both is asked once more as it is, in `cors`.
  */
 export async function probe(url: string, caller?: AbortSignal) {
   const first = { method: 'GET', headers: { Range: 'bytes=0-0' }, mode: 'cors' } as const
   if (await answers(url, first, caller)) return true
   if (await answers(url, { method: 'HEAD', mode: 'no-cors' }, caller)) return true
-  return URL.canParse(url) && !!new URL(url).search && answers(url, first, caller, true)
+  const signed =
+    globalThis.crossOriginIsolated === true && URL.canParse(url) && !!new URL(url).search
+  return signed && answers(url, first, caller, true)
 }

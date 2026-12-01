@@ -171,17 +171,32 @@ test('a relative address is resolved once: its probes carry their own query, the
   assert.deepEqual([read.done, read.error], [false, undefined], 'never cut off')
 })
 
-test('an origin the page’s Content-Security-Policy refuses is refused by name, its waiting reads too', async (t) => {
+test('the address the page’s Content-Security-Policy refused is refused by name, no other of its origin', async (t) => {
   const { violate } = platform(t)
   const { run } = server(t, ['network'], 0)
-  const read = outcome(checked('http://csp/a.bin'))
+  const refused = outcome(checked('https://cdn.x/other/a'))
+  const other = outcome(checked('https://cdn.x/assets/b'))
+  await run(1) // their first requests fail; the browser reports the one its policy refused
+  violate('https://cdn.x/other/a#its-fragment')
   await run(30_000)
-  assert.equal(read.done, false, 'waiting at its gate, the network down for all it knows')
-  violate('http://csp/a.bin')
-  await run(10, () => read.done)
-  assert.match(String(read.error), /blocked by the page's Content-Security-Policy \(connect-src\)/)
-  assert.equal((read.error as { details: { cutOff?: boolean } }).details.cutOff, true)
-  const next = outcome(checked('http://csp/b.bin'))
-  await run(10, () => next.done)
-  assert.match(String(next.error), /Content-Security-Policy/, 'the next read at its first failure')
+  assert.match(
+    String(refused.error),
+    /blocked by the page's Content-Security-Policy \(connect-src\)/,
+  )
+  assert.equal((refused.error as { details: { cutOff?: boolean } }).details.cutOff, true)
+  assert.deepEqual(
+    [other.done, other.error],
+    [false, undefined],
+    'the path the policy allows waits',
+  )
+})
+
+test('a report-only Content-Security-Policy refuses nothing: the read waits out its outage', async (t) => {
+  const { violate } = platform(t)
+  const { run } = server(t, ['network'], 0)
+  const read = outcome(checked('https://report.x/a.bin'))
+  await run(1)
+  violate('https://report.x/a.bin', 'report')
+  await run(30_000)
+  assert.deepEqual([read.done, read.error], [false, undefined])
 })
