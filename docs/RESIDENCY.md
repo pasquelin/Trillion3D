@@ -154,9 +154,10 @@ budgets: [SDK.md](sdk/memory-budgets.md#memory-budgets); raster drawing the cut:
   waits from 250 ms to 8 s, behind its origin's connectivity gate, `connectivity.ts`). What still
   fails by a cause that may pass (network error, 408, 425, 429, 5xx, a request that brought nothing
   for 30 s) is never given up: it waits 30 s, 60 s, at most 2 min, spread, woken early by a gate
-  that opens, `online` or the page shown again, its part drawn by what is resident. Three such
-  failures in a row with the network up (its origin cut off alone: dead server, CORS) refuse its
-  askers in words, `cannot reach <origin>: network or CORS`; it is still asked again. A cause that would fail again (404, 403, bytes not those announced) is
+  that opens, `online` or the page shown again, its part drawn by what is resident; the network
+  down, its read waits at its gate, where the gate's own `HEAD` probe decides. Three failures in a
+  row of its origin cut off (the probe answers, the reads fail: CORS, a refusal) refuse its askers,
+  and every later one, in words, `cannot read <origin>: CORS or refused`; it is still asked again. A cause that would fail again (404, 403, bytes not those announced) is
   requeued at once, up to `streamingRetryCount` times (3 default; negative = endless). First
   failure (warning) and give-up (the failure) are said once; after give-up the page's object is
   invalid and none of its pages are read. A server's `Retry-After` (10 s at most) is the floor of
