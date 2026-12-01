@@ -88,8 +88,9 @@ export const heldFolders = {
     const cut = url.indexOf('/', FOLDER.length) + 1
     const files = cut > 0 ? folders.get(url.slice(0, cut)) : undefined
     const raw = url.slice(cut).split(/[?#]/)[0]!
-    const path = files?.has(raw) ? raw : decoded(raw)
-    const bytes = path === undefined ? undefined : files?.get(path)
+    let path: string | undefined = raw
+    let bytes = files?.get(raw)
+    if (files && !bytes && (path = decoded(raw)) !== undefined) bytes = files.get(path)
     if (!bytes) return new Response(null, { status: 404 })
     return answer(path!, bytes, new Headers(headers).get('range'))
   },

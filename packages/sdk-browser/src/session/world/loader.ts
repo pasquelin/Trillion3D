@@ -27,13 +27,19 @@ type Hears = {
   started?: () => { progress(event: JobProgress): void; ended(): void }
 }
 
+/** The scope `LoadOptions.scope` asks, as a compilation names it; none asked, none. */
+const askedScope = ({ scope }: LoadOptions): AssetScope | undefined =>
+  scope === undefined ? undefined : scope === 'full' ? 'full' : 'slice'
+
+/** `url` resolved against the page's address, as its read resolves it. */
+const resolved = (url: string) =>
+  new URL(url, globalThis.document?.baseURI ?? 'http://localhost/').href
+
 /** The scope a model is asked at, and the key the world reads it once by: that scope and its
  *  address. */
 function askOf(url: string, options: LoadOptions) {
-  const scope =
-    options.scope === undefined ? undefined : options.scope === 'full' ? 'full' : 'slice'
-  const at = new URL(url, globalThis.document?.baseURI ?? 'http://localhost/').href
-  return { scope, key: `${scope ?? ''} ${at}` } as const
+  const scope = askedScope(options)
+  return { scope, key: `${scope ?? ''} ${resolved(url)}` } as const
 }
 
 /** A compiled model's read (`loadModel`), of the manifest's family, which its read begins with:
@@ -160,8 +166,7 @@ export function worldModelLoader(
  *  a saved scene, another world, another page — it would name whatever this page holds there now,
  *  read uncounted and let go under that model. */
 function refuseHeld(url: string) {
-  const at = new URL(url, globalThis.document?.baseURI ?? 'http://localhost/').href
-  if (heldFolders.holds(at))
+  if (heldFolders.holds(resolved(url)))
     throw new EngineError(
       'INVALID_OPTIONS',
       `${url} is the engine's own address of a model compiled in the page, never loaded by its ` +
@@ -169,10 +174,6 @@ function refuseHeld(url: string) {
         'them by their address',
     )
 }
-
-/** The scope `LoadOptions.scope` asks, as a compilation names it; none asked, none. */
-const askedScope = ({ scope }: LoadOptions): AssetScope | undefined =>
-  scope === undefined ? undefined : scope === 'full' ? 'full' : 'slice'
 
 /** A folder held for the models of one compilation: its address, the models of it standing and
  *  its loads under way. */
