@@ -62,7 +62,10 @@ test('a loader handed to Array.map takes its index for nothing', async (t) => {
   t.after(() => Object.assign(scope, kept))
   t.mock.method(globalThis, 'fetch', async () => new Response('text'))
   const urls = ['https://example.test/a.png', 'https://example.test/b.png']
-  assert.equal((await Promise.all(urls.map(loader.texture))).length, 2)
-  assert.equal((await Promise.all(urls.map(loader.imageBitmap))).length, 2)
-  assert.deepEqual(await Promise.all(urls.map(loader.file)), ['text', 'text'])
+  // The idiom a page writes in JavaScript, where nothing types the index `Array.map` hands.
+  const mapped = <T>(read: unknown) =>
+    Promise.all(urls.map(read as (url: string, index: number, all: string[]) => Promise<T>))
+  assert.equal((await mapped(loader.texture)).length, 2)
+  assert.equal((await mapped(loader.imageBitmap)).length, 2)
+  assert.deepEqual(await mapped(loader.file), ['text', 'text'])
 })

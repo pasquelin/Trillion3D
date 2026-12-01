@@ -132,7 +132,9 @@ test('a probe that fails once the platform opened its gate leaves it open', asyn
   let failProbe = () => {}
   fetched.mock.mockImplementation(async (_: string, init: RequestInit = {}) => {
     if (init.method !== 'HEAD') return new Response('ok')
-    return new Promise((_, fail) => (failProbe = () => fail(new TypeError('Failed to fetch'))))
+    return new Promise<Response>(
+      (_, fail) => (failProbe = () => fail(new TypeError('Failed to fetch'))),
+    )
   })
   await run(750) // the next probe, pending
   back() // the platform says the network is back: the gate opens, the read goes
