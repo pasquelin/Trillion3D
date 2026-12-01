@@ -305,7 +305,9 @@ in `cors` (a single `Range` asks no preflight, and a CORS rule allowing `GET` al
 else a `HEAD` in `no-cors` for an address that sends no CORS. A probe gives up after 30 s. A
 page isolated cross-origin (COEP `require-corp`) cannot read a `no-cors` answer from another origin
 without `Cross-Origin-Resource-Policy`, but reads the first; serve such a page with COEP
-`credentialless`, or have the cache send `Cross-Origin-Resource-Policy: cross-origin`. Any
+`credentialless`, or have the cache send `Cross-Origin-Resource-Policy: cross-origin`; under
+`require-corp`, the CDN's error answers need CORS or that header too. A signed address (a presigned
+URL), whose signature the probe's query breaks, is probed once more as it is, in `cors`. Any
 answer, whatever its status, opens the gate; a failure closes it again. An ordinary answer,
 maybe the HTTP cache's or a service worker's, opens none; a gate forgets its closings once it
 stayed open 8 s, and a closed one nobody waits on opens again, once its wait ends too, what it
@@ -318,10 +320,12 @@ the read waits at its gate —; failing twice more by the network, a second apar
 again — the browser still online, its probes still saying so —, it is cut off: `cannot read
 <url>: CORS or refused`, or `blocked or refused` (`details.cutOff`). An http address on an https
 page (mixed content), which the browser blocks, is refused at once, but on a local host
-(`localhost`, a `.localhost` name, `127.x.x.x`, `[::1]`). A page whose Content-Security-Policy
-`connect-src` leaves out the files' origin waits under « Waiting for <host> »: the browser refuses
-every read and every probe alike; list that origin in it. What still fails is
-`RESOURCE_HTTP_ERROR` (`details.url`, `details.status`, `null` for the network).
+(`localhost`, a `.localhost` name, `127.x.x.x`, `[::1]`). A read of an origin the page's
+Content-Security-Policy refuses (`connect-src`) is refused at its first failure, by name (« blocked
+by the page's Content-Security-Policy (connect-src) »): list the origin. A failed read of an address
+no network serves (`file:`) is refused at once. A relative address is resolved against the page
+once, its probes and its gate named so. What still fails is `RESOURCE_HTTP_ERROR` (`details.url`,
+`details.status`, `null` for the network).
 
 The page streamer, the HTTP page source and the baked texture levels keep a page alive past that.
 A page the network fails waits at its gate, its part drawn meanwhile by what is resident. A
