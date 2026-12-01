@@ -4,7 +4,7 @@
 // those end to end in the binary merged; a reader that refuses them is asked again at once, at the
 // next turn of the loop, the holds waiting meanwhile. The holds of the actors that come loaded
 // together are asked each by the priority of the unit it belongs to.
-import test from 'node:test'
+import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { flatChain, worldPage } from '../hlod/worldRootsPages.fixture.ts'
 import { noBudget, opened, settled } from './cells.fixture.ts'
@@ -163,10 +163,14 @@ test('the actors always loaded open at the first frame of the initial load, what
   assert.equal(world.cells.stats().held, 0)
 })
 
-test('a reader that refuses a cell’s read (503) has it asked again by the loader’s quick tries: no failure recorded, none said', async (t) => {
+/** A grid world whose reader refuses the first two asks of a run — of every run, or of the first
+ *  alone (`firstRun`) — by `refuse`, read whole from the corner: every cell held, how many times
+ *  each was asked, and the failures said. */
+async function refusedTwice(t: TestContext, refuse: () => Response, firstRun: boolean) {
   t.mock.method(Math, 'random', () => 0) // no wait between the quick tries
   const asked = new Map<number, number>(),
     said: string[] = []
+  let refused = 0
   const world = await gridWorld(
     t,
     SIDE,
@@ -174,8 +178,7 @@ test('a reader that refuses a cell’s read (503) has it asked again by the load
     async (from, to, respond) => {
       const first = cellAt(from, PAGE)
       for (const cell of cellsIn(from, to)) asked.set(cell, (asked.get(cell) ?? 0) + 1)
-      // As a busy server: the first two asks of a run are refused.
-      if (asked.get(first)! <= 2) return new Response('', { status: 503 })
+      if (asked.get(first)! <= 2 && (!firstRun || refused < 2)) return (refused++, refuse())
       await turn()
       return respond()
     },
@@ -189,4 +192,16 @@ test('a reader that refuses a cell’s read (503) has it asked again by the load
     'a run asked three times',
   )
   assert.deepEqual([said, world.streamer.stats().failed], [[], 0], 'no failure: the loader’s own')
-})
+}
+
+test('a reader that refuses a cell’s read (503) has it asked again by the loader’s quick tries: no failure recorded, none said', (t) =>
+  refusedTwice(t, () => new Response('', { status: 503 }), false))
+
+test('a reader whose network fails a cell’s read twice has it asked again by the loader’s quick tries: no failure recorded, none said', (t) =>
+  refusedTwice(
+    t,
+    () => {
+      throw new TypeError('Failed to fetch')
+    },
+    true,
+  ))
