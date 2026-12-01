@@ -4,11 +4,14 @@ import type {
   PreparedField,
   VoxelKernel,
 } from '../../../../../sdk-core/src/lighting/distanceFieldGpu.ts'
-import type { RayTracingTree } from '../../../../../sdk-core/src/lighting/rayTracingTree.ts'
+import {
+  treeTriangles,
+  type RayTracingTree,
+} from '../../../../../sdk-core/src/lighting/rayTracingTree.ts'
 import type { FieldTaskRun } from '../../../geometry/work/workCode.ts'
 import type { TrackedRoot } from '../objectTable.ts'
 import type { BuildClock, FieldBuildRecord } from './buildClock.ts'
-import type { FieldCache } from './fieldCache.ts'
+import type { FieldBuilder, FieldCache } from './fieldCache.ts'
 import type { KernelProgram } from './voxelKernel.ts'
 import type { KernelLine } from './voxelLine.ts'
 
@@ -50,7 +53,8 @@ export interface LineOrder {
 /** A build asked: its tree, the placement that asked it first — where the line weighs it while the first image is not shown —, the
  *  material's two-sidedness, where its field goes — `ended` told there for the placements that read it (`RuntimeFields.awaits`) —, its
  *  clock, its triangles and its plan once asked, its field's number once an assembly is asked, what withdraws the workers' whole measure
- *  of it, whether it ended, its end told, and where it builds for the page, what its field is told to (`FieldCache.building`). */
+ *  of it and the device's, whether it ended, its end told; and where its triangles have a key (`fieldKeyOf`), that key, its build among
+ *  the page's (`FieldCache.join`) and the session's other asks of them, which wait for it (`keptFields.ts`). */
 export interface Build {
   readonly tree: RayTracingTree
   readonly root: TrackedRoot
@@ -63,7 +67,9 @@ export interface Build {
   withdraw?: AbortController
   closed?: boolean
   readonly end: () => void
-  lands?: (field?: MeshField) => void
+  key?: string
+  builder?: FieldBuilder
+  twins?: Build[]
 }
 
 /** What the builds of `createRuntimeFields` share. */
@@ -74,8 +80,10 @@ export interface Fields {
   readonly failed: (error: unknown) => void
   readonly built: () => void
   readonly timed?: (record: FieldBuildRecord) => void
-  /** The page's fields built at run time, read as a build is asked and filled by its end (`keptFields.ts`). */
+  /** The page's fields built at run time, read as a build is asked and filled by its end (`keptFields.ts`), and the session's build
+   *  of each key under way, which the session's other asks of it wait for. */
   readonly cache: FieldCache
+  readonly byKey: Map<string, Build>
   /** The line's order while the first image is not shown; none keeps the order asked. */
   readonly order?: LineOrder
   /** The builds asked and not measured yet, in order, and whether the device goes through them; `resume` sets it going if not. */
@@ -162,14 +170,15 @@ export function readTo(fields: Fields, read: number) {
   fields.closedFrom += gone
 }
 
-/** `build` ended with `field`, or none — once: the workers' whole measure of it withdrawn, the page told its field where it builds for
- *  it (`Build.lands`), none once the fields are let go, its record told. */
+/** `build` ended with `field`, or none — once: its measures withdrawn, the page offered its field (`Build.builder`), none once the
+ *  fields are let go, its record told, and its twins ended with it (`landKept`). */
 export function close(fields: Fields, build: Build, field?: MeshField) {
   if (build.closed) return
   build.closed = true
   build.into.ended = true
   build.withdraw?.abort()
-  build.lands?.(fields.abort.signal.aborted ? undefined : field)
+  build.builder?.offer(fields.abort.signal.aborted ? undefined : field)
+  if (build.key && fields.byKey.get(build.key) === build) fields.byKey.delete(build.key)
   try {
     if (fields.abort.signal.aborted) return
     build.into.field = field
@@ -183,4 +192,17 @@ export function close(fields: Fields, build: Build, field?: MeshField) {
     fields.queued--
     build.end()
   }
+  for (const twin of build.twins ?? []) landKept(fields, twin, field)
+}
+
+/** `build` ended with `kept`, the field the page kept or built for its triangles — or the session's build of them gave —, numbered for
+ *  these fields, or none, where it did not end before: out of the line, as a built one ends — told, its record saying whether a part of
+ *  it ran (`FieldBuildRecord.cached`). */
+export function landKept(fields: Fields, build: Build, kept?: MeshField) {
+  if (build.closed) return
+  const at = fields.line.indexOf(build)
+  if (at >= 0) fields.line.splice(at, 1)
+  build.clock.record.cached = !!kept && !build.plan
+  build.clock.record.triangles = treeTriangles(build.tree)
+  close(fields, build, kept && { ...kept, mesh: numberOf(fields, build) })
 }

@@ -1,79 +1,127 @@
-// The page's run-time fields shared between sessions as their builds run (`fieldCache.ts`, `keptFields.ts`, #1605): two sessions opening
-// on the same meshes at once build each field once, the second racing the first's build, never waiting for it alone — it goes at its
-// own session's pace, which a world no longer drawn holds —; a session on a world's clock takes none, so its fields land in the same
-// frames run after run; a session let go before the field it took lands ends with nothing told.
+// The page's run-time fields shared between sessions as their builds run (`fieldCache.ts`, `keptFields.ts`, #1605): the builds of the
+// same triangles in several sessions are one field — the first to end with one gives it to the others, which never wait for it alone:
+// it goes at its own session's pace, which a world no longer drawn holds —; a build another session runs goes last in its line, and
+// once it got its field takes no step more; a session on a world's clock takes none, so its fields land in the same frames run after run.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { VoxelKernel } from '../../../../../sdk-core/src/lighting/distanceFieldGpu.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import { createFieldCache, fieldKeyOf } from './fieldCache.ts'
-import { bytesOf, digested, session } from './fieldCache.fixture.ts'
-import { dropping, root, settle } from './runtimeFields.fixture.ts'
+import { createFieldCache } from './fieldCache.ts'
+import { bytesOf, digested, heldKernel, measures, session } from './fieldCache.fixture.ts'
+import { root, settle } from './runtimeFields.fixture.ts'
 import { sessionFieldCache } from './sessionFields.ts'
 
-/** A kernel whose measures land when the test lets them (`lands`, in the order asked). */
-function heldKernel() {
-  const lands: (() => void)[] = []
-  const kernel: VoxelKernel = (job, land) =>
-    new Promise((done) => lands.push(() => done(dropping(job, land))))
-  return { kernel, lands }
-}
-
-/** The measures among the steps a session's builds took. */
-const measures = (asked: string[]) => asked.filter((step) => step === 'measure').length
-
-// Mutants, each red: the build under way not handed to the asks of its triangles (`take` as `entries.touch(key)`: the game measures
-// them again); the game waiting for the editor's build alone (`raced` leaving `build` out of the line: it builds nothing once the
-// editor is let go, its field never coming); a build left by the one it raced not made the page's (`build.lands = …` dropped in
-// `raced`: a third session builds again).
-test('two sessions missing the same triangles at once build them once, the second racing the first, never waiting for it alone', async () => {
+// Mutants, each red: the build another session runs not put last (`+ (build.builder?.racing() ? 1 : 0)` dropped from `upNext`: the
+// game plans it before the mesh behind); a build that got its field left in the line and planned all the same (`landKept` leaving the
+// line and `planOf` its `build.closed`: three plans); the field another session built not handed (`builder.landed?.then` dropped: the
+// game measures the triangles again).
+test('a build another session runs goes last, and once that one gives the field it takes no step: plans and measures once', async () => {
   const cache = createFieldCache()
-  const editor = session(cache)
+  const held = heldKernel()
+  const editor = session(cache, held.kernel)
   const game = heldKernel()
   const play = session(cache, game.kernel)
-  const ahead = root(await digested(1.5))
-  const [mine, theirs] = [root(await digested(1)), root(await digested(1))]
+  const mine = root(await digested(1))
   editor.fields.fieldOf(mine)
-  play.fields.fieldOf(ahead)
-  play.fields.fieldOf(theirs)
   await settle()
-  assert.ok(
-    play.fields.fieldOf(theirs),
-    'the editor’s field, while the game measures the one ahead',
-  )
-  assert.deepEqual(bytesOf(play.fields.fieldOf(theirs)!), bytesOf(editor.fields.fieldOf(mine)!))
-  game.lands.shift()!()
+  const [ahead, theirs, behind] = await Promise.all([1.5, 1, 2].map(digested))
+  for (const tree of [ahead, theirs, behind]) play.fields.fieldOf(root(tree))
   await settle()
-  assert.equal(measures(play.asked), 1, 'the game measured the one ahead alone')
   assert.deepEqual(
-    play.records.map((record) => record.cached),
-    [true, false],
+    play.planned,
+    [1.5, 2],
+    'the mesh behind planned before the one the editor builds',
   )
-  // The editor let go while its build runs: the game builds the field itself, for the page.
+  held.lands.shift()!()
+  await settle()
+  assert.ok(play.fields.fieldOf(root(theirs)), 'the editor’s field')
+  assert.deepEqual(
+    bytesOf(play.fields.fieldOf(root(theirs))!),
+    bytesOf(editor.fields.fieldOf(mine)!),
+  )
+  for (let image = 0; image < 2; image++) {
+    game.lands.shift()?.()
+    await settle()
+  }
+  assert.equal(play.fields.building, false)
+  assert.deepEqual(play.planned, [1.5, 2], 'two plans')
+  assert.equal(measures(play.asked), 2, 'two measures')
+  assert.deepEqual(
+    play.records.map((record) => [record.cached, record.triangles]),
+    [
+      [true, 4],
+      [false, 4],
+      [false, 4],
+    ],
+    'the field it took said cached, its triangles told',
+  )
+  for (const one of [editor, play]) one.fields.dispose()
+})
+
+// Mutants, each red: a field built by a session that joined second not kept (`builder?.offer(…)` dropped from `close`: the third session
+// builds again); a build left measuring on the device once it got its field (the `signal` dropped from `measureField` in
+// `measureOnDevice`: the editor's job never withdrawn).
+test('the second session’s field ends the first’s build, the first withdrawn from its device and let go, and the page keeps it', async () => {
+  const cache = createFieldCache()
   const stalled = heldKernel()
-  const editing = session(cache, stalled.kernel)
-  const later = heldKernel()
-  const playing = session(cache, later.kernel)
-  editing.fields.fieldOf(root(await digested(0.75)))
-  playing.fields.fieldOf(root(await digested(1.25)))
+  const editor = session(cache, stalled.kernel)
   const placed = root(await digested(0.75))
-  playing.fields.fieldOf(placed)
+  editor.fields.fieldOf(placed)
   await settle()
-  editing.fields.dispose()
-  later.lands.shift()!()
+  const play = session(cache)
+  const playing = root(await digested(0.75))
+  play.fields.fieldOf(playing)
   await settle()
-  later.lands.shift()!()
-  await settle()
-  assert.ok(playing.fields.fieldOf(placed), 'built by the game, its editor let go')
+  assert.ok(play.fields.fieldOf(playing), 'the game builds its own')
+  assert.ok(editor.fields.fieldOf(placed), 'the editor’s build ended with the game’s field')
+  assert.equal(stalled.jobs[0].signal?.aborted, true, 'its device’s measure withdrawn')
+  editor.fields.dispose()
   const third = session(cache)
   third.fields.fieldOf(root(await digested(0.75)))
   await settle()
-  assert.deepEqual(third.asked, [], 'and kept for the page')
-  for (const one of [editor, play, playing, third]) one.fields.dispose()
+  assert.deepEqual(third.asked, [], 'kept for the page')
+  for (const one of [play, third]) one.fields.dispose()
 })
 
-// Mutant, red: `sessionFieldCache` reading the page whatever the clock (`rt.context.worldImageClock === true ?` dropped): a session on
-// a world's clock takes the field another built, landing it in other frames than a run that built it.
+// Mutants, each red: the field handed only to the builds under way before one ended without (`ended` settling the way with none at the
+// first builder let go, `--way.live > 0` as `false`): the third session, left by the first, measures the triangles the second built; a
+// build whose plan ran said cached (`!!kept && !build.plan` as `!!kept`).
+test('a session let go leaves the others racing: the first field built is every one’s, however many joined', async () => {
+  const cache = createFieldCache()
+  const stalled = heldKernel()
+  const editor = session(cache, stalled.kernel)
+  editor.fields.fieldOf(root(await digested(1)))
+  await settle()
+  const [two, three] = [heldKernel(), heldKernel()]
+  const [second, third] = [session(cache, two.kernel), session(cache, three.kernel)]
+  const trees = await Promise.all([1.5, 1, 1.25, 1].map(digested))
+  for (const [one, at] of [
+    [second, 0],
+    [third, 2],
+  ] as const)
+    for (const tree of trees.slice(at, at + 2)) one.fields.fieldOf(root(tree))
+  await settle()
+  editor.fields.dispose()
+  await settle()
+  for (let image = 0; image < 2; image++) {
+    two.lands.shift()?.()
+    await settle()
+  }
+  assert.equal(measures(second.asked), 2, 'the second builds both')
+  three.lands.shift()!()
+  await settle()
+  assert.equal(third.fields.building, false)
+  assert.equal(measures(third.asked), 1, 'the third measures the one ahead alone')
+  assert.deepEqual(
+    third.records.map((record) => record.cached),
+    [false, false],
+    'its plan ran: not said cached',
+  )
+  for (const one of [second, third]) one.fields.dispose()
+})
+
+// Mutants, each red: `sessionFieldCache` reading the page whatever the clock (`rt.context.worldImageClock === true ?` dropped, or its
+// builder's `landed` kept): a session on a world's clock takes the field another built, landing it in other frames than a run that
+// built it.
 test('a session on a world’s clock builds a field the page keeps, and keeps its own for the others', async () => {
   const clocked = { context: { worldImageClock: true } } as unknown as WebgpuPagesRuntime
   const free = { context: {} } as unknown as WebgpuPagesRuntime
@@ -95,30 +143,16 @@ test('a session on a world’s clock builds a field the page keeps, and keeps it
   after.fields.fieldOf(root(await digested(0.375)))
   await settle()
   assert.deepEqual(after.asked, [], 'a session off the clock takes it')
-  for (const one of [first, clock, after]) one.fields.dispose()
-})
-
-// Mutant, red: a field taken landed whatever became of the session (`close` without its `fields.abort.signal.aborted` return): the
-// version moves, the field is told built and its record told, in a session let go.
-test('a session let go between the ask of a kept field and its landing ends its build with nothing told nor kept', async () => {
-  const cache = createFieldCache()
-  const editor = session(cache)
-  const tree = await digested(1)
-  editor.fields.fieldOf(root(tree))
+  // Two at once: the one on the clock builds on its own, whatever the other gives.
+  const stalled = heldKernel()
+  const editing = session(sessionFieldCache(clocked), stalled.kernel)
+  const racing = session(sessionFieldCache(free))
+  editing.fields.fieldOf(root(await digested(0.625)))
+  racing.fields.fieldOf(root(await digested(0.625)))
   await settle()
-  const kept = cache.take(fieldKeyOf(tree, false)!)
-  const game = session(cache)
-  const placed = root(await digested(1))
-  game.fields.fieldOf(placed)
-  assert.equal(game.fields.building, true)
-  game.fields.dispose()
-  await game.fields.settled(() => new Promise(() => {}))
-  assert.equal(game.fields.building, false, 'its build ended')
-  assert.equal(game.fields.awaits(placed), false)
-  assert.equal(game.fields.version, 0, 'nothing placed')
-  assert.equal(game.built(), 0, 'nothing told built')
-  assert.deepEqual(game.records, [], 'no record')
-  assert.equal(game.fields.fieldOf(placed), undefined)
-  assert.equal(cache.take(fieldKeyOf(tree, false)!), kept, 'the page’s field as it was')
-  editor.fields.dispose()
+  assert.equal(editing.fields.building, true, 'the session on the clock waits for its own')
+  stalled.lands.shift()!()
+  await settle()
+  assert.equal(editing.records[0].cached, false)
+  for (const one of [first, clock, after, editing, racing]) one.fields.dispose()
 })
