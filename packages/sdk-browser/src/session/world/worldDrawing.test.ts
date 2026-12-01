@@ -1,9 +1,10 @@
 // `world.drawing`: a world that does not draw lives its frames — its clock and its `beforeFrame`
 // hooks step, no `onFrame` hook runs, its session opens on the switch held, takes one written while
-// it opens and stays open —, and is drawn again from the next frame once it draws; it says nothing
-// of the frames it does not draw (`watchFirstFrame`); a page left hidden while it does not draw
-// gives its session back after its delay as ever, and the one opened once it is shown does not draw
-// either. On a world its page leads over the mock device (`drawingWorld`).
+// it opens and stays open, nobody waits on its image —, and is drawn again from the next frame once
+// it draws, its image awaited again; it says nothing of the frames it does not draw
+// (`watchFirstFrame`); a page left hidden while it does not draw gives its session back after its
+// delay as ever, and the one opened once it is shown does not draw either. On a world its page
+// leads over the mock device (`drawingWorld`).
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
@@ -40,8 +41,10 @@ test('a world that does not draw lives its frames: its clock and beforeFrame hoo
   assert.deepEqual(drawn, [], 'no frame drawn, no onFrame hook run')
   assert.ok(lived.at(-1)! > lived[0], `its clock ran: ${lived.join(', ')}`)
   assert.equal(sessionOf(world), session, 'its session kept open')
+  assert.equal(world.loading.waiting, false, 'nobody waits on an image it does not draw')
   world.drawing = true
   assert.equal(session.drawing, true, 'written into the open session')
+  assert.equal(world.loading.step, 'image', 'its image awaited again')
   await framed(world, drawn)
   assert.equal(drawn.length, 1, 'drawn from the next frame')
 })

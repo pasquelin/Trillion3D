@@ -33,7 +33,8 @@ export interface WorldLoading {
   /** Work in all of the step, where it counts any; else `null`. */
   readonly total: number | null
   /** Something is under way a person waits for: the opening, a load begun after it, or a session
-   *  opening again after the first image (a device lost, an option that reopens it). */
+   *  opening again after the first image (a device lost, an option that reopens it); not the image
+   *  of a world its page told not to draw (`world.drawing`), once its session is open. */
   readonly waiting: boolean
   /** The world's first image is still to come: its device, its models, its session's opening,
    *  the pages of its first view, that image itself. */
@@ -78,6 +79,12 @@ type Held = {
 }
 
 const fieldsUnread = (): FieldsHeld => ({ completed: 0, total: 0, told: false, at: -Infinity })
+
+/** The image awaited is one the page withholds: its session open — its opening done (`ready`,
+ *  noted `image`) or a frame drawn —, the world told not to draw (`world.drawing`), so no image is
+ *  under way till it draws again. Its drawing is read last: never while the world is being made. */
+const imageWithheld = (held: Held, drawing: () => boolean) =>
+  (held.framed || held.noted?.step === 'image') && !drawing()
 
 const IDLE: WorldLoading = Object.freeze({
   step: null,
@@ -126,12 +133,16 @@ function readFields(fields: FieldsHeld, read: () => FirstImageFields, at: number
   fields.total = waited
 }
 
-/** Where the world stands (`WorldLoading`), read off what it holds. */
-function standing(held: Held): WorldLoading {
+/** Nothing waited for, the first image still to come: withheld by the page (`imageWithheld`). */
+const WITHHELD: WorldLoading = Object.freeze({ ...IDLE, opening: true })
+
+/** Where the world stands (`WorldLoading`), read off what it holds and whether it draws. */
+function standing(held: Held, drawing: () => boolean): WorldLoading {
   if (held.closed) return IDLE
   if (held.fault) return { ...IDLE, fault: held.fault }
-  if (!held.awaited && !held.loads.size) return IDLE
-  const { step, completed, total } = held.awaited ? openingStep(held) : modelsStep(held)
+  const awaited = held.awaited && !imageWithheld(held, drawing)
+  if (!awaited && !held.loads.size) return held.shown ? IDLE : WITHHELD
+  const { step, completed, total } = awaited ? openingStep(held) : modelsStep(held)
   const opening = !held.shown
   return { step, words: LOADING_WORDS[step], completed, total, waiting: true, opening, fault: null }
 }
@@ -149,11 +160,13 @@ const sayListenerThrew = (error: unknown) =>
   console.error('[trillion3d] A loading listener threw', error)
 
 /** What a world's loading is made with: whether it draws — a headless world's first image never
- *  comes, and nothing of it is waited for —, its frames' hooks, heard until that image, the
+ *  comes, and nothing of it is waited for —, whether it draws its frames now (`world.drawing`,
+ *  `drawingChanged`; drawn by default), its frames' hooks, heard until that image, the
  *  run-time fields that image waited for and those built (`Engine.firstImageFields`), read from those
  *  frames at a person's pace, and the clock that paces them, ms. */
 type LoadingInputs = {
   draws: boolean
+  drawing?: () => boolean
   onFrame?: (hook: (frame: { metrics: FrameMetrics }) => void) => () => void
   fields?: () => FirstImageFields
   now?: () => number
@@ -283,19 +296,20 @@ function sayFault(life: Life, error: Pick<EngineError, 'code' | 'message'>) {
  */
 export function createWorldLoading({
   draws,
+  drawing = () => true,
   onFrame,
   fields,
   now: clock = () => performance.now(),
 }: LoadingInputs) {
   const held = heldAtStart(draws)
   const listeners = createListeners<[state: WorldLoading]>()
-  let now = Object.freeze(standing(held)),
+  let now = Object.freeze(standing(held, drawing)),
     unhear: (() => void) | null = null
   const framed = ({ metrics }: { metrics: FrameMetrics }) => seeFrame(life, metrics)
   const life: Life = {
     ...{ held, fields, clock },
     changed() {
-      const next = standing(held)
+      const next = standing(held, drawing)
       if (same(next, now)) return
       now = Object.freeze(next)
       listeners.tell(sayListenerThrew, now)
@@ -324,6 +338,9 @@ export function createWorldLoading({
     /** A step the world's or its session's opening notes (`noteStep`). */
     noted: (phase: string, message: string, context?: Record<string, unknown>) =>
       noteStep(life, phase, message, context),
+    /** The world's `drawing` was written: the image it awaits is under way again, or withheld
+     *  (`imageWithheld`). */
+    drawingChanged: () => life.changed(),
     /** The world's opening failed (`handles.ts`, `failed`; `sayFault`). */
     failed: (error: Pick<EngineError, 'code' | 'message'>) => sayFault(life, error),
     /** The world is disposed: its listeners told it stands idle, then let go, its frames unheard. */

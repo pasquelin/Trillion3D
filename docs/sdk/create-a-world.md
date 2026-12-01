@@ -240,9 +240,10 @@ const world = createWorld('viewer', {
 `world.loading` is what the indicator reads, a frozen snapshot a change replaces:
 `{ step, words, completed, total, waiting, opening, fault }` — the step's stable id (`null` when
 nothing is waited for) and its English words, its count where it has one, whether a person waits
-(the opening, a load begun after it, or a session opening again), whether the first image is still
-to come, and the fault (`{ code, message }`, `null` none). `world.onLoading(hook)` runs `hook`
-with it at each change and returns its remover. A game draws its own screen from it:
+(the opening, a load begun after it, or a session opening again; not the image of a world told not
+to draw, `world.drawing`, once its session is open), whether the first image is still to come, and
+the fault (`{ code, message }`, `null` none). `world.onLoading(hook)` runs `hook` with it at each
+change and returns its remover. A game draws its own screen from it:
 
 ```js
 const world = createWorld('viewer', { loadingIndicator: false })
