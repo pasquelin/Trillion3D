@@ -14,7 +14,7 @@ import { object } from '../../../packages/sdk-browser/src/api/objectFamily.ts'
 import { texture } from '../../../packages/sdk-browser/src/materials/live/index.ts'
 import type { ChartWorld } from './chart.ts'
 import { MATERIAL_WALL_STATIONS, materialWall, materialWallKeyAt } from './material-wall.ts'
-import { cutsOf, stillLampsThatMove, tourThroughSolids } from './tourSolids.fixture.ts'
+import { cutsOf, stillLampsThatMove, tourThroughSolids, worldBox } from './tourSolids.fixture.ts'
 import { transmitsOf } from '../../../packages/sdk-core/src/scene/light/fields.ts'
 import { lampRecord } from '../../../packages/sdk-core/src/world/light/lightRecord.ts'
 import type { Light } from '../../../packages/sdk-core/src/world/light/light.ts'
@@ -120,23 +120,10 @@ test('the wall dresses without the pictures made by code and wears them where ha
 /** The world's box of `node`'s shape: its least and greatest x, y and z. */
 function boxOf(node: Node) {
   const { geometry, matrixWorld } = node as unknown as {
-    geometry: {
-      computeBoundingBox(): { min: { toArray(): number[] }; max: { toArray(): number[] } }
-    }
-    matrixWorld: Parameters<ReturnType<typeof math.vector3>['applyMatrix4']>[0]
+    geometry: Parameters<typeof worldBox>[0]
+    matrixWorld: Parameters<typeof worldBox>[1]
   }
-  const { min, max } = geometry.computeBoundingBox()
-  const [lo, hi] = [min.toArray(), max.toArray()]
-  const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((c) =>
-    math
-      .vector3(c & 1 ? hi[0] : lo[0], c & 2 ? hi[1] : lo[1], c & 4 ? hi[2] : lo[2])
-      .applyMatrix4(matrixWorld)
-      .toArray(),
-  )
-  return [0, 1, 2].map((i) => [
-    Math.min(...corners.map((p) => p[i]!)),
-    Math.max(...corners.map((p) => p[i]!)),
-  ]) as [number, number][]
+  return worldBox(geometry, matrixWorld)
 }
 
 // Mutant: the cuts set as they stood but one, or a cut added on the way out, red.

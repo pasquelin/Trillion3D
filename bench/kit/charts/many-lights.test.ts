@@ -8,7 +8,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { controls, pressControl } from '../controls.ts'
 import { dressed, freshPanels } from './charts.fixture.ts'
-import type { ChartWorld, Vec3 } from './chart.ts'
+import type { ChartWorld } from './chart.ts'
 import { MANY_LIGHTS_STATIONS, manyLights } from './many-lights.ts'
 import {
   manyLightsCrowdCasters,
@@ -16,7 +16,13 @@ import {
   manyLightsCrowdPlace,
 } from './manyLightsCrowd.ts'
 import { MANY_LIGHTS_ROOM } from './manyLightsWest.ts'
-import { cutsOf, stillLampsThatMove, tourThroughSolids } from './tourSolids.fixture.ts'
+import {
+  cutsOf,
+  onScreen,
+  stillLampsThatMove,
+  tourThroughSolids,
+  worldBox,
+} from './tourSolids.fixture.ts'
 
 /** The lights standing in `world`'s scene, and how many of them cast a shadow. */
 function lightsOf(world: ChartWorld) {
@@ -127,26 +133,12 @@ test('no glide of the tour carries the eye into a solid, at the least load and t
 
 // Mutant: the view straight down at its old field, 90°, red: the crowd's ends out of the frame.
 test('the view straight down holds every lamp of the crowd at the greatest load', () => {
-  const { eye, target, fov = 40 } = MANY_LIGHTS_STATIONS[downAt(MANY_LIGHTS_STATIONS)]!
-  const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-  const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-  const cross = (a: Vec3, b: Vec3): Vec3 => [
-    a[1] * b[2] - a[2] * b[1],
-    a[2] * b[0] - a[0] * b[2],
-    a[0] * b[1] - a[1] * b[0],
-  ]
-  const unit = (a: Vec3): Vec3 => a.map((v) => v / Math.sqrt(dot(a, a))) as Vec3
-  const ahead = unit(sub(target, eye))
-  const right = unit(cross(ahead, [0, 1, 0]))
-  const up = cross(right, ahead)
-  // The screen's half height, its half width on a square screen, the narrowest a page has.
-  const half = Math.tan((fov * Math.PI) / 360)
+  const down = MANY_LIGHTS_STATIONS[downAt(MANY_LIGHTS_STATIONS)]!
   const count = manyLightsCrowdCount(10)
   for (let k = 0; k < count; k++) {
-    const to = sub(manyLightsCrowdPlace(k, count).at, eye)
-    const depth = dot(to, ahead)
-    const [x, y] = [dot(to, right) / depth, dot(to, up) / depth]
-    assert.ok(Math.abs(x) <= half && Math.abs(y) <= half, `lamp ${k} at ${x}, ${y} of ${half}`)
+    // On a square screen, the narrowest a page has.
+    const [x, y] = onScreen(down, 1, manyLightsCrowdPlace(k, count).at)
+    assert.ok(Math.abs(x) <= 1 && Math.abs(y) <= 1, `lamp ${k} at ${x}, ${y} of the frame`)
   }
 })
 
@@ -158,38 +150,15 @@ type Lit = ChartWorld['scene']['children'][number] & {
     computeBoundingBox(): { min: { toArray(): number[] }; max: { toArray(): number[] } }
   }
   material?: unknown
-  matrixWorld: { elements: ArrayLike<number> }
+  matrixWorld: Parameters<typeof worldBox>[1]
 }
 
 /** The world's box of `node`'s shape. */
-function boxOf(
-  node: Lit,
-  math: {
-    vector3(
-      x?: number,
-      y?: number,
-      z?: number,
-    ): { applyMatrix4(m: unknown): { toArray(): number[] } }
-  },
-) {
-  const { min, max } = node.geometry!.computeBoundingBox()
-  const [lo, hi] = [min.toArray(), max.toArray()]
-  const at = [0, 1, 2, 3, 4, 5, 6, 7].map((c) =>
-    math
-      .vector3(c & 1 ? hi[0] : lo[0], c & 2 ? hi[1] : lo[1], c & 4 ? hi[2] : lo[2])
-      .applyMatrix4(node.matrixWorld)
-      .toArray(),
-  )
-  return [0, 1, 2].map((i) => [
-    Math.min(...at.map((p) => p[i]!)),
-    Math.max(...at.map((p) => p[i]!)),
-  ])
-}
+const boxOf = (node: Lit) => worldBox(node.geometry!, node.matrixWorld)
 
 // Mutant: the room's surfaces on the hall's channel, as they stood, red: the crowd's lamps and the
 // rail's, which cast no shadow, reach them through the walls.
 test('no lamp of the hall reaches a surface inside the glowing room, at the least load and the greatest', async (t) => {
-  const { math } = await import('../../../packages/sdk-core/src/world/math/index.ts')
   const world = await hall(t)
   const { x0, x1, z0, z1, high } = MANY_LIGHTS_ROOM
   // The room's inside, its floor's face and its west wall's face in it by a millimetre.
@@ -208,7 +177,7 @@ test('no lamp of the hall reaches a surface inside the glowing room, at the leas
       const lit = node as Lit
       if (lit.isLight) lamps.push(lit)
       else if (lit.material && lit.geometry) {
-        const box = boxOf(lit, math)
+        const box = boxOf(lit)
         // Into it by more than a rounding of the boxes' corners: a face on its bounds stays out.
         const into = ([lo, hi]: number[], i: number) =>
           lo! < room[i]![1]! - 1e-4 && hi! > room[i]![0]! + 1e-4
@@ -228,7 +197,6 @@ test('no lamp of the hall reaches a surface inside the glowing room, at the leas
           !Object.keys(lamp.lightGroups).some((c) => lamp.lightGroups[c] && surface.lightGroups[c]),
           `load ${load}: the ${(lamp as { kind?: string }).kind} at ${[12, 13, 14].map((i) => lamp.matrixWorld.elements[i]!.toFixed(2))} lights the surface at ${boxOf(
             surface,
-            math,
           )
             .map((r) => r.map((v) => v.toFixed(2)).join('..'))
             .join(', ')}`,
