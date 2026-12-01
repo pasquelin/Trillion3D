@@ -40,8 +40,9 @@ export interface Station {
 }
 
 const FOV = 40
-const STAND_SECONDS = 4
-const GLIDE_SECONDS = 3
+/** The seconds the tour stands at a station, and glides on to the next, where it names none. */
+export const STAND_SECONDS = 4
+export const GLIDE_SECONDS = 3
 
 /** The view a camera takes: an eye, an aim, a field. */
 type View = Required<Pick<Station, 'eye' | 'target' | 'fov'>>

@@ -42,10 +42,10 @@
  * left gone by the side; behind the pillar, the hidden block in the wall mirror, the glide off it
  * sliding the pillar across; low along the strips at a grazing angle; between the facing mirrors;
  * close on the curved reflectors; the far end, its towers in the floor and the pool. The eye
- * passes three points it does not stand at, so that no glide carries it through a solid — round
- * the end of the bars' black wall into the corridor of facing mirrors, out of it over the hovering
- * blocks, over the wall mirror on the way back —: each is a station of the list, stood at for no
- * time.
+ * passes four points it does not stand at, so that no glide carries it through a solid or a
+ * racer — up out of the racers' reach where their lanes end, round the end of the bars' black
+ * wall into the corridor of facing mirrors, out of it over the hovering blocks, over the wall
+ * mirror on the way back —: each is a station of the list, stood at for no time.
  *
  * The load multiplies the reflectors and what they reflect — chrome spheres, hovering blocks,
  * beads, orbiting balls and racers (`reflectionHallCounts`) —, never the bays. The chart sets no
@@ -82,6 +82,8 @@ export const REFLECTION_HALL_STATIONS: readonly Station[] = [
   { eye: [-2.5, 2.4, 10.5], target: [2.5, 0, 7.5], fov: 45 },
   { eye: [2, 1.6, 10], target: [2, 0.9, 1.5], fov: 50, glide: 5 },
   { eye: [-9, 0.45, 12.8], target: [-9, 0.9, -2.5] },
+  // Up out of the racers' reach where their lanes end, before the eye travels along them.
+  { eye: [-9, 1.2, 12.8], target: [-9, 0.9, -2.5], stand: 0 },
   // Round the east end of the bars' black wall and into the corridor by its open end.
   { eye: [-5.4, 1.5, -3.6], target: [-11.6, 1.4, -10.5], fov: 45, stand: 0 },
   { eye: [-7.6, 1.7, -4.8], target: [-11.6, 1.4, -10.5], fov: 50 },

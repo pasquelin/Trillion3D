@@ -156,7 +156,7 @@ test('the tour cuts to the bolts and to the view straight down, and nowhere else
 
 // Mutant: the stations as they stood, gliding through the wire grid's post, the hall's west wall,
 // the wall between its bays and its roof: red on the first, named.
-test('no glide of the tour carries the eye into a solid, at the least load and the greatest', async (t) => {
+test('no glide of the tour carries the eye into a solid or a mover, at any load and any instant', async (t) => {
   assert.deepEqual(await tourThroughSolids(t, shadowYard, SHADOW_YARD_STATIONS), [])
 })
 
@@ -165,7 +165,7 @@ test('every lamp the yard moves is movable', async (t) => {
   assert.deepEqual(await stillLampsThatMove(t, shadowYard), [])
 })
 
-// Mutant: the bolts' patch where it stood, 0.6 m south of the first column: a third of it in the
+// Mutant: the bolts' patch where it stood, 0.6 m north of the first column: a third of it in the
 // column's shadow, red.
 test('no bolt or pebble lies in the shadow of a column or its base', () => {
   const run = [-SUN_AT[0], -SUN_AT[2]]

@@ -6,15 +6,15 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { Object3D } from '../../../packages/sdk-core/src/world/object/object3d.ts'
 import { controls, pressControl } from '../controls.ts'
-import { dressed, freshPanels, STEP_MS } from './charts.fixture.ts'
+import { dressed, freshPanels } from './charts.fixture.ts'
 import type { Vec3 } from './chart.ts'
 import { GLASS_STACK_STATIONS, glassStack } from './glass-stack.ts'
 import { glassStackBayX } from './glassStackGallery.ts'
 import { glassStackBottles } from './glassStackVessels.ts'
 import { glassStackPanes, glassStackSpheres } from './glassStackLayers.ts'
 import { GLASS_STACK_ROLL, GLASS_STACK_SLIDE } from './glassStackMotion.ts'
-import { tourAt } from './hard.ts'
-import { norm, onScreen, sub, worldBox } from './tourSolids.fixture.ts'
+import { GLIDE_SECONDS, STAND_SECONDS, tourAt } from './hard.ts'
+import { norm, onScreen, sub, sweptBoxes } from './tourSolids.fixture.ts'
 
 /** How many nodes named `name` stand in the scene under `root`. */
 function named(root: Object3D, name: string) {
@@ -122,7 +122,7 @@ test('the tour cuts from the frosted panes to above the coloured shadows, then g
   const k = GLASS_STACK_STATIONS.indexOf(frosted)
   assert.equal(GLASS_STACK_STATIONS[k + 1], shadows, 'the shadows come next')
   const arrive = GLASS_STACK_STATIONS.slice(0, k + 1).reduce(
-    (sum, { stand = 4, glide = 3 }) => sum + stand + glide,
+    (sum, { stand = STAND_SECONDS, glide = GLIDE_SECONDS }) => sum + stand + glide,
     0,
   )
   assert.deepEqual(tourAt(GLASS_STACK_STATIONS, arrive - 1e-6).eye, frosted.eye, 'no glide: a cut')
@@ -131,9 +131,9 @@ test('the tour cuts from the frosted panes to above the coloured shadows, then g
     shadows.eye,
     'above the shadows at once',
   )
-  const leave = arrive + (shadows.stand ?? 4)
+  const leave = arrive + (shadows.stand ?? STAND_SECONDS)
   const next = GLASS_STACK_STATIONS[k + 2]!
-  const midway = tourAt(GLASS_STACK_STATIONS, leave + (shadows.glide ?? 3) / 2).eye
+  const midway = tourAt(GLASS_STACK_STATIONS, leave + (shadows.glide ?? GLIDE_SECONDS) / 2).eye
   assert.ok(
     Math.hypot(...sub(midway, shadows.eye)) > 0.1 && Math.hypot(...sub(midway, next.eye)) > 0.1,
     'the shadows glide on to the sliding pane',
@@ -270,35 +270,6 @@ test('the mirror bay faced shows each glass in the mirror, and some directly, be
   assert.ok(direct >= 1, 'a glass seen directly too')
 })
 
-/** Every shape of the bays between `left` and `right` along x, as the box it fills in the world
- *  over `seconds` of the world's clock: a mover's box the whole volume it sweeps, frame by frame. */
-async function sweptBoxes(
-  world: Awaited<ReturnType<typeof dressedGlass>>,
-  [left, right]: readonly [number, number],
-  seconds: number,
-) {
-  const boxes = new Map<Object3D, { min: Vec3; max: Vec3; moves: boolean; name: string }>()
-  const frames = Math.ceil((seconds * 1000) / STEP_MS)
-  for (let frame = 0; frame <= frames; frame++) {
-    world.render()
-    world.scene.updateMatrixWorld(true)
-    world.scene.traverse((node) => {
-      const shape = (node as unknown as Partial<Mesh>).geometry
-      if (!shape?.computeBoundingBox) return
-      const box = worldBox(shape, node.matrixWorld)
-      const low: Vec3 = [box[0][0], box[1][0], box[2][0]],
-        high: Vec3 = [box[0][1], box[1][1], box[2][1]]
-      const was = boxes.get(node)
-      if (!was) return void boxes.set(node, { min: low, max: high, moves: false, name: node.name })
-      for (let a = 0; a < 3; a++) {
-        if (low[a] !== was.min[a] || high[a] !== was.max[a]) was.moves = true
-        was.min[a] = Math.min(was.min[a]!, low[a]!)
-        was.max[a] = Math.max(was.max[a]!, high[a]!)
-      }
-    })
-  }
-  return [...boxes.values()].filter(({ min, max }) => max[0] > left && min[0] < right)
-}
 /** How far `point` stands from the box from `min` to `max`. */
 const outside = (point: Vec3, { min, max }: { min: Vec3; max: Vec3 }) =>
   Math.hypot(...[0, 1, 2].map((a) => Math.max(min[a]! - point[a]!, 0, point[a]! - max[a]!)))
@@ -315,15 +286,16 @@ test('the glides into, through and out of the mirror bay keep half a metre from 
   const bay = (glassStackBayX(8) - glassStackBayX(7)) / 2
   // Longer than every motion of bay 8 takes to come round (`glassStackMotion.ts`): the slide's
   // 12.6 s, the roll's 14 s, a turning pane's half turn of at most 9 s.
-  const boxes = await sweptBoxes(world, [glassStackBayX(7) - bay, glassStackBayX(8) + bay], 16)
+  const [left, right] = [glassStackBayX(7) - bay, glassStackBayX(8) + bay]
+  const boxes = sweptBoxes(world, 16).filter(({ min, max }) => max[0] > left && min[0] < right)
   assert.ok(boxes.filter(({ moves }) => moves).length >= 5, 'the slider, the ball, three panes')
   for (const k0 of [k - 2, k - 1, k]) {
     const from = GLASS_STACK_STATIONS[k0]!,
       to = GLASS_STACK_STATIONS[(k0 + 1) % GLASS_STACK_STATIONS.length]!
-    const glide = from.glide ?? 3
+    const glide = from.glide ?? GLIDE_SECONDS
     let nearest = { gap: Infinity, what: '' }
     for (let step = 0; step <= 400; step++) {
-      const eye = tourAt([from, to], (from.stand ?? 4) + (glide * step) / 400).eye
+      const eye = tourAt([from, to], (from.stand ?? STAND_SECONDS) + (glide * step) / 400).eye
       for (const box of boxes) {
         const gap = outside(eye, box)
         if (gap < nearest.gap)
