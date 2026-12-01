@@ -98,13 +98,15 @@ export interface WorldOptions extends SettingOptions, SessionOptionsGiven {
    *  (`INVALID_FIXED_TIME_STEP` else). Left out, the wall clock. */
   fixedTimeStep?: number
   /** The engine's loading indicator over the canvas, while a person waits on it: from the world's
-   *  creation to its first image presented, a veil with the step under way in plain words, its count
-   *  in figures and a bar where it counts, and no time counted; for a load begun after, or a session opening again, a line on the canvas' lower edge; a fault, its
-   *  words and its code, till a session opens again or an image is drawn. Only over a canvas a
-   *  document holds; it never moves the page's layout. `false` turns it off — a page that draws its
-   *  own reads `world.loading` and hears `world.onLoading` —; `{ words }` gives its words in the
-   *  page's language, by step id (`LOADING_WORDS`), and `fault`, English for a word left out.
-   *  @defaultValue true */
+   *  creation to its first image presented, a veil with the step under way in plain words, its
+   *  count in figures and a bar where it counts, and no time counted; for a load begun after, or a
+   *  session opening again, a line on the canvas' lower edge; a fault, its words and its code, till
+   *  a session opens again or an image is drawn. Only over a canvas a document holds; it never
+   *  moves the page's layout. `false` turns it off — a page that draws its own reads
+   *  `world.loading` and hears `world.onLoading` —; `{ words }` gives this world's words in the
+   *  page's language (`LoadingWords`: by step id, `LOADING_WORDS`, and `fault`), which win key by
+   *  key over those the page gave every world (`setLoadingWords`), English for a word neither
+   *  gives. @defaultValue true */
   loadingIndicator?: import('./loading/state.ts').LoadingIndicatorOptions
 }
 

@@ -1,6 +1,7 @@
 import { families } from '../../host/families.ts'
 import { engineErrorOf } from '../../../../../sdk-core/src/contracts/errorCodes.ts'
 import type { LoadingIndicator } from './indicator.ts'
+import { loadingWord } from './pageWords.ts'
 import type { WorldOptions } from '../options.ts'
 import type { WorldDevice } from '../sharedDevice.ts'
 import type { FrameMetrics } from '../../../../../sdk-core/src/contracts/metrics.ts'
@@ -8,6 +9,7 @@ import {
   createWorldLoading,
   type FirstImageFields,
   type LoadingIndicatorOptions,
+  type LoadingWords,
   type WorldLoading,
   type WorldLoadingState,
 } from './state.ts'
@@ -27,7 +29,9 @@ function followLoading(
 ) {
   if (option === false || !canvas.ownerDocument?.defaultView) return
   // `null`, from a page in JavaScript, reads as an option not given.
-  const words = typeof option === 'object' && option !== null ? option.words : undefined
+  const own = typeof option === 'object' && option !== null ? option.words : undefined
+  // Its words read as it writes: the world's own, else the page's (`setLoadingWords`).
+  const words = (key: keyof LoadingWords) => loadingWord(own, key)
   let shown: LoadingIndicator | null = null,
     asked = false
   const seen = (state: WorldLoading) => {
