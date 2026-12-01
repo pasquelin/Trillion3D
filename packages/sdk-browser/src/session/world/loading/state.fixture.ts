@@ -4,8 +4,10 @@ import type { FrameMetrics } from '../../../../../sdk-core/src/contracts/metrics
 import { createWorldLoading, type FirstImageFields, type WorldLoading } from './state.ts'
 
 /** A drawing world's loading, its frames' hook kept to be called, every state it told kept; `inputs`,
- *  the fields its first image waits for and its clock. */
-export function drawing(inputs: { fields?: () => FirstImageFields; now?: () => number } = {}) {
+ *  the fields its first image waits for, its clock and whether it draws its frames now. */
+export function drawing(
+  inputs: { fields?: () => FirstImageFields; now?: () => number; drawing?: () => boolean } = {},
+) {
   const hooks = new Set<(frame: { metrics: FrameMetrics }) => void>()
   const onFrame = (hook: (frame: { metrics: FrameMetrics }) => void) => (
     hooks.add(hook),

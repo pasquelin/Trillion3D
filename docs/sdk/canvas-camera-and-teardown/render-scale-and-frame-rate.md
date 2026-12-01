@@ -145,7 +145,8 @@ images stop, and with them the `onFrame` hooks, which follow a drawn frame: the 
 handed the seconds lived since the last. The session stays open, its memory held; a page left
 hidden still gives its GPU memory back after ten seconds, as ever — counted once nobody waits on
 the world (`world.loading.waiting`): an opening, a session opening again or a model loading is kept
-through a glance at another tab, not thrown away —, and the session opened again once it is shown
+through a glance at another tab, not thrown away; its image, which it does not draw, is waited on by
+nobody —, and the session opened again once it is shown
 does not draw either. An image the page asks itself — `awaitPages()`, a capture — is
 still drawn. `true` draws again from the next frame; the view has settled at the first main image
 `world.diagnostic.why` records `still` after it.

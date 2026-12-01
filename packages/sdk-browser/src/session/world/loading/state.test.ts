@@ -231,3 +231,28 @@ test('a session opened again before the first image counts its own fields from n
     `never more than 832 in all: ${seen}`,
   )
 })
+
+test('a world told not to draw waits on no image once its session is open, its models still waited for; drawn again, its image is', () => {
+  // Mutant: `standing` reads no `drawing` — a world its page told not to draw would wait on an
+  // image forever, and its page left hidden would keep its session for good (`pageLeave.ts`).
+  let on = false
+  const { loading, frame } = drawing({ drawing: () => on })
+  loading.granted()
+  loading.noted('preparation', 'Reading the cache', { phase: 'manifest', completed: 0, total: 1 })
+  assert.deepEqual([loading.read().step, loading.read().waiting], ['cache', true], 'its opening')
+  loading.noted('preparation', 'MeasuredWorld ready', { phase: 'ready', completed: 1, total: 1 })
+  assert.deepEqual(
+    [loading.read().step, loading.read().waiting, loading.read().opening],
+    [null, false, true],
+    'its session open, its image withheld: still to come, waited for by nobody',
+  )
+  const load = loading.started()
+  assert.deepEqual([loading.read().step, loading.read().waiting], ['models', true], 'a model loads')
+  load.ended()
+  assert.equal(loading.read().waiting, false)
+  on = true
+  loading.drawingChanged()
+  assert.deepEqual([loading.read().step, loading.read().waiting], ['image', true], 'drawn again')
+  frame('drawn')
+  assert.deepEqual([loading.read().waiting, loading.read().opening], [false, false])
+})

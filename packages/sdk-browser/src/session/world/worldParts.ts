@@ -501,7 +501,9 @@ function builtParts(
   taken.push(device)
   // The fields its first image waits for, read through the session open when its frames are heard.
   const fields = () => lateRuntime().explorer?.engine.firstImageFields() ?? NO_FIELDS
-  const loading = worldLoadingOf({ canvas, frames, device, fields }, options, headless)
+  // Whether it draws, read once its session is open: its switches are made after it.
+  const drawing = () => switches.held.drawing
+  const loading = worldLoadingOf({ canvas, frames, device, fields, drawing }, options, headless)
   taken.push({ dispose: () => loading.close() }) // its indicator, frames' hook, device's hearing
   const loader = worldLoaderOf({ device, options, pools, loading }, lateRuntime, () => switches)
   const scene = new Scene(loader)
