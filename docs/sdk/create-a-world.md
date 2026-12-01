@@ -285,17 +285,20 @@ failed by the network within a second — one blocked address is no network down
 while the browser says it is offline, or a read's six tries spent on the network with its origin
 not reached meanwhile close it: its reads wait instead of sending, holding their place, as long as
 the network is down, never failed for it — every `loader` read (`texture`, `cubeTexture`,
-`imageBitmap`, `data`, `file`, `sound`, `lightProfile`) takes a `signal` to get out. At the end of
+`imageBitmap`, `data`, `sound`, `lightProfile`; `file` after its `as`) takes an options object
+`{ signal }` to get out (`loader.texture(url, { signal })`; a loader handed to `Array.map` takes
+its index for nothing), and a `signal` that is no `AbortSignal` is refused (`INVALID_OPTIONS`). At the end of
 each wait, one that grows to 8 s (8 s while offline), the gate sends its own probe, never a read:
 a `HEAD`, `no-cors`, past every cache, to a neutral address — the last of its origin that
 answered, else its root. Any answer opens the gate; a failure closes it again. An ordinary answer,
 maybe the HTTP cache's or a service worker's, opens none; a gate forgets its closings once it
-stayed open 8 s, and a closed one nobody waits on is let go, once its wait ends too. `online` or
-the page shown again opens every gate. Offline, requests still go: a local server or a service
-worker may answer. A read whose six tries the network failed while its origin was reached
-meanwhile is judged alone: its address gets a probe of its own — answered, CORS or a refusal;
-failed, a block (an ad blocker, a firewall on that path) — and failing twice more by the network,
-a second apart, it is cut off: `cannot read <url>: CORS or refused`, or `blocked or refused`
+stayed open 8 s, and a closed one nobody waits on opens again, once its wait ends too, what it
+knew of its origin kept. `online` or the page shown again opens every gate. Offline, requests
+still go: a local server or a service worker may answer. A read whose six tries the network failed
+while its origin was reached meanwhile, the browser online, is judged alone: its address gets a
+probe of its own — answered, CORS or a refusal —, and failing it its origin's neutral address does
+— answered, a block (an ad blocker, a firewall on that path); failed too, the network is down and
+the read waits at its gate —; failing twice more by the network, a second apart, it is cut off: `cannot read <url>: CORS or refused`, or `blocked or refused`
 (`details.cutOff`). An http address on an https page (mixed content), which the browser blocks,
 is refused at once, but on `localhost`. What still fails is `RESOURCE_HTTP_ERROR` (`details.url`,
 `details.status`, `null` for the network).
