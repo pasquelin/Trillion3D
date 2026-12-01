@@ -9,7 +9,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
-import { HTTP_ATTEMPTS } from '../../geometry/cluster/checked.ts'
+import { HTTP_ATTEMPTS } from '../../session/host/onDemand.ts'
 import { RETRY_AFTER_CAP_MS } from '../../geometry/cluster/retryCap.ts'
 import { servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 import { heard } from '../../frame/slots/passSlotRun.fixture.ts'

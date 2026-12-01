@@ -16,7 +16,7 @@ import {
   servedFamily,
 } from '../../frame/slots/passSlot.fixture.ts'
 import { stillClock } from '../../frame/slots/censusHold.fixture.ts'
-import { HTTP_ATTEMPTS } from '../../geometry/cluster/checked.ts'
+import { HTTP_ATTEMPTS } from '../../session/host/onDemand.ts'
 import { slotDrawsAgain } from '../../frame/slots/run.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { loadFogCode, sunFogWaiting } from './kit.fixture.ts'

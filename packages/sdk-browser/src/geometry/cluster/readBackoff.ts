@@ -12,11 +12,11 @@ const QUICK_BASE_MS = 250
 /** The longest quick wait, ms. */
 const QUICK_CAP_MS = 8_000
 
-/** The wait before the next request of a read after its `failures`-th failure in a row: uniform
- *  under `QUICK_BASE_MS · 2^(failures − 1)`, at most `QUICK_CAP_MS` (full jitter), and never under
- *  `floor`, the wait its server asked (`Retry-After`). */
+/** The wait before the next request of a read after its `failures`-th failure in a row: `floor`,
+ *  the wait its server asked (`Retry-After`), then uniform under `QUICK_BASE_MS · 2^(failures − 1)`,
+ *  at most `QUICK_CAP_MS` (full jitter): reads its server held back together go apart. */
 export const quickWait = (failures: number, floor = 0) =>
-  Math.max(floor, Math.random() * Math.min(QUICK_CAP_MS, QUICK_BASE_MS * 2 ** (failures - 1)))
+  floor + Math.random() * Math.min(QUICK_CAP_MS, QUICK_BASE_MS * 2 ** (failures - 1))
 
 /** `ms` spread over ±25 %: waits begun together end apart. */
 export const spread = (ms: number) => ms * (0.75 + Math.random() / 2)

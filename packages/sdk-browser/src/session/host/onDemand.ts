@@ -1,9 +1,15 @@
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
-import { HTTP_ATTEMPTS, pause } from '../../geometry/cluster/checked.ts'
+import { pause } from '../../geometry/cluster/checked.ts'
+import { link } from '../../geometry/cluster/connectivity.ts'
 import { RETRY_AFTER_CAP_MS } from '../../geometry/cluster/retryCap.ts'
 import { FAMILY_LOAD_FAILED_ID } from './familyLoadFailedId.ts'
 import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 import { later } from '../../frame/scheduling.ts'
+
+/** The imports of a family's round. */
+export const HTTP_ATTEMPTS = 2
+/** The origin the family chunks are served from, beside this module: the gate their imports pass. */
+const ORIGIN = new URL(import.meta.url).origin
 
 /** The refusal of a family's round: every attempt failed, the last `cause` kept. */
 const loadRefused = (family: string, cause: unknown) =>
@@ -100,13 +106,37 @@ function refusalsOf(family: string, refused: (error: EngineError) => void, ended
   }
 }
 
+/** One round's imports of `load`, `HTTP_ATTEMPTS` at most, each behind the gate of the chunks'
+ *  origin as `round` (`link.ready`): the module once one lands, else the last failure. */
+async function imported<M>(load: () => Promise<M>, round: object) {
+  let cause: unknown
+  for (let tried = 0; tried < HTTP_ATTEMPTS; tried++) {
+    const gate = link.ready(ORIGIN, round)
+    if (gate && (await gate)) {
+      cause = `cannot reach ${ORIGIN}: network or CORS`
+      continue
+    }
+    try {
+      const module = await load()
+      // Passed a gate that was closed, it shows the origin answers.
+      if (gate) link.answered(ORIGIN)
+      return { landed: true as const, module }
+    } catch (error) {
+      cause = error
+      link.dropped(ORIGIN, round) // its gate's probe, it may have been: another goes
+    }
+  }
+  return { landed: false as const, cause }
+}
+
 /**
  * The engine's one on-demand loader: a module imported on its first use, which the
  * CDN bundle makes a chunk of its own (`scripts/build/bundle-fold.ts`) that a page without that family
- * never downloads. An import that fails is tried again as the HTTP loader asks a file again
- * (`checked`, `HTTP_ATTEMPTS` in all: a failed import carries no status, which `checked` treats as
- * the network's, worth a second try); what still fails is a `FAMILY_LOAD_FAILED` naming the
- * family, told to `refused` once per round.
+ * never downloads. An import that fails is tried again at once, `HTTP_ATTEMPTS` in all — a failed
+ * import carries no status: the network's, worth a second try —, each behind the connectivity
+ * gate of the chunks' origin (`link.ready`): no import is sent while the reads of that origin wait
+ * on the network, and one whose origin alone is cut off is a failed try. What still fails is a
+ * `FAMILY_LOAD_FAILED` naming the family, told to `refused` once per round.
  * A refusal is not kept for the session: the next ask starts a new round, once the longest wait
  * of the HTTP loader (`RETRY_AFTER_CAP_MS`) has passed since it on the engine's one CPU clock
  * (`../../diagnostic/time/stopwatch.ts`). `get` starts the import and
@@ -134,20 +164,16 @@ export function onDemand<M>(
     waiters.prune()
     const wait = refusals.pauseLeft()
     if (wait > 0) await pause(wait)
-    let cause: unknown
-    for (let tried = 0; tried < HTTP_ATTEMPTS; tried++) {
-      try {
-        module = await load()
-        demand.arrived = true
-        refusals.forget()
-        waiters.tell(module)
-        return
-      } catch (error) {
-        cause = error
-      }
+    const tried = await imported(load, round)
+    if (tried.landed) {
+      module = tried.module
+      demand.arrived = true
+      refusals.forget()
+      waiters.tell(module)
+      return
     }
     loading = undefined // the next ask tries again
-    refusals.refuse(cause)
+    refusals.refuse(tried.cause)
   }
   const start = () => (loading ??= round())
   // `arrived` a data field set as it lands: an accessor would make the family a dictionary.

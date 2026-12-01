@@ -53,27 +53,38 @@ export const letGo = (response: Response) => void response.body?.cancel().catch(
 /** What an optional file's absence answers: a 404, or the 403 of a store that hides what it lacks. */
 const ABSENT = new Set([403, 404])
 
-/** The tries of the families' on-demand loader (`../../session/host/onDemand.ts`), its own policy. */
-export const HTTP_ATTEMPTS = 2
-
-/** One read: its address, its caller's signal, what goes with every request, its failures in a
- *  row — its requests and its body's cuts alike. */
+/** One read: its address and origin, its caller's signal, what goes with every request, its
+ *  failures in a row — its requests and its body's cuts alike. */
 type Read = {
   url: string
+  origin: string
   signal: AbortSignal | undefined
   request: Pick<RequestInit, 'headers' | 'priority'>
   failures: number
 }
 type Watch = ReturnType<typeof watchActivity>
-/** One request of a read: its answer and the watch on it, or what it failed by. */
-type Asked = { response: Response; watch: Watch } | { response?: undefined; cause: unknown }
+/** One request of a read: its answer and the watch on it, or what it failed by and whether it was
+ *  its gate's probe. */
+type Asked =
+  { response: Response; watch: Watch } | { response?: undefined; cause: unknown; probe: boolean }
 
-/** `read`'s refusal: the answer it got, or the cause it failed by, with no status. */
-function refusal({ url, failures }: Read, response?: Response, cause?: unknown) {
+/** The origin of `url`, its connectivity gate's (`link`); none for an address with none. */
+function originOf(url: string) {
+  try {
+    return new URL(url, globalThis.location?.href).origin
+  } catch {
+    return ''
+  }
+}
+
+/** `read`'s refusal: the answer it got, or the cause it failed by, with no status — and whether
+ *  the network was up as its origin saw it (`linkUp`, `link.up`). */
+function refusal(read: Read, response?: Response, cause?: unknown) {
+  const { url, failures } = read
   if (!response) {
     const tries = failures === 1 ? 'one request' : `${failures} requests`
     return new EngineError('RESOURCE_HTTP_ERROR', `${url}: ${String(cause)} (${tries})`, {
-      ...{ url, status: null, contentType: null },
+      ...{ url, status: null, contentType: null, linkUp: link.up(read.origin) },
     })
   }
   const contentType = response.headers.get('content-type'),
@@ -86,43 +97,44 @@ function refusal({ url, failures }: Read, response?: Response, cause?: unknown) 
   )
 }
 
-/** One request of `read`, behind the connectivity gate but for a folder held in memory, told to
- *  the gate; an aborted signal rejects with its reason. */
-async function requested(read: Read): Promise<Asked> {
-  const { url, signal, request } = read
+/** One request of `read`, with `headers`, behind its origin's gate but for a folder held in memory,
+ *  told to the gate; an aborted signal rejects with its reason, its probe let go. */
+async function requested(read: Read, headers = read.request.headers): Promise<Asked> {
+  const { url, origin, signal, request } = read
   signal?.throwIfAborted()
-  const held = heldFolders.answer(url, request.headers)
+  const held = heldFolders.answer(url, headers)
   if (held) return { response: held, watch: watchActivity(signal) }
-  const gate = link.ready(signal)
-  if (gate) await gate
-  signal?.throwIfAborted()
+  const gate = link.ready(origin, read, signal)
+  if (gate && (await gate))
+    return { cause: `cannot reach ${origin}: network or CORS`, probe: false }
+  if (signal?.aborted) throw (link.dropped(origin, read), signal.reason)
   const watch = watchActivity(signal)
   try {
-    const response = await fetch(url, { ...request, signal: watch.signal })
-    link.answered()
+    const response = await fetch(url, { ...request, headers, signal: watch.signal })
+    link.answered(origin)
     return { response, watch }
   } catch (cause) {
     watch.end()
-    if (signal?.aborted) throw (link.dropped(), signal.reason)
-    link.failed()
-    return { cause }
+    if (signal?.aborted) throw (link.dropped(origin, read), signal.reason)
+    return { cause, probe: link.failed(origin, read) }
   }
 }
 
 /** The failure of `read` that may pass, `response` or `cause`, counted: refused once its quick
- *  tries are spent, else waited out (`quickWait`, never under the server's `Retry-After`). */
+ *  tries are spent, else waited out (`quickWait`, above the server's `Retry-After`). */
 async function failedOnce(read: Read, response?: Response, cause?: unknown) {
   if (++read.failures >= QUICK_TRIES) throw refusal(read, response, cause)
   await pause(quickWait(read.failures, response ? retryAfter(response) : 0), read.signal)
 }
 
-/** `read`'s first answer another request would not change: asked again while it fails in a way
- *  that may pass (`transient`), refused once its quick tries are spent. */
-async function answered(read: Read) {
+/** `read`'s first answer another request would not change, asked with `headers`: asked again while
+ *  it fails in a way that may pass (`transient`), refused once its quick tries are spent. A probe's
+ *  failure is its gate's: no try of its read, which waits on the gate again. */
+async function answered(read: Read, headers?: HeadersInit) {
   for (;;) {
-    const asked = await requested(read)
+    const asked = await requested(read, headers)
     if (!asked.response) {
-      await failedOnce(read, undefined, asked.cause)
+      if (!asked.probe) await failedOnce(read, undefined, asked.cause)
       continue
     }
     const { response, watch } = asked
@@ -133,62 +145,88 @@ async function answered(read: Read) {
   }
 }
 
-/** The bytes a 206 announces (`Content-Range`), 0 for any other answer. */
-function rangeBytes(response: Response) {
+/** Where `response` lies in its file: its range's first and last byte (`Content-Range`), from 0 to
+ *  the end for a whole file. */
+function spanOf(response: Response) {
   const range = /^bytes (\d+)-(\d+)\//.exec(response.headers.get('content-range') ?? '')
-  return response.status === 206 && range ? Number(range[2]) - Number(range[1]) + 1 : 0
+  return range ? [Number(range[1]), Number(range[2])] : [0, NaN]
 }
+/** What names `response`'s version of its file: a strong ETag, else its Last-Modified. */
+function versionOf(response: Response) {
+  const tag = response.headers.get('etag')
+  return tag && !tag.startsWith('W/') ? tag : response.headers.get('last-modified')
+}
+/** A resumed read whose file changed, or cannot be shown the same, after bytes were given. */
+const CHANGED = 'the file changed while it was read'
 
 /** The reader of `response`'s body, watched (`watchActivity`); none for no body. */
 const readerOf = (response: Response, watch: Watch) => watch.body(response).body?.getReader()
 
 /**
- * `first`'s body as one stream that outlives a cut: a body that fails on its way, or ends short
- * of the bytes its range announced, is a failure of its read that may pass — asked again after
- * its wait, its tries shared with its requests', the bytes already given skipped in the new
- * answer —; its caller's abort fails it with its reason. Each byte is given once.
+ * The request that takes `first`'s read up again once `given` of its bytes were given: its rest
+ * alone, by a Range from where it stopped and an `If-Range` on its version, or, nothing given yet,
+ * the read anew; and whether `again`, its answer, is that rest — a 206 from that byte, or the same
+ * answer anew. No version to show it the same, bytes given: it cannot be taken up (`CHANGED`).
+ */
+function resumeOf(read: Read, first: Response, given: number) {
+  const [from, to] = spanOf(first),
+    version = versionOf(first)
+  if (!given) {
+    const same = (again: Response) => again.status === first.status && spanOf(again)[0] === from
+    return { headers: read.request.headers, same }
+  }
+  if (!version) throw refusal(read, undefined, CHANGED)
+  const headers = Object.fromEntries(new Headers(read.request.headers))
+  headers.range = `bytes=${from + given}-${Number.isNaN(to) ? '' : to}`
+  headers['if-range'] = version
+  const same = (again: Response) => again.status === 206 && spanOf(again)[0] === from + given
+  return { headers, same }
+}
+
+/**
+ * `first`'s body as one stream that outlives a cut: a body that fails on its way, or ends short of
+ * the bytes its range announced, is a failure of its read that may pass, taken up after its wait,
+ * its tries shared with its requests' — its rest alone, the same version of the file (`resumeOf`);
+ * a file that changed meanwhile fails it, named, a refusal its real status. Its caller's abort
+ * fails it with its reason; its cancel lets the read go. Each byte is given once.
  */
 function resumable(read: Read, first: Response, watch: Watch) {
   const { status, statusText, headers } = first,
-    announced = rangeBytes(first)
+    [from, to] = spanOf(first),
+    announced = status === 206 && !Number.isNaN(to) ? to - from + 1 : 0
   let reader = readerOf(first, watch)
   if (!reader) return first
   let given = 0,
-    skip = 0,
     cancelled = false
   const resume = async (cause: unknown) => {
     read.signal?.throwIfAborted()
-    link.failed()
+    link.failed(read.origin, read)
     await failedOnce(read, undefined, cause)
-    const again = await answered(read)
-    if (again.response.status !== status) {
+    if (cancelled) return
+    const rest = resumeOf(read, first, given)
+    const again = await answered(read, rest.headers)
+    const fits = rest.same(again.response)
+    if (cancelled || !fits) {
       letGo(again.response)
       again.watch.end()
-      throw refusal(read, undefined, `answered ${again.response.status} where ${status} began`)
     }
+    if (cancelled) return
+    if (!fits)
+      throw again.response.ok ? refusal(read, undefined, CHANGED) : refusal(read, again.response)
     reader = readerOf(again.response, again.watch)
-    skip = given
   }
   const next = async (): Promise<Uint8Array | undefined> => {
-    for (;;)
+    while (!cancelled)
       try {
         const { done, value } = await reader!.read()
-        if (cancelled) return undefined
-        if (done && (skip > 0 || given < announced))
-          throw new TypeError(`the body ended at byte ${given} of ${announced}`)
-        if (done) return undefined
-        if (skip >= value.byteLength) {
-          skip -= value.byteLength
-          continue
-        }
-        const fresh = skip ? value.subarray(skip) : value
-        skip = 0
-        given += fresh.byteLength
-        return fresh
+        if (cancelled || (done && given >= announced)) return undefined
+        if (done) throw new TypeError(`the body ended at byte ${given} of ${announced}`)
+        given += value.byteLength
+        return value
       } catch (cause) {
-        if (cancelled) return undefined
-        await resume(cause)
+        if (!cancelled) await resume(cause)
       }
+    return undefined
   }
   const body = new ReadableStream<Uint8Array>({
     async pull(controller) {
@@ -199,7 +237,8 @@ function resumable(read: Read, first: Response, watch: Watch) {
     },
     cancel(reason) {
       cancelled = true
-      return reader?.cancel(reason)
+      // A body already cut has nothing to let go: its failure is the read's no more.
+      return reader?.cancel(reason).catch(() => {})
     },
   })
   return new Response(body, { status, statusText, headers })
@@ -224,7 +263,7 @@ export async function checked(
   signal?: AbortSignal,
   request: Pick<RequestInit, 'headers' | 'priority'> = {},
 ) {
-  const read: Read = { url, signal, request, failures: 0 }
+  const read: Read = { url, origin: originOf(url), signal, request, failures: 0 }
   const { response, watch } = await answered(read)
   if (response.ok) return resumable(read, response, watch)
   letGo(response)

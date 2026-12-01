@@ -4,6 +4,7 @@ import type { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { RETRY_AFTER_CAP_MS } from '../../geometry/cluster/retryCap.ts'
 import { stillClock } from '../../frame/slots/censusHold.fixture.ts'
 import { onDemand } from './onDemand.ts'
+import { link } from '../../geometry/cluster/connectivity.ts'
 
 test('a module on demand is imported once, on the first read, and read once it has arrived', async () => {
   let imports = 0
@@ -134,4 +135,30 @@ test('a refused round’s pause ends on the engine’s clock: a timer that fires
   } finally {
     before()
   }
+})
+
+test('an import waits while the gate of its chunks’ origin is closed, then goes as its probe', async (t) => {
+  const clock = { now: 0 }
+  t.mock.method(performance, 'now', () => clock.now)
+  t.mock.method(Math, 'random', () => 0)
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const origin = new URL(import.meta.url).origin // the chunks lie beside the loader
+  ;[0, 1, 2].forEach(() => link.failed(origin, {})) // a burst: the gate closed for 375 ms
+  let imports = 0
+  const code = onDemand(
+    'stats',
+    async () => (imports++, { name: 'stats' }),
+    () => {},
+  )
+  void code.get()
+  await new Promise(setImmediate)
+  assert.equal(imports, 0, 'no import while the network is waited for')
+  clock.now = 375
+  t.mock.timers.tick(375)
+  await code.settled()
+  assert.deepEqual(
+    [imports, code.arrived, link.waits()],
+    [1, true, false],
+    'it went, and opened it',
+  )
 })

@@ -6,7 +6,7 @@
 // within the family's pause, then moved past it (`RETRY_AFTER_CAP_MS`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { HTTP_ATTEMPTS } from '../../geometry/cluster/checked.ts'
+import { HTTP_ATTEMPTS } from '../../session/host/onDemand.ts'
 import { RETRY_AFTER_CAP_MS } from '../../geometry/cluster/retryCap.ts'
 import { stillClock } from '../../frame/slots/censusHold.fixture.ts'
 import { draw, settleImages } from '../../frame/slots/passSlot.fixture.ts'
