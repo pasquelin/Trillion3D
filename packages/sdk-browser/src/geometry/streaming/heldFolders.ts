@@ -49,6 +49,16 @@ function answer(path: string, bytes: Uint8Array, range: string | null) {
   return new Response(part, { status: 206, headers })
 }
 
+/** `path` as an address writes it, decoded — a name the address had to escape, a space as `%20` —;
+ *  none where it cannot be decoded (a `%` no escape follows), which names no file. */
+function decoded(path: string) {
+  try {
+    return decodeURIComponent(path)
+  } catch {
+    return undefined
+  }
+}
+
 /** The compiled folders a page holds in memory, read as a server's (`heldFolders.ts`). */
 export const heldFolders = {
   /** Holds `files`, each by its path from the folder's root, at an address of its own, handed
@@ -71,14 +81,16 @@ export const heldFolders = {
   holds: (url: string) => url.startsWith(FOLDER),
   /** The answer to a read of `url` with `headers` (its `Range`), where it is under a folder's
    *  address — the file, its range, or a 404 for a file the folder lacks or a folder let go —; null
-   *  for any other address, which goes to the network. */
+   *  for any other address, which goes to the network. A file is found by its path as the address
+   *  writes it, else as it decodes it. */
   answer(url: string, headers?: HeadersInit): Response | null {
     if (!url.startsWith(FOLDER)) return null
     const cut = url.indexOf('/', FOLDER.length) + 1
     const files = cut > 0 ? folders.get(url.slice(0, cut)) : undefined
-    const path = decodeURIComponent(url.slice(cut).split(/[?#]/)[0]!)
-    const bytes = files?.get(path)
+    const raw = url.slice(cut).split(/[?#]/)[0]!
+    const path = files?.has(raw) ? raw : decoded(raw)
+    const bytes = path === undefined ? undefined : files?.get(path)
     if (!bytes) return new Response(null, { status: 404 })
-    return answer(path, bytes, new Headers(headers).get('range'))
+    return answer(path!, bytes, new Headers(headers).get('range'))
   },
 }

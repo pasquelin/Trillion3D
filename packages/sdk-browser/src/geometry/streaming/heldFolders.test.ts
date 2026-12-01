@@ -89,3 +89,32 @@ test('a folder let go keeps nothing and answers nothing more', async (t) => {
   assert.equal(heldFolders.size, before, 'its bytes are no longer held')
   await assert.rejects(checked(`${base}a.bin`), (error) => refused(error, 404))
 })
+
+// Mutant: every path decoded first, red: `50%.png` throws, taken for the network's failure and
+// asked again, and a name holding `%20` is never found.
+test('a file is found by its name as the address writes it, else decoded; one that cannot be decoded is a 404', async (t) => {
+  noFetch(t)
+  const base = held(t, [
+    ['50%.png', bytes(5)],
+    ['a%20b.bin', bytes(6)],
+    ['a c.bin', bytes(7)],
+  ])
+  const read = async (path: string) =>
+    new Uint8Array(await (await checked(new URL(path, base).href, undefined, 1)).arrayBuffer())
+  assert.deepEqual(await read('50%.png'), bytes(5), 'a literal %')
+  assert.deepEqual(await read('a%20b.bin'), bytes(6), 'a name that holds %20')
+  assert.deepEqual(await read('a c.bin'), bytes(7), 'a space the address escaped')
+  await assert.rejects(checked(`${base}100%`, undefined, 1), (error) => refused(error, 404))
+})
+
+// A held folder answers every range by its bytes alone: the page cache never keeps a whole file
+// under its address (`ranged.ts`, `keepFile`), which would outlive the folder let go.
+test('ranges of a held file leave no whole file in the page cache', async (t) => {
+  noFetch(t)
+  const url = `${held(t, [['pages.bin', new Uint8Array(4096)]])}pages.bin`
+  const cache = createPageCache()
+  await cache.readRange(url, 0, 16)
+  await cache.readRange(url, 1024, 16)
+  assert.equal(cache.bytes, 0, 'nothing kept under the held address')
+  assert.equal(cache.file(url), undefined)
+})
