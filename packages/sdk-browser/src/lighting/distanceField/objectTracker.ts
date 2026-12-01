@@ -52,10 +52,13 @@ export type RuntimeField = (root: TrackedRoot) => MeshField | undefined
 
 /** The run-time fields' builds as the tracker follows them (`runtime/runtimeFields.ts`): a number
  *  that moves each time one ends, and the trees whose builds ended since a number read, none where
- *  they are no longer held — the tracker then reads the roots again as a whole. */
+ *  they are no longer held — the tracker then reads the roots again as a whole —; `readTo` tells
+ *  that a whole read placed what had ended up to a number: those trees are let go, where they would
+ *  be held, their meshes with them, till the next landing a poll reads. */
 export interface EndedFields {
   readonly version: number
   endedSince(since: number): readonly RayTracingTree[] | undefined
+  readTo(version: number): void
 }
 
 /** Where `ask` hands a root's fields: nowhere, the asking alone starts a build. */
@@ -263,9 +266,11 @@ function pollListed(
 }
 
 /** How the tracker places the run-time fields that ended since a sync: `version` moves each time
- *  one ends, and `place` places those since `since` (`placeEnded`), false where it cannot. */
+ *  one ends, `place` places those since `since` (`placeEnded`), false where it cannot, and `read`
+ *  lets go those up to a version a whole read placed (`EndedFields.readTo`). */
 interface PlacesEnded {
   version(): number
+  read(version: number): void
   place(
     since: number,
     roots: readonly TrackedRoot[],
@@ -290,6 +295,7 @@ export function createSync(
   let lastRoots: readonly TrackedRoot[] | undefined
   let lastCount = -1
   let lastEpoch = NaN
+  let lastRanks = NaN
   let lastRevision = NaN
   let lastVersion = NaN
   const written = createWrittenItems()
@@ -305,8 +311,13 @@ export function createSync(
     maxRadius: number,
     revision = NaN,
     writtenRank?: (write: number) => number,
+    ranks = 0,
   ) => {
-    const shaped = roots !== lastRoots || roots.length !== lastCount || epoch !== lastEpoch
+    const shaped =
+      roots !== lastRoots ||
+      roots.length !== lastCount ||
+      epoch !== lastEpoch ||
+      ranks !== lastRanks
     const version = ended ? ended.version() : NaN
     const landed = !!ended && version !== lastVersion
     if (!shaped && !landed && revision === lastRevision) return
@@ -331,8 +342,10 @@ export function createSync(
       lastRoots = roots
       lastCount = roots.length
       lastEpoch = epoch
+      lastRanks = ranks
       written.forget()
       readWhole(roots, moving, maxRadius)
+      ended?.read(version)
     }
     lastVersion = version
     lastRevision = revision
@@ -396,6 +409,7 @@ export function createObjectTracker(
   }
   const placesEnded: PlacesEnded | undefined = ended && {
     version: () => ended.version,
+    read: (version) => ended.readTo(version),
     place(since, roots, moving, maxRadius) {
       const trees = ended.endedSince(since)
       return !!trees && placeEnded(table, index, awaited, trees, listRoot, roots, moving, maxRadius)
@@ -407,7 +421,11 @@ export function createObjectTracker(
      *  `revision` (`rootsRevision`), where it is given, whenever a root may read otherwise: at the
      *  same one, no placement is polled, each being level with its root since the last sync. Where
      *  `writtenRank` (`rootsRevision.ts`) says what each of its moves named, only the placements
-     *  those name are, as long as each named a rank and they are few enough for that to pay. */
+     *  those name are, as long as each named a rank and they are few enough for that to pay.
+     *  `ranks` (the layout's `ranksEpoch`) moves when a rank names another root: a compaction keeps
+     *  the list and, roots added after it, its count, and a root added so has no placement a poll
+     *  would find, nor a rank the last whole read found awaiting its field (`placeEnded`) — the
+     *  roots are read again as a whole, once, at the image it moved. */
     sync: createSync(table, readWhole, placesEnded),
     /** Asks what `sync` would ask of `roots` — the field of each root cut at run time, its build
      *  started the first time (`RuntimeField`) — and places nothing: what an image does while the

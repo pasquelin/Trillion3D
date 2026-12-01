@@ -106,6 +106,7 @@ function endedFieldsOf(rt: Pick<WebgpuPagesRuntime, 'runtimeFields'>): EndedFiel
       return rt.runtimeFields?.fields.version ?? 0
     },
     endedSince: (since) => rt.runtimeFields?.fields.endedSince(since),
+    readTo: (version) => rt.runtimeFields?.fields.readTo(version),
   }
 }
 

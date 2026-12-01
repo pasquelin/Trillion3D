@@ -10,9 +10,16 @@ import assert from 'node:assert/strict'
 import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import { createObjectTracker, type EndedFields, type TrackedRoot } from './objectTracker.ts'
 import { atlas, field, rootAt } from './objectTracker.fixture.ts'
+import { readTo, type Fields } from './runtime/fieldLine.ts'
 
 const NONE: readonly never[] = []
-const ended: EndedFields = { version: 0, endedSince: () => NONE }
+// A whole read lets go of the trees ended up to the version it read, through the fields' own step.
+const line = { closed: [], closedFrom: 0 } as unknown as Fields
+const ended: EndedFields = {
+  version: 0,
+  endedSince: () => NONE,
+  readTo: (read) => readTo(line, read),
+}
 
 test('a whole read of the roots as they stood, the builds followed and none awaited, allocates nothing', () => {
   const tiles = [field, { ...field, tile: 1 }] as MeshField[]

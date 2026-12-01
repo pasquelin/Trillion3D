@@ -146,6 +146,17 @@ export function endedSince(fields: Fields, since: number): readonly RayTracingTr
   return ended
 }
 
+/** The reader of `fields` read every root at version `read`, placing each field built by then: the trees that ended up to it are let
+ *  go, where they would be held — their meshes with them — till the next landing it reads. Makes nothing. */
+export function readTo(fields: Fields, read: number) {
+  const { closed } = fields
+  const gone = Math.min(read - fields.closedFrom, closed.length)
+  if (!(gone > 0)) return
+  closed.copyWithin(0, gone)
+  closed.length -= gone
+  fields.closedFrom += gone
+}
+
 /** `build` ended with `field`, or none — once: the workers' whole measure of it withdrawn, its record told. */
 export function close(fields: Fields, build: Build, field?: MeshField) {
   if (build.closed) return

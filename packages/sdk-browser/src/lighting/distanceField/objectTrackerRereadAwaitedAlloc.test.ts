@@ -9,9 +9,16 @@ import assert from 'node:assert/strict'
 import type { RayTracingTree } from '../../../../sdk-core/src/lighting/rayTracingTree.ts'
 import { createObjectTracker, type EndedFields, type TrackedRoot } from './objectTracker.ts'
 import { atlas, field, rootAt } from './objectTracker.fixture.ts'
+import { readTo, type Fields } from './runtime/fieldLine.ts'
 
 const NONE: readonly never[] = []
-const ended: EndedFields = { version: 0, endedSince: () => NONE }
+// A whole read lets go of the trees ended up to the version it read, through the fields' own step.
+const line = { closed: [], closedFrom: 0 } as unknown as Fields
+const ended: EndedFields = {
+  version: 0,
+  endedSince: () => NONE,
+  readTo: (read) => readTo(line, read),
+}
 
 test('a whole read of the roots as they stood, roots of eight trees awaiting their fields, allocates nothing', () => {
   const trees = Array.from({ length: 8 }, () => ({}) as RayTracingTree)

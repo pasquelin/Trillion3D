@@ -40,8 +40,9 @@ export interface MeshFieldFrame {
   /** A number that changes when the scene changed shape. */
   readonly epoch: number
   /** The compactions of the roots' ranks so far (the layout's `ranksEpoch`): it moves when a rank
-   *  names another root, and the stand-ins are joined to the roots again (`HlodObjects.join`); the
-   *  placements see it through their roots (`objectTracker.ts`). */
+   *  names another root, and the stand-ins are joined to the roots again (`HlodObjects.join`) and
+   *  the placements read again as a whole (`objectTracker.ts` `sync`): a compaction keeps the list,
+   *  and roots added after it its count. */
   readonly ranksEpoch?: number
   /** A number that changes whenever a root may read otherwise (`rootsRevision`); none polls each frame. */
   readonly revision?: number
@@ -106,6 +107,7 @@ function updateScene(
     maxRadius,
     frame.revision,
     frame.writtenRank,
+    frame.ranksEpoch,
   )
   const budget = scene.budget(settings)
   const gpu = (scene.gpu ??= createAtlasGpu(device, budget.sizeXY))
