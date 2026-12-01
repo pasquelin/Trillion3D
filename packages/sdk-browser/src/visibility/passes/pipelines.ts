@@ -56,8 +56,9 @@ export const VIS_ID_TARGET: GPUColorTargetState = { format: 'r32uint' }
  * A SESSION'S VISIBILITY RASTER as one of its preparations made it
  * (`createWebgpuVisibilityRasterPipelines`): the owner of its pipelines in the device's cache
  * (`cachedBuild`), which every session drawing the same module shares — so a module drawn again
- * compiles nothing —, let go once the session's next preparation swaps in or the session closes
- * (`releasePipelines`), so a module no session draws any more is no longer kept; and the twins of
+ * compiles nothing —, let go once the session's next preparation swaps in (`releasePipelines`) or
+ * the session closes, kept a while then for a session that opens on the same module
+ * (`lingerPipelines`), so a module no session draws any more is no longer kept; and the twins of
  * each face mode's pipeline, by the kind of rows a slot holds (`BIN_KIND`). The pipeline itself is
  * the cutout slots':
  * - an opaque slot's: the same states and stages, its mask test compiled out (`VIS_UNMASKED`): it

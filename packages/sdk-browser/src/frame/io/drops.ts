@@ -1,5 +1,5 @@
 import { disposeWaterTargets } from '../../modules/water/engine.ts'
-import { releasePipelines } from '../../gpu/core/pipelineCache.ts'
+import { lingerPipelines } from '../../gpu/core/pipelineCache.ts'
 import type { WebgpuRunState } from '../backend/state/run.ts'
 import { disposeEntryCorners } from '../../blend/transparent/entryCorners.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -73,7 +73,8 @@ export function disposeVis(rt: WebgpuPagesRuntime) {
   vis.visPipelineBack = undefined
   vis.visPipelineNone = undefined
   vis.visPipelineFront = undefined
-  if (vis.raster) releasePipelines(vis.raster)
+  // Kept a while (`LINGER_MS`): the same scene opened again on the device compiles none of them.
+  if (vis.raster) lingerPipelines(vis.raster)
   vis.raster = undefined
   vis.drawLayerSlots = 1
   // Their bundles hold the pipelines and groups that go.
