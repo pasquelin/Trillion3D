@@ -7,8 +7,8 @@
  * preparation's phases, then each named step of the GPU preparation (`frame/prepare/preparePages.ts`,
  * `preparePhases.ts`, `cut.ts`), read here into their ids. Its frames then say the first view's
  * pages and the run-time fields its first image waits for (`state.ts`). Whatever the step, while a
- * read waits on the network (`../../../geometry/cluster/connectivity.ts`), the network is what is
- * waited for (`network`).
+ * read waits on the network (`../../../geometry/cluster/connectivity.ts`), the host it waits on is
+ * what is waited for (`network`, `waitingFor`).
  */
 export const LOADING_WORDS = {
   device: 'Asking for the graphics device',
@@ -33,6 +33,9 @@ export const LOADING_WORDS = {
   image: 'Drawing the first image',
   network: 'Waiting for the network',
 } as const
+
+/** The words of the step `network` once the host waited on is known. */
+export const waitingFor = (host: string) => `Waiting for ${host}`
 
 /** A step a person waits through (`LOADING_WORDS`). */
 export type WorldLoadingStep = keyof typeof LOADING_WORDS
