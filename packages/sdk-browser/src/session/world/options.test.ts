@@ -42,6 +42,7 @@ const WORLD_ONLY: Required<
   physics: true,
   quality: { preset: 'smooth' },
   debug: true,
+  loadingIndicator: true,
 }
 
 test('every option a session types reaches it; the world’s own and the explorer’s own never do', () => {
