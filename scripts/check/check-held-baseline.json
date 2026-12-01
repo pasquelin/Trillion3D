@@ -159,5 +159,7 @@
   "packages/sdk-core/src/world/material/lightPatternMaterial.ts:ALIVE": "A `weakValues` table: its keys are the materials' ids (strings), its values WeakRefs taken out as they are collected.",
   "packages/sdk-core/src/world/object/instances.ts:modelInstancing": "place is an arrow set by answerModelInstances that closes over nothing but the ModelInstances class: it names no world.",
   "packages/sdk-browser/src/modules/fog/voxelGraph.ts:found": "A scratch table `voxelGraphSet` fills and empties within one call, emptied on every return: it holds nothing between two calls.",
-  "packages/sdk-browser/src/wasm/sdkWasm.ts:bytes": "The bytes the page's one kernels module is instantiated from, read once and kept for its digest (`sdkWasmIdentity`)."
+  "packages/sdk-browser/src/wasm/sdkWasm.ts:bytes": "The bytes the page's one kernels module is instantiated from, read once and kept for its digest (`sdkWasmIdentity`).",
+  "packages/sdk-browser/src/geometry/cluster/connectivity.ts:gates": "One small record per origin the page ever read from that failed or answered: whether its gate is closed, the address its probe asks, when it was last reached. Page-wide like the HTTP loader it serves, it names no session and holds no bytes; a closed gate's timer and the platform's listeners go once it opens again.",
+  "packages/sdk-browser/src/lighting/distanceField/runtime/fieldCache.ts:pageFieldCache": "The page's cache of built run-time mesh fields, CPU data only, bounded at 64 MiB and let go least recently used first (docs/sdk/memory-budgets.md): shared by every session so a reopened scene or a game opened beside it builds nothing again; it holds no session, device or GPU resource."
 }
