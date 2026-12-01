@@ -70,7 +70,7 @@ export interface Fields {
   readonly kernel: VoxelKernel & Partial<KernelProgram & KernelLine>
   readonly tasks: RuntimeFieldTasks
   readonly failed: (error: unknown) => void
-  readonly built: () => void
+  readonly builtField: () => void
   readonly timed?: (record: FieldBuildRecord) => void
   /** The line's order while the first image is not shown; none keeps the order asked. */
   readonly order?: LineOrder
@@ -88,8 +88,14 @@ export interface Fields {
   /** The halves in the workers, each held till it lands, whatever it answers (`settled`). */
   readonly working: Set<Promise<void>>
   version: number
-  /** The builds asked and not ended (`building`). */
+  /** The trees whose builds ended, in the order they ended, the first ending the build after `closedFrom`: what a reader of the
+   *  fields places of them since a version it read (`RuntimeFields.endedSince`). */
+  readonly closed: RayTracingTree[]
+  closedFrom: number
+  /** The builds asked and not ended (`building`); asked, and ended with a field. */
   queued: number
+  asked: number
+  built: number
   /** The next field's number: below every compiled mesh's, which start at 0. */
   mesh: number
 }
@@ -117,6 +123,31 @@ export function finished(build: Build, began: number, run: FieldTaskRun, cpu: bo
   build.clock.record.cpu = cpu
 }
 
+/** The trees whose builds ended a reader may fall behind by at most: past them the oldest go, and a reader that missed them reads the
+ *  roots again as a whole (`RuntimeFields.endedSince`). One reader, the scene's tracker, takes them each image it updates. */
+export const CLOSED_HELD = 256
+
+/** `tree`'s build ended: noted for the reader, the oldest half let go past `CLOSED_HELD`. */
+function noteClosed(fields: Fields, tree: RayTracingTree) {
+  const { closed } = fields
+  closed.push(tree)
+  if (closed.length <= CLOSED_HELD) return
+  const gone = closed.length >> 1
+  closed.splice(0, gone)
+  fields.closedFrom += gone
+}
+
+/** The trees whose builds ended after version `since` of `fields`, in the order they ended, none where it is not one the fields hold
+ *  that far back; the fields let go of them all, their one reader asking from the version it now holds. */
+export function endedSince(fields: Fields, since: number): readonly RayTracingTree[] | undefined {
+  const { closed, closedFrom, version } = fields
+  if (!(since >= closedFrom && since <= version)) return undefined
+  const ended = closed.slice(since - closedFrom)
+  closed.length = 0
+  fields.closedFrom = version
+  return ended
+}
+
 /** `build` ended with `field`, or none — once: the workers' whole measure of it withdrawn, its record told. */
 export function close(fields: Fields, build: Build, field?: MeshField) {
   if (build.closed) return
@@ -127,7 +158,11 @@ export function close(fields: Fields, build: Build, field?: MeshField) {
     if (fields.abort.signal.aborted) return
     build.into.field = field
     fields.version++
-    if (field) fields.built()
+    noteClosed(fields, build.tree)
+    if (field) {
+      fields.built++
+      fields.builtField()
+    }
     build.clock.record.mesh = field?.mesh ?? NaN
     build.clock.record.totalMs = performance.now() - build.clock.asked
     fields.timed?.(build.clock.record)

@@ -17,6 +17,7 @@ import { cpuTakes, measureOnCpu } from './cpuMeasure.ts'
 import {
   close,
   ENDED,
+  endedSince,
   finished,
   inWorkers,
   numberOf,
@@ -42,7 +43,8 @@ import type { KernelLine } from './voxelLine.ts'
  * for the one ahead to end, every build's two trips to the workers stood one after the other, the device idle through them.
  * While the kernel's program is not ready the device waits for nothing: the workers measure builds whole meanwhile, as many as they have
  * room for, and the device races them once it is (`cpuMeasure.ts`). Each build's parts are timed and told once it ends (`FieldBuildRecord`).
- * A placement asks (`fieldOf`) and gets none until its field is built, when `version` moves and the scene reads its roots again. A build that
+ * A placement asks (`fieldOf`) and gets none until its field is built, when `version` moves and the scene places the placements of
+ * that tree (`endedSince`). A build that
  * fails is said (`failed`) and not tried again. While the session's first image is not shown (`LineOrder`), the builds whose meshes its
  * view's traces reach go first, and the workers plan as many ahead as they have room for: that image waits for those fields
  * (`sessionFields.ts`), so their plans run side by side, the device never idle behind one.
@@ -54,6 +56,13 @@ export interface RuntimeFields {
   awaits(root: TrackedRoot): boolean
   /** A number that moves each time a build ends. */
   readonly version: number
+  /** The trees whose builds ended — built, failed or let go — after `version` was `since`, in the order they ended; none where the
+   *  fields no longer hold that far back (`CLOSED_HELD`). One reader, which asks from the version it last read: what it is handed is let
+   *  go. The scene places the fields of those trees alone, never reading every root again (`../objectTracker.ts`). */
+  endedSince(since: number): readonly RayTracingTree[] | undefined
+  /** How many builds were asked, one a tree, and how many ended with a field: what a load waits on, for its indicator to read. */
+  readonly asked: number
+  readonly built: number
   /** Whether a build is queued or under way: a view is drawn till none is (`fieldsBuilding`, `../../../frame/loop/unsettled.ts`). */
   readonly building: boolean
   /** Held once no half of a build is in a worker and the build the device measures waits for an image's turn — `waiting`, held at once
@@ -215,6 +224,7 @@ async function measureLine(fields: Fields) {
  *  not already. */
 function ask(fields: Fields, tree: RayTracingTree, root: TrackedRoot, into: Build['into']) {
   fields.queued++
+  fields.asked++
   let end!: () => void
   const over = new Promise<void>((done) => (end = done))
   fields.ended = fields.ended.then(() => over)
@@ -248,13 +258,14 @@ export function createRuntimeFields(
 ): RuntimeFields {
   const abort = new AbortController()
   const fields: Fields = {
-    ...{ abort, kernel: kernelOf(abort.signal), tasks, failed, built, timed, order, line: [] },
+    ...{ abort, kernel: kernelOf(abort.signal), tasks, failed, timed, order, line: [] },
+    builtField: built,
     measuring: false,
     resume() {
       if (!fields.measuring) void measureLine(fields)
     },
     ...{ cpu: new Map(), raced: [], ended: Promise.resolve(), working: new Set() },
-    ...{ version: 0, queued: 0, mesh: -1 },
+    ...{ version: 0, closed: [], closedFrom: 0, queued: 0, asked: 0, built: 0, mesh: -1 },
   }
   const held = new WeakMap<RayTracingTree, Build['into']>()
   return {
@@ -274,6 +285,13 @@ export function createRuntimeFields(
     },
     get version() {
       return fields.version
+    },
+    endedSince: (since) => endedSince(fields, since),
+    get asked() {
+      return fields.asked
+    },
+    get built() {
+      return fields.built
     },
     get building() {
       return fields.queued > 0
