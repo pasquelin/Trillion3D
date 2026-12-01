@@ -1,4 +1,4 @@
-import { createListeners } from '../../../../../sdk-core/src/runtime/listeners.ts'
+import { createListeners, type Listeners } from '../../../../../sdk-core/src/runtime/listeners.ts'
 import type { JobProgress } from '../../../../../sdk-core/src/runtime/jobs/jobs.ts'
 import {
   HELD_EMPTY_VERDICTS,
@@ -283,26 +283,20 @@ function sayFault(life: Life, error: Pick<EngineError, 'code' | 'message'>) {
   life.changed()
 }
 
-/**
- * A world's loading: one truth of what a person waits for, kept from what the engine already
- * knows — its device granted, each model load and its progress (`loader.ts`), each step its
- * world's and its session's opening notes (`../../openWatch.ts`), each frame's verdict and pages in
- * flight until the image awaited is shown, the run-time fields that image waits for, read from
- * those frames at a person's pace (`readFields`), a failed opening (`handles.ts`) —, told to its
- * listeners at each change (`world.onLoading`). Its frames are heard only while an image is awaited
- * — the first, or that of a session opening again (`noted`, `opening`) — or while a fault stands,
- * which a frame drawn takes away: none once the image is shown, so a frame then costs nothing.
- * Closed with its world, it tells it stands idle and holds nothing more.
- */
-export function createWorldLoading({
-  draws,
-  drawing = () => true,
-  onFrame,
-  fields,
-  now: clock = () => performance.now(),
-}: LoadingInputs) {
-  const held = heldAtStart(draws)
-  const listeners = createListeners<[state: WorldLoading]>()
+/** The life of a world's loading over what it holds (`held`, `Life`), and where it stands as last
+ *  told (`read`): a change told to its `listeners` only when where it stands changed — whether the
+ *  world draws read at each (`imageWithheld`) —, its frames heard only where it draws. */
+function livedLoading(
+  held: Held,
+  listeners: Listeners<[state: WorldLoading]>,
+  {
+    draws,
+    drawing = () => true,
+    onFrame,
+    fields,
+    now: clock = () => performance.now(),
+  }: LoadingInputs,
+) {
   let now = Object.freeze(standing(held, drawing)),
     unhear: (() => void) | null = null
   const framed = ({ metrics }: { metrics: FrameMetrics }) => seeFrame(life, metrics)
@@ -322,10 +316,28 @@ export function createWorldLoading({
       unhear = null
     },
   }
-  if (draws) life.hear()
+  return { life, read: () => now }
+}
+
+/**
+ * A world's loading: one truth of what a person waits for, kept from what the engine already
+ * knows — its device granted, each model load and its progress (`loader.ts`), each step its
+ * world's and its session's opening notes (`../../openWatch.ts`), each frame's verdict and pages in
+ * flight until the image awaited is shown, the run-time fields that image waits for, read from
+ * those frames at a person's pace (`readFields`), a failed opening (`handles.ts`) —, told to its
+ * listeners at each change (`world.onLoading`). Its frames are heard only while an image is awaited
+ * — the first, or that of a session opening again (`noted`, `opening`) — or while a fault stands,
+ * which a frame drawn takes away: none once the image is shown, so a frame then costs nothing.
+ * Closed with its world, it tells it stands idle and holds nothing more.
+ */
+export function createWorldLoading(inputs: LoadingInputs) {
+  const held = heldAtStart(inputs.draws)
+  const listeners = createListeners<[state: WorldLoading]>()
+  const { life, read } = livedLoading(held, listeners, inputs)
+  if (inputs.draws) life.hear()
   return {
     /** Where the world stands now (`WorldLoading`). */
-    read: () => now,
+    read,
     /** Hears each change; returns its remover. */
     listen: (hook: (state: WorldLoading) => void) => listeners.subscribe(hook),
     /** The world holds its device. */
