@@ -6,7 +6,9 @@
  * opens (`../runtime.ts`, `worldResolution`), the session about to open (`../runtimeParts.ts`), the
  * preparation's phases, then each named step of the GPU preparation (`frame/prepare/preparePages.ts`,
  * `preparePhases.ts`, `cut.ts`), read here into their ids. Its frames then say the first view's
- * pages and the run-time fields its first image waits for (`state.ts`).
+ * pages and the run-time fields its first image waits for (`state.ts`). Whatever the step, while a
+ * read waits on the network (`../../../geometry/cluster/connectivity.ts`), the network is what is
+ * waited for (`network`).
  */
 export const LOADING_WORDS = {
   device: 'Asking for the graphics device',
@@ -29,6 +31,7 @@ export const LOADING_WORDS = {
   coverageBootstrap: 'Preparing the first cut',
   firstImagePrograms: 'Compiling the programs of the first image',
   image: 'Drawing the first image',
+  network: 'Waiting for the network',
 } as const
 
 /** A step a person waits through (`LOADING_WORDS`). */
