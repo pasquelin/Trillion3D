@@ -38,10 +38,7 @@ const watchGrant = (shared: SharedDevice, asked: Promise<void>) =>
 
 /** The device the engine hands out now, asked anew where none is or the last was refused. */
 function sharedDevice(hold: (told: (lostAt: number) => void) => HeldWorldDevice) {
-  if (current && !current.refused) {
-    if (current.wake) wakeDevice(current)
-    return current
-  }
+  if (current && !current.refused) return wakeDevice(current)
   const worlds: SharedDevice['worlds'] = new Set()
   const shared: SharedDevice = {
     worlds,
@@ -80,10 +77,14 @@ function restDevice(shared: SharedDevice) {
   shared.held.rest(() => letGo(shared))
 }
 
-/** A world made while `shared` rests draws on its device: kept, its tenure held anew. */
+/** `shared`, handed to a world: one made while it rests draws on its device, kept, its tenure held
+ *  anew. */
 function wakeDevice(shared: SharedDevice) {
-  shared.wake?.()
-  shared.held.resume()
+  if (shared.wake) {
+    shared.wake()
+    shared.held.resume()
+  }
+  return shared
 }
 
 /** @internal
