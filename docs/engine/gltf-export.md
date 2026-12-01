@@ -126,7 +126,8 @@ packing) is one image per what it is made of.
 
 Nothing is refused: `skipped` lists, once per item and reason, what was left out or written
 otherwise than the engine draws it (`GltfSkipReason`): a loaded model's content (`loaded-model`;
-its node is written empty with `extras.manifestUrl`, what the page put under it is written), a
+its node is written empty with `extras.manifestUrl` — none for a model compiled in the page, whose
+address dies with the page —, what the page put under it is written), a
 sprite, an empty geometry, a morphed list not written whole (`morph-targets`, by `field`: a list the
 engine does not morph — a UV set, the colours, the tangents, a skin, a list of the page's own —,
 one whose rest list is not written, one whose targets differ from it in vertex count or width,

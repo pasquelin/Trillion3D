@@ -12,6 +12,7 @@
  * child. A terrain is written as its present components at their finest, never the meshes it draws
  * with (`export.ts`, `exportedChildren`).
  */
+import { heldFolders } from '../../geometry/streaming/heldFolders.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import {
@@ -105,7 +106,10 @@ function writeContent(context: ExportContext, o: Object3D, node: GltfNode) {
       // Data JSON cannot hold (a cycle, a big integer) stays the page's.
     }
   if (model.isLoadedModel) {
-    extras.manifestUrl = model.record.manifestUrl
+    // A model compiled in the page has no address that outlives it (`held://`, the engine's own):
+    // skipped with none written.
+    const url = model.record.manifestUrl
+    if (!heldFolders.holds(url)) extras.manifestUrl = url
     skip(context, o, 'loaded-model')
   }
   if (Object.keys(extras).length) node.extras = extras

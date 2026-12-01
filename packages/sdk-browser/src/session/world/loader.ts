@@ -9,6 +9,8 @@ import { createDeferred, settledAll } from '../../../../sdk-core/src/runtime/def
 import type { ClusterManifest } from '../../../../sdk-core/src/contracts/geometry.ts'
 import type { JobProgress } from '../../../../sdk-core/src/runtime/jobs/jobs.ts'
 import { heldFolders } from '../../geometry/streaming/heldFolders.ts'
+import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
+import type { AssetScope } from '../../../../sdk-core/src/contracts/base.ts'
 
 /** Who hears the models a world reads. */
 type Hears = {
@@ -115,7 +117,7 @@ export function worldModelLoader(
     loading.catch(() => read.get(key) === loading && read.delete(key))
     return loading
   }
-  const load = async (url: string, options: LoadOptions) => {
+  const loadAt = async (url: string, options: LoadOptions) => {
     const waits = !held()
     const heard = hears.started?.()
     const onProgress = (event: JobProgress) => (heard?.progress(event), options.onProgress?.(event))
@@ -123,7 +125,12 @@ export function worldModelLoader(
     flights.fly(loading, waits, heard?.ended)
     return loading
   }
-  const inPage = heldModels(load, (base) => {
+  /** A model by its address: one under `held://` refused, the engine's own (`refuseHeld`). */
+  const load = async (url: string, options: LoadOptions) => {
+    refuseHeld(url)
+    return loadAt(url, options)
+  }
+  const inPage = heldModels(loadAt, (base) => {
     // The models read from it are forgotten: a load of it again reads its bytes again.
     for (const key of read.keys())
       if (key.slice(key.indexOf(' ') + 1).startsWith(base)) read.delete(key)
@@ -147,6 +154,25 @@ export function worldModelLoader(
     },
   })
 }
+
+/** Refuses `url` where it is under a folder held in memory (`held://`): an address the engine
+ *  gives a model compiled in the page and counts while a model of it stands. Named from outside —
+ *  a saved scene, another world, another page — it would name whatever this page holds there now,
+ *  read uncounted and let go under that model. */
+function refuseHeld(url: string) {
+  const at = new URL(url, globalThis.document?.baseURI ?? 'http://localhost/').href
+  if (heldFolders.holds(at))
+    throw new EngineError(
+      'INVALID_OPTIONS',
+      `${url} is the engine's own address of a model compiled in the page, never loaded by its ` +
+        'address: load the compilation itself, scene.load(compiled), or serve its files and load ' +
+        'them by their address',
+    )
+}
+
+/** The scope `LoadOptions.scope` asks, as a compilation names it; none asked, none. */
+const askedScope = ({ scope }: LoadOptions): AssetScope | undefined =>
+  scope === undefined ? undefined : scope === 'full' ? 'full' : 'slice'
 
 /** A folder held for the models of one compilation: its address, the models of it standing and
  *  its loads under way. */
@@ -178,11 +204,23 @@ function heldModels(
   }
   return {
     async load({ files, scope }: CompiledInPage, options: LoadOptions) {
+      // One truth, the compilation's scope: another asked is refused, and every load of it is read
+      // under one key, a second one another placement.
+      const asked = askedScope(options)
+      if (asked !== undefined && asked !== scope)
+        throw new EngineError(
+          'SCOPE_MISMATCH',
+          `The model was compiled in the page at the ${scope} scope, and ${options.scope} was ` +
+            'asked: leave the scope out, or compile it at the scope asked',
+        )
       const folder = folders.get(files) ?? { base: heldFolders.hold(files), models: 0, loads: 0 }
       folders.set(files, folder)
       folder.loads++
       try {
-        const model = await load(`${folder.base}native/${scope}/manifest.json`, options)
+        const model = await load(`${folder.base}native/${scope}/manifest.json`, {
+          ...options,
+          scope: scope === 'full' ? 'full' : 'progressive',
+        })
         folder.models++
         // Destroyed, it stands no more; told whatever the worlds owe it, it owes nothing itself.
         watchPlacement(model, () => (folder.models--, settle(files, folder), false))

@@ -19,8 +19,9 @@ export interface GltfBoundClip {
 /**
  * Why an export left something out, or wrote it otherwise than the engine draws it:
  * - `loaded-model`: a compiled model's content, which lives in GPU pages and has no vertices on
- *   the CPU; its node is written, empty, with its manifest address (`extras.manifestUrl`), and what
- *   the page placed under it is written as any child;
+ *   the CPU; its node is written, empty, with its manifest address (`extras.manifestUrl`) — none
+ *   for a model compiled in the page, whose address is the engine's own and dies with the page —,
+ *   and what the page placed under it is written as any child;
  * - `sprite`: a sprite, which glTF cannot draw; its node is written without it;
  * - `empty-geometry`: a mesh whose geometry has no position or no triangle to draw;
  * - `missing-vertices`: a geometry whose index names a vertex it does not hold: the points,

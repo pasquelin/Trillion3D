@@ -56,7 +56,14 @@ second `scene.load` of the same answer is another placement of its model. The fo
 the last model of it is destroyed (`model.destroy()`; a model removed may be added back, so its
 bytes stay), once its load failed, or once the world is disposed; a later load of the same answer
 reads it again from its files. The bytes are the page's own, never copied: the world holds them
-while a model of them stands, and the page lets its own `compiled` go once it is loaded.
+while a model of them stands, and the page lets its own `compiled` go once it is loaded. The model is
+read at the scope it was compiled at: another asked (`{ scope }`) is refused (`SCOPE_MISMATCH`).
+Its address is the engine's own: `scene.load` refuses an address under `held://` (`INVALID_OPTIONS`)
+— load the compilation itself —, a saved scene cannot store such a model (`SCENE_NOT_SAVABLE`):
+serve its files and load it by their address to save it, and a glTF export writes its node with no
+address. `scene.load` also reads a `URL` as its string, and refuses anything that is neither an
+address nor `{ files, scope }` — a `Map`, `'full'` or `'slice'` — (`INVALID_OPTIONS`). A model the
+scene could not take once read (its `add` throwing) is destroyed: the caller never had it.
 
 **Several worlds, one device.** Every world draws on the engine's one WebGPU device: a page of
 several worlds (a viewport and its previews, each on its own canvas) asks for one device, not one a

@@ -15,7 +15,7 @@ import { refuseGltfExportOff } from '../../modules/gltfExport/world/engine.ts'
 import { loadModuleFamily } from './liveModuleState.ts'
 import { checkSkyOption } from '../../../../sdk-core/src/modules/sky/engine.ts'
 import type { ModuleOption } from '../../../../sdk-core/src/modules/descriptor.ts'
-import type { AssetScope } from '../../../../sdk-core/src/contracts/base.ts'
+import { ASSET_SCOPES, type AssetScope } from '../../../../sdk-core/src/contracts/base.ts'
 
 /** What `scene.load` may be told about the model it loads; every field is optional. */
 export interface LoadOptions {
@@ -46,6 +46,19 @@ export interface CompiledInPage {
   files: ReadonlyMap<string, Uint8Array>
   /** The scope it was compiled at: its pointer is `native/<scope>/manifest.json`. */
   scope: AssetScope
+}
+
+/** Refuses `model` unless it is a model compiled in the page as `Scene.load` takes one: its files
+ *  a `Map`, its scope one of `ASSET_SCOPES`. */
+function checkCompiledInPage(model: unknown): asserts model is CompiledInPage {
+  const { files, scope } = (model ?? {}) as Partial<CompiledInPage>
+  if (files instanceof Map && ASSET_SCOPES.includes(scope as AssetScope)) return
+  throw new EngineError(
+    'INVALID_OPTIONS',
+    'scene.load takes a manifest address (a string or a URL) or a model compiled in the page, ' +
+      "{ files, scope } as prepareInBrowser answers it: its files a Map, its scope 'full' or " +
+      `'slice'; it was handed ${model === null ? 'null' : typeof model}`,
+  )
 }
 
 /** What reads the models `Scene.load` adds; `added` hears each once the scene holds it, `compiled`
@@ -135,24 +148,35 @@ export class Scene extends Object3D {
     this._sky = word
     ;(this._link as Partial<WorldSceneLink> | null)?.sky?.(word)
   }
-  /** Loads a compiled model — its manifest URL, or a model compiled in the page as
-   *  `prepareInBrowser` answers it — and adds it to this scene. A manifest this world loaded
-   *  already is not read again: the model returned is another placement of it, its own position,
-   *  rotation and visibility over the same pages, images and buffers, each placement drawn at the
-   *  detail its own distance asks. A model compiled in the page is read from its files, which the
-   *  world holds — no server, no request —, a second load of the same answer another placement of
-   *  it; the world lets them go once the last model of it is destroyed (removed, a model may be
-   *  added back: they stay), its load failed, or the world is disposed. */
-  async load(model: string | CompiledInPage, options: LoadOptions = {}) {
+  /** Loads a compiled model — its manifest URL, as a string or a `URL`, or a model compiled in the
+   *  page as `prepareInBrowser` answers it — and adds it to this scene. A manifest this world
+   *  loaded already is not read again: the model returned is another placement of it, its own
+   *  position, rotation and visibility over the same pages, images and buffers, each placement
+   *  drawn at the detail its own distance asks. A model compiled in the page is read from its
+   *  files, which the world holds — no server, no request — at an address of the engine's own
+   *  (`held://`), never loaded by that address; a second load of the same answer is another
+   *  placement of it, at its own scope (another asked: `SCOPE_MISMATCH`); the world lets the files
+   *  go once the last model of it is destroyed (removed, a model may be added back: they stay), its
+   *  load failed, or the world is disposed. Neither an address nor `{ files, scope }` — a `Map`
+   *  and a scope the engine knows — is refused (`INVALID_OPTIONS`). A model the scene could not
+   *  take once read is destroyed: the caller never had it. */
+  async load(model: string | URL | CompiledInPage, options: LoadOptions = {}) {
     const loader = this.loader
-    if (!loader || (typeof model !== 'string' && !loader.compiled))
+    if (!loader)
       throw new EngineError(
         'UNSUPPORTED_SCENE_UPDATE',
         'This scene loads no model: it has no world',
       )
-    const loaded = await (typeof model === 'string'
-      ? loader(model, options)
-      : loader.compiled!(model, options))
+    const address = model instanceof URL ? model.href : model
+    if (typeof address !== 'string') checkCompiledInPage(address)
+    if (typeof address !== 'string' && !loader.compiled)
+      throw new EngineError(
+        'UNSUPPORTED_SCENE_UPDATE',
+        'This scene loads no model compiled in the page: its loader reads models by address alone',
+      )
+    const loaded = await (typeof address === 'string'
+      ? loader(address, options)
+      : loader.compiled!(address, options))
     try {
       const at = options.position
       if (at) {
@@ -162,6 +186,10 @@ export class Scene extends Object3D {
       // Before it joins the scene: the physics never opens its cook.
       if (options.collision === false) loaded.collision = false
       this.add(loaded)
+    } catch (error) {
+      // Never handed to the caller, so never destroyed by it: what it holds goes now.
+      loaded.destroy()
+      throw error
     } finally {
       // Held by the scene, or not at all: the loader stops waiting for it (`loader.ts`).
       loader.added?.(loaded)

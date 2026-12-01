@@ -109,3 +109,71 @@ test('two compilations read each its own folder; a file one lacks is refused by 
   assert.equal(error.details.status, 404)
   assert.equal(heldFolders.size, before + 1, 'the failed load holds nothing')
 })
+
+/** Whether `error` is the engine's refusal of code `code`. */
+const refusedBy = (code: string) => (error: unknown) =>
+  error instanceof EngineError && error.code === code
+
+// Mutant: an address under `held://` loaded as any other, red on each path: a new page naming
+// whatever it holds there, a saved scene read back once the model is gone, a second world reading
+// the folder uncounted.
+test('the engine’s own address of a model compiled in the page is never loaded by its address', async (t) => {
+  const { scene, before } = sceneWithoutNetwork(t)
+  // A new page: the address names the first compilation it holds, whatever model that is.
+  const other = await scene.load(await compiledInPage('skinned-figure'))
+  await assert.rejects(
+    scene.load('held://1/native/full/manifest.json'),
+    refusedBy('INVALID_OPTIONS'),
+  )
+  await assert.rejects(scene.load(new URL(other.record.manifestUrl)), refusedBy('INVALID_OPTIONS'))
+  // A second world, handed the address of a model the first one stands.
+  const second = new Scene(worldModelLoader(Promise.resolve(), undefined, createPageCache()))
+  await assert.rejects(second.load(other.record.manifestUrl), refusedBy('INVALID_OPTIONS'))
+  assert.equal(heldFolders.size, before + 1, 'nothing more held, nothing read uncounted')
+})
+
+// Mutant: the address written as any model's, red: read back in this page once the model is
+// gone it is a 404, in another it names another model.
+test('a scene holding a model compiled in the page is not saved, as a texture made by code is not', async (t) => {
+  const { scene } = sceneWithoutNetwork(t)
+  await scene.load(await compiledInPage('skinned-figure'))
+  assert.throws(() => scene.toJSON(), refusedBy('SCENE_NOT_SAVABLE'))
+})
+
+// Mutants: anything not a string taken for a compilation, red on the `URL` (a folder of no files
+// held) and on the number; the scope as asked, red on a second read of the same answer.
+test('scene.load reads a URL as its string, refuses what is no compilation, and keeps the compilation’s scope', async (t) => {
+  const { scene, before } = sceneWithoutNetwork(t)
+  const compiled = await compiledInPage('skinned-figure')
+  for (const wrong of [
+    42,
+    null,
+    { files: {}, scope: 'full' },
+    { files: compiled.files, scope: 'x' },
+  ])
+    await assert.rejects(scene.load(wrong as never), refusedBy('INVALID_OPTIONS'), String(wrong))
+  assert.equal(heldFolders.size, before, 'none held for them')
+  const first = await scene.load(compiled)
+  const again = await scene.load(compiled, { scope: 'full' })
+  assert.equal(again.record, first.record, 'its own scope asked: another placement, read once')
+  await assert.rejects(scene.load(compiled, { scope: 'progressive' }), refusedBy('SCOPE_MISMATCH'))
+  assert.equal(heldFolders.size, before + 1)
+})
+
+// Mutants: the model kept when the scene refuses it, red on the folder held; the message of a
+// scene with no world for a loader that reads addresses alone, red on its words.
+test('a model the scene cannot take is destroyed, and a loader of addresses alone says so', async (t) => {
+  const { scene, before } = sceneWithoutNetwork(t)
+  t.mock.method(scene, 'add', () => {
+    throw new Error('refused')
+  })
+  await assert.rejects(scene.load(await compiledInPage('skinned-figure')), /refused/)
+  assert.equal(heldFolders.size, before, 'the caller never had it: nothing of it held')
+  const byAddress = new Scene(async () => {
+    throw new Error('no read')
+  })
+  await assert.rejects(byAddress.load(await compiledInPage('skinned-figure')), {
+    code: 'UNSUPPORTED_SCENE_UPDATE',
+    message: /loads no model compiled in the page/,
+  })
+})

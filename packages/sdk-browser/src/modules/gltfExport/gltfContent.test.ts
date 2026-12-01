@@ -150,6 +150,17 @@ test('a loaded model is skipped, its address kept, what the page put in it writt
   assert.deepEqual(skipped, [{ item: model, reason: 'loaded-model' }])
 })
 
+// Mutant: the address written whatever it is, red: a file that outlives the page would name the
+// engine's own address of a model compiled in it (`held://`), which names nothing once it is gone.
+test('a model compiled in the page is skipped with no address written', async () => {
+  const scene = sceneWithLoads([])
+  const model = await scene.load('held://3/native/full/manifest.json')
+  const { glb, skipped } = await scene.exportGlb()
+  const [node] = readGlb(glb).json.nodes!
+  assert.equal(node.extras, undefined)
+  assert.deepEqual(skipped, [{ item: model, reason: 'loaded-model' }])
+})
+
 test('a skinned mesh writes joints, weights, skin; bones left out unbend it', async () => {
   const scene = new Scene()
   const root = object.group(),

@@ -1,4 +1,5 @@
 import { isTexture } from '../../../../sdk-core/src/texture/contract.ts'
+import { heldFolders } from '../../geometry/streaming/heldFolders.ts'
 import { offsetSwitchesSet } from '../../../../sdk-core/src/world/object/offsetSwitches.ts'
 import { jsonCopy } from '../../../../sdk-core/src/runtime/jsonCopy.ts'
 import { DEFAULT_LIGHT_UNITS } from '../../../../sdk-core/src/scene/light/lightUnits.ts'
@@ -249,11 +250,20 @@ function saveNode(o: Object3D, tables: Tables): SavedNode {
 }
 
 /** A compiled model by its address, and what of it does not collide: all of it, or its nodes set
- *  aside, by rank and name (`savedAside`). */
+ *  aside, by rank and name (`savedAside`). A model compiled in the page has no address that
+ *  outlives it — its files are held by the world that loaded it, under one of the engine's own
+ *  (`held://`) —: refused, as a texture made by code is. */
 function savedModel(model: LoadedModel): NonNullable<SavedNode['model']> {
+  const url = model.record.manifestUrl
+  if (heldFolders.holds(url))
+    notSavable(
+      'a model compiled in the page: its files live in this page alone; serve them and load ' +
+        'the model by their address to save it',
+      { name: model.name },
+    )
   const aside = savedAside(model)
   return {
-    url: model.record.manifestUrl,
+    url,
     ...(model.collision === false && { collision: false as const }),
     ...(aside.length > 0 && { noCollision: aside }),
   }
