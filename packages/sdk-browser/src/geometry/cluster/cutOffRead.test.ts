@@ -22,15 +22,31 @@ test('a read whose server answers a probe of its address but whose requests fail
   assert.equal(sent.length, 14)
 })
 
-test('a read the activity watch gives up is never judged cut off: it waits on', async (t) => {
-  const silent = () => {
-    throw new DOMException('No byte came for 30 s', 'TimeoutError')
+test('an abort neither the caller’s nor the watch’s is the network’s: window.stop() refuses nothing', async (t) => {
+  const stopped = () => {
+    throw new DOMException('The operation was aborted.', 'AbortError')
   }
-  const { run, reachable } = server(t, [silent], 0)
-  reachable.now = true
-  const read = outcome(checked('http://silent/a.bin'))
-  await run(30_000)
-  assert.equal(read.done, false, 'no cut-off for a silence')
+  const { run, sent } = server(t, [stopped, 200], 0)
+  const read = outcome(checked('http://stopped/a.bin'))
+  await run(1_000, () => read.done)
+  assert.deepEqual([read.value?.ok, sent.length], [true, 2])
+})
+
+test('a caller gone while its address is judged rejects with its reason: no cut-off', async (t) => {
+  const left = new Error('left'),
+    caller = new AbortController()
+  const fixture = server(t, ['network'], 0)
+  fixture.reachable.now = true
+  // The probe that judges it after its two confirming tries answers just as its caller leaves.
+  fixture.fetched.mock.mockImplementation(async (_: string, init: RequestInit = {}) => {
+    if (init.cache !== 'no-store')
+      return (fixture.sent.push(0), Promise.reject(new TypeError('down')))
+    if (fixture.sent.length >= 14) caller.abort(left)
+    return new Response(null)
+  })
+  const read = outcome(checked('http://judged/a.bin', caller.signal))
+  await fixture.run(10_000, () => read.done)
+  assert.equal(read.error, left)
 })
 
 test('an http address on an https page is refused at once, by name: the browser would block it', async (t) => {
