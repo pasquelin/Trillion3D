@@ -12,7 +12,7 @@ let epoch = 0
 /** A server answering each request with the next of `answers` (the last again once they run out),
  *  the clock and its timers in the test's hands, `Math.random` at `random`: when each request was
  *  sent since the test began and with what, and `run`, the clock moved ms by ms till `done` or `ms`
- *  passed. A gate's probe (`HEAD`) takes no answer: it fails while the next one is the network's,
+ *  passed. A probe (a request past every cache, `no-store`) takes no answer: it fails while the next one is the network's,
  *  and is answered else — an answer made from the request makes it too —, unless `reachable.now`
  *  says otherwise; when each went is `probes`. */
 export function server(t: TestContext, answers: Answer[], random = 0.5) {
@@ -31,7 +31,7 @@ export function server(t: TestContext, answers: Answer[], random = 0.5) {
     'fetch',
     async (url: string, init: RequestInit = {}) => {
       const answer = answers[Math.min(sent.length, answers.length - 1)]
-      if (init.method === 'HEAD') {
+      if (init.cache === 'no-store') {
         probes.push(clock.now - start)
         if (typeof answer === 'function' && reachable.now === undefined) return answer(url, init)
         if (!(reachable.now ?? answer !== 'network')) throw new TypeError('Failed to fetch')

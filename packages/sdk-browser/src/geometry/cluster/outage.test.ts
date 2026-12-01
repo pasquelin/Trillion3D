@@ -26,7 +26,7 @@ test('a read the network fails waits on through its gate let go: never cut off b
   state.down = true
   const read = outcome(checked('http://h1/a.bin'))
   await run(10)
-  link.close('http://h1') // another read spent its tries: closed
+  link.close('http://h1', 'http://h1/c.bin') // another read spent its tries: closed
   const leave = new AbortController()
   void checked('http://h1/b.bin', leave.signal).catch(() => {})
   await run(10)
@@ -103,4 +103,35 @@ test('a long body cut time after time, each taken up, does not pile its cuts: a 
   await run(5_000, () => bytes.done)
   assert.equal(refusedStatus(bytes.error), null, 'never refused on that 503')
   assert.deepEqual(bytes.value, [1, 2, 3, 4, 5, 6, 7])
+})
+
+/** An answer whose body fails before its first byte. */
+const broken = () =>
+  new Response(new ReadableStream({ pull: (body) => body.error(new TypeError('stream reset')) }))
+
+test('cuts are counted apart from failed requests: five refusals, then an answer cut at once, is taken up', async (t) => {
+  const whole = () => new Response(new Uint8Array([1, 2]))
+  const { run } = server(t, [503, 503, 503, 503, 503, broken, whole], 0)
+  const bytes = outcome(bytesOf(checked('http://apart/a.bin')))
+  await run(5_000, () => bytes.done)
+  assert.deepEqual([bytes.value, bytes.error], [[1, 2], undefined])
+})
+
+test('six cuts with the origin gone silent are no fault of the body: the read waits at its gate', async (t) => {
+  const state = { down: true }
+  const answer: Answer = (_, init) => {
+    if (init.cache === 'no-store' && state.down) throw new TypeError('Failed to fetch')
+    return state.down ? broken() : new Response(new Uint8Array([1, 2]))
+  }
+  const { run } = server(t, [answer], 0)
+  const bytes = outcome(bytesOf(checked('http://silent-origin/a.bin')))
+  await run(30_000)
+  assert.deepEqual(
+    [bytes.done, bytes.error],
+    [false, undefined],
+    'waiting at its gate, not refused',
+  )
+  state.down = false
+  await run(9_000, () => bytes.done)
+  assert.deepEqual(bytes.value, [1, 2])
 })

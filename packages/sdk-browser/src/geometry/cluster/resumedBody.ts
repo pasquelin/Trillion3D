@@ -19,7 +19,7 @@ type Answered = { response: Response; watch: Watch }
 export type Resumer = {
   headers: HeadersInit | undefined
   sameOrigin: boolean
-  cut(cause: unknown): Promise<void>
+  cut(cause: unknown, stop: AbortSignal): Promise<void>
   progressed(): void
   again(headers: HeadersInit | undefined, signal: AbortSignal): Promise<Answered>
   refuse(response?: Response, cause?: string): EngineError
@@ -71,17 +71,21 @@ function resumeOf(first: Response, given: number, resumer: Resumer) {
   new Headers(resumer.headers).forEach((value, name) => (headers[name] = value))
   headers.range = `bytes=${from}-${span?.to ?? ''}`
   if (resumer.sameOrigin) headers['if-range'] = version
-  const size = span?.size ?? sizeOf(first)
-  const wrong = (again: Response) => {
-    const rest = spanOf(again)
-    if (versionOf(again) !== version) return CHANGED
-    if (again.status !== 206) return NOT_RESUMED
-    if (!rest) return UNEXPOSED
-    // Sizes compared where both are numbers: a size unknown (`*`) proves nothing.
-    const sized = /^\d+$/.test(size ?? '') && /^\d+$/.test(rest.size)
-    return rest.from === from && (!sized || rest.size === size) ? undefined : CHANGED
-  }
-  return { headers, wrong }
+  // A whole answer's length is its size only where its encoding shows: on the page's own origin.
+  const size = span?.size ?? (resumer.sameOrigin ? sizeOf(first) : undefined)
+  return { headers, wrong: (again: Response) => restWrong(again, version, from, size) }
+}
+
+/** What is wrong with `again`, if anything, as the rest of a file of `version` and `size` from byte
+ *  `from`: another version, no 206, a range the page may not read, another start or size. */
+function restWrong(again: Response, version: string, from: number, size: string | undefined) {
+  const rest = spanOf(again)
+  if (versionOf(again) !== version) return CHANGED
+  if (again.status !== 206) return NOT_RESUMED
+  if (!rest) return UNEXPOSED
+  // Sizes compared where both are numbers: a size unknown (`*`) proves nothing.
+  const sized = /^\d+$/.test(size ?? '') && /^\d+$/.test(rest.size)
+  return rest.from === from && (!sized || rest.size === size) ? undefined : CHANGED
 }
 
 /** `first`'s read taken up once `given` of its bytes were given, `cause` having cut it: the reader
@@ -94,7 +98,7 @@ async function takenUp(
   resumer: Resumer,
   stop: AbortSignal,
 ) {
-  await resumer.cut(cause)
+  await resumer.cut(cause, stop)
   if (stop.aborted) return undefined
   const rest = resumeOf(first, given, resumer)
   const again = await resumer.again(rest.headers, stop)
@@ -109,9 +113,11 @@ async function takenUp(
 }
 
 /**
- * `first`'s body as one stream that outlives a cut (`resumeOf`): taken up after its wait, its tries
- * shared with its requests'. Its caller's abort fails it with its reason; its cancel lets the read
- * go, asking nothing more.
+ * `first`'s body as one stream that outlives a cut (`resumeOf`): taken up after its wait, its cuts
+ * counted apart from its requests' failures and judged by its read past the sixth with no byte
+ * between (`Resumer.cut`); a byte landed clears them (`progressed`). Reset past its last announced
+ * byte, it is whole. Its caller's abort fails it with its reason; its cancel lets the read go,
+ * its waits and its request too, asking nothing more.
  */
 export function resumable(first: Response, watch: Watch, resumer: Resumer) {
   const { status, statusText, headers } = first,
@@ -142,6 +148,8 @@ export function resumable(first: Response, watch: Watch, resumer: Resumer) {
         resumed = false
         return value
       } catch (cause) {
+        // Reset past its last announced byte, it is whole: nothing left to ask.
+        if (announced > 0 && given >= announced) return undefined
         if (!stop.signal.aborted) await resume(cause)
       }
     return undefined

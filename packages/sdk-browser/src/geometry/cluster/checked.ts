@@ -15,6 +15,7 @@ import { link, offline, probe } from './connectivity.ts'
 import { signalWith } from '../../../../sdk-core/src/runtime/followSignal.ts'
 import { QUICK_TRIES, quickWait } from './readBackoff.ts'
 import { resumable, type Resumer } from './resumedBody.ts'
+import { mixedContent, unsendable } from './readArguments.ts'
 
 /** The statuses of a refusal that may pass, besides every 5xx: a timeout (408), too early (425),
  *  a rate limit (429). */
@@ -60,7 +61,7 @@ export const letGo = (response: Response) => void response.body?.cancel().catch(
 const ABSENT = new Set([403, 404])
 
 /** One read: its address and origin, its caller's signal, what goes with every request, its
- *  failures in a row — its requests and its body's cuts alike —, when its origin was last reached
+ *  failures in a row, its body's cuts with no byte between (`cuts`), when its origin was last reached
  *  as it first failed since its last answer (`link.reached`, −1 none), and its address suspected
  *  cut off (`spent`): the tries left to confirm it, and why. */
 type Read = {
@@ -69,14 +70,13 @@ type Read = {
   signal: AbortSignal | undefined
   request: Pick<RequestInit, 'headers' | 'priority'>
   failures: number
+  cuts: number
   reachedAt: number
   suspect: { left: number; why: string } | undefined
 }
 /** The tries that confirm an address cut off — refused for the session —, and their wait, ms. */
 const CONFIRMS = 2,
   CONFIRM_WAIT_MS = 1_000
-/** Hosts an https page may still read over http. */
-const LOCAL = new Set(['localhost', '127.0.0.1', '[::1]'])
 type Watch = ReturnType<typeof watchActivity>
 /** One request of a read: its answer and the watch on it, or what it failed by and whether by the
  *  network — not the activity watch's silence. */
@@ -134,7 +134,7 @@ async function requested(read: Read, headers = read.request.headers): Promise<As
  *  and confirmed by `CONFIRMS` more tries (`confirmed`); else its gate closes, the read waits. */
 async function spent(read: Read) {
   read.failures = 0
-  if (!(link.reached(read.origin) > read.reachedAt)) return link.close(read.origin)
+  if (!(link.reached(read.origin) > read.reachedAt)) return link.close(read.origin, read.url)
   const why = await blamed(read)
   if (why) read.suspect = { left: CONFIRMS, why }
 }
@@ -148,7 +148,7 @@ async function blamed(read: Read) {
     if (await probe(url, signal)) return 'CORS or refused'
     if (await link.probe(origin, signal)) return 'blocked or refused'
   }
-  link.close(origin)
+  link.close(origin, url)
   return undefined
 }
 
@@ -199,29 +199,26 @@ async function answered(read: Read, headers?: HeadersInit) {
   }
 }
 
-/** Whether the page, read over https, may not read `url`, an http address but for a local one:
- *  the browser blocks it (mixed content), and would block its probes alike. */
-function mixedContent(url: string) {
-  if (globalThis.location?.protocol !== 'https:' || !URL.canParse(url, location.href)) return false
-  const { protocol, hostname } = new URL(url, location.href)
-  return protocol === 'http:' && !LOCAL.has(hostname)
-}
-
 /** What a body of `read` asks to be taken up where it was cut (`resumable`): a cut comes after its
- *  server answered — no network down, no CORS —, told to the gate's burst alone; `QUICK_TRIES` of
- *  them, no byte between, refuse the read by a cause that may pass (an undecodable body, a reset,
- *  a silence); a byte landed is progress; the request the body's cancel lets go too (`again`). */
+ *  server answered, told to the gate's burst; `QUICK_TRIES` of them with no byte between are
+ *  judged — its origin answering its probe, the body is the fault (an undecodable one, a reset, a
+ *  silence), refused by a cause that may pass; offline or the origin silent, its gate closes and
+ *  the read waits there —; a byte landed is progress; the body's cancel lets its waits and its
+ *  request go too (`stop`). */
 const resumerOf = (read: Read): Resumer => ({
   headers: read.request.headers,
   sameOrigin: !globalThis.location || read.origin === globalThis.location.origin,
-  async cut(cause) {
-    read.signal?.throwIfAborted()
-    link.failed(read.origin, read.url)
-    if (++read.failures >= QUICK_TRIES) throw refusal(read, undefined, cause)
-    await pause(quickWait(read.failures), read.signal)
+  async cut(cause, stop) {
+    const { origin, url, signal } = read
+    signal?.throwIfAborted()
+    link.failed(origin, url)
+    if (++read.cuts < QUICK_TRIES) return pause(quickWait(read.cuts), signalWith(stop, signal))
+    read.cuts = 0
+    if (!offline() && (await link.probe(origin, signal))) throw refusal(read, undefined, cause)
+    link.close(origin, url)
   },
   progressed() {
-    read.failures = 0
+    read.failures = read.cuts = 0
     read.suspect = undefined
     read.reachedAt = -1
   },
@@ -266,13 +263,12 @@ export async function checked(
     signal,
     request,
     failures: 0,
+    cuts: 0,
     reachedAt: -1,
     suspect: undefined,
   }
-  if (signal !== undefined && !(signal instanceof AbortSignal)) {
-    const said = `${url}: signal is no AbortSignal: ${String(signal)}`
-    throw new EngineError('INVALID_OPTIONS', said, { url })
-  }
+  const unsent = unsendable(url, signal, request)
+  if (unsent) throw unsent
   const mixed = 'blocked: an http address on an https page (mixed content)'
   if (mixedContent(url)) throw refusal(read, undefined, mixed, true)
   const { response, watch } = await answered(read)
