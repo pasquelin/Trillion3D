@@ -25,7 +25,8 @@ function hash16(p: number[]) {
 }
 
 /** A surface's read of the volume (`fogBlockOf`): the volume a fake texture answering `found`,
- *  the view block of the image over the camera, the samples kept, the points hashed. */
+ *  the view block of the image over the camera, the samples kept, the points hashed. The read is the
+ *  trilinear one unless `settings` name another filter: its one tap is the point the read is made at. */
 function reading(
   volumetric: Parameters<typeof image>[1],
   settings: Parameters<typeof image>[2] = {},
@@ -36,7 +37,8 @@ function reading(
   const taps: number[][] = []
   const hashed: number[][] = []
   const found = [0.1, 0.2, 0.3, 0.5]
-  const fogView = viewBlockOf(image(CAM, volumetric, settings, more))
+  const filter = { volumetricFogReadFilter: 'trilinear', ...settings } as const
+  const fogView = viewBlockOf(image(CAM, volumetric, filter, more))
   const resources = {
     block: fogBlockOf({ group: 0, volume: 1, sampler: 2, translucent }),
     scope: {

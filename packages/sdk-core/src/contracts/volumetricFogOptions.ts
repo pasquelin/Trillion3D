@@ -78,7 +78,14 @@ export const VOLUMETRIC_FOG_FILTERS = ['trilinear', 'bicubic', 'tricubic'] as co
 
 /** The volume's run-time settings by field, each with the engines' default:
  *  `volumetricFogQuality`, the level (`VOLUMETRIC_FOG_LEVELS`), `high`;
- *  `volumetricFogReadFilter`, how a surface reads the volume, `trilinear`;
+ *  `volumetricFogReadFilter`, how a surface reads the volume, `tricubic` — a cubic B-spline across
+ *  the screen, the depth filtered too: on the coarse cells (16 pixels at `low`) the trilinear read turns
+ *  the contour of a slanting edge (a spot's cone, a fog sphere's rim) at every column of texel
+ *  centres, stairs a cell wide, where the B-spline's slope runs on; it costs eight trilinear reads
+ *  of the volume for the one of `trilinear` (four for `bicubic`) at each read that follows it — a
+ *  pixel of each pass that lays the fog, two a pixel of the clouds, a step of a density volume's
+ *  march that fogs each step —, and no texture or pass more; the translucent layers always read
+ *  it trilinear, one read a fragment;
  *  `volumetricFogUsesHistory`, on — the volume of the image before is blended into this one;
  *  `volumetricFogMovesSamples`, on — each image's lighting samples sit elsewhere in the cell, the blend
  *  averaging them;
@@ -173,8 +180,8 @@ export const VOLUMETRIC_FOG_RULES = /* @__PURE__ */ (() =>
     ),
     /** How a surface reads the fog's volume: trilinear, one read; bicubic, a cubic B-spline across
      *  the screen from four reads; tricubic, across the depth too from eight. Takes one of
-     *  'trilinear', 'bicubic', 'tricubic'. @defaultValue "trilinear" */
-    volumetricFogReadFilter: choice('volumetricFogReadFilter', 'trilinear', VOLUMETRIC_FOG_FILTERS),
+     *  'trilinear', 'bicubic', 'tricubic'. @defaultValue "tricubic" */
+    volumetricFogReadFilter: choice('volumetricFogReadFilter', 'tricubic', VOLUMETRIC_FOG_FILTERS),
     /** Whether the fog's volume of the image before is blended into this one, so that the samples
      *  of many images average: smoother, at the cost of some lag on a light that moves.
      *  @defaultValue true */
