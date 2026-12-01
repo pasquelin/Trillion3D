@@ -63,8 +63,9 @@ function resumeOf(first: Response, given: number, resumer: Resumer) {
     return { headers: resumer.headers, wrong }
   }
   if (!version || (first.status === 206 && !span)) throw resumer.refuse(undefined, UNEXPOSED)
-  const headers = Object.fromEntries(new Headers(resumer.headers)),
+  const headers: Record<string, string> = {},
     from = (span?.from ?? 0) + given
+  new Headers(resumer.headers).forEach((value, name) => (headers[name] = value))
   headers.range = `bytes=${from}-${span?.to ?? ''}`
   if (resumer.sameOrigin) headers['if-range'] = version
   const size = span?.size ?? sizeOf(first)
