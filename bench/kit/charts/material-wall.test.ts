@@ -15,6 +15,9 @@ import { texture } from '../../../packages/sdk-browser/src/materials/live/index.
 import type { ChartWorld } from './chart.ts'
 import { MATERIAL_WALL_STATIONS, materialWall, materialWallKeyAt } from './material-wall.ts'
 import { cutsOf, stillLampsThatMove, tourThroughSolids } from './tourSolids.fixture.ts'
+import { transmitsOf } from '../../../packages/sdk-core/src/scene/light/fields.ts'
+import { lampRecord } from '../../../packages/sdk-core/src/world/light/lightRecord.ts'
+import type { Light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { MATERIAL_WALL_BAYS } from './materialWallLay.ts'
 
 /** The materials shared by every section and the studio: the board, the card and its stripes, the
@@ -187,5 +190,32 @@ test('every cell stands clear of the board or card behind it, at every load', as
       least > 0,
       `load ${load}: a cell ${(-least * 100).toFixed(1)} cm into what is behind it`,
     )
+  }
+})
+
+// Mutant: the engine's transmission held to a movable light while the lamps stay `stationary`, as
+// they stood, red: no lamp behind an open bay shines through its matter.
+test('every lamp behind an open bay shines through its matter, at the least load and the greatest', async (t) => {
+  const world = await wall(t)
+  for (const load of [1, 12]) {
+    pressControl('load', load)
+    world.render()
+    world.scene.updateMatrixWorld(true)
+    // The lamps behind the bays: the local lights in the wall's sections, under a group.
+    const behind: Light[] = []
+    world.scene.traverse((node: Node) => {
+      const lamp = node as unknown as Light & { isLight?: boolean; parent?: unknown }
+      if (lamp.isLight && lamp.parent !== world.scene) behind.push(lamp)
+    })
+    const bays = MATERIAL_WALL_BAYS.filter(({ back }) => back === 'open').length
+    assert.equal(
+      behind.length,
+      bays * (load > 6 ? load - 6 : 1),
+      `load ${load}: a lamp an open bay`,
+    )
+    for (const [k, lamp] of behind.entries()) {
+      const record = lampRecord(lamp, `behind-${k}`, () => 9)!
+      assert.ok(transmitsOf(record), `load ${load}: lamp ${k} shines through nothing`)
+    }
   }
 })

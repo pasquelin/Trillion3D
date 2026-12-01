@@ -182,7 +182,7 @@ export class Light extends Object3D {
    *  point (`SceneLight.transmittancePerPixel`); off by default. @defaultValue false */
   declare transmittancePerPixel: boolean
   /** Whether the light shines through the subsurface-profile surfaces it shadows (`SceneLight.transmission`);
-   *  off by default, and acting on a movable light that casts a shadow alone.
+   *  off by default, and acting on a light that casts a shadow and is not `'static'` alone.
    *  @defaultValue false */
   declare transmission: boolean
   /** Whether the light draws a deep shadow of the hair strands it reaches (`SceneLight.castHairDeepShadow`); off by default.

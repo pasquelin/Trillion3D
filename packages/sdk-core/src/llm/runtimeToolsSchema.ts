@@ -173,7 +173,7 @@ const lightFogAndShadowProperties = (): Record<string, JsonSchemaProperty> => ({
     type: 'boolean',
     default: false,
     description:
-      "Whether this light shines through the subsurface-profile surfaces it shadows (the light that crosses their thickness: ears, fingers, wax). It takes effect only for a 'movable' light that casts shadows.",
+      "Whether this light shines through the subsurface-profile surfaces it shadows (the light that crosses their thickness: ears, fingers, wax). It takes effect only for a light that casts shadows and is not 'static'.",
   },
   castHairDeepShadow: {
     type: 'boolean',

@@ -1523,7 +1523,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       transmission: {
         type: 'boolean',
         description:
-          'Whether the light shines through the subsurface-profile surfaces it shadows (`SceneLight.transmission`); off by default, and acting on a movable light that casts a shadow alone.',
+          "Whether the light shines through the subsurface-profile surfaces it shadows (`SceneLight.transmission`); off by default, and acting on a light that casts a shadow and is not `'static'` alone.",
       },
       castHairDeepShadow: {
         type: 'boolean',
