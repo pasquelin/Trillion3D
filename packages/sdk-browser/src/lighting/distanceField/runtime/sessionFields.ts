@@ -18,6 +18,7 @@ import { CAUSE } from '../../../diagnostic/why/names.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { fieldTasks } from '../../../geometry/work/host.ts'
 import { rootVisible, type TrackedRoot } from '../objectTable.ts'
+import { pageFieldCache, type FieldCache } from './fieldCache.ts'
 import { createRuntimeFields, type RuntimeFields } from './runtimeFields.ts'
 import {
   createImagePace,
@@ -39,6 +40,13 @@ import {
  * (`fieldCache.ts`): a session after it on the page — a game started from its editor, a scene opened again, a device lost — gets them
  * for the same triangles a turn after it asks, its first image waiting for no build of them, where it built every one again (#1605).
  */
+
+/** The page's fields as the session of `rt` reads them (`fieldCache.ts`): on a world's clock it takes none, kept or under way — it
+ *  builds every field, which lands in the same frames run after run —, its own builds kept for the others all the same. */
+export const sessionFieldCache = (rt: Pick<WebgpuPagesRuntime, 'context'>): FieldCache => ({
+  take: (key) => (rt.context.worldImageClock === true ? undefined : pageFieldCache.take(key)),
+  building: pageFieldCache.building,
+})
 
 /** A session's run-time fields and the pace of their builds, made the first time one is asked (`runtimeFieldsOf`). */
 export interface RuntimeFieldsFrame {
@@ -62,7 +70,7 @@ export function asksRuntimeFields(rt: Pick<WebgpuPagesRuntime, 'context' | 'layo
 }
 
 /** The run-time fields of `rt` on `device`, made the first time: each build's kernel on the device (`createVoxelKernel`), its halves in
- *  the page's workers (`fieldTasks`), at the load's pace till the first image is shown, then at the share of the main view's images
+ *  the page's workers (`fieldTasks`), the page's fields read as its clock allows (`sessionFieldCache`), at the load's pace till the first image is shown, then at the share of the main view's images
  *  the render scale leaves of the display's refresh, or a world's clock (`imageShareMs`). A build's failure is said, a field built is
  *  a resource landed, each build's record told. A preparation that fails tears nothing down (`disposeSession`): the builds stop with
  *  the session's signal. */
@@ -90,6 +98,7 @@ export function runtimeFieldsOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
         ...record,
       }),
     { loading, reaches: (root, tree) => reachesField(rt, root, tree) },
+    sessionFieldCache(rt),
   )
   rt.signal.addEventListener('abort', fields.dispose, { once: true })
   return (rt.runtimeFields = { fields, pace })

@@ -5,65 +5,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { nothing } from '../../../../../sdk-core/src/runtime/nothing.ts'
-import { WORLD_FIELD_RULES } from '../../../../../sdk-core/src/contracts/worldFieldOptions.ts'
-import { resolveSettings } from '../../../../../sdk-core/src/contracts/settingRules.ts'
 import type { MeshField } from '../../../../../sdk-core/src/lighting/distanceFieldFile.ts'
-import type { VoxelKernel } from '../../../../../sdk-core/src/lighting/distanceFieldGpu.ts'
-import type { RayTracingTree } from '../../../../../sdk-core/src/lighting/rayTracingTree.ts'
-import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import { sha256Hex } from '../../../geometry/streaming/sha256Hex.ts'
-import type { TrackedRoot } from '../objectTable.ts'
-import type { FieldBuildRecord } from './buildClock.ts'
-import { createFieldCache, fieldKeyOf, pageFieldCache, type FieldCache } from './fieldCache.ts'
-import type { RuntimeFieldTasks } from './fieldLine.ts'
+import { createFieldCache, fieldKeyOf, pageFieldCache } from './fieldCache.ts'
+import { bytesOf, digested, runtimeOf, session } from './fieldCache.fixture.ts'
 import { createRuntimeFields } from './runtimeFields.ts'
 import { dropping, root, settle, tasksIn, treeOf } from './runtimeFields.fixture.ts'
 import { fieldsHoldFirstImage } from './sessionFields.ts'
 
-/** The tree of the tetrahedron of `size` metres made anew, with its triangles' digest, as a world's cut makes it
- *  (`geometry/work/task.ts`). */
-const digested = async (size: number): Promise<RayTracingTree> => {
-  const tree = treeOf(size)
-  return { ...tree, digest: await sha256Hex(tree.triangles as Uint32Array<ArrayBuffer>) }
-}
-
-/** A session's fields reading `cache`, its builds counted (`asked`: plans, measures and assemblies) and their records kept. */
-function session(cache: FieldCache) {
-  const asked: string[] = []
-  const records: FieldBuildRecord[] = []
-  let built = 0
-  const tasks = tasksIn()
-  const counted: RuntimeFieldTasks = {
-    plan: (...args) => (asked.push('plan'), tasks.plan(...args)),
-    finish: (...args) => (asked.push('finish'), tasks.finish(...args)),
-  }
-  const kernel: VoxelKernel = (job, land) => (asked.push('measure'), dropping(job, land))
-  const fields = createRuntimeFields(
-    () => kernel,
-    counted,
-    assert.ifError,
-    () => void built++,
-    (record) => records.push(record),
-    undefined,
-    cache,
-  )
-  return { fields, asked, records, built: () => built }
-}
-
-/** The session `fields` holds, its first image at the camera, about the placements `roots`. */
-const runtimeOf = (fields: ReturnType<typeof session>['fields'], roots: TrackedRoot[]) =>
-  ({
-    runtimeFields: { fields },
-    layout: { selectionRoots: roots },
-    distanceFields: { settings: resolveSettings(WORLD_FIELD_RULES, {}) },
-    run: { initialLoad: true, gate: { cam: { eye: new Float64Array(3) } } },
-  }) as unknown as WebgpuPagesRuntime
-
-/** `field` without its number: the bytes a build gives. */
-const bytesOf = ({ mesh: _, ...rest }: MeshField) => rest
-
-// Mutant, red: the page's field never looked up as a build is asked (`fields.cache.take` dropped from `ask`) — the second session plans,
-// measures and assembles again, and its first image waits for it.
+// Mutants, each red: the page's field never looked up as a build is asked (`fields.cache.take` dropped from `keptOrInLine`) — the second
+// session plans, measures and assembles again, and its first image waits for it; a field taken whose record leaves its triangles unsaid
+// (`record.triangles` not set in `landKept`).
 test('a second session asking the same triangles builds nothing, and its first image does not wait for the field', async () => {
   const cache = createFieldCache()
   const editor = session(cache)
@@ -88,6 +39,8 @@ test('a second session asking the same triangles builds nothing, and its first i
   assert.deepEqual(bytesOf(game.fields.fieldOf(placed)!), bytesOf(built), 'the same field')
   assert.equal(game.records.length, 1)
   assert.equal(game.records[0].cached, true, 'its record says nothing ran')
+  assert.equal(game.records[0].triangles, editor.records[0].triangles, 'and its triangles')
+  assert.equal(game.records[0].triangles, 4)
   assert.equal(editor.records[0].cached, false)
   game.fields.dispose()
 })
@@ -164,19 +117,21 @@ const fieldOf = (bytes: number) =>
 // `entries.entry(key)?.value`: the first kept leaves first, read or not).
 test('the kept fields stay within their bytes, the least recently used leaving first', () => {
   const cache = createFieldCache(3000)
+  const { signal } = new AbortController()
+  const keep = (key: string, field: MeshField) => cache.building(key, signal)!(field)
   const [a, b, c] = [1000, 1000, 1500].map(fieldOf)
-  cache.keep('a', a)
-  cache.keep('b', b)
+  keep('a', a)
+  keep('b', b)
   assert.equal(cache.take('a'), a, 'read last')
-  cache.keep('c', c)
+  keep('c', c)
   assert.deepEqual(
     ['a', 'b', 'c'].map((key) => cache.take(key)),
     [a, undefined, c],
     'b, the least recently used, left',
   )
-  cache.keep('d', fieldOf(400))
+  keep('d', fieldOf(400))
   assert.equal(cache.take('a'), a, 'within the bound, nothing leaves')
-  cache.keep('e', fieldOf(4000))
+  keep('e', fieldOf(4000))
   assert.equal(cache.take('e'), undefined, 'one larger than the bound is not kept')
 })
 
