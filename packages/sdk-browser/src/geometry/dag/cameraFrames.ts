@@ -43,7 +43,7 @@ export function createCameraFrames(
   // The worlds and their exact translations first: the poses the previous image drew start as them.
   writeSpan(f, f.worlds, 'Matrix', worlds, 16, 0, Infinity)
   origins.write()
-  const previous = createPreviousPoses(device, f.worlds, worldCount, make)
+  const previous = createPreviousPoses(device, f.worlds, worldCount, make, () => sources.length)
   const table = {
     /** The placements' frame words (`frameTable.ts`): the cut's kernels, the tree's leaves and
      *  refit read them, the root boxes pass writes their stretch. */

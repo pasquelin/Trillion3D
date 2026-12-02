@@ -45,15 +45,16 @@ function copyMoved(
   }
 }
 
-/** What the kept poses are copied from and into: the worlds' table and theirs, of `count`
- *  placements, those moved since the last copy, the follows of the instances that took another
- *  slot (`poseFollows.ts`), and whether a view was drawn since the last copy — the first frame
- *  copies as one that follows a drawn frame. */
+/** What the kept poses are copied from and into: the worlds' table and theirs, laid out for `count`
+ *  placements of which the cut holds `held()` now, those moved since the last copy, the follows of
+ *  the instances that took another slot (`poseFollows.ts`), and whether a view was drawn since the
+ *  last copy — the first frame copies as one that follows a drawn frame. */
 export type Kept = {
   device: GPUDevice
   worlds: RecordTexture
   table: RecordTexture
   count: number
+  held: () => number
   moved: MovedList
   follows: ReturnType<typeof createPoseFollows>
   drawn: boolean
@@ -77,24 +78,32 @@ export type Kept = {
  * packed at.
  */
 function adoptKept(k: Kept, older: Kept, ranks?: Renumbering) {
-  const n = Math.min(older.count, k.count)
+  // The placements the older cut holds, not the room its tables keep: past them it holds no world.
+  const before = older.held(),
+    n = Math.min(before, k.count)
   if (n > 0)
     submitCopies(k.device, (encoder) => {
-      if (ranks) return copyKept(encoder, k, older, ranks)
+      if (ranks) return copyKept(encoder, k, older, before, ranks)
       copyPoses(encoder, older.worlds, k.worlds, 0, n)
       copyPoses(encoder, older.table, k.table, 0, n)
     })
   // The follows name the placements by rank: a compaction's new ranks hold none of them.
-  if (!ranks) k.follows.adopt(older.follows.held(), older.count)
-  k.follows.arrive(ranks ? keptBefore(ranks, older.count) : older.count, k.count)
+  if (!ranks) k.follows.adopt(older.follows.held(), before)
+  k.follows.arrive(ranks ? keptBefore(ranks, before) : before, k.held())
   k.moved.whole = true
   k.drawn = older.drawn
 }
 
 /** `older`'s worlds and kept poses of the placements a compaction keeps (`ranks`) copied into
  *  `k`'s run by run, each at its new rank: no velocity jumps for them. */
-function copyKept(encoder: GPUCommandEncoder, k: Kept, older: Kept, ranks: Renumbering) {
-  const { runs, runCount } = runsWithin(ranks, older.count)
+function copyKept(
+  encoder: GPUCommandEncoder,
+  k: Kept,
+  older: Kept,
+  before: number,
+  ranks: Renumbering,
+) {
+  const { runs, runCount } = runsWithin(ranks, before)
   for (let r = 0; r < runCount; r++) {
     const from = runs[r * 3],
       to = runs[r * 3 + 1],
@@ -157,12 +166,15 @@ const previousTable = (device: GPUDevice, count: number, make?: TextureMaker) =>
  * An instance that took another slot of its object since the last drawn frame takes the pose the
  * placement of that slot holds here, copied behind the moved poses as the frame opens; one new to
  * its slot takes its own once the drawn frame posed it (`follow`, `posed`, `poseFollows.ts`).
+ * `held` says how many of the `count` placements the tables are laid out for the cut holds now:
+ * those alone a cut that replaces it takes.
  */
 export function createPreviousPoses(
   device: GPUDevice,
   worlds: RecordTexture,
   count: number,
   make?: TextureMaker,
+  held: () => number = () => count,
 ) {
   const table = previousTable(device, count, make)
   /** The placements moved since a frame last kept them: every one at first — a composition writes
@@ -170,7 +182,7 @@ export function createPreviousPoses(
    *  (`../../placement/compose/gpuComposeEncode.ts`). */
   const moved = movedList()
   const follows = createPoseFollows(device, worlds, table, count, moved)
-  const kept: Kept = { device, worlds, table, count, moved, follows, drawn: true }
+  const kept: Kept = { device, worlds, table, count, held, moved, follows, drawn: true }
   /** Placements `[first, first + n)` take their pose as the worlds' table holds it, at once. */
   const born = (first: number, n: number) => {
     if (n > 0) submitCopies(device, (encoder) => copyPoses(encoder, worlds, table, first, n))
