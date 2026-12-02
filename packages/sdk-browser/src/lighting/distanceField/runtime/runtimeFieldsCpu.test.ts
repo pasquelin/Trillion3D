@@ -5,7 +5,6 @@
 import { nothing } from '../../../../../sdk-core/src/runtime/nothing.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { VoxelKernel } from '../../../../../sdk-core/src/lighting/distanceFieldGpu.ts'
 import type { FieldTaskRun } from '../../../geometry/work/workCode.ts'
 import type { FieldBuildRecord } from './buildClock.ts'
 import type { RuntimeFieldTasks } from './fieldLine.ts'

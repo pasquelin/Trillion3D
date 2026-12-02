@@ -22,9 +22,8 @@ import {
   framed,
   quietPage,
 } from '../../session/world/drawingWorld.fixture.ts'
-import { openWorld } from '../../session/world/world.ts'
+import { openWorld, type World } from '../../session/world/world.ts'
 import { worldPartsOf } from '../../session/world/session.ts'
-import type { World } from '../../session/world/world.ts'
 import { KEPT } from './benchmark.fixture.ts'
 import type { runHardwareBenchmark } from './hardwareBenchmark.ts'
 

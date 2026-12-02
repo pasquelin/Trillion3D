@@ -108,9 +108,10 @@ function wakeDevice(shared: SharedDevice) {
  * takes it or the page hidden: from then on the rules of `shareWorldDevice`. What a preparation
  * compiles on it is what that world finds made. None where a world draws on it already, or on a
  * page hidden. `key` is the same object for as long as this device is the engine's; `ready`
- * settles with its first grant; `preparing` holds the device until the preparation it is handed
- * settles: the last world disposed meanwhile rests it kept (`shareWorldDevice`), never given back
- * under it. `hold` stands for the engine's holder.
+ * settles with its first grant; `preparing` holds the device while the preparation it is handed
+ * runs: the last world disposed meanwhile rests it kept (`shareWorldDevice`), never given back
+ * under it, and kept it stays once the preparation settled, as a prepared device is — until a
+ * world takes it or the page hides. `hold` stands for the engine's holder.
  */
 export function keepWorldDevice(
   hold: (told: (lostAt: number) => void) => HeldWorldDevice = holdWorldDevice,
