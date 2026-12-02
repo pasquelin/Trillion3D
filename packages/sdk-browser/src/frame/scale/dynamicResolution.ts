@@ -111,9 +111,10 @@ export type CostModel = ReturnType<typeof createCostModel>
  * whatever the image shows: nothing waits for the image to stand still.
  *
  * Its cost, a GPU time read back: `O(H)`, `H` the history's size (`dynamicResolutionHistorySize`,
- * 16) — a budget's browse, two passes over at most `H` frames for the render scale (`weigh`, then
- * `suggest` or `modelled`) — plus a constant for its cost model (eight multiply-adds into its sums,
- * `learnFrame`, and a least squares line read off them, `learnCost`); nothing grows with the world.
+ * 16) — a budget's browse, at most two passes over at most `H` frames (`weigh`, then `suggest`
+ * where no fixed part is known; `modelled` reads the browse's sums) — plus a constant for its cost
+ * model (eight multiply-adds into its sums, `learnFrame`, and a least squares line read off them,
+ * `learnCost`); nothing grows with the world.
  * State in fields, the rings and sums in typed arrays: a frame makes no object.
  */
 export function createDynamicResolution(
@@ -144,7 +145,7 @@ export function createDynamicResolution(
     models: Array.from({ length: BUDGETS }, createModel),
     panicked: false,
     weighed: new Float64Array(3),
-    sums: new Float64Array(3),
+    sums: new Float64Array(BROWSE_SUMS),
     /** The render scale's cost model (`CostModel`), learnt in place, and the sums its split is learnt
      *  from (`learnFrame`). */
     cost: createCostModel(),
@@ -285,7 +286,7 @@ function linearModel(m: Model, budgetMs: number, current: number, min: number) {
 /** The sums the render scale's cost model is learnt from, by their place: the weights, then each
  *  weighed — the squared fraction `x`, the time `y`, `x²`, `x · y` and
  *  `y²` —, and the squares of the differences of two times in a row at one scale with their count
- *  (`learnt`); and of the browse in hand, `y / x` and `1 / x` (`sums`). */
+ *  (`learnt`). */
 const W = 0,
   X = 1,
   Y = 2,
@@ -294,9 +295,14 @@ const W = 0,
   YY = 5,
   DD = 6,
   DN = 7,
-  LEARNT_SUMS = 8,
-  YX = 1,
-  IX = 2
+  LEARNT_SUMS = 8
+/** The sums of the browse in hand (`sums`, `weigh`), by their place: the weights, then each weighed
+ *  `y / x` and `1 / x`, and the squares of the weights over `x`. */
+const SW = 0,
+  SYX = 1,
+  SIX = 2,
+  SIIX = 3,
+  BROWSE_SUMS = 4
 
 /** The render scale's GPU time `y` and `fraction`, just recorded at entry `at`, into the cost
  *  model's sums (`learnt`), the older ones weighing `LEARNT_DECAY` less: eight multiply-adds a GPU
@@ -330,8 +336,8 @@ function learnFrame(h: DynamicResolution, at: number, y: number, fraction: numbe
  *  `fraction · √((target − fixed) / (gpuMs − fixed))`, the most there is from a frame no longer
  *  than the fixed part, and none lower than its own where the fixed part alone is at or over the
  *  target: no scale meets it, fewer pixels buy no time (the aim slows the cadence, `scaleAim.ts`).
- *  With no fixed part, the proportional `fraction · √(target / gpuMs)`. Two passes over the same
- *  frames, no more than the history holds. */
+ *  With no fixed part, the proportional `fraction · √(target / gpuMs)`. At most two passes over
+ *  the same frames, no more than the history holds. */
 function weigh(h: DynamicResolution, f: Fraction, b: number, m: Model, size: number) {
   const { rules } = f,
     { sums } = h,
@@ -353,11 +359,13 @@ function weigh(h: DynamicResolution, f: Fraction, b: number, m: Model, size: num
     if (!cpuBound && ms > m.budgetMs) over++
     else over = 0
     if (m.quadratic) {
-      const x = h.fractions[base + slot] ** 2
-      sums[YX] += (weight * ms) / x
-      sums[IX] += weight / x
+      const fraction = h.fractions[base + slot],
+        x = fraction * fraction
+      sums[SYX] += (weight * ms) / x
+      sums[SIX] += weight / x
+      sums[SIIX] += (weight / x) * (weight / x)
     }
-    sums[W] += weight
+    sums[SW] += weight
     count++
     weight *= decay
     if (over === last) break
@@ -388,7 +396,7 @@ function suggest(h: DynamicResolution, f: Fraction, m: Model, b: number, reach: 
     // headroom itself frees beyond the noise, up to the time kept.
     target = Math.max(headed, Math.min(fixed + kept - headed, kept))
   if (target <= fixed) return
-  if (fixed > 0) return modelled(h, f, reach, target)
+  if (fixed > 0) return modelled(h, target)
   let sum = 0,
     total = 0,
     weight = 1
@@ -411,36 +419,23 @@ function suggest(h: DynamicResolution, f: Fraction, m: Model, b: number, reach: 
 
 /**
  * The render scale's fraction on its cost model, `√((target − fixed) / pixel)`, into
- * `h.weighed[0]`, `pixel` its part per pixel at full scale (`h.cost.pixelMs`): the newest `reach`
- * times' weighed mean of `(gpuMs − fixed) / fraction²` where it parts from the learnt sums' own
- * (`learnt`) by more than `SURE_CHANGE` times its standard error — the load changed, followed at
- * once —, else the learnt sums': with a fixed part, a scale moves its time little, and the history's
- * few times would carry their noise into the scale many times over. The most there is where no
- * time is left per pixel.
+ * `h.weighed[0]`, `pixel` its part per pixel at full scale (`h.cost.pixelMs`): the browsed times'
+ * weighed mean (`sums`, `weigh`) of `(gpuMs − fixed) / fraction²` where it parts from the learnt
+ * sums' own (`learnt`) by more than `SURE_CHANGE` times its standard error — the load changed,
+ * followed at once —, else the learnt sums': with a fixed part, a scale moves its time little, and
+ * the history's few times would carry their noise into the scale many times over. The most there is
+ * where no time is left per pixel.
  */
-function modelled(h: DynamicResolution, f: Fraction, reach: number, target: number) {
-  const { cost, learnt } = h,
+function modelled(h: DynamicResolution, target: number) {
+  const { cost, learnt, sums } = h,
     fixed = cost.fixedMs,
-    decay = f.rules.dynamicResolutionFrameWeightExponent
-  let sum = 0,
-    total = 0,
-    spread = 0,
-    weight = 1
-  for (let back = 0; back < reach; back++) {
-    const slot = (h.newest - back + h.capacity) % h.capacity,
-      ms = h.gpuMs[RENDER_SCALE * h.capacity + slot]
-    if (ms < 0) continue
-    const x = h.fractions[RENDER_SCALE * h.capacity + slot] ** 2
-    sum += (weight * (ms - fixed)) / x
-    spread += (weight / x) ** 2
-    total += weight
-    weight *= decay
-  }
-  const newest = sum / total,
+    total = sums[SW],
+    newest = (sums[SYX] - fixed * sums[SIX]) / total,
     held = (learnt[Y] - fixed * learnt[W]) / learnt[X],
     // The variance of the newest mean by the noise of the times about the model.
-    noise = (h.noise * spread) / (total * total),
-    pixel = (newest - held) ** 2 > SURE_CHANGE * SURE_CHANGE * noise ? newest : held
+    noise = (h.noise * sums[SIIX]) / (total * total),
+    gap = newest - held,
+    pixel = gap * gap > SURE_CHANGE * SURE_CHANGE * noise ? newest : held
   cost.pixelMs = Math.max(0, pixel)
   h.weighed[0] = pixel > 0 ? Math.sqrt((target - fixed) / pixel) : Infinity
 }
@@ -481,7 +476,7 @@ function learnCost(h: DynamicResolution) {
   )
     // An intercept under the rounding of the times is none.
     cost.fixedMs = y - slope * x > ROUNDING * y ? y - slope * x : 0
-  cost.pixelMs = Math.max(0, (sums[YX] - cost.fixedMs * sums[IX]) / sums[W])
+  cost.pixelMs = Math.max(0, (sums[SYX] - cost.fixedMs * sums[SIX]) / sums[SW])
 }
 
 /** Budget `b`'s fraction after the history, written to `h.next[b]`: the one it has where the history
