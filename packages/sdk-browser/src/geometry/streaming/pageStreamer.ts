@@ -253,7 +253,7 @@ function disposeStreamer(
 
 /** Bounded, prioritized and deduplicated reads through `options.cache`, the page cache its owner
  *  keeps (`pageCache.ts`). A request still waiting in the queue is dropped once its last consumer
- *  leaves; one already transferring is allowed to land in the cache. The cache is a
+ *  leaves; one already transferring is allowed to land in the cache, and asks nothing after. The cache is a
  *  least-recently-used set bounded by bytes; a page with an owner (`pin`, `retainRanks`) survives
  *  eviction, so a caller keeps its displayed cover by pinning it. */
 export function createPageStreamer(

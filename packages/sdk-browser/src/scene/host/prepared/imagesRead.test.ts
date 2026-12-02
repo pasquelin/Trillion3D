@@ -73,3 +73,21 @@ test('an image a busy server refuses once (503) is asked again and decoded', asy
   assert.deepEqual(await images()(0), { width: 1, height: 1, bytes: 3 })
   assert.equal(asked.length, 2)
 })
+
+test('an image whose address is cut off is no image, logged once, never read again: it would fail again', async (t) => {
+  // An http image on an https page: the browser blocks it (mixed content), the address cut off.
+  Object.defineProperty(globalThis, 'location', {
+    configurable: true,
+    value: { protocol: 'https:', origin: 'https://page', href: 'https://page/' },
+  })
+  t.after(() => Reflect.deleteProperty(globalThis, 'location'))
+  const clock = { now: 0 }
+  t.mock.method(performance, 'now', () => clock.now)
+  const logged = t.mock.method(console, 'error', () => {})
+  const read = images(undefined, 'http://cdn.example/model/source.gltf')
+  assert.equal(await read(0), null)
+  clock.now += 60_000 // past the longest wait of the HTTP loader
+  assert.equal(await read(0), null)
+  assert.equal(logged.mock.calls.length, 1, 'asked once')
+  assert.match(String(logged.mock.calls[0].arguments[2]), /mixed content/)
+})

@@ -51,6 +51,23 @@ test('every loader read takes an options object with a signal: its caller gets o
   for (const read of reads) await assert.rejects(read, /left/)
 })
 
+test('a signal given in the place of the options is refused by name, before any request: its words say to write { signal }', async (t) => {
+  const fetched = t.mock.method(globalThis, 'fetch', async () => new Response(new Uint8Array([0])))
+  const signal = new AbortController().signal as never
+  const reads = [
+    loader.texture('https://example.test/a.png', signal),
+    loader.cubeTexture(['https://example.test/a.png'], signal),
+    loader.imageBitmap('https://example.test/a.png', signal),
+    loader.data('https://example.test/a.png', signal),
+    loader.file('https://example.test/a.json', 'json', signal),
+    loader.sound('https://example.test/a.ogg', signal),
+    loader.lightProfile('https://example.test/a.ies', signal),
+  ]
+  for (const read of reads)
+    await assert.rejects(read, { code: 'INVALID_OPTIONS', message: /write \{ signal \}/ })
+  assert.equal(fetched.mock.callCount(), 0)
+})
+
 test('a loader handed to Array.map takes its index for nothing', async (t) => {
   const decode = async () => ({ width: 1, height: 1 })
   const scope = globalThis as Record<string, unknown>

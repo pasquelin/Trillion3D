@@ -24,7 +24,8 @@ const REFUSED = new Error('A refused cooked object is not read again while it is
 /**
  * `shape`'s object, read once for every caller until it lands; a soft body's
  * settings kept as they land, while held. A failed read is reported once, to `failed`, its callers
- * only dropping it; asked again, but a 4xx: refused while the shape is held.
+ * only dropping it; asked again, but where it would fail again (`retriableError`: a 4xx, an address
+ * cut off): refused while the shape is held.
  */
 export function readShared(shape: SharedShape, failed: (error: EngineError) => void) {
   if (shape.refused) return Promise.reject(REFUSED)
@@ -44,7 +45,6 @@ export function readShared(shape: SharedShape, failed: (error: EngineError) => v
     (error) => {
       if (!settled()) return
       failed(error as EngineError)
-      // A refusal another request would meet again: an HTTP 4xx.
       shape.refused = !retriableError(error)
     },
   )

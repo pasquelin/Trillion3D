@@ -19,6 +19,13 @@ export function createQueueEnds(
     pages.drop(url)
     pages.tables(-manifestEntryBytes(url))
   }
+  /** `job`'s transfer let go once none of the jobs it reads is wanted — each with no asker, or its
+   *  page forgotten —: it sends no request after the one in flight (`checked`'s `held`). */
+  const letGo = (job: Job) => {
+    const { transfer } = job
+    if (transfer?.jobs.every((each) => each.askers === 0 || forgotten.has(each.url)))
+      transfer.held.abort(PAGE_REQUEST_CANCELLED)
+  }
   /** The single exit of a job: it releases its url and its hold on the page, and a page forgotten
    *  meanwhile leaves. After `dispose` a kept store is the next session's: a late settle neither
    *  releases nor drops from it. */
@@ -30,12 +37,14 @@ export function createQueueEnds(
     if (!jobs.has(url) && forgotten.delete(url) && !state.disposed) drop(url)
   }
   return {
-    /** A page under way leaves once its read ends; one waiting its turn after a failure is no
-     *  read under way: its askers are let go, and it leaves now. */
+    /** A page under way leaves once its read ends, its transfer let go if none other wants it;
+     *  one waiting its turn after a failure is no read under way: its askers are let go, and it
+     *  leaves now. */
     forget(url: string) {
       const job = jobs.get(url)
       if (!job) return drop(url)
       forgotten.add(url)
+      if (job.state === 'active') return letGo(job)
       if (job.state !== 'waiting') return
       end(url, job)
       job.reject(PAGE_REQUEST_CANCELLED)
@@ -44,5 +53,6 @@ export function createQueueEnds(
     /** Whether `forget` asked `url` to leave while a job held it. */
     forgotten: (url: string) => forgotten.has(url),
     end,
+    letGo,
   }
 }

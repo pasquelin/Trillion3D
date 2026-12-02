@@ -38,7 +38,7 @@ export async function drift(
 
 /** A streamer of the pages `urls` the server answers with `status`, the clock and its timers in
  *  the test's hands, `Math.random` at 0 — no quick wait between `checked`'s tries, each long wait
- *  three quarters of its step (`ladder`: 22.5 s, 45 s, 90 s, 120 s) —: the requests sent, when, and
+ *  three quarters of its step (`ladder`: 22.5 s, 45 s, 90 s, 90 s) —: the requests sent, when, and
  *  the failures said. It tries a read that failed by a cause that would fail again `retries` times
  *  — its owner's default when none is given; a negative count tries without end, which only a
  *  server asking a wait (`Retry-After`) lets a test settle on: an answer at once is asked again at
