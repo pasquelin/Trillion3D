@@ -630,20 +630,35 @@ Target: the budget less `dynamicResolutionHeadroomPercent`.
 
 The render scale's cost model (`CostModel`, `frame/scale/dynamicResolution.ts`): a frame drawn at
 fraction `s` takes `fixed + pixel · s²` of GPU time — a part no scale shortens (passes of a fixed
-size, the cut, the shadows) and a part per pixel. `fixed` is the intercept of the least squares line
-of the GPU times over the squared fractions, on sums where each time weighs 1/256 less at the next
-(eight multiply-adds a time read back); it is learnt only where the scales spread and the slope
-stands four standard errors clear of the times' noise about the line, and kept as it is where they
-do not: frames at one scale cannot tell the two parts apart (0 at first, the proportional model, so
-nothing differs until the scale has moved). The part per pixel follows the history's newest times
-where they part from the learnt sums' by four standard errors (the load changed, followed at once),
-else the sums': with a fixed part, a scale moves its time little, and a few times' noise would move
-the scale many times over. The noise is read off two times in a row at one scale, which a change of
-the load's level does not widen. Where the fixed part nears the target or passes it, fewer pixels buy no
-cadence: the scale keeps for its pixels the time the headroom frees beyond the times' noise (two
-standard deviations), up to the budget less that noise, rather than sinking to its floor; at or past
-that, it holds. A regulator's read costs `O(dynamicResolutionHistorySize)` (at most two passes
-over the history, as before one) plus a constant, and makes no object.
+size, the cut, the shadows) and a part per pixel. The two are the least squares line of the GPU times
+over the squared fractions, on sums where each time weighs 1/256 less at the next (nine
+multiply-adds a time read back). They are told where the scales spread and the slope stands four
+standard errors clear of the times' noise about the line (64 frames' worth at least), or where the
+times sit on the line to the timer's grain — a cost all fixed, a slope of none, among them —; the
+fixed part carries its standard error. A split told again replaces the one held where it is
+measured as well or better or contradicts it by more than their errors: never frozen. Before any,
+the proportional model (no fixed part). The part per pixel is the line's at the history's scales,
+the fixed part held, where the sums span scales, else their pooled `(time − fixed) / s²`: a few
+times' noise, carried through a small part per pixel, would move the scale many times over. The
+noise is read off two times in a row at one scale (a microsecond at least, the timer's grain), which
+a change of the load's level does not widen. The times contradict the model — their mean under the
+fixed part, or the newest part per pixel parting from the line's by five standard errors (the load
+changed) —: the split and its sums go, learnt again from the times to come. A failed step measures
+the cost at two scales and teaches the split where none is told (`scaleAim.ts`). Where the fixed
+part nears the target or passes it, fewer pixels buy no cadence: the scale keeps for its pixels the
+time the headroom frees beyond the times' noise (two standard deviations), up to the budget less that
+noise; where the fixed part alone is at or over that, no scale meets the budget and the scale goes to
+its most.
+
+The start-up hold: after a reset of the history — the first frames, another screen or refresh,
+other bounds, another cap —, the scale is held at its first level for 32 GPU times or a second, the
+first move is made as without a fixed part, and the level it moves to is held till the split is
+told, four seconds at most, or till the load changes. That first move is how a fixed part is told
+from a part per pixel, and a small part per pixel hides in the noise of a few frames: held, the two
+levels are measured long enough, and the scale never hunts after. A scene too heavy at that moment
+keeps its sharpness up to a second before it lowers. A regulator's read costs
+`O(dynamicResolutionHistorySize)` (at most two passes over the history) plus a constant, and makes no
+object.
 
 A history all over the budget is forgotten and moves the render scale at once; else a change waits
 `dynamicResolutionChangePeriod` GPU times, is none under `dynamicResolutionChangePercentThreshold`
@@ -667,17 +682,20 @@ cap interval — the display's refresh unless the page caps its frames — or th
 (`frame/scale/scaleAim.ts`). Where the scale sits at its floor and the pace's frames still ask more
 refreshes, the aim is the pace's cadence, never slower than the one that shows 30 images a second
 (4 at 120 Hz, 2 at 60, 4 at 144, 5 at 165). Where the cost model says a fixed part leaves no scale
-meeting the aim's target and the floor's frame is shown slower (its cost and the pace's 1 ms
-margin), the aim is the cadence it is shown at, at once, and the scale fills it: it does not sink
-to its floor for a cadence it cannot buy. Faster, the aim follows the pace's own cadence where the
-model says the scale a quarter of its pixels under its most meets that cadence's target — never the
-cadence a failed step leaves the pace at —, or takes a step: the pace held a whole window at the
-scale's most, the model says that quarter step's frame meets the next faster cadence's target and
-the pace's costs, that share of their part per pixel less, fit it with the law's margin; the scale
-then goes no lower than the step. A window on, the step is judged on the mean GPU time of the
-window's second half against the faster budget: held, its floor lifted, or the aim back. A step
-that failed is not tried again while the load holds — the model learnt its cost from it and refuses
-it; a change of the cost, which moves the model, opens it again; no timer does. The loop begins its
+meeting the aim's target and the floor's frame is shown slower — its cost and the pace's 1 ms
+margin past the interval by more than a frame's noise —, the aim is the cadence it is shown at, at
+once, and the scale fills it: it does not sink to its floor for a cadence it cannot buy. A fixed part within four of its errors of what the aim's interval leaves free of the noise
+eats that cadence too: the aim is the next one, filled at the most. Never slower than 30 a second
+where the model says the floor holds that cadence. Faster, the aim follows the pace's own cadence
+where the model with a fixed part says the scale meets it at its floor at the lowest — never the
+cadence a failed step leaves the pace at —, or takes a step from the scale it holds: the pace held
+a whole window, the model says the scale its fit would choose for the next faster cadence is within
+the bounds, and the pace's costs brought to that scale fit it with the law's margin (at the cap's own
+cadence, which runs unpaced, the fit alone); the scale then goes no lower than that scale. A window
+on, the step is judged on the GPU times of the window's second half: held where their mean fits the
+faster budget and the fit found its scale above the floor or met the target there within the mean's
+noise; else the aim back. A step that failed is not tried again on the model that sized it — a
+change of the model opens it again, no timer does. The loop begins its
 frames that many refreshes apart and the pace slots their images; the scale rises to the most the
 aim holds.
 

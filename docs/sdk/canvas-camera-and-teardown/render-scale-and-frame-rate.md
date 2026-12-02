@@ -30,10 +30,13 @@ temporal antialiasing rebuilds the image.
   shortens and a part per pixel (`scale/dynamicResolution.ts` `CostModel`, from the GPU times and
   the scales they were drawn at): where the fixed part alone leaves no scale that meets a cadence,
   it takes the slower cadence the frame is shown at and fills it, never sinking to its floor for
-  nothing; it steps to a faster cadence only where the model says a quarter of the pixels less
-  meets it, judges the step on a window's mean GPU time, and does not try a failed step again
-  until the cost changes. On a steady scene the drawn size settles and stays. The panel's budget is
-  the interval aimed at.
+  nothing; it steps to a faster cadence where the model says a scale within the bounds meets it,
+  judges the step on a window's GPU times, and does not try a failed step again until the cost
+  changes. At start-up and after a reset of its history (another screen or refresh, other bounds,
+  another cap), it holds the scale up to a second, then its first move till it has told the two
+  costs apart (four seconds at most): a scene too heavy then keeps its sharpness up to a second
+  before it lowers, and the drawn size never hunts after. On a steady scene the drawn size settles
+  and stays. The panel's budget is the interval aimed at.
 - `{ min, max }` bounds it (`max` absent: the default fraction; `min` absent: the controller's
   floor), a number fixes it. What a page asks is kept within 1/3 and 1 (`MIN_RENDER_SCALE`, the
   coarsest resolution mode's); the default fraction itself never goes under 0.5. A read gives the

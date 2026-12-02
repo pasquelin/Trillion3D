@@ -87,16 +87,18 @@ test('a faster cadence is taken for a small step of the scale only: 9 ms at full
   const twelve = atTwo()
   aimScale(twelve, paceAt(2, 12, 12.2), AUTO, 1, 1, 12, HZ120, 1, SAMPLE_MS + 100)
   assert.equal(twelve.aim, 2)
-  // Below its most, or the pace's cadence held less than a window: no step.
+  // Below its most, from the scale the fit holds, as a fresh start would; the pace's cadence held
+  // less than a window: no step.
   const below = atTwo()
   aimScale(below, paceAt(2, 9, 9.2), AUTO, 1, 0.95, 9, HZ120, 1, SAMPLE_MS + 100)
-  assert.equal(below.aim, 2)
+  assert.equal(below.aim, 1)
+  assert.ok(Math.abs(below.floor - 0.95 * Math.sqrt(0.75)) < 1e-12, `${below.floor}`)
   const fresh = atTwo()
   aimScale(fresh, paceAt(2, 9, 9.2, 2, 500), AUTO, 1, 1, 9, HZ120, 1, SAMPLE_MS + 100)
   assert.equal(fresh.aim, 2)
 })
 
-test('a step is judged on the GPU times of its window’s second half: held where their mean fits the aim’s budget, else the aim back, and not tried again while the model says its cost holds', () => {
+test('a step is judged on the GPU times of its window’s second half: held where their mean fits the aim’s budget, else the aim back, and not tried again before the cost model changes', () => {
   const held = atTwo()
   aimScale(held, paceAt(2, 9, 9.2), AUTO, 1, 1, 9, HZ120, 1, 3000)
   aimScale(held, paceAt(1), AUTO, 1, 0.9, 7.2, HZ120, 1, 3000 + SAMPLE_MS / 2)
@@ -114,16 +116,23 @@ test('a step is judged on the GPU times of its window’s second half: held wher
   aimScale(failed, paceAt(1), AUTO, 1, 0.87, 6, HZ120, 1, 3000 + SAMPLE_MS)
   assert.equal(failed.aim, 2, 'the aim back')
   assert.equal(failed.before, 0)
-  // The step taught the model the frame's cost: 6 ms fixed and 3.2 per pixel at full scale, a
-  // step's floor 8.4 ms, over the 7.5 a refresh's target leaves. However long the cost holds, the
-  // step is not tried again; no timer opens it.
-  Object.assign(failed.cost, { fixedMs: 6, pixelMs: 3.2 })
+  // The step measured the cost at two scales, 9 ms at full scale and 8.4 at 0.87 of it, and taught
+  // the model where it knew none (`learnStep`): 2.47 ms per pixel, 6.53 fixed.
+  assert.ok(failed.cost.split, 'a split learnt')
+  assert.ok(
+    Math.abs(failed.cost.pixelMs - 0.6 / (1 - 0.87 * 0.87)) < 1e-9,
+    `${failed.cost.pixelMs}`,
+  )
+  // A model that refuses the step, held since: however long the cost holds, the step is not tried
+  // again; no timer opens it.
+  Object.assign(failed.cost, { fixedMs: 7.4, pixelMs: 1.8 })
   for (const at of [3, 10, 100].map((windows) => 3000 + windows * SAMPLE_MS)) {
     aimScale(failed, paceAt(2, 9.2, 9.4), AUTO, 1, 1, 9.2, HZ120, 1, at)
     assert.equal(failed.aim, 2, `${at} ms`)
   }
-  // The cost changes: 1.5 ms per pixel, a step's floor 7.1 ms, within the target. Tried again.
-  Object.assign(failed.cost, { pixelMs: 1.5 })
+  // The cost changes (`CostModel.changes`), its model now saying the faster cadence's scale is
+  // within the bounds: tried again.
+  Object.assign(failed.cost, { fixedMs: 3, pixelMs: 4.5, changes: failed.cost.changes + 1 })
   const changed = 3000 + 101 * SAMPLE_MS
   aimScale(failed, paceAt(2, 7.5, 7.6), AUTO, 1, 1, 7.5, HZ120, 1, changed)
   assert.equal(failed.aim, 1)
