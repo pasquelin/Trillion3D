@@ -165,9 +165,10 @@ export function aimScale(
   const held = p.spacing
   if (a.before) judged(a, gpuMs, s, period, now)
   else if (slower(a, bounds)) return
-  // The scale at its least, the pace's frames asking more: the scale holds no faster cadence.
+  // The scale at its least, the pace's frames asking more: the scale holds no faster cadence — the
+  // pace's own where the model's cheapest frame is past the slowest cadence's interval.
   else if (!roomBelow(s, bounds) && held > a.aim)
-    a.aim = Math.max(a.aim, clamp(leastRate(period), floor, held))
+    a.aim = Math.max(a.aim, pastSlowest(a) ? held : clamp(leastRate(period), floor, held))
   // The pace's own cadence faster than the aim, where the model with a fixed part says the scale
   // meets it at its least at the lowest: the scale follows it.
   else if (held < a.aim) {
@@ -189,6 +190,17 @@ export function aimScale(
     a.fromX = s * s
     a.sized = a.cost.changes
   }
+}
+
+/** Whether the model `a.cost` says the scale's least frame (`a.least`) is past the interval of the
+ *  slowest cadence, 30 images a second (`LEAST_RATE`): no scale holds it, the pace shows the frames
+ *  slower whatever. Numbers read of fields: a call passes none boxed. */
+function pastSlowest(a: ScaleAim) {
+  const { fixedMs, pixelMs, budgetShare } = a.cost
+  return (
+    fixedMs > 0 &&
+    fixedMs + pixelMs * a.least * a.least > leastRate(a.period) * a.period * budgetShare
+  )
 }
 
 /** Whether the aim slows for the model `a.cost`, the scale within `bounds`: a fixed part leaves no
