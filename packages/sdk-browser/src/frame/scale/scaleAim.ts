@@ -13,6 +13,9 @@ import type { FramePace } from '../framePace.ts'
  *  the render scale's cost model (`dynamicResolution.ts` `CostModel`): the share of a GPU time that
  *  scales with the pixels drawn — the measured cost after it says whether it held (`judged`). */
 const STEP = 0.25
+/** The share of the pixels a step keeps, and of the scale: a quarter less at most (`STEP`). */
+const STEP_PIXELS = 1 - STEP,
+  STEP_SCALE = Math.sqrt(STEP_PIXELS)
 /** The images a second the automatic scale never lets the loop fall under while it can go down. */
 const LEAST_RATE = 30
 /** A scale this close to a bound is at it. */
@@ -143,7 +146,8 @@ export function aimScale(
   // The pace's own cadence faster than the aim, where the scale a step under its most meets it: the
   // scale follows it.
   else if (held < a.aim) {
-    if (meets(a, Math.max(held, floor))) a.aim = Math.max(held, floor)
+    const faster = Math.max(held, floor)
+    if (meets(a, faster)) a.aim = faster
   }
   // Held at the aim a whole window, the scale at its most: a step, where it fits (`steps`).
   else if (
@@ -161,20 +165,18 @@ export function aimScale(
   }
 }
 
-/** The share of the pixels a step keeps, and of the scale: a quarter less at most (`STEP`). */
-const STEP_PIXELS = 1 - STEP,
-  STEP_SCALE = Math.sqrt(STEP_PIXELS)
-
 /** Whether the aim slows for the model `a.cost`, the scale within `bounds`: a fixed part leaves no
  *  scale that meets the aim's target and the least's frame is shown slower, with the law's margin —
  *  the aim is then the cadence it is shown at, which the scale fills rather than sinking to its
  *  least for nothing. With no fixed part, fewer pixels always buy time: the scale goes to its least
  *  first (`aimScale`). Numbers read of fields: a call passes none boxed. */
 function slower(a: ScaleAim, bounds: { min: number }) {
-  const { fixedMs, pixelMs, targetShare } = a.cost,
-    least = fixedMs + pixelMs * bounds.min * bounds.min,
-    shown = Math.ceil((least + FRAME_MARGIN_MS) / a.period - AT)
-  if (!(fixedMs > 0 && least > a.aim * a.period * targetShare && shown > a.aim)) return false
+  const { fixedMs, pixelMs, targetShare } = a.cost
+  if (!(fixedMs > 0)) return false
+  const least = fixedMs + pixelMs * bounds.min * bounds.min
+  if (!(least > a.aim * a.period * targetShare)) return false
+  const shown = Math.ceil((least + FRAME_MARGIN_MS) / a.period - AT)
+  if (!(shown > a.aim)) return false
   a.aim = shown
   return true
 }
