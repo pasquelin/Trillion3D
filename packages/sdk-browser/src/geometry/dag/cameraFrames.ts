@@ -69,28 +69,34 @@ export function createCameraFrames(
      *  stand. */
     bindGroup: (layout: GPUBindGroupLayout, group: DagGroup) =>
       bindFrames(device, f, previous, layout, group),
-    /** The host rows of placements `[from, to)` — every one by default — to their records. */
-    writeRows: (from = 0, to = Infinity) =>
-      writeSpan(f, f.rows, 'Row', f.frameData, FRAME_ROW_WORDS, from, to),
-    /** The world matrices in `next` of placements `[from, to)` — every one by default —, to
-     *  their records. */
-    writeWorlds: (next: Float32Array, from = 0, to = Infinity) =>
-      writeSpan(f, f.worlds, 'Matrix', next, 16, from, to),
-    /** The world matrices in `next` of the `count` increasing placements of `named`: the ones a
-     *  call moved, each run to its records (`writeRanges`). */
-    writeNamedWorlds: (next: Float32Array, named: Int32Array, count: number) =>
-      writeRanges(matrices, named, count, { data: next, sourceBase: 0, targetBase: 0, stride: 16 }),
-    /** Word `slot` of placement `w`'s frame words, set in the host's row; its record receives the
-     *  row at the next `flushWords`. */
-    writeWord: (w: number, slot: number, value: number) => writeWord(f, w, slot, value),
-    /** The rows a word was written in since the last flush, each run to its records by the cut's
-     *  one run writer (`writeRanges`): a row is the host's words alone. Nothing when no word was
-     *  written. */
-    flushWords: () => flushWords(f),
+    ...hostWrites(f, matrices),
   }
   table.writeRows()
   return table
 }
+
+/** What the host writes of `f`: its rows and its worlds, the matrices through `matrices` — the
+ *  placements the composition writes left out (`hostPoses`). */
+const hostWrites = (f: Frames, matrices: RangeTarget) => ({
+  /** The host rows of placements `[from, to)` — every one by default — to their records. */
+  writeRows: (from = 0, to = Infinity) =>
+    writeSpan(f, f.rows, 'Row', f.frameData, FRAME_ROW_WORDS, from, to),
+  /** The world matrices in `next` of placements `[from, to)` — every one by default —, to
+   *  their records. */
+  writeWorlds: (next: Float32Array, from = 0, to = Infinity) =>
+    writeSpan(f, f.worlds, 'Matrix', next, 16, from, to),
+  /** The world matrices in `next` of the `count` increasing placements of `named`: the ones a
+   *  call moved, each run to its records (`writeRanges`). */
+  writeNamedWorlds: (next: Float32Array, named: Int32Array, count: number) =>
+    writeRanges(matrices, named, count, { data: next, sourceBase: 0, targetBase: 0, stride: 16 }),
+  /** Word `slot` of placement `w`'s frame words, set in the host's row; its record receives the
+   *  row at the next `flushWords`. */
+  writeWord: (w: number, slot: number, value: number) => writeWord(f, w, slot, value),
+  /** The rows a word was written in since the last flush, each run to its records by the cut's
+   *  one run writer (`writeRanges`): a row is the host's words alone. Nothing when no word was
+   *  written. */
+  flushWords: () => flushWords(f),
+})
 
 /** The frame words and the worlds of a cut, one record table each, written by the host and by the
  *  composition of the poses (`../../placement/compose/gpuComposeWgsl.ts`); the frame words' rows by
