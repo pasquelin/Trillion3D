@@ -48,10 +48,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
-import { DYNAMIC_RESOLUTION_RULES } from '../../../../sdk-core/src/contracts/dynamicResolutionOptions.ts'
-import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
-import { createDynamicResolution, recordFrame, refreshFraction } from './dynamicResolution.ts'
+import { recordFrame, refreshFraction } from './dynamicResolution.ts'
 import { HZ120, HZ60, refreshControl, simulate, steadyLoad } from './scaleFit.fixture.ts'
+import { createScaleWindow } from './scaleWindow.ts'
 import type { RenderScale } from './renderScaleOption.ts'
 import type { ScaleControl } from './scaleControl.ts'
 
@@ -268,13 +267,9 @@ test('a settled split, on a move out of its band: no vaguer split replaces it', 
   // made —, each move followed by 3000 frames.
   const replaced: string[] = []
   for (const seed of SEEDS) {
-    const h = createDynamicResolution(),
+    const f = createScaleWindow({ auto: true, min: 0.5, max: 1 }),
+      h = f.dynamic,
       gpu = steadyLoad(14.88, 2.63, 0.03, seed),
-      f = {
-        ...{ s: 1, bounds: { min: 0.5, max: 1 }, floor: 0, edge: 1, edgeMin: 0.3 },
-        ...{ edgeBudgetMs: 0, pagedShadow: 1, pagedShadowBudgetMs: 0, cpuMs: 0 },
-        rules: resolveSettings(DYNAMIC_RESOLUTION_RULES, {}),
-      },
       draw = (s: number, frames: number) => {
         for (let i = 0; i < frames; i++) {
           recordFrame(h, f, gpu(s), s)
