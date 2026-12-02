@@ -261,10 +261,10 @@ function steps(a: ScaleAim, p: FramePace, paced: boolean) {
   if (model) {
     // The scale the fit would choose for the faster cadence; within one step of the scale, and the
     // bounds, or no step: a cadence above is never bought with more than a quarter of the pixels.
-    const target = (held - 1) * period * targetShare,
-      fitted = pixelMs > 0 ? Math.sqrt(Math.max(0, target - fixedMs) / pixelMs) : s
     // A fixed part at or over the faster cadence's target leaves no scale for it: no useless step.
-    if (fixedMs >= target || !(fitted >= Math.max(least, to))) return false
+    const target = (held - 1) * period * targetShare,
+      fitted = target > fixedMs ? (pixelMs > 0 ? Math.sqrt((target - fixedMs) / pixelMs) : s) : 0
+    if (!(fitted >= Math.max(least, to))) return false
     to = Math.min(fitted, s)
     off = (pixelMs * (s * s - to * to)) / (fixedMs + pixelMs * s * s)
   }
