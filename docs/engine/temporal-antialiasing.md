@@ -621,10 +621,29 @@ upscaler (spatial upscale in the composition where off); frame cadence in `frame
 
 Where the render scale is `'auto'` or `{ min, max }`, one heuristic fits it, and the cut's edge scale
 (`cutEdgeScaleBudgetMs`), to a GPU time budget. From the last `dynamicResolutionHistorySize` GPU times,
-newest first, each suggests `fraction · target / time` (square root of the ratio for the render
-scale); they are weighed by `dynamicResolutionFrameWeightExponent` per frame back, cut after
+newest first, each suggests the fraction whose time meets the target — `fraction · target / time`
+for the cut's edge scale; for the render scale, on its cost model below, `fraction · √((target −
+fixed) / (time − fixed))`, the proportional `fraction · √(target / time)` while no fixed part is
+known —; they are weighed by `dynamicResolutionFrameWeightExponent` per frame back, cut after
 `dynamicResolutionMaxOverBudgetFrames` frames in a row over budget, and the weighted mean is proposed.
 Target: the budget less `dynamicResolutionHeadroomPercent`.
+
+The render scale's cost model (`CostModel`, `frame/scale/dynamicResolution.ts`): a frame drawn at
+fraction `s` takes `fixed + pixel · s²` of GPU time — a part no scale shortens (passes of a fixed
+size, the cut, the shadows) and a part per pixel. `fixed` is the intercept of the least squares line
+of the GPU times over the squared fractions, on sums where each time weighs 1/256 less at the next
+(nine multiply-adds a time read back); it is learnt only where the scales spread and the slope
+stands four standard errors clear of the times' noise about the line, and kept as it is where they
+do not: frames at one scale cannot tell the two parts apart (0 at first, the proportional model, so
+nothing differs until the scale has moved). The part per pixel follows the history's newest times
+where they part from the learnt sums' by four standard errors (the load changed, followed at once),
+else the sums': with a fixed part, a scale moves its time little, and a few times' noise would move
+the scale many times over. The noise is read off two times in a row at one scale, which a change of
+the load's level does not widen. Where the fixed part nears the target or passes it, fewer pixels buy no
+cadence: the scale keeps for its pixels the time the headroom frees beyond the times' noise (two
+standard deviations), up to the budget less that noise, rather than sinking to its floor; at or past
+that, it holds. A regulator's read costs `O(dynamicResolutionHistorySize)` (two passes over the
+history, as before one) plus a constant, and makes no object.
 
 A history all over the budget is forgotten and moves the render scale at once; else a change waits
 `dynamicResolutionChangePeriod` GPU times, is none under `dynamicResolutionChangePercentThreshold`
