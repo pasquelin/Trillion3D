@@ -1,4 +1,8 @@
-import { HELD_FRAME_VERDICTS, showsImage, type FrameMetrics } from '../../contracts/metrics.ts'
+import {
+  HELD_FRAME_VERDICTS,
+  SHOWN_FRAME_VERDICTS,
+  type FrameMetrics,
+} from '../../contracts/metrics.ts'
 import { finiteOrNull } from '../../diagnostic/frameTime.ts'
 
 /**
@@ -21,6 +25,11 @@ export interface ShownInterval {
    *  the module filed before it (`StatsFiled.lastShownMs`), its own alone likewise. */
   sinceMs: number
 }
+
+/** Whether the frame of `metrics` showed an image: not held, its verdict a shown one, or none from
+ *  an engine that does not hold its frames. */
+export const showsImage = ({ frameHeld, frameVerdict }: FrameMetrics) =>
+  !frameHeld && (!frameVerdict || SHOWN_FRAME_VERDICTS.has(frameVerdict))
 
 /** A world's shown interval, before any frame. */
 export const shownInterval = (): ShownInterval => ({ ms: null, sinceMs: 0 })
