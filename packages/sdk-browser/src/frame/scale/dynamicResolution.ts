@@ -221,10 +221,9 @@ export function resetDynamicResolution(h: DynamicResolution, f: Fraction) {
   h.sizes.fill(0)
   h.framesSinceChange = 0
   h.ignore = 1
-  h.cost.fixedMs = h.cost.noiseMs = h.cost.fixedErrorMs = h.noise = 0
+  forgetLoad(h)
+  h.cost.noiseMs = h.noise = 0
   h.cost.pixelMs = -1
-  h.cost.split = false
-  h.cost.changes++
   h.learnt.fill(0)
   h.learnPhase = FIRST_LEVEL
   h.learnFrom = Number.NaN
