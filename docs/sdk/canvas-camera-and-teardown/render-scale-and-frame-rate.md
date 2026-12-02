@@ -26,11 +26,14 @@ temporal antialiasing rebuilds the image.
   images a second (120 Hz: 60, 40 or 30; 60 Hz: 30; 144 Hz: 36 at the slowest) —, begins its
   frames that many refreshes apart, and raises the scale to the most that interval holds: 22 ms at
   the floor of a 120 Hz display shows 40 a second over the floor, where it showed 43 at the floor
-  itself; 31.5 ms, 30 a second. The aim turns slower as soon as the floor's cost passes its target
-  (the budget less its headroom), faster only once it leaves a tenth of a faster target free, so a
-  cost swaying about a target turns it once; the floor's cost is read by the power of the scale the
-  history's times go as (2, the area, until the history spans scales). The panel's budget is the
-  interval aimed at.
+  itself; 31.5 ms, 30 a second. The controller learns what a frame costs as a part no scale
+  shortens and a part per pixel (`scale/dynamicResolution.ts` `CostModel`, from the GPU times and
+  the scales they were drawn at): where the fixed part alone leaves no scale that meets a cadence,
+  it takes the slower cadence the frame is shown at and fills it, never sinking to its floor for
+  nothing; it steps to a faster cadence only where the model says a quarter of the pixels less
+  meets it, judges the step on a window's mean GPU time, and does not try a failed step again
+  until the cost changes. On a steady scene the drawn size settles and stays. The panel's budget is
+  the interval aimed at.
 - `{ min, max }` bounds it (`max` absent: the default fraction; `min` absent: the controller's
   floor), a number fixes it. What a page asks is kept within 1/3 and 1 (`MIN_RENDER_SCALE`, the
   coarsest resolution mode's); the default fraction itself never goes under 0.5. A read gives the
