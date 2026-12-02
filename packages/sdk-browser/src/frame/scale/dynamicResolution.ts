@@ -176,10 +176,11 @@ export function createDynamicResolution(
     panicked: false,
     weighed: new Float64Array(3),
     sums: new Float64Array(BROWSE_SUMS),
-    /** The render scale's cost model (`CostModel`), learnt in place, and the sums its split is learnt
-     *  from (`learnFrame`). */
+    /** The render scale's cost model (`CostModel`), learnt in place, the sums its split is learnt
+     *  from (`learnFrame`), and the line they give (`fitLine`). */
     cost: createCostModel(),
     learnt: new Float64Array(LEARNT_SUMS),
+    line: new Float64Array(LINE_SIZE),
     /** The variance of a GPU time by its noise alone, ms² (`learnCost`). */
     noise: 0,
     /** When the controller read the last GPU time, ms, NaN for none (no clock: no start-up hold);
@@ -353,6 +354,17 @@ const SW = 0,
   SY = 4,
   SWW = 5,
   BROWSE_SUMS = 6
+/** The learnt sums' line (`fitLine`), by its place: the weighed means of `x` and `y`, the spread of
+ *  `x`, the slope and the intercept, the times' spread about the line, and the frames the weights
+ *  are worth. */
+const LINE_X = 0,
+  LINE_Y = 1,
+  LINE_SPREAD = 2,
+  LINE_SLOPE = 3,
+  LINE_INTERCEPT = 4,
+  LINE_RESIDUAL = 5,
+  LINE_FRAMES = 6,
+  LINE_SIZE = 7
 
 /** The render scale's GPU time `y` and `fraction`, just recorded at entry `at`, into the cost
  *  model's sums (`learnt`), the older ones weighing `LEARNT_DECAY` less: a dozen multiply-adds a GPU
@@ -514,66 +526,100 @@ function modelled(h: DynamicResolution, target: number) {
  * Fields written, none returned: a call boxes no number.
  */
 function learnCost(h: DynamicResolution) {
-  const { learnt, sums, cost } = h,
+  fitLine(h)
+  tellSplit(h)
+  learnPixel(h)
+}
+
+/** Whether the learnt sums span scales: their `x` spread `SPREAD` of their mean at least. */
+function spansScales(line: Float64Array) {
+  return line[LINE_SPREAD] > SPREAD * SPREAD * line[LINE_X] * line[LINE_X]
+}
+
+/** The learnt sums' least squares line into `h.line`, and the noise of a time alone into `h.noise`
+ *  and `h.cost.noiseMs` (`learnCost`). */
+function fitLine(h: DynamicResolution) {
+  const { learnt, line } = h,
     total = learnt[W],
     x = learnt[X] / total,
     y = learnt[Y] / total,
     spread = learnt[XX] / total - x * x,
     along = learnt[XY] / total - x * y,
     slope = spread > ROUNDING * x * x ? along / spread : 0,
-    intercept = y - slope * x,
     // The times' spread about the line — which a load that changed between the scales widens, so
     // that no change of the load passes for one of the scale —, and the frames the weights are worth,
     // `(Σw)² / Σw²`: about 511 for weights that decay by `LEARNT_DECAY`, twice `LEARNT_FRAMES`.
-    residual = Math.max(0, learnt[YY] / total - y * y - slope * along),
-    frames = (total * total) / learnt[WW],
-    // The squared weights' sums about the mean `x`, `Σw²(x − x̄)` and `Σw²(x − x̄)²`: the line's
-    // errors weigh each frame's noise by its own weight, the newest — a move's — the most.
-    tilt = learnt[WWX] - x * learnt[WW],
-    bend = learnt[WWXX] - 2 * x * learnt[WWX] + x * x * learnt[WW]
+    residual = Math.max(0, learnt[YY] / total - y * y - slope * along)
+  line[LINE_X] = x
+  line[LINE_Y] = y
+  line[LINE_SPREAD] = spread
+  line[LINE_SLOPE] = slope
+  line[LINE_INTERCEPT] = y - slope * x
+  line[LINE_RESIDUAL] = residual
+  line[LINE_FRAMES] = (total * total) / learnt[WW]
   // The noise of a time alone: half the mean square of two in a row at one scale (the spread about
   // the line before any), which a change of the load's level does not widen.
   h.noise = Math.max(learnt[DN] > 0 ? learnt[DD] / (2 * learnt[DN]) : residual, TIMER_MS * TIMER_MS)
-  cost.noiseMs = Math.sqrt(h.noise)
-  // The split the line tells, whenever the sums span scales and its slope stands clear of the noise:
-  // the fixed part and the part per pixel learnt together, never frozen. Its first, for a load, is a
-  // change of the model (`CostModel.changes`); a split told again is not.
-  // Told by a slope clear of the noise, or by times on the line to the timer's grain whatever its
-  // slope — none, a cost all fixed, among them.
-  const spans = spread > SPREAD * SPREAD * x * x,
-    exact = residual <= TIMER_MS * TIMER_MS,
+  h.cost.noiseMs = Math.sqrt(h.noise)
+}
+
+/** The split the line (`h.line`) tells, into `h.cost`, whenever the sums span scales and its slope
+ *  stands clear of the noise: the fixed part and the part per pixel learnt together, never frozen.
+ *  Its first, for a load, is a change of the model (`CostModel.changes`); a split told again is
+ *  not. Told by a slope clear of the noise, or by times on the line to the timer's grain whatever
+ *  its slope — none, a cost all fixed, among them (`learnCost`). */
+function tellSplit(h: DynamicResolution) {
+  const { learnt, line, cost } = h,
+    x = line[LINE_X],
+    y = line[LINE_Y],
+    spread = line[LINE_SPREAD],
+    slope = line[LINE_SLOPE],
+    residual = line[LINE_RESIDUAL],
+    frames = line[LINE_FRAMES],
     told =
-      spans &&
-      (exact
+      spansScales(line) &&
+      (residual <= TIMER_MS * TIMER_MS
         ? slope > -ROUNDING * y
         : frames >= SPLIT_FRAMES &&
           slope > 0 &&
           slope * slope * spread * frames > SURE_SLOPE * SURE_SLOPE * residual)
-  if (told) {
-    // The intercept and its standard error, the line's spread about it read where the scales are. A
-    // split told again replaces the one held where it is measured as well or better, or where the two
-    // part by more than their errors — the held one contradicted —, never frozen; a vaguer measure
-    // the held one agrees with leaves it.
-    const fixed = intercept > ROUNDING * y ? intercept : 0,
-      error = Math.sqrt(
-        (Math.max(residual, TIMER_MS * TIMER_MS) * lineWeights(learnt, -x / spread, tilt, bend)) /
-          (total * total),
-      ),
-      held = cost.fixedErrorMs
-    if (
-      !cost.split ||
-      error <= held ||
-      (fixed - cost.fixedMs) ** 2 > SURE_SLOPE * SURE_SLOPE * (error * error + held * held)
-    ) {
-      cost.fixedMs = fixed
-      cost.fixedErrorMs = error
-    }
-    if (!cost.split) cost.changes++
-    cost.split = true
+  if (!told) return
+  // The intercept and its standard error, the line's spread about it read where the scales are. A
+  // split told again replaces the one held where it is measured as well or better, or where the two
+  // part by more than their errors — the held one contradicted —, never frozen; a vaguer measure
+  // the held one agrees with leaves it.
+  const total = learnt[W],
+    intercept = line[LINE_INTERCEPT],
+    fixed = intercept > ROUNDING * y ? intercept : 0,
+    // The squared weights' sums about the mean `x`, `Σw²(x − x̄)` and `Σw²(x − x̄)²`: the line's
+    // error weighs each frame's noise by its own weight, the newest — a move's — the most.
+    tilt = learnt[WWX] - x * learnt[WW],
+    bend = learnt[WWXX] - 2 * x * learnt[WWX] + x * x * learnt[WW],
+    error = Math.sqrt(
+      (Math.max(residual, TIMER_MS * TIMER_MS) * lineWeights(learnt, -x / spread, tilt, bend)) /
+        (total * total),
+    ),
+    held = cost.fixedErrorMs
+  if (
+    !cost.split ||
+    error <= held ||
+    (fixed - cost.fixedMs) ** 2 > SURE_SLOPE * SURE_SLOPE * (error * error + held * held)
+  ) {
+    cost.fixedMs = fixed
+    cost.fixedErrorMs = error
   }
-  // The browse's times: their weighed mean, its variance by the noise, and their part per pixel on
-  // the fixed part held.
-  const browsed = sums[SW],
+  if (!cost.split) cost.changes++
+  cost.split = true
+}
+
+/** The part per pixel at full scale on the fixed part held, into `h.cost.pixelMs`, 0 at least — or
+ *  the load found changed and forgotten (`learnCost`): the browse's times, their weighed mean, its
+ *  variance by the noise, and their part per pixel on the fixed part held, tested against the
+ *  fixed part and the learnt line. */
+function learnPixel(h: DynamicResolution) {
+  const { learnt, line, sums, cost } = h,
+    total = learnt[W],
+    browsed = sums[SW],
     mean = sums[SY] / browsed,
     meanNoise = (h.noise * sums[SWW]) / (browsed * browsed),
     newest = (sums[SYX] - cost.fixedMs * sums[SIX]) / browsed,
@@ -587,8 +633,8 @@ function learnCost(h: DynamicResolution) {
     // frames at one scale being their noise.
     held = !(total > 0)
       ? newest
-      : spans
-        ? slope + ((intercept - cost.fixedMs) * sums[SIX]) / browsed
+      : spansScales(line)
+        ? line[LINE_SLOPE] + ((line[LINE_INTERCEPT] - cost.fixedMs) * sums[SIX]) / browsed
         : (learnt[Y] - cost.fixedMs * total) / learnt[X],
     gap = newest - held,
     // Tested once the learnt sums are worth the browse: a few frames after a forgetting are no
@@ -607,7 +653,7 @@ function learnCost(h: DynamicResolution) {
   cost.pixelMs = Math.max(0, cost.fixedMs > 0 ? held : newest)
 }
 
-/** The squared weights the line's variance at `k = (x₀ − x̄) / v` carries (`learnCost`),
+/** The squared weights the line's variance at `k = (x₀ − x̄) / v` carries (`tellSplit`),
  *  `Σw² + 2k Σw²(x − x̄) + k² Σw²(x − x̄)²`, 0 at least; `tilt` and `bend` the last two sums.
  *  Numbers in, a number out: nothing boxed. */
 function lineWeights(learnt: Float64Array, k: number, tilt: number, bend: number) {
