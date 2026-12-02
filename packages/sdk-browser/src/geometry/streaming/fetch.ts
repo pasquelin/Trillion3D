@@ -25,6 +25,13 @@ import { served } from './served.ts'
 /** What a transfer brings each of its jobs: its page's bytes, or what its read failed by. */
 export type Landed =
   { bytes: Uint8Array; cause?: undefined } | { bytes?: undefined; cause: unknown }
+/** The pages of `jobs` read by one transfer on `signal`, till `held` lets it go: what each job
+ *  lands with (`createStreamingFetcher`'s `read`). */
+export type ReadJobs = (
+  jobs: readonly Job[],
+  signal: AbortSignal,
+  held: AbortSignal,
+) => Promise<Landed[]>
 
 /** One request of `pages` under `base`: a page's file, or the ranges end to end of one file,
  *  read through `store`, from the slot its transfer holds till `held` lets it go. */
@@ -81,11 +88,7 @@ export function createStreamingFetcher(context: StreamContext) {
   const { catalog, emit, state, store } = context
   /** The pages of `jobs` read by one request on `signal`, till `held` lets their transfer go: what
    *  each job lands with. */
-  const read = async (
-    jobs: readonly Job[],
-    signal: AbortSignal,
-    held: AbortSignal,
-  ): Promise<Landed[]> => {
+  const read: ReadJobs = async (jobs, signal, held) => {
     const pages = jobs.map((job) => catalog.get(job.url)!)
     // A held page is no file: no range joins it to another, so its transfer is its alone.
     if (served.holds(pages[0].url))

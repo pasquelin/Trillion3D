@@ -10,7 +10,7 @@ export const QUICK_TRIES = 6
 /** The first quick wait's bound, ms: it doubles at each failure in a row. */
 const QUICK_BASE_MS = 250
 /** The longest quick wait, ms. */
-const QUICK_CAP_MS = 8_000
+const QUICK_CAP_MS = 4_000
 
 /** The wait before the next request of a read after its `failures`-th failure in a row: `floor`,
  *  the wait its server asked (`Retry-After`), then uniform under `QUICK_BASE_MS · 2^(failures − 1)`,

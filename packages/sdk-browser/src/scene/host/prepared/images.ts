@@ -9,7 +9,7 @@ import type { PreparedBinary } from './accessors.ts'
  * the binary: a one-pixel placeholder stands in its place, and the engine reads the baked levels
  * instead (`../../../materials/texture/skip.ts`). An image that
  * cannot be read or decoded is no image — its textures are left empty — as the loader left them.
- * A read refused for a cause that may pass (`retriableError`) is asked again once the longest wait of
+ * A read refused for a cause that may pass (`transientError`) is asked again once the longest wait of
  * the HTTP loader has passed (`RETRY_AFTER_CAP_MS`); one that would fail again — a 4xx, an address
  * cut off — and a file that cannot be decoded stay no image.
  */
@@ -18,8 +18,7 @@ import { BAKED_IMAGE } from '../../../../../sdk-core/src/contracts/compilerAbi.t
 import { decodeRaw, fetchDecoded } from '../../../materials/texture/decode.ts'
 import type { ByteMeter } from '../../../geometry/cluster/byteMeter.ts'
 import { log } from '../../../diagnostic/events/log.ts'
-import { EngineError } from '../../../../../sdk-core/src/contracts/cache.ts'
-import { retriableError } from '../../../geometry/cluster/checked.ts'
+import { transientError } from '../../../geometry/cluster/checked.ts'
 import { RETRY_AFTER_CAP_MS } from '../../../geometry/cluster/retryCap.ts'
 import { cpuNow, msSince } from '../../../diagnostic/time/stopwatch.ts'
 
@@ -107,12 +106,7 @@ export function preparedImages(inputs: Inputs) {
         }
         signal?.throwIfAborted()
         log.error('could not read image', rank, error)
-        if (
-          error instanceof EngineError &&
-          error.code === 'RESOURCE_HTTP_ERROR' &&
-          retriableError(error)
-        )
-          refusedAt.set(rank, cpuNow())
+        if (transientError(error)) refusedAt.set(rank, cpuNow())
         return null
       })
       held.set(rank, image)

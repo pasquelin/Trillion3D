@@ -16,6 +16,7 @@ import {
   compiled,
   preparedPage,
   programsOf,
+  underWay,
 } from './prepareEngine.fixture.ts'
 import { DEVICE_REST_MS, heldUntilOpened } from './sharedDevice.ts'
 import { prepareEngine } from './prepareEngine.ts'
@@ -92,8 +93,7 @@ test('prepared twice, the engine prepares once', async (t) => {
 test('a world created while the engine prepares finds what landed and joins what is in flight', async (t) => {
   const { gpu, page } = preparedPage(t)
   const preparation = prepareEngine(OPTIONS)
-  for (let turn = 0; programsOf(gpu).length < 20 && turn < 10_000; turn++)
-    await new Promise((next) => setTimeout(next, 1))
+  await underWay(gpu)
   const asked = programsOf(gpu).length
   assert.ok(asked >= 20, 'the preparation is under way')
   const world = boxWorld(t, gpu)
@@ -111,8 +111,7 @@ test('a world created while the engine prepares finds what landed and joins what
 test('a session opened while the engine prepares lets go of what the preparation holds for it', async (t) => {
   const { gpu, page } = preparedPage(t)
   const preparation = prepareEngine(OPTIONS)
-  for (let turn = 0; programsOf(gpu).length < 20 && turn < 10_000; turn++)
-    await new Promise((next) => setTimeout(next, 1))
+  await underWay(gpu)
   const world = boxWorld(t, gpu)
   await world.awaitPages() // its session opened on the device, the preparation still running
   await preparation.ready
@@ -126,8 +125,7 @@ test('a preparation in flight holds the device: the last world disposed meanwhil
   let settled = false
   const preparation = prepareEngine(OPTIONS)
   void preparation.ready.then(() => void (settled = true))
-  for (let turn = 0; programsOf(gpu).length < 20 && turn < 10_000; turn++)
-    await new Promise((next) => setTimeout(next, 1))
+  await underWay(gpu)
   t.mock.timers.enable({ apis: ['setTimeout'] })
   boxWorld(t, gpu).dispose() // a page that navigates: its world gone while the engine prepares
   t.mock.timers.tick(DEVICE_REST_MS)

@@ -1,5 +1,6 @@
 import type { Job, StreamContext } from './types.ts'
 import { createJob } from './queueJob.ts'
+import type { createQueueEnds } from './queueEnds.ts'
 
 /** The page when the cache holds it (a hit, touched), nothing when it does not (a miss, counted). */
 export function answerFromCache(context: StreamContext, url: string) {
@@ -60,7 +61,7 @@ export function dropQueued(
   context: StreamContext,
   url: string,
   job: Job,
-  { end, letGo }: { end: (url: string, job: Job) => void; letGo: (job: Job) => void },
+  { end, letGo }: Pick<ReturnType<typeof createQueueEnds>, 'end' | 'letGo'>,
 ) {
   const { jobs, queue, emit } = context
   if (jobs.get(url) !== job) return

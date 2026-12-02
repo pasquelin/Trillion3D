@@ -142,9 +142,6 @@ function loadingOf(
   return worldLoadingOf({ canvas, frames, device, fields, drawing }, options, headless)
 }
 
-/** The first image of a preparation's world, which no one sees. */
-const NEVER_SHOWN = new Promise<void>(() => {})
-
 /** What a world draws with: its device (the page's, else the engine's one, `worldDevice`), a loss
  *  of it renewing the `runtime`'s session, and the quality's hardware benchmark run on it, with the
  *  life its module (`modules`) stops and whose runs read its state — a world being disposed
@@ -175,7 +172,8 @@ function worldDrawing(
     () => modules().page.state('benchmark'),
     () => state.disposed,
   )
-  const shown = prepares ? () => NEVER_SHOWN : () => whenFirstImageShown(loading())
+  // A preparation's first image, which no one sees: a wait of its run's own, let go with it.
+  const shown = prepares ? () => new Promise<void>(() => {}) : () => whenFirstImageShown(loading())
   return { device, benchmark: { life, quality: benchmarkOf(device, life, shown) } }
 }
 

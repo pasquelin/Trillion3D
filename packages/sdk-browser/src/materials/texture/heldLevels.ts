@@ -75,7 +75,7 @@ const levelKey = (
 
 /** A read in flight: its landing, what lets it go (`held`), and the last pass that asked it — its
  *  frame (`Infinity` for none: never let go by a pass) and seat. */
-type Launch = { landing: Promise<void>; held: AbortController; frame: number; by?: object }
+type Launch = LevelAsk & { landing: Promise<void>; held: AbortController }
 /** The reads in flight of one store, every reader's, and the bytes they will hold once landed. */
 type Flight = { pending: Map<string, Launch>; reading: number }
 const flights = new WeakMap<TextureLevelStore, Flight>()

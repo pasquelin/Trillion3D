@@ -35,15 +35,11 @@ export function server(t: TestContext, answers: Answer[], random = 0.5) {
       if (init.cache === 'no-store') {
         probes.push(clock.now - start)
         if (typeof answer === 'function' && reachable.now === undefined) return answer(url, init)
-        // Set, `reachable.now` answers as a server does: a cors probe fails as the reads do, but
-        // where `reachable.cors` lets it through.
-        const allowed =
-          init.mode !== 'cors' ||
-          reachable.now === undefined ||
-          reachable.cors ||
-          answer !== 'network'
-        if (!(allowed && (reachable.now ?? answer !== 'network')))
-          throw new TypeError('Failed to fetch')
+        const fails =
+          reachable.now === undefined
+            ? answer === 'network'
+            : !reachable.now || (init.mode === 'cors' && !reachable.cors && answer === 'network')
+        if (fails) throw new TypeError('Failed to fetch')
         return new Response(null, { status: 200 })
       }
       sent.push(clock.now - start)

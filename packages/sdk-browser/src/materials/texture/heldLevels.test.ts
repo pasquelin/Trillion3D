@@ -19,7 +19,12 @@ import {
 import { createPageCache } from '../../geometry/streaming/pageCache.ts'
 import { tileRecord } from './tileRecords.ts'
 import { tiledLevelFile } from './tileRecords.fixture.ts'
-import { drift, handClock, turns } from '../../geometry/streaming/failures.fixture.ts'
+import {
+  drift,
+  handClock,
+  heldThenRefused,
+  turns,
+} from '../../geometry/streaming/failures.fixture.ts'
 import { QUICK_TRIES } from '../../geometry/cluster/readBackoff.ts'
 
 const level: TextureLevelAddress = { sha256: 'e'.repeat(64), atlas: 0, level: 0, format: 'bc7' }
@@ -194,17 +199,6 @@ test('six level reads whose server names a wait give their slots back at once: a
     ['0@0', '0@22500'],
   )
 })
-
-/** A server whose first request is held till `release`, then refused 503 with no wait named. */
-function heldThenRefused() {
-  let release = () => {}
-  const gate = new Promise<void>((resolve) => (release = resolve))
-  const answer = async () => {
-    await gate
-    return new Response('', { status: 503 })
-  }
-  return { answer, release: () => release() }
-}
 
 test('a level read no pass asks any more sends no request after the one in flight, its slot given back and nothing told; one asked again goes on', async (t) => {
   const seat = {}

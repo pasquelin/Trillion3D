@@ -306,9 +306,10 @@ circle of confusion).
 The benchmark keeps it so (`modules/benchmark/benchmarkSource.ts`, `benchmarkLife`): it is on by
 default because a page that says nothing measures today — the preset `'auto'` (the default) with no
 result kept for the adapter runs the benchmark once the world's first image and its page are shown
-(`worldBenchmark`, `whenFirstImageShown`) — the compiles asked after that image and the streaming's
-fills may still run beside it —: the world opens at once with every group at `balanced`, the run ends within 3 s (`BENCHMARK_MILLISECONDS`), and its
-levels are drawn as any quality change is, the image never held for it. Its result is
+(`worldBenchmark`, `whenFirstImageShown`); the compiles asked after that image and the streaming's
+fills may still run beside it. The world opens at once with every group at `balanced`, the run ends
+within 3 s (`BENCHMARK_MILLISECONDS`), and its levels are drawn as any quality change is, the image
+never held for it. Its result is
 data, kept in the page's local storage (`trillion3d.hardwareBenchmark`, one record, its version
 and adapter with it), else in the page's memory, and read while the module is off. Off, `'auto'`
 reads the result kept for the adapter, else draws every group at `max`, the level it holds today

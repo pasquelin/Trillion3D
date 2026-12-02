@@ -60,6 +60,12 @@ export const programsOf = ({ renderPipelines, computePipelines }: ReturnType<typ
     ),
   )
 
+/** Settles once the preparation on `gpu` is under way: 20 programs compiled, else 10 000 turns. */
+export async function underWay(gpu: ReturnType<typeof fakeDevice>) {
+  for (let turn = 0; programsOf(gpu).length < 20 && turn < 10_000; turn++)
+    await new Promise((next) => setTimeout(next, 1))
+}
+
 /** Settles once no compile is in flight on `device`. */
 export async function compiled(device: GPUDevice) {
   for (let left = pipelinesSettled(device); left; left = pipelinesSettled(device)) await left

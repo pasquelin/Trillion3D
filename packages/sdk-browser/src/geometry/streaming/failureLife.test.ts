@@ -8,7 +8,7 @@ import { createPageCache } from './pageCache.ts'
 import { createReadFailures } from './failures.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { eventually } from './eventually.fixture.ts'
-import { handClock, refusing } from './failures.fixture.ts'
+import { handClock, heldThenRefused, refusing } from './failures.fixture.ts'
 
 test('a failure outlives its page while its wait runs, then leaves; one for good leaves with it', async (t) => {
   const { streamer, sent, until, clock, settle } = refusing(t, 404, ['a.bin'], {
@@ -44,20 +44,18 @@ test('a key given up leaves with its page: nothing asks it any more', async (t) 
  *  released, the reads settled at each step. */
 async function heldRequest(t: TestContext) {
   const clock = handClock(t) // no wait between `checked`'s quick tries
-  let release = () => {}
-  const gate = new Promise<void>((resolve) => (release = resolve))
+  const server = heldThenRefused()
   const asked = { sent: 0 }
-  t.mock.method(globalThis, 'fetch', async () => {
+  t.mock.method(globalThis, 'fetch', () => {
     asked.sent++
-    await gate
-    return new Response('', { status: 503 })
+    return server.answer()
   })
   const streamer = createPageStreamer([{ url: 'a.bin', bytes: 4, sha256: '' }], 'http://cache/', {
     cache: createPageCache(),
   })
   t.after(() => streamer.dispose())
   const run = async () => {
-    release()
+    server.release()
     for (clock.now = 0; clock.now <= 60_000; clock.now += 250) {
       t.mock.timers.tick(250)
       // Its quick waits of 0 run out as its reads settle.

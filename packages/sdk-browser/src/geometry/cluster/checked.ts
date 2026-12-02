@@ -82,7 +82,7 @@ type Read = {
   signal: AbortSignal | undefined
   own: AbortSignal | undefined
   holds: boolean
-  request: Pick<RequestInit, 'headers' | 'priority'>
+  request: Omit<ReadRequest, 'held'>
   failures: number
   cuts: number
   reachedAt: number

@@ -64,6 +64,17 @@ function benchmarkStandIn(t: TestContext) {
 const levelsOf = (world: ReturnType<typeof createWorld>) =>
   new Set(QUALITY_GROUPS.map((group) => world.quality.get(group)))
 
+/** A world of the default options opened on the prepared device `gpu`, every compile it asked
+ *  landed, none of them new. */
+async function openedPrepared(t: TestContext, gpu: ReturnType<typeof preparedPage>['gpu']) {
+  const prepared = programsOf(gpu).length
+  const world = boxWorld(t, gpu, {})
+  await world.awaitPages()
+  await compiled(gpu.device)
+  assert.deepEqual(programsOf(gpu).slice(prepared), [], 'every program found made')
+  return world
+}
+
 test('the default preparation, nothing kept, runs no benchmark and keeps nothing: it compiles what auto opens with', async (t) => {
   const { gpu, page } = preparedPage(t, ADAPTER)
   const stored = pageStorage(t)
@@ -71,13 +82,9 @@ test('the default preparation, nothing kept, runs no benchmark and keeps nothing
   await prepareEngine().ready
   assert.equal(loads.mock.callCount(), 0, 'no benchmark run started')
   assert.deepEqual([...stored.keys()], [], 'nothing kept for the adapter')
-  const prepared = programsOf(gpu).length
   held.on = true // the world's own run measures beside it, never answering
-  const world = boxWorld(t, gpu, {})
-  await world.awaitPages()
-  await compiled(gpu.device)
+  const world = await openedPrepared(t, gpu)
   assert.deepEqual(levelsOf(world), new Set(['balanced']), 'auto’s level while it measures')
-  assert.deepEqual(programsOf(gpu).slice(prepared), [], 'every program found made')
   world.dispose()
   page.show('hidden')
 })
@@ -89,12 +96,8 @@ test('a result kept for the adapter: the preparation compiles at its levels, mea
   stored.set('trillion3d.hardwareBenchmark', record)
   const { loads } = benchmarkStandIn(t)
   await prepareEngine().ready
-  const prepared = programsOf(gpu).length
-  const world = boxWorld(t, gpu, {})
-  await world.awaitPages()
-  await compiled(gpu.device)
+  const world = await openedPrepared(t, gpu)
   assert.deepEqual(levelsOf(world), new Set(['max', 'fine']), 'the kept result’s levels')
-  assert.deepEqual(programsOf(gpu).slice(prepared), [], 'every program found made')
   assert.equal(loads.mock.callCount(), 0, 'nothing measured')
   assert.equal(stored.get('trillion3d.hardwareBenchmark'), record, 'the kept result untouched')
   world.dispose()

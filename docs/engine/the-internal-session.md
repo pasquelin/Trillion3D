@@ -19,7 +19,11 @@ the first world that takes it or the page hidden (`keepWorldDevice`): it opens, 
 page, a world of the options given, draws its first image, waits for every compile in flight
 (`pipelinesSettled`) and disposes it; the pipelines its session held are held for the first
 session a world opens on the device (`holdKeptPipelines`, `holdUntilOpened`), then linger as any
-let go. Each world keeps its own sessions, scene, sky, exposure,
+let go — a session opened while it still ran found them made already: nothing is held for it. Its
+world runs no hardware benchmark and keeps no result (`prepares`): it compiles at the levels the
+first world opens with. A preparation in flight holds the device as a world does (`preparing`):
+the last world disposed meanwhile rests it kept, as a prepared device is, until a world takes it
+or the page hides. Each world keeps its own sessions, scene, sky, exposure,
 display curve, controls, pools and page cache; each session creates through its own handle, whose
 tag names it in every label, and its ledger counts what it made beside the device's shared caches
 (`gpu/core/sessionHandle.ts`, `gpu/core/deviceLedger.ts`). A session closing destroys what its
