@@ -1,5 +1,6 @@
 export { createWorld } from './world.ts'
 export type { World } from './world.ts'
+export { prepareEngine, type EnginePreparation } from './prepareEngine.ts'
 export type { WorldOptions } from './options.ts'
 export type {
   LoadingIndicatorOptions,

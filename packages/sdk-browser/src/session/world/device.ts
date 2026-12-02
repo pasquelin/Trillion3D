@@ -73,7 +73,8 @@ function grant(h: HeldDevice): Promise<void> {
     // A world disposed while its device was asked for keeps nothing it was granted.
     if (disposed(h)) return granted.destroy()
     h.gpuDevice = granted
-    h.tenure = holdDeviceTenure(granted)
+    // A device granted while no world draws on it (`rest`) begins no tenure: the next does.
+    h.tenure = h.resting ? undefined : holdDeviceTenure(granted)
     h.since = h.clock.now()
     void granted.lost.then((info) => {
       if (disposed(h) || info.reason === 'destroyed' || h.gpuDevice !== granted) return

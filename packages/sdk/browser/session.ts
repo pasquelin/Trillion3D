@@ -21,6 +21,8 @@ export type { CompiledInPage, LoadOptions } from '../../sdk-browser/src/session/
 export type { ControlSettings } from '../../sdk-browser/src/session/world/controls/controlsAccessors.ts'
 export { createWorld } from '../../sdk-browser/src/session/world/world.ts'
 export type { World } from '../../sdk-browser/src/session/world/world.ts'
+export { prepareEngine } from '../../sdk-browser/src/session/world/prepareEngine.ts'
+export type { EnginePreparation } from '../../sdk-browser/src/session/world/prepareEngine.ts'
 export type {
   GeometryPool,
   MemoryBudgets,
