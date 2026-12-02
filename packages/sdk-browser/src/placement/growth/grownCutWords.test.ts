@@ -45,20 +45,22 @@ test('a cut made beside the running one takes the groups and the distances its r
     const [given, distant] = ranked.slice(1, 3)
     const rows = given.root.placement!.rows,
       parent = { error: 0.25, sphere: [0, 0, 0, 2] as const }
+    const givenRow = given.root.placement!.index,
+      distantRow = distant.root.placement!.index
     const write = (index: number) => updateWebgpuPlacements(rt, rows, index, index)
     // A merged cell goes live: its placement names the group above its root.
-    seatRootParent(rows, given.root.placement!.index, parent)
-    write(given.root.placement!.index)
+    seatRootParent(rows, givenRow, parent)
+    write(givenRow)
     // A cut that can hold the group is asked, packed from the roots as they stand.
     askNodeRoom(rt)
     startGrownCut(rt)
     assert.ok(rt.growth?.making, 'a cut made beside the running one')
     // While it is made, the cell is undone — the group taken off the row — and another row is
     // given a distance it is drawn within.
-    seatRootParent(rows, given.root.placement!.index, undefined)
-    write(given.root.placement!.index)
-    seatDrawDistance(rows, distant.root.placement!.index, { min: 0, max: 40, perInstance: false })
-    write(distant.root.placement!.index)
+    seatRootParent(rows, givenRow, undefined)
+    write(givenRow)
+    seatDrawDistance(rows, distantRow, { min: 0, max: 40, perInstance: false })
+    write(distantRow)
     await rt.growth?.making
     assert.ok(adoptGrownCut(rt), 'the cut made beside adopted')
     // Its frame words, as its next cut sends them.
