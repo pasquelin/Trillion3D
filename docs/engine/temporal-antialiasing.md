@@ -632,7 +632,7 @@ The render scale's cost model (`CostModel`, `frame/scale/dynamicResolution.ts`):
 fraction `s` takes `fixed + pixel · s²` of GPU time — a part no scale shortens (passes of a fixed
 size, the cut, the shadows) and a part per pixel. `fixed` is the intercept of the least squares line
 of the GPU times over the squared fractions, on sums where each time weighs 1/256 less at the next
-(nine multiply-adds a time read back); it is learnt only where the scales spread and the slope
+(eight multiply-adds a time read back); it is learnt only where the scales spread and the slope
 stands four standard errors clear of the times' noise about the line, and kept as it is where they
 do not: frames at one scale cannot tell the two parts apart (0 at first, the proportional model, so
 nothing differs until the scale has moved). The part per pixel follows the history's newest times
