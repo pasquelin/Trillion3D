@@ -4,7 +4,7 @@
  * of one address (`checked.ts`) both ask.
  */
 import { signalWith } from '../../../../sdk-core/src/runtime/followSignal.ts'
-import { HTTP_ACTIVITY_TIMEOUT_MS } from './activityWatch.ts'
+import { HTTP_ACTIVITY_TIMEOUT_MS, letGo } from './activityWatch.ts'
 
 /** The probes sent so far, under a prefix of this load's own: each probe's address is its own
  *  (`unique`), never one an earlier load's cache holds. */
@@ -27,8 +27,7 @@ function unique(url: string) {
 async function answers(url: string, init: RequestInit, caller?: AbortSignal, as = false) {
   const signal = signalWith(AbortSignal.timeout(HTTP_ACTIVITY_TIMEOUT_MS), caller)
   try {
-    const answer = await fetch(as ? url : unique(url), { ...init, cache: 'no-store', signal })
-    void answer.body?.cancel().catch(() => {})
+    letGo(await fetch(as ? url : unique(url), { ...init, cache: 'no-store', signal }))
     return true
   } catch {
     caller?.throwIfAborted()

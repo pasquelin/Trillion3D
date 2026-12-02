@@ -8,6 +8,7 @@ import { checked } from './checked.ts'
 import { watchActivity } from './activityWatch.ts'
 import { QUICK_TRIES } from './readBackoff.ts'
 import { activityWaits, silentFetch } from './activityWatch.fixture.ts'
+import { outcome } from './checked.fixture.ts'
 import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 
 const URL_ = 'http://cache/pages/0003.bin'
@@ -20,16 +21,6 @@ const settle = async () => {
   for (let i = 0; i < 8; i++) await turn()
 }
 
-/** Whether `promise` has settled yet, and how. */
-function watched<T>(promise: Promise<T>) {
-  const state = { settled: false, error: undefined as unknown, value: undefined as T | undefined }
-  promise.then(
-    (value) => ((state.settled = true), (state.value = value)),
-    (error) => ((state.settled = true), (state.error = error)),
-  )
-  return state
-}
-
 test('a server that answers nothing is given up after each wait, as the network fails, asked again, then waited on at its gate: never refused', async (t) => {
   const time = activityWaits(t)
   t.mock.method(Math, 'random', () => 0) // no quick wait between the tries
@@ -38,20 +29,20 @@ test('a server that answers nothing is given up after each wait, as the network 
     fetched.mock.calls.filter(({ arguments: [, init] }) => init?.cache !== 'no-store').length
   const leave = new AbortController()
   t.after(() => leave.abort()) // a read waiting on the network for good: let go as the test ends
-  const read = watched(checked(URL_, leave.signal))
+  const read = outcome(checked(URL_, leave.signal))
   await turn()
-  assert.equal(read.settled, false, 'waited for while the wait runs')
+  assert.equal(read.done, false, 'waited for while the wait runs')
   for (let wait = 1; wait < QUICK_TRIES; wait++) {
     await time.elapse()
     await settle()
-    assert.deepEqual([read.settled, reads()], [false, wait + 1], 'asked again')
+    assert.deepEqual([read.done, reads()], [false, wait + 1], 'asked again')
   }
   for (let wait = 0; wait < 3; wait++) {
     await time.elapse()
     await settle()
   }
   // Its tries spent on the network, its gate closed: its probes ask, the read waits.
-  assert.deepEqual([read.settled, reads()], [false, QUICK_TRIES], 'waiting on the network')
+  assert.deepEqual([read.done, reads()], [false, QUICK_TRIES], 'waiting on the network')
 })
 
 test('a body that stops in the middle is taken up after a wait from where it stopped; one that keeps coming is never cut', async (t) => {
@@ -70,7 +61,7 @@ test('a body that stops in the middle is taken up after a wait from where it sto
     return new Response(stream, { status: 200, headers: { etag: '"v1"' } })
   })
   const slow = await checked(BODY_URL)
-  const bytes = watched(slow.arrayBuffer())
+  const bytes = outcome(slow.arrayBuffer())
   for (let chunk = 0; chunk < 3; chunk++) {
     body.enqueue(new Uint8Array([chunk]))
     await settle()
@@ -78,17 +69,17 @@ test('a body that stops in the middle is taken up after a wait from where it sto
   }
   body.close()
   await settle()
-  assert.deepEqual([bytes.settled, bytes.error], [true, undefined], 'a slow body is read whole')
+  assert.deepEqual([bytes.done, bytes.error], [true, undefined], 'a slow body is read whole')
   const cut = await checked(BODY_URL)
-  const rest = watched(cut.arrayBuffer())
+  const rest = outcome(cut.arrayBuffer())
   body.enqueue(new Uint8Array([1]))
   await settle()
   await time.elapse()
-  assert.equal(rest.settled, false, 'a byte came in that wait: another one')
+  assert.equal(rest.done, false, 'a byte came in that wait: another one')
   const asked = fetched.mock.callCount()
   await time.elapse()
   await settle()
-  assert.deepEqual([rest.settled, fetched.mock.callCount()], [false, asked + 1], 'asked again')
+  assert.deepEqual([rest.done, fetched.mock.callCount()], [false, asked + 1], 'asked again')
   body.enqueue(new Uint8Array([2]))
   body.close()
   await settle()
@@ -107,7 +98,7 @@ test('the watch’s silence is told by its signal, not by the error: an AbortErr
           init.signal!.addEventListener('abort', () => fail(new DOMException('', 'AbortError'))),
         ),
   )
-  const read = watched(checked('http://safari/pages/0003.bin'))
+  const read = outcome(checked('http://safari/pages/0003.bin'))
   await time.elapse()
   await settle()
   assert.deepEqual([read.value?.ok, asked], [true, 2], 'its silence asked again, never refused')
@@ -124,7 +115,7 @@ test('a silence is never judged cut off, its origin reached meanwhile: it waits 
       ? Promise.resolve(new Response(null))
       : silentFetch(url, init),
   )
-  const read = watched(checked('http://reached/silent.bin', leave.signal))
+  const read = outcome(checked('http://reached/silent.bin', leave.signal))
   await time.elapse()
   await settle()
   await checked('http://reached/other.bin') // its origin reached since it began failing
@@ -134,7 +125,7 @@ test('a silence is never judged cut off, its origin reached meanwhile: it waits 
     // Past its tries, its address suspected: a network failure's confirming wait would end here.
     if (wait >= QUICK_TRIES) await new Promise((wake) => setTimeout(wake, 1_100))
   }
-  assert.deepEqual([read.settled, read.error], [false, undefined], 'no cut-off for a silence')
+  assert.deepEqual([read.done, read.error], [false, undefined], 'no cut-off for a silence')
 })
 
 test("the caller's abort keeps its own reason, and nothing waits after it", async (t) => {

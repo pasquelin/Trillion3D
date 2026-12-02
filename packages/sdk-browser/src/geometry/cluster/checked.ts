@@ -9,13 +9,13 @@
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { RETRY_AFTER_CAP_MS } from './retryCap.ts'
 import { waited } from '../../../../sdk-core/src/runtime/sharedRead.ts'
-import { watchActivity } from './activityWatch.ts'
+import { letGo, watchActivity } from './activityWatch.ts'
 import { heldFolders } from '../streaming/heldFolders.ts'
 import { link, offline } from './connectivity.ts'
 import { probe } from './probe.ts'
 import { signalWith } from '../../../../sdk-core/src/runtime/followSignal.ts'
 import { QUICK_TRIES, quickWait } from './readBackoff.ts'
-import { resumable, type Resumer } from './resumedBody.ts'
+import { resumable, type Answered, type Resumer } from './resumedBody.ts'
 import { mixedContent, originOf, resolved, unserved, unsendable } from './readArguments.ts'
 
 /** The statuses of a refusal that may pass, besides every 5xx: a timeout (408), too early (425),
@@ -56,8 +56,7 @@ export const transientError = (error: unknown) =>
   error.code === 'RESOURCE_HTTP_ERROR' &&
   retriableError(error) &&
   error.details.cutOff !== true
-/** A refused answer's body let go at once, not left to hold its connection until collected. */
-export const letGo = (response: Response) => void response.body?.cancel().catch(() => {})
+export { letGo }
 /** What an optional file's absence answers: a 404, or the 403 of a store that hides what it lacks. */
 const ABSENT = new Set([403, 404])
 
@@ -79,11 +78,9 @@ type Read = {
 /** The tries that confirm an address cut off — refused for the session —, and their wait, ms. */
 const CONFIRMS = 2,
   CONFIRM_WAIT_MS = 1_000
-type Watch = ReturnType<typeof watchActivity>
 /** One request of a read: its answer and the watch on it, or what it failed by and whether by the
  *  network — not the activity watch's silence. */
-type Asked =
-  { response: Response; watch: Watch } | { response?: undefined; cause: unknown; network: boolean }
+type Asked = Answered | { response?: undefined; cause: unknown; network: boolean }
 
 /** `read`'s refusal: the answer it got, or the cause it failed by, with no status — `cutOff` when
  *  its address is cut off. */
@@ -92,7 +89,10 @@ function refusal(read: Read, response?: Response, cause?: unknown, cutOff = fals
   if (!response) {
     const tries = !failures ? '' : failures === 1 ? ' (one request)' : ` (${failures} requests)`
     return new EngineError('RESOURCE_HTTP_ERROR', `${url}: ${String(cause)}${tries}`, {
-      ...{ url, status: null, contentType: null, ...(cutOff && { cutOff }) },
+      url,
+      status: null,
+      contentType: null,
+      ...(cutOff && { cutOff }),
     })
   }
   const contentType = response.headers.get('content-type'),
@@ -220,9 +220,10 @@ const resumerOf = (read: Read): Resumer => ({
     const { origin, url, signal } = read
     signal?.throwIfAborted()
     link.failed(origin, url)
-    if (++read.cuts < QUICK_TRIES) return pause(quickWait(read.cuts), signalWith(stop, signal))
+    const both = signalWith(stop, signal)
+    if (++read.cuts < QUICK_TRIES) return pause(quickWait(read.cuts), both)
     read.cuts = 0
-    const judged = !offline() && (await link.probe(origin, signalWith(stop, signal)))
+    const judged = !offline() && (await link.probe(origin, both))
     signal?.throwIfAborted()
     if (judged) throw refusal(read, undefined, cause)
     link.close(origin, url)
@@ -272,8 +273,15 @@ export async function checked(
   const named = url
   if (!heldFolders.holds(url)) url = resolved(url)
   const read: Read = {
-    ...{ url, named, origin: originOf(url), signal, request },
-    ...{ failures: 0, cuts: 0, reachedAt: -1, suspect: undefined },
+    url,
+    named,
+    origin: originOf(url),
+    signal,
+    request,
+    failures: 0,
+    cuts: 0,
+    reachedAt: -1,
+    suspect: undefined,
   }
   const unsent = unsendable(url, signal, request)
   if (unsent) throw unsent

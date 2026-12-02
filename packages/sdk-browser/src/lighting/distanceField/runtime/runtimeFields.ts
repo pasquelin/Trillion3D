@@ -237,13 +237,11 @@ export function createRuntimeFields(
     resume() {
       if (!fields.measuring) void measureLine(fields)
     },
-    ...{
-      cpu: new Map(),
-      raced: [],
-      ended: Promise.resolve(),
-      working: new Set(),
-      byKey: new Map(),
-    },
+    cpu: new Map(),
+    raced: [],
+    ended: Promise.resolve(),
+    working: new Set(),
+    byKey: new Map(),
     ...{ version: 0, closed: [], closedFrom: 0, queued: 0, mesh: -1 },
   }
   const held = new WeakMap<RayTracingTree, Build['into']>()

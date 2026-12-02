@@ -108,6 +108,11 @@ export function watchActivity(caller: AbortSignal | undefined) {
     body: (response: Response) => watchedBody(response, watch),
   }
 }
+/** The watch of one request (`watchActivity`). */
+export type RequestWatch = ReturnType<typeof watchActivity>
+
+/** A refused answer's body let go at once, not left to hold its connection until collected. */
+export const letGo = (response: Response) => void response.body?.cancel().catch(() => {})
 
 /** `response`, its body watched by `watch`: each chunk that lands gives it another wait; its end,
  *  its failure or its reader letting it go ends the watch. */
