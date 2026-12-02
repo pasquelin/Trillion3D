@@ -576,10 +576,8 @@ function learnCost(h: DynamicResolution) {
     // part by more than their errors — the held one contradicted —, never frozen; a vaguer measure
     // the held one agrees with leaves it.
     const fixed = intercept > ROUNDING * y ? intercept : 0,
-      lean = -x / spread,
       error = Math.sqrt(
-        (Math.max(residual, TIMER_MS * TIMER_MS) *
-          Math.max(0, learnt[WW] + 2 * lean * tilt + lean * lean * bend)) /
+        (Math.max(residual, TIMER_MS * TIMER_MS) * lineWeights(learnt, -x / spread, tilt, bend)) /
           (total * total),
       ),
       held = cost.fixedErrorMs
@@ -631,11 +629,17 @@ function learnCost(h: DynamicResolution) {
   // Its standard error where the browse's frames are, `xs` their squared fraction: the line's at
   // that scale, or the sums' pooled mean, and the fixed part's, both over `xs`.
   const xs = browsed / sums[SIX],
-    toward = (xs - x) / spread,
     reach = spans
-      ? Math.max(0, learnt[WW] + 2 * toward * tilt + toward * toward * bend) / (total * total)
+      ? lineWeights(learnt, (xs - x) / spread, tilt, bend) / (total * total)
       : 1 / frames
   cost.pixelErrorMs = Math.sqrt(h.noise * reach + cost.fixedErrorMs * cost.fixedErrorMs) / xs
+}
+
+/** The squared weights the line's variance at `k = (x₀ − x̄) / v` carries (`learnCost`),
+ *  `Σw² + 2k Σw²(x − x̄) + k² Σw²(x − x̄)²`, 0 at least; `tilt` and `bend` the last two sums.
+ *  Numbers in, a number out: nothing boxed. */
+function lineWeights(learnt: Float64Array, k: number, tilt: number, bend: number) {
+  return Math.max(0, learnt[WW] + 2 * k * tilt + k * k * bend)
 }
 
 /** The cost model's split and sums of a load that changed forgotten, the noise's kept: another
