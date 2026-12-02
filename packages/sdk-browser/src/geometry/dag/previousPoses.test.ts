@@ -33,20 +33,22 @@ const posesCopied = (from: number, at: number, n: number) =>
     return [field, from * texels, at * texels, n * texels]
   })
 
-/** The kept poses of `count` placements on a device, and those of the cut they replace, laid out
- *  for `count` placements and holding `before`, whose worlds' and kept poses' tables note what is
- *  copied out of them. */
-function swapped(count: number, before: number) {
+/** The kept poses of `count` placements on a device, of which the cut holds `held`, and those of
+ *  the cut they replace, laid out for `room` placements and holding `before` of them — never more
+ *  than it is laid out for —, whose worlds' and kept poses' tables note what is copied out of them. */
+function swapped(count: number, room: number, before: number, held = count) {
+  assert.ok(before <= room && held <= count, 'a cut holds no more placements than its room')
   const { device } = fakeDevice()
-  const poses = createPreviousPoses(device, noting().table, count),
+  const poses = createPreviousPoses(device, noting().table, count, undefined, () => held),
+    old = createPreviousPoses(device, noting().table, room, undefined, () => before),
     worlds = noting(),
     older = noting()
-  const kept = { ...poses.kept, worlds: worlds.table, table: older.table, held: () => before }
-  return { poses, older: { kept }, worlds, table: older }
+  const kept = { ...old.kept, worlds: worlds.table, table: older.table }
+  return { poses, old, older: { kept }, worlds, table: older }
 }
 
 test('a cut packed over the placements a compaction keeps takes each kept pose and world at its new rank', () => {
-  const { poses, older, worlds, table } = swapped(3, 4)
+  const { poses, older, worlds, table } = swapped(3, 4, 4)
   // Four placements, the second let go.
   poses.adopt(
     older,
@@ -59,9 +61,24 @@ test('a cut packed over the placements a compaction keeps takes each kept pose a
 
 test('a cut grown over the old one’s placements takes theirs alone by rank, never the room the old one kept', () => {
   // The old cut's tables are laid out for 5 placements and hold 3: past them its worlds hold none,
-  // which would overwrite those the new cut packed there.
-  const { poses, older, worlds, table } = swapped(5, 3)
+  // which would overwrite those the new cut, laid out for 6, packed there.
+  const { poses, older, worlds, table } = swapped(6, 5, 3)
   poses.adopt(older)
   assert.deepEqual(table.copies, posesCopied(0, 0, 3), 'the kept poses')
   assert.deepEqual(worlds.copies, posesCopied(0, 0, 3), 'the worlds they were kept from')
+})
+
+test('a grown cut takes the old one’s follows of the placements it held alone, and the placements it adds arrive', () => {
+  // The old cut laid out for 5 placements holds 3, a follow named at its placement 1 and one past
+  // what it holds, at 4; the new one, laid out for 6, holds 5.
+  const { poses, old, older } = swapped(6, 5, 3, 5)
+  old.follow(Int32Array.of(1, 0, 4, 2), 2)
+  poses.adopt(older)
+  const follows = poses.kept.follows.held()!
+  assert.equal(follows.source[1], 0, 'the follow of a placement it held, taken')
+  assert.deepEqual([...follows.noted.take()], [1], 'none past those it held')
+  // `[3, 5)` arrive, placement 4 among them as a newcomer; placement 5, room past what it holds, not.
+  assert.deepEqual([...follows.fresh.take()], [3, 4])
+  assert.deepEqual([follows.source[3], follows.source[4]], [-1, -1])
+  assert.equal(follows.stamp[5], 0, 'no follow named for the room past them')
 })
