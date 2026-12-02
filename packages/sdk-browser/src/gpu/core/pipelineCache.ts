@@ -252,6 +252,14 @@ export function cachedBuild<P>(
   return building
 }
 
+/** `owner` holds every pipeline `device` keeps that the engine does not keep for good — a session's
+ *  own, a material program's, one lingering —, as if it had asked each (`cachedBuild`): kept until
+ *  it lets them go (`lingerPipelines`), whoever else lets them go meanwhile. What a preparation
+ *  keeps for the world to come (`../../session/world/prepareEngine.ts`). */
+export function holdKeptPipelines(device: GPUDevice, owner: object) {
+  for (const entry of kept.get(device)?.values() ?? []) if (!entry.pinned) askedBy(entry, [owner])
+}
+
 /** How many pipelines `device` keeps, and how many of them an owner or the engine holds — the
  *  others lingering.
  *  @internal */
