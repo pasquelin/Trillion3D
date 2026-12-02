@@ -64,8 +64,10 @@ const NOISE_CHANGE = 0.03
 /** The share of the scale one rung of the dynamic resolution spans
  *  (`dynamicResolutionChangePercentThreshold`, 2 %). */
 const RUNG = 0.02
-/** Every noisy load's generator seed. */
+/** A noisy load's generator seed by default, and the seeds every law with noise plays it over:
+ *  one seed proves nothing of a noise. */
 const SEED = 1611
+const SEEDS = Array.from({ length: 12 }, (_, i) => i + 1)
 
 /** A steady load: `fixed + perPixel · s²` ms on the GPU at scale `s`, on a display refreshing every
  *  `refresh` ms, each time off by up to `noise` of itself, read back `lag` images late (2, the real
@@ -78,7 +80,27 @@ interface Load {
   lag?: number
   bounds?: RenderScale
   cap?: number
+  seed?: number
 }
+
+/** Whether a noisy load's verdict hangs on its seed: the seen case's view, and a fixed part of half
+ *  its time or more read at the real path's lag — where the noise of a few frames hides a small part
+ *  per pixel. The others — a part per pixel of half or more, or the times read at once — were played
+ *  on every seed of `SEEDS` and gave each the same verdict (#1611, 12 seeds, both lags), so one is
+ *  played: the file runs in its bounded time. */
+const seedBound = (load: Load) =>
+  typeof load.bounds === 'object' || (load.fixed >= load.perPixel && (load.lag ?? 2) === 2)
+
+/** Each noisy load of `loads` once a seed of `SEEDS` where its verdict hangs on it (`seedBound`),
+ *  once else, at the first seed, a noise-free one once. */
+const seeded = (loads: Load[]) =>
+  loads.flatMap((load) =>
+    !load.noise
+      ? [load]
+      : seedBound(load)
+        ? SEEDS.map((seed) => ({ ...load, seed }))
+        : [{ ...load, seed: SEEDS[0] }],
+  )
 
 /** A change of the scale: `at` ms into the run, `from` one scale `to` another. */
 type Change = { at: number; from: number; to: number }
@@ -97,7 +119,10 @@ function play(load: Load, control: ScaleControl = controlOf(load), clock = { now
   const { scales, at, shown, cadences } = simulate(
     control,
     Math.ceil(RUN_MS / load.refresh),
-    { gpu: steadyLoad(load.fixed, load.perPixel, load.noise, SEED), lag: load.lag ?? 2 },
+    {
+      gpu: steadyLoad(load.fixed, load.perPixel, load.noise, load.seed ?? SEED),
+      lag: load.lag ?? 2,
+    },
     clock,
     load.refresh,
   )
@@ -114,7 +139,7 @@ type Played = ReturnType<typeof play>
 const plays = new Map<string, Played>()
 const played = (load: Load) => {
   // The defaults written out, so a load spelt with or without them is played once.
-  const key = JSON.stringify({ noise: 0, lag: 2, cap: 0, ...load })
+  const key = JSON.stringify({ noise: 0, lag: 2, cap: 0, seed: SEED, ...load })
   let run = plays.get(key)
   if (!run) plays.set(key, (run = play(load)))
   return run
@@ -152,7 +177,7 @@ function told(load: Load, run: Played) {
     apart = drops.length > 1 ? (drops.at(-1)!.at - drops[0].at) / (drops.length - 1) / 1000 : 0
   return (
     `${load.fixed.toFixed(2)} + ${load.perPixel.toFixed(2)}·s² ms at ${Math.round(1000 / load.refresh)} Hz` +
-    `${load.noise ? `, ${load.noise * 100} % noise` : ''}, lag ${load.lag ?? 2}` +
+    `${load.noise ? `, ${load.noise * 100} % noise (seed ${load.seed ?? SEED})` : ''}, lag ${load.lag ?? 2}` +
     `${load.cap ? `, cap ${load.cap}/s` : ''}: ${run.changes.length} changes, ${late.length} after the first minute` +
     `${drops.length ? ` (${drops.length} drops over 3 %, ${apart.toFixed(0)} s apart)` : ''}, between ` +
     `${minOf(settled).toFixed(3)} and ${maxOf(settled).toFixed(3)}, ` +
@@ -215,10 +240,9 @@ for (const [hz, refresh] of [
 // Before the cure: at 120 Hz the load between two cadences with 75 % fixed hunts 1.00 <-> 0.87, the step
 // tried and undone every 34 s once its waits reach 32 s.
 test('a steady load with 3 % noise on the GPU time: no change larger than 3 % once settled', () => {
-  const loads = [HZ120, HZ60].flatMap((refresh) => [
-    ...grid(refresh, 0.03, 2),
-    ...grid(refresh, 0.03, 0),
-  ])
+  const loads = seeded(
+    [HZ120, HZ60].flatMap((refresh) => [...grid(refresh, 0.03, 2), ...grid(refresh, 0.03, 0)]),
+  )
   assert.deepEqual(
     breaking(loads, (run) => !hunts(run)),
     [],
@@ -238,9 +262,10 @@ const OVER_BUDGET: Load[] = [
   { ...SEEN, noise: 0, cap: 60 },
 ].flatMap((load) => [load, { ...load, noise: 0.03 }])
 
-/** The longest a learning move may take, ms: the cure's worst is 3.2 s, the seen load held at 60 a
- *  second with 3 % noise, whose small part per pixel takes that long to tell from the noise. */
-const LEARNING_MS = 4_000
+/** The longest a learning move may take, ms (`dynamicResolution.ts` `LEARNING_MS`): two levels
+ *  close to each other take that long to tell through the noise — the seen load held at 60 a second
+ *  with 3 % noise, its move from 0.69 to 0.67, 6.45 s at the most over the seeds. */
+const LEARNING_MS = 7_000
 
 // Before the cure: each sinks to the bounds' least (0.50, 0.43) before the pace slows, and the seen load
 // held at 60 images a second stays there, for frames that full scale shows as fast.
@@ -250,7 +275,7 @@ const LEARNING_MS = 4_000
 test('a fixed part at or above the budget: the scale does not go lower for it', () => {
   const most = (load: Load) => (typeof load.bounds === 'object' ? (load.bounds.max ?? 1) : 1)
   assert.deepEqual(
-    breaking(OVER_BUDGET, (run, load) => {
+    breaking(seeded(OVER_BUDGET), (run, load) => {
       const top = most(load) * (1 - RUNG),
         least = controlOf(load).bounds.min,
         learning = run.scales.every((s, i) => s >= top || run.at[i] - run.start < LEARNING_MS)
@@ -291,8 +316,10 @@ test('a load that gets heavier or lighter after it settled: the scale follows wi
 })
 
 test('the same totals with no fixed part settle, noise or none, lag or none: the hunt is the fixed part’s', () => {
-  const loads = [HZ120, HZ60].flatMap((refresh) =>
-    [0, 0.03].flatMap((noise) => [0, 2].flatMap((lag) => grid(refresh, noise, lag, [0]))),
+  const loads = seeded(
+    [HZ120, HZ60].flatMap((refresh) =>
+      [0, 0.03].flatMap((noise) => [0, 2].flatMap((lag) => grid(refresh, noise, lag, [0]))),
+    ),
   )
   assert.deepEqual(
     breaking(loads, (run) => !hunts(run) && run.changes.length <= SETTLE_CHANGES),
@@ -319,7 +346,7 @@ test('no step toward a faster cadence, the page’s frame cap at the one the loa
         Math.round(rateOf(run, SETTLE_MS, load.refresh)),
       ]
     }
-  for (const load of hunted) {
+  for (const load of seeded(hunted)) {
     const held = { ...load, cap: 40 }
     assert.deepEqual(
       end(load, played(load)),
@@ -331,11 +358,15 @@ test('no step toward a faster cadence, the page’s frame cap at the one the loa
 })
 
 test('the read-back lag changes no verdict: each load hunts or settles alike with its GPU times read two images late or at once', () => {
-  const loads = [HZ120, HZ60].flatMap((refresh) => [
-    ...grid(refresh, 0, 2),
-    ...grid(refresh, 0.03, 2),
-  ])
-  loads.push(SEEN)
+  // The grid's at the first seed — the lag, not the noise, is what varies here, and the 3 % noise
+  // law plays it on every seed it hangs on: its runs are shared —, the seen case on every seed.
+  const loads = [
+    ...[HZ120, HZ60].flatMap((refresh) => [
+      ...grid(refresh, 0, 2),
+      ...grid(refresh, 0.03, 2).map((load) => ({ ...load, seed: SEEDS[0] })),
+    ]),
+    ...seeded([SEEN]),
+  ]
   assert.deepEqual(
     loads
       .filter((load) => hunts(played(load)) !== hunts(played({ ...load, lag: 0 })))
@@ -344,7 +375,7 @@ test('the read-back lag changes no verdict: each load hunts or settles alike wit
   )
 })
 
-test('the case seen without noise swings no lower than the step’s floor: the noise, a step judged on one image, carries it to the bounds’ least', () => {
+test('the case seen without noise, once settled, swings no lower than a step’s floor under its most', () => {
   const still = { ...SEEN, noise: 0 },
     run = played(still),
     // A step takes a quarter of the pixels at most (`scaleAim.ts` `STEP`).
@@ -353,8 +384,91 @@ test('the case seen without noise swings no lower than the step’s floor: the n
 })
 
 // Before the cure: 267 s at 0.43, then 0.69 -> 0.43 -> 0.69 every 5 to 26 s, about 46 images a second.
-test('the case seen, 15.5 ms fixed and 1 ms per pixel at full scale, 0.43 to 0.69 of the view, 120 Hz, 5 % noise: once settled the drawn size holds within one 2 % rung', () => {
-  const run = played(SEEN),
-    settled = settledScales(run)
-  assert.ok(maxOf(settled) <= minOf(settled) * (1 + RUNG), told(SEEN, run))
+test('the case seen, 15.5 ms fixed and 1 ms per pixel at full scale, 0.43 to 0.69 of the view, 120 Hz, 5 % noise: once settled the drawn size holds within one 2 % rung, on every seed', () => {
+  assert.deepEqual(
+    breaking(seeded([SEEN]), (run) => {
+      const settled = settledScales(run)
+      return maxOf(settled) <= minOf(settled) * (1 + RUNG)
+    }),
+    [],
+  )
+})
+
+/** Where `load` ends once settled: the 2 % rung of its scale and the refreshes an image takes. */
+function endOf(load: Load, run: Played) {
+  const settled = settledScales(run)
+  return {
+    rung: Math.log((minOf(settled) + maxOf(settled)) / 2) / Math.log(1 + RUNG),
+    refreshes: 1000 / load.refresh / rateOf(run, SETTLE_MS, load.refresh),
+  }
+}
+
+/** Loads at 120 Hz that change after the first settled: lighter per pixel; a fixed part the next
+ *  load has none of, heavier or lighter in all. Not all fixed then all per pixel at the same time:
+ *  a load that costs the same at the scale held is told from the one before only by a move, and the
+ *  engine does not move a steady scale to find out. */
+const CHANGED: [Load, Load][] = [
+  [
+    { fixed: 0, perPixel: 80, refresh: HZ120 },
+    { fixed: 0, perPixel: 20, refresh: HZ120 },
+  ],
+  [
+    { fixed: 16, perPixel: 4, refresh: HZ120 },
+    { fixed: 1, perPixel: 25, refresh: HZ120 },
+  ],
+  [
+    { fixed: 16, perPixel: 4, refresh: HZ120 },
+    { fixed: 1, perPixel: 7, refresh: HZ120 },
+  ],
+]
+
+// Before the cure: 0 + 80·s² then 0 + 20·s² ends at full scale at 40 images a
+// second where a fresh start shows 120 at 0.61; 16 + 4·s² then 1 + 25·s² ends at 0.935 and 40 a
+// second against 120 at 0.51, then 1 + 7·s² at 60 against 120: the learnt fixed part stayed.
+// A lighter scene does not trade more than a quarter of its pixels for a faster cadence: where the
+// fresh start's cadence lies beyond one step of the one held, the changed run keeps it and fills it.
+test('a load that changes after it settled ends where a fresh start on the new load ends, or, where that cadence lies beyond a step of a quarter of the pixels, keeps its cadence and fills it: within one rung of its scale and one refresh of its cadence', () => {
+  const wrong = CHANGED.flatMap(([first, next]) => {
+    const control = controlOf(first),
+      clock = { now: 0, frame: 0 }
+    play(first, control, clock)
+    const after = endOf(next, play(next, control, clock)),
+      fresh = endOf(next, played(next)),
+      { min, max } = control.bounds,
+      // The scale the fit gives a cadence of `k` refreshes on the new load: its interval less the
+      // headroom, the fixed part off, over the part per pixel, within the bounds.
+      fitted = (k: number) =>
+        Math.min(
+          max,
+          Math.max(
+            min,
+            Math.sqrt(
+              Math.max(
+                0,
+                k * next.refresh * (1 - control.rules.dynamicResolutionHeadroomPercent / 100) -
+                  next.fixed,
+              ) / next.perPixel,
+            ),
+          ),
+        ),
+      rungOf = (s: number) => Math.log(s) / Math.log(1 + RUNG),
+      held = Math.round(after.refreshes),
+      scale = (1 + RUNG) ** after.rung,
+      asFresh =
+        Math.abs(after.rung - fresh.rung) <= 1 && Math.abs(after.refreshes - fresh.refreshes) <= 1,
+      // Kept and filled: its scale the fit's for its cadence, the next faster one beyond a step.
+      kept =
+        Math.abs(after.rung - rungOf(fitted(held))) <= 1 &&
+        held > 1 &&
+        fitted(held - 1) < scale * Math.sqrt(0.75)
+    return asFresh || kept
+      ? []
+      : [
+          `${told(first, played(first))} then ${next.fixed} + ${next.perPixel}·s²: rung ` +
+            `${after.rung.toFixed(1)}, ${after.refreshes.toFixed(2)} refreshes an image; fresh ` +
+            `${fresh.rung.toFixed(1)}, ${fresh.refreshes.toFixed(2)}; the fit's at ${held}: rung ` +
+            `${rungOf(fitted(held)).toFixed(1)}, at ${held - 1}: ${fitted(held - 1).toFixed(3)}`,
+        ]
+  })
+  assert.deepEqual(wrong, [])
 })
