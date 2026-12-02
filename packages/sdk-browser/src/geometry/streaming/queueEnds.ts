@@ -23,7 +23,8 @@ export function createQueueEnds(
    *  page forgotten —: it sends no request after the one in flight (`checked`'s `held`). */
   const letGo = (job: Job) => {
     const { transfer } = job
-    if (transfer?.jobs.every((each) => each.askers === 0 || forgotten.has(each.url)))
+    if (!transfer || transfer.held.signal.aborted) return
+    if (transfer.jobs.every((each) => each.askers === 0 || forgotten.has(each.url)))
       transfer.held.abort(PAGE_REQUEST_CANCELLED)
   }
   /** The single exit of a job: it releases its url and its hold on the page, and a page forgotten

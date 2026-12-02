@@ -12,6 +12,7 @@ import { createTextureLevelReader } from '../../texture/levelReader.ts'
 import { createPageCache } from '../../../geometry/streaming/pageCache.ts'
 import { recordRange, tileRecord } from '../../texture/tileRecords.ts'
 import { tiledLevelFile } from '../../texture/tileRecords.fixture.ts'
+import { waited } from '../../../../../sdk-core/src/runtime/sharedRead.ts'
 
 /** A chain kept in BC7 alone, as the compiler stores it. */
 const BC7_CHAIN: ChainLayouts['layouts'] = { bc7: 'rgba', astc: 'lossless', etc2: 'lossless' }
@@ -145,9 +146,7 @@ test('a level read its seat no longer asks is let go at the end of its pass, or 
   const reader = Object.assign(
     (_: unknown, held?: AbortSignal) => {
       reads++
-      return new Promise<Uint8Array>((_, reject) =>
-        held?.addEventListener('abort', () => reject(held.reason)),
-      )
+      return waited(new Promise<Uint8Array>(() => {}), held)
     },
     { store: createPageCache(), key: 'k' },
   )

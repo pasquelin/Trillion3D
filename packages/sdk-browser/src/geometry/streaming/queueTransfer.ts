@@ -1,10 +1,10 @@
 import type { Job, StreamContext } from './types.ts'
-import type { Landed } from './fetch.ts'
+import type { Landed, ReadJobs } from './fetch.ts'
 import { PAGE_REQUEST_CANCELLED } from '../../../../sdk-core/src/runtime/abandoned.ts'
 
 /** How a transfer reads its jobs, ends one, and trims the cache once it settled. */
 type Transfers = {
-  read: (jobs: readonly Job[], signal: AbortSignal, held: AbortSignal) => Promise<Landed[]>
+  read: ReadJobs
   end: (url: string, job: Job) => void
   evict: () => void
   /** Whether the page of `url` was forgotten while its job ran. */
