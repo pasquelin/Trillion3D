@@ -366,9 +366,7 @@ function learnFrame(h: DynamicResolution, at: number, y: number, fraction: numbe
     last = RENDER_SCALE * h.capacity + (at === 0 ? h.capacity - 1 : at - 1)
   for (let i = 0; i < LEARNT_SUMS; i++) learnt[i] *= LEARNT_DECAY
   // The squared weights decay as the square of the weights.
-  learnt[WW] *= LEARNT_DECAY
-  learnt[WWX] *= LEARNT_DECAY
-  learnt[WWXX] *= LEARNT_DECAY
+  for (let i = WW; i <= WWXX; i++) learnt[i] *= LEARNT_DECAY
   // Two times in a row at one scale differ by their noise alone, whatever the load's level.
   if (h.size > 0 && h.fractions[last] === fraction) {
     const ms = h.gpuMs[last]
