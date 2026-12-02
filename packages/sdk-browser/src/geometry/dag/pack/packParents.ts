@@ -50,6 +50,17 @@ function writeParentNode(nodes: Float32Array, node: number, parent: RootParent) 
   new Uint32Array(nodes.buffer, nodes.byteOffset, nodes.length)[at + NODE_KIND] = NODE_PARENT
 }
 
+/** Whether node `node` of `nodes` holds `parent`: its error and its ball as `writeParentNode`
+ *  wrote them, single precision. Read in place — no key made, no table looked up — for a placement
+ *  whose group is written again unchanged, as each adoption of a cut writes every root's. */
+export function holdsParent(nodes: Float32Array, node: number, parent: RootParent) {
+  const at = node * DAG_NODE_FLOATS
+  if (nodes[at + PARENT_ERROR] !== Math.fround(parent.error)) return false
+  for (let k = 0; k < 4; k++)
+    if (nodes[at + PARENT_SPHERE + k] !== Math.fround(parent.sphere[k])) return false
+  return true
+}
+
 /** The tables a node of a group is placed in. */
 type ParentTables = {
   nodes: Float32Array
