@@ -85,10 +85,9 @@ export function createScaleAim(cost: CostModel = createCostModel()) {
      *  is tried again before the cost changes (`steps`). */
     failed: -1,
     /** The render scale's cost model, read in place (`dynamicResolution.ts` `CostModel`); the
-     *  refresh, ms, and the most the scale may be, as the last GPU time read them. */
+     *  refresh, ms, as the last GPU time read it. */
     cost,
     period: 0,
-    top: 0,
     least: 0,
     s: 0,
     /** The pace's reading with a step's share of the pixels less, and the schedule it holds. */
@@ -143,17 +142,15 @@ const leastRate = (period: number) =>
 export const guardAim = (a: ScaleAim, period: number) => void (a.aim = leastRate(period))
 
 /**
- * The aim judged at `now`, an image of `gpuMs` ms drawn at scale `s` — within `bounds`, `top` the
- * most it may be under the targets' memory cap —, the pace `p`, a refresh of `period` ms, the cap's
- * `floor` refreshes (`createScaleAim`). The step's `floor` is the dynamic resolution's least
- * (`dynamicResolution.ts` `modelOf`). A guarded scale's aim is the slowest cadence alone
- * (`guardAim`).
+ * The aim judged at `now`, an image of `gpuMs` ms drawn at scale `s` within `bounds`, the pace
+ * `p`, a refresh of `period` ms, the cap's `floor` refreshes (`createScaleAim`). The step's `floor`
+ * is the dynamic resolution's least (`dynamicResolution.ts` `modelOf`). A guarded scale's aim is
+ * the slowest cadence alone (`guardAim`).
  */
 export function aimScale(
   a: ScaleAim,
   p: FramePace,
   bounds: { min: number; guarded?: true },
-  top: number,
   s: number,
   gpuMs: number,
   period: number,
@@ -163,7 +160,6 @@ export function aimScale(
   if (bounds.guarded) return guardAim(a, period)
   a.aim = aimOf(a, floor)
   a.period = period
-  a.top = top
   a.least = bounds.min
   a.s = s
   const held = p.spacing
