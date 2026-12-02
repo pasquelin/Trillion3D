@@ -642,8 +642,8 @@ the scale many times over. The noise is read off two times in a row at one scale
 the load's level does not widen. Where the fixed part nears the target or passes it, fewer pixels buy no
 cadence: the scale keeps for its pixels the time the headroom frees beyond the times' noise (two
 standard deviations), up to the budget less that noise, rather than sinking to its floor; at or past
-that, it holds. A regulator's read costs `O(dynamicResolutionHistorySize)` (two passes over the
-history, as before one) plus a constant, and makes no object.
+that, it holds. A regulator's read costs `O(dynamicResolutionHistorySize)` (at most two passes
+over the history, as before one) plus a constant, and makes no object.
 
 A history all over the budget is forgotten and moves the render scale at once; else a change waits
 `dynamicResolutionChangePeriod` GPU times, is none under `dynamicResolutionChangePercentThreshold`
