@@ -460,7 +460,8 @@ function learnCost(h: DynamicResolution) {
     y = learnt[Y] / total,
     spread = learnt[XX] / total - x * x,
     along = learnt[XY] / total - x * y,
-    slope = spread > 0 ? along / spread : 0
+    slope = spread > 0 ? along / spread : 0,
+    intercept = y - slope * x
   // The times' spread about the line — which a load that changed between the scales widens, so
   // that no change of the load passes for one of the scale —, and the frames the weights are worth:
   // their sum, every weight decaying alike.
@@ -475,7 +476,7 @@ function learnCost(h: DynamicResolution) {
     slope * slope * spread * frames > SURE_SLOPE * SURE_SLOPE * residual
   )
     // An intercept under the rounding of the times is none.
-    cost.fixedMs = y - slope * x > ROUNDING * y ? y - slope * x : 0
+    cost.fixedMs = intercept > ROUNDING * y ? intercept : 0
   cost.pixelMs = Math.max(0, (sums[SYX] - cost.fixedMs * sums[SIX]) / sums[SW])
 }
 
