@@ -682,6 +682,7 @@ function fitBudget(h: DynamicResolution, f: Fraction, b: number, canChange: bool
       const { threshold } = m,
         // The render scale's suggestion within its own uncertainty (`modelled`): no evidence of a
         // scale other than the one held.
+        // Tested every frame, it takes the model's sureness, `SURE_SLOPE`: 2σ passes there by chance.
         // Only once the start-up learning is over — its move is how the split is told —, and never
         // against a move toward the most: the image is not held below it by a measure that cannot
         // tell.
@@ -689,7 +690,7 @@ function fitBudget(h: DynamicResolution, f: Fraction, b: number, canChange: bool
           b !== RENDER_SCALE ||
           h.learnPhase !== LEARNT ||
           next > current ||
-          Math.abs(next - current) > NOISE_MARGIN * h.band,
+          Math.abs(next - current) > SURE_SLOPE * h.band,
         enough =
           threshold === 0 ||
           (canChange &&
