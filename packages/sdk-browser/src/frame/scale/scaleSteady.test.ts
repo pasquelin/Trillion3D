@@ -132,7 +132,7 @@ function play(load: Load, control: ScaleControl = controlOf(load), clock = { now
   for (let i = 1; i < scales.length; i++)
     if (scales[i] !== scales[i - 1]) changes.push({ at: at[i], from: scales[i - 1], to: scales[i] })
   const refreshes = shown.map((n, i) => Math.max(n, cadences[i]))
-  return { scales, at, refreshes, changes, start: at[0], end: at.at(-1)! }
+  return { scales, at, refreshes, cadences, changes, start: at[0], end: at.at(-1)! }
 }
 
 type Played = ReturnType<typeof play>
@@ -247,6 +247,21 @@ test('a steady load with 3 % noise on the GPU time: no change larger than 3 % on
   )
   assert.deepEqual(
     breaking(loads, (run) => !hunts(run)),
+    [],
+  )
+})
+
+// Before the cure: the at-the-floor branch held the aim at 30 a second, the pace's own 20 and 15
+// in turn, 71 flips over 341 s at the floor (#1611, the second review).
+test('a least frame past the slowest cadence’s interval: the cadence the pace holds there, no flip once settled', () => {
+  // 60 Hz, 46.75 + 8.25·s²: 48.8 ms at the floor, past the 33.3 ms of 30 a second.
+  const loads = seeded([{ fixed: 46.75, perPixel: 8.25, refresh: HZ60, noise: 0.03 }])
+  assert.deepEqual(
+    breaking(loads, (run) =>
+      run.cadences.every(
+        (k, i) => i === 0 || run.at[i] - run.start < SETTLE_MS || k === run.cadences[i - 1],
+      ),
+    ),
     [],
   )
 })
