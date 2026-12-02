@@ -162,6 +162,50 @@ const x = geometry.attributes.position.getX(0)
 `assertCacheRoot(root, scope)` run `scene.load`'s first checks with no page downloaded, raising
 `INVALID_POINTER`, `CACHE_NOT_READY`, `SCOPE_MISMATCH`, `UNSUPPORTED_FORMAT` or `INVALID_CACHE`.
 
+## Preparing the engine
+
+A world's first image waits for the GPU programs it draws with — some four hundred, compiled once
+the world is created and its scene read: seconds, more right after a browser update empties its
+shader cache. `prepareEngine(options)` compiles them before any world: call it at page start, while
+the person reads the page or picks a project, with the options the world will be created with.
+
+```js
+import { createWorld, prepareEngine } from 'trillion3d'
+
+const options = { quality: { preset: 'fine' } }
+prepareEngine(options) // at page start: nothing waits on it
+
+// later, once the project is chosen:
+const world = createWorld('viewer', options) // its first image compiles no program again
+```
+
+It asks for the engine's one WebGPU device at once — the one every world that names none draws on
+— and opens on it, out of the page, a world of `options` drawing a mesh of the default material
+under a sun that casts shadows: its session prepared and its first image drawn the way any world's
+are, through the device's caches, so the programs are the engine's own, never a second list. Then
+it gives back that world and every buffer and texture it made. What stays is the device and its
+compiled programs: a world created after, with the same options, finds every one of them made, and
+one created while the preparation runs takes what has landed and waits for what is in flight
+rather than compiling it twice. A world's own content still compiles what it adds — its own
+materials' programs, other kinds of lights —, and other options compile their own variants.
+
+The device is kept, with no world drawing on it, until the first world takes it — from then on the
+rules of [several worlds, one device](#create-a-world) —, or until the page is hidden, which gives
+it back; a call on a hidden page waits until the page is shown. A second call returns the first
+preparation; a call while a world draws on the engine's device prepares nothing, that world having
+compiled them. `{ device }` prepares the page's own device instead, which the page keeps.
+
+It returns `{ ready, loading }`: `ready` settles once every program has landed and all but the
+device has been given back — at once where there is nothing to prepare —, and never rejects: a
+device refused or lost here is said by the world, by name, when it is created. `loading` is the
+step under way and its count, as `world.loading` says them (`null` before and after). Nothing waits
+on it, and it draws nothing on the page: no canvas of the page, no indicator.
+
+Cost: a device and the programs compiled on it, the same a world holds; no scene memory, no target
+of the page's size (the world it opens draws 64 × 64 pixels, then goes). The GPU compiles in the
+background; the page's thread does the work a world's opening does, between the compiles it waits
+for, and starts it once the calling task has ended.
+
 ## What a person waits for
 
 A world on a canvas of a page says what it waits for, with no line of the page's. From its

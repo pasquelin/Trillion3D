@@ -13,7 +13,13 @@ pipeline no module holds lingers, `LINGER_MS`): a world made meanwhile draws on 
 the device keeps (`gpu/core/pipelineCache.ts`) found made, so a scene changed compiles none of them
 again. The device is given back once its rest runs out, as the page hides, or as it is lost — the
 next world then asks one anew, with no wait; one disposed before its device was granted, or on a
-hidden page, gives it back at once. Each world keeps its own sessions, scene, sky, exposure,
+hidden page, gives it back at once. The engine's preparation (`prepareEngine`,
+`session/world/prepareEngine.ts`) asks it before any world and keeps it resting with no end but
+the first world that takes it or the page hidden (`keepWorldDevice`): it opens, on a canvas of no
+page, a world of the options given, draws its first image, waits for every compile in flight
+(`pipelinesSettled`) and disposes it; the pipelines its session held are held for the first
+session a world opens on the device (`holdKeptPipelines`, `holdUntilOpened`), then linger as any
+let go. Each world keeps its own sessions, scene, sky, exposure,
 display curve, controls, pools and page cache; each session creates through its own handle, whose
 tag names it in every label, and its ledger counts what it made beside the device's shared caches
 (`gpu/core/sessionHandle.ts`, `gpu/core/deviceLedger.ts`). A session closing destroys what its
