@@ -254,13 +254,27 @@ test('a steady load with 3 % noise on the GPU time: no change larger than 3 % on
   )
 })
 
+// Unfinished (`scripts/check/unfinished-tests.ts`): a fixed part of 85 % held at 60 a second
+// leaves about 1.2 ms to the pixels, which the noise of the model's own estimates swings by 3 to 5 %
+// of the scale — a few moves a minute, up to 13 drops over 3 % in five minutes, where develop makes up
+// to 50. Its cure is an issue of its own.
+test('a fixed part of 85 % of the budget with 3 % noise on the GPU time: no change larger than 3 % once settled', () => {
+  assert.deepEqual(
+    breaking(
+      seeded([{ fixed: 14.88, perPixel: 2.63, refresh: HZ120, noise: 0.03 }]),
+      (run) => !hunts(run),
+    ),
+    [],
+  )
+})
+
 // Before the cure: the fixed part's error read every frame as weighing alike, while a move's frames,
 // the newest, weigh the most — about √2 too small just after it. A split told from a handful of
 // them, vaguer than the one held, passed for its contradiction in 1.2 % of the moves (2 of these
-// 240; seed 3 of the 85 % load above, at 167 s: 14.95 ± 0.06 replaced by 14.09 ± 0.50, the cadence
+// 240; seed 3 of the 85 % load's law above, at 167 s: 14.95 ± 0.06 replaced by 14.09 ± 0.50, the cadence
 // eaten, the scale lifted to its most, then a panic down to 0.61).
 test('a settled split, on a move of the scale: no vaguer split replaces it', () => {
-  // The 85 % load of the noise law, its model's own steps: the split learnt from full scale and
+  // The 85 % load above, its model's own steps: the split learnt from full scale and
   // 0.70, settled 3000 frames at 0.70, then the scale moved between 0.70 and 0.648 — the move seed 3
   // made —, each move followed by 3000 frames.
   const replaced: string[] = []
