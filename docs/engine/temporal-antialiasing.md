@@ -684,8 +684,9 @@ refreshes, the aim is the pace's cadence, never slower than the one that shows 3
 (4 at 120 Hz, 2 at 60, 4 at 144, 5 at 165). Where the cost model says a fixed part leaves no scale
 meeting the aim's target and the floor's frame is shown slower — its cost and the pace's 1 ms
 margin past the interval by more than a frame's noise —, the aim is the cadence it is shown at, at
-once, and the scale fills it: it does not sink to its floor for a cadence it cannot buy. A fixed part within four of its errors of what the aim's interval leaves free of the noise
-eats that cadence too: the aim is the next one, filled at the most. Never slower than 30 a second
+once, and the scale fills it: it does not sink to its floor for a cadence it cannot buy. A fixed
+part within four of its errors of what the aim's interval leaves free of the noise eats that
+cadence too: the aim is the next one, filled at the most. Never slower than 30 a second
 where the model says the floor holds that cadence. Faster, the aim follows the pace's own cadence
 where the model with a fixed part says the scale meets it at its floor at the lowest — never the
 cadence a failed step leaves the pace at —, or takes a step from the scale it holds: the pace held
