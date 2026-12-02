@@ -22,7 +22,7 @@ Each section lives in its own file under [`sdk/`](sdk); read only the one you ne
 [sdk/entry-points.md](sdk/entry-points.md)
 
 ## Create a world
-[sdk/create-a-world.md](sdk/create-a-world.md): What a person waits for, Files over HTTP
+[sdk/create-a-world.md](sdk/create-a-world.md): Preparing the engine, What a person waits for, Files over HTTP
 
 ## API rule
 [sdk/api-rule.md](sdk/api-rule.md)
