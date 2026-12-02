@@ -22,7 +22,7 @@ import {
   ROOT_PARENT_MARK,
   ROOT_WORD,
 } from '../frameTable.ts'
-import { placeParentNode, takesParents } from '../pack/packParents.ts'
+import { holdsParent, placeParentNode, takesParents } from '../pack/packParents.ts'
 import { DRAW_DISTANCE_STRIDE, sameDrawDistanceAt, writeDrawDistanceAt } from '../drawDistance.ts'
 import { DAG_NODE_FLOATS } from '../types.ts'
 import { markWithdraws } from '../placement/placementTree.ts'
@@ -184,7 +184,7 @@ export function writeRootParentWords(run: DagRun, w: number, parent: RootParent 
   const held = (packed.parentNode ??= new Uint32Array(Math.max(1, packed.worldCount)).fill(
     NO_INDEX,
   ))
-  const node = parent ? parentNodeOnGpu(resources, parent) : NO_INDEX
+  const node = parent ? parentNodeOnGpu(resources, parent, held[w]) : NO_INDEX
   if (held[w] !== node) {
     held[w] = node
     frames.writeWord(w, PARENT_WORD, node)
@@ -198,10 +198,12 @@ export function writeRootParentWords(run: DagRun, w: number, parent: RootParent 
 }
 
 /** The node that holds `parent` (`placeParentNode`), sent to the node table when it was written
- *  now; `NO_INDEX` when it is new and the packing has no room for it. */
-function parentNodeOnGpu({ packed, cutTables }: DagResources, parent: RootParent) {
+ *  now; `NO_INDEX` when it is new and the packing has no room for it. `named`, the node the
+ *  placement names now, when it holds `parent` (`holdsParent`). */
+function parentNodeOnGpu({ packed, cutTables }: DagResources, parent: RootParent, named: number) {
   const { parentNodes, live } = packed
   if (!live) return NO_INDEX
+  if (named !== NO_INDEX && holdsParent(packed.nodes, named, parent)) return named
   const before = live.nodes,
     node = placeParentNode({ nodes: packed.nodes, live, parentNodes }, parent)
   if (node === undefined) return NO_INDEX
