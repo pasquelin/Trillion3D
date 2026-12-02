@@ -12,33 +12,46 @@ import { askNodeRoom } from './growth/growthOf.ts'
 import { shadowsFollowDrawDistance } from '../lighting/shadows/casters/followChanges.ts'
 import { CAUSE } from '../diagnostic/why/names.ts'
 
+/** What a GPU cut holds of a root that its rows decide: parked or taken, its mark, the distances it
+ *  is drawn at, the group above its root. */
+type RootWords = {
+  parked?: boolean
+  mark?: number
+  reach?: number
+  drawDistance?: DrawDistance
+  rootParent?: RootParent
+}
+
+/** The words of root `rank` in `cut` written as `root` says them now, each where it differs: a group
+ *  the cut cannot hold asks for a cut that can (`askNodeRoom`). The one writer of them, for a root
+ *  that flipped (`flipWorld`) and for every root as a cut made beside the running one, packed from
+ *  the roots as they stood when it was asked, is adopted (`webgpuGrownCut.ts`, `swapCut`). */
+export function writeRootWords(
+  rt: WebgpuPagesRuntime,
+  cut: NonNullable<WebgpuPagesRuntime['run']['gpuSelection']>,
+  rank: number,
+  root: RootWords,
+) {
+  cut.parkWorld(rank, !!root.parked)
+  cut.markWorld(rank, rootMark(root))
+  cut.drawDistanceWorld(rank, root.drawDistance)
+  if (!cut.rootParentWorld(rank, root.rootParent)) askNodeRoom(rt)
+}
+
 /** Hands a root that was parked or taken, or began or stopped casting, or is drawn at other
  *  distances, or has another group above its root, to the GPU cut. */
-export const flipWorld =
-  (rt: WebgpuPagesRuntime) =>
-  (
-    rank: number,
-    root: {
-      parked?: boolean
-      mark?: number
-      reach?: number
-      drawDistance?: DrawDistance
-      rootParent?: RootParent
-    },
-  ) => {
-    rt.run.gpuSelection?.parkWorld(rank, !!root.parked)
-    rt.run.gpuSelection?.markWorld(rank, rootMark(root))
-    rt.run.gpuSelection?.drawDistanceWorld(rank, root.drawDistance)
-    if (rt.run.gpuSelection?.rootParentWorld(rank, root.rootParent) === false) askNodeRoom(rt)
-    // Whether it casts (`MOBILITY_SHADOWLESS`) is its mobility's: the caster passes skip it. A root
-    // parked leaves its cache state: a placement that takes its row later starts static.
-    if (root.parked) rt.lights.mobility.park(rank)
-    rt.lights.mobility.touch(rank)
-    // Shown or hidden, it lies in one plane with others or no longer does.
-    rt.vis.coplanar?.looked(rank)
-    // A row parked or taken lies in its cell, or in none, from now on (`worldRoot.ts`).
-    linkWorldCell(rt, rank)
-  }
+export const flipWorld = (rt: WebgpuPagesRuntime) => (rank: number, root: RootWords) => {
+  const cut = rt.run.gpuSelection
+  if (cut) writeRootWords(rt, cut, rank, root)
+  // Whether it casts (`MOBILITY_SHADOWLESS`) is its mobility's: the caster passes skip it. A root
+  // parked leaves its cache state: a placement that takes its row later starts static.
+  if (root.parked) rt.lights.mobility.park(rank)
+  rt.lights.mobility.touch(rank)
+  // Shown or hidden, it lies in one plane with others or no longer does.
+  rt.vis.coplanar?.looked(rank)
+  // A row parked or taken lies in its cell, or in none, from now on (`worldRoot.ts`).
+  linkWorldCell(rt, rank)
+}
 
 /** Weighs a root's pose once (`followPlacementRows`' `posed`): a pose that moved is taken as a move;
  *  one within a float32 step — a parked body posed again — is none: the world sent is the one drawn.

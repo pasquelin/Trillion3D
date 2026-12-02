@@ -9,13 +9,12 @@
  */
 import { blendedPageCountOf } from '../frame/prepare/layout.ts'
 import { postPackedBases } from '../geometry/selection/placements.ts'
-import { rootMark } from '../geometry/dag/placement/rootReach.ts'
 import type { GpuSelection } from '../gpu/core/selection.ts'
 import type { ClusterRoot, PageRec } from '../geometry/selection/types.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { forgetRowRoots } from './update.ts'
 import { adoptRootedReaders } from './compose/gpuCompose.ts'
-import { updateWebgpuPlacements } from './webgpuPlacements.ts'
+import { updateWebgpuPlacements, writeRootWords } from './webgpuPlacements.ts'
 import { adoptCut, layOutWorlds } from '../frame/prepare/cut.ts'
 import { coverHeldRoots, isWorldRoot } from '../frame/prepare/worldRoot.ts'
 import { takeGrownCopies, type GrowthInFlight } from './growth/webgpuGrowth.ts'
@@ -170,8 +169,10 @@ function joinBlend(
   }
 }
 
-/** `cut` replaces the running cut (`adoptCut`): it holds every root's park and mark word and the
- *  pool's residency; the views drawn aside cut on it anew. The roots `added` behind rank `first`
+/** `cut` replaces the running cut (`adoptCut`): it holds every root's words as its rows say them
+ *  now (`writeRootWords`) — packed from the roots as they stood when it was asked, a row parked,
+ *  marked, given distances or a group above its root meanwhile reached the running cut alone — and
+ *  the pool's residency; the views drawn aside cut on it anew. The roots `added` behind rank `first`
  *  are those it packed beyond the running cut's; `ranks`, those the compaction its adoption made
  *  gave the running cut's (`compactSession`), the poses it keeps of them following. */
 function swapCut(
@@ -189,10 +190,7 @@ function swapCut(
     held.asideCut?.dispose()
     held.asideCut = undefined
   }
-  layout.selectionRoots.forEach((root, rank) => {
-    cut.parkWorld(rank, !!root.parked)
-    cut.markWorld(rank, rootMark(root))
-  })
+  layout.selectionRoots.forEach((root, rank) => writeRootWords(rt, cut, rank, root))
   // The poses named since the cut was packed — it holds them as they were then —: replayed.
   replayMoves(rt, cut, added, first)
   // The pool's state, the pages given up for good with it (`flaggedPages`).
