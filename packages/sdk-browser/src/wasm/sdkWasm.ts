@@ -116,8 +116,8 @@ let bytes: Promise<Uint8Array<ArrayBuffer>> | null = null,
  * would meet again (`retriableError`): the server's refusal of the file, a 4xx, or its address cut
  * off. A read the network or the server failed, a memory the browser refused as the memory a page
  * holds changes, the engine's own defect, are made again at the next ask, where the failure would
- * answer every ask until the page reloads; a refusal that would fail again stays kept, said at every ask without
- * asking the server again.
+ * answer every ask until the page reloads; a refusal that would fail again stays kept, said at
+ * every ask without asking the server again.
  */
 function held<T>(made: Promise<T>, forget: () => void) {
   return made.catch((error: unknown) => {
@@ -162,9 +162,10 @@ async function instantiate(source: ByteSource): Promise<SdkWasm | null> {
  * The module, instantiated once and for all, or an error naming that the page encoder has nowhere
  * to run: the run-time cut writes its pages with it and has no second encoder. The host may supply
  * the bytes — that is what Node does, which cannot follow a file URL with `fetch`. Every failure
- * but the server's refusal of the file (a 4xx) is made again at the next call (`held`).
+ * but one another request would meet again (a 4xx, an address cut off) is made again at the next
+ * call (`held`).
  * @throws EngineError `RESOURCE_HTTP_ERROR` when the module's file could not be read, asked again
- *   at the next call unless the server refused it (a 4xx) — a body cut on its way rejects with its
+ *   at the next call unless that read would fail again (`held`) — a body cut on its way rejects with its
  *   own error, asked again too; `MEMORY_REFUSED` when the browser refused the module its memory,
  *   its bytes said, asked again at the next call; `INTERNAL` when the module asks a start no store
  *   may.

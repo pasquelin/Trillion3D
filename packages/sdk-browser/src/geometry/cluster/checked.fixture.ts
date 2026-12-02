@@ -14,8 +14,7 @@ let epoch = 0
  *  sent since the test began and with what, and `run`, the clock moved ms by ms till `done` or `ms`
  *  passed. A probe (a request past every cache, `no-store`) takes no answer: it fails while the next one is the network's,
  *  and is answered else — an answer made from the request makes it too —, unless `reachable.now`
- *  says otherwise: a probe in `cors` then fails as the reads do, but where `reachable.cors` lets it
- *  through; when each went is `probes`. */
+ *  says otherwise; when each went is `probes`. */
 export function server(t: TestContext, answers: Answer[], random = 0.5) {
   const start = (epoch += 1e7),
     clock = { now: start }
@@ -26,7 +25,7 @@ export function server(t: TestContext, answers: Answer[], random = 0.5) {
   const sent: number[] = [],
     probes: number[] = [],
     asked: { url: string; init: RequestInit }[] = [],
-    reachable = { now: undefined as boolean | undefined, cors: false }
+    reachable = { now: undefined as boolean | undefined }
   const fetched = t.mock.method(
     globalThis,
     'fetch',
@@ -35,11 +34,7 @@ export function server(t: TestContext, answers: Answer[], random = 0.5) {
       if (init.cache === 'no-store') {
         probes.push(clock.now - start)
         if (typeof answer === 'function' && reachable.now === undefined) return answer(url, init)
-        const fails =
-          reachable.now === undefined
-            ? answer === 'network'
-            : !reachable.now || (init.mode === 'cors' && !reachable.cors && answer === 'network')
-        if (fails) throw new TypeError('Failed to fetch')
+        if (!(reachable.now ?? answer !== 'network')) throw new TypeError('Failed to fetch')
         return new Response(null, { status: 200 })
       }
       sent.push(clock.now - start)

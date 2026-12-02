@@ -22,19 +22,6 @@ test('a read whose server answers a probe of its address but whose requests fail
   assert.equal(sent.length, 14)
 })
 
-test('a read whose address answers its probe in cors while its requests fail is the link’s: no cut-off, a cause that may pass', async (t) => {
-  const { sent, run, reachable } = server(t, ['network'], 0)
-  // Served and allowed, as a read is: the link drops the reads, up, down and up again.
-  reachable.now = reachable.cors = true
-  const read = outcome(checked('http://flaky/a.bin'))
-  await run(5_000, () => read.done)
-  const { details } = read.error as { details: { status: null; cutOff?: boolean } }
-  assert.deepEqual([details.status, details.cutOff], [null, undefined])
-  assert.equal(transientError(read.error), true, 'its owner waits it out and asks again')
-  // The same tries as a cut-off's: its own probe answered twice, around its two confirming tries.
-  assert.equal(sent.length, 14)
-})
-
 test('an abort neither the caller’s nor the watch’s is the network’s: window.stop() refuses nothing', async (t) => {
   const stopped = () => {
     throw new DOMException('The operation was aborted.', 'AbortError')

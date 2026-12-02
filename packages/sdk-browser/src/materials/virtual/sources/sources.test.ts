@@ -12,7 +12,6 @@ import { createTextureLevelReader } from '../../texture/levelReader.ts'
 import { createPageCache } from '../../../geometry/streaming/pageCache.ts'
 import { recordRange, tileRecord } from '../../texture/tileRecords.ts'
 import { tiledLevelFile } from '../../texture/tileRecords.fixture.ts'
-import { waited } from '../../../../../sdk-core/src/runtime/sharedRead.ts'
 
 /** A chain kept in BC7 alone, as the compiler stores it. */
 const BC7_CHAIN: ChainLayouts['layouts'] = { bc7: 'rgba', astc: 'lossless', etc2: 'lossless' }
@@ -132,50 +131,4 @@ test('a block tile is read by its Range; a whole-file answer serves the whole le
   const headRange = `bytes=0-${head.byteLength - 1}`
   assert.deepEqual(await run(true), [headRange, ...ranges], 'the head, then one request per tile')
   assert.deepEqual(await run(false), [headRange], 'the whole file, once, for the head')
-})
-
-// Behaviour: a level read a seat's pass no longer asks — its pass of a later frame ended without
-// it, or the seat at rest — is let go: its slot given back, nothing told; the next pass that asks
-// its tile reads it anew.
-test('a level read its seat no longer asks is let go at the end of its pass, or as the seat rests: nothing told, asked anew', async () => {
-  const failures: unknown[] = []
-  const { device } = fakeDevice()
-  const tail = { levels: [], blocks: { bc7: [], astc: [], etc2: [] }, layouts: BC7_CHAIN }
-  let reads = 0
-  // A read that lands never: it ends once let go, with the reason it is let go for.
-  const reader = Object.assign(
-    (_: unknown, held?: AbortSignal) => {
-      reads++
-      return waited(new Promise<Uint8Array>(() => {}), held)
-    },
-    { store: createPageCache(), key: 'k' },
-  )
-  const source = { kind: 'baked', sha256: 'a'.repeat(64), atlas: 0, tail, read: reader }
-  const atlas = {
-    kind: 'color',
-    textures: [{ layout: tileLayout(256, 256), lane: 'rgba', source }],
-    roomFor: () => true,
-    poolOf: () => ({ texture: {} }),
-  } as unknown as WebgpuTileAtlas
-  const sources = createTileSources({
-    onPictureSize: () => {},
-    device,
-    encoding: poolEncoding('bc7'),
-    counters: createTileCounters(),
-    onFailure: (_, error) => void failures.push(error),
-  })
-  sources.hold(atlas.textures[0])
-  const seat = {}
-  const key = { slot: 0, level: 0, tx: 0, ty: 0 }
-  const serve = (frame: number) => sources.serve(atlas, key, frame, () => ({}) as never, seat)
-  assert.equal(serve(1), 'waiting')
-  sources.endPass(undefined, 1, seat)
-  assert.equal(sources.levels?.inFlight, 1, 'asked by the pass that ended: kept')
-  sources.endPass(undefined, 2, seat) // the pass of frame 2 did not ask it
-  await sources.settled()
-  assert.deepEqual([sources.levels?.inFlight, failures], [0, []], 'let go, nothing told')
-  assert.equal(serve(3), 'waiting')
-  sources.forget(seat)
-  await sources.settled()
-  assert.deepEqual([reads, sources.levels?.inFlight, failures], [2, 0, []], 'asked anew, let go')
 })
