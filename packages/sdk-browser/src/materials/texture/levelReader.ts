@@ -7,7 +7,6 @@ import { PREVIEW_HALF_FILE } from '../../../../sdk-core/src/texture/previewForma
 import type { ClusterManifest } from '../../../../sdk-core/src/contracts/geometry.ts'
 import { inflateRaw } from '../../geometry/cluster/inflateRaw.ts'
 import type { PageCache } from '../../geometry/streaming/pageCache.ts'
-import type { HeldRangeAsk } from '../../geometry/cluster/ranged.ts'
 import { decodeBlocksOffThread } from '../../geometry/work/host.ts'
 import { cellOf, recordRange, RECORD_END_BYTES, tileRecord } from './tileRecords.ts'
 import { convertTexels, FILE_TEXELS, TEXEL_BYTES, type TexelKind } from './floatTexels.ts'
@@ -116,10 +115,8 @@ const HEADS_KEPT = 1024
  * the file's head of record ends first — once per file, kept among the last `HEADS_KEPT` read —, then the
  * record, inflated by the browser; for the lossless lane, decoded to RGBA8 off the main thread. A
  * read fails once, never asked again here: `heldLevels.ts` checks each record and holds back what
- * failed — a head that failed is asked again with the next tile. A read asked from a slot its
- * asker holds carries `held` to its requests (`checked`): a wait its server names is not waited
- * in the slot, and once `held` aborts no request follows the one in flight. A cache whose levels
- * are of another version is refused before any read (`assertCacheIdentity`).
+ * failed — a head that failed is asked again with the next tile. A cache whose levels are of
+ * another version is refused before any read (`assertCacheIdentity`).
  *
  * Levels are held in `cache` under the cook's `key`, which hashes the source, its images, the
  * compiler and every option that decides the product: under one key a level names one file.
@@ -132,9 +129,10 @@ export function createTextureLevelReader(
   retries?: () => number,
 ): TextureLevelReader | undefined {
   if (!textures) return undefined
+  const options = { signal }
   /** Each file's head, by address, the last read last: read once while kept (`HEADS_KEPT`). */
   const heads = new Map<string, Promise<Uint8Array>>()
-  const headOf = (url: string, count: number, options: HeldRangeAsk) => {
+  const headOf = (url: string, count: number) => {
     let head = heads.get(url)
     if (head) heads.delete(url)
     else {
@@ -150,12 +148,11 @@ export function createTextureLevelReader(
   }
   const urlOf = ({ sha256, atlas, level, format }: TextureLevelAddress) =>
     new URL(textureLevelUrl(textures.url, sha256, atlas, level, format), base).href
-  const read = async (request: TextureLevelRequest, held?: AbortSignal) => {
+  const read = async (request: TextureLevelRequest) => {
     const { size, tx, ty } = request,
-      url = urlOf(request),
-      options: HeldRangeAsk = { signal, held }
+      url = urlOf(request)
     const record = tileRecord(size[0], size[1], tx, ty, request.format)
-    const range = recordRange(await headOf(url, record.count, options), record.count, record.index)
+    const range = recordRange(await headOf(url, record.count), record.count, record.index)
     return land(await cache.readRange(url, range.offset, range.bytes, options), record, request)
   }
   return Object.assign(read, { store: cache, key, retries })

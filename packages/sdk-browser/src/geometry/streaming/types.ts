@@ -123,9 +123,6 @@ export type Job = {
   state: 'queued' | 'active' | 'waiting'
   /** How many wait on it (`waitShared`). */
   askers: number
-  /** The transfer it is read by while `active`: the jobs it reads together, and `held`, aborted
-   *  once none of them is wanted (`queueEnds.ts`, `letGo`). */
-  transfer?: { held: AbortController; jobs: readonly Job[] }
   promise: Promise<Uint8Array>
   resolve: (value: Uint8Array) => void
   reject: (reason: unknown) => void

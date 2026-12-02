@@ -22,11 +22,6 @@
  * meanwhile (`geometry/streaming/failures.ts`, the one policy of the page streamer's reads too).
  * The failures live with the reader, one per record asked at most, till the record is read.
  *
- * A read holds its slot — one of `MAX_LEVEL_READS` — while it runs: a server that names a wait
- * (`Retry-After`) is waited out of it, by the failure policy, and a read no pass asks any more
- * (`drop`) is let go — no request after the one in flight (`checked`'s `held`), nothing recorded
- * nor told, its tile asked anew by the next pass that wants it.
- *
  * The reads in flight and the room they hold are the store's, every reader's (`flightOf`): a
  * session drawing the textures of several caches reads them all through its one page cache, within
  * one bound of reads and one room, however many cooks it reads.
@@ -36,14 +31,12 @@ import {
   type TextureLevel,
   type TextureLevelAddress,
   type TextureLevelReader,
-  type TextureLevelRequest,
   type TextureLevelStore,
 } from './levelReader.ts'
 import { createReadFailures } from '../../geometry/streaming/failures.ts'
 import { tileRecord } from './tileRecords.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { TILE_SIZE } from '../../../../sdk-core/src/contracts/writtenFormats.ts'
-import { ABANDONED } from '../../../../sdk-core/src/runtime/abandoned.ts'
 
 /** Block bytes that are not the whole blocks their dimensions imply: a tile's record answered
  *  short or foreign, or a tail level (`materials/virtual/writeBlocks.ts`). */
@@ -55,11 +48,6 @@ export class LevelBytesError extends Error {
 type Size = readonly [width: number, height: number]
 /** Hears a read its asker launched that failed. */
 export type LevelFailed = (address: TextureLevelAddress, error: unknown) => void
-/** The pass that asks a tile: its feedback `frame`, and the seat `by` whose frames they are. */
-export type LevelAsk = { frame: number; by?: object }
-/** The engine's own level read (`createTextureLevelReader`), told by `held` that it is wanted no
- *  more; a reader of one argument ignores it. */
-type HeldRead = (request: TextureLevelRequest, held?: AbortSignal) => Promise<TextureLevel>
 
 /** Cooked-level reads in flight at most: beyond that, a level waits for the next image. */
 const MAX_LEVEL_READS = 6
@@ -73,11 +61,8 @@ const levelKey = (
 ) =>
   `${cook}/${sha256}/${atlas}/${level}/${format}${rgba ? '/rgba' : ''}${texels ? `/${texels}` : ''}`
 
-/** A read in flight: its landing, what lets it go (`held`), and the last pass that asked it — its
- *  frame (`Infinity` for none: never let go by a pass) and seat. */
-type Launch = LevelAsk & { landing: Promise<void>; held: AbortController }
 /** The reads in flight of one store, every reader's, and the bytes they will hold once landed. */
-type Flight = { pending: Map<string, Launch>; reading: number }
+type Flight = { pending: Map<string, Promise<void>>; reading: number }
 const flights = new WeakMap<TextureLevelStore, Flight>()
 /** The one flight of `store`: made on first use, gone with the store. */
 function flightOf(store: TextureLevelStore) {
@@ -87,10 +72,9 @@ function flightOf(store: TextureLevelStore) {
 }
 
 /** The launches of one reader's level reads over the store's `flight`: `launch` runs `land`, a read
- *  that holds what it brings, under `id`, `bytes` once landed, asked by the pass `ask`; a failure
- *  told `failed` about `address` when it is its key's first in a row — a read let go (`ABANDONED`,
- *  its own or the one whose file's head it shared) is none. The failures and the count of reads
- *  landed are the reader's. */
+ *  that holds what it brings, under `id`, `bytes` once landed; a failure told `failed` about
+ *  `address` when it is its key's first in a row. The failures and the count of reads landed are
+ *  the reader's. */
 function createLaunches(flight: Flight, retries: TextureLevelReader['retries']) {
   const failures = createReadFailures({ retries }),
     counts = { fetched: 0 }
@@ -99,18 +83,15 @@ function createLaunches(flight: Flight, retries: TextureLevelReader['retries']) 
     address: TextureLevelAddress,
     bytes: number,
     failed: LevelFailed,
-    ask: LevelAsk | undefined,
-    land: (held: AbortSignal) => Promise<void>,
+    land: () => Promise<void>,
   ) => {
     flight.reading += bytes
-    const held = new AbortController()
-    const landing = land(held.signal)
+    const landing = land()
       .then(() => {
         failures.passed(id)
         counts.fetched++
       })
       .catch((error: unknown) => {
-        if (error === ABANDONED) return
         const { first, again } = failures.record(id, error)
         if (first || !again) failed(address, error)
       })
@@ -118,7 +99,7 @@ function createLaunches(flight: Flight, retries: TextureLevelReader['retries']) 
         flight.pending.delete(id)
         flight.reading -= bytes
       })
-    flight.pending.set(id, { landing, held, frame: ask?.frame ?? Infinity, by: ask?.by })
+    flight.pending.set(id, landing)
   }
   return { launch, failures, counts }
 }
@@ -151,15 +132,15 @@ function createTileIds(levelIdOf: ReturnType<typeof createLevelIds>) {
 /** What a reader's tile reads work over: its read, its store and the store's flight, its launches
  *  and its level keys. */
 type TileReads = {
-  read: HeldRead
+  read: TextureLevelReader
   store: TextureLevelStore
   flight: Flight
   launches: ReturnType<typeof createLaunches>
   tileIdOf: ReturnType<typeof createTileIds>
 }
 
-/** `read` of tile `tx`, `ty` asked by the pass `ask`: its record alone, held under `id` once its
- *  length is the `bytes` its record implies; a read in flight, marked asked by that pass. */
+/** `read` of tile `tx`, `ty`: its record alone, held under `id` once its length is the `bytes`
+ *  its record implies. */
 function readTile(
   { read, store, flight, launches, tileIdOf }: TileReads,
   address: TextureLevelAddress,
@@ -168,18 +149,12 @@ function readTile(
   tx: number,
   ty: number,
   roomFor: () => boolean,
-  ask: LevelAsk | undefined,
 ): TextureLevel | 'waiting' | 'refused' {
   const id = tileIdOf(address, size, tx, ty)
   const held = store.level(id)
   if (held) return held
   if (!roomFor()) return 'refused'
-  const pending = flight.pending.get(id)
-  if (pending && ask) {
-    pending.frame = ask.frame
-    pending.by = ask.by
-  }
-  const busy = pending || launches.failures.blocked(id)
+  const busy = flight.pending.has(id) || launches.failures.blocked(id)
   if (busy || flight.pending.size >= MAX_LEVEL_READS) return 'waiting'
   // The record is reckoned where it is needed: a waiting tile asks every frame.
   const bytes = tileLevelBytes(tileRecord(...size, tx, ty, address.format).bytes, address),
@@ -188,8 +163,8 @@ function readTile(
   // The reads in flight hold their room: one that fits only once they have landed waits for
   // them, rather than landing to evict a level read for a tile not cut yet.
   if (flight.reading + bytes > room) return 'waiting'
-  launches.launch(id, address, bytes, failed, ask, async (letGo) => {
-    const level = await read({ ...address, size, tx, ty }, letGo)
+  launches.launch(id, address, bytes, failed, async () => {
+    const level = await read({ ...address, size, tx, ty })
     if (level.byteLength !== bytes) throw new LevelBytesError(size, level.byteLength)
     store.keepLevel(id, level)
   })
@@ -210,8 +185,7 @@ function createHeldLevels(read: TextureLevelReader) {
      * as blocks or decoded — marked read, the level `size` texels wide and high; otherwise
      * `waiting` while its read is asked — launched here when none is in flight or held back, its
      * failure told `failed` — and `refused` when `roomFor` says the caller has no place for it, or
-     * it cannot fit at all: nothing will come until room comes back, and nothing was read. `ask`,
-     * the pass that asks it: one its pass no longer asks is let go (`drop`).
+     * it cannot fit at all: nothing will come until room comes back, and nothing was read.
      */
     read(
       address: TextureLevelAddress,
@@ -220,15 +194,8 @@ function createHeldLevels(read: TextureLevelReader) {
       tx = 0,
       ty = 0,
       roomFor: () => boolean = always,
-      ask?: LevelAsk,
     ) {
-      return readTile(reads, address, size, failed, tx, ty, roomFor, ask)
-    },
-    /** End of the pass of feedback `frame` of the seat `by` (`Infinity`: the seat at rest or
-     *  leaving): every read in flight in its store that seat last asked before it is let go. */
-    drop(frame: number, by?: object) {
-      for (const pending of flight.pending.values())
-        if (pending.by === by && pending.frame < frame) pending.held.abort(ABANDONED)
+      return readTile(reads, address, size, failed, tx, ty, roomFor)
     },
     /** Reads in flight in its store, every reader's. */
     get inFlight() {
@@ -242,10 +209,7 @@ function createHeldLevels(read: TextureLevelReader) {
       return store.levelBytes
     },
     /** Held when every read in flight in its store has succeeded or failed. */
-    settled: () =>
-      Promise.all(Array.from(flight.pending.values(), ({ landing }) => landing)).then(
-        () => undefined,
-      ),
+    settled: () => Promise.all(flight.pending.values()).then(() => undefined),
   }
 }
 

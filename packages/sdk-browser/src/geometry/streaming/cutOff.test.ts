@@ -1,6 +1,6 @@
-// A page whose address is cut off — its server answers a probe of it that asks no CORS, its read
-// still fails by the network: CORS, a refusal — is refused at its first confirmed cut-off, as one
-// past its tries, by name, its object with it.
+// A page whose address is cut off — its server answers a probe of it, its read still fails by the
+// network: CORS, a refusal — is refused at its first confirmed cut-off, as one past its tries, by
+// name, its object with it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createPageStreamer } from './pageStreamer.ts'
@@ -10,8 +10,7 @@ import { drift, handClock } from './failures.fixture.ts'
 test('a page whose address is cut off is refused at once, by name: never waited for', async (t) => {
   const clock = handClock(t)
   t.mock.method(globalThis, 'fetch', async (_: string, init: RequestInit = {}) => {
-    // Its server answers the probe that asks no CORS; the one in cors fails as the reads do.
-    if (init.cache === 'no-store' && init.mode === 'no-cors') return new Response(null)
+    if (init.cache === 'no-store') return new Response(null) // its server answers a probe
     throw new TypeError('Failed to fetch')
   })
   const said: string[] = []

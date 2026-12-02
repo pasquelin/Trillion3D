@@ -365,13 +365,11 @@ stayed open 8 s, and a closed one nobody waits on opens again, once its wait end
 knew of its origin kept. `online` or the page shown again opens every gate. Offline, requests
 still go: a local server or a service worker may answer. A read whose six tries the network failed
 while its origin was reached meanwhile, the browser online, is judged alone: its address gets a
-probe of its own — answered as a read asks (CORS allowed), the link drops its requests; answered
-without CORS only, CORS or a refusal —, and failing it its origin's neutral address does
+probe of its own — answered, CORS or a refusal —, and failing it its origin's neutral address does
 — answered, a block (an ad blocker, a firewall on that path); failed too, the network is down and
 the read waits at its gate —; failing twice more by the network, a second apart, and judged so
 again — the browser still online, its probes still saying so —, it is cut off: `cannot read
-<url>: CORS or refused`, or `blocked or refused` (`details.cutOff`); the link's fault cuts nothing
-off: `cannot read <url>: the link drops its requests`, a cause that may pass. An http address on an https
+<url>: CORS or refused`, or `blocked or refused` (`details.cutOff`). An http address on an https
 page (mixed content), which the browser blocks, is refused at once, but on a local host
 (`localhost`, a `.localhost` name, `127.x.x.x`, `[::1]`). A page whose Content-Security-Policy
 `connect-src` leaves out the files' origin has its reads refused as the network would fail them:
@@ -389,9 +387,7 @@ for the network).
 The page streamer, the HTTP page source and the baked texture levels keep a page alive past that.
 A page the network fails waits at its gate, its part drawn meanwhile by what is resident. A
 server's refusal that may pass never gives a page up: it waits 30 s, then 60 s, at most 2 min,
-spread, and a `degraded` notice says it once. A page or a texture level whose server names a wait
-(`Retry-After`) is not asked again within its read: it gives its place in the queue back at once
-and waits here, and one nothing wants any more sends no request after the one in flight. A page whose address is cut off is refused at once,
+spread, and a `degraded` notice says it once. A page whose address is cut off is refused at once,
 its waiters — `world.awaitPages` among them — with `PAGE_STREAM_FAILED` in those words. A cause
 that would fail again (a 404, a 403, bytes not those announced) is asked again `streamingRetryCount`
 times (3 by default, negative: without end), at once, with no wait but the server's `Retry-After`;

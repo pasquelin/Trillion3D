@@ -9,23 +9,11 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
-import { heldLevelsOf, type LevelFailed } from './heldLevels.ts'
-import {
-  createTextureLevelReader,
-  type TextureLevelAddress,
-  type TextureLevelReader,
-  type TextureLevelRequest,
-} from './levelReader.ts'
+import { heldLevelsOf } from './heldLevels.ts'
+import type { TextureLevelAddress, TextureLevelReader, TextureLevelRequest } from './levelReader.ts'
 import { createPageCache } from '../../geometry/streaming/pageCache.ts'
 import { tileRecord } from './tileRecords.ts'
-import { tiledLevelFile } from './tileRecords.fixture.ts'
-import {
-  drift,
-  handClock,
-  heldThenRefused,
-  turns,
-} from '../../geometry/streaming/failures.fixture.ts'
-import { QUICK_TRIES } from '../../geometry/cluster/readBackoff.ts'
+import { handClock } from '../../geometry/streaming/failures.fixture.ts'
 
 const level: TextureLevelAddress = { sha256: 'e'.repeat(64), atlas: 0, level: 0, format: 'bc7' }
 /** A server's refusal with HTTP `status`. */
@@ -142,80 +130,4 @@ test("one tile's record landing leaves another failing record's wait running", a
     [0, 0, 22_500],
     'the failing record waits its own turn, the good one lands',
   )
-})
-
-/** The side of the level files served over HTTP, and their address in a cache. */
-const SIDE = 1024
-const TEXTURES = { url: '../../textures/v6/{sha}/{kind}-{level}.{format}', version: 6 }
-/** Level `n` of one texture, as blocks. */
-const levelAt = (n: number): TextureLevelAddress => ({ ...level, level: n })
-/** What a server that honours Range answers for `range` of `file`. */
-const ranged = (range: string | null, file: Uint8Array<ArrayBuffer>) => {
-  if (!range) return new Response(file)
-  const [from, to] = range.slice(6).split('-').map(Number)
-  return new Response(file.slice(from, to + 1), { status: 206 })
-}
-
-/** Held levels read by the engine's own reader over HTTP, each request answered by `answer`, the
- *  clock and its timers in the test's hands: each request sent, `level@ms`, and the failures told. */
-function overHttp(
-  t: TestContext,
-  answer: (level: number, range: string | null, file: Uint8Array<ArrayBuffer>) => Promise<Response>,
-) {
-  const clock = handClock(t)
-  const { file } = tiledLevelFile(SIDE, SIDE)
-  const sent: string[] = [],
-    failed: unknown[] = []
-  t.mock.method(globalThis, 'fetch', async (input: string, init?: RequestInit) => {
-    const at = Number(/-(\d+)\.bc7$/.exec(String(input))![1])
-    sent.push(`${at}@${clock.now}`)
-    return answer(at, new Headers(init?.headers).get('range'), file)
-  })
-  const base = 'https://host/cache/full/clusters.json'
-  const read = createTextureLevelReader({ textures: TEXTURES, key: 'k1' }, base, createPageCache())!
-  const levels = heldLevelsOf(read)
-  const told: LevelFailed = (_, error) => void failed.push(error)
-  return { levels, sent, failed, told, clock }
-}
-
-test('six level reads whose server names a wait give their slots back at once: another tile is read meanwhile, and they are asked again no sooner than their server said', async (t) => {
-  const busy = () => new Response('', { status: 503, headers: { 'retry-after': '10' } })
-  const { levels, sent, told, clock } = overHttp(t, async (at, range, file) =>
-    at === 0 ? busy() : ranged(range, file),
-  )
-  for (let tx = 0; tx < 6; tx++) levels.read(levelAt(0), [SIDE, SIDE], told, tx, 0)
-  await turns()
-  levels.read(levelAt(1), [SIDE, SIDE], told, 0, 0)
-  await turns()
-  // Level 0's six tiles share its file's head: one request, refused, their slots given back.
-  assert.deepEqual(sent, ['0@0', '1@0', '1@0'], 'the other tile read: its head, then its record')
-  await drift(t, clock, 25_000, 250, () => {
-    levels.read(levelAt(0), [SIDE, SIDE], told, 0, 0)
-    return false
-  })
-  // Math.random at 0: three quarters of 30 s, above the 10 s its server asked.
-  assert.deepEqual(
-    sent.filter((each) => each.startsWith('0@')),
-    ['0@0', '0@22500'],
-  )
-})
-
-test('a level read no pass asks any more sends no request after the one in flight, its slot given back and nothing told; one asked again goes on', async (t) => {
-  const seat = {}
-  const server = heldThenRefused()
-  const { levels, sent, failed, told, clock } = overHttp(t, server.answer)
-  // Tile 0 of level 0 and of level 1, asked by the pass of frame 1.
-  for (const at of [0, 1])
-    levels.read(levelAt(at), [SIDE, SIDE], told, 0, 0, undefined, { frame: 1, by: seat })
-  await turns()
-  assert.deepEqual(sent, ['0@0', '1@0'], 'both under way')
-  // The pass of frame 2 asks level 1's tile again, not level 0's: it ends, and lets level 0's go.
-  levels.read(levelAt(1), [SIDE, SIDE], told, 0, 0, undefined, { frame: 2, by: seat })
-  levels.drop(2, seat)
-  server.release()
-  await drift(t, clock, 30_000, 250)
-  const of = (at: number) => sent.filter((each) => each.startsWith(`${at}@`)).length
-  assert.deepEqual([of(0), of(1)], [1, QUICK_TRIES], 'the one let go asks nothing more')
-  assert.equal(failed.length, 1, 'the one asked again told its failure, the one let go nothing')
-  assert.equal(levels.inFlight, 0)
 })

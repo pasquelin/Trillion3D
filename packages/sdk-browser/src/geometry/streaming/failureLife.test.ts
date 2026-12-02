@@ -1,14 +1,15 @@
 // How long a failure is kept: while its wait runs, past its page; a key given up leaves with its
 // page; a failure is remembered, its tries counting on, till its key passes or its owner lets it go;
 // a cause that may pass never gives a key up, nor its object.
-import test, { type TestContext } from 'node:test'
+import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createPageStreamer } from './pageStreamer.ts'
 import { createPageCache } from './pageCache.ts'
 import { createReadFailures } from './failures.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { eventually } from './eventually.fixture.ts'
-import { handClock, heldThenRefused, refusing } from './failures.fixture.ts'
+import { handClock, refusing } from './failures.fixture.ts'
+import { QUICK_TRIES } from '../cluster/readBackoff.ts'
 
 test('a failure outlives its page while its wait runs, then leaves; one for good leaves with it', async (t) => {
   const { streamer, sent, until, clock, settle } = refusing(t, 404, ['a.bin'], {
@@ -39,51 +40,34 @@ test('a key given up leaves with its page: nothing asks it any more', async (t) 
   assert.equal(streamer.stats(), counted, 'one record refilled at each read, none made')
 })
 
-/** A streamer whose one page's request is held till `release`, then refused 503 with no wait
- *  named, the clock in the test's hands: the requests sent, and the clock run to 60 s once
- *  released, the reads settled at each step. */
-async function heldRequest(t: TestContext) {
+test('a page forgotten while its read transfers ends with it, failed or not: never asked again', async (t) => {
   const clock = handClock(t) // no wait between `checked`'s quick tries
-  const server = heldThenRefused()
-  const asked = { sent: 0 }
-  t.mock.method(globalThis, 'fetch', () => {
-    asked.sent++
-    return server.answer()
+  let release = () => {}
+  const gate = new Promise<void>((resolve) => (release = resolve))
+  let sent = 0
+  t.mock.method(globalThis, 'fetch', async () => {
+    sent++
+    await gate
+    return new Response('', { status: 503 })
   })
   const streamer = createPageStreamer([{ url: 'a.bin', bytes: 4, sha256: '' }], 'http://cache/', {
     cache: createPageCache(),
   })
   t.after(() => streamer.dispose())
-  const run = async () => {
-    server.release()
-    for (clock.now = 0; clock.now <= 60_000; clock.now += 250) {
-      t.mock.timers.tick(250)
-      // Its quick waits of 0 run out as its reads settle.
-      await eventually(() => (t.mock.timers.tick(0), streamer.stats().loading === 0))
-    }
-  }
-  return { streamer, asked, run }
-}
-
-test('a page forgotten while its read transfers ends with it, failed or not: never asked again', async (t) => {
-  const { streamer, asked, run } = await heldRequest(t)
   void streamer.request(['a.bin'], { signal: streamer.signal }).catch(() => {})
-  await eventually(() => asked.sent === 1) // under way
+  await eventually(() => sent === 1) // under way
   streamer.forget(['a.bin']) // its cell's page closed while the read is under way
-  await run()
-  // Let go: the request in flight is its last, its failure nothing waits on.
-  assert.deepEqual([asked.sent, streamer.loading('a.bin'), streamer.stats().failed], [1, false, 0])
-})
-
-test('a transfer whose last asker lets go sends no request after the one in flight', async (t) => {
-  const { streamer, asked, run } = await heldRequest(t)
-  const leaving = new AbortController()
-  const read = streamer.readBytes('a.bin', leaving.signal)
-  await eventually(() => asked.sent === 1) // under way
-  leaving.abort()
-  await assert.rejects(read, { name: 'AbortError' })
-  await run()
-  assert.deepEqual([asked.sent, streamer.loading('a.bin'), streamer.stats().failed], [1, false, 0])
+  release()
+  for (clock.now = 0; clock.now <= 60_000; clock.now += 250) {
+    t.mock.timers.tick(250)
+    // Its quick waits of 0 run out as its reads settle.
+    await eventually(() => (t.mock.timers.tick(0), streamer.stats().loading === 0))
+  }
+  // Its quick tries are its read's own; the failure that ends them, nothing waits on.
+  assert.deepEqual(
+    [sent, streamer.loading('a.bin'), streamer.stats().failed],
+    [QUICK_TRIES, false, 0],
+  )
 })
 
 test('a failure is remembered, its tries counting on, till its key passes or its owner lets it go', (t) => {

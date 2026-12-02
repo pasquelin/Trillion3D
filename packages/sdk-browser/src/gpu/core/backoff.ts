@@ -15,8 +15,8 @@ export const MAX_RETRY_MS = RETRY_MS * 64
 export const JITTER = 0.25
 
 /** The `run`-th wait (one for the first) of a backoff from `base` ms, doubled at each one, capped at `cap`, spread by `JITTER` with `random`
- *  (a number in 0 .. 1, `Math.random`) — the spread never takes it past the cap: the one formula of every backoff of the engine, a read's
- *  longer waits (`../../geometry/cluster/readBackoff.ts`) among them. */
+ *  (a number in 0 .. 1, `Math.random`) — the spread never takes it past the cap: the one formula of every spread backoff of the engine, a
+ *  read's longer waits (`../../geometry/cluster/readBackoff.ts`) among them. */
 export const ladder = (base: number, cap: number, run: number, random = Math.random()) =>
   Math.min(Math.min(base * 2 ** (run - 1), cap) * (1 + JITTER * (2 * random - 1)), cap)
 

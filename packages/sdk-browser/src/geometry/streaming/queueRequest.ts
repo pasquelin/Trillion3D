@@ -1,6 +1,5 @@
 import type { Job, StreamContext } from './types.ts'
 import { createJob } from './queueJob.ts'
-import type { createQueueEnds } from './queueEnds.ts'
 
 /** The page when the cache holds it (a hit, touched), nothing when it does not (a miss, counted). */
 export function answerFromCache(context: StreamContext, url: string) {
@@ -55,17 +54,15 @@ export function jobFor(context: StreamContext, url: string, priority: number): J
 /** `job`'s last asker left: queued, or waiting its turn after a failure, it is dropped. A page
  *  under way is paid for and lands, every page alike: a view that asks it again meanwhile — a
  *  camera turning back, a cell held again — joins its read rather than starting it anew, and the
- *  cache keeps it for a later ask unless its askers keep it (`StreamPage.kept`); its transfer, if
- *  none other wants it, sends no request after that one (`letGo`). */
+ *  cache keeps it for a later ask unless its askers keep it (`StreamPage.kept`). */
 export function dropQueued(
   context: StreamContext,
   url: string,
   job: Job,
-  { end, letGo }: Pick<ReturnType<typeof createQueueEnds>, 'end' | 'letGo'>,
+  end: (url: string, job: Job) => void,
 ) {
   const { jobs, queue, emit } = context
-  if (jobs.get(url) !== job) return
-  if (job.state === 'active') return letGo(job)
+  if (jobs.get(url) !== job || job.state === 'active') return
   end(url, job)
   emit?.('page-stream-abort', 'Pending request cancelled', () => ({ version: 1, url }))
   queue.remove(job)
