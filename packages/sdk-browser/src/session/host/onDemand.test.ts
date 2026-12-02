@@ -5,6 +5,7 @@ import { RETRY_AFTER_CAP_MS } from '../../geometry/cluster/retryCap.ts'
 import { stillClock } from '../../frame/slots/censusHold.fixture.ts'
 import { onDemand } from './onDemand.ts'
 import { link } from '../../geometry/cluster/connectivity.ts'
+import { handClock } from '../../geometry/streaming/failures.fixture.ts'
 
 test('a module on demand is imported once, on the first read, and read once it has arrived', async () => {
   let imports = 0
@@ -138,10 +139,7 @@ test('a refused round’s pause ends on the engine’s clock: a timer that fires
 })
 
 test('an import waits while the gate of its chunks’ origin is closed, never its probe: the gate’s own opens it', async (t) => {
-  const clock = { now: 0 }
-  t.mock.method(performance, 'now', () => clock.now)
-  t.mock.method(Math, 'random', () => 0)
-  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const clock = handClock(t)
   const probes = t.mock.method(globalThis, 'fetch', async () => new Response(null))
   const origin = new URL(import.meta.url).origin // the chunks lie beside the loader
   // Three addresses failed at once, a burst: closed 375 ms.

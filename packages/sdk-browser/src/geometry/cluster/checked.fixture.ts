@@ -1,5 +1,5 @@
-// A server, a clock and a platform in a test's hands, for the read policy's tests (`checked.test.ts`,
-// `connectivity.test.ts`, `resume.test.ts`).
+// A server, a clock, a platform and bodies cut on their way in a test's hands, for the read
+// policy's tests (`checked.test.ts`, `connectivity.test.ts`, `resume.test.ts`, `outage.test.ts`).
 import type { TestContext } from 'node:test'
 
 /** An answer: a status, the network's failure, or a whole answer made from the request. */
@@ -72,6 +72,33 @@ export function outcome<T>(promise: Promise<T>) {
 export const bytesOf = async (read: Promise<Response>) => [
   ...new Uint8Array(await (await read).arrayBuffer()),
 ]
+
+/** The version every answer of a test's file names. */
+export const ETAG = '"v1"'
+
+/** An answer of `bytes` with `headers`, its body cut on its way once they are given. */
+export const cut =
+  (bytes: number[], headers: Record<string, string> = { etag: ETAG }, status = 200): Answer =>
+  () => {
+    let given = false
+    const body = new ReadableStream({
+      pull(stream) {
+        if (given || !bytes.length) return stream.error(new TypeError('network error'))
+        given = true
+        stream.enqueue(new Uint8Array(bytes))
+      },
+    })
+    return new Response(body, { status, headers })
+  }
+
+/** A 206 of `bytes` from byte `from` of a file of `size`, with `headers`. */
+export const part =
+  (bytes: number[], from: number, size: number, headers: Record<string, string> = { etag: ETAG }) =>
+  () =>
+    new Response(new Uint8Array(bytes), {
+      status: 206,
+      headers: { ...headers, 'content-range': `bytes ${from}-${from + bytes.length - 1}/${size}` },
+    })
 
 /** The platform as a page's: offline while `online` is false, its `online` event dispatched by
  *  `back`; restored as the test ends. */

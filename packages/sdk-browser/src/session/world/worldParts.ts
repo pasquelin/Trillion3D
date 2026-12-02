@@ -522,10 +522,12 @@ function builtParts(
   const frames = createWorldFrames(diagnostic.why, options.fixedTimeStep)
   const pools = worldPools(options)
   const state = startingState()
-  const drawn = { runtime: lateRuntime, modules: () => modules, loading: () => loading }
-  const { device, benchmark } = worldDrawing(options, headless, state, drawn)
+  const late = {
+    ...{ runtime: lateRuntime, modules: () => modules },
+    ...{ loading: () => loading, switches: () => switches },
+  }
+  const { device, benchmark } = worldDrawing(options, headless, state, late)
   taken.push(device)
-  const late = { runtime: lateRuntime, switches: () => switches }
   const loading = loadingOf({ canvas, frames, device }, late, options, headless)
   taken.push({ dispose: () => loading.close() }) // its indicator, frames' hook, device's hearing
   const loader = worldLoaderOf({ device, options, pools, loading }, lateRuntime, () => switches)

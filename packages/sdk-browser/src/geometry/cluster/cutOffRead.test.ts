@@ -7,7 +7,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { checked, transientError } from './checked.ts'
 import { link } from './connectivity.ts'
-import { bytesOf, outcome, platform, server } from './checked.fixture.ts'
+import { bytesOf, cut, outcome, part, platform, server } from './checked.fixture.ts'
 
 test('a read whose server answers a probe of its address but whose requests fail is refused by name', async (t) => {
   const { sent, run, reachable } = server(t, ['network'], 0)
@@ -108,24 +108,7 @@ test('a read let go while its probes are out leaves its origin’s gate open', a
 })
 
 test('a body’s first byte is progress: failures before its answer never pile on a cut of it', async (t) => {
-  let given = false
-  const cutAfterOne = () =>
-    new Response(
-      new ReadableStream({
-        pull(body) {
-          if (given) return body.error(new TypeError('network error'))
-          given = true
-          body.enqueue(new Uint8Array([1]))
-        },
-      }),
-      { headers: { etag: '"v1"' } },
-    )
-  const rest = () =>
-    new Response(new Uint8Array([2]), {
-      status: 206,
-      headers: { etag: '"v1"', 'content-range': 'bytes 1-1/2' },
-    })
-  const { probes, run } = server(t, [503, 503, 503, 503, 503, cutAfterOne, rest], 0)
+  const { probes, run } = server(t, [503, 503, 503, 503, 503, cut([1]), part([2], 1, 2)], 0)
   const bytes = outcome(bytesOf(checked('http://first/a.bin')))
   await run(5_000, () => bytes.done)
   assert.deepEqual([bytes.value, probes], [[1, 2], []], 'taken up at once, no gate closed')

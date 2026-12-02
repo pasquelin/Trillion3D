@@ -91,12 +91,16 @@ export function dagStagesAhead(device: GPUDevice, clipPlane: boolean) {
   void validationScope(device, () => {
     const recipe = dagCutRecipe(device, clipPlane, false)
     const occlusion = cutOcclusionLayout(device)
-    const made: AheadCut = { clipPlane, recipe, occlusion, stages: Promise.resolve(undefined) }
     const told = { note: (note: string) => made.steps?.note(note) }
     const { layout, module, armLayout } = recipe
-    made.stages = createDagStages(device, layout, occlusion, module, armLayout, told).catch(
-      () => undefined,
-    )
+    const made: AheadCut = {
+      clipPlane,
+      recipe,
+      occlusion,
+      stages: createDagStages(device, layout, occlusion, module, armLayout, told).catch(
+        () => undefined,
+      ),
+    }
     keepAheadCut(device, (cut = made))
   }).then(({ error }) => error && drop(), drop)
 }

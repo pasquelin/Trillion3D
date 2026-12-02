@@ -3,6 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { eventually } from '../geometry/streaming/eventually.fixture.ts'
+import { handClock } from '../geometry/streaming/failures.fixture.ts'
 import type { PageQueue, StreamPage } from '../geometry/streaming/types.ts'
 import { openExplorerPageSources, openingKeeps, sceneThrough } from './pageSources.ts'
 import { streamFailed } from '../scene/drive/streaming.ts'
@@ -49,10 +50,7 @@ test("a scene read catalogues its partitions' pages and binds its world roots", 
 })
 
 test('a page read that keeps failing by a cause that may pass reaches the host once, at its first failure, never given up nor once a try', async (t) => {
-  const clock = { now: 0 }
-  t.mock.method(performance, 'now', () => clock.now)
-  t.mock.method(Math, 'random', () => 0) // no wait between the loader's quick tries
-  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const clock = handClock(t) // no wait between the loader's quick tries
   t.mock.method(globalThis, 'fetch', async () => new Response('', { status: 503 }))
   const page = { url: 'a.bin', id: 0, bytes: 4, sha256: '' }
   const metadata = { primitives: [{ pages: [page] }] } as unknown as ClusterManifest

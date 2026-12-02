@@ -19,8 +19,8 @@
  * again by the next frame that wants its tile, with no wait unless its server asked one
  * (`Retry-After`), `streamingRetryCount` times (a negative count: without end); after the last it
  * is given up, and the record is not asked again. Its tile stays served by its coarse level
- * meanwhile (`geometry/streaming/failures.ts`, the one policy of the page streamer's reads too). The failures live with the reader, one per record asked at most, till the
- * record is read.
+ * meanwhile (`geometry/streaming/failures.ts`, the one policy of the page streamer's reads too).
+ * The failures live with the reader, one per record asked at most, till the record is read.
  *
  * The reads in flight and the room they hold are the store's, every reader's (`flightOf`): a
  * session drawing the textures of several caches reads them all through its one page cache, within

@@ -6,11 +6,10 @@
  * splice two files; a refusal on the way keeps its status.
  */
 import type { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
-import type { watchActivity } from './activityWatch.ts'
+import { letGo, type RequestWatch } from './activityWatch.ts'
 
-type Watch = ReturnType<typeof watchActivity>
 /** An answer and the watch on it. */
-type Answered = { response: Response; watch: Watch }
+export type Answered = { response: Response; watch: RequestWatch }
 
 /** What a body asks of its read to be taken up: what its requests carry, whether its server is the
  *  page's own (a cross-origin `If-Range` would ask a preflight), its cut counted and waited out
@@ -102,13 +101,15 @@ async function takenUp(
   if (stop.aborted) return undefined
   const rest = resumeOf(first, given, resumer)
   const again = await resumer.again(rest.headers, stop)
-  const wrong = again.response.ok ? rest.wrong(again.response) : 'refused'
-  if (stop.aborted || wrong) {
-    void again.response.body?.cancel().catch(() => {})
+  const refused = !again.response.ok
+  const wrong = refused ? undefined : rest.wrong(again.response)
+  if (stop.aborted || refused || wrong) {
+    letGo(again.response)
     again.watch.end()
   }
   if (stop.aborted) return undefined
-  if (wrong) throw resumer.refuse(wrong === 'refused' ? again.response : undefined, wrong)
+  if (refused) throw resumer.refuse(again.response)
+  if (wrong) throw resumer.refuse(undefined, wrong)
   return again.watch.body(again.response).body?.getReader()
 }
 
@@ -119,7 +120,7 @@ async function takenUp(
  * byte, it is whole. Its caller's abort fails it with its reason; its cancel lets the read go,
  * its waits and its request too, asking nothing more.
  */
-export function resumable(first: Response, watch: Watch, resumer: Resumer) {
+export function resumable(first: Response, watch: RequestWatch, resumer: Resumer) {
   const watched = watch.body(first)
   // No body, or no headers to take it up by (a stand-in's answer): given as it is, never resumed.
   if (!watched.body || !(first.headers instanceof Headers)) return watched
@@ -142,7 +143,7 @@ export function resumable(first: Response, watch: Watch, resumer: Resumer) {
   const next = async (): Promise<Uint8Array | undefined> => {
     while (!stop.signal.aborted)
       try {
-        const { done, value } = await reader!.read()
+        const { done, value } = await reader.read()
         if (stop.signal.aborted || (done && given >= announced)) return undefined
         if (done) throw new TypeError(`the body ended at byte ${given} of ${announced}`)
         given += value.byteLength
@@ -166,7 +167,7 @@ export function resumable(first: Response, watch: Watch, resumer: Resumer) {
     cancel(reason) {
       stop.abort(reason)
       // A body already cut has nothing to let go: its failure is the read's no more.
-      return reader?.cancel(reason).catch(() => {})
+      return reader.cancel(reason).catch(() => {})
     },
   })
   return new Response(body, { status, statusText, headers })
