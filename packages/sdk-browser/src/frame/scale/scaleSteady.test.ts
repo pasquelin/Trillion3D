@@ -242,9 +242,12 @@ for (const [hz, refresh] of [
 // Before the cure: at 120 Hz the load between two cadences with 75 % fixed hunts 1.00 <-> 0.87, the step
 // tried and undone every 34 s once its waits reach 32 s.
 test('a steady load with 3 % noise on the GPU time: no change larger than 3 % once settled', () => {
-  const loads = seeded(
-    [HZ120, HZ60].flatMap((refresh) => [...grid(refresh, 0.03, 2), ...grid(refresh, 0.03, 0)]),
-  )
+  const loads = seeded([
+    ...[HZ120, HZ60].flatMap((refresh) => [...grid(refresh, 0.03, 2), ...grid(refresh, 0.03, 0)]),
+    // A fixed part of 85 % held at 60 a second: about 1.2 ms left the pixels, which the noise of the
+    // model's own estimates would swing by 3 to 5 % of the scale (#1611, the second review).
+    { fixed: 14.88, perPixel: 2.63, refresh: HZ120, noise: 0.03 },
+  ])
   assert.deepEqual(
     breaking(loads, (run) => !hunts(run)),
     [],
