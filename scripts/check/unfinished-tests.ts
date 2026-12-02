@@ -5,10 +5,16 @@
  * holds this list true (`test-unfinished.ts`): a test named here that passes, or that its file
  * runs no more, fails it. A behaviour finished takes its tests off the list in the commit that
  * finishes it, and they are the suite's again. Nothing is added here but on the boss's word — his
- * of 2026-11-30 for the ragdoll's behaviours of #520, these —: a test that goes red is fixed, never
- * listed. A file run by itself (`node --test <file>`) runs every test of it, these among them.
+ * of 2026-11-30 for the ragdoll's behaviours of #520, of 2026-12-02 for the render scale's 85 % load
+ * of #1611 —: a test that goes red is fixed, never listed. A file run by itself
+ * (`node --test <file>`) runs every test of it, these among them.
  */
 export const UNFINISHED_TESTS: Readonly<Record<string, readonly string[]>> = {
+  // The render scale on a fixed part of 85 % of the budget still moves a few times a minute, up to
+  // 13 drops over 3 % in five minutes; develop does worse, up to 50. Its cure is a later issue.
+  'packages/sdk-browser/src/frame/scale/scaleSteady.test.ts': [
+    'a fixed part of 85 % of the budget with 3 % noise on the GPU time: no change larger than 3 % once settled',
+  ],
   'packages/sdk-browser/src/physics/ragdoll/ragdollBehaviourActs.test.ts': [
     'rollDownStairs: its hand comes near its head, 0.1 more than with other params',
   ],
