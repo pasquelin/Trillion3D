@@ -142,7 +142,7 @@ export type CostModel = ReturnType<typeof createCostModel>
  * Its cost, a GPU time read back: `O(H)`, `H` the history's size (`dynamicResolutionHistorySize`,
  * 16) — a budget's browse, at most two passes over at most `H` frames (`weigh`, then `suggest`
  * where no fixed part is known; `learnCost` reads the browse's sums) — plus a constant for its cost
- * model (nine multiply-adds into its sums, `learnFrame`; a least squares line, its intercept's
+ * model (a dozen multiply-adds into its sums, `learnFrame`; a least squares line, its intercept's
  * error and two tests of the times against it read off them, `learnCost`; the start-up hold's
  * counters, `learning`) and for the aim (`scaleAim.ts`: a few products of the model's fields a
  * GPU time, a step's two means at its judgement); nothing grows with the world.
@@ -330,8 +330,8 @@ function linearModel(m: Model, budgetMs: number, current: number, min: number) {
 
 /** The sums the render scale's cost model is learnt from, by their place: the weights, then each
  *  weighed — the squared fraction `x`, the time `y`, `x²`, `x · y` and
- *  `y²` —, and the squares of the differences of two times in a row at one scale with their count
- *  (`learnt`). */
+ *  `y²` —, the squared weights, alone and each weighed `x` and `x²` (the line's errors), and the
+ *  squares of the differences of two times in a row at one scale with their count (`learnt`). */
 const W = 0,
   X = 1,
   Y = 2,
@@ -339,11 +339,13 @@ const W = 0,
   XY = 4,
   YY = 5,
   WW = 6,
+  WWX = 7,
+  WWXX = 8,
   /** The sums a change of the load forgets: those before; the noise's after are kept. */
-  LOAD_SUMS = 7,
-  DD = 7,
-  DN = 8,
-  LEARNT_SUMS = 9
+  LOAD_SUMS = 9,
+  DD = 9,
+  DN = 10,
+  LEARNT_SUMS = 11
 /** The sums of the browse in hand (`sums`, `weigh`), by their place: the weights, then each weighed
  *  `y / x` and `1 / x`, the squares of the weights over `x`, each weighed `y`, and the squared
  *  weights. */
@@ -356,7 +358,7 @@ const SW = 0,
   BROWSE_SUMS = 6
 
 /** The render scale's GPU time `y` and `fraction`, just recorded at entry `at`, into the cost
- *  model's sums (`learnt`), the older ones weighing `LEARNT_DECAY` less: nine multiply-adds a GPU
+ *  model's sums (`learnt`), the older ones weighing `LEARNT_DECAY` less: a dozen multiply-adds a GPU
  *  time read. */
 function learnFrame(h: DynamicResolution, at: number, y: number, fraction: number) {
   const { learnt } = h,
@@ -365,6 +367,8 @@ function learnFrame(h: DynamicResolution, at: number, y: number, fraction: numbe
   for (let i = 0; i < LEARNT_SUMS; i++) learnt[i] *= LEARNT_DECAY
   // The squared weights decay as the square of the weights.
   learnt[WW] *= LEARNT_DECAY
+  learnt[WWX] *= LEARNT_DECAY
+  learnt[WWXX] *= LEARNT_DECAY
   // Two times in a row at one scale differ by their noise alone, whatever the load's level.
   if (h.size > 0 && h.fractions[last] === fraction) {
     const ms = h.gpuMs[last]
@@ -380,6 +384,8 @@ function learnFrame(h: DynamicResolution, at: number, y: number, fraction: numbe
   learnt[XX] += x * x
   learnt[XY] += x * y
   learnt[YY] += y * y
+  learnt[WWX] += x
+  learnt[WWXX] += x * x
 }
 
 /** The newest `size` entries of budget `b`, browsed from the newest, weighed into `h.weighed`: the
@@ -518,6 +524,14 @@ function modelled(h: DynamicResolution, target: number) {
  * sums' where the browse agrees with them, with none the browse's own; where its times fall under the fixed part, or its part per pixel
  * parts from the sums' by more than `SURE_CHANGE` times its standard error, the load changed — the
  * split forgotten (`forgetLoad`), the browse's own times the part per pixel, followed at once.
+ *
+ * The line's errors are its weighted least squares' own, `σ² (XᵀWX)⁻¹ XᵀW²X (XᵀWX)⁻¹`: at `x₀`
+ * (the fixed part at 0, the part per pixel where the browse's frames are), with `x̄` the weighed
+ * mean, `v` the weighed spread and `k = (x₀ − x̄) / v`, a variance of
+ * `σ² (Σw² + 2k Σw²(x − x̄) + k² Σw²(x − x̄)²) / (Σw)²` — for weights all alike, the textbook
+ * `σ² (1 + (x₀ − x̄)² / v) / n`. The weights decay, so a move's frames, the newest, weigh the most:
+ * read as alike, they would be counted as many as the sums' frames, and a split from a handful of
+ * them, vaguer than the one held, would pass for its contradiction (#1611).
  * Fields written, none returned: a call boxes no number.
  */
 function learnCost(h: DynamicResolution) {
@@ -533,7 +547,11 @@ function learnCost(h: DynamicResolution) {
     // that no change of the load passes for one of the scale —, and the frames the weights are worth,
     // `(Σw)² / Σw²`: about 511 for weights that decay by `LEARNT_DECAY`, twice `LEARNT_FRAMES`.
     residual = Math.max(0, learnt[YY] / total - y * y - slope * along),
-    frames = (total * total) / learnt[WW]
+    frames = (total * total) / learnt[WW],
+    // The squared weights' sums about the mean `x`, `Σw²(x − x̄)` and `Σw²(x − x̄)²`: the line's
+    // errors weigh each frame's noise by its own weight, the newest — a move's — the most.
+    tilt = learnt[WWX] - x * learnt[WW],
+    bend = learnt[WWXX] - 2 * x * learnt[WWX] + x * x * learnt[WW]
   // The noise of a time alone: half the mean square of two in a row at one scale (the spread about
   // the line before any), which a change of the load's level does not widen.
   h.noise = Math.max(learnt[DN] > 0 ? learnt[DD] / (2 * learnt[DN]) : residual, TIMER_MS * TIMER_MS)
@@ -558,8 +576,11 @@ function learnCost(h: DynamicResolution) {
     // part by more than their errors — the held one contradicted —, never frozen; a vaguer measure
     // the held one agrees with leaves it.
     const fixed = intercept > ROUNDING * y ? intercept : 0,
+      lean = -x / spread,
       error = Math.sqrt(
-        (Math.max(residual, TIMER_MS * TIMER_MS) * (1 + (x * x) / spread)) / frames,
+        (Math.max(residual, TIMER_MS * TIMER_MS) *
+          Math.max(0, learnt[WW] + 2 * lean * tilt + lean * lean * bend)) /
+          (total * total),
       ),
       held = cost.fixedErrorMs
     if (
@@ -610,9 +631,11 @@ function learnCost(h: DynamicResolution) {
   // Its standard error where the browse's frames are, `xs` their squared fraction: the line's at
   // that scale, or the sums' pooled mean, and the fixed part's, both over `xs`.
   const xs = browsed / sums[SIX],
-    reach = spans ? 1 + ((xs - x) * (xs - x)) / spread : 1
-  cost.pixelErrorMs =
-    Math.sqrt((h.noise * reach) / frames + cost.fixedErrorMs * cost.fixedErrorMs) / xs
+    toward = (xs - x) / spread,
+    reach = spans
+      ? Math.max(0, learnt[WW] + 2 * toward * tilt + toward * toward * bend) / (total * total)
+      : 1 / frames
+  cost.pixelErrorMs = Math.sqrt(h.noise * reach + cost.fixedErrorMs * cost.fixedErrorMs) / xs
 }
 
 /** The cost model's split and sums of a load that changed forgotten, the noise's kept: another

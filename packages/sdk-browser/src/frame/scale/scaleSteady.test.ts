@@ -48,6 +48,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
+import { DYNAMIC_RESOLUTION_RULES } from '../../../../sdk-core/src/contracts/dynamicResolutionOptions.ts'
+import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
+import { createDynamicResolution, recordFrame, refreshFraction } from './dynamicResolution.ts'
 import { HZ120, HZ60, refreshControl, simulate, steadyLoad } from './scaleFit.fixture.ts'
 import type { RenderScale } from './renderScaleOption.ts'
 import type { ScaleControl } from './scaleControl.ts'
@@ -252,6 +255,50 @@ test('a steady load with 3 % noise on the GPU time: no change larger than 3 % on
     breaking(loads, (run) => !hunts(run)),
     [],
   )
+})
+
+// Before the cure: the fixed part's error read every frame as weighing alike, while a move's frames,
+// the newest, weigh the most — about √2 too small just after it. A split told from a handful of
+// them, vaguer than the one held, passed for its contradiction in 1.2 % of the moves (2 of these
+// 240; seed 3 of the 85 % load above, at 167 s: 14.95 ± 0.06 replaced by 14.09 ± 0.50, the cadence
+// eaten, the scale lifted to its most, then a panic down to 0.61).
+test('a settled split, on a move out of its band: no vaguer split replaces it', () => {
+  // The 85 % load of the noise law, its model's own steps: the split learnt from full scale and
+  // 0.70, settled 3000 frames at 0.70, then the scale moved between 0.70 and 0.648 — the move seed 3
+  // made —, each move followed by 3000 frames.
+  const replaced: string[] = []
+  for (const seed of SEEDS) {
+    const h = createDynamicResolution(),
+      gpu = steadyLoad(14.88, 2.63, 0.03, seed),
+      f = {
+        ...{ s: 1, bounds: { min: 0.5, max: 1 }, floor: 0, edge: 1, edgeMin: 0.3 },
+        ...{ edgeBudgetMs: 0, pagedShadow: 1, pagedShadowBudgetMs: 0, cpuMs: 0 },
+        rules: resolveSettings(DYNAMIC_RESOLUTION_RULES, {}),
+      },
+      draw = (s: number, frames: number) => {
+        for (let i = 0; i < frames; i++) {
+          recordFrame(h, f, gpu(s), s)
+          refreshFraction(h, f)
+        }
+      }
+    Object.assign(h, { budgetMs: 2 * HZ120, ignore: 0 })
+    draw(1, 256)
+    draw(0.7, 3000)
+    for (let move = 0; move < 20; move++) {
+      const { fixedMs, fixedErrorMs } = h.cost
+      for (let i = 0; i < 3000; i++) {
+        draw(move % 2 ? 0.7 : 0.648, 1)
+        if (h.cost.fixedErrorMs > fixedErrorMs) {
+          const { fixedMs: to, fixedErrorMs: error } = h.cost
+          replaced.push(
+            `seed ${seed}, move ${move}: ${fixedMs.toFixed(3)} ± ${fixedErrorMs.toFixed(3)} replaced by ${to.toFixed(3)} ± ${error.toFixed(3)}, ${i + 1} frames in`,
+          )
+          break
+        }
+      }
+    }
+  }
+  assert.deepEqual(replaced, [])
 })
 
 // Before the cure: the at-the-floor branch held the aim at 30 a second, the pace's own 20 and 15
