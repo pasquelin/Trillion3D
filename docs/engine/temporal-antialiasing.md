@@ -664,15 +664,22 @@ grows with the ratio (`upscalePhases`: 73 phases at a third), so the resolve reb
 
 With no budget named (0, the default), the budget is the page's frame
 cap interval — the display's refresh unless the page caps its frames — or the aim's, the slower
-(`frame/scale/scaleAim.ts`): where the history's cost at the floor (each frame's time brought there
-by its area) passes the refresh's target, the fewest whole refreshes whose target holds it, never
-more than the slowest that shows 30 images a second (4 at 120 Hz, 2 at 60, 4 at 144, 5 at 165); a
-faster aim only where the floor's cost leaves a tenth of its target free. Each frame's time is
-brought to the floor by its scale's ratio to the power the history's times go as (the slope of
-their logarithms on those of their scales, within 0 and 2, learnt where the scales spread 5 % and
-kept where they do not; 2, the area, at first): an image's shadows, fields and geometry fall with
-none of its area. The loop begins its frames that many refreshes apart and the pace slots their
-images; the scale rises to the most the aim holds.
+(`frame/scale/scaleAim.ts`). Where the scale sits at its floor and the pace's frames still ask more
+refreshes, the aim is the pace's cadence, never slower than the one that shows 30 images a second
+(4 at 120 Hz, 2 at 60, 4 at 144, 5 at 165). Where the cost model says a fixed part leaves no scale
+meeting the aim's target and the floor's frame is shown slower (its cost and the pace's 1 ms
+margin), the aim is the cadence it is shown at, at once, and the scale fills it: it does not sink
+to its floor for a cadence it cannot buy. Faster, the aim follows the pace's own cadence where the
+model says the scale a quarter of its pixels under its most meets that cadence's target — never the
+cadence a failed step leaves the pace at —, or takes a step: the pace held a whole window at the
+scale's most, the model says that quarter step's frame meets the next faster cadence's target and
+the pace's costs, that share of their part per pixel less, fit it with the law's margin; the scale
+then goes no lower than the step. A window on, the step is judged on the mean GPU time of the
+window's second half against the faster budget: held, its floor lifted, or the aim back. A step
+that failed is not tried again while the load holds — the model learnt its cost from it and refuses
+it; a change of the cost, which moves the model, opens it again; no timer does. The loop begins its
+frames that many refreshes apart and the pace slots their images; the scale rises to the most the
+aim holds.
 
 The scale never follows the camera: a view whose camera stands is drawn at the scale the controller
 holds, as one that moves (`scaleOfImage`, `frame/backend/state/renderScale.ts`). A switch at the stop

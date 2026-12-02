@@ -17,15 +17,16 @@ import { createScaleAim, forgetAim } from './scaleAim.ts'
  * time of the engine's last image; `at` the refresh the history was learnt on; the images drawn
  * and the one the last GPU time came at; the display frames the loop held to measure the refresh
  * on, and whether the last one was; whether the GPU timer answers; `aim` the cadence an automatic
- * scale's budget is for (`scaleAim.ts`) and `floor` the least a step toward a faster one draws at,
- * 0 for none.
+ * scale's budget is for (`scaleAim.ts`), read on the history's cost model (`dynamic.cost`), and
+ * `floor` the least a step toward a faster one draws at, 0 for none.
  */
 export function createScaleWindow(bounds: RenderScaleBounds) {
+  const dynamic = createDynamicResolution()
   return {
     bounds,
     s: 1,
     max: bounds.max,
-    dynamic: createDynamicResolution(),
+    dynamic,
     edge: 1,
     edgeBudgetMs: 0,
     edgeMin: DEFAULT_CUT_EDGE_SCALE_MIN_PERCENT / 100,
@@ -39,7 +40,7 @@ export function createScaleWindow(bounds: RenderScaleBounds) {
     held: 0,
     holding: false,
     timed: false,
-    aim: createScaleAim(),
+    aim: createScaleAim(dynamic.cost),
     floor: 0,
   }
 }

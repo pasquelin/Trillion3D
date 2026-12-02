@@ -4,8 +4,8 @@
 // played on the fixture's device (`scaleFit.fixture.ts`) for five minutes of display each, long
 // enough for a failed step's waits, 2 s doubling to 32 s (`scaleAim.ts` `judged`), to play out.
 //
-// What today's code does (the laws below that fail it are held in `UNFINISHED_TESTS`,
-// `scripts/check/unfinished-tests.ts`, until the cure; one line above each says what it shows):
+// What the code did before the cure (the laws below that failed it; one line above each says what it
+// showed):
 //
 //   load: GPU time at full    fixed   120 Hz                           60 Hz
 //   scale, R a refresh
@@ -204,7 +204,7 @@ for (const [hz, refresh] of [
   [120, HZ120],
   [60, HZ60],
 ] as const) {
-  // Today: at both refreshes the loads between two cadences with a fixed part take 7 and 9
+  // Before the cure: at both refreshes the loads between two cadences with a fixed part take 7 and 9
   // changes (each fit falls short); at 120 Hz the one with 75 % hunts 1.00 <-> 0.87 for good.
   test(`a fixed part of 0, 25, 50 and 75 % of the budget at ${hz} Hz: the scale settles within 6 changes, then no change in 60 s`, () => {
     const loads = [...grid(refresh, 0, 2), ...grid(refresh, 0, 0)]
@@ -212,7 +212,7 @@ for (const [hz, refresh] of [
   })
 }
 
-// Today: at 120 Hz the load between two cadences with 75 % fixed hunts 1.00 <-> 0.87, the step
+// Before the cure: at 120 Hz the load between two cadences with 75 % fixed hunts 1.00 <-> 0.87, the step
 // tried and undone every 34 s once its waits reach 32 s.
 test('a steady load with 3 % noise on the GPU time: no change larger than 3 % once settled', () => {
   const loads = [HZ120, HZ60].flatMap((refresh) => [
@@ -238,7 +238,7 @@ const OVER_BUDGET: Load[] = [
   { ...SEEN, noise: 0, cap: 60 },
 ].flatMap((load) => [load, { ...load, noise: 0.03 }])
 
-// Today: each sinks to the bounds' least (0.50, 0.43) before the pace slows, and the seen load
+// Before the cure: each sinks to the bounds' least (0.50, 0.43) before the pace slows, and the seen load
 // held at 60 images a second stays there, for frames that full scale shows as fast.
 test('a fixed part at or above the budget: the scale does not go lower for it', () => {
   const most = (load: Load) => (typeof load.bounds === 'object' ? (load.bounds.max ?? 1) : 1)
@@ -331,7 +331,7 @@ test('the case seen without noise swings no lower than the step’s floor: the n
   assert.ok(minOf(settledScales(run)) >= floor - 1e-9, told(still, run))
 })
 
-// Today: 267 s at 0.43, then 0.69 -> 0.43 -> 0.69 every 5 to 26 s, about 46 images a second.
+// Before the cure: 267 s at 0.43, then 0.69 -> 0.43 -> 0.69 every 5 to 26 s, about 46 images a second.
 test('the case seen, 15.5 ms fixed and 1 ms per pixel at full scale, 0.43 to 0.69 of the view, 120 Hz, 5 % noise: once settled the drawn size holds within one 2 % rung', () => {
   const run = played(SEEN),
     settled = settledScales(run)

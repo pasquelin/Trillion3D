@@ -13,7 +13,9 @@ import { capFloor, tooSoon } from './capRule.ts'
  *
  * The frame time budget an automatic scale fits to is the interval of the cadence it aims at
  * (`scale/scaleAim.ts`): the page cap's at first, the pace's where the scale at its least could not
- * hold it, a refresh fewer where a small step of the scale holds that.
+ * hold it, the one the floor's frame is shown at where the scale's cost model says a fixed part
+ * leaves no scale that meets it, a refresh fewer where the model says a small step of the scale
+ * holds that.
  *
  * State in an object's fields, stored in place: a frame boxes no number.
  */
