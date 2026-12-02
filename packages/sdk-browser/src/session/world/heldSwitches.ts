@@ -178,11 +178,13 @@ export function ambientCubemapAccessors(
   }
 }
 
-/** The switches the open session answers: the render scale, the frame cap and whether it draws. */
+/** The switches the open session answers: the render scale, the frame cap and whether it draws,
+ *  `drawn` told each time that changes. */
 export function sessionAccessors(
   held: Held,
   runtime: () => SwitchedRuntime,
   invalidate: () => void,
+  drawn: () => void,
 ) {
   return {
     /** The scale of the image the open session drew last, 1 before one opens. */
@@ -206,7 +208,7 @@ export function sessionAccessors(
       runtime().explorer?.setMaxFrameRate(rate)
     },
     /** Whether the world draws its frames (`world.drawing`), held as asked and written into the
-     *  open session in place: its next frame is drawn, or lived without its image. */
+     *  open session in place: its next frame is drawn, or lived without its image; `drawn` told. */
     get drawing() {
       return held.drawing
     },
@@ -214,6 +216,7 @@ export function sessionAccessors(
       if (on === held.drawing) return
       held.drawing = on
       runtime().explorer?.setDrawing(on)
+      drawn()
     },
   }
 }

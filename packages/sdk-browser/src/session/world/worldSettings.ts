@@ -78,7 +78,7 @@ function bucketSettings({ switches, live }: WorldParts) {
 }
 
 /** The world's loop: the most frames a second it draws, and whether it draws them. */
-function loopSettings({ switches, loading }: WorldParts) {
+function loopSettings({ switches }: WorldParts) {
   return {
     /** The most frames a second the world draws, even while its scene moves
      *  (`WorldOptions.maxFrameRate`), from the next frame; Infinity, the display's rate. */
@@ -106,7 +106,6 @@ function loopSettings({ switches, loading }: WorldParts) {
     },
     set drawing(on: boolean) {
       switches.drawing = on
-      loading.drawingChanged()
     },
   }
 }

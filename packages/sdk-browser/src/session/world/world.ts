@@ -25,8 +25,14 @@ export function createWorld(target: WorldTarget, options: WorldOptions = {}) {
 }
 
 /** `createWorld`'s world; a `headless` one draws and simulates nothing (`worldParts`): what
- *  `headless().createWorld` makes. */
-export function openWorld(target: WorldTarget, given: WorldOptions, headless?: HeadlessParts) {
+ *  `headless().createWorld` makes. One that `prepares` is a preparation's (`prepareEngine`): its
+ *  image shown to none, its sessions none a world opens (`worldDrawing`). */
+export function openWorld(
+  target: WorldTarget,
+  given: WorldOptions,
+  headless?: HeadlessParts,
+  prepares = false,
+) {
   // An option written under the name it had before it was renamed is read under its new one.
   const options = currentKeys(given)
   // Refused before its device is asked; what refuses it later gives it back (`worldParts`). No
@@ -35,7 +41,7 @@ export function openWorld(target: WorldTarget, given: WorldOptions, headless?: H
   if (options.controls === 'avatar') throw noAvatar()
   checkFixedTimeStep(options.fixedTimeStep)
   checkQualityOptions(options.quality)
-  const parts = worldParts(target, options, headless)
+  const parts = worldParts(target, options, headless, prepares)
   const { canvas, frames, diagnostic, runtime } = parts
   const world = joined(
     worldView(parts),

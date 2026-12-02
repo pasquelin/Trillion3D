@@ -34,8 +34,11 @@ const preparations = new WeakMap<object, EnginePreparation>()
 /**
  * Prepares the engine before any world: asks for the WebGPU device the worlds will draw on and
  * compiles on it every program a world of `options` draws its first image with, so a world created
- * after it opens without compiling them again — a first image waits only for its own content. The
- * device is kept until the first world takes it or the page is hidden. Call it at page start,
+ * after it opens without compiling them again — a first image waits only for its own content. Under
+ * `'auto'` it compiles at the levels such a world opens with — the hardware benchmark's result kept
+ * for the adapter, else the level drawn while it measures —, and runs no benchmark itself. The
+ * device is kept until the first world takes it or the page is hidden, and while the preparation
+ * runs, whatever world comes and goes meanwhile. Call it at page start,
  * while the person reads or picks a project; it never blocks, and a second call prepares nothing
  * more.
  * @param options - The options the world will be created with (`createWorld`): its quality and
@@ -51,7 +54,7 @@ export function prepareEngine(options: WorldOptions = {}): EnginePreparation {
   const kept = keepWorldDevice()
   if (!kept) return NOTHING
   const granted = kept.ready.then(() => kept.gpuDevice)
-  return preparationOn(kept.key, granted, options)
+  return preparationOn(kept.key, granted, options, kept.preparing)
 }
 
 /** A preparation asked on a hidden page: made once the page is shown, the device kept from then. */
@@ -66,11 +69,13 @@ function afterShown(options: WorldOptions): EnginePreparation {
   }
 }
 
-/** The preparation of `key`, made on the `device` it settles with where none was. */
+/** The preparation of `key`, made on the `device` it settles with where none was; a new one handed
+ *  to `holding`, which holds the device until it settles. */
 function preparationOn(
   key: object,
   device: GPUDevice | Promise<GPUDevice | undefined>,
   options: WorldOptions,
+  holding?: (settled: Promise<void>) => void,
 ) {
   const known = preparations.get(key)
   if (known) return known
@@ -88,6 +93,7 @@ function preparationOn(
       return state.loading
     },
   }
+  holding?.(ready)
   preparations.set(key, preparation)
   return preparation
 }
@@ -108,39 +114,52 @@ function preparedScene() {
  * The world's own opening, for a world of `options` on `device`, on a canvas of no page: its
  * session prepared and its first image drawn (`world.awaitPages`), every compile in flight landed
  * (`pipelinesSettled`) through the device's caches (`pipelineCache.ts`), then the world disposed —
- * its buffers and textures with it. The pipelines its session held are held for the first session
- * a world opens on the device (`holdKeptPipelines`, `holdUntilOpened`), then linger as any let go.
- * No second list of programs: what the world compiles is what any world of `options` compiles.
+ * its buffers and textures with it. The world is a preparation's (`openWorld`, `prepares`): its
+ * image shown to none, its `'auto'` measures nothing. The pipelines its session held are held for
+ * the first session a world opens on the device (`holdKeptPipelines`, `holdUntilOpened`), then
+ * linger as any let go; held by none where a world opened its session meanwhile, which holds what
+ * it binds. No second list of programs: what the world compiles is what any world of `options`
+ * compiles.
  */
 async function preparedOn(
   device: GPUDevice,
   options: WorldOptions,
   state: { loading: WorldLoading | null },
 ) {
+  const owner = {}
+  // A world's session opened before the preparation ends binds what it needs: nothing held for it.
+  let opened = false
+  holdUntilOpened(device, () => {
+    opened = true
+    lingerPipelines(owner)
+  })
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = PREPARED_SIDE
-  const world = openWorld(canvas, {
-    ...options,
-    device,
-    interactive: false,
-    controls: 'none',
-    physics: false,
-    loadingIndicator: false,
-    signal: undefined,
-  })
+  const world = openWorld(
+    canvas,
+    {
+      ...options,
+      device,
+      interactive: false,
+      controls: 'none',
+      physics: false,
+      loadingIndicator: false,
+      signal: undefined,
+    },
+    undefined,
+    true,
+  )
   const unheard = world.onLoading((loading) => void (state.loading = loading))
   const scene = preparedScene()
   for (const node of scene.nodes) world.scene.add(node)
   world.camera.position.set(0, 1.5, 4)
   world.camera.lookAt(0, 0.5, 0)
-  const owner = {}
   try {
     // A device lost or given back meanwhile (the page hidden) ends the preparation.
     const lost = device.lost.then(() => true)
     if (await Promise.race([world.awaitPages().then(() => false), lost])) return
     for (let left = pipelinesSettled(device); left; left = pipelinesSettled(device)) await left
-    holdKeptPipelines(device, owner)
-    holdUntilOpened(device, () => lingerPipelines(owner))
+    if (!opened) holdKeptPipelines(device, owner)
   } finally {
     unheard()
     world.dispose()

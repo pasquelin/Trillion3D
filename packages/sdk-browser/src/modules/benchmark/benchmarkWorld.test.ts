@@ -3,8 +3,9 @@
 // for the run its 'auto' would make; and its module's stop ends the run under way. A world
 // disposed ends its run with its own end, as before the module, never with the module's word. Under
 // 'auto' with nothing kept, the world never waits for the run: its first image is drawn at a level
-// safe anywhere while the run measures, and the run's answer is drawn once it lands. The family is
-// a stand-in, counted, whose run waits for the test to let it end.
+// safe anywhere while the run measures, and the run's answer is drawn once it lands. A
+// preparation's world (`prepareEngine`) draws at that level and measures nothing, its image shown
+// to none. The family is a stand-in, counted, whose run waits for the test to let it end.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { ABANDONED } from '../../../../sdk-core/src/runtime/abandoned.ts'
@@ -14,7 +15,14 @@ import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { families } from '../../session/host/families.ts'
-import { drawingWorld, framed } from '../../session/world/drawingWorld.fixture.ts'
+import { canvasOf } from '../../session/world/engineWorld.fixture.ts'
+import {
+  STEP_MS,
+  drawingWorld,
+  framed,
+  quietPage,
+} from '../../session/world/drawingWorld.fixture.ts'
+import { openWorld } from '../../session/world/world.ts'
 import { worldPartsOf } from '../../session/world/session.ts'
 import type { World } from '../../session/world/world.ts'
 import { KEPT } from './benchmark.fixture.ts'
@@ -117,4 +125,20 @@ test('auto: the measure’s answer, once it lands, draws its levels from the nex
   assert.equal(world.quality.get('textures'), 'max')
   assert.equal(world.quality.get('shadows'), 'fine')
   await framed(world, drawn) // the next image drawn, none held
+})
+
+test('a preparation’s world draws at auto’s measuring level and runs no benchmark, its image shown', async (t) => {
+  const { loads } = standIn(t)
+  const gpu = quietPage(t)
+  const options = { interactive: false, device: gpu.device, fixedTimeStep: STEP_MS }
+  const world = openWorld(canvasOf(gpu.device), options, undefined, true)
+  t.after(() => world.dispose())
+  const drawn = heard(world)
+  await world.awaitPages()
+  await framed(world, drawn)
+  await framed(world, drawn)
+  for (let turn = 0; turn < 50; turn++) await new Promise(setImmediate)
+  assert.equal(loads.mock.callCount(), 0, 'no run asked its code')
+  assert.deepEqual(levelsOf(world), new Set(['balanced']), 'the level auto opens a world with')
+  assert.equal(world.quality.hardware, null, 'nothing found')
 })
