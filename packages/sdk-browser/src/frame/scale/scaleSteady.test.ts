@@ -256,7 +256,7 @@ test('a steady load with 3 % noise on the GPU time: no change larger than 3 % on
 
 // Unfinished (`scripts/check/unfinished-tests.ts`): a fixed part of 85 % held at 60 a second
 // leaves about 1.2 ms to the pixels, which the noise of the model's own estimates swings by 3 to 5 %
-// of the scale — a few moves a minute, up to 13 drops over 3 % in five minutes, where develop makes up
+// of the scale — a few moves a minute, up to 9 drops over 3 % in five minutes, where develop makes up
 // to 50. Its cure is an issue of its own.
 test('a fixed part of 85 % of the budget with 3 % noise on the GPU time: no change larger than 3 % once settled', () => {
   assert.deepEqual(
