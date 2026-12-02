@@ -5,10 +5,13 @@
 // given up; a wait its server asked (Retry-After) is the floor of every wait. No timer serves a wait
 // of 0; the waits are one heap and one timer; a failure is said once: when its key is given up, or,
 // for a key that waits or is tried without end, at its first failure.
-import test from 'node:test'
+import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { drift, refusing, sha, turns } from './failures.fixture.ts'
+import { drift, handClock, refusing, sha, turns } from './failures.fixture.ts'
 import { QUICK_TRIES } from '../cluster/readBackoff.ts'
+import { createPageStreamer } from './pageStreamer.ts'
+import { createPageCache } from './pageCache.ts'
+import { eventually } from './eventually.fixture.ts'
 
 /** `count` requests sent at `at`. */
 const round = (at: number, count = QUICK_TRIES) => Array<number>(count).fill(at)
@@ -119,14 +122,56 @@ test('thirty thousand reads whose server asked a wait share one timer', async (t
   assert.equal(sent.length, 2 * urls.length, 'each asked again once its wait ended')
 })
 
-test('a Retry-After is the floor of every wait, the quick ones and the long', async (t) => {
-  const { streamer, sent, clock } = refusing(t, 429, ['a.bin'], { 'retry-after': '9' })
-  void streamer.request(['a.bin'], { signal: streamer.signal }).catch(() => {})
-  // A quick wait holds its transfer: the clock moves on whether or not the streamer is idle.
+/** A streamer of one transfer at a time over the pages `urls`, each answered by `answer`, the clock
+ *  and its timers in the test's hands: each request sent, `url@ms`. */
+async function oneTransfer(
+  t: TestContext,
+  urls: string[],
+  answer: (url: string) => Response | Promise<Response>,
+) {
+  const clock = handClock(t)
+  const sent: string[] = []
+  t.mock.method(globalThis, 'fetch', async (input: string) => {
+    const url = String(input).slice('http://cache/'.length)
+    sent.push(`${url}@${clock.now}`)
+    return answer(url)
+  })
+  const sha256 = await sha(PAGE)
+  const pages = urls.map((url) => ({ url, bytes: PAGE.byteLength, sha256 }))
+  const streamer = createPageStreamer(pages, 'http://cache/', {
+    cache: createPageCache(),
+    workerCount: 1,
+  })
+  t.after(() => streamer.dispose())
+  return { streamer, sent, clock }
+}
+const PAGE = new Uint8Array([7, 0, 0, 0])
+
+test('a page whose server names a wait gives its transfer back at once: the page queued behind is read meanwhile, and it is asked again by the long wait, never sooner than its server said', async (t) => {
+  const busy = () => new Response('', { status: 503, headers: { 'retry-after': '10' } })
+  const { streamer, sent, clock } = await oneTransfer(t, ['a.bin', 'b.bin'], (url) =>
+    url === 'a.bin' ? busy() : new Response(PAGE),
+  )
+  void streamer.request(['a.bin', 'b.bin'], { signal: streamer.signal }).catch(() => {})
   await turns()
-  await drift(t, clock, 70_000, 250)
-  const quick = [0, 9_000, 18_000, 27_000, 36_000, 45_000]
-  assert.deepEqual(sent, [...quick, 67_500], 'never sooner than the server said')
+  assert.deepEqual(sent, ['a.bin@0', 'b.bin@0'], 'one request, its transfer given back')
+  assert.equal(streamer.has('b.bin'), true)
+  await drift(t, clock, 25_000, 250)
+  // Math.random at 0: three quarters of 30 s, above the 10 s its server asked.
+  assert.deepEqual(sent, ['a.bin@0', 'b.bin@0', 'a.bin@22500'], 'never sooner than it said')
+})
+
+test('a blip of the network is asked again within the quick tries, in its transfer: the page queued behind waits its turn', async (t) => {
+  let blips = 1
+  const { streamer, sent } = await oneTransfer(t, ['a.bin', 'b.bin'], () => {
+    if (blips-- > 0) throw new TypeError('Failed to fetch')
+    return new Response(PAGE)
+  })
+  const read = streamer.request(['a.bin', 'b.bin'], { signal: streamer.signal })
+  // Math.random at 0: its quick wait is 0.
+  await eventually(() => (t.mock.timers.tick(0), sent.length === 3))
+  await read
+  assert.deepEqual(sent, ['a.bin@0', 'a.bin@0', 'b.bin@0'])
 })
 
 test('a failure is said at its first failure, and again only once its page landed and fails anew', async (t) => {

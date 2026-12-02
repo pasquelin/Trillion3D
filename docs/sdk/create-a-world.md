@@ -187,13 +187,18 @@ it gives back that world and every buffer and texture it made. What stays is the
 compiled programs: a world created after, with the same options, finds every one of them made, and
 one created while the preparation runs takes what has landed and waits for what is in flight
 rather than compiling it twice. A world's own content still compiles what it adds — its own
-materials' programs, other kinds of lights —, and other options compile their own variants.
+materials' programs, other kinds of lights —, and other options compile their own variants. Under
+the preset `'auto'` (the default) it compiles at the levels a world of `options` opens with: those
+of the hardware benchmark's result kept for the adapter, else `balanced`, the level `'auto'` draws
+while it measures (`max` with the benchmark module off). It runs no benchmark itself and keeps no
+result: the first world measures, once its own first image is shown.
 
 The device is kept, with no world drawing on it, until the first world takes it — from then on the
 rules of [several worlds, one device](#create-a-world) —, or until the page is hidden, which gives
-it back; a call on a hidden page waits until the page is shown. A second call prepares nothing
-more: it hands back the preparation under way or done. A call while a world draws on the engine's
-device prepares nothing, that world having compiled them. `{ device }` prepares the page's own device instead, which the page keeps.
+it back; a world created and disposed while the preparation runs never gives it back under it. A
+call on a hidden page waits until the page is shown. A second call prepares nothing more: it hands
+back the preparation under way or done. A call while a world draws on the engine's device prepares
+nothing, that world having compiled them. `{ device }` prepares the page's own device instead, which the page keeps.
 
 It returns `{ ready, loading }`: `ready` settles once every program has landed and all but the
 device has been given back — at once where there is nothing to prepare —, and never rejects: a
@@ -245,7 +250,7 @@ the distance fields built of those the first image waits for. The models' count 
 in flight together, only moves forward, and starts again once the last one ends; the meshes' and
 the fields' counts only move forward too; the pages' total is those loaded and those still on
 their way. A step said never goes back to the meshes once a later one was said. Whatever the step,
-while a read the engine needs waits for the network — a connectivity gate closed by failed
+while a read of the page waits for the network — any world's or loader's: a gate closed by failed
 requests (« Files over HTTP ») — the step said is `network`, its words the host waited on
 (`Waiting for cdn.example.com (network, or blocked by the page's policy)`: a request cannot tell
 the two apart), with no count, and the step under way comes back once the link answers. An
@@ -314,7 +319,7 @@ Every model file read over HTTP (manifest, tables, binary, images, lights, pages
 WebAssembly modules) goes through one loader and one policy. A failure that may pass — the network,
 a request that brings nothing for 30 s (no answer, then no byte of its body: `TimeoutError`), 408,
 425, 429, 5xx, a body cut on its way or short of its range — is asked again, six requests in all,
-each after a random wait under a bound that doubles from 250 ms to 8 s, above the server's
+each after a random wait under a bound that doubles from 250 ms to 4 s, above the server's
 `Retry-After` (ten seconds at most). A body cut on its way is taken up where it stopped, by a
 `Range` from that byte, the same version of the file (its strong ETag, else its Last-Modified; an
 `If-Range` too on the page's own origin — on another it would ask a preflight): bytes come whole
@@ -360,11 +365,13 @@ stayed open 8 s, and a closed one nobody waits on opens again, once its wait end
 knew of its origin kept. `online` or the page shown again opens every gate. Offline, requests
 still go: a local server or a service worker may answer. A read whose six tries the network failed
 while its origin was reached meanwhile, the browser online, is judged alone: its address gets a
-probe of its own — answered, CORS or a refusal —, and failing it its origin's neutral address does
+probe of its own — answered as a read asks (CORS allowed), the link drops its requests; answered
+without CORS only, CORS or a refusal —, and failing it its origin's neutral address does
 — answered, a block (an ad blocker, a firewall on that path); failed too, the network is down and
 the read waits at its gate —; failing twice more by the network, a second apart, and judged so
 again — the browser still online, its probes still saying so —, it is cut off: `cannot read
-<url>: CORS or refused`, or `blocked or refused` (`details.cutOff`). An http address on an https
+<url>: CORS or refused`, or `blocked or refused` (`details.cutOff`); the link's fault cuts nothing
+off: `cannot read <url>: the link drops its requests`, a cause that may pass. An http address on an https
 page (mixed content), which the browser blocks, is refused at once, but on a local host
 (`localhost`, a `.localhost` name, `127.x.x.x`, `[::1]`). A page whose Content-Security-Policy
 `connect-src` leaves out the files' origin has its reads refused as the network would fail them:
@@ -382,7 +389,9 @@ for the network).
 The page streamer, the HTTP page source and the baked texture levels keep a page alive past that.
 A page the network fails waits at its gate, its part drawn meanwhile by what is resident. A
 server's refusal that may pass never gives a page up: it waits 30 s, then 60 s, at most 2 min,
-spread, and a `degraded` notice says it once. A page whose address is cut off is refused at once,
+spread, and a `degraded` notice says it once. A page or a texture level whose server names a wait
+(`Retry-After`) is not asked again within its read: it gives its place in the queue back at once
+and waits here, and one nothing wants any more sends no request after the one in flight. A page whose address is cut off is refused at once,
 its waiters — `world.awaitPages` among them — with `PAGE_STREAM_FAILED` in those words. A cause
 that would fail again (a 404, a 403, bytes not those announced) is asked again `streamingRetryCount`
 times (3 by default, negative: without end), at once, with no wait but the server's `Retry-After`;

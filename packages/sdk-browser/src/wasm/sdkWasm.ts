@@ -112,11 +112,12 @@ let bytes: Promise<Uint8Array<ArrayBuffer>> | null = null,
 
 /**
  * THE ONE RULE OF WHAT THIS LOADER KEEPS: `made`, which its holder keeps — the bytes, the digest,
- * the instantiation —, the holder let go (`forget`) on every failure but the server's refusal of
- * the file, a 4xx, which another request would meet again (`retriableError`). A read the network
- * or the server failed, a memory the browser refused as the memory a page holds changes, the
- * engine's own defect, are made again at the next ask, where the failure would answer every ask
- * until the page reloads; a 4xx stays kept, said at every ask without asking the server again.
+ * the instantiation —, the holder let go (`forget`) on every failure but one another request
+ * would meet again (`retriableError`): the server's refusal of the file, a 4xx, or its address cut
+ * off. A read the network or the server failed, a memory the browser refused as the memory a page
+ * holds changes, the engine's own defect, are made again at the next ask, where the failure would
+ * answer every ask until the page reloads; a refusal that would fail again stays kept, said at every ask without
+ * asking the server again.
  */
 function held<T>(made: Promise<T>, forget: () => void) {
   return made.catch((error: unknown) => {
