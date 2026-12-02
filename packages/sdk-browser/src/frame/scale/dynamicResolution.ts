@@ -112,7 +112,7 @@ export type CostModel = ReturnType<typeof createCostModel>
  *
  * Its cost, a GPU time read back: `O(H)`, `H` the history's size (`dynamicResolutionHistorySize`,
  * 16) — a budget's browse, two passes over at most `H` frames for the render scale (`weigh`, then
- * `suggest` or `modelled`) — plus a constant for its cost model (nine multiply-adds into its sums,
+ * `suggest` or `modelled`) — plus a constant for its cost model (eight multiply-adds into its sums,
  * `learnFrame`, and a least squares line read off them, `learnCost`); nothing grows with the world.
  * State in fields, the rings and sums in typed arrays: a frame makes no object.
  */
@@ -282,25 +282,24 @@ function linearModel(m: Model, budgetMs: number, current: number, min: number) {
   m.max = m.top = 1
 }
 
-/** The sums the render scale's cost model is learnt from, by their place: the weights and the
- *  squared weights, then each weighed — the squared fraction `x`, the time `y`, `x²`, `x · y` and
+/** The sums the render scale's cost model is learnt from, by their place: the weights, then each
+ *  weighed — the squared fraction `x`, the time `y`, `x²`, `x · y` and
  *  `y²` —, and the squares of the differences of two times in a row at one scale with their count
  *  (`learnt`); and of the browse in hand, `y / x` and `1 / x` (`sums`). */
 const W = 0,
-  WW = 1,
-  X = 2,
-  Y = 3,
-  XX = 4,
-  XY = 5,
-  YY = 6,
-  DD = 7,
-  DN = 8,
-  LEARNT_SUMS = 9,
+  X = 1,
+  Y = 2,
+  XX = 3,
+  XY = 4,
+  YY = 5,
+  DD = 6,
+  DN = 7,
+  LEARNT_SUMS = 8,
   YX = 1,
   IX = 2
 
 /** The render scale's GPU time and fraction at entry `at` into the cost model's sums (`learnt`),
- *  the older ones weighing `LEARNT_DECAY` less: nine multiply-adds a GPU time read. */
+ *  the older ones weighing `LEARNT_DECAY` less: eight multiply-adds a GPU time read. */
 function learnFrame(h: DynamicResolution, at: number) {
   const { learnt } = h,
     y = h.gpuMs[RENDER_SCALE * h.capacity + at],
@@ -317,7 +316,6 @@ function learnFrame(h: DynamicResolution, at: number) {
     }
   }
   learnt[W] += 1
-  learnt[WW] += 1
   learnt[X] += x
   learnt[Y] += y
   learnt[XX] += x * x
@@ -470,9 +468,10 @@ function learnCost(h: DynamicResolution) {
     along = learnt[XY] / total - x * y,
     slope = spread > 0 ? along / spread : 0
   // The times' spread about the line — which a load that changed between the scales widens, so
-  // that no change of the load passes for one of the scale —, and the frames the weights are worth.
+  // that no change of the load passes for one of the scale —, and the frames the weights are worth:
+  // their sum, every weight decaying alike.
   const residual = Math.max(0, learnt[YY] / total - y * y - slope * along),
-    frames = (total * total) / learnt[WW]
+    frames = total
   // The noise of a time alone: half the mean square of two in a row at one scale (the spread about
   // the line before any), which a change of the load's level does not widen.
   h.noise = learnt[DN] > 0 ? learnt[DD] / (2 * learnt[DN]) : residual
