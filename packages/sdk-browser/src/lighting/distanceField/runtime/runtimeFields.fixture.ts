@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import {
   rayTracingTreeOf,
   soupIndices,
@@ -14,6 +15,7 @@ import {
 } from '../../../../../sdk-core/src/lighting/distanceFieldBuild.ts'
 import { boxTriangles } from '../../../placement/coplanar/coplanar.fixture.ts'
 import type { RuntimeFieldTasks } from './fieldLine.ts'
+import type { KernelProgram } from './voxelKernel.ts'
 
 /** A tetrahedron of `size` metres, four triangles wound outward. */
 function tetrahedron(size: number) {
@@ -59,6 +61,16 @@ export const dropping: VoxelKernel = async (job, land) =>
 export function measuring(tree: RayTracingTree, doubleSided: boolean) {
   const positions = treePositions(tree)
   return planKernel(planOf(positions, soupIndices(positions), { doubleSided })!)
+}
+
+/** A kernel whose program lands when the test says (`land`), measuring as `measure` does once it is. */
+export function compiling(measure: VoxelKernel = () => assert.fail('the device measures nothing')) {
+  let land!: () => void
+  let landed = false
+  const program = new Promise<void>((done) => (land = done)).then(() => void (landed = true))
+  const own: VoxelKernel = (job, results) => measure(job, results)
+  const kernel = Object.assign(own, { ready: () => landed, program } satisfies KernelProgram)
+  return { kernel, land }
 }
 
 /** Lets the queued builds run. */

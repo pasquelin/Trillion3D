@@ -12,6 +12,7 @@ import type { RuntimeFieldTasks } from './fieldLine.ts'
 import { createRuntimeFields } from './runtimeFields.ts'
 import {
   boxTree,
+  compiling,
   dropping,
   measuring,
   root,
@@ -19,17 +20,6 @@ import {
   tasksIn,
   treeOf,
 } from './runtimeFields.fixture.ts'
-import type { KernelProgram } from './voxelKernel.ts'
-
-/** A kernel whose program lands when the test says (`land`), measuring as `measure` does once it is. */
-function compiling(measure: VoxelKernel = () => assert.fail('the device measures nothing')) {
-  let land!: () => void
-  let landed = false
-  const program = new Promise<void>((done) => (land = done)).then(() => void (landed = true))
-  const own: VoxelKernel = (job, results) => measure(job, results)
-  const kernel = Object.assign(own, { ready: () => landed, program } satisfies KernelProgram)
-  return { kernel, land }
-}
 
 /** The halves run here, the workers' whole measures handed to `whole` with their run; `room` builds of them at once. */
 type Finished = ReturnType<RuntimeFieldTasks['finish']>
