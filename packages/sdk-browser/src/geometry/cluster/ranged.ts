@@ -1,5 +1,5 @@
 import { unmetered, type ByteMeter } from './byteMeter.ts'
-import { checked, letGo, type ReadRequest } from './checked.ts'
+import { checked, letGo } from './checked.ts'
 import { followSignal } from '../../../../sdk-core/src/runtime/followSignal.ts'
 import { waitShared, waited, type SharedRead } from '../../../../sdk-core/src/runtime/sharedRead.ts'
 
@@ -10,11 +10,6 @@ export type RangeAsk = {
   /** Lets its asker go: the read stops once none waits on it. */
   signal?: AbortSignal
 }
-
-/** A range asked by one of the engine's readers that hold a slot (a page's transfer, a texture
- *  level's read): its `held`, given to `checked` (`ReadRequest`). No field of `RangeAsk`: a page's
- *  own reads hold no slot of the engine's. */
-export type HeldRangeAsk = RangeAsk & Pick<ReadRequest, 'held'>
 
 /** A read of `length` bytes from `offset` of the file at `url` (`createRangedReads`). */
 export type ReadRange = (
@@ -69,14 +64,13 @@ const request = async (
   origin: string,
   offset: number,
   length: number,
-  { meter = unmetered, signal, held }: HeldRangeAsk,
+  { meter = unmetered, signal }: RangeAsk,
 ) => {
   const stop = new AbortController()
   signal?.throwIfAborted()
   const leave = followSignal(stop, signal)
   const answer = checked(url, stop.signal, {
     headers: { Range: `bytes=${offset}-${offset + length - 1}` },
-    held,
   })
   if (!ranged.has(origin)) file.asking = answer
   try {
@@ -119,7 +113,7 @@ const readOf = async (
   url: string,
   offset: number,
   length: number,
-  asked: HeldRangeAsk,
+  asked: RangeAsk,
 ) => {
   const origin = new URL(url).origin
   // Waiting on another range's answer, its own signal still lets it go at once.
@@ -147,8 +141,7 @@ const readOf = async (
  * once. Either way it is asked again by the next range once it left. Until an origin answered a
  * range, one request of a file is sent at a time and the ranges of that file asked meanwhile wait
  * on its answer: the whole file is downloaded once. A file is followed only while a read of it is under way: what it keeps once
- * read is the cache's, and the origins that answer ranges are a few words. A range one of the engine's readers asks from a slot it
- * holds carries its `held` (`HeldRangeAsk`) to its request (`checked`).
+ * read is the cache's, and the origins that answer ranges are a few words.
  */
 export function createRangedReads(files: WholeFiles) {
   /** The origins known to answer ranges: their ranges go at once, none waits on another's
@@ -157,7 +150,7 @@ export function createRangedReads(files: WholeFiles) {
   /** The files read now, by url: each leaves as its last read ends. */
   const reading = new Map<string, Reading>()
   /** Bytes `[offset, offset + length)` of the file at `url`, a copy its asker keeps. */
-  const read: ReadRange = async (url, offset, length, asked: HeldRangeAsk = {}) => {
+  const read: ReadRange = async (url, offset, length, asked = {}) => {
     let file = reading.get(url)
     if (!file) reading.set(url, (file = { asking: undefined, download: undefined, reads: 0 }))
     file.reads++

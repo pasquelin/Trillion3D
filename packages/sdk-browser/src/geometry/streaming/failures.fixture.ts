@@ -82,17 +82,6 @@ export function refusing(
   return { streamer, sent, said, until, clock, settle }
 }
 
-/** A server whose answers are held till `release`, then refused 503 with no wait named. */
-export function heldThenRefused() {
-  let release = () => {}
-  const gate = new Promise<void>((resolve) => (release = resolve))
-  const answer = async () => {
-    await gate
-    return new Response('', { status: 503 })
-  }
-  return { answer, release }
-}
-
 /** The fingerprint a page's read checks `bytes` against. */
 export async function sha(bytes: Uint8Array) {
   const { sha256Hex } = await import('./sha256Hex.ts')

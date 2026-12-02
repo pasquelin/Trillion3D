@@ -3,10 +3,9 @@
  * of the baked texture levels (`materials/texture/heldLevels.ts`). The network's failures never
  * reach it: a read the network fails waits at its origin's gate, holding its place (`checked`). A
  * read whose server's refusal may pass — a timeout (408), too early (425), a rate limit (429), a
- * server error (5xx), once `checked`'s quick tries are spent, or at once where its server named a
- * wait and its read holds a slot (`transientError`) — is never given up: its key waits
- * (`waiting`) a long spread wait, 30 s, then 60 s, at most 2 min (`ladder`), never under the wait
- * its server asked (`Retry-After`, `retryAfterOf`); its askers wait on, the part
+ * server error (5xx), once `checked`'s quick tries are spent (`transientError`) — is never given
+ * up: its key waits (`waiting`) a long spread wait, 30 s, then 60 s, at most 2 min (`ladder`), never
+ * under the wait its server asked (`Retry-After`, `retryAfterOf`); its askers wait on, the part
  * drawn meanwhile by what is resident. An address cut off (`cutOff`: CORS, a refusal, confirmed by
  * `checked`) is refused at once, as if past its tries. A read whose cause would fail again — a
  * missing file (a 404), a refusal (a 403), bytes that are not those announced — is asked again at
