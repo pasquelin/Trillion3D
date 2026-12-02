@@ -191,9 +191,9 @@ materials' programs, other kinds of lights —, and other options compile their 
 
 The device is kept, with no world drawing on it, until the first world takes it — from then on the
 rules of [several worlds, one device](#create-a-world) —, or until the page is hidden, which gives
-it back; a call on a hidden page waits until the page is shown. A second call returns the first
-preparation; a call while a world draws on the engine's device prepares nothing, that world having
-compiled them. `{ device }` prepares the page's own device instead, which the page keeps.
+it back; a call on a hidden page waits until the page is shown. A second call prepares nothing
+more: it hands back the preparation under way or done. A call while a world draws on the engine's
+device prepares nothing, that world having compiled them. `{ device }` prepares the page's own device instead, which the page keeps.
 
 It returns `{ ready, loading }`: `ready` settles once every program has landed and all but the
 device has been given back — at once where there is nothing to prepare —, and never rejects: a

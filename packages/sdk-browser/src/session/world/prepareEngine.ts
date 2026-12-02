@@ -36,7 +36,8 @@ const preparations = new WeakMap<object, EnginePreparation>()
  * compiles on it every program a world of `options` draws its first image with, so a world created
  * after it opens without compiling them again — a first image waits only for its own content. The
  * device is kept until the first world takes it or the page is hidden. Call it at page start,
- * while the person reads or picks a project; it never blocks, and a second call returns the first.
+ * while the person reads or picks a project; it never blocks, and a second call prepares nothing
+ * more.
  * @param options - The options the world will be created with (`createWorld`): its quality and
  *   settings choose the programs; left out, the defaults'. `device` prepares the page's own.
  * @example prepareEngine({ quality: { preset: 'fine' } })
