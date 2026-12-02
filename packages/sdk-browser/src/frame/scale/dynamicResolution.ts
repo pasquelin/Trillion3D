@@ -60,7 +60,8 @@ const SPREAD = 0.01
 const LEARNT_FRAMES = 256
 const LEARNT_DECAY = 1 - 1 / LEARNT_FRAMES
 /** How many times its own standard error the history's part per pixel must part from the learnt
- *  one for the load to have changed (`modelled`). */
+ *  one for the load to have changed, or the history's mean time fall under the fixed part for it to
+ *  contradict the split (`learnCost`). */
 const SURE_CHANGE = 5
 /** How many standard deviations of the times about the cost model a frame keeps under its budget
  *  where the fixed part leaves less than the headroom (`suggest`): one frame in forty over it, two
@@ -139,7 +140,7 @@ export type CostModel = ReturnType<typeof createCostModel>
  *
  * Its cost, a GPU time read back: `O(H)`, `H` the history's size (`dynamicResolutionHistorySize`,
  * 16) — a budget's browse, at most two passes over at most `H` frames (`weigh`, then `suggest`
- * where no fixed part is known; `modelled` reads the browse's sums) — plus a constant for its cost
+ * where no fixed part is known; `learnCost` reads the browse's sums) — plus a constant for its cost
  * model (nine multiply-adds into its sums, `learnFrame`; a least squares line, its intercept's
  * error and two tests of the times against it read off them, `learnCost`; the start-up hold's
  * counters, `learning`) and for the aim (`scaleAim.ts`: a few products of the model's fields a
@@ -475,32 +476,30 @@ function suggest(h: DynamicResolution, f: Fraction, m: Model, b: number, reach: 
   h.weighed[0] = sum / total
 }
 
-/**
- * The render scale's fraction on its cost model, `√((target − fixed) / pixel)`, into
- * `h.weighed[0]`, `pixel` its part per pixel at full scale (`h.cost.pixelMs`): the browsed times'
- * weighed mean (`sums`, `weigh`) of `(gpuMs − fixed) / fraction²` where it parts from the learnt
- * sums' own (`learnt`) by more than `SURE_CHANGE` times its standard error — the load changed,
- * followed at once —, else the learnt sums': with a fixed part, a scale moves its time little, and
- * the history's few times would carry their noise into the scale many times over. The most there is
- * where no time is left per pixel.
- */
+/** The render scale's fraction on its cost model (`h.cost`, `learnCost`),
+ *  `√((target − fixed) / pixel)`, into `h.weighed[0]`; the most there is where no time is left per
+ *  pixel. */
 function modelled(h: DynamicResolution, target: number) {
   const { fixedMs, pixelMs } = h.cost
   h.weighed[0] = pixelMs > 0 ? Math.sqrt((target - fixedMs) / pixelMs) : Infinity
 }
 
 /**
- * The render scale's cost model (`h.cost`) learnt from the sums of its browse (`weigh`): the least
- * squares line of the times `y` over the squared fractions `x`, weighed as the fit weighs them.
- * - The frames drawn at scales apart (their `x` spread `SPREAD` of their mean at least), the slope
- *   positive and `SURE_SLOPE` times its standard error at least: its intercept is the fixed part, 0
- *   where it comes out negative.
- * - Else nothing is learnt — the frames drawn at one scale cannot tell the two parts apart; a slope
- *   the noise of the times could make, or one a load that changed between the scales made, is no
- *   evidence —: the fixed part learnt last is kept, 0 — the proportional model — before any.
- * Then the part per pixel at full scale, the weighed mean of each frame's `(y − fixed) / x`, 0 at
- * least: the newest times, the fixed part held, so a load that changes at one scale is followed at
- * once. Fields written, none returned: a call boxes no number.
+ * The render scale's cost model (`h.cost`) learnt from its sums (`learnt`, `learnFrame`) and the
+ * browse's (`sums`, `weigh`): the least squares line of the times `y` over the squared fractions
+ * `x`, weighed as the sums decay.
+ * - The split told: the frames drawn at scales apart (their `x` spread `SPREAD` of their mean at
+ *   least), and the times on the line to the timer's grain, or its slope positive and `SURE_SLOPE`
+ *   times its standard error at least over `SPLIT_FRAMES` frames. Its intercept, 0 where negative,
+ *   replaces the fixed part held where it is measured as well or better, or the two part by more than
+ *   their errors.
+ * - Else the fixed part held is kept, 0 — the proportional model — before any: the frames drawn at
+ *   one scale cannot tell the two parts apart, and a slope the noise could make is no evidence.
+ * Then the part per pixel at full scale on the fixed part held, 0 at least: with one, the learnt
+ * sums' where the browse agrees with them, with none the browse's own; where its times fall under the fixed part, or its part per pixel
+ * parts from the sums' by more than `SURE_CHANGE` times its standard error, the load changed — the
+ * split forgotten (`forgetLoad`), the browse's own times the part per pixel, followed at once.
+ * Fields written, none returned: a call boxes no number.
  */
 function learnCost(h: DynamicResolution) {
   const { learnt, sums, cost } = h,
