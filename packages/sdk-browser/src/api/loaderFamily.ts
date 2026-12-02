@@ -10,15 +10,15 @@ import type { LightProfile } from '../../../sdk-core/src/world/light/lightProfil
  *  `Array.map` takes its index for nothing. */
 export type LoaderReadOptions = { signal?: AbortSignal }
 
-/** The signal of `options` for the read of `url`, none for what is no options object (an index
+/** The signal of `options` for the read of `named`, none for what is no options object (an index
  *  `Array.map` hands); a signal given in the options' place is refused by name (`INVALID_OPTIONS`):
- *  dropped, it would let nothing go. */
-function signalOf(url: string, options?: LoaderReadOptions) {
+ *  dropped, it would let nothing go. `url` is the address its refusal states, `null` for bytes. */
+function signalOf(named: string, options?: LoaderReadOptions, url: string | null = named) {
   if (options instanceof AbortSignal)
     throw new EngineError(
       'INVALID_OPTIONS',
-      `${url}: options is an AbortSignal, no options object: write { signal }`,
-      { url },
+      `${named}: options is an AbortSignal, no options object: write { signal }`,
+      url === null ? {} : { url },
     )
   return typeof options === 'object' && !Array.isArray(options) ? options?.signal : undefined
 }
@@ -64,7 +64,8 @@ export const loader = {
   imageBitmap: rawBitmap,
   /**
    * Fetches a file as text, bytes or JSON. A read the network fails waits for it: the signal of
-   * `options` gets its caller out.
+   * `options` gets its caller out. The options, or a signal, given where `as` goes are refused by
+   * name (`INVALID_OPTIONS`), as a signal given in the options' place is.
    * @param url - Where the file is.
    * @param as - How to read it: text, bytes or JSON.
    * @param options - `signal` lets the read go (`LoaderReadOptions`).
@@ -74,6 +75,13 @@ export const loader = {
     as: 'text' | 'arraybuffer' | 'json' = 'text',
     options?: LoaderReadOptions,
   ) {
+    // An index `Array.map` hands there reads as text; an object is options that would be dropped.
+    if (typeof as === 'object' && as !== null)
+      throw new EngineError(
+        'INVALID_OPTIONS',
+        `${url}: options stand where how to read the file goes: write { signal } after 'text', 'arraybuffer' or 'json'`,
+        { url },
+      )
     const response = await checked(url, signalOf(url, options))
     return as === 'json'
       ? response.json()
@@ -106,9 +114,14 @@ export const loader = {
     source: string | ArrayBuffer | ArrayBufferView,
     options?: LoaderReadOptions,
   ): Promise<LightProfile> {
+    // Its options are checked whatever the source: bytes need no signal, one given wrong is said.
+    const signal =
+      typeof source === 'string'
+        ? signalOf(source, options)
+        : signalOf('a light profile’s bytes', options, null)
     // The file is asked for as its reader is fetched, not after it.
     const [file, reader] = await Promise.all([
-      typeof source === 'string' ? checked(source, signalOf(source, options)) : source,
+      typeof source === 'string' ? checked(source, signal) : source,
       families.lightProfile.load(),
     ])
     return reader.lightProfileOf(file)

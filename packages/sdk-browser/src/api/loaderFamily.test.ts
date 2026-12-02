@@ -60,12 +60,17 @@ test('a signal given in the place of the options is refused by name, before any 
     loader.imageBitmap('https://example.test/a.png', signal),
     loader.data('https://example.test/a.png', signal),
     loader.file('https://example.test/a.json', 'json', signal),
+    loader.file('https://example.test/a.json', signal),
+    loader.file('https://example.test/a.json', { signal: new AbortController().signal } as never),
     loader.sound('https://example.test/a.ogg', signal),
     loader.lightProfile('https://example.test/a.ies', signal),
+    loader.lightProfile(new Uint8Array([0]), signal),
   ]
   for (const read of reads)
     await assert.rejects(read, { code: 'INVALID_OPTIONS', message: /write \{ signal \}/ })
   assert.equal(fetched.mock.callCount(), 0)
+  const bytes = await loader.lightProfile(new Uint8Array([0]), signal).catch((error) => error)
+  assert.deepEqual(bytes.details, {}, 'bytes have no address to state')
 })
 
 test('a loader handed to Array.map takes its index for nothing', async (t) => {
