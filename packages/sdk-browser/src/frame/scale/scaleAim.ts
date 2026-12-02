@@ -50,14 +50,14 @@ const SURE = 3
  *   least's frame shown slower, the aim is the cadence it is shown at, with the law's margin
  *   (`slower`), before the scale goes down: fewer pixels buy no cadence there, and the scale fills
  *   the slower cadence rather than sinking to its least for nothing.
- * - The pace's own faster cadence is followed where the model says the scale a step under its most
- *   (`STEP`) meets that cadence's target — a faster cadence the scale cannot meet, as a step judged
- *   failed leaves the pace, is not.
- * - Where the pace held the aim a whole window, the scale at its most, the model says the cost a
- *   step's share of the pixels less fits the next faster cadence's target, and the costs the pace
- *   read with that share of their GPU time less fit it with the law's margin (`steps`): a step, the
- *   aim that cadence, the scale no lower than the step allows (`floor`) — a cadence above is never
- *   bought with more than a small step of the image. A window on (`judged`), the mean GPU time of
+ * - The pace's own faster cadence is followed where the model with a fixed part says the scale meets
+ *   that cadence's target at its least at the lowest — a faster cadence the scale cannot meet, as a
+ *   step judged failed leaves the pace, is not.
+ * - Where the pace held the aim a whole window, from the scale it holds, the model's fit for the
+ *   next faster cadence within a quarter of the pixels (`STEP`) and the costs the pace read brought
+ *   to it fitting that cadence with the law's margin (`steps`): a step, the aim that cadence, the
+ *   scale no lower than the step allows (`floor`) — a cadence above is never bought with more than a
+ *   small step of the image. A window on (`judged`), the mean GPU time of
  *   its second half fits the aim's budget, the step held; else the aim back. A step that failed is
  *   not tried again on a steady load: the model learnt its cost from it and refuses it — a change
  *   of the cost, which moves the model, opens it again; no timer does.
@@ -263,7 +263,8 @@ function steps(a: ScaleAim, p: FramePace, paced: boolean) {
     // bounds, or no step: a cadence above is never bought with more than a quarter of the pixels.
     const target = (held - 1) * period * targetShare,
       fitted = pixelMs > 0 ? Math.sqrt(Math.max(0, target - fixedMs) / pixelMs) : s
-    if (!(fitted >= Math.max(least, to))) return false
+    // A fixed part at or over the faster cadence's target leaves no scale for it: no useless step.
+    if (fixedMs >= target || !(fitted >= Math.max(least, to))) return false
     to = Math.min(fitted, s)
     off = (pixelMs * (s * s - to * to)) / (fixedMs + pixelMs * s * s)
   }
