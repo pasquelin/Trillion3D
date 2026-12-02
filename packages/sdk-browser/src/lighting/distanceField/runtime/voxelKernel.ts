@@ -1,6 +1,7 @@
 import type { VoxelKernel } from '../../../../../sdk-core/src/lighting/distanceFieldGpu.ts'
 import { DISTANCE_FIELD_KERNEL_WGSL } from '../../../../../sdk-core/src/lighting/distanceFieldKernel.ts'
 import { checkShaderModule } from '../../../gpu/core/shaderModule.ts'
+import { buildComputePipeline } from '../../deferred/fullscreen.ts'
 import { FALLBACK_REFRESH_MS } from '../../../frame/scale/scaleTargets.ts'
 import { noChunkTimes, type Sizing } from './voxelChunks.ts'
 import { AT_ONCE, createVoxelLine, sharedWait, type KernelLine } from './voxelLine.ts'
@@ -39,11 +40,11 @@ import { AT_ONCE, createVoxelLine, sharedWait, type KernelLine } from './voxelLi
 
 const LABEL = 'distance field kernel'
 
-/** The kernel's pipeline on `device`, asked at once, its module's compilation checked beside it: an error carries the kernel's name
- *  (`checkShaderModule`). */
+/** The kernel's pipeline on `device`, asked at once — the one a session before it compiled on the device found made
+ *  (`buildComputePipeline`) —, its module's compilation checked beside it: an error carries the kernel's name (`checkShaderModule`). */
 async function pipelineOf(device: GPUDevice) {
   const module = device.createShaderModule({ label: LABEL, code: DISTANCE_FIELD_KERNEL_WGSL })
-  const asked = device.createComputePipelineAsync({
+  const asked = buildComputePipeline(device, {
     label: LABEL,
     layout: 'auto',
     compute: { module, entryPoint: 'field' },
