@@ -139,6 +139,18 @@ test('a file the server refuses (a 4xx) stays refused: another request would mee
   assert.equal(asked, 1, 'asked once')
 })
 
+test('a file whose address is cut off stays refused: another request would meet it again', async (t) => {
+  let asked = 0
+  t.mock.method(globalThis, 'fetch', async () => (asked++, network()))
+  const { requireSdkWasm, sdkWasmIdentity } = await fresh()
+  // An address no network serves: refused at once, by name.
+  const source = () => shippedBytes('chrome-extension://kit/kernels.wasm')
+  const asks = [() => requireSdkWasm(source), () => requireSdkWasm(source), sdkWasmIdentity]
+  for (const ask of asks)
+    await assert.rejects(ask(), (error: EngineError) => error.details.cutOff === true)
+  assert.equal(asked, 1, 'asked once')
+})
+
 test("the module's digest is taken of its bytes, never by instantiating it", async (t) => {
   t.mock.method(globalThis, 'fetch', async () => new Response(MODULE))
   const instantiate = t.mock.method(WebAssembly, 'instantiate')

@@ -1,4 +1,5 @@
 import { checked } from '../geometry/cluster/checked.ts'
+import { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
 import { fetchDecoded } from '../materials/texture/decode.ts'
 import { texture } from '../materials/live/index.ts'
 import { families } from '../session/host/families.ts'
@@ -9,13 +10,23 @@ import type { LightProfile } from '../../../sdk-core/src/world/light/lightProfil
  *  `Array.map` takes its index for nothing. */
 export type LoaderReadOptions = { signal?: AbortSignal }
 
-/** The signal of `options`, none for what is no options object (an index `Array.map` hands). */
-const signalOf = (options?: LoaderReadOptions) =>
-  typeof options === 'object' && !Array.isArray(options) ? options?.signal : undefined
+/** The signal of `options` for the read of `url`, none for what is no options object (an index
+ *  `Array.map` hands); a signal given in the options' place is refused by name (`INVALID_OPTIONS`):
+ *  dropped, it would let nothing go. */
+function signalOf(url: string, options?: LoaderReadOptions) {
+  if (options instanceof AbortSignal)
+    throw new EngineError(
+      'INVALID_OPTIONS',
+      `${url}: options is an AbortSignal, no options object: write { signal }`,
+      { url },
+    )
+  return typeof options === 'object' && !Array.isArray(options) ? options?.signal : undefined
+}
 
 /** The picture at `url`, fetched and decoded by the engine's one decoder (`fetchDecoded`), till
  *  the signal of `options` lets it go. */
-const rawBitmap = (url: string, options?: LoaderReadOptions) => fetchDecoded(url, signalOf(options))
+const rawBitmap = async (url: string, options?: LoaderReadOptions) =>
+  fetchDecoded(url, signalOf(url, options))
 
 /**
  * The `loader` family: files fetched and turned into what a scene uses. A file is read through
@@ -63,7 +74,7 @@ export const loader = {
     as: 'text' | 'arraybuffer' | 'json' = 'text',
     options?: LoaderReadOptions,
   ) {
-    const response = await checked(url, signalOf(options))
+    const response = await checked(url, signalOf(url, options))
     return as === 'json'
       ? response.json()
       : as === 'arraybuffer'
@@ -80,7 +91,7 @@ export const loader = {
    * @example const steps = await loader.sound('steps.ogg'); hero.add(object.sound(steps, { loop: true }));
    */
   async sound(url: string, options?: LoaderReadOptions): Promise<AudioBuffer> {
-    const bytes = await (await checked(url, signalOf(options))).arrayBuffer()
+    const bytes = await (await checked(url, signalOf(url, options))).arrayBuffer()
     return (await families.pageAudio.load()).decodeSound(bytes)
   },
   /**
@@ -97,7 +108,7 @@ export const loader = {
   ): Promise<LightProfile> {
     // The file is asked for as its reader is fetched, not after it.
     const [file, reader] = await Promise.all([
-      typeof source === 'string' ? checked(source, signalOf(options)) : source,
+      typeof source === 'string' ? checked(source, signalOf(source, options)) : source,
       families.lightProfile.load(),
     ])
     return reader.lightProfileOf(file)

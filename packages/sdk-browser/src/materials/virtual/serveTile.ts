@@ -75,14 +75,15 @@ export function serveBaked(
   { device, encoding, failed }: { device: GPUDevice; encoding: PoolEncoding; failed: LevelFailed },
   levels: HeldLevels,
   source: ReadSource,
-  { atlas, key }: TileAsk,
+  ask: TileAsk,
 ): Served {
+  const { atlas, key } = ask
   const { pool, size, region } = tileTarget(atlas, key)
   const lane = atlas.textures[key.slot].lane
   const address = heldAddress(source, key.level, lane, encoding)
   // A level that cannot fit beside the pages kept will not come: refused, not waited for.
   const roomFor = () => atlas.roomFor(key.slot)
-  const held = levels.read(address, size, failed, key.tx, key.ty, roomFor)
+  const held = levels.read(address, size, failed, key.tx, key.ty, roomFor, ask)
   if (typeof held === 'string') return held
   const place = atlas.place(key)
   if (!place) return 'refused'

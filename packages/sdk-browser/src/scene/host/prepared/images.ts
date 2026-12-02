@@ -9,8 +9,9 @@ import type { PreparedBinary } from './accessors.ts'
  * the binary: a one-pixel placeholder stands in its place, and the engine reads the baked levels
  * instead (`../../../materials/texture/skip.ts`). An image that
  * cannot be read or decoded is no image — its textures are left empty — as the loader left them.
- * A read the network or the server refused is asked again once the longest wait of the HTTP loader
- * has passed (`RETRY_AFTER_CAP_MS`); a file that cannot be decoded stays no image.
+ * A read refused for a cause that may pass (`retriableError`) is asked again once the longest wait of
+ * the HTTP loader has passed (`RETRY_AFTER_CAP_MS`); one that would fail again — a 4xx, an address
+ * cut off — and a file that cannot be decoded stay no image.
  */
 import type { TableDocument } from '../../../../../sdk-core/src/scene/core/tableDocuments.ts'
 import { BAKED_IMAGE } from '../../../../../sdk-core/src/contracts/compilerAbi.ts'

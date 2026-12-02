@@ -126,7 +126,9 @@ export function resumable(first: Response, watch: RequestWatch, resumer: Resumer
   if (!watched.body || !(first.headers instanceof Headers)) return watched
   const { status, statusText, headers } = first,
     span = spanOf(first),
-    announced = status === 206 && span ? span.to - span.from + 1 : 0
+    // A range counts encoded bytes, the body gives decoded ones: an encoded answer announces none.
+    announced =
+      status === 206 && span && !headers.has('content-encoding') ? span.to - span.from + 1 : 0
   let reader = watched.body.getReader()
   const stop = new AbortController()
   let given = 0,

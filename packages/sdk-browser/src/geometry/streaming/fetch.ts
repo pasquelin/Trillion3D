@@ -7,12 +7,15 @@
  * (`StreamPage.kept`). Read by the engine's one read policy (`checked`): a read the network fails
  * waits at its origin's gate, holding its transfer's place; what an answer still refuses is the
  * failure policy's (`failures.ts`), which waits out a server's refusal that may pass and gives up
- * only on one that would fail again, or an address cut off. A page made at run time is no file: it
+ * only on one that would fail again, or an address cut off. A transfer holds its slot: a server
+ * that names a wait (`Retry-After`) is waited out of it, by the failure policy, and a transfer none
+ * wants any more (`held`) sends no request after the one in flight (`checked`). A page made at run time is no file: it
  * is read where it is held (`served.ts`), with no request at all.
  */
 import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { checked } from '../cluster/checked.ts'
+import type { HeldRangeAsk } from '../cluster/ranged.ts'
 import { corruptObject } from '../cluster/verified.ts'
 import { inflateRaw } from '../cluster/inflateRaw.ts'
 import type { Job, StreamContext, StreamPage } from './types.ts'
@@ -24,19 +27,22 @@ export type Landed =
   { bytes: Uint8Array; cause?: undefined } | { bytes?: undefined; cause: unknown }
 
 /** One request of `pages` under `base`: a page's file, or the ranges end to end of one file,
- *  read through `store`. */
+ *  read through `store`, from the slot its transfer holds till `held` lets it go. */
 async function request(
   { base, store }: StreamContext,
   pages: readonly StreamPage[],
   signal: AbortSignal,
+  held: AbortSignal,
 ) {
   const [first] = pages,
     last = pages[pages.length - 1]
-  if (!first.range) return (await checked(new URL(first.url, base).href, signal)).arrayBuffer()
+  if (!first.range)
+    return (await checked(new URL(first.url, base).href, signal, { held })).arrayBuffer()
   const { offset } = first.range,
     bytes = last.range!.offset + last.bytes - offset
   const file = new URL(first.range.file, base).href
-  return store.readRange(file, offset, bytes, { signal })
+  const asked: HeldRangeAsk = { signal, held }
+  return store.readRange(file, offset, bytes, asked)
 }
 
 /** `own`, the proven bytes of `page`: inflated when it is stored as raw DEFLATE, refused when
@@ -73,8 +79,13 @@ async function readHeld({ state, store }: StreamContext, page: StreamPage, signa
 /** The reads of `context`'s transfers (`read`), a page's bytes kept in its cache. */
 export function createStreamingFetcher(context: StreamContext) {
   const { catalog, emit, state, store } = context
-  /** The pages of `jobs` read by one request on `signal`: what each job lands with. */
-  const read = async (jobs: readonly Job[], signal: AbortSignal): Promise<Landed[]> => {
+  /** The pages of `jobs` read by one request on `signal`, till `held` lets their transfer go: what
+   *  each job lands with. */
+  const read = async (
+    jobs: readonly Job[],
+    signal: AbortSignal,
+    held: AbortSignal,
+  ): Promise<Landed[]> => {
     const pages = jobs.map((job) => catalog.get(job.url)!)
     // A held page is no file: no range joins it to another, so its transfer is its alone.
     if (served.holds(pages[0].url))
@@ -89,7 +100,7 @@ export function createStreamingFetcher(context: StreamContext) {
     const sent = cpuNow()
     let buffer: ArrayBuffer
     try {
-      buffer = await request(context, pages, signal)
+      buffer = await request(context, pages, signal, held)
     } catch (cause) {
       return jobs.map(() => ({ cause }))
     }

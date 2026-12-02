@@ -96,9 +96,9 @@ export interface PageStreamerOptions {
   maxTransferBytes?: number
   /** Hears each step of every read. */
   onDiagnostic?: (diagnostic: EngineDiagnostic) => void
-  /** Hears a read that fails, by its page's url, once: when it is given up (`givenUp`), or, waiting
-   *  on a cause that may pass or tried without end, at its first failure in a row; a read that
-   *  landed is heard again at its next failure (`./failures.ts`). */
+  /** Hears a read that fails, by its page's url: waiting on a cause that may pass or tried without
+   *  end, at its first failure in a row; and when it is given up (`givenUp`); a read that landed is
+   *  heard again at its next failure (`./failures.ts`). */
   onStalled?: (failure: { key: string; cause: unknown; givenUp: boolean }) => void
   /** How many times a read that failed by a cause that would fail again is tried again before its
    *  page is given up, read at each failure (`streamingRetryCount`); negative, without end.
@@ -123,6 +123,9 @@ export type Job = {
   state: 'queued' | 'active' | 'waiting'
   /** How many wait on it (`waitShared`). */
   askers: number
+  /** The transfer it is read by while `active`: the jobs it reads together, and `held`, aborted
+   *  once none of them is wanted (`queueEnds.ts`, `letGo`). */
+  transfer?: { held: AbortController; jobs: readonly Job[] }
   promise: Promise<Uint8Array>
   resolve: (value: Uint8Array) => void
   reject: (reason: unknown) => void

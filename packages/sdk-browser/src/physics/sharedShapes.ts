@@ -27,7 +27,8 @@ export interface SharedShape {
   abort: AbortController | null
   /** A soft body's settings: their bytes, kept while held. */
   landed: Uint8Array | null
-  /** Its object answered a 4xx: not asked again while it is held. */
+  /** Its object's read would fail again (a 4xx, an address cut off): not asked again while it is
+   *  held. */
   refused: boolean
   /** Listed for `settle`. */
   listed: boolean

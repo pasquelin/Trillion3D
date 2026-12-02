@@ -164,6 +164,16 @@ test('an encoded body cut on its way is not taken up by a Range: refused by name
   assert.match(String(bytes.error), /cannot resume an encoded body/)
 })
 
+test('an encoded range cut past its encoded span is no whole body: its decoded bytes are no measure of its range', async (t) => {
+  // Two encoded bytes announced, four decoded given before the cut.
+  const headers = { etag: ETAG, 'content-encoding': 'gzip', 'content-range': 'bytes 0-1/10' }
+  const { sent, run } = server(t, [cut([1, 2, 3, 4], headers, 206), 200], 0)
+  const read = checked('http://resume/a.bin', undefined, { headers: { Range: 'bytes=0-1' } })
+  const bytes = await settled(run, read)
+  assert.match(String(bytes.error), /cannot resume an encoded body/)
+  assert.equal(sent.length, 1, 'no Range asked of an encoded body')
+})
+
 test('a body cancelled while its rest is asked lets that request go', async (t) => {
   let restSignal: AbortSignal | undefined
   const pending = (_: string, init: RequestInit) => {

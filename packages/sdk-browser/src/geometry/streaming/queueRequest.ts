@@ -54,15 +54,17 @@ export function jobFor(context: StreamContext, url: string, priority: number): J
 /** `job`'s last asker left: queued, or waiting its turn after a failure, it is dropped. A page
  *  under way is paid for and lands, every page alike: a view that asks it again meanwhile — a
  *  camera turning back, a cell held again — joins its read rather than starting it anew, and the
- *  cache keeps it for a later ask unless its askers keep it (`StreamPage.kept`). */
+ *  cache keeps it for a later ask unless its askers keep it (`StreamPage.kept`); its transfer, if
+ *  none other wants it, sends no request after that one (`letGo`). */
 export function dropQueued(
   context: StreamContext,
   url: string,
   job: Job,
-  end: (url: string, job: Job) => void,
+  { end, letGo }: { end: (url: string, job: Job) => void; letGo: (job: Job) => void },
 ) {
   const { jobs, queue, emit } = context
-  if (jobs.get(url) !== job || job.state === 'active') return
+  if (jobs.get(url) !== job) return
+  if (job.state === 'active') return letGo(job)
   end(url, job)
   emit?.('page-stream-abort', 'Pending request cancelled', () => ({ version: 1, url }))
   queue.remove(job)

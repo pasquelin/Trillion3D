@@ -36,21 +36,27 @@ async function answers(url: string, init: RequestInit, caller?: AbortSignal, as 
 }
 
 /**
- * Whether `url`'s server answers, by one of two requests past every cache; `caller` aborting
- * rejects with its reason. First a `GET` of its first byte in `cors`, as the reads go: a single
- * `Range` is safelisted, no preflight, and what a CORS rule allowing `GET` alone accepts; else a
- * `HEAD` in `no-cors` — an opaque answer is one —, for an address that sends no CORS. A page
- * isolated cross-origin (COEP `require-corp`) is answered by the first where the second fails.
- * Redirects are followed: the Fetch standard fails a cross-origin `no-cors` request of another
- * redirect mode. On a page isolated cross-origin, an address with a query of its own — a signed
- * one, which an extra query breaks into a 403 that sends no CORS, its `no-cors` HEAD refused by
- * COEP — failing both is asked once more as it is, in `cors`.
+ * How `url`'s server answers, by one of two requests past every cache; `caller` aborting rejects
+ * with its reason. First a `GET` of its first byte in `cors`, as the reads go: a single `Range` is
+ * safelisted, no preflight, and what a CORS rule allowing `GET` alone accepts; else a `HEAD` in
+ * `no-cors` — an opaque answer is one —, for an address that sends no CORS. A page isolated
+ * cross-origin (COEP `require-corp`) is answered by the first where the second fails. Redirects are
+ * followed: the Fetch standard fails a cross-origin `no-cors` request of another redirect mode. On
+ * a page isolated cross-origin, an address with a query of its own — a signed one, which an extra
+ * query breaks into a 403 that sends no CORS, its `no-cors` HEAD refused by COEP — failing both is
+ * asked once more as it is, in `cors`. The mode that answered (`cors`: the address is served and
+ * the page allowed to read it, as a read is; `no-cors` alone: reachable, its answer closed to the
+ * page), none for no answer.
  */
-export async function probe(url: string, caller?: AbortSignal) {
+export async function answeredBy(url: string, caller?: AbortSignal) {
   const first = { method: 'GET', headers: { Range: 'bytes=0-0' }, mode: 'cors' } as const
-  if (await answers(url, first, caller)) return true
-  if (await answers(url, { method: 'HEAD', mode: 'no-cors' }, caller)) return true
+  if (await answers(url, first, caller)) return 'cors'
+  if (await answers(url, { method: 'HEAD', mode: 'no-cors' }, caller)) return 'no-cors'
   const signed =
     globalThis.crossOriginIsolated === true && URL.canParse(url) && !!new URL(url).search
-  return signed && answers(url, first, caller, true)
+  return signed && (await answers(url, first, caller, true)) ? 'cors' : undefined
 }
+
+/** Whether `url`'s server answers, in either mode (`answeredBy`). */
+export const probe = async (url: string, caller?: AbortSignal) =>
+  (await answeredBy(url, caller)) !== undefined

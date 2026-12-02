@@ -12,7 +12,7 @@ import { waited } from '../../../../sdk-core/src/runtime/sharedRead.ts'
 import { letGo, watchActivity } from './activityWatch.ts'
 import { heldFolders } from '../streaming/heldFolders.ts'
 import { link, offline } from './connectivity.ts'
-import { probe } from './probe.ts'
+import { answeredBy } from './probe.ts'
 import { signalWith } from '../../../../sdk-core/src/runtime/followSignal.ts'
 import { QUICK_TRIES, quickWait } from './readBackoff.ts'
 import { resumable, type Answered, type Resumer } from './resumedBody.ts'
@@ -37,45 +37,58 @@ export const pause = (ms: number, signal?: AbortSignal) => {
   const elapsed = new Promise<void>((resolve) => (timer = setTimeout(resolve, ms)))
   return waited(elapsed, signal, () => clearTimeout(timer))
 }
+/** Whether `error` is `checked`'s refusal. */
+const isRefusal = (error: unknown): error is EngineError =>
+  error instanceof EngineError && error.code === 'RESOURCE_HTTP_ERROR'
 /** The HTTP status `error` was refused with (`checked`), `null` for none: the network, or an
  *  error of another kind — one whose details carry the status of an answer taken (a JSON that
  *  does not parse) is no refusal. */
 export const refusedStatus = (error: unknown) => {
-  const refused = error instanceof EngineError && error.code === 'RESOURCE_HTTP_ERROR'
-  const status = refused ? error.details.status : null
+  const status = isRefusal(error) ? error.details.status : null
   return typeof status === 'number' ? status : null
 }
-/** Whether the read that failed with `error` is worth asking again (`transient`): a 4xx that
- *  would fail again is not; an error of another kind is. */
-export const retriableError = (error: unknown) => transient(refusedStatus(error))
-/** Whether `error` is `checked`'s refusal for a cause that may pass — a timeout, a rate limit, a
- *  server error —, its quick tries spent: never a reason to give a read up for good. An address cut
- *  off (`cutOff`) is none: it would fail again. */
-export const transientError = (error: unknown) =>
-  error instanceof EngineError &&
-  error.code === 'RESOURCE_HTTP_ERROR' &&
-  retriableError(error) &&
-  error.details.cutOff !== true
+/** Whether `error` is `checked`'s refusal of an address cut off — CORS, a blocker, mixed content,
+ *  an address no network serves (`details.cutOff`) —: refused for the session. */
+export const cutOffError = (error: unknown) => isRefusal(error) && error.details.cutOff === true
+/** Whether the read that failed with `error` is worth asking again, the one answer every reader
+ *  asks: not where it would fail again — an address cut off, a 4xx (`transient`) —; an error of
+ *  another kind is. */
+export const retriableError = (error: unknown) =>
+  !cutOffError(error) && transient(refusedStatus(error))
+/** Whether `error` is `checked`'s refusal for a cause that may pass (`retriableError`) — a
+ *  timeout, a rate limit, a server error, the link —, its quick tries spent or its server's named
+ *  wait handed back (`ReadRequest.held`): never a reason to give a read up for good. */
+export const transientError = (error: unknown) => isRefusal(error) && retriableError(error)
 export { letGo }
 /** What an optional file's absence answers: a 404, or the 403 of a store that hides what it lacks. */
 const ABSENT = new Set([403, 404])
 
+/** Why the address of a read whose origin is reached fails (`blamed`), and whether it is cut off
+ *  by that: else the link failed it, a cause that may pass. */
+type Blame = { why: string; cutOff: boolean }
+/** What goes with every request of a read (`checked`): its `headers`, its `priority`; and, for a
+ *  read that holds one of its reader's slots, `held`, the signal that it is wanted no more. */
+export type ReadRequest = Pick<RequestInit, 'headers' | 'priority'> & { held?: AbortSignal }
 /** One read: its address resolved (`url`) and as its caller named it, its refusal's (`named`), its
- *  origin, its caller's signal, what goes with every request, its failures in a row, its body's
- *  cuts with no byte between, when its origin was last reached as it first failed since its last
- *  answer (`link.reached`, −1 none), its address suspected cut off (`spent`): tries left, and why. */
+ *  origin, the signal of its waits and of each request it sends — its caller's, and its `held` —,
+ *  its caller's alone, which the request in flight follows (`own`), whether it holds a slot, what
+ *  goes with every request, its failures in a row, its body's cuts with no byte between, when its
+ *  origin was last reached as it first failed since its last answer (`link.reached`, −1 none), its
+ *  address suspected (`spent`): the tries left to confirm it. */
 type Read = {
   url: string
   named: string
   origin: string
   signal: AbortSignal | undefined
+  own: AbortSignal | undefined
+  holds: boolean
   request: Pick<RequestInit, 'headers' | 'priority'>
   failures: number
   cuts: number
   reachedAt: number
-  suspect: { left: number; why: string } | undefined
+  suspect: { left: number } | undefined
 }
-/** The tries that confirm an address cut off — refused for the session —, and their wait, ms. */
+/** The tries that confirm a suspected address before it is judged again, and their wait, ms. */
 const CONFIRMS = 2,
   CONFIRM_WAIT_MS = 1_000
 /** One request of a read: its answer and the watch on it, or what it failed by and whether by the
@@ -106,19 +119,20 @@ function refusal(read: Read, response?: Response, cause?: unknown, cutOff = fals
 }
 
 /** One request of `read`, with `headers`, behind its origin's gate but for a folder held in memory,
- *  its answer told to the gate; an aborted signal rejects with its reason. A failure is the
+ *  its answer told to the gate; an aborted signal rejects with its reason, the request once sent
+ *  following its caller's alone (`own`). A failure is the
  *  activity watch's silence where its signal aborted, the network's where it is a network error (a
  *  `TypeError`) or an abort of no one's that we know (a page's `window.stop()`); any other is
  *  refused as it came. */
 async function requested(read: Read, headers = read.request.headers): Promise<Asked> {
-  const { url, origin, signal, request } = read
+  const { url, origin, signal, own, request } = read
   signal?.throwIfAborted()
   const held = heldFolders.answer(url, headers)
-  if (held) return { response: held, watch: watchActivity(signal) }
+  if (held) return { response: held, watch: watchActivity(own) }
   const gate = link.ready(origin, signal)
   if (gate) await gate
   signal?.throwIfAborted()
-  const watch = watchActivity(signal)
+  const watch = watchActivity(own)
   try {
     const response = await fetch(url, { ...request, headers, signal: watch.signal })
     link.answered(origin, url)
@@ -140,42 +154,51 @@ async function requested(read: Read, headers = read.request.headers): Promise<As
 async function spent(read: Read) {
   read.failures = 0
   if (!(link.reached(read.origin) > read.reachedAt)) return link.close(read.origin, read.url)
-  const why = await blamed(read)
-  if (why) read.suspect = { left: CONFIRMS, why }
+  if (await blamed(read)) read.suspect = { left: CONFIRMS }
 }
 
-/** Why `read`'s address alone fails, its origin reached: its own probe answered, CORS or a
- *  refusal; failed, but its origin's answered, a block. None — offline, or both probes failed: the
- *  network down after all —, its origin's gate closed, where the read waits. */
-async function blamed(read: Read) {
+/** Why `read`'s address alone fails, its origin reached, by what its own probe proves
+ *  (`answeredBy`): answered in `cors`, the address is served and the page may read it — the link
+ *  failed the read, a cause that may pass —; answered in `no-cors` alone, it is reachable and the
+ *  page refused it, CORS or a refusal, cut off; failed, but its origin's answered, a block, cut off.
+ *  None — offline, or both probes failed: the network down after all —, its origin's gate closed,
+ *  where the read waits. */
+async function blamed(read: Read): Promise<Blame | undefined> {
   const { origin, url, signal } = read
   if (!offline()) {
-    if (await probe(url, signal)) return 'CORS or refused'
-    if (await link.probe(origin, signal)) return 'blocked or refused'
+    const by = await answeredBy(url, signal)
+    if (by === 'cors') return { why: 'the link drops its requests', cutOff: false }
+    if (by) return { why: 'CORS or refused', cutOff: true }
+    if (await link.probe(origin, signal)) return { why: 'blocked or refused', cutOff: true }
   }
   link.close(origin, url)
   return undefined
 }
 
 /** `read`, its address suspected, failed again by the network, `cause`: one try less to confirm
- *  it, after a short wait; none left, it is judged again (`blamed`) — cut off, refused by name, or,
- *  offline or an outage begun meanwhile, suspected no more, waiting at its gate. */
+ *  it, after a short wait; none left, it is judged again (`blamed`) — refused by name, cut off or
+ *  for a cause that may pass, or, offline or an outage begun meanwhile, suspected no more, waiting
+ *  at its gate. */
 async function confirmed(read: Read, cause: unknown) {
   if (--read.suspect!.left > 0) return pause(CONFIRM_WAIT_MS, read.signal)
-  const why = await blamed(read)
+  const blame = await blamed(read)
   read.suspect = undefined
   read.signal?.throwIfAborted() // a caller gone while it was judged: its reason, no verdict
-  if (why)
-    throw refusal(read, undefined, `cannot read ${read.named}: ${why} (${String(cause)})`, true)
+  if (blame) {
+    const why = `cannot read ${read.named}: ${blame.why} (${String(cause)})`
+    throw refusal(read, undefined, why, blame.cutOff)
+  }
 }
 
 /** The failure of `read` that may pass, counted and waited out (`quickWait`, above the server's
  *  `Retry-After`); its quick tries spent, an answer's is its refusal, the network's goes on
- *  (`spent`). */
+ *  (`spent`). A read that holds a slot never waits in it for a server that named a wait: refused
+ *  at once, the wait in its refusal. */
 async function failedOnce(read: Read, response?: Response) {
+  const named = response ? retryAfter(response) : 0
+  if (named > 0 && read.holds) throw refusal(read, response)
   if (read.reachedAt < 0) read.reachedAt = link.reached(read.origin)
-  if (++read.failures < QUICK_TRIES)
-    return pause(quickWait(read.failures, response ? retryAfter(response) : 0), read.signal)
+  if (++read.failures < QUICK_TRIES) return pause(quickWait(read.failures, named), read.signal)
   if (response) throw refusal(read, response)
   await spent(read)
 }
@@ -234,12 +257,14 @@ const resumerOf = (read: Read): Resumer => ({
     read.reachedAt = -1
   },
   async again(headers, stop) {
-    const outer = read.signal
+    const { signal: outer, own } = read
     read.signal = signalWith(stop, outer)
+    read.own = signalWith(stop, own)
     try {
       return await answered(read, headers)
     } finally {
       read.signal = outer
+      read.own = own
     }
   },
   refuse: (response, cause) => refusal(read, response, cause),
@@ -254,20 +279,26 @@ const resumerOf = (read: Read): Resumer => ({
  * connectivity gate (`connectivity.ts`). The network's failure is never refused: its tries spent,
  * the read waits at its gate, holding its place, as long as the network is down — but where its
  * origin answered meanwhile: its address alone is suspected, probed, and still failing by the
- * network twice more it is cut off — CORS, a block, a refusal —, refused by name (`spent`). An
+ * network twice more it is refused by name (`spent`) — cut off where its probe proves the page
+ * refused it (CORS, a block, a refusal), for a cause that may pass where its probe answered as a
+ * read is (the link dropping its requests). An
  * http address on an https page is refused at once (mixed content), as are a failure that is no
  * network error and one of an address no network serves. A refusal another request would meet
  * again — a 404, a 403 — is not asked twice. What fails is refused by an `EngineError` naming the
  * address; a caller that keeps a read alive longer — the page streamer
  * (`../streaming/failures.ts`) — takes it from there. An aborted `signal` rejects with its reason
  * and asks nothing more; `request` goes with every request: its `headers` (a texture tile's
- * `Range`), its `priority` (a file no image waits for, `low`). The SDK guide states this policy
+ * `Range`), its `priority` (a file no image waits for, `low`). A read that holds one of its
+ * reader's slots (a page's transfer, a texture level's read) says so by `request.held`: a wait its
+ * server names (`Retry-After`) is not waited in the slot — refused at once, the wait in the
+ * refusal, for its reader's failure policy to wait out —; once `held` aborts no further request is
+ * sent — the one in flight lands —, the read rejecting with its reason. The SDK guide states this policy
  * (docs/sdk/create-a-world.md, « Files over HTTP »).
  */
 export async function checked(
   url: string,
   signal?: AbortSignal,
-  request: Pick<RequestInit, 'headers' | 'priority'> = {},
+  { held, ...request }: ReadRequest = {},
 ) {
   // Resolved once against the page: every request, probe and gate of the read names it so.
   const named = url
@@ -276,7 +307,9 @@ export async function checked(
     url,
     named,
     origin: originOf(url),
-    signal,
+    signal: held ? signalWith(held, signal) : signal,
+    own: signal,
+    holds: held !== undefined,
     request,
     failures: 0,
     cuts: 0,

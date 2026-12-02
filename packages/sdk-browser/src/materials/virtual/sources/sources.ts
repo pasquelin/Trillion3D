@@ -251,14 +251,19 @@ export function createTileSources(options: SourcesOptions) {
       return scratches.liveBytes
     },
     /** End of pass: its copies submitted, its working textures freed — all but those built for
-     *  tiles whose feedback, `frame`, has not come round since they were asked. */
+     *  tiles whose feedback, `frame`, has not come round since they were asked —, and the level
+     *  reads the seat `by` asked before it and no more let go. */
     endPass(encoder?: GPUCommandEncoder, frame?: number, by?: object) {
       if (encoder) device.queue.submit([encoder.finish()])
       scratches.drop(frame, by)
+      if (frame !== undefined) for (const held of reads.stores.values()) held.drop(frame, by)
     },
     /** The seat `by` at rest or leaving: the working textures it asked or had built let go, the
-     *  live ones kept (`forget`); whether it held one. */
-    forget: (by: object) => scratches.forget(by),
+     *  live ones kept (`forget`), and the level reads it asked; whether it held a working texture. */
+    forget(by: object) {
+      for (const held of reads.stores.values()) held.drop(Infinity, by)
+      return scratches.forget(by)
+    },
     get reading() {
       return counts.inFlight > 0 || scratches.building !== undefined
     },
