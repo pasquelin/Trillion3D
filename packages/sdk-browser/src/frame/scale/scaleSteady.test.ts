@@ -4,8 +4,7 @@
 // played on the fixture's device (`scaleFit.fixture.ts`) for five minutes of display each, long
 // enough for a failed step's waits, 2 s doubling to 32 s (`scaleAim.ts` `judged`), to play out.
 //
-// What the code did before the cure (the laws below that failed it; one line above each says what it
-// showed):
+// What the code did before the cure (one line above each law says what it showed):
 //
 //   load: GPU time at full    fixed   120 Hz                           60 Hz
 //   scale, R a refresh
@@ -238,12 +237,24 @@ const OVER_BUDGET: Load[] = [
   { ...SEEN, noise: 0, cap: 60 },
 ].flatMap((load) => [load, { ...load, noise: 0.03 }])
 
+/** The longest a learning move may take, ms: the cure's worst is 3.2 s, the seen load held at 60 a
+ *  second with 3 % noise, whose small part per pixel takes that long to tell from the noise. */
+const LEARNING_MS = 4_000
+
 // Before the cure: each sinks to the bounds' least (0.50, 0.43) before the pace slows, and the seen load
 // held at 60 images a second stays there, for frames that full scale shows as fast.
+// The first move, sized on no fixed part, is how the fixed part is told from a part per pixel: it is
+// bounded — over within `LEARNING_MS`, never under the bounds' least —, and from the moment the scale
+// settled (the first minute, as the other laws read it) the scale holds its most.
 test('a fixed part at or above the budget: the scale does not go lower for it', () => {
   const most = (load: Load) => (typeof load.bounds === 'object' ? (load.bounds.max ?? 1) : 1)
   assert.deepEqual(
-    breaking(OVER_BUDGET, (run, load) => minOf(run.scales) >= most(load) * (1 - RUNG)),
+    breaking(OVER_BUDGET, (run, load) => {
+      const top = most(load) * (1 - RUNG),
+        least = controlOf(load).bounds.min,
+        learning = run.scales.every((s, i) => s >= top || run.at[i] - run.start < LEARNING_MS)
+      return learning && minOf(run.scales) >= least && minOf(settledScales(run)) >= top
+    }),
     [],
   )
 })
@@ -288,25 +299,34 @@ test('the same totals with no fixed part settle, noise or none, lag or none: the
   )
 })
 
-test('no step toward a faster cadence, the page’s frame cap at the one the load holds: the loads that hunt settle, so the step moves them', () => {
+// Before the cure the three loads hunted free to step, and settled with the step held off by the
+// page's frame cap at the cadence they hold: the step moved them.
+test('no step toward a faster cadence, the page’s frame cap at the one the load holds: the loads that hunted end at the same scale and cadence free to step, so the step no longer moves them', () => {
   const between = TOTALS.between * HZ120,
-    hunting: Load[] = [
+    hunted: Load[] = [
       { fixed: 0.75 * between, perPixel: 0.25 * between, refresh: HZ120 },
       { fixed: 0.75 * between, perPixel: 0.25 * between, refresh: HZ120, noise: 0.03 },
       SEEN,
-    ]
-  assert.deepEqual(
-    hunting.filter((load) => !hunts(played(load))).map((load) => told(load, played(load))),
-    [],
-    'they hunt free to step',
-  )
-  assert.deepEqual(
-    breaking(
-      hunting.map((load) => ({ ...load, cap: 40 })),
-      (run) => !hunts(run),
-    ),
-    [],
-  )
+    ],
+    /** A run once settled: the scale it holds, its rung, and its images a second. */
+    end = (load: Load, run: Played) => {
+      const settled = settledScales(run)
+      return [
+        hunts(run),
+        Math.round(Math.log(minOf(settled)) / Math.log(1 + RUNG)),
+        Math.round(Math.log(maxOf(settled)) / Math.log(1 + RUNG)),
+        Math.round(rateOf(run, SETTLE_MS, load.refresh)),
+      ]
+    }
+  for (const load of hunted) {
+    const held = { ...load, cap: 40 }
+    assert.deepEqual(
+      end(load, played(load)),
+      end(held, played(held)),
+      `free: ${told(load, played(load))}; held: ${told(held, played(held))}`,
+    )
+    assert.equal(hunts(played(load)), false, told(load, played(load)))
+  }
 })
 
 test('the read-back lag changes no verdict: each load hunts or settles alike with its GPU times read two images late or at once', () => {
