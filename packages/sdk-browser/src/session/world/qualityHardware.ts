@@ -138,8 +138,9 @@ function hardwareAccessors(hold: HardwareHold, chosen: () => void) {
  * `look` starts where nothing is kept for the adapter; `found` is told each time the levels it
  * gives change. The world's opening waits for the read of what is kept (`settled`), never for a
  * run: the first image is drawn at the kept result's levels, else at `MEASURING_LEVEL`, the run
- * measuring once that image is shown (`worldBenchmark`), never beside the opening's compiles and
- * fills; its answer then drawn as any quality change is, the image never held for it.
+ * measuring once that image is shown (`worldBenchmark`) — beside the compiles asked after it and
+ * the streaming's fills, which may still run —; its answer then drawn as any quality change is,
+ * the image never held for it.
  */
 export function qualityHardware(benchmark: QualityBenchmark, found: () => void) {
   const levelsOf = levelsOnce()

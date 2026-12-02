@@ -6,6 +6,7 @@ import { worldSwitches } from './switches.ts'
 import { effect } from '../../../../sdk-core/src/world/effect/index.ts'
 import { DEFAULT_PIXEL_ERROR } from '../../../../sdk-core/src/lod/policy.ts'
 import { countingRuntime, idleRuntime, openOnce, recording } from './switches.fixture.ts'
+import { drawing } from './loading/state.fixture.ts'
 
 /** No frame drawn yet. */
 const unseen = { last: null }
@@ -247,4 +248,26 @@ test('a switch the session reads once as it opens is given by the creation optio
   const given = sessionOptions(options, { ...on.held, ...on.ruled() })
   assert.equal(given.reflectionStatistics, true)
   assert.equal(given.sortedTranslucentPixels, true)
+})
+
+// Mutant, red: the loading told of every write of `drawing` (`drawn()` before `if (on === held.drawing) return` in
+// `sessionAccessors`): a page writing `drawing = true` at each scroll drops the pages its first image awaits, and its listeners are
+// told twice a write.
+test('writing the drawing switch as it stands changes nothing in the loading and tells nobody; a change awaits the image afresh', () => {
+  const runtime = idleRuntime()
+  let switches: ReturnType<typeof worldSwitches> | undefined
+  const { loading, told, frame } = drawing({ drawing: () => switches!.drawing })
+  switches = worldSwitches({}, () => runtime, unseen, undefined, loading.drawingChanged)
+  loading.granted()
+  frame('withheld', 3)
+  const counted = loading.read()
+  assert.deepEqual([counted.step, counted.total], ['pages', 8])
+  const heard = told.length
+  switches.drawing = true
+  assert.equal(loading.read(), counted, 'the counts stand')
+  assert.equal(told.length, heard, 'nobody told')
+  switches.drawing = false
+  switches.drawing = true
+  assert.deepEqual([loading.read().step, loading.read().total], ['image', null], 'drawn again')
+  assert.equal(told.length, heard + 2)
 })
