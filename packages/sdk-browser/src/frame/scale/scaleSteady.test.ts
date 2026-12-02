@@ -64,6 +64,8 @@ const NOISE_CHANGE = 0.03
 /** The share of the scale one rung of the dynamic resolution spans
  *  (`dynamicResolutionChangePercentThreshold`, 2 %). */
 const RUNG = 0.02
+/** The rung scale `s` sits on, a fraction of one between two. */
+const rungOf = (s: number) => Math.log(s) / Math.log(1 + RUNG)
 /** A noisy load's generator seed by default, and the seeds every law with noise plays it over:
  *  one seed proves nothing of a noise. */
 const SEED = 1611
@@ -341,8 +343,8 @@ test('no step toward a faster cadence, the page’s frame cap at the one the loa
       const settled = settledScales(run)
       return [
         hunts(run),
-        Math.round(Math.log(minOf(settled)) / Math.log(1 + RUNG)),
-        Math.round(Math.log(maxOf(settled)) / Math.log(1 + RUNG)),
+        Math.round(rungOf(minOf(settled))),
+        Math.round(rungOf(maxOf(settled))),
         Math.round(rateOf(run, SETTLE_MS, load.refresh)),
       ]
     }
@@ -398,7 +400,7 @@ test('the case seen, 15.5 ms fixed and 1 ms per pixel at full scale, 0.43 to 0.6
 function endOf(load: Load, run: Played) {
   const settled = settledScales(run)
   return {
-    rung: Math.log((minOf(settled) + maxOf(settled)) / 2) / Math.log(1 + RUNG),
+    rung: rungOf((minOf(settled) + maxOf(settled)) / 2),
     refreshes: 1000 / load.refresh / rateOf(run, SETTLE_MS, load.refresh),
   }
 }
@@ -451,7 +453,6 @@ test('a load that changes after it settled ends where a fresh start on the new l
             ),
           ),
         ),
-      rungOf = (s: number) => Math.log(s) / Math.log(1 + RUNG),
       held = Math.round(after.refreshes),
       scale = (1 + RUNG) ** after.rung,
       asFresh =
