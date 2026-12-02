@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { createFieldCache, fieldKeyOf } from './fieldCache.ts'
 import { bytesOf, digested, heldKernel, measures, session } from './fieldCache.fixture.ts'
-import { root, settle } from './runtimeFields.fixture.ts'
+import { compiling, dropping, root, settle } from './runtimeFields.fixture.ts'
 import { sessionFieldCache } from './sessionFields.ts'
 
 // Mutants, each red: a build that got its field left in the line and planned all the same (`landKept` leaving the line and `planOf` its
@@ -168,4 +168,55 @@ test('a session on a world’s clock builds a field the page keeps, and keeps it
   await settle()
   assert.equal(editing.records[0].cached, false)
   for (const one of [first, clock, after, editing, free]) one.fields.dispose()
+})
+
+// Mutant, red: the build's end read before its wait for the workers' room (`build.closed` checked after `planOf` alone, in `measureOne`):
+// the build the editor's field ended takes the room the workers freed and is measured whole, for nothing, the build behind it waiting.
+test('a build another session’s field ends while it waits for the workers’ room is measured by none, the build behind taking that room', async () => {
+  const cache = createFieldCache()
+  const held = heldKernel()
+  const editor = session(cache, held.kernel)
+  editor.fields.fieldOf(root(await digested(1)))
+  await settle()
+  const play = session(cache, compiling().kernel, undefined, 1)
+  const placed = (await Promise.all([1.5, 1, 2].map(digested))).map(root)
+  for (const one of placed) play.fields.fieldOf(one)
+  await settle()
+  const whole = () => play.wholes.map(({ size }) => size)
+  assert.deepEqual(whole(), [1.5], 'the workers full: the shared build waits for their room')
+  held.lands.shift()!()
+  await settle()
+  assert.ok(play.fields.fieldOf(placed[1]), 'the editor’s field ended it')
+  play.wholes[0].land()
+  await settle()
+  assert.deepEqual(whole(), [1.5, 2], 'the room freed goes to the build behind')
+  play.wholes[1].land()
+  await settle()
+  assert.equal(play.fields.building, false)
+  assert.equal(measures(play.asked), 0)
+  for (const one of [editor, play]) one.fields.dispose()
+})
+
+// Mutant, red: the build's end read before its wait for the device's program (`build.closed` checked after `planOf` alone, in
+// `measureOne`): the build the editor's field ended is sent to the device once the program lands, for nothing.
+test('a build another session’s field ends while the device’s program compiles is not sent to the device', async () => {
+  const cache = createFieldCache()
+  const held = heldKernel()
+  const editor = session(cache, held.kernel)
+  editor.fields.fieldOf(root(await digested(1)))
+  await settle()
+  const program = compiling(dropping)
+  const play = session(cache, program.kernel)
+  const placed = root(await digested(1))
+  play.fields.fieldOf(placed)
+  await settle()
+  held.lands.shift()!()
+  await settle()
+  assert.ok(play.fields.fieldOf(placed), 'the editor’s field ended it')
+  assert.equal(play.fields.building, false)
+  program.land()
+  await settle()
+  assert.equal(measures(play.asked), 0, 'nothing sent to the device')
+  assert.deepEqual(play.wholes, [])
+  for (const one of [editor, play]) one.fields.dispose()
 })

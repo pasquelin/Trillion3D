@@ -17,6 +17,7 @@ import type { FieldBuildRecord } from './buildClock.ts'
 import type { FieldCache } from './fieldCache.ts'
 import type { LineOrder, RuntimeFieldTasks } from './fieldLine.ts'
 import { createRuntimeFields } from './runtimeFields.ts'
+import type { KernelProgram } from './voxelKernel.ts'
 import { dropping, tasksIn, treeOf } from './runtimeFields.fixture.ts'
 
 /** The tree of the tetrahedron of `size` metres made anew, with its triangles' digest, as a world's cut makes it
@@ -26,19 +27,33 @@ export const digested = async (size: number): Promise<RayTracingTree> => {
   return { ...tree, digest: await sha256Hex(tree.triangles as Uint32Array<ArrayBuffer>) }
 }
 
-/** A session's fields reading `cache`, measured by `measure`, its line in `order`, its builds counted (`asked`: plans, measures and
- *  assemblies; `planned`, the size of each tetrahedron planned, its largest coordinate) and their records kept. */
-export function session(cache: FieldCache, measure: VoxelKernel = dropping, order?: LineOrder) {
+/** A session's fields reading `cache`, measured by `measure` — its program too, where it tells one (`KernelProgram`) —, its line in
+ *  `order`, its workers measuring `room` builds whole at once, its builds counted (`asked`: plans, measures and assemblies; `planned`,
+ *  the size of each tetrahedron planned, its largest coordinate; `wholes`, each the workers measure whole, landing when the test lets
+ *  it) and their records kept. */
+export function session(
+  cache: FieldCache,
+  measure: VoxelKernel & Partial<KernelProgram> = dropping,
+  order?: LineOrder,
+  room = 0,
+) {
   const asked: string[] = []
   const planned: number[] = []
+  const wholes: { size: number; land: () => void }[] = []
   const records: FieldBuildRecord[] = []
   let built = 0
   const tasks = tasksIn()
   const counted: RuntimeFieldTasks = {
     plan: (...args) => (asked.push('plan'), planned.push(maxOf(args[0])), tasks.plan(...args)),
-    finish: (...args) => (asked.push('finish'), tasks.finish(...args)),
+    finish: (...args) => {
+      if (!args[4]?.long) return (asked.push('finish'), tasks.finish(...args))
+      const size = maxOf(args[1])
+      return new Promise((done) => wholes.push({ size, land: () => done(tasks.finish(...args)) }))
+    },
+    cpuRoom: () => room,
   }
-  const kernel: VoxelKernel = (job, land) => (asked.push('measure'), measure(job, land))
+  const own: VoxelKernel = (job, land) => (asked.push('measure'), measure(job, land))
+  const kernel = Object.assign(own, measure)
   const fields = createRuntimeFields(
     () => kernel,
     counted,
@@ -48,7 +63,7 @@ export function session(cache: FieldCache, measure: VoxelKernel = dropping, orde
     order,
     cache,
   )
-  return { fields, asked, planned, records, built: () => built }
+  return { fields, asked, planned, wholes, records, built: () => built }
 }
 
 /** The session `fields` holds, its first image at the camera, about the placements `roots`. */

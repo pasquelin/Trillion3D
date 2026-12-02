@@ -136,14 +136,18 @@ async function landed(fields: Fields, build: Build, measuring: Promise<Measured>
   else if (!fields.cpu.has(build)) close(fields, build)
 }
 
-/** `build` measured by the device — the builds ahead of it, the kernel's program and its chunks timed on its clock — and assembled once it
- *  landed (`landed`): held once the device takes the next build, when every voxel of this one is sent (`KernelLine.sent`: the next one's
- *  chunks go while its last ones land), else when they landed. Withdrawn once it ends otherwise (`Build.withdraw`): no chunk more. */
-async function measureOnDevice(fields: Fields, build: Build, prepared: PreparedField) {
-  const { clock } = build
+/** The device's program awaited for `build` — the builds ahead of it and the program timed on its clock. */
+async function programFor(fields: Fields, { clock }: Build) {
   clock.record.lineMs = lap(clock)
   if (!ready(fields)) await fields.kernel.program
   clock.record.programMs = lap(clock)
+}
+
+/** `build` measured by the device — its chunks timed on its clock — and assembled once it landed (`landed`): held once the device takes
+ *  the next build, when every voxel of this one is sent (`KernelLine.sent`: the next one's chunks go while its last ones land), else when
+ *  they landed. Withdrawn once it ends otherwise (`Build.withdraw`): no chunk more. */
+function measureOnDevice(fields: Fields, build: Build, prepared: PreparedField) {
+  const { clock } = build
   // The kernel is asked as the measure starts: what it then has to send is this build's.
   const kernel = countedKernel(fields.kernel, clock, fields.order)
   const measured = measureField(kernel, prepared, (build.withdraw ??= new AbortController()).signal)
@@ -152,15 +156,22 @@ async function measureOnDevice(fields: Fields, build: Build, prepared: PreparedF
 }
 
 /** `build` taken by the device: planned — the ones behind it then planning (`plansAhead`), never more —, handed to the workers whole
- *  where they take it (`cpuTakes`), else measured, then assembled beside the builds behind it. */
+ *  where they take it (`cpuTakes`), else measured once the device's program is ready, then assembled beside the builds behind it. A build
+ *  that ended while it waited — its field given by another (`landKept`) — is measured by neither: a measure starts, its withdrawal with it
+ *  (`Build.withdraw`), in the turn that finds the build open, so the build's end withdraws every measure it has. */
 async function measureOne(fields: Fields, build: Build) {
   const { abort } = fields
+  const open = () => !abort.signal.aborted && !build.closed
   try {
     const prepared = await planOf(fields, build)
-    if (prepared && !abort.signal.aborted && !build.closed) {
+    if (prepared && open()) {
       for (const behind of upNext(fields, plansAhead(fields))) void planOf(fields, behind)
-      if (await cpuTakes(fields, build)) return measureOnCpu(fields, build, prepared)
-      return await measureOnDevice(fields, build, prepared)
+      const whole = await cpuTakes(fields, build)
+      if (!whole) await programFor(fields, build)
+      if (open())
+        return whole
+          ? measureOnCpu(fields, build, prepared)
+          : await measureOnDevice(fields, build, prepared)
     }
   } catch (error) {
     if (!abort.signal.aborted) fields.failed(error)
