@@ -226,7 +226,7 @@ function slower(a: ScaleAim, bounds: { min: number }) {
     // Never slower than 30 images a second where the model says the least holds that cadence: a
     // fixed part learnt too high holds the pace no lower; past it, the least is shown slower
     // whatever.
-    held = least > slowest * a.period * budgetShare ? wanted : Math.min(wanted, slowest)
+    held = pastSlowest(a) ? wanted : Math.min(wanted, slowest)
   if (!(held > a.aim)) return false
   a.aim = held
   return true
