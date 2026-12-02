@@ -48,6 +48,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
+import { mulberry32 } from '../../../../math/src/sequence/random.ts'
 import { recordFrame, refreshFraction } from './dynamicResolution.ts'
 import { HZ120, HZ60, refreshControl, simulate, steadyLoad } from './scaleFit.fixture.ts'
 import { createScaleWindow } from './scaleWindow.ts'
@@ -527,6 +528,76 @@ test('a load that changes after it settled ends where a fresh start on the new l
             `${after.rung.toFixed(1)}, ${after.refreshes.toFixed(2)} refreshes an image; fresh ` +
             `${fresh.rung.toFixed(1)}, ${fresh.refreshes.toFixed(2)}; the fit's at ${held}: rung ` +
             `${rungOf(fitted(held)).toFixed(1)}, at ${held - 1}: ${fitted(held - 1).toFixed(3)}`,
+        ]
+  })
+  assert.deepEqual(wrong, [])
+})
+
+/** The late frames of the drift and the step laws before the band (7ba9d7c1d5), by load of `NEAR`
+ *  over its 12 seeds; the laws allow one more a seed, the margin of a frame the noise makes late. */
+const DRIFT_LATE = [77, 42],
+  STEP_LATE = [0, 4]
+
+/** Loads at 120 Hz whose fixed part nears the budget of 60 images a second, where the band holds
+ *  the most: the 85 % load of the noise law, and 15 + 2·s². */
+const NEAR: Load[] = [
+  { fixed: 14.88, perPixel: 2.63, refresh: HZ120 },
+  { fixed: 15, perPixel: 2, refresh: HZ120 },
+]
+
+/** `load` settled for a minute of its frames at 3 % noise, read two images late, then its part per
+ *  pixel `grown(t)` times what it was `t` s after: per frame after, whether it was shown late (past
+ *  the cadence the pace held), the cadence held then, and its scale; the scale before and its
+ *  cadence. */
+function grows(load: Load, seed: number, grown: (t: number) => number, seconds: number) {
+  const control = controlOf(load),
+    clock = { now: 0, frame: 0 },
+    random = mulberry32(seed),
+    perSecond = 1000 / load.refresh
+  let from = Infinity
+  const gpu = (s: number) =>
+    (load.fixed + load.perPixel * grown(Math.max(0, clock.now - from) / 1000) * s * s) *
+    (1 + 0.03 * (2 * random() - 1))
+  const before = simulate(control, 60 * perSecond, { gpu, lag: 2 }, clock, load.refresh)
+  from = clock.now
+  const after = simulate(control, seconds * perSecond, { gpu, lag: 2 }, clock, load.refresh),
+    tail = before.scales.slice(-5 * perSecond)
+  return {
+    late: after.shown.filter((n, i) => n > after.cadences[i]).length,
+    cadences: after.cadences,
+    scales: after.scales,
+    settled: tail.reduce((a, b) => a + b, 0) / tail.length,
+    cadence: before.cadences.at(-1)!,
+  }
+}
+
+// With the band (#1611, withdrawn): a move was refused inside the uncertainty of the model's
+// suggestion, 11 to 16 % of the scale on these loads; on a slow drift the scale stood still till its
+// frames were late, 530 and 1004 late frames on these runs against 77 and 42 before it.
+test('a slow drift of the part per pixel, 1 % more each second for a minute: followed, no more late frames than before the band', () => {
+  const over = NEAR.flatMap((load, i) => {
+    const late = SEEDS.map((seed) => grows(load, seed, (t) => 1 + 0.01 * Math.min(t, 60), 75).late)
+    return late.reduce((a, b) => a + b, 0) <= DRIFT_LATE[i] + SEEDS.length
+      ? []
+      : [`${load.fixed} + ${load.perPixel}·s²: ${late.join(', ')} late frames, seeds 1 to 12`]
+  })
+  assert.deepEqual(over, [])
+})
+
+// With the band (#1611, withdrawn): a 5 % heavier part per pixel moved no 85 % load, and 15 + 2·s²
+// on some seeds only, after up to 22 s: 33 late frames on these runs against 4 before it, and on
+// other noise's draws a seed at full scale and 40 images a second.
+test('a part per pixel 5 % heavier at once: no cadence lost, no more late frames than before the band', () => {
+  const wrong = NEAR.flatMap((load, i) => {
+    const runs = SEEDS.map((seed) => grows(load, seed, () => 1.05, 20)),
+      late = runs.map((run) => run.late),
+      lost = runs.map((run) => run.cadences.filter((k) => k !== run.cadence).length)
+    return late.reduce((a, b) => a + b, 0) <= STEP_LATE[i] + SEEDS.length &&
+      lost.every((n) => n === 0)
+      ? []
+      : [
+          `${load.fixed} + ${load.perPixel}·s²: ${late.join(', ')} late frames, ` +
+            `${lost.join(', ')} off the cadence, seeds 1 to 12`,
         ]
   })
   assert.deepEqual(wrong, [])
