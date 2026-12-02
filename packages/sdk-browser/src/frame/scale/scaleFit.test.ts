@@ -7,7 +7,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fitting, HZ120, refreshControl, simulate } from './scaleFit.fixture.ts'
 import { HISTORY } from './scaleTargets.ts'
-import { NO_TIMING } from './dynamicResolution.ts'
+import { LEVEL_FRAMES, NO_TIMING } from './dynamicResolution.ts'
 
 /** The non-GPU share of every frame, ms: the browser's compositing and the CPU. */
 const OTHER = 0.6
@@ -173,15 +173,52 @@ test('over its budget twice in a row, the render scale moves both fractions at o
   const alone = budgeted()
   for (let i = 0; i < 4; i++) alone.image(20)
   assert.equal(alone.control.edge.now, 1, 'its own panic waits for the change period')
+  // 40 ms at full scale, shrinking with the pixels, past the start-up hold (`LEVEL_FRAMES`).
   const both = budgeted()
-  for (let i = 0; i < 4; i++) both.image(20, 40)
+  for (let i = 0; i < 4 + LEVEL_FRAMES; i++) both.image(20, 40 * both.control.wanted() ** 2)
   assert.ok(both.control.wanted() < 1 && both.control.edge.now < 1, 'the render scale’s does not')
+})
+
+test('after a reset of the history, a frame over its budget keeps the scale for the start-up hold, 32 GPU times or a second at most, then the scale moves', () => {
+  // 40 ms shrinking with the pixels, a GPU time an image: held for `LEVEL_FRAMES` of them — the first
+  // after the reset ignored —, then moved.
+  const counted = budgeted()
+  for (let i = 0; i < LEVEL_FRAMES; i++) counted.image(1, 40 * counted.control.wanted() ** 2)
+  assert.equal(counted.control.wanted(), 1, 'held')
+  counted.image(1, 40)
+  assert.ok(counted.control.wanted() < 1, 'moved past the hold')
+  // A GPU time every tenth image: a second of images, far fewer times, ends it.
+  const control = refreshControl('auto'),
+    clock = { now: 0 }
+  for (let i = 0; i < 8; i++) {
+    control.tick((clock.now += HZ120), true)
+    control.hold()
+  }
+  let images = 0
+  while (control.wanted() === 1 && images < 400) {
+    control.tick((clock.now += HZ120), true)
+    control.drew(control.wanted(), true)
+    if (images++ % 10 === 0) control.observe(40 * control.wanted() ** 2, control.wanted(), true)
+  }
+  assert.ok(images * HZ120 <= 1000 + 20 * HZ120, `${images} images held`)
+  assert.ok(control.wanted() < 1)
+})
+
+test('a GPU time that does not shrink with the pixels sends the render scale back to its most: no scale buys time', () => {
+  const still = budgeted()
+  let least = 1
+  for (let i = 0; i < 4 + LEVEL_FRAMES; i++) {
+    still.image(1, 40)
+    least = Math.min(least, still.control.wanted())
+  }
+  assert.ok(least < 1, 'over its budget twice: the panic moves it past the hold')
+  assert.equal(still.control.wanted(), 1, '40 ms at two scales: all of it fixed')
 })
 
 test('a silent timer, another display and other bounds forget both budgets', () => {
   const lowered = () => {
     const b = budgeted()
-    for (let i = 0; i < 9; i++) b.image(20, 40)
+    for (let i = 0; i < 9 + LEVEL_FRAMES; i++) b.image(20, 40 * b.control.wanted() ** 2)
     assert.ok(b.control.wanted() < 1 && b.control.edge.now < 1)
     return b
   }
