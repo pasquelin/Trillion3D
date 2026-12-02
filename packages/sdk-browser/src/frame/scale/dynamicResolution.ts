@@ -640,6 +640,8 @@ function fitBudget(h: DynamicResolution, f: Fraction, b: number, canChange: bool
   // (`dynamicResolutionThrottlingMaxPercent`).
   if (b === RENDER_SCALE && learning(h, f)) {
     h.next[b] = clamp(current, min, m.top)
+    // The level held is the one drawn: the scale the page's top leaves it.
+    if (h.learnPhase === FIRST_LEVEL) h.learnScale = h.next[b]
     return
   }
   const { weighed } = h,
