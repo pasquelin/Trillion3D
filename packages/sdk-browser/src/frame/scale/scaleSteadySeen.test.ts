@@ -3,7 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
-import { HZ120, HZ60 } from './scaleFit.fixture.ts'
+import { HZ120, HZ60, refreshControl, simulate } from './scaleFit.fixture.ts'
 import {
   breaking,
   controlOf,
@@ -56,6 +56,27 @@ test('a fixed part at or above the budget: the scale does not go lower for it', 
       return learning && minOf(run.scales) >= least && minOf(settledScales(run)) >= top
     }),
     [],
+  )
+})
+
+// Before the cure: the start-up hold kept the level it moved to till the split was told or 4 s
+// passed, its frames all late meanwhile: 12·s² ms, then 40·s² from the move on, held at 0.79 for
+// 4 s of frames five refreshes long at 120 Hz.
+test('a load that jumps during the start-up hold, its frames a refresh or more past their budget: the scale drops within a second, no wait for the hold’s end', () => {
+  const control = refreshControl('auto'),
+    clock = { now: 0, frame: 0 }
+  let jumped = Infinity
+  const gpu = (s: number) => {
+    if (s < 1 && jumped === Infinity) jumped = clock.now
+    return (clock.now >= jumped ? 40 : 12) * s * s
+  }
+  const { scales, at } = simulate(control, 5 * 120, { gpu, lag: 2 }, clock, HZ120),
+    moved = scales.findIndex((s) => s < 1),
+    dropped = scales.findIndex((s, i) => i > moved && s < scales[moved])
+  assert.ok(moved > 0, 'the hold’s move')
+  assert.ok(
+    dropped > 0 && at[dropped] - at[moved] < 1000,
+    `held at ${scales[moved].toFixed(3)} for ${((dropped > 0 ? at[dropped] : clock.now) - at[moved]).toFixed(0)} ms`,
   )
 })
 
