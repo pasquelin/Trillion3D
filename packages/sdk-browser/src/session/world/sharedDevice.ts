@@ -21,12 +21,14 @@ export const DEVICE_REST_MS = LINGER_MS
 
 /** The engine's device and the worlds drawing on it, each told of a loss; `refused` once the grant
  *  asked last was refused, for good: the next world asks a device anew; `wake` while no world
- *  draws on it, which ends its rest (`restDevice`). */
+ *  draws on it, which ends its rest (`restDevice`); `kept` while that rest has no end but a world
+ *  or the page hidden (`keepWorldDevice`). */
 type SharedDevice = {
   held: HeldWorldDevice
   worlds: Set<{ regranted: (lostAt: number) => void }>
   refused: boolean
   wake: (() => void) | undefined
+  kept: boolean
 }
 
 /** The device the engine hands out: none before the first world, none once the last is gone. */
@@ -44,6 +46,7 @@ function sharedDevice(hold: (told: (lostAt: number) => void) => HeldWorldDevice)
     worlds,
     refused: false,
     wake: undefined,
+    kept: false,
     // A loss reaches every world on the device, once the grant it asks next is in place.
     held: hold((lostAt) => {
       watchGrant(shared, shared.held.pending)
@@ -61,16 +64,18 @@ function letGo(shared: SharedDevice) {
   if (current === shared) current = undefined
 }
 
-/** `shared`, which no world draws on any more, rests (`rest`): its tenure ends now, the device and
- *  its pipelines are kept `DEVICE_REST_MS` for the next world, given back at its end, as the page
- *  hides, or as the device is lost. */
-function restDevice(shared: SharedDevice) {
+/** `shared`, which no world draws on, rests (`rest`): its tenure ends now, the device and its
+ *  pipelines are kept for the next world — `DEVICE_REST_MS`, or until a world takes it where it is
+ *  `kept` —, given back at its end, as the page hides, or as the device is lost. */
+function restDevice(shared: SharedDevice, kept = false) {
   const doc = globalThis.document
   const hidden = () => pageHidden() && letGo(shared)
-  const timer = later(() => letGo(shared), DEVICE_REST_MS)
+  const timer = kept ? undefined : later(() => letGo(shared), DEVICE_REST_MS)
   doc?.addEventListener('visibilitychange', hidden)
+  shared.kept = kept
   shared.wake = () => {
     shared.wake = undefined
+    shared.kept = false
     clearTimeout(timer)
     doc?.removeEventListener('visibilitychange', hidden)
   }
@@ -87,6 +92,54 @@ function wakeDevice(shared: SharedDevice) {
   return shared
 }
 
+/**
+ * THE ENGINE'S DEVICE KEPT FOR THE WORLD TO COME (`prepareEngine`): the device every world that
+ * names none draws on, asked now where none is — or the one resting after the last world —, and
+ * held as a resting one is (`restDevice`), its tenure over, with no end but the first world that
+ * takes it or the page hidden: from then on the rules of `shareWorldDevice`. What a preparation
+ * compiles on it is what that world finds made. None where a world draws on it already, or on a
+ * page hidden. `key` is the same object for as long as this device is the engine's; `ready`
+ * settles with its first grant. `hold` stands for the engine's holder.
+ */
+export function keepWorldDevice(
+  hold: (told: (lostAt: number) => void) => HeldWorldDevice = holdWorldDevice,
+) {
+  if (pageHidden() || (current && !current.refused && current.worlds.size > 0)) return undefined
+  const shared = current && !current.refused ? current : sharedDevice(hold)
+  if (!shared.kept) {
+    shared.wake?.()
+    restDevice(shared, true)
+  }
+  const { held } = shared
+  return {
+    key: held as object,
+    ready: held.ready,
+    get gpuDevice() {
+      return held.gpuDevice
+    },
+  }
+}
+
+/** What a preparation holds on each device until a session opens on it (`holdUntilOpened`). */
+const untilOpened = new WeakMap<GPUDevice, (() => void)[]>()
+
+/** `release` called once a world opens a session on `device` — its first image's programs
+ *  asked by then —, or never where the device goes first: what a preparation holds for that session
+ *  (`prepareEngine`). */
+export function holdUntilOpened(device: GPUDevice, release: () => void) {
+  const held = untilOpened.get(device)
+  if (held) held.push(release)
+  else untilOpened.set(device, [release])
+}
+
+/** A session opened on `device`: what was held for it let go (`holdUntilOpened`). */
+function openedOn(device: GPUDevice | undefined) {
+  const held = device && untilOpened.get(device)
+  if (!held) return
+  untilOpened.delete(device)
+  for (const release of held) release()
+}
+
 /** @internal
  * THE ENGINE'S ONE DEVICE FOR EVERY WORLD THAT NAMES NONE: the first world asks it
  * (`holdWorldDevice`), every later one draws on it — each with its own sessions, scene, sky, exposure, display curve and controls,
@@ -94,7 +147,8 @@ function wakeDevice(shared: SharedDevice) {
  * and the last one disposed ends its tenure — every buffer and texture made in it destroyed — and
  * gives the device back `DEVICE_REST_MS` later, or as its page hides: a world made meanwhile draws
  * on it, every pipeline compiled on it found made (`restDevice`); a device granted to no world
- * yet is given back at once. A loss reaches every world on it: each reopens on the
+ * yet is given back at once. One the engine's preparation keeps (`keepWorldDevice`) is the one
+ * the first world takes. A loss reaches every world on it: each reopens on the
  * next device granted, after the one wait (`REGRANT_WAITS_MS`). A device refused for good
  * (`WEBGPU_UNAVAILABLE`, `webgpuLost`) is handed to no later world, which asks one anew. `hold`
  * stands for the engine's holder.
@@ -115,7 +169,10 @@ export function shareWorldDevice(
     get gpuDevice() {
       return held.gpuDevice
     },
-    opened: () => held.opened(),
+    opened() {
+      held.opened()
+      openedOn(held.gpuDevice)
+    },
     dispose() {
       if (!shared.worlds.delete(world) || shared.worlds.size > 0) return
       if (held.gpuDevice && !pageHidden() && current === shared) restDevice(shared)
@@ -170,7 +227,7 @@ export function pageWorldDevice(
     get gpuDevice() {
       return gpuDevice
     },
-    opened() {},
+    opened: () => openedOn(device),
     dispose() {
       told = undefined
       hearers.delete(hear)
@@ -192,6 +249,9 @@ const pageHearers = oncePerDevice((device: GPUDevice) => {
   })
   return page
 })
+
+/** Whether a world draws on the page's `device` (`pageWorldDevice`). */
+export const pageDeviceDrawn = (device: GPUDevice) => !!pageHearers.known(device)?.hearers.size
 
 /** The device of a world: the page's (`pageWorldDevice`), else the engine's one
  *  (`shareWorldDevice`). */
