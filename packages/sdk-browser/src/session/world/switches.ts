@@ -12,6 +12,7 @@ import { temporalAntialiasingLevel } from '../../../../sdk-core/src/contracts/ma
 import { worldFamilies, type WorldFamilies } from './ruledSwitches.ts'
 import { rasterAccessors, ruledAccessors } from './ruledAccessors.ts'
 import { ABANDONED } from '../../../../sdk-core/src/runtime/abandoned.ts'
+import { nothing } from '../../../../sdk-core/src/runtime/nothing.ts'
 import {
   ambientCubemapAccessors,
   heldSwitches,
@@ -115,13 +116,15 @@ const composed = <T extends object, P extends object[]>(base: T, ...parts: P) =>
  * A session is given the switches when it starts opening and draws frames before it is open,
  * which no setter reaches: what the page changed meanwhile is written into it once open (`apply`).
  * `benchmark` makes the quality's hardware benchmark (`benchmarkSource.ts`), stopped by `dispose`;
- * without it, the world has none.
+ * without it, the world has none. `drawn` is told each time whether the world draws changes (the
+ * world's loading, `drawingChanged`).
  */
 export function worldSwitches(
   options: WorldOptions,
   runtime: () => SwitchedRuntime,
   frames: { readonly last: FrameMetrics | null },
   benchmark?: (signal: AbortSignal) => QualityBenchmark,
+  drawn: () => void = nothing,
 ): WorldSwitches {
   const invalidate = () => runtime().invalidate()
   const settings: WorldSettings = createWorldSettings()
@@ -173,7 +176,7 @@ export function worldSwitches(
     rasterAccessors(families),
     ruledAccessors(families),
     ambientCubemapAccessors(held, families, runtime, invalidate),
-    sessionAccessors(held, runtime, invalidate),
+    sessionAccessors(held, runtime, invalidate, drawn),
   )
 }
 /** What `worldSwitches` builds, named part by part, so the types that hold it refer to its parts

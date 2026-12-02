@@ -3,10 +3,18 @@
 // meanwhile draws on it —, given back then, as the page hides or as it is lost; a loss
 // reaches each world, which reopens on the next device; a device refused for good is handed to no
 // later world. A page's own device is shared by the worlds given it and destroyed by none of them.
+// What a preparation holds for the next session is let go by a world's session, never by the
+// preparation's own.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { holdWorldDevice, REGRANT_WAITS_MS, STEADY_MS, type DeviceClock } from './device.ts'
-import { DEVICE_REST_MS, pageWorldDevice, shareWorldDevice } from './sharedDevice.ts'
+import {
+  DEVICE_REST_MS,
+  heldUntilOpened,
+  holdUntilOpened,
+  pageWorldDevice,
+  shareWorldDevice,
+} from './sharedDevice.ts'
 import { fakePage } from './fakePage.fixture.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
@@ -273,4 +281,19 @@ test("a world opened on the page's device after its loss is told it as the world
     late.pending,
     (error: Error & { code?: string }) => error.code === 'WEBGPU_LOST',
   )
+})
+
+test('what a preparation holds is let go by the next world’s session, never by the preparation’s own', () => {
+  const device = fakeDevice().device as unknown as GPUDevice
+  let released = 0
+  holdUntilOpened(device, () => void released++)
+  const preparation = pageWorldDevice(device, () => {}, undefined, true)
+  preparation.opened()
+  assert.equal(released, 0, 'the preparation’s session lets go of nothing')
+  assert.equal(heldUntilOpened(device), 1)
+  const world = pageWorldDevice(device, () => {})
+  world.opened()
+  assert.equal(released, 1, 'a world’s session lets it go')
+  assert.equal(heldUntilOpened(device), 0)
+  for (const done of [preparation, world]) done.dispose()
 })

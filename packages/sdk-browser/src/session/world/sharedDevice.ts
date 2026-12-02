@@ -22,13 +22,15 @@ export const DEVICE_REST_MS = LINGER_MS
 /** The engine's device and the worlds drawing on it, each told of a loss; `refused` once the grant
  *  asked last was refused, for good: the next world asks a device anew; `wake` while no world
  *  draws on it, which ends its rest (`restDevice`); `kept` while that rest has no end but a world
- *  or the page hidden (`keepWorldDevice`). */
+ *  or the page hidden (`keepWorldDevice`); `preparing`, the preparations in flight on it, each
+ *  holding it as a world does. */
 type SharedDevice = {
   held: HeldWorldDevice
   worlds: Set<{ regranted: (lostAt: number) => void }>
   refused: boolean
   wake: (() => void) | undefined
   kept: boolean
+  preparing: number
 }
 
 /** The device the engine hands out: none before the first world, none once the last is gone. */
@@ -51,6 +53,7 @@ function sharedDevice(hold: (told: (lostAt: number) => void) => HeldWorldDevice)
     refused: false,
     wake: undefined,
     kept: false,
+    preparing: 0,
     // A loss reaches every world on the device, once the grant it asks next is in place.
     held: hold((lostAt) => {
       watchGrant(shared, shared.held.pending)
@@ -105,7 +108,9 @@ function wakeDevice(shared: SharedDevice) {
  * takes it or the page hidden: from then on the rules of `shareWorldDevice`. What a preparation
  * compiles on it is what that world finds made. None where a world draws on it already, or on a
  * page hidden. `key` is the same object for as long as this device is the engine's; `ready`
- * settles with its first grant. `hold` stands for the engine's holder.
+ * settles with its first grant; `preparing` holds the device until the preparation it is handed
+ * settles: the last world disposed meanwhile rests it kept (`shareWorldDevice`), never given back
+ * under it. `hold` stands for the engine's holder.
  */
 export function keepWorldDevice(
   hold: (told: (lostAt: number) => void) => HeldWorldDevice = holdWorldDevice,
@@ -121,6 +126,10 @@ export function keepWorldDevice(
     get gpuDevice() {
       return held.gpuDevice
     },
+    preparing(settled: Promise<void>) {
+      shared.preparing++
+      void settled.finally(() => void shared.preparing--)
+    },
   }
 }
 
@@ -133,6 +142,10 @@ const untilOpened = oncePerDevice((): (() => void)[] => [])
 export function holdUntilOpened(device: GPUDevice, release: () => void) {
   untilOpened(device).push(release)
 }
+
+/** How many releases wait for a session to open on `device` (`holdUntilOpened`).
+ *  @internal */
+export const heldUntilOpened = (device: GPUDevice) => untilOpened.known(device)?.length ?? 0
 
 /** A session opened on `device`: what was held for it let go (`holdUntilOpened`). */
 function openedOn(device: GPUDevice | undefined) {
@@ -150,10 +163,10 @@ function openedOn(device: GPUDevice | undefined) {
  * gives the device back `DEVICE_REST_MS` later, or as its page hides: a world made meanwhile draws
  * on it, every pipeline compiled on it found made (`restDevice`); a device granted to no world
  * yet is given back at once. One the engine's preparation keeps (`keepWorldDevice`) is the one
- * the first world takes. A loss reaches every world on it: each reopens on the
- * next device granted, after the one wait (`REGRANT_WAITS_MS`). A device refused for good
- * (`WEBGPU_UNAVAILABLE`, `webgpuLost`) is handed to no later world, which asks one anew. `hold`
- * stands for the engine's holder.
+ * the first world takes; the last world disposed while a preparation runs on it rests it kept. A
+ * loss reaches every world on it: each reopens on the next device granted, after the one wait
+ * (`REGRANT_WAITS_MS`). A device refused for good (`WEBGPU_UNAVAILABLE`, `webgpuLost`) is handed to
+ * no later world, which asks one anew. `hold` stands for the engine's holder.
  */
 export function shareWorldDevice(
   regranted: (lostAt: number) => void,
@@ -177,7 +190,8 @@ export function shareWorldDevice(
     },
     dispose() {
       if (!shared.worlds.delete(world) || shared.worlds.size > 0) return
-      if (held.gpuDevice && !pageHidden() && current === shared) restDevice(shared)
+      if (held.gpuDevice && !pageHidden() && current === shared)
+        restDevice(shared, shared.preparing > 0)
       else letGo(shared)
     },
   }
@@ -187,7 +201,9 @@ export function shareWorldDevice(
  * A device the page hands its worlds (`WorldOptions.device`): each draws on it, every world given
  * it shares it, and none destroys it — the page does. Lost, or destroyed by the page, no other is
  * asked in the page's place: each world is told, closes, and fails by name (`pageDeviceLost`); the
- * page asks for another and creates its worlds on it. `now` stands for the machine's clock.
+ * page asks for another and creates its worlds on it. `now` stands for the machine's clock. A
+ * preparation's world (`prepares`) opens no session a preparation holds pipelines for
+ * (`holdUntilOpened`).
  *
  * The page's device outlives its worlds — an editor makes preview worlds on its own long-lived
  * device —: one listener the device keeps hears its loss for every world on it (`pageHearers`), and
@@ -198,6 +214,7 @@ export function pageWorldDevice(
   device: GPUDevice,
   regranted: (lostAt: number) => void,
   now: () => number = cpuNow,
+  prepares = false,
 ): WorldDevice {
   let gpuDevice: GPUDevice | undefined = device,
     pending = Promise.resolve(),
@@ -229,7 +246,7 @@ export function pageWorldDevice(
     get gpuDevice() {
       return gpuDevice
     },
-    opened: () => openedOn(device),
+    opened: () => void (prepares || openedOn(device)),
     dispose() {
       told = undefined
       hearers.delete(hear)
@@ -256,6 +273,9 @@ const pageHearers = oncePerDevice((device: GPUDevice) => {
 export const pageDeviceDrawn = (device: GPUDevice) => !!pageHearers.known(device)?.hearers.size
 
 /** The device of a world: the page's (`pageWorldDevice`), else the engine's one
- *  (`shareWorldDevice`). */
-export const worldDevice = (given: GPUDevice | undefined, regranted: (lostAt: number) => void) =>
-  given ? pageWorldDevice(given, regranted) : shareWorldDevice(regranted)
+ *  (`shareWorldDevice`); a preparation's world (`prepares`) is handed the device it prepares. */
+export const worldDevice = (
+  given: GPUDevice | undefined,
+  regranted: (lostAt: number) => void,
+  prepares = false,
+) => (given ? pageWorldDevice(given, regranted, cpuNow, prepares) : shareWorldDevice(regranted))

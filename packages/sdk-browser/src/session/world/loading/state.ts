@@ -296,7 +296,7 @@ function sayFault(life: Life, error: Pick<EngineError, 'code' | 'message'>) {
 }
 
 /** The life of a world's loading (`Life`) over what it holds (`held`, `heldAtStart`), where it
- *  stands as last told (`read`), and what hears its `drawing` written (`drawingChanged`): a change
+ *  stands as last told (`read`), and what hears its `drawing` changed (`drawingChanged`): a change
  *  told to its `listeners` only when where it stands changed — whether the world draws read at each
  *  (`imageWithheld`) —, its frames heard from now on where it draws. */
 function livedLoading(

@@ -142,12 +142,17 @@ function loadingOf(
   return worldLoadingOf({ canvas, frames, device, fields, drawing }, options, headless)
 }
 
+/** The first image of a preparation's world, which no one sees. */
+const NEVER_SHOWN = new Promise<void>(() => {})
+
 /** What a world draws with: its device (the page's, else the engine's one, `worldDevice`), a loss
  *  of it renewing the `runtime`'s session, and the quality's hardware benchmark run on it, with the
  *  life its module (`modules`) stops and whose runs read its state — a world being disposed
  *  (`state`) ends them with its own end —, the run `'auto'` makes started once its `loading` says
- *  its first image shown; for a headless world, its own and none. Each part made after it is read
- *  late. */
+ *  its first image shown; for a headless world, its own and none. A preparation's world
+ *  (`prepares`, `prepareEngine`) shows its image to none: its `'auto'` run never measures — no code
+ *  fetched, nothing kept — and its levels are those `'auto'` opens a world with; its sessions are
+ *  none a preparation holds pipelines for (`worldDevice`). Each part made after it is read late. */
 function worldDrawing(
   options: WorldOptions,
   headless: HeadlessParts | undefined,
@@ -161,14 +166,16 @@ function worldDrawing(
     modules: () => WorldParts['modules']
     loading: () => WorldLoadingState
   },
+  prepares: boolean,
 ) {
   if (headless) return { device: headless.device, benchmark: undefined }
-  const device = worldDevice(options.device, (lostAt) => runtime().renew('device-lost', lostAt))
+  const regranted = (lostAt: number) => runtime().renew('device-lost', lostAt)
+  const device = worldDevice(options.device, regranted, prepares)
   const life = benchmarkLife(
     () => modules().page.state('benchmark'),
     () => state.disposed,
   )
-  const shown = () => whenFirstImageShown(loading())
+  const shown = prepares ? () => NEVER_SHOWN : () => whenFirstImageShown(loading())
   return { device, benchmark: { life, quality: benchmarkOf(device, life, shown) } }
 }
 
@@ -473,16 +480,17 @@ function modulesWithLives(
  *  world with none opens none. A world an option refuses once its device was asked — a physics
  *  option, a setting — gives back what it took meanwhile: its share of the device, its timers, its
  *  hearing of the families' refusals, its loading and the indicator it would show, the canvas it
- *  made. */
+ *  made. One that `prepares` is a preparation's (`worldDrawing`). */
 export function worldParts(
   target: WorldTarget,
   options: WorldOptions,
   headless?: HeadlessParts,
+  prepares = false,
 ): WorldParts {
   const { canvas, release: releaseCanvas } = resolveWorldTarget(target)
   const taken: { dispose(): void }[] = [{ dispose: releaseCanvas }]
   try {
-    return builtParts({ canvas, releaseCanvas }, options, headless, taken)
+    return builtParts({ canvas, releaseCanvas }, options, headless, taken, prepares)
   } catch (error) {
     for (const part of taken.reverse()) part.dispose()
     throw error
@@ -512,6 +520,7 @@ function builtParts(
   options: WorldOptions,
   headless: HeadlessParts | undefined,
   taken: { dispose(): void }[],
+  prepares: boolean,
 ): WorldParts {
   const invalidate = () => runtime.invalidate()
   // The runtime and the modules as they stand when read: what is made before them reads them late.
@@ -526,7 +535,7 @@ function builtParts(
     ...{ runtime: lateRuntime, modules: () => modules },
     ...{ loading: () => loading, switches: () => switches },
   }
-  const { device, benchmark } = worldDrawing(options, headless, state, late)
+  const { device, benchmark } = worldDrawing(options, headless, state, late, prepares)
   taken.push(device)
   const loading = loadingOf({ canvas, frames, device }, late, options, headless)
   taken.push({ dispose: () => loading.close() }) // its indicator, frames' hook, device's hearing
@@ -534,7 +543,13 @@ function builtParts(
   const scene = new Scene(loader)
   const guides = () => switches.guides
   const views = worldViewsOf(canvas, options, invalidate, guides, () => state.camera)
-  const switches: WorldSwitches = worldSwitches(options, () => runtime, frames, benchmark?.quality)
+  const switches: WorldSwitches = worldSwitches(
+    options,
+    () => runtime,
+    frames,
+    benchmark?.quality,
+    loading.drawingChanged,
+  )
   taken.push(switches)
   const { particles, listener, modules, partition, vehicleSounds } = modulesWithLives(
     { canvas, switches, frames, state, headless, scene, physics: () => physics, benchmark },

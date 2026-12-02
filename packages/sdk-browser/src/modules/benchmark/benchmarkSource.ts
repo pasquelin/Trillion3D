@@ -209,9 +209,9 @@ export function benchmarkLife(state: () => ModuleState, disposed: () => boolean)
  * module is off, waits on the measure of its device (`measureOf`, one at a time on an adapter whichever world
  * asks) under the world's own stop, which refuses it at once wherever the measure stands; the
  * measure goes on while another world waits on it, and is stopped once none does. The run
- * `'auto'` makes (`found`) waits for the world's first image (`shown`), then for its page shown,
- * first: its processor tests and its graphics rounds never share the machine with the opening's
- * compiles and fills.
+ * `'auto'` makes (`found`) starts once the world's first image is shown (`shown`) and its page is
+ * shown: the compiles that image waited for are done, while those asked after it and the
+ * streaming's fills may still run beside it.
  */
 function pageBenchmark(
   device: () => Promise<GPUDevice | undefined>,
