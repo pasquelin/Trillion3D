@@ -34,20 +34,14 @@ const posesCopied = (from: number, at: number, n: number) =>
   })
 
 /** The kept poses of `count` placements on a device, and those of the cut they replace, laid out
- *  for `room` placements and holding `before`, whose worlds' and kept poses' tables note what is
+ *  for `count` placements and holding `before`, whose worlds' and kept poses' tables note what is
  *  copied out of them. */
-function swapped(count: number, before: number, room = before) {
+function swapped(count: number, before: number) {
   const { device } = fakeDevice()
   const poses = createPreviousPoses(device, noting().table, count),
     worlds = noting(),
     older = noting()
-  const kept = {
-    ...poses.kept,
-    worlds: worlds.table,
-    table: older.table,
-    count: room,
-    held: () => before,
-  }
+  const kept = { ...poses.kept, worlds: worlds.table, table: older.table, held: () => before }
   return { poses, older: { kept }, worlds, table: older }
 }
 
@@ -63,17 +57,10 @@ test('a cut packed over the placements a compaction keeps takes each kept pose a
   assert.deepEqual(worlds.copies, runs, 'the worlds they were kept from')
 })
 
-test('a cut grown over the old one’s placements takes their poses and worlds by rank', () => {
-  const { poses, older, worlds, table } = swapped(5, 3)
-  poses.adopt(older)
-  assert.deepEqual(table.copies, posesCopied(0, 0, 3), 'the kept poses')
-  assert.deepEqual(worlds.copies, posesCopied(0, 0, 3), 'the worlds they were kept from')
-})
-
-test('a cut grown over the old one’s placements takes theirs alone, never the room the old one kept', () => {
-  // The old cut's tables are laid out for 8 placements and hold 3: past them its worlds hold none,
+test('a cut grown over the old one’s placements takes theirs alone by rank, never the room the old one kept', () => {
+  // The old cut's tables are laid out for 5 placements and hold 3: past them its worlds hold none,
   // which would overwrite those the new cut packed there.
-  const { poses, older, worlds, table } = swapped(8, 3, 8)
+  const { poses, older, worlds, table } = swapped(5, 3)
   poses.adopt(older)
   assert.deepEqual(table.copies, posesCopied(0, 0, 3), 'the kept poses')
   assert.deepEqual(worlds.copies, posesCopied(0, 0, 3), 'the worlds they were kept from')
