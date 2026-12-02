@@ -1,4 +1,4 @@
-import { clamp, lerp } from '../../../../math/src/scalar/reals.ts'
+import { clamp, clampLowWins, lerp } from '../../../../math/src/scalar/reals.ts'
 import { DYNAMIC_RESOLUTION_RULES } from '../../../../sdk-core/src/contracts/dynamicResolutionOptions.ts'
 import type { SettingValues } from '../../../../sdk-core/src/contracts/settingRules.ts'
 
@@ -452,7 +452,7 @@ function suggest(h: DynamicResolution, f: Fraction, m: Model, b: number, reach: 
     headed = m.budgetMs * (1 - m.headroom),
     // Where the fixed part nears it, the headroom's target leaves the pixels no more time than the
     // headroom itself frees beyond the noise, up to the time kept.
-    target = Math.max(headed, Math.min(fixed + kept - headed, kept))
+    target = clampLowWins(fixed + kept - headed, headed, kept)
   // The fixed part alone at or over what the budget keeps: no scale meets it, and fewer pixels buy no
   // time — the most there is (a named budget no aim relaxes; else the aim slows first, `scaleAim.ts`).
   if (target <= fixed) {
