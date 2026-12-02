@@ -210,7 +210,7 @@ function slower(a: ScaleAim, bounds: { min: number }) {
       fixedMs + SURE_SPLIT * fixedErrorMs >=
       a.aim * a.period * budgetShare - NOISE_MARGIN * noiseMs,
     over = least > a.aim * a.period * targetShare,
-    wanted = over ? Math.max(shown, eaten ? a.aim + 1 : 0) : eaten ? a.aim + 1 : 0,
+    wanted = Math.max(over ? shown : 0, eaten ? a.aim + 1 : 0),
     // Never slower than 30 images a second where the model says the least holds that cadence: a
     // fixed part learnt too high holds the pace no lower; past it, the least is shown slower
     // whatever.
@@ -243,15 +243,18 @@ function steps(a: ScaleAim, p: FramePace, paced: boolean) {
     // time taken as theirs, as before any model.
     model = fixedMs > 0 && pixelMs >= 0
   if (a.failed === changes) return false
-  const target = (held - 1) * period * targetShare,
+  let to = s * STEP_SCALE,
+    // The share of the frame's GPU time the step takes off.
+    off = STEP
+  if (model) {
     // The scale the fit would choose for the faster cadence; within one step of the scale, and the
     // bounds, or no step: a cadence above is never bought with more than a quarter of the pixels.
-    fitted = pixelMs > 0 ? Math.sqrt(Math.max(0, target - fixedMs) / pixelMs) : s,
-    to = model ? Math.min(fitted, s) : s * STEP_SCALE
-  if (model && !(fitted >= Math.max(least, s * STEP_SCALE))) return false
-  const whole = fixedMs + pixelMs * s * s,
-    // The share of the frame's GPU time the step takes off.
-    off = model ? (whole > 0 ? (pixelMs * (s * s - to * to)) / whole : 0) : STEP
+    const target = (held - 1) * period * targetShare,
+      fitted = pixelMs > 0 ? Math.sqrt(Math.max(0, target - fixedMs) / pixelMs) : s
+    if (!(fitted >= Math.max(least, to))) return false
+    to = Math.min(fitted, s)
+    off = (pixelMs * (s * s - to * to)) / (fixedMs + pixelMs * s * s)
+  }
   const r = p.reading,
     d = a.stepped,
     less = 1 - off
