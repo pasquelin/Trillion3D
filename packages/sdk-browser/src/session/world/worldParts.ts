@@ -512,6 +512,17 @@ function followSettings({
   followWorldVehicleSounds(vehicleSounds, scene, switches.settings, frames.clock)
 }
 
+/** A world's switches: its `'auto'` quality measured by `benchmark`, a headless world's by none,
+ *  and its loading told of each change of `drawing`. */
+function switchesOf(
+  options: WorldOptions,
+  { frames, loading }: Pick<WorldParts, 'frames' | 'loading'>,
+  runtime: () => WorldParts['runtime'],
+  benchmark: ReturnType<typeof worldDrawing>['benchmark'],
+): WorldSwitches {
+  return worldSwitches(options, runtime, frames, benchmark?.quality, loading.drawingChanged)
+}
+
 /** `worldParts` on its canvas, each part that holds something once made filed in `taken`. */
 function builtParts(
   { canvas, releaseCanvas }: Pick<WorldParts, 'canvas' | 'releaseCanvas'>,
@@ -529,11 +540,9 @@ function builtParts(
   const frames = createWorldFrames(diagnostic.why, options.fixedTimeStep)
   const pools = worldPools(options)
   const state = startingState()
-  const late = {
-    ...{ runtime: lateRuntime, modules: () => modules },
-    ...{ loading: () => loading, switches: () => switches },
-  }
-  const { device, benchmark } = worldDrawing(options, headless, state, late, prepares)
+  const drawn = { runtime: lateRuntime, modules: () => modules, loading: () => loading }
+  const late = { runtime: lateRuntime, switches: () => switches }
+  const { device, benchmark } = worldDrawing(options, headless, state, drawn, prepares)
   taken.push(device)
   const loading = loadingOf({ canvas, frames, device }, late, options, headless)
   taken.push({ dispose: () => loading.close() }) // its indicator, frames' hook, device's hearing
@@ -541,13 +550,7 @@ function builtParts(
   const scene = new Scene(loader)
   const guides = () => switches.guides
   const views = worldViewsOf(canvas, options, invalidate, guides, () => state.camera)
-  const switches: WorldSwitches = worldSwitches(
-    options,
-    () => runtime,
-    frames,
-    benchmark?.quality,
-    loading.drawingChanged,
-  )
+  const switches: WorldSwitches = switchesOf(options, { frames, loading }, lateRuntime, benchmark)
   taken.push(switches)
   const { particles, listener, modules, partition, vehicleSounds } = modulesWithLives(
     { canvas, switches, frames, state, headless, scene, physics: () => physics, benchmark },
