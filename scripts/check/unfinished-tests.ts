@@ -9,6 +9,13 @@
  * listed. A file run by itself (`node --test <file>`) runs every test of it, these among them.
  */
 export const UNFINISHED_TESTS: Readonly<Record<string, readonly string[]>> = {
+  'packages/sdk-browser/src/frame/scale/scaleSteady.test.ts': [
+    'a fixed part at or above the budget: the scale does not go lower for it',
+    'a fixed part of 0, 25, 50 and 75 % of the budget at 120 Hz: the scale settles within 6 changes, then no change in 60 s',
+    'a fixed part of 0, 25, 50 and 75 % of the budget at 60 Hz: the scale settles within 6 changes, then no change in 60 s',
+    'a steady load with 3 % noise on the GPU time: no change larger than 3 % once settled',
+    'the case seen, 15.5 ms fixed and 1 ms per pixel at full scale, 0.43 to 0.69 of the view, 120 Hz, 5 % noise: once settled the drawn size holds within one 2 % rung',
+  ],
   'packages/sdk-browser/src/physics/ragdoll/ragdollBehaviourActs.test.ts': [
     'rollDownStairs: its hand comes near its head, 0.1 more than with other params',
   ],

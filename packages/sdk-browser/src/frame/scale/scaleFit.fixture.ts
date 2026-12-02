@@ -1,4 +1,5 @@
 // A device drawing on a display, for the render-scale controller's tests (`scaleFit.test.ts`).
+import { mulberry32 } from '../../../../math/src/sequence/random.ts'
 import { createScaleControl, type ScaleControl } from './scaleControl.ts'
 
 export const HZ120 = 1000 / 120
@@ -23,13 +24,23 @@ export interface Device {
   measured?: (ms: number) => number | null
 }
 
+/** A steady load's GPU time at scale `s`: `fixed` ms that no scale shortens and `perPixel` ms at
+ *  full scale that scale with the pixels drawn, each frame's time off by up to `noise` of itself,
+ *  drawn evenly from the seeded generator of `seed` — the same series on every run. */
+export function steadyLoad(fixed: number, perPixel: number, noise = 0, seed = 1) {
+  const random = mulberry32(seed)
+  return (s: number) => (fixed + perPixel * s * s) * (1 + noise * (2 * random() - 1))
+}
+
 /**
  * Runs `frames` display frames of `device` on a display refreshing every `refresh` ms, as the engine
  * does (the interactive loop, `measureWebgpuFrame`): each frame ticks the control at its start; one
  * it holds to measure the refresh (`measuring`, `hold`) draws nothing and the next begins a refresh later; else its image, drawn at the
  * control's scale, is shown for the whole refreshes its GPU and other work span (one at least).
  * `clock` carries the time and the frame count from a
- * run to the next. Returns, per drawn frame, the refreshes its image was shown and its scale.
+ * run to the next. Returns, per drawn frame, the refreshes its image was shown, its scale, when its
+ * frame began, ms, and the refreshes the pace held the loop's frames apart then (`cadence`), which
+ * the engine's loop waits for and this device does not.
  */
 export function simulate(
   control: ScaleControl,
@@ -40,6 +51,8 @@ export function simulate(
 ) {
   const shown: number[] = [],
     scales: number[] = [],
+    at: number[] = [],
+    cadences: number[] = [],
     queue: { ms: number; s: number }[] = [],
     timed = device.timed !== false
   for (let i = 0; i < frames; i++, clock.frame++) {
@@ -54,6 +67,8 @@ export function simulate(
       ms = device.gpu(s, f),
       n = Math.max(1, Math.ceil((ms + (device.other?.(f) ?? 0)) / refresh - 1e-9))
     control.drew(s, true)
+    at.push(clock.now)
+    cadences.push(control.cadence)
     clock.now += n * refresh
     if (timed) {
       queue.push({ ms, s })
@@ -65,7 +80,7 @@ export function simulate(
     shown.push(n)
     scales.push(s)
   }
-  return { shown, scales }
+  return { shown, scales, at, cadences }
 }
 
 /** The largest scale in `[min, 1]` whose frame, `g · s²` ms on the GPU and `other` outside it,
