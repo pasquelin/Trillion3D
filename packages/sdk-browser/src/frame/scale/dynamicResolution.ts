@@ -166,8 +166,10 @@ export function createDynamicResolution(
     framesSinceChange: 0,
     /** GPU times still ignored after a reset: the next one may describe an image of before it. */
     ignore: 1,
-    /** The render scale's budget, ms: written by the controller, read in place. */
+    /** The render scale's budget and the display's refresh, ms: written by the controller, read in
+     *  place. */
     budgetMs: Number.NaN,
+    refreshMs: Number.NaN,
     /** The fractions a refresh gives each budget, applied together; each budget's record
      *  (`modelOf`); whether it found the render scale all over its budget; what the browse in
      *  hand found (the fraction suggested, frames over, frames counted) and its sums (`weigh`). */
@@ -685,10 +687,15 @@ function fitBudget(h: DynamicResolution, f: Fraction, b: number, canChange: bool
   // The start-up learning holds the scale — no move, no panic —, within the page's top
   // (`dynamicResolutionThrottlingMaxPercent`).
   if (b === RENDER_SCALE && learning(h, f)) {
-    h.next[b] = clamp(current, min, m.top)
-    // The level held is the one drawn: the scale the page's top leaves it.
-    if (h.learnPhase === FIRST_LEVEL) h.learnScale = h.next[b]
-    return
+    // The level moved to, its frames all a refresh or more past their budget — a stutter seen —,
+    // holds no longer: the learning ends and the panic proceeds. The first level's hold stays.
+    if (h.learnPhase === SECOND_LEVEL && stutters(h)) h.learnPhase = LEARNT
+    else {
+      h.next[b] = clamp(current, min, m.top)
+      // The level held is the one drawn: the scale the page's top leaves it.
+      if (h.learnPhase === FIRST_LEVEL) h.learnScale = h.next[b]
+      return
+    }
   }
   const { weighed } = h,
     over = weighed[1],
@@ -718,6 +725,12 @@ function fitBudget(h: DynamicResolution, f: Fraction, b: number, canChange: bool
   h.next[b] = clamp(clamp(next, min, m.top), MIN_FRACTION, MAX_FRACTION)
 }
 
+/** Whether the render scale's browsed frames are all over their budget (`weigh`), and their mean a
+ *  refresh or more past it (`refreshMs`; none before the controller writes it). */
+function stutters(h: DynamicResolution) {
+  return h.weighed[1] === h.weighed[2] && h.sums[SY] >= (h.budgetMs + h.refreshMs) * h.sums[SW]
+}
+
 /**
  * Whether the start-up learning holds the render scale where it is (`fitBudget`). The first move of
  * the scale, sized on no fixed part, is how the fixed part is told from a part per pixel
@@ -725,7 +738,8 @@ function fitBudget(h: DynamicResolution, f: Fraction, b: number, canChange: bool
  * kept long enough to measure, and no move is added: the scale it starts from is held for
  * `LEVEL_FRAMES` GPU times (or `LEVEL_MS`), then the fit moves it once, and the scale it moved to is
  * held till the split is told. The learning ends there, or once `HOLD_MS` passed since its first
- * GPU time, or once the load changes (`CostModel.changes`): the fit then goes as without it. Only
+ * GPU time, or once the load changes (`CostModel.changes`), or once the level moved to stutters
+ * (`stutters`, `fitBudget`): the fit then goes as without it. Only
  * from a reset of the history (`resetDynamicResolution`), and only on a controller's clock (`now`).
  */
 function learning(h: DynamicResolution, f: Fraction) {
