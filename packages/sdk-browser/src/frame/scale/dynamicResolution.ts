@@ -338,7 +338,6 @@ function learnFrame(h: DynamicResolution, at: number) {
 function weigh(h: DynamicResolution, f: Fraction, b: number, m: Model, size: number) {
   const { rules } = f,
     { sums } = h,
-    target = m.budgetMs * (1 - m.headroom),
     cpuLate = h.budgetMs * (1 - rules.dynamicResolutionHeadroomPercent / 100),
     last = Math.max(rules.dynamicResolutionMaxOverBudgetFrames, MIN_OVER_BUDGET),
     decay = rules.dynamicResolutionFrameWeightExponent,
