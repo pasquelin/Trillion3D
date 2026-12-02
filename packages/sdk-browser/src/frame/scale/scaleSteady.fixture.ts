@@ -61,7 +61,7 @@ export const SETTLE_MS = 60_000
 /** The most changes a steady load may take to settle, and the share of the scale under which a
  *  change on a noisy one is the noise's: one rung of the dynamic resolution's threshold and more. */
 export const SETTLE_CHANGES = 6
-export const NOISE_CHANGE = 0.03
+const NOISE_CHANGE = 0.03
 /** The share of the scale one rung of the dynamic resolution spans
  *  (`dynamicResolutionChangePercentThreshold`, 2 %). */
 export const RUNG = 0.02
@@ -69,7 +69,7 @@ export const RUNG = 0.02
 export const rungOf = (s: number) => Math.log(s) / Math.log(1 + RUNG)
 /** A noisy load's generator seed by default, and the seeds every law with noise plays it over:
  *  one seed proves nothing of a noise. */
-export const SEED = 1611
+const SEED = 1611
 export const SEEDS = Array.from({ length: 12 }, (_, i) => i + 1)
 
 /** A steady load: `fixed + perPixel · s²` ms on the GPU at scale `s`, on a display refreshing every
@@ -91,7 +91,7 @@ export interface Load {
  *  per pixel. The others — a part per pixel of half or more, or the times read at once — were played
  *  on every seed of `SEEDS` and gave each the same verdict (#1611, 12 seeds, both lags), so one is
  *  played: the file runs in its bounded time. */
-export const seedBound = (load: Load) =>
+const seedBound = (load: Load) =>
   typeof load.bounds === 'object' || (load.fixed >= load.perPixel && (load.lag ?? 2) === 2)
 
 /** Each noisy load of `loads` once a seed of `SEEDS` where its verdict hangs on it (`seedBound`),
@@ -106,7 +106,7 @@ export const seeded = (loads: Load[]) =>
   )
 
 /** A change of the scale: `at` ms into the run, `from` one scale `to` another. */
-export type Change = { at: number; from: number; to: number }
+type Change = { at: number; from: number; to: number }
 
 /** The controller a load is played on. */
 export function controlOf(load: Load) {
@@ -143,7 +143,7 @@ export function play(
 export type Played = ReturnType<typeof play>
 
 /** Runs played once, by load: the laws share them. */
-export const plays = new Map<string, Played>()
+const plays = new Map<string, Played>()
 export const played = (load: Load) => {
   // The defaults written out, so a load spelt with or without them is played once.
   const key = JSON.stringify({ noise: 0, lag: 2, cap: 0, seed: SEED, ...load })
@@ -193,7 +193,7 @@ export function told(load: Load, run: Played) {
 }
 
 /** The fixed part's shares of a load's GPU time at full scale. */
-export const SHARES = [0, 0.25, 0.5, 0.75]
+const SHARES = [0, 0.25, 0.5, 0.75]
 /** The loads' GPU times at full scale, in refreshes: `light`, the display's cadence for a small
  *  lowering; `between`, full scale between two cadences (two and three refreshes); `heavy`, no
  *  scale that fits the display's own cadence. */
