@@ -29,6 +29,11 @@ export interface ShownInterval {
 /** A world's shown interval, before any frame. */
 export const shownInterval = (): ShownInterval => ({ ms: null, sinceMs: 0 })
 
+/** Whether the frame of `metrics` showed an image: not held, its verdict a shown one, or none from
+ *  an engine that does not hold its frames. */
+export const showsImage = ({ frameHeld, frameVerdict }: FrameMetrics) =>
+  !frameHeld && (!frameVerdict || SHOWN_FRAME_VERDICTS.has(frameVerdict))
+
 /**
  * Files a frame's `metrics` into `into`: a frame held (`frameHeld`, a held verdict) drew no image
  * and files nothing; an image drawn adds its interval to the sum since the last shown; one shown (a
@@ -39,7 +44,7 @@ export function fileShown(into: ShownInterval, metrics: FrameMetrics) {
   const verdict = metrics.frameVerdict
   if (metrics.frameHeld || (verdict && HELD_FRAME_VERDICTS.has(verdict))) return false
   into.sinceMs += finiteOrNull(metrics.rafIntervalMs) ?? Number.NaN
-  if (verdict && !SHOWN_FRAME_VERDICTS.has(verdict)) return false
+  if (!showsImage(metrics)) return false
   into.ms = finiteOrNull(into.sinceMs)
   into.sinceMs = 0
   return true

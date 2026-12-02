@@ -6,7 +6,16 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { checked, refusedStatus } from './checked.ts'
 import { link } from './connectivity.ts'
-import { bytesOf, outcome, platform, server, type Answer } from './checked.fixture.ts'
+import {
+  ETAG,
+  bytesOf,
+  cut,
+  outcome,
+  part,
+  platform,
+  server,
+  type Answer,
+} from './checked.fixture.ts'
 
 /** A server that answers while `state.down` is false, and whose network fails else, its probes too. */
 function outage(t: Parameters<typeof server>[0], random = 0) {
@@ -69,36 +78,13 @@ test('offline, a read is never suspected: it waits on its gate, what a service w
   assert.deepEqual([read.done, read.error], [false, undefined])
 })
 
-/** A body of `byte` alone, cut on its way once it is given. */
-const cutAfter = (byte: number) => {
-  let given = false
-  return new ReadableStream({
-    pull(body) {
-      if (given) return body.error(new TypeError('network error'))
-      given = true
-      body.enqueue(new Uint8Array([byte]))
-    },
-  })
-}
-
 /** A 206 of byte `at` of a file of 7 bytes, version v1, its body cut after it. */
-const cutByte =
-  (at: number): Answer =>
-  () =>
-    new Response(cutAfter(at + 1), {
-      status: 206,
-      headers: { etag: '"v1"', 'content-range': `bytes ${at}-6/7` },
-    })
+const cutByte = (at: number) =>
+  cut([at + 1], { etag: ETAG, 'content-range': `bytes ${at}-6/7` }, 206)
 
 test('a long body cut time after time, each taken up, does not pile its cuts: a server error after them is asked again', async (t) => {
-  const first: Answer = () => new Response(cutAfter(1), { headers: { etag: '"v1"' } })
-  const rest = () =>
-    new Response(new Uint8Array([6, 7]), {
-      status: 206,
-      headers: { etag: '"v1"', 'content-range': 'bytes 5-6/7' },
-    })
   const cuts = [1, 2, 3, 4].map(cutByte) // five cuts in all, each taken up
-  const { run } = server(t, [first, ...cuts, 503, rest], 0)
+  const { run } = server(t, [cut([1]), ...cuts, 503, part([6, 7], 5, 7)], 0)
   const bytes = outcome(bytesOf(checked('http://long/a.bin')))
   await run(5_000, () => bytes.done)
   assert.equal(refusedStatus(bytes.error), null, 'never refused on that 503')

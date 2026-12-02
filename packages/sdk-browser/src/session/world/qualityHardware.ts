@@ -57,15 +57,14 @@ function hardwareView(
 }
 
 /** What the world quality holds of the hardware benchmark (`qualityHardware`): the result it
- *  knows, the first read of what is kept (`read`), whether an attempt is under way (`looking`), and
- *  whether a run measured (`measured`); `levels` gives the known result's levels. */
+ *  knows, whether an attempt is under way (`looking`), and whether a run measured (`measured`);
+ *  `levels` gives the known result's levels. */
 type HardwareHold = {
   readonly benchmark: QualityBenchmark
   /** Told each time the levels the hold gives change. */
   readonly found: () => void
   readonly levels: () => ReturnType<typeof resultLevels> | null
   result: HardwareBenchmarkResult | null
-  read: Promise<void> | undefined
   looking: boolean
   measured: boolean
 }
@@ -149,10 +148,11 @@ export function qualityHardware(benchmark: QualityBenchmark, found: () => void) 
     found,
     levels: () => (hold.result ? levelsOf(hold.result) : null),
     result: null,
-    read: undefined,
     looking: false,
     measured: false,
   }
+  /** The first read of what is kept. */
+  let read: Promise<void> | undefined
   return {
     /** The level `group` is drawn at under `'auto'`: the known result's — `max` where it has no
      *  graphics index —; with none, `MEASURING_LEVEL` once a run measured, else `max`. */
@@ -171,12 +171,12 @@ export function qualityHardware(benchmark: QualityBenchmark, found: () => void) 
       if (hold.result || hold.looking) return
       hold.looking = true
       const attempt = lookOnce(hold)
-      hold.read ??= attempt
+      read ??= attempt
     },
     /** Settled once the levels of the first image are known: the kept result read, else the run
      *  started (or refused) and its level written — never waiting for its answer; at once where
      *  `look` was never asked. */
-    settled: () => hold.read ?? Promise.resolve(),
+    settled: () => read ?? Promise.resolve(),
     /** The page's members (`hardwareAccessors`). */
     accessors: (chosen: () => void) => hardwareAccessors(hold, chosen),
   }

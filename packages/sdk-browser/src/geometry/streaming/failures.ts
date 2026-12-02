@@ -87,8 +87,15 @@ function failedRead(key: string, tries: number, cause: unknown) {
 
 /** A key's first failure in a row, before it is recorded. */
 const fresh = (key: string): ReadFailure => ({
-  ...{ key, error: new Error(), tries: 0, refusals: 0, passing: 0 },
-  ...{ state: 'over', said: false, due: 0, slot: -1 },
+  key,
+  error: new Error(),
+  tries: 0,
+  refusals: 0,
+  passing: 0,
+  state: 'over',
+  said: false,
+  due: 0,
+  slot: -1,
 })
 
 /** What follows `failure`'s next failure, by `cause`, counted: a cause that may pass

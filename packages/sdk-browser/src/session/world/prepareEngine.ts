@@ -121,8 +121,12 @@ async function preparedOn(
   canvas.width = canvas.height = PREPARED_SIDE
   const world = openWorld(canvas, {
     ...options,
-    ...{ device, interactive: false, controls: 'none', physics: false },
-    ...{ loadingIndicator: false, signal: undefined },
+    device,
+    interactive: false,
+    controls: 'none',
+    physics: false,
+    loadingIndicator: false,
+    signal: undefined,
   })
   const unheard = world.onLoading((loading) => void (state.loading = loading))
   const scene = preparedScene()

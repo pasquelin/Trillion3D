@@ -8,7 +8,7 @@ import { createPageCache } from './pageCache.ts'
 import { createReadFailures } from './failures.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { eventually } from './eventually.fixture.ts'
-import { refusing } from './failures.fixture.ts'
+import { handClock, refusing } from './failures.fixture.ts'
 import { QUICK_TRIES } from '../cluster/readBackoff.ts'
 
 test('a failure outlives its page while its wait runs, then leaves; one for good leaves with it', async (t) => {
@@ -41,10 +41,7 @@ test('a key given up leaves with its page: nothing asks it any more', async (t) 
 })
 
 test('a page forgotten while its read transfers ends with it, failed or not: never asked again', async (t) => {
-  const clock = { now: 0 }
-  t.mock.method(performance, 'now', () => clock.now)
-  t.mock.method(Math, 'random', () => 0) // no wait between `checked`'s quick tries
-  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const clock = handClock(t) // no wait between `checked`'s quick tries
   let release = () => {}
   const gate = new Promise<void>((resolve) => (release = resolve))
   let sent = 0
@@ -119,10 +116,7 @@ test('a key is given up past its tries, and its object with it, whatever the cau
 })
 
 test('a cause that may pass never gives a key up, nor its object: it waits, longer each time', (t) => {
-  const clock = { now: 0 }
-  t.mock.method(performance, 'now', () => clock.now)
-  t.mock.method(Math, 'random', () => 0)
-  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const clock = handClock(t)
   const failures = createReadFailures({ retries: () => 0, objectOf: () => 7 })
   t.after(() => failures.clear())
   const down = new EngineError('RESOURCE_HTTP_ERROR', 'down', { url: 'a', status: null })

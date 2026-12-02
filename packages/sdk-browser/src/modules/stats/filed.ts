@@ -1,8 +1,6 @@
-import {
-  SHOWN_FRAME_VERDICTS,
-  type FrameMetrics,
-} from '../../../../sdk-core/src/contracts/metrics.ts'
+import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
 import type { StatsParts } from '../../../../sdk-core/src/modules/stats/report.ts'
+import { showsImage } from '../../../../sdk-core/src/modules/stats/shownImage.ts'
 import type { StatsSource } from './collect.ts'
 import { frameSeries } from './frameSeries.ts'
 import { startProfile, unprofiledOnFrame } from './profile.ts'
@@ -58,9 +56,7 @@ export function fileStats(world: StatsSource, parts: StatsParts): StatsFiled {
   const unhook = unprofiledOnFrame(world)(({ metrics }) => {
     const at = performance.now()
     filed.last = metrics
-    const verdict = metrics.frameVerdict
-    if (!metrics.frameHeld && (!verdict || SHOWN_FRAME_VERDICTS.has(verdict)))
-      filed.lastShownMs = metrics.rafIntervalMs
+    if (showsImage(metrics)) filed.lastShownMs = metrics.rafIntervalMs
     if (filed.series.push(metrics, at)) filed.images++
     filed.series.trim(at)
     filed.onFiled?.(metrics)

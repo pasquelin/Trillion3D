@@ -31,23 +31,25 @@ export function unsendable(url: string, signal: unknown, request: RequestInit) {
   }
 }
 
+/** `url` parsed against the page; none where it does not parse. */
+const parsed = (url: string) =>
+  URL.canParse(url, globalThis.location?.href) ? new URL(url, globalThis.location?.href) : undefined
+
 /** Why the page, read over https, may not read `url`, an http address but for a local one: the
  *  browser blocks it (mixed content), and would block its probes alike; none else. */
 export function mixedContent(url: string) {
-  if (globalThis.location?.protocol !== 'https:' || !URL.canParse(url, location.href)) return
-  const { protocol, hostname } = new URL(url, location.href)
-  if (protocol === 'http:' && !local(hostname))
+  if (globalThis.location?.protocol !== 'https:') return
+  const address = parsed(url)
+  if (address?.protocol === 'http:' && !local(address.hostname))
     return 'blocked: an http address on an https page (mixed content)'
 }
 
 /** The origin of `url`, its connectivity gate's (`link`); none for an address with none. */
-export const originOf = (url: string) =>
-  URL.canParse(url, globalThis.location?.href) ? new URL(url, globalThis.location?.href).origin : ''
+export const originOf = (url: string) => parsed(url)?.origin ?? ''
 
 /** `url` resolved against the page, once: what every request, probe and gate of its read names —
  *  as it is where it does not parse. */
-export const resolved = (url: string) =>
-  URL.canParse(url, globalThis.location?.href) ? new URL(url, globalThis.location?.href).href : url
+export const resolved = (url: string) => parsed(url)?.href ?? url
 
 /** Why a failed request of `url` would fail again: an address no network serves — a file, data, a
  *  blob, an extension's —; none for any other scheme (an app's own, `app:`, `capacitor:`), which

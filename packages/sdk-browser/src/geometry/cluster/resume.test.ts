@@ -7,33 +7,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { checked, refusedStatus, transientError } from './checked.ts'
 import { link } from './connectivity.ts'
-import { bytesOf, outcome, server, type Answer } from './checked.fixture.ts'
-
-const ETAG = '"v1"'
-
-/** An answer of `bytes` with `headers`, its body cut on its way once they are given. */
-const cut =
-  (bytes: number[], headers: Record<string, string> = { etag: ETAG }, status = 200): Answer =>
-  () => {
-    let given = false
-    const body = new ReadableStream({
-      pull(stream) {
-        if (given || !bytes.length) return stream.error(new TypeError('network error'))
-        given = true
-        stream.enqueue(new Uint8Array(bytes))
-      },
-    })
-    return new Response(body, { status, headers })
-  }
-
-/** A 206 of `bytes` from byte `from` of a file of `size`, with `headers`. */
-const part =
-  (bytes: number[], from: number, size: number, headers: Record<string, string> = { etag: ETAG }) =>
-  () =>
-    new Response(new Uint8Array(bytes), {
-      status: 206,
-      headers: { ...headers, 'content-range': `bytes ${from}-${from + bytes.length - 1}/${size}` },
-    })
+import { ETAG, bytesOf, cut, outcome, part, server } from './checked.fixture.ts'
 
 /** The read of `url` with `request`, its bytes or its failure, the clock run till it settles. */
 async function settled(

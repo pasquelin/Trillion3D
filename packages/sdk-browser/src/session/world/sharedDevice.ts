@@ -38,9 +38,13 @@ let current: SharedDevice | undefined
 const watchGrant = (shared: SharedDevice, asked: Promise<void>) =>
   void asked.catch(() => void (shared.refused = true))
 
+/** The device the engine hands out, where one is and was not refused. */
+const liveDevice = () => (current && !current.refused ? current : undefined)
+
 /** The device the engine hands out now, asked anew where none is or the last was refused. */
 function sharedDevice(hold: (told: (lostAt: number) => void) => HeldWorldDevice) {
-  if (current && !current.refused) return wakeDevice(current)
+  const live = liveDevice()
+  if (live) return wakeDevice(live)
   const worlds: SharedDevice['worlds'] = new Set()
   const shared: SharedDevice = {
     worlds,
@@ -66,8 +70,10 @@ function letGo(shared: SharedDevice) {
 
 /** `shared`, which no world draws on, rests (`rest`): its tenure ends now, the device and its
  *  pipelines are kept for the next world — `DEVICE_REST_MS`, or until a world takes it where it is
- *  `kept` —, given back at its end, as the page hides, or as the device is lost. */
+ *  `kept` —, given back at its end, as the page hides, or as the device is lost; a rest under way
+ *  ends first. */
 function restDevice(shared: SharedDevice, kept = false) {
+  shared.wake?.()
   const doc = globalThis.document
   const hidden = () => pageHidden() && letGo(shared)
   const timer = kept ? undefined : later(() => letGo(shared), DEVICE_REST_MS)
@@ -104,12 +110,10 @@ function wakeDevice(shared: SharedDevice) {
 export function keepWorldDevice(
   hold: (told: (lostAt: number) => void) => HeldWorldDevice = holdWorldDevice,
 ) {
-  if (pageHidden() || (current && !current.refused && current.worlds.size > 0)) return undefined
-  const shared = current && !current.refused ? current : sharedDevice(hold)
-  if (!shared.kept) {
-    shared.wake?.()
-    restDevice(shared, true)
-  }
+  const live = liveDevice()
+  if (pageHidden() || (live && live.worlds.size > 0)) return undefined
+  const shared = live ?? sharedDevice(hold)
+  if (!shared.kept) restDevice(shared, true)
   const { held } = shared
   return {
     key: held as object,
@@ -121,22 +125,20 @@ export function keepWorldDevice(
 }
 
 /** What a preparation holds on each device until a session opens on it (`holdUntilOpened`). */
-const untilOpened = new WeakMap<GPUDevice, (() => void)[]>()
+const untilOpened = oncePerDevice((): (() => void)[] => [])
 
 /** `release` called once a world opens a session on `device` — its first image's programs
  *  asked by then —, or never where the device goes first: what a preparation holds for that session
  *  (`prepareEngine`). */
 export function holdUntilOpened(device: GPUDevice, release: () => void) {
-  const held = untilOpened.get(device)
-  if (held) held.push(release)
-  else untilOpened.set(device, [release])
+  untilOpened(device).push(release)
 }
 
 /** A session opened on `device`: what was held for it let go (`holdUntilOpened`). */
 function openedOn(device: GPUDevice | undefined) {
-  const held = device && untilOpened.get(device)
+  const held = device && untilOpened.known(device)
   if (!held) return
-  untilOpened.delete(device)
+  untilOpened.forget(device)
   for (const release of held) release()
 }
 

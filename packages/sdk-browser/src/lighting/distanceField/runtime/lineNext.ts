@@ -13,7 +13,12 @@ const reached = (order: LineOrder, { root, tree, twins }: Build) =>
 export function upNext({ line, order }: Fields, count: number) {
   if (!order?.loading()) return line.slice(0, count)
   const [near, far]: Build[][] = [[], []]
-  for (const build of line) (reached(order, build) ? near : far).push(build)
+  // Weighed no further than `count` builds the view reaches: a long line's tail is not read.
+  for (const build of line) {
+    if (!reached(order, build)) {
+      if (far.length < count) far.push(build)
+    } else if (near.push(build) === count) return near
+  }
   return near.concat(far).slice(0, count)
 }
 

@@ -7,7 +7,7 @@
 // for a key that waits or is tried without end, at its first failure.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { refusing, sha } from './failures.fixture.ts'
+import { drift, refusing, sha, turns } from './failures.fixture.ts'
 import { QUICK_TRIES } from '../cluster/readBackoff.ts'
 
 /** `count` requests sent at `at`. */
@@ -123,12 +123,8 @@ test('a Retry-After is the floor of every wait, the quick ones and the long', as
   const { streamer, sent, clock } = refusing(t, 429, ['a.bin'], { 'retry-after': '9' })
   void streamer.request(['a.bin'], { signal: streamer.signal }).catch(() => {})
   // A quick wait holds its transfer: the clock moves on whether or not the streamer is idle.
-  for (let turn = 0; turn < 8; turn++) await new Promise(setImmediate)
-  for (; clock.now < 70_000;) {
-    clock.now += 250
-    t.mock.timers.tick(250)
-    for (let turn = 0; turn < 8; turn++) await new Promise(setImmediate)
-  }
+  await turns()
+  await drift(t, clock, 70_000, 250)
   const quick = [0, 9_000, 18_000, 27_000, 36_000, 45_000]
   assert.deepEqual(sent, [...quick, 67_500], 'never sooner than the server said')
 })

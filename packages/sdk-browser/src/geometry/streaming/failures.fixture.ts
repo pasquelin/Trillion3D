@@ -1,5 +1,5 @@
 // A page streamer over a server refusing its reads, the clock and its timers in the test's hands:
-// what the failure policy's tests read (`failures.test.ts`, `failureLife.test.ts`).
+// what the failure policy's tests read (`failures.test.ts`, `failureLife.test.ts`, `cutOff.test.ts`).
 import type { TestContext } from 'node:test'
 import { createPageStreamer } from './pageStreamer.ts'
 import { createPageCache } from './pageCache.ts'
@@ -13,6 +13,27 @@ export function handClock(t: TestContext) {
   t.mock.method(Math, 'random', () => 0)
   t.mock.timers.enable({ apis: ['setTimeout'] })
   return clock
+}
+
+/** Eight turns of the event loop: the reads a step of the clock let go run their course. */
+export async function turns() {
+  for (let turn = 0; turn < 8; turn++) await new Promise(setImmediate)
+}
+
+/** The clock moved to `end` in steps of `step` ms, the timers with it, each step followed by
+ *  `turns` but never waiting for the streamer to be idle; it stops early once `stop` holds. */
+export async function drift(
+  t: TestContext,
+  clock: { now: number },
+  end: number,
+  step: number,
+  stop = () => false,
+) {
+  for (; clock.now < end && !stop();) {
+    clock.now += step
+    t.mock.timers.tick(step)
+    await turns()
+  }
 }
 
 /** A streamer of the pages `urls` the server answers with `status`, the clock and its timers in
