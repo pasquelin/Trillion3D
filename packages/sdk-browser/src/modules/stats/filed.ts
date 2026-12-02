@@ -1,6 +1,5 @@
-import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
+import { showsImage, type FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
 import type { StatsParts } from '../../../../sdk-core/src/modules/stats/report.ts'
-import { showsImage } from '../../../../sdk-core/src/modules/stats/shownImage.ts'
 import type { StatsSource } from './collect.ts'
 import { frameSeries } from './frameSeries.ts'
 import { startProfile, unprofiledOnFrame } from './profile.ts'

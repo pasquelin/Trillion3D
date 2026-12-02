@@ -113,6 +113,10 @@ export const SHOWN_FRAME_VERDICTS: ReadonlySet<FrameVerdict> = new Set([
   'swapped',
   'noiseFinal',
 ])
+/** Whether the frame of `metrics` showed an image: not held, its verdict a shown one, or none from
+ *  an engine that does not hold its frames. */
+export const showsImage = ({ frameHeld, frameVerdict }: FrameMetrics) =>
+  !frameHeld && (!frameVerdict || SHOWN_FRAME_VERDICTS.has(frameVerdict))
 /** The verdicts of a frame held empty: it drew nothing, held on an answer the device owes. */
 export const HELD_EMPTY_VERDICTS: ReadonlySet<FrameVerdict> = new Set([
   'heldOnAnswer',
