@@ -4,13 +4,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createScaleControl } from './scaleControl.ts'
-import { HZ120 } from './scaleFit.fixture.ts'
-import {
-  createDynamicResolution,
-  LEVEL_FRAMES,
-  recordFrame,
-  refreshFraction,
-} from './dynamicResolution.ts'
+import { HOLD_FRAMES, HZ120 } from './scaleFit.fixture.ts'
+import { createDynamicResolution, recordFrame, refreshFraction } from './dynamicResolution.ts'
 import { DYNAMIC_RESOLUTION_RULES } from '../../../../sdk-core/src/contracts/dynamicResolutionOptions.ts'
 import {
   resolveSettings,
@@ -147,9 +142,9 @@ test('a frame time budget the page names replaces the frame cap’s interval; th
       control.tick((clock.now += HZ120), true)
       control.hold()
     }
-    // Past the start-up hold (`LEVEL_FRAMES`, `dynamicResolution.ts` `learning`), `gpuMs` at full
+    // Past the start-up hold (`HOLD_FRAMES`, `dynamicResolution.ts` `learning`), `gpuMs` at full
     // scale shrinking with the pixels.
-    for (let i = 0; i < 3 + LEVEL_FRAMES; i++) {
+    for (let i = 0; i < 3 + HOLD_FRAMES; i++) {
       control.tick((clock.now += HZ120), true)
       control.drew(control.wanted(), true)
       control.observe(gpuMs * control.wanted() ** 2, control.wanted(), true)

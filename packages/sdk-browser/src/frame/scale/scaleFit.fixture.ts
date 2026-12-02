@@ -4,6 +4,8 @@ import { createScaleControl, type ScaleControl } from './scaleControl.ts'
 
 export const HZ120 = 1000 / 120
 export const HZ60 = 1000 / 60
+/** The start-up hold's first level, in GPU times (`dynamicResolution.ts` `LEVEL_FRAMES`): what a test plays past. */
+export const HOLD_FRAMES = 32
 
 /** A controller of `bounds` fitted to the display's refresh: its frame time budget 0, the page's
  *  frame cap interval, the default, said here whatever the default becomes. */

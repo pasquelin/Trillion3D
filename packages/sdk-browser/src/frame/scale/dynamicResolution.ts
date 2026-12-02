@@ -81,7 +81,7 @@ const SPLIT_FRAMES = LEARNT_FRAMES / 4
  *  within 7 s (`scaleSteadySeen.test.ts` `LEARNING_MS`: 6.45 s at the most for the seen load held
  *  at 60 a second with 3 % noise, two levels close to each other told through the noise). */
 const HOLD_MS = 4_000
-export const LEVEL_FRAMES = SPLIT_FRAMES / 2,
+const LEVEL_FRAMES = SPLIT_FRAMES / 2,
   LEVEL_MS = 1_000
 /** The start-up learning's phases (`learnPhase`). */
 const FIRST_LEVEL = 0,
