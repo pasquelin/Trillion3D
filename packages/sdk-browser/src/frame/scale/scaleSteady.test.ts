@@ -279,7 +279,8 @@ const OVER_BUDGET: Load[] = [
   { ...SEEN, noise: 0, cap: 60 },
 ].flatMap((load) => [load, { ...load, noise: 0.03 }])
 
-/** The longest a learning move may take, ms (`dynamicResolution.ts` `LEARNING_MS`): two levels
+/** The longest a learning move may take, ms — the engine holds it `HOLD_MS` at most
+ *  (`dynamicResolution.ts`), and the fit's next moves end it after: two levels
  *  close to each other take that long to tell through the noise — the seen load held at 60 a second
  *  with 3 % noise, its move from 0.69 to 0.67, 6.45 s at the most over the seeds. */
 const LEARNING_MS = 7_000
