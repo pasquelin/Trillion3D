@@ -204,6 +204,29 @@ test('after a reset of the history, a frame over its budget keeps the scale for 
   assert.ok(control.wanted() < 1)
 })
 
+test('the start-up hold keeps the page’s top: a throttling maximum of 70 % is never passed while the scale is held', () => {
+  const control = refreshControl('auto'),
+    clock = { now: 0 }
+  control.rules.dynamicResolutionThrottlingMaxPercent = 70
+  for (let i = 0; i < 8; i++) {
+    control.tick((clock.now += HZ120), true)
+    control.hold()
+  }
+  const drawn: number[] = []
+  for (let i = 0; i < 2 * LEVEL_FRAMES; i++) {
+    control.tick((clock.now += HZ120), true)
+    drawn.push(control.wanted())
+    control.drew(control.wanted(), true)
+    control.observe(20 * control.wanted() ** 2, control.wanted(), true)
+  }
+  // The first image's time is ignored and a change waits its period: from there, 70 % at most.
+  const period = control.rules.dynamicResolutionChangePeriod + 2
+  assert.ok(
+    drawn.slice(period).every((s) => s <= 0.7 + 1e-12),
+    drawn.join(' '),
+  )
+})
+
 test('a GPU time that does not shrink with the pixels sends the render scale back to its most: no scale buys time', () => {
   const still = budgeted()
   let least = 1

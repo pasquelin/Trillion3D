@@ -608,8 +608,12 @@ function fitBudget(h: DynamicResolution, f: Fraction, b: number, canChange: bool
   // The render scale is always fitted, another budget while it is asked for.
   if (size === 0 || (b !== RENDER_SCALE && !(m.budgetMs > 0))) return
   weigh(h, f, b, m, size)
-  // The start-up learning holds the scale: no move, no panic.
-  if (b === RENDER_SCALE && learning(h, f)) return
+  // The start-up learning holds the scale — no move, no panic —, within the page's top
+  // (`dynamicResolutionThrottlingMaxPercent`).
+  if (b === RENDER_SCALE && learning(h, f)) {
+    h.next[b] = clamp(current, min, m.top)
+    return
+  }
   const { weighed } = h,
     over = weighed[1],
     count = weighed[2]
