@@ -255,9 +255,8 @@ test('a switch the session reads once as it opens is given by the creation optio
 // told twice a write.
 test('writing the drawing switch as it stands changes nothing in the loading and tells nobody; a change awaits the image afresh', () => {
   const runtime = idleRuntime()
-  let switches: ReturnType<typeof worldSwitches> | undefined
-  const { loading, told, frame } = drawing({ drawing: () => switches!.drawing })
-  switches = worldSwitches({}, () => runtime, unseen, undefined, loading.drawingChanged)
+  const { loading, told, frame } = drawing({ drawing: () => switches.drawing })
+  const switches = worldSwitches({}, () => runtime, unseen, undefined, loading.drawingChanged)
   loading.granted()
   frame('withheld', 3)
   const counted = loading.read()
