@@ -232,7 +232,7 @@ export function recordFrame(
   const at = (h.newest = (h.newest + 1) % capacity)
   h.gpuMs[RENDER_SCALE * capacity + at] = gpuMs
   h.fractions[RENDER_SCALE * capacity + at] = fraction
-  if (gpuMs >= 0 && fraction > 0) learnFrame(h, at)
+  if (gpuMs >= 0 && fraction > 0) learnFrame(h, at, gpuMs, fraction)
   h.gpuMs[EDGE_SCALE * capacity + at] = f.edgeBudgetMs > 0 ? edgeMs : 0
   h.fractions[EDGE_SCALE * capacity + at] = f.edge
   h.gpuMs[PAGED_SHADOW_SCALE * capacity + at] = f.pagedShadowBudgetMs > 0 ? pagedShadowMs : 0
@@ -298,18 +298,17 @@ const W = 0,
   YX = 1,
   IX = 2
 
-/** The render scale's GPU time and fraction at entry `at` into the cost model's sums (`learnt`),
- *  the older ones weighing `LEARNT_DECAY` less: eight multiply-adds a GPU time read. */
-function learnFrame(h: DynamicResolution, at: number) {
+/** The render scale's GPU time `y` and `fraction`, just recorded at entry `at`, into the cost
+ *  model's sums (`learnt`), the older ones weighing `LEARNT_DECAY` less: eight multiply-adds a GPU
+ *  time read. */
+function learnFrame(h: DynamicResolution, at: number, y: number, fraction: number) {
   const { learnt } = h,
-    y = h.gpuMs[RENDER_SCALE * h.capacity + at],
-    fraction = h.fractions[RENDER_SCALE * h.capacity + at],
     x = fraction * fraction,
-    last = (at - 1 + h.capacity) % h.capacity
+    last = RENDER_SCALE * h.capacity + (at === 0 ? h.capacity - 1 : at - 1)
   for (let i = 0; i < LEARNT_SUMS; i++) learnt[i] *= LEARNT_DECAY
   // Two times in a row at one scale differ by their noise alone, whatever the load's level.
-  if (h.size > 0 && h.fractions[RENDER_SCALE * h.capacity + last] === fraction) {
-    const ms = h.gpuMs[RENDER_SCALE * h.capacity + last]
+  if (h.size > 0 && h.fractions[last] === fraction) {
+    const ms = h.gpuMs[last]
     if (ms >= 0) {
       learnt[DD] += (y - ms) * (y - ms)
       learnt[DN] += 1
