@@ -122,5 +122,6 @@ export function observeFrame(
   w.floor = w.aim.floor
   recordFrame(w.dynamic, w, gpuMs, scale, edgeMs, pagedShadowMs)
   w.dynamic.budgetMs = (named > 0 ? named : aimOf(w.aim, cap.floor) * period) * cost.budgetShare
+  w.dynamic.now = cap.drawnAt
   refreshFraction(w.dynamic, w)
 }
