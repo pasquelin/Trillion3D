@@ -109,7 +109,6 @@ export const createCostModel = () => ({
   budgetShare: 1,
   noiseMs: 0,
   fixedErrorMs: 0,
-  pixelErrorMs: 0,
   changes: 0,
   split: false,
 })
@@ -181,10 +180,8 @@ export function createDynamicResolution(
      *  from (`learnFrame`). */
     cost: createCostModel(),
     learnt: new Float64Array(LEARNT_SUMS),
-    /** The variance of a GPU time by its noise alone, ms² (`learnCost`); the standard error of the
-     *  render scale's suggested fraction on the cost model (`modelled`), 0 without one. */
+    /** The variance of a GPU time by its noise alone, ms² (`learnCost`). */
     noise: 0,
-    band: 0,
     /** When the controller read the last GPU time, ms, NaN for none (no clock: no start-up hold);
      *  the start-up learning (`learning`): its phase, when it began, the scale it began at, the
      *  GPU times read at that scale, and the cost model's changes then. */
@@ -226,7 +223,7 @@ export function resetDynamicResolution(h: DynamicResolution, f: Fraction) {
   h.framesSinceChange = 0
   h.ignore = 1
   forgetLoad(h)
-  h.cost.noiseMs = h.cost.pixelErrorMs = h.noise = h.band = 0
+  h.cost.noiseMs = h.noise = 0
   h.cost.pixelMs = -1
   h.learnt.fill(0)
   h.learnPhase = FIRST_LEVEL
@@ -462,7 +459,6 @@ function suggest(h: DynamicResolution, f: Fraction, m: Model, b: number, reach: 
     h.weighed[0] = Infinity
     return
   }
-  h.band = 0
   if (fixed > 0) return modelled(h, target)
   let sum = 0,
     total = 0,
@@ -488,23 +484,8 @@ function suggest(h: DynamicResolution, f: Fraction, m: Model, b: number, reach: 
  *  `√((target − fixed) / pixel)`, into `h.weighed[0]`; the most there is where no time is left per
  *  pixel. */
 function modelled(h: DynamicResolution, target: number) {
-  const { fixedMs, pixelMs, fixedErrorMs, pixelErrorMs, noiseMs } = h.cost,
-    room = target - fixedMs,
-    // The target's error by the noise's own estimate (`NOISE_MARGIN` deviations of it come off the
-    // budget), a standard deviation read off the learnt pairs of times.
-    targetError = (NOISE_MARGIN * noiseMs) / Math.sqrt(2 * Math.max(1, h.learnt[DN]))
-  h.weighed[0] = pixelMs > 0 ? Math.sqrt(room / pixelMs) : Infinity
-  // The suggested scale's standard error, carried from the room's and the part per pixel's: half
-  // their relative errors, the scale going as the square root of their ratio.
-  h.band =
-    pixelMs > 0
-      ? 0.5 *
-        h.weighed[0] *
-        Math.sqrt(
-          (fixedErrorMs * fixedErrorMs + targetError * targetError) / (room * room) +
-            (pixelErrorMs * pixelErrorMs) / (pixelMs * pixelMs),
-        )
-      : 0
+  const { fixedMs, pixelMs } = h.cost
+  h.weighed[0] = pixelMs > 0 ? Math.sqrt((target - fixedMs) / pixelMs) : Infinity
 }
 
 /**
@@ -523,9 +504,9 @@ function modelled(h: DynamicResolution, target: number) {
  * parts from the sums' by more than `SURE_CHANGE` times its standard error, the load changed — the
  * split forgotten (`forgetLoad`), the browse's own times the part per pixel, followed at once.
  *
- * The line's errors are its weighted least squares' own, `σ² (XᵀWX)⁻¹ XᵀW²X (XᵀWX)⁻¹`: at `x₀`
- * (the fixed part at 0, the part per pixel where the browse's frames are), with `x̄` the weighed
- * mean, `v` the weighed spread and `k = (x₀ − x̄) / v`, a variance of
+ * The line's error is its weighted least squares' own, `σ² (XᵀWX)⁻¹ XᵀW²X (XᵀWX)⁻¹`: at `x₀`
+ * (0 for the fixed part), with `x̄` the weighed mean, `v` the weighed spread and
+ * `k = (x₀ − x̄) / v`, a variance of
  * `σ² (Σw² + 2k Σw²(x − x̄) + k² Σw²(x − x̄)²) / (Σw)²` — for weights all alike, the textbook
  * `σ² (1 + (x₀ − x̄)² / v) / n`. The weights decay, so a move's frames, the newest, weigh the most:
  * read as alike, they would be counted as many as the sums' frames, and a split from a handful of
@@ -624,13 +605,6 @@ function learnCost(h: DynamicResolution) {
     return
   }
   cost.pixelMs = Math.max(0, cost.fixedMs > 0 ? held : newest)
-  // Its standard error where the browse's frames are, `xs` their squared fraction: the line's at
-  // that scale, or the sums' pooled mean, and the fixed part's, both over `xs`.
-  const xs = browsed / sums[SIX],
-    reach = spans
-      ? lineWeights(learnt, (xs - x) / spread, tilt, bend) / (total * total)
-      : 1 / frames
-  cost.pixelErrorMs = Math.sqrt(h.noise * reach + cost.fixedErrorMs * cost.fixedErrorMs) / xs
 }
 
 /** The squared weights the line's variance at `k = (x₀ − x̄) / v` carries (`learnCost`),
@@ -662,8 +636,8 @@ function fitBudget(h: DynamicResolution, f: Fraction, b: number, canChange: bool
   // The render scale is always fitted, another budget while it is asked for.
   if (size === 0 || (b !== RENDER_SCALE && !(m.budgetMs > 0))) return
   weigh(h, f, b, m, size)
-  // The start-up learning holds the scale: no move, no panic.
-  // Held at the scale it is, within the page's top (`dynamicResolutionThrottlingMaxPercent`).
+  // The start-up learning holds the scale — no move, no panic —, within the page's top
+  // (`dynamicResolutionThrottlingMaxPercent`).
   if (b === RENDER_SCALE && learning(h, f)) {
     h.next[b] = clamp(current, min, m.top)
     return
@@ -682,20 +656,9 @@ function fitBudget(h: DynamicResolution, f: Fraction, b: number, canChange: bool
       }
     } else {
       const { threshold } = m,
-        // The render scale's suggestion within its own uncertainty (`modelled`): no evidence of a
-        // scale other than the one held.
-        // Only once the start-up learning is over — its move is how the split is told —, and never
-        // against a move toward the most: the image is not held below it by a measure that cannot
-        // tell.
-        outside =
-          b !== RENDER_SCALE ||
-          h.learnPhase !== LEARNT ||
-          next > current ||
-          Math.abs(next - current) > NOISE_MARGIN * h.band,
         enough =
           threshold === 0 ||
           (canChange &&
-            outside &&
             (next > current * (1 + threshold) ||
               next < current * (1 - threshold) ||
               (next !== current && (next === min || next === max))))
