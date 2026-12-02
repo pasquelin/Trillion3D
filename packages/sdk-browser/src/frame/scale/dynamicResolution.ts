@@ -78,8 +78,8 @@ const SPLIT_FRAMES = LEARNT_FRAMES / 4
 /** The start-up learning's hold (`learning`): at most `HOLD_MS` from the first GPU time, its first
  *  level held `LEVEL_FRAMES` GPU times or `LEVEL_MS`, whichever comes first. A move too close to
  *  tell in that time ends undecided, and the fit's next moves widen it: the learning move then ends
- *  within 7 s (`scaleSteady.test.ts` `LEARNING_MS`: 6.45 s at the most for the seen load held at 60
- *  a second with 3 % noise, two levels close to each other told through the noise). */
+ *  within 7 s (`scaleSteadySeen.test.ts` `LEARNING_MS`: 6.45 s at the most for the seen load held
+ *  at 60 a second with 3 % noise, two levels close to each other told through the noise). */
 const HOLD_MS = 4_000
 export const LEVEL_FRAMES = SPLIT_FRAMES / 2,
   LEVEL_MS = 1_000
