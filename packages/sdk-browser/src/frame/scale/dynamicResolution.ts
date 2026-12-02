@@ -61,17 +61,35 @@ const LEARNT_FRAMES = 256
 const LEARNT_DECAY = 1 - 1 / LEARNT_FRAMES
 /** How many times its own standard error the history's part per pixel must part from the learnt
  *  one for the load to have changed (`modelled`). */
-const SURE_CHANGE = 4
+const SURE_CHANGE = 5
 /** How many standard deviations of the times about the cost model a frame keeps under its budget
  *  where the fixed part leaves less than the headroom (`suggest`): one frame in forty over it, two
  *  in a row — the over-budget panic — one in sixteen hundred. */
-const NOISE_MARGIN = 2
+export const NOISE_MARGIN = 2
+/** The finest a GPU time is read, ms: a microsecond, the timer's — its noise is never less. */
+const TIMER_MS = 1e-3
 /** The share of a time under which its least squares intercept is the rounding of the sums. */
 const ROUNDING = 1e-9
+/** The frames the sums must be worth before they tell the split (`learnCost`): a quarter of their
+ *  memory — fewer, and their spread about the line, the slope's error, is itself a guess; times on
+ *  the line to the timer's grain need none. */
+const SPLIT_FRAMES = LEARNT_FRAMES / 4
+/** The start-up learning's hold (`learning`): at most `HOLD_MS` from the first GPU time, its first
+ *  level held `LEVEL_FRAMES` GPU times or `LEVEL_MS`, whichever comes first. A move too close to
+ *  tell in that time ends undecided, and the fit's next moves widen it: the learning move then ends
+ *  within 7 s (`scaleSteady.test.ts` `LEARNING_MS`: 6.45 s at the most for the seen load held at 60
+ *  a second with 3 % noise, two levels close to each other told through the noise). */
+const HOLD_MS = 4_000
+export const LEVEL_FRAMES = SPLIT_FRAMES / 2,
+  LEVEL_MS = 1_000
+/** The start-up learning's phases (`learnPhase`). */
+const FIRST_LEVEL = 0,
+  SECOND_LEVEL = 1,
+  LEARNT = 2
 /** How many times its own standard error the slope of the times over the squared fractions must
  *  be for the two costs it tells apart to be learnt (`learnCost`): under it, the noise of the
  *  times, not the scale, made the slope. */
-const SURE_SLOPE = 4
+export const SURE_SLOPE = 4
 
 /**
  * THE RENDER SCALE'S COST MODEL, ms: a frame drawn at fraction `s` takes `fixedMs + pixelMs · s²`
@@ -83,7 +101,16 @@ const SURE_SLOPE = 4
  * (less the over-budget and the fit's headroom), and `budgetShare`, the share a frame must pass to
  * be over it (less the over-budget headroom): written by the controller at each GPU time.
  */
-export const createCostModel = () => ({ fixedMs: 0, pixelMs: -1, targetShare: 0.9, budgetShare: 1 })
+export const createCostModel = () => ({
+  fixedMs: 0,
+  pixelMs: -1,
+  targetShare: 0.9,
+  budgetShare: 1,
+  noiseMs: 0,
+  fixedErrorMs: 0,
+  changes: 0,
+  split: false,
+})
 export type CostModel = ReturnType<typeof createCostModel>
 
 /**
@@ -113,8 +140,10 @@ export type CostModel = ReturnType<typeof createCostModel>
  * Its cost, a GPU time read back: `O(H)`, `H` the history's size (`dynamicResolutionHistorySize`,
  * 16) — a budget's browse, at most two passes over at most `H` frames (`weigh`, then `suggest`
  * where no fixed part is known; `modelled` reads the browse's sums) — plus a constant for its cost
- * model (eight multiply-adds into its sums, `learnFrame`, and a least squares line read off them,
- * `learnCost`); nothing grows with the world.
+ * model (nine multiply-adds into its sums, `learnFrame`; a least squares line, its intercept's
+ * error and two tests of the times against it read off them, `learnCost`; the start-up hold's
+ * counters, `learning`) and for the aim (`scaleAim.ts`: a few products of the model's fields a
+ * GPU time, a step's two means at its judgement); nothing grows with the world.
  * State in fields, the rings and sums in typed arrays: a frame makes no object.
  */
 export function createDynamicResolution(
@@ -152,6 +181,15 @@ export function createDynamicResolution(
     learnt: new Float64Array(LEARNT_SUMS),
     /** The variance of a GPU time by its noise alone, ms² (`learnCost`). */
     noise: 0,
+    /** When the controller read the last GPU time, ms, NaN for none (no clock: no start-up hold);
+     *  the start-up learning (`learning`): its phase, when it began, the scale it began at, the
+     *  GPU times read at that scale, and the cost model's changes then. */
+    now: Number.NaN,
+    learnPhase: FIRST_LEVEL,
+    learnFrom: Number.NaN,
+    learnScale: 0,
+    learnFrames: 0,
+    learnChanges: 0,
   }
 }
 
@@ -183,9 +221,13 @@ export function resetDynamicResolution(h: DynamicResolution, f: Fraction) {
   h.sizes.fill(0)
   h.framesSinceChange = 0
   h.ignore = 1
-  h.cost.fixedMs = 0
+  h.cost.fixedMs = h.cost.noiseMs = h.cost.fixedErrorMs = h.noise = 0
   h.cost.pixelMs = -1
+  h.cost.split = false
+  h.cost.changes++
   h.learnt.fill(0)
+  h.learnPhase = FIRST_LEVEL
+  h.learnFrom = Number.NaN
   f.s = 1
   f.edge = 1
   f.pagedShadow = 1
@@ -293,25 +335,33 @@ const W = 0,
   XX = 3,
   XY = 4,
   YY = 5,
-  DD = 6,
-  DN = 7,
-  LEARNT_SUMS = 8
+  WW = 6,
+  /** The sums a change of the load forgets: those before; the noise's after are kept. */
+  LOAD_SUMS = 7,
+  DD = 7,
+  DN = 8,
+  LEARNT_SUMS = 9
 /** The sums of the browse in hand (`sums`, `weigh`), by their place: the weights, then each weighed
- *  `y / x` and `1 / x`, and the squares of the weights over `x`. */
+ *  `y / x` and `1 / x`, the squares of the weights over `x`, each weighed `y`, and the squared
+ *  weights. */
 const SW = 0,
   SYX = 1,
   SIX = 2,
   SIIX = 3,
-  BROWSE_SUMS = 4
+  SY = 4,
+  SWW = 5,
+  BROWSE_SUMS = 6
 
 /** The render scale's GPU time `y` and `fraction`, just recorded at entry `at`, into the cost
- *  model's sums (`learnt`), the older ones weighing `LEARNT_DECAY` less: eight multiply-adds a GPU
+ *  model's sums (`learnt`), the older ones weighing `LEARNT_DECAY` less: nine multiply-adds a GPU
  *  time read. */
 function learnFrame(h: DynamicResolution, at: number, y: number, fraction: number) {
   const { learnt } = h,
     x = fraction * fraction,
     last = RENDER_SCALE * h.capacity + (at === 0 ? h.capacity - 1 : at - 1)
   for (let i = 0; i < LEARNT_SUMS; i++) learnt[i] *= LEARNT_DECAY
+  // The squared weights decay as the square of the weights.
+  learnt[WW] *= LEARNT_DECAY
   // Two times in a row at one scale differ by their noise alone, whatever the load's level.
   if (h.size > 0 && h.fractions[last] === fraction) {
     const ms = h.gpuMs[last]
@@ -321,6 +371,7 @@ function learnFrame(h: DynamicResolution, at: number, y: number, fraction: numbe
     }
   }
   learnt[W] += 1
+  learnt[WW] += 1
   learnt[X] += x
   learnt[Y] += y
   learnt[XX] += x * x
@@ -364,6 +415,8 @@ function weigh(h: DynamicResolution, f: Fraction, b: number, m: Model, size: num
       sums[SYX] += (weight * ms) / x
       sums[SIX] += weight / x
       sums[SIIX] += (weight / x) * (weight / x)
+      sums[SY] += weight * ms
+      sums[SWW] += weight * weight
     }
     sums[SW] += weight
     count++
@@ -395,7 +448,12 @@ function suggest(h: DynamicResolution, f: Fraction, m: Model, b: number, reach: 
     // Where the fixed part nears it, the headroom's target leaves the pixels no more time than the
     // headroom itself frees beyond the noise, up to the time kept.
     target = Math.max(headed, Math.min(fixed + kept - headed, kept))
-  if (target <= fixed) return
+  // The fixed part alone at or over what the budget keeps: no scale meets it, and fewer pixels buy no
+  // time — the most there is (a named budget no aim relaxes; else the aim slows first, `scaleAim.ts`).
+  if (target <= fixed) {
+    h.weighed[0] = Infinity
+    return
+  }
   if (fixed > 0) return modelled(h, target)
   let sum = 0,
     total = 0,
@@ -427,17 +485,8 @@ function suggest(h: DynamicResolution, f: Fraction, m: Model, b: number, reach: 
  * where no time is left per pixel.
  */
 function modelled(h: DynamicResolution, target: number) {
-  const { cost, learnt, sums } = h,
-    fixed = cost.fixedMs,
-    total = sums[SW],
-    newest = (sums[SYX] - fixed * sums[SIX]) / total,
-    held = (learnt[Y] - fixed * learnt[W]) / learnt[X],
-    // The variance of the newest mean by the noise of the times about the model.
-    noise = (h.noise * sums[SIIX]) / (total * total),
-    gap = newest - held,
-    pixel = gap * gap > SURE_CHANGE * SURE_CHANGE * noise ? newest : held
-  cost.pixelMs = Math.max(0, pixel)
-  h.weighed[0] = pixel > 0 ? Math.sqrt((target - fixed) / pixel) : Infinity
+  const { fixedMs, pixelMs } = h.cost
+  h.weighed[0] = pixelMs > 0 ? Math.sqrt((target - fixedMs) / pixelMs) : Infinity
 }
 
 /**
@@ -460,24 +509,95 @@ function learnCost(h: DynamicResolution) {
     y = learnt[Y] / total,
     spread = learnt[XX] / total - x * x,
     along = learnt[XY] / total - x * y,
-    slope = spread > 0 ? along / spread : 0,
-    intercept = y - slope * x
-  // The times' spread about the line — which a load that changed between the scales widens, so
-  // that no change of the load passes for one of the scale —, and the frames the weights are worth:
-  // their sum, every weight decaying alike.
-  const residual = Math.max(0, learnt[YY] / total - y * y - slope * along),
-    frames = total
+    slope = spread > ROUNDING * x * x ? along / spread : 0,
+    intercept = y - slope * x,
+    // The times' spread about the line — which a load that changed between the scales widens, so
+    // that no change of the load passes for one of the scale —, and the frames the weights are worth,
+    // `(Σw)² / Σw²`: about 511 for weights that decay by `LEARNT_DECAY`, twice `LEARNT_FRAMES`.
+    residual = Math.max(0, learnt[YY] / total - y * y - slope * along),
+    frames = (total * total) / learnt[WW]
   // The noise of a time alone: half the mean square of two in a row at one scale (the spread about
   // the line before any), which a change of the load's level does not widen.
-  h.noise = learnt[DN] > 0 ? learnt[DD] / (2 * learnt[DN]) : residual
+  h.noise = Math.max(learnt[DN] > 0 ? learnt[DD] / (2 * learnt[DN]) : residual, TIMER_MS * TIMER_MS)
+  cost.noiseMs = Math.sqrt(h.noise)
+  // The split the line tells, whenever the sums span scales and its slope stands clear of the noise:
+  // the fixed part and the part per pixel learnt together, never frozen. Its first, for a load, is a
+  // change of the model (`CostModel.changes`); a split told again is not.
+  // Told by a slope clear of the noise, or by times on the line to the timer's grain whatever its
+  // slope — none, a cost all fixed, among them.
+  const exact = residual <= TIMER_MS * TIMER_MS,
+    told =
+      spread > SPREAD * SPREAD * x * x &&
+      (exact
+        ? slope > -ROUNDING * y
+        : frames >= SPLIT_FRAMES &&
+          slope > 0 &&
+          slope * slope * spread * frames > SURE_SLOPE * SURE_SLOPE * residual)
+  if (told) {
+    // The intercept and its standard error, the line's spread about it read where the scales are. A
+    // split told again replaces the one held where it is measured as well or better, or where the two
+    // part by more than their errors — the held one contradicted —, never frozen; a vaguer measure
+    // the held one agrees with leaves it.
+    const fixed = intercept > ROUNDING * y ? intercept : 0,
+      error = Math.sqrt(
+        (Math.max(residual, TIMER_MS * TIMER_MS) * (1 + (x * x) / spread)) / frames,
+      ),
+      held = cost.fixedErrorMs
+    if (
+      !cost.split ||
+      error <= held ||
+      (fixed - cost.fixedMs) ** 2 > SURE_SLOPE * SURE_SLOPE * (error * error + held * held)
+    ) {
+      cost.fixedMs = fixed
+      cost.fixedErrorMs = error
+    }
+    if (!cost.split) cost.changes++
+    cost.split = true
+  }
+  // The browse's times: their weighed mean, its variance by the noise, and their part per pixel on
+  // the fixed part held.
+  const browsed = sums[SW],
+    mean = sums[SY] / browsed,
+    meanNoise = (h.noise * sums[SWW]) / (browsed * browsed),
+    newest = (sums[SYX] - cost.fixedMs * sums[SIX]) / browsed
+  // Times under the fixed part held contradict it: the split goes, learnt again from the times.
   if (
-    spread > SPREAD * SPREAD * x * x &&
-    slope > 0 &&
-    slope * slope * spread * frames > SURE_SLOPE * SURE_SLOPE * residual
-  )
-    // An intercept under the rounding of the times is none.
-    cost.fixedMs = intercept > ROUNDING * y ? intercept : 0
-  cost.pixelMs = Math.max(0, (sums[SYX] - cost.fixedMs * sums[SIX]) / sums[SW])
+    cost.fixedMs > 0 &&
+    (cost.fixedMs - mean) ** 2 > SURE_CHANGE * SURE_CHANGE * meanNoise &&
+    mean < cost.fixedMs
+  ) {
+    forgetLoad(h)
+    cost.pixelMs = Math.max(0, sums[SYX] / browsed)
+    return
+  }
+  // The learnt sums' part per pixel where the browse's frames are: the line's at their scales, the
+  // fixed part held, where the sums span scales; else their pooled `(y − fixed) / x`, the slope of
+  // frames at one scale being their noise.
+  const held = !(total > 0)
+      ? newest
+      : spread > SPREAD * SPREAD * x * x
+        ? slope + ((intercept - cost.fixedMs) * sums[SIX]) / browsed
+        : (learnt[Y] - cost.fixedMs * total) / learnt[X],
+    gap = newest - held,
+    changed = gap * gap > (SURE_CHANGE * SURE_CHANGE * h.noise * sums[SIIX]) / (browsed * browsed)
+  // The load changed: the split of the one before goes with its sums, the browse's times are the
+  // part per pixel on no fixed part, and a split is learnt again from the times to come.
+  if (changed) {
+    forgetLoad(h)
+    cost.pixelMs = Math.max(0, sums[SYX] / browsed)
+    return
+  }
+  cost.pixelMs = Math.max(0, cost.fixedMs > 0 ? held : newest)
+}
+
+/** The cost model's split and sums of a load that changed forgotten, the noise's kept: another
+ *  split is learnt from the times to come, the proportional model meanwhile, and a step that failed
+ *  may be tried again (`CostModel.changes`). */
+function forgetLoad(h: DynamicResolution) {
+  for (let i = 0; i < LOAD_SUMS; i++) h.learnt[i] = 0
+  h.cost.fixedMs = h.cost.fixedErrorMs = 0
+  h.cost.split = false
+  h.cost.changes++
 }
 
 /** Budget `b`'s fraction after the history, written to `h.next[b]`: the one it has where the history
@@ -492,6 +612,8 @@ function fitBudget(h: DynamicResolution, f: Fraction, b: number, canChange: bool
   // The render scale is always fitted, another budget while it is asked for.
   if (size === 0 || (b !== RENDER_SCALE && !(m.budgetMs > 0))) return
   weigh(h, f, b, m, size)
+  // The start-up learning holds the scale: no move, no panic.
+  if (b === RENDER_SCALE && learning(h, f)) return
   const { weighed } = h,
     over = weighed[1],
     count = weighed[2]
@@ -518,6 +640,37 @@ function fitBudget(h: DynamicResolution, f: Fraction, b: number, canChange: bool
   }
   // Within the budget's bounds, then within the range any budget's fraction keeps.
   h.next[b] = clamp(clamp(next, min, m.top), MIN_FRACTION, MAX_FRACTION)
+}
+
+/**
+ * Whether the start-up learning holds the render scale where it is (`fitBudget`). The first move of
+ * the scale, sized on no fixed part, is how the fixed part is told from a part per pixel
+ * (`learnCost`); with a small part per pixel the noise of a few frames hides it. So the move is
+ * kept long enough to measure, and no move is added: the scale it starts from is held for
+ * `LEVEL_FRAMES` GPU times (or `LEVEL_MS`), then the fit moves it once, and the scale it moved to is
+ * held till the split is told. The learning ends there, or once `HOLD_MS` passed since its first
+ * GPU time, or once the load changes (`CostModel.changes`): the fit then goes as without it. Only
+ * from a reset of the history (`resetDynamicResolution`), and only on a controller's clock (`now`).
+ */
+function learning(h: DynamicResolution, f: Fraction) {
+  const c = h.cost
+  if (h.learnPhase === LEARNT || !Number.isFinite(h.now)) return false
+  if (Number.isNaN(h.learnFrom)) {
+    h.learnFrom = h.now
+    h.learnScale = f.s
+    h.learnFrames = 0
+    h.learnChanges = c.changes
+  }
+  if (c.split || c.changes !== h.learnChanges || h.now - h.learnFrom >= HOLD_MS) {
+    h.learnPhase = LEARNT
+    return false
+  }
+  if (h.learnPhase === FIRST_LEVEL) {
+    if (++h.learnFrames < LEVEL_FRAMES && h.now - h.learnFrom < LEVEL_MS) return true
+    h.learnPhase = SECOND_LEVEL
+    return false
+  }
+  return f.s !== h.learnScale
 }
 
 /** The fractions of the next frame written into `f.s`, `f.edge` and `f.pagedShadow`, on the frame time budget
