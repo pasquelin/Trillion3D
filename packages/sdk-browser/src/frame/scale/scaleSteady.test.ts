@@ -2,7 +2,7 @@
 // of the drawn size, so once it settled it holds. A law on generated loads — a part of each frame
 // that no scale shortens, `fixed`, and a part that scales with the pixels drawn, `perPixel · s²` —
 // played on the fixture's device (`scaleFit.fixture.ts`) for five minutes of display each, long
-// enough for a failed step's waits, 2 s doubling to 32 s (`scaleAim.ts` `judged`), to play out.
+// enough for the old code's failed-step waits, 2 s doubling to 32 s, to play out.
 //
 // What the code did before the cure (one line above each law says what it showed):
 //
@@ -113,7 +113,8 @@ type Played = ReturnType<typeof play>
 /** Runs played once, by load: the laws share them. */
 const plays = new Map<string, Played>()
 const played = (load: Load) => {
-  const key = JSON.stringify(load)
+  // The defaults written out, so a load spelt with or without them is played once.
+  const key = JSON.stringify({ noise: 0, lag: 2, cap: 0, ...load })
   let run = plays.get(key)
   if (!run) plays.set(key, (run = play(load)))
   return run
