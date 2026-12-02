@@ -109,7 +109,6 @@ export function observeFrame(
     paceCost(cap.pace, cap.drawnAt, gpuMs, w.cpuMs, drawnPaced)
   if (!steered || !w.bounds.auto || !w.timed || !(scale > 0)) return
   const period = refresh.display,
-    top = Math.min(w.bounds.max, w.max),
     { cost } = w.dynamic,
     {
       dynamicResolutionFrameTimeBudgetMs: named,
@@ -118,7 +117,7 @@ export function observeFrame(
     } = w.rules
   cost.budgetShare = 1 - late / 100
   cost.targetShare = cost.budgetShare * (1 - headroom / 100)
-  aimScale(w.aim, cap.pace, w.bounds, top, scale, gpuMs, period, cap.floor, cap.drawnAt)
+  aimScale(w.aim, cap.pace, w.bounds, scale, gpuMs, period, cap.floor, cap.drawnAt)
   w.floor = w.aim.floor
   recordFrame(w.dynamic, w, gpuMs, scale, edgeMs, pagedShadowMs)
   w.dynamic.budgetMs = (named > 0 ? named : aimOf(w.aim, cap.floor) * period) * cost.budgetShare

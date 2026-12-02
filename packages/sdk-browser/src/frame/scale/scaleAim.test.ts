@@ -44,7 +44,7 @@ test('at its least the scale takes the cadence the pace holds there, never slowe
     [HZ60, 3, 2],
   ] as const) {
     const aim = createScaleAim()
-    aimScale(aim, paceAt(held), AUTO, 1, 0.5, 30, period, 1, 5000)
+    aimScale(aim, paceAt(held), AUTO, 0.5, 30, period, 1, 5000)
     assert.equal(aim.aim, aimed, `${held} refreshes at ${Math.round(1000 / period)} Hz`)
     // Risen above its least, the scale holds the pace to that cadence: a frame that costs more
     // lowers the scale first.
@@ -53,24 +53,24 @@ test('at its least the scale takes the cadence the pace holds there, never slowe
   }
   // With room to go down, the pace's slower frames move no aim: the scale goes down first.
   const room = createScaleAim()
-  aimScale(room, paceAt(3), AUTO, 1, 0.7, 30, HZ120, 1, 5000)
+  aimScale(room, paceAt(3), AUTO, 0.7, 30, HZ120, 1, 5000)
   assert.equal(room.aim, 1)
 })
 
 test('a faster cadence the pace holds on its own is followed, never past the cap', () => {
   const aim = createScaleAim()
-  aimScale(aim, paceAt(3), AUTO, 1, 0.5, 30, HZ120, 1, 5000)
-  aimScale(aim, paceAt(2), AUTO, 1, 0.7, 15, HZ120, 1, 5100)
+  aimScale(aim, paceAt(3), AUTO, 0.5, 30, HZ120, 1, 5000)
+  aimScale(aim, paceAt(2), AUTO, 0.7, 15, HZ120, 1, 5100)
   assert.equal(aim.aim, 2)
-  aimScale(aim, paceAt(1), AUTO, 1, 0.7, 7, HZ120, 2, 5200)
+  aimScale(aim, paceAt(1), AUTO, 0.7, 7, HZ120, 2, 5200)
   assert.equal(aim.aim, 2, 'a cap of two refreshes')
 })
 
 /** An aim of two refreshes at 120 Hz, the scale at its most, the pace holding two since 0 ms. */
 function atTwo() {
   const aim = createScaleAim()
-  aimScale(aim, paceAt(3), AUTO, 1, 0.5, 30, HZ120, 1, 0)
-  aimScale(aim, paceAt(2), AUTO, 1, 0.8, 15, HZ120, 1, 100)
+  aimScale(aim, paceAt(3), AUTO, 0.5, 30, HZ120, 1, 0)
+  aimScale(aim, paceAt(2), AUTO, 0.8, 15, HZ120, 1, 100)
   assert.equal(aim.aim, 2)
   return aim
 }
@@ -79,41 +79,41 @@ test('a faster cadence is taken for a small step of the scale only: 9 ms at full
   // 9 ms with a quarter of the pixels less, 6.75, and the 1 ms margin fit a refresh (8.33 ms);
   // 12 ms would ask 37 % of them.
   const nine = atTwo()
-  aimScale(nine, paceAt(2, 9, 9.2), AUTO, 1, 1, 9, HZ120, 1, SAMPLE_MS + 100)
+  aimScale(nine, paceAt(2, 9, 9.2), AUTO, 1, 9, HZ120, 1, SAMPLE_MS + 100)
   assert.equal(nine.aim, 1)
   assert.equal(nine.before, 2)
   assert.ok(Math.abs(nine.floor - Math.sqrt(0.75)) < 1e-12, `${nine.floor}`)
   assert.equal(boundOf(nine, AUTO, 0.9, 1), 2, 'the pace held to the cadence the step left')
   const twelve = atTwo()
-  aimScale(twelve, paceAt(2, 12, 12.2), AUTO, 1, 1, 12, HZ120, 1, SAMPLE_MS + 100)
+  aimScale(twelve, paceAt(2, 12, 12.2), AUTO, 1, 12, HZ120, 1, SAMPLE_MS + 100)
   assert.equal(twelve.aim, 2)
   // Below its most, from the scale the fit holds, as a fresh start would; the pace's cadence held
   // less than a window: no step.
   const below = atTwo()
-  aimScale(below, paceAt(2, 9, 9.2), AUTO, 1, 0.95, 9, HZ120, 1, SAMPLE_MS + 100)
+  aimScale(below, paceAt(2, 9, 9.2), AUTO, 0.95, 9, HZ120, 1, SAMPLE_MS + 100)
   assert.equal(below.aim, 1)
   assert.ok(Math.abs(below.floor - 0.95 * Math.sqrt(0.75)) < 1e-12, `${below.floor}`)
   const fresh = atTwo()
-  aimScale(fresh, paceAt(2, 9, 9.2, 2, 500), AUTO, 1, 1, 9, HZ120, 1, SAMPLE_MS + 100)
+  aimScale(fresh, paceAt(2, 9, 9.2, 2, 500), AUTO, 1, 9, HZ120, 1, SAMPLE_MS + 100)
   assert.equal(fresh.aim, 2)
 })
 
 test('a step is judged on the GPU times of its window’s second half: held where their mean fits the aim’s budget, else the aim back, and not tried again before the cost model changes', () => {
   const held = atTwo()
-  aimScale(held, paceAt(2, 9, 9.2), AUTO, 1, 1, 9, HZ120, 1, 3000)
-  aimScale(held, paceAt(1), AUTO, 1, 0.9, 7.2, HZ120, 1, 3000 + SAMPLE_MS / 2)
+  aimScale(held, paceAt(2, 9, 9.2), AUTO, 1, 9, HZ120, 1, 3000)
+  aimScale(held, paceAt(1), AUTO, 0.9, 7.2, HZ120, 1, 3000 + SAMPLE_MS / 2)
   assert.equal(held.before, 2, 'judged a window on')
-  aimScale(held, paceAt(1), AUTO, 1, 0.9, 7.2, HZ120, 1, 3000 + SAMPLE_MS)
+  aimScale(held, paceAt(1), AUTO, 0.9, 7.2, HZ120, 1, 3000 + SAMPLE_MS)
   assert.equal(held.aim, 1)
   assert.equal(held.before, 0)
   assert.equal(held.floor, 0, 'its floor lifted')
   // Two images over a refresh, then a light one: the window's mean, 8.4 ms, is over the 8.33 a
   // refresh gives — one light image passes no step.
   const failed = atTwo()
-  aimScale(failed, paceAt(2, 9, 9.2), AUTO, 1, 1, 9, HZ120, 1, 3000)
-  aimScale(failed, paceAt(1), AUTO, 1, 0.87, 9.6, HZ120, 1, 3000 + SAMPLE_MS / 2)
-  aimScale(failed, paceAt(1), AUTO, 1, 0.87, 9.6, HZ120, 1, 3000 + SAMPLE_MS - 1)
-  aimScale(failed, paceAt(1), AUTO, 1, 0.87, 6, HZ120, 1, 3000 + SAMPLE_MS)
+  aimScale(failed, paceAt(2, 9, 9.2), AUTO, 1, 9, HZ120, 1, 3000)
+  aimScale(failed, paceAt(1), AUTO, 0.87, 9.6, HZ120, 1, 3000 + SAMPLE_MS / 2)
+  aimScale(failed, paceAt(1), AUTO, 0.87, 9.6, HZ120, 1, 3000 + SAMPLE_MS - 1)
+  aimScale(failed, paceAt(1), AUTO, 0.87, 6, HZ120, 1, 3000 + SAMPLE_MS)
   assert.equal(failed.aim, 2, 'the aim back')
   assert.equal(failed.before, 0)
   // The step measured the cost at two scales, 9 ms at full scale and 8.4 at 0.87 of it, and taught
@@ -127,14 +127,14 @@ test('a step is judged on the GPU times of its window’s second half: held wher
   // again; no timer opens it.
   Object.assign(failed.cost, { fixedMs: 7.4, pixelMs: 1.8 })
   for (const at of [3, 10, 100].map((windows) => 3000 + windows * SAMPLE_MS)) {
-    aimScale(failed, paceAt(2, 9.2, 9.4), AUTO, 1, 1, 9.2, HZ120, 1, at)
+    aimScale(failed, paceAt(2, 9.2, 9.4), AUTO, 1, 9.2, HZ120, 1, at)
     assert.equal(failed.aim, 2, `${at} ms`)
   }
   // The cost changes (`CostModel.changes`), its model now saying the faster cadence's scale is
   // within the bounds: tried again.
   Object.assign(failed.cost, { fixedMs: 3, pixelMs: 4.5, changes: failed.cost.changes + 1 })
   const changed = 3000 + 101 * SAMPLE_MS
-  aimScale(failed, paceAt(2, 7.5, 7.6), AUTO, 1, 1, 7.5, HZ120, 1, changed)
+  aimScale(failed, paceAt(2, 7.5, 7.6), AUTO, 1, 7.5, HZ120, 1, changed)
   assert.equal(failed.aim, 1)
 })
 
@@ -143,16 +143,16 @@ test('on a cost model with a fixed part: no scale meeting the aim, the aim is th
   // refreshes; with the margin it is shown at three.
   const aim = createScaleAim()
   Object.assign(aim.cost, { fixedMs: 15.6, pixelMs: 5.2 })
-  aimScale(aim, paceAt(1), AUTO, 1, 1, 20.8, HZ120, 1, 5000)
+  aimScale(aim, paceAt(1), AUTO, 1, 20.8, HZ120, 1, 5000)
   assert.equal(aim.aim, 3, 'before the scale went down')
   // The pace at two refreshes, as a step judged failed leaves it: the scale a step under its most,
   // 19.5 ms, meets no target of two. The aim holds.
-  aimScale(aim, paceAt(2), AUTO, 1, 1, 20.8, HZ120, 1, 5100)
+  aimScale(aim, paceAt(2), AUTO, 1, 20.8, HZ120, 1, 5100)
   assert.equal(aim.aim, 3)
   // No fixed part: the scale goes to its least first, as before any model.
   const none = createScaleAim()
   Object.assign(none.cost, { fixedMs: 0, pixelMs: 30 })
-  aimScale(none, paceAt(3), AUTO, 1, 0.7, 14.7, HZ120, 1, 5000)
+  aimScale(none, paceAt(3), AUTO, 0.7, 14.7, HZ120, 1, 5000)
   assert.equal(none.aim, 1)
 })
 
