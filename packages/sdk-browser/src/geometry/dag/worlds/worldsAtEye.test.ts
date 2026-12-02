@@ -108,7 +108,8 @@ test('a pose sent writes its world and its exact translation, nothing more', () 
   const worlds = new Float32Array(32)
   sources.forEach((source, w) => worlds.set(source.world.elements, w * 16))
   const fake = fakeDevice()
-  const table = createCameraFrames(fake.device, new Float32Array(2 * FRAME_ROW_WORDS), 2, worlds, {
+  const table = createCameraFrames(fake.device, new Float32Array(2 * FRAME_ROW_WORDS), 2, {
+    worlds,
     worldSources: sources,
   } as never)
   const before = fake.textureWrites.length

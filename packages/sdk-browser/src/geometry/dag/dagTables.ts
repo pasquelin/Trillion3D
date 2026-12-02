@@ -93,14 +93,7 @@ export function dagTables(
   const list = createDagList(own, listCap)
   const { work, visible, info, edges } = rowBuffers(own, rows)
   const worldCount = Math.max(1, packed.worldCount)
-  const frames = createCameraFrames(
-    device,
-    frameData,
-    worldCount,
-    packed.worlds,
-    packed,
-    ownTexture,
-  )
+  const frames = createCameraFrames(device, frameData, worldCount, packed, ownTexture)
   // The placement tree's record table (`tree/treeTable.ts`): the culling, the refit and the rays read it.
   const treeTable = createTreeTable(device, laidTree(packed), ownTexture, !packed.placementTree)
   const cutTables = createCutTables(device, packed, shape, ownTexture)

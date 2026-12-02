@@ -38,8 +38,7 @@ test('the worlds stay one table past one storage binding, and keep absolute orig
     fake.device,
     new Float32Array(sources.length * FRAME_ROW_WORDS),
     sources.length,
-    next,
-    { worldSources: sources } as never,
+    { worlds: next, worldSources: sources } as never,
   )
   const origins = sources.map((_, w) => {
     assert.deepEqual(
@@ -67,8 +66,7 @@ test('a millimetre physical move updates only its origin texels, its exact doubl
     fake.device,
     new Float32Array(sources.length * FRAME_ROW_WORDS),
     sources.length,
-    next,
-    { worldSources: sources } as never,
+    { worlds: next, worldSources: sources } as never,
   )
   const before = fake.textureWrites.length,
     original = next[12]
@@ -103,13 +101,10 @@ function framesOf(fake: ReturnType<typeof fakeDevice>, count: number, first: num
   }))
   const worlds = new Float32Array(count * 16)
   sources.forEach((source, w) => worlds.set(source.world.elements, w * 16))
-  const frames = createCameraFrames(
-    fake.device,
-    new Float32Array(count * FRAME_ROW_WORDS),
-    count,
+  const frames = createCameraFrames(fake.device, new Float32Array(count * FRAME_ROW_WORDS), count, {
     worlds,
-    { worldSources: sources } as never,
-  )
+    worldSources: sources,
+  } as never)
   const kept = () => Array.from({ length: count }, (_, w) => translationX(frames.previous.table, w))
   return { frames, previous: frames.previous, worlds, kept }
 }

@@ -44,13 +44,10 @@ test('two words far apart go up as their two rows', () => {
   const worlds = new Float32Array(COUNT * 16)
   sources.forEach((source, w) => worlds.set(source.world.elements, w * 16))
   const fake = fakeDevice()
-  const table = createCameraFrames(
-    fake.device,
-    new Float32Array(COUNT * FRAME_ROW_WORDS),
-    COUNT,
+  const table = createCameraFrames(fake.device, new Float32Array(COUNT * FRAME_ROW_WORDS), COUNT, {
     worlds,
-    { worldSources: sources } as never,
-  )
+    worldSources: sources,
+  } as never)
   const rows = () => fake.textureWrites.filter((w) => w.destination.texture === table.rows.texture)
   const before = rows().length
   table.writeWord(3, ROOT_WORD, 7)
