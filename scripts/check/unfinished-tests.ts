@@ -11,7 +11,7 @@
  */
 export const UNFINISHED_TESTS: Readonly<Record<string, readonly string[]>> = {
   // The render scale on a fixed part of 85 % of the budget still moves a few times a minute, up to
-  // 13 drops over 3 % in five minutes; develop does worse, up to 50. Its cure is a later issue.
+  // 9 drops over 3 % in five minutes; develop does worse, up to 50. Its cure is a later issue.
   'packages/sdk-browser/src/frame/scale/scaleSteady.test.ts': [
     'a fixed part of 85 % of the budget with 3 % noise on the GPU time: no change larger than 3 % once settled',
   ],
