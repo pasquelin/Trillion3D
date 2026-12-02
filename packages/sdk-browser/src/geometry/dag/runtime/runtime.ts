@@ -8,6 +8,7 @@ import { createLinkFollower } from '../worlds/worldFollow.ts'
 import { voidCuts, type DagRun, type RootsOnGpu } from './runtimeOps.ts'
 import type { DagResources } from '../resources.ts'
 import { createPlacementBoxes } from '../placement/placementBoxes.ts'
+import { liveWorlds } from '../pack/packCapacity.ts'
 import { followRecords } from '../recordsFollow.ts'
 import { createChangedRuns } from '../../residency/ranges.ts'
 import { rewriteUnlinked } from './runtimeWorlds.ts'
@@ -35,10 +36,8 @@ export function createDagRuntime(
     tree: createTreeFollower(resources, roots.leaves),
     leaves: roots.leaves,
     // The placements' world boxes, which the probes follow (`../placement/placementBoxes.ts`).
-    boxes: createPlacementBoxes(
-      resources.packed,
-      Math.max(1, resources.packed.worldCount),
-      () => resources.packed.live?.worlds ?? resources.packed.worldSources.length,
+    boxes: createPlacementBoxes(resources.packed, Math.max(1, resources.packed.worldCount), () =>
+      liveWorlds(resources.packed),
     ),
     // Each HLOD cell's one representation (`../worlds/worldFollow.ts`).
     links: createLinkFollower(resources),

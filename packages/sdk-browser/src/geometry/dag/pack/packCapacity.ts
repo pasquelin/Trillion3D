@@ -1,5 +1,5 @@
 import { grownLength } from '../../../../../math/src/sequence/resized.ts'
-import type { DagRoot } from '../types.ts'
+import type { DagRoot, PackedDag } from '../types.ts'
 import {
   memberShift,
   placementTreeShape,
@@ -41,6 +41,12 @@ export type DagCapacity = {
    *  (`treeAsked`): a growth's; none at an open. */
   held?: number
 }
+
+/** The placements `packed` holds — its live ones (`PackedDag.live`), its sources when it keeps no
+ *  count of them —, as each of its readers counts them: the boxes the probes follow, the poses a
+ *  cut adopted keeps. */
+export const liveWorlds = (packed: Pick<PackedDag, 'live' | 'worldSources'>) =>
+  packed.live?.worlds ?? packed.worldSources.length
 
 /** THE ROOM A SESSION'S FIRST CUT KEEPS, for what joins it while it runs — a mesh added, a terrain
  *  chunk, the sources of a model —, appended in place and drawn in the very frame its roots join

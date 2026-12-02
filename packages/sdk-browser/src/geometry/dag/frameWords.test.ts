@@ -49,7 +49,7 @@ test('two words far apart go up as their two rows', () => {
     new Float32Array(COUNT * FRAME_ROW_WORDS),
     COUNT,
     worlds,
-    sources as never,
+    { worldSources: sources } as never,
   )
   const rows = () => fake.textureWrites.filter((w) => w.destination.texture === table.rows.texture)
   const before = rows().length
