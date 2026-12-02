@@ -410,10 +410,11 @@ function weigh(h: DynamicResolution, f: Fraction, b: number, m: Model, size: num
     else over = 0
     if (m.quadratic) {
       const fraction = h.fractions[base + slot],
-        x = fraction * fraction
+        x = fraction * fraction,
+        wx = weight / x
       sums[SYX] += (weight * ms) / x
-      sums[SIX] += weight / x
-      sums[SIIX] += (weight / x) * (weight / x)
+      sums[SIX] += wx
+      sums[SIIX] += wx * wx
       sums[SY] += weight * ms
       sums[SWW] += weight * weight
     }
@@ -524,9 +525,10 @@ function learnCost(h: DynamicResolution) {
   // change of the model (`CostModel.changes`); a split told again is not.
   // Told by a slope clear of the noise, or by times on the line to the timer's grain whatever its
   // slope — none, a cost all fixed, among them.
-  const exact = residual <= TIMER_MS * TIMER_MS,
+  const spans = spread > SPREAD * SPREAD * x * x,
+    exact = residual <= TIMER_MS * TIMER_MS,
     told =
-      spread > SPREAD * SPREAD * x * x &&
+      spans &&
       (exact
         ? slope > -ROUNDING * y
         : frames >= SPLIT_FRAMES &&
@@ -558,30 +560,26 @@ function learnCost(h: DynamicResolution) {
   const browsed = sums[SW],
     mean = sums[SY] / browsed,
     meanNoise = (h.noise * sums[SWW]) / (browsed * browsed),
-    newest = (sums[SYX] - cost.fixedMs * sums[SIX]) / browsed
-  // Times under the fixed part held contradict it: the split goes, learnt again from the times.
-  if (
-    cost.fixedMs > 0 &&
-    (cost.fixedMs - mean) ** 2 > SURE_CHANGE * SURE_CHANGE * meanNoise &&
-    mean < cost.fixedMs
-  ) {
-    forgetLoad(h)
-    cost.pixelMs = Math.max(0, sums[SYX] / browsed)
-    return
-  }
-  // The learnt sums' part per pixel where the browse's frames are: the line's at their scales, the
-  // fixed part held, where the sums span scales; else their pooled `(y − fixed) / x`, the slope of
-  // frames at one scale being their noise.
-  const held = !(total > 0)
+    newest = (sums[SYX] - cost.fixedMs * sums[SIX]) / browsed,
+    // Times under the fixed part held contradict it.
+    contradicted =
+      cost.fixedMs > 0 &&
+      (cost.fixedMs - mean) ** 2 > SURE_CHANGE * SURE_CHANGE * meanNoise &&
+      mean < cost.fixedMs,
+    // The learnt sums' part per pixel where the browse's frames are: the line's at their scales, the
+    // fixed part held, where the sums span scales; else their pooled `(y − fixed) / x`, the slope of
+    // frames at one scale being their noise.
+    held = !(total > 0)
       ? newest
-      : spread > SPREAD * SPREAD * x * x
+      : spans
         ? slope + ((intercept - cost.fixedMs) * sums[SIX]) / browsed
         : (learnt[Y] - cost.fixedMs * total) / learnt[X],
     gap = newest - held,
     changed = gap * gap > (SURE_CHANGE * SURE_CHANGE * h.noise * sums[SIIX]) / (browsed * browsed)
-  // The load changed: the split of the one before goes with its sums, the browse's times are the
-  // part per pixel on no fixed part, and a split is learnt again from the times to come.
-  if (changed) {
+  // The split contradicted, or the load changed: the split of the one before goes with its sums,
+  // the browse's times are the part per pixel on no fixed part, and a split is learnt again from
+  // the times to come.
+  if (contradicted || changed) {
     forgetLoad(h)
     cost.pixelMs = Math.max(0, sums[SYX] / browsed)
     return
