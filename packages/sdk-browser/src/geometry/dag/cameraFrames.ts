@@ -27,11 +27,9 @@ export function createCameraFrames(
   device: GPUDevice,
   frameData: Float32Array<ArrayBuffer>,
   worldCount: number,
-  worlds: Float32Array,
-  packed: Pick<PackedDag, 'live' | 'worldSources'>,
+  packed: Pick<PackedDag, 'live' | 'worlds' | 'worldSources'>,
   make?: TextureMaker,
 ) {
-  const sources = packed.worldSources
   const f = framesOf(device, frameData, worldCount, make)
   /** Whether the GPU writes placement `w`'s pose (`composedBy`). */
   let composed = (_: number) => false
@@ -40,10 +38,10 @@ export function createCameraFrames(
   const origins = createWorldOrigins(
     worldCount,
     hostPoses(f.worlds.target('Origin'), 8, kept),
-    sources,
+    packed.worldSources,
   )
   // The worlds and their exact translations first: the poses the previous image drew start as them.
-  writeSpan(f, f.worlds, 'Matrix', worlds, 16, 0, Infinity)
+  writeSpan(f, f.worlds, 'Matrix', packed.worlds, 16, 0, Infinity)
   origins.write()
   const previous = createPreviousPoses(device, f.worlds, worldCount, make, () => liveWorlds(packed))
   const table = {
