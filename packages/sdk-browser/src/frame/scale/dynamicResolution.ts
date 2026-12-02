@@ -574,7 +574,11 @@ function learnCost(h: DynamicResolution) {
         ? slope + ((intercept - cost.fixedMs) * sums[SIX]) / browsed
         : (learnt[Y] - cost.fixedMs * total) / learnt[X],
     gap = newest - held,
-    changed = gap * gap > (SURE_CHANGE * SURE_CHANGE * h.noise * sums[SIIX]) / (browsed * browsed)
+    // Tested once the learnt sums are worth the browse: a few frames after a forgetting are no
+    // measure of a change.
+    changed =
+      total >= browsed &&
+      gap * gap > (SURE_CHANGE * SURE_CHANGE * h.noise * sums[SIIX]) / (browsed * browsed)
   // The split contradicted, or the load changed: the split of the one before goes with its sums,
   // the browse's times are the part per pixel on no fixed part, and a split is learnt again from
   // the times to come.
