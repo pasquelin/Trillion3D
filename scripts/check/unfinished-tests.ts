@@ -9,9 +9,6 @@
  * listed. A file run by itself (`node --test <file>`) runs every test of it, these among them.
  */
 export const UNFINISHED_TESTS: Readonly<Record<string, readonly string[]>> = {
-  'packages/sdk-browser/src/frame/scale/scaleSteady.test.ts': [
-    'a fixed part at or above the budget: the scale does not go lower for it',
-  ],
   'packages/sdk-browser/src/physics/ragdoll/ragdollBehaviourActs.test.ts': [
     'rollDownStairs: its hand comes near its head, 0.1 more than with other params',
   ],
