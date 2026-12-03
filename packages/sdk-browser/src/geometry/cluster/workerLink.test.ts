@@ -126,3 +126,21 @@ test('an error thrown in a worker that runs on leaves its wait said; a worker th
   worker.dispatchEvent(new Event('error'))
   assert.equal(link.waits(), undefined)
 })
+
+test('a worker that closes itself while it waits takes its wait back first', async (t) => {
+  const posted: LinkReport[] = []
+  reportTo((report) => posted.push(report))
+  t.after(() => reportTo(undefined))
+  let closed = 0
+  const scope = globalThis as { close?: () => void }
+  scope.close = () => void closed++
+  t.after(() => delete scope.close)
+  const { state } = platform(t)
+  state.online = false
+  const { run } = server(t, ['network'], 0)
+  void checked('http://closing.test/kernels.wasm').catch(() => {})
+  await run(5)
+  assert.deepEqual(posted.at(-1), { protocol: LINK_REPORT, waits: 'closing.test' })
+  scope.close!()
+  assert.deepEqual([posted.at(-1), closed], [{ protocol: LINK_REPORT, waits: null }, 1])
+})
