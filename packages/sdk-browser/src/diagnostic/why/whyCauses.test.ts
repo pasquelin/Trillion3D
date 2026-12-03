@@ -6,7 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { establishedRt, keptImage } from '../../frame/loop/hold.fixture.ts'
-import { holdWebgpuFrame } from '../../frame/loop/hold.ts'
+import { holdFrame } from '../../frame/loop/holdFrame.fixture.ts'
 import { stampCause } from './record.ts'
 import { openWhy } from './window.ts'
 import { CAUSE, VIEW_ROLE } from './names.ts'
@@ -28,13 +28,13 @@ test('an image names the causes stamped since its own view’s last image: drawn
   const reader = openWhy(why)
   gate.resourcesChanged(CAUSE.pageLanded)
   gate.movedInPlace(CAUSE.materialChanged)
-  assert.equal(holdWebgpuFrame(rt, device), false)
+  assert.equal(holdFrame(rt, device), false)
   assert.equal(rt.run.drawnBecause, 'scene', 'the first revision moved')
   keptImage(rt)
-  holdWebgpuFrame(rt, device)
+  holdFrame(rt, device)
   Object.assign(rt.views, { active: side })
   gate.useViewHold(sideHold)
-  holdWebgpuFrame(rt, device)
+  holdFrame(rt, device)
   const window = reader.read()!
   assert.deepEqual(
     window.images.map(({ role, view, because, causes }) => [role, view, because, causes]),
@@ -50,8 +50,8 @@ test('an image names the causes stamped since its own view’s last image: drawn
     'counted by role: the engine’s own views apart from the main one',
   )
   gate.breakView(CAUSE.skyFaceWaiting)
-  holdWebgpuFrame(rt, device)
-  holdWebgpuFrame(rt, device)
+  holdFrame(rt, device)
+  holdFrame(rt, device)
   assert.deepEqual(
     reader.read()!.images.map(({ causes }) => causes),
     [['skyFaceWaiting'], ['skyFaceWaiting']],
@@ -63,7 +63,7 @@ test('a page’s ask on a still world is named by one image of the main view, on
   const { rt, device, why } = establishedRt()
   const reader = openWhy(why)
   stampCause(why, CAUSE.invalidate)
-  for (let i = 0; i < 3; i++) assert.equal(holdWebgpuFrame(rt, device), true, 'still: held')
+  for (let i = 0; i < 3; i++) assert.equal(holdFrame(rt, device), true, 'still: held')
   const window = reader.read()!
   assert.deepEqual(
     window.images.map(({ verdict, causes }) => [verdict, causes]),
@@ -82,7 +82,7 @@ test('a view’s first image is drawn for being its first, naming no cause from 
   rt.run.gate.resourcesChanged(CAUSE.pageLanded)
   rt.run.gate.useViewHold(undefined)
   Object.assign(rt.views, { active: { ...rt.views.main, role: VIEW_ROLE.pageView, index: 1 } })
-  assert.equal(holdWebgpuFrame(rt, device), false)
+  assert.equal(holdFrame(rt, device), false)
   assert.deepEqual(
     reader.read()!.images.map(({ role, because, causes }) => [role, because, causes]),
     [['pageView', 'firstImage', []]],
@@ -106,7 +106,7 @@ test('a clip that plays is a cause of the image its pose moved, drawn with no te
   assert.equal(frames.step(null, scene), true, 'the clip plays')
   // The engine writes the pose the clip moved: the scene's revision moves (`movedBatch.ts`).
   rt.run.gate.movedInPlace(CAUSE.posesMoved)
-  assert.equal(holdWebgpuFrame(rt, device), false, 'drawn')
+  assert.equal(holdFrame(rt, device), false, 'drawn')
   const [image] = reader.read()!.images
   assert.deepEqual(
     [image.verdict, image.term, image.causes],

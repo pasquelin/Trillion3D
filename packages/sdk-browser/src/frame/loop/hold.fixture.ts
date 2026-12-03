@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { deferredLightingHarness } from '../../lighting/deferred/gatedDevice.fixture.ts'
-import { holdWebgpuFrame, keepWebgpuFrame } from './hold.ts'
+import { holdWebgpuFrame, imageDrawn, keepWebgpuFrame } from './hold.ts'
 import { createImageDelay } from './imageDelay.ts'
 import { NO_RASTERS, noRefusals } from '../../materials/graph/graphRasters.ts'
 import type { GuideSet } from '../../modules/guides/engine.ts'
@@ -37,8 +37,7 @@ const noSimpleLights = () => ({ capacity: 0, count: 0 })
  */
 export function settledRt() {
   const run = {
-    // The world's record of why each image was drawn, no reader open (`world.diagnostic.why`): the
-    // gate stamps the causes on it, the hold records the images.
+    // The world's record of why each image was drawn, no reader open: the gate stamps its causes.
     gate: createFrameGateCore(HOLD_SIGNATURE_VALUES, createWhyRecord()),
     delay: createImageDelay(),
     lost: false,
@@ -53,6 +52,7 @@ export function settledRt() {
     frameHeld: false,
     heldEmpty: false,
     heldOn: -1,
+    imageAsked: { verdict: -1, because: -1, unsettled: 0 },
     ...newHeldCensus(),
     imageRevision: 0,
     // Read by `sampleWebgpuFrame`, constant, so `keep()` judges two consecutive frames identical.
@@ -193,8 +193,9 @@ export function sessionBounce(rt: ReturnType<typeof settledRt>, asked: boolean) 
   return rt
 }
 
-/** The image the frame entry ends on (`../render/gpuCut.ts`): its number moves on, the world's time it was drawn at is stamped (`WebgpuRun.drawnTime`, none without a world), the frame is kept. */
+/** The image the frame entry ends on (`../render/gpuCut.ts`): the image asked submitted, so recorded (`imageDrawn`), its number moves on, the world's time it was drawn at is stamped (`WebgpuRun.drawnTime`, none without a world), the frame is kept. */
 export function keptImage(rt: WebgpuPagesRuntime) {
+  imageDrawn(rt)
   rt.run.frame++
   const clock = rt.context.worldClock
   rt.run.drawnTime = clock ? clock[0] : Number.NaN

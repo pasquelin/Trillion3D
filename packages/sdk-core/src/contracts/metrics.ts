@@ -83,12 +83,15 @@ export interface GpuTimerStats {
    *  0 with no timer. */
   queryCount: number
 }
-/** What became of an image (`FrameMetrics.frameVerdict`): `drawn`; `still`, held, the previous image
- *  to the bit; `heldOnAnswer`, held on an answer the device still owes (a compile, a buffer);
- *  `targetsAwaited`, held on targets the device has not granted; `swapped`, drawn into targets
- *  made aside and swapped in; `noiseFinal`, the last image of a view's establishment, drawn at the
- *  noise's canonical phase before the view holds; `withheld`, drawn and not shown, before the view
- *  has loaded or while a load blocks on slow streaming. */
+/** What became of an image (`FrameMetrics.frameVerdict`): `drawn`, drawn at the frame's pose and
+ *  submitted; `still`, held, the previous image to the bit; `heldOnAnswer`, held on an answer the
+ *  device still owes (a compile, a buffer); `targetsAwaited`, held on targets the device has not
+ *  granted; `swapped`, drawn into targets made aside and swapped in; `noiseFinal`, the last image of
+ *  a view's establishment, drawn at the noise's canonical phase before the view holds; `withheld`,
+ *  drawn and not shown, before the view has loaded or while a load blocks on slow streaming;
+ *  `notDrawn`, asked and not drawn — its cut did not run, its targets were missing, its encode
+ *  failed (`NOT_DRAWN_REASONS`) —: the view keeps the image before, and the next frame asks again.
+ *  A verdict that says drawn is only ever written once the image was submitted. */
 export const FRAME_VERDICTS = [
   'drawn',
   'still',
@@ -97,6 +100,7 @@ export const FRAME_VERDICTS = [
   'swapped',
   'noiseFinal',
   'withheld',
+  'notDrawn',
 ] as const
 /** One of `FRAME_VERDICTS`. */
 export type FrameVerdict = (typeof FRAME_VERDICTS)[number]
@@ -105,7 +109,21 @@ export const HELD_FRAME_VERDICTS: ReadonlySet<FrameVerdict> = new Set([
   'still',
   'heldOnAnswer',
   'targetsAwaited',
+  'notDrawn',
 ])
+/** Why a frame the hold asked drew no image (`notDrawn`, `WhyImage.notDrawn`): `tablesHeld`, its
+ *  cut did not run — the cut's tables are being made again —; `targets`, a target it draws into
+ *  was missing; `encodeFailed`, its cut or its draws threw; `coverPending`, the root cover was not
+ *  resident yet; `unsubmitted`, its encode ended with nothing submitted. */
+export const NOT_DRAWN_REASONS = [
+  'tablesHeld',
+  'targets',
+  'encodeFailed',
+  'coverPending',
+  'unsubmitted',
+] as const
+/** One of `NOT_DRAWN_REASONS`. */
+export type NotDrawnReason = (typeof NOT_DRAWN_REASONS)[number]
 /** The verdicts of a frame that put a new image on the canvas: drawn, and shown. A `withheld`
  *  image is drawn and not shown; a held verdict drew none. */
 export const SHOWN_FRAME_VERDICTS: ReadonlySet<FrameVerdict> = new Set([

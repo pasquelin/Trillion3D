@@ -126,6 +126,11 @@ function keepAnalysis(state: TaaFrameState, work: AnalysisWork, restart: boolean
  */
 export function beginTaaFrame(rt: WebgpuPagesRuntime, cam: EngineCamera) {
   const temporal = rt.gpu.temporal
+  // What an image asked and not drawn puts back (`undoTaaFrame`).
+  if (temporal) {
+    temporal.frame.stochasticBefore = temporal.frame.stochasticSample
+    temporal.frame.guideDrawBefore = temporal.frame.guideDraw
+  }
   // Switched off, the pass is kept but nothing accumulates (`setWebgpuTemporalAntialiasing`).
   const active = taaRuns(rt)
   if (temporal) temporal.frame.active = active
@@ -170,6 +175,16 @@ export function beginTaaFrame(rt: WebgpuPagesRuntime, cam: EngineCamera) {
     targetSize[0],
     targetSize[1],
   )
+}
+/** An image `beginTaaFrame` began and that was not drawn (`imageNotDrawn`,
+ *  `../../frame/loop/hold.ts`): the lighting's sample and the histories' draw index put back as
+ *  they stood, so that a frame no image showed advances no temporal clock. The history itself is
+ *  only kept by an image whose resolve ran (`keepTaaImage`), the jitter's rank with it. */
+export function undoTaaFrame(rt: WebgpuPagesRuntime) {
+  const frame = rt.gpu.temporal?.frame
+  if (!frame) return
+  frame.stochasticSample = frame.stochasticBefore
+  frame.guideDraw = frame.guideDrawBefore
 }
 /** The jitter the active view's owner lends its image (`ViewOverrides.jitter`), none where it is steady. */
 function followedJitter(rt: WebgpuPagesRuntime, { overrides } = rt.views.active) {
