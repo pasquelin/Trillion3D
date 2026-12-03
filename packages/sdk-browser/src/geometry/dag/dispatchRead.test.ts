@@ -17,6 +17,9 @@ import type { SelectionUniforms } from '../../gpu/core/selection.ts'
 /** The ranks of the readout a readback was copied from, and of the one made since. */
 const OLD = 8,
   NEW = 64
+/** The caps of its lists then and now. */
+const OLD_CAPS = { nodes: 4, candidates: 8, visible: 16 },
+  NEW_CAPS = { nodes: 64, candidates: 128, visible: 256 }
 
 /** A readback copied from a readout of `listCap` ranks: one request of 3 pages from page 40, a
  *  drawn list of pages 5 and 9, the most clusters a pass drew. */
@@ -34,6 +37,7 @@ function copiedAt(listCap: number) {
 }
 
 test('a readback copied from the readout before a growth is read at its own ranks, not the new ones', () => {
+  const judged: unknown[] = []
   const state = createDagRuntimeState()
   // Released: its landing asks no growth of the lists, which this test does not hold.
   state.disposed = true
@@ -41,8 +45,8 @@ test('a readback copied from the readout before a growth is read at its own rank
     listCap: NEW,
     readbackBytes: stagedOutputBytes(NEW),
     outputBytes: listWords(NEW) * 4,
-    listFeedback: () => {},
-    listCaps: {},
+    listFeedback: (_: unknown, caps: unknown) => void judged.push(caps),
+    listCaps: NEW_CAPS,
   } as unknown as DagResources
   const cut = { resources, state, scratch: [createDagOutputScratch()], reads: 0 } as MainCut
   const tag: MainCopy = {
@@ -50,6 +54,7 @@ test('a readback copied from the readout before a growth is read at its own rank
     captured: {} as SelectionUniforms,
     serial: 1,
     listCap: OLD,
+    listCaps: OLD_CAPS,
     world: 0,
     withdrawn: 0,
     asked: -1,
@@ -60,4 +65,5 @@ test('a readback copied from the readout before a growth is read at its own rank
   assert.deepEqual([...result.drawablePageIds!], [5, 9], 'its drawn list, at its own offset')
   assert.equal(result.peaks?.visible, 11, 'what its passes asked')
   assert.deepEqual(Array.from(result.pageIds).slice(0, 3), [40, 41, 42], 'its request, its count')
+  assert.deepEqual(judged, [OLD_CAPS], 'its peaks against the caps its lists held, not the new')
 })
