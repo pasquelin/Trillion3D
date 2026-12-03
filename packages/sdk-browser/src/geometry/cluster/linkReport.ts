@@ -10,8 +10,14 @@
 /** The message's mark: a worker's own messages carry their own protocols, never this one. */
 export const LINK_REPORT = 'trillion3d-link'
 
-/** What a violation said: the address it blocked and the directive that blocked it. */
-export type PolicyRefusal = { readonly blocked: string; readonly directive: string }
+/** What a violation said: the address it blocked, the directive that blocked it, and the directive
+ *  the policy wrote for it where that is another — `default-src` standing for the one applied —:
+ *  the one a page edits. */
+export type PolicyRefusal = {
+  readonly blocked: string
+  readonly directive: string
+  readonly written?: string
+}
 
 /** A report: the host the worker's reads wait on (`null`: none), or an address its policy refused. */
 export type LinkReport = {

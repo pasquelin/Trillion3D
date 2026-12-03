@@ -6,6 +6,7 @@ import { madeAt } from '../../../sdk-core/src/contracts/allocation.ts'
 import { ownMemoryPages, PAGE_BYTES } from './wasmMemory.ts'
 import {
   compileRefusal,
+  editedDirective,
   policyBlocked,
   type PolicyRefusal,
 } from '../geometry/cluster/policyRefusals.ts'
@@ -173,7 +174,7 @@ const compileBlocked = (refusal: PolicyRefusal) =>
   policyBlocked(
     'kernels.wasm',
     refusal,
-    `The SDK module (kernels.wasm) may not be compiled: the page's Content-Security-Policy (${refusal.directive}) refuses WebAssembly (${refusal.blocked}); add 'wasm-unsafe-eval' to ${refusal.directive}`,
+    `The SDK module (kernels.wasm) may not be compiled: the page's Content-Security-Policy (${refusal.directive}) refuses WebAssembly (${refusal.blocked}); add 'wasm-unsafe-eval' to ${editedDirective(refusal)}`,
   )
 
 /**

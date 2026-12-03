@@ -138,3 +138,36 @@ test('a probe the policy refused is not kept: the refusals stay one per address 
   fire(violation(probe))
   assert.equal(refusedByPolicy(probe, 'https://probe.example'), undefined)
 })
+
+test('the advice names the directive the policy wrote: a policy of default-src alone is told default-src', async (t) => {
+  const { fire } = platform(t)
+  const { run } = server(t, ['network'], 0)
+  listenPolicy()
+  // Chrome names the directive applied in both fields; the policy itself says what was written.
+  fire(
+    Object.assign(new Event('securitypolicyviolation'), {
+      blockedURI: 'https://written.example/a.bin',
+      effectiveDirective: 'connect-src',
+      violatedDirective: 'connect-src',
+      originalPolicy: "default-src 'self' https://written.example/img/",
+      disposition: 'enforce',
+    }),
+  )
+  const read = outcome(checked('https://written.example/a.bin'))
+  await run(10, () => read.done)
+  const error = read.error as { message: string; details: Record<string, unknown> }
+  assert.match(error.message, /allow that origin in default-src/)
+  assert.deepEqual([error.details.directive, error.details.written], ['connect-src', 'default-src'])
+  // An engine that names the written one in `violatedDirective` is told it alike.
+  fire(
+    Object.assign(new Event('securitypolicyviolation'), {
+      blockedURI: 'https://legacy.example/a.bin',
+      effectiveDirective: 'connect-src',
+      violatedDirective: 'default-src',
+      disposition: 'enforce',
+    }),
+  )
+  const legacy = outcome(checked('https://legacy.example/a.bin'))
+  await run(10, () => legacy.done)
+  assert.match((legacy.error as Error).message, /allow that origin in default-src/)
+})
