@@ -17,6 +17,10 @@ import {
   typeOf,
 } from './shaderRunTypes.fixture.ts'
 
+/** The bit searches, and the signed integer types: a search of an `i32` that finds no bit is −1. */
+const BIT_SEARCH = /^first(?:Leading|Trailing)Bit$/
+const SIGNED = /^(?:i32|vec[234]i)$/
+
 /** WGSL tokens to JavaScript expressions, each with its WGSL type, the names' types read from the
  *  scopes a reader of statements opens and from the program's. */
 export class ExpressionTranslator {
@@ -123,7 +127,10 @@ export class ExpressionTranslator {
           args.map((arg) => arg.type),
           this.types,
         )
-    return { js: `${token}(${args.map((arg) => arg.js)})`, type }
+    const js = `${token}(${args.map((arg) => arg.js)})`
+    // A bit search answers all ones when it finds none: −1 when it searches an `i32`.
+    if (BIT_SEARCH.test(token) && SIGNED.test(type)) return { js: `$signed(${js})`, type }
+    return { js, type }
   }
   postfix(value: Expression): Expression {
     for (;;) {
