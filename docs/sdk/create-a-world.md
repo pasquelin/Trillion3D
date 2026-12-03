@@ -435,12 +435,16 @@ and `FAMILY_LOAD_FAILED` at once; a `script-src` (`script-src-elem`) violation o
 code — the chunk's own address, heard at any time, or, the import being the only one out, one
 heard since it was sent, a chunk it depends on (with others out, the network decides) — is
 `RESOURCE_BLOCKED_BY_POLICY` at once (`details.family`, the directive to edit in its message), and
-a family refused so stays refused at its next rounds. Otherwise the read's judgement above decides, at the first answer:
-silent, offline, or no probe allowed to tell, the gate closes and the import waits there as long
-as the network is down — `world.loading` says « Waiting for <host> » (`network`) — and goes again
-at the gate's next opening; its origin answered, it goes again at once, and failing again so, the
-chunk is absent or broken: `FAMILY_LOAD_FAILED`
-(`T3D-E090`, `details.family`). Either refusal is told on `world.diagnostic.error` (and
+a family refused so stays refused at its next rounds. Otherwise the read's judgement above
+decides, at the first answer: silent or offline, the gate closes and the import waits there as
+long as the network is down — `world.loading` says « Waiting for <host> » (`network`) — and goes
+again at the gate's next opening; its origin answered, it goes again at once, and failing again
+so, the chunk is absent or broken: `FAMILY_LOAD_FAILED` (`T3D-E090`, `details.family`). Where the
+page's policy lets no probe of that origin tell (`connect-src` leaving it out), the import is its
+own probe, sent again at each of the gate's waits; the browser online, once those waits reached
+their longest (about half a minute), it is `FAMILY_LOAD_FAILED` too, its message saying no probe
+could tell a network outage from a missing file and naming the directive to widen
+(`details.directive`, `details.written`); offline, it waits for the browser to be online. Either refusal is told on `world.diagnostic.error` (and
 `world.physics.error`), and the family asked again at the next use, ten seconds later at the
 soonest. Frames that
 need a family wait for it. A page downloads only the renderer it draws with. A family the image is

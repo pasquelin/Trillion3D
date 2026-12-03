@@ -178,11 +178,11 @@ const WHY = { address: 'CORS or refused', origin: 'blocked or refused' } as cons
 
 /** Why `read`'s address alone fails, its origin reached, by the verdict of `link.judge`: `'address'`,
  *  its own probe answered — CORS or a refusal —; `'origin'`, only its origin's did — a block —;
- *  none — offline, the probes silent, or none allowed by the page's policy to tell —, its origin's
- *  gate closed, where the read waits. */
+ *  else — offline, the probes silent, or none allowed by the page's policy to tell (`'untellable'`)
+ *  —, its origin's gate closed, where the read waits, as long as it takes. */
 async function blamed({ origin, url, signal }: Read) {
   const where = await link.judge(origin, url, signal)
-  return where && WHY[where]
+  return where === 'address' || where === 'origin' ? WHY[where] : undefined
 }
 
 /** `read`, its address suspected, failed again by the network, `cause`: one try less to confirm
