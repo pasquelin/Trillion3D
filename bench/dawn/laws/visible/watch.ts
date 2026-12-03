@@ -33,6 +33,8 @@ export type FrameEvents = {
   late: readonly number[]
   /** The engine frames given before the canvas held an image of this frame's pose (`pairing.ts`). */
   tries: number
+  /** Whether the image repeats the one before though the view changed (`staleImage`): never judged. */
+  stale: boolean
 }
 
 /** Watches `world`'s frames `range` and writes them under `dir`; `null` with no range. */
@@ -72,6 +74,7 @@ export async function watchFrames(world: World, dir: string, range: [number, num
         injected: events.injected,
         lastEvent: events.lastEvent,
         tries: events.tries,
+        stale: events.stale,
         lateDrawn: events.late.filter((id) => counts.get(id)),
         lateAbsent: events.late.filter((id) => !counts.get(id)),
         images,
