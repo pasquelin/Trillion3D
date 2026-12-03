@@ -136,6 +136,14 @@ test('the packed package unpacks under the release size limit', () => {
   assert.equal(tooLarge('trillion3d', readFileSync(archive)), null)
 })
 
+// A resource a local setup builds (`BUILT_RESOURCES`) never ships, though the checkout holds it:
+// the release builds none, so an archive packed anywhere is the one the release packs.
+test('the packed package holds no resource a local setup builds', () => {
+  const dist = join(unpacked('built'), 'package/dist')
+  const shipped = new Set(filesUnder(dist).map((path) => underFolder(dist, path)))
+  for (const path of BUILT_RESOURCES) assert.equal(shipped.has(path), false, path)
+})
+
 // Each file a module fetches by its own URL, `new URL('…', import.meta.url)`, is in the package
 // where the URL points, from the module tree as from the CDN bundle — a resource a local setup
 // builds (`BUILT_RESOURCES`) apart, refused by name where absent —; and no WebAssembly module or

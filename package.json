@@ -55,6 +55,7 @@
     "dist",
     "!dist/witnesses",
     "!dist/*.sources.json",
+    "!dist/sdk-browser/src/compiler/trillion3d-compiler.wasm",
     "README.md",
     "docs/SDK.md",
     "docs/sdk",
