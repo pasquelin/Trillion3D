@@ -65,20 +65,24 @@ test('a world option placed in a family, written in its object, is told the worl
   ])
 })
 
-test('a setting the engine removed is an unknown one, under its name and under the name it had before it was renamed', (t) => {
+test('a setting the engine removed is said removed, once, under its name and under the name it had before it was renamed', (t) => {
   const warned = t.mock.method(console, 'warn', () => {})
   const ATLAS = `world.${memberOf('surfaceAtlas')}`
   const removed = 'surfaceAtlasFeedbackResLevelBias'
   const old = oldNames(RENAMED.key).get(removed)!
   const { surfaceAtlas } = familiesOfAWorld()
+  const held = surfaceAtlas.get('surfaceAtlasFeedbackHiResLevelBias')
   surfaceAtlas.set({ [removed]: 0 })
-  surfaceAtlas.set({ [old]: 0 })
-  // The old name is said renamed first, as any is (`renamedNames.ts`); then both are unknown to the family.
-  assert.deepEqual(
-    saidOf(warned).filter((text) => text.includes(ATLAS)),
-    [
-      `[trillion3d] unknown setting "${removed}" in ${ATLAS}; the object's other settings are taken`,
-      `[trillion3d] unknown setting "${old}" (now "${removed}") in ${ATLAS}; the object's other settings are taken`,
-    ],
+  surfaceAtlas.set({ [old]: 0, surfaceAtlasFeedbackHiResLevelBias: 2 })
+  assert.equal(
+    surfaceAtlas.get('surfaceAtlasFeedbackHiResLevelBias'),
+    2,
+    'the other settings taken',
   )
+  assert.notEqual(held, 2)
+  // The family says the name the page wrote; the old name is said where it is read (`currentKeys`), never again by the family.
+  assert.deepEqual(saidOf(warned), [
+    `[trillion3d] removed setting "${removed}" in ${ATLAS}; the object's other settings are taken`,
+    `[trillion3d] "${old}" was removed: left out`,
+  ])
 })
