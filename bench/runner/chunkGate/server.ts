@@ -1,0 +1,77 @@
+// The server under the chunk gate proof's hand (`chunkGate.ts`): the built CDN bundle under
+// `/dist/`, a blank page at `/` sent with the policy the case sets, and the faults it lays on a
+// path — absent, unavailable, its socket reset — or on every connection, refused while it is down.
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+import { BUNDLE_ENTRY } from '../../../scripts/build/build-bundle.ts'
+import { familyChunks } from '../../../scripts/build/bundle-fold.ts'
+import { contentType, listen, reply, staticServer } from '../../../scripts/check/static-server.ts'
+import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
+
+/** The bundle served: `dist/` of the repository. */
+export const DIST = join(REPOSITORY_ROOT, 'dist')
+/** Where the page finds the bundle: `/dist/`, beside it every chunk. */
+export const BASE = '/dist/'
+/** The core module the page imports. */
+export const ENTRY = `${BASE}${BUNDLE_ENTRY}`
+
+/** What the server does to a path, `times` more requests. */
+export type Fault = { kind: 'missing' | 'unavailable' | 'reset'; times: number }
+
+/** The server's hand: the page's policy, the faults by path. */
+type Control = { csp: string | undefined; faults: Map<string, Fault> }
+
+/** The served bundle's chunk of the family the proof asks — the ragdoll catalogue, whose public
+ *  call (`ragdoll.catalogue()`) runs nothing and needs no GPU —, by its file name. Throws, naming
+ *  the command, where nothing is built. */
+export function familyChunk() {
+  if (!existsSync(join(DIST, BUNDLE_ENTRY)))
+    throw new Error(`no ${BUNDLE_ENTRY} under dist/: run \`pnpm run build\` first`)
+  const chunk = familyChunks(DIST, 'ragdollCatalogue')[0]?.chunk
+  if (!chunk) throw new Error('the bundle under dist/ has no chunk for the ragdoll catalogue')
+  return chunk
+}
+
+/** The server, listening on a free port of the loopback, with its hand (`control`); `goDown` stops
+ *  it listening and drops every connection, so each new one is refused, till `comeBack`. */
+export async function gateServer() {
+  const control: Control = { csp: undefined, faults: new Map() }
+  const server = staticServer({
+    mounts: [{ prefix: BASE, dir: DIST }],
+    // No keep-alive: a reset socket is never a reused one the browser retries on its own.
+    headers: { 'cache-control': 'no-store', connection: 'close' },
+    answer: (request, response, url) => {
+      if (url.pathname === '/favicon.ico') return reply(response, 204)
+      if (url.pathname === '/') {
+        if (control.csp) response.setHeader('content-security-policy', control.csp)
+        return reply(
+          response,
+          200,
+          contentType('.html'),
+          '<!doctype html><title>chunk gate</title>',
+        )
+      }
+      const fault = control.faults.get(url.pathname)
+      if (!fault || fault.times <= 0) return false
+      fault.times--
+      if (fault.kind !== 'reset') return reply(response, fault.kind === 'missing' ? 404 : 503)
+      request.socket.destroy()
+      return true
+    },
+  })
+  const port = await listen(server)
+  const goDown = () =>
+    new Promise<void>((done) => {
+      server.close(() => done())
+      server.closeAllConnections()
+    })
+  return {
+    origin: `http://127.0.0.1:${port}`,
+    control,
+    goDown,
+    comeBack: () => listen(server, port),
+    close: goDown,
+  }
+}
+
+export type GateServer = Awaited<ReturnType<typeof gateServer>>
