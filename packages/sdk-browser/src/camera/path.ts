@@ -4,8 +4,9 @@ import type { FrameMetrics } from '../../../sdk-core/src/contracts/metrics.ts'
 import { nextFrame } from '../frame/scheduling.ts'
 import type { ReopenCause } from '../session/world/reopen.ts'
 
-/** What a path run reads of a session: its frame and the view it draws. */
-type PathSession = {
+/** @internal What a path run reads of a session: its frame and the view it draws; exported for its
+ *  tests. */
+export type PathSession = {
   render(pose?: CameraPose): FrameMetrics
   readonly diagnostic: string
 }
