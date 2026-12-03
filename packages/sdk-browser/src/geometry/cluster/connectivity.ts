@@ -19,7 +19,7 @@ import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 import { waited } from '../../../../sdk-core/src/runtime/sharedRead.ts'
 import { createListeners } from '../../../../sdk-core/src/runtime/listeners.ts'
 import { ladder } from './readBackoff.ts'
-import { probe } from './probe.ts'
+import { probeOutcome, type ProbeOutcome } from './probe.ts'
 import { hearPolicy } from './policyRefusals.ts'
 import { reportsUp, reportUp } from './linkReport.ts'
 
@@ -53,10 +53,11 @@ type Gate = {
   openedAt: number
   closings: number
   probing: boolean
-  asking: Promise<boolean> | undefined
+  asking: Promise<ProbeOutcome> | undefined
   waiting: number
   wake: ReturnType<typeof createDeferred<void>>
   armedAt: number
+  said: ProbeOutcome | undefined
 }
 const gates = new Map<string, Gate>()
 /** The origins reached in all — a read answered, a gate's probe answered —: a gate's `reachedAt`. */
@@ -104,6 +105,7 @@ function gateOf(origin: string) {
         ...{ closedUntil: 0, openedAt: -Infinity, closings: 0 },
         ...{ probing: false, asking: undefined, waiting: 0, wake: createDeferred<void>() },
         armedAt: Infinity,
+        said: undefined,
       }),
     )
   return gate
@@ -191,11 +193,16 @@ function letGo(gate: Gate) {
  *  else its root. */
 const addressOf = (gate: Gate) => gate.answered ?? gate.failedUrl ?? `${gate.origin}/`
 
-/** Whether `gate`'s origin answers: its address (`addressOf`), or — none of it answered yet, the
- *  first that failed silent, a blocked one maybe — its root. */
-const reachable = async (gate: Gate) =>
-  (await probe(addressOf(gate))) ||
-  (!gate.answered && gate.failedUrl !== undefined && probe(`${gate.origin}/`))
+/** What `gate`'s origin says to its probe (`probeOutcome`): its address (`addressOf`), or — none
+ *  of it answered yet, the first that failed silent, a blocked one maybe — its root. Answered by
+ *  either, it answers; silent by either, it is silent — a root the page's policy refuses to probe
+ *  says nothing of an outage of its reads' folder —; else it cannot be probed. */
+async function reachable(gate: Gate): Promise<ProbeOutcome> {
+  const first = await probeOutcome(addressOf(gate))
+  if (first === 'answered' || gate.answered || gate.failedUrl === undefined) return first
+  const root = await probeOutcome(`${gate.origin}/`)
+  return root === 'answered' || first === 'silent' ? (root === 'answered' ? root : first) : root
+}
 
 /** `gate`'s one probe of its origin in flight (`reachable`), shared by whoever asks meanwhile. */
 const asked = (gate: Gate) =>
@@ -206,40 +213,52 @@ const asked = (gate: Gate) =>
 async function probed(gate: Gate) {
   if (gate.probing) return
   gate.probing = true
-  const answered = await asked(gate)
+  // An origin no probe may reach stays shut: its probe says nothing of the network. What may go
+  // on without one is woken to look (`waitOpen`'s `untellable`).
+  gate.said = await asked(gate)
   gate.probing = false
-  if (answered) {
+  if (gate.said === 'unprobeable') wakeAll(gate)
+  if (gate.said === 'answered') {
     gate.reachedAt = ++reaches
     open(gate)
   } else if (gate.closedUntil) close(gate, cpuNow())
   letGo(gate)
 }
 
-/** Where a request to `url`, an address of `gate`'s origin, failed: the two probes sent together —
- *  `url`'s own, none where it is unknown, and the gate's (`asked`) —, `'address'` once its own
- *  answered; `'origin'` once only the gate's did, the address's given `ADDRESS_GRACE_MS` more; none
- *  once both failed. `signal` aborting rejects with its reason. */
+/** Where a request to `url`, an address of `gate`'s origin, failed (`Verdict`): the two probes sent
+ *  together — `url`'s own, none where it is unknown, and the gate's (`asked`) —, `'address'` once
+ *  its own answered; `'origin'` once only the gate's did, the address's given `ADDRESS_GRACE_MS`
+ *  more; once neither answered, none where one was silent, else `'unprobeable'`. `signal` aborting
+ *  rejects with its reason. */
 function judged(gate: Gate, url: string | undefined, signal: AbortSignal | undefined) {
-  return new Promise<'address' | 'origin' | undefined>((resolve, reject) => {
-    let address: boolean | undefined = url === undefined ? false : undefined,
-      origin: boolean | undefined,
+  return new Promise<Verdict>((resolve, reject) => {
+    let address: ProbeOutcome | undefined = url === undefined ? 'unprobeable' : undefined,
+      origin: ProbeOutcome | undefined,
       grace: ReturnType<typeof setTimeout> | undefined
-    const end = (verdict: 'address' | 'origin' | undefined) => {
+    const end = (verdict: Verdict) => {
       clearTimeout(grace)
       resolve(verdict)
     }
     const settle = () => {
-      if (address) end('address')
-      else if (address === false && origin !== undefined) end(origin ? 'origin' : undefined)
-      else if (origin && grace === undefined)
-        grace = setTimeout(() => end('origin'), ADDRESS_GRACE_MS)
+      if (address === 'answered') end('address')
+      else if (address === undefined) {
+        if (origin === 'answered' && grace === undefined)
+          grace = setTimeout(() => end('origin'), ADDRESS_GRACE_MS)
+      } else if (origin === 'answered') end('origin')
+      else if (origin !== undefined)
+        end(address === 'silent' || origin === 'silent' ? undefined : 'unprobeable')
     }
     const failed = (error: unknown) => (clearTimeout(grace), reject(error))
     if (url !== undefined)
-      probe(url, signal).then((answered) => settle((address = answered)), failed)
-    waited(asked(gate), signal).then((answered) => settle((origin = answered)), failed)
+      probeOutcome(url, signal).then((said) => settle((address = said)), failed)
+    waited(asked(gate), signal).then((said) => settle((origin = said)), failed)
   })
 }
+
+/** Where a failed request is at fault (`link.judge`): its address alone, answering its probe;
+ *  its address, its origin answering; nowhere a probe can tell, the page's policy refusing them;
+ *  none, the network down. */
+type Verdict = 'address' | 'origin' | 'unprobeable' | undefined
 
 // An origin the page's policy refuses is no network down: its gate opens, and each read waiting
 // there goes back to its request, refused by name (`checked.ts`).
@@ -248,11 +267,12 @@ hearPolicy((origin) => {
   if (gate) open(gate)
 })
 
-/** A read waits on `gate` till it opens, or `signal` lets it go; each wait over, its probe. */
-async function waitOpen(gate: Gate, signal: AbortSignal | undefined) {
+/** A read waits on `gate` till it opens, or `signal` lets it go — or, `untellable`, till its probe
+ *  said no probe may tell its network; each wait over, its probe. */
+async function waitOpen(gate: Gate, signal: AbortSignal | undefined, untellable: boolean) {
   if (!gate.waiting++) sayChange()
   try {
-    while (gate.closedUntil) {
+    while (gate.closedUntil && !(untellable && gate.said === 'unprobeable')) {
       if (cpuNow() >= gate.closedUntil) void probed(gate)
       else wakeBy(gate, gate.closedUntil) // a timer that ran a little early: again at its end
       await waited(gate.wake.promise, signal)
@@ -266,10 +286,12 @@ async function waitOpen(gate: Gate, signal: AbortSignal | undefined) {
 /** The connectivity gates of `checked`'s requests, by origin. */
 export const link = {
   /** Nothing while `origin`'s gate is open: a request goes at once. Else what resolves once it
-   *  opens, or rejects with the reason of `signal` once it aborts. */
-  ready(origin: string, signal?: AbortSignal) {
+   *  opens, or rejects with the reason of `signal` once it aborts. `untellable`: also once its
+   *  probe said the page's policy lets no probe tell its network — for what can wait on nothing
+   *  else, an import of the engine's code, which would wait for good; a read waits on. */
+  ready(origin: string, signal?: AbortSignal, untellable = false) {
     const gate = gates.get(origin)
-    return gate?.closedUntil ? waitOpen(gate, signal) : undefined
+    return gate?.closedUntil ? waitOpen(gate, signal, untellable) : undefined
   },
   /** A request to `url` of `origin` was answered: its origin reached, `url` the address its gate's
    *  probe asks from now on, its network failures over. */
@@ -296,12 +318,15 @@ export const link = {
   },
   /** Whether `origin`'s neutral address answers its probe (`probe`), till `signal` lets it go: the
    *  network up there, whatever one address of it does. */
-  probe: (origin: string, signal?: AbortSignal) => waited(asked(gateOf(origin)), signal),
+  probe: async (origin: string, signal?: AbortSignal) =>
+    (await waited(asked(gateOf(origin)), signal)) === 'answered',
   /**
    * Where a request to `url` of `origin` that failed by the network is at fault (`judged`):
    * `'address'` where its own probe answered (CORS, a refusal), `'origin'` where only its origin
-   * answered (a block); none — offline, or both probes silent: the network down —, `origin`'s gate
-   * closed on `url` (its origin's root where it is unknown), where what failed waits. The one
+   * answered (a block); `'unprobeable'` where the page's policy refuses every probe that could tell
+   * — the caller's to say what it waits on —; none — offline, or a probe silent: the network down —,
+   * `origin`'s gate closed on `url` (its origin's root where it is unknown), where what failed
+   * waits. The one
    * judgement of a read whose quick tries are spent (`checked.ts`) and of a failed import of the
    * engine's code (`../../session/host/onDemand.ts`); `signal` aborting rejects with its reason.
    */

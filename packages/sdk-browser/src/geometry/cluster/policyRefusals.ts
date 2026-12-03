@@ -140,8 +140,10 @@ const ofCode = (violation: Violation) => /^script-src(?:-elem)?$/.test(applied(v
 const probed = (blocked: string) => /[?&]t3d-probe=/.test(blocked)
 
 /** The addresses whose probe the page's policy refused, without the probe's own query nor fragment
- *  (`probeAddress`): one per address probed, never a read's refusal. */
+ *  (`probeAddress`), the `PROBES_KEPT` last ones: never a read's refusal. Kept by address, not by
+ *  origin: a policy may allow an origin's reads' folder and refuse its root. */
 const probesRefused = new Set<string>()
+const PROBES_KEPT = 256
 
 /** `url` as its probes are kept (`probesRefused`): without the probe's query nor its fragment. */
 function probeAddress(url: string) {
@@ -151,8 +153,15 @@ function probeAddress(url: string) {
   return address.href
 }
 
-/** Whether the page's policy refused a probe of `url` (`connect-src`): its origin cannot be probed
- *  there, whatever the network does — a probe that would wait for it waits for good. */
+/** `address` kept among the probes refused, the oldest let go past `PROBES_KEPT`. */
+function keepProbeRefused(address: string) {
+  probesRefused.delete(address)
+  probesRefused.add(address)
+  if (probesRefused.size > PROBES_KEPT) probesRefused.delete(probesRefused.values().next().value!)
+}
+
+/** Whether the page's policy refused a probe of `url` (`connect-src`): no probe there can tell the
+ *  network, whatever it does (`probeOutcome`'s `'unprobeable'`). */
 export const probeRefused = (url: string) =>
   probesRefused.size > 0 && URL.canParse(url) && probesRefused.has(probeAddress(url))
 
@@ -174,7 +183,7 @@ function heard(event: Event) {
     return scriptWaiters.forEach((wake) => wake(refusal))
   }
   if (ofRequest(violation) && probed(blockedURI)) {
-    if (URL.canParse(blockedURI)) probesRefused.add(probeAddress(blockedURI))
+    if (URL.canParse(blockedURI)) keepProbeRefused(probeAddress(blockedURI))
   } else if (ofWasm(violation) || ofRequest(violation)) notePolicyRefusal(refusalOf(violation))
 }
 
