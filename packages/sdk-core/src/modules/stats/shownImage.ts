@@ -64,9 +64,10 @@ export function fileShown(into: ShownInterval, metrics: FrameMetrics) {
   if (held && metrics.owedShown == null) return false
   into.sinceMs += finiteOrNull(metrics.rafIntervalMs) ?? Number.NaN
   if (!showsImage(metrics)) return false
-  // Several images drawn for their slot that went on since the frame before share its time: the
-  // last one's interval, one of them.
-  into.ms = finiteOrNull(into.sinceMs / Math.max(1, metrics.owedShownCount ?? 1))
+  // Every image that went on since the frame before shares its time — those drawn for their slot,
+  // and the frame's own where it went on with it —: the last one's interval, one of them.
+  const own = !held && !!verdict && SHOWN_FRAME_VERDICTS.has(verdict) ? 1 : 0
+  into.ms = finiteOrNull(into.sinceMs / Math.max(1, (metrics.owedShownCount ?? 0) + own))
   into.sinceMs = 0
   return true
 }
