@@ -16,6 +16,7 @@ import { log } from '../../diagnostic/events/log.ts'
 import { cutListCaps } from '../../geometry/dag/lists/cutListCaps.ts'
 import { requestBounds } from '../../geometry/dag/lists/requestSize.ts'
 import { writeRootWords } from '../../placement/webgpuPlacements.ts'
+import { composeHostWrites } from '../../placement/compose/gpuComposeState.ts'
 
 /**
  * The GPU cut, the engine's one cut (#1483): one thread per cluster, each with its own error band.
@@ -182,9 +183,11 @@ export function adoptAppended(
 
 /** The worlds the host sends, those of `roots` from rank `from` on written from their rows, sent
  *  whole to `cut`, which compares them with those its packing wrote: what differs goes up and is
- *  told moved (`updateWorlds`). O(placements), at an adoption. */
-function sendEveryWorld(
-  rt: Pick<WebgpuPagesRuntime, 'layout'>,
+ *  told moved (`updateWorlds`) — a host pose landed on a root a parent composes composed again by
+ *  the next worlds pass (`composeHostWrites`), as a frame's send does. O(placements), at an
+ *  adoption. */
+export function sendEveryWorld(
+  rt: Pick<WebgpuPagesRuntime, 'layout' | 'compose'>,
   cut: GpuSelection,
   roots: readonly ClusterRoot<PageRec>[],
   from: number,
@@ -192,7 +195,7 @@ function sendEveryWorld(
   const { worldUpdates } = rt.layout
   for (let rank = from; rank < roots.length; rank++)
     worldUpdates.set(roots[rank].world.elements, rank * MATRIX_VALUES)
-  cut.updateWorlds(worldUpdates)
+  composeHostWrites(rt, cut.updateWorlds(worldUpdates))
 }
 /** `cut` stamped at the rows' epoch, its words and worlds theirs: unless poses were named since the
  *  last send — the frame's send takes them, after the frame keeps the poses the last drawn one drew
