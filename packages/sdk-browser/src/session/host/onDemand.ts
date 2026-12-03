@@ -66,7 +66,7 @@ async function judged(
       { family },
     )
   }
-  return (await link.judge(origin, url)) ? 'reached' : 'network'
+  return (await link.judge(origin, url, undefined, true)) ? 'reached' : 'network'
 }
 
 /** What is left of the pause a refusal at `refusedAt` keeps before the next round: the HTTP loader's

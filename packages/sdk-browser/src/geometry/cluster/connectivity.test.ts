@@ -279,3 +279,17 @@ test('on a page isolated cross-origin, a signed address its probe’s own query 
   const last = fetched.mock.calls.at(-1)!.arguments
   assert.deepEqual([last[0], last[1]?.mode], [signed, 'cors'], 'the address as it is')
 })
+
+test(
+  'a read’s address that answers its probe late, after its origin, is judged by it: CORS or refused, never a block',
+  { timeout: 10_000 },
+  async (t) => {
+    const url = 'https://slow-address.example/data/a.bin'
+    t.mock.method(globalThis, 'fetch', (asked: string) =>
+      String(asked).startsWith(url)
+        ? new Promise((answer) => setTimeout(() => answer(new Response(null)), 1_500))
+        : Promise.resolve(new Response(null)),
+    )
+    assert.equal(await link.judge('https://slow-address.example', url), 'address')
+  },
+)
