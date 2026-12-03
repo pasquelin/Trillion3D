@@ -160,11 +160,11 @@ function copyLists(
   shared: GPUCommandEncoder,
   serial: number,
 ) {
-  const { output, listCap } = resources,
+  const { output, listCap, listCaps } = resources,
     ranks = Math.min(slots.copied, listCap),
     bytes = listWords(ranks) * 4
   const captured = { uniforms: snap, worldRevision: state.worldRevision }
-  const copy: AsideCopy = { ranks, listCap, captured, serial, withdrawn: -1 }
+  const copy: AsideCopy = { ranks, listCap, listCaps, captured, serial, withdrawn: -1 }
   const target = slots.ring.take(copy, asideCopyBytes(ranks))
   if (!target) return undefined
   // The requests, then the drawn list right behind them, each its header and `ranks` ranks, then

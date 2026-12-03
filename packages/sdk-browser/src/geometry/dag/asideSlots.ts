@@ -5,6 +5,7 @@ import { listWords } from './readoutWords.ts'
 import type { DagRuntimeState } from './runtime/runtimeState.ts'
 import type { DagResources } from './resources.ts'
 import { readDagSlot, slotRead } from './readbackSlot.ts'
+import type { CutListCaps } from './lists/cutListCaps.ts'
 import { createReadbackRing, unlessRefused } from '../../gpu/core/readbackRing.ts'
 import { behind } from '../../gpu/core/behind.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
@@ -20,12 +21,14 @@ const ASIDE_LEAST_RANKS = 1024
  *  drawn list, a header each, then the requests' priorities and their page counts. */
 export const asideCopyBytes = (ranks: number) => (2 * listWords(ranks) + 2 * ranks) * 4
 
-/** What a copy of a view's lists was: `ranks` of each list out of a list of `listCap`, the cut
+/** What a copy of a view's lists was: `ranks` of each list out of a list of `listCap`, its lists
+ *  at the caps `listCaps` — what its peaks are judged against (`readDagSlot`) —, the cut
  *  `serial` of `captured`, under the withdrawals in place when its encoder was submitted
  *  (`DagRuntimeState.withdrawnRevision`). */
 export type AsideCopy = {
   ranks: number
   listCap: number
+  listCaps: CutListCaps
   captured: Captured
   serial: number
   withdrawn: number
@@ -99,7 +102,7 @@ function readAsideSlot(
   asideSlot.priorityWordOffset = 2 * drawn
   asideSlot.countWordOffset = 2 * drawn + ranks
   asideSlot.scratch = scratch
-  const { parsed, demand } = readDagSlot(range, asideSlot, resources)
+  const { parsed, demand } = readDagSlot(range, asideSlot, resources, read.listCaps)
   // The next copy follows what the cut asks, twice it, within the list.
   if (demand > slots.copied || 4 * demand < slots.copied)
     slots.copied = clamp(2 * demand, ASIDE_LEAST_RANKS, listCap)
