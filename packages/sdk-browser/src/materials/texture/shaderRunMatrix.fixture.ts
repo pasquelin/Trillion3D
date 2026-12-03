@@ -21,19 +21,26 @@ export class Mat {
   }
 }
 
-/** A column-major 3×3 matrix, from its three columns (`mat3x3f`), each read and written whole by
- *  its index. */
+/** A column-major matrix of three rows (`mat3x3f`, `mat2x3f`), from its columns, each read and
+ *  written whole by its index: times a vector of as many components as it has columns, or a vector
+ *  of three times it. */
 export class Mat3 {
   readonly columns: number[][];
   [column: number]: readonly number[]
   constructor(columns: readonly (readonly number[])[]) {
     const own = columns.map((column) => Array.from(column))
     this.columns = own
-    for (let column = 0; column < 3; column++)
+    own.forEach((_, column) =>
       Object.defineProperty(this, column, {
         get: () => own[column],
         set: (value: readonly number[]) => void (own[column] = Array.from(value)),
-      })
+      }),
+    )
+  }
+
+  /** Its columns in order: a test reads a matrix a function returns as them (`[diffuse, specular]`). */
+  *[Symbol.iterator]() {
+    yield* this.columns
   }
 }
 
