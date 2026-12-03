@@ -35,7 +35,10 @@ import {
 } from '../../../../geometry/dag/shader/armWgsl.ts'
 import { BLOCK_MASK_WORDS, FRAME_COUNTERS } from '../../../../geometry/dag/shader/floorWgsl.ts'
 import { CULL_MIN_LOD_OFF, DAG_UNIFORM_BYTES } from '../../../../geometry/dag/shader/viewsWgsl.ts'
-import { OCCLUSION_TWO_PASS } from '../../../../geometry/dag/shader/occlusionWgsl.ts'
+import {
+  OCCLUSION_TREE_STALE,
+  OCCLUSION_TWO_PASS,
+} from '../../../../geometry/dag/shader/occlusionWgsl.ts'
 import { viewWord } from '../../../../geometry/dag/viewLayout.ts'
 import { entryWords } from '../../../../geometry/dag/shader/descentShape.ts'
 import {
@@ -61,7 +64,7 @@ import {
   PAGED_SHADOW_RENDER_LIGHT_BYTES,
 } from '../../../../lighting/shadows/pagedShadow/constants.ts'
 import type { PagedShadowLayout } from '../../../../lighting/shadows/pagedShadow/layout.ts'
-import { pagedShadowOcclusionEntries } from '../occlusion/occlusionPass.ts'
+import { pagedShadowOcclusionEntries, pagedShadowPyramidLast } from '../occlusion/occlusionPass.ts'
 import {
   PAGED_SHADOW_RENDER_FIRST_SLOT,
   pagedShadowRenderParamsEntry,
@@ -298,7 +301,7 @@ export function preparePagedShadowDescent(
   d.lightBytes = PAGED_SHADOW_RENDER_LIGHT_BYTES * sizes.lights
   d.viewBase = bytes.viewBase
   d.listedBase = flagSectionStart(1, flagShape)
-  writeBlock(d, info, sizes, twoPass)
+  writeBlock(d, info, sizes, twoPass, twoPass && pagedShadowPyramidLast(res))
   // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
   // next write made one, at each image.
   const next = d.culling.next
@@ -323,13 +326,14 @@ export function preparePagedShadowDescent(
 }
 
 /** The uniform block: the main view's, with the descent's caps — its queue, its listed pages, the
- *  nodes it opens, its readout's ranks —, the two-pass occlusion where the previous frame's pyramid
- *  is kept (`twoPass`), no cull turned off but the too-coarse leaves' (`CULL_MIN_LOD_OFF`), no filter. */
+ *  nodes it opens, its readout's ranks —, its occlusion (`descentOcclusion`), no cull turned off but
+ *  the too-coarse leaves' (`CULL_MIN_LOD_OFF`), no filter. */
 function writeBlock(
   d: PagedShadowDescent,
   info: PagedShadowDescentScene['info'],
   sizes: DescentSizes,
   twoPass: boolean,
+  last: boolean,
 ) {
   const W = viewWord
   // The cut's words copied one by one: no view of its block is made a frame.
@@ -339,12 +343,34 @@ function writeBlock(
   d.block[W('candCap')] = sizes.candCap
   d.block[W('nodeBudget')] = sizes.nodeBudget
   d.block[W('listCap')] = d.listCap
-  d.block[W('occlusion')] = twoPass ? OCCLUSION_TWO_PASS : 0
+  descentOcclusion(d.block, info.block, twoPass, last)
   // The camera's switch of the too-coarse leaves' cull (`cutMinLodCulling`) is the shadow views' too; the
   // other culls the host turned off are the camera's alone.
   d.block[W('cullOff')] &= CULL_MIN_LOD_OFF
   d.block[W('filterBase')] = 0
   d.device.queue.writeBuffer(d.uniform, 0, d.block)
+}
+
+/**
+ * The occlusion of the descent's block `block`, from the camera's `camera` (#1618 I5, the camera's
+ * rule, `bornSince`): the two-pass occlusion where the previous frame's pyramid is kept (`twoPass`);
+ * the camera's tree fitted late (`OCCLUSION_TREE_STALE`), whose cells' boxes are not their members',
+ * every view's (`testCell`); the first rank of the placements the maps' pyramid did not see
+ * (`bornFirst`): the camera's — made since its last drawn image — where that pyramid was built the
+ * frame right before (`last`, `pagedShadowPyramidLast`): the camera's last drawn image is that
+ * frame's or an earlier one, so its rank holds every placement the pyramid did not see; else the
+ * first, every placement: the pyramid is older than any rank the camera keeps.
+ */
+export function descentOcclusion(
+  block: Uint32Array,
+  camera: Uint32Array,
+  twoPass: boolean,
+  last: boolean,
+) {
+  const W = viewWord
+  const stale = camera[W('occlusion')]! & OCCLUSION_TREE_STALE
+  block[W('occlusion')] = stale | (twoPass ? OCCLUSION_TWO_PASS : 0)
+  block[W('bornFirst')] = twoPass && last ? camera[W('bornFirst')]! : 0
 }
 
 /** The descent's culling group — the cut's tables at the culling's bindings, its uniform block, its

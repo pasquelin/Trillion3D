@@ -89,7 +89,7 @@ test('the stale tests come before any pyramid in the shipped text: a few compare
   const body = text.slice(text.indexOf('fn boxSight('))
   const at = (part: string) => body.indexOf(part)
   assert.ok(at('OCCLUSION_TREE_STALE') >= 0 && at('OCCLUSION_TREE_STALE') < at('clipBox('))
-  assert.ok(at('cutView.bornFirst') >= 0 && at('cutView.bornFirst') < at('cutPass()'))
+  assert.ok(at('bornSince(') >= 0 && at('bornSince(') < at('cutPass()'))
 })
 
 test('a pyramid built by an image never submitted stands for no cut: one pass, every box seen', async () => {

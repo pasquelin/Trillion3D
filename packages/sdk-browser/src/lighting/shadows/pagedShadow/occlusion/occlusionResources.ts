@@ -51,6 +51,11 @@ export interface PagedShadowOcclusionResources {
   prevKept: boolean
   /** Whether this frame copied its tables (`encodeKeptTables`). */
   copied: boolean
+  /** The frame (`run.frame`) whose tables this frame's copy holds, and the one the previous frame
+   *  set's kept tables and pyramid were built at (-1, none): the descent trusts the camera's first
+   *  rank made since its last drawn image only when that image built them (`pagedShadowPyramidLast`). */
+  copiedAt: number
+  keptAt: number
 }
 
 /** The cleared arguments of the build: no page in either dispatch. */
@@ -122,6 +127,8 @@ export function createOcclusion(
     params: buffer('pyramidParams', sizes.pyramidParams, GPUBufferUsage.UNIFORM | copy),
     prevKept: false,
     copied: false,
+    copiedAt: -1,
+    keptAt: -1,
   }
 }
 
