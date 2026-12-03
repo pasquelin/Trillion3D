@@ -20,7 +20,6 @@ import {
   servedFamily,
 } from '../../frame/slots/passSlot.fixture.ts'
 import { stillClock } from '../../frame/slots/censusHold.fixture.ts'
-import { HTTP_ATTEMPTS } from '../../session/host/onDemand.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { settingsWritten } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { destroyAllRetired, destroyRetired, openEncoder } from '../../gpu/core/frameRetire.ts'
@@ -134,7 +133,7 @@ test('a view that comes to ask one draws on without the code, never held, and a 
 })
 
 test('a code refused keeps the view drawing without it, the refusal told once for its round, no round asked in its pause', async () => {
-  const served = servedFamily('debugViews', () => new Promise(() => {}), HTTP_ATTEMPTS)
+  const served = servedFamily('debugViews', () => new Promise(() => {}), 1)
   served.open()
   const session = viewSession()
   const before = stillClock(1000)
@@ -142,7 +141,7 @@ test('a code refused keeps the view drawing without it, the refusal told once fo
     const drawn = await refusedRound(session, served, () => session.backend.setDiagnostic(VIEW))
     await draw(session.backend, 3)
     assert.equal(served.demand.arrived, false)
-    assert.equal(served.tries(), HTTP_ATTEMPTS, 'no round asked while its pause runs')
+    assert.equal(served.tries(), 1, 'no round asked while its pause runs')
     assert.equal(served.refusals(), 1, 'told once for its round, not at each frame')
     assert.equal(session.waitedFor().includes(CODE), false, 'no frame waits')
     assert.equal(session.views(), 0)

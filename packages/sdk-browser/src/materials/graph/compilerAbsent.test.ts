@@ -9,7 +9,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
-import { HTTP_ATTEMPTS } from '../../session/host/onDemand.ts'
 import { RETRY_AFTER_CAP_MS } from '../../geometry/cluster/retryCap.ts'
 import { servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 import { heard } from '../../frame/slots/passSlotRun.fixture.ts'
@@ -105,9 +104,9 @@ test('two sessions, one wearing a graph: the other neither waits for the compile
 })
 
 test('the compiler refused: within its pause no compile is reached, no round asked, nothing kept nor named; the round after it compiles the graph', async () => {
-  // Every load of the first round refused (`HTTP_ATTEMPTS`); the clock held within the family's
+  // Every load of the first round refused (its one import); the clock held within the family's
   // pause (`RETRY_AFTER_CAP_MS`), then moved past it.
-  const served = servedFamily('materialGraph', graphCode, HTTP_ATTEMPTS)
+  const served = servedFamily('materialGraph', graphCode, 1)
   served.open()
   const before = stillClock(1000)
   const surface = { graph: tinted() }
@@ -120,7 +119,7 @@ test('the compiler refused: within its pause no compile is reached, no round ask
     assert.equal(programOf(surface), undefined, 'no program, and no refusal kept of the graph')
     assert.equal(usablePostProgram(post), undefined, 'the post-process material left out')
     assert.equal(graphsArriving([surface.graph]), undefined, 'nothing to wait for within the pause')
-    assert.equal(served.asked(), HTTP_ATTEMPTS, 'no round asked within the pause')
+    assert.equal(served.asked(), 1, 'no round asked within the pause')
     assert.deepEqual(takeGraphRefusals(), [], 'no graph named refused')
     // Every ask within the pause again, the frame's entry's among them: none starts a round.
     const rounds = trackFamilies({ materialGraph: served.demand })
@@ -141,7 +140,7 @@ test('the compiler refused: within its pause no compile is reached, no round ask
         undefined,
         'the first ask after the pause starts the next round',
       )
-      assert.equal(served.asked(), HTTP_ATTEMPTS + 1)
+      assert.equal(served.asked(), 2)
       await served.demand.settled()
       assert.equal(served.demand.arrived, true)
       assert.ok(isProgram(programOf(surface)), 'the round that landed compiles the graph')

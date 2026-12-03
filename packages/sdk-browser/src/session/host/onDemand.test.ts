@@ -28,21 +28,6 @@ test('a module on demand is imported once, on the first read, and read once it h
   assert.equal(imports, 1)
 })
 
-test('an import that fails once is tried again, as the HTTP loader asks a file again', async () => {
-  let imports = 0
-  const told: EngineError[] = []
-  const code = onDemand(
-    'effects',
-    async () => {
-      if (++imports === 1) throw new TypeError('Failed to fetch dynamically imported module')
-      return { name: 'effects' }
-    },
-    (error) => told.push(error),
-  )
-  assert.deepEqual(await code.load(), { name: 'effects' })
-  assert.deepEqual([imports, code.arrived, told], [2, true, []])
-})
-
 test('an import that always fails is FAMILY_LOAD_FAILED naming its family, asked again later', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   let imports = 0
@@ -53,20 +38,21 @@ test('an import that always fails is FAMILY_LOAD_FAILED naming its family, asked
     (error) => told.push(error),
   )
   await assert.rejects(code.load(), /T3D-E090 FAMILY_LOAD_FAILED: the guides family.*CHUNK_MISSING/)
-  assert.deepEqual([imports, told.length, code.arrived], [2, 1, false], 'two attempts, told once')
   assert.deepEqual(
-    [told[0].code, told[0].details.family, told[0].details.attempts],
-    ['FAMILY_LOAD_FAILED', 'guides', 2],
+    [imports, told.length, code.arrived],
+    [1, 1, false],
+    'its module at fault, told once',
   )
+  assert.deepEqual([told[0].code, told[0].details.family], ['FAMILY_LOAD_FAILED', 'guides'])
   // Not refused for good: the next ask starts a new round once the HTTP loader's longest wait
   // has passed.
   assert.equal(code.get(), undefined)
   const round = code.settled()
   await Promise.resolve()
-  assert.equal(imports, 2, 'not before the wait')
+  assert.equal(imports, 1, 'not before the wait')
   t.mock.timers.tick(RETRY_AFTER_CAP_MS)
   await round
-  assert.deepEqual([imports, told.length], [4, 2])
+  assert.deepEqual([imports, told.length], [2, 2])
 })
 
 test('a holder waiting for a module is told once, at the round that brings it, and the wait starts no import', async (t) => {
@@ -75,7 +61,7 @@ test('a holder waiting for a module is told once, at the round that brings it, a
   const code = onDemand(
     'ambient occlusion',
     async () => {
-      if (++imports <= 2) throw new Error('CHUNK_MISSING')
+      if (++imports <= 1) throw new Error('CHUNK_MISSING')
       return { name: 'ambient occlusion' }
     },
     () => {},
@@ -88,7 +74,7 @@ test('a holder waiting for a module is told once, at the round that brings it, a
   // The first round refused whole: the holder still waits.
   code.get()
   await code.settled()
-  assert.deepEqual([imports, holder.told.length], [2, 0])
+  assert.deepEqual([imports, holder.told.length], [1, 0])
   // The next round, after the wait, brings it: told once.
   code.get()
   const round = code.settled()
