@@ -16,6 +16,7 @@ import {
 } from '../../packages/sdk-node/src/compiler/platform.mts'
 import type { Run } from './installed-package/contracts.ts'
 import { packArchive, type PackResult } from './installed-package/fixture.ts'
+import { PACKAGE_SIZE_LIMIT, tooLarge } from './package-size.ts'
 import { readJson } from '../git/repository-files.ts'
 
 /** One packed package: its name, its archive and the files `pnpm pack` put in it. */
@@ -92,8 +93,9 @@ function stageCompilers(root: string): void {
 /**
  * Packs the six packages into `out` and records them in `out/release.json`. `private` stays in
  * every manifest unless `publishable`, which removes it from the packed copy alone: the repository
- * keeps `private: true`. Refuses a compiler archive without its program and a `trillion3d` archive
- * that carries the witnesses.
+ * keeps `private: true`. Refuses a compiler archive without its program, a `trillion3d` archive
+ * that carries the witnesses, and any archive that unpacks to more than `limit` bytes
+ * (`package-size.ts`).
  */
 export function packRelease(options: {
   root: string
@@ -101,8 +103,9 @@ export function packRelease(options: {
   run: Run
   pnpm: string
   publishable: boolean
+  limit?: number
 }): Release {
-  const { root, out, run, pnpm, publishable } = options
+  const { root, out, run, pnpm, publishable, limit = PACKAGE_SIZE_LIMIT } = options
   const version = releaseVersion(root)
   stageCompilers(root)
   const archives = releaseFolders(root).map((folder): ReleaseArchive => {
@@ -127,6 +130,8 @@ export function packRelease(options: {
       throw new Error(`${manifest.name} carries ${leaked.map((file) => file.path).join(', ')}`)
     if (folder !== root && !files.some((file) => file.path.startsWith('bin/')))
       throw new Error(`${manifest.name} carries no compiler`)
+    const oversize = tooLarge(manifest.name, readFileSync(packed.filename), limit)
+    if (oversize) throw new Error(oversize)
     return { name: manifest.name, filename: basename(packed.filename), files }
   })
   const release: Release = { version, publishable, archives }
