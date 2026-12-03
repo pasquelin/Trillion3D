@@ -534,7 +534,8 @@ refused, waiting to be asked again, `retryInMs` then the whole milliseconds left
 other image; `pipelines` for a compile the frames wait for, `compile` then its label — the last
 asked of those in flight —, `null` on any other image), `notDrawn` for an image asked and not drawn
 (its verdict `notDrawn`: `tablesHeld` where its cut did not run, `targets`, `encodeFailed`,
-`coverPending`, `unsubmitted`; `null` on any other image), and its `causes`, by origin, none from before a new view's first image — a page's
+`coverPending`, `unsubmitted`, `owedDropped` for an image drawn for its slot — its row
+`drawnOwed` till its present makes it `drawn` — and dropped before it; `null` on any other image), and its `causes`, by origin, none from before a new view's first image — a page's
 write (`sceneWritten`, `sceneReshaped`, `materialChanged`, …), a resource (`pageLanded`,
 `tilesServed`, `cutAdopted`, `taaRigged`, …) or the world's (`animation`, `physics`, `invalidate`),
 each named once by each view, on its first image after it arose (a page's `invalidate()` on a still

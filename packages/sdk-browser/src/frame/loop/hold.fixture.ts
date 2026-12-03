@@ -52,7 +52,7 @@ export function settledRt() {
     frameHeld: false,
     heldEmpty: false,
     heldOn: -1,
-    imageAsked: { verdict: -1, because: -1, unsettled: 0 },
+    imageAsked: { verdict: -1, because: -1, unsettled: 0, forSlot: false },
     ...newHeldCensus(),
     imageRevision: 0,
     // Read by `sampleWebgpuFrame`, constant, so `keep()` judges two consecutive frames identical.

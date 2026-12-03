@@ -40,3 +40,18 @@ test('an interval unmeasured leaves the image shown none, the next its own', () 
   fileShown(into, metricsOf(undefined, 20))
   assert.equal(into.ms, 20, 'an engine that does not hold its frames shows every image')
 })
+
+test('a paced loop shows each image at its present, not at its drawing: its rate the pace’s', () => {
+  const into = shownInterval()
+  // Drawn for their slot two refreshes apart (`drawnOwed`), each put on the canvas at the frame
+  // after it (`owedShown`); a still frame between them puts the last one on.
+  const owed = (ms: number, shown: number | null, verdict: FrameMetrics['frameVerdict']) =>
+    ({ ...metricsOf(verdict, ms), owedShown: shown }) as FrameMetrics
+  assert.equal(fileShown(into, owed(2 * REFRESH, null, 'drawnOwed')), false, 'not on the canvas')
+  assert.equal(fileShown(into, owed(2 * REFRESH, 1, 'drawnOwed')), true, 'the first at its present')
+  assert.equal(into.ms, 4 * REFRESH, 'from the start: the first image counts its own and the next')
+  assert.equal(fileShown(into, owed(2 * REFRESH, 2, 'drawnOwed')), true)
+  assert.equal(into.ms, 2 * REFRESH, 'every image its own interval: 30 images a second')
+  assert.equal(fileShown(into, { ...owed(2 * REFRESH, 3, 'still'), frameHeld: true }), true)
+  assert.equal(into.ms, 2 * REFRESH, 'a still frame at its present counts its refresh')
+})
