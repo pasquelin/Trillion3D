@@ -10,6 +10,7 @@ import { descentBorn, descentOcclusion, keepDescentBorn } from './traversalPass.
 import { createPreviousPoses } from '../../../../geometry/dag/previousPoses.ts'
 import { markDrawn, markEncoded } from '../../../../geometry/dag/bornMarks.ts'
 import { commitSubmitted } from '../../../../gpu/core/frameRetire.ts'
+import { collectUntil } from '../../../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import type { RecordTexture } from '../../../../gpu/core/recordTexture.ts'
 import type { PagedShadowResources } from '../../../../lighting/shadows/pagedShadow/resources.ts'
@@ -118,4 +119,24 @@ test('a caster made between the maps’ pyramid’s encode and its submit is one
   poses.born(6, 1)
   commitSubmitted(main)
   assert.equal(descentBorn(res, scene), 6)
+})
+
+// A set's commit holds no cut's kept poses: a frame encoded and not yet submitted lets go of the
+// poses of a cut replaced meanwhile.
+test('a frame awaiting its submit holds no kept poses of a cut let go', async () => {
+  const { device } = fakeDevice()
+  const table = { copyTexels() {} } as unknown as RecordTexture
+  const res = {
+    occlusion: { born: { bornFirst: 0 }, copied: true },
+  } as unknown as PagedShadowResources
+  const encoder = device.createCommandEncoder()
+  const kept = (() => {
+    const poses = createPreviousPoses(device, table, 8)
+    keepDescentBorn(encoder, res, { kept: poses.kept } as unknown as Parameters<
+      typeof descentBorn
+    >[1])
+    return new WeakRef(poses.kept)
+  })()
+  assert.ok(await collectUntil(() => !kept.deref()), 'the kept poses collected')
+  commitSubmitted(encoder)
 })
