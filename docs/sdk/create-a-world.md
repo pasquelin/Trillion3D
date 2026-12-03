@@ -400,7 +400,7 @@ for it: until it lands the images read a white noise of the same size, and the l
 (surface atlas, view probes, temporal antialiasing) begin once it is in. Unreadable, the white
 noise stays.
 
-Optional families ([README](../../README.md#public-sdk)), the world stream and each renderer are
+Optional families — physics, particles, WebGPU transmission and deformation, the effect chain, guides, diagnostic views, the CPU page decoder of `page.decode`, the spline meshes of `object.splineMesh`, the handles of `controls.transform`, the reader of `scene.fromJSON` —, the world stream and each renderer are
 chunks imported on first use, a failed import tried once more at once; what still fails is
 `FAMILY_LOAD_FAILED` (`T3D-E090`, `details.family`) on `world.diagnostic.error` (and
 `world.physics.error`), asked again at the next use, ten seconds later at the soonest. Frames that
