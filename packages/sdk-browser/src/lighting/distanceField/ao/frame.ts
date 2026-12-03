@@ -243,7 +243,12 @@ function dfaoViewOf(state: DfaoState, device: GPUDevice, inputs: DfaoInputs) {
   asked.extent = inputs.image.extent
   asked.objects = objectCapacity(inputs.objects?.count ?? 0)
   asked.perTile = inputs.settings.objectsPerCullTile
-  return ensureDfaoView(state, device, asked)
+  const before = state.view,
+    view = ensureDfaoView(state, device, asked)
+  // A view made now is linked before its first stamp: its history is its state's, a reset of the
+  // state one of the view's.
+  if (view && view !== before) linkHistories(state, view)
+  return view
 }
 
 /** What the image's uniform and groups are given, written over at each image (`uploadDfao`): frame
@@ -347,8 +352,6 @@ export function encodeFieldSkyOcclusion(
     return undefined
   const view = dfaoViewOf(state, device, inputs)
   if (!view) return undefined
-  // The view's history is its state's: a reset of the state is one of the view's.
-  linkHistories(state, view)
   const reading = settings.useHistory && view.historyValid && !inputs.historyCut
   const groups = uploadDfao(device, programs, view, inputs, reading)
   encodeDfaoChain(device, encoder, programs, view, groups, inputs, global, traced, reading)

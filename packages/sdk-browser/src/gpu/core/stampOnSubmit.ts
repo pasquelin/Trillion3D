@@ -29,11 +29,12 @@ type Slot<R> = { encoder: GPUCommandEncoder | undefined; generation: number; rea
 /** The generation a history and those linked to it share: what a reset moves. */
 type Generation = { value: number }
 
-/** A target's records and the one function told an encoder settled; `pending`, whether one of its
- *  slots waits for its encoder (`waiting`). */
+/** A target's records, of the kind given at its first stamp, and the one function told an encoder
+ *  settled; `pending`, whether one of its slots waits for its encoder (`waiting`). */
 type Site<R> = {
   readonly generation: Generation
   readonly slots: Slot<R>[]
+  readonly kind: Pick<StampKind<object, R>, 'make' | 'clear'>
   pending: boolean
   readonly settled: (encoder: GPUCommandEncoder) => boolean
 }
@@ -65,8 +66,7 @@ function generationOf(target: object) {
 /** `first` and `second` are one history (a pass's state and its ring): a reset of one is one of both.
  *  Linked as they are made, before any stamp. */
 export function linkHistories(first: object, second: object) {
-  const shared = generationOf(first)
-  if (generations.get(second) !== shared) generations.set(second, shared)
+  generations.set(second, generationOf(first))
 }
 
 /** The history `target` holds is reset — cut, released, dropped —: `initial` written into it, and
@@ -85,20 +85,20 @@ export function stampRecord<T extends object, R>(
   kind: StampKind<T, R>,
 ): R {
   const site = (sites.get(target) as Site<R> | undefined) ?? siteOf(target, kind)
-  const { slots } = site,
+  const { slots, kind: made } = site,
     generation = site.generation.value
   let free: Slot<R> | undefined
   for (let k = 0; k < slots.length; k++) {
     const slot = slots[k]!
     if (slot.encoder === encoder) {
-      if (slot.generation !== generation) kind.clear(slot.record)
+      if (slot.generation !== generation) made.clear(slot.record)
       slot.generation = generation
       return slot.record
     }
     if (!free && !slot.encoder) free = slot
   }
-  if (!free) slots.push((free = { encoder: undefined, generation, record: kind.make() }))
-  kind.clear(free.record)
+  if (!free) slots.push((free = { encoder: undefined, generation, record: made.make() }))
+  made.clear(free.record)
   free.encoder = encoder
   free.generation = generation
   if (!site.pending) {
@@ -116,6 +116,7 @@ function siteOf<T extends object, R>(target: T, kind: StampKind<T, R>) {
   const site: Site<R> = {
     generation,
     slots,
+    kind: kind as unknown as Site<R>['kind'],
     pending: false,
     settled(encoder) {
       let waits = false

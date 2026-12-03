@@ -55,6 +55,10 @@ export const createHorizonHistory = (): HorizonHistory => ({
   seen: NEVER_SEEN,
 })
 
+/** What a dropped history holds (`resetHistory`): one object, no allocation where it is dropped at
+ *  every image (temporal off). */
+const DROPPED: Partial<HorizonHistory> = { valid: false, images: 0 }
+
 /** The share of the limit the history reaches before a view may rest: nine tenths. */
 const SETTLED_SHARE = 0.9
 
@@ -277,7 +281,7 @@ export function horizonMethod(
     draw(encoder, view, needed, image) {
       if (history.view !== view || image.historyCut || !horizon.temporal) {
         // The images in flight drew on the history dropped: none of their stamps is applied.
-        resetHistory(history, { valid: false, images: 0 })
+        resetHistory(history, DROPPED)
       }
       history.view = view
       if (horizon.temporal) putMotion(scratch, image.before?.viewProjection, image.viewProjection)
