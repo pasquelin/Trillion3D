@@ -4,6 +4,7 @@ import { link } from '../../geometry/cluster/connectivity.ts'
 import {
   editedDirective,
   importRefusal,
+  listenPolicy,
   policyBlocked,
 } from '../../geometry/cluster/policyRefusals.ts'
 import { RETRY_AFTER_CAP_MS } from '../../geometry/cluster/retryCap.ts'
@@ -153,6 +154,8 @@ function refusalsOf(family: string, refused: (error: EngineError) => void, ended
 async function imported<M>(family: string, load: () => Promise<M>) {
   let origin = ORIGIN,
     reached = false
+  // Listened to before any import: the browser may fire a refusal's violation before it rejects.
+  listenPolicy()
   for (;;) {
     const gate = link.ready(origin)
     if (gate) await gate
