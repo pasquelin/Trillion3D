@@ -82,6 +82,17 @@ export function literalType(token: string): Type {
   return /[.e]/i.test(token) ? 'AF' : 'AI'
 }
 
+/** The type of a product with a matrix (`matCxR`, C columns of R rows): a matrix times a vector a
+ *  vector of its rows, a vector times it one of its columns, a matrix times a matrix the left one's
+ *  rows by the right one's columns, a scalar times it the matrix. */
+function matrixProductType(a: Type, b: Type): Type {
+  const [ma, mb] = [a, b].map((t) => /^mat([234])x([234])([fh])$/.exec(t))
+  if (ma && mb) return `mat${mb[1]}x${ma[2]}${ma[3]}`
+  if (ma) return /^vec/.test(b) ? `vec${ma[2]}${ma[3]}` : a
+  if (mb) return /^vec/.test(a) ? `vec${mb[1]}${mb[3]}` : b
+  return ''
+}
+
 /** The type of a binary operator's result on `a` and `b`: a comparison's booleans; a shift's its
  *  left side's; otherwise the concrete kind of either side, which the other has or takes as an
  *  abstract value, of a vector's shape where either is one — unknown where neither side tells. */
@@ -90,8 +101,7 @@ export function binaryType(op: string, a: Type, b: Type): Type {
   if (['<', '>', '<=', '>=', '==', '!=', '&&', '||'].includes(op))
     return size ? `vec${size}b` : 'bool'
   if (op === '<<' || op === '>>') return a
-  const matrix = (t: Type) => /^mat[234]x[234]/.test(t)
-  if (matrix(a) || matrix(b)) return [a, b].find((t) => /^vec[234]/.test(t)) ?? (matrix(a) ? a : b)
+  if (/^mat/.test(a) || /^mat/.test(b)) return matrixProductType(a, b)
   const kinds = [kindOf(a), kindOf(b)]
   const kind =
     kinds.find((k) => k && k !== 'AI' && k !== 'AF') ??
