@@ -64,7 +64,9 @@ import {
   PAGED_SHADOW_RENDER_LIGHT_BYTES,
 } from '../../../../lighting/shadows/pagedShadow/constants.ts'
 import type { PagedShadowLayout } from '../../../../lighting/shadows/pagedShadow/layout.ts'
-import { pagedShadowOcclusionEntries, pagedShadowPyramidLast } from '../occlusion/occlusionPass.ts'
+import { pagedShadowOcclusionEntries } from '../occlusion/occlusionPass.ts'
+import { follows, markDrawn, type BornMark } from '../../../../geometry/dag/bornMarks.ts'
+import { commitOnSubmit } from '../../../../gpu/core/frameRetire.ts'
 import {
   PAGED_SHADOW_RENDER_FIRST_SLOT,
   pagedShadowRenderParamsEntry,
@@ -88,6 +90,9 @@ const LABEL = 'pagedShadow.descent'
 export interface PagedShadowDescentScene {
   tables: CutTables['views'] & { cold: GPUTextureView; previous: GPUTextureView }
   info: CutTables['descent']
+  /** The cut's kept poses (`GpuSelection.poses.kept`): the placements made since the maps' pyramid
+   *  was drawn are counted there (`descentBorn`, `keepDescentBorn`); none, every one is. */
+  kept?: { marks: BornMark[]; count: number }
 }
 
 /** The descent's sizes for a frame: queue 0's entries a view, the views at most (a map and a mip of
@@ -301,7 +306,7 @@ export function preparePagedShadowDescent(
   d.lightBytes = PAGED_SHADOW_RENDER_LIGHT_BYTES * sizes.lights
   d.viewBase = bytes.viewBase
   d.listedBase = flagSectionStart(1, flagShape)
-  writeBlock(d, info, sizes, twoPass, twoPass && pagedShadowPyramidLast(res))
+  writeBlock(d, info, sizes, twoPass, descentBorn(res, scene))
   // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
   // next write made one, at each image.
   const next = d.culling.next
@@ -333,7 +338,7 @@ function writeBlock(
   info: PagedShadowDescentScene['info'],
   sizes: DescentSizes,
   twoPass: boolean,
-  last: boolean,
+  bornFirst: number,
 ) {
   const W = viewWord
   // The cut's words copied one by one: no view of its block is made a frame.
@@ -343,7 +348,7 @@ function writeBlock(
   d.block[W('candCap')] = sizes.candCap
   d.block[W('nodeBudget')] = sizes.nodeBudget
   d.block[W('listCap')] = d.listCap
-  descentOcclusion(d.block, info.block, twoPass, last)
+  descentOcclusion(d.block, info.block, twoPass, bornFirst)
   // The camera's switch of the too-coarse leaves' cull (`cutMinLodCulling`) is the shadow views' too; the
   // other culls the host turned off are the camera's alone.
   d.block[W('cullOff')] &= CULL_MIN_LOD_OFF
@@ -356,21 +361,49 @@ function writeBlock(
  * rule, `bornSince`): the two-pass occlusion where the previous frame's pyramid is kept (`twoPass`);
  * the camera's tree fitted late (`OCCLUSION_TREE_STALE`), whose cells' boxes are not their members',
  * every view's (`testCell`); the first rank of the placements the maps' pyramid did not see
- * (`bornFirst`): the camera's — made since its last drawn image — where that pyramid was built the
- * frame right before (`last`, `pagedShadowPyramidLast`): the camera's last drawn image is that
- * frame's or an earlier one, so its rank holds every placement the pyramid did not see; else the
- * first, every placement: the pyramid is older than any rank the camera keeps.
+ * (`bornFirst`, `descentBorn`) in place of the camera's, whose pyramid is drawn at other images.
  */
 export function descentOcclusion(
   block: Uint32Array,
   camera: Uint32Array,
   twoPass: boolean,
-  last: boolean,
+  bornFirst: number,
 ) {
   const W = viewWord
   const stale = camera[W('occlusion')]! & OCCLUSION_TREE_STALE
   block[W('occlusion')] = stale | (twoPass ? OCCLUSION_TWO_PASS : 0)
-  block[W('bornFirst')] = twoPass && last ? camera[W('bornFirst')]! : 0
+  block[W('bornFirst')] = bornFirst
+}
+
+/** The first rank of the placements the kept pyramid of `res`'s maps did not see: those made since
+ *  the frame that drew it was submitted (`keepDescentBorn`), counted by the cut's kept poses whatever
+ *  views drew between — the main view's frames with no map, a side view's (`../../../../geometry/dag/bornMarks.ts`);
+ *  the first, every placement, where they do not count them yet (a cut made anew, the set's first). */
+export function descentBorn(res: PagedShadowResources, { kept }: PagedShadowDescentScene) {
+  const born = res.occlusion?.born
+  return born && kept && follows(kept, born) ? born.bornFirst : 0
+}
+
+/** The commit of each set's mark (`keepDescentBorn`), made once a set: no closure an image. */
+const bornCommits = new WeakMap<BornMark, { kept: Marked; drawn: () => void }>()
+type Marked = NonNullable<PagedShadowDescentScene['kept']>
+
+/** The maps' pyramid of this frame, its tables copied (`keepOcclusionTables`), stands once `encoder`
+ *  is submitted: no placement made before then is unseen by it (`markDrawn`). */
+export function keepDescentBorn(
+  encoder: GPUCommandEncoder,
+  res: PagedShadowResources,
+  { kept }: PagedShadowDescentScene,
+) {
+  const born = res.occlusion?.born
+  if (!born || !kept || !res.occlusion!.copied) return
+  let commit = bornCommits.get(born)
+  if (!commit) {
+    const made = { kept, drawn: () => markDrawn(made.kept, born) }
+    bornCommits.set(born, (commit = made))
+  }
+  commit.kept = kept
+  commitOnSubmit(encoder, commit.drawn)
 }
 
 /** The descent's culling group — the cut's tables at the culling's bindings, its uniform block, its

@@ -10,6 +10,7 @@ import type { RecordTexture } from '../../gpu/core/recordTexture.ts'
 import { renumberingOf } from '../../placement/ranks/rankMap.ts'
 import { WORLD_TABLE } from './worlds/worldTable.ts'
 import { createPreviousPoses } from './previousPoses.ts'
+import { follows, markDrawn } from './bornMarks.ts'
 
 /** A table that notes the texels copied out of it: the field, the first texel, where they land and
  *  how many. */
@@ -124,8 +125,12 @@ test('the placements made since the last drawn frame are the ranks from bornFirs
   assert.equal(compacted.poses.bornFirst, 3, 'the cut that replaces it: at their new ranks')
   const grown = swapped(8, 6, 5)
   grown.old.drawn()
+  // A view's pyramid drawn at a frame of its own (`./bornMarks.ts`) counts alike, cut after cut.
+  const mark = { bornFirst: 0 }
+  markDrawn(grown.old.kept, mark)
   grown.poses.adopt(now(grown))
   assert.equal(grown.poses.bornFirst, 5, 'a growth: those it adds behind the five it takes')
+  assert.deepEqual([follows(grown.poses.kept, mark), mark.bornFirst], [true, 5], 'and the mark')
   grown.poses.drawn()
   assert.equal(grown.poses.bornFirst, 8)
 })
