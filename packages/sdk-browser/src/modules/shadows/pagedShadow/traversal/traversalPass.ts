@@ -68,10 +68,11 @@ import { pagedShadowOcclusionEntries } from '../occlusion/occlusionPass.ts'
 import {
   follows,
   markDrawn,
+  markEncoded,
   type BornMark,
   type Marked,
 } from '../../../../geometry/dag/bornMarks.ts'
-import { commitOnSubmit } from '../../../../gpu/core/frameRetire.ts'
+import { commitEncoderOnSubmit } from '../../../../gpu/core/frameRetire.ts'
 import {
   PAGED_SHADOW_RENDER_FIRST_SLOT,
   pagedShadowRenderParamsEntry,
@@ -389,11 +390,32 @@ export function descentBorn(res: PagedShadowResources, { kept }: PagedShadowDesc
   return born && kept && follows(kept, born) ? born.bornFirst : 0
 }
 
-/** The commit of each set's mark (`keepDescentBorn`), made once a set: no closure an image. */
-const bornCommits = new WeakMap<BornMark, { kept: Marked; drawn: () => void }>()
+/** Each set's commit and what each encoder took of its mark (`keepDescentBorn`), made once a set:
+ *  no closure an image. */
+type BornCommits = {
+  readonly byEncoder: WeakMap<GPUCommandEncoder, { kept: Marked; pending: BornMark }>
+  readonly commit: (encoder: GPUCommandEncoder) => void
+}
+const bornCommits = new WeakMap<BornMark, BornCommits>()
 
-/** The maps' pyramid of this frame, its tables copied (`keepOcclusionTables`), stands once `encoder`
- *  is submitted: no placement made before then is unseen by it (`markDrawn`). */
+/** The commit of `born`: the mark the submitted encoder took at its encode, applied. */
+function bornCommitsOf(born: BornMark) {
+  let made = bornCommits.get(born)
+  if (made) return made
+  const byEncoder: BornCommits['byEncoder'] = new WeakMap()
+  made = {
+    byEncoder,
+    commit(encoder) {
+      const taken = byEncoder.get(encoder)
+      if (taken) markDrawn(taken.kept, born, taken.pending)
+    },
+  }
+  bornCommits.set(born, made)
+  return made
+}
+
+/** The maps' pyramid of this frame, its tables copied (`keepOcclusionTables`), sees the placements
+ *  made before now, its encode (`markEncoded`), and stands once `encoder` is submitted (`markDrawn`). */
 export function keepDescentBorn(
   encoder: GPUCommandEncoder,
   res: PagedShadowResources,
@@ -401,13 +423,9 @@ export function keepDescentBorn(
 ) {
   const born = res.occlusion?.born
   if (!born || !kept || !res.occlusion!.copied) return
-  let commit = bornCommits.get(born)
-  if (!commit) {
-    const made = { kept, drawn: () => markDrawn(made.kept, born) }
-    bornCommits.set(born, (commit = made))
-  }
-  commit.kept = kept
-  commitOnSubmit(encoder, commit.drawn)
+  const { byEncoder, commit } = bornCommitsOf(born)
+  byEncoder.set(encoder, { kept, pending: markEncoded(kept) })
+  commitEncoderOnSubmit(encoder, commit)
 }
 
 /** The descent's culling group — the cut's tables at the culling's bindings, its uniform block, its

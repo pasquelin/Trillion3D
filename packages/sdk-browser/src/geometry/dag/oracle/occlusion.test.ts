@@ -13,7 +13,11 @@ import { wgslSource } from '../../../../../math/src/wgsl/source.fixture.ts'
 import { drawnQuad } from '../../../frame/backend/drawnQuad.fixture.ts'
 import { camera } from '../../../frame/backend/testScenes.fixture.ts'
 import { notePyramidBuilt, notePyramidDrawn } from '../../../frame/render/cutPyramid.ts'
-import { previousPyramid, standingSource } from '../../../frame/render/pyramidSources.ts'
+import {
+  previousPyramid,
+  pyramidSources,
+  standingSource,
+} from '../../../frame/render/pyramidSources.ts'
 import { renderWebgpuPages } from '../../../frame/render/render.ts'
 import { flushWebgpuPages } from '../../../frame/render/flush.ts'
 import { CAUSE } from '../../../diagnostic/why/names.ts'
@@ -133,4 +137,16 @@ test('a placement made before a side view’s image is never culled by the main 
   const { data } = sent.at(-1)!
   const words = new Uint32Array(data.buffer, data.byteOffset, data.byteLength / 4)
   assert.equal(words[viewWord('bornFirst')], 0, 'the placement the main pyramid never saw')
+})
+
+// The view's pyramid sees the placements made before its image was encoded: one made between that
+// encode and the submit — a part held for its slot, the landed roots joined meanwhile — is one it
+// never saw, and stays unseen once the image is submitted.
+test('a placement made between the pyramid’s encode and its submit is one it never saw', async () => {
+  const { rt, gpu } = await drawnQuad()
+  const poses = rt.run.gpuSelection!.poses as unknown as { born(first: number, n: number): void }
+  notePyramidBuilt(rt, gpu.device.createCommandEncoder(), rt.run.gate.cam, true)
+  poses.born(0, 1)
+  notePyramidDrawn(rt)
+  assert.equal(pyramidSources.get(rt.gpu)!.born.bornFirst, 0)
 })
