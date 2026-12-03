@@ -216,8 +216,11 @@ test('the noise’s Voronoi is the same bit for bit: a minimum takes its cells i
     mgNoiseDraw(n: number, seed: number): number
   }>(wgslModule(NOISE_WGSL), ['mgNoise', 'mgNoiseDraw'], { rand3dPcg16 })
   // The lattice's draws, the one 32-bit arithmetic of the noise beside its hash (`rand3dPcg16`, a
-  // twin): every one is the stream's value, stepped here in words (`Math.imul`, `>>> 0`), as the GPU
-  // steps it — the map's 16384 of seed 12345 and the volume's 4096 of seed 4660.
+  // twin): every one is the stream's value, stepped here in words (`Math.imul`, `>>> 0`) and made a
+  // draw in binary32 (`u32(f32(s>>9u)*(1.0/8388608.0)*12.0)`, its last product rounded), as the GPU
+  // makes it — the map's 16384 of seed 12345 and the volume's 4096 of seed 4660. Of the 2²³ values of
+  // `s>>9u`, one alone (7689557) draws 10 in doubles where binary32 draws 11; none of these draws is
+  // it, so the runner's doubles give them all.
   for (const [seed, count] of [
     [12345, 16384],
     [4660, 4096],
@@ -225,7 +228,7 @@ test('the noise’s Voronoi is the same bit for bit: a minimum takes its cells i
     let stream = seed
     for (let n = 1; n <= count; n++) {
       stream = (Math.imul(stream, 196314165) + 907633515) >>> 0
-      const draw = Math.trunc(((stream >>> 9) / 8388608) * 12)
+      const draw = Math.trunc(Math.fround(((stream >>> 9) / 8388608) * 12))
       if (noise.mgNoiseDraw(n, seed) !== draw) assert.fail(`draw ${n} of seed ${seed}`)
     }
   }
