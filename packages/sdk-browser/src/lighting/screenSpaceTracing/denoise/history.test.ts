@@ -91,3 +91,21 @@ test('the kept surface moves at its image’s submit alone: a dropped image keep
     [11, 10, 1 - kept.slot, undefined],
   )
 })
+
+// Two images encoded before either is submitted: each submit commits what its own encoder wrote —
+// its history's turn and image, its kept surface —, never the later one's.
+test('each submit commits what its own encoder wrote, whatever was encoded after it', () => {
+  const { signal, meta, encode, keep } = denoiser()
+  const first = encode(10),
+    second = encode(11)
+  commitSubmitted(first)
+  assert.deepEqual([signal.turn, signal.lastFrame], [1, 10], 'the history of image 10')
+  commitSubmitted(second)
+  assert.equal(signal.lastFrame, 11)
+  const kept10 = keep(12),
+    kept11 = keep(13)
+  commitSubmitted(kept10)
+  assert.equal(meta.keptFrame, 12, 'the surface of image 12')
+  commitSubmitted(kept11)
+  assert.deepEqual([meta.keptFrame, meta.previousKept], [13, 12])
+})
