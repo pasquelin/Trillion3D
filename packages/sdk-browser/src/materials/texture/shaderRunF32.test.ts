@@ -5,6 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from './shaderRun.fixture.ts'
 import { F32_SCOPE } from './shaderRunF32.fixture.ts'
+import { callType, programTypes } from './shaderRunTypes.fixture.ts'
 
 test('a scalar’s length and normalize, and a 2×3 matrix by a vector either side, in binary32', () => {
   const run = shaderRun<{
@@ -54,4 +55,26 @@ test('a float negation is a float operator, rounded whatever its value', () => {
     F32_SCOPE,
   )
   assert.equal(run.f(16777217), -16777216)
+})
+
+// `cross`, `transpose` and `textureDimensions` are of the types WGSL gives them: a cross product's
+// component is a float the scope rounds, a 4×2 matrix's transpose a 2×4 one, a 3D texture's size a
+// `vec3u` and a 1D texture's a `u32`.
+test('a cross product, a transpose and a texture’s size are of their WGSL types', () => {
+  const run = shaderRun<{ f: (x: number) => number }>(
+    'fn f(x:f32)->f32{let c=cross(vec3f(x,0.0,0.0),vec3f(0.0,1.0,0.0));return c.z*c.z;}',
+    ['f'],
+    F32_SCOPE,
+  )
+  assert.equal(run.f(4097), 16785408)
+  const types = programTypes('var t:texture_3d<f32>;\nvar l:texture_1d<f32>;')
+  assert.deepEqual(
+    [
+      callType('transpose', ['mat4x2f'], types),
+      callType('textureDimensions', ['texture_3d<f32>'], types),
+      callType('textureDimensions', ['texture_1d<f32>', 'u32'], types),
+      callType('textureDimensions', ['texture_storage_2d<rgba8unorm,write>'], types),
+    ],
+    ['mat2x4f', 'vec3u', 'u32', 'vec2u'],
+  )
 })
