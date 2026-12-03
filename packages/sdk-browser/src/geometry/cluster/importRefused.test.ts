@@ -87,3 +87,12 @@ test('an import is never refused by another import’s chunk: two families, one 
   assert.equal((await mine)?.blocked, refused)
   assert.equal(await theirs, undefined, 'its own failure: the network’s')
 })
+
+test('a source tree served with a query on its modules (a dev server’s) still knows the packages folder as the engine’s code', async (t) => {
+  const { fire } = platform(t)
+  const served = (await import('./policyRefusals.ts?t=1')) as typeof import('./policyRefusals.ts')
+  const url = new URL('../../modules/sky/skyCode.ts', import.meta.url).href
+  const asked = served.importRefusal(url, served.codeMark())
+  fire(violation(url, 'enforce', 'script-src-elem'))
+  assert.equal((await asked)?.blocked, url)
+})
