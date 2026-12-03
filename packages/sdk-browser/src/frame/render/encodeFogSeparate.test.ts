@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { commitSubmitted, dropSubmitted } from '../../gpu/core/frameRetire.ts'
 import { FRAMES_NOT_DRAWN } from '../loop/imageCount.fixture.ts'
 import assert from 'node:assert/strict'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
@@ -92,18 +93,28 @@ test('a fog that does not ask for the scattering is drawn plainly, and the textu
   assert.deepEqual(calls, ['dispose'])
 })
 
-test('the history is marked as written, at this image and under this temporal state, only where the filter ran', () => {
+// The history is marked once the image that wrote it is submitted (`stampOnSubmit`): an image asked
+// and not drawn leaves the image before's, which its retry reads.
+test('the history is marked as written, at this image and under this temporal state, only where the filter ran and once submitted', () => {
   const calls: string[] = []
   const ran = runtime({}, stateWith(calls, true, true))
   Object.assign(ran, {
     run: { frame: 7 + FRAMES_NOT_DRAWN, images: 7, gate: { temporalRevision: 3 } },
   })
-  finishSeparateFog(ran, encoder)
+  const dropped = {} as GPUCommandEncoder
+  finishSeparateFog(ran, dropped)
+  dropSubmitted(dropped)
+  assert.equal(ran.gpu.fogSeparate?.seen, -1, 'an image not drawn marks nothing')
+  ran.gpu.fogSeparate!.look = stateWith(calls, true, true).look
+  const drawn = {} as GPUCommandEncoder
+  finishSeparateFog(ran, drawn)
+  commitSubmitted(drawn)
   assert.equal(ran.gpu.fogSeparate?.seen, 7)
   assert.equal(ran.gpu.fogSeparate?.revision, 3)
   const idle = runtime({}, stateWith(calls, true, false))
   Object.assign(idle, { run: { frame: 8, gate: { temporalRevision: 4 } } })
   finishSeparateFog(idle, encoder)
+  commitSubmitted(encoder)
   assert.equal(idle.gpu.fogSeparate?.seen, -1)
   assert.equal(idle.gpu.fogSeparate?.revision, undefined)
 })

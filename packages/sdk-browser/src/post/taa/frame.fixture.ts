@@ -1,5 +1,6 @@
 import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
-import { imageCounted } from '../../frame/loop/imageCount.fixture.ts'
+import { commitSubmitted, dropSubmitted } from '../../gpu/core/frameRetire.ts'
+import { framesNotDrawn, imageCounted } from '../../frame/loop/imageCount.fixture.ts'
 import { beginTaaFrame, encodeTaaPass, taaRenderMatrix } from './frame.ts'
 import { createTaaFrameState } from './frameState.ts'
 import { beginCamera } from '../../frame/backend/state/previousCamera.ts'
@@ -161,12 +162,20 @@ export function runtime(options?: Parameters<typeof fakeDevice>[0]) {
    *  one moves the view; the first image of a view moves whatever it is told, nothing before it.
    *  `scene`, what the image encodes between its motion and its pass, under the image's own number
    *  as the engine encodes it: the measure before the translucency (`encodeClouds`). */
-  const frame = (quiet: boolean, scene?: (encoder: GPUCommandEncoder) => void) => {
+  let retry = false
+  const frame = (
+    quiet: boolean,
+    scene?: (encoder: GPUCommandEncoder) => void,
+    submitted = true,
+  ) => {
     if (!quiet) revisions.view++
     // The image's number advances and its camera is begun, as the frame begins them
     // (`encodeSurfaceLighting`); its word on the tessellation written as an entry whose programs
     // landed writes it (`followTessellationReady`).
-    imageCounted(rt.run)
+    // The retry of an image not drawn is the same image: a frame on, no image counted.
+    if (retry) framesNotDrawn(rt.run)
+    else imageCounted(rt.run)
+    retry = !submitted
     noteTessellating(rt, tessellationDrawable(rt))
     beginTaaFrame(rt, cam)
     beginCamera(rt, cam)
@@ -176,6 +185,10 @@ export function runtime(options?: Parameters<typeof fakeDevice>[0]) {
     encodeVelocity(rt, device, encoder, cam)
     scene?.(encoder)
     encodeTaaPass(rt, device, encoder, cam, rt.gpu.hdrView!)
+    // Submitted as the frame entry submits it: what the image kept is the next image's; or dropped,
+    // an image asked and not drawn (`submitted` false).
+    if (submitted) commitSubmitted(encoder)
+    else dropSubmitted(encoder)
     return writes.length > before ? (writes[writes.length - 1].data as Float32Array) : null
   }
   return { rt, cam, device, computePipelines, temporal, velocity, encoded, frame }

@@ -1,4 +1,6 @@
 // The marking pixel pass: the translucent front layer, the unlit pixels, the water and the previous image front.
+import { commitSubmitted, dropSubmitted } from '../../../gpu/core/frameRetire.ts'
+import { NEVER_SEEN } from '../../../frame/backend/state/previousCamera.ts'
 import { FRAMES_NOT_DRAWN } from '../../../frame/loop/imageCount.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -138,7 +140,12 @@ test('the marking reads the front layer of the image drawn just before it, and o
     Object.assign(rt.run, { frame, images: frame - FRAMES_NOT_DRAWN })
     const cam = camera(x)
     beginCamera(rt, cam)
-    return skipped ? undefined : markingFrontLayer(rt, cam, seen, held)
+    if (skipped) return undefined
+    // Submitted as the frame entry submits it: the marking's image noted for the next.
+    const encoder = {} as GPUCommandEncoder
+    const front = markingFrontLayer(rt, encoder, cam, seen, held)
+    commitSubmitted(encoder)
+    return front
   }
   const frontPass = (frame: number) =>
     void ((rt.gpu.reflection!.front as { drawn: number }).drawn = frontStamp(frame))
@@ -165,7 +172,9 @@ test('the marking reads the front layer of the image drawn just before it, and o
   const first = newFrontSeen()
   Object.assign(rt.run, { frame: 11, images: 11 - FRAMES_NOT_DRAWN })
   frontPass(11)
-  assert.equal(markingFrontLayer(rt, camera(7), first, held), held)
+  const firstEncoder = {} as GPUCommandEncoder
+  assert.equal(markingFrontLayer(rt, firstEncoder, camera(7), first, held), held)
+  commitSubmitted(firstEncoder)
   assert.equal(held.sameImage, true)
   // The pass drawn at 11 is not that of image 10, the marking's last: the image after reads none.
   assert.equal(image(12, 8), undefined)
@@ -177,4 +186,20 @@ test('the marking reads the front layer of the image drawn just before it, and o
   frontPass(13)
   ;(rt.setup as { translucentShadow: { quality: number } }).translucentShadow.quality = 0
   assert.equal(image(14, 10), undefined)
+})
+
+// The marking notes its image once that image is submitted (`stampFor`): one asked and not drawn
+// leaves the note of the image before, which its retry reads.
+test('a marking whose image is dropped notes nothing', () => {
+  const rt = {
+    gpu: { targetSize: [64, 32] },
+    vis: {},
+    run: { frame: 5, images: 2 },
+    setup: { translucentShadow: { quality: 1 } },
+  } as unknown as WebgpuPagesRuntime
+  const seen = newFrontSeen()
+  const dropped = {} as GPUCommandEncoder
+  markingFrontLayer(rt, dropped, {} as EngineCamera, seen, newMarkingFront())
+  dropSubmitted(dropped)
+  assert.deepEqual([seen.image, seen.frame], [NEVER_SEEN, NEVER_SEEN])
 })
