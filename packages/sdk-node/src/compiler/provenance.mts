@@ -1,6 +1,7 @@
 import { readFile, readdir } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { repositoryRoot } from './repository.mts'
+import { SDK_VERSION } from '../../../sdk-core/src/contracts/base.ts'
 
 /** The digest used by installed and build-time provenance, on text or raw bytes. */
 export const sha256 = (bytes: string | Uint8Array) =>
@@ -22,11 +23,8 @@ export async function getSdkProvenance() {
     }
   }
   await visit('dist/')
-  const pkg = JSON.parse(await readFile(new URL('package.json', root), 'utf8')) as {
-    version: string
-  }
   return {
-    sdkVersion: pkg.version,
+    sdkVersion: SDK_VERSION,
     scope: 'Installed JavaScript files; external compiler binary equality not established',
     files,
   }
