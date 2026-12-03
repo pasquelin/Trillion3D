@@ -1,0 +1,224 @@
+/**
+ * THE PAGE'S SECURITY POLICY REFUSING A READ: a request the page's Content-Security-Policy blocks
+ * (`connect-src`, or `default-src` where it stands for it) fails with the `TypeError` of a network
+ * down, which a request alone cannot tell apart; the browser also fires `securitypolicyviolation`
+ * at the page — at its document, heard on the window, and at a worker's own global scope —, naming
+ * the address it blocked. Heard here, an enforced violation tells `checked` that its read would
+ * fail again in this page whatever the network does: refused at once by name, never waited on as
+ * an outage. A violation only reported (`Content-Security-Policy-Report-Only`) blocked nothing. A
+ * worker's refusals are told to the thread that started it (`linkReport.ts`), which takes them as
+ * its own. It imports nothing that touches the page, so a worker loads it alone.
+ */
+import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
+import { createListeners } from '../../../../sdk-core/src/runtime/listeners.ts'
+import { reportUp, type PolicyRefusal } from './linkReport.ts'
+
+export type { PolicyRefusal }
+
+/** The refusal of `url` by the page's policy (`refusal`), said in `message`: an address cut off,
+ *  kept for this page's life whatever the network does. */
+export const policyBlocked = (
+  url: string,
+  { blocked, directive, written = directive }: PolicyRefusal,
+  message: string,
+) =>
+  new EngineError('RESOURCE_BLOCKED_BY_POLICY', message, {
+    url,
+    status: null,
+    contentType: null,
+    cutOff: true,
+    directive,
+    written,
+    blocked,
+  })
+
+/** The directive a page edits for `refusal`: the one its policy wrote. */
+export const editedDirective = ({ directive, written }: PolicyRefusal) => written ?? directive
+
+/** The fields of a `SecurityPolicyViolationEvent` this reads: Node and older engines know no
+ *  such class. */
+type Violation = Event & {
+  blockedURI?: string
+  effectiveDirective?: string
+  violatedDirective?: string
+  originalPolicy?: string
+  disposition?: string
+}
+
+/** The enforced violations heard, by the address they blocked, without its fragment. */
+const refusals = new Map<string, PolicyRefusal>()
+/** The `addEventListener` the violations are heard through: a platform whose events change (a
+ *  test's) is heard again through its new one. */
+let heardThrough: unknown
+/** Told the origin of each address refused (`connectivity.ts`): a read waiting at its gate goes
+ *  back to its request, where it is refused by name. */
+const told = createListeners<[origin: string]>()
+
+/** Hears the origin of each address the policy refuses; returns its remover. */
+export const hearPolicy = (hook: (origin: string) => void) => told.subscribe(hook)
+
+/** `url` without its fragment, which no request sends nor a report names. */
+const unfragmented = (url: string) => url.split('#')[0]
+
+/** The policy's refusal to compile WebAssembly (`wasm-eval`), once heard: kept for the page's life.
+ *  And the compiles that failed and wait a moment for their violation (`compileRefusal`), each
+ *  handed the refusal it heard: a `wasm-eval`, or an `eval` heard only meanwhile — what an engine
+ *  that names no `wasm-eval` says of a WebAssembly compile; an `eval` refused any other time is the
+ *  page's own script, which says nothing of the engine's compiles. */
+let codeRefusal: PolicyRefusal | undefined
+const codeWaiters = new Set<(refusal: PolicyRefusal) => void>()
+
+/** The directive that refused, as the browser says it: the one it applied (`effectiveDirective`),
+ *  else, for an engine that names none, the one the policy wrote (`violatedDirective`). */
+const applied = ({ effectiveDirective, violatedDirective }: Violation) =>
+  effectiveDirective || violatedDirective || ''
+
+/** The directive the policy wrote for a violation, where it is not the one applied: the one an
+ *  engine names in `violatedDirective` (an older one names the written there), else `default-src`
+ *  where the policy (`originalPolicy`) writes no directive of the applied one's name — it stood for
+ *  it. None where the applied one is the written one. */
+function writtenFor(violation: Violation) {
+  const { violatedDirective, originalPolicy } = violation,
+    directive = applied(violation)
+  if (violatedDirective && violatedDirective !== directive) return violatedDirective
+  if (!originalPolicy || !directive) return undefined
+  const names = originalPolicy.split(';').map((part) => part.trim().split(/\s+/)[0]?.toLowerCase())
+  return !names.includes(directive) && names.includes('default-src') ? 'default-src' : undefined
+}
+
+/** What a violation refused, for `notePolicyRefusal`: its address or code, the directive applied,
+ *  and the one written where it is another (`writtenFor`). */
+function refusalOf(violation: Violation): PolicyRefusal {
+  const written = writtenFor(violation)
+  return {
+    blocked: violation.blockedURI!,
+    directive: applied(violation),
+    ...(written && { written }),
+  }
+}
+
+/** Whether a violation blocked a request of `checked`: `connect-src`, or `default-src` standing
+ *  for it where the engine names no directive applied — never another kind of load, an image or a
+ *  font of the same CDN, which says nothing of a read. */
+const ofRequest = (violation: Violation) =>
+  applied(violation) === 'connect-src' ||
+  (!violation.effectiveDirective && violation.violatedDirective === 'default-src')
+
+/** Whether a violation refused to compile WebAssembly: `wasm-eval` under `script-src` (or
+ *  `default-src` standing for it). */
+const ofWasm = (violation: Violation) => violation.blockedURI === 'wasm-eval' && ofScript(violation)
+
+/** Whether a violation was `script-src`'s, or `default-src` standing for it. */
+const ofScript = (violation: Violation) => /^(?:script-src|default-src)$/.test(applied(violation))
+
+/** Whether `blocked` is a probe's address (`probe.ts`, `t3d-probe`): its own each time, never an
+ *  address a read names — kept, it would only grow the refusals. */
+const probed = (blocked: string) => /[?&]t3d-probe=/.test(blocked)
+
+/** A violation heard: an enforced one of a read, or of a WebAssembly compile, taken
+ *  (`notePolicyRefusal`); any other — another directive, a probe's address, one only reported —
+ *  refuses nothing the engine does. */
+function heard(event: Event) {
+  const violation = event as Violation
+  const { blockedURI, disposition } = violation
+  if (disposition === 'report' || !blockedURI) return
+  if (blockedURI === 'eval' && ofScript(violation)) {
+    const refusal = refusalOf(violation)
+    return codeWaiters.forEach((wake) => wake(refusal))
+  }
+  if (ofWasm(violation) || (ofRequest(violation) && !probed(blockedURI)))
+    notePolicyRefusal(refusalOf(violation))
+}
+
+/** A refusal of the page's policy, heard here or in a worker this thread started (`workerLink.ts`):
+ *  kept by the address it blocked, or as the code the page may not compile; the gates told, and
+ *  the thread that started this one, where it is a worker (`reportUp`). */
+export function notePolicyRefusal(refusal: PolicyRefusal) {
+  if (refusal.blocked === 'wasm-eval') {
+    codeRefusal = refusal
+    codeWaiters.forEach((wake) => wake(refusal))
+  } else {
+    if (!URL.canParse(refusal.blocked)) return
+    const blocked = unfragmented(refusal.blocked)
+    refusals.set(blocked, { ...refusal, blocked })
+    told.tell((error) => console.error('[trillion3d]', error), new URL(blocked).origin)
+  }
+  reportUp({ refused: refusal })
+}
+
+/** The violations heard from now on, where the platform has events: the page, or a worker. */
+export function listenPolicy() {
+  const target = globalThis as Partial<Pick<EventTarget, 'addEventListener'>>
+  const add = target.addEventListener
+  if (!add || add === heardThrough) return
+  heardThrough = add
+  add.call(globalThis, 'securitypolicyviolation', heard)
+}
+
+/** The refusal of `url`, an address of `origin`, heard so far: its address blocked, or its origin
+ *  alone — what a report of an address of another origin may be stripped to. */
+export function refusedByPolicy(url: string, origin: string): PolicyRefusal | undefined {
+  if (!refusals.size) return undefined
+  return refusals.get(unfragmented(url)) ?? refusals.get(origin)
+}
+
+/** The wait, ms, for the violation of a compile that just failed: the browser fires it in a task of
+ *  its own, after the compile threw. Paid only by a compile that failed. */
+const COMPILE_SETTLE_MS = 100
+
+/** What `error`, a compile's failure, says of the page's policy, where it names it — what an engine
+ *  that fires no violation leaves to read: the refusal of WebAssembly under the directive its
+ *  words quote (`directive: "default-src …"`), else `script-src`; none where they name no policy. */
+function saidRefusal(error: unknown): PolicyRefusal | undefined {
+  const words = String((error as Error | undefined)?.message ?? error)
+  if (!/content.security.policy|unsafe-eval|\bCSP\b/i.test(words)) return undefined
+  const quoted = /directive:?\s*"((?:script|default)-src)\b/i.exec(words)?.[1]?.toLowerCase()
+  return { blocked: 'wasm-eval', directive: quoted ?? 'script-src' }
+}
+
+/**
+ * Whether the page's security policy refused to compile code — the WebAssembly a `script-src`
+ * without `'wasm-unsafe-eval'` refuses —, asked once a compile failed with `error`: its violation,
+ * heard already or within `COMPILE_SETTLE_MS`, or, none heard, the error's own words naming the
+ * policy. None for a compile that failed for another cause (a module this engine cannot run).
+ */
+function compileRefusal(error: unknown): Promise<PolicyRefusal | undefined> {
+  listenPolicy()
+  if (codeRefusal) return Promise.resolve(codeRefusal)
+  return new Promise((resolve) => {
+    const done = (heard?: PolicyRefusal) => {
+      clearTimeout(timer)
+      codeWaiters.delete(done)
+      resolve(heard ?? saidRefusal(error))
+    }
+    const timer = setTimeout(() => done(), COMPILE_SETTLE_MS)
+    codeWaiters.add(done)
+  })
+}
+
+/**
+ * `compile`, a WebAssembly compile of `what` read from `url`, refused by
+ * `RESOURCE_BLOCKED_BY_POLICY` where the page's policy refused it (`compileRefusal`) — what it
+ * lacks named, `'wasm-unsafe-eval'` in the directive the page wrote —; any other failure rejects
+ * as it came. Every WebAssembly the engine compiles goes through it.
+ */
+export async function compiledUnderPolicy<T>(what: string, url: string, compile: () => Promise<T>) {
+  try {
+    return await compile()
+  } catch (error) {
+    if (error instanceof EngineError) throw error
+    const refusal = await compileRefusal(error)
+    if (!refusal) throw error
+    throw policyBlocked(
+      url,
+      refusal,
+      `${what} may not be compiled: the page's Content-Security-Policy (${refusal.directive}) refuses WebAssembly (${refusal.blocked}); add 'wasm-unsafe-eval' to ${editedDirective(refusal)}`,
+    )
+  }
+}
+
+/** @internal Forgets every refusal heard: a test's page starts with none. */
+export function forgetPolicy() {
+  refusals.clear()
+  codeRefusal = undefined
+}

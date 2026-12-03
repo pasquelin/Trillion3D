@@ -8,7 +8,8 @@
  * `preparePhases.ts`, `cut.ts`), read here into their ids. Its frames then say the first view's
  * pages and the run-time fields its first image waits for (`state.ts`). Whatever the step, while a
  * read waits on the network (`../../../geometry/cluster/connectivity.ts`), the host it waits on is
- * what is waited for (`network`, `waitingFor`).
+ * what is waited for (`network`, `waitingFor`); while the page is hidden, the page to be shown
+ * (`hidden`).
  */
 export const LOADING_WORDS = {
   /** The graphics device asked of the browser, before anything is drawn. */
@@ -54,6 +55,9 @@ export const LOADING_WORDS = {
   /** A read waiting on the network, whatever the step: once its host is known, its words name it
    *  (`waitingFor`). */
   network: 'Waiting for the network',
+  /** The page hidden — a background tab, a minimised window —, whatever the step: a hidden page
+   *  opens no session and draws no image, so the image waits for the page to be shown. */
+  hidden: 'Waiting for the page to be shown',
 } as const
 
 /** The words of the step `network` once the host waited on is known: the network down there, or

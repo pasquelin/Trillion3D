@@ -1604,8 +1604,9 @@ A model loaded by `scene.load()` collides with its own triangles (cook: `physics
 [FORMAT.md](FORMAT.md)); tiles stream in around every moving body and the eye — the avatar in hand's
 eyes, else the camera — up to simulation range, nearest first, within half of `budget.physics.memoryBytes`. A tile streamed out wakes nothing: a body asleep on it sleeps on where it was, for the tile's return; a mesh taken out of the scene, or its `physics` taken away, wakes what rested on it. Other format or engine-build cook:
 `PHYSICS_FORMAT`; no cook: no collision. Tile or soft-body settings
-the server refuses: `RESOURCE_HTTP_ERROR` on `world.physics.error`
-([Files over HTTP](sdk/create-a-world.md#files-over-http)).
+the server refuses: `RESOURCE_HTTP_ERROR` on `world.physics.error`; the page's security policy
+refusing them, or refusing to compile the physics module (`'wasm-unsafe-eval'`):
+`RESOURCE_BLOCKED_BY_POLICY` there ([Files over HTTP](sdk/create-a-world.md#files-over-http)).
 
 **Decoration.** `scene.load(url, { collision: false })`, or `model.collision = false` at any time:
 the model is drawn alone, its cook not read, its ground, declared bodies and cloth let go of until

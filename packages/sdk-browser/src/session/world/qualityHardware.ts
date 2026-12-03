@@ -5,7 +5,6 @@ import {
   type HardwareBenchmarkResult,
 } from '../../../../sdk-core/src/modules/benchmark/engine.ts'
 import type { HardwareBenchmarkOptions, QualityBenchmark } from '../../modules/benchmark/engine.ts'
-import { pageShown } from './pageLeave.ts'
 
 /** What the benchmark found on this machine (`world.quality.hardware`): the indices, each test's
  *  own index, the work, and what they give — each group's level, `null` without a graphics
@@ -71,12 +70,13 @@ type HardwareHold = {
 
 /** The run `'auto'` makes where nothing is kept, asked now so a refusal is known before the first
  *  image, measuring once that image is shown (`worldBenchmark`): never on a hidden page, whose
- *  throttled frames would skew what is kept for the adapter; one refused as it is asked (the module
- *  off) leaves the levels as they stand. `MEASURING_LEVEL` is drawn from its ask until a result is
- *  known — a run stopped or failed leaves it —, the result's levels once it lands. Answers whether
- *  a run measures. */
-async function measure(hold: HardwareHold) {
-  await pageShown()
+ *  throttled frames would skew what is kept for the adapter — the run itself waits for the page
+ *  shown (`pageBenchmark`), never its ask: the levels are decided at once, and a world opening on a
+ *  hidden page does its CPU work (its meshes cut, its reads) before it is shown. One refused as it
+ *  is asked (the module off) leaves the levels as they stand. `MEASURING_LEVEL` is drawn from its
+ *  ask until a result is known — a run stopped or failed leaves it —, the result's levels once it
+ *  lands. Answers whether a run measures. */
+function measure(hold: HardwareHold) {
   if (hold.result) return false
   const run = hold.benchmark.run(undefined, true)
   hold.measured = true
@@ -103,7 +103,7 @@ async function lookOnce(hold: HardwareHold) {
       hold.result = kept
       return hold.found()
     }
-    measuring = await measure(hold)
+    measuring = measure(hold)
   } catch {
     /* Nothing kept nor measured: the levels stand. */
   } finally {

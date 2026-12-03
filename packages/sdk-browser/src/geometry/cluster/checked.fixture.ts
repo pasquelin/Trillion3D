@@ -119,5 +119,18 @@ export function platform(t: TestContext) {
     state.online = true
     target.dispatchEvent(new Event('online'))
   }
-  return { state, back }
+  /** An event the platform fires at the page (`securitypolicyviolation`). */
+  const fire = (event: Event) => target.dispatchEvent(event)
+  return { state, back, fire }
+}
+
+/** A `securitypolicyviolation` as the browser fires it: `blockedURI` refused by `directive`,
+ *  `disposition` enforced unless said. */
+export function violation(blockedURI: string, disposition = 'enforce', directive = 'connect-src') {
+  return Object.assign(new Event('securitypolicyviolation'), {
+    blockedURI,
+    effectiveDirective: directive,
+    violatedDirective: directive,
+    disposition,
+  })
 }

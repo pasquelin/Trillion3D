@@ -11,6 +11,7 @@ import type { HardwareBenchmarkResult } from '../../../../sdk-core/src/modules/b
 import type { QualityBenchmark } from '../../modules/benchmark/engine.ts'
 import { qualityHardware } from './qualityHardware.ts'
 import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
+import { fakePage } from './fakePage.fixture.ts'
 
 /** A result of graphics index `gpu`. */
 const result = (gpu: number | null): HardwareBenchmarkResult => ({
@@ -177,4 +178,17 @@ test('a result with no graphics index keeps every group at max under auto', asyn
   await settle()
   for (const group of QUALITY_GROUPS) assert.equal(q.get(group), 'max', group)
   assert.equal(q.hardware?.groups, null)
+})
+
+test('auto on a hidden page decides its levels at once: the opening’s CPU work never waits for the page shown (#1624)', async (t) => {
+  // A background tab: the run it asks measures once the page is shown, its own wait (`pageBenchmark`).
+  fakePage(t).show('hidden')
+  const source = benchmark(null, result(60), true)
+  const { quality: q, decided } = quality(undefined, undefined, source)
+  let settled = false
+  void decided().then(() => (settled = true))
+  await settle()
+  assert.equal(settled, true, 'decided while hidden: the meshes pass starts')
+  assert.equal(source.runs, 1, 'its run asked, to measure once shown')
+  assert.deepEqual(levelsOf(q), new Set(['balanced']))
 })
