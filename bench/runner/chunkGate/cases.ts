@@ -1,7 +1,7 @@
 // The chunk gate proof's cases (`chunkGate.ts`), each with its expected outcome and its time bound,
 // run in one browser: a fresh page each, the server's faults and policy set for it alone.
 import { readdirSync } from 'node:fs'
-import type { Browser } from 'playwright'
+import type { Browser, Page } from 'playwright'
 import { BASE, DIST, type Fault, type GateServer } from './server.ts'
 import {
   PROBE_QUERY,
@@ -14,6 +14,7 @@ import {
   violations,
   type Outcome,
   type Violation,
+  type Watch,
 } from './page.ts'
 
 /** How long the server refuses every connection in the outage case, ms, and the most imports of
@@ -34,18 +35,18 @@ export type Row = {
 /** What every case of one browser shares: the server, the family's chunk by file name, and the
  *  words of failed imports gathered for the report (case f). */
 type Shared = { server: GateServer; chunkName: string; wordings: string[] }
-/** One case's hand: the shared, its browser and that browser's name (`label`), what tells an event
- *  of its page (`note`), and the policy violations case b kept for case e (`seen`). */
+/** One case's hand: the shared, its browser and that browser's name (`label`), what hears its page
+ *  (`watch`), and the policy violations case b kept for case e (`seen`). */
 type Run = Shared & {
   browser: Browser
   label: string
-  note: (what: string) => void
+  watch: Watch
   seen: Violation[]
 }
 
 const chunkOf = (run: Run) => `${BASE}${run.chunkName}`
 const open = (run: Run, csp?: string) =>
-  opened(run.browser, run.server, chunkOf(run), run.note, csp)
+  opened(run.browser, run.server, chunkOf(run), run.watch, csp)
 
 /** A case on a fresh page under `csp`: the bundle imported, `before` done, the family asked, its
  *  outcome read within `bound` ms; the page closed after. */
@@ -125,6 +126,33 @@ async function chunkRefused(run: Run, name: string): Promise<Row> {
   }
 }
 
+/** The family asked while the server is down `OUTAGE_MS`, then the server back: what it ended in
+ *  meanwhile (`early`) and the imports sent meanwhile (`during`). The server comes back whatever
+ *  happened; the first error thrown, the page's or the server's, is the one thrown. */
+async function throughOutage(run: Run, page: Page, imports: number[]) {
+  const { server, watch } = run
+  await server.goDown()
+  watch.note('server down')
+  let early: Outcome | undefined,
+    during = 0,
+    first: { error: unknown } | undefined
+  try {
+    await askFamily(page)
+    early = await outcomeWithin(page, OUTAGE_MS)
+    during = imports.length
+  } catch (error) {
+    first = { error }
+  }
+  try {
+    await server.comeBack()
+    watch.note('server back')
+  } catch (error) {
+    first ??= { error }
+  }
+  if (first) throw first.error
+  return { early, during }
+}
+
 /** Case d: the server refuses every connection `OUTAGE_MS`, then comes back with no `online`
  *  event: the family does not settle meanwhile, imports its chunk at most `OUTAGE_IMPORTS_MAX`
  *  times, and lands after the recovery within the bound. */
@@ -133,15 +161,7 @@ async function outage(run: Run, name: string): Promise<Row> {
   const { page, imports, close } = await open(run)
   try {
     await loadEngine(page)
-    await run.server.goDown()
-    let early: Outcome | undefined, during: number
-    try {
-      await askFamily(page)
-      early = await outcomeWithin(page, OUTAGE_MS)
-      during = imports.length
-    } finally {
-      await run.server.comeBack()
-    }
+    const { early, during } = await throughOutage(run, page, imports)
     const back = Date.now()
     const outcome = early ?? (await outcomeWithin(page, bound))
     const after = `${((Date.now() - back) / 1000).toFixed(1)} s after recovery; `
@@ -253,10 +273,11 @@ export async function cases(
       console.log(`  [${label}, ${name}, ${((Date.now() - started) / 1000).toFixed(1)} s] ${what}`)
     let browser: Browser | undefined, row: Row
     let closing = false
+    const watch: Watch = { note, closing: () => closing }
     try {
       browser = await launch()
       browser.on('disconnected', () => closing || note('browser disconnected'))
-      row = await play({ ...shared, browser, label, note, seen }, name)
+      row = await play({ ...shared, browser, label, watch, seen }, name)
     } catch (error) {
       row = thrown(name, label, error)
     } finally {
