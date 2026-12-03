@@ -82,7 +82,7 @@ try {
     'pnpm-workspace.yaml',
     release
       ? platformOverrides(release.archives.slice(0, -1))
-      : packPlatformPackages({ root: REPOSITORY_ROOT, fixture, run, pnpm, binary: built }),
+      : packPlatformPackages({ root: REPOSITORY_ROOT, fixture, run, binary: built }),
   )
   run(pnpm, ['install', '--frozen-lockfile=false'], fixture)
   // A release's compiler, found from the installed package as its CLI finds it: absent, or not
