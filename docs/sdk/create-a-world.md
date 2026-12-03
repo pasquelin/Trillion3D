@@ -379,7 +379,10 @@ workers: heard, the read is refused at once, never waited on nor probed —
 `RESOURCE_BLOCKED_BY_POLICY` (`details.url`, `details.directive`, `details.blocked`,
 `details.cutOff`), every later read of that address, or of its origin where the browser named the
 origin alone, refused with no request, a read waiting at that origin's gate let go to the same
-refusal. A violation only reported (`Content-Security-Policy-Report-Only`) blocks nothing. A
+refusal. A page whose `script-src` lacks `'wasm-unsafe-eval'` may not compile WebAssembly: the
+engine's module (`kernels.wasm`) is then refused by the same code, `details.directive`
+`script-src`, its message naming the source to add, said at every ask without compiling again. A
+violation only reported (`Content-Security-Policy-Report-Only`) blocks nothing. A
 browser that fires no such event leaves the read to the network's policy: « blocked or refused »
 where other addresses of that origin answer, else « Waiting for <host> (network, or blocked by the
 page's policy) ». List the files' origin in `connect-src`. A fetch failing with neither a network
