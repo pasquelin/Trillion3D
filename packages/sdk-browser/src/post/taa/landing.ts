@@ -1,4 +1,5 @@
 import type { TaaFrameState } from './frameState.ts'
+import { resetStamps, stampFor } from '../../gpu/core/stampOnSubmit.ts'
 import { historySamples, STILL_HISTORIES } from './historyWgsl.ts'
 import { TEMPORAL_DEFAULTS } from '../../../../sdk-core/src/contracts/temporalOptions.ts'
 import { dropFrames } from './historyFrames.ts'
@@ -18,8 +19,11 @@ export function dropTaaHistory(frame: TaaFrameState | undefined) {
   frame.sample = 0
   frame.accumulated = 0
   frame.followedMotion = false
-  frame.stood = 0
+  frame.stood = frame.stoodKept = 0
   dropFrames(frame.ring)
+  // The images in flight drew on the history dropped: none of their stamps is applied.
+  resetStamps(frame)
+  resetStamps(frame.ring)
 }
 
 /** Drops the history of `frame` where its view was cut since the image it holds — the view's
@@ -41,10 +45,13 @@ export const cameraStood = (frame: TaaFrameState, cam: EngineCamera) =>
   sameMatrixBits(frame.before.viewProjection, cam.viewProjection)
 
 /** Counts the image about to be drawn among those its camera stood in a row
- *  (`TaaFrameState.stood`): one more where it stood (`cameraStood`), none where it moved or the
- *  history holds no image. */
-export function standCamera(frame: TaaFrameState, cam: EngineCamera) {
-  frame.stood = cameraStood(frame, cam) ? frame.stood + 1 : 0
+ *  (`TaaFrameState.stood`): one more than the last image submitted left (`stoodKept`) where it
+ *  stood (`cameraStood`), none where it moved or the history holds no image. Kept for the next once
+ *  `encoder` is submitted (`stampFor`): an image dropped counts for none; at once with no encoder. */
+export function standCamera(frame: TaaFrameState, cam: EngineCamera, encoder?: GPUCommandEncoder) {
+  frame.stood = cameraStood(frame, cam) ? frame.stoodKept + 1 : 0
+  if (encoder) stampFor(encoder, frame).stoodKept = frame.stood
+  else frame.stoodKept = frame.stood
 }
 
 /**

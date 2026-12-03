@@ -12,72 +12,107 @@ import { keptBefore, type Renumbering } from '../../placement/ranks/rankMap.ts'
  * kept poses hold their marks weakly: a mark let go with its pyramid leaves them. A mark its poses
  * do not follow (`follows`) — none drawn yet, or another cut's made anew — bounds nothing.
  */
-export type BornMark = { bornFirst: number }
+export type BornMark = {
+  bornFirst: number
+  /** The mark held weakly, made once: what the kept poses hold of it. */
+  ref?: WeakRef<BornMark>
+  /** The kept poses that hold it now, weakly: those a replacing cut took it into (`adoptMarks`). */
+  holder?: WeakRef<Marked>
+}
 
-/** What a cut's kept poses hold of their marks: the marks, and the placements laid out. */
-export type Marked = { marks: WeakRef<BornMark>[]; count: number }
+/** What a cut's kept poses hold of their marks: the marks, and the placements laid out; held weakly
+ *  by their marks through `self`, made once. */
+export type Marked = { marks: WeakRef<BornMark>[]; count: number; self?: WeakRef<Marked> }
+
+/** Where `k` holds `mark` in its marks, -1 none; the marks let go leave first. */
+function indexOf(k: Marked, mark: BornMark) {
+  pruneMarks(k.marks)
+  const { marks } = k
+  for (let at = 0; at < marks.length; at++) if (marks[at]!.deref() === mark) return at
+  return -1
+}
 
 /** Whether `k` follows `mark`: its first rank names `k`'s placements. The marks let go leave. */
-export function follows(k: Marked, mark: BornMark) {
-  pruneMarks(k.marks)
-  return k.marks.some((held) => held.deref() === mark)
+export const follows = (k: Marked, mark: BornMark) => indexOf(k, mark) >= 0
+
+/** The kept poses that hold `mark` now — the cut it was taken in, or the one a replacing cut
+ *  carried it into (`adoptMarks`) —, none where none does. */
+export function holderOf(mark: BornMark) {
+  const k = mark.holder?.deref()
+  return k && follows(k, mark) ? k : undefined
+}
+
+/** `k` follows `mark` from now on. */
+function follow(k: Marked, mark: BornMark) {
+  if (indexOf(k, mark) < 0) k.marks.push((mark.ref ??= new WeakRef(mark)))
+  mark.holder = k.self ??= new WeakRef(k)
 }
 
 /** The marks let go — a pyramid dropped unsubmitted, a view gone — leave `marks`: it stays bounded
  *  by the pyramids that live, placement made or not. */
 function pruneMarks(marks: WeakRef<BornMark>[]) {
   let kept = 0
-  for (const held of marks) if (held.deref()) marks[kept++] = held
+  for (let at = 0; at < marks.length; at++) if (marks[at]!.deref()) marks[kept++] = marks[at]!
   marks.length = kept
 }
 
-/** A pyramid is being encoded at the poses `k` holds now: the mark of the placements made from now
- *  on, which `markDrawn` applies once its frame is submitted. */
-export function markEncoded(k: Marked): BornMark {
-  pruneMarks(k.marks)
-  const pending = { bornFirst: k.count }
-  k.marks.push(new WeakRef(pending))
+/** A pyramid is being encoded at the poses `k` holds now: `pending`, the caller's own, takes the mark
+ *  of the placements made from now on, which `markDrawn` applies once its frame is submitted. */
+export function markEncoded(k: Marked, pending: BornMark) {
+  pending.bornFirst = k.count
+  follow(k, pending)
   return pending
 }
 
 /** `mark`'s pyramid, encoded as `pending` was taken (`markEncoded`), was submitted: `mark` holds the
- *  placements made since that encode, and `k` follows it from then on. Where `k` does not follow
- *  `pending` — a cut made anew since —, `mark` bounds nothing. */
-export function markDrawn(k: Marked, mark: BornMark, pending: BornMark) {
-  const taken = follows(k, pending)
+ *  placements made since that encode, in the kept poses that hold `pending` now — the cut it was
+ *  taken in, or the one that replaced it meanwhile —, which follow `mark` from then on. Where none
+ *  holds `pending` — a cut made anew since —, `mark` bounds nothing. */
+export function markDrawn(mark: BornMark, pending: BornMark) {
+  const k = holderOf(pending)
+  const before = mark.holder?.deref()
+  if (before) unfollow(before, mark)
+  if (!k) return
   unfollow(k, pending)
-  if (!taken) return unfollow(k, mark)
   mark.bornFirst = pending.bornFirst
-  if (!follows(k, mark)) k.marks.push(new WeakRef(mark))
+  follow(k, mark)
 }
 
 /** `k` follows `mark` no more. */
 function unfollow(k: Marked, mark: BornMark) {
-  const at = k.marks.findIndex((held) => held.deref() === mark)
+  const at = indexOf(k, mark)
   if (at >= 0) k.marks.splice(at, 1)
 }
 
 /** Placements from rank `first` on were made: every mark holds them; the marks let go leave. */
 export function lowerMarks(marks: WeakRef<BornMark>[], first: number) {
   let kept = 0
-  for (const held of marks) {
-    const mark = held.deref()
+  for (let at = 0; at < marks.length; at++) {
+    const mark = marks[at]!.deref()
     if (!mark) continue
     mark.bornFirst = Math.min(mark.bornFirst, first)
-    marks[kept++] = held
+    marks[kept++] = marks[at]!
   }
   marks.length = kept
 }
 
-/** `older`'s marks, taken by the cut that replaces it: those it held made since, at their new ranks
- *  where a compaction renumbered them (`ranks`), and those it adds behind its `before` placements. */
-export function adoptMarks(older: WeakRef<BornMark>[], before: number, ranks?: Renumbering) {
+/** `older`'s marks, taken by `k`, the cut that replaces it: those it held made since, at their new
+ *  ranks where a compaction renumbered them (`ranks`), and those it adds behind its `before`
+ *  placements; each held by `k` from now on. */
+export function adoptMarks(
+  k: Marked,
+  older: WeakRef<BornMark>[],
+  before: number,
+  ranks?: Renumbering,
+) {
   const taken: WeakRef<BornMark>[] = []
+  const self = (k.self ??= new WeakRef(k))
   for (const held of older) {
     const mark = held.deref()
     if (!mark) continue
     const born = Math.min(mark.bornFirst, before)
     mark.bornFirst = ranks ? keptBefore(ranks, born) : born
+    mark.holder = self
     taken.push(held)
   }
   older.length = 0

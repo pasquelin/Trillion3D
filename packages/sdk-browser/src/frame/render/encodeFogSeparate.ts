@@ -3,7 +3,7 @@ import {
   type FogSeparateGpu,
   type SeparateLook,
 } from '../../lighting/fog/separate.ts'
-import { stampOnSubmit } from '../../gpu/core/stampOnSubmit.ts'
+import { resetStamps, stampFor } from '../../gpu/core/stampOnSubmit.ts'
 import { separateFogOf } from '../../lighting/fog/separatePlan.ts'
 import { clipToPreviousClip } from '../../../../math/src/matrix/matrix4Motion.ts'
 import { readTemporalSetting } from '../../../../sdk-core/src/contracts/temporalOptions.ts'
@@ -175,11 +175,11 @@ export function finishSeparateFog(rt: WebgpuPagesRuntime, encoder: GPUCommandEnc
   if (!state.composed) return
   const filtered = state.gpu.blur(encoder, look, state.temporal)
   // The history was written at this image and under this temporal state, only where the filter ran.
-  if (filtered)
-    stampOnSubmit(encoder, state, {
-      seen: rt.run.images,
-      revision: rt.run.gate.temporalRevision,
-    })
+  if (filtered) {
+    const next = stampFor(encoder, state)
+    next.seen = rt.run.images
+    next.revision = rt.run.gate.temporalRevision
+  }
   state.gpu.upsample(encoder, hdr, look)
 }
 
@@ -191,6 +191,8 @@ export function disposeFogSeparate(
   device: GPUDevice | undefined,
 ) {
   const made = gpu.fogSeparate?.gpu
+  // An image in flight writes no history into the state let go.
+  if (gpu.fogSeparate) resetStamps(gpu.fogSeparate)
   gpu.fogSeparate = undefined
   retireDisposable(device, made)
 }

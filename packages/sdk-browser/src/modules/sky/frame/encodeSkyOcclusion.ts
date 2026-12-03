@@ -2,7 +2,7 @@
 // holds, which reads a sky light the sky's code alone holds (`DistanceFieldFrameState.skyLight`,
 // `holdSkyLight`). Its gate and what the fog and the lit key read of it stay read side
 // (`frame/render/encodeSkyOcclusion.ts`).
-import { stampOnSubmit } from '../../../gpu/core/stampOnSubmit.ts'
+import { stampFor } from '../../../gpu/core/stampOnSubmit.ts'
 import { occlusionDistances } from '../../../../../sdk-core/src/lighting/worldField.ts'
 import type { EngineCamera } from '../../../camera/engineCamera.ts'
 import {
@@ -127,7 +127,6 @@ export function encodeSkyOcclusion(
   // image holds none and starts again, as after a cut.
   const before = cameraSeen(previousCameraOf(rt), state.seen)
   const cut = rt.run.gate.temporalRevision !== state.revision || !before
-  state.revision = rt.run.gate.temporalRevision
   const drawn = describe(rt, cam, before, !!inputs.vectors)
   inputs.field = scene
   inputs.objects = scene.meshes.generation > 0 ? scene.meshes : undefined
@@ -141,8 +140,11 @@ export function encodeSkyOcclusion(
   // capsules' callback).
   inputs.depth = inputs.surfaceNormals = undefined as never
   inputs.vectors = inputs.field = inputs.objects = inputs.skyShadows = undefined
-  // The image the history was drawn at, once it is submitted (`stampOnSubmit`).
-  stampOnSubmit(encoder, state, { seen: rt.run.images })
+  // The image the history was drawn at and the cut revision it was drawn under, once it is
+  // submitted (`stampFor`): an image dropped leaves both, its retry cut where the view was.
+  const next = stampFor(encoder, state)
+  next.seen = rt.run.images
+  next.revision = rt.run.gate.temporalRevision
   if (!view) return
   writeDfaoRead(state.dfaoRead, drawn, settings)
   device.queue.writeBuffer(view.readParams, 0, state.dfaoRead)

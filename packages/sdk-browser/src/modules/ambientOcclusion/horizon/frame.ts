@@ -1,5 +1,5 @@
 import { NEVER_SEEN } from '../../../frame/backend/state/previousCamera.ts'
-import { stampFor } from '../../../gpu/core/stampOnSubmit.ts'
+import { resetStamps, stampFor } from '../../../gpu/core/stampOnSubmit.ts'
 import type { AmbientOcclusionSettings } from '../../../../../sdk-core/src/contracts/ambientOcclusionOptions.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { clipToPreviousClip } from '../../../../../math/src/matrix/matrix4Motion.ts'
@@ -227,9 +227,11 @@ function drawPasses(
     writeChanged(needed.device, view.params[at], scratch.sent, 0, HORIZON_PARAMS.words)
     horizonTargetRect(pass.target, image.view, downscale, rect)
     encodePass(scratch, programs, shape, pass, encoder, view.textures[pass.target], groups[at])
+    // The rect the history is written over, the next image's once this one is submitted.
     if (pass.kind === 'temporal') {
-      history.rect[0] = rect[0]
-      history.rect[1] = rect[1]
+      const written = (stampFor(encoder, history).rect ??= [0, 0])
+      written[0] = rect[0]
+      written[1] = rect[1]
     }
   }
 }
@@ -276,6 +278,8 @@ export function horizonMethod(
       if (history.view !== view || image.historyCut || !horizon.temporal) {
         history.valid = false
         history.images = 0
+        // The images in flight drew on the history dropped: none of their stamps is applied.
+        resetStamps(history)
       }
       history.view = view
       if (horizon.temporal) putMotion(scratch, image.before?.viewProjection, image.viewProjection)
