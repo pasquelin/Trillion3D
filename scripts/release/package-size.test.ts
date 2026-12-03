@@ -27,7 +27,7 @@ test('the size of an archive is the sum of its files, by folder', () => {
 // Behaviour: an archive over the limit is refused by name, with its size and its largest
 // folders; one under it is not. The limit stays well under jsDelivr's 150 MB.
 test('an archive over the limit is named with its largest folders', () => {
-  assert.ok(PACKAGE_SIZE_LIMIT <= 130_000_000)
+  assert.ok(PACKAGE_SIZE_LIMIT <= 110_000_000)
   const big = archive({ 'dist/sdk-browser/a.js': 3000, 'dist/b.js.map': 2000 })
   assert.equal(tooLarge('trillion3d', big, 6000), null)
   const message = tooLarge('trillion3d', big, 4000)
