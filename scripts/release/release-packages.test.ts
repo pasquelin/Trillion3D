@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { COMPILER_PLATFORMS } from '../../packages/sdk-node/src/compiler/platform.mts'
 import type { Run } from './installed-package/contracts.ts'
+import { archive } from './package-size.fixture.ts'
 import { packRelease, publishRelease, readRelease, releaseNames } from './release-packages.ts'
 import { readJson } from '../git/repository-files.ts'
 
@@ -30,18 +31,20 @@ function checkout(version = '1.0.0', skip = '') {
   return { root, out }
 }
 
-/** `pnpm pack` as the release calls it: the archive written, the manifest it packed recorded. */
-function fakePack(extra: string[] = []) {
+/** `pnpm pack` as the release calls it: the archive written, its files of `bytes` each, the
+ *  manifest it packed recorded. */
+function fakePack(extra: string[] = [], bytes = 1) {
   const packed: Record<string, { private?: boolean }> = {}
   const packers: Record<string, string> = {}
   const run: Run = (command, args, cwd = '') => {
     const manifest = readJson(join(cwd, 'package.json'))
     packers[manifest.name] = command
     const filename = join(args[args.length - 1], `${manifest.name.replace(/\W/g, '-')}.tgz`)
-    writeFileSync(filename, '')
     packed[manifest.name] = manifest
     const bin = cwd.includes('packages') ? ['bin/trillion3d-compiler'] : ['dist/sdk/index.js']
-    return JSON.stringify({ filename, files: [...bin, ...extra].map((path) => ({ path })) })
+    const files = [...bin, ...extra]
+    writeFileSync(filename, archive(Object.fromEntries(files.map((path) => [path, bytes]))))
+    return JSON.stringify({ filename, files: files.map((path) => ({ path })) })
   }
   return { run, packed, packers }
 }
@@ -112,6 +115,20 @@ test('the pack refuses an archive that carries the witnesses', () => {
   rmSync(root, { recursive: true })
 })
 
+// Behaviour: an archive that unpacks over the limit is refused before the release is recorded, by
+// name, with its size and its largest folders: jsDelivr refuses a package over 150 MB.
+test('the pack refuses an archive over the size limit', () => {
+  const { root, out } = checkout()
+  const run = fakePack(['dist/sdk-browser/a.js'], 600).run
+  assert.throws(
+    () => packRelease({ root, out, run, pnpm: 'pnpm', publishable: false, limit: 1000 }),
+    /compiler-darwin-arm64 unpacks to 1200 bytes, over the limit of 1000 bytes; largest: bin\/trillion3d-compiler 600 bytes/,
+  )
+  assert.throws(() => readRelease(out), /ENOENT/, 'no release recorded')
+  packRelease({ root, out, run, pnpm: 'pnpm', publishable: false, limit: 1200 })
+  rmSync(root, { recursive: true })
+})
+
 /** A packed release and the npm commands its publication runs. */
 function packed(publishable: boolean) {
   const { root, out } = checkout()
@@ -125,19 +142,21 @@ function packed(publishable: boolean) {
 }
 
 // Behaviour: every publication is dry-run first, the compilers before `trillion3d`; the real one
-// only when asked, of a release packed publishable.
-test('the publication dry-runs the six, then publishes them only when asked', () => {
+// only when asked, of a release packed publishable, and staged with provenance: the trusted
+// publisher may only stage, so each waits for the maintainer's approval in Staged Packages.
+test('the publication dry-runs the six, then stages them only when asked', () => {
+  const none = { published: () => false, staged: () => false }
   const dry = packed(false)
-  publishRelease({ out: dry.out, run: dry.run, publish: false, published: () => false })
+  publishRelease({ out: dry.out, run: dry.run, publish: false, ...none })
   assert.equal(dry.commands.length, 6)
-  assert.ok(dry.commands.every((command) => command.endsWith('--dry-run')))
-  assert.match(dry.commands[5], /^npm publish trillion3d\.tgz/)
+  assert.ok(dry.commands.every((command) => command.endsWith('--provenance --dry-run')))
+  assert.match(dry.commands[5], /^npm stage publish trillion3d\.tgz/)
   assert.throws(
-    () => publishRelease({ out: dry.out, run: dry.run, publish: true, published: () => false }),
+    () => publishRelease({ out: dry.out, run: dry.run, publish: true, ...none }),
     /packed private/,
   )
   const real = packed(true)
-  publishRelease({ out: real.out, run: real.run, publish: true, published: () => false })
+  publishRelease({ out: real.out, run: real.run, publish: true, ...none })
   assert.deepEqual(
     real.commands.slice(6),
     real.commands.slice(0, 6).map((c) => c.replace(' --dry-run', '')),
@@ -145,25 +164,24 @@ test('the publication dry-runs the six, then publishes them only when asked', ()
   for (const { root } of [dry, real]) rmSync(root, { recursive: true })
 })
 
-// Behaviour: a package already on npm at this version is skipped, so that a rerun of a publication
-// stopped halfway publishes the rest in order; an archive missing stops it before any npm command.
-test('the publication skips a version already published and refuses a missing archive', () => {
+// Behaviour: a package already on npm at this version, or already staged and waiting for approval,
+// is skipped, so that a rerun of a publication stopped halfway stages the rest in order and never
+// stages one twice; an archive missing stops it before any npm command.
+test('the publication skips a version published or staged and refuses a missing archive', () => {
   const release = packed(true)
-  const done = new Set(
-    releaseNames()
-      .slice(0, 2)
-      .map((name) => `${name}@1.0.0`),
-  )
+  const [first, second, third] = releaseNames().map((name) => `${name}@1.0.0`)
   const result = publishRelease({
     out: release.out,
     run: release.run,
     publish: true,
-    published: (spec) => done.has(spec),
+    published: (spec) => spec === first || spec === second,
+    staged: (spec) => spec === third,
   })
   assert.deepEqual(result.skipped, releaseNames().slice(0, 2))
+  assert.deepEqual(result.waiting, releaseNames().slice(2, 3))
   const rest = releaseNames()
-    .slice(2)
-    .map((name) => `npm publish ${name.replace(/\W/g, '-')}.tgz`)
+    .slice(3)
+    .map((name) => `npm stage publish ${name.replace(/\W/g, '-')}.tgz --provenance`)
   assert.deepEqual(release.commands, [...rest.map((c) => `${c} --dry-run`), ...rest])
   release.commands.length = 0
   rmSync(join(release.out, 'trillion3d.tgz'))
@@ -174,6 +192,7 @@ test('the publication skips a version already published and refuses a missing ar
         run: release.run,
         publish: false,
         published: () => false,
+        staged: () => false,
       }),
     /archive missing/,
   )

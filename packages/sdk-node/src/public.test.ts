@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { prepare, prepareMany, createCompilationJob } from './index.mts'
-import { DEFAULT_SCOPE } from '../../sdk-core/src/contracts/base.ts'
+import { DEFAULT_SCOPE, SDK_VERSION } from '../../sdk-core/src/contracts/base.ts'
 import { getSdkProvenance } from './compiler/provenance.mts'
 import { resolveCompilerExecutable } from './compiler/executable.mts'
 import type { BatchJob } from '../../sdk-core/src/contracts/compilerJob.ts'
@@ -66,7 +66,7 @@ test('a missing compiler is reported by contract', async () => {
 })
 test('getSdkProvenance hashes files without embedding source text', async () => {
   const provenance = await getSdkProvenance()
-  assert.equal(provenance.sdkVersion, '1.0.0')
+  assert.equal(provenance.sdkVersion, SDK_VERSION)
   const sample = Object.values(provenance.files)[0] as FileProvenance
   assert.equal(typeof sample.sha256, 'string')
   assert.equal(sample.text, undefined)

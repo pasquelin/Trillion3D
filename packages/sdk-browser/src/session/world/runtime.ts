@@ -212,6 +212,8 @@ function runtimeHandle(
     /** Settles once `waited` has or `session` closed: what waited on it carries on with the next
      *  one (`untilEnded`). */
     untilEnded: track.untilEnded,
+    /** Why a session closed (`ReopenCause`), none while it is open. */
+    closedBy: track.closedBy,
     /** Exposure or curve changed: written with the lights before the next frame. */
     displayChanged: relight,
     get explorer() {

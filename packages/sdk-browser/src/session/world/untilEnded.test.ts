@@ -1,7 +1,8 @@
 // A wait on a session (`untilEnded`, `reopen.ts`) settles with what it waited on, or with the
 // session's close, whichever comes first, and leaves the session once over: a session that lives
 // long holds none of the waits it outlived — the view's page waits (`awaitViewPages`), one a call of
-// `world.awaitPages()`, kept a reaction each on one promise of its close for its life.
+// `world.awaitPages()`, kept a reaction each on one promise of its close for its life. A session
+// closed says why (`closedBy`): its causes and those of every session closed after it (#1619).
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { getHeapStatistics } from 'node:v8'
@@ -42,4 +43,20 @@ test('a wait over leaves the session it waited on; its close ends one still wait
   await new Promise(setImmediate)
   assert.ok(ended, 'its close ends a wait still waiting')
   await assert.rejects(reopens.untilEnded({}, Promise.reject(new Error('refused'))), /refused/)
+})
+
+test('a session closed says why, with the causes of every session closed after it', () => {
+  const reopens = track()
+  const [a, b, c] = [{}, {}, {}]
+  reopens.closing(null)
+  assert.deepEqual(reopens.closedBy(a), [], 'none while it is open')
+  reopens.request('device-lost')
+  reopens.closing(a)
+  assert.deepEqual(reopens.closedBy(a), ['device-lost'])
+  // `b` lost while an operation past `a` waited for the next session: its close is `a`'s story too.
+  reopens.request('option')
+  reopens.closing(b)
+  assert.deepEqual(reopens.closedBy(a), ['device-lost', 'option'])
+  assert.deepEqual(reopens.closedBy(b), ['option'])
+  assert.deepEqual(reopens.closedBy(c), [], 'an open session names none')
 })

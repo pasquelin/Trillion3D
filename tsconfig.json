@@ -9,6 +9,7 @@
     "skipLibCheck": true,
     "declaration": true,
     "rewriteRelativeImportExtensions": true,
+    "resolveJsonModule": true,
     "rootDir": "packages",
     "outDir": "dist"
   },
