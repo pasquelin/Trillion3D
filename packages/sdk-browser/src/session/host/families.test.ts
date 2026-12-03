@@ -32,6 +32,7 @@ function chainFrame() {
 }
 
 test('a family whose import fails once arrives, and the frame that needs it draws it', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => new Response(null)) // its origin answers
   let imports = 0
   standIn(t, 'effects', async () => {
     if (++imports === 1) throw new TypeError('Failed to fetch dynamically imported module')
@@ -41,7 +42,7 @@ test('a family whose import fails once arrives, and the frame that needs it draw
   t.after(() => diagnostic.close())
   const waits = chainFrame()
   assert.ok(waits(), 'the frame waits for the chain')
-  await turn()
+  await families.effects.settled()
   assert.deepEqual([imports, waits(), diagnostic.handle.error], [2, undefined, null], 'drawn')
 })
 
@@ -72,7 +73,7 @@ test('physics arrives through the same loader as the other families', async (t) 
   const physics = worldPhysicsAlone(runtime, new Group(), () => new Camera('perspective'))
   physics.handle.enabled = true
   await turn()
-  assert.equal(imports, 2, "the loader's two attempts")
+  assert.equal(imports, 1, 'its module at fault: one import')
   assert.equal(physics.handle.error?.code, 'FAMILY_LOAD_FAILED')
   assert.equal(physics.handle.error?.details.family, 'physics')
   assert.equal(physics.handle.enabled, false, 'a simulation that could not start is off')

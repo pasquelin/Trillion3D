@@ -6,7 +6,6 @@
 // refused; the pause's timer and the engine's clock are the test's to move.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { HTTP_ATTEMPTS } from '../../session/host/onDemand.ts'
 import { RETRY_AFTER_CAP_MS } from '../../geometry/cluster/retryCap.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -25,7 +24,7 @@ function heardRuntime() {
 
 test('a pass slot’s code refused: the views waiting for it are drawn again at its pause’s end, then once it arrived', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
-  const served = servedFamily('ambientOcclusion', async () => ({ passSlot: {} }), HTTP_ATTEMPTS)
+  const served = servedFamily('ambientOcclusion', async () => ({ passSlot: {} }), 1)
   served.open()
   const before = stillClock(1000)
   try {
@@ -57,7 +56,7 @@ test('the compiler refused: a runtime that asked it is drawn again at its pause�
   const served = servedFamily(
     'materialGraph',
     () => import('../../materials/graph/graphCode.ts'),
-    HTTP_ATTEMPTS,
+    1,
   )
   served.open()
   const device = {} as GPUDevice
