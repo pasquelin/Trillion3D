@@ -50,7 +50,11 @@ test('an import that fails once while its origin answers goes again at once, as 
   const loaded = outcome(code.load())
   await run(1_000, () => loaded.done)
   assert.deepEqual(loaded.value, { name: 'effects' })
-  assert.deepEqual([imports, code.arrived, told, probes.length], [2, true, [], 1])
+  assert.deepEqual(
+    [imports, code.arrived, told, probes.length],
+    [2, true, [], 2],
+    'its address and its origin probed together',
+  )
 })
 
 test('a chunk the network fails waits at its origin’s gate, the world told, and goes once the gate’s probe answers', async (t) => {
@@ -271,3 +275,30 @@ test('an import waits while the gate of its chunks’ origin is closed, never it
   )
   assert.deepEqual([imports, code.arrived, link.waits()], [1, true, undefined], 'then it went')
 })
+
+test(
+  'a chunk whose address is silent while its origin answers is judged within a second, never after its probe’s whole wait',
+  { timeout: 10_000 },
+  async (t) => {
+    const url = 'https://silent.example/dist/trillion3d-markCode-X.js'
+    t.mock.method(globalThis, 'fetch', (asked: string, init: RequestInit = {}) =>
+      String(asked).startsWith(url)
+        ? new Promise((_, reject) =>
+            init.signal?.addEventListener('abort', () => reject(new TypeError('Failed to fetch'))),
+          )
+        : Promise.resolve(new Response(null)),
+    )
+    let imports = 0
+    const code = onDemand(
+      'tyre marks',
+      async () => {
+        if (++imports === 1) throw fetchFailed(url)
+        return { name: 'tyre marks' }
+      },
+      () => {},
+    )
+    const began = performance.now()
+    assert.deepEqual(await code.load(), { name: 'tyre marks' })
+    assert.ok(performance.now() - began < 3_000, 'judged by its origin’s answer')
+  },
+)

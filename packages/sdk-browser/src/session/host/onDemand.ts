@@ -1,7 +1,6 @@
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { pause } from '../../geometry/cluster/checked.ts'
-import { link, offline } from '../../geometry/cluster/connectivity.ts'
-import { probe } from '../../geometry/cluster/probe.ts'
+import { link } from '../../geometry/cluster/connectivity.ts'
 import {
   editedDirective,
   importRefusal,
@@ -34,9 +33,9 @@ function namedModule(cause: unknown) {
  *  by `cause`, judged as a read is (`../../geometry/cluster/checked.ts`): the module's own fault —
  *  an error of its evaluation, anything but the `TypeError` an import's fetch alone rejects with —,
  *  `FAMILY_LOAD_FAILED`; the page's policy refusing it (`importRefusal`),
- *  `RESOURCE_BLOCKED_BY_POLICY` at once; else what the read policy's probes say of its origin —
- *  the chunk's address, then the gate's own —: answered, its origin reached (`'reached'`); offline
- *  or silent, its gate closed, the import to wait there (`'network'`). */
+ *  `RESOURCE_BLOCKED_BY_POLICY` at once; else the read policy's judgement (`link.judge`): its
+ *  address or its origin answered, its origin reached (`'reached'`); offline or silent, its gate
+ *  closed, the import to wait there (`'network'`). */
 async function judged(family: string, cause: unknown, url: string | undefined, origin: string) {
   if (!(cause instanceof TypeError)) return loadRefused(family, cause)
   const refusal = await importRefusal(url, origin)
@@ -49,10 +48,7 @@ async function judged(family: string, cause: unknown, url: string | undefined, o
       { family },
     )
   }
-  if (!offline() && ((url !== undefined && (await probe(url))) || (await link.probe(origin))))
-    return 'reached'
-  link.close(origin, url ?? `${origin}/`)
-  return 'network'
+  return (await link.judge(origin, url)) ? 'reached' : 'network'
 }
 
 /** What is left of the pause a refusal at `refusedAt` keeps before the next round: the HTTP loader's

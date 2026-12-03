@@ -31,6 +31,9 @@ const GATE_BASE_MS = 500
 const GATE_CAP_MS = 8_000
 /** A gate's wait while the platform says it is offline, ms: its probe goes that often. */
 const OFFLINE_LOOK_MS = 8_000
+/** What an address's own probe is still given once its origin's answered, ms (`judge`): a server
+ *  that answers its origin answers an address of it within it, unless that address is blocked. */
+const ADDRESS_GRACE_MS = 1_000
 
 /** Whether the platform says it is offline. */
 export const offline = () => globalThis.navigator?.onLine === false
@@ -212,6 +215,32 @@ async function probed(gate: Gate) {
   letGo(gate)
 }
 
+/** Where a request to `url`, an address of `gate`'s origin, failed: the two probes sent together —
+ *  `url`'s own, none where it is unknown, and the gate's (`asked`) —, `'address'` once its own
+ *  answered; `'origin'` once only the gate's did, the address's given `ADDRESS_GRACE_MS` more; none
+ *  once both failed. `signal` aborting rejects with its reason. */
+function judged(gate: Gate, url: string | undefined, signal: AbortSignal | undefined) {
+  return new Promise<'address' | 'origin' | undefined>((resolve, reject) => {
+    let address: boolean | undefined = url === undefined ? false : undefined,
+      origin: boolean | undefined,
+      grace: ReturnType<typeof setTimeout> | undefined
+    const end = (verdict: 'address' | 'origin' | undefined) => {
+      clearTimeout(grace)
+      resolve(verdict)
+    }
+    const settle = () => {
+      if (address) end('address')
+      else if (address === false && origin !== undefined) end(origin ? 'origin' : undefined)
+      else if (origin && grace === undefined)
+        grace = setTimeout(() => end('origin'), ADDRESS_GRACE_MS)
+    }
+    const failed = (error: unknown) => (clearTimeout(grace), reject(error))
+    if (url !== undefined)
+      probe(url, signal).then((answered) => settle((address = answered)), failed)
+    waited(asked(gate), signal).then((answered) => settle((origin = answered)), failed)
+  })
+}
+
 // An origin the page's policy refuses is no network down: its gate opens, and each read waiting
 // there goes back to its request, refused by name (`checked.ts`).
 hearPolicy((origin) => {
@@ -268,6 +297,19 @@ export const link = {
   /** Whether `origin`'s neutral address answers its probe (`probe`), till `signal` lets it go: the
    *  network up there, whatever one address of it does. */
   probe: (origin: string, signal?: AbortSignal) => waited(asked(gateOf(origin)), signal),
+  /**
+   * Where a request to `url` of `origin` that failed by the network is at fault (`judged`):
+   * `'address'` where its own probe answered (CORS, a refusal), `'origin'` where only its origin
+   * answered (a block); none — offline, or both probes silent: the network down —, `origin`'s gate
+   * closed on `url` (its origin's root where it is unknown), where what failed waits. The one
+   * judgement of a read whose quick tries are spent (`checked.ts`) and of a failed import of the
+   * engine's code (`../../session/host/onDemand.ts`); `signal` aborting rejects with its reason.
+   */
+  async judge(origin: string, url: string | undefined, signal?: AbortSignal) {
+    const verdict = offline() ? undefined : await judged(gateOf(origin), url, signal)
+    if (!verdict) link.close(origin, url ?? `${origin}/`)
+    return verdict
+  },
   /** A read of `url` spent its quick tries on the network, its origin not reached meanwhile:
    *  `origin`'s gate closes, its probe to decide when it goes again. */
   close(origin: string, url: string) {
