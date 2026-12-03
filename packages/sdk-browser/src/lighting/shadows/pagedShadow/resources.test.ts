@@ -214,7 +214,7 @@ test('the kept tables copy the blocks and rects of the frame’s maps alone', ()
   const copied = (mapCount: number, blocks: number) => {
     fake.textureBufferCopies.length = 0
     const encoder = fake.device.createCommandEncoder()
-    keepOcclusionTables(encoder, res, { mapCount, blocks, at: 1 })
+    keepOcclusionTables(encoder, res, { mapCount, blocks })
     let bytes = 0
     for (const { size, destination } of fake.textureBufferCopies) {
       const [w, h] = size as number[]
