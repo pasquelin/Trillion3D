@@ -13,6 +13,13 @@ import { createPreviousPoses } from './previousPoses.ts'
 import { follows, markDrawn, markEncoded } from './bornMarks.ts'
 import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 
+/** `mark`'s pyramid encoded and submitted at the poses `k` holds now (`markEncoded`, `markDrawn`). */
+function drawnAt(k: Parameters<typeof markEncoded>[0], mark: { bornFirst: number }) {
+  const pending = { bornFirst: 0 }
+  markEncoded(k, pending)
+  markDrawn(mark, pending)
+}
+
 /** A table that notes the texels copied out of it: the field, the first texel, where they land and
  *  how many. */
 function noting() {
@@ -109,7 +116,7 @@ test('a pyramid’s mark holds the placements made since it was drawn, across cu
     { old } = compacted
   const mark = { bornFirst: 0 }
   assert.equal(follows(old.kept, mark), false, 'never drawn: it bounds nothing')
-  markDrawn(mark, markEncoded(old.kept, { bornFirst: 0 }))
+  drawnAt(old.kept, mark)
   assert.equal(mark.bornFirst, 6, 'drawn: none since')
   old.born(4, 2)
   assert.equal(mark.bornFirst, 4, 'two appended')
@@ -124,10 +131,10 @@ test('a pyramid’s mark holds the placements made since it was drawn, across cu
   assert.deepEqual([follows(compacted.poses.kept, mark), mark.bornFirst], [true, 3], 'new ranks')
   const grown = swapped(8, 6, 5)
   const other = { bornFirst: 0 }
-  markDrawn(other, markEncoded(grown.old.kept, { bornFirst: 0 }))
+  drawnAt(grown.old.kept, other)
   grown.poses.adopt(grown.older)
   assert.equal(other.bornFirst, 5, 'a growth: those it adds behind the five it takes')
-  markDrawn(other, markEncoded(grown.poses.kept, { bornFirst: 0 }))
+  drawnAt(grown.poses.kept, other)
   assert.equal(other.bornFirst, 8)
 })
 
@@ -156,7 +163,7 @@ test('the marks of pyramids dropped unsubmitted leave the kept poses, no placeme
   for (let image = 0; image < 64; image++) markEncoded(k, { bornFirst: 0 })
   await collectUntil(() => k.marks.every((held) => !held.deref()))
   const mark = { bornFirst: 0 }
-  markDrawn(mark, markEncoded(k, { bornFirst: 0 }))
+  drawnAt(k, mark)
   assert.equal(k.marks.length, 1, 'the mark drawn alone')
   assert.equal(follows(k, mark), true)
 })
