@@ -38,15 +38,17 @@ test('a vertex colour encoded for the display with the sRGB curve reads back as 
 })
 
 test('a seed makes the same scene, its footbridges seven meshes of one material', () => {
-  const { boxes, late } = visibleScene(7)
-  assert.deepEqual(visibleScene(7), { boxes, late })
+  const scene = visibleScene(7),
+    { boxes, late } = scene
+  assert.deepEqual(visibleScene(7), scene)
   const all = [...boxes, ...late]
   assert.deepEqual(
-    all.map(({ id }) => id),
+    all.map(({ id }) => id).sort((a, b) => a - b),
     all.map((_, k) => k + 1),
     'identifiers 1 up, each once',
   )
   assert.ok(all.length <= MOST_OBJECTS)
+  assert.equal(scene.moved.id, boxes.find(({ kind }) => kind === 'mover')!.id, 'moved, not added')
   const bridge = boxes.filter(({ kind }) => kind === 'plank' || kind === 'rail')
   assert.equal(bridge.length, 14, 'two footbridges of five planks and two rails')
   assert.equal(new Set(bridge.map(({ material }) => material)).size, 1)

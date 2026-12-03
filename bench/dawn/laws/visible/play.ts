@@ -10,7 +10,7 @@ import type { World } from '../../../../packages/sdk-browser/src/session/world/w
 import { createClock, runFrames, settleLoading } from '../../capture/frames.ts'
 import { readRgba } from '../../capture/capture.ts'
 import { EVENTS, FRAME_SECONDS, PATH_FRAMES } from './scene.ts'
-import { eyeAt, visibleScene } from './scene.ts'
+import { centreOf, eyeAt, standingAt, visibleScene } from './scene.ts'
 import type { Regime, SceneBox } from './scene.ts'
 import { referenceIds, type RefView } from './reference.ts'
 import { LEAST_PIXELS, engineIds, pixelsOf, readFrame, type Absent } from './judge.ts'
@@ -81,8 +81,10 @@ export async function playPath(
   regime: Regime,
   options: { reopen: boolean; dump?: string; dumpFrames?: [number, number] },
 ): Promise<PathResult> {
-  const { boxes, late } = visibleScene(seed)
-  const merged = mergedIds(boxes, late)
+  const scene = visibleScene(seed),
+    { boxes, late, moved } = scene
+  // The moved box judged as merged where either of its places lies in a merged cell.
+  const merged = mergedIds(boxes, [...late, moved])
   const events = EVENTS.filter(({ kind }) => kind !== 'reopen' || options.reopen)
   const world = engine.createWorld('view', {
     loadingIndicator: false,
@@ -146,8 +148,11 @@ export async function playPath(
       const { eye, look } = eyeAt(regime, frame)
       const view: RefView = { eye, look, fov: FOV, near: NEAR, width, height }
       // Every object standing, one added mid-path from its adding on — what it hides is hidden —,
-      // judged once it had its frames to join.
-      return referenceIds([...boxes, ...late.filter(({ id }) => added.has(id))], view)
+      // judged once it had its frames to join; the moved one where it stands at this frame.
+      return referenceIds(
+        standingAt(scene, frame, (id) => added.has(id)),
+        view,
+      )
     }
     /** The image on the canvas, drawn with the pose of `frame`, judged — a stale one counted
      *  apart, never judged against a pose it was not drawn with. */
@@ -212,7 +217,7 @@ export async function playPath(
     for (let frame = 0; frame < PATH_FRAMES; frame++) {
       const now = events.filter((one) => one.frame === frame).map(({ kind }) => kind)
       for (const kind of now)
-        await inject(kind, { engine, world, paints, meshes, late, added, frame, seed })
+        await inject(kind, { engine, world, paints, meshes, late, moved, added, frame, seed })
       pairing.want(frame)
       // The session opening again: every image it shows while it reloads, at this pose, judged, until
       // it waits on nothing and the canvas holds an image of this pose (a still eye's held one too).
@@ -259,8 +264,9 @@ async function inject(
     engine: Engine
     world: World
     paints: Paints
-    meshes: Map<number, { position: { x: number } }>
+    meshes: Map<number, { position: { x: number; set(...v: number[]): void } }>
     late: readonly SceneBox[]
+    moved: SceneBox
     added: Map<number, number>
     frame: number
     seed: number
@@ -276,5 +282,8 @@ async function inject(
       at.meshes.set(id, mesh)
       at.added.set(id, at.frame)
     }
+  } else if (kind === 'reveal') {
+    // The box behind the gate set in front of it in one frame: hidden in the image before.
+    at.meshes.get(at.moved.id)!.position.set(...centreOf(at.moved))
   } else await hideAndShow()
 }
