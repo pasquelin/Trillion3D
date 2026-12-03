@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import { checked, retriableError } from './checked.ts'
 import { outcome, platform, server, violation } from './checked.fixture.ts'
 import { forgetPolicy, importRefusal, listenPolicy, refusedByPolicy } from './policyRefusals.ts'
+import { probe } from './probe.ts'
 
 /** A server whose requests of `refused` the policy blocks: each fails by the network, its violation
  *  fired a task later, as the browser fires it; every other request answers 200. */
@@ -191,4 +192,16 @@ test('an import of code the policy refuses is told to the imports, the directive
   const unnamed = await importRefusal(undefined, 'https://chunks.example')
   assert.equal(unnamed?.blocked, url, 'an error naming no address: any of its origin')
   assert.equal(await importRefusal(undefined, 'https://other.example'), undefined)
+})
+
+test('a probe the policy refused is kept as its address’s: a later probe there answers, its network untold', async (t) => {
+  const { fire } = platform(t)
+  forgetPolicy()
+  listenPolicy()
+  fire(violation('https://probe.example/dist/a.js?t3d-probe=load-1'))
+  t.mock.method(globalThis, 'fetch', async () => {
+    throw new TypeError('Failed to fetch')
+  })
+  assert.equal(await probe('https://probe.example/dist/a.js'), true)
+  assert.equal(await probe('https://probe.example/dist/b.js'), false, 'another address: silent')
 })
