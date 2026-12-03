@@ -265,6 +265,17 @@ test('a session that goes drops the image due, owed or not, and the view draws a
   assert.equal(rt.run.frameVerdict, 'drawn', 'an image after it drawn: nothing to draw again')
 })
 
+// A main image in no count (`composedImageNumber`: `NO_IMAGE`, an explicit render after the loop's
+// image) is no newer image of the view: an owed image dropped after it is still its newest.
+test('a main image in no count leaves the owed image the newest: dropped, the view draws again', () => {
+  const rt = slotRun(4)
+  drawnForSlot(rt, VERDICT.drawn, -1, -1)
+  mainDrawn(rt.run, NO_IMAGE)
+  rt.run.frameVerdict = 'drawn'
+  dropOwed(rt)
+  assert.equal(rt.run.frameVerdict, 'notDrawn', 'its newest image: drawn again')
+})
+
 test("an owed image dropped after a frame held still is the view's newest still: the view draws again", () => {
   const rt = slotRun(4)
   drawnForSlot(rt, VERDICT.drawn, -1, -1)
