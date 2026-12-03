@@ -17,12 +17,24 @@ export type BornMark = { bornFirst: number }
 /** What a cut's kept poses hold of their marks: the marks, and the placements laid out. */
 export type Marked = { marks: WeakRef<BornMark>[]; count: number }
 
-/** Whether `k` follows `mark`: its first rank names `k`'s placements. */
-export const follows = (k: Marked, mark: BornMark) => k.marks.some((held) => held.deref() === mark)
+/** Whether `k` follows `mark`: its first rank names `k`'s placements. The marks let go leave. */
+export function follows(k: Marked, mark: BornMark) {
+  pruneMarks(k.marks)
+  return k.marks.some((held) => held.deref() === mark)
+}
+
+/** The marks let go — a pyramid dropped unsubmitted, a view gone — leave `marks`: it stays bounded
+ *  by the pyramids that live, placement made or not. */
+function pruneMarks(marks: WeakRef<BornMark>[]) {
+  let kept = 0
+  for (const held of marks) if (held.deref()) marks[kept++] = held
+  marks.length = kept
+}
 
 /** A pyramid is being encoded at the poses `k` holds now: the mark of the placements made from now
  *  on, which `markDrawn` applies once its frame is submitted. */
 export function markEncoded(k: Marked): BornMark {
+  pruneMarks(k.marks)
   const pending = { bornFirst: k.count }
   k.marks.push(new WeakRef(pending))
   return pending
