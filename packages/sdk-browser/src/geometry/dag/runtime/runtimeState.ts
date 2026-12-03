@@ -38,6 +38,9 @@ export type DagRuntimeState = {
   /** The lists' caps the session asked since the flags were laid out, and the shape they lay them
    *  out in, taken by the next growth (`../queueGrowth.ts`); none asked. */
   reshape?: { caps: CutListCaps; shape: FlagShape }
+  /** The caps a growth queued lays the flags out for, held till its tables are in place or
+   *  refused (`queueDagGrowth`): asked again meanwhile, they ask nothing (`holdListCaps`). */
+  reshaping?: { caps: CutListCaps; shape: FlagShape }
   /** The caps the device or the cut's share last refused the lists at: not asked again while the
    *  session asks them; none. */
   refusedCaps?: CutListCaps
