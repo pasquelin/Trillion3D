@@ -9,6 +9,8 @@ import type { LoadedModel } from './models/loadedModel.ts'
 import { namedPageFailure } from './pageFailure.ts'
 import type { ImageWait } from './readiness.ts'
 import type { HeadlessParts, WorldParts } from './worldParts.ts'
+import type { ReopenCause } from './reopen.ts'
+import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 
 /** What the families that read a world's engine reach it by, without the page holding it: its
  *  session, its last frame, and its wait for what it will draw (`world.awaitPages`). */
@@ -76,6 +78,94 @@ export function sessionOf(world: object) {
 export async function readySessionOf(world: object) {
   await worlds.get(world)?.awaitPages()
   return sessionOf(world)
+}
+
+/** The sessions a long operation draws a world through, as they come (`leasedSessions`). */
+export type HeldSessions = {
+  /** The session drawing the world now: none while the world opens another, or once disposed. */
+  now(): MeasuredWorld | null
+  /** The session an operation starts on: the one drawing, or the one opening once ready; a world
+   *  with none open nor opening — nothing to draw — refused by name, as `sessionOf` refuses it. */
+  first(): Promise<MeasuredWorld>
+  /** The session drawing the world once it has drawn what it will draw (`readySessionOf`). */
+  ready(): Promise<MeasuredWorld>
+  /** Why `session` closed (`ReopenCause`), and every session closed after it: none while it is
+   *  open, or for a world disposed. */
+  closedBy(session: object): readonly ReopenCause[]
+  /** Whether the world was disposed. */
+  readonly gone: boolean
+}
+
+/**
+ * THE ONE WAY A LONG OPERATION DRAWS THROUGH A WORLD — a camera path (`pose.runPath`), a capture:
+ * `run` is handed the world's sessions as they come (`HeldSessions`) under a lease on them
+ * (`pageLeave.ts`, `sessionLeases`), ended once `run` settles, whatever its outcome. Its page
+ * hidden, the world keeps its session while the lease is held, at most `HIDDEN_LEASE_MS`; it may
+ * still replace it under `run` — its device lost, an option it cannot take in place, its page
+ * hidden past that bound. So `run` reads the session drawing at each frame (`now`), never one it
+ * kept across a wait, and carries on with the next (`ready`), as `awaitViewPages` does; it ends by
+ * its own typed outcome once the world is `gone`, never with the "disposed" of a session the
+ * engine replaced.
+ */
+export async function leasedSessions<T>(
+  world: object,
+  run: (sessions: HeldSessions) => Promise<T>,
+): Promise<T> {
+  const held = worlds.get(world)
+  const parts = held?.parts
+  const end = parts?.leases.take()
+  try {
+    const now = () => (parts?.state.disposed ? null : (held?.session() ?? null))
+    return await run({
+      // A world disposed holds its last session, disposed with it: none is drawing.
+      now,
+      first: async () =>
+        now() ?? (parts?.runtime.holdsSession ? readySessionOf(world) : sessionOf(world)),
+      ready: () => readySessionOf(world),
+      closedBy: (session) => parts?.runtime.closedBy(session) ?? [],
+      get gone() {
+        return parts?.state.disposed ?? false
+      },
+    })
+  } finally {
+    end?.()
+  }
+}
+
+/** How many times a read is tried, each on a session the world opened after the one before. */
+const READ_TRIES = 3
+
+/** `read` of the session drawing `world` (`open`: once ready, `readySessionOf`, by default), under
+ *  a lease (`leasedSessions`): a session the world replaced for a cause while `read` ran — its
+ *  device lost, its page hidden past the lease's bound, an option (`closedBy`) — is read again from
+ *  the next one once ready, never refused with its "disposed", `READ_TRIES` times at most, then
+ *  refused with the last failure; a world disposed refuses it by name (`WORLD_DISPOSED`). Its own
+ *  failure, on the session still drawing, is said as it is. What a capture reads through
+ *  (`capture`, `world.diagnostic`). */
+export function readAcrossReopens<T>(
+  world: object,
+  read: (session: MeasuredWorld) => Promise<T>,
+  open: (world: object) => MeasuredWorld | Promise<MeasuredWorld> = readySessionOf,
+) {
+  return leasedSessions(world, async (sessions) => {
+    let failure: unknown
+    for (let tried = 0; tried < READ_TRIES; tried++) {
+      let session: MeasuredWorld | undefined
+      try {
+        if (sessions.gone) break
+        session = await (tried ? sessions.ready() : open(world))
+        return await read(session)
+      } catch (error) {
+        if (sessions.gone) break
+        const replaced = session && sessions.now() !== session && sessions.closedBy(session).length
+        if (!replaced) throw error
+        failure = error
+      }
+    }
+    if (sessions.gone)
+      throw new EngineError('WORLD_DISPOSED', 'The world was disposed before the operation ended')
+    throw failure
+  })
 }
 
 /** A pool of its own declared in a made world's particles, the measurement entry's way in
