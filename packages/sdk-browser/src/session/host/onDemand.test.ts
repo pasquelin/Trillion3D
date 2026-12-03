@@ -302,3 +302,25 @@ test(
     assert.ok(performance.now() - began < 3_000, 'judged by its origin’s answer')
   },
 )
+
+test('a chunk whose probes the page’s policy refuses is never waited on for good: its origin cannot be probed, so its failure is its own', async (t) => {
+  forgetPolicy()
+  const url = 'https://unprobed.example/dist/trillion3d-hairCode-X.js'
+  const { fire } = platform(t)
+  const { run, fetched } = server(t, ['network'])
+  fetched.mock.mockImplementation(async (asked: string, init: RequestInit = {}) => {
+    // `connect-src 'self'`: every probe of the CDN refused, its violation a task later.
+    if (init.cache === 'no-store') setTimeout(() => fire(violation(String(asked))), 0)
+    throw new TypeError('Failed to fetch')
+  })
+  let imports = 0
+  const code = onDemand(
+    'hair strands',
+    () => (imports++, Promise.reject(fetchFailed(url))),
+    () => {},
+  )
+  const loaded = outcome(code.load())
+  await run(30_000, () => loaded.done)
+  assert.match(String(loaded.error), /FAMILY_LOAD_FAILED: the hair strands family did not load/)
+  assert.equal(link.waits(), undefined, 'nothing left waiting')
+})

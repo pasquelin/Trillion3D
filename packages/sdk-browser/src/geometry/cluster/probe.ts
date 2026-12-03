@@ -5,6 +5,7 @@
  */
 import { signalWith } from '../../../../sdk-core/src/runtime/followSignal.ts'
 import { HTTP_ACTIVITY_TIMEOUT_MS, letGo } from './activityWatch.ts'
+import { probeRefused } from './policyRefusals.ts'
 
 /** The probes sent so far, under a prefix of this load's own: each probe's address is its own
  *  (`unique`), never one an earlier load's cache holds. */
@@ -44,7 +45,10 @@ async function answers(url: string, init: RequestInit, caller?: AbortSignal, as 
  * Redirects are followed: the Fetch standard fails a cross-origin `no-cors` request of another
  * redirect mode. On a page isolated cross-origin, an address with a query of its own — a signed
  * one, which an extra query breaks into a 403 that sends no CORS, its `no-cors` HEAD refused by
- * COEP — failing both is asked once more as it is, in `cors`.
+ * COEP — failing both is asked once more as it is, in `cors`. An address whose probe the page's
+ * policy refused before (`connect-src`, `probeRefused`) counts as answered: no probe can tell its
+ * network, and one taken for silent would keep what waits on it waiting for good — a read is
+ * judged by its own failures, a gate opens.
  */
 export async function probe(url: string, caller?: AbortSignal) {
   const first = { method: 'GET', headers: { Range: 'bytes=0-0' }, mode: 'cors' } as const
@@ -52,5 +56,5 @@ export async function probe(url: string, caller?: AbortSignal) {
   if (await answers(url, { method: 'HEAD', mode: 'no-cors' }, caller)) return true
   const signed =
     globalThis.crossOriginIsolated === true && URL.canParse(url) && !!new URL(url).search
-  return signed && answers(url, first, caller, true)
+  return (signed && (await answers(url, first, caller, true))) || probeRefused(url)
 }

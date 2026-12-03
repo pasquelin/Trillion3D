@@ -132,6 +132,23 @@ const ofCode = (violation: Violation) => /^script-src(?:-elem)?$/.test(applied(v
  *  address a read names — kept, it would only grow the refusals. */
 const probed = (blocked: string) => /[?&]t3d-probe=/.test(blocked)
 
+/** The addresses whose probe the page's policy refused, without the probe's own query nor fragment
+ *  (`probeAddress`): one per address probed, never a read's refusal. */
+const probesRefused = new Set<string>()
+
+/** `url` as its probes are kept (`probesRefused`): without the probe's query nor its fragment. */
+function probeAddress(url: string) {
+  const address = new URL(url)
+  address.searchParams.delete('t3d-probe')
+  address.hash = ''
+  return address.href
+}
+
+/** Whether the page's policy refused a probe of `url` (`connect-src`): its origin cannot be probed
+ *  there, whatever the network does — a probe that would wait for it waits for good. */
+export const probeRefused = (url: string) =>
+  probesRefused.size > 0 && URL.canParse(url) && probesRefused.has(probeAddress(url))
+
 /** A violation heard: an enforced one of a read, or of a WebAssembly compile, taken
  *  (`notePolicyRefusal`); one of an address's code kept for the imports (`scriptRefusals`), never
  *  a read's; any other — another directive, a probe's address, one only reported — refuses
@@ -149,8 +166,9 @@ function heard(event: Event) {
     scriptRefusals.set(refusal.blocked, refusal)
     return scriptWaiters.forEach((wake) => wake(refusal))
   }
-  if (ofWasm(violation) || (ofRequest(violation) && !probed(blockedURI)))
-    notePolicyRefusal(refusalOf(violation))
+  if (ofRequest(violation) && probed(blockedURI)) {
+    if (URL.canParse(blockedURI)) probesRefused.add(probeAddress(blockedURI))
+  } else if (ofWasm(violation) || ofRequest(violation)) notePolicyRefusal(refusalOf(violation))
 }
 
 /** A refusal of the page's policy, heard here or in a worker this thread started (`workerLink.ts`):
@@ -275,5 +293,6 @@ export async function compiledUnderPolicy<T>(what: string, url: string, compile:
 export function forgetPolicy() {
   refusals.clear()
   scriptRefusals.clear()
+  probesRefused.clear()
   codeRefusal = undefined
 }
