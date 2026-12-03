@@ -159,6 +159,8 @@ function queueDagGrowth(resources: DagResources, state: DagRuntimeState) {
   const settle = () => {
     state.growing = undefined
     state.reshaping = undefined
+    // What it made is the cut's own now, or freed.
+    resources.beside.bytes = 0
     recutMain(resources.owner, state)
     if (reshape || visible > resources.visibleCap)
       resources.owner.cuts.forEach((_, v) => recutView(resources.owner, v + 1))
@@ -171,8 +173,6 @@ function queueDagGrowth(resources: DagResources, state: DagRuntimeState) {
       // `dispose` came meanwhile: nothing made outlives the growth.
       if (!made.length || state.disposed) return
       state.grown = {
-        // Held on the device beside the cut's tables till they are put in place or freed.
-        bytes: made.reduce((sum, growth) => sum + growth.bytes, 0),
         commit() {
           for (const growth of made) growth.commit()
           if (reshape && flagsMade) reshapeLists(resources, state, reshape, true)
