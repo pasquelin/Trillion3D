@@ -64,7 +64,7 @@ import { disposeHzbOcclusion } from '../../visibility/hzbOcclusion/hzbOcclusion.
 import { restFrameRecords } from '../frameRecord.ts'
 import { dropCaptureRing } from '../../gpu/core/heldReadback.ts'
 import type { ImageDelay } from '../loop/imageDelay.ts'
-import { takeOwedShown } from '../loop/slotShown.ts'
+import { owedShownOf } from '../loop/slotShown.ts'
 import { FRAME_VERDICTS } from '../../diagnostic/why/names.ts'
 import type { ScaleControl } from '../scale/scaleControl.ts'
 import { marksHeldIn } from '../../../../sdk-core/src/modules/marks/ring/engine.ts'
@@ -165,12 +165,14 @@ function writeImageMetrics(rt: WebgpuPagesRuntime, out: PublishedMetrics) {
   writeHeldMetrics(rt, out)
 }
 
-/** The image drawn for its slot put on the canvas since the last frame published, and the verdict
- *  it went on with (`takeOwedShown`): told by this frame's metrics, then by none after. */
+/** The images drawn for their slot put on the canvas since the frame before told them, as this
+ *  frame tells them (`owedShownOf`): the newest, the verdict they tell, how many. Read only: every
+ *  reader of the frame's metrics reads the same. */
 function writeOwedShown(run: WebgpuPagesRuntime['run'], out: PublishedMetrics) {
-  const shown = takeOwedShown(run)
+  const shown = owedShownOf(run)
   out.owedShown = shown?.image ?? null
   out.owedShownVerdict = shown ? FRAME_VERDICTS[shown.verdict] : null
+  out.owedShownCount = shown?.count ?? null
 }
 
 /** The display's cadence from the clock the render-scale budget reads, and the frame pace's: the

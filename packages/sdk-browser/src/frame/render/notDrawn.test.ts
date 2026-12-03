@@ -71,7 +71,14 @@ async function assertNotDrawn(
   assert.ok(seen.image.because, 'the record keeps the reason it was asked by')
   assert.equal(seen.posesKept, false, 'the poses the last drawn frame drew are kept')
   assert.deepEqual(seen.after, seen.clocks, 'no temporal clock nor history advanced')
-  assert.deepEqual(seen.numberedAfter, seen.numbered, 'no image number: it is the next drawn one’s')
+  assert.equal(
+    seen.numberedAfter.images,
+    seen.numbered.images,
+    'no image number: the next drawn one’s',
+  )
+  // The frame's own number moves on: every pass's memo of a frame keyed on it (the temporal
+  // measure, the primed pyramid) is made anew by the retry.
+  assert.equal(seen.numberedAfter.frame, seen.numbered.frame + 1, 'the frame’s number moves on')
   assert.equal(rt.run.frameHeld, false, 'not a still frame')
   assert.ok(unsettledMask(rt) & NOT_DRAWN_BIT, 'unsettled: the next frame draws it')
   assert.equal(await pendingWebgpuFrame(rt), true, 'the loop asks the next frame')
