@@ -61,6 +61,8 @@ export type Kept = {
   follows: ReturnType<typeof createPoseFollows>
   drawing: boolean
   drawn: boolean
+  /** Held weakly by its marks (`./bornMarks.ts`), made once. */
+  self?: WeakRef<Kept>
   /** The marks of the pyramids drawn — a view's, a shadow map set's —, each the first rank of the
    *  placements made since its pyramid was drawn, which it never saw (`./bornMarks.ts`). */
   marks: Marked['marks']
@@ -93,7 +95,7 @@ function adoptKept(k: Kept, older: Kept, ranks?: Renumbering) {
   k.drawing = older.drawing
   k.drawn = older.drawn
   // Each pyramid's newborns the older one held, at their new ranks, and those it adds behind them.
-  k.marks = adoptMarks(older.marks, before, ranks)
+  k.marks = adoptMarks(k, older.marks, before, ranks)
 }
 
 /** The poses `from` holds of the placements `older` holds — never the room its tables keep: past

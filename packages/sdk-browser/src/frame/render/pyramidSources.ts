@@ -30,9 +30,11 @@ export type PyramidSource = {
    *  submitted stands for nothing — the texture holds an older image's pyramid. */
   drawn: boolean
   /** The placements made since its image was encoded (`notePyramidBuilt`), applied once it is
-   *  submitted (`notePyramidDrawn`): which it never saw. `pending`, taken at the encode. */
+   *  submitted (`notePyramidDrawn`): which it never saw. `pending`, its own, taken at the encode
+   *  (`taken`) and applied at the submit. */
   readonly born: BornMark
-  pending?: BornMark
+  readonly pending: BornMark
+  taken: boolean
 }
 
 /** Each view's last built pyramid's source (`viewState`): its levels retired as it is let go,

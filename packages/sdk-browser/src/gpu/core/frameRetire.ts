@@ -325,7 +325,7 @@ function settle(encoder: GPUCommandEncoder) {
   return releases && firstError(releases)
 }
 
-/** After the `queue.submit` of `encoder`: its commits run, in the order they were asked, each though another threw; the encoder settles whatever they did; the first error of the commits, else of the settle, is thrown once both ran. */
+/** After the `queue.submit` of `encoder`: its commits run, each though another threw — first those given no encoder (`commitOnSubmit`) in the order they were asked, then those given it (`commitEncoderOnSubmit`) in theirs —; the encoder settles whatever they did; the first error of the commits, else of the settle, is thrown once both ran. */
 export function commitSubmitted(encoder: GPUCommandEncoder) {
   submittedEncoders.add(encoder)
   const commits = afterSubmit.get(encoder),

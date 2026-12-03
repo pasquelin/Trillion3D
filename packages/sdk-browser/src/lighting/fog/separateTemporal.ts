@@ -1,5 +1,5 @@
 import { programSwapped, type LandingGate } from '../deferred/compileLedger.ts'
-import { stampOnSubmit } from '../../gpu/core/stampOnSubmit.ts'
+import { resetStamps, stampFor } from '../../gpu/core/stampOnSubmit.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { copyMatrix4 } from '../../../../math/src/matrix/matrix4.ts'
@@ -166,6 +166,8 @@ function fogTemporalHistory(device: GPUDevice, buffer: GPUBuffer, sampler: GPUSa
     if (state.held) for (const texture of state.held.textures) retire(device, texture)
     state.held = undefined
     state.writtenUnder = 0
+    // The images in flight wrote the textures let go: none of their turns is the new history's.
+    resetStamps(state)
     groups.clear()
   }
   /** The history of `format` and `width × height`, made again where it is not that one; whether
@@ -196,14 +198,18 @@ function fogTemporalHistory(device: GPUDevice, buffer: GPUBuffer, sampler: GPUSa
       return groups.of(turn, layout, [colour, depth, vectors, views[turn], views[1 - turn], level])
     },
     /** The next image's turn, after one drawn in `drawn` under the pre-exposure `preExposure`, once
-     *  `encoder`, which drew it, is submitted (`stampOnSubmit`): a dropped image leaves it. */
+     *  `encoder`, which drew it, is submitted (`stampFor`): a dropped image leaves it. */
     advance(
       encoder: GPUCommandEncoder,
       { width, height }: { readonly width: number; readonly height: number },
       preExposure: number,
     ) {
-      const values = { turn: 1 - state.turn, drawnBefore: [width, height] as const }
-      stampOnSubmit(encoder, state, { ...values, writtenUnder: preExposure })
+      const next = stampFor(encoder, state)
+      next.turn = 1 - state.turn
+      const before = (next.drawnBefore ??= [0, 0]) as [number, number]
+      before[0] = width
+      before[1] = height
+      next.writtenUnder = preExposure
     },
   }
 }
@@ -282,7 +288,10 @@ export function createFogTemporalGpu(device: GPUDevice, failed: (error: unknown)
     ) {
       const format = formatOf(input.packed)
       const stage = stageOf(format)
-      const fresh = history.historyFor(format, allocated.width, allocated.height)
+      // Fresh where made now, and where no image submitted wrote it since it was made (`writtenUnder`
+      // stamped at the submit): a retry after an image dropped finds no history in it.
+      const made = history.historyFor(format, allocated.width, allocated.height)
+      const fresh = made || state.writtenUnder === 0
       writeTemporalUniform(block, input, allocated, drawn, fresh, state)
       const vectors = input.vectors ?? noVectorsView
       const group = history.groupOf(stage.layout, colour, input.depth, vectors, level)

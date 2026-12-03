@@ -107,10 +107,17 @@ const analysisRestarts = (state: TaaFrameState, work: AnalysisWork) =>
 
 /** Keeps the analysis `work` this image runs, the history started again where `restart`
  *  (`analysisRestarts`). */
-function keepAnalysis(state: TaaFrameState, work: AnalysisWork, restart: boolean) {
+function keepAnalysis(
+  encoder: GPUCommandEncoder,
+  state: TaaFrameState,
+  work: AnalysisWork,
+  restart: boolean,
+) {
   if (restart) dropTaaHistory(state)
-  state.flickerRan = work.flicker
-  state.thinRan = work.thin
+  // Ran once `encoder` is submitted (`stampFor`): an image dropped ran nothing its retry counts on.
+  const next = stampFor(encoder, state)
+  next.flickerRan = work.flicker
+  next.thinRan = work.thin
 }
 
 /**
@@ -497,7 +504,7 @@ export function encodeTaaPass(
   // The analysis, the update and the resolve run whole or not at all: a pass missing a program leaves
   // the histories, the flags and the counts as the last image left them, swapped in (`listSwapped`).
   if (!temporal.ready(run.gate, inputs, slices, work, half, execution, viewed)) return undefined
-  keepAnalysis(state, work, restart)
+  keepAnalysis(encoder, state, work, restart)
   state.slices = slices
   // Weighed on the pre-exposed colour as the image holds it (`1 / (luma + 4)`), never the exposure composed later.
   const terms = { shape, slices, knobs, work, viewCode, pre, moved }

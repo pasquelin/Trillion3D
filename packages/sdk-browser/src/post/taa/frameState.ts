@@ -68,8 +68,11 @@ export interface TaaFrameState {
   /** Images drawn in a row, the history kept, under a camera that stood since the image before —
    *  its view-projection the same to the bit (`standCamera`) —, whatever else moves: how long a
    *  still pixel's history has had to forget the view before, which its reach grows by
-   *  (`stillReachOf`). A camera that moves, or a history dropped (`dropTaaHistory`), restarts it. */
+   *  (`stillReachOf`). A camera that moves, or a history dropped (`dropTaaHistory`), restarts it.
+   *  `stoodKept`, the count the last image submitted left (`standCamera`): what the image under way,
+   *  and its retry where it is dropped, counts on from. */
   stood: number
+  stoodKept: number
   /** Resources revision of the last accumulated image: another one restarts `accumulated`. */
   resourcesSeen: number
   /** Whether the last accumulated image ran the flicker measure: one that runs it after an image
@@ -117,6 +120,7 @@ export function createTaaFrameState(): TaaFrameState {
     accumulated: 0,
     followedMotion: false,
     stood: 0,
+    stoodKept: 0,
     resourcesSeen: -1,
     flickerRan: false,
     thinRan: false,

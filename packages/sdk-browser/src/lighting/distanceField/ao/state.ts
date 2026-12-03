@@ -1,4 +1,5 @@
 import { NEVER_SEEN } from '../../../frame/backend/state/previousCamera.ts'
+import { resetStamps } from '../../../gpu/core/stampOnSubmit.ts'
 import {
   NO_SKY_LIGHT_OCCLUSION,
   type SkyLightOcclusionUse,
@@ -52,6 +53,9 @@ export const createSkyOcclusionState = (gate: LandingGate): SkyOcclusionState =>
 
 /** Gives the view back; the next image starts without a history. */
 export function releaseSkyOcclusion(state: SkyOcclusionState) {
+  // The images in flight wrote a history let go: none of their stamps is applied.
+  resetStamps(state)
+  if (state.dfao.view) resetStamps(state.dfao.view)
   state.dfao.view?.dispose()
   state.dfao.view = undefined
   state.seen = NEVER_SEEN

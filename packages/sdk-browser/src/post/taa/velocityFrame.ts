@@ -281,7 +281,7 @@ export function encodeVelocity(
   velocity.layerMovers = velocity.movers && (scan || layerMovers(rt))
   velocity.still = imageStill(rt, state, cam, scan, moved)
   // The images the camera stood, whatever else moves: what a still pixel's history reach grows by.
-  standCamera(state, cam)
+  standCamera(state, cam, encoder)
   velocity.measured = encoded
   if (!gpu.temporal?.frame.active) keepImage(rt, encoder, state, gpu.targetSize)
 }
