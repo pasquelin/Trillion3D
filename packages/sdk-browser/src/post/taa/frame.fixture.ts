@@ -94,7 +94,14 @@ function fakeEngine(
       // The classes the last image drew: none, so no offset reads a clock (`imageStill`).
       drawnClasses: createPresentClasses(),
     },
-    run: { diagnostic: 'beauty', gpuDrawCalls: 0, frame: 0, gate, gpuSelection: fakeSelection() },
+    run: {
+      diagnostic: 'beauty',
+      gpuDrawCalls: 0,
+      frame: 0,
+      images: 0,
+      gate,
+      gpuSelection: fakeSelection(),
+    },
     // No transparent item: none moves by itself (`layerMovers`).
     blendState: { posesMovedAt: -1, unposed: false },
     capture: { capturing: false },
@@ -158,7 +165,7 @@ export function runtime(options?: Parameters<typeof fakeDevice>[0]) {
     // The image's number advances and its camera is begun, as the frame begins them
     // (`encodeSurfaceLighting`); its word on the tessellation written as an entry whose programs
     // landed writes it (`followTessellationReady`).
-    rt.run.frame++
+    rt.run.images = ++rt.run.frame
     noteTessellating(rt, tessellationDrawable(rt))
     beginTaaFrame(rt, cam)
     beginCamera(rt, cam)

@@ -119,21 +119,21 @@ test('view probes follow a change by blending: a view changed (a tile landed) is
   })) as unknown as Read
   rt.gpu.viewProbes = { indirect: {}, frame: 500 } as unknown as View
   assert.equal(unsettledMask(rt), 0, 'a view that never changed, its history whole')
-  rt.run.frame = 261
+  rt.run.frame = rt.run.images = 261
   rt.run.gate.hold.noise.changedAt = 261
-  rt.run.frame = 265
+  rt.run.frame = rt.run.images = 265
   assert.deepEqual(
     unsettledReasons(unsettledMask(rt)),
     ['viewProbes'],
     'four images after the change',
   )
-  rt.run.frame = 261 + imagesToForget(10) - 1
+  rt.run.frame = rt.run.images = 261 + imagesToForget(10) - 1
   assert.deepEqual(
     unsettledReasons(unsettledMask(rt)),
     ['viewProbes'],
     'the last image before the old light is under a display step',
   )
-  rt.run.frame = 261 + imagesToForget(10)
+  rt.run.frame = rt.run.images = 261 + imagesToForget(10)
   assert.equal(unsettledMask(rt), 0, 'the history has taken the change in')
 })
 

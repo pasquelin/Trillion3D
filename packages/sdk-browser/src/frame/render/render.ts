@@ -107,8 +107,8 @@ function renderImage(rt: WebgpuPagesRuntime, camera: ViewCamera, aspect: number 
   } finally {
     // An image asked that no exit said drawn or not was not submitted, or threw: never said drawn.
     if (!held) imageNotDrawn(rt, ended ? NOT_DRAWN.unsubmitted : NOT_DRAWN.encodeFailed)
-    // An image asked and not drawn is no image: its world's number is the next one drawn's; the
-    // frame's own moves on, every pass's memo of the frame keyed on it (`advanceImageNumber`).
+    // An image asked and not drawn is no image: the images counted are the next one drawn's; its
+    // frame moves on, every pass's memo of one frame keyed on it (`advanceImageNumber`).
     advanceImageNumber(run, held, main ? rt.timing.clock : null, run.frameVerdict !== 'notDrawn')
     // The images drawn for their slot put on since the last frame told are this frame's to tell.
     if (main) tellOwedShown(run)
