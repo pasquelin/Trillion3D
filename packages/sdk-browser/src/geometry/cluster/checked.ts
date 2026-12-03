@@ -2,7 +2,9 @@
  * The engine's one HTTP loader (`checked`) and its one read policy: what may pass is asked again,
  * the request and its body alike, after a full-jitter wait (`readBackoff.ts`), every request
  * behind its origin's connectivity gate (`connectivity.ts`); what would fail again is refused at
- * once; one refusal code, `RESOURCE_HTTP_ERROR`, naming the address, abort through the caller's signal. A
+ * once; two refusal codes, naming the address — `RESOURCE_HTTP_ERROR` for the server and the
+ * network, `RESOURCE_BLOCKED_BY_POLICY` for the page's own security policy (`policyRefusals.ts`)
+ * —, abort through the caller's signal. A
  * folder held in memory (`../streaming/heldFolders.ts`) is read through it, as a server's, with no
  * request. It imports nothing that touches the page, so a worker loads it alone.
  */
