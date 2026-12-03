@@ -3,7 +3,8 @@
 // screen error lets a level shave it, and the reference covers a pixel as the GPU does.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { LEAST_PIXELS, judgeImages, thicknessNeeded, thicknessOf } from './judge.ts'
+import { LEAST_PIXELS, footprintReach, judgeImages, pixelsNear } from './judge.ts'
+import { thicknessNeeded, thicknessOf } from './judge.ts'
 import { ownsEdge, referenceIds, type RefView } from './reference.ts'
 import type { SceneBox, Vec3 } from './scene.ts'
 
@@ -20,13 +21,21 @@ test('an object is as thick as the largest square of pixels it covers whole', ()
   assert.equal(thicknessOf(image('111', '111', '111'), 3, 1), 3)
 })
 
-test('at a screen error of one pixel an object must cover four pixel centres across for its absence to count', () => {
-  // Shaved a pixel on each side it still spans one, which holds a centre wherever it lies.
-  assert.equal(thicknessNeeded(1), 4)
-  assert.equal(thicknessNeeded(0), 2, 'the source detail: a span a pixel across is owed')
-  assert.equal(thicknessNeeded(2), 6)
-  assert.equal(thicknessNeeded(0.5), 3)
+test('an object of a merged cell must cover 2·e + 2 centres across for its absence to count, a plain one 2', () => {
+  // Shaved a pixel on each side by a coarser level it still spans one, which holds a centre
+  // wherever it lies; a plain box has no coarser level.
+  assert.equal(thicknessNeeded(1, true), 4)
+  assert.equal(thicknessNeeded(0, true), 2, 'the source detail: a span a pixel across is owed')
+  assert.equal(thicknessNeeded(2, true), 6)
+  assert.equal(thicknessNeeded(0.5, true), 3)
+  assert.equal(thicknessNeeded(1, false), 2)
+  assert.equal(footprintReach(1, true), 1)
+  assert.equal(footprintReach(1, false), 0, 'a plain box is drawn where the reference draws it')
 })
+
+/** Every object of `ids` in a merged cell, or none. */
+const all = new Set([1, 2, 3, 4]),
+  none = new Set<number>()
 
 test('an object absent from the engine is missing when thick enough, thin when not', () => {
   const width = 20
@@ -37,24 +46,48 @@ test('an object absent from the engine is missing when thick enough, thin when n
   reference.fill(2, 5 * width, 6 * width)
   for (let y = 7; y < 10; y++) reference.fill(3, y * width + 10, y * width + 13)
   const drawn = new Uint16Array(reference.length)
-  const judged = judgeImages(reference, drawn, width, 1)
+  const judged = judgeImages(reference, drawn, width, 1, all)
   assert.deepEqual(judged.missing, [{ id: 1, pixels: 20, thickness: 4 }])
   assert.deepEqual(judged.thin, [{ id: 2, pixels: LEAST_PIXELS + 4, thickness: 1 }])
-  // Drawn on a single pixel, it is there: the law asks for no exact shape.
+  // Drawn on a single pixel of its footprint, it is there: the law asks for no exact shape.
   drawn[0] = 1
-  assert.deepEqual(judgeImages(reference, drawn, width, 1).missing, [])
-  // A block three centres thick is thin at the default error, owed at the source detail; the one-row
-  // sliver is thin at both.
+  assert.deepEqual(judgeImages(reference, drawn, width, 1, all).missing, [])
+  // A block three centres thick: thin in a merged cell at the default error, owed outside one and
+  // at the source detail; the one-row sliver is thin everywhere.
   const three = new Uint16Array(width * 3).fill(4)
-  const none = new Uint16Array(three.length)
-  assert.deepEqual(judgeImages(three, none, width, 1).thin, [{ id: 4, pixels: 60, thickness: 3 }])
-  assert.deepEqual(judgeImages(three, none, width, 0).missing, [
+  const empty = new Uint16Array(three.length)
+  assert.deepEqual(judgeImages(three, empty, width, 1, all).thin, [
     { id: 4, pixels: 60, thickness: 3 },
   ])
+  for (const [error, merged] of [
+    [1, none],
+    [0, all],
+  ] as const)
+    assert.deepEqual(judgeImages(three, empty, width, error, merged).missing, [
+      { id: 4, pixels: 60, thickness: 3 },
+    ])
   assert.deepEqual(
-    judgeImages(reference, new Uint16Array(reference.length), width, 0).thin.map(({ id }) => id),
+    judgeImages(reference, new Uint16Array(reference.length), width, 1, none).thin.map(
+      ({ id }) => id,
+    ),
     [2],
   )
+})
+
+test('a pixel of an object’s colour outside its footprint never makes it present', () => {
+  // Object 1 lost; a blend between two neighbours far from it lands on its colour.
+  const reference = image('1111....', '1111....', '1111....', '1111....', '........', '........')
+  const drawn = image('........', '........', '........', '........', '........', '......1.')
+  for (const merged of [all, none])
+    assert.deepEqual(judgeImages(reference, drawn, 8, 1, merged).missing, [
+      { id: 1, pixels: 16, thickness: 4 },
+    ])
+  // One pixel past its edge counts for an object of a merged cell — a coarser level may move it
+  // that far —, never for a plain one.
+  const beside = image('........', '........', '........', '........', '1.......', '........')
+  assert.deepEqual(judgeImages(reference, beside, 8, 1, all).missing, [])
+  assert.equal(judgeImages(reference, beside, 8, 1, none).missing.length, 1)
+  assert.deepEqual([...pixelsNear(reference, beside, 8, () => 1)], [[1, 1]])
 })
 
 test('a pixel centre on an edge is the triangle’s whose edge is a top or a left one', () => {
