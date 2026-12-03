@@ -1,4 +1,5 @@
 import { gzipSync } from 'node:zlib'
+import { alignUp } from '../../packages/math/src/scalar/integers.ts'
 
 /** One tar header block: `name` (ustar, a long one split into its prefix), `size` in octal,
  *  `type` its flag, the checksum the format asks. */
@@ -26,7 +27,7 @@ export function archive(files: Record<string, number>) {
   const pax = Buffer.from('30 comment=a pax record here\n')
   blocks.push(header('PaxHeader/x', pax.length, 'x'), pax, Buffer.alloc(512 - pax.length))
   for (const [path, size] of Object.entries(files)) {
-    blocks.push(header(`package/${path}`, size, '0'), Buffer.alloc(Math.ceil(size / 512) * 512))
+    blocks.push(header(`package/${path}`, size, '0'), Buffer.alloc(alignUp(size, 512)))
   }
   blocks.push(Buffer.alloc(1024))
   return gzipSync(Buffer.concat(blocks))

@@ -4,6 +4,7 @@
  * `PACKAGE_SIZE_LIMIT`, well under it, and names its largest folders.
  */
 import { gunzipSync } from 'node:zlib'
+import { alignUp } from '../../packages/math/src/scalar/integers.ts'
 
 /** The most a released archive may unpack to, in bytes: 20 MB under jsDelivr's 150 MB. */
 export const PACKAGE_SIZE_LIMIT = 130_000_000
@@ -37,7 +38,7 @@ export function packageSize(archive: Buffer) {
     const size = entrySize(block)
     const type = String.fromCharCode(block[156]!)
     const data = tar.subarray(at + BLOCK, at + BLOCK + size)
-    at += BLOCK + Math.ceil(size / BLOCK) * BLOCK
+    at += BLOCK + alignUp(size, BLOCK)
     if (type === 'x') {
       paxPath = /(?:^|\n)\d+ path=([^\n]*)\n/.exec(data.toString('utf8'))?.[1] ?? null
       continue
