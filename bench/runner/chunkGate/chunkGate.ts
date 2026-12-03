@@ -7,36 +7,55 @@
 // failed.
 //
 //   pnpm run build                               # the bundle under dist/, needed first
-//   node bench/runner/chunkGate/chunkGate.ts
+//   node bench/runner/chunkGate/chunkGate.ts [--only <letters>] [--repeat <n>] [--logs <dir>]
 //
-// Chromium is the system Chrome of the bench (`launchChrome`); Firefox and WebKit run too where
+// `--only d` (or `--only a,d`) runs those cases alone, `--repeat 5` the whole run five times;
+// `--logs` is where each case's browser standard error and Chrome's crash dumps (`crash/`) go, a
+// folder of the system's temporary one by default.
+//
+// Chromium is the system Chrome of the bench (`launchChromeServer`), logging on its standard error
+// (`--enable-logging=stderr --v=1`) and writing crash dumps; Firefox and WebKit run too where
 // Playwright's own builds are installed (`npx playwright install firefox webkit`), else are skipped
 // with the reason printed. The browser runs under the machine's bench lock.
-import { existsSync } from 'node:fs'
-import { firefox, webkit, type BrowserType, type LaunchOptions } from 'playwright'
+import { existsSync, mkdirSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { parseArgs } from 'node:util'
+import { chromium, firefox, webkit } from 'playwright'
 import { tableLines } from '../../core/table.ts'
 import { takeBenchLock } from '../../dawn/runs/lock.ts'
-import { assertBrowserEntryPoint, launchChrome } from '../harness/chrome.ts'
-import { cases, type Row } from './cases.ts'
+import { assertBrowserEntryPoint, launchChromeServer } from '../harness/chrome.ts'
+import type { Row } from './cases.ts'
+import { runCases, type Launcher, type Logs } from './runner.ts'
 import { BASE, familyChunk, gateServer } from './server.ts'
 
-/** The browsers past the system Chrome: Playwright's own, where installed. */
-const OTHERS: [string, BrowserType][] = [
-  ['firefox', firefox],
-  ['webkit', webkit],
-]
+const { values: options } = parseArgs({
+  options: { only: { type: 'string' }, repeat: { type: 'string' }, logs: { type: 'string' } },
+})
+const only = options.only?.split(/[\s,]+/).filter(Boolean)
+const repeat = Math.max(1, Number(options.repeat ?? 1) || 1)
+const dir = resolve(options.logs ?? join(tmpdir(), 'trillion3d-chunk-gate'))
+const logs: Logs = { dir, crashes: join(dir, 'crash') }
+mkdirSync(logs.crashes, { recursive: true })
 
-/** Every launch headless, what the browser writes on its standard error printed as it comes —
- *  a crash's own words —, Playwright's own launch lines left out. */
-const LAUNCH: LaunchOptions = {
-  headless: true,
-  logger: {
-    isEnabled: (name) => name === 'browser',
-    log: (_name, _severity, message) => {
-      if (/\[err\]/.test(String(message))) console.log(`  [browser] ${String(message)}`)
-    },
-  },
+/** The system Chrome, its logging on its standard error and its crash dumps under `logs.crashes`
+ *  — Playwright turns them off by default (`--disable-breakpad`). */
+const CHROME: Launcher = {
+  label: 'chrome',
+  type: chromium,
+  start: () =>
+    launchChromeServer({
+      headless: true,
+      args: ['--enable-logging=stderr', '--v=1', `--crash-dumps-dir=${logs.crashes}`],
+      ignoreDefaultArgs: ['--disable-breakpad'],
+    }),
 }
+/** The browsers past the system Chrome: Playwright's own, where installed. */
+const OTHERS: Launcher[] = [firefox, webkit].map((type) => ({
+  label: type.name(),
+  type,
+  start: () => type.launchServer({ headless: true }),
+}))
 
 const HEAD = ['Case', 'Browser', 'Expected', 'Observed', 'Page ms', 'Result']
 const cells = (row: Row) => [
@@ -68,15 +87,20 @@ const told = (row: Row) => {
   rows.push(row)
   console.log(tableLines(HEAD, [cells(row)])[2])
 }
+const launchers = [CHROME]
+for (const launcher of OTHERS) {
+  const path = launcher.type.executablePath()
+  if (existsSync(path)) launchers.push(launcher)
+  else skipped.push(`${launcher.label}: Playwright's build is not installed (${path} absent)`)
+}
 try {
-  console.log(`chunk ${chunkName}, served at ${server.origin}${BASE}`)
+  console.log(`chunk ${chunkName}, served at ${server.origin}${BASE}; logs under ${logs.dir}`)
   console.log(tableLines(HEAD, []).join('\n'))
-  await cases('chrome', () => launchChrome(LAUNCH), shared, told)
-  for (const [name, type] of OTHERS) {
-    const path = type.executablePath()
-    if (existsSync(path)) await cases(name, () => type.launch(LAUNCH), shared, told)
-    else skipped.push(`${name}: Playwright's build is not installed (${path} absent)`)
-  }
+  for (let round = 1; round <= repeat; round++)
+    for (const launcher of launchers) {
+      const label = repeat > 1 ? `${launcher.label} #${round}` : launcher.label
+      await runCases({ ...launcher, label }, shared, told, only, logs)
+    }
 } finally {
   await server.close()
   release()
