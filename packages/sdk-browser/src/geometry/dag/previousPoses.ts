@@ -68,11 +68,11 @@ export type Kept = {
  * other as its growth (`../../frame/prepare/cut.ts`, `adoptCut`), which keeps each placement at its
  * rank and appends the new ones after them; run by run where it was packed over the placements a
  * compaction keeps (`ranks`, `../../placement/ranks/rankMap.ts`), each at its new rank: its kept
- * poses; its worlds into `k`'s, the last drawn frame's
- * poses until the frame sends one, where the new worlds hold the placements a parent composes as
- * they stood when they were packed — frames before, on a device slow to make them — till their
- * first roots pass, after the keep, which copies from them and the follows read
- * (`../../placement/compose/gpuComposeEncode.ts`); the follows it was told and has not copied yet;
+ * poses — the worlds they were kept from were copied first (`adoptWorlds`), the last drawn
+ * frame's poses until the frame sends one, where the new worlds would hold the placements a parent
+ * composes as they stood when they were packed, frames before, till their first roots pass, after
+ * the keep, which copies from them and the follows read
+ * (`../../placement/compose/gpuComposeEncode.ts`) —; the follows it was told and has not copied yet;
  * and whether a view was drawn since its last copy — a frame held since leaves its kept poses,
  * those follows copied in, as they are. Every pose is copied again at the next keep after a drawn
  * frame, whichever moved since. The placements it adds were drawn at no pose: each takes its own
@@ -80,15 +80,8 @@ export type Kept = {
  * packed at.
  */
 function adoptKept(k: Kept, older: Kept, ranks?: Renumbering) {
-  // The placements the older cut holds, not the room its tables keep: past them it holds no world.
-  const before = older.held(),
-    n = Math.min(before, k.count)
-  if (n > 0)
-    submitCopies(k.device, (encoder) => {
-      if (ranks) return copyKept(encoder, k, older, before, ranks)
-      copyPoses(encoder, older.worlds, k.worlds, 0, n)
-      copyPoses(encoder, older.table, k.table, 0, n)
-    })
+  const before = older.held()
+  copyHeld(k, older, ranks, older.table, k.table)
   // The follows name the placements by rank: a compaction's new ranks hold none of them.
   if (!ranks) k.follows.adopt(older.follows.held(), before)
   k.follows.arrive(ranks ? keptBefore(ranks, before) : before, k.held())
@@ -97,24 +90,35 @@ function adoptKept(k: Kept, older: Kept, ranks?: Renumbering) {
   k.drawn = older.drawn
 }
 
-/** `older`'s worlds and kept poses of the placements a compaction keeps (`ranks`) copied into
- *  `k`'s run by run, each at its new rank: no velocity jumps for them. */
-function copyKept(
-  encoder: GPUCommandEncoder,
+/** The poses `from` holds of the placements `older` holds — never the room its tables keep: past
+ *  them it holds none — copied into `to`, at once: by rank, or run by run where a compaction kept
+ *  them (`ranks`), each at its new rank, within `k`'s placements. How many of `k`'s first
+ *  placements took one. */
+function copyHeld(
   k: Kept,
   older: Kept,
-  before: number,
-  ranks: Renumbering,
+  ranks: Renumbering | undefined,
+  from: RecordTexture,
+  to: RecordTexture,
 ) {
-  const { runs, runCount } = runsWithin(ranks, before)
-  for (let r = 0; r < runCount; r++) {
-    const from = runs[r * 3],
-      to = runs[r * 3 + 1],
-      length = Math.min(runs[r * 3 + 2], k.count - to)
-    if (!(length > 0)) continue
-    copyPoses(encoder, older.worlds, k.worlds, from, length, to)
-    copyPoses(encoder, older.table, k.table, from, length, to)
+  const before = older.held()
+  if (!ranks) {
+    const n = Math.min(before, k.count)
+    if (n > 0) submitCopies(k.device, (encoder) => copyPoses(encoder, from, to, 0, n))
+    return Math.max(0, n)
   }
+  const { runs, runCount } = runsWithin(ranks, before)
+  let kept = 0
+  submitCopies(k.device, (encoder) => {
+    for (let r = 0; r < runCount; r++) {
+      const at = runs[r * 3 + 1],
+        length = Math.min(runs[r * 3 + 2], k.count - at)
+      if (!(length > 0)) continue
+      copyPoses(encoder, from, to, runs[r * 3], length, at)
+      kept = at + length
+    }
+  })
+  return kept
 }
 
 /** The poses the last drawn frame drew, those that moved since the last copy — none where no view
@@ -219,6 +223,10 @@ export function createPreviousPoses(
     /** What `older`, the kept poses of the cut this one replaces, holds of the placements both
      *  hold, taken at once (`adoptKept`), at the ranks a compaction gave them (`ranks`). */
     adopt: (older: { kept: Kept }, ranks?: Renumbering) => adoptKept(kept, older.kept, ranks),
+    /** The worlds `older` holds of the placements both hold, copied into these worlds at once, at
+     *  the ranks a compaction gave them (`ranks`): how many of the first placements took theirs. */
+    adoptWorlds: (older: { kept: Kept }, ranks?: Renumbering) =>
+      copyHeld(kept, older.kept, ranks, older.kept.worlds, worlds),
     /** Placement `w`, whose pose a send or a composition moved. */
     moved: (w: number) => noteMovedRank(moved, w),
     born,

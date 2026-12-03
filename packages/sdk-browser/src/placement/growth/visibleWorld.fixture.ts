@@ -20,13 +20,19 @@ import { releaseWebgpuPlacements } from '../append/webgpuRelease.ts'
 import { askNodeRoom } from './growthOf.ts'
 import { startGrownCut } from './grownCutStart.ts'
 import { adoptGrownCut, joinLandedRoots } from '../webgpuGrownCut.ts'
-import { uploadWorlds } from '../../frame/render/worldUpload.ts'
+import { checkCutEpoch, uploadWorlds } from '../../frame/render/worldUpload.ts'
 import { cameraSelectionUniforms } from '../../gpu/core/selection.ts'
 import { engineCamera } from '../../camera/camera.fixture.ts'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
 import { CUT_PARENT_FLOATS } from '../../wasm/cutAbi.ts'
 import type { Random } from '../../../../math/src/sequence/random.ts'
-import { judgeCut, type Missing, type Ranked, type StandIn } from './visibleVerdict.fixture.ts'
+import {
+  ANOTHER_WORLD,
+  judgeCut,
+  type Missing,
+  type Ranked,
+  type StandIn,
+} from './visibleVerdict.fixture.ts'
 
 /** A merged cell's mesh: its row, the rows it holds, its source, the assemblies' record of it. */
 type Owner = StandIn & {
@@ -146,21 +152,35 @@ export async function visibleWorld(members: number, side: number, random: Random
   const missing: (Missing & { at: string })[] = []
   /** The events played so far, by name. */
   const trace: string[] = []
+  /** The running cut judged as it stands, each member it finds missing noted with the events
+   *  before it and `when`; its verdicts. */
+  const judge = (when: string, worlds = false) => {
+    const cut = rt.run.gpuSelection!
+    const judged = judgeCut(cut, rt.layout.selectionRoots as readonly Ranked[], view, rows, owners)
+    const at = trace.join(' > ') + when
+    for (const one of judged.missing)
+      if (!worlds || one.why.startsWith(ANOTHER_WORLD)) missing.push({ ...one, at })
+    return judged.verdicts
+  }
   /** A frame as its entry takes it: the cuts landed joined (`joinLandedRoots`), the worlds sent
-   *  (`uploadWorlds`), the cut made, then judged — each member it finds missing noted with the
-   *  events before it. */
+   *  (`uploadWorlds`), the cut made, then judged. A cut adopted, or roots joined, has its worlds
+   *  judged at once too, before the frame's upload: what its tables hold then is what a dispatch
+   *  before that upload reads, the rows' own (`adoptCut`), never a world it holds none of. Its
+   *  words go up as its first dispatch syncs its tables: judged after it. */
   const frame = () => {
-    const before = rt.run.gpuSelection
+    const before = rt.run.gpuSelection,
+      held = rt.layout.selectionRoots.length
     joinLandedRoots(rt)
     if (rt.run.gpuSelection !== before) stats.swaps++
+    if (rt.run.gpuSelection !== before || rt.layout.selectionRoots.length !== held)
+      judge(' (at its adoption, before the upload)', true)
     uploadWorlds(rt)
-    const cut = rt.run.gpuSelection!
-    cut.dispatch(view)
-    const judged = judgeCut(cut, rt.layout.selectionRoots as readonly Ranked[], view, rows, owners)
+    // The frame's cut holds the rows at their epoch, as each image checks it (`CUT_EPOCH_STALE`).
+    checkCutEpoch(rt)
+    rt.run.gpuSelection!.dispatch(view)
+    const verdicts = judge('')
     stats.frames++
-    stats.standIns += judged.verdicts.filter((verdict) => verdict === 'stand-in').length
-    const at = trace.join(' > ')
-    for (const one of judged.missing) missing.push({ ...one, at })
+    stats.standIns += verdicts.filter((verdict) => verdict === 'stand-in').length
   }
   /** Plays `count` events drawn at random, then lands what is in flight and draws two frames. */
   const play = async (count: number) => {

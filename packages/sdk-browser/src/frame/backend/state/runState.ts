@@ -206,6 +206,7 @@ function runFlight(): Pick<
   | 'feedbackWritten'
   | 'worldUploadRevision'
   | 'movedWorlds'
+  | 'rowsEpoch'
   | 'funding'
 > {
   return {
@@ -222,6 +223,7 @@ function runFlight(): Pick<
     worldUploadRevision: 0,
     // No frame before the first image: it uploads, whatever happens.
     movedWorlds: createChangedRuns(),
+    rowsEpoch: 0,
     funding: {
       ledgerBytes: undefined,
       refreshing: undefined,

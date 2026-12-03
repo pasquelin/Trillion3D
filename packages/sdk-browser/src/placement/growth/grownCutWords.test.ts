@@ -1,5 +1,5 @@
 // A cut made beside the running one is packed from the roots as they stand when it is asked
-// (`grownCutStart.ts`, `makeCut`), and adopted frames later (`../webgpuGrownCut.ts`, `swapCut`). What a
+// (`grownCutStart.ts`, `makeCut`), and adopted frames later (`../../frame/prepare/cut.ts`, `adoptCut`). What a
 // row says of its root meanwhile reaches the running cut alone — a merged cell undone gives its
 // placements back, the group above their roots taken off their rows (`seatRootParent`); a mesh's
 // `maxDrawDistance` written —: the cut adopted holds every root's words as the rows say them at the
