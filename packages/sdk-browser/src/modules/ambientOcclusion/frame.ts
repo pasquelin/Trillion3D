@@ -1,4 +1,5 @@
 import { joined, type JoinedObject } from '../../../../sdk-core/src/runtime/joined.ts'
+import { resetStamps } from '../../gpu/core/stampOnSubmit.ts'
 import {
   AMBIENT_OCCLUSION_RULES,
   resolveAmbientOcclusion,
@@ -138,6 +139,8 @@ function createAmbientOcclusion(): AmbientOcclusion {
       history.valid = false
       history.images = 0
       history.seen = NEVER_SEEN
+      // The images in flight drew on the textures let go: none of their stamps is applied.
+      resetStamps(history)
     },
   })
   return state

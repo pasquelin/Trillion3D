@@ -109,7 +109,7 @@ test('a pyramid’s mark holds the placements made since it was drawn, across cu
     { old } = compacted
   const mark = { bornFirst: 0 }
   assert.equal(follows(old.kept, mark), false, 'never drawn: it bounds nothing')
-  markDrawn(old.kept, mark, markEncoded(old.kept))
+  markDrawn(mark, markEncoded(old.kept, { bornFirst: 0 }))
   assert.equal(mark.bornFirst, 6, 'drawn: none since')
   old.born(4, 2)
   assert.equal(mark.bornFirst, 4, 'two appended')
@@ -124,10 +124,10 @@ test('a pyramid’s mark holds the placements made since it was drawn, across cu
   assert.deepEqual([follows(compacted.poses.kept, mark), mark.bornFirst], [true, 3], 'new ranks')
   const grown = swapped(8, 6, 5)
   const other = { bornFirst: 0 }
-  markDrawn(grown.old.kept, other, markEncoded(grown.old.kept))
+  markDrawn(other, markEncoded(grown.old.kept, { bornFirst: 0 }))
   grown.poses.adopt(grown.older)
   assert.equal(other.bornFirst, 5, 'a growth: those it adds behind the five it takes')
-  markDrawn(grown.poses.kept, other, markEncoded(grown.poses.kept))
+  markDrawn(other, markEncoded(grown.poses.kept, { bornFirst: 0 }))
   assert.equal(other.bornFirst, 8)
 })
 
@@ -153,10 +153,10 @@ test('a compaction that keeps no placement within the new cut’s room submits n
 // they are collected, whether or not a placement is made: the list stays bounded.
 test('the marks of pyramids dropped unsubmitted leave the kept poses, no placement made', async () => {
   const k = { marks: [] as WeakRef<{ bornFirst: number }>[], count: 8 }
-  for (let image = 0; image < 64; image++) markEncoded(k)
+  for (let image = 0; image < 64; image++) markEncoded(k, { bornFirst: 0 })
   await collectUntil(() => k.marks.every((held) => !held.deref()))
   const mark = { bornFirst: 0 }
-  markDrawn(k, mark, markEncoded(k))
+  markDrawn(mark, markEncoded(k, { bornFirst: 0 }))
   assert.equal(k.marks.length, 1, 'the mark drawn alone')
   assert.equal(follows(k, mark), true)
 })

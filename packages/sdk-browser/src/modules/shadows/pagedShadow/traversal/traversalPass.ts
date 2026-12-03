@@ -72,7 +72,7 @@ import {
   type BornMark,
   type Marked,
 } from '../../../../geometry/dag/bornMarks.ts'
-import { commitEncoderOnSubmit } from '../../../../gpu/core/frameRetire.ts'
+import { stampRecord } from '../../../../gpu/core/stampOnSubmit.ts'
 import {
   PAGED_SHADOW_RENDER_FIRST_SLOT,
   pagedShadowRenderParamsEntry,
@@ -390,43 +390,26 @@ export function descentBorn(res: PagedShadowResources, { kept }: PagedShadowDesc
   return born && kept && follows(kept, born) ? born.bornFirst : 0
 }
 
-/** Each set's commit and what each encoder took of its mark (`keepDescentBorn`), made once a set:
- *  no closure an image. The cut's kept poses held weakly: a cut let go before the submit goes. */
-type BornCommits = {
-  readonly byEncoder: WeakMap<GPUCommandEncoder, { kept: WeakRef<Marked>; pending: BornMark }>
-  readonly commit: (encoder: GPUCommandEncoder) => void
-}
-const bornCommits = new WeakMap<BornMark, BornCommits>()
+/** What an encoder took of a set's mark (`keepDescentBorn`): its own pending mark, pooled. */
+type TakenBorn = { readonly pending: BornMark }
+const newTaken = (): TakenBorn => ({ pending: { bornFirst: 0 } })
 
-/** The commit of `born`: the mark the submitted encoder took at its encode, applied. */
-function bornCommitsOf(born: BornMark) {
-  let made = bornCommits.get(born)
-  if (made) return made
-  const byEncoder: BornCommits['byEncoder'] = new WeakMap()
-  made = {
-    byEncoder,
-    commit(encoder) {
-      const taken = byEncoder.get(encoder),
-        kept = taken?.kept.deref()
-      if (kept) markDrawn(kept, born, taken!.pending)
-    },
-  }
-  bornCommits.set(born, made)
-  return made
-}
+/** The set's mark takes the pending mark the submitted encoder took at its encode, in the cut that
+ *  holds it now — the one it was taken in, or the one that replaced it meanwhile (`markDrawn`). */
+const applyTaken = (occlusion: { born: BornMark }, taken: TakenBorn) =>
+  markDrawn(occlusion.born, taken.pending)
 
 /** The maps' pyramid of this frame, its tables copied (`keepOcclusionTables`), sees the placements
- *  made before now, its encode (`markEncoded`), and stands once `encoder` is submitted (`markDrawn`). */
+ *  made before now, its encode (`markEncoded`), and stands once `encoder` is submitted (`markDrawn`):
+ *  the pending mark each encoder's own (`stampRecord`). */
 export function keepDescentBorn(
   encoder: GPUCommandEncoder,
   res: PagedShadowResources,
   { kept }: PagedShadowDescentScene,
 ) {
-  const born = res.occlusion?.born
-  if (!born || !kept || !res.occlusion!.copied) return
-  const { byEncoder, commit } = bornCommitsOf(born)
-  byEncoder.set(encoder, { kept: new WeakRef(kept), pending: markEncoded(kept) })
-  commitEncoderOnSubmit(encoder, commit)
+  const occlusion = res.occlusion
+  if (!occlusion || !kept || !occlusion.copied) return
+  markEncoded(kept, stampRecord(encoder, occlusion, newTaken, applyTaken).pending)
 }
 
 /** The descent's culling group — the cut's tables at the culling's bindings, its uniform block, its

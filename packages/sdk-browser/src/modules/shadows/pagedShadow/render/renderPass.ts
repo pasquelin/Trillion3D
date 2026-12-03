@@ -247,7 +247,7 @@ export function encodePagedShadowRender(
   const stats = (ctx.stats ??= { passes: 0, records: 0, roomLimited: false, empty: false })
   if (!sizeLists(ctx, res, scene, frame, passes)) return said(stats, 0, 0, true, false)
   const work = bindFrame(ctx, res, scene, frame, room, passes)
-  // The pyramid this frame builds counts the placements made from its submit on.
+  // The pyramid this frame builds counts the placements made from its encode on, applied at its submit.
   keepDescentBorn(encoder, res, scene.descent)
   writeWork(work, res, scene, frame, passes, empty)
   pagedShadowEncodeRaster(encoder, work)

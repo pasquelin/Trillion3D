@@ -113,7 +113,10 @@ test('an image dropped leaves the horizon history the image before wrote; its re
   await run.encode()
   await run.encode()
   const history = occlusions.get(run.rt.gpu)!.history
-  const held = { parity: history.parity, images: history.images, seen: history.seen }
+  const held = {
+    ...{ parity: history.parity, images: history.images, seen: history.seen },
+    rect: [...history.rect],
+  }
   // The next image, asked and not drawn.
   const dropped = run.h.device.createCommandEncoder()
   imageCounted(run.rt.run)
@@ -121,7 +124,10 @@ test('an image dropped leaves the horizon history the image before wrote; its re
   encodeAmbientOcclusion(run.rt, dropped, run.camera)
   dropSubmitted(dropped)
   assert.deepEqual(
-    { parity: history.parity, images: history.images, seen: history.seen },
+    {
+      ...{ parity: history.parity, images: history.images, seen: history.seen },
+      rect: [...history.rect],
+    },
     held,
     'nothing moved',
   )

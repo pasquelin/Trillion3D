@@ -93,7 +93,7 @@ test('a side view drawn between main images leaves the maps’ pyramid its own n
   const side = { bornFirst: 0 }
   poses.born(5, 2)
   poses.drawn()
-  markDrawn(poses.kept, side, markEncoded(poses.kept))
+  markDrawn(side, markEncoded(poses.kept, { bornFirst: 0 }))
   assert.equal(side.bornFirst, 8, 'the side view: none since its image')
   assert.equal(descentBorn(res, scene), 5, 'the maps: the two their pyramid never saw')
   // The next main image's pyramid sees them once submitted.
@@ -139,4 +139,24 @@ test('a frame awaiting its submit holds no kept poses of a cut let go', async ()
   })()
   assert.ok(await collectUntil(() => !kept.deref()), 'the kept poses collected')
   commitSubmitted(encoder)
+})
+
+// A cut replaced between the maps' frame's encode and its submit carries the frame's pending mark
+// (`adoptMarks`): the submit applies it in the cut that holds it now, the placements the growth
+// added the ones the pyramid never saw.
+test('a cut replaced while the maps’ frame waits for its submit takes its mark', () => {
+  const { device } = fakeDevice()
+  const table = { copyTexels() {} } as unknown as RecordTexture
+  const older = createPreviousPoses(device, table, 8)
+  const res = {
+    occlusion: { born: { bornFirst: 0 }, copied: true },
+  } as unknown as PagedShadowResources
+  const scene = (kept: unknown) => ({ kept }) as unknown as Parameters<typeof descentBorn>[1]
+  const main = device.createCommandEncoder()
+  keepDescentBorn(main, res, scene(older.kept))
+  // The cut grows over the older one's eight placements, two more behind them.
+  const grown = createPreviousPoses(device, table, 10)
+  grown.adopt({ kept: older.kept })
+  commitSubmitted(main)
+  assert.equal(descentBorn(res, scene(grown.kept)), 8, 'the two the growth added')
 })
