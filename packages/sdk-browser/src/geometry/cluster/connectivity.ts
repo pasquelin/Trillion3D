@@ -251,10 +251,10 @@ function judged(
     }
     if (url !== undefined)
       probeOutcome(url, signalWith(stop.signal, signal)).then(
-        (said) => settle((address = said)),
+        (said) => ((address = said), settle()),
         failed,
       )
-    waited(asked(gate), signal).then((said) => settle((origin = said)), failed)
+    waited(asked(gate), signal).then((said) => ((origin = said), settle()), failed)
   })
 }
 
