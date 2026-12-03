@@ -78,3 +78,31 @@ test('an i32 stepped by ++ or -- past its bounds wraps as x += 1 and x -= 1 do',
   assert.deepEqual(run.step([0x7fffffff, -0x80000000]), [-0x80000000, 0x7fffffff])
   assert.deepEqual(run.step([-1, 1]), [0, 0])
 })
+
+// A `u32` sum, difference or product wraps to 32 bits, as an `i32` one does to its sign: `0u - 1u`
+// is 4294967295 and `4294967295u + 1u` is 0, a vector's each component, `x -= …` and `x--` alike.
+// The values are read through an array, which no constructor or return wraps.
+test('a u32 sum, difference, product or step wraps to 32 bits, an i32 product, negation and shift to its sign', () => {
+  const run = shaderRun<{
+    scalar: (a: number, b: number) => number[]
+    vector: () => number[][]
+    step: (a: number) => number[]
+    signed: (a: number, b: number) => number[]
+  }>(
+    `fn scalar(a:u32,b:u32)->array<u32,5>{var x=a;x--;var y=b;y+=1u;return array<u32,5>(0u-1u,4294967295u+1u,x,y,b*b);}
+fn vector()->array<vec2u,2>{var v=vec2u(0u,1u);v-=vec2u(1u,1u);return array<vec2u,2>(vec2u(0u,4294967295u)+vec2u(4294967295u,1u),v);}
+fn step(a:u32)->array<u32,2>{return array<u32,2>(a<<4u,a*a);}
+fn signed(a:i32,b:i32)->array<i32,4>{return array<i32,4>(a*a,-b,b<<1u,a<<16u);}`,
+    ['scalar', 'vector', 'step', 'signed'],
+    {},
+  )
+  assert.deepEqual(run.scalar(0, 0xffffffff), [0xffffffff, 0, 0xffffffff, 0, 1])
+  assert.deepEqual(run.vector(), [
+    [0xffffffff, 0],
+    [0xffffffff, 0],
+  ])
+  assert.deepEqual(run.step(0xfffffff1), [0xffffff10, 225])
+  assert.deepEqual(run.step(0x10000), [0x100000, 0])
+  assert.deepEqual(run.signed(0x10000, -0x80000000), [0, -0x80000000, 0, 0])
+  assert.deepEqual(run.signed(46341, 0x7fffffff), [-2147479015, -0x7fffffff, -2, -1257963520])
+})
