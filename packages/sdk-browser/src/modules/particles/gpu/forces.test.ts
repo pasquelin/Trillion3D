@@ -9,6 +9,7 @@ import {
 import { stepRun } from './stepRun.fixture.ts'
 import { F32_SCOPE } from '../../../materials/texture/shaderRunF32.fixture.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
+import { each } from '../../../materials/texture/shaderRunBuiltins.fixture.ts'
 import { stepWgsl } from './stepWgsl.ts'
 import { stepModules } from './moduleSet.ts'
 
@@ -98,7 +99,7 @@ test('a drag below k·dt = 0.1 reads no exponential: one three units of its last
       direction: [1, 0, 0],
       speed: 3,
     }
-    const off = { ...F32_SCOPE, exp: (x: never) => above(Math.fround(Math.exp(x)), 3) }
+    const off = { ...F32_SCOPE, exp: each((x) => above(Math.fround(Math.exp(Number(x))), 3)) }
     return [path(spec, 64, true), path(spec, 64, off)]
   }
   const [exact, off] = run(2)
