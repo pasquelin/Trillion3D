@@ -22,6 +22,7 @@ import {
 import { PHYSICS_LAYOUT_DIGEST, sameLayout } from '../../../sdk-core/src/physics/layoutDigest.ts'
 import { WAVE_DOUBLES, WAVE_FIELDS, type Waves } from '../../../sdk-core/src/fluids/waves.ts'
 import { joltImports, type SpawnJoltThread } from './joltThreads.ts'
+import { compiledUnderPolicy } from '../geometry/cluster/policyRefusals.ts'
 
 /** The flat C API of `joltPhysics.wasm` (`packages/physics-jolt-wasm/src/world.cpp`). */
 interface JoltExports {
@@ -160,7 +161,11 @@ export async function openJolt(
       `Physics budget "memoryBytes" is below the module's ${INITIAL_PAGES * PAGE} bytes.`,
     )
   const memory = new WebAssembly.Memory({ initial: INITIAL_PAGES, maximum, shared: !!threads })
-  const module = await WebAssembly.compile(bytes)
+  const module = await compiledUnderPolicy(
+    'The physics module (joltPhysics.wasm)',
+    'joltPhysics.wasm',
+    () => WebAssembly.compile(bytes),
+  )
   let exports: unknown = null
   const imports = joltImports(memory, () => exports as never, threads && { module, ...threads })
   exports = (await WebAssembly.instantiate(module, imports)).exports
