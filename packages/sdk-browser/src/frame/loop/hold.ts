@@ -10,7 +10,12 @@ import { presentHeld } from './present.ts'
 import { awaitsSlot } from './slot.ts'
 import { deviceAnswering, targetsAwaitedOn } from './deviceAnswer.ts'
 import { NOISE_PHASE, unsettledMask } from './unsettled.ts'
-import { traceDrawnFrame, traceHeldOnAnswer } from '../../diagnostic/why/holdTrace.ts'
+import {
+  dropDrawnFrame,
+  noteDrawnFrame,
+  traceDrawnFrame,
+  traceHeldOnAnswer,
+} from '../../diagnostic/why/holdTrace.ts'
 import { beginNoiseImage } from '../render/noiseFrame.ts'
 import { taaRuns } from '../backend/state/renderScale.ts'
 import { drawsEveryImage } from './everyImage.ts'
@@ -192,6 +197,8 @@ export function holdWebgpuFrame(rt: WebgpuPagesRuntime, device: GPUDevice) {
 function drawImage(rt: WebgpuPagesRuntime, verdict: number, because: number, unsettled: number) {
   const { run } = rt,
     asked = run.imageAsked
+  // The decision as the hold took it, traced once the image is submitted (`imageDrawn`).
+  if (rt.diag.traceEnabled) noteDrawnFrame(rt, verdict, because, unsettled)
   // Only an image that is drawn enters the accumulation: a held one leaves it as is (#26), and one
   // not drawn puts it back (`undoTaaFrame`).
   beginTaaFrame(rt, run.gate.cam)
@@ -212,11 +219,12 @@ export function imageDrawn(rt: WebgpuPagesRuntime) {
   const { run } = rt,
     asked = run.imageAsked
   if (asked.verdict < 0) return
-  if (rt.diag.traceEnabled) traceDrawnFrame(rt, asked.verdict, asked.because, asked.unsettled)
+  traceDrawnFrame(rt)
   if (asked.forSlot)
     drawnForSlot(
       rt,
       asked.verdict,
+      asked.because,
       recordDrawn(rt, VERDICT.drawnOwed, asked.because, asked.unsettled),
     )
   else recordDrawn(rt, asked.verdict, asked.because, asked.unsettled)
@@ -232,6 +240,7 @@ export function imageNotDrawn(rt: WebgpuPagesRuntime, reason: number) {
   const asked = rt.run.imageAsked
   if (asked.verdict < 0) return
   undoTaaFrame(rt)
+  dropDrawnFrame(rt)
   recordNotDrawn(rt, asked.because, asked.unsettled, reason)
   asked.verdict = -1
 }
