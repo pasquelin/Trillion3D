@@ -13,7 +13,7 @@
 // Playwright's own builds are installed (`npx playwright install firefox webkit`), else are skipped
 // with the reason printed. The browser runs under the machine's bench lock.
 import { existsSync } from 'node:fs'
-import { firefox, webkit, type Browser, type BrowserType } from 'playwright'
+import { firefox, webkit, type BrowserType, type LaunchOptions } from 'playwright'
 import { tableLines } from '../../core/table.ts'
 import { takeBenchLock } from '../../dawn/runs/lock.ts'
 import { assertBrowserEntryPoint, launchChrome } from '../harness/chrome.ts'
@@ -26,20 +26,31 @@ const OTHERS: [string, BrowserType][] = [
   ['webkit', webkit],
 ]
 
-/** The table of `rows`, the words of the failed imports, and what was skipped. */
+/** Every launch headless, what the browser writes on its standard error printed as it comes —
+ *  a crash's own words —, Playwright's own launch lines left out. */
+const LAUNCH: LaunchOptions = {
+  headless: true,
+  logger: {
+    isEnabled: (name) => name === 'browser',
+    log: (_name, _severity, message) => {
+      if (/\[err\]/.test(String(message))) console.log(`  [browser] ${String(message)}`)
+    },
+  },
+}
+
+const HEAD = ['Case', 'Browser', 'Expected', 'Observed', 'Page ms', 'Result']
+const cells = (row: Row) => [
+  row.name,
+  row.browser,
+  row.expected,
+  row.observed.replaceAll('|', '/'),
+  row.ms === null ? '—' : Math.round(row.ms),
+  row.pass ? 'pass' : 'FAIL',
+]
+
+/** The table of every row, the words of the failed imports, and what was skipped. */
 function report(rows: Row[], wordings: string[], skipped: string[]) {
-  const lines = tableLines(
-    ['Case', 'Browser', 'Expected', 'Observed', 'Page ms', 'Result'],
-    rows.map((row) => [
-      row.name,
-      row.browser,
-      row.expected,
-      row.observed.replaceAll('|', '/'),
-      row.ms === null ? '—' : Math.round(row.ms),
-      row.pass ? 'pass' : 'FAIL',
-    ]),
-  )
-  console.log(lines.join('\n'))
+  console.log(`\n${tableLines(HEAD, rows.map(cells)).join('\n')}`)
   console.log(`\nWords of the failed imports:\n${wordings.map((line) => `  ${line}`).join('\n')}`)
   if (skipped.length) console.log(`\nSkipped:\n${skipped.map((line) => `  ${line}`).join('\n')}`)
 }
@@ -51,21 +62,19 @@ const server = await gateServer()
 const rows: Row[] = [],
   wordings: string[] = [],
   skipped: string[] = []
-/** Every case in the browser `launch` opens, closed after. */
-async function inBrowser(launch: () => Promise<Browser>) {
-  const browser = await launch()
-  try {
-    for (const row of await cases(browser, server, chunkName, wordings)) rows.push(row)
-  } finally {
-    await browser.close()
-  }
+const shared = { server, chunkName, wordings }
+/** A row as its case ends: kept for the table, and printed at once. */
+const told = (row: Row) => {
+  rows.push(row)
+  console.log(tableLines(HEAD, [cells(row)])[2])
 }
 try {
   console.log(`chunk ${chunkName}, served at ${server.origin}${BASE}`)
-  await inBrowser(() => launchChrome({ headless: true }))
+  console.log(tableLines(HEAD, []).join('\n'))
+  await cases('chrome', () => launchChrome(LAUNCH), shared, told)
   for (const [name, type] of OTHERS) {
     const path = type.executablePath()
-    if (existsSync(path)) await inBrowser(() => type.launch({ headless: true }))
+    if (existsSync(path)) await cases(name, () => type.launch(LAUNCH), shared, told)
     else skipped.push(`${name}: Playwright's build is not installed (${path} absent)`)
   }
 } finally {
