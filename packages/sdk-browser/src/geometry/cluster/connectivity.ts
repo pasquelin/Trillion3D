@@ -30,6 +30,9 @@ const BURST_WINDOW_MS = 1_000
 /** A gate's first wait, ms, doubling while its probe fails, at most `GATE_CAP_MS`. */
 const GATE_BASE_MS = 500
 const GATE_CAP_MS = 8_000
+/** The waits of a gate till its longest (`GATE_CAP_MS`): what an import no probe may tell is sent
+ *  again at most, plus that longest one (`../../session/host/onDemand.ts`). */
+export const GATE_STEPS = Math.log2(GATE_CAP_MS / GATE_BASE_MS) + 1
 /** A gate's wait while the platform says it is offline, ms: its probe goes that often. */
 const OFFLINE_LOOK_MS = 8_000
 /** What an address's own probe is still given once its origin's answered, ms (`judged`): a late
@@ -226,7 +229,8 @@ async function probed(gate: Gate) {
 /** Where a request to `url`, an address of `gate`'s origin, failed (`Verdict`): the two probes sent
  *  together — `url`'s own, none where it is unknown, and the gate's (`asked`) —, `'address'` once
  *  its own answered; `'origin'` once only the gate's did, its own given `ADDRESS_GRACE_MS` more —
- *  none, `hasty`, for a caller that needs no more than an answer —; none once neither answered.
+ *  none, `hasty`, for a caller that needs no more than an answer —; once neither answered, none where
+ *  one was silent, else `'untellable'`.
  *  `signal` aborting rejects with its reason. Decided, its address's
  *  probe still out is let go (`stop`): no request is left open behind it; the gate's, shared, runs
  *  on for its gate. */
@@ -247,7 +251,8 @@ function judged(
       if (address === 'answered') end('address')
       else if (origin === 'answered' && (hasty || address !== undefined)) end('origin')
       else if (origin === 'answered') grace ??= setTimeout(() => end('origin'), ADDRESS_GRACE_MS)
-      else if (address !== undefined && origin !== undefined) end(undefined)
+      else if (address !== undefined && origin !== undefined)
+        end(address === 'silent' || origin === 'silent' ? undefined : 'untellable')
     }
     if (url !== undefined)
       probeOutcome(url, signalWith(stop.signal, signal)).then(
@@ -259,9 +264,9 @@ function judged(
 }
 
 /** Where a failed request is at fault (`link.judge`): its address alone, answering its probe;
- *  its address, its origin answering; none, the network down — or no probe allowed by the page's
- *  policy to tell, what failed then the probe of its gate (`probed`). */
-type Verdict = 'address' | 'origin' | undefined
+ *  its address, its origin answering; nowhere a probe may tell, the page's policy refusing them all
+ *  — what failed is then the probe of its gate (`probed`) —; none, the network down. */
+type Verdict = 'address' | 'origin' | 'untellable' | undefined
 
 // An origin the page's policy refuses is no network down: its gate opens, and each read waiting
 // there goes back to its request, refused by name (`checked.ts`).
@@ -323,8 +328,8 @@ export const link = {
   /**
    * Where a request to `url` of `origin` that failed by the network is at fault (`judged`):
    * `'address'` where its own probe answered (CORS, a refusal), `'origin'` where only its origin
-   * answered (a block); none — offline, the probes silent, or none allowed by the page's policy to
-   * tell —, `origin`'s gate closed, where what failed waits. The one judgement of a read whose quick
+   * answered (a block); `'untellable'` where the page's policy refuses every probe, none — offline,
+   * a probe silent —, `origin`'s gate closed in both, where what failed waits. The one judgement of a read whose quick
    * tries are spent (`checked.ts`) and of a failed import of the engine's code
    * (`../../session/host/onDemand.ts`), `hasty`: it needs no more than an answer, and its chunk is
    * no address for its gate's probe — a read's tells more. `signal` aborting rejects with its
@@ -332,7 +337,7 @@ export const link = {
    */
   async judge(origin: string, url: string | undefined, signal?: AbortSignal, hasty = false) {
     const verdict = offline() ? undefined : await judged(gateOf(origin), url, signal, hasty)
-    if (!verdict) link.close(origin, hasty ? undefined : url)
+    if (verdict !== 'address' && verdict !== 'origin') link.close(origin, hasty ? undefined : url)
     return verdict
   },
   /** A request of `url` of `origin` — none for an import, whose chunk its gate's probe does not ask
