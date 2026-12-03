@@ -71,23 +71,36 @@ const RESURRECTED = REJECTION_BITS.resurrected / 255
 const REJECTED = REJECTION_BITS.rejected / 255
 
 /** The update's `analysisAt` over the grid `cells(x, y)`: the textures read as the device reads
- *  them — a load, a bilinear tap clamped to the edge, a gather of four in its order. */
-function analysisOf(cells: (x: number, y: number) => Words) {
+ *  them — a load, a bilinear tap clamped to the edge, a gather of four in its order — on an image
+ *  whose grid is `image` texels a side, the textures' `size`. A tap whose place falls on a texel's
+ *  edge takes the footprint from that texel, or from the one before where `lower`: a device may do
+ *  either. */
+function analysisOf(
+  cells: (x: number, y: number) => Words,
+  { image = GRID, lower = false, size = GRID } = {},
+) {
   const grid = { cells }
-  const held = (v: number) => Math.min(Math.max(v, 0), GRID - 1)
+  const held = (v: number) => Math.min(Math.max(v, 0), size - 1)
   const texel = (x: number, y: number) => grid.cells(held(x), held(y))
+  /** The first texel of the footprint along an axis, at `uv`, and the weight of the second. */
+  const footprint = (uv: number) => {
+    const x = uv * size - 0.5
+    const x0 = lower && Number.isInteger(x) ? x - 1 : Math.floor(x)
+    return [x0, x - x0]
+  }
   const { analysisAt } = shaderRun<{ analysisAt: (c: number[]) => Words }>(
     taaResolveShader(),
     ['analysisAt'],
     {
-      view: { shadingStep: [2, 0.5, GRID, GRID], shadingGrid: [GRID, GRID, 1 / GRID, 1 / GRID] },
+      view: {
+        shadingStep: [2, 0.5, image, image],
+        shadingGrid: [size, size, 1 / size, 1 / size],
+      },
       rejection: {},
       historySampler: {},
       textureLoad: (_: unknown, c: number[]) => [...texel(c[0], c[1])],
       textureSampleLevel: (_: unknown, __: unknown, uv: number[]) => {
-        const [x, y] = [uv[0] * GRID - 0.5, uv[1] * GRID - 0.5]
-        const [x0, y0] = [Math.floor(x), Math.floor(y)]
-        const [fx, fy] = [x - x0, y - y0]
+        const [[x0, fx], [y0, fy]] = [footprint(uv[0]), footprint(uv[1])]
         return [0, 1, 2, 3].map(
           (k) =>
             texel(x0, y0)[k] * (1 - fx) * (1 - fy) +
@@ -97,7 +110,7 @@ function analysisOf(cells: (x: number, y: number) => Words) {
         )
       },
       textureGather: (component: number, _: unknown, __: unknown, uv: number[]) => {
-        const [x0, y0] = [Math.floor(uv[0] * GRID - 0.5), Math.floor(uv[1] * GRID - 0.5)]
+        const [[x0], [y0]] = [footprint(uv[0]), footprint(uv[1])]
         return [
           texel(x0, y0 + 1)[component],
           texel(x0 + 1, y0 + 1)[component],
@@ -155,5 +168,48 @@ test('the update never blends the words of a resurrected grid texel with those o
     // The texels whose tap reads one side only: the bilinear tap, as before.
     close(analysisAt([1, y]), bilinearOf(cells, [1, y]), `(1, ${y}): none resurrected`)
     close(analysisAt([6, y]), bilinearOf(cells, [6, y]), `(6, ${y}): all resurrected`)
+  }
+})
+
+/** The words the shading rejection leaves in a target `GRID` texels a side for an image whose grid
+ *  is `image` texels a side and holds `cells`, every texel of the target past it holding `left`, an
+ *  earlier, larger image's: each texel of the grid stored as the rejection stores it
+ *  (`storeRejection`). */
+function leftInTarget(cells: (x: number, y: number) => Words, image: number, left: Words) {
+  const target = new Map<string, Words>()
+  const { storeRejection } = shaderRun<{
+    storeRejection: (g: number[], size: number[], words: Words) => void
+  }>(rejectShadingShader('rgba8unorm'), ['storeRejection'], {
+    rejectionOut: {},
+    textureDimensions: () => [GRID, GRID],
+    textureStore: (_: unknown, p: number[], words: Words) => {
+      target.set(`${p[0]},${p[1]}`, [...words])
+    },
+  })
+  for (let y = 0; y < image; y++)
+    for (let x = 0; x < image; x++) storeRejection([x, y], [image, image], cells(x, y))
+  return (x: number, y: number) => target.get(`${x},${y}`) ?? left
+}
+
+test('past a smaller image the target holds no words of an earlier one its last row and column read: they blend as in a target of their own size, whichever texel a device starts from (#1636)', () => {
+  const image = 3
+  const kept = (x: number, y: number) => [x / 4, y / 4, (x + y) / 8, (x + y) % 2 ? REJECTED : 0]
+  const resurrected = (x: number, y: number) => [1 - x / 4, y / 8, x / 8, RESURRECTED]
+  for (const [cells, left] of [
+    [kept, [0.9, 0.8, 0.7, RESURRECTED]],
+    [resurrected, [0.1, 0.2, 0.3, REJECTED]],
+  ] as const) {
+    const own = analysisOf(cells, { image, size: image })
+    const target = leftInTarget(cells, image, [...left])
+    for (const lower of [false, true]) {
+      const analysisAt = analysisOf(target, { image, lower })
+      for (let y = 0; y < 2 * image; y++)
+        for (let x = 0; x < 2 * image; x++)
+          close(
+            analysisAt([x, y]),
+            own([x, y]),
+            `${left[3] === RESURRECTED ? 'kept' : 'resurrected'} image, ${lower ? 'the lower' : 'the upper'} footprint, (${x}, ${y})`,
+          )
+    }
   }
 })

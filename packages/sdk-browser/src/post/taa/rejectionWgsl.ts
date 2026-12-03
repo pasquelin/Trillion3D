@@ -380,10 +380,26 @@ fn analysisView(mode:u32,c:vec2i,word:u32,cellError:f32,cellCount:f32,plain:f32,
  return vec3f(saturate(length(pixelVelocity(followedVector(quadClosest(c)).vector))/${MOTION_SHOWN_FULL}.0),select(0.0,1.0,isAnimated(word)),reprojectionEdge(word));
 }`
 
+/** The store of the rejection's words `words` at grid texel `g` of an image whose grid is `size`
+ *  texels. Where the target, made for the largest render, is larger than the grid, the texel just
+ *  past its last column, its last row or their corner takes the last one's words too, as the
+ *  target's own edge gives them to a read clamped there: the history update's read at the grid's
+ *  high edge (`analysisAt`), whose footprint a device may start on the last texel, gathers that
+ *  texel's words then, never those an earlier, larger image left there (#1636). A store a texel of
+ *  the grid's last column or row, none where the image fills the target. */
+const STORE_REJECTION_TEXT = `
+fn storeRejection(g:vec2i,size:vec2i,words:vec4f){
+ textureStore(rejectionOut,g,words);
+ let past=(g==size-vec2i(1))&(size<vec2i(textureDimensions(rejectionOut)));
+ if(past.x){textureStore(rejectionOut,vec2i(size.x,g.y),words);}
+ if(past.y){textureStore(rejectionOut,vec2i(g.x,size.y),words);}
+ if(all(past)){textureStore(rejectionOut,size,words);}
+}`
+
 /** The thin geometry detection's history relaxation weight, which the
  *  shading rejection and the flicker measure (`flickerMeasureWgsl.ts`) read from a texture `thin`,
  *  the resurrection switch and the helpers the stages share. */
-const rejectionHelpersText = () => stillQuadsText() + analysisViewText()
+const rejectionHelpersText = () => stillQuadsText() + analysisViewText() + STORE_REJECTION_TEXT
 
 /** What the rejection does where the layers over a texel drew a motion apart from the one its
  *  history follows (`followedVector`, `astray`), by the share of its light they add (`share`):
@@ -690,7 +706,7 @@ const outputsText = (
   if(analysisShown()){
    words=analysisView(u32(view.params.w),g,w,${cast('f32', 'cellError[r]')},${cast('f32', 'flick.count[r]')},${['measured.plain[r]', 'measured.raw[r]', 'blend[r]'].map((e) => cast('f32', e)).join(',')});
   }
-  textureStore(rejectionOut,g,vec4f(words,f32(bits)/255.0));
+  storeRejection(g,size,vec4f(words,f32(bits)/255.0));
  }
 }`
 
