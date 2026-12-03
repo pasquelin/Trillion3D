@@ -33,6 +33,15 @@ const dot = (a: Value, b: Value) =>
 const eachRounded = (fn: (...x: number[]) => number) =>
   each((...x) => single(fn(...(x as number[]))))
 
+/** A vector's direction, a scalar's sign: a vector in gives a vector out. */
+function normalize(v: number): number
+function normalize(v: number[]): number[]
+function normalize(v: number | number[]): number | number[] {
+  if (typeof v === 'number') return Math.fround(v / Math.abs(v))
+  const r = Math.fround(1 / Math.sqrt(dot(v, v)))
+  return v.map((x) => Math.fround(x * r))
+}
+
 /** The runner's operators and the built-ins a shading reads, in binary32. */
 export const F32_SCOPE = {
   $b: (op: string, a: Value, b: Value) => builtins.$b(op, a, b, Math.fround),
@@ -43,13 +52,9 @@ export const F32_SCOPE = {
   dot,
   cross: (a: Value, b: Value) => cross(num(a), num(b)),
   // A scalar's length is its magnitude, its normal its sign.
-  length: (v: Value) =>
-    Array.isArray(v) ? Math.fround(Math.sqrt(dot(v, v))) : Math.abs(Number(v)),
-  normalize: (v: Value) => {
-    if (!Array.isArray(v)) return Math.fround(Number(v) / Math.abs(Number(v)))
-    const r = Math.fround(1 / Math.sqrt(dot(v, v)))
-    return num(v).map((x) => Math.fround(x * r))
-  },
+  length: (v: number | number[]): number =>
+    typeof v === 'number' ? Math.abs(v) : Math.fround(Math.sqrt(dot(v, v))),
+  normalize,
   sqrt: eachRounded(Math.sqrt),
   inverseSqrt: eachRounded((x) => 1 / Math.sqrt(x)),
   exp: eachRounded(Math.exp),
