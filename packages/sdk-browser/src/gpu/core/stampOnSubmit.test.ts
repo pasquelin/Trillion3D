@@ -113,6 +113,27 @@ test('a steady stamp makes nothing, encoder after encoder', () => {
   assert.ok(stamped - bare < SAMPLES, `${stamped - bare} bytes over ${SAMPLES} images`)
 })
 
+// A burst of encoders in flight takes a slot each; once they settle — one submitted, one dropped —,
+// no slot holds what it carried, though no later encoder takes those slots again.
+test('a record is emptied as its encoder settles, applied or dropped', async () => {
+  const history: { light?: object } = {}
+  const held = (() => {
+    const first = encoder(),
+      submitted = encoder(),
+      dropped = encoder()
+    const lights = [{}, {}, {}]
+    stampFor(first, history).set('light', lights[0])
+    stampFor(submitted, history).set('light', lights[1])
+    stampFor(dropped, history).set('light', lights[2])
+    commitSubmitted(first)
+    commitSubmitted(submitted)
+    dropSubmitted(dropped)
+    history.light = undefined
+    return lights.map((light) => new WeakRef(light))
+  })()
+  assert.ok(await collectUntil(() => held.every((light) => !light.deref())), 'none held')
+})
+
 // An encoder dropped, its slot free: the slot holds it no more, and it is collected.
 test('a slot lets go of its encoder once that encoder settled', async () => {
   const history = { seen: -1 }
