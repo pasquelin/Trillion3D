@@ -3,7 +3,14 @@
 // one of `$sw`; each expression's WGSL type followed (`shaderRunTypes.fixture.ts`), so a division
 // or a remainder of integers is the integer one (`/u`, `/i`, `%u`, `%i`) wherever it stands.
 import { assigned } from './shaderRunBuiltins.fixture.ts'
-import { BINARY, DEPTH, type Expression, PREFIX, SWIZZLE } from './shaderRunSyntax.fixture.ts'
+import {
+  BINARY,
+  DEPTH,
+  type Expression,
+  PREFIX,
+  SWIZZLE,
+  suffixOf,
+} from './shaderRunSyntax.fixture.ts'
 import {
   binaryType,
   callType,
@@ -27,17 +34,6 @@ const READ_AS: Record<string, string> = { i: '$signed', u: '$unsigned' }
 const asType = (value: Expression): Expression => {
   const read = READ_AS[kindOf(value.type)]
   return read ? { js: `${read}(${value.js})`, type: value.type } : value
-}
-
-/** The operators named by the kind of their result (`ExpressionTranslator.binary`). */
-const ARITHMETIC = new Set(['+', '-', '*', '/', '%', '>>'])
-/** The suffix of `op` of a result of `type`: `u`, `i`, `f` (no float right shift), or none where the
- *  operator is no arithmetic one or the type unknown. */
-function suffixOf(op: string, type: Type) {
-  const kind = ARITHMETIC.has(op) ? kindOf(type) : ''
-  if (kind === 'u') return 'u'
-  if (kind === 'i' || kind === 'AI') return 'i'
-  return (kind === 'f' || kind === 'AF') && op !== '>>' ? 'f' : ''
 }
 
 /** A bitcast to a word, `token` (`bitcast_u32`, `bitcast_vec2i`) of `value`, read as its type: a
