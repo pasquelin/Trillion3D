@@ -31,7 +31,7 @@ export type PyramidSource = {
   drawn: boolean
   /** The placements made since its image was encoded (`notePyramidBuilt`), applied once it is
    *  submitted (`notePyramidDrawn`): which it never saw. `pending`, its own, taken at the encode and
-   *  applied at the submit, held by a cut's kept poses in between (`holderOf`). */
+   *  applied at the submit, held by a cut's kept poses in between (`markEncoded`). */
   readonly born: BornMark
   readonly pending: BornMark
 }
