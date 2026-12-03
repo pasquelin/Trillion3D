@@ -5,17 +5,7 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { checked, retriableError } from './checked.ts'
-import { outcome, platform, server } from './checked.fixture.ts'
-
-/** A violation as the browser fires it, `disposition` enforced unless said. */
-function violation(blockedURI: string, disposition = 'enforce') {
-  return Object.assign(new Event('securitypolicyviolation'), {
-    blockedURI,
-    effectiveDirective: 'connect-src',
-    violatedDirective: 'connect-src',
-    disposition,
-  })
-}
+import { outcome, platform, server, violation } from './checked.fixture.ts'
 
 /** A server whose requests of `refused` the policy blocks: each fails by the network, its violation
  *  fired a task later, as the browser fires it; every other request answers 200. */

@@ -4,7 +4,11 @@ import { sha256Hex } from '../geometry/streaming/sha256Hex.ts'
 import { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
 import { madeAt } from '../../../sdk-core/src/contracts/allocation.ts'
 import { ownMemoryPages, PAGE_BYTES } from './wasmMemory.ts'
-import { compileRefusal } from '../geometry/cluster/policyRefusals.ts'
+import {
+  compileRefusal,
+  policyBlocked,
+  type PolicyRefusal,
+} from '../geometry/cluster/policyRefusals.ts'
 
 /**
  * Loader of the SDK WebAssembly module (`packages/page-codec-wasm`). There is only one module,
@@ -165,11 +169,11 @@ async function instantiate(source: ByteSource): Promise<SdkWasm | null> {
 
 /** The page's security policy refusing to compile the module (`compileRefusal`): an address cut
  *  off — kept, said at every ask —, named with what the page lacks. */
-const compileBlocked = ({ blocked, directive }: { blocked: string; directive: string }) =>
-  new EngineError(
-    'RESOURCE_BLOCKED_BY_POLICY',
-    `The SDK module (kernels.wasm) may not be compiled: the page's Content-Security-Policy (${directive}) refuses WebAssembly (${blocked}); add 'wasm-unsafe-eval' to ${directive}`,
-    { url: 'kernels.wasm', status: null, contentType: null, cutOff: true, directive, blocked },
+const compileBlocked = (refusal: PolicyRefusal) =>
+  policyBlocked(
+    'kernels.wasm',
+    refusal,
+    `The SDK module (kernels.wasm) may not be compiled: the page's Content-Security-Policy (${refusal.directive}) refuses WebAssembly (${refusal.blocked}); add 'wasm-unsafe-eval' to ${refusal.directive}`,
   )
 
 /**
