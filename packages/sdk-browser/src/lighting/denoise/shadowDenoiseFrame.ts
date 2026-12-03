@@ -359,7 +359,8 @@ function stage(
 }
 
 /** The encoder was submitted: the histories it advanced are the ones the next image reads, and the
- *  image it ran in is the one before for the next. */
+ *  image it ran in is the one before for the next.
+ *  @internal Read by shadowDenoiseRelease.test.ts. */
 export const STAGED: StampKind<State, Staged> = {
   make: () => ({
     histories: [],
