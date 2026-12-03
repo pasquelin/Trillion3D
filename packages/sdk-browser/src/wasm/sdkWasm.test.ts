@@ -193,3 +193,46 @@ test('a module that cannot run here is no refusal of memory', async (t) => {
   const { requireSdkWasm } = await fresh()
   await assert.rejects(requireSdkWasm(MODULE), /SDK_WASM_UNAVAILABLE/)
 })
+
+test('a compile the page policy refuses is refused by that name, its violation heard after the throw', async (t) => {
+  const target = new EventTarget()
+  Object.assign(globalThis, { addEventListener: target.addEventListener.bind(target) })
+  t.after(() => delete (globalThis as { addEventListener?: unknown }).addEventListener)
+  const { requireSdkWasm } = await fresh()
+  // The browser throws first, then fires the violation in a task of its own.
+  t.mock.method(WebAssembly, 'instantiate', () => {
+    setTimeout(() => {
+      const event = Object.assign(new Event('securitypolicyviolation'), {
+        blockedURI: 'wasm-eval',
+        effectiveDirective: 'script-src',
+        disposition: 'enforce',
+      })
+      target.dispatchEvent(event)
+    }, 0)
+    throw new WebAssembly.CompileError(
+      'WebAssembly.instantiate(): Wasm code generation disallowed by embedder',
+    )
+  })
+  const refused = (error: EngineError) =>
+    error.code === 'RESOURCE_BLOCKED_BY_POLICY' &&
+    error.details.directive === 'script-src' &&
+    /add 'wasm-unsafe-eval' to script-src/.test(error.message)
+  await assert.rejects(requireSdkWasm(MODULE), refused)
+  // Kept: it would fail again in this page, said at every ask without compiling again.
+  const asked = (WebAssembly.instantiate as unknown as { mock: { callCount(): number } }).mock
+  await assert.rejects(requireSdkWasm(MODULE), refused)
+  assert.equal(asked.callCount(), 1)
+})
+
+test('a compile refused in words that name the policy, no violation heard, is refused by that name too', async (t) => {
+  const { requireSdkWasm } = await fresh()
+  t.mock.method(WebAssembly, 'instantiate', () => {
+    throw new WebAssembly.CompileError(
+      'WebAssembly.instantiate(): Refused to compile or instantiate WebAssembly module because \'unsafe-eval\' is not an allowed source of script in the following Content Security Policy directive: "script-src https://unpkg.com"',
+    )
+  })
+  await assert.rejects(
+    requireSdkWasm(MODULE),
+    (error: EngineError) => error.code === 'RESOURCE_BLOCKED_BY_POLICY',
+  )
+})

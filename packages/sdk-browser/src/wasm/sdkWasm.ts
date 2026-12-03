@@ -4,6 +4,7 @@ import { sha256Hex } from '../geometry/streaming/sha256Hex.ts'
 import { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
 import { madeAt } from '../../../sdk-core/src/contracts/allocation.ts'
 import { ownMemoryPages, PAGE_BYTES } from './wasmMemory.ts'
+import { compileRefusal } from '../geometry/cluster/policyRefusals.ts'
 
 /**
  * Loader of the SDK WebAssembly module (`packages/page-codec-wasm`). There is only one module,
@@ -140,7 +141,9 @@ const moduleBytes = (source: ByteSource) =>
  *  (`madeAt`) for the memory it defines (`ownMemoryPages`). A browser that refuses it — each
  *  WebAssembly memory reserves its address space, which a renderer runs out of — is
  *  `MEMORY_REFUSED`, asked again by the next caller (`requireSdkWasm`, `held`); a start no store may
- *  ask is the engine's defect, said at every ask; a module that cannot run here never can. A read
+ *  ask is the engine's defect, said at every ask; a compile the page's security policy refuses
+ *  (`compileRefusal`) is `RESOURCE_BLOCKED_BY_POLICY`, said at every ask; a module that cannot run
+ *  here never can. A read
  *  that failed — a body cut on its way among them — rejects as it failed: no module that cannot
  *  run here. */
 async function instantiate(source: ByteSource): Promise<SdkWasm | null> {
@@ -154,9 +157,20 @@ async function instantiate(source: ByteSource): Promise<SdkWasm | null> {
     return (ready = instance.exports as unknown as SdkWasm)
   } catch (error) {
     if (error instanceof EngineError) throw error
+    const policy = await compileRefusal(error)
+    if (policy) throw compileBlocked(policy)
     return null
   }
 }
+
+/** The page's security policy refusing to compile the module (`compileRefusal`): an address cut
+ *  off — kept, said at every ask —, named with what the page lacks. */
+const compileBlocked = ({ blocked, directive }: { blocked: string; directive: string }) =>
+  new EngineError(
+    'RESOURCE_BLOCKED_BY_POLICY',
+    `The SDK module (kernels.wasm) may not be compiled: the page's Content-Security-Policy (${directive}) refuses WebAssembly (${blocked}); add 'wasm-unsafe-eval' to ${directive}`,
+    { url: 'kernels.wasm', status: null, contentType: null, cutOff: true, directive, blocked },
+  )
 
 /**
  * The module, instantiated once and for all, or an error naming that the page encoder has nowhere
@@ -165,7 +179,8 @@ async function instantiate(source: ByteSource): Promise<SdkWasm | null> {
  * but one another request would meet again (a 4xx, an address cut off) is made again at the next
  * call (`held`).
  * @throws EngineError `RESOURCE_BLOCKED_BY_POLICY` when the page's Content-Security-Policy refuses
- *   the module's file, kept and said at every call (`held`);
+ *   the module's file, or its compile (`script-src` without `'wasm-unsafe-eval'`), kept and said at
+ *   every call (`held`);
  *   `RESOURCE_HTTP_ERROR` when the module's file could not be read, asked again
  *   at the next call unless that read would fail again (`held`) — a body cut on its way rejects with its
  *   own error, asked again too; `MEMORY_REFUSED` when the browser refused the module its memory,

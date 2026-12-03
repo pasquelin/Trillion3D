@@ -39,12 +39,27 @@ export function hearPolicy(hook: (origin: string) => void) {
 /** `url` without its fragment, which no request sends nor a report names; none for no address. */
 const unfragmented = (url: string) => (URL.canParse(url) ? url.split('#')[0] : undefined)
 
-/** A violation heard: an enforced one kept by the address it blocked. */
+/** What a violation names in place of an address when the policy refused to compile code — the
+ *  WebAssembly a page without `'wasm-unsafe-eval'` may not compile among it. */
+const CODE = new Set(['eval', 'wasm-eval'])
+/** The policy's refusal to compile code, once heard; and what waits a moment for it
+ *  (`compileRefusal`). */
+let codeRefusal: PolicyRefusal | undefined
+const codeWaiters = new Set<() => void>()
+
+/** A violation heard: an enforced one kept by the address it blocked, or as the code the page may
+ *  not compile. */
 function heard(event: Event) {
   const { blockedURI, effectiveDirective, violatedDirective, disposition } = event as Violation
+  if (disposition === 'report') return
+  const directive = effectiveDirective || violatedDirective || 'policy'
+  if (CODE.has(blockedURI ?? '')) {
+    codeRefusal = { blocked: blockedURI!, directive }
+    return codeWaiters.forEach((wake) => wake())
+  }
   const blocked = unfragmented(blockedURI ?? '')
-  if (!blocked || disposition === 'report') return
-  refusals.set(blocked, { blocked, directive: effectiveDirective || violatedDirective || 'policy' })
+  if (!blocked) return
+  refusals.set(blocked, { blocked, directive })
   const { origin } = new URL(blocked)
   told.forEach((hook) => hook(origin))
 }
@@ -65,4 +80,38 @@ export function refusedByPolicy(url: string): PolicyRefusal | undefined {
   const address = unfragmented(url)
   if (!address) return undefined
   return refusals.get(address) ?? refusals.get(new URL(address).origin)
+}
+
+/** The wait, ms, for the violation of a compile that just failed: the browser fires it in a task of
+ *  its own, after the compile threw. Paid only by a compile that failed. */
+export const COMPILE_SETTLE_MS = 100
+
+/** Whether `error`, a compile's failure, says the page's policy refused it — what an engine that
+ *  fires no violation leaves to read. */
+const saysPolicy = (error: unknown) =>
+  /content.security.policy|unsafe-eval|\bCSP\b/i.test(
+    String((error as Error | undefined)?.message ?? error),
+  )
+
+/**
+ * Whether the page's security policy refused to compile code — the WebAssembly a `script-src`
+ * without `'wasm-unsafe-eval'` refuses —, asked once a compile failed with `error`: its violation,
+ * heard already or within `COMPILE_SETTLE_MS`, or, none heard, the error's own words naming the
+ * policy. None for a compile that failed for another cause (a module this engine cannot run).
+ */
+export function compileRefusal(error: unknown): Promise<PolicyRefusal | undefined> {
+  listenPolicy()
+  const fallback = () =>
+    codeRefusal ??
+    (saysPolicy(error) ? { blocked: 'wasm-eval', directive: 'script-src' } : undefined)
+  if (codeRefusal) return Promise.resolve(codeRefusal)
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer)
+      codeWaiters.delete(done)
+      resolve(fallback())
+    }
+    const timer = setTimeout(done, COMPILE_SETTLE_MS)
+    codeWaiters.add(done)
+  })
 }
