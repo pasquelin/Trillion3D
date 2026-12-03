@@ -1,14 +1,22 @@
 #!/usr/bin/env node
 // The CDN bundle, a step of `pnpm run build` after the `tsc` output it bundles: the browser entry
 // as one minified ES module, `dist/trillion3d.module.js`, with its source map. Beside it, at the
-// root of `dist/`, what it starts or fetches by its own URL (`besideModule`, `import.meta.url`):
-// the workers, each one standalone module, the WebAssembly modules, and the optional
-// families' chunks, fetched on first use (`bundle-fold.ts`). A page loads it with one import.
-// Beside them, the files only modules ask (`BUNDLE_MODULES`), which a host may leave out.
-import { copyFileSync, existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+// root of `dist/`, what it starts (`besideModule`): the workers, each one standalone module, and the
+// optional families' chunks, fetched on first use (`bundle-fold.ts`). What it fetches by its own
+// URL (`import.meta.url`), the WebAssembly modules and the data files (`RESOURCES`), it names where
+// the module tree ships them, their one copy in the package (`rebasedUrls`). A page loads it with
+// one import. Beside them, the files only modules ask (`BUNDLE_MODULES`), which a host may leave out.
+import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
 import { build, type BuildOptions, type Metafile } from 'esbuild'
-import { CHUNK_PREFIX, CORE_ENTRY, familyChunks, foldPlugin, type Family } from './bundle-fold.ts'
+import {
+  CHUNK_PREFIX,
+  CORE_ENTRY,
+  familyChunks,
+  foldPlugin,
+  ownUrlsPlugin,
+  type Family,
+} from './bundle-fold.ts'
 import { BUNDLE_SOURCES, bundleSources } from './core-sources.ts'
 import { BUILT_RESOURCES } from './built-resources.ts'
 import { filesOfModules, moduleRoots } from './module-files.ts'
@@ -23,7 +31,7 @@ export const BUNDLE_ENTRY = 'trillion3d.module.js'
  *  out when every module listed for it is off. */
 export const BUNDLE_MODULES = 'trillion3d.module.js.modules.json'
 
-/** The resources a page fetches beside the bundle, copied there by their built path. */
+/** The resources a page fetches, by their built path under `dist/`, where the bundle names them. */
 export const RESOURCES = [
   'sdk-browser/src/wasm/kernels.wasm',
   'sdk-browser/src/gpu/noise/blueNoise.bin',
@@ -34,7 +42,8 @@ export const RESOURCES = [
   'sdk-browser/src/physics/joltPhysicsThreads.wasm',
 ]
 
-/** Whether `name`, a file at the root of `dist/`, is one this step writes. */
+/** Whether `name`, a file at the root of `dist/`, is one this step writes, or a copy of a resource
+ *  an earlier build wrote there. */
 const written = (name: string) =>
   name.startsWith(CHUNK_PREFIX) ||
   name.startsWith(BUNDLE_ENTRY) ||
@@ -95,7 +104,8 @@ export function entryChunks(metafile: Pick<Metafile, 'outputs'>, dist: string) {
  * The files of the bundle at `dist` only modules ask, each with the modules that ask it
  * (`filesOfModules`): the core's outputs as `metafile` lists them, named under `dist`, from the
  * page's entry; each module's families by the chunks the build made of them (`entryChunks`), its
- * workers and its resources by the names they take beside the bundle, where no import reaches them.
+ * workers by the names they take beside the bundle and its resources by their path in the module
+ * tree, where the bundle names them (`rebasedUrls`): no import reaches either.
  */
 export function bundleModules(metafile: Pick<Metafile, 'outputs'>, dist: string) {
   const outputs = Object.fromEntries(
@@ -110,7 +120,7 @@ export function bundleModules(metafile: Pick<Metafile, 'outputs'>, dist: string)
     familyChunks(dist, family, entries).flatMap(({ chunk }) => (chunk ? [chunk] : []))
   return filesOfModules(
     outputs,
-    moduleRoots(BUNDLE_ENTRY, { family: chunks, worker: beside, resource: beside }),
+    moduleRoots(BUNDLE_ENTRY, { family: chunks, worker: beside, resource: (path) => [path] }),
   )
 }
 
@@ -147,6 +157,7 @@ async function buildBundle(dist: string) {
       ...common,
       entryNames: '[name]',
       entryPoints: WORKERS.map((path) => join(dist, path)),
+      plugins: [ownUrlsPlugin(dist)],
     }),
   ])
   for (const name of readdirSync(dist))
@@ -154,11 +165,6 @@ async function buildBundle(dist: string) {
       const path = join(dist, name)
       writeFileSync(path, stripShaderComments(readFileSync(path, 'utf8')))
     }
-  for (const path of [
-    ...RESOURCES,
-    ...BUILT_RESOURCES.filter((built) => existsSync(join(dist, built))),
-  ])
-    copyFileSync(join(dist, path), join(dist, basename(path)))
   writeFileSync(join(dist, BUNDLE_SOURCES), JSON.stringify(bundleSources(core.metafile, dist)))
   writeFileSync(join(dist, BUNDLE_MODULES), JSON.stringify(bundleModules(core.metafile, dist)))
 }

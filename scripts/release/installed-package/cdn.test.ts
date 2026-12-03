@@ -13,11 +13,16 @@ test('the physics of the CDN bundle is its worker, its modules and the chunk tha
     { path: 'trillion3d-chunk-B.js', text: 'export const c=1;' },
     { path: 'physicsWorker.js', text: '' },
   ]
-  const files = [...chunks.map(({ path }) => path), 'joltPhysics.wasm', 'joltPhysicsThreads.wasm']
-  assert.deepEqual(physicsFiles([...files, 'kernels.wasm'], chunks).sort(), [
-    'joltPhysics.wasm',
-    'joltPhysicsThreads.wasm',
+  // The modules where the module tree ships them, the bundle's one copy.
+  const files = [
+    ...chunks.map(({ path }) => path),
+    'sdk-browser/src/physics/joltPhysics.wasm',
+    'sdk-browser/src/physics/joltPhysicsThreads.wasm',
+  ]
+  assert.deepEqual(physicsFiles([...files, 'sdk-browser/src/wasm/kernels.wasm'], chunks).sort(), [
     'physicsWorker.js',
+    'sdk-browser/src/physics/joltPhysics.wasm',
+    'sdk-browser/src/physics/joltPhysicsThreads.wasm',
     'trillion3d-session-A.js',
   ])
 })

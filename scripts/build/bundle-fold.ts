@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { basename, dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, relative, resolve } from 'node:path'
 import type { Plugin } from 'esbuild'
+import { posixPath } from '../git/repository-files.ts'
 
 /** The module a page imports, under `dist/`: the core, from which every family is fetched. */
 export const CORE_ENTRY = 'sdk/browser.js'
@@ -157,8 +158,39 @@ const CORE_LINK = 'trillion3d:core'
  */
 export const linkedToCore = (source: string) => `${source}\nimport "${CORE_LINK}";\n`
 
+/** A URL a module names by its own, `new URL('./x', import.meta.url)`, its first argument a
+ *  relative string literal, over any lines. */
+const OWN_URL = /new URL\(\s*(["'])(\.{1,2}\/[^"'\n]+)\1\s*,\s*import\.meta\.url\s*,?\s*\)/g
+
+/**
+ * `source`, the module at `path`, with every URL it names by its own (`OWN_URL`) named from `root`,
+ * the folder the bundle's files are written to: the file stays the one the module tree ships, its
+ * one copy in the package (`./sdk-browser/src/wasm/kernels.wasm`). A call keeps its line.
+ */
+export function rebasedUrls(source: string, path: string, root: string) {
+  return source.replace(OWN_URL, (_call, quote: string, specifier: string) => {
+    const target = posixPath(relative(root, resolve(dirname(path), specifier)))
+    return `new URL(${quote}./${target}${quote}, import.meta.url)`
+  })
+}
+
+/** The esbuild plugin of a bundle written to `root` whose modules are folded by none: every URL a
+ *  module names by its own named from `root` (`rebasedUrls`). The workers' build takes it. */
+export function ownUrlsPlugin(root: string): Plugin {
+  return {
+    name: 'own-urls',
+    setup(build) {
+      build.onLoad({ filter: /\.js$/ }, async ({ path }) => ({
+        contents: rebasedUrls(await readFile(path, 'utf8'), path, root),
+        loader: 'js',
+      }))
+    },
+  }
+}
+
 /** The esbuild plugin folding every dynamic import under `root` but the families', the core's entry
- *  and each family linked to the core (`linkedToCore`). */
+ *  and each family linked to the core (`linkedToCore`), and naming every URL a module names by its
+ *  own from `root`, where the bundle is written (`rebasedUrls`). */
 export function foldPlugin(root: string): Plugin {
   const families = Object.values(FAMILY_MODULES)
     .flat()
@@ -177,8 +209,9 @@ export function foldPlugin(root: string): Plugin {
         loader: 'js',
       }))
       build.onLoad({ filter: /\.js$/ }, async ({ path }) => {
-        const folded = foldDynamicImports(await readFile(path, 'utf8'), (specifier) =>
-          families.includes(resolve(dirname(path), specifier)),
+        const folded = foldDynamicImports(
+          rebasedUrls(await readFile(path, 'utf8'), path, root),
+          (specifier) => families.includes(resolve(dirname(path), specifier)),
         )
         return {
           contents: path === core || families.includes(path) ? linkedToCore(folded) : folded,

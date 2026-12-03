@@ -1,33 +1,36 @@
 import { mkdirSync, readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { runInstalledBrowser } from './browser.ts'
 import type { InstalledBrowserProof } from './browser-result.ts'
-import { missingBeside, PHYSICS_RULE, type EmittedChunk } from './beside.ts'
+import { missingBeside, PHYSICS_RULE, unresolvedUrls, type EmittedChunk } from './beside.ts'
 import { BUNDLE_ENTRY } from '../../build/build-bundle.ts'
 import { FAMILY_MODULES, familyChunks, type Family } from '../../build/bundle-fold.ts'
 import type { Run } from './contracts.ts'
+import { filesUnder, underFolder } from '../../git/repository-files.ts'
 
 /** Where the fixture server serves the unpacked archive, as a CDN serves a package's files. */
 const CDN_PATH = '/cdn/package/dist'
 
-/** The bundle's files at the root of the archive's `dist/`, as a CDN lists them. */
-function bundleFiles(dist: string) {
-  return readdirSync(dist, { withFileTypes: true })
-    .filter((entry) => entry.isFile())
-    .map(({ name }) => name)
-}
+/** What a chunk of the CDN bundle finds beside it: the workers it starts (`besideModule`). The
+ *  WebAssembly modules it fetches by its own URL are found where the URL points
+ *  (`unresolvedUrls`), the module tree's one copy; a bundle that names none lost the code that
+ *  loads them. */
+const CDN_RULES = [
+  { marker: 'kernels.wasm', beside: [] },
+  { marker: PHYSICS_RULE.marker, beside: ['physicsWorker.js'] },
+]
 
 /** The name a chunk starts the physics worker by (`besideModule('physicsWorker', …)`), quoted:
  *  the core names `physicsWorker.js` too, in its build provenance, and starts nothing. */
 const STARTS_PHYSICS = /["']physicsWorker["']/
 
-/** The bundle's physics among its `files`: the worker and modules found beside the chunk that
- *  starts them (`beside.ts`), and every such chunk of `chunks`. A page that
+/** The bundle's physics among its `files` (paths under `dist/`): the worker and modules, wherever
+ *  the package ships them (`beside.ts`), and every chunk of `chunks` that starts them. A page that
  *  enables no physics requests none of them. */
 export function physicsFiles(files: string[], chunks: EmittedChunk[]): string[] {
   const beside = PHYSICS_RULE.beside
   const starting = chunks.filter(({ text }) => STARTS_PHYSICS.test(text)).map(({ path }) => path)
-  return [...new Set([...files.filter((name) => beside.includes(name)), ...starting])]
+  return [...new Set([...files.filter((path) => beside.includes(basename(path))), ...starting])]
 }
 
 /** The bundle's other optional families (`build/bundle-fold.ts`): the chunk of each one's code, by
@@ -47,7 +50,7 @@ const requested = (paths: string[], files: string[]) => {
   return paths.filter((path) => served.has(path))
 }
 
-/** The CDN bundle unpacked from the archive: its `dist/`, the files at its root, its chunks. */
+/** The CDN bundle unpacked from the archive: its `dist/`, every file under it, its chunks. */
 export interface UnpackedCdn {
   dist: string
   files: string[]
@@ -55,9 +58,9 @@ export interface UnpackedCdn {
 }
 
 /**
- * The packed archive unpacked under the fixture's `cdn/`, its `dist/` checked: the core module
- * and, beside each chunk, the workers and WebAssembly modules it names. Returns that `dist/`, its
- * files and its chunks.
+ * The packed archive unpacked under the fixture's `cdn/`, its `dist/` checked: the core module,
+ * beside each chunk the workers it starts, and every file a chunk fetches by its own URL where the
+ * URL points. Returns that `dist/`, its files and its chunks.
  */
 export function unpackCdn(fixture: string, run: Run): UnpackedCdn {
   const archive = readdirSync(fixture).find((name) => name.endsWith('.tgz'))
@@ -66,12 +69,12 @@ export function unpackCdn(fixture: string, run: Run): UnpackedCdn {
   // Relative paths: the GNU tar of Git Bash on Windows reads `C:` as a remote host.
   run('tar', ['-xzf', archive, '-C', 'cdn'], fixture)
   const dist = join(fixture, 'cdn/package/dist')
-  const files = bundleFiles(dist)
+  const files = filesUnder(dist).map((path) => underFolder(dist, path))
   if (!files.includes(BUNDLE_ENTRY)) throw new Error('archive has no CDN bundle')
   const chunks = files
-    .filter((name) => name.endsWith('.js'))
+    .filter((path) => path.endsWith('.js') && !path.includes('/'))
     .map((path) => ({ path, text: readFileSync(join(dist, path), 'utf8') }))
-  const missing = missingBeside(chunks, files)
+  const missing = [...missingBeside(chunks, files, CDN_RULES), ...unresolvedUrls(chunks, files)]
   if (missing.length) throw new Error(`CDN bundle: ${missing.join('; ')}`)
   return { dist, files, chunks }
 }

@@ -39,7 +39,10 @@ world.modules.editor.clear('physics') // the game's word holds again: the simula
 
 **Files a host may leave out.** A module that is off fetches none of its files. Beside the CDN
 module, `dist/trillion3d.module.js.modules.json` lists every file of `dist/` that only modules ask,
-each with the modules that ask it; a file it does not list is one any world may ask. A host
+each with the modules that ask it, by its path under `dist/`; a file it does not list is one any
+world may ask. The workers and the chunks sit beside the module; the WebAssembly modules and the
+data files sit where the module tree ships their one copy (`sdk-browser/src/…`), where the bundle
+fetches them too. A host serving the bundle itself copies `dist/` whole, keeping every path. A host
 serving the engine leaves a file out when every module listed for it is off in EVERY world it
 serves and no module that is on requires it (`requires`), and the file's source map (`<file>.map`)
 with it. A module off by default (the sky, the stats, the physics, the path tracing, the sampled lighting) is off while no word — the
@@ -101,11 +104,15 @@ share alone lists both, and stays while either may run.
 
 ```js
 // trillion3d.module.js.modules.json (chunk hashes shortened)
-{ "benchmarkWorker.js": ["benchmark"], "cloudNoise.bin": ["sky"], "cloudPattern.bin": ["sky"],
+{ "benchmarkWorker.js": ["benchmark"],
+  "sdk-browser/src/modules/sky/clouds/cloudNoise.bin": ["sky"],
+  "sdk-browser/src/modules/sky/clouds/cloudPattern.bin": ["sky"],
   "compilerHostWorker.js": ["compiler"], "compilerThreadWorker.js": ["compiler"],
-  "joltPhysics.wasm": ["physics"], "joltPhysicsThreads.wasm": ["physics"],
+  "sdk-browser/src/physics/joltPhysics.wasm": ["physics"],
+  "sdk-browser/src/physics/joltPhysicsThreads.wasm": ["physics"],
   "physicsWorker.js": ["physics"], "trillion3d-audioCode-X.js": ["audio"],
-  "trillion3d-compiler.wasm": ["compiler"], "trillion3d-decalCode-X.js": ["decals"],
+  "sdk-browser/src/compiler/trillion3d-compiler.wasm": ["compiler"],
+  "trillion3d-decalCode-X.js": ["decals"],
   "trillion3d-markCode-X.js": ["marks"],
   "trillion3d-aoCode-X.js": ["ambientOcclusion"],
   "trillion3d-autoExposureCode-X.js": ["autoExposure"],
