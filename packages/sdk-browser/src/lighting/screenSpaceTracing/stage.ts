@@ -392,7 +392,7 @@ function denoiseRun(
     samples,
     preConvolution,
     temporal,
-    frame: rt.run.frame,
+    frame: rt.run.images,
     cut: !!frame.historyCut,
     noiseFrame: noiseFrame(rt) % 8,
     exposure: frame.preExposure ?? 1,
