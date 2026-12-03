@@ -11,26 +11,48 @@
  * what is waited for (`network`, `waitingFor`).
  */
 export const LOADING_WORDS = {
+  /** The graphics device asked of the browser, before anything is drawn. */
   device: 'Asking for the graphics device',
+  /** The world's models fetched and read. */
   models: 'Loading the models',
+  /** The meshes made by code read and cut before the session opens, with their count. */
   meshes: 'Preparing the meshes',
+  /** The session opening the view, or a step of its preparation with no words of its own. */
   opening: 'Opening the view',
+  /** The scene's cache read, its manifest first. */
   cache: 'Reading the cache',
+  /** The scene and its resources read into the session. */
   scene: 'Reading the scene',
+  /** The pages of the first view loaded, with their count. */
   pages: 'Loading the pages of the view',
+  /** The run-time distance fields of the meshes the first image waits for, with their count. */
   fields: 'Building the distance fields of the meshes',
+  /** The textures prepared on the GPU. */
   textures: 'Preparing the textures',
+  /** The resources of the see-through surfaces prepared on the GPU. */
   blendResources: 'Preparing the see-through surfaces',
+  /** The programs that find what the view sees compiled. */
   visibilityPrograms: 'Compiling the visibility programs',
+  /** The layers of the see-through surfaces prepared on the GPU. */
   transparentCompaction: 'Preparing the see-through layers',
+  /** The lighting and antialiasing programs compiled. */
   lightingPrograms: 'Compiling the lighting programs',
+  /** The direct lights prepared on the GPU. */
   directLights: 'Preparing the lights',
+  /** The shadow programs compiled. */
   shadowPipelines: 'Compiling the shadow programs',
+  /** The programs of the light passes over the whole view compiled. */
   globalPasses: 'Compiling the light passes',
+  /** The geometry cut on the GPU to what the view needs. */
   gpuCut: 'Cutting the geometry for the view',
+  /** The first cut prepared from what the view covers. */
   coverageBootstrap: 'Preparing the first cut',
+  /** The programs the first image draws with compiled. */
   firstImagePrograms: 'Compiling the programs of the first image',
+  /** The first image drawn and presented. */
   image: 'Drawing the first image',
+  /** A read waiting on the network, whatever the step: once its host is known, its words name it
+   *  (`waitingFor`). */
   network: 'Waiting for the network',
 } as const
 
