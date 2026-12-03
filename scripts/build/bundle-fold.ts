@@ -2,7 +2,6 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { basename, dirname, join, relative, resolve } from 'node:path'
 import type { Plugin } from 'esbuild'
-import { posixPath } from '../git/repository-files.ts'
 
 /** The module a page imports, under `dist/`: the core, from which every family is fetched. */
 export const CORE_ENTRY = 'sdk/browser.js'
@@ -169,7 +168,7 @@ export const OWN_URL = /new URL\(\s*(["'])(\.{1,2}\/[^"'\n]+)\1\s*,\s*import\.me
  */
 function rebasedUrls(source: string, path: string, root: string) {
   return source.replace(OWN_URL, (_call, quote: string, specifier: string) => {
-    const target = posixPath(relative(root, resolve(dirname(path), specifier)))
+    const target = relative(root, resolve(dirname(path), specifier)).replaceAll('\\', '/')
     return `new URL(${quote}./${target}${quote}, import.meta.url)`
   })
 }
