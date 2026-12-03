@@ -8,7 +8,7 @@ import { pagedShadowDescentWgsl } from './traversalWgsl.ts'
 import { SUNS_LAYOUT } from '../../../../lighting/shadows/pagedShadow/layout.fixture.ts'
 import { descentBorn, descentOcclusion, keepDescentBorn } from './traversalPass.ts'
 import { createPreviousPoses } from '../../../../geometry/dag/previousPoses.ts'
-import { markDrawn } from '../../../../geometry/dag/bornMarks.ts'
+import { markDrawn, markEncoded } from '../../../../geometry/dag/bornMarks.ts'
 import { commitSubmitted } from '../../../../gpu/core/frameRetire.ts'
 import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import type { RecordTexture } from '../../../../gpu/core/recordTexture.ts'
@@ -92,7 +92,7 @@ test('a side view drawn between main images leaves the maps’ pyramid its own n
   const side = { bornFirst: 0 }
   poses.born(5, 2)
   poses.drawn()
-  markDrawn(poses.kept, side)
+  markDrawn(poses.kept, side, markEncoded(poses.kept))
   assert.equal(side.bornFirst, 8, 'the side view: none since its image')
   assert.equal(descentBorn(res, scene), 5, 'the maps: the two their pyramid never saw')
   // The next main image's pyramid sees them once submitted.
@@ -100,4 +100,22 @@ test('a side view drawn between main images leaves the maps’ pyramid its own n
   keepDescentBorn(next, res, scene)
   commitSubmitted(next)
   assert.equal(descentBorn(res, scene), 8)
+})
+
+// The maps' pyramid sees the placements made before its frame was encoded: one made between that
+// encode and the submit — a part held for its slot, the landed roots joined meanwhile — is one it
+// never saw, and stays unseen once the frame is submitted.
+test('a caster made between the maps’ pyramid’s encode and its submit is one it never saw', () => {
+  const { device } = fakeDevice()
+  const table = { copyTexels() {} } as unknown as RecordTexture
+  const poses = createPreviousPoses(device, table, 8)
+  const scene = { kept: poses.kept } as unknown as Parameters<typeof descentBorn>[1]
+  const res = {
+    occlusion: { born: { bornFirst: 0 }, copied: true },
+  } as unknown as PagedShadowResources
+  const main = device.createCommandEncoder()
+  keepDescentBorn(main, res, scene)
+  poses.born(6, 1)
+  commitSubmitted(main)
+  assert.equal(descentBorn(res, scene), 6)
 })
