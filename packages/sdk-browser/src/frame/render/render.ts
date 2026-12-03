@@ -4,7 +4,7 @@ import type { ViewCamera } from '../../camera/world.ts'
 import { renderGpuCut } from './gpuCut.ts'
 import { shadowsFollowSurfaces } from '../../lighting/shadows/casters/followChanges.ts'
 import { CAUSE, NOT_DRAWN } from '../../diagnostic/why/names.ts'
-import { checkCutEpoch, uploadWorlds } from './worldUpload.ts'
+import { uploadWorlds } from './worldUpload.ts'
 import { holdWebgpuFrame, imageNotDrawn } from '../loop/hold.ts'
 import { releaseHeld } from '../loop/slot.ts'
 import { countMainImage, taaRuns } from '../backend/state/renderScale.ts'
@@ -214,7 +214,6 @@ function drawFrameInputs(
   run.cutHeld = run.cutPosesHeld = false
   marks.gateEnd = cpuNow()
   const worldsMoved = uploadWorlds(rt)
-  checkCutEpoch(rt)
   // The GPU deformation of this image, on the poses just uploaded (#357).
   rt.vis.deformationCode?.updateWebgpuDeformation(rt, cam)
   // The reach the surfaces' offsets add to their roots' bounds, and the shadows they stale.

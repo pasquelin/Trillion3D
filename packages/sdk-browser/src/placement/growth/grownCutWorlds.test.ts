@@ -71,8 +71,8 @@ function scaleRow(rt: WebgpuPagesRuntime, rows: PlacementRows, row: number, x: n
 }
 
 test('a pose sent to the running cut while one is made beside reaches the adopted one, and so does its way back', async () => {
-  // The cut takes what the running one was sent (`takeWorldsOf`): what it last received is that, so
-  // a pose moved back to the one its packing held still goes up — no move kept for it, none replayed.
+  // The cut copies what the running one was sent (`takeWorldsOf`) and is sent every world at its
+  // adoption: a pose moved back to the one its packing held still goes up — no move kept for it.
   const world = await session(4)
   try {
     const { rt } = world
@@ -118,6 +118,26 @@ test('a cut made beside the running one takes no row write before its adoption, 
     beside.dispatch(createSelectionUniforms())
     assert.equal(rootWord(), NO_INDEX, 'its adoption wrote the parked row')
     assert.equal(typeof beside.epoch, 'number', 'stamped at its adoption')
+  } finally {
+    world.dispose()
+  }
+})
+
+test('a pose that moved since the cut was packed is told moved at its adoption, as a send tells it', async () => {
+  // The running cut was sent it, the adopted one copies it: the tree, the boxes and the cuts in
+  // hand of the adopted one follow it all the same (`updateWorlds`, `worldRevision`).
+  const world = await session(4)
+  try {
+    const { rt } = world
+    const rows = rt.layout.selectionRoots[0].placement!.rows
+    await world.add(5_000)
+    startGrownCut(rt)
+    scaleRow(rt, rows, 0, rows.matrices[0] + 3)
+    await rt.growth?.making
+    const beside = rt.growth!.ready!.cut,
+      before = beside.worldRevision
+    assert.ok(adoptGrownCut(rt), 'adopted')
+    assert.ok(beside.worldRevision > before, 'the pose it was packed before is told moved')
   } finally {
     world.dispose()
   }

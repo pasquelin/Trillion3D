@@ -193,11 +193,11 @@ export type GpuSelection = JoinedObject & {
   keepPosesOf(older: GpuSelection, ranks?: Renumbering): void
   /** The worlds `older`, the cut this one replaces, holds of the placements both hold — those it
    *  holds, never the room its tables keep —, copied on the GPU run by run, each at its new rank
-   *  where `ranks` compacted them; `sent`, the worlds the host sent it at those ranks, taken as the
-   *  ones this cut last received, which its next send is compared with. How many of its first
-   *  placements it took: the others hold what its packing wrote (`../../frame/prepare/cut.ts`,
-   *  `adoptCut`, writes them from their rows). */
-  takeWorldsOf(older: GpuSelection, sent: Float32Array, ranks?: Renumbering): number
+   *  where `ranks` compacted them: the poses a parent composed on the GPU among them included. How
+   *  many of its first placements took theirs. What it last received stays what its packing wrote:
+   *  its adoption sends every world, those that differ from it going up and told moved
+   *  (`../../frame/prepare/cut.ts`, `adoptCut`). */
+  takeWorldsOf(older: GpuSelection, ranks?: Renumbering): number
   /** The rows' epoch its words and worlds are the rows' at (`RunState.rowsEpoch`): stamped by its
    *  adoption and by each upload of the worlds; none for a cut made beside the running one, not
    *  adopted yet, which no row write reaches. */
