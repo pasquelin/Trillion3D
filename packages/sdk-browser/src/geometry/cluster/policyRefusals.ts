@@ -152,7 +152,7 @@ const probed = (blocked: string) => /[?&]t3d-probe=/.test(blocked)
 /** The addresses whose probe the page's policy refused, without the probe's own query nor fragment
  *  (`probeAddress`), the `PROBES_KEPT` last ones: never a read's refusal. Kept by address, not by
  *  origin: a policy may allow an origin's reads' folder and refuse its root. */
-const probesRefused = new Set<string>()
+const probesRefused = new Map<string, PolicyRefusal>()
 const PROBES_KEPT = 256
 
 /** `url` as its probes are kept (`probesRefused`): without the probe's query nor its fragment. */
@@ -164,16 +164,16 @@ function probeAddress(url: string) {
 }
 
 /** `address` kept among the probes refused, the oldest let go past `PROBES_KEPT`. */
-function keepProbeRefused(address: string) {
+function keepProbeRefused(address: string, refusal: PolicyRefusal) {
   probesRefused.delete(address)
-  probesRefused.add(address)
-  if (probesRefused.size > PROBES_KEPT) probesRefused.delete(probesRefused.values().next().value!)
+  probesRefused.set(address, refusal)
+  if (probesRefused.size > PROBES_KEPT) probesRefused.delete(probesRefused.keys().next().value!)
 }
 
-/** Whether the page's policy refused a probe of `url` (`connect-src`): no probe there can tell the
- *  network, whatever it does (`probeOutcome`'s `'unprobeable'`). */
+/** The page's policy's refusal of a probe of `url` (`connect-src`), where it was heard: no probe
+ *  there can tell the network, whatever it does (`probeOutcome`'s `'unprobeable'`). */
 export const probeRefused = (url: string) =>
-  probesRefused.size > 0 && URL.canParse(url) && probesRefused.has(probeAddress(url))
+  probesRefused.size > 0 && URL.canParse(url) ? probesRefused.get(probeAddress(url)) : undefined
 
 /** A violation heard: an enforced one of a read, or of a WebAssembly compile, taken
  *  (`notePolicyRefusal`); one of an address's code kept for the imports (`scriptRefusals`), never
@@ -194,7 +194,7 @@ function heard(event: Event) {
     return
   }
   if (ofRequest(violation) && probed(blockedURI)) {
-    if (URL.canParse(blockedURI)) keepProbeRefused(probeAddress(blockedURI))
+    if (URL.canParse(blockedURI)) keepProbeRefused(probeAddress(blockedURI), refusalOf(violation))
   } else if (ofWasm(violation) || ofRequest(violation)) notePolicyRefusal(refusalOf(violation))
 }
 

@@ -63,7 +63,7 @@ function unprobed(t: TestContext) {
   return { run, up, state, back }
 }
 
-test('a chunk whose probes the page’s policy refuses is its own probe: sent again at each step of its gate, never faster, it lands once the network is back', async (t) => {
+test('a chunk whose probes the page’s policy refuses is its own probe: sent again at each step of its gate, never faster, it lands once the network is back within its steps', async (t) => {
   const url = 'https://unprobed.example/dist/trillion3d-hairCode-X.js'
   const { run, up } = unprobed(t)
   let imports = 0
@@ -77,13 +77,36 @@ test('a chunk whose probes the page’s policy refuses is its own probe: sent ag
     () => {},
   )
   const loaded = outcome(code.load())
-  await run(30_000)
+  await run(8_000)
   assert.equal(loaded.done, false, 'waited on, never refused: the network may be down')
   assert.equal(link.waits(), 'unprobed.example')
-  assert.ok(imports >= 3 && imports <= 10, `sent again at each step of its gate (${imports})`)
+  assert.ok(imports >= 2 && imports <= 5, `sent again at each step of its gate (${imports})`)
   up.now = true
   await run(10_000, () => loaded.done)
   assert.deepEqual(loaded.value, { name: 'hair strands' })
+})
+
+test('a chunk absent where the page’s policy lets no probe tell ends once its gate’s steps are spent: FAMILY_LOAD_FAILED naming the directive to widen', async (t) => {
+  const url = 'https://unprobed-absent.example/dist/trillion3d-volumesCode-X.js'
+  const { run } = unprobed(t)
+  let imports = 0
+  const code = onDemand(
+    'density volumes',
+    () => (imports++, Promise.reject(fetchFailed(url))),
+    () => {},
+  )
+  const loaded = outcome(code.load())
+  await run(60_000, () => loaded.done)
+  const error = loaded.error as EngineError
+  assert.equal(error?.code, 'FAMILY_LOAD_FAILED')
+  assert.match(
+    error.message,
+    /density volumes family did not load: .*no probe .* tell a network outage from a missing file.*connect-src/,
+  )
+  assert.equal(error.details.directive, 'connect-src')
+  assert.ok(imports <= 8, `ended within its gate's steps (${imports})`)
+  await run(10_000)
+  assert.equal(link.waits(), undefined, 'its gate, waited on by none, let go at its wait’s end')
 })
 
 test('offline, a chunk whose probes the page’s policy refuses waits for the platform: never sent in a loop', async (t) => {

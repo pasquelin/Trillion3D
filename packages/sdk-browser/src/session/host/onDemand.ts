@@ -1,6 +1,6 @@
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { pause } from '../../geometry/cluster/checked.ts'
-import { link } from '../../geometry/cluster/connectivity.ts'
+import { GATE_STEPS, link } from '../../geometry/cluster/connectivity.ts'
 import {
   editedDirective,
   importDone,
@@ -8,6 +8,7 @@ import {
   importSent,
   listenPolicy,
   policyBlocked,
+  probeRefused,
 } from '../../geometry/cluster/policyRefusals.ts'
 import { RETRY_AFTER_CAP_MS } from '../../geometry/cluster/retryCap.ts'
 import { FAMILY_LOAD_FAILED_ID } from './familyLoadFailedId.ts'
@@ -24,6 +25,20 @@ const loadRefused = (family: string, cause: unknown) =>
     `${FAMILY_LOAD_FAILED_ID} FAMILY_LOAD_FAILED: the ${family} family did not load: ${String(cause)}`,
     { id: FAMILY_LOAD_FAILED_ID, family, cause },
   )
+
+/** The refusal of `family`, its import failing by `cause` at `address` — its chunk, else its
+ *  origin's root — where the page's policy lets no probe of that origin tell a network outage from a
+ *  missing file, once its gate's waits reached their longest (`GATE_STEPS`): the directive to widen
+ *  named, as the policy wrote it. */
+function untellable(family: string, cause: unknown, address: string) {
+  const refusal = probeRefused(address) ?? { blocked: address, directive: 'connect-src' }
+  const written = editedDirective(refusal)
+  return new EngineError(
+    'FAMILY_LOAD_FAILED',
+    `${FAMILY_LOAD_FAILED_ID} FAMILY_LOAD_FAILED: the ${family} family did not load: the page's Content-Security-Policy (${refusal.directive}) lets no probe of ${new URL(address).origin} tell a network outage from a missing file, and its code still fails (${String(cause)}); allow that origin in ${written}`,
+    { id: FAMILY_LOAD_FAILED_ID, family, cause, directive: refusal.directive, written },
+  )
+}
 
 /** The words of an import whose fetch failed: Chromium's and Firefox's end with the module's
  *  address, or with no address where Firefox gives none; Safari's name none. */
@@ -71,7 +86,9 @@ async function judged(
   // Refused by the policy at an earlier round — a dependency's violation the browser, keeping the
   // failure, fires no more —: refused so again, as the page's policy holds for its life.
   if (kept?.code === 'RESOURCE_BLOCKED_BY_POLICY') return kept
-  return (await link.judge(origin, url, undefined, true)) ? 'reached' : 'network'
+  const where = await link.judge(origin, url, undefined, true)
+  if (where === 'address' || where === 'origin') return 'reached'
+  return where === 'untellable' ? where : 'network'
 }
 
 /** What is left of the pause a refusal at `refusedAt` keeps before the next round: the HTTP loader's
@@ -165,11 +182,14 @@ function refusalsOf(refused: (error: EngineError) => void, ended: () => void) {
  *  (`link.ready`) — waited on, the gate's own probe deciding: an import is never one —, each failure
  *  judged (`judged`): the module once one lands; the network's, the next import waits at the gate,
  *  as long as the network is down; its origin reached, the next goes at once, and reached again,
- *  the chunk itself is at fault — absent, refused, broken —; else the refusal judged, the round's
- *  before (`kept`) told to it. */
+ *  the chunk itself is at fault — absent, refused, broken —; where no probe may tell, the platform
+ *  online, sent again at each of its gate's waits and refused once they reached their longest
+ *  (`untellable`); else the refusal judged, the round's before (`kept`) told to it. */
 async function imported<M>(family: string, load: () => Promise<M>, kept?: EngineError) {
   let origin = ORIGIN,
-    reached = false
+    reached = false,
+    // Its failures in a row where no probe may tell (`'untellable'`), the platform online.
+    untold = 0
   // Listened to before any import: the browser may fire a refusal's violation before it rejects.
   listenPolicy()
   for (;;) {
@@ -187,6 +207,9 @@ async function imported<M>(family: string, load: () => Promise<M>, kept?: Engine
       if (verdict === 'reached' && reached)
         return { landed: false as const, refusal: loadRefused(family, cause) }
       reached = verdict === 'reached'
+      untold = verdict === 'untellable' ? untold + 1 : 0
+      if (untold > GATE_STEPS)
+        return { landed: false as const, refusal: untellable(family, cause, url ?? `${origin}/`) }
     } finally {
       importDone()
     }
