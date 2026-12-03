@@ -208,6 +208,24 @@ test('what a frame tells shown is read alike by every reader of its metrics, at 
   assert.equal(metricsOf(rt).owedShownCount, 1)
 })
 
+test('a frame a capture holds tells nothing it told before: once a frame, whatever its path', async () => {
+  const { rt, tick, frame } = await pacedQuad(1)
+  tick(0, false)
+  const first = frame(awayCamera)
+  tick(1, true)
+  await answered()
+  tick(2, false)
+  assert.equal(frame(camera).told, first.image)
+  // A capture draws aside: the frame the loop asks is not drawn, and published all the same.
+  Object.assign(rt.capture, { capturing: true, surfaceRenderAllowed: false })
+  try {
+    renderWebgpuPages(rt, camera())
+  } finally {
+    Object.assign(rt.capture, { capturing: false })
+  }
+  assert.equal(metricsOf(rt).owedShown, null, 'nothing put on since: nothing told again')
+})
+
 /** A run of the main view for the slot's steps alone, its main image `image`, no record open. */
 function slotRun(image: number) {
   return {

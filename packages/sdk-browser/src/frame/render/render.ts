@@ -64,8 +64,11 @@ function renderImage(rt: WebgpuPagesRuntime, camera: ViewCamera, aspect: number 
     !capture.surfaceRenderAllowed &&
     !run.lost &&
     !rt.context.signal?.aborted
-  )
+  ) {
+    // Its frame is published all the same: it tells what went on the canvas since the frame before.
+    if (rt.views.active === rt.views.main) tellOwedShown(run)
     return void captureDrawing(capture)
+  }
   // A frame that holds its submit for its last image's slot is sent before any other image
   // begins: nothing reaches the device ahead of its work, the image it waited for drawn aside for
   // its own slot (`../loop/slot.ts` `releaseHeld`).
