@@ -40,12 +40,13 @@ export const F32_SCOPE = {
   f32: each((x) => Math.fround(Number(x))),
   vec3f: vector(3, (x) => Math.fround(Number(x))),
   vec4f: vector(4, (x) => Math.fround(Number(x))),
-  // Two columns of three, the clear coat's diffuse and specular; zero without arguments.
-  mat2x3f: (a: Value = [0, 0, 0], b: Value = [0, 0, 0]) => [a, b],
   dot,
   cross: (a: Value, b: Value) => cross(num(a), num(b)),
-  length: (v: Value) => Math.fround(Math.sqrt(dot(v, v))),
+  // A scalar's length is its magnitude, its normal its sign.
+  length: (v: Value) =>
+    Array.isArray(v) ? Math.fround(Math.sqrt(dot(v, v))) : Math.abs(Number(v)),
   normalize: (v: Value) => {
+    if (!Array.isArray(v)) return Math.fround(Number(v) / Math.abs(Number(v)))
     const r = Math.fround(1 / Math.sqrt(dot(v, v)))
     return num(v).map((x) => Math.fround(x * r))
   },

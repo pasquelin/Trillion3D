@@ -169,6 +169,16 @@ export const builtins = {
   mat2x2f: (...values: Array<number | number[]>) => Mat2Rows.of(values),
   mat3x2f: (...values: Array<number | number[]>) => Mat2Rows.of(values),
   mat3x3f: (...columns: number[][]) => new Mat3(columns),
+  // Two columns of three; zero without arguments.
+  mat2x3f: (...columns: number[][]) =>
+    new Mat3(
+      columns.length
+        ? columns
+        : [
+            [0, 0, 0],
+            [0, 0, 0],
+          ],
+    ),
   mat4x4f: (...values: Array<number | number[]>) => new Mat(values.flat()),
   vec2f: vector(2, float),
   vec3f: vector(3, float),
