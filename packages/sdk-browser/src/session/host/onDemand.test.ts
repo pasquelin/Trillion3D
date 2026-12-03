@@ -355,3 +355,22 @@ test('Safari’s words for an import that failed name no address: judged at the 
   await run(1_000, () => loaded.done)
   assert.deepEqual([loaded.value, imports, probes.length], [{ name: 'audio' }, 2, 1])
 })
+
+test('a policy violation fired before the import rejects is heard: the page is listened to before the first import', async (t) => {
+  forgetPolicy()
+  const url = new URL('../../geometry/cluster/trillion3d-decalCode-X.js', import.meta.url).href
+  const { fire } = platform(t)
+  const { run, probes } = server(t, [200])
+  const code = onDemand(
+    'decals',
+    async () => {
+      fire(violation(url, 'enforce', 'script-src-elem'))
+      throw fetchFailed(url)
+    },
+    () => {},
+  )
+  const loaded = outcome(code.load())
+  await run(1_000, () => loaded.done)
+  assert.equal((loaded.error as EngineError).code, 'RESOURCE_BLOCKED_BY_POLICY')
+  assert.equal(probes.length, 0)
+})
