@@ -188,6 +188,7 @@ export function keepFrame(
   eye: ArrayLike<number>,
   preExposure: number,
   render: ArrayLike<number>,
+  counts: Partial<Pick<FrameRing, 'accumulated' | 'last'>> = ring,
 ) {
   const frame = ring.frames[plan.current]
   frame.viewProjection.set(viewProjection)
@@ -195,9 +196,9 @@ export function keepFrame(
   frame.preExposure = preExposure
   frame.render[0] = render[0]
   frame.render[1] = render[1]
-  ring.accumulated =
+  counts.accumulated =
     holds && ring.accumulated > 0 ? Math.min(ring.accumulated + 1, rollingCount(ring.sequence)) : 1
-  ring.last = plan.rolling
+  counts.last = plan.rolling
 }
 
 /** The ring forgets every image, as a dropped history does. */

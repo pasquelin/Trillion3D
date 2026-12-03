@@ -1,4 +1,5 @@
 import { NEVER_SEEN } from '../../../frame/backend/state/previousCamera.ts'
+import { stampFor } from '../../../gpu/core/stampOnSubmit.ts'
 import type { AmbientOcclusionSettings } from '../../../../../sdk-core/src/contracts/ambientOcclusionOptions.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { clipToPreviousClip } from '../../../../../math/src/matrix/matrix4Motion.ts'
@@ -280,11 +281,13 @@ export function horizonMethod(
       if (horizon.temporal) putMotion(scratch, image.before?.viewProjection, image.viewProjection)
       const ahead = passes[history.parity]
       drawPasses(ahead, scratch, settings, shape, history, encoder, view, needed, image)
+      // The history the next image reads, once this one is submitted (`stampOnSubmit`).
       if (horizon.temporal) {
-        history.valid = true
-        history.images++
-        history.parity = history.parity ? 0 : 1
-        history.seen = image.counted
+        const next = stampFor(encoder, history)
+        next.valid = true
+        next.images = history.images + 1
+        next.parity = history.parity ? 0 : 1
+        next.seen = image.counted
       }
       return view.textures.ao
     },

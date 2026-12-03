@@ -1,4 +1,5 @@
 import { subsurfaceCheckerboardOn } from '../../../../sdk-core/src/contracts/subsurfaceScatteringOptions.ts'
+import { stampOnSubmit } from '../../gpu/core/stampOnSubmit.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import {
@@ -302,11 +303,9 @@ export function encodeSubsurfaceScattering(
     pixel.encode(encoder, run.frame, shape, groups.common, needed.color, view.textures.pass2, x, y)
   } else state.pixel?.forget()
   drawRecombine(encoder, view, groups, pipelines, gpu.hdrView!)
-  if (!shape.forceSeparable) {
-    state.written = written
-    state.valid = true
-    state.seen = run.images
-  }
+  // The history the next image reads, once this one is submitted (`stampOnSubmit`).
+  if (!shape.forceSeparable)
+    stampOnSubmit(encoder, state, { written, valid: true, seen: run.images })
   state.drawn = true
 }
 

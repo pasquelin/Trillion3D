@@ -1,4 +1,5 @@
 import { programSwapped, type LandingGate } from '../deferred/compileLedger.ts'
+import { stampOnSubmit } from '../../gpu/core/stampOnSubmit.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { copyMatrix4 } from '../../../../math/src/matrix/matrix4.ts'
@@ -194,14 +195,15 @@ function fogTemporalHistory(device: GPUDevice, buffer: GPUBuffer, sampler: GPUSa
       const { views } = held!
       return groups.of(turn, layout, [colour, depth, vectors, views[turn], views[1 - turn], level])
     },
-    /** The next image's turn, after one drawn in `drawn` under the pre-exposure `preExposure`. */
+    /** The next image's turn, after one drawn in `drawn` under the pre-exposure `preExposure`, once
+     *  `encoder`, which drew it, is submitted (`stampOnSubmit`): a dropped image leaves it. */
     advance(
+      encoder: GPUCommandEncoder,
       { width, height }: { readonly width: number; readonly height: number },
       preExposure: number,
     ) {
-      state.turn = 1 - state.turn
-      state.drawnBefore = [width, height]
-      state.writtenUnder = preExposure
+      const values = { turn: 1 - state.turn, drawnBefore: [width, height] as const }
+      stampOnSubmit(encoder, state, { ...values, writtenUnder: preExposure })
     },
   }
 }
@@ -289,7 +291,7 @@ export function createFogTemporalGpu(device: GPUDevice, failed: (error: unknown)
         down = ceilDiv(drawn.height, TEMPORAL_GROUP)
       dispatchOn(pass, stage.pipeline, group, across, down)
       pass.end()
-      history.advance(drawn, input.preExposure)
+      history.advance(encoder, drawn, input.preExposure)
     },
     dispose() {
       history.release()
