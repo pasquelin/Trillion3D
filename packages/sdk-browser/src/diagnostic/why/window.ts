@@ -116,9 +116,10 @@ const leaves = (why: WhyRecord, reader: WhyReader) => () => {
 export function openWhy(why: WhyRecord): WhyHandle {
   const reader = { openedAt: why.ring.filed, seen: why.counts.slice() }
   const { seen } = reader
-  why.readers.push(reader)
   // Its reader goes as the window closes, closed or collected unclosed: none counts for a handle gone.
+  // The window opened first: one that fails to open leaves no reader behind.
   const window = openRowWindow(why.ring, leaves(why, reader))
+  why.readers.push(reader)
   return {
     read() {
       const span = window.take()
