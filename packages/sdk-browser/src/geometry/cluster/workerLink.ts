@@ -2,8 +2,8 @@
  * THE LINK OF A WORKER THIS THREAD STARTED, heard (`linkReport.ts`): the host its reads wait on
  * becomes one this thread's `link.waits` says — a world's loading says it as `network` —, and an
  * address its page's policy refused becomes one this thread refuses, by name, with no request. Its
- * reports stop there: the worker's own listeners never see them. A worker that fails or is
- * terminated waits on nothing more.
+ * reports stop there: the worker's own listeners never see them. A worker that failed to load or
+ * is terminated waits on nothing more.
  */
 import { link } from './connectivity.ts'
 import { isLinkReport } from './linkReport.ts'
@@ -24,7 +24,11 @@ export function hearWorker(worker: Worker, inherits: boolean) {
     if (report.waits !== undefined) link.heard(worker, report.waits)
   })
   const gone = () => link.heard(worker, null)
-  worker.addEventListener('error', gone)
+  // A script that never loaded fires a bare `error`; an error thrown inside a worker that runs on
+  // fires an `ErrorEvent`, its message said, its reads still waiting where they were.
+  worker.addEventListener('error', (event) => {
+    if (typeof (event as Partial<ErrorEvent>).message !== 'string') gone()
+  })
   const terminate = worker.terminate.bind(worker)
   worker.terminate = () => {
     gone()
