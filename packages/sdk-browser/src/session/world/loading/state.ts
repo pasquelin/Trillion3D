@@ -21,7 +21,9 @@ export type FirstImageFields = { readonly built: number; readonly waited: number
 
 /** A fault that stopped the world's opening: its code and its words. */
 export interface WorldLoadingFault {
+  /** The code of the engine's error that stopped it (`EngineError`). */
   readonly code: string
+  /** The words of that error. */
   readonly message: string
 }
 
@@ -409,8 +411,32 @@ export function whenFirstImageShown(loading: WorldLoadingState): Promise<void> {
   })
 }
 
-/** The words of the engine's loading indicator in a page's language: by step id
- *  (`LOADING_WORDS`), and `fault` (`{message} ({code})`); English for a word left out. */
+/**
+ * The words of the engine's loading indicator in a page's language: by step id
+ * (`LOADING_WORDS`), and `fault` (`{message} ({code})`); English for a word left out.
+ * @property device - The words for asking for the graphics device.
+ * @property models - The words for loading the models.
+ * @property meshes - The words for preparing the meshes.
+ * @property opening - The words for opening the view.
+ * @property cache - The words for reading the cache.
+ * @property scene - The words for reading the scene.
+ * @property pages - The words for loading the pages of the view.
+ * @property fields - The words for building the distance fields of the meshes.
+ * @property textures - The words for preparing the textures.
+ * @property blendResources - The words for preparing the see-through surfaces.
+ * @property visibilityPrograms - The words for compiling the visibility programs.
+ * @property transparentCompaction - The words for preparing the see-through layers.
+ * @property lightingPrograms - The words for compiling the lighting programs.
+ * @property directLights - The words for preparing the lights.
+ * @property shadowPipelines - The words for compiling the shadow programs.
+ * @property globalPasses - The words for compiling the light passes.
+ * @property gpuCut - The words for cutting the geometry for the view.
+ * @property coverageBootstrap - The words for preparing the first cut.
+ * @property firstImagePrograms - The words for compiling the programs of the first image.
+ * @property image - The words for drawing the first image.
+ * @property network - The words for waiting for the network.
+ * @property fault - The words of a fault, `{message}` and `{code}` filled in.
+ */
 export type LoadingWords = Partial<Record<WorldLoadingStep | 'fault', string>>
 
 /** The engine's loading indicator over the world's canvas, as a page asks it at its creation:
