@@ -3,7 +3,7 @@ import { madeBytesOf } from '../../../gpu/core/textureBytes.ts'
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { dispatchOn } from '../../../gpu/core/computeStages.ts'
 import { loadOnlyUsage } from '../../../gpu/core/loadOnlyTarget.ts'
-import { commitOnSubmit } from '../../../gpu/core/frameRetire.ts'
+import { commitOnSubmit, isSubmittedEncoder } from '../../../gpu/core/frameRetire.ts'
 import { turnOnSubmit } from '../../../gpu/core/turnOnSubmit.ts'
 import { SCREEN_SPACE_BINDINGS as B } from '../rayCastWgsl.ts'
 import { SCREEN_SPACE_GROUP_SIDE } from '../screenSpaceQuality.ts'
@@ -346,13 +346,29 @@ export function encodeDenoiseKeep(
     ceilDiv(height, SCREEN_SPACE_GROUP_SIDE),
   )
   pass.end()
-  const staged = { frame, slot, encoder: new WeakRef(encoder) }
-  meta.staged = staged
+  meta.staged = { frame, slot, encoder: new WeakRef(encoder) }
   // Kept only if this encoder is the one submitted: one dropped never commits (`commitOnSubmit`).
-  commitOnSubmit(encoder, () => {
-    if (meta.staged === staged) meta.staged = undefined
-    meta.previousKept = meta.keptFrame
-    meta.keptFrame = frame
-    meta.slot = slot
-  })
+  commitOnSubmit(encoder, keepCommitOf(meta))
+}
+
+/** The commit of each meta's keep (`encodeDenoiseKeep`), made at its first: no closure an image. */
+const keepCommits = new WeakMap<DenoiseMeta, () => void>()
+
+/** `meta`'s commit: the keep staged by the encoder just submitted becomes the kept surface. A keep
+ *  staged since by another encoder, not submitted yet, stays staged and commits at its own submit. */
+function keepCommitOf(meta: DenoiseMeta) {
+  let commit = keepCommits.get(meta)
+  if (!commit) {
+    commit = () => {
+      const staged = meta.staged
+      const encoder = staged?.encoder.deref()
+      if (!staged || !encoder || !isSubmittedEncoder(encoder)) return
+      meta.staged = undefined
+      meta.previousKept = meta.keptFrame
+      meta.keptFrame = staged.frame
+      meta.slot = staged.slot
+    }
+    keepCommits.set(meta, commit)
+  }
+  return commit
 }

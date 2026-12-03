@@ -7,7 +7,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDeviceCore.ts'
 import { commitSubmitted, dropSubmitted } from '../../../gpu/core/frameRetire.ts'
-import { createDenoiseMeta, createDenoiseSignal, encodeDenoise, type DenoiseRun } from './frame.ts'
+import {
+  createDenoiseMeta,
+  createDenoiseSignal,
+  encodeDenoise,
+  encodeDenoiseKeep,
+  type DenoiseRun,
+} from './frame.ts'
 import type { ScreenSpaceInputs } from '../frame.ts'
 
 const SIZE = 16
@@ -48,7 +54,13 @@ function denoiser() {
     encodeDenoise(device, encoder, signal, meta, inputs, view(), source, run)
     return encoder
   }
-  return { signal, encode }
+  /** Image `image`'s surface kept, as the trace's stage keeps it beside the denoise. */
+  const keep = (image: number) => {
+    const encoder = device.createCommandEncoder()
+    encodeDenoiseKeep(device, encoder, meta, inputs, view(), image, SIZE, SIZE)
+    return encoder
+  }
+  return { signal, meta, encode, keep }
 }
 
 test('an image dropped leaves the history the image before wrote; its retry reads it', () => {
@@ -62,4 +74,20 @@ test('an image dropped leaves the history the image before wrote; its retry read
   // Its retry, the same image 11, submitted.
   commitSubmitted(encode(11))
   assert.deepEqual({ turn: signal.turn, lastFrame: signal.lastFrame }, { turn: 2, lastFrame: 11 })
+})
+
+// The surface kept beside the history (`encodeDenoiseKeep`) moves alike, at its encoder's submit
+// alone: the image before's stands across a dropped image, and its retry keeps its own.
+test('the kept surface moves at its image’s submit alone: a dropped image keeps the one before', () => {
+  const { meta, keep } = denoiser()
+  commitSubmitted(keep(10))
+  const kept = { keptFrame: meta.keptFrame, slot: meta.slot }
+  assert.equal(kept.keptFrame, 10)
+  dropSubmitted(keep(11))
+  assert.deepEqual({ keptFrame: meta.keptFrame, slot: meta.slot }, kept, 'nothing kept')
+  commitSubmitted(keep(11))
+  assert.deepEqual(
+    [meta.keptFrame, meta.previousKept, meta.slot, meta.staged],
+    [11, 10, 1 - kept.slot, undefined],
+  )
 })
