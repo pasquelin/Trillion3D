@@ -70,3 +70,36 @@ test('an image is stale only where it repeats the last one judged at another pos
   assert.equal(staleImage({ last: a, pose: 60 }, a, 61, false), false, 'the eye still')
   assert.equal(staleImage({ last: null, pose: -1 }, a, 61, true), false, 'after a frame unjudged')
 })
+
+test('a held image is the image of a frame whose pose is the very pose it was drawn with', () => {
+  // A still eye: every frame stands at one pose, the engine rightly holds its image.
+  const still = createPairing(() => true)
+  still.want(0)
+  still.posed()
+  still.ended('drawn')
+  for (const [frame, held] of [
+    [1, 'still'],
+    [2, 'heldOnAnswer'],
+    [3, 'withheld'],
+  ] as const) {
+    still.want(frame)
+    still.posed()
+    still.ended(held)
+    assert.equal(still.shown, frame, held)
+  }
+  assert.equal(still.count, 1, 'no new image shown')
+  // A moving eye: a held image stays the pose before's, the frame unpaired.
+  const moving = createPairing((a, b) => a === b)
+  moving.want(0)
+  moving.posed()
+  moving.ended('drawn')
+  moving.want(1)
+  moving.posed()
+  moving.ended('still')
+  assert.equal(moving.shown, 0)
+  // A frame that says nothing of its image pairs nothing.
+  still.want(4)
+  still.posed()
+  still.ended(null)
+  assert.equal(still.shown, 3)
+})
