@@ -26,14 +26,13 @@ export type PyramidSource = {
   /** The view's temporal revision its image was drawn at (`gate.temporalRevision`): a cut since
    *  leaves it standing for nothing. */
   revision: number
-  /** Whether the image that built it was submitted (`notePyramidDrawn`): one built and never
+  /** Whether the encoder that built it was submitted (`notePyramidBuilt`): one built and never
    *  submitted stands for nothing — the texture holds an older image's pyramid. */
   drawn: boolean
-  /** The placements made since its image was encoded (`notePyramidBuilt`), applied once it is
-   *  submitted (`notePyramidDrawn`): which it never saw. `pending`, its own, taken at the encode and
-   *  applied at the submit, held by a cut's kept poses in between (`markEncoded`). */
+  /** The placements made since its image was encoded (`notePyramidBuilt`), applied once the encoder
+   *  that built it is submitted: which it never saw. The pending mark is that encoder's own, taken at
+   *  the encode and held by a cut's kept poses until it settles (`TAKEN_MARK`). */
   readonly born: BornMark
-  readonly pending: BornMark
 }
 
 /** Each view's last built pyramid's source (`viewState`): its levels retired as it is let go,

@@ -8,8 +8,9 @@ import { matrixAtRenderOrigin } from '../../../../math/src/projection/renderOrig
 import { taaRenderMatrix } from '../../post/taa/frame.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { builtPrime, type PrimeBuilt } from './primeBuilt.ts'
-import { follows, markDrawn, markEncoded } from '../../geometry/dag/bornMarks.ts'
-import { cutPyramid, pyramidSources, standingSource } from './pyramidSources.ts'
+import { follows, markEncoded, TAKEN_MARK, type TakenMark } from '../../geometry/dag/bornMarks.ts'
+import { resetHistory, stampRecord, type StampKind } from '../../gpu/core/stampOnSubmit.ts'
+import { cutPyramid, pyramidSources, standingSource, type PyramidSource } from './pyramidSources.ts'
 
 /**
  * THE PYRAMID THE CUT'S OCCLUSION READS (`../../geometry/dag/shader/occlusionWgsl.ts`), and what it
@@ -19,7 +20,7 @@ import { cutPyramid, pyramidSources, standingSource } from './pyramidSources.ts'
  * read through the levels uniform it was built with — copied on the GPU behind the build, since a
  * render scale that moves rewrites the Hi-Z's own before the next image's main pass reads it
  * (`GpuHiz.extent`) —, all kept here, the view's own, as the image notes its pyramid built
- * (`notePyramidBuilt`), standing once that image is submitted (`notePyramidDrawn`). The poses the last frame drew are the cut's
+ * (`notePyramidBuilt`), standing once the encoder that built it is submitted (`BUILT`). The poses the last frame drew are the cut's
  * (`../../geometry/dag/previousPoses.ts`).
  *
  * A pyramid stands for the view's next image while it is the one in place — the texture a resize
@@ -34,10 +35,21 @@ const NONE_BORN = 0xffffffff
 /** Bytes of a levels uniform. */
 const LEVELS_BYTES = HIZ_LEVELS.words * 4
 
+/** The pyramid `encoder` built stands for the view's next image once that encoder is submitted:
+ *  never at a submit of another — an image that built none —, never where it is dropped, nor where a
+ *  later build took the source since (`resetHistory`). Its mark lands with it (`TAKEN_MARK`). */
+const BUILT: StampKind<PyramidSource, TakenMark> = {
+  ...TAKEN_MARK,
+  apply(source, taken) {
+    source.drawn = true
+    TAKEN_MARK.apply(source, taken)
+  },
+}
+
 /** The drawn view's pyramid was built from its image, drawn under `cam`, into `encoder`: what the
- *  view's next main pass tests against when it holds the image's `whole` depth, nothing otherwise.
- *  A source of another pyramid, or of none, goes, its levels retired — this image's main pass may
- *  bind them (`../../gpu/core/frameRetire.ts`). */
+ *  view's next main pass tests against when it holds the image's `whole` depth, nothing otherwise,
+ *  standing once `encoder` is submitted (`BUILT`). A source of another pyramid, or of none, goes,
+ *  its levels retired — this image's main pass may bind them (`../../gpu/core/frameRetire.ts`). */
 export function notePyramidBuilt(
   rt: WebgpuPagesRuntime,
   encoder: GPUCommandEncoder,
@@ -66,13 +78,16 @@ export function notePyramidBuilt(
     revision: 0,
     drawn: false,
     born: { bornFirst: 0 },
-    pending: { bornFirst: 0 },
   }
   source.revision = rt.run.gate.temporalRevision
   source.drawn = false
+  // The source is this build's: an encoder that built before it and is not yet submitted lands
+  // nothing — its matrix is no longer the source's.
+  resetHistory(source)
+  const taken = stampRecord(encoder, source, BUILT)
   // The placements it sees: those made before now, its encode (`../../geometry/dag/bornMarks.ts`).
-  // At no kept poses, it holds no mark: an encode before it, dropped unsubmitted, lands nothing.
-  markEncoded(rt.run.gpuSelection?.poses.kept, source.pending)
+  const kept = rt.run.gpuSelection?.poses.kept
+  if (kept) markEncoded(kept, taken.pending)
   source.viewProj.set(taaRenderMatrix(rt, cam))
   writeClipDepth(source.depthMap, cam.projection)
   source.size[0] = rt.gpu.targetSize[0]
@@ -136,17 +151,4 @@ function primedOcclusion(uniforms: SelectionUniforms, primed: PrimeBuilt): CutPy
   prevViewProj.set(uniforms.viewProj)
   holdPrevious(uniforms, uniforms.depthMap, primed.size)
   return { view: primed.view, levels: primed.levels }
-}
-
-/** The drawn view's image was submitted (`../render/gpuCut.ts`, `encodeImage`): the pyramid it
- *  built — noted as it was encoded (`notePyramidBuilt`) — is the one its next image's main pass
- *  tests against. Until then none stands: an image built and never submitted leaves in the texture
- *  the pyramid of an image before, which its matrix does not describe. */
-export function notePyramidDrawn(rt: WebgpuPagesRuntime) {
-  const source = pyramidSources.get(rt.gpu)
-  if (!source) return
-  source.drawn = true
-  // The placements made since its encode are the ones it never saw (`../../geometry/dag/bornMarks.ts`).
-  // In the cut that holds it now, the one it was taken in or the one that replaced it meanwhile.
-  markDrawn(source.born, source.pending)
 }
