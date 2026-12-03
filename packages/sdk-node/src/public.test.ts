@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { prepare, prepareMany, createCompilationJob } from './index.mts'
 import { DEFAULT_SCOPE } from '../../sdk-core/src/contracts/base.ts'
 import { getSdkProvenance } from './compiler/provenance.mts'
@@ -66,7 +67,8 @@ test('a missing compiler is reported by contract', async () => {
 })
 test('getSdkProvenance hashes files without embedding source text', async () => {
   const provenance = await getSdkProvenance()
-  assert.equal(provenance.sdkVersion, '1.0.0')
+  const manifest = new URL('../../../package.json', import.meta.url)
+  assert.equal(provenance.sdkVersion, JSON.parse(readFileSync(manifest, 'utf8')).version)
   const sample = Object.values(provenance.files)[0] as FileProvenance
   assert.equal(typeof sample.sha256, 'string')
   assert.equal(sample.text, undefined)

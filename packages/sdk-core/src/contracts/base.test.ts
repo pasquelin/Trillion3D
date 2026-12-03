@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { DEFAULT_SCOPE, SDK_VERSION } from './base.ts'
 import { assertCachePointer } from './cache.ts'
@@ -12,6 +13,12 @@ import {
 import { resolveObjectSettings } from './objectOptions.ts'
 import { CUT_RULES, primitiveDistanceFactor } from './cutOptions.ts'
 import { resolveSetting } from './settingRules.ts'
+
+// One version, the package's: the release writes its manifest alone, and the engine reads it there.
+test("the engine version is the package's own", () => {
+  const manifest = new URL('../../../../package.json', import.meta.url)
+  assert.equal(SDK_VERSION, JSON.parse(readFileSync(manifest, 'utf8')).version)
+})
 
 test('the engine version parses as major.minor.patch for a host', () => {
   const parts = SDK_VERSION.split(/[-+]/)[0].split('.').map(Number)
