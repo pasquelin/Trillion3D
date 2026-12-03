@@ -32,10 +32,10 @@ type Shown = { image: number; verdict: number; count: number }
 
 /** The run's images drawn for their slot (`WebgpuRunState.slotImages`): the one due at the next
  *  slot (`presentDue`), the one owed while a frame drawn after it went on (`OwedImage`), those put
- *  on that no frame told yet (`putOn`), and those the frame published now tells (`told`,
- *  `tellOwedShown`). One record a run, made at its first image drawn so, its fields written in
- *  place. */
-export type SlotImages = { due: ForSlot; owed: ForSlot; putOn: Shown; told: Shown }
+ *  on that no frame told yet (`putOn`), those the frame published now tells (`told`,
+ *  `tellOwedShown`), and the number of the last main image drawn (`drawn`, `mainDrawn`). One record
+ *  a run, made at its first image drawn so, its fields written in place. */
+export type SlotImages = { due: ForSlot; owed: ForSlot; putOn: Shown; told: Shown; drawn: number }
 
 /** What a step of the slot reads: the run, the main image's number, the world's record of the
  *  frame's time. */
@@ -92,7 +92,9 @@ export function drawnForSlot(
     owed: none(),
     putOn: noneShown(),
     told: noneShown(),
+    drawn: NO_IMAGE,
   })
+  slots.drawn = rt.timing.mainImage
   dropForSlot(rt, 'due')
   const { due } = slots
   due.image = rt.timing.mainImage
@@ -101,6 +103,12 @@ export function drawnForSlot(
   due.role = rt.views.main.role
   due.because = because
   due.verdict = verdict
+}
+
+/** A main image drawn now, numbered `image` in its world (`imageDrawn`): the view's newest, which a
+ *  drop of an image drawn for its slot compares with (`dropForSlot`). */
+export function mainDrawn(run: WebgpuRunState, image: number) {
+  if (run.slotImages) run.slotImages.drawn = image
 }
 
 /** The frame's time filed its row `timed` of the image due (`fileFrameTimeOf`): amended with it. */
@@ -136,14 +144,15 @@ export function shownAtSlot(rt: SlotRun, which: Which) {
 }
 
 /** The image `which` names never goes on the canvas: its rows say it not drawn (`owedDropped`).
- *  Where it was the view's newest image — the main image the last frame drew (`mainImage`) —, the
- *  view shows none it asked: its next frame draws again (`notDrawn`, `unsettled.ts`). */
+ *  Where it was the view's newest image — the last main image drawn (`mainDrawn`), whatever frames
+ *  held since —, the view shows none it asked: its next frame draws again (`notDrawn`,
+ *  `unsettled.ts`). */
 export function dropForSlot(rt: SlotRun, which: Which) {
   const at = rt.run.slotImages?.[which]
   if (!at || at.image === NO_IMAGE) return
   settleImage(rt.run, at, VERDICT.notDrawn, NOT_DRAWN.owedDropped)
   amendFrameVerdict(rt.context.time, at.timed, VERDICT.drawnOwed, VERDICT.notDrawn)
-  if (at.image === rt.timing.mainImage) rt.run.frameVerdict = 'notDrawn'
+  if (at.image === rt.run.slotImages!.drawn) rt.run.frameVerdict = 'notDrawn'
   clearSlot(at)
 }
 

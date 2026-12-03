@@ -20,7 +20,7 @@ import { beginNoiseImage } from '../render/noiseFrame.ts'
 import { taaRuns } from '../backend/state/renderScale.ts'
 import { drawsEveryImage } from './everyImage.ts'
 import { recordDrawn, recordHeld, recordNotDrawn } from '../../diagnostic/why/image.ts'
-import { drawnForSlot } from './slotShown.ts'
+import { drawnForSlot, mainDrawn } from './slotShown.ts'
 import { noteHeldEmpty } from '../../diagnostic/why/heldCensus.ts'
 import { BECAUSE, DRAWN_BECAUSE, VERDICT } from '../../diagnostic/why/names.ts'
 import { isFinalImage } from '../render/finalImage.ts'
@@ -227,7 +227,10 @@ export function imageDrawn(rt: WebgpuPagesRuntime) {
       asked.because,
       recordDrawn(rt, VERDICT.drawnOwed, asked.because, asked.unsettled),
     )
-  else recordDrawn(rt, asked.verdict, asked.because, asked.unsettled)
+  else {
+    recordDrawn(rt, asked.verdict, asked.because, asked.unsettled)
+    if (rt.views.active === rt.views.main) mainDrawn(run, rt.timing.mainImage)
+  }
   asked.verdict = -1
   run.gpuSelection?.posesDrawn()
 }

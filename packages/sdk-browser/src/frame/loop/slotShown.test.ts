@@ -25,7 +25,9 @@ import { unsettledMask } from './unsettled.ts'
 import { slottedQuad } from './slot.fixture.ts'
 import {
   drawnForSlot,
+  dropForSlot,
   dueImage,
+  mainDrawn,
   owedForSlot,
   owedShownOf,
   shownAtSlot,
@@ -237,8 +239,21 @@ test('a session that goes drops the image due, owed or not, and the view draws a
   assert.equal(dueImage(rt.run), NO_IMAGE, 'dropped')
   assert.equal(rt.run.frameVerdict, 'notDrawn', 'its newest image: drawn again')
   drawnForSlot(rt, VERDICT.drawn, -1, -1)
+  // A main image drawn after it, with its frame.
   rt.timing.mainImage = 5
+  mainDrawn(rt.run, 5)
   rt.run.frameVerdict = 'drawn'
   dropOwed(rt)
   assert.equal(rt.run.frameVerdict, 'drawn', 'an image after it drawn: nothing to draw again')
+})
+
+test("an owed image dropped after a frame held still is the view's newest still: the view draws again", () => {
+  const rt = slotRun(4)
+  drawnForSlot(rt, VERDICT.drawn, -1, -1)
+  owedForSlot(rt.run)
+  // A frame stamped 5 at its entry, held still: no image drawn.
+  rt.timing.mainImage = 5
+  rt.run.frameVerdict = 'still'
+  dropForSlot(rt, 'owed')
+  assert.equal(rt.run.frameVerdict, 'notDrawn', 'the canvas shows no image the view asked')
 })
