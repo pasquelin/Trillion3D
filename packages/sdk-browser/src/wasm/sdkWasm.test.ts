@@ -10,6 +10,7 @@ import { sha256Hex } from '../geometry/streaming/sha256Hex.ts'
 import { QUICK_TRIES } from '../geometry/cluster/readBackoff.ts'
 import { shippedBytes } from '../geometry/cluster/shippedBytes.ts'
 import { platform, violation } from '../geometry/cluster/checked.fixture.ts'
+import { forgetPolicy } from '../geometry/cluster/policyRefusals.ts'
 import { ownMemoryPages, PAGE_BYTES } from './wasmMemory.ts'
 
 /** A request the network fails. */
@@ -226,5 +227,31 @@ test('a compile refused in words that name the policy, no violation heard, is re
   await assert.rejects(
     requireSdkWasm(MODULE),
     (error: EngineError) => error.code === 'RESOURCE_BLOCKED_BY_POLICY',
+  )
+})
+
+test('an eval of the page’s own the policy refused says nothing of a later compile’s failure', async (t) => {
+  forgetPolicy()
+  const { fire } = platform(t)
+  const { requireSdkWasm } = await fresh()
+  fire(violation('eval', 'enforce', 'script-src')) // the page's own script, before any compile
+  t.mock.method(WebAssembly, 'instantiate', () => {
+    throw new WebAssembly.CompileError('simd absent')
+  })
+  await assert.rejects(requireSdkWasm(MODULE), /SDK_WASM_UNAVAILABLE/)
+})
+
+test('an eval refused just after a compile failed is that compile’s refusal: an engine that names no wasm-eval', async (t) => {
+  forgetPolicy()
+  const { fire } = platform(t)
+  const { requireSdkWasm } = await fresh()
+  t.mock.method(WebAssembly, 'instantiate', () => {
+    setTimeout(() => fire(violation('eval', 'enforce', 'script-src')), 0)
+    throw new WebAssembly.CompileError('WebAssembly.instantiate(): code generation disallowed')
+  })
+  await assert.rejects(
+    requireSdkWasm(MODULE),
+    (error: EngineError) =>
+      error.code === 'RESOURCE_BLOCKED_BY_POLICY' && error.details.blocked === 'eval',
   )
 })

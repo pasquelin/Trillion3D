@@ -55,13 +55,13 @@ export const hearPolicy = (hook: (origin: string) => void) => told.subscribe(hoo
 /** `url` without its fragment, which no request sends nor a report names. */
 const unfragmented = (url: string) => url.split('#')[0]
 
-/** What a violation names in place of an address when the policy refused to compile code — the
- *  WebAssembly a page without `'wasm-unsafe-eval'` may not compile among it. */
-const CODE = new Set(['eval', 'wasm-eval'])
-/** The policy's refusal to compile code, once heard; and what waits a moment for it
- *  (`compileRefusal`). */
+/** The policy's refusal to compile WebAssembly (`wasm-eval`), once heard: kept for the page's life.
+ *  And the compiles that failed and wait a moment for their violation (`compileRefusal`), each
+ *  handed the refusal it heard: a `wasm-eval`, or an `eval` heard only meanwhile — what an engine
+ *  that names no `wasm-eval` says of a WebAssembly compile; an `eval` refused any other time is the
+ *  page's own script, which says nothing of the engine's compiles. */
 let codeRefusal: PolicyRefusal | undefined
-const codeWaiters = new Set<() => void>()
+const codeWaiters = new Set<(refusal: PolicyRefusal) => void>()
 
 /** The directive that refused, as the browser says it: the one it applied (`effectiveDirective`),
  *  else, for an engine that names none, the one the policy wrote (`violatedDirective`). */
@@ -77,8 +77,10 @@ const ofRequest = (violation: Violation) =>
 
 /** Whether a violation refused to compile WebAssembly: `wasm-eval` under `script-src` (or
  *  `default-src` standing for it). */
-const ofWasm = (violation: Violation) =>
-  violation.blockedURI === 'wasm-eval' && /^(?:script-src|default-src)$/.test(applied(violation))
+const ofWasm = (violation: Violation) => violation.blockedURI === 'wasm-eval' && ofScript(violation)
+
+/** Whether a violation was `script-src`'s, or `default-src` standing for it. */
+const ofScript = (violation: Violation) => /^(?:script-src|default-src)$/.test(applied(violation))
 
 /** Whether `blocked` is a probe's address (`probe.ts`, `t3d-probe`): its own each time, never an
  *  address a read names — kept, it would only grow the refusals. */
@@ -91,6 +93,10 @@ function heard(event: Event) {
   const violation = event as Violation
   const { blockedURI, disposition } = violation
   if (disposition === 'report' || !blockedURI) return
+  if (blockedURI === 'eval' && ofScript(violation)) {
+    const refusal = { blocked: blockedURI, directive: applied(violation) }
+    return codeWaiters.forEach((wake) => wake(refusal))
+  }
   if (ofWasm(violation) || (ofRequest(violation) && !probed(blockedURI)))
     notePolicyRefusal({ blocked: blockedURI, directive: applied(violation) })
 }
@@ -99,9 +105,9 @@ function heard(event: Event) {
  *  kept by the address it blocked, or as the code the page may not compile; the gates told, and
  *  the thread that started this one, where it is a worker (`reportUp`). */
 export function notePolicyRefusal(refusal: PolicyRefusal) {
-  if (CODE.has(refusal.blocked)) {
+  if (refusal.blocked === 'wasm-eval') {
     codeRefusal = refusal
-    codeWaiters.forEach((wake) => wake())
+    codeWaiters.forEach((wake) => wake(refusal))
   } else {
     if (!URL.canParse(refusal.blocked)) return
     const blocked = unfragmented(refusal.blocked)
@@ -148,15 +154,21 @@ export function compileRefusal(error: unknown): Promise<PolicyRefusal | undefine
   listenPolicy()
   if (codeRefusal) return Promise.resolve(codeRefusal)
   return new Promise((resolve) => {
-    const done = () => {
+    const done = (heard?: PolicyRefusal) => {
       clearTimeout(timer)
       codeWaiters.delete(done)
       resolve(
-        codeRefusal ??
+        heard ??
           (saysPolicy(error) ? { blocked: 'wasm-eval', directive: 'script-src' } : undefined),
       )
     }
-    const timer = setTimeout(done, COMPILE_SETTLE_MS)
+    const timer = setTimeout(() => done(), COMPILE_SETTLE_MS)
     codeWaiters.add(done)
   })
+}
+
+/** @internal Forgets every refusal heard: a test's page starts with none. */
+export function forgetPolicy() {
+  refusals.clear()
+  codeRefusal = undefined
 }
