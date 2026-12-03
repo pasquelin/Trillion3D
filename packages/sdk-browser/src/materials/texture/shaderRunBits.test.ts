@@ -165,3 +165,16 @@ test('a bitcast goes by its operand’s type: a word’s bits as they are, a flo
   )
   assert.deepEqual(run.f(-1, [-2, 0], 1), [0xffffffff, 0xfffffffe, 1, 0x3f800000])
 })
+
+// A stand-in the program does not declare is of no type, whatever its name: `subgroupMeanOf` is no
+// subgroup built-in, `atomicHalf` no atomic one, `textureLoadLuma` no texture read, so none of their
+// floats is read as the word of their first argument.
+test('an undeclared stand-in named like a built-in is no built-in', () => {
+  const run = shaderRun<{ f: (c: number[]) => number[] }>(
+    `@group(0) @binding(0) var words:texture_2d<u32>;
+fn f(c:vec2i)->vec3f{var w:i32;let m=subgroupMeanOf(c.x);let h=atomicHalf(&w);let l=textureLoadLuma(words,c);return vec3f(m*m,h*h,l*l);}`,
+    ['f'],
+    { words: {}, subgroupMeanOf: () => 0.5, atomicHalf: () => 0.25, textureLoadLuma: () => 0.75 },
+  )
+  assert.deepEqual(run.f([1, 2]), [0.25, 0.0625, 0.5625])
+})
