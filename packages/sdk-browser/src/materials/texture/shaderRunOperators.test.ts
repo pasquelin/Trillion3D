@@ -1,9 +1,9 @@
 // The runner's operators are one implementation (`shaderRunOperators.fixture.ts`, typed by
-// `shaderRunExpressions.fixture.ts`): a test's scope may wrap them in a precision — a rounding of
-// what they take and give, `r(b.$b(op, x, y))` with `b` the runner's `builtins` —, never answer an
-// operator itself. A private copy is right the day it is written and wrong in silence the day the
-// runner's change (two hash tests went red that way, their copies knowing `>>` once the runner said
-// `>>u`).
+// `shaderRunExpressions.fixture.ts`): a test's scope may hand them a precision,
+// `builtins.$b(op, x, y, Math.fround)`, which the runner applies to its float operators alone, never
+// round what they give (a word's result with them) nor answer an operator itself. A private copy is
+// right the day it is written and wrong in silence the day the runner's change (two hash tests went
+// red that way, their copies knowing `>>` once the runner said `>>u`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
@@ -50,43 +50,28 @@ function declared(name: string, own: string, texts: ReadonlyMap<string, string>)
   return ''
 }
 
-/** A wrapper of a `$b`: an arrow whose whole body is a call of an object's `$b` on its own three
- *  parameters, the result and each operand taken through at most one call. */
-const WRAPPER =
-  /^\(\s*(\w+)[^,]*,\s*(\w+)[^,]*,\s*(\w+)[^)]*\)\s*=>\s*(?:(\w+)\()?([\w$]+)\.\$b\(\s*\1\s*,\s*(?:(\w+)\()?\2\)?\s*,\s*(?:(\w+)\()?\3\)?\s*\)\)?$/
-
 /** The runner's own `$b` handed a precision: an arrow whose whole body is that call on its own three
- *  parameters and a rounding, which the runner applies to its float operators alone. */
+ *  parameters and a rounding, which the runner applies to its float operators alone (a word's
+ *  never) — the one way a scope sets the runner's precision. */
 const AT_PRECISION =
-  /^\(\s*(\w+)[^,]*,\s*(\w+)[^,]*,\s*(\w+)[^)]*\)\s*=>\s*([\w$]+)\.\$b\(\s*\1\s*,\s*\2\s*,\s*\3\s*,\s*([\w.]+)\s*\)$/
+  /^\(\s*(\w+)[^,]*,\s*(\w+)[^,]*,\s*(\w+)[^)]*\)\s*=>\s*([\w$]+)\.\$b\(\s*\1\s*,\s*\2\s*,\s*\3\s*,\s*[\w.]+\s*\)$/
 
-/** Whether `value`, a `$b` handed in `own`, is the runner's own operators at a precision, or wrapped
- *  in a rounding: its object the runner's `builtins` (or a name of it), every function round them,
- *  or the precision handed, one that rounds. */
-function wrapsTheRunner(value: string, own: string, texts: ReadonlyMap<string, string>) {
-  const runner = (object: string) =>
-    object === 'builtins' || /^builtins\b/.test(declared(object, own, texts))
-  // A rounding rounds in its own text, or is made by a maker that does (`roundedBy(round)`).
-  const rounds = (name: string, depth = 2): boolean => {
-    if (name === 'Math.fround') return true
-    const text = declared(name, own, texts)
-    const maker = /^(\w+)\(/.exec(text)?.[1]
-    return /\bfround\b|\bround\(/.test(text) || (depth > 0 && !!maker && rounds(maker, depth - 1))
-  }
-  const handed = AT_PRECISION.exec(value)
-  if (handed) return runner(handed[4]!) && rounds(handed[5]!)
-  const found = WRAPPER.exec(value)
-  if (!found) return false
-  const [, , , , result, object, ...operands] = found
-  const around = [result, ...operands].filter((name) => name !== undefined)
-  return runner(object!) && result !== undefined && around.every((name) => rounds(name))
+/** Whether `value`, a `$b` handed in `own`, is the runner's own operators at a precision: its object
+ *  the runner's `builtins`, or a name of it. A rounding around the runner's result would round a
+ *  word's too. */
+function handsAPrecision(value: string, own: string, texts: ReadonlyMap<string, string>) {
+  const object = AT_PRECISION.exec(value)?.[4]
+  return (
+    object !== undefined &&
+    (object === 'builtins' || /^builtins\b/.test(declared(object, own, texts)))
+  )
 }
 
 /** Every way a `$b` is handed to the runner: a member `$b:` or `'$b':`, a shorthand `{ $b }`, an
  *  assignment `scope.$b =`; the value each hands, a name read as what it declares. */
 const HANDED = /(?<![\w.$])(['"]?)\$b\1\s*:\s*|(?<=[{,]\s*)\$b(?=\s*[,}])|\.\$b\s*=(?!=)\s*/g
 
-/** The `$b` handed to the runner in `texts` that does not wrap its own, by file and line. */
+/** The `$b` handed to the runner in `texts` that is not its own at a precision, by file and line. */
 function privateOperators(texts: ReadonlyMap<string, string>) {
   const found: string[] = []
   for (const [path, text] of texts)
@@ -95,15 +80,16 @@ function privateOperators(texts: ReadonlyMap<string, string>) {
       const shorthand = handed[0].trim() === '$b'
       const value = shorthand ? '$b' : valueAt(text, at).replace(/\s+/g, ' ')
       const body = /^[\w$]+$/.test(value) ? declared(value, text, texts) : value
-      if (!wrapsTheRunner(body, text, texts))
+      if (!handsAPrecision(body, text, texts))
         found.push(`${path}:${text.slice(0, handed.index).split('\n').length}`)
     }
   return found
 }
 
-test('no test hands the runner operators of its own: a scope wraps the runner’s in a rounding, or leaves them', () => {
+test('no test hands the runner operators of its own: a scope hands the runner’s a precision, or leaves them', () => {
   assert.deepEqual(privateOperators(TEXTS), [])
-  // The wrappers the guard lets pass, and every other way of handing a `$b`, which it names.
+  // The precision the guard lets pass, and every other way of handing a `$b`, which it names: a
+  // rounding around the runner's result or operands among them.
   const pass =
     'const b = builtins as never\nconst roundedBy = (round) => (v) => round(v)\nconst r = roundedBy(Math.fround)\nconst single = (v) => Math.fround(v)\n'
   const own = new Map([
@@ -133,6 +119,8 @@ test('no test hands the runner operators of its own: a scope wraps the runner’
     ],
   ])
   assert.deepEqual(privateOperators(own), [
+    'wraps.test.ts:5',
+    'operands.test.ts:5',
     'copy.test.ts:2',
     'shorthand.test.ts:2',
     'assigned.test.ts:2',
