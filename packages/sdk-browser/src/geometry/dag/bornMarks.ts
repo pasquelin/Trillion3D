@@ -1,4 +1,5 @@
 import { keptBefore, type Renumbering } from '../../placement/ranks/rankMap.ts'
+import type { StampKind } from '../../gpu/core/stampOnSubmit.ts'
 
 /**
  * THE PLACEMENTS MADE SINCE A PYRAMID WAS DRAWN (#1618 I5): a pyramid is drawn at frames of its own
@@ -6,7 +7,9 @@ import { keptBefore, type Renumbering } from '../../placement/ranks/rankMap.ts'
  * drawn is one it never saw. A mark holds the first rank of those. The count is taken as the frame
  * that builds the pyramid is encoded (`markEncoded`), in a mark of its own that every placement made
  * meanwhile lowers, and applied once that frame is submitted (`markDrawn`): a placement made between
- * the two — a part held for its slot, the roots landed meanwhile — is one the pyramid never saw.
+ * the two — a part held for its slot, the roots landed meanwhile — is one the pyramid never saw. The
+ * pending mark is the encoder's that builds the pyramid (`TAKEN_MARK`, `stampRecord`): it lands at
+ * that encoder's submit alone, and lets go of the poses as that encoder settles.
  * Every placement made lowers a mark (`lowerMarks`), and a cut that
  * replaces the one the mark follows takes it at the ranks a compaction gave (`adoptMarks`). The cut's
  * kept poses hold their marks weakly: a mark let go with its pyramid leaves them. A mark its poses
@@ -61,6 +64,27 @@ export function markEncoded(k: Marked | undefined, pending: BornMark) {
   if (!k) return
   pending.bornFirst = k.count
   follow(k, pending)
+}
+
+/** `pending` lands nothing: the poses that hold it — its encode's, or a cut's that took it since —
+ *  follow it no more. */
+function letGo(pending: BornMark) {
+  const holder = pending.holder?.deref()
+  if (holder) unfollow(holder, pending)
+  pending.holder = undefined
+}
+
+/** What an encoder took of a target's mark (`markEncoded`): its own pending mark, pooled. */
+export type TakenMark = { readonly pending: BornMark }
+
+/** The target's mark takes, once the encoder that took it is submitted, the pending mark that
+ *  encoder took at its encode, in the cut that holds it now (`markDrawn`); the record emptied as the
+ *  encoder settles — applied, or dropped unsubmitted —, the pending mark held by no poses
+ *  (`stampRecord`). */
+export const TAKEN_MARK: StampKind<{ born: BornMark }, TakenMark> = {
+  make: () => ({ pending: { bornFirst: 0 } }),
+  clear: (taken) => letGo(taken.pending),
+  apply: (target, taken) => markDrawn(target.born, taken.pending),
 }
 
 /** `mark`'s pyramid, encoded as `pending` was taken (`markEncoded`), was submitted: `mark` holds the

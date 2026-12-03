@@ -67,12 +67,11 @@ import type { PagedShadowLayout } from '../../../../lighting/shadows/pagedShadow
 import { pagedShadowOcclusionEntries } from '../occlusion/occlusionPass.ts'
 import {
   follows,
-  markDrawn,
   markEncoded,
-  type BornMark,
+  TAKEN_MARK,
   type Marked,
 } from '../../../../geometry/dag/bornMarks.ts'
-import { stampRecord, type StampKind } from '../../../../gpu/core/stampOnSubmit.ts'
+import { stampRecord } from '../../../../gpu/core/stampOnSubmit.ts'
 import {
   PAGED_SHADOW_RENDER_FIRST_SLOT,
   pagedShadowRenderParamsEntry,
@@ -390,20 +389,9 @@ export function descentBorn(res: PagedShadowResources, { kept }: PagedShadowDesc
   return born && kept && follows(kept, born) ? born.bornFirst : 0
 }
 
-/** What an encoder took of a set's mark (`keepDescentBorn`): its own pending mark, pooled. */
-type TakenBorn = { readonly pending: BornMark }
-
-/** The set's mark takes the pending mark the submitted encoder took at its encode, in the cut that
- *  holds it now — the one it was taken in, or the one that replaced it meanwhile (`markDrawn`). */
-const TAKEN: StampKind<{ born: BornMark }, TakenBorn> = {
-  make: () => ({ pending: { bornFirst: 0 } }),
-  clear: () => {},
-  apply: (occlusion, taken) => markDrawn(occlusion.born, taken.pending),
-}
-
 /** The maps' pyramid of this frame, its tables copied (`keepOcclusionTables`), sees the placements
  *  made before now, its encode (`markEncoded`), and stands once `encoder` is submitted (`markDrawn`):
- *  the pending mark each encoder's own (`stampRecord`). */
+ *  the pending mark each encoder's own (`TAKEN_MARK`, `stampRecord`). */
 export function keepDescentBorn(
   encoder: GPUCommandEncoder,
   res: PagedShadowResources,
@@ -411,7 +399,7 @@ export function keepDescentBorn(
 ) {
   const occlusion = res.occlusion
   if (!occlusion || !kept || !occlusion.copied) return
-  markEncoded(kept, stampRecord(encoder, occlusion, TAKEN).pending)
+  markEncoded(kept, stampRecord(encoder, occlusion, TAKEN_MARK).pending)
 }
 
 /** The descent's culling group — the cut's tables at the culling's bindings, its uniform block, its
