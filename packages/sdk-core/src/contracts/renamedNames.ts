@@ -1097,7 +1097,7 @@ export type RenamedKind = keyof typeof RENAMED
 /** The names of `RENAMED.key` the engine removed since they were given: a field written under one, or under the name it had
  *  before, is said removed and never read (`removedName`). The table keeps their rows: they tell a name removed from one
  *  that never was. */
-export const REMOVED_KEYS: ReadonlySet<string> = /* @__PURE__ */ new Set([
+const REMOVED_KEYS: ReadonlySet<string> = /* @__PURE__ */ new Set([
   'viewProbeFullResolutionJitterWidth',
   'viewProbeTemporalFilterProbes',
   'viewProbeTemporalFilterProbesHistoryWeight',
