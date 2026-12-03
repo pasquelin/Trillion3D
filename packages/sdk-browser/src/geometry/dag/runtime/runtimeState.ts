@@ -14,6 +14,9 @@ export type DagRuntimeState = {
   disposed: boolean
   dead: boolean
   worldRevision: number
+  /** The rows' epoch its words and worlds are the rows' at (`GpuSelection.epoch`); none before
+   *  its adoption. */
+  epoch?: number
   /** Advanced by every residency the cut is told (`voidCuts`): a cut made under an older one is
    *  not the cut made now. */
   residencyRevision: number

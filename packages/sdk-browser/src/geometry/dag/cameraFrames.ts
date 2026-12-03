@@ -59,8 +59,9 @@ export function createCameraFrames(
      *  its record, where each cut reads it at its own eye (`shader/worldPoseWgsl.ts`); those that
      *  moved (`createWorldOrigins`). */
     writeWorldOrigins: (named?: Int32Array) => origins.write(named),
-    /** Placement `row`'s translation as the GPU no longer holds it: its next write sends it. */
-    forgetOrigin: (row: number) => origins.forget(row),
+    /** Placements `[row, end)`'s translations as the GPU may no longer hold them: the next write
+     *  of each sends it. */
+    forgetOrigin: (row: number, end?: number) => origins.forget(row, end),
     originBytes: origins.hostBytes,
     /** The poses the previous image drew (`previousPoses.ts`): placements made take theirs at once,
      *  those a send or a composition moved are kept by the next image. */

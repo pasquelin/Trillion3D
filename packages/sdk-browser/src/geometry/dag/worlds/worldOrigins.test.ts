@@ -160,6 +160,8 @@ test('the placements a grown cut adds take the poses its first drawn frame posed
   older.previous.keep()
   older.previous.drawn()
   const grown = framesOf(fake, 4, 100)
+  // Its worlds of the placements the older one holds are taken first (`adoptCut`, `takeWorldsOf`).
+  grown.previous.adoptWorlds(older.previous)
   grown.previous.adopt(older.previous)
   grown.previous.keep()
   assert.deepEqual(grown.kept(), [0, 1, 102, 103], 'as packed, till a frame poses them')

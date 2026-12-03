@@ -32,6 +32,12 @@ const fakeCut = () => ({
     this.taken.push(roots.length)
     return true
   },
+  // The words and worlds of the roots it takes, written from their rows (`adoptAppended`).
+  parkWorld() {},
+  markWorld() {},
+  drawDistanceWorld() {},
+  rootParentWorld: () => true,
+  updateWorlds: () => new Int32Array(0),
   dispose() {
     this.disposed++
   },
