@@ -64,6 +64,8 @@ const config: KnipConfig = {
         'bench/dawn/parity/{digest,compare}.ts',
         'bench/runner/trajectory/trajectory.ts',
         'bench/runner/references/reference.ts',
+        // The family imports through the network gate, in a browser, launched by hand (#1629).
+        'bench/runner/chunkGate/chunkGate.ts',
         // Compiled by path by the public types audit (`public-types-audit.test.ts`), never imported.
         'tests/integration/public-types-union.fixture.ts',
         // Served to the harness page and imported by URL, never by local import.
