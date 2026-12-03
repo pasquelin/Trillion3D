@@ -197,11 +197,11 @@ export type History = {
   /** What the first encode of image `frame` read of this history (`readOf`): every encoder of that image reads and writes the same sides, whether or not another was submitted before it encoded. */
   read?: { frame: number; turn: number; last: number; rect: SelfShadowRect }
 }
-/** The histories an encoder advanced (the first `count`, their entries pooled) and the image it ran
- *  in (`imaged`: the denoiser's `seen`/`revision` once it is submitted), its record pooled
- *  (`stampRecord`). */
+/** The histories an encoder advanced (the first `count`, their entries pooled, emptied past it: a
+ *  light let go is held by no record) and the image it ran in (`imaged`: the denoiser's
+ *  `seen`/`revision` once it is submitted), its record pooled (`stampRecord`). */
 interface Staged {
-  histories: { held: History; frame: number; rect: SelfShadowRect }[]
+  histories: { held: History | undefined; frame: number; rect: SelfShadowRect | undefined }[]
   count: number
   imaged: boolean
   frame: number
@@ -360,7 +360,7 @@ function stage(
 
 /** The encoder was submitted: the histories it advanced are the ones the next image reads, and the
  *  image it ran in is the one before for the next. */
-const STAGED: StampKind<State, Staged> = {
+export const STAGED: StampKind<State, Staged> = {
   make: () => ({
     histories: [],
     count: 0,
@@ -370,16 +370,22 @@ const STAGED: StampKind<State, Staged> = {
     size: [0, 0],
   }),
   clear(staged) {
+    for (let at = 0; at < staged.count; at++) {
+      const entry = staged.histories[at]!
+      entry.held = undefined
+      entry.rect = undefined
+    }
     staged.count = 0
     staged.imaged = false
   },
   apply(state, staged) {
     for (let at = 0; at < staged.count; at++) {
+      // Set below `count` (`stage`).
       const { held, frame, rect } = staged.histories[at]!
       // A light advances once an image: a second encoder of the same image that wrote it (both read the same turn) leaves the turn where the first put it.
-      if (held.last !== frame) held.turn++
-      held.last = frame
-      held.rect = rect
+      if (held!.last !== frame) held!.turn++
+      held!.last = frame
+      held!.rect = rect!
     }
     if (!staged.imaged) return
     state.seen = staged.frame
