@@ -48,11 +48,16 @@ export function familyChunk() {
 const REBIND_TRIES = 50
 const REBIND_MS = 100
 
-/** The server, listening on a free port of the loopback, with its hand (`control`); `goDown` closes
- *  it and drops every connection, so each new one is refused — nothing listens —, till `comeBack`
- *  listens on that port again with a fresh server of the same options: a closed `http.Server` is
- *  never listened on again. */
-export async function gateServer() {
+/** How the server goes down: `close`d — nothing listens, each connection refused — or listening
+ *  still, each connection it accepts `reset` at once. */
+export type OutageBy = 'close' | 'reset'
+
+/** The server, listening on a free port of the loopback, with its hand (`control`). `goDown` drops
+ *  every connection and, by `outageBy`, closes the server — each new connection refused, till
+ *  `comeBack` listens on that port again with a fresh server of the same options: a closed
+ *  `http.Server` is never listened on again — or keeps it listening and resets each connection it
+ *  accepts, till `comeBack`. */
+export async function gateServer(outageBy: OutageBy = 'close') {
   const control: Control = { csp: undefined, faults: new Map(), log: undefined }
   const options: StaticOptions = {
     mounts: [{ prefix: BASE, dir: DIST }],
@@ -78,31 +83,41 @@ export async function gateServer() {
       return true
     },
   }
-  /** A server of `options`, each connection it accepts told to `control.log`. */
+  let down = false
+  /** A server of `options`, each connection it accepts told to `control.log` — reset at once while
+   *  it is down by `reset`. */
   const made = () =>
-    staticServer(options).on('connection', (socket: Socket) =>
-      control.log?.(`connection accepted from port ${socket.remotePort}`),
-    )
+    staticServer(options).on('connection', (socket: Socket) => {
+      control.log?.(`connection accepted from port ${socket.remotePort}${down ? ', reset' : ''}`)
+      if (down) socket.destroy()
+    })
   let server = made()
   const port = await listen(server)
-  const goDown = () =>
+  const close = () =>
     new Promise<void>((done) => {
       server.close(() => done())
       server.closeAllConnections()
     })
-  /** A fresh server on `port`, asked again while the port is still in use (`EADDRINUSE`). */
+  async function goDown() {
+    if (outageBy === 'close') return close()
+    down = true
+    server.closeAllConnections()
+  }
+  /** Listening again: a fresh server on `port`, asked again while the port is still in use
+   *  (`EADDRINUSE`); or, reset by the one still listening, its connections served again. */
   async function comeBack() {
+    if (outageBy === 'reset') return void (down = false)
     server = made()
     for (let tries = 1; ; tries++)
       try {
-        return await listen(server, port)
+        return void (await listen(server, port))
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'EADDRINUSE' || tries >= REBIND_TRIES)
           throw error
         await new Promise((retry) => setTimeout(retry, REBIND_MS))
       }
   }
-  return { origin: `http://127.0.0.1:${port}`, control, goDown, comeBack, close: goDown }
+  return { origin: `http://127.0.0.1:${port}`, control, goDown, comeBack, close }
 }
 
 export type GateServer = Awaited<ReturnType<typeof gateServer>>
