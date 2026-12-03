@@ -238,3 +238,23 @@ test('two sessions: a frame whose round is under way waits for it, read with its
   reader.close()
   assert.deepEqual(read, [1, 0, 1, 0, 1, 0], "A's tiles, B's none: no round read under way")
 })
+
+test('a frame asked and not drawn spent its time all the same: its CPU time counts, a held one’s none', () => {
+  const { rt, time } = timedSession()
+  const reader = openTime(time)
+  for (const [verdict, cpuMs] of [
+    ['drawn', 2],
+    ['notDrawn', 5],
+    ['still', 9],
+    ['drawn', 3],
+    // The last row waits for the next frame's interval: read with it.
+    ['still', 1],
+  ] as const) {
+    rt.run.frameVerdict = verdict
+    frameOf(rt, () => {}, cpuMs)
+  }
+  const { frame } = reader.read()!
+  reader.close()
+  assert.equal(frame.cpuMs?.n, 3, 'the drawn frames and the one not drawn, not the held one')
+  assert.equal(frame.cpuMs?.max, 5)
+})

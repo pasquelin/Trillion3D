@@ -45,7 +45,8 @@ async function frameAfter(
   // Moved: the hold asks an image.
   rt.run.gate.movedInPlace(0)
   before()
-  const clocks = clocksOf(rt)
+  const clocks = clocksOf(rt),
+    numbered = { frame: rt.run.frame, images: rt.timing.clock.images }
   let threw: unknown
   try {
     renderWebgpuPages(rt, camera())
@@ -54,7 +55,8 @@ async function frameAfter(
   }
   const image = reader.read()!.images.at(-1)!
   const posesKept = rt.run.gpuSelection!.poses.kept.drawn
-  return { image, clocks, after: clocksOf(rt), posesKept, threw }
+  const after = { frame: rt.run.frame, images: rt.timing.clock.images }
+  return { image, clocks, after: clocksOf(rt), posesKept, threw, numbered, numberedAfter: after }
 }
 
 /** The frame not drawn said so and moved nothing it would have, and the next frame is asked. */
@@ -69,6 +71,7 @@ async function assertNotDrawn(
   assert.ok(seen.image.because, 'the record keeps the reason it was asked by')
   assert.equal(seen.posesKept, false, 'the poses the last drawn frame drew are kept')
   assert.deepEqual(seen.after, seen.clocks, 'no temporal clock nor history advanced')
+  assert.deepEqual(seen.numberedAfter, seen.numbered, 'no image number: it is the next drawn one’s')
   assert.equal(rt.run.frameHeld, false, 'not a still frame')
   assert.ok(unsettledMask(rt) & NOT_DRAWN_BIT, 'unsettled: the next frame draws it')
   assert.equal(await pendingWebgpuFrame(rt), true, 'the loop asks the next frame')
