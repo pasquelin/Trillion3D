@@ -7,7 +7,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fromHalf, toHalf } from '../../../../math/src/float/half.ts'
-import { builtins } from '../../materials/texture/shaderRunBuiltins.fixture.ts'
+import { builtins, roundedBy } from '../../materials/texture/shaderRunBuiltins.fixture.ts'
 import { GUIDE_FORMATS as FORMATS, fartherOf, rampOf } from './guide.fixture.ts'
 import { LANE_ROWS_GUARANTEED, REJECT_SHADING_OVERSCAN } from './rejectionNetworkWgsl.ts'
 import {
@@ -37,23 +37,16 @@ const PRECISIONS = [
   { name: '16 bits', round: half, sixteen: true },
 ] as const
 
-/** `value` rounded by `round`: a number, each component of a vector; anything else as it is. */
-const roundedBy = (round: (x: number) => number) => {
-  const each = (value: unknown): unknown =>
-    typeof value === 'number' ? round(value) : Array.isArray(value) ? value.map(each) : value
-  return each
-}
-
-/** What the runner computes with at a precision: every operator's result and every root rounded by
- *  `round`; in 16 bits, the half float's conversions rounding what they make. Integers stay exact:
- *  the network's places are below 2048. What the measure reads beyond the lane's: no flicker
+/** What the runner computes with at a precision: every float operator at `round` (the runner's
+ *  precision, a word's operators exact), every root rounded by it; in 16 bits, the half float's
+ *  conversions rounding what they make. What the measure reads beyond the lane's: no flicker
  *  measure, no analysis view. */
 const scopeAt = (round: (x: number) => number, sixteen: boolean) => {
-  const r = roundedBy(round)
+  const r = (value: unknown) => roundedBy(value, round, false)
   const b = builtins as unknown as Record<string, (...values: unknown[]) => unknown>
   return {
     view: { params: [0, 0, 0, 0], quality: [0, 0, 0, 0] },
-    $b: (op: string, x: unknown, y: unknown) => r(b.$b(op, x, y)),
+    $b: (op: string, x: never, y: never) => builtins.$b(op, x, y, round),
     sqrt: (x: unknown) => r(b.sqrt(x)),
     ...(sixteen
       ? {
@@ -77,8 +70,7 @@ const tileAt = (
   inputs: Texel[],
   histories: Texel[],
 ) => {
-  const r = roundedBy(precision.round) as (t: Texel[]) => Texel[]
-  const held = [r(inputs), r(histories)]
+  const held = [inputs, histories].map((t) => roundedBy(t, precision.round, false))
   const columns = inLockstep<Measure, number[]>(
     measureProgramOf(format, precision.sixteen),
     ['heldMeasured'],
