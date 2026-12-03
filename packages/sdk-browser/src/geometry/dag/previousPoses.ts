@@ -62,7 +62,7 @@ export type Kept = {
   drawing: boolean
   drawn: boolean
   /** Held weakly by its marks (`./bornMarks.ts`), made once. */
-  self?: WeakRef<Kept>
+  self?: Marked['self']
   /** The marks of the pyramids drawn — a view's, a shadow map set's —, each the first rank of the
    *  placements made since its pyramid was drawn, which it never saw (`./bornMarks.ts`). */
   marks: Marked['marks']
