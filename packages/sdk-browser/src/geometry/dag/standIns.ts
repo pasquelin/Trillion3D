@@ -32,8 +32,9 @@ function namedOf(packed: Named) {
   const named = { counts: new Map<number, number>(), sent: undefined as object | undefined }
   const words = packed.standIn,
     worlds = packed.live?.worlds ?? packed.worldCount
-  for (let w = 0; words && w < worlds; w++)
-    if (packed.parentNode?.[w] !== NO_INDEX) count(named.counts, words[w], 1)
+  if (words)
+    for (let w = 0; w < worlds; w++)
+      if (packed.parentNode?.[w] !== NO_INDEX) count(named.counts, words[w], 1)
   return (packed.standInsNamed = named)
 }
 

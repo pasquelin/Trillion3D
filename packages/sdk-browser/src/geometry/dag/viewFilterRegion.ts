@@ -3,6 +3,7 @@ import type { SelectionUniforms } from '../../gpu/core/selection.ts'
 import { cutTablesAt } from './queueGrowth.ts'
 import { writeDagUniforms } from './uniforms.ts'
 import { viewWord } from './viewLayout.ts'
+import { wordsOf } from '../../gpu/core/wordViews.ts'
 import { sendStandIns } from './standIns.ts'
 import { OCCLUSION_TREE_STALE } from './shader/occlusionWgsl.ts'
 import type { DagRuntimeState } from './runtime/runtimeState.ts'
@@ -52,7 +53,7 @@ export function writeCutView(
   writeDagUniforms(uniformData, packed, uniforms, listCap, cutTablesAt(resources))
   // The cut's serial, its `noteCut`'s, and the stand-ins it names, their list sent as it changed
   // (`standIns.ts`).
-  const ints = new Uint32Array(uniformData.buffer, uniformData.byteOffset, uniformData.length)
+  const ints = wordsOf(uniformData)
   ints[viewWord('serial')] = resources.owner.serial + 1
   ints[viewWord('standInCount')] = sendStandIns(packed, work, (words) =>
     device.queue.writeBuffer(work, (workLayout.standIns + 1) * 4, words),
