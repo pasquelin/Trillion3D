@@ -88,3 +88,15 @@ test('two images drawn for their slot that went on since the frame before share 
   assert.equal(fileShown(into, both), true)
   assert.equal(into.ms, REFRESH, 'two images over two refreshes: one each')
 })
+
+test("an image put on at its slot and the frame's own shown with it share the frame's time", () => {
+  const into = shownInterval()
+  fileShown(into, metricsOf('drawnOwed', REFRESH))
+  const both = {
+    ...metricsOf('drawn', 2 * REFRESH),
+    owedShown: 1,
+    owedShownCount: 1,
+  } as FrameMetrics
+  assert.equal(fileShown(into, both), true)
+  assert.equal(into.ms, 1.5 * REFRESH, 'three refreshes, two images')
+})
