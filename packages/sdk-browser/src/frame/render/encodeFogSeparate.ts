@@ -175,7 +175,7 @@ export function finishSeparateFog(rt: WebgpuPagesRuntime, encoder: GPUCommandEnc
   const filtered = state.gpu.blur(encoder, look, state.temporal)
   // The history was written at this image and under this temporal state, only where the filter ran.
   if (filtered) {
-    state.seen = rt.run.frame
+    state.seen = rt.run.images
     state.revision = rt.run.gate.temporalRevision
   }
   state.gpu.upsample(encoder, hdr, look)

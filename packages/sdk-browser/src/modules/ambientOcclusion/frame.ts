@@ -113,6 +113,7 @@ function createAmbientOcclusion(): AmbientOcclusion {
       world: [],
       perspective: true,
       noiseIndex: 0,
+      counted: NEVER_SEEN,
       frame: 0,
       viewProjection: [],
       historyCut: false,
@@ -360,6 +361,7 @@ function imageOf(
   image.perspective = cam.perspective > 0.5
   image.noiseIndex = lightingPhase(rt)
   image.frame = rt.run.frame
+  image.counted = rt.run.images
   image.viewProjection = cam.viewProjection
   image.accumulates = !!rt.gpu.temporal?.frame.active
   // The camera the history's image was drawn with: the view's, where that image is the one before; a history that skipped an
