@@ -181,6 +181,8 @@ const WHY = { address: 'CORS or refused', origin: 'blocked or refused' } as cons
  *  network down after all —, its origin's gate closed, where the read waits. */
 async function blamed({ origin, url, signal }: Read) {
   const where = await link.judge(origin, url, signal)
+  // No probe may tell: the read's own failures are the network's, it waits at its gate.
+  if (where === 'unprobeable') return void link.close(origin, url)
   return where && WHY[where]
 }
 
