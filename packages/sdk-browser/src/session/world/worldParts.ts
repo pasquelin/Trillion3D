@@ -49,6 +49,7 @@ import type { PassSlotFamily } from '../../frame/slots/passSlot.ts'
 import type { PartitionFeed } from '../../geometry/partition/sourceFeed.ts'
 import { followWorldMarks } from '../../modules/marks/world/engine.ts'
 import { whenFirstImageShown, type WorldLoadingState } from './loading/state.ts'
+import { sessionLeases, type SessionLeases } from './pageLeave.ts'
 import { worldLoadingOf } from './loading/follow.ts'
 import {
   createVehicleSoundsLife,
@@ -581,7 +582,7 @@ function builtParts(
   return {
     ...{ canvas, releaseCanvas, frames, pools, state, device, scene, invalidate, diagnostic },
     ...{ views, switches, modules, runtime, physics, adopt, controls, ahead, live, headless },
-    ...{ partition, particles, listener, loading, loader },
+    ...{ partition, particles, listener, loading, loader, leases: sessionLeases() },
   }
 }
 /** What `worldParts` builds, each part by the type of what builds it. */
@@ -617,4 +618,7 @@ export interface WorldParts {
   loader: ReturnType<typeof worldLoaderOf>
   /** What a person in front of it waits for (`world.loading`, `loading/state.ts`). */
   loading: WorldLoadingState
+  /** The operations in flight that draw through its session over many frames, which keep it a
+   *  while its page is hidden (`pageLeave.ts`, `leasedSessions`). */
+  leases: SessionLeases
 }

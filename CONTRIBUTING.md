@@ -124,4 +124,5 @@ starting with the cause (promise, tests, paperwork or design).
 
 **Release** `develop` → `main`: on the boss's word only, its own issue and pull request, when no
 issue carries `to audit`, `to measure`, `audit ko` or `measure ko`. Its merge packs the npm packages
-(`release.yml`; real publication when `NPM_PUBLISH` is `true`).
+(`release.yml`; staged when `NPM_PUBLISH` is `true`, published once the boss approves them in npm's
+Staged Packages).
