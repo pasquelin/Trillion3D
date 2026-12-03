@@ -12,7 +12,8 @@ import { viewWord } from '../viewLayout.ts'
 import { wgslSource } from '../../../../../math/src/wgsl/source.fixture.ts'
 import { drawnQuad } from '../../../frame/backend/drawnQuad.fixture.ts'
 import { camera } from '../../../frame/backend/testScenes.fixture.ts'
-import { notePyramidBuilt, notePyramidDrawn } from '../../../frame/render/cutPyramid.ts'
+import { notePyramidBuilt } from '../../../frame/render/cutPyramid.ts'
+import { commitSubmitted } from '../../../gpu/core/frameRetire.ts'
 import {
   previousPyramid,
   pyramidSources,
@@ -103,11 +104,12 @@ test('a pyramid built by an image never submitted stands for no cut: one pass, e
   await flushWebgpuPages(rt)
   assert.ok(standingSource(rt), 'the last image drawn: its pyramid stands')
   // An image whose visibility passes built its pyramid, then encoded no submit.
-  notePyramidBuilt(rt, gpu.device.createCommandEncoder(), rt.run.gate.cam, true)
+  const built = gpu.device.createCommandEncoder()
+  notePyramidBuilt(rt, built, rt.run.gate.cam, true)
   assert.equal(standingSource(rt), undefined, 'its matrix is not the one the pyramid holds')
   assert.equal(previousPyramid(rt), undefined)
   // Submitted, it stands.
-  notePyramidDrawn(rt)
+  commitSubmitted(built)
   assert.ok(standingSource(rt))
 })
 
@@ -145,8 +147,9 @@ test('a placement made before a side view’s image is never culled by the main 
 test('a placement made between the pyramid’s encode and its submit is one it never saw', async () => {
   const { rt, gpu } = await drawnQuad()
   const poses = rt.run.gpuSelection!.poses as unknown as { born(first: number, n: number): void }
-  notePyramidBuilt(rt, gpu.device.createCommandEncoder(), rt.run.gate.cam, true)
+  const built = gpu.device.createCommandEncoder()
+  notePyramidBuilt(rt, built, rt.run.gate.cam, true)
   poses.born(0, 1)
-  notePyramidDrawn(rt)
+  commitSubmitted(built)
   assert.equal(pyramidSources.get(rt.gpu)!.born.bornFirst, 0)
 })
