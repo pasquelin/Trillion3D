@@ -229,7 +229,7 @@
   },
   {
     "function": "packages/sdk-core/src/contracts/surfaceAtlasOptions.ts::CAPTURE_RULES",
-    "lines": 99,
+    "lines": 102,
     "complexity": 1,
     "reason": "A table, one rule a surface atlas capture setting: no logic to split, only entries."
   },
