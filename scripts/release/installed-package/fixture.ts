@@ -1,6 +1,6 @@
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, isAbsolute, join, resolve } from 'node:path'
 import type { Metafile } from 'esbuild'
 import type { Bundle, Run, Write } from './contracts.ts'
 import { readJson } from '../../git/repository-files.ts'
@@ -35,7 +35,9 @@ export function packArchive(
   const packed = (Array.isArray(parsed) ? parsed[0] : parsed) ?? {}
   const { filename } = packed
   if (!filename) throw new Error(`${packer} pack did not report the archive of ${cwd}`)
-  return { ...packed, filename }
+  // npm reports the archive by its bare name, pnpm by its full path: both read in `destination`.
+  const archive = isAbsolute(filename) ? filename : resolve(cwd, destination, basename(filename))
+  return { ...packed, filename: archive }
 }
 
 /** The fields of the repository's own `package.json` this proof reads. */
