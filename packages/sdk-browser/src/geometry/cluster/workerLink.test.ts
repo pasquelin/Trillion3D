@@ -115,3 +115,14 @@ test('a worker tells the thread that started it what its reads wait on, and what
     refused: { blocked: 'https://blocked.test/a.bin', directive: 'connect-src' },
   })
 })
+
+test('an error thrown in a worker that runs on leaves its wait said; a worker that failed to load waits on nothing', (t) => {
+  const worker = started(t)
+  worker.says({ protocol: LINK_REPORT, waits: 'cdn.test' })
+  // An uncaught error inside it: an `ErrorEvent`, its message said; the worker runs on.
+  worker.dispatchEvent(Object.assign(new Event('error'), { message: 'Uncaught TypeError: x' }))
+  assert.equal(link.waits(), 'cdn.test')
+  // Its script never loaded: a bare `error`.
+  worker.dispatchEvent(new Event('error'))
+  assert.equal(link.waits(), undefined)
+})
