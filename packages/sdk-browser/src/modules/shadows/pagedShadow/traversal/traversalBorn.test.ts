@@ -9,7 +9,7 @@ import { SUNS_LAYOUT } from '../../../../lighting/shadows/pagedShadow/layout.fix
 import { descentBorn, descentOcclusion, keepDescentBorn } from './traversalPass.ts'
 import { createPreviousPoses } from '../../../../geometry/dag/previousPoses.ts'
 import { markDrawn, markEncoded } from '../../../../geometry/dag/bornMarks.ts'
-import { commitSubmitted } from '../../../../gpu/core/frameRetire.ts'
+import { commitSubmitted, dropSubmitted } from '../../../../gpu/core/frameRetire.ts'
 import { collectUntil } from '../../../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import type { RecordTexture } from '../../../../gpu/core/recordTexture.ts'
@@ -146,6 +146,24 @@ test('a frame awaiting its submit holds no kept poses of a cut let go', async ()
   })()
   assert.ok(await collectUntil(() => !kept.deref()), 'the kept poses collected')
   commitSubmitted(encoder)
+})
+
+// A frame of the maps encoded then dropped unsubmitted lands nothing, and its pending mark leaves the
+// kept poses as its encoder settles: no pooled record keeps one in their marks.
+test('a maps’ frame dropped unsubmitted leaves no pending mark in the kept poses', () => {
+  const { device } = fakeDevice()
+  const table = { copyTexels() {} } as unknown as RecordTexture
+  const poses = createPreviousPoses(device, table, 8)
+  const scene = { kept: poses.kept } as unknown as Parameters<typeof descentBorn>[1]
+  const res = {
+    occlusion: { born: { bornFirst: 0 }, copied: true },
+  } as unknown as PagedShadowResources
+  const dropped = device.createCommandEncoder()
+  keepDescentBorn(dropped, res, scene)
+  assert.equal(poses.kept.marks.length, 1, 'its pending mark, from its encode')
+  dropSubmitted(dropped)
+  assert.equal(poses.kept.marks.length, 0, 'gone with its encoder')
+  assert.equal(descentBorn(res, scene), 0, 'no pyramid drawn: every placement')
 })
 
 // A cut replaced between the maps' frame's encode and its submit carries the frame's pending mark
