@@ -5,24 +5,40 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from './shaderRun.fixture.ts'
 import { F32_SCOPE } from './shaderRunF32.fixture.ts'
-import { callType, programTypes } from './shaderRunTypes.fixture.ts'
+import { binaryType, callType, programTypes } from './shaderRunTypes.fixture.ts'
 
 test('a scalar’s length and normalize, and a 2×3 matrix by a vector either side, in binary32', () => {
   const run = shaderRun<{
     scalar: (x: number) => number[]
-    matrix: (a: number[], b: number[], v: number[], w: number[]) => number[][]
+    matrix: (
+      a: number[],
+      b: number[],
+      v: number[],
+      w: number[],
+    ) => {
+      right: number[]
+      left: number[]
+      column: number[]
+    }
   }>(
     `fn scalar(x:f32)->vec2f{return vec2f(length(x),normalize(x));}
-fn matrix(a:vec3f,b:vec3f,v:vec2f,w:vec3f)->array<vec3f,3>{let m=mat2x3f(a,b);let r=w*m;return array<vec3f,3>(m*v,vec3f(r,0.0),m[1]);}`,
+struct Products{right:vec3f,left:vec2f,column:vec3f}
+fn matrix(a:vec3f,b:vec3f,v:vec2f,w:vec3f)->Products{let m=mat2x3f(a,b);return Products(m*v,w*m,m[1]);}`,
     ['scalar', 'matrix'],
     F32_SCOPE,
   )
   assert.deepEqual(run.scalar(-2.5), [2.5, -1])
-  assert.deepEqual(run.matrix([1, 2, 3], [4, 5, 6], [1, 0.5], [1, 1, 1]), [
-    [3, 4.5, 6],
-    [6, 15, 0],
-    [4, 5, 6],
-  ])
+  // A 2×3 matrix times a vec2f is a vec3f, a vec3f times it a vec2f: each of its own shape.
+  assert.deepEqual(run.matrix([1, 2, 3], [4, 5, 6], [1, 0.5], [1, 1, 1]), {
+    right: [3, 4.5, 6],
+    left: [6, 15],
+    column: [4, 5, 6],
+  })
+  assert.deepEqual(
+    [binaryType('*', 'mat2x3f', 'vec2f'), binaryType('*', 'vec3f', 'mat2x3f')],
+    ['vec3f', 'vec2f'],
+  )
+  assert.equal(binaryType('*', 'mat4x2f', 'mat3x4f'), 'mat3x2f')
 })
 
 // A float operator rounds by its type, not by its value's look: `4097.0 * 4097.0` is a whole number
