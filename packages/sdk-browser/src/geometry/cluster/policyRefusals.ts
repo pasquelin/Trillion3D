@@ -19,7 +19,7 @@ export type { PolicyRefusal }
  *  kept for this page's life whatever the network does. */
 export const policyBlocked = (
   url: string,
-  { blocked, directive }: PolicyRefusal,
+  { blocked, directive, written = directive }: PolicyRefusal,
   message: string,
 ) =>
   new EngineError('RESOURCE_BLOCKED_BY_POLICY', message, {
@@ -28,8 +28,12 @@ export const policyBlocked = (
     contentType: null,
     cutOff: true,
     directive,
+    written,
     blocked,
   })
+
+/** The directive a page edits for `refusal`: the one its policy wrote. */
+export const editedDirective = ({ directive, written }: PolicyRefusal) => written ?? directive
 
 /** The fields of a `SecurityPolicyViolationEvent` this reads: Node and older engines know no
  *  such class. */
@@ -37,6 +41,7 @@ type Violation = Event & {
   blockedURI?: string
   effectiveDirective?: string
   violatedDirective?: string
+  originalPolicy?: string
   disposition?: string
 }
 
@@ -68,6 +73,30 @@ const codeWaiters = new Set<(refusal: PolicyRefusal) => void>()
 const applied = ({ effectiveDirective, violatedDirective }: Violation) =>
   effectiveDirective || violatedDirective || ''
 
+/** The directive the policy wrote for a violation, where it is not the one applied: the one an
+ *  engine names in `violatedDirective` (an older one names the written there), else `default-src`
+ *  where the policy (`originalPolicy`) writes no directive of the applied one's name — it stood for
+ *  it. None where the applied one is the written one. */
+function writtenFor(violation: Violation) {
+  const { violatedDirective, originalPolicy } = violation,
+    directive = applied(violation)
+  if (violatedDirective && violatedDirective !== directive) return violatedDirective
+  if (!originalPolicy || !directive) return undefined
+  const names = originalPolicy.split(';').map((part) => part.trim().split(/\s+/)[0]?.toLowerCase())
+  return !names.includes(directive) && names.includes('default-src') ? 'default-src' : undefined
+}
+
+/** What a violation refused, for `notePolicyRefusal`: its address or code, the directive applied,
+ *  and the one written where it is another (`writtenFor`). */
+function refusalOf(violation: Violation): PolicyRefusal {
+  const written = writtenFor(violation)
+  return {
+    blocked: violation.blockedURI!,
+    directive: applied(violation),
+    ...(written && { written }),
+  }
+}
+
 /** Whether a violation blocked a request of `checked`: `connect-src`, or `default-src` standing
  *  for it where the engine names no directive applied — never another kind of load, an image or a
  *  font of the same CDN, which says nothing of a read. */
@@ -94,11 +123,11 @@ function heard(event: Event) {
   const { blockedURI, disposition } = violation
   if (disposition === 'report' || !blockedURI) return
   if (blockedURI === 'eval' && ofScript(violation)) {
-    const refusal = { blocked: blockedURI, directive: applied(violation) }
+    const refusal = refusalOf(violation)
     return codeWaiters.forEach((wake) => wake(refusal))
   }
   if (ofWasm(violation) || (ofRequest(violation) && !probed(blockedURI)))
-    notePolicyRefusal({ blocked: blockedURI, directive: applied(violation) })
+    notePolicyRefusal(refusalOf(violation))
 }
 
 /** A refusal of the page's policy, heard here or in a worker this thread started (`workerLink.ts`):
@@ -111,7 +140,7 @@ export function notePolicyRefusal(refusal: PolicyRefusal) {
   } else {
     if (!URL.canParse(refusal.blocked)) return
     const blocked = unfragmented(refusal.blocked)
-    refusals.set(blocked, { blocked, directive: refusal.directive })
+    refusals.set(blocked, { ...refusal, blocked })
     told.tell((error) => console.error('[trillion3d]', error), new URL(blocked).origin)
   }
   reportUp({ refused: refusal })
