@@ -66,14 +66,29 @@ const sayChange = () => changes.tell((error) => console.error('[trillion3d]', er
 
 // A worker tells the thread that started it each change of what its reads wait on: that thread's
 // world says it as it says its own (`linkReport.ts`).
-let reported: string | null = null
+let reported: string | null = null,
+  closeHeard = false
 changes.subscribe(() => {
   if (!reportsUp()) return
   const waits = link.waits() ?? null
   if (waits === reported) return
   reported = waits
+  if (waits !== null) hearClose()
   reportUp({ waits })
 })
+
+/** A worker that closes itself (`close()`) while it waits takes its wait back first: the thread
+ *  that started it hears no other end of a worker gone by its own hand. */
+function hearClose() {
+  const scope = globalThis as { close?: () => void }
+  const close = scope.close
+  if (closeHeard || typeof close !== 'function') return
+  closeHeard = true
+  scope.close = () => {
+    if (reported !== null) reportUp({ waits: (reported = null) })
+    close.call(globalThis)
+  }
+}
 
 /** `origin`'s gate, open as it is made. */
 function gateOf(origin: string) {
