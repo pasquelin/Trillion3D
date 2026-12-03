@@ -182,7 +182,7 @@ function saidRefusal(error: unknown): PolicyRefusal | undefined {
  * heard already or within `COMPILE_SETTLE_MS`, or, none heard, the error's own words naming the
  * policy. None for a compile that failed for another cause (a module this engine cannot run).
  */
-export function compileRefusal(error: unknown): Promise<PolicyRefusal | undefined> {
+function compileRefusal(error: unknown): Promise<PolicyRefusal | undefined> {
   listenPolicy()
   if (codeRefusal) return Promise.resolve(codeRefusal)
   return new Promise((resolve) => {
@@ -194,6 +194,27 @@ export function compileRefusal(error: unknown): Promise<PolicyRefusal | undefine
     const timer = setTimeout(() => done(), COMPILE_SETTLE_MS)
     codeWaiters.add(done)
   })
+}
+
+/**
+ * `compile`, a WebAssembly compile of `what` read from `url`, refused by
+ * `RESOURCE_BLOCKED_BY_POLICY` where the page's policy refused it (`compileRefusal`) — what it
+ * lacks named, `'wasm-unsafe-eval'` in the directive the page wrote —; any other failure rejects
+ * as it came. Every WebAssembly the engine compiles goes through it.
+ */
+export async function compiledUnderPolicy<T>(what: string, url: string, compile: () => Promise<T>) {
+  try {
+    return await compile()
+  } catch (error) {
+    if (error instanceof EngineError) throw error
+    const refusal = await compileRefusal(error)
+    if (!refusal) throw error
+    throw policyBlocked(
+      url,
+      refusal,
+      `${what} may not be compiled: the page's Content-Security-Policy (${refusal.directive}) refuses WebAssembly (${refusal.blocked}); add 'wasm-unsafe-eval' to ${editedDirective(refusal)}`,
+    )
+  }
 }
 
 /** @internal Forgets every refusal heard: a test's page starts with none. */

@@ -4,12 +4,7 @@ import { sha256Hex } from '../geometry/streaming/sha256Hex.ts'
 import { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
 import { madeAt } from '../../../sdk-core/src/contracts/allocation.ts'
 import { ownMemoryPages, PAGE_BYTES } from './wasmMemory.ts'
-import {
-  compileRefusal,
-  editedDirective,
-  policyBlocked,
-  type PolicyRefusal,
-} from '../geometry/cluster/policyRefusals.ts'
+import { compiledUnderPolicy } from '../geometry/cluster/policyRefusals.ts'
 
 /**
  * Loader of the SDK WebAssembly module (`packages/page-codec-wasm`). There is only one module,
@@ -147,7 +142,7 @@ const moduleBytes = (source: ByteSource) =>
  *  WebAssembly memory reserves its address space, which a renderer runs out of — is
  *  `MEMORY_REFUSED`, asked again by the next caller (`requireSdkWasm`, `held`); a start no store may
  *  ask is the engine's defect, said at every ask; a compile the page's security policy refuses
- *  (`compileRefusal`) is `RESOURCE_BLOCKED_BY_POLICY`, said at every ask; a module that cannot run
+ *  (`compiledUnderPolicy`) is `RESOURCE_BLOCKED_BY_POLICY`, said at every ask; a module that cannot run
  *  here never can. A read
  *  that failed — a body cut on its way among them — rejects as it failed: no module that cannot
  *  run here. */
@@ -157,25 +152,16 @@ async function instantiate(source: ByteSource): Promise<SdkWasm | null> {
   try {
     const door = 'The memory of the SDK module (kernels.wasm)'
     const { instance } = await madeAt(door, ownMemoryPages(bytes), PAGE_BYTES, () =>
-      WebAssembly.instantiate(bytes, {}),
+      compiledUnderPolicy('The SDK module (kernels.wasm)', 'kernels.wasm', () =>
+        WebAssembly.instantiate(bytes, {}),
+      ),
     )
     return (ready = instance.exports as unknown as SdkWasm)
   } catch (error) {
     if (error instanceof EngineError) throw error
-    const policy = await compileRefusal(error)
-    if (policy) throw compileBlocked(policy)
     return null
   }
 }
-
-/** The page's security policy refusing to compile the module (`compileRefusal`): an address cut
- *  off — kept, said at every ask —, named with what the page lacks. */
-const compileBlocked = (refusal: PolicyRefusal) =>
-  policyBlocked(
-    'kernels.wasm',
-    refusal,
-    `The SDK module (kernels.wasm) may not be compiled: the page's Content-Security-Policy (${refusal.directive}) refuses WebAssembly (${refusal.blocked}); add 'wasm-unsafe-eval' to ${editedDirective(refusal)}`,
-  )
 
 /**
  * The module, instantiated once and for all, or an error naming that the page encoder has nowhere
