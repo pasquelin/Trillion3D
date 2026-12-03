@@ -213,6 +213,7 @@ export async function visibleWorld(members: number, side: number, random: Random
     play,
     frame,
     swap,
+    add: world.add,
     merge,
     goLive,
     undo,
