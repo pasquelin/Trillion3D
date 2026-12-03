@@ -29,7 +29,7 @@ export async function occlusionRuntime(options: Record<string, unknown> = {}, bo
   /** One image: its number advanced and its camera begun as the frame begins them, then the occlusion encoded until its programs
    *  have compiled and it draws. */
   const encode = async () => {
-    made.rt.run.frame++
+    made.rt.run.images = ++made.rt.run.frame
     beginCamera(made.rt, camera)
     for (let waited = 0; waited < 100; waited++) {
       const before = made.h.draws.length
