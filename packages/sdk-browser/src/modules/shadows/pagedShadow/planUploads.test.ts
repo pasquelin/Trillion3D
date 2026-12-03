@@ -93,7 +93,11 @@
 // slots and a full map's record lies at its id, so the projection data, and every table addressed by a map id (the next-map data, the page
 // rects, the page-management lists), moved with them, while the maps, the pages and their order are the same. Retaken when the buffers'
 // labels took the engine's own names (`pagedShadow.`, the digest hashing each label and ordering the buffers by it): the same bytes in
-// every buffer. Nothing else moves them: the throttle is off here.
+// every buffer. Retaken when the cut's view block took the first rank of the placements made since the last drawn frame (`bornFirst`,
+// `geometry/dag/viewLayout.ts`, 512 bytes for 528 with its pad): `pagedShadow.descent.uniform`, which copies the camera cut's block (blank
+// here, the word 0), grew by it; no shadow kernel reads it (the descent's own `boxSight` tests the map's pyramid alone), and every other
+// buffer — the plan, the marking, the projections, the lights, the render parameters, the next maps — kept, word for word, every frame.
+// Nothing else moves them: the throttle is off here.
 import { mulberry32 } from '../../../../../math/src/sequence/random.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -101,14 +105,14 @@ import { planFrames, randomWorld } from './planFrames.fixture.ts'
 
 const DIGESTS: Record<number, string[]> = {
   1: [
-    'fb9be5c09db3a6557499fc5651301bdd7308cbc76a91016d09682276fb93d485',
-    'c2d2e7c8ca1f832c378ed568ec7a184579a18fd39d0d9ea8863cd9850c5263af',
-    '567bb4b515c6f94c8f28bf7ad2553ecd84f1a6fd83a63a49ec47fe995a238a02',
+    '72790923644cc6df762f74e54a4934f20f44af107862694b97b51f082aa3a20c',
+    '24c344060c6b04fc6547c3722e499cab1d1b5dd206f98d2b57bc3f101c01bd41',
+    'c3e1fb8f0236d502d1dc79a3f9fcddd6533672688409090361e3c1734612f59e',
   ],
   2: [
-    'f0d733d871f05619d1558dac033d506bc2a63ae3ef8eba62928e59a57a5067f0',
-    '8fe9661aa0a6d3b56cb4114d95bc1275c80620644693490ec9220c3689121502',
-    '9103519ba21fe1e7ff1fd94646aea1d2cc9df7ea555dd992040274de26f76fb5',
+    '932c4fe303fc8fce8af4e0767b0b733d8cc815e6ae036a1688afd6cce19c78ab',
+    'cbe6a15451cb2db77d845d955c0f80b47949ea4fab078d406ee07865a99ccfbd',
+    '45a8dbd153132c248c27b2652811862815d3f2ea5f1a369c43aeca36d33b6817',
   ],
 }
 
