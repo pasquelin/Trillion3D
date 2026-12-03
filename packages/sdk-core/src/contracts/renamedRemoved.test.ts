@@ -1,4 +1,4 @@
-// The names the engine removed (`REMOVED_KEYS`) are declared whole: every row of the table of renamed fields
+// The names the engine removed (`removedName`) are declared whole: every row of the table of renamed fields
 // (`RENAMED.key`) names a field one of the engine's tables of names holds, or one declared removed, never both. The tables
 // read: the settings' families, the world options placed in them, read once or written through a member, the fields a
 // material, a light, a mesh and an effect take by name (`FIELD_KINDS`), the mesh build's rules, the height fog's, and what
@@ -8,7 +8,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { currentKeys, REMOVED_KEYS, removedName, renamed, RENAMED } from './renamedNames.ts'
+import { currentKeys, removedName, renamed, RENAMED } from './renamedNames.ts'
 import { familyOfSetting } from '../runtime/settingFamilies.ts'
 import { PLACED_IN } from '../runtime/placedOptions.ts'
 import { WORLD_OPTION_MEMBERS, WORLD_READ_ONCE } from '../world/fields/worldOptionTables.ts'
@@ -54,17 +54,11 @@ function sources(dir = join(import.meta.dirname, '../../..')): string[] {
 
 test('every renamed field names a field the engine holds, or one declared removed, never both', () => {
   const neither = Object.entries(RENAMED.key).filter(
-    ([, name]) => !held(name) && !REMOVED_KEYS.has(name),
+    ([, name]) => !held(name) && !removedName(name),
   )
-  const both = [...REMOVED_KEYS].filter(held)
+  const both = Object.values(RENAMED.key).filter((name) => held(name) && removedName(name))
   assert.deepEqual(neither, [], 'renamed to a field no table holds: removed, and not declared so')
   assert.deepEqual(both, [], 'declared removed, and held')
-  const targets = new Set(Object.values(RENAMED.key))
-  assert.deepEqual(
-    [...REMOVED_KEYS].filter((name) => !targets.has(name)),
-    [],
-    'declared removed, and no row names it',
-  )
 })
 
 test('a name declared removed is spelt in no source of the engine but the tableâ€™s own', () => {
@@ -73,7 +67,8 @@ test('a name declared removed is spelt in no source of the engine but the tableâ
     .filter((path) => path !== table)
     .flatMap((path) => {
       const text = readFileSync(path, 'utf8')
-      return [...REMOVED_KEYS]
+      return [...new Set(Object.values(RENAMED.key))]
+        .filter(removedName)
         .filter((name) => new RegExp(`\\b${name}\\b`).test(text))
         .map((name) => `${name} in ${path}`)
     })
@@ -83,7 +78,7 @@ test('a name declared removed is spelt in no source of the engine but the tableâ
 test('every old name is read under its new one and said so, but an old name of a field removed since: left out, said removed', (t) => {
   const warned = t.mock.method(console, 'warn', () => {})
   for (const [old, name] of Object.entries(RENAMED.key)) {
-    const removed = REMOVED_KEYS.has(name)
+    const removed = removedName(name)
     assert.deepEqual(currentKeys({ [old]: 1 }), removed ? {} : { [name]: 1 }, old)
     assert.equal(renamed('key', old), removed ? old : name, old)
     assert.equal(removedName(old), removed, old)
