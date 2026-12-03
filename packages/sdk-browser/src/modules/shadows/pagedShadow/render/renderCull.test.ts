@@ -121,3 +121,45 @@ test('the second half’s arguments size the post cull over the casters found si
   )
   assert.deepEqual(argsFor(40, 40).post.slice(2), [0], 'none found: no light, nothing dispatched')
 })
+
+// A list asked one place more than it holds says so (`PAGED_SHADOW_OVERFLOW_RECORDS`, which the host logs,
+// `../overflowLog.ts`): the argument kernel after the cull reads the places asked, which count past the
+// capacity, where the records stored never do. A list asked exactly its capacity is full, not past it.
+test('the records’ overflow is raised after a cull that asked one place too many, never after one that asked its capacity', () => {
+  const C = wgslConstants(CULL),
+    K = wgslConstants(PAGED_SHADOW_RENDER_ARGS_WGSL)
+  const room = 4
+  const flagsAfter = (windows: number) => {
+    const counts = new Array(64).fill(0),
+      records = Array.from({ length: room }, () => [-1, -1, -1, -1])
+    shaderRun<{ pagedShadowRenderEmit(...a: unknown[]): void }>(CULL, ['pagedShadowRenderEmit'], {
+      ...C,
+      counts,
+      records,
+      params: { recordCapacity: room },
+      pagedShadowTableLevelOrigin: () => ({}),
+      pagedShadowTableEntryAt: () => ({}),
+      pagedShadowPageMarkWord: () => 0xffffffff,
+    }).pagedShadowRenderEmit(9, 0, 0, {}, 0, [0, 0, windows - 1, 0], 1, 1)
+    const stats = new Array(64).fill(0)
+    shaderRun<{ pagedShadowRenderArgsBin(): void }>(
+      PAGED_SHADOW_RENDER_ARGS_WGSL,
+      ['pagedShadowRenderArgsBin'],
+      {
+        ...K,
+        counts,
+        args: new Array(128).fill(0),
+        pagedShadowStats: stats,
+        params: { recordCapacity: room, viewCount: 0 },
+      },
+    ).pagedShadowRenderArgsBin()
+    assert.equal(
+      records.filter((r) => r[0] === 9).length,
+      Math.min(windows, room),
+      `${windows} asked`,
+    )
+    return stats[K.PAGED_SHADOW_OVERFLOW_FLAGS!]! & K.PAGED_SHADOW_OVERFLOW_RECORDS!
+  }
+  assert.equal(flagsAfter(room), 0, 'the capacity asked: full, no overflow')
+  assert.notEqual(flagsAfter(room + 1), 0, 'one place more asked: the overflow raised')
+})
