@@ -35,8 +35,9 @@ const difference = (a: number, b: number) => a - b
  *  type wrapping it to 32 bits — a product's low bits kept where a double cannot hold it, a division
  *  and a remainder of their own, `/u` and `%u` of `u32`, `/i` and `%i` of `i32`, a right shift of a
  *  `u32`, `>>u`, the logical one, of an `i32`, `>>i`, the arithmetic one —; a float's, `f`, a
- *  double's; an operator of unknown type with no suffix, its product a word's where its operands are
- *  whole. */
+ *  double's; an arithmetic operator with no suffix is one of unknown type, its product a word's
+ *  where its operands are whole. The bitwise operators, `<<` and the comparisons take no suffix: they
+ *  are the same for every type, their result read as its type. */
 export const SCALAR: Record<string, (a: number, b: number) => number | boolean> = {
   '+': sum,
   '-': difference,

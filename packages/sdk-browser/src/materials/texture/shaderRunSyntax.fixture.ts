@@ -17,17 +17,32 @@ export interface Expression {
   readonly type: Type
 }
 
+/** The operators named by the kind of their result (`ExpressionTranslator.binary`). */
+const ARITHMETIC = new Set(['+', '-', '*', '/', '%', '>>'])
+/** The suffix of `op` of a result of `type`: `u`, `i`, `f` (no float right shift), or none where the
+ *  operator is no arithmetic one or the type unknown. */
+export function suffixOf(op: string, type: Type) {
+  const kind = ARITHMETIC.has(op) ? kindOf(type) : ''
+  if (kind === 'u') return 'u'
+  if (kind === 'i' || kind === 'AI') return 'i'
+  return (kind === 'f' || kind === 'AF') && op !== '>>' ? 'f' : ''
+}
+
 /** The prefix operators that keep their operand's type, each as the JavaScript of its operand's,
- *  of type `type`: `-` flips a float's sign, a zero's too — WGSL's negation of 0.0 is −0.0, where
+ *  of type `type`, its arithmetic named by that type (`suffixOf`): `-` flips a float's sign, a zero's too — WGSL's negation of 0.0 is −0.0, where
  *  `0 - x` gives 0, and a kernel may write the sign of a zero (a field's voxel on a face, inside) —,
  *  an integer has no −0; `~` flips a word's bits, an abstract integer's as a signed integer's. */
 export const PREFIX: Record<string, (value: string, type: Type) => string> = {
   '-': (value, type) => {
     const kind = kindOf(type)
-    return kind === 'f' || kind === 'AF' ? `$b("*",-1,${value})` : `$b("-",0,${value})`
+    return kind === 'f' || kind === 'AF'
+      ? `$b("*${suffixOf('*', type)}",-1,${value})`
+      : `$b("-${suffixOf('-', type)}",0,${value})`
   },
   '!': (value) => `(!${value})`,
   // An abstract integer's complement is a signed one's, −1 − x: its bits are no 32 of a word.
   '~': (value, type) =>
-    kindOf(type) === 'AI' ? `$b("-",-1,${value})` : `$b("^",${value},0xffffffff)`,
+    kindOf(type) === 'AI'
+      ? `$b("-${suffixOf('-', type)}",-1,${value})`
+      : `$b("^",${value},0xffffffff)`,
 }

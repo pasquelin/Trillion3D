@@ -44,3 +44,14 @@ fn w(a:u32,b:u32)->u32{let p=a*b;let s=p+b;return s;}`
   assert.deepEqual(double.f(4097, 3e9, 0xfffffff1, 0x7654321).slice(0, 2), [16785409, 9e18])
   assert.equal(single.w(0xfffffff1, 0x7654321), (product + 0x7654321) >>> 0)
 })
+
+// A prefix operator is named by its type as a binary one is: a float's negation is a float
+// operator, which the scope rounds, so an input binary32 cannot hold is read as the float it is.
+test('a float negation is a float operator, rounded whatever its value', () => {
+  const run = shaderRun<{ f: (x: number) => number }>(
+    'fn f(x:f32)->f32{return -x;}',
+    ['f'],
+    F32_SCOPE,
+  )
+  assert.equal(run.f(16777217), -16777216)
+})
