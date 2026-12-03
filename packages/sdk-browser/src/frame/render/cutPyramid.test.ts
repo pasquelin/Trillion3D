@@ -1,24 +1,20 @@
-// A view's pyramid mark (`cutPyramid.ts`, `../../geometry/dag/bornMarks.ts`) takes, at a submit, the
-// mark of the encode that submitted image made — never one an image encoded and dropped took: an
-// image encoded at no kept poses leaves the mark as it stood, and so does a second submit.
+// A view's pyramid (`cutPyramid.ts`, `../../geometry/dag/bornMarks.ts`) stands, and its mark lands,
+// at the submit of the encoder that built it alone: an image that built its pyramid and was dropped
+// (`objectShadowTableAwaited`) leaves both as they stood, though the next image, which built none
+// (`encodeEmptySurfaces`), is submitted; a second submit moves nothing.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { follows, type Marked } from '../../geometry/dag/bornMarks.ts'
+import { commitSubmitted, dropSubmitted } from '../../gpu/core/frameRetire.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { notePyramidBuilt, notePyramidDrawn } from './cutPyramid.ts'
+import { notePyramidBuilt } from './cutPyramid.ts'
 import { pyramidSources } from './pyramidSources.ts'
 
-/** A runtime with a Hi-Z pyramid in place, its cut's kept poses `kept` — none for an image encoded
- *  without the GPU selection. */
+/** A runtime with a Hi-Z pyramid in place, its cut's kept poses `kept`. */
 function runtime(kept: Marked) {
-  const selection = { poses: { kept } }
-  const run = {
-    gate: { temporalRevision: 0 },
-    frame: 0,
-    gpuSelection: selection as typeof selection | undefined,
-  }
+  const run = { gate: { temporalRevision: 0 }, frame: 0, gpuSelection: { poses: { kept } } }
   const view = {}
   const rt = {
     gpu: { device: { createBuffer: () => ({}) }, targetSize: [4, 4], viewKey: {} },
@@ -34,45 +30,40 @@ const cam = {
   projection: new Float64Array(16),
   eye: [0, 0, 0],
 } as unknown as EngineCamera
-const encoder = { copyBufferToBuffer() {} } as unknown as GPUCommandEncoder
+const encoder = () => ({ copyBufferToBuffer() {} }) as unknown as GPUCommandEncoder
 
 installGpuGlobals()
 
-test('an image encoded at no kept poses after one dropped leaves the pyramid’s mark as it stood', () => {
+test('an image dropped after building its pyramid leaves it standing for nothing, the next submitted', () => {
   const kept: Marked = { marks: [], count: 4 }
-  const { rt, run } = runtime(kept)
-  notePyramidBuilt(rt, encoder, cam, true)
-  notePyramidDrawn(rt)
-  const born = pyramidSources.get(rt.gpu)!.born
-  assert.deepEqual([born.bornFirst, follows(kept, born)], [4, true], 'drawn at four placements')
+  const { rt } = runtime(kept)
+  const first = encoder()
+  notePyramidBuilt(rt, first, cam, true)
+  commitSubmitted(first)
+  const source = pyramidSources.get(rt.gpu)!,
+    { born } = source
+  const state = () => [born.bornFirst, follows(kept, born), source.drawn]
+  assert.deepEqual(state(), [4, true, true], 'drawn at four placements')
   kept.count = 8
-  // Image 1 encoded at eight placements, then dropped: never submitted.
-  notePyramidBuilt(rt, encoder, cam, true)
-  // Image 2 encoded without the GPU selection, then submitted.
-  run.gpuSelection = undefined
-  notePyramidBuilt(rt, encoder, cam, true)
-  notePyramidDrawn(rt)
-  assert.deepEqual(
-    [born.bornFirst, follows(kept, born)],
-    [4, true],
-    'the dropped encode’s mark never lands',
-  )
-  notePyramidDrawn(rt)
-  assert.deepEqual(
-    [born.bornFirst, follows(kept, born)],
-    [4, true],
-    'a second submit moves nothing',
-  )
+  // Image 1 builds its pyramid at eight placements, then is dropped (`objectShadowTableAwaited`).
+  const dropped = encoder()
+  notePyramidBuilt(rt, dropped, cam, true)
+  dropSubmitted(dropped)
+  // Image 2 builds none (`encodeEmptySurfaces`) and is submitted.
+  commitSubmitted(encoder())
+  assert.deepEqual(state(), [4, true, false], 'its matrix is image 1’s: no pyramid stands')
+  assert.equal(kept.marks.length, 1, 'the dropped image’s pending mark gone with it')
 })
 
 test('a submit lands its encode’s mark once: a second submit leaves it', () => {
   const kept: Marked = { marks: [], count: 4 }
   const { rt } = runtime(kept)
-  notePyramidBuilt(rt, encoder, cam, true)
+  const built = encoder()
+  notePyramidBuilt(rt, built, cam, true)
   kept.count = 6
-  notePyramidDrawn(rt)
+  commitSubmitted(built)
   const born = pyramidSources.get(rt.gpu)!.born
   assert.deepEqual([born.bornFirst, follows(kept, born)], [4, true])
-  notePyramidDrawn(rt)
+  commitSubmitted(encoder())
   assert.deepEqual([born.bornFirst, follows(kept, born)], [4, true])
 })

@@ -54,14 +54,10 @@ function pruneMarks(marks: WeakRef<BornMark>[]) {
 }
 
 /** A pyramid is being encoded at the poses `k` holds now: `pending`, the caller's own, takes the mark
- *  of the placements made from now on, which `markDrawn` applies once its frame is submitted. At no
- *  poses — a frame encoded without them —, `pending` holds none: an encode before it, dropped
- *  unsubmitted, lands nothing. */
-export function markEncoded(k: Marked | undefined, pending: BornMark) {
+ *  of the placements made from now on, which `markDrawn` applies once its frame is submitted. */
+export function markEncoded(k: Marked, pending: BornMark) {
   const before = pending.holder?.deref()
   if (before && before !== k) unfollow(before, pending)
-  pending.holder = undefined
-  if (!k) return
   pending.bornFirst = k.count
   follow(k, pending)
 }
