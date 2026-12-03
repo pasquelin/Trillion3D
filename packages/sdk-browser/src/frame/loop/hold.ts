@@ -24,7 +24,7 @@ import { drawnForSlot, mainDrawn } from './slotShown.ts'
 import { noteHeldEmpty } from '../../diagnostic/why/heldCensus.ts'
 import { BECAUSE, DRAWN_BECAUSE, VERDICT } from '../../diagnostic/why/names.ts'
 import { isFinalImage } from '../render/finalImage.ts'
-import { heldStill } from './imageNumber.ts'
+import { composedImageNumber, heldStill } from './imageNumber.ts'
 import { lowestBit } from '../../../../math/src/scalar/bits.ts'
 import { isAsked } from '../../diagnostic/time/gpu/cadence.ts'
 /**
@@ -229,7 +229,7 @@ export function imageDrawn(rt: WebgpuPagesRuntime) {
     )
   else {
     recordDrawn(rt, asked.verdict, asked.because, asked.unsettled)
-    if (rt.views.active === rt.views.main) mainDrawn(run, rt.timing.mainImage)
+    if (rt.views.active === rt.views.main) mainDrawn(run, composedImageNumber(rt))
   }
   asked.verdict = -1
   run.gpuSelection?.posesDrawn()
