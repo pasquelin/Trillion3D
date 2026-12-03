@@ -329,15 +329,23 @@ export const link = {
    * Where a request to `url` of `origin` that failed by the network is at fault (`judged`):
    * `'address'` where its own probe answered (CORS, a refusal), `'origin'` where only its origin
    * answered (a block); `'untellable'` where the page's policy refuses every probe, none — offline,
-   * a probe silent —, `origin`'s gate closed in both, where what failed waits. The one judgement of a read whose quick
-   * tries are spent (`checked.ts`) and of a failed import of the engine's code
+   * a probe silent —, `origin`'s gate closed in both, where what failed waits. The one judgement of
+   * a read whose quick tries are spent (`checked.ts`) and of a failed import of the engine's code
    * (`../../session/host/onDemand.ts`), `hasty`: it needs no more than an answer, and its chunk is
-   * no address for its gate's probe — a read's tells more. `signal` aborting rejects with its
-   * reason.
+   * no address for its gate's probe — a read's tells more. `last`: an `'untellable'` verdict ends
+   * the caller, who will wait at the gate no more — it closes nothing, no wait left shown for it.
+   * `signal` aborting rejects with its reason.
    */
-  async judge(origin: string, url: string | undefined, signal?: AbortSignal, hasty = false) {
+  async judge(
+    origin: string,
+    url: string | undefined,
+    signal?: AbortSignal,
+    hasty = false,
+    last = false,
+  ) {
     const verdict = offline() ? undefined : await judged(gateOf(origin), url, signal, hasty)
-    if (verdict !== 'address' && verdict !== 'origin') link.close(origin, hasty ? undefined : url)
+    const waits = verdict === undefined || (verdict === 'untellable' && !last)
+    if (waits) link.close(origin, hasty ? undefined : url)
     return verdict
   },
   /** A request of `url` of `origin` — none for an import, whose chunk its gate's probe does not ask
