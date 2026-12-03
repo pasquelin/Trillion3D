@@ -1,6 +1,6 @@
 // A failed import of the engine's code under the page's security policy: a script-src refusal ends
 // it at once by name, and an origin whose probes the policy refuses is never waited on for good.
-import test from 'node:test'
+import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import type { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { onDemand } from './onDemand.ts'
@@ -48,27 +48,64 @@ test('a chunk the page’s policy refuses ends at once by name, the directive th
   assert.deepEqual([imports, probes.length, told], [1, 0, [error]], 'one import, no probe')
 })
 
-test('a chunk whose probes the page’s policy refuses is never waited on for good: its origin cannot be probed, so its failure is its own', async (t) => {
+/** A CDN whose every probe the page's policy refuses (`connect-src 'self'`), its violation fired a
+ *  task later, and whose network is down while `up.now` says so. */
+function unprobed(t: TestContext) {
   forgetPolicy()
-  const url = 'https://unprobed.example/dist/trillion3d-hairCode-X.js'
-  const { fire } = platform(t)
+  const { fire, state, back } = platform(t)
   const { run, fetched } = server(t, ['network'])
+  const up = { now: false }
   fetched.mock.mockImplementation(async (asked: string, init: RequestInit = {}) => {
-    // `connect-src 'self'`: every probe of the CDN refused, its violation a task later.
     if (init.cache === 'no-store') setTimeout(() => fire(violation(String(asked))), 0)
     throw new TypeError('Failed to fetch')
   })
+  return { run, up, state, back }
+}
+
+test('a chunk whose probes the page’s policy refuses is its own probe: sent again at each step of its gate, never faster, it lands once the network is back', async (t) => {
+  const url = 'https://unprobed.example/dist/trillion3d-hairCode-X.js'
+  const { run, up } = unprobed(t)
   let imports = 0
   const code = onDemand(
     'hair strands',
-    () => (imports++, Promise.reject(fetchFailed(url))),
+    async () => {
+      imports++
+      if (!up.now) throw fetchFailed(url)
+      return { name: 'hair strands' }
+    },
     () => {},
   )
   const loaded = outcome(code.load())
-  await run(30_000, () => loaded.done)
-  assert.match(String(loaded.error), /FAMILY_LOAD_FAILED: the hair strands family did not load/)
-  assert.equal(link.waits(), undefined, 'nothing left waiting')
-  assert.equal(imports, 3, 'waited once at its gate, then sent again twice as no probe could tell')
+  await run(30_000)
+  assert.equal(loaded.done, false, 'waited on, never refused: the network may be down')
+  assert.equal(link.waits(), 'unprobed.example')
+  assert.ok(imports >= 3 && imports <= 10, `sent again at each step of its gate (${imports})`)
+  up.now = true
+  await run(10_000, () => loaded.done)
+  assert.deepEqual(loaded.value, { name: 'hair strands' })
+})
+
+test('offline, a chunk whose probes the page’s policy refuses waits for the platform: never sent in a loop', async (t) => {
+  const url = 'https://unprobed-offline.example/dist/trillion3d-fogCode-X.js'
+  const { run, up, state, back } = unprobed(t)
+  state.online = false
+  let imports = 0
+  const code = onDemand(
+    'fog',
+    async () => {
+      imports++
+      if (!up.now) throw fetchFailed(url)
+      return { name: 'fog' }
+    },
+    () => {},
+  )
+  const loaded = outcome(code.load())
+  await run(30_000)
+  assert.deepEqual([loaded.done, imports], [false, 1], 'one import, then the wait')
+  up.now = true
+  back()
+  await run(1_000, () => loaded.done)
+  assert.deepEqual(loaded.value, { name: 'fog' })
 })
 
 test('a policy violation fired before the import rejects is heard: the page is listened to before the first import', async (t) => {

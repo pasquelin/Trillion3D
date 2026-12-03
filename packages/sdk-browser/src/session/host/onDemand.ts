@@ -45,9 +45,9 @@ function fetchFailure(cause: unknown) {
  *  an error of its evaluation, anything but an import's fetch failing (`fetchFailure`) —,
  *  `FAMILY_LOAD_FAILED`; the page's policy refusing it (`importRefusal`),
  *  `RESOURCE_BLOCKED_BY_POLICY` at once; else the read policy's judgement (`link.judge`): its
- *  address or its origin answered, or no probe may tell (`'unprobeable'`), its origin taken for
- *  reached (`'reached'`): the import goes again, judged by its failures; offline or silent, its gate
- *  closed, the import to wait there (`'network'`). */
+ *  address or its origin answered, its origin reached (`'reached'`); else — offline, silent, or no
+ *  probe allowed to tell —, its gate closed, the import to wait there (`'network'`), sent again at
+ *  the end of each of its waits where no probe may tell (`link.ready`). */
 async function judged(
   family: string,
   cause: unknown,
@@ -167,9 +167,7 @@ async function imported<M>(family: string, load: () => Promise<M>) {
   // Listened to before any import: the browser may fire a refusal's violation before it rejects.
   listenPolicy()
   for (;;) {
-    // The gate waited on but where no probe may tell its network: the import, which has nothing
-    // else to wait on, goes again and is judged by its own failures (`link.judge`).
-    const gate = link.ready(origin, undefined, true)
+    const gate = link.ready(origin)
     if (gate) await gate
     // The violations heard so far: one heard after belongs to this import (`importRefusal`).
     const since = codeMark()

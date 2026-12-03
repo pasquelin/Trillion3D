@@ -176,13 +176,12 @@ async function spent(read: Read) {
 /** What each fault of an address alone says (`link.judge`). */
 const WHY = { address: 'CORS or refused', origin: 'blocked or refused' } as const
 
-/** Why `read`'s address alone fails, its origin reached (`link.judge`): its own probe answered,
- *  CORS or a refusal; its origin's alone, a block. None — offline, or both probes failed: the
- *  network down after all —, its origin's gate closed, where the read waits. */
+/** Why `read`'s address alone fails, its origin reached, by the verdict of `link.judge`: `'address'`,
+ *  its own probe answered — CORS or a refusal —; `'origin'`, only its origin's did — a block —;
+ *  none — offline, the probes silent, or none allowed by the page's policy to tell —, its origin's
+ *  gate closed, where the read waits. */
 async function blamed({ origin, url, signal }: Read) {
   const where = await link.judge(origin, url, signal)
-  // No probe may tell: the read's own failures are the network's, it waits at its gate.
-  if (where === 'unprobeable') return void link.close(origin, url)
   return where && WHY[where]
 }
 
