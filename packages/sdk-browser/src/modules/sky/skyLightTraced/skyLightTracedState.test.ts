@@ -29,7 +29,7 @@ const device = () => {
 const runtime = (frame: number, changedAt: number) =>
   ({
     gpu: { viewKey: {} },
-    run: { frame, gate: { hold: { noise: { changedAt } } } },
+    run: { frame, images: frame, gate: { hold: { noise: { changedAt } } } },
   }) as unknown as WebgpuPagesRuntime
 
 test('the directions of 256 by 256 pixels fit the device at 128 rays a pixel of its default 128 MiB binding', () => {
@@ -72,7 +72,10 @@ test('the denoiser settles a view after nine tenths of the history it is held to
   view.imageWeight = 448
   assert.equal(skyLightTracedSettling(rt), true)
   assert.equal(
-    skyLightTracedSettling({ ...rt, run: { ...rt.run, frame: 9 } } as WebgpuPagesRuntime),
+    skyLightTracedSettling({
+      ...rt,
+      run: { ...rt.run, frame: 9, images: 9 },
+    } as WebgpuPagesRuntime),
     false,
   )
   view.accumulates = false
