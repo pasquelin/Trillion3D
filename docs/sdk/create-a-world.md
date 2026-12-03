@@ -382,15 +382,20 @@ page (mixed content), which the browser blocks, is refused at once, but on a loc
 blocks (`connect-src` leaving out the files' origin — the engine's own `kernels.wasm` and data
 files beside a module loaded from a CDN that `script-src` alone allows) fails as the network would,
 but the browser also fires `securitypolicyviolation`, at the page and in each of the engine's
-workers: heard, the read is refused at once, never waited on nor probed —
-`RESOURCE_BLOCKED_BY_POLICY` (`details.url`, `details.directive`, `details.blocked`,
-`details.cutOff`), every later read of that address, or of its origin where the browser named the
-origin alone, refused with no request, a read waiting at that origin's gate let go to the same
-refusal. A refusal heard in one of the engine's workers is told to the page, which refuses that
-address too. A page whose `script-src` lacks `'wasm-unsafe-eval'` may not compile WebAssembly: the
-engine's module (`kernels.wasm`) is then refused by the same code, `details.directive`
-`script-src`, its message naming the source to add, said at every ask without compiling again. A
-violation only reported (`Content-Security-Policy-Report-Only`) blocks nothing. A
+workers: a `connect-src` one heard (or `default-src` standing for it), the read is refused at
+once, never waited on nor probed — `RESOURCE_BLOCKED_BY_POLICY` (`details.url`,
+`details.directive` the directive applied, `details.written` the one the page wrote — the one its
+message tells to edit —, `details.blocked`, `details.cutOff`), every later read of that address,
+or of its origin where the browser named the origin alone, refused with no request, a read waiting
+at that origin's gate let go to the same refusal. A violation of another directive (an image, a
+font of the same CDN) refuses no read. A refusal heard in one of the engine's workers started on a
+stand-in, which takes the page's policy, is told to the page, which refuses that address too. A
+page whose `script-src` lacks `'wasm-unsafe-eval'` may not compile WebAssembly: each module the
+engine compiles — `kernels.wasm`, the physics module, the browser compiler — is then refused by
+the same code, `details.directive` `script-src`, its message naming the source to add, said at
+every ask without compiling again; a `wasm-eval` violation tells it, or an `eval` one heard while
+a failed compile waits for it, or the compile error's own words naming the policy. A violation
+only reported (`Content-Security-Policy-Report-Only`) blocks nothing. A
 browser that fires no such event leaves the read to the network's policy: « blocked or refused »
 where other addresses of that origin answer, else « Waiting for <host> (network, or blocked by the
 page's policy) ». List the files' origin in `connect-src`. A fetch failing with neither a network
