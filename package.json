@@ -1,6 +1,6 @@
 {
   "name": "trillion3d",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Virtualized geometry and real-time rendering for the web: GPU-driven cluster culling, streaming under a fixed memory budget, temporal antialiasing and dynamic lighting.",
   "keywords": [
     "3d",
