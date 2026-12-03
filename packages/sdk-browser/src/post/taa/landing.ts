@@ -17,11 +17,18 @@ export function dropTaaHistory(frame: TaaFrameState | undefined) {
   if (!frame) return
   // The images in flight drew on the history dropped: none of their stamps — on the state, on its
   // ring, one history (`linkHistories`) — is applied.
-  resetHistory(frame, {
-    ...{ hasHistory: false, sample: 0, accumulated: 0, followedMotion: false },
-    ...{ stood: 0, stoodKept: 0 },
-  })
+  resetHistory(frame, DROPPED)
   dropFrames(frame.ring)
+}
+
+/** What a dropped history holds (`dropTaaHistory`). */
+const DROPPED: Partial<TaaFrameState> = {
+  hasHistory: false,
+  sample: 0,
+  accumulated: 0,
+  followedMotion: false,
+  stood: 0,
+  stoodKept: 0,
 }
 
 /** Drops the history of `frame` where its view was cut since the image it holds — the view's
