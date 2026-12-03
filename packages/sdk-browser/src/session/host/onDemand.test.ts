@@ -374,3 +374,19 @@ test('a policy violation fired before the import rejects is heard: the page is l
   assert.equal((loaded.error as EngineError).code, 'RESOURCE_BLOCKED_BY_POLICY')
   assert.equal(probes.length, 0)
 })
+
+test('Firefox’s words naming no address are an import’s failed fetch too', async (t) => {
+  const { run } = server(t, [200])
+  let imports = 0
+  const code = onDemand(
+    'page audio',
+    async () => {
+      if (++imports === 1) throw new TypeError('error loading dynamically imported module')
+      return { name: 'page audio' }
+    },
+    () => {},
+  )
+  const loaded = outcome(code.load())
+  await run(1_000, () => loaded.done)
+  assert.deepEqual([loaded.value, imports], [{ name: 'page audio' }, 2])
+})

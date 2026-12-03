@@ -25,8 +25,9 @@ const loadRefused = (family: string, cause: unknown) =>
   )
 
 /** The words of an import whose fetch failed: Chromium's and Firefox's end with the module's
- *  address, Safari's name none. */
-const FETCH_FAILED = /dynamically imported module: (\S+)$|^Importing a module script failed\.?$/
+ *  address, or with no address where Firefox gives none; Safari's name none. */
+const FETCH_FAILED =
+  /dynamically imported module(?:: (\S+))?$|^Importing a module script failed\.?$/
 
 /** What a failed import's `cause` says of its fetch: none where it is no fetch's failure — an error
  *  the module threw as it evaluated, a `TypeError` among them —, else the module's address where
