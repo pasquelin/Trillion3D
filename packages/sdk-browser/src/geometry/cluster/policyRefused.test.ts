@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { checked, retriableError } from './checked.ts'
 import { outcome, platform, server, violation } from './checked.fixture.ts'
 import { forgetPolicy, listenPolicy, refusedByPolicy } from './policyRefusals.ts'
-import { probe, probeOutcome } from './probe.ts'
+import { probeOutcome } from './probe.ts'
 
 /** A server whose requests of `refused` the policy blocks: each fails by the network, its violation
  *  fired a task later, as the browser fires it; every other request answers 200. */
@@ -183,7 +183,11 @@ test('a probe the policy refused is kept as its address’s: a later probe there
   })
   assert.equal(await probeOutcome('https://probe.example/dist/a.js'), 'unprobeable')
   assert.equal(await probeOutcome('https://probe.example/dist/b.js'), 'silent')
-  assert.equal(await probe('https://probe.example/dist/a.js'), false, 'never taken for an answer')
+  assert.notEqual(
+    await probeOutcome('https://probe.example/dist/a.js'),
+    'answered',
+    'never taken for an answer',
+  )
 })
 
 test('the probes refused are bounded: the oldest let go once 256 more were refused', async (t) => {

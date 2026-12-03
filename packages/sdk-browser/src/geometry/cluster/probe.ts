@@ -62,7 +62,3 @@ export async function probeOutcome(url: string, caller?: AbortSignal): Promise<P
 /** What a probe of an address says (`probeOutcome`): its server answered; silent; or no probe of
  *  it may go, the page's policy refusing them. */
 export type ProbeOutcome = 'answered' | 'silent' | 'unprobeable'
-
-/** Whether `url`'s server answers its probe (`probeOutcome`). */
-export const probe = async (url: string, caller?: AbortSignal) =>
-  (await probeOutcome(url, caller)) === 'answered'
