@@ -189,11 +189,11 @@ export function refusedByPolicy(url: string, origin: string): PolicyRefusal | un
  *  in a task of its own, after the failure. Paid only by what failed. */
 const SETTLE_MS = 100
 
-/** The first refusal handed to `waiters` within `SETTLE_MS` that `fits`, else what `otherwise`
- *  answers then. */
+/** The first refusal handed to `waiters` within `SETTLE_MS` that `fits` (any, by default), else
+ *  what `otherwise` answers then. */
 function heardWithin(
   waiters: Set<(refusal: PolicyRefusal) => void>,
-  fits: (refusal: PolicyRefusal) => boolean,
+  fits: (refusal: PolicyRefusal) => boolean = () => true,
   otherwise: () => PolicyRefusal | undefined = () => undefined,
 ): Promise<PolicyRefusal | undefined> {
   return new Promise((resolve) => {
@@ -227,11 +227,7 @@ function saidRefusal(error: unknown): PolicyRefusal | undefined {
 function compileRefusal(error: unknown): Promise<PolicyRefusal | undefined> {
   listenPolicy()
   if (codeRefusal) return Promise.resolve(codeRefusal)
-  return heardWithin(
-    codeWaiters,
-    () => true,
-    () => saidRefusal(error),
-  )
+  return heardWithin(codeWaiters, undefined, () => saidRefusal(error))
 }
 
 /**
@@ -247,8 +243,11 @@ export function importRefusal(url: string | undefined, origin: string) {
     url === undefined
       ? URL.canParse(blocked) && new URL(blocked).origin === origin
       : blocked === unfragmented(url) || blocked === origin
-  for (const refusal of scriptRefusals.values()) if (fits(refusal)) return Promise.resolve(refusal)
-  return heardWithin(scriptWaiters, fits)
+  const known =
+    url === undefined
+      ? [...scriptRefusals.values()].find(fits)
+      : (scriptRefusals.get(unfragmented(url)) ?? scriptRefusals.get(origin))
+  return known ? Promise.resolve(known) : heardWithin(scriptWaiters, fits)
 }
 
 /**
