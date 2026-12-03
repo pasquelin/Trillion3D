@@ -66,3 +66,15 @@ fn unsigned(a:u32)->vec4u{return vec4u(a<<4u,a&0xffff0000u,a|1u,~a);}`,
   assert.deepEqual(run.sum(0x7fffffff), [-2, -1])
   assert.deepEqual(run.unsigned(0xfffffff1), [0xffffff10, 0xffff0000, 0xfffffff1, 14])
 })
+
+// `x++` and `x--` are `x += 1` and `x -= 1`: their result read in the target's type, so an `i32`
+// stepped past its greatest is its least and back, as WGSL wraps it.
+test('an i32 stepped by ++ or -- past its bounds wraps as x += 1 and x -= 1 do', () => {
+  const run = shaderRun<{ step: (a: number[]) => number[] }>(
+    `fn step(a:vec2i)->vec2i{var x=a.x;x++;var y=a.y;y--;return vec2i(x,y);}`,
+    ['step'],
+    {},
+  )
+  assert.deepEqual(run.step([0x7fffffff, -0x80000000]), [-0x80000000, 0x7fffffff])
+  assert.deepEqual(run.step([-1, 1]), [0, 0])
+})
