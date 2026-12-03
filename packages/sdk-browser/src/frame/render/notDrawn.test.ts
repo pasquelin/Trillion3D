@@ -1,6 +1,5 @@
 // No image is reported drawn unless it was drawn with the frame's pose and submitted (#1618, I4):
-// a frame the hold asks that draws nothing — its cut held while the tables grow, a target missing,
-// its encode thrown — is `notDrawn`, with why, never `drawn`; it keeps neither its poses
+// a frame the hold asks that draws nothing — a target missing, its encode thrown — is `notDrawn`, with why, never `drawn`; it keeps neither its poses
 // (`posesDrawn`) nor its temporal clocks (`undoTaaFrame`), and the next frame asks again
 // (`notDrawn`, `../loop/unsettled.ts`). The real frame on the kit's device (`drawnQuad`).
 import test from 'node:test'
@@ -8,7 +7,6 @@ import assert from 'node:assert/strict'
 import { drawnQuad } from '../backend/drawnQuad.fixture.ts'
 import { camera } from '../backend/testScenes.fixture.ts'
 import { renderWebgpuPages } from './render.ts'
-import { flushWebgpuPages } from './flush.ts'
 import { createWhyRecord } from '../../diagnostic/why/record.ts'
 import { openWhy } from '../../diagnostic/why/window.ts'
 import { UNSETTLED_REASONS } from '../../diagnostic/why/names.ts'
@@ -76,18 +74,22 @@ async function assertNotDrawn(
   assert.equal(await pendingWebgpuFrame(rt), true, 'the loop asks the next frame')
 }
 
-test('a frame whose cut is held while its tables grow is not drawn, and the next draws', async () => {
+test('a frame whose tables grow cuts on the ones in place and is drawn, the new ones in place at the next entry', async () => {
   const { rt, reader } = await quad()
-  // Other list caps lay the cut's flags out again: the tables grow, no cut runs on the old ones.
+  // Other list caps lay the cut's flags out again: the tables grow beside the ones in place.
   const seen = await frameAfter(rt, reader, () => void (rt.context.cutMaxNodes = 64))
-  assert.ok(rt.run.gpuSelection!.growing, 'the tables are being made again')
-  await assertNotDrawn(rt, seen, 'tablesHeld')
-  await rt.run.gpuSelection!.growing
-  await flushWebgpuPages(rt)
+  const cut = rt.run.gpuSelection!
+  assert.ok(cut.growing, 'the tables are being made again')
+  assert.equal(rt.run.frameVerdict, 'drawn', 'cut on the tables in place, never held')
+  assert.equal(seen.image.notDrawn, null)
+  assert.equal(seen.posesKept, true, 'its poses kept for the next frame')
+  // Made beside, behind the reads in flight: in place only at a frame's entry.
+  await cut.growing
+  assert.ok(cut.growing, 'made, waiting for a frame to put them in place')
   const next = await frameAfter(rt, reader)
-  assert.equal(rt.run.frameVerdict, 'drawn', 'drawn once the tables stand')
+  assert.equal(cut.growing, undefined, 'in place at the frame entry')
+  assert.equal(rt.run.frameVerdict, 'drawn', 'drawn on the new tables')
   assert.equal(next.image.notDrawn, null)
-  assert.equal(next.posesKept, true, 'its poses kept for the next frame')
   assert.equal(next.after.stochastic, next.clocks.stochastic + 1, 'its sample advanced')
 })
 

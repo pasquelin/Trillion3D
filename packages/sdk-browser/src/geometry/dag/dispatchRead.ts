@@ -5,7 +5,8 @@ import { readDagSlot, slotRead } from './readbackSlot.ts'
 import { unlessRefused } from '../../gpu/core/readbackRing.ts'
 import { behind } from '../../gpu/core/behind.ts'
 import type { MainCut } from './dispatch.ts'
-import { countWord, priorityWord } from './readoutWords.ts'
+import { countWord, listWords, priorityWord } from './readoutWords.ts'
+import { stagedOutputBytes } from './layout.ts'
 import { askListCap } from './queueGrowth.ts'
 import { stampAsked } from './asking.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
@@ -17,15 +18,17 @@ import { frameRecord } from '../../frame/frameRecord.ts'
 export const readFor = (state: DagRuntimeState, next: SelectionUniforms) =>
   stampMatches(state.readback, next, state)
 
-/** What a main readback was copied from: the cut `serial` under `captured`, and — stamped at its
- *  submit (`readMain`) — the poses and the withdrawals in place
- *  (`DagRuntimeState.withdrawnRevision`) and the list of rows the camera asks for (`asking.ts`): a
- *  row that enters it makes the next cut another, so a copy is never of a cut made before;
- *  `cut`, the main view's it lands in. */
+/** What a main readback was copied from: the cut `serial` under `captured`, out of a readout of
+ *  `listCap` ranks — the layout of its words, read at its landing whatever readout the tables hold
+ *  by then (`../queueGrowth.ts`, `commitGrownTables`) —, and — stamped at its submit (`readMain`) —
+ *  the poses and the withdrawals in place (`DagRuntimeState.withdrawnRevision`) and the list of
+ *  rows the camera asks for (`asking.ts`): a row that enters it makes the next cut another, so a
+ *  copy is never of a cut made before; `cut`, the main view's it lands in. */
 export type MainCopy = {
   cut: MainCut
   captured: SelectionUniforms
   serial: number
+  listCap: number
   world: number
   withdrawn: number
   asked: number
@@ -38,7 +41,8 @@ export type Copy = { buffer: GPUBuffer; tag: MainCopy }
  *  none when the ring has none. */
 export function takeCopy(cut: MainCut, captured: SelectionUniforms, serial = -1): Copy | undefined {
   const { resources } = cut,
-    tag: MainCopy = { cut, captured, serial, world: 0, withdrawn: 0, asked: -1 }
+    { listCap } = resources,
+    tag: MainCopy = { cut, captured, serial, listCap, world: 0, withdrawn: 0, asked: -1 }
   const buffer = resources.readbacks.take(tag, resources.readbackBytes)
   return buffer && { buffer, tag }
 }
@@ -68,14 +72,13 @@ export function chainMain(read: () => Promise<void>, { cut: { state } }: MainCop
 /** Where a main readback's lists lie, written at each landing and read within it. */
 const mainSlot = frameRecord(slotRead())
 
-/** A main readback mapped (the ring's `read`): parsed into the arrays of its turn and adopted when
- *  it may be. */
+/** A main readback mapped (the ring's `read`): parsed into the arrays of its turn at the ranks it
+ *  was copied at — never at a readout made since —, and adopted when it may be. */
 export function landMain(range: ArrayBuffer, _staging: GPUBuffer, read: MainCopy) {
-  const { cut } = read,
+  const { cut, listCap } = read,
     { resources, state, scratch } = cut
-  const { listCap } = resources
-  mainSlot.bytes = resources.readbackBytes
-  mainSlot.drawnWordOffset = resources.outputBytes / 4
+  mainSlot.bytes = stagedOutputBytes(listCap)
+  mainSlot.drawnWordOffset = listWords(listCap)
   mainSlot.priorityWordOffset = priorityWord(listCap)
   mainSlot.countWordOffset = countWord(listCap)
   mainSlot.scratch = scratch[cut.reads++ % scratch.length]

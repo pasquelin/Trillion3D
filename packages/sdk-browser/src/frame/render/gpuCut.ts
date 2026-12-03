@@ -208,8 +208,9 @@ function cutFrame(rt: WebgpuPagesRuntime, gpuDevice: GPUDevice, cam: EngineCamer
     dropFailedView(rt)
     return false
   }
-  // A cut that did not run (its tables are being made again) draws nothing: the view keeps the
-  // image it has, said not drawn, and the next frame asks again.
+  // A cut that did not run — its tables released or lost; tables that grow are made beside the
+  // ones it cuts on — draws nothing: the view keeps the image it has, said not drawn, and the next
+  // frame asks again.
   if (!cut) {
     abandonFrameEncoder(rt)
     imageNotDrawn(rt, NOT_DRAWN.tablesHeld)

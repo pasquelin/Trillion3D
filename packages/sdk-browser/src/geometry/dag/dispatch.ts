@@ -65,6 +65,7 @@ function dispatchMain(cut: MainCut, next: SelectionUniforms, shared?: GPUCommand
   // Bound for this dispatch alone: an image whose target was made again binds the new one.
   const pyramid = cut.pyramid
   cut.pyramid = undefined
+  // Disposed or lost: no cut. Tables to grow are made beside these, which this one cuts on.
   if (tablesHeld(resources, state)) return undefined
   const needsReadback = !readFor(state, next),
     room = needsReadback && resources.readbacks.available()

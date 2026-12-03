@@ -225,14 +225,18 @@ export type GpuSelection = JoinedObject & {
    *  them — the levels, the frustum and the raster split follow the composed poses. `rows` are the
    *  placements whose worlds it wrote: the proxy makes their boxes again and no other. */
   worldsMovedOnGpu(rows: Iterable<number>): void
-  /** Its lists or regions made again between two frames (`../../geometry/dag/queueGrowth.ts`), settled
-   *  once they are in place or refused, never rejected — a failure is its own work's, which `flush`
-   *  awaits —; none while none is: no root is appended meanwhile — the appending caller asks again
-   *  at its next frame, and a join waits for it (`../../placement/growth/grownCutStart.ts`,
-   *  `cutAhead`). */
+  /** Its lists or regions made again beside the ones it cuts on (`../../geometry/dag/queueGrowth.ts`),
+   *  settled once they are made or refused, never rejected — a failure is its own work's, which
+   *  `flush` awaits —; none once a frame's entry put them in place (`commitGrownTables`) or they
+   *  were refused: every frame meanwhile cuts on the tables in place, and no root is appended — the
+   *  appending caller asks again at its next frame, and a join waits for it
+   *  (`../../placement/growth/grownCutStart.ts`, `cutAhead`). */
   readonly growing: Promise<void> | undefined
-  /** True while no cut may run on its tables (`../../geometry/dag/queueGrowth.ts`, `tablesHeld`): the frames
-   *  draw the last cut committed, so no page it may draw leaves the pool meanwhile. */
+  /** At a frame's entry, before anything is encoded against them: the tables its growth made beside
+   *  the ones it cuts on put in place, `growing` then settled. Whether any was. */
+  commitGrownTables(): boolean
+  /** True while no cut may run on its tables (`../../geometry/dag/queueGrowth.ts`, `tablesHeld`):
+   *  released, or lost. */
   readonly cutHeld: boolean
   /** The caps its lists are held to from the next cut on, the session's settings' at each image
    *  (`../../geometry/dag/lists/cutListCaps.ts`): changed, its lists are made again before it cuts. */

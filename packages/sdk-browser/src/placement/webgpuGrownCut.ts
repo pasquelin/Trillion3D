@@ -41,6 +41,10 @@ import { rootBoxesLanded } from './roots/rootPasses.ts'
  */
 export function joinLandedRoots(rt: WebgpuPagesRuntime) {
   if (shut(rt)) return
+  // The tables the cut's growth made beside the ones it cuts on go in place first, between two
+  // images, before roots join their room and anything is encoded against them: no image waits for
+  // them, and a hand-over finds the room they hold (`commitGrownTables`).
+  rt.run.gpuSelection?.commitGrownTables()
   adoptGrownCut(rt)
   if (startGrownCut(rt)) adoptGrownCut(rt)
 }
