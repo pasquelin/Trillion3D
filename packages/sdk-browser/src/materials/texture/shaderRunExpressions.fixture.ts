@@ -29,6 +29,14 @@ const asType = (value: Expression): Expression => {
   return read ? { js: `${read}(${value.js})`, type: value.type } : value
 }
 
+/** A bitcast to a word, `token` (`bitcast_u32`, `bitcast_vec2i`) of `value`, read as its type: a
+ *  word's 32 bits as they are, a float's encoding (`bitcast_u32`'s, of the unsigned word as wide). */
+function wordCast(token: string, value: Expression, type: Type): Expression {
+  const word = ['i', 'u', 'AI'].includes(kindOf(value.type))
+  const unsigned = token.replace(/i32$/, 'u32').replace(/(vec[234])i$/, '$1u')
+  return asType({ js: word ? value.js : `${unsigned}(${value.js})`, type })
+}
+
 /** WGSL tokens to JavaScript expressions, each with its WGSL type, the names' types read from the
  *  scopes a reader of statements opens and from the program's. */
 export class ExpressionTranslator {
@@ -136,6 +144,8 @@ export class ExpressionTranslator {
           args.map((arg) => arg.type),
           this.types,
         )
+    if (token.startsWith('bitcast_') && ['i', 'u'].includes(kindOf(type)))
+      return wordCast(token, args[0], type)
     const js = `${token}(${args.map((arg) => arg.js)})`
     // A bit search answers all ones when it finds none: −1 when it searches an `i32`.
     return BIT_SEARCH.test(token) ? asType({ js, type }) : { js, type }

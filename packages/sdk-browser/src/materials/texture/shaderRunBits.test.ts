@@ -154,3 +154,14 @@ test('a function’s const of an abstract integer takes the type of what it meet
   )
   assert.deepEqual(run.f(0), [0xfffffffe, 0])
 })
+
+// A bitcast of a word to a word keeps its 32 bits, read as the type it casts to; of a float, the
+// float's bits: `bitcast<u32>(-1i)` is all ones, `bitcast<i32>(1.0)` 0x3f800000.
+test('a bitcast goes by its operand’s type: a word’s bits as they are, a float’s as its encoding', () => {
+  const run = shaderRun<{ f: (a: number, v: number[], x: number) => number[] }>(
+    `fn f(a:i32,v:vec2i,x:f32)->array<u32,4>{let w=bitcast<u32>(a);let p=bitcast<vec2u>(v);let s=bitcast<i32>(w);return array<u32,4>(w+0u,p.x+0u,u32(s+2),bitcast<u32>(x));}`,
+    ['f'],
+    {},
+  )
+  assert.deepEqual(run.f(-1, [-2, 0], 1), [0xffffffff, 0xfffffffe, 1, 0x3f800000])
+})
