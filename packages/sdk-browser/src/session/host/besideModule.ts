@@ -1,4 +1,8 @@
 import { hearWorker } from '../../geometry/cluster/workerLink.ts'
+import { ENGINE_WORKER } from '../../geometry/cluster/linkReport.ts'
+
+/** A module worker the engine starts, named so (`ENGINE_WORKER`): it alone reports its link. */
+const OPTIONS: WorkerOptions = { type: 'module', name: ENGINE_WORKER }
 
 /**
  * The URL of a module beside the caller's, named without extension: it carries the caller's own
@@ -26,13 +30,12 @@ export function startModuleWorker(url: URL | string) {
   const href = String(url)
   const origin = globalThis.location?.origin
   // Same origin, or no page (Node): started on the URL as given.
-  if (!origin || new URL(href).origin === origin)
-    return hearWorker(new Worker(url, { type: 'module' }), false)
+  if (!origin || new URL(href).origin === origin) return hearWorker(new Worker(url, OPTIONS), false)
   let standIn = standIns.get(href)
   if (!standIn) {
     const source = `import ${JSON.stringify(href)};`
     standIn = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }))
     standIns.set(href, standIn)
   }
-  return hearWorker(new Worker(standIn, { type: 'module' }), true)
+  return hearWorker(new Worker(standIn, OPTIONS), true)
 }
