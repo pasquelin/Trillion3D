@@ -27,12 +27,21 @@ class FakeWorker extends EventTarget {
   }
 }
 
-function started(t: TestContext) {
+/** A worker the page starts on `url`: of another origin than the page's (`https://site.test`), on a
+ *  stand-in of its own, which takes the page's policy; else on its own address, under its own. */
+function started(t: TestContext, url = 'https://site.test/pageWorker.js') {
   const scope = globalThis as unknown as { Worker?: unknown }
   const original = scope.Worker
   scope.Worker = FakeWorker
-  t.after(() => (scope.Worker = original))
-  return startModuleWorker('https://site.test/pageWorker.js') as unknown as FakeWorker
+  Object.defineProperty(globalThis, 'location', {
+    configurable: true,
+    value: { origin: 'https://site.test', href: 'https://site.test/', protocol: 'https:' },
+  })
+  t.after(() => {
+    scope.Worker = original
+    Reflect.deleteProperty(globalThis, 'location')
+  })
+  return startModuleWorker(url) as unknown as FakeWorker
 }
 
 test('a worker waiting on the network is what the world waits for, till it waits no more or is gone', (t) => {
@@ -62,8 +71,8 @@ test('a worker waiting on the network is what the world waits for, till it waits
   loading.close()
 })
 
-test('an address a worker’s policy refused is refused here by name, with no request', async (t) => {
-  const worker = started(t)
+test('an address a stand-in worker’s policy refused — the page’s own — is refused here by name, with no request', async (t) => {
+  const worker = started(t, 'https://cdn.test/dist/pageWorker.js')
   const { sent, run } = server(t, [200], 0)
   worker.says({
     protocol: LINK_REPORT,
@@ -73,6 +82,18 @@ test('an address a worker’s policy refused is refused here by name, with no re
   await run(10, () => read.done)
   assert.equal((read.error as { code: string }).code, 'RESOURCE_BLOCKED_BY_POLICY')
   assert.equal(sent.length, 0)
+})
+
+test('a worker on its own address holds its own policy: what it refused is no refusal of the page', async (t) => {
+  const worker = started(t)
+  const { run } = server(t, [200], 0)
+  worker.says({
+    protocol: LINK_REPORT,
+    refused: { blocked: 'https://own.test/dist/kernels.wasm', directive: 'connect-src' },
+  })
+  const read = outcome(checked('https://own.test/dist/kernels.wasm'))
+  await run(10, () => read.done)
+  assert.equal(read.value?.ok, true)
 })
 
 test('a worker tells the thread that started it what its reads wait on, and what its policy refused', async (t) => {

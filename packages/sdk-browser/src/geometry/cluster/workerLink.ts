@@ -10,14 +10,17 @@ import { isLinkReport } from './linkReport.ts'
 import { notePolicyRefusal } from './policyRefusals.ts'
 
 /** Hears `worker`'s reports from now on, before any listener its starter adds; returns `worker`.
- *  A stand-in with no events (a test's) is returned as it is. */
-export function hearWorker(worker: Worker) {
+ *  Its policy's refusals are this thread's where it `inherits` this thread's policy — a worker
+ *  started on a blob stand-in (`besideModule.ts`) —; one started on its own address holds the policy
+ *  its own answer gave, its refusals its own. A stand-in with no events (a test's) is returned as
+ *  it is. */
+export function hearWorker(worker: Worker, inherits: boolean) {
   if (typeof worker.addEventListener !== 'function') return worker
   worker.addEventListener('message', (event: MessageEvent) => {
     const report: unknown = event.data
     if (!isLinkReport(report)) return
     event.stopImmediatePropagation()
-    if (report.refused) notePolicyRefusal(report.refused)
+    if (report.refused && inherits) notePolicyRefusal(report.refused)
     if (report.waits !== undefined) link.heard(worker, report.waits)
   })
   const gone = () => link.heard(worker, null)
