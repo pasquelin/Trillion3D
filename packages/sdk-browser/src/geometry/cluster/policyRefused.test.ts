@@ -6,6 +6,7 @@ import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { checked, retriableError } from './checked.ts'
 import { outcome, platform, server, violation } from './checked.fixture.ts'
+import { listenPolicy, refusedByPolicy } from './policyRefusals.ts'
 
 /** A server whose requests of `refused` the policy blocks: each fails by the network, its violation
  *  fired a task later, as the browser fires it; every other request answers 200. */
@@ -105,4 +106,35 @@ test('a read waiting at a gate closed meanwhile goes as its origin is refused: b
   await run(20, () => parked.done)
   assert.equal((parked.error as { code: string }).code, 'RESOURCE_BLOCKED_BY_POLICY')
   assert.equal(sent.length, before, 'refused before any request more')
+})
+
+test('a violation of another directive refuses no read: an image the policy blocked on that CDN', async (t) => {
+  const { fire } = platform(t)
+  const { run } = server(t, [200], 0)
+  listenPolicy()
+  fire(violation('https://img.example', 'enforce', 'img-src'))
+  fire(violation('https://img.example/dist/kernels.wasm', 'enforce', 'script-src'))
+  const read = outcome(checked('https://img.example/dist/kernels.wasm'))
+  await run(10, () => read.done)
+  assert.equal(read.value?.ok, true)
+})
+
+test('a default-src that stands for connect-src refuses as connect-src does', async (t) => {
+  const { fire } = platform(t)
+  listenPolicy()
+  const event = Object.assign(new Event('securitypolicyviolation'), {
+    blockedURI: 'https://default.example/a.bin',
+    violatedDirective: 'default-src',
+    disposition: 'enforce',
+  })
+  fire(event)
+  assert.ok(refusedByPolicy('https://default.example/a.bin', 'https://default.example'))
+})
+
+test('a probe the policy refused is not kept: the refusals stay one per address read', async (t) => {
+  const { fire } = platform(t)
+  listenPolicy()
+  const probe = 'https://probe.example/a.bin?t3d-probe=load-1'
+  fire(violation(probe))
+  assert.equal(refusedByPolicy(probe, 'https://probe.example'), undefined)
 })

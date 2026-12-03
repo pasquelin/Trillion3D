@@ -63,14 +63,36 @@ const CODE = new Set(['eval', 'wasm-eval'])
 let codeRefusal: PolicyRefusal | undefined
 const codeWaiters = new Set<() => void>()
 
-/** A violation heard: an enforced one taken (`notePolicyRefusal`). */
+/** The directive that refused, as the browser says it: the one it applied (`effectiveDirective`),
+ *  else, for an engine that names none, the one the policy wrote (`violatedDirective`). */
+const applied = ({ effectiveDirective, violatedDirective }: Violation) =>
+  effectiveDirective || violatedDirective || ''
+
+/** Whether a violation blocked a request of `checked`: `connect-src`, or `default-src` standing
+ *  for it where the engine names no directive applied — never another kind of load, an image or a
+ *  font of the same CDN, which says nothing of a read. */
+const ofRequest = (violation: Violation) =>
+  applied(violation) === 'connect-src' ||
+  (!violation.effectiveDirective && violation.violatedDirective === 'default-src')
+
+/** Whether a violation refused to compile WebAssembly: `wasm-eval` under `script-src` (or
+ *  `default-src` standing for it). */
+const ofWasm = (violation: Violation) =>
+  violation.blockedURI === 'wasm-eval' && /^(?:script-src|default-src)$/.test(applied(violation))
+
+/** Whether `blocked` is a probe's address (`probe.ts`, `t3d-probe`): its own each time, never an
+ *  address a read names — kept, it would only grow the refusals. */
+const probed = (blocked: string) => /[?&]t3d-probe=/.test(blocked)
+
+/** A violation heard: an enforced one of a read, or of a WebAssembly compile, taken
+ *  (`notePolicyRefusal`); any other — another directive, a probe's address, one only reported —
+ *  refuses nothing the engine does. */
 function heard(event: Event) {
-  const { blockedURI, effectiveDirective, violatedDirective, disposition } = event as Violation
+  const violation = event as Violation
+  const { blockedURI, disposition } = violation
   if (disposition === 'report' || !blockedURI) return
-  notePolicyRefusal({
-    blocked: blockedURI,
-    directive: effectiveDirective || violatedDirective || 'policy',
-  })
+  if (ofWasm(violation) || (ofRequest(violation) && !probed(blockedURI)))
+    notePolicyRefusal({ blocked: blockedURI, directive: applied(violation) })
 }
 
 /** A refusal of the page's policy, heard here or in a worker this thread started (`workerLink.ts`):
