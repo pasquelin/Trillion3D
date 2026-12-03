@@ -76,8 +76,9 @@ export function createAsideCut(
     bindPyramid: (pyramid) => void (aside.pyramid = pyramid),
     peek: () => aside.slots.last,
     async flush() {
-      // Tables being made again hold every cut on them (`tablesHeld`): the view's first image
-      // asks its region so. Its next image cuts only once they are made.
+      // Tables being made again beside the ones in place are made behind the reads in flight
+      // (`state.pending`): the view's next image cuts on them once its frame's entry put them in
+      // place, its readback read at the ranks it was copied at.
       await state.pending
       await aside.slots.pending
       return aside.slots.last
@@ -102,6 +103,7 @@ function dispatchAside(aside: Aside, uniforms: SelectionUniforms, shared: GPUCom
   // What moved since the last cut reaches the tables before this view reads them, as before the
   // main view's cut.
   aside.syncTables()
+  // Disposed or lost: no cut. Tables to grow are made beside these, which this one cuts on.
   if (tablesHeld(resources, state)) return undefined
   return cutAside(aside, uniforms, shared, pyramid)
 }

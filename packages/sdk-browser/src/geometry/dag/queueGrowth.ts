@@ -1,14 +1,14 @@
 import { validated } from '../../gpu/core/errorScope.ts'
 import { behind } from '../../gpu/core/behind.ts'
-import { pendingMade } from '../../gpu/core/tableGrowth.ts'
+import { pendingMade, type PendingGrowth } from '../../gpu/core/tableGrowth.ts'
 import { dagFlagShape, sameFlagShape, type FlagShape } from './flagSections.ts'
 import { rebindCut } from './recordsFollow.ts'
 import { createFlagTable } from './cut/cutTables.ts'
 import { admitBeside } from './cut/cutBuffers.ts'
 import { listCapFor } from './lists/listCap.ts'
-import { growDagList } from './lists/listGrowth.ts'
+import { makeDagList } from './lists/listGrowth.ts'
 import { limitedCaps, sameListCaps, type CutListCaps } from './lists/cutListCaps.ts'
-import { askVisibleCap, growVisible } from './visible/visibleGrowth.ts'
+import { askVisibleCap, makeVisible } from './visible/visibleGrowth.ts'
 import { recutMain, recutView, type DagRuntimeState } from './runtime/runtimeState.ts'
 import type { CutTablesAt } from './uniforms.ts'
 import type { DagResources } from './resources.ts'
@@ -16,11 +16,13 @@ import { spliceAll } from '../../../../math/src/sequence/lists.ts'
 import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 
 /**
- * THE CUT'S TABLES MADE AGAIN BETWEEN TWO FRAMES, behind the readbacks in flight: its flags laid
- * out anew for the lists' caps the session asks (`holdListCaps`), its readout for the ranks its
- * lists hold as what each readback asked of them moves them (`askListCap`), its list of visible
- * clusters for the room each readback's peak asks (`../visible/visibleGrowth.ts`). No GPU list
- * grows on demand: a cut past a cap draws what fits (`shader/listsWgsl.ts`).
+ * THE CUT'S TABLES MADE AGAIN BESIDE THE ONES IT CUTS ON, behind the readbacks in flight, and put
+ * in place at a frame's entry (`commitGrownTables`): its flags laid out anew for the lists' caps the
+ * session asks (`holdListCaps`), its readout for the ranks its lists hold as what each readback
+ * asked of them moves them (`askListCap`), its list of visible clusters for the room each
+ * readback's peak asks (`../visible/visibleGrowth.ts`). No frame waits for them: every one cuts on
+ * the tables in place, and no GPU list grows on demand — a cut past a cap draws what fits
+ * (`shader/listsWgsl.ts`).
  */
 
 /** Where `resources`' tables lie for its kernels: its flags' shape, the room of its visible
@@ -78,18 +80,18 @@ export function askListCap(
 }
 
 /**
- * Gives the cut a `flags` of `shape`, between two frames and with no readback in flight: its record
- * table made within the cut's share under an out-of-memory scope (`createFlagTable`), the bind
- * groups made again and the old table retired. A
- * device that refuses keeps the old `flags` whole and says `false`: the lists keep the caps they
- * hold. One layout and one text whatever the shape: nothing compiles again.
+ * Makes the cut a `flags` of `shape` beside the one it cuts on, within the cut's share beside the
+ * `aside` bytes the growth made so far (`admitBeside`) and under an out-of-memory scope
+ * (`createFlagTable`): its commit puts it in place, makes the bind groups again and retires the old
+ * table. A device that refuses keeps the old `flags` whole and gives none: the lists keep the caps
+ * they hold. One layout and one text whatever the shape: nothing compiles again.
  */
-async function remakeDagFlags(resources: DagResources, shape: FlagShape, disposed: () => boolean) {
+async function makeDagFlags(resources: DagResources, shape: FlagShape, aside: number) {
   const { device, cutTables } = resources,
     old = cutTables.flags
   // What the flags replace leaves the share: the new table is made within what remains, beside
   // what it made so far (`admitBeside`).
-  const admission = admitBeside<GPUTexture>(resources, old.bytes)
+  const admission = admitBeside<GPUTexture>(resources, old.bytes, aside)
   const make = (descriptor: GPUTextureDescriptor, bytes: number) =>
     admission.admit({ label: descriptor.label, bytes }, () => device.createTexture(descriptor))
   // A creation the device throws on is a refusal too.
@@ -119,59 +121,116 @@ async function remakeDagFlags(resources: DagResources, shape: FlagShape, dispose
       return [old.texture]
     },
   )
-  // Refused, or `dispose` came meanwhile: nothing made outlives this call.
-  if (!flags || disposed()) {
-    growth.destroy()
-    return false
-  }
-  growth.commit()
-  return true
+  // Refused: nothing made outlives this call.
+  if (flags) return growth
+  growth.destroy()
+  return undefined
 }
 
-/** Lays `flags` out for the caps `state.reshape` asks, and makes the visible list again for the
- *  room its peak asks (`state.growVisible`) and `out` again for the ranks its lists hold
- *  (`state.growList`), behind the readbacks in `state.pending`; no frame cuts until each is in place
- *  or refused, and the next one cuts and reads again — on the new tables, or, refused, on the lists
- *  at the caps they hold (said once a caps asked, `listNote`), the room they have, the ranks they
- *  have. */
+/**
+ * Makes `flags` again for the caps `state.reshape` asks, the visible list for the room its peak
+ * asks (`state.growVisible`) and `out` for the ranks its lists hold (`state.growList`), behind the
+ * readbacks in `state.pending`, each beside the tables the cut runs on: every frame meanwhile cuts
+ * on those, a cut past a cap drawing what fits. Made, they wait for the next frame's entry
+ * (`commitGrownTables`), which puts them in place before anything is encoded against them; refused,
+ * the cut keeps the tables it holds — the lists at the caps they hold (said once a caps asked,
+ * `listNote`), the room they have, the ranks they have — and its next cut reads again.
+ */
 function queueDagGrowth(resources: DagResources, state: DagRuntimeState) {
-  const { owner } = resources,
-    reshape = state.reshape,
+  const reshape = state.reshape,
     visible = state.growVisible || resources.visibleCap
   const ranks = state.growList || resources.listCap
   state.reshape = undefined
   state.growList = 0
   state.growVisible = 0
-  // Held as the cut's growth till it ends, settled once its tables are in place or refused: a join
-  // that lands meanwhile waits for it (`cutAhead`) and never takes its failure, which stays the
-  // owner's work (`behind`, `state.pending`) that a drain and a landing await, as before. The work
-  // handed back is taken here too, its failure left in `state.pending`: no drain asked, it would be
-  // a rejection no one handles, which ends the process under the platform's default.
+  // Held as the cut's growth till its tables are in place or refused: no root is appended meanwhile
+  // (`appendRoots`, `startGrownCut`). Settled once they are made or refused, never at a frame: a
+  // join that lands waits for it (`cutAhead`), the entry that puts them in place taking its roots,
+  // and never takes its failure, which stays the owner's work (`behind`, `state.pending`) that a
+  // drain and a landing await, as before. The work handed back is taken here too, its failure left
+  // in `state.pending`: no drain asked, it would be a rejection no one handles, which ends the
+  // process under the platform's default.
   const ended = createDeferred<void>()
   state.growing = ended.promise
+  // Every view's cut in hand stood on the old tables, or on none made: each cuts again.
+  const settle = () => {
+    state.growing = undefined
+    recutMain(resources.owner, state)
+    if (reshape || visible > resources.visibleCap)
+      resources.owner.cuts.forEach((_, v) => recutView(resources.owner, v + 1))
+  }
+  const made: PendingGrowth[] = []
   void behind(state, async () => {
+    let handed = false
     try {
-      // Every view's cut in hand stood on the old lists: each cuts again.
-      if (reshape) {
-        const made = await remakeDagFlags(resources, reshape.shape, () => state.disposed)
-        reshapeLists(resources, state, reshape, made)
+      const flagsMade = await makeGrownTables(resources, state, { reshape, visible, ranks }, made)
+      // `dispose` came meanwhile: nothing made outlives the growth.
+      if (!made.length || state.disposed) return
+      state.grown = {
+        commit() {
+          for (const growth of made) growth.commit()
+          if (reshape && flagsMade) reshapeLists(resources, state, reshape, true)
+          settle()
+        },
+        destroy() {
+          for (const growth of made) growth.destroy()
+          settle()
+        },
       }
-      if (
-        visible > resources.visibleCap &&
-        !(await growVisible(resources, visible, () => state.disposed))
-      )
-        state.refusedVisible = visible
-      if (ranks === resources.listCap) return
-      if (await growDagList(resources, () => state.disposed, ranks)) return
-      if (ranks > resources.listCap) state.refusedList = ranks
+      handed = true
     } finally {
-      state.growing = undefined
       ended.resolve()
-      recutMain(owner, state)
-      if (reshape || visible > resources.visibleCap)
-        owner.cuts.forEach((_, v) => recutView(owner, v + 1))
+      if (!handed) {
+        for (const growth of made) growth.destroy()
+        settle()
+      }
     }
   }).catch(() => {})
+}
+
+/** The tables a growth asks — the flags for `reshape`, the visible list of `visible` records, `out`
+ *  of `ranks` — each made beside the cut's into `made`, within its share beside what was made
+ *  before it; each refused said at once (`refusedCaps`, `refusedVisible`, `refusedList`). Whether
+ *  the flags were made. */
+async function makeGrownTables(
+  resources: DagResources,
+  state: DagRuntimeState,
+  { reshape, visible, ranks }: GrowthAsked,
+  made: PendingGrowth[],
+) {
+  // What the growth made so far, less what it replaces: the share each next table is made in.
+  let aside = 0,
+    flagsMade = false
+  const kept = (growth: PendingGrowth | undefined, replaced: number) => {
+    if (growth) made.push(growth)
+    if (growth) aside += growth.bytes - replaced
+    return !!growth
+  }
+  if (reshape) {
+    const flags = await makeDagFlags(resources, reshape.shape, aside)
+    flagsMade = kept(flags, resources.cutTables.flags.bytes)
+    if (!flagsMade) reshapeLists(resources, state, reshape, false)
+  }
+  if (
+    visible > resources.visibleCap &&
+    !kept(await makeVisible(resources, visible, aside), resources.visible.size)
+  )
+    state.refusedVisible = visible
+  if (
+    ranks !== resources.listCap &&
+    !kept(await makeDagList(resources, ranks, aside), resources.output.size) &&
+    ranks > resources.listCap
+  )
+    state.refusedList = ranks
+  return flagsMade
+}
+
+/** What a growth asks of the cut's tables: its flags laid out anew for the caps `reshape` holds,
+ *  its visible list of `visible` records, its readout of `ranks`. */
+type GrowthAsked = {
+  reshape: DagRuntimeState['reshape']
+  visible: number
+  ranks: number
 }
 
 /** The lists laid out for `asked` (`made`), its caps the cut's from now; or refused, their caps
@@ -195,16 +254,39 @@ function reshapeLists(
 }
 
 /** True when the flags must be laid out again, or the visible list must hold the room its peak
- *  asked, or `out` the ranks the cut's demand moved. */
+ *  asked, or `out` the ranks the cut's demand moved to — not the ones it holds. */
 export const growthAsked = (resources: DagResources, state: DagRuntimeState) =>
-  !!state.reshape || state.growVisible > resources.visibleCap || state.growList > 0
+  !!state.reshape ||
+  state.growVisible > resources.visibleCap ||
+  (state.growList > 0 && state.growList !== resources.listCap)
 
-/** True when no cut may run on the tables now: disposed, lost, or tables to make again — which
- *  wait for the readbacks in flight, then are made (`queueDagGrowth`): no frame cuts on the old
- *  ones. The main view's dispatch (`dispatch.ts`) and a view's aside (`aside.ts`) alike. */
+/** True when no cut may run on the tables now: disposed, or lost. Tables to make again are made
+ *  beside them (`queueDagGrowth`), asked here once none is in the making: every frame meanwhile
+ *  cuts on the ones in place. The main view's dispatch (`dispatch.ts`) and a view's aside
+ *  (`aside.ts`) alike. */
 export function tablesHeld(resources: DagResources, state: DagRuntimeState) {
-  if (state.disposed || state.dead || state.growing) return true
-  if (!growthAsked(resources, state)) return false
-  if (!resources.readbacks.held()) queueDagGrowth(resources, state)
+  if (state.disposed || state.dead) return true
+  if (!state.growing && growthAsked(resources, state)) queueDagGrowth(resources, state)
+  return false
+}
+
+/** At a frame's entry, before anything is encoded against them — or as a drain ends
+ *  (`flushRuntime`) —: the tables the growth made beside the cut's put in place, the ones they
+ *  replace retired after the frame's submit (`../../gpu/core/tableGrowth.ts`), the cut's views cut
+ *  again on them. A readback copied from the old ones is read at its own ranks
+ *  (`dispatchRead.ts`, `MainCopy.listCap`). Whether any was put in place. */
+export function commitGrownTables(state: DagRuntimeState) {
+  const grown = state.grown
+  if (!grown) return false
+  state.grown = undefined
+  grown.commit()
   return true
+}
+
+/** The tables made beside the cut and not in place yet freed, its growth settled: the cut is
+ *  released. */
+export function dropGrownTables(state: DagRuntimeState) {
+  const grown = state.grown
+  state.grown = undefined
+  grown?.destroy()
 }
