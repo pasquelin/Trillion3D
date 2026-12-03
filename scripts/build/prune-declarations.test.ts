@@ -84,3 +84,24 @@ test('a missing type entry stops the pruning before anything is removed', () => 
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+// Behaviour: a declaration the entries reach that names one the build did not write stops the
+// pruning before anything is removed: an application would meet a type that resolves to nothing.
+test('a reached declaration naming a missing one stops the pruning', () => {
+  const root = packageWith({
+    'dist/sdk/index.d.ts': "export * from '../core/a.js';\n",
+    'dist/sdk/browser.d.ts': "export type B = import('../core/gone.js').B;\n",
+    'dist/sdk/node.d.mts': 'export {};\n',
+    'dist/core/a.d.ts': 'export declare const a: number;\n',
+    'dist/core/internal.d.ts': 'export {};\n',
+  })
+  try {
+    assert.throws(
+      () => pruneDeclarations(root),
+      /dist\/sdk\/browser\.d\.ts names \.\.\/core\/gone\.js/,
+    )
+    assert.ok(existsSync(join(root, 'dist/core/internal.d.ts')))
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
