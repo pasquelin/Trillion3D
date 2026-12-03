@@ -131,7 +131,7 @@ function cutMain(
     { owner } = resources
   // The rows no hand-over asks for any more leave the list it walks (`asking.ts`).
   dropIdleRows(cut)
-  writeCutView(resources, snap)
+  writeCutView(resources, snap, state)
   encodeDagKernels(encoder, resources, { post, pyramid })
   noteCut(owner, MAIN_VIEW, {
     uniforms: snap,

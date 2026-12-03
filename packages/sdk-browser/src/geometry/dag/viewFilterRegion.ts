@@ -4,6 +4,8 @@ import { cutTablesAt } from './queueGrowth.ts'
 import { writeDagUniforms } from './uniforms.ts'
 import { viewWord } from './viewLayout.ts'
 import { sendStandIns } from './standIns.ts'
+import { OCCLUSION_TREE_STALE } from './shader/occlusionWgsl.ts'
+import type { DagRuntimeState } from './runtime/runtimeState.ts'
 
 /**
  * @internal THE FILTER'S BITS IN `work` (`shader/viewFilterWgsl.ts`): the region behind the group counts
@@ -41,7 +43,11 @@ function writeRegion(
 
 /** View `uniforms`' block put on the GPU for its cut: the uniforms written over the tables as they
  *  stand, then its filter's bits (`writeViewFilter`). The main view's cut and a view aside's alike. */
-export function writeCutView(resources: DagResources, uniforms: SelectionUniforms) {
+export function writeCutView(
+  resources: DagResources,
+  uniforms: SelectionUniforms,
+  state: Pick<DagRuntimeState, 'treeStale'>,
+) {
   const { device, uniformData, packed, listCap, work, workLayout } = resources
   writeDagUniforms(uniformData, packed, uniforms, listCap, cutTablesAt(resources))
   // The cut's serial, its `noteCut`'s, and the stand-ins it names, their list sent as it changed
@@ -51,6 +57,10 @@ export function writeCutView(resources: DagResources, uniforms: SelectionUniform
   ints[viewWord('standInCount')] = sendStandIns(packed, work, (words) =>
     device.queue.writeBuffer(work, (workLayout.standIns + 1) * 4, words),
   )
+  // What the occlusion must not trust (`shader/occlusionWgsl.ts`): the placements made since the
+  // last drawn frame, and a tree whose fit is owed.
+  ints[viewWord('bornFirst')] = resources.frames.previous.bornFirst
+  if (state.treeStale) ints[viewWord('occlusion')] |= OCCLUSION_TREE_STALE
   device.queue.writeBuffer(resources.uniforms, 0, uniformData)
   writeViewFilter(resources, uniforms.filter)
 }
