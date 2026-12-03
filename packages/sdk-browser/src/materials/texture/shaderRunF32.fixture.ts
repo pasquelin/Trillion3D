@@ -1,12 +1,19 @@
 // `shaderRun`'s built-ins (`shaderRunBuiltins.fixture.ts`) in IEEE-754 binary32, the precision a GPU
-// shades in: every float operator rounds once, as a GPU that neither fuses nor reassociates would, a
-// float literal or input rounding where it is read; a word's operator never rounds — a `u32` or an
-// `i32` is exact on 32 bits, and a hash's word past 2²⁴ rounded to a float's would lose its low bits.
-// The runner names each operator by its type (`shaderRunExpressions.fixture.ts`) and rounds by that
-// name (`$b`'s precision); a built-in here has no type to go by, and keeps a whole number exact.
-// Transcendentals are correctly rounded, tighter than WGSL's bounds (`atan2` 4096 ULP,
-// `inverseSqrt` 2 ULP): the errors measured with this scope are those of the arithmetic, a lower
-// bound of a device's.
+// shades in. What it rounds:
+//  - every float operator (`+f`, `-f`, `*f`, `/f`, `%f`, a float negation), its operands and its
+//    result, once each, as a GPU that neither fuses nor reassociates would, a float literal or
+//    input so rounding where it is read; a word's operator (`u`, `i`) never — a `u32` or an `i32`
+//    is exact on 32 bits, and a hash's word past 2²⁴ rounded to a float's would lose its low bits.
+//    The runner names each operator by its type (`shaderRunExpressions.fixture.ts`) and rounds by
+//    that name (`$b`'s precision); an operator of unknown type keeps a whole number exact;
+//  - `f32(…)`, `vec2f`, `vec3f`, `vec4f`, `dot`, `cross`, `length`, `normalize`, `mix`, each step;
+//  - the results of `sqrt`, `inverseSqrt`, `exp`, `atan2`, `pow`, `abs`, `sign`, `max` and `clamp`
+//    (a whole number kept exact: these have no type to go by): `pow`, `exp` and `atan2` only as
+//    exact as the host's `Math`, one rounding of its double, not correctly rounded binary32.
+// Every other built-in (`fract`, `floor`, `sin`, `cos`, `exp2`, `log2`, `smoothstep`, `min`,
+// `saturate`, `step`, …) runs in the runner's doubles, its result rounded only where a float
+// operator next reads it. WGSL's bounds are wider (`atan2` 4096 ULP, `inverseSqrt` 2 ULP): the errors
+// measured with this scope are those of the arithmetic, a lower bound of a device's.
 import { builtins, each, vector, type Vec } from './shaderRunBuiltins.fixture.ts'
 import { cross } from '../../../../../tests/gpu/math/f32Vec3.ts'
 
@@ -47,6 +54,7 @@ export const F32_SCOPE = {
   $b: (op: string, a: Value, b: Value) => builtins.$b(op, a, b, Math.fround),
   // A conversion to `f32` is a float whatever it converts: a word past 2²⁴ rounds.
   f32: each((x) => Math.fround(Number(x))),
+  vec2f: vector(2, (x) => Math.fround(Number(x))),
   vec3f: vector(3, (x) => Math.fround(Number(x))),
   vec4f: vector(4, (x) => Math.fround(Number(x))),
   dot,

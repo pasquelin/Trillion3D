@@ -78,3 +78,20 @@ test('a cross product, a transpose and a texture’s size are of their WGSL type
     ['mat2x4f', 'vec3u', 'u32', 'vec2u'],
   )
 })
+
+// The float vectors' constructors round alike, two components as three and four.
+test('vec2f, vec3f and vec4f round their components alike', () => {
+  const run = shaderRun<{ two: (x: number) => number[]; three: (x: number) => number[] }>(
+    'fn two(x:f32)->vec2f{return vec2f(x);}\nfn three(x:f32)->vec3f{return vec3f(x);}',
+    ['two', 'three'],
+    F32_SCOPE,
+  )
+  const r = 16777216
+  assert.deepEqual(
+    [run.two(16777217), run.three(16777217)],
+    [
+      [r, r],
+      [r, r, r],
+    ],
+  )
+})
