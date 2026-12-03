@@ -2,6 +2,7 @@ import { type ResidencyChanges, type SelectionUniforms } from '../../../gpu/core
 import type { createDagResidencyUpload } from '../residencyUpload.ts'
 import type { createDagDispatch } from '../dispatch.ts'
 import { readFor } from '../dispatchRead.ts'
+import { commitGrownTables } from '../queueGrowth.ts'
 import type { DagRuntimeState } from './runtimeState.ts'
 import type { DagResources } from '../resources.ts'
 import { MAIN_VIEW, sameCut } from '../owner/cutOwner.ts'
@@ -227,21 +228,19 @@ export async function flushRuntime(
 ) {
   await state.pending
   // Caps asked since the lists were laid out lay them out again (`../queueGrowth.ts`): the drain
-  // makes them, then cuts again on them, rather than hand back the cut before. A turn whose cut
-  // the tables held while they were made (`tablesHeld`) cut nothing: the next turn cuts on the new
-  // ones.
+  // makes them, puts them in place as a frame's entry would (`commitGrownTables`), then cuts again
+  // on them, rather than hand back the cut before, made on the tables they replace.
   const { owner } = resources,
     { cuts } = owner
-  let held = false
+  let grown = commitGrownTables(state)
   const again = (asked: SelectionUniforms) =>
     !state.dead &&
     !state.disposed &&
-    (!!state.reshape || (held && !sameCut(owner, MAIN_VIEW, asked, state)))
+    (!!state.reshape || (grown && !sameCut(owner, MAIN_VIEW, asked, state)))
   for (const asked = cuts[MAIN_VIEW - 1]?.uniforms; asked && again(asked);) {
-    const serial = owner.serial
     cut(asked)
     await state.pending
-    held = owner.serial === serial
+    grown = commitGrownTables(state)
   }
   // The cut submitted on the residency in place, whatever the poses: never `sameCut`.
   const submitted = cuts[MAIN_VIEW - 1]

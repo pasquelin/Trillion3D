@@ -18,7 +18,7 @@ import type { TestContext } from 'node:test'
 import type { ViewCamera } from '../../camera/world.ts'
 
 /** The quad drawn and read back, a draw for a capture counted, and its cut made to answer as one
- *  whose tables are being made again: none dispatched (`tablesHeld`). */
+ *  whose tables are held: none dispatched (`tablesHeld`). */
 async function heldCut(t: TestContext) {
   const { rt } = await drawnQuad()
   const draw = t.mock.fn((seen: ViewCamera) => renderWebgpuPages(rt, seen))

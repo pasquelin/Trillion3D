@@ -1,6 +1,6 @@
 import { joined, type JoinedObject } from '../../../../../sdk-core/src/runtime/joined.ts'
 import type { GpuSelection } from '../../../gpu/core/selection.ts'
-import { growthAsked, holdListCaps } from '../queueGrowth.ts'
+import { commitGrownTables, dropGrownTables, holdListCaps } from '../queueGrowth.ts'
 import { recutMain } from './runtimeState.ts'
 import { createAsideCut } from '../aside.ts'
 import { WORLD_ROOT_MARK } from '../worlds/worldLinks.ts'
@@ -219,6 +219,7 @@ type PlacementsFace = JoinedObject &
   Pick<
     GpuSelection,
     | 'growing'
+    | 'commitGrownTables'
     | 'cutHeld'
     | 'holdLists'
     | 'appendRoots'
@@ -245,9 +246,10 @@ export function selectionPlacements(run: DagRun, live: () => boolean): Placement
     get growing() {
       return state.growing
     },
-    // What `tablesHeld` says, asked without growing anything.
+    commitGrownTables: () => live() && commitGrownTables(state),
+    // What `tablesHeld` says, asked without growing anything: tables grown are made beside.
     get cutHeld() {
-      return state.disposed || state.dead || !!state.growing || growthAsked(resources, state)
+      return state.disposed || state.dead
     },
     holdLists: (caps) => live() && holdListCaps(resources, state, caps),
     appendRoots: (roots) => appendRoots(run, roots),
@@ -339,6 +341,8 @@ export function selectionCut(run: DagRun, live: () => boolean, syncTables: () =>
     dispose() {
       state.disposed = true
       state.dead = true
+      // Tables made beside and not in place yet are none of the resources it releases.
+      dropGrownTables(state)
       run.tree?.dispose()
       state.pending = state.pending.catch(() => {})
       resources.readbacks.destroy()
