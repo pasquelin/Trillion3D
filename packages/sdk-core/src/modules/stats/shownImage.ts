@@ -32,6 +32,15 @@ export interface ShownInterval {
 export const showsImage = ({ frameHeld, frameVerdict, owedShown }: FrameMetrics) =>
   owedShown != null || (!frameHeld && (!frameVerdict || SHOWN_FRAME_VERDICTS.has(frameVerdict)))
 
+/** The verdict of the image the frame of `metrics` put on the canvas: one drawn for its slot that
+ *  went on since the frame before (`owedShownVerdict`), else its own where it was shown with it;
+ *  `null` for none. */
+export const shownVerdictOf = ({
+  frameVerdict,
+  owedShownVerdict,
+}: Pick<FrameMetrics, 'frameVerdict' | 'owedShownVerdict'>) =>
+  owedShownVerdict ?? (frameVerdict && SHOWN_FRAME_VERDICTS.has(frameVerdict) ? frameVerdict : null)
+
 /** A world's shown interval, before any frame. */
 export const shownInterval = (): ShownInterval => ({ ms: null, sinceMs: 0 })
 

@@ -121,9 +121,10 @@ view holds); `withheld` (drawn, not shown before the view loaded); `notDrawn` (a
 drawn — its cut did not run, a target was missing, its encode failed —: the image before stays,
 `drawnBecause` is `null`, and the next frame asks again; `world.diagnostic.why` names why);
 `drawnOwed` (drawn for the slot the frame pace puts it on the canvas at, a refresh or more later:
-the canvas still shows the image before; the frame of that refresh tells it shown by its number,
-`metrics.owedShown` — its `metrics.image` —, and one dropped before its slot is `notDrawn`,
-`owedDropped`, in `world.diagnostic.why`). `metrics.drawnBecause` names the
+the canvas still shows the image before; the first frame after its present tells it shown by its
+number, `metrics.owedShown` — its `metrics.image` —, and the verdict it was asked with,
+`metrics.owedShownVerdict` (`drawn`, `noiseFinal`, `swapped`); one dropped before its slot is
+`notDrawn`, `owedDropped`, in `world.diagnostic.why`, and the view draws again). `metrics.drawnBecause` names the
 one reason the hold drew it by (`null` held): a term that draws a quiet view every image (`clouds`,
 `taaConverging`, `frameDifference`, …), else the first unsettled work (`texturesPending`,
 `noisePhase`, …), else the view's `firstImage`, the revision that moved (`scene`, `view`,

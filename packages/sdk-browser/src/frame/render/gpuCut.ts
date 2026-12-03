@@ -241,9 +241,10 @@ function encodeImage(rt: WebgpuPagesRuntime, gpuDevice: GPUDevice, cam: EngineCa
   // one that holds its submit for the last image's slot drew it (`../loop/slot.ts`).
   if (run.imageRevision === imageBeforeEncode && !holdsImage(rt))
     return imageNotDrawn(rt, NOT_DRAWN.unsubmitted)
-  // Submitted: its pyramid stands for the next image, its verdict published and its poses kept,
-  // before the hold keeps it.
-  notePyramidDrawn(rt)
+  // Submitted: its pyramid stands for the next image — one held for its slot, once its part is sent
+  // (`../loop/slot.ts` `sendPart`) —, its verdict published and its poses kept, before the hold
+  // keeps it.
+  if (!holdsImage(rt)) notePyramidDrawn(rt)
   imageDrawn(rt)
   // The world's time the view's image was drawn at, stamped once it is submitted — never for a
   // frame that drew none —: every pass of the next image, and the hold, compare the time with the

@@ -152,7 +152,12 @@ function publishLitMetrics(into: FrameMetrics, from: EngineMetrics) {
   into.surfaceAtlas = from.surfaceAtlas ?? null
   into.ambientOcclusion = from.ambientOcclusion ?? null
   into.toneTable = from.toneTable ?? null
+}
+
+/** The image drawn for its slot that went on the canvas since the frame before, and its verdict. */
+function publishSlotMetrics(into: FrameMetrics, from: EngineMetrics) {
   into.owedShown = from.owedShown ?? null
+  into.owedShownVerdict = from.owedShownVerdict ?? null
 }
 
 /** Copies every measurement of `ENGINE_METRIC_KEYS` into the host sample, in its order: `null` when
@@ -166,6 +171,7 @@ function publishEngineMetrics(into: FrameMetrics, from: EngineMetrics) {
   publishTextureMetrics(into, from)
   publishShadowMetrics(into, from)
   publishLitMetrics(into, from)
+  publishSlotMetrics(into, from)
 }
 
 /** The host sample of `engine`'s frames: `fillMetrics` copies the last frame's into it. */

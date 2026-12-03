@@ -3,7 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { FrameMetrics } from '../../contracts/metrics.ts'
-import { fileShown, shownInterval } from './shownImage.ts'
+import { fileShown, shownInterval, shownVerdictOf } from './shownImage.ts'
 
 const REFRESH = 1000 / 60
 
@@ -54,4 +54,15 @@ test('a paced loop shows each image at its present, not at its drawing: its rate
   assert.equal(into.ms, 2 * REFRESH, 'every image its own interval: 30 images a second')
   assert.equal(fileShown(into, { ...owed(2 * REFRESH, 3, 'still'), frameHeld: true }), true)
   assert.equal(into.ms, 2 * REFRESH, 'a still frame at its present counts its refresh')
+})
+
+test('the verdict of the image a frame showed: its own shown with it, or the one put on at its slot', () => {
+  assert.equal(shownVerdictOf({ frameVerdict: 'noiseFinal' }), 'noiseFinal')
+  assert.equal(shownVerdictOf({ frameVerdict: 'drawnOwed' }), null, 'not on the canvas yet')
+  assert.equal(
+    shownVerdictOf({ frameVerdict: 'drawnOwed', owedShownVerdict: 'noiseFinal' }),
+    'noiseFinal',
+    'the one before it went on at this frame',
+  )
+  assert.equal(shownVerdictOf({ frameVerdict: 'still' }), null)
 })

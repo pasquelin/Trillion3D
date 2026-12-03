@@ -81,10 +81,14 @@ function noteImage(
   ring[at + WHY_WORD.retry] =
     answer === DEVICE_ANSWER['targets refused'] ? targetsRetryInMs(rt) : -1
   ring[at + WHY_WORD.notDrawn] = notDrawn
-  counts[from + VERDICT_COUNTS.at + verdict]++
+  // An image drawn for its slot is counted once settled, shown or dropped (`amendImage`): a window
+  // that read its row reads the verdict its count says.
+  if (verdict !== VERDICT.drawnOwed) counts[from + VERDICT_COUNTS.at + verdict]++
   countBits(counts, from + REASON_COUNTS.at, unsettled)
-  // A term that drew the image is its reason: the terms open `DRAWN_BECAUSE`.
-  if (because >= 0 && because < EVERY_IMAGE_TERMS.length) counts[from + TERM_COUNTS.at + because]++
+  // A term that drew the image is its reason: the terms open `DRAWN_BECAUSE`. An image not drawn
+  // was drawn by none.
+  if (verdict !== VERDICT.notDrawn && because >= 0 && because < EVERY_IMAGE_TERMS.length)
+    counts[from + TERM_COUNTS.at + because]++
   noteCauses(why, ring, at + WHY_WORD.causes, run.gate.hold, from + CAUSE_COUNTS.at)
   return at
 }
@@ -114,8 +118,9 @@ const filedAt = (rt: WebgpuPagesRuntime, at: number) =>
 
 /** The image the open record filed `filed`-th, `from` its verdict, says `to` from now — an image
  *  drawn for its slot (`drawnOwed`) shown at its present, or dropped before it (`notDrawn`, why
- *  `notDrawn`) —: its row rewritten while the ring still holds it, its count moved under its
- *  view's role. Nothing once the row is written over, or the record closed. */
+ *  `notDrawn`) —: its row rewritten while the ring still holds it, and counted then under its
+ *  view's role, its frame having counted no verdict (`noteImage`). Nothing once the row is written
+ *  over, or the record closed. */
 export function amendImage(
   run: Pick<WebgpuPagesRuntime['run'], 'gate'>,
   filed: number,
@@ -132,9 +137,8 @@ export function amendImage(
   if (rows[at + WHY_WORD.verdict] !== from) return
   rows[at + WHY_WORD.verdict] = to
   rows[at + WHY_WORD.notDrawn] = notDrawn
-  const counted = rows[at + WHY_WORD.role] * ROLE_COUNTS + VERDICT_COUNTS.at
-  why.counts[counted + from]--
-  why.counts[counted + to]++
+  // Counted now, settled: its frame counted none (`noteImage`).
+  why.counts[rows[at + WHY_WORD.role] * ROLE_COUNTS + VERDICT_COUNTS.at + to]++
 }
 
 /** An image of the drawn view the hold asked and that was not drawn (`VERDICT.notDrawn`): published
