@@ -18,7 +18,6 @@ import {
 } from '../../frame/slots/passSlot.fixture.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { stillClock } from '../../frame/slots/censusHold.fixture.ts'
-import { HTTP_ATTEMPTS } from '../../session/host/onDemand.ts'
 import {
   scatteredUntilDrawn,
   scatterings,
@@ -66,9 +65,9 @@ test('a view whose module comes on draws on without the code, never held, and a 
 })
 
 test('a code refused keeps the view drawing without it, the refusal told once for its round, no round asked in its pause', async () => {
-  // Every load of the first round refused (`HTTP_ATTEMPTS`); the clock held within the family's
+  // Every load of the first round refused (its one import); the clock held within the family's
   // pause: the frames below ask no new round, and nothing waits for one.
-  const served = servedFamily('subsurface', () => new Promise(() => {}), HTTP_ATTEMPTS)
+  const served = servedFamily('subsurface', () => new Promise(() => {}), 1)
   served.open()
   const { gate, session } = sheetSessionOff()
   const before = stillClock(1000)
@@ -81,7 +80,7 @@ test('a code refused keeps the view drawing without it, the refusal told once fo
     })
     await draw(session.backend, 3)
     assert.equal(served.demand.arrived, false)
-    assert.equal(served.tries(), HTTP_ATTEMPTS, 'no round asked while its pause runs')
+    assert.equal(served.tries(), 1, 'no round asked while its pause runs')
     assert.equal(served.refusals(), 1, 'told once for its round, not at each frame')
     assert.equal(session.waitedFor().includes(CODE), false, 'no frame waits')
     assert.equal(scatterings(session), 0)
