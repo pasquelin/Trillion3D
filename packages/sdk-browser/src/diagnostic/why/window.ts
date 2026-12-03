@@ -102,6 +102,7 @@ const progressOf = ({
 export function openWhy(why: WhyRecord): WhyHandle {
   const window = openRowWindow(why.ring),
     seen = why.counts.slice()
+  why.openedAt = why.ring.filed
   return {
     read() {
       const span = window.take()

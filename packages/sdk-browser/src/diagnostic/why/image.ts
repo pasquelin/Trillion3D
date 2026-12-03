@@ -127,7 +127,8 @@ function countTerm(counts: Uint32Array, from: number, because: number) {
  *  with, or dropped before it (`notDrawn`, why `notDrawn`) —: counted now under its view's role,
  *  its frame having counted no verdict nor term (`noteImage`), the term only where it went on, even
  *  once its row is written over; its row rewritten while the ring still holds it. Nothing for an
- *  image noted while no reader was open, or with none open now: none counts. */
+ *  image noted while no reader was open, with none open now, or with a reader opened since, whose
+ *  windows never held it: none counts. */
 export function settleImage(
   run: Pick<WebgpuPagesRuntime['run'], 'gate'>,
   drawn: { filed: number; role: number; because: number },
@@ -135,8 +136,9 @@ export function settleImage(
   notDrawn: number,
 ) {
   const why = run.gate.why
-  // Noted under no reader (`filed` -1), or none open now: none counts it.
-  if (drawn.filed < 0 || !why?.ring.starts.length) return
+  // Noted under no reader (`filed` -1), none open now, or one opened since, whose windows hold no
+  // row of it (`openedAt`): none counts it.
+  if (drawn.filed < 0 || !why?.ring.starts.length || drawn.filed < why.openedAt) return
   const from = drawn.role * ROLE_COUNTS
   why.counts[from + VERDICT_COUNTS.at + to]++
   if (to !== VERDICT.notDrawn) countTerm(why.counts, from, drawn.because)
