@@ -381,13 +381,15 @@ fn analysisView(mode:u32,c:vec2i,word:u32,cellError:f32,cellCount:f32,plain:f32,
 }`
 
 /** The store of the rejection's words `words` at grid texel `g` of an image whose grid is `size`
- *  texels. Where the target, made for the largest render, is larger than the grid, the texel just
- *  past its last column, its last row or their corner takes the last one's words too, as the
- *  target's own edge gives them to a read clamped there: the history update's read at the grid's
- *  high edge (`analysisAt`), whose footprint a device may start on the last texel, gathers that
- *  texel's words then, never those an earlier, larger image left there (#1636). A store a texel of
- *  the grid's last column or row, none where the image fills the target, whose size the uniform holds
- *  (`view.shadingGrid`, the size the analysis targets are made at, written after they are made). */
+ *  texels. The target is made for the largest render (`view.shadingGrid`, the size the analysis
+ *  targets are made at), so it can be larger than this image's grid. Then the texel of the grid's
+ *  last column also stores its words in the texel just past it, the texel of the last row in the one
+ *  just below it, and the corner texel in both and in the one diagonally past: those texels then
+ *  hold what the target's own edge would give a read clamped there. The history update's read at the
+ *  grid's high edge (`analysisAt`), whose footprint a device may start on the last texel, gathers
+ *  these words, never those an earlier, larger image left there (#1636). No texel stores past the
+ *  grid where the image fills the target, nor in the program of the step 1, whose update reads no
+ *  texel past the grid. */
 const STORE_REJECTION_TEXT = `
 fn storeRejection(g:vec2i,size:vec2i,words:vec4f){
  textureStore(rejectionOut,g,words);
