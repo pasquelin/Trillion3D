@@ -4,7 +4,12 @@
 // still reprojects with that image's camera; the retry draws with the camera it holds now.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { beginCamera, cameraSeen, previousCameraOf } from './previousCamera.ts'
+import {
+  beginCamera,
+  cameraSeen,
+  previousCameraOf,
+  previousViewProjectionOf,
+} from './previousCamera.ts'
 import { framesNotDrawn, imageCounted } from '../../loop/imageCount.fixture.ts'
 import type { WebgpuPagesRuntime } from '../runtime.ts'
 import type { EngineCamera } from '../../../camera/engineCamera.ts'
@@ -38,4 +43,16 @@ test('a frame not drawn leaves the camera of the image before, and its retry dra
   // changed nothing).
   beginCamera(rt, at(5))
   assert.equal(previousCameraOf(rt).eye[0], 3)
+})
+
+// The first image is number 0: a pass that reprojects by the camera of the image before reads its
+// camera at image 1, never the zeros of none.
+test('the camera of image 0 is the image before of image 1', () => {
+  const run = { frame: 0, images: 0, frameHeld: false, heldEmpty: false }
+  const rt = { views: { active: {} }, run } as unknown as WebgpuPagesRuntime
+  beginCamera(rt, at(1))
+  assert.equal(previousViewProjectionOf(rt)[0], 0, 'none before the first image')
+  imageCounted(run)
+  beginCamera(rt, at(2))
+  assert.equal(previousViewProjectionOf(rt)[0], 1)
 })
