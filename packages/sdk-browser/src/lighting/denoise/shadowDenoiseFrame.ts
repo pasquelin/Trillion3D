@@ -226,7 +226,7 @@ interface State {
   texels: Map<number, GPUBindGroupEntry[]>
   /** What the encoder last asked advanced, committed once that encoder is submitted (`commitOnSubmit`): an image encoded then dropped leaves it as it was. */
   staged?: { encoder: WeakRef<GPUCommandEncoder>; staged: Staged }
-  /** The image the denoiser last ran in (`NEVER_SEEN` for none, the number `cameraSeen` asks the view's camera of the image before for) and the view's cut revision it saw. */
+  /** The image the denoiser last ran in (`run.images`, `NEVER_SEEN` for none, the number `cameraSeen` asks the view's camera of the image before for) and the view's cut revision it saw. */
   seen: number
   revision: number | undefined
   /** What the image `image.frame` shares among its calls (one per sun pass and per local light), made at its first: whether the histories start again, what the last image left to reproject from
@@ -667,6 +667,38 @@ interface DenoiseStages {
 /** How much brighter this image's pre-exposure is than the image before's (1 where either is nothing): the factor the history's colour is brought to this image's exposure by. */
 const exposureChange = (now: number, before: number) => (now > 0 && before > 0 ? now / before : 1)
 
+/** What the passes of a signal's run share this image (`denoiseContext`), and the light the running
+ *  job denoises: its bind groups (`cache`), the side of its two histories it reads (`side`), the rect
+ *  it works over this image and the one its history was written over (`rect`, `lastRect`). */
+interface DenoiseContext {
+  rt: WebgpuPagesRuntime
+  device: GPUDevice
+  encoder: GPUCommandEncoder
+  state: State
+  image: State['image']
+  inputs: NonNullable<ReturnType<typeof prepare>>['inputs']
+  lights: NonNullable<ReturnType<typeof prepare>>['lights']
+  settings: DenoiseSettings
+  signal: DenoiseSignalKind
+  diffuse: boolean
+  stages: DenoiseStages
+  shadowStages?: ReturnType<typeof stagesOf>
+  occlusionStages?: ReturnType<typeof occlusionStagesOf>
+  base: Omit<Parameters<typeof writeDenoiseParams>[1], 'cut' | 'rect' | 'lastRect'>
+  cut: boolean
+  /** The frame keys what the denoiser keeps while used (`used`); the images counted number its
+   *  histories and the surface it keeps (`run.images`): the retry of an image asked and not drawn
+   *  is the same image, which reads the history the image before wrote. */
+  frame: number
+  counted: number
+  target: readonly [number, number]
+  whole: SelfShadowRect
+  cache: LightCache
+  side: number
+  rect: SelfShadowRect
+  lastRect: SelfShadowRect
+}
+
 /** The passes of `signal` over the first `count` of `jobs`, one after the other. */
 function encodeDenoise(
   rt: WebgpuPagesRuntime,
@@ -677,10 +709,27 @@ function encodeDenoise(
   jobs: readonly ShadowDenoiseJob[],
   count = jobs.length,
 ) {
-  const frame = rt.run.frame
   const prepared = count ? prepare(rt, cam, signal) : undefined
   if (!prepared) return
-  const { device, state, image, inputs, lights } = prepared
+  const c = denoiseContext(rt, encoder, signal, settings, prepared)
+  for (let j = 0; j < count; j++) denoiseJob(c, jobs[j]!)
+  // This image is the one the next reprojects from.
+  const staged = stagedOf(c.state, encoder)
+  staged.frame = c.counted
+  staged.revision = rt.run.gate.temporalRevision
+  staged.size = [c.target[0], c.target[1]]
+}
+
+/** What the passes of `signal` share this image, its surface kept for the next (`encodeDenoiseKeep`). */
+function denoiseContext(
+  rt: WebgpuPagesRuntime,
+  encoder: GPUCommandEncoder,
+  signal: DenoiseSignalKind,
+  settings: DenoiseSettings,
+  { device, state, image, inputs, lights }: NonNullable<ReturnType<typeof prepare>>,
+): DenoiseContext {
+  const frame = rt.run.frame,
+    counted = rt.run.images
   state.active.add(signal)
   const diffuse = signal === 'diffuse'
   const target = rt.gpu.targetSize
@@ -692,19 +741,11 @@ function encodeDenoise(
   // The history reprojects with the camera of the image the denoiser itself last ran in: none, or one that is not the image before or whose view was cut since, leaves nothing to reproject from.
   // The same for every call of the image (the sun passes and each local light run one after the other), but for a cut of the temporal histories between two of them.
   const cut = image.cut || state.revision !== rt.run.gate.temporalRevision
-  encodeDenoiseKeep(
-    device,
-    encoder,
-    state.meta,
-    inputs,
-    state.blank.view,
-    frame,
-    target[0],
-    target[1],
-  )
+  const [width, height] = target
+  encodeDenoiseKeep(device, encoder, state.meta, inputs, state.blank.view, counted, width, height)
   const base = {
-    width: target[0],
-    height: target[1],
+    width,
+    height,
     previousWidth: image.previous.size[0],
     previousHeight: image.previous.size[1],
     ratio: settings.upscale ?? 1,
@@ -716,210 +757,238 @@ function encodeDenoise(
     // The diffuse signal's history is in the exposure of the image before: it is brought to this image's.
     exposure: diffuse ? exposureChange(preExposureOf(rt).now, image.previous.preExposure) : 1,
   }
-  // The light being denoised and which of its two histories it reads this image: its bind groups are kept per pass and side.
-  let cache!: LightCache
-  let side = 0
-  // The rect the light works over this image and the one its history was written over (the passes dispatch over the first).
-  let rect: SelfShadowRect = whole
-  let lastRect: SelfShadowRect = whole
-  const run = (
-    stage: { layout: GPUBindGroupLayout; pipeline: Parameters<typeof dispatchOn>[1] },
-    label: string,
-    fields: Partial<Parameters<typeof writeDenoiseParams>[1]> & { light?: number; slot?: number },
-    entries: GPUBindGroupEntry[],
-    withInputs: boolean,
-    color: GPUTextureView,
-  ) => {
-    const params = paramsFor(device, cache, encoder, {
-      ...base,
-      cut: false,
-      rect,
-      lastRect,
-      ...fields,
-    })
-    const group = groupFor(
-      device,
-      cache.groups,
-      `${label}:${side}`,
-      stage.layout,
-      [
-        params.buffer,
-        ...(withInputs ? [...inputDeps(inputs, color), ...(lights ? [lights] : [])] : []),
-        ...entries.map((entry) => entry.resource),
-      ],
-      () => [
-        ...(withInputs ? sceneEntries(inputs, color, lights) : []),
-        {
-          binding: D.params,
-          resource: { buffer: params.buffer, size: DENOISE_PARAMS_BYTES },
-        },
-        ...entries,
-      ],
-    )
-    const pass = encoder.beginComputePass({ label: `Trillion3D shadow denoise ${label}` })
-    dispatchOn(
-      pass,
-      stage.pipeline,
-      group,
-      Math.max(1, ceilDiv(rect[2] - rect[0], SIDE)),
-      Math.max(1, ceilDiv(rect[3] - rect[1], SIDE)),
-    )
-    pass.end()
-  }
   const stages: DenoiseStages = (shadowStages ?? occlusionStages ?? diffuseStages)!
-  for (let j = 0; j < count; j++) {
-    const job = jobs[j]!
-    const accumulate = settings.temporalAccumulation
-    rect = clampRect(job.rect ?? whole, target)
-    cache = state.lights.get(job.key) ?? {
-      used: frame,
-      ...createRuns('Trillion3D shadow denoise parameters', DENOISE_PARAMS_BYTES, namedGroups()),
-    }
-    cache.used = frame
-    state.lights.set(job.key, cache)
-    const history = accumulate
-      ? historyFor(device, state, job.key, rt.gpu.allocatedSize, rect, diffuse)
-      : undefined
-    const pinned = history && readOf(history, frame)
-    lastRect = pinned?.rect ?? rect
-    if (history) history.used = frame
-    const turn = pinned?.turn ?? 0
-    side = turn % 2
-    const fresh = cut || pinned?.last !== image.lastRun
-    const color = state.blank.view
-    let at = 0
-    const other = () => 1 - at
-    const light = { light: job.rank }
-    // The shadow's and the occlusion's signal first become samples (injestion); the diffuse signal's reconstruction reads the trace's own textures.
-    if (stages.injest)
-      run(
-        stages.injest,
-        'injest',
-        light,
-        [
-          read(D.sourceA, job.visibility),
-          read(D.sourceB, job.hits),
-          { binding: B.out, resource: state.work[0].view },
-        ],
-        true,
-        color,
-      )
-    run(
-      stages.reconstruct,
-      'reconstruction',
-      { ...light, spread: 1 },
+  return {
+    ...{ rt, device, encoder, state, image, inputs, lights, settings, signal, diffuse },
+    ...{ stages, shadowStages, occlusionStages, base, cut, frame, counted, target, whole },
+    // The light being denoised and which of its two histories it reads this image: its bind groups are kept per pass and side.
+    ...{ cache: undefined as unknown as LightCache, side: 0, rect: whole, lastRect: whole },
+  }
+}
+
+/** One pass of the running job's light (`DenoiseContext`): its parameters, `fields` over the
+ *  context's, its group over `entries` — and the scene's inputs where `withInputs` —, dispatched
+ *  over the job's rect. */
+function runPass(
+  c: DenoiseContext,
+  stage: { layout: GPUBindGroupLayout; pipeline: Parameters<typeof dispatchOn>[1] },
+  label: string,
+  fields: Partial<Parameters<typeof writeDenoiseParams>[1]> & { light?: number; slot?: number },
+  entries: GPUBindGroupEntry[],
+  withInputs: boolean,
+) {
+  const { device, cache, encoder, inputs, lights, rect } = c
+  const color = c.state.blank.view
+  const params = paramsFor(device, cache, encoder, {
+    ...c.base,
+    cut: false,
+    rect,
+    lastRect: c.lastRect,
+    ...fields,
+  })
+  const group = groupFor(
+    device,
+    cache.groups,
+    `${label}:${c.side}`,
+    stage.layout,
+    [
+      params.buffer,
+      ...(withInputs ? [...inputDeps(inputs, color), ...(lights ? [lights] : [])] : []),
+      ...entries.map((entry) => entry.resource),
+    ],
+    () => [
+      ...(withInputs ? sceneEntries(inputs, color, lights) : []),
+      { binding: D.params, resource: { buffer: params.buffer, size: DENOISE_PARAMS_BYTES } },
+      ...entries,
+    ],
+  )
+  const pass = encoder.beginComputePass({ label: `Trillion3D shadow denoise ${label}` })
+  dispatchOn(
+    pass,
+    stage.pipeline,
+    group,
+    Math.max(1, ceilDiv(rect[2] - rect[0], SIDE)),
+    Math.max(1, ceilDiv(rect[3] - rect[1], SIDE)),
+  )
+  pass.end()
+}
+
+/** The passes of `job`'s light: its samples made and convolved (`denoiseSamples`), its history
+ *  (`denoiseHistory`), then its output — the sun's mask, or the light's result. */
+function denoiseJob(c: DenoiseContext, job: ShadowDenoiseJob) {
+  const { rt, device, state, settings, frame, counted } = c
+  c.rect = clampRect(job.rect ?? c.whole, c.target)
+  const cache = state.lights.get(job.key) ?? {
+    used: frame,
+    ...createRuns('Trillion3D shadow denoise parameters', DENOISE_PARAMS_BYTES, namedGroups()),
+  }
+  c.cache = cache
+  cache.used = frame
+  state.lights.set(job.key, cache)
+  const history = settings.temporalAccumulation
+    ? historyFor(device, state, job.key, rt.gpu.allocatedSize, c.rect, c.diffuse)
+    : undefined
+  const pinned = history && readOf(history, counted)
+  c.lastRect = pinned?.rect ?? c.rect
+  if (history) history.used = frame
+  const turn = pinned?.turn ?? 0
+  c.side = turn % 2
+  const fresh = c.cut || pinned?.last !== c.image.lastRun
+  const light = { light: job.rank }
+  const at = denoiseSamples(c, job, light)
+  const result = denoiseHistory(c, light, at, history && { history, turn, fresh })
+  if (history) stage(state, c.encoder, history, counted, c.rect)
+  if (job.sun)
+    runPass(
+      c,
+      c.shadowStages!.finalSun,
+      'sun output',
+      { slot: job.sun.slot },
+      [read(D.sourceA, result.view), { binding: B.out, resource: job.sun.mask }],
+      false,
+    )
+  else
+    runPass(
+      c,
+      c.stages.final,
+      'output',
+      {},
       [
-        ...(diffuse
-          ? [read(D.sourceA, job.visibility), read(D.sourceB, job.hits)]
-          : texelEntries(state, D.sourceA, D.sourceB, state.work[0], diffuse)),
-        ...texelEntries(state, B.out, B.outSecond, state.work[1], diffuse),
+        ...texelEntries(state, D.sourceA, D.sourceB, result, c.diffuse),
+        { binding: B.out, resource: job.result ?? job.visibility },
+      ],
+      false,
+    )
+}
+
+/** `job`'s samples: the shadow's and the occlusion's signal first made samples (injestion) — the
+ *  diffuse signal's reconstruction reads the trace's own textures —, reconstructed, then
+ *  pre-convolved. Returns the work texture that holds them. */
+function denoiseSamples(c: DenoiseContext, job: ShadowDenoiseJob, light: { light: number }) {
+  const { state, stages, settings, diffuse } = c
+  if (stages.injest)
+    runPass(
+      c,
+      stages.injest,
+      'injest',
+      light,
+      [
+        read(D.sourceA, job.visibility),
+        read(D.sourceB, job.hits),
+        { binding: B.out, resource: state.work[0].view },
       ],
       true,
-      color,
     )
-    at = 1
-    for (let p = 0; p < settings.preConvolution; p++) {
-      run(
-        stages.web,
-        `pre-convolution ${p}`,
-        { ...light, spread: settings.kernelSpread * (1 << p) },
-        [
-          ...texelEntries(state, D.sourceA, D.sourceB, state.work[at]!, diffuse),
-          ...texelEntries(state, B.out, B.outSecond, state.work[other()]!, diffuse),
-        ],
-        true,
-        color,
-      )
-      at = other()
-    }
-    let result = state.work[at]!
-    // The temporal pass bounds the history with the moments of the neighbourhood the occlusion's rejection pre-convolution made of the pre-convolved samples.
-    let rejection: GPUTextureView | undefined
-    if (signal === 'occlusion' && history) {
-      const kept = (state.rejection ??= texel(
-        device,
-        'Trillion3D occlusion denoise rejection',
-        rt.gpu.allocatedSize,
-      ))
-      run(
-        occlusionStages!.rejection,
-        'rejection pre-convolution',
-        light,
-        [read(D.sourceA, result.view), { binding: B.out, resource: kept.view }],
-        true,
-        color,
-      )
-      rejection = kept.view
-    }
-    const convolve = settings.historyConvolutionSamples > 1
-    if (history) {
-      const read0 = history.pair[turn % 2]!
-      const write = convolve ? state.work[other()]! : history.pair[(turn + 1) % 2]!
-      const slot = previousSlot(state.meta, frame)
-      run(
-        stages.temporal,
-        'temporal',
-        { ...light, cut: fresh },
-        [
-          ...texelEntries(state, D.sourceA, D.sourceB, result, diffuse),
-          ...(rejection ? [read(D.sourceB, rejection)] : []),
-          ...texelEntries(state, D.historyA, D.historyB, read0, diffuse),
-          read(D.prevDepth, state.meta.depthViews[slot]!),
-          read(D.prevNormals, state.meta.normalViews[slot]!),
-          ...texelEntries(state, B.out, B.outSecond, write, diffuse),
-        ],
-        true,
-        color,
-      )
-      result = write
-    }
-    if (convolve) {
-      const write = history ? history.pair[(turn + 1) % 2]! : state.work[other()]!
-      run(
-        stages.postFilter,
-        'history convolution',
-        {
-          ...light,
-          maxSamples: settings.historyConvolutionSamples,
-          spread: settings.historyConvolutionSpread,
-        },
-        [
-          ...texelEntries(state, D.sourceA, D.sourceB, result, diffuse),
-          ...texelEntries(state, B.out, B.outSecond, write, diffuse),
-        ],
-        true,
-        color,
-      )
-      result = write
-    }
-    if (history) stage(state, encoder, history, frame, rect)
-    if (job.sun)
-      run(
-        shadowStages!.finalSun,
-        'sun output',
-        { slot: job.sun.slot },
-        [read(D.sourceA, result.view), { binding: B.out, resource: job.sun.mask }],
-        false,
-        color,
-      )
-    else
-      run(
-        stages.final,
-        'output',
-        {},
-        [
-          ...texelEntries(state, D.sourceA, D.sourceB, result, diffuse),
-          { binding: B.out, resource: job.result ?? job.visibility },
-        ],
-        false,
-        color,
-      )
+  runPass(
+    c,
+    stages.reconstruct,
+    'reconstruction',
+    { ...light, spread: 1 },
+    [
+      ...(diffuse
+        ? [read(D.sourceA, job.visibility), read(D.sourceB, job.hits)]
+        : texelEntries(state, D.sourceA, D.sourceB, state.work[0], diffuse)),
+      ...texelEntries(state, B.out, B.outSecond, state.work[1], diffuse),
+    ],
+    true,
+  )
+  let at = 1
+  for (let p = 0; p < settings.preConvolution; p++) {
+    runPass(
+      c,
+      stages.web,
+      `pre-convolution ${p}`,
+      { ...light, spread: settings.kernelSpread * (1 << p) },
+      [
+        ...texelEntries(state, D.sourceA, D.sourceB, state.work[at]!, diffuse),
+        ...texelEntries(state, B.out, B.outSecond, state.work[1 - at]!, diffuse),
+      ],
+      true,
+    )
+    at = 1 - at
   }
-  // This image is the one the next reprojects from.
-  const staged = stagedOf(state, encoder)
-  staged.frame = frame
-  staged.revision = rt.run.gate.temporalRevision
-  staged.size = [target[0], target[1]]
+  return at
+}
+
+/** The light's samples in `state.work[at]` carried through its history (`held`: the history, the
+ *  turn it reads, whether it starts again) and the history's convolution. Returns what holds the
+ *  result. */
+function denoiseHistory(
+  c: DenoiseContext,
+  light: { light: number },
+  at: number,
+  held: { history: History; turn: number; fresh: boolean } | undefined,
+) {
+  const { state, settings, diffuse } = c
+  let result = state.work[at]!
+  const rejection = held && rejectionOf(c, light, result)
+  const convolve = settings.historyConvolutionSamples > 1
+  if (held) {
+    const { history, turn } = held
+    const read0 = history.pair[turn % 2]!
+    const write = convolve ? state.work[1 - at]! : history.pair[(turn + 1) % 2]!
+    const slot = previousSlot(state.meta, c.counted)
+    runPass(
+      c,
+      c.stages.temporal,
+      'temporal',
+      { ...light, cut: held.fresh },
+      [
+        ...texelEntries(state, D.sourceA, D.sourceB, result, diffuse),
+        ...(rejection ? [read(D.sourceB, rejection)] : []),
+        ...texelEntries(state, D.historyA, D.historyB, read0, diffuse),
+        read(D.prevDepth, state.meta.depthViews[slot]!),
+        read(D.prevNormals, state.meta.normalViews[slot]!),
+        ...texelEntries(state, B.out, B.outSecond, write, diffuse),
+      ],
+      true,
+    )
+    result = write
+  }
+  if (!convolve) return result
+  const write = held ? held.history.pair[(held.turn + 1) % 2]! : state.work[1 - at]!
+  runPass(
+    c,
+    c.stages.postFilter,
+    'history convolution',
+    {
+      ...light,
+      maxSamples: settings.historyConvolutionSamples,
+      spread: settings.historyConvolutionSpread,
+    },
+    [
+      ...texelEntries(state, D.sourceA, D.sourceB, result, diffuse),
+      ...texelEntries(state, B.out, B.outSecond, write, diffuse),
+    ],
+    true,
+  )
+  return write
+}
+
+/** The temporal pass bounds the history with the moments of the neighbourhood the occlusion's
+ *  rejection pre-convolution made of the pre-convolved samples (`result`): none for the other
+ *  signals. */
+function rejectionOf(
+  c: DenoiseContext,
+  light: { light: number },
+  result: { view: GPUTextureView },
+) {
+  if (c.signal !== 'occlusion') return undefined
+  const { state } = c
+  const kept = (state.rejection ??= texel(
+    c.device,
+    'Trillion3D occlusion denoise rejection',
+    c.rt.gpu.allocatedSize,
+  ))
+  runPass(
+    c,
+    c.occlusionStages!.rejection,
+    'rejection pre-convolution',
+    light,
+    [read(D.sourceA, result.view), { binding: B.out, resource: kept.view }],
+    true,
+  )
+  return kept.view
 }
 
 /** `rect` kept inside the drawn image, at least one texel wide and high. */

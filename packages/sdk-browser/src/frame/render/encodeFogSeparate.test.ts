@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { FRAMES_NOT_DRAWN } from '../loop/imageCount.fixture.ts'
 import assert from 'node:assert/strict'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -94,7 +95,9 @@ test('a fog that does not ask for the scattering is drawn plainly, and the textu
 test('the history is marked as written, at this image and under this temporal state, only where the filter ran', () => {
   const calls: string[] = []
   const ran = runtime({}, stateWith(calls, true, true))
-  Object.assign(ran, { run: { frame: 7, gate: { temporalRevision: 3 } } })
+  Object.assign(ran, {
+    run: { frame: 7 + FRAMES_NOT_DRAWN, images: 7, gate: { temporalRevision: 3 } },
+  })
   finishSeparateFog(ran, encoder)
   assert.equal(ran.gpu.fogSeparate?.seen, 7)
   assert.equal(ran.gpu.fogSeparate?.revision, 3)

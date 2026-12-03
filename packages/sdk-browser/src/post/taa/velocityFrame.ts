@@ -177,7 +177,7 @@ export function keepImage(
   render: readonly number[],
 ) {
   state.sceneSeen = rt.run.gate.revisions.scene
-  state.seen = rt.run.frame
+  state.seen = rt.run.images
   state.previousRender[0] = render[0]
   state.previousRender[1] = render[1]
   state.resourcesSeen = rt.run.gate.revisions.resources

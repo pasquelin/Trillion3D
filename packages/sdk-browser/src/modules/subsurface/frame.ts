@@ -305,7 +305,7 @@ export function encodeSubsurfaceScattering(
   if (!shape.forceSeparable) {
     state.written = written
     state.valid = true
-    state.seen = run.frame
+    state.seen = run.images
   }
   state.drawn = true
 }
