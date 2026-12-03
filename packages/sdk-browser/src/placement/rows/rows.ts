@@ -102,8 +102,13 @@ export type PlacementRows = {
   /** Per row, five floats — the error and the ball of the group that replaces its root, when its
    *  node is an instance of an assembly (`CellNode.rootParents`, the entry of this row's primitive),
    *  the radius 0 for none: a column of its own, absent until a cell places an instance; kept by a
-   *  growth, cleared where a row is parked. */
+   *  growth, cleared where a row is parked. THE ONE OWNER of a placement's group (#1618): its root,
+   *  a packing and an adopted cut read it here (`rootParentOf`), none keeps a copy. */
   rootParent?: Float32Array
+  /** The rows whose group (`rootParent`) changed since their root last followed them: each flips
+   *  its root once it follows (`../update.ts`), which hands the group to the running cut. A row no
+   *  root reads yet keeps its note until one does: at most one a row. */
+  parentMoved?: Set<number>
   /** Per row, what a copy of a model's instances carries to its surfaces' graphs
    *  (`INSTANCE_DATA_STRIDE`): its random number in `[0, 1)` (`perInstanceRandom`), the fade
    *  group its object's cull distances are (`perInstanceFadeAmount`, `models/copyFades.ts`), 0 for
@@ -185,6 +190,7 @@ export function growPlacementRows(before: PlacementRows | null, needed: number) 
     rows.cells = before.cells?.slice()
     rows.cellsMoved = before.cellsMoved
     rows.instanceMoved = before.instanceMoved
+    rows.parentMoved = before.parentMoved
     rows.banks = before.banks
     for (const name of ROW_COLUMNS) {
       const held = before[name]
@@ -292,24 +298,35 @@ export function rowRootParent({ rows, index }: PlacementOf): RootParent | undefi
   return { error: column[at], sphere }
 }
 
-/** Whether two parents are one: the same error and the same ball, or neither. */
-export const sameRootParent = (a: RootParent | undefined, b: RootParent | undefined) =>
-  a === b ||
-  (!!a && !!b && a.error === b.error && a.sphere.every((value, axis) => value === b.sphere[axis]))
+/** The group above the root of a placement: its row's (`PlacementRows.rootParent`), read where it
+ *  lies; for a node placed at its own world, which no row places, its source's (`DagRoot.rootParent`). */
+export const rootParentOf = (root: { placement?: PlacementOf; rootParent?: RootParent }) =>
+  root.placement ? rowRootParent(root.placement) : root.rootParent
 
-/** Rows `from` up to `to`, excluded, name no group above their root. */
+/** Rows `from` up to `to`, excluded, name no group above their root: those that named one noted
+ *  moved (`PlacementRows.parentMoved`). */
 export function clearRootParents(rows: PlacementRows, from: number, to: number) {
-  rows.rootParent?.fill(0, ROOT_PARENT_STRIDE * from, ROOT_PARENT_STRIDE * to)
+  const column = rows.rootParent
+  if (!column) return
+  for (let row = from; row < to; row++)
+    if (column[ROOT_PARENT_STRIDE * row + 4] > 0) (rows.parentMoved ??= new Set()).add(row)
+  column.fill(0, ROOT_PARENT_STRIDE * from, ROOT_PARENT_STRIDE * to)
 }
 
 /** Row `row` of `rows` is an instance of an assembly whose root's group is `parent` from now on,
- *  none for any other row; the column is made by the first row that names one. */
+ *  none for any other row; the column is made by the first row that names one. A group other than
+ *  the row's notes it moved (`PlacementRows.parentMoved`); the same written again, nothing. */
 export function seatRootParent(rows: PlacementRows, row: number, parent: RootParent | undefined) {
   const column = parent ? rowColumn(rows, 'rootParent') : rows.rootParent
   if (!column) return
   const at = ROOT_PARENT_STRIDE * row
-  column[at] = parent?.error ?? 0
-  for (let k = 0; k < 4; k++) column[at + 1 + k] = parent?.sphere[k] ?? 0
+  let moved = false
+  for (let k = 0; k < ROOT_PARENT_STRIDE; k++) {
+    const value = Math.fround((k ? parent?.sphere[k - 1] : parent?.error) ?? 0)
+    if (column[at + k] !== value) moved = true
+    column[at + k] = value
+  }
+  if (moved) (rows.parentMoved ??= new Set()).add(row)
 }
 
 /** How many times a row's far-field flag (`seatFarField`), the object it draws (`seatRowSources`)

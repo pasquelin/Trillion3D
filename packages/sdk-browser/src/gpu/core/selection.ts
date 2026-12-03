@@ -285,7 +285,7 @@ export type GpuSelection = JoinedObject & {
    *  (`ClusterRoot.drawDistance`). */
   drawDistanceWorld(world: number, distance: DrawDistance | undefined): void
   /** Placement `world` is an instance of an assembly whose root's group is `parent` from now on,
-   *  none when it is no instance (`ClusterRoot.rootParent`). False when the cut cannot take the
+   *  none when it is no instance (`rootParentOf`). False when the cut cannot take the
    *  group — the leaves of its placement tree hold no ball, its packing having named none
    *  (`geometry/dag/pack/packParents.ts`, `takesParents`), or the group is new and its node table
    *  has no room for the node that holds it: the placement opens whatever the group says until a

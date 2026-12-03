@@ -20,6 +20,7 @@ import { WORLD_ROOT_MARK } from '../worlds/worldLinks.ts'
 import { drawDistanceMarks, ROOT_PARENT_MARK } from '../frameTable.ts'
 import { DRAW_DISTANCE_STRIDE, writeDrawDistanceAt } from '../drawDistance.ts'
 import { placeParentNode } from './packParents.ts'
+import { rootParentOf } from '../../../placement/rows/rows.ts'
 
 /** A ROOT PLACED IN A PACKING (`pack.ts`): its primitive's nodes, shared by its placements, its
  *  world, mark, draw distance and links, and the shift that leads its pages to their records. */
@@ -105,12 +106,12 @@ function nodeBlockOf(p: Packing, root: DagRoot, culling: Culling) {
  * whatever its root's own bits (`WORLD_ROOT_MARK`), one that names a distance
  * (`DRAW_DISTANCE_MARK`, `DRAW_INSTANCE_MARK`), and one that is an instance of an assembly (`ROOT_PARENT_MARK`). The
  * distances' column is made by the first placement that names some, the parents' likewise: the node
- * that holds the group above an instance's root, shared by the placements that read the same group
- * (`packParents.ts`).
+ * that holds the group above an instance's root — its row's, read where it lies (`rootParentOf`) —,
+ * shared by the placements that read the same group (`packParents.ts`).
  */
 function placeMark(p: Packing, root: DagRoot, w: number) {
   const distance = root.drawDistance,
-    parent = root.rootParent
+    parent = rootParentOf(root)
   p.mark[w] =
     (root.mark ?? 0) |
     (root.hlod ? WORLD_ROOT_MARK : 0) |

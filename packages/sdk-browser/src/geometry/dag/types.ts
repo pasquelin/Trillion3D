@@ -66,8 +66,8 @@ export type DagRoot = {
   mark?: number
   /** The distances it is drawn at (`ClusterRoot.drawDistance`): none when absent. */
   drawDistance?: DrawDistance
-  /** The group that replaces its root, when it is an instance of an assembly
-   *  (`ClusterRoot.rootParent`): none when absent. */
+  /** The group that replaces its root, when it is an instance of an assembly no row places
+   *  (`ClusterRoot.rootParent`): none when absent. A row's is read from its row (`rootParentOf`). */
   rootParent?: RootParent
   /** Its primitive's culling hierarchy, with its upward links when the host derived them, shared
    *  by every placement of the primitive (`../cut/links.ts`). */
