@@ -1,11 +1,11 @@
-// The cloth's fuzz lobe (`sheenLobeWgsl.ts`): the shipped functions, run in f32 (`../shaderRunF32.fixture.ts`), against a twin in
+// The cloth's fuzz lobe (`sheenLobeWgsl.ts`): the shipped functions, run in f32 (`materials/texture/shaderRunF32.fixture.ts`), against a twin in
 // f64 of the lobe's definition — the cosine distribution of a direction moved by the table's transform, times the
 // transform's Jacobian, times the lobe's albedo — and of the rectangle's integral, the polygon moved by the same transform
 // and integrated with the exact edge angles. The table is read by a twin of the bilinear, edge-held sampler.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { F32_SCOPE } from '../shaderRunF32.fixture.ts'
+import { F32_SCOPE } from '../../materials/texture/shaderRunF32.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { wgslF32 } from '../../../../math/src/wgsl/number.ts'
 import { fromHalf } from '../../../../math/src/float/half.ts'

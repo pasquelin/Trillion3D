@@ -15,6 +15,7 @@ import { cpuHashUnit, hashUnit } from '../../../../math/src/scalar/hashUnit.fixt
 import { ditherLight, packLight, unpackLight } from './smallFloatWgsl.ts'
 import { workgroupSortWgsl } from './workgroupSortWgsl.ts'
 import { workgroupSumLoop } from './workgroupSumWgsl.ts'
+import { F32_SCOPE } from '../../materials/texture/shaderRunF32.fixture.ts'
 
 /** In big integers: the definition of the hash without a wrapped product. */
 const mixBig = (x: number) => {
@@ -34,19 +35,11 @@ test('the processor twin of mixWord is the definition, on the edges and on a spr
 })
 
 test('the shipped WGSL mixWord evaluates to the twin', () => {
+  // The runner's own operators: a u32 product wrapped, a shift logical, an xor unsigned.
   const { mixWord: run } = shaderRun<{ mixWord: (x: number) => number }>(
     wgslModule(mixWordWgsl),
     ['mixWord'],
-    {
-      $b: (op: string, a: number, b: number) =>
-        op === '*'
-          ? Math.imul(a, b) >>> 0
-          : op === '>>'
-            ? a >>> b
-            : op === '^'
-              ? (a ^ b) >>> 0
-              : NaN,
-    },
+    {},
   )
   const draw = lcgRandom(7)
   for (let i = 0; i < 512; i++) {
@@ -56,24 +49,11 @@ test('the shipped WGSL mixWord evaluates to the twin', () => {
 })
 
 test('the shipped WGSL hashUnit evaluates to its processor twin', () => {
+  // The runner's own operators in binary32 (`F32_SCOPE`): the words exact, the float they make rounded.
   const { hashUnit: run } = shaderRun<{ hashUnit: (x: number) => number }>(
     wgslModule(hashUnit),
     ['hashUnit'],
-    {
-      $b: (op: string, a: number, b: number) =>
-        op === '*'
-          ? Number.isInteger(a) && Number.isInteger(b)
-            ? Math.imul(a, b) >>> 0
-            : Math.fround(Math.fround(a) * Math.fround(b))
-          : op === '+'
-            ? (a + b) >>> 0
-            : op === '>>'
-              ? a >>> b
-              : op === '^'
-                ? (a ^ b) >>> 0
-                : NaN,
-      f32: (x: number) => Math.fround(x),
-    },
+    F32_SCOPE,
   )
   const draw = lcgRandom(31)
   for (const seed of [0, 1, 0xffffffff, ...Array.from({ length: 512 }, () => draw() * 2 ** 32)])
