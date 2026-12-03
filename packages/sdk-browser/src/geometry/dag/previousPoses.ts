@@ -116,6 +116,7 @@ function copyHeld(
   }
   const { runs, runCount } = runsWithin(ranks, before)
   let kept = 0
+  if (runCount === 0) return kept
   submitCopies(k.device, (encoder) => {
     for (let r = 0; r < runCount; r++) {
       const at = runs[r * 3 + 1],
