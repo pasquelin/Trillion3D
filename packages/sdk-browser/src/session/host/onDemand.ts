@@ -112,7 +112,7 @@ function arrivalWaiters<M>() {
 /** The refusals of a family's rounds (`onDemand`): the last one, told to `refused` as it is made,
  *  and the pause it keeps before the next round, whose end is told to `ended` — who waits for the
  *  module (`waitArrival`'s `paused`): a view at rest asks the next round. */
-function refusalsOf(family: string, refused: (error: EngineError) => void, ended: () => void) {
+function refusalsOf(refused: (error: EngineError) => void, ended: () => void) {
   let refusal: EngineError | undefined,
     refusedAt = -Infinity,
     // Whether the end of a refused round's pause is timed (`pauseEnd`): one timer for every refusal.
@@ -205,7 +205,7 @@ export function onDemand<M>(
 ) {
   let module: M | undefined, loading: Promise<void> | undefined
   const waiters = arrivalWaiters<M>()
-  const refusals = refusalsOf(family, refused, () => waiters.pauseEnded())
+  const refusals = refusalsOf(refused, () => waiters.pauseEnded())
   const round = async () => {
     waiters.prune()
     const wait = refusals.pauseLeft()
