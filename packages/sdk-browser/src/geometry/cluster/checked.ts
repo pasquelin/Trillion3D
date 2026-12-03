@@ -14,7 +14,6 @@ import { waited } from '../../../../sdk-core/src/runtime/sharedRead.ts'
 import { letGo, watchActivity } from './activityWatch.ts'
 import { heldFolders } from '../streaming/heldFolders.ts'
 import { link, offline } from './connectivity.ts'
-import { probe } from './probe.ts'
 import { signalWith } from '../../../../sdk-core/src/runtime/followSignal.ts'
 import { QUICK_TRIES, quickWait } from './readBackoff.ts'
 import { resumable, type Answered, type Resumer } from './resumedBody.ts'
@@ -174,17 +173,15 @@ async function spent(read: Read) {
   if (why) read.suspect = { left: CONFIRMS, why }
 }
 
-/** Why `read`'s address alone fails, its origin reached: its own probe answered, CORS or a
- *  refusal; failed, but its origin's answered, a block. None — offline, or both probes failed: the
+/** What each fault of an address alone says (`link.judge`). */
+const WHY = { address: 'CORS or refused', origin: 'blocked or refused' } as const
+
+/** Why `read`'s address alone fails, its origin reached (`link.judge`): its own probe answered,
+ *  CORS or a refusal; its origin's alone, a block. None — offline, or both probes failed: the
  *  network down after all —, its origin's gate closed, where the read waits. */
-async function blamed(read: Read) {
-  const { origin, url, signal } = read
-  if (!offline()) {
-    if (await probe(url, signal)) return 'CORS or refused'
-    if (await link.probe(origin, signal)) return 'blocked or refused'
-  }
-  link.close(origin, url)
-  return undefined
+async function blamed({ origin, url, signal }: Read) {
+  const where = await link.judge(origin, url, signal)
+  return where && WHY[where]
 }
 
 /** `read`, its address suspected, failed again by the network, `cause`: one try less to confirm
