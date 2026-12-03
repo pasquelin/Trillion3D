@@ -16,7 +16,7 @@ import {
 import { WORLD_TABLE } from './worlds/worldTable.ts'
 import { copyPoses, POSE_FIELDS, submitCopies } from './poseCopies.ts'
 import { createPoseFollows } from './poseFollows.ts'
-import { adoptMarks, lowerMarks, type BornMark } from './bornMarks.ts'
+import { adoptMarks, lowerMarks, type Marked } from './bornMarks.ts'
 import { keptBefore, runsWithin, type Renumbering } from '../../placement/ranks/rankMap.ts'
 
 /** The previous poses' table: the worlds' layout, read by the same accessors (`worldTableWgsl`),
@@ -61,11 +61,9 @@ export type Kept = {
   follows: ReturnType<typeof createPoseFollows>
   drawing: boolean
   drawn: boolean
-  /** The first rank of the placements made since the last drawn frame — appended, or added by the
-   *  cut that replaced another —, its table's count for none: no pyramid of that frame saw them. */
-  bornFirst: number
-  /** The marks of the views whose pyramid is drawn at frames of their own (`./bornMarks.ts`). */
-  marks: BornMark[]
+  /** The marks of the pyramids drawn — a view's, a shadow map set's —, each the first rank of the
+   *  placements made since its pyramid was drawn, which it never saw (`./bornMarks.ts`). */
+  marks: Marked['marks']
 }
 
 /**
@@ -94,10 +92,7 @@ function adoptKept(k: Kept, older: Kept, ranks?: Renumbering) {
   k.moved.whole = true
   k.drawing = older.drawing
   k.drawn = older.drawn
-  // Those the older one held made since the last drawn frame, at their new ranks, and those it
-  // adds behind them.
-  const born = Math.min(older.bornFirst, before)
-  k.bornFirst = ranks ? keptBefore(ranks, born) : born
+  // Each pyramid's newborns the older one held, at their new ranks, and those it adds behind them.
   k.marks = adoptMarks(older.marks, before, ranks)
 }
 
@@ -159,14 +154,12 @@ function noteDrawing(k: Kept) {
 function noteDrawn(k: Kept) {
   noteDrawing(k)
   k.drawn = true
-  k.bornFirst = k.count
 }
 
 /** Placements `[first, first + n)` take their pose as `k`'s worlds' table holds it, at once: made
- *  since the last drawn frame (`Kept.bornFirst`). */
+ *  since every pyramid drawn (`Kept.marks`). */
 function bornPoses(k: Kept, first: number, n: number) {
   if (n <= 0) return
-  k.bornFirst = Math.min(k.bornFirst, first)
   lowerMarks(k.marks, first)
   submitCopies(k.device, (encoder) => copyPoses(encoder, k.worlds, k.table, first, n))
 }
@@ -208,8 +201,8 @@ const previousTable = (device: GPUDevice, count: number, make?: TextureMaker) =>
  * behind the writes that sent it: it was drawn at no other; a cut made anew over the placements of
  * the one it replaces takes that one's kept poses and worlds of them (`adopt`, `adoptKept`), each
  * at the rank a compaction gave it. Those made since the last drawn frame — appended behind the
- * others, as a growth adds them — are the ranks from `bornFirst` on until a frame is drawn: no
- * pyramid of that frame saw them, and the occlusion sees them (`shader/occlusionWgsl.ts`).
+ * others, as a growth adds them — lower the mark of every pyramid drawn (`./bornMarks.ts`): none of
+ * them saw them, and the occlusion sees them (`shader/occlusionWgsl.ts`).
  *
  * An instance that took another slot of its object since the last drawn frame takes the pose the
  * placement of that slot holds here, copied behind the moved poses as the frame opens; one new to
@@ -231,7 +224,7 @@ export function createPreviousPoses(
   const moved = movedList()
   const follows = createPoseFollows(device, worlds, table, count, moved)
   const made = { device, worlds, table, count, held, moved, follows }
-  const kept: Kept = { ...made, ...DRAWN, bornFirst: 0, marks: [] }
+  const kept: Kept = { ...made, ...DRAWN, marks: [] }
   bornPoses(kept, 0, count)
   return joined({
     /** The record table the cut's group binds (`shader/bindings.ts`, `previous`). */
@@ -260,10 +253,6 @@ export function createPreviousPoses(
     drawing: () => noteDrawing(kept),
     /** One was submitted at them (`noteDrawn`): the next frame keeps them (`keep`). */
     drawn: () => noteDrawn(kept),
-    /** The first placement made since the last drawn frame (`Kept.bornFirst`). */
-    get bornFirst() {
-      return kept.bornFirst
-    },
     /** Whether a pose moved since the last copy: the worlds' table and this one differ. */
     get moving() {
       return !isEmpty(moved)

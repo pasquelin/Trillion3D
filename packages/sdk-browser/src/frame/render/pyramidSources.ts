@@ -5,6 +5,7 @@ import { viewState } from '../backend/state/viewState.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { builtPrime } from './primeBuilt.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import type { BornMark } from '../../geometry/dag/bornMarks.ts'
 
 /**
  * What each view's last built pyramid was built from, and the pyramids the cut and the patches read
@@ -28,6 +29,8 @@ export type PyramidSource = {
   /** Whether the image that built it was submitted (`notePyramidDrawn`): one built and never
    *  submitted stands for nothing — the texture holds an older image's pyramid. */
   drawn: boolean
+  /** The placements made since its image was submitted (`notePyramidDrawn`), which it never saw. */
+  readonly born: BornMark
 }
 
 /** Each view's last built pyramid's source (`viewState`): its levels retired as it is let go,
