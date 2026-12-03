@@ -114,18 +114,25 @@ export function bundleModules(metafile: Pick<Metafile, 'outputs'>, dist: string)
   )
 }
 
+/** What every file of the bundle at `dist` is built with: one minified ES module, its source map
+ *  beside it. The map carries no copy of the sources (`sourcesContent`): it names each module by
+ *  its path under `dist`, where the package ships it, and a debugger reads it there; the copies
+ *  weighed as much as the package's code. */
+export const bundleOptions = (dist: string): BuildOptions => ({
+  bundle: true,
+  format: 'esm',
+  platform: 'browser',
+  target: 'es2022',
+  minify: true,
+  sourcemap: true,
+  sourcesContent: false,
+  outdir: dist,
+  logLevel: 'warning',
+})
+
 /** Run by `build.ts` after `cleanBundle`, which the build provenance needs first. */
 async function buildBundle(dist: string) {
-  const common: BuildOptions = {
-    bundle: true,
-    format: 'esm',
-    platform: 'browser',
-    target: 'es2022',
-    minify: true,
-    sourcemap: true,
-    outdir: dist,
-    logLevel: 'warning',
-  }
+  const common = bundleOptions(dist)
   const [core] = await Promise.all([
     build({
       ...common,
