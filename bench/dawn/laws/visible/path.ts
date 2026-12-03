@@ -1,7 +1,7 @@
 // One path of the visible law (#1618) in a process of its own, as `run.ts` spawns it under its bench
 // lock: a fresh device and page for each seed and regime. Writes the path's result as JSON at `--out`.
 //   node bench/dawn/laws/visible/path.ts --seed <n> --regime still|moving|fast --out <file.json>
-//     [--reopen] [--display 640x360] [--dump <dir> [--dump-frames <a-b>]]
+//     [--no-reopen] [--display 640x360] [--dump <dir> [--dump-frames <a-b>]]
 // `--dump` writes the first frame — and the first that misses an object — under `<dir>`: the engine's
 // image, its pixels read as identifiers, the reference's identifiers, their difference, and the
 // colours drawn against those asked (`dump.ts`). `--dump-frames` writes every frame of the range
@@ -21,7 +21,7 @@ const { values } = parseArgs({
     seed: { type: 'string' },
     regime: { type: 'string' },
     out: { type: 'string' },
-    reopen: { type: 'boolean', default: false },
+    'no-reopen': { type: 'boolean', default: false },
     display: { type: 'string', default: '640x360' },
     dump: { type: 'string' },
     'dump-frames': { type: 'string' },
@@ -56,7 +56,7 @@ const engine = (await import(
   pathToFileURL(join(root, 'packages/sdk-browser/src/index.ts')).href
 )) as typeof import('../../../../packages/sdk-browser/src/index.ts')
 const result = await playPath(engine, { browser, gpu }, seed, regime, {
-  reopen: values.reopen,
+  reopen: !values['no-reopen'],
   dump: values.dump,
   dumpFrames: values['dump-frames'] ? frameRange(values['dump-frames']) : undefined,
 })
