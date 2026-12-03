@@ -262,6 +262,13 @@ function followerOf(fitting: Fit, packed: PackedDag, treeTable: TreeTable, leave
       treeTable.writeAlways()
       fitWhenReady(fitting)
     },
+    /** Whether, past `sync`, a move of its members waits for a fit the kernels are not ready for:
+     *  its cells' boxes are not their members', and the cut reads none of them
+     *  (`OCCLUSION_TREE_STALE`, `../shader/occlusionWgsl.ts`). Without a writer of leaves nothing
+     *  ever fits: the boxes hold the whole world, never stale. */
+    get stale() {
+      return !!leaves && (fitting.dirty.count > 0 || fitting.groups.size > 0)
+    },
     dispose: refit.dispose,
   }
 }

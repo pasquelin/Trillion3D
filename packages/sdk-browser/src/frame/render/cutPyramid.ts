@@ -18,7 +18,7 @@ import { cutPyramid, pyramidSources, standingSource } from './pyramidSources.ts'
  * read through the levels uniform it was built with — copied on the GPU behind the build, since a
  * render scale that moves rewrites the Hi-Z's own before the next image's main pass reads it
  * (`GpuHiz.extent`) —, all kept here, the view's own, as the image notes its pyramid built
- * (`notePyramidBuilt`). The poses the last frame drew are the cut's
+ * (`notePyramidBuilt`), standing once that image is submitted (`notePyramidDrawn`). The poses the last frame drew are the cut's
  * (`../../geometry/dag/previousPoses.ts`).
  *
  * A pyramid stands for the view's next image while it is the one in place — the texture a resize
@@ -60,8 +60,10 @@ export function notePyramidBuilt(
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     }),
     revision: 0,
+    drawn: false,
   }
   source.revision = rt.run.gate.temporalRevision
+  source.drawn = false
   source.viewProj.set(taaRenderMatrix(rt, cam))
   writeClipDepth(source.depthMap, cam.projection)
   source.size[0] = rt.gpu.targetSize[0]
@@ -118,4 +120,13 @@ function primedOcclusion(uniforms: SelectionUniforms, primed: PrimeBuilt): CutPy
   prevViewProj.set(uniforms.viewProj)
   holdPrevious(uniforms, uniforms.depthMap, primed.size)
   return { view: primed.view, levels: primed.levels }
+}
+
+/** The drawn view's image was submitted (`../render/gpuCut.ts`, `encodeImage`): the pyramid it
+ *  built — noted as it was encoded (`notePyramidBuilt`) — is the one its next image's main pass
+ *  tests against. Until then none stands: an image built and never submitted leaves in the texture
+ *  the pyramid of an image before, which its matrix does not describe. */
+export function notePyramidDrawn(rt: WebgpuPagesRuntime) {
+  const source = pyramidSources.get(rt.gpu)
+  if (source) source.drawn = true
 }

@@ -121,7 +121,7 @@ function cutAside(
     { owner } = resources
   const owed = aside.copyOwed(shared)
   const undo = holdOwner(owner, view)
-  writeCutView(resources, uniforms)
+  writeCutView(resources, uniforms, state)
   const post = twoPassOf(uniforms)
   encodeDagKernels(shared, resources, { post, pyramid })
   // One copy of the uniforms, kept by the owner and by the readback alike: none is written after.

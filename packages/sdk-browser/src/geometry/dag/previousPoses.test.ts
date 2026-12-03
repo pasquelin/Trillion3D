@@ -97,3 +97,35 @@ test('a grown cut takes the old one’s follows of the placements it held alone,
   assert.deepEqual([follows.source[3], follows.source[4]], [-1, -1])
   assert.equal(follows.stamp[5], 0, 'no follow named for the room past them')
 })
+
+// The placements made since the last drawn frame, which no pyramid of that frame saw (#1618, I5):
+// the ranks from `bornFirst` on — every one of a table made, those a growth appends, those a cut
+// adds behind the ones it takes from the cut it replaces, at their new ranks —, none once a frame is
+// drawn, those of a frame not drawn still.
+test('the placements made since the last drawn frame are the ranks from bornFirst on', () => {
+  /** The old cut's kept poses as they stand now: `swapped` copied them as they were made. */
+  const now = ({ old, older }: ReturnType<typeof swapped>) => ({
+    kept: { ...older.kept, bornFirst: old.bornFirst },
+  })
+  const compacted = swapped(8, 6, 6),
+    { old } = compacted
+  assert.equal(old.bornFirst, 0, 'a table made: every placement')
+  old.drawn()
+  assert.equal(old.bornFirst, 6, 'a frame drawn: none')
+  old.born(4, 2)
+  assert.equal(old.bornFirst, 4, 'two appended')
+  old.drawing()
+  assert.equal(old.bornFirst, 4, 'a frame drawing, not submitted: still made since')
+  // A compaction lets the second placement go: the four before them keep three ranks.
+  compacted.poses.adopt(
+    now(compacted),
+    renumberingOf(6, (rank) => rank !== 1),
+  )
+  assert.equal(compacted.poses.bornFirst, 3, 'the cut that replaces it: at their new ranks')
+  const grown = swapped(8, 6, 5)
+  grown.old.drawn()
+  grown.poses.adopt(now(grown))
+  assert.equal(grown.poses.bornFirst, 5, 'a growth: those it adds behind the five it takes')
+  grown.poses.drawn()
+  assert.equal(grown.poses.bornFirst, 8)
+})

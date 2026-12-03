@@ -53,6 +53,9 @@ export type DagRuntimeState = {
   /** The records the device or the cut's share last refused the visible list at: none asked at or
    *  past them; 0: none. */
   refusedVisible: number
+  /** Whether the placement tree's last sync left a fit owed (`TreeFollower.stale`): the cuts until
+   *  the next sync read none of its cells' boxes (`OCCLUSION_TREE_STALE`). */
+  treeStale: boolean
 }
 
 /** A cut's state before its first dispatch. */
@@ -70,6 +73,7 @@ export const createDagRuntimeState = (): DagRuntimeState => ({
   refusedList: 0,
   growVisible: 0,
   refusedVisible: 0,
+  treeStale: false,
 })
 
 /** The next dispatch cuts and reads back again: the main view's cut and readback in hand stand on
