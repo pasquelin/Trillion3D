@@ -58,7 +58,7 @@ test('the cut’s bytes count the tables made beside it until they are in place'
     gpu = fakeDevice({ ...BACKEND, packed })
   const resources = (await createDagResources(gpu.device, packed))!
   const cut = createDagRuntime(resources, { roots: hostStretches(packed).roots })
-  const before = cut.gpuBytes
+  const before = cut.gpuBytes!
   cut.holdLists({ nodes: 2, candidates: 4, visible: 1000 })
   cut.dispatch(createSelectionUniforms())
   await cut.growing
