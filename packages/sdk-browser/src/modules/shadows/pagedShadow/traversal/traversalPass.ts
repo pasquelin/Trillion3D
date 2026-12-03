@@ -65,7 +65,12 @@ import {
 } from '../../../../lighting/shadows/pagedShadow/constants.ts'
 import type { PagedShadowLayout } from '../../../../lighting/shadows/pagedShadow/layout.ts'
 import { pagedShadowOcclusionEntries } from '../occlusion/occlusionPass.ts'
-import { follows, markDrawn, type BornMark } from '../../../../geometry/dag/bornMarks.ts'
+import {
+  follows,
+  markDrawn,
+  type BornMark,
+  type Marked,
+} from '../../../../geometry/dag/bornMarks.ts'
 import { commitOnSubmit } from '../../../../gpu/core/frameRetire.ts'
 import {
   PAGED_SHADOW_RENDER_FIRST_SLOT,
@@ -92,7 +97,7 @@ export interface PagedShadowDescentScene {
   info: CutTables['descent']
   /** The cut's kept poses (`GpuSelection.poses.kept`): the placements made since the maps' pyramid
    *  was drawn are counted there (`descentBorn`, `keepDescentBorn`); none, every one is. */
-  kept?: { marks: BornMark[]; count: number }
+  kept?: Marked
 }
 
 /** The descent's sizes for a frame: queue 0's entries a view, the views at most (a map and a mip of
@@ -386,7 +391,6 @@ export function descentBorn(res: PagedShadowResources, { kept }: PagedShadowDesc
 
 /** The commit of each set's mark (`keepDescentBorn`), made once a set: no closure an image. */
 const bornCommits = new WeakMap<BornMark, { kept: Marked; drawn: () => void }>()
-type Marked = NonNullable<PagedShadowDescentScene['kept']>
 
 /** The maps' pyramid of this frame, its tables copied (`keepOcclusionTables`), stands once `encoder`
  *  is submitted: no placement made before then is unseen by it (`markDrawn`). */

@@ -51,9 +51,8 @@ export function writeCutView(
   const { device, uniformData, packed, listCap } = resources
   writeDagUniforms(uniformData, packed, uniforms, listCap, cutTablesAt(resources))
   const ints = wordsOf(uniformData)
-  // What the occlusion must not trust (`shader/occlusionWgsl.ts`): the placements made since the
-  // last drawn frame, and a tree whose fit is owed.
-  ints[viewWord('bornFirst')] = resources.frames.previous.bornFirst
+  // What the occlusion must not trust (`shader/occlusionWgsl.ts`): a tree whose fit is owed (the
+  // placements made since the view's pyramid was drawn are the uniforms', `bornFirst`).
   if (state.treeStale) ints[viewWord('occlusion')] |= OCCLUSION_TREE_STALE
   device.queue.writeBuffer(resources.uniforms, 0, uniformData)
   writeViewFilter(resources, uniforms.filter)

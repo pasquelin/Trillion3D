@@ -133,7 +133,7 @@ ${pyramid ? PYRAMID_CLIP : ''}/** The cut's pass, which the main pass's prepare 
  *  \`dagPostPrepare\`): as a level's thread holds it (\`heldPass\`), else read. */
 fn cutPass()->u32{if(heldPass!=NO_INDEX){return heldPass;}return atomicLoad(&work[passWord()]);}
 /** Whether placement \`w\` (\`NO_INDEX\`, a cell of the tree, none) was made since the image whose
- *  pyramid the main pass tests against (\`cutView.bornFirst\`, \`../previousPoses.ts\`): no pyramid of
+ *  pyramid the main pass tests against (\`cutView.bornFirst\`, the pyramid's own mark, \`../bornMarks.ts\`): no pyramid of
  *  that image saw it, so none judges it — seen in both passes, no pyramid read. The camera's rule
  *  and every view's that tests a pyramid of its own (\`boxSight\`), each block naming the first rank
  *  its pyramid did not see. */
@@ -162,7 +162,7 @@ fn poseBefore(w:u32)->mat4x4f{if(w==NO_INDEX){return RENDER_FRAME;}return placed
  *  matrix, at its pose before under the previous image's (\`poseNow\`, \`poseBefore\`). On stale data,
  *  seen with no pyramid read, in both passes: a cell of a tree fitted late (\`OCCLUSION_TREE_STALE\`),
  *  its box not its members' — not even its pixel centres read —; a placement made since the image
- *  before was drawn (\`bornFirst\`, \`../previousPoses.ts\`), which no pyramid of the image before saw.
+ *  before was drawn (\`bornFirst\`, \`../bornMarks.ts\`), which no pyramid of the image before saw.
  *  Three compares a box. */
 fn boxSight(lo:vec3f,hi:vec3f,w:u32)->u32{
  let mode=cutView.occlusion;
