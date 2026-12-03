@@ -248,6 +248,14 @@ export function encodePagedShadowPyramid(
 export const pagedShadowTwoPass = (res: PagedShadowResources) =>
   !!(res.occlusion?.prevKept && res.kept)
 
+/** Whether the kept pyramid and tables are the previous frame's (`pagedShadowTwoPass`), built at the
+ *  frame right before this one (`keptAt`, `copiedAt`): the camera's last drawn image is then that
+ *  frame's or one before it, and the placements it names made since that image (`bornFirst`) hold
+ *  every one the maps' pyramid did not see. A frame between — with no shadow (`'keep'`), or none —
+ *  leaves an older pyramid, which no rank bounds. */
+export const pagedShadowPyramidLast = (res: PagedShadowResources) =>
+  pagedShadowTwoPass(res) && res.occlusion!.keptAt === res.occlusion!.copiedAt - 1
+
 /** The frame set of `res.current`: 0 or 1. */
 export const frameParity = (res: PagedShadowResources) => (res.current === res.frames[0] ? 0 : 1)
 
@@ -257,11 +265,12 @@ export const frameParity = (res: PagedShadowResources) => (res.current === res.f
 export function keepOcclusionTables(
   encoder: GPUCommandEncoder,
   res: PagedShadowResources,
-  frame: { mapCount: number; blocks: number },
+  frame: { mapCount: number; blocks: number; at: number },
 ) {
   if (!res.occlusion || !res.kept) return
   encodeKeptTables(encoder, res.current, res.kept[frameParity(res)], res.layout, frame)
   res.occlusion.copied = true
+  res.occlusion.copiedAt = frame.at
 }
 
 /** The frame data extraction, occlusion part: a frame
@@ -270,5 +279,6 @@ export function keepOcclusionFrame(res: PagedShadowResources, mapsGranted: boole
   const occlusion = res.occlusion
   if (!occlusion) return
   occlusion.prevKept = mapsGranted && occlusion.copied
+  occlusion.keptAt = occlusion.prevKept ? occlusion.copiedAt : -1
   occlusion.copied = false
 }

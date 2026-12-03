@@ -174,7 +174,7 @@
       "liveAfterRelease": "T1PNoYwrqgwD 0",
       "metrics": "JEQ90yX7bSgW 102",
       "pipelineLayouts": "_oaDajmYS75R 180",
-      "pipelines": "PiqwY5DOWHIy 255"
+      "pipelines": "nuyd2xYtyEyR 255"
     },
     "S2 the lit view with the bounce, the engine's default": {
       "bindGroupLayouts": "ia1FAqjeE6gB 260",
@@ -219,7 +219,7 @@
       "liveAfterRelease": "T1PNoYwrqgwD 0",
       "metrics": "CpbNjDFWSl92 102",
       "pipelineLayouts": "AsNtC-eIQ-eT 235",
-      "pipelines": "j-ww0eK1_MMA 317"
+      "pipelines": "5gzrJ2kv7LBO 317"
     },
     "S3 the lit view, the ambient occlusion off": {
       "bindGroupLayouts": "1V9DuxWAfzS5 222",
@@ -264,7 +264,7 @@
       "liveAfterRelease": "T1PNoYwrqgwD 0",
       "metrics": "6MKmK3UtNn4h 102",
       "pipelineLayouts": "NU_zG5_LHXJX 179",
-      "pipelines": "MCICwPPfhjmL 252"
+      "pipelines": "W9g9AtEnHKjC 252"
     },
     "S4 a raw diagnostic view": {
       "bindGroupLayouts": "F_AU1Y54_Yx1 223",
@@ -309,7 +309,7 @@
       "liveAfterRelease": "T1PNoYwrqgwD 0",
       "metrics": "RhKMBYDlEUSZ 102",
       "pipelineLayouts": "35J9HXSI3OXq 180",
-      "pipelines": "FKXde5wCKnw5 255"
+      "pipelines": "aGJk0nUzPszG 255"
     },
     "S5 the lit view with a view beside the main one": {
       "bindGroupLayouts": "6wYZ9kiTTbLf 235",
@@ -354,7 +354,7 @@
       "liveAfterRelease": "T1PNoYwrqgwD 0",
       "metrics": "kqJs-f4eWszi 102",
       "pipelineLayouts": "Q9sEl1JZCYqK 195",
-      "pipelines": "JvzEaHCuKqZ2 255"
+      "pipelines": "S6hd3mYKEK4U 255"
     },
     "S6 the lit view with the sampled lighting": {
       "bindGroupLayouts": "026yyulOdeby 263",
@@ -399,7 +399,7 @@
       "liveAfterRelease": "T1PNoYwrqgwD 0",
       "metrics": "gKyQiSSEPXzI 102",
       "pipelineLayouts": "w6r1mlVuRke5 243",
-      "pipelines": "v74Y0NnfcjIO 306"
+      "pipelines": "YkiRe6XXQBy8 306"
     },
     "S7 the lit view under a sky word with its sky light and clouds": {
       "bindGroupLayouts": "m1aRUFitvsNA 248",
@@ -444,7 +444,7 @@
       "liveAfterRelease": "T1PNoYwrqgwD 0",
       "metrics": "0mFNM-b3aPIS 102",
       "pipelineLayouts": "ZHIJhcXKHEr9 199",
-      "pipelines": "mF6lN92w34sp 276"
+      "pipelines": "-bT3HVXOg88L 276"
     },
     "S8 a debug view of the lit image": {
       "bindGroupLayouts": "2-iVj8BmFAys 227",
@@ -489,7 +489,7 @@
       "liveAfterRelease": "T1PNoYwrqgwD 0",
       "metrics": "7PS1liPAyXfl 102",
       "pipelineLayouts": "sKXJB-by9WA_ 181",
-      "pipelines": "evtkLWrvX9-K 259"
+      "pipelines": "VideVS9yatDt 259"
     },
     "S9 the bounce with the ambient occlusion over the view probes' light": {
       "bindGroupLayouts": "B3Z0WOcurWll 261",
@@ -534,7 +534,7 @@
       "liveAfterRelease": "T1PNoYwrqgwD 0",
       "metrics": "iHxcSNOi6xF3 102",
       "pipelineLayouts": "HZ4oWAL6LAGw 236",
-      "pipelines": "m6VzI572CtfA 320"
+      "pipelines": "DBg-Yz3K36j- 320"
     }
   }
 }

@@ -289,7 +289,7 @@ function encodeRasterWork(
   drawn: readonly PagedShadowLightAllocation[],
   count: number,
 ) {
-  const { device, encoder, pagedShadow, plan } = frame
+  const { device, encoder, pagedShadow, plan, rt } = frame
   const { res } = pagedShadow
   // Every light fully cached: no page to draw, no tables to keep, no pyramid to build. The next frame,
   // with no previous tables kept, culls once a view pass.
@@ -298,7 +298,8 @@ function encodeRasterWork(
     return undefined
   }
   // The frame's tables kept for the occlusion's second cull and the next frame's first.
-  keepOcclusionTables(encoder, res, { mapCount: plan.projectionCount, blocks: plan.tableBlocks })
+  const kept = { mapCount: plan.projectionCount, blocks: plan.tableBlocks, at: rt.run.frame }
+  keepOcclusionTables(encoder, res, kept)
   markPagedShadowMapsRendered(plan, drawn, count)
   encodePagedShadowRaster(frame, drawn, count)
   // The pyramid's last build of the frame, over what the view passes drew since their own build
