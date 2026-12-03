@@ -45,7 +45,7 @@ test('GEO-02: the contract program that finishes compiling breaks the held frame
   // Two identical real frames: DIRECT compilation is started, `unlit` renders while waiting.
   for (let i = 0; i < 2; i++) {
     lighting.bind(surface, view(), view(), true, direct, () => {})
-    rt.run.frame++
+    rt.run.images = ++rt.run.frame
     keepWebgpuFrame(rt)
   }
   assert.equal(lighting.usesContract, false, 'compilation starts, the render stays unlit')
@@ -64,7 +64,7 @@ test('GEO-02: the contract program that finishes compiling breaks the held frame
 
   // The remade frame adopts the contract program: the declared light finally lights.
   lighting.bind(surface, view(), view(), true, direct, () => {})
-  rt.run.frame++
+  rt.run.images = ++rt.run.frame
   keepWebgpuFrame(rt)
   assert.equal(lighting.usesContract, true, 'contract draws the frame after arrival')
   assert.equal(rt.run.frame, frameTenue + 1)
@@ -222,11 +222,11 @@ test('the light beginning is a change of the noise’s clock: the image is drawn
   Object.assign(rt, { surfaceAtlas: { lighting, settings: {} } })
   armHold(rt)
   assert.equal(holdFrame(rt, device), false, 'the light has not begun: drawn')
-  rt.run.frame++
+  rt.run.images = ++rt.run.frame
   keepWebgpuFrame(rt)
   lighting.begunAt = rt.run.frame
   assert.equal(holdFrame(rt, device), false, 'it began: a change, drawn though nothing else moved')
-  rt.run.frame++
+  rt.run.images = ++rt.run.frame
   keepWebgpuFrame(rt)
   drawFinalImage(rt, device)
   assert.equal(holdFrame(rt, device), true, 'established: held')

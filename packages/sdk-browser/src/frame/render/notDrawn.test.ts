@@ -46,7 +46,7 @@ async function frameAfter(
   rt.run.gate.movedInPlace(0)
   before()
   const clocks = clocksOf(rt),
-    numbered = { frame: rt.run.frame, images: rt.timing.clock.images }
+    numbered = { frame: rt.run.frame, images: rt.run.images, world: rt.timing.clock.images }
   let threw: unknown
   try {
     renderWebgpuPages(rt, camera())
@@ -55,7 +55,7 @@ async function frameAfter(
   }
   const image = reader.read()!.images.at(-1)!
   const posesKept = rt.run.gpuSelection!.poses.kept.drawn
-  const after = { frame: rt.run.frame, images: rt.timing.clock.images }
+  const after = { frame: rt.run.frame, images: rt.run.images, world: rt.timing.clock.images }
   return { image, clocks, after: clocksOf(rt), posesKept, threw, numbered, numberedAfter: after }
 }
 
@@ -71,14 +71,14 @@ async function assertNotDrawn(
   assert.ok(seen.image.because, 'the record keeps the reason it was asked by')
   assert.equal(seen.posesKept, false, 'the poses the last drawn frame drew are kept')
   assert.deepEqual(seen.after, seen.clocks, 'no temporal clock nor history advanced')
-  assert.equal(
-    seen.numberedAfter.images,
-    seen.numbered.images,
-    'no image number: the next drawn one’s',
-  )
-  // The frame's own number moves on: every pass's memo of a frame keyed on it (the temporal
+  // No image counted, the session's nor the world's — the noise's clock counts the images —: the
+  // next drawn one's. The frame moves on: every pass's memo of one frame keyed on it (the temporal
   // measure, the primed pyramid) is made anew by the retry.
-  assert.equal(seen.numberedAfter.frame, seen.numbered.frame + 1, 'the frame’s number moves on')
+  assert.deepEqual(
+    seen.numberedAfter,
+    { ...seen.numbered, frame: seen.numbered.frame + 1 },
+    'no image counted, the frame moved on',
+  )
   assert.equal(rt.run.frameHeld, false, 'not a still frame')
   assert.ok(unsettledMask(rt) & NOT_DRAWN_BIT, 'unsettled: the next frame draws it')
   assert.equal(await pendingWebgpuFrame(rt), true, 'the loop asks the next frame')

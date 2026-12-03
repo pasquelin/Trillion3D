@@ -29,6 +29,7 @@ function runCounters(
   | 'occluded'
   | 'postHidden'
   | 'frame'
+  | 'images'
   | 'imageRevision'
   | 'timedSamples'
   | 'imagesCut'
@@ -55,6 +56,7 @@ function runCounters(
     occluded: 0,
     postHidden: 0,
     frame: 0,
+    images: 0,
     imageRevision: 0,
     timedSamples: 0,
     imagesCut: 0,

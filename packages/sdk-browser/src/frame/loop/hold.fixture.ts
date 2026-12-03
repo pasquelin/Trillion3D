@@ -30,11 +30,9 @@ import { createWebgpuBounceState } from '../backend/state/bounce.ts'
 /** No simple light: a store's own, which a test may fill. */
 const noSimpleLights = () => ({ capacity: 0, count: 0 })
 
-/**
- * An `rt` reduced to the strict necessary read by `frameSettled`/`holdWebgpuFrame`/`keepWebgpuFrame`:
- * every `frameSettled` condition is true there by construction. `gpu.presenter` and
- * `gpu.displayTexture` stay absent so hold encodes no present command.
- */
+/** An `rt` reduced to the strict necessary read by `frameSettled`/`holdWebgpuFrame`/`keepWebgpuFrame`:
+ *  every `frameSettled` condition is true there by construction. `gpu.presenter` and
+ *  `gpu.displayTexture` stay absent so hold encodes no present command. */
 export function settledRt() {
   const run = {
     // The world's record of why each image was drawn, no reader open: the gate stamps its causes.
@@ -49,6 +47,7 @@ export function settledRt() {
     noOccluderHistory: false,
     deferredDrops: new Set<string>(),
     frame: 0,
+    images: 0,
     frameHeld: false,
     heldEmpty: false,
     heldOn: -1,
@@ -196,7 +195,7 @@ export function sessionBounce(rt: ReturnType<typeof settledRt>, asked: boolean) 
 /** The image the frame entry ends on (`../render/gpuCut.ts`): the image asked submitted, so recorded (`imageDrawn`), its number moves on, the world's time it was drawn at is stamped (`WebgpuRun.drawnTime`, none without a world), the frame is kept. */
 export function keptImage(rt: WebgpuPagesRuntime) {
   imageDrawn(rt)
-  rt.run.frame++
+  rt.run.images = ++rt.run.frame
   const clock = rt.context.worldClock
   rt.run.drawnTime = clock ? clock[0] : Number.NaN
   keepWebgpuFrame(rt)

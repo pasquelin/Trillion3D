@@ -72,7 +72,7 @@ function untemporal(chain: EffectChain) {
   /** One image: its entry, the velocity stage, then the passes on the resolved (or `lit`) image. */
   const image = (stage: 'resolved' | 'lit' = 'resolved') => {
     beginTaaFrame(rt, cam)
-    rt.run.frame++
+    rt.run.images = ++rt.run.frame
     beginCamera(rt, cam) // as the lighting does before the velocity stage
     rt.gpu.effectsRevision = rt.context.effects!.revision // the chain, as `encodeEffects` keeps it
     const encoder = device.createCommandEncoder()
