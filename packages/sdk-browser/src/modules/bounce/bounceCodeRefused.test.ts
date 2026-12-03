@@ -2,11 +2,10 @@
 // code a later round brings forgets it at its first ask and rigs the probes (`askBounce`), the
 // session bouncing once they stand; and a refusal its family rests on while the module is off is no
 // refusal of the bounce, which reads no code then (`codeRefused`). The family's loads are the test's
-// (`servedFamily`), every load of the first round refused (`HTTP_ATTEMPTS`); the engine's clock held
+// (`servedFamily`), every load of the first round refused (its one import); the engine's clock held
 // within the family's pause, then moved past it (`RETRY_AFTER_CAP_MS`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { HTTP_ATTEMPTS } from '../../session/host/onDemand.ts'
 import { RETRY_AFTER_CAP_MS } from '../../geometry/cluster/retryCap.ts'
 import { stillClock } from '../../frame/slots/censusHold.fixture.ts'
 import { draw, settleImages } from '../../frame/slots/passSlot.fixture.ts'
@@ -26,7 +25,7 @@ function failuresOf(session: Session) {
 test('a round refused, the next served: its code forgets the refusal, rigs the probes, and the session bounces', async (t) => {
   const before = stillClock(1000)
   try {
-    const world = bouncedWorld(t, {}, HTTP_ATTEMPTS)
+    const world = bouncedWorld(t, {}, 1)
     const session = world.open()
     world.served.open()
     await session.backend.prepare()
@@ -59,7 +58,7 @@ test('a round refused, the next served: its code forgets the refusal, rigs the p
 test('a refusal the family rests on while the module is off is kept by no session, nor told', async (t) => {
   const before = stillClock(1000)
   try {
-    const world = bouncedWorld(t, {}, HTTP_ATTEMPTS)
+    const world = bouncedWorld(t, {}, 1)
     world.modules.page.set('bounce', false)
     const session = world.open()
     const told = failuresOf(session)

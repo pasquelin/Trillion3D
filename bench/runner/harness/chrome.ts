@@ -30,6 +30,16 @@ export function assertBrowserEntryPoint(entry = process.argv[1], testRun = under
   )
 }
 
+/** What `chromium.launchServer` takes: `LaunchOptions` and a server's own. */
+type LaunchServerOptions = NonNullable<Parameters<typeof chromium.launchServer>[0]>
+
+/** `options` on the system Chrome: its channel set here and nowhere else. */
+const onChrome = <O extends LaunchOptions | LaunchServerOptions>(options: O): O => ({
+  ...options,
+  channel: 'chrome',
+  executablePath: undefined,
+})
+
 /**
  * Launches system Chrome. `options` are those of `chromium.launch` — `headless`, `args` —,
  * with the channel set here and nowhere else: a channel or a browser path given is overridden.
@@ -40,7 +50,17 @@ export function assertBrowserEntryPoint(entry = process.argv[1], testRun = under
  */
 export async function launchChrome(options: LaunchOptions = {}) {
   assertBrowserEntryPoint()
-  return chromium.launch({ ...options, channel: 'chrome', executablePath: undefined })
+  return chromium.launch(onChrome(options))
+}
+
+/**
+ * Launches system Chrome as `launchChrome` does, as a browser server: its process at hand — its
+ * standard error, its exit code and signal —, for a proof that must say why the browser ended.
+ * A page reaches it by `chromium.connect(server.wsEndpoint())`. Refused as `launchChrome` is.
+ */
+export async function launchChromeServer(options: LaunchServerOptions = {}) {
+  assertBrowserEntryPoint()
+  return chromium.launchServer(onChrome(options))
 }
 
 /**

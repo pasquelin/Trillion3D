@@ -5,7 +5,6 @@
 // told once for its round; a view that never wants it never loads it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { HTTP_ATTEMPTS } from '../../session/host/onDemand.ts'
 import { running } from '../../session/world/restyle.fixture.ts'
 import { servedFamily, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { stillClock } from '../../frame/slots/censusHold.fixture.ts'
@@ -52,9 +51,9 @@ test('a view that comes to want the path tracer draws on without it, never held,
 })
 
 test('a code refused keeps the view drawing without it, the refusal told once for its round', async (t) => {
-  // Every load of the first round refused (`HTTP_ATTEMPTS`); the clock held within the family's
+  // Every load of the first round refused (its one import); the clock held within the family's
   // pause: the frames below ask no new round, and nothing waits for one.
-  const served = servedFamily('pathTracing', () => new Promise(() => {}), HTTP_ATTEMPTS)
+  const served = servedFamily('pathTracing', () => new Promise(() => {}), 1)
   let before = () => {}
   try {
     served.open()
@@ -67,7 +66,7 @@ test('a code refused keeps the view drawing without it, the refusal told once fo
     await served.demand.settled()
     assert.equal(served.refusals(), 1)
     await lead(3)
-    assert.equal(served.tries(), HTTP_ATTEMPTS, 'no round asked while its pause runs')
+    assert.equal(served.tries(), 1, 'no round asked while its pause runs')
     assert.equal(served.refusals(), 1, 'told once for its round, not at each frame')
     assert.equal(traced(from), false)
     assert.deepEqual(world.said.failed, [], 'the session runs on')
