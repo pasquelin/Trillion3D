@@ -7,6 +7,7 @@
 import type { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import type { AssemblyState } from './assemblyState.ts'
+import { rowRootParent } from '../../../placement/rows/rows.ts'
 
 /** A placement's run-time assembly, as it stands now. */
 export type AssemblyOf = {
@@ -20,7 +21,9 @@ export type AssemblyOf = {
   /** Whether that merged mesh draws: resident, its placements given way to it. */
   live: boolean
   /** Whether this placement draws through the live merged mesh rather than by itself: one the
-   *  merge holds (`Merged.holds`). False for one left out of it — volatile, or joined since. */
+   *  merge holds (`Merged.holds`) whose row names the group the merge wrote (`writeParents`). False
+   *  for one left out of it — volatile, or joined since —, and for one whose group is none (a ball
+   *  of radius 0), which the merge leaves drawing by itself. */
   givesWay: boolean
 }
 
@@ -37,6 +40,13 @@ export function assemblyOf(state: AssemblyState, object: Object3D): AssemblyOf |
     members: cell.members.size,
     merged: !!merged,
     live,
-    givesWay: live && merged!.holds.has(object as Mesh),
+    givesWay: live && merged!.holds.has(object as Mesh) && namesGroup(state, object as Mesh),
   }
+}
+
+/** Whether `mesh`'s row names a group above its root, as the merge wrote it (`writeParents`). */
+function namesGroup(state: AssemblyState, mesh: Mesh) {
+  const seat = state.parts.batches.seats.get(mesh),
+    rows = seat?.batch.rows
+  return !!rows && seat.row >= 0 && !!rowRootParent({ rows, index: seat.row })
 }

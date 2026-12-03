@@ -9,6 +9,7 @@ import type { AssemblyState } from './assemblyState.ts'
 import type { Cell } from './cells.ts'
 import type { Merged } from './merged.ts'
 import { worldDiagnostic } from '../handles.ts'
+import { createPlacementRows, seatRootParent } from '../../../placement/rows/rows.ts'
 
 test('a placement reads its cell once placed in it, null before and for an object no group holds', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
@@ -53,8 +54,13 @@ test('a placement reads its cell once placed in it, null before and for an objec
 test('a placement gives way only to a live merged mesh that holds it', () => {
   const [held, aside] = [fakeMesh(0), fakeMesh(1)]
   const cell = { key: '0,0,0', members: new Set([held, aside]) } as unknown as Cell
+  // Their rows: the held one names its group, as the live merge writes it (`writeParents`).
+  const rows = createPlacementRows(2)
+  seatRootParent(rows, 0, { error: 1, sphere: [0, 0, 0, 2] })
+  const seats = new Map([held, aside].map((mesh, row) => [mesh, { batch: { rows }, row }]))
   const state = {
     joined: new Map([held, aside].map((mesh) => [mesh, { mesh, cell }])),
+    parts: { batches: { seats } },
   } as unknown as AssemblyState
   const read = (mesh: Mesh) => assemblyOf(state, mesh)
   assert.deepEqual(read(held), {
@@ -96,4 +102,18 @@ test('world.diagnostic.assemblyOf reads the world it draws, null for one that dr
     drawing.close()
     none.close()
   }
+})
+
+test('a member whose group the merge names none of draws by itself, as its row says', () => {
+  // A group of radius 0 is none: the merge writes no group on its row (`writeParents`), and the
+  // member draws by itself beside the live merged mesh.
+  const member = fakeMesh(0)
+  const cell = { key: '0,0,0', members: new Set([member]) } as unknown as Cell
+  cell.merged = { live: true, holds: new Set([member]) } as unknown as Merged
+  const rows = createPlacementRows(1)
+  const state = {
+    joined: new Map([[member, { mesh: member, cell }]]),
+    parts: { batches: { seats: new Map([[member, { batch: { rows }, row: 0 }]]) } },
+  } as unknown as AssemblyState
+  assert.equal(assemblyOf(state, member)?.givesWay, false)
 })
