@@ -135,9 +135,9 @@ firstLeadingBit firstTrailingBit dpdx dpdy fwidth dpdxFine dpdyFine dpdxCoarse d
 fwidthFine fwidthCoarse quantizeToF16`.split(/\s+/),
 )
 /** The built-ins whose result is of their first argument's type, the others another's (a lane, an
- *  offset): `select` of its first two. */
+ *  offset). */
 const AS_FIRST =
-  /^(?:subgroup(?!Ballot|All|Any|Elect)\w+|quad(?:Broadcast|SwapX|SwapY|SwapDiagonal)|extractBits|insertBits|select)$/
+  /^(?:subgroup(?!Ballot|All|Any|Elect)\w+|quad(?:Broadcast|SwapX|SwapY|SwapDiagonal)|extractBits|insertBits)$/
 /** The built-ins of a fixed result, by name. */
 const FIXED: Record<string, Type> = {
   arrayLength: 'u32',
@@ -194,13 +194,19 @@ export function callType(name: string, args: readonly Type[], types: ProgramType
   }
   if (/^mat[234]x[234][fh]$/.test(name)) return name
   if (name.startsWith('bitcast_')) return name.slice(8)
-  if (name === 'array') return args[0] ? `array<${concrete(args[0])},${args.length}>` : ''
+  // An array's elements, and a select's two values, are of the concrete type among them, an
+  // abstract one taking it.
+  if (name === 'array') {
+    const element = args.find(concreteNumber) ?? args[0]
+    return element ? `array<${concrete(element)},${args.length}>` : ''
+  }
+  if (name === 'select') return args.slice(0, 2).find(concreteNumber) ?? args[0] ?? ''
   if (types.members(name)) return name
   if (name === 'dot') return SCALAR_OF[kindOf(args[0] ?? '')] ?? ''
   if (/^texture(Load|Gather|Sample)/.test(name)) return texelOf(args[0] ?? '')
   if (/^atomic|^workgroupUniformLoad$/.test(name))
     return /^ptr<(.*)>$/.exec(args[0] ?? '')?.[1] ?? ''
-  if (AS_FIRST.test(name)) return args[0] || (name === 'select' ? (args[1] ?? '') : '')
+  if (AS_FIRST.test(name)) return args[0] ?? ''
   if (AS_ARGUMENTS.has(name)) return args.find(concreteNumber) ?? args.find(Boolean) ?? ''
   return FIXED[name] ?? ''
 }

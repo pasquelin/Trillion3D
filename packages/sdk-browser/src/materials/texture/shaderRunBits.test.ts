@@ -122,3 +122,14 @@ fn swap(q:vec2i)->f32{return quadLuma(q)-1.0;}`,
   assert.equal(run.square([1, 1]), 0.0625 + 0.25)
   assert.equal(run.swap([1, 0]), -0.75)
 })
+
+// A `select` is of the concrete type among its first two arguments, an `array(…)` of its elements'
+// concrete type: an abstract 0 beside a `u32` takes the `u32`'s type, so its all ones stay unsigned.
+test('a select or an array of an abstract value and a u32 is of the u32’s type', () => {
+  const run = shaderRun<{ f: (a: number, c: boolean) => number[] }>(
+    `fn f(a:u32,c:bool)->array<u32,2>{let y=select(0,a,c);let v=array(0,a);return array<u32,2>(y+0u,v[1]+0u);}`,
+    ['f'],
+    {},
+  )
+  assert.deepEqual(run.f(0xffffffff, true), [0xffffffff, 0xffffffff])
+})
