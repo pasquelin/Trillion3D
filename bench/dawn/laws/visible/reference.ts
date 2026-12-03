@@ -1,17 +1,13 @@
-// The visible law's reference and judge (#1618). The reference is brute force, on the CPU: every
-// object of the scene drawn, each triangle of its box, with no culling, no assembly, no level of
-// detail and no proxy — a depth buffer and the object's identifier per pixel, at the pose the engine
-// drew. The judge reads the engine's image as its object-ID view (`idOf`) and counts each object's
-// pixels in both: an object the reference shows on `LEAST_PIXELS` pixels or more and the engine on
-// none is missing. Pure.
+// The visible law's reference (#1618), brute force, on the CPU: every object of the scene drawn,
+// each triangle of its box, with no culling, no assembly, no level of detail and no proxy — a depth
+// buffer and the object's identifier per pixel, at the pose the engine drew. It covers a pixel as the
+// GPU's rasterizer does (WebGPU, as Direct3D and Vulkan): where the triangle holds the pixel's centre,
+// a centre on an edge belonging to the triangle whose edge is a top or a left one — the top-left rule
+// —, so two triangles sharing an edge never both nor neither take it. `judge.ts` holds the engine's
+// image to it. Pure.
 import type { SceneBox, Vec3 } from './scene.ts'
-import { idOf, type Transfer } from './palette.ts'
 import { length3 } from '../../../../packages/math/src/vector/vector.ts'
 import { perspectiveSlope } from '../../../../packages/math/src/projection/camera.ts'
-
-/** The pixels an object must cover in the reference for its absence to fail the law: below it, a
- *  sliver the two rasters may round apart. */
-export const LEAST_PIXELS = 16
 
 /** A view as the reference draws it: the eye, the point it looks at, the vertical field in degrees,
  *  the near plane, and the image's size. */
@@ -105,7 +101,13 @@ export function referenceIds(boxes: readonly SceneBox[], view: RefView) {
   return ids
 }
 
-/** Triangle `a b c` in screen space (x, y, 1/z) filled where it is nearer, pixel centres inside. */
+/** Whether an edge from `p` to `q`, of a triangle whose inside lies on its edge function's positive
+ *  side in screen space (y down), is a top edge — level, the inside below it — or a left one — the
+ *  inside to its right —: a pixel centre on it is the triangle's (the top-left rule). */
+export const ownsEdge = (p: Vec3, q: Vec3) => (q[1] === p[1] ? q[0] > p[0] : q[1] < p[1])
+
+/** Triangle `a b c` in screen space (x, y, 1/z) filled where it is nearer: each pixel whose centre
+ *  it holds by the top-left rule (`ownsEdge`). */
 function fill(
   ids: Uint16Array,
   depth: Float32Array,
@@ -116,60 +118,36 @@ function fill(
   b: Vec3,
   c: Vec3,
 ) {
-  const area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
-  if (!area) return
+  const signed = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+  if (!signed) return
+  // Wound so that the inside lies on every edge's positive side.
+  if (signed < 0) [b, c] = [c, b]
+  const area = Math.abs(signed)
   const x0 = Math.max(0, Math.floor(Math.min(a[0], b[0], c[0])))
   const x1 = Math.min(width - 1, Math.ceil(Math.max(a[0], b[0], c[0])))
   const y0 = Math.max(0, Math.floor(Math.min(a[1], b[1], c[1])))
   const y1 = Math.min(height - 1, Math.ceil(Math.max(a[1], b[1], c[1])))
-  const edge = (p: Vec3, q: Vec3, x: number, y: number) =>
-    ((q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0])) / area
+  const edges = [
+    [b, c, ownsEdge(b, c)],
+    [c, a, ownsEdge(c, a)],
+    [a, b, ownsEdge(a, b)],
+  ] as const
+  const weights = [0, 0, 0]
   for (let y = y0; y <= y1; y++)
     for (let x = x0; x <= x1; x++) {
       const [px, py] = [x + 0.5, y + 0.5]
-      const wa = edge(b, c, px, py),
-        wb = edge(c, a, px, py),
-        wc = edge(a, b, px, py)
-      if (wa < 0 || wb < 0 || wc < 0) continue
-      const near = wa * a[2] + wb * b[2] + wc * c[2]
+      let inside = true
+      for (let k = 0; k < 3 && inside; k++) {
+        const [p, q, owned] = edges[k]
+        const w = (q[0] - p[0]) * (py - p[1]) - (q[1] - p[1]) * (px - p[0])
+        inside = w > 0 || (w === 0 && owned)
+        weights[k] = w / area
+      }
+      if (!inside) continue
+      const near = weights[0] * a[2] + weights[1] * b[2] + weights[2] * c[2]
       const at = y * width + x
       if (near <= depth[at]) continue
       depth[at] = near
       ids[at] = id
     }
-}
-
-/** Each identifier's pixels in an image of identifiers. */
-export function pixelsOf(ids: ArrayLike<number>) {
-  const counts = new Map<number, number>()
-  for (let k = 0; k < ids.length; k++) if (ids[k]) counts.set(ids[k], (counts.get(ids[k]) ?? 0) + 1)
-  return counts
-}
-
-/** The engine's image (RGBA rows, top first) read as its object-ID view through `transfer`. */
-export function engineIds(rgba: Uint8Array, width: number, height: number, transfer: Transfer) {
-  const ids = new Uint16Array(width * height)
-  for (let k = 0; k < ids.length; k++)
-    ids[k] = idOf(rgba[k * 4], rgba[k * 4 + 1], rgba[k * 4 + 2], transfer)
-  return ids
-}
-
-/** The objects the reference `reference` shows on `LEAST_PIXELS` or more that the engine's `drawn`
- *  shows on none, with their pixels in the reference; and the share of the reference's covered
- *  pixels whose engine pixel names the same object — how well the two images agree, the read of
- *  the ID view checked by it. */
-export function judgeImages(reference: Uint16Array, drawn: Uint16Array) {
-  const want = pixelsOf(reference),
-    got = pixelsOf(drawn)
-  const missing = [...want]
-    .filter(([id, pixels]) => pixels >= LEAST_PIXELS && !got.get(id))
-    .map(([id, pixels]) => ({ id, pixels }))
-  let covered = 0,
-    same = 0
-  for (let k = 0; k < reference.length; k++)
-    if (reference[k]) {
-      covered++
-      if (drawn[k] === reference[k]) same++
-    }
-  return { missing, agreement: covered ? same / covered : 1 }
 }
