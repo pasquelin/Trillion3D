@@ -4,12 +4,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { floats } from '../../../../../tests/kit/fakeDevice/fakeBuffers.ts'
+import { FOG_TEMPORAL_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { commitSubmitted, dropSubmitted } from '../../gpu/core/frameRetire.ts'
 import { createFogTemporalGpu, type TemporalInput } from './separateTemporal.ts'
 import { TEMPORAL_LAYOUT } from './separateTemporalWgsl.ts'
 
 test('a history remade by an image dropped is fresh for its retry', () => {
-  const { device, writes } = fakeDevice()
+  const { device, buffers } = fakeDevice()
   const gpu = createFogTemporalGpu(device, () => {})
   const view = device
     .createTexture({
@@ -23,17 +25,10 @@ test('a history remade by an image dropped is fresh for its retry', () => {
     ...{ shown: 1, preExposure: 1, cut: false, slot: 0, depth: view, vectors: undefined },
     packed: false,
   }
-  // The uniform as the queue's writes left it, its bytes laid where each write put them.
-  const mirror = new Uint8Array(TEMPORAL_LAYOUT.words * 4)
-  let applied = 0
+  // The filter's uniform as the queue left it: the buffer of its own label, read as floats.
   const paramsCut = () => {
-    for (; applied < writes.length; applied++) {
-      // `data`, the window the write sent, laid at its offset.
-      const { data, offset } = writes[applied]!
-      const view = data as ArrayBufferView
-      mirror.set(new Uint8Array(view.buffer, view.byteOffset, view.byteLength), offset)
-    }
-    return new Float32Array(mirror.buffer)[TEMPORAL_LAYOUT.at.params + 3]
+    const uniform = buffers.find((buffer) => buffer.label === FOG_TEMPORAL_PASS)!
+    return floats(uniform.data)[TEMPORAL_LAYOUT.at.params + 3]
   }
   /** The image drawn at `side`, its encoder submitted or dropped; whether its filter started anew. */
   const image = (side: number, submitted: boolean) => {
