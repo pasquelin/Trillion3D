@@ -11,16 +11,21 @@ const HEADER: usize = 32;
 /// The original address given to the added block: it belongs to no block of the fixture.
 const SPARE: u64 = 0xB1E0_0000_0000_0001;
 
+/// The bytes of the CC0 fixture, as Blender wrote them: in a Zstandard wrapping.
+pub(super) fn wrapped() -> Vec<u8> {
+    let path = crate::tests::golden::golden_dir("blend/procedural-materials").join("scene.blend");
+    fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+}
+
 /// The bytes of the CC0 fixture, unpacked from their Zstandard wrapping.
 pub(super) fn fixture() -> Vec<u8> {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/fixtures/formats/blend/procedural-materials/scene.blend");
-    let raw = fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    envelope::unwrap(&raw, MAX_BYTES).expect("the fixture wrapping")
+    envelope::unwrap(&wrapped(), RAM_BUDGET)
+        .expect("the fixture wrapping")
+        .into_owned()
 }
 
 /// The original address of the block identified by this name, genre prefix included.
-pub(super) fn named(file: &BlendFile, name: &str) -> u64 {
+pub(super) fn named(file: &BlendFile<'_>, name: &str) -> u64 {
     file.blocks
         .iter()
         .find(|block| file.view(block).is_some_and(|view| view.id_name() == name))
@@ -28,10 +33,15 @@ pub(super) fn named(file: &BlendFile, name: &str) -> u64 {
         .unwrap_or_else(|| panic!("no block named {name}"))
 }
 
+/// The block at an original address, `DATA` included: no two blocks of the fixture share one.
+fn block<'a>(file: &'a BlendFile<'_>, old: u64) -> Option<&'a Block> {
+    file.blocks.iter().find(|block| block.old == old)
+}
+
 /// The rank, in the file's bytes, where a field of a block starts — the path walking nested
 /// structures, such as `["id", "name"]`.
-pub(super) fn field(file: &BlendFile, old: u64, path: &[&str]) -> usize {
-    let block = file.at(old).expect("the requested block");
+pub(super) fn field(file: &BlendFile<'_>, old: u64, path: &[&str]) -> usize {
+    let block = block(file, old).expect("the requested block");
     let mut layout = file.dna.layout(block.sdna).expect("its layout");
     let mut at = block.start;
     for (rank, step) in path.iter().enumerate() {
@@ -52,7 +62,7 @@ pub(super) fn put(bytes: &mut [u8], at: usize, value: &[u8]) {
 
 /// The address of a named input or output of a node of a material's graph.
 pub(super) fn socket(
-    file: &BlendFile,
+    file: &BlendFile<'_>,
     material: &str,
     node: &str,
     side: &str,
@@ -69,7 +79,7 @@ pub(super) fn socket(
 }
 
 /// The rank of a field of a graph link, the link being found by the input it feeds.
-pub(super) fn link_field(file: &BlendFile, material: &str, tosock: u64, name: &str) -> usize {
+pub(super) fn link_field(file: &BlendFile<'_>, material: &str, tosock: u64, name: &str) -> usize {
     let link = tree(file, material)
         .list("links")
         .into_iter()
@@ -80,9 +90,8 @@ pub(super) fn link_field(file: &BlendFile, material: &str, tosock: u64, name: &s
 
 /// The rank of the declared value of a node input: it lives in the block its `default_value`
 /// field designates.
-pub(super) fn declared_field(file: &BlendFile, socket: u64, name: &str) -> usize {
-    let held = file
-        .at(socket)
+pub(super) fn declared_field(file: &BlendFile<'_>, socket: u64, name: &str) -> usize {
+    let held = block(file, socket)
         .and_then(|block| file.view(block))
         .expect("the input");
     field(file, held.pointer("default_value"), &[name])
@@ -110,8 +119,8 @@ pub(super) fn without_field(name: &str) -> Vec<u8> {
 }
 
 /// The node graph of a named material.
-fn tree<'a>(file: &'a BlendFile, material: &str) -> At<'a> {
-    file.at(named(file, material))
+fn tree<'a>(file: &'a BlendFile<'a>, material: &str) -> At<'a> {
+    block(file, named(file, material))
         .and_then(|block| file.view(block))
         .expect("the material")
         .follow("nodetree")
@@ -123,9 +132,9 @@ fn tree<'a>(file: &'a BlendFile, material: &str) -> At<'a> {
 pub(super) fn with_stray_object(name: &[u8]) -> Vec<u8> {
     let mut bytes = fixture();
     let (mut data, sdna, at, end) = {
-        let file = BlendFile::open(&bytes, MAX_BYTES).expect("the fixture");
+        let file = BlendFile::open(&bytes, RAM_BUDGET).expect("the fixture");
         let old = named(&file, "OBSharedMesh_0");
-        let block = file.at(old).expect("its block");
+        let block = block(&file, old).expect("its block");
         let data = bytes[block.start..block.start + block.len].to_vec();
         let at = field(&file, old, &["id", "name"]) - block.start;
         let end = file.of(*b"ENDB").next().expect("the ENDB block").start - HEADER;
@@ -143,13 +152,34 @@ pub(super) fn with_stray_object(name: &[u8]) -> Vec<u8> {
     bytes
 }
 
+/// The fixture whose active scene declares `scale_length` over a unit system of `system`.
+pub(super) fn with_unit(scale_length: f32, system: u8) -> Vec<u8> {
+    let mut bytes = fixture();
+    let (scale_at, system_at) = {
+        let file = BlendFile::open(&bytes, RAM_BUDGET).expect("the fixture");
+        let global = file
+            .of(*b"GLOB")
+            .next()
+            .and_then(|block| file.view(block))
+            .expect("the global block");
+        let scene = global.follow("curscene").expect("the active scene").old;
+        (
+            field(&file, scene, &["unit", "scale_length"]),
+            field(&file, scene, &["unit", "system"]),
+        )
+    };
+    put(&mut bytes, scale_at, &scale_length.to_le_bytes());
+    put(&mut bytes, system_at, &[system]);
+    bytes
+}
+
 /// The fixture whose first mesh's `sharp_face` attribute becomes a `sharp_edge`: same store,
 /// same value block, only the name and the domain are rewritten — through the file's SDNA, as
 /// everywhere here. `hard` says whether the edges thus marked all are, or none.
 pub(super) fn with_sharp_edges(hard: bool) -> Vec<u8> {
     let mut bytes = fixture();
     let (name_at, domain_at, width, values_at, count) = {
-        let file = BlendFile::open(&bytes, MAX_BYTES).expect("the fixture");
+        let file = BlendFile::open(&bytes, RAM_BUDGET).expect("the fixture");
         let mesh = file
             .of(*b"ME\0\0")
             .next()
@@ -161,15 +191,13 @@ pub(super) fn with_sharp_edges(hard: bool) -> Vec<u8> {
         let head = storage.follow("dna_attributes").expect("its attributes");
         let entry = (0..storage.int("dna_attributes_num", 0).max(0) as usize)
             .filter_map(|rank| head.item(rank))
-            .find(|entry| {
-                entry.file.text_at(entry.pointer("name")).as_deref() == Some("sharp_face")
-            })
+            .find(|entry| entry.text("name") == "sharp_face")
             .expect("the fixture's sharp_face attribute");
         let domain = entry.layout.field("domain").expect("the domain field");
         let data = entry.follow("data").expect("the value block");
-        let values = file.at(data.pointer("data")).expect("its bytes");
+        let values = block(&file, data.pointer("data")).expect("its bytes");
         (
-            file.at(entry.pointer("name")).expect("the name").start,
+            block(&file, entry.pointer("name")).expect("the name").start,
             entry.base + domain.offset,
             domain.unit,
             values.start,

@@ -1,4 +1,7 @@
-import { RUN_CADENCE, type CharacterSettings } from './characterSettings.ts';
+import { RUN_CADENCE, type CharacterSettings } from './characterSettings.ts'
+import { length2 } from '../../../math/src/vector/vector.ts'
+import { decayFactor } from '../../../math/src/scalar/reals.ts'
+import { PI, TAU } from '../../../math/src/constants.ts'
 
 /**
  * WHERE THE EYE RIDES ON A CHARACTER'S BODY: a height to add to `eyeHeight`, drawn after the
@@ -21,36 +24,36 @@ import { RUN_CADENCE, type CharacterSettings } from './characterSettings.ts';
 export function createCharacterEye(
   settings: Pick<CharacterSettings, 'walkSpeed' | 'headBob' | 'landingDip'>,
 ) {
-  let stride = 0,
-    dip = 0,
-    sinking = 0;
-  return {
+  let dip = 0,
+    sinking = 0
+  // A field, never an accessor: one made for an eye is kept by the shape V8 shares between eyes,
+  // and with it the first eye's closure and its settings — its controller and its world.
+  const eye = {
     /** The stride's phase in radians, in [0, 2π): one foot strikes the floor at 0, the other
      *  at π. */
-    get stride() {
-      return stride;
-    },
+    stride: 0,
     /** The feet met a floor at `impact` metres per second, downward. */
     land(impact: number) {
-      if (settings.landingDip > 0) sinking -= Math.max(0, impact);
+      if (settings.landingDip > 0) sinking -= Math.max(0, impact)
     },
     /** Lives `delta` seconds of a body moving at `velocity`; returns the height to add. */
     offset(delta: number, velocity: ArrayLike<number>, grounded: boolean) {
       const pace =
         settings.walkSpeed > 0
-          ? Math.min(1, Math.hypot(velocity[0], velocity[2]) / settings.walkSpeed)
-          : 0;
-      if (grounded) stride = (stride + Math.PI * RUN_CADENCE * pace * delta) % (2 * Math.PI);
-      if (settings.landingDip <= 0) dip = sinking = 0;
+          ? Math.min(1, length2(velocity[0], velocity[2]) / settings.walkSpeed)
+          : 0
+      if (grounded) eye.stride = (eye.stride + PI * RUN_CADENCE * pace * delta) % TAU
+      if (settings.landingDip <= 0) dip = sinking = 0
       else if (dip !== 0 || sinking !== 0) {
         const rate = 1 / settings.landingDip,
           k = (sinking + rate * dip) * delta,
-          decay = Math.exp(-rate * delta);
-        [dip, sinking] = [(dip + k) * decay, (sinking - rate * k) * decay];
+          decay = decayFactor(rate, delta)
+        ;[dip, sinking] = [(dip + k) * decay, (sinking - rate * k) * decay]
         // Under a hundredth of a millimetre, and slower than that per second: settled.
-        if (Math.abs(dip) < 1e-5 && Math.abs(sinking) < 1e-5) dip = sinking = 0;
+        if (Math.abs(dip) < 1e-5 && Math.abs(sinking) < 1e-5) dip = sinking = 0
       }
-      return -settings.headBob * pace * Math.cos(2 * stride) + dip;
+      return -settings.headBob * pace * Math.cos(2 * eye.stride) + dip
     },
-  };
+  }
+  return eye
 }

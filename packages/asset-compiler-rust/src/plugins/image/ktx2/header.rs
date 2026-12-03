@@ -12,7 +12,7 @@ use super::{
     DATA_TRUNCATED, HEADER_INVALID, HEADER_TRUNCATED, LAYOUT_UNSUPPORTED, MAGIC,
     SUPERCOMPRESSION_UNSUPPORTED,
 };
-use crate::plugins::image::{word, Transfer, MAX_LEVELS};
+use crate::plugins::image::{check_head, word, Transfer, MAX_LEVELS};
 
 /// End of the fixed header: identifier, fourteen fields and the index of the three sections.
 const HEADER_END: usize = 80;
@@ -46,19 +46,26 @@ pub(super) struct Surface {
     pub(super) plain: usize,
 }
 
+/// The section the header words at `offset_at` and `length_at` name, its offset then its length,
+/// bounded by the file length: `None` when it falls outside, never a read beside it.
+pub(super) fn section(bytes: &[u8], offset_at: usize, length_at: usize) -> Option<&[u8]> {
+    let word = |at: usize| usize::try_from(crate::support::le::u32_at(bytes, at)?).ok();
+    let (at, length) = (word(offset_at)?, word(length_at)?);
+    bytes.get(at..at.checked_add(length)?)
+}
+
 /// The sixty-four-bit word at this offset: the level index only counts in 64 bits.
 fn long(bytes: &[u8], at: usize) -> std::result::Result<usize, &'static str> {
-    let long = u64::from_le_bytes(bytes[at..at + 8].try_into().map_err(|_| DATA_TRUNCATED)?);
+    let long = crate::support::le::u64_at(bytes, at).ok_or(DATA_TRUNCATED)?;
     usize::try_from(long).map_err(|_| DATA_TRUNCATED)
 }
 
 pub(super) fn parse(bytes: &[u8]) -> std::result::Result<Surface, &'static str> {
-    if bytes.len() < HEADER_END {
-        return Err(HEADER_TRUNCATED);
-    }
-    if !bytes.starts_with(MAGIC) {
-        return Err(HEADER_INVALID);
-    }
+    check_head(
+        bytes,
+        (MAGIC, HEADER_END),
+        (HEADER_TRUNCATED, HEADER_INVALID),
+    )?;
     let format = word(bytes, 12);
     let (width, height, depth) = (word(bytes, 20), word(bytes, 24), word(bytes, 28));
     let (layers, faces, levels) = (word(bytes, 32), word(bytes, 36), word(bytes, 40));

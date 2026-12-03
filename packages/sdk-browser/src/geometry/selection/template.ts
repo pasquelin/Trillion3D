@@ -1,0 +1,118 @@
+import { BOX_VALUES, boxEmpty, boxUnion } from '../../../../math/src/geometry/box.ts'
+import { DAG_ERROR_MODEL } from '../../../../sdk-core/src/contracts/base.ts'
+import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
+import {
+  primitiveUsesClusterErrors,
+  type Primitive,
+} from '../../../../sdk-core/src/contracts/geometry.ts'
+import { clusterErrorFields, cullingNodes, streamPlacement } from './helpers.ts'
+import { structureIndex } from './structure.ts'
+import { cullingLinks, type CullingLinks } from '../cut/links.ts'
+
+/**
+ * What a source object carries once, however many times it is placed in the scene: error bands,
+ * streaming bundles, cluster identities, the culling hierarchy and its links, group links, local
+ * box. None of that depends on a placement's world matrix — two instances of the same object used
+ * to hold two copies of it. Placements keep what belongs to them: a matrix, a draw rank, a mesh.
+ *
+ * The checks are the previous ones, once per primitive instead of once per placement: missing
+ * page, index coverage, then the cache's error band.
+ *
+ * COVERAGE IS CHECKED AGAINST THE CACHE'S OWN RECORD. A page is checked against what the
+ * manifest declares of it: the index count of the page entry, not the triangles of the source
+ * geometry the host loaded. The page/source identity itself is a property of the cook, proved
+ * where it is produced (`packages/asset-compiler-rust`, its golden fixtures) and not re-derived at
+ * every load by a runtime that has no source file to derive it from.
+ */
+export type Template = {
+  pages: Array<{
+    array: Uint32Array | undefined
+    cut: ReturnType<typeof clusterErrorFields>
+    placed: { url: string; offset: number; pinned: boolean } | undefined
+    clusterId: string
+  }>
+  sourceOrder: number[]
+  complete: boolean
+  shape: Shape | undefined
+}
+type Shape = {
+  structure: ReturnType<typeof structureIndex>
+  culling: ReturnType<typeof cullingNodes>
+  links: CullingLinks | undefined
+  local: Float64Array
+}
+
+/** Local box of a primitive: that of the root of its hierarchy, or the union of its pages. */
+function localBox(primitive: Primitive, culling: ReturnType<typeof cullingNodes>) {
+  const local = new Float64Array(BOX_VALUES)
+  if (culling) {
+    local.set(culling.nodes.subarray(0, BOX_VALUES))
+    return local
+  }
+  boxEmpty(local, 0)
+  for (const page of primitive.pages)
+    boxUnion(local, 0, page.min[0], page.min[1], page.min[2], page.max[0], page.max[1], page.max[2])
+  return local
+}
+
+/** Templates of a scene's primitives: each computed at the first placement, re-read afterwards. */
+export function createPrimitiveTemplates(indices: Map<string, Uint32Array>, allowMissing: boolean) {
+  const held = new Map<Primitive, Template>()
+  return {
+    /** Pages of a primitive: index array, error band, bundle, identity. */
+    pagesOf(primitive: Primitive): Template {
+      const kept = held.get(primitive)
+      if (kept) return kept
+      const placement = streamPlacement(primitive.streams, primitive.pages)
+      const pages = primitive.pages.map((page, index) => {
+        const array = indices.get(page.url)
+        if (!array && !allowMissing && indices.size) throw new Error('Missing page')
+        // The page carries the indices its manifest entry declares, or the cache is not the one
+        // this manifest describes: a short page would draw a hole and a long one another page's
+        // triangles, both silently.
+        if (array && array.length !== page.count) throw new Error('Incomplete cluster coverage')
+        return {
+          array,
+          cut: clusterErrorFields(page),
+          placed: placement?.[index],
+          clusterId: `${primitive.mesh}/${primitive.primitive}/${page.id}`,
+        }
+      })
+      const template: Template = {
+        pages,
+        // The source rank of a cluster depends only on the primitive; only a transparent mesh
+        // reads it, and it reads it identically under each of its instances.
+        sourceOrder: primitive.pages.map((page, index) => page.start ?? index),
+        complete: primitive.pages.every(
+          (page) => indices.has(page.url) || (page.role ?? 'exact') === 'coarse',
+        ),
+        shape: undefined,
+      }
+      held.set(primitive, template)
+      return template
+    },
+    /** Culling hierarchy, its links, group links and local box: the DAG's shape, shared by every
+     *  instance of the object. */
+    shapeOf(primitive: Primitive, template: Template): Shape {
+      if (template.shape) return template.shape
+      if (!primitiveUsesClusterErrors(primitive))
+        throw new EngineError(
+          'STALE_CACHE',
+          `Primitive ${primitive.mesh}/${primitive.primitive}: clusters without a DAG error band; recompile with ${DAG_ERROR_MODEL}`,
+          { mesh: primitive.mesh, primitive: primitive.primitive, expected: DAG_ERROR_MODEL },
+        )
+      const culling = cullingNodes(primitive.culling, template.pages.length)
+      const shape: Shape = {
+        structure: structureIndex(primitive.structure, primitive.pages.length),
+        culling,
+        links: culling ? cullingLinks(culling, template.pages.length) : undefined,
+        local: localBox(primitive, culling),
+      }
+      template.shape = shape
+      return shape
+    },
+    /** `primitive` left the manifest (`../../scene/primitiveLookup.ts`, `leaveManifest`): its
+     *  template is let go, made again for a source that draws it later. */
+    forget: (primitive: Primitive) => void held.delete(primitive),
+  }
+}

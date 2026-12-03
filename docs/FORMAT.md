@@ -1,217 +1,64 @@
-# Cache formats 5 and 6 — produced and read by the SDK
+# Cache formats — where the code defines them
 
-This is the on-disk contract implemented today: what the compiler writes and the SDK reads.
+A compilation writes a cache folder; the SDK reads it. The code is the contract: each section names
+a file, its version constants, the Rust that writes it and the TypeScript that reads it. A reader
+refuses an unknown version before reading any field.
+
+Paths: `rust/` is `packages/asset-compiler-rust/src/`, `codec/` `packages/page-codec-wasm/src/`,
+`core/` `packages/sdk-core/src/`, `browser/` `packages/sdk-browser/src/`.
+
+Each section lives in its own file under [`format/`](format); read only the one you need.
+
+## The version rule
+[format/the-version-rule.md](format/the-version-rule.md)
 
 ## Layout
-
-| Pointer                        | Payload                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `native/<scope>/manifest.json` | `native/<scope>/<key>/clusters.json`, `clusters.bin`, `source.gltf`, `source.bin`, SHA-addressed objects under `native/objects/`: `<digest>.bin`, one file per index page, geometry page or streaming bundle — and baked texture levels under `native/textures/v<N>/<digest>/<kind>-<level>.<format>`, one lossless PNG per mip level above the sidecar's tail, plus the same level in the cooked block family where the quality gate kept it |
-
-`<scope>` is `slice` or `full`. A pointer or payload with another scope is rejected (`SCOPE_MISMATCH`).
-
-Every served object carries the `.bin` extension and every object name is the SHA-256 of its content. A static file server needs no extension mapping, no MIME configuration and no rule of its own: `application/octet-stream` for `.bin` is what servers already do. The manifest names each object in full, so the extension carries no meaning the reader depends on.
+[format/layout.md](format/layout.md)
 
 ## Pointer
-
-```json
-{
-  "status": "ready",
-  "formatVersion": 5,
-  "compiler": "native-rust",
-  "key": "<cache-key>",
-  "scope": "slice",
-  "url": "<key>/clusters.json"
-}
-```
-
-`status` must be `ready`. `url` is resolved relative to the pointer. A cache containing `clustered-blend` uses `formatVersion: 6` in both this pointer and its metadata. Other caches are format 5. Formats below these are refused whole, by their number: format 5 is the one that carries the [prepared-scene tables](#prepared-scene-tables), which a reader builds its scene from, and an earlier folder has no answer to give it; the tables carry a version of their own, refused by name when it is not the one the reader builds from.
+[format/pointer.md](format/pointer.md)
 
 ## `clusters.json`
-
-Required fields consumed by the browser adapter:
-
-- `schema` / `formatVersion` — must agree: `6` when the cache contains `clustered-blend`, otherwise `5`
-- `status` — `ready`
-- `scope` — `slice` or `full`
-- `selectedTriangles`, `selectedNodes`
-- `primitives[]` — `{ mesh, primitive, pass, clusterStrategy, pages, culling, structure, streams, dag, topology }`
-  - `pass` is `exact-clusters` for opaque/MASK geometry, `clustered-blend` for static BLEND geometry, or `shared-blend` for unsplit source geometry (`KHR_materials_transmission` with `transmissionFactor > 0`, skins / `JOINTS_0` / `WEIGHTS_0`, and morph targets).
-  - `clusterStrategy` is `dag-groups` on every primitive the DAG covers, and `null` on a `shared-blend` primitive, which carries no pages.
-  - `errorModel` is `dag-group-qem-v1`, the one model this runtime reads. Every cluster carries its own screen-error band, so nothing walks a tree. A cache whose clusters carry no band — the page tree earlier compilers emitted — is rejected by `assertCacheIdentity` with `STALE_CACHE`, naming the primitive that lacks one, so a host recompiles instead of half-reading a cache.
-  - `simplification` is `true` when the compiler ran with `qem-endpoints`.
-- `binary` — `{ version, url, sha256, bytes, pageUrl, geometryUrl, bundleUrl, texturePreviews, texturePreviewBytes, texturePreviewBc7Bytes, texturePreviewAstcBytes }`, the descriptor of the [binary sidecar](#clustersbin). Absent from caches compiled before the sidecar, which carry every array inline; the reader accepts both.
-
-Written for the compiler alone, ignored by the browser: `files` — `{ "<name>": { sha256, bytes } }`, one entry per other product of the key folder (`source.gltf`, `source.bin`, `proxy.bin`, `lights.json`, `scene-tables.json`, `scene.gltf`, `scene.bin`), which a later job of the same key checks before keeping the folder instead of rewriting it ([COMPILER.md](COMPILER.md#reusing-a-compiled-folder)).
-
-### `clusters.bin`
-
-Per-cluster numbers are the bulk of a manifest: tens of thousands of clusters with a dozen values each. When `binary` is present the compiler writes them as typed-array columns instead, and `clusters.json` keeps only what a human or a tool reads — primitives, materials, passes, reports, and the counts needed to find each primitive's slice of the columns. Emerald Square falls from 48.4 MB of JSON to 387 KB plus a 17.0 MB sidecar, and the reader maps the columns instead of tokenizing them.
-
-The file is little-endian: `u32` magic `WGMB` (`0x424d4757`), `u32` version `7`, `u32` column count `26`, `u32` reserved, then one `(byteOffset, byteLength)` `u32` pair per column, then the payloads, each starting on an 8-byte boundary. Lengths and spheres stay `f64` — they decide a cut, so truncating them would change the image. A digest is stored as its 64 ASCII hexadecimal characters, and an object URL is rebuilt from the `pageUrl` / `geometryUrl` / `bundleUrl` templates by substituting `{sha}` — and a texture level from `textures.url` by substituting `{sha}`, `{kind}`, `{level}` and `{format}` —, which is why no URL is stored at all.
-
-Indices inside a column stay local to the primitive: a group names the pages of its primitive, a page names the bundle of its primitive. Each primitive declares only its own counts in `primitives[].binary` — `pages`, and the `culling`, `structure` and `streams` counts — and the reader derives its base offsets by prefix sum, so the small JSON carries no offset to maintain. A reader refuses a missing magic, an unknown version, a different column count, a column out of bounds, a column whose length contradicts the declared counts, or a file whose size does not match `bytes`; it refuses the version before fetching the columns.
-
-### Cluster DAG
-
-Level 0 partitions the source triangles into clusters of at most 128 triangles, each covering its triangles exactly once and in a spatial order. Every level after that groups 8 to 32 neighbouring clusters, simplifies the merged group with the vertices it shares with another group locked, and re-splits the result into clusters of the same size. A runtime picks a cut: draw cluster `c` when `parentError > threshold >= lodError`, which covers the surface exactly once because coarsening is a group-wide swap.
-
-`pages[]` entries carry, in addition to `{ id, url, sha256, bytes, count, min, max }`:
-
-- `role` — `exact` at level 0, `coarse` above it
-- `level` — DAG level, 0 for the source triangles
-- `lodError` / `sphere` — object-space error of the group that produced this cluster, and the `[x, y, z, radius]` sphere it is projected through
-- `parentError` / `parentSphere` — the same pair for the group that replaces this cluster; both `null` on a root, which is never replaced
-- `group` — index in `structure.groups` of the group that replaces this cluster, `null` on a root
-- `source` — index of the group that produced it, `null` at level 0
-- `start` — offset of the earliest source index this cluster descends from, which restores a transparent draw order
-- `stream` / `streamOffset` — streaming bundle holding this cluster and its byte offset inside it
-- `geometry` — the optional independently decodable geometry page described under [Pages](#pages)
-
-`structure` — `{ version, roots, groups[] }`. `roots` lists the clusters nothing replaces. Each group is `{ level, error, sphere, children, outputs }`, where `children` and `outputs` cover the same surface and are never both drawn.
-
-`culling` — `{ stride, count, nodes }`, a flat BVH over the primitive's clusters. `stride` is 15 numbers per node and node 0 is the root: `min[3]`, `max[3]`, `sphere[4]`, `maxParentError` (`-1` when the subtree holds a cluster with no replacement), `firstChild`, `childCount`, `firstPage`, `pageCount`. A leaf has `childCount` 0. Pages follow the culling order, so every node owns a contiguous page range.
-
-`streams` — `{ version, pinned, bundleBytes, pages[] }`. A bundle is `{ url, sha256, bytes, count }` and groups clusters of one level that the culling order already placed next to each other, targeting 128 KiB. The first `pinned` bundles hold exactly the root clusters, so keeping them resident guarantees a complete, if coarse, cover. Pinned bundles are then concatenated across primitives into shared objects of at most 1 MiB, so a first frame waits on a handful of requests instead of one per primitive; each entry names the shared object and every cluster keeps its own `streamOffset` inside it, unchanged for the reader. A cluster stays individually addressable through its own `url` and through `streamOffset` inside its bundle.
-
-`dag` — a report, not a contract: `{ depth, clusterTriangles, groupMin, groupMax, levels[], groups[], warnings[], stalls[], rootTriangles, cause, seamVertices, lockedVertices, uvIslands }`, where `groups[]` tallies per level why a group reduced or did not (`reduced`, `tooSmall`, `seamLocked`, `borderLocked`, `unreducible`, `borderLost`, `unusableError`; the causes are defined in [COMPILER.md](COMPILER.md), _The corpus_) and how many reductions needed a retry (`welded`: indices welded by position and by every texture set the pages carry, `relocked`: extra locks to keep the border). `stalls[]` lists every stalled group as `{ level, cause, triangles, seamVertices, lockedVertices, uvIslands }`: the level it was built for, its cause (`too-small`, `seam-locked`, `border-locked`, `unreducible`, `border-lost`, `unusable-error`), its live triangles, its positions written under several texture coordinates, those it shares with another group of the level, and its connected texture islands. `rootTriangles` counts the level-0 triangles no coarser level replaces; `cause` is the cause of the stalled groups holding the most triangles (`null` without a stall); `seamVertices`, `lockedVertices` and `uvIslands` are summed over the stalled groups. Wall-clock times are not in the cache, which a rebuild reproduces byte for byte: the primitive's stage timings travel on its `primitive` progress event ([COMPILER.md](COMPILER.md), _Events_). `warnings[]` names a DAG that did not climb — `DAG_FLAT` (several clusters, no coarse level) or `DAG_ROOTS` (more than one root per eight pages on a primitive of eight clusters or more) — with `roots`, `pages`, the `groups` tally summed over every level, and `rootTriangles`, `cause`, `seamVertices`, `lockedVertices`, `uvIslands` as above; the compiler also carries it on the primitive's progress event, and the engine reports it as the `dag-warnings` diagnostic when the cache is opened, with the stall summary of every primitive holding a stalled group (`stalled[]`), warned about or not.
-
-Static BLEND geometry joins the DAG on the same terms as opaque geometry but keeps its transparent forward pass, original material flags, vertex attributes and source mesh sorting; `start` restores the source draw order that spatial clustering would otherwise scramble. Simplification changes indices only: it keeps existing vertices and locks every vertex shared with another group, so group borders stay watertight. A group that cannot be reduced keeps its children. The positional error does not bound texture-alpha or compositing error: `pixelError=0` is the exact-geometry comparison, and nonzero error settings require a visual check. Transmission remains unsplit because its refraction semantics are separate from alpha blending.
-
-The reader accepts cache formats 5 and 6 and rejects every other version. Format 6 is required for `clustered-blend`, so an older reader rejects it instead of treating transparent pages as opaque; every other cache is format 5 (`FORMAT_VERSION`, `CLUSTERED_BLEND_FORMAT_VERSION`). SDK, compiler and cache versions are independent; the compiler fingerprint additionally changes the cache key.
-
-The compiler validates selected accessors against their own `bufferView` length, including stride and sparse index/value ranges, before publishing a ready pointer. Sparse indices must be strictly increasing and within the accessor count. The Rust fingerprint includes its source modules, `Cargo.toml` and `Cargo.lock` at build time. Source JSON, declared sidecars, geometry bytes, compilation options and the error-model identity also participate in the cache key. Changes create a new key and leave source assets untouched. External image bytes referred to by URI are not embedded in the manifest or included in this geometry key — their SHA-256 is, and the baked levels under `native/textures/` are addressed by it; hosts own their resource identity.
+[format/clustersjson.md](format/clustersjson.md): Column files · Cluster DAG
 
 ## Pages
-
-Each page is a tightly packed little-endian `u32` index buffer covering at most 128 triangles (384 indices) of one DAG cluster. The runtime verifies SHA-256 and byte length before attaching a page. A streaming bundle is the concatenation of those index buffers for the clusters it holds, in the order their `streamOffset` values give.
-
-Static opaque, alpha-mask and clustered BLEND primitives can additionally carry `pages[].geometry`: an independently decodable quantized cluster page with URL, SHA-256, byte length, vertex/index counts, attribute flags and decoded-byte estimate (`uncompressedBytes`: the page once unpacked to float attributes and 32-bit indices, what a reader that expands the page holds; `bytes` is what a reader that decodes in place keeps resident). The manifest declares the page format once, at its top: `geometryPages: { formatVersion: 3, codec: "quantized" }`. This geometry-page version is independent of the outer cache version: the optional fields and `autonomousScene` are additive, while `clustered-blend` requires outer cache format 6. A reader of a cache whose `geometryPages` is missing or of another format refuses it whole, as it refuses a sidecar of another version than 7 — the sidecar names only this page — and every page header opens with the same version. The index pages remain available for existing backends.
-
-#### Quantized cluster page (`WGP3`)
-
-The page is the published cluster format — positions on an object grid, octahedral normals, integer texture coordinates, colours on a grid, bit-packed local indices, no tangent — rebuilt from the literature for the web: twenty-four little-endian `u32` header words, then bit streams that start on a word each, and nothing else. A field never spans more than two words, so a shader reads any vertex or corner of a resident page in place, in O(1), without unpacking it (`packages/sdk-browser/src/cluster/decodeWgsl.ts`); the JavaScript and WebAssembly decoders unpack the same bytes to floats for the autonomous backend.
-
-| Word  | Content                                                                                                         |
-| ----- | --------------------------------------------------------------------------------------------------------------- |
-| 0, 1  | magic `WGP3` (`0x33504757`), version `3`                                                                        |
-| 2, 3  | vertex count (1 to 65,535), index count (a positive multiple of 3)                                              |
-| 4     | attribute flags: `1` NORMAL, `2` TEXCOORD_0, `4` TEXCOORD_1, `8` COLOR_0                                        |
-| 5–8   | position record and minimum: one `f32` per axis                                                                 |
-| 9–11  | TEXCOORD_0 record and minimum                                                                                   |
-| 12–14 | TEXCOORD_1 record and minimum                                                                                   |
-| 15–19 | COLOR_0 record and minimum, four channels                                                                       |
-| 20    | `f32` quantization error: the largest distance between a source position and its decoded value, in object units |
-| 21–23 | reserved, zero                                                                                                  |
-
-A record word holds the width of each component in six-bit fields from bit 0 (each 0 to 24) and the grid exponent as a signed byte in the top byte; a component of zero width is constant and has no stream. Streams follow in this order — indices, position `x`, `y`, `z`, normal (if flagged), `u`, `v` of TEXCOORD_0 (if flagged), `u`, `v` of TEXCOORD_1 (if flagged), `r`, `g`, `b`, `a` (if flagged) —, each `ceil(count × bits / 32)` words, each field `i` at bit `i × bits`, least significant bit first. Index fields are `ceil(log2(vertexCount))` bits wide; a normal is 16 bits. Every offset follows from the counts and the widths, so the header stores none and a reader trusts none: the byte length must equal what the streams need, a header field outside the format (a width above 24, an exponent beyond ±64, a non-finite minimum, an unknown flag, a negative error, a reserved word set) refuses the page before any stream is read, and an index at or past the vertex count refuses it before any float is produced.
-
-Decoding is one multiply and one add per component, on 32-bit floats: `value = min + q × 2^exponent`, the product exact because the step is a power of two, the sum rounded once — so the three decoders (`geometryPage.ts` through `Math.fround`, the Rust codec, the WGSL routines) produce the same 32-bit float, which `tests/browser/probes/cluster-decoding-gpu.ts` proves on the graphics card bit for bit. A normal is two bytes, `x` low and `y` high, `(q × 2/255 − 1)` per byte, the lower hemisphere folded (`z < 0`) then normalized; the constant is `2/255` rounded to the nearest `f32` by each language. The sign of zero is not kept: `-0` lands on the cell of `0`.
-
-The compiler chooses the position grid per primitive, the finer of two rules: `exponent = floor(log2(widest extent)) − 16`, so a primitive spans about 2^16 steps, and `floor(log2(finest group error / 8))`, so a cluster's displacement projects below an eighth of the threshold wherever the cut selects it (the finest group error is the smallest non-zero `lodError` the DAG published). The error rule is bounded below by `floor(log2(widest extent)) − 22`, so the primitive never spans more than 2^23 steps and every page fits the 24-bit field on the primitive's own exponent: every page of a primitive shares that exponent, which is what makes a vertex shared by two clusters land on the same cell in both. Each cluster then spends only the bits its own box needs; a page that would still need more than 24 bits on its primitive grid — a texture coordinate range past 1024, a colour range past 65,536 — is refused whole (`PAGE_ATTRIBUTE_RANGE`), never re-gridded on its own. Texture coordinates sit on a fixed grid of `2^-14` — a quarter of a texel on a 4096-wide map — and colours, clamped to `[0, 1]`, on `2^-8`, with the same per-page minima and widths: a constant channel costs no bits. The cost is declared, never hidden: word 20 carries the page's worst position displacement, rounded up to the `f32` so that no position exceeds it — every decoder returns it, and the autonomous backend widens a page's box by exactly that —, and `primitives[].quantization` — `{ positionExponent, uvExponent, maxPositionError }`, the step being `2^positionExponent` — carries the primitive's for reporting, `null` on a primitive without pages, which was quantized on no grid. The cut adds it to a cluster's error: a cluster **a group produced** is certified at `lodError + maxPositionError`, a group at `error + maxPositionError`, and every cluster box and culling-node box grows by the same length, so the pixel threshold bounds the quantized surface an engine actually draws rather than the source one it was measured on (spec C4; the colour and texture-coordinate terms of that line remain open). **A cluster no group produced keeps its band**: it is the floor of the ladder, the cache holds nothing finer, and raising it would leave the cut with nothing to draw at zero pixels — its boxes grow all the same, since they bound the surface drawn. Both sides of a replacement therefore swap at the same threshold and the cut stays a partition. A normal is within 1° of its source, a colour within half a level of 256.
-
-Two source vertices that land on the same cells decode alike, so the page keeps one and remaps its corners: a source that repeats a vertex per corner — Whisperwind's FBX import carries 2.6 vertices per triangle — comes down to its distinct vertices without changing a triangle. Tangents are never written: every lighting pass rebuilds one cotangent frame from a triangle's normal, two edges and the texture deltas along them (`cotangentFrame`, in WGSL beside the decode routines and in GLSL for the WebGL2 renderer; a raster passes the triangle's edges, a fragment stage its screen derivatives), as the reference does. A texture coordinate set that no texture of the primitive's material names in `texCoord` is not written either — residency follows what the frame reads —, while the DAG still welds along it, so clusters do not depend on what a material samples.
-
-When every selected primitive has autonomous pages, the compiler also publishes `scene.gltf` and `scene.bin`. This light glTF retains node transforms, material declarations and images but replaces geometry accessors with a dummy triangle; the browser's `autonomousGeometry: true` backend builds real meshes only from verified geometry pages. It does not request the complete `source.bin` geometry. The runtime reads its images from where the [prepared-scene tables](#prepared-scene-tables) locate them, as for `source.gltf`: this backend samples `texture.image` and reads no baked level. Skipping an image — replacing it by a one-pixel placeholder at preparation time and reading its levels from the cache on demand — belongs to a session whose every mounted backend reads those levels, the WebGPU page raster, and the engine resolves `textureSource` against what it chose to draw with (`resolveTextureSource`), so no machine loses its textures. Transparent autonomous pages are not implemented. The initial complete root cover is loaded before the explorer becomes ready. `maxResidentPages` counts displayed page instances, while the streamer deduplicates URL transfers; neither limit measures physical VRAM or total application memory.
+[format/pages.md](format/pages.md): On disk · Resident · Voxels
 
 ## Textures
-
-The compiler bakes the **whole mip chain** of every texture an atlas reads — base colour and emissive for the colour atlas, metal-roughness, normal and occlusion for the data atlas — and the engine reads those levels wherever the cache carries them, whatever the host asked of its loader: it regenerates a chain only for a texture the cache has none for. The chain is split in two:
-
-- The **tail**, from the first level no side of which exceeds `PREVIEW_BASE` (64 px) down to 1×1, lives in the sidecar (`clusters.bin`) and is on the card before the first frame: raw RGBA8 in `texturePreviewPixels`, and, for each block family the quality gate kept the chain in, the same levels block-compressed in `texturePreviewBc7` (the BC family) or `texturePreviewAstc` (ASTC 4×4), one byte per texel, no offset written — each kept entry's range follows the previous one's at the length its dimensions imply. One entry per `(texture, atlas)` pair, fourteen `u32` in `texturePreviewU32`: `texture`, `image`, `width`, `height`, source kind and buffer view, first level, level count, pixel offset and byte length, `atlas` (0 colour, 1 data), `bakedLevels`, then the **layout word** of each family — `0` lossless (no blocks in that family), `1` RGBA blocks, `2` two-channel blocks. Entries are strictly increasing by `(texture, atlas)`, and a reader recomputes every level's geometry from `width`/`height` instead of trusting the entry; a block column that ends before or after the last kept entry, a layout word no layout owns, or blocks under a lossless word, refuse the sidecar whole.
-- The **head**, levels `0` to `bakedLevels - 1`, is one file per level and per kept format at the template `clusters.json` publishes in `textures.url` (`../../textures/v<N>/{sha}/{kind}-{level}.{format}`, relative to `clusters.json`): `{sha}` is the SHA-256 of the source image bytes, `{kind}` is `srgb` or `linear`, `{level}` the mip rank, `{format}` `png` (lossless, always there), `bc7` / `bc5` (the BC family, RGBA and two-channel layouts) or `astc` / `astc-la` (ASTC 4×4, the same two layouts) — a level's blocks row-major, a side that is not a multiple of four padded by its edge. Levels are content-addressed, shared by every scene that shares the image, never rewritten once present, and pruned like objects when no surviving manifest names their digest. `v<N>` is `TEXTURE_PREVIEW_VERSION`: a change of the reduction rule, of a codec or of the gate's bar changes the path, so stale levels are never served.
-
-**Block layouts and the quality gate.** A cook writes one block family (`--textures-format=bc7|astc|both|none`, `bc7` by default: a cook runs on a desktop). A texture's layout follows its role: **RGBA** — BC7 mode 6 (one subset, 7-bit RGBA endpoints with a shared low bit, 4-bit weights) or ASTC single-partition colour endpoint mode 12 at the 192-level range with 3-bit weights — for base colour, emissive, metal-roughness and occlusion maps; **two channels** — BC5 (two BC4 channels, eight rungs each) or ASTC luminance-alpha (colour endpoint mode 4, dual plane, quint weights) — for a texture only `normalTexture` reads, X in the first channel, Y in the second (BC5) or in alpha (ASTC), Z rebuilt by the shader as `sqrt(1 − x² − y²)`. Every chain is then read back through an independent decoder (`texture2ddecoder`) and compared with its RGBA8 levels on the channels the materials read — an opaque base colour's alpha is not read, a normal map's three are, Z rebuilt against Z stored — and it is **kept only if** its PSNR over the whole chain reaches **48 dB**, no texel moves by more than **3 levels** of 255 on a read channel — the definition of "no visible loss" for a block texture: on a still capture at 1280×720, DPR 1, every channel of every pixel within 3 of 255, below what an 8-bit display discriminates, and 0 px of A/A; the bound is carried to the texel, since filtering only averages texels, and measured on the captures of the batch —, and no texel of a masked texture changes side of its alpha cutoff. A chain under the bar stays lossless in that family: no block file, no block tail, the layout word says so, and the engine samples it from an RGBA8 pool. The compile report (`clusters.json`, `texturePreviews`) publishes the bar (`qualityGate`), the counts per family and layout (`encoded`), the kept chains' PSNR quantiles, and every chain left lossless with its PSNR, largest gap and flips (`lossless`). The codecs are the compiler's own, pure Rust, one layout each and no mode search; their blocks are proved on the same independent decoder.
-
-Every level, tail and head, follows the rule the card applied when it regenerated the chain itself (`packages/sdk-browser/src/texture/mips.ts`): level `k` from the **quantized** level `k - 1`, colours averaged in the atlas's own encoding (sRGB decoded and re-encoded for the colour atlas, linear for the data atlas), alpha the **median** of the four texels, an odd side repeating its last texel. Neither premultiplication nor the file's declared transfer enters it: the pyramid follows the display, not the file. Baking instead of regenerating therefore keeps the image within rounding — measured on Emerald at 2496×1404: 0 pixels beyond ±2 per channel on the general view, and on the lawn view 1 720 isolated pixels (0,05 %) where the median alpha of a coarse texel lands on the other side of the 0,5 cutoff, plus their shadows when the sun is on. Remeasured when the engine stopped regenerating what the cache carries (#289), at 1280×720, DPR 1, threshold 0, TAA off, lossless pools on both sides: the four Emerald views differ by at most 2 of 255 on a channel — one channel of one frame at 3 — with a mean absolute channel error of 0,009 to 0,049 of 255, Whisperwind by 5 pixels at 1 of 255, against an A/A witness of 0 px on every view. The same rule written twice, once on the card and once on the processor, is a rounding apart and no more.
-
-An image whose decode fails has no entry: its textures load from the source as before. A texture whose chain is not whole (`bakedLevels < firstLevel`) also keeps the source path, in the engine's lossless lane, whatever the family the device samples.
+[format/textures.md](format/textures.md)
 
 ## Prepared scene tables
+[format/prepared-scene-tables.md](format/prepared-scene-tables.md): World grid · World HLOD
 
-`scene-tables.json`, beside `clusters.json`, says what the prepared scene is made of, and it is the
-only thing the runtime builds that scene from: no glTF is parsed in the browser. Its own version
-governs it — `version` 2, `nodeTableVersion` 2, `materialTableVersion` 4, `geometryTableVersion` 1 —
-and an unknown one is refused rather than half-read (`assertSceneTables`, `UNSUPPORTED_SCENE_TABLES`).
-Every value is read from the `source.gltf` the same compilation publishes (and, for its layout, from
-`scene.gltf` when one is written): the slice's nodes, the cutout answers already applied, the mesh
-ranks already remapped.
+## `animation-banks.bin`
+[format/animation-banksbin.md](format/animation-banksbin.md)
 
-- `scene` — `{ name, nodes }`: the scene the document opens (`scene`, else the first) and its roots.
-- `nodes[]` — every node at its glTF rank: `{ name, children, mesh, light, camera, weights,
-  matrix, translation, rotation, scale }` (`weights` overrides its mesh's morph weights). The pose is the LOCAL one exactly as declared, each part `null` when silent:
-  the runtime composes world matrices from it the way it always has, so they are the same bits.
-  Several nodes naming one mesh is what instancing is here.
-- `lights[]` — the `KHR_lights_punctual` lights the nodes hang: `{ name, type, color, intensity,
-  range, innerConeAngle, outerConeAngle }`, each silent field `null` (the specification's default
-  applies). `lights.json` stays the radiometric product the engine lights with.
-- `cameras[]` — the cameras the nodes carry: `{ name, type, yfov, aspectRatio, xmag, ymag, znear,
-  zfar }`, each silent field `null`.
-- `materials[]` — the surface fields the engine reads: `lit`, `baseColor`, `metalness`,
-  `roughness`, `doubleSided`, `backSide`, `alphaTest`, the six map slots (`map`, `metalnessMap`,
-  `roughnessMap`, `normalMap`, `aoMap`, `emissiveMap`), `normalScale`, `normalScaleY`,
-  `aoIntensity`, `emissive` (the factor times `KHR_materials_emissive_strength`), `transmission`,
-  `ior`, `thickness`, `attenuationDistance`, `attenuationColor`; and what the host surface is built
-  as: `kind` (`unlit`, `standard`, or `physical` when a physical extension is declared),
-  `alphaMode` (`OPAQUE`, `MASK`, `BLEND`), `opacity` (the fourth number of the colour factor), and
-  `extensions` — what clear coat, sheen, iridescence, anisotropy, dispersion, specular, bump and
-  the transmission and thickness maps add, under the host's parameter names with its defaults.
-  One glTF material is one entry **per tangent variant**: a host that rebuilds the tangent frame
-  from screen derivatives flips `normalScaleY`, so a primitive names a rank in this table, not the
-  glTF material rank, and `derivativeTangents` says which variant the entry was written for. A
-  primitive that declares no material wears an entry holding the glTF default one.
-- `textures[]` — at the glTF texture rank: `{ name, sampler, image, wrapS, wrapT, magFilter,
-  minFilter }`, `image` the source an `EXT_texture_webp` then `EXT_texture_avif` names before the
-  core `source`, as the loader reads it; in the engine's words (`clamp`/`repeat`/`mirror`, `linear-mip-linear`…), with the
-  specification's defaults where the sampler is silent; `sampler` is the glTF sampler rank, which
-  together with the image's source decides which textures are one. A map slot is
-  `{ texture, texCoord, slotTexCoord, transform }`: `texCoord` the set sampled — the
-  `KHR_texture_transform`'s when it names one —, `slotTexCoord` the set the slot names itself,
-  which decides whether the host reads the glTF texture or a copy of it and so which rank the slot
-  keeps, and the transform the `KHR_texture_transform` it declares — `{ offset, rotation, scale }`,
-  each `null` when silent — or `null`; the host composes the matrix.
-- `documents` — the geometry layout of each published document, keyed by its file name
-  (`source.gltf`, and `scene.gltf` when written): `{ buffer, views, accessors, meshes, images }`.
-  `buffer` names the one binary the document is published with; a view is `{ offset, length,
-  stride }` into it; an accessor `{ view, offset, componentType, normalized, count, type, min, max,
-  sparse }`, `sparse` being `{ count, indices: { view, offset, componentType }, values: { view,
-  offset } }` or `null`; a mesh `{ name, weights, primitives }`, each primitive `{ attributes,
-  targets, indices, material }` — accessor ranks by glTF semantic, its morph targets (each a set of
-  accessor ranks, `null` for none), and the rank of the surface it wears in `materials[]`, for that
-  document's own tangent variant; an image
-  `{ name, uri, view, mimeType }`, an address relative to the document or a view of its binary.
+## `sparseVolumes.bin`
+[format/sparsevolumesbin.md](format/sparsevolumesbin.md)
 
-The runtime builds its host scene from these alone (`packages/sdk-browser/src/host/prepared/`):
-attributes viewed on the binary, the local box the positions declare, textures folded on image
-source and sampler, surfaces and their vertex-colour and flat-shading variants, nodes, meshes and
-cameras and lights assembled and named as the host loader assembled and named them — proven equal to the
-loader's graph, field by field and byte by byte, on every cache `site/assets` publishes
-(`packages/sdk-browser/src/host/prepared/build.test.ts`). A layout that names a document the tables
-do not carry, or a view outside its binary, is `PREPARED_SCENE_MISMATCH`.
+## `baked-light-volume.bin`
+[format/volumetric-lightmapbin.md](format/baked-light-volumebin.md)
+
+## `distanceFields.bin`
+[format/distancefieldsbin.md](format/distancefieldsbin.md)
+
+## `meshImprints.bin`
+[format/meshcardsbin.md](format/meshcardsbin.md)
+
+## `rayTracing.bin`
+[format/raytracingbin.md](format/raytracingbin.md)
+
+## `lights.json`
+[format/lightsjson.md](format/lightsjson.md)
 
 ## `physics.json` — cooked colliders
-
-Written beside `clusters.json` by the compiler's `physics-cook` stage ([COMPILER.md](COMPILER.md)),
-with a `formatVersion` of its own (1): a reader refuses any other (`PHYSICS_FORMAT`). The shapes it
-names are Jolt's binary state (`Shape::SaveWithChildren`), readable only by the Jolt that wrote them:
-the file names that commit in `jolt`, and the engine refuses a file cooked by another. `stage` names
-the stage and its version.
-
-| Field       | Content                                                                                                                                                                                                                              |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `colliders` | One per compiled primitive with a DAG: `primitive`, `material` (glTF index), `kind` (`mesh` or `heightField`), `tolerance` (the DAG error the level was cut at), `hausdorff` (measured to level 0), `triangles`, `tiles`             |
-| `tiles`     | One Jolt shape each, a SHA-addressed object like a page: `url`, `sha256`, `bytes`, `triangles`, `bounds` (min and max in the primitive's frame). A `MeshShape` carries its triangles' material index (0: the collider's)             |
-| `instances` | Static placements: `node`, `collider`, `position`, `rotation` (x, y, z, w), `scale`. A node whose matrix shears cannot be a body pose: it is counted in `report.unplaced`                                                            |
-| `bodies`    | What the source declares (`KHR_physics_rigid_bodies`): `node`, `type`, `shape` (an implicit shape, or a `cooked` compound of hulls with `mass`, `centerOfMass`, `inertia`), `mass`, `gravityFactor`, `friction`, `restitution`, pose |
-| `report`    | Counts, the largest tolerance and the largest measured distance                                                                                                                                                                      |
-
-The manifest's `physics` field names the file, its format, the Jolt commit, the report and every
-object the file cites (`objects[].sha256`), so a prune keeps them.
+[format/physicsjson-cooked-colliders.md](format/physicsjson-cooked-colliders.md): `bodies` — declared rigid bodies · `softBodies` — cooked soft bodies
 
 ## Source glTF
-
-The compiler writes a compacted `source.gltf` + `source.bin` for the selected nodes. Relative image URIs are rewritten against the host `resourceBaseUrl`. `images` may be omitted. Images that use `bufferView` (no `uri`) keep their view; the view is copied into `source.bin`. Sparse accessors (`accessor.sparse`) are decoded and their bufferViews are compacted and remapped. Skinned meshes (`skin`, `JOINTS_0`, `WEIGHTS_0`), morph targets (`targets`), and animations are preserved in `source.gltf` and routed to the `shared-blend` reference pass.
+[format/source-gltf.md](format/source-gltf.md)
 
 ## Source files
+[format/source-files.md](format/source-files.md)
 
-Input is a directory with `manifest.json`, a directory with exactly one `.gltf`/`.glb`, or a `.gltf`/`.glb` file. When `manifest.json` is present, `manifest.runtime.file` names the glTF JSON or GLB. For `.gltf`, the first buffer URI names the sidecar binary. Both names must be a single relative path segment (no `/`, `\\`, or `..`). The compiler verifies SHA-256 of the glTF against `runtime.sha256` and of the sidecar against the matching `runtime.sidecars[]` entry. A GLB carries its BIN chunk; sidecar hashes are not required. Without a manifest, hashes are computed from the files. Multiple glTF buffers are concatenated into one `source.bin` (4-byte padded) and `bufferView.buffer` is remapped to 0. Unknown layouts, data URIs as buffer URIs, and path escape are rejected. Unindexed triangle lists (`POSITION` count a multiple of three, no `indices`) are indexed during clustering. In `slice` scope, if no mesh instance fits the triangle budget, the smallest overflowing instance is kept.
+## Deformation in geometry page format 9
+[format/deformation-in-geometry-page-format-9.md](format/deformation-in-geometry-page-format-9.md)

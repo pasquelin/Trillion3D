@@ -1,31 +1,39 @@
-import { decomposeMatrix4, invertMatrix4 } from '../../../sdk-core/src/index.ts';
-import { copyElements, type HostNodeMatrix, type MatrixElements } from '../math/matrixElements.ts';
+import { decomposeMatrix4 } from '../../../math/src/matrix/matrix4Trs.ts'
+import { copyMatrix4 } from '../../../math/src/matrix/matrix4.ts'
+import { length3, transformDirectionRow } from '../../../math/src/vector/vector.ts'
+import {
+  autoOrthoPlanes,
+  correctOrthoPlanes,
+  drawnView,
+  type AutoOrthoSettings,
+  type AutoOrthoView,
+  type DepthRange,
+  type OrthoPlaneCorrection,
+} from '../../../math/src/projection/camera.ts'
+import { CUT_RULES, type CutOptions } from '../../../sdk-core/src/contracts/cutOptions.ts'
+import { readSetting } from '../../../sdk-core/src/contracts/settingRules.ts'
+import { CENTIMETRES_PER_METRE } from '../../../sdk-core/src/page/format.ts'
+import { cameraForward } from './forward.ts'
+import { frameRecord } from '../frame/frameRecord.ts'
 import {
   writeEngineCamera,
   type CameraOptics,
   type EngineCamera,
   type OrthographicBox,
-} from './engineCamera.ts';
-import type { ControlVector } from './controls/types.ts';
-import type { HostRotation } from '../host/scene/graphNodes.ts';
-
-export {
-  createEngineCamera,
-  defaultEngineCamera,
-  holdCameraWorld,
-  type EngineCamera,
-} from './engineCamera.ts';
+} from './engineCamera.ts'
+import type { Camera } from '../../../sdk-core/src/world/camera/camera.ts'
+import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
+import { NO_VIEW_SET } from '../../../sdk-core/src/world/camera/viewSet.ts'
 
 /**
  * THE CAMERA-POSE CONTRACT. Unique home of a camera's world pose in `sdk-browser`;
  * `tests/integration/engine-structure.test.ts` forbids any other module from resolving it or
  * reading a camera's local pose, and names the consumers allowed to read the resolved pose.
- * It is also where the host camera is named BY SHAPE, once: `tests/integration/engine-without-three.test.ts`
- * holds that nobody else turns one into an engine camera.
  *
  * THE FACT. The engine does not own the camera: the host hands it over every frame, and it
- * may be the child of a rig that belongs to no prepared scene. `updateWorlds` only walks
- * the scene, so no one but the host walks that rig, and the host is not required to. Reading
+ * may be the child of a rig that belongs to no prepared scene. The frame's world pass runs only
+ * on a scene revision, so nothing has to bring that rig up to date before the frame reads it, and
+ * the host is not required to. Reading
  * `position`, `quaternion` or `matrixWorld` without having resolved the ancestor chain then
  * describes a different camera from the one the frame is drawn from.
  *
@@ -36,7 +44,7 @@ export {
  *     calls it. The operation is idempotent and has no side effect outside the host graph: it only
  *     reads local matrices the engine does not write, so calling it again downstream changes
  *     no number. That is what lets the two uses coexist without contradicting each other.
- *  2. COPY. `readCameraWorld` resolves then copies, once per frame, the host camera's world
+ *  2. COPY. `readCameraWorld` resolves then copies, once per frame, the view camera's world
  *     matrix and declared optics into an `EngineCamera` the engine owns (`engineCamera.ts`) —
  *     allocated once, rewritten every frame. Derived matrices (projection, view,
  *     view-projection, frustum planes, world position) are set there, once for the whole frame.
@@ -47,151 +55,178 @@ export {
  *
  * WHAT THE CONTRACT GUARANTEES ABOUT FRAME REVISIONS. Nothing here reads or increments a
  * revision: neither `scene`, nor `resources`, nor `view`. The pose enters the decision to
- * hold or replay a frame by a single path, the view fingerprint (`../frame/viewRevision.ts`,
- * which the WebGL gate calls `viewChanged`), which compares the sixteen numbers of the view.
- * ORDER is therefore the guarantee: frame entry copies the pose BEFORE the adaptive threshold
- * (`resolvePixelError`) and BEFORE the view fingerprint, and the fingerprint is reread BEFORE
- * the hold decision. A rig the host moves without touching the camera thus moves the
+ * hold or replay a frame by a single path, the view fingerprint (`../frame/view/viewRevision.ts`,
+ * which the frame gate calls `viewChanged`), which compares the sixteen numbers of the view.
+ * ORDER is therefore the guarantee: frame entry copies the pose BEFORE the view fingerprint, and
+ * the fingerprint is reread BEFORE the hold decision. A rig the host moves without touching the camera thus moves the
  * fingerprint and replays the frame; without the prior resolve, the fingerprint would see
  * nothing move and the frame would be held wrongly. A resolve done downstream, for its part,
  * neither opens nor closes any gate: it reaches no revision.
  */
 
-/** Last eye position, kept from frame to frame to derive a velocity. */
-export type CameraMotion = { last?: Float64Array; lastMs?: number };
-
 /**
- * THE CAMERA THE HOST HANDS TO THE ENGINE, named by shape and by this file alone.
+ * THE CAMERA A VIEW IS DRAWN FROM: the core's camera, and what a session adds to it.
  *
- * What the engine READS of it: the world pose its own graph resolves, and the optics it
- * declares. What the engine WRITES on it: nothing a FRAME writes. The pose setters, `lookAt`
- * and the matrix a campaign restore puts back are the host's own gestures — framing, home,
- * controls, the view a measurement came from — which the explorer performs on the host's behalf
- * at the boundary; a frame never touches them.
- *
- * `updateWorldMatrix` is asked to make the world matrix current, ancestors included. Any host
- * object of this shape satisfies the contract, whatever library it comes from.
- *
- * WHY `lookAt` TAKES A `ControlVector` AND NOT THREE READ-ONLY NUMBERS. A host library aims a
- * camera through a vector of its own and tells it apart from a triple of numbers by a flag of
- * its own; handed a plain `{ x, y, z }` literal it reads the object as the first number and
- * composes a world matrix of `NaN`. Asking for the whole vector vocabulary — which no literal
- * satisfies and every host point of this package already offers (`hostGraphObjects.hostPoint`) —
- * puts that back under the compiler without naming any library.
+ * What the engine READS of it: the world pose its graph resolves, and the optics it declares.
+ * What the engine WRITES on it: nothing a FRAME writes. The pose setters, `lookAt` and the matrix a
+ * restore puts back are the page's own gestures — framing, home, controls, the view a measurement
+ * came from — which the explorer performs on the page's behalf at the boundary; a frame never
+ * touches them.
  */
-export type HostCamera = {
-  /** LOCAL pose, as the host stores it: what its controls write, never what a frame reads. */
-  readonly position: ControlVector;
-  /** How it is turned. */ readonly quaternion: HostRotation;
-  /** Optics the host declares; the engine composes its own projection from them. */
-  fov: number;
-  /** Width over height. */ aspect: number;
-  /** Nearest distance. */ near: number;
-  /** Farthest distance. */ far: number;
-  /** Magnification. */ zoom: number;
-  /** The box an orthographic camera sees; absent or null for a perspective one. */
-  orthographic?: OrthographicBox | null;
-  /** False when the host poses the camera by matrix: `matrix` IS the pose and nothing
-   *  recomposes it from the three local fields. */
-  matrixAutoUpdate: boolean;
-  /** LOCAL matrix, the other face of the pose: what a restore puts back beside the three fields. */
-  readonly matrix: HostNodeMatrix;
-  /** Its world matrix. */ readonly matrixWorld: MatrixElements;
-  /** Projection in the HOST's depth convention, finite far plane included. The engine composes
-   *  its own (`engineCamera.ts`) and reads this one only for a draw the host renderer owns. */
-  readonly projectionMatrix: MatrixElements;
-  /** Its inverse, which the host renderer keeps beside it and hands its own shaders. */
-  readonly projectionMatrixInverse?: MatrixElements;
-  /** Updates its world matrix. */
-  updateWorldMatrix(ancestors: boolean, descendants: boolean): void;
-  /** Updates its world matrix, children too. */ updateMatrixWorld(force?: boolean): void;
-  /** Rebuilds its projection. */ updateProjectionMatrix(): void;
-  /** Turns it toward a point. */ lookAt(target: ControlVector): void;
-  /** A view of its own the host keeps — the pose a measurement campaign comes back to. */
-  clone(): HostCamera;
-};
-/** The matrices a host draws a frame with, as the engine hands them over. */
-export type HostDrawCamera = {
-  /** The projection. */ projection: Float32Array;
-  /** The camera's world matrix. */ world: Float64Array;
-  /** The view matrix. */ view: Float64Array;
-  /** Where the eye is. */ eye: Float32Array;
-};
-export const createHostDrawCamera = (): HostDrawCamera => ({
-  projection: new Float32Array(16),
-  world: new Float64Array(16),
-  view: new Float64Array(16),
-  eye: new Float32Array(3),
-});
-
-/** What resolving a world pose asks of a host object, and nothing more: a camera, a rig, a node. */
-export type HostResolvable = { updateWorldMatrix(ancestors: boolean, descendants: boolean): void };
-
-export function resolveCameraWorld<T extends HostResolvable>(camera: T): T {
-  camera.updateWorldMatrix(true, false);
-  return camera;
+export type ViewCamera = Camera & {
+  /** Incremented when a discontinuous pose must discard temporal history. */
+  temporalRevision?: number
+  /** The box an orthographic view is drawn in; absent or null for a perspective one. A session's
+   *  camera is perspective and takes the box of the page's camera it copies (`copyWorldCamera`). */
+  orthographic?: OrthographicBox | null
+  /** The page's camera this one copies (`copyWorldCamera`), none for a posed one: the body it has is
+   *  the one the view origin's cast passes through (`modules/shadows/pagedShadow/viewOrigin.ts`). */
+  drawnFrom?: Object3D
 }
 
-/** Optics of the camera being read, rewritten in place: a frame allocates nothing here. */
-const optics: CameraOptics = { fov: 0, aspect: 1, near: 0, far: 0, zoom: 1 };
+/** Makes the world pose of `node` current, ancestors included: a camera, a rig, a node. */
+export function resolveCameraWorld<T extends Object3D>(node: T): T {
+  node.updateWorldMatrix(true, false)
+  return node
+}
+
+/** Optics of the camera being read, rewritten in place: a frame allocates nothing here. Its box is
+ *  the session camera's until its close puts it back (`frameRecord`). */
+const optics = frameRecord<CameraOptics>({
+  fov: 0,
+  aspect: 1,
+  near: 0,
+  far: 0,
+  zoom: 1,
+  orthographic: null,
+})
+const forward = new Float64Array(3),
+  box = new Float64Array(4),
+  /** The range an orthographic view works out, in centimetres (`autoOrthoPlanes`). */
+  centimetres: DepthRange = { near: 0, far: 0 },
+  automatic: AutoOrthoView = {
+    forwardUp: 0,
+    width: 0,
+    aspect: 1,
+    targetDistance: 0,
+    viewportWidth: 0,
+    viewportHeight: 0,
+  },
+  automaticSettings: AutoOrthoSettings = {
+    halfFloatDepth: true,
+    scaleUnits: true,
+    depthScale: -1,
+    shift: 0,
+  },
+  correction: OrthoPlaneCorrection = { nearPlane: 0, heightAsViewTarget: false }
 
 /**
- * Copies the host camera into the engine camera, ancestors resolved. The POSE comes from
+ * An orthographic view's planes, in the order of its settings (`cutViewOrtho…`): the camera's
+ * `viewTarget` turned into the world's axes as the framed point, kept only while the view works its
+ * planes out (`autoOrthoPlanes`, in centimetres, from the camera's box, angle, the point's distance
+ * and the picture's size); then the correction (`correctOrthoPlanes`) moving the origin onto the
+ * near plane. `into.world`, `into.viewTarget` and `optics` are rewritten; the camera's own
+ * declaration of its planes stands where the view works none out.
+ */
+function orthoPlanes(
+  into: EngineCamera,
+  camera: ViewCamera,
+  aspect: number,
+  context: CutOptions,
+  viewport: readonly [number, number] | undefined,
+) {
+  const halfWidth = drawnView(camera.orthographic!, aspect, camera.zoom, box)[2]
+  cameraForward(forward, into.world)
+  if (readSetting(CUT_RULES, context, 'cutViewOrthoAutoPlanes')) {
+    const { x, y, z } = camera.viewTarget
+    for (let axis = 0; axis < 3; axis++)
+      into.viewTarget[axis] = transformDirectionRow(into.world, axis, x, y, z)
+    automatic.forwardUp = forward[1]
+    automatic.width = 2 * halfWidth * CENTIMETRES_PER_METRE
+    automatic.aspect = aspect
+    automatic.targetDistance =
+      length3(into.viewTarget[0], into.viewTarget[1], into.viewTarget[2]) * CENTIMETRES_PER_METRE
+    automatic.viewportWidth = viewport?.[0] ?? 0
+    automatic.viewportHeight = viewport?.[1] ?? 0
+    automaticSettings.halfFloatDepth = readSetting(
+      CUT_RULES,
+      context,
+      'cutViewOrthoAutoPlanesHalfFloat',
+    )
+    automaticSettings.scaleUnits = readSetting(
+      CUT_RULES,
+      context,
+      'cutViewOrthoAutoPlanesScaleUnits',
+    )
+    automaticSettings.depthScale =
+      readSetting(CUT_RULES, context, 'cutViewOrthoAutoPlanesDepthScale') * CENTIMETRES_PER_METRE
+    automaticSettings.shift =
+      readSetting(CUT_RULES, context, 'cutViewOrthoAutoPlanesShift') * CENTIMETRES_PER_METRE
+    autoOrthoPlanes(centimetres, automatic, automaticSettings)
+    optics.near = centimetres.near / CENTIMETRES_PER_METRE
+    optics.far = centimetres.far / CENTIMETRES_PER_METRE
+  }
+  if (!readSetting(CUT_RULES, context, 'cutViewOrthoNearPlaneCorrection')) return
+  correction.nearPlane = readSetting(CUT_RULES, context, 'cutViewOrthoNearPlane')
+  correction.heightAsViewTarget = readSetting(
+    CUT_RULES,
+    context,
+    'cutViewOrthoCameraHeightAsViewTarget',
+  )
+  correctOrthoPlanes(into.world, forward, into.viewTarget, optics, halfWidth, correction)
+}
+
+/**
+ * Copies the view camera into the engine camera, ancestors resolved. The POSE comes from
  * the host, the PROJECTION does not: the engine composes it from the declared optics
  * (field, aspect, near plane, zoom) in its own depth convention — reversed, infinite far
  * plane — because the host matrix carries its library's and a finite far plane. `camera.far`
- * is still read as-is for what still depends on it (adaptive threshold, shadow range) and
- * for the frustum far plane, which keeps it; it no longer enters any depth. `writeEngineCamera`
- * then rebuilds the view by inverting the world matrix, the view-projection and the six
- * frustum planes, once for the whole frame.
+ * is still read as-is for what still depends on it (shadow range); it enters no depth and no
+ * frustum plane. An orthographic camera read with the `context` of its settings has its planes
+ * worked out and its origin moved onto its near plane (`orthoPlanes`) before the engine camera is
+ * written, so every pass sees the moved origin, the range and the framed point, the pose a trace
+ * publishes among them; read with none, it keeps the planes it declares. `viewport` is the
+ * picture's size in pixels, which the planes scale to. `writeEngineCamera` then rebuilds the view
+ * by inverting the world matrix, the view-projection and the six frustum planes, once for the
+ * whole frame.
  */
 export function readCameraWorld(
   into: EngineCamera,
-  camera: HostCamera,
+  camera: ViewCamera,
   /** Aspect ratio the view is drawn at, when it is not the one the camera declares: a capture
    *  renders the SAME camera aside, at the shape of the surface it writes into. */
   aspect = camera.aspect,
+  context?: CutOptions,
+  viewport?: readonly [number, number],
 ): EngineCamera {
-  resolveCameraWorld(camera);
-  copyElements(into.world, camera.matrixWorld.elements);
-  optics.fov = camera.fov;
-  optics.aspect = aspect;
-  optics.near = camera.near;
-  optics.far = camera.far;
-  optics.zoom = camera.zoom;
-  optics.orthographic = camera.orthographic;
-  return writeEngineCamera(into, optics);
-}
-
-/**
- * Flat camera matrices for a draw that retains the host renderer's finite-depth projection.
- * The view is the inverse of the world matrix, inverted into the buffer the engine owns
- * (`invertMatrix4`, `sdk-core`): the host's own inverse is its business, and nothing here
- * writes on the camera it was handed.
- */
-export function readHostDrawCamera(into: HostDrawCamera, camera: HostCamera) {
-  resolveCameraWorld(camera);
-  into.projection.set(camera.projectionMatrix.elements);
-  into.world.set(camera.matrixWorld.elements);
-  invertMatrix4(into.view, into.world);
-  into.eye.set(into.world.subarray(12, 15));
-  return into;
+  resolveCameraWorld(camera)
+  copyMatrix4(into.world, camera.matrixWorld.elements)
+  optics.fov = camera.fov
+  optics.aspect = aspect
+  optics.near = camera.near
+  optics.far = camera.far
+  optics.zoom = camera.zoom
+  optics.orthographic = camera.orthographic
+  into.viewSet = camera._viewSet ?? NO_VIEW_SET
+  into.viewTarget.fill(0)
+  if (context && camera.orthographic) orthoPlanes(into, camera, aspect, context, viewport)
+  return writeEngineCamera(into, optics)
 }
 
 const poseTranslation = new Float64Array(3),
   poseRotation = new Float64Array(4),
-  poseScale = new Float64Array(3);
+  poseScale = new Float64Array(3)
 
 /**
  * World pose that traces and diagnostics publish, read from the engine camera: the eye is
  * the translation of `world`, and the core decomposition yields the bits of `Matrix4.decompose`,
- * of which `getWorldQuaternion` is only the call. No host camera enters here: the published
+ * of which `getWorldQuaternion` is only the call. No view camera enters here: the published
  * pose is that of the drawn frame, ancestors included, because `readCameraWorld` resolved it first.
  */
 export function enginePose(cam: EngineCamera) {
-  decomposeMatrix4(cam.world, poseTranslation, poseRotation, poseScale);
+  decomposeMatrix4(cam.world, poseTranslation, poseRotation, poseScale)
   return {
     position: [cam.eye[0], cam.eye[1], cam.eye[2]],
     quaternion: [poseRotation[0], poseRotation[1], poseRotation[2], poseRotation[3]],
-  };
+  }
 }

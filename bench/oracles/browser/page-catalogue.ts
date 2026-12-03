@@ -1,0 +1,32 @@
+// Oracles, WebGPU engine-prepare side: the source-byte table and the texture diagnostic
+// counters (`packages/sdk-browser/src/frame/io/catalogue.ts`).
+import type { PageRec } from '../../../packages/sdk-browser/src/geometry/selection/types.ts'
+
+/** Source-byte table: one `flatMap` of a pair per page. */
+export function referenceIndexSourceBytes(allPages: PageRec[]) {
+  return new Map(
+    allPages.flatMap((page) =>
+      page.array
+        ? [
+            [
+              page.url,
+              new Uint8Array(page.array.buffer, page.array.byteOffset, page.array.byteLength),
+            ],
+          ]
+        : [],
+    ),
+  )
+}
+
+/** Diagnostic counters: a full `map` and two copies of the table. */
+export function referenceMaterialsAndTangentsCount(
+  allPages: readonly PageRec[],
+  geometryBlocks: ReadonlyMap<unknown, { hasTangent: boolean }>,
+) {
+  return {
+    materials: new Set(allPages.map((page) => page.material)).size,
+    geometryWithTangents: [...geometryBlocks.values()].filter((block) => block.hasTangent).length,
+    geometryWithoutTangents: [...geometryBlocks.values()].filter((block) => !block.hasTangent)
+      .length,
+  }
+}

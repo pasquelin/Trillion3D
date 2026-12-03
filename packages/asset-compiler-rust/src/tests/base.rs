@@ -3,39 +3,199 @@ pub(super) fn fixture() -> (PathBuf, Options) {
     fixture_named("mesh.gltf", "mesh.bin")
 }
 pub(super) fn fixture_named(gltf_name: &str, bin_name: &str) -> (PathBuf, Options) {
-    let root = scratch("fixture", gltf_name);
-    let source = root.join("source");
-    let cache = root.join("cache");
-    fs::create_dir_all(&source).expect("source");
-    let mut bin = Vec::new();
-    for value in [0f32, 0., 0., 1., 0., 0., 0., 1., 0.] {
-        bin.extend_from_slice(&value.to_le_bytes())
-    }
-    for value in [0u32, 1, 2] {
-        bin.extend_from_slice(&value.to_le_bytes())
-    }
-    let gltf = json!({"asset":{"version":"2.0"},"buffers":[{"uri":bin_name,"byteLength":48}],"bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":36},{"buffer":0,"byteOffset":36,"byteLength":12}],"accessors":[{"bufferView":0,"componentType":5126,"type":"VEC3","count":3},{"bufferView":1,"componentType":5125,"type":"SCALAR","count":3}],"meshes":[{"primitives":[{"attributes":{"POSITION":0},"indices":1}]}],"nodes":[{"mesh":0},{"mesh":0}],"materials":[],"images":[]});
-    let gltf_bytes = serde_json::to_vec(&gltf).expect("gltf");
-    fs::write(source.join(gltf_name), &gltf_bytes).expect("gltf write");
-    fs::write(source.join(bin_name), &bin).expect("bin write");
-    fs::write(source.join("manifest.json"),serde_json::to_vec(&json!({"status":"ready","formatVersion":SOURCE_FORMAT_VERSION,"runtime":{"file":gltf_name,"sha256":hash(&gltf_bytes),"sidecars":[{"file":bin_name,"sha256":hash(&bin)}],"trianglesAcrossNodes":2,"meshNodes":2}})).expect("manifest")).expect("manifest write");
+    let buffer = json!({"uri":bin_name,"byteLength":48});
+    let mut gltf = triangle_gltf(buffer, json!([{"mesh":0},{"mesh":0}]));
+    gltf["materials"] = json!([]);
+    gltf["images"] = json!([]);
+    let bin = triangle_bin();
+    let (root, source, cache) = write_fixture(gltf_name, (gltf_name, &gltf), (bin_name, &bin));
     let options = Options {
-        source,
-        cache,
-        resource_base: "/assets/".into(),
         scope: "slice".into(),
-        triangle_budget: 1,
-        threads: 1,
-        ram_budget_mb: 64,
-        simplification: "none".into(),
-        texture_formats: vec![crate::texture_preview::BlockFormat::Bc7],
-        cancelled: Arc::new(AtomicBool::new(false)),
+        ..options(source, cache)
     };
     (root, options)
 }
 
-pub(super) fn read_json(path: &Path) -> Value {
-    serde_json::from_slice(&fs::read(path).expect("read")).expect("json")
+/// The manifest of the key folder `directory`, read from its root through its pages.
+pub(super) fn paged(directory: &Path) -> crate::compiler::pages::manifest::Paged {
+    crate::compiler::pages::manifest::read_manifest_at(directory).expect("the manifest's pages")
+}
+/// The bytes of the previews' pixel file the head of `manifest` names in `directory`; none when it
+/// names none.
+pub(super) fn pixel_file(directory: &Path, manifest: &Value) -> Vec<u8> {
+    manifest["binary"]["texturePreviewPixels"]["url"]
+        .as_str()
+        .map_or_else(Vec::new, |url| {
+            fs::read(directory.join(url)).expect("the previews' pixel file")
+        })
+}
+/// A number of the JSON record `value`.
+fn number(value: &Value, key: &str) -> usize {
+    value[key].as_u64().expect(key) as usize
+}
+
+/// The bytes of `bundle` once inflated, `stored` being its bytes as the container holds them:
+/// inflated when it names `decodedBytes`, a compressed bundle.
+pub(super) fn decoded_bundle(stored: &[u8], bundle: &Value) -> Vec<u8> {
+    if bundle.get("decodedBytes").is_none() {
+        return stored.to_vec();
+    }
+    let mut bytes = Vec::with_capacity(number(bundle, "decodedBytes"));
+    std::io::Read::read_to_end(&mut flate2::read::DeflateDecoder::new(stored), &mut bytes)
+        .expect("a raw DEFLATE bundle");
+    bytes
+}
+
+/// The geometry pages of one primitive of a compile. A page is read from its container and
+/// expanded to its resident page ONCE, whoever names it: the vertices a page names are found in the
+/// resident pages of the clusters it names them in, each expanded from its own references the same
+/// way (the order the pool installs them in), never read and decoded again for each reference.
+pub(super) struct PrimitivePages<'a> {
+    cache: &'a Path,
+    result: &'a Value,
+    primitive: &'a Value,
+    /// The page of each cluster place: its streaming page and its offset in the pool there, in bytes.
+    places: std::collections::HashMap<(usize, usize), &'a Value>,
+    /// The containers read, by digest.
+    files: std::collections::HashMap<String, Vec<u8>>,
+    /// The bundles inflated, by container digest and offset.
+    bundles: std::collections::HashMap<(String, usize), Vec<u8>>,
+    /// The resident page of each cluster place, once expanded.
+    residents: std::collections::HashMap<(usize, usize), Vec<u8>>,
+}
+
+impl<'a> PrimitivePages<'a> {
+    /// The pages of `primitive` of `result`, whose containers lie under `cache`.
+    pub(super) fn new(cache: &'a Path, result: &'a Value, primitive: &'a Value) -> Self {
+        let places = (primitive["pages"].as_array().into_iter().flatten())
+            .filter_map(|page| {
+                let place = page["geometry"]["residentOffset"].as_u64()? as usize;
+                Some(((page["stream"].as_u64()? as usize, place), page))
+            })
+            .collect();
+        Self {
+            cache,
+            result,
+            primitive,
+            places,
+            files: Default::default(),
+            bundles: Default::default(),
+            residents: Default::default(),
+        }
+    }
+
+    /// The bytes of `page`'s geometry page: a slice of its bundle, inflated, in the container it
+    /// lies in.
+    pub(super) fn bytes(&mut self, page: &Value) -> Vec<u8> {
+        let (cache, result, primitive) = (self.cache, self.result, self.primitive);
+        let bundle = &primitive["streams"]["pages"][number(page, "stream")];
+        let digest = result["geometryFiles"][number(bundle, "file")]["sha256"]
+            .as_str()
+            .expect("file");
+        let file = self.files.entry(digest.to_string()).or_insert_with(|| {
+            fs::read(objects_dir(cache).join(format!("{digest}.bin"))).expect("geometry file")
+        });
+        let offset = number(bundle, "offset");
+        let decoded = self
+            .bundles
+            .entry((digest.to_string(), offset))
+            .or_insert_with(|| {
+                decoded_bundle(&file[offset..offset + number(bundle, "bytes")], bundle)
+            });
+        let start = number(page, "streamOffset");
+        decoded[start..start + number(&page["geometry"], "bytes")].to_vec()
+    }
+
+    /// `page` decoded whole (`trillion3d_page_codec::decode_with`): the vertices it names found in
+    /// the resident pages of the clusters it names them in.
+    pub(super) fn decoded(&mut self, page: &Value) -> trillion3d_page_codec::DecodedPage {
+        let bytes = self.bytes(page);
+        let named = self.named(page, &bytes);
+        let named: Vec<&[u8]> = named.iter().map(Vec::as_slice).collect();
+        trillion3d_page_codec::decode_with(&bytes, usize::MAX, &named).expect("a geometry page")
+    }
+
+    /// The resident page of each cluster the page `bytes` of `page` names a vertex of, in the order
+    /// of its pairs: a pair is the rank of a streaming page in the page's own list of dependencies
+    /// (0 for its own) above the words from the start of that streaming page's place in the pool to
+    /// the cluster's resident page; a pair that names the page itself has none.
+    fn named(&mut self, page: &Value, bytes: &[u8]) -> Vec<Vec<u8>> {
+        let primitive = self.primitive;
+        let raw =
+            trillion3d_page_codec::disk::read_raw(bytes, usize::MAX).expect("a geometry page");
+        let own = number(page, "stream");
+        let dependencies = primitive["streams"]["pages"][own]["dependencies"]
+            .as_array()
+            .expect("dependencies");
+        named_pages(
+            &raw.refs.pairs,
+            own,
+            |rank| dependencies[rank - 1].as_u64().expect("a bundle") as usize,
+            |bundle, place| {
+                let target = (self.places.get(&(bundle, place * 4)).copied())
+                    .expect("the cluster a pair names");
+                self.resident(target)
+            },
+        )
+    }
+
+    /// The resident page of `page`, expanded the first time it is asked for.
+    fn resident(&mut self, page: &Value) -> Vec<u8> {
+        let key = (
+            number(page, "stream"),
+            number(&page["geometry"], "residentOffset"),
+        );
+        if let Some(done) = self.residents.get(&key) {
+            return done.clone();
+        }
+        let bytes = self.bytes(page);
+        let named = self.named(page, &bytes);
+        let named: Vec<&[u8]> = named.iter().map(Vec::as_slice).collect();
+        let resident = trillion3d_page_codec::resident::expand(&bytes, usize::MAX, &named)
+            .expect("a resident page");
+        self.residents.insert(key, resident.clone());
+        resident
+    }
+}
+/// The digests of the geometry containers the manifest in `directory` names.
+/// The resident page of each vertex `pairs` name, in their order: a pair is the rank of a bundle in
+/// the page's dependencies (`dependency` gives that bundle, 0 being `own`) above the place in the
+/// pool (`resident` gives the page there); a pair that names the page itself has none.
+pub(crate) fn named_pages(
+    pairs: &[u32],
+    own: usize,
+    dependency: impl Fn(usize) -> usize,
+    mut resident: impl FnMut(usize, usize) -> Vec<u8>,
+) -> Vec<Vec<u8>> {
+    use trillion3d_page_codec::{REF_PLACE_BITS, SELF_PLACE};
+    pairs
+        .iter()
+        .map(|&pair| {
+            if pair == SELF_PLACE {
+                return Vec::new();
+            }
+            let (rank, place) = (
+                (pair >> REF_PLACE_BITS) as usize,
+                (pair & SELF_PLACE) as usize,
+            );
+            let bundle = match rank {
+                0 => own,
+                _ => dependency(rank),
+            };
+            resident(bundle, place)
+        })
+        .collect()
+}
+
+pub(super) fn geometry_files(directory: &Path) -> Vec<String> {
+    let manifest = paged(directory).manifest;
+    let files = manifest["geometryFiles"]
+        .as_array()
+        .expect("geometry files");
+    files
+        .iter()
+        .map(|file| file["sha256"].as_str().expect("digest").to_string())
+        .collect()
 }
 /// The fixture's glTF as JSON, for a test that alters it before writing it back.
 pub(super) fn read_gltf(options: &Options) -> Value {
@@ -57,13 +217,7 @@ pub(super) fn write_gltf(options: &Options, gltf: &Value, bin: Option<&[u8]>) ->
 }
 /// The glTF the compiler copied into the cache slice it wrote under `key`.
 pub(super) fn written_gltf(options: &Options, key: &str) -> Value {
-    read_json(
-        &options
-            .cache
-            .join("native/slice")
-            .join(key)
-            .join("source.gltf"),
-    )
+    read_json(&options.key_directory(key).join("source.gltf"))
 }
 
 /// A tiny OBJ, one triangle, one material, and the library it cites, placed in a
@@ -107,19 +261,4 @@ pub(super) fn import_key(options: &Options) -> (String, Value, Value) {
         read_json(&directory.join("model.gltf")),
         read_json(&directory.join("manifest.json")),
     )
-}
-
-/// The first `count` little-endian float triples of these bytes.
-pub(super) fn float_triples(bytes: &[u8], count: usize) -> Vec<[f32; 3]> {
-    bytes[..count * 12]
-        .as_chunks::<12>()
-        .0
-        .iter()
-        .map(|word| {
-            let read = |axis: usize| {
-                f32::from_le_bytes(word[axis * 4..axis * 4 + 4].try_into().expect("float"))
-            };
-            [read(0), read(1), read(2)]
-        })
-        .collect()
 }

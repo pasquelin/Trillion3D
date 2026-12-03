@@ -32,7 +32,7 @@ pub fn prepare_source(o: &Options, progress: &(dyn Fn(Value) + Sync)) -> Result<
             plugin: None,
         }),
         Routed::Driver(plugin, inputs) => Ok(RoutedSource {
-            scene: plugin.prepare(&SceneRequest::new(o, &inputs, progress))?,
+            scene: SceneRequest::new(o, &inputs, progress).prepare(plugin)?,
             plugin: Some(plugin),
         }),
     }
@@ -55,7 +55,7 @@ pub fn route(source: &Path) -> Result<Routed> {
         let plugin = claim(name, source).ok_or_else(|| unknown(name))?;
         return Ok(Routed::Driver(plugin, vec![source.to_path_buf()]));
     }
-    if source.join("manifest.json").exists() {
+    if source.join(crate::MANIFEST_POINTER).exists() {
         return Ok(Routed::Manifest);
     }
     if let Some(routed) = project(source)? {
@@ -98,15 +98,23 @@ pub fn route(source: &Path) -> Result<Routed> {
 /// drivers, which would only see competing sources there. Two projects for the same directory
 /// remain an ambiguity, like two formats.
 fn project(source: &Path) -> Result<Option<Routed>> {
-    let mut claimed: Vec<(&'static dyn ScenePlugin, Vec<PathBuf>)> = PLUGINS
-        .iter()
-        .filter_map(|plugin| {
-            plugin
-                .project_inputs(source)
-                .filter(|inputs| !inputs.is_empty())
-                .map(|inputs| (*plugin, inputs))
-        })
-        .collect();
+    let claims = |plugin: &&'static dyn ScenePlugin| {
+        (plugin.project_inputs(source))
+            .filter(|inputs| !inputs.is_empty())
+            .map(|inputs| (*plugin, inputs))
+    };
+    // The claims of the highest precedence that has any: a world at the directory's top is the
+    // source, a Unity project beside it only files — never a competing project, nor a model the
+    // world may place (`NESTED_SCENE`).
+    let mut ranked: Vec<&'static dyn ScenePlugin> = PLUGINS.to_vec();
+    ranked.sort_by_key(|plugin| std::cmp::Reverse(plugin.project_precedence()));
+    let level = |a: &&dyn ScenePlugin, b: &&dyn ScenePlugin| {
+        a.project_precedence() == b.project_precedence()
+    };
+    let mut claimed: Vec<(&'static dyn ScenePlugin, Vec<PathBuf>)> = (ranked.chunk_by(level))
+        .map(|plugins| plugins.iter().filter_map(claims).collect::<Vec<_>>())
+        .find(|claimed| !claimed.is_empty())
+        .unwrap_or_default();
     if claimed.len() > 1 {
         let names: Vec<&str> = claimed.iter().map(|(plugin, _)| plugin.name()).collect();
         return Err(ambiguous(&names));

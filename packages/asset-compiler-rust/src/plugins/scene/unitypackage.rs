@@ -10,12 +10,12 @@
 //! entry describes a project directory —, `asset.meta` — the import metadata — and sometimes
 //! `preview.png`, an editor thumbnail left aside: it is not of the project.
 //!
-//! Provenance: open archive format (POSIX 1003.1-1988 ustar, RFC 1952 for gzip), read by the
+//! Format: a gzip-compressed tar archive, read by the
 //! `tar` 0.4.46 and `flate2` 1.1.10 crates (MIT OR Apache-2.0), decompression only, `flate2` on
 //! its pure-Rust backend and `tar` without `xattr`. No editor code, SDK or library enters here,
 //! and nothing is decrypted or circumvented.
 use super::*;
-use crate::{is_safe_source_name, CompilerError};
+use crate::{is_safe_source_name, safe_relative, CompilerError};
 use flate2::read::GzDecoder;
 use std::{
     collections::BTreeMap,
@@ -26,8 +26,6 @@ use std::{
 pub(super) static UNITYPACKAGE: UnityPackage = UnityPackage;
 pub(super) struct UnityPackage;
 
-/// gzip magic number (RFC 1952): every package starts there.
-const GZIP_MAGIC: &[u8] = b"\x1f\x8b";
 /// Target path of the asset in the project, first line of the file.
 const PATHNAME: &str = "pathname";
 /// File bytes. Its absence in a GUID directory names a project directory.
@@ -52,11 +50,13 @@ impl Plugin for UnityPackage {
 
 impl ScenePlugin for UnityPackage {
     fn accepts_head(&self, head: &[u8]) -> bool {
-        head.starts_with(GZIP_MAGIC)
+        // Every package starts with the gzip magic number.
+        head.starts_with(archive::GZIP_MAGIC)
     }
     fn prepare(&self, request: &SceneRequest<'_>) -> Result<PreparedScene> {
         archive::container(request, self, None, |file, root| {
-            extract(request, file, root)
+            let stream = GzDecoder::new(BufReader::new(fs::File::open(file)?));
+            unpack(request, stream, file, root)
         })
     }
 }
@@ -68,61 +68,29 @@ struct Target {
     file: bool,
 }
 
-/// Rebuilds the project tree under `root` and yields the entry count and the total written.
-///
-/// Two passes, like any container: the first reads the whole package to judge its target paths
-/// and ceilings without writing anything, the second rereads it to write. A refused package
-/// therefore leaves no file behind. The gzip stream not being rewindable, the second pass
-/// reopens the file rather than keeping asset bytes in memory.
-fn extract(request: &SceneRequest<'_>, source: &Path, root: &Path) -> Result<(usize, u64)> {
-    let (targets, entries) = index(request, source, root)?;
-    if targets.is_empty() {
-        return Err(archive::empty(source));
-    }
-    let mut archive = open(source)?;
-    let mut written = 0u64;
-    for entry in archive.entries().map_err(unreadable(source))? {
-        archive::check(request)?;
-        let mut entry = entry.map_err(unreadable(source))?;
-        let Some((guid, member)) = split(&entry) else {
-            continue;
-        };
-        let Some(target) = targets.get(&guid) else {
-            continue;
-        };
-        // The editor's `.meta` sits beside what it describes, project directory included.
-        let destination = match member.as_str() {
-            ASSET => archive::safe_join(root, &target.path)?,
-            META => archive::safe_join(root, &format!("{}.meta", target.path))?,
-            _ => continue,
-        };
-        if let Some(parent) = destination.parent() {
-            fs::create_dir_all(parent)?;
-        }
-        let room = archive::LIMITS.bytes - written;
-        let mut out = fs::File::create(&destination)?;
-        written += std::io::copy(&mut Read::take(&mut entry, room + 1), &mut out)
-            .map_err(unreadable(source))?;
-        archive::under_byte_limit(written)?;
-    }
-    ended(archive, source)?;
-    for target in targets.values().filter(|target| !target.file) {
-        fs::create_dir_all(archive::safe_join(root, &target.path)?)?;
-    }
-    Ok((entries, written))
-}
+/// Where members wait for their GUID's `pathname`, which may come after them. The name holds
+/// `..`, which `safe_relative` refuses: no target path of the package can land there.
+const PENDING: &str = "..pending";
 
-/// First pass: the target path of each GUID, judged before any write, and the number of entries
-/// read. An entry that is not an ordinary file — symbolic or hard link — stops everything: it
-/// would name outside the extraction.
-fn index(
+/// One pass over the decompressed `stream`: each member is written as read, to the pending area
+/// under its entry number — never under a name the package chose —, then renamed to its target,
+/// in archive order, once the gzip footer proved the stream whole. The last member written to a
+/// path wins, as when it was written in place. Yields the entry count and the total written. A
+/// refusal leaves no file: `root` is the container's staging directory, removed whole. A link
+/// entry stops everything.
+pub(super) fn unpack<R: Read>(
     request: &SceneRequest<'_>,
+    stream: R,
     source: &Path,
     root: &Path,
-) -> Result<(BTreeMap<String, Target>, usize)> {
-    let mut archive = open(source)?;
+) -> Result<(usize, u64)> {
+    let pending = root.join(PENDING);
+    fs::create_dir_all(&pending)?;
+    let mut archive = tar::Archive::new(stream);
     let mut targets: BTreeMap<String, Target> = BTreeMap::new();
-    let (mut entries, mut declared) = (0usize, 0u64);
+    // Each written member, in archive order: its GUID, whether it is the `.meta`, its file.
+    let mut members: Vec<(String, bool, PathBuf)> = Vec::new();
+    let (mut entries, mut declared, mut written) = (0usize, 0u64, 0u64);
     for entry in archive.entries().map_err(unreadable(source))? {
         archive::check(request)?;
         let mut entry = entry.map_err(unreadable(source))?;
@@ -130,45 +98,71 @@ fn index(
         archive::under_entry_limit(entries)?;
         let kind = entry.header().entry_type();
         if kind.is_symlink() || kind.is_hard_link() {
-            return Err(CompilerError::new(
-                archive::SYMLINK,
-                format!(
-                    "archive entry {:?} is a link",
-                    String::from_utf8_lossy(&entry.path_bytes())
-                ),
-            ));
+            let name = String::from_utf8_lossy(&entry.path_bytes()).into_owned();
+            let detail = format!("archive entry {name:?} is a link");
+            return Err(CompilerError::new(archive::SYMLINK, detail));
         }
         declared = declared.saturating_add(entry.size());
         archive::under_byte_limit(declared)?;
         let Some((guid, member)) = split(&entry) else {
             continue;
         };
-        match member.as_str() {
+        let meta = match member.as_str() {
             PATHNAME => {
                 let path = first_line(&mut entry).map_err(unreadable(source))?;
-                // The target path comes from the package: it is judged here, before any write,
-                // by the same rule as any archive entry.
-                archive::safe_join(root, &path)?;
+                // Judged here, by the same rule as any archive entry, before it names a write.
+                safe_relative(&path, &['/']).ok_or_else(|| archive::escape(&path))?;
                 targets.entry(guid).or_default().path = path;
+                continue;
             }
-            ASSET => targets.entry(guid).or_default().file = true,
-            _ => {}
+            ASSET => false,
+            META => true,
+            _ => continue,
+        };
+        if !meta {
+            targets.entry(guid.clone()).or_default().file = true;
         }
+        let file = pending.join(entries.to_string());
+        archive::write_entry(&mut entry, &file, &mut written, source)?;
+        members.push((guid, meta, file));
     }
     ended(archive, source)?;
     // A GUID directory without `pathname` has no place in the project: it is not written.
     targets.retain(|_, target| !target.path.is_empty());
-    Ok((targets, entries))
+    if targets.is_empty() {
+        return Err(archive::empty(source));
+    }
+    for (guid, meta, file) in &members {
+        let Some(target) = targets.get(guid) else {
+            continue;
+        };
+        // The editor's `.meta` sits beside what it describes, project directory included.
+        let path = match meta {
+            true => format!("{}.meta", target.path),
+            false => target.path.clone(),
+        };
+        let path = root.join(safe_relative(&path, &['/']).ok_or_else(|| archive::escape(&path))?);
+        land(file, &path)?;
+    }
+    for target in targets.values().filter(|target| !target.file) {
+        let path =
+            safe_relative(&target.path, &['/']).ok_or_else(|| archive::escape(&target.path))?;
+        fs::create_dir_all(root.join(path))?;
+    }
+    fs::remove_dir_all(&pending)?;
+    Ok((entries, written))
 }
 
-/// Package opened: the gzip stream unpacked as reading proceeds, read as a tar archive.
-fn open(source: &Path) -> Result<tar::Archive<GzDecoder<BufReader<fs::File>>>> {
-    let file = BufReader::new(fs::File::open(source)?);
-    Ok(tar::Archive::new(GzDecoder::new(file)))
+/// Moves a written member to its target path: a rename, no byte copied again.
+fn land(from: &Path, to: &Path) -> Result<()> {
+    if let Some(parent) = to.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    Ok(fs::rename(from, to)?)
 }
 
 /// Reads what remains of the stream after the last tar entry: the gzip footer, which carries
-/// the CRC32 digest of the unpacked bytes and their count (RFC 1952). `tar` stops before it,
+/// the CRC32 digest of the unpacked bytes and their count. `tar` stops before it,
 /// and without this read a truncated package or one with a lying footer would pass as whole.
 fn ended<R: Read>(archive: tar::Archive<R>, source: &Path) -> Result<()> {
     std::io::copy(&mut archive.into_inner(), &mut std::io::sink()).map_err(unreadable(source))?;

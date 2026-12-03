@@ -7,7 +7,9 @@ pub struct ClusterPlane {
     pub area: f64,
 }
 
-use crate::shared_math::{cross, dot, length, scale};
+use trillion3d_math::geometry::aabb::longest_side;
+use trillion3d_math::vector::vec3::{cross, frame_across, point_checked, unit_unless_zero};
+use trillion3d_math::vector::vecn::{add, dot, length, scale};
 
 /// One orientation per plane, whichever way its triangles wind: a surface and the surface facing it
 /// hash to the same bucket, which is exactly the pair that fights over a pixel.
@@ -28,66 +30,33 @@ const SIGN_EPSILON: f64 = 1e-9;
 
 /// The plane a set of triangles lies in, or `None` when they do not share one. Every vertex must sit
 /// within `tolerance` of the plane and every triangle normal must be parallel to it: a cluster that
-/// merely looks flat from far away is not a coplanar surface.
+/// merely looks flat from far away is not a coplanar surface. `crosses` are the triangles' own
+/// (`faces::face_crosses`) and `(low, high)` the box of their vertices
+/// (`dag::bounds::cluster_bounds`), both measured once for the page record.
 pub fn plane_of_triangles(
-    indices: &[u32],
-    positions: &[f32],
+    (indices, positions): (&[u32], &[f32]),
+    crosses: &[[f64; 3]],
+    (low, high): ([f64; 3], [f64; 3]),
     tolerance_ratio: f64,
 ) -> Option<ClusterPlane> {
-    let corner = |id: u32| -> Option<[f64; 3]> {
-        let base = id as usize * 3;
-        positions.get(base + 2).map(|_| {
-            [
-                positions[base] as f64,
-                positions[base + 1] as f64,
-                positions[base + 2] as f64,
-            ]
-        })
-    };
-    // Bounding box accumulates here without using `shared_math::extend_aabb`: summation order
-    // of this function decides coplanar surfaces, and nothing is moved.
+    let corner = |id: u32| point_checked(positions, id);
     let mut accumulated = [0.0f64; 3];
     let mut area = 0.0f64;
-    let mut low = [f64::INFINITY; 3];
-    let mut high = [f64::NEG_INFINITY; 3];
     let (triangles, _) = indices.as_chunks::<3>();
-    for triangle in triangles {
-        let (a, b, c) = (
-            corner(triangle[0])?,
-            corner(triangle[1])?,
-            corner(triangle[2])?,
-        );
-        for point in [a, b, c] {
-            for axis in 0..3 {
-                low[axis] = low[axis].min(point[axis]);
-                high[axis] = high[axis].max(point[axis]);
-            }
-        }
-        let normal = cross(
-            [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
-            [c[0] - a[0], c[1] - a[1], c[2] - a[2]],
-        );
+    for &normal in crosses {
         let double_area = length(normal);
         if double_area <= 0.0 {
             continue;
         }
         area += double_area * 0.5;
-        accumulated = [
-            accumulated[0] + normal[0],
-            accumulated[1] + normal[1],
-            accumulated[2] + normal[2],
-        ];
+        accumulated = add(accumulated, normal);
     }
     if area <= 0.0 {
         return None;
     }
-    let extent = (0..3).fold(0.0f64, |best, axis| best.max(high[axis] - low[axis]));
+    let extent = longest_side(low, high);
     let tolerance = (extent * tolerance_ratio).max(f64::MIN_POSITIVE);
-    let accumulated_length = length(accumulated);
-    if accumulated_length <= 0.0 {
-        return None;
-    }
-    let normal = scale(accumulated, 1.0 / accumulated_length);
+    let normal = unit_unless_zero(accumulated)?;
     let mut offset = 0.0f64;
     let mut weight = 0.0f64;
     for triangle in triangles {
@@ -98,21 +67,12 @@ pub fn plane_of_triangles(
         }
     }
     offset /= weight;
-    for triangle in triangles {
-        let (a, b, c) = (
-            corner(triangle[0])?,
-            corner(triangle[1])?,
-            corner(triangle[2])?,
-        );
-        for point in [a, b, c] {
-            if (dot(normal, point) - offset).abs() > tolerance {
+    for (triangle, &face) in triangles.iter().zip(crosses) {
+        for &id in triangle {
+            if (dot(normal, corner(id)?) - offset).abs() > tolerance {
                 return None;
             }
         }
-        let face = cross(
-            [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
-            [c[0] - a[0], c[1] - a[1], c[2] - a[2]],
-        );
         let face_length = length(face);
         if face_length > 0.0 && dot(face, normal).abs() < face_length * PARALLEL_COSINE {
             return None;
@@ -133,20 +93,12 @@ const PARALLEL_COSINE: f64 = 1.0 - 1e-6;
 /// Two axes of the plane, derived from its normal alone, so every surface of one plane is measured
 /// in the same frame whatever order they were read in.
 pub fn plane_frame(normal: [f64; 3]) -> ([f64; 3], [f64; 3]) {
-    let axis = if normal[0].abs() <= normal[1].abs() && normal[0].abs() <= normal[2].abs() {
-        [1.0, 0.0, 0.0]
-    } else if normal[1].abs() <= normal[2].abs() {
-        [0.0, 1.0, 0.0]
-    } else {
-        [0.0, 0.0, 1.0]
-    };
-    let mut u = cross(normal, axis);
-    let u_length = length(u);
-    if u_length <= 0.0 {
+    // The first row of the frame around the unit normal (`frame_across`), its second `n × u`.
+    let Some(n) = unit_unless_zero(normal) else {
         return ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0]);
-    }
-    u = scale(u, 1.0 / u_length);
-    (u, cross(normal, u))
+    };
+    let u = frame_across(n);
+    (u, cross(n, u))
 }
 
 /// Hash bucket of a world plane. The normal is quantised in fixed steps and the distance in steps of

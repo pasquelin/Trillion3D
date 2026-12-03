@@ -1,0 +1,137 @@
+// What distinguishes one side of the comparison from the other: its engine, compiled cache,
+// and diagnostic variant. Separated from `harness/options.ts`, which now only reads campaign settings.
+import { existsSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import type { SideBase } from './dists.ts'
+import type { TextureCompression } from '../../../packages/sdk-browser/src/materials/texture/blockFormats.ts'
+import { MIN_RENDER_SCALE } from '../../../packages/sdk-core/src/runtime/qualityNames.ts'
+import { WEBGPU_ENGINE_ID } from '../../../packages/sdk-browser/src/session/engine/factory.ts'
+
+// Benchmark Chromium flags: unbridled background rendering, enabled GPU benchmarking, WebGPU enabled.
+const WEBGPU_FLAGS = [
+  '--disable-backgrounding-occluded-windows',
+  '--disable-renderer-backgrounding',
+  '--disable-background-timer-throttling',
+  '--enable-gpu-benchmarking',
+  '--enable-unsafe-webgpu',
+]
+
+/** One engine the harness knows how to measure: its backend factory, Chromium flags, and page. */
+export interface EngineDescriptor {
+  backend: string
+  id: string
+  flags: string[]
+  page: string
+}
+
+/**
+ * A side ready to run: `equipSide` turns a `SideBase` into one of these by filling `engine`,
+ * and `variant`, which every measurement afterward reads as present.
+ */
+export interface Side extends SideBase {
+  engine: EngineDescriptor
+  variant: string | null
+  compression: TextureCompression | null
+  /** The fraction of the display per axis the WebGPU frame is drawn at before the temporal resolve
+   *  reconstructs it (`renderScale`); `null` leaves the engine's, the display. */
+  renderScale: number | null
+}
+
+// `page` is the module served under `/runner/` whose `measureView` plays the series.
+export const ENGINES: Record<string, EngineDescriptor> = {
+  webgpu: {
+    backend: 'webgpuPagesEngine',
+    id: WEBGPU_ENGINE_ID,
+    flags: WEBGPU_FLAGS,
+    page: 'lighting/lightingPage.ts',
+  },
+}
+
+/** Cache, engine, diagnostic variant, texture compression, error metric and render scale for one
+ *  side. */
+export function equipSide(
+  side: SideBase,
+  flags: Map<string, string>,
+  settings: { engine: string },
+): Side {
+  const equipped = side as Side
+  equipped.cache = resolveCache(flags.get(`cache-${side.name}`))
+  equipped.engine = engineOf(flags, side.name, settings.engine)
+  equipped.variant = variantOf(flags, side.name)
+  // Block format of the texture pools: two sides on one cache and two formats measure the
+  // format alone — same poses, same tiles, same server. `null` leaves the engine's choice.
+  equipped.compression = sideChoice(flags, side.name, 'compression', [
+    'auto',
+    'bc7',
+    'astc',
+    'none',
+  ]) as TextureCompression | null
+  equipped.renderScale = scaleOf(flags, side.name)
+  return equipped
+}
+
+/** A side's render scale: `--scale-<side>`, otherwise `--scale`, in the engine's
+ *  [MIN_RENDER_SCALE, 1]; `null` without. Below one only where the temporal resolve reconstructs
+ *  the frame: without it the engine draws the display and the report would name a scale no image
+ *  was drawn at. */
+function scaleOf(flags: Map<string, string>, name: string) {
+  const value = sideFlag(flags, name, 'scale')
+  if (value === null) return null
+  const scale = Number(value)
+  if (!(scale >= MIN_RENDER_SCALE && scale <= 1))
+    throw new Error(`--scale-${name} must be in [${MIN_RENDER_SCALE}, 1]`)
+  if (scale < 1 && flags.get('antialiasing') === 'off')
+    throw new Error(`--scale-${name} below 1 needs temporal antialiasing on`)
+  return scale
+}
+
+/** A side's flag: `--<key>-<side>`, otherwise `--<key>`, otherwise `null`. */
+const sideFlag = (flags: Map<string, string>, name: string, key: string) =>
+  flags.get(`${key}-${name}`) ?? flags.get(key) ?? null
+
+/** A side's choice among `allowed`: `--<key>-<side>`, otherwise `--<key>`, otherwise `null`. */
+function sideChoice(flags: Map<string, string>, name: string, key: string, allowed: string[]) {
+  const value = sideFlag(flags, name, key)
+  if (value !== null && !allowed.includes(value))
+    throw new Error(`--${key}-${name} must be ${allowed.join(', ')}`)
+  return value
+}
+
+/** What a side publishes about itself in the report: dist, cache, engine, variant. */
+export const sideReport = (side: Side) =>
+  [
+    side.name,
+    {
+      dist: side.dist,
+      from: side.from,
+      cache: side.cache ?? null,
+      engine: side.engine.id,
+      variant: side.variant,
+      compression: side.compression,
+      scale: side.renderScale,
+    },
+  ] as const
+
+/** Diagnostic variant of a side: `--variant-<side>`, otherwise campaign variant. */
+function variantOf(flags: Map<string, string>, name: string) {
+  return flags.get(`variant-${name}`) ?? flags.get('variant') ?? null
+}
+
+/** Engine of a side: `--engine-<side>` if provided, otherwise campaign engine. */
+export function engineOf(flags: Map<string, string>, name: string, fallback: string) {
+  const engine = flags.get(`engine-${name}`) ?? fallback
+  const found = ENGINES[engine]
+  if (!found) throw new Error(`--engine-${name} must be ${Object.keys(ENGINES).join(', ')}`)
+  return found
+}
+
+/**
+ * Cache of a side. Value names the derived directory containing `native/full` or directly `native/full`.
+ */
+export function resolveCache(value: string | undefined) {
+  if (!value) return undefined
+  const dir = resolve(value)
+  for (const candidate of [dir, join(dir, '../..')])
+    if (existsSync(join(candidate, 'native/full/manifest.json'))) return resolve(candidate)
+  throw new Error(`cache without native/full/manifest.json: ${dir}`)
+}

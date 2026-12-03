@@ -1,24 +1,26 @@
 /**
- * THE MEASUREMENT SEAM. What the bench, the proofs and the comparison views name and a host
- * never does: the engine's own paths, and the session that takes an explicit list of backends —
- * beside everything the published entry exports. The published entry (`../index.ts`) draws with
- * one code and lets the engine choose the path; this one lets a caller hand the session any
- * `BackendFactory` it likes. The witnesses the engine is compared against are such factories, and
- * they live beside the bench, not here: `bench/witnesses/measurement.ts` re-exports this entry
- * with them added. Nothing reached from this file imports the host library.
+ * THE MEASUREMENT SEAM. What the bench and the proofs name and a host never does: the engine's
+ * own factory and the session it is handed to (`engine`), beside everything the published entry
+ * exports. The published entry (`../index.ts`) loads the engine's renderer as a family; this one
+ * hands the session the factory itself, or a stand-in. Nothing reached from this file imports the
+ * witness library.
  */
-export * from '../index.ts';
-import { openMeasuredWorld } from '../world/session/explorer.ts';
-import type { MeasuredWorldTarget } from '../world/session/target.ts';
-import type { MeasuredWorldOptions } from '../backend/types.ts';
+export * from '../index.ts'
+import { openMeasuredWorld } from '../session/explorer.ts'
+import type { MeasuredWorldTarget } from '../session/target.ts'
+import type { MeasuredWorldOptions } from '../session/options.ts'
 
-export { openMeasuredWorld } from '../world/session/explorer.ts';
-export type { MeasuredWorld } from '../world/session/explorer.ts';
-export type { MeasuredWorldTarget } from '../world/session/target.ts';
-export type { RenderBackend, BackendFactory, MeasuredWorldOptions } from '../backend/types.ts';
-export { replicateInstances } from '../scene/replicateInstances.ts';
-export { autonomousPagesBackend } from '../backend/autonomous/pages.ts';
-export { webgpuPagesBackend } from '../webgpu/pages/pages.ts';
+export { openMeasuredWorld } from '../session/explorer.ts'
+export type { MeasuredWorld } from '../session/explorer.ts'
+export type { MeasuredWorldTarget } from '../session/target.ts'
+export type { Engine } from '../session/engine/types.ts'
+export type { EngineFactory } from '../session/engine/factory.ts'
+export type { MeasuredWorldOptions } from '../session/options.ts'
+export { webgpuPagesEngine } from '../frame/backend/pages.ts'
+export { attachParticles } from '../session/world/session.ts'
+// The screen-error measure reads a drawn mesh's side the way the engine does (`bench/runner`).
+export { sideOf } from '../materials/surface/materialSide.ts'
+export { ParticlePool } from '../../../sdk-core/src/modules/particles/engine.ts'
 
 /** Browser job adapter. A completed session is owned by the caller; cancel/fail after construct disposes it. */
 export async function createMeasuredWorldJob(
@@ -26,7 +28,7 @@ export async function createMeasuredWorldJob(
   target: MeasuredWorldTarget,
   options: MeasuredWorldOptions,
 ) {
-  const { createJob } = await import('../../../sdk-core/src/index.ts');
+  const { createJob } = await import('../../../sdk-core/src/runtime/jobs/jobs.ts')
   return createJob(
     id,
     ({ signal, progress }) =>
@@ -36,5 +38,5 @@ export async function createMeasuredWorldJob(
         onPreparation: (event) => progress({ ...event }),
       }),
     { signal: options.signal },
-  );
+  )
 }

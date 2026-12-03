@@ -1,8 +1,7 @@
 //! PSD and PSB (Photoshop) driver, reader written here from the specification Adobe publishes
 //! for third-party readers — "Adobe Photoshop File Formats Specification" —, which defines the
-//! twenty-six-byte header, the three length-prefixed sections that follow it and the composite
-//! data section at the end of the file. No vendor code or SDK, no third-party library: these
-//! four pieces are read from end to end, which does not justify a dependency.
+//! header, three length-prefixed sections and final composite data. These four pieces
+//! are read without vendor code, SDK or third-party library.
 //!
 //! **The flattened composite, and it alone.** A PSD carries its layers; recomposing them would
 //! require remaking the editor's blend modes, masks and effects, hence producing an image the
@@ -96,7 +95,6 @@ struct Header {
     /// Colour channels of the mode: three in RGB, one in greyscale.
     color_channels: usize,
 }
-
 impl Plugin for Psd {
     fn name(&self) -> &'static str {
         "psd"
@@ -122,15 +120,17 @@ impl ImageDecoder for Psd {
     /// rest of the header is judged at decode, so that a defect comes out there by its name
     /// rather than as an unknown format.
     fn accepts_head(&self, head: &[u8]) -> bool {
-        head.len() >= SIGNATURE.len() + 2
-            && head.starts_with(SIGNATURE)
+        head.starts_with(SIGNATURE)
             && matches!(
-                u16::from_be_bytes([head[4], head[5]]),
-                VERSION_PSD | VERSION_PSB
+                crate::support::le::be16_at(head, SIGNATURE.len()),
+                Some(VERSION_PSD | VERSION_PSB)
             )
     }
-    /// The header first — it gives the size, so the ceiling applies before any allocation —,
-    /// then the three sections to skip, then the composite's planes.
+    fn dimensions(&self, bytes: &[u8]) -> std::result::Result<(u32, u32), &'static str> {
+        let (surface, _) = header(bytes)?;
+        Ok((surface.width, surface.height))
+    }
+    /// Decode the header-checked composite under the allocation ceiling.
     fn decode(
         &self,
         bytes: &[u8],
@@ -162,8 +162,9 @@ fn header(bytes: &[u8]) -> std::result::Result<(Header, &[u8]), &'static str> {
     if !head.starts_with(SIGNATURE) || head[6..12].iter().any(|byte| *byte != 0) {
         return Err(HEADER_INVALID);
     }
-    let word = |at: usize| u16::from_be_bytes([head[at], head[at + 1]]);
-    let long = |at: usize| u32::from_be_bytes([head[at], head[at + 1], head[at + 2], head[at + 3]]);
+    // `head` holds the whole header: every field below lies inside it.
+    let word = |at: usize| crate::support::le::be16_at(head, at).unwrap_or(0);
+    let long = |at: usize| crate::support::le::be32_at(head, at).unwrap_or(0);
     let psb = match word(4) {
         VERSION_PSD => false,
         VERSION_PSB => true,

@@ -1,91 +1,96 @@
 import {
   FLAG_DOUBLE,
+  FLAG_HAS_COLOR,
   FLAG_HAS_MAP,
   FLAG_HAS_NORMAL,
   FLAG_HAS_TANGENT,
   FLAG_HAS_UV,
+  FLAG_LINE,
+  FLAG_LIT,
   FLAG_MASK,
   FLAG_SAMPLED,
-} from '../types.ts';
+  FLAG_SPRITE,
+  FLAG_VOXEL,
+} from '../types.ts'
+import { MODEL_SHIFT, SURFACE_MODEL } from '../../materials/surface/surfaceModelWord.ts'
+import { CLASS_FEATURE } from './classWords.ts'
+import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
+import { visPageIndex, visRowIn } from '../visWords.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
+export type MaterialClassFeature = keyof typeof CLASS_FEATURE
+/** Keys the features address: one more bit than the highest feature. */
+export const FEATURE_CLASS_KEYS = maxOf(Object.values(CLASS_FEATURE)) * 2
+/** Keys addressable: the features', then as many again for the classes of the surfaces that wear
+ *  a graph — a class of them a graph's program over a set of features
+ *  (`../../materials/graph/surfaceClasses.ts`). */
+export const MATERIAL_CLASS_KEYS = 2 * FEATURE_CLASS_KEYS
 
-/**
- * Material classes of the surface resolve, the published visibility-buffer design: the resolve
- * no longer branches per pixel on what a material has, it runs one draw per class through the
- * hardware depth test. A class is the set of features the shader would otherwise test at run
- * time — its key is a word of feature bits, and every page of a class carries the same bits.
- *
- * The material-depth pass writes each pixel's class as a depth (`materialClassDepth`); each class
- * pass then draws a full-screen triangle at that same depth under `depthCompare: 'equal'`, so the
- * fragment stage of a class runs on its pixels only, compiled with the class's feature bits as
- * pipeline overrides. Every value written is exact in `f32`: a class never misses its pixels.
- */
-export const CLASS_FEATURE = {
-  HAS_UV: 1,
-  HAS_MAP: 2,
-  HAS_MASK: 4,
-  HAS_ROUGH: 8,
-  HAS_METAL: 16,
-  HAS_AO: 32,
-  HAS_EMISSIVE: 64,
-  HAS_NORMAL_MAP: 128,
-  HAS_VERTEX_NORMAL: 256,
-  DOUBLE_SIDED: 512,
-  HAS_TANGENT: 1024,
-  /** A map read through its filter rule (`FLAG_SAMPLED`): without it, the class compiles the
-   *  default read alone. */
-  HAS_SAMPLING: 2048,
-} as const;
-export type MaterialClassFeature = keyof typeof CLASS_FEATURE;
-/** Keys addressable: one more bit than the highest feature; key + 1 stays exact as a depth. */
-export const MATERIAL_CLASS_KEYS = 4096;
-/** Depth denominator: a power of two, so every class depth `(key + 1) / units` is exact in `f32`. */
-export const CLASS_DEPTH_UNITS = 8192;
-/** Format of the material-depth target: exact for every class depth, like the opaque depth. */
-export const MATERIAL_DEPTH_FORMAT: GPUTextureFormat = 'depth32float';
+/** Map slots of a row, as `../../geometry/rows/page/pageRowWriter.ts` resolves them: zero is the absence of a texture. */
+type MaterialClassMaps = {
+  rough: number
+  metal: number
+  ao: number
+  emissive: number
+  normal: number
+  /** The surface carries an anisotropic or clear-coat lobe (`hasPhysicalLobes`). */
+  physical?: boolean
+  /** The record's shading model code (`shadingModelCode`): 0 for the default lit model. */
+  shadingCode?: number
+}
 
-/** Map slots of a row, as `../../webgpu/row/pageRow.ts` resolves them: zero is the absence of a texture. */
-export type MaterialClassMaps = {
-  rough: number;
-  metal: number;
-  ao: number;
-  emissive: number;
-  normal: number;
-};
-
-/** Class key of a row: its resolve-relevant flags, and which maps it reads. */
-export function materialClassKey(flags: number, maps: MaterialClassMaps) {
-  const f = CLASS_FEATURE;
-  let key = 0;
-  if (flags & FLAG_HAS_UV) key |= f.HAS_UV;
-  if (flags & FLAG_HAS_MAP) key |= f.HAS_MAP;
-  if (flags & FLAG_MASK) key |= f.HAS_MASK;
-  if (maps.rough) key |= f.HAS_ROUGH;
-  if (maps.metal) key |= f.HAS_METAL;
-  if (maps.ao) key |= f.HAS_AO;
-  if (maps.emissive) key |= f.HAS_EMISSIVE;
-  if (maps.normal) key |= f.HAS_NORMAL_MAP;
-  if (flags & FLAG_HAS_NORMAL) key |= f.HAS_VERTEX_NORMAL;
-  if (flags & FLAG_DOUBLE) key |= f.DOUBLE_SIDED;
-  if (flags & FLAG_HAS_TANGENT) key |= f.HAS_TANGENT;
-  if (flags & FLAG_SAMPLED) key |= f.HAS_SAMPLING;
-  return key;
+/** Class key of a row: its resolve-relevant flags, which maps it reads, and whether one of them
+ *  reads a second UV set its geometry has (`secondUv`). */
+export function materialClassKey(flags: number, maps: MaterialClassMaps, secondUv = false) {
+  const f = CLASS_FEATURE
+  let key = 0
+  if (flags & FLAG_HAS_UV) key |= f.HAS_UV
+  if (flags & FLAG_HAS_MAP) key |= f.HAS_MAP
+  if (flags & FLAG_MASK) key |= f.HAS_MASK
+  if (maps.rough) key |= f.HAS_ROUGH
+  if (maps.metal) key |= f.HAS_METAL
+  if (maps.ao) key |= f.HAS_AO
+  if (maps.emissive) key |= f.HAS_EMISSIVE
+  if (maps.normal) key |= f.HAS_NORMAL_MAP
+  if (flags & FLAG_HAS_NORMAL) key |= f.HAS_VERTEX_NORMAL
+  if (flags & FLAG_DOUBLE) key |= f.DOUBLE_SIDED
+  if (flags & FLAG_HAS_TANGENT) key |= f.HAS_TANGENT
+  if (flags & FLAG_SAMPLED) key |= f.HAS_SAMPLING
+  if (flags & FLAG_HAS_COLOR) key |= f.HAS_VERTEX_COLOR
+  // The physical path holds the second UV set's decode too: a class that reads neither a lobe
+  // nor that set compiles none of it.
+  if ((maps.physical && flags & FLAG_LIT) || secondUv) key |= f.HAS_PHYSICAL
+  if (flags & FLAG_VOXEL) key |= f.VOXEL
+  if (flags & (FLAG_SPRITE | FLAG_LINE)) key |= f.SHAPED
+  if (((flags >>> MODEL_SHIFT) & 7) === SURFACE_MODEL.matcap) key |= f.MATCAP
+  if (maps.shadingCode) key |= f.HAS_SHADING_MODEL
+  return key
 }
 
 /**
- * Pipeline overrides of the resolve: the class key, the depth its triangle is drawn at, and one
- * boolean per feature, each an override expression the backend compiler folds. Without a class
- * — the module compiled alone — every feature is off.
+ * Pipeline overrides of the resolve: the class key — the features the class holds — and one boolean
+ * per feature, each an override expression the backend compiler folds. Without a class — the module
+ * compiled alone — every feature is off.
  */
-export const MATERIAL_CLASS_WGSL = `override CLASS_KEY:u32=0u;
-override CLASS_DEPTH:f32=f32(CLASS_KEY+1u)/${CLASS_DEPTH_UNITS}.0;
+export const MATERIAL_CLASS_WGSL = wgslBlock(
+  'MATERIAL_CLASS_WGSL',
+  [],
+  `override CLASS_KEY:u32=0u;
+/** The key of the class's bin: its own key, but for a class of a graph's program, whose features
+ *  \`CLASS_KEY\` holds. */
+override CLASS_BIN:u32=CLASS_KEY;
 ${Object.entries(CLASS_FEATURE)
   .map(([name, bit]) => `override ${name}:bool=(CLASS_KEY&${bit}u)!=0u;`)
-  .join('\n')}
-/** Depth of a pixel's class, read off the page table, zero on the background: what each class
- *  pass tests against. */
-fn materialClassDepth(id:u32)->f32{
- if(id==0u){return 0.0;}
- let pageIndex=(id>>8u)-1u;
- if(pageIndex>=uni.pageCount){return 0.0;}
- return f32(pages[pageIndex].materialClass+1u)/${CLASS_DEPTH_UNITS}.0;
-}`;
+  .join('\n')}`,
+)
+
+/** A pixel's class key plus one, read off the page table (`pages`, the host's, and its uniform's
+ *  `pageCount`), zero on the background and past the table (`visRowIn`): what the shading bins
+ *  sort a pixel by (`shadeBinsWgsl.ts`). */
+export const MATERIAL_CLASS_OF_WGSL = wgslBlock(
+  'MATERIAL_CLASS_OF_WGSL',
+  [visPageIndex, visRowIn],
+  `fn materialClassOf(id:u32)->u32{
+ if(!visRowIn(id,uni.pageCount)){return 0u;}
+ return pages[visPageIndex(id)].materialClass+1u;
+}`,
+)

@@ -1,7 +1,8 @@
 //! Where the transparency of a Blender material comes from: the shader's `Alpha` input, the
 //! image that carries it, and the mode the file declares.
 use super::*;
-use output::{close, factors, material};
+use crate::tests::golden::material;
+use output::{close, factors};
 
 // Behaviour: alpha linked on the alpha channel of the image the base colour already holds
 // passes as-is — glTF only reads opacity there. The factor is then one, or it would cancel the
@@ -29,10 +30,11 @@ fn an_alpha_on_the_base_colour_image_carries_the_transparency() {
 // name and the declared value of the input takes over, exact.
 #[test]
 fn an_alpha_from_another_channel_or_another_image_falls_back_to_the_factor() {
-    let mut channel = surgery::fixture();
-    let mut elsewhere = surgery::fixture();
+    let original = surgery::fixture();
+    let mut channel = original.clone();
+    let mut elsewhere = original.clone();
     {
-        let file = BlendFile::open(&channel, MAX_BYTES).expect("the fixture");
+        let file = BlendFile::open(&original, RAM_BUDGET).expect("the fixture");
         let alpha = surgery::socket(&file, "MATransparent", "Principled BSDF", "inputs", "Alpha");
         let colour = surgery::socket(&file, "MATransparent", "Image Texture", "outputs", "Color");
         let at = surgery::link_field(&file, "MATransparent", alpha, "fromsock");
@@ -55,7 +57,10 @@ fn an_alpha_from_another_channel_or_another_image_falls_back_to_the_factor() {
         surgery::put(&mut elsewhere, at, &metallic.to_le_bytes());
     }
     for (bytes, code) in [
-        (channel, "blend-texture-channel-unsupported"),
+        (
+            channel,
+            crate::plugins::scene::codes::TEXTURE_CHANNEL_UNSUPPORTED,
+        ),
         (elsewhere, "blend-alpha-texture-unsupported"),
     ] {
         let (gltf, manifest) = output::compiled(&bytes, "alpha-repli");
@@ -73,13 +78,13 @@ fn an_alpha_from_another_channel_or_another_image_falls_back_to_the_factor() {
 }
 
 // Behaviour: a file older than Blender 4.2 declares its own transparency mode, and its SDNA does
-// not yet describe surface rendering. The cut-off mode becomes a glTF mask, with the threshold
+// not describe surface rendering. The cut-off mode becomes a glTF mask, with the threshold
 // the file carries.
 #[test]
 fn an_older_file_takes_its_alpha_mode_from_its_own_blend_method() {
     let mut bytes = surgery::without_field("surface_render_method");
     {
-        let file = BlendFile::open(&bytes, MAX_BYTES).expect("the fixture");
+        let file = BlendFile::open(&bytes, RAM_BUDGET).expect("the fixture");
         let material = surgery::named(&file, "MATransparent");
         let method = surgery::field(&file, material, &["blend_method"]);
         let threshold = surgery::field(&file, material, &["alpha_threshold"]);

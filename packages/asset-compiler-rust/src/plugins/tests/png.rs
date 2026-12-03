@@ -1,7 +1,5 @@
-//! Golden of the PNG driver: depth decides, and it decides before decoding. Up to eight bits
-//! per channel the image comes out pixel for pixel; at sixteen it is refused by naming it, like
-//! 16-bit TIFF and for the same reason — the contract output cannot carry that precision yet,
-//! and clipping it in silence would add a loss the source did not have.
+//! Golden of the PNG driver: up to eight bits per channel the image comes out pixel for pixel; at
+//! sixteen it comes out rounded to eight bits and the reduction is counted.
 use super::super::image as registry;
 use super::{declared, fixture, rgba8};
 
@@ -18,80 +16,84 @@ const REFERENCE: [[u8; 4]; 4] = [
 
 // PNG driver golden: the depths it reads — eight bits per channel, and below that the four-bit
 // palette — yield the same image, pixel for pixel. A depth is a way of writing the image, never
-// of changing it, and the 16-bit refusal has not changed that.
+// of changing it.
 #[test]
 fn each_read_depth_yields_the_reference_pixels() {
     for name in ["rgb8.png", "palette4.png"] {
         let bytes = fixture("png", name);
-        let pilote = registry::by_head(&bytes).expect("a driver claims these bytes");
-        assert_eq!(pilote.name(), "png", "{name}");
-        assert_eq!(pilote.mime(), "image/png", "{name}");
-        let rendu = rgba8(
-            registry::decode(&bytes, MAX_ALLOC).unwrap_or_else(|erreur| panic!("{name}: {erreur}")),
+        let driver = registry::by_head(&bytes).expect("a driver claims these bytes");
+        assert_eq!(driver.name(), "png", "{name}");
+        assert_eq!(driver.mime(), "image/png", "{name}");
+        let rendered = rgba8(
+            registry::decode(&bytes, MAX_ALLOC).unwrap_or_else(|error| panic!("{name}: {error}")),
         );
-        assert_eq!((rendu.width(), rendu.height()), (2, 2), "{name}");
+        assert_eq!((rendered.width(), rendered.height()), (2, 2), "{name}");
         assert_eq!(
-            rendu.pixels().map(|pixel| pixel.0).collect::<Vec<_>>(),
+            rendered.pixels().map(|pixel| pixel.0).collect::<Vec<_>>(),
             REFERENCE,
             "{name}"
         );
     }
 }
 
-// Driver contract: a 16-bit-per-channel PNG is refused under its own reason, read in the IHDR
-// before any decoding. Yielding it lowered to eight bits would add a loss the source did not
-// have; the refusal, for its part, simply lets the engine fall back on its white and never
-// panics.
+// Driver contract: a 16-bit-per-channel PNG is read, each sample rounded to the nearest of 256
+// values, its 16-bit samples kept beside the bytes, and counted under its own reason, read in the
+// IHDR. A file too short to carry its IHDR
+// is not judged on its depth.
 #[test]
-fn a_sixteen_bit_png_comes_out_as_a_report_reason_never_clipped() {
+fn a_sixteen_bit_png_comes_out_rounded_and_counted() {
     let bytes = fixture("png", "rgb16.png");
     assert_eq!(
-        registry::by_head(&bytes).map(|pilote| pilote.name()),
+        registry::by_head(&bytes).map(|driver| driver.name()),
         Some("png")
     );
+    let decoded = registry::decode(&bytes, MAX_ALLOC).expect("rgb16.png");
+    let wide = decoded.wide.clone().expect("the 16-bit samples ride along");
+    let rendered = rgba8(decoded);
+    assert_eq!(wide.len(), rendered.as_raw().len());
+    assert!(wide
+        .iter()
+        .zip(rendered.as_raw())
+        .all(|(&v, &byte)| (u32::from(v) + 128) / 257 == u32::from(byte)));
+    // The fixture writes each byte of the drawing as a word (`byte × 256`): rounding to the
+    // nearest of 256 values lands within one of it.
+    for (pixel, wanted) in rendered.pixels().zip(REFERENCE) {
+        assert!(pixel.0.iter().zip(wanted).all(|(&a, b)| a.abs_diff(b) <= 1));
+    }
     assert_eq!(
-        registry::decode(&bytes, MAX_ALLOC).err(),
-        Some("image-depth-unsupported")
+        declared("png", "rgb16.png", MAX_ALLOC).1,
+        vec!["image-depth-reduced"]
     );
-    // This refusal changed what the driver produces, so its cache identity: the version
-    // carries it, otherwise an entry written in the silent-lowering days would be reread as
-    // correct.
+    // The version carries the rule, so a cache written when the chain was reduced from bytes is
+    // not reread.
     assert_eq!(
-        registry::by_head(&bytes).map(|pilote| pilote.version()),
-        Some("png-image-0.25-depth8-apng-icc-gama")
+        registry::by_head(&bytes).map(|driver| driver.version()),
+        Some("png-image-0.25-depth16-chain-apng-icc-gama")
     );
-    // It is depth that refuses, not size: the reason does not move with the allocation
-    // ceiling, and it comes out without a single pixel having been decoded.
     assert_eq!(
-        registry::decode(&bytes, 16).err(),
-        Some("image-depth-unsupported")
-    );
-    // A file too short to carry its IHDR is not judged on its depth: it stays judged by the
-    // decoder, exactly as before this refusal.
-    assert_eq!(
-        registry::decode(b"\x89PNG\r\n\x1a\ntronque", MAX_ALLOC).err(),
+        registry::decode(b"\x89PNG\r\n\x1a\ntruncated", MAX_ALLOC).err(),
         Some("image-decode-failed")
     );
 }
 
-// Reproduction of finding 8: an APNG carries several images, the contract yields only one. The
+// An APNG carries several images, the contract yields only one. The
 // first comes out as-is — it is the default image the APNG specification places in `IDAT` —,
 // and the file having declared an animation by its `acTL` chunk, the driver counts it.
 // Flattening without saying so let two images in and only one out, without a word in the
 // report.
 #[test]
 fn an_animated_png_yields_its_default_image_and_counts_the_animation() {
-    let bytes = fixture("png", "anime.png");
-    let rendu = rgba8(
-        registry::decode(&bytes, MAX_ALLOC).unwrap_or_else(|erreur| panic!("anime.png: {erreur}")),
+    let bytes = fixture("png", "animated.png");
+    let rendered = rgba8(
+        registry::decode(&bytes, MAX_ALLOC).unwrap_or_else(|error| panic!("animated.png: {error}")),
     );
-    assert_eq!((rendu.width(), rendu.height()), (2, 2));
+    assert_eq!((rendered.width(), rendered.height()), (2, 2));
     // The default image is pure red; the second frame, green, does not enter the output.
     assert_eq!(
-        rendu.pixels().map(|pixel| pixel.0).collect::<Vec<_>>(),
+        rendered.pixels().map(|pixel| pixel.0).collect::<Vec<_>>(),
         vec![[255, 0, 0, 255]; 4]
     );
-    let (transfert, raisons) = declared("png", "anime.png", MAX_ALLOC);
+    let (transfert, raisons) = declared("png", "animated.png", MAX_ALLOC);
     assert_eq!(transfert, registry::Transfer::Srgb);
     assert_eq!(raisons, vec!["image-animation-first-frame"]);
     // A one-image PNG does not carry `acTL`: it counts nothing.
@@ -135,7 +137,7 @@ fn declares(bytes: &[u8]) -> (registry::Transfer, Vec<&'static str>) {
     (decoded.transfer, decoded.notes)
 }
 
-// Reproduction of finding A12: a PNG that declares `gAMA = 100000` says a gamma of 1, so
+// A PNG that declares `gAMA = 100000` says a gamma of 1, so
 // samples proportional to light — the PNG specification writes it. The driver nevertheless
 // yielded `Srgb` without a word, and the preview chain decoded a second time an already linear
 // image. The declared curve is now carried, under a fixed priority: `iCCP`, then the `sRGB`
@@ -173,7 +175,7 @@ fn the_curve_declared_by_the_chunks_is_carried_by_the_contract() {
         "the sRGB chunk wins over gAMA"
     );
     assert_eq!(
-        declares(&with_chunk("icc-autre.png", b"gAMA", &gamma(100_000))),
+        declares(&with_chunk("icc-other.png", b"gAMA", &gamma(100_000))),
         (registry::Transfer::Srgb, vec!["image-icc-profile-ignored"]),
         "a colour profile wins over gAMA, and stays counted alone"
     );

@@ -1,0 +1,100 @@
+// The engine side of the shading analysis grid's proof (`analysis-grid.gpu.ts`): the real WebGPU
+// engine on the temporal proof's scene — a rotated red tile on a blue background — with the
+// temporal pass on, its analysis on the render texels (the thin geometry detection on, the step 1)
+// or on the grid of 2×2 (off, the step 2): a fixed sequence of images — still, a pan, the tile
+// moved — each image's digest; the rejection the history update applies (`taa-rejection`) over a
+// slow pan of the still scene; and the passes a held view encodes. Nothing internal is read.
+import { Matrix4 } from '../../../packages/sdk-core/src/world/math/matrix4.ts'
+import { cameraFace, engine, release, toApiMatrix } from '../../kit/device/sharedSceneProof.ts'
+import { HELD_WITHIN, image, untilHeld } from '../../kit/device/sceneImageProof.ts'
+import { recordPassLabels, runOnDevice } from '../../kit/device/deviceProof.ts'
+import { FNV1A_BASIS, fnv1aStep } from '../../../packages/math/src/scalar/textHash.ts'
+import { TURN, scene, slide } from './temporalAntialiasingPage.ts'
+
+/** The 32-bit FNV-1a digest of `bytes` (`fnv1aStep`), in hexadecimal. */
+function digest(bytes: ArrayLike<number>) {
+  let hash = FNV1A_BASIS
+  for (let i = 0; i < bytes.length; i++) hash = fnv1aStep(hash, bytes[i])
+  return (hash >>> 0).toString(16).padStart(8, '0')
+}
+
+/** An engine on the scene with the temporal pass on, the thin geometry detection as `thin` asks. */
+function mounted(device: GPUDevice, events: unknown[], thin: boolean) {
+  const prepared = scene()
+  const { backend, canvas } = engine(prepared, device, (event) => void events.push(event), {
+    temporalAntialiasing: true,
+    temporalThinGeometry: thin,
+  })
+  return { backend, canvas, prepared }
+}
+
+/** The fixed sequence: 24 still images, a pan of 16, the tile moved and 24 more, each image's
+ *  digest; then the view held, and the passes one more image encodes. */
+async function sequence(device: GPUDevice, events: unknown[], thin: boolean) {
+  const { backend, canvas, prepared } = mounted(device, events, thin)
+  const camera = cameraFace()
+  const digests: string[] = []
+  const shot = async () => void digests.push(digest((await image(backend, camera)).pixels))
+  try {
+    await backend.prepare()
+    for (let i = 0; i < 24; i++) await shot()
+    for (let i = 1; i <= 16; i++) {
+      slide(camera, 0.02 * i)
+      await shot()
+    }
+    slide(camera, 0)
+    backend.setTransform!(
+      'tile',
+      toApiMatrix(new Matrix4().makeRotationZ(TURN).setPosition(0.5, 0, 0)),
+    )
+    for (let i = 0; i < 24; i++) await shot()
+    const held = await untilHeld(backend, camera, undefined, HELD_WITHIN)
+    const { labels, restore } = recordPassLabels(device)
+    const after = await image(backend, camera)
+    restore()
+    return {
+      digests,
+      held: held.held && !!after.metrics.frameHeld,
+      heldPasses: Array.from(labels),
+    }
+  } finally {
+    release(backend, canvas, prepared)
+  }
+}
+
+/** The images of the pan the rejection is read over: the first ones start the history. */
+const SETTLED = 8
+
+/** The rejection the history update applies, as the `taa-rejection` view shows it, over a slow pan
+ *  of the still scene: the least each pixel shows over the images of the pan past `SETTLED`. */
+async function rejectionView(device: GPUDevice, events: unknown[], thin: boolean) {
+  const { backend, canvas, prepared } = mounted(device, events, thin)
+  const camera = cameraFace()
+  try {
+    await backend.prepare()
+    backend.setDiagnostic('taa-rejection')
+    let least: number[] = []
+    for (let i = 0; i <= 48; i++) {
+      slide(camera, 0.004 * i)
+      const { pixels } = await image(backend, camera)
+      if (i < SETTLED) continue
+      least = least.length ? least.map((v, k) => Math.min(v, pixels[k])) : Array.from(pixels)
+    }
+    backend.setDiagnostic('beauty')
+    return least
+  } finally {
+    release(backend, canvas, prepared)
+  }
+}
+
+/** The step 1 twice (the A/A witness) and the step 2 once, each the fixed sequence; then the
+ *  rejection view after the pan at each step. */
+export function run() {
+  return runOnDevice(async (device, events, result: Record<string, unknown>) => {
+    result.fine = await sequence(device, events, true)
+    result.fineAgain = await sequence(device, events, true)
+    result.grid = await sequence(device, events, false)
+    result.fineRejection = await rejectionView(device, events, true)
+    result.gridRejection = await rejectionView(device, events, false)
+  })
+}

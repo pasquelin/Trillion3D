@@ -1,5 +1,24 @@
-import { FLAG_SAMPLED } from '../types.ts';
-import { VIS_BINDINGS } from '../../webgpu/core/bindLayout.ts';
+import { VIS_UNIFORM } from './uniformLayout.ts'
+import { FLAG_HAS_COLOR, FLAG_HAS_MAP, FLAG_MASK, FLAG_SAMPLED } from '../types.ts'
+import { PAGE_INFO, PAGE_INFO_PLAIN } from '../pageInfo.ts'
+import { VIS_BINDINGS } from '../../gpu/bind/bindLayout.ts'
+import { floatAtlasWgsl } from '../../gpu/core/floatAtlas.ts'
+import { INSTANCE_WORD_WGSL } from '../bins/contract.ts'
+import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
+import { LINE_DASH_WGSL } from './lineWgsl.ts'
+import { materialTableWgsl } from '../../materials/table/materialWgsl.ts'
+import { NO_MASKS, masksKey, type MaskSet } from '../../materials/graph/maskProgram.ts'
+import { graphHeightWgsl } from '../tessellation/heightWgsl.ts'
+import {
+  NO_MASK_NOISE_WGSL,
+  maskDitherWgsl,
+  maskGraphWgsl,
+  masksReadCopies,
+  maskNoiseWgsl,
+  maskReadsCopyWgsl,
+} from './maskGraphWgsl.ts'
+import type { MaskAlphaDecl } from '../../materials/virtual/wgsl.ts'
+import { GRAPH_INSTANCE_WGSL, INSTANCE_FADE_WGSL } from '../../materials/graph/instanceWgsl.ts'
 
 /**
  * Geometry of a page as the GPU reads it: the description of a cluster, the uniform of its draw
@@ -7,18 +26,27 @@ import { VIS_BINDINGS } from '../../webgpu/core/bindLayout.ts';
  * the visibility-buffer raster and by the shadow depth passes — two copies of this structure
  * would be two chances of seeing it drift.
  */
-/** The six `pad*Uv` are the atlas uv scales that virtual textures made useless: a texture is
- *  read in its own space. They stay at zero, never read, until the record is recompacted
- *  (Textures backlog). */
-export const PAGE_INFO_STRUCT_WGSL = `struct PageInfo{world:mat4x4f,baseColor:vec4f,metalness:f32,roughness:f32,mapIndex:u32,flags:u32,pageOffset:u32,indexCount:u32,vertexBase:u32,packedBase:u32,padBaseUv:vec2f,clusterHash:u32,hizSlot:u32,roughnessIndex:u32,metalnessIndex:u32,normalIndex:u32,normalScale:f32,padRoughUv:vec2f,padMetalUv:vec2f,padNormalUv:vec2f,aoIndex:u32,aoIntensity:f32,padAoUv:vec2f,emissiveIndex:u32,selectionIndex:u32,emissive:vec4f,padEmissiveUv:vec2f,normalScaleY:f32,pad1:f32,pad4:vec4f,depthBias:u32,pad5:u32,placement:u32,materialClass:u32,}`;
+/** The page-table row's struct, as its one layout table writes it (`../pageInfo.ts`), a copy's words
+ *  left in the padding unnamed (`PAGE_INFO_PLAIN`): a default, which a program that reads them holds
+ *  in its place (`PAGE_INFO_COPY_STRUCT_WGSL`), so that the text of every other program names nothing
+ *  of a copy, in a session that draws copies too. */
+export const PAGE_INFO_STRUCT_WGSL = wgslBlock('PAGE_INFO_STRUCT_WGSL', [], PAGE_INFO_PLAIN.wgsl, {
+  weak: true,
+})
 
-/** Uniform of a visibility-buffer image, the same word for word for both rasters and the
- *  resolves: `../../webgpu/visibility/uniforms.ts` writes it once per slot. */
-export const VIS_UNIFORMS_WGSL = `struct Uniforms{viewProj:mat4x4f,viewport:vec2f,computeSpan:f32,pageCount:u32,drawSlot:u32,indirect:u32,selectionOffset:u32,selectionEnabled:u32,}`;
+/** The same struct, a copy's words named (`random`, `fade`): listed by every text that reads them. */
+export const PAGE_INFO_COPY_STRUCT_WGSL = wgslBlock('PAGE_INFO_STRUCT_WGSL', [], PAGE_INFO.wgsl)
+
+/** Uniform of a visibility-buffer image (`VIS_UNIFORM`), the same word for word for both rasters
+ *  and the resolves. */
+export const VIS_UNIFORMS_WGSL = wgslBlock('VIS_UNIFORMS_WGSL', [], VIS_UNIFORM.wgsl)
 
 /** Description of a cluster, followed by the uniform of a page-geometry pass. */
-export const PAGE_INFO_WGSL = `${PAGE_INFO_STRUCT_WGSL}
-${VIS_UNIFORMS_WGSL}`;
+export const PAGE_INFO_WGSL = wgslBlock(
+  'PAGE_INFO_WGSL',
+  [PAGE_INFO_STRUCT_WGSL, VIS_UNIFORMS_WGSL],
+  ``,
+)
 
 /**
  * Bindings a page-geometry pass shares, one per line. They are named rather than grouped so that
@@ -32,57 +60,165 @@ export const PAGE_BINDING = {
   uniforms: `@group(0) @binding(${VIS_BINDINGS.uniform}) var<uniform> uni:Uniforms;`,
   instances: `@group(0) @binding(${VIS_BINDINGS.instances}) var<storage, read> instances:array<u32>;`,
   slotOffsets: `@group(0) @binding(${VIS_BINDINGS.slotOffsets}) var<storage, read> slotOffsets:array<u32>;`,
-} as const;
+} as const
 
-/** Page rank of an instance: direct in an explicit draw, via the slot table in indirect. */
-export const PAGE_LOOKUP_WGSL = `fn drawPage(instanceIndex:u32)->u32{
- if(uni.indirect!=0u){return instances[slotOffsets[uni.drawSlot]+instanceIndex];}
- return instanceIndex;
-}`;
+/** Page row and first corner of an instance: its instance word in indirect (\`INSTANCE_WORD_WGSL\`),
+ *  its row from corner zero in an explicit draw. */
+export const PAGE_LOOKUP_WGSL = wgslBlock(
+  'PAGE_LOOKUP_WGSL',
+  [INSTANCE_WORD_WGSL],
+  `fn drawBatch(instanceIndex:u32)->vec2u{
+ if(uni.indirect==0u){return vec2u(instanceIndex,0u);}
+ let word=instances[slotOffsets[uni.drawSlot]+instanceIndex];
+ return vec2u(instanceRow(word),instanceCorner(word));
+}`,
+)
 
 /** Position of a page vertex in its local space. */
-export const PAGE_VERTEX_WGSL = `fn vertPos(base:u32,idx:u32)->vec3f{let i=(base+idx)*3u;return vec3f(positions[i],positions[i+1u],positions[i+2u]);}`;
+export const PAGE_VERTEX_WGSL = wgslBlock(
+  'PAGE_VERTEX_WGSL',
+  [],
+  `fn vertPos(base:u32,idx:u32)->vec3f{let i=(base+idx)*3u;return vec3f(positions[i],positions[i+1u],positions[i+2u]);}`,
+)
 
 /** Texture coordinate of a page vertex. */
-export const PAGE_UV_WGSL = `fn vertUv(base:u32,idx:u32)->vec2f{let i=(base+idx)*2u;return vec2f(uvs[i],uvs[i+1u]);}`;
+export const PAGE_UV_WGSL = wgslBlock(
+  'PAGE_UV_WGSL',
+  [],
+  `fn vertUv(base:u32,idx:u32)->vec2f{let i=(base+idx)*2u;return vec2f(uvs[i],uvs[i+1u]);}`,
+)
 
-/** Signed area of the triangle `(a,b,p)` in screen coordinates; the raster takes its barycentrics from it. */
-export const EDGE_WGSL = `fn edge(a:vec2f,b:vec2f,p:vec2f)->f32{return (b.x-a.x)*(p.y-a.y)-(b.y-a.y)*(p.x-a.x);}`;
-
-/**
- * The three affine barycentric weights of the point `p`, the signed area already known, for
- * visibility-buffer shading. The compute raster has its own: it decides coverage on its three
- * edges, and a weight derived by `1-w0-w1` is not watertight. Requires `EDGE_WGSL`.
- */
-export const BARY_WEIGHTS_WGSL = `fn baryWeights(a:vec2f,b:vec2f,c:vec2f,p:vec2f,area:f32)->vec3f{
- let w0=edge(b,c,p)/area;let w1=edge(c,a,p)/area;
- return vec3f(w0,w1,1.0-w0-w1);
-}`;
+/** Normal and signed tangent of a vertex read as floats: seven per vertex, the normal then the
+ *  tangent and its sign (`../../geometry/pages/pool/geometryPrepare.ts`), from the float pool's atlas
+ *  `normals` (`../../gpu/core/floatAtlas.ts`, #1410), no storage buffer. Its second UV set, where
+ *  the geometry has one: two floats a vertex counted back from the atlas's last texel
+ *  (`../../geometry/pages/pool/geometryPoolLayout.ts`), so neither the normals nor a growth move it. */
+const VERT_NORMAL_WGSL = wgslBlock(
+  'VERT_NORMAL_WGSL',
+  [floatAtlasWgsl('normals', 'normalAt')],
+  `fn vertN(base:u32,idx:u32)->vec3f{let i=(base+idx)*7u;return vec3f(normalAt(i),normalAt(i+1u),normalAt(i+2u));}
+fn vertT(base:u32,idx:u32)->vec4f{let i=(base+idx)*7u+3u;return vec4f(normalAt(i),normalAt(i+1u),normalAt(i+2u),normalAt(i+3u));}
+/** The atlas's texels, where a second UV set's tail ends: read once by a caller of \`vertUv1\`. */
+fn normalTexels()->u32{let d=textureDimensions(normals);return d.x*d.y*textureNumLayers(normals);}
+fn vertUv1(end:u32,base:u32,idx:u32)->vec2f{let i=end-2u*(base+idx)-2u;return vec2f(normalAt(i),normalAt(i+1u));}`,
+)
+/** The normal atlas bound at `binding`, and the reads of `VERT_NORMAL_WGSL`: what a pass lists. */
+export const normalAtlasWgsl = (binding: number) =>
+  wgslBlock(
+    `normalAtlasWgsl(${binding})`,
+    [VERT_NORMAL_WGSL],
+    `@group(0) @binding(${binding}) var normals:texture_2d_array<f32>;`,
+  )
 
 /**
  * Texture coordinate of a vertex and the opacity-mask test of a cluster, as both the
  * visibility-buffer raster and the shadow depth pass apply them. A single write: a cutout that
  * was not the same on both sides would make a shadow that does not match the silhouette one
- * sees. `flags`: 4 = UVs present, 8 = base map, 128 = masked material; the threshold is
- * `baseColor.w`, and the base map's addressing mode comes from the per-map word, never from the
- * material flags.
+ * sees. `flags`: 4 = UVs present, 8 = base map, 128 = masked material or dashed line; the
+ * threshold, the dash, the opacity and the base map's slot are its surface's record's (`materialAt`,
+ * every host binding the material table at `VIS_BINDINGS.material`), and the base map's addressing
+ * mode comes from the per-map word, never from the material flags.
  *
  * `ddx`, `ddy` are the per-texel derivatives of the coordinate of the pass that reads — camera
  * pixel or shadow texel —: each reads the map at the level of its footprint (`maskAlpha`,
- * `../../webgpu/tile/wgsl.ts`), the camera through the colour's own read. This is the only cutout of
+ * `../../materials/virtual/wgsl.ts`), the camera through the colour's own read. This is the only cutout of
  * an opaque pixel: the resolve shades what the raster kept and never tests again. The compute
- * raster, which has no derivatives, passes zero and reads level 0 — the finest resident tile under
- * that texel.
+ * raster supplies analytical gradients of its covered sub-triangle so this same sampling path
+ * chooses its footprint instead of forcing the finest level.
  *
- * The host shader declares `uvs`, the colour pool and its page table, then inserts
- * `TILE_POOL_WGSL` (which carries the addressing rule), `COLOR_SAMPLE_WGSL` and
- * `maskAlphaWgsl(...)` before this block.
+ * The test is the hard threshold in every raster and every image, accumulating or not: under
+ * temporal antialiasing the jitter already moves each pixel's sample across its footprint, so the
+ * hard cut accumulates into the pixel's coverage of the alpha as read (`cutoutConverges.test.ts`).
+ * The jitter moves every pixel's sample together, though: where the base map's texels are finer
+ * than half the render pixel, a pattern finer than the pixels would alias into bands it shifts
+ * whole, so a raster that knows the pixel reads the alpha at a point of the pixel's own, the blue
+ * noise's of the image (`maskNoise`), across it (`maskAlphaWgsl`) — noise the accumulation
+ * averages, the threshold still hard. A shadow texel is cut at its centre.
+ *
+ * `vertexAlpha` is the interpolated alpha of the vertex colours (`pageMaskAlpha`), one on a row
+ * that reads none: the diffuse alpha is multiplied by it before the alpha test, and by
+ * the colour factor's, the opacity, saturated (`surfaceOpacity`), as glTF 2.0 does (#748).
+ * Shadows pass one: a depth pass reads no vertex colour.
+ *
+ * `maskAlpha` provides the base map's alpha at the pass's footprint (`maskAlphaWgsl(...)`, on the
+ * pass's pool): the camera's colour read or the shadow's finest tap. The fragment is named after
+ * it, so two variants never share a name. The host shader declares `uvs`, the colour pool and its
+ * page table.
  */
-export const MASK_KEEP_WGSL = `fn maskKeep(page:PageInfo,uv:vec2f,ddx:vec2f,ddy:vec2f)->bool{
- if((page.flags&128u)==0u||(page.flags&8u)==0u){return true;}
+export const maskKeepWgsl = (
+  maskAlpha: MaskAlphaDecl,
+  masks: MaskSet = NO_MASKS,
+  dices = false,
+) => {
+  const graphs = masks.programs.length > 0,
+    dither = masks.noise !== undefined
+  const key = masksKey(masks)
+  const name = `maskKeepWgsl(${maskAlpha.name}${key ? `, ${key}` : ''}${dices ? ', dicing' : ''})`
+  const deps = [maskAlpha, LINE_DASH_WGSL, materialTableWgsl(VIS_BINDINGS.material)]
+  if (graphs) deps.push(maskGraphWgsl(masks))
+  // A graph that displaces is read where the dicing reads a height (`diceHeight`): in the modules that dice (`dices`) alone, the
+  // rasters that only cut by the mask holding no displacement record to read it by.
+  if (dices && masks.programs.some((program) => program.displaces)) deps.push(graphHeightWgsl)
+  if (dither) deps.push(maskDitherWgsl(masks))
+  if (maskAlpha.readsPixel) deps.push(dither ? maskNoiseWgsl(masks) : NO_MASK_NOISE_WGSL)
+  const copies = graphs && masksReadCopies(masks)
+  if (copies) deps.push(INSTANCE_MASK_WGSL, maskReadsCopyWgsl(masks))
+  return wgslBlock(name, deps, maskKeepText(graphs, dither, maskAlpha.readsPixel, copies))
+}
+
+/** A copy's random number and the share its fade takes away, set from the drawn cluster's record
+ *  before the cutout test reads a graph's mask that reads them (`mgInstance`, `maskReadsCopy`), and
+ *  before no other:
+ *  the fade measured from the image's eye to the centre of the copy's bounds, as the opaque resolve
+ *  measures it. */
+const INSTANCE_MASK_WGSL = wgslBlock(
+  'INSTANCE_MASK_WGSL',
+  [PAGE_INFO_COPY_STRUCT_WGSL, INSTANCE_FADE_WGSL, GRAPH_INSTANCE_WGSL],
+  `fn instanceMask(page:PageInfo){
+ mgInstance=vec2f(page.random,mgInstanceFadeOut(page.fade,(page.world*vec4f(page.wpoCentre,1.0)).xyz,graphFrame.eye.xyz));
+}`,
+)
+
+/** The test of `maskKeepWgsl`: a surface that wears a graph is cut by the graph's mask
+ *  (`maskGraphWgsl.ts`) before the map's alpha is looked at (`graphs`); a surface that asks for a
+ *  dither (`dither`) is cut at its value plus the blue noise (`maskDithered`). In a module that does
+ *  either, `maskKeepAt` is the test given the pixel the dither needs (a raster that knows it) and
+ *  `maskKeep` the one without. */
+const maskKeepText = (graphs: boolean, dither: boolean, readsPixel: boolean, copies: boolean) => {
+  // The pixel the camera's read strays across, none where the raster does not know it.
+  const pixel = readsPixel ? (graphs || dither ? ',pixel' : ',vec2f(-1.0)') : ''
+  // The test of an alpha against the surface's threshold, and of a graph's value (its mask less the clip).
+  const alphaTest = (value: string) =>
+    dither ? `maskDithered(m,${value}-m.cut,pixel)>=0.0` : `${value}>=m.cut`
+  const graphTest = (value: string) =>
+    dither ? `maskDithered(m,${value},pixel)>=0.0` : `${value}>=0.0`
+  return `fn ${
+    graphs || dither
+      ? 'maskKeepAt(page:PageInfo,uv:vec2f,vertexAlpha:f32,ddx:vec2f,ddy:vec2f,pixel:vec2f)'
+      : 'maskKeep(page:PageInfo,uv:vec2f,vertexAlpha:f32,ddx:vec2f,ddy:vec2f)'
+  }->bool{
+ if((page.flags&${FLAG_MASK}u)==0u){return true;}
+ let m=materialAt(page.material);
+ // A dashed line's gap (\`lineDash\`): its distance along the line rides the first coordinate.
+ // Without an alpha test, its threshold is zero and the gaps are all it cuts.
+ if(!lineDash(uv.x,m.dash)){return false;}
+${graphs ? ` if(m.graph!=0u){${copies ? 'if(maskReadsCopy(m)){instanceMask(page);}' : ''}return ${graphTest('maskGraphValue(m,uv,ddx,ddy)')};}\n` : ''} if(m.cut<=0.0){return true;}
+ let coverage=saturate(m.opacity);
+ // A row that reads no colour is cut by its base map alone, never by an interpolated one, which
+ // need not round back to one exactly. Without a map, its opacity still cuts it.
+ let coloured=(page.flags&${FLAG_HAS_COLOR}u)!=0u;
+ if((page.flags&${FLAG_HAS_MAP}u)==0u){return ${alphaTest('select(1.0,vertexAlpha,coloured)*coverage')};}
  // Levels of the chain take the MEDIAN of alpha, never its mean: a coarse texel passes the
  // threshold when half of what it covers passed it, so threshold coverage crosses the levels and
  // the cutout stays right at every level. A mean, itself, made the silhouette grow level after
  // level and made the quad opaque during loading.
- return maskAlpha(page.mapIndex,uv,ddx,ddy,(page.flags&${FLAG_SAMPLED}u)!=0u)>=page.baseColor.w;
-}`;
+ var alpha=maskAlpha(m.mapIndex,uv,ddx,ddy,(page.flags&${FLAG_SAMPLED}u)!=0u${pixel})*coverage;
+ if(coloured){alpha*=vertexAlpha;}
+ return ${alphaTest('alpha')};
+}${
+    graphs || dither
+      ? `
+fn maskKeep(page:PageInfo,uv:vec2f,vertexAlpha:f32,ddx:vec2f,ddy:vec2f)->bool{return maskKeepAt(page,uv,vertexAlpha,ddx,ddy,vec2f(-1.0));}`
+      : ''
+  }`
+}

@@ -1,0 +1,197 @@
+import { shippedBytes, sourceBytes, type ByteSource } from '../geometry/cluster/shippedBytes.ts'
+import { retriableError } from '../geometry/cluster/checked.ts'
+import { sha256Hex } from '../geometry/streaming/sha256Hex.ts'
+import { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
+import { madeAt } from '../../../sdk-core/src/contracts/allocation.ts'
+import { ownMemoryPages, PAGE_BYTES } from './wasmMemory.ts'
+
+/**
+ * Loader of the SDK WebAssembly module (`packages/page-codec-wasm`). There is only one module,
+ * hence one instantiation and one linear memory for each thread that runs a kernel — the page's,
+ * made with its first engine (`../session/engine/factory.ts`, `loadEngineCode`), and each page
+ * worker's that cuts (`../geometry/runtime/runtimeCut.ts`): `requireSdkWasm` remembers it, and the
+ * core batch kernels (`wasmArena.ts`, `../geometry/decode/batchRuntime.ts`) work in that same
+ * memory. The module imports nothing and exports only its linear memory and its functions.
+ */
+
+/** Module exports: the batch compute kernels and their arena. */
+export type SdkWasm = {
+  memory: WebAssembly.Memory
+  math_contract(): number
+  /** The layout of the run-time cut's answer it writes (`CUT_VERSION`), the words of the request
+   *  block it reads (`REQUEST_WORDS`) and the geometry page format it checks: checked with its
+   *  compute contract when the engine is made (`../geometry/decode/batchState.ts`, `contracted`). */
+  cut_version(): number
+  request_words(): number
+  page_version(): number
+  math_simd(): number
+  arena_alloc(bytes: number): number
+  arena_free(offset: number, bytes: number): void
+  math_box_transform_batch(out: number, boxes: number, mats: number, n: number): void
+  math_multiply_matrix4_batch(out: number, a: number, b: number, n: number): void
+  /** The answer the last build holds, sized only once built (`page-codec-wasm/src/wasm/held.rs`): its
+   *  byte offset and length in linear memory, and its release; read through `takeHeld`
+   *  (`wasmArena.ts`). */
+  held_at(): number
+  held_length(): number
+  held_free(): void
+  /** The page encoder alone, over the run-time cut's request block (`../geometry/codec/pageRequest.ts`):
+   *  0 written, the page held; 1 refused, its code in the answer block. */
+  encode_page(request: number, answer: number): number
+  /** The run-time cut (`geometry-rust/src/wasm.rs`): the triangles of the same request block cut as
+   *  the compiler cuts them, under `flags` (`wasm/cutAbi.ts`); 0 with the cut held and its length in
+   *  word 0 of `answer`, 1 with a refusal's code there. */
+  runtime_cut(request: number, flags: number, answer: number): number
+  /** The run-time assembly (`geometry-rust/src/wasm.rs`): the placements at `instances` of the
+   *  parts at `parts`, whose roots the request block holds, merged into the levels above them;
+   *  answered as `runtime_cut` answers, each placement's parent with the cut. */
+  runtime_assembly(
+    request: number,
+    parts: number,
+    partCount: number,
+    instances: number,
+    instanceCount: number,
+    answer: number,
+  ): number
+  /** The page decoder (`../geometry/codec/geometryPage.ts`): `page_check` gates a page's header and
+   *  answers its counts, `page_unpack` writes its indices and attributes into a block of the
+   *  decoded bytes, `page_resident` writes the resident page the install pass writes into the pool
+   *  and holds it; each 0 when it succeeds, 1 with the refusal's code in the answer block. `pool`
+   *  is the block that says where the pool lies, for a page that names the vertices of other
+   *  clusters (`POOL_WORDS`), 0 for a page that names none. */
+  page_check(data: number, length: number, maxDecodedBytes: number, answer: number): number
+  page_resident(
+    data: number,
+    length: number,
+    maxDecodedBytes: number,
+    answer: number,
+    pool: number,
+  ): number
+  page_unpack(
+    data: number,
+    length: number,
+    maxDecodedBytes: number,
+    answer: number,
+    out: number,
+    pool: number,
+  ): number
+  /** The culling hierarchy of pages built apart (`../geometry/codec/cullingBuilder.fixture.ts`): 0
+   *  built, the answer held; 1 refused. */
+  culling_build(records: number, count: number, meta: number): number
+  /** The retained ranks' marks (`page-codec-wasm/src/wasm/ranks.rs`): one pass over the bootstrap,
+   *  shown and cut lists of packed pages — `lists` three byte offsets, `lens` their lengths — and
+   *  the bundles of the cut's pages, written into `marked`, their count answered. Every argument
+   *  but `pages`, `pass` and `capacity` is a byte offset into the arena
+   *  (`../geometry/streaming/hostRanks.ts`). */
+  ranks_mark(
+    rankOf: number,
+    pages: number,
+    starts: number,
+    ranks: number,
+    tabled: number,
+    pageStarts: number,
+    pageRanks: number,
+    lists: number,
+    lens: number,
+    passes: number,
+    closed: number,
+    pass: number,
+    capacity: number,
+    marked: number,
+  ): number
+}
+
+/** The instantiation: the module, or none where it cannot run here; rejected with the engine's
+ *  error (`instantiate`). Kept as `held` keeps. */
+let pending: Promise<SdkWasm | null> | null = null
+let ready: SdkWasm | null = null
+/** The module's bytes, read from the source the first ask names — what it is instantiated
+ *  from —, and their digest once asked (`sdkWasmIdentity`). Each kept as `held` keeps. */
+let bytes: Promise<Uint8Array<ArrayBuffer>> | null = null,
+  identity: Promise<string> | null = null
+
+/**
+ * THE ONE RULE OF WHAT THIS LOADER KEEPS: `made`, which its holder keeps — the bytes, the digest,
+ * the instantiation —, the holder let go (`forget`) on every failure but one another request
+ * would meet again (`retriableError`): the server's refusal of the file, a 4xx, or its address cut
+ * off. A read the network or the server failed, a memory the browser refused as the memory a page
+ * holds changes, the engine's own defect, are made again at the next ask, where the failure would
+ * answer every ask until the page reloads; a refusal that would fail again stays kept, said at
+ * every ask without asking the server again.
+ */
+function held<T>(made: Promise<T>, forget: () => void) {
+  return made.catch((error: unknown) => {
+    if (retriableError(error)) forget()
+    throw error
+  })
+}
+
+/** Resource shipped next to the module: the browser takes it by URL, not from disk. */
+const resource = () => shippedBytes(new URL('./kernels.wasm', import.meta.url).href)
+
+/** The module's bytes (`bytes`), read from `source` at the first ask, as a byte view
+ *  (`sourceBytes`). */
+const moduleBytes = (source: ByteSource) =>
+  (bytes ??= held(sourceBytes(source), () => {
+    bytes = null
+  }))
+
+/** The module instantiated from `source`'s bytes, through the engine's door to its stores
+ *  (`madeAt`) for the memory it defines (`ownMemoryPages`). A browser that refuses it — each
+ *  WebAssembly memory reserves its address space, which a renderer runs out of — is
+ *  `MEMORY_REFUSED`, asked again by the next caller (`requireSdkWasm`, `held`); a start no store may
+ *  ask is the engine's defect, said at every ask; a module that cannot run here never can. A read
+ *  that failed — a body cut on its way among them — rejects as it failed: no module that cannot
+ *  run here. */
+async function instantiate(source: ByteSource): Promise<SdkWasm | null> {
+  if (typeof WebAssembly === 'undefined') return null
+  const bytes = await moduleBytes(source)
+  try {
+    const door = 'The memory of the SDK module (kernels.wasm)'
+    const { instance } = await madeAt(door, ownMemoryPages(bytes), PAGE_BYTES, () =>
+      WebAssembly.instantiate(bytes, {}),
+    )
+    return (ready = instance.exports as unknown as SdkWasm)
+  } catch (error) {
+    if (error instanceof EngineError) throw error
+    return null
+  }
+}
+
+/**
+ * The module, instantiated once and for all, or an error naming that the page encoder has nowhere
+ * to run: the run-time cut writes its pages with it and has no second encoder. The host may supply
+ * the bytes — that is what Node does, which cannot follow a file URL with `fetch`. Every failure
+ * but one another request would meet again (a 4xx, an address cut off) is made again at the next
+ * call (`held`).
+ * @throws EngineError `RESOURCE_HTTP_ERROR` when the module's file could not be read, asked again
+ *   at the next call unless that read would fail again (`held`) — a body cut on its way rejects with its
+ *   own error, asked again too; `MEMORY_REFUSED` when the browser refused the module its memory,
+ *   its bytes said, asked again at the next call; `INTERNAL` when the module asks a start no store
+ *   may.
+ */
+export async function requireSdkWasm(source: ByteSource = resource): Promise<SdkWasm> {
+  const module = await (pending ??= held(instantiate(source), () => {
+    pending = null
+  }))
+  if (!module || typeof module.encode_page !== 'function') throw new Error('SDK_WASM_UNAVAILABLE')
+  return module
+}
+
+/** The digest of the module's bytes (`moduleBytes`), taken at the first ask and never by
+ *  instantiating it: what a result it made is kept under, so that another build of it never reads
+ *  one (`../geometry/runtime/cutStore.ts`) — a page worker answering from that store holds no
+ *  memory of the module's, which only one that runs a kernel takes. A read that failed is asked
+ *  again at the next ask (`held`). */
+export function sdkWasmIdentity() {
+  return (identity ??= held(moduleBytes(resource).then(sha256Hex), () => {
+    identity = null
+  }))
+}
+
+/** The module once `requireSdkWasm` has resolved, for the code that runs after its family has
+ *  loaded (`../session/host/families.ts`) and cannot wait: an error naming that it was not awaited. */
+export function loadedSdkWasm(): SdkWasm {
+  if (!ready) throw new Error('SDK_WASM_UNAVAILABLE')
+  return ready
+}

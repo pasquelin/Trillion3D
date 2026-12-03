@@ -1,19 +1,16 @@
 //! A Blender mesh to triangulated geometry.
 //!
-//! The mesh is described by corners: an offset array says where each face starts in the corner
-//! sequence, and each corner points to a vertex. UVs live at the corner, the material index and
-//! the "sharp face" mark live at the face. N-gons are ear-clipped in the plane of their normal,
-//! which keeps exactly the vertices, area and orientation of a planar face, whether convex or
-//! concave.
-//!
-//! No normal is stored in a Blender file: they are computed at read time, flat for a sharp face,
-//! area-averaged for a smooth face, and cut on the edges `sharp_edge` marks — it is
-//! `.corner_edge` that says which edge leaves each corner.
+//! Corners point to vertices; face offsets delimit corners; N-gons are ear-clipped.
+//! Normals are computed at read time from face and sharp-edge marks.
 use super::*;
 
-/// Mesh-read ceilings, so a damaged file never asks for an allocation it does not have the bytes to fill.
-const MAX_VERTICES: usize = 64 * 1024 * 1024;
-const MAX_CORNERS: usize = 256 * 1024 * 1024;
+/// Minimum allocation from announced counts, checked against the job's RAM budget.
+pub(super) fn announced_bytes(vertices: usize, corners: usize, edges: usize) -> usize {
+    vertices
+        .saturating_mul(12)
+        .saturating_add(corners.saturating_mul(4))
+        .saturating_add(edges)
+}
 
 /// The geometry of a mesh, as the file carries it.
 pub(super) struct Geometry {
@@ -55,22 +52,23 @@ impl Geometry {
 fn unsupported(mesh: &str, what: &str) -> CompilerError {
     refused(
         "blend-mesh-layout-unsupported",
-        format!("blend: mesh {mesh} carries no {what}; this reader reads the named-attribute layout of Blender 4.4 and later"),
+        format!("blend: mesh {mesh} carries no {what}; this reader reads the mesh layouts of Blender 2.8 and later"),
     )
 }
 
-/// Reads the geometry of a mesh. A mesh that does not carry the named-attribute layout is
-/// refused by name rather than guessed.
-pub(super) fn read(mesh: &At<'_>, name: &str) -> Result<Geometry> {
+/// Reads the geometry of a mesh, whichever layout `attrs` decoded it from. A mesh that carries
+/// none of them is refused by name rather than guessed.
+/// `room` is what the job's RAM budget leaves the scene binary.
+pub(super) fn read(mesh: &At<'_>, name: &str, room: usize) -> Result<Geometry> {
     let vertices = mesh.int("totvert", 0).max(0) as usize;
     let corner_count = mesh.int("totloop", 0).max(0) as usize;
     let faces = mesh.int("totpoly", 0).max(0) as usize;
     let edges = mesh.int("totedge", 0).max(0) as usize;
-    if vertices > MAX_VERTICES || corner_count > MAX_CORNERS || edges > MAX_CORNERS {
-        return Err(refused(
-            "blend-too-large",
-            format!("blend: mesh {name} announces more vertices or corners than this reader reads"),
-        ));
+    let needed = announced_bytes(vertices, corner_count, edges);
+    if needed > room {
+        return Err(too_large(format!(
+            "blend: mesh {name} announces {vertices} vertices, {corner_count} corners and {edges} edges, at least {needed} bytes, past the {room} bytes this job's RAM budget (ramBudgetMb) leaves the scene binary"
+        )));
     }
     let table = attrs::attributes(mesh);
     let positions = named(&table, "position", attrs::POINT, attrs::FLOAT3)
@@ -81,7 +79,7 @@ pub(super) fn read(mesh: &At<'_>, name: &str) -> Result<Geometry> {
         .map(|attr| attr.ints(corner_count))
         .filter(|values| values.len() == corner_count)
         .ok_or_else(|| unsupported(name, ".corner_vert attribute"))?;
-    let offsets = offsets(mesh, faces, corner_count)
+    let offsets = offsets(mesh, &table, faces, corner_count)
         .ok_or_else(|| unsupported(name, "readable face offsets"))?;
     if corners
         .iter()
@@ -116,7 +114,7 @@ pub(super) fn read(mesh: &At<'_>, name: &str) -> Result<Geometry> {
 /// The hard edge of each corner. Blender marks hardness on the edge, and `.corner_edge` says
 /// which edge leaves each corner: a mesh without `sharp_edge` yields an empty array, which marks
 /// nothing, rather than an array of falses as long as its corners.
-fn hard(table: &[(String, attrs::Attr<'_>)], corners: &[i32], edges: usize) -> Vec<bool> {
+fn hard(table: &Table<'_>, corners: &[i32], edges: usize) -> Vec<bool> {
     let Some(sharp) = named(table, "sharp_edge", attrs::EDGE, attrs::BOOLEAN)
         .map(|attr| attr.bools(edges))
         .filter(|values| values.iter().any(|edge| *edge))
@@ -154,12 +152,22 @@ fn named<'t, 'b>(
         .map(|(_, attr)| attr)
 }
 
-/// Face offsets: an array of `faces + 1` increasing integers, bounded by the corners.
-fn offsets(mesh: &At<'_>, faces: usize, corners: usize) -> Option<Vec<u32>> {
-    let bytes = ["poly_offset_indices", "face_offset_indices"]
+/// The attributes of a mesh, by name.
+type Table<'a> = [(String, attrs::Attr<'a>)];
+
+/// Face offsets: `faces + 1` increasing integers bounded by the corners, or each face's first.
+fn offsets(mesh: &At<'_>, table: &Table<'_>, faces: usize, corners: usize) -> Option<Vec<u32>> {
+    let values = match ["poly_offset_indices", "face_offset_indices"]
         .into_iter()
-        .find_map(|name| mesh.block(name))?;
-    let values = bytes::ints(bytes, faces + 1);
+        .find_map(|name| mesh.block(name))
+    {
+        Some(bytes) => bytes::ints(bytes, faces + 1),
+        None => named(table, ".face_start", attrs::FACE, attrs::INT32)?
+            .ints(faces)
+            .into_iter()
+            .chain([i32::try_from(corners).ok()?])
+            .collect(),
+    };
     if values.len() != faces + 1 {
         return None;
     }
@@ -178,7 +186,7 @@ fn offsets(mesh: &At<'_>, faces: usize, corners: usize) -> Option<Vec<u32>> {
 
 /// The UV layer kept: the first two-component float layer held by the corners and named by the
 /// author. Blender's internal layers start with a dot, and are not one.
-fn uv(table: &[(String, attrs::Attr<'_>)], corners: usize) -> Vec<f32> {
+fn uv(table: &Table<'_>, corners: usize) -> Vec<f32> {
     table
         .iter()
         .find(|(name, attr)| {

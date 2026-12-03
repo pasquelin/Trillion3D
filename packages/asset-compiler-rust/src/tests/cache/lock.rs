@@ -1,7 +1,7 @@
 use super::*;
 
 /// Cache consistency held regardless of outcome: published pointer names key whose
-/// folder exists, and each page named by sidecar columns is still on
+/// folder exists, and each geometry container its manifest names is still on
 /// disk. Exactly what concurrent purge destroys.
 fn assert_cache_coherent(o: &Options) {
     let pointer = read_json(&o.scope_directory().join("manifest.json"));
@@ -11,16 +11,15 @@ fn assert_cache_coherent(o: &Options) {
         directory.join("clusters.json").exists(),
         "the pointer names {key}, whose directory is gone"
     );
-    let binary = fs::read(directory.join(MANIFEST_BINARY_FILE)).expect("sidecar");
-    for digest in manifest_binary::digests(&binary).expect("sidecar columns") {
+    for digest in geometry_files(&directory) {
         assert!(
             object_path(o, &digest).exists(),
-            "the page {digest} the manifest names is gone"
+            "the geometry file {digest} the manifest names is gone"
         );
     }
 }
 
-/// A02: two concurrent compilations of same cache. Cache keeps single pointer per scope
+/// Two concurrent compilations of same cache. Cache keeps single pointer per scope
 /// and purges after each write: without mutual exclusion, one purge erases key and
 /// objects other just published. Each compilation must succeed or be refused,
 /// cache remaining readable in both cases.

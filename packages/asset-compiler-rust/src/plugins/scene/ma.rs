@@ -1,14 +1,11 @@
 //! `ma` (Maya ASCII) scene driver: a MEL command file becomes an intermediate glTF scene.
 //! **No command is executed**: the file is read as data.
 //!
-//! **Provenance and licence, written here as in `docs/COMPILER.md` § "Input formats".** This reader is written in this
-//! repository from Autodesk's public documentation: the form of a `.ma` — a sequence of MEL
-//! commands ended by `;` —, the commands `requires`, `currentUnit`, `createNode`, `setAttr`,
+//! **Scope.** The form of a `.ma` is a sequence of MEL commands ended by `;`. This reader
+//! understands the commands `requires`, `currentUnit`, `createNode`, `setAttr`,
 //! `connectAttr`, `parent` and `fileInfo`, and the attribute names of `transform`, `mesh`,
 //! `lambert`, `phong`, `blinn`, `standardSurface`, `file`, `place2dTexture`, `bump2d` and
-//! `shadingEngine` nodes. **No Autodesk code or SDK is reused**, no crate is added to the
-//! repository for this format, nothing is deciphered or circumvented. The licence of the
-//! imported scene remains that of its author.
+//! `shadingEngine` nodes. Nothing is deciphered or circumvented.
 //!
 //! **Safety.** A `.ma` is a program: it can carry scripts. This driver is not an interpreter.
 //! It only recognizes the commands of the subset above and **counts all the others by their
@@ -31,10 +28,11 @@
 //!
 //! **What it counts on the report without returning it**: see the `ma-*` constants of `report.rs`.
 use super::*;
-use crate::import::{Report, SceneTables as Scene};
+use crate::plugins::scene::codes::{FILE_INVALID, SIZE_UNSUPPORTED};
+use crate::plugins::scene::convert::{Report, SceneTables};
 use crate::CompilerError;
 use serde_json::json;
-use std::{collections::HashMap, fs, sync::atomic::Ordering, time::Instant};
+use std::{collections::HashMap, fs, time::Instant};
 
 mod attr;
 mod build;
@@ -69,12 +67,6 @@ const NAME: &str = "ma";
 /// First line Autodesk writes at the front of a Maya ASCII file.
 const HEADER: &str = "//Maya ASCII";
 
-/// The file is not a Maya ASCII: its first line does not announce it, or a string literal is
-/// never closed — a file cut in the middle of a name is not read through to the end.
-pub(super) const FILE_INVALID: &str = "ma-file-invalid";
-/// The file, or one of its arrays, exceeds the driver's allocation ceiling.
-pub(super) const SIZE_UNSUPPORTED: &str = "ma-size-unsupported";
-
 /// Ceiling of the file read: a command text beyond it is not loaded into memory.
 const MAX_BYTES: u64 = 512 * 1024 * 1024;
 /// Ceiling of an attribute array, in elements: an absurd index does not cause allocation.
@@ -101,22 +93,7 @@ impl ScenePlugin for Ma {
     fn accepts_head(&self, head: &[u8]) -> bool {
         head.starts_with(HEADER.as_bytes())
     }
-    fn prepare(&self, request: &SceneRequest<'_>) -> Result<PreparedScene> {
-        convert::convert(request, self).map(|directory| request.converted(directory))
+    fn convert(&self, request: &SceneRequest<'_>) -> Result<PathBuf> {
+        convert::convert(request, self)
     }
-}
-
-/// The requested file. A directory that carries several `.ma` is an ambiguity: the compiler
-/// does not choose the scene in the caller's place, who names a precise file as source.
-fn source_file(inputs: &[PathBuf]) -> Result<&Path> {
-    if let [one] = inputs {
-        return Ok(one.as_path());
-    }
-    Err(CompilerError::new(
-        "SOURCE_FORMAT_AMBIGUOUS",
-        format!(
-            "ma: name the Maya ASCII file to compile; this source carries {} of them",
-            inputs.len()
-        ),
-    ))
 }

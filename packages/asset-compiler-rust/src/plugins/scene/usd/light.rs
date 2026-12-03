@@ -4,16 +4,15 @@
 //! area source) and `DistantLight` (directional), plus the `ShapingAPI` that makes a light a
 //! spotlight, and the `ShadowAPI` that says whether it carries a shadow. Any other `UsdLux`
 //! type — `DomeLight`, `CylinderLight`, `GeometryLight`, `PortalLight`, and filters — stays
-//! counted by `world::LIGHT`, for lack of a punctual equivalent.
+//! counted by `crate::plugins::scene::codes::LIGHT_UNSUPPORTED`, for lack of a punctual equivalent.
 //!
 //! **Units.** `UsdLux` is radiometric and relative: a light emits the radiance
 //! `inputs:intensity · 2^inputs:exposure`, which `inputs:normalize` divides by the source area.
 //! The radiant intensity of a surface light is therefore that radiance multiplied by the
 //! projected area of its geometry — `π r²` for a sphere or a disk, `width × height` for a
-//! rectangle —, and the illuminance of a `DistantLight` is directly that radiance. glTF, for
-//! its part, is photometric: the conversion is the multiplication by `LUMENS_PER_WATT`, the
-//! constant that `compiler_lights` then divides again to return to the engine's radiometric.
-//! Nothing is invented between the two, no spectrum is assumed.
+//! rectangle —, and the illuminance of a `DistantLight` is directly that radiance. The glTF
+//! written carries that number as its candelas or lux, which `compiler::lights` reads back
+//! unchanged. Nothing is invented between the two, no spectrum is assumed.
 //!
 //! **Emitter radius** comes from the native datum: `inputs:radius` for a sphere or a disk, the
 //! half-diagonal of `inputs:width` × `inputs:height` for a rectangle. It is written in world
@@ -21,6 +20,7 @@
 //! an angular diameter, not a length: a directional has neither centre nor range, and the
 //! engine contract already refuses it any envelope.
 use super::*;
+use trillion3d_math::scalar::half_diagonal;
 
 /// Default half-angle of the `ShapingAPI` cone, in degrees.
 const DEFAULT_CONE: f64 = 90.0;
@@ -58,15 +58,18 @@ pub(super) fn build(
     scale: f64,
 ) -> Option<usize> {
     let Some(shape) = shape(type_name) else {
-        world.refuse(world::LIGHT);
+        world
+            .scene
+            .report
+            .add(crate::plugins::scene::codes::LIGHT_UNSUPPORTED);
         return None;
     };
-    let radiance = number(world, prim, "inputs:intensity", 1.0)
-        * number(world, prim, "inputs:exposure", 0.0).exp2();
+    let intensity = number(world, prim, "inputs:intensity", 1.0);
+    let exposure = number(world, prim, "inputs:exposure", 0.0);
     let (area, radius) = extent(world, prim, &shape, scale);
     let normalized = flag(world, prim, "inputs:normalize").unwrap_or(false);
     let cone = cone(world, prim);
-    let source = crate::import::LightSource {
+    let source = crate::plugins::scene::convert::LightSource {
         name: prim.path().name().unwrap_or("Light").to_string(),
         kind: match (&shape, cone.is_some()) {
             (Shape::Distant, _) => "directional",
@@ -74,16 +77,18 @@ pub(super) fn build(
             (_, false) => "point",
         },
         colour: colour(world, prim),
-        intensity: crate::compiler_lights::photometric(
-            radiance * if normalized { 1.0 } else { area },
+        intensity: crate::compiler::lights::radiometric_intensity(
+            intensity,
+            exposure,
+            if normalized { 1.0 } else { area },
         ),
         cone,
         casts_shadow: flag(world, prim, "inputs:shadow:enable"),
-        emitter_radius: radius.filter(|value| value.is_finite() && *value > 0.0),
+        emitter_radius: radius,
     };
-    world.scene.lights.push(source.json());
+    let rank = world.scene.light(&source);
     world.count("lights", 1);
-    Some(world.scene.lights.len() - 1)
+    Some(rank)
 }
 
 /// Projected area of the source, in square metres, and the radius of its envelope, in metres. A
@@ -102,7 +107,7 @@ fn extent(
         Shape::Rect => {
             let width = number(world, prim, "inputs:width", DEFAULT_SIDE) * scale;
             let height = number(world, prim, "inputs:height", DEFAULT_SIDE) * scale;
-            (width * height, Some(width.hypot(height) / 2.0))
+            (width * height, Some(half_diagonal(width, height)))
         }
         Shape::Distant => (1.0, None),
     }
@@ -119,17 +124,14 @@ fn cone(world: &mut World<'_>, prim: &usd::Prim) -> Option<(f64, f64)> {
     } else {
         DEFAULT_CONE.to_radians()
     };
-    Some(crate::import::cone_angles(outer, softness))
+    Some(crate::plugins::scene::convert::cone_angles(outer, softness))
 }
 
 /// Light colour, finite and non-negative channels; white by default, like `UsdLux`.
 fn colour(world: &mut World<'_>, prim: &usd::Prim) -> [f64; 3] {
-    let Some((value, sampled)) = read::first(&prim.attribute("inputs:color")) else {
+    let Some(value) = world.first(prim, "inputs:color") else {
         return [1.0; 3];
     };
-    if sampled {
-        world.refuse(world::TIME_SAMPLE);
-    }
     read::triple(&value).map_or([1.0; 3], |rgb| {
         rgb.map(|c| if c.is_finite() && c >= 0.0 { c } else { 1.0 })
     })
@@ -145,18 +147,10 @@ fn number(world: &mut World<'_>, prim: &usd::Prim, name: &str, default: f64) -> 
 /// A numeric attribute written by the light, and nothing when it does not write it: that is
 /// how a light shaped as a spotlight is distinguished from a light that is not.
 fn read(world: &mut World<'_>, prim: &usd::Prim, name: &str) -> Option<f64> {
-    let (value, sampled) = read::first(&prim.attribute(name))?;
-    if sampled {
-        world.refuse(world::TIME_SAMPLE);
-    }
-    read::number(&value)
+    read::number(&world.first(prim, name)?)
 }
 
 /// A boolean attribute written by the light, and nothing when it does not write it.
 fn flag(world: &mut World<'_>, prim: &usd::Prim, name: &str) -> Option<bool> {
-    let (value, sampled) = read::first(&prim.attribute(name))?;
-    if sampled {
-        world.refuse(world::TIME_SAMPLE);
-    }
-    read::flag(&value)
+    read::flag(&world.first(prim, name)?)
 }

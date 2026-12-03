@@ -1,30 +1,33 @@
-//! Complete cutout pipeline: scene with foliage declared in blend, answer
-//! sheet compiler produces, and what answer changes in product.
+//! A blended material whose image is a cutout is cut (`texture/cutouts.rs`); any other keeps the
+//! blend mode its source authored.
 //!
 //! Texture written here in PNG rather than committed: shape tested,
 //! reading in code expresses measured property better than binary file.
 use super::*;
+use crate::tests::textures::previews_source::encode;
+use trillion3d_math::scalar::unit_to_byte_f32;
 
 /// Leaf: full disc with 3-pixel softened edge, empty background.
 fn sheet_png() -> Vec<u8> {
-    let image = image::RgbaImage::from_fn(64, 64, |x, y| {
+    encode(image::RgbaImage::from_fn(64, 64, |x, y| {
         let (dx, dy) = (x as f32 - 31.5, y as f32 - 31.5);
         let rayon = (dx * dx + dy * dy).sqrt();
-        let part = ((21.0 - rayon) / 3.0).clamp(0.0, 1.0);
-        image::Rgba([40, 120, 40, (part * 255.0).round() as u8])
-    });
-    let mut png = Vec::new();
-    image
-        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
-        .expect("png");
-    png
+        image::Rgba([40, 120, 40, unit_to_byte_f32((21.0 - rayon) / 3.0)])
+    }))
 }
 
-/// Textured quad with material declared in blend, ready to compile.
-fn scene_feuillage() -> (PathBuf, Options) {
+/// Veil: alpha rising across the image, far too much of it between the ends to be a rim.
+fn veil_png() -> Vec<u8> {
+    encode(image::RgbaImage::from_fn(64, 64, |x, _| {
+        image::Rgba([40, 120, 40, unit_to_byte_f32(x as f32 / 63.0)])
+    }))
+}
+
+/// Textured quad with material declared in blend, of the image `png`, ready to compile.
+fn scene_feuillage(png: Vec<u8>) -> (PathBuf, Options) {
     let (root, mut options) = cube_fixture();
     let source = options.source.clone();
-    fs::write(source.join("feuille.png"), sheet_png()).expect("texture");
+    fs::write(source.join("feuille.png"), png).expect("texture");
     let mut gltf = read_json(&source.join("cube.gltf"));
     gltf["materials"] = json!([{"alphaMode":"BLEND","name":"feuillage",
         "pbrMetallicRoughness":{"baseColorTexture":{"index":0}}}]);
@@ -44,78 +47,47 @@ fn scene_feuillage() -> (PathBuf, Options) {
     (root, options)
 }
 
-fn answer_sheet(options: &Options) -> Value {
-    read_json(&options.cache.join(crate::cutout::DECISIONS_FILE))
-}
-
-// Behavior: each compiled model gets answer sheet, whether items to decide
-// or not. Sheet carries measurement and proposal, answer null:
-// until decided, blend remains blend.
-#[test]
-fn each_model_leaves_with_its_sheet() {
-    let (_root, options) = scene_feuillage();
-    let result = compile(&options, |_| {}).expect("compile");
-    let sheet = answer_sheet(&options);
-    let (_, entry) = sheet["textures"]
-        .as_object()
-        .expect("textures")
-        .iter()
-        .next()
-        .expect("one");
-    assert_eq!(
-        entry["proposal"],
-        json!("cutout"),
-        "the sheet is proposed as cutout"
-    );
-    assert_eq!(entry["cutout"], Value::Null, "nobody has decided yet");
-    assert_eq!(entry["image"], json!("feuille.png"));
-    assert_eq!(result["primitives"][0]["pass"], json!("clustered-blend"));
-    assert_eq!(result["cutouts"]["pending"], json!(1));
-    assert_eq!(
-        result["cutouts"]["version"],
-        json!(crate::cutout::SHEET_VERSION)
-    );
-}
-
-// Behavior: answer in sheet sets foliage to mask at glTF threshold,
-// primitive leaves blend path for exact clusters — single draw call
-// instead of per-item call. Published `source.gltf` carries reclassified material:
-// that is what the engine reads to shade.
-#[test]
-fn a_recorded_answer_turns_the_foliage_to_cutout() {
-    let (_root, options) = scene_feuillage();
-    let first = compile(&options, |_| {}).expect("first compile");
-    let mut sheet = answer_sheet(&options);
-    for (_, entry) in sheet["textures"]
-        .as_object_mut()
-        .expect("textures")
-        .iter_mut()
-    {
-        entry["cutout"] = json!(true);
-    }
-    fs::write(
-        options.cache.join(crate::cutout::DECISIONS_FILE),
-        serde_json::to_vec(&sheet).expect("sheet"),
-    )
-    .expect("write");
-    let second = compile(&options, |_| {}).expect("second compile");
-    assert_eq!(second["primitives"][0]["pass"], json!("exact-clusters"));
-    assert_eq!(
-        second["cutouts"]["changes"]["applied"][0]["material"],
-        json!(0)
-    );
-    assert_ne!(
-        first["key"], second["key"],
-        "an answer changes the product identity"
-    );
+/// The first material of the `source.gltf` published for `options`, and the pass of its primitive.
+fn published_material(options: &Options) -> (Value, Value) {
+    let result = compile(options, |_| {}).expect("compile");
     let published = read_json(
         &options
             .cache
             .join("native")
             .join("full")
-            .join(second["key"].as_str().expect("key"))
+            .join(result["key"].as_str().expect("key"))
             .join("source.gltf"),
     );
-    assert_eq!(published["materials"][0]["alphaMode"], json!("MASK"));
-    assert_eq!(published["materials"][0]["alphaCutoff"], json!(0.5));
+    (
+        published["materials"][0].clone(),
+        result["primitives"][0]["pass"].clone(),
+    )
+}
+
+// Behavior: a leaf declared in blend whose texture is present or absent at every texel but for its
+// rim is cut at glTF's own half: its primitive leaves the blend path, and the published
+// `source.gltf` carries the cut. The source file stays as authored.
+#[test]
+fn foliage_authored_in_blend_is_cut_by_its_image() {
+    let (_root, options) = scene_feuillage(sheet_png());
+    let source = fs::read(options.source.join("cube.gltf")).expect("source");
+    let (material, pass) = published_material(&options);
+    assert_eq!(material["alphaMode"], json!("MASK"));
+    assert_eq!(material["alphaCutoff"], json!(0.5));
+    assert_eq!(pass, json!("exact-clusters"));
+    assert_eq!(
+        fs::read(options.source.join("cube.gltf")).expect("source"),
+        source
+    );
+}
+
+// Behavior: a veil declared in blend, whose alpha is meant, stays blend: its primitive takes the
+// blend path and the published `source.gltf` carries the material as authored, with no cutoff added.
+#[test]
+fn a_veil_authored_in_blend_stays_blend() {
+    let (_root, options) = scene_feuillage(veil_png());
+    let (material, pass) = published_material(&options);
+    assert_eq!(material["alphaMode"], json!("BLEND"));
+    assert!(material.get("alphaCutoff").is_none());
+    assert_eq!(pass, json!("clustered-blend"));
 }

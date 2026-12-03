@@ -56,7 +56,7 @@ fn single_job_prints_a_pointer_and_streams_events() {
 fn batch_runs_every_job_and_summarises() {
     let (root, obj, cache) = fixture("batch");
     let spec = root.join("jobs.json");
-    fs::write(&spec,serde_json::json!({"workers":2,"ramBudgetMb":256,"jobs":[{"id":"a","source":obj,"cache":cache.join("a"),"resourceBaseUrl":"/a/"},{"id":"b","source":obj,"cache":cache.join("b"),"resourceBaseUrl":"/b/","simplification":"qem-endpoints"},{"id":"missing","source":root.join("nope.obj"),"cache":cache.join("c"),"resourceBaseUrl":"/c/"}]}).to_string()).expect("spec");
+    fs::write(&spec,serde_json::json!({"workers":2,"ramBudgetMb":256,"jobs":[{"id":"a","source":obj,"cache":cache.join("a"),"resourceBaseUrl":"/a/"},{"id":"b","source":obj,"cache":cache.join("b"),"resourceBaseUrl":"/b/","simplification":"none"},{"id":"missing","source":root.join("nope.obj"),"cache":cache.join("c"),"resourceBaseUrl":"/c/"}]}).to_string()).expect("spec");
     let output = Command::new(env!("CARGO_BIN_EXE_trillion3d-compiler"))
         .args(["--jobs", spec.to_str().unwrap()])
         .stdin(Stdio::null())
@@ -153,7 +153,7 @@ fn version_flag_describes_the_build() {
     let scene = v["plugins"]["scene"].as_array().expect("scene plugins");
     assert_eq!(
         plugin_names(scene).join(" "),
-        "gltf fbx obj unity blend zip unitypackage alembic usd usdz ma"
+        "gltf fbx obj unity blend zip unitypackage alembic usd usdz ma world"
     );
     let fbx = scene.iter().find(|p| p["name"] == "fbx").expect("fbx");
     assert!(fbx["version"].as_str().unwrap().contains("ufbx"));

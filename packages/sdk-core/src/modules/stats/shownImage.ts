@@ -1,0 +1,51 @@
+import {
+  HELD_FRAME_VERDICTS,
+  SHOWN_FRAME_VERDICTS,
+  type FrameMetrics,
+} from '../../contracts/metrics.ts'
+import { finiteOrNull } from '../../diagnostic/frameTime.ts'
+
+/**
+ * The stats panel's header rate is one image's, never a mean: the last image a person was shown,
+ * 1000 over its real interval from the image shown before it. Each frame files its interval here
+ * (`fileShown`): the one the engine's time instrument files in its row (`rafIntervalMs`, the row's
+ * `intervalMs`), summed over the images drawn since the last one shown, a withheld one included.
+ * Every other figure of the panel is the instrument's window (`TimeWindow`).
+ *
+ * Cost: `fileShown` runs on every frame of the world read, in the frame hook: two set lookups and
+ * three field writes, nothing made — O(1), no allocation.
+ */
+export interface ShownInterval {
+  /** The last image shown's interval from the image shown before it, ms; `null` unmeasured or
+   *  before one. */
+  ms: number | null
+  /** The drawn images' intervals summed since the last image shown, ms; NaN once one was
+   *  unmeasured. The first image filed counts its own interval alone: the images drawn before it
+   *  are not known. The panel's collector starts its `ms` at the interval of the last image shown
+   *  the module filed before it (`StatsFiled.lastShownMs`), its own alone likewise. */
+  sinceMs: number
+}
+
+/** Whether the frame of `metrics` showed an image: not held, its verdict a shown one, or none from
+ *  an engine that does not hold its frames. */
+export const showsImage = ({ frameHeld, frameVerdict }: FrameMetrics) =>
+  !frameHeld && (!frameVerdict || SHOWN_FRAME_VERDICTS.has(frameVerdict))
+
+/** A world's shown interval, before any frame. */
+export const shownInterval = (): ShownInterval => ({ ms: null, sinceMs: 0 })
+
+/**
+ * Files a frame's `metrics` into `into`: a frame held (`frameHeld`, a held verdict) drew no image
+ * and files nothing; an image drawn adds its interval to the sum since the last shown; one shown (a
+ * shown verdict, or none from an engine that does not hold its frames) takes that sum as its
+ * interval. Returns whether an image was shown. O(1), nothing made: it runs every frame.
+ */
+export function fileShown(into: ShownInterval, metrics: FrameMetrics) {
+  const verdict = metrics.frameVerdict
+  if (metrics.frameHeld || (verdict && HELD_FRAME_VERDICTS.has(verdict))) return false
+  into.sinceMs += finiteOrNull(metrics.rafIntervalMs) ?? Number.NaN
+  if (!showsImage(metrics)) return false
+  into.ms = finiteOrNull(into.sinceMs)
+  into.sinceMs = 0
+  return true
+}

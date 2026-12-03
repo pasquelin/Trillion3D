@@ -1,23 +1,36 @@
 //! Cancellation reread **inside** a mesh.
 //!
 //! A token read once per object is not enough: a scene of a single object with a million
-//! faces then only stops once that million has been laid down. Drivers that split faces
-//! therefore reread the token by slice, all through this helper and under the same named
-//! refusal — a relaxed read every few thousand faces, which the corpus does not notice.
+//! faces then only stops once that million has been laid down. Drivers that split faces or
+//! compute corner normals reread the token by slice, through this helper and the same named
+//! refusal — a relaxed read every few thousand work items.
 use crate::CompilerError;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-/// Faces between two token reads: enough that the read weighs nothing, few enough that a
-/// huge mesh stops without waiting for its last face.
+/// Work items between token reads: faces or corners, according to the mesh stage.
 const SLICE: usize = 4096;
 
 /// True when the token is raised, reread at the start of each slice. `done` is the number of
-/// faces already laid down by this mesh.
+/// work items already visited by this mesh stage.
 pub(super) fn stopped(cancelled: &AtomicBool, done: usize) -> bool {
-    done.is_multiple_of(SLICE) && cancelled.load(Ordering::Relaxed)
+    done.is_multiple_of(SLICE) && raised(cancelled)
 }
 
-/// Refusal that a cancelled compilation carries, the same for every driver.
-pub(super) fn refusal() -> CompilerError {
-    CompilerError::new("CANCELLED", "Import cancelled")
+/// Whether the token is raised: the one read of it, a relaxed load.
+pub(crate) fn raised(cancelled: &AtomicBool) -> bool {
+    cancelled.load(Ordering::Relaxed)
+}
+
+/// `None` once the token is raised: a walk stops there with `?` and leaves the refusal to the
+/// driver that started it (`check`).
+pub(crate) fn going(cancelled: &AtomicBool) -> Option<()> {
+    (!raised(cancelled)).then_some(())
+}
+
+/// Refuses as cancelled when the token is raised: the one check of every stage and driver.
+pub(crate) fn check(cancelled: &AtomicBool) -> crate::Result<()> {
+    match raised(cancelled) {
+        true => Err(CompilerError::cancelled()),
+        false => Ok(()),
+    }
 }

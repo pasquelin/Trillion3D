@@ -1,27 +1,23 @@
-import { readFile, writeFile, mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { runCompiler } from './compiler/process.mts';
-export {
-  COMPILER_LINE_LIMIT,
-  CANCEL_GRACE_MS,
-  resolveCompilerExecutable,
-} from './compiler/process.mts';
-export { getSdkProvenance } from './compiler/provenance.mts';
-import { DEFAULT_SCOPE } from '../../sdk-core/src/index.ts';
-import type { AssetScope } from '../../sdk-core/src/index.ts';
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { runCompilerWithFile } from './compiler/process.mts'
+export { CANCEL_GRACE_MS } from '../../sdk-core/src/runtime/compilerRun.ts'
+import {
+  compilationResult,
+  listArguments,
+  prepareArguments,
+  readyAnswer,
+  type CompilerRefusal,
+  type ListOptionsOf,
+} from '../../sdk-core/src/runtime/compilerRun.ts'
+export { resolveCompilerExecutable } from './compiler/executable.mts'
+export { COMPILER_LINE_LIMIT } from '../../sdk-core/src/runtime/compilerLines.ts'
+export { getSdkProvenance } from './compiler/provenance.mts'
+import { DEFAULT_SCOPE } from '../../sdk-core/src/contracts/base.ts'
+import { readCompiledManifest } from '../../sdk-core/src/manifest/compiled.ts'
+import type { AssetScope } from '../../sdk-core/src/contracts/base.ts'
 import type {
-  BatchJob,
-  BatchOptions,
-  BatchSummary,
-  CompilationJob,
-  CompilationJobOptions,
-  CompilationPointer,
-  CompilationResult,
-  PrepareOptions,
-} from './compiler/contracts.ts';
-export { DEFAULT_SCOPE };
-export type {
   BatchJob,
   BatchOptions,
   BatchOutcome,
@@ -30,20 +26,64 @@ export type {
   CompilationJobOptions,
   CompilationPointer,
   CompilationResult,
-  CompilationSummary,
-  CompilerEvent,
-  CutoutModel,
-  CutoutReviewOptions,
-  CutoutReviewSummary,
+  CompiledNodeList,
   PrepareOptions,
-  ProgressPointer,
+} from '../../sdk-core/src/contracts/compilerJob.ts'
+import { catalogueError, compilerError } from './messages/catalogue.mts'
+export { DEFAULT_SCOPE }
+export type {
+  BatchJob,
+  BatchOptions,
+  BatchOutcome,
+  BatchSummary,
+  CompilationJob,
+  CompilationJobOptions,
+  CompilationPointer,
+  CompilationSummary,
+  CompiledNode,
+  CompiledNodeList,
+  CompiledNodeSettings,
   ProgressStream,
-  ReusedFolder,
   TerminalProgress,
   TerminalProgressOptions,
-} from './compiler/contracts.ts';
-export { createTerminalProgress, createBatchProgress } from './cli/progress.mts';
-export { reviewCutouts } from './cutout/review.mts';
+} from '../../sdk-core/src/contracts/compilerJob.ts'
+export type * from '../../sdk-core/src/contracts/prepareTypes.ts'
+import {
+  ARGUMENTS_FILE_OPTION,
+  DEFAULT_RAM_BUDGET_MB,
+  DEFAULT_TRIANGLE_BUDGET,
+} from '../../sdk-core/src/contracts/compilerAbi.ts'
+import { resolveHlod } from '../../sdk-core/src/contracts/hlodOptions.ts'
+import { jobOptionFields } from '../../sdk-core/src/contracts/jobOptions.ts'
+import { withBakedGraphs } from '../../sdk-browser/src/materials/graph/bake/bakedMaterials.ts'
+export { resolveVoxelize } from '../../sdk-core/src/contracts/voxelizeOptions.ts'
+export {
+  resolvePartitionGrid,
+  resolvePartitionGrids,
+  resolvePartitionScheme,
+} from '../../sdk-core/src/contracts/partitionOptions.ts'
+export type {
+  PartitionGridSettingsWire,
+  PartitionGridsWire,
+  PartitionGridWire,
+  PartitionScheme,
+} from '../../sdk-core/src/contracts/partitionOptions.ts'
+export { resolveMeshBuild } from '../../sdk-core/src/contracts/meshBuildOptions.ts'
+export { resolveObjectSettings } from '../../sdk-core/src/contracts/objectOptions.ts'
+export {
+  resolveMaterials,
+  resolveResponsive,
+  resolveTemporalAntialiasing,
+  responsiveLevel,
+} from '../../sdk-core/src/contracts/materialOptions.ts'
+export type { TemporalAntialiasingOption } from '../../sdk-core/src/contracts/materialOptions.ts'
+export type { TemporalAntialiasingLevel } from '../../sdk-core/src/contracts/compilerAbi.ts'
+export { resolveHlod } from '../../sdk-core/src/contracts/hlodOptions.ts'
+export type { HlodPattern } from '../../sdk-core/src/contracts/hlodOptions.ts'
+export type { HlodBuilder } from '../../sdk-core/src/contracts/compilerAbi.ts'
+export type * from './wireForms.mts'
+export type * from './graphForms.mts'
+export { createTerminalProgress, createBatchProgress } from './cli/progress.mts'
 /**
  * Compiles a source model into the cache a page loads. Native is the production path: the host
  * supplies the executable explicitly or through the environment.
@@ -58,50 +98,65 @@ export async function prepare(
   input: string,
   output: string,
   scope: AssetScope = DEFAULT_SCOPE,
-  budget = 150000,
+  budget = DEFAULT_TRIANGLE_BUDGET,
   options?: PrepareOptions,
 ): Promise<CompilationResult> {
-  if (typeof options?.resourceBaseUrl !== 'string' || !options.resourceBaseUrl)
-    throw new Error('resourceBaseUrl is required');
-  const args = [
-    input,
-    output,
-    scope,
-    String(budget),
-    String(options.threads ?? 2),
-    String(options.ramBudgetMb ?? 256),
-    options.resourceBaseUrl,
-    options.simplification ?? 'none',
-  ];
-  const pointer = await runCompiler<CompilationPointer | { status: 'error'; code?: string }>(
-    args,
-    options,
-    options.onProgress,
-  );
-  if (pointer.status !== 'ready') throw new Error(pointer.code ?? 'COMPILER_NOT_READY');
-  const manifest = JSON.parse(
-    await readFile(join(output, 'native', pointer.scope, pointer.url), 'utf8'),
-  ) as CompilationResult;
-  return {
-    ...manifest,
-    metrics: withFinalMetrics(manifest, pointer),
-    url: pointer.url,
-    pointer: pointer.pointer,
-    cache: pointer.cache,
-    reused: pointer.reused ?? null,
-  };
+  const args = prepareArguments(
+    { source: input, cache: output, scope, budget, ramBudgetMb: DEFAULT_RAM_BUDGET_MB },
+    withBakedGraphs(options),
+    catalogueError,
+  )
+  const answer = await runCompilerWithFile<CompilationPointer | CompilerRefusal>(
+    [ARGUMENTS_FILE_OPTION, args],
+    options ?? {},
+    options?.onProgress,
+  )
+  const pointer = readyAnswer(answer, catalogueError)
+  const folder = join(output, 'native', pointer.scope)
+  const manifest = (await readCompiledManifest(pointer.url, (at) =>
+    readFile(join(folder, at)),
+  )) as unknown as CompilationResult
+  return compilationResult(manifest, pointer)
 }
+/** How a node list runs: `prepare`'s options — the conversion and the assemblies read them —,
+ *  none needing `resourceBaseUrl`. */
+export type ListNodesOptions = ListOptionsOf<PrepareOptions>
+
 /**
- * The manifest is serialized before the cache is pruned, so it cannot hold what comes after it —
- * the purge and the job's own duration. Those live on the pointer alone, and a caller that only
- * reads the returned result would otherwise never see them. The manifest stays authoritative for
- * every measurement it does carry: it is spread last, so it wins over the pointer, which
- * only fills in the keys it leaves out. A reused folder is another run: its manifest describes
- * the compile that wrote it, so only the pointer's numbers — this run's — are returned.
+ * Lists the nodes of a source model as its compile publishes them, compiling nothing: any format
+ * the compiler reads — glTF, FBX, USD, OBJ, `.blend` — converted as a compile converts it, each
+ * node's rank (what a rule's `match.index` names), its name, its parent, whether it draws a mesh,
+ * its mesh's and materials' names, its `extras` and the settings the job gives it (`CompiledNode`),
+ * and the scene's roots.
+ * @param input - As `prepare`'s.
+ * @param cache - The cache folder a conversion writes under, as `prepare`'s; a temporary folder,
+ *   removed after, when none is named.
+ * @param options - How the compiler runs, and the options a conversion reads.
+ * @returns The node list.
  */
-function withFinalMetrics(manifest: CompilationResult, pointer: CompilationPointer) {
-  if (pointer.reused) return { ...pointer.metrics };
-  return { ...pointer.metrics, ...(manifest.metrics as Record<string, unknown> | undefined) };
+export async function listNodes(
+  input: string,
+  cache?: string,
+  options: ListNodesOptions = {},
+): Promise<CompiledNodeList> {
+  const folder = cache ?? (await mkdtemp(join(tmpdir(), 'trillion3d-nodes-')))
+  try {
+    const job = {
+      source: input,
+      cache: folder,
+      scope: DEFAULT_SCOPE,
+      budget: DEFAULT_TRIANGLE_BUDGET,
+      ramBudgetMb: DEFAULT_RAM_BUDGET_MB,
+    }
+    const answer = await runCompilerWithFile<CompiledNodeList | CompilerRefusal>(
+      [ARGUMENTS_FILE_OPTION, listArguments(job, options, catalogueError)],
+      options,
+      options.onProgress,
+    )
+    return readyAnswer(answer, catalogueError)
+  } finally {
+    if (cache === undefined) await rm(folder, { recursive: true, force: true })
+  }
 }
 /**
  * Compiles many models in one compiler process. The compiler runs `workers` jobs at a time and
@@ -114,33 +169,64 @@ export async function prepareMany(
   jobs: BatchJob[],
   options: BatchOptions = {},
 ): Promise<BatchSummary> {
-  if (!Array.isArray(jobs) || jobs.length === 0) throw new Error('jobs must be a non-empty array');
+  if (!Array.isArray(jobs) || jobs.length === 0)
+    throw compilerError('INVALID_BATCH', 'jobs must be a non-empty array')
   for (const job of jobs) {
     if (typeof job.resourceBaseUrl !== 'string' || !job.resourceBaseUrl)
-      throw new Error(`job ${job.id ?? '?'}: resourceBaseUrl is required`);
+      throw compilerError('INVALID_OPTIONS', `job ${job.id ?? '?'}: resourceBaseUrl is required`)
   }
-  const directory = await mkdtemp(join(tmpdir(), 'trillion3d-batch-'));
-  try {
-    const file = join(directory, 'jobs.json');
-    await writeFile(
-      file,
-      JSON.stringify({
-        workers: options.workers ?? 1,
-        ramBudgetMb: options.ramBudgetMb,
-        threads: options.threads,
-        jobs,
-      }),
-    );
-    const summary = await runCompiler<BatchSummary | { status: 'error'; code?: string }>(
-      ['--jobs', file],
-      options,
-      options.onEvent,
-    );
-    if (summary.status === 'error') throw new Error(summary.code ?? 'INVALID_BATCH');
-    return summary;
-  } finally {
-    await rm(directory, { recursive: true, force: true });
+  // Each job's HLOD, either form, and its temporal anti-aliasing options, as the compiler reads
+  // them. A job whose options do not read is that job's refusal (`INVALID_OPTIONS`), as the
+  // compiler refuses one, never the batch's: it is named as the compiler would name it.
+  const refused: BatchOutcome[] = []
+  const wired = jobs.flatMap((job, at) => {
+    const id = job.id || `job-${at}`
+    try {
+      return [
+        {
+          ...job,
+          id,
+          ...(job.hlod == null ? {} : { hlod: resolveHlod(job.hlod) }),
+          ...jobOptionFields(withBakedGraphs(job)),
+        },
+      ]
+    } catch (error) {
+      if (!(error instanceof TypeError)) throw error
+      refused.push({ job: id, status: 'error', code: 'INVALID_OPTIONS', message: error.message })
+      return []
+    }
+  })
+  const summary: BatchSummary = wired.length
+    ? await runBatch(wired, options)
+    : { status: 'failed', completed: 0, failed: 0, cancelled: 0, jobs: [] }
+  if (!refused.length) return summary
+  return {
+    status: summary.completed > 0 ? 'partial' : 'failed',
+    completed: summary.completed,
+    failed: summary.failed + refused.length,
+    cancelled: summary.cancelled,
+    jobs: [...summary.jobs, ...refused].sort((a, b) =>
+      a.job < b.job ? -1 : a.job > b.job ? 1 : 0,
+    ),
   }
+}
+
+/** Runs the batch of `jobs`, each in the compiler's form, in one compiler process. */
+async function runBatch(jobs: object[], options: BatchOptions): Promise<BatchSummary> {
+  const batch = {
+    workers: options.workers ?? 1,
+    ramBudgetMb: options.ramBudgetMb,
+    threads: options.threads,
+    jobs,
+  }
+  const summary = await runCompilerWithFile<BatchSummary | CompilerRefusal>(
+    ['--jobs', batch],
+    options,
+    options.onEvent,
+  )
+  if (summary.status === 'error')
+    throw compilerError(summary.code ?? 'INVALID_BATCH', summary.message)
+  return summary
 }
 /** Host-visible job lifecycle; abort forwards to the native subprocess. */
 export async function createCompilationJob(
@@ -149,15 +235,21 @@ export async function createCompilationJob(
   output: string,
   options: CompilationJobOptions,
 ): Promise<CompilationJob> {
-  const { createJob } = await import('../../sdk-core/src/index.ts');
+  const { createJob } = await import('../../sdk-core/src/runtime/jobs/jobs.ts')
   return createJob(
     id,
     ({ signal, progress }) =>
-      prepare(input, output, options.scope ?? DEFAULT_SCOPE, options.triangleBudget ?? 150000, {
-        ...options,
-        signal,
-        onProgress: (event) => progress({ ...event, phase: event.phase ?? event.event }),
-      }),
+      prepare(
+        input,
+        output,
+        options.scope ?? DEFAULT_SCOPE,
+        options.triangleBudget ?? DEFAULT_TRIANGLE_BUDGET,
+        {
+          ...options,
+          signal,
+          onProgress: (event) => progress({ ...event, phase: event.phase ?? event.event }),
+        },
+      ),
     { signal: options.signal, telemetry: options.telemetry },
-  );
+  )
 }

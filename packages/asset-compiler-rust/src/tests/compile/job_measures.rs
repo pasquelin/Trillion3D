@@ -1,4 +1,4 @@
-//! A14 — published measurements describe single job. Tests verify:
+//! Published measurements describe single job. Tests verify:
 //! no job phase reappears in another manifest, sequentially or in parallel,
 //! announced duration contains everything job performed, purge included.
 use super::*;
@@ -46,7 +46,7 @@ fn a14_a_job_does_not_publish_the_previous_phases() {
         "the grid does simplify"
     );
     let (root_petit, petit) = fixture();
-    let second = compile(&petit, |_| {}).expect("deux triangles");
+    let second = compile(&petit, |_| {}).expect("two triangles");
     assert_eq!(
         phase(&second, "simplifyMs"),
         0.0,
@@ -73,9 +73,9 @@ fn a14_two_parallel_jobs_do_not_mix_their_phases() {
     let (long, court) = std::thread::scope(|scope| {
         let long = scope.spawn(|| {
             compile(&grille, |event| {
-                // Root bundles assemble once all primitives grouped and
+                // The geometry containers assemble once all primitives grouped and
                 // simplified: grid counters full, waiting here.
-                if event["phase"] == "bootstrap" {
+                if event["phase"] == "geometry" {
                     simplifie.store(true, Ordering::Relaxed);
                     wait_for(&petit_fini);
                 }

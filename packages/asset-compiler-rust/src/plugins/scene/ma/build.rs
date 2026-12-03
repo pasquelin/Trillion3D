@@ -17,7 +17,7 @@ const MAX_DEPTH: usize = 256;
 pub(super) struct World<'a> {
     pub(super) document: &'a Document,
     pub(super) graph: &'a Graph,
-    pub(super) scene: &'a mut Scene,
+    pub(super) scene: &'a mut SceneTables,
     /// Directory against which relative image URIs resolve, `scene::image_root`.
     pub(super) images: &'a Path,
     /// Children of each document node, by parent rank.
@@ -33,18 +33,11 @@ pub(super) struct World<'a> {
     pub(super) cancelled: &'a AtomicBool,
 }
 
-impl World<'_> {
-    /// Counts a named refusal once.
-    pub(super) fn refuse(&mut self, reason: &str) {
-        self.scene.report.add(reason);
-    }
-}
-
 /// Fills the scene tables from the document.
 pub(super) fn scene(
     document: &Document,
     graph: &Graph,
-    scene: &mut Scene,
+    scene: &mut SceneTables,
     request: &SceneRequest<'_>,
 ) {
     let images = crate::plugins::scene::image_root(request.source);
@@ -79,19 +72,20 @@ pub(super) fn scene(
     (request.progress)(json!({"phase":"import-source","step":"nodes","plugin":NAME,
         "nodes":document.nodes.len(),"roots":children.len()}));
     world.scene.node(json!({
-        "name": "ma-root",
-        "matrix": xform::root(document.meters_per_unit),
+        "name": crate::plugins::scene::axes::ROOT_NAME,
+        "matrix": crate::plugins::scene::axes::root(document.meters_per_unit, false),
         "children": children,
     }));
 }
 
 /// glTF node of a `transform` and its descendants, or nothing when it carries no surface.
 fn visit(world: &mut World<'_>, node: usize, depth: usize) -> Option<usize> {
-    if world.cancelled.load(Ordering::Relaxed) {
-        return None;
-    }
+    crate::plugins::scene::cancel::going(world.cancelled)?;
     if depth > MAX_DEPTH {
-        world.refuse(report::HIERARCHY_TOO_DEEP);
+        world
+            .scene
+            .report
+            .add(crate::plugins::scene::codes::HIERARCHY_TOO_DEEP);
         return None;
     }
     let document = world.document;

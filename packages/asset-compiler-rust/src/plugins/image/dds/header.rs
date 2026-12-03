@@ -9,7 +9,8 @@ use super::codec::{self, Codec};
 use super::{
     CODEC_UNSUPPORTED, DATA_TRUNCATED, HEADER_INVALID, HEADER_TRUNCATED, LAYOUT_UNSUPPORTED, MAGIC,
 };
-use crate::plugins::image::{word, Transfer, MAX_LEVELS};
+use crate::plugins::image::{check_head, word, Transfer, MAX_LEVELS};
+use trillion3d_math::scalar::mip_size;
 
 /// End of `DDS_HEADER`: four magic-number bytes and one hundred and twenty-four of header.
 const HEADER_END: usize = 128;
@@ -34,11 +35,14 @@ const MISC_TEXTURECUBE: u32 = 0x4;
 const ALPHA_MODE_MASK: u32 = 0x7;
 const ALPHA_MODE_PREMULTIPLIED: u32 = 2;
 
-/// Surface the driver will read: its codec, its size, its chain and where level 0 starts.
+/// Surface the driver will read: its codec, its size, the levels it stores and where level 0
+/// starts.
 pub(super) struct Surface {
     pub(super) codec: Codec,
     pub(super) width: u32,
     pub(super) height: u32,
+    /// Levels the file stores, from level 0: its announced count, no more than the chain of its size.
+    pub(super) levels: u32,
     pub(super) data: usize,
     /// Transfer function the file declares. Only the DX10 header names it, through the `_SRGB`
     /// or `_UNORM` variant of its `dxgiFormat`; a legacy DDS stays silent, and convention lends
@@ -46,18 +50,12 @@ pub(super) struct Surface {
     pub(super) transfer: Transfer,
 }
 
-/// Dimension of a mip level: each level halves and stops at one pixel.
-fn level_size(size: u32, level: u32) -> u32 {
-    (size >> level.min(31)).max(1)
-}
-
 pub(super) fn parse(bytes: &[u8]) -> std::result::Result<Surface, &'static str> {
-    if bytes.len() < HEADER_END {
-        return Err(HEADER_TRUNCATED);
-    }
-    if !bytes.starts_with(MAGIC) {
-        return Err(HEADER_INVALID);
-    }
+    check_head(
+        bytes,
+        (MAGIC, HEADER_END),
+        (HEADER_TRUNCATED, HEADER_INVALID),
+    )?;
     if word(bytes, 4) != HEADER_SIZE || word(bytes, 76) != PIXEL_FORMAT_SIZE {
         return Err(HEADER_INVALID);
     }
@@ -106,6 +104,7 @@ pub(super) fn parse(bytes: &[u8]) -> std::result::Result<Surface, &'static str> 
         codec,
         width,
         height,
+        levels: levels.min(u32::BITS - width.max(height).leading_zeros()),
         data,
         transfer,
     })
@@ -128,8 +127,7 @@ fn dx10(bytes: &[u8]) -> std::result::Result<(Codec, Transfer), &'static str> {
     codec::from_dxgi(word(bytes, 128)).ok_or(CODEC_UNSUPPORTED)
 }
 
-/// The announced chain must fit in what remains of the file. That is the only use of the level
-/// count: only level 0 is read, but it is refused in a file that is lying.
+/// The announced chain must fit in what remains of the file: a file that is lying is refused.
 fn chain_fits(
     codec: Codec,
     width: u32,
@@ -138,7 +136,11 @@ fn chain_fits(
     available: usize,
 ) -> std::result::Result<(), &'static str> {
     let needed = (0..levels)
-        .map(|level| codec.level_bytes(level_size(width, level), level_size(height, level)))
+        .map(|level| {
+            codec
+                .layout()
+                .level_bytes(mip_size(width, level), mip_size(height, level))
+        })
         .fold(0u64, u64::saturating_add);
     if needed <= available as u64 {
         Ok(())

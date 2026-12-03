@@ -1,15 +1,16 @@
 //! Indirect lighting oracle: a reference path tracer, on the source triangles.
 //!
 //! It renders nothing for the screen. It answers one question, the one the error
-//! contract poses (E1): what indirect irradiance arrives on the first surface
+//! contract poses: what indirect irradiance arrives on the first surface
 //! each pixel sees, for a camera pose and a list of declared lights. The engine
 //! answers the same question through its measurement view; the harness compares
 //! the two.
 //!
 //! It shares neither the proxy, nor the nodes written in the cache, nor the
 //! probe grid: it re-reads the source and integrates by Monte-Carlo. It builds
-//! its tree with `proxy::bvh`, the only BVH constructor in the repository on the
-//! Rust side — it is the code that is shared, never the geometry nor the cut.
+//! its tree with the page codec's `proxy::bvh`, the BVH constructor of the proxies and the traces
+//! (the ray-tracing product has its own for a ray tracer on the GPU, `ray_tracing/bvh.rs`): it is
+//! the code that is shared, never the geometry nor the cut.
 //! The other common model is that of lights and Lambert diffuse, the contract
 //! itself.
 use crate::Result;
@@ -31,8 +32,6 @@ pub const ORACLE_VERSION: u32 = 1;
 pub const KIND_POINT: u8 = 0;
 pub const KIND_SPOT: u8 = 1;
 pub const KIND_SUN: u8 = 2;
-/// Width of a spotlight cone's softened edge, in cosine: the same as in the shader.
-pub const SPOT_EDGE: f64 = 0.02;
 
 /// A declared light, as the host declares it to the engine.
 pub struct OracleLight {
@@ -42,7 +41,10 @@ pub struct OracleLight {
     pub color: [f64; 3],
     pub intensity: f64,
     pub range: f64,
+    /// A spot's cosines at its outer and its inner cone: its fade is the square of a ramp from one
+    /// to the other, as the shader's.
     pub cos_cone: f64,
+    pub cos_inner: f64,
     pub casts_shadow: bool,
 }
 
@@ -60,7 +62,7 @@ pub struct OracleJob {
     pub height: usize,
     pub camera: OracleCamera,
     pub lights: Vec<OracleLight>,
-    /// Hemisphere rays per pixel. This is what decides the oracle's uncertainty (E7).
+    /// Hemisphere rays per pixel. This is what decides the oracle's uncertainty.
     pub samples: usize,
     /// Bounces counted: 1 yields only the first, 2 adds the second, and so on.
     pub bounces: usize,
@@ -80,7 +82,7 @@ pub fn run(job: &OracleJob) -> Result<Value> {
     Ok(json!({
      "version": ORACLE_VERSION,
      "width": job.width, "height": job.height,
-     "triangles": world.albedo.len(),
+     "triangles": world.tags.len(),
      "nodes": world.node_links.len() / 3,
      "samples": job.samples, "bounces": job.bounces,
      "out": job.out.to_string_lossy(),

@@ -1,0 +1,76 @@
+import type { VisMaterial } from '../materialType.ts'
+import { MARK_BITS, SHADOWLESS_ROOT, SHADOW_MAPLESS_ROOT } from './castingMark.ts'
+import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
+
+/**
+ * THE SPRITE: where a corner of a sprite's quad (`drawnSprite`, sdk-core `drawnSprite.ts`) stands
+ * once turned to face the camera.
+ *
+ * `place` takes the sprite's local space to the world space `toClip` projects: the sprite's world
+ * matrix, under every raster and the CPU one. The corner's `x` and `y` — already moved by the
+ * sprite's centre — are scaled by the lengths of `place`'s first two axes, the sprite's own scale;
+ * a sprite that keeps its size on screen (`sprite.y` below zero) scales them again by the clip `w`
+ * of its origin, the view depth under a perspective camera and one under an orthographic one, as
+ * the view depth of the origin alone multiplies them there. They then turn by `sprite.x` radians
+ * and lie in the image plane about the origin, along the camera's right and up: the first two rows
+ * of `toClip`, whose directions they are for any projection the engine composes. The corner keeps
+ * the origin's view depth.
+ *
+ * `sprite` is `(rotation, mode)`: mode 1 for a sprite that shrinks with distance, −1 for one that
+ * keeps its size on screen, 0 for every surface that is no sprite — which no raster moves.
+ * The WGSL text and `spriteAt` below are the same arithmetic, in the same order.
+ */
+export const SPRITE_WGSL = wgslBlock(
+  'SPRITE_WGSL',
+  [],
+  `fn spriteAt(toClip:mat4x4f,place:mat4x4f,corner:vec2f,sprite:vec2f)->vec4f{
+ let center=place[3];
+ var a=corner*vec2f(length(place[0].xyz),length(place[1].xyz));
+ if(sprite.y<0.0){a*=(toClip*center).w;}
+ let c=cos(sprite.x);let s=sin(sprite.x);
+ let r=normalize(vec3f(toClip[0].x,toClip[1].x,toClip[2].x));
+ let u=normalize(vec3f(toClip[0].y,toClip[1].y,toClip[2].y));
+ return vec4f(center.xyz+(c*a.x-s*a.y)*r+(s*a.x+c*a.y)*u,1.0);
+}`,
+)
+
+/** Writes the two words every raster reads of a surface (`sprite`, above) into `out` at `at`:
+ *  zeros on a surface that draws no sprite. */
+export function writeSpriteWords(
+  out: { [index: number]: number },
+  at: number,
+  sprite: VisMaterial['sprite'],
+) {
+  out[at] = sprite?.rotation ?? 0
+  out[at + 1] = !sprite ? 0 : sprite.sizeAttenuation ? 1 : -1
+}
+
+/**
+ * THE NEVER-CULLED MARK: true on a sprite that keeps its size on screen (mode −1). Its quad grows
+ * with its view depth, so no fixed world bound holds it, and every cut and occlusion test lets it
+ * through while it is placed — the CPU and GPU camera cuts (`SPRITE_UNCULLED`), the Hi-Z verdict
+ * of its row and of its transparent entries, a blend item's box —. The one
+ * test each of them reads.
+ */
+export const neverCulled = (surface: Pick<VisMaterial, 'sprite'> | undefined) =>
+  surface?.sprite?.sizeAttenuation === false
+
+/** The root mark's bit on every sprite (`ClusterRoot.mark`): a sprite casts no shadow, so the
+ *  shadow raster leaves its rows out and the sun's scene box leaves it out. */
+const SPRITE_ROOT = MARK_BITS.sprite
+/** The root mark's bit on a never-culled sprite (`neverCulled`): no camera cut rejects it. */
+export const SPRITE_UNCULLED = MARK_BITS.spriteNeverCulled
+/** The bits of a root that casts no shadow: a sprite, or a node that says so (`castingMark.ts`); what
+ *  the shadow casters' flags test (`../../lighting/shadows/casters/castFlags.ts`). */
+export const CASTS_NO_SHADOW = SPRITE_ROOT | SHADOWLESS_ROOT
+/** The bits of a root that casts none into the shadow maps: those that cast no shadow, and a primitive the maps alone leave out
+ *  (`SHADOW_MAPLESS_ROOT`; the distance fields keep it). What the shadow casters' flags test. */
+export const CASTS_NO_SHADOW_MAP = CASTS_NO_SHADOW | SHADOW_MAPLESS_ROOT
+
+/**
+ * THE SPRITE BITS of a root's mark: what a root carries of its surface, set at collection and
+ * carried to every cut — `ClusterRoot.mark`, `DagRoot.mark`, `PackedDag.mark`, then the GPU cut's
+ * frame word (`markOf`) — beside its shadowless bit. 0 on any surface that draws no sprite.
+ */
+export const spriteMark = (surface: Pick<VisMaterial, 'sprite'> | undefined) =>
+  !surface?.sprite ? 0 : SPRITE_ROOT | (neverCulled(surface) ? SPRITE_UNCULLED : 0)

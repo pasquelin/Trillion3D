@@ -5,31 +5,21 @@ use super::kind::{kind_of, Kind};
 use super::ogawa::MAGIC;
 use super::*;
 
+mod curves;
 mod geometry;
 use std::fs;
 
-/// A throwaway file carrying these bytes, named by the case that uses it.
-fn written(tag: &str, bytes: &[u8]) -> std::path::PathBuf {
-    let path = std::env::temp_dir().join(format!(
-        "trillion3d-alembic-{tag}-{}-{}.abc",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .expect("clock")
-            .as_nanos()
-    ));
-    fs::write(&path, bytes).expect("test file");
-    path
-}
-
 /// The refusal code of these bytes read as an archive.
 fn refused(tag: &str, bytes: &[u8]) -> &'static str {
-    let path = written(tag, bytes);
+    // A throwaway file carrying these bytes, in a directory named by the case.
+    let dir = crate::tests::directories::scratch("alembic", tag);
+    let path = dir.join("archive.abc");
+    fs::write(&path, bytes).expect("test file");
     let code = Archive::open(&path)
         .err()
         .unwrap_or_else(|| panic!("{tag}: these bytes were expected to be refused"))
         .code;
-    fs::remove_file(&path).expect("cleanup");
+    fs::remove_dir_all(&dir).expect("cleanup");
     code
 }
 
@@ -81,7 +71,7 @@ fn the_ogawa_header_names_a_frozen_archive_of_a_known_version() {
     // The same byte pair read backwards would be two hundred and fifty-six: it is refused.
     assert_eq!(refused("envers", &head(0xff, [1, 0])), VERSION_UNSUPPORTED);
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/fixtures/formats/alembic/limites/cases.abc");
+        .join("../../tests/fixtures/formats/alembic/limits/cases.abc");
     let archive = Archive::open(&path).expect("the corpus opens");
     assert_eq!(archive.file.version, 1, "the corpus version is the first");
 }
@@ -105,10 +95,7 @@ fn the_schema_metadata_names_what_each_object_is() {
         ("schema=AbcGeom_PolyMesh_v1;schemaBaseType=x", Kind::Mesh),
         ("schema=AbcGeom_SubD_v1", Kind::SubD),
         ("schema=AbcGeom_FaceSet_v1", Kind::FaceSet),
-        (
-            "schema=AbcGeom_Curve_v2",
-            Kind::Skipped("alembic-curves-unsupported"),
-        ),
+        ("schema=AbcGeom_Curve_v2", Kind::Curves),
         (
             "schema=AbcGeom_Points_v1",
             Kind::Skipped("alembic-points-unsupported"),
@@ -119,17 +106,27 @@ fn the_schema_metadata_names_what_each_object_is() {
         ),
         (
             "schema=AbcGeom_Camera_v1",
-            Kind::Skipped("alembic-camera-unsupported"),
+            Kind::Skipped(crate::plugins::scene::codes::CAMERA_UNSUPPORTED),
         ),
         (
             "schema=AbcGeom_Light_v1",
-            Kind::Skipped("alembic-light-unsupported"),
+            Kind::Skipped(crate::plugins::scene::codes::LIGHT_UNSUPPORTED),
         ),
         ("", Kind::Skipped("alembic-object-unsupported")),
         (
             "isInstance=1;schema=AbcGeom_PolyMesh_v1",
             Kind::Skipped("alembic-instance-unsupported"),
         ),
+        (
+            "isInstance=1;schema=AbcGeom_Xform_v3",
+            Kind::Skipped("alembic-instance-unsupported"),
+        ),
+        (
+            "isInstance=1",
+            Kind::Skipped("alembic-instance-unsupported"),
+        ),
+        // The one instance this driver reads: curves, in place, once for each instance.
+        ("isInstance=1;schema=AbcGeom_Curve_v2", Kind::Curves),
     ];
     for (meta, expected) in kinds {
         assert_eq!(kind_of(meta), expected, "{meta}");

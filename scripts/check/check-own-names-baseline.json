@@ -1,0 +1,458 @@
+{
+  "bench/dawn/capture/depth.ts": {
+    "the reference": 1
+  },
+  "bench/dawn/ghost/disocclusion.ts": {
+    "the reference": 1
+  },
+  "bench/dawn/ghost/judge.test.ts": {
+    "the reference": 2
+  },
+  "bench/dawn/ghost/judge.ts": {
+    "the reference": 2
+  },
+  "bench/dawn/ghost/judgeJob.ts": {
+    "the reference": 5
+  },
+  "bench/dawn/ghost/judgePool.test.ts": {
+    "the reference": 2
+  },
+  "bench/dawn/ghost/keep.ts": {
+    "the reference": 1
+  },
+  "bench/dawn/page/benchWorld.ts": {
+    "the reference": 3
+  },
+  "bench/dawn/page/page.ts": {
+    "the reference": 1
+  },
+  "bench/dawn/report/ghostJudge.ts": {
+    "the reference": 3
+  },
+  "bench/dawn/report/ghostRun.test.ts": {
+    "the reference": 3
+  },
+  "bench/dawn/report/ghostText.ts": {
+    "the reference": 2
+  },
+  "bench/dawn/runs/ghostOptions.test.ts": {
+    "the reference": 1
+  },
+  "bench/dawn/runs/ghostOptions.ts": {
+    "the reference": 4
+  },
+  "bench/dawn/runs/shots.test.ts": {
+    "the reference": 1
+  },
+  "bench/dawn/truth/depthView.test.ts": {
+    "the reference": 2
+  },
+  "bench/dawn/truth/depthView.ts": {
+    "the reference": 3
+  },
+  "bench/dawn/truth/record.test.ts": {
+    "the reference": 2
+  },
+  "bench/dawn/truth/record.ts": {
+    "the reference": 1
+  },
+  "bench/dawn/truth/samePoses.test.ts": {
+    "the reference": 2
+  },
+  "bench/dawn/truth/samePoses.ts": {
+    "the reference": 1
+  },
+  "bench/dawn/truth/settings.ts": {
+    "the reference": 1
+  },
+  "bench/kit/charts/bounceChart.ts": {
+    "the reference": 1
+  },
+  "bench/oracles/browser/hizPyramid.ts": {
+    "the reference": 1
+  },
+  "bench/perf/browser/support/scenesTransparent.test.ts": {
+    "the reference": 1
+  },
+  "bench/runner/counts/frameBudget.test.ts": {
+    "the reference": 2
+  },
+  "bench/runner/counts/frameBudget.ts": {
+    "the reference": 1
+  },
+  "bench/runner/counts/frameBudgetRates.ts": {
+    "the reference": 1
+  },
+  "bench/runner/harness/dists.ts": {
+    "the reference": 1
+  },
+  "bench/runner/harness/options.ts": {
+    "the reference": 1
+  },
+  "bench/runner/README.md": {
+    "the reference": 6
+  },
+  "bench/runner/references/imageDiff.test.ts": {
+    "the reference": 1
+  },
+  "bench/runner/references/reference.ts": {
+    "the reference": 1
+  },
+  "bench/runner/references/referenceProof.test.ts": {
+    "the reference": 2
+  },
+  "bench/runner/references/referenceProof.ts": {
+    "the reference": 7
+  },
+  "bench/runner/references/referenceStore.ts": {
+    "the reference": 1
+  },
+  "bench/runner/screenError/screenErrorSurface.ts": {
+    "the reference": 2
+  },
+  "docs/AUDIT-PERF.md": {
+    "the reference": 7
+  },
+  "docs/sdk/captures-and-image-checks.md": {
+    "the reference": 2
+  },
+  "docs/shadows/memory.md": {
+    "the reference": 1
+  },
+  "packages/asset-compiler-rust/src/compiler/tables/ragdoll/mass/tests.rs": {
+    "the reference": 1
+  },
+  "packages/asset-compiler-rust/src/hlod/chain/tests/coarser.rs": {
+    "the reference": 1
+  },
+  "packages/asset-compiler-rust/src/hlod/flatten.rs": {
+    "the reference": 3
+  },
+  "packages/asset-compiler-rust/src/hlod/flatten/simplify/resolution.rs": {
+    "the reference": 2
+  },
+  "packages/asset-compiler-rust/src/hlod/flatten/uv/spectral/shape/plane.rs": {
+    "the reference": 4
+  },
+  "packages/asset-compiler-rust/src/hlod/options/parse.rs": {
+    "the reference": 1
+  },
+  "packages/asset-compiler-rust/src/oracle/scene.rs": {
+    "the reference": 2
+  },
+  "packages/asset-compiler-rust/src/plugins/scene/unity/yaml.rs": {
+    "the reference": 1
+  },
+  "packages/asset-compiler-rust/src/plugins/tests/bmp.rs": {
+    "the reference": 1
+  },
+  "packages/asset-compiler-rust/src/plugins/tests/dds.rs": {
+    "the reference": 2
+  },
+  "packages/asset-compiler-rust/src/plugins/tests/gif.rs": {
+    "the reference": 1
+  },
+  "packages/asset-compiler-rust/src/plugins/tests/icc.rs": {
+    "the reference": 1
+  },
+  "packages/asset-compiler-rust/src/plugins/tests/ktx2.rs": {
+    "the reference": 2
+  },
+  "packages/asset-compiler-rust/src/plugins/tests/ktx2/bytes.rs": {
+    "the reference": 1
+  },
+  "packages/asset-compiler-rust/src/plugins/tests/psd.rs": {
+    "the reference": 1
+  },
+  "packages/asset-compiler-rust/src/plugins/tests/tga.rs": {
+    "the reference": 1
+  },
+  "packages/asset-compiler-rust/src/plugins/tests/tiff.rs": {
+    "the reference": 1
+  },
+  "packages/asset-compiler-rust/src/tests/compile/tiled_terrain.rs": {
+    "the reference": 1
+  },
+  "packages/math/rust/src/geometry/ray_box/tests.rs": {
+    "the reference": 1
+  },
+  "packages/math/rust/src/vector/octahedral/tests.rs": {
+    "the reference": 2
+  },
+  "packages/math/src/float/half.test.ts": {
+    "the reference": 1
+  },
+  "packages/math/src/sequence/lists.test.ts": {
+    "the reference": 1
+  },
+  "packages/page-codec-wasm/src/bits/tests.rs": {
+    "the reference": 1
+  },
+  "packages/page-codec-wasm/src/ranks/tests.rs": {
+    "the reference": 2
+  },
+  "packages/page-codec-wasm/src/ranks/tests/oracle.rs": {
+    "the reference": 1
+  },
+  "packages/page-codec-wasm/src/unpack.rs": {
+    "the reference": 1
+  },
+  "packages/page-codec-wasm/src/unpack/reference.rs": {
+    "the reference": 2
+  },
+  "packages/page-codec-wasm/src/unpack/tests.rs": {
+    "the reference": 2
+  },
+  "packages/page-codec-wasm/src/unpack/tests/decodes.rs": {
+    "the reference": 1
+  },
+  "packages/physics-jolt-wasm/src/layout.h": {
+    "the reference": 1
+  },
+  "packages/physics-jolt-wasm/src/ragdollActs.h": {
+    "the reference": 2
+  },
+  "packages/physics-jolt-wasm/src/ragdollBalance.cpp": {
+    "the reference": 1
+  },
+  "packages/sdk-browser/src/api/runtimeMaterials.ts": {
+    "material function": 1
+  },
+  "packages/sdk-browser/src/diagnostic/time/telemetry.test.ts": {
+    "the reference": 1
+  },
+  "packages/sdk-browser/src/frame/prepare/attachments.test.ts": {
+    "the reference": 1
+  },
+  "packages/sdk-browser/src/frame/prepare/prepare.test.ts": {
+    "the reference": 1
+  },
+  "packages/sdk-browser/src/frame/reference/referenceApproximations.ts": {
+    "the reference": 1
+  },
+  "packages/sdk-browser/src/frame/reference/referenceCapture.ts": {
+    "the reference": 8
+  },
+  "packages/sdk-browser/src/frame/reference/referenceMean.test.ts": {
+    "the reference": 2
+  },
+  "packages/sdk-browser/src/frame/reference/referenceMean.ts": {
+    "the reference": 1
+  },
+  "packages/sdk-browser/src/frame/reference/referenceMode.test.ts": {
+    "the reference": 1
+  },
+  "packages/sdk-browser/src/frame/reference/referenceMode.ts": {
+    "the reference": 6
+  },
+  "packages/sdk-browser/src/frame/reference/referenceStand.test.ts": {
+    "the reference": 3
+  },
+  "packages/sdk-browser/src/frame/reference/referenceStand.ts": {
+    "the reference": 3
+  },
+  "packages/sdk-browser/src/geometry/dag/cut/cutFloor.test.ts": {
+    "the reference": 1
+  },
+  "packages/sdk-browser/src/geometry/dag/pack/packRecords.test.ts": {
+    "the reference": 1
+  },
+  "packages/sdk-browser/src/geometry/dag/runtime/runtime.test.ts": {
+    "the reference": 1
+  },
+  "packages/sdk-browser/src/geometry/dag/shader/drawDistance.test.ts": {
+    "the reference": 2
+  },
+  "packages/sdk-browser/src/geometry/dag/uniforms.test.ts": {
+    "the reference": 1
+  },
+  "packages/sdk-browser/src/geometry/integration/arrivalQueue.test.ts": {
+    "the reference": 1
+  },
+  "packages/sdk-browser/src/geometry/pages/pool/evictionRule.test.ts": {
+    "the reference": 1
+  },
+  "packages/sdk-browser/src/geometry/partition/followStale.test.ts": {
+    "the reference": 1
+  },
+  "packages/sdk-browser/src/geometry/selection/math.test.ts": {
+    "the reference": 2
+  },
+  "packages/sdk-browser/src/geometry/streaming/queue.test.ts": {
+    "the reference": 4
+  },
+  "packages/sdk-browser/src/geometry/streaming/sha256Hex.test.ts": {
+    "the reference": 4
+  },
+  "packages/sdk-browser/src/lighting/aces/acesCam.ts": {
+    "the reference": 1
+  },
+  "packages/sdk-browser/src/lighting/aces/acesDisplay.test.ts": {
+    "the reference": 1
+  },
+  "packages/sdk-browser/src/lighting/direct/clearCoat.test.ts": {
+    "the reference": 1
+  },
+  "packages/sdk-browser/src/lighting/lightSampling/lightSampler.fixture.ts": {
+    "the reference": 8
+  },
+  "packages/sdk-browser/src/lighting/shadows/pagedShadow/frame/pagedShadowStats.ts": {
+    "the reference": 1
+  },
+  "packages/sdk-browser/src/materials/virtual/page/pageTable.ts": {
+    "the reference": 2
+  },
+  "packages/sdk-browser/src/materials/virtual/slotCoverage.test.ts": {
+    "the reference": 1
+  },
+  "packages/sdk-browser/src/materials/virtual/streamer/residencyCoverage.test.ts": {
+    "the reference": 1
+  },
+  "packages/sdk-browser/src/modules/bounce/viewProbes/youngWgsl.ts": {
+    "the reference": 1
+  },
+  "packages/sdk-browser/src/physics/nodeFollow.test.ts": {
+    "the reference": 1
+  },
+  "packages/sdk-browser/src/physics/soft/soft.fixture.ts": {
+    "the reference": 1
+  },
+  "packages/sdk-browser/src/physics/soft/softDiverged.test.ts": {
+    "the reference": 5
+  },
+  "packages/sdk-browser/src/physics/soft/softWriteback.fixture.ts": {
+    "the reference": 1
+  },
+  "packages/sdk-browser/src/physics/soft/softWriteback.test.ts": {
+    "the reference": 2
+  },
+  "packages/sdk-browser/src/physics/tiles/tileNear.test.ts": {
+    "the reference": 1
+  },
+  "packages/sdk-browser/src/scene/drive/scene.test.ts": {
+    "the reference": 1
+  },
+  "packages/sdk-browser/src/scene/primitiveLookup.test.ts": {
+    "the reference": 1
+  },
+  "packages/sdk-browser/src/session/explorer.ts": {
+    "the reference": 1
+  },
+  "packages/sdk-browser/src/session/interactive.test.ts": {
+    "the reference": 1
+  },
+  "packages/sdk-browser/src/session/saved/write.ts": {
+    "the reference": 1
+  },
+  "packages/sdk-browser/src/session/world/heldSwitches.ts": {
+    "the reference": 1
+  },
+  "packages/sdk-browser/src/session/world/lights.fixture.ts": {
+    "the reference": 1
+  },
+  "packages/sdk-browser/src/session/world/options.ts": {
+    "the reference": 1
+  },
+  "packages/sdk-browser/src/session/world/referenceSession.test.ts": {
+    "the reference": 4
+  },
+  "packages/sdk-browser/src/session/world/worldSettings.ts": {
+    "the reference": 1
+  },
+  "packages/sdk-browser/src/visibility/hiz/gpu/buildEquivalence.test.ts": {
+    "the reference": 2
+  },
+  "packages/sdk-browser/src/visibility/hiz/gpu/buildTranscripts.fixture.ts": {
+    "the reference": 1
+  },
+  "packages/sdk-browser/src/visibility/hiz/gpu/coarsePretest.test.ts": {
+    "the reference": 1
+  },
+  "packages/sdk-browser/src/visibility/math.test.ts": {
+    "the reference": 2
+  },
+  "packages/sdk-browser/src/visibility/shader/pageHeaderReference.test.ts": {
+    "the reference": 4
+  },
+  "packages/sdk-core/src/bounce/viewProbeIntegration.test.ts": {
+    "the reference": 1
+  },
+  "packages/sdk-core/src/lighting/ambientCubemapMips.fixture.ts": {
+    "the reference": 1
+  },
+  "scripts/build/shared-rules/layout.ts": {
+    "the reference": 2
+  },
+  "scripts/check/import-facts.ts": {
+    "the reference": 1
+  },
+  "tests/gpu/blend/sortedLayersPage.ts": {
+    "the reference": 1
+  },
+  "tests/gpu/blend/transparent-occlusion.gpu.ts": {
+    "the reference": 2
+  },
+  "tests/gpu/blend/transparentOcclusionPage.ts": {
+    "the reference": 1
+  },
+  "tests/gpu/blend/transparentOcclusionReference.ts": {
+    "the reference": 6
+  },
+  "tests/gpu/bounce/bounce-under-jitter.gpu.ts": {
+    "the reference": 1
+  },
+  "tests/gpu/bounce/bounceUnderJitterPage.ts": {
+    "the reference": 1
+  },
+  "tests/gpu/bounce/still-bounce-under-jitter.gpu.ts": {
+    "the reference": 1
+  },
+  "tests/gpu/bounce/stillBounceUnderJitterPage.ts": {
+    "the reference": 1
+  },
+  "tests/gpu/dag/error-floor.gpu.ts": {
+    "the reference": 1
+  },
+  "tests/gpu/frame/reference-capture.gpu.ts": {
+    "the reference": 7
+  },
+  "tests/gpu/frame/referenceCapturePage.ts": {
+    "the reference": 3
+  },
+  "tests/gpu/frame/referenceReads.ts": {
+    "the reference": 1
+  },
+  "tests/gpu/frame/referenceTruth.ts": {
+    "the reference": 4
+  },
+  "tests/gpu/paged-shadow/animatedCasterReading.ts": {
+    "the reference": 2
+  },
+  "tests/gpu/pages/materialEditPage.ts": {
+    "the reference": 1
+  },
+  "tests/gpu/placement/growInPlacePage.ts": {
+    "the reference": 2
+  },
+  "tests/gpu/reflections/reflection-under-jitter.gpu.ts": {
+    "the reference": 1
+  },
+  "tests/gpu/reflections/reflectionUnderJitterPage.ts": {
+    "the reference": 1
+  },
+  "tests/gpu/reflections/sphereFrame.ts": {
+    "the reference": 1
+  },
+  "tests/gpu/texture/addressingCases.ts": {
+    "the reference": 1
+  },
+  "tests/gpu/texture/pageMipsPage.ts": {
+    "the reference": 1
+  },
+  "tests/gpu/webgpu/reference-trajectory.gpu.ts": {
+    "the reference": 1
+  },
+  "tests/integration/sdk-facade.test.ts": {
+    "the reference": 2
+  }
+}

@@ -1,183 +1,175 @@
-// Shared shapes of the harness measurement: what `series.ts` builds, `bench.ts` assembles into
-// `mesure.json`, and everything under `bench/runner/` (`summary.ts`, `summaryCompute.ts`,
-// `summaryMemory.ts`, `summaryTextures.ts`, `report/`) reads back. One record type here, typed
+// Shared shapes of the harness measurement: what `series/series.ts` builds, `bench.ts` assembles into
+// `measure.json`, and everything under `bench/runner/` (`summary/summary.ts`,
+// `summary/summaryMemory.ts`, `summary/summaryTextures.ts`, `report/`) reads back. One record type here, typed
 // once from the engine contracts, rather than cast at every reader.
-import type {
-  CameraPose,
-  FrameMetrics,
-  StageProfile,
-} from '../../../packages/sdk-core/src/index.ts';
-import type { MemoryBudgetsReport } from '../../../packages/sdk-browser/src/index.ts';
-import type { Distribution, PassesGpu } from '../summaryPasses.ts';
-import type { BenchSettings } from '../options.ts';
-import type { Bounds } from '../poses.ts';
-import type { LightsPlan } from '../lamps.ts';
+import type { CameraPose } from '../../../packages/sdk-core/src/contracts/base.ts'
+import type { FrameMetrics } from '../../../packages/sdk-core/src/contracts/metrics.ts'
+import type { MemoryBudgetsReport } from '../../../packages/sdk-browser/src/session/memory/pools.ts'
+import type { BenchSettings } from '../harness/benchSettings.ts'
+import type { Bounds } from '../trajectory/poses.ts'
+import type { LightsPlan } from '../lighting/lamps.ts'
+import type { LimitsRecord } from '../harness/limits.ts'
+import type { FluidsRow } from '../fluids/fluids.ts'
+import type { GazeNetworkReading } from '../gaze/gazeNetworkRun.ts'
 
-/** What `bench.ts` builds before playing series, and `series.ts` reads to run one. */
+/** What `bench.ts` builds before playing series, and `series/series.ts` reads to run one. */
 export interface RunContext {
-  MANIFEST: string | null;
-  OUT: string;
-  settings: BenchSettings;
-  lights: LightsPlan | null;
-  poses: CameraPose[] | null;
-  bounds?: Bounds;
+  MANIFEST: string | null
+  OUT: string
+  settings: BenchSettings
+  lights: LightsPlan | null
+  poses: CameraPose[] | null
+  bounds?: Bounds
 }
 
-/** The selected cut of a series, read inside the page (`cutPage.ts`). */
-export interface Coupe {
-  source: string | null;
-  ids: string[];
+/** The selected cut of a series, read inside the page (`series/cutPage.ts`). */
+export interface CutSelection {
+  source: string | null
+  ids: string[]
 }
 
-/** Contract occlusion counters, under their own names; `image` names the frame they describe. */
-interface HiZCounters {
-  tested: number | null;
-  rejected: number | null;
-  beyond16Texels: number | null;
-  testedTriangles: number | null;
-  rejectedTriangles: number | null;
-  beyond16TexelsTriangles: number | null;
-  image: number | null;
+/** The cut's occlusion counts of the recorded frame, under their contract names: what its main pass
+ *  held for the post pass, and what the post pass hid again. */
+interface OcclusionCounts {
+  occluded: number | null
+  postHidden: number | null
 }
 
-/** The page budget as the last frame saw it (`seriesPools.ts`). */
-export interface BudgetPages {
-  demande: number | null;
-  residentes: number | null;
-  couvertureLimiteeParBudget: boolean | null;
-  seuilBudget: number | null;
+/** The page budget as the last frame saw it (`series/seriesPools.ts`). */
+export interface PageBudget {
+  requested: number | null
+  resident: number | null
+  budgetLimitedCoverage: boolean | null
 }
 
-/** The geometry pool as the engine held it (`seriesPools.ts`). */
-export interface PoolGeometrie {
-  octets: number | null;
-  fentes: number | null;
-  alloues: number | null;
-  borne: string | null;
-  saturees: number | null;
+/** The geometry pool as the engine held it (`series/seriesPools.ts`). */
+export interface GeometryPool {
+  bytes: number | null
+  slots: number | null
+  allocated: number | null
+  bound: string | null
+  saturated: number | null
 }
 
-/** In-session reservoir tuning report, plus the frames it took the pose to hold again. */
-export type ReglageVivant = MemoryBudgetsReport & { imagesReprise: number | null };
+/** In-session reservoir tuning report, plus the frames the pose took to hold again, the texture
+ *  budget asked, and the resident bytes a pool asked as a fraction of the working set came from. */
+export type LiveTuning = MemoryBudgetsReport & {
+  recoveryFrames: number | null
+  texturePoolAskedBytes?: number
+  residentTextureBytes?: number
+}
 
 /** Bytes transferred on the network since a reading, by file kind. */
-export type Reseau = Record<string, number>;
+export type NetworkBytes = Record<string, number>
 
 /** A moving node's own report: what it moved, or why it could not. */
 export type MovingNode =
-  { noeud: string; rayon: number; images: number } | { noeud: string; erreur: string } | null;
+  { node: string; radius: number; images: number } | { node: string; error: string } | null
 
 /** One reported page error: an uncaught page error, an HTTP failure, or a console error. */
-type ErreurPage =
+type PageError =
   | { kind: 'pageerror'; message: string }
   | { kind: 'http'; status: number; url: string }
   | { kind: 'console'; message: string }
-  | { kind: 'cut-analysis'; message: string };
+  | { kind: 'cut-analysis'; message: string }
+  | { kind: 'black-capture'; message: string }
 
-/** A generic-rule light placement summary (`lamps.ts`), for `mesure.json` and `resume.md`. */
+/** A generic-rule light placement summary (`lighting/lamps.ts`), for `measure.json` and `resume.md`. */
 export interface LightsSummary {
-  nombre: number;
-  ponctuelles: number;
-  soleil: boolean;
-  ombres: boolean;
-  maille: number;
-  intensite: number;
-  portee: number;
-  mobile: boolean;
+  count: number
+  points: number
+  sun: boolean
+  shadows: boolean
+  grid: number
+  intensity: number
+  range: number
+  mobile: boolean
 }
 
-/** Delta between two RGBA captures (`summary.ts::imageDiff`). */
+/** Delta between two RGBA captures (`references/imageDiff.ts::imageDiff`). */
 export type ImageDiff =
-  null | { erreur: string } | { pixels: number; maxCanal: number; total: number };
+  | null
+  | { error: string }
+  | { pixels: number; maxChannel: number; meanChannel: number; p999Channel: number; total: number }
 
-/** One row of the series table: one side, one view, one threshold (`series.ts::runSerie`). */
+/** One row of the series table: one side, one view, one threshold (`series/series.ts::runSeries`). */
 export interface Row {
-  cpuFrameMs: Distribution;
-  cpuSelectMs: Distribution;
-  moteur: string;
-  gpuFrameMs: Distribution;
-  imageSyncMs: Distribution;
-  rafIntervalMs: Distribution;
-  profilParEtape: StageProfile | null;
-  passesGpu: PassesGpu | null;
-  preparationMs: number | null;
-  imagesCalme: number | null;
-  reglageVivant: ReglageVivant | null;
-  reseau: Reseau | null;
-  variante: string | null;
-  erreur: string;
-  selectedTriangles: number | null;
-  uncoveredTriangles: number | null;
-  drawnTriangles: number | null;
-  submittedTriangles: number | null;
-  totalSubmittedTriangles: number | null;
-  imageDuReleve: number | null;
-  imageTenue: boolean | null;
-  repliSelectionGpu: boolean | null;
-  hiZ: HiZCounters;
-  selection: { source: Coupe['source']; sha256: string | null; taille: number };
-  geometrieOctets: number | null;
-  budgetPages: BudgetPages;
-  poolGeometrie: PoolGeometrie;
-  cheminCalcul: FrameMetrics['mathBatch'] | null;
-  lampes: LightsSummary | null;
-  lampesFichier: { nombre: number; ids: string[] } | null;
-  lampesTemoin: unknown;
-  atlasOmbres: unknown;
-  objetMobile: MovingNode;
-  charge: { debut: number[]; fin: number[] };
-  png: string | null;
-  captureStatus: number;
-  incidentsGpu: string[] | null;
-  avertissementsDag: unknown;
-  bornesCpu: unknown;
-  canvas: { width: number; height: number; dpr?: number };
-  metrics: Partial<FrameMetrics> & Record<string, unknown>;
-  cutAnalysis?: unknown;
+  engine: string
+  settleFrames: number | null
+  liveTuning: LiveTuning | null
+  network: NetworkBytes | null
+  variant: string | null
+  selectedTriangles: number | null
+  uncoveredTriangles: number | null
+  drawnTriangles: number | null
+  submittedTriangles: number | null
+  totalSubmittedTriangles: number | null
+  recordedFrame: number | null
+  frameHeld: boolean | null
+  occlusion: OcclusionCounts
+  selection: { source: CutSelection['source']; sha256: string | null; count: number }
+  geometryBytes: number | null
+  pageBudget: PageBudget
+  geometryPool: GeometryPool
+  lights: LightsSummary | null
+  importedLights: { count: number; ids: string[] } | null
+  movingNode: MovingNode
+  png: string | null
+  captureStatus: number
+  gpuIncidents: string[] | null
+  dagWarnings: unknown
+  canvas: { width: number; height: number; dpr?: number }
+  metrics: Partial<FrameMetrics> & Record<string, unknown>
+  cutAnalysis?: unknown
 }
 
 /** One series: one view, one threshold, every side's row. */
-export interface Serie {
-  view: string;
-  pixelError: number;
-  segment: string;
-  index: number;
-  pose: CameraPose;
-  sides: Record<string, Row>;
-  temoinAA?: ImageDiff;
-  ecartAvantApres?: ImageDiff;
-  coupeIdentique?: boolean | null;
+export interface Series {
+  view: string
+  pixelError: number
+  segment: string
+  index: number
+  pose: CameraPose
+  sides: Record<string, Row>
+  witnessAA?: ImageDiff
+  beforeAfterDiff?: ImageDiff
+  /** Each side's capture against the engine's reference image (`--reference`, class 2). */
+  referenceDiff?: Record<string, import('../references/imageDiff.ts').ReferenceDiff>
+  sameCut?: boolean | null
 }
 
 /** What a side publishes about itself in the report: dist, cache, engine, variant. */
 interface SideIdentity {
-  dist: string;
-  from: string;
-  cache: string | null;
-  moteur: string;
-  variante: string | null;
-  erreur: string;
-  assetKey?: string;
-  buildHash?: string;
+  dist: string
+  from: string
+  cache: string | null
+  engine: string
+  variant: string | null
+  assetKey?: string
+  buildHash?: string
 }
 
-/** The whole harness report: `mesure.json`, built by `bench.ts` and read by `summary.ts`. */
-export interface Report {
-  startedAt: string;
-  provenance: { machine: unknown; browser: unknown; displayCapHz: number | null };
-  campaignIdentity: string | null;
-  commande: string;
-  head: string;
-  scene: string;
-  engine: string;
-  pathVersion: number;
-  settings: BenchSettings & { port?: number };
-  flags: string[];
-  ressources: string | null;
-  sides: Record<string, SideIdentity>;
-  series: Serie[];
-  errors: ErreurPage[];
-  bounds?: Bounds;
-  lampes?: LightsSummary | null;
-  finishedAt?: string;
+/** The whole harness report: `measure.json`, built by `bench.ts` and read by `summary/summary.ts`. */
+export interface BenchReport {
+  startedAt: string
+  provenance: { machine: unknown; browser: unknown; displayCapHz: number | null }
+  command: string
+  head: string
+  scene: string
+  engine: string
+  pathVersion: number
+  settings: BenchSettings & { port?: number }
+  flags: string[]
+  resources: string | null
+  sides: Record<string, SideIdentity>
+  series: Series[]
+  gazeNetwork?: GazeNetworkReading[]
+  errors: PageError[]
+  bounds?: Bounds
+  lights?: LightsSummary | null
+  /** The browser limits, probed once per run (`harness/limits.ts`). */
+  limits?: LimitsRecord
+  /** One row per side on the fluids scene (`fluids/fluids.ts`). */
+  fluids?: FluidsRow[]
+  finishedAt?: string
 }

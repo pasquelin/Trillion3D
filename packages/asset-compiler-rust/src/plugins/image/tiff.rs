@@ -1,5 +1,4 @@
-//! TIFF driver, read from the public specification "TIFF Revision 6.0" (Adobe Developers
-//! Association, 3 June 1992) and decoded by the `image` crate (`tiff` feature, which embeds
+//! TIFF driver (revision 6.0), decoded by the `image` crate (`tiff` feature, which embeds
 //! the `tiff` crate, MIT, notices kept with the dependency). No vendor SDK, no re-encoding.
 //!
 //! TIFF is a field container rather than a format: it describes an uncompressed RGB8 as well
@@ -31,10 +30,10 @@ const UNREADABLE: &str = "image-decode-failed";
 /// A valid TIFF, but outside the profiles this driver declares it reads.
 const PROFILE: &str = "image-profile-unsupported";
 /// A 16-bit-per-component TIFF. This is not an exotic profile: it is precision that
-/// `DecodedImage` cannot yet carry, its only variant being RGBA8. Clipping it in silence
+/// `DecodedImage` cannot carry, its only variant being RGBA8. Clipping it in silence
 /// would add a loss the source did not have, which the import policy forbids. Accepting it
 /// would need an `Rgba16` variant on the image contract and its explicit handling at every
-/// consumer — `texture_preview` today, the preview pyramid next.
+/// consumer — `texture` today, the preview pyramid next.
 const DEPTH: &str = "image-depth-unsupported";
 
 impl Plugin for Tiff {

@@ -1,0 +1,217 @@
+// What the append-in-place proofs share: a world opened on the proofs' canvas and lights, the image
+// it draws, and the comparison of a world a source joins while it runs with a world opened on all of
+// its sources at once.
+import { meanShift, windowShifts } from '../../kit/device/imageShift.ts'
+import { referenceDiff } from '../../../bench/runner/references/imageDiff.ts'
+import { createHash } from 'node:crypto'
+import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
+import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
+import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
+import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
+import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
+import { settleBy } from './proofWorld.ts'
+
+export type World = ReturnType<typeof createWorld>
+
+/** `count` meshes of `shape` worn with `paint`, along x at depth `z`. */
+export function row(
+  world: World,
+  shape: Parameters<typeof object.mesh>[0],
+  paint: Parameters<typeof object.mesh>[1],
+  z: number,
+  count = 3,
+) {
+  for (let i = 0; i < count; i++) {
+    const mesh = object.mesh(shape, paint)
+    mesh.position.set((i - (count - 1) / 2) * 1.6, 0.6, z)
+    world.scene.add(mesh)
+  }
+}
+
+/** Where a proof's camera stands and what it looks at: above and before the origin by default. */
+export type Look = { readonly eye: readonly number[]; readonly at: readonly number[] }
+const LOOK_DOWN: Look = { eye: [0, 6, 9], at: [0, 0, 0] }
+
+/** The image `world` holds, seen from `look`, as the digest of its pixels: an image cut off before
+ *  the engine held it depends on when the view's last change fell, so a world that never holds fails. */
+export async function frame(world: World, look = LOOK_DOWN) {
+  await world.awaitPages()
+  world.camera.position.set(look.eye[0]!, look.eye[1]!, look.eye[2]!)
+  world.camera.lookAt(look.at[0]!, look.at[1]!, look.at[2]!)
+  world.camera.updateMatrixWorld(true)
+  // The session opens on the first frames: its device is read once a frame has been drawn.
+  const device = () => (lastFrameOf(world) ? sessionOf(world).gpuDevice : undefined)
+  const held = await settleBy(device, () => {
+    world.render()
+    return lastFrameOf(world)
+  })
+  if (!held) throw new Error('the world was never held')
+  const pixels = await sessionOf(world).capture()
+  return createHash('sha256').update(pixels).digest('hex')
+}
+
+/** A world on the proofs' canvas and lights (none where not `lit`), at an exposure of one: the subject is the session a
+ *  source joins, not the meter — an automatic exposure settles within 1/256 of a stop of the image's
+ *  mean, so two worlds that reach the same mean from two sides keep exposures a hair apart and every
+ *  pixel one or two steps apart. */
+export function open(lit = true) {
+  const canvas = document.createElement('canvas')
+  canvas.style.cssText = 'width:320px;height:240px;display:block'
+  document.body.append(canvas)
+  const world = createWorld(canvas, {
+    interactive: false,
+    pixelRatio: 1,
+    temporalAntialiasing: false,
+    renderScale: 1,
+    // A fixed time step: the world lives a sixtieth of a second a frame, whatever the wall clock.
+    fixedTimeStep: 1000 / 60,
+  })
+  world.exposure = 1
+  if (lit)
+    world.scene.add(
+      light.ambient({ intensity: 0.6 }),
+      light.directional({ intensity: 2, position: [4, 9, 6] }),
+    )
+  return { world, close: () => (world.dispose(), canvas.remove()) }
+}
+
+/** The image `world` holds once a change made to it has appeared, seen from `look` — drawn until it
+ *  differs from `before` and stops changing: the roots join the cut between two images, several
+ *  sources one after the other. */
+export async function changed(world: World, before: string, look = LOOK_DOWN) {
+  let after = await frame(world, look),
+    stable = 0
+  for (let wait = 0; wait < 150 && (after === before || stable < 6); wait++) {
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    const next = await frame(world, look)
+    stable = next === after ? stable + 1 : 0
+    after = next
+  }
+  return after
+}
+
+/** A world on a 320 × 240 canvas of its own whose image is read as it is drawn, over `background`:
+ *  no temporal pass, at a scale of one, and nothing of the display chain that would change a flat
+ *  colour — exposure of one, no film curve, vignette, local exposure nor bloom —, set once `ready`
+ *  resolves, which the caller awaits in the `try` whose `finally` disposes of the world and removes
+ *  the canvas. `settings` are the world's besides. */
+export function flatWorld(background: string, settings: Parameters<typeof createWorld>[1] = {}) {
+  const canvas = document.createElement('canvas')
+  canvas.style.cssText = 'width:320px;height:240px;display:block'
+  document.body.append(canvas)
+  const world = createWorld(canvas, {
+    interactive: false,
+    pixelRatio: 1,
+    temporalAntialiasing: false,
+    renderScale: 1,
+    ...settings,
+  })
+  const ready = world.ready.then(() => {
+    world.exposure = 1
+    world.toneMapping = 'none'
+    world.vignette = 0
+    // The local exposure pulls each pixel toward the light around it (a contrast of 1 is neutral).
+    world.exposureSettings = { localExposureHighlightContrast: 1, localExposureShadowContrast: 1 }
+    // The bloom adds a share of every pixel's light to its neighbours', a flat background included.
+    world.bloom = { bloomQuality: 'off' }
+    world.scene.background = math.color(background)
+  })
+  return { world, canvas, ready }
+}
+
+/** What a case adds to a world: meshes at once, models once they are loaded. */
+type Content = (world: World) => void | Promise<void>
+
+/** An image a world held: its pixels and its size (`imageOf`). */
+export type Image = Awaited<ReturnType<typeof imageOf>>
+
+/** The image `world` holds now: its pixels and its size. */
+export async function imageOf(world: World) {
+  const body = new Uint8Array(await sessionOf(world).capture()),
+    { width: w, height: h } = world.canvas
+  if (body.length !== w * h * 4)
+    throw new Error(`a capture of ${body.length} bytes for a canvas of ${w}×${h}`)
+  return { body: Buffer.from(body), w, h }
+}
+
+/** What a proof does to a flat world, step by step (`imagesAfter`). */
+export type Steps = readonly ((world: World) => void)[]
+
+/** `steps` given in turn to a flat world over black (`flatWorld`) at `exposure`, seen from `look`:
+ *  the image it holds once each has appeared. */
+export async function imagesAfter(steps: Steps, look: Look, exposure: number) {
+  const { world, canvas, ready } = flatWorld('#000000')
+  try {
+    await ready
+    world.exposure = exposure
+    const images: Image[] = []
+    let digest = ''
+    for (const step of steps) {
+      step(world)
+      digest = await changed(world, digest, look)
+      images.push(await imageOf(world))
+    }
+    return images
+  } finally {
+    world.dispose()
+    canvas.remove()
+  }
+}
+
+/** How far image `grown` lies from `opened`, its reference: the house measures (`referenceDiff`:
+ *  the pixels apart, the largest, mean and 99.9th-percentile channel errors, the mean LDR-FLIP), the
+ *  mean shift of each channel and the largest shift and error of a window (`imageShift.ts`): what
+ *  `appendCases` bounds. */
+export const apartOfImages = (grown: Image, opened: Image) => ({
+  diff: referenceDiff({ name: 'the fresh open', capture: opened }, grown),
+  shift: meanShift(grown.body, opened.body),
+  window: windowShifts(grown.body, opened.body, grown.w),
+})
+
+/** How far the image `grown` holds lies from the one `opened` holds (`apartOfImages`). */
+export const apartOf = async (grown: World, opened: World) =>
+  apartOfImages(await imageOf(grown), await imageOf(opened))
+
+/** A world opened on `held`, then `added` joining it while it runs, against a world opened on
+ *  both — their models loaded in one burst, one session opened on them all —: the images, how far
+ *  apart the two settled images lie (`apartOfImages`), and the sessions the first was opened with, before
+ *  and after. The two worlds live different numbers of frames, so different times: their scenes hold
+ *  nothing that moves with time — no clip, no material driven by time, waves whose clock stands (no
+ *  physics water sets it), the exposure fixed —: what they draw is one image whatever its time. */
+export async function joined(
+  held: Content,
+  added: Content,
+  /** Hears the two settled images, the joined world's and the fresh open's. */
+  seen?: (grown: Image, opened: Image) => void,
+) {
+  const grown = open()
+  try {
+    await grown.world.ready
+    await held(grown.world)
+    const before = await frame(grown.world)
+    const sessions = grown.world.diagnostic.sessions
+    await added(grown.world)
+    const after = await changed(grown.world, before)
+    const reference = open()
+    try {
+      await reference.world.ready
+      await Promise.all([held(reference.world), added(reference.world)])
+      const opened = await changed(reference.world, '')
+      const images = [await imageOf(grown.world), await imageOf(reference.world)] as const
+      seen?.(...images)
+      const apart = apartOfImages(...images)
+      return {
+        before,
+        after,
+        opened,
+        apart,
+        sessions: [sessions, grown.world.diagnostic.sessions],
+        clusters: [lastFrameOf(grown.world)?.clusters, lastFrameOf(reference.world)?.clusters],
+      }
+    } finally {
+      reference.close()
+    }
+  } finally {
+    grown.close()
+  }
+}

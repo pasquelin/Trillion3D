@@ -1,0 +1,74 @@
+# Captures and image checks
+
+`capture.surface(world, { width, height })` and `capture.buffer(world, { width, height })` return
+pixels taken aside from the view. A capture waits for what the world will draw first
+(`world.awaitPages()`): taken as the world opens, as a model loads or as a shape joins, it shows
+them, an empty scene its background; a world whose session cannot open is refused by name.
+A capture is the instant it is asked at: it draws images of the view alone, never a frame of the
+world — no step of its clock, its clips or its physics, none of its `onFrame` hooks —, so the frame
+after it is the one the world would have drawn without it.
+A graph material that joined is compiled before the capture draws it. `capture.graphNode(graph, pin)`
+previews one node of a material graph with no world ([node previews](material-graph/previews.md)).
+`capture.model(world, model, { width, height, direction })` is a compiled model's image taken in the
+world that holds it, its view untouched, with no second world and no second load: a camera of its own frames the sphere of the model's box (a field of 30°, the
+sphere 1.15 times as wide filling the narrower side) looking along `direction`, by default an orbit (11.25° from above, 22.5° from the side of the model's front, −z), and
+shows the model alone (`Camera.showOnly`): lit as the world lights it, every other object left out of
+the image and of its shadows; 256 pixels a side by default, top row first. A model the world does not
+show draws nothing: a page keeps a palette's model out of its own view by its camera's `hidden` list.
+The camera is framed once the world drew what it will draw, at the pose the model is drawn at: a
+model still loading, just added or moved meanwhile is framed where it then stands. A direction that
+is not finite or of no length, and a width or a height that is no whole number of pixels from 1, are
+refused at once (`INVALID_CAPTURE`, as is a size so for `capture.buffer`); a width or a height past
+the widest texture the device makes (`maxTextureDimension2D`), an image read back through a buffer
+larger than the device makes (`maxBufferSize`, its rows padded to 256 bytes), and a model with no
+box, are refused by the same name once the world is drawn. Its code is a family of its own
+(`modelCapture`), fetched by the first call.
+
+Deterministic image: `world.camera.set(pose)`, then `await capture.buffer(...)`. `awaitPages()`
+rejects a requested URL that failed to load (a background load is retried three times at most); it
+waits for pages, not an image.
+
+A capture draws its view `cutViewCaptureDelay` images (4 by default; less than 1 reads as 1), the
+first being the one that finds its cut whole, and reads the last. The world's temporal antialiasing
+runs in the capture from that first image, accumulating from a history of its own that the
+capture's view releases with it; under 4 images the last, the one read, is drawn without it. One
+image is drawn without it. The capture shows no motion blur. The main view's history is untouched.
+
+```ts
+world.cut = { cutViewCaptureDelay: 8 } // eight images, the antialiasing accumulating all of them
+const { data } = await capture.buffer(world, { width: 3840, height: 2160 })
+world.cut = { cutViewCaptureDelay: 2 } // two images, the last drawn without temporal antialiasing
+world.cut = { cutViewCaptureDelay: 1 } // one image, no temporal antialiasing in the capture
+```
+
+A world created with `reference` (`createWorld(canvas, { reference: { factor: 4 } })`) is in the
+engine's reference mode: render scale 1, no temporal antialiasing, and its capture is the reference
+image, at the canvas's size (another size is refused, `CAPTURE_SIZE`). The capture holds the view on
+its converged image — lighting histories ready, nothing loading, shadows at the detail they ask, the
+exposure settled — with the world's clock standing, then draws `factor²` new images of the still view,
+each with a sub-pixel jitter of the Hammersley set and its own noise, and sums their light in 32-bit
+floats before any display pass; the last sample's frame draws the display — the exposure fixed when
+the samples began, the bloom, the tone curve — once, on the mean, and that image is the reference. So
+a pixel an edge crosses is the display of the mean light its samples see. A truth averages the bounce too:
+the view probes' gather (`world.bounce`) traces each image's own rays, so where they meet a small
+bright emitter one frame shows that noise and the reference its mean — on a wall before a lamp of 60,
+up to 8 steps on a pixel and 0.65 step on average from the frame the view holds. Until #1566 is
+closed, a truth's regions lit by the bounce are about half a code value darker than the engine's
+frames drawn without offset, as the probes' bounce is darker under any sub-pixel jitter: lots that
+change the indirect light's level are judged after it. The sums take 20 bytes a
+pixel while the samples draw (189 MB at 4112 × 2294), refused by name where the device cannot make
+them (`REFERENCE_TOO_LARGE`). A world with a planar mirror in view is refused by name
+(`REFERENCE_PLANAR_MIRROR`), at the capture's start or as soon as one is in a sample's image: the device
+proof's mirror world draws no reflection yet, and the capture's hold does not wait for the mirror's
+own; #1565 lifts the refusal. `world.reference` says what it
+draws and what the last capture took (`last`). It is refused by name: `REFERENCE_NOT_HELD` (the view
+not held within `holdFrames` and `holdSeconds`, with the reason it was still drawn for, or a sample's
+image withheld from the screen, a load blocking),
+`REFERENCE_SHADOWS_REDUCED`, `REFERENCE_PLANAR_MIRROR`, `REFERENCE_SAMPLE_NOT_DRAWN` (a sample that draws no image, or the samples
+past `samplesSeconds`), `REFERENCE_CANVAS_RESIZED`, and
+`REFERENCE_CAPTURE_BUSY` for a capture asked while one draws; an option outside its range — a `factor`
+not a power of two, a count below 1, seconds not above 0 — is refused when the world opens
+(`INVALID_REFERENCE`). A reference repeats as well as the held
+view it starts from, no better: two worlds that took different frames to hold one view may differ by
+a display step on some pixels, and so may their references; the bench's `--truth-from` prints the
+spread between its plays, the A/A spread a difference must pass.

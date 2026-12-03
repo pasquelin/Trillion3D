@@ -1,22 +1,24 @@
-import type { Texture, WrapMode } from '../../../sdk-core/src/index.ts';
+import type { Texture, WrapMode } from '../../../sdk-core/src/texture/contract.ts'
+import { wgslBlock } from '../../../math/src/wgsl/decl.ts'
+import { floorMod2 } from '../../../math/src/wgsl/reals.ts'
 
 /**
  * Addressing mode of a texture, a nibble of bits carried in its header of the page table
- * (`../webgpu/tile/sampling.ts`), and the rule that brings a coordinate back into the texture. The
+ * (`../materials/texture/sampling.ts`), and the rule that brings a coordinate back into the texture. The
  * nibble and the rule it commands live together: nobody has to open two files to read an
  * addressing. Bits of a nibble: 1 = S repeats, 2 = S repeats mirrored, 4 and 8 the same on T. The
  * two bits of an axis exclude each other, so `wrapAxis` never has to arbitrate between them, and
  * no bit says "clamp": that is the zero nibble.
  */
-export const WRAP_S_REPEAT = 1,
+const WRAP_S_REPEAT = 1,
   WRAP_S_MIRROR = 2,
   WRAP_T_REPEAT = 4,
-  WRAP_T_MIRROR = 8;
+  WRAP_T_MIRROR = 8
 
 /** The two repeat bits: without them, no period wraps, so no seam. */
-const WRAP_REPEATS = WRAP_S_REPEAT | WRAP_T_REPEAT;
+const WRAP_REPEATS = WRAP_S_REPEAT | WRAP_T_REPEAT
 
-/** Rank of each map a pixel can name in its tile request (`../webgpu/tile/requestWgsl.ts`). */
+/** Rank of each map a pixel can name in its tile request (`../materials/virtual/requestWgsl.ts`). */
 export const WRAP_MAP = {
   base: 0,
   rough: 1,
@@ -24,16 +26,16 @@ export const WRAP_MAP = {
   normal: 3,
   ao: 4,
   emissive: 5,
-} as const;
+} as const
 
 /** Nibble of a map: no bit when clamping, one bit per axis otherwise, never both of the same axis. */
 export function wrapNibble(map: Texture | undefined) {
-  if (!map) return 0;
+  if (!map) return 0
   const axis = (wrap: WrapMode, repeat: number, mirror: number) =>
-    wrap === 'clamp' ? 0 : wrap === 'mirror' ? mirror : repeat;
+    wrap === 'clamp' ? 0 : wrap === 'mirror' ? mirror : repeat
   return (
     axis(map.wrapS, WRAP_S_REPEAT, WRAP_S_MIRROR) | axis(map.wrapT, WRAP_T_REPEAT, WRAP_T_MIRROR)
-  );
+  )
 }
 
 /**
@@ -55,8 +57,11 @@ export function wrapNibble(map: Texture | undefined) {
  * With no repeat bit, no period wraps and the seam cannot be true: `wrapReplie` then yields the
  * coordinate alone, and the caller is spared counting texels.
  */
-export const WRAP_COORD_WGSL = `fn wrapCoord(t:f32,repeat:bool,mirror:bool)->f32{
- let p=t-2.0*floor(t*0.5);
+export const WRAP_COORD_WGSL = wgslBlock(
+  'WRAP_COORD_WGSL',
+  [floorMod2],
+  `fn wrapCoord(t:f32,repeat:bool,mirror:bool)->f32{
+ let p=floorMod2(t);
  return select(select(clamp(t,0.0,1.0),fract(t),repeat),select(p,2.0-p,p>1.0),mirror);
 }
 struct WrapTaps{proche:vec2f,loin:vec2f,poids:vec2f,couture:bool,}
@@ -64,11 +69,9 @@ fn wrapRepete(wrap:u32)->bool{return (wrap&${WRAP_REPEATS}u)!=0u;}
 fn wrapReplie(uv:vec2f,wrap:u32)->vec2f{
  return vec2f(wrapCoord(uv.x,false,(wrap&${WRAP_S_MIRROR}u)!=0u),wrapCoord(uv.y,false,(wrap&${WRAP_T_MIRROR}u)!=0u));
 }
-// Known, uncorrected limit: the half-texel is taken on textureDimensions(maps_i,0), the period
-// of level 0, while textureSampleGrad reads the level the gradient chooses. Under minification,
-// a mip level's seam therefore still reads the clamped edge; only magnification is corrected.
-// Lifting it is not done here: the atlas compiler must lay, per level, a gutter of replicated
-// edge texels, so the sampler itself yields the seam colour at every level.
+// texels is the size of the level being read: a mip level's seam is half of ITS texel wide, so the
+// atlas reads fold each level on its own size (../webgpu/tile/wgsl.ts, the Level read), and the seam
+// under minification mixes the last texel and the first as the hardware sampler does at that level.
 fn wrapAxis(t:f32,repeat:bool,mirror:bool,texels:f32)->vec4f{
  let c=wrapCoord(t,repeat,mirror);
  let demi=0.5/texels;
@@ -80,34 +83,5 @@ fn wrapUv(uv:vec2f,wrap:u32,texels:vec2f)->WrapTaps{
  let x=wrapAxis(uv.x,(wrap&${WRAP_S_REPEAT}u)!=0u,(wrap&${WRAP_S_MIRROR}u)!=0u,texels.x);
  let y=wrapAxis(uv.y,(wrap&${WRAP_T_REPEAT}u)!=0u,(wrap&${WRAP_T_MIRROR}u)!=0u,texels.y);
  return WrapTaps(vec2f(x.x,y.x),vec2f(x.y,y.y),vec2f(x.z,y.z),x.w+y.w>0.0);
-}`;
-
-/**
- * CPU mirror of `wrapAxis`, just above: the two texels a linear filter mixes on an axis of `size`
- * texels, the nearest first, and the weight of the second. Off a period's seam, they are the
- * neighbours the clamp sampler already gives, bounded as it bounds them; on a repeating seam, the
- * sampler's rule mixes the last texel and the first, which folding the coordinate separates —
- * the taps then wrap the period. Two languages, one rule: the shader text is not shared with
- * TypeScript.
- */
-export function wrapLinear(t: number, size: number, wrap: WrapMode): [number, number, number] {
-  const repeat = wrap === 'repeat';
-  const p = wrap === 'mirror' ? t - 2 * Math.floor(t / 2) : 0;
-  const c = repeat
-    ? t - Math.floor(t)
-    : wrap === 'clamp'
-      ? Math.min(1, Math.max(0, t))
-      : p > 1
-        ? 2 - p
-        : p;
-  const demi = 0.5 / size;
-  if (repeat && (c < demi || c > 1 - demi)) {
-    const u = c * size + 0.5,
-      g = u - Math.floor(u);
-    return c < demi ? [0, size - 1, 1 - g] : [size - 1, 0, g];
-  }
-  const centre = c * size - 0.5,
-    bas = Math.floor(centre);
-  const borne = (i: number) => Math.min(size - 1, Math.max(0, i));
-  return [borne(bas), borne(bas + 1), centre - bas];
-}
+}`,
+)

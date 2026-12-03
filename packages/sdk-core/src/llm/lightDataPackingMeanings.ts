@@ -1,0 +1,7 @@
+import type { LightDataPackingField } from '../contracts/lightDataPackingOptions.ts'
+
+/** What each setting of the lighting data format means (`../contracts/lightDataPackingOptions.ts`). */
+export const LIGHT_DATA_PACKING_MEANINGS: Readonly<Record<LightDataPackingField, string>> = {
+  lightDataPacking:
+    'One of r11g11b10, rgba16 or rgba32; r11g11b10 by default. The format the light is kept at between the passes of the indirect light (the view probes, the probe cache, the translucent light volume): 11-11-10 floats, half floats (more precision) or single floats. The 11-11-10 format needs the device feature texture-formats-tier1; a device without it stores half floats rounded to the 11-11-10 floats. A family with a setting of its own for it follows this one when its own is global.',
+}

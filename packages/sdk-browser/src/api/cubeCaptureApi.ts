@@ -1,0 +1,37 @@
+import type {
+  ResolvedCubeCapture,
+  SceneCubeCapture,
+} from '../../../sdk-core/src/scene/cubeCapture/contracts.ts'
+import type { SceneCubeCaptureStore } from '../../../sdk-core/src/scene/cubeCapture/store.ts'
+import { createNamedStoreApi, requiredStore, type NamedStoreApiInputs } from './namedStoreApi.ts'
+
+/**
+ * Public API of the cube captures (`SceneCubeCapture`), the shape of the fog spheres' API
+ * (`fogSphereApi.ts`): the engine reads the store at the next frame and captures again the ones that changed.
+ */
+export function createExplorerCubeCaptureApi(inputs: NamedStoreApiInputs<SceneCubeCaptureStore>) {
+  const api = createNamedStoreApi<SceneCubeCapture, ResolvedCubeCapture, SceneCubeCaptureStore>(
+    inputs,
+    'cube capture',
+  )
+  return {
+    /** The cube captures, in the order they were added; each a detached copy. */
+    cubeCaptures: api.list,
+    /** Adds a capture; a name already held is refused (`DUPLICATE_SCENE_CUBE_CAPTURE`). */
+    addCubeCapture: api.add,
+    /** Changes a capture: the fields of `patch` replace its own. */
+    setCubeCaptureObject: api.set,
+    /** Removes a capture. */
+    removeCubeCapture: api.remove,
+    /** Asks every capture to be drawn again at the next images: after the scene changed. Where the
+     *  store holds one, the ask draws the main view once (`recaptureReflections`), whose look reads
+     *  it and starts the captures: a still view is captured again, its reflection then drawn once
+     *  with the new cubes. */
+    recaptureCubeCaptures() {
+      inputs.check()
+      const store = requiredStore(inputs.store, 'cube capture')
+      store.recapture()
+      if (store.count > 0) inputs.engine.recaptureReflections()
+    },
+  }
+}

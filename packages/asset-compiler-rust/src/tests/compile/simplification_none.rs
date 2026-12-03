@@ -1,4 +1,4 @@
-//! A03 — `simplification = none` promises exact clusters and nothing else. What
+//! `simplification = none` promises exact clusters and nothing else. What
 //! the DAG builds above level zero is not an optimisation: it is geometry the
 //! source does not have.
 use super::*;
@@ -17,44 +17,47 @@ fn dag_of(mode: &str) -> (u64, usize, u64) {
     let primitive = &result["primitives"][0];
     let depth = primitive["dag"]["depth"].as_u64().expect("depth");
     let pages = primitive["pages"].as_array().expect("pages");
-    let racines: usize = pages
+    let roots: usize = pages
         .iter()
         .filter(|page| page["parentError"].is_null())
         .map(|page| page["count"].as_u64().expect("count") as usize / 3)
         .sum();
-    let niveau_zero: u64 = pages
+    let level_zero: u64 = pages
         .iter()
         .filter(|page| page["level"] == json!(0))
         .map(|page| page["count"].as_u64().expect("count") / 3)
         .sum();
     fs::remove_dir_all(root).expect("cleanup");
-    (depth, racines, niveau_zero)
+    (depth, roots, level_zero)
 }
 
 // Behaviour: in `none`, the DAG holds on its only level zero, which covers
 // exactly the source triangles. No simplified replacement is written, so no coarse root.
 #[test]
 fn simplification_none_builds_no_coarse_level() {
-    let (depth, racines, niveau_zero) = dag_of("none");
+    let (depth, roots, level_zero) = dag_of("none");
     assert_eq!(depth, 0, "a single level: exact clusters");
-    assert_eq!(niveau_zero, 8192, "level zero covers the whole source");
+    assert_eq!(level_zero, 8192, "level zero covers the whole source");
     assert_eq!(
-        racines, 8192,
+        roots, 8192,
         "exact clusters are the roots: nothing replaces them"
     );
 }
 
-// Behaviour: `qem-endpoints` keeps the DAG it used to build, and never leaves more roots than the
-// 127 of meshoptimizer 0.22. Under 0.25 (`meshopt` 0.6) the count depends on the machine: 125 on
-// aarch64, 127 on x86_64, the simplifier's floating-point results differing between the two. The
-// depth and the exact level-zero cover are the same everywhere.
+// Behaviour: `qem-endpoints` climbs as far as the grid's border lets it: the simplifier always
+// reaches its target, so no group stalls, and the DAG ends on the fewest clusters that hold the
+// border its box cuts — the grid's 256 border positions, about a triangle each (`dag::cut_border`):
+// three clusters of at most 128 triangles, where one would merge border positions and open a
+// crack against a neighbour. Each level halves the 64 level-zero clusters at best, so it takes at
+// least five levels to come down to three.
 #[test]
 fn simplification_qem_endpoints_keeps_its_dag() {
-    let (depth, racines, niveau_zero) = dag_of("qem-endpoints");
-    assert_eq!(depth, 6, "depth unchanged");
-    assert_eq!(niveau_zero, 8192, "level zero covers the whole source");
+    let (depth, roots, level_zero) = dag_of("qem-endpoints");
+    let holding = 256usize.div_ceil(crate::dag::DAG_CLUSTER_TRIANGLES - 2);
+    assert!(depth >= 5, "depth {depth}: a level halves at best");
+    assert_eq!(level_zero, 8192, "level zero covers the whole source");
     assert!(
-        racines <= 127,
-        "{racines} roots, more than meshoptimizer 0.22 left"
+        roots <= holding * crate::dag::DAG_CLUSTER_TRIANGLES,
+        "{roots} root triangles: more than the {holding} clusters its border needs"
     );
 }

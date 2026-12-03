@@ -1,0 +1,218 @@
+// The probe cache's hit shading (`cache/cacheHitShaded*.ts`): the trace that marks the hits, the compaction, the two lit passes and the stage that keeps them.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { hit } from './hitShading.fixture.ts'
+import { reservedNames } from '../../gpu/core/wgslNames.fixture.ts'
+import { WORD_LIGHT_FORMAT } from '../../gpu/core/lightAtlasFormat.ts'
+import {
+  CACHE_LIT_CALM_IMAGES,
+  CACHE_LIT_FRONT,
+  CACHE_LIT_MARK,
+  CACHE_LIT_TWO_SIDED,
+  cacheHitLightWord,
+  cacheLitAdmitted,
+  cacheLitAsked,
+  cacheLitCompactProgram,
+  cacheLitDirectProgram,
+  cacheLitFinishProgram,
+  cacheLitKernelsOf,
+  cacheLitMostTiles,
+  cacheLitRefusalWaits,
+  cacheLitRefused,
+  cacheLitTiles,
+  cacheLitWanted,
+  cacheTracedKernelOf,
+  cacheTracedProgramOf,
+} from '../../modules/bounce/kit.fixture.ts'
+import { PROBE_CACHE_PARAMS } from './cache/cacheLayout.ts'
+import { singleBounceLightWord } from '../rays/hit/listPasses.ts'
+import { RETRY_MS } from '../../gpu/core/backoff.ts'
+import { retryAt } from '../../gpu/core/refusal.ts'
+import { HIT_LIGHT_MODE } from '../rays/hit/constants.ts'
+
+const MARKING = cacheTracedProgramOf(WORD_LIGHT_FORMAT, undefined, true)
+const PLAIN = cacheTracedProgramOf(WORD_LIGHT_FORMAT)
+
+test('the trace marks a hit on a triangle with its material key and sides, writes it beside the atlas, and lights nothing from the imprints nor leaks the sky onto it', () => {
+  assert.match(
+    MARKING,
+    /probeMark=vec2u\(cacheLitMark\(hit\.placement,hit\.record,hit\.frontFace,hit\.twoSided\),bitcast<u32>\(hit\.distance\)\);/,
+  )
+  assert.ok(!MARKING.includes('out.lighting=tracedHitLight'))
+  assert.match(
+    MARKING,
+    /textureStore\(marksOut,traceAtlasAt\(rank,local\),vec4u\(probeMark,tile\.x,tile\.y\)\);/,
+  )
+  assert.match(MARKING, /let leaks=cacheLeaks\(\)&&probeMark\.x==0u;/)
+  assert.ok(PLAIN.includes('out.lighting=tracedHitLight') && !PLAIN.includes('probeMark'))
+  assert.match(PLAIN, /let leaks=cacheLeaks\(\);/)
+})
+
+test('the mark bit and the sides stay clear of the key of the material, which the sort reads in the low fifteen bits', () => {
+  assert.equal(CACHE_LIT_MARK, 0x80000000)
+  assert.equal(0x7fff & (CACHE_LIT_FRONT | CACHE_LIT_TWO_SIDED | CACHE_LIT_MARK), 0)
+  assert.equal(CACHE_LIT_FRONT & CACHE_LIT_TWO_SIDED, 0)
+})
+
+test('the compaction lists the marked rays of the slice’s tiles with the distance of their hit, and the list is emptied by a pass before each slice', () => {
+  const text = cacheLitCompactProgram()
+  assert.match(text, /fn cacheLitReset\(\)\{atomicStore\(&litList\.count,0u\);\}/)
+  assert.match(text, /fn cacheLitCompact\(/)
+  assert.match(text, /if\(\(mark\.x&2147483648u\)==0u\)\{return;\}/)
+  assert.match(text, /litList\.entries\[slot\]=vec2u\(place\.x\|\(place\.y<<16u\),mark\.y\);/)
+})
+
+test('the first pass casts the ray again from its probe’s centre with no face culled, passing the translucent and the movers by as the trace did, a sun shadow ray runs the probes’ reach and a back face ends the path', () => {
+  const text = cacheLitDirectProgram()
+  assert.match(
+    text,
+    /LitRay\(queuedPosition\(ray\.queued\),found\+0\.01,ST_SKIP_TRANSLUCENT\|ST_SKIP_MOVING\)/,
+  )
+  assert.ok(!text.includes('ST_CULL_BACK|') && !/flags\|=ST_CULL_BACK/.test(text))
+  assert.match(text, /fn litSunReach\(\)->f32\{return bounce\.reach\.x;\}/)
+  assert.match(
+    text,
+    /fn litBackFaceEnds\(hit:StHit\)->bool\{return !hit\.frontFace&&!hit\.twoSided;\}/,
+  )
+  // The path is taken from the cache’s eye and its pre-exposure; the lights’ exposure is the cache’s own word (the queued image’s view), never the GPU’s uniform every view shares.
+  assert.match(text, /stTrace\(StRay\(origin-cache\.eye\.xyz,/)
+  assert.ok(!text.includes('view.display'))
+  assert.match(text, /let exposure=cache\.litExposure;/)
+  assert.ok(!text.includes('view.preExposure') && !text.includes('var<uniform> view'))
+})
+
+test('the second pass reads the imprints over the cone of the ray, adds the leaking sky light where the cache makes irradiance maps and writes the atlas texel with the hit’s word under the cache’s pre-exposure', () => {
+  const text = cacheLitFinishProgram(WORD_LIGHT_FORMAT)
+  assert.match(text, /LitLook\(f32\(ray\.trace\),ray\.coord\)/)
+  assert.match(
+    text,
+    /radiance\+=select\(vec3f\(0\.0\),cacheSkyLeak\(ray\.direction,found\),cacheLeaks\(\)\);/,
+  )
+  assert.match(
+    text,
+    /traceRayLight\(makeFinite3\(radiance\)\*bounce\.reach\.z,ray\.rank,ray\.local\)/,
+  )
+  assert.match(
+    text,
+    /cacheDepthWord\(found,true,0\.0,cacheLitFront\(mark\),cacheLitTwoSided\(mark\)\)/,
+  )
+})
+
+test('the passes name no reserved word', () => {
+  for (const text of [
+    MARKING,
+    cacheLitCompactProgram(),
+    cacheLitDirectProgram(),
+    cacheLitFinishProgram(WORD_LIGHT_FORMAT),
+  ])
+    assert.deepEqual(reservedNames(text), [])
+})
+
+test('the cache’s parameters carry the word the hits are lit with, the view probes’ word: one bounce, no refraction, no cube capture', () => {
+  assert.ok('lit' in PROBE_CACHE_PARAMS.at && 'litExposure' in PROBE_CACHE_PARAMS.at)
+  const word = cacheHitLightWord({
+    settings: hit(),
+    lightPattern: {} as GPUBindingResource,
+    lightProfile: {} as never,
+    lightGrid: {} as never,
+    lightGridView: {} as GPUTextureView,
+    exposure: 1,
+  })
+  assert.equal(word, singleBounceLightWord(hit()))
+  assert.equal((word >> HIT_LIGHT_MODE.bouncesShift) & 127, 1)
+  assert.equal((word >> HIT_LIGHT_MODE.refractionsShift) & 127, 0)
+  assert.equal(word & HIT_LIGHT_MODE.captures, 0)
+})
+
+test('the kernels are asked only where the settings light the probes’ hits, the image has the scene trace and the cache’s rays go through the triangles', () => {
+  const given = (settings: ReturnType<typeof hit>) => ({
+    hit: { settings, lightPattern: {}, lightProfile: {}, exposure: 1 },
+    rays: {},
+  })
+  const asked = (queued: object, traced = true) =>
+    cacheLitKernelsOf({} as GPUDevice, queued as never, WORD_LIGHT_FORMAT, traced)
+  const reflectionsOnly = hit({ hardwareTraceShadingMode: 'hitShadingForReflections' })
+  assert.equal(asked({ rays: {} }), undefined, 'no hit shading inputs')
+  assert.equal(asked({ hit: given(hit()).hit }), undefined, 'no scene trace in the image')
+  assert.equal(asked(given(reflectionsOnly)), undefined, 'a mode for the reflections alone')
+  assert.equal(asked(given(hit()), false), undefined, 'the rays are marched through the field')
+})
+
+test('a slice holds as many tiles as the device’s storage binding holds the rays’ radiance of', () => {
+  const limits = { maxStorageBufferBindingSize: 64 * 64 * 10, maxBufferSize: 1e12 }
+  assert.equal(cacheLitMostTiles({ limits } as GPUDevice), 10)
+  assert.equal(
+    cacheLitMostTiles({ limits: { ...limits, maxBufferSize: 64 * 64 * 3 } } as GPUDevice),
+    3,
+  )
+})
+
+test('the user’s mode is the word the maps are made under, an image without the scene trace only falling back to the imprints', () => {
+  const settings = hit()
+  const hitShading = { settings, lightPattern: {}, lightProfile: {}, exposure: 1 }
+  assert.equal(cacheLitWanted({ hit: hitShading as never }, true), true)
+  assert.equal(cacheLitWanted({ hit: hitShading as never }, false), false)
+  assert.equal(cacheLitWanted({}, true), false)
+  assert.equal(cacheLitAsked({ hit: hitShading, rays: undefined } as never, true), false)
+  assert.equal(cacheLitAsked({ hit: hitShading, rays: {} } as never, true), true)
+})
+
+test('the lights of the cache’s hits are strengthened under the exposure of the image the update was queued in, the light held under the cache’s pre-exposure, and a sum that is not finite is taken to zero', () => {
+  const direct = cacheLitDirectProgram()
+  const finish = cacheLitFinishProgram(WORD_LIGHT_FORMAT)
+  assert.match(direct, /let exposure=cache\.litExposure;/)
+  for (const text of [direct, finish])
+    assert.match(text, /fn litScale\(\)->f32\{return max\(bounce\.reach\.z,1\.0e-6\);\}/)
+  assert.match(
+    direct,
+    /litPack\(min\(weight\*\(material\.emissive\+direct\)\*litScale\(\),vec3f\(65504\.0\)\),1\.0\)/,
+  )
+  assert.match(finish, /radiance\+=base\.xyz\/litScale\(\);/)
+  assert.match(finish, /makeFinite3\(radiance\)\*bounce\.reach\.z/)
+})
+
+test('a refused hit shading is asked again after the shared backoff, doubling at each refusal in a row, whatever the slice asked meanwhile', () => {
+  assert.equal(cacheLitRefusalWaits(undefined, 0), false, 'nothing refused')
+  const first = cacheLitRefused(undefined, 8, 1000, 0.5)
+  assert.equal(first.refusal.wait, RETRY_MS, 'the spread at its middle leaves the first wait whole')
+  assert.equal(cacheLitRefusalWaits(first, 1000), true, 'waits for the backoff')
+  assert.equal(cacheLitRefusalWaits(first, retryAt(first.refusal)), false, 'the wait ended')
+  const second = cacheLitRefused(first, 8, retryAt(first.refusal), 0.5)
+  assert.equal(second.refusal.refusals, first.refusal.refusals + 1)
+  assert.equal(second.refusal.wait, first.refusal.wait * 2, 'the wait doubles at each refusal')
+})
+
+test('the lists are sized for the tiles the update traces, at most the device holds, never rounded up to whole rows', () => {
+  const device = {
+    limits: { maxStorageBufferBindingSize: 1 << 30, maxBufferSize: 1 << 30 },
+  } as GPUDevice
+  assert.equal(cacheLitTiles(device, 700), 700)
+  const most = cacheLitMostTiles(device)
+  assert.equal(cacheLitTiles(device, most + 5), most)
+})
+
+test('the plain traced kernels are asked of the mask hold at every call, beside the hit shading’s', () => {
+  const calls: string[] = []
+  const rays = {
+    sceneTrace: {
+      maskHold: { use: (name: string) => (calls.push(name), { kernel: { ready: true } }) },
+    },
+  }
+  const kernel = cacheTracedKernelOf({} as GPUDevice, rays as never, WORD_LIGHT_FORMAT)
+  assert.deepEqual(calls, ['probe cache'])
+  assert.deepEqual(kernel, { ready: true })
+})
+
+test('a refusal outlives the images admitted at a smaller slice, so that the refusal that comes back doubles the wait; the slice refused, admitted, or a long calm forgets it', () => {
+  const first = cacheLitRefused(undefined, 8, 0, 0.5)
+  const kept = cacheLitAdmitted(first, 4)
+  assert.equal(kept, first, 'a smaller slice admitted keeps the refusal')
+  const again = cacheLitRefused(kept, 8, retryAt(first.refusal), 0.5)
+  assert.equal(again.refusal.wait, first.refusal.wait * 2, 'big refused again: the wait doubled')
+  assert.equal(cacheLitAdmitted(first, 8), undefined, 'the refused slice itself admitted')
+  assert.equal(cacheLitAdmitted(undefined, 8), undefined)
+  const calm = cacheLitRefused(undefined, 8, 0, 0.5)
+  for (let image = 1; image < CACHE_LIT_CALM_IMAGES; image++)
+    assert.equal(cacheLitAdmitted(calm, 4), calm, `image ${image} keeps it`)
+  assert.equal(cacheLitAdmitted(calm, 4), undefined, 'a long calm forgets it')
+})

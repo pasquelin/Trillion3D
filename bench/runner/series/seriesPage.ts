@@ -1,0 +1,104 @@
+// The page side of one series: the payload sent into the page, and running it there.
+// Split from `series/series.ts` to keep it under the file line budget.
+import type { Page } from 'playwright'
+import type { CameraPose } from '../../../packages/sdk-core/src/contracts/base.ts'
+import { reservoirs } from './seriesPools.ts'
+import type { Side } from '../harness/sideOptions.ts'
+import type { BenchSettings } from '../harness/benchSettings.ts'
+import type { LightsPlan } from '../lighting/lamps.ts'
+import type { MeasureViewOptions, MeasureViewResult } from '../harness/measureOptions.ts'
+import { sdkEntryUrl } from '../harness/dists.ts'
+
+/** The payload one series sends into the page: everything `measureView` needs. */
+export function measurePayload(
+  side: Side,
+  pixelError: number,
+  pose: CameraPose,
+  poses: CameraPose[] | null,
+  captureFile: string,
+  settings: BenchSettings,
+  lights: LightsPlan | null,
+  manifest: string | null,
+): MeasureViewOptions {
+  const ENGINE = side.engine
+  const manifestUrl = side.manifestUrl ?? manifest
+  if (!manifestUrl) throw new Error(`no manifest URL for side ${side.name}`)
+  return {
+    sdkUrl: sdkEntryUrl(side),
+    manifestUrl,
+    backend: ENGINE.backend,
+    engineId: ENGINE.id,
+    // Modules the page imports by URL.
+    modulesUrl: '/runner/',
+    // The engine measurement page.
+    page: ENGINE.page,
+    pose,
+    poses,
+    captureFile,
+    pixelError,
+    frames: settings.frames,
+    warmup: settings.warmup,
+    // Memory reservoirs requested of the engine, and their in-session tuning; `null` = default.
+    ...reservoirs(settings),
+    instances: settings.instances,
+    width: settings.width,
+    height: settings.height,
+    pixelRatio: settings.dpr,
+    // This side's diagnostic variant: it is what makes two sides two variants.
+    variant: side.variant ?? null,
+    trace: settings.trace === true,
+    bounce: settings.bounce,
+    importedLights: settings.importedLights,
+    lights: lights ? lights.lights : [],
+    moving: lights ? lights.moving : null,
+    textureUploadMs: settings.textureUploadMs,
+    // This side's block format for its texture pools; `undefined` leaves the engine's choice.
+    textureCompression: side.compression ?? undefined,
+    // This side's render scale; `undefined` leaves the display's.
+    renderScale: side.renderScale ?? undefined,
+    temporalAntialiasing: settings.temporalAntialiasing,
+    movingNode: settings.movingNode,
+    movingNodeRadius: settings.movingNodeRadius,
+  }
+}
+
+/**
+ * The measurement run in the page, and what the GPU reported when it fails.
+ *
+ * A lost frame comes up here with its call stack and nothing else: the cause — validation
+ * error, lost device — was only seen in the page. The harness therefore rereads it on the page
+ * before rethrowing, so the bench names the cause instead of leaving it to guess.
+ */
+export async function runInPage(
+  page: Page,
+  payload: MeasureViewOptions,
+): Promise<MeasureViewResult> {
+  return withGpuIncidents(page, () =>
+    page.evaluate(async (o) => {
+      const module = (await import(`${o.modulesUrl}${o.page}`)) as {
+        measureView(
+          options: typeof o,
+        ): Promise<import('../harness/measureOptions.ts').MeasureViewResult>
+      }
+      const result = await module.measureView(o)
+      if ('error' in result) return result
+      return { ...result, size: { ...result.size, dpr: devicePixelRatio } }
+    }, payload),
+  )
+}
+
+/** Runs `run` on `page`; a failure is rethrown with the GPU incidents the page published. */
+export async function withGpuIncidents<T>(page: Page, run: () => Promise<T>): Promise<T> {
+  try {
+    return await run()
+  } catch (error) {
+    const incidents: string[] = await page
+      .evaluate(() => globalThis.gpuIncidents ?? [])
+      .catch(() => [])
+    const err = error instanceof Error ? error : new Error(String(error))
+    if (!incidents.length) throw err
+    throw new Error(`${err.message}\nGPU incidents:\n${incidents.join('\n')}`, {
+      cause: error,
+    })
+  }
+}

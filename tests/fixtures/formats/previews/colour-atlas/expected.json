@@ -1,0 +1,385 @@
+{
+  "binary": {
+    "texturePreviewAstcBytes": 0,
+    "texturePreviewBc7Bytes": 3264,
+    "texturePreviewBytes": 0,
+    "texturePreviewEtc2Bytes": 0,
+    "texturePreviewPixels": 12268,
+    "texturePreviews": 3
+  },
+  "case": "Four quads, four materials that share three colour textures: an OPAQUE with a 40×24 PNG baseColorTexture linked by uri, a MASK at alphaCutoff 0.25 on a 24×16 PNG with binary alpha embedded in a bufferView, and a BLEND whose 80×48 JPEG baseColorTexture also serves as emissiveTexture to a fourth material.",
+  "formatVersion": 14,
+  "manifestBinaryVersion": 23,
+  "previews": [
+    {
+      "atlas": 0,
+      "bakedLevels": 0,
+      "blocks": [
+        {
+          "bytes": 1360,
+          "format": "bc7",
+          "layout": 1,
+          "sha256": "bc91ca3c23f842befb21cf5ff9fceb97c9736f7e6a675f56de29cb33a097ef75"
+        },
+        {
+          "bytes": 0,
+          "format": "astc",
+          "layout": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "bytes": 0,
+          "format": "etc2",
+          "layout": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ],
+      "firstLevel": 0,
+      "height": 24,
+      "image": 0,
+      "levelCount": 6,
+      "levels": [
+        {
+          "coveredAtMaskCutoff": 960,
+          "level": 0,
+          "samples": [
+            [0, 0, 0, 255],
+            [255, 0, 160, 255],
+            [0, 255, 94, 255],
+            [255, 255, 255, 255],
+            [130, 133, 131, 255]
+          ],
+          "sha256": "b4321ad8ab9746b57e5e2f6aff7716207a0e8cf8efbe951558d782f23e5679bf",
+          "size": [40, 24]
+        },
+        {
+          "coveredAtMaskCutoff": 240,
+          "level": 1,
+          "samples": [
+            [3, 6, 4, 255],
+            [252, 6, 160, 255],
+            [3, 249, 94, 255],
+            [252, 249, 250, 255],
+            [134, 139, 135, 255]
+          ],
+          "sha256": "7f0b81fdc9bd3b93cf8defd92fc03a37518db6e11f8c50c1ad818d528d8e6bb9",
+          "size": [20, 12]
+        },
+        {
+          "coveredAtMaskCutoff": 60,
+          "level": 2,
+          "samples": [
+            [10, 19, 13, 255],
+            [245, 19, 160, 255],
+            [10, 238, 94, 255],
+            [245, 238, 242, 255],
+            [141, 151, 143, 255]
+          ],
+          "sha256": "193c77e750c25e4f097dc115631a87ff85fe80724e3add48bf4852662364df2d",
+          "size": [10, 6]
+        },
+        {
+          "coveredAtMaskCutoff": 15,
+          "level": 3,
+          "samples": [
+            [26, 46, 31, 255],
+            [232, 46, 160, 255],
+            [26, 217, 95, 255],
+            [232, 217, 226, 255],
+            [129, 131, 128, 255]
+          ],
+          "sha256": "f711f270c92f911ea544e75e02e4c1bd74687bd21bb8583d8cf63b845c890377",
+          "size": [5, 3]
+        },
+        {
+          "coveredAtMaskCutoff": 2,
+          "level": 4,
+          "samples": [
+            [58, 100, 67, 255],
+            [158, 100, 130, 255],
+            [58, 100, 67, 255],
+            [158, 100, 130, 255],
+            [158, 100, 130, 255]
+          ],
+          "sha256": "cf61729136d479e1cc33f60080814216043676ceee4b6dadd58290d58cf8bf01",
+          "size": [2, 1]
+        },
+        {
+          "coveredAtMaskCutoff": 1,
+          "level": 5,
+          "samples": [
+            [121, 100, 104, 255],
+            [121, 100, 104, 255],
+            [121, 100, 104, 255],
+            [121, 100, 104, 255],
+            [121, 100, 104, 255]
+          ],
+          "sha256": "29e6ad89ea47eb58dbf3b675462791fc777f5eae4a243601244f76f4f11a4dba",
+          "size": [1, 1]
+        }
+      ],
+      "pixelBytes": 5112,
+      "pixelOffset": 0,
+      "sourceKind": 0,
+      "sourceSha256": "5b8e422c89bbbdf01c9a15875586a9490c15943d241a96853d5e5421c3441f46",
+      "sourceView": 4294967295,
+      "texture": 0,
+      "width": 40
+    },
+    {
+      "atlas": 0,
+      "bakedLevels": 0,
+      "blocks": [
+        {
+          "bytes": 544,
+          "format": "bc7",
+          "layout": 1,
+          "sha256": "17677630f93cf2a1976e1500f29d88b15dbe309eb3be26bde4cd66e0cd89b36f"
+        },
+        {
+          "bytes": 0,
+          "format": "astc",
+          "layout": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "bytes": 0,
+          "format": "etc2",
+          "layout": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ],
+      "firstLevel": 0,
+      "height": 16,
+      "image": 1,
+      "levelCount": 5,
+      "levels": [
+        {
+          "coveredAtMaskCutoff": 192,
+          "level": 0,
+          "samples": [
+            [200, 160, 120, 0],
+            [200, 160, 120, 0],
+            [200, 160, 120, 0],
+            [200, 160, 120, 0],
+            [200, 160, 120, 255]
+          ],
+          "sha256": "a9be7ded7b779e9a73c0cf79a1ef78b693831c7fcc91cbb4acce10ce8a2ddc32",
+          "size": [24, 16]
+        },
+        {
+          "coveredAtMaskCutoff": 56,
+          "level": 1,
+          "samples": [
+            [200, 160, 120, 0],
+            [200, 160, 120, 0],
+            [200, 160, 120, 0],
+            [200, 160, 120, 0],
+            [200, 160, 120, 255]
+          ],
+          "sha256": "975132b31386cef87655a8aee948cec82647694ccec741fc996d26eac6b8065c",
+          "size": [12, 8]
+        },
+        {
+          "coveredAtMaskCutoff": 20,
+          "level": 2,
+          "samples": [
+            [200, 160, 120, 0],
+            [200, 160, 120, 0],
+            [200, 160, 120, 0],
+            [200, 160, 120, 0],
+            [200, 160, 120, 255]
+          ],
+          "sha256": "5c640a72e9181bd5265d729d98a2b4a76757f46c6d559837fe18bdb3837bfcc1",
+          "size": [6, 4]
+        },
+        {
+          "coveredAtMaskCutoff": 6,
+          "level": 3,
+          "samples": [
+            [200, 160, 120, 96],
+            [200, 160, 120, 96],
+            [200, 160, 120, 96],
+            [200, 160, 120, 96],
+            [200, 160, 120, 192]
+          ],
+          "sha256": "5f2fc39a495bb995c163be481edfee500bf0398d5ce8766499cff678757458c0",
+          "size": [3, 2]
+        },
+        {
+          "coveredAtMaskCutoff": 1,
+          "level": 4,
+          "samples": [
+            [200, 160, 120, 144],
+            [200, 160, 120, 144],
+            [200, 160, 120, 144],
+            [200, 160, 120, 144],
+            [200, 160, 120, 144]
+          ],
+          "sha256": "053ca17478f77afe947c4d03a9aea16e7a2ba0ed193143b93ae5e47204144c1c",
+          "size": [1, 1]
+        }
+      ],
+      "pixelBytes": 2044,
+      "pixelOffset": 5112,
+      "sourceKind": 1,
+      "sourceSha256": "68134832b2fbf590e030f4f7f4c296c1dd7ad505bb28f7cf6dc508668b461bf2",
+      "sourceView": 6,
+      "texture": 1,
+      "width": 24
+    },
+    {
+      "atlas": 0,
+      "bakedLevels": 1,
+      "blocks": [
+        {
+          "bytes": 1360,
+          "format": "bc7",
+          "layout": 1,
+          "sha256": "0cab77eeb40af7a73261216418509fdf3d1c65061a05b2ed85a4e379609c997c"
+        },
+        {
+          "bytes": 0,
+          "format": "astc",
+          "layout": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "bytes": 0,
+          "format": "etc2",
+          "layout": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ],
+      "firstLevel": 1,
+      "height": 48,
+      "image": 2,
+      "levelCount": 6,
+      "levels": [
+        {
+          "coveredAtMaskCutoff": 960,
+          "level": 1,
+          "samples": [
+            [1, 2, 129, 255],
+            [250, 3, 129, 255],
+            [2, 252, 128, 255],
+            [253, 253, 128, 255],
+            [132, 131, 128, 255]
+          ],
+          "sha256": "c3e3d1f1173a657812d6f4b284c75d1cf6d7ad6642358cc84c00e4440e522d80",
+          "size": [40, 24]
+        },
+        {
+          "coveredAtMaskCutoff": 240,
+          "level": 2,
+          "samples": [
+            [5, 8, 130, 255],
+            [249, 8, 129, 255],
+            [4, 247, 128, 255],
+            [249, 248, 128, 255],
+            [136, 137, 129, 255]
+          ],
+          "sha256": "6414356c002ba328fb37f48956c83f481cea75aeef467c70e54564b16a45e23d",
+          "size": [20, 12]
+        },
+        {
+          "coveredAtMaskCutoff": 60,
+          "level": 3,
+          "samples": [
+            [13, 21, 129, 255],
+            [243, 21, 128, 255],
+            [12, 236, 129, 255],
+            [244, 237, 129, 255],
+            [141, 150, 128, 255]
+          ],
+          "sha256": "cf407517177ae6b222b337162eb2d90099d1afd895305614541aedf1c9e89287",
+          "size": [10, 6]
+        },
+        {
+          "coveredAtMaskCutoff": 15,
+          "level": 4,
+          "samples": [
+            [28, 47, 128, 255],
+            [231, 47, 128, 255],
+            [28, 216, 129, 255],
+            [231, 216, 129, 255],
+            [128, 130, 128, 255]
+          ],
+          "sha256": "c246efdd8c8d3b49a35e1d637ecbad843895aa1b8960151139f016e81367717c",
+          "size": [5, 3]
+        },
+        {
+          "coveredAtMaskCutoff": 2,
+          "level": 5,
+          "samples": [
+            [59, 100, 128, 255],
+            [156, 100, 128, 255],
+            [59, 100, 128, 255],
+            [156, 100, 128, 255],
+            [156, 100, 128, 255]
+          ],
+          "sha256": "aed2d176a4bfaee8f79c9732fc8314a5bcd716daa85d50ed2a7fd4193179b945",
+          "size": [2, 1]
+        },
+        {
+          "coveredAtMaskCutoff": 1,
+          "level": 6,
+          "samples": [
+            [120, 100, 128, 255],
+            [120, 100, 128, 255],
+            [120, 100, 128, 255],
+            [120, 100, 128, 255],
+            [120, 100, 128, 255]
+          ],
+          "sha256": "bdbd173b66f2f893494795f36116a667d7f6686faf59dc5283f1cc69f61f5dff",
+          "size": [1, 1]
+        }
+      ],
+      "pixelBytes": 5112,
+      "pixelOffset": 7156,
+      "sourceKind": 0,
+      "sourceSha256": "3deaf7e8b055ee465da7d88db413ff177d98ca09e785a3f7b391c09dad045e56",
+      "sourceView": 4294967295,
+      "texture": 2,
+      "width": 80
+    }
+  ],
+  "report": {
+    "bakedLevels": 1,
+    "base": 64,
+    "blockBytes": 3264,
+    "blockFormats": ["bc7"],
+    "colorTextures": 3,
+    "dataTextures": 0,
+    "encoded": {
+      "bc7": {
+        "keptPsnrDb": {
+          "median": 49.78,
+          "min": 38.7,
+          "p10": 38.7
+        },
+        "lossless": 0,
+        "rgba": 3,
+        "twoChannel": 0
+      }
+    },
+    "lossless": [],
+    "maxLevels": 7,
+    "notes": {},
+    "pixelBytes": 12268,
+    "previews": 3,
+    "qualityGate": {
+      "decoder": "texture2ddecoder",
+      "maskFlips": 0,
+      "maxDelta": 3,
+      "psnrDb": 48.0
+    },
+    "skipped": {},
+    "version": 12
+  },
+  "rule": "Each colour texture carries the lossless tail of its mip chain, from the first level whose neither side exceeds 64 through 1×1, in RGBA8 sRGB with straight alpha. Only the texture whose every binding is a MASK base colour has its alpha rescaled to preserve source coverage at the material threshold; the other two keep their alpha intact.",
+  "textures": {
+    "url": "../../textures/v12/{sha}/{kind}-{level}.{format}",
+    "version": 12
+  }
+}

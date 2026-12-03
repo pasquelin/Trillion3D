@@ -1,14 +1,11 @@
-//! OpenEXR driver, read from the Academy Software Foundation public specifications
-//! ("Technical Introduction to OpenEXR" and "OpenEXR File Layout", openexr.com) for the version
-//! field and the channel set, and decoded by the `exr` 1.74.2 crate (BSD-3-Clause,
-//! `johannesvollmer/exrs`, pure Rust and no `unsafe`, notices kept with the dependency).
-//! No vendor SDK or code, no C library, no re-encoding.
+//! OpenEXR driver: the version field and the channel set are checked here, and the pixels are
+//! decoded by the `exr` crate. No re-encoding.
 //!
 //! **No extra loss is added.** Samples leave as `f32`: a half-float expands into it exactly, a
 //! single-precision float passes through as-is. Nothing is reduced to eight bits, nothing is
 //! tone-mapped, nothing is rescaled — hence the `DecodedImage::RgbaF32` variant.
 //!
-//! **An OpenEXR's alpha is associated.** The "Technical Introduction to OpenEXR" defines the
+//! **An OpenEXR's alpha is associated.** The format defines the
 //! RGB components as already multiplied by the pixel's alpha; the output contract, itself,
 //! asks for straight alpha. This driver therefore divides each component by alpha before
 //! returning the image — otherwise the preview, which premultiplies in turn, would premultiply
@@ -22,7 +19,10 @@
 //! differently named channels (AOV, `Y`/`RY`/`BY`, depth), 32-bit integers, subsampled chroma.
 //! A file outside the subset lets the engine fall back to white; it is never guessed or
 //! approximated.
-use super::{float_budget, DecodedImage, ImageDecoded, ImageDecoder, Plugin, Transfer};
+use super::{
+    budget, wide_chain_bytes, DecodedImage, ImageDecoded, ImageDecoder, Plugin, Transfer,
+    FLOAT_PIXEL_BYTES,
+};
 use ::exr::math::Vec2;
 use ::exr::meta::attribute::SampleType;
 use ::exr::meta::MetaData;
@@ -36,7 +36,7 @@ pub(super) struct Exr;
 const MAGIC: &[u8] = &[0x76, 0x2f, 0x31, 0x01];
 /// Version field, four bytes just after the magic number: a version number in the low byte,
 /// flags above it.
-const VERSION_FIELD: std::ops::Range<usize> = 4..8;
+const VERSION_FIELD: usize = 4;
 /// Flag "the file contains at least one part that is not a flat image", i.e. deep data.
 const FLAG_DEEP: u32 = 0x0800;
 /// Flag "the file contains several parts".
@@ -81,6 +81,12 @@ impl ImageDecoder for Exr {
     fn accepts_head(&self, head: &[u8]) -> bool {
         head.starts_with(MAGIC)
     }
+    fn dimensions(&self, bytes: &[u8]) -> std::result::Result<(u32, u32), &'static str> {
+        subset(bytes, u64::MAX)
+    }
+    fn chain_bytes(&self, _bytes: &[u8], pixels: usize) -> usize {
+        wide_chain_bytes(pixels)
+    }
     /// The header first, the pixels next: a file outside the subset never reaches the decoder,
     /// and the size is known — hence the ceiling applied — before any allocation.
     fn decode(
@@ -97,11 +103,7 @@ impl ImageDecoder for Exr {
 /// layer that comes out. Both flags are read without the crate: four bytes of the specification,
 /// and a deep or multi-part file is named before any other read.
 fn subset(bytes: &[u8], max_alloc: u64) -> std::result::Result<(u32, u32), &'static str> {
-    let field: [u8; 4] = bytes
-        .get(VERSION_FIELD)
-        .and_then(|field| field.try_into().ok())
-        .ok_or(HEADER_INVALID)?;
-    let flags = u32::from_le_bytes(field);
+    let flags = crate::support::le::u32_at(bytes, VERSION_FIELD).ok_or(HEADER_INVALID)?;
     if flags & FLAG_DEEP != 0 {
         return Err(DEEP);
     }
@@ -118,7 +120,7 @@ fn subset(bytes: &[u8], max_alloc: u64) -> std::result::Result<(u32, u32), &'sta
     channels(header)?;
     let width = u32::try_from(header.layer_size.width()).map_err(|_| TOO_LARGE)?;
     let height = u32::try_from(header.layer_size.height()).map_err(|_| TOO_LARGE)?;
-    float_budget(width, height, max_alloc, TOO_LARGE)?;
+    budget(width, height, FLOAT_PIXEL_BYTES, max_alloc, TOO_LARGE)?;
     Ok((width, height))
 }
 

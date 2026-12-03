@@ -1,5 +1,5 @@
-import { clipWeight } from '../math/primitives/camera.ts';
-import { referenceScreenError, screenErrorVariant } from './screenErrorVariant.ts';
+import { clipWeight } from '../../../math/src/projection/camera.ts'
+import { plainLength2 } from '../../../math/src/vector/vector.ts'
 
 /**
  * Certified screen error of a cluster (C4): a majorant, in pixels, of the on-screen displacement of
@@ -25,7 +25,7 @@ import { referenceScreenError, screenErrorVariant } from './screenErrorVariant.t
  * more. Along the ray (C → k·C, k > 1, centre depth C_d > 0), (kℓ + ρ)/(k·C_d − ρ) and
  * 1/(k·C_d − ρ − δ) decrease: the announced error decreases with distance. The two bounds of
  * step 2 come from two different points of the ball: E is tight for a small sphere,
- * loose when the ball grazes the near plane far from the axis (`tests/browser/probes/screen-error-bound.ts`).
+ * loose when the ball grazes the near plane far from the axis (`screenErrorDisplacement.test.ts`).
  *
  * ONE CAMERA, ONE FORMULA. `perspective` is the camera's clip-w weight: a point at view depth d
  * has w = perspective·d + (1 − perspective) — 1 for a perspective projection (w = d, all of the
@@ -37,7 +37,7 @@ import { referenceScreenError, screenErrorVariant } from './screenErrorVariant.t
  * No guard here: the caller has already handled a null, infinite or invalid error. A non-finite
  * depth or distance to the axis yields infinity. Operation order, (δ·f)/m then a factor
  * √/(m − δ) ≥ 1, keeps the rounded result above sdk-browser's `errorFloorAt` floor.
- * WGSL mirror: `projected` of `packages/sdk-browser/src/gpu/dag/shader/shader.ts`, same operands, same order.
+ * WGSL mirror: `projected` of `packages/sdk-browser/src/geometry/dag/shader/shader.ts`, same operands, same order.
  */
 export function screenErrorBound(
   error: number,
@@ -49,19 +49,19 @@ export function screenErrorBound(
   near: number,
   perspective = 1,
 ): number {
-  // EXPERIMENT switch (`screenErrorVariant.ts`), read here for the whole CPU selection.
-  if (screenErrorVariant() !== 'certifiee')
-    return referenceScreenError(error, stretch, depth, focal, near, perspective);
+  // Pinned to the bits by `screenErrorBits.json`.
   const reach = radius * stretch,
-    shift = error * stretch;
+    shift = error * stretch
   const nearest = clipWeight(perspective, depth - reach),
     closest = nearest - perspective * shift,
-    side = perspective * (lateral + reach);
-  // The near plane first: the hypotenuse root used to be taken then discarded when it is reached.
-  if (!(closest > perspective * near)) return Infinity;
-  const slant = Math.sqrt(nearest * nearest + side * side);
-  if (!(slant >= nearest && slant < Infinity)) return Infinity;
-  return ((shift * focal) / nearest) * (slant / closest);
+    side = perspective * (lateral + reach)
+  // The near plane first: the hypotenuse root is taken only once it is cleared. The plain root of
+  // Rust's `vec2::length`, not `length2`: past the plain sum's range `length2` takes `hypot2`,
+  // and the table's row at a 1e308 depth pins the plain sum's Infinity (docs/MATHS.md "Lengths").
+  if (!(closest > perspective * near)) return Infinity
+  const slant = plainLength2(nearest, side)
+  if (!(slant >= nearest && slant < Infinity)) return Infinity
+  return ((shift * focal) / nearest) * (slant / closest)
 }
 
 /**
@@ -80,11 +80,10 @@ export function clusterErrorPixels(
   near: number,
   perspective = 1,
 ): number {
-  if (clusterError === 0) return 0;
-  if (clusterError === Infinity) return Infinity;
-  // No guard on the centre: a NaN or ±infinity in x or y yields a `lateral` that
-  // `clusterErrorAtDepth` rejects with the same message, its two short-circuits already set here.
-  const lateral = Math.sqrt(centreX * centreX + centreY * centreY);
+  // No guard here: `clusterErrorAtDepth` takes the zero and infinite errors first, then rejects a
+  // NaN or ±infinity in x or y through `lateral`. `vec2::length` of `cut/error.rs` too: the plain
+  // root, as the slant.
+  const lateral = plainLength2(centreX, centreY)
   return clusterErrorAtDepth(
     clusterError,
     stretch,
@@ -94,12 +93,17 @@ export function clusterErrorPixels(
     focal,
     near,
     perspective,
-  );
+  )
 }
 
 /**
  * The same projected error when the centre's distance to the view axis and its depth (−z of view)
- * are already known: a node that sets floor and ceiling on the same sphere shares its depth.
+ * are already known: a node that sets floor and ceiling on the same sphere shares its depth. A zero
+ * error yields 0 and an infinite one infinity before any check; every other parameter is then
+ * checked at once — error, stretch and radius finite and non-negative, focal length and near plane
+ * finite and positive, axis distance finite and non-negative, depth finite, clip-w weight in
+ * [0, 1] — before the projection. Rust mirror, one guard, same verdicts: `projected_error_at` of
+ * `packages/page-codec-wasm/src/cut/error.rs`.
  */
 export function clusterErrorAtDepth(
   clusterError: number,
@@ -111,8 +115,8 @@ export function clusterErrorAtDepth(
   near: number,
   perspective = 1,
 ): number {
-  if (clusterError === 0) return 0;
-  if (clusterError === Infinity) return Infinity;
+  if (clusterError === 0) return 0
+  if (clusterError === Infinity) return Infinity
   if (
     !Number.isFinite(clusterError) ||
     clusterError < 0 ||
@@ -128,7 +132,7 @@ export function clusterErrorAtDepth(
     !Number.isFinite(depth) ||
     !(perspective >= 0 && perspective <= 1)
   ) {
-    throw new Error('Invalid cluster parameters');
+    throw new Error('Invalid cluster parameters')
   }
-  return screenErrorBound(clusterError, stretch, lateral, depth, radius, focal, near, perspective);
+  return screenErrorBound(clusterError, stretch, lateral, depth, radius, focal, near, perspective)
 }

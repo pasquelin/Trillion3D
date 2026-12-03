@@ -1,636 +1,184 @@
 # Engine internals
 
-How a world draws. A page writes against [SDK.md](SDK.md) and reads what follows through the `world`
-families (`metric.frame(world)`, `world.diagnostic.mode`, `capability.lighting(world)`, …). Two
-functions below are public, for a standalone host that drives pages or diagnostics itself:
-`createGpuPageCache` and `createDiagnosticChannel`, exported by `trillion3d`. Every other internal
-name — `openMeasuredWorld`, backend ids, session options — is reachable only through the measurement
-entry point (`packages/sdk-browser/src/measurement/measurement.ts`), for the bench, the proofs and the
-comparison views, which reach the witnesses through `bench/witnesses/measurement.ts` ([SDK.md, "Entry points"](SDK.md#entry-points)).
+Paths are under `packages/sdk-browser/src/`; `sdk-core/` is `packages/sdk-core/src/`; `packages/`
+and `tests/` start at the repo root. See [SDK.md](SDK.md), [RESIDENCY.md](RESIDENCY.md),
+[SHADOWS.md](SHADOWS.md), [FORMAT.md](FORMAT.md), [PHYSICS.md](PHYSICS.md), [MATHS.md](MATHS.md).
+Public: `createGpuPageCache` (`pages/pool/pages.ts`), `createDiagnosticChannel`
+(`diagnostic/events/channel.ts`); others via `measurement/measurement.ts`
+([SDK.md](sdk/entry-points.md#entry-points)). Files: [`engine/`](engine).
 
 ## The internal session
 
-A world opens one internal session on itself (`openMeasuredWorld`, `createMeasuredWorldJob`). Its
-options beyond `WorldOptions` — `maxResidentPages`, `pageFetchWorkers`, `replicaCount`, `backends`,
-`preload`, `comparisonLayout`, `comparisonPair`, `gpu`, `temporalAntialiasing`, `bounce`,
-`bounceBudgetMs`, `shadowBudgetMs`, `shadowPageInvalidation`, `importedLights`, `textureSource`,
-`textureCompression`, `mathPath` — stay on it; a published world always runs the defaults. The
-comparison layouts (`single`, `side-by-side`, `wipe`, `toggle`, `difference`) render two backends to
-detached targets with the same camera: a bench and proof tool, never a performance verdict.
-`replicateInstances` instances the source 1, 4 or 9 times while sharing geometry and materials, for
-the bench.
+[engine/the-internal-session.md](engine/the-internal-session.md)
 
-`RenderBackend.pendingFrame?()` waits for submitted work without image readback and returns whether
-interactive rendering should continue; the session owns every interactive listener and pending
-callback and releases them on disposal.
+## The engine
 
-## Which backend renders
+[engine/the-engine.md](engine/the-engine.md)
 
-With no `backends` option, a session renders through the engine's own path. The choice is made once,
-before the scene is read, from what the machine offers, and is reported by the `backend-choice`
-diagnostic: `origin` (`default` or `host`), `renderer` (the backend id that draws), `autonomous`
-(true when the session reads the cache's prepared scene rather than `source.gltf`), the `reason`
-that decided it and the `textureSource` it settled on.
+## The frame, in order
 
-| Machine                             | Backend that renders                                                         | Scene file read            |
-| ----------------------------------- | ---------------------------------------------------------------------------- | -------------------------- |
-| A WebGPU device was granted         | `webgpu-page-raster`                                                         | `source.gltf`              |
-| WebGL2, cache with a prepared scene | `autonomous-pages-webgl`                                                     | `metadata.autonomousScene` |
-| WebGL2, cache without one           | `autonomous-pages-webgl`                                                     | `source.gltf`              |
-| Neither WebGPU nor WebGL2           | none — `NO_ENGINE_BACKEND` (`NO_WEBGL2` from the capability probe before it) | —                          |
+[engine/the-frame-in-order.md](engine/the-frame-in-order.md)
 
-`autonomous-pages-webgl` decodes the cache's geometry pages itself, draws every page the cut selects
-— `submittedTriangles` equals `selectedTriangles` — and lights the scene from the cache's light
-table. The compiler writes a prepared scene only when every primitive is `exact-clusters`; otherwise
-the same path takes its materials and placements from `source.gltf` (`autonomous: false`), an image
-rather than a refusal. A forced renderer the machine lacks is refused by name, never swapped.
-`chooseBackends(options, metadata, gpuDevice, webgl2)` exposes the decision to a bench before a
-session opens, and `autonomousCacheReady(metadata)` answers whether a cache carries the prepared
-scene. The comparison backends (the witnesses) are opt-in through `backends` and described in
-[bench/runner/README.md](../bench/runner/README.md#the-witnesses); the engine never mounts one on its
-own.
+## Loading a model, to its first image
+
+[engine/loading-a-model.md](engine/loading-a-model.md)
+
+## Views
+
+[engine/views.md](engine/views.md)
 
 ## Scene and camera
 
-The host subtree is mirrored once into one engine transform tree when the scene index is built; each
-later pass enters only the pose numbers the host moved — compared bit for bit against what the tree
-holds — and updates only the subtrees that moved, so a node moved out of two thousand costs the chain
-under it, not the scene. The pose a page record, a cluster root or a transparent copy carries is a
-sixteen-number view on that tree's world buffer: rewritten in place, never copied, never stale. The
-local pose of drawn nodes and lights is hooked, so a write increments the scene revision and a frame
-compares one integer; visibility, parent and a light's numbers are compared per frame.
+[engine/scene-and-camera.md](engine/scene-and-camera.md)
 
-What the engine computes — matrices, vectors, colours, its camera, the side of a material — it
-builds on `sdk-core`. A resource crosses the host boundary as the shapes of
-`packages/sdk-browser/src/host/resources.ts` (`HostMaterial`, `HostTexture`, `HostAttributes`,
-`HostMesh`, `HostNode`, `HostScene`) and is read in one place,
-`packages/sdk-browser/src/host/surfaceImport.ts`, into the engine's own `Material` and `Texture`
-(`packages/sdk-core/src/contracts/material.ts`, `packages/sdk-core/src/texture/contract.ts`). Every
-pass, page row, tile pool and transparent item computes on those records alone; a page carries
-`PageSurface` (`packages/sdk-browser/src/page/surface.ts`). The material is re-read at every call; a
-texture is read once and refilled when the host bumps `texture.version` — and a host that changes
-anything a sampler declares (wrap, filter, anisotropy, colour space, UV transform) bumps it too. The
-side is re-read at every look; `alphaTest`, `opacity` and the blend flags where they are read;
-everything else follows `material.version`. `tests/integration/engine-without-three.test.ts` holds
-the closed list of files allowed to reach back into the host object.
+## glTF export
 
-The engine does not read the host's clip-depth convention. It composes its own projection from the
-declared optics — field, aspect, near plane, zoom — in **reversed depth with an infinite far plane**
-(`engineCamera.ts`, `depthConvention.ts`), and that single convention serves the frustum planes, the
-view-projection the GPU consumes, the Hi-Z bounds and the CPU visibility raster alike.
+[engine/gltf-export.md](engine/gltf-export.md)
+
+## A partitioned scene
+
+[engine/a-partitioned-scene.md](engine/a-partitioned-scene.md)
 
 ## WebGPU page raster
 
-`createGpuPageCache(device, pageSource, { pageBytes, slots })` is a bounded WebGPU buffer and queue
-adapter: a live `resize(slots)` that keeps what fits, pins, serialized loads, a reusable staging
-buffer and eviction without a device-wide queue fence. `dispose()` aborts in-flight reads and waits
-for submitted work. It reports allocation accounting, bytes read and uploaded and evictions; it does
-not measure physical VRAM.
+[engine/webgpu-page-raster.md](engine/webgpu-page-raster.md): [cut](engine/webgpu-page-raster/the-cut.md) · [settings](engine/webgpu-page-raster/cut-settings-and-draw-distances.md) · [pyramid](engine/webgpu-page-raster/depth-pyramid-and-light-grid.md) · [voxels](engine/webgpu-page-raster/rasterizers-and-voxels.md)
 
-`webgpuPagesBackend` (`webgpu-page-raster`) consumes that cache. For opaque pages, a compute pass
-selects the camera's drawable resident cut — frustum, `lodScore` and conservative backface cones —
-keeping complete coarse coverage until every required child is resident. Draw compaction counts
-pages in parallel groups of 64, computes group prefixes and scatters each page while preserving bin
-order; the visibility shader vertex-pulls indices from resident slots into a visibility buffer of
-packed page and triangle ids. The visibility path issues at most six geometry `drawIndirect`
-commands (cull mode × Hi-Z pass). Selection and submission counters stay `null` until the matching
-GPU result is read back; asynchronous readback serves streaming and diagnostics and never blocks the
-current camera's selection. `capabilities.gpuDriven` denotes this opaque selection-to-draw path, not
-a completely GPU-autonomous engine.
+## Tessellation of displaced rows
 
-**Occlusion** is two-phase Hi-Z. Pass 1 draws the rows the previous frame drew that the previous
-frame's pyramid does not hide; a pyramid is built from that depth (background at the far plane, min
-reduction in reverse-Z); pass 2 retests the withdrawn and previously rejected rows against it. The
-previous pyramid only chooses pass 1; the current one is the only judge of what is rejected, and it
-is conservative to the ulp (`tests/browser/renders/conservative-gpu-partition.browser.ts`). A test
-reads the first mip whose outward-rounded footprint fits 16×16 samples; a bound outside the target
-or crossing the near plane is kept. A row kept while the view stands still stays in pass 1 until the
-view or a world moves, so a still image converges under the jitter and is held.
-`selectVisiblePages` and `applyTemporalHiz` remain the CPU A/A oracles and the fallbacks when compute
-is missing or a readback is not yet current. If the visibility pipeline cannot be created, the
-untextured page raster remains and Hi-Z stays off.
+[engine/tessellation-of-displaced-rows.md](engine/tessellation-of-displaced-rows.md): Motion of a displaced pixel · The clip switch · Masked casters in the shadow maps
 
 ## Material surfaces
 
-The opaque and masked path writes visibility, then reconstructs material properties into three
-`rgba16float` textures and one `r32uint` texture (28 logical bytes per pixel): base colour and
-metalness, world normal and roughness, emission and AO, surface flags. Depth is `depth32float`.
-Lighting consumes these surfaces and reconstructs world position from depth. Transparency is shaded
-separately into the HDR target; a transmissive material (`KHR_materials_transmission` with IOR and
-volume) is composed after it by one fullscreen pass on a frozen copy of the lit image, bounded by the
-opaque depth. ACES and sRGB conversion happen at final composition, which writes the display value
-to the capture target and the canvas in one pass.
+[engine/material-surfaces.md](engine/material-surfaces.md)
 
-The reconstruction runs one pass per **material class**, the published visibility-buffer design,
-instead of one program that tests every feature per pixel. A class is the set of features the
-resolve would branch on — UV, base map, alpha cut-out, roughness, metalness, occlusion, emissive and
-normal maps, vertex normals, double-sidedness, tangents — an eleven-bit word carried by every page
-row. Pipelines are compiled at preparation, never on the frame that first draws a class. Each frame
-the `Trillion3D material depth` pass writes every pixel's class as an exact depth value, then one full-screen
-triangle per present class runs under `depthCompare: 'equal'`, so the hardware keeps that class's
-pixels and its fragment stage reads only the maps it has. The `material-classes-ready` diagnostic
-lists the classes; the `materials` view colours each pixel by its class. Not done: screen tiles per
-class, so a class present anywhere costs one full-screen triangle.
+## Material graph
+
+[engine/material-graph.md](engine/material-graph.md): [outputs](engine/material-graph/outputs-and-compile.md) [surface](engine/material-graph/surface-and-rasters.md) [transparent](engine/material-graph/transparent-volume-and-mask.md) [models](engine/material-graph/shading-models.md) [toon](engine/material-graph/toon-shading.md) [water](engine/material-graph/thin-water.md) [WPO](engine/material-graph/world-position-offset.md)
 
 ## Temporal antialiasing
 
-The visibility buffer cannot be multisampled; edges are recovered temporally. Each image is
-projected with a sub-pixel jitter (Halton (2,3), eight positions, a clip-space translation of the
-render matrix only) and resolved by `Trillion3D temporal antialiasing` between the transparent pass and
-composition: the image is refiltered on its 3×3 neighbours with a one-pixel Blackman-Harris window,
-the history is read where the unjittered centre was in the previous image, clamped to the YCoCg box
-of the neighbours and blended in, each side weighted by its inverse luminance. Two `rgba16float`
-histories ping-pong (16 bytes per pixel, counted in the frame allocation).
+[engine/temporal-antialiasing.md](engine/temporal-antialiasing.md): Dynamic resolution
 
-Motion vectors are derived, not rasterised: the visibility buffer names each pixel's page row, the
-row names its placement, and the pixel is reprojected through that placement's `previous ·
-current⁻¹`, then the previous unjittered view-projection, both anchored on the eye so large
-coordinates keep single precision. The background reprojects as a direction.
+## Effect chain
 
-Two regimes. While something moves — camera, scene, resources, work in flight — the current image
-weighs one eighth. When an image is **quiet**, the history is dropped, the jitter restarts at phase
-zero and the k-th quiet image weighs 1/k: after sixteen, the held image is the uniform average of
-sixteen images of the final state only, so two executions render it bit-identically (`0 px` A/A).
-Declared cost: when everything stops, edges stiffen for an image or two before reconverging. The
-jitter never reaches the cut: selection, frustum and screen error read the unjittered camera. A
-surface capture and a diagnostic view render unjittered and unaccumulated. The pass's own timestamp
-means nothing on tile-based GPUs; its cost is read as an envelope difference with
-`temporalAntialiasing: false`.
+[engine/effect-chain.md](engine/effect-chain.md)
+
+## Exposure and the display curve
+
+[engine/exposure-and-the-display-curve.md](engine/exposure-and-the-display-curve.md)
+
+## The display finishing
+
+[engine/the-display-finishing.md](engine/the-display-finishing.md)
 
 ## Direct lighting
 
-**A moving image shades a drawn subset of each pixel's lights.** A moving image weighs every light
-of its tile without its shadow (the cheap part) and shades in full, shadow included, four of them. A
-light worth a sample's share of the pixel's weight is shaded exactly and leaves the pool; the
-remaining samples are drawn along the cumulative weight from a per-pixel offset that advances by the
-golden ratio every image, each divided by its probability. The estimate is unbiased, so the history
-averages it toward the full sum. A **still** image — the quiet ones, a capture, a diagnostic view —
-shades every light of the tile, so the held image is the exact sum, `0 px` A/A.
-`metric.frame(world).lightsSampled` says which mode ran. Declared cost: a faint grain on lit surfaces
-where lights of different colours overlap, while the camera moves
-(`tests/browser/renders/sampled-lighting.browser.ts`). What remains: a spatial denoise before the
-history.
+[engine/direct-lighting.md](engine/direct-lighting.md)
 
-**Shadow maps are virtual, and only the pages the image reads exist.** Every shadow light has a
-virtual map cut into pages of 128 texels, and one page-table word per virtual page; the pages are
-drawn in a pool whose size is a budget fixed at the world's first frame, derived from its screen
-(`shadowPoolSide`) and allocated only once a light casts a shadow — a world without one pays neither
-its bytes nor its per-frame work. A pixel reads the sun level whose texel is at most its footprint and
-more than half of it, so a `64 × 64`-pixel tile on one surface reads at most the 2 × 2 pages it
-straddles, and a third more while coarser levels stand in for pages not drawn yet: a frame asks for
-at most `⁴⁄₃ · 4 · ⌈2W / 128⌉ · ⌈2H / 128⌉` pages. The pool holds twice that — the report being read
-and the next one, which a turn of the camera may renew in full. At 1280 × 720 that is 1 280 pages a
-frame, 2 560 held: 51 × 51 = 2 601 pages, a 6 528² depth texture of 163 MiB, and as much again for
-the static layer once something moves. The atlas stops at the 8 192-texel side every WebGPU device
-offers (4 096 pages, 256 MiB), reached at 1920 × 1080; above it the pages past the pool wait,
-read at the coarser level meanwhile, and are evicted least recently read first. A lamp face's finest mip is 32 × 32 pages (`lampFaceSize`).
-The table holds 2^20 words, 4 MiB (`shadowTableEntries`): sixteen suns or 128 point lights, and a
-light that finds no room is denied its shadow and counted (`shadowsDenied`).
+## Light patterns
 
-- **A sun is a clipmap.** Level `L` has texels of `2^L` metres; its window is 64 × 64 pages around
-  the camera (`sunLevelPages`), addressed by absolute page modulo the window, so a camera step keeps
-  every page that stays inside. Sixteen levels (`sunLevels`) start at the near plane's pixel
-  footprint. The depth range is the scene's box along the sun, snapped outward to its own
-  power-of-two grid: every caster lies inside, and a small growth changes nothing.
-- **A lamp face is a mip chain**: 32 × 32 pages at its finest mip, the pool's own side, down to one
-  page. Six faces for a point, one for a spot.
-- **The level is chosen per pixel, from its footprint** — the world distance between two adjacent
-  pixels at its depth: a sun reads the level whose texel is at most that footprint, a lamp the mip
-  whose texel at the point's distance is. A texel is never larger than a pixel where the map offers
-  one, near or far, and a caster's error counted in texels is counted in pixels. A page not readable
-  yet hands the point to the next coarser level; beyond a sun's last level, the far-shadow ray
-  against the resident proxy (`proxy.bin`) answers, deterministic and unaccumulated (the
-  `sun-far-shadow` diagnostic publishes its bounds). The PCF taps each find their own page: a tap
-  within a texel of a seam compares the four texels of its footprint in their own pages, weighted
-  by hand — no seam, no guard band.
-- **Receivers mark the pages.** The opaque resolve records each page it reads — a bit per table
-  word, tested before the atomic, and a list — and the list comes back in one readback per image,
-  as the texture feedback does (`webgpu/shadow/pageRequests.ts`). A page asked for and unmapped is
-  allocated from the free list, or from the page least recently asked for, the finest first among
-  equals; a page the latest report named is never evicted, and coarse levels are served first.
-  Meanwhile the pixel reads the next coarser level. Blend and water surfaces read what the opaque
-  pixels asked for, and keep their early depth reject.
-- **Only stale pages the image reads are drawn**, coarse first, under the Shadows budget
-  (`shadowBudgetMs`, 1.0 ms, measured on the timestamps of the pages' draws and of the light cuts
-  that select their casters) and at most `shadowPagesPerFrame`
-  (24) a frame. A light that moves or changes, or a sun whose clipmap moves its projection, stales
-  every page it maps, and none is read until redrawn: its depth belongs to the old projection. An
-  object that moves stales only the mapped pages its projected box covers; a representation change
-  stales them once the camera rests, and a threshold change only the pages drawn at another
-  threshold than the one at rest. Such a page is still read until its redraw lands, while a
-  report names it; one no report names is withdrawn, since blend and water read without asking. A
-  page never drawn is not read. A report that names more pages than the pool holds — the pool never
-  holds more than a report lists (`shadowRequestCap`) — maps the coarsest, then by table entry — never in the GPU's append order —, and the rest read
-  coarser:
-  that waits for nothing, and the diagnostic counts it (`shadowPagesOverflow`). A page is drawn
-  with its own projection into its physical page — viewport and scissor —, so no other page of the
-  pool is touched. `shadowPagesRequested`, `shadowPagesCached`, `shadowPoolPages`,
-  `shadowPagesDrawn`, `shadowPagesPending` and `shadowWaitMs` publish the work;
-  `diagnostic.shadowAtlas(world)` returns the pool's raw depth hash. A still scene runs no resolve
-  and asks for nothing; the image holds once a report proves it reads only pages drawn.
-
-**Moving objects redraw their own casters, never the static set under them.** A placement turns
-moving the first time its pose or its row's flag actually changes (`webgpu/shadow/mobility.ts`) —
-a pose written again where it stands, or a row inside a written range, is no move — and stays so; from then on the pool
-keeps a static layer, a second depth texture the pool's size, allocated at that first move — a scene where
-nothing moves pays neither its bytes nor its pass. A page drawn in full writes its static casters
-into the layer, then restores itself from it and draws its moving casters over; a page that only
-a moving object crossed is restored and gets its moving casters alone, split by one word per row
-in the page cull. A still moving object stales nothing; it is never demoted, since a rule that
-did would redraw the layer each time a pausing object moved again. A residency flag that drops
-and rises within a frame — every row follows the table epoch when a pose moves — is no change
-for the shadows: only a flag that differs from the last plan's restales its cluster's pages
-(`webgpu/shadow/residence.ts`). On a code-built scene with one ball moving over a static ground,
-1280×720, the virtual pages redraw 4.4 pages a frame (6 at most) with one light cut, against 224
-pages a frame on `develop`, and the frame after the motion is 0 px from a fresh render of the
-same pose.
-
-**Shadow casters are selected from the light.** The pages of one light view a frame draws — a sun
-level, a lamp face at one mip — form a run, and every run of the frame is selected by ONE traversal
-of the cluster cut: the camera's kernels, pipelines, clusters and residency bits, with flags,
-counters and output of its own (`gpu/dag/lightCut.ts`). Each work item — a queued node, a candidate
-page, a live cluster — carries its view's index; each view reads its own uniform block and owns its
-own per-primitive threshold, fallback and planes, in a row it keeps from one frame to the next
-whatever its rank in the cut (`gpu/dag/lightCutRows.ts`); the frame pays the
-waits between the cut's dispatches once, not once per view. Each view's drawn clusters land in their
-own range of one log, which the light compaction walks view by view. Its budget is fixed: the lists
-and queues are the camera cut's size whatever the view count (at most `shadowPagesPerFrame`, since a
-view holds at least one drawn page, and at most what the device's dispatch and binding limits hold,
-`gpu/dag/lightCutCapacity.ts`); work several views together push past them is dropped. The
-pages a frame drew while its cut dropped work are drawn again, and the pages a frame may draw are
-bisected between the most a frame drew whole and the fewest one dropped with. A view that drew a
-placement coarser than it wanted, a cluster of it not resident, drew every page of that view with
-it: those pages, and only that view's, are drawn again once residency changes, not only the pages
-over the missing cluster; a frame whose requests found no readback free draws them again at once
-(`gpu/dag/lightCutRedraws.ts`, `light-cut-redraw`). A run's window is the square that bounds its pages, cut in eight by eight cells
-of whole pages; a node or cluster that covers no cell a drawn page lies in is dropped. Its error is
-counted in the view's texels against the camera's pixel threshold — a texel of the level a pixel
-reads is at most that pixel —, and the normal cone is off, since the shadow raster culls no face. The
-light's mask is compacted over the same draw items as the camera's, and each page culls that list
-against its own box or cone. The camera's cut, its escalation and its pinned fallback are untouched:
-a caster the light wants and the pool lacks raises the light's own threshold. What the light cuts
-request is a second residency tier, loaded after the camera's pages into slots no one holds and never
-pinned. The CPU cut does the same, reading the run's view as a camera (`webgpu/shadow/cpuCasters.ts`);
-its casters take rows behind its own (#10, #26).
-
-When a colour tile arrives, the shadow pages of the masked surfaces that read its texture are
-invalidated, and those alone. A masked cut-out is read at the mip level the reading texel's
-footprint selects, in the visibility raster and in the shadow pass alike, and the material
-resolution requests the tiles of the sun level each masked pixel's own footprint reads. Known limit: a caster the camera never sees
-has no one to request its tiles; the shadow pass then reads the finest tile resident.
-
-`setLightingView(view)` selects what the opaque path outputs: `'lit'` (a world's view), `'unlit'`
-(base colour as authored, for geometry benches that compare pixels), `'auto'` (unlit while no light
-is declared) and `'bounce'` below.
+[engine/light-patterns.md](engine/light-patterns.md)
 
 ## Light that bounces
 
-An opaque surface can also receive the light that bounced off other surfaces: dynamic, no baked
-lighting, independent of the camera. It rests on a **resident proxy** the compiler writes as
-`proxy.bin`: the coarse cut of the DAG whose certified error stays under 5 cm, raised per primitive
-until the scene fits 300 000 triangles, plus a BVH and one linear diffuse albedo per triangle. The
-threshold reached is published as `proxy.errorMetres`. A cache without a proxy declares the bounce
-unavailable.
+[engine/light-that-bounces.md](engine/light-that-bounces.md)
 
-**Cascades of probes.** Irradiance lives in up to four nested cubes of 16 probes per axis, each
-level's spacing doubling, the last fixed in the world and covering the proxy, the finer ones
-following the camera. Probes sit on a global lattice and are stored modulo the cube side, so sliding
-by one cell invalidates only the entering slab. An occupancy map built from the proxy skips empty sky
-and solid cores; a probe buried in a surface or lost in the sky sleeps until a light changes.
+## Subsurface scattering
 
-**A budget in milliseconds, not in rays.** `bounceBudgetMs` (0.8 ms) is the GPU time the stage
-should take; the engine reads the stage's timestamp and corrects the fraction of its ceilings (49 152
-probe rays, 16 384 cache cells) the next frame encodes. Convergence stretches; the frame rate never
-gives. A probe traces 64 rays against the proxy, reads the outgoing radiance the surface cache holds
-where each lands, and accumulates order-2 spherical harmonics with adaptive hysteresis from a frozen
-snapshot, so the steady image does not depend on thread order. After sixteen sweeps with nothing
-changing, neither pass is encoded: a still scene pays nothing.
+[engine/subsurface-scattering.md](engine/subsurface-scattering.md)
 
-The deferred resolve adds the interpolated irradiance of the eight surrounding probes, weighted by
-the cell, the surface's facing and each probe's measured mean distances, which close leaks through a
-wall; where no level reaches, the term is zero. Against the compiler's path tracer
-(`trillion3d-oracle`) on a control room, the mean error is 18.6 %, above the 10 % target. The
-bounce is **off by default**: its stage costs about 1.1 ms, above the one-millisecond bar. Emission,
-transparency and specular are not bounced. `setLightingView('bounce')` outputs the indirect
-irradiance alone, the quantity `bench/runner/oracle.ts` compares.
+## Ambient occlusion
+
+[engine/ambient-occlusion.md](engine/ambient-occlusion.md)
+
+## Distance fields
+
+[engine/distance-fields.md](engine/distance-fields.md)
+
+## Surface atlas
+
+[engine/surface-atlas.md](engine/surface-atlas.md)
+
+## Modules
+
+[engine/modules.md](engine/modules.md): the descriptor, the table, the hooks, the layered sources, one switch per feature
+
+## Sky module
+
+[engine/sky-module.md](engine/sky-module.md)
+
+## Fog
+
+[engine/fog.md](engine/fog.md)
+
+## Baked light volume
+
+[engine/baked-light-volume.md](engine/baked-light-volume.md)
+
+## Atmosphere and sky light
+
+[engine/atmosphere-and-sky-light.md](engine/atmosphere-and-sky-light.md): [air](engine/atmosphere-and-sky-light/air-lights-and-tables.md), [clouds](engine/atmosphere-and-sky-light/clouds-and-the-air.md), [drawing](engine/atmosphere-and-sky-light/clouds-drawing-and-orthographic.md), [sky light](engine/atmosphere-and-sky-light/sky-light.md), [captured](engine/atmosphere-and-sky-light/sky-light-captured-scene.md)
+
+## The marked depth and stencil
+
+[engine/the-marked-depth-and-stencil.md](engine/the-marked-depth-and-stencil.md)
 
 ## Transparent surfaces
 
-WebGPU filters transparent meshes against the camera frustum before uploading their uniforms or
-issuing their draws; bounds cover the whole transformed geometry, and `frustumCulled: false` or a
-non-finite bound keeps a mesh. `FrameMetrics` exposes `transparentMeshes`,
-`transparentFrustumRejected`, `transparentDrawCalls` and `transparentSubmittedTriangles`. There is
-no transparent LOD, occlusion culling or sorting. The transparent path is still lit from the source
-graph's lights and a fixed ambient (at most 256 visible lights), not by the declared-light store —
-the next step of the no-implicit-light rule. A blend surface over the display background is composed
-in display space.
+[engine/transparent-surfaces.md](engine/transparent-surfaces.md)
 
 ## Presentation
 
-A direct WebGPU session configures the host canvas with its own `GPUCanvasContext`; no WebGL context
-is created. A mixed session (measurement only) composes on a WebGL2 surface: the engine presents
-into a canvas of its own, publishes it as `presentedSurface`, and the host copies it with the
-engine's own full-screen program (`createBackendPresenter`). `presentedSurface` is withdrawn, and the
-canvas blanked, as soon as the device is lost; the loss is announced once by `gpu-device-lost`
-(`reason`: the device's own, `uncaptured-error`, `out-of-memory` or `residency`). Neither path reads
-the image back for presentation.
+[engine/presentation.md](engine/presentation.md)
 
-A world keeps its device across sessions, and each session creates through its own handle on it
-(`gpu/core/sessionHandle.ts`, `gpu/core/deviceOwners.ts`), which tags every label. `dispose` releases
-the handle before anything else, and a released handle is inert: its `create*` throw an `AbortError`,
-so a preparation still running stops there (cancelled, torn down once after it stopped), and its
-queue writes and submits nothing. From `dispose` on, the backend reads as lost: its audits and
-digests answer `null`. The device's error scopes are one stack every session shares: each creation
-path closes the scope it opened in every case, an abort included (`gpu/core/errorScope.ts`), so no
-scope is left to swallow the next session's errors. What a closed session submitted before may still raise an error:
-one that names only closed sessions' objects is a console warning and a `gpu-closed-session-error`
-diagnostic (`kind: 'warning'`, `message`) for the live session, or for the next one to claim the
-device when none is live. An uncaptured error is otherwise a loss for the live session whose objects
-it names, or, naming none, for every live session; running out of memory is reported under
-`reason: 'out-of-memory'`.
+## Dynamic geometry
 
-For every WebGL2-hosted session, `createWebglSurface` creates and owns the context before anything
-else: attributes, drawing-buffer size from logical size and DPR, loss and restoration, one release.
-Targets, held frame, comparison compositor and presenter are engine objects on that context, and the
-frame composer asks each backend to draw its whole image through `drawHostGeometry`.
+[engine/dynamic-geometry.md](engine/dynamic-geometry.md)
 
-## Memory
+## Spline meshes
 
-The geometry pool holds `floor(bytes / pageBytes)` slots, the root cover pinned for the backend's
-lifetime; the texture pool is split between the colour and data atlases in layers. When a view asks
-beyond the geometry pool, the cut's screen error climbs a ladder that doubles what the image was
-drawn at (1 px at least on a first overflow, up to 4096) and comes back down rung by rung to 0.125
-px once the requested cut fits under 70 % of the slots. The ladder moves only on a cut sampled at
-the rung in force, and a rung that overflowed is not asked again until the view or the pool changes,
-so a still camera settles instead of alternating between two cuts.
+[engine/spline-meshes.md](engine/spline-meshes.md)
 
-A pool resize (`explorer.setMemoryBudgets`) copies pages and tiles on the GPU into the new pool —
-root cover first, then pinned pages, then the most recent — evicts only what no longer fits, and
-rebuilds every bind group that named the old pool on the next image. The geometry pool can grow up to
-`geometryPoolCeilingBytes`, because its per-row tables are sized once at that ceiling. The WebGL2
-engine draws its geometry pool by the same rule (`sessionGeometryPool`: slots of the largest decoded
-page, page cap and session ceiling). A slot holds one geometry copy: a classic instance
-(`addInstance`) holds its own copy of every page, so a page three instances draw fills three slots,
-while the records rows place share one. Its cut is drawn on the CPU in the image that shows it, so
-it fits the slots in that image: every page it asks for charges its copies once (`slotsOf`), the
-root cover held beforehand, and the cut draws coarser until they fit (`selectVisiblePages`'s
-`search`, `poolSearch.ts`). A resident ancestor drawn in place of a missing page charges nothing
-more: each place on screen counts once, for the page that will be resident. The threshold is
-searched from one image to the next, and an image mostly costs one pass: an image the budget did
-not limit, or a host threshold lowered, passes at the host's `pixelError`; otherwise each image
-passes one step of √2 finer than the threshold the last one kept, unless that step overflowed since
-and the kept cut charges no less than it did then (the kept threshold again, the one image that
-costs two passes), and climbs by √2 in the same image when the cut no longer fits (a camera move).
-The climb stops as soon as the cut fits, or where no coarser threshold changes the cut: a pass whose
-overflow comes from root pages, and from pages whose parent reaches the near plane (an infinite
-screen error, refined at every threshold), overflows at every coarser threshold too. It never climbs
-past a ceiling either: the largest error the DAG roots carry as parents, seen at the near plane on
-the view axis. A budget not even that coarsest cut fits holds the threshold there, draws that cut
-without the budget in one pass, probes it again only when the slots, the copies, the view or the
-host's threshold change, and publishes the pool's `geometryPoolClamp` as `root-cover`, as on WebGPU.
-A smaller budget holds in the image that follows it, and the detail converges on the finest
-threshold that fits, to √2, in a number of images logarithmic in the ratio of the kept threshold to
-the host's; only while a finer step is left to try does `pendingFrame` ask for another image, and an
-image whose view moved forces none. `flush` runs those images itself, at most 32, so `awaitPages`
-loads the pages of the fixed cut. A threshold kept coarser than the host's is `budgetPixelError`,
-`0` otherwise. A verdict change is queued and published as `coverage-budget` by `flush`, as on
-WebGPU, in the image whose pass tried the host's threshold, whether the search has settled or not.
-Its `requiredSlots` is the slots the cut at the host's threshold charges, known only when that cut
-fit, and `null` when the cut is drawn coarser, since a pass past the budget stops at its first
-overflowing page. When its pages hold more than the slots, those the image no longer keeps leave
-oldest first (`evictOldest`, the page streamer's order). A refinement may hold more for a while: a
-resident ancestor drawn in place of a missing page is kept while the pages that replace it arrive,
-so the pool goes past its slots by at most the ancestors standing in, and comes back under them in
-the cut that follows the last arrival, which no longer keeps them (`poolSearch.test.ts` measures 11
-slots over 150 for 60 ancestors replaced by 100 pages, and `geometryAllocationBytes` shows it). Only
-the root cover and the pages the host replaced (`replaceGeometryPage`) stay above it; they are
-counted as the pages' bytes are, every geometry copy included. No pool is reserved:
-`geometryPoolAllocatedBytes` is `null`, and what the pages hold is `geometryAllocationBytes`.
-Backends without pools throw `UNSUPPORTED_MEMORY_BUDGETS`.
+## Terrain
 
-A region keeps a complete resident representation until every replacement page is uploaded; if old
-and new detail cannot coexist, the renderer returns to the root cover before reclaiming slots.
-Shared URLs occupy one slot across instances. Two counters say different things:
-
-| Field            | Meaning                                                                                         | Reported by          |
-| ---------------- | ----------------------------------------------------------------------------------------------- | -------------------- |
-| `pagesDetached`  | clusters that left the drawn cut since the backend was created: cut churn, not memory pressure  | the WebGL page paths |
-| `cacheEvictions` | pages actually evicted from the cache that feeds the drawn geometry: the memory-pressure signal | every backend        |
-
-`coverageReady`, `coverageBudgetLimited`, `budgetPixelError` and `streamingError` report coverage;
-the `coverage-*` diagnostics trace bootstrap, budget, upload and streaming failures. A failed URL is
-retried at most three times per session; an initial cover read failure rejects preparation.
-
-## Virtual textures
-
-Material textures are virtual: every texture is cut into 128×128 tiles (plus a 4-texel border) that
-live in two fixed pools (sRGB colour, linear data); one page table per texture says which pool tile
-serves each tile of each mip level, and only the tiles the image reads are resident. The texture
-pool (512 MiB by default, split evenly, in layers of 30×30 tiles) is the session's texture memory
-whatever the scene. Residency is driven by the rendered image: the material resolution counts, for
-one pixel in sixteen (every pixel during `flush()`), the tile each map needs at the mip its
-derivatives select; transparents write their requests into their own target, reduced by a compute
-pass. The counters come back one frame late.
-
-Uploads are bounded twice per frame: `maxTextureTransferBytesPerFrame` (16 MiB) and
-`maxTextureUploadMsPerFrame` (1.0 ms), most-requested tiles first; the rest waits and shows its
-coarser resident level, so a cold traversal streams at a fixed cadence instead of stalling the
-frame. The first tile of a pass is always copied. `textureUploadPeakMs`, `textureUploadMs` and
-`textureTilesDeferred` publish the work; a stutter is read on the peak and the p95, never on the
-median. A full pool evicts the least recently read tile; a tile nothing can accommodate is counted in
-`textureTilesRefused`. A missing tile is served by its finest resident ancestor, down to the
-texture's tail (every level of 64 texels or less, pinned at `prepare()`): never a fill texel.
-`flush()` renders the pose until nothing it reads is missing, drains the pending shadow pages, and
-replays the temporal accumulation identically, so a flushed pose is deterministic (`pose-settle`
-diagnostic).
-
-**The engine reads the levels the compiler baked.** As soon as the cache declares texture chains,
-each baked level is read on demand (decoded by the browser, held in a 192 MiB host cache) and tiles
-are cut from it. A chain is generated at run time only for a texture the cache carries none for.
-`textureSource` (`'cache'` by default) says whether the prepared scene reads the source images: under
-`'cache'` an image whose chain the cache carries is never fetched; `'cache'` is honoured only where
-every mounted backend reads the baked levels, and `backend-choice` publishes what was settled.
-
-**Block-compressed lanes.** Each atlas is one pool per lane: `lossless` (RGBA8), `rgba` (BC7 or ASTC
-4×4) and `two-channel` (BC5 or ASTC luminance-alpha — a normal map's X and Y, Z rebuilt).
-`textureCompression` (`'auto'` by default, `'bc7'`, `'astc'`, `'none'`) names the family sampled:
-`'auto'` takes the first family the device samples and the cache holds kept chains in, RGBA8 when
-none. A texture takes the lane its chain was **kept** in by the compiler's quality gate
-([FORMAT.md](FORMAT.md#textures)); a chain the gate left lossless, a partial chain or a host image
-reads from the lossless lane, so the engine never trades a pixel for memory on its own. Every lane
-with textures gets one layer, the rest of the budget by the bytes its tiles would take.
-`texturePoolFormat`, `texturePoolLayers` and `texturePoolBytes` publish the result, and the
-`material-textures-ready` diagnostic lists each pool.
+[engine/terrain.md](engine/terrain.md)
 
 ## Physics
 
-Jolt Physics (MIT, pinned submodule `packages/physics-jolt-wasm/JoltPhysics`) is compiled with
-emscripten and SIMD into one standalone module, `joltPhysics.wasm`, behind this repository's own
-flat C API (`packages/physics-jolt-wasm/src/`): one `jolt_step` call reads a command buffer and
-writes a pose buffer and an event buffer. No emscripten glue is kept; the engine's loader
-(`physics/joltModule.ts`) gives the module its memory, whose maximum is the memory budget.
+[engine/physics.md](engine/physics.md)
 
-- **Cooked shapes.** `RESTORE` carries a shape's Jolt binary state (`src/blob.h`, the stream the
-  compiler's cook writes) under a handle, an `ADD` of kind `cooked` names the handle, and `RELEASE`
-  drops it: the body keeps the shape. `physics/tiles.ts` streams a compiled model's tiles this way,
-  `physics/raycast.ts` asks `jolt_cast` (a batch of rays and shape sweeps, between two ticks) for
-  `world.raycast(at, { exact: true })`.
-- **Worker.** `physics/physicsWorker.ts` steps at a fixed 60 Hz, at most four catch-up steps a
-  tick (beyond, time is dropped: slow motion, never a spiral). Two result buffers go back and forth
-  as transferables and a tick writes straight into a free one (`tickResults.ts`); when the page
-  holds both, its results wait in a staging copy. It steps only while one more step's events fit,
-  so no event is cut. With every body asleep and no command queued, the worker stops ticking.
-- **Layouts.** `sdk-core/src/physics/layout.ts` (`PHYSICS_LAYOUT_VERSION`) holds the command,
-  pose and event word layouts the module mirrors; the page and the worker check the protocol.
-  Every record names its body by an engine id, the slot and the slot's generation (moved on at
-  each add and removal), so a late record of a body that left is never read as the one in its
-  place, on the page or in the module's pair map.
-- **Contacts and failures.** The module counts sub-shape contacts per pair: an `enter` is sent on
-  the first, a `leave` on the last, and only for a pair whose `enter` was sent; a `leave` the
-  event buffer cannot take waits for the next step, and a removed body's pairs are closed as it
-  leaves. A shape Jolt cannot build fails its body alone (the page retires it and names it);
-  `PhysicsSystem::Update`'s errors (body pairs, contact constraints, manifold cache) are sent as
-  `PHYSICS_BUDGET`, their capacities being `budget.physics.bodyPairs` and `contactConstraints`.
-- **Page.** `physics/session.ts` reconciles bodies with the scene once per frame that changed it,
-  draws each moving body between its last drawn pose and the tick's pose (`poses.ts`), sends the
-  view, and posts the frame's commands in one message. A tick is drawn over the interval at which
-  ticks arrive, not the time it simulates, and a late one is extrapolated from the linear and
-  angular velocities of its records, one interval at most: a slow worker shows slow motion, never
-  a held frame. Receive and draw are typed-array loops: a body's node keeps its position,
-  quaternion and scale in the placer's flat arrays (`ObservedComponents._share`), its velocity and
-  sleep are read from the session's arrays when asked (`ObjectPhysics._state`), each frame lerps from the
-  pose drawn toward the tick's, and the pose is written into the transform tree, the angles
-  derived when read (`placer.ts`); each body's world matrix is composed straight into the row of
-  the instance buffer the renderer draws it from (`SceneLink.seat`), and the world hears the
-  written span of each buffer once (`SceneLink.placed`), so no per-node world update runs. A body
-  with no row, with children, or under a moved scene root goes through `SceneLink.posed`, which
-  recomposes it like any moved node. A pose sent again unchanged asks for no frame, so a
-  sleeping world draws nothing.
-- **Distance and view.** The page sends its eye, facing, view cone and range (`camera.far`) only
-  when they change. In the module, a dynamic body beyond the range is deactivated with its
-  velocities kept; a body out of the cone or hidden sends no pose until it is seen again.
-- **Budgets.** Bodies, static triangles and decorative bodies are counted on the page; memory is
-  enforced by the module's memory maximum; body pairs, contact constraints and events size the
-  module's own buffers.
-- **Timing.** The `physics` stage of `WEBGPU_STAGES` / `WEBGL_STAGES` (host step `physicsMs`) is the
-  page's share; the worker's per-step time is reported apart, in `world.physics.stats.stepMs`
-  (the module's step alone, the clock `scripts/bench-physics.ts` reads in Node).
-- **Threads.** On a cross-origin isolated page the page loads `joltPhysicsThreads.wasm` (atomics,
-  bulk memory, shared memory) and Jolt's own thread pool steps it: each pool thread starts in C
-  through `pthread_create`, which the loader (`physics/joltThreads.ts`) answers with a worker that
-  instantiates the same module on the same memory, sets its stack and thread-local storage, and
-  runs the entry point. `budget.physics.threads` fixes the count, capped at the logical cores
-  minus the page's own; elsewhere the single-threaded module runs. `docs:serve` answers with COOP
-  `same-origin` and COEP `credentialless`; the production server's headers are set outside this
-  repository. `scripts/bench-physics.ts` steps the example's scene in Node on both modules and on
-  the same C API compiled natively (`packages/physics-jolt-wasm/bench/`), with a per-phase profile
-  from Jolt's own scopes in a profiled build.
+## Tyre marks
+
+[engine/tyre-marks.md](engine/tyre-marks.md): From a step to the ring · The pass · Settings and API
+
+## Vehicle sounds
+
+[engine/vehicle-sounds.md](engine/vehicle-sounds.md): From a tick to the sounds · The loops · Cost · Settings and API
+
+## Particles
+
+[engine/particles.md](engine/particles.md)
+
+## GPU deformation
+
+[engine/gpu-deformation.md](engine/gpu-deformation.md)
+
+## Animation banks
+
+[engine/animation-banks.md](engine/animation-banks.md)
 
 ## Diagnostics and timing
 
-`diagnosticDetail: 'trace' | 'summary'` controls event detail; an `onDiagnostic` observer defaults to
-trace, and omitting it disables collection. Debug frames are marked `measurementKind: 'diagnostic'`:
-turn debug off before collecting performance evidence. Events carry a session id, a monotonic
-sequence and a timestamp; delivery is queued outside the measured call, with a 65 536-event pending
-limit and an explicit `diagnostic-loss` record on overflow (`createDiagnosticChannel`: `flush()`,
-`flushSync()`, `pending()`, `dropped()`). Every SDK build records the SHA-256 of its distributed
-modules in its configuration event; a direct source import has `hash: null`.
-
-Phases carry `pipelineVersion: 1`: `gpu-presentation`, `frame-allocation`, `material-textures`,
-`material-textures-ready`, `material-classes-ready`, `material-surfaces-ready`, `scene-lighting`,
-`render-capabilities`, `render-progress` (selected and resident pages, triangles, pending pages,
-transparent counters), surface-capture phases, `gpu-device-lost`, `gpu-closed-session-error`
-(`kind: 'warning'`: an error of a session already closed on the same device, never a loss). Observer exceptions cannot
-interrupt a backend. These durations are not frame-performance measurements.
-
-**GPU timing.** `timestamp-query` is requested when the adapter advertises it (`gpu-timing-status`).
-Summary mode instruments at most one submission in 60, trace mode every one, with one outstanding
-readback and at most 64 pass pairs; `flush()` publishes `gpu-timing` events outside the beauty loop.
-`sumPassMs` sums pass intervals; it is not end-to-end GPU latency, and invalid or truncated passes
-make it `null`. A per-pass duration says where, never how much: on tile-based GPUs passes overlap.
-
-**CPU timing.** `cpu-timing` reports render duration, light updates, selection, residency and target
-management, encoding and submission; `transparentEncodeMs` is a subset of `encodeSubmitMs`, never
-added to it. CPU and GPU times are never added together.
-
-**Surface capture for global illumination.** `explorer.captureSurfaceView(pose, { width, height,
-signal })` returns an owned `SurfaceCapture` version 1 — the four material textures, depth, inverse
-view-projection, camera position and selected triangle count — for future lighting work. It reuses
-the page cache, selects for the requested camera, restores the main view afterwards and must be
-serialized with ordinary rendering; translucency is excluded.
+[engine/diagnostics-and-timing.md](engine/diagnostics-and-timing.md)
 
 ## Proofs
 
-`pnpm run test:gpu` runs every hardware proof (`tests/browser/probes/`, `tests/browser/renders/`)
-with the repository's own Playwright and esbuild, the machine's Chrome and its WebGPU device, and the
-assets under `.mesure/assets/` ([TESTS.md](TESTS.md)). The material proof
-(`tests/browser/renders/witness-materials.browser.ts`) renders twelve fixtures against the WebGL2
-witness within one level per channel, except blending over an opaque surface, where the engine
-blends in linear radiance and the witness in display space: the fixture declares that 45-level gap
-and holds the engine inside it. A successful proof run is not a full-scene parity verdict, and it
-measures no performance. The CPU shading oracle encodes linear lighting to sRGB without ACES; it does
-not replace the displayed-image comparisons. Node tests validate orchestration with GPU doubles and
-do not execute WGSL.
+[engine/proofs.md](engine/proofs.md)
 
 ## Lighting: the target and the stages
 
-The end goal of this engine, and the order it is reached in. The geometry, the temporal
-antialiasing and the memory budgets are the foundation; this is what they are for. Each stage is
-measured before the next is started, and a stage out of order is not out of scope.
+[engine/lighting-the-target-and-the-stages.md](engine/lighting-the-target-and-the-stages.md)
 
-Nothing here is copied from any engine: what follows comes from public material — SIGGRAPH talks
-of 2021 and 2022, published documentation — and from what this engine already has.
+## Rules across files
 
-End goal: the reference's lighting — dynamic global illumination, reflections, shadows — at its
-performance, on the web.
-
-What the reference is made of, and our counterpart:
-
-| Reference piece                                   | Role                                                         | What we have today                                                                          | What is missing |
-| ------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------- | --------------- |
-| Temporal antialiasing                             | denoises everything stochastic                               | shipped, 0 px A/A                                                                           | —               |
-| Screen traces                                     | first shot of every ray: image depth and normal, almost free | nothing                                                                                     | L1              |
-| Distance fields (per mesh, then global)           | off-screen rays without hardware ray tracing                 | certified-error resident proxy, walked triangle by triangle                                 | L4              |
-| Surface cache                                     | radiance of off-screen surfaces, updated under budget        | one radiance per triangle and proxy face, swept under budget                                | L4              |
-| Screen probes (16 px grid) + world radiance cache | final gather, temporally filtered                            | cascaded SH2 world probes; no screen probe                                                  | L5              |
-| Reflections                                       | screen traces, then distance fields reading the cache        | none                                                                                        | L1, L6          |
-| Virtual shadow maps                               | 16k shadow pages, only the views, cached                     | page table, screen-sized pool (2 601 pages at 720p), per-pixel level, receiver-marked pages | L3              |
-| Stochastic direct lighting                        | few samples per pixel, denoised                              | tiled culling; four draws per moving pixel, exact at rest                                   | L2 (denoise)    |
-
-What the web imposes, and the answer:
-
-- **No hardware ray tracing**: the reference's software path — screen traces first, distance
-  fields next — is the one taken; the distance field is baked by the compiler, like textures, at a
-  resolution fixed by the budget.
-- **Bounded, unreadable memory**: what streams enters a host-set byte reservoir, never read off
-  the machine ([memory budgets](SDK.md#memory-budgets), adjustable in session), and displays coarser if it does not fit, never refused; image targets
-  follow resolution with no ceiling.
-- **One browser frame**: each piece has a millisecond budget and a reading by envelope difference;
-  lot order follows what the measurement says costs, not preference.
-- **No persistent threads, eight storage buffers per stage**: worked around as for the DAG cut
-  and the compute raster.
-
-Stages, each with its proof (0 px A/A at rest, budget held, before/after published):
-
-- **L0** — done (campaign of 18 Sept. 2026, Emerald 2496×1404): the sun is 4.7 ms of
-  envelope on the ground view and 5.8 ms on the street view (`mobile` − `sans-lumiere`); lighting
-  without maps ≤ 0.96 ms (`lampes-4-sans-ombres` − `sans-lumiere`); still camera: 0 page redrawn,
-  envelope no lower. What remained, the sampling, is L2 below — not a cascade ring.
-- **L1** — screen traces: reflections and short bounce from the already-rendered HDR, depth and
-  normal; the cheapest piece of the reference, and the first.
-- **L2** — sampling done (#36, 20 Sept. 2026, Emerald 2496×1404, ground view, 32 shadowed
-  lights reaching one pixel): a moving pixel weighs every light of its tile without its shadow,
-  shades the four it draws — exactly those worth a sample's share, stratified for the rest —
-  and the history averages the draws; a still image shades every light and converges to the
-  exact sum, 0 px A/A. Envelope 39.9 → 17.9 ms GPU on a moving camera; the grain left in motion
-  is declared in [Direct lighting](#direct-lighting). What remains of L2: a spatial denoise before the history,
-  where the reference has one.
-- **L3** — shadows in virtual pages from the hardware raster: only the pages seen,
-  cached. The compute raster stays off; measurement kept it off.
-- **L4** — baked global distance field, walked in compute, reading the proxy's surface cache.
-- **L5** — screen probes gathering L1 and L4, filtered by temporal history; world probes
-  for the far field; bounce on by default when its budget holds.
-- **L6** — rough reflections and materials.
-
-Exit criterion: on the same scene and the same machine as the reference, same image
-to the eye, same byte budgets, same millisecond envelope.
+[engine/rules-across-files.md](engine/rules-across-files.md)

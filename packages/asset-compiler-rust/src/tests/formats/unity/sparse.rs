@@ -1,8 +1,8 @@
-//! A07: what a model poured into a Unity scene keeps of its table references. The
-//! merge shifted an accessor's direct `bufferView`, and that alone: the two views of
-//! a sparse accessor and a primitive's morph targets kept naming the model's ranks.
-//! A model alone therefore compiled, and the same model placed after a built-in cube
-//! — whose views take the first ranks — was refused or read another mesh's bytes.
+//! What a model poured into a Unity scene keeps of its table references. The
+//! merge shifts every view reference, not only an accessor's direct `bufferView`: the two views
+//! of a sparse accessor and a primitive's morph targets would keep naming the model's ranks.
+//! A model alone would then compile, and the same model placed after a built-in cube
+//! — whose views take the first ranks — would be refused or read another mesh's bytes.
 use super::project::{cube, game_object, white_mat, UnityProject};
 use super::*;
 
@@ -18,15 +18,7 @@ const DELTA: [f32; 3] = [0., 0., 1.];
 /// The model's binary glTF and its binary: a triangle whose third vertex is written
 /// in a sparse accessor, and whose primitive carries a morph target.
 fn model() -> (Value, Vec<u8>) {
-    let mut bin = Vec::new();
-    for point in DENSE {
-        for axis in point {
-            bin.extend_from_slice(&axis.to_le_bytes());
-        }
-    }
-    for value in [0u32, 1, 2] {
-        bin.extend_from_slice(&value.to_le_bytes());
-    }
+    let mut bin = triangle_bin();
     bin.extend_from_slice(&2u16.to_le_bytes());
     bin.extend_from_slice(&[0, 0]);
     for axis in SPARSE_POINT {
@@ -63,14 +55,14 @@ fn model() -> (Value, Vec<u8>) {
 /// first ranks of the scene, which shifts all of the model's.
 fn compile_after_cube(tag: &str) -> (Value, Vec<u8>) {
     let (gltf, bin) = model();
-    let projet = UnityProject::new(tag);
-    projet.data(
+    let project = UnityProject::new(tag);
+    project.data(
         "Materials/Uni.mat",
         MAT,
         &white_mat("Uni", "    - _Metallic: 0\n"),
     );
-    projet.model_bytes("Models/Creux.glb", MODEL, &encode_glb(&gltf, &bin), "");
-    projet.scene(&format!(
+    project.model_bytes("Models/Creux.glb", MODEL, &encode_glb(&gltf, &bin), "");
+    project.scene(&format!(
         "{}{}",
         cube(100, "Cube", MAT),
         game_object(
@@ -81,53 +73,20 @@ fn compile_after_cube(tag: &str) -> (Value, Vec<u8>) {
             0
         )
     ));
-    let run = projet.compile(tag);
+    let run = project.compile(tag);
     let (_, merged) = run.prepared("unity");
     let uri = merged["buffers"][0]["uri"].as_str().expect("the binary");
     let bytes = fs::read(run.prepared_dir("unity").join(uri)).expect("the sidecar");
     (merged, bytes)
 }
 
-/// Bytes of a view.
-fn view_bytes<'a>(gltf: &Value, bin: &'a [u8], view: usize) -> &'a [u8] {
-    let view = &gltf["bufferViews"][view];
-    let at = view["byteOffset"].as_u64().unwrap_or(0) as usize;
-    let length = view["byteLength"].as_u64().expect("byteLength") as usize;
-    &bin[at..at + length]
-}
-
-/// Points of an accessor, its sparse replacement applied: what the format declares,
-/// and what no merge has the right to change.
+/// Points of an accessor, its sparse replacement applied by the compiler's one reader: what the
+/// format declares, and what no merge has the right to change.
 fn resolved(gltf: &Value, bin: &[u8], accessor: usize) -> Vec<[f32; 3]> {
-    let accessor = &gltf["accessors"][accessor];
-    let count = accessor["count"].as_u64().expect("count") as usize;
-    let view = accessor["bufferView"].as_u64().expect("bufferView") as usize;
-    let mut out = float_triples(view_bytes(gltf, bin, view), count);
-    if let Some(sparse) = accessor.get("sparse") {
-        let replaced = sparse["count"].as_u64().expect("sparse.count") as usize;
-        let ranks = view_bytes(
-            gltf,
-            bin,
-            sparse["indices"]["bufferView"]
-                .as_u64()
-                .expect("sparse.indices.bufferView") as usize,
-        );
-        let values = float_triples(
-            view_bytes(
-                gltf,
-                bin,
-                sparse["values"]["bufferView"]
-                    .as_u64()
-                    .expect("sparse.values.bufferView") as usize,
-            ),
-            replaced,
-        );
-        for slot in 0..replaced {
-            let rank = u16::from_le_bytes([ranks[slot * 2], ranks[slot * 2 + 1]]) as usize;
-            out[rank] = values[slot];
-        }
-    }
-    out
+    accessor_floats(gltf, bin, accessor)
+        .as_chunks::<3>()
+        .0
+        .to_vec()
 }
 
 /// Primitive of the mesh poured by the model, in the merged scene.
@@ -141,7 +100,7 @@ fn merged_primitive(gltf: &Value) -> Value {
         .clone()
 }
 
-// Finding A07: the model's positions are the same whether it is alone or poured behind another.
+// The model's positions are the same whether it is alone or poured behind another.
 #[test]
 fn sparse_accessor_views_follow_the_model_into_the_scene() {
     let (gltf, bin) = model();

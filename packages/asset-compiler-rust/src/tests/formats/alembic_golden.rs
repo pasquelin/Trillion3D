@@ -40,14 +40,14 @@ fn the_alembic_scene_matches_its_golden_expected_json() {
 // is wrong, not only that the source did not compile.
 #[test]
 fn an_hdf5_container_and_a_truncated_archive_are_refused_by_name() {
-    let limits = golden_dir("alembic/limites");
+    let limits = golden_dir("alembic/limits");
     assert_eq!(
         refused_golden_source(&limits.join("hdf5.abc"), "alembic-hdf5"),
         "alembic-hdf5-unsupported"
     );
     assert_eq!(
         refused_golden_source(&limits.join("truncated.abc"), "alembic-truncated"),
-        "alembic-file-invalid"
+        "file-invalid"
     );
 }
 
@@ -60,25 +60,25 @@ fn an_ogawa_file_routes_to_the_alembic_plugin() {
         plugins::scene::Routed::Manifest => panic!("routed to the manifest"),
     };
     assert_eq!(routed(&fixture().join("scene.abc")), "alembic");
-    let dir = std::env::temp_dir().join(format!("trillion3d-alembic-route-{}", std::process::id()));
-    fs::create_dir_all(&dir).expect("dir");
+    let dir = scratch("alembic", "route");
     fs::copy(fixture().join("scene.abc"), dir.join("nameless")).expect("copy");
     assert_eq!(routed(&dir.join("nameless")), "alembic", "header alone");
     assert_eq!(routed(&dir), "alembic", "dir");
     fs::remove_dir_all(&dir).expect("cleanup");
 }
 
-// Behaviour 30: what the driver does not convert, it counts — curves, subdivision
+// Behaviour 30: what the driver does not convert, it counts — subdivision
 // rendered as flat polygons, animation of which only the first sample is read,
 // missing normals — and an `Xform` that does not inherit from its parent becomes
-// a scene root, with its own matrix.
+// a scene root, with its own matrix. A curves object that holds no curve brings
+// no node and counts nothing.
 #[test]
 fn what_the_plugin_leaves_aside_is_counted_and_a_detached_xform_becomes_a_root() {
-    let run = compile_golden_source(&golden_dir("alembic/limites").join("cases.abc"), "alembic");
+    let run = compile_golden_source(&golden_dir("alembic/limits").join("cases.abc"), "alembic");
     let (manifest, gltf) = run.prepared("alembic");
     assert_eq!(
         manifest["unsupported"],
-        json!({"alembic-animation-ignored": 1, "alembic-curves-unsupported": 1,
+        json!({"alembic-animation-ignored": 1,
                "alembic-normals-missing": 3, "alembic-subd-as-polygons": 1,
                "alembic-transform-not-inherited": 1})
     );
@@ -142,34 +142,17 @@ fn alembic_digest(run: &GoldenRun) -> Value {
 /// flipped second coordinate show in the clear, number by number.
 fn first_primitive(gltf: &Value, run: &GoldenRun) -> Value {
     let bytes = fs::read(run.prepared_dir("alembic").join("model.bin")).expect("model.bin");
-    // Start of an accessor in the binary, and the element count it announces.
-    let span = |id: &Value| {
-        let accessor = &gltf["accessors"][id.as_u64().expect("accesseur") as usize];
-        let view = &gltf["bufferViews"][accessor["bufferView"].as_u64().expect("vue") as usize];
-        let at = view["byteOffset"].as_u64().unwrap_or(0) as usize;
-        (at, accessor["count"].as_u64().expect("count") as usize)
-    };
     let primitive = &gltf["meshes"][0]["primitives"][0];
-    let floats = |name: &str, width: usize| {
-        let (at, count) = span(&primitive["attributes"][name]);
-        (0..count * width)
-            .map(|index| {
-                let word = &bytes[at + index * 4..at + index * 4 + 4];
-                f64::from(f32::from_le_bytes(word.try_into().expect("mot")))
-            })
-            .collect::<Vec<f64>>()
+    let rank = |id: &Value| id.as_u64().expect("accesseur") as usize;
+    let floats = |name: &str| {
+        let floats = accessor_floats(gltf, &bytes, rank(&primitive["attributes"][name]));
+        floats.into_iter().map(f64::from).collect::<Vec<f64>>()
     };
-    let (at, count) = span(&primitive["indices"]);
-    let indices: Vec<u16> = (0..count)
-        .map(|index| {
-            let word = &bytes[at + index * 2..at + index * 2 + 2];
-            u16::from_le_bytes(word.try_into().expect("mot"))
-        })
-        .collect();
+    let indices = accessor_indices(gltf, &bytes, rank(&primitive["indices"]));
     json!({
-        "positions": floats("POSITION", 3),
-        "normals": floats("NORMAL", 3),
-        "texcoords": floats("TEXCOORD_0", 2),
+        "positions": floats("POSITION"),
+        "normals": floats("NORMAL"),
+        "texcoords": floats("TEXCOORD_0"),
         "indices": indices,
     })
 }

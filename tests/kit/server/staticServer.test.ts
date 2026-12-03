@@ -1,70 +1,65 @@
 // Cross-origin isolation of harness server: it, and it alone, decides whether SDK
 // takes its shared memory path. Closed default: a reference campaign does not change
 // paths unless explicitly written.
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import { serverPort, startServer } from './staticServer.ts';
-import { resolve } from 'node:path';
-import { readOptions } from '../../../bench/runner/options.ts';
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { startServer } from './staticServer.ts'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { readOptions } from '../../../bench/runner/harness/options.ts'
 
-/** The header `name` returned by a harness server launched with these options, then closed. */
-async function header(options: { isolation?: boolean }, name: string) {
-  const server = await startServer({ port: 0, mounts: [], captures: new Map(), ...options });
+/** The response a harness server started with `options` gives on `path`, its body read, the
+ *  server closed. */
+async function served(path: string, options: Partial<Parameters<typeof startServer>[0]> = {}) {
+  const { server, port } = await startServer({ mounts: [], ...options })
   try {
-    const response = await fetch(`http://127.0.0.1:${serverPort(server)}/`);
-    await response.arrayBuffer();
-    return response.headers.get(name);
+    const response = await fetch(`http://127.0.0.1:${port}${path}`)
+    return { headers: response.headers, text: await response.text() }
   } finally {
-    server.close();
+    server.close()
   }
 }
 
+const header = async (options: { isolation?: boolean }, name: string) =>
+  (await served('/', options)).headers.get(name)
+
 test('without isolation — default — no COOP/COEP header leaves the server', async () => {
-  assert.equal(await header({}, 'cross-origin-opener-policy'), null);
-  assert.equal(await header({ isolation: false }, 'cross-origin-embedder-policy'), null);
-});
+  assert.equal(await header({}, 'cross-origin-opener-policy'), null)
+  assert.equal(await header({ isolation: false }, 'cross-origin-embedder-policy'), null)
+})
 
 test('with isolation, COOP and COEP leave on every response', async () => {
-  assert.equal(await header({ isolation: true }, 'cross-origin-opener-policy'), 'same-origin');
-  assert.equal(await header({ isolation: true }, 'cross-origin-embedder-policy'), 'require-corp');
-});
+  assert.equal(await header({ isolation: true }, 'cross-origin-opener-policy'), 'same-origin')
+  assert.equal(await header({ isolation: true }, 'cross-origin-embedder-policy'), 'require-corp')
+})
 
 test('--isolation is only on or off, and defaults to off when unstated', () => {
-  assert.equal(readOptions([], process.cwd()).settings.isolation, false);
-  assert.equal(readOptions(['--isolation', 'on'], process.cwd()).settings.isolation, true);
-  assert.equal(readOptions(['--isolation', 'off'], process.cwd()).settings.isolation, false);
-  assert.throws(() => readOptions(['--isolation', 'oui'], process.cwd()), /--isolation/);
-});
+  assert.equal(readOptions([], process.cwd()).settings.isolation, false)
+  assert.equal(readOptions(['--isolation', 'on'], process.cwd()).settings.isolation, true)
+  assert.equal(readOptions(['--isolation', 'off'], process.cwd()).settings.isolation, false)
+  assert.throws(() => readOptions(['--isolation', 'oui'], process.cwd()), /--isolation/)
+})
 
-test('portal stylesheets are served as CSS so browser proofs use the real layout', async () => {
-  const server = await startServer({
-    port: 0,
-    captures: new Map(),
-    mounts: [{ prefix: '/styles/', dir: resolve(import.meta.dirname, '../../../site/styles') }],
-  });
+test('stylesheets are served as CSS so browser proofs use the real layout', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'trillion3d-styles-'))
   try {
-    const response = await fetch(`http://127.0.0.1:${serverPort(server)}/styles/portal.css`);
-    assert.equal(response.headers.get('content-type'), 'text/css; charset=utf-8');
-    assert.match(await response.text(), /render-frame/);
+    writeFileSync(join(dir, 'page.css'), '.render-frame { display: block }\n')
+    const { headers, text } = await served('/styles/page.css', {
+      mounts: [{ prefix: '/styles/', dir }],
+    })
+    assert.equal(headers.get('content-type'), 'text/css; charset=utf-8')
+    assert.match(text, /render-frame/)
   } finally {
-    await new Promise((done) => server.close(done));
+    rmSync(dir, { recursive: true, force: true })
   }
-});
+})
 
 test('a TypeScript page module is served as JavaScript, its types stripped', async () => {
-  const server = await startServer({
-    port: 0,
-    captures: new Map(),
-    mounts: [{ prefix: '/runner/', dir: resolve(import.meta.dirname) }],
-  });
-  try {
-    const response = await fetch(`http://127.0.0.1:${serverPort(server)}/runner/staticServer.ts`);
-    assert.equal(response.headers.get('content-type'), 'text/javascript; charset=utf-8');
-    const code = await response.text();
-    assert.match(code, /function startServer\(/);
-    assert.match(code, /export \{[^}]*\bstartServer\b/);
-    assert.doesNotMatch(code, /: Mount\[\]/);
-  } finally {
-    await new Promise((done) => server.close(done));
-  }
-});
+  const mounts = [{ prefix: '/runner/', dir: import.meta.dirname }]
+  const { headers, text } = await served('/runner/staticServer.ts', { mounts })
+  assert.equal(headers.get('content-type'), 'text/javascript; charset=utf-8')
+  assert.match(text, /function startServer\(/)
+  assert.match(text, /export \{[^}]*\bstartServer\b/)
+  assert.doesNotMatch(text, /: Mount\[\]/)
+})

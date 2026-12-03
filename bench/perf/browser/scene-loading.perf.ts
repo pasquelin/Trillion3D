@@ -1,54 +1,52 @@
 // loading a scene.
-import * as G from '../../../packages/sdk-browser/src/host/graph/graph.fixture.ts';
-import { collectClusterPages } from '../../../packages/sdk-browser/src/page/selection/collect.ts';
-import { pagesBounds } from '../../../packages/sdk-browser/src/world/scene/pagesBounds.ts';
+import '../../../packages/sdk-browser/src/wasm/sdkWasm.fixture.ts'
+import { Group } from '../../../packages/sdk-core/src/world/object/object3d.ts'
+import { collectClusterPages } from '../../../packages/sdk-browser/src/geometry/selection/collect.ts'
+import { graphDraws } from '../../../packages/sdk-browser/src/geometry/selection/drawSource.ts'
+import { pagesBounds } from '../../../packages/sdk-browser/src/scene/drive/pagesBounds.ts'
 import {
   indexManifestBundles,
   indexManifestPages,
-} from '../../../packages/sdk-browser/src/scene/manifestPageIndex.ts';
-import { mesure, stress, rapport } from '../../core/index.ts';
-import type { PageRec } from '../../../packages/sdk-browser/src/page/selection/types.ts';
-import { referenceCollectClusterPages } from '../../oracles/browser/page-collection.ts';
+} from '../../../packages/sdk-browser/src/scene/manifestPageIndex.ts'
+import { measure } from '../../core/measure.ts'
+import { stress } from '../../core/measureStress.ts'
+import { rapport } from '../../core/report.ts'
+import type { PageRec } from '../../../packages/sdk-browser/src/geometry/selection/types.ts'
 import {
-  referenceExactPagesBounds,
   referenceIndexManifestBundles,
   referenceIndexManifestPages,
-} from '../../oracles/browser/bounds-and-index.ts';
-import { manifesteEtScene } from './support/scenesLoading.ts';
-import { DEFAULT_SCOPE, type ClusterManifest } from '../../../packages/sdk-core/src/index.ts';
+} from '../../oracles/browser/manifest-index.ts'
+import { manifesteEtScene } from './support/scenesLoading.ts'
+import { DEFAULT_SCOPE } from '../../../packages/sdk-core/src/contracts/base.ts'
+import type { ClusterManifest } from '../../../packages/sdk-core/src/contracts/geometry.ts'
 
-/** A box the reference returns, or the engine's six numbers. */
-type Boite = { readonly min: { toArray(): number[] }; readonly max: { toArray(): number[] } };
-const boiteVersTableau = (boite: Boite | ArrayLike<number>): number[] =>
-  'min' in boite
-    ? [...boite.min.toArray(), ...boite.max.toArray()]
-    : Array.from(boite as ArrayLike<number>);
+const boxToArray = (box: ArrayLike<number>): number[] => Array.from(box)
 
-type ChargementScene = ReturnType<typeof manifesteEtScene>;
+type ChargementScene = ReturnType<typeof manifesteEtScene>
 
-const grande = manifesteEtScene({ primitives: 200, pages: 12, triangles: 8 });
-const petite = manifesteEtScene({ primitives: 1, pages: 1, triangles: 1, seed: 77 });
-const orpheline = manifesteEtScene({ primitives: 3, pages: 2, triangles: 2, seed: 99 });
+const grande = manifesteEtScene({ primitives: 200, pages: 12, triangles: 8 })
+const petite = manifesteEtScene({ primitives: 1, pages: 1, triangles: 1, seed: 77 })
+const orpheline = manifesteEtScene({ primitives: 3, pages: 2, triangles: 2, seed: 99 })
 // Simulates a mesh without a prepared primitive: `.get(mesh)` reads `undefined` either way,
 // and nothing here reads `.has(mesh)` — deleting the key keeps the map's own value type.
-for (const mesh of orpheline.associations.keys()) orpheline.associations.delete(mesh);
-const videMetadata: ClusterManifest = {
-  schema: 0,
+for (const mesh of orpheline.associations.keys()) orpheline.associations.delete(mesh)
+const emptyMetadata: ClusterManifest = {
+  formatVersion: 0,
   status: 'ready',
   key: 'bench-empty',
   scope: DEFAULT_SCOPE,
   sourceTriangles: 0,
   selectedTriangles: 0,
-  selectedNodes: [],
+  selectedNodes: 0,
   totalNodes: 0,
   primitives: [],
-};
-const videScene: ChargementScene = {
-  source: new G.GraphGroup(),
+}
+const emptyScene: ChargementScene = {
+  source: new Group(),
   associations: new Map(),
-  metadata: videMetadata,
+  metadata: emptyMetadata,
   indices: new Map(),
-};
+}
 
 const recDe = (rec: PageRec) => ({
   id: rec.id,
@@ -75,102 +73,100 @@ const recDe = (rec: PageRec) => ({
   renderOrder: rec.renderOrder,
   requestIndex: rec.requestIndex,
   keyIndex: rec.keyIndex,
-  packedIndex: rec.packedIndex,
-});
+})
 
-const passeCollect =
-  (fn: typeof collectClusterPages | typeof referenceCollectClusterPages) =>
-  (input: ChargementScene) => {
-    let output;
-    try {
-      output = fn(input.source, input.metadata, input.indices, input.associations);
-    } catch (erreur) {
-      return { refus: erreur instanceof Error ? erreur.message : String(erreur) };
-    }
-    return {
-      refus: null,
-      requestCount: output.requestCount,
-      prepared: output.prepared,
-      blendCopies: output.blendCopies.length,
-      bootstrap: output.bootstrap.length,
-      pages: output.allPages.map(recDe),
-      boites: output.roots.flatMap((root) => [
-        ...boiteVersTableau(root.localBox ?? new Float64Array(6)),
-        ...boiteVersTableau(root.worldBox ?? new Float64Array(6)),
-      ]),
-      bornes: output.roots.map((root) => root.culling?.bounds ?? null),
-    };
-  };
+const passeCollect = (input: ChargementScene) => {
+  let output
+  try {
+    output = collectClusterPages(
+      input.source,
+      graphDraws(input.source, input.associations),
+      input.metadata,
+      input.indices,
+    )
+  } catch (error) {
+    return { refusal: error instanceof Error ? error.message : String(error) }
+  }
+  return {
+    refusal: null,
+    requestCount: output.requests.size,
+    prepared: output.prepared,
+    pages: output.allPages.map(recDe),
+    boxes: output.roots.flatMap((root) => [
+      ...boxToArray(root.localBox ?? new Float64Array(6)),
+      ...boxToArray(root.worldBox ?? new Float64Array(6)),
+    ]),
+    bornes: output.roots.map((root) => root.culling?.nodes ?? null),
+  }
+}
 
-const passeBounds =
-  (fn: typeof pagesBounds | typeof referenceExactPagesBounds) => (input: ChargementScene) => {
-    const manquants: string[] = [];
-    const boite = fn(input.source, input.associations, input.metadata, (mesh) =>
-      manquants.push(mesh.name),
-    );
-    return { boite: boiteVersTableau(boite), manquants };
-  };
+const passeBounds = (input: ChargementScene) => {
+  const manquants: string[] = []
+  const box = pagesBounds(input.source, input.associations, input.metadata, (mesh) =>
+    manquants.push(mesh.name),
+  )
+  return { box: boxToArray(box), manquants }
+}
 
 const passeIndex =
   (pages: typeof indexManifestPages, bundles: typeof indexManifestBundles) =>
-  (metadata: import('../../../packages/sdk-core/src/index.ts').ClusterManifest) => {
-    const index = pages(metadata);
+  (metadata: import('../../../packages/sdk-core/src/contracts/geometry.ts').ClusterManifest) => {
+    const index = pages(metadata)
     return {
       pages: index.pages.map((page) => page.url),
       identifiants: index.pages.map((page) => page.id),
       geometryPages: index.geometryPages.map((page) => page.url),
-      geometryUrls: index.geometryUrls,
       pageIdByUrl: index.pageIdByUrl,
       bundles: bundles(metadata).map((bundle) => bundle.url),
-    };
-  };
+    }
+  }
 
 const cas = [
   { name: '200 primitives, 2 600 pages', input: grande, size: 2600 },
   { name: 'one primitive, one page', input: petite, size: 1 },
   { name: 'mesh without a primitive', input: orpheline, size: 3 },
-  { name: 'empty scene', input: videScene, size: 0 },
-];
+  { name: 'empty scene', input: emptyScene, size: 0 },
+]
 
-const resCollect = await mesure({
+const resCollect = await measure({
   name: 'cluster page collection',
-  fichier: 'packages/sdk-browser/src/page/selection/collect.ts',
+  fichier: 'packages/sdk-browser/src/geometry/selection/collect.ts',
   cas,
-  calcul: passeCollect(collectClusterPages),
-  attendu: passeCollect(referenceCollectClusterPages),
+  calculation: passeCollect,
+  motif: 'time only — correctness in packages/sdk-browser/src/modules/deformation/bounds.test.ts',
   options: { tours: 40, budgetMs: 1500 },
-});
+})
 
-const resBounds = await mesure({
+const resBounds = await measure({
   name: 'exact page bounds',
-  fichier: 'packages/sdk-browser/src/world/scene/pagesBounds.ts',
+  fichier: 'packages/sdk-browser/src/scene/drive/pagesBounds.ts',
   cas,
-  calcul: passeBounds(pagesBounds),
-  attendu: passeBounds(referenceExactPagesBounds),
+  calculation: passeBounds,
+  motif: 'time only — correctness in packages/sdk-browser/src/scene/drive/scene.test.ts',
   options: { tours: 40, budgetMs: 1500 },
-});
+})
 
-const resIndex = await mesure({
+const resIndex = await measure({
   name: 'manifest indexing',
   fichier: 'packages/sdk-browser/src/scene/manifestPageIndex.ts',
   cas: [
     { name: '2 400 pages', input: grande.metadata, size: 2400 },
     { name: 'one page', input: petite.metadata, size: 1 },
   ],
-  calcul: passeIndex(indexManifestPages, indexManifestBundles),
-  attendu: passeIndex(referenceIndexManifestPages, referenceIndexManifestBundles),
+  calculation: passeIndex(indexManifestPages, indexManifestBundles),
+  expected: passeIndex(referenceIndexManifestPages, referenceIndexManifestBundles),
   options: { tours: 100, budgetMs: 1500 },
-});
+})
 
 await stress({
   name: 'pagesBounds extremes',
-  calcul: (scene: ChargementScene) =>
+  calculation: (scene: ChargementScene) =>
     pagesBounds(scene.source, scene.associations, scene.metadata, () => {}),
-  extremes: [{ name: 'empty', input: videScene }],
-});
+  extremes: [{ name: 'empty', input: emptyScene }],
+})
 
 rapport(
   'chargement-scene',
   [resCollect, resBounds, resIndex],
   'F16 and F17 recover the exact same pages, indices and boxes',
-);
+)

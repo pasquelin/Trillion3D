@@ -1,20 +1,20 @@
 //! Common harness of golden fixtures: compile a scene shipped with the package
 //! into a throwaway cache, then reread everything a golden compares — the output
-//! of `compile`, the slim manifest and the binary sidecar. Each golden family
+//! of `compile`, the slim manifest and the binary sidecars. Each golden family
 //! adds its own digest there, never its own harness: two ways to compile a
 //! fixture are two truths.
 use super::*;
-use std::{sync::atomic::AtomicU64, time::SystemTime, time::UNIX_EPOCH};
-
-/// Throwaway root rank: the macOS clock stops at the microsecond, two parallel goldens do not.
-static NEXT: AtomicU64 = AtomicU64::new(0);
 
 /// A compiled golden fixture. The throwaway cache is erased with the structure,
 /// including when the assertion that follows fails and takes the test with it.
 pub(super) struct GoldenRun {
     pub result: Value,
     pub slim: Value,
+    /// The sidecar of the mesh page, and the head's: the texture previews.
     pub binary: Vec<u8>,
+    pub previews: Vec<u8>,
+    /// The previews' pixel file, beside the head's sidecar: what its pixel column holds.
+    pub pixels: Vec<u8>,
     /// What compilation published along the way: a driver's step is proven in its report.
     pub reports: Vec<Value>,
     /// Throwaway cache: a driver's intermediate scene and products published by the compiler.
@@ -45,26 +45,46 @@ pub(super) fn compile_golden(dir: &Path, name: &str) -> GoldenRun {
 /// the router, like any compiler caller, and knows no more than it which format
 /// it is given.
 pub(super) fn compile_golden_source(source: &Path, name: &str) -> GoldenRun {
+    let (result, reports, options, root) = compiled(source, name);
+    let directory = options.key_directory(result["key"].as_str().expect("key"));
+    let paged = paged(&directory);
+    let [previews, binary] = <[Vec<u8>; 2]>::try_from(paged.sidecars).expect("head and one mesh");
+    let pixels = pixel_file(&directory, &paged.manifest);
+    GoldenRun {
+        result,
+        slim: paged.manifest,
+        binary,
+        previews,
+        pixels,
+        reports,
+        cache: options.cache.clone(),
+        root,
+    }
+}
+
+/// What compiling `source` with the golden options answers, for a scene that has no mesh page to
+/// reread — a groom alone. Its throwaway root is erased at once.
+pub(super) fn compile_golden_answer(source: &Path, name: &str) -> Value {
+    let (result, _, _, root) = compiled(source, name);
+    let _ = fs::remove_dir_all(&root);
+    result
+}
+
+/// The one compile of the goldens: the answer, the reports it published, its options and the
+/// throwaway root that carries them.
+fn compiled(source: &Path, name: &str) -> (Value, Vec<Value>, Options, PathBuf) {
     let (options, root) = golden_options(source, name);
     let reports = std::sync::Mutex::new(Vec::new());
     let result = compile(&options, |report| {
         reports.lock().expect("reports").push(report);
     })
     .unwrap_or_else(|e| panic!("{name}: compile: {e}"));
-    let key = result["key"].as_str().expect("key").to_string();
-    let directory = options.key_directory(&key);
-    let slim =
-        serde_json::from_slice(&fs::read(directory.join("clusters.json")).expect("clusters.json"))
-            .expect("clusters.json is valid JSON");
-    let binary = fs::read(directory.join(MANIFEST_BINARY_FILE)).expect("clusters.bin");
-    GoldenRun {
+    (
         result,
-        slim,
-        binary,
-        reports: reports.into_inner().expect("reports"),
-        cache: options.cache.clone(),
+        reports.into_inner().expect("reports"),
+        options,
         root,
-    }
+    )
 }
 
 /// Refusal code of a source the compiler does not accept, with the same options
@@ -82,26 +102,11 @@ pub(super) fn refused_golden_source(source: &Path, name: &str) -> String {
 /// Common options, and the throwaway root that carries them; the compute bench compiles
 /// its fixtures with them too.
 pub(crate) fn golden_options(source: &Path, name: &str) -> (Options, PathBuf) {
-    let root = std::env::temp_dir().join(format!(
-        "trillion3d-golden-{name}-{}-{}-{}",
-        std::process::id(),
-        NEXT.fetch_add(1, Ordering::Relaxed),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .expect("clock")
-            .as_nanos(),
-    ));
+    let root = scratch("golden", name);
     let options = Options {
-        source: source.to_path_buf(),
-        cache: root.join("cache"),
         resource_base: "/assets".into(),
-        scope: "full".into(),
         triangle_budget: 1_000_000,
-        threads: 1,
-        ram_budget_mb: 64,
-        simplification: "none".into(),
-        texture_formats: vec![crate::texture_preview::BlockFormat::Bc7],
-        cancelled: Arc::new(AtomicBool::new(false)),
+        ..options(source.to_path_buf(), root.join("cache"))
     };
     (options, root)
 }
@@ -168,9 +173,7 @@ pub(super) fn scene_digest(run: &GoldenRun, plugin: &str) -> (Value, Value, Valu
 
 /// Versioned expected of a fixture, without the two fields that are only prose.
 pub(super) fn golden_expected(dir: &Path) -> Value {
-    let mut expected: Value =
-        serde_json::from_slice(&fs::read(dir.join("expected.json")).expect("expected.json"))
-            .expect("expected.json is not valid JSON");
+    let mut expected: Value = read_json(&dir.join("expected.json"));
     if let Some(object) = expected.as_object_mut() {
         object.remove("case");
         object.remove("rule");
@@ -197,4 +200,14 @@ pub(super) fn write_expected(dir: &Path, mut expected: Value, case: &str, rule: 
     let text = serde_json::to_vec_pretty(&expected).expect("expected");
     fs::write(dir.join("expected.json"), &text).expect("expected.json");
     println!("fixture written to {}", dir.display());
+}
+
+/// The glTF material of this name, in a compiled scene.
+pub(crate) fn material<'a>(gltf: &'a Value, name: &str) -> &'a Value {
+    gltf["materials"]
+        .as_array()
+        .expect("materials")
+        .iter()
+        .find(|material| material["name"] == json!(name))
+        .unwrap_or_else(|| panic!("no material named {name}"))
 }

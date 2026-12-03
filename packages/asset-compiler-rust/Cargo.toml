@@ -22,7 +22,6 @@ oracle = []
 serde_json = "1"
 sha2 = "0.10"
 rayon = "1.10"
-memmap2 = "0.9"
 meshopt = "0.6"
 ufbx = "0.11.3"
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "tga", "tiff", "webp", "bmp", "gif"] }
@@ -39,32 +38,131 @@ yaml-rust2 = { version = "0.13", default-features = false }
 # notices retained alongside dependency). Pure Rust, without `std` or editor SDK: the entire
 # reconstruction defined by the specification, nothing more.
 texture2ddecoder = "0.1.2"
+# BC7 block encoding of every baked level, BC6H of a half-float level a texture's `hdrCompressed`
+# setting asks for (MIT, hasenbanck/block_compression): a pure Rust port of
+# Intel's ISPC texture compressor, all eight BC7 modes searched — partitions, separate alpha —, CPU
+# only (`wgpu` left out), deterministic. Pinned version: it decides the cooked bytes. Built from the
+# copy in `vendor/block_compression` (`[patch.crates-io]` below), patched where it fails.
+block_compression = { version = "=0.10.0", default-features = false, features = ["bc7", "bc6h"] }
 # OpenEXR reading (BSD-3-Clause, `johannesvollmer/exrs`, pure Rust without `unsafe`, notices
 # retained alongside dependency), for the `exr` driver. Pinned version: names the driver and
 # participates in cache identity. No editor code or SDK, no C library.
 exr = "1.74.2"
+# IEEE half-float conversion (MIT OR Apache-2.0, VoidStarKat/half-rs) for the half-float atlas of
+# the textures (`texture/hdr.rs`): round to nearest even, the conversion the GPU's own
+# `rgba16float` texels are defined by. Already built by `exr`, whose version it shares.
+half = { version = "2.7.1", default-features = false }
 # Basis Universal payload transcoding for the `ktx2` driver — ETC1S under BasisLZ and UASTC LDR 4 × 4 —
 # to RGBA8 (Apache-2.0, marcogomez/basisu, notices retained alongside dependency). Pure Rust, without
-# `cc` or C++ source: a port of Binomial's reference transcoder, verified bit for bit against it.
-# Decoding only, no encoder, no editor code.
+# `cc` or C++ source, its output verified bit for bit against the format's decoder.
+# Decoding only, no encoder, no editor code. Its Zstandard is `ruzstd` 0.9.1 too, through
+# `vendor/ruzstd-0.7` (`[patch.crates-io]` below).
 basisu = { version = "0.1.0", default-features = false, features = ["std", "zstd"] }
-# Zstandard decompression for `ktx2` driver levels (MIT, KillingSpark/zstd-rs). Pure Rust,
-# decompression only; `hash` retains checksum verification when carried by a frame, and the
-# level's expected length, declared by the container index, bounds read and allocation.
-ruzstd = { version = "0.7.3", default-features = false, features = ["std", "hash"] }
+# Zstandard decompression for `ktx2` driver levels and `.blend` files (MIT, KillingSpark/zstd-rs).
+# Pure Rust, decompression only; `hash` retains checksum verification when carried by a frame, and
+# the expected length bounds read and allocation. 0.9.1 at least: before it, one compressed block
+# could decode to gigabytes whatever the read asked (RUSTSEC-2026-0344).
+ruzstd = { version = "0.9.1", default-features = false, features = ["std", "hash"] }
 # USD reading for the `usd` and `usdz` drivers: `.usda` (text) and `.usdc` (binary "crate") layers,
 # and layer composition (MIT, mxpv/openusd, notices retained alongside dependency). Pure Rust,
 # without C++ dependency: no editor code or SDK, no Pixar library. Read-only here.
-# Pinned version: names the driver and participates in cache identity.
-openusd = "0.7.0"
+# Pinned version: names the driver and participates in cache identity. 0.8.0 at least: before it, a
+# damaged `.usdc` could stop the process — an unimplemented old version, a count read from the file
+# allocated as-is (openusd 9484705).
+openusd = "0.8.0"
 # The page format, shared with the WebAssembly module: its header, its bit fields and its
-# dequantization are written there once; the compiler encodes with them, measures its error with
-# them, and proves that what it encodes decodes identically.
+# dequantization are written there once; the compiler encodes with them, bounds each cluster's box
+# on what they decode to, and proves that what it encodes decodes identically.
 trillion3d-page-codec = { path = "../page-codec-wasm" }
+# The cluster hierarchy and its simplifier, which the browser's kernels build with too.
+trillion3d-geometry = { path = "../geometry-rust" }
+# The maths primitives — vectors, boxes, the 4×4 product, fdlibm's arc cosine —, written once for
+# the codec and the compiler.
+trillion3d-math = { path = "../math/rust" }
+# Draco glTF mesh decoding only (Apache-2.0, Filyus/draco-rust). Pinned for cache
+# identity and decoded geometry reproducibility; no encoder or point-cloud codec.
+draco-core = { version = "=2.1.0", default-features = false, features = ["decoder", "edgebreaker_valence_decode"] }
+# The HLOD option's regular expressions (`hlod/options.rs`, MIT OR Apache-2.0,
+# rust-lang/regex): the small engine without Unicode tables, matching node, mesh and material names.
+# Pinned: the version the lock already carries.
+regex-lite = "=0.1.9"
+# A vertex's few edges held in place (MIT OR Apache-2.0, servo/rust-smallvec), the HLOD
+# simplifier's topology (`hlod/flatten/approximate/simplify.rs`). Pinned: the version the lock
+# already carries.
+smallvec = "=1.16.1"
+# The GPU bake's words viewed as bytes and back, no copy (Zlib OR Apache-2.0 OR MIT,
+# Lokathor/bytemuck). Pinned: the version the lock already carries.
+bytemuck = "=1.25.2"
+
+# What only a native build links (`src/hlod/flatten/gpu/backend.rs`): in WebAssembly the source is
+# read whole, the memory is the module's own, the allocator the system's, and the GPU the page's
+# WebGPU device, reached through the host.
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+# Source files mapped read-only (`compiler/source/mapped.rs`).
+memmap2 = "0.9"
+# Process peak resident memory (`getrusage`), published beside each progress event.
+libc = "0.2"
+# The binary's allocator (MIT, microsoft/mimalloc through purpleprotocol/mimalloc_rust): per-thread
+# heaps, so the Rayon workers allocating pages and clusters at once do not queue on the system
+# allocator's locks. It places memory, never computes: the cooked bytes are the same.
+mimalloc = { version = "0.1", default-features = false }
+# The HLOD atlases baked and shells built on the GPU (MIT OR Apache-2.0, gfx-rs/wgpu): one
+# headless device per process, opened the first time a layer needs it (`hlod/flatten/bake/gpu.rs`),
+# compute passes over the shell's texels and the solid's sample points. Every native WebGPU-class backend — Metal, Vulkan, Direct3D 12 —, no GL, no
+# browser, no window. Pinned: a baked texel's bytes follow the GPU and this version.
+wgpu = { version = "=30.0.1", default-features = false, features = ["std", "wgsl", "metal", "vulkan", "dx12"] }
+# Blocks on the device's few futures — adapter, device — from the compiler's threads (MIT OR
+# Apache-2.0, zesterer/pollster). Pinned.
+pollster = "=1.0.1"
+
+# On ARM, SHA-256 runs in software unless `asm` turns on the processor's SHA instructions (six times
+# faster, same digests); on x86 the crate already finds them at run time.
+[target.'cfg(target_arch = "aarch64")'.dependencies]
+sha2 = { version = "0.10", features = ["asm"] }
+
+# The reader of the reference values the compiler's mirrored packings are tested against.
+[dev-dependencies]
+trillion3d-math = { path = "../math/rust", features = ["golden"] }
+
+# `block_compression` 0.10.0 as published (git 454e069802a600b8e225fb2c9dca3049630b8523), its MIT
+# licence kept, with the changes `THIRD_PARTY_NOTICES.md` lists: `encode/common.rs:compute_axis` and
+# `compute_axis3` start their power iteration from the covariance row of the largest diagonal instead
+# of grey, which a block varying orthogonally to grey nulls — a red-to-green ramp came out flat in
+# mode 6 —; BC2's alpha rounds to the nearest; and BC7's search is rewritten for speed, every byte
+# it writes the same (`encode/bc7_search.rs`; `texture/blocks/tests/bc7_bytes.rs` holds it).
+#
+# `ruzstd` 0.7, which `basisu` 0.1.0 asks for, is `vendor/ruzstd-0.7`: the two names `basisu` reads,
+# served by `ruzstd` 0.9.1, so no Zstandard frame of a source is decoded by the unbounded one.
+[patch.crates-io]
+block_compression = { path = "vendor/block_compression" }
+ruzstd = { path = "vendor/ruzstd-0.7" }
 
 [build-dependencies]
 sha2 = "0.10"
 
+# The dev profile, which `cargo test` inherits, keeps file and line tables only and no incremental
+# cache, so the build folder stays small: the incremental cache leaves the test run's time unchanged
+# and only grows the folder. Every script builds with `--release`.
+[profile.dev]
+debug = "line-tables-only"
+incremental = false
+# The BC7 encoder searches every mode of every block: unoptimised, a test's atlas takes minutes.
+# Its arithmetic is the same at any level, so the bytes the tests compare do not change.
+[profile.dev.package.block_compression]
+opt-level = 3
+
 [profile.release]
 lto = "thin"
 codegen-units = 1
+
+# The distributed build, tuned for speed: the release build, then the whole program
+# optimised as one unit (fat LTO), a panic ends the process at once — a scoped worker's panic
+# already ended it, now without the unwinding tables —, and the symbols stripped. None of them
+# changes an arithmetic operation: the cooked bytes stay the same. Its own profile, so that the
+# checkout's builds and the tests keep the quicker release one. Profile-guided optimisation is
+# added by `scripts/native/compiler-dist.ts`, which trains this build on the reference scenes.
+[profile.dist]
+inherits = "release"
+lto = "fat"
+panic = "abort"
+strip = "symbols"

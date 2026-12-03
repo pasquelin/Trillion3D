@@ -1,9 +1,9 @@
-//! Golden of the Radiance HDR driver: files of `tests/fixtures/formats/hdr/`, written here from the public
-//! specification, must yield exactly the float values written in the open below. Raw line, old
+//! Golden of the Radiance HDR driver: files of `tests/fixtures/formats/hdr/`, written here from the format's
+//! structure, must yield exactly the float values written in the open below. Raw line, old
 //! compression and new compression are three ways of writing the same line — the golden proves
 //! it by comparing their pixels to the same reference.
 use super::super::image as registry;
-use super::{fixture, rgba_f32};
+use super::{f32_pixels, fixture};
 use std::path::PathBuf;
 
 const MAX_ALLOC: u64 = 4 * 1024 * 1024;
@@ -26,24 +26,18 @@ const REFERENCE_8X1: [[f32; 4]; 8] = [PALE, PALE, PALE, PALE, BLANC, VERT_VIF, G
 
 /// Pixels of a fixture, in read order of the decoded image.
 fn pixels(name: &str, size: (u32, u32)) -> Vec<[f32; 4]> {
-    let bytes = fixture("hdr", name);
-    let decoder = registry::by_head(&bytes).expect("a driver claims these bytes");
-    assert_eq!(decoder.name(), "hdr", "{name}");
-    let (width, height, data) =
-        rgba_f32(registry::decode(&bytes, MAX_ALLOC).unwrap_or_else(|e| panic!("{name}: {e}")));
-    assert_eq!((width, height), size, "{name}");
-    data.as_chunks::<4>().0.to_vec()
+    f32_pixels("hdr", name, MAX_ALLOC, size)
 }
 
 // Driver golden: the three writings of a line and the two format signatures yield, value by
 // value, the same image. Lossless means: not one mantissa bit of difference.
 #[test]
 fn the_three_writings_of_a_line_yield_the_reference_values() {
-    for name in ["plat.hdr", "rle-ancienne.hdr", "signature-rgbe.hdr"] {
+    for name in ["flat.hdr", "rle-old.hdr", "signature-rgbe.hdr"] {
         assert_eq!(pixels(name, (4, 2)), REFERENCE_4X2.to_vec(), "{name}");
     }
     assert_eq!(
-        pixels("rle-nouvelle.hdr", (8, 1)),
+        pixels("rle-new.hdr", (8, 1)),
         REFERENCE_8X1.to_vec(),
         "component compression yields the same image as the others"
     );
@@ -61,8 +55,8 @@ fn what_leaves_the_subset_comes_out_as_a_report_reason_never_as_a_panic() {
     }
     for (name, reason) in [
         ("xyze.hdr", "hdr-format-unsupported"),
-        ("bas-en-haut.hdr", "hdr-orientation-unsupported"),
-        ("tronque.hdr", "hdr-data-truncated"),
+        ("bottom-up.hdr", "hdr-orientation-unsupported"),
+        ("truncated.hdr", "hdr-data-truncated"),
     ] {
         let bytes = fixture("hdr", name);
         assert_eq!(
@@ -85,7 +79,7 @@ fn what_leaves_the_subset_comes_out_as_a_report_reason_never_as_a_panic() {
 // variant. An image that does not fit is a named refusal, never an allocation attempted.
 #[test]
 fn the_allocation_ceiling_counts_sixteen_bytes_per_pixel() {
-    let bytes = fixture("hdr", "plat.hdr");
+    let bytes = fixture("hdr", "flat.hdr");
     assert_eq!(
         registry::decode(&bytes, 127).err(),
         Some("hdr-image-too-large"),

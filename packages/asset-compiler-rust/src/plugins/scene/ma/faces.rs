@@ -38,7 +38,7 @@ pub(super) fn polygons(operands: &[Token]) -> (Vec<Face>, Vec<&'static str>) {
                         face.uv_set = set;
                         face.uvs = uvs;
                     }
-                    _ => counted.push(report::UV_DROPPED),
+                    _ => counted.push(crate::plugins::scene::codes::UV_DROPPED),
                 }
             }
             "h" => {
@@ -58,7 +58,7 @@ pub(super) fn polygons(operands: &[Token]) -> (Vec<Face>, Vec<&'static str>) {
 }
 
 /// Indices of a record: a count, then that many integers. A missing or absurd count consumes
-/// nothing, which stops reading the record instead of letting it drift.
+/// nothing, which stops reading the record instead of letting it wander off.
 fn indices<'a>(words: &mut std::iter::Peekable<impl Iterator<Item = &'a str>>) -> Vec<i64> {
     let Some(count) = words.peek().and_then(|word| word.parse::<usize>().ok()) else {
         return Vec::new();

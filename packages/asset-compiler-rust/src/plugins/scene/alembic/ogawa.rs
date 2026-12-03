@@ -1,5 +1,4 @@
-//! The Ogawa container, read here from Alembic's public specification and its reference sources
-//! (BSD-3-Clause, `lib/Alembic/Ogawa`): no third-party library, no vendor SDK.
+//! The Ogawa container, read here with no third-party library.
 //!
 //! An Ogawa file is a tree of two kinds of blocks, designated by a sixty-four-bit integer whose
 //! high bit names the kind: a **group** — a child count, then that many pointers — and a **data**
@@ -9,9 +8,9 @@
 //! Everything read here is bounded twice: by the file size, and by a named ceiling. A corrupted
 //! pointer therefore neither panics nor allocates a gigabyte — it yields a named refusal.
 use super::{FILE_INVALID, HDF5_UNSUPPORTED, NOT_FROZEN, SIZE_UNSUPPORTED, VERSION_UNSUPPORTED};
+use crate::Mapping;
 use crate::{CompilerError, Result};
-use memmap2::Mmap;
-use std::{fs::File, path::Path};
+use std::path::Path;
 
 /// The five bytes that open every Ogawa file.
 pub(super) const MAGIC: &[u8] = b"Ogawa";
@@ -33,7 +32,7 @@ const MAX_DATA_BYTES: u64 = 1 << 30;
 
 /// An Ogawa file opened read-only, mapped in memory.
 pub(super) struct Ogawa {
-    map: Mmap,
+    map: Mapping,
     /// The Alembic format version the header declares.
     pub(super) version: u16,
     /// The root group: the six blocks every Alembic archive holds.
@@ -50,19 +49,16 @@ pub(super) fn is_data(child: u64) -> bool {
     child & DATA_BIT != 0
 }
 
+/// The 64-bit field at the file offset `at`.
 fn read_u64(bytes: &[u8], at: u64) -> Option<u64> {
-    let at = usize::try_from(at).ok()?;
-    let slice = bytes.get(at..at.checked_add(8)?)?;
-    Some(u64::from_le_bytes(slice.try_into().ok()?))
+    crate::support::le::u64_at(bytes, usize::try_from(at).ok()?)
 }
 
 impl Ogawa {
     /// Opens the file and reads its header. The source is never modified.
     pub(super) fn open(path: &Path) -> Result<Ogawa> {
-        let file = File::open(path)?;
-        // SAFETY: read-only mapping of a file the compiler never writes, as for any other source;
-        // the reads that follow are bounded by `map.len()`.
-        let map = unsafe { memmap2::MmapOptions::new().map(&file)? };
+        // The reads that follow are bounded by `map.len()`.
+        let map = crate::map_source(path)?;
         let name = path.display();
         if map.starts_with(HDF5_MAGIC) {
             return Err(CompilerError::new(
@@ -76,7 +72,8 @@ impl Ogawa {
         // The three bytes after `Ogawa`: the freeze flag, then the version on sixteen bits
         // big-endian — the format writes `00 01` for version one, which reading backwards would
         // yield two hundred and fifty-six.
-        let Some(&[frozen, high, low]) = map.get(5..8) else {
+        let (Some(&frozen), Some(version)) = (map.get(5), crate::support::le::be16_at(&map, 6))
+        else {
             return Err(invalid(format!("{name}: header is truncated")));
         };
         if frozen != FROZEN {
@@ -85,7 +82,6 @@ impl Ogawa {
                 format!("{name}: this Alembic archive was never frozen; the writer left it open, and what it holds is a work in progress"),
             ));
         }
-        let version = u16::from_be_bytes([high, low]);
         if version != VERSION {
             return Err(CompilerError::new(
                 VERSION_UNSUPPORTED,
@@ -168,5 +164,10 @@ impl Ogawa {
     /// The file size, published in the provenance report.
     pub(super) fn bytes(&self) -> usize {
         self.map.len()
+    }
+
+    /// The file's fingerprint, hashed from the map already open: the file is not read again.
+    pub(super) fn sha256(&self) -> String {
+        crate::hash(&self.map)
     }
 }

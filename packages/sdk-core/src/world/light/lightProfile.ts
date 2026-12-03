@@ -1,0 +1,28 @@
+import { weakValues } from '../../runtime/weakValues.ts'
+
+/**
+ * A LIGHT PROFILE: the shape of the light a lamp gives, as an IES photometric file
+ * measures it, which any point or spot light wears (`light.iesProfile = profile`), read toward the light's target and round its
+ * node's own up. Made by `loader.lightProfile` from a file or its bytes, by the rules the compiler reads a scene's profiles with; a
+ * world holds its texture while a light it shows wears it, and lets it go once none does.
+ */
+export interface LightProfile {
+  /** Always `true`: tells a profile apart from a profile's id. */
+  readonly isLightProfile: true
+  /** The id the lights' records name it by: its own, never the file of a compiled profile. */
+  readonly id: string
+  /** Its brightness in candelas: the greatest candela of its file, 1000 for a file with none above 0. A light that wears it with
+   *  `useIesBrightness` gives that, times its `iesBrightnessScale`, in place of its `intensity`. */
+  readonly brightness: number
+  /** Its texture: 256 × 256 half-floats, a row for each horizontal angle and a column for each vertical one, the share of the
+   *  greatest candela each direction gives. */
+  readonly texels: Uint16Array<ArrayBuffer>
+}
+
+const read = weakValues<string, LightProfile>()
+
+/** Lists `profile` among the profiles read. */
+export const holdReadProfile = (profile: LightProfile) => read.set(profile.id, profile)
+
+/** The profile read whose id is `id`, while anything holds it; none for the id of a cache's profile. */
+export const readProfile = (id: string) => read.get(id)

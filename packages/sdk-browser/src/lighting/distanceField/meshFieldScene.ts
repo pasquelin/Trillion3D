@@ -1,0 +1,224 @@
+import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
+import type { WorldFieldSettings } from '../../../../sdk-core/src/contracts/worldFieldOptions.ts'
+import { createAtlasGpu, type AtlasGpu } from './atlasGpu.ts'
+import type { LandingGate } from '../deferred/compileLedger.ts'
+import { stepAtlas } from './atlasRequests.ts'
+import { createAtlasState } from './atlasState.ts'
+import { createHlodObjects, type HlodDraws } from './hlodObjects.ts'
+import { createObjectBuffers } from './objectBuffers.ts'
+import {
+  createObjectTracker,
+  type EndedFields,
+  type ModifiedBoxes,
+  type RuntimeField,
+  type TrackedRoot,
+} from './objectTracker.ts'
+import { sceneBindEntries } from './sceneBindings.ts'
+import { createBudget, createSceneGroup } from './sceneParts.ts'
+import { createStreaming } from './streaming.ts'
+import type { Vec3 } from './regionBounds.ts'
+
+/**
+ * THE MESHES' DISTANCE FIELDS IN THE SCENE: the placements that have one (`createObjectTracker`) — a
+ * compiled mesh's, or, in the world DAG, an HLOD cell's actors' (`hlodObjects.ts`) — with
+ * their records on the GPU (`ObjectBuffers`), the brick atlas the meshes' mips are streamed into
+ * (`AtlasState`, `AtlasGpu`) and the asks the GPU makes of it (`Streaming`). A frame brings them level with the cut's
+ * roots — placements added, moved or gone, then the mips the GPU asked for a few frames ago —,
+ * encodes the GPU's asks for the frames to come, and hands the passes that read distances one
+ * bind group over all of it. The atlas's first two sides and its blocks are read when it is first
+ * made.
+ */
+
+/** What a frame brings level. */
+export interface MeshFieldFrame {
+  readonly roots: readonly TrackedRoot[]
+  /** The cut's world cells, which say whether an HLOD cell's actors draw; none for a cut without a
+   *  world DAG. */
+  readonly world?: HlodDraws
+  /** Whether the placement of root `rank` is often moving. */
+  readonly moving: (rank: number) => boolean
+  /** A number that changes when the scene changed shape. */
+  readonly epoch: number
+  /** The compactions of the roots' ranks so far (the layout's `ranksEpoch`): it moves when a rank
+   *  names another root, and the stand-ins are joined to the roots again (`HlodObjects.join`) and
+   *  the placements read again as a whole (`objectTracker.ts` `sync`): a compaction keeps the list,
+   *  and roots added after it its count. */
+  readonly ranksEpoch?: number
+  /** A number that changes whenever a root may read otherwise (`rootsRevision`); none polls each frame. */
+  readonly revision?: number
+  /** The rank each move of that number named (`writtenRank`); none polls every placement when it moves. */
+  readonly writtenRank?: (write: number) => number
+  /** The camera, centimetres. */
+  readonly origin: Vec3
+  /** The session's frame gate: the fields' programs, swapped in, tell it as they land (`ComputeStages.swapped`). */
+  readonly gate: LandingGate
+  /** The view distance's scale the placements' draw distances are taken at (`viewDistanceFactor`),
+   *  as the cut takes them; 1 where none. */
+  readonly drawScale?: number
+  /** Whether an instance's draw distances cull it (`cutDrawDistanceCulling`), as the cut reads the
+   *  switch; on where none. */
+  readonly instanceDrawDistances?: boolean
+}
+
+/** What a frame leaves for the global field. */
+export interface MeshFieldState {
+  readonly group: GPUBindGroup
+  readonly objects: number
+  readonly modified: ModifiedBoxes
+  /** Whether a buffer or the atlas was made anew: the bind group is not the one before. */
+  readonly remade: boolean
+}
+
+/** What a scene is made of: the placements and their atlas, the records and the GPU's asks. */
+type SceneParts = {
+  atlas: ReturnType<typeof createAtlasState>
+  tracker: ReturnType<typeof createObjectTracker>
+  hlod: ReturnType<typeof createHlodObjects>
+  objects: ReturnType<typeof createObjectBuffers>
+  streaming: ReturnType<typeof createStreaming>
+  budget: ReturnType<typeof createBudget>
+  group: ReturnType<typeof createSceneGroup>
+  /** How many frames changed what the passes read of the fields: a placement added, moved or gone, a mip's records or bricks written. */
+  revision: number
+  /** The placements the last frame had. */
+  placed: number
+  /** The atlas on the GPU, made at the first frame. */
+  gpu?: AtlasGpu
+  /** The roots the last frame placed: the cut's, then the stand-ins of the HLOD cells' actors. */
+  roots?: readonly TrackedRoot[]
+}
+
+/** Brings the scene `scene` of `device` level with `frame` and encodes the GPU's asks on `encoder`. */
+function updateScene(
+  device: GPUDevice,
+  scene: SceneParts,
+  encoder: GPUCommandEncoder,
+  frame: MeshFieldFrame,
+  settings: WorldFieldSettings,
+): MeshFieldState {
+  const { atlas, tracker, objects, streaming } = scene
+  const maxRadius = settings.meshFieldMaxObjectRadius
+  // The cut's roots, and after them the stand-ins of the world DAG's HLOD cells.
+  const roots = (scene.roots = scene.hlod.join(frame.roots, frame.world, frame.ranksEpoch))
+  tracker.sync(
+    roots,
+    scene.hlod.movingOf(frame.roots, roots, frame.moving),
+    frame.epoch,
+    maxRadius,
+    frame.revision,
+    frame.writtenRank,
+    frame.ranksEpoch,
+  )
+  const budget = scene.budget(settings)
+  const gpu = (scene.gpu ??= createAtlasGpu(device, budget.sizeXY))
+  const step = stepAtlas(atlas, budget, streaming.takeAnswer())
+  // A placement composited from fewer mips than its mesh now holds has another shape: its region is composited again.
+  if (step.refined.size && settings.worldFieldRecacheOnStreaming) tracker.noteRefined(step.refined)
+  const count = tracker.objects.length
+  gpu.apply(atlas, step, budget, count)
+  objects.ensure(count)
+  tracker.drawScale(frame.drawScale ?? 1, frame.instanceDrawDistances ?? true)
+  const indices = tracker.takeUpload()
+  const written = objects.write(indices, tracker.sourceOf, settings.meshFieldSurfaceBiasExpand)
+  tracker.requeue(indices, written)
+  // Only the placements actually written count: those requeued for a later frame (the buffers are full) change nothing the passes read yet.
+  if (written || step.records.length || step.added.length || count !== scene.placed)
+    scene.revision++
+  scene.placed = count
+  const remade = scene.group.over(gpu)
+  const { current: group } = scene.group
+  const assets = atlas.assets.length
+  streaming.encode(encoder, group, {
+    origin: frame.origin,
+    settings,
+    assets,
+    objects: count,
+    gate: frame.gate,
+  })
+  return {
+    group,
+    objects: count,
+    modified: tracker.takeModified(),
+    remade,
+  }
+}
+
+/** The parts of the scene `createMeshFieldScene` makes, none of them read yet. */
+function createSceneParts(
+  device: GPUDevice,
+  fields: readonly MeshField[],
+  sceneLayout: GPUBindGroupLayout,
+  runtime: RuntimeField | undefined,
+  ended: EndedFields | undefined,
+): SceneParts {
+  const atlas = createAtlasState()
+  // A mesh's tiles, in the file's order: a root places each of them.
+  const meshes = new Map<number, MeshField[]>()
+  for (const field of fields)
+    if (!field.hlodCell) meshes.set(field.mesh, [...(meshes.get(field.mesh) ?? []), field])
+  const objects = createObjectBuffers(device)
+  return {
+    atlas,
+    tracker: createObjectTracker(meshes, atlas, runtime, ended),
+    hlod: createHlodObjects(fields),
+    objects,
+    streaming: createStreaming(device, sceneLayout),
+    budget: createBudget(),
+    group: createSceneGroup(device, sceneLayout, objects),
+    revision: 0,
+    placed: 0,
+  }
+}
+
+/** The scene of the meshes' fields (a long mesh's several, its tiles), for the meshes of `fields` and those cut at run time that `runtime` gives one, each placed as its build ends (`ended`), read by passes laid out by `sceneLayout`. */
+export function createMeshFieldScene(
+  device: GPUDevice,
+  fields: readonly MeshField[],
+  sceneLayout: GPUBindGroupLayout,
+  runtime?: RuntimeField,
+  ended?: EndedFields,
+) {
+  const scene = createSceneParts(device, fields, sceneLayout, runtime, ended)
+  const { atlas, objects, tracker, streaming } = scene
+  return {
+    atlas,
+    streaming,
+    get count() {
+      return tracker.objects.length
+    },
+    /** The roots the last frame placed — the cut's, and after them the stand-ins of the HLOD cells' actors
+     *  the cut draws —, none before the first: what the surface atlas's placements follow too. */
+    get roots() {
+      return scene.roots
+    },
+    /** The placements in the order of the GPU's records: each with the cut's root it places and its record's rank. */
+    get placements() {
+      return tracker.objects
+    },
+    /** How many times the resources the bindings name were made anew; 0 before the first image of the field. */
+    get generation() {
+      return scene.group.generation
+    },
+    /** How many frames changed the placements or the bricks the passes read (moves, appearances, streaming); 0 before the first. */
+    get revision() {
+      return scene.revision
+    },
+    /** The bind group entries of the scene's seven bindings from `first`, over the resources now:
+     *  a pass with bindings of its own binds them beside its own, and makes its group again when `generation` moves. */
+    bindEntries: (first: number) => sceneBindEntries(first, scene.gpu!, objects),
+    /** Starts the builds of the fields of `roots` cut at run time and places nothing
+     *  (`objectTracker.ts` `ask`): an image whose global field cannot place them yet. */
+    ask: (roots: readonly TrackedRoot[], epoch: number) => tracker.ask(roots, epoch),
+    /** Brings the scene level with `frame` and encodes the GPU's asks on `encoder`. */
+    update: (encoder: GPUCommandEncoder, frame: MeshFieldFrame, settings: WorldFieldSettings) =>
+      updateScene(device, scene, encoder, frame, settings),
+    submitted: () => streaming.submitted(),
+    dispose() {
+      streaming.dispose()
+      objects.dispose()
+      scene.gpu?.dispose()
+    },
+  }
+}
+
+export type MeshFieldScene = ReturnType<typeof createMeshFieldScene>

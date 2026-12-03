@@ -19,11 +19,12 @@ mod jpeg;
 mod ktx2;
 mod png;
 mod psd;
+mod straight;
 mod tga;
 mod tiff;
 mod webp;
 
-pub use decoded::{ImageDecoded, Transfer};
+pub use decoded::{DecodedImage, ImageDecoded, Transfer};
 
 /// Version of the image driver contract. Changing it requires rereading every driver, and
 /// invalidates caches: since `image-plugin-3`, a driver returns an `ImageDecoded` — the pixels, the
@@ -47,25 +48,6 @@ pub static DECODERS: &[&dyn ImageDecoder] = &[
     &gif::GIF,
 ];
 
-/// What a driver returns as pixels. Two outputs, and no bridge from one to the other: reducing a
-/// float to eight bits would require a tone-mapping curve, hence a loss the source did not have,
-/// which the import policy forbids. A consumer that can only handle one variant refuses the other
-/// with a named report reason. Both carry **straight alpha**: a format with associated alpha is
-/// un-premultiplied by its driver, never returned as-is.
-pub enum DecodedImage {
-    /// RGBA 8 bits per channel, straight alpha, at least one pixel. `ImageDecoded::transfer` says
-    /// which transfer function these bytes are written in: the contract no longer assumes sRGB.
-    Rgba8(image::RgbaImage),
-    /// RGBA 32-bit floats per channel, **linear** and straight alpha, at least one pixel: what
-    /// high-dynamic-range formats return. `data` holds `width * height * 4` values, one pixel after
-    /// another, top row first.
-    RgbaF32 {
-        width: u32,
-        height: u32,
-        data: Vec<f32>,
-    },
-}
-
 /// A texture 2³² texels on a side has only thirty-three levels: beyond that, the field is lying.
 /// `dds` and `ktx2` read this count from their respective headers and apply the same bound.
 const MAX_LEVELS: u32 = 33;
@@ -77,15 +59,46 @@ const FLOAT_PIXEL_BYTES: u64 = 16;
 const RGBA8_PIXEL_BYTES: u64 = 4;
 
 /// The thirty-two-bit little-endian word at this offset, as the headers of the block containers
-/// (`dds`, `ktx2`) store every field: one reader for both, not one copy each.
+/// (`dds`, `ktx2`) store every field: their header's length is checked before they read it.
 pub(super) fn word(bytes: &[u8], at: usize) -> u32 {
-    u32::from_le_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]])
+    crate::support::le::u32_at(bytes, at)
+        .expect("a header field inside the length that was checked")
+}
+
+/// The head of a block container: `bytes` hold the `header_end` bytes of its header and start with its
+/// `magic`, else the refusal in `refusals` — `(truncated, invalid)` — that names which.
+pub(super) fn check_head(
+    bytes: &[u8],
+    (magic, header_end): (&[u8], usize),
+    (truncated, invalid): (&'static str, &'static str),
+) -> std::result::Result<(), &'static str> {
+    if bytes.len() < header_end {
+        return Err(truncated);
+    }
+    if !bytes.starts_with(magic) {
+        return Err(invalid);
+    }
+    Ok(())
+}
+
+/// Bytes the floating-point mip chain of an image of `pixels` texels holds beyond its decoded
+/// pixels (`texture/hdr.rs`), for the drivers of the wide formats.
+fn wide_chain_bytes(pixels: usize) -> usize {
+    pixels.saturating_mul(crate::texture::hdr::CHAIN_BYTES_PER_PIXEL)
+}
+
+/// Bytes of a `width` × `height` surface of uncompressed pixels, `per_pixel` bytes each.
+/// `saturating_mul` keeps a lying dimension honest, where an overflowing multiply would let it
+/// through: absurd dimensions give an absurd need, hence a refusal.
+fn pixel_surface_bytes(width: u32, height: u32, per_pixel: u64) -> u64 {
+    u64::from(width)
+        .saturating_mul(u64::from(height))
+        .saturating_mul(per_pixel)
 }
 
 /// The allocation ceiling of a surface, checked before decoding anything, at `pixel_bytes` bytes
-/// per pixel. `saturating_mul` keeps the comparison honest when a dimension is lying, where an
-/// overflowing multiply would let it through. Emptiness is not judged here: `dds` and `ktx2` refuse
-/// it when reading their header, the float drivers in `float_budget`.
+/// per pixel. Emptiness is not judged here: `dds` and `ktx2` refuse it when reading their header,
+/// the pixel drivers in `budget`.
 fn surface_budget(
     width: u32,
     height: u32,
@@ -93,29 +106,27 @@ fn surface_budget(
     max_alloc: u64,
     too_large: &'static str,
 ) -> std::result::Result<(), &'static str> {
-    if u64::from(width)
-        .saturating_mul(u64::from(height))
-        .saturating_mul(pixel_bytes)
-        > max_alloc
-    {
+    if pixel_surface_bytes(width, height, pixel_bytes) > max_alloc {
         return Err(too_large);
     }
     Ok(())
 }
 
-/// What a float driver checks before allocating anything: an image of at least one pixel whose
-/// surface fits under the received ceiling, counted at sixteen bytes per pixel. An overrun is a
-/// report reason — the calling driver's — never an attempted allocation then a panic.
-fn float_budget(
+/// What a pixel driver checks before allocating anything: an image of at least one pixel whose
+/// surface fits under the received ceiling, counted at `pixel_bytes` bytes per pixel (sixteen for
+/// the float drivers). An overrun is a report reason — the calling driver's — never an attempted
+/// allocation then a panic.
+fn budget(
     width: u32,
     height: u32,
+    pixel_bytes: u64,
     max_alloc: u64,
     too_large: &'static str,
 ) -> std::result::Result<(), &'static str> {
     if width == 0 || height == 0 {
         return Err("image-empty");
     }
-    surface_budget(width, height, FLOAT_PIXEL_BYTES, max_alloc, too_large)
+    surface_budget(width, height, pixel_bytes, max_alloc, too_large)
 }
 
 /// An image driver. It never returns an empty image and never panics: an unexpected byte is a
@@ -125,6 +136,22 @@ pub trait ImageDecoder: Plugin + Sync {
     fn mime(&self) -> &'static str;
     /// Recognizes the format from its first bytes.
     fn accepts_head(&self, head: &[u8]) -> bool;
+    /// Reads dimensions without materializing pixels, for texture-job admission.
+    fn dimensions(&self, bytes: &[u8]) -> std::result::Result<(u32, u32), &'static str> {
+        let extension = self.extensions().first().ok_or("image-format-unknown")?;
+        let format = image::ImageFormat::from_extension(extension).ok_or("image-format-unknown")?;
+        crate_image::dimensions(bytes, format, None)
+    }
+    /// Bytes the mip chain of this image holds beyond the decoded pixels, in floating point
+    /// (`texture/hdr.rs`, `reduce::chain_wide`), for an image of `pixels` texels: what admission
+    /// adds to its working set. None for an image stored at eight bits or fewer.
+    fn chain_bytes(&self, _bytes: &[u8], _pixels: usize) -> usize {
+        0
+    }
+    /// Expanded container payload held alongside pixels, before any codec runs.
+    fn expanded_payload_bytes(&self, _bytes: &[u8]) -> std::result::Result<usize, &'static str> {
+        Ok(0)
+    }
     /// Decodes under this allocation ceiling. A larger image is a refusal, not a panic.
     fn decode(
         &self,

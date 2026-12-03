@@ -1,11 +1,12 @@
-//! The audit's U polygon, and what each driver yields of it.
+//! The U polygon, and what each driver yields of it.
 //!
 //! A fan from the first corner fills the hollow of a concave polygon: its
 //! triangles leave the face, and the sum of their areas exceeds the written area.
-//! This U of area seven used to yield eleven in the four drivers that write their
-//! own geometry. The measurement is therefore shared here, with the ring, so each
+//! This U of area seven yields eleven if a driver that writes its own geometry fans it. The
+//! measurement is therefore shared here, with the ring, so each
 //! driver proves itself on the same polygon and the same area.
 use super::*;
+use trillion3d_math::geometry::triangle::triangle_area;
 
 /// The U polygon: eight corners, area seven, a fan of eleven.
 pub(crate) const U_RING: [[f64; 2]; 8] = [
@@ -18,19 +19,6 @@ pub(crate) const U_RING: [[f64; 2]; 8] = [
     [1.0, 3.0],
     [0.0, 3.0],
 ];
-
-/// Area of a triangle, by half the length of the cross product of two of its sides.
-pub(crate) fn triangle_area(a: [f64; 3], b: [f64; 3], c: [f64; 3]) -> f64 {
-    let edge = |x: [f64; 3], y: [f64; 3]| [y[0] - x[0], y[1] - x[1], y[2] - x[2]];
-    let (u, v) = (edge(a, b), edge(a, c));
-    let square: f64 = (0..3)
-        .map(|axis| {
-            let (p, q) = ((axis + 1) % 3, (axis + 2) % 3);
-            (u[p] * v[q] - u[q] * v[p]).powi(2)
-        })
-        .sum();
-    square.sqrt() / 2.0
-}
 
 /// Rendered area of a mesh: the sum of the areas, taken in absolute value, of its
 /// triangles. A triangle that left the polygon adds its own instead of merging,
@@ -60,41 +48,15 @@ pub(crate) fn cut_area(ring: &[[f64; 3]], triangles: &[[usize; 3]]) -> f64 {
         .sum()
 }
 
-/// Bytes of an accessor in the scene binary, with its component type.
-fn accessor<'a>(gltf: &Value, bin: &'a [u8], rank: usize) -> (&'a [u8], u64) {
-    let accessor = &gltf["accessors"][rank];
-    let rank = accessor["bufferView"].as_u64().expect("buffer view") as usize;
-    let view = &gltf["bufferViews"][rank];
-    let from = view["byteOffset"].as_u64().unwrap_or(0) as usize;
-    let length = view["byteLength"].as_u64().expect("length") as usize;
-    (
-        &bin[from..from + length],
-        accessor["componentType"].as_u64().expect("component type"),
-    )
-}
-
 /// Rendered area of the first primitive of the first mesh a driver wrote in the cache.
 fn prepared_area(run: &GoldenRun, plugin: &str) -> f64 {
     let (_, gltf) = run.prepared(plugin);
     let bin = fs::read(run.prepared_dir(plugin).join("model.bin")).expect("model.bin");
     let primitive = &gltf["meshes"][0]["primitives"][0];
     let rank = |value: &Value| value.as_u64().expect("accessor") as usize;
-    let (bytes, _) = accessor(&gltf, &bin, rank(&primitive["attributes"]["POSITION"]));
-    let positions: Vec<f32> = bytes
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .map(|word| f32::from_le_bytes(*word))
-        .collect();
-    let (bytes, component) = accessor(&gltf, &bin, rank(&primitive["indices"]));
-    let width = if component == 5125 { 4 } else { 2 };
-    let indices: Vec<u32> = bytes
-        .chunks_exact(width)
-        .map(|word| match width {
-            4 => u32::from_le_bytes(word.try_into().expect("index")),
-            _ => u32::from(u16::from_le_bytes(word.try_into().expect("index"))),
-        })
-        .collect();
+    let positions = accessor_floats(&gltf, &bin, rank(&primitive["attributes"]["POSITION"]));
+    // A driver writes 16-bit indices where the vertices fit: read at the width declared.
+    let indices = accessor_indices(&gltf, &bin, rank(&primitive["indices"]));
     rendered_area(&positions, &indices)
 }
 
@@ -109,8 +71,8 @@ fn corners(inner: &str, outer: &str, open: &str, close: &str) -> String {
 }
 
 // Behaviour: the `ma` driver yields the area of the polygon it reads. The U of
-// area seven used to come out as eleven, the fan from its first corner crossing
-// the hollow; it now comes out as seven.
+// area seven comes out as seven, not as eleven, which the fan from its first corner crossing
+// the hollow would give.
 #[test]
 fn the_ma_driver_keeps_the_area_of_a_concave_polygon() {
     let edges: String = (0..8)

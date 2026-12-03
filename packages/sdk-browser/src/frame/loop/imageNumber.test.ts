@@ -1,0 +1,34 @@
+// The image number: a session's own starts again at each opening, the world's (`ImageClock`)
+// runs on across them; a frame held on an answer moves neither.
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { advanceImageNumber } from './imageNumber.ts'
+import { createImageClock, imageAtMs } from '../../diagnostic/time/imageClock.ts'
+
+const session = () => ({ frame: 0, frameHeld: false, heldEmpty: false })
+
+test("the world's image number runs on across its sessions; a session's own starts again", () => {
+  const clock = createImageClock()
+  const first = session()
+  advanceImageNumber(first, false, clock)
+  advanceImageNumber(first, false, clock)
+  const second = session()
+  assert.equal(clock.images, 2, 'the next image of the world')
+  advanceImageNumber(second, false, clock)
+  assert.deepEqual([second.frame, clock.images], [1, 3])
+})
+
+test('a frame held on an answer moves neither number; a still image held moves both', () => {
+  const clock = createImageClock()
+  const run = { frame: 0, frameHeld: false, heldEmpty: false }
+  advanceImageNumber(run, true, clock)
+  assert.deepEqual([run.frame, clock.images], [0, 0], 'held on an answer: no image')
+  advanceImageNumber({ ...run, frameHeld: true }, true, clock)
+  assert.equal(clock.images, 1, 'a still image held is an image')
+})
+
+test("an image's time is since the world started", () => {
+  const clock = createImageClock()
+  const atMs = imageAtMs(clock)
+  assert.ok(Number.isInteger(atMs) && atMs >= 0 && atMs < 1000, 'whole ms since the start')
+})

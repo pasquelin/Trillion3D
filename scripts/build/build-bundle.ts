@@ -1,0 +1,159 @@
+#!/usr/bin/env node
+// The CDN bundle, a step of `pnpm run build` after the `tsc` output it bundles: the browser entry
+// as one minified ES module, `dist/trillion3d.module.js`, with its source map. Beside it, at the
+// root of `dist/`, what it starts or fetches by its own URL (`besideModule`, `import.meta.url`):
+// the workers, each one standalone module, the WebAssembly modules, and the optional
+// families' chunks, fetched on first use (`bundle-fold.ts`). A page loads it with one import.
+// Beside them, the files only modules ask (`BUNDLE_MODULES`), which a host may leave out.
+import { copyFileSync, existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { basename, join, resolve } from 'node:path'
+import { build, type BuildOptions, type Metafile } from 'esbuild'
+import { CHUNK_PREFIX, CORE_ENTRY, familyChunks, foldPlugin, type Family } from './bundle-fold.ts'
+import { BUNDLE_SOURCES, bundleSources } from './core-sources.ts'
+import { BUILT_RESOURCES } from './built-resources.ts'
+import { filesOfModules, moduleRoots } from './module-files.ts'
+import { WORKERS } from './workers.ts'
+import { underFolder } from '../git/repository-files.ts'
+
+/** The core module a page imports. */
+export const BUNDLE_ENTRY = 'trillion3d.module.js'
+
+/** Beside the CDN bundle, the files of `dist/` only modules ask, each with the modules that ask it
+ *  (`bundleModules`): `{ "<file>": ["<module>", …] }`. The package ships it: a host leaves a file
+ *  out when every module listed for it is off. */
+export const BUNDLE_MODULES = 'trillion3d.module.js.modules.json'
+
+/** The resources a page fetches beside the bundle, copied there by their built path. */
+export const RESOURCES = [
+  'sdk-browser/src/wasm/kernels.wasm',
+  'sdk-browser/src/gpu/noise/blueNoise.bin',
+  'sdk-browser/src/lighting/direct/skinTable.bin',
+  'sdk-browser/src/modules/sky/clouds/cloudPattern.bin',
+  'sdk-browser/src/modules/sky/clouds/cloudNoise.bin',
+  'sdk-browser/src/physics/joltPhysics.wasm',
+  'sdk-browser/src/physics/joltPhysicsThreads.wasm',
+]
+
+/** Whether `name`, a file at the root of `dist/`, is one this step writes. */
+const written = (name: string) =>
+  name.startsWith(CHUNK_PREFIX) ||
+  name.startsWith(BUNDLE_ENTRY) ||
+  [...WORKERS, ...RESOURCES, ...BUILT_RESOURCES].some((path) => name.startsWith(basename(path)))
+
+/** Removes an earlier build's bundle, before the build fingerprints `dist/`
+ *  (`write-build-provenance.ts`), which describes the unbundled modules alone. */
+export function cleanBundle(dist: string) {
+  if (!existsSync(dist)) return
+  for (const entry of readdirSync(dist, { withFileTypes: true }))
+    if (entry.isFile() && written(entry.name)) rmSync(join(dist, entry.name))
+}
+
+/** A character a shader comment line may hold: none of a backtick, a `$` or a backslash (an
+ *  escape, which may be a line break), but an escaped backtick; never the start of a nested
+ *  block comment's opening or closing. */
+const COMMENT_CHAR = String.raw`(?:(?!\*\/|\/\*)[^\n\x60$\\]|\\\x60)`
+
+/** A block comment of a shader text (WGSL) from a line's start to a line's end, `/*!` apart. */
+const SHADER_COMMENT_BLOCK = new RegExp(
+  String.raw`\n[ \t]*\/\*(?!!)(?:${COMMENT_CHAR}|\n)*?\*\/[ \t]*(?=\n)`,
+  'g',
+)
+const SHADER_COMMENT_LINE =
+  /\n[ \t]*\/\/(?![#!]|[^\n]*(?:@license|@preserve|\*\/))[^\n`$\\]*(?=\n)/g
+const LICENCE = /@license|@preserve/
+
+/**
+ * `source`, a minified bundle file, without the comments of its shader texts (WGSL) that fill
+ * their lines, the one place a line of minified code starts: the block comments from a line's
+ * start to a line's end (`SHADER_COMMENT_BLOCK`), then the comment lines. The shader compiler
+ * never reads them, so the device builds the very same program, and a page downloads none of them.
+ * A line holding a backtick, a `$` or a backslash (an escaped backtick apart), starting `//#` (the
+ * source map's URL) or `//!`, ending a block comment it may sit in, or naming a licence is kept,
+ * so is a block comment that nests another, opens with `/*!` or names a licence. Every line keeps
+ * its place: the source map stays true.
+ */
+export const stripShaderComments = (source: string) =>
+  source
+    .replace(SHADER_COMMENT_BLOCK, (block) =>
+      LICENCE.test(block) ? block : block.replace(/[^\n]+/g, ''),
+    )
+    .replace(SHADER_COMMENT_LINE, '\n')
+
+/** The chunk the build made for each module it took as an entry, the page's or one a dynamic
+ *  import asks (a family's), as `metafile` names them, both by their path under `dist`, where the
+ *  build bundles its own modules: a family's module (`FAMILY_MODULES`) names its chunk exactly,
+ *  where two chunks of modules of one base name share their name but its hash. */
+export function entryChunks(metafile: Pick<Metafile, 'outputs'>, dist: string) {
+  return new Map(
+    Object.entries(metafile.outputs).flatMap(([file, { entryPoint }]) =>
+      entryPoint ? [[underFolder(dist, entryPoint), underFolder(dist, file)] as const] : [],
+    ),
+  )
+}
+
+/**
+ * The files of the bundle at `dist` only modules ask, each with the modules that ask it
+ * (`filesOfModules`): the core's outputs as `metafile` lists them, named under `dist`, from the
+ * page's entry; each module's families by the chunks the build made of them (`entryChunks`), its
+ * workers and its resources by the names they take beside the bundle, where no import reaches them.
+ */
+export function bundleModules(metafile: Pick<Metafile, 'outputs'>, dist: string) {
+  const outputs = Object.fromEntries(
+    Object.entries(metafile.outputs).map(([file, { imports }]) => [
+      underFolder(dist, file),
+      { imports: imports.map((link) => ({ ...link, path: underFolder(dist, link.path) })) },
+    ]),
+  )
+  const beside = (path: string) => [basename(path)]
+  const entries = entryChunks(metafile, dist)
+  const chunks = (family: Family) =>
+    familyChunks(dist, family, entries).flatMap(({ chunk }) => (chunk ? [chunk] : []))
+  return filesOfModules(
+    outputs,
+    moduleRoots(BUNDLE_ENTRY, { family: chunks, worker: beside, resource: beside }),
+  )
+}
+
+/** Run by `build.ts` after `cleanBundle`, which the build provenance needs first. */
+async function buildBundle(dist: string) {
+  const common: BuildOptions = {
+    bundle: true,
+    format: 'esm',
+    platform: 'browser',
+    target: 'es2022',
+    minify: true,
+    sourcemap: true,
+    outdir: dist,
+    logLevel: 'warning',
+  }
+  const [core] = await Promise.all([
+    build({
+      ...common,
+      entryPoints: { [BUNDLE_ENTRY.replace(/\.js$/, '')]: join(dist, CORE_ENTRY) },
+      splitting: true,
+      chunkNames: `${CHUNK_PREFIX}[name]-[hash]`,
+      plugins: [foldPlugin(dist)],
+      metafile: true, // the sources of each file, which the size gate lists (`core-sources.ts`)
+    }),
+    // A worker runs alone: nothing it holds is shared with the page's module.
+    build({
+      ...common,
+      entryNames: '[name]',
+      entryPoints: WORKERS.map((path) => join(dist, path)),
+    }),
+  ])
+  for (const name of readdirSync(dist))
+    if (name.endsWith('.js') && written(name)) {
+      const path = join(dist, name)
+      writeFileSync(path, stripShaderComments(readFileSync(path, 'utf8')))
+    }
+  for (const path of [
+    ...RESOURCES,
+    ...BUILT_RESOURCES.filter((built) => existsSync(join(dist, built))),
+  ])
+    copyFileSync(join(dist, path), join(dist, basename(path)))
+  writeFileSync(join(dist, BUNDLE_SOURCES), JSON.stringify(bundleSources(core.metafile, dist)))
+  writeFileSync(join(dist, BUNDLE_MODULES), JSON.stringify(bundleModules(core.metafile, dist)))
+}
+
+if (import.meta.main) await buildBundle(resolve('dist'))

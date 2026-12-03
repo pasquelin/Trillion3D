@@ -13,12 +13,12 @@
 //! Only opaque surfaces without an alpha mask take part. Transparent and masked surfaces keep the
 //! order they already had, and a surface that shares its plane with nobody keeps layer 0, which is
 //! the untouched draw.
-use crate::compiler_accessor_create::accessor;
-use crate::compiler_materials::unsplit_material;
-use crate::compiler_validate::{item, required_index, values};
+use crate::compiler::materials::{transmissive_material, AlphaMode};
+use crate::compiler::validate::{item, required_index, values};
 use crate::Result;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
+use trillion3d_math::geometry::aabb::longest_side;
 
 pub mod assign;
 pub mod groups;
@@ -69,7 +69,8 @@ impl Default for CoplanarBounds {
 pub struct CoplanarInputs<'a> {
     pub g: &'a Value,
     pub bin: &'a [u8],
-    pub chosen: &'a BTreeSet<usize>,
+    /// The compiled nodes no hidden node hides: the drawn scene.
+    pub shown: &'a BTreeSet<usize>,
     pub mesh_map: &'a BTreeMap<usize, usize>,
     /// Compiled mesh index back to the glTF mesh it came from.
     pub source_mesh: &'a BTreeMap<usize, usize>,
@@ -93,7 +94,7 @@ pub struct CoplanarResult {
 /// million of its longest side, so the same surface always hashes to the same plane whatever
 /// instance carried it, and two floors a millimetre apart stay two floors.
 ///
-/// Not `shared_math::extend_aabb` loop: each axis bound read and kept
+/// Not `trillion3d_math::geometry::aabb::extend_aabb` loop: each axis bound read and kept
 /// separately, readable page without `min` still carrying `max`.
 pub fn offset_quantum(primitives: &[Value]) -> f64 {
     let mut low = [f64::INFINITY; 3];
@@ -115,7 +116,7 @@ pub fn offset_quantum(primitives: &[Value]) -> f64 {
             }
         }
     }
-    let extent = (0..3).fold(0.0f64, |best, axis| best.max(high[axis] - low[axis]));
+    let extent = longest_side(low, high);
     if extent.is_finite() && extent > 0.0 {
         (extent * 1e-6).clamp(1e-9, 1e-2)
     } else {
@@ -123,16 +124,17 @@ pub fn offset_quantum(primitives: &[Value]) -> f64 {
     }
 }
 
-/// Stacks the coplanar opaque surfaces of a scene and hands back one layer per cluster.
+/// Stacks the coplanar opaque surfaces of a scene and hands back one layer per cluster. `world`
+/// is every node's transform, computed once for the job (`proxy::placement::Placement`): both
+/// passes read it.
 pub fn assign_depth_layers(
     inputs: &CoplanarInputs<'_>,
     bounds: &CoplanarBounds,
+    world: &[crate::compiler::source::node_transform::Mat4],
 ) -> Result<CoplanarResult> {
     let mut counts = Counts::default();
-    // World matrices serve both passes: single construction for whole step.
-    let world = crate::compiler_world::world_matrices(inputs.g)?;
-    let surfaces = surface::collect_with_world(inputs, bounds, &mut counts.dropped_planes, &world)?;
-    let overlaps = pairs::find_overlaps(inputs, bounds, &surfaces, &mut counts, &world)?;
+    let surfaces = surface::collect(inputs, bounds, &mut counts.dropped_planes, world)?;
+    let overlaps = pairs::find_overlaps(inputs, bounds, &surfaces, &mut counts, world)?;
     let (assigned, overflow) = assign::layers(&surfaces, &overlaps, COPLANAR_MAX_LAYER);
     counts.layer_overflow = overflow;
     let mut layers: Vec<Vec<u32>> = inputs

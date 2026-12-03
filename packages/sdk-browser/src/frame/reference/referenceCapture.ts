@@ -1,0 +1,241 @@
+import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
+import type { FrameMetrics, FrameVerdict } from '../../../../sdk-core/src/contracts/metrics.ts'
+import { CLOCK_ONLY, type DrawnBecause } from '../../diagnostic/why/names.ts'
+import type { ExactModeKeep, ExactMode } from './referenceMode.ts'
+import { sampleOffsets } from './referenceSamples.ts'
+import type { ReferenceStand } from './referenceStand.ts'
+
+/** What a reference capture reads of a frame. */
+export type ReferenceMetrics = Pick<
+  FrameMetrics,
+  | 'frameHeld'
+  | 'frameVerdict'
+  | 'drawnBecause'
+  | 'shadowResolutionBias'
+  | 'renderWidth'
+  | 'renderHeight'
+>
+
+/** What a reference capture reaches the session by: its frames, its image, the main view stood for it. */
+export interface ReferenceInputs {
+  /** Draws a frame of the main view, with no step of the world; its metrics are `metrics()`'s. */
+  render(): unknown
+  /** The metrics of the frame drawn last. */
+  metrics(): ReferenceMetrics
+  /** The image shown, bottom row first, at the canvas's size. */
+  read(): Promise<Uint8Array>
+  /** Lets the work a frame left in flight land: pages, shadows, compiles, readbacks. */
+  settle(): Promise<void>
+  /** Stands the main view for the capture, until its release (`Engine.standReference`). */
+  stand(): ReferenceStand
+  /** The wall clock, ms: what a hold's seconds are counted on. */
+  now(): number
+}
+
+/** The verdicts of a frame that drew a new image of the view: a sample is one of these, never a
+ *  frame held, nor one withheld from the screen. */
+const NEW_IMAGE: ReadonlySet<FrameVerdict | null | undefined> = new Set([
+  'drawn',
+  'noiseFinal',
+  'swapped',
+])
+
+/** The size a frame was drawn at, 0 × 0 while it drew no image. */
+const sizeOf = (metrics: ReferenceMetrics) => [metrics.renderWidth ?? 0, metrics.renderHeight ?? 0]
+
+/** Whether the reason a frame was drawn by is owed to a clock alone (`CLOCK_ONLY`): a frame drawn
+ *  for it while the world's clock stands holds the image the hold would. */
+const owedToClock = (reason: string | null | undefined) =>
+  !!reason && Object.hasOwn(CLOCK_ONLY, reason) && CLOCK_ONLY[reason as DrawnBecause]
+
+/** The view holds its image: the frame held it still, or drew it only for a clock that stands. */
+const held = (metrics: ReferenceMetrics) =>
+  (metrics.frameHeld === true && metrics.frameVerdict === 'still') ||
+  owedToClock(metrics.drawnBecause)
+
+/** Shadows that draw coarser than they ask because of their page pool (`shadowResolutionBias` above
+ *  0, `pagedShadowStats.ts`): a pool the GPU budget shrank, or a full one whose fill raised the maps'
+ *  resolution bias. Such an image never passes for the reference. */
+const shadowsReduced = (bias: number) =>
+  new EngineError(
+    'REFERENCE_SHADOWS_REDUCED',
+    'The shadows draw coarser than asked, their page pool short: no reference is drawn',
+    { shadowResolutionBias: bias },
+  )
+
+/** The hold's bounds, frames and seconds, from `started`; whether either is passed at `frames`. */
+const bounded = (mode: ExactMode, inputs: ReferenceInputs, started: number, frames: number) =>
+  frames >= mode.holdFrames || inputs.now() - started >= mode.holdSeconds * 1000
+
+/**
+ * Draws the main view until it holds its image, as a view the page leaves alone does: its lighting
+ * histories converged, nothing loading, its shadows at the detail they ask, its exposure brought to
+ * its target by the meter's own jump at each image drawn (`settleExposure`). Returns the frames and
+ * seconds it took. Past `holdFrames` or `holdSeconds`, refused by name with the reason the view was
+ * still drawn for (`drawnBecause`): coarse shadows as `REFERENCE_SHADOWS_REDUCED`, any other as
+ * `REFERENCE_NOT_HELD`.
+ */
+async function holdView(mode: ExactMode, inputs: ReferenceInputs, stand: ReferenceStand) {
+  const started = inputs.now()
+  for (let frames = 1; ; frames++) {
+    stand.settleExposure()
+    inputs.render()
+    const metrics = inputs.metrics()
+    const done = held(metrics)
+    if (done || bounded(mode, inputs, started, frames)) {
+      const bias = metrics.shadowResolutionBias ?? 0
+      if (bias) throw shadowsReduced(bias)
+      const seconds = (inputs.now() - started) / 1000
+      if (done) return { frames, seconds }
+      const reason = metrics.drawnBecause ?? metrics.frameVerdict ?? null
+      throw new EngineError(
+        'REFERENCE_NOT_HELD',
+        `The view did not hold its image within ${frames} frames and ${seconds.toFixed(1)} s, still drawn for ${reason}: no reference is drawn`,
+        { frames, seconds, reason, verdict: metrics.frameVerdict ?? null },
+      )
+    }
+    await inputs.settle()
+  }
+}
+
+/**
+ * Draws one sample: frames until one draws a new image (`NEW_IMAGE`) — a frame held on an answer
+ * the device owes draws none, and is waited for, never counted —, within the hold's bounds, past
+ * which the capture is refused by name (`REFERENCE_SAMPLE_NOT_DRAWN`). An image withheld from the
+ * screen, a load blocking on slow streaming, was drawn all the same and its light summed: the view
+ * no longer holds, refused by name (`REFERENCE_NOT_HELD`), never drawn again at the same offset.
+ * Returns that frame's metrics.
+ */
+async function drawSample(mode: ExactMode, inputs: ReferenceInputs, sample: number) {
+  const started = inputs.now()
+  for (let frames = 1; ; frames++) {
+    inputs.render()
+    const metrics = inputs.metrics()
+    if (NEW_IMAGE.has(metrics.frameVerdict)) return metrics
+    if (metrics.frameVerdict === 'withheld') throw withheld(sample)
+    if (bounded(mode, inputs, started, frames))
+      throw new EngineError(
+        'REFERENCE_SAMPLE_NOT_DRAWN',
+        `Sample ${sample} drew no image within ${frames} frames: no reference is drawn`,
+        { sample, frames, verdict: metrics.frameVerdict ?? null },
+      )
+    await inputs.settle()
+  }
+}
+
+/** Sample `sample`'s image was withheld from the screen, a load blocking: its light is summed, the
+ *  view no longer holds. */
+const withheld = (sample: number) =>
+  new EngineError(
+    'REFERENCE_NOT_HELD',
+    `Sample ${sample} was withheld from the screen, a load blocking on slow streaming: no reference is drawn`,
+    { sample, reason: null, verdict: 'withheld' },
+  )
+
+/** The samples ran past their bound (`ExactMode.samplesSeconds`) before sample `sample`. */
+const samplesSlow = (sample: number, seconds: number, bound: number) =>
+  new EngineError(
+    'REFERENCE_SAMPLE_NOT_DRAWN',
+    `Sample ${sample} was not drawn within the samples' ${bound} s (${seconds.toFixed(1)} s gone): no reference is drawn`,
+    { sample, seconds, bound },
+  )
+
+/** The canvas changed size while the reference was drawn: its samples are of two images. */
+const resized = (details: Record<string, number>) =>
+  new EngineError(
+    'REFERENCE_CANVAS_RESIZED',
+    'The canvas changed size while the reference was drawn: no reference is drawn',
+    details,
+  )
+
+/** Draws the `mode.samples` samples of a held view of `width × height`, each a new image of the
+ *  still view at its offset (`ReferenceStand.sample`), their light summed by the frame
+ *  (`ViewOverrides.mean`): the image the last one shows, read back, is the reference. */
+async function drawSamples(
+  mode: ExactMode,
+  inputs: ReferenceInputs,
+  stand: ReferenceStand,
+  [width, height]: number[],
+) {
+  await stand.beginSamples()
+  const started = inputs.now()
+  for (const [sample, offset] of sampleOffsets(mode.factor).entries()) {
+    const seconds = (inputs.now() - started) / 1000
+    if (seconds >= mode.samplesSeconds) throw samplesSlow(sample, seconds, mode.samplesSeconds)
+    stand.sample(offset)
+    const metrics = await drawSample(mode, inputs, sample)
+    stand.sampleDrawn()
+    if (metrics.shadowResolutionBias) throw shadowsReduced(metrics.shadowResolutionBias)
+    const [sampleWidth, sampleHeight] = sizeOf(metrics)
+    if (sampleWidth !== width || sampleHeight !== height)
+      throw resized({ width: sampleWidth, height: sampleHeight })
+  }
+  const rgba = await inputs.read()
+  if (rgba.length !== width * height * 4) throw resized({ bytes: rgba.length })
+  return rgba
+}
+
+/** The size the page asked of a reference image (`capture.buffer`). */
+export type ReferenceSize = { width: number; height: number }
+
+/** A reference is drawn at the canvas's size: another size asked is refused before any sample. */
+const sizeRefused = ([width, height]: number[], asked: ReferenceSize) =>
+  new EngineError(
+    'CAPTURE_SIZE',
+    'In reference mode a capture is the canvas’s size: ask the size of the canvas’s drawing buffer',
+    { drawn: [width, height], asked: [asked.width, asked.height] },
+  )
+
+/** One capture of the session at a time: another one asked while the reference draws. */
+const captureBusy = () =>
+  new EngineError(
+    'REFERENCE_CAPTURE_BUSY',
+    'A reference capture is drawn already: one capture of the session at a time',
+  )
+
+/** `take`, a capture of the session drawn aside, refused by name while the reference `capture`
+ *  draws: its frames are the reference's own. */
+export const refusedWhileDrawing = <T>(
+  capture: { busy(): boolean },
+  take: () => Promise<T>,
+): Promise<T> => (capture.busy() ? Promise.reject(captureBusy()) : take())
+
+/**
+ * The reference image, drawn as whole frames of the main view (`referenceMode.ts`): the view held on
+ * its converged image, the world's clock standing (`holdView`), then `mode.samples` new images of the
+ * still view, each drawn with a sub-pixel jitter of its render matrices (`sampleOffsets`), their
+ * light summed in the frame before the display (`ViewOverrides.mean`), which the last one draws on
+ * the mean: its image, read back, is the reference. The lighting's histories are not reset between
+ * samples, the exposure the hold settled is kept, the noise turns one image a sample. Refused by
+ * name where the device cannot hold the mean (`REFERENCE_TOO_LARGE`), while the
+ * view does not hold, while the shadows draw coarser than they ask, when a sample draws no image or
+ * the samples run past `mode.samplesSeconds`,
+ * when the canvas changes size, while another capture of the session runs (`REFERENCE_CAPTURE_BUSY`), and
+ * where `asked` is not the size the view holds, before any sample (`CAPTURE_SIZE`). Records what it
+ * drew (`ExactMode.last`).
+ */
+export function referenceCapture({ mode, keep }: ExactModeKeep, inputs: ReferenceInputs) {
+  let running = false
+  const capture = async (asked?: ReferenceSize) => {
+    if (running) throw captureBusy()
+    // Busy once the view stands: a stand refused leaves no capture running.
+    const stand = inputs.stand()
+    running = true
+    try {
+      const hold = await holdView(mode, inputs, stand)
+      const [width, height] = sizeOf(inputs.metrics())
+      if (asked && (asked.width !== width || asked.height !== height))
+        throw sizeRefused([width, height], asked)
+      const image = await drawSamples(mode, inputs, stand, [width, height])
+      keep({ holdFrames: hold.frames, holdSeconds: hold.seconds, width, height })
+      return image
+    } finally {
+      stand.release()
+      running = false
+    }
+  }
+  return Object.assign(capture, {
+    /** Whether a capture runs now: the session's other captures are refused meanwhile. */
+    busy: () => running,
+  })
+}

@@ -1,6 +1,6 @@
 # Builds Jolt Physics (pinned submodule `JoltPhysics/`) and this package's flat batched C API into
 # one standalone WebAssembly module: `joltPhysics.wasm`, or with `-DTHREADS=ON`
-# `joltPhysicsThreads.wasm` (atomics, bulk memory, shared memory, Jolt's thread pool). Driven by `scripts/build-physics-wasm.ts`;
+# `joltPhysicsThreads.wasm` (atomics, bulk memory, shared memory, Jolt's thread pool). Driven by `scripts/build/build-physics-wasm.ts`;
 # needs emscripten (`emcmake cmake`). No JavaScript glue is produced or kept: the engine's own
 # loader (`packages/sdk-browser/src/physics/joltModule.ts`) instantiates the module.
 cmake_minimum_required(VERSION 3.20)
@@ -17,7 +17,7 @@ if (PROFILE)
   set(PROFILER_IN_DISTRIBUTION ON CACHE BOOL "" FORCE)
   set(JPH_USE_EXTERNAL_PROFILE ON CACHE BOOL "" FORCE)
   set(PROFILE_SOURCES bench/profile.cpp)
-  set(PROFILE_EXPORTS ",'_jolt_profile_name','_jolt_profile_ms','_jolt_profile_calls','_jolt_profile_reset'")
+  set(PROFILE_EXPORTS ",'_jolt_profile_name','_jolt_profile_ms','_jolt_profile_reset'")
 endif ()
 if (THREADS)
   # Every object, Jolt's included, must carry the atomics and bulk-memory features.
@@ -59,27 +59,23 @@ if (COOK)
 endif ()
 if (NOT EMSCRIPTEN)
   # The native bench (`bench/native.cpp`), for comparison with the web module; never shipped.
-  add_executable(joltBench bench/native.cpp src/world.cpp src/contacts.cpp src/commands.cpp src/shapes.cpp src/report.cpp src/restore.cpp src/character.cpp
-    src/buoyancy.cpp
-    ${PROFILE_SOURCES})
+  add_executable(joltBench bench/native.cpp src/world.cpp src/filters.cpp src/contacts.cpp src/commands.cpp src/shapes.cpp src/report.cpp src/restore.cpp src/carry.cpp src/overlap.cpp src/character.cpp
+    src/buoyancy.cpp src/submerged.cpp src/polyVolume.cpp src/joints.cpp src/jointHolds.cpp src/jointSettings.cpp src/jointMotors.cpp src/keptPath.cpp src/vehicles.cpp src/vehicleSettings.cpp src/vehicleTune.cpp src/vehicleWheelsTune.cpp src/vehicleDrive.cpp src/soft.cpp src/softContacts.cpp src/waterPlanes.cpp src/roundVolume.cpp
+    src/ragdoll.cpp src/ragdollDrive.cpp src/ragdollGrounded.cpp src/ragdollReflexes.cpp src/ragdollBalance.cpp src/ragdollStep.cpp src/ragdollBrace.cpp src/ragdollLying.cpp src/ragdollPassive.cpp src/ragdollEdge.cpp src/ragdollWall.cpp src/ragdollWindmill.cpp src/ragdollRoll.cpp src/ragdollLook.cpp src/ragdollAim.cpp src/ragdollGrab.cpp src/ragdollTargets.cpp src/ragdollShot.cpp src/ragdollActs.cpp src/ragdollActsStand.cpp src/ragdollActsHang.cpp src/ragdollActsObjects.cpp src/ragdollActsBodies.cpp src/ragdollActsWall.cpp src/ragdollRise.cpp src/ragdollCrawl.cpp src/ragdollGround.cpp src/ragdollFracture.cpp src/ragdollJointPose.cpp src/ragdollActsRide.cpp src/ragdollTear.cpp src/ragdollHeld.cpp src/ragdollActsMedia.cpp src/terrain.cpp src/terrainLift.cpp src/terrainWheels.cpp ${PROFILE_SOURCES})
   target_link_libraries(joltBench PRIVATE Jolt)
-  target_compile_options(joltBench PRIVATE -O3)
-  # Its buoyancy share (`bench/water.cpp`, `scripts/bench-fluids.ts`).
-  add_executable(joltWaterBench bench/water.cpp src/world.cpp src/contacts.cpp src/commands.cpp src/shapes.cpp
-    src/report.cpp src/restore.cpp src/character.cpp src/buoyancy.cpp)
-  target_link_libraries(joltWaterBench PRIVATE Jolt)
-  target_compile_options(joltWaterBench PRIVATE -O3)
+  target_compile_options(joltBench PRIVATE -O3 -fno-rtti)
   return()
 endif ()
 
-add_executable(${NAME} src/world.cpp src/contacts.cpp src/commands.cpp src/shapes.cpp src/report.cpp src/restore.cpp src/character.cpp
-  src/buoyancy.cpp ${SOURCES} ${PROFILE_SOURCES})
+add_executable(${NAME} src/world.cpp src/filters.cpp src/contacts.cpp src/commands.cpp src/shapes.cpp src/report.cpp src/restore.cpp src/carry.cpp src/overlap.cpp src/character.cpp
+  src/buoyancy.cpp src/submerged.cpp src/polyVolume.cpp src/joints.cpp src/jointHolds.cpp src/jointSettings.cpp src/jointMotors.cpp src/keptPath.cpp src/vehicles.cpp src/vehicleSettings.cpp src/vehicleTune.cpp src/vehicleWheelsTune.cpp src/vehicleDrive.cpp src/soft.cpp src/softContacts.cpp src/waterPlanes.cpp src/roundVolume.cpp src/ragdoll.cpp src/ragdollDrive.cpp src/ragdollGrounded.cpp src/ragdollReflexes.cpp src/ragdollBalance.cpp src/ragdollStep.cpp src/ragdollBrace.cpp src/ragdollLying.cpp src/ragdollPassive.cpp src/ragdollEdge.cpp src/ragdollWall.cpp src/ragdollWindmill.cpp src/ragdollRoll.cpp src/ragdollLook.cpp src/ragdollAim.cpp src/ragdollGrab.cpp src/ragdollTargets.cpp src/ragdollShot.cpp src/ragdollActs.cpp src/ragdollActsStand.cpp src/ragdollActsHang.cpp src/ragdollActsObjects.cpp src/ragdollActsBodies.cpp src/ragdollActsWall.cpp src/ragdollRise.cpp src/ragdollCrawl.cpp src/ragdollGround.cpp src/ragdollFracture.cpp src/ragdollJointPose.cpp src/ragdollActsRide.cpp src/ragdollTear.cpp src/ragdollHeld.cpp src/ragdollActsMedia.cpp src/terrain.cpp src/terrainLift.cpp src/terrainWheels.cpp src/heap.cpp ${SOURCES} ${PROFILE_SOURCES})
 target_link_libraries(${NAME} PRIVATE Jolt)
 set_target_properties(${NAME} PROPERTIES SUFFIX ".wasm")
-target_compile_options(${NAME} PRIVATE -O3 -msimd128)
+# Jolt is built without RTTI: a constraint of ours derived from its classes (`keptPath.cpp`) too.
+target_compile_options(${NAME} PRIVATE -O3 -msimd128 -fno-rtti)
 target_link_options(${NAME} PRIVATE
   -O3 -msimd128 --no-entry ${THREAD_OPTIONS}
   -sSTANDALONE_WASM=1 -sIMPORTED_MEMORY=1 -sALLOW_MEMORY_GROWTH=1
   -sINITIAL_MEMORY=33554432 -sMAXIMUM_MEMORY=4294967296 -sSTACK_SIZE=1048576
   -sFILESYSTEM=0 -sASSERTIONS=0 -sERROR_ON_UNDEFINED_SYMBOLS=1
-  "-sEXPORTED_FUNCTIONS=['_jolt_init','_jolt_buffer','_jolt_step','_jolt_event_count','_jolt_dropped_events','_jolt_update_error','_jolt_refused_count','_jolt_refused','_jolt_error','_jolt_active_count','_jolt_owed_leaves','_jolt_cast_buffer','_jolt_cast','_jolt_character','_jolt_water_query','_jolt_water_pieces'${THREAD_EXPORTS}${PROFILE_EXPORTS}]")
+  "-sEXPORTED_FUNCTIONS=['_jolt_init','_jolt_buffer','_jolt_step','_jolt_event_count','_jolt_dropped_events','_jolt_update_error','_jolt_refused_count','_jolt_refused','_jolt_diverged_count','_jolt_diverged','_jolt_error','_jolt_active_count','_jolt_owed_leaves','_jolt_cast_buffer','_jolt_cast','_jolt_ignore_set','_jolt_overlap_buffer','_jolt_overlap','_jolt_overlap_hits','_jolt_character','_jolt_water_query','_jolt_water_pieces','_jolt_broken_count','_jolt_broken','_jolt_link_visits','_jolt_break_visits','_jolt_place_visits','_jolt_layout_digest','_jolt_vehicles','_jolt_vehicle_words','_jolt_soft','_jolt_soft_words','_jolt_concurrency','_jolt_restitution','_jolt_penetration_slop','_jolt_fixed_step','_jolt_carry_ids','_jolt_carry_save','_jolt_carry_buffer','_jolt_carry_load','_jolt_wave_buffer','_jolt_water_planes','_jolt_ragdolls','_jolt_ragdoll_words','_jolt_reflex_visits','_jolt_held_visits','_jolt_drive_visits','_jolt_scene_cast_visits','_jolt_field_remakes','_jolt_heap_bytes'${THREAD_EXPORTS}${PROFILE_EXPORTS}]")

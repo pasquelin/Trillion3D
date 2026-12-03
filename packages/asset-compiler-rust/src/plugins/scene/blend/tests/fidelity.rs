@@ -47,7 +47,7 @@ fn the_v_coordinate_is_flipped_like_in_the_other_drivers() {
         sharp_corners: Vec::new(),
     };
     let mut out = Out::default();
-    let normals = normals::corners(&geometry.surface()).normals;
+    let normals = computed_normals(&geometry).normals;
     let (mesh, _) = build::mesh_json(
         &geometry,
         &normals,
@@ -57,15 +57,32 @@ fn the_v_coordinate_is_flipped_like_in_the_other_drivers() {
         &std::sync::atomic::AtomicBool::new(false),
     )
     .expect("the mesh");
-    let written: Vec<f32> = read(&out, &mesh["primitives"][0]["attributes"]["TEXCOORD_0"])
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .map(|word| f32::from_le_bytes(*word))
-        .collect();
+    let written = written(
+        &out,
+        &mesh["primitives"][0]["attributes"]["TEXCOORD_0"],
+        accessor_floats,
+    );
     assert_eq!(
         written,
         vec![0.0, 1.0, 1.0, 0.75, 0.5, 0.0],
         "u is kept, v is flipped"
+    );
+}
+
+// Behaviour: the scene root carries the active scene's `scale_length`, the metres one Blender unit
+// stands for, as a file in centimetres declares it; a scene with no unit system has no metres, and
+// stays at one.
+#[test]
+fn the_root_carries_the_scale_of_the_scene_units() {
+    let root_scale = |bytes: &[u8], tag: &str| {
+        let (gltf, _) = output::compiled(bytes, tag);
+        gltf["nodes"][0]["matrix"][0].as_f64().expect("the scale")
+    };
+    assert_eq!(root_scale(&surgery::fixture(), "unit-file"), 1.0);
+    let centimetres = root_scale(&surgery::with_unit(0.01, 1), "unite-cm");
+    assert!((centimetres - 0.01).abs() < 1e-9, "{centimetres}");
+    assert_eq!(
+        root_scale(&surgery::with_unit(0.01, 0), "unite-aucune"),
+        1.0
     );
 }

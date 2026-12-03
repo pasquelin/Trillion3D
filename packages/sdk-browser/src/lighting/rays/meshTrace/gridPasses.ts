@@ -1,0 +1,504 @@
+import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
+import { sameValues } from '../../../../../math/src/matrix/matrixElements.ts'
+import { CENTIMETRES_PER_METRE } from '../../../../../sdk-core/src/page/format.ts'
+import type { MeshFieldTraceSettings } from '../../../../../sdk-core/src/contracts/meshFieldTraceOptions.ts'
+import {
+  computeUniformEntry,
+  layoutsOf,
+  namedEntries,
+  storageEntries,
+  wholeBuffer,
+  withoutBindings,
+} from '../../../gpu/core/computeBindings.ts'
+import { dispatchOn, preparedComputeStage } from '../../../gpu/core/computeStages.ts'
+import { chainCompiled } from '../../deferred/fullscreen.ts'
+import { shapeView, type ShapeHolder, type ShapeMaker } from '../../../gpu/core/shapeView.ts'
+import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
+import { textureBytesOf } from '../../../gpu/core/textureBytes.ts'
+import { hizDepthBindEntries, hizDepthEntries } from '../../../visibility/hiz/gpu/pyramidTexture.ts'
+import type { HizDepth } from '../../../visibility/hiz/gpu/types.ts'
+import { boundingSphere } from '../../distanceField/ao/sphere.ts'
+import { encodeTileScatter, tileScatterPipeline } from '../../distanceField/tileScatter.ts'
+import type { MeshFieldScene } from '../../distanceField/meshFieldScene.ts'
+import { MESH_FIELD_BOUNDS, sceneObjectEntries } from '../../distanceField/sceneBindings.ts'
+import { viewResources, type ViewTexture } from '../../distanceField/viewResources.ts'
+import {
+  MESH_GRID_COMPACT_WGSL,
+  MESH_GRID_CULL_WGSL,
+  MESH_GRID_SCATTER_WGSL,
+  MESH_GRID_START_OFFSETS_WGSL,
+} from './cullWgsl.ts'
+import {
+  gridCellCount,
+  gridEntryCapacity,
+  meshGridShape,
+  writeMeshGridParams,
+  type MeshGridImage,
+  type MeshGridShape,
+} from './gridParams.ts'
+import {
+  MESH_GRID_BINDING as B,
+  gridCellBytes,
+  MESH_GRID_GROUP,
+  MESH_GRID_PARAMS,
+  MESH_GRID_PARAMS_BYTES,
+  MESH_GRID_STAND_IN_FORMAT,
+  SCATTER_ENTRY_WORDS,
+} from './layout.ts'
+
+const LABEL = 'Trillion3D mesh field trace'
+const COMPUTE = 4
+const VERTEX = 1
+const FRAGMENT = 2
+
+const params = (stage = COMPUTE) =>
+  computeUniformEntry(B.params, { minBindingSize: MESH_GRID_PARAMS_BYTES }, stage)
+const { read, write } = storageEntries<keyof typeof B>(B)
+
+/** The layouts of the programs' group 0, each the bindings the program names. The scatter's draw sees its bindings from the stage that
+ *  reads them: the vertex stage the list of meshes and their bounds, the fragment stage the rest. */
+const LAYOUTS = {
+  cull: [
+    params(),
+    ...sceneObjectEntries(B.objects, false),
+    write('culledObjects'),
+    write('objectArgs'),
+  ],
+  scatter: [
+    params(VERTEX | FRAGMENT),
+    read('culledObjects', VERTEX),
+    ...sceneObjectEntries(B.objects, false, VERTEX).slice(0, 1),
+    write('scatterCount', FRAGMENT),
+    write('scatterEntries', FRAGMENT),
+    write('cells', FRAGMENT),
+    ...withoutBindings(sceneObjectEntries(B.objects, true, FRAGMENT), [
+      B.objects + MESH_FIELD_BOUNDS,
+    ]),
+    ...hizDepthEntries(B.depth, FRAGMENT),
+  ],
+  startOffsets: [
+    params(),
+    read('scatterCount'),
+    write('cells'),
+    write('allocator'),
+    write('compactArgs'),
+  ],
+  compact: [params(), read('scatterCount'), read('scatterEntries'), write('cells')],
+} as const satisfies Record<string, readonly GPUBindGroupLayoutEntry[]>
+
+type Program = keyof typeof LAYOUTS
+
+/**
+ * THE TRACE'S PIPELINES, once a device, each prepared off the thread (`PreparedPipeline`): a layout for every program, the
+ * culling, the start offsets and the compaction as compute stages, the scatter's draw of the bounding sphere's faces
+ * into a stand-in target no colour is written to, back faces kept, and the sphere's buffers, the device's tenure's (`boundingSphere`).
+ */
+const meshGridPrograms = oncePerDevice((device: GPUDevice) => {
+  const layouts = layoutsOf(device, LABEL, LAYOUTS)
+  const pipelineLayout = (program: Program) =>
+    device.createPipelineLayout({ bindGroupLayouts: [layouts[program]] })
+  const label = (program: Program) => `${LABEL} ${program}`
+  const stage = (program: Program, module: GPUShaderModule, entry: string) =>
+    preparedComputeStage(device, pipelineLayout(program), module, entry, undefined, label(program))
+  const scatterModule = device.createShaderModule({
+    code: MESH_GRID_SCATTER_WGSL,
+    label: label('scatter'),
+  })
+  return {
+    layouts,
+    cull: stage(
+      'cull',
+      device.createShaderModule({ code: MESH_GRID_CULL_WGSL, label: label('cull') }),
+      'msdfCullObjects',
+    ),
+    startOffsets: stage(
+      'startOffsets',
+      device.createShaderModule({
+        code: MESH_GRID_START_OFFSETS_WGSL,
+        label: label('startOffsets'),
+      }),
+      'msdfStartOffsets',
+    ),
+    compact: stage(
+      'compact',
+      device.createShaderModule({ code: MESH_GRID_COMPACT_WGSL, label: label('compact') }),
+      'msdfCompact',
+    ),
+    scatter: tileScatterPipeline(device, {
+      label: label('scatter'),
+      layout: pipelineLayout('scatter'),
+      module: scatterModule,
+      vertex: 'msdfScatterVs',
+      fragment: 'msdfScatterFs',
+      format: MESH_GRID_STAND_IN_FORMAT,
+      sphere: true,
+    }),
+    sphere: boundingSphere(device),
+  }
+})
+type MeshGridPrograms = ReturnType<typeof meshGridPrograms>
+
+/** @internal Asks the pipelines the trace draws with, off the frame, and says whether all are compiled: the frames wait for them. Each
+ *  asked, whatever the one before answers — they compile together —, and asked at each image with nothing made, where a list of them,
+ *  its map and two closures were. */
+export function meshGridProgramsReady(
+  programs: Pick<MeshGridPrograms, 'cull' | 'startOffsets' | 'compact' | 'scatter'>,
+) {
+  const cull = programs.cull.ask().ready
+  const offsets = programs.startOffsets.ask().ready
+  const compact = programs.compact.ask().ready
+  const scatter = programs.scatter.ask().ready
+  return cull && offsets && compact && scatter
+}
+
+/** Starts the pipelines the trace draws with off the frame, none asked — no frame waits on them —, for the image that first culls the grid
+ *  (`meshGridProgramsReady`) to find them compiled: the trace made ahead (`startReflectionMeshes`). */
+export function startMeshGridPrograms(device: GPUDevice) {
+  const { cull, startOffsets, compact, scatter } = meshGridPrograms(device)
+  chainCompiled(cull, startOffsets, compact, scatter)
+}
+
+/** What decides the size of a view's resources: the cells and entries of the largest grid its buffers are made at, and the
+ *  meshes the lists have room for (rounded up to 256). */
+interface MeshGridShapeKey {
+  cells: number
+  entries: number
+  objects: number
+  size: readonly [number, number]
+}
+
+export const objectCapacity = (count: number) => Math.max(1, ceilDiv(count, 256)) * 256
+
+/**
+ * A VIEW'S TRACE RESOURCES: the uniform, the meshes culled to the view and the draw's arguments, the entries the scatter
+ * lists, the grid's cells (`CELL_WORDS` a cell: the count, then the start of the run), the compacted lists the rays read
+ * with the cells, the compaction's dispatch and the allocator of the runs, and the scatter's stand-in target. Held on the
+ * view's GPU state and counted in its bytes.
+ */
+interface MeshGridView {
+  readonly key: MeshGridShapeKey
+  readonly params: GPUBuffer
+  readonly culledObjects: GPUBuffer
+  readonly objectArgs: GPUBuffer
+  readonly scatterCount: GPUBuffer
+  readonly scatterEntries: GPUBuffer
+  readonly cells: GPUBuffer
+  readonly compactArgs: GPUBuffer
+  readonly allocator: GPUBuffer
+  readonly standIn: ViewTexture
+  /** The bind groups the passes were made over, kept while what they name is the same. */
+  groups: { over: unknown[]; made: Record<Program, GPUBindGroup> } | undefined
+  readonly bytes: number
+  dispose(): void
+}
+
+/** Whether two keys agree. */
+const sameKey = (a: MeshGridShapeKey, b: MeshGridShapeKey) =>
+  a.cells === b.cells &&
+  a.entries === b.entries &&
+  a.objects === b.objects &&
+  a.size[0] === b.size[0] &&
+  a.size[1] === b.size[1]
+
+function sizesOf(key: MeshGridShapeKey) {
+  return {
+    params: MESH_GRID_PARAMS_BYTES,
+    culledObjects: key.objects * 4,
+    objectArgs: 20,
+    scatterCount: 4,
+    scatterEntries: key.entries * SCATTER_ENTRY_WORDS * 4,
+    // The compacted lists follow the cells (`MESH_TRACE_BINDING`).
+    cells: gridCellBytes(key.cells) + key.entries * 4,
+    compactArgs: 12,
+    allocator: 4,
+  }
+}
+
+function makeView(device: GPUDevice, key: MeshGridShapeKey, bytes: number): MeshGridView {
+  const sizes = sizesOf(key)
+  const { sized: buffer, texture, dispose } = viewResources(device, LABEL, sizes)
+  const STORAGE = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
+  return {
+    key,
+    params: buffer('params', GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST),
+    culledObjects: buffer('culledObjects', STORAGE),
+    objectArgs: buffer('objectArgs', STORAGE | GPUBufferUsage.INDIRECT),
+    scatterCount: buffer('scatterCount', STORAGE),
+    scatterEntries: buffer('scatterEntries', STORAGE),
+    cells: buffer('cells', STORAGE),
+    compactArgs: buffer('compactArgs', STORAGE | GPUBufferUsage.INDIRECT),
+    allocator: buffer('allocator', STORAGE),
+    standIn: texture(
+      'stand-in',
+      key.size,
+      MESH_GRID_STAND_IN_FORMAT,
+      GPUTextureUsage.RENDER_ATTACHMENT,
+    ),
+    groups: undefined,
+    bytes,
+    dispose,
+  }
+}
+
+/** The meshes field trace's views: a view keeps a copy of the key it is made for. */
+const MESH_GRID_VIEWS: ShapeMaker<MeshGridShapeKey, MeshGridView> = {
+  what: 'the meshes field trace',
+  bytes: (key) =>
+    Object.values(sizesOf(key)).reduce((sum, bytes) => sum + Math.max(bytes, 16), 0) +
+    (textureBytesOf({ size: [key.size[0], key.size[1]], format: MESH_GRID_STAND_IN_FORMAT }) ?? 0),
+  make: (device, key, asked) =>
+    makeView(device, { ...key, size: [key.size[0], key.size[1]] }, asked),
+}
+
+/** The view of `key`, held by `holder` (`shapeView`): the one it holds while it is that — asked at each image, it makes nothing —, else
+ *  made where the device's budget leaves room, none where it does not, and the reason: the rays then use the global field alone. */
+const ensureMeshGridView = (
+  holder: ShapeHolder<MeshGridView>,
+  device: GPUDevice,
+  key: MeshGridShapeKey,
+) => shapeView(holder, device, !!holder.view && sameKey(holder.view.key, key), key, MESH_GRID_VIEWS)
+
+/** The key an image asks, written in place (`viewOfGrid`). */
+const asked: { cells: number; entries: number; objects: number; size: [number, number] } = {
+  cells: 0,
+  entries: 0,
+  objects: 0,
+  size: [0, 0],
+}
+
+/** The meshes' fields as the passes bind them (`meshFieldWgsl`, from `B.objects`). */
+type MeshGridObjects = Pick<MeshFieldScene, 'bindEntries' | 'generation' | 'count'>
+
+/** What an image gives the trace. */
+export interface MeshGridInputs {
+  depth: HizDepth
+  objects: MeshGridObjects
+  image: MeshGridImage
+  settings: MeshFieldTraceSettings
+  /** The farthest from the camera a mesh is traced at and how far a ray traces the meshes, in centimetres (the settings', or the
+   *  orthographic view's own), and the view's scene detail. */
+  endDistance: number
+  traceDistance: number
+  sceneDetail: number
+}
+
+/** What the rays read once the lists are made: the uniform, the cells and the lists, to bind beside the meshes' fields at
+ *  `MESH_TRACE_BINDING` (`traceWgsl.ts`), and the grid. */
+export interface MeshGridLists {
+  params: GPUBuffer
+  cells: GPUBuffer
+  shape: MeshGridShape
+}
+
+const floats = new Float32Array(MESH_GRID_PARAMS.words)
+const words = new Uint32Array(floats.buffer)
+
+function groupsOf(
+  device: GPUDevice,
+  programs: MeshGridPrograms,
+  view: MeshGridView,
+  inputs: MeshGridInputs,
+) {
+  const over = [inputs.depth, inputs.objects.generation, view]
+  if (view.groups && sameValues(view.groups.over, over)) return view.groups.made
+  const group = (name: Program, ...entries: GPUBindGroupEntry[][]) =>
+    device.createBindGroup({
+      label: `${LABEL} ${name}`,
+      layout: programs.layouts[name],
+      entries: [{ binding: B.params, resource: wholeBuffer(view.params) }, ...entries.flat()],
+    })
+  const named = (resources: Partial<Record<keyof typeof B, GPUBindingResource>>) =>
+    namedEntries(B, resources)
+  const made = {
+    cull: group(
+      'cull',
+      inputs.objects.bindEntries(B.objects).slice(1, 3),
+      named({
+        culledObjects: wholeBuffer(view.culledObjects),
+        objectArgs: wholeBuffer(view.objectArgs),
+      }),
+    ),
+    scatter: group(
+      'scatter',
+      named({
+        culledObjects: wholeBuffer(view.culledObjects),
+        scatterCount: wholeBuffer(view.scatterCount),
+        scatterEntries: wholeBuffer(view.scatterEntries),
+        cells: wholeBuffer(view.cells),
+      }),
+      inputs.objects.bindEntries(B.objects),
+      hizDepthBindEntries(B.depth, inputs.depth),
+    ),
+    startOffsets: group(
+      'startOffsets',
+      named({
+        scatterCount: wholeBuffer(view.scatterCount),
+        cells: wholeBuffer(view.cells),
+        allocator: wholeBuffer(view.allocator),
+        compactArgs: wholeBuffer(view.compactArgs),
+      }),
+    ),
+    compact: group(
+      'compact',
+      named({
+        scatterCount: wholeBuffer(view.scatterCount),
+        scatterEntries: wholeBuffer(view.scatterEntries),
+        cells: wholeBuffer(view.cells),
+      }),
+    ),
+  }
+  view.groups = { over, made }
+  return made
+}
+
+/** The culling, the scatter and the compaction, in order; false while the scatter's pipeline is not compiled. */
+function encodeGridPasses(
+  encoder: GPUCommandEncoder,
+  programs: MeshGridPrograms,
+  groups: ReturnType<typeof groupsOf>,
+  view: MeshGridView,
+  shape: MeshGridShape,
+  objectCount: number,
+) {
+  const cull = encoder.beginComputePass({ label: `${LABEL} cull` })
+  dispatchOn(cull, programs.cull, groups.cull, ceilDiv(objectCount, MESH_GRID_GROUP))
+  cull.end()
+  const scattered = encodeTileScatter(
+    encoder,
+    {
+      label: `${LABEL} scatter`,
+      colorAttachments: [
+        { view: view.standIn.view, loadOp: 'clear', storeOp: 'discard', clearValue: [0, 0, 0, 0] },
+      ],
+    },
+    programs.scatter,
+    groups.scatter,
+    shape.cells[0],
+    shape.cells[1],
+    view.objectArgs,
+    programs.sphere,
+  )
+  if (!scattered) return false
+  const compaction = encoder.beginComputePass({ label: `${LABEL} compact` })
+  dispatchOn(
+    compaction,
+    programs.startOffsets,
+    groups.startOffsets,
+    ceilDiv(gridCellCount(shape.cells), MESH_GRID_GROUP),
+  )
+  const compact = programs.compact.get()
+  if (compact) {
+    compaction.setPipeline(compact)
+    compaction.setBindGroup(0, groups.compact)
+    compaction.dispatchWorkgroupsIndirect(view.compactArgs, 0)
+  }
+  compaction.end()
+  return true
+}
+
+/** What a view keeps of its grid: the resources, and the lists the last encode made with the encoder and the inputs it was made for (`encodeMeshGrid`). */
+export interface MeshGridHeld {
+  view: MeshGridView | undefined
+  why: string | undefined
+  encoded?: {
+    encoder: GPUCommandEncoder
+    key: number[]
+    lists: MeshGridLists
+  }
+}
+
+/** The numbers a cull depends on besides the scene's meshes and the settings of the view: the same view and image give the same lists. */
+const gridKey = ({ image, objects, endDistance, traceDistance, sceneDetail }: MeshGridInputs) => [
+  ...image.view,
+  ...Array.from(image.viewProjection),
+  image.frame,
+  objects.count,
+  objects.generation,
+  endDistance,
+  traceDistance,
+  sceneDetail,
+]
+
+/** The resources of a grid of `widest` cells, none where they do not fit, `held` told why. */
+function viewOfGrid(
+  device: GPUDevice,
+  held: MeshGridHeld,
+  { objects, settings }: MeshGridInputs,
+  widest: MeshGridShape['cells'],
+) {
+  const cells = gridCellCount(widest)
+  const binding = device.limits.maxStorageBufferBindingSize
+  // Cells that fill a binding leave no room for a list: the rays go to the global field.
+  if (gridCellBytes(cells) + 4 > binding) {
+    held.view?.dispose()
+    held.view = undefined
+    held.why = 'the meshes field trace: its cells do not fit a binding'
+    return undefined
+  }
+  asked.cells = cells
+  asked.entries = Math.max(1, gridEntryCapacity(cells, settings, binding))
+  asked.objects = objectCapacity(objects.count)
+  asked.size[0] = widest[0]
+  asked.size[1] = widest[1]
+  return ensureMeshGridView(held, device, asked)
+}
+
+/**
+ * THE MESHES CULLED TO THE VIEW'S GRID, encoded: the buffers cleared, the meshes culled to the view, scattered by the draw of
+ * their bounding spheres to the cells they reach, the runs of the cells allocated, the meshes compacted into them. Returns
+ * the lists the rays read, or none where no mesh is in the scene or the pipelines are not compiled (the rays then use the global
+ * field alone). The grid's buffers are made for the scene buffers' extent, so a smaller view reuses them.
+ */
+export function encodeMeshGrid(
+  device: GPUDevice,
+  encoder: GPUCommandEncoder,
+  held: MeshGridHeld,
+  inputs: MeshGridInputs,
+): MeshGridLists | undefined {
+  const { objects, image, settings } = inputs
+  if (objects.count === 0) return undefined
+  // One cull per view and image, whose settings no page can write while it is encoded: the stage that comes second (the view probes' and the reflections') reads the lists the first encoded.
+  const key = gridKey(inputs)
+  if (held.encoded?.encoder === encoder && sameValues(held.encoded.key, key))
+    return held.encoded.lists
+  held.encoded = undefined
+  const programs = meshGridPrograms(device)
+  if (!meshGridProgramsReady(programs)) return undefined
+  const shape = meshGridShape(
+    image.view,
+    image.near * CENTIMETRES_PER_METRE,
+    inputs.endDistance,
+    settings,
+  )
+  const widest = meshGridShape(
+    image.extent,
+    image.near * CENTIMETRES_PER_METRE,
+    inputs.endDistance,
+    settings,
+  )
+  const view = viewOfGrid(device, held, inputs, widest.cells)
+  if (!view) return undefined
+  writeMeshGridParams(floats, words, {
+    image,
+    shape,
+    settings,
+    scene: {
+      objects: objects.count,
+      sphereIndices: programs.sphere.indexCount,
+      endDistance: inputs.endDistance,
+      traceDistance: inputs.traceDistance,
+      sceneDetail: inputs.sceneDetail,
+      entries: view.key.entries,
+    },
+  })
+  device.queue.writeBuffer(view.params, 0, floats)
+  for (const buffer of [view.objectArgs, view.scatterCount, view.allocator])
+    encoder.clearBuffer(buffer)
+  // This image's cells alone: what follows them is the lists, written before they are read.
+  encoder.clearBuffer(view.cells, 0, gridCellBytes(gridCellCount(shape.cells)))
+  const groups = groupsOf(device, programs, view, inputs)
+  if (!encodeGridPasses(encoder, programs, groups, view, shape, objects.count)) return undefined
+  const lists = { params: view.params, cells: view.cells, shape }
+  held.encoded = { encoder, key, lists }
+  return lists
+}

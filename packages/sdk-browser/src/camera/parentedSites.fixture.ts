@@ -1,0 +1,132 @@
+// The engine sites that read a camera pose, each called by its real code, for the parented-camera
+// test (`parented.test.ts`). A site is `{ name, create, measure }`: `create()` returns the state
+// of a frame sequence (cut, engine), `measure(state, camera)` returns, ready to be
+// JSON-stringified, what the site took from the camera for that frame.
+import { surfaceOf } from '../geometry/pages/surface.ts'
+import * as G from '../scene/host/graph/graph.fixture.ts'
+import { cameraSelectionUniforms } from '../gpu/core/selection.ts'
+import { collectClusterPages } from '../geometry/selection/collect.ts'
+import { selectVisiblePages } from '../geometry/cut/cut.fixture.ts'
+import { boundsFor, projectBoxesFlat } from '../visibility/hiz/projection.fixture.ts'
+import { visibilityDepth } from '../visibility/hiz/visibilityDepth.fixture.ts'
+import { shadeVisibility } from '../../../../bench/oracles/browser/cpu-image/shade.ts'
+import type { VisPage } from '../visibility/types.ts'
+import type { HizPage } from '../visibility/hiz/types.ts'
+import { dagFixture } from '../geometry/selection/dag.fixture.ts'
+import { engineSites, type Site } from './parentedEngineSites.fixture.ts'
+import { createEngineCamera } from './engineCamera.ts'
+import { readCameraWorld, type ViewCamera } from './world.ts'
+import { identityRoots } from '../geometry/selection/placements.fixture.ts'
+import { rasterVisibility } from '../../../../bench/oracles/browser/cpu-image/raster.ts'
+import { graphDraws } from '../geometry/selection/drawSource.ts'
+
+const VIEWPORT: [number, number] = [1280, 720],
+  RASTER: [number, number] = [64, 36]
+const list = (values: ArrayLike<number>): number[] => Array.from(values)
+/** What a frame input does: the host camera copied into the engine's. Each site remakes it for
+ *  itself, like a lone caller. */
+const engine = (camera: ViewCamera) => readCameraWorld(createEngineCamera(), camera)
+
+/** A page as the Hi-Z and visbuffer sites both need it. */
+type VisHizPage = VisPage & HizPage
+
+/** Pages of the test DAG, in the shape the cut, Hi-Z and rasters read. */
+function dagPages(): { roots: ReturnType<typeof collectClusterPages>['roots']; vis: VisHizPage[] } {
+  const fixture = dagFixture()
+  const { roots } = collectClusterPages(
+    fixture.source,
+    graphDraws(fixture.source, fixture.associations),
+    fixture.metadata,
+    fixture.indices,
+  )
+  // Dark and metallic: the specular, the only term that reads eye position, stays under 255.
+  const material = G.standardSurface({
+    color: 0x303030,
+    metalness: 0.9,
+    roughness: 0.35,
+    side: G.DOUBLE_SIDE,
+  })
+  const vis: VisHizPage[] = [0, 1, 2, 3].map((t) => ({
+    array: new Uint32Array([t * 3, t * 3 + 1, t * 3 + 2]),
+    attributes: fixture.geometry.attributes,
+    material: surfaceOf(material),
+    min: [-2 + t, -0.5, 0],
+    max: [-1 + t, 0.5, 0],
+  }))
+  return { roots, vis }
+}
+
+/** Pure sites: none keep state from one frame to the next, except held rectangles. */
+const pureSites: Site[] = [
+  {
+    name: 'cameraSelectionUniforms (GPU selection)',
+    measure: (_state, camera: ViewCamera) => {
+      const u = cameraSelectionUniforms(engine(camera), 1, VIEWPORT)
+      return {
+        view: list(u.view),
+        planes: list(u.planes),
+        cameraWorld: u.cameraWorld,
+      }
+    },
+  },
+  {
+    name: 'selectVisiblePages (CPU cut)',
+    create: dagPages,
+    measure: (state, camera: ViewCamera) => {
+      const { roots } = state as ReturnType<typeof dagPages>
+      return [0, 3.5].map((pixelError) => {
+        const cut = selectVisiblePages(roots, engine(camera), { pixelError, viewport: VIEWPORT })
+        return { shown: cut.shown.map((p) => p.url).sort(), rejected: cut.frustumRejected }
+      })
+    },
+  },
+  {
+    name: 'projectBoxesFlat (Hi-Z, rectangles)',
+    create: dagPages,
+    measure: (state, camera: ViewCamera) => {
+      const { vis } = state as ReturnType<typeof dagPages>
+      const bounds = boundsFor(vis.length)
+      projectBoxesFlat(vis, identityRoots(), vis.length, engine(camera), VIEWPORT, bounds)
+      return list(bounds)
+    },
+  },
+  {
+    name: 'rasterVisibility + visibilityDepth + shadeVisibility (lit CPU raster)',
+    create: dagPages,
+    measure: (state, camera: ViewCamera) => {
+      const { vis } = state as ReturnType<typeof dagPages>
+      const view = engine(camera)
+      const { ids } = rasterVisibility(vis, identityRoots(), view, RASTER)
+      const depth = visibilityDepth(ids, vis, identityRoots(), view, RASTER)
+      const rgba = shadeVisibility(ids, vis, identityRoots(), view, RASTER)
+      return { ids: list(ids), depth: list(depth), rgba: list(rgba) }
+    },
+  },
+]
+
+export const SITES: Site[] = [...pureSites, ...engineSites]
+
+/** A world point run through a column-major 4×4 matrix. */
+const apply = (m: ArrayLike<number>, [x, y, z]: number[]): number[] => [
+  m[0] * x + m[4] * y + m[8] * z + m[12],
+  m[1] * x + m[5] * y + m[9] * z + m[13],
+  m[2] * x + m[6] * y + m[10] * z + m[14],
+]
+
+/**
+ * Residual of render-frame composition. Selection uniforms publish a view WITHOUT translation
+ * and the eye world position, which is the origin of that frame: all translation is passed into
+ * world matrices, which the engine brings back to this origin. Applying the relative view to a
+ * point so brought back must yield, to single-precision rounding, what the absolute view yields
+ * of the same point. Non-zero as soon as the published position is not that of the view — an
+ * unwalked rig, for example: it is now what carries the camera move.
+ */
+export function renderFrameResidual(camera: ViewCamera): number {
+  const cam = engine(camera),
+    u = cameraSelectionUniforms(cam, 1, VIEWPORT)
+  const probe = [12, -7, 31]
+  const brought = probe.map((value, i) => value - u.cameraWorld[i])
+  const absolute = apply(cam.view, probe),
+    relative = apply(u.view, brought)
+  return Math.hypot(absolute[0] - relative[0], absolute[1] - relative[1], absolute[2] - relative[2])
+}

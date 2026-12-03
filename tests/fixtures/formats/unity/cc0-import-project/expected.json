@@ -19,7 +19,7 @@
     "subMeshes": 1,
     "textures": 1
   },
-  "formatVersion": 6,
+  "formatVersion": 14,
   "images": [
     {
       "mimeType": "image/x-tga",
@@ -255,7 +255,7 @@
   "notes": [],
   "plugin": {
     "name": "unity",
-    "version": "unity-yaml-rust2-0.13-gltf-6"
+    "version": "unity-yaml-rust2-0.13-gltf-7"
   },
   "roots": [3, 7, 11, 15, 16, 17, 19, 22, 26],
   "rule": "Unity is left-handed, glTF right-handed: z becomes -z, the quaternion (x, y, z, w) becomes (-x, -y, z, w), the scale does not move. Prop_Model, posed at (1, 2, 3) and turned a quarter turn about Y, comes out at (1, 2, -3) with (0, -0.7071067811865476, 0, 0.7071067811865476), scale 2; roughness = 1 - smoothness, so 0.75 gives 0.25. Only the finest LOD level is kept: ten renderers dropped. The import scale is globalScale x (useFileScale ? fileScale : 1) / the file's unit, that is 2 here: the model's node matrices are multiplied by 2, its geometry does not move. fileID 4300002 is named Icosphere.001 by internalIDToNameTable: that mesh alone is kept, 80 triangles; fileID 4300000, absent from the table, lets the whole model be instanced and the fact is counted. Prefab overrides that change geometry or rendering are applied, the others counted per property. The report of the driver that read the model rises into the scene's own: the FBX's three materials declare a specular colour glTF does not carry, counted material-specular-color.",

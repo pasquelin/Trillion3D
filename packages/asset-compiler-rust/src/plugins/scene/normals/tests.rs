@@ -1,7 +1,6 @@
-//! A10: an edge that more than two faces share has no fan to read. The helper had promised it
-//! all along, but it united from the second encounter, before knowing a third face existed: the
-//! first two faces of the file smoothed together, the third stayed alone, and changing face
-//! order changed the output.
+//! An edge that more than two faces share has no fan to read. A helper that united from the
+//! second encounter, before knowing a third face existed, would smooth the first two faces of
+//! the file together, leave the third alone, and make the output depend on face order.
 use super::*;
 
 /// Five vertices: the shared edge, then one free vertex per face.
@@ -20,13 +19,17 @@ fn shade(order: &[usize], sharp_faces: &[bool], sharp_corners: &[bool]) -> Shade
         corners_of.extend(FAN[*face]);
         offsets.push(corners_of.len() as u32);
     }
-    corners(&Surface {
-        positions: &POINTS,
-        corners: &corners_of,
-        offsets: &offsets,
-        sharp_faces,
-        sharp_corners,
-    })
+    corners(
+        &Surface {
+            positions: &POINTS,
+            corners: &corners_of,
+            offsets: &offsets,
+            sharp_faces,
+            sharp_corners,
+        },
+        &std::sync::atomic::AtomicBool::new(false),
+    )
+    .expect("normal computation")
 }
 
 /// Smoothing groups of the corners, faces placed in this order and all smooth.
@@ -53,7 +56,7 @@ fn assert_aucun_lissage(shaded: &Shaded, order: &[usize], case: &str) {
     }
 }
 
-// Finding A10: three faces on an edge, and no corner is united — whatever order the file writes
+// Three faces on an edge, and no corner is united — whatever order the file writes
 // them in. Guessing a fan where there is none would yield a corner at random.
 #[test]
 fn an_edge_with_three_faces_unites_no_corner_whatever_the_order() {
@@ -105,5 +108,61 @@ fn v01_a_hard_edge_does_not_weld_the_other_two_faces_of_the_edge() {
         sharp_corners[dure * 3] = true;
         let shaded = shade(&order, &[], &sharp_corners);
         assert_aucun_lissage(&shaded, &order, &format!("hard edge on face {dure}"));
+    }
+}
+
+#[test]
+fn a_pre_cancelled_mesh_returns_no_normals() {
+    let surface = Surface {
+        positions: &POINTS,
+        corners: &FAN[0],
+        offsets: &[0, 3],
+        sharp_faces: &[],
+        sharp_corners: &[],
+    };
+    assert!(corners(&surface, &AtomicBool::new(true)).is_none());
+}
+
+#[test]
+fn cancellation_inside_one_large_polygon_discards_every_partial_stage() {
+    use std::sync::atomic::Ordering;
+    // One polygon exceeds a cancellation slice: face-only checks would finish each stage.
+    let count = 8192usize;
+    let positions: Vec<f32> = (0..count)
+        .flat_map(|rank| {
+            let angle = rank as f32 * std::f32::consts::TAU / count as f32;
+            [angle.cos(), angle.sin(), 0.0]
+        })
+        .collect();
+    let ring: Vec<u32> = (0..count as u32).collect();
+    let surface = Surface {
+        positions: &positions,
+        corners: &ring,
+        offsets: &[0, count as u32],
+        sharp_faces: &[],
+        sharp_corners: &[],
+    };
+    // Newell, all edges, smooth edges, sums, then output. Raise the real token just before
+    // its next slice read, without threads, sleeps, or any mutable production hook.
+    for stage in 1..=5 {
+        let cancelled = AtomicBool::new(false);
+        let mut reached = 0;
+        let mut stopped_at = None;
+        let result = corners_with(&surface, &mut |done| {
+            if done == 4095 {
+                reached += 1;
+                if reached == stage {
+                    cancelled.store(true, Ordering::Relaxed);
+                }
+            }
+            if cancel::stopped(&cancelled, done) {
+                stopped_at = Some(done);
+                return None;
+            }
+            Some(())
+        });
+        assert!(result.is_none(), "partial stage {stage} must not escape");
+        assert_eq!(reached, stage);
+        assert_eq!(stopped_at, Some(4096));
     }
 }

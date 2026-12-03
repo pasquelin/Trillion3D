@@ -5,7 +5,9 @@
 //! matrix that locates it in the model — its local transform composed with those of its parents —
 //! and it is that matrix which then composes with the instance's.
 use super::*;
-use crate::compiler_world::{Mat4, IDENTITY};
+use crate::compiler::source::node_transform::Mat4;
+use crate::compiler::validate::values;
+use trillion3d_math::matrix::IDENTITY;
 
 /// What a poured model leaves to instantiate: its mesh-bearing nodes.
 #[derive(Clone)]
@@ -19,8 +21,8 @@ pub(super) struct Parts {
 /// translation, rotation and scale — composed with those of its parents. A model whose hierarchy
 /// does not compose (index out of table, node with two parents, endless tree) is poured without
 /// a transform, and the fact is counted rather than guessed.
-pub(super) fn model_matrices(gltf: &Value, scene: &mut Scene) -> Vec<Mat4> {
-    match crate::compiler_world::world_matrices(gltf) {
+pub(super) fn model_matrices(gltf: &Value, scene: &mut SceneTables) -> Vec<Mat4> {
+    match crate::compiler::source::node_transform::world_matrices(gltf) {
         Ok(matrices) => matrices,
         Err(_) => {
             scene.report.add("unity-model-hierarchy-invalid");
@@ -29,14 +31,15 @@ pub(super) fn model_matrices(gltf: &Value, scene: &mut Scene) -> Vec<Mat4> {
     }
 }
 
-/// Mesh-bearing nodes of the model, each with the matrix that locates it in the model.
+/// Mesh-bearing nodes of the model, each with the matrix that locates it in the model; `Err` when
+/// its nodes are no array.
 pub(super) fn mesh_nodes(
     gltf: &Value,
     map: &[usize],
     matrices: &[Mat4],
-) -> Vec<(String, Value, usize)> {
+) -> Result<Vec<(String, Value, usize)>> {
     let mut nodes = Vec::new();
-    for (rank, node) in array(gltf, "nodes").iter().enumerate() {
+    for (rank, node) in values(gltf, "nodes")?.iter().enumerate() {
         let Some(mesh) = index(&node["mesh"], map) else {
             continue;
         };
@@ -48,5 +51,5 @@ pub(super) fn mesh_nodes(
         };
         nodes.push((name, matrix, mesh));
     }
-    nodes
+    Ok(nodes)
 }

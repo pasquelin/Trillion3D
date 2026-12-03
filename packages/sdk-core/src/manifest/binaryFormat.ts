@@ -5,7 +5,7 @@
  * JSON that is tens of megabytes the browser has to tokenize before the first frame; written as
  * typed-array columns it is a single `fetch` and a handful of views. The small JSON that stays
  * beside it keeps everything a human or a tool reads — primitives, materials, the group structure
- * counts, the bundle catalogue — plus the pointer to the columns.
+ * counts, the geometry containers — plus the pointer to the columns.
  *
  * Layout, little-endian:
  *
@@ -16,31 +16,11 @@
  * Columns are fixed by version: their order, element type and stride are the format. Reading one
  * is `new Float64Array(buffer, offset, length/8)`, so decoding costs no parse at all.
  */
-/** Version 4 turns the fixed 16×16 preview entries into the variable progressive levels: the pixel
- *  column has no stride any more, each entry naming its own byte range. A file of another version is
- *  refused whole: a reader that sliced the wrong range would show one texture's levels on another.
- *  Version 5 widens a preview entry from ten to twelve words — the atlas it serves and how many
- *  levels are baked as files under `textures/` — and its pixels follow the graphics card's mip rule;
- *  a version-4 reader would stride through the entries wrongly, so it refuses this file.
- *  Version 6 keeps every column and names another geometry page in the geometry descriptor: the
- *  quantized `WGP3` page (`geometryPage.ts`) in place of the float `WGP2` page, whose bytes a
- *  version-6 reader would refuse one by one at decode; refusing the file says it once.
- *  Version 7 widens a preview entry to fourteen words — the layout each block family holds the
- *  chain in, or none — and adds two columns: the tails block-compressed, BC family then ASTC,
- *  each kept entry's range following from its dimensions; a version-6 reader would not know
- *  them, so it refuses. */
-export const MANIFEST_BINARY_VERSION = 7;
-/** The geometry-page format a version-7 sidecar names, as the manifest's `geometryPages` declares
- *  it once and every page header opens with. */
-export const GEOMETRY_PAGE_FORMAT_VERSION = 3;
 /** The codec geometry pages are written with. */
-export const GEOMETRY_PAGE_CODEC = 'quantized';
-/** 'W','G','M','B' read as a little-endian u32. */
-export const MANIFEST_BINARY_MAGIC = 0x424d4757;
-export const MANIFEST_BINARY_HEADER_WORDS = 4;
+export const GEOMETRY_PAGE_CODEC = 'quantized'
 
-import { PREVIEW_WORDS } from '../texture/previewFormat.ts';
-export * from '../texture/previewFormat.ts';
+import { PREVIEW_WORDS } from '../texture/previewFormat.ts'
+import { CULLING_STRIDE } from '../contracts/writtenFormats.ts'
 
 export const COLUMN_NAMES = [
   'pageBounds',
@@ -49,8 +29,6 @@ export const COLUMN_NAMES = [
   'pageError',
   'pageInt',
   'pageU32',
-  'pageSha',
-  'geometrySha',
   'geometryU32',
   'cullingNodes',
   'groupLevel',
@@ -69,10 +47,20 @@ export const COLUMN_NAMES = [
   'texturePreviewPixels',
   'texturePreviewBc7',
   'texturePreviewAstc',
-] as const;
-export type ColumnName = (typeof COLUMN_NAMES)[number];
+  'texturePreviewEtc2',
+  'bundleDependencyCount',
+  'bundleDependency',
+  'bundleDecodedBytes',
+] as const
+export type ColumnName = (typeof COLUMN_NAMES)[number]
+/** The first manifest binary version with the `bundleDecodedBytes` column; older ones hold every
+ *  column before it and store their bundles as they are. */
+const DECODED_BYTES_VERSION = 23
+/** How many columns a binary of `version` holds, its header declaring as many. */
+export const columnCountOf = (version: number) =>
+  version >= DECODED_BYTES_VERSION ? COLUMN_NAMES.length : COLUMN_NAMES.length - 1
 /** How one column of the binary manifest is stored. */
-export type ColumnKind = 'f64' | 'i32' | 'u32' | 'u8';
+export type ColumnKind = 'f64' | 'i32' | 'u32' | 'u8'
 /**
  * How each column of the binary manifest is stored: decimals, whole numbers or bytes.
  * @property pageBounds - Each page's box.
@@ -81,9 +69,7 @@ export type ColumnKind = 'f64' | 'i32' | 'u32' | 'u8';
  * @property pageError - Each page's error and its replacement's.
  * @property pageInt - Each page's signed numbers.
  * @property pageU32 - Each page's counts.
- * @property pageSha - Each page's fingerprint.
- * @property geometrySha - Each geometry block's fingerprint.
- * @property geometryU32 - Each geometry block's counts.
+ * @property geometryU32 - Each geometry page's counts and its size and place in the pool.
  * @property cullingNodes - The culling trees' nodes.
  * @property groupLevel - Each group's level.
  * @property groupError - Each group's error.
@@ -93,7 +79,7 @@ export type ColumnKind = 'f64' | 'i32' | 'u32' | 'u8';
  * @property groupOutputCount - How many clusters each group makes.
  * @property groupOutput - The clusters each group makes.
  * @property structureRoot - The clusters nothing replaces.
- * @property bundleU32 - Each bundle's counts.
+ * @property bundleU32 - Each bundle's container, offset there, size and cluster count.
  * @property bundleSha - Each bundle's fingerprint.
  * @property pageDepthLayer - Each page's coplanar depth layer.
  * @property texturePreviewU32 - Each texture preview's numbers.
@@ -101,6 +87,10 @@ export type ColumnKind = 'f64' | 'i32' | 'u32' | 'u8';
  * @property texturePreviewPixels - The previews' pixels.
  * @property texturePreviewBc7 - The previews' BC7 blocks.
  * @property texturePreviewAstc - The previews' ASTC blocks.
+ * @property texturePreviewEtc2 - The previews' ETC2 blocks.
+ * @property bundleDependencyCount - How many bundles each bundle depends on.
+ * @property bundleDependency - The bundles each bundle depends on, closed to the root cover.
+ * @property bundleDecodedBytes - Each bundle's size once inflated; 0 for one stored as it is.
  */
 export const COLUMN_KIND: Record<ColumnName, ColumnKind> = {
   pageBounds: 'f64',
@@ -109,8 +99,6 @@ export const COLUMN_KIND: Record<ColumnName, ColumnKind> = {
   pageError: 'f64',
   pageInt: 'i32',
   pageU32: 'u32',
-  pageSha: 'u8',
-  geometrySha: 'u8',
   geometryU32: 'u32',
   cullingNodes: 'f64',
   groupLevel: 'i32',
@@ -129,7 +117,11 @@ export const COLUMN_KIND: Record<ColumnName, ColumnKind> = {
   texturePreviewPixels: 'u8',
   texturePreviewBc7: 'u8',
   texturePreviewAstc: 'u8',
-};
+  texturePreviewEtc2: 'u8',
+  bundleDependencyCount: 'u32',
+  bundleDependency: 'u32',
+  bundleDecodedBytes: 'u32',
+}
 /** Numbers per element. A sha is 64 ASCII hexadecimal characters: one `TextDecoder` for the whole
  *  column, then one `substring` per entry, is far cheaper than re-encoding 32 raw bytes each time. */
 export const COLUMN_STRIDE: Record<ColumnName, number> = {
@@ -138,11 +130,9 @@ export const COLUMN_STRIDE: Record<ColumnName, number> = {
   pageParentSphere: 4,
   pageError: 2,
   pageInt: 8,
-  pageU32: 2,
-  pageSha: 64,
-  geometrySha: 64,
-  geometryU32: 5,
-  cullingNodes: 15,
+  pageU32: 1,
+  geometryU32: 7,
+  cullingNodes: CULLING_STRIDE,
   groupLevel: 1,
   groupError: 1,
   groupSphere: 4,
@@ -151,7 +141,7 @@ export const COLUMN_STRIDE: Record<ColumnName, number> = {
   groupOutputCount: 1,
   groupOutput: 1,
   structureRoot: 1,
-  bundleU32: 2,
+  bundleU32: 4,
   bundleSha: 64,
   pageDepthLayer: 1,
   texturePreviewU32: PREVIEW_WORDS,
@@ -162,8 +152,12 @@ export const COLUMN_STRIDE: Record<ColumnName, number> = {
   texturePreviewPixels: 1,
   texturePreviewBc7: 1,
   texturePreviewAstc: 1,
-};
-export const BYTES_PER_ELEMENT: Record<ColumnKind, number> = { f64: 8, i32: 4, u32: 4, u8: 1 };
+  texturePreviewEtc2: 1,
+  bundleDependencyCount: 1,
+  bundleDependency: 1,
+  bundleDecodedBytes: 1,
+}
+export const BYTES_PER_ELEMENT: Record<ColumnKind, number> = { f64: 8, i32: 4, u32: 4, u8: 1 }
 
 /** `pageInt` slots. -1 is «absent or null»; the flag word says which. */
 export const INT_ID = 0,
@@ -173,17 +167,20 @@ export const INT_ID = 0,
   INT_STREAM = 4,
   INT_STREAM_OFFSET = 5,
   INT_COUNT = 6,
-  INT_START = 7;
-/** `pageU32` slots. */
-export const U32_BYTES = 0,
-  U32_FLAGS = 1;
-export const FLAG_ROLE = 1,
-  FLAG_COARSE = 2,
-  FLAG_GEOMETRY = 4,
-  FLAG_CLUSTER_ERROR = 8,
-  FLAG_PARENT_ERROR = 16,
-  FLAG_PARENT_ERROR_FINITE = 32,
-  FLAG_PARENT_SPHERE = 64,
-  FLAG_PARENT_SPHERE_SET = 128,
-  FLAG_GROUP = 256,
-  FLAG_SOURCE = 512;
+  INT_START = 7
+/** `geometryU32` slots: the page's facts — its bytes on disk, its counts and flags, what it
+ *  decodes to, the bytes it takes in the pool once installed and where it lies in its streaming
+ *  page's place there. */
+export const GEOMETRY_BYTES = 0,
+  GEOMETRY_VERTICES = 1,
+  GEOMETRY_INDICES = 2,
+  GEOMETRY_FLAGS = 3,
+  GEOMETRY_UNCOMPRESSED = 4,
+  GEOMETRY_RESIDENT_BYTES = 5,
+  GEOMETRY_RESIDENT_OFFSET = 6
+/** `bundleU32` slots: its container's rank in the manifest's `geometryFiles`, its offset there,
+ *  its size as stored and its cluster count. */
+export const BUNDLE_FILE = 0,
+  BUNDLE_OFFSET = 1,
+  BUNDLE_BYTES = 2,
+  BUNDLE_COUNT = 3

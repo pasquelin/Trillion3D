@@ -1,4 +1,4 @@
-import { summarize } from './stats.ts';
+import { summarize } from '../diagnostic/frameStatistics.ts'
 
 /**
  * Per-stage profile of a frame: where time goes, on the CPU and on the GPU.
@@ -6,66 +6,65 @@ import { summarize } from './stats.ts';
  * the same time. `null` means "unmeasured" and is not zero: a stage that did not run,
  * a device without timestamps and a truncated sample all yield `null`, never `0`.
  */
-export type StageQuantiles = { p50: number; p95: number } | null;
+export type StageQuantiles = { p50: number; p95: number } | null
 
 /** A profile row: a stage, its CPU duration and its GPU duration. */
 export interface StageProfileEntry {
   /** The step's short name. */
-  stage: string;
+  stage: string
   /** The step's name for a person. */
-  label: string;
+  label: string
   /** CPU time spread. */
-  cpuMs: StageQuantiles;
+  cpuMs: StageQuantiles
   /** GPU time spread. */
-  gpuMs: StageQuantiles;
+  gpuMs: StageQuantiles
   /** Why a column is `null`, when the reason is known. */
-  cpuReason?: string;
+  cpuReason?: string
   /** Why GPU time is missing. */
-  gpuReason?: string;
+  gpuReason?: string
   /** Stage-specific counters (redrawn shadow faces, shadow draw calls, ...). */
-  counts?: Readonly<Record<string, number>>;
+  counts?: Readonly<Record<string, number>>
 }
 
-/** How the GPU is timed: WebGPU timestamps, or the WebGL2 timer query. */
-export type GpuTimingMethod = 'timestamp-query' | 'EXT_disjoint_timer_query_webgl2';
+/** How the GPU is timed: WebGPU timestamps. */
+export type GpuTimingMethod = 'timestamp-query'
 
 /**
  * The full profile, over a sliding span of frames. `gpuImageMs` is the GPU envelope of the
  * frame: from the start of its first pass to the end of its last. Per-stage durations
  * do NOT add into it — a device that overlaps two passes counts them twice in
- * a sum, never in the envelope. It is also the only measurement of a WebGL2 engine, which cannot
- * split a frame into passes.
+ * a sum, never in the envelope.
  */
 export interface StageProfile {
   /** Format version. */
-  version: 1;
+  version: 1
   /** Whether profiling runs. */
-  enabled: boolean;
+  enabled: boolean
   /** The renderer profiled. */
-  backend: string;
+  backend: string
   /** CPU frames and GPU samples actually retained by the span. */
-  cpuFrames: number;
+  cpuFrames: number
   /** GPU samples taken. */
-  gpuSamples: number;
+  gpuSamples: number
   /** Frames in the sliding span. */
-  windowFrames: number;
+  windowFrames: number
   /** How the GPU was timed. */
-  gpuMethod: GpuTimingMethod | null;
+  gpuMethod: GpuTimingMethod | null
   /** Why GPU time is missing. */
-  gpuReason: string | null;
+  gpuReason: string | null
   /** GPU time of whole images. */
-  gpuImageMs: StageQuantiles;
+  gpuImageMs: StageQuantiles
   /** CPU cost of the profile itself, per frame. This is what must be subtracted to be fair. */
-  overheadMs: StageQuantiles;
+  overheadMs: StageQuantiles
   /** Each step. */
-  stages: StageProfileEntry[];
+  stages: StageProfileEntry[]
 }
 
 /** Nameable stages of a frame, in the order they occur. */
-export const STAGE_LABELS: Readonly<Record<string, string>> = Object.freeze({
+export const STAGE_LABELS: Readonly<Record<string, string>> = /* @__PURE__ */ Object.freeze({
+  physics: 'Physics and particles',
   animations: 'Animations and transforms',
   lights: 'Lighting: preparing lists and shadows',
-  hierarchyCut: 'Hierarchy cut',
   cutAdoption: 'Cut adoption',
   selection: 'Selection and visibility',
   transparents: 'Transparents',
@@ -73,34 +72,38 @@ export const STAGE_LABELS: Readonly<Record<string, string>> = Object.freeze({
   hostPages: 'Page lists handed to the host',
   uploads: 'Uploads',
   textures: 'Textures: order and transfers into the atlases',
-  partition: 'Occluders / tested partition',
   encode: 'Pass encoding',
   submit: 'Submit',
   hiZ: 'Hi-Z (occlusion)',
   geometry: 'Geometry',
   coplanar: 'Coplanar layers',
+  surfaceAtlas: 'Surface atlas (imprint captures)',
   shadows: 'Shadows',
-  shadowCasters: 'Shadow casters (the light cut)',
-  sunFarShadows: 'Far shadows (sun against the proxy)',
   lightLists: 'Light lists',
   bounce: 'Bounce (irradiance probes)',
+  reflections: 'Screen reflections',
   lighting: 'Lighting (resolve)',
   antialiasing: 'Temporal antialiasing',
+  effects: 'Image effects (bloom, outline)',
   present: 'Present',
-  frame: 'Whole frame',
-});
+  outside: 'Work outside the images',
+  diagnostic: 'Instruments',
+})
 
 /** The name a person reads for a frame step. */
-export const stageLabel = (stage: string) => STAGE_LABELS[stage] ?? stage;
+export const stageLabel = (stage: string) => STAGE_LABELS[stage] ?? stage
 
 /** p50 and p95 of a series, or `null` if it is empty: nothing is inferred from a missing series. */
-export function stageQuantiles(values: readonly number[]): StageQuantiles {
-  const summary = summarize(values);
-  return summary ? { p50: summary.p50, p95: summary.p95 } : null;
+export function stageQuantiles(values: ArrayLike<number>): StageQuantiles {
+  const summary = summarize(Array.from(values))
+  return summary ? { p50: summary.p50, p95: summary.p95 } : null
 }
 
+/** Why a disabled profile measures nothing. */
+const NOT_REQUESTED = 'per-stage profile not requested by the host'
+
 /** Profile of an engine that keeps none: everything is "unmeasured", nothing is zero. */
-export function disabledStageProfile(backend: string, reason: string): StageProfile {
+export function disabledStageProfile(backend: string): StageProfile {
   return {
     version: 1,
     enabled: false,
@@ -109,9 +112,9 @@ export function disabledStageProfile(backend: string, reason: string): StageProf
     gpuSamples: 0,
     windowFrames: 0,
     gpuMethod: null,
-    gpuReason: reason,
+    gpuReason: NOT_REQUESTED,
     gpuImageMs: null,
     overheadMs: null,
     stages: [],
-  };
+  }
 }

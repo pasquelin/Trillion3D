@@ -25,7 +25,7 @@
       0.25
     ]
   },
-  "formatVersion": 5,
+  "formatVersion": 13,
   "materials": [
     {
       "name": "Emissive",
@@ -89,7 +89,7 @@
   "notes": [],
   "plugin": {
     "name": "alembic",
-    "version": "alembic-ogawa-1-gltf-3"
+    "version": "alembic-ogawa-1-gltf-4"
   },
   "primitives": [
     {

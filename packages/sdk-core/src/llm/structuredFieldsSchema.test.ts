@@ -1,0 +1,49 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { STRUCTURED_FIELDS_SCHEMA } from './structuredFieldsSchema.ts'
+import { ObjectPhysics } from '../physics/index.ts'
+import { Group } from '../world/object/object3d.ts'
+import { isMarkedDepthStencilWriteMask } from '../contracts/markedDepthAbi.ts'
+import type { JsonSchemaProperty } from './types.ts'
+
+const { body, object } = STRUCTURED_FIELDS_SCHEMA
+
+/** The default each member of an object property states. */
+const memberDefaults = (property: JsonSchemaProperty) =>
+  Object.fromEntries(
+    Object.entries(property.properties ?? {}).map(([name, member]) => [name, member.default]),
+  )
+
+test('the table states the defaults a body is made with', () => {
+  const plain = new ObjectPhysics('dynamic')
+  assert.deepEqual(memberDefaults(body.damping), plain.damping)
+  for (const name of ['centerOfMassOffset', 'inertiaScale'] as const) {
+    assert.deepEqual(body[name].default, plain[name], name)
+    assert.deepEqual([body[name].minItems, body[name].maxItems], [3, 3])
+  }
+  // What the table says a value may be, the body takes; what it bars, the body refuses.
+  assert.equal(body.inertiaScale.items?.exclusiveMinimum, 0)
+  assert.throws(() => new ObjectPhysics({ inertiaScale: [1, 0, 1] }), RangeError)
+  assert.doesNotThrow(
+    () => new ObjectPhysics({ damping: { linear: 0, angular: 2 }, centerOfMassOffset: [-1, 0, 1] }),
+  )
+})
+
+test('the table states the defaults and values of an object’s own structured fields', () => {
+  const node = new Group()
+  assert.equal(
+    'lightGroups' in object,
+    false,
+    'a set of switches its declaration types: its fields’',
+  )
+  assert.equal(object.markedDepthStencilWriteMask.default, node.markedDepthStencilWriteMask)
+  const masks = object.markedDepthStencilWriteMask.anyOf!.flatMap((kind) => kind.enum ?? [])
+  assert.ok(masks.every(isMarkedDepthStencilWriteMask), 'each mask listed is one the object takes')
+  assert.equal(masks.length, 10, "'default', 255 and the eight bits")
+  assert.ok(!isMarkedDepthStencilWriteMask(3))
+  assert.deepEqual(node.shadowCapsules, [])
+  const shape = object.shadowCapsules.items!
+  assert.deepEqual(shape.required, ['bone', 'kind', 'center', 'radius'])
+  node.shadowCapsules = [{ bone: 'spine', kind: 'sphere', center: [0, 0.1, 0], radius: 0.2 }]
+  assert.equal(node.shadowCapsules.length, 1, 'a shape with the required fields alone is taken')
+})

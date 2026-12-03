@@ -1,154 +1,98 @@
-import { LIGHT_SETTINGS } from '../../../../sdk-core/src/index.ts';
-import { DEPTH_CLEAR, DEPTH_NEAR } from '../../camera/depthConvention.ts';
-import { DIRECT_LIGHT_WGSL } from '../direct/lightWgsl.ts';
+import { directLightWgsl } from '../direct/lightWgsl.ts'
+import { GRID_BOUNDS_WGSL } from './boundsWgsl.ts'
+import { gridCompactWgsl } from './compactWgsl.ts'
+import { GRID_CULL_WGSL } from './cullWgsl.ts'
+import { LIGHT_SETTINGS } from '../../../../sdk-core/src/scene/light/contracts.ts'
+import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 
-const WORDS = Math.ceil(LIGHT_SETTINGS.maxLights / 32);
+/** The pass's bindings and what its workgroup shares. `start` holds the word the records start at and,
+ *  in `y`, the words a cell has of its own in the pool, 0 for the lists made by chains of links
+ *  (the setting `lightGridLinkedLists`). */
+const TILE_PASS_HEAD_TEXT = `
+struct TileView{inverseViewProjection:mat4x4f,viewport:vec4f,origin:vec4f,depthRows:array<vec4f,2>,start:vec4u,cull:vec4f,sliceMap:vec3f,}
+@group(0) @binding(0) var<uniform> view:TileView;
+@group(0) @binding(1) var<storage,read> directLights:DirectLights;
+@group(0) @binding(2) var<storage,read_write> tiles:array<u32>;
+/** The slice map of this image (\`gridSlice\`), the buffer's head the CPU wrote (\`./gridMap.ts\`). */
+fn gridMap()->vec3f{return bitcast<vec3f>(vec3u(tiles[0],tiles[1],tiles[2]));}
+/** The light count and the column's last visible slice (\`columnReach\`), one bound for the whole workgroup. */
+var<workgroup> lightCount:u32;
+var<workgroup> reach:u32;`
+
+/** The column's start: the workgroup's memory cleared and the light count read. */
+const TILE_PASS_SETUP_TEXT = `@compute @workgroup_size(WORKGROUP_THREADS,1,1)
+fn lightTiles(@builtin(workgroup_id) cell:vec3u,@builtin(local_invocation_index) lane:u32){
+ var column=gridColumn(cell.xy);
+ if(lane==0u){lightCount=directLights.count+directLights.simple;reach=columnReach(cell.xy);}
+ if(lane<LANE_WORDS){atomicStore(&full[lane],0u);}
+ chunk[lane]=vec2u(0u,EMPTY_RUN);
+ for(var slice=lane;slice<COLUMN_SLICES;slice+=WORKGROUP_THREADS){
+  counts[slice]=0u;heads[slice]=LINK_NONE;
+  for(var word=0u;word<LANE_WORDS;word++){atomicStore(&masks[slice*LANE_WORDS+word],0u);}
+ }
+ let count=workgroupUniformLoad(&lightCount);
+ column.reach=workgroupUniformLoad(&reach);`
+
+/** The injection: each light's run, put in the cells it holds, batch after batch. */
+const TILE_PASS_INJECT_TEXT = ` // Injection: each batch's lights put in the cells of their runs, in light order.
+ let columnCell=(cell.y*u32(view.viewport.z)+cell.x)*COLUMN_SLICES;
+ let perCell=view.start.y;
+ let span=laneRun(lane,COLUMN_SLICES);
+ for(var first=0u;first<count;first+=WORKGROUP_THREADS){
+  var entry=vec2u(first+lane,EMPTY_RUN);
+  if(first+lane<count){entry=entryOf(column,first+lane);}
+  markEntry(lane,entry);
+  workgroupBarrier();
+  let before=linksBefore(lane,span);
+  if(lane==0u){reserveLinks();}
+  let base=workgroupUniformLoad(&linkBase);
+  if(perCell==0u){
+   pushLinks(span,base+before);
+  }else{
+   pushOwn(span,columnCell,perCell);
+  }
+  workgroupBarrier();
+ }`
+
+/** The compaction: the cells' chains written as lists, and the records. */
+const TILE_PASS_COMPACT_TEXT = ` // Compaction: each cell's chain written as its list, and its record.
+ let before=listsBefore(lane,span);
+ if(lane==0u){reserveLists();}
+ emitSlices(span,columnCell,view.start.x,perCell,pool.start+workgroupUniformLoad(&listBase)+before);
+}`
 
 /**
- * Light lists per 16 × 16 pixel screen tile. One workgroup per tile: the 256 threads reduce the
- * tile's min and max depth, thread zero derives the tile's world bounding boxes, each thread
- * tests one light, then each kept thread writes its rank at the place the bit count before it
- * names — order stays increasing and determined, so the frame is too. No unbounded loop: each
- * list stops at `maxLightsPerTile`, and the requested count is written next to the kept count.
+ * THE LIGHT GRID: cells of `tileSize` pixels across and `gridSlices` slices of
+ * depth, spread by `gridDepthDistribution` (`./gridMap.ts`), each listing the lights
+ * whose range meets it, and each pixel walking the list of the cell its depth falls in. The lights
+ * are culled once per image against the cells' own bounds, and, in the view's grid, the cells no
+ * pixel can read are left empty: those past the farthest depth the image holds in their column
+ * (`./cullWgsl.ts`, the setting `lightGridHizCull`), read from the pyramid of the image's own
+ * depth.
  *
- * **Two lists per tile, two depth slices.** The opaque list covers the slice between the tile's
- * two depths, the tightest there is, and deferred resolve loses neither a light nor a
- * millisecond. The blend list covers the slice from the near plane to the opaque background,
- * and the whole world where no opaque covers the tile: a blend surface is drawn **in front of**
- * its pixel's opaque, and a box that starts at its depth would strip declared lights — foliage
- * in front of the sky would keep none. One pass, one depth reduce, two compacts.
+ * One workgroup per column of cells, a lane per light of each batch of `WORKGROUP_THREADS`: a
+ * light out of the column's planes meets none of its cells; any other meets a run of them, whose two ends are solved
+ * from its sphere and the column's section (`./boundsWgsl.ts`). The runs become the cells' lists in
+ * the view's pool (`./compactWgsl.ts`), in this order: the pool's counters cleared with its state
+ * (`./pool.ts`), the lights injected into the cells as chains of links, the chains compacted into
+ * contiguous lists, each in increasing light order; the pool's fixed capacity of links dropping the lights asked past it; a cell's record holds its
+ * count, the high bit set when a listed light holds a shadow slot, and where its list starts.
  *
- * Depth is REVERSE-Z (`../../camera/depthConvention.ts`): nearest is GREATEST, background is zero, and the
- * far plane is infinite — a tile without opaque therefore has no back bound to unproject, and
- * takes the whole world rather than a point at infinity.
+ * The pass works in the frame of the eye rounded to f32 (`tileViewInverse`, `./tileFrame.ts`): its
+ * corners are unprojected there, a light's centre is brought there by one subtraction, and the
+ * render matrix's depth rows give a point there its depth. Depth is REVERSE-Z
+ * (`../../camera/depthConvention.ts`): the near plane at one, the background at zero.
  */
-export const LIGHT_TILES_SHADER = `
-struct TileView{inverseViewProjection:mat4x4f,viewport:vec4f,counts:vec4f,}
-@group(0) @binding(0) var depth:texture_depth_2d;
-@group(0) @binding(1) var<uniform> view:TileView;
-@group(0) @binding(2) var<storage,read> lights:DirectLights;
-@group(0) @binding(3) var<storage,read_write> tiles:array<u32>;
-${DIRECT_LIGHT_WGSL}
-struct Box{lo:vec3f,hi:vec3f,}
-var<workgroup> nearest:atomic<u32>;
-var<workgroup> farthest:atomic<u32>;
-var<workgroup> covered:atomic<u32>;
-/** One mask, two slices: the first ${WORDS} words are the opaque list's, the next those of
- *  the blend list. One rank function knows how to read them, indexed by the start of its
- *  slice — no pointer into workgroup memory, which not every device takes as a parameter. */
-const OPAQUE_MASK:u32=0u;
-const BLEND_MASK:u32=${WORDS}u;
-var<workgroup> hits:array<atomic<u32>,${2 * WORDS}u>;
-var<workgroup> opaqueBox:Box;
-var<workgroup> blendBox:Box;
-fn unproject(ndc:vec3f)->vec3f{
- let point=view.inverseViewProjection*vec4f(ndc,1.0);
- return point.xyz/point.w;
-}
-/** World box of the tile between two depths: eight corners, never a radius. */
-fn tileBox(tile:vec2u,front:f32,back:f32)->Box{
- let size=view.viewport.xy;
- let x0=f32(tile.x*TILE_SIZE)/size.x*2.0-1.0;
- let x1=min(f32((tile.x+1u)*TILE_SIZE)/size.x,1.0)*2.0-1.0;
- let y0=1.0-f32(tile.y*TILE_SIZE)/size.y*2.0;
- let y1=1.0-min(f32((tile.y+1u)*TILE_SIZE)/size.y,1.0)*2.0;
- var box:Box;
- box.lo=vec3f(1e30);
- box.hi=vec3f(-1e30);
- for(var corner=0u;corner<8u;corner++){
-  let px=select(x0,x1,(corner&1u)!=0u);
-  let py=select(y0,y1,(corner&2u)!=0u);
-  let pz=select(front,back,(corner&4u)!=0u);
-  let world=unproject(vec3f(px,py,pz));
-  box.lo=min(box.lo,world);
-  box.hi=max(box.hi,world);
- }
- return box;
-}
-fn sphereTouchesBox(box:Box,centre:vec3f,radius:f32)->bool{
- let outside=max(box.lo-centre,centre-box.hi);
- let clamped=max(outside,vec3f(0.0));
- return dot(clamped,clamped)<=radius*radius;
-}
-/** Rank of a kept light: the number of kept bits before it in the same slice. */
-fn rankBefore(mask:u32,lane:u32)->u32{
- let word=mask+lane/32u;
- var rank=0u;
- for(var before=mask;before<word;before++){rank=rank+countOneBits(atomicLoad(&hits[before]));}
- return rank+countOneBits(atomicLoad(&hits[word])&((1u<<(lane%32u))-1u));
-}
-fn maskHolds(mask:u32,lane:u32)->bool{
- return (atomicLoad(&hits[mask+lane/32u])&(1u<<(lane%32u)))!=0u;
-}
-fn maskTotal(mask:u32)->u32{
- var total=0u;
- for(var w=0u;w<${WORDS}u;w++){total=total+countOneBits(atomicLoad(&hits[mask+w]));}
- return total;
-}
-@compute @workgroup_size(${LIGHT_SETTINGS.tileSize},${LIGHT_SETTINGS.tileSize},1)
-fn lightTiles(@builtin(workgroup_id) tile:vec3u,@builtin(local_invocation_index) lane:u32){
- if(lane==0u){
-  atomicStore(&nearest,0u);
-  atomicStore(&farthest,0xffffffffu);
-  atomicStore(&covered,0u);
-  for(var word=0u;word<${2 * WORDS}u;word++){atomicStore(&hits[word],0u);}
- }
- workgroupBarrier();
- let pixel=vec2u(tile.x*TILE_SIZE+lane%TILE_SIZE,tile.y*TILE_SIZE+lane/TILE_SIZE);
- if(pixel.x<u32(view.viewport.x)&&pixel.y<u32(view.viewport.y)){
-  let z=textureLoad(depth,vec2i(pixel),0);
-  if(z>${DEPTH_CLEAR}.0){
-   atomicMax(&nearest,bitcast<u32>(z));
-   atomicMin(&farthest,bitcast<u32>(z));
-   atomicStore(&covered,1u);
-  }
- }
- workgroupBarrier();
- if(lane==0u){
-  if(atomicLoad(&covered)==1u){
-   let front=bitcast<f32>(atomicLoad(&nearest));
-   let back=bitcast<f32>(atomicLoad(&farthest));
-   opaqueBox=tileBox(tile.xy,front,back);
-   blendBox=tileBox(tile.xy,${DEPTH_NEAR}.0,back);
-  }else{
-   // Nothing to unproject at the back: the whole world, where no light is rejected.
-   var whole:Box;whole.lo=vec3f(-1.0e30);whole.hi=vec3f(1.0e30);
-   opaqueBox=whole;blendBox=whole;
-  }
- }
- workgroupBarrier();
- let count=min(lights.count,MAX_LIGHTS);
- if(lane<count){
-  let light=lights.items[lane];
-  // A directional light reaches everywhere: no tile box can reject it. The others are kept
-  // only if their range sphere touches the slice's world box.
-  let sun=isSun(light);
-  let bit=1u<<(lane%32u);
-  if(atomicLoad(&covered)==1u&&(sun||sphereTouchesBox(opaqueBox,light.positionRange.xyz,light.positionRange.w))){
-   atomicOr(&hits[OPAQUE_MASK+lane/32u],bit);
-  }
-  if(sun||sphereTouchesBox(blendBox,light.positionRange.xyz,light.positionRange.w)){
-   atomicOr(&hits[BLEND_MASK+lane/32u],bit);
-  }
- }
- workgroupBarrier();
- // Parallel compact: each thread writes its light at its rank, so each list carries the same
- // light ranks in the same increasing order as the single-thread loop it replaces.
- let base=(tile.y*u32(view.viewport.z)+tile.x)*TILE_STRIDE;
- if(lane<count&&maskHolds(OPAQUE_MASK,lane)){
-  let rank=rankBefore(OPAQUE_MASK,lane);
-  if(rank<MAX_TILE_LIGHTS){tiles[base+4u+rank]=lane;}
- }
- if(lane<count&&maskHolds(BLEND_MASK,lane)){
-  let rank=rankBefore(BLEND_MASK,lane);
-  if(rank<MAX_TILE_LIGHTS){tiles[base+TILE_BLEND_BASE+rank]=lane;}
- }
- if(lane==0u){
-  let requested=maskTotal(OPAQUE_MASK);
-  let blendRequested=maskTotal(BLEND_MASK);
-  tiles[base]=min(requested,MAX_TILE_LIGHTS);
-  tiles[base+1u]=requested;
-  tiles[base+2u]=min(blendRequested,MAX_TILE_LIGHTS);
-  tiles[base+3u]=blendRequested;
- }
-}`;
+export const lightTilesShader = () =>
+  wgslProgram(
+    `${TILE_PASS_HEAD_TEXT}
+${TILE_PASS_SETUP_TEXT}
+${TILE_PASS_INJECT_TEXT}
+${TILE_PASS_COMPACT_TEXT}`,
+    [
+      directLightWgsl(),
+      gridCompactWgsl(LIGHT_SETTINGS.gridSlices),
+      GRID_BOUNDS_WGSL,
+      GRID_CULL_WGSL,
+    ],
+  )

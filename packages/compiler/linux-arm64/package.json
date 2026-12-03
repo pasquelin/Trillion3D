@@ -1,0 +1,28 @@
+{
+  "name": "@trillion3d/compiler-linux-arm64",
+  "version": "1.0.0",
+  "description": "The Trillion3D compiler built for Linux on arm64 (glibc); installed by trillion3d, which picks it by platform.",
+  "private": true,
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "os": [
+    "linux"
+  ],
+  "cpu": [
+    "arm64"
+  ],
+  "libc": [
+    "glibc"
+  ],
+  "files": [
+    "bin"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pasquelin/Trillion3D.git",
+    "directory": "packages/compiler/linux-arm64"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}

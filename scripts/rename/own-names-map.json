@@ -1,0 +1,1453 @@
+{
+  "about": [
+    "The map `rename-own-names.ts` applies: every name coined by another engine, or copied from its sources, gets the engine's own word.",
+    "folders: [old path, new path], a prefix of every path below it; a folder the map does not list still has its name renamed by `identifiers`.",
+    "files: [old file name, new file name], wherever the name stands; every other file name goes through `identifiers`, a Markdown file's and a folder with dashes in kebab case, a Rust one in snake case.",
+    "identifiers: one group per term. A form is [from, to]: camel (`screenProbe`), Pascal (`ScreenProbe`), SCREAMING (`SCREEN_PROBE`), matched as whole words of an identifier, inside longer ones too (`traceScreenProbes`), a plural `s` carried; a prose form (one with a space on either side) is also matched capitalised, in title case, in capitals and with `-`, `_` or a line break between its words. An acronym in a camel identifier takes the Pascal form (`isVSMPage` -> `isPagedShadowPage`); alone in prose it takes the prose form. `only`: the path prefixes a group applies to.",
+    "The script sorts every form longest first; the order below is for reading.",
+    "keep: names never touched though a term stands in them.",
+    "exclude: what this pass keeps as it is. paths: the prefixes of the files neither moved nor edited — the vendored crates, the physics module's layout headers and cook (a built module carries their digest), the compiler's messages file, and the physics layout whose keys that digest hashes (`packages/sdk-core/src/physics/layout.ts`). A name such a TypeScript file exports or imports by name keeps its spelling in every file. keys: the strings kept wherever they stand whole as code (a backticked word, a string, a fenced block), never in a sentence; one with `in`, only in the files those prefixes name. The cooked names of the mesh imprints and the baked light volume were lifted from it with format 13 (`base.ts`: the readers still take the earlier sections)",
+    "public: the names the site and the editor call, written to `public-delta.md` with every public name the scan finds changed.",
+    "Universal words of 3D stay: clipmap, froxel, hierarchical Z / HZB, distance field, radiosity, reservoir, ReSTIR, final gather, bent normal, sky light, hair strands, light shafts, HLOD, virtual texturing, cascades."
+  ],
+  "contentRoots": [
+    "packages/",
+    "scripts/",
+    "tests/",
+    "bench/",
+    "docs/",
+    "README.md",
+    "CONTRIBUTING.md"
+  ],
+  "contentTypes": [
+    ".ts",
+    ".mts",
+    ".cts",
+    ".js",
+    ".mjs",
+    ".wgsl",
+    ".rs",
+    ".cpp",
+    ".cc",
+    ".hpp",
+    ".h",
+    ".md",
+    ".json"
+  ],
+  "exclude": {
+    "paths": [
+      "scripts/rename/",
+      "graphify-out/",
+      "packages/physics-jolt-wasm/JoltPhysics",
+      "packages/asset-compiler-rust/vendor/",
+      "packages/page-codec-wasm/",
+      "packages/math/rust/",
+      "packages/physics-jolt-wasm/cook/",
+      "packages/physics-jolt-wasm/src/blob.h",
+      "packages/physics-jolt-wasm/src/layout.h",
+      "packages/physics-jolt-wasm/src/mesh.h",
+      "packages/physics-jolt-wasm/src/softSettings.h",
+      "packages/physics-jolt-wasm/src/words.h",
+      "packages/sdk-node/src/messages/messages.json",
+      "packages/sdk-core/src/physics/layout.ts",
+      "packages/sdk-core/src/contracts/renamedNames.test.ts",
+      "packages/sdk-browser/src/api/renamedFields.test.ts"
+    ],
+    "keys": ["BUILT_IN_FILTER.pawn"]
+  },
+  "folders": [
+    [
+      "packages/asset-compiler-rust/src/card_representation",
+      "packages/asset-compiler-rust/src/imprint_representation"
+    ],
+    [
+      "packages/asset-compiler-rust/src/volumetric_lightmap",
+      "packages/asset-compiler-rust/src/baked_light_volume"
+    ],
+    [
+      "packages/sdk-browser/src/lighting/bounce/irradianceField",
+      "packages/sdk-browser/src/lighting/bounce/diffuseGrid"
+    ],
+    [
+      "packages/sdk-browser/src/lighting/capsuleShadows",
+      "packages/sdk-browser/src/lighting/bodyShadows"
+    ],
+    [
+      "packages/sdk-browser/src/lighting/lightFunction",
+      "packages/sdk-browser/src/lighting/lightPattern"
+    ],
+    [
+      "packages/sdk-browser/src/lighting/reflectionCapture",
+      "packages/sdk-browser/src/lighting/cubeCapture"
+    ],
+    [
+      "packages/sdk-browser/src/lighting/reflections/hitLighting",
+      "packages/sdk-browser/src/lighting/reflections/hitShading"
+    ],
+    [
+      "packages/sdk-browser/src/lighting/reflections/radianceCache",
+      "packages/sdk-browser/src/lighting/reflections/probeCache"
+    ],
+    [
+      "packages/sdk-browser/src/lighting/shadows/vsm",
+      "packages/sdk-browser/src/lighting/shadows/pagedShadow"
+    ],
+    [
+      "packages/sdk-browser/src/lighting/surfaceCache",
+      "packages/sdk-browser/src/lighting/surfaceAtlas"
+    ],
+    [
+      "packages/sdk-browser/src/lighting/translucencyGi",
+      "packages/sdk-browser/src/lighting/translucentBounce"
+    ],
+    [
+      "packages/sdk-browser/src/lighting/volumetricLightmap",
+      "packages/sdk-browser/src/lighting/bakedLightVolume"
+    ],
+    [
+      "packages/sdk-browser/src/modules/bounce/irradianceField",
+      "packages/sdk-browser/src/modules/bounce/diffuseGrid"
+    ],
+    [
+      "packages/sdk-browser/src/modules/bounce/reservoirGather",
+      "packages/sdk-browser/src/modules/bounce/resampledGather"
+    ],
+    [
+      "packages/sdk-browser/src/modules/bounce/screen",
+      "packages/sdk-browser/src/modules/bounce/viewProbes"
+    ],
+    [
+      "packages/sdk-browser/src/modules/bounce/translucencyGi",
+      "packages/sdk-browser/src/modules/bounce/translucentBounce"
+    ],
+    [
+      "packages/sdk-browser/src/modules/lightFunctions",
+      "packages/sdk-browser/src/modules/lightPatterns"
+    ],
+    ["packages/sdk-browser/src/modules/pawn", "packages/sdk-browser/src/modules/avatar"],
+    [
+      "packages/sdk-browser/src/modules/reflectionCaptures",
+      "packages/sdk-browser/src/modules/cubeCaptures"
+    ],
+    [
+      "packages/sdk-browser/src/modules/reflections/hitLighting",
+      "packages/sdk-browser/src/modules/reflections/hitShading"
+    ],
+    [
+      "packages/sdk-browser/src/modules/reflections/radianceCache",
+      "packages/sdk-browser/src/modules/reflections/probeCache"
+    ],
+    [
+      "packages/sdk-browser/src/modules/shadows/capsuleShadows",
+      "packages/sdk-browser/src/modules/shadows/bodyShadows"
+    ],
+    [
+      "packages/sdk-browser/src/modules/shadows/vsm",
+      "packages/sdk-browser/src/modules/shadows/pagedShadow"
+    ],
+    [
+      "packages/sdk-browser/src/modules/translucencyVolume",
+      "packages/sdk-browser/src/modules/translucentLightVolume"
+    ],
+    [
+      "packages/sdk-browser/src/modules/worldPartition",
+      "packages/sdk-browser/src/modules/worldGrid"
+    ],
+    [
+      "packages/sdk-browser/src/visibility/customDepth",
+      "packages/sdk-browser/src/visibility/markedDepth"
+    ],
+    ["packages/sdk-core/src/lighting/surfaceCache", "packages/sdk-core/src/lighting/surfaceAtlas"],
+    ["packages/sdk-core/src/modules/lightFunctions", "packages/sdk-core/src/modules/lightPatterns"],
+    ["packages/sdk-core/src/modules/pawn", "packages/sdk-core/src/modules/avatar"],
+    [
+      "packages/sdk-core/src/modules/reflectionCaptures",
+      "packages/sdk-core/src/modules/cubeCaptures"
+    ],
+    [
+      "packages/sdk-core/src/modules/translucencyVolume",
+      "packages/sdk-core/src/modules/translucentLightVolume"
+    ],
+    ["packages/sdk-core/src/modules/worldPartition", "packages/sdk-core/src/modules/worldGrid"],
+    [
+      "packages/sdk-core/src/scene/heterogeneousVolume",
+      "packages/sdk-core/src/scene/densityVolume"
+    ],
+    ["packages/sdk-core/src/scene/localFog", "packages/sdk-core/src/scene/fogSphere"],
+    ["packages/sdk-core/src/scene/reflectionCapture", "packages/sdk-core/src/scene/cubeCapture"],
+    ["packages/sdk-core/src/world/camera/cine", "packages/sdk-core/src/world/camera/film"],
+    ["tests/gpu/vsm", "tests/gpu/paged-shadow"]
+  ],
+  "files": [
+    ["unrealRotator.fixture.ts", "zUpRotator.fixture.ts"],
+    ["sequencer.md", "sequence-player.md"],
+    ["surface-cache.md", "surface-atlas.md"],
+    ["surface-cache-debug-views.md", "surface-atlas-debug-views.md"],
+    ["reservoir-gather-of-the-indirect-light.md", "resampled-gather-of-the-indirect-light.md"],
+    ["volumetric-lightmap.md", "baked-light-volume.md"],
+    ["volumetric-lightmapbin.md", "baked-light-volumebin.md"],
+    ["light-functions.md", "light-patterns.md"],
+    ["the-custom-depth-and-stencil.md", "the-marked-depth-and-stencil.md"],
+    ["custom-depth-and-stencil.md", "marked-depth-and-stencil.md"],
+    ["hair-strands-custom-depth.md", "hair-strands-marked-depth.md"],
+    [
+      "a-see-through-surface-lit-from-the-translucency-lighting-vol.md",
+      "a-see-through-surface-lit-from-the-translucent-light-volume.md"
+    ]
+  ],
+  "keep": [
+    "ImpostorCard",
+    "impostorCard",
+    "impostor card",
+    "leaf card",
+    "grass card",
+    "hair card",
+    "translucentBounceLightingDataFormat",
+    "TRANSLUCENT_BOUNCE_LIGHTING_DATA_FORMATS"
+  ],
+  "identifiers": [
+    {
+      "term": "copied rotator arithmetic (tests and one engine helper)",
+      "forms": [
+        ["quatToUnreal", "quatToZUp"],
+        ["unrealRotator", "zUpRotator"],
+        ["ueRotationLag", "zUpRotationLag"],
+        ["unrealYawLag", "zUpYawLag"],
+        ["ueQuaternion", "zUpQuaternion"],
+        ["unrealSlerp", "shortArcSlerp"],
+        ["ueQInterpTo", "zUpTurnToward"],
+        ["fromUnreal", "fromZUp"],
+        ["ueRotator", "rotatorOfZUp"],
+        ["unrealLag", "zUpLag"],
+        ["toUnreal", "toZUp"],
+        ["ueSlerp", "zUpSlerp"]
+      ]
+    },
+    {
+      "term": "editor gesture scheme in a test",
+      "only": ["packages/sdk-browser/src/camera/controls/gestures.test.ts"],
+      "forms": [["UNREAL", "ALT_CHORD_SCHEME"]]
+    },
+    {
+      "term": "spring arm default in the LLM schema",
+      "only": ["packages/sdk-core/src/llm/springArmSchema.ts"],
+      "forms": [["unreal", "armDefault"]]
+    },
+    {
+      "term": "copied tolerance macros",
+      "forms": [
+        ["UE_DOUBLE_SMALL_NUMBER", "TINY_TOLERANCE"],
+        ["UE_KINDA_SMALL_NUMBER", "SMALL_TOLERANCE"],
+        ["KINDA_SMALL_NUMBER", "SMALL_TOLERANCE"],
+        ["KINDA_SMALL", "SMALL_TOLERANCE"],
+        ["SMALL_NUMBER", "TINY_TOLERANCE"]
+      ]
+    },
+    {
+      "term": "copied macros",
+      "forms": [
+        ["AVSM_INVALID_PIXEL_OFFSET", "ADAPTIVE_VOLUME_SHADOW_NO_OFFSET"],
+        ["HAIR_AABB_PRECISION_SCALE", "HAIR_BOUNDS_QUANTUM_SCALE"],
+        ["SUB_ALLOCATION_RES_LEVEL", "SHARED_PAGE_IMPRINT_LEVEL"],
+        ["SUBSTRATE_TILE_SIZE", "CLOSURE_TILE_SIZE"],
+        ["HAIR_MAX_VOXEL_SIZE", "HAIR_VOXEL_SIZE_MAX"],
+        ["HAIR_MIN_VOXEL_SIZE", "HAIR_VOXEL_SIZE_MIN"],
+        ["HAIR_VOXEL_TRACES", "HAIR_VOXEL_RAY_COUNT"],
+        ["OIT_PASS_SEPARATE", "OIT_PASS_SPLIT"],
+        ["LUMEN_MAX_VIEWS", "SURFACE_ATLAS_MAX_VIEWS"],
+        ["OIT_PASS_REGULAR", "OIT_PASS_MAIN"],
+        ["VOXEL_HAIR_MASK", "HAIR_VOXEL_MASK"],
+        ["HAIR_TILE_SIZE", "HAIR_TILE_EDGE"],
+        ["AVSM_NULL_PTR", "ADAPTIVE_VOLUME_SHADOW_NULL"],
+        ["MAX_RES_LEVEL", "MAX_IMPRINT_LEVEL"],
+        ["MIN_RES_LEVEL", "MIN_IMPRINT_LEVEL"]
+      ]
+    },
+    {
+      "term": "copied functions",
+      "forms": [
+        ["convertVolumetricShadowMapToBeerLawShadowMap", "convertVolumeShadowMapToBeerLaw"],
+        ["markTopLevelGridVoxelsForFrustumGrid", "markHighGridCellsForViewGrid"],
+        ["setRasterizeBottomLevelGridIndirectArgs", "setRasterizeLowGridArgs"],
+        ["distanceToNearestSurfaceForObject", "fieldDistanceToObject"],
+        ["distanceToMeshSurfaceStandalone", "fieldDistanceToMesh"],
+        ["renderTransmittanceWithVoxelGrid", "renderTransmittanceThroughGrid"],
+        ["hasDistanceFieldRepresentation", "hasFieldShape"],
+        ["topLevelGridCalculateVoxelSize", "highGridCellSize"],
+        ["allocateSparseVoxelsToRefine", "allocateSparseCellsToRefine"],
+        ["compressVolumetricShadowMap", "compressVolumeShadowMap"],
+        ["distantIlluminationRescale", "distantLightRescale"],
+        ["irradianceBounce0Rescale", "diffuseBounce0Rescale"],
+        ["irradianceBounce1Rescale", "diffuseBounce1Rescale"],
+        ["rasterizeBottomLevelGrid", "rasterizeLowGrid"],
+        ["allocateBottomLevelGrid", "allocateLowGrid"],
+        ["buildMajorantVoxelGrid", "buildMaxDensityGrid"],
+        ["topLevelGridResolution", "highGridResolution"],
+        ["selectMaxUpdateBucket", "pickFullestUpdateBucket"],
+        ["forceEvictEntireCache", "evictWholeAtlas"],
+        ["hairColorToAbsorption", "absorptionOfHairColour"],
+        ["reallocVirtualSurface", "reallocAtlasSurface"],
+        ["createSparseVoxelBlas", "createSparseCellBlas"],
+        ["allocateSparseVoxels", "allocateSparseCells"],
+        ["forceEvictHiResPages", "evictFinePages"],
+        ["freeVirtualSurface", "freeAtlasSurface"],
+        ["refineSparseVoxels", "refineSparseCells"],
+        ["loadDfObjectBounds", "loadFieldObjectBounds"],
+        ["loadDfObjectData", "loadFieldObjectData"],
+        ["loadDfAssetData", "loadFieldAssetData"],
+        ["unpackHairSample", "unpackHairPoint"],
+        ["evaluateEnvHair", "hairEnvironmentLight"],
+        ["packHairSample", "packHairPoint"],
+        ["hairLutSampler", "hairTableSampler"],
+        ["sampleHairLut", "readHairTable"],
+        ["HairLut", "HairTable"],
+        ["ReferenceMode", "ExactMode"]
+      ]
+    },
+    {
+      "term": "sky bent normal (a copied name; bent normal itself stays)",
+      "forms": [
+        ["skyBentNormal", "skyOpenDirection"],
+        ["SkyBentNormal", "SkyOpenDirection"],
+        ["SKY_BENT_NORMAL", "SKY_OPEN_DIRECTION"]
+      ]
+    },
+    {
+      "term": "adaptive volumetric shadow map",
+      "forms": [
+        ["avsm", "adaptiveVolumeShadow"],
+        ["Avsm", "AdaptiveVolumeShadow"],
+        ["AVSM", "ADAPTIVE_VOLUME_SHADOW"],
+        ["AVSM", "adaptive volume shadow map"],
+        ["avsm maps packed", "adaptive volume shadow map pack"]
+      ]
+    },
+    {
+      "term": "virtual shadow map compounds",
+      "forms": [
+        ["vsmShadowed", "pagedMapShadowed"],
+        ["VsmShadowed", "PagedMapShadowed"],
+        ["vsmShadow", "pagedShadowMap"],
+        ["VsmShadow", "PagedShadowMap"],
+        ["VSM_SHADOW", "PAGED_SHADOW_MAP"],
+        ["shadowVsmMaps", "shadowPagedMapCount"],
+        ["shadowVsm", "shadowPagedMap"],
+        ["ShadowVsm", "ShadowPagedMap"],
+        ["SHADOW_VSM", "SHADOW_PAGED_MAP"],
+        ["VSM_TB", "PAGED_SHADOW_THROTTLE"]
+      ]
+    },
+    {
+      "term": "virtual shadow map",
+      "forms": [
+        ["virtualShadowMap", "pagedShadowMap"],
+        ["VirtualShadowMap", "PagedShadowMap"],
+        ["VIRTUAL_SHADOW_MAP", "PAGED_SHADOW_MAP"],
+        ["virtual shadow map", "paged shadow map"]
+      ]
+    },
+    {
+      "term": "VSM",
+      "forms": [
+        ["vsm", "pagedShadow"],
+        ["Vsm", "PagedShadow"],
+        ["VSM", "PAGED_SHADOW"],
+        ["VSM", "paged shadow map"]
+      ]
+    },
+    {
+      "term": "virtual shadow",
+      "forms": [
+        ["planVirtualShadowFrame", "planPagedShadowMaps"],
+        ["commitVirtualShadowFrame", "commitPagedShadowMaps"],
+        ["finishVirtualShadowFrame", "finishPagedShadowMaps"],
+        ["markVirtualShadowRendered", "markPagedShadowMapsRendered"],
+        ["encodeVirtualShadowProjection", "encodeOpaqueShadowProjection"],
+        ["virtualShadow", "pagedShadow"],
+        ["VirtualShadow", "PagedShadow"],
+        ["VIRTUAL_SHADOW", "PAGED_SHADOW"],
+        ["virtual shadow", "paged shadow"]
+      ]
+    },
+    {
+      "term": "SMRT",
+      "forms": [
+        ["shadowSmrt", "shadowMarch"],
+        ["ShadowSmrt", "ShadowMarch"],
+        ["SHADOW_SMRT", "SHADOW_MARCH"],
+        ["smrt", "shadowMarch"],
+        ["Smrt", "ShadowMarch"],
+        ["SMRT", "SHADOW_MARCH"],
+        ["SMRT", "shadow march"]
+      ]
+    },
+    {
+      "term": "physical page",
+      "forms": [
+        ["physicalPage", "poolPage"],
+        ["PhysicalPage", "PoolPage"],
+        ["PHYSICAL_PAGE", "POOL_PAGE"],
+        ["physical page", "pool page"]
+      ]
+    },
+    {
+      "term": "physical pool",
+      "forms": [
+        ["physicalPool", "pagePool"],
+        ["PhysicalPool", "PagePool"],
+        ["PHYSICAL_POOL", "PAGE_POOL"],
+        ["physical pool", "page pool"]
+      ]
+    },
+    {
+      "term": "screen probe",
+      "forms": [
+        ["screenProbe", "viewProbe"],
+        ["ScreenProbe", "ViewProbe"],
+        ["SCREEN_PROBE", "VIEW_PROBE"],
+        ["screen probe", "view probe"]
+      ]
+    },
+    {
+      "term": "surface cache",
+      "forms": [
+        ["surfaceCache", "surfaceAtlas"],
+        ["SurfaceCache", "SurfaceAtlas"],
+        ["SURFACE_CACHE", "SURFACE_ATLAS"],
+        ["surface cache", "surface atlas"]
+      ]
+    },
+    {
+      "term": "mesh card",
+      "forms": [
+        ["meshCard", "meshImprint"],
+        ["MeshCard", "MeshImprint"],
+        ["MESH_CARD", "MESH_IMPRINT"],
+        ["meshcards", "meshimprints"],
+        ["mesh card", "mesh imprint"]
+      ]
+    },
+    {
+      "term": "card atlas",
+      "forms": [
+        ["cardAtlas", "imprintAtlas"],
+        ["CardAtlas", "ImprintAtlas"],
+        ["CARD_ATLAS", "IMPRINT_ATLAS"],
+        ["card atlas", "imprint atlas"]
+      ]
+    },
+    {
+      "term": "card",
+      "forms": [
+        ["card", "imprint"],
+        ["Card", "Imprint"],
+        ["CARD", "IMPRINT"]
+      ]
+    },
+    {
+      "term": "radiance cache",
+      "forms": [
+        ["radianceCache", "probeCache"],
+        ["RadianceCache", "ProbeCache"],
+        ["RADIANCE_CACHE", "PROBE_CACHE"],
+        ["radiance cache", "probe cache"]
+      ]
+    },
+    {
+      "term": "irradiance field",
+      "forms": [
+        ["irradianceField", "diffuseGrid"],
+        ["IrradianceField", "DiffuseGrid"],
+        ["IRRADIANCE_FIELD", "DIFFUSE_GRID"],
+        ["irradiance field", "diffuse grid"]
+      ]
+    },
+    {
+      "term": "reservoir gather",
+      "forms": [
+        ["reservoirGather", "resampledGather"],
+        ["ReservoirGather", "ResampledGather"],
+        ["RESERVOIR_GATHER", "RESAMPLED_GATHER"],
+        ["reservoir gather", "resampled gather"]
+      ]
+    },
+    {
+      "term": "short range occlusion",
+      "forms": [
+        ["shortRangeOcclusion", "nearOcclusion"],
+        ["ShortRangeOcclusion", "NearOcclusion"],
+        ["SHORT_RANGE_OCCLUSION", "NEAR_OCCLUSION"],
+        ["short range occlusion", "near occlusion"]
+      ]
+    },
+    {
+      "term": "short range AO",
+      "forms": [
+        ["shortRangeAO", "nearOcclusion"],
+        ["ShortRangeAO", "NearOcclusion"],
+        ["shortRangeAo", "nearOcclusion"],
+        ["ShortRangeAo", "NearOcclusion"],
+        ["SHORT_RANGE_AO", "NEAR_OCCLUSION"],
+        ["short range AO", "near occlusion"],
+        ["short range ao", "near occlusion"]
+      ]
+    },
+    {
+      "term": "short range GI",
+      "forms": [
+        ["shortRangeGI", "nearBounce"],
+        ["ShortRangeGI", "NearBounce"],
+        ["shortRangeGi", "nearBounce"],
+        ["ShortRangeGi", "NearBounce"],
+        ["SHORT_RANGE_GI", "NEAR_BOUNCE"],
+        ["short range GI", "near bounce"],
+        ["short range gi", "near bounce"]
+      ]
+    },
+    {
+      "term": "short range",
+      "forms": [
+        ["shortRange", "nearOcclusion"],
+        ["ShortRange", "NearOcclusion"],
+        ["SHORT_RANGE", "NEAR_OCCLUSION"]
+      ]
+    },
+    {
+      "term": "hit lighting",
+      "forms": [
+        ["hitLighting", "hitShading"],
+        ["HitLighting", "HitShading"],
+        ["HIT_LIGHTING", "HIT_SHADING"],
+        ["hit lighting", "hit shading"],
+        ["hitLit", "hitShaded"],
+        ["HitLit", "HitShaded"],
+        ["HIT_LIT", "HIT_SHADED"]
+      ]
+    },
+    {
+      "term": "mesh distance field",
+      "forms": [
+        ["meshDistanceField", "meshField"],
+        ["MeshDistanceField", "MeshField"],
+        ["MESH_DISTANCE_FIELD", "MESH_FIELD"],
+        ["mesh distance field", "mesh field"]
+      ]
+    },
+    {
+      "term": "global distance field",
+      "forms": [
+        ["globalDistanceField", "worldField"],
+        ["GlobalDistanceField", "WorldField"],
+        ["GLOBAL_DISTANCE_FIELD", "WORLD_FIELD"],
+        ["global distance field", "world field"]
+      ]
+    },
+    {
+      "term": "distance field occlusion",
+      "forms": [
+        ["distanceFieldOcclusion", "fieldSkyOcclusion"],
+        ["DistanceFieldOcclusion", "FieldSkyOcclusion"],
+        ["DISTANCE_FIELD_OCCLUSION", "FIELD_SKY_OCCLUSION"],
+        ["distance field occlusion", "field sky occlusion"]
+      ]
+    },
+    {
+      "term": "distance field shadow",
+      "forms": [
+        ["distanceFieldShadows", "fieldShadowCascade"],
+        ["distanceFieldShadow", "fieldShadow"],
+        ["DistanceFieldShadow", "FieldShadow"],
+        ["DISTANCE_FIELD_SHADOW", "FIELD_SHADOW"],
+        ["distance field shadow", "field shadow"]
+      ]
+    },
+    {
+      "term": "capsule shadow",
+      "forms": [
+        ["capsuleShadow", "bodyShadow"],
+        ["CapsuleShadow", "BodyShadow"],
+        ["CAPSULE_SHADOW", "BODY_SHADOW"],
+        ["capsule shadow", "body shadow"]
+      ]
+    },
+    {
+      "term": "translucency lighting volume",
+      "forms": [
+        ["translucencyLightingVolume", "translucentLightVolume"],
+        ["TranslucencyLightingVolume", "TranslucentLightVolume"],
+        ["TRANSLUCENCY_LIGHTING_VOLUME", "TRANSLUCENT_LIGHT_VOLUME"],
+        ["translucency lighting volume", "translucent light volume"]
+      ]
+    },
+    {
+      "term": "translucency volume",
+      "forms": [
+        ["translucencyVolume", "translucentLightVolume"],
+        ["TranslucencyVolume", "TranslucentLightVolume"],
+        ["TRANSLUCENCY_VOLUME", "TRANSLUCENT_LIGHT_VOLUME"],
+        ["translucency volume", "translucent light volume"]
+      ]
+    },
+    {
+      "term": "translucency GI",
+      "forms": [
+        ["translucencyGi", "translucentBounce"],
+        ["TranslucencyGi", "TranslucentBounce"],
+        ["translucencyGI", "translucentBounce"],
+        ["TranslucencyGI", "TranslucentBounce"],
+        ["TRANSLUCENCY_GI", "TRANSLUCENT_BOUNCE"],
+        ["translucency GI", "translucent bounce"],
+        ["translucency gi", "translucent bounce"]
+      ]
+    },
+    {
+      "term": "translucency lighting (a material mode: where a see-through surface takes its light)",
+      "forms": [
+        ["translucencyLightingOf", "litFromCodeOf"],
+        ["translucencyLighting", "litFrom"],
+        ["TranslucencyLighting", "LitFrom"],
+        ["TRANSLUCENCY_LIGHTING", "LIT_FROM"]
+      ]
+    },
+    {
+      "term": "translucent light volume initials (TV: the other engine's translucency volume)",
+      "forms": [
+        ["TV_DEBUG_BOXES_WGSL", "TRANSLUCENT_LIGHT_VOLUME_DEBUG_BOXES_WGSL"],
+        ["TV_DEBUG_CORNER_WGSL", "TRANSLUCENT_LIGHT_VOLUME_DEBUG_CORNER_WGSL"],
+        ["TV_DEBUG_CULL_WGSL", "TRANSLUCENT_LIGHT_VOLUME_DEBUG_CULL_WGSL"],
+        ["TV_DEBUG_VISUALIZE_WGSL", "TRANSLUCENT_LIGHT_VOLUME_DEBUG_VISUALIZE_WGSL"],
+        ["TV_FRAME_WGSL", "TRANSLUCENT_LIGHT_VOLUME_FRAME_WGSL"],
+        ["TV_L0", "LV_LOBE_L0"],
+        ["TV_L1", "LV_LOBE_L1"],
+        ["TV_SH_WGSL", "TRANSLUCENT_LIGHT_VOLUME_SH_WGSL"],
+        ["TV_TEXEL_WGSL", "TRANSLUCENT_LIGHT_VOLUME_TEXEL_WGSL"],
+        ["TV_Y0", "LV_BASIS_Y0"],
+        ["TV_Y1", "LV_BASIS_Y1"],
+        ["TvTexel", "LvTexel"],
+        ["tvAmbient", "lvAmbient"],
+        ["tvArgs", "lvArgs"],
+        ["tvAt", "lvTexelAt"],
+        ["tvBasis", "lvBasis"],
+        ["tvBlurWeight", "lvBlurWeight"],
+        ["tvBlurred", "lvBlurred"],
+        ["tvBorder", "lvBorder"],
+        ["tvCellPoint", "lvCellPoint"],
+        ["tvCount", "lvCount"],
+        ["tvDebugBoxes", "lvDebugBoxes"],
+        ["tvDebugCorner", "lvDebugCorner"],
+        ["tvDebugCull", "lvDebugCull"],
+        ["tvDilated", "lvDilated"],
+        ["tvDirectional", "lvDirectional"],
+        ["tvEmpty", "lvEmpty"],
+        ["tvHistoryMarks", "lvHistoryMarks"],
+        ["tvInject", "lvInject"],
+        ["tvInjectWeighted", "lvInjectWeighted"],
+        ["tvInjected", "lvInjected"],
+        ["tvInjectedIn", "lvInjectedIn"],
+        ["tvIrradiance", "lvIrradiance"],
+        ["tvList", "lvList"],
+        ["tvLoad", "lvLoad"],
+        ["tvMarked", "lvMarked"],
+        ["tvMarkedCount", "lvMarkedCount"],
+        ["tvMarkedIn", "lvMarkedIn"],
+        ["tvMarks", "lvMarks"],
+        ["tvNormalisedAmbient", "lvNormalisedAmbient"],
+        ["tvPointOffset", "lvPointOffset"],
+        ["tvRanks", "lvRanks"],
+        ["tvSlab", "lvSlab"],
+        ["tvStore", "lvStore"],
+        ["tvVisualizeFs", "lvVisualizeFs"],
+        ["tvVisualizeVs", "lvVisualizeVs"],
+        ["tvVolume", "lvVolume"],
+        ["tvWritten", "lvWritten"]
+      ]
+    },
+    {
+      "term": "translucent light volume frame uniform (the programs' tv)",
+      "only": [
+        "packages/sdk-browser/src/blend/radianceMark",
+        "packages/sdk-browser/src/lighting/translucency/",
+        "packages/sdk-browser/src/modules/translucentLightVolume/"
+      ],
+      "forms": [["tv", "lv"]]
+    },
+    {
+      "term": "light function",
+      "forms": [
+        ["lightFunction", "lightPattern"],
+        ["LightFunction", "LightPattern"],
+        ["LIGHT_FUNCTION", "LIGHT_PATTERN"],
+        ["light function", "light pattern"]
+      ]
+    },
+    {
+      "term": "volumetric lightmap",
+      "forms": [
+        ["volumetricLightmap", "bakedLightVolume"],
+        ["VolumetricLightmap", "BakedLightVolume"],
+        ["volumetricLightMap", "bakedLightVolume"],
+        ["VolumetricLightMap", "BakedLightVolume"],
+        ["VOLUMETRIC_LIGHTMAP", "BAKED_LIGHT_VOLUME"],
+        ["VOLUMETRIC_LIGHT_MAP", "BAKED_LIGHT_VOLUME"],
+        ["volumetric lightmap", "baked light volume"],
+        ["volumetric light map", "baked light volume"]
+      ]
+    },
+    {
+      "term": "lighting channel",
+      "forms": [
+        ["lightingChannel", "lightGroup"],
+        ["LightingChannel", "LightGroup"],
+        ["LIGHTING_CHANNEL", "LIGHT_GROUP"],
+        ["lighting channel", "light group"]
+      ]
+    },
+    {
+      "term": "single layer water",
+      "forms": [
+        ["singleLayerWater", "thinWater"],
+        ["SingleLayerWater", "ThinWater"],
+        ["SINGLE_LAYER_WATER", "THIN_WATER"],
+        ["single layer water", "thin water"]
+      ]
+    },
+    {
+      "term": "single layer (the thin water proof)",
+      "only": ["tests/gpu/water/"],
+      "forms": [
+        ["singleLayer", "thinWater"],
+        ["SingleLayer", "ThinWater"],
+        ["SINGLE_LAYER", "THIN_WATER"],
+        ["single layer", "thin water"]
+      ]
+    },
+    {
+      "term": "heterogeneous volume",
+      "forms": [
+        ["heterogeneousVolume", "densityVolume"],
+        ["HeterogeneousVolume", "DensityVolume"],
+        ["HETEROGENEOUS_VOLUME", "DENSITY_VOLUME"],
+        ["heterogeneous volume", "density volume"]
+      ]
+    },
+    {
+      "term": "heterogeneous",
+      "forms": [
+        ["heterogeneous", "densityVolume"],
+        ["Heterogeneous", "DensityVolume"],
+        ["HETEROGENEOUS", "DENSITY_VOLUME"]
+      ]
+    },
+    {
+      "term": "density volume initials (HV: the other engine's heterogeneous volume)",
+      "forms": [
+        ["HV_ADAPTIVE_VOLUME_SHADOW_BUILD_WGSL", "ADAPTIVE_VOLUME_SHADOW_BUILD_WGSL"],
+        ["HV_ADAPTIVE_VOLUME_SHADOW_PARAMS", "ADAPTIVE_VOLUME_SHADOW_BUILD_PARAMS"],
+        ["HV_AVSM_BUILD_WGSL", "ADAPTIVE_VOLUME_SHADOW_BUILD_WGSL"],
+        ["HV_AVSM_PARAMS", "ADAPTIVE_VOLUME_SHADOW_BUILD_PARAMS"],
+        ["HV_AVSM_PARAMS_BYTES", "ADAPTIVE_VOLUME_SHADOW_BUILD_PARAMS_BYTES"],
+        ["HV_ADAPTIVE_VOLUME_SHADOW_PARAMS_BYTES", "ADAPTIVE_VOLUME_SHADOW_BUILD_PARAMS_BYTES"],
+        ["HV_ALL_LIGHTS", "DENSITY_VOLUME_ALL_LIGHTS"],
+        ["HV_AMBIENT_OCCLUSION_WGSL", "DENSITY_VOLUME_AMBIENT_OCCLUSION_WGSL"],
+        ["HV_ATLAS", "DENSITY_VOLUME_ATLAS"],
+        ["HV_BAKE_WGSL", "DENSITY_VOLUME_BAKE_WGSL"],
+        ["HV_BINDING", "DENSITY_VOLUME_BINDING"],
+        ["HV_BOX_WALK_WGSL", "DENSITY_VOLUME_BOX_WALK_WGSL"],
+        ["HV_COMPOSITE_WGSL", "DENSITY_VOLUME_COMPOSITE_WGSL"],
+        ["HV_FOG_BINDINGS", "DENSITY_VOLUME_FOG_BINDINGS"],
+        ["HV_FORMAT", "DENSITY_VOLUME_FORMAT"],
+        ["HV_GAUSS3", "DV_GAUSS3"],
+        ["HV_GAUSS5", "DV_GAUSS5"],
+        ["HV_GRID_SAMPLE_BINDING", "DENSITY_VOLUME_GRID_SAMPLE_BINDING"],
+        ["HV_GRID_SAMPLE_WGSL", "DENSITY_VOLUME_GRID_SAMPLE_WGSL"],
+        ["HV_HOST_WGSL", "DENSITY_VOLUME_HOST_WGSL"],
+        ["HV_INTERSECT_AABB", "DENSITY_VOLUME_INTERSECT_AABB"],
+        ["HV_KERNELS_WGSL", "DENSITY_VOLUME_KERNELS_WGSL"],
+        ["HV_MAX_SPARSE", "DENSITY_VOLUME_MAX_SPARSE"],
+        ["HV_PIXEL_RAY", "DENSITY_VOLUME_PIXEL_RAY"],
+        ["HV_PIXEL_RAY_READ", "DENSITY_VOLUME_PIXEL_RAY_READ"],
+        ["HV_PRESHADING_MIPS_WGSL", "DENSITY_VOLUME_PRESHADING_MIPS_WGSL"],
+        ["HV_RAY", "DENSITY_VOLUME_RAY"],
+        ["HV_RAY_MARCH_WGSL", "DENSITY_VOLUME_RAY_MARCH_WGSL"],
+        ["HV_SAMPLED_FIXED", "DENSITY_VOLUME_SAMPLED_FIXED"],
+        ["HV_SHADOW", "BEER_MAP_UNIFORM"],
+        ["HV_SHADOW_BYTES", "BEER_MAP_UNIFORM_BYTES"],
+        ["HV_SHADOW_FACES", "BEER_MAP_FACES"],
+        ["HV_SVT_SLOTS", "DENSITY_VOLUME_SVT_SLOTS"],
+        ["HV_VELOCITY_WGSL", "DENSITY_VOLUME_VELOCITY_WGSL"],
+        ["HV_VIEW", "DENSITY_VOLUME_VIEW"],
+        ["HV_VIEW_BYTES", "DENSITY_VOLUME_VIEW_BYTES"],
+        ["HV_VOLUME", "DENSITY_VOLUME_UNIFORM"],
+        ["HV_VOLUME_BYTES", "DENSITY_VOLUME_UNIFORM_BYTES"],
+        ["HvAdaptiveVolumeShadowParams", "AdaptiveVolumeShadowBuildParams"],
+        ["HvAvsmParams", "AdaptiveVolumeShadowBuildParams"],
+        ["HvPixelRay", "DvPixelRay"],
+        ["HvRay", "DvRay"],
+        ["HvShadow", "DvShadow"],
+        ["HvVariant", "DensityVolumeVariant"],
+        ["HvView", "DvView"],
+        ["HvVolume", "DvVolume"],
+        ["HvVolumeData", "DensityVolumeUniformData"],
+        ["hvAdaptiveVolumeShadowShadowMain", "dvAdaptiveVolumeShadowMain"],
+        ["hvAmbient", "dvAmbient"],
+        ["hvAmbientOcclusion", "dvAmbientOcclusion"],
+        ["hvAmbientOcclusionMain", "dvAmbientOcclusionMain"],
+        ["hvBakeMain", "dvBakeMain"],
+        ["hvBakedAlbedo", "dvBakedAlbedo"],
+        ["hvBakedAt", "dvBakedAt"],
+        ["hvBakedEmission", "dvBakedEmission"],
+        ["hvBakedExtinction", "dvBakedExtinction"],
+        ["hvBakedLevel", "dvBakedLevel"],
+        ["hvBeerMap", "dvBeerMap"],
+        ["hvBeerMaps", "dvBeerMaps"],
+        ["hvBeerOut", "dvBeerOut"],
+        ["hvBeerPrevious", "dvBeerPrevious"],
+        ["hvBeerRead", "dvBeerRead"],
+        ["hvBeerShadowMain", "dvBeerShadowMain"],
+        ["hvBeerTransmittance", "dvBeerTransmittance"],
+        ["hvBlueNoise", "dvBlueNoise"],
+        ["hvBoxLevelSize", "dvBoxLevelSize"],
+        ["hvBoxNode", "dvBoxNode"],
+        ["hvBoxPack", "dvBoxPack"],
+        ["hvBoxUnpack", "dvBoxUnpack"],
+        ["hvBoxVolume", "dvBoxVolume"],
+        ["hvBoxes", "dvBoxes"],
+        ["hvCacheIn", "dvCacheIn"],
+        ["hvCacheOut", "dvCacheOut"],
+        ["hvCamera", "dvCamera"],
+        ["hvCameraBeer", "dvCameraBeer"],
+        ["hvCameraFog", "dvCameraFog"],
+        ["hvCameraReadWgsl", "densityVolumeCameraReadWgsl"],
+        ["hvCameraTexel", "dvCameraTexel"],
+        ["hvComposeBeerFragment", "dvComposeBeerFragment"],
+        ["hvComposeFragment", "dvComposeFragment"],
+        ["hvComposeIn", "dvComposeIn"],
+        ["hvComposeVertex", "dvComposeVertex"],
+        ["hvComputeTransmittance", "dvComputeTransmittance"],
+        ["hvContext", "dvContext"],
+        ["hvDepth", "dvDepth"],
+        ["hvDilateMain", "dvDilateMain"],
+        ["hvDownsample", "dvDownsample"],
+        ["hvDownsampled", "dvDownsampled"],
+        ["hvDownsampledAt", "dvDownsampledAt"],
+        ["hvEquiArea", "dvEquiArea"],
+        ["hvExistence", "dvExistence"],
+        ["hvExistenceMain", "dvExistenceMain"],
+        ["hvFilterMode", "dvFilterMode"],
+        ["hvFilterWidth", "dvFilterWidth"],
+        ["hvFiltered", "dvFiltered"],
+        ["hvFog", "dvFog"],
+        ["hvFrameIndex", "dvFrameIndex"],
+        ["hvG", "dvGraph"],
+        ["hvGenerateMips3D", "dvGenerateMips3D"],
+        ["hvGiVolume", "dvGiVolume"],
+        ["hvGridSampleMain", "dvGridSampleMain"],
+        ["hvHoldoutAdd", "dvHoldoutAdd"],
+        ["hvHoldoutFragment", "dvHoldoutFragment"],
+        ["hvHoldoutIn", "dvHoldoutIn"],
+        ["hvHoldsOut", "dvHoldsOut"],
+        ["hvImageIn", "dvImageIn"],
+        ["hvImageOut", "dvImageOut"],
+        ["hvIndirectInscattering", "dvIndirectInscattering"],
+        ["hvInit", "dvInit"],
+        ["hvInscatteringAt", "dvInscatteringAt"],
+        ["hvIntersectAabb", "dvIntersectAabb"],
+        ["hvIsBaked", "dvIsBaked"],
+        ["hvLightingCacheMain", "dvLightingCacheMain"],
+        ["hvLiveShadingMain", "dvLiveShadingMain"],
+        ["hvLoadLighting", "dvLoadLighting"],
+        ["hvMakeRay", "dvMakeRay"],
+        ["hvMapFactor", "dvMapFactor"],
+        ["hvNextVoxelSpan", "dvNextVoxelSpan"],
+        ["hvPixelRay", "dvPixelRay"],
+        ["hvPreExposure", "dvPreExposure"],
+        ["hvRayMarch", "dvRayMarch"],
+        ["hvRecalculateStepSize", "dvRecalculateStepSize"],
+        ["hvResolution", "dvResolution"],
+        ["hvSampleAlbedo", "dvSampleAlbedo"],
+        ["hvSampleEmission", "dvSampleEmission"],
+        ["hvSampleExtinction", "dvSampleExtinction"],
+        ["hvSampleLightingCache", "dvSampleLightingCache"],
+        ["hvSampler", "dvSampler"],
+        ["hvShadow", "dvShadow"],
+        ["hvShadowBias", "dvShadowBias"],
+        ["hvShadowStepSize", "dvShadowStepSize"],
+        ["hvShadowedInscattering", "dvShadowedInscattering"],
+        ["hvStepCount", "dvStepCount"],
+        ["hvStepSize", "dvStepSize"],
+        ["hvStoreCache", "dvStoreCache"],
+        ["hvStoreLighting", "dvStoreLighting"],
+        ["hvTaa", "dvTaaView"],
+        ["hvTexelTransmittance", "dvTexelTransmittance"],
+        ["hvTransmittanceToLight", "dvTransmittanceToLight"],
+        ["hvUpsampleMode", "dvUpsampleMode"],
+        ["hvUpsampled", "dvUpsampled"],
+        ["hvUsesBoxes", "dvUsesBoxes"],
+        ["hvUsesExistence", "dvUsesExistence"],
+        ["hvValues", "dvValues"],
+        ["hvVelocity", "dvVelocity"],
+        ["hvView", "dvView"],
+        ["hvViewMin", "dvViewMin"],
+        ["hvViewSize", "dvViewSize"],
+        ["hvViewStepSize", "dvViewStepSize"],
+        ["hvWriteVelocity", "dvWriteVelocity"]
+      ]
+    },
+    {
+      "term": "density volume uniform (the programs' hv)",
+      "only": ["packages/sdk-browser/src/modules/volumes/"],
+      "forms": [["hv", "dv"]]
+    },
+    {
+      "term": "local fog volume",
+      "forms": [
+        ["localFogVolume", "fogSphere"],
+        ["LocalFogVolume", "FogSphere"],
+        ["LOCAL_FOG_VOLUME", "FOG_SPHERE"],
+        ["local fog volume", "fog sphere"]
+      ]
+    },
+    {
+      "term": "local fog",
+      "forms": [
+        ["localFog", "fogSphere"],
+        ["LocalFog", "FogSphere"],
+        ["LOCAL_FOG", "FOG_SPHERE"],
+        ["local fog", "fog sphere"]
+      ]
+    },
+    {
+      "term": "HDRI backdrop",
+      "forms": [
+        ["hdriBackdrop", "skyPicture"],
+        ["HdriBackdrop", "SkyPicture"],
+        ["HDRIBackdrop", "SkyPicture"],
+        ["HDRI_BACKDROP", "SKY_PICTURE"],
+        ["HDRI backdrop", "sky picture"]
+      ]
+    },
+    {
+      "term": "world partition",
+      "forms": [
+        ["worldPartition", "worldGrid"],
+        ["WorldPartition", "WorldGrid"],
+        ["WORLD_PARTITION", "WORLD_GRID"],
+        ["world partition", "world grid"]
+      ]
+    },
+    {
+      "term": "spring arm",
+      "forms": [
+        ["springArm", "armCamera"],
+        ["SpringArm", "ArmCamera"],
+        ["SPRING_ARM", "ARM_CAMERA"],
+        ["springarm", "armcamera"],
+        ["spring arm", "arm camera"]
+      ]
+    },
+    {
+      "term": "pawn",
+      "forms": [
+        ["pawn", "avatar"],
+        ["Pawn", "Avatar"],
+        ["PAWN", "AVATAR"]
+      ]
+    },
+    {
+      "term": "custom depth",
+      "forms": [
+        ["customDepth", "markedDepth"],
+        ["CustomDepth", "MarkedDepth"],
+        ["CUSTOM_DEPTH", "MARKED_DEPTH"],
+        ["custom depth", "marked depth"]
+      ]
+    },
+    {
+      "term": "reflection capture",
+      "forms": [
+        ["reflectionCapture", "cubeCapture"],
+        ["ReflectionCapture", "CubeCapture"],
+        ["REFLECTION_CAPTURE", "CUBE_CAPTURE"],
+        ["reflection capture", "cube capture"]
+      ]
+    },
+    {
+      "term": "reflection captured",
+      "forms": [
+        ["reflectionCaptured", "cubeCaptured"],
+        ["ReflectionCaptured", "CubeCaptured"],
+        ["reflection captured", "cube captured"]
+      ]
+    },
+    {
+      "term": "sequencer",
+      "forms": [
+        ["sequencer", "sequencePlayer"],
+        ["Sequencer", "SequenceEditor"],
+        ["SEQUENCER", "SEQUENCE_PLAYER"],
+        ["sequencer", "sequence player"]
+      ]
+    },
+    {
+      "term": "cine camera",
+      "forms": [
+        ["cineCamera", "filmCamera"],
+        ["CineCamera", "FilmCamera"],
+        ["CINE_CAMERA", "FILM_CAMERA"],
+        ["cine camera", "film camera"]
+      ]
+    },
+    {
+      "term": "anim graph",
+      "forms": [
+        ["animGraph", "animationGraph"],
+        ["AnimGraph", "AnimationGraph"],
+        ["ANIM_GRAPH", "ANIMATION_GRAPH"],
+        ["animgraph", "animationgraph"],
+        ["anim graph", "animation graph"]
+      ]
+    },
+    {
+      "term": "blend space",
+      "forms": [
+        ["blendSpace", "blendGrid"],
+        ["BlendSpace", "BlendGrid"],
+        ["BLEND_SPACE", "BLEND_GRID"],
+        ["blendspace", "blendgrid"],
+        ["blend space", "blend grid"]
+      ]
+    },
+    {
+      "term": "material function",
+      "forms": [
+        ["materialFunction", "materialPart"],
+        ["MaterialFunction", "MaterialPart"],
+        ["MATERIAL_FUNCTION", "MATERIAL_PART"],
+        ["material function", "material part"]
+      ]
+    },
+    {
+      "term": "a lamp spread cosine named after a product",
+      "forms": [["lumenCosine", "spreadConeCosine"]]
+    },
+    {
+      "term": "simple light entry (a copied type)",
+      "forms": [["SimpleLightEntry", "BasicLightEntry"]]
+    },
+    {
+      "term": "setting keys spelled like the console variables of another engine (each takes a plain name of its own)",
+      "forms": [
+        ["acesSceneColorMultiplier", "acesSceneColourGain"],
+        ["allowAssemblies", "allowMeshAssemblies"],
+        ["ALLOW_ASSEMBLIES", "ALLOW_MESH_ASSEMBLIES"],
+        ["allow_assemblies", "allow_mesh_assemblies"],
+        ["allowSimpleLights", "allowCheapLights"],
+        ["ambientOcclusionCompute", "ambientOcclusionAsCompute"],
+        ["ambientOcclusionComputeSmooth", "ambientOcclusionAsComputeSoftening"],
+        ["ambientOcclusionLevels", "ambientOcclusionPassCount"],
+        ["ambientOcclusionMaxQuality", "ambientOcclusionQualityCap"],
+        ["ambientOcclusionMethod", "ambientOcclusionAlgorithm"],
+        ["AmbientOcclusionMethod", "AmbientOcclusionAlgorithm"],
+        ["AMBIENT_OCCLUSION_METHOD", "AMBIENT_OCCLUSION_ALGORITHM"],
+        ["ambientOcclusionMipLevelFactor", "ambientOcclusionCoarseLevelBias"],
+        ["ambientOcclusionRadiusScale", "ambientOcclusionRadiusFactor"],
+        ["ambientOcclusionStaticFraction", "ambientOcclusionStaticShare"],
+        ["bloomApplyLocalExposure", "bloomFollowsLocalExposure"],
+        ["bloomCacheKernel", "bloomKeptKernel"],
+        ["bloomScreenPercentage", "bloomResolutionShare"],
+        ["cachedLightingPreExposure", "storedLightExposure"],
+        ["capsuleDirectShadows", "bodyDirectShadows"],
+        ["CapsuleDirectShadows", "BodyDirectShadows"],
+        ["capsuleIndirectConeAngle", "bodyIndirectConeAngle"],
+        ["capsuleIndirectShadows", "bodyIndirectShadows"],
+        ["CapsuleIndirectShadows", "BodyIndirectShadows"],
+        ["capsuleMaxDirectOcclusionDistance", "bodyMaxDirectOcclusionDistance"],
+        ["capsuleMaxIndirectOcclusionDistance", "bodyMaxIndirectOcclusionDistance"],
+        ["capsuleMinSkyAngle", "bodyMinSkyAngle"],
+        ["capsuleSkyAngleScale", "bodySkyAngleScale"],
+        ["clearCoatNormal", "coatLayerNormal"],
+        ["closuresPerPixel", "surfaceLayersPerPixel"],
+        ["debugCursorX", "debugPixelX"],
+        ["debugCursorY", "debugPixelY"],
+        ["depthBlurAmount", "blurByDepthAmount"],
+        ["depthBucketing", "depthBinning"],
+        ["DepthBucketing", "DepthBinning"],
+        ["DEPTH_BUCKETING", "DEPTH_BINNING"],
+        ["depthBucketsMaxZ", "depthBinsMaxZ"],
+        ["DepthBucketsMaxZ", "DepthBinsMaxZ"],
+        ["DEPTH_BUCKETS_MAX_Z", "DEPTH_BINS_MAX_Z"],
+        ["depthBucketsMinZ", "depthBinsMinZ"],
+        ["DepthBucketsMinZ", "DepthBinsMinZ"],
+        ["DEPTH_BUCKETS_MIN_Z", "DEPTH_BINS_MIN_Z"],
+        ["diffuseIndirectHalfRes", "diffuseBounceHalfResolution"],
+        ["distanceFieldShadowing", "fieldShadowing"],
+        ["downsampledOcclusionQueries", "reducedOcclusionQueries"],
+        ["filmGrainSequenceLength", "filmGrainLoopLength"],
+        ["finalGatherMethod", "finalGatherAlgorithm"],
+        ["FinalGatherMethod", "FinalGatherAlgorithm"],
+        ["FINAL_GATHER_METHOD", "FINAL_GATHER_ALGORITHM"],
+        ["fogScreenSpaceScattering", "fogScatterInScreenSpace"],
+        ["fogSeparateComposition", "fogOwnComposite"],
+        ["FOG_SEPARATE_COMPOSITION", "FOG_OWN_COMPOSITE"],
+        ["hairLutAbsorptionCount", "hairTableAbsorptionCount"],
+        ["hairLutIncidentAngleCount", "hairTableIncidentAngleCount"],
+        ["hairLutRoughnessCount", "hairTableRoughnessCount"],
+        ["hairLutSampleCountScale", "hairTableSampleCountScale"],
+        ["hardwareRayTracingLightingMode", "hardwareTraceShadingMode"],
+        ["hardwareRayTracingPullbackBias", "hardwareTraceBackoffBias"],
+        ["irisNormal", "eyeNormal"],
+        ["lightGridDebug", "lightGridHeatmap"],
+        ["LightGridDebug", "LightGridHeatmap"],
+        ["LIGHT_GRID_DEBUG", "LIGHT_GRID_HEATMAP"],
+        ["lightGridDebugMaxThreshold", "lightGridHeatmapMax"],
+        ["lightMaxDrawDistanceScale", "lightCutoffDistanceScale"],
+        ["lightShaftBlurPasses", "lightShaftSmoothPasses"],
+        ["lightShaftFirstPassDistance", "lightShaftFirstStepDistance"],
+        ["lightingDataFormat", "lightDataPacking"],
+        ["LightingDataFormat", "LightDataPacking"],
+        ["LIGHTING_DATA_FORMAT", "LIGHT_DATA_PACKING"],
+        ["lighting_data_format", "light_data_packing"],
+        ["lutShaper", "colourTableShaper"],
+        ["LUT_SHAPER", "COLOUR_TABLE_SHAPER"],
+        ["motionBlurDirections", "motionBlurDirectionCount"],
+        ["motionBlurHalfResGather", "motionBlurHalfResolutionGather"],
+        ["motionBlurHalfResInput", "motionBlurHalfResolutionInput"],
+        ["motionBlurScatter", "motionBlurSplat"],
+        ["motionBlurSeparable", "motionBlurTwoPass"],
+        ["occlusionQueries", "instanceOcclusionTests"],
+        ["oitSortedPixels", "sortedTranslucentPixels"],
+        ["oitSortedPixelsEnable", "sortedTranslucentPixelsEnabled"],
+        ["pathTracingAdaptiveSampling", "pathTracingNoiseDrivenSampling"],
+        ["pathTracingAdaptiveSamplingErrorThreshold", "pathTracingNoiseDrivenSamplingTolerance"],
+        ["pathTracingAdaptiveSamplingVisualize", "pathTracingNoiseDrivenSamplingView"],
+        ["pathTracingApproximateCaustics", "pathTracingSoftCaustics"],
+        ["pathTracingAtmosphereOpticalDepthLUTNumSamples", "pathTracingSkyDepthTableSamples"],
+        ["pathTracingAtmosphereOpticalDepthLUTResolution", "pathTracingSkyDepthTableSize"],
+        ["pathTracingBackgroundAlpha", "pathTracingBackdropOpacity"],
+        ["pathTracingCloudAccelerationMapNumSamples", "pathTracingCloudSkipMapSamples"],
+        ["pathTracingCloudAccelerationMapResolution", "pathTracingCloudSkipMapSize"],
+        ["pathTracingCloudAccelerationMapVisualize", "pathTracingCloudSkipMapView"],
+        ["pathTracingCloudMultipleScatterMode", "pathTracingCloudBounceMode"],
+        ["pathTracingCloudRoughnessCutoff", "pathTracingCloudRoughnessLimit"],
+        ["pathTracingCompactionDepth", "pathTracingPackDepth"],
+        ["pathTracingDenoiser", "pathTracingDenoiseKind"],
+        ["pathTracingDenoiserNormalSpace", "pathTracingDenoiseNormalFrame"],
+        ["pathTracingDispatchSize", "pathTracingTileSize"],
+        ["pathTracingEnableAtmosphereGround", "pathTracingSkyGround"],
+        ["pathTracingEnableEmissive", "pathTracingEmissiveLight"],
+        ["pathTracingEnableReferenceAtmosphere", "pathTracingExactSky"],
+        ["pathTracingEnableReferenceClouds", "pathTracingExactClouds"],
+        ["pathTracingExperimental", "pathTracingUnstableFeatures"],
+        ["pathTracingFilterWidth", "pathTracingPixelFilterWidth"],
+        ["pathTracingFrameIndependentTemporalSeed", "pathTracingFixedSeed"],
+        ["pathTracingIndirectDispatch", "pathTracingGpuDrivenDispatch"],
+        ["pathTracingLightGridAxis", "pathTracingLightCellAxis"],
+        ["pathTracingLightGridMaxCount", "pathTracingLightCellMaxLights"],
+        ["pathTracingLightGridResolution", "pathTracingLightCellCount"],
+        ["pathTracingMISCompensation", "pathTracingWeightingCorrection"],
+        ["pathTracingMISMode", "pathTracingSampleWeighting"],
+        ["pathTracingMaxBounces", "pathTracingBounceLimit"],
+        ["pathTracingMaxPathIntensity", "pathTracingPathClamp"],
+        ["pathTracingMaxRaymarchSteps", "pathTracingMarchStepLimit"],
+        ["pathTracingProgressDisplay", "pathTracingProgressBar"],
+        ["pathTracingSamplerType", "pathTracingSequenceKind"],
+        ["pathTracingSamplesPerPixel", "pathTracingPixelSamples"],
+        ["pathTracingSkylightCaching", "pathTracingSkyLightReuse"],
+        ["pathTracingSpatialDenoiser", "pathTracingNeighbourDenoise"],
+        ["pathTracingTemporalDenoiser", "pathTracingHistoryDenoise"],
+        ["pathTracingTemporalDenoiserAlpha", "pathTracingHistoryDenoiseBlend"],
+        ["pathTracingTemporalDenoiserDeltaE", "pathTracingHistoryDenoiseColourGap"],
+        [
+          "pathTracingTemporalDenoiserDeltaEHighFrequency",
+          "pathTracingHistoryDenoiseColourGapDetail"
+        ],
+        ["pathTracingTemporalDenoiserDistanceMetrics", "pathTracingHistoryDenoiseMetrics"],
+        ["pathTracingTemporalDenoiserEta", "pathTracingHistoryDenoiseStep"],
+        ["pathTracingTemporalDenoiserKappa", "pathTracingHistoryDenoiseSharpness"],
+        ["pathTracingTemporalDenoiserMode", "pathTracingHistoryDenoiseMode"],
+        ["pathTracingTemporalDenoiserMotionOperation", "pathTracingHistoryDenoiseMotionStep"],
+        ["pathTracingTemporalDenoiserPatchCount", "pathTracingHistoryDenoiseWindowCount"],
+        ["pathTracingTemporalDenoiserSource", "pathTracingHistoryDenoiseInput"],
+        [
+          "pathTracingTemporalDenoiserSubPixelOffsetStartMip",
+          "pathTracingHistoryDenoiseSubPixelFirstLevel"
+        ],
+        ["pathTracingTemporalDenoiserTotalVariation", "pathTracingHistoryDenoiseVariationWeight"],
+        ["pathTracingTemporalDenoiserVisualizeMotionVector", "pathTracingHistoryDenoiseMotionView"],
+        ["pathTracingUseAnalyticTransmittance", "pathTracingClosedFormTransmittance"],
+        ["pathTracingVisibleLights", "pathTracingShownLights"],
+        ["pathTracingVisualize", "pathTracingDebugView"],
+        ["PATH_TRACING_VISUALIZE", "PATH_TRACING_DEBUG_VIEW"],
+        ["pathTracingVisualizeAmbientOcclusionMaxDistance", "pathTracingDebugViewOcclusionRange"],
+        ["pathTracingVisualizeIncludeTranslucent", "pathTracingDebugViewTranslucent"],
+        ["pathTracingVisualizeMaxCount", "pathTracingDebugViewCap"],
+        ["pathTracingVisualizeSamplesPerPixel", "pathTracingDebugViewSamples"],
+        ["pathTracingVolumeMISMode", "pathTracingVolumeSampleWeighting"],
+        ["pathTracingWiperMode", "pathTracingSweepMode"],
+        ["postProcessAllowBlendModes", "postProcessPermitBlendModes"],
+        ["postProcessAllowStencilTest", "postProcessPermitStencilTest"],
+        ["preExposureOverride", "forcedPreExposure"],
+        ["rayTracedTranslucencyDownsampleFactor", "tracedTranslucencyDownsample"],
+        ["rayTracedTranslucencyForceOpaque", "tracedTranslucencyAsOpaque"],
+        ["rayTracedTranslucencyMaxPrimaryHitEvents", "tracedTranslucencyPrimaryHitLimit"],
+        ["rayTracedTranslucencyMaxRayIntensity", "tracedTranslucencyRayClamp"],
+        ["rayTracedTranslucencyMaxSecondaryHitEvents", "tracedTranslucencySecondaryHitLimit"],
+        ["rayTracedTranslucencyPathThroughputThreshold", "tracedTranslucencyThroughputCutoff"],
+        [
+          "rayTracedTranslucencySampleTranslucentReflectionInReflections",
+          "tracedTranslucencyNestedReflections"
+        ],
+        ["rayTracingCulling", "atlasTraceCulling"],
+        ["rayTracingCullingAngle", "atlasTraceCullingAngle"],
+        ["rayTracingCullingRadius", "atlasTraceCullingRadius"],
+        ["rayTracingCullingUseDistanceToBox", "atlasTraceCullingBoxDistance"],
+        ["rayTracingCullingUseMinDrawDistance", "atlasTraceCullingNearDrawDistance"],
+        ["rayTracingEnable", "rayTracingAllowed"],
+        ["rayTracingExcludeSky", "atlasTraceSkipSky"],
+        ["rayTracingLightGridAxis", "hitLightCellAxis"],
+        ["rayTracingLightGridMaxCount", "hitLightCellMaxLights"],
+        ["rayTracingLightGridResolution", "hitLightCellCount"],
+        ["rectLightAtlasDebug", "rectLightAtlasView"],
+        ["RectLightAtlasDebug", "RectLightAtlasView"],
+        ["rectLightAtlasDebugMipLevel", "rectLightAtlasViewLevel"],
+        ["rectLightAtlasFilterQuality", "rectLightAtlasSmoothing"],
+        ["rectLightAtlasForceUpdate", "rectLightAtlasRebuildNow"],
+        ["rectLightAtlasFormat", "rectLightAtlasTexelFormat"],
+        ["rectLightAtlasMaxResolution", "rectLightAtlasSizeLimit"],
+        ["rectLightAtlasMaxTextureRatio", "rectLightAtlasTextureShareLimit"],
+        ["rectLightAtlasResetOnChange", "rectLightAtlasClearOnChange"],
+        ["reflectionDownsampleCheckerboard", "reflectionCheckerHalf"],
+        ["reflectionMethod", "reflectionTraceKind"],
+        ["renderCurve", "curveDrawing"],
+        ["RenderCurve", "CurveDrawing"],
+        ["RENDER_CURVE", "CURVE_DRAWING"],
+        ["renderCurveRasterMinCoverage", "curveDrawingMinCoverage"],
+        ["renderCurveRasterNumBinners", "curveDrawingBinnerCount"],
+        ["renderCurveRasterNumRasterizers", "curveDrawingRasterizerCount"],
+        ["renderCurveSwRaster", "curveDrawingSoftwareRaster"],
+        ["shadeBinningMode", "shadeBatchMode"],
+        ["ShadeBinningMode", "ShadeBatchMode"],
+        ["SHADE_BINNING_MODE", "SHADE_BATCH_MODE"],
+        ["shadowCacheWpoPrimitives", "shadowCacheMovedVertexPrimitives"],
+        ["shadowCsmCaching", "shadowCascadeCaching"],
+        ["shadowCsmDepthBias", "shadowCascadeDepthBias"],
+        ["shadowCsmMaxCascades", "shadowCascadeLimit"],
+        ["shadowCsmReceiverBias", "shadowCascadeReceiverBias"],
+        ["shadowCsmScrollingOverlapAreaThrottle", "shadowCascadeScrollOverlapLimit"],
+        ["shadowCsmSlopeScaleDepthBias", "shadowCascadeSlopeBias"],
+        ["shadowCsmSplitPenumbraScale", "shadowCascadeSplitSoftness"],
+        ["shadowCsmTransitionScale", "shadowCascadeBlendScale"],
+        ["shadowFadeExponent", "shadowFadeCurve"],
+        ["shadowFadeResolution", "shadowFadeStartSize"],
+        ["shadowMaxCsmResolution", "shadowCascadeMaxResolution"],
+        ["shadowMaxSlopeScaleDepthBias", "shadowSlopeBiasCap"],
+        ["shadowPointLightDepthBias", "shadowPointDepthOffset"],
+        ["shadowPointLightSlopeScaleDepthBias", "shadowPointSlopeOffset"],
+        ["shadowSpotLightDepthBias", "shadowSpotDepthOffset"],
+        ["shadowSpotLightReceiverBias", "shadowSpotReceiverOffset"],
+        ["shadowSpotLightTransitionScale", "shadowSpotBlendScale"],
+        ["shadowTransitionScale", "shadowBlendScale"],
+        ["skyLightCaptureLodDistanceScale", "skyLightCaptureDetailDistanceScale"],
+        ["skyLightCubemapMaxResolution", "skyLightCubemapSizeLimit"],
+        ["stochasticLightingFixedStateFrameIndex", "randomLightingFrozenFrame"],
+        ["streamingBandwidthLimit", "streamingByteRateLimit"],
+        ["STREAMING_BANDWIDTH_LIMIT", "STREAMING_BYTE_RATE_LIMIT"],
+        ["streamingMaxPendingPages", "streamingPendingPageLimit"],
+        ["STREAMING_MAX_PENDING_PAGES", "STREAMING_PENDING_PAGE_LIMIT"],
+        ["streamingNumRetries", "streamingRetryCount"],
+        ["STREAMING_NUM_RETRIES", "STREAMING_RETRY_COUNT"],
+        ["targetFps", "motionBlurTargetFrameRate"],
+        ["toonProfileResolution", "toonRampSize"],
+        ["TOON_PROFILE_RESOLUTION", "TOON_RAMP_SIZE"],
+        ["toonUnifiedDiffuse", "toonSingleDiffuse"],
+        ["translucencyHoldoutLocation", "translucentHoldoutStage"],
+        ["translucencyRefraction", "translucentRefractionTrace"],
+        ["translucencyScreenPercentageBasis", "translucencyResolutionBasis"],
+        ["visualizeCullingMode", "showCullingMode"],
+        ["visualizeHiResSurface", "showFineSurface"],
+        ["visualizeLightShapeFadeDuration", "lightShapeViewFadeTime"],
+        ["visualizeLightShapeMaxDelay", "lightShapeViewMaxWait"],
+        ["visualizeLightShapeMaxDelayDistance", "lightShapeViewMaxWaitDistance"],
+        ["visualizeLightShapeMaxOpacity", "lightShapeViewMaxOpacity"],
+        ["visualizeMaxTraceDistance", "showTraceDistanceMax"],
+        ["visualizeMinTraceDistance", "showTraceDistanceMin"],
+        ["visualizeToneMap", "showToneMapped"],
+        ["visualizeUseShaderPrintForTraces", "showTracesInText"],
+        ["volumetricFogInjectRaytracedLights", "volumetricFogTracedLightInjection"],
+        ["volumetricFogRectLightTexture", "volumetricFogAreaLightTexture"]
+      ]
+    }
+  ],
+  "public": [
+    {
+      "kind": "module",
+      "from": "pawn",
+      "to": "avatar"
+    },
+    {
+      "kind": "module",
+      "from": "worldPartition",
+      "to": "worldGrid"
+    },
+    {
+      "kind": "module",
+      "from": "translucencyVolume",
+      "to": "translucentLightVolume"
+    },
+    {
+      "kind": "module",
+      "from": "reflectionCaptures",
+      "to": "cubeCaptures"
+    },
+    {
+      "kind": "module",
+      "from": "lightFunctions",
+      "to": "lightPatterns"
+    },
+    {
+      "kind": "setting family",
+      "from": "surfaceCache",
+      "to": "surfaceAtlas"
+    },
+    {
+      "kind": "setting family",
+      "from": "globalDistanceField",
+      "to": "worldField"
+    },
+    {
+      "kind": "setting family",
+      "from": "distanceFieldOcclusion",
+      "to": "fieldSkyOcclusion"
+    },
+    {
+      "kind": "setting family",
+      "from": "meshDistanceFieldTrace",
+      "to": "meshFieldTrace"
+    },
+    {
+      "kind": "setting family",
+      "from": "translucencyVolume",
+      "to": "translucentLightVolume"
+    },
+    {
+      "kind": "setting family",
+      "from": "translucencyGi",
+      "to": "translucentBounce"
+    },
+    {
+      "kind": "setting family",
+      "from": "heterogeneousVolumeRendering",
+      "to": "densityVolumeRendering"
+    },
+    {
+      "kind": "setting family",
+      "from": "customDepth",
+      "to": "markedDepth"
+    },
+    {
+      "kind": "setting family",
+      "from": "lightFunction",
+      "to": "lightPattern"
+    },
+    {
+      "kind": "setting family",
+      "from": "singleLayerWater",
+      "to": "thinWater"
+    },
+    {
+      "kind": "setting family",
+      "from": "volumetricLightmap",
+      "to": "bakedLightVolume"
+    },
+    {
+      "kind": "setting family",
+      "from": "reflectionCapture",
+      "to": "cubeCapture"
+    },
+    {
+      "kind": "setting key",
+      "from": "screenProbeReferenceMode",
+      "to": "viewProbeExactMode"
+    },
+    {
+      "kind": "setting key",
+      "from": "irradianceFieldShortRangeAORadius",
+      "to": "diffuseGridNearOcclusionRadius"
+    },
+    {
+      "kind": "setting key",
+      "from": "irradianceFieldGridResolution",
+      "to": "diffuseGridResolution"
+    },
+    {
+      "kind": "setting key",
+      "from": "screenProbeRadianceCache",
+      "to": "viewProbeCache"
+    },
+    {
+      "kind": "setting key",
+      "from": "screenProbeProbeRadianceHistory",
+      "to": "viewProbeRadianceHistory"
+    },
+    {
+      "kind": "setting key",
+      "from": "shadowMaxPhysicalPages",
+      "to": "shadowMaxPoolPages"
+    },
+    {
+      "kind": "SDK export",
+      "from": "ScreenProbeLevel",
+      "to": "ViewProbeLevel"
+    },
+    {
+      "kind": "SDK export",
+      "from": "ScreenProbeFrameMetrics",
+      "to": "ViewProbeFrameMetrics"
+    },
+    {
+      "kind": "SDK export",
+      "from": "SurfaceCacheFrameMetrics",
+      "to": "SurfaceAtlasFrameMetrics"
+    },
+    {
+      "kind": "SDK export",
+      "from": "VirtualShadowMapView",
+      "to": "PagedShadowMapView"
+    },
+    {
+      "kind": "SDK export",
+      "from": "MeshCardsSettingsWire",
+      "to": "MeshImprintsSettingsWire"
+    },
+    {
+      "kind": "SDK export",
+      "from": "MeshDistanceFieldSettingsWire",
+      "to": "MeshFieldSettingsWire"
+    },
+    {
+      "kind": "SDK export",
+      "from": "SimpleLightEntry",
+      "to": "BasicLightEntry"
+    },
+    {
+      "kind": "SDK export",
+      "from": "CineCamera",
+      "to": "FilmCamera"
+    },
+    {
+      "kind": "SDK export",
+      "from": "BlendSpace",
+      "to": "BlendGrid"
+    },
+    {
+      "kind": "SDK export",
+      "from": "MaterialFunction",
+      "to": "MaterialPart"
+    },
+    {
+      "kind": "SDK export",
+      "from": "SpringArmSettings",
+      "to": "ArmCameraSettings"
+    }
+  ]
+}

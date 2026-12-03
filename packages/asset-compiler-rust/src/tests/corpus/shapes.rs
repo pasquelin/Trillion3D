@@ -1,5 +1,7 @@
 //! Base surfaces of the corpus, each parameterised and drawn from the seed.
 use super::*;
+use trillion3d_math::vector::vec3::{cross, divide};
+use trillion3d_math::vector::vecn::length;
 
 /// The quads a corpus sheet is cut into, unless the case needs another shape.
 pub(super) const NX: usize = 64;
@@ -153,11 +155,6 @@ pub(super) fn face_normal(positions: &[f32], first: usize) -> [f32; 3] {
         [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
         [c[0] - a[0], c[1] - a[1], c[2] - a[2]],
     );
-    let n = [
-        u[1] * w[2] - u[2] * w[1],
-        u[2] * w[0] - u[0] * w[2],
-        u[0] * w[1] - u[1] * w[0],
-    ];
-    let length = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
-    n.map(|c| c / length)
+    let n = cross(u, w);
+    divide(n, length(n))
 }

@@ -1,0 +1,188 @@
+import {
+  readDensityVolumeSetting,
+  type DensityVolumeField,
+} from '../../../../sdk-core/src/contracts/densityVolumeOptions.ts'
+import type { ResolvedDensityVolume } from '../../../../sdk-core/src/scene/densityVolume/contracts.ts'
+import { retire } from '../../gpu/core/frameRetire.ts'
+import { packVolume } from './liveShadingPack.ts'
+import { DENSITY_VOLUME_ALL_LIGHTS } from './liveShadingPack.ts'
+import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
+import { clamp } from '../../../../math/src/scalar/reals.ts'
+/**
+ * THE RESOURCES OF THE LIVE SHADING: the buffer of a volume's data (`DvVolume`, `liveShadingWgsl.ts`),
+ * the size of its lighting cache, the cache itself, and the downsampled image.
+ */
+
+/**
+ * The voxels of the lighting cache of a volume of `resolution` voxels: the resolution over the
+ * downsample factor — the override when it is above 0, else the volume's own (`lightingDownsample`)
+ * —, held to 1 up to 1024, 1024 and 512 a side; the volume's own factor is made coarser by the level of detail's (`lodFactor`, `volumeLod.ts`), the whole
+ * held to 1/8 or more. Written into `out`, which a frame holds, making nothing.
+ */
+export function lightingCacheResolution(
+  resolution: readonly [number, number, number],
+  override: number,
+  lightingDownsample: number,
+  lodFactor = 1,
+  out: [number, number, number] = [0, 0, 0],
+): [number, number, number] {
+  const factor = Math.max(override > 0 ? override : lightingDownsample * lodFactor, 0.125)
+  out[0] = clamp(Math.trunc(resolution[0] / factor), 1, 1024)
+  out[1] = clamp(Math.trunc(resolution[1] / factor), 1, 1024)
+  out[2] = clamp(Math.trunc(resolution[2] / factor), 1, 512)
+  return out
+}
+
+/** The settings that replace each axis of a volume's resolution (`volumeResolutionOf`). */
+const RESOLUTION_AXES = [
+  'densityVolumesVolumeResolutionX',
+  'densityVolumesVolumeResolutionY',
+  'densityVolumesVolumeResolutionZ',
+] as const
+
+/** The resolution a volume is baked, lit and occluded at: its own, an axis replaced by the setting where above 0, each held to 1 up to 1024.
+ * Written into `out`, which a frame holds, making nothing. */
+export function volumeResolutionOf(
+  resolution: readonly [number, number, number],
+  settings: (field: DensityVolumeField) => number,
+  out: [number, number, number] = [0, 0, 0],
+): [number, number, number] {
+  for (let axis = 0; axis < 3; axis++) {
+    const set = settings(RESOLUTION_AXES[axis])
+    out[axis] = clamp(set > 0 ? set : resolution[axis], 1, 1024)
+  }
+  return out
+}
+
+/** The size of the image of the volumes at `factor` times fewer pixels a side. */
+export const downsampledSize = (size: readonly [number, number], factor: number) =>
+  [ceilDiv(size[0], factor), ceilDiv(size[1], factor)] as const
+
+/**
+ * The lighting cache: a 3D texture of half floats, one level, written by the cache pass and read, filtered, by the march. It is four half floats everywhere: a storage texture cannot hold an 11, 11 and 10 bit format here.
+ */
+function createLightingCache(
+  device: GPUDevice,
+  resolution: readonly [number, number, number],
+  label: string,
+  mips: number,
+) {
+  return device.createTexture({
+    label,
+    dimension: '3d',
+    mipLevelCount: mips,
+    size: [...resolution],
+    format: 'rgba16float',
+    usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
+  })
+}
+
+/** The lighting cache of `size` and `mips` levels held under the role `key`, made again where its
+ *  size or levels changed, the one before retired (the image being encoded may still name it).
+ *  Asked again at its size, it makes nothing. */
+export function heldLightingCache(
+  caches: Map<string, GPUTexture>,
+  device: GPUDevice,
+  key: string,
+  size: readonly [number, number, number],
+  label: string,
+  mips = 1,
+) {
+  let texture = caches.get(key)
+  if (
+    texture?.width === size[0] &&
+    texture.height === size[1] &&
+    texture.depthOrArrayLayers === size[2] &&
+    texture.mipLevelCount === mips
+  )
+    return texture
+  if (texture) retire(device, texture)
+  caches.set(key, (texture = createLightingCache(device, size, label, mips)))
+  return texture
+}
+
+/** The image of the volumes: radiance in rgb, the transmittance in alpha. */
+export function createVolumeImage(
+  device: GPUDevice,
+  size: readonly [number, number],
+  label: string,
+  format: GPUTextureFormat = 'rgba16float',
+) {
+  return device.createTexture({
+    label,
+    size: [...size],
+    format,
+    usage:
+      GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC,
+  })
+}
+
+/** What the words of a volume's uniform are made of, apart from the pass: the settings, the volume and where it is. */
+export interface VolumeWordsInputs {
+  settings: (field: Parameters<typeof readDensityVolumeSetting>[1]) => number
+  volume: ResolvedDensityVolume
+  toWorld: ArrayLike<number>
+  toLocal: ArrayLike<number>
+  centre: [number, number, number]
+  extent: [number, number, number]
+  entry: { resolution: readonly [number, number, number] }
+  cacheSize: readonly [number, number, number]
+  mode: number
+  fogMode: number
+  indirectMode: number
+  ambientOcclusion: boolean
+  holdout: boolean
+  existence: boolean
+  cameraMap: boolean
+  /** Whether the passes read the volume's baked textures in place of its material (`densityVolumesPreshading`). */
+  baked?: boolean
+  /** Whether the march walks the hierarchy of boxes built over the sparse voxels. */
+  boxes?: boolean
+  /** The factor the level of detail makes the march's steps longer by. */
+  lodFactor?: number
+}
+
+/** The uniform of a volume for the pass of `light`: the last pass applies the emission and the transmittance, a build of a shadow map
+ *  steps by its own size (`Shadows.StepSize`) and the others by the shadow rays'. */
+export function volumeWords(c: VolumeWordsInputs, light: number, last: boolean, build: boolean) {
+  const { settings, volume, mode } = c
+  return packVolume({
+    localToWorld: Array.from(c.toWorld),
+    worldToLocal: Array.from(c.toLocal),
+    boundsOrigin: c.centre,
+    boundsExtent: c.extent,
+    resolution: c.entry.resolution,
+    lightKinds:
+      (settings('densityVolumesLightDirectional') ? 1 : 0) |
+      (settings('densityVolumesLightPoint') ? 2 : 0) |
+      (settings('densityVolumesLightSpot') ? 4 : 0) |
+      (settings('densityVolumesLightRect') ? 8 : 0),
+    heightFog: !!settings('densityVolumesHeightFog'),
+    volumetricFog: !!settings('densityVolumesVolumetricFog'),
+    cacheResolution: c.cacheSize,
+    shadowBiasFactor: volume.shadowBiasFactor,
+    step: [
+      settings('densityVolumesStepSize'),
+      volume.stepFactor * (c.lodFactor ?? 1),
+      build ? settings('densityVolumesShadowsStepSize') : settings('densityVolumesShadowStepSize'),
+      build ? 1 : volume.shadowStepFactor * (c.lodFactor ?? 1),
+    ],
+    limits: [
+      settings('densityVolumesMaxTraceDistance'),
+      settings('densityVolumesMaxShadowTraceDistance'),
+      settings('densityVolumesMaxStepCount'),
+      settings('densityVolumesJitter') ? 1 : 0,
+    ],
+    flags: [last ? 1 : 0, 1, mode, c.fogMode],
+    lightRank: mode === 1 ? light : DENSITY_VOLUME_ALL_LIGHTS,
+    indirectMode: c.indirectMode,
+    indirectFactor: settings('densityVolumesIndirectLighting'),
+    ambientOcclusion: c.ambientOcclusion,
+    holdout: c.holdout,
+    existence: c.existence,
+    cameraMap: c.cameraMap,
+    baked: c.baked,
+    boxes: c.boxes,
+    bakedMip: settings('densityVolumesPreshadingMipLevel'),
+  })
+}
