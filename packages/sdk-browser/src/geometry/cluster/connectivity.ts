@@ -17,6 +17,7 @@
 import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 import { waited } from '../../../../sdk-core/src/runtime/sharedRead.ts'
+import { signalWith } from '../../../../sdk-core/src/runtime/followSignal.ts'
 import { createListeners } from '../../../../sdk-core/src/runtime/listeners.ts'
 import { ladder } from './readBackoff.ts'
 import { probeOutcome, type ProbeOutcome } from './probe.ts'
@@ -226,25 +227,33 @@ async function probed(gate: Gate) {
  *  together — `url`'s own, none where it is unknown, and the gate's (`asked`) —, `'address'` once
  *  its own answered; `'origin'` once only the gate's did, its own heard out — or at once, `hasty`,
  *  for a caller that needs no more than an answer —; once neither answered, none where one was
- *  silent, else `'unprobeable'`. `signal` aborting rejects with its reason. */
+ *  silent, else `'unprobeable'`. `signal` aborting rejects with its reason. Decided, its address's
+ *  probe still out is let go (`stop`): no request is left open behind it; the gate's, shared, runs
+ *  on for its gate. */
 function judged(
   gate: Gate,
   url: string | undefined,
   signal: AbortSignal | undefined,
   hasty: boolean,
 ) {
+  const stop = new AbortController()
   return new Promise<Verdict>((resolve, reject) => {
     let address: ProbeOutcome | undefined = url === undefined ? 'unprobeable' : undefined,
       origin: ProbeOutcome | undefined
+    const end = (verdict: Verdict) => (stop.abort(), resolve(verdict))
+    const failed = (error: unknown) => (stop.abort(), reject(error))
     const settle = () => {
-      if (address === 'answered') resolve('address')
-      else if (origin === 'answered' && (hasty || address !== undefined)) resolve('origin')
+      if (address === 'answered') end('address')
+      else if (origin === 'answered' && (hasty || address !== undefined)) end('origin')
       else if (address !== undefined && origin !== undefined)
-        resolve(address === 'silent' || origin === 'silent' ? undefined : 'unprobeable')
+        end(address === 'silent' || origin === 'silent' ? undefined : 'unprobeable')
     }
     if (url !== undefined)
-      probeOutcome(url, signal).then((said) => settle((address = said)), reject)
-    waited(asked(gate), signal).then((said) => settle((origin = said)), reject)
+      probeOutcome(url, signalWith(stop.signal, signal)).then(
+        (said) => settle((address = said)),
+        failed,
+      )
+    waited(asked(gate), signal).then((said) => settle((origin = said)), failed)
   })
 }
 
