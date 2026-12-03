@@ -67,7 +67,7 @@ test('an image filed before a reader opened is counted for the readers that held
 // A reader whose window cannot open — its rows not made — is left in no record: it counts nothing.
 test('a reader whose window fails to open leaves no reader behind', () => {
   const why = createWhyRecord()
-  why.ring.make = () => {
+  ;(why.ring as { make: () => Int32Array }).make = () => {
     throw new Error('no rows')
   }
   assert.throws(() => openWhy(why), /no rows/)
