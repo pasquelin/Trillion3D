@@ -122,15 +122,22 @@ fn coversCentre(r:vec4i)->bool{return all(r.zw>=r.xy);}
  * cell of the placement tree is a world box, in the render frame now and before.
  */
 /** The occlusion's text: with the camera's pyramid (`pyramid`), the cut's (`DAG_OCCLUSION_WGSL`);
- *  without, the passes and verdicts alone, which a views descent tests its own way. */
+ *  without, the passes, the verdicts and the stale data's rule alone, which a views descent tests
+ *  its own way (`bornSince`). */
 function dagOcclusionWgsl(pyramid: boolean) {
   return wgslBlock(
     pyramid ? 'DAG_OCCLUSION_WGSL' : 'DAG_CUT_PASS_WGSL',
-    pyramid ? [PYRAMID_BOX_WGSL, NO_INDEX, DAG_HELD_WORDS_WGSL] : [DAG_HELD_WORDS_WGSL],
+    pyramid ? [PYRAMID_BOX_WGSL, NO_INDEX, DAG_HELD_WORDS_WGSL] : [NO_INDEX, DAG_HELD_WORDS_WGSL],
     `${pyramid ? PYRAMID_BINDINGS : ''}${wgslConsts({ OCCLUSION_TWO_PASS, OCCLUSION_TREE_STALE, CUT_MAIN, CUT_POST, BOX_CULLED, BOX_SEEN, BOX_OCCLUDED })}
 ${pyramid ? PYRAMID_CLIP : ''}/** The cut's pass, which the main pass's prepare and the post pass's open write (\`dagPrepare\`,
  *  \`dagPostPrepare\`): as a level's thread holds it (\`heldPass\`), else read. */
 fn cutPass()->u32{if(heldPass!=NO_INDEX){return heldPass;}return atomicLoad(&work[passWord()]);}
+/** Whether placement \`w\` (\`NO_INDEX\`, a cell of the tree, none) was made since the image whose
+ *  pyramid the main pass tests against (\`cutView.bornFirst\`, \`../previousPoses.ts\`): no pyramid of
+ *  that image saw it, so none judges it — seen in both passes, no pyramid read. The camera's rule
+ *  and every view's that tests a pyramid of its own (\`boxSight\`), each block naming the first rank
+ *  its pyramid did not see. */
+fn bornSince(w:u32)->bool{return w!=NO_INDEX&&w>=cutView.bornFirst;}
 ${pyramid ? PYRAMID_SIGHT : ''}`,
   )
 }
@@ -166,7 +173,7 @@ fn boxSight(lo:vec3f,hi:vec3f,w:u32)->u32{
  let rect=centreRect(now.lo.xy,now.hi.xy,size);
  if(!coversCentre(rect)){return BOX_CULLED;}
  if((mode&OCCLUSION_TWO_PASS)==0u){return BOX_SEEN;}
- if(w!=NO_INDEX&&w>=cutView.bornFirst){return BOX_SEEN;}
+ if(bornSince(w)){return BOX_SEEN;}
  if(cutPass()==CUT_POST){
   if(!now.crossesNear&&!pyramidShows(rect,now.hi.z)){return BOX_CULLED;}
   return BOX_SEEN;
