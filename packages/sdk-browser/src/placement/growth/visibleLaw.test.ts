@@ -249,3 +249,35 @@ test('a growth the running cut takes in place is no swap: the fuzz counts only a
     world.dispose()
   }
 })
+
+test('a merged mesh moved to another seat is the stand-in its placements give way to at its new row', async () => {
+  // A mesh moved (`moveTo`) holds a new seat, its old row parked: the stand-in its placements name
+  // is the mesh's seat as it stands, read again at the next adoption, never the seat it left.
+  const world = await visibleWorld(MEMBERS, SIDE, mulberry32(11))
+  try {
+    const [cell] = world.cells
+    cell.error = 1e-4
+    await world.merge(cell)
+    world.frame()
+    const owner = cell.owner!
+    world.goLive(owner, true)
+    world.frame()
+    const { refused, rows: moved } = await world.add(1)
+    assert.ok(!refused)
+    owner.seats.set(owner.merged.owner, { batch: { rows: moved }, row: 0 } as never)
+    owner.rows.live[owner.row] = 0
+    updateWebgpuPlacements(world.rt, owner.rows, owner.row, owner.row)
+    owner.rows = moved
+    // A cut made beside and adopted writes every placement's words from the rows.
+    askNodeRoom(world.rt)
+    startGrownCut(world.rt)
+    await world.rt.growth?.making
+    world.frame()
+    const before = world.stats.standIns
+    world.frame()
+    assert.deepEqual(world.missing, [], said(11, world))
+    assert.equal(world.stats.standIns - before, cell.members.length, 'they give way to it')
+  } finally {
+    world.dispose()
+  }
+})

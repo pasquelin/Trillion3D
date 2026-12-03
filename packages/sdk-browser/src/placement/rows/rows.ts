@@ -109,13 +109,13 @@ export type PlacementRows = {
    *  its root once it follows (`../update.ts`), which hands the group to the running cut. A row no
    *  root reads yet keeps its note until one does: at most one a row. */
   parentMoved?: Set<number>
-  /** Per row, the seat of the mesh a run-time assembly merged it into, which draws in its stead
-   *  once it gives way to its group (`seatRootParent`, `../../session/world/assemblies/merged.ts`):
-   *  read where it stands — its rows and its row now —, the GPU proving it drawn before the row's
-   *  placement gives way (`STAND_IN_WORD`). Absent for a row whose group is an assembly's compiled
+  /** Per row, the mesh a run-time assembly merged it into, which draws in its stead once it gives
+   *  way to its group (`seatRootParent`, `../../session/world/assemblies/merged.ts`): its seat read
+   *  where it stands at each write of the row's words — a mesh moved holds a new one —, the GPU
+   *  proving it drawn before the row's placement gives way (`STAND_IN_WORD`). Absent for a row whose group is an assembly's compiled
    *  into the scene: its clusters lie in the assembly's own primitive. Kept by a growth, cleared
    *  with the group. */
-  standIns?: (StandInSeat | undefined)[]
+  standIns?: (StandIn | undefined)[]
   /** Per row, what a copy of a model's instances carries to its surfaces' graphs
    *  (`INSTANCE_DATA_STRIDE`): its random number in `[0, 1)` (`perInstanceRandom`), the fade
    *  group its object's cull distances are (`perInstanceFadeAmount`, `models/copyFades.ts`), 0 for
@@ -306,14 +306,17 @@ export function rowRootParent({ rows, index }: PlacementOf): RootParent | undefi
   return { error: column[at], sphere }
 }
 
-/** The seat of the mesh that stands in for a row's placement (`PlacementRows.standIns`): its rows
- *  and its row as they stand, none while it holds none (`row` below 0). */
+/** A seat of a mesh: its rows and its row, none while it holds none (`row` below 0). */
 export type StandInSeat = {
   readonly batch: { readonly rows?: PlacementRows | null }
   readonly row: number
 }
 
-/** The seat that stands in for `root`'s row, none for a row of a compiled assembly or no group. */
+/** The mesh that stands in for a row's placement (`PlacementRows.standIns`): its seat as it stands
+ *  now, none while it holds none — a seat a move replaces is never kept. */
+export type StandIn = { readonly seat: () => StandInSeat | undefined }
+
+/** The mesh that stands in for `root`'s row, none for a row of a compiled assembly or no group. */
 export const standInOf = (root: { placement?: PlacementOf }) =>
   root.placement?.rows.standIns?.[root.placement.index]
 
@@ -342,7 +345,7 @@ export function seatRootParent(
   rows: PlacementRows,
   row: number,
   parent: RootParent | undefined,
-  standIn?: StandInSeat,
+  standIn?: StandIn,
 ) {
   const column = parent ? rowColumn(rows, 'rootParent') : rows.rootParent
   if (!column) return

@@ -47,10 +47,13 @@ export function writeRootWords(
 /** The stand-in `root`'s row names as the cut reads it (`STAND_IN_WORD`): its rank plus one, waiting
  *  while no rank reads its seat's row, free for a group compiled into the scene. */
 function standInWord(rt: WebgpuPagesRuntime, root: RootWords) {
-  const seat = standInOf(root)
-  if (!seat) return STAND_IN_FREE
-  const rows = seat.batch.rows
-  const rank = rows && seat.row >= 0 ? rootRankOfRow(rt.layout.selectionRoots, rows, seat.row) : -1
+  const standIn = standInOf(root)
+  if (!standIn) return STAND_IN_FREE
+  // Its seat as it stands: a mesh moved holds another (`StandIn`).
+  const seat = standIn.seat(),
+    rows = seat?.batch.rows
+  const rank =
+    seat && rows && seat.row >= 0 ? rootRankOfRow(rt.layout.selectionRoots, rows, seat.row) : -1
   return rank < 0 ? STAND_IN_WAITING : rank + 1
 }
 

@@ -5,7 +5,7 @@
  * placements as a set (`holds`): one it does not hold leaves nothing of its own in it.
  */
 import type { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
-import { seatRootParent, type StandInSeat } from '../../../placement/rows/rows.ts'
+import { seatRootParent, type StandIn } from '../../../placement/rows/rows.ts'
 import { copyOffsetSwitches } from '../../../../../sdk-core/src/world/object/offsetSwitches.ts'
 import { CUT_PARENT_FLOATS } from '../../../wasm/cutAbi.ts'
 import type { Cut } from '../cuts.ts'
@@ -19,15 +19,16 @@ export type Merged = {
   live: boolean
   waited: number
   holds: ReadonlySet<Mesh>
+  /** Its mesh as its placements name it (`PlacementRows.standIns`): its seat read where it stands,
+   *  made at the first write of their groups, one for the cell's life. */
+  standIn?: StandIn
 }
 
-/** A seat of no row: the stand-in of a merged cell whose mesh holds none yet, named all the same —
- *  its placements wait on it, never given way to (`STAND_IN_WAITING`). */
-const NO_SEAT: StandInSeat = { batch: {}, row: -1 }
-
-/** Each placement of `merged` that holds a row names its group (`on`), or none, and the seat of
- *  `merged`'s mesh that stands in for it (`PlacementRows.standIns`), which the GPU proves drawn
- *  before the placement gives way: the row written and touched. */
+/** Each placement of `merged` that holds a row names its group (`on`), or none, and `merged`'s mesh,
+ *  which stands in for it (`PlacementRows.standIns`) — its seat read again at each write of the
+ *  placement's words, a move replacing it; none yet, its placements wait on it, never given way to
+ *  (`STAND_IN_WAITING`) —, which the GPU proves drawn before the placement gives way: the row
+ *  written and touched. */
 export function writeParents(
   merged: Merged,
   on: boolean,
@@ -35,7 +36,7 @@ export function writeParents(
   touch: (batch: Batch, row: number) => void,
 ) {
   const p = merged.parents,
-    standIn = seats.get(merged.owner) ?? NO_SEAT
+    standIn = (merged.standIn ??= { seat: () => seats.get(merged.owner) })
   merged.order.forEach((mesh, k) => {
     const seat = seats.get(mesh)
     if (!seat?.batch.rows || seat.row < 0) return
