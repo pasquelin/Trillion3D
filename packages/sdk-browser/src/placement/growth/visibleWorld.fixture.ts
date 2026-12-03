@@ -89,11 +89,14 @@ export async function visibleWorld(members: number, side: number, random: Random
     const order = cell.members.map((row) => ({ row }))
     const parents = new Float64Array(order.length * CUT_PARENT_FLOATS)
     order.forEach((_, k) => parents.set([cell.error, 0, 0, 0, 1.5], k * CUT_PARENT_FLOATS))
-    const seats = new Map(
+    const seats = new Map<object, Seat>(
       order.map((key) => [key, { batch: { rows }, row: key.row } as unknown as Seat]),
     )
+    // Its mesh's own seat: the stand-in its placements name (`writeParents`).
+    const mesh = {}
+    seats.set(mesh, { batch: { rows: own }, row: 0 } as unknown as Seat)
     const merged = {
-      owner: {},
+      owner: mesh,
       cut: {},
       order,
       parents,
@@ -166,11 +169,12 @@ export async function visibleWorld(members: number, side: number, random: Random
    *  (`uploadWorlds`), the cut made, then judged. A cut adopted, or roots joined, has its worlds
    *  judged at once too, before the frame's upload: what its tables hold then is what a dispatch
    *  before that upload reads, the rows' own (`adoptCut`), never a world it holds none of. Its
-   *  words go up as its first dispatch syncs its tables: judged after it. */
-  const frame = () => {
+   *  words go up as its first dispatch syncs its tables: judged after it. `landed` false, a frame
+   *  whose entry finds nothing landed: a cut made beside is not joined yet. */
+  const frame = (landed = true) => {
     const before = rt.run.gpuSelection,
       held = rt.layout.selectionRoots.length
-    joinLandedRoots(rt)
+    if (landed) joinLandedRoots(rt)
     if (rt.run.gpuSelection !== before) stats.swaps++
     if (rt.run.gpuSelection !== before || rt.layout.selectionRoots.length !== held)
       judge(' (at its adoption, before the upload)', true)

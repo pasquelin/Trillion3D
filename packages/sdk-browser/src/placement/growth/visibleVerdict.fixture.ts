@@ -5,7 +5,9 @@
 // is drawn by itself, by the merged mesh that stands in for it, or by nothing:
 //   - by itself: taken in the cut, at the world its row holds, and not giving way to the group above
 //     its root (`outsideRootParent`, `../../geometry/dag/shader/rootParentWgsl.ts`);
-//   - by its stand-in: it gives way, and a merged mesh that holds it is drawn by itself — every level
+//   - by its stand-in: it gives way — the group's error does not show, and the stand-in its row names
+//     is proven drawn by the same cut (`standInDrawn`) —, and a merged mesh that holds it is drawn by
+//     itself — every level
 //     of a merged mesh covers its placements (its finest are theirs), so drawn, it covers them;
 //   - by nothing: neither.
 // THE LAW: a placement whose row is live and drawn by nothing lies outside the view's frustum, at the
@@ -13,11 +15,16 @@
 import type { GpuSelection, SelectionUniforms } from '../../gpu/core/selection.ts'
 import type { PlacementRows } from '../rows/rows.ts'
 import {
+  DRAW_DISTANCE_MARK,
+  DRAW_FAR_WORD,
+  DRAW_INSTANCE_MARK,
+  DRAW_NEAR_WORD,
   FRAME_TABLE,
   MARK_WORD,
   PARENT_WORD,
   ROOT_PARENT_MARK,
   ROOT_WORD,
+  STAND_IN_WORD,
 } from '../../geometry/dag/frameTable.ts'
 import { WORLD_TABLE } from '../../geometry/dag/worlds/worldTable.ts'
 import { NODE_TABLE } from '../../geometry/dag/nodeTable.ts'
@@ -25,7 +32,13 @@ import { PARENT_ERROR, PARENT_SPHERE } from '../../geometry/dag/nodeLayout.ts'
 import { recordWordAt } from '../../gpu/core/recordTexture.fixture.ts'
 import { texelBytesOf } from '../../gpu/core/textureBytes.ts'
 import { dagViewFrames } from '../../geometry/dag/oracle/math.fixture.ts'
-import { outsideRootParent } from '../../geometry/dag/oracle/nodeVerdict.fixture.ts'
+import {
+  outsideRootDrawDistance,
+  outsideRootParent,
+} from '../../geometry/dag/oracle/nodeVerdict.fixture.ts'
+import { standInDrawn, type StandInCut } from '../../geometry/dag/oracle/predicates.fixture.ts'
+import { fromF32Bits } from '../../../../math/src/float/bits.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 import { frustumExcludesBox } from '../../../../math/src/geometry/frustum/box.ts'
 import { NO_INDEX } from '../../../../math/src/constants.ts'
 
@@ -120,6 +133,33 @@ export function judgeCut(
     { worlds: renderFrame(trueWorlds, eye), worldCount: roots.length },
     view,
   )
+  /** What the cut reads of a stand-in (`standInDrawn`): no view filter in these scenes. */
+  const standInCut: StandInCut = {
+    worldCount: roots.length,
+    rootOf: (s) => words.frame(s, ROOT_WORD),
+    scaleOf: (s) => {
+      const m = gpuWorlds[s]
+      return maxOf([0, 4, 8].map((c) => Math.hypot(m[c], m[c + 1], m[c + 2])))
+    },
+    filtered: () => false,
+    outsideDistance: (s) => {
+      const mark = words.frame(s, MARK_WORD)
+      if ((mark & DRAW_DISTANCE_MARK) === 0) return false
+      const distance = {
+        min: fromF32Bits(words.frame(s, DRAW_NEAR_WORD)),
+        max: fromF32Bits(words.frame(s, DRAW_FAR_WORD)),
+        perInstance: (mark & DRAW_INSTANCE_MARK) !== 0,
+      }
+      const box = roots[s].localBox ?? PAGE_BOX
+      return outsideRootDrawDistance(
+        distance,
+        gpuWorlds[s],
+        Array.from(eye),
+        box.subarray(0, 3),
+        box.subarray(3),
+      )
+    },
+  }
   /** Why placement `w` is not drawn by itself, or `''` when it is. */
   const notSelf = (w: number) => {
     const { placement } = roots[w]
@@ -132,7 +172,8 @@ export function judgeCut(
     const node = words.frame(w, PARENT_WORD)
     if (node === NO_INDEX) return 'names a group no node holds'
     const sphere = [0, 1, 2, 3].map((k) => words.node(node, PARENT_SPHERE + k))
-    return outsideRootParent(asDrawn, w, words.node(node, PARENT_ERROR), sphere)
+    if (!outsideRootParent(asDrawn, w, words.node(node, PARENT_ERROR), sphere)) return ''
+    return standInDrawn(words.frame(w, STAND_IN_WORD), standInCut)
       ? 'gives way to the group above its root'
       : ''
   }
@@ -144,7 +185,13 @@ export function judgeCut(
   })
   const drawnStandIns = standIns.filter(({ rows, row }) => {
     const w = rankOf.get(rows)?.get(row)
-    return w !== undefined && notSelf(w) === ''
+    // Drawn by itself, at a world of some scale and within its distances: what the kernel proves.
+    return (
+      w !== undefined &&
+      notSelf(w) === '' &&
+      standInCut.scaleOf(w) > 0 &&
+      !standInCut.outsideDistance(w)
+    )
   })
   const verdicts: Verdict[] = []
   const missing: Missing[] = []
