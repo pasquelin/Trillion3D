@@ -105,8 +105,7 @@ test('a chunk absent where the page’s policy lets no probe tell ends once its 
   )
   assert.equal(error.details.directive, 'connect-src')
   assert.ok(imports <= 8, `ended within its gate's steps (${imports})`)
-  await run(10_000)
-  assert.equal(link.waits(), undefined, 'its gate, waited on by none, let go at its wait’s end')
+  assert.equal(link.waits(), undefined, 'refused: its gate left closed by nothing, no wait shown')
 })
 
 test('offline, a chunk whose probes the page’s policy refuses waits for the platform: never sent in a loop', async (t) => {
