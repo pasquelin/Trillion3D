@@ -4,6 +4,7 @@ import { sha256Hex } from '../geometry/streaming/sha256Hex.ts'
 import { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
 import { madeAt } from '../../../sdk-core/src/contracts/allocation.ts'
 import { ownMemoryPages, PAGE_BYTES } from './wasmMemory.ts'
+import { compiledUnderPolicy } from '../geometry/cluster/policyRefusals.ts'
 
 /**
  * Loader of the SDK WebAssembly module (`packages/page-codec-wasm`). There is only one module,
@@ -114,7 +115,7 @@ let bytes: Promise<Uint8Array<ArrayBuffer>> | null = null,
  * THE ONE RULE OF WHAT THIS LOADER KEEPS: `made`, which its holder keeps — the bytes, the digest,
  * the instantiation —, the holder let go (`forget`) on every failure but one another request
  * would meet again (`retriableError`): the server's refusal of the file, a 4xx, or its address cut
- * off. A read the network or the server failed, a memory the browser refused as the memory a page
+ * off — the page's security policy among them. A read the network or the server failed, a memory the browser refused as the memory a page
  * holds changes, the engine's own defect, are made again at the next ask, where the failure would
  * answer every ask until the page reloads; a refusal that would fail again stays kept, said at
  * every ask without asking the server again.
@@ -140,7 +141,9 @@ const moduleBytes = (source: ByteSource) =>
  *  (`madeAt`) for the memory it defines (`ownMemoryPages`). A browser that refuses it — each
  *  WebAssembly memory reserves its address space, which a renderer runs out of — is
  *  `MEMORY_REFUSED`, asked again by the next caller (`requireSdkWasm`, `held`); a start no store may
- *  ask is the engine's defect, said at every ask; a module that cannot run here never can. A read
+ *  ask is the engine's defect, said at every ask; a compile the page's security policy refuses
+ *  (`compiledUnderPolicy`) is `RESOURCE_BLOCKED_BY_POLICY`, said at every ask; a module that cannot run
+ *  here never can. A read
  *  that failed — a body cut on its way among them — rejects as it failed: no module that cannot
  *  run here. */
 async function instantiate(source: ByteSource): Promise<SdkWasm | null> {
@@ -149,7 +152,9 @@ async function instantiate(source: ByteSource): Promise<SdkWasm | null> {
   try {
     const door = 'The memory of the SDK module (kernels.wasm)'
     const { instance } = await madeAt(door, ownMemoryPages(bytes), PAGE_BYTES, () =>
-      WebAssembly.instantiate(bytes, {}),
+      compiledUnderPolicy('The SDK module (kernels.wasm)', 'kernels.wasm', () =>
+        WebAssembly.instantiate(bytes, {}),
+      ),
     )
     return (ready = instance.exports as unknown as SdkWasm)
   } catch (error) {
@@ -164,7 +169,10 @@ async function instantiate(source: ByteSource): Promise<SdkWasm | null> {
  * the bytes — that is what Node does, which cannot follow a file URL with `fetch`. Every failure
  * but one another request would meet again (a 4xx, an address cut off) is made again at the next
  * call (`held`).
- * @throws EngineError `RESOURCE_HTTP_ERROR` when the module's file could not be read, asked again
+ * @throws EngineError `RESOURCE_BLOCKED_BY_POLICY` when the page's Content-Security-Policy refuses
+ *   the module's file, or its compile (`script-src` without `'wasm-unsafe-eval'`), kept and said at
+ *   every call (`held`);
+ *   `RESOURCE_HTTP_ERROR` when the module's file could not be read, asked again
  *   at the next call unless that read would fail again (`held`) — a body cut on its way rejects with its
  *   own error, asked again too; `MEMORY_REFUSED` when the browser refused the module its memory,
  *   its bytes said, asked again at the next call; `INTERNAL` when the module asks a start no store

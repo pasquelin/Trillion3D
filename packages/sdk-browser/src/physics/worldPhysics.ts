@@ -191,7 +191,8 @@ function worldControls(s: PhysicsState) {
       return s.session?.stats ?? stopped
     },
     /** The last error the physics raised (`PHYSICS_BUDGET`, `PHYSICS_NESTED`, `PHYSICS_FAILED`,
-     *  `PHYSICS_DIVERGED`, `RESOURCE_HTTP_ERROR`, `FAMILY_LOAD_FAILED`), or `null`. One that stopped the simulation turns `enabled` off. */
+     *  `PHYSICS_DIVERGED`, `RESOURCE_HTTP_ERROR`, `RESOURCE_BLOCKED_BY_POLICY`,
+     *  `FAMILY_LOAD_FAILED`), or `null`. One that stopped the simulation turns `enabled` off. */
     get error() {
       return s.error
     },

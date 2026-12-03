@@ -244,17 +244,24 @@ them:
 | `firstImagePrograms`    | Compiling the programs of the first image  |
 | `image`                 | Drawing the first image                    |
 | `network`               | Waiting for the network                    |
+| `hidden`                | Waiting for the page to be shown           |
 
 A step counts the models' bytes, the meshes made by code read and cut, the first view's pages, or
 the distance fields built of those the first image waits for. The models' count adds up every load
 in flight together, only moves forward, and starts again once the last one ends; the meshes' and
 the fields' counts only move forward too; the pages' total is those loaded and those still on
 their way. A step said never goes back to the meshes once a later one was said. Whatever the step,
-while a read of the page waits for the network — any world's or loader's: a gate closed by failed
-requests (« Files over HTTP ») — the step said is `network`, its words the host waited on
+while a read waits for the network — any world's or loader's, on the page or in one of the
+engine's workers (a mesh cut there reads the engine's module): a gate closed by failed requests
+(« Files over HTTP ») — the step said is `network`, its words the host waited on
 (`Waiting for cdn.example.com (network, or blocked by the page's policy)`: a request cannot tell
 the two apart), with no count, and the step under way comes back once the link answers. An
-address cut off (CORS, a refusal) is no wait on the network: its read fails by name.
+address cut off (CORS, a refusal) is no wait on the network: its read fails by name. While the
+page is hidden (a background tab, a minimised window), an image awaited is said `hidden` whatever
+the step: a hidden page opens no session and draws nothing, and the step under way comes back as
+the page is shown. Its CPU work goes on meanwhile — its models read, its meshes made by code cut,
+its quality levels decided (under `'auto'`, the hardware benchmark measures only once the page is
+shown) —, so the session opens on them as soon as the page is.
 
 The veil goes at the world's first image presented, whatever still streams. A load begun after
 that image (`scene.load`) is a line on the canvas' lower edge, the image left visible, gone when
@@ -371,10 +378,26 @@ the read waits at its gate —; failing twice more by the network, a second apar
 again — the browser still online, its probes still saying so —, it is cut off: `cannot read
 <url>: CORS or refused`, or `blocked or refused` (`details.cutOff`). An http address on an https
 page (mixed content), which the browser blocks, is refused at once, but on a local host
-(`localhost`, a `.localhost` name, `127.x.x.x`, `[::1]`). A page whose Content-Security-Policy
-`connect-src` leaves out the files' origin has its reads refused as the network would fail them:
-where other addresses of that origin answer, a blocked read ends « blocked or refused »; where the
-whole origin is blocked, the world waits under « Waiting for <host> (network, or blocked by the
+(`localhost`, a `.localhost` name, `127.x.x.x`, `[::1]`). A read the page's Content-Security-Policy
+blocks (`connect-src` leaving out the files' origin — the engine's own `kernels.wasm` and data
+files beside a module loaded from a CDN that `script-src` alone allows) fails as the network would,
+but the browser also fires `securitypolicyviolation`, at the page and in each of the engine's
+workers: a `connect-src` one heard (or `default-src` standing for it), the read is refused at
+once, never waited on nor probed — `RESOURCE_BLOCKED_BY_POLICY` (`details.url`,
+`details.directive` the directive applied, `details.written` the one the page wrote — the one its
+message tells to edit —, `details.blocked`, `details.cutOff`), every later read of that address,
+or of its origin where the browser named the origin alone, refused with no request, a read waiting
+at that origin's gate let go to the same refusal. A violation of another directive (an image, a
+font of the same CDN) refuses no read. A refusal heard in one of the engine's workers started on a
+stand-in, which takes the page's policy, is told to the page, which refuses that address too. A
+page whose `script-src` lacks `'wasm-unsafe-eval'` may not compile WebAssembly: each module the
+engine compiles — `kernels.wasm`, the physics module, the browser compiler — is then refused by
+the same code, `details.directive` `script-src`, its message naming the source to add, said at
+every ask without compiling again; a `wasm-eval` violation tells it, or an `eval` one heard while
+a failed compile waits for it, or the compile error's own words naming the policy. A violation
+only reported (`Content-Security-Policy-Report-Only`) blocks nothing. A
+browser that fires no such event leaves the read to the network's policy: « blocked or refused »
+where other addresses of that origin answer, else « Waiting for <host> (network, or blocked by the
 page's policy) ». List the files' origin in `connect-src`. A fetch failing with neither a network
 error (a `TypeError`) nor an abort is refused as it came; an abort that is neither the caller's
 nor the engine's (a page's `window.stop()`) is the network's. A failed read of an address no
@@ -382,7 +405,7 @@ network serves (`file:`, `data:`, `blob:`, an extension's) is refused at once; a
 (`app:`, `capacitor:`) goes by the policy above. A relative address is resolved against the page
 once, for its requests, its probes and its gate; `details.url` and the messages give it as the
 caller wrote it. What still fails is `RESOURCE_HTTP_ERROR` (`details.url`, `details.status`, `null`
-for the network).
+for the network), or `RESOURCE_BLOCKED_BY_POLICY` for the page's policy.
 
 The page streamer, the HTTP page source and the baked texture levels keep a page alive past that.
 A page the network fails waits at its gate, its part drawn meanwhile by what is resident. A
