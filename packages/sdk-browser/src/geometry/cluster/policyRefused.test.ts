@@ -216,6 +216,17 @@ test('only the engine’s own code is kept, and an import whose error names no a
   assert.equal((await unnamed)?.blocked, chunk('trillion3d-waterCode-X.js'))
 })
 
+test('the source tree’s modules are the engine’s code too, wherever their folder', async (t) => {
+  const { fire } = platform(t)
+  forgetPolicy()
+  listenPolicy()
+  const sent = codeMark()
+  const url = new URL('../../modules/sky/skyCode.ts', import.meta.url).href
+  const asked = importRefusal(url, sent)
+  fire(violation(url, 'enforce', 'script-src-elem'))
+  assert.equal((await asked)?.blocked, url)
+})
+
 test('an import refused for a chunk it depends on is refused, the violation heard even before it rejected', async (t) => {
   const { fire } = platform(t)
   forgetPolicy()
