@@ -188,7 +188,7 @@ test('the occlusion’s two culls a view pass: cull, raster, pyramid, second cul
     f.commands.length = 0
     f.dispatches.length = 0
     res.occlusion!.prevKept = kept
-    keepOcclusionTables(raster.encoder, res, { mapCount: 17, blocks: 17 })
+    keepOcclusionTables(raster.encoder, res, { mapCount: 17, blocks: 17, at: 1 })
     encodePagedShadowRender(
       raster.encoder,
       res,
