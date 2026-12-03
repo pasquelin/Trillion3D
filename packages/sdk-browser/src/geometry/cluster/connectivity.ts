@@ -10,7 +10,9 @@
  * else the first that failed and its root. Any answer opens the gate; a failure closes it again.
  * Its closings in a row are forgotten once it stayed open `GATE_CAP_MS`; a closed gate nobody
  * waits on is let go, what it knew kept. The platform saying the network may be back (`online`,
- * the page shown again) opens every gate.
+ * the page shown again) opens every gate, and the page's security policy refusing an address of an
+ * origin opens that origin's (`policyRefusals.ts`). A worker's waits are told to the thread that
+ * started it, whose `waits` says them as its own (`linkReport.ts`, `workerLink.ts`).
  */
 import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
@@ -18,6 +20,8 @@ import { waited } from '../../../../sdk-core/src/runtime/sharedRead.ts'
 import { createListeners } from '../../../../sdk-core/src/runtime/listeners.ts'
 import { ladder } from './readBackoff.ts'
 import { probe } from './probe.ts'
+import { hearPolicy } from './policyRefusals.ts'
+import { reportsUp, reportUp } from './linkReport.ts'
 
 /** Network failures within `BURST_WINDOW_MS` that close a gate. */
 const BURST_FAILURES = 3
@@ -55,8 +59,36 @@ const gates = new Map<string, Gate>()
 /** The origins reached in all — a read answered, a gate's probe answered —: a gate's `reachedAt`. */
 let reaches = 0
 let closedGates = 0
+/** The host each worker this thread started waits on, as it reported it (`link.heard`). */
+const workers = new Map<object, string>()
 const changes = createListeners()
 const sayChange = () => changes.tell((error) => console.error('[trillion3d]', error))
+
+// A worker tells the thread that started it each change of what its reads wait on: that thread's
+// world says it as it says its own (`linkReport.ts`).
+let reported: string | null = null,
+  closeHeard = false
+changes.subscribe(() => {
+  if (!reportsUp()) return
+  const waits = link.waits() ?? null
+  if (waits === reported) return
+  reported = waits
+  if (waits !== null) hearClose()
+  reportUp({ waits })
+})
+
+/** A worker that closes itself (`close()`) while it waits takes its wait back first: the thread
+ *  that started it hears no other end of a worker gone by its own hand. */
+function hearClose() {
+  const scope = globalThis as { close?: () => void }
+  const close = scope.close
+  if (closeHeard || typeof close !== 'function') return
+  closeHeard = true
+  scope.close = () => {
+    if (reported !== null) reportUp({ waits: (reported = null) })
+    close.call(globalThis)
+  }
+}
 
 /** `origin`'s gate, open as it is made. */
 function gateOf(origin: string) {
@@ -180,6 +212,13 @@ async function probed(gate: Gate) {
   letGo(gate)
 }
 
+// An origin the page's policy refuses is no network down: its gate opens, and each read waiting
+// there goes back to its request, refused by name (`checked.ts`).
+hearPolicy((origin) => {
+  const gate = gates.get(origin)
+  if (gate) open(gate)
+})
+
 /** A read waits on `gate` till it opens, or `signal` lets it go; each wait over, its probe. */
 async function waitOpen(gate: Gate, signal: AbortSignal | undefined) {
   if (!gate.waiting++) sayChange()
@@ -236,12 +275,22 @@ export const link = {
     gate.failedUrl ??= url
     if (!gate.closedUntil) close(gate, cpuNow())
   },
-  /** The host the world waits on now: a gate closed or waited on; none while the network is up. */
+  /** The host the world waits on now: a gate closed or waited on, this thread's or a worker's it
+   *  started (`heard`); none while the network is up. */
   waits() {
     for (const [origin, gate] of gates)
       if (gate.closedUntil || gate.waiting)
         return URL.canParse(origin) ? new URL(origin).host : origin
+    for (const host of workers.values()) return host
     return undefined
+  },
+  /** What a worker this thread started waits on (`host`), told by its reports (`workerLink.ts`);
+   *  none (`null`) once it waits no more or is gone. */
+  heard(worker: object, host: string | null) {
+    if (host === (workers.get(worker) ?? null)) return
+    if (host === null) workers.delete(worker)
+    else workers.set(worker, host)
+    sayChange()
   },
   /** Hears each change of what `waits` may say, and the platform going offline; returns its
    *  remover. */

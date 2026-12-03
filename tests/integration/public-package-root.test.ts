@@ -4,13 +4,18 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import ts from 'typescript'
-import { REPOSITORY_ROOT, readJson } from '../../scripts/git/repository-files.ts'
+import {
+  REPOSITORY_ROOT,
+  filesUnder,
+  readJson,
+  underFolder,
+} from '../../scripts/git/repository-files.ts'
 import { diagnostics, HOSTS } from './declarations.fixture.ts'
 
 test('package metadata exposes one environment-aware root', () => {
   const packageJson = readJson(resolve(REPOSITORY_ROOT, 'package.json'))
   assert.equal(packageJson.name, 'trillion3d')
-  assert.equal(packageJson.version, '1.0.0')
+  assert.match(packageJson.version, /^\d+\.\d+\.\d+(?:-[\w.]+)?$/)
   assert.equal(packageJson.private, true)
   assert.equal(packageJson.bin['trillion3d-compile'], './dist/sdk-node/src/cli/cli.mjs')
   assert.deepEqual(Object.keys(packageJson.exports), ['.', './llm', './module', './package.json'])
@@ -40,6 +45,22 @@ test('package metadata exposes one environment-aware root', () => {
   assert.equal(browserPackage.peerDependencies?.three, undefined)
   assert.equal(browserPackage.dependencies?.three, undefined)
   assert.equal(packageJson.scripts.preinstall, undefined)
+})
+
+// The package's version is written once, in its manifest: each compiler package it publishes
+// carries the same, every internal package none — nothing reads it, and a second copy drifts.
+test('every manifest of the repository carries the root version or none', () => {
+  const { version } = readJson(resolve(REPOSITORY_ROOT, 'package.json'))
+  const manifests = filesUnder(resolve(REPOSITORY_ROOT, 'packages'), (_path, name) =>
+    ['node_modules', 'target', 'src', 'bin'].includes(name),
+  )
+    .map((path) => underFolder(REPOSITORY_ROOT, path))
+    .filter((path) => path.endsWith('/package.json'))
+  assert.ok(manifests.length > 5, 'the internal and compiler manifests')
+  for (const path of manifests) {
+    const own = readJson(resolve(REPOSITORY_ROOT, path)).version
+    assert.equal(own, path.startsWith('packages/compiler/') ? version : undefined, path)
+  }
 })
 
 test('NodeNext, browser Bundler, and the safe default resolve matching declarations', () => {
