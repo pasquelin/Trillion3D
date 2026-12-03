@@ -16,6 +16,7 @@ import {
 import { WORLD_TABLE } from './worlds/worldTable.ts'
 import { copyPoses, POSE_FIELDS, submitCopies } from './poseCopies.ts'
 import { createPoseFollows } from './poseFollows.ts'
+import { adoptMarks, lowerMarks, type BornMark } from './bornMarks.ts'
 import { keptBefore, runsWithin, type Renumbering } from '../../placement/ranks/rankMap.ts'
 
 /** The previous poses' table: the worlds' layout, read by the same accessors (`worldTableWgsl`),
@@ -63,6 +64,8 @@ export type Kept = {
   /** The first rank of the placements made since the last drawn frame — appended, or added by the
    *  cut that replaced another —, its table's count for none: no pyramid of that frame saw them. */
   bornFirst: number
+  /** The marks of the views whose pyramid is drawn at frames of their own (`./bornMarks.ts`). */
+  marks: BornMark[]
 }
 
 /**
@@ -95,6 +98,7 @@ function adoptKept(k: Kept, older: Kept, ranks?: Renumbering) {
   // adds behind them.
   const born = Math.min(older.bornFirst, before)
   k.bornFirst = ranks ? keptBefore(ranks, born) : born
+  k.marks = adoptMarks(older.marks, before, ranks)
 }
 
 /** The poses `from` holds of the placements `older` holds — never the room its tables keep: past
@@ -163,6 +167,7 @@ function noteDrawn(k: Kept) {
 function bornPoses(k: Kept, first: number, n: number) {
   if (n <= 0) return
   k.bornFirst = Math.min(k.bornFirst, first)
+  lowerMarks(k.marks, first)
   submitCopies(k.device, (encoder) => copyPoses(encoder, k.worlds, k.table, first, n))
 }
 
@@ -225,7 +230,8 @@ export function createPreviousPoses(
    *  (`../../placement/compose/gpuComposeEncode.ts`). */
   const moved = movedList()
   const follows = createPoseFollows(device, worlds, table, count, moved)
-  const kept: Kept = { device, worlds, table, count, held, moved, follows, ...DRAWN, bornFirst: 0 }
+  const made = { device, worlds, table, count, held, moved, follows }
+  const kept: Kept = { ...made, ...DRAWN, bornFirst: 0, marks: [] }
   bornPoses(kept, 0, count)
   return joined({
     /** The record table the cut's group binds (`shader/bindings.ts`, `previous`). */

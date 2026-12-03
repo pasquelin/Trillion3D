@@ -6,8 +6,12 @@ import { wgslConstants } from '../../../../materials/texture/shaderRule.fixture.
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { pagedShadowDescentWgsl } from './traversalWgsl.ts'
 import { SUNS_LAYOUT } from '../../../../lighting/shadows/pagedShadow/layout.fixture.ts'
-import { descentOcclusion } from './traversalPass.ts'
-import { pagedShadowPyramidLast } from '../occlusion/occlusionPass.ts'
+import { descentBorn, descentOcclusion, keepDescentBorn } from './traversalPass.ts'
+import { createPreviousPoses } from '../../../../geometry/dag/previousPoses.ts'
+import { commitSubmitted } from '../../../../gpu/core/frameRetire.ts'
+import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import type { RecordTexture } from '../../../../gpu/core/recordTexture.ts'
+import type { PagedShadowResources } from '../../../../lighting/shadows/pagedShadow/resources.ts'
 import { viewWord, VIEW_BLOCK_WORDS } from '../../../../geometry/dag/viewLayout.ts'
 import {
   OCCLUSION_TREE_STALE,
@@ -18,9 +22,8 @@ const LAYOUT = SUNS_LAYOUT
 
 // A caster made since the image the maps' pyramid was built at (#1618 I5, the camera's rule,
 // `bornSince`): no pyramid of that image saw it, so none culls it — seen in both passes, its box
-// never tested; one made before is judged as ever. The block names the first such rank: the
-// camera's where the pyramid is the frame right before's, else the first, every placement; the
-// camera's tree fitted late is the shadow views' too, with or without a pyramid.
+// never tested; one made before is judged as ever. The block names the maps' first such rank
+// (`descentBorn`); the camera's tree fitted late is the shadow views' too, with or without a pyramid.
 test('a caster born after the map’s pyramid is never culled by it', () => {
   const descent = pagedShadowDescentWgsl(LAYOUT)
   const C = wgslConstants(descent)
@@ -55,23 +58,43 @@ test('a caster born after the map’s pyramid is never culled by it', () => {
   camera[W('bornFirst')] = 10
   camera[W('occlusion')] = OCCLUSION_TWO_PASS | OCCLUSION_TREE_STALE
   const block = new Uint32Array(VIEW_BLOCK_WORDS)
-  const occlusion = (twoPass: boolean, last: boolean) => {
-    descentOcclusion(block, camera, twoPass, last)
+  const occlusion = (twoPass: boolean, bornFirst: number) => {
+    descentOcclusion(block, camera, twoPass, bornFirst)
     return [block[W('occlusion')], block[W('bornFirst')]]
   }
   const both = OCCLUSION_TWO_PASS | OCCLUSION_TREE_STALE
-  assert.deepEqual(
-    occlusion(true, true),
-    [both, 10],
-    'the frame before’s pyramid: the camera’s rank',
-  )
-  assert.deepEqual(occlusion(true, false), [both, 0], 'an older pyramid: every placement')
-  assert.deepEqual(occlusion(false, false), [OCCLUSION_TREE_STALE, 0], 'no pyramid: the tree alone')
-  // The pyramid is the frame right before's when it was kept at the frame before this one's copy.
-  const kept = (keptAt: number) =>
-    pagedShadowPyramidLast({
-      kept: [],
-      occlusion: { prevKept: true, keptAt, copiedAt: 5 },
-    } as unknown as Parameters<typeof pagedShadowPyramidLast>[0])
-  assert.deepEqual([kept(4), kept(3)], [true, false], 'kept the frame before, then a frame between')
+  assert.deepEqual(occlusion(true, 4), [both, 4], 'the maps’ own rank, not the camera’s')
+  assert.deepEqual(occlusion(false, 0), [OCCLUSION_TREE_STALE, 0], 'no pyramid: the tree alone')
+})
+
+// The maps' pyramid is drawn at frames of its own: a side view drawn between two main images moves
+// the camera's first rank on (`Kept.bornFirst`, since the last drawn image of any view), never the
+// maps' (`BornMark`, since the frame that built their pyramid was submitted). A placement made after
+// that frame and before the side view's image is one the pyramid never saw: the descent names it,
+// and still does once the side view is drawn; a frame of the maps submitted counts from there.
+test('a side view drawn between main images leaves the maps’ pyramid its own newborns', () => {
+  const { device } = fakeDevice()
+  const table = { copyTexels() {} } as unknown as RecordTexture
+  const poses = createPreviousPoses(device, table, 8)
+  const scene = { kept: poses.kept } as unknown as Parameters<typeof descentBorn>[1]
+  const res = {
+    occlusion: { born: { bornFirst: 0 }, copied: true },
+  } as unknown as PagedShadowResources
+  assert.equal(descentBorn(res, scene), 0, 'before the maps’ first pyramid: every placement')
+  // The main image draws the maps' pyramid and is submitted.
+  const main = device.createCommandEncoder()
+  keepDescentBorn(main, res, scene)
+  poses.drawn()
+  commitSubmitted(main)
+  assert.equal(descentBorn(res, scene), 8, 'none made since')
+  // Two placements made, then a side view drawn: the camera's rank moves on, the maps' stays.
+  poses.born(5, 2)
+  poses.drawn()
+  assert.equal(poses.bornFirst, 8, 'the camera: none since the side view')
+  assert.equal(descentBorn(res, scene), 5, 'the maps: the two their pyramid never saw')
+  // The next main image's pyramid sees them once submitted.
+  const next = device.createCommandEncoder()
+  keepDescentBorn(next, res, scene)
+  commitSubmitted(next)
+  assert.equal(descentBorn(res, scene), 8)
 })
