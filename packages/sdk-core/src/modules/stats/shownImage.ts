@@ -32,14 +32,19 @@ export interface ShownInterval {
 export const showsImage = ({ frameHeld, frameVerdict, owedShown }: FrameMetrics) =>
   owedShown != null || (!frameHeld && (!frameVerdict || SHOWN_FRAME_VERDICTS.has(frameVerdict)))
 
-/** The verdict of the image the frame of `metrics` put on the canvas: its own where it was shown
- *  with it, else one drawn for its slot that went on since the frame before (`owedShownVerdict`);
- *  `null` for none. */
-export const shownVerdictOf = ({
+/** The verdict of the images the frame of `metrics` put on the canvas: the final image of a view's
+ *  establishment among them first (`noiseFinal`), the one a page waits for, whichever went on after
+ *  it; else its own where it was shown with it, else one drawn for its slot that went on since the
+ *  frame before (`owedShownVerdict`); `null` for none. */
+export function shownVerdictOf({
   frameVerdict,
   owedShownVerdict,
-}: Pick<FrameMetrics, 'frameVerdict' | 'owedShownVerdict'>) =>
-  frameVerdict && SHOWN_FRAME_VERDICTS.has(frameVerdict) ? frameVerdict : (owedShownVerdict ?? null)
+}: Pick<FrameMetrics, 'frameVerdict' | 'owedShownVerdict'>) {
+  if (owedShownVerdict === 'noiseFinal') return owedShownVerdict
+  return frameVerdict && SHOWN_FRAME_VERDICTS.has(frameVerdict)
+    ? frameVerdict
+    : (owedShownVerdict ?? null)
+}
 
 /** A world's shown interval, before any frame. */
 export const shownInterval = (): ShownInterval => ({ ms: null, sinceMs: 0 })

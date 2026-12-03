@@ -67,8 +67,13 @@ test('the verdict of the image a frame showed: its own shown with it, or the one
   assert.equal(shownVerdictOf({ frameVerdict: 'still' }), null)
   assert.equal(
     shownVerdictOf({ frameVerdict: 'drawn', owedShownVerdict: 'noiseFinal' }),
-    'drawn',
-    'its own shown image is the one on the canvas after it',
+    'noiseFinal',
+    'the final image went on, whatever went on after it',
+  )
+  assert.equal(
+    shownVerdictOf({ frameVerdict: 'swapped', owedShownVerdict: 'drawn' }),
+    'swapped',
+    'else its own shown image, the one on the canvas after it',
   )
 })
 
