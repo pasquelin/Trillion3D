@@ -20,7 +20,8 @@ export const NODE_MIN = 0,
   NODE_CHILD_COUNT = 15,
   /** The least own error of the subtree, from the manifest: a leaf's floor (`shader/floorWgsl.ts`). */
   NODE_FLOOR = 16,
-  /** A spare word, always 0: no reader names it. */
+  /** A word a placement's own node leaves spare, 0 there and read under no name of its kind; on a
+   *  group of the placement tree, the stand-in its instances give way to (`TREE_STAND_IN`). */
   NODE_SPARE = 17
 /** What the node is: zero a placement's own node, else a node of the placement tree above them
  *  (`placement/placementTree.ts`, `TREE_CELL`, `TREE_GROUP`), or a record no descent reaches
