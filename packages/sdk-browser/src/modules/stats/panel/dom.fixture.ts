@@ -30,15 +30,29 @@ export class FakeElement {
   parent: FakeElement | null = null
   readonly nodes: Child[] = []
   readonly dataset: Record<string, string> = {}
+  /** The priority each property of `style` was last set with (`setProperty`), `important` or none. */
+  readonly priorities = new Map<string, string>()
   readonly style: Record<string, unknown> = {
-    setProperty: (name: string, value: string) => void (this.style[name] = value),
-    removeProperty: (name: string) => void delete this.style[name],
+    setProperty: (name: string, value: string, priority = '') => {
+      this.style[name] = value
+      this.priorities.set(name, priority)
+    },
+    removeProperty: (name: string) => {
+      delete this.style[name]
+      this.priorities.delete(name)
+    },
+    getPropertyValue: (name: string) => String(this.style[name] ?? ''),
   }
   readonly attributes = new Map<string, string>()
   readonly listeners = new Map<string, ((event: object) => void)[]>()
   readonly tagName: string
+  /** Its shadow root, once one is attached: the tests read into it, as no page selector does. */
+  shadowRoot: FakeElement | null = null
   constructor(tagName: string) {
     this.tagName = tagName
+  }
+  attachShadow() {
+    return (this.shadowRoot = new FakeElement('#shadow-root'))
   }
   /** Its title, the attribute's, as a browser reflects it. */
   get title(): string {
@@ -121,12 +135,14 @@ export class FakeElement {
   click() {}
 }
 
-/** Every element under `root` that `match` keeps, in the document's order. */
+/** Every element under `root` that `match` keeps, in the document's order, a shadow root's
+ *  elements after its host's own children. */
 export function findAll(root: FakeElement, match: (element: FakeElement) => boolean) {
   const found: FakeElement[] = []
   const visit = (element: FakeElement) => {
     if (match(element)) found.push(element)
     element.children.forEach(visit)
+    if (element.shadowRoot) visit(element.shadowRoot)
   }
   visit(root)
   return found
