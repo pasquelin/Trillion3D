@@ -10,6 +10,7 @@ const tsc = createRequire(import.meta.url).resolve('typescript/bin/tsc')
 const steps: string[][] = [
   [tsc, '-p', 'tsconfig.json'],
   ['scripts/build/rewrite-dts-extensions.ts'],
+  ['scripts/build/prune-declarations.ts'],
   ['scripts/build/copy-resources.ts'],
   ['scripts/build/write-build-provenance.ts'],
   ['scripts/build/build-bundle.ts'],
