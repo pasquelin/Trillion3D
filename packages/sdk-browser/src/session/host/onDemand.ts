@@ -1,24 +1,59 @@
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { pause } from '../../geometry/cluster/checked.ts'
-import { link } from '../../geometry/cluster/connectivity.ts'
+import { link, offline } from '../../geometry/cluster/connectivity.ts'
+import { probe } from '../../geometry/cluster/probe.ts'
+import {
+  editedDirective,
+  importRefusal,
+  policyBlocked,
+} from '../../geometry/cluster/policyRefusals.ts'
 import { RETRY_AFTER_CAP_MS } from '../../geometry/cluster/retryCap.ts'
 import { FAMILY_LOAD_FAILED_ID } from './familyLoadFailedId.ts'
 import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 import { later } from '../../frame/scheduling.ts'
 
-/** The imports of a family's round.
- *  @internal */
-export const HTTP_ATTEMPTS = 2
 /** The origin the family chunks are served from, beside this module: the gate their imports pass. */
 const ORIGIN = new URL(import.meta.url).origin
 
-/** The refusal of a family's round: every attempt failed, the last `cause` kept. */
+/** The refusal of a family's round: its chunk absent or broken, the import's `cause` kept. */
 const loadRefused = (family: string, cause: unknown) =>
   new EngineError(
     'FAMILY_LOAD_FAILED',
-    `${FAMILY_LOAD_FAILED_ID} FAMILY_LOAD_FAILED: the ${family} family did not load after ${HTTP_ATTEMPTS} attempts: ${String(cause)}`,
-    { id: FAMILY_LOAD_FAILED_ID, family, attempts: HTTP_ATTEMPTS, cause },
+    `${FAMILY_LOAD_FAILED_ID} FAMILY_LOAD_FAILED: the ${family} family did not load: ${String(cause)}`,
+    { id: FAMILY_LOAD_FAILED_ID, family, cause },
   )
+
+/** The address of the module a failed import's error names — Chromium's and Firefox's words end
+ *  with it; Safari's name none. */
+function namedModule(cause: unknown) {
+  const named = /\bhttps?:\/\/\S+/.exec(String((cause as Error | undefined)?.message))?.[0]
+  return named && URL.canParse(named) ? named : undefined
+}
+
+/** How a failed import of `family`'s chunk, of `origin`, at `url` where its error names it, ended
+ *  by `cause`, judged as a read is (`../../geometry/cluster/checked.ts`): the module's own fault —
+ *  an error of its evaluation, anything but the `TypeError` an import's fetch alone rejects with —,
+ *  `FAMILY_LOAD_FAILED`; the page's policy refusing it (`importRefusal`),
+ *  `RESOURCE_BLOCKED_BY_POLICY` at once; else what the read policy's probes say of its origin —
+ *  the chunk's address, then the gate's own —: answered, its origin reached (`'reached'`); offline
+ *  or silent, its gate closed, the import to wait there (`'network'`). */
+async function judged(family: string, cause: unknown, url: string | undefined, origin: string) {
+  if (!(cause instanceof TypeError)) return loadRefused(family, cause)
+  const refusal = await importRefusal(url, origin)
+  if (refusal) {
+    const code = url ?? refusal.blocked
+    return policyBlocked(
+      code,
+      refusal,
+      `the ${family} family's code ${code} may not be loaded: the page's Content-Security-Policy (${refusal.directive}) refuses it; allow that origin in ${editedDirective(refusal)}, or serve the engine from an origin it allows`,
+      { family },
+    )
+  }
+  if (!offline() && ((url !== undefined && (await probe(url))) || (await link.probe(origin))))
+    return 'reached'
+  link.close(origin, url ?? `${origin}/`)
+  return 'network'
+}
 
 /** What is left of the pause a refusal at `refusedAt` keeps before the next round: the HTTP loader's
  *  longest wait (`RETRY_AFTER_CAP_MS`) on the engine's one CPU clock; none once it passed. */
@@ -94,10 +129,10 @@ function refusalsOf(family: string, refused: (error: EngineError) => void, ended
     },
     /** What is left of the last refusal's pause: none once it passed. */
     pauseLeft: () => pauseLeft(refusedAt),
-    /** A round refused, `cause` its last attempt's failure: its pause begins, `refused` told. */
-    refuse(cause: unknown) {
+    /** A round refused by `error`: its pause begins, `refused` told. */
+    refuse(error: EngineError) {
       refusedAt = cpuNow()
-      refusal = loadRefused(family, cause)
+      refusal = error
       if (!ending) later(pauseEnd, RETRY_AFTER_CAP_MS)
       ending = true
       refused(refusal)
@@ -107,31 +142,41 @@ function refusalsOf(family: string, refused: (error: EngineError) => void, ended
   }
 }
 
-/** One round's imports of `load`, `HTTP_ATTEMPTS` at most, each behind the gate of the chunks'
- *  origin (`link.ready`) — waited on, the gate's own probe deciding: an import is never one —: the
- *  module once one lands, else the last failure. */
-async function imported<M>(load: () => Promise<M>) {
-  let cause: unknown
-  for (let tried = 0; tried < HTTP_ATTEMPTS; tried++) {
-    const gate = link.ready(ORIGIN)
+/** One round's imports of `family`'s `load`, each behind the gate of its chunk's origin
+ *  (`link.ready`) — waited on, the gate's own probe deciding: an import is never one —, each failure
+ *  judged (`judged`): the module once one lands; the network's, the next import waits at the gate,
+ *  as long as the network is down; its origin reached, the next goes at once, and reached again,
+ *  the chunk itself is at fault — absent, refused, broken —; else the refusal judged. */
+async function imported<M>(family: string, load: () => Promise<M>) {
+  let origin = ORIGIN,
+    reached = false
+  for (;;) {
+    const gate = link.ready(origin)
     if (gate) await gate
     try {
       return { landed: true as const, module: await load() }
-    } catch (error) {
-      cause = error
+    } catch (cause) {
+      const url = namedModule(cause)
+      if (url) origin = new URL(url).origin
+      const verdict = await judged(family, cause, url, origin)
+      if (verdict instanceof EngineError) return { landed: false as const, refusal: verdict }
+      if (verdict === 'reached' && reached)
+        return { landed: false as const, refusal: loadRefused(family, cause) }
+      reached = verdict === 'reached'
     }
   }
-  return { landed: false as const, cause }
 }
 
 /**
  * The engine's one on-demand loader: a module imported on its first use, which the
  * CDN bundle makes a chunk of its own (`scripts/build/bundle-fold.ts`) that a page without that family
- * never downloads. An import that fails is tried again at once, `HTTP_ATTEMPTS` in all
- * — a failed import carries no status: the network's, worth a second try —, each behind the
- * connectivity gate of the chunks' origin (`link.ready`): no import is sent while the reads of that
- * origin wait on the network, and an import never probes it. What still fails is a
- * `FAMILY_LOAD_FAILED` naming the family, told to `refused` once per round.
+ * never downloads. Its imports pass the connectivity gate of the chunks' origin (`link.ready`), the
+ * gate the reads of that origin pass: no import is sent while they wait on the network. A failed
+ * import carries no status; it is judged as a read is (`imported`): the network's waits at that
+ * gate, as long as it takes — `world.loading` says it (`network`) —, and goes again once its probe
+ * answers; the page's policy refusing it is `RESOURCE_BLOCKED_BY_POLICY` at once; a chunk absent or
+ * broken — an error of its evaluation, or its import failing again with its origin reached — is
+ * `FAMILY_LOAD_FAILED`; each names the family, told to `refused` once per round.
  * A refusal is not kept for the session: the next ask starts a new round, once the longest wait
  * of the HTTP loader (`RETRY_AFTER_CAP_MS`) has passed since it on the engine's one CPU clock
  * (`../../diagnostic/time/stopwatch.ts`). `get` starts the import and
@@ -159,7 +204,7 @@ export function onDemand<M>(
     waiters.prune()
     const wait = refusals.pauseLeft()
     if (wait > 0) await pause(wait)
-    const tried = await imported(load)
+    const tried = await imported(family, load)
     if (tried.landed) {
       module = tried.module
       demand.arrived = true
@@ -168,7 +213,7 @@ export function onDemand<M>(
       return
     }
     loading = undefined // the next ask tries again
-    refusals.refuse(tried.cause)
+    refusals.refuse(tried.refusal)
   }
   const start = () => (loading ??= round())
   // `arrived` a data field set as it lands: an accessor would make the family a dictionary.

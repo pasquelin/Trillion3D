@@ -11,7 +11,6 @@ import { cameraAt } from '../backend/twoPlaces.fixture.ts'
 import { draw, litSession, servedOcclusion, turn } from './passSlot.fixture.ts'
 import { loadOcclusionCode } from '../../modules/ambientOcclusion/kit.fixture.ts'
 import { stillClock } from './censusHold.fixture.ts'
-import { HTTP_ATTEMPTS } from '../../session/host/onDemand.ts'
 
 /** The commands of the occlusion's passes `session` recorded. */
 const occlusionPasses = (session: ReturnType<typeof litSession>) =>
@@ -67,9 +66,9 @@ test('a view that comes to want the occlusion draws on without it, never held, a
 })
 
 test('a code refused keeps the view drawing without it, the refusal told once per round, no round asked in its pause', async () => {
-  // Every load of the first round refused (`HTTP_ATTEMPTS`); the clock held within the family's
+  // Every load of the first round refused (its one import); the clock held within the family's
   // pause (`RETRY_AFTER_CAP_MS`): the frames below ask no new round, and nothing waits for one.
-  const served = servedOcclusion(() => new Promise(() => {}), HTTP_ATTEMPTS)
+  const served = servedOcclusion(() => new Promise(() => {}), 1)
   served.open()
   const session = litSession()
   const before = stillClock(1000)
@@ -84,7 +83,7 @@ test('a code refused keeps the view drawing without it, the refusal told once pe
     const drawn = session.drawnImages()
     await draw(session.backend, 3)
     assert.equal(served.demand.arrived, false)
-    assert.equal(served.tries(), HTTP_ATTEMPTS, 'no round asked while its pause runs')
+    assert.equal(served.tries(), 1, 'no round asked while its pause runs')
     assert.equal(served.refusals(), 1, 'told once for its round, not at each frame')
     assert.equal(session.waitedFor().includes('ambientOcclusion code'), false, 'no frame waits')
     assert.equal(occlusionPasses(session), 0)

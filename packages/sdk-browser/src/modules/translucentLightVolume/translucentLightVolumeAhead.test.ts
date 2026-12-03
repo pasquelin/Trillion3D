@@ -9,7 +9,6 @@ import assert from 'node:assert/strict'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
 import { servedFamily, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { stillClock } from '../../frame/slots/censusHold.fixture.ts'
-import { HTTP_ATTEMPTS } from '../../session/host/onDemand.ts'
 import { pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
@@ -61,12 +60,8 @@ test('a layer not lit from the volume, the setting off or the module off fetch n
 })
 
 test('a glass joining while the volume’s code rests after a refusal waits not its pause out', async (t) => {
-  // A round refused whole (`HTTP_ATTEMPTS`) a moment ago, the clock held: its pause runs.
-  const served = servedFamily(
-    'translucentLightVolume',
-    loadTranslucentLightVolumeCode,
-    HTTP_ATTEMPTS,
-  )
+  // A round refused whole (its one import) a moment ago, the clock held: its pause runs.
+  const served = servedFamily('translucentLightVolume', loadTranslucentLightVolumeCode, 1)
   t.after(() => served.restore())
   t.after(stillClock(1000))
   served.open()
@@ -76,7 +71,7 @@ test('a glass joining while the volume’s code rests after a refusal waits not 
   const joining = translucentLightVolumeAhead(session().rt, layers(G.standardSurface()))
   assert.equal(await endsAtOnce(joining), true, 'the join goes on at once')
   assert.equal(await joining, undefined, 'its stages left to the image that makes the volume')
-  assert.equal(served.tries(), HTTP_ATTEMPTS, 'no round asked while its pause runs')
+  assert.equal(served.tries(), 1, 'no round asked while its pause runs')
 })
 
 test('a glass joining a closed session waits not for the volume’s code on its way', async (t) => {

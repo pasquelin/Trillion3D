@@ -109,8 +109,9 @@ export interface RagdollCalls {
    * and loads no ragdoll's code: a page that lists none never downloads it. Each value is the very
    * object the package's synchronous export of that name is.
    * @returns The catalogue (`RagdollCatalogue`), the same object at every call.
-   * @throws EngineError `FAMILY_LOAD_FAILED` where the family could not load; a later call tries
-   *   again.
+   * @throws EngineError `FAMILY_LOAD_FAILED` where the family could not load, or
+   *   `RESOURCE_BLOCKED_BY_POLICY` where the page's policy refuses its code; a later call
+   *   tries again.
    * @example const { RAGDOLL_BEHAVIOURS, ragdollBehaviour } = await ragdoll.catalogue()
    */
   catalogue(): Promise<RagdollCatalogue>

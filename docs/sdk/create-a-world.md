@@ -424,9 +424,18 @@ for it: until it lands the images read a white noise of the same size, and the l
 noise stays.
 
 Optional families — physics, particles, WebGPU transmission and deformation, the effect chain, guides, diagnostic views, the CPU page decoder of `page.decode`, the spline meshes of `object.splineMesh`, the handles of `controls.transform`, the reader of `scene.fromJSON` —, the world stream and each renderer are
-chunks imported on first use, a failed import tried once more at once; what still fails is
-`FAMILY_LOAD_FAILED` (`T3D-E090`, `details.family`) on `world.diagnostic.error` (and
-`world.physics.error`), asked again at the next use, ten seconds later at the soonest. Frames that
+chunks imported on first use, each import behind the gate of its chunk's origin, the one the reads
+of that origin pass. A failed import carries no status, so it is judged as a read is: an error of
+the module's own evaluation (anything but a `TypeError`) is `FAMILY_LOAD_FAILED` at once; a
+`script-src` (`script-src-elem`) violation heard for the chunk, or for its origin, is
+`RESOURCE_BLOCKED_BY_POLICY` at once (`details.family`, the directive to edit in its message);
+else the chunk's address is probed, then its origin's: silent or offline, the gate closes and the
+import waits there as long as the network is down — `world.loading` says « Waiting for <host> »
+(`network`) — and goes again once the gate's probe answers; answered, it goes again at once, and
+failing again with its origin answering, the chunk is absent or broken: `FAMILY_LOAD_FAILED`
+(`T3D-E090`, `details.family`). Either refusal is told on `world.diagnostic.error` (and
+`world.physics.error`), and the family asked again at the next use, ten seconds later at the
+soonest. Frames that
 need a family wait for it. A page downloads only the renderer it draws with. A family the image is
 the same without — the run-time assemblies, which merge a page's static meshes once quiet — is
 told instead as a warning notice, `family-load-failed` (`{ kind: 'warning', code, family }`), on
