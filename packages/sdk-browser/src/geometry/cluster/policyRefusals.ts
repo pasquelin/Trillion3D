@@ -51,9 +51,11 @@ type Violation = Event & {
 
 /** The enforced violations of a read heard, by the address they blocked, without its fragment. */
 const refusals = new Map<string, PolicyRefusal>()
-/** The folder of the engine's own code — its chunks lie beside its modules — and its origin, which
- *  a report may strip an address of it to. */
-const ENGINE_CODE = new URL('.', import.meta.url)
+/** The root of the engine's own code, and its origin, which a report may strip an address of it
+ *  to: in a built `dist/`, the folder beside this module, where every chunk lies; in a source tree
+ *  served as is (`.ts`, as `besideModule` tells them), the packages' folder, a family's modules in
+ *  folders of their own. */
+const ENGINE_CODE = new URL(import.meta.url.endsWith('.ts') ? '../../../../' : '.', import.meta.url)
 /** Whether `blocked`, an address a violation names, is of the engine's own code (`ENGINE_CODE`). */
 const ofEngineCode = (blocked: string) =>
   blocked.startsWith(ENGINE_CODE.href) || blocked === ENGINE_CODE.origin
