@@ -143,3 +143,14 @@ test('the complement of an abstract integer is signed', () => {
   )
   assert.deepEqual(run.f(), [true, true])
 })
+
+// A function's `const` keeps an abstract value abstract, as a module's does: `k+a` of a `u32` is a
+// `u32`, 0xfffffffe and not −2.
+test('a function’s const of an abstract integer takes the type of what it meets', () => {
+  const run = shaderRun<{ f: (a: number) => (number | boolean)[] }>(
+    `fn f(a:u32)->array<u32,2>{const k=0xfffffffe;let s=k+a;return array<u32,2>(s,select(0u,1u,s<5u));}`,
+    ['f'],
+    {},
+  )
+  assert.deepEqual(run.f(0), [0xfffffffe, 0])
+})

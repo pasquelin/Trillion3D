@@ -142,7 +142,9 @@ export class Translator extends ExpressionTranslator {
   simple(end: string) {
     let text: string
     if (['let', 'var', 'const'].includes(this.peek())) {
-      this.next()
+      // A `const` of an abstract value stays abstract, as a module's does; a `let` or a `var` is
+      // its concrete type.
+      const keeps = this.next() === 'const'
       const name = this.next(),
         type: string[] = []
       while (this.peek() !== '=' && this.peek() !== end) type.push(this.next())
@@ -154,7 +156,7 @@ export class Translator extends ExpressionTranslator {
         this.next()
         const value = this.expression()
         text = `let ${name}=$cp(${value.js})`
-        this.define(name, declared || concrete(value.type))
+        this.define(name, declared || (keeps ? value.type : concrete(value.type)))
       }
     } else {
       const target = this.expression(),
