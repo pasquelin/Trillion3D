@@ -6,38 +6,15 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import ts from 'typescript'
 import { REPOSITORY_ROOT, filesUnder, isTestModule, underFolder } from '../git/repository-files.ts'
-
-/** Whether `node` is `import.meta.url`. */
-const isImportMetaUrl = (node: ts.Node) =>
-  ts.isPropertyAccessExpression(node) &&
-  ts.isMetaProperty(node.expression) &&
-  node.expression.keywordToken === ts.SyntaxKind.ImportKeyword &&
-  node.name.text === 'url'
+import { moduleReferences } from '../check/import-facts.ts'
 
 /** Each `new URL(<first>, import.meta.url)` of `source` whose first argument is no string
  *  literal, as `<file>:<line>`. */
-export function unfollowedUrls(file: string, source: string): string[] {
-  const parsed = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true)
-  const found: string[] = []
-  const visit = (node: ts.Node) => {
-    if (
-      ts.isNewExpression(node) &&
-      ts.isIdentifier(node.expression) &&
-      node.expression.text === 'URL' &&
-      node.arguments?.length === 2 &&
-      isImportMetaUrl(node.arguments[1]!) &&
-      !ts.isStringLiteralLike(node.arguments[0]!)
-    ) {
-      const { line } = parsed.getLineAndCharacterOfPosition(node.getStart())
-      found.push(`${file}:${line + 1}`)
-    }
-    ts.forEachChild(node, visit)
-  }
-  visit(parsed)
-  return found
-}
+export const unfollowedUrls = (file: string, source: string): string[] =>
+  moduleReferences(file, source)
+    .filter(({ form, specifier }) => form === 'new URL()' && specifier === null)
+    .map(({ line }) => `${file}:${line}`)
 
 test('a URL named beside its module is a string literal', () => {
   assert.deepEqual(
