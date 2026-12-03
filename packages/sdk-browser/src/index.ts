@@ -217,7 +217,7 @@ export type { LightingCapabilities } from '../../sdk-core/src/scene/light/capabi
 export { createJob } from '../../sdk-core/src/runtime/jobs/jobs.ts'
 export type { JobProgress, JobSnapshot, JobStatus } from '../../sdk-core/src/runtime/jobs/jobs.ts'
 export { detectCapabilities, type GpuCapabilities } from './api/capability/capabilities.ts'
-export type { PathRun } from './camera/path.ts'
+export type { PathReopen, PathRun } from './camera/path.ts'
 // The camera controllers `explorer.controls()` and its four siblings return (`docs/SDK.md`).
 export type { ChangeListener, PivotCameraControls } from './camera/controls/types.ts'
 export type { GestureChord, PivotGestures } from './camera/controls/gestures.ts'

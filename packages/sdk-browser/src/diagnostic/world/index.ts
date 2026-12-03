@@ -1,7 +1,7 @@
 import { createDiagnosticChannel } from '../events/channel.ts'
 import type { EngineDiagnostic } from '../events/types.ts'
 import { presentationColorDiagnostic } from '../events/presentationDiagnostic.ts'
-import { sessionOf } from '../../session/world/session.ts'
+import { readAcrossReopens, sessionOf } from '../../session/world/session.ts'
 import { RASTER_BACKGROUND } from '../../geometry/pages/raster.ts'
 import { worldNoticeListeners } from './worldNotices.ts'
 import { createListeners } from '../../../../sdk-core/src/runtime/listeners.ts'
@@ -41,15 +41,22 @@ export const diagnostic = {
     })
   },
   /**
-   * The clear colour asked against the pixels the view shows (`presentationColorDiagnostic`).
+   * The clear colour asked against the pixels the view shows (`presentationColorDiagnostic`),
+   * read again from the next session should the world replace it meanwhile (`readAcrossReopens`).
    * @param world - The world to check.
+   * @throws `WORLD_DISPOSED` once the world is disposed before the pixels are read.
    */
   async presentationColor(world: { scene: { background: unknown } }) {
-    const session = sessionOf(world)
-    const { width, height } = session.canvas
     const background = world.scene.background as { getHex?: () => number } | null
     const clear = background?.getHex?.() ?? RASTER_BACKGROUND
-    return presentationColorDiagnostic(await session.capture(), width, height, clear)
+    return readAcrossReopens(
+      world,
+      async (session) => {
+        const { width, height } = session.canvas
+        return presentationColorDiagnostic(await session.capture(), width, height, clear)
+      },
+      sessionOf,
+    )
   },
   /**
    * Checks which see-through surfaces the occlusion test kept or dropped.
