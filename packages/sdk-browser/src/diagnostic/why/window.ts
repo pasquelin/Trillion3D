@@ -12,7 +12,14 @@ import {
   WHY_CAUSES,
 } from './names.ts'
 import { bitNames, nameAt } from './naming.ts'
-import { COUNTED, heldCompileAt, ROLE_COUNTS, WHY_WORD, type WhyRecord } from './record.ts'
+import {
+  COUNTED,
+  heldCompileAt,
+  ROLE_COUNTS,
+  WHY_WORD,
+  type WhyReader,
+  type WhyRecord,
+} from './record.ts'
 import type {
   WhyCountsByName,
   WhyHandle,
@@ -93,6 +100,13 @@ const progressOf = ({
   needed,
 })
 
+/** What removes `reader` from `why`'s readers: made apart from the handle, whose window a closure
+ *  of its scope would hold, so the window is collected (`openRowWindow`'s `onClose`). */
+const leaves = (why: WhyRecord, reader: WhyReader) => () => {
+  const at = why.readers.indexOf(reader)
+  if (at >= 0) why.readers.splice(at, 1)
+}
+
 /**
  * A reader of `why` (`world.diagnostic.why.open()`): the first one open makes the ring, and the
  * frame path records into it from the next image (`recordDrawn`); the last one closed stops it.
@@ -104,10 +118,7 @@ export function openWhy(why: WhyRecord): WhyHandle {
   const { seen } = reader
   why.readers.push(reader)
   // Its reader goes as the window closes, closed or collected unclosed: none counts for a handle gone.
-  const window = openRowWindow(why.ring, () => {
-    const at = why.readers.indexOf(reader)
-    if (at >= 0) why.readers.splice(at, 1)
-  })
+  const window = openRowWindow(why.ring, leaves(why, reader))
   return {
     read() {
       const span = window.take()
