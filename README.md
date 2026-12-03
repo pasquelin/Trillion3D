@@ -43,7 +43,7 @@ lighting is what it is for.
 | **Cache**              | SHA-addressed objects, validated before reuse; `formatVersion` separate from the compiler version ([docs/FORMAT.md](docs/FORMAT.md))                                                                                                                                                  |
 | **WebGPU page raster** | the cut in compute, two-phase Hi-Z occlusion, a visibility buffer, deferred material shading, temporal antialiasing ([docs/ENGINE.md](docs/ENGINE.md))                                                                                                                                |
 | **Textures**           | virtual texturing: a bounded tile pool, residency driven by what the frame sampled                                                                                                                                                                                                    |
-| **Lighting**           | metallic-roughness microfacet shading, no fixed ambient term; sun and lamps through paged shadow maps ([docs/SHADOWS.md](docs/SHADOWS.md)); per-tile light rejection                                                                                                                |
+| **Lighting**           | metallic-roughness microfacet shading, no fixed ambient term; sun and lamps through paged shadow maps ([docs/SHADOWS.md](docs/SHADOWS.md)); per-tile light rejection                                                                                                                  |
 | **Memory**             | fixed reservoirs for pages and tiles, adjustable in session without losing residency ([docs/RESIDENCY.md](docs/RESIDENCY.md))                                                                                                                                                         |
 | **Device**             | WebGPU only: a machine that grants no device is refused by name (`WEBGPU_UNAVAILABLE`), never degraded                                                                                                                                                                                |
 | **Physics**            | Jolt in a worker, every body an ordinary mesh ([docs/PHYSICS.md](docs/PHYSICS.md))                                                                                                                                                                                                    |
@@ -60,9 +60,17 @@ pnpm test                # unit and integration tests
 pnpm run test:native     # cargo test
 ```
 
-This builds the repository. The package is not on npm yet; from its first release, an application
-installs it instead — `npm install trillion3d`, then `npx trillion3d-compile` for its models; the
-supported platforms are in [COMPILER.md](docs/compiler/installing-it.md#platform-packages).
+This builds the repository. An application installs the published package from
+[npm](https://www.npmjs.com/package/trillion3d) instead, or loads it from a CDN with no install
+([Public SDK](#public-sdk)):
+
+```sh
+npm install trillion3d
+npx trillion3d-compile   # compiles the application's models
+```
+
+npm adds the compiler built for the machine; the supported platforms are in
+[COMPILER.md](docs/compiler/installing-it.md#platform-packages).
 
 ```js
 import { createWorld, object, geometry, material, light } from 'trillion3d'
@@ -94,18 +102,21 @@ contracts, maths, jobs and diagnostics, Node the compiler process adapter, and a
 `createWorld` and its families ([Entry points](docs/sdk/entry-points.md#entry-points)).
 
 Without a bundler, a page imports the browser entry built as one module, `trillion3d/module`
-(`dist/trillion3d.module.js`), with its workers, WebAssembly modules and source map beside it. A
-CDN serving the package's files (jsDelivr, unpkg) needs one `importmap` line; the workers start
-across origins. Each optional family — physics, particles, WebGPU transmission and deformation, the
-effect chain, guides, diagnostic views, the CPU page decoder of `page.decode`, the spline meshes of
-`object.splineMesh`, the handles of `controls.transform`, the reader of `scene.fromJSON` — is a chunk
-of its own, fetched with the scene or the call that uses it before any frame is drawn; a plain scene
-fetches none.
+(`dist/trillion3d.module.js`), with its workers, WebAssembly modules and source map beside it. The
+package is served from npm by [unpkg](https://unpkg.com/trillion3d/), with no install: a page
+needs one `importmap` line naming the version, and the workers start across origins. jsDelivr
+refuses the package for now, as it serves no package over 150 MB.
+
+Each optional family — physics, particles, WebGPU transmission and deformation, the effect chain,
+guides, diagnostic views, the CPU page decoder of `page.decode`, the spline meshes of
+`object.splineMesh`, the handles of `controls.transform`, the reader of `scene.fromJSON` — is a
+chunk of its own, fetched with the scene or the call that uses it before any frame is drawn; a plain
+scene fetches none.
 
 ```html
 <script type="importmap">
   {
-    "imports": { "trillion3d": "https://cdn.jsdelivr.net/npm/trillion3d/dist/trillion3d.module.js" }
+    "imports": { "trillion3d": "https://unpkg.com/trillion3d@1.0.0/dist/trillion3d.module.js" }
   }
 </script>
 <script type="module">
