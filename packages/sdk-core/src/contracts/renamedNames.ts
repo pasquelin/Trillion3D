@@ -1094,15 +1094,19 @@ export const earlierSidecarKey = (section: string) =>
 /** What a table of `RENAMED` names. */
 export type RenamedKind = keyof typeof RENAMED
 
+/** A name a row of the table of renamed fields gives (`RENAMED.key`). */
+type RenamedFieldName = (typeof RENAMED.key)[keyof typeof RENAMED.key]
+
 /** The names of `RENAMED.key` the engine removed since they were given: a field written under one, or under the name it had
  *  before, is said removed and never read (`removedName`). The table keeps their rows: they tell a name removed from one
- *  that never was. */
-const REMOVED_KEYS: ReadonlySet<string> = /* @__PURE__ */ new Set([
+ *  that never was, and a name no row gives is no name of the list (`RenamedFieldName`, checked where it is written). Held as
+ *  names, read with any name a page writes. */
+const REMOVED_KEYS: ReadonlySet<string> = /* @__PURE__ */ new Set<string>([
   'viewProbeFullResolutionJitterWidth',
   'viewProbeTemporalFilterProbes',
   'viewProbeTemporalFilterProbesHistoryWeight',
   'surfaceAtlasFeedbackResLevelBias',
-])
+] satisfies RenamedFieldName[])
 
 /** Whether `written`, a field's name, names a field the engine removed (`REMOVED_KEYS`): under the name it last had, or
  *  under one it had before it was renamed. What says so: the rename's notice (`currentKeys`), a family's word of an unknown
