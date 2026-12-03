@@ -31,6 +31,8 @@ export type FrameEvents = {
   lastEvent: string
   /** The objects added mid-path, by identifier, and those the engine's image draws. */
   late: readonly number[]
+  /** The engine frames given before the canvas held an image of this frame's pose (`pairing.ts`). */
+  tries: number
 }
 
 /** Watches `world`'s frames `range` and writes them under `dir`; `null` with no range. */
@@ -69,6 +71,7 @@ export async function watchFrames(world: World, dir: string, range: [number, num
         frame,
         injected: events.injected,
         lastEvent: events.lastEvent,
+        tries: events.tries,
         lateDrawn: events.late.filter((id) => counts.get(id)),
         lateAbsent: events.late.filter((id) => !counts.get(id)),
         images,
