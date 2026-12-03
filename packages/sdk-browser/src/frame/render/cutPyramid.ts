@@ -8,6 +8,7 @@ import { matrixAtRenderOrigin } from '../../../../math/src/projection/renderOrig
 import { taaRenderMatrix } from '../../post/taa/frame.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { builtPrime, type PrimeBuilt } from './primeBuilt.ts'
+import { follows, markDrawn } from '../../geometry/dag/bornMarks.ts'
 import { cutPyramid, pyramidSources, standingSource } from './pyramidSources.ts'
 
 /**
@@ -27,6 +28,9 @@ import { cutPyramid, pyramidSources, standingSource } from './pyramidSources.ts'
  * `cutOcclusionCulling`), the view's cut — the main one, or a view's aside — runs its two passes;
  * otherwise one, no pyramid hiding anything: a view's first image, a capture's only one.
  */
+/** The first rank of the placements a pyramid drawn at this image's placements never saw: none. */
+const NONE_BORN = 0xffffffff
+
 /** Bytes of a levels uniform. */
 const LEVELS_BYTES = HIZ_LEVELS.words * 4
 
@@ -61,6 +65,7 @@ export function notePyramidBuilt(
     }),
     revision: 0,
     drawn: false,
+    born: { bornFirst: 0 },
   }
   source.revision = rt.run.gate.temporalRevision
   source.drawn = false
@@ -103,6 +108,11 @@ export function writeCutOcclusion(
   const source = asked ? standingSource(rt) : undefined
   uniforms.occlusion = source ? OCCLUSION_TWO_PASS : 0
   if (!source) return undefined
+  // The placements made since that image was submitted, which its pyramid never saw: counted for
+  // its pyramid alone, whatever other views drew between; every one where the cut's poses do not
+  // count them (a cut made anew).
+  const kept = rt.run.gpuSelection?.poses.kept
+  uniforms.bornFirst = kept && follows(kept, source.born) ? source.born.bornFirst : 0
   const prevViewProj = (uniforms.prevViewProj ??= new Float32Array(16))
   matrixAtRenderOrigin(prevViewProj, source.viewProj, cam.eye)
   holdPrevious(uniforms, source.depthMap, source.size)
@@ -116,6 +126,8 @@ export function writeCutOcclusion(
  */
 function primedOcclusion(uniforms: SelectionUniforms, primed: PrimeBuilt): CutPyramid {
   uniforms.occlusion = OCCLUSION_TWO_PASS
+  // Drawn at this image's placements: none was made since.
+  uniforms.bornFirst = NONE_BORN
   const prevViewProj = (uniforms.prevViewProj ??= new Float32Array(16))
   prevViewProj.set(uniforms.viewProj)
   holdPrevious(uniforms, uniforms.depthMap, primed.size)
@@ -128,5 +140,9 @@ function primedOcclusion(uniforms: SelectionUniforms, primed: PrimeBuilt): CutPy
  *  the pyramid of an image before, which its matrix does not describe. */
 export function notePyramidDrawn(rt: WebgpuPagesRuntime) {
   const source = pyramidSources.get(rt.gpu)
-  if (source) source.drawn = true
+  if (!source) return
+  source.drawn = true
+  // No placement made before then is one it never saw (`../../geometry/dag/bornMarks.ts`).
+  const kept = rt.run.gpuSelection?.poses.kept
+  if (kept) markDrawn(kept, source.born)
 }

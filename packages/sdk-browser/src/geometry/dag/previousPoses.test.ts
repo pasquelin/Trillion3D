@@ -99,40 +99,35 @@ test('a grown cut takes the old one’s follows of the placements it held alone,
   assert.equal(follows.stamp[5], 0, 'no follow named for the room past them')
 })
 
-// The placements made since the last drawn frame, which no pyramid of that frame saw (#1618, I5):
-// the ranks from `bornFirst` on — every one of a table made, those a growth appends, those a cut
-// adds behind the ones it takes from the cut it replaces, at their new ranks —, none once a frame is
-// drawn, those of a frame not drawn still.
-test('the placements made since the last drawn frame are the ranks from bornFirst on', () => {
-  /** The old cut's kept poses as they stand now: `swapped` copied them as they were made. */
-  const now = ({ old, older }: ReturnType<typeof swapped>) => ({
-    kept: { ...older.kept, bornFirst: old.bornFirst },
-  })
+// The placements made since a pyramid was drawn, which it never saw (#1618, I5): its mark
+// (`./bornMarks.ts`) — none of a cut it was never drawn on; reset as the frame that built it is
+// submitted; lowered by those a growth appends; at their new ranks in the cut that replaces it, with
+// those it adds behind the ones it takes — and nothing else: another view drawn moves it not.
+test('a pyramid’s mark holds the placements made since it was drawn, across cuts', () => {
   const compacted = swapped(8, 6, 6),
     { old } = compacted
-  assert.equal(old.bornFirst, 0, 'a table made: every placement')
-  old.drawn()
-  assert.equal(old.bornFirst, 6, 'a frame drawn: none')
+  const mark = { bornFirst: 0 }
+  assert.equal(follows(old.kept, mark), false, 'never drawn: it bounds nothing')
+  markDrawn(old.kept, mark)
+  assert.equal(mark.bornFirst, 6, 'drawn: none since')
   old.born(4, 2)
-  assert.equal(old.bornFirst, 4, 'two appended')
+  assert.equal(mark.bornFirst, 4, 'two appended')
   old.drawing()
-  assert.equal(old.bornFirst, 4, 'a frame drawing, not submitted: still made since')
+  old.drawn()
+  assert.equal(mark.bornFirst, 4, 'another view drawn: still made since this pyramid')
   // A compaction lets the second placement go: the four before them keep three ranks.
   compacted.poses.adopt(
-    now(compacted),
+    compacted.older,
     renumberingOf(6, (rank) => rank !== 1),
   )
-  assert.equal(compacted.poses.bornFirst, 3, 'the cut that replaces it: at their new ranks')
+  assert.deepEqual([follows(compacted.poses.kept, mark), mark.bornFirst], [true, 3], 'new ranks')
   const grown = swapped(8, 6, 5)
-  grown.old.drawn()
-  // A view's pyramid drawn at a frame of its own (`./bornMarks.ts`) counts alike, cut after cut.
-  const mark = { bornFirst: 0 }
-  markDrawn(grown.old.kept, mark)
-  grown.poses.adopt(now(grown))
-  assert.equal(grown.poses.bornFirst, 5, 'a growth: those it adds behind the five it takes')
-  assert.deepEqual([follows(grown.poses.kept, mark), mark.bornFirst], [true, 5], 'and the mark')
-  grown.poses.drawn()
-  assert.equal(grown.poses.bornFirst, 8)
+  const other = { bornFirst: 0 }
+  markDrawn(grown.old.kept, other)
+  grown.poses.adopt(grown.older)
+  assert.equal(other.bornFirst, 5, 'a growth: those it adds behind the five it takes')
+  markDrawn(grown.poses.kept, other)
+  assert.equal(other.bornFirst, 8)
 })
 
 // A compaction whose kept placements all lie past the new cut's room copies none: no command buffer

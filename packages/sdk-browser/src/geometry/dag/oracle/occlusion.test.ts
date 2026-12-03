@@ -16,6 +16,7 @@ import { notePyramidBuilt, notePyramidDrawn } from '../../../frame/render/cutPyr
 import { previousPyramid, standingSource } from '../../../frame/render/pyramidSources.ts'
 import { renderWebgpuPages } from '../../../frame/render/render.ts'
 import { flushWebgpuPages } from '../../../frame/render/flush.ts'
+import { CAUSE } from '../../../diagnostic/why/names.ts'
 
 const C = wgslConstants(DAG_OCCLUSION_WGSL)
 const [CULLED, SEEN, OCCLUDED] = [0, 1, 2]
@@ -113,4 +114,23 @@ test('a cut after a drawn frame is told none of its placements was made since: i
   const words = new Uint32Array(data.buffer, data.byteOffset, data.byteLength / 4)
   // The quad's one placement was drawn by the frame before: from rank 1 on, none.
   assert.ok(words[viewWord('bornFirst')] >= 1, `${words[viewWord('bornFirst')]}`)
+})
+
+// The view's pyramid is drawn at its own images (`BornMark`, `../bornMarks.ts`): a side view drawn
+// between two main images — its image submitted, the poses kept for it — never tells the main view's
+// cut that a placement made before it was seen by the main pyramid. One made between the main image
+// and the side view's is still unseen by that pyramid: the next main cut sees it, no pyramid read.
+test('a placement made before a side view’s image is never culled by the main view’s older pyramid', async () => {
+  const { rt, gpu } = await drawnQuad()
+  const poses = rt.run.gpuSelection!.poses as unknown as { born(first: number, n: number): void }
+  // A placement made after the main image, then a side view's image drawn at the frame's poses.
+  poses.born(0, 1)
+  rt.run.gpuSelection!.posesDrawn()
+  rt.run.gate.resourcesChanged(CAUSE.pageLanded)
+  renderWebgpuPages(rt, camera())
+  await flushWebgpuPages(rt)
+  const sent = gpu.writes.filter(({ buffer }) => buffer.label === 'Trillion3D DAG uniforms')
+  const { data } = sent.at(-1)!
+  const words = new Uint32Array(data.buffer, data.byteOffset, data.byteLength / 4)
+  assert.equal(words[viewWord('bornFirst')], 0, 'the placement the main pyramid never saw')
 })
