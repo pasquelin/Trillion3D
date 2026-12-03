@@ -90,7 +90,8 @@ test('an import is never refused by another import’s chunk: two families, one 
 
 test('a source tree served with a query on its modules (a dev server’s) still knows the packages folder as the engine’s code', async (t) => {
   const { fire } = platform(t)
-  const served = (await import('./policyRefusals.ts?t=1')) as typeof import('./policyRefusals.ts')
+  const queried = new URL('./policyRefusals.ts?t=1', import.meta.url).href
+  const served = (await import(queried)) as typeof import('./policyRefusals.ts')
   const url = new URL('../../modules/sky/skyCode.ts', import.meta.url).href
   const asked = served.importRefusal(url, served.importSent())
   fire(violation(url, 'enforce', 'script-src-elem'))
