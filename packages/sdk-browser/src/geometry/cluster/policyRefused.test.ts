@@ -173,11 +173,14 @@ test('the advice names the directive the policy wrote: a policy of default-src a
   assert.match((legacy.error as Error).message, /allow that origin in default-src/)
 })
 
+/** An address of the engine's own code: its chunks lie beside its modules. */
+const chunk = (name: string) => new URL(`./${name}`, import.meta.url).href
+
 test('an import of code the policy refuses is told to the imports, the directive the page wrote named, and refuses no read', async (t) => {
   const { fire } = platform(t)
   forgetPolicy()
-  const url = 'https://chunks.example/dist/trillion3d-explorer-X.js'
-  const asked = importRefusal(url, 'https://chunks.example')
+  const url = chunk('trillion3d-explorer-X.js')
+  const asked = importRefusal(url)
   fire(
     Object.assign(violation(url, 'enforce', 'script-src-elem'), {
       originalPolicy: "default-src 'self'; script-src https://chunks.example/dist/trillion3d.js",
@@ -188,10 +191,31 @@ test('an import of code the policy refuses is told to the imports, the directive
     directive: 'script-src-elem',
     written: 'script-src',
   })
-  assert.equal(refusedByPolicy(url, 'https://chunks.example'), undefined, 'no read refused')
-  const unnamed = await importRefusal(undefined, 'https://chunks.example')
-  assert.equal(unnamed?.blocked, url, 'an error naming no address: any of its origin')
-  assert.equal(await importRefusal(undefined, 'https://other.example'), undefined)
+  assert.equal(refusedByPolicy(url, new URL(url).origin), undefined, 'no read refused')
+  assert.equal((await importRefusal(url))?.blocked, url, 'kept for its address')
+})
+
+test('only the engine’s own code is kept, and an import whose error names no address takes only a violation heard after it failed', async (t) => {
+  const { fire } = platform(t)
+  forgetPolicy()
+  listenPolicy()
+  const page = 'https://page.example/app/widget.js'
+  fire(violation(page, 'enforce', 'script-src-elem'))
+  assert.equal(await importRefusal(page), undefined, 'a page’s own script: not the engine’s')
+  fire(violation(chunk('trillion3d-fogCode-X.js'), 'enforce', 'script-src-elem'))
+  assert.equal(await importRefusal(undefined), undefined, 'heard before this failure: another’s')
+  const unnamed = importRefusal(undefined)
+  fire(violation(chunk('trillion3d-waterCode-X.js'), 'enforce', 'script-src-elem'))
+  assert.equal((await unnamed)?.blocked, chunk('trillion3d-waterCode-X.js'))
+})
+
+test('an import refused for a chunk it depends on is refused, its error naming the chunk it asked', async (t) => {
+  const { fire } = platform(t)
+  forgetPolicy()
+  listenPolicy()
+  const asked = importRefusal(chunk('trillion3d-skyCode-X.js'))
+  fire(violation(chunk('trillion3d-shared-X.js'), 'enforce', 'script-src-elem'))
+  assert.equal((await asked)?.blocked, chunk('trillion3d-shared-X.js'))
 })
 
 test('a probe the policy refused is kept as its address’s: a later probe there answers, its network untold', async (t) => {

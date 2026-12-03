@@ -51,9 +51,16 @@ type Violation = Event & {
 
 /** The enforced violations of a read heard, by the address they blocked, without its fragment. */
 const refusals = new Map<string, PolicyRefusal>()
-/** The enforced violations of an import of code heard (`ofCode`), by the address they blocked,
- *  without its fragment, and the imports that failed and wait a moment for theirs
- *  (`importRefusal`). */
+/** The folder of the engine's own code — its chunks lie beside its modules — and its origin, which
+ *  a report may strip an address of it to. */
+const ENGINE_CODE = new URL('.', import.meta.url)
+/** Whether `blocked`, an address a violation names, is of the engine's own code (`ENGINE_CODE`). */
+const ofEngineCode = (blocked: string) =>
+  blocked.startsWith(ENGINE_CODE.href) || blocked === ENGINE_CODE.origin
+
+/** The enforced violations of an import of the engine's own code heard (`ofCode`,
+ *  `ofEngineCode`), by the address they blocked, without its fragment — no more than its chunks —,
+ *  and the imports that failed and wait a moment for theirs (`importRefusal`). */
 const scriptRefusals = new Map<string, PolicyRefusal>()
 const scriptWaiters = new Set<(refusal: PolicyRefusal) => void>()
 /** The `addEventListener` the violations are heard through: a platform whose events change (a
@@ -161,8 +168,9 @@ function heard(event: Event) {
     const refusal = refusalOf(violation)
     return codeWaiters.forEach((wake) => wake(refusal))
   }
-  if (ofCode(violation) && URL.canParse(blockedURI)) {
+  if (ofCode(violation)) {
     const refusal = { ...refusalOf(violation), blocked: unfragmented(blockedURI) }
+    if (!ofEngineCode(refusal.blocked)) return
     scriptRefusals.set(refusal.blocked, refusal)
     return scriptWaiters.forEach((wake) => wake(refusal))
   }
@@ -249,23 +257,21 @@ function compileRefusal(error: unknown): Promise<PolicyRefusal | undefined> {
 }
 
 /**
- * Whether the page's security policy refused an import of code of `origin` that just failed —
+ * Whether the page's security policy refused an import of the engine's own code that just failed —
  * its `script-src` (`script-src-elem`) leaving out the chunks of a module it allows —: the
  * violation of `url`, the address the import's error names, or of its origin alone, which a report
- * may be stripped to; where the error names none (Safari), of any address of `origin`. Heard
- * already, or within `SETTLE_MS`; none for an import that failed for another cause.
+ * may be stripped to, heard already; else a violation of the engine's code heard within `SETTLE_MS`
+ * of the failure — a chunk the asked one depends on, or, the error naming no address (Safari), the
+ * one asked; one heard before belongs to another failure. None for an import that failed for
+ * another cause.
  */
-export function importRefusal(url: string | undefined, origin: string) {
+export function importRefusal(url: string | undefined) {
   listenPolicy()
-  const fits = ({ blocked }: PolicyRefusal) =>
-    url === undefined
-      ? URL.canParse(blocked) && new URL(blocked).origin === origin
-      : blocked === unfragmented(url) || blocked === origin
   const known =
     url === undefined
-      ? [...scriptRefusals.values()].find(fits)
-      : (scriptRefusals.get(unfragmented(url)) ?? scriptRefusals.get(origin))
-  return known ? Promise.resolve(known) : heardWithin(scriptWaiters, fits)
+      ? undefined
+      : (scriptRefusals.get(unfragmented(url)) ?? scriptRefusals.get(new URL(url).origin))
+  return known ? Promise.resolve(known) : heardWithin(scriptWaiters)
 }
 
 /**

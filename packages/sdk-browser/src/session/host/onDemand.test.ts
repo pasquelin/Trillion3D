@@ -100,7 +100,8 @@ test('a chunk its origin serves but whose import fails again is FAMILY_LOAD_FAIL
 
 test('a chunk the page’s policy refuses ends at once by name, the directive the page wrote to edit', async (t) => {
   forgetPolicy()
-  const url = 'https://policed.example/dist/trillion3d-particleCode-X.js'
+  // An address of the engine's own code: its chunks lie beside its modules.
+  const url = new URL('../../geometry/cluster/trillion3d-particleCode-X.js', import.meta.url).href
   const { fire } = platform(t)
   const { run, probes } = server(t, [200])
   let imports = 0
