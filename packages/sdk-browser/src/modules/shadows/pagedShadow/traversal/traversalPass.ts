@@ -391,9 +391,9 @@ export function descentBorn(res: PagedShadowResources, { kept }: PagedShadowDesc
 }
 
 /** Each set's commit and what each encoder took of its mark (`keepDescentBorn`), made once a set:
- *  no closure an image. */
+ *  no closure an image. The cut's kept poses held weakly: a cut let go before the submit goes. */
 type BornCommits = {
-  readonly byEncoder: WeakMap<GPUCommandEncoder, { kept: Marked; pending: BornMark }>
+  readonly byEncoder: WeakMap<GPUCommandEncoder, { kept: WeakRef<Marked>; pending: BornMark }>
   readonly commit: (encoder: GPUCommandEncoder) => void
 }
 const bornCommits = new WeakMap<BornMark, BornCommits>()
@@ -406,8 +406,9 @@ function bornCommitsOf(born: BornMark) {
   made = {
     byEncoder,
     commit(encoder) {
-      const taken = byEncoder.get(encoder)
-      if (taken) markDrawn(taken.kept, born, taken.pending)
+      const taken = byEncoder.get(encoder),
+        kept = taken?.kept.deref()
+      if (kept) markDrawn(kept, born, taken!.pending)
     },
   }
   bornCommits.set(born, made)
@@ -424,7 +425,7 @@ export function keepDescentBorn(
   const born = res.occlusion?.born
   if (!born || !kept || !res.occlusion!.copied) return
   const { byEncoder, commit } = bornCommitsOf(born)
-  byEncoder.set(encoder, { kept, pending: markEncoded(kept) })
+  byEncoder.set(encoder, { kept: new WeakRef(kept), pending: markEncoded(kept) })
   commitEncoderOnSubmit(encoder, commit)
 }
 
