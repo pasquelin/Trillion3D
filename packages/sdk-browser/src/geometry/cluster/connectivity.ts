@@ -31,9 +31,6 @@ const GATE_BASE_MS = 500
 const GATE_CAP_MS = 8_000
 /** A gate's wait while the platform says it is offline, ms: its probe goes that often. */
 const OFFLINE_LOOK_MS = 8_000
-/** What an address's own probe is still given once its origin's answered, ms (`judge`): a server
- *  that answers its origin answers an address of it within it, unless that address is blocked. */
-const ADDRESS_GRACE_MS = 1_000
 
 /** Whether the platform says it is offline. */
 export const offline = () => globalThis.navigator?.onLine === false
@@ -227,31 +224,27 @@ async function probed(gate: Gate) {
 
 /** Where a request to `url`, an address of `gate`'s origin, failed (`Verdict`): the two probes sent
  *  together — `url`'s own, none where it is unknown, and the gate's (`asked`) —, `'address'` once
- *  its own answered; `'origin'` once only the gate's did, the address's given `ADDRESS_GRACE_MS`
- *  more; once neither answered, none where one was silent, else `'unprobeable'`. `signal` aborting
- *  rejects with its reason. */
-function judged(gate: Gate, url: string | undefined, signal: AbortSignal | undefined) {
+ *  its own answered; `'origin'` once only the gate's did, its own heard out — or at once, `hasty`,
+ *  for a caller that needs no more than an answer —; once neither answered, none where one was
+ *  silent, else `'unprobeable'`. `signal` aborting rejects with its reason. */
+function judged(
+  gate: Gate,
+  url: string | undefined,
+  signal: AbortSignal | undefined,
+  hasty: boolean,
+) {
   return new Promise<Verdict>((resolve, reject) => {
     let address: ProbeOutcome | undefined = url === undefined ? 'unprobeable' : undefined,
-      origin: ProbeOutcome | undefined,
-      grace: ReturnType<typeof setTimeout> | undefined
-    const end = (verdict: Verdict) => {
-      clearTimeout(grace)
-      resolve(verdict)
-    }
+      origin: ProbeOutcome | undefined
     const settle = () => {
-      if (address === 'answered') end('address')
-      else if (address === undefined) {
-        if (origin === 'answered' && grace === undefined)
-          grace = setTimeout(() => end('origin'), ADDRESS_GRACE_MS)
-      } else if (origin === 'answered') end('origin')
-      else if (origin !== undefined)
-        end(address === 'silent' || origin === 'silent' ? undefined : 'unprobeable')
+      if (address === 'answered') resolve('address')
+      else if (origin === 'answered' && (hasty || address !== undefined)) resolve('origin')
+      else if (address !== undefined && origin !== undefined)
+        resolve(address === 'silent' || origin === 'silent' ? undefined : 'unprobeable')
     }
-    const failed = (error: unknown) => (clearTimeout(grace), reject(error))
     if (url !== undefined)
-      probeOutcome(url, signal).then((said) => settle((address = said)), failed)
-    waited(asked(gate), signal).then((said) => settle((origin = said)), failed)
+      probeOutcome(url, signal).then((said) => settle((address = said)), reject)
+    waited(asked(gate), signal).then((said) => settle((origin = said)), reject)
   })
 }
 
@@ -328,10 +321,11 @@ export const link = {
    * `origin`'s gate closed on `url` (its origin's root where it is unknown), where what failed
    * waits. The one
    * judgement of a read whose quick tries are spent (`checked.ts`) and of a failed import of the
-   * engine's code (`../../session/host/onDemand.ts`); `signal` aborting rejects with its reason.
+   * engine's code (`../../session/host/onDemand.ts`), which needs no more than an answer (`hasty`:
+   * its origin's, without hearing its address out); `signal` aborting rejects with its reason.
    */
-  async judge(origin: string, url: string | undefined, signal?: AbortSignal) {
-    const verdict = offline() ? undefined : await judged(gateOf(origin), url, signal)
+  async judge(origin: string, url: string | undefined, signal?: AbortSignal, hasty = false) {
+    const verdict = offline() ? undefined : await judged(gateOf(origin), url, signal, hasty)
     if (!verdict) link.close(origin, url ?? `${origin}/`)
     return verdict
   },
