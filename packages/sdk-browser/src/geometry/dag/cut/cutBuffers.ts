@@ -32,6 +32,9 @@ export type CutHeld = {
   device: GPUDevice
   admit: CutAdmission
   share: number
+  /** The bytes its growths made beside its tables and not in place yet (`admitBeside`): held on the
+   *  device from their making till their growth is put in place or freed (`../queueGrowth.ts`). */
+  beside?: { bytes: number }
 }
 /** A cut whose buffers and textures a resource made joins (`cutBuffer`, `cutTexture`). */
 type CutHolder = Omit<CutHeld, 'buffers' | 'textures'> & {
@@ -83,6 +86,7 @@ export function admitBeside<T>(cut: CutHeld, freed: number, reserved = 0) {
     admit(resource: { label?: string; bytes: number }, build: () => T) {
       const built = admitInto(cut, resource, build, freed, beside)
       beside += resource.bytes
+      if (cut.beside) cut.beside.bytes += resource.bytes
       made.push({ resource: built, bytes: resource.bytes })
       return built
     },

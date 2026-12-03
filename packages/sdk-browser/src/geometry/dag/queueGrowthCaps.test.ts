@@ -59,11 +59,28 @@ test('the cut’s bytes count the tables made beside it until they are in place'
   const resources = (await createDagResources(gpu.device, packed))!
   const cut = createDagRuntime(resources, { roots: hostStretches(packed).roots })
   const before = cut.gpuBytes!
+  // Read as soon as the flags are made, while their growth still waits on the device's verdict.
+  const label = resources.cutTables.flags.texture.label
+  const made: number[] = []
+  const { device } = gpu,
+    create = device.createTexture.bind(device),
+    pop = device.popErrorScope.bind(device)
+  let fresh = false
+  device.createTexture = (descriptor) => (
+    (fresh ||= descriptor.label === label),
+    create(descriptor)
+  )
+  device.popErrorScope = () => {
+    if (fresh) made.push(cut.gpuBytes!)
+    fresh = false
+    return pop()
+  }
   cut.holdLists({ nodes: 2, candidates: 4, visible: 1000 })
   cut.dispatch(createSelectionUniforms())
   await cut.growing
   const beside = cut.gpuBytes
   assert.ok(cut.commitGrownTables())
   assert.equal(beside, before + resources.cutTables.flags.bytes, 'the flags made beside counted')
+  assert.deepEqual(made, [beside], 'from their making on')
   assert.equal(cut.gpuBytes, cutBytes(resources), 'in place: the cut’s own, none beside')
 })

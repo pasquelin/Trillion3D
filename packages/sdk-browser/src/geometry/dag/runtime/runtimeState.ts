@@ -34,7 +34,7 @@ export type DagRuntimeState = {
   growing: Promise<void> | undefined
   /** The tables `growing` made, waiting for the next frame's entry to be put in place
    *  (`commitGrownTables`), or freed as the cut is released (`dropGrownTables`); none. */
-  grown?: { commit(): void; destroy(): void; bytes: number }
+  grown?: { commit(): void; destroy(): void }
   /** The lists' caps the session asked since the flags were laid out, and the shape they lay them
    *  out in, taken by the next growth (`../queueGrowth.ts`); none asked. */
   reshape?: { caps: CutListCaps; shape: FlagShape }

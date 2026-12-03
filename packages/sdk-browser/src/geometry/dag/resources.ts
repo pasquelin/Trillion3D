@@ -78,6 +78,8 @@ function assembleCut(parts: CutParts) {
      *  `lists/listGrowth.ts`), and the budget each one asks first. */
     share: rest.share,
     admit: rest.admit,
+    /** What its growth made beside its tables, not in place yet (`cut/cutBuffers.ts`). */
+    beside: { bytes: 0 },
     /** Where the cut says its lists' warnings — an overflow, caps refused —, set by the session
      *  that says them (`selection/selection.ts`); none, unsaid. */
     listNote: undefined as ListNote | undefined,

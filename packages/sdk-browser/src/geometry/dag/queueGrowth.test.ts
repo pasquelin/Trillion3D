@@ -17,6 +17,7 @@ function throwingGrowth(failure: Error) {
     readbacks: { held: () => false },
     visibleCap: 0,
     listCap: 0,
+    beside: { bytes: 0 },
     device: {
       get limits(): never {
         throw failure
