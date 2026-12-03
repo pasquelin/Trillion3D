@@ -16,7 +16,6 @@ import {
 import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join, posix, resolve } from 'node:path'
-import ts from 'typescript'
 import { diagnostics, HOSTS } from './declarations.fixture.ts'
 import {
   REPOSITORY_ROOT,
@@ -26,6 +25,7 @@ import {
 } from '../../scripts/git/repository-files.ts'
 import { tooLarge } from '../../scripts/release/package-size.ts'
 import { BUILT_RESOURCES } from '../../scripts/build/built-resources.ts'
+import { moduleReferences } from '../../scripts/check/import-facts.ts'
 
 /**
  * A module specifier of three.js in a shipped module or declaration, keyed on the specifier, not on
@@ -38,19 +38,10 @@ const pnpm = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm'
 
 /** The relative URLs a module's code names by its own, `new URL('<url>', import.meta.url)`, read on
  *  its syntax: a comment that cites the form names none. */
-function ownUrls(source: string): string[] {
-  const urls: string[] = []
-  const visit = (node: ts.Node) => {
-    if (ts.isNewExpression(node) && node.expression.getText() === 'URL') {
-      const [url, base] = node.arguments ?? []
-      if (url && base && ts.isStringLiteralLike(url) && base.getText() === 'import.meta.url')
-        if (url.text.startsWith('.')) urls.push(url.text)
-    }
-    ts.forEachChild(node, visit)
-  }
-  visit(ts.createSourceFile('module.js', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS))
-  return urls
-}
+const ownUrls = (source: string): string[] =>
+  moduleReferences('module.js', source).flatMap(({ form, specifier }) =>
+    form === 'new URL()' && specifier?.startsWith('.') ? [specifier] : [],
+  )
 
 /** What `pnpm pack --json` prints: one archive descriptor on older pnpm, an array on newer ones. */
 interface PackEntry {

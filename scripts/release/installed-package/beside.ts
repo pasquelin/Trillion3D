@@ -1,4 +1,5 @@
 import { basename, dirname, join, posix } from 'node:path'
+import { OWN_URL } from '../../build/bundle-fold.ts'
 
 /** One emitted chunk: its path under the bundle's root, and its text. */
 export interface EmittedChunk {
@@ -45,9 +46,6 @@ export function missingBeside(
     )
   })
 }
-
-/** A URL a module names by its own, minified or not: `new URL("./x", import.meta.url)`. */
-const OWN_URL = /new URL\(\s*(["'])(\.{1,2}\/[^"'\n]+)\1\s*,\s*import\.meta\.url\s*,?\s*\)/g
 
 /** Every URL a chunk of `chunks` names by its own (`OWN_URL`) that points, from the chunk's folder,
  *  at no file of `files` (paths under one root, forward slashes), as one line each. */

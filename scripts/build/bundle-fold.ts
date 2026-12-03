@@ -160,7 +160,7 @@ export const linkedToCore = (source: string) => `${source}\nimport "${CORE_LINK}
 
 /** A URL a module names by its own, `new URL('./x', import.meta.url)`, its first argument a
  *  relative string literal, over any lines. */
-const OWN_URL = /new URL\(\s*(["'])(\.{1,2}\/[^"'\n]+)\1\s*,\s*import\.meta\.url\s*,?\s*\)/g
+export const OWN_URL = /new URL\(\s*(["'])(\.{1,2}\/[^"'\n]+)\1\s*,\s*import\.meta\.url\s*,?\s*\)/g
 
 /**
  * `source`, the module at `path`, with every URL it names by its own (`OWN_URL`) named from `root`,
@@ -174,6 +174,10 @@ function rebasedUrls(source: string, path: string, root: string) {
   })
 }
 
+/** The module at `path` as read, its own URLs named from `root` (`rebasedUrls`). */
+const rebasedFile = async (path: string, root: string) =>
+  rebasedUrls(await readFile(path, 'utf8'), path, root)
+
 /** The esbuild plugin of a bundle written to `root` whose modules are folded by none: every URL a
  *  module names by its own named from `root` (`rebasedUrls`). The workers' build takes it. */
 export function ownUrlsPlugin(root: string): Plugin {
@@ -181,7 +185,7 @@ export function ownUrlsPlugin(root: string): Plugin {
     name: 'own-urls',
     setup(build) {
       build.onLoad({ filter: /\.js$/ }, async ({ path }) => ({
-        contents: rebasedUrls(await readFile(path, 'utf8'), path, root),
+        contents: await rebasedFile(path, root),
         loader: 'js',
       }))
     },
@@ -209,9 +213,8 @@ export function foldPlugin(root: string): Plugin {
         loader: 'js',
       }))
       build.onLoad({ filter: /\.js$/ }, async ({ path }) => {
-        const folded = foldDynamicImports(
-          rebasedUrls(await readFile(path, 'utf8'), path, root),
-          (specifier) => families.includes(resolve(dirname(path), specifier)),
+        const folded = foldDynamicImports(await rebasedFile(path, root), (specifier) =>
+          families.includes(resolve(dirname(path), specifier)),
         )
         return {
           contents: path === core || families.includes(path) ? linkedToCore(folded) : folded,
