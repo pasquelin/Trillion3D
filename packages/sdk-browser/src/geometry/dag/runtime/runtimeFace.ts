@@ -54,11 +54,12 @@ type TablesFace = JoinedObject &
 
 /** The cut's tables the passes beside it bind, and their sizes. */
 export function selectionTables(run: DagRun): TablesFace {
-  const { resources, uploadResidency, links } = run
+  const { resources, uploadResidency, links, state } = run
   const { packed, pageCount, frames } = resources
   return joined({
+    // The tables made beside it and not in place yet among them (`DagRuntimeState.grown`).
     get gpuBytes() {
-      return cutBytes(resources)
+      return cutBytes(resources) + (state.grown?.bytes ?? 0)
     },
     get hostBytes() {
       return frames.originBytes + uploadResidency.hostBytes + (links?.hostBytes ?? 0)

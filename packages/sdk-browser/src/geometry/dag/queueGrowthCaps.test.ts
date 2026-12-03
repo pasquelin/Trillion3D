@@ -9,6 +9,10 @@ import { packDagSelection } from './pack/pack.ts'
 import { createDagResources } from './resources.ts'
 import { commitGrownTables, holdListCaps, tablesHeld } from './queueGrowth.ts'
 import { createDagRuntimeState } from './runtime/runtimeState.ts'
+import { createDagRuntime } from './runtime/runtime.ts'
+import { cutBytes } from './cut/cutBuffers.ts'
+import { hostStretches } from './hostStretches.fixture.ts'
+import { createSelectionUniforms } from '../../gpu/core/selection.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
@@ -44,4 +48,22 @@ test('caps asked every frame lay the flags out once: while they are made, and on
   await state.growing
   assert.equal(commitGrownTables(state), false, 'nothing more made')
   assert.equal(made, 1, 'one table for one change of caps')
+})
+
+// Tables made beside the cut and not in place yet are held on the device: the cut's bytes count them
+// until they are put in place — then as the cut's own, those they replace let go — or freed.
+test('the cut’s bytes count the tables made beside it until they are in place', async () => {
+  installGpuGlobals()
+  const packed = packDagSelection(placementField(8, 6)),
+    gpu = fakeDevice({ ...BACKEND, packed })
+  const resources = (await createDagResources(gpu.device, packed))!
+  const cut = createDagRuntime(resources, { roots: hostStretches(packed).roots })
+  const before = cut.gpuBytes
+  cut.holdLists({ nodes: 2, candidates: 4, visible: 1000 })
+  cut.dispatch(createSelectionUniforms())
+  await cut.growing
+  const beside = cut.gpuBytes
+  assert.ok(cut.commitGrownTables())
+  assert.equal(beside, before + resources.cutTables.flags.bytes, 'the flags made beside counted')
+  assert.equal(cut.gpuBytes, cutBytes(resources), 'in place: the cut’s own, none beside')
 })
