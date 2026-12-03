@@ -10,7 +10,7 @@ import type { RecordTexture } from '../../gpu/core/recordTexture.ts'
 import { renumberingOf } from '../../placement/ranks/rankMap.ts'
 import { WORLD_TABLE } from './worlds/worldTable.ts'
 import { createPreviousPoses } from './previousPoses.ts'
-import { follows, markDrawn } from './bornMarks.ts'
+import { follows, markDrawn, markEncoded } from './bornMarks.ts'
 
 /** A table that notes the texels copied out of it: the field, the first texel, where they land and
  *  how many. */
@@ -108,7 +108,7 @@ test('a pyramid’s mark holds the placements made since it was drawn, across cu
     { old } = compacted
   const mark = { bornFirst: 0 }
   assert.equal(follows(old.kept, mark), false, 'never drawn: it bounds nothing')
-  markDrawn(old.kept, mark)
+  markDrawn(old.kept, mark, markEncoded(old.kept))
   assert.equal(mark.bornFirst, 6, 'drawn: none since')
   old.born(4, 2)
   assert.equal(mark.bornFirst, 4, 'two appended')
@@ -123,10 +123,10 @@ test('a pyramid’s mark holds the placements made since it was drawn, across cu
   assert.deepEqual([follows(compacted.poses.kept, mark), mark.bornFirst], [true, 3], 'new ranks')
   const grown = swapped(8, 6, 5)
   const other = { bornFirst: 0 }
-  markDrawn(grown.old.kept, other)
+  markDrawn(grown.old.kept, other, markEncoded(grown.old.kept))
   grown.poses.adopt(grown.older)
   assert.equal(other.bornFirst, 5, 'a growth: those it adds behind the five it takes')
-  markDrawn(grown.poses.kept, other)
+  markDrawn(grown.poses.kept, other, markEncoded(grown.poses.kept))
   assert.equal(other.bornFirst, 8)
 })
 

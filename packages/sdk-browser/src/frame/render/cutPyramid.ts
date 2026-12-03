@@ -8,7 +8,7 @@ import { matrixAtRenderOrigin } from '../../../../math/src/projection/renderOrig
 import { taaRenderMatrix } from '../../post/taa/frame.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { builtPrime, type PrimeBuilt } from './primeBuilt.ts'
-import { follows, markDrawn } from '../../geometry/dag/bornMarks.ts'
+import { follows, markDrawn, markEncoded } from '../../geometry/dag/bornMarks.ts'
 import { cutPyramid, pyramidSources, standingSource } from './pyramidSources.ts'
 
 /**
@@ -69,6 +69,9 @@ export function notePyramidBuilt(
   }
   source.revision = rt.run.gate.temporalRevision
   source.drawn = false
+  // The placements it sees: those made before now, its encode (`../../geometry/dag/bornMarks.ts`).
+  const kept = rt.run.gpuSelection?.poses.kept
+  source.pending = kept && markEncoded(kept)
   source.viewProj.set(taaRenderMatrix(rt, cam))
   writeClipDepth(source.depthMap, cam.projection)
   source.size[0] = rt.gpu.targetSize[0]
@@ -142,7 +145,9 @@ export function notePyramidDrawn(rt: WebgpuPagesRuntime) {
   const source = pyramidSources.get(rt.gpu)
   if (!source) return
   source.drawn = true
-  // No placement made before then is one it never saw (`../../geometry/dag/bornMarks.ts`).
-  const kept = rt.run.gpuSelection?.poses.kept
-  if (kept) markDrawn(kept, source.born)
+  // The placements made since its encode are the ones it never saw (`../../geometry/dag/bornMarks.ts`).
+  const kept = rt.run.gpuSelection?.poses.kept,
+    { pending } = source
+  source.pending = undefined
+  if (kept && pending) markDrawn(kept, source.born, pending)
 }
