@@ -1,5 +1,5 @@
 import type { TaaFrameState } from './frameState.ts'
-import { resetHistory, stampFor } from '../../gpu/core/stampOnSubmit.ts'
+import { resetHistory, stampFor, type Stamp } from '../../gpu/core/stampOnSubmit.ts'
 import { historySamples, STILL_HISTORIES } from './historyWgsl.ts'
 import { TEMPORAL_DEFAULTS } from '../../../../sdk-core/src/contracts/temporalOptions.ts'
 import { dropFrames } from './historyFrames.ts'
@@ -118,17 +118,18 @@ export const taaConverged = (
   frame.sample === 0 &&
   frame.accumulated >= taaHistoryImages(frame, render, display, maxSamples)
 
-/** Counts the image just kept among the still images in a row (`TaaFrameState.accumulated`): one
- *  more where it was still; where it was not, a run begun anew, and a motion the history followed
- *  (`followedMotion`). */
-export function countStillImage(frame: TaaFrameState, still: boolean) {
-  frame.accumulated = stillCount(frame, still)
-  frame.followedMotion ||= !still
+/** Counts the image kept among the still images in a row (`TaaFrameState.accumulated`): one more
+ *  where it was still; where it was not, a run begun anew, and a motion the history followed
+ *  (`followedMotion`). Written into `next`, `frame`'s stamp of the image (`stampFor`): `frame`'s once
+ *  the image is submitted. */
+export function countStillImage(
+  frame: TaaFrameState,
+  still: boolean,
+  next: Pick<Stamp<TaaFrameState>, 'set'>,
+) {
+  next.set('accumulated', still ? frame.accumulated + 1 : 1)
+  next.set('followedMotion', frame.followedMotion || !still)
 }
-
-/** The still images in a row `frame` counts once an image `still` or not is kept (`countStillImage`). */
-export const stillCount = (frame: TaaFrameState, still: boolean) =>
-  still ? frame.accumulated + 1 : 1
 
 /** Whether a history still forgets the view before it (`taaConverging`): the images since the view
  *  last changed (`since`, a revision told) or since the last motion it followed — the still images

@@ -20,7 +20,13 @@ import {
   scaleOfImage,
   taaRuns,
 } from '../../frame/backend/state/renderScale.ts'
-import { stillCount, dropTaaHistory, followViewCut, stillReachOf, viewSettled } from './landing.ts'
+import {
+  countStillImage,
+  dropTaaHistory,
+  followViewCut,
+  stillReachOf,
+  viewSettled,
+} from './landing.ts'
 import { noiseFrame } from '../../frame/render/noiseFrame.ts'
 import type { MeasuredScene } from './analysis.ts'
 import { guideDrawOf, temporalActive, type TaaFrameState } from './frameState.ts'
@@ -431,8 +437,7 @@ function keepTaaImage(
   const next = keepImage(rt, encoder, state, targetSize),
     ring = stampFor(encoder, state.ring)
   keepFrame(state.ring, slices, holds, cam.viewProjection, cam.eye, pre.now, targetSize, ring)
-  next.set('accumulated', stillCount(state, still))
-  next.set('followedMotion', state.followedMotion || !still)
+  countStillImage(state, still, next)
   next.set('sample', (state.sample + 1) % state.phases)
 }
 
