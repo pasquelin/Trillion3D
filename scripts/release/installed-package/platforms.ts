@@ -15,17 +15,17 @@ const localPlatform = `${process.platform}-${process.arch}`
  * The compiler's platform packages as the fixture installs them: each packed from a copy
  * of `packages/compiler/<os>-<arch>`, this machine's carrying `binary` when one is given, so that
  * the optional dependencies of `trillion3d` resolve without a registry and the install keeps the
- * one its platform runs. Returns the fixture's `pnpm-workspace.yaml`, which points each name at
- * its archive.
+ * one its platform runs. Each is packed by npm, as the release packs it (`release-packages.ts`):
+ * `pnpm pack` drops the execute bit of a file the manifest's `bin` does not name. Returns the
+ * fixture's `pnpm-workspace.yaml`, which points each name at its archive.
  */
 export function packPlatformPackages(options: {
   root: string
   fixture: string
   run: Run
-  pnpm: string
   binary: string | null
 }): string {
-  const { root, fixture, run, pnpm, binary } = options
+  const { root, fixture, run, binary } = options
   const overrides = COMPILER_PLATFORMS.map((target) => {
     const copy = join(fixture, 'platforms', target)
     mkdirSync(join(copy, 'bin'), { recursive: true })
@@ -35,7 +35,7 @@ export function packPlatformPackages(options: {
     )
     if (binary && target === localPlatform)
       copyFileSync(binary, join(copy, 'bin', compilerFileName(process.platform)))
-    const archive = packArchive(run, pnpm, copy, fixture).filename
+    const archive = packArchive(run, 'npm', copy, fixture).filename
     const [platform, arch] = target.split('-')
     return { name: compilerPackage(platform, arch) as string, filename: archive }
   })
