@@ -62,3 +62,19 @@ test('a world option placed in a family, written in its object, is told the worl
     `[trillion3d] "pixelError" is not a setting of ${CUT}: it is written through world.pixelError; the object's other settings are taken`,
   ])
 })
+
+test('a setting the engine removed is an unknown one, under its name and under the name it had before it was renamed', (t) => {
+  const warned = t.mock.method(console, 'warn', () => {})
+  const ATLAS = `world.${memberOf('surfaceAtlas')}`
+  const { surfaceAtlas } = familiesOfAWorld()
+  surfaceAtlas.set({ surfaceAtlasFeedbackResLevelBias: 0 })
+  surfaceAtlas.set({ surfaceCacheFeedbackResLevelBias: 0 })
+  // The old name is said renamed first, as any is (`renamedNames.ts`); then both are unknown to the family.
+  assert.deepEqual(
+    saidOf(warned).filter((text) => text.includes(ATLAS)),
+    [
+      `[trillion3d] unknown setting "surfaceAtlasFeedbackResLevelBias" in ${ATLAS}; the object's other settings are taken`,
+      `[trillion3d] unknown setting "surfaceCacheFeedbackResLevelBias" (now "surfaceAtlasFeedbackResLevelBias") in ${ATLAS}; the object's other settings are taken`,
+    ],
+  )
+})

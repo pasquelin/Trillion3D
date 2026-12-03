@@ -403,9 +403,10 @@ fn scComputeSample(imprint:ScImprint,index:u32,local:vec2f,radius:f32,hiRes:bool
  s.feedback=vec2u(0u);
 ${
   feedback
-    ? ` // The level the cone of the ray asks for, and the page of it the point falls in.
+    ? ` // The level the cone of the ray asks for, and the page of it the point falls in: a request only a
+ // high-resolution read writes (scWriteFeedback), so asked at its level bias alone.
  let resolution=max(imprint.extent.x,imprint.extent.y)/max(radius,1.0);
- let desired=u32(clamp(log2(resolution)+bitcast<f32>(atomicLoad(&scFeedback[select(${FEEDBACK_AT.resLevelBias}u,${FEEDBACK_AT.hiResLevelBias}u,hiRes)])),f32(SC_MIN_IMPRINT_LEVEL),f32(SC_MAX_IMPRINT_LEVEL)));
+ let desired=u32(clamp(log2(resolution)+bitcast<f32>(atomicLoad(&scFeedback[${FEEDBACK_AT.hiResLevelBias}u])),f32(SC_MIN_IMPRINT_LEVEL),f32(SC_MAX_IMPRINT_LEVEL)));
  let levelSize=scPagesOf(vec2u(desired)-imprint.resBias);
  let localPage=vec2u(imprintUv*vec2f(levelSize));
  s.feedback=vec2u(index|(desired<<24u),localPage.x+(localPage.y<<8u));
