@@ -87,12 +87,23 @@ export function createPairing(samePose: (a: number, b: number) => boolean = (a, 
 }
 
 /** Whether the image `rgba`, which the engine says it drew with the pose of `frame`, is the image
- *  judged before (`was`) to the byte though its pose was another and the eye moves (`moving`): the
- *  canvas presenting a stale image. None after a frame left unjudged (`was.last` null): the image
- *  before it is not the one next to this. */
+ *  judged before (`was`) to the byte though its pose was another and the scene seen from it is
+ *  another — its brute-force reference `reference` names other objects at other pixels than the
+ *  one of the pose before (`was.reference`): the canvas presenting a stale image. Two poses that see
+ *  the same — a still eye, an eye past the scene's end seeing nothing — rightly show one image.
+ *  None after a frame left unjudged (`was.last` null): the image before it is not the one next to
+ *  this. */
 export const staleImage = (
-  was: { last: Uint8Array | null; pose: number },
+  was: { last: Uint8Array | null; pose: number; reference: Uint16Array | null },
   rgba: Uint8Array,
   frame: number,
-  moving: boolean,
-) => moving && was.pose !== frame && !!was.last && Buffer.compare(was.last, rgba) === 0
+  reference: Uint16Array,
+) =>
+  was.pose !== frame &&
+  !!was.last &&
+  !!was.reference &&
+  Buffer.compare(was.last, rgba) === 0 &&
+  Buffer.compare(
+    new Uint8Array(was.reference.buffer, was.reference.byteOffset, was.reference.byteLength),
+    new Uint8Array(reference.buffer, reference.byteOffset, reference.byteLength),
+  ) !== 0

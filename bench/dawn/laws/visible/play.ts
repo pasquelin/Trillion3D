@@ -13,7 +13,7 @@ import { EVENTS, FRAME_SECONDS, PATH_FRAMES } from './scene.ts'
 import { eyeAt, visibleScene } from './scene.ts'
 import type { Regime, SceneBox } from './scene.ts'
 import { referenceIds, type RefView } from './reference.ts'
-import { LEAST_PIXELS, pixelsOf, readFrame, type Absent } from './judge.ts'
+import { LEAST_PIXELS, engineIds, pixelsOf, readFrame, type Absent } from './judge.ts'
 import type { Transfer } from './palette.ts'
 import { watchFrames } from './watch.ts'
 import { createPairing, staleImage } from './pairing.ts'
@@ -38,7 +38,15 @@ const LEAST_AGREEMENT = 0.9
 /** An object absent from a frame: where, what, its shape in the reference, whether the frame
  *  before showed it on fewer than 16 pixels (`entering`: coming into view or from behind another),
  *  and the last event of the path before it. */
-export type Loss = Absent & { frame: number; kind: string; entering: boolean; after: string }
+export type Loss = Absent & {
+  frame: number
+  kind: string
+  entering: boolean
+  /** Whether the law's model puts the object in a merged cell (`cells.ts`), which set its
+   *  threshold: the engine tells no page which of its placements a merged cell holds. */
+  merged: boolean
+  after: string
+}
 
 /** What a path found: the images judged (`frames`, those shown while a reopened session reloads
  *  among them), the objects missing — required by the law's rule (`judge.ts`) — and those absent
@@ -127,7 +135,12 @@ export async function playPath(
     const kinds = new Map([...boxes, ...late].map((box) => [box.id, box.kind]))
     /** Each object's pixels in the previous frame's reference, the image judged last and its pose,
      *  and whether a frame missing an object was dumped. */
-    const was = { before: new Map<number, number>(), last: null as Uint8Array | null, pose: -1 }
+    const was = {
+      before: new Map<number, number>(),
+      last: null as Uint8Array | null,
+      pose: -1,
+      reference: null as Uint16Array | null,
+    }
     let dumpedMiss = false
     const referenceAt = (frame: number, width: number, height: number) => {
       const { eye, look } = eyeAt(regime, frame)
@@ -151,11 +164,18 @@ export async function playPath(
           `VISIBLE_LAW_UNREAD: seed ${seed} ${regime} frame ${frame}: drawn at ${drawnAt.width}×${drawnAt.height}, scale ${world.renderScale}, for a canvas of ${image.width}×${image.height}`,
         )
       const reference = referenceAt(frame, image.width, image.height)
-      const stale = staleImage(was, image.rgba, frame, regime !== 'still')
-      Object.assign(was, { last: image.rgba, pose: frame })
+      const stale = staleImage(was, image.rgba, frame, reference)
+      Object.assign(was, { last: image.rgba, pose: frame, reference })
+      const lastEvent = events.filter((one) => one.frame <= frame).at(-1)?.kind ?? 'none'
+      const after = reloading ? `${lastEvent}, reloading` : lastEvent
+      const logged = { injected: now, lastEvent: after, late: [...added.keys()], tries }
       if (stale) {
+        // Never judged against this pose; written for a person to read where a range is dumped.
         result.staleShown.push(frame)
         was.before = pixelsOf(reference)
+        const transfer = result.transfer ?? 'srgb'
+        const drawn = engineIds(image.rgba, image.width, image.height, transfer)
+        watch?.take(frame, image, reference, drawn, transfer, { ...logged, stale: true })
         return
       }
       // The first frame judged reads the transfer and checks the read (`LEAST_AGREEMENT`).
@@ -175,16 +195,13 @@ export async function playPath(
             `VISIBLE_LAW_UNREAD: seed ${seed} ${regime}: the engine's image names ${(100 * result.agreement).toFixed(1)} % of the reference's pixels alike at best (${read.transfer}) — the ID view or the projection is misread${options.dump ? `; see ${options.dump}` : '; --dump <dir> writes what was seen'}`,
           )
       }
-      const last = events.filter((one) => one.frame <= frame).at(-1)?.kind ?? 'none'
-      const after = reloading ? `${last}, reloading` : last
-      watch?.take(frame, image, reference, read.drawn, read.transfer, {
-        ...{ injected: now, lastEvent: after, late: [...added.keys()], tries },
-      })
+      watch?.take(frame, image, reference, read.drawn, read.transfer, { ...logged, stale: false })
       const loss = (absent: Absent): Loss => ({
         ...absent,
         frame,
         kind: kinds.get(absent.id) ?? '?',
         entering: (was.before.get(absent.id) ?? 0) < LEAST_PIXELS,
+        merged: merged.has(absent.id),
         after,
       })
       for (const absent of missing) result.missing.push(loss(absent))
@@ -225,7 +242,7 @@ export async function playPath(
       // No image of this pose: unjudged; the next is compared with what this frame's pose shows.
       result.unpaired.push(frame)
       was.before = pixelsOf(referenceAt(frame, context.current!.width, context.current!.height))
-      Object.assign(was, { last: null, pose: -1 })
+      Object.assign(was, { last: null, pose: -1, reference: null })
     }
     return result
   } finally {
