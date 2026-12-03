@@ -76,8 +76,13 @@ async function assertNotDrawn(
 
 test('a frame whose tables grow cuts on the ones in place and is drawn, the new ones in place at the next entry', async () => {
   const { rt, reader } = await quad()
-  // Other list caps lay the cut's flags out again: the tables grow beside the ones in place.
-  const seen = await frameAfter(rt, reader, () => void (rt.context.cutMaxNodes = 64))
+  // Other list caps lay the cut's flags out again: the tables grow beside the ones in place. The
+  // session's settings, read-only, are changed as the engine changes them: a context of its own.
+  const seen = await frameAfter(
+    rt,
+    reader,
+    () => void (rt.context = { ...rt.context, cutMaxNodes: 64 }),
+  )
   const cut = rt.run.gpuSelection!
   assert.ok(cut.growing, 'the tables are being made again')
   assert.equal(rt.run.frameVerdict, 'drawn', 'cut on the tables in place, never held')

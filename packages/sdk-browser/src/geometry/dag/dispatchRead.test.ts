@@ -59,5 +59,5 @@ test('a readback copied from the readout before a growth is read at its own rank
   assert.ok(result, 'adopted')
   assert.deepEqual([...result.drawablePageIds!], [5, 9], 'its drawn list, at its own offset')
   assert.equal(result.peaks?.visible, 11, 'what its passes asked')
-  assert.deepEqual([...result.pageIds.subarray(0, 3)], [40, 41, 42], 'its request, its count')
+  assert.deepEqual(Array.from(result.pageIds).slice(0, 3), [40, 41, 42], 'its request, its count')
 })
