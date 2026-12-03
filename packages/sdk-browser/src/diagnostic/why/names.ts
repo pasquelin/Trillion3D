@@ -2,6 +2,7 @@ import {
   DEVICE_ANSWERS,
   FRAME_VERDICTS,
   HELD_FRAME_VERDICTS,
+  NOT_DRAWN_REASONS,
 } from '../../../../sdk-core/src/contracts/metrics.ts'
 import { ranksOf } from '../../../../math/src/sequence/ranks.ts'
 
@@ -19,6 +20,11 @@ export const VERDICT = ranksOf(FRAME_VERDICTS)
 export const HELD_VERDICTS: ReadonlySet<number> = new Set(
   [...HELD_FRAME_VERDICTS].map((verdict) => VERDICT[verdict]),
 )
+
+/** Why a frame the hold asked drew no image (`notDrawn`, `recordNotDrawn`). */
+export { NOT_DRAWN_REASONS }
+/** Each reason's index in `NOT_DRAWN_REASONS`: what the frame path records. */
+export const NOT_DRAWN = ranksOf(NOT_DRAWN_REASONS)
 
 /** What can still change the frame, one bit each of the unsettled mask (`unsettledMask`). */
 export const UNSETTLED_REASONS = [
@@ -52,6 +58,7 @@ export const UNSETTLED_REASONS = [
   'casterSettling',
   'noisePhase',
   'fieldsBuilding',
+  'notDrawn',
 ] as const
 /** One reason of `UNSETTLED_REASONS`. */
 export type UnsettledReason = (typeof UNSETTLED_REASONS)[number]
@@ -192,6 +199,7 @@ export const CLOCK_ONLY: { readonly [Name in DrawnBecause]: boolean } = {
   casterSettling: false,
   noisePhase: false,
   fieldsBuilding: false,
+  notDrawn: false,
   firstImage: false,
   scene: false,
   view: false,

@@ -1,7 +1,7 @@
 import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 import { sampleWebgpuFrame } from './signature.ts'
 import { CPU_STEP } from '../../diagnostic/time/stage/cpuStepTable.ts'
-import { beginTaaFrame } from '../../post/taa/frame.ts'
+import { beginTaaFrame, undoTaaFrame } from '../../post/taa/frame.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { frameTargetsAwaited, madePending } from '../prepare/targetGrant.ts'
 import { asidePending, swapAsideTargets } from '../prepare/targetsAside.ts'
@@ -14,7 +14,7 @@ import { traceDrawnFrame, traceHeldOnAnswer } from '../../diagnostic/why/holdTra
 import { beginNoiseImage } from '../render/noiseFrame.ts'
 import { taaRuns } from '../backend/state/renderScale.ts'
 import { drawsEveryImage } from './everyImage.ts'
-import { recordDrawn, recordHeld } from '../../diagnostic/why/image.ts'
+import { recordDrawn, recordHeld, recordNotDrawn } from '../../diagnostic/why/image.ts'
 import { noteHeldEmpty } from '../../diagnostic/why/heldCensus.ts'
 import { BECAUSE, DRAWN_BECAUSE, VERDICT } from '../../diagnostic/why/names.ts'
 import { isFinalImage } from '../render/finalImage.ts'
@@ -185,17 +185,45 @@ export function holdWebgpuFrame(rt: WebgpuPagesRuntime, device: GPUDevice) {
   return true
 }
 
-/** A drawn image, `because` the reason it is drawn by (`BECAUSE`): it enters the accumulation and
- *  is recorded (`recordDrawn`). */
+/** An image asked, `because` the reason it is drawn by (`BECAUSE`): it enters the accumulation, its
+ *  verdict noted (`run.imageAsked`) — published once it is submitted (`imageDrawn`), or as not drawn
+ *  (`imageNotDrawn`), never here. */
 function drawImage(rt: WebgpuPagesRuntime, verdict: number, because: number, unsettled: number) {
-  const { run } = rt
+  const { run } = rt,
+    asked = run.imageAsked
   if (rt.diag.traceEnabled) traceDrawnFrame(rt, verdict, because, unsettled)
-  // Only an image that is drawn enters the accumulation: a held one leaves it as is (#26).
+  // Only an image that is drawn enters the accumulation: a held one leaves it as is (#26), and one
+  // not drawn puts it back (`undoTaaFrame`).
   beginTaaFrame(rt, run.gate.cam)
   run.frameHeld = false
   run.heldEmpty = false
-  recordDrawn(rt, verdict, because, unsettled)
+  asked.verdict = verdict
+  asked.because = because
+  asked.unsettled = unsettled
   return false
+}
+
+/** The image asked of the drawn view was drawn at the frame's pose and submitted: recorded
+ *  (`recordDrawn`), and its poses the ones the next frame keeps (`posesDrawn`). Once an image. */
+export function imageDrawn(rt: WebgpuPagesRuntime) {
+  const { run } = rt,
+    asked = run.imageAsked
+  if (asked.verdict < 0) return
+  recordDrawn(rt, asked.verdict, asked.because, asked.unsettled)
+  asked.verdict = -1
+  run.gpuSelection?.posesDrawn()
+}
+
+/** The image asked of the drawn view was not drawn, for `reason` (`NOT_DRAWN`): recorded so
+ *  (`recordNotDrawn`), never as drawn; its temporal clocks put back (`undoTaaFrame`) and its poses
+ *  not kept (`posesDrawn` not called), so that it advances neither; the next frame asks again
+ *  (`notDrawn`, `unsettled.ts`). The first reason said stands: once an image. */
+export function imageNotDrawn(rt: WebgpuPagesRuntime, reason: number) {
+  const asked = rt.run.imageAsked
+  if (asked.verdict < 0) return
+  undoTaaFrame(rt)
+  recordNotDrawn(rt, asked.because, asked.unsettled, reason)
+  asked.verdict = -1
 }
 
 /** Whether the session's draws are forced (`WebgpuTimingState.forced`): the one integer test of

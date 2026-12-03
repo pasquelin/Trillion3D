@@ -23,13 +23,13 @@ import { ensureGpuRaster } from './encodeVisSetup.ts'
 import { writeRasterJudgement } from '../../visibility/raster/judgement.ts'
 import { admitGpuCut } from './gpuCutAdmission.ts'
 import { cutOf, dispatchCut, dispatchWaitingSelection, streamCutResidency } from './gpuCutStream.ts'
-import { keepWebgpuFrame } from '../loop/hold.ts'
+import { imageDrawn, imageNotDrawn, keepWebgpuFrame } from '../loop/hold.ts'
 import { holdsImage } from '../loop/slot.ts'
 import { adoptPendingFreeze, cullStep } from './cutFreeze.ts'
 import { recordGpuCutTiming, traceGpuCutFrame, traceGpuCutWaiting } from './gpuCutTrace.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { cutListCaps } from '../../geometry/dag/lists/cutListCaps.ts'
-import { CAUSE } from '../../diagnostic/why/names.ts'
+import { CAUSE, NOT_DRAWN } from '../../diagnostic/why/names.ts'
 
 /** Logs the configuration of the first image once. */
 function logFirstRenderPath(rt: WebgpuPagesRuntime) {
@@ -77,6 +77,7 @@ export function renderGpuCut(
     if (cullStep(rt) !== 'held') run.selectionUniforms.occlusion = 0
     if (!dispatchWaitingSelection(rt)) dropFailedView(rt)
     traceGpuCutWaiting(rt)
+    imageNotDrawn(rt, NOT_DRAWN.coverPending)
     return
   }
   streamCutResidency(rt, gpuDevice)
@@ -202,12 +203,17 @@ function cutFrame(rt: WebgpuPagesRuntime, gpuDevice: GPUDevice, cam: EngineCamer
     cut = dispatchCut(rt, encoder)
   } catch (error) {
     abandonFrameEncoder(rt)
+    imageNotDrawn(rt, NOT_DRAWN.encodeFailed)
     rt.diag.diagnosticFailure('gpu-selection-dispatch-failed', error)
     dropFailedView(rt)
     return false
   }
-  // A cut that did not run (its tables are being made again) draws nothing: the view keeps the image it has.
-  if (!cut) abandonFrameEncoder(rt)
+  // A cut that did not run (its tables are being made again) draws nothing: the view keeps the
+  // image it has, said not drawn, and the next frame asks again.
+  if (!cut) {
+    abandonFrameEncoder(rt)
+    imageNotDrawn(rt, NOT_DRAWN.tablesHeld)
+  }
   return cut
 }
 
@@ -230,9 +236,12 @@ function encodeImage(rt: WebgpuPagesRuntime, gpuDevice: GPUDevice, cam: EngineCa
   if (run.gpuMetricsReady) run.submittedTriangles = run.selectedTriangles
   recordGpuCutTiming(rt)
   traceGpuCutFrame(rt, cam)
-  // An encode that submitted nothing drew no image; one that holds its submit for the last image's
-  // slot drew it (`../loop/slot.ts`).
-  if (run.imageRevision === imageBeforeEncode && !holdsImage(rt)) return
+  // An encode that submitted nothing drew no image, said so (a missing target already said why);
+  // one that holds its submit for the last image's slot drew it (`../loop/slot.ts`).
+  if (run.imageRevision === imageBeforeEncode && !holdsImage(rt))
+    return imageNotDrawn(rt, NOT_DRAWN.unsubmitted)
+  // Submitted: its verdict published and its poses kept, before the hold keeps it.
+  imageDrawn(rt)
   // The world's time the view's image was drawn at, stamped once it is submitted — never for a
   // frame that drew none —: every pass of the next image, and the hold, compare the time with the
   // view's last image (`worldTimeMoved`).

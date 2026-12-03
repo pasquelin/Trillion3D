@@ -3,7 +3,13 @@ import { lowestBit, setBit } from '../../../../math/src/scalar/bits.ts'
 import { targetsRetryInMs } from '../../frame/loop/deviceAnswer.ts'
 import { heldCompileLabel } from '../../lighting/deferred/compileLedger.ts'
 import { fileRow } from '../rowRing.ts'
-import { DEVICE_ANSWER, DRAWN_BECAUSE, EVERY_IMAGE_TERMS, FRAME_VERDICTS } from './names.ts'
+import {
+  DEVICE_ANSWER,
+  DRAWN_BECAUSE,
+  EVERY_IMAGE_TERMS,
+  FRAME_VERDICTS,
+  VERDICT,
+} from './names.ts'
 import {
   CAUSE_COUNTS,
   CAUSE_WORDS,
@@ -42,15 +48,16 @@ function noteCauses(
 }
 
 /** One image of the drawn view into the open record: its words in the ring, the answer it was
- *  held on (-1 none) and, held on targets refused, the wait before they are asked again, and its
- *  counts under its view's role. Integers only, nothing made; closed, one test. Where its words
- *  start in the ring, -1 closed. */
+ *  held on (-1 none) and, held on targets refused, the wait before they are asked again, why it was
+ *  not drawn (`NOT_DRAWN`, -1 none), and its counts under its view's role. Integers only, nothing
+ *  made; closed, one test. Where its words start in the ring, -1 closed. */
 function noteImage(
   rt: WebgpuPagesRuntime,
   verdict: number,
   because: number,
   unsettled: number,
   answer: number,
+  notDrawn = -1,
 ) {
   const { run } = rt,
     { why } = run.gate
@@ -73,6 +80,7 @@ function noteImage(
   ring[at + WHY_WORD.answer] = answer
   ring[at + WHY_WORD.retry] =
     answer === DEVICE_ANSWER['targets refused'] ? targetsRetryInMs(rt) : -1
+  ring[at + WHY_WORD.notDrawn] = notDrawn
   counts[from + VERDICT_COUNTS.at + verdict]++
   countBits(counts, from + REASON_COUNTS.at, unsettled)
   // A term that drew the image is its reason: the terms open `DRAWN_BECAUSE`.
@@ -82,11 +90,12 @@ function noteImage(
 }
 
 /**
- * A drawn image of the drawn view: its verdict (`VERDICT`) and the reason the hold drew it by
- * (`BECAUSE`, a term's index when a term drew it), published on every image as two constant names
- * (`run.frameVerdict`, `run.drawnBecause`), and, while a reader is open, its unsettled work kept
- * in the world's record with its causes (`noteCauses`). Drawn, it was held on no answer: a capture
- * draws while the device still answers (`run.heldOn` says what it would have held on).
+ * A drawn image of the drawn view, once it was submitted (`imageDrawn`, `../../frame/loop/hold.ts`):
+ * its verdict (`VERDICT`) and the reason the hold drew it by (`BECAUSE`, a term's index when a term
+ * drew it), published on every image as two constant names (`run.frameVerdict`,
+ * `run.drawnBecause`), and, while a reader is open, its unsettled work kept in the world's record
+ * with its causes (`noteCauses`). Drawn, it was held on no answer: a capture draws while the device
+ * still answers (`run.heldOn` says what it would have held on).
  */
 export function recordDrawn(
   rt: WebgpuPagesRuntime,
@@ -97,6 +106,23 @@ export function recordDrawn(
   rt.run.frameVerdict = FRAME_VERDICTS[verdict]
   rt.run.drawnBecause = DRAWN_BECAUSE[because]
   noteImage(rt, verdict, because, unsettled, -1)
+}
+
+/** An image of the drawn view the hold asked and that was not drawn (`VERDICT.notDrawn`): published
+ *  so, never as drawn, drawn for nothing (`null`, as a held image), and kept in the record while a
+ *  reader is open with the reason the hold asked it by and why it was not drawn (`NOT_DRAWN`); the
+ *  view keeps the image before, and the next frame asks again (`notDrawn`,
+ *  `../../frame/loop/unsettled.ts`). */
+export function recordNotDrawn(
+  rt: WebgpuPagesRuntime,
+  because: number,
+  unsettled: number,
+  reason: number,
+) {
+  const { run } = rt
+  run.frameVerdict = 'notDrawn'
+  run.drawnBecause = null
+  noteImage(rt, VERDICT.notDrawn, because, unsettled, -1, reason)
 }
 
 /** A held image of the drawn view: its verdict published, drawn for nothing (`null`), and kept

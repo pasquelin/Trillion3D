@@ -21,6 +21,11 @@ export interface TaaFrameState {
    *  history's (`keptGuide`, `guideWgsl.ts`) and the colour history's (`resolveWgsl.ts`); set at its
    *  entry by `beginTaaFrame`, `guideDrawOf`. */
   guideDraw: number
+  /** `stochasticSample` and `guideDraw` as they stood before the image under way began
+   *  (`beginTaaFrame`): what an image asked and not drawn puts back (`undoTaaFrame`), so that it
+   *  advances neither. */
+  stochasticBefore: number
+  guideDrawBefore: number
   /** Jitter phases of the frame's render-to-display ratio (`upscalePhases`): eleven at native size. */
   phases: number
   /** This image's jitter, in the pixels it is drawn in. */
@@ -96,6 +101,8 @@ export function createTaaFrameState(): TaaFrameState {
     stochasticSample: 0,
     noise: 0,
     guideDraw: 0,
+    stochasticBefore: 0,
+    guideDrawBefore: 0,
     phases: TAA_SAMPLES,
     jitter: new Float64Array(2),
     jitterGrid: new Float64Array(2),

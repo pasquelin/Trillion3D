@@ -6,6 +6,7 @@ import {
   DRAWN_BECAUSE,
   EVERY_IMAGE_TERMS,
   FRAME_VERDICTS,
+  NOT_DRAWN_REASONS,
   UNSETTLED_REASONS,
   VIEW_ROLES,
   WHY_CAUSES,
@@ -41,6 +42,7 @@ function imageAt(why: WhyRecord, ring: Int32Array, at: number): WhyImage {
     answer: nameAt(DEVICE_ANSWERS, answer),
     retryInMs: retry >= 0 ? retry : null,
     compile: answer === DEVICE_ANSWER.pipelines ? heldCompileAt(why, at) : null,
+    notDrawn: nameAt(NOT_DRAWN_REASONS, ring[at + WHY_WORD.notDrawn]),
   }
 }
 

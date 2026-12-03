@@ -40,6 +40,7 @@ export const whyImage = (
   answer: null,
   retryInMs: null,
   compile: null,
+  notDrawn: null,
 })
 
 /** Frame `frame`'s time image: a 16.7 ms interval, its GPU `gpuMs`. */

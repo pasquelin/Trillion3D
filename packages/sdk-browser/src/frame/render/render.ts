@@ -3,9 +3,9 @@ import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 import type { ViewCamera } from '../../camera/world.ts'
 import { renderGpuCut } from './gpuCut.ts'
 import { shadowsFollowSurfaces } from '../../lighting/shadows/casters/followChanges.ts'
-import { CAUSE } from '../../diagnostic/why/names.ts'
+import { CAUSE, NOT_DRAWN } from '../../diagnostic/why/names.ts'
 import { uploadWorlds } from './worldUpload.ts'
-import { holdWebgpuFrame } from '../loop/hold.ts'
+import { holdWebgpuFrame, imageNotDrawn } from '../loop/hold.ts'
 import { releaseHeld } from '../loop/slot.ts'
 import { countMainImage, taaRuns } from '../backend/state/renderScale.ts'
 import { advanceImageNumber } from '../loop/imageNumber.ts'
@@ -88,19 +88,24 @@ function renderImage(rt: WebgpuPagesRuntime, camera: ViewCamera, aspect: number 
   // previous image is this one. No CPU step is run below.
   // A measurement draws such an image again instead (`drawsForced`, in the hold).
   const held = holdWebgpuFrame(rt, gpuDevice)
+  let ended = false
   // The frame's number moves once, whatever happens, after the passes have encoded: every pass of an image reads the number its hold's decision took.
   try {
     if (held) return
     // What landed before this image is drawn by it, where it is the main view's: no barrier draws
     // again for it (`swapsLanded`). A capture or a side view draws the main view with nothing.
     if (main) imageEntered(gpuDevice)
-    // Drawn: the next frame keeps the poses this one draws at.
-    run.gpuSelection?.posesDrawn()
+    // Being drawn: its newcomers take their poses as its cut syncs; the next frame keeps the poses
+    // this one draws at once it is submitted (`imageDrawn`).
+    run.gpuSelection?.posesDrawing()
     drawFrameInputs(rt, gpuDevice, pixelError, cam)
     const cpuStart = cpuNow()
     resetFrameCounters(rt)
     renderGpuCut(rt, cam, pixelError, cpuStart)
+    ended = true
   } finally {
+    // An image asked that no exit said drawn or not was not submitted, or threw: never said drawn.
+    if (!held) imageNotDrawn(rt, ended ? NOT_DRAWN.unsubmitted : NOT_DRAWN.encodeFailed)
     advanceImageNumber(run, held, main ? rt.timing.clock : null)
   }
 }

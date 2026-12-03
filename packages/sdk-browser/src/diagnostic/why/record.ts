@@ -23,8 +23,9 @@ export const CAUSE_WORDS = bitWords(WHY_CAUSES.length)
  *  (`FRAME_VERDICTS`), why it was drawn (`DRAWN_BECAUSE`, -1 held: a term's index when a term drew
  *  it), its unsettled bits (`UNSETTLED_REASONS`), the answer it was held on (`DEVICE_ANSWERS`, -1
  *  none: a drawn image was held on none), the whole milliseconds before targets the device refused
- *  are asked again (-1 none: an image held on `targets refused` alone has some), then its cause
- *  set (`CAUSE_WORDS` words). */
+ *  are asked again (-1 none: an image held on `targets refused` alone has some), why an image
+ *  asked was not drawn (`NOT_DRAWN_REASONS`, -1 none: a `notDrawn` image alone has one), then its
+ *  cause set (`CAUSE_WORDS` words). */
 export const WHY_WORD = ranksOf([
   'frame',
   'image',
@@ -36,6 +37,7 @@ export const WHY_WORD = ranksOf([
   'unsettled',
   'answer',
   'retry',
+  'notDrawn',
   'causes',
 ])
 const WHY_WORDS = WHY_WORD.causes + CAUSE_WORDS

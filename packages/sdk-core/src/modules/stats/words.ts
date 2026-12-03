@@ -266,6 +266,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'withheld',
     'Drawn and not shown: before the view has loaded, or while a load waits on slow streaming.',
   ),
+  'verdict.notDrawn': word(
+    'notDrawn',
+    'Asked and not drawn: the cut did not run, a target was missing or the encode failed; the image before stays, and the next frame asks again.',
+  ),
   'role.main': word('main view', "The world's main view."),
   'role.pageView': word('page view', 'A view the page added (`world.addView`).'),
   'role.planarReflection': word(
@@ -292,6 +296,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'image.retryInMs': word(
     'Retry in',
     'Held on targets refused: the milliseconds before the refused size is asked again.',
+  ),
+  'image.notDrawn': word(
+    'Not drawn',
+    'Asked and not drawn, why: its cut did not run (tablesHeld), a target was missing, its encode failed, the root cover was not resident, or nothing was submitted.',
   ),
   'image.intervalMs': word('Interval', 'The time the image stayed on screen.'),
   'image.refreshes': word('Refreshes', 'The whole display refreshes the image stayed on screen.'),
@@ -2609,6 +2617,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'reason.fieldsBuilding': word(
     'fields building',
     'A mesh made at run time still has its distance field built, a chunk an image.',
+  ),
+  'reason.notDrawn': word(
+    'not drawn',
+    "The view's last image asked was not drawn: the next frame draws it.",
   ),
 
   'term.taaConverging': word(
