@@ -8,6 +8,7 @@ import type { MainCut } from './dispatch.ts'
 import { countWord, listWords, priorityWord } from './readoutWords.ts'
 import { stagedOutputBytes } from './layout.ts'
 import { askListCap } from './queueGrowth.ts'
+import type { CutListCaps } from './lists/cutListCaps.ts'
 import { stampAsked } from './asking.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
 
@@ -19,7 +20,7 @@ export const readFor = (state: DagRuntimeState, next: SelectionUniforms) =>
   stampMatches(state.readback, next, state)
 
 /** What a main readback was copied from: the cut `serial` under `captured`, out of a readout of
- *  `listCap` ranks — the layout of its words, read at its landing whatever readout the tables hold
+ *  `listCap` ranks and lists of `listCaps` — the layout of its words, read at its landing whatever readout the tables hold
  *  by then (`../queueGrowth.ts`, `commitGrownTables`) —, and — stamped at its submit (`readMain`) —
  *  the poses and the withdrawals in place (`DagRuntimeState.withdrawnRevision`) and the list of
  *  rows the camera asks for (`asking.ts`): a row that enters it makes the next cut another, so a
@@ -29,6 +30,8 @@ export type MainCopy = {
   captured: SelectionUniforms
   serial: number
   listCap: number
+  /** The caps its lists held then: what its peaks are judged against (`readDagSlot`). */
+  listCaps: CutListCaps
   world: number
   withdrawn: number
   asked: number
@@ -41,8 +44,8 @@ export type Copy = { buffer: GPUBuffer; tag: MainCopy }
  *  none when the ring has none. */
 export function takeCopy(cut: MainCut, captured: SelectionUniforms, serial = -1): Copy | undefined {
   const { resources } = cut,
-    { listCap } = resources,
-    tag: MainCopy = { cut, captured, serial, listCap, world: 0, withdrawn: 0, asked: -1 }
+    { listCap, listCaps } = resources,
+    tag: MainCopy = { cut, captured, serial, listCap, listCaps, world: 0, withdrawn: 0, asked: -1 }
   const buffer = resources.readbacks.take(tag, resources.readbackBytes)
   return buffer && { buffer, tag }
 }
@@ -82,7 +85,7 @@ export function landMain(range: ArrayBuffer, _staging: GPUBuffer, read: MainCopy
   mainSlot.priorityWordOffset = priorityWord(listCap)
   mainSlot.countWordOffset = countWord(listCap)
   mainSlot.scratch = scratch[cut.reads++ % scratch.length]
-  const { parsed, demand } = readDagSlot(range, mainSlot, resources)
+  const { parsed, demand } = readDagSlot(range, mainSlot, resources, read.listCaps)
   // What the cut asked of its lists moves the readout's ranks and the visible list's room, made
   // again before the next cut.
   if (!state.disposed) askListCap(resources, state, demand, parsed?.peaks)
