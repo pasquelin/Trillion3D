@@ -102,7 +102,8 @@ const progressOf = ({
 export function openWhy(why: WhyRecord): WhyHandle {
   const window = openRowWindow(why.ring),
     seen = why.counts.slice()
-  why.openedAt = why.ring.filed
+  const reader = { openedAt: why.ring.filed, seen }
+  why.readers.push(reader)
   return {
     read() {
       const span = window.take()
@@ -114,6 +115,10 @@ export function openWhy(why: WhyRecord): WhyHandle {
         progress: why.progressAt >= span.from ? progressOf(why.progress) : null,
       }
     },
-    close: () => window.close(),
+    close() {
+      window.close()
+      const at = why.readers.indexOf(reader)
+      if (at >= 0) why.readers.splice(at, 1)
+    },
   }
 }
