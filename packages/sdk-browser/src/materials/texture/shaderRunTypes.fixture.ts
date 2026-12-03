@@ -136,8 +136,23 @@ fwidthFine fwidthCoarse quantizeToF16`.split(/\s+/),
 )
 /** The built-ins whose result is of their first argument's type, the others another's (a lane, an
  *  offset). */
-const AS_FIRST =
-  /^(?:subgroup(?!Ballot|All|Any|Elect)\w+|quad(?:Broadcast|SwapX|SwapY|SwapDiagonal)|extractBits|insertBits)$/
+const AS_FIRST = new Set(
+  `subgroupAdd subgroupExclusiveAdd subgroupInclusiveAdd subgroupMul subgroupExclusiveMul
+subgroupInclusiveMul subgroupAnd subgroupOr subgroupXor subgroupMin subgroupMax subgroupBroadcast
+subgroupBroadcastFirst subgroupShuffle subgroupShuffleXor subgroupShuffleUp subgroupShuffleDown
+quadBroadcast quadSwapX quadSwapY quadSwapDiagonal extractBits insertBits`.split(/\s+/),
+)
+/** The texture reads, of their texture's texel; the atomics that answer a value, of their pointee. */
+const TEXEL_READS = new Set(
+  `textureLoad textureGather textureGatherCompare textureSample textureSampleLevel textureSampleBias
+textureSampleGrad textureSampleCompare textureSampleCompareLevel textureSampleBaseClampToEdge`.split(
+    /\s+/,
+  ),
+)
+const POINTEE_READS = new Set(
+  `atomicLoad atomicAdd atomicSub atomicMax atomicMin atomicAnd atomicOr atomicXor atomicExchange
+workgroupUniformLoad`.split(/\s+/),
+)
 /** The built-ins of a fixed result, by name. */
 const FIXED: Record<string, Type> = {
   arrayLength: 'u32',
@@ -203,10 +218,9 @@ export function callType(name: string, args: readonly Type[], types: ProgramType
   if (name === 'select') return args.slice(0, 2).find(concreteNumber) ?? args[0] ?? ''
   if (types.members(name)) return name
   if (name === 'dot') return SCALAR_OF[kindOf(args[0] ?? '')] ?? ''
-  if (/^texture(Load|Gather|Sample)/.test(name)) return texelOf(args[0] ?? '')
-  if (/^atomic|^workgroupUniformLoad$/.test(name))
-    return /^ptr<(.*)>$/.exec(args[0] ?? '')?.[1] ?? ''
-  if (AS_FIRST.test(name)) return args[0] ?? ''
+  if (TEXEL_READS.has(name)) return texelOf(args[0] ?? '')
+  if (POINTEE_READS.has(name)) return /^ptr<(.*)>$/.exec(args[0] ?? '')?.[1] ?? ''
+  if (AS_FIRST.has(name)) return args[0] ?? ''
   if (AS_ARGUMENTS.has(name)) return args.find(concreteNumber) ?? args.find(Boolean) ?? ''
   return FIXED[name] ?? ''
 }
