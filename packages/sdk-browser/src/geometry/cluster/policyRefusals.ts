@@ -60,9 +60,14 @@ const ofEngineCode = (blocked: string) =>
 
 /** The enforced violations of an import of the engine's own code heard (`ofCode`,
  *  `ofEngineCode`), by the address they blocked, without its fragment — no more than its chunks —,
- *  and the imports that failed and wait a moment for theirs (`importRefusal`). */
-const scriptRefusals = new Map<string, PolicyRefusal>()
-const scriptWaiters = new Set<(refusal: PolicyRefusal) => void>()
+ *  each with when it was heard (`codeHeard`). */
+const scriptRefusals = new Map<string, { refusal: PolicyRefusal; heard: number }>()
+/** How many violations of the engine's code were heard: each kept one's `heard`, the mark an import
+ *  takes as it is sent (`codeMark`). */
+let codeHeard = 0
+/** The chunks whose import named them failing (`importRefusal`): a violation of one is its own
+ *  import's, never another's — bounded by the families. */
+const chunksAsked = new Set<string>()
 /** The `addEventListener` the violations are heard through: a platform whose events change (a
  *  test's) is heard again through its new one. */
 let heardThrough: unknown
@@ -179,8 +184,9 @@ function heard(event: Event) {
   }
   if (ofCode(violation) && ofEngineCode(unfragmented(blockedURI))) {
     const refusal = { ...refusalOf(violation), blocked: unfragmented(blockedURI) }
-    scriptRefusals.set(refusal.blocked, refusal)
-    return scriptWaiters.forEach((wake) => wake(refusal))
+    scriptRefusals.delete(refusal.blocked)
+    scriptRefusals.set(refusal.blocked, { refusal, heard: ++codeHeard })
+    return
   }
   if (ofRequest(violation) && probed(blockedURI)) {
     if (URL.canParse(blockedURI)) keepProbeRefused(probeAddress(blockedURI))
@@ -264,22 +270,35 @@ function compileRefusal(error: unknown): Promise<PolicyRefusal | undefined> {
   return heardWithin(codeWaiters, undefined, () => saidRefusal(error))
 }
 
+/** The mark of an import of the engine's code as it is sent (`importRefusal`'s `since`): the
+ *  violations of that code heard so far. */
+export const codeMark = () => codeHeard
+
 /**
  * Whether the page's security policy refused an import of the engine's own code that just failed —
- * its `script-src` (`script-src-elem`) leaving out the chunks of a module it allows —: the
- * violation of `url`, the address the import's error names, or of its origin alone, which a report
- * may be stripped to, heard already; else a violation of the engine's code heard within `SETTLE_MS`
- * of the failure — a chunk the asked one depends on, or, the error naming no address (Safari), the
- * one asked; one heard before belongs to another failure. None for an import that failed for
- * another cause.
+ * its `script-src` (`script-src-elem`) leaving out the chunks of a module it allows —, the import
+ * sent at `since` (`codeMark`): the violation of `url`, the address its error names, or of its
+ * origin alone, which a report may be stripped to, heard at any time; else, once `SETTLE_MS` let
+ * the browser fire it — before the import rejects or after —, a violation of the engine's code
+ * heard since the import was sent that it can own: a chunk it depends on, or, its error naming no
+ * address (Safari), the one asked — never a chunk another import named. None for an import that
+ * failed for another cause.
  */
-export function importRefusal(url: string | undefined) {
+export async function importRefusal(url: string | undefined, since: number) {
   listenPolicy()
-  const known =
+  const own = () =>
     url === undefined
       ? undefined
       : (scriptRefusals.get(unfragmented(url)) ?? scriptRefusals.get(new URL(url).origin))
-  return known ? Promise.resolve(known) : heardWithin(scriptWaiters)
+  if (url !== undefined) chunksAsked.add(unfragmented(url))
+  const known = own()
+  if (known) return known.refusal
+  await new Promise((settled) => setTimeout(settled, SETTLE_MS))
+  const heard = own()
+  if (heard) return heard.refusal
+  for (const [blocked, { refusal, heard }] of scriptRefusals)
+    if (heard > since && !chunksAsked.has(blocked)) return refusal
+  return undefined
 }
 
 /**
@@ -307,6 +326,7 @@ export async function compiledUnderPolicy<T>(what: string, url: string, compile:
 export function forgetPolicy() {
   refusals.clear()
   scriptRefusals.clear()
+  chunksAsked.clear()
   probesRefused.clear()
   codeRefusal = undefined
 }
