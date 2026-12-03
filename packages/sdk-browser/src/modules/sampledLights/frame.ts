@@ -85,6 +85,20 @@ function kitOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
   return kit
 }
 
+/** What the lit image binds that the sampling reads too, into `inputs`: each the lighting's stand-in
+ *  where the image binds none. */
+function litBindings(
+  inputs: SampledLightsInputs,
+  direct: DirectLightResources,
+  placeholders: NonNullable<WebgpuPagesRuntime['gpu']['deferred']>['placeholders'],
+) {
+  inputs.tiles = direct.tiles ?? placeholders.tiles
+  inputs.sunRanks = direct.sunRanks ?? placeholders.sunRanks
+  inputs.toonTables = direct.toonTables ?? placeholders.toonTables
+  inputs.lightPattern = direct.lightPattern ?? placeholders.lightPattern
+  inputs.lightProfile = direct.lightProfile ?? placeholders.lightProfile
+}
+
 /**
  * Encodes the first lot of the sampled lighting for the image about to be lit (`createSampledLights`): the tiles of its surfaces by mode, the
  * lights drawn for each downsampled pixel, the hash of the lights each tile saw. Nothing while the view does not light with it, or while the
@@ -115,12 +129,7 @@ function sampledInputs(
   inputs.frontTiles = target?.tiles
   inputs.view = deferred.uniform
   inputs.lights = direct.lights
-  // What the lit image binds that the sampling reads too, each the lighting's stand-in where the image binds none.
-  inputs.tiles = direct.tiles ?? placeholders.tiles
-  inputs.sunRanks = direct.sunRanks ?? placeholders.sunRanks
-  inputs.toonTables = direct.toonTables ?? placeholders.toonTables
-  inputs.lightPattern = direct.lightPattern ?? placeholders.lightPattern
-  inputs.lightProfile = direct.lightProfile ?? placeholders.lightProfile
+  litBindings(inputs, direct, placeholders)
   inputs.texturedRects = readRectLightAtlasSetting(rt, 'sampledLightsTexturedRectLights')
   inputs.noise = noise.view
   inputs.reflection = reflectionOf(rt)
