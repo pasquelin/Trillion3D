@@ -167,7 +167,7 @@ const OWN_URL = /new URL\(\s*(["'])(\.{1,2}\/[^"'\n]+)\1\s*,\s*import\.meta\.url
  * the folder the bundle's files are written to: the file stays the one the module tree ships, its
  * one copy in the package (`./sdk-browser/src/wasm/kernels.wasm`). A call keeps its line.
  */
-export function rebasedUrls(source: string, path: string, root: string) {
+function rebasedUrls(source: string, path: string, root: string) {
   return source.replace(OWN_URL, (_call, quote: string, specifier: string) => {
     const target = posixPath(relative(root, resolve(dirname(path), specifier)))
     return `new URL(${quote}./${target}${quote}, import.meta.url)`
