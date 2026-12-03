@@ -13,11 +13,19 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { join, posix, resolve } from 'node:path'
+import ts from 'typescript'
 import { diagnostics, HOSTS } from './declarations.fixture.ts'
-import { REPOSITORY_ROOT, readJson } from '../../scripts/git/repository-files.ts'
+import {
+  REPOSITORY_ROOT,
+  filesUnder,
+  readJson,
+  underFolder,
+} from '../../scripts/git/repository-files.ts'
 import { tooLarge } from '../../scripts/release/package-size.ts'
+import { BUILT_RESOURCES } from '../../scripts/build/built-resources.ts'
 
 /**
  * A module specifier of three.js in a shipped module or declaration, keyed on the specifier, not on
@@ -27,6 +35,22 @@ import { tooLarge } from '../../scripts/release/package-size.ts'
 const NAMES_THREE = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)['"]three(?:\/[^'"]*)?['"]/
 
 const pnpm = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm'
+
+/** The relative URLs a module's code names by its own, `new URL('<url>', import.meta.url)`, read on
+ *  its syntax: a comment that cites the form names none. */
+function ownUrls(source: string): string[] {
+  const urls: string[] = []
+  const visit = (node: ts.Node) => {
+    if (ts.isNewExpression(node) && node.expression.getText() === 'URL') {
+      const [url, base] = node.arguments ?? []
+      if (url && base && ts.isStringLiteralLike(url) && base.getText() === 'import.meta.url')
+        if (url.text.startsWith('.')) urls.push(url.text)
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(ts.createSourceFile('module.js', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS))
+  return urls
+}
 
 /** What `pnpm pack --json` prints: one archive descriptor on older pnpm, an array on newer ones. */
 interface PackEntry {
@@ -115,16 +139,46 @@ test('the packed distribution is self-contained at its declared boundaries', () 
   assert.equal(probe.status, 0, probe.stderr)
 })
 
-// The package ships no three.js: read on the archive and on every module and declaration it
-// unpacks to; its manifest depends on nothing but its own compiler, optional, per platform, and
-// each compiler package's manifest in this repository depends on nothing at all. What a real
-// install pulls is read on the installed tree (`a packed installation resolves …`).
 // The release refuses an archive over the limit (`package-size.ts`): the build's own archive is
 // held to it on every run, before a release meets it.
 test('the packed package unpacks under the release size limit', () => {
   assert.equal(tooLarge('trillion3d', readFileSync(archive)), null)
 })
 
+// Each file a module fetches by its own URL, `new URL('…', import.meta.url)`, is in the package
+// where the URL points, from the module tree as from the CDN bundle — a resource a local setup
+// builds (`BUILT_RESOURCES`) apart, refused by name where absent —; and no WebAssembly module or
+// data file is shipped twice: the bundle fetches the module tree's one copy.
+test('every URL a packed module names by its own is in the package, each resource once', () => {
+  const dist = join(unpacked('urls'), 'package/dist')
+  const files = filesUnder(dist).map((path) => underFolder(dist, path))
+  const present = new Set(files)
+  const unresolved = files
+    .filter((path) => /\.m?js$/.test(path))
+    .flatMap((path) =>
+      ownUrls(readFileSync(join(dist, path), 'utf8'))
+        .map((url) => posix.normalize(posix.join(posix.dirname(path), url)))
+        .filter((target) => !present.has(target) && !BUILT_RESOURCES.includes(target))
+        .map((target) => `${path}: ${target}`),
+    )
+  assert.deepEqual(unresolved, [])
+  const byContent = new Map<string, string[]>()
+  for (const path of files.filter((file) => /\.(wasm|bin)$/.test(file))) {
+    const hash = createHash('sha256')
+      .update(readFileSync(join(dist, path)))
+      .digest('hex')
+    byContent.set(hash, [...(byContent.get(hash) ?? []), path])
+  }
+  assert.deepEqual(
+    [...byContent.values()].filter((paths) => paths.length > 1),
+    [],
+  )
+})
+
+// The package ships no three.js: read on the archive and on every module and declaration it
+// unpacks to; its manifest depends on nothing but its own compiler, optional, per platform, and
+// each compiler package's manifest in this repository depends on nothing at all. What a real
+// install pulls is read on the installed tree (`a packed installation resolves …`).
 test('the packed package names no three.js and depends on nothing that could', () => {
   assert.deepEqual(
     entries.filter((path) => path.startsWith('package/dist/witnesses/')),
