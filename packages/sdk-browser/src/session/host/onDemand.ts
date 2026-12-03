@@ -55,23 +55,28 @@ function fetchFailure(cause: unknown) {
   return { url: named !== undefined && URL.canParse(named) ? named : undefined }
 }
 
+/** A failed import, as it is judged (`judged`): the address its error names, its origin, its mark
+ *  (`importSent`), its family's refusal of the round before, and whether an `'untellable'` verdict
+ *  would end it (`last`, `link.judge`). */
+type Failure = {
+  url: string | undefined
+  origin: string
+  since: number
+  kept: EngineError | undefined
+  last: boolean
+}
+
 /** How a failed import of `family`'s chunk, of `origin`, at `url` where its error names it, sent
  *  at `since` (`importSent`), ended by `cause`, judged as a read is
  *  (`../../geometry/cluster/checked.ts`): the module's own fault —
  *  an error of its evaluation, anything but an import's fetch failing (`fetchFailure`) —,
  *  `FAMILY_LOAD_FAILED`; the page's policy refusing it (`importRefusal`),
  *  `RESOURCE_BLOCKED_BY_POLICY` at once; else the read policy's judgement (`link.judge`): its
- *  address or its origin answered, its origin reached (`'reached'`); else — offline, silent, or no
- *  probe allowed to tell —, its gate closed, the import to wait there (`'network'`), sent again at
- *  the end of each of its waits where no probe may tell (`link.ready`). */
-async function judged(
-  family: string,
-  cause: unknown,
-  url: string | undefined,
-  origin: string,
-  since: number,
-  kept: EngineError | undefined,
-) {
+ *  address or its origin answered, its origin reached (`'reached'`); offline or silent, its gate
+ *  closed, the import to wait there (`'network'`); no probe allowed to tell (`'untellable'`), the
+ *  same, sent again at the end of each of its gate's waits — but at its `last`, which closes
+ *  nothing: the import ends there. */
+async function judged(family: string, cause: unknown, { url, origin, since, kept, last }: Failure) {
   if (!fetchFailure(cause)) return loadRefused(family, cause)
   const refusal = await importRefusal(url, since)
   if (refusal) {
@@ -86,7 +91,7 @@ async function judged(
   // Refused by the policy at an earlier round — a dependency's violation the browser, keeping the
   // failure, fires no more —: refused so again, as the page's policy holds for its life.
   if (kept?.code === 'RESOURCE_BLOCKED_BY_POLICY') return kept
-  const where = await link.judge(origin, url, undefined, true)
+  const where = await link.judge(origin, url, undefined, true, last)
   if (where === 'address' || where === 'origin') return 'reached'
   return where === 'untellable' ? where : 'network'
 }
@@ -202,7 +207,8 @@ async function imported<M>(family: string, load: () => Promise<M>, kept?: Engine
     } catch (cause) {
       const url = fetchFailure(cause)?.url
       if (url) origin = new URL(url).origin
-      const verdict = await judged(family, cause, url, origin, since, kept)
+      const last = untold === GATE_STEPS // one more untellable and it gives up
+      const verdict = await judged(family, cause, { url, origin, since, kept, last })
       if (verdict instanceof EngineError) return { landed: false as const, refusal: verdict }
       if (verdict === 'reached' && reached)
         return { landed: false as const, refusal: loadRefused(family, cause) }
