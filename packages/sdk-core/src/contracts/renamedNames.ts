@@ -1094,6 +1094,24 @@ export const earlierSidecarKey = (section: string) =>
 /** What a table of `RENAMED` names. */
 export type RenamedKind = keyof typeof RENAMED
 
+/** The names of `RENAMED.key` the engine removed since they were given: a field written under one, or under the name it had
+ *  before, is said removed and never read (`removedName`). The table keeps their rows: they tell a name removed from one
+ *  that never was. */
+export const REMOVED_KEYS: ReadonlySet<string> = /* @__PURE__ */ new Set([
+  'viewProbeFullResolutionJitterWidth',
+  'viewProbeTemporalFilterProbes',
+  'viewProbeTemporalFilterProbesHistoryWeight',
+  'surfaceAtlasFeedbackResLevelBias',
+])
+
+/** Whether `written`, a field's name, names a field the engine removed (`REMOVED_KEYS`): under the name it last had, or
+ *  under one it had before it was renamed. What says so: the rename's notice (`currentKeys`), a family's word of an unknown
+ *  setting and the refusal of a setting written by name. */
+export const removedName = (written: string) =>
+  REMOVED_KEYS.has(written) ||
+  (Object.hasOwn(RENAMED.key, written) &&
+    REMOVED_KEYS.has((RENAMED.key as Readonly<Record<string, string>>)[written]!))
+
 /** The values renamed, by the field or setting (its new name) that takes them (`renamedValue`).
  *  @internal */
 export const RENAMED_VALUES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
@@ -1121,7 +1139,8 @@ const said = new Map<string, Set<string>>()
 const saidHeld = new Map<string, Set<string>>()
 
 /** Says once that `old`, a name of `what`, is read as `name`; `held` where the new name was given too
- *  and holds, said once apart: a plain rename said already never hides it. */
+ *  and holds, said once apart: a plain rename said already never hides it. A field the engine removed since
+ *  (`removedName`) is said removed and left out, its new name never named. */
 function say(what: string, old: string, name: string, held = false) {
   const kinds = held ? saidHeld : said
   let names = kinds.get(what)
@@ -1129,16 +1148,19 @@ function say(what: string, old: string, name: string, held = false) {
   if (names.has(old)) return
   names.add(old)
   console.warn(
-    held
-      ? `[trillion3d] "${old}" is now "${name}", given too: "${name}" holds and "${old}" is left out`
-      : `[trillion3d] "${old}" is now "${name}": read as "${name}"`,
+    what === 'key' && removedName(old)
+      ? `[trillion3d] "${old}" was removed: left out`
+      : held
+        ? `[trillion3d] "${old}" is now "${name}", given too: "${name}" holds and "${old}" is left out`
+        : `[trillion3d] "${old}" is now "${name}": read as "${name}"`,
   )
 }
 
 /** `name` under the name it took where `table`, the names of `what`, renamed it (said once, `say`);
- *  anything else as it came. */
+ *  anything else as it came — a field renamed then removed (`removedName`) too, unsaid: its reader refuses it as removed. */
 function renamedIn<T>(table: Readonly<Record<string, string>>, what: string, name: T): T {
   if (typeof name !== 'string' || !Object.hasOwn(table, name)) return name
+  if (what === 'key' && removedName(name)) return name
   say(what, name, table[name]!)
   return table[name] as T
 }
@@ -1202,7 +1224,8 @@ export const currentKey = (field: string, kind: RenamedFields = 'key'): string =
 /**
  * `options`, an object of fields by name, with each field the engine renamed under its new name
  * (`RENAMED.key`, or the fields of `kind`) and each value renamed under its field (`renamedValue`),
- * each said once; the new name, given too, holds, the old one left out. `options` itself where none
+ * each said once; the new name, given too, holds, the old one left out, as is the old name of a field removed since
+ * (`removedName`), said removed. `options` itself where none
  * was: no copy, its identity kept, which a page writing the same object each tick allocates nothing
  * for.
  */
@@ -1212,8 +1235,8 @@ export function currentKeys<T extends object>(options: T, kind: RenamedFields = 
   for (const field in given) {
     if (!Object.hasOwn(given, field)) continue
     const name = currentKey(field, kind)
-    // The old name given beside its new one is left out, its value never read: none said of it.
-    if (name !== field && Object.hasOwn(given, name)) {
+    // An old name of a field removed since, or the old name given beside its new one, is left out, its value never read.
+    if (name !== field && ((kind === 'key' && removedName(field)) || Object.hasOwn(given, name))) {
       current ??= { ...given }
       delete current[field]
       say(kind, field, name, true)

@@ -13,13 +13,19 @@ import {
   type FamilyTable,
 } from '../../../../sdk-core/src/runtime/settingFamilies.ts'
 import type { WorldSettings } from './settings.ts'
-import { currentKey, currentKeys } from '../../../../sdk-core/src/contracts/renamedNames.ts'
+import {
+  currentKey,
+  currentKeys,
+  removedName,
+} from '../../../../sdk-core/src/contracts/renamedNames.ts'
 import { PLACED_IN } from '../../../../sdk-core/src/runtime/placedOptions.ts'
 
 /** What is said of `written`, a field of a family's object at `place` read as `name` (`currentKey`), that none of its `rules` hold:
  *  the name the page wrote, with the one it took where it was renamed, and the world member that writes it where it is a world option
- *  placed in the family (`placed`). */
+ *  placed in the family (`placed`); a setting the engine removed (`removedName`) said removed. */
 function unknownSetting(place: string, written: string, name: string, placed: readonly string[]) {
+  if (removedName(written))
+    return `[trillion3d] removed setting "${written}" in ${place}; the object's other settings are taken`
   const field = written === name ? `"${name}"` : `"${written}" (now "${name}")`
   if (placed.includes(name))
     return `[trillion3d] ${field} is not a setting of ${place}: it is written through world.${name}; the object's other settings are taken`
@@ -38,6 +44,8 @@ function sayUnknown(
 ) {
   for (const written in options) {
     const name = currentKey(written)
+    // The old name of a setting removed since was said removed where it was read (`currentKeys`).
+    if (written !== name && removedName(written)) continue
     if (!Object.hasOwn(rules, name) && !said.has(written)) {
       said.add(written)
       console.warn(unknownSetting(place, written, name, placed))
