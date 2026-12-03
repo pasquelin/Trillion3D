@@ -56,7 +56,7 @@ test('the source tree’s modules are the engine’s code too, wherever their fo
   forgetPolicy()
   listenPolicy()
   const sent = importSent()
-  const url = new URL('../../modules/sky/skyCode.ts', import.meta.url).href
+  const url = new URL('../../modules/family/familyCode.ts', import.meta.url).href
   const asked = importRefusal(url, sent)
   fire(violation(url, 'enforce', 'script-src-elem'))
   assert.equal((await asked)?.blocked, url)
@@ -92,7 +92,7 @@ test('a source tree served with a query on its modules (a dev server’s) still 
   const { fire } = platform(t)
   const queried = new URL('./policyRefusals.ts?t=1', import.meta.url).href
   const served = (await import(queried)) as typeof import('./policyRefusals.ts')
-  const url = new URL('../../modules/sky/skyCode.ts', import.meta.url).href
+  const url = new URL('../../modules/family/familyCode.ts', import.meta.url).href
   const asked = served.importRefusal(url, served.importSent())
   fire(violation(url, 'enforce', 'script-src-elem'))
   assert.equal((await asked)?.blocked, url)
