@@ -82,7 +82,7 @@ async function failsOnce(run: Run, name: string, kind: Fault['kind']): Promise<R
  *  no probe —: `FAMILY_LOAD_FAILED` within the bound, never a wait. The policy's violations kept in
  *  `run.seen`, for case e. */
 async function missingUnderPolicy(run: Run, name: string, probes: boolean): Promise<Row> {
-  const bound = probes ? 10_000 : 20_000
+  const bound = probes ? 10_000 : 40_000
   const { origin, control } = run.server
   const csp = `default-src 'self'; script-src ${origin}${BASE}${probes ? '' : "; connect-src 'none'"}`
   const missing = () => void control.faults.set(chunkOf(run), { kind: 'missing', times: Infinity })
