@@ -123,9 +123,10 @@ async function makeDagFlags(resources: DagResources, shape: FlagShape, aside: nu
       return [old.texture]
     },
   )
-  // Refused: nothing made outlives this call.
+  // Refused: nothing made outlives this call, nor counts beside the cut's tables.
   if (flags) return growth
   growth.destroy()
+  admission.release()
   return undefined
 }
 

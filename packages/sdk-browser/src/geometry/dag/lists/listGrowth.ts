@@ -85,9 +85,10 @@ export async function makeCutBuffers<R>(
     replaced,
     () => grown.adopt(result!),
   )
-  // Refused: nothing made outlives this call.
+  // Refused: nothing made outlives this call, nor counts beside the cut's tables.
   if (result !== undefined) return growth
   growth.destroy()
+  admission.release()
   return undefined
 }
 
