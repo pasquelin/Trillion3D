@@ -82,7 +82,7 @@ export function createDenoiseSignal(
     words: new Float32Array(DENOISE_PARAMS_WORDS),
     groups: new Map() as GroupCache['groups'],
     set,
-    /** The image the history was last accumulated in, and the count of accumulations (which history is read, which written). */
+    /** The image the history was last accumulated in and submitted, and the count of those accumulations (which history is read, which written). */
     lastFrame: -2,
     turn: 0,
     /** The bytes its sets' textures and its parameters hold: what a retire of it declares. */
@@ -134,8 +134,8 @@ export function createDenoiseMeta(device: GPUDevice, width: number, height: numb
 }
 export type DenoiseMeta = ReturnType<typeof createDenoiseMeta>
 
-/** How an image runs the denoiser: the most samples of the reconstruction, the pre-convolutions, whether the result accumulates, the image's number (to tell a
- *  gap in the images), whether the view's history is dropped (a camera cut), its noise frame and the exposure of its signal. */
+/** How an image runs the denoiser: the most samples of the reconstruction, the pre-convolutions, whether the result accumulates, the image's number among the
+ *  images drawn (`run.images`: to tell a gap in the images, a frame not drawn none), whether the view's history is dropped (a camera cut), its noise frame and the exposure of its signal. */
 export interface DenoiseRun {
   samples: number
   preConvolution: number
@@ -235,7 +235,8 @@ function encodeAccumulation(
   meta: DenoiseMeta,
   current: DenoiseSource,
 ): DenoiseSource {
-  const { device, state, run } = c
+  const { device, state, run, encoder } = c
+  // The history the image before wrote, where that image was submitted (`commitOnSubmit`).
   const history = state.lastFrame === run.frame - 1 && holdsPrevious(meta, run.frame)
   const read = state.set(`history${state.turn % 2}`)
   const write = state.set(`history${(state.turn + 1) % 2}`)
@@ -258,8 +259,13 @@ function encodeAccumulation(
       ],
     },
   })
-  state.turn++
-  state.lastFrame = run.frame
+  // The history written is the next image's once this one is submitted, never where it is dropped.
+  const turn = state.turn + 1,
+    image = run.frame
+  commitOnSubmit(encoder, () => {
+    state.turn = turn
+    state.lastFrame = image
+  })
   return result
 }
 
