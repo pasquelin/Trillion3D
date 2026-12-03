@@ -35,7 +35,8 @@ test('a family whose import fails once arrives, and the frame that needs it draw
   t.mock.method(globalThis, 'fetch', async () => new Response(null)) // its origin answers
   let imports = 0
   standIn(t, 'effects', async () => {
-    if (++imports === 1) throw new TypeError('Failed to fetch dynamically imported module')
+    if (++imports === 1)
+      throw new TypeError('Failed to fetch dynamically imported module: https://cdn.example/x.js')
     return {}
   })
   const diagnostic = worldDiagnostic(() => null)

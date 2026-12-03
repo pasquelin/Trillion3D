@@ -22,22 +22,29 @@ const loadRefused = (family: string, cause: unknown) =>
     { id: FAMILY_LOAD_FAILED_ID, family, cause },
   )
 
-/** The address of the module a failed import's error names — Chromium's and Firefox's words end
- *  with it; Safari's name none. */
-function namedModule(cause: unknown) {
-  const named = /\bhttps?:\/\/\S+/.exec(String((cause as Error | undefined)?.message))?.[0]
-  return named && URL.canParse(named) ? named : undefined
+/** The words of an import whose fetch failed: Chromium's and Firefox's end with the module's
+ *  address, Safari's name none. */
+const FETCH_FAILED = /dynamically imported module: (\S+)$|^Importing a module script failed\.?$/
+
+/** What a failed import's `cause` says of its fetch: none where it is no fetch's failure — an error
+ *  the module threw as it evaluated, a `TypeError` among them —, else the module's address where
+ *  its words name one (`FETCH_FAILED`). */
+function fetchFailure(cause: unknown) {
+  const words = cause instanceof TypeError ? FETCH_FAILED.exec(cause.message) : null
+  if (!words) return undefined
+  const named = words[1]
+  return { url: named !== undefined && URL.canParse(named) ? named : undefined }
 }
 
 /** How a failed import of `family`'s chunk, of `origin`, at `url` where its error names it, ended
  *  by `cause`, judged as a read is (`../../geometry/cluster/checked.ts`): the module's own fault —
- *  an error of its evaluation, anything but the `TypeError` an import's fetch alone rejects with —,
+ *  an error of its evaluation, anything but an import's fetch failing (`fetchFailure`) —,
  *  `FAMILY_LOAD_FAILED`; the page's policy refusing it (`importRefusal`),
  *  `RESOURCE_BLOCKED_BY_POLICY` at once; else the read policy's judgement (`link.judge`): its
  *  address or its origin answered, its origin reached (`'reached'`); offline or silent, its gate
  *  closed, the import to wait there (`'network'`). */
 async function judged(family: string, cause: unknown, url: string | undefined, origin: string) {
-  if (!(cause instanceof TypeError)) return loadRefused(family, cause)
+  if (!fetchFailure(cause)) return loadRefused(family, cause)
   const refusal = await importRefusal(url)
   if (refusal) {
     const code = url ?? refusal.blocked
@@ -152,7 +159,7 @@ async function imported<M>(family: string, load: () => Promise<M>) {
     try {
       return { landed: true as const, module: await load() }
     } catch (cause) {
-      const url = namedModule(cause)
+      const url = fetchFailure(cause)?.url
       if (url) origin = new URL(url).origin
       const verdict = await judged(family, cause, url, origin)
       if (verdict instanceof EngineError) return { landed: false as const, refusal: verdict }
