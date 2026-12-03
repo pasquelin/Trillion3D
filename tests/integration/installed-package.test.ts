@@ -17,6 +17,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { diagnostics, HOSTS } from './declarations.fixture.ts'
 import { REPOSITORY_ROOT, readJson } from '../../scripts/git/repository-files.ts'
+import { tooLarge } from '../../scripts/release/package-size.ts'
 
 /**
  * A module specifier of three.js in a shipped module or declaration, keyed on the specifier, not on
@@ -118,6 +119,12 @@ test('the packed distribution is self-contained at its declared boundaries', () 
 // unpacks to; its manifest depends on nothing but its own compiler, optional, per platform, and
 // each compiler package's manifest in this repository depends on nothing at all. What a real
 // install pulls is read on the installed tree (`a packed installation resolves …`).
+// The release refuses an archive over the limit (`package-size.ts`): the build's own archive is
+// held to it on every run, before a release meets it.
+test('the packed package unpacks under the release size limit', () => {
+  assert.equal(tooLarge('trillion3d', readFileSync(archive)), null)
+})
+
 test('the packed package names no three.js and depends on nothing that could', () => {
   assert.deepEqual(
     entries.filter((path) => path.startsWith('package/dist/witnesses/')),
