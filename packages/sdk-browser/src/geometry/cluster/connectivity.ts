@@ -200,7 +200,7 @@ async function reachable(gate: Gate): Promise<ProbeOutcome> {
   const first = await probeOutcome(addressOf(gate))
   if (first === 'answered' || gate.answered || gate.failedUrl === undefined) return first
   const root = await probeOutcome(`${gate.origin}/`)
-  return root === 'answered' || first === 'silent' ? (root === 'answered' ? root : first) : root
+  return root === 'answered' ? root : first === 'silent' ? first : root
 }
 
 /** `gate`'s one probe of its origin in flight (`reachable`), shared by whoever asks meanwhile. */
