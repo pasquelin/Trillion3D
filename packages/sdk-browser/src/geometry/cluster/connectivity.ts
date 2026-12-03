@@ -10,7 +10,8 @@
  * else the first that failed and its root. Any answer opens the gate; a failure closes it again.
  * Its closings in a row are forgotten once it stayed open `GATE_CAP_MS`; a closed gate nobody
  * waits on is let go, what it knew kept. The platform saying the network may be back (`online`,
- * the page shown again) opens every gate.
+ * the page shown again) opens every gate, and the page's security policy refusing an address of an
+ * origin opens that origin's (`policyRefusals.ts`).
  */
 import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
@@ -18,6 +19,7 @@ import { waited } from '../../../../sdk-core/src/runtime/sharedRead.ts'
 import { createListeners } from '../../../../sdk-core/src/runtime/listeners.ts'
 import { ladder } from './readBackoff.ts'
 import { probe } from './probe.ts'
+import { hearPolicy } from './policyRefusals.ts'
 
 /** Network failures within `BURST_WINDOW_MS` that close a gate. */
 const BURST_FAILURES = 3
@@ -179,6 +181,13 @@ async function probed(gate: Gate) {
   } else if (gate.closedUntil) close(gate, cpuNow())
   letGo(gate)
 }
+
+// An origin the page's policy refuses is no network down: its gate opens, and each read waiting
+// there goes back to its request, refused by name (`checked.ts`).
+hearPolicy((origin) => {
+  const gate = gates.get(origin)
+  if (gate) open(gate)
+})
 
 /** A read waits on `gate` till it opens, or `signal` lets it go; each wait over, its probe. */
 async function waitOpen(gate: Gate, signal: AbortSignal | undefined) {

@@ -371,10 +371,17 @@ the read waits at its gate —; failing twice more by the network, a second apar
 again — the browser still online, its probes still saying so —, it is cut off: `cannot read
 <url>: CORS or refused`, or `blocked or refused` (`details.cutOff`). An http address on an https
 page (mixed content), which the browser blocks, is refused at once, but on a local host
-(`localhost`, a `.localhost` name, `127.x.x.x`, `[::1]`). A page whose Content-Security-Policy
-`connect-src` leaves out the files' origin has its reads refused as the network would fail them:
-where other addresses of that origin answer, a blocked read ends « blocked or refused »; where the
-whole origin is blocked, the world waits under « Waiting for <host> (network, or blocked by the
+(`localhost`, a `.localhost` name, `127.x.x.x`, `[::1]`). A read the page's Content-Security-Policy
+blocks (`connect-src` leaving out the files' origin — the engine's own `kernels.wasm` and data
+files beside a module loaded from a CDN that `script-src` alone allows) fails as the network would,
+but the browser also fires `securitypolicyviolation`, at the page and in each of the engine's
+workers: heard, the read is refused at once, never waited on nor probed —
+`RESOURCE_BLOCKED_BY_POLICY` (`details.url`, `details.directive`, `details.blocked`,
+`details.cutOff`), every later read of that address, or of its origin where the browser named the
+origin alone, refused with no request, a read waiting at that origin's gate let go to the same
+refusal. A violation only reported (`Content-Security-Policy-Report-Only`) blocks nothing. A
+browser that fires no such event leaves the read to the network's policy: « blocked or refused »
+where other addresses of that origin answer, else « Waiting for <host> (network, or blocked by the
 page's policy) ». List the files' origin in `connect-src`. A fetch failing with neither a network
 error (a `TypeError`) nor an abort is refused as it came; an abort that is neither the caller's
 nor the engine's (a page's `window.stop()`) is the network's. A failed read of an address no
@@ -382,7 +389,7 @@ network serves (`file:`, `data:`, `blob:`, an extension's) is refused at once; a
 (`app:`, `capacitor:`) goes by the policy above. A relative address is resolved against the page
 once, for its requests, its probes and its gate; `details.url` and the messages give it as the
 caller wrote it. What still fails is `RESOURCE_HTTP_ERROR` (`details.url`, `details.status`, `null`
-for the network).
+for the network), or `RESOURCE_BLOCKED_BY_POLICY` for the page's policy.
 
 The page streamer, the HTTP page source and the baked texture levels keep a page alive past that.
 A page the network fails waits at its gate, its part drawn meanwhile by what is resident. A
