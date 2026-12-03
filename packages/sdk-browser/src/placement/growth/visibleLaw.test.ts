@@ -9,7 +9,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mulberry32 } from '../../../../math/src/sequence/random.ts'
-import { askNodeRoom } from './growthOf.ts'
+import { askNodeRoom, growing } from './growthOf.ts'
 import { startGrownCut } from './grownCutStart.ts'
 import { visibleWorld } from './visibleWorld.fixture.ts'
 import { updateWebgpuPlacements } from '../webgpuPlacements.ts'
@@ -227,6 +227,24 @@ test('an instance of an assembly compiled into the scene gives way on its group 
     world.frame()
     const gaveWay = world.missing.filter(({ row, why }) => row === 0 && why.startsWith('gives way'))
     assert.ok(gaveWay.length > 0, 'it gives way, no stand-in asked of it')
+  } finally {
+    world.dispose()
+  }
+})
+
+test('a growth the running cut takes in place is no swap: the fuzz counts only a cut adopted', async () => {
+  // Roots taken in place adopt nothing: the running cut stays, and `totals.swaps` proves a cut
+  // made beside was adopted only when one was.
+  const world = await visibleWorld(MEMBERS, SIDE, mulberry32(10))
+  try {
+    const running = world.rt.run.gpuSelection
+    // A growth asked with no root to add: the running cut takes it in place.
+    growing(world.rt).asked = true
+    startGrownCut(world.rt)
+    assert.ok(world.rt.growth?.ready?.inPlace, 'taken in place')
+    world.swap()
+    assert.equal(world.rt.run.gpuSelection, running)
+    assert.equal(world.stats.swaps, 0)
   } finally {
     world.dispose()
   }
