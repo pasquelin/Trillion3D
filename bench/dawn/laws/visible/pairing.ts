@@ -8,6 +8,7 @@
 // (`world.beforeFrame`) — and each image the frame then puts on the canvas (`SHOWN_FRAME_VERDICTS`,
 // told by `world.onFrame`) is noted with that pose. A held image (`still`, held on an answer) leaves
 // the canvas and its pose as they were. Pure: `play.ts` hooks it to the world.
+import { Buffer } from 'node:buffer'
 import {
   SHOWN_FRAME_VERDICTS,
   type FrameVerdict,
@@ -16,7 +17,7 @@ import {
 /** The pose of the path's frame the engine is to draw (`want`), the one its frame under way was
  *  posed with, and the one the image on the canvas was drawn with (`shown`, -1 none yet). */
 export function createPairing() {
-  const state = { want: 0, posing: -1, shown: -1 }
+  const state = { want: 0, posing: -1, shown: -1, count: 0 }
   return {
     /** The path's frame whose pose the next engine frames draw. */
     want(frame: number) {
@@ -29,11 +30,28 @@ export function createPairing() {
     },
     /** An engine frame ended (`onFrame`) with `verdict`: an image shown is that pose's. */
     ended(verdict: FrameVerdict | null | undefined) {
-      if (verdict && SHOWN_FRAME_VERDICTS.has(verdict)) state.shown = state.posing
+      if (!verdict || !SHOWN_FRAME_VERDICTS.has(verdict)) return
+      state.shown = state.posing
+      state.count++
     },
     /** The path's frame whose pose drew the image on the canvas, -1 none. */
     get shown() {
       return state.shown
     },
+    /** The images shown so far: one more is a new image on the canvas, whatever its pose. */
+    get count() {
+      return state.count
+    },
   }
 }
+
+/** Whether the image `rgba`, which the engine says it drew with the pose of `frame`, is the image
+ *  judged before (`was`) to the byte though its pose was another and the eye moves (`moving`): the
+ *  canvas presenting a stale image. None after a frame left unjudged (`was.last` null): the image
+ *  before it is not the one next to this. */
+export const staleImage = (
+  was: { last: Uint8Array | null; pose: number },
+  rgba: Uint8Array,
+  frame: number,
+  moving: boolean,
+) => moving && was.pose !== frame && !!was.last && Buffer.compare(was.last, rgba) === 0
