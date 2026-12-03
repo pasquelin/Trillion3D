@@ -156,7 +156,6 @@ workgroupUniformLoad`.split(/\s+/),
 /** The built-ins of a fixed result, by name. */
 const FIXED: Record<string, Type> = {
   arrayLength: 'u32',
-  textureDimensions: 'vec2u',
   textureNumLevels: 'u32',
   textureNumLayers: 'u32',
   textureNumSamples: 'u32',
@@ -179,6 +178,13 @@ const FIXED: Record<string, Type> = {
   subgroupAll: 'bool',
   subgroupAny: 'bool',
   subgroupElect: 'bool',
+}
+
+/** A texture's size, by its dimension: a 1D texture's a `u32`, a 3D one's a `vec3u`, any other's
+ *  a `vec2u`. */
+function dimensionsOf(type: Type) {
+  if (/^texture(?:_storage)?_1d/.test(type)) return 'u32'
+  return /^texture(?:_storage)?_3d/.test(type) ? 'vec3u' : 'vec2u'
 }
 
 /** The value a texture of `type` reads: `vec4` of its sampled type's or its storage format's kind,
@@ -219,6 +225,10 @@ export function callType(name: string, args: readonly Type[], types: ProgramType
   if (types.members(name)) return name
   if (name === 'dot') return SCALAR_OF[kindOf(args[0] ?? '')] ?? ''
   if (TEXEL_READS.has(name)) return texelOf(args[0] ?? '')
+  if (name === 'textureDimensions') return dimensionsOf(args[0] ?? '')
+  if (name === 'cross') return args.find(concreteNumber) ?? ''
+  if (name === 'transpose')
+    return (args[0] ?? '').replace(/^mat([234])x([234])(?=[fh]$)/, 'mat$2x$1')
   if (POINTEE_READS.has(name)) return /^ptr<(.*)>$/.exec(args[0] ?? '')?.[1] ?? ''
   if (AS_FIRST.has(name)) return args[0] ?? ''
   if (AS_ARGUMENTS.has(name)) return args.find(concreteNumber) ?? args.find(Boolean) ?? ''
