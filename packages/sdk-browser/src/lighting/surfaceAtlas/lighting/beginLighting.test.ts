@@ -1,5 +1,6 @@
 // The light begins once its inputs are ready, and from that image the noise's phases count from zero: the cache's dither (`noiseFrame`) and
 // the stochastic rank of the view (`stochasticSample`) agree between two worlds of one scene, whatever the images drawn before.
+import { imageCounted } from '../../../frame/loop/imageCount.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { beginLighting } from './beginLighting.ts'
@@ -45,7 +46,7 @@ test('the lighting records the view’s stochastic rank at the image it begins, 
   assert.equal(lightingPhase(warm), 0)
   // Two images later in both worlds: the same phase.
   for (const rt of [cold, warm]) {
-    rt.run.images = rt.run.frame += 2
+    for (let k = 0; k < 2; k++) imageCounted(rt.run)
     rt.gpu.temporal!.frame.stochasticSample += 2
     assert.equal(beginLighting(rt, rt.surfaceAtlas!.lighting!), true)
   }
@@ -93,7 +94,7 @@ test('a light that begins while the cut encodes, then the final image anchored a
     const before = noiseFrame(rt)
     beginLighting(rt, lighting)
     const after = noiseFrame(rt)
-    const at = (rt.run.images = ++rt.run.frame)
+    const at = imageCounted(rt.run)
     rt.gpu.temporal!.frame.stochasticSample++
     hold.keep(revisions, 0)
     return { wanted, before, after, at }
