@@ -6,6 +6,7 @@
  */
 import { DEFAULT_SCOPE } from '../../../sdk-core/src/contracts/base.ts'
 import { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
+import { compiledUnderPolicy } from '../geometry/cluster/policyRefusals.ts'
 import type { EngineErrorCode } from '../../../sdk-core/src/contracts/errorCodes.ts'
 import {
   DEFAULT_TRIANGLE_BUDGET,
@@ -84,8 +85,13 @@ function compilerModule(href: string) {
         throw new EngineError('RESOURCE_HTTP_ERROR', `${href}: ${errorText(error)}`, details)
       })
       try {
-        return { module: await WebAssembly.compile(bytes), limits: memoryLimits(bytes) }
+        const module = await compiledUnderPolicy('The compiler (its WebAssembly)', href, () =>
+          WebAssembly.compile(bytes),
+        )
+        return { module, limits: memoryLimits(bytes) }
       } catch (error) {
+        // The page's policy refusing it is said by name (`compiledUnderPolicy`).
+        if (error instanceof EngineError) throw error
         throw engineError('COMPILER_EXECUTABLE_NOT_EXECUTABLE', `${href}: ${errorText(error)}`)
       }
     })

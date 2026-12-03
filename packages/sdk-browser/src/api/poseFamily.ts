@@ -4,7 +4,7 @@ import type { CameraPose as EnginePose } from '../../../sdk-core/src/contracts/b
 import type { Box3 } from '../../../sdk-core/src/world/math/box3.ts'
 import { Vector3, readVec3, type Vec3Input } from '../../../sdk-core/src/world/math/vector3.ts'
 import { DEFAULT_CAMERA_FOV, type CameraPose } from '../../../sdk-core/src/world/camera/camera.ts'
-import { sessionOf } from '../session/world/session.ts'
+import { leasedSessions } from '../session/world/session.ts'
 
 /** What a path is replayed through: a world and its camera. */
 export type PosedWorld = {
@@ -48,7 +48,14 @@ export const pose = {
   /**
    * Replays the views `poses` through the world (`runCameraPath`), `images` frames spread evenly
    * over them, eye and target moving in straight lines between two views, one display frame each:
-   * the frames drawn, their CPU time summarized, and the display cadence.
+   * the frames drawn, their CPU time summarized, and the display cadence. The run holds a lease on
+   * the world's session (`leasedSessions`): its page hidden — a background tab, a window covered
+   * on some systems —, the world keeps the session up to a minute, so the run takes up where it
+   * stopped once the page is shown. A session the world replaces under it all the same — its page
+   * hidden longer, its device lost — is followed by the next one, said in `reopens`; a world
+   * disposed ends it with `outcome` `'world-disposed'`. It never fails for a session the engine
+   * replaced. It starts on the world's session, or on the one opening once ready; a world with
+   * nothing to draw — none open nor opening — is refused by name, as ever.
    * @param world - The world to move.
    * @param poses - The views to pass through.
    * @param p - How many frames the whole path takes.
@@ -73,6 +80,6 @@ export const pose = {
       }
     }
     const path = Array.from({ length: images }, (_, k) => at(images === 1 ? 0 : k / (images - 1)))
-    return runCameraPath(sessionOf(world), path)
+    return leasedSessions(world, (sessions) => runCameraPath(sessions, path))
   },
 }

@@ -45,6 +45,7 @@ export const capture = {
    *   once, or that is past the widest texture the device makes (`maxTextureDimension2D`), or an
    *   image read back through a buffer larger than the device makes (`maxBufferSize`), once the
    *   world is drawn.
+   * @throws `WORLD_DISPOSED` once the world is disposed before the image is read (`readAcrossReopens`).
    */
   buffer: pixels,
   /**
@@ -52,6 +53,7 @@ export const capture = {
    * @param world - The world to capture.
    * @param p - The image's size, and PNG or JPEG.
    * @throws `INVALID_CAPTURE` for a size `capture.buffer` refuses.
+   * @throws `WORLD_DISPOSED` once the world is disposed before the image is read (`readAcrossReopens`).
    */
   async surface(world: object, p: CaptureSize & { type?: 'image/png' | 'image/jpeg' }) {
     const { width, height, data } = await pixels(world, p)
@@ -72,6 +74,7 @@ export const capture = {
    * @param options - The width and height (256 a side) and the way the camera looks.
    * @throws `INVALID_CAPTURE` for a size `capture.buffer` refuses, a direction that is not finite
    *   or of no length, or a model with no box once the world is drawn.
+   * @throws `WORLD_DISPOSED` once the world is disposed before the image is read (`readAcrossReopens`).
    */
   async model(world: object, model: LoadedModel, options?: ModelCaptureOptions) {
     const code = await families.modelCapture.load()
