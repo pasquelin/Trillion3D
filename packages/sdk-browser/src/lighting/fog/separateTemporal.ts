@@ -1,5 +1,5 @@
 import { programSwapped, type LandingGate } from '../deferred/compileLedger.ts'
-import { resetStamps, stampFor } from '../../gpu/core/stampOnSubmit.ts'
+import { resetHistory, stampFor } from '../../gpu/core/stampOnSubmit.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { copyMatrix4 } from '../../../../math/src/matrix/matrix4.ts'
@@ -164,10 +164,8 @@ function fogTemporalHistory(device: GPUDevice, buffer: GPUBuffer, sampler: GPUSa
   /** Lets go of the history (the next image starts it again). */
   function release() {
     if (state.held) for (const texture of state.held.textures) retire(device, texture)
-    state.held = undefined
-    state.writtenUnder = 0
     // The images in flight wrote the textures let go: none of their turns is the new history's.
-    resetStamps(state)
+    resetHistory(state, { held: undefined, writtenUnder: 0 })
     groups.clear()
   }
   /** The history of `format` and `width × height`, made again where it is not that one; whether
@@ -205,11 +203,11 @@ function fogTemporalHistory(device: GPUDevice, buffer: GPUBuffer, sampler: GPUSa
       preExposure: number,
     ) {
       const next = stampFor(encoder, state)
-      next.turn = 1 - state.turn
-      const before = (next.drawnBefore ??= [0, 0]) as [number, number]
+      next.set('turn', 1 - state.turn)
+      const before = next.list('drawnBefore', 2)
       before[0] = width
       before[1] = height
-      next.writtenUnder = preExposure
+      next.set('writtenUnder', preExposure)
     },
   }
 }
@@ -288,10 +286,10 @@ export function createFogTemporalGpu(device: GPUDevice, failed: (error: unknown)
     ) {
       const format = formatOf(input.packed)
       const stage = stageOf(format)
-      // Fresh where made now, and where no image submitted wrote it since it was made (`writtenUnder`
-      // stamped at the submit): a retry after an image dropped finds no history in it.
-      const made = history.historyFor(format, allocated.width, allocated.height)
-      const fresh = made || state.writtenUnder === 0
+      // Fresh where no image submitted wrote it since it was made — made now, or by an image dropped:
+      // `writtenUnder`, stamped at the submit, reset as it is made (`release`).
+      history.historyFor(format, allocated.width, allocated.height)
+      const fresh = state.writtenUnder === 0
       writeTemporalUniform(block, input, allocated, drawn, fresh, state)
       const vectors = input.vectors ?? noVectorsView
       const group = history.groupOf(stage.layout, colour, input.depth, vectors, level)

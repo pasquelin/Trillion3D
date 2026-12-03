@@ -1,5 +1,5 @@
 import { stagesPending, stagesSwapped } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
-import { resetStamps } from '../../../gpu/core/stampOnSubmit.ts'
+import { resetHistory } from '../../../gpu/core/stampOnSubmit.ts'
 import {
   heldMakerOf,
   oncePerDeviceOverPrograms,
@@ -373,9 +373,8 @@ function texturesOf(
   state.resolveGroup = undefined
   state.denoiseGroups[0] = state.denoiseGroups[1] = undefined
   state.spatialGroups[0] = state.spatialGroups[1] = undefined
-  state.lastFrame = -2
   // The images in flight wrote the textures let go: none of their turns is the new history's.
-  resetStamps(state)
+  resetHistory(state, { lastFrame: -2 })
   return (state.textures = createTextures(device, size, block))
 }
 
