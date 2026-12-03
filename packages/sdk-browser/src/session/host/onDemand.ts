@@ -3,6 +3,7 @@ import { pause } from '../../geometry/cluster/checked.ts'
 import { link } from '../../geometry/cluster/connectivity.ts'
 import {
   editedDirective,
+  codeMark,
   importRefusal,
   listenPolicy,
   policyBlocked,
@@ -37,17 +38,24 @@ function fetchFailure(cause: unknown) {
   return { url: named !== undefined && URL.canParse(named) ? named : undefined }
 }
 
-/** How a failed import of `family`'s chunk, of `origin`, at `url` where its error names it, ended
- *  by `cause`, judged as a read is (`../../geometry/cluster/checked.ts`): the module's own fault —
+/** How a failed import of `family`'s chunk, of `origin`, at `url` where its error names it, sent
+ *  at `since` (`codeMark`), ended by `cause`, judged as a read is
+ *  (`../../geometry/cluster/checked.ts`): the module's own fault —
  *  an error of its evaluation, anything but an import's fetch failing (`fetchFailure`) —,
  *  `FAMILY_LOAD_FAILED`; the page's policy refusing it (`importRefusal`),
  *  `RESOURCE_BLOCKED_BY_POLICY` at once; else the read policy's judgement (`link.judge`): its
  *  address or its origin answered, or no probe may tell (`'unprobeable'`), its origin taken for
  *  reached (`'reached'`): the import goes again, judged by its failures; offline or silent, its gate
  *  closed, the import to wait there (`'network'`). */
-async function judged(family: string, cause: unknown, url: string | undefined, origin: string) {
+async function judged(
+  family: string,
+  cause: unknown,
+  url: string | undefined,
+  origin: string,
+  since: number,
+) {
   if (!fetchFailure(cause)) return loadRefused(family, cause)
-  const refusal = await importRefusal(url)
+  const refusal = await importRefusal(url, since)
   if (refusal) {
     const code = url ?? refusal.blocked
     return policyBlocked(
@@ -162,12 +170,14 @@ async function imported<M>(family: string, load: () => Promise<M>) {
     // else to wait on, goes again and is judged by its own failures (`link.judge`).
     const gate = link.ready(origin, undefined, true)
     if (gate) await gate
+    // The violations heard so far: one heard after belongs to this import (`importRefusal`).
+    const since = codeMark()
     try {
       return { landed: true as const, module: await load() }
     } catch (cause) {
       const url = fetchFailure(cause)?.url
       if (url) origin = new URL(url).origin
-      const verdict = await judged(family, cause, url, origin)
+      const verdict = await judged(family, cause, url, origin, since)
       if (verdict instanceof EngineError) return { landed: false as const, refusal: verdict }
       if (verdict === 'reached' && reached)
         return { landed: false as const, refusal: loadRefused(family, cause) }
