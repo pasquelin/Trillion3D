@@ -330,7 +330,7 @@ export function clearRootParents(rows: PlacementRows, from: number, to: number) 
   for (let row = from; row < to; row++)
     if (column[ROOT_PARENT_STRIDE * row + 4] > 0) (rows.parentMoved ??= new Set()).add(row)
   column.fill(0, ROOT_PARENT_STRIDE * from, ROOT_PARENT_STRIDE * to)
-  rows.standIns?.fill(undefined, from, Math.min(to, rows.standIns.length))
+  rows.standIns?.fill(undefined, from, to)
 }
 
 /** Row `row` of `rows` is an instance of an assembly whose root's group is `parent` from now on,

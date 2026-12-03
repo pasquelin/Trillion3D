@@ -183,12 +183,13 @@ export function judgeCut(
     const ranks = rankOf.get(placement.rows) ?? new Map<number, number>()
     rankOf.set(placement.rows, ranks.set(placement.index, w))
   })
+  const whys = roots.map((_, w) => notSelf(w))
   const drawnStandIns = standIns.filter(({ rows, row }) => {
     const w = rankOf.get(rows)?.get(row)
     // Drawn by itself, at a world of some scale and within its distances: what the kernel proves.
     return (
       w !== undefined &&
-      notSelf(w) === '' &&
+      whys[w] === '' &&
       standInCut.scaleOf(w) > 0 &&
       !standInCut.outsideDistance(w)
     )
@@ -196,7 +197,7 @@ export function judgeCut(
   const verdicts: Verdict[] = []
   const missing: Missing[] = []
   roots.forEach(({ placement, localBox }, w) => {
-    const why = notSelf(w)
+    const why = whys[w]
     const covered = !!placement && drawnStandIns.some(({ holds }) => holds.has(placement.index))
     verdicts.push(!why ? 'self' : placement?.rows === members && covered ? 'stand-in' : 'nothing')
     if (verdicts[w] !== 'nothing' || placement?.rows !== members) return
