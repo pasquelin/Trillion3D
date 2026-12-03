@@ -235,15 +235,14 @@ export function destroyAllRetired(device: GPUDevice) {
 /** What an encoder's passes advanced (a history, a kept surface), run once that encoder is submitted. */
 const afterSubmit = new WeakMap<GPUCommandEncoder, (() => void)[]>()
 
+/** The commits given the encoder submitted (`commitEncoderOnSubmit`), run after those that are not. */
+const afterSubmitOf = new WeakMap<GPUCommandEncoder, ((encoder: GPUCommandEncoder) => void)[]>()
+
 /** What is released once an encoder is settled, submitted or dropped. */
 const afterSettle = new WeakMap<GPUCommandEncoder, (() => void)[]>()
 
 /** `action` joins the list `lists` keeps for `encoder`. */
-function enlist(
-  lists: WeakMap<GPUCommandEncoder, (() => void)[]>,
-  encoder: GPUCommandEncoder,
-  action: () => void,
-) {
+function enlist<A>(lists: WeakMap<GPUCommandEncoder, A[]>, encoder: GPUCommandEncoder, action: A) {
   const list = lists.get(encoder)
   if (list) list.push(action)
   else lists.set(encoder, [action])
@@ -259,6 +258,16 @@ export function commitOnSubmit(encoder: GPUCommandEncoder, commit: () => void) {
   enlist(afterSubmit, encoder, commit)
 }
 
+/** `commit` runs as `commitOnSubmit`'s, given the encoder submitted: a state that commits every
+ *  image keeps one function, what each encoder wrote kept by encoder — no closure an image, and
+ *  whatever order its images are submitted in. */
+export function commitEncoderOnSubmit(
+  encoder: GPUCommandEncoder,
+  commit: (encoder: GPUCommandEncoder) => void,
+) {
+  enlist(afterSubmitOf, encoder, commit)
+}
+
 /** `release` runs once `encoder` is settled (at once if it already is): right after its `queue.submit` (`commitSubmitted`) or when it is dropped unsubmitted (`dropSubmitted`). */
 export function onSettled(encoder: GPUCommandEncoder, release: () => void) {
   if (settledEncoders.has(encoder)) release()
@@ -272,6 +281,22 @@ export function attempt(run: () => void): { error: unknown } | undefined {
   } catch (error) {
     return { error }
   }
+}
+
+/** Every commit of `commits` given `encoder`, even after one threw: the first error, none when none threw. */
+function commitAll(
+  commits: readonly ((encoder: GPUCommandEncoder) => void)[],
+  encoder: GPUCommandEncoder,
+) {
+  let failed: { error: unknown } | undefined
+  for (const commit of commits) {
+    try {
+      commit(encoder)
+    } catch (error) {
+      failed ??= { error }
+    }
+  }
+  return failed
 }
 
 /** Runs every action of `actions`, even after one threw: the first error, none when none threw. */
@@ -303,17 +328,21 @@ function settle(encoder: GPUCommandEncoder) {
 /** After the `queue.submit` of `encoder`: its commits run, in the order they were asked, each though another threw; the encoder settles whatever they did; the first error of the commits, else of the settle, is thrown once both ran. */
 export function commitSubmitted(encoder: GPUCommandEncoder) {
   submittedEncoders.add(encoder)
-  const commits = afterSubmit.get(encoder)
+  const commits = afterSubmit.get(encoder),
+    commitsOf = afterSubmitOf.get(encoder)
   afterSubmit.delete(encoder)
+  afterSubmitOf.delete(encoder)
   const failed = commits && firstError(commits)
+  const failedOf = commitsOf && commitAll(commitsOf, encoder)
   const settleFailed = settle(encoder)
-  const first = failed ?? settleFailed
+  const first = failed ?? failedOf ?? settleFailed
   if (first) throw first.error
 }
 
 /** `encoder` is dropped unsubmitted: its commits never run. */
 export function dropSubmitted(encoder: GPUCommandEncoder) {
   afterSubmit.delete(encoder)
+  afterSubmitOf.delete(encoder)
   const failed = settle(encoder)
   if (failed) throw failed.error
 }
