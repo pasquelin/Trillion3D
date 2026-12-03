@@ -14,7 +14,7 @@ import { flightSent } from '../framePaceFlight.ts'
 import { canvasHolds, presentHeld, presentTexture } from './present.ts'
 import { followAside, keepAside, letAsideGo } from './owedAside.ts'
 import { imageSent, stepPut, takeStep } from './imageDelay.ts'
-import { dropForSlot, owedForSlot, shownAtSlot } from './slotShown.ts'
+import { dropForSlot, dueImage, owedForSlot, shownAtSlot } from './slotShown.ts'
 import { notePyramidDrawn } from '../render/cutPyramid.ts'
 
 /** The main image owed at its slot while a frame drawn before it went on, and that frame's submit
@@ -127,15 +127,17 @@ export function presentAtSlot(
 }
 
 /** The image due at its slot put on the canvas (`presentHeld`): shown there, or already shown — the
- *  canvas holds it as it was presented (`canvasHolds`) —; else, never put on, dropped. Whether it
- *  was put on now. */
+ *  canvas holds the display as it was presented, and the display holds that very image
+ *  (`canvasHolds`, `displayImage`) —, its delay to the canvas taken either way; else, never put on,
+ *  dropped. Whether it was put on now. */
 function presentDueImage(rt: WebgpuPagesRuntime) {
   const { run, gpu } = rt
-  const holds = canvasHolds(rt)
+  const holds = canvasHolds(rt) && gpu.displayImage === dueImage(run)
   const put = !!gpu.device && !run.lost && presentHeld(rt, gpu.device, frameTargetsAwaited(rt))
-  if (put) stepPut(run.delay, run.delay.waiting)
-  if (put || holds) shownAtSlot(rt, 'due')
-  else dropForSlot(rt, 'due')
+  if (put || holds) {
+    stepPut(run.delay, run.delay.waiting)
+    shownAtSlot(rt, 'due')
+  } else dropForSlot(rt, 'due')
   return put
 }
 
@@ -423,13 +425,13 @@ readsAfterHeld(releaseHeld)
  *  image owed, and the held frame's, said never shown (`owedDropped`). */
 export function dropOwed(rt: WebgpuPagesRuntime) {
   const { owed } = rt.run
+  // The image due at its slot goes with the session too, its frame held or sent, owed or not.
+  dropForSlot(rt, 'due')
   if (!owed) return
   const { part, selection } = owed
   clearOwed(owed)
   letAsideGo(rt, owed)
   dropForSlot(rt, 'owed')
-  // The image due at its slot goes with the session too, its frame held or sent.
-  dropForSlot(rt, 'due')
   if (part === undefined) return
   rt.timing.frameEncoder = part
   rt.timing.frameSelection = selection

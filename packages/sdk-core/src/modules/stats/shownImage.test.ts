@@ -65,4 +65,21 @@ test('the verdict of the image a frame showed: its own shown with it, or the one
     'the one before it went on at this frame',
   )
   assert.equal(shownVerdictOf({ frameVerdict: 'still' }), null)
+  assert.equal(
+    shownVerdictOf({ frameVerdict: 'drawn', owedShownVerdict: 'noiseFinal' }),
+    'drawn',
+    'its own shown image is the one on the canvas after it',
+  )
+})
+
+test('two images drawn for their slot that went on since the frame before share its time', () => {
+  const into = shownInterval()
+  fileShown(into, { frameVerdict: 'drawnOwed', rafIntervalMs: REFRESH } as FrameMetrics)
+  const both = {
+    ...metricsOf('drawnOwed', REFRESH),
+    owedShown: 2,
+    owedShownCount: 2,
+  } as FrameMetrics
+  assert.equal(fileShown(into, both), true)
+  assert.equal(into.ms, REFRESH, 'two images over two refreshes: one each')
 })
