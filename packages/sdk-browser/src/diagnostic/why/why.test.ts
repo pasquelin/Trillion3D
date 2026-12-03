@@ -244,12 +244,12 @@ test('two readers keep windows of their own; the record stops with the last one 
   assert.deepEqual([why.ring.starts.length, why.ring.filed], [0, 3])
 })
 
-test('a reader dropped unclosed is closed once collected: the frames stop recording', async () => {
+test('a reader dropped unclosed is closed once collected: the frames stop recording, it counts none', async () => {
   const why = createWhyRecord()
   ;(() => void openWhy(why))()
-  assert.equal(why.ring.starts.length, 1)
+  assert.deepEqual([why.ring.starts.length, why.readers.length], [1, 1])
   await collectUntil(() => !why.ring.starts.length)
-  assert.equal(why.ring.starts.length, 0)
+  assert.deepEqual([why.ring.starts.length, why.readers.length], [0, 0])
 })
 
 test('the world’s reader arrives with the diagnostics family, over the world’s record', async () => {
