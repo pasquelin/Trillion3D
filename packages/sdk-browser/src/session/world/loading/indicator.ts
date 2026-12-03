@@ -17,30 +17,60 @@ function modeOf(state: WorldLoading) {
   return state.opening ? 'veil' : 'line'
 }
 
-/** The indicator's elements, in `parent`, the canvas' own: a box whose words a screen reader
- *  hears as they change, the step's words, its count in figures — hidden from it, or it would
- *  say each mesh over the steps — and its bar. */
+/** The box's own placement, inline and `!important` over every rule of the page: from the
+ *  initial values, so a page's rule for a `div` neither moves it nor lends it a margin, a colour
+ *  or a font; hidden with the page's `visibility: hidden` around it, which `all:initial` alone
+ *  would show; laid out of the page's flow, never taking a pointer. `place` writes its edges. */
+const BOX_STYLE =
+  'all:initial!important;visibility:inherit!important;position:absolute!important;' +
+  'z-index:1!important;display:block!important;pointer-events:none!important'
+
+/** The stylesheet every indicator's shadow root adopts, made once where the browser constructs
+ *  sheets: a page whose style policy blocks inline styles blocks no adopted sheet. Made again
+ *  should the constructor change (a test's). */
+let shared: CSSStyleSheet | undefined
+function sharedSheet() {
+  const Sheet = globalThis.CSSStyleSheet as typeof CSSStyleSheet | undefined
+  if (!Sheet || !('replaceSync' in Sheet.prototype)) return undefined
+  if (!(shared instanceof Sheet)) {
+    shared = new Sheet()
+    shared.replaceSync(LOADING_STYLE)
+  }
+  return shared
+}
+
+/** The indicator's elements, in `parent`, the canvas' own: a box and, in its shadow root —
+ *  which no selector of the page reaches, so a page's `p` rule for its credit line never pulls
+ *  the words away from the bar —, its stylesheet (adopted, else a `<style>`) and one group whose
+ *  words a screen reader hears as they change: the step's words, its count in figures — hidden
+ *  from the reader, or it would say each mesh over the steps — and its bar. */
 function build(parent: HTMLElement) {
   const root = make('div', 't3l'),
-    style = make('style'),
+    group = make('div', 't3l-box'),
     words = make('p', 't3l-words'),
     count = make('p', 't3l-count'),
     bar = make('div', 't3l-bar'),
     fillBar = make('i', 't3l-fill')
-  style.textContent = LOADING_STYLE
-  root.setAttribute('role', 'status')
-  root.setAttribute('aria-live', 'polite')
+  root.style.cssText = BOX_STYLE
+  group.setAttribute('role', 'status')
+  group.setAttribute('aria-live', 'polite')
   bar.setAttribute('aria-hidden', 'true')
   count.setAttribute('aria-hidden', 'true')
   bar.append(fillBar)
-  root.append(style, words, count, bar)
+  group.append(words, count, bar)
+  const shadow = root.attachShadow({ mode: 'open' }),
+    sheet = sharedSheet()
+  if (sheet) shadow.adoptedStyleSheets = [sheet]
+  else shadow.append(make('style', '', LOADING_STYLE))
+  shadow.append(group)
   parent.append(root)
   return { root, words, count, bar, fillBar }
 }
 type Parts = ReturnType<typeof build>
 
 /** Lays `root` over `canvas`' box, as the canvas stands in its parent: one write an edge, only
- *  when it moved. */
+ *  when it moved, `!important` as the `all:initial!important` it replaces, or a page's
+ *  `!important` rule would move it. */
 function place(root: HTMLElement, canvas: HTMLCanvasElement) {
   const box = {
     left: canvas.offsetLeft,
@@ -50,7 +80,7 @@ function place(root: HTMLElement, canvas: HTMLCanvasElement) {
   }
   for (const edge of ['left', 'top', 'width', 'height'] as const) {
     const px = `${Math.round(box[edge] || 0)}px`
-    if (root.style[edge] !== px) root.style[edge] = px
+    if (root.style.getPropertyValue(edge) !== px) root.style.setProperty(edge, px, 'important')
   }
 }
 
