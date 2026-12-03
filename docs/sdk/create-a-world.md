@@ -371,10 +371,13 @@ maybe the HTTP cache's or a service worker's, opens none; a gate forgets its clo
 stayed open 8 s, and a closed one nobody waits on opens again, once its wait ends too, what it
 knew of its origin kept. `online` or the page shown again opens every gate. Offline, requests
 still go: a local server or a service worker may answer. A read whose six tries the network failed
-while its origin was reached meanwhile, the browser online, is judged alone: its address gets a
-probe of its own — answered, CORS or a refusal —, and failing it its origin's neutral address does
-— answered, a block (an ad blocker, a firewall on that path); failed too, the network is down and
-the read waits at its gate —; failing twice more by the network, a second apart, and judged so
+while its origin was reached meanwhile, the browser online, is judged alone: its address and its
+origin's neutral address are probed together — its own answered, however late, CORS or a
+refusal; only its origin's, a block (an ad blocker, a firewall on that path); either silent, the
+network is down and the read waits at its gate; where the page's Content-Security-Policy refuses
+every probe that could tell (`connect-src` leaving out the probed addresses), what waits there is
+the probe: the gate opens at the end of each of its waits, never while offline, and what fails
+again closes it for the next —; failing twice more by the network, a second apart, and judged so
 again — the browser still online, its probes still saying so —, it is cut off: `cannot read
 <url>: CORS or refused`, or `blocked or refused` (`details.cutOff`). An http address on an https
 page (mixed content), which the browser blocks, is refused at once, but on a local host
@@ -424,9 +427,26 @@ for it: until it lands the images read a white noise of the same size, and the l
 noise stays.
 
 Optional families — physics, particles, WebGPU transmission and deformation, the effect chain, guides, diagnostic views, the CPU page decoder of `page.decode`, the spline meshes of `object.splineMesh`, the handles of `controls.transform`, the reader of `scene.fromJSON` —, the world stream and each renderer are
-chunks imported on first use, a failed import tried once more at once; what still fails is
-`FAMILY_LOAD_FAILED` (`T3D-E090`, `details.family`) on `world.diagnostic.error` (and
-`world.physics.error`), asked again at the next use, ten seconds later at the soonest. Frames that
+chunks imported on first use, each import behind the gate of its chunk's origin, the one the reads
+of that origin pass. A failed import carries no status, so it is judged as a read is: an error in
+other words than an import's failed fetch (« … dynamically imported module », with its address or
+none, Safari's « Importing a module script failed. ») is the module's own, thrown as it evaluates,
+and `FAMILY_LOAD_FAILED` at once; a `script-src` (`script-src-elem`) violation of the engine's own
+code — the chunk's own address, heard at any time, or, the import being the only one out, one
+heard since it was sent, a chunk it depends on (with others out, the network decides) — is
+`RESOURCE_BLOCKED_BY_POLICY` at once (`details.family`, the directive to edit in its message), and
+a family refused so stays refused at its next rounds. Otherwise the read's judgement above
+decides, at the first answer: silent or offline, the gate closes and the import waits there as
+long as the network is down — `world.loading` says « Waiting for <host> » (`network`) — and goes
+again at the gate's next opening; its origin answered, it goes again at once, and failing again
+so, the chunk is absent or broken: `FAMILY_LOAD_FAILED` (`T3D-E090`, `details.family`). Where the
+page's policy lets no probe of that origin tell (`connect-src` leaving it out), the import is its
+own probe, sent again at each of the gate's waits; the browser online, once those waits reached
+their longest (about half a minute), it is `FAMILY_LOAD_FAILED` too, its message saying no probe
+could tell a network outage from a missing file and naming the directive to widen
+(`details.directive`, `details.written`); offline, it waits for the browser to be online. Either refusal is told on `world.diagnostic.error` (and
+`world.physics.error`), and the family asked again at the next use, ten seconds later at the
+soonest. Frames that
 need a family wait for it. A page downloads only the renderer it draws with. A family the image is
 the same without — the run-time assemblies, which merge a page's static meshes once quiet — is
 told instead as a warning notice, `family-load-failed` (`{ kind: 'warning', code, family }`), on

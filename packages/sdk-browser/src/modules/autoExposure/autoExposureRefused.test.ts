@@ -11,8 +11,8 @@ import { preExposureOf } from '../../post/exposure/pre.ts'
 import { loadAutoExposureCode } from './kit.fixture.ts'
 
 test('the code refused at the preparation: the first image is held as the manual method holds it, and a view at rest rests', async (t) => {
-  // Every load of the round refused (`HTTP_ATTEMPTS`): the preparation goes on without the row.
-  const served = servedFamily('autoExposure', loadAutoExposureCode, 2)
+  // Every load of the round refused (its one import): the preparation goes on without the row.
+  const served = servedFamily('autoExposure', loadAutoExposureCode, 1)
   served.open()
   const session = litSession()
   t.after(async () => {

@@ -6,7 +6,8 @@ import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { checked, retriableError } from './checked.ts'
 import { outcome, platform, server, violation } from './checked.fixture.ts'
-import { listenPolicy, refusedByPolicy } from './policyRefusals.ts'
+import { forgetPolicy, listenPolicy, refusedByPolicy } from './policyRefusals.ts'
+import { probeOutcome } from './probe.ts'
 
 /** A server whose requests of `refused` the policy blocks: each fails by the network, its violation
  *  fired a task later, as the browser fires it; every other request answers 200. */
@@ -170,4 +171,48 @@ test('the advice names the directive the policy wrote: a policy of default-src a
   const legacy = outcome(checked('https://legacy.example/a.bin'))
   await run(10, () => legacy.done)
   assert.match((legacy.error as Error).message, /allow that origin in default-src/)
+})
+
+test('a probe the policy refused is kept as its address’s: a later probe there cannot tell, another is silent', async (t) => {
+  const { fire } = platform(t)
+  forgetPolicy()
+  listenPolicy()
+  fire(violation('https://probe.example/dist/a.js?t3d-probe=load-1'))
+  t.mock.method(globalThis, 'fetch', async () => {
+    throw new TypeError('Failed to fetch')
+  })
+  assert.equal(await probeOutcome('https://probe.example/dist/a.js'), 'unprobeable')
+  assert.equal(await probeOutcome('https://probe.example/dist/b.js'), 'silent')
+  assert.notEqual(
+    await probeOutcome('https://probe.example/dist/a.js'),
+    'answered',
+    'never taken for an answer',
+  )
+})
+
+test('the probes refused are bounded: the oldest let go once 256 more were refused', async (t) => {
+  const { fire } = platform(t)
+  forgetPolicy()
+  listenPolicy()
+  t.mock.method(globalThis, 'fetch', async () => {
+    throw new TypeError('Failed to fetch')
+  })
+  for (let n = 0; n <= 256; n++) fire(violation(`https://many.example/${n}.bin?t3d-probe=x-${n}`))
+  assert.equal(await probeOutcome('https://many.example/0.bin'), 'silent', 'the oldest let go')
+  assert.equal(await probeOutcome('https://many.example/256.bin'), 'unprobeable')
+})
+
+test('an outage on an origin whose root the policy refuses to probe is still an outage: the read waits, never cut off', async (t) => {
+  // `connect-src https://only-data.example/data/`: the reads' folder allowed, the origin's root not.
+  forgetPolicy()
+  const { fire } = platform(t)
+  const { run, fetched } = server(t, ['network'], 0)
+  fetched.mock.mockImplementation(async (url: string, init: RequestInit = {}) => {
+    if (init.cache === 'no-store' && new URL(String(url)).pathname === '/')
+      setTimeout(() => fire(violation(String(url))), 0)
+    throw new TypeError('Failed to fetch')
+  })
+  const read = outcome(checked('https://only-data.example/data/a.bin'))
+  await run(60_000, () => read.done)
+  assert.deepEqual([read.done, read.error], [false, undefined], 'it waits for the network')
 })
