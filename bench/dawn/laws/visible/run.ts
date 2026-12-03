@@ -72,6 +72,9 @@ const broken = (seed: number, regime: Regime, ended: string): PathResult => ({
   agreement: 0,
   missing: [],
   thin: [],
+  unpaired: [],
+  retried: 0,
+  staleShown: [],
   ended,
 })
 const results: PathResult[] = []
@@ -102,11 +105,11 @@ const failed = results.filter(({ missing, ended }) => missing.length || ended)
 const lines = [
   `# Visible law — ${seeds.length} seeds × ${regimes.join(', ')}${values.reopen ? ', reopen' : ''}`,
   '',
-  '| seed | regime | frames | agreement | thin (entering) | missing (frame: id kind px, thick, entering, after) |',
-  '| --- | --- | --- | --- | --- | --- |',
+  '| seed | regime | frames | agreement | unpaired (retried) | stale shown | thin (entering) | missing (frame: id kind px, thick, entering, after) |',
+  '| --- | --- | --- | --- | --- | --- | --- | --- |',
   ...results.map(
-    ({ seed, regime, frames, agreement, missing, thin, ended }) =>
-      `| ${seed} | ${regime} | ${frames} | ${(100 * agreement).toFixed(1)} % | ${thin.length} (${thin.filter((one) => one.entering).length}) | ${ended ?? ''}${
+    ({ seed, regime, frames, agreement, missing, thin, unpaired, retried, staleShown, ended }) =>
+      `| ${seed} | ${regime} | ${frames} | ${(100 * agreement).toFixed(1)} % | ${unpaired.length} (${retried}) | ${staleShown.join(' ') || '—'} | ${thin.length} (${thin.filter((one) => one.entering).length}) | ${ended ?? ''}${
         missing
           .slice(0, 6)
           .map(
