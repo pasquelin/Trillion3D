@@ -35,10 +35,19 @@ export const isLinkReport = (data: unknown): data is LinkReport =>
 const Dedicated = (globalThis as { DedicatedWorkerGlobalScope?: abstract new () => object })
   .DedicatedWorkerGlobalScope
 
-/** Where this thread's reports go: the thread that started it, where it is a dedicated worker;
- *  none on a page, nor in Node. A test hands its own (`reportTo`). */
+/** The name the engine starts each of its workers under (`startModuleWorker`): what tells a worker
+ *  it was started by the engine, which hears its reports — never a host's own worker that runs the
+ *  engine, whose starter knows no such message. */
+export const ENGINE_WORKER = 'trillion3d'
+
+/** Whether `scope`, a worker's, was started by the engine (`ENGINE_WORKER`). */
+export const engineWorker = (scope: { name?: string }) => scope.name === ENGINE_WORKER
+
+/** Where this thread's reports go: the thread that started it, where it is a dedicated worker the
+ *  engine started; none on a page, in a host's own worker, nor in Node. A test hands its own
+ *  (`reportTo`). */
 let up: ((report: LinkReport) => void) | undefined =
-  Dedicated && globalThis instanceof Dedicated
+  Dedicated && globalThis instanceof Dedicated && engineWorker(globalThis as { name?: string })
     ? (report) =>
         (globalThis as unknown as { postMessage(message: unknown): void }).postMessage(report)
     : undefined
