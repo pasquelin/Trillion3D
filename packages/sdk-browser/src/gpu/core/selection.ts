@@ -169,7 +169,11 @@ export type GpuSelection = JoinedObject & {
   /** The poses the last drawn frame drew kept for its views' next main passes and velocities, before
    *  the frame that calls it sends one (`../../geometry/dag/previousPoses.ts`). */
   keepPoses(): void
-  /** A view of this frame is drawn at the poses the worlds hold: the next frame keeps them. */
+  /** A view of this frame is being drawn at the poses the worlds hold: its newcomers take theirs as
+   *  its cut syncs its tables; the kept poses are left as they are till one is submitted. */
+  posesDrawing(): void
+  /** A view of this frame was drawn — submitted — at the poses the worlds hold: the next frame keeps
+   *  them. A frame asked and not drawn calls none, and keeps the poses the last drawn one drew. */
   posesDrawn(): void
   /** Placements `pairs[2i]` hold, since the last send, the instance placement `pairs[2i + 1]`
    *  held — -1, one new to its slot —, `count` pairs: each takes as its previous pose the one the

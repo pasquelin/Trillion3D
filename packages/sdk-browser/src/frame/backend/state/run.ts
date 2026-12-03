@@ -156,6 +156,11 @@ export interface WebgpuRunState extends WebgpuBudgetState {
    *  (`VIEW_RUN_KEYS`); `FrameMetrics.frameVerdict` and `drawnBecause` are the main view's. */
   frameVerdict: FrameVerdict
   drawnBecause: string | null
+  /** The image the hold asked of the drawn view, not settled yet (`drawImage`,
+   *  `../../loop/hold.ts`): its verdict (`VERDICT`, -1 none asked), the reason it is drawn by
+   *  (`BECAUSE`) and its unsettled bits — published once it is submitted (`imageDrawn`), or as not
+   *  drawn (`imageNotDrawn`), never before. One record a run, written in place. */
+  readonly imageAsked: { verdict: number; because: number; unsettled: number }
   /** True when the image being drawn is drawn only for what settles over images — the view stands and nothing is unsettled
    *  (`holdWebgpuFrame`), a term of `drawsEveryImage` alone drawing it: the lighting runs more of its updates in it. */
   stillImage: boolean

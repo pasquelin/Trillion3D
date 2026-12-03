@@ -97,6 +97,7 @@ type PosesFace = JoinedObject &
   Pick<
     GpuSelection,
     | 'keepPoses'
+    | 'posesDrawing'
     | 'posesDrawn'
     | 'followPoses'
     | 'poses'
@@ -118,6 +119,7 @@ export function selectionPoses(run: DagRun, live: () => boolean): PosesFace {
   const { frames, packed } = run.resources
   return joined({
     keepPoses: () => live() && frames.previous.keep(),
+    posesDrawing: () => frames.previous.drawing(),
     posesDrawn: () => frames.previous.drawn(),
     followPoses: (pairs, count, weak) =>
       void (live() && frames.previous.follow(pairs, count, weak)),

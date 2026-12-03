@@ -164,6 +164,7 @@ function runGate(
   | 'heldOn'
   | 'frameVerdict'
   | 'drawnBecause'
+  | 'imageAsked'
   | 'imageWithheld'
   | 'initialLoad'
   | 'streamingBlocks'
@@ -183,6 +184,7 @@ function runGate(
     // No image yet: the first one is drawn, for no reason recorded.
     frameVerdict: 'drawn',
     drawnBecause: null,
+    imageAsked: { verdict: -1, because: -1, unsettled: 0 },
     // No image is shown before the view has loaded (`../../loop/firstImage.ts`).
     imageWithheld: true,
     initialLoad: true,
