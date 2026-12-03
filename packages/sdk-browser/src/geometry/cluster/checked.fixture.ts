@@ -119,5 +119,7 @@ export function platform(t: TestContext) {
     state.online = true
     target.dispatchEvent(new Event('online'))
   }
-  return { state, back }
+  /** An event the platform fires at the page (`securitypolicyviolation`). */
+  const fire = (event: Event) => target.dispatchEvent(event)
+  return { state, back, fire }
 }
