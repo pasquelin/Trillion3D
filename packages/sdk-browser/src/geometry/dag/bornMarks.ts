@@ -16,7 +16,8 @@ export type BornMark = {
   bornFirst: number
   /** The mark held weakly, made once: what the kept poses hold of it. */
   ref?: WeakRef<BornMark>
-  /** The kept poses that hold it now, weakly: those a replacing cut took it into (`adoptMarks`). */
+  /** The kept poses that hold it now, weakly: those a replacing cut took it into (`adoptMarks`). A
+   *  pending mark holds them from its encode (`markEncoded`) until it lands (`markDrawn`), none after. */
   holder?: WeakRef<Marked>
 }
 
@@ -35,13 +36,6 @@ function indexOf(k: Marked, mark: BornMark) {
 /** Whether `k` follows `mark`: its first rank names `k`'s placements. The marks let go leave. */
 export const follows = (k: Marked, mark: BornMark) => indexOf(k, mark) >= 0
 
-/** The kept poses that hold `mark` now — the cut it was taken in, or the one a replacing cut
- *  carried it into (`adoptMarks`) —, none where none does. */
-export function holderOf(mark: BornMark) {
-  const k = mark.holder?.deref()
-  return k && follows(k, mark) ? k : undefined
-}
-
 /** `k` follows `mark` from now on. */
 function follow(k: Marked, mark: BornMark) {
   if (indexOf(k, mark) < 0) k.marks.push((mark.ref ??= new WeakRef(mark)))
@@ -57,8 +51,14 @@ function pruneMarks(marks: WeakRef<BornMark>[]) {
 }
 
 /** A pyramid is being encoded at the poses `k` holds now: `pending`, the caller's own, takes the mark
- *  of the placements made from now on, which `markDrawn` applies once its frame is submitted. */
-export function markEncoded(k: Marked, pending: BornMark) {
+ *  of the placements made from now on, which `markDrawn` applies once its frame is submitted. At no
+ *  poses — a frame encoded without them —, `pending` holds none: an encode before it, dropped
+ *  unsubmitted, lands nothing. */
+export function markEncoded(k: Marked | undefined, pending: BornMark) {
+  const before = pending.holder?.deref()
+  if (before && before !== k) unfollow(before, pending)
+  pending.holder = undefined
+  if (!k) return
   pending.bornFirst = k.count
   follow(k, pending)
 }
@@ -66,9 +66,13 @@ export function markEncoded(k: Marked, pending: BornMark) {
 /** `mark`'s pyramid, encoded as `pending` was taken (`markEncoded`), was submitted: `mark` holds the
  *  placements made since that encode, in the kept poses that hold `pending` now — the cut it was
  *  taken in, or the one that replaced it meanwhile —, which follow `mark` from then on. Where none
- *  holds `pending` — a cut made anew since —, `mark` bounds nothing. */
+ *  holds `pending` — a cut made anew since —, `mark` bounds nothing. `pending` lands once: a submit
+ *  with no encode taken since — none, or one at no poses — leaves `mark` as it stands. */
 export function markDrawn(mark: BornMark, pending: BornMark) {
-  const k = pending.holder?.deref(),
+  const taken = pending.holder
+  if (!taken) return
+  pending.holder = undefined
+  const k = taken.deref(),
     before = mark.holder?.deref()
   if (before && before !== k) unfollow(before, mark)
   mark.holder = undefined
