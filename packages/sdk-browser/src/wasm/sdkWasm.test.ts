@@ -1,7 +1,7 @@
 // The SDK WebAssembly module's loader. `requireSdkWasm` remembers its decision for the whole
 // process; each hostile scenario therefore imports a fresh instance of the module (different
 // specifier, same file) so it does not inherit the others' cache.
-import test from 'node:test'
+import test, { beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -18,6 +18,9 @@ const network = () => {
   throw new TypeError('network down')
 }
 const MODULE = readFileSync(join(import.meta.dirname, 'kernels.wasm'))
+
+// Each test's page has heard no refusal of its policy: none leaks from the one before.
+beforeEach(forgetPolicy)
 
 type WasmModule = typeof import('./sdkWasm.ts')
 let counter = 0
@@ -221,17 +224,19 @@ test('a compile refused in words that name the policy, no violation heard, is re
   const { requireSdkWasm } = await fresh()
   t.mock.method(WebAssembly, 'instantiate', () => {
     throw new WebAssembly.CompileError(
-      'WebAssembly.instantiate(): Refused to compile or instantiate WebAssembly module because \'unsafe-eval\' is not an allowed source of script in the following Content Security Policy directive: "script-src https://unpkg.com"',
+      "WebAssembly.instantiate(): Refused to compile or instantiate WebAssembly module because 'unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"default-src 'self' https://unpkg.com\"",
     )
   })
-  await assert.rejects(
-    requireSdkWasm(MODULE),
-    (error: EngineError) => error.code === 'RESOURCE_BLOCKED_BY_POLICY',
-  )
+  // The words name the directive the policy wrote: the advice is to add the source there.
+  await assert.rejects(requireSdkWasm(MODULE), (error: EngineError) => {
+    assert.equal(error.code, 'RESOURCE_BLOCKED_BY_POLICY')
+    assert.deepEqual([error.details.blocked, error.details.directive], ['wasm-eval', 'default-src'])
+    assert.match(error.message, /add 'wasm-unsafe-eval' to default-src/)
+    return true
+  })
 })
 
 test('an eval of the page’s own the policy refused says nothing of a later compile’s failure', async (t) => {
-  forgetPolicy()
   const { fire } = platform(t)
   const { requireSdkWasm } = await fresh()
   fire(violation('eval', 'enforce', 'script-src')) // the page's own script, before any compile
@@ -242,7 +247,6 @@ test('an eval of the page’s own the policy refused says nothing of a later com
 })
 
 test('an eval refused just after a compile failed is that compile’s refusal: an engine that names no wasm-eval', async (t) => {
-  forgetPolicy()
   const { fire } = platform(t)
   const { requireSdkWasm } = await fresh()
   t.mock.method(WebAssembly, 'instantiate', () => {

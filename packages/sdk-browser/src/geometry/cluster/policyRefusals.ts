@@ -137,12 +137,15 @@ export function refusedByPolicy(url: string, origin: string): PolicyRefusal | un
  *  its own, after the compile threw. Paid only by a compile that failed. */
 const COMPILE_SETTLE_MS = 100
 
-/** Whether `error`, a compile's failure, says the page's policy refused it — what an engine that
- *  fires no violation leaves to read. */
-const saysPolicy = (error: unknown) =>
-  /content.security.policy|unsafe-eval|\bCSP\b/i.test(
-    String((error as Error | undefined)?.message ?? error),
-  )
+/** What `error`, a compile's failure, says of the page's policy, where it names it — what an engine
+ *  that fires no violation leaves to read: the refusal of WebAssembly under the directive its
+ *  words quote (`directive: "default-src …"`), else `script-src`; none where they name no policy. */
+function saidRefusal(error: unknown): PolicyRefusal | undefined {
+  const words = String((error as Error | undefined)?.message ?? error)
+  if (!/content.security.policy|unsafe-eval|\bCSP\b/i.test(words)) return undefined
+  const quoted = /directive:?\s*"((?:script|default)-src)\b/i.exec(words)?.[1]?.toLowerCase()
+  return { blocked: 'wasm-eval', directive: quoted ?? 'script-src' }
+}
 
 /**
  * Whether the page's security policy refused to compile code — the WebAssembly a `script-src`
@@ -157,10 +160,7 @@ export function compileRefusal(error: unknown): Promise<PolicyRefusal | undefine
     const done = (heard?: PolicyRefusal) => {
       clearTimeout(timer)
       codeWaiters.delete(done)
-      resolve(
-        heard ??
-          (saysPolicy(error) ? { blocked: 'wasm-eval', directive: 'script-src' } : undefined),
-      )
+      resolve(heard ?? saidRefusal(error))
     }
     const timer = setTimeout(() => done(), COMPILE_SETTLE_MS)
     codeWaiters.add(done)
