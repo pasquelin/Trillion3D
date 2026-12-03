@@ -52,23 +52,25 @@ export function renderWebgpuPages(rt: WebgpuPagesRuntime, camera: ViewCamera, as
   }
 }
 
+/** An image asked while a capture draws aside is not drawn, never refused: every view keeps the
+ *  image it shows, and the first frame after the capture draws the one owed (`captureDrawing`) —
+ *  its frame published all the same, telling what went on the canvas since the frame before
+ *  (`tellOwedShown`). A closed or lost session's is refused as ever (`enterImage`). Whether the
+ *  capture held it. */
+function heldByCapture(rt: WebgpuPagesRuntime) {
+  const { run, capture } = rt
+  if (!capture.capturing || capture.surfaceRenderAllowed || run.lost || rt.context.signal?.aborted)
+    return false
+  if (rt.views.active === rt.views.main) tellOwedShown(run)
+  captureDrawing(capture)
+  return true
+}
+
 /** Renders one image: refreshes the scene inputs a row depends on, then hands the frame to the GPU
  *  cut, the engine's one cut (#1483), whichever view is drawn. */
 function renderImage(rt: WebgpuPagesRuntime, camera: ViewCamera, aspect: number | undefined) {
-  const { run, capture } = rt
-  // An image asked while a capture draws aside is not drawn, never refused: every view keeps the
-  // image it shows, and the first frame after the capture draws the one owed (`captureDrawing`). A
-  // closed or lost session's is refused as ever (`enterImage`).
-  if (
-    capture.capturing &&
-    !capture.surfaceRenderAllowed &&
-    !run.lost &&
-    !rt.context.signal?.aborted
-  ) {
-    // Its frame is published all the same: it tells what went on the canvas since the frame before.
-    if (rt.views.active === rt.views.main) tellOwedShown(run)
-    return void captureDrawing(capture)
-  }
+  const { run } = rt
+  if (heldByCapture(rt)) return
   // A frame that holds its submit for its last image's slot is sent before any other image
   // begins: nothing reaches the device ahead of its work, the image it waited for drawn aside for
   // its own slot (`../loop/slot.ts` `releaseHeld`).
