@@ -2,7 +2,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { lowestBit, setBit } from '../../../../math/src/scalar/bits.ts'
 import { targetsRetryInMs } from '../../frame/loop/deviceAnswer.ts'
 import { heldCompileLabel } from '../../lighting/deferred/compileLedger.ts'
-import { fileRow } from '../rowRing.ts'
+import { fileRow, rowAt } from '../rowRing.ts'
 import {
   DEVICE_ANSWER,
   DRAWN_BECAUSE,
@@ -105,7 +105,36 @@ export function recordDrawn(
 ) {
   rt.run.frameVerdict = FRAME_VERDICTS[verdict]
   rt.run.drawnBecause = DRAWN_BECAUSE[because]
-  noteImage(rt, verdict, because, unsettled, -1)
+  return filedAt(rt, noteImage(rt, verdict, because, unsettled, -1))
+}
+
+/** The index the record filed the image noted at `at` under (`RowRing.filed`), -1 closed. */
+const filedAt = (rt: WebgpuPagesRuntime, at: number) =>
+  at < 0 ? -1 : rt.run.gate.why!.ring.filed - 1
+
+/** The image the open record filed `filed`-th, `from` its verdict, says `to` from now — an image
+ *  drawn for its slot (`drawnOwed`) shown at its present, or dropped before it (`notDrawn`, why
+ *  `notDrawn`) —: its row rewritten while the ring still holds it, its count moved under its
+ *  view's role. Nothing once the row is written over, or the record closed. */
+export function amendImage(
+  run: Pick<WebgpuPagesRuntime['run'], 'gate'>,
+  filed: number,
+  from: number,
+  to: number,
+  notDrawn: number,
+) {
+  const why = run.gate.why
+  if (!why?.ring.rows || !why.ring.starts.length || filed < 0) return
+  const { ring } = why,
+    rows = ring.rows!
+  if (ring.filed - filed > ring.capacity) return
+  const at = rowAt(ring, filed)
+  if (rows[at + WHY_WORD.verdict] !== from) return
+  rows[at + WHY_WORD.verdict] = to
+  rows[at + WHY_WORD.notDrawn] = notDrawn
+  const counted = rows[at + WHY_WORD.role] * ROLE_COUNTS + VERDICT_COUNTS.at
+  why.counts[counted + from]--
+  why.counts[counted + to]++
 }
 
 /** An image of the drawn view the hold asked and that was not drawn (`VERDICT.notDrawn`): published

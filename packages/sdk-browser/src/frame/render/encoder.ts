@@ -26,6 +26,7 @@ import { distanceFieldsSubmitted } from '../../lighting/distanceField/frame.ts'
 import { hzbOcclusionSubmitted } from '../../visibility/hzbOcclusion/hzbOcclusion.ts'
 import { imageRan, imageTaken, stepShown } from '../loop/imageDelay.ts'
 import { texturesStream } from '../../modules/virtualTextures/session/engine.ts'
+import { dropForSlot } from '../loop/slotShown.ts'
 
 /** A command buffer of the image, timed with its other parts when the image is sampled
  *  (`../../diagnostic/time/gpu/encoder.ts`), never a capture's; `timed` false makes a plain one (a cut no image follows). It is open until its maker submits (`submitPart`, `submitColorCopy`) or drops it (`abandonPart`):
@@ -285,7 +286,11 @@ export function waitsForSlot({ run, views, capture, context }: WebgpuPagesCore) 
     paced = shown && Number.isFinite(from) && after > 0 && period !== null
   stepShown(run.delay, shown, paced)
   if (!shown) return false
+  // One still due at its slot is dropped, never put on after this one (`owedDropped`).
+  if (!paced) dropForSlot(run, 'due')
   run.presentDue = paced ? from + (after - 0.5) * period : NaN
+  // Not on the canvas with its frame: said so (`imageDrawn`, `drawnOwed`).
+  run.imageAsked.forSlot = paced
   return paced
 }
 

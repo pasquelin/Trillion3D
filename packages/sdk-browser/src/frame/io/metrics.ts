@@ -64,6 +64,7 @@ import { disposeHzbOcclusion } from '../../visibility/hzbOcclusion/hzbOcclusion.
 import { restFrameRecords } from '../frameRecord.ts'
 import { dropCaptureRing } from '../../gpu/core/heldReadback.ts'
 import type { ImageDelay } from '../loop/imageDelay.ts'
+import { owedShownOf } from '../loop/slotShown.ts'
 import type { ScaleControl } from '../scale/scaleControl.ts'
 import { marksHeldIn } from '../../../../sdk-core/src/modules/marks/ring/engine.ts'
 
@@ -155,6 +156,7 @@ function writeImageMetrics(rt: WebgpuPagesRuntime, out: PublishedMetrics) {
   out.image = timing.mainImage
   out.imageAtMs = timing.mainAtMs
   writeDelayMetrics(run.delay, out)
+  out.owedShown = owedShownOf(run)
   out.drawnBecause = run.drawnBecause
   writeCadenceMetrics(rt.views.main.scale, out)
   out.renderWidth = gpu.targetSize[0]

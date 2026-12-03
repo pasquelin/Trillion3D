@@ -16,6 +16,7 @@ export const VERDICT_COLOURS: Readonly<Record<FrameVerdict, string>> = {
   noiseFinal: '#2dd4bf',
   withheld: '#ef4444',
   notDrawn: '#e11d48',
+  drawnOwed: '#0ea5e9',
 }
 
 /** The strip's marks: on top an image the still pose's measurement forced, at the foot one that

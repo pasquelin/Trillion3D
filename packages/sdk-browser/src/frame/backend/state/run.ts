@@ -1,5 +1,6 @@
 import type { CullView } from '../../render/cutFreeze.ts'
 import type { OwedImage } from '../../loop/slot.ts'
+import type { SlotImages } from '../../loop/slotShown.ts'
 import type { ImageDelay } from '../../loop/imageDelay.ts'
 import type { ViewCamera } from '../../../camera/world.ts'
 import type { MeshEdges } from '../../../../../sdk-core/src/diagnostic/meshEdges.ts'
@@ -159,8 +160,10 @@ export interface WebgpuRunState extends WebgpuBudgetState {
   /** The image the hold asked of the drawn view, not settled yet (`drawImage`,
    *  `../../loop/hold.ts`): its verdict (`VERDICT`, -1 none asked), the reason it is drawn by
    *  (`BECAUSE`) and its unsettled bits — published once it is submitted (`imageDrawn`), or as not
-   *  drawn (`imageNotDrawn`), never before. One record a run, written in place. */
-  readonly imageAsked: { verdict: number; because: number; unsettled: number }
+   *  drawn (`imageNotDrawn`), never before; and whether it waits for its slot on the canvas
+   *  (`forSlot`, `../../render/encoder.ts` `waitsForSlot`), said `drawnOwed` then. One record a run,
+   *  written in place. */
+  readonly imageAsked: { verdict: number; because: number; unsettled: number; forSlot: boolean }
   /** True when the image being drawn is drawn only for what settles over images — the view stands and nothing is unsettled
    *  (`holdWebgpuFrame`), a term of `drawsEveryImage` alone drawing it: the lighting runs more of its updates in it. */
   stillImage: boolean
@@ -206,6 +209,9 @@ export interface WebgpuRunState extends WebgpuBudgetState {
    *  held for it (`../../loop/slot.ts`): made at the first image owed so, where the pace puts its
    *  images a refresh later; none on a page that never does, one compare a frame. */
   owed?: OwedImage
+  /** The main images drawn for their slot, due, owed and put on since the loop's last tick that
+   *  drew (`../../loop/slotShown.ts`): made at the first one. */
+  slotImages?: SlotImages
   /** The steps of the main images and the time each took from its step to the canvas and to the
    *  device's answer (`../../loop/imageDelay.ts`). */
   delay: ImageDelay
