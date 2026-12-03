@@ -3,9 +3,12 @@
 // engine multiplies the white of an unlit material by it and, with no display curve, shows it either
 // encoded for the display (`srgb`: the levels 0, 124, 170, 203, 231, 255) or as it is (`linear`: 0,
 // 51 … 255) — whichever transfer its output takes, the two tables keep their levels apart, so the
-// image's own first frame says which one it is (`play.ts`). A pixel names an object only where every
-// channel lies within a level's reach — under half the gap to the next one —: an edge blended by the
-// antialiasing, the vignette's corner or a glow names none rather than another object. Pure.
+// image's own first frame says which one it is (`play.ts`). A pixel names an object where every
+// channel lies within a level's reach — under half the gap to the next one. A colour between two
+// levels names none, but a blend can land on a third level — half of digit 0 and half of digit 2 is
+// digit 1 —, so a pixel blended from two neighbours may name a third object: the view the law reads
+// blends none (no antialiasing, no glow, at the display's resolution: `stage.ts`), and the judge
+// counts an object's pixels only in its own footprint (`judge.ts`). Pure.
 import type { Vec3 } from './scene.ts'
 import { minOf } from '../../../../packages/math/src/sequence/lists.ts'
 

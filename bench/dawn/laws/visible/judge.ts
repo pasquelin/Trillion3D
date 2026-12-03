@@ -2,27 +2,66 @@
 // brute-force reference of the same pose (`reference.ts`). Pure.
 //
 // THE RULE. An object is required in the engine's image where the reference shows it on at least
-// `LEAST_PIXELS` pixels AND at least `thicknessNeeded(pixelError)` pixels thick — the side of the
-// largest square of pixel centres it covers whole (`thicknessOf`). Why that thickness: the cut's own
-// bound lets a coarser level stray `pixelError` pixels from the finer one (`DEFAULT_PIXEL_ERROR`,
-// `sdk-core/src/lod/policy.ts`), on each side of an object, so an object `w` pixels across may be
-// drawn `w − 2·pixelError` across; a span at least one pixel across holds a pixel centre wherever it
-// lies, so `w ≥ 2·pixelError + 1` is owed a pixel. Covering `k` consecutive centres only proves
-// `w > k − 1`, hence `k ≥ 2·pixelError + 2`: 4 pixels at the default error of 1. A thinner object may
-// be lost within the error the view was asked to accept: noted THIN, never a failure — a person
-// reads the thin list for what the rule cannot call, a sliver lost only on the frame it comes from
-// behind another. Both images are drawn at the same resolution with no jitter (`no-temporal-aa`) and
-// the same pixel-centre, top-left coverage (`reference.ts`): the rasters agree to the pixel, so the
-// rule owes them nothing more.
-// An object required and drawn on no pixel is MISSING: the law fails.
+// `LEAST_PIXELS` pixels AND at least `thicknessNeeded` pixel centres thick — the side of the
+// largest square of centres it covers whole (`thicknessOf`):
+// - inside a merged cell (`cells.ts`), `2·pixelError + 2`: its merged mesh's coarser levels may
+//   stray `pixelError` pixels from the finer one (`DEFAULT_PIXEL_ERROR`, `sdk-core/src/lod/policy.ts`)
+//   on each side, so an object `w` pixels across may be drawn `w − 2·pixelError` across; a span a
+//   pixel across holds a centre wherever it lies, so `w ≥ 2·pixelError + 1` is owed a pixel, and
+//   covering `k` consecutive centres only proves `w > k − 1`: `k ≥ 2·pixelError + 2`, 4 at an error of
+//   1;
+// - outside any merged cell, 2: a plain box has no coarser level, its one cluster is drawn whole,
+//   and two centres across prove a span over a pixel, which holds a centre wherever it lies.
+// A thinner object may be lost within the error the view was asked to accept: noted THIN, never a
+// failure — a person reads the thin list for what the rule cannot call.
+// An object counts as drawn only by its pixels in its own footprint — where the reference shows it,
+// or within `pixelError` pixels of it for an object of a merged cell, which a coarser level may
+// move that far —: a pixel of its colour anywhere else, such as a blend of two neighbours' colours
+// that lands on its level (`palette.ts`), never makes a lost object present. Both images are drawn
+// at the same resolution (`world.renderScale` 1, asserted), with no jitter and no spatial
+// antialiasing (`no-temporal-aa`; no multisampled pass draws the main view), and the same
+// pixel-centre, top-left coverage (`reference.ts`): the rasters agree to the pixel.
+// An object required and drawn on no pixel of its footprint is MISSING: the law fails.
 import { TRANSFERS, idOf, type Transfer } from './palette.ts'
 
 /** The pixels an object must cover in the reference for its absence to count. */
 export const LEAST_PIXELS = 16
 
 /** The thickness an object must have in the reference, in covered pixel centres, for its absence
- *  to be a loss at the screen error `pixelError` (THE RULE). */
-export const thicknessNeeded = (pixelError: number) => Math.ceil(2 * pixelError) + 2
+ *  to be a loss at the screen error `pixelError`, inside a merged cell (`merged`) or not (THE RULE). */
+export const thicknessNeeded = (pixelError: number, merged: boolean) =>
+  merged ? Math.ceil(2 * pixelError) + 2 : 2
+
+/** How far from its reference footprint an object's engine pixels count, in pixels (THE RULE). */
+export const footprintReach = (pixelError: number, merged: boolean) =>
+  merged ? Math.ceil(pixelError) : 0
+
+/** Each identifier's pixels in `drawn` that lie in its own footprint in `reference`, `width` a row:
+ *  where `reference` names it within `reach(id)` pixels, along both axes. */
+export function pixelsNear(
+  reference: Uint16Array,
+  drawn: Uint16Array,
+  width: number,
+  reach: (id: number) => number,
+) {
+  const height = reference.length / width
+  const counts = new Map<number, number>()
+  for (let k = 0; k < drawn.length; k++) {
+    const id = drawn[k]
+    if (!id) continue
+    const r = reach(id),
+      x = k % width,
+      y = (k - x) / width
+    let near = false
+    for (let dy = -r; dy <= r && !near; dy++)
+      for (let dx = -r; dx <= r && !near; dx++) {
+        const [u, v] = [x + dx, y + dy]
+        near = u >= 0 && v >= 0 && u < width && v < height && reference[v * width + u] === id
+      }
+    if (near) counts.set(id, (counts.get(id) ?? 0) + 1)
+  }
+  return counts
+}
 
 /** Each identifier's pixels in an image of identifiers. */
 export function pixelsOf(ids: ArrayLike<number>) {
@@ -58,24 +97,25 @@ export function engineIds(rgba: Uint8Array, width: number, height: number, trans
  *  there. */
 export type Absent = { id: number; pixels: number; thickness: number }
 
-/** The engine's `drawn` image held to `reference`, `width` a row, at the screen error `pixelError`
- *  (THE RULE above): the objects missing, those absent but thin, and the share of the reference's
- *  covered pixels whose engine pixel names the same object — how well the images agree, the read of
- *  the ID view checked by it. */
+/** The engine's `drawn` image held to `reference`, `width` a row, at the screen error `pixelError`,
+ *  the objects of `merged` lying in a merged cell (THE RULE above): the objects missing, those absent
+ *  but thin, and the share of the reference's covered pixels whose engine pixel names the same
+ *  object — how well the images agree, the read of the ID view checked by it. */
 export function judgeImages(
   reference: Uint16Array,
   drawn: Uint16Array,
   width: number,
   pixelError: number,
+  merged: ReadonlySet<number>,
 ) {
   const want = pixelsOf(reference),
-    got = pixelsOf(drawn)
-  const needed = thicknessNeeded(pixelError)
+    got = pixelsNear(reference, drawn, width, (id) => footprintReach(pixelError, merged.has(id)))
   const missing: Absent[] = [],
     thin: Absent[] = []
   for (const [id, pixels] of want) {
     if (pixels < LEAST_PIXELS || got.get(id)) continue
     const thickness = thicknessOf(reference, width, id)
+    const needed = thicknessNeeded(pixelError, merged.has(id))
     ;(thickness >= needed ? missing : thin).push({ id, pixels, thickness })
   }
   let covered = 0,
@@ -89,18 +129,20 @@ export function judgeImages(
 }
 
 /** The engine's image read as identifiers and judged against `reference` at the view's screen error
- *  `pixelError`, through `held` — or, on
- *  the first frame, through the transfer under which it names the most of the reference's pixels
- *  alike (`palette.ts`). */
+ *  `pixelError`, the objects of `merged` in merged cells, through `held` — or, on the first frame
+ *  judged, through the transfer under which it names the most of the reference's pixels alike
+ *  (`palette.ts`). */
 export function readFrame(
   image: { rgba: Uint8Array; width: number; height: number },
   reference: Uint16Array,
   held: Transfer | undefined,
   pixelError: number,
+  merged: ReadonlySet<number>,
 ) {
   const tried = (held ? [held] : TRANSFERS).map((transfer) => {
     const drawn = engineIds(image.rgba, image.width, image.height, transfer)
-    return { transfer, drawn, verdict: judgeImages(reference, drawn, image.width, pixelError) }
+    const verdict = judgeImages(reference, drawn, image.width, pixelError, merged)
+    return { transfer, drawn, verdict }
   })
   return tried.reduce((best, next) =>
     next.verdict.agreement > best.verdict.agreement ? next : best,
