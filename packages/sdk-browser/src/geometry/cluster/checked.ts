@@ -2,7 +2,9 @@
  * The engine's one HTTP loader (`checked`) and its one read policy: what may pass is asked again,
  * the request and its body alike, after a full-jitter wait (`readBackoff.ts`), every request
  * behind its origin's connectivity gate (`connectivity.ts`); what would fail again is refused at
- * once; one refusal code, `RESOURCE_HTTP_ERROR`, naming the address, abort through the caller's signal. A
+ * once; two refusal codes, naming the address — `RESOURCE_HTTP_ERROR` for the server and the
+ * network, `RESOURCE_BLOCKED_BY_POLICY` for the page's own security policy (`policyRefusals.ts`)
+ * —, abort through the caller's signal. A
  * folder held in memory (`../streaming/heldFolders.ts`) is read through it, as a server's, with no
  * request. It imports nothing that touches the page, so a worker loads it alone.
  */
@@ -17,6 +19,13 @@ import { signalWith } from '../../../../sdk-core/src/runtime/followSignal.ts'
 import { QUICK_TRIES, quickWait } from './readBackoff.ts'
 import { resumable, type Answered, type Resumer } from './resumedBody.ts'
 import { mixedContent, originOf, resolved, unserved, unsendable } from './readArguments.ts'
+import {
+  listenPolicy,
+  policyBlocked,
+  refusedByPolicy,
+  editedDirective,
+  type PolicyRefusal,
+} from './policyRefusals.ts'
 
 /** The statuses of a refusal that may pass, besides every 5xx: a timeout (408), too early (425),
  *  a rate limit (429). */
@@ -37,9 +46,11 @@ export const pause = (ms: number, signal?: AbortSignal) => {
   const elapsed = new Promise<void>((resolve) => (timer = setTimeout(resolve, ms)))
   return waited(elapsed, signal, () => clearTimeout(timer))
 }
-/** Whether `error` is `checked`'s refusal. */
+/** Whether `error` is `checked`'s refusal: a server's or the network's, or the page's own policy's
+ *  (`RESOURCE_BLOCKED_BY_POLICY`, an address cut off). */
 const isRefusal = (error: unknown): error is EngineError =>
-  error instanceof EngineError && error.code === 'RESOURCE_HTTP_ERROR'
+  error instanceof EngineError &&
+  (error.code === 'RESOURCE_HTTP_ERROR' || error.code === 'RESOURCE_BLOCKED_BY_POLICY')
 /** The HTTP status `error` was refused with (`checked`), `null` for none: the network, or an
  *  error of another kind — one whose details carry the status of an answer taken (a JSON that
  *  does not parse) is no refusal. */
@@ -48,7 +59,8 @@ export const refusedStatus = (error: unknown) => {
   return typeof status === 'number' ? status : null
 }
 /** Whether `error` is `checked`'s refusal of an address cut off — CORS, a blocker, mixed content,
- *  an address no network serves (`details.cutOff`) —: refused for the session. */
+ *  an address no network serves, the page's security policy (`details.cutOff`) —: refused for the
+ *  session. */
 export const cutOffError = (error: unknown) => isRefusal(error) && error.details.cutOff === true
 /** Whether the read that failed with `error` is worth asking again: not where it would fail
  *  again — an address cut off, a 4xx (`transient`) —; an error of another kind is. */
@@ -107,11 +119,22 @@ function refusal(read: Read, response?: Response, cause?: unknown, cutOff = fals
   )
 }
 
+/** `read`'s refusal by the page's security policy (`policyRefusals.ts`): an address cut off, for
+ *  this page's life, whatever the network does. */
+const blockedByPolicy = ({ named }: Read, refusal: PolicyRefusal) =>
+  policyBlocked(
+    named,
+    refusal,
+    `${named}: refused by the page's Content-Security-Policy (${refusal.directive} blocks ${refusal.blocked}): allow that origin in ${editedDirective(refusal)}, or serve the engine from an origin it allows`,
+  )
+
 /** One request of `read`, with `headers`, behind its origin's gate but for a folder held in memory,
  *  its answer told to the gate; an aborted signal rejects with its reason. A failure is the
  *  activity watch's silence where its signal aborted, the network's where it is a network error (a
  *  `TypeError`) or an abort of no one's that we know (a page's `window.stop()`); any other is
- *  refused as it came. */
+ *  refused as it came. An address the page's policy refused is refused by name as its request fails,
+ *  or past its gate before the next request: the browser fires the violation in a task of its own,
+ *  which may come after the rejection, and a read's quick wait lets it land. */
 async function requested(read: Read, headers = read.request.headers): Promise<Asked> {
   const { url, origin, signal, request } = read
   signal?.throwIfAborted()
@@ -120,6 +143,9 @@ async function requested(read: Read, headers = read.request.headers): Promise<As
   const gate = link.ready(origin, signal)
   if (gate) await gate
   signal?.throwIfAborted()
+  // After its gate: a read waiting there is let go as its origin is refused (`connectivity.ts`).
+  const known = refusedByPolicy(url, origin)
+  if (known) throw blockedByPolicy(read, known)
   const watch = watchActivity(signal)
   try {
     const response = await fetch(url, { ...request, headers, signal: watch.signal })
@@ -132,6 +158,8 @@ async function requested(read: Read, headers = read.request.headers): Promise<As
     const silence = watch.signal.aborted
     const aborted = cause instanceof DOMException && cause.name === 'AbortError'
     if (!silence && !aborted && !(cause instanceof TypeError)) throw refusal(read, undefined, cause)
+    const policy = silence ? undefined : refusedByPolicy(url, origin)
+    if (policy) throw blockedByPolicy(read, policy)
     return { cause, network: !silence }
   }
 }
@@ -259,7 +287,8 @@ const resumerOf = (read: Read): Resumer => ({
  * network twice more it is cut off — CORS, a block, a refusal —, refused by name (`spent`). An
  * http address on an https page is refused at once (mixed content), as are a failure that is no
  * network error and one of an address no network serves. A refusal another request would meet
- * again — a 404, a 403 — is not asked twice. What fails is refused by an `EngineError` naming the
+ * again — a 404, a 403 — is not asked twice; nor is an address the page's own security policy
+ * blocks (`policyRefusals.ts`), refused at once by `RESOURCE_BLOCKED_BY_POLICY`. What fails is refused by an `EngineError` naming the
  * address; a caller that keeps a read alive longer — the page streamer
  * (`../streaming/failures.ts`) — takes it from there. An aborted `signal` rejects with its reason
  * and asks nothing more; `request` goes with every request: its `headers` (a texture tile's
@@ -271,6 +300,7 @@ export async function checked(
   signal?: AbortSignal,
   request: Pick<RequestInit, 'headers' | 'priority'> = {},
 ) {
+  listenPolicy()
   // Resolved once against the page: every request, probe and gate of the read names it so.
   const named = url
   if (!heldFolders.holds(url)) url = resolved(url)
