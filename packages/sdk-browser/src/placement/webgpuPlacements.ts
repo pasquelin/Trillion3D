@@ -4,7 +4,8 @@ import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { followPlacementRows, MOVE_NONE, rootRankOfRow, rowRoots } from './update.ts'
 import { resized } from '../../../math/src/sequence/resized.ts'
 import { takeCellsMoved } from '../geometry/partition/rowCells.ts'
-import { rootParentOf, type PlacementOf, type PlacementRows } from './rows/rows.ts'
+import { rootParentOf, standInOf, type PlacementOf, type PlacementRows } from './rows/rows.ts'
+import { STAND_IN_FREE, STAND_IN_WAITING } from '../geometry/dag/frameTable.ts'
 import { linkWorldCell, waitWorldRow } from '../frame/prepare/worldRoot.ts'
 import { rootMark } from '../geometry/dag/placement/rootReach.ts'
 import type { DrawDistance, RootParent } from '../geometry/selection/types.ts'
@@ -39,7 +40,18 @@ export function writeRootWords(
   cut.parkWorld(rank, !!root.parked)
   cut.markWorld(rank, rootMark(root))
   cut.drawDistanceWorld(rank, root.drawDistance)
-  if (!cut.rootParentWorld(rank, rootParentOf(root))) askNodeRoom(rt)
+  const parent = rootParentOf(root)
+  if (!cut.rootParentWorld(rank, parent, parent && standInWord(rt, root))) askNodeRoom(rt)
+}
+
+/** The stand-in `root`'s row names as the cut reads it (`STAND_IN_WORD`): its rank plus one, waiting
+ *  while no rank reads its seat's row, free for a group compiled into the scene. */
+function standInWord(rt: WebgpuPagesRuntime, root: RootWords) {
+  const seat = standInOf(root)
+  if (!seat) return STAND_IN_FREE
+  const rows = seat.batch.rows
+  const rank = rows && seat.row >= 0 ? rootRankOfRow(rt.layout.selectionRoots, rows, seat.row) : -1
+  return rank < 0 ? STAND_IN_WAITING : rank + 1
 }
 
 /** Hands a root that was parked or taken, or began or stopped casting, or is drawn at other

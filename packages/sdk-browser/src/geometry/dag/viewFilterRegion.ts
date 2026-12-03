@@ -2,6 +2,8 @@ import type { DagResources } from './resources.ts'
 import type { SelectionUniforms } from '../../gpu/core/selection.ts'
 import { cutTablesAt } from './queueGrowth.ts'
 import { writeDagUniforms } from './uniforms.ts'
+import { viewWord } from './viewLayout.ts'
+import { sendStandIns } from './standIns.ts'
 
 /**
  * @internal THE FILTER'S BITS IN `work` (`shader/viewFilterWgsl.ts`): the region behind the group counts
@@ -40,8 +42,15 @@ function writeRegion(
 /** View `uniforms`' block put on the GPU for its cut: the uniforms written over the tables as they
  *  stand, then its filter's bits (`writeViewFilter`). The main view's cut and a view aside's alike. */
 export function writeCutView(resources: DagResources, uniforms: SelectionUniforms) {
-  const { device, uniformData, packed, listCap } = resources
+  const { device, uniformData, packed, listCap, work, workLayout } = resources
   writeDagUniforms(uniformData, packed, uniforms, listCap, cutTablesAt(resources))
+  // The cut's serial, its `noteCut`'s, and the stand-ins it names, their list sent as it changed
+  // (`standIns.ts`).
+  const ints = new Uint32Array(uniformData.buffer, uniformData.byteOffset, uniformData.length)
+  ints[viewWord('serial')] = resources.owner.serial + 1
+  ints[viewWord('standInCount')] = sendStandIns(packed, work, (words) =>
+    device.queue.writeBuffer(work, (workLayout.standIns + 1) * 4, words),
+  )
   device.queue.writeBuffer(resources.uniforms, 0, uniformData)
   writeViewFilter(resources, uniforms.filter)
 }

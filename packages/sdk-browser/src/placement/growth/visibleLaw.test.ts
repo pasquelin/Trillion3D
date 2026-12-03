@@ -12,6 +12,9 @@ import { mulberry32 } from '../../../../math/src/sequence/random.ts'
 import { askNodeRoom } from './growthOf.ts'
 import { startGrownCut } from './grownCutStart.ts'
 import { visibleWorld } from './visibleWorld.fixture.ts'
+import { updateWebgpuPlacements } from '../webgpuPlacements.ts'
+import { rootRankOfRow } from '../update.ts'
+import { seatDrawDistance, seatRootParent } from '../rows/rows.ts'
 
 /** The seeds played, the events each plays, the members and their cells' side. */
 const SEEDS = 48
@@ -112,4 +115,119 @@ test('in any order the events land, no member is drawn by nothing inside the fru
   // The fuzz reaches what it proves: placements given way to a merged mesh, cuts swapped.
   assert.ok(totals.standIns > 0 && totals.swaps > 0, JSON.stringify(totals))
   assert.deepEqual(failed, [], `${failed.length} seeds of ${SEEDS}:\n${failed.join('\n')}`)
+})
+
+type World = Awaited<ReturnType<typeof visibleWorld>>
+
+/** A world whose first cell is merged, given way to and drawn, then `spoil`ed: its stand-in no
+ *  longer drawn by the cut, every member of it must be drawn by itself (#1618). */
+async function standInSpoiled(seed: number, spoil: (world: World) => void) {
+  const world = await visibleWorld(MEMBERS, SIDE, mulberry32(seed))
+  try {
+    const [cell] = world.cells
+    cell.error = 1e-4
+    await world.merge(cell)
+    world.frame()
+    world.goLive(cell.owner!, true)
+    world.frame()
+    assert.ok(world.stats.standIns > 0, 'its placements give way to it first')
+    spoil(world)
+    world.frame()
+    assert.deepEqual(world.missing, [], said(seed, world))
+  } finally {
+    world.dispose()
+  }
+}
+
+/** The merged mesh of `world`'s first cell: its row written as `write` says, then followed. */
+const standInRow = (world: World, write: (rows: World['cells'][0]['owner'] & object) => void) => {
+  const owner = world.cells[0].owner!
+  write(owner)
+  updateWebgpuPlacements(world.rt, owner.rows, owner.row, owner.row)
+}
+
+test('a stand-in parked while its cell is live leaves every placement of it drawn', () =>
+  standInSpoiled(4, (world) => standInRow(world, ({ rows, row }) => (rows.live[row] = 0))))
+
+test('a stand-in at a world of no scale leaves every placement of it drawn', () =>
+  standInSpoiled(5, (world) =>
+    standInRow(world, ({ rows, row }) => rows.matrices.fill(0, row * 16, row * 16 + 16)),
+  ))
+
+test('a stand-in beyond its draw distance leaves every placement of it drawn', () =>
+  standInSpoiled(6, (world) =>
+    standInRow(world, ({ rows, row }) =>
+      seatDrawDistance(rows, row, { min: 0, max: 0.5, perInstance: false }),
+    ),
+  ))
+
+test('a stand-in no rank of the running cut reads leaves every placement of it drawn', async () => {
+  const world = await visibleWorld(MEMBERS, SIDE, mulberry32(7))
+  try {
+    const [first, cell] = world.cells
+    first.error = cell.error = 1e-4
+    // A cell given way to first: the running cut names groups.
+    await world.merge(first)
+    world.frame()
+    world.goLive(first.owner!, true)
+    world.frame()
+    // The next one's merged mesh lands while a cut is made beside the running one: no rank reads
+    // it yet.
+    askNodeRoom(world.rt)
+    startGrownCut(world.rt)
+    await world.merge(cell)
+    const owner = cell.owner!
+    const roots = world.rt.layout.selectionRoots
+    assert.equal(rootRankOfRow(roots, owner.rows, owner.row), -1, 'not adopted yet')
+    world.goLive(owner, true)
+    const before = world.stats.standIns
+    world.frame(false)
+    assert.deepEqual(world.missing, [], said(7, world))
+    assert.equal(world.stats.standIns - before, first.members.length, 'the first cell alone')
+  } finally {
+    world.dispose()
+  }
+})
+
+test('two cells of the same group values each give way to their own stand-in alone', async () => {
+  // Their groups are one node of the table, as the packing shares a group's (`packParents.ts`):
+  // each placement names its own stand-in, so one cell's stand-in parked keeps its placements
+  // drawn while the other's give way.
+  const world = await visibleWorld(MEMBERS, SIDE, mulberry32(8))
+  try {
+    const [first, second] = world.cells
+    first.error = second.error = 1e-4
+    await world.merge(first)
+    await world.merge(second)
+    world.frame()
+    world.goLive(first.owner!, true)
+    world.goLive(second.owner!, true)
+    world.frame()
+    const before = world.stats.standIns
+    standInRow(world, ({ rows, row }) => (rows.live[row] = 0))
+    world.frame()
+    assert.deepEqual(world.missing, [], said(8, world))
+    assert.equal(world.stats.standIns - before, second.members.length, 'the other cell gives way')
+  } finally {
+    world.dispose()
+  }
+})
+
+test('an instance of an assembly compiled into the scene gives way on its group alone', async () => {
+  // No merged mesh stands in for it: its group's clusters lie in the assembly's own primitive.
+  const world = await visibleWorld(MEMBERS, SIDE, mulberry32(9))
+  try {
+    const rows = world.rt.layout.selectionRoots[0].placement!.rows
+    seatRootParent(rows, 0, { error: 1e-4, sphere: [0, 0, 0, 1.5] })
+    updateWebgpuPlacements(world.rt, rows, 0, 0)
+    askNodeRoom(world.rt)
+    startGrownCut(world.rt)
+    await world.rt.growth?.making
+    world.frame()
+    world.frame()
+    const gaveWay = world.missing.filter(({ row, why }) => row === 0 && why.startsWith('gives way'))
+    assert.ok(gaveWay.length > 0, 'it gives way, no stand-in asked of it')
+  } finally {
+    world.dispose()
+  }
 })

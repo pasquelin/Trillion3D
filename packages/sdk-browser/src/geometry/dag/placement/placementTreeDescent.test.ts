@@ -19,7 +19,7 @@ import { lcgRandom } from '../../../../../math/src/sequence/random.ts'
 import { NO_INDEX } from '../../../../../math/src/constants.ts'
 import { DAG_SELECTION_SHADER } from '../shader/selectionShader.fixture.ts'
 import { OCCLUSION_TWO_PASS } from '../shader/occlusionWgsl.ts'
-import { ROOT_PARENT_MARK } from '../frameTable.ts'
+import { ROOT_PARENT_MARK, STAND_IN_FREE, STAND_IN_WORD } from '../frameTable.ts'
 import { TREE_PARENT_ERROR, TREE_PARENT_SPHERE } from '../nodeLayout.ts'
 import { DAG_NODE_FLOATS } from '../types.ts'
 import { memberShift, TREE_SPAN } from './placementTree.ts'
@@ -121,6 +121,7 @@ test("a growth's batch far from the packed placements fills its own groups: none
 function parentKernel(pose: Mat, scale: number, tree: Map<number, number>, node: number[]) {
   const view = {
     occlusion: OCCLUSION_TWO_PASS,
+    serial: 1,
     cameraWorld: [0, 0, 0],
     view: new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
     pixelError: 1,
@@ -136,7 +137,12 @@ function parentKernel(pose: Mat, scale: number, tree: Map<number, number>, node:
     OCCLUSION_TWO_PASS,
     placedScale: scale,
     viewWorld: () => pose,
-    framesWord: () => 1,
+    // A compiled assembly's instance (\`STAND_IN_FREE\`): given way to on its group alone; no
+    // stand-in left unproven in this cut (\`noteStandIns\`).
+    framesWord: (_: number, k: number) => (k === STAND_IN_WORD ? STAND_IN_FREE : 1),
+    work: [0],
+    atomicLoad: (word: number) => word,
+    standInBase: () => 0,
     nodesNode: () => node.slice(0, 4).map(f32Bits),
     nodesWord: () => f32Bits(node[4]),
     treeWord: (_: number, k: number) => tree.get(k) ?? 0,
