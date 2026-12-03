@@ -140,7 +140,7 @@ export async function visibleWorld(members: number, side: number, random: Random
       ['node room asked', () => askNodeRoom(rt)],
       ['cut made beside', !making() && (() => startGrownCut(rt))],
       ['making lands', !!making() && (() => making())],
-      ['swap', () => adoptGrownCut(rt) && stats.swaps++],
+      ['swap', () => swap()],
       ['reopen', live.length > 0 && (() => live.forEach(({ owner }) => goLive(owner!, false)))],
       ['roots let go', () => compaction()],
       ['frame', () => frame()],
@@ -171,6 +171,13 @@ export async function visibleWorld(members: number, side: number, random: Random
    *  before that upload reads, the rows' own (`adoptCut`), never a world it holds none of. Its
    *  words go up as its first dispatch syncs its tables: judged after it. `landed` false, a frame
    *  whose entry finds nothing landed: a cut made beside is not joined yet. */
+  /** A cut made beside adopted, if one is ready (`adoptGrownCut`): a swap counted only where the
+   *  running cut is another — roots taken in place by the running one swap nothing. */
+  const swap = () => {
+    const before = rt.run.gpuSelection
+    adoptGrownCut(rt)
+    if (rt.run.gpuSelection !== before) stats.swaps++
+  }
   const frame = (landed = true) => {
     const before = rt.run.gpuSelection,
       held = rt.layout.selectionRoots.length
@@ -200,5 +207,17 @@ export async function visibleWorld(members: number, side: number, random: Random
     frame()
     frame()
   }
-  return { rt, cells, play, frame, merge, goLive, undo, missing, stats, dispose: world.dispose }
+  return {
+    rt,
+    cells,
+    play,
+    frame,
+    swap,
+    merge,
+    goLive,
+    undo,
+    missing,
+    stats,
+    dispose: world.dispose,
+  }
 }
