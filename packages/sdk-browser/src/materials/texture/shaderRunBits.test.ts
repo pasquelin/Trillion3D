@@ -46,3 +46,23 @@ fn unsigned(x:u32)->u32{return x>>15u;}`,
   assert.equal(run.scalar(-8), -2)
   assert.equal(run.unsigned(0xffffffff), 131071)
 })
+
+// Every integer operator answers in its result's type: an `i32` is signed whatever the operator —
+// a shift left, a bitwise and, or, exclusive or, a complement, a sum past 2³¹ —, a `u32` unsigned.
+test('every operator whose result is an i32 answers a signed value, every u32 one an unsigned value', () => {
+  const run = shaderRun<{
+    signed: (a: number[], b: number[]) => number[]
+    sum: (a: number) => number
+    unsigned: (a: number) => number[]
+  }>(
+    `fn signed(a:vec4i,b:vec4i)->vec4i{let s=vec4i(a.x<<4u,a.y&b.y,a.z|b.z,a.w^b.w);let t=vec4i(~a.x,s.yzw);return vec4i(t.x,s.y+t.y-t.y,s.z,s.w);}
+fn sum(a:i32)->vec2i{let s=a+a;return vec2i(s,s>>1u);}
+fn unsigned(a:u32)->vec4u{return vec4u(a<<4u,a&0xffff0000u,a|1u,~a);}`,
+    ['signed', 'sum', 'unsigned'],
+    {},
+  )
+  assert.deepEqual(run.signed([-1, -8, -16, -1], [0, -3, 3, 5]), [0, -8, -13, -6])
+  assert.deepEqual(run.signed([0x08000000, 0, 0, 0], [0, 0, 0, 0]), [-0x08000001, 0, 0, 0])
+  assert.deepEqual(run.sum(0x7fffffff), [-2, -1])
+  assert.deepEqual(run.unsigned(0xfffffff1), [0xffffff10, 0xffff0000, 0xfffffff1, 14])
+})

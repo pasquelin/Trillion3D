@@ -19,6 +19,10 @@ import {
 
 /** The bit searches: a search of an `i32` that finds no bit is −1. */
 const BIT_SEARCH = /^first(?:Leading|Trailing)Bit$/
+/** `value` read as its type: an `i32`, or a vector of them, signed — the operators run on 32 bits
+ *  and answer them unsigned (`shaderRunOperators.fixture.ts`), as a bit search answers all ones. */
+const asType = (value: Expression): Expression =>
+  kindOf(value.type) === 'i' ? { js: `$signed(${value.js})`, type: value.type } : value
 
 /** WGSL tokens to JavaScript expressions, each with its WGSL type, the names' types read from the
  *  scopes a reader of statements opens and from the program's. */
@@ -65,7 +69,7 @@ export class ExpressionTranslator {
     if (op === '&&' || op === '||') return { js: `(${left.js}${op}${right.js})`, type }
     const kind = op === '/' || op === '%' || op === '>>' ? kindOf(type) : ''
     const integer = kind === 'u' ? 'u' : kind === 'i' || kind === 'AI' ? 'i' : ''
-    return { js: `$b("${op}${integer}",${left.js},${right.js})`, type }
+    return asType({ js: `$b("${op}${integer}",${left.js},${right.js})`, type })
   }
   expression(min = 1): Expression {
     let left = this.unary()
@@ -80,7 +84,7 @@ export class ExpressionTranslator {
     const prefix = PREFIX[token]
     if (prefix) {
       const value = (this.next(), this.unary())
-      return { js: prefix(value.js, value.type), type: value.type }
+      return asType({ js: prefix(value.js, value.type), type: value.type })
     }
     if (token === '*') {
       const value = (this.next(), this.unary())
@@ -129,8 +133,7 @@ export class ExpressionTranslator {
         )
     const js = `${token}(${args.map((arg) => arg.js)})`
     // A bit search answers all ones when it finds none: −1 when it searches an `i32`.
-    if (BIT_SEARCH.test(token) && kindOf(type) === 'i') return { js: `$signed(${js})`, type }
-    return { js, type }
+    return BIT_SEARCH.test(token) ? asType({ js, type }) : { js, type }
   }
   postfix(value: Expression): Expression {
     for (;;) {
