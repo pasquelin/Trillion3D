@@ -120,11 +120,13 @@ const lines = [
           .slice(0, 6)
           .map(
             (one) =>
-              `${one.frame}: ${one.id} ${one.kind} ${one.pixels} px, ${one.thickness} thick${one.entering ? ', entering' : ''}, after ${one.after}`,
+              `${one.frame}: ${one.id} ${one.kind} ${one.pixels} px, ${one.thickness} thick, ${one.merged ? 'merged' : 'plain'}${one.entering ? ', entering' : ''}, after ${one.after}`,
           )
           .join('; ') || '—'
       } |`,
   ),
+  '',
+  'An object is "merged" or "plain" as the law models its cell (`cells.ts`, the engine\'s own grid over the scene\'s places): the engine tells no page which placements a merged cell holds.',
   '',
   '## Thin, lost on the frame they came into view or from behind another',
   '',

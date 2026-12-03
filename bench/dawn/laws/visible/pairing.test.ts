@@ -69,18 +69,24 @@ test('the images shown are counted, held ones not', () => {
   assert.equal(pairing.count, 3)
 })
 
-test('an image is stale only where it repeats the last one judged at another pose, the eye moving', () => {
+test('an image is stale only where it repeats the last one judged at another pose whose reference differs', () => {
   const a = Uint8Array.of(1, 2, 3),
     b = Uint8Array.of(1, 2, 4)
-  assert.equal(staleImage({ last: a, pose: 60 }, Uint8Array.of(1, 2, 3), 61, true), true)
-  assert.equal(staleImage({ last: a, pose: 60 }, b, 61, true), false, 'a new image')
+  // The references of the two poses: what the scene shows from each.
+  const there = Uint16Array.of(0, 5, 5),
+    moved = Uint16Array.of(0, 0, 5)
+  const was = { last: a, pose: 60, reference: there }
+  assert.equal(staleImage(was, Uint8Array.of(1, 2, 3), 61, moved), true)
+  assert.equal(staleImage(was, b, 61, moved), false, 'a new image')
   assert.equal(
-    staleImage({ last: a, pose: 90 }, a, 90, true),
+    staleImage({ ...was, pose: 90 }, a, 90, moved),
     false,
     'the same pose again: a reload',
   )
-  assert.equal(staleImage({ last: a, pose: 60 }, a, 61, false), false, 'the eye still')
-  assert.equal(staleImage({ last: null, pose: -1 }, a, 61, true), false, 'after a frame unjudged')
+  // Past the scene's end both poses see nothing: the same image is the right one.
+  assert.equal(staleImage(was, a, 61, Uint16Array.of(0, 5, 5)), false, 'the same view from both')
+  const unjudged = { last: null, pose: -1, reference: null }
+  assert.equal(staleImage(unjudged, a, 61, moved), false, 'after a frame unjudged')
 })
 
 test('a held image is the image of a frame whose pose is the very pose it was drawn with', () => {
