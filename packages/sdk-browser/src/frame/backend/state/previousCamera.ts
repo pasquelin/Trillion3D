@@ -74,3 +74,10 @@ export const previousCameraOf = (rt: Pick<WebgpuPagesRuntime, 'views'>): CameraI
  *  (`seen` `NEVER_SEEN`) or one that skipped an image since. */
 export const cameraSeen = (before: CameraImage, seen: number) =>
   seen !== NEVER_SEEN && before.image === seen ? before : undefined
+
+/** The view-projection of the active view's camera of the image before, zeros before any (`NO_CAMERA`):
+ *  the first image, number 0, is an image (`NEVER_SEEN` is none). */
+export const previousViewProjectionOf = (rt: Pick<WebgpuPagesRuntime, 'views'>) => {
+  const before = previousCameraOf(rt)
+  return (before.image !== NEVER_SEEN ? before : NO_CAMERA).viewProjection
+}
