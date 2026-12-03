@@ -106,9 +106,10 @@ export function drawnForSlot(
 }
 
 /** A main image drawn now, numbered `image` in its world (`imageDrawn`): the view's newest, which a
- *  drop of an image drawn for its slot compares with (`dropForSlot`). */
+ *  drop of an image drawn for its slot compares with (`dropForSlot`). One in no count (`NO_IMAGE`,
+ *  `composedImageNumber`: an explicit render after the loop's image) is no newer image. */
 export function mainDrawn(run: WebgpuRunState, image: number) {
-  if (run.slotImages) run.slotImages.drawn = image
+  if (run.slotImages && image !== NO_IMAGE) run.slotImages.drawn = image
 }
 
 /** The frame's time filed its row `timed` of the image due (`fileFrameTimeOf`): amended with it. */
