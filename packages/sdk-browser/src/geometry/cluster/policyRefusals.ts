@@ -53,9 +53,12 @@ type Violation = Event & {
 const refusals = new Map<string, PolicyRefusal>()
 /** The root of the engine's own code, and its origin, which a report may strip an address of it
  *  to: in a built `dist/`, the folder beside this module, where every chunk lies; in a source tree
- *  served as is (`.ts`, as `besideModule` tells them), the packages' folder, a family's modules in
+ *  served as is (`.ts`, whatever query a dev server adds), the packages' folder, a family's modules in
  *  folders of their own. */
-const ENGINE_CODE = new URL(import.meta.url.endsWith('.ts') ? '../../../../' : '.', import.meta.url)
+const ENGINE_CODE = new URL(
+  new URL(import.meta.url).pathname.endsWith('.ts') ? '../../../../' : '.',
+  import.meta.url,
+)
 /** Whether `blocked`, an address a violation names, is of the engine's own code (`ENGINE_CODE`). */
 const ofEngineCode = (blocked: string) =>
   blocked.startsWith(ENGINE_CODE.href) || blocked === ENGINE_CODE.origin
