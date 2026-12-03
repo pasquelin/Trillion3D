@@ -11,6 +11,7 @@ import { renumberingOf } from '../../placement/ranks/rankMap.ts'
 import { WORLD_TABLE } from './worlds/worldTable.ts'
 import { createPreviousPoses } from './previousPoses.ts'
 import { follows, markDrawn, markEncoded } from './bornMarks.ts'
+import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 
 /** A table that notes the texels copied out of it: the field, the first texel, where they land and
  *  how many. */
@@ -146,4 +147,16 @@ test('a compaction that keeps no placement within the new cut’s room submits n
     0,
   )
   assert.equal(submits, 0)
+})
+
+// The marks of frames encoded and never submitted — their pyramid dropped — leave the kept poses as
+// they are collected, whether or not a placement is made: the list stays bounded.
+test('the marks of pyramids dropped unsubmitted leave the kept poses, no placement made', async () => {
+  const k = { marks: [] as WeakRef<{ bornFirst: number }>[], count: 8 }
+  for (let image = 0; image < 64; image++) markEncoded(k)
+  await collectUntil(() => k.marks.every((held) => !held.deref()))
+  const mark = { bornFirst: 0 }
+  markDrawn(k, mark, markEncoded(k))
+  assert.equal(k.marks.length, 1, 'the mark drawn alone')
+  assert.equal(follows(k, mark), true)
 })
