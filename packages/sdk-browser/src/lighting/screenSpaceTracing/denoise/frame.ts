@@ -4,6 +4,7 @@ import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { dispatchOn } from '../../../gpu/core/computeStages.ts'
 import { loadOnlyUsage } from '../../../gpu/core/loadOnlyTarget.ts'
 import { commitOnSubmit } from '../../../gpu/core/frameRetire.ts'
+import { turnOnSubmit } from '../../../gpu/core/turnOnSubmit.ts'
 import { SCREEN_SPACE_BINDINGS as B } from '../rayCastWgsl.ts'
 import { SCREEN_SPACE_GROUP_SIDE } from '../screenSpaceQuality.ts'
 import { groupFor, type GroupCache } from '../../../gpu/bind/cachedGroup.ts'
@@ -260,12 +261,7 @@ function encodeAccumulation(
     },
   })
   // The history written is the next image's once this one is submitted, never where it is dropped.
-  const turn = state.turn + 1,
-    image = run.frame
-  commitOnSubmit(encoder, () => {
-    state.turn = turn
-    state.lastFrame = image
-  })
+  turnOnSubmit(encoder, state, state.turn + 1, run.frame)
   return result
 }
 

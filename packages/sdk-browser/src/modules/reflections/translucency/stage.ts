@@ -5,7 +5,7 @@ import {
   sceneMaskKey,
 } from '../../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
-import { commitOnSubmit } from '../../../gpu/core/frameRetire.ts'
+import { turnOnSubmit } from '../../../gpu/core/turnOnSubmit.ts'
 import {
   tracedDownsampleOf,
   tracedPrimaryEventsOf,
@@ -248,12 +248,12 @@ export const releaseTracedTranslucency = (gpu: { viewKey?: object }) => states.r
 
 /** The history `encoder` writes into the other turn, the next image's once that encoder is
  *  submitted as the image `image` (`run.images`), never where it is dropped (`commitOnSubmit`). */
-function turnOnSubmit(encoder: GPUCommandEncoder, state: TracedTranslucencyState, image: number) {
-  const turn = (1 - state.turn) as 0 | 1
-  commitOnSubmit(encoder, () => {
-    state.turn = turn
-    state.lastFrame = image
-  })
+function turnNextOnSubmit(
+  encoder: GPUCommandEncoder,
+  state: TracedTranslucencyState,
+  image: number,
+) {
+  turnOnSubmit(encoder, state, (1 - state.turn) as 0 | 1, image)
 }
 
 /** @internal The history of the view of `gpu`: the turn that holds its last image and the image it
@@ -632,6 +632,6 @@ export function encodeTracedTranslucency(
   encodeTraceAndDenoise(encoder, state, trace, denoise, traceGroups, size)
   encodeCompose(device, encoder, state, gpu.hdrView, size, compose)
   run.gpuDrawCalls += 2
-  turnOnSubmit(encoder, state, run.images)
+  turnNextOnSubmit(encoder, state, run.images)
   return true
 }
