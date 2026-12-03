@@ -11,7 +11,8 @@
  * Its closings in a row are forgotten once it stayed open `GATE_CAP_MS`; a closed gate nobody
  * waits on is let go, what it knew kept. The platform saying the network may be back (`online`,
  * the page shown again) opens every gate, and the page's security policy refusing an address of an
- * origin opens that origin's (`policyRefusals.ts`).
+ * origin opens that origin's (`policyRefusals.ts`). A worker's waits are told to the thread that
+ * started it, whose `waits` says them as its own (`linkReport.ts`, `workerLink.ts`).
  */
 import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
@@ -20,6 +21,7 @@ import { createListeners } from '../../../../sdk-core/src/runtime/listeners.ts'
 import { ladder } from './readBackoff.ts'
 import { probe } from './probe.ts'
 import { hearPolicy } from './policyRefusals.ts'
+import { reportUp } from './linkReport.ts'
 
 /** Network failures within `BURST_WINDOW_MS` that close a gate. */
 const BURST_FAILURES = 3
@@ -57,8 +59,20 @@ const gates = new Map<string, Gate>()
 /** The origins reached in all — a read answered, a gate's probe answered —: a gate's `reachedAt`. */
 let reaches = 0
 let closedGates = 0
+/** The host each worker this thread started waits on, as it reported it (`link.heard`). */
+const workers = new Map<object, string>()
 const changes = createListeners()
 const sayChange = () => changes.tell((error) => console.error('[trillion3d]', error))
+
+// A worker tells the thread that started it each change of what its reads wait on: that thread's
+// world says it as it says its own (`linkReport.ts`).
+let reported: string | null = null
+changes.subscribe(() => {
+  const waits = link.waits() ?? null
+  if (waits === reported) return
+  reported = waits
+  reportUp({ waits })
+})
 
 /** `origin`'s gate, open as it is made. */
 function gateOf(origin: string) {
@@ -245,12 +259,22 @@ export const link = {
     gate.failedUrl ??= url
     if (!gate.closedUntil) close(gate, cpuNow())
   },
-  /** The host the world waits on now: a gate closed or waited on; none while the network is up. */
+  /** The host the world waits on now: a gate closed or waited on, this thread's or a worker's it
+   *  started (`heard`); none while the network is up. */
   waits() {
     for (const [origin, gate] of gates)
       if (gate.closedUntil || gate.waiting)
         return URL.canParse(origin) ? new URL(origin).host : origin
+    for (const host of workers.values()) return host
     return undefined
+  },
+  /** What a worker this thread started waits on (`host`), told by its reports (`workerLink.ts`);
+   *  none (`undefined`) once it waits no more or is gone. */
+  heard(worker: object, host: string | undefined) {
+    if (host === workers.get(worker)) return
+    if (host === undefined) workers.delete(worker)
+    else workers.set(worker, host)
+    sayChange()
   },
   /** Hears each change of what `waits` may say, and the platform going offline; returns its
    *  remover. */
