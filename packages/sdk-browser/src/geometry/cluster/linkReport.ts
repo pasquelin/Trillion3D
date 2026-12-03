@@ -7,7 +7,8 @@
  * in turn. It imports nothing, so a worker loads it alone.
  */
 
-/** The message's mark: a worker's own messages carry their own protocols, never this one. */
+/** @internal The message's mark: a worker's own messages carry their own protocols, never this
+ *  one. */
 export const LINK_REPORT = 'trillion3d-link'
 
 /** What a violation said: the address it blocked, the directive that blocked it, and the directive
@@ -40,7 +41,7 @@ const Dedicated = (globalThis as { DedicatedWorkerGlobalScope?: abstract new () 
  *  engine, whose starter knows no such message. */
 export const ENGINE_WORKER = 'trillion3d'
 
-/** Whether `scope`, a worker's, was started by the engine (`ENGINE_WORKER`). */
+/** @internal Whether `scope`, a worker's, was started by the engine (`ENGINE_WORKER`). */
 export const engineWorker = (scope: { name?: string }) => scope.name === ENGINE_WORKER
 
 /** Where this thread's reports go: the thread that started it, where it is a dedicated worker the
