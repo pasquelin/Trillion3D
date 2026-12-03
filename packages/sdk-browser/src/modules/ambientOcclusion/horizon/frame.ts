@@ -1,5 +1,5 @@
 import { NEVER_SEEN } from '../../../frame/backend/state/previousCamera.ts'
-import { resetStamps, stampFor } from '../../../gpu/core/stampOnSubmit.ts'
+import { resetHistory, stampFor } from '../../../gpu/core/stampOnSubmit.ts'
 import type { AmbientOcclusionSettings } from '../../../../../sdk-core/src/contracts/ambientOcclusionOptions.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { clipToPreviousClip } from '../../../../../math/src/matrix/matrix4Motion.ts'
@@ -229,7 +229,7 @@ function drawPasses(
     encodePass(scratch, programs, shape, pass, encoder, view.textures[pass.target], groups[at])
     // The rect the history is written over, the next image's once this one is submitted.
     if (pass.kind === 'temporal') {
-      const written = (stampFor(encoder, history).rect ??= [0, 0])
+      const written = stampFor(encoder, history).list('rect', 2)
       written[0] = rect[0]
       written[1] = rect[1]
     }
@@ -276,22 +276,20 @@ export function horizonMethod(
     },
     draw(encoder, view, needed, image) {
       if (history.view !== view || image.historyCut || !horizon.temporal) {
-        history.valid = false
-        history.images = 0
         // The images in flight drew on the history dropped: none of their stamps is applied.
-        resetStamps(history)
+        resetHistory(history, { valid: false, images: 0 })
       }
       history.view = view
       if (horizon.temporal) putMotion(scratch, image.before?.viewProjection, image.viewProjection)
       const ahead = passes[history.parity]
       drawPasses(ahead, scratch, settings, shape, history, encoder, view, needed, image)
-      // The history the next image reads, once this one is submitted (`stampOnSubmit`).
+      // The history the next image reads, once this one is submitted (`stampFor`).
       if (horizon.temporal) {
         const next = stampFor(encoder, history)
-        next.valid = true
-        next.images = history.images + 1
-        next.parity = history.parity ? 0 : 1
-        next.seen = image.counted
+        next.set('valid', true)
+        next.set('images', history.images + 1)
+        next.set('parity', history.parity ? 0 : 1)
+        next.set('seen', image.counted)
       }
       return view.textures.ao
     },

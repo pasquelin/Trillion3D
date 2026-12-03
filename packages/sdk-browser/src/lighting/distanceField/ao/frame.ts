@@ -1,5 +1,5 @@
 import type { FieldSkyOcclusionSettings } from '../../../../../sdk-core/src/contracts/fieldSkyOcclusionOptions.ts'
-import { stampFor } from '../../../gpu/core/stampOnSubmit.ts'
+import { linkHistories, stampFor } from '../../../gpu/core/stampOnSubmit.ts'
 import { dispatchOn } from '../../../gpu/core/computeStages.ts'
 import { ComputeRun } from '../../../gpu/core/lazyComputePass.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
@@ -313,11 +313,11 @@ function encodeDfaoChain(
   )
   encodePack(programs, view, lit ? dfaoPackFrom(device, programs, view, lit) : groups[PACKS[at]])
   steps.end()
-  // The next image's history once this one is submitted (`stampOnSubmit`): a dropped image leaves it.
+  // The next image's history once this one is submitted (`stampFor`): a dropped image leaves it.
   const next = stampFor(encoder, view)
-  next.historyAt = at
-  next.historyValid = settings.useHistory
-  const last = (next.lastView ??= [0, 0])
+  next.set('historyAt', at)
+  next.set('historyValid', settings.useHistory)
+  const last = next.list('lastView', 2)
   last[0] = Math.floor(image.view[0] / AO_DOWNSAMPLE)
   last[1] = Math.floor(image.view[1] / AO_DOWNSAMPLE)
 }
@@ -347,6 +347,8 @@ export function encodeFieldSkyOcclusion(
     return undefined
   const view = dfaoViewOf(state, device, inputs)
   if (!view) return undefined
+  // The view's history is its state's: a reset of the state is one of the view's.
+  linkHistories(state, view)
   const reading = settings.useHistory && view.historyValid && !inputs.historyCut
   const groups = uploadDfao(device, programs, view, inputs, reading)
   encodeDfaoChain(device, encoder, programs, view, groups, inputs, global, traced, reading)

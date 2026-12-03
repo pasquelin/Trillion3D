@@ -3,6 +3,7 @@ import {
   NO_CAMERA,
   type CameraImage,
 } from '../../frame/backend/state/previousCamera.ts'
+import { linkHistories } from '../../gpu/core/stampOnSubmit.ts'
 import { TAA_SAMPLES } from './jitter.ts'
 import { createFrameRing, planFrame, type FrameRing, type FrameSlices } from './historyFrames.ts'
 
@@ -99,7 +100,7 @@ export interface TaaFrameState {
 
 export function createTaaFrameState(): TaaFrameState {
   const ring = createFrameRing()
-  return {
+  const state: TaaFrameState = {
     sample: 0,
     stochasticSample: 0,
     noise: 0,
@@ -130,6 +131,9 @@ export function createTaaFrameState(): TaaFrameState {
     active: false,
     tessellated: false,
   }
+  // The state and its ring are one history: a reset of one is one of both (`resetHistory`).
+  linkHistories(state, ring)
+  return state
 }
 
 /** The image's stochastic phase, the one the lighting's noise turns with (the deferred view's

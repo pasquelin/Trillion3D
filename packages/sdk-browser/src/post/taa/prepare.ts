@@ -1,5 +1,5 @@
 import { analysisStepMade } from './imageWork.ts'
-import { resetStamps } from '../../gpu/core/stampOnSubmit.ts'
+import { resetHistory } from '../../gpu/core/stampOnSubmit.ts'
 import { velocityWpo } from './velocityWpo.ts'
 import type { TemporalAntialiasingLevel } from '../../../../sdk-core/src/contracts/compilerAbi.ts'
 import { temporalAntialiasingLevel } from '../../../../sdk-core/src/contracts/materialOptions.ts'
@@ -91,9 +91,9 @@ export function setWebgpuTemporalAntialiasing(
     joinTargets(rt, gpu)
     // Its convergence counted anew as after a change of what it binds (`resourcesSeen`).
     if (temporal) {
-      temporal.frame.resourcesSeen = -1
-      // An image in flight drew under the level before: its stamp would put its resources back.
-      resetStamps(temporal.frame)
+      // An image in flight drew under the level before: its stamp, on the state or its ring, would
+      // put its resources back.
+      resetHistory(temporal.frame, { resourcesSeen: -1 })
     }
     return passChanged(rt, view, CAUSE.taaLevel)
   }

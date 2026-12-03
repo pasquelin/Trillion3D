@@ -20,13 +20,7 @@ import {
   scaleOfImage,
   taaRuns,
 } from '../../frame/backend/state/renderScale.ts'
-import {
-  countStillImage,
-  dropTaaHistory,
-  followViewCut,
-  stillReachOf,
-  viewSettled,
-} from './landing.ts'
+import { stillCount, dropTaaHistory, followViewCut, stillReachOf, viewSettled } from './landing.ts'
 import { noiseFrame } from '../../frame/render/noiseFrame.ts'
 import type { MeasuredScene } from './analysis.ts'
 import { guideDrawOf, temporalActive, type TaaFrameState } from './frameState.ts'
@@ -116,8 +110,8 @@ function keepAnalysis(
   if (restart) dropTaaHistory(state)
   // Ran once `encoder` is submitted (`stampFor`): an image dropped ran nothing its retry counts on.
   const next = stampFor(encoder, state)
-  next.flickerRan = work.flicker
-  next.thinRan = work.thin
+  next.set('flickerRan', work.flicker)
+  next.set('thinRan', work.thin)
 }
 
 /**
@@ -437,8 +431,9 @@ function keepTaaImage(
   const next = keepImage(rt, encoder, state, targetSize),
     ring = stampFor(encoder, state.ring)
   keepFrame(state.ring, slices, holds, cam.viewProjection, cam.eye, pre.now, targetSize, ring)
-  countStillImage(state, still, next)
-  next.sample = (state.sample + 1) % state.phases
+  next.set('accumulated', stillCount(state, still))
+  next.set('followedMotion', state.followedMotion || !still)
+  next.set('sample', (state.sample + 1) % state.phases)
 }
 
 /** Whether this image runs the pass `temporal`: on, the surfaces drawn, and the vectors and the

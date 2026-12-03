@@ -16,7 +16,8 @@ import { idleTooLong } from '../../gpu/core/idleKeep.ts'
 import { createRuns, namedGroups, type Runs } from '../../gpu/core/encoderUniforms.ts'
 import { loadOnlyUsage } from '../../gpu/core/loadOnlyTarget.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
-import { commitOnSubmit, retire, retireDisposable } from '../../gpu/core/frameRetire.ts'
+import { retire, retireDisposable } from '../../gpu/core/frameRetire.ts'
+import { resetHistory, stampRecord, type StampKind } from '../../gpu/core/stampOnSubmit.ts'
 import { listSwapped } from '../deferred/fullscreen.ts'
 import type { SelfShadowRect } from '../../modules/shadows/engine.ts'
 import { groupFor } from '../../gpu/bind/cachedGroup.ts'
@@ -196,13 +197,17 @@ export type History = {
   /** What the first encode of image `frame` read of this history (`readOf`): every encoder of that image reads and writes the same sides, whether or not another was submitted before it encoded. */
   read?: { frame: number; turn: number; last: number; rect: SelfShadowRect }
 }
-/** The histories an encoder advanced and the image it ran in (the denoiser's `seen`/`revision` once it is submitted). */
+/** The histories an encoder advanced (the first `count`, their entries pooled) and the image it ran
+ *  in (`imaged`: the denoiser's `seen`/`revision` once it is submitted), its record pooled
+ *  (`stampRecord`). */
 interface Staged {
   histories: { held: History; frame: number; rect: SelfShadowRect }[]
+  count: number
+  imaged: boolean
   frame: number
   revision: number | undefined
   /** The drawn size of that image: the next reads its size change against it once the encoder is submitted. */
-  size: [number, number]
+  readonly size: [number, number]
 }
 /** What a view keeps (the images of one view, however many views share a device): the two textures the passes hand a sample to each other in, a texture the passes only bind as the scene colour (none writes it), the surface of the last images, a light's history (two textures, the one last written, the last image it ran in, the rect it was written over), the parameters of the image's passes (a buffer each) and their bind groups. All are made at the size the view's targets are allocated at. */
 interface State {
@@ -224,8 +229,6 @@ interface State {
    *  first binding and whether the texel is weighed: made once, their views written in place by each
    *  pass. */
   texels: Map<number, GPUBindGroupEntry[]>
-  /** What the encoder last asked advanced, committed once that encoder is submitted (`commitOnSubmit`): an image encoded then dropped leaves it as it was. */
-  staged?: { encoder: WeakRef<GPUCommandEncoder>; staged: Staged }
   /** The image the denoiser last ran in (`run.images`, `NEVER_SEEN` for none, the number `cameraSeen` asks the view's camera of the image before for) and the view's cut revision it saw. */
   seen: number
   revision: number | undefined
@@ -331,19 +334,9 @@ export function readOf(held: History, frame: number) {
   return held.read
 }
 
-/** The encoder's share of what the denoiser advanced: made at the first ask, committed once that encoder is submitted (`commitOnSubmit`), never if it is dropped. */
-function stagedOf(state: State, encoder: GPUCommandEncoder) {
-  if (state.staged?.encoder.deref() === encoder) return state.staged.staged
-  const staged: Staged = {
-    histories: [],
-    frame: state.seen,
-    revision: state.revision,
-    size: state.image.size,
-  }
-  state.staged = { encoder: new WeakRef(encoder), staged }
-  commitOnSubmit(encoder, () => commit(state, staged))
-  return staged
-}
+/** The encoder's share of what the denoiser advanced (`STAGED`): applied once that encoder is
+ *  submitted, never if it is dropped, nor where the state was let go since (`resetHistory`). */
+const stagedOf = (state: State, encoder: GPUCommandEncoder) => stampRecord(encoder, state, STAGED)
 
 /** A history the encoder advanced, kept to become the one the next image reads once the encoder is submitted. */
 function stage(
@@ -353,25 +346,47 @@ function stage(
   frame: number,
   rect: SelfShadowRect,
 ) {
-  const { histories } = stagedOf(state, encoder)
+  const staged = stagedOf(state, encoder)
+  const { histories } = staged
   // A light staged twice (the image encoded again) advances once.
-  const at = histories.findIndex((entry) => entry.held === held)
-  if (at >= 0) histories[at] = { held, frame, rect }
-  else histories.push({ held, frame, rect })
+  let at = 0
+  while (at < staged.count && histories[at]!.held !== held) at++
+  if (at === staged.count) staged.count++
+  const entry = (histories[at] ??= { held, frame, rect })
+  entry.held = held
+  entry.frame = frame
+  entry.rect = rect
 }
 
-/** The encoder was submitted: the histories it advanced are the ones the next image reads, and the image it ran in is the one before for the next. */
-function commit(state: State, staged: Staged) {
-  for (const { held, frame, rect } of staged.histories) {
-    // A light advances once an image: a second encoder of the same image that wrote it (both read the same turn) leaves the turn where the first put it.
-    if (held.last !== frame) held.turn++
-    held.last = frame
-    held.rect = rect
-  }
-  state.seen = staged.frame
-  state.revision = staged.revision
-  state.image.size = staged.size
-  if (state.staged?.staged === staged) state.staged = undefined
+/** The encoder was submitted: the histories it advanced are the ones the next image reads, and the
+ *  image it ran in is the one before for the next. */
+const STAGED: StampKind<State, Staged> = {
+  make: () => ({
+    histories: [],
+    count: 0,
+    imaged: false,
+    frame: 0,
+    revision: undefined,
+    size: [0, 0],
+  }),
+  clear(staged) {
+    staged.count = 0
+    staged.imaged = false
+  },
+  apply(state, staged) {
+    for (let at = 0; at < staged.count; at++) {
+      const { held, frame, rect } = staged.histories[at]!
+      // A light advances once an image: a second encoder of the same image that wrote it (both read the same turn) leaves the turn where the first put it.
+      if (held.last !== frame) held.turn++
+      held.last = frame
+      held.rect = rect
+    }
+    if (!staged.imaged) return
+    state.seen = staged.frame
+    state.revision = staged.revision
+    // A list of its own: the image under way holds the one before as its previous size.
+    state.image.size = [staged.size[0], staged.size[1]]
+  },
 }
 
 /** The shadow denoiser's textures, histories and parameter buffers of a view let go (retired; at once where the device was replaced), the view uniform beside them kept. */
@@ -379,6 +394,8 @@ function releaseDenoiseState(gpu: { viewKey?: object }, replaced = false) {
   const old = states.get(viewKey(gpu))
   if (!old) return
   states.delete(viewKey(gpu))
+  // The images in flight advanced histories let go: none of their stamps is applied.
+  resetHistory(old)
   const textures = [
     ...old.work.flatMap(texturesOf),
     ...(old.rejection ? [old.rejection.texture] : []),
@@ -547,7 +564,7 @@ export const diffuseDenoiseReady = (rt: WebgpuPagesRuntime) => {
  * THE SHADOW DENOISER of the ray-traced shadows of `jobs`: for each, the trace's visibility and nearest-blocker distance become samples
  * (injestion), the reconstruction takes them in the quad-shared stochastic sets, the pre-convolutions in a web, the accumulation in time blends them with the light's history (kept from image to image),
  * an optional convolution of the history runs, and the share that arrived goes back into the visibility's layer (a sun's, into its layer of the suns' mask by the minimum). The caller has asked
- * `shadowDenoiseReady` for the image (the inputs of the frame held, no pass compiling), so every job is encoded; the histories, and the image the next reprojects from, advance once the encoder is submitted (`commitOnSubmit`).
+ * `shadowDenoiseReady` for the image (the inputs of the frame held, no pass compiling), so every job is encoded; the histories, and the image the next reprojects from, advance once the encoder is submitted (`stampRecord`).
  * The first `count` jobs are read, so a caller hands a list it holds and writes in place from image to image.
  */
 export function encodeShadowDenoise(
@@ -715,9 +732,11 @@ function encodeDenoise(
   for (let j = 0; j < count; j++) denoiseJob(c, jobs[j]!)
   // This image is the one the next reprojects from.
   const staged = stagedOf(c.state, encoder)
+  staged.imaged = true
   staged.frame = c.counted
   staged.revision = rt.run.gate.temporalRevision
-  staged.size = [c.target[0], c.target[1]]
+  staged.size[0] = c.target[0]
+  staged.size[1] = c.target[1]
 }
 
 /** What the passes of `signal` share this image, its surface kept for the next (`encodeDenoiseKeep`). */
