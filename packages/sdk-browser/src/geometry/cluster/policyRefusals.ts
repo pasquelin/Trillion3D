@@ -9,10 +9,27 @@
  * worker's refusals are told to the thread that started it (`linkReport.ts`), which takes them as
  * its own. It imports nothing that touches the page, so a worker loads it alone.
  */
-import { reportUp } from './linkReport.ts'
+import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
+import { createListeners } from '../../../../sdk-core/src/runtime/listeners.ts'
+import { reportUp, type PolicyRefusal } from './linkReport.ts'
 
-/** What a violation said: the address it blocked and the directive that blocked it. */
-export type PolicyRefusal = { readonly blocked: string; readonly directive: string }
+export type { PolicyRefusal }
+
+/** The refusal of `url` by the page's policy (`refusal`), said in `message`: an address cut off,
+ *  kept for this page's life whatever the network does. */
+export const policyBlocked = (
+  url: string,
+  { blocked, directive }: PolicyRefusal,
+  message: string,
+) =>
+  new EngineError('RESOURCE_BLOCKED_BY_POLICY', message, {
+    url,
+    status: null,
+    contentType: null,
+    cutOff: true,
+    directive,
+    blocked,
+  })
 
 /** The fields of a `SecurityPolicyViolationEvent` this reads: Node and older engines know no
  *  such class. */
@@ -30,16 +47,13 @@ const refusals = new Map<string, PolicyRefusal>()
 let heardThrough: unknown
 /** Told the origin of each address refused (`connectivity.ts`): a read waiting at its gate goes
  *  back to its request, where it is refused by name. */
-const told = new Set<(origin: string) => void>()
+const told = createListeners<[origin: string]>()
 
 /** Hears the origin of each address the policy refuses; returns its remover. */
-export function hearPolicy(hook: (origin: string) => void) {
-  told.add(hook)
-  return () => void told.delete(hook)
-}
+export const hearPolicy = (hook: (origin: string) => void) => told.subscribe(hook)
 
-/** `url` without its fragment, which no request sends nor a report names; none for no address. */
-const unfragmented = (url: string) => (URL.canParse(url) ? url.split('#')[0] : undefined)
+/** `url` without its fragment, which no request sends nor a report names. */
+const unfragmented = (url: string) => url.split('#')[0]
 
 /** What a violation names in place of an address when the policy refused to compile code — the
  *  WebAssembly a page without `'wasm-unsafe-eval'` may not compile among it. */
@@ -63,18 +77,16 @@ function heard(event: Event) {
  *  kept by the address it blocked, or as the code the page may not compile; the gates told, and
  *  the thread that started this one, where it is a worker (`reportUp`). */
 export function notePolicyRefusal(refusal: PolicyRefusal) {
-  const { blocked: named, directive } = refusal
-  if (CODE.has(named)) {
-    codeRefusal = { blocked: named, directive }
+  if (CODE.has(refusal.blocked)) {
+    codeRefusal = refusal
     codeWaiters.forEach((wake) => wake())
   } else {
-    const blocked = unfragmented(named)
-    if (!blocked) return
-    refusals.set(blocked, { blocked, directive })
-    const { origin } = new URL(blocked)
-    told.forEach((hook) => hook(origin))
+    if (!URL.canParse(refusal.blocked)) return
+    const blocked = unfragmented(refusal.blocked)
+    refusals.set(blocked, { blocked, directive: refusal.directive })
+    told.tell((error) => console.error('[trillion3d]', error), new URL(blocked).origin)
   }
-  reportUp({ refused: { blocked: named, directive } })
+  reportUp({ refused: refusal })
 }
 
 /** The violations heard from now on, where the platform has events: the page, or a worker. */
@@ -86,13 +98,11 @@ export function listenPolicy() {
   add.call(globalThis, 'securitypolicyviolation', heard)
 }
 
-/** The refusal of `url` heard so far: its address blocked, or its origin alone — what a report of
- *  an address of another origin may be stripped to. */
-export function refusedByPolicy(url: string): PolicyRefusal | undefined {
+/** The refusal of `url`, an address of `origin`, heard so far: its address blocked, or its origin
+ *  alone — what a report of an address of another origin may be stripped to. */
+export function refusedByPolicy(url: string, origin: string): PolicyRefusal | undefined {
   if (!refusals.size) return undefined
-  const address = unfragmented(url)
-  if (!address) return undefined
-  return refusals.get(address) ?? refusals.get(new URL(address).origin)
+  return refusals.get(unfragmented(url)) ?? refusals.get(origin)
 }
 
 /** The wait, ms, for the violation of a compile that just failed: the browser fires it in a task of
@@ -114,15 +124,15 @@ const saysPolicy = (error: unknown) =>
  */
 export function compileRefusal(error: unknown): Promise<PolicyRefusal | undefined> {
   listenPolicy()
-  const fallback = () =>
-    codeRefusal ??
-    (saysPolicy(error) ? { blocked: 'wasm-eval', directive: 'script-src' } : undefined)
   if (codeRefusal) return Promise.resolve(codeRefusal)
   return new Promise((resolve) => {
     const done = () => {
       clearTimeout(timer)
       codeWaiters.delete(done)
-      resolve(fallback())
+      resolve(
+        codeRefusal ??
+          (saysPolicy(error) ? { blocked: 'wasm-eval', directive: 'script-src' } : undefined),
+      )
     }
     const timer = setTimeout(done, COMPILE_SETTLE_MS)
     codeWaiters.add(done)

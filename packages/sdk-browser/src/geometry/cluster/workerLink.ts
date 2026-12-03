@@ -18,9 +18,9 @@ export function hearWorker(worker: Worker) {
     if (!isLinkReport(report)) return
     event.stopImmediatePropagation()
     if (report.refused) notePolicyRefusal(report.refused)
-    if (report.waits !== undefined) link.heard(worker, report.waits ?? undefined)
+    if (report.waits !== undefined) link.heard(worker, report.waits)
   })
-  const gone = () => link.heard(worker, undefined)
+  const gone = () => link.heard(worker, null)
   worker.addEventListener('error', gone)
   const terminate = worker.terminate.bind(worker)
   worker.terminate = () => {

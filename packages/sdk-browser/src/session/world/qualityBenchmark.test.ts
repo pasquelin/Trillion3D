@@ -11,6 +11,7 @@ import type { HardwareBenchmarkResult } from '../../../../sdk-core/src/modules/b
 import type { QualityBenchmark } from '../../modules/benchmark/engine.ts'
 import { qualityHardware } from './qualityHardware.ts'
 import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
+import { fakePage } from './fakePage.fixture.ts'
 
 /** A result of graphics index `gpu`. */
 const result = (gpu: number | null): HardwareBenchmarkResult => ({
@@ -181,11 +182,7 @@ test('a result with no graphics index keeps every group at max under auto', asyn
 
 test('auto on a hidden page decides its levels at once: the opening’s CPU work never waits for the page shown (#1624)', async (t) => {
   // A background tab: the run it asks measures once the page is shown, its own wait (`pageBenchmark`).
-  Object.defineProperty(globalThis, 'document', {
-    configurable: true,
-    value: Object.assign(new EventTarget(), { visibilityState: 'hidden' }),
-  })
-  t.after(() => Reflect.deleteProperty(globalThis, 'document'))
+  fakePage(t).show('hidden')
   const source = benchmark(null, result(60), true)
   const { quality: q, decided } = quality(undefined, undefined, source)
   let settled = false

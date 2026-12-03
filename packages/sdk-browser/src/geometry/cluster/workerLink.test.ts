@@ -12,7 +12,7 @@ import { waitingFor } from '../../session/world/loading/steps.ts'
 import { link } from './connectivity.ts'
 import { checked } from './checked.ts'
 import { LINK_REPORT, reportTo, type LinkReport } from './linkReport.ts'
-import { outcome, platform, server } from './checked.fixture.ts'
+import { outcome, platform, server, violation } from './checked.fixture.ts'
 
 /** A worker the page starts, as the platform makes it: an event target, its messages fired at it. */
 class FakeWorker extends EventTarget {
@@ -88,13 +88,7 @@ test('a worker tells the thread that started it what its reads wait on, and what
   back()
   await run(50, () => read.done)
   assert.deepEqual(posted.at(-1), { protocol: LINK_REPORT, waits: null })
-  fire(
-    Object.assign(new Event('securitypolicyviolation'), {
-      blockedURI: 'https://blocked.test/a.bin',
-      effectiveDirective: 'connect-src',
-      disposition: 'enforce',
-    }),
-  )
+  fire(violation('https://blocked.test/a.bin'))
   assert.deepEqual(posted.at(-1), {
     protocol: LINK_REPORT,
     refused: { blocked: 'https://blocked.test/a.bin', directive: 'connect-src' },

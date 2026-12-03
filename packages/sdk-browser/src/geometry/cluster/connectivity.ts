@@ -21,7 +21,7 @@ import { createListeners } from '../../../../sdk-core/src/runtime/listeners.ts'
 import { ladder } from './readBackoff.ts'
 import { probe } from './probe.ts'
 import { hearPolicy } from './policyRefusals.ts'
-import { reportUp } from './linkReport.ts'
+import { reportsUp, reportUp } from './linkReport.ts'
 
 /** Network failures within `BURST_WINDOW_MS` that close a gate. */
 const BURST_FAILURES = 3
@@ -68,6 +68,7 @@ const sayChange = () => changes.tell((error) => console.error('[trillion3d]', er
 // world says it as it says its own (`linkReport.ts`).
 let reported: string | null = null
 changes.subscribe(() => {
+  if (!reportsUp()) return
   const waits = link.waits() ?? null
   if (waits === reported) return
   reported = waits
@@ -269,10 +270,10 @@ export const link = {
     return undefined
   },
   /** What a worker this thread started waits on (`host`), told by its reports (`workerLink.ts`);
-   *  none (`undefined`) once it waits no more or is gone. */
-  heard(worker: object, host: string | undefined) {
-    if (host === workers.get(worker)) return
-    if (host === undefined) workers.delete(worker)
+   *  none (`null`) once it waits no more or is gone. */
+  heard(worker: object, host: string | null) {
+    if (host === (workers.get(worker) ?? null)) return
+    if (host === null) workers.delete(worker)
     else workers.set(worker, host)
     sayChange()
   },
