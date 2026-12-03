@@ -48,7 +48,9 @@ export function build(engine: Engine, world: World, boxes: readonly SceneBox[], 
 /**
  * The view as an object-ID view: every step between a surface's colour and the image that would
  * move it taken off by the engine's own switches — no display curve nor film curve, an exposure of
- * 1, no vignette, sharpening, local exposure, bloom, ambient occlusion, grain or fringe — and the
+ * 1, no vignette, sharpening, local exposure, bloom, ambient occlusion, grain or fringe, no pass of
+ * the effect chain (the motion blur and the bloom every world starts with: the blur gathers a
+ * moving thin object's pixels with the background's, so no pixel shows its identifier) — and the
  * temporal accumulation bypassed (`no-temporal-aa`): each image is its own frame's, a hole the
  * history would hide for a few frames shows. The camera takes the canvas's shape and the field and
  * near plane the reference draws with.
@@ -66,6 +68,7 @@ export function neutralView(world: World, canvas: { width: number; height: numbe
     localExposureDetailStrength: 1,
   }
   world.bloom = { bloomQuality: 'off' }
+  world.effects.clear()
   world.ambientOcclusion = { ambientOcclusion: false }
   world.film = { filmGrainIntensity: 0, chromaticAberration: 0 }
   world.colorGrading = { toneCurveAmount: 0, expandGamut: 0, blueCorrection: 0 }
