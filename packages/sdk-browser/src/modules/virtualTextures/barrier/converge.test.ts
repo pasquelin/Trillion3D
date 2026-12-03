@@ -97,7 +97,7 @@ test('a convergence always has room for a quiet round after a tile served on its
 // after its last convergence, no seat served a tile since and it asks no jitter phase more; an
 // image of the view drawn since at another size in the targets is no image of that convergence.
 test('a barrier finds converged the pose its view converged and holds since, and no other', () => {
-  const was = { frame: 40, served: 7, phases: 8, width: 64, height: 32 },
+  const was = { image: 40, served: 7, phases: 8, width: 64, height: 32 },
     held = { final: true, anchor: 40 }
   assert.equal(convergedBefore(was, held, 7, 8), true, 'held on the final image after it')
   assert.equal(convergedBefore(was, held, 7, 1), true, 'a wait for pages asks fewer phases')

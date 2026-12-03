@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { deferredLightingHarness } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { holdWebgpuFrame, imageDrawn, keepWebgpuFrame } from './hold.ts'
 import { createImageDelay } from './imageDelay.ts'
+import { FRAMES_NOT_DRAWN, imageCounted } from './imageCount.fixture.ts'
 import { NO_RASTERS, noRefusals } from '../../materials/graph/graphRasters.ts'
 import type { GuideSet } from '../../modules/guides/engine.ts'
 import { createScaleControl } from '../scale/scaleControl.ts'
@@ -46,7 +47,7 @@ export function settledRt() {
     coverageBudgetLimited: false,
     noOccluderHistory: false,
     deferredDrops: new Set<string>(),
-    frame: 0,
+    frame: FRAMES_NOT_DRAWN, // a loading's frames not drawn: the frame ahead of the images
     images: 0,
     frameHeld: false,
     heldEmpty: false,
@@ -195,7 +196,7 @@ export function sessionBounce(rt: ReturnType<typeof settledRt>, asked: boolean) 
 /** The image the frame entry ends on (`../render/gpuCut.ts`): the image asked submitted, so recorded (`imageDrawn`), its number moves on, the world's time it was drawn at is stamped (`WebgpuRun.drawnTime`, none without a world), the frame is kept. */
 export function keptImage(rt: WebgpuPagesRuntime) {
   imageDrawn(rt)
-  rt.run.images = ++rt.run.frame
+  imageCounted(rt.run)
   const clock = rt.context.worldClock
   rt.run.drawnTime = clock ? clock[0] : Number.NaN
   keepWebgpuFrame(rt)
