@@ -161,8 +161,10 @@ export const builtins = {
     const v = n(x) < 0 ? ~n(x) : n(x)
     return v ? 31 - Math.clz32(v) : 0xffffffff
   }),
-  // A bit search's all ones read as the `i32` it is (`shaderRunExpressions.fixture`).
+  // An integer result read as its type (`shaderRunExpressions.fixture`): an `i32` signed, a bit
+  // search's all ones −1; a `u32` wrapped to 32 bits.
   $signed: each((x) => n(x) | 0),
+  $unsigned: each((x) => n(x) >>> 0),
   array: (...values: unknown[]) => values.map($cp),
   mat2x2f: (...values: Array<number | number[]>) => Mat2Rows.of(values),
   mat3x2f: (...values: Array<number | number[]>) => Mat2Rows.of(values),

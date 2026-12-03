@@ -19,10 +19,15 @@ import {
 
 /** The bit searches: a search of an `i32` that finds no bit is −1. */
 const BIT_SEARCH = /^first(?:Leading|Trailing)Bit$/
-/** `value` read as its type: an `i32`, or a vector of them, signed — the operators run on 32 bits
- *  and answer them unsigned (`shaderRunOperators.fixture.ts`), as a bit search answers all ones. */
-const asType = (value: Expression): Expression =>
-  kindOf(value.type) === 'i' ? { js: `$signed(${value.js})`, type: value.type } : value
+/** Each integer kind's reading of 32 bits: an `i32` signed, a `u32` unsigned. */
+const READ_AS: Record<string, string> = { i: '$signed', u: '$unsigned' }
+/** `value` read as its type: an `i32`, or a vector of them, signed, a `u32` wrapped to 32 bits — the
+ *  operators run in doubles, a sum, a difference or a product past 2³² or below zero, and answer a
+ *  bitwise result unsigned (`shaderRunOperators.fixture.ts`), as a bit search answers all ones. */
+const asType = (value: Expression): Expression => {
+  const read = READ_AS[kindOf(value.type)]
+  return read ? { js: `${read}(${value.js})`, type: value.type } : value
+}
 
 /** WGSL tokens to JavaScript expressions, each with its WGSL type, the names' types read from the
  *  scopes a reader of statements opens and from the program's. */
