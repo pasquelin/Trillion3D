@@ -106,3 +106,19 @@ fn signed(a:i32,b:i32)->array<i32,4>{return array<i32,4>(a*a,-b,b<<1u,a<<16u);}`
   assert.deepEqual(run.signed(0x10000, -0x80000000), [0, -0x80000000, 0, 0])
   assert.deepEqual(run.signed(46341, 0x7fffffff), [-2147479015, -0x7fffffff, -2, -1257963520])
 })
+
+// A function the program declares is of the type it declares, whatever its name: `quadLuma` is no
+// quad built-in (those are `quadBroadcast` and `quadSwap…`), and its `f32` squared is no `i32` read
+// signed, as the flicker measure's `quadMeasuredLuma(c)*…` was, its first argument a `vec2i`.
+test('a declared function is of its declared type, its name like a built-in’s or not', () => {
+  const run = shaderRun<{ square: (q: number[]) => number; swap: (q: number[]) => number }>(
+    `fn quadLuma(q:vec2i)->f32{return f32(q.x)*0.25;}
+fn subgroupLuma(q:vec2i)->f32{return f32(q.y)*0.5;}
+fn square(q:vec2i)->f32{let m=quadLuma(q);let s=subgroupLuma(q);return m*m+s*s;}
+fn swap(q:vec2i)->f32{return quadLuma(q)-1.0;}`,
+    ['square', 'swap'],
+    {},
+  )
+  assert.equal(run.square([1, 1]), 0.0625 + 0.25)
+  assert.equal(run.swap([1, 0]), -0.75)
+})
