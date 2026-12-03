@@ -6,8 +6,8 @@
 import { gunzipSync } from 'node:zlib'
 import { alignUp } from '../../packages/math/src/scalar/integers.ts'
 
-/** The most a released archive may unpack to, in bytes: 20 MB under jsDelivr's 150 MB. */
-export const PACKAGE_SIZE_LIMIT = 130_000_000
+/** The most a released archive may unpack to, in bytes: 40 MB under jsDelivr's 150 MB. */
+export const PACKAGE_SIZE_LIMIT = 110_000_000
 
 const BLOCK = 512
 
