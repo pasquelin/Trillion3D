@@ -132,15 +132,7 @@ export function selectionPoses(run: DagRun, live: () => boolean): PosesFace {
         if (at >= 0) rewritePlacement(run, at)
       }
     },
-    takeWorldsOf(older, sent, ranks) {
-      const kept = frames.previous.adoptWorlds(older.poses, ranks)
-      // What it last received of them is what the host sent the older one (`updateWorlds`
-      // compares its next send with it); their exact translations, copied, are sent again at their
-      // next move, whatever its own packing held.
-      packed.worlds.set(sent.subarray(0, kept * 16))
-      frames.forgetOrigin(0, kept)
-      return kept
-    },
+    takeWorldsOf: (older, ranks) => frames.previous.adoptWorlds(older.poses, ranks),
     get posesMoving() {
       return frames.previous.moving
     },

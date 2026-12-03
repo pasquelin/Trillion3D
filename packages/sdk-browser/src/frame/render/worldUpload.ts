@@ -28,7 +28,8 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
  * world's placements.
  *
  * Once sent, nothing named is left: the running cut holds the rows' words and worlds, stamped at
- * their epoch (`GpuSelection.epoch`) — what every dispatch of the image reads (`checkCutEpoch`).
+ * their epoch (`GpuSelection.epoch`) — what every dispatch of the image reads; the proofs check it
+ * there (`../../placement/growth/visibleWorld.fixture.ts`), the engine's frame never throws on it.
  */
 export function uploadWorlds(rt: WebgpuPagesRuntime) {
   const moved = sendWorlds(rt),
@@ -36,18 +37,6 @@ export function uploadWorlds(rt: WebgpuPagesRuntime) {
     cut = run.gpuSelection
   if (cut && !run.movedWorlds.count) cut.epoch = run.rowsEpoch
   return moved
-}
-
-/** The image's cut reads the rows' words and worlds at their epoch, after the image's upload
- *  (`uploadWorlds`) and before its first dispatch: a cut stamped at another — never adopted, or a
- *  row write that reached none of its tables — is refused by name, as a rank layout gone stale is
- *  (`RANKS_LAYOUT_STALE`). An integer compared an image. */
-export function checkCutEpoch({ run }: Pick<WebgpuPagesRuntime, 'run'>) {
-  const cut = run.gpuSelection
-  if (cut && cut.epoch !== run.rowsEpoch)
-    throw new Error(
-      `CUT_EPOCH_STALE: the cut holds the rows at ${cut.epoch}, they are at ${run.rowsEpoch}`,
-    )
 }
 
 /** The worlds' send of `uploadWorlds`: whether the poses moved. */
