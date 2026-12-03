@@ -98,7 +98,11 @@ export async function playPath(
   }
   // Every engine frame posed in its own `beforeFrame` hook, each image shown noted with its pose,
   // and the size the main view's last image was drawn at.
-  const pairing = createPairing()
+  // Two frames stand at one pose where their eye and the point it looks at are the very same.
+  const pairing = createPairing((a, b) => {
+    const [one, two] = [eyeAt(regime, a), eyeAt(regime, b)]
+    return [...one.eye, ...one.look].every((v, k) => v === [...two.eye, ...two.look][k])
+  })
   const drawnAt: { width?: number | null; height?: number | null } = {}
   const unhooks = [
     world.beforeFrame(() => pose(pairing.posed())),
@@ -193,11 +197,12 @@ export async function playPath(
       for (const kind of now)
         await inject(kind, { engine, world, paints, meshes, late, added, frame, seed })
       pairing.want(frame)
-      // The session opening again: every image it shows while it reloads, at this pose, judged.
+      // The session opening again: every image it shows while it reloads, at this pose, judged, until
+      // it waits on nothing and the canvas holds an image of this pose (a still eye's held one too).
       if (now.includes('reopen'))
         for (
           let k = 0, seen = pairing.count;
-          world.loading.waiting || pairing.count === seen;
+          world.loading.waiting || (pairing.count === seen && pairing.shown !== frame);
           k++
         ) {
           if (k >= RELOAD_MOST)
