@@ -53,7 +53,8 @@ export interface WhyImage {
   compile: string | null
   /** Asked and not drawn (`notDrawn`), why: its cut did not run (`tablesHeld`), a target was missing
    *  (`targets`), its encode failed (`encodeFailed`), the root cover was not resident
-   *  (`coverPending`), or nothing was submitted (`unsubmitted`); `null` for any other image. */
+   *  (`coverPending`), nothing was submitted (`unsubmitted`), or it was drawn for its slot and
+   *  dropped before it (`owedDropped`); `null` for any other image. */
   notDrawn: NotDrawnReason | null
 }
 

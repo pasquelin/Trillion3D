@@ -11,10 +11,11 @@ import type { SizedTexture } from '../../gpu/core/sizedTexture.ts'
 import { NO_IMAGE } from '../../gpu/core/canvasRecord.ts'
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
 import { flightSent } from '../framePaceFlight.ts'
-import { presentHeld, presentTexture } from './present.ts'
+import { canvasHolds, presentHeld, presentTexture } from './present.ts'
 import { followAside, keepAside, letAsideGo } from './owedAside.ts'
 import { imageSent, stepPut, takeStep } from './imageDelay.ts'
-import { dropForSlot, owedForSlot, shownAtSlot, slotTickDraws } from './slotShown.ts'
+import { dropForSlot, owedForSlot, shownAtSlot } from './slotShown.ts'
+import { notePyramidDrawn } from '../render/cutPyramid.ts'
 
 /** The main image owed at its slot while a frame drawn before it went on, and that frame's submit
  *  held for it (`WebgpuRunState.owed`): one record a run, its fields written in place. */
@@ -101,8 +102,6 @@ export function presentAtSlot(
   const { run, gpu } = rt,
     { owed } = run
   let put = false
-  // A tick that draws: its frame tells the images drawn for their slot put on from now.
-  if (!skips) slotTickDraws(run)
   if (owed && Number.isFinite(owed.due) && (!skips || owed.due <= at)) put = release(rt, owed)
   if (Number.isFinite(run.presentDue) && (!skips || run.presentDue <= at)) {
     if (!skips && run.presentDue > at && slot && alone) {
@@ -113,11 +112,7 @@ export function presentAtSlot(
       owing.kept = gpu.canvasOnly
       owing.display = gpu.composedDisplay
       owedForSlot(run)
-    } else if (gpu.device && !run.lost && presentHeld(rt, gpu.device, frameTargetsAwaited(rt))) {
-      put = true
-      stepPut(run.delay, run.delay.waiting)
-      shownAtSlot(run, 'due')
-    } else dropForSlot(run, 'due')
+    } else if (presentDueImage(rt)) put = true
     run.presentDue = run.delay.waiting = NaN
   }
   const { flight } = rt.views.main.scale
@@ -128,6 +123,19 @@ export function presentAtSlot(
   }
   flight.begun = skips ? NaN : at
   if (owed) followAside(rt, owed, !skips)
+  return put
+}
+
+/** The image due at its slot put on the canvas (`presentHeld`): shown there, or already shown — the
+ *  canvas holds it as it was presented (`canvasHolds`) —; else, never put on, dropped. Whether it
+ *  was put on now. */
+function presentDueImage(rt: WebgpuPagesRuntime) {
+  const { run, gpu } = rt
+  const holds = canvasHolds(rt)
+  const put = !!gpu.device && !run.lost && presentHeld(rt, gpu.device, frameTargetsAwaited(rt))
+  if (put) stepPut(run.delay, run.delay.waiting)
+  if (put || holds) shownAtSlot(rt, 'due')
+  else dropForSlot(rt, 'due')
   return put
 }
 
@@ -202,8 +210,8 @@ function release(rt: WebgpuPagesRuntime, owed: OwedImage) {
       : presentOwed(rt, kept, display, part !== undefined)
     if (put) {
       stepPut(run.delay, step)
-      shownAtSlot(run, 'owed')
-    } else dropForSlot(run, 'owed')
+      shownAtSlot(rt, 'owed')
+    } else dropForSlot(rt, 'owed')
     return put
   } finally {
     gpu.displayImage = shown
@@ -267,6 +275,8 @@ function sendPart(
   timing.frameSelection = selection
   const { held, heldBegun } = flight
   submitMain(rt, gpu.device!, part, height, width, true, held, heldBegun, rt.run.delay.held, true)
+  // Its pyramid stands for the next image once its work is sent (`notePyramidDrawn`).
+  notePyramidDrawn(rt)
   then?.(rt)
 }
 
@@ -356,7 +366,7 @@ export function sendImage(
     if (owed && Number.isFinite(owed.due) && owed.part === undefined) {
       if (presented && owed.drawnAside && !Number.isFinite(run.presentDue)) {
         clearOwed(owed)
-        dropForSlot(run, 'owed')
+        dropForSlot(rt, 'owed')
       } else release(rt, owed)
     }
     return submitMain(rt, device, part, height, width, presented, due, begun, step, false)
@@ -417,9 +427,10 @@ export function dropOwed(rt: WebgpuPagesRuntime) {
   const { part, selection } = owed
   clearOwed(owed)
   letAsideGo(rt, owed)
-  dropForSlot(rt.run, 'owed')
+  dropForSlot(rt, 'owed')
+  // The image due at its slot goes with the session too, its frame held or sent.
+  dropForSlot(rt, 'due')
   if (part === undefined) return
-  dropForSlot(rt.run, 'due')
   rt.timing.frameEncoder = part
   rt.timing.frameSelection = selection
   abandonFrameEncoder(rt)

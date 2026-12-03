@@ -14,10 +14,11 @@ import {
   temporalRt,
 } from '../../frame/loop/hold.fixture.ts'
 import { holdFrame } from '../../frame/loop/holdFrame.fixture.ts'
+import { holdWebgpuFrame, imageNotDrawn } from '../../frame/loop/hold.ts'
 import { deferredLightingHarness } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { createWhyRecord, stampCause } from './record.ts'
 import { openWhy } from './window.ts'
-import { CAUSE, DRAWN_BECAUSE, WHY_CAUSES } from './names.ts'
+import { CAUSE, DRAWN_BECAUSE, NOT_DRAWN, WHY_CAUSES } from './names.ts'
 import { worldDiagnostic } from '../../session/world/handles.ts'
 import { applySkyToRuntime, skyStateOf } from '../../modules/sky/kit.fixture.ts'
 import { SCENE, word } from '../../frame/render/skyFollow.fixture.ts'
@@ -182,6 +183,22 @@ test('the frame-difference view records the term `frameDifference`: it draws eve
     [['drawn', 'frameDifference', []]],
   )
   assert.equal(rt.run.drawnBecause, 'frameDifference')
+})
+
+test('an image a term asked and that was not drawn counts no term: none drew it', () => {
+  const { rt, device, why } = establishedRt()
+  const reader = openWhy(why)
+  Object.assign(rt.run, { diagnostic: 'frame-difference' })
+  assert.equal(holdWebgpuFrame(rt, device), false, 'asked by its term')
+  imageNotDrawn(rt, NOT_DRAWN.targets)
+  const window = reader.read()!
+  assert.deepEqual(
+    window.images.map(({ verdict, term, notDrawn }) => [verdict, term, notDrawn]),
+    [['notDrawn', 'frameDifference', 'targets']],
+    'the row keeps the term it was asked by',
+  )
+  assert.equal(window.counts.main?.terms.frameDifference, undefined, 'counted as drawn by none')
+  assert.deepEqual(window.counts.main?.verdicts, { notDrawn: 1 })
 })
 
 test('the progress is what the hold compared, read before the image drawn moves the clock', () => {
