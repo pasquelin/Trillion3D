@@ -21,6 +21,7 @@ import {
   listenPolicy,
   policyBlocked,
   refusedByPolicy,
+  editedDirective,
   type PolicyRefusal,
 } from './policyRefusals.ts'
 
@@ -122,7 +123,7 @@ const blockedByPolicy = ({ named }: Read, refusal: PolicyRefusal) =>
   policyBlocked(
     named,
     refusal,
-    `${named}: refused by the page's Content-Security-Policy (${refusal.directive} blocks ${refusal.blocked}): allow that origin in ${refusal.directive}, or serve the engine from an origin it allows`,
+    `${named}: refused by the page's Content-Security-Policy (${refusal.directive} blocks ${refusal.blocked}): allow that origin in ${editedDirective(refusal)}, or serve the engine from an origin it allows`,
   )
 
 /** One request of `read`, with `headers`, behind its origin's gate but for a folder held in memory,
