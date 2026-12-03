@@ -115,16 +115,15 @@ function copyHeld(
     return Math.max(0, n)
   }
   const { runs, runCount } = runsWithin(ranks, before)
+  /** The placements of run `r` within `k`'s room. */
+  const lengthOf = (r: number) => Math.min(runs[r * 3 + 2], k.count - runs[r * 3 + 1])
   let kept = 0
-  if (runCount === 0) return kept
+  for (let r = 0; r < runCount; r++) if (lengthOf(r) > 0) kept = runs[r * 3 + 1] + lengthOf(r)
+  // No run within the room: no command buffer sent for nothing.
+  if (!kept) return kept
   submitCopies(k.device, (encoder) => {
-    for (let r = 0; r < runCount; r++) {
-      const at = runs[r * 3 + 1],
-        length = Math.min(runs[r * 3 + 2], k.count - at)
-      if (!(length > 0)) continue
-      copyPoses(encoder, from, to, runs[r * 3], length, at)
-      kept = at + length
-    }
+    for (let r = 0; r < runCount; r++)
+      if (lengthOf(r) > 0) copyPoses(encoder, from, to, runs[r * 3], lengthOf(r), runs[r * 3 + 1])
   })
   return kept
 }

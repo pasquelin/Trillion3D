@@ -129,3 +129,21 @@ test('the placements made since the last drawn frame are the ranks from bornFirs
   grown.poses.drawn()
   assert.equal(grown.poses.bornFirst, 8)
 })
+
+// A compaction whose kept placements all lie past the new cut's room copies none: no command buffer
+// is made and sent for nothing.
+test('a compaction that keeps no placement within the new cut’s room submits nothing', () => {
+  const { poses, older } = swapped(0, 2, 2)
+  let submits = 0
+  const queue = poses.kept.device.queue,
+    submit = queue.submit.bind(queue)
+  queue.submit = (buffers) => (submits++, submit(buffers))
+  assert.equal(
+    poses.adoptWorlds(
+      older,
+      renumberingOf(2, () => true),
+    ),
+    0,
+  )
+  assert.equal(submits, 0)
+})
