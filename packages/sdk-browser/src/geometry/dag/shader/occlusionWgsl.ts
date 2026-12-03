@@ -17,6 +17,11 @@ export const OCCLUSION_BINDING = { pyramid: 4, levels: 5 } as const
  *  the cut runs one pass and no pyramid hides a box; the pixel centres still cull. */
 export const OCCLUSION_TWO_PASS = 1
 
+/** The bit of the same word saying the placement tree was not fitted again to every move its
+ *  members made (`../tree/treeFollow.ts`, `stale`): its cells' boxes are not their members', and no
+ *  test reads them (`boxSight`). */
+export const OCCLUSION_TREE_STALE = 2
+
 /** True when `uniforms` run the occlusion in two passes: the main view's cut, and a view's aside. */
 export const twoPassOf = (uniforms: { readonly occlusion?: number }) =>
   ((uniforms.occlusion ?? 0) & OCCLUSION_TWO_PASS) !== 0
@@ -122,7 +127,7 @@ function dagOcclusionWgsl(pyramid: boolean) {
   return wgslBlock(
     pyramid ? 'DAG_OCCLUSION_WGSL' : 'DAG_CUT_PASS_WGSL',
     pyramid ? [PYRAMID_BOX_WGSL, NO_INDEX, DAG_HELD_WORDS_WGSL] : [DAG_HELD_WORDS_WGSL],
-    `${pyramid ? PYRAMID_BINDINGS : ''}${wgslConsts({ OCCLUSION_TWO_PASS, CUT_MAIN, CUT_POST, BOX_CULLED, BOX_SEEN, BOX_OCCLUDED })}
+    `${pyramid ? PYRAMID_BINDINGS : ''}${wgslConsts({ OCCLUSION_TWO_PASS, OCCLUSION_TREE_STALE, CUT_MAIN, CUT_POST, BOX_CULLED, BOX_SEEN, BOX_OCCLUDED })}
 ${pyramid ? PYRAMID_CLIP : ''}/** The cut's pass, which the main pass's prepare and the post pass's open write (\`dagPrepare\`,
  *  \`dagPostPrepare\`): as a level's thread holds it (\`heldPass\`), else read. */
 fn cutPass()->u32{if(heldPass!=NO_INDEX){return heldPass;}return atomicLoad(&work[passWord()]);}
@@ -147,15 +152,21 @@ fn poseNow(w:u32)->mat4x4f{if(w==NO_INDEX){return RENDER_FRAME;}return preparedP
 fn poseBefore(w:u32)->mat4x4f{if(w==NO_INDEX){return RENDER_FRAME;}return placedBefore(w);}
 /** The verdict on the box \`lo\`–\`hi\` of placement \`w\` (\`NO_INDEX\`, a box of the render frame),
  *  grown by the deformation reach, once it passed the frustum: at its pose now under this image's
- *  matrix, at its pose before under the previous image's (\`poseNow\`, \`poseBefore\`). */
+ *  matrix, at its pose before under the previous image's (\`poseNow\`, \`poseBefore\`). On stale data,
+ *  seen with no pyramid read, in both passes: a cell of a tree fitted late (\`OCCLUSION_TREE_STALE\`),
+ *  its box not its members' — not even its pixel centres read —; a placement made since the image
+ *  before was drawn (\`bornFirst\`, \`../previousPoses.ts\`), which no pyramid of the image before saw.
+ *  Three compares a box. */
 fn boxSight(lo:vec3f,hi:vec3f,w:u32)->u32{
+ let mode=cutView.occlusion;
+ if(w==NO_INDEX&&(mode&OCCLUSION_TREE_STALE)!=0u){return BOX_SEEN;}
  let c=0.5*(lo+hi);let e=0.5*(hi-lo)+vec3f(deformReach);
  let size=cutView.viewSize;
  let now=clipBox(c,e,cutView.viewProj*poseNow(w),cutView.depthMap);
  let rect=centreRect(now.lo.xy,now.hi.xy,size);
  if(!coversCentre(rect)){return BOX_CULLED;}
- let mode=cutView.occlusion;
  if((mode&OCCLUSION_TWO_PASS)==0u){return BOX_SEEN;}
+ if(w!=NO_INDEX&&w>=cutView.bornFirst){return BOX_SEEN;}
  if(cutPass()==CUT_POST){
   if(!now.crossesNear&&!pyramidShows(rect,now.hi.z)){return BOX_CULLED;}
   return BOX_SEEN;

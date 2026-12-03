@@ -9,7 +9,7 @@ import {
   CULL_SPHERE_EDGE_OFF,
 } from '../../geometry/dag/shader/viewsWgsl.ts'
 import { taaRenderMatrix } from '../../post/taa/frame.ts'
-import { writeCutOcclusion } from './cutPyramid.ts'
+import { notePyramidDrawn, writeCutOcclusion } from './cutPyramid.ts'
 import { pyramidStands } from './pyramidSources.ts'
 import { primeHizFrame } from './primeHiz.ts'
 import { writeCutViewSet } from './cutViewSet.ts'
@@ -241,7 +241,9 @@ function encodeImage(rt: WebgpuPagesRuntime, gpuDevice: GPUDevice, cam: EngineCa
   // one that holds its submit for the last image's slot drew it (`../loop/slot.ts`).
   if (run.imageRevision === imageBeforeEncode && !holdsImage(rt))
     return imageNotDrawn(rt, NOT_DRAWN.unsubmitted)
-  // Submitted: its verdict published and its poses kept, before the hold keeps it.
+  // Submitted: its pyramid stands for the next image, its verdict published and its poses kept,
+  // before the hold keeps it.
+  notePyramidDrawn(rt)
   imageDrawn(rt)
   // The world's time the view's image was drawn at, stamped once it is submitted — never for a
   // frame that drew none —: every pass of the next image, and the hold, compare the time with the

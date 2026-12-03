@@ -60,6 +60,9 @@ export type Kept = {
   follows: ReturnType<typeof createPoseFollows>
   drawing: boolean
   drawn: boolean
+  /** The first rank of the placements made since the last drawn frame — appended, or added by the
+   *  cut that replaced another —, its table's count for none: no pyramid of that frame saw them. */
+  bornFirst: number
 }
 
 /**
@@ -88,6 +91,10 @@ function adoptKept(k: Kept, older: Kept, ranks?: Renumbering) {
   k.moved.whole = true
   k.drawing = older.drawing
   k.drawn = older.drawn
+  // Those the older one held made since the last drawn frame, at their new ranks, and those it
+  // adds behind them.
+  const born = Math.min(older.bornFirst, before)
+  k.bornFirst = ranks ? keptBefore(ranks, born) : born
 }
 
 /** The poses `from` holds of the placements `older` holds — never the room its tables keep: past
@@ -148,6 +155,15 @@ function noteDrawing(k: Kept) {
 function noteDrawn(k: Kept) {
   noteDrawing(k)
   k.drawn = true
+  k.bornFirst = k.count
+}
+
+/** Placements `[first, first + n)` take their pose as `k`'s worlds' table holds it, at once: made
+ *  since the last drawn frame (`Kept.bornFirst`). */
+function bornPoses(k: Kept, first: number, n: number) {
+  if (n <= 0) return
+  k.bornFirst = Math.min(k.bornFirst, first)
+  submitCopies(k.device, (encoder) => copyPoses(encoder, k.worlds, k.table, first, n))
 }
 
 /** A table made: its first frame copies as one that follows a drawn frame. */
@@ -186,7 +202,9 @@ const previousTable = (device: GPUDevice, count: number, make?: TextureMaker) =>
  * A placement made — the whole table, or those a growth appends (`born`) — takes its pose at once,
  * behind the writes that sent it: it was drawn at no other; a cut made anew over the placements of
  * the one it replaces takes that one's kept poses and worlds of them (`adopt`, `adoptKept`), each
- * at the rank a compaction gave it.
+ * at the rank a compaction gave it. Those made since the last drawn frame — appended behind the
+ * others, as a growth adds them — are the ranks from `bornFirst` on until a frame is drawn: no
+ * pyramid of that frame saw them, and the occlusion sees them (`shader/occlusionWgsl.ts`).
  *
  * An instance that took another slot of its object since the last drawn frame takes the pose the
  * placement of that slot holds here, copied behind the moved poses as the frame opens; one new to
@@ -207,12 +225,8 @@ export function createPreviousPoses(
    *  (`../../placement/compose/gpuComposeEncode.ts`). */
   const moved = movedList()
   const follows = createPoseFollows(device, worlds, table, count, moved)
-  const kept: Kept = { device, worlds, table, count, held, moved, follows, ...DRAWN }
-  /** Placements `[first, first + n)` take their pose as the worlds' table holds it, at once. */
-  const born = (first: number, n: number) => {
-    if (n > 0) submitCopies(device, (encoder) => copyPoses(encoder, worlds, table, first, n))
-  }
-  born(0, count)
+  const kept: Kept = { device, worlds, table, count, held, moved, follows, ...DRAWN, bornFirst: 0 }
+  bornPoses(kept, 0, count)
   return joined({
     /** The record table the cut's group binds (`shader/bindings.ts`, `previous`). */
     table,
@@ -229,7 +243,7 @@ export function createPreviousPoses(
       copyHeld(kept, older.kept, ranks, older.kept.worlds, worlds),
     /** Placement `w`, whose pose a send or a composition moved. */
     moved: (w: number) => noteMovedRank(moved, w),
-    born,
+    born: (first: number, n: number) => bornPoses(kept, first, n),
     /** Placements `[first, end)` a growth appended take their own pose as the first frame that
      *  draws them posed it (`poseFollows.ts`, `arrive`). */
     arrive: follows.arrive,
@@ -240,6 +254,10 @@ export function createPreviousPoses(
     drawing: () => noteDrawing(kept),
     /** One was submitted at them (`noteDrawn`): the next frame keeps them (`keep`). */
     drawn: () => noteDrawn(kept),
+    /** The first placement made since the last drawn frame (`Kept.bornFirst`). */
+    get bornFirst() {
+      return kept.bornFirst
+    },
     /** Whether a pose moved since the last copy: the worlds' table and this one differ. */
     get moving() {
       return !isEmpty(moved)
