@@ -41,3 +41,17 @@ test('an image noted while no reader was open is counted by none', () => {
   settleImage(run, { filed: -1, role: VIEW_ROLE.main, because: CLOUDS }, VERDICT.drawn, -1)
   assert.equal(reader.read()?.counts.main, undefined)
 })
+
+test('an image filed before a reader opened is counted for none once it settles: that reader never held it', () => {
+  const why = createWhyRecord()
+  openWhy(why)
+  why.ring.filed = 5
+  // A reader opened after the image's row, filed at 3, was filed.
+  const reader = openWhy(why)
+  const run = { gate: { why } } as unknown as Parameters<typeof settleImage>[0]
+  settleImage(run, { filed: 3, role: VIEW_ROLE.main, because: CLOUDS }, VERDICT.drawn, -1)
+  assert.equal(reader.read()?.counts.main, undefined, 'nothing gained in its window')
+  settleImage(run, { filed: 5, role: VIEW_ROLE.main, because: CLOUDS }, VERDICT.drawn, -1)
+  why.ring.filed = 6
+  assert.deepEqual(reader.read()?.counts.main?.verdicts, { drawn: 1 }, 'one filed since: counted')
+})
