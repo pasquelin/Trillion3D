@@ -26,3 +26,23 @@ fn unsigned(x:u32)->vec2u{return vec2u(firstLeadingBit(x),firstTrailingBit(x));}
   assert.deepEqual(run.unsigned(0), [0xffffffff, 0xffffffff])
   assert.deepEqual(run.unsigned(12), [3, 2])
 })
+
+// WGSL shifts a signed integer right arithmetically, its sign copied in, and an unsigned one
+// logically: `-140000 >> 15u` is −5 as an `i32`, and 0xffffffff >> 15u is 131071 as a `u32`.
+test('a right shift keeps an i32’s sign and fills a u32 with zeros, a scalar and a vector’s each component', () => {
+  const run = shaderRun<{
+    signed: (x: number[]) => number[]
+    scalar: (x: number) => number
+    unsigned: (x: number) => number
+  }>(
+    `fn signed(x:vec2i)->vec2i{return x>>vec2u(15u);}
+fn scalar(x:i32)->i32{let s=x>>2u;return s;}
+fn unsigned(x:u32)->u32{return x>>15u;}`,
+    ['signed', 'scalar', 'unsigned'],
+    {},
+  )
+  assert.deepEqual(run.signed([-140000, -1]), [-5, -1])
+  assert.deepEqual(run.signed([140000, 0]), [4, 0])
+  assert.equal(run.scalar(-8), -2)
+  assert.equal(run.unsigned(0xffffffff), 131071)
+})
