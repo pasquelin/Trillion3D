@@ -5,9 +5,11 @@
  * at the page — at its document, heard on the window, and at a worker's own global scope —, naming
  * the address it blocked. Heard here, an enforced violation tells `checked` that its read would
  * fail again in this page whatever the network does: refused at once by name, never waited on as
- * an outage. A violation only reported (`Content-Security-Policy-Report-Only`) blocked nothing. It
- * imports nothing, so a worker loads it alone.
+ * an outage. A violation only reported (`Content-Security-Policy-Report-Only`) blocked nothing. A
+ * worker's refusals are told to the thread that started it (`linkReport.ts`), which takes them as
+ * its own. It imports nothing that touches the page, so a worker loads it alone.
  */
+import { reportUp } from './linkReport.ts'
 
 /** What a violation said: the address it blocked and the directive that blocked it. */
 export type PolicyRefusal = { readonly blocked: string; readonly directive: string }
@@ -47,21 +49,32 @@ const CODE = new Set(['eval', 'wasm-eval'])
 let codeRefusal: PolicyRefusal | undefined
 const codeWaiters = new Set<() => void>()
 
-/** A violation heard: an enforced one kept by the address it blocked, or as the code the page may
- *  not compile. */
+/** A violation heard: an enforced one taken (`notePolicyRefusal`). */
 function heard(event: Event) {
   const { blockedURI, effectiveDirective, violatedDirective, disposition } = event as Violation
-  if (disposition === 'report') return
-  const directive = effectiveDirective || violatedDirective || 'policy'
-  if (CODE.has(blockedURI ?? '')) {
-    codeRefusal = { blocked: blockedURI!, directive }
-    return codeWaiters.forEach((wake) => wake())
+  if (disposition === 'report' || !blockedURI) return
+  notePolicyRefusal({
+    blocked: blockedURI,
+    directive: effectiveDirective || violatedDirective || 'policy',
+  })
+}
+
+/** A refusal of the page's policy, heard here or in a worker this thread started (`workerLink.ts`):
+ *  kept by the address it blocked, or as the code the page may not compile; the gates told, and
+ *  the thread that started this one, where it is a worker (`reportUp`). */
+export function notePolicyRefusal(refusal: PolicyRefusal) {
+  const { blocked: named, directive } = refusal
+  if (CODE.has(named)) {
+    codeRefusal = { blocked: named, directive }
+    codeWaiters.forEach((wake) => wake())
+  } else {
+    const blocked = unfragmented(named)
+    if (!blocked) return
+    refusals.set(blocked, { blocked, directive })
+    const { origin } = new URL(blocked)
+    told.forEach((hook) => hook(origin))
   }
-  const blocked = unfragmented(blockedURI ?? '')
-  if (!blocked) return
-  refusals.set(blocked, { blocked, directive })
-  const { origin } = new URL(blocked)
-  told.forEach((hook) => hook(origin))
+  reportUp({ refused: { blocked: named, directive } })
 }
 
 /** The violations heard from now on, where the platform has events: the page, or a worker. */
@@ -84,7 +97,7 @@ export function refusedByPolicy(url: string): PolicyRefusal | undefined {
 
 /** The wait, ms, for the violation of a compile that just failed: the browser fires it in a task of
  *  its own, after the compile threw. Paid only by a compile that failed. */
-export const COMPILE_SETTLE_MS = 100
+const COMPILE_SETTLE_MS = 100
 
 /** Whether `error`, a compile's failure, says the page's policy refused it — what an engine that
  *  fires no violation leaves to read. */

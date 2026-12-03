@@ -251,8 +251,9 @@ the distance fields built of those the first image waits for. The models' count 
 in flight together, only moves forward, and starts again once the last one ends; the meshes' and
 the fields' counts only move forward too; the pages' total is those loaded and those still on
 their way. A step said never goes back to the meshes once a later one was said. Whatever the step,
-while a read of the page waits for the network — any world's or loader's: a gate closed by failed
-requests (« Files over HTTP ») — the step said is `network`, its words the host waited on
+while a read waits for the network — any world's or loader's, on the page or in one of the
+engine's workers (a mesh cut there reads the engine's module): a gate closed by failed requests
+(« Files over HTTP ») — the step said is `network`, its words the host waited on
 (`Waiting for cdn.example.com (network, or blocked by the page's policy)`: a request cannot tell
 the two apart), with no count, and the step under way comes back once the link answers. An
 address cut off (CORS, a refusal) is no wait on the network: its read fails by name. While the
@@ -383,7 +384,8 @@ workers: heard, the read is refused at once, never waited on nor probed —
 `RESOURCE_BLOCKED_BY_POLICY` (`details.url`, `details.directive`, `details.blocked`,
 `details.cutOff`), every later read of that address, or of its origin where the browser named the
 origin alone, refused with no request, a read waiting at that origin's gate let go to the same
-refusal. A page whose `script-src` lacks `'wasm-unsafe-eval'` may not compile WebAssembly: the
+refusal. A refusal heard in one of the engine's workers is told to the page, which refuses that
+address too. A page whose `script-src` lacks `'wasm-unsafe-eval'` may not compile WebAssembly: the
 engine's module (`kernels.wasm`) is then refused by the same code, `details.directive`
 `script-src`, its message naming the source to add, said at every ask without compiling again. A
 violation only reported (`Content-Security-Policy-Report-Only`) blocks nothing. A
