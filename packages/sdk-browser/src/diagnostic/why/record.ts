@@ -96,6 +96,10 @@ export type WhyRecord = {
    *  `pipelines` waited for (`noteHeldCompile`), the ledger's own string; read only for such an
    *  image. Made at the first one, `null` before. */
   compiles: (string | null)[] | null
+  /** The ring's index of the next image when its newest reader opened (`openWhy`): an image filed
+   *  before it is in no window of that reader, and is never counted for it once it settles
+   *  (`settleImage`). */
+  openedAt: number
 }
 
 /** A world's record of why each image was drawn or held, nothing open: its ring is made at the
@@ -108,6 +112,7 @@ export const createWhyRecord = (): WhyRecord => ({
   progress: { sinceChange: NaN, forgetting: NaN, images: NaN, needed: NaN },
   progressAt: -1,
   compiles: null,
+  openedAt: 0,
 })
 
 /** The image filed at word `at` of `why`'s ring waited for the compile `label`: kept by its slot,
