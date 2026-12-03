@@ -6,7 +6,8 @@
 // —, so two triangles sharing an edge never both nor neither take it. `judge.ts` holds the engine's
 // image to it. Pure.
 import type { SceneBox, Vec3 } from './scene.ts'
-import { length3 } from '../../../../packages/math/src/vector/vector.ts'
+import { dotVector3 as dot } from '../../../../packages/math/src/vector/vector.ts'
+import { cross, subtract as sub, unit } from '../../../../packages/math/src/vector/vectorTuple.ts'
 import { perspectiveSlope } from '../../../../packages/math/src/projection/camera.ts'
 
 /** A view as the reference draws it: the eye, the point it looks at, the vertical field in degrees,
@@ -18,18 +19,6 @@ export type RefView = {
   near: number
   width: number
   height: number
-}
-
-const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-const cross = (a: Vec3, b: Vec3): Vec3 => [
-  a[1] * b[2] - a[2] * b[1],
-  a[2] * b[0] - a[0] * b[2],
-  a[0] * b[1] - a[1] * b[0],
-]
-const unit = (a: Vec3): Vec3 => {
-  const n = length3(a[0], a[1], a[2])
-  return [a[0] / n, a[1] / n, a[2] / n]
 }
 
 /** The eight corners of a box, and its twelve triangles by corner. */

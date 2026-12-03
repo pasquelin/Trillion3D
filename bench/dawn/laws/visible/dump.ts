@@ -36,18 +36,18 @@ function difference(reference: Uint16Array, drawn: Uint16Array) {
 /** The most frequent colours the engine drew where the reference names an object, each with the
  *  colour asked there through `transfer` and its count. */
 function colourCounts(rgba: Uint8Array, reference: Uint16Array, transfer: Transfer) {
-  const counts = new Map<string, { asked: string; count: number }>()
+  const counts = new Map<string, number>()
   for (let k = 0; k < reference.length; k++) {
     if (!reference[k]) continue
     const drawn = `${rgba[k * 4]},${rgba[k * 4 + 1]},${rgba[k * 4 + 2]}`
     const asked = idColor(reference[k], transfer).map(Math.round).join(',')
     const key = `${drawn} for ${asked}`
-    counts.set(key, { asked, count: (counts.get(key)?.count ?? 0) + 1 })
+    counts.set(key, (counts.get(key) ?? 0) + 1)
   }
   return [...counts]
-    .sort((a, b) => b[1].count - a[1].count)
+    .sort((a, b) => b[1] - a[1])
     .slice(0, 24)
-    .map(([key, { count }]) => `${count} px: drawn ${key}`)
+    .map(([key, count]) => `${count} px: drawn ${key}`)
 }
 
 /** Writes frame `frame`'s images and numbers under `dir`, `width` × `height`; returns the files. */

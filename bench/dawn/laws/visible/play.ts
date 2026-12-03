@@ -4,6 +4,7 @@
 // canvas is read back as the engine's object-ID view and judged against the brute-force reference
 // of the same pose (`reference.ts`). Runs on the GPU, one path a process (`path.ts`), which `run.ts`
 // spawns under the bench lock.
+import { Buffer } from 'node:buffer'
 import type { BenchBrowser } from '../../page/dom.ts'
 import type { BenchGpu } from '../../machine/device.ts'
 import type { World } from '../../../../packages/sdk-browser/src/session/world/world.ts'
@@ -117,8 +118,9 @@ export async function playPath(
     /** The image judged last. */
     let last: Uint8Array | null = null
     for (let frame = 0; frame < PATH_FRAMES; frame++) {
-      for (const event of EVENTS.filter((one) => one.frame === frame))
-        await inject(event.kind, {
+      const now = EVENTS.filter((one) => one.frame === frame).map(({ kind }) => kind)
+      for (const kind of now)
+        await inject(kind, {
           engine,
           world,
           paints,
@@ -130,7 +132,7 @@ export async function playPath(
           seed,
         })
       pairing.want(frame)
-      if (event(frame, 'reopen') && options.reopen) await settleLoading(frames, clock, 300_000)
+      if (now.includes('reopen') && options.reopen) await settleLoading(frames, clock, 300_000)
       // Frames given until the canvas holds an image drawn with this frame's pose.
       let tries = 0
       while (pairing.shown !== frame && tries++ < MOST_TRIES) await runFrames(frames, clock, 1)
@@ -140,7 +142,8 @@ export async function playPath(
         continue
       }
       const image = await readRgba(rig.gpu, rig.gpu.held.device!, context.current!)
-      if (regime !== 'still' && last && sameBytes(last, image.rgba)) result.staleShown.push(frame)
+      if (regime !== 'still' && last && Buffer.compare(last, image.rgba) === 0)
+        result.staleShown.push(frame)
       last = image.rgba
       const { eye, look } = eyeAt(regime, frame)
       const view: RefView = { eye, look, fov: FOV, near: NEAR, ...image }
@@ -167,7 +170,7 @@ export async function playPath(
       const shownNow = pixelsOf(reference)
       const after = EVENTS.filter((one) => one.frame <= frame).at(-1)?.kind ?? 'none'
       watch?.take(frame, image, reference, read.drawn, read.transfer, {
-        injected: EVENTS.filter((one) => one.frame === frame).map(({ kind }) => kind),
+        injected: now,
         lastEvent: after,
         late: [...added.keys()],
         tries,
@@ -191,14 +194,6 @@ export async function playPath(
     world.dispose()
   }
 }
-
-/** Whether two images hold the same bytes. */
-const sameBytes = (a: Uint8Array, b: Uint8Array) =>
-  a.length === b.length && a.every((value, k) => value === b[k])
-
-/** Whether `frame` holds an event of `kind`. */
-const event = (frame: number, kind: string) =>
-  EVENTS.some((one) => one.frame === frame && one.kind === kind)
 
 /** An event of the path injected before its frame. */
 async function inject(
