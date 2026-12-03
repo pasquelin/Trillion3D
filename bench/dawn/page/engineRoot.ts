@@ -76,9 +76,10 @@ export function engineRoot(dir: string | undefined, dirtyOk: boolean): EngineRoo
   }
 }
 
-/** What an export of a commit always holds: the engine's packages and the bench's kit the pages
- *  (and the site's kit) read. */
-const ENGINE_PARTS = ['packages', 'bench/kit']
+/** What an export of a commit always holds: the engine's packages, the package's manifest the
+ *  engine reads its version in (`SDK_VERSION`), and the bench's kit the pages (and the site's kit)
+ *  read. */
+const ENGINE_PARTS = ['packages', 'package.json', 'bench/kit']
 
 /**
  * The paths `parts` of the commit `commit` of this repository, out of git (`git archive`, no
