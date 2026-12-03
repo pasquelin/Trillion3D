@@ -391,6 +391,10 @@ fn analysisView(mode:u32,c:vec2i,word:u32,cellError:f32,cellCount:f32,plain:f32,
 const STORE_REJECTION_TEXT = `
 fn storeRejection(g:vec2i,size:vec2i,words:vec4f){
  textureStore(rejectionOut,g,words);
+ // Only the history update's read at the step 2 reaches past the grid (\`analysisAt\`); at the step 1
+ // it loads the texel's own. One step, \`analysisStepOf\`: the update reads it in its uniform
+ // (\`view.shadingStep.x\`), this program as its constant (\`STEP\`).
+ if(STEP==1){return;}
  let past=(g==size-vec2i(1))&(size<vec2i(view.shadingGrid.xy));
  if(past.x){textureStore(rejectionOut,vec2i(size.x,g.y),words);}
  if(past.y){textureStore(rejectionOut,vec2i(g.x,size.y),words);}

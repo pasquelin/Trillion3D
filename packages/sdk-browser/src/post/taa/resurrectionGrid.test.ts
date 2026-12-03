@@ -222,3 +222,39 @@ test("the rejection's stores read the target's size from the uniform, never aski
   leftInTarget((x, y) => [x / 4, y / 4, 0, 0], 3, [0, 0, 0, 0])
   assert.equal(asked.dimensions, 0, 'the texels written asked the target its size')
 })
+
+/** The stores the rejection's program of the step `step` makes to store one texel `g` of an image
+ *  whose grid is three texels a side, in a target of `GRID`. */
+function storesAt(step: number, g: number[]) {
+  let stores = 0
+  const { storeRejection } = shaderRun<{
+    storeRejection: (g: number[], size: number[], words: Words) => void
+  }>(rejectShadingShader('rgba8unorm'), ['storeRejection'], {
+    STEP: step,
+    rejectionOut: {},
+    view: { shadingGrid: [GRID, GRID, 1 / GRID, 1 / GRID] },
+    textureStore: () => {
+      stores++
+    },
+  })
+  storeRejection(g, [3, 3], [0, 0, 0, 0])
+  return stores
+}
+
+test('only the program of the step 2, whose read gathers past the grid, stores past it (#1636)', () => {
+  const last = [
+    [2, 0],
+    [0, 2],
+    [2, 2],
+  ]
+  assert.deepEqual(
+    last.map((g) => storesAt(1, g)),
+    [1, 1, 1],
+    'the step 1: the last column, row and corner',
+  )
+  assert.deepEqual(
+    last.map((g) => storesAt(2, g)),
+    [2, 2, 4],
+    'the step 2: the last column, row and corner',
+  )
+})
