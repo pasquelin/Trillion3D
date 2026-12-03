@@ -8,7 +8,7 @@ import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.t
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
 import { destroyRetired, openEncoder } from '../../gpu/core/frameRetire.ts'
-import { releaseShadowDenoise, stateFor } from './shadowDenoiseFrame.ts'
+import { releaseShadowDenoise, STAGED, stateFor } from './shadowDenoiseFrame.ts'
 
 test("the shadow denoiser's view state is given back whole to the ledger at its release", () => {
   installGpuGlobals()
@@ -26,4 +26,18 @@ test("the shadow denoiser's view state is given back whole to the ledger at its 
   assert.equal(ledger.room - room, held, 'every byte given back to the room at once')
   destroyRetired(device, encoder)
   assert.equal(ledger.bytes, 0, 'all destroyed once no image may name them')
+})
+
+// A staged record emptied as its slot is taken anew (`STAGED.clear`) holds none of the histories it
+// staged: a light let go since (`dropHistory`) is reachable from no pooled record.
+test('a staged record emptied holds none of the histories it staged', () => {
+  const record = STAGED.make()
+  const held = { pair: [] } as unknown as Parameters<typeof STAGED.apply>[1]['histories'][0]['held']
+  const rect = {} as Parameters<typeof STAGED.apply>[1]['histories'][0]['rect']
+  record.histories.push({ held, frame: 1, rect }, { held, frame: 1, rect })
+  record.count = 2
+  STAGED.clear(record)
+  assert.equal(record.count, 0)
+  for (const entry of record.histories)
+    assert.deepEqual([entry.held, entry.rect], [undefined, undefined], 'no history held')
 })
