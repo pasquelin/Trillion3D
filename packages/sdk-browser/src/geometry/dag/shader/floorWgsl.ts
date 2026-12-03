@@ -2,7 +2,6 @@ import { WORKGROUP_THREADS } from '../../../gpu/dispatch/grid.ts'
 import { wgslBlock, wgslConst } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
 import { alignUp, ceilDiv } from '../../../../../math/src/scalar/integers.ts'
-import { STAND_IN_WORDS } from '../standIns.ts'
 
 /**
  * TOP-DOWN PRUNING: a leaf's error floor, under the one cut rule.
@@ -94,8 +93,7 @@ export const ASK_WORDS = 2 * ASK_ROWS
  * counters (`COUNTER`); each list read indirectly keeps its dispatch argument's x then y among them
  * (`openSlice`), which the arming kernel copies to the argument (`armWgsl.ts`), its group binding
  * `work` from `base`. Behind them the rows waiting on their hand-over the camera asks
- * for (`ASK_WORDS`, `askingWgsl.ts`), then the stand-ins the cut names (`STAND_IN_WORDS`,
- * `rootParentWgsl.ts`), then the filter's bits, one a placement of the
+ * for (`ASK_WORDS`, `askingWgsl.ts`), then the filter's bits, one a placement of the
  * `worldCount` the cut holds (`viewFilterWgsl.ts`), then as many for the shadows' casters: none
  * for a layout made without placements, a bench's.
  */
@@ -119,17 +117,13 @@ export function dagWorkLayout(blockCount: number, worldCount = 0) {
      *  placement and its root node each, written by the host as one enters or leaves
      *  (`../asking.ts`), read by `openAsked`. */
     asking: base + FRAME_COUNTERS,
-    /** The stand-ins the cut names, behind them: the serial of the last cut one was not proven
-     *  drawn in, then their list, written by the host as it changes (`../standIns.ts`), read by
-     *  `noteStandIns` and `outsideGroupRootParent`. */
-    standIns: base + FRAME_COUNTERS + ASK_WORDS,
     /** The view's filter, a bit a placement, behind them: written by the host before a cut whose
      *  view filters (`../viewFilterRegion.ts`), read by `filteredOut`. */
-    filter: base + FRAME_COUNTERS + ASK_WORDS + STAND_IN_WORDS,
+    filter: base + FRAME_COUNTERS + ASK_WORDS,
     /** Behind it the bits the shadows' casters follow — the view's filter but for the roots its
      *  occlusion test hides —, held for the sun's casters beside the cut (`../viewFilterRegion.ts`). */
-    casters: base + FRAME_COUNTERS + ASK_WORDS + STAND_IN_WORDS + ceilDiv(worldCount, 32),
-    words: base + FRAME_COUNTERS + ASK_WORDS + STAND_IN_WORDS + 2 * ceilDiv(worldCount, 32),
+    casters: base + FRAME_COUNTERS + ASK_WORDS + ceilDiv(worldCount, 32),
+    words: base + FRAME_COUNTERS + ASK_WORDS + 2 * ceilDiv(worldCount, 32),
   }
 }
 

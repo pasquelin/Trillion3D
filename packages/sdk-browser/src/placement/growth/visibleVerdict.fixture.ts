@@ -36,7 +36,7 @@ import {
   outsideRootDrawDistance,
   outsideRootParent,
 } from '../../geometry/dag/oracle/nodeVerdict.fixture.ts'
-import { standInDrawn, type StandInCut } from '../../geometry/dag/oracle/predicates.fixture.ts'
+import type { StandInCut } from '../../geometry/dag/oracle/predicates.fixture.ts'
 import { fromF32Bits } from '../../../../math/src/float/bits.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 import { frustumExcludesBox } from '../../../../math/src/geometry/frustum/box.ts'
@@ -172,8 +172,8 @@ export function judgeCut(
     const node = words.frame(w, PARENT_WORD)
     if (node === NO_INDEX) return 'names a group no node holds'
     const sphere = [0, 1, 2, 3].map((k) => words.node(node, PARENT_SPHERE + k))
-    if (!outsideRootParent(asDrawn, w, words.node(node, PARENT_ERROR), sphere)) return ''
-    return standInDrawn(words.frame(w, STAND_IN_WORD), standInCut)
+    const standIn = { word: words.frame(w, STAND_IN_WORD), cut: standInCut }
+    return outsideRootParent(asDrawn, w, words.node(node, PARENT_ERROR), sphere, standIn)
       ? 'gives way to the group above its root'
       : ''
   }

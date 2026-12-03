@@ -23,6 +23,8 @@ import {
 import { fitDrawDistances, type DrawDistances } from '../oracle/nodeVerdict.fixture.ts'
 import { drawDistanceAt, writeDrawDistanceAt } from '../drawDistance.ts'
 import { NO_INDEX } from '../../../../../math/src/constants.ts'
+import { STAND_IN_FREE, STAND_IN_MIXED } from '../frameTable.ts'
+import { TREE_STAND_IN } from '../nodeLayout.ts'
 import { maxOf } from '../../../../../math/src/sequence/lists.ts'
 
 test('the groups a change touched, and the nodes above them, are fitted as a fit of every group does', () => {
@@ -212,4 +214,27 @@ test('a cut whose leaves are narrow fits the same boxes and distances, and write
     )
   }
   assert.ok(a[tree.levels.at(-1)!.base][TREE_PARENT_ERROR] > 0, 'the wide cut named one')
+})
+
+test('a fitted group holds the one stand-in its parented members name, several where they differ', () => {
+  const roots = placementField(80, 6),
+    dag = packDagSelection(roots),
+    tree = dag.placementTree!,
+    groups = tree.levels.at(-1)!
+  const member = (g: number, k: number) => tree.order[g * TREE_SPAN + k]
+  const ball = [0, 0, 0, 2, 1]
+  // Group 1 gives way to one stand-in; group 3 to two; group 5 to a compiled assembly's group.
+  const words = (dag.standIn = new Uint32Array(dag.worldCount))
+  for (let k = 0; k < TREE_SPAN; k++) {
+    words[member(1, k)] = 7
+    words[member(3, k)] = k % 2 ? 7 : 8
+  }
+  refitTree(dag, undefined, () => ball)
+  const stored = (g: number) =>
+    new Uint32Array(tree.nodes.buffer, tree.nodes.byteOffset)[
+      (groups.base + g) * DAG_NODE_FLOATS + TREE_STAND_IN
+    ]
+  assert.equal(stored(1), 7, 'one stand-in')
+  assert.equal(stored(3), STAND_IN_MIXED, 'several')
+  assert.equal(stored(5), STAND_IN_FREE, 'none to prove')
 })
