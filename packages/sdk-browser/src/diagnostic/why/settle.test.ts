@@ -1,0 +1,43 @@
+// An image drawn for its slot (`drawnOwed`) is counted once settled (`settleImage`): under the
+// verdict it went on with, its term with it, or as not drawn, its term never — even once its row
+// is written over in the ring; an image noted while no reader was open is counted by none.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { settleImage } from './image.ts'
+import { createWhyRecord } from './record.ts'
+import { openWhy } from './window.ts'
+import { EVERY_IMAGE_TERMS, NOT_DRAWN, VERDICT, VIEW_ROLE } from './names.ts'
+
+/** A record with a reader open, its ring past `filed` rows, and the run that holds it. */
+function opened(filed: number) {
+  const why = createWhyRecord()
+  const reader = openWhy(why)
+  why.ring.filed = filed
+  return { run: { gate: { why } } as unknown as Parameters<typeof settleImage>[0], reader }
+}
+
+/** A term's index: the reason it drew an image by. */
+const CLOUDS = EVERY_IMAGE_TERMS.indexOf('clouds')
+
+test('an image shown at its slot counts its verdict and its term, its row written over or not', () => {
+  const { run, reader } = opened(1 << 20)
+  settleImage(run, { filed: 0, role: VIEW_ROLE.main, because: CLOUDS }, VERDICT.noiseFinal, -1)
+  const counts = reader.read()?.counts.main
+  assert.deepEqual(counts?.verdicts, { noiseFinal: 1 })
+  assert.deepEqual(counts?.terms, { clouds: 1 })
+})
+
+test('an image dropped before its slot counts as not drawn, by no term', () => {
+  const { run, reader } = opened(1)
+  const drawn = { filed: 0, role: VIEW_ROLE.main, because: CLOUDS }
+  settleImage(run, drawn, VERDICT.notDrawn, NOT_DRAWN.owedDropped)
+  const counts = reader.read()?.counts.main
+  assert.deepEqual(counts?.verdicts, { notDrawn: 1 })
+  assert.deepEqual(counts?.terms, {})
+})
+
+test('an image noted while no reader was open is counted by none', () => {
+  const { run, reader } = opened(1)
+  settleImage(run, { filed: -1, role: VIEW_ROLE.main, because: CLOUDS }, VERDICT.drawn, -1)
+  assert.equal(reader.read()?.counts.main, undefined)
+})

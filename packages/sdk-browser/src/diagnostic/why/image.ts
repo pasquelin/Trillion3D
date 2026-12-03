@@ -81,14 +81,14 @@ function noteImage(
   ring[at + WHY_WORD.retry] =
     answer === DEVICE_ANSWER['targets refused'] ? targetsRetryInMs(rt) : -1
   ring[at + WHY_WORD.notDrawn] = notDrawn
-  // An image drawn for its slot is counted once settled, shown or dropped (`amendImage`): a window
+  // An image drawn for its slot is counted once settled, shown or dropped (`settleImage`): a window
   // that read its row reads the verdict its count says.
   if (verdict !== VERDICT.drawnOwed) counts[from + VERDICT_COUNTS.at + verdict]++
   countBits(counts, from + REASON_COUNTS.at, unsettled)
   // A term that drew the image is its reason: the terms open `DRAWN_BECAUSE`. An image not drawn
-  // was drawn by none.
-  if (verdict !== VERDICT.notDrawn && because >= 0 && because < EVERY_IMAGE_TERMS.length)
-    counts[from + TERM_COUNTS.at + because]++
+  // was drawn by none; one drawn for its slot is counted once it went on (`settleImage`).
+  if (verdict !== VERDICT.notDrawn && verdict !== VERDICT.drawnOwed)
+    countTerm(counts, from, because)
   noteCauses(why, ring, at + WHY_WORD.causes, run.gate.hold, from + CAUSE_COUNTS.at)
   return at
 }
@@ -116,29 +116,37 @@ export function recordDrawn(
 const filedAt = (rt: WebgpuPagesRuntime, at: number) =>
   at < 0 ? -1 : rt.run.gate.why!.ring.filed - 1
 
-/** The image the open record filed `filed`-th, `from` its verdict, says `to` from now — an image
- *  drawn for its slot (`drawnOwed`) shown at its present, or dropped before it (`notDrawn`, why
- *  `notDrawn`) —: its row rewritten while the ring still holds it, and counted then under its
- *  view's role, its frame having counted no verdict (`noteImage`). Nothing once the row is written
- *  over, or the record closed. */
-export function amendImage(
+/** `because` counted at the role's counts from `from` where a term drew the image: the terms
+ *  open `DRAWN_BECAUSE`. */
+function countTerm(counts: Uint32Array, from: number, because: number) {
+  if (because >= 0 && because < EVERY_IMAGE_TERMS.length) counts[from + TERM_COUNTS.at + because]++
+}
+
+/** An image drawn for its slot (`drawnOwed`, `filed`-th in the record, its view's `role` and the
+ *  reason it was drawn by), settled `to` — shown at its present with the verdict it was asked
+ *  with, or dropped before it (`notDrawn`, why `notDrawn`) —: counted now under its view's role,
+ *  its frame having counted no verdict nor term (`noteImage`), the term only where it went on, even
+ *  once its row is written over; its row rewritten while the ring still holds it. Nothing for an
+ *  image noted while no reader was open, or with none open now: none counts. */
+export function settleImage(
   run: Pick<WebgpuPagesRuntime['run'], 'gate'>,
-  filed: number,
-  from: number,
+  drawn: { filed: number; role: number; because: number },
   to: number,
   notDrawn: number,
 ) {
   const why = run.gate.why
-  if (!why?.ring.rows || !why.ring.starts.length || filed < 0) return
+  // Noted under no reader (`filed` -1), or none open now: none counts it.
+  if (drawn.filed < 0 || !why?.ring.starts.length) return
+  const from = drawn.role * ROLE_COUNTS
+  why.counts[from + VERDICT_COUNTS.at + to]++
+  if (to !== VERDICT.notDrawn) countTerm(why.counts, from, drawn.because)
   const { ring } = why,
-    rows = ring.rows!
-  if (ring.filed - filed > ring.capacity) return
-  const at = rowAt(ring, filed)
-  if (rows[at + WHY_WORD.verdict] !== from) return
+    rows = ring.rows
+  if (!rows || ring.filed - drawn.filed > ring.capacity) return
+  const at = rowAt(ring, drawn.filed)
+  if (rows[at + WHY_WORD.verdict] !== VERDICT.drawnOwed) return
   rows[at + WHY_WORD.verdict] = to
   rows[at + WHY_WORD.notDrawn] = notDrawn
-  // Counted now, settled: its frame counted none (`noteImage`).
-  why.counts[rows[at + WHY_WORD.role] * ROLE_COUNTS + VERDICT_COUNTS.at + to]++
 }
 
 /** An image of the drawn view the hold asked and that was not drawn (`VERDICT.notDrawn`): published

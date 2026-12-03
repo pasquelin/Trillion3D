@@ -154,10 +154,12 @@ function publishLitMetrics(into: FrameMetrics, from: EngineMetrics) {
   into.toneTable = from.toneTable ?? null
 }
 
-/** The image drawn for its slot that went on the canvas since the frame before, and its verdict. */
+/** The images drawn for their slot that went on the canvas since the frame before: the newest, the
+ *  verdict they tell, how many. */
 function publishSlotMetrics(into: FrameMetrics, from: EngineMetrics) {
   into.owedShown = from.owedShown ?? null
   into.owedShownVerdict = from.owedShownVerdict ?? null
+  into.owedShownCount = from.owedShownCount ?? null
 }
 
 /** Copies every measurement of `ENGINE_METRIC_KEYS` into the host sample, in its order: `null` when

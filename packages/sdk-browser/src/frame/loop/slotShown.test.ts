@@ -23,6 +23,18 @@ import { pyramidSources } from '../render/pyramidSources.ts'
 import { dropOwed, holdsImage } from './slot.ts'
 import { unsettledMask } from './unsettled.ts'
 import { slottedQuad } from './slot.fixture.ts'
+import {
+  drawnForSlot,
+  dueImage,
+  owedForSlot,
+  owedShownOf,
+  shownAtSlot,
+  tellOwedShown,
+} from './slotShown.ts'
+import { VERDICT } from '../../diagnostic/why/names.ts'
+import { NO_IMAGE } from '../../gpu/core/canvasRecord.ts'
+import type { WebgpuRunState } from '../backend/state/run.ts'
+import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { WhyCountsByName } from '../../diagnostic/why/types.ts'
 
 /** The device's answers land (the kit's device answers at once): the loop draws at the next tick
@@ -33,7 +45,7 @@ const answered = () => new Promise((done) => setImmediate(done))
 const NOT_DRAWN_BIT = 1 << UNSETTLED_REASONS.indexOf('notDrawn')
 
 /** The quad paced `after` ticks a slot, its why record and a reader of its frame's time open, its
- *  frames numbered in turn. `frame` draws one at `view` as the loop does — drawn, its time filed,
+ *  frames numbered as the world numbers them. `frame` draws one at `view` as the loop does — drawn, its time filed,
  *  its metrics published — and gives its number and what its metrics told shown; `timed`, the
  *  verdicts the frame's time holds; `verdicts`, the main view's why counts read so far. */
 async function pacedQuad(after: number) {
@@ -42,9 +54,9 @@ async function pacedQuad(after: number) {
   const reader = openWhy(rt.run.gate.why!),
     time = openTime(rt.context.time!),
     counted: Record<string, number> = {}
-  let image = 0
   const frame = (view: typeof camera) => {
-    rt.timing.mainImage = ++image
+    // Stamped as a loop frame's entry stamps it: the world's number of the image to come.
+    const image = (rt.timing.mainImage = rt.timing.clock.images)
     renderWebgpuPages(rt, view())
     endCpuFrame(rt)
     fileFrameTimeOf(rt, 1)
@@ -160,4 +172,73 @@ test('an image due at its slot the canvas already holds is shown there, never dr
   tick(2, false)
   assert.equal(frame(camera).told, first.image, 'told shown')
   assert.deepEqual(read()[0], ['drawn', null], 'its row says it drawn')
+})
+
+test('an image due at its slot is not shown by a canvas that holds another image', async () => {
+  const { rt, tick, frame, read } = await pacedQuad(1)
+  tick(0, false)
+  frame(awayCamera)
+  const presenter = rt.gpu.presenter!,
+    holds = presenter.holds
+  // The canvas holds the display as presented, the display an image before the one due.
+  presenter.holds = () => true
+  rt.gpu.displayImage -= 1
+  try {
+    tick(1, true)
+  } finally {
+    presenter.holds = holds
+  }
+  await answered()
+  tick(2, false)
+  assert.equal(frame(camera).told, null, 'never told shown')
+  assert.deepEqual(read()[0], ['notDrawn', 'owedDropped'], 'dropped')
+})
+
+test('what a frame tells shown is read alike by every reader of its metrics, at any time', async () => {
+  const { rt, tick, frame } = await pacedQuad(1)
+  tick(0, false)
+  const first = frame(awayCamera)
+  tick(1, true)
+  await answered()
+  tick(2, false)
+  assert.equal(frame(camera).told, first.image)
+  assert.equal(metricsOf(rt).owedShown, first.image, 'a second reader reads it too')
+  assert.equal(metricsOf(rt).owedShownCount, 1)
+})
+
+/** A run of the main view for the slot's steps alone, its main image `image`, no record open. */
+function slotRun(image: number) {
+  return {
+    run: { gate: {}, frameVerdict: 'drawnOwed', owed: undefined } as unknown as WebgpuRunState,
+    timing: { mainImage: image },
+    views: { main: { role: 0 } },
+    context: {},
+  } as unknown as WebgpuPagesRuntime
+}
+
+test('two images put on since the frame before are told as many, the newest by its number, a final one by its verdict', () => {
+  const rt = slotRun(4)
+  drawnForSlot(rt, VERDICT.noiseFinal, -1, -1)
+  owedForSlot(rt.run)
+  rt.timing.mainImage = 5
+  drawnForSlot(rt, VERDICT.drawn, -1, -1)
+  shownAtSlot(rt, 'owed')
+  shownAtSlot(rt, 'due')
+  tellOwedShown(rt.run)
+  assert.deepEqual({ ...owedShownOf(rt.run) }, { image: 5, verdict: VERDICT.noiseFinal, count: 2 })
+  tellOwedShown(rt.run)
+  assert.equal(owedShownOf(rt.run), null, 'told by one frame')
+})
+
+test('a session that goes drops the image due, owed or not, and the view draws again where it was its newest', () => {
+  const rt = slotRun(4)
+  drawnForSlot(rt, VERDICT.drawn, -1, -1)
+  dropOwed(rt)
+  assert.equal(dueImage(rt.run), NO_IMAGE, 'dropped')
+  assert.equal(rt.run.frameVerdict, 'notDrawn', 'its newest image: drawn again')
+  drawnForSlot(rt, VERDICT.drawn, -1, -1)
+  rt.timing.mainImage = 5
+  rt.run.frameVerdict = 'drawn'
+  dropOwed(rt)
+  assert.equal(rt.run.frameVerdict, 'drawn', 'an image after it drawn: nothing to draw again')
 })

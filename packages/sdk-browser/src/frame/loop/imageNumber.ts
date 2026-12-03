@@ -11,18 +11,22 @@ export const heldStill = (run: { readonly frameHeld: boolean; readonly heldEmpty
  * THE IMAGE NUMBER — the session's (`run.frame`, from 0 at each opening) and the world's
  * (`ImageClock.images`, never restarted) —, advanced once per frame entry (`renderWebgpuPages`) after the image's passes have encoded, so that the hold's decision and every pass read the same number.
  * An image drawn counts, and so does a still image held (`heldStill`): the page waits for it. A frame held on an answer in flight or on targets not granted drew nothing and is no image:
- * the number depends on the scene and the images drawn, never on how long a compile took.
+ * the number depends on the scene and the images drawn, never on how long a compile took. A frame
+ * that encoded and drew no image (`drawn` false, `notDrawn`) moves the session's number — the
+ * frame's, which every pass's memo of a frame is keyed on, so that its retry measures and primes
+ * anew —, never the world's, which names the images drawn (`FrameMetrics.image`).
  */
 export function advanceImageNumber(
   run: { frame: number; readonly frameHeld: boolean; readonly heldEmpty: boolean },
   held: boolean,
   clock: { images: number } | null,
+  drawn = true,
 ) {
   if (held && !heldStill(run)) return
   run.frame++
   // The world's number moves with the main view's own images (`clock`): no session restarts it,
   // and the views beside it and the captures share the main image's (`ImageClock`).
-  if (clock) clock.images++
+  if (clock && (held || drawn)) clock.images++
 }
 
 /** The world's number of the image being composed, which the present that puts it on the canvas

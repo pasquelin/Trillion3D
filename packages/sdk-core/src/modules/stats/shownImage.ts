@@ -32,14 +32,14 @@ export interface ShownInterval {
 export const showsImage = ({ frameHeld, frameVerdict, owedShown }: FrameMetrics) =>
   owedShown != null || (!frameHeld && (!frameVerdict || SHOWN_FRAME_VERDICTS.has(frameVerdict)))
 
-/** The verdict of the image the frame of `metrics` put on the canvas: one drawn for its slot that
- *  went on since the frame before (`owedShownVerdict`), else its own where it was shown with it;
+/** The verdict of the image the frame of `metrics` put on the canvas: its own where it was shown
+ *  with it, else one drawn for its slot that went on since the frame before (`owedShownVerdict`);
  *  `null` for none. */
 export const shownVerdictOf = ({
   frameVerdict,
   owedShownVerdict,
 }: Pick<FrameMetrics, 'frameVerdict' | 'owedShownVerdict'>) =>
-  owedShownVerdict ?? (frameVerdict && SHOWN_FRAME_VERDICTS.has(frameVerdict) ? frameVerdict : null)
+  frameVerdict && SHOWN_FRAME_VERDICTS.has(frameVerdict) ? frameVerdict : (owedShownVerdict ?? null)
 
 /** A world's shown interval, before any frame. */
 export const shownInterval = (): ShownInterval => ({ ms: null, sinceMs: 0 })
@@ -59,7 +59,9 @@ export function fileShown(into: ShownInterval, metrics: FrameMetrics) {
   if (held && metrics.owedShown == null) return false
   into.sinceMs += finiteOrNull(metrics.rafIntervalMs) ?? Number.NaN
   if (!showsImage(metrics)) return false
-  into.ms = finiteOrNull(into.sinceMs)
+  // Several images drawn for their slot that went on since the frame before share its time: the
+  // last one's interval, one of them.
+  into.ms = finiteOrNull(into.sinceMs / Math.max(1, metrics.owedShownCount ?? 1))
   into.sinceMs = 0
   return true
 }

@@ -281,12 +281,14 @@ export interface FrameMetrics
    *  hold its frames. */
   frameVerdict?: FrameVerdict | null
   /** The main image's number in its session at the frame's entry: the number `gpuPassMs.frame`
-   *  and `world.diagnostic.time` name its image by. An image drawn or held still moves it on; a
-   *  frame held on an answer (`heldOnAnswer`, `targetsAwaited`) does not, and bears the number of
-   *  the image to come. Absent from an engine that does not number its images. */
+   *  and `world.diagnostic.time` name its image by. An image drawn or held still moves it on, and
+   *  so does a frame asked and not drawn (`notDrawn`), whose work it names; a frame held on an
+   *  answer (`heldOnAnswer`, `targetsAwaited`) does not, and bears the number of the image to
+   *  come. Absent from an engine that does not number its images. */
   frame?: number | null
   /** The same image's number in its world, which no session restarts: images drawn or held still
-   *  since the world was made (`ImageClock`; a session drawn for no world counts its own). Absent
+   *  since the world was made (`ImageClock`; a session drawn for no world counts its own) — a frame
+   *  asked and not drawn (`notDrawn`) is none, and bears the number of the image to come. Absent
    *  from an engine that does not number its images. */
   image?: number | null
   /** That image's time since its world started, whole ms, at the display frame it belongs to:
@@ -306,14 +308,19 @@ export interface FrameMetrics
   /** The main image drawn for its slot (`drawnOwed`) that went on the canvas since the frame
    *  published before — at this frame's refresh, or at refreshes left out since —: its number in
    *  its world (`image`, the number its own frame published), the image a read of the canvas now
-   *  finds; `null` for none. Told once, by the first frame published after its present. An image
+   *  finds; `null` for none. Told once, by the first frame drawn after its present. An image
    *  dropped before its slot is never told (`owedDropped`). Absent from an engine that does not
    *  pace its images. */
   owedShown?: number | null
   /** The verdict that image went on the canvas with — the one its frame was asked with (`drawn`,
    *  `noiseFinal`, `swapped`), which its frame published as `drawnOwed` —: the final image of a
-   *  view's establishment passes here on a paced loop. `null` with `owedShown`. */
+   *  view's establishment passes here on a paced loop, `noiseFinal` told whatever image went on
+   *  after it before this frame. `null` with `owedShown`. */
   owedShownVerdict?: FrameVerdict | null
+  /** How many images drawn for their slot went on the canvas since the frame published before —
+   *  `owedShown` the newest —: two where a refresh no frame was drawn at put one on before this
+   *  frame's put the next. `null` with `owedShown`. */
+  owedShownCount?: number | null
   /** Why the main view's image was drawn, the one name the hold decided by, `null` when it was
    *  held: the term that draws a quiet view every image (`clouds`, `taaConverging`,
    *  `frameDifference`, …), else the first work still unsettled (`texturesPending`, `noisePhase`,
