@@ -1,5 +1,5 @@
 import type { TaaFrameState } from './frameState.ts'
-import { resetStamps, stampFor } from '../../gpu/core/stampOnSubmit.ts'
+import { resetHistory, stampFor } from '../../gpu/core/stampOnSubmit.ts'
 import { historySamples, STILL_HISTORIES } from './historyWgsl.ts'
 import { TEMPORAL_DEFAULTS } from '../../../../sdk-core/src/contracts/temporalOptions.ts'
 import { dropFrames } from './historyFrames.ts'
@@ -15,15 +15,13 @@ import type { EngineCamera } from '../../camera/engineCamera.ts'
  *  sequence's first, best spread samples. */
 export function dropTaaHistory(frame: TaaFrameState | undefined) {
   if (!frame) return
-  frame.hasHistory = false
-  frame.sample = 0
-  frame.accumulated = 0
-  frame.followedMotion = false
-  frame.stood = frame.stoodKept = 0
+  // The images in flight drew on the history dropped: none of their stamps — on the state, on its
+  // ring, one history (`linkHistories`) — is applied.
+  resetHistory(frame, {
+    ...{ hasHistory: false, sample: 0, accumulated: 0, followedMotion: false },
+    ...{ stood: 0, stoodKept: 0 },
+  })
   dropFrames(frame.ring)
-  // The images in flight drew on the history dropped: none of their stamps is applied.
-  resetStamps(frame)
-  resetStamps(frame.ring)
 }
 
 /** Drops the history of `frame` where its view was cut since the image it holds — the view's
@@ -47,11 +45,10 @@ export const cameraStood = (frame: TaaFrameState, cam: EngineCamera) =>
 /** Counts the image about to be drawn among those its camera stood in a row
  *  (`TaaFrameState.stood`): one more than the last image submitted left (`stoodKept`) where it
  *  stood (`cameraStood`), none where it moved or the history holds no image. Kept for the next once
- *  `encoder` is submitted (`stampFor`): an image dropped counts for none; at once with no encoder. */
-export function standCamera(frame: TaaFrameState, cam: EngineCamera, encoder?: GPUCommandEncoder) {
+ *  `encoder` is submitted (`stampFor`): an image dropped counts for none. */
+export function standCamera(frame: TaaFrameState, cam: EngineCamera, encoder: GPUCommandEncoder) {
   frame.stood = cameraStood(frame, cam) ? frame.stoodKept + 1 : 0
-  if (encoder) stampFor(encoder, frame).stoodKept = frame.stood
-  else frame.stoodKept = frame.stood
+  stampFor(encoder, frame).set('stoodKept', frame.stood)
 }
 
 /**
@@ -117,14 +114,14 @@ export const taaConverged = (
 /** Counts the image just kept among the still images in a row (`TaaFrameState.accumulated`): one
  *  more where it was still; where it was not, a run begun anew, and a motion the history followed
  *  (`followedMotion`). */
-export function countStillImage(
-  frame: TaaFrameState,
-  still: boolean,
-  into: Partial<Pick<TaaFrameState, 'accumulated' | 'followedMotion'>> = frame,
-) {
-  into.accumulated = still ? frame.accumulated + 1 : 1
-  into.followedMotion = frame.followedMotion || !still
+export function countStillImage(frame: TaaFrameState, still: boolean) {
+  frame.accumulated = stillCount(frame, still)
+  frame.followedMotion ||= !still
 }
+
+/** The still images in a row `frame` counts once an image `still` or not is kept (`countStillImage`). */
+export const stillCount = (frame: TaaFrameState, still: boolean) =>
+  still ? frame.accumulated + 1 : 1
 
 /** Whether a history still forgets the view before it (`taaConverging`): the images since the view
  *  last changed (`since`, a revision told) or since the last motion it followed — the still images

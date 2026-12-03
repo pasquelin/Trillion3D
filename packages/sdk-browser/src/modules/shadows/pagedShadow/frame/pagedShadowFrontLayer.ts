@@ -115,10 +115,10 @@ export function markingFrontLayer(
   const { image, frame, width, height } = seen
   const [drawnWidth, drawnHeight] = gpu.targetSize
   const next = stampFor(encoder, seen)
-  next.image = run.images
-  next.frame = run.frame
-  next.width = drawnWidth
-  next.height = drawnHeight
+  next.set('image', run.images)
+  next.set('frame', run.frame)
+  next.set('width', drawnWidth)
+  next.set('height', drawnHeight)
   const depth = vis.gpuHiz?.depth()?.resources[0]
   if (!tracesTranslucent(rt) || !depth) return undefined
   held.sameImage = gpu.reflection?.front.drawn === frontStamp(run.frame)

@@ -2,7 +2,7 @@
 // holds, which reads a sky light the sky's code alone holds (`DistanceFieldFrameState.skyLight`,
 // `holdSkyLight`). Its gate and what the fog and the lit key read of it stay read side
 // (`frame/render/encodeSkyOcclusion.ts`).
-import { stampFor } from '../../../gpu/core/stampOnSubmit.ts'
+import { stampRecord, type StampKind } from '../../../gpu/core/stampOnSubmit.ts'
 import { occlusionDistances } from '../../../../../sdk-core/src/lighting/worldField.ts'
 import type { EngineCamera } from '../../../camera/engineCamera.ts'
 import {
@@ -101,6 +101,19 @@ function describe(
   return image
 }
 
+/** What an image stamps of the sky occlusion's history: its number and the cut revision it was
+ *  drawn under, none written yet (`seen` -1). */
+type SkyStamp = { seen: number; revision: number }
+const SKY_STAMP: StampKind<SkyOcclusionState, SkyStamp> = {
+  make: () => ({ seen: -1, revision: 0 }),
+  clear: (record) => void (record.seen = -1),
+  apply(state, record) {
+    if (record.seen < 0) return
+    state.seen = record.seen
+    state.revision = record.revision
+  },
+}
+
 /**
  * THE SKY LIGHT'S FIELD-SKY OCCLUSION OF THE IMAGE, drawn where its gate holds (`skyOcclusionGate`) and no
  * bounce lights the pixels — the bounce program's probes carry the sky themselves, its program applies no occlusion —, after
@@ -142,7 +155,7 @@ export function encodeSkyOcclusion(
   inputs.vectors = inputs.field = inputs.objects = inputs.skyShadows = undefined
   // The image the history was drawn at and the cut revision it was drawn under, once it is
   // submitted (`stampFor`): an image dropped leaves both, its retry cut where the view was.
-  const next = stampFor(encoder, state)
+  const next = stampRecord(encoder, state, SKY_STAMP)
   next.seen = rt.run.images
   next.revision = rt.run.gate.temporalRevision
   if (!view) return

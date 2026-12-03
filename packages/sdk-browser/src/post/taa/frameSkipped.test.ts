@@ -7,8 +7,9 @@ import assert from 'node:assert/strict'
 import { beginCamera, NEVER_SEEN } from '../../frame/backend/state/previousCamera.ts'
 import { createTaaFrameState } from './frameState.ts'
 import { keepImage } from './velocityFrame.ts'
-import { dropTaaHistory } from './landing.ts'
+import { dropTaaHistory, standCamera } from './landing.ts'
 import { commitSubmitted } from '../../gpu/core/frameRetire.ts'
+import { resetHistory, stampFor } from '../../gpu/core/stampOnSubmit.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { TAA_VIEW } from './bindingsWgsl.ts'
 import { runtime } from './frame.fixture.ts'
@@ -67,4 +68,34 @@ test('a history dropped while its image waits for its submit takes none of that 
   dropTaaHistory(state)
   commitSubmitted(waiting)
   assert.deepEqual([state.hasHistory, state.seen], [false, NEVER_SEEN])
+})
+
+// A record taken again after a reset holds nothing of the image before (#1618 round 7): image A kept
+// whole and submitted, the history dropped (a view cut), image B — whose pass did not run, its
+// programs compiling — counting its camera alone: B's submit puts back none of A's history.
+test('an image after a dropped history, which keeps its camera alone, brings back none of the image before’s', () => {
+  const state = createTaaFrameState()
+  const rt = {
+    run: { images: 4, gate: { revisions: { scene: 1, resources: 2 } } },
+  } as unknown as WebgpuPagesRuntime
+  const a = {} as GPUCommandEncoder
+  keepImage(rt, a, state, [8, 4])
+  commitSubmitted(a)
+  assert.equal(state.hasHistory, true)
+  dropTaaHistory(state)
+  const b = {} as GPUCommandEncoder
+  standCamera(state, { viewProjection: new Float64Array(16), eye: [0, 0, 0] } as never, b)
+  commitSubmitted(b)
+  assert.equal(state.hasHistory, false, 'the history B drew on is the dropped one')
+})
+
+// The pass's state and its ring are one history (`linkHistories`): a reset of the state — a level
+// changed while an image waits for its submit — drops that image's ring counts as well.
+test('a reset of the pass’s state drops the ring counts of an image in flight', () => {
+  const state = createTaaFrameState()
+  const waiting = {} as GPUCommandEncoder
+  stampFor(waiting, state.ring).set('last', 3)
+  resetHistory(state, { resourcesSeen: -1 })
+  commitSubmitted(waiting)
+  assert.equal(state.ring.last, 0)
 })

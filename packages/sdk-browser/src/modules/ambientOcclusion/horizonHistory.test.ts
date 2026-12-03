@@ -105,7 +105,7 @@ test('the camera of the image before is kept once for the view: a history reads 
   )
 })
 
-// The history moves once the image that wrote it is submitted (`stampOnSubmit`): an image asked and
+// The history moves once the image that wrote it is submitted (`stampFor`): an image asked and
 // not drawn — encoded, then dropped — leaves the turn, the count and the image the one before left,
 // and its retry, the same image, reads that history whole.
 test('an image dropped leaves the horizon history the image before wrote; its retry goes on from it', async () => {

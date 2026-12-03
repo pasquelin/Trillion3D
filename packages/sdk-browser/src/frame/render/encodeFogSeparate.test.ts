@@ -93,7 +93,7 @@ test('a fog that does not ask for the scattering is drawn plainly, and the textu
   assert.deepEqual(calls, ['dispose'])
 })
 
-// The history is marked once the image that wrote it is submitted (`stampOnSubmit`): an image asked
+// The history is marked once the image that wrote it is submitted (`stampFor`): an image asked
 // and not drawn leaves the image before's, which its retry reads.
 test('the history is marked as written, at this image and under this temporal state, only where the filter ran and once submitted', () => {
   const calls: string[] = []

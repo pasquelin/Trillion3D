@@ -3,7 +3,7 @@ import { madeBytesOf } from '../../../gpu/core/textureBytes.ts'
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { dispatchOn } from '../../../gpu/core/computeStages.ts'
 import { loadOnlyUsage } from '../../../gpu/core/loadOnlyTarget.ts'
-import { stampRecord } from '../../../gpu/core/stampOnSubmit.ts'
+import { stampRecord, type StampKind } from '../../../gpu/core/stampOnSubmit.ts'
 import { turnOnSubmit } from '../../../gpu/core/turnOnSubmit.ts'
 import { SCREEN_SPACE_BINDINGS as B } from '../rayCastWgsl.ts'
 import { SCREEN_SPACE_GROUP_SIDE } from '../screenSpaceQuality.ts'
@@ -319,8 +319,9 @@ export function encodeDenoiseKeep(
   // The keep of this encoder (`stampRecord`), staged once an image: it becomes the kept surface once
   // its image is submitted, and an image dropped leaves the kept one as it was.
   if (meta.keptFrame === frame) return
-  const staged = stampRecord(encoder, meta, newKeep, applyKeep)
-  if (staged.owner === encoder && staged.frame === frame) return
+  // Its record emptied as its slot is taken (`frame` -2): set once this encoder kept this image.
+  const staged = stampRecord(encoder, meta, KEEP)
+  if (staged.frame === frame) return
   const slot = 1 - meta.slot
   const group = groupFor(
     device,
@@ -343,19 +344,21 @@ export function encodeDenoiseKeep(
     ceilDiv(height, SCREEN_SPACE_GROUP_SIDE),
   )
   pass.end()
-  staged.owner = encoder
   staged.frame = frame
   staged.slot = slot
 }
 
-/** A keep staged (`encodeDenoiseKeep`): the encoder that staged it, the image and the slot. */
-type StagedKeep = { owner: GPUCommandEncoder | undefined; frame: number; slot: number }
-const newKeep = (): StagedKeep => ({ owner: undefined, frame: -2, slot: 0 })
+/** A keep staged (`encodeDenoiseKeep`): the image and the slot, none staged (`frame` -2). */
+type StagedKeep = { frame: number; slot: number }
 
 /** The keep the submitted encoder staged becomes the kept surface, the one before it the previous. */
-function applyKeep(meta: DenoiseMeta, staged: StagedKeep) {
-  staged.owner = undefined
-  meta.previousKept = meta.keptFrame
-  meta.keptFrame = staged.frame
-  meta.slot = staged.slot
+const KEEP: StampKind<DenoiseMeta, StagedKeep> = {
+  make: () => ({ frame: -2, slot: 0 }),
+  clear: (staged) => void (staged.frame = -2),
+  apply(meta, staged) {
+    if (staged.frame === -2) return
+    meta.previousKept = meta.keptFrame
+    meta.keptFrame = staged.frame
+    meta.slot = staged.slot
+  },
 }

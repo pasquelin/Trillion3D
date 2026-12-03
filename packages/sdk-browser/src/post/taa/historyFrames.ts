@@ -12,6 +12,7 @@
  * The slot of each rolling index (`sliceOf`) puts the persistent slots in the middle of the list,
  * the transient ones at its ends.
  */
+import type { Stamp } from '../../gpu/core/stampOnSubmit.ts'
 import { alignUp } from '../../../../math/src/scalar/integers.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 
@@ -188,7 +189,7 @@ export function keepFrame(
   eye: ArrayLike<number>,
   preExposure: number,
   render: ArrayLike<number>,
-  counts: Partial<Pick<FrameRing, 'accumulated' | 'last'>> = ring,
+  counts?: Stamp<FrameRing>,
 ) {
   const frame = ring.frames[plan.current]
   frame.viewProjection.set(viewProjection)
@@ -196,9 +197,16 @@ export function keepFrame(
   frame.preExposure = preExposure
   frame.render[0] = render[0]
   frame.render[1] = render[1]
-  counts.accumulated =
+  const accumulated =
     holds && ring.accumulated > 0 ? Math.min(ring.accumulated + 1, rollingCount(ring.sequence)) : 1
-  counts.last = plan.rolling
+  // At once, or once the image is submitted (`counts`, `../../gpu/core/stampOnSubmit.ts`).
+  if (counts) {
+    counts.set('accumulated', accumulated)
+    counts.set('last', plan.rolling)
+  } else {
+    ring.accumulated = accumulated
+    ring.last = plan.rolling
+  }
 }
 
 /** The ring forgets every image, as a dropped history does. */

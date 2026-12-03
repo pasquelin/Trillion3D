@@ -180,13 +180,13 @@ export function keepImage(
   render: readonly number[],
 ) {
   const next = stampFor(encoder, state)
-  next.sceneSeen = rt.run.gate.revisions.scene
-  next.seen = rt.run.images
-  const previous = (next.previousRender ??= new Float64Array(2))
-  previous[0] = render[0]
-  previous[1] = render[1]
-  next.resourcesSeen = rt.run.gate.revisions.resources
-  next.hasHistory = true
+  next.set('sceneSeen', rt.run.gate.revisions.scene)
+  next.set('seen', rt.run.images)
+  const previous = next.list('previousRender', 2)
+  previous[0] = render[0]!
+  previous[1] = render[1]!
+  next.set('resourcesSeen', rt.run.gate.revisions.resources)
+  next.set('hasHistory', true)
   return next
 }
 

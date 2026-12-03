@@ -72,7 +72,7 @@ import {
   type BornMark,
   type Marked,
 } from '../../../../geometry/dag/bornMarks.ts'
-import { stampRecord } from '../../../../gpu/core/stampOnSubmit.ts'
+import { stampRecord, type StampKind } from '../../../../gpu/core/stampOnSubmit.ts'
 import {
   PAGED_SHADOW_RENDER_FIRST_SLOT,
   pagedShadowRenderParamsEntry,
@@ -392,12 +392,14 @@ export function descentBorn(res: PagedShadowResources, { kept }: PagedShadowDesc
 
 /** What an encoder took of a set's mark (`keepDescentBorn`): its own pending mark, pooled. */
 type TakenBorn = { readonly pending: BornMark }
-const newTaken = (): TakenBorn => ({ pending: { bornFirst: 0 } })
 
 /** The set's mark takes the pending mark the submitted encoder took at its encode, in the cut that
  *  holds it now — the one it was taken in, or the one that replaced it meanwhile (`markDrawn`). */
-const applyTaken = (occlusion: { born: BornMark }, taken: TakenBorn) =>
-  markDrawn(occlusion.born, taken.pending)
+const TAKEN: StampKind<{ born: BornMark }, TakenBorn> = {
+  make: () => ({ pending: { bornFirst: 0 } }),
+  clear: () => {},
+  apply: (occlusion, taken) => markDrawn(occlusion.born, taken.pending),
+}
 
 /** The maps' pyramid of this frame, its tables copied (`keepOcclusionTables`), sees the placements
  *  made before now, its encode (`markEncoded`), and stands once `encoder` is submitted (`markDrawn`):
@@ -409,7 +411,7 @@ export function keepDescentBorn(
 ) {
   const occlusion = res.occlusion
   if (!occlusion || !kept || !occlusion.copied) return
-  markEncoded(kept, stampRecord(encoder, occlusion, newTaken, applyTaken).pending)
+  markEncoded(kept, stampRecord(encoder, occlusion, TAKEN).pending)
 }
 
 /** The descent's culling group — the cut's tables at the culling's bindings, its uniform block, its
