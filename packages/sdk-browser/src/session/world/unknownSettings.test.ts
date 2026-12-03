@@ -7,6 +7,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { worldSwitches } from './switches.ts'
 import { memberOf } from '../../../../sdk-core/src/runtime/settingFamilies.ts'
+import { RENAMED } from '../../../../sdk-core/src/contracts/renamedNames.ts'
+import { oldNames } from '../../../../sdk-core/src/contracts/renamedNames.fixture.ts'
 
 type Family = { get(field: string): unknown; set(options: Record<string, unknown>): void }
 
@@ -66,15 +68,17 @@ test('a world option placed in a family, written in its object, is told the worl
 test('a setting the engine removed is an unknown one, under its name and under the name it had before it was renamed', (t) => {
   const warned = t.mock.method(console, 'warn', () => {})
   const ATLAS = `world.${memberOf('surfaceAtlas')}`
+  const removed = 'surfaceAtlasFeedbackResLevelBias'
+  const old = oldNames(RENAMED.key).get(removed)!
   const { surfaceAtlas } = familiesOfAWorld()
-  surfaceAtlas.set({ surfaceAtlasFeedbackResLevelBias: 0 })
-  surfaceAtlas.set({ surfaceCacheFeedbackResLevelBias: 0 })
+  surfaceAtlas.set({ [removed]: 0 })
+  surfaceAtlas.set({ [old]: 0 })
   // The old name is said renamed first, as any is (`renamedNames.ts`); then both are unknown to the family.
   assert.deepEqual(
     saidOf(warned).filter((text) => text.includes(ATLAS)),
     [
-      `[trillion3d] unknown setting "surfaceAtlasFeedbackResLevelBias" in ${ATLAS}; the object's other settings are taken`,
-      `[trillion3d] unknown setting "surfaceCacheFeedbackResLevelBias" (now "surfaceAtlasFeedbackResLevelBias") in ${ATLAS}; the object's other settings are taken`,
+      `[trillion3d] unknown setting "${removed}" in ${ATLAS}; the object's other settings are taken`,
+      `[trillion3d] unknown setting "${old}" (now "${removed}") in ${ATLAS}; the object's other settings are taken`,
     ],
   )
 })
