@@ -319,7 +319,7 @@ export function holdReflectionImage(rt: WebgpuPagesRuntime) {
   const reflection = rt.gpu.reflection
   if (!reflection || !holdsLit(rt)) return
   const { frame } = reflection
-  reflection.litFrame = rt.run.frame
+  reflection.litFrame = rt.run.images
   holdLitImage(
     reflection.lit,
     frame.viewProjection,

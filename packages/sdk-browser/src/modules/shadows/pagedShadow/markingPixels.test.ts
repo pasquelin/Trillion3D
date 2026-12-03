@@ -1,4 +1,5 @@
 // The marking pixel pass: the translucent front layer, the unlit pixels, the water and the previous image front.
+import { FRAMES_NOT_DRAWN } from '../../../frame/loop/imageCount.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -132,7 +133,9 @@ test('the marking reads the front layer of the image drawn just before it, and o
     }) as unknown as EngineCamera
   /** One image drawn: its camera begun, the marking run for it unless `skipped`. */
   const image = (frame: number, x: number, skipped = false) => {
-    ;(rt.run as { frame: number }).frame = frame
+    // The frame ahead of the images counted by a loading's frames not drawn: the front pass is
+    // stamped by the frame, the camera before asked by the image.
+    Object.assign(rt.run, { frame, images: frame - FRAMES_NOT_DRAWN })
     const cam = camera(x)
     beginCamera(rt, cam)
     return skipped ? undefined : markingFrontLayer(rt, cam, seen, held)
@@ -160,7 +163,7 @@ test('the marking reads the front layer of the image drawn just before it, and o
   assert.equal(held.depth, view)
   // So is the first image's, which has no image before it.
   const first = newFrontSeen()
-  ;(rt.run as { frame: number }).frame = 11
+  Object.assign(rt.run, { frame: 11, images: 11 - FRAMES_NOT_DRAWN })
   frontPass(11)
   assert.equal(markingFrontLayer(rt, camera(7), first, held), held)
   assert.equal(held.sameImage, true)

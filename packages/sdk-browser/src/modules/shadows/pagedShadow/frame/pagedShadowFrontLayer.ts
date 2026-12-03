@@ -15,15 +15,23 @@ import { matrixAtRenderOrigin } from '../../../../../../math/src/projection/rend
 import { viewMarking, type PagedShadowMarkingFront } from '../markingPass.ts'
 import { waterDepthPrepassWanted } from '../../../water/engine.ts'
 
-/** The image the marking last ran for: its number (`WebgpuRun.frame`) and the size it drew at. */
+/** The image the marking last ran for: its number among the images counted (`WebgpuRun.images`,
+ *  what the view's camera of the image before is asked by), its frame's (`WebgpuRun.frame`, what
+ *  the front layer's stamp keys) and the size it drew at. */
 export interface PagedShadowFrontSeen {
   image: number
+  frame: number
   width: number
   height: number
 }
 
 /** A marking that has run for no image. */
-export const newFrontSeen = (): PagedShadowFrontSeen => ({ image: NEVER_SEEN, width: 0, height: 0 })
+export const newFrontSeen = (): PagedShadowFrontSeen => ({
+  image: NEVER_SEEN,
+  frame: NEVER_SEEN,
+  width: 0,
+  height: 0,
+})
 
 /** The new front layer, its matrix and size made once. */
 export const newMarkingFront = (): PagedShadowMarkingFront => ({
@@ -33,11 +41,12 @@ export const newMarkingFront = (): PagedShadowMarkingFront => ({
   size: [0, 0],
 })
 
-/** The camera of the image `image`, the marking's last, where that image is the one drawn just
- *  before this one and drew a front pass of its own (`front.drawn` is its stamp); none otherwise. */
-function historyCamera(rt: WebgpuPagesRuntime, image: number) {
+/** The camera of the image `image` (of frame `frame`), the marking's last, where that image is the
+ *  one drawn just before this one and drew a front pass of its own (`front.drawn` is its frame's
+ *  stamp); none otherwise. */
+function historyCamera(rt: WebgpuPagesRuntime, image: number, frame: number) {
   const before = cameraSeen(previousCameraOf(rt), image)
-  return before && rt.gpu.reflection?.front.drawn === frontStamp(image) ? before : undefined
+  return before && rt.gpu.reflection?.front.drawn === frontStamp(frame) ? before : undefined
 }
 
 /** @internal What the marking of this image marks past the coarse pages (`viewMarking`), under the settings the
@@ -72,10 +81,13 @@ export const drawsWaterBeforeMarking = (rt: WebgpuPagesRuntime) =>
  * marking reads the layer of its own image.
  */
 export const drawsFrontBeforeMarking = (rt: WebgpuPagesRuntime) =>
-  marksSunPages(rt) &&
-  viewMarkingOf(rt) === 'pixels' &&
-  tracesTranslucent(rt) &&
-  !historyCamera(rt, rt.lights.pagedShadow?.frameScratch?.frontSeen.image ?? NEVER_SEEN)
+  marksSunPages(rt) && viewMarkingOf(rt) === 'pixels' && tracesTranslucent(rt) && !frontHistory(rt)
+
+/** The camera of the marking's last image, where it holds a front layer to read (`historyCamera`). */
+function frontHistory(rt: WebgpuPagesRuntime) {
+  const seen = rt.lights.pagedShadow?.frameScratch?.frontSeen
+  return seen && historyCamera(rt, seen.image, seen.frame)
+}
 
 /**
  * THE TRANSLUCENT FRONT LAYER THE PAGE MARKING READS, where the project traces the translucent
@@ -97,16 +109,17 @@ export function markingFrontLayer(
   held: PagedShadowMarkingFront,
 ) {
   const { gpu, vis, run } = rt
-  const { image, width, height } = seen
+  const { image, frame, width, height } = seen
   const [drawnWidth, drawnHeight] = gpu.targetSize
-  seen.image = run.frame
+  seen.image = run.images
+  seen.frame = run.frame
   seen.width = drawnWidth
   seen.height = drawnHeight
   const depth = vis.gpuHiz?.depth()?.resources[0]
   if (!tracesTranslucent(rt) || !depth) return undefined
   held.sameImage = gpu.reflection?.front.drawn === frontStamp(run.frame)
   if (!held.sameImage) {
-    const before = historyCamera(rt, image)
+    const before = historyCamera(rt, image, frame)
     if (!before) return undefined
     // The camera of that image, referred to this image's eye: the shifted positions the pass holds.
     matrixAtRenderOrigin(held.previousViewProjection, before.viewProjection, cam.eye)

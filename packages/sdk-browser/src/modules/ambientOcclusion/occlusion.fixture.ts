@@ -1,5 +1,6 @@
 // A runtime of the lit view the occlusion draws in — the view probes' reduced runtime (`../../lighting/deferred/viewProbesRuntime.fixture.ts`), a camera, and
 // the readings of what the occlusion left: the lighting's mode and share, the programs drawn — for the occlusion's tests.
+import { imageCounted } from '../../frame/loop/imageCount.fixture.ts'
 import { VIEW_LAYOUT } from '../../lighting/deferred/worldAtWgsl.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { probesRuntime } from '../../lighting/deferred/viewProbesRuntime.fixture.ts'
@@ -29,7 +30,7 @@ export async function occlusionRuntime(options: Record<string, unknown> = {}, bo
   /** One image: its number advanced and its camera begun as the frame begins them, then the occlusion encoded until its programs
    *  have compiled and it draws. */
   const encode = async () => {
-    made.rt.run.images = ++made.rt.run.frame
+    imageCounted(made.rt.run)
     beginCamera(made.rt, camera)
     for (let waited = 0; waited < 100; waited++) {
       const before = made.h.draws.length
