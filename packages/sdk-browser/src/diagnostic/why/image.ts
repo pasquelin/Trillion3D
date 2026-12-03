@@ -122,13 +122,20 @@ function countTerm(counts: Uint32Array, from: number, because: number) {
   if (because >= 0 && because < EVERY_IMAGE_TERMS.length) counts[from + TERM_COUNTS.at + because]++
 }
 
+/** An owed image (`settleImage`'s `drawn`) counted into `counts` as settled `to`. */
+function countSettled(counts: Uint32Array, drawn: { role: number; because: number }, to: number) {
+  const from = drawn.role * ROLE_COUNTS
+  counts[from + VERDICT_COUNTS.at + to]++
+  if (to !== VERDICT.notDrawn) countTerm(counts, from, drawn.because)
+}
+
 /** An image drawn for its slot (`drawnOwed`, `filed`-th in the record, its view's `role` and the
  *  reason it was drawn by), settled `to` — shown at its present with the verdict it was asked
  *  with, or dropped before it (`notDrawn`, why `notDrawn`) —: counted now under its view's role,
  *  its frame having counted no verdict nor term (`noteImage`), the term only where it went on, even
  *  once its row is written over; its row rewritten while the ring still holds it. Nothing for an
- *  image noted while no reader was open, with none open now, or with a reader opened since, whose
- *  windows never held it: none counts. */
+ *  image noted while no reader was open, or with none open now; a reader opened since, whose
+ *  windows never held it, moves its own counts alike (`WhyReader.seen`): it never counts it. */
 export function settleImage(
   run: Pick<WebgpuPagesRuntime['run'], 'gate'>,
   drawn: { filed: number; role: number; because: number },
@@ -136,12 +143,12 @@ export function settleImage(
   notDrawn: number,
 ) {
   const why = run.gate.why
-  // Noted under no reader (`filed` -1), none open now, or one opened since, whose windows hold no
-  // row of it (`openedAt`): none counts it.
-  if (drawn.filed < 0 || !why?.ring.starts.length || drawn.filed < why.openedAt) return
-  const from = drawn.role * ROLE_COUNTS
-  why.counts[from + VERDICT_COUNTS.at + to]++
-  if (to !== VERDICT.notDrawn) countTerm(why.counts, from, drawn.because)
+  // Noted under no reader (`filed` -1), or none open now: none counts it.
+  if (drawn.filed < 0 || !why?.ring.starts.length) return
+  countSettled(why.counts, drawn, to)
+  // A reader opened since holds no row of it: its own counts move alike, it never counts it.
+  for (const reader of why.readers)
+    if (drawn.filed < reader.openedAt) countSettled(reader.seen, drawn, to)
   const { ring } = why,
     rows = ring.rows
   if (!rows || ring.filed - drawn.filed > ring.capacity) return
