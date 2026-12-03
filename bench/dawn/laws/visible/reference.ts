@@ -4,7 +4,8 @@
 // drew. The judge reads the engine's image as its object-ID view (`idOf`) and counts each object's
 // pixels in both: an object the reference shows on `LEAST_PIXELS` pixels or more and the engine on
 // none is missing. Pure.
-import { idOf, type SceneBox, type Vec3 } from './scene.ts'
+import type { SceneBox, Vec3 } from './scene.ts'
+import { idOf, type Transfer } from './palette.ts'
 import { length3 } from '../../../../packages/math/src/vector/vector.ts'
 import { perspectiveSlope } from '../../../../packages/math/src/projection/camera.ts'
 
@@ -145,10 +146,11 @@ export function pixelsOf(ids: ArrayLike<number>) {
   return counts
 }
 
-/** The engine's image (RGBA rows, top first) read as its object-ID view. */
-export function engineIds(rgba: Uint8Array, width: number, height: number) {
+/** The engine's image (RGBA rows, top first) read as its object-ID view through `transfer`. */
+export function engineIds(rgba: Uint8Array, width: number, height: number, transfer: Transfer) {
   const ids = new Uint16Array(width * height)
-  for (let k = 0; k < ids.length; k++) ids[k] = idOf(rgba[k * 4], rgba[k * 4 + 1], rgba[k * 4 + 2])
+  for (let k = 0; k < ids.length; k++)
+    ids[k] = idOf(rgba[k * 4], rgba[k * 4 + 1], rgba[k * 4 + 2], transfer)
   return ids
 }
 
