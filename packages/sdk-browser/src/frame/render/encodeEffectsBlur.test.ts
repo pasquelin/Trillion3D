@@ -1,4 +1,5 @@
 // The motion blur and the depth of field through the effects chain: the velocity stage they need, and what draws.
+import { commitSubmitted } from '../../gpu/core/frameRetire.ts'
 import { imageCounted } from '../loop/imageCount.fixture.ts'
 import { createGraphFrame } from './graphFrame.ts'
 import test from 'node:test'
@@ -78,9 +79,13 @@ function untemporal(chain: EffectChain) {
     rt.gpu.effectsRevision = rt.context.effects!.revision // the chain, as `encodeEffects` keeps it
     const encoder = device.createCommandEncoder()
     encodeVelocity(rt, device, encoder, cam)
-    return stage === 'lit'
-      ? encodeLitEffects(rt, device, encoder, cam)
-      : encodeResolvedEffects(rt, device, encoder, undefined, cam)
+    const drawn =
+      stage === 'lit'
+        ? encodeLitEffects(rt, device, encoder, cam)
+        : encodeResolvedEffects(rt, device, encoder, undefined, cam)
+    // Submitted as the frame entry submits it: the image kept is the next one's to measure from.
+    commitSubmitted(encoder)
+    return drawn
   }
   return { rt, cam, lit, image, dispatched: () => dispatchedEntries(kit.dispatches) }
 }

@@ -1,4 +1,5 @@
 import type { FieldSkyOcclusionSettings } from '../../../../../sdk-core/src/contracts/fieldSkyOcclusionOptions.ts'
+import { stampFor } from '../../../gpu/core/stampOnSubmit.ts'
 import { dispatchOn } from '../../../gpu/core/computeStages.ts'
 import { ComputeRun } from '../../../gpu/core/lazyComputePass.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
@@ -312,9 +313,11 @@ function encodeDfaoChain(
   )
   encodePack(programs, view, lit ? dfaoPackFrom(device, programs, view, lit) : groups[PACKS[at]])
   steps.end()
-  view.historyAt = at
-  view.historyValid = settings.useHistory
-  const last = (view.lastView ??= [0, 0])
+  // The next image's history once this one is submitted (`stampOnSubmit`): a dropped image leaves it.
+  const next = stampFor(encoder, view)
+  next.historyAt = at
+  next.historyValid = settings.useHistory
+  const last = (next.lastView ??= [0, 0])
   last[0] = Math.floor(image.view[0] / AO_DOWNSAMPLE)
   last[1] = Math.floor(image.view[1] / AO_DOWNSAMPLE)
 }
