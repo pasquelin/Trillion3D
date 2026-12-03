@@ -104,8 +104,9 @@ export function judgeCut(
 ) {
   const words = cutWords(cut)
   const gpuWorlds = roots.map((_, w) => words.world(w))
-  const trueWorlds = roots.map((root) =>
-    root.placement ? rowWorld(root.placement.rows, root.placement.index) : gpuWorlds[0],
+  // A root no row places is judged where the cut holds it: its own world, there being no other.
+  const trueWorlds = roots.map((root, w) =>
+    root.placement ? rowWorld(root.placement.rows, root.placement.index) : gpuWorlds[w],
   )
   const eye = view.cameraWorld
   const asDrawn = dagViewFrames(
