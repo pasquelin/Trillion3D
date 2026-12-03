@@ -17,7 +17,12 @@ import { signalWith } from '../../../../sdk-core/src/runtime/followSignal.ts'
 import { QUICK_TRIES, quickWait } from './readBackoff.ts'
 import { resumable, type Answered, type Resumer } from './resumedBody.ts'
 import { mixedContent, originOf, resolved, unserved, unsendable } from './readArguments.ts'
-import { listenPolicy, refusedByPolicy, type PolicyRefusal } from './policyRefusals.ts'
+import {
+  listenPolicy,
+  policyBlocked,
+  refusedByPolicy,
+  type PolicyRefusal,
+} from './policyRefusals.ts'
 
 /** The statuses of a refusal that may pass, besides every 5xx: a timeout (408), too early (425),
  *  a rate limit (429). */
@@ -113,14 +118,12 @@ function refusal(read: Read, response?: Response, cause?: unknown, cutOff = fals
 
 /** `read`'s refusal by the page's security policy (`policyRefusals.ts`): an address cut off, for
  *  this page's life, whatever the network does. */
-function blockedByPolicy(read: Read, { blocked, directive }: PolicyRefusal) {
-  const url = read.named
-  return new EngineError(
-    'RESOURCE_BLOCKED_BY_POLICY',
-    `${url}: refused by the page's Content-Security-Policy (${directive} blocks ${blocked}): allow that origin in ${directive}, or serve the engine from an origin it allows`,
-    { url, status: null, contentType: null, cutOff: true, directive, blocked },
+const blockedByPolicy = ({ named }: Read, refusal: PolicyRefusal) =>
+  policyBlocked(
+    named,
+    refusal,
+    `${named}: refused by the page's Content-Security-Policy (${refusal.directive} blocks ${refusal.blocked}): allow that origin in ${refusal.directive}, or serve the engine from an origin it allows`,
   )
-}
 
 /** One request of `read`, with `headers`, behind its origin's gate but for a folder held in memory,
  *  its answer told to the gate; an aborted signal rejects with its reason. A failure is the
@@ -138,7 +141,7 @@ async function requested(read: Read, headers = read.request.headers): Promise<As
   if (gate) await gate
   signal?.throwIfAborted()
   // After its gate: a read waiting there is let go as its origin is refused (`connectivity.ts`).
-  const known = refusedByPolicy(url)
+  const known = refusedByPolicy(url, origin)
   if (known) throw blockedByPolicy(read, known)
   const watch = watchActivity(signal)
   try {
@@ -152,7 +155,7 @@ async function requested(read: Read, headers = read.request.headers): Promise<As
     const silence = watch.signal.aborted
     const aborted = cause instanceof DOMException && cause.name === 'AbortError'
     if (!silence && !aborted && !(cause instanceof TypeError)) throw refusal(read, undefined, cause)
-    const policy = silence ? undefined : refusedByPolicy(url)
+    const policy = silence ? undefined : refusedByPolicy(url, origin)
     if (policy) throw blockedByPolicy(read, policy)
     return { cause, network: !silence }
   }

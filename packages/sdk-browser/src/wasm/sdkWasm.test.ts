@@ -9,6 +9,7 @@ import { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
 import { sha256Hex } from '../geometry/streaming/sha256Hex.ts'
 import { QUICK_TRIES } from '../geometry/cluster/readBackoff.ts'
 import { shippedBytes } from '../geometry/cluster/shippedBytes.ts'
+import { platform, violation } from '../geometry/cluster/checked.fixture.ts'
 import { ownMemoryPages, PAGE_BYTES } from './wasmMemory.ts'
 
 /** A request the network fails. */
@@ -195,20 +196,11 @@ test('a module that cannot run here is no refusal of memory', async (t) => {
 })
 
 test('a compile the page policy refuses is refused by that name, its violation heard after the throw', async (t) => {
-  const target = new EventTarget()
-  Object.assign(globalThis, { addEventListener: target.addEventListener.bind(target) })
-  t.after(() => delete (globalThis as { addEventListener?: unknown }).addEventListener)
+  const { fire } = platform(t)
   const { requireSdkWasm } = await fresh()
   // The browser throws first, then fires the violation in a task of its own.
   t.mock.method(WebAssembly, 'instantiate', () => {
-    setTimeout(() => {
-      const event = Object.assign(new Event('securitypolicyviolation'), {
-        blockedURI: 'wasm-eval',
-        effectiveDirective: 'script-src',
-        disposition: 'enforce',
-      })
-      target.dispatchEvent(event)
-    }, 0)
+    setTimeout(() => fire(violation('wasm-eval', 'enforce', 'script-src')), 0)
     throw new WebAssembly.CompileError(
       'WebAssembly.instantiate(): Wasm code generation disallowed by embedder',
     )
