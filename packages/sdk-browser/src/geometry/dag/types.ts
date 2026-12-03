@@ -162,9 +162,6 @@ export type PackedDag = {
    *  whose group a run-time assembly's mesh stands in for, absent while none does — every word
    *  free (`writePrimitiveWords`). */
   standIn?: Uint32Array
-  /** How many placements name each stand-in, and whether the cut's list holds them
-   *  (`../standIns.ts`): made at the first cut that reads them. */
-  standInsNamed?: { counts: Map<number, number>; sent: object | undefined }
   /** Nodes of each stage, all primitives together: the upper bound of each pass's queue. Its
    *  LENGTH is the depth of the deepest hierarchy, hence the number of descent passes; a second
    *  field to restate it would only be state to keep in agreement. */

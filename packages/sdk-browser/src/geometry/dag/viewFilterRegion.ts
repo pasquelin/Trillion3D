@@ -4,7 +4,6 @@ import { cutTablesAt } from './queueGrowth.ts'
 import { writeDagUniforms } from './uniforms.ts'
 import { viewWord } from './viewLayout.ts'
 import { wordsOf } from '../../gpu/core/wordViews.ts'
-import { sendStandIns } from './standIns.ts'
 import { OCCLUSION_TREE_STALE } from './shader/occlusionWgsl.ts'
 import type { DagRuntimeState } from './runtime/runtimeState.ts'
 
@@ -49,15 +48,9 @@ export function writeCutView(
   uniforms: SelectionUniforms,
   state: Pick<DagRuntimeState, 'treeStale'>,
 ) {
-  const { device, uniformData, packed, listCap, work, workLayout } = resources
+  const { device, uniformData, packed, listCap } = resources
   writeDagUniforms(uniformData, packed, uniforms, listCap, cutTablesAt(resources))
-  // The cut's serial, its `noteCut`'s, and the stand-ins it names, their list sent as it changed
-  // (`standIns.ts`).
   const ints = wordsOf(uniformData)
-  ints[viewWord('serial')] = resources.owner.serial + 1
-  ints[viewWord('standInCount')] = sendStandIns(packed, work, (words) =>
-    device.queue.writeBuffer(work, (workLayout.standIns + 1) * 4, words),
-  )
   // What the occlusion must not trust (`shader/occlusionWgsl.ts`): the placements made since the
   // last drawn frame, and a tree whose fit is owed.
   ints[viewWord('bornFirst')] = resources.frames.previous.bornFirst

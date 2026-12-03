@@ -19,6 +19,7 @@ import { REQUEST_CATEGORY, REQUEST_PRIORITY_MAX, REQUEST_PRIORITY_MIN } from '..
 import { f32Bits } from '../../../../../math/src/float/bits.ts'
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { maxOf, minOf } from '../../../../../math/src/sequence/lists.ts'
+import { standInDrawn, type StandInCut } from './predicates.fixture.ts'
 
 /** The reach of error word `word` of node `n` read by placement `w`, in pixels, at its LOD ball's
  *  smallest edge scale (`edge` 0) or its largest (1): the replacement ceiling the descent compares
@@ -223,13 +224,16 @@ export function outsideRootDrawDistance(
  * (`outsideRootParent`, `../shader/rootParentWgsl.ts`): whether `error`, projected through the ball
  * `sphere` — centre then radius, in the placement's space — read by placement `w`, is under the
  * threshold: nothing of the instance is visited, the group's own clusters draw. The comparison of
- * `dagNodeVerdict`'s ceiling, an error that shows being one the cut still needs finer.
+ * `dagNodeVerdict`'s ceiling, an error that shows being one the cut still needs finer. Then, as
+ * the kernel does, the stand-in its `STAND_IN_WORD` names proven drawn by the cut (`standIn`,
+ * `standInDrawn`); none given, an assembly compiled into the scene, which needs no proof.
  */
 export function outsideRootParent(
   f: Pick<DagViewFrames, 'views' | 'scales' | 'focal' | 'near' | 'perspective' | 'pixelError'>,
   w: number,
   error: number,
   sphere: ArrayLike<number>,
+  standIn?: { word: number; cut: StandInCut },
 ) {
   const [x, y, z, radius] = [0, 1, 2, 3].map((k) => sphere[k])
   const projected = projectedError(
@@ -244,7 +248,8 @@ export function outsideRootParent(
     f.near,
     f.perspective,
   )
-  return !reachShows(projected, f.pixelError)
+  if (reachShows(projected, f.pixelError)) return false
+  return !standIn || standInDrawn(standIn.word, standIn.cut)
 }
 
 /**

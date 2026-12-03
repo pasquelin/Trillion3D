@@ -78,8 +78,6 @@ ${DAG_PRIMITIVE_READS}fn clusterInView(r:u32,w:u32,cluster:Cluster)->bool{
 @compute @workgroup_size(WORKGROUP_THREADS)
 fn dagPrepare(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups) n:vec3u){
  let i=flatIndex(id,n,WORKGROUP_THREADS);
- // The stand-ins the cut names proven drawn before any group is tested (\`noteStandIns\`).
- noteStandIns(i);
  if(i==0u){
   atomicStore(&out.count,0u);atomicStore(&out.overflow,0u);atomicStore(&out.occluded,0u);atomicStore(&out.postHidden,0u);
   atomicStore(&out.frustumRejected,0u);atomicStore(&out.lodLevel,0u);resetTotaux();resetCounters();

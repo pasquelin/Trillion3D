@@ -80,7 +80,10 @@ export const ROOT_PARENT_MARK = MARK_BITS.rootParent
  * `STAND_IN_WAITING`, a stand-in no rank of the cut reads yet, never given way to.
  */
 export const STAND_IN_FREE = 0,
-  STAND_IN_WAITING = 0xffffffff
+  STAND_IN_WAITING = 0xffffffff,
+  /** On a group of the placement tree (`TREE_STAND_IN`), members that name several stand-ins: the
+   *  group is never culled whole, its instances each tested on their own. */
+  STAND_IN_MIXED = 0xfffffffe
 
 /** The frame words as a program binds them, named `name`: `<name>Word(w,k)`, word `k` of
  *  placement `w`'s row, and `<name>StretchBits(w)`, its stretch, where it reads them;
