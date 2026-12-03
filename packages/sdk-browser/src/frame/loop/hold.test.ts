@@ -11,6 +11,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { heldOnAnswer } from './deviceAnswer.fixture.ts'
+import { FRAMES_NOT_DRAWN, imageCounted } from './imageCount.fixture.ts'
 import { openWhy } from '../../diagnostic/why/window.ts'
 import { keepWebgpuFrame } from './hold.ts'
 import { createDeferredLighting } from '../../lighting/deferred/deferred.ts'
@@ -45,7 +46,7 @@ test('GEO-02: the contract program that finishes compiling breaks the held frame
   // Two identical real frames: DIRECT compilation is started, `unlit` renders while waiting.
   for (let i = 0; i < 2; i++) {
     lighting.bind(surface, view(), view(), true, direct, () => {})
-    rt.run.images = ++rt.run.frame
+    imageCounted(rt.run)
     keepWebgpuFrame(rt)
   }
   assert.equal(lighting.usesContract, false, 'compilation starts, the render stays unlit')
@@ -64,7 +65,7 @@ test('GEO-02: the contract program that finishes compiling breaks the held frame
 
   // The remade frame adopts the contract program: the declared light finally lights.
   lighting.bind(surface, view(), view(), true, direct, () => {})
-  rt.run.images = ++rt.run.frame
+  imageCounted(rt.run)
   keepWebgpuFrame(rt)
   assert.equal(lighting.usesContract, true, 'contract draws the frame after arrival')
   assert.equal(rt.run.frame, frameTenue + 1)
@@ -104,7 +105,7 @@ test('a frame held on a compile in flight is no image: a world that compiles mea
     assert.equal(entry(cold), true, 'held on the answer')
     assert.equal(cold.run.frameHeld, false, 'not the still frame the page waits for')
   }
-  assert.equal(cold.run.frame, 0, 'three frames held on an answer advanced no image')
+  assert.equal(cold.run.frame, FRAMES_NOT_DRAWN, 'three frames held on an answer advanced no image')
   arrives()
   return Promise.resolve().then(() => {
     keepWebgpuFrame(cold)
@@ -126,7 +127,7 @@ test('a frame held on targets the device has not granted draws nothing: it is no
     assert.equal(held, true, 'held on the grant')
     assert.equal(rt.run.heldEmpty, true, 'it drew no image')
   }
-  assert.equal(rt.run.frame, 0, 'three frames held on a grant advanced no image')
+  assert.equal(rt.run.frame, FRAMES_NOT_DRAWN, 'three frames held on a grant advanced no image')
 })
 
 test('a run of frames held on the grant is recorded image by image, in order, none advancing the image number', () => {
@@ -140,9 +141,9 @@ test('a run of frames held on the grant is recorded image by image, in order, no
   assert.deepEqual(
     window.images.map(({ frame, verdict }) => [frame, verdict]),
     [
-      [0, 'targetsAwaited'],
-      [0, 'targetsAwaited'],
-      [0, 'targetsAwaited'],
+      [FRAMES_NOT_DRAWN, 'targetsAwaited'],
+      [FRAMES_NOT_DRAWN, 'targetsAwaited'],
+      [FRAMES_NOT_DRAWN, 'targetsAwaited'],
     ],
   )
   assert.deepEqual(
@@ -222,11 +223,11 @@ test('the light beginning is a change of the noise’s clock: the image is drawn
   Object.assign(rt, { surfaceAtlas: { lighting, settings: {} } })
   armHold(rt)
   assert.equal(holdFrame(rt, device), false, 'the light has not begun: drawn')
-  rt.run.images = ++rt.run.frame
+  imageCounted(rt.run)
   keepWebgpuFrame(rt)
-  lighting.begunAt = rt.run.frame
+  lighting.begunAt = rt.run.images
   assert.equal(holdFrame(rt, device), false, 'it began: a change, drawn though nothing else moved')
-  rt.run.images = ++rt.run.frame
+  imageCounted(rt.run)
   keepWebgpuFrame(rt)
   drawFinalImage(rt, device)
   assert.equal(holdFrame(rt, device), true, 'established: held')
