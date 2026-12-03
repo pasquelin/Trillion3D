@@ -325,3 +325,33 @@ test('a chunk whose probes the page’s policy refuses is never waited on for go
   assert.match(String(loaded.error), /FAMILY_LOAD_FAILED: the hair strands family did not load/)
   assert.equal(link.waits(), undefined, 'nothing left waiting')
 })
+
+test('a TypeError in other words than an import’s is the module’s own, thrown as it evaluates: refused at once, nothing probed', async (t) => {
+  const { run, probes } = server(t, [200])
+  let imports = 0
+  const code = onDemand(
+    'cinematics',
+    () => (imports++, Promise.reject(new TypeError('camera.cine is not a function'))),
+    () => {},
+  )
+  const loaded = outcome(code.load())
+  await run(1_000, () => loaded.done)
+  assert.match(String(loaded.error), /FAMILY_LOAD_FAILED: the cinematics family .*not a function/)
+  assert.deepEqual([imports, probes.length], [1, 0])
+})
+
+test('Safari’s words for an import that failed name no address: judged at the chunks’ origin', async (t) => {
+  const { run, probes } = server(t, [200])
+  let imports = 0
+  const code = onDemand(
+    'audio',
+    async () => {
+      if (++imports === 1) throw new TypeError('Importing a module script failed.')
+      return { name: 'audio' }
+    },
+    () => {},
+  )
+  const loaded = outcome(code.load())
+  await run(1_000, () => loaded.done)
+  assert.deepEqual([loaded.value, imports, probes.length], [{ name: 'audio' }, 2, 1])
+})
