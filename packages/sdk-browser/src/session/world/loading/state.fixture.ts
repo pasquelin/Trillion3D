@@ -16,9 +16,15 @@ export function drawing(
   const loading = createWorldLoading({ draws: true, onFrame, ...inputs })
   const told: WorldLoading[] = []
   loading.listen((state) => told.push(state))
-  /** A frame drawn with `verdict`, `flying` pages in flight. */
-  const frame = (verdict: string, flying = 0) => {
-    const metrics = { frameVerdict: verdict, pagesLoading: flying, pageLoads: 5 } as FrameMetrics
+  /** A frame drawn with `verdict`, `flying` pages in flight, `owedShown` the image drawn for its
+   *  slot an earlier frame owed that went on the canvas at this one, none when absent. */
+  const frame = (verdict: string, flying = 0, owedShown: number | null = null) => {
+    const metrics = {
+      frameVerdict: verdict,
+      pagesLoading: flying,
+      pageLoads: 5,
+      owedShown,
+    } as FrameMetrics
     for (const hook of [...hooks]) hook({ metrics })
   }
   return { loading, told, frame, hooks }
