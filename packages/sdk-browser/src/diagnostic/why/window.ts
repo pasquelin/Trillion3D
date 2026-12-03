@@ -100,10 +100,14 @@ const progressOf = ({
  * another reader moves nothing of it. The names are built here, on read, never on the frame path.
  */
 export function openWhy(why: WhyRecord): WhyHandle {
-  const window = openRowWindow(why.ring),
-    seen = why.counts.slice()
-  const reader = { openedAt: why.ring.filed, seen }
+  const reader = { openedAt: why.ring.filed, seen: why.counts.slice() }
+  const { seen } = reader
   why.readers.push(reader)
+  // Its reader goes as the window closes, closed or collected unclosed: none counts for a handle gone.
+  const window = openRowWindow(why.ring, () => {
+    const at = why.readers.indexOf(reader)
+    if (at >= 0) why.readers.splice(at, 1)
+  })
   return {
     read() {
       const span = window.take()
@@ -115,10 +119,6 @@ export function openWhy(why: WhyRecord): WhyHandle {
         progress: why.progressAt >= span.from ? progressOf(why.progress) : null,
       }
     },
-    close() {
-      window.close()
-      const at = why.readers.indexOf(reader)
-      if (at >= 0) why.readers.splice(at, 1)
-    },
+    close: () => window.close(),
   }
 }
