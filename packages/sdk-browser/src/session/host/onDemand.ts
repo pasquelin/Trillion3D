@@ -55,6 +55,7 @@ async function judged(
   url: string | undefined,
   origin: string,
   since: number,
+  kept: EngineError | undefined,
 ) {
   if (!fetchFailure(cause)) return loadRefused(family, cause)
   const refusal = await importRefusal(url, since)
@@ -67,6 +68,9 @@ async function judged(
       { family },
     )
   }
+  // Refused by the policy at an earlier round — a dependency's violation the browser, keeping the
+  // failure, fires no more —: refused so again, as the page's policy holds for its life.
+  if (kept?.code === 'RESOURCE_BLOCKED_BY_POLICY') return kept
   return (await link.judge(origin, url, undefined, true)) ? 'reached' : 'network'
 }
 
@@ -161,8 +165,9 @@ function refusalsOf(refused: (error: EngineError) => void, ended: () => void) {
  *  (`link.ready`) — waited on, the gate's own probe deciding: an import is never one —, each failure
  *  judged (`judged`): the module once one lands; the network's, the next import waits at the gate,
  *  as long as the network is down; its origin reached, the next goes at once, and reached again,
- *  the chunk itself is at fault — absent, refused, broken —; else the refusal judged. */
-async function imported<M>(family: string, load: () => Promise<M>) {
+ *  the chunk itself is at fault — absent, refused, broken —; else the refusal judged, the round's
+ *  before (`kept`) told to it. */
+async function imported<M>(family: string, load: () => Promise<M>, kept?: EngineError) {
   let origin = ORIGIN,
     reached = false
   // Listened to before any import: the browser may fire a refusal's violation before it rejects.
@@ -177,7 +182,7 @@ async function imported<M>(family: string, load: () => Promise<M>) {
     } catch (cause) {
       const url = fetchFailure(cause)?.url
       if (url) origin = new URL(url).origin
-      const verdict = await judged(family, cause, url, origin, since)
+      const verdict = await judged(family, cause, url, origin, since, kept)
       if (verdict instanceof EngineError) return { landed: false as const, refusal: verdict }
       if (verdict === 'reached' && reached)
         return { landed: false as const, refusal: loadRefused(family, cause) }
@@ -225,7 +230,7 @@ export function onDemand<M>(
     waiters.prune()
     const wait = refusals.pauseLeft()
     if (wait > 0) await pause(wait)
-    const tried = await imported(family, load)
+    const tried = await imported(family, load, refusals.refusal)
     if (tried.landed) {
       module = tried.module
       demand.arrived = true
