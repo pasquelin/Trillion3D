@@ -19,6 +19,7 @@
  * - The build's page list, its two dispatches' arguments and their cleared copy, its parameters
  *   (`occlusionPass.ts`).
  */
+import type { BornMark } from '../../../../geometry/dag/bornMarks.ts'
 import {
   PAGED_SHADOW_KEPT_RECTS_WIDTH,
   PAGED_SHADOW_LEVEL0_PAGES,
@@ -51,11 +52,10 @@ export interface PagedShadowOcclusionResources {
   prevKept: boolean
   /** Whether this frame copied its tables (`encodeKeptTables`). */
   copied: boolean
-  /** The frame (`run.frame`) whose tables this frame's copy holds, and the one the previous frame
-   *  set's kept tables and pyramid were built at (-1, none): the descent trusts the camera's first
-   *  rank made since its last drawn image only when that image built them (`pagedShadowPyramidLast`). */
-  copiedAt: number
-  keptAt: number
+  /** The first rank of the placements made since the kept pyramid was drawn (`BornMark`, reset as a
+   *  frame that copied its tables is submitted: `keepDescentBorn`), which the shadow views' descent
+   *  sees untested (#1618 I5): its own, whatever frames the camera's views drew between. */
+  born: BornMark
 }
 
 /** The cleared arguments of the build: no page in either dispatch. */
@@ -127,8 +127,7 @@ export function createOcclusion(
     params: buffer('pyramidParams', sizes.pyramidParams, GPUBufferUsage.UNIFORM | copy),
     prevKept: false,
     copied: false,
-    copiedAt: -1,
-    keptAt: -1,
+    born: { bornFirst: 0 },
   }
 }
 
