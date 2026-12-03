@@ -4,7 +4,9 @@
 // as the engine's object-ID view and held to the reference of the same pose (`play.ts`,
 // `reference.ts`): an object the reference shows on 16 pixels or more and the engine on none fails.
 //   node bench/dawn/laws/visible/run.ts [--seeds 1-8] [--regimes still,moving,fast] [--reopen]
-//     [--display 640x360]
+//     [--display 640x360] [--dump <dir>]
+// `--dump` writes each path's first frame, and its first that misses an object, under
+// `<dir>/<seed>-<regime>/` (`dump.ts`).
 // `--reopen` hides the page past the engine's release delay at the path's event frame (ten seconds
 // a path), its session opened again. Each path plays in a process of its own (`path.ts`). One bench
 // at a time on the machine (`../../runs/lock.ts`). The report, JSON and Markdown, lands in
@@ -27,6 +29,7 @@ const { values } = parseArgs({
     seeds: { type: 'string', default: '1-8' },
     regimes: { type: 'string', default: REGIMES.join(',') },
     reopen: { type: 'boolean', default: false },
+    dump: { type: 'string' },
     display: { type: 'string', default: '640x360' },
   },
 })
@@ -73,6 +76,7 @@ for (const seed of seeds)
     const args = [here('./path.ts'), '--seed', String(seed), '--regime', regime, '--out', file]
     args.push('--display', values.display)
     if (values.reopen) args.push('--reopen')
+    if (values.dump) args.push('--dump', join(values.dump, `${seed}-${regime}`))
     const child = await runChild(args, env, false, 1800_000)
     const result = existsSync(file)
       ? (readJson(file) as PathResult)
@@ -82,7 +86,7 @@ for (const seed of seeds)
     const said =
       result.ended ?? (result.missing.length ? `${result.missing.length} MISSING` : 'none missing')
     console.error(
-      `[visible] seed ${seed} ${regime}: ${result.frames} frames, agreement ${(100 * result.agreement).toFixed(1)} %, ${said}`,
+      `[visible] seed ${seed} ${regime}: ${result.frames} frames, agreement ${(100 * result.agreement).toFixed(1)} % (${result.transfer ?? '?'}), ${said}`,
     )
   }
 release()

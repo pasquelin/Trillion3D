@@ -2,15 +2,38 @@
 // scenes, and the brute-force reference and judge the GPU run holds the engine's image to.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { MOST_OBJECTS, boxMesh, idColor, idOf, visibleScene, type SceneBox } from './scene.ts'
+import { boxMesh, visibleScene, type SceneBox } from './scene.ts'
+import { MOST_OBJECTS, TRANSFERS, idColor, idLinear, idOf, srgbEncode } from './palette.ts'
 import { LEAST_PIXELS, judgeImages, referenceIds, type RefView } from './reference.ts'
 
-test('every identifier reads back from its colour, and a blended edge names none', () => {
-  for (let id = 1; id <= MOST_OBJECTS; id++) assert.equal(idOf(...idColor(id)), id)
-  // Halfway between two levels: an antialiased edge between two objects.
-  const [a, b] = [idColor(1), idColor(2)]
-  assert.equal(idOf((a[0] + b[0]) / 2, a[1], a[2]), 0)
-  assert.equal(idOf(0, 0, 0), 0, 'the background')
+test('every identifier reads back from its colour through either transfer, a blended edge names none', () => {
+  for (const transfer of TRANSFERS) {
+    for (let id = 1; id <= MOST_OBJECTS; id++) {
+      const [r, g, b] = idColor(id, transfer).map(Math.round)
+      assert.equal(idOf(r, g, b, transfer), id, transfer)
+    }
+    // Halfway between two levels: an antialiased edge between two objects.
+    const [a, b] = [idColor(1, transfer), idColor(2, transfer)]
+    assert.equal(idOf((a[0] + b[0]) / 2, a[1], a[2], transfer), 0, transfer)
+    assert.equal(idOf(0, 0, 0, transfer), 0, 'the background')
+  }
+})
+
+test('a vertex colour encoded for the display with the sRGB curve reads back as its object', () => {
+  // What the engine shows of a linear vertex colour with no display curve: the sRGB curve of it,
+  // rounded to 8 bits, a step of dither either way.
+  for (let id = 1; id <= MOST_OBJECTS; id++) {
+    const shown = idLinear(id).map((v) => Math.round(255 * srgbEncode(v)))
+    for (const dither of [-1, 0, 1]) {
+      const [r, g, b] = shown.map((c) => Math.min(255, Math.max(0, c + dither)))
+      assert.equal(idOf(r, g, b, 'srgb'), id, `${id} dithered ${dither}`)
+    }
+  }
+  // The levels are those the palette says: 0, 124, 170, 203, 231, 255.
+  assert.deepEqual(
+    [0, 0.2, 0.4, 0.6, 0.8, 1].map((v) => Math.round(255 * srgbEncode(v))),
+    [0, 124, 170, 203, 231, 255],
+  )
 })
 
 test('a seed makes the same scene, its footbridges seven meshes of one material', () => {
