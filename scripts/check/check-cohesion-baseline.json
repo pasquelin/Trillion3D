@@ -1,0 +1,392 @@
+[
+  {
+    "function": "packages/sdk-browser/src/modules/reflections/sceneTraceHardware.ts::reflectionSceneTraceHardwareWgsl",
+    "lines": 114,
+    "complexity": 7,
+    "reason": "A shader assembled in one piece: the functions of the two kernels of the mirror rays through the scene's triangles (the trace that stores the hit, the answer that reads it back) in one program text, sharing the ray's setup and the hit's words; a piece apart would only cut one program's text in two."
+  },
+  {
+    "function": "packages/sdk-browser/src/lighting/reflections/weight.ts::reflectionResolveWgsl",
+    "lines": 161,
+    "complexity": 12,
+    "reason": "A shader assembled in one piece: the opaque resolve's reflection words in one program text (the rays' texel read back, the rest of each lobe left to the one rough light they share, the lobes given their look and weighed, then the occluded and the bounce program's variants), each block built on the one before and sharing its functions and the target's bindings; a piece apart would only cut one program's text in two."
+  },
+  {
+    "function": "packages/sdk-browser/src/lighting/rays/hit/pathWgsl.ts::litPathWgsl",
+    "lines": 186,
+    "complexity": 1,
+    "reason": "A shader assembled in one piece: the hit shading's path in one program text (the vertices lit, the bounces and refractions walked, the fallback retrace) in the order the GPU runs them; a piece apart would only cut one program's text in two."
+  },
+  {
+    "function": "packages/sdk-browser/src/lighting/surfaceAtlas/sceneDebug/sceneVisualizeWgsl.ts::sceneVisualizeWgsl",
+    "lines": 116,
+    "complexity": 2,
+    "reason": "A shader assembled in one piece: the scene view's fragment program in one program text (the probe read along a ray, the far light of the probes round the eye, the pixel's ray marched through the distance field and its hit shaded for the mode, the fog and the output), its library pieces named after it; a piece apart would only cut one program's text in two."
+  },
+  {
+    "function": "packages/sdk-core/src/contracts/reflectionOptions.ts::REFLECTION_RULES",
+    "lines": 387,
+    "complexity": 1,
+    "reason": "A table, one rule a reflection setting, in the order of its settings: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/llm/reflectionMeanings.ts::REFLECTION_MEANINGS",
+    "lines": 70,
+    "complexity": 1,
+    "reason": "A table, one meaning a reflection setting, beside the rules it explains: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/contracts/densityVolumeOptions.ts::DENSITY_VOLUME_RULES",
+    "lines": 479,
+    "complexity": 1,
+    "reason": "A table, one rule a density volume setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/bounce/viewProbeOptions.ts::PLACEMENT_AND_OCCLUSION_RULES",
+    "lines": 444,
+    "complexity": 1,
+    "reason": "A table, one rule a view probe placement and occlusion setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/contracts/sampledLightsOptions.ts::SAMPLED_LIGHTS_RULES",
+    "lines": 417,
+    "complexity": 1,
+    "reason": "A table, one rule a sampled lights setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/contracts/pathTracingOptions.ts::PATH_TRACING_RULES",
+    "lines": 334,
+    "complexity": 1,
+    "reason": "A table, one rule a path tracing setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/bounce/viewProbeOptions.ts::PROBE_CACHE_RULES",
+    "lines": 272,
+    "complexity": 1,
+    "reason": "A table, one rule a view probe cache setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/contracts/shadowMapOptions.ts::CLIPMAP_AND_MARKING_RULES",
+    "lines": 270,
+    "complexity": 1,
+    "reason": "A table, one rule a shadow map clipmap and marking setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/contracts/shadowMapOptions.ts::RAY_AND_RESOLUTION_RULES",
+    "lines": 254,
+    "complexity": 1,
+    "reason": "A table, one rule a shadow map ray and resolution setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/contracts/worldFieldOptions.ts::WORLD_FIELD_RULES",
+    "lines": 193,
+    "complexity": 1,
+    "reason": "A table, one rule a world field setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/bounce/viewProbeOptions.ts::TRACE_AND_CACHE_RULES",
+    "lines": 181,
+    "complexity": 1,
+    "reason": "A table, one rule a view probe trace and cache setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/contracts/temporalOptions.ts::TEMPORAL_RULES",
+    "lines": 187,
+    "complexity": 1,
+    "reason": "A table, one rule a temporal setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/contracts/hairStrandsOptions.ts::visibilityRules",
+    "lines": 180,
+    "complexity": 1,
+    "reason": "A table, one rule a hair strands visibility setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/contracts/volumetricFogOptions.ts::VOLUMETRIC_FOG_RULES",
+    "lines": 174,
+    "complexity": 1,
+    "reason": "A table, one rule a volumetric fog setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/contracts/shadowMapOptions.ts::BIAS_AND_CACHE_RULES",
+    "lines": 172,
+    "complexity": 1,
+    "reason": "A table, one rule a shadow map bias and cache setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/contracts/surfaceAtlasOptions.ts::RADIOSITY_RULES",
+    "lines": 169,
+    "complexity": 1,
+    "reason": "A table, one rule a surface atlas radiosity setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/bounce/viewProbeOptions.ts::RESAMPLED_GATHER_RULES",
+    "lines": 160,
+    "complexity": 1,
+    "reason": "A table, one rule a view probe reservoir and gather setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/contracts/thinWaterOptions.ts::THIN_WATER_RULES",
+    "lines": 152,
+    "complexity": 1,
+    "reason": "A table, one rule a thin water setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/contracts/hairStrandsOptions.ts::lightRules",
+    "lines": 153,
+    "complexity": 1,
+    "reason": "A table, one rule a hair strands lighting setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/contracts/translucentBounceOptions.ts::TRANSLUCENT_BOUNCE_RULES",
+    "lines": 153,
+    "complexity": 1,
+    "reason": "A table, one rule a translucency global illumination setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/contracts/cutOptions.ts::CUT_RULES",
+    "lines": 149,
+    "complexity": 1,
+    "reason": "A table, one rule a cut setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/contracts/surfaceAtlasOptions.ts::DIRECT_LIGHT_RULES",
+    "lines": 149,
+    "complexity": 1,
+    "reason": "A table, one rule a surface atlas direct light setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/contracts/worldStreamingOptions.ts::WORLD_STREAMING_RULES",
+    "lines": 126,
+    "complexity": 1,
+    "reason": "A table, one rule a world streaming setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/contracts/hizOptions.ts::HIZ_RULES",
+    "lines": 122,
+    "complexity": 1,
+    "reason": "A table, one rule a hierarchical depth setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/contracts/exposureOptions.ts::EXPOSURE_RULES",
+    "lines": 120,
+    "complexity": 1,
+    "reason": "A table, one rule an exposure setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/bounce/viewProbeOptions.ts::DIFFUSE_GRID_RULES",
+    "lines": 115,
+    "complexity": 1,
+    "reason": "A table, one rule a view probe diffuse grid setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/contracts/filmOptions.ts::FILM_RULES",
+    "lines": 114,
+    "complexity": 1,
+    "reason": "A table, one rule a film setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/contracts/screenSpaceTracingOptions.ts::SCREEN_SPACE_TRACING_RULES",
+    "lines": 106,
+    "complexity": 1,
+    "reason": "A table, one rule a screen space tracing setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/modules/sky/cloudMaterial.ts::CLOUD_MATERIAL_RULES",
+    "lines": 103,
+    "complexity": 1,
+    "reason": "A table, one rule a sky cloud material setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/contracts/colorGradingOptions.ts::COLOR_GRADING_RULES",
+    "lines": 102,
+    "complexity": 1,
+    "reason": "A table, one rule a color grading setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/contracts/worldStreamingOptions.ts::WORLD_STREAMING_SETTINGS",
+    "lines": 102,
+    "complexity": 1,
+    "reason": "A table, one entry a world streaming setting, beside the rules that bound it: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/llm/viewProbeMeanings.ts::FILTER_MEANINGS",
+    "lines": 100,
+    "complexity": 1,
+    "reason": "A table, one meaning a view probe filter setting, beside the rules it explains: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/llm/viewProbeMeanings.ts::FILTER_MEANINGS_REST",
+    "lines": 61,
+    "complexity": 1,
+    "reason": "A table, one meaning a view probe filter setting past those of `FILTER_MEANINGS`, beside the rules it explains: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/modules/sky/skyLight.ts::SKY_LIGHT_RULES",
+    "lines": 100,
+    "complexity": 1,
+    "reason": "A table, one rule a sky light setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/contracts/surfaceAtlasOptions.ts::CAPTURE_RULES",
+    "lines": 99,
+    "complexity": 1,
+    "reason": "A table, one rule a surface atlas capture setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/contracts/meshBuildAbi.ts::MESH_BUILD_RULES",
+    "lines": 98,
+    "complexity": 1,
+    "reason": "A table, one rule a mesh build setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/contracts/rayTracedAmbientOcclusionOptions.ts::RAY_TRACED_AMBIENT_OCCLUSION_RULES",
+    "lines": 97,
+    "complexity": 1,
+    "reason": "A table, one rule a ray traced ambient occlusion setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/modules/sky/quality.ts::AIR_RULES",
+    "lines": 97,
+    "complexity": 1,
+    "reason": "A table, one rule a sky air setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/contracts/depthOfFieldRules.ts::DEPTH_OF_FIELD_RULES",
+    "lines": 96,
+    "complexity": 1,
+    "reason": "A table, one rule a depth of field setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/contracts/shadingOptions.ts::SHADING_RULES",
+    "lines": 93,
+    "complexity": 1,
+    "reason": "A table, one rule a shading setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/llm/densityVolumeMeanings.ts::DENSITY_VOLUME_MEANINGS",
+    "lines": 92,
+    "complexity": 1,
+    "reason": "A table, one meaning a density volume setting, beside the rules it explains: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/scene/light/lightNumberRules.ts::LIGHT_NUMBER_RULES",
+    "lines": 92,
+    "complexity": 1,
+    "reason": "A table, one rule a light number setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/contracts/rayTracedShadowOptions.ts::RAY_TRACED_SHADOW_RULES",
+    "lines": 91,
+    "complexity": 1,
+    "reason": "A table, one rule a ray traced shadow setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/llm/ambientOcclusionMeanings.ts::AMBIENT_OCCLUSION_MEANINGS",
+    "lines": 90,
+    "complexity": 1,
+    "reason": "A table, one meaning an ambient occlusion setting, beside the rules it explains: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/scene/core/atmosphere.ts::ATMOSPHERE_RULES",
+    "lines": 88,
+    "complexity": 1,
+    "reason": "A table, one rule an atmosphere setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/contracts/rayTracedSkyLightOptions.ts::RAY_TRACED_SKY_LIGHT_RULES",
+    "lines": 87,
+    "complexity": 1,
+    "reason": "A table, one rule a ray traced sky light setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/contracts/hairStrandsOptions.ts::volumeRules",
+    "lines": 85,
+    "complexity": 1,
+    "reason": "A table, one rule a hair strands volume setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/contracts/shadowMapOptions.ts::FILTERING_AND_LOD_RULES",
+    "lines": 82,
+    "complexity": 1,
+    "reason": "A table, one rule a shadow map filtering and level of detail setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/contracts/meshFieldTraceOptions.ts::MESH_FIELD_TRACE_RULES",
+    "lines": 80,
+    "complexity": 1,
+    "reason": "A table, one rule a mesh field trace setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/contracts/ambientOcclusionOptions.ts::AMBIENT_OCCLUSION_RULES",
+    "lines": 77,
+    "complexity": 1,
+    "reason": "A table, one rule an ambient occlusion setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/contracts/fieldSkyOcclusionOptions.ts::FIELD_SKY_OCCLUSION_RULES",
+    "lines": 77,
+    "complexity": 1,
+    "reason": "A table, one rule a field sky occlusion setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/contracts/streamingOptions.ts::STREAMING_RULES",
+    "lines": 76,
+    "complexity": 1,
+    "reason": "A table, one rule a streaming setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/modules/sky/quality.ts::CLOUD_SHADOW_RULES",
+    "lines": 71,
+    "complexity": 1,
+    "reason": "A table, one rule a sky cloud shadow setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/contracts/subsurfaceScatteringOptions.ts::SUBSURFACE_SCATTERING_RULES",
+    "lines": 70,
+    "complexity": 1,
+    "reason": "A table, one rule a subsurface scattering setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/contracts/translucentLightVolumeOptions.ts::TRANSLUCENT_LIGHT_VOLUME_RULES",
+    "lines": 68,
+    "complexity": 1,
+    "reason": "A table, one rule a translucent light volume setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/modules/sky/clouds.ts::CLOUD_RULES",
+    "lines": 66,
+    "complexity": 1,
+    "reason": "A table, one rule a sky cloud setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/modules/sky/quality.ts::CLOUD_TARGET_RULES",
+    "lines": 66,
+    "complexity": 1,
+    "reason": "A table, one rule a sky cloud target setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/contracts/contactShadowOptions.ts::CONTACT_SHADOW_RULES",
+    "lines": 62,
+    "complexity": 1,
+    "reason": "A table, one rule a contact shadow setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/contracts/shadowOptions.ts::SHADOW_RULES",
+    "lines": 62,
+    "complexity": 1,
+    "reason": "A table, one rule a shadow setting: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-browser/src/modules/pathTracing/traceBounceWgsl.ts::PT_TRACE_BOUNCE_WGSL",
+    "lines": 126,
+    "complexity": 8,
+    "reason": "A shader assembled in one piece: what each path's ray meets in one block text (the camera's ray, the trace through the scene and the air, the hit stored), its functions sharing the bindings it declares; the clouds and a copy's words are switches of a line each inside it, their texts blocks of their own, and a piece apart would only cut one program's text in two."
+  },
+  {
+    "function": "packages/sdk-browser/src/modules/shadows/pagedShadow/render/renderCandidatesWgsl.ts::pagedShadowRenderCastersWgsl",
+    "lines": 215,
+    "complexity": 4,
+    "reason": "A shader assembled in one piece: the shadow maps' casters' candidates in one block text (the records it binds, a caster's object, instance and edge, and `pagedShadowRenderCaster`, which judges a page and keeps a skin's cluster's tight box beside it), its functions sharing the bindings it declares; a session that draws copies changes one expression of it, the copy's centre a block of its own as a skin's tight box is (`pagedShadowTightBox`, its test the one line `tightText` writes), and a piece apart would only cut one program's text in two."
+  }
+]

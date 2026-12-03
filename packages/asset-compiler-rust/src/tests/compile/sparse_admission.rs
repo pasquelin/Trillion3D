@@ -24,8 +24,8 @@ fn sparse_position_fixture(count: u64) -> (PathBuf, Options) {
     (root, options)
 }
 
-/// A01: `count = 2^61` fits in a `usize`, so neither admission nor validation
-/// sees it pass; only the dense reservation of `count × 3` floats used to notice,
+/// `count = 2^61` fits in a `usize`, so neither admission nor validation
+/// sees it pass; only the dense reservation of `count × 3` floats would notice,
 /// by panicking.
 #[test]
 fn a01_a_sparse_position_of_2_pow_61_is_refused_without_panic() {
@@ -38,7 +38,7 @@ fn a01_a_sparse_position_of_2_pow_61_is_refused_without_panic() {
     fs::remove_dir_all(root).expect("cleanup");
 }
 
-/// A01 bis: a realistic sparse, whose dense expansion exceeds the 64 MiB budget
+/// A realistic sparse, whose dense expansion exceeds the 64 MiB budget
 /// without overflowing any integer, must be refused by admission and not allocated.
 #[test]
 fn a01_a_realistic_sparse_over_budget_is_refused_by_admission() {
@@ -46,4 +46,32 @@ fn a01_a_realistic_sparse_over_budget_is_refused_by_admission() {
     let error = compile(&options, |_| {}).expect_err("the dense expansion exceeds the budget");
     assert_eq!(error.code, "RAM_ADMISSION_BUDGET_EXCEEDED", "{error}");
     fs::remove_dir_all(root).expect("cleanup");
+}
+
+/// Two primitives of an 18,432-triangle grid, compiled with as many threads as 60 MiB of workers
+/// take: under the fixture's 64 MiB budget their page records leave no room for both at once, so
+/// they compile one wave each instead of being refused
+/// (`tests::cache::run_settings::a_small_and_a_large_ram_budget_write_the_same_bytes`).
+pub(in crate::tests) fn two_grids() -> (PathBuf, Options) {
+    let n = 96usize;
+    let mut bin = Vec::new();
+    for y in 0..=n {
+        for x in 0..=n {
+            for value in [x as f32, y as f32, ((x * y) % 7) as f32] {
+                bin.extend_from_slice(&value.to_le_bytes());
+            }
+        }
+    }
+    let position_bytes = bin.len();
+    for index in crate::tests::fixtures::grid_indices(n, n, |x, y| (y * (n + 1) + x) as u32) {
+        bin.extend_from_slice(&index.to_le_bytes());
+    }
+    let primitive = json!({"attributes":{"POSITION":0},"indices":1});
+    let gltf = json!({"asset":{"version":"2.0"},"buffers":[{"uri":"waves.bin","byteLength":bin.len()}],
+        "bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":position_bytes},{"buffer":0,"byteOffset":position_bytes,"byteLength":bin.len() - position_bytes}],
+        "accessors":[{"bufferView":0,"componentType":5126,"type":"VEC3","count":(n + 1) * (n + 1)},{"bufferView":1,"componentType":5125,"type":"SCALAR","count":n * n * 6}],
+        "meshes":[{"primitives":[primitive, primitive]}],"nodes":[{"mesh":0}],"materials":[],"images":[]});
+    let (root, mut options) = crate::tests::fixtures::gltf_fixture("waves", &gltf, &bin);
+    options.threads = (60 << 20) / crate::compiler::primitive::cost::WORKER_BYTES;
+    (root, options)
 }

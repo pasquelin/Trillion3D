@@ -1,175 +1,125 @@
-import { fileURLToPath } from 'node:url';
-import { spawn } from 'node:child_process';
-import type { CompilerEvent } from './contracts.ts';
+import { spawn, type ChildProcess, type ChildProcessByStdio } from 'node:child_process'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { Readable, Writable } from 'node:stream'
+import type { CompilerEvent } from '../../../sdk-core/src/contracts/compilerJob.ts'
+import {
+  CANCEL_GRACE_MS,
+  COMPILER_CANCEL_LINE,
+  compilerOutcome,
+  compilerStreams,
+} from '../../../sdk-core/src/runtime/compilerRun.ts'
+import { currentCompilerExecutable } from './executable.mts'
+import { catalogueError, compilerError } from '../messages/catalogue.mts'
 
-/** Longest accepted single line on either stream; the compiler emits small JSON lines only. */
-export const COMPILER_LINE_LIMIT = 4 * 1024 * 1024;
-/** Grace period between a cooperative cancel request on stdin and a hard kill. */
-export const CANCEL_GRACE_MS = 5000;
-/** Finds the native compiler program: the one asked for, else the one built in this checkout. */
-export function resolveCompilerExecutable(
-  explicit?: string,
-  environment: NodeJS.ProcessEnv = process.env,
-  platform = process.platform,
+/** Reads the compiler's two streams (`compilerStreams`): stderr's lines are its events, forwarded
+ *  to `onEvent`, and the last line of stdout is its answer. */
+function readOutput(
+  child: ChildProcessByStdio<Writable, Readable, Readable>,
+  fail: (error: unknown) => void,
+  onEvent?: (event: CompilerEvent) => void,
 ) {
-  if (explicit) return explicit;
-  if (environment.TRILLION3D_COMPILER_BIN) return environment.TRILLION3D_COMPILER_BIN;
-  const ext = platform === 'win32' ? '.exe' : '';
-  return fileURLToPath(
-    new URL(
-      `../../../../packages/asset-compiler-rust/target/release/trillion3d-compiler${ext}`,
-      import.meta.url,
-    ),
-  );
+  const streams = compilerStreams(catalogueError, fail, onEvent)
+  child.stdout.setEncoding('utf8')
+  child.stderr.setEncoding('utf8')
+  child.stdout.on('data', streams.output)
+  child.stdout.on('end', streams.output.end)
+  child.stderr.on('data', streams.events)
+  child.stderr.on('end', streams.events.end)
+  return streams
 }
-/** Line-oriented JSON reader shared by both streams; a line that never ends is a protocol violation. */
-function lineReader(onLine: (line: string) => void, onOverflow: () => void) {
-  let pending = '';
-  return (chunk: string) => {
-    pending += chunk;
-    if (pending.length > COMPILER_LINE_LIMIT) {
-      onOverflow();
-      return;
-    }
-    const lines = pending.split('\n');
-    pending = lines.pop() ?? '';
-    for (const line of lines) {
-      if (line.trim()) onLine(line);
-    }
-  };
+
+/** Kills the child, which may already have exited. */
+function killQuietly(child: ChildProcess) {
+  try {
+    child.kill()
+  } catch {
+    /* Already gone. */
+  }
 }
-/**
- * A batch prints its summary whatever happened to its jobs: exit code 2 only says "not every job is
- * ready", and the summary says which ones were not. Reading the exit code alone turned a `partial`
- * batch — one model prepared, one refused — into an IO error carrying no jobs at all, although the
- * summary had already been decoded. A refusal of the batch itself (`{"status":"error"}`, no `jobs`)
- * is not a summary and still rejects.
- */
-function isBatchSummary(output: unknown): boolean {
-  const summary = output as { status?: unknown; jobs?: unknown } | null;
-  return (
-    !!summary &&
-    Array.isArray(summary.jobs) &&
-    (summary.status === 'ready' || summary.status === 'partial' || summary.status === 'failed')
-  );
+
+/** The error a failed launch is reported as: a missing or non-executable compiler is named. */
+function spawnFailure(error: NodeJS.ErrnoException, executable: string) {
+  if (error.code === 'ENOENT')
+    return compilerError('COMPILER_EXECUTABLE_MISSING', executable, { cause: error })
+  if (error.code === 'EACCES')
+    return compilerError('COMPILER_EXECUTABLE_NOT_EXECUTABLE', executable, { cause: error })
+  return error
 }
+
 /**
  * Runs the native compiler once. Node only launches it, forwards events and cancellation, and reads
  * the pointer it prints; the compiled manifest is read back from disk, never streamed through here.
  */
-export function runCompiler<T>(
+function runCompiler<T>(
   args: string[],
   options: { executable?: string; signal?: AbortSignal },
   onEvent?: (event: CompilerEvent) => void,
 ): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    const executable = resolveCompilerExecutable(options.executable);
+    const executable = currentCompilerExecutable(options.executable)
     const child = spawn(executable, args, {
       stdio: ['pipe', 'pipe', 'pipe'],
-    });
-    let settled = false;
-    let killTimer: ReturnType<typeof setTimeout> | null = null;
-    let lastError: string | null = null;
-    let stdout = '';
+    })
+    let settled = false
+    let killTimer: ReturnType<typeof setTimeout> | null = null
     const finish = <V,>(fn: (value: V) => void, value: V) => {
-      if (settled) return;
-      settled = true;
-      if (killTimer) clearTimeout(killTimer);
-      options.signal?.removeEventListener('abort', onAbort);
-      fn(value);
-    };
+      if (settled) return
+      settled = true
+      if (killTimer) clearTimeout(killTimer)
+      options.signal?.removeEventListener('abort', onAbort)
+      fn(value)
+    }
     const fail = (error: unknown) => {
-      try {
-        child.kill();
-      } catch {
-        /* Child may already have exited. */
-      }
-      finish(reject, error);
-    };
+      killQuietly(child)
+      finish(reject, error)
+    }
     const onAbort = () => {
       try {
-        child.stdin.write('{"cancel":"*"}\n');
+        child.stdin.write(COMPILER_CANCEL_LINE)
       } catch {
         /* stdin may be closed; the kill below still applies. */
       }
-      killTimer = setTimeout(() => {
-        try {
-          child.kill();
-        } catch {
-          /* Already gone. */
-        }
-      }, CANCEL_GRACE_MS);
-    };
-    options.signal?.addEventListener('abort', onAbort, { once: true });
-    if (options.signal?.aborted) onAbort();
+      killTimer = setTimeout(() => killQuietly(child), CANCEL_GRACE_MS)
+    }
+    options.signal?.addEventListener('abort', onAbort, { once: true })
+    if (options.signal?.aborted) onAbort()
     child.stdin.on('error', () => {
       /* The compiler closed stdin; cancellation falls back to kill. */
-    });
-    child.stdout.setEncoding('utf8');
-    child.stderr.setEncoding('utf8');
-    child.stdout.on('data', (chunk) => {
-      stdout += chunk;
-      if (stdout.length > COMPILER_LINE_LIMIT) fail(new Error('COMPILER_LINE_LIMIT'));
-    });
-    child.stderr.on(
-      'data',
-      lineReader(
-        (line) => {
-          let event: CompilerEvent;
-          try {
-            event = JSON.parse(line) as CompilerEvent;
-          } catch {
-            lastError = line;
-            return;
-          }
-          if (event.status === 'error') lastError = event.code ?? line;
-          try {
-            onEvent?.(event);
-          } catch (error) {
-            fail(error);
-          }
-        },
-        () => fail(new Error('COMPILER_LINE_LIMIT')),
-      ),
-    );
-    child.on('error', (error: NodeJS.ErrnoException) =>
-      fail(
-        error.code === 'ENOENT'
-          ? new Error(`COMPILER_EXECUTABLE_MISSING: ${executable}`, { cause: error })
-          : error.code === 'EACCES'
-            ? new Error(`COMPILER_EXECUTABLE_NOT_EXECUTABLE: ${executable}`, { cause: error })
-            : error,
-      ),
-    );
+    })
+    const output = readOutput(child, fail, onEvent)
+    child.on('error', (error: NodeJS.ErrnoException) => fail(spawnFailure(error, executable)))
     child.on('close', (code) => {
       if (options.signal?.aborted) {
-        finish(reject, new Error('CANCELLED'));
-        return;
+        finish(reject, compilerError('CANCELLED'))
+        return
       }
-      let output: T | null = null;
-      try {
-        output = JSON.parse(stdout) as T;
-      } catch {
-        /* Missing or partial pointer: reported below. */
-      }
-      if (isBatchSummary(output)) {
-        finish(resolve, output as T);
-        return;
-      }
-      if (code !== 0) {
-        finish(
-          reject,
-          new Error(
-            (output as { code?: string } | null)?.code ?? lastError ?? `COMPILER_EXIT_${code}`,
-          ),
-        );
-        return;
-      }
-      if (!output) {
-        finish(reject, new Error('COMPILER_NO_POINTER'));
-        return;
-      }
-      finish(resolve, output);
-    });
-  });
+      const outcome = compilerOutcome<T>(output.answer(), code, output.lastError(), catalogueError)
+      if ('error' in outcome) finish(reject, outcome.error)
+      else finish(resolve, outcome.value)
+    })
+  })
+}
+
+/**
+ * Runs the native compiler on the JSON `document` handed over in a file the flag `flag` names —
+ * one job's command line (`ARGUMENTS_FILE_OPTION`), a batch (`--jobs`) —, never on its command
+ * line: a job's options grow with what they name — a material graph's translation carries its
+ * WGSL — past what a system lets a command line hold (32,767 characters on Windows, 128 KiB an
+ * argument on Linux). The file is removed once the compiler answers.
+ */
+export async function runCompilerWithFile<T>(
+  [flag, document]: [string, unknown],
+  options: { executable?: string; signal?: AbortSignal },
+  onEvent?: (event: CompilerEvent) => void,
+): Promise<T> {
+  const directory = await mkdtemp(join(tmpdir(), 'trillion3d-job-'))
+  try {
+    const file = join(directory, 'job.json')
+    await writeFile(file, JSON.stringify(document))
+    return await runCompiler<T>([flag, file], options, onEvent)
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
 }

@@ -1,0 +1,42 @@
+[package]
+name = "trillion3d-geometry"
+version = "0.1.0"
+edition = "2021"
+license = "PolyForm-Noncommercial-1.0.0"
+
+# A mesh's cluster hierarchy and its simplifier, pure computation over arrays: no file, no clock, no
+# device. The native compiler builds every primitive with it (`trillion3d-compiler`), the browser's
+# kernels the meshes a page makes at run time (`page-codec-wasm`, `kernels.wasm`): one source, the
+# same bytes on both sides.
+# `rlib` for the native compiler; `cdylib` for `wasm32-unknown-unknown`, the SDK's one module
+# (`kernels.wasm`): the run-time cut's ABI (`src/wasm.rs`) beside the page codec's.
+[lib]
+name = "trillion3d_geometry"
+path = "src/lib.rs"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+trillion3d-math = { path = "../math/rust" }
+trillion3d-page-codec = { path = "../page-codec-wasm" }
+# A vertex's few attribute sets held in place. Pinned: the version the compiler's lock carries.
+smallvec = "=1.16.1"
+
+# The reports a build tallies, and the errors read from JSON: the compiler's alone, native or in
+# WebAssembly, so the browser's kernels (`wasm32-unknown-unknown`) link no JSON.
+[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies]
+serde_json = "1"
+# The levels' groups reduced side by side in the native compiler (MIT OR Apache-2.0); the browser's
+# single-threaded kernels run the same loops in order (`src/par.rs`): a build orders by identity,
+# never by which worker finished first.
+rayon = "1.10"
+
+[dev-dependencies]
+trillion3d-math = { path = "../math/rust", features = ["golden"] }
+
+[profile.release]
+lto = true
+# 3 rather than "s" (STR-03): the page decoder runs about twice as fast for the same bits —
+# Rust has no fast-math, every float operation is IEEE-exact at any level — in a module no larger.
+opt-level = 3
+codegen-units = 1
+panic = "abort"

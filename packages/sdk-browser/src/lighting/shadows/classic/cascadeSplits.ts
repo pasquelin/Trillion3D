@@ -1,0 +1,250 @@
+import { clamp } from '../../../../../math/src/scalar/reals.ts'
+import { LIGHT_SHADOW_RULES } from '../../../../../sdk-core/src/contracts/lightShadowOptions.ts'
+import { PAGED_SHADOW_CM_PER_UNIT } from '../pagedShadow/constants.ts'
+import type { Written } from '../../../frame/frameRecord.ts'
+
+/**
+ * THE CASCADES OF A SUN'S CLASSIC SHADOW (`shadowVirtualEnable` off): where each cascade of the view's depth begins and ends, and how far it fades into the
+ * next. All lengths are centimetres, the unit of the shadow settings (`PAGED_SHADOW_CM_PER_UNIT` brings a scene's own to it).
+ *
+ * The sun's own settings are its light's near levels (`shadowCascades`, `shadowCascadeExponent`,
+ * `shadowCascadeTransition`, `shadowDistance`, `../../../../../sdk-core/src/contracts/
+ * lightShadowOptions.ts`); by default four cascades, each 3 times as long as the one before, a
+ * transition of a tenth of a cascade, a shadow distance of 400 metres.
+ */
+
+/** What a sun says of its cascades. */
+export interface SunCascadeSettings {
+  /** The number of cascades the sun asks (`shadowCascades`). */
+  readonly cascades: number
+  /** How much longer each cascade is than the one before: 1 linear, 2 twice as long, …
+   *  (`shadowCascadeExponent`). */
+  readonly exponent: number
+  /** The share of a cascade's length it fades into the next over (`shadowCascadeTransition`). */
+  readonly transitionFraction: number
+  /** The distance the shadow reaches, centimetres (`shadowDistance`). */
+  readonly distance: number
+  /** The share of the sun's shadow reach over the end of which its shadow fades out (`shadowDistanceFadeoutFraction`); absent, the default. */
+  readonly fadeoutFraction?: number
+  /** Where its distance-field cascade ends, centimetres, before the view's scale (`fieldShadowDistance`); 0 or absent where
+   *  `fieldShadowCascade` is off. */
+  readonly fieldDistance?: number
+}
+
+/** The settings of a sun that sets none. */
+export const DEFAULT_SUN_CASCADES: SunCascadeSettings = {
+  cascades: LIGHT_SHADOW_RULES.shadowCascades.default,
+  exponent: LIGHT_SHADOW_RULES.shadowCascadeExponent.default,
+  transitionFraction: LIGHT_SHADOW_RULES.shadowCascadeTransition.default,
+  distance: LIGHT_SHADOW_RULES.shadowDistance.default * PAGED_SHADOW_CM_PER_UNIT,
+  fadeoutFraction: LIGHT_SHADOW_RULES.shadowDistanceFadeoutFraction.default,
+  fieldDistance: LIGHT_SHADOW_RULES.fieldShadowDistance.default * PAGED_SHADOW_CM_PER_UNIT,
+}
+
+/** What the view says of them (`shadowDistanceScale`, `shadowCascadeLimit`, `shadowCascadeBlendScale`). */
+export interface ViewCascadeSettings {
+  readonly distanceScale: number
+  readonly maxCascades: number
+  readonly transitionScale: number
+  /** The view's near plane, centimetres. */
+  readonly near: number
+}
+
+/** View settings to write a view's into (`viewCascadesOf`, `viewCascadesAt`). */
+export const createViewCascades = (): Written<ViewCascadeSettings> => ({
+  distanceScale: 0,
+  maxCascades: 0,
+  transitionScale: 0,
+  near: 0,
+})
+
+/**
+ * WHERE A SUN'S CLASSIC SHADOW FADES OUT (`shadowDistanceFadeoutFraction`) — none here, so to the light unshadowed: over the last `fadeoutFraction` of the shadow's reach, the end of its cascades, or of
+ * its distance-field cascade where the view draws one past them (`field.reach`, centimetres, its distance scaled by the view's; 0 for none).
+ * The depth it starts at and the one it ends at, centimetres, into `into`; equal where it has none (a fraction of 0, or no reach). Handed the
+ * reach in a record — a number handed to or back from a call the optimiser leaves in place is boxed; `clamp`, a call this small, is
+ * inlined —, the cascades' distance read where there are cascades (`cascadesDistance`: there are, so the view allows some).
+ */
+export function shadowFadeoutOf(
+  sun: SunCascadeSettings,
+  view: ViewCascadeSettings,
+  field: { readonly reach: number },
+  into: [near: number, far: number],
+): [near: number, far: number] {
+  const cascades = cascadeCount(sun, view) > 0 ? cascadesDistance(sun, view) : 0
+  const far = Math.max(cascades, field.reach)
+  const fraction = clamp(
+    sun.fadeoutFraction ?? LIGHT_SHADOW_RULES.shadowDistanceFadeoutFraction.default,
+    0,
+    1,
+  )
+  into[0] = far * (1 - fraction)
+  into[1] = far
+  return into
+}
+
+/** The distance a sun's shadow-mapped cascades reach, centimetres: its `shadowDistance` times the view's `shadowDistanceScale`, held
+ *  to 0..2 — the one rule of it, which its readers take where the view allows a cascade (`cascadeCount`, `writeSplits`,
+ *  `shadowFadeoutOf`, `fieldCascade`, `writeClassicView`). Handed the two records, no number: a number handed to a call the optimiser
+ *  leaves in place is boxed, and a call this small is inlined, its result then boxed nowhere. */
+export const cascadesDistance = (sun: SunCascadeSettings, view: ViewCascadeSettings) =>
+  sun.distance * clamp(view.distanceScale, 0, 2)
+
+/** How many cascades the sun is drawn in: its own count held to the view's, none where the view allows no cascade or their distance
+ *  is 0 (`cascadesDistance`). A 32-bit integer, handed back as one: a count worked as a double would be boxed where the call is left
+ *  in place. */
+export const cascadeCount = (sun: SunCascadeSettings, view: ViewCascadeSettings) =>
+  view.maxCascades > 0 && cascadesDistance(sun, view) > 0
+    ? clamp(Math.trunc(sun.cascades) || 0, 0, Math.trunc(view.maxCascades)) | 0
+    : 0
+
+/** The splits a cascade's range reads (`cascadeRange`): those of `index - 1`, `index` and `index + 1`, written by `writeSplits`. */
+const splits = new Float64Array(3)
+
+/**
+ * Where splits `index - 1`, `index` and `index + 1` of the `count` cascades lie, into `splits`: 0 is the view's near plane, `count` the end of
+ * the last cascade, a split the near plane carried toward the cascades' distance (`cascadesDistance`, 0 where the view allows none) by the
+ * share of the cascades' sizes before it (`accumulatedScale`'s rule: each `exponent` times the one before; none before the first). Worked in
+ * this one loop, the three at once: a distance or a share handed back from a call the optimiser leaves in place is boxed.
+ */
+function writeSplits(
+  sun: SunCascadeSettings,
+  view: ViewCascadeSettings,
+  index: number,
+  count: number,
+) {
+  const distance = !(view.maxCascades > 0) ? 0 : cascadesDistance(sun, view)
+  let size = 1
+  let total = 0
+  let beforePrevious = 0
+  let beforeAt = 0
+  let beforeNext = 0
+  for (let k = 0; k < count; k++, size *= sun.exponent) {
+    if (k < index - 1) beforePrevious += size
+    if (k < index) beforeAt += size
+    if (k < index + 1) beforeNext += size
+    total += size
+  }
+  const near = view.near
+  splits[0] = near + (distance - near) * (index - 1 <= 0 ? 0 : beforePrevious / total)
+  splits[1] = near + (distance - near) * (index <= 0 ? 0 : beforeAt / total)
+  splits[2] = near + (distance - near) * (index + 1 <= 0 ? 0 : beforeNext / total)
+}
+
+/** One cascade: the depth range it covers, with the fade into the next added at its far end, and the plane that fade begins at. */
+export interface CascadeRange {
+  readonly near: number
+  /** The far end, the fade included (but for the last cascade, whose fade lies inside its range). */
+  readonly far: number
+  /** The depth where the cascade's weight begins to fall to the next one's (the last cascade's, to nothing). */
+  readonly fadePlane: number
+  /** The length of the fade, past `fadePlane` up to `far`. */
+  readonly fadeLength: number
+  /** The length of the previous cascade's fade, which this one is the fade's other side of. */
+  readonly nearFadeLength: number
+}
+
+/** A range to write a cascade's into (`cascadeRange`). */
+export const createCascadeRange = (): Written<CascadeRange> => ({
+  near: 0,
+  far: 0,
+  fadePlane: 0,
+  fadeLength: 0,
+  nearFadeLength: 0,
+})
+
+/** The range of cascade `index` (0 to `cascadeCount` − 1), written into `into`. */
+export function cascadeRange(
+  sun: SunCascadeSettings,
+  view: ViewCascadeSettings,
+  index: number,
+  into: Written<CascadeRange> = createCascadeRange(),
+): CascadeRange {
+  const count = cascadeCount(sun, view)
+  const transition = sun.transitionFraction * clamp(view.transitionScale, 0, 2)
+  writeSplits(sun, view, index, count)
+  const near = splits[1]!
+  let far = splits[2]!
+  let fadePlane = far
+  const fadeLength = (far - near) * transition
+  if (index < count - 1) far += fadeLength
+  // The last cascade fades to nothing: its fade plane moves in, its range does not grow.
+  else fadePlane -= fadeLength
+  const before = index >= 1 ? (splits[1]! - splits[0]!) * transition : 0
+  into.near = near
+  into.far = far
+  into.fadePlane = fadePlane
+  into.fadeLength = far - fadePlane
+  into.nearFadeLength = before
+  return into
+}
+
+/** A cascade's bounding sphere as a record its reader keeps and writes again: its centre's depth along the view axis and its radius,
+ *  an instance of its own shape. An object written `{ depth, … }` shares the shape of every object whose first field is `depth` — a
+ *  decal scene's holds its depth view there —, its `depth` then held as any value, and each number written into it boxed. */
+export class CascadeSphere {
+  depth = 0
+  radius = 0
+}
+
+/** The sphere that bounds the slice of the view's frustum between depths `near` and `far` (`tanX`, `tanY` the tangents of its half fields), as its centre's depth along the view axis
+ *  and its radius: the centre that makes the far and near corners equally far, held between the planes; the radius reaches the farthest corner, at least 1. */
+export function cascadeSphere(
+  near: number,
+  far: number,
+  tanX: number,
+  tanY: number,
+  into = new CascadeSphere(),
+) {
+  sphereRange.near = near
+  sphereRange.far = far
+  sphereTan.tanX = tanX
+  sphereTan.tanY = tanY
+  return cascadeSphereIn(sphereRange, sphereTan, into)
+}
+
+/** The range and the tangents `cascadeSphere` hands on, written at each call. */
+const sphereRange = { near: 0, far: 0 }
+const sphereTan = { tanX: 0, tanY: 0 }
+
+/** The view's tangents of its half fields, as a frame hands them: a record, its doubles no arguments. */
+export interface ViewTangents {
+  readonly tanX: number
+  readonly tanY: number
+}
+
+/** `cascadeSphere` of the slice `range` of a view of tangents `tan`, read here: handed records, no number, which a call boxes where the
+ *  optimiser leaves it in place. */
+export function cascadeSphereIn(
+  range: { readonly near: number; readonly far: number },
+  tan: ViewTangents,
+  into = new CascadeSphere(),
+) {
+  const near = range.near
+  const far = range.far
+  const tanX = tan.tanX
+  const tanY = tan.tanY
+  const length = far - near
+  const farDiagonal = (tanX * far) ** 2 + (tanY * far) ** 2
+  const nearDiagonal = (tanX * near) ** 2 + (tanY * near) ** 2
+  const depth = clamp(far - ((nearDiagonal - farDiagonal) / (2 * length) + length * 0.5), near, far)
+  const reach = Math.max(farDiagonal + (far - depth) ** 2, nearDiagonal + (depth - near) ** 2)
+  into.depth = depth
+  into.radius = Math.max(Math.sqrt(reach), 1)
+  return into
+}
+
+/** The bounding sphere of cascade `index` of `sun` seen by a view of tangents `tan` (those of its half fields), handed as their record:
+ *  its centre's depth along the view axis and its radius, written into `into`, the cascade's range into `range`. What a frame asks for
+ *  each cascade, with nothing boxed. */
+export function cascadeSphereAt(
+  sun: SunCascadeSettings,
+  view: ViewCascadeSettings,
+  index: number,
+  tan: ViewTangents,
+  into = new CascadeSphere(),
+  range = createCascadeRange(),
+) {
+  cascadeRange(sun, view, index, range)
+  return cascadeSphereIn(range, tan, into)
+}

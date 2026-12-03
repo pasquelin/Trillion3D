@@ -1,0 +1,45 @@
+{
+  "name": "wallSlidePush",
+  "warm": 120,
+  "segments": [
+    {
+      "name": "wallSlidePush way in",
+      "frames": 240,
+      "measure": false,
+      "press": [{ "frame": 0, "control": "reset" }]
+    },
+    {
+      "name": "wallSlidePush start settle",
+      "frames": 64,
+      "stand": true,
+      "measure": false
+    },
+    {
+      "name": "wallSlidePush start",
+      "frames": 32,
+      "stand": true,
+      "capture": true,
+      "shots": { "every": 1 }
+    },
+    {
+      "name": "wallSlidePush",
+      "frames": 600,
+      "capture": true,
+      "press": [{ "frame": 0, "control": "push" }],
+      "shots": { "windows": [24, 180, 400], "every": 30 }
+    },
+    {
+      "name": "wallSlidePush end settle",
+      "frames": 64,
+      "stand": true,
+      "measure": false
+    },
+    {
+      "name": "wallSlidePush end",
+      "frames": 32,
+      "stand": true,
+      "capture": true,
+      "shots": { "every": 1 }
+    }
+  ]
+}

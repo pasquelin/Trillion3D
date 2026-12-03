@@ -1,163 +1,272 @@
-import { sharedGpuDevice } from './sessionHandle.ts';
-import { FULLSCREEN_VERTEX } from '../../lighting/deferred/deferred.ts';
-import { createCanvasBlit } from '../../webgl/core/canvasBlit.ts';
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
+import { sharedGpuDevice } from './sessionHandle.ts'
+import { createPresent, type PresentRect } from './presentAt.ts'
+import { canvasImageKept, canvasImageReplaced, closeCanvasImage } from './canvasHandover.ts'
+import { CANVAS_FORMAT } from './canvasFormat.ts'
+import { drawingShown, drawingSize, drawingWithdrawn, presentDrawingSize } from './drawingSize.ts'
+import { canvasImage, canvasRecord, type CanvasImage } from './canvasRecord.ts'
 
-const PRESENT_SHADER = `@group(0) @binding(0) var image:texture_2d<f32>;
-${FULLSCREEN_VERTEX}
-@fragment fn present(@builtin(position) pixel:vec4f)->@location(0) vec4f{return textureLoad(image,vec2i(pixel.xy),0);}`;
-/** Source is already display encoded. No second tone map or color conversion. */
-export function createGpuPresenter(device: GPUDevice, canvas: HTMLCanvasElement) {
-  const context = canvas.getContext('webgpu');
-  if (!context) throw new Error('WEBGPU_CANVAS_UNAVAILABLE');
-  const format: GPUTextureFormat = 'bgra8unorm';
-  // The canvas takes the device itself: WebGPU refuses a session's handle, which is no `GPUDevice`.
+/** Configures `context` on `device` itself — WebGPU refuses a session's handle, no `GPUDevice` —,
+ *  one presenter more presenting on `canvas` (`presenting`): configuring blanks the canvas, so the
+ *  image of a closed session stays until this one draws. */
+function configureCanvas(
+  device: GPUDevice,
+  canvas: HTMLCanvasElement,
+  context: GPUCanvasContext,
+  format: GPUTextureFormat,
+) {
+  canvasImageReplaced(canvas)
   context.configure({
     device: sharedGpuDevice(device),
     format,
     alphaMode: 'opaque',
     colorSpace: 'srgb',
-  });
-  try {
-    const layout = device.createBindGroupLayout({
-      entries: [
-        {
-          binding: 0,
-          visibility: GPUShaderStage.FRAGMENT,
-          texture: { sampleType: 'unfilterable-float' },
-        },
-      ],
-    });
-    const module = device.createShaderModule({ code: PRESENT_SHADER });
-    const pipeline = device.createRenderPipeline({
-      layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
-      vertex: { module, entryPoint: 'fullscreen' },
-      fragment: { module, entryPoint: 'present', targets: [{ format }] },
-      primitive: { topology: 'triangle-list' },
-    });
-    let texture: GPUTexture | undefined, group: GPUBindGroup | undefined;
-    const targetView = (width: number, height: number) => {
-      if (canvas.width !== width) canvas.width = width;
-      if (canvas.height !== height) canvas.height = height;
-      return context.getCurrentTexture().createView();
-    };
-    return {
-      canvas,
-      targetView,
-      present(encoder: GPUCommandEncoder, image: GPUTexture, width: number, height: number) {
-        const view = targetView(width, height);
-        if (texture !== image) {
-          texture = image;
-          group = device.createBindGroup({
-            layout,
-            entries: [{ binding: 0, resource: image.createView() }],
-          });
-        }
-        const pass = encoder.beginRenderPass({
-          label: 'Trillion3D direct present',
-          colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }],
-        });
-        pass.setPipeline(pipeline);
-        pass.setBindGroup(0, group!);
-        pass.draw(3);
-        pass.end();
-      },
-      /** Withdraws the image: nothing that samples the canvas afterwards reads a frame of this device. */
-      dispose() {
-        context.unconfigure();
-        // Unconfiguring replaces the drawing buffer with transparent black, but a reader that
-        // samples the canvas (`texImage2D`) still sees the last image in Chromium: resetting the
-        // bitmap the HTML way — a size write — makes the withdrawal hold for every reader.
-        const { width } = canvas;
-        canvas.width = width;
-        group = undefined;
-        texture = undefined;
-      },
-    };
-  } catch (error) {
-    context.unconfigure();
-    throw error;
-  }
+  })
+  countPresenting(canvas, 1)
 }
 
-/** Row pitch of a readback buffer: RGBA8 rows padded to WebGPU's 256-byte alignment. */
-export function readbackBytesPerRow(width: number) {
-  return Math.ceil((width * 4) / 256) * 256;
+/** How many presenters configured each canvas and are still open (`canvasHold`): the canvas is
+ *  withdrawn when the last of them leaves. One leaving while another still presents on the canvas —
+ *  a view disposed after another added on its canvas opened, or before it — leaves the context
+ *  configured: every presenter configures a canvas alike, for the page's device, so one
+ *  configuration serves the others, which unconfigured would see every frame refused. */
+const presenting = new WeakMap<HTMLCanvasElement, number>()
+
+/** One presenter more configured `canvas`, or one left it, `by` +1 or −1: whether none is left. */
+function countPresenting(canvas: HTMLCanvasElement, by: 1 | -1) {
+  const open = (presenting.get(canvas) ?? 0) + by
+  presenting.set(canvas, open)
+  return open === 0
 }
 
-/** Explicit diagnostic capture only. Copies WebGPU top-left rows to the SDK's bottom-left convention. */
-export async function readGpuImage(
+/** What a presenter knows of its canvas: whether it is configured — at once, or at the first
+ *  present for a canvas that keeps a closed session's image —, the image the canvas holds
+ *  (`canvasRecord`, each image put there told with `numbering`) — nothing once anything else may
+ *  have reached it —, and the canvas texture that image was last drawn into: a view is placed on it
+ *  alone. */
+function canvasHold(
   device: GPUDevice,
-  texture: GPUTexture,
-  width: number,
-  height: number,
-  signal?: AbortSignal,
+  canvas: HTMLCanvasElement,
+  context: GPUCanvasContext,
+  format: GPUTextureFormat,
+  numbering: object | undefined,
 ) {
-  signal?.throwIfAborted();
-  const bytesPerRow = readbackBytesPerRow(width);
-  const buffer = device.createBuffer({
-    label: 'Trillion3D explicit capture',
-    size: bytesPerRow * height,
-    usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
-  });
+  let configured = false,
+    shown: GPUTexture | undefined,
+    keeper: CanvasKeeper | undefined
+  const record = canvasRecord(canvas, numbering),
+    kept = canvasImage()
+  const configure = () => {
+    if (configured) return
+    configureCanvas(device, canvas, context, format)
+    configured = true
+  }
+  if (!canvasImageKept(canvas)) configure()
+  return joined(record, {
+    get configured() {
+      return configured
+    },
+    /** The presenter leaves the canvas, once: whether it was the last open one that configured it,
+     *  the canvas then its to withdraw. */
+    leave() {
+      if (!configured) return false
+      configured = false
+      return countPresenting(canvas, -1)
+    },
+    get shown() {
+      return shown
+    },
+    /** The whole canvas's texture this frame, blank until a composition fills it (`composed`) and
+     *  is submitted. */
+    targetView(width: number, height: number) {
+      configure()
+      presentDrawingSize(canvas, width, height)
+      // The canvas shows this presenter's images from now on: said once, at its first.
+      if (!shown) drawingShown(canvas)
+      shown = context.getCurrentTexture()
+      record.taken(shown)
+      return shown.createView()
+    },
+    /** What gives back the image the canvas's own view shows (`keepWith`), into `kept`. */
+    get keeper() {
+      return keeper
+    },
+    kept,
+    keepWith: (keep: CanvasKeeper) => void (keeper = keep),
+    /** `texture`, taken by a view placed on the canvas, is the canvas's this task (`taken`). */
+    adopt(texture: GPUTexture) {
+      shown = texture
+      record.taken(texture)
+    },
+    /** Nothing shown any more. */
+    release() {
+      shown = undefined
+      record.cleared()
+    },
+  })
+}
+
+/** What writes the image the canvas's own view shows into `into` — the display that holds it, at
+ *  its size, and the rectangle of the canvas that view presents at —: false where none holds one.
+ *  `into` is the presenter's record, made once: no ask allocates an answer. */
+type CanvasKeeper = (into: CanvasImage) => boolean
+
+/** Unconfigures `context`, once no session follows on a kept canvas (`closeCanvasImage`). */
+function withdraw(canvas: HTMLCanvasElement, context: GPUCanvasContext) {
+  closeCanvasImage(canvas, () => {
+    context.unconfigure()
+    // Unconfiguring replaces the drawing buffer with transparent black, but a reader that copies
+    // the canvas (`drawImage`, `copyExternalImageToTexture`) still sees the last image in
+    // Chromium: resetting the bitmap the HTML way — a size write — makes the withdrawal hold for
+    // every reader.
+    const { width } = canvas
+    canvas.width = width
+    // Blank: a size asked from now on is taken at once (`askDrawingSize`).
+    drawingWithdrawn(canvas)
+  })
+}
+
+/** Source is already display encoded. No second tone map or color conversion. A canvas that keeps
+ *  its image across sessions (`canvasHandover.ts`) is configured at the first present only.
+ *
+ *  The canvas keeps the image last presented into it: WebGPU replaces its drawing buffer only when
+ *  a new texture is taken (`getCurrentTexture`), when it is configured or when it is sized. So the
+ *  presenter knows which display image, at which size and where, the canvas holds (`holds`), and a
+ *  held frame that would copy that same image again encodes nothing. Each image it puts there is
+ *  told, with `numbering` — the clock of images of its world (`ImageClock`) —, to what follows the
+ *  canvas (`followCanvasImages`): a reader of it tells its world's images from another's. */
+export function createGpuPresenter(
+  device: GPUDevice,
+  canvas: HTMLCanvasElement,
+  numbering?: object,
+) {
+  const context = canvas.getContext('webgpu')
+  if (!context) throw new Error('WEBGPU_CANVAS_UNAVAILABLE')
+  const format = CANVAS_FORMAT
+  const hold = canvasHold(device, canvas, context, format, numbering)
   try {
-    const encoder = device.createCommandEncoder();
-    encoder.copyTextureToBuffer(
-      { texture },
-      { buffer, bytesPerRow, rowsPerImage: height },
-      { width, height, depthOrArrayLayers: 1 },
-    );
-    device.queue.submit([encoder.finish()]);
-    await buffer.mapAsync(GPUMapMode.READ);
-    signal?.throwIfAborted();
-    const mapped = new Uint8Array(buffer.getMappedRange()),
-      pixels = new Uint8Array(width * height * 4);
-    for (let y = 0; y < height; y++)
-      pixels.set(
-        mapped.subarray(y * bytesPerRow, y * bytesPerRow + width * 4),
-        (height - 1 - y) * width * 4,
-      );
-    buffer.unmap();
-    return pixels;
-  } finally {
-    buffer.destroy();
+    return presenterOf(device, canvas, context, format, hold)
+  } catch (error) {
+    if (hold.leave()) context.unconfigure()
+    throw error
   }
 }
 
-/** Compatibility for hosts with a synchronous capture API. This isolated WebGL
- * readback is created only on explicit capture(), never by the beauty loop. */
-export function createSynchronousCanvasCapture() {
-  const canvas = document.createElement('canvas');
-  const gl = canvas.getContext('webgl2', {
-    antialias: false,
-    alpha: false,
-    preserveDrawingBuffer: false,
-  });
-  if (!gl) throw new Error('SYNCHRONOUS_CAPTURE_UNAVAILABLE: await flush before capture');
-  let blit: ReturnType<typeof createCanvasBlit>;
-  try {
-    blit = createCanvasBlit(gl);
-  } catch (error) {
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
-    throw error;
+/** The image the canvas's own view shows (`keepWith`) drawn into `texture` as that view presents
+ *  it — whole, or at its rectangle of `canvas` the rest cleared (`world.viewport`) —, a texture a
+ *  view placed on the canvas took first this task, with `encoder` — the placed view's own, its
+ *  rectangle drawn after it in the same command buffer, no submit more —: the texture is the
+ *  canvas's from then on (`adopt`), and holds that image once submitted. False while the program
+ *  compiles — the image not even asked —, or where there is none to put back. */
+function keepInto(
+  hold: ReturnType<typeof canvasHold>,
+  program: ReturnType<typeof createPresent>,
+  canvas: HTMLCanvasElement,
+  encoder: GPUCommandEncoder,
+  texture: GPUTexture,
+) {
+  const { kept } = hold
+  if (!program.ready() || !hold.keeper?.(kept)) return false
+  hold.adopt(texture)
+  const view = texture.createView(),
+    image = kept.image!
+  if (!kept.inRect) {
+    program.whole(encoder, view, image)
+    hold.composed(image, kept.width, kept.height)
+    return true
   }
+  const { width: across, height: down } = drawingSize(canvas)
+  program.at(encoder, view, image, kept.rect, canvas, true)
+  hold.composed(image, across, down, kept.rect)
+  return true
+}
+
+/** What presents an image on `hold`'s canvas with `program`: over the whole canvas, sized to it;
+ *  at `at`, a persistent view's rectangle of the canvas, which keeps its size and what else it
+ *  shows this frame, inside `frame` filled black where its camera keeps its own shape — or the
+ *  canvas's own view's (`owns`, the main view at `world.viewport` or a view's on a canvas of its
+ *  own whose camera keeps its own shape), which takes the canvas this frame at the size it is
+ *  asked, clears it and places its image, the views placed after it drawn over the rest. Whether
+ *  it presented. */
+const presentOn =
+  (
+    canvas: HTMLCanvasElement,
+    context: GPUCanvasContext,
+    hold: ReturnType<typeof canvasHold>,
+    program: ReturnType<typeof createPresent>,
+  ) =>
+  (
+    encoder: GPUCommandEncoder,
+    image: GPUTexture,
+    width: number,
+    height: number,
+    at?: PresentRect,
+    owns = false,
+    frame?: PresentRect,
+  ) => {
+    if (at && owns) {
+      // The canvas's texture is taken only to be drawn into: a program not compiled leaves the
+      // canvas the image it shows, never a texture taken and left blank.
+      if (!program.ready()) return false
+      const { width: across, height: down } = drawingSize(canvas)
+      const view = hold.targetView(across, down)
+      if (!program.at(encoder, view, image, at, canvas, true)) return false
+      hold.composed(image, across, down, at)
+      return true
+    }
+    if (at) {
+      // The canvas no longer holds one image whole once this image is submitted.
+      hold.drawnOver()
+      if (!hold.configured) return false
+      // Within a task the canvas hands one texture: one other than the last taken is this task's
+      // first, blank — the canvas's own view took none (held on an answer, say) —: the image it
+      // shows is put back first, in this encoder (`keepInto`), never a blank canvas with this
+      // view alone on it; none to put back, this view draws nothing on it.
+      const current = context.getCurrentTexture()
+      if (current === hold.shown || keepInto(hold, program, canvas, encoder, current))
+        program.at(encoder, current.createView(), image, at, canvas, false, frame)
+      return true
+    }
+    // The canvas holds the image once drawn and submitted only: a program not compiled leaves it
+    // to the next frame, the canvas's texture not taken.
+    if (!program.ready()) return false
+    program.whole(encoder, hold.targetView(width, height), image)
+    hold.composed(image, width, height)
+    return true
+  }
+
+/** The presenter of `hold`'s canvas, its program built (`createGpuPresenter`): one present
+ *  program, the whole canvas and a view's rectangle alike (`presentAt.ts`). */
+function presenterOf(
+  device: GPUDevice,
+  canvas: HTMLCanvasElement,
+  context: GPUCanvasContext,
+  format: GPUTextureFormat,
+  hold: ReturnType<typeof canvasHold>,
+) {
+  const program = createPresent(device, format)
   return {
-    read(source: HTMLCanvasElement) {
-      if (gl.isContextLost()) throw new Error('CAPTURE_CONTEXT_LOST');
-      if (canvas.width !== source.width) canvas.width = source.width;
-      if (canvas.height !== source.height) canvas.height = source.height;
-      gl.viewport(0, 0, canvas.width, canvas.height);
-      // The copy reverses the rows: the read that follows starts at the bottom, which is the
-      // convention the SDK publishes.
-      blit.draw(source);
-      const pixels = new Uint8Array(canvas.width * canvas.height * 4);
-      gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
-      const error = gl.getError();
-      if (error !== gl.NO_ERROR) throw new Error(`CAPTURE_WEBGL_ERROR: ${error}`);
-      return pixels;
-    },
+    canvas,
+    targetView: hold.targetView,
+    composed: hold.composed,
+    holds: hold.holds,
+    /** The image encoded was submitted (`canvasRecord`): what it drew on the canvas is held. */
+    submitted: hold.submitted,
+    /** The image encoded was dropped: the canvas's texture it took and never wrote, if any. */
+    dropped: hold.dropped,
+    /** What gives back the image the canvas's own view shows, for a view placed on the canvas
+     *  that takes its texture first in a task (`keepInto`): the session's, set once. */
+    keepWith: hold.keepWith,
+    /** Compiles off the frame what presents a view placed at a rectangle of the canvas: asked
+     *  when the first one is added, before it presents. */
+    preparePlaced: program.prepare,
+    present: presentOn(canvas, context, hold, program),
+    /** Withdraws the image: nothing that samples the canvas afterwards reads a frame of this
+     *  device — at once, or once no session follows on a kept canvas (`closeCanvasImage`). A
+     *  canvas another presenter still presents on is left configured (`leave`). */
     dispose() {
-      blit.dispose();
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
+      hold.release()
+      if (hold.leave()) withdraw(canvas, context)
     },
-  };
+  }
 }

@@ -113,7 +113,7 @@ pub(super) fn write(case: &Case) -> Written {
         buffer.floats(&case.positions, "VEC3", 3)
     };
     attributes.insert("POSITION".into(), json!(position));
-    let names = geometry_page::PAGE_ATTRIBUTES.map(|(name, _, _)| name);
+    let names = encode::PAGE_ATTRIBUTES.map(|(name, _, _)| name);
     for name in names.into_iter().chain(["TANGENT"]) {
         if let Some((width, values)) = case.values(name) {
             let accessor = buffer.floats(values, &format!("VEC{width}"), width);
@@ -141,7 +141,12 @@ pub(super) fn write(case: &Case) -> Written {
         gltf["extensionsUsed"] = json!(["KHR_mesh_quantization"]);
         gltf["extensionsRequired"] = json!(["KHR_mesh_quantization"]);
     }
-    let (root, options) = gltf_fixture(case.name, &gltf, &buffer.bin, case.indices.len() / 3);
+    let (root, mut options) = gltf_fixture(case.name, &gltf, &buffer.bin);
+    // The corpus checks the cluster DAG, its pages and the cache: the distance field and the mesh
+    // imprints every seed would bake are another stage's subject, tested on their own.
+    options.mesh_build = crate::MeshBuildOptions::read(Some(
+        &json!({ "distanceField": false, "maxMeshImprints": 0 }),
+    ));
     Written {
         root,
         options,

@@ -1,40 +1,43 @@
-// Absolute selection measurement: frustum clip and autonomous residency. No oracle here: these
-// two computations have no prior implementation to confront; their correctness is held by
-// `packages/sdk-core/src/math/frustum/box.test.ts` and `packages/sdk-browser/src/backend/autonomous/residency.test.ts`. Each line says so rather than staying silent.
-import { GraphScene } from '../../../packages/sdk-browser/src/host/graph/scene.ts';
-import * as THREE from 'three';
-import { clipPlanesFromMatrix, frustumClipBox } from '../../../packages/sdk-core/src/index.ts';
-import { collectPendingUrls } from '../../../packages/sdk-browser/src/page/selection/requests.ts';
-import { createAutonomousResidency } from '../../../packages/sdk-browser/src/backend/autonomous/residency.ts';
-import { createAutonomousGeometry } from '../../../packages/sdk-browser/src/backend/autonomous/geometry.ts';
-import { mesure, rapport, stress } from '../../core/index.ts';
-import { boites, camera, type SceneBox } from './support/scenes.ts';
-import { pageRecFixture } from './support/pageRecFixture.ts';
-import type { PageRec } from '../../../packages/sdk-browser/src/page/selection/types.ts';
+// Absolute selection measurement: frustum clip and the pending pages of a cut. No oracle here:
+// these two computations have no prior implementation to confront; their correctness is held by
+// `bench/core/frustum/box.test.ts` and
+// `packages/sdk-browser/src/geometry/selection/streamingBundles.test.ts`. Each line says so rather than
+// staying silent.
+import { multiplyMatrix4 } from '../../../packages/math/src/matrix/matrix4.ts'
+import { clipPlanesFromMatrix } from '../../../packages/math/src/geometry/frustum/frustum.ts'
+import { frustumClipBox } from '../../../packages/math/src/geometry/frustum/box.ts'
+import { collectPendingUrls } from '../../../packages/sdk-browser/src/geometry/selection/requests.ts'
+import { measure } from '../../core/measure.ts'
+import { rapport } from '../../core/report.ts'
+import { stress } from '../../core/measureStress.ts'
+import { boxes, camera, type SceneBox } from './support/scenes.ts'
+import { pageRecFixture } from './support/pageRecFixture.ts'
+import type { PageRec } from '../../../packages/sdk-browser/src/geometry/selection/types.ts'
 
-const cam = camera(6, 0.1, 16 / 9);
-const clip = new THREE.Matrix4().multiplyMatrices(
-  new THREE.Matrix4().fromArray(cam.projectionMatrix.elements),
-  new THREE.Matrix4().fromArray(cam.matrixWorldInverse.elements),
-);
-const planes = new Float64Array(24);
-clipPlanesFromMatrix(planes, clip.elements);
+const cam = camera(6, 0.1, 16 / 9)
+const clip = multiplyMatrix4(
+  new Float64Array(16),
+  Float64Array.from(cam.projectionMatrix.elements),
+  Float64Array.from(cam.matrixWorldInverse.elements),
+)
+const planes = new Float64Array(24)
+clipPlanesFromMatrix(planes, clip)
 
-const boxes = (liste: SceneBox[]) => {
-  const plat = new Float64Array(liste.length * 6);
-  for (let i = 0; i < liste.length; i++) {
-    plat.set(liste[i].min, i * 6);
-    plat.set(liste[i].max, i * 6 + 3);
+const flatBoxes = (list: SceneBox[]) => {
+  const plat = new Float64Array(list.length * 6)
+  for (let i = 0; i < list.length; i++) {
+    plat.set(list[i].min, i * 6)
+    plat.set(list[i].max, i * 6 + 3)
   }
-  return plat;
-};
-const grande = boxes(boites({ count: 20000 })),
-  vide = new Float64Array(0);
+  return plat
+}
+const grande = flatBoxes(boxes({ count: 20000 })),
+  empty = new Float64Array(0)
 
 const clipper = (plat: Float64Array) => {
-  const verdicts = new Uint8Array(plat.length / 6);
+  const verdicts = new Uint8Array(plat.length / 6)
   for (let i = 0; i < verdicts.length; i++) {
-    const b = i * 6;
+    const b = i * 6
     verdicts[i] = frustumClipBox(
       planes,
       plat[b],
@@ -43,84 +46,63 @@ const clipper = (plat: Float64Array) => {
       plat[b + 3],
       plat[b + 4],
       plat[b + 5],
-    );
+    )
   }
-  return verdicts;
-};
+  return verdicts
+}
 
-// ── Mesure frustumClipBox ────────────────────────────────────────────
-const clipResult = await mesure({
+// ── Measure frustumClipBox ────────────────────────────────────────────
+const clipResult = await measure({
   name: 'frustumClipBox',
-  fichier: 'packages/sdk-core/src/math/frustum/box.ts',
+  fichier: 'packages/math/src/geometry/frustum/box.ts',
   cas: [
     { name: '20k boxes including degenerates', input: grande, size: 20000 },
-    { name: 'no boxes', input: vide, size: 0 },
+    { name: 'no boxes', input: empty, size: 0 },
   ],
-  calcul: clipper,
-  motif: 'time only — correctness in packages/sdk-core/src/math/frustum/box.test.ts',
+  calculation: clipper,
+  motif: 'time only — correctness in bench/core/frustum/box.test.ts',
   options: { tours: 200, budgetMs: 1000 },
-});
+})
 
-// ── Residency measurement ────────────────────────────────────────────
-const pageDeHote = (
+// ── Pending pages measurement ────────────────────────────────────────
+const hostPage = (
   url: string,
   streamUrl: string | undefined,
   array: Uint32Array | undefined,
-): PageRec => pageRecFixture({ url, streamUrl, array });
+): PageRec => pageRecFixture({ url, streamUrl, array })
 
-function hote(nombre: number) {
-  const pages: PageRec[] = [];
-  for (let i = 0; i < nombre; i++)
+function host(count: number) {
+  const pages: PageRec[] = []
+  for (let i = 0; i < count; i++)
     pages.push(
-      pageDeHote(
-        `page-${i % Math.max(1, Math.floor(nombre * 0.6))}.bin`,
+      hostPage(
+        `page-${i % Math.max(1, Math.floor(count * 0.6))}.bin`,
         i % 5 ? undefined : `bundle-${i % 400}.bin`,
         i % 3 ? undefined : new Uint32Array(3),
       ),
-    );
-  const obtenu = createAutonomousResidency({
-    bootstrapUrls: new Set(pages.slice(0, Math.min(200, nombre)).map((r) => r.url)),
-    modifiedPages: new Set(pages.slice(200, 260).map((r) => r.url)),
-    shown: pages.slice(0, Math.floor(nombre * 0.4)),
-    desired: pages,
-    geometryStore: createAutonomousGeometry({
-      scene: new GraphScene(),
-      allPages: [],
-      bootstrap: [],
-      shown: [],
-      desired: [],
-      byUrl: new Map(),
-      descriptors: new Map(),
-      baseMaterials: new Map(),
-      colorMaterials: new Map(),
-      modifiedPages: new Set(),
-    }),
-  });
-  return { pages, obtenu, vers: [] as string[] };
+    )
+  return { pages, vers: [] as string[] }
 }
-const grandHote = hote(15000),
-  hoteVide = hote(0);
+const largeHost = host(15000),
+  emptyHost = host(0)
 
-const residenceResult = await mesure({
+const residenceResult = await measure({
   name: 'collectPendingUrls',
-  fichier: 'packages/sdk-browser/src/page/selection/requests.ts',
+  fichier: 'packages/sdk-browser/src/geometry/selection/requests.ts',
   cas: [
-    { name: '15k pages', input: grandHote, size: 15000 },
-    { name: 'no pages', input: hoteVide, size: 0 },
+    { name: '15k pages', input: largeHost, size: 15000 },
+    { name: 'no pages', input: emptyHost, size: 0 },
   ],
-  calcul: (h) => ({
-    pending: [...h.obtenu.pendingUrls()],
-    retained: [...h.obtenu.pageUrls()],
-    attente: collectPendingUrls(h.pages, h.vers).slice(),
-  }),
-  motif: 'time only — correctness in packages/sdk-browser/src/backend/autonomous/residency.test.ts',
+  calculation: (h) => collectPendingUrls(h.pages, h.vers).slice(),
+  motif:
+    'time only — correctness in packages/sdk-browser/src/page/selection/streamingBundles.test.ts',
   options: { tours: 60, budgetMs: 1000 },
-});
+})
 
 // ── Stress testing ───────────────────────────────────────────────────
 await stress({
   name: 'frustumClipBox extremes',
-  calcul: (e) => frustumClipBox(planes, e[0], e[1], e[2], e[3], e[4], e[5]),
+  calculation: (e) => frustumClipBox(planes, e[0], e[1], e[2], e[3], e[4], e[5]),
   extremes: [
     { name: 'NaN box', input: [NaN, NaN, NaN, NaN, NaN, NaN] },
     {
@@ -131,10 +113,10 @@ await stress({
     { name: 'zero box', input: [0, 0, 0, 0, 0, 0] },
     { name: '-0 box', input: [-0, -0, -0, -0, -0, -0] },
   ],
-});
+})
 
 rapport(
   'tronc-residence',
   [clipResult, residenceResult],
   'Selection: frustum clip and residency — absolute measurement',
-);
+)

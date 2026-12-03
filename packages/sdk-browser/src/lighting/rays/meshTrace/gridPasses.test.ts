@@ -1,0 +1,106 @@
+// The meshes' grid of an image (`encodeMeshGrid`): the stage that comes second reads the lists of the first.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import {
+  MESH_FIELD_TRACE_RULES,
+  resolveMeshFieldTrace,
+} from '../../../../../sdk-core/src/contracts/meshFieldTraceOptions.ts'
+import { resolveSettings } from '../../../../../sdk-core/src/contracts/settingRules.ts'
+import { hizDepthEntries } from '../../../visibility/hiz/gpu/pyramidTexture.ts'
+import { resourcesOn } from './bindResources.fixture.ts'
+import { sceneLayoutEntries } from '../../distanceField/sceneBindings.ts'
+import { gridCellCount, meshGridShape } from './gridParams.ts'
+import { gridCellBytes } from './layout.ts'
+import { encodeMeshGrid, type MeshGridHeld, type MeshGridInputs } from './gridPasses.ts'
+
+const settings = () => resolveMeshFieldTrace(resolveSettings(MESH_FIELD_TRACE_RULES, {}))
+
+/** A device with room, the grid's inputs over an image of `view` pixels in a target of 256, and a reader of its programs. */
+function grid(view: [number, number] = [256, 256], binding = 2 ** 30) {
+  const gpu = fakeDevice({
+    limits: { maxStorageBuffersPerShaderStage: 16, maxStorageBufferBindingSize: binding },
+  })
+  const device = gpu.device as GPUDevice
+  const held: MeshGridHeld = { view: undefined, why: undefined }
+  const resources = resourcesOn(device)
+  const depth = { resources: resources(hizDepthEntries(0, 2)).map((e) => e.resource) }
+  const inputs = (): MeshGridInputs => ({
+    depth: depth as never,
+    objects: {
+      count: 1,
+      generation: 1,
+      bindEntries: (first: number) => resources(sceneLayoutEntries(first)),
+    } as never,
+    image: {
+      view,
+      extent: [256, 256],
+      viewProjection: new Float32Array(16),
+      world: new Float32Array(16),
+      projection: new Float32Array(16),
+      near: 0.1,
+      far: 100,
+      perspective: true,
+      frame: 0,
+    } as never,
+    settings: settings(),
+    endDistance: 1000,
+    traceDistance: 100,
+    sceneDetail: 1,
+  })
+  return { gpu, device, held, inputs }
+}
+
+/** The grid of an encoder, once the programs it waits for are compiled. */
+async function encoded(
+  { device, held, inputs }: ReturnType<typeof grid>,
+  encoder: GPUCommandEncoder,
+) {
+  let lists = encodeMeshGrid(device, encoder, held, inputs())
+  for (let turn = 0; turn < 40 && !lists; turn++) {
+    await new Promise((done) => setImmediate(done))
+    lists = encodeMeshGrid(device, encoder, held, inputs())
+  }
+  assert.ok(lists, held.why)
+  return lists
+}
+
+test('the view probes and the reflections of an image share one cull, each with its own reading of the settings', async () => {
+  const made = grid()
+  const { gpu, device, held, inputs } = made
+  const lists = await encoded(made, device.createCommandEncoder())
+  const encoder = device.createCommandEncoder()
+  const first = await encoded(made, encoder)
+  const passes = gpu.passes.length
+  assert.equal(encodeMeshGrid(device, encoder, held, inputs()), first)
+  assert.equal(gpu.passes.length, passes, 'no pass for the second stage')
+  // Another image culls again.
+  encodeMeshGrid(device, device.createCommandEncoder(), held, inputs())
+  assert.ok(gpu.passes.length > passes)
+  assert.equal(lists.cells, first.cells, 'over the view it keeps')
+})
+
+test('an image smaller than its target clears its own cells: what follows them is the lists', async () => {
+  const made = grid([64, 64])
+  const lists = await encoded(made, made.device.createCommandEncoder())
+  const clear = made.gpu.clears.findLast(({ buffer }) => buffer === lists.cells)
+  assert.equal(clear?.size, gridCellBytes(gridCellCount(lists.shape.cells)))
+  const widest = meshGridShape([256, 256], 10, 1000, settings())
+  assert.ok(clear!.size! < gridCellBytes(gridCellCount(widest.cells)))
+})
+
+test('cells that fill a binding leave the rays to the global field: no buffer the binding refuses, the old grid let go, and why', async () => {
+  const made = grid([256, 256], 100_000)
+  const { device, held, inputs } = made
+  await encoded(made, device.createCommandEncoder())
+  const old = held.view!
+  let disposed = 0
+  const dispose = old.dispose.bind(old)
+  old.dispose = () => (disposed++, dispose())
+  const wider = inputs()
+  wider.image = { ...wider.image, view: [4096, 4096], extent: [4096, 4096] }
+  assert.equal(encodeMeshGrid(device, device.createCommandEncoder(), held, wider), undefined)
+  assert.match(held.why ?? '', /do not fit a binding/)
+  assert.equal(held.view, undefined)
+  assert.equal(disposed, 1)
+})

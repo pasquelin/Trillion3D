@@ -5,7 +5,6 @@
     "moduleResolution": "NodeNext",
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": ["node", "@webgpu/types"],
-    "jsx": "react-jsx",
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true,
@@ -14,21 +13,20 @@
     "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": true,
     "erasableSyntaxOnly": true,
-    "baseUrl": ".",
     "paths": {
-      "/runner/*": ["bench/runner/*"]
+      "/runner/*": ["./bench/runner/*"]
     }
   },
   "include": [
     "scripts/**/*.ts",
     "tests/**/*.ts",
+    "tests/**/*.mts",
     "bench/**/*.ts",
     "packages/**/*.test.ts",
-    "packages/page-codec/**/*.ts",
     "packages/sdk-node/**/*.ts",
     "knip.config.ts",
-    "eslint.config.ts",
-    "site/app/migration/sources.d.ts"
+    "knip.production.config.ts",
+    "eslint.config.ts"
   ],
-  "exclude": ["**/node_modules/**", "**/target/**", "tests/fixtures/**"]
+  "exclude": ["**/node_modules/**", "**/target/**", "tests/fixtures/public"]
 }

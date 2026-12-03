@@ -1,39 +1,23 @@
 //! What the Unity driver recognises and what it refuses. The golden scene is in
 //! `golden.rs`: here only the inputs that yield no scene are fixed.
 use super::*;
-use plugins::scene::{route, PreparedScene, Routed, SceneRequest};
+use plugins::scene::{route, Routed};
 
-/// Passes the source through the router then the driver it picks, as the compiler does.
+/// The Unity `source` converted, its intermediate scene's directory.
 fn prepare(source: &Path, cache: &Path) -> std::result::Result<PathBuf, (&'static str, String)> {
-    let prepared = match route(source).map_err(|error| (error.code, error.message))? {
-        Routed::Driver(plugin, inputs) => {
-            assert_eq!(plugin.name(), "unity", "{}", source.display());
-            plugin.prepare(&SceneRequest {
-                source,
-                inputs: &inputs,
-                cache,
-                cancelled: &AtomicBool::new(false),
-                progress: &|_| {},
-            })
-        }
-        Routed::Manifest => panic!("routed to the manifest"),
-    };
-    match prepared.map_err(|error| (error.code, error.message))? {
-        PreparedScene::Converted { directory, .. } => Ok(directory),
-        _ => panic!("the unity plugin always converts"),
-    }
+    crate::tests::formats::converted_by("unity", source, cache)
 }
 
 /// Header the editor writes at the start of every serialised file.
 const HEAD: &[u8] = b"%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n";
 
 // Behaviour 26: a truncated `.unity` carries no document. The driver refuses it
-// with a code, without panicking or unbounded allocation — the `limites` fixture
+// with a code, without panicking or unbounded allocation — the `limits` fixture
 // is the 31-byte file.
 #[test]
 fn a_truncated_unity_file_is_refused_with_a_code() {
     let cache = scratch("unity", "truncated");
-    let source = golden_dir("unity/limites").join("truncated.unity");
+    let source = golden_dir("unity/limits").join("truncated.unity");
     let (code, message) = prepare(&source, &cache).expect_err("a truncated scene is refused");
     assert_eq!(code, "IMPORT_ERROR");
     assert!(message.contains("truncated.unity"), "{message}");
@@ -97,23 +81,23 @@ fn a_unity_data_file_is_recognised_by_its_head() {
     fs::remove_dir_all(dir).expect("cleanup");
 }
 
-// Finding 28: a prefab override that targets a material slot beyond what a renderer
+// A prefab override that targets a material slot beyond what a renderer
 // carries — `2^64 − 1` — is counted under its name. The index was trusted as-is:
 // stretching the slot list that far overflowed, and stopped compilation with a panic.
 #[test]
 fn a_material_slot_override_beyond_what_a_renderer_carries_is_counted() {
     const MODEL: &str = "0000000000000000000000000000000a";
-    let projet = super::project::UnityProject::new("emplacement");
-    projet.model(
+    let project = super::project::UnityProject::new("emplacement");
+    project.model(
         "Models/Piece.glb",
         MODEL,
         json!([{"name":"Piece","mesh":0}]),
         "",
     );
-    projet.scene(&format!(
+    project.scene(&format!(
         "--- !u!1001 &5000\nPrefabInstance:\n  serializedVersion: 2\n  m_Modification:\n    m_TransformParent: {{fileID: 0}}\n    m_Modifications:\n    - target: {{fileID: 100000, guid: {MODEL}, type: 3}}\n      propertyPath: m_Materials.Array.data[18446744073709551615]\n      value:\n      objectReference: {{fileID: 0}}\n    - target: {{fileID: 100000, guid: {MODEL}, type: 3}}\n      propertyPath: m_Name\n      value: Instance\n      objectReference: {{fileID: 0}}\n  m_SourcePrefab: {{fileID: 100100000, guid: {MODEL}, type: 3}}\n"
     ));
-    let run = projet.compile("unity-emplacement");
+    let run = project.compile("unity-emplacement");
     let (manifest, gltf) = run.prepared("unity");
     assert_eq!(
         manifest["unsupported"]["unity-prefab-material-slot-invalid"], 1,

@@ -69,7 +69,7 @@
       "sha256": "6ced376eef428e96d67723159586a4623238f71179babd8c8e6dee0745427ddd"
     }
   ],
-  "formatVersion": 6,
+  "formatVersion": 14,
   "images": [
     {
       "mimeType": "image/png",
@@ -151,7 +151,7 @@
     {
       "children": [1, 2],
       "matrix": [0.01, 0.0, 0.0, 0.0, 0.0, 0.01, 0.0, 0.0, 0.0, 0.0, 0.01, 0.0, 0.0, 0.0, 0.0, 1.0],
-      "name": "ma-root"
+      "name": "root"
     }
   ],
   "notes": [],
@@ -173,8 +173,8 @@
     "name": "ma",
     "version": "ma-mel-subset-1-gltf-8"
   },
-  "selectedNodes": [0, 2],
-  "sidecarSha256": "82f1dc975f33af7762d652e91a370a0cec0cafaefd66e0d20d36ac52410601be",
+  "selectedNodes": 2,
+  "sidecarSha256": "be9c78ec3991206e3711a127ebde3065d4d5b4d40e1399e7933542bbc620d8a9",
   "sourceTriangles": 8,
   "textures": [
     {

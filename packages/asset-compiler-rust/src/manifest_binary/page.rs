@@ -1,11 +1,21 @@
 use super::*;
 
-pub(super) fn encode_page(
-    page: &Value,
-    columns: &mut [Column],
-    templates: &Templates,
-) -> Result<()> {
-    let item = object(page, "page")?;
+/// The bits of a page's flag word (`pageU32`). Bit 4 is free: every page has its geometry, in a
+/// bundle.
+pub(super) const FLAG_ROLE: u32 = 1;
+pub(super) const FLAG_COARSE: u32 = 2;
+pub(super) const FLAG_CLUSTER_ERROR: u32 = 8;
+pub(super) const FLAG_PARENT_ERROR: u32 = 16;
+pub(super) const FLAG_PARENT_ERROR_FINITE: u32 = 32;
+pub(super) const FLAG_PARENT_SPHERE: u32 = 64;
+pub(super) const FLAG_PARENT_SPHERE_SET: u32 = 128;
+pub(super) const FLAG_GROUP: u32 = 256;
+pub(super) const FLAG_SOURCE: u32 = 512;
+
+/// Writes `page`'s row of every page column: its geometry lies at `streamOffset` of its bundle on
+/// disk and at `geometry.residentOffset` of its place in the pool.
+pub(super) fn encode_page(page: &Value, columns: &mut [Column]) -> Result<()> {
+    let item = MANIFEST.object(page, "page")?;
     vector_into(item.get("min"), 3, "page.min", &mut columns[PAGE_BOUNDS])?;
     vector_into(item.get("max"), 3, "page.max", &mut columns[PAGE_BOUNDS])?;
     let mut flags = 0u32;
@@ -17,13 +27,13 @@ pub(super) fn encode_page(
                 flags |= FLAG_COARSE;
             }
         }
-        Some(other) => return Err(bad(format!("page.role is not a string: {other}"))),
+        Some(other) => return Err(MANIFEST.bad(format!("page.role is not a string: {other}"))),
     }
     let cluster_error = matches!(item.get("lodError"),Some(value) if value.is_number())
         && item.get("sphere").is_some();
     if cluster_error {
         flags |= FLAG_CLUSTER_ERROR;
-        columns[PAGE_ERROR].f64(number(item.get("lodError"), "page.lodError")?);
+        columns[PAGE_ERROR].f64(MANIFEST.number(item.get("lodError"), "page.lodError")?);
         vector_into(
             item.get("sphere"),
             4,
@@ -44,7 +54,7 @@ pub(super) fn encode_page(
         }
         Some(value) => {
             flags |= FLAG_PARENT_ERROR | FLAG_PARENT_ERROR_FINITE;
-            columns[PAGE_ERROR].f64(number(Some(value), "page.parentError")?);
+            columns[PAGE_ERROR].f64(MANIFEST.number(Some(value), "page.parentError")?);
         }
     }
     match item.get("parentSphere") {
@@ -65,12 +75,15 @@ pub(super) fn encode_page(
             )?;
         }
     }
-    columns[PAGE_INT].i32(as_i32(integer(item.get("id"), "page.id")?, "page.id")?);
+    columns[PAGE_INT].i32(as_i32(
+        MANIFEST.integer(item.get("id"), "page.id")?,
+        "page.id",
+    )?);
     columns[PAGE_INT].i32(match item.get("level") {
         None => -1,
-        Some(value) => as_i32(integer(Some(value), "page.level")?, "page.level")?,
+        Some(value) => as_i32(MANIFEST.integer(Some(value), "page.level")?, "page.level")?,
     });
-    // Literal labels: previously formatted twice per key and per page.
+    // Literal labels, not formatted per key and per page.
     for (key, label, flag) in [
         ("group", "page.group", FLAG_GROUP),
         ("source", "page.source", FLAG_SOURCE),
@@ -83,72 +96,50 @@ pub(super) fn encode_page(
             }
             Some(value) => {
                 flags |= flag;
-                columns[PAGE_INT].i32(as_i32(integer(Some(value), label)?, label)?);
+                columns[PAGE_INT].i32(as_i32(MANIFEST.integer(Some(value), label)?, label)?);
             }
         }
     }
-    let stream = match item.get("stream") {
-        None => -1,
-        Some(value) => as_i32(integer(Some(value), "page.stream")?, "page.stream")?,
-    };
-    columns[PAGE_INT].i32(stream);
-    columns[PAGE_INT].i32(if stream < 0 {
-        -1
-    } else {
-        as_i32(
-            integer(item.get("streamOffset"), "page.streamOffset")?,
-            "page.streamOffset",
-        )?
-    });
+    for (key, label) in [
+        ("stream", "page.stream"),
+        ("streamOffset", "page.streamOffset"),
+    ] {
+        columns[PAGE_INT].i32(as_i32(MANIFEST.integer(item.get(key), label)?, label)?);
+    }
     columns[PAGE_INT].i32(as_i32(
-        integer(item.get("count"), "page.count")?,
+        MANIFEST.integer(item.get("count"), "page.count")?,
         "page.count",
     )?);
     columns[PAGE_INT].i32(match item.get("start") {
         None => -1,
-        Some(value) => as_i32(integer(Some(value), "page.start")?, "page.start")?,
+        Some(value) => as_i32(MANIFEST.integer(Some(value), "page.start")?, "page.start")?,
     });
-    columns[PAGE_U32].u32(as_u32(
-        integer(item.get("bytes"), "page.bytes")?,
-        "page.bytes",
-    )?);
-    let sha = text(item.get("sha256"), "page.sha256")?;
-    templated(templates.page, text(item.get("url"), "page.url")?, sha)?;
-    columns[PAGE_SHA].sha(sha)?;
-    match item.get("geometry") {
-        None | Some(Value::Null) => {
-            columns[GEOMETRY_SHA].zeros(64);
-            columns[GEOMETRY_U32].zeros(20);
-        }
-        Some(value) => {
-            flags |= FLAG_GEOMETRY;
-            let geometry = object(value, "page.geometry")?;
-            let digest = text(geometry.get("sha256"), "page.geometry.sha256")?;
-            templated(
-                templates.geometry,
-                text(geometry.get("url"), "page.geometry.url")?,
-                digest,
-            )?;
-            columns[GEOMETRY_SHA].sha(digest)?;
-            for (key, label) in [
-                ("bytes", "page.geometry.bytes"),
-                ("vertexCount", "page.geometry.vertexCount"),
-                ("indexCount", "page.geometry.indexCount"),
-                ("flags", "page.geometry.flags"),
-                ("uncompressedBytes", "page.geometry.uncompressedBytes"),
-            ] {
-                columns[GEOMETRY_U32].u32(as_u32(integer(geometry.get(key), label)?, label)?);
-            }
-        }
+    let geometry = MANIFEST.object(
+        item.get("geometry").unwrap_or(&Value::Null),
+        "page.geometry",
+    )?;
+    for (key, label) in [
+        ("bytes", "page.geometry.bytes"),
+        ("vertexCount", "page.geometry.vertexCount"),
+        ("indexCount", "page.geometry.indexCount"),
+        ("flags", "page.geometry.flags"),
+        ("uncompressedBytes", "page.geometry.uncompressedBytes"),
+        ("residentBytes", "page.geometry.residentBytes"),
+        ("residentOffset", "page.geometry.residentOffset"),
+    ] {
+        columns[GEOMETRY_U32].u32(as_u32(MANIFEST.integer(geometry.get(key), label)?, label)?);
     }
     columns[PAGE_U32].u32(flags);
     // Layer 0 is the untouched draw, so a cache with no coplanar surface writes a column of zeros.
     columns[PAGE_DEPTH_LAYER].u32(match item.get("depthLayer") {
         None => 0,
         Some(value) => {
-            let layer = as_u32(integer(Some(value), "page.depthLayer")?, "page.depthLayer")?;
-            if layer > 15 {
-                return Err(bad(format!("page.depthLayer {layer} exceeds four bits")));
+            let layer = as_u32(
+                MANIFEST.integer(Some(value), "page.depthLayer")?,
+                "page.depthLayer",
+            )?;
+            if layer > crate::coplanar::COPLANAR_MAX_LAYER {
+                return Err(MANIFEST.bad(format!("page.depthLayer {layer} exceeds four bits")));
             }
             layer
         }

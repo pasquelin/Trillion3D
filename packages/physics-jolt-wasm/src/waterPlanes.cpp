@@ -1,0 +1,117 @@
+// The water planes of a step's pieces (`jolt_water_query`), from the wave model the page draws
+// (`packages/sdk-core/src/fluids/surface.ts`, `waves.ts`): each piece gets the exact height of the
+// surface above its centre and the slope of the four surface points its rest square is carried
+// to. The same double-precision operations in the same order as the TypeScript model — its rest
+// point printed from it (`waveModel.h`), the normal's length from the maths core's `hypot3`
+// (`hypot.h`) —, so the planes, rounded to the BUOYANCY command's floats, are the ones it gave
+// (`waterPlanes.test.ts`).
+#include "hypot.h"
+#include "waveModel.h"
+#include "words.h"
+
+#include <cmath>
+#include <vector>
+
+using trillion::f32;
+using trillion::WATER_PIECE_WORDS;
+using trillion::PLANE_WORDS;
+using trillion::Wave;
+using trillion::WAVE_DOUBLES;
+
+#ifdef __EMSCRIPTEN__
+/// musl's `sincos`: the argument reduction and kernels of its `sin` and `cos`, so both values are
+/// theirs bit for bit, for one reduction instead of two. Declared under another name: clang splits
+/// a call it knows as `sincos` back into `sin` and `cos`.
+extern "C" void muslSinCos(double x, double *s, double *c) __asm__("sincos");
+void trillion::sinCos(double x, double &s, double &c) { muslSinCos(x, &s, &c); }
+#else
+void trillion::sinCos(double x, double &s, double &c) {
+  s = std::sin(x);
+  c = std::cos(x);
+}
+#endif
+
+namespace {
+
+using trillion::sinCos;
+
+std::vector<Wave> waves;
+std::vector<uint32_t> planes;
+
+/// The points the rest square `(px ± hx, pz ± hz)` is carried to, into `corners` ((−,−), (+,−),
+/// (−,+), (+,+)), and the height of its centre, returned (`waterPlanes.test.ts` holds the model it
+/// is proved against).
+double patch(uint32_t count, double px, double pz, double hx, double hz, double corners[12]) {
+  double y = 0;
+  for (int k = 0; k < 12; k++) corners[k] = 0;
+  for (uint32_t i = 0; i < count; i++) {
+    const Wave &w = waves[i];
+    double f = w.k * (w.dirX * px + w.dirZ * pz) - w.phase;
+    double s, c, sa, ca, sb, cb;
+    sinCos(f, s, c);
+    sinCos(w.k * w.dirX * hx, sa, ca);
+    sinCos(w.k * w.dirZ * hz, sb, cb);
+    y += w.amplitude * s;
+    for (int corner = 0; corner < 4; corner++) {
+      double sx = corner & 1 ? 1 : -1, sz = corner & 2 ? 1 : -1;
+      double sinD = sx * sa * cb + sz * ca * sb, cosD = ca * cb - sx * sz * sa * sb;
+      double cosF = c * cosD - s * sinD;
+      corners[corner * 3] += w.lateral * w.dirX * cosF;
+      corners[corner * 3 + 1] += w.amplitude * (s * cosD + c * sinD);
+      corners[corner * 3 + 2] += w.lateral * w.dirZ * cosF;
+    }
+  }
+  for (int corner = 0; corner < 4; corner++) {
+    corners[corner * 3] += px + (corner & 1 ? hx : -hx);
+    corners[corner * 3 + 2] += pz + (corner & 2 ? hz : -hz);
+  }
+  return y;
+}
+
+/// `Math.max(value, floor)`: a NaN value stays NaN.
+double atLeast(double value, double floor) { return std::isnan(value) || value > floor ? value : floor; }
+
+}  // namespace
+
+extern "C" {
+
+/// Room for `count` waves (`WAVE_DOUBLES` each), written by the worker before `jolt_water_planes`.
+double *jolt_wave_buffer(uint32_t count) {
+  waves.resize(count);
+  return reinterpret_cast<double *>(waves.data());
+}
+
+/// The planes (`PLANE_WORDS` each, BUOYANCY's layout) of `count` pieces (`jolt_water_query`'s
+/// words), on the waves of `jolt_wave_buffer` over water at `level`, each piece's square at least
+/// `sample` wide; valid until the next call.
+uint32_t *jolt_water_planes(const uint32_t *pieces, uint32_t count, double level, double sample) {
+  static_assert(sizeof(Wave) == WAVE_DOUBLES * sizeof(double), "a wave is its doubles");
+  const uint32_t waveCount = uint32_t(waves.size());
+  planes.resize(size_t(count) * PLANE_WORDS);
+  double corner[12];
+  for (uint32_t i = 0; i < count; i++) {
+    const uint32_t *from = pieces + i * WATER_PIECE_WORDS;
+    uint32_t *to = planes.data() + i * PLANE_WORDS;
+    double x = f32(from + 2), z = f32(from + 3);
+    double hx = atLeast(f32(from + 4), sample), hz = atLeast(f32(from + 5), sample);
+    double px, pz;
+    trillion::waveRest(waves.data(), waveCount, x, z, px, pz);
+    double y = patch(waveCount, px, pz, hx, hz, corner);
+    // (P₂ − P₁) × (P₃ − P₀): upwards for the square (−,−), (+,−), (−,+), (+,+).
+    double ax = corner[6] - corner[3], ay = corner[7] - corner[4], az = corner[8] - corner[5];
+    double bx = corner[9] - corner[0], by = corner[10] - corner[1], bz = corner[11] - corner[2];
+    double nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
+    double length = trillion::hypot3(nx, ny, nz);
+    to[0] = from[0];
+    to[1] = from[1];
+    trillion::putF32(to + 2, float(x));
+    trillion::putF32(to + 3, float(level + y));
+    trillion::putF32(to + 4, float(z));
+    trillion::putF32(to + 5, float(nx / length));
+    trillion::putF32(to + 6, float(ny / length));
+    trillion::putF32(to + 7, float(nz / length));
+  }
+  return planes.data();
+}
+
+}  // extern "C"

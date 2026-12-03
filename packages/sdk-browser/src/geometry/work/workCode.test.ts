@@ -1,0 +1,61 @@
+// A failed page task is raised where it was asked as the failure contract says
+// (`PageTaskFailed.refusal`, `workCode.ts`): a named refusal by its code — a cut the browser refuses
+// the SDK module's memory for is `MEMORY_REFUSED` —, never its bare words.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import type { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
+import { cutPagesOffThread, fieldTasks, patientTask, type FieldTaskRun } from './workCode.ts'
+import { packDrawn } from '../runtime/runtimePack.ts'
+
+const MODULE = readFileSync(join(import.meta.dirname, '../../wasm/kernels.wasm'))
+
+test('a cut refused by name is raised by that name on the thread that asked', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => new Response(MODULE))
+  t.mock.method(WebAssembly, 'instantiate', () => {
+    throw new RangeError(
+      'WebAssembly.instantiate(): Out of memory: Cannot allocate Wasm memory for new instance',
+    )
+  })
+  const drawn = {
+    positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
+    normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]),
+    uvs: null,
+    colors: null,
+    indices: new Uint32Array([0, 1, 2]),
+  }
+  await assert.rejects(
+    cutPagesOffThread('cut', packDrawn(drawn, false, false)),
+    (error: EngineError) => error.code === 'MEMORY_REFUSED' && /reload/.test(error.message),
+  )
+})
+
+// A run-time field measured whole on the CPU while the device's program compiles is asked of the workers with a signal: run on the
+// thread that asked, it would hold the page's frames for seconds (#1599). Mutant: the `if (lane.signal)` branch of `patientTask` removed,
+// red: the task runs on this thread and answers.
+test('a task its caller may withdraw is never run on the thread that asked: with no worker, it rejects', async () => {
+  const cells = new TextEncoder().encode(JSON.stringify({ version: 4, nodes: [] }))
+  const signal = new AbortController().signal
+  await assert.rejects(patientTask('cells', cells, {}, undefined, { signal }), /PAGE_TASK_WORKER/)
+  assert.equal((await patientTask('cells', cells)).ok, true, 'without one, it runs here')
+})
+
+// A build's record tells the worker's own time on a half from the wait for a worker (#1599). Mutants, each red: `run.taskMs =
+// answer.taskMs` removed from the plan, then from the assembly.
+test('both halves of a run-time field tell the time the task itself took', async () => {
+  const [a, b, c, d] = [
+    [0, 0, 0],
+    [1, 0, 0],
+    [0, 1, 0],
+    [0, 0, 1],
+  ]
+  const positions = new Float32Array([a, c, b, a, b, d, a, d, c, b, c, d].flat())
+  const planned: FieldTaskRun = {}
+  const prepared = await fieldTasks.plan(positions, false, undefined, planned)
+  assert.ok(prepared && planned.taskMs! >= 0)
+  const results = new Uint32Array(prepared.points.length / 2).fill(0xffffffff)
+  const finished: FieldTaskRun = {}
+  assert.ok(await fieldTasks.finish(-1, positions, false, { results }, undefined, finished))
+  assert.ok(finished.taskMs! >= 0)
+})

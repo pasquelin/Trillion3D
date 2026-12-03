@@ -1,0 +1,52 @@
+// Defect 9 (`NORMAL_TRANSFORM_WGSL`, `standardLighting.ts`): the `abs(det)<1e-20` guard bore on the
+// RAW determinant of the world 3×3. A uniform-scale rotation s has determinant ±s³: from s ≲ 2.15e-7
+// the lighting normal stayed LOCAL, unrotated — the surface lit as if it had not turned. Defect 6 in
+// another file, fixed by sharing one text (`packages/math/src/wgsl/inverseTranspose.ts`) instead
+// of writing a variant.
+//
+// The engine's lighting texts run on Dawn (`lightingNormalGpu.ts`); the truth is the graph's f64
+// normal matrix, and the luminance gap is the same BRDF's, lit on the GPU with the rendered normal
+// and with the true one.
+//
+//   node bench/dawn/proofs.ts tests/gpu/math/normal-transform-small-scale.gpu.ts
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { LIT_MATERIAL, campaign, lightingCase, normalGap } from './lightingNormalCases.ts'
+import { lightNormals } from './lightingNormalGpu.ts'
+
+test('the lighting normal follows a quarter turn at every scale, about the threshold too', async () => {
+  const cases = [1e3, 1, 1e-3, 1e-6, 2.155e-7, 2.154e-7, 1e-7, 1e-8, 1e-12, 1e-16].flatMap((s) =>
+    (['uniform', 'anisotropic'] as const).map((kind) =>
+      lightingCase({
+        s,
+        kind,
+        axis: [0, 1, 0],
+        angleDeg: 90,
+        normal: [0, 0, 1],
+        ...LIT_MATERIAL,
+      }),
+    ),
+  )
+  // A quarter turn about Y sends the local normal (0,0,1) to (1,0,0): the truth must have turned,
+  // or the case proves nothing.
+  for (const lit of cases) assert.ok(Math.abs(lit.truth[0]) > 0.99, `${lit.name}: no turn`)
+  const { rows } = await lightNormals(cases)
+  cases.forEach((lit, i) => {
+    const gap = normalGap(lit, rows[i])
+    assert.ok(gap.verdict.ok, `${lit.name}: ${gap.verdict.reason}`)
+    assert.ok(
+      gap.luminanceGap < 1e-4,
+      `${lit.name}: luminance ${gap.renderedLuminance} instead of ${gap.truthLuminance}`,
+    )
+  })
+})
+
+test('the shipped text follows the rotation at every scale of the campaign', async () => {
+  const cases = campaign()
+  const { rows } = await lightNormals(cases)
+  assert.deepEqual(
+    cases.filter((lit, i) => !normalGap(lit, rows[i]).verdict.ok).map((lit) => lit.name),
+    [],
+    'the shipped text follows the rotation at every scale',
+  )
+})

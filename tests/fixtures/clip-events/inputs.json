@@ -1,0 +1,54 @@
+{
+  "about": "Each entry of a clip's extras.events, in a clip 1.2 s long, and what each side makes of it, one table for both: `told`, why the compiler leaves it out (ANIMATION_EVENT_IGNORED), which the glTF export refuses too (`animation-event`); `tables`, the compiler's list, by time, the file's order at one time, one past the end moved onto it; `written`, the export's, in the clip's order. Read by packages/asset-compiler-rust/src/tests/scene/motion_tables.rs and packages/sdk-browser/src/modules/gltfExport/gltfAnimationEvents.test.ts.",
+  "length": 1.2,
+  "inputs": [
+    { "event": { "name": "w", "time": 0.5, "duration": 0.25 } },
+    { "event": { "name": "a", "time": 0.25 } },
+    { "event": { "name": "a", "time": 0.25 } },
+    { "event": { "name": "z", "time": 0.75, "duration": 0 } },
+    { "event": { "name": "n", "time": 0.8, "duration": null } },
+    { "event": { "name": "late", "time": 1.5 } },
+    { "event": { "name": "end", "time": 1.2, "duration": 0.5 } },
+    { "event": { "name": "zero", "time": 0 } },
+    { "event": { "name": "nought", "time": -0.0 } },
+    { "event": { "name": "", "time": 0.1 }, "told": "has no name" },
+    { "event": { "name": 7, "time": 1 }, "told": "has no name" },
+    { "event": { "time": 1 }, "told": "has no name" },
+    { "event": "junk", "told": "has no name" },
+    { "event": null, "told": "has no name" },
+    { "event": { "name": "s", "time": "1.5" }, "told": "has no time of 0 s or more" },
+    { "event": { "name": "neg", "time": -1 }, "told": "has no time of 0 s or more" },
+    { "event": { "name": "t" }, "told": "has no time of 0 s or more" },
+    { "event": { "name": "t", "time": null }, "told": "has no time of 0 s or more" },
+    {
+      "event": { "name": "d", "time": 1, "duration": -1 },
+      "told": "has a duration other than 0 s or more"
+    },
+    {
+      "event": { "name": "d", "time": 1, "duration": "forever" },
+      "told": "has a duration other than 0 s or more"
+    }
+  ],
+  "tables": [
+    { "name": "zero", "time": 0.0 },
+    { "name": "nought", "time": 0.0 },
+    { "name": "a", "time": 0.25 },
+    { "name": "a", "time": 0.25 },
+    { "name": "w", "time": 0.5, "duration": 0.25 },
+    { "name": "z", "time": 0.75 },
+    { "name": "n", "time": 0.8 },
+    { "name": "late", "time": 1.2 },
+    { "name": "end", "time": 1.2, "duration": 0.5 }
+  ],
+  "written": [
+    { "name": "w", "time": 0.5, "duration": 0.25 },
+    { "name": "a", "time": 0.25 },
+    { "name": "a", "time": 0.25 },
+    { "name": "z", "time": 0.75 },
+    { "name": "n", "time": 0.8 },
+    { "name": "late", "time": 1.5 },
+    { "name": "end", "time": 1.2, "duration": 0.5 },
+    { "name": "zero", "time": 0 },
+    { "name": "nought", "time": 0 }
+  ]
+}

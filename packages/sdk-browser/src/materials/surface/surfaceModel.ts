@@ -1,0 +1,133 @@
+/**
+ * The surface models beside the physical one: how a non-PBR material reads in the one pipeline.
+ *
+ * The engine lights every surface with one model (`../../lighting/standardLighting.ts`). A surface of
+ * another family is mapped onto it, never given a pipeline of its own:
+ * - `diffuse` (a Lambert material): the diffuse lobe of the same lights, and no specular one;
+ * - `normal`, `matcap`, `depth`: materials that show something other than light — the view-space
+ *   normal as a colour, a matcap sampled by that normal, the depth — computed in the surface
+ *   pass and drawn unlit;
+ * - `shadow`, the shadow catcher: always blended, its colour at its opacity times the share of its
+ *   shadowed lights' light the shadows take away (`catcherAlpha`), so it is seen only where a
+ *   shadow falls.
+ * A Phong material is the physical model itself, its shininess read as a roughness, and a toon material is a standard one of the toon shading
+ * model, a pixel model beside the others (`./pixelModel.ts`, `../../lighting/toon/`).
+ *
+ * The rank travels in three bits of the page row (`MODEL_SHIFT`); the surface pass writes the
+ * lit ones as the surface flag (`MODEL_FLAG`) the resolve reads.
+ */
+import { wgslBlock, wgslFn } from '../../../../math/src/wgsl/decl.ts'
+import { lambertAlbedoMul } from '../../../../math/src/wgsl/lighting.ts'
+import { signedToUnit3 } from '../../../../math/src/wgsl/reals.ts'
+import { PIXEL_MODEL, pixelModelOf } from './pixelModel.ts'
+import { MODEL_FLAG, SURFACE_MODEL, SURFACE_MODEL_MASK } from './surfaceModelWord.ts'
+
+/**
+ * A shadow catcher's alpha: its `opacity` times the share of its
+ * shadowed lights' light the shadows take away at the point — `lights`, the catcher's sum of the
+ * light loop, holds what reaches it in `x` and what would reach it unshadowed in `y`
+ * (`declaredLight`). Zero where no shadowed light reaches it: the catcher is unseen.
+ */
+export const catcherAlpha = wgslFn(
+  'catcherAlpha',
+  [],
+  `fn catcherAlpha(opacity:f32,lights:vec3f)->f32{return select(0.0,opacity*saturate(1.0-lights.x/lights.y),lights.y>0.0);}`,
+)
+/** Whether a surface of surface-buffer flags `flags` reflects: the physical model alone has a
+ *  specular lobe — a hair has none, whatever model bits it carries (`pixelModelOf`) —, the one rule of
+ *  the opaque trace (the flags it reads) and the forward programs (their `surfaceModel`, the flag itself). */
+export const surfaceReflects = wgslFn(
+  'surfaceReflects',
+  [pixelModelOf],
+  `fn surfaceReflects(flags:u32)->bool{return (flags&${SURFACE_MODEL_MASK}u)==${MODEL_FLAG.physical}u&&pixelModelOf(flags)!=${PIXEL_MODEL.hair}u;}`,
+)
+/** The surface flags' eighth bit carries a material's fog opt-out. */
+export const FOG_FREE_SURFACE_FLAG = 128
+/** The surface target's mark of an emission-and-occlusion texel other than `(0, 0, 0, 1)`
+ *  (`surfaceEmission.ts`); 32 is the thin subsurface's (`subsurface.ts`). */
+export const EMISSIVE_AO_SURFACE_FLAG = 16
+/** The surface flags' twenty-fifth bit marks a first-person primitive: the pixels of an object the camera's
+ *  owner holds (`PLACEMENT_FIRST_PERSON`, `PageInfo.marks`), which the lighting treats apart — the
+ *  shadows read it. Written by the opaque resolve beside the model, read through `isFirstPerson`. */
+export const FIRST_PERSON_SURFACE_FLAG = 1 << 24
+/** The surface flags' seventeenth bit: the pixel's object lets the contact shadow rays through (`Object3D.castContactShadow`
+ *  false). Set by the resolve (`withPageMarks`), above the specular's byte; a flags word no pass wrote it in casts. */
+export const NO_CONTACT_SHADOW_SURFACE_FLAG = 1 << 16
+/** Whether a surface of flags `flags` lets the contact shadow rays through (`NO_CONTACT_SHADOW_SURFACE_FLAG`). */
+export const noContactShadow = wgslFn(
+  'noContactShadow',
+  [],
+  `fn noContactShadow(flags:u32)->bool{return (flags&${NO_CONTACT_SHADOW_SURFACE_FLAG}u)!=0u;}`,
+)
+/** The surface flags' twenty-first bit marks a pixel of an object that casts an indirect body shadow (`Object3D.castCapsuleIndirectShadow`): its own surface keeps
+ *  less of that shadow (`capsuleIndirectSelfShadowingIntensity`). Written by the opaque resolve beside the other marks, read by the body shadows
+ *  (`capsuleCastsIndirect`); above the light groups' three bits. */
+export const CAPSULE_CASTER_SURFACE_FLAG = 1 << 20
+/** The surface flags' twenty-second bit marks a pixel of an object that takes no tyre mark: a
+ *  `movable` one, or one a body that moves carries (`PLACEMENT_NO_MARKS`) — a mark laid on the
+ *  ground would not follow it. Written by the opaque resolve beside the other marks, read by the
+ *  marks' pass (`modules/marks/markWgsl.ts`); above the capsule caster's bit. */
+export const NO_MARKS_SURFACE_FLAG = 1 << 21
+/** The surface flags' thirtieth bit marks a pixel of a held-out primitive (`PLACEMENT_HOLDOUT`,
+ *  `FLAG_HOLDOUT`) the resolve drew black, lit by nothing, where the alpha holdout is in effect: the colour pass gives
+ *  it an alpha of 1, a hole in the image's. Beside the unlit model, above the pixel model's four bits. */
+export const HOLDOUT_SURFACE_FLAG = 1 << 29
+/** Whether a surface of surface-buffer flags `flags` is a first-person primitive's. */
+export const isFirstPerson = wgslFn(
+  'isFirstPerson',
+  [],
+  `fn isFirstPerson(flags:u32)->bool{return (flags&${FIRST_PERSON_SURFACE_FLAG}u)!=0u;}`,
+)
+/** The one rule for debug views: a normal or depth surface is output untouched —
+ *  no exposure, no tone mapping —: a debug view shows the raw value, never a tone-mapped one. */
+export const shownAsIs = (model: number | undefined) =>
+  model === SURFACE_MODEL.normal || model === SURFACE_MODEL.depth
+
+// The formulas of the models, written once: every pass shades a diffuse, toon or matcap surface
+// from the same text, never a restated copy.
+/** The diffuse lobe of a lamp's `energy`, its surface shadow's: the occlusion is not a second factor. */
+const MODEL_DIFFUSE = `lambertAlbedoMul(rgb,metal)*energy`
+/** A diffuse surface's cosine. */
+const DIFFUSE_COSINE = 'max(nl,0.0)'
+/** The matcap coordinate of the view-space normal `n`. */
+const MATCAP_UV = 'n.x*0.495+0.5,0.5-n.y*0.495'
+/** A view-space unit normal as the debug colour of the normals view. */
+export const NORMAL_VIEW_COLOR_WGSL = wgslBlock(
+  'NORMAL_VIEW_COLOR_WGSL',
+  [signedToUnit3],
+  'fn normalViewColor(N:vec3f)->vec3f{return signedToUnit3(N);}',
+)
+
+/**
+ * What a declared lamp gives a pixel of a diffuse surface, read by `declaredLight` through
+ * the private `surfaceModel` the resolve sets from the surface flag: the albedo's diffuse of the
+ * lamp's energy — range, cone, shadow — at the cosine.
+ */
+export const SURFACE_MODEL_LIGHT_WGSL = wgslBlock(
+  'SURFACE_MODEL_LIGHT_WGSL',
+  [lambertAlbedoMul],
+  `
+var<private> surfaceModel:u32;
+fn modelLight(rgb:vec3f,metal:f32,N:vec3f,L:vec3f,energy:f32)->vec3f{
+ let nl=dot(N,L);
+ return ${MODEL_DIFFUSE}*${DIFFUSE_COSINE};
+}`,
+)
+
+/**
+ * The unlit models in the surface pass: the view basis read off the view-projection (its first two
+ * rows are the camera's right and up, up to the projection's scale), the view-space normal, then
+ * the colour each shows. `depth` is the ramp of `writeDepthRamp` (`../../camera/depthConvention.ts`):
+ * white at the camera's near plane, black at its far one, linear in view distance.
+ */
+export const SURFACE_MODEL_SHADE_WGSL = wgslBlock(
+  'SURFACE_MODEL_SHADE_WGSL',
+  [],
+  `
+fn viewNormal(N:vec3f)->vec3f{
+ let right=normalize(vec3f(uni.viewProj[0].x,uni.viewProj[1].x,uni.viewProj[2].x));
+ let up=normalize(vec3f(uni.viewProj[0].y,uni.viewProj[1].y,uni.viewProj[2].y));
+ return vec3f(dot(N,right),dot(N,up),dot(N,cross(right,up)));
+}
+fn matcapUv(N:vec3f)->vec2f{let n=viewNormal(N);return vec2f(${MATCAP_UV});}`,
+)

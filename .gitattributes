@@ -1,0 +1,26 @@
+# Files written by a tool or a third party, never by hand: GitHub folds them in a diff.
+pnpm-lock.yaml linguist-generated
+**/Cargo.lock linguist-generated
+# scripts/sdkApi/generate-sdk-facade.ts
+packages/sdk/index.ts linguist-generated
+packages/sdk/browser.ts linguist-generated
+packages/sdk/node.mts linguist-generated
+packages/sdk/llm.ts linguist-generated
+packages/sdk/common/** linguist-generated
+packages/sdk/browser/** linguist-generated
+# The record of scripts/check/check-english.ts (`--write`)
+scripts/check/english-baseline.json linguist-generated
+# The format goldens: the compiler's output, rewritten by a `regenerate_*` test or on a format bump
+tests/fixtures/formats/**/expected.json linguist-generated
+# A generated scene source, as in .prettierignore
+tests/fixtures/scenes/mountain-terrain/** linguist-generated
+# The compiler's hashed inputs, checked out with LF line ends on every host: a CR LF checkout
+# (Windows' core.autocrlf) would hash other bytes for the same tree (packages/asset-compiler-rust/build.rs).
+*.rs text eol=lf
+*.wgsl text eol=lf
+*.toml text eol=lf
+**/Cargo.lock text eol=lf
+packages/sdk-node/src/messages/messages.json text eol=lf
+packages/physics-jolt-wasm/CMakeLists.txt text eol=lf
+packages/physics-jolt-wasm/cook/*.cpp text eol=lf
+packages/physics-jolt-wasm/src/*.h text eol=lf

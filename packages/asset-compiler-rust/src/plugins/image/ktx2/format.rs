@@ -14,7 +14,7 @@
 //! here. The external decoder brought them back to eight bits by truncation and read their
 //! index field backwards; the neighbouring module says which of the two defects does what.
 use super::eac;
-use crate::plugins::image::blocks::BlockDecode;
+use crate::plugins::image::blocks::{Layout, Order};
 use crate::plugins::image::Transfer;
 use texture2ddecoder::{
     decode_astc, decode_bc1, decode_bc1a, decode_bc2, decode_bc3, decode_bc4, decode_bc5,
@@ -23,31 +23,6 @@ use texture2ddecoder::{
 
 /// `VK_FORMAT_UNDEFINED`: the container carries a Basis Universal payload.
 pub(super) const UNDEFINED: u32 = 0;
-
-/// How a level's bytes become pixels. This is a codec's only description: a level's weight
-/// and its reconstruction both derive from it.
-pub(super) enum Layout {
-    /// 4 × 4 texel blocks: a block's bytes and the decoder that expands them.
-    Blocks { bytes: usize, decode: BlockDecode },
-    /// Uncompressed, four bytes per texel, already in the contract's R, G, B, A order.
-    Rgba8,
-}
-
-impl Layout {
-    /// Bytes occupied by a level of this size. Blocks always cover multiples of four texels:
-    /// a 1 × 1 level still weighs a whole block. The count saturates rather than overflowing:
-    /// absurd dimensions give an absurd need, hence a refusal.
-    pub(super) fn level_bytes(&self, width: u32, height: u32) -> u64 {
-        match self {
-            Layout::Blocks { bytes, .. } => u64::from(width.div_ceil(4))
-                .saturating_mul(u64::from(height.div_ceil(4)))
-                .saturating_mul(*bytes as u64),
-            Layout::Rgba8 => u64::from(width)
-                .saturating_mul(u64::from(height))
-                .saturating_mul(4),
-        }
-    }
-}
 
 /// `vkFormat` values that the Vulkan registry names `_SRGB`. They carry exactly the same
 /// bytes as their `_UNORM` twins, which immediately follow or precede them in `layout` —
@@ -68,10 +43,10 @@ pub(super) fn transfer(format: u32) -> Option<Transfer> {
 /// Layout of this `vkFormat`: the only table that links a declared format to its bytes. The
 /// `_SRGB` variants carry the same bytes as their `_UNORM`; `SRGB` says which.
 pub(super) fn layout(format: u32) -> Option<Layout> {
-    let blocks = |bytes, decode: BlockDecode| Layout::Blocks { bytes, decode };
+    let blocks = Layout::blocks;
     Some(match format {
         // R8G8B8A8_UNORM, R8G8B8A8_SRGB
-        37 | 43 => Layout::Rgba8,
+        37 | 43 => Layout::Pixels(Order::Rgba),
         // BC1_RGB_UNORM_BLOCK, BC1_RGB_SRGB_BLOCK: the block's alpha bit only encodes a black,
         // the surface is opaque.
         131 | 132 => blocks(8, decode_bc1),
@@ -94,23 +69,18 @@ pub(super) fn layout(format: u32) -> Option<Layout> {
         // ETC2_R8G8B8A8_UNORM_BLOCK, ETC2_R8G8B8A8_SRGB_BLOCK
         151 | 152 => blocks(16, decode_etc2_rgba8),
         // EAC_R11_UNORM_BLOCK
-        153 => blocks(8, eac::r11),
+        153 => blocks(8, |level, width, height, image| {
+            eac::planes(level, width, height, image, eac::R11)
+        }),
         // EAC_R11G11_UNORM_BLOCK
-        155 => blocks(16, eac::rg11),
-        // ASTC_4x4_UNORM_BLOCK, ASTC_4x4_SRGB_BLOCK
-        157 | 158 => blocks(16, astc_4x4),
+        155 => blocks(16, |level, width, height, image| {
+            eac::planes(level, width, height, image, eac::RG11)
+        }),
+        // ASTC_4x4_UNORM_BLOCK, ASTC_4x4_SRGB_BLOCK: the decoder also takes the block geometry, which
+        // the format has not fixed; 4 x 4 is the only declared footprint.
+        157 | 158 => blocks(16, |level, width, height, image| {
+            decode_astc(level, width, height, 4, 4, image)
+        }),
         _ => return None,
     })
-}
-
-/// ASTC is not named by a function of the expected form: its decoder also receives the block
-/// geometry, which the format has not fixed. This short relay fixes it at 4 × 4, the only
-/// declared footprint.
-fn astc_4x4(
-    level: &[u8],
-    width: usize,
-    height: usize,
-    image: &mut [u32],
-) -> Result<(), &'static str> {
-    decode_astc(level, width, height, 4, 4, image)
 }

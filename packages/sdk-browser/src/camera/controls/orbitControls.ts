@@ -1,32 +1,28 @@
-import { createChangeGate, createControlBase } from './base.ts';
-import { pivotControlsApi, trackPivotGestures } from './pivot.ts';
-import { controlPose, readVector, writeVector } from './pose.ts';
-import {
-  clampAzimuth,
-  dollyDistance,
-  orbitOrientation,
-  panOffset,
-  pixelWorldScale,
-} from './math.ts';
-import {
-  clampNumber,
-  fromSpherical,
-  POLAR_EPSILON,
-  RADIUS_EPSILON,
-  toSpherical,
-} from '../../../../sdk-core/src/world/math/spherical.ts';
-import type { ControlCamera, PivotCameraControls } from './types.ts';
+import { PI, TAU } from '../../../../math/src/constants.ts'
+import { sameValues } from '../../../../math/src/matrix/matrixElements.ts'
+import { createPivotControls, keptDistance, panCenter, trackPivotGestures } from './pivot.ts'
+import { TURN_GESTURES } from './gestures.ts'
+import { heldFlight, turnTarget } from './orbitFlight.ts'
+import type { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
+import { clampAzimuth, dollyDistance, orbitOrientation } from './math.ts'
+import { fromSpherical, POLAR_EPSILON, toSpherical } from '../../../../math/src/vector/spherical.ts'
+import { clampCompare } from '../../../../math/src/scalar/reals.ts'
+import type { ControlCamera, PivotCameraControls } from './types.ts'
 
 /**
  * ORBIT, the turntable: the camera turns around `target` at a distance the host bounds, world
  * up kept, so a horizontal drag is an azimuth and a vertical one an elevation. Primary drag
  * rotates, secondary drag or two fingers pan, wheel and pinch zoom between `minDistance` and
- * `maxDistance`. No damping: a pointer that stops, stops the camera, and the scene is still.
+ * `maxDistance`; `gestures` binds the turn, the pan, a dolly by drag and a held flight to other
+ * presses, and `pivot` turns it about a point apart from its target (`orbitFlight.ts`). No
+ * damping: a pointer that stops, stops the camera, and the scene is still.
  *
- * THE POSE IS THE STATE. Every gesture starts by reading `object.position` and `target` back
- * into spherical coordinates, and ends by writing them out again. A host that moves the
- * camera itself — the portal's zoom buttons do — is therefore understood on the next
- * `update()`, and the round trip is what `math.test.ts` pins down.
+ * BUILT ON THE PIVOT CORE (`pivot.ts`): its pose, pivot, pan, gestures and change gate, the
+ * orientation rebuilt from two angles where the core keeps the camera's own. The turntable keeps
+ * its angles and distance as its state, read back from `object.position` and `target` only when
+ * the pose is not the one it last wrote: a host that moves the camera itself — zoom buttons, say
+ * — is understood on the next `update()`, and a still scene, its angles never re-derived from a
+ * pose one ULP off a bound, emits nothing. The round trip is what `math.test.ts` pins down.
  *
  * THE ANGLES ARE BOUNDED like the distance, on every drag and every `update()`: the polar
  * angle between `minPolarAngle` and `maxPolarAngle`, the azimuth on the arc from
@@ -38,151 +34,141 @@ export interface OrbitCameraControls extends PivotCameraControls {
    * Smallest polar angle, in radians from straight up: `0` lets the camera look straight
    * down. The pole itself stays out of reach, where the azimuth would stop being defined.
    */
-  minPolarAngle: number;
+  minPolarAngle: number
   /** Largest polar angle, in radians from straight up: `Math.PI / 2` keeps it above the ground. */
-  maxPolarAngle: number;
+  maxPolarAngle: number
   /**
    * Start of the arc of azimuth allowed, in radians from +Z towards +X; unlimited at
    * `-Infinity`. Only a pair of finite bounds narrower than a full turn holds the camera.
    */
-  minAzimuthAngle: number;
+  minAzimuthAngle: number
   /** End of that arc; unlimited at `Infinity`. It may be smaller than `minAzimuthAngle`. */
-  maxAzimuthAngle: number;
+  maxAzimuthAngle: number
   /**
    * Radians per second the camera turns around `target` on its own, azimuth from +Z towards +X;
    * 0, the default, holds it still. The turn is integrated by `update(delta)`, and it stops for
    * good at the first press or wheel notch on the surface: the viewer has taken the camera.
    */
-  autoRotate: number;
-  /** As the pivot's `update()`, with the seconds `autoRotate` turns over; 0 by default. */
-  update(delta?: number): boolean;
+  autoRotate: number
+  /**
+   * The point a turn turns about, apart from `target`: the eye and `target` turn about it rigidly together, so `target` stays on the line of sight and the pan and the dolly keep
+   * reading it. `null`, the default, turns about `target` itself. It is read at each step of a turn, so a page may set it as a press
+   * begins.
+   */
+  pivot: Vector3 | null
+  /** World units per second the held flight (`gestures.fly`) moves at; 1 by default. */
+  movementSpeed: number
+  /** As the pivot's `update()`, with the seconds `autoRotate` turns over and the held flight moves over; 0 by default. */
+  update(delta?: number): boolean
 }
 
-/** An orbit's default angle limits and turn, which `world.controls` keeps as its own. */
+/** An orbit's default angle limits, turn and pivot, which `world.controls` keeps as its own. */
 export const ORBIT_DEFAULTS = {
   minPolarAngle: 0,
-  maxPolarAngle: Math.PI,
+  maxPolarAngle: PI,
   minAzimuthAngle: -Infinity,
   maxAzimuthAngle: Infinity,
   autoRotate: 0,
-};
+  pivot: null as Vector3 | null,
+}
+
+/** The pivot's eye in spherical terms about its centre: read off the pose when something else
+ *  moved it (`sample`), clamped to the orbit's limits and written back (`apply`). */
+function createOrbitSpherical(core: ReturnType<typeof createPivotControls>) {
+  const { position, center, offset, orientation } = core
+  const spherical = new Float64Array(3),
+    /** Eye, pivot and orientation as last written, and as read back. */
+    written = new Float64Array(10),
+    seen = new Float64Array(10)
+  let posed = false
+  const sample = () => {
+    core.sample()
+    seen.set(position)
+    seen.set(center, 3)
+    seen.set(orientation, 6)
+    if (!posed || !sameValues(seen, written)) toSpherical(spherical, offset)
+  }
+  /** The angles held to the orbit's limits. */
+  const clamp = () => {
+    const api = core.api as OrbitCameraControls
+    spherical[1] = clampAzimuth(spherical[1], api.minAzimuthAngle, api.maxAzimuthAngle)
+    spherical[2] = clampCompare(
+      spherical[2],
+      Math.max(api.minPolarAngle, POLAR_EPSILON),
+      Math.min(api.maxPolarAngle, PI - POLAR_EPSILON),
+    )
+  }
+  const apply = () => {
+    spherical[0] = keptDistance(core.api, spherical[0])
+    clamp()
+    fromSpherical(offset, spherical)
+    orbitOrientation(orientation, spherical)
+    const changed = core.apply()
+    written.set(position)
+    written.set(center, 3)
+    written.set(orientation, 6)
+    posed = true
+    return changed
+  }
+  return { spherical, sample, clamp, apply }
+}
 
 export function createOrbitCameraControls(
   camera: ControlCamera,
   surface: HTMLElement,
 ): OrbitCameraControls {
-  const pose = controlPose(camera),
-    base = createControlBase();
-  const position = new Float64Array(3),
-    center = new Float64Array(3),
-    offset = new Float64Array(3),
-    spherical = new Float64Array(3),
-    orientation = new Float64Array(4),
-    facing = new Float64Array(4),
-    pan = new Float64Array(3),
-    moved = new Float64Array(6),
-    bounds = new Float64Array(6),
-    applied = new Float64Array(6);
-  let posed = false;
-  const gate = createChangeGate(base, 6);
-  const height = () => surface.clientHeight || 1;
-  const sample = () => {
-    pose.readPosition(position);
-    readVector(center, api.target);
-    for (let i = 0; i < 3; i++) offset[i] = position[i] - center[i];
-    toSpherical(spherical, offset);
-  };
-  const readBounds = () => {
-    bounds[0] = api.minDistance;
-    bounds[1] = api.maxDistance;
-    bounds[2] = api.minPolarAngle;
-    bounds[3] = api.maxPolarAngle;
-    bounds[4] = api.minAzimuthAngle;
-    bounds[5] = api.maxAzimuthAngle;
-  };
-  /**
-   * Whether the sampled pose — position and orientation — is the one last written, under the
-   * bounds it was written with; a host that only turned the camera is aimed back at the target.
-   * Re-clamping it would not be a no-op: an angle read back from a pose on a bound lands one
-   * ULP to either side of it, and a still scene would emit on every `update()`.
-   */
-  const still = () => {
-    readBounds();
-    if (!posed) return false;
-    for (let i = 0; i < 3; i++)
-      if (position[i] !== moved[i] || center[i] !== moved[3 + i]) return false;
-    for (let i = 0; i < 6; i++) if (bounds[i] !== applied[i]) return false;
-    return pose.readOrientation(facing).every((value, i) => value === orientation[i]);
-  };
-  const apply = () => {
-    readBounds();
-    applied.set(bounds);
-    posed = true;
-    const far = Math.max(api.maxDistance, api.minDistance, RADIUS_EPSILON);
-    spherical[0] = clampNumber(spherical[0], Math.max(api.minDistance, RADIUS_EPSILON), far);
-    spherical[1] = clampAzimuth(spherical[1], api.minAzimuthAngle, api.maxAzimuthAngle);
-    spherical[2] = clampNumber(
-      spherical[2],
-      Math.max(api.minPolarAngle, POLAR_EPSILON),
-      Math.min(api.maxPolarAngle, Math.PI - POLAR_EPSILON),
-    );
-    fromSpherical(offset, spherical);
-    for (let i = 0; i < 3; i++) position[i] = center[i] + offset[i];
-    pose.write(position, orbitOrientation(orientation, spherical));
-    writeVector(api.target, center);
-    moved.set(position);
-    moved.set(center, 3);
-    return gate(moved);
-  };
+  const core = createPivotControls(camera, surface)
+  const { base, pose, center, orientation } = core
+  const { spherical, sample, clamp, apply } = createOrbitSpherical(core)
   const rotate = (dx: number, dy: number) => {
-    sample();
-    spherical[1] -= (2 * Math.PI * dx * api.rotateSpeed) / height();
-    spherical[2] -= (2 * Math.PI * dy * api.rotateSpeed) / height();
-    apply();
-  };
+    sample()
+    const theta = spherical[1],
+      phi = spherical[2]
+    spherical[1] -= (TAU * dx * api.rotateSpeed) / core.height()
+    spherical[2] -= (TAU * dy * api.rotateSpeed) / core.height()
+    // About a pivot of its own, the target turns with the eye by the angles the limits leave them.
+    if (api.pivot) {
+      clamp()
+      turnTarget(center, api.pivot, spherical, theta, phi)
+    }
+    apply()
+  }
   const panBy = (dx: number, dy: number) => {
-    if (!api.enablePan) return;
-    sample();
-    orbitOrientation(orientation, spherical);
-    panOffset(
-      pan,
-      orientation,
-      dx,
-      dy,
-      pixelWorldScale(spherical[0], pose.fov(), height(), pose.zoom()),
-    );
-    for (let i = 0; i < 3; i++) center[i] += pan[i];
-    apply();
-  };
+    if (!api.enablePan) return
+    sample()
+    orbitOrientation(orientation, spherical)
+    panCenter(center, orientation, pose, spherical[0], core.height(), dx, dy)
+    apply()
+  }
   const dolly = (steps: number) => {
-    if (!api.enableZoom) return;
-    sample();
-    spherical[0] = dollyDistance(spherical[0], steps, api.zoomSpeed);
-    apply();
-  };
-  let spinning = true;
+    if (!api.enableZoom) return
+    sample()
+    spherical[0] = dollyDistance(spherical[0], steps, api.zoomSpeed)
+    apply()
+  }
+  let spinning = true
   const update = (delta = 0) => {
-    sample();
-    const turn = spinning ? api.autoRotate * Math.max(0, delta) : 0;
-    if (turn) spherical[1] += turn;
-    else if (still()) return false;
-    return apply();
-  };
-  // Unbounded angles by default: only the poles are out of reach.
-  const api: OrbitCameraControls = Object.assign(pivotControlsApi(base, pose, update), {
+    sample()
+    if (spinning) spherical[1] += api.autoRotate * Math.max(0, delta)
+    flight.move(delta)
+    return apply()
+  }
+  // Unbounded angles by default: only the poles are out of reach. The core's own contract,
+  // turned into the orbit's: its distance bounds are the ones `apply` reads.
+  const api: OrbitCameraControls = Object.assign(core.api, {
     ...ORBIT_DEFAULTS,
+    movementSpeed: 1,
     update,
-  });
-  const interrupt = () => void (spinning = false);
-  base.listen(surface, 'pointerdown', interrupt);
-  base.listen(surface, 'wheel', interrupt);
-  // A wheel notch is 5 % of the distance.
-  trackPivotGestures(
-    surface,
-    base,
-    (dx, dy, button, event) => (button === 0 && !event.shiftKey ? rotate(dx, dy) : panBy(dx, dy)),
-    panBy,
+  })
+  const flight = heldFlight({ ...core, surface, spherical, api, sample, clamp, apply })
+  const interrupt = () => void (spinning = false)
+  base.listen(surface, 'pointerdown', interrupt)
+  base.listen(surface, 'wheel', interrupt)
+  trackPivotGestures(surface, base, api, TURN_GESTURES, {
+    rotate,
+    pan: panBy,
     dolly,
-  );
-  return api;
+    fly: flight.actions,
+  })
+  return api
 }

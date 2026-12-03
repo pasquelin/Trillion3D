@@ -1,0 +1,65 @@
+// A blended surface's shadow is the opaque surface's: one estimator, the receiver's trace through
+// the paged shadow maps, evaluated by the projection pass for an opaque pixel and by the fragment
+// for a blended one (`pagedShadowTraceFactor`). The same receiver square, under the same wide sun and slats
+// (`penumbraScene.ts`), drawn opaque, then blended at full opacity: the two images shade alike.
+// The sun traces its disk by rays (`shadowRayCountDirectional`): with none, the default, its map
+// is read through a filter of a few texels, a shadow with no penumbra, which shades a third of the
+// receiver; and no bounced light reaches either receiver (`blendShadowPage.ts`). Its line prints,
+// before the verdict, what separates the causes of two receivers shaded apart
+// (`blendShadowReading.ts`).
+//
+//   node bench/dawn/proofs.ts tests/gpu/paged-shadow/blend-shadow.gpu.ts
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { resolve } from 'node:path'
+import {
+  runPageProof,
+  publishAndVerify,
+  type PageProofResult,
+} from '../../kit/device/enginePageProof.ts'
+import { pixelLuminance } from './shadowScene.ts'
+import type { Shots } from './blendShadowPage.ts'
+
+test('a blended receiver is shadowed as the opaque one, penumbra for penumbra', async () => {
+  const result = (await runPageProof(
+    resolve(import.meta.dirname, 'blendShadowPage.ts'),
+    'blendShadow',
+  )) as PageProofResult & Shots
+  const { opaque, blend, open, blocks, readings } = result
+  publishAndVerify({ ...result, passes: {} })
+  for (const [name, shot] of Object.entries({ opaque, blend, open }))
+    assert.ok(shot.held && shot.pixels.length > 0, `${name}: not held`)
+  const a = Uint8Array.from(opaque.pixels),
+    b = Uint8Array.from(blend.pixels),
+    o = Uint8Array.from(open.pixels)
+  const pixels = a.length / 4
+  let shaded = 0,
+    apart = 0,
+    sumA = 0,
+    sumB = 0,
+    worst = 0
+  for (let i = 0; i < pixels; i++) {
+    const la = pixelLuminance(a, i),
+      lb = pixelLuminance(b, i)
+    if (pixelLuminance(o, i) - la > 4) shaded++
+    const d = Math.abs(la - lb)
+    worst = Math.max(worst, d)
+    if (d > 2) apart++
+    sumA += la
+    sumB += lb
+  }
+  console.log(
+    JSON.stringify({
+      ...{ pixels, shaded, apart, worst, blocks },
+      ...{ meanA: sumA / pixels, meanB: sumB / pixels, readings },
+    }),
+  )
+  assert.ok(shaded > pixels / 2, `the slats shade the receiver: ${shaded} of ${pixels}`)
+  // The blended receiver dithers its share of the shadow and the opaque one does not dither the sun's:
+  // pixel for pixel they differ in the penumbra, while the dither averages out over a block.
+  assert.ok(
+    blocks && blocks.worstBlock <= 2,
+    `${blocks?.blocks} blocks differ by more than two steps`,
+  )
+  assert.ok(Math.abs(sumA - sumB) / pixels <= 0.5, 'the mean shading is the same')
+})

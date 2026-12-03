@@ -1,5 +1,10 @@
 use super::*;
-use crate::shared_math::dot;
+use crate::compiler::primitive::triangles::read;
+use trillion3d_math::geometry::aabb::{aabb_of, corners};
+use trillion3d_math::scalar::not_above;
+use trillion3d_math::vector::vec2::{barycentric, double_area};
+use trillion3d_math::vector::vec3::point_checked;
+use trillion3d_math::vector::vecn::dot;
 
 /// The triangles of a surface, flattened into the two axes of its own world plane. Built once per
 /// surface and reused by every pair it is tested against.
@@ -11,30 +16,7 @@ pub struct Footprint {
 /// Axis-aligned rectangle of a surface in the plane frame, from the world box of its clusters. This
 /// is the cheap filter: two surfaces whose rectangles miss each other never read a triangle.
 pub fn rectangle(surface: &Surface, u: [f64; 3], v: [f64; 3]) -> Rect {
-    let mut low = [f64::INFINITY; 2];
-    let mut high = [f64::NEG_INFINITY; 2];
-    for corner in 0..8 {
-        let point = [
-            if corner & 1 == 0 {
-                surface.low[0]
-            } else {
-                surface.high[0]
-            },
-            if corner & 2 == 0 {
-                surface.low[1]
-            } else {
-                surface.high[1]
-            },
-            if corner & 4 == 0 {
-                surface.low[2]
-            } else {
-                surface.high[2]
-            },
-        ];
-        let flat = [dot(u, point), dot(v, point)];
-        crate::shared_math::extend_aabb(&mut low, &mut high, flat);
-    }
-    (low, high)
+    aabb_of(corners(surface.low, surface.high).map(|point| [dot(u, point), dot(v, point)]))
 }
 
 /// An axis-aligned rectangle in the frame of a plane: its low corner, then its high one.
@@ -47,25 +29,17 @@ pub fn intersection(a: &Rect, b: &Rect) -> Option<Rect> {
     for axis in 0..2 {
         low[axis] = a.0[axis].max(b.0[axis]);
         high[axis] = a.1[axis].min(b.1[axis]);
-        if !matches!(
-            high[axis].partial_cmp(&low[axis]),
-            Some(std::cmp::Ordering::Greater)
-        ) {
+        if not_above(high[axis], low[axis]) {
             return None;
         }
     }
     Some((low, high))
 }
 
-/// The triangles of one surface, read back from the source once. `None` when the primitive carries
-/// more triangles than the stage is allowed to hold, which is reported rather than guessed at.
-pub fn footprint(
-    inputs: &CoplanarInputs<'_>,
-    world: &crate::compiler_world::Mat4,
-    surface: &Surface,
-    bounds: &CoplanarBounds,
-) -> Result<Option<Footprint>> {
-    let primitive = &inputs.primitives[surface.primitive];
+/// A compiled primitive's source positions and triangles (`triangles::read`), read once for every
+/// surface it holds. `None` when its mesh is not in the source.
+pub fn source(inputs: &CoplanarInputs<'_>, primitive: usize) -> Result<Option<Source>> {
+    let primitive = &inputs.primitives[primitive];
     let mesh = required_index(primitive.get("mesh"), "primitive.mesh")?;
     let part = required_index(primitive.get("primitive"), "primitive.primitive")?;
     let Some(old_mesh) = inputs.source_mesh.get(&mesh).copied() else {
@@ -79,46 +53,35 @@ pub fn footprint(
         part,
         "primitive",
     )?;
-    let positions = accessor(
-        inputs.g,
-        inputs.bin,
-        required_index(
-            source
-                .get("attributes")
-                .and_then(Value::as_object)
-                .and_then(|a| a.get("POSITION")),
-            "primitive.attributes.POSITION",
-        )?,
-        None,
-    )?;
-    let indices: Vec<u32> = match source.get("indices") {
-        Some(value) => accessor(
-            inputs.g,
-            inputs.bin,
-            required_index(Some(value), "primitive.indices")?,
-            None,
-        )?
-        .collect_u32()?,
-        None => (0..positions.count as u32).collect(),
-    };
+    let (positions, indices, _) = read(inputs.g, inputs.bin, source, None)?;
+    Ok(Some((positions.collect_f32()?, indices)))
+}
+
+/// Positions, three floats each, and triangle indices.
+pub type Source = (Vec<f32>, Vec<u32>);
+
+/// The triangles of one surface, from its primitive's `source`. `None` when the primitive carries
+/// more triangles than the stage is allowed to hold, which is reported rather than guessed at.
+pub fn footprint(
+    inputs: &CoplanarInputs<'_>,
+    world: &crate::compiler::source::node_transform::Mat4,
+    surface: &Surface,
+    (xyz, indices): &Source,
+    bounds: &CoplanarBounds,
+) -> Result<Option<Footprint>> {
     if indices.len() / 3 > bounds.max_triangles_per_surface {
         return Ok(None);
     }
-    let xyz = positions.collect_f32()?;
     let (u, v) = plane::plane_frame(surface.normal);
     let mut points = Vec::new();
     for triangle in indices.as_chunks::<3>().0 {
         (inputs.cancelled)()?;
         let mut corners = [[0.0f64; 3]; 3];
         for (slot, id) in triangle.iter().enumerate() {
-            let base = *id as usize * 3;
-            if base + 2 >= xyz.len() {
+            let Some(corner) = point_checked(xyz, *id) else {
                 return Ok(None);
-            }
-            corners[slot] = crate::compiler_world::transform_point(
-                world,
-                [xyz[base] as f64, xyz[base + 1] as f64, xyz[base + 2] as f64],
-            );
+            };
+            corners[slot] = trillion3d_math::matrix::transform_point(world, corner);
         }
         if !in_plane(&corners, surface, inputs.offset_quantum) {
             continue;
@@ -153,7 +116,7 @@ pub fn cover(footprint: &Footprint, rect: &Rect, grid: usize, into: &mut [u64]) 
     let step = [span[0] / grid as f64, span[1] / grid as f64];
     for triangle in footprint.points.as_chunks::<3>().0 {
         let (a, b, c) = (triangle[0], triangle[1], triangle[2]);
-        let area = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
+        let area = double_area(a, b, c);
         if area == 0.0 {
             continue;
         }
@@ -166,8 +129,7 @@ pub fn cover(footprint: &Footprint, rect: &Rect, grid: usize, into: &mut [u64]) 
             let py = rect.0[1] + (y as f64 + 0.5) * step[1];
             for x in low_x..=high_x {
                 let px = rect.0[0] + (x as f64 + 0.5) * step[0];
-                let w0 = ((b[0] - a[0]) * (py - a[1]) - (px - a[0]) * (b[1] - a[1])) / area;
-                let w1 = ((px - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (py - a[1])) / area;
+                let [w1, w0] = barycentric(a, b, c, [px, py], area);
                 if w0 < 0.0 || w1 < 0.0 || w0 + w1 > 1.0 {
                     continue;
                 }

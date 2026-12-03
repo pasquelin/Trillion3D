@@ -1,6 +1,5 @@
 //! Basis Universal payloads of a KTX 2.0 — ETC1S under BasisLZ supercompression, UASTC LDR
-//! 4 × 4 — transcoded to RGBA8 by the `basisu` 0.1.0 crate (Apache-2.0, `marcogomez/basisu`),
-//! a pure-Rust port of Binomial's reference transcoder, verified byte for byte against it.
+//! 4 × 4 — transcoded to RGBA8 by the pure-Rust `basisu` crate.
 //!
 //! Such a container writes `VK_FORMAT_UNDEFINED` and describes its payload in its format
 //! descriptor: it is the transcoder that rereads that descriptor, not this driver. The driver
@@ -13,7 +12,7 @@
 //! start here.
 use super::header::Surface;
 use super::{DATA_TRUNCATED, TOO_LARGE, TRANSCODE_FAILED};
-use crate::plugins::image::blocks as shared;
+use crate::plugins::image::blocks;
 use crate::plugins::image::DecodedImage;
 use crate::plugins::image::{surface_budget, RGBA8_PIXEL_BYTES};
 use basisu::{DecodeFlags, TargetFormat, Transcoder};
@@ -36,5 +35,5 @@ pub(super) fn decode(
     let rgba = texture
         .transcode(0, TargetFormat::Rgba32, DecodeFlags::NONE)
         .map_err(|_| TRANSCODE_FAILED)?;
-    shared::image(surface.width, surface.height, rgba, DATA_TRUNCATED)
+    blocks::image(surface.width, surface.height, rgba, DATA_TRUNCATED)
 }

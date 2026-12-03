@@ -1,19 +1,19 @@
 use super::*;
-use crate::texture_preview::Layout;
+use crate::texture::{AtlasKind, Layout};
 
 /// Progressive levels section: one fixed-length entry per decoded color texture, and
 /// its own byte range in pixel column.
 ///
 /// Entry names texture and `source.gltf` image it covers, source
 /// dimensions, origin kind — 0 for `uri`, 1 for buffer view whose index follows —
-/// then rank of first carried level, count, pixel start and length, atlas
-/// it serves — 0 color, 1 data — and count of levels baked into files under
-/// `textures/<sha>/`, from 0 to `baked - 1`.
+/// then rank of first carried level, count, pixel start and length, chain it
+/// holds — 0 color, 1 data, 2 half-float (`AtlasKind::word`) — and
+/// count of levels baked into files under `textures/<sha>/`, from 0 to `baked - 1`.
 /// `uri` itself not copied: read from `images[image]` named by entry,and
 /// duplicating it would create two truths. Levels not described one by one: their
 /// dimensions re-deduced from source dimensions, so reader recomputes
 /// declared geometry instead of trusting it. Entries strictly increasing by texture index
-/// then atlas, ranges contiguous without gaps, re-checked by reader. The block
+/// then the atlas that samples the chain, ranges contiguous without gaps, re-checked by reader. The block
 /// columns carry the same tails compressed, entry after entry with no offset
 /// written: an entry whose layout word says lossless has no bytes there, the
 /// others' lengths follow from the dimensions, and the reader re-derives them.
@@ -23,28 +23,41 @@ pub(super) fn encode_previews(previews: &[TexturePreview], columns: &mut [Column
     for preview in previews {
         let key = (preview.texture, preview.kind.word());
         if previous.is_some_and(|last| last >= key) {
-            return Err(bad(format!(
+            return Err(MANIFEST.bad(format!(
                 "Texture preview {} does not follow the previous (texture, atlas) pair",
                 preview.texture
             )));
         }
         previous = Some(key);
+        // A half-float chain is held by BC6H or kept in 32-bit floats alone, when its texture asks.
+        if preview.kind == AtlasKind::Hdr
+            && preview
+                .layouts
+                .iter()
+                .flatten()
+                .any(|&layout| !matches!(layout, Layout::Hdr | Layout::Float32))
+        {
+            return Err(MANIFEST.bad(format!(
+                "Texture preview {} is half-float and names a block layout other than BC6H or 32-bit floats",
+                preview.texture
+            )));
+        }
         if preview.width == 0 || preview.height == 0 {
-            return Err(bad(format!(
+            return Err(MANIFEST.bad(format!(
                 "Texture preview {} declares an empty source image",
                 preview.texture
             )));
         }
         let first = preview_first_level(preview.width, preview.height);
         if preview.first_level != first {
-            return Err(bad(format!(
+            return Err(MANIFEST.bad(format!(
                 "Texture preview {} declares first level {}, expected {first}",
                 preview.texture, preview.first_level
             )));
         }
-        let bytes = preview_pixel_bytes(preview.width, preview.height);
+        let bytes = preview_pixel_bytes(preview.width, preview.height, preview.kind);
         if preview.pixels.len() != bytes {
-            return Err(bad(format!(
+            return Err(MANIFEST.bad(format!(
                 "Texture preview {} carries {} pixel bytes, expected {bytes}",
                 preview.texture,
                 preview.pixels.len()
@@ -64,7 +77,7 @@ pub(super) fn encode_previews(previews: &[TexturePreview], columns: &mut [Column
         words.u32(length);
         words.u32(preview.kind.word());
         if preview.baked_levels > first {
-            return Err(bad(format!(
+            return Err(MANIFEST.bad(format!(
                 "Texture preview {} bakes {} levels but the sidecar starts at level {first}",
                 preview.texture, preview.baked_levels
             )));
@@ -75,7 +88,7 @@ pub(super) fn encode_previews(previews: &[TexturePreview], columns: &mut [Column
         }
         offset = offset
             .checked_add(length)
-            .ok_or_else(|| bad("Texture preview pixels exceed four gigabytes"))?;
+            .ok_or_else(|| MANIFEST.bad("Texture preview pixels exceed four gigabytes"))?;
         columns[TEXTURE_PREVIEW_SHA].sha(&preview.sha256)?;
         columns[TEXTURE_PREVIEW_PIXELS].raw(&preview.pixels);
         for ((column, blocks), layout) in TEXTURE_PREVIEW_BLOCKS
@@ -84,11 +97,11 @@ pub(super) fn encode_previews(previews: &[TexturePreview], columns: &mut [Column
             .zip(preview.layouts)
         {
             let block_bytes = match layout {
-                Some(_) => preview_block_bytes(preview.width, preview.height),
+                Some(layout) => preview_layout_bytes(preview.width, preview.height, layout),
                 None => 0,
             };
             if blocks.len() != block_bytes {
-                return Err(bad(format!(
+                return Err(MANIFEST.bad(format!(
                     "Texture preview {} carries {} block bytes, expected {block_bytes}",
                     preview.texture,
                     blocks.len()

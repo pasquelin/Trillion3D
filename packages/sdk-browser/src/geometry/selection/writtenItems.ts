@@ -1,0 +1,133 @@
+import { createMarkedList } from '../../../../math/src/sequence/markedList.ts'
+import { resized } from '../../../../math/src/sequence/resized.ts'
+
+/**
+ * THE ITEMS OF A READER THAT A RUN OF ROOT WRITES CAN HAVE CHANGED, for a poll that walks them
+ * alone: the distance fields' placements (`../../lighting/distanceField/objectTracker.ts`) and the
+ * surface atlas's (`../../lighting/surfaceAtlas/placements.ts`).
+ * The writes name ranks of the cut's roots (`rootWritten`, `rootsRevision.ts`); a reader names,
+ * for each of its items, the ranks whose writes can change it (`eachOwner`) — a stand-in for a
+ * world root the rank it stands for (`standsFor`), an item read from several roots each of theirs.
+ * A rank's items are held in chains, an index made again at the first read after the items changed
+ * (`forget`) or another number of them is read; a frame that writes nothing, or everything, makes
+ * none. An item listed for nothing costs a poll that finds it level, so a rank of another session's
+ * is harmless. Past half the items, a poll of them all costs no more.
+ */
+
+/** Names each item's owners to `visit`: the item's index, a rank whose writes can change it. */
+export type EachOwner = (visit: (item: number, owner: number) => void) => void
+
+/** Past this many to sort, the builtin's view and call cost less than a sort by hand. */
+const SORTED_BY_HAND = 16
+
+/** The first `count` of `list`, ascending. */
+function sortFirst(list: Int32Array, count: number) {
+  if (count > SORTED_BY_HAND) {
+    list.subarray(0, count).sort()
+    return
+  }
+  for (let at = 1; at < count; at++) {
+    const value = list[at]
+    let to = at
+    for (; to > 0 && list[to - 1] > value; to--) list[to] = list[to - 1]
+    list[to] = value
+  }
+}
+
+/** Whether each of the writes `from` to `to`, less one, named a rank and they name `most` items at
+ *  most, `sizes` a rank's count: told before any is listed. A rank named twice counts twice, which
+ *  only sends a frame to the poll of them all sooner. */
+function fewNamed(
+  sizes: Int32Array,
+  from: number,
+  to: number,
+  writtenRank: (write: number) => number,
+  most: number,
+) {
+  let named = 0
+  for (let write = from; write < to; write++) {
+    const rank = writtenRank(write)
+    if (rank < 0 || (named += rank < sizes.length ? sizes[rank] : 0) > most) return false
+  }
+  return true
+}
+
+/** The chains of a reader's items by owner rank: each rank's first link, each link's item and the
+ *  next link of its rank (-1 past the last), each rank's count of links. */
+function createChains() {
+  return {
+    first: new Int32Array(0),
+    next: new Int32Array(0),
+    item: new Int32Array(0),
+    sizes: new Int32Array(0),
+    links: 0,
+  }
+}
+
+type Chains = ReturnType<typeof createChains>
+
+/** `chains` made again over the owners `eachOwner` names. */
+function index(chains: Chains, eachOwner: EachOwner) {
+  chains.first.fill(-1)
+  chains.sizes.fill(0)
+  chains.links = 0
+  eachOwner((at, owner) => {
+    if (owner < 0) return
+    const link = chains.links++
+    chains.first = resized(chains.first, owner + 1, -1)
+    chains.sizes = resized(chains.sizes, owner + 1)
+    chains.next = resized(chains.next, link + 1)
+    chains.item = resized(chains.item, link + 1)
+    chains.item[link] = at
+    chains.next[link] = chains.first[owner]
+    chains.first[owner] = link
+    chains.sizes[owner]++
+  })
+}
+
+/** What a reader keeps to list the items its writes name. */
+export function createWrittenItems() {
+  const chains = createChains()
+  /** The number of items the chains were made over, -1 when they no longer stand for them. */
+  let indexed = -1
+  const listed = createMarkedList()
+
+  return {
+    /** The items `take` listed, the list ascending from 0. */
+    listed,
+    /** The items changed — read as a whole, one lost or added —: the chains no longer hold them. */
+    forget() {
+      indexed = -1
+    },
+    /** Lists the `count` items the writes `from` to `to`, less one, name, `eachOwner` naming each
+     *  one's owners where the chains are made again; false where the poll of them all is due: no
+     *  `writtenRank`, a number that is no earlier read, a write that named no rank or is no longer
+     *  kept, or too many to list. */
+    take(
+      count: number,
+      eachOwner: EachOwner,
+      from: number,
+      to: number,
+      writtenRank: ((write: number) => number) | undefined,
+    ) {
+      const most = count >> 1
+      if (!writtenRank || !(to > from && to - from <= most)) return false
+      if (indexed !== count) {
+        index(chains, eachOwner)
+        indexed = count
+      }
+      if (!fewNamed(chains.sizes, from, to, writtenRank, most)) return false
+      // What a take that threw left listed is no longer the frame's.
+      listed.clear()
+      const { first, next, item } = chains
+      // Each item once, whichever of its owners named it and however many times.
+      for (let write = from; write < to; write++) {
+        const rank = writtenRank(write)
+        if (rank < first.length)
+          for (let link = first[rank]; link >= 0; link = next[link]) listed.add(item[link])
+      }
+      sortFirst(listed.list, listed.count)
+      return true
+    },
+  }
+}

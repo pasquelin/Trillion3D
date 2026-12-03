@@ -1,82 +1,86 @@
 # Trillion3D — agent rules
 
-The engineering rules are [CONTRIBUTING.md](CONTRIBUTING.md): mission, measurement, image,
-quality, boundaries, compiler, workflow. Read the sections your task touches; they bind every
-agent. This file adds only what concerns agents: who does what, how sessions share the machine
-and the backlog, and the hard rules below. Where the two disagree, CONTRIBUTING.md wins and the
-disagreement is reported to the maintainer.
+**The goal:** an open-world engine on the web: geometry whose detail follows the pixels, a world
+streamed and computed only where it is seen, dynamic light and shadows, the work on the GPU, a
+perfect image at high frame rates on any machine and scene, faster and finer than any other web
+engine. The engine is the product; a scene only shows it, and a scene
+working is never the goal (CONTRIBUTING.md "The mission").
 
-## Hard rules
+[CONTRIBUTING.md](CONTRIBUTING.md) wins over this file; read only the sections your change touches.
+Its "Contribution workflow" is the GitHub path, which opens on the boss's word (rule 11).
+Docs start at `docs/README.md`. SDK, ENGINE, SHADOWS, FORMAT and COMPILER are indexes of one file
+per section under `docs/<doc>/`: open only the section you need. In any long file (MATHS, PHYSICS,
+RESIDENCY, TESTS), `grep -n '^#'` first, then read just that part.
 
-1. **No image loss.** An optimisation that degrades the image is refused, even declared. Sole
-   exception: fluids may lower their own quality automatically to hold their budget.
-2. **Only the measurer runs Chrome, a browser proof, `test:gpu`, `perf:*` or the bench.** Every
-   other role runs the fast gates only. One Chrome on the machine at a time.
-3. **Never `pkill`, `killall` or a pattern kill.** Kill your own processes by PID; the servers and
-   browsers of other sessions and of the maintainer run on the same machine.
-4. **One branch, one worktree, one session.** Never commit on `develop` or `main`, never write in
-   the shared checkout, never touch another session's worktree. Every worktree lives in
-   `.worktrees/<branch>/` inside the project, every log or throwaway file in `.worktrees/logs/`;
-   nothing is written beside the project or in the system's temporary folders.
-5. **Never open an issue** unless the maintainer asks. A defect found on the way is one line in
-   your report. Sole exceptions: the measurer and the auditor open one per regression or finding,
-   and a lead splits an issue too large for one pull request; all of them write it as the writer.
-6. **Search before writing.** Reuse what exists; a second BVH, a second distance or a control
-   rebuilt by hand next to the engine's API is a defect. Examples and previews use the public API.
-7. **The witness library stays a witness**: named only in bench, measurement and migration
-   sections, never beside the engine. Every maintained source, script, test and page is TypeScript.
-8. **Commits carry no trailer, no co-author, no tool name, no forced identity.** Branch
-   `<issue>-<short-name>`, never `claude/…`.
-9. **Bounded agents.** Every brief that allows subagents states their maximum and forbids them
-   to spawn their own. A brief bounds what the agent reads; a finished agent is stopped.
-10. **Measurement outputs are deleted once published** (`.mesure/out/<issue>/`): the numbers live
-    in the issue or the pull request, never on disk.
+What stands is written here; an order the boss gives in a session holds for that mission and wins
+over this file. He judges the image and its speed, and decides the missions, a push, a release.
+Every technical choice is the lead session's alone: take the best, say it in one line, go on.
+Speak to him in short, simple French: what he will see, what is proven and what is not; a step
+that did not run is never called done. The repository is English.
 
-## Roles
+**The machine** is one computer and one GPU for every session and the boss's own work; overload
+has crashed it. One session carries one mission, in one worktree, on one branch: no second tree
+for a test, a reference or an agent. One heavy job at a time (a build, a test suite, a bench, the
+browser): `scripts/native/heavy-step.ts` makes a command wait its turn. A test run is bounded in
+time and memory. What another session holds (an issue, a branch, files it named) is asked of it,
+never taken.
 
-Three kinds of session, started by the maintainer — lead, measurer, auditor — two roles a lead
-launches as subagents — coder, reviewer — and the writer, which anyone uses to write an issue.
-Each role is `docs/roles/<role>.md`.
+**Sub-agents** write code and tests in the mission's worktree, commit, and hand back the commands
+to run (rule 2). Ten at most, one bounded lot each with its files named; none for what the lead
+does in a few steps, none to wait; they launch none (a review skill's own reviewer excepted).
+Every launch names the model: `opus` for code and its reviews; `sonnet` for research, mechanical
+work (a rebase, a fix already described) and every word a person reads, wording and translations;
+`haiku` only for small tasks that judge nothing (a list, a count, a sort). Never the lead's top
+model (`fable`), so never a fork, nor a forking skill called by the lead. Each agent touches only
+its files and commits them by path (`git commit -m … -- <paths>`, a new file after `git add -N`);
+none stages, amends, stashes, resets, switches or rebases.
 
-| Role     | Started by | Does                                                              | Never                        |
-| -------- | ---------- | ----------------------------------------------------------------- | ---------------------------- |
-| lead     | maintainer | owns one domain, delegates, merges, labels                        | writes code, measures        |
-| coder    | lead       | implements one issue, opens the pull request                      | merges, measures             |
-| reviewer | lead       | simplification then correctness pass on one pull request, verdict | merges, measures             |
-| measurer | maintainer | the one queue of browser proofs and benchmarks, on merged batches | edits code, merges           |
-| auditor  | maintainer | re-reads every merge on `develop` against CONTRIBUTING.md         | edits code, merges, measures |
-| writer   | anyone     | writes one issue on the template, from its patterns               | codes, measures              |
+1. **No image loss**, even declared (CONTRIBUTING.md "Image and fidelity"); only fluids may lower
+   their own quality to hold budget. No frame-time loss either: a cure that costs speed ships with
+   the gain that pays for it.
+2. **Builds, tests, benches, the browser and timings are the lead's alone, and few.** Reading the
+   code and the specification finds a cause; a run only confirms a change already built. While a
+   lot is written, its own test file is the only test run. Nothing is gated, proved on the GPU or
+   timed on code that will still change: the lots written, reviewed and cured are stacked on one
+   branch, which takes one gate, one launch of all their GPU proofs and one before/after measure
+   on the scene they exercise, the minute it is ready; a red or a slower scene is bisected inside
+   the stack. A measure runs alone, or its numbers are void. What passed is not run again unless
+   its code changed; no run to learn who broke a test or to recount a known red, no measure for a
+   diff that cannot move the frame. The full suite and the full campaign are the release's
+   (CONTRIBUTING.md "Measure before optimising").
+3. Kill only your own processes, by PID; never `pkill`, `killall` or a pattern.
+4. Branch `<issue>-<name>` from local `develop`, in `.worktrees/<branch>/`, logs in
+   `.worktrees/logs/`; never commit on `develop` or `main`. The main checkout stays on `develop`,
+   never switched, stashed or reset: the boss and the other sessions read it.
+5. An issue is opened on `.github/ISSUE_TEMPLATE/task.md`, for the boss's order or a defect no
+   issue covers; every commit names it, `(#n)`. One issue, one pull request (`Closes #n`). A
+   claimed issue (`in progress`, an assignee) is not taken until one hour passes without activity.
+6. Every To-do and Proof item of the issue is delivered; none left out without the boss's yes.
+7. Reuse the engine's API; a second mechanism beside it is a defect, and so is a mask over a
+   symptom: a fix removes the cause. A defect seen is fixed, in its own commit, with a test seen
+   red then green; a failing test is fixed whoever broke it, never set aside nor weakened.
+8. The repository's code is TypeScript; Rust or C++ only where a measured gain earns it, as in the
+   compiler, the page codec and the physics.
+9. Commits: no trailer, co-author, tool name or forced identity.
+10. Measurement outputs (`.mesure/out/`) are deleted once their numbers are posted.
+11. **Before a merge**, on the diff that merges: the `simplify` skill, then the `code-review` skill,
+    the skills themselves, by agents that wrote none of it; cure and repeat until a round finds no
+    high or medium defect in the code, then stop (a finding that only wants a test gets the test);
+    then the stack's one gate, `pnpm run check:changed` (rule 2). A clean stack, even of one lot,
+    merges onto `develop` at once, its branches deleted; a merge the boss asks for goes at once,
+    the unproven said in one line. Push, pull requests and releases wait for his word; a pull
+    request is then auto-merge on, assigned to `pasquelin`, merged within the hour (a release
+    excepted), never closed unmerged.
+12. **A need is met in the engine, never in a page.** We build an engine, not examples: an
+    example, a chart, the site only show it. What a person in front of a canvas must get — a load
+    that says what it waits for, a fault said in words, a default that works — every user of the
+    API gets from the engine, by default, with no line of theirs. A lack seen on a page is first
+    the question "what must the engine do here by default?", and is cured there: its default
+    behaviour, its public API, its guide. A cure written in a page, in the pages' kit or in the
+    site for what every user of the API needs is a defect, as a mask over a symptom is (rule 7):
+    nobody will patch every site built on the engine. A session that catches itself thinking
+    "this example" stops and thinks "the engine".
 
-Several leads may run at once, one domain each (a label or an issue list given at launch). There
-is one measurer and one auditor.
-
-## Labels: the only channel between sessions
-
-| Label         | Set by   | Means                                                      |
-| ------------- | -------- | ---------------------------------------------------------- |
-| `in progress` | lead     | taken: no other lead touches it                            |
-| `in review`   | lead     | pull request open, reviewer at work                        |
-| `to measure`  | lead     | closed engine issue waiting in the measurer's queue        |
-| `measuring`   | measurer | being measured now                                         |
-| `measure ok`  | measurer | measured, no regression; numbers in a comment              |
-| `measure ko`  | measurer | on a new issue: the regression, linked to the measured one |
-| `audited`     | auditor  | on the pull request: the merge was re-read                 |
-| `audit ko`    | auditor  | on a new issue: the finding, linked to the audited one     |
-
-Measuring and auditing never block a pull request: the issue closes at merge, the measurer and the
-auditor only comment on it, and a failure becomes a new issue carrying the original's domain
-label. A lead always takes the `measure ko` and `audit ko` issues of its domain before a new one.
-
-## Interaction
-
-- Replies to the maintainer are in simple, short French: outcome first, 1–5 lines, no jargon, one
-  question at a time. Everything written in the repository is in English.
-- A session with no role explains and waits: no code before the maintainer asks for it.
-- Read this file, then only the task's issue and the files it names.
-
-## Knowledge graph
-
-Where a local knowledge graph exists (`graphify-out/`, off git), it is the map for cross-module
-questions: read `graphify-out/GRAPH_REPORT.md` first, then `graphify query|path|explain` rather than a wide grep.
-The post-commit hook rebuilds it from the code; docs changes are refreshed only by
-`/graphify --update`, which costs tokens.
+Rule numbers are cited from other files: a rule keeps its number. Before you stop, nothing of
+yours is left: the worktree, merged branches, your processes, logs and measurement outputs go;
+unmerged work stays on its branch, named in your last word to the boss.

@@ -1,184 +1,289 @@
-// The world and its families: what a page writes (issue #319). One barrel per family folder.
-export * from './world/core/index.ts';
-export * from '../../sdk-core/src/world/math/index.ts';
-export * from '../../sdk-core/src/world/geometry/index.ts';
-export * from '../../sdk-core/src/world/buffer/index.ts';
-export * from '../../sdk-core/src/world/object/index.ts';
-export * from '../../sdk-core/src/world/material/index.ts';
-export * from '../../sdk-core/src/world/light/index.ts';
-export * from '../../sdk-core/src/world/camera/index.ts';
-export * from '../../sdk-core/src/world/animation/index.ts';
-export * from '../../sdk-core/src/world/constants/index.ts';
-export * from './world/texture/index.ts';
-export * from './world/loader/index.ts';
-export * from './world/helper/index.ts';
-export * from './world/controls/index.ts';
-export * from './world/page/index.ts';
-export * from './world/budget/index.ts';
+// The world and its families: what a page writes. One barrel per family folder.
+export * from './session/world/index.ts'
+// The options of a hardware benchmark run the page asks (`world.quality.benchmark`).
+export type * from './modules/benchmark/index.ts'
+export * from '../../sdk-core/src/world/math/index.ts'
+export * from '../../sdk-core/src/world/geometry/index.ts'
+export * from '../../sdk-core/src/world/buffer/index.ts'
+// The page's `object`: the core's, with the meshes laid along a curve.
+export * from './api/objectFamily.ts'
+export { Group, Object3D } from '../../sdk-core/src/world/object/object3d.ts'
+export { Mesh, type Primitive } from '../../sdk-core/src/world/object/mesh.ts'
+export { InstancedMesh } from '../../sdk-core/src/world/object/instancedMesh.ts'
+export type { InstancePlacements } from '../../sdk-core/src/world/object/instancePlacements.ts'
+export type { InstancedModel, InstancesOptions } from '../../sdk-core/src/world/object/instances.ts'
+export { Sprite } from '../../sdk-core/src/world/object/sprite.ts'
+export type { SceneLink } from '../../sdk-core/src/world/object/sceneLink.ts'
+export { TransformNode } from '../../sdk-core/src/world/object/transformNode.ts'
+export * from '../../sdk-core/src/world/material/index.ts'
+// The page's `material`: the matter's, with a graph's check and cost, over the one exported above.
 export {
-  ObjectPhysics,
-  GRAVITY_PRESETS,
-  PHYSICS_MATERIALS,
-  DEFAULT_PHYSICS_BUDGET,
-  type PhysicsType,
-  type PhysicsShape,
-  type PhysicsBodyOptions,
-  type PhysicsOption,
-  type GravityPreset,
-  type PhysicsMaterialPreset,
-  type PhysicsMatter,
-  type PhysicsBudget,
-  type ContactEvent,
-  type ContactEventName,
-  type PhysicsHost,
-} from '../../sdk-core/src/physics/index.ts';
-export type { WorldPhysics, WorldPhysicsOptions, GravityInput } from './physics/worldPhysics.ts';
-export type { PhysicsStats } from './physics/protocol.ts';
-export * from './world/metric/index.ts';
-export * from './world/diagnostic/index.ts';
-export * from './world/capability/index.ts';
-export * from './world/capture/index.ts';
-export * from './world/pose/index.ts';
-export * from './world/batch/index.ts';
-
-export { EngineProfiler, type TelemetryReport } from './diagnostic/telemetry.ts';
-
+  material,
+  type GraphBlend,
+  type GraphBudget,
+  type GraphCalls,
+  type GraphCost,
+  type GraphProblem,
+  type GraphReadingOptions,
+  type GraphStageCost,
+} from './api/materialFamily.ts'
+export { light, Light, type LightParameters } from '../../sdk-core/src/world/light/light.ts'
+export type { LightProfile } from '../../sdk-core/src/world/light/lightProfile.ts'
+export * from '../../sdk-core/src/world/effect/index.ts'
+export * from '../../sdk-core/src/world/camera/index.ts'
+// The animation module's public face — the clips, mixers, skeleton and banks' clock, the graph's,
+// the sequence player's and the film camera's types —, and the page's `animation` beside it.
+export * from '../../sdk-core/src/world/animation/index.ts'
+export type * from '../../sdk-core/src/world/animation/graph/index.ts'
+export type * from '../../sdk-core/src/world/sequence/index.ts'
+export type * from '../../sdk-core/src/world/camera/film/index.ts'
+export * from './api/animationExports.ts'
+// The page's `camera`, the film camera's with it, over the core's exported above.
+export { camera } from './api/cinematicsFamily.ts'
+export * from '../../sdk-core/src/world/constants/index.ts'
+export * from './materials/live/index.ts'
+export * from './api/loaderFamily.ts'
+export * from './api/helperFamily.ts'
+export * from './modules/guides/index.ts'
+export * from './modules/guides/transform/index.ts'
+export * from './geometry/runtime/index.ts'
+export * from './api/budgetFamily.ts'
+export * from '../../sdk-core/src/physics/index.ts'
+export type * from './modules/particles/index.ts'
+export type * from '../../sdk-core/src/modules/particles/index.ts'
+// The world's sound: its listener (`world.listener`), the sound nodes and their settings.
+export * from './modules/audio/index.ts'
+export type { ExactMode, ReferenceOptions } from './frame/reference/referenceMode.ts'
+export type { WaterSpec } from '../../sdk-core/src/fluids/buoyancy.ts'
+export type { WaveSpec, Waves } from '../../sdk-core/src/fluids/waves.ts'
+export type { WaterSurface } from '../../sdk-core/src/fluids/waterSurface.ts'
+export type { WaterBodyOptions } from '../../sdk-core/src/fluids/waterBody.ts'
 export type {
-  AssetScope,
-  StablePreview,
-  FrameMetrics,
-  ClusterManifest,
-} from '../../sdk-core/src/index.ts';
-export type { BackendDiagnostic, PointOfInterest } from './backend/types.ts';
-export type { DiagnosticDetail } from './backend/types.ts';
-/** The rows a mirrored mesh is placed through, reachable from the scene a loader records. */
-export type { PlacementRows } from './placement/rows.ts';
-/** Host resources the engine reads and never builds (`host/resources.ts`): a host declares them
- *  with whatever library it draws with, the contract names only their shape. */
-export type {
-  HostAttribute,
-  HostAttributes,
-  HostBox,
-  HostColour,
-  HostDiagnosticFactory,
-  HostDiagnosticGeometry,
-  HostDiagnosticMaterial,
-  HostDisposable,
-  HostGeometry,
-  HostMaterial,
-  HostMaterials,
-  HostMesh,
-  HostNode,
-  HostPoint,
-  HostScene,
-  HostTexture,
-  HostTraversable,
-} from './host/resources.ts';
-/** The host scene graph as the engine walks it (`host/scene/graphNodes.ts`): the shapes a source node,
- *  its pose and its rotation are read through. */
-export type { HostGraphNode, HostRotation, HostVector } from './host/scene/graphNodes.ts';
-/** The engine's own scene graph (`host/graph/`): the classes every `Host*` name above stands for,
- *  the nodes, geometries, surfaces and textures a loaded scene hands back. */
-export type {
-  GraphArray,
-  GraphAttribute,
-  GraphElements,
-  GraphInterleavedAttribute,
-  GraphInterleavedBuffer,
-} from './host/graph/attributes.ts';
-export type { GraphGeometry } from './host/graph/geometry.ts';
-export type { GraphMesh } from './host/graph/mesh.ts';
-export type { GraphNode } from './host/graph/node.ts';
-export type { GraphNodeKind } from './host/graph/nodeKind.ts';
-export type { GraphAngles, GraphRotation } from './host/graph/rotation.ts';
-export type { GraphSurface } from './host/graph/surface.ts';
-export type { GraphTexture } from './host/graph/texture.ts';
-export type { GraphVector } from './host/graph/vector.ts';
-export type { HostNodeMatrix, MatrixElements } from './math/matrixElements.ts';
-export { gpuPassBlockOf, gpuPassBlockTotals, gpuPassStageOf } from './gpu/core/passBlocks.ts';
-export type { GpuPassBlock, GpuPassBlockTotals } from './gpu/core/passBlocks.ts';
-export { createDiagnosticChannel } from './diagnostic/channel.ts';
+  WaterExclusionMode,
+  WaterExclusionVolume,
+} from '../../sdk-core/src/world/object/waterExclusionVolume.ts'
+export * from '../../sdk-core/src/world/object/placedObjects.ts'
+export type * from './physics/index.ts'
+// The page's `ragdoll`: an asset's check, its fit and the catalogue (`api/ragdollFamily.ts`).
+export * from './api/ragdollFamily.ts'
+export * from './api/metricFamily.ts'
+export * from './diagnostic/world/index.ts'
+export * from './api/capability/index.ts'
+export * from './api/capture/index.ts'
+export * from './api/poseFamily.ts'
+export * from './api/terrainFamily.ts'
+export type * from './modules/terrain/index.ts'
+export type * from './modules/terrain/grass/index.ts'
+export type * from './modules/foliage/index.ts'
+export type * from './modules/gltfExport/index.ts'
+export * from './api/batchFamily.ts'
+export * from './api/fieldsFamily.ts'
+export * from './api/headlessFamily.ts'
+export type * from './api/partitionTypes.ts'
+export type { CreatedMaterial } from './api/createdMaterials.ts'
+export type { SceneMaterial, SceneMaterialPatch } from './api/materialValues.ts'
+export { EngineProfiler } from './diagnostic/time/telemetry.ts'
+export type { TelemetryReport } from './diagnostic/time/telemetryTypes.ts'
+export type { AssetScope, StablePreview } from '../../sdk-core/src/contracts/base.ts'
+export type { FrameMetrics, ViewFrameMetrics } from '../../sdk-core/src/contracts/metrics.ts'
+export type { ClusterManifest } from '../../sdk-core/src/contracts/geometry.ts'
+export type { EngineDiagnostic, DiagnosticDetail } from './diagnostic/events/types.ts'
+export type { PointOfInterest } from './session/options.ts'
+/** Placement rows, a cell's decoded rows and how a frame grows them in place, from the scene. */
+export type { PlacementRows } from './placement/rows/rows.ts'
+/** A row of a scene's instance buffer that follows its parent, composed on the GPU. */
+export type { PlacementLink } from './placement/compose/gpuCompose.ts'
+/** What the engine draws, source by source (`geometry/selection/drawSource.ts`). */
+export type { DrawAssociations, DrawRanks, DrawSource } from './geometry/selection/drawSource.ts'
+export type { HlodCellView } from './geometry/hlod/hlodCellView.ts'
+export type { PlacementGrowth } from './placement/engineSceneUpdates.ts'
+/** The meshes a page draws, wearing the engine's surface records (`geometry/pages/pageMesh.ts`). */
+export type { PageMaterials, PageMesh } from './geometry/pages/pageMesh.ts'
+/** The surface record a mesh of the engine's graph wears (`geometry/pages/surface.ts`), holding the core's
+ *  texture records; its nodes are the core's. Its three parts are named: the shaded fields
+ *  (`VisMaterial`), the raster facts (`SurfaceFacts`) and its release (`Releasable`). */
+export type { PageSurface, SurfaceFacts, SurfaceFamily } from './geometry/pages/surface.ts'
+export type { SurfaceDisplacement, VisMaterial } from './visibility/materialType.ts'
+export type { Releasable } from '../../sdk-core/src/runtime/releasable.ts'
+export { declareSurface } from './geometry/pages/surfaceRecord.ts'
+export type { SurfaceColour, SurfaceDeclaration } from './geometry/pages/surfaceDeclaration.ts'
+export type { MatrixElements } from './session/host/matrixElements.ts'
+export { gpuPassBlockOf, gpuPassStageOf } from './diagnostic/time/stage/mapping.ts'
+export { gpuPassBlockTotals, type GpuPassBlockTotals } from './gpu/core/passBlocks.ts'
+export type { GpuPassBlock } from './diagnostic/time/stage/passDeclaration.ts'
+export { createDiagnosticChannel } from './diagnostic/events/channel.ts'
 export type {
   DiagnosticChannel,
   DiagnosticChannelOptions,
   DiagnosticObserver,
-} from './diagnostic/channel.ts';
-export type { SurfaceBuffer, SurfaceCapture } from './scene/surfaceBuffer.ts';
-export type { HostDrawCamera } from './camera/world.ts';
-export type { HostDrawOutput } from './webgl/core/renderTarget.ts';
+} from './diagnostic/events/channel.ts'
+export type { SurfaceBuffer, SurfaceCapture } from './materials/surface/surfaceBuffer.ts'
 export type {
   GeometryPool,
   MemoryBudgets,
   MemoryBudgetsReport,
   PoolClamp,
-} from './residency/pools.ts';
-export type { TexturePool } from './webgpu/residency/memoryBudgets.ts';
-export type { ShadowAtlasDigest } from './gpu/shadow/digest.ts';
-export type { PartitionAudit } from './webgpu/core/partitionAudit.ts';
-export type { TransparentOcclusionAudit } from './webgpu/transparent/occlusionAudit.ts';
-export type { CpuStepSummary } from './stage/cpuProfile.ts';
-export type { ArrivalPlan } from './page/integration/host.ts';
-export type { DecodedGeometryPage } from './page/decode/geometryPage.ts';
+} from './session/memory/pools.ts'
+export type { TexturePool } from './geometry/residency/memoryBudgets.ts'
+export type { BudgetCanvas } from './session/memory/memoryBudget.ts'
+export type {
+  FrameInspection,
+  InspectedCamera,
+  InspectedClusters,
+  InspectedLight,
+  InspectedReflections,
+  InspectedShadowMap,
+} from './diagnostic/inspection/types.ts'
+export { CLUSTER_STATE } from './diagnostic/inspection/types.ts'
+export type {
+  WhyCountsByName,
+  WhyHandle,
+  WhyImage,
+  WhyProgress,
+  WhyViewRole,
+  WhyWindow,
+} from './diagnostic/why/types.ts'
+export type { TransparentOcclusionAudit } from './blend/transparent/occlusionAudit.ts'
+export type { CpuStepReader, CpuStepSummary } from './diagnostic/time/stage/profiler.ts'
+export type { ArrivalPlan } from './geometry/integration/host.ts'
+export type { DecodedGeometryPage } from './geometry/codec/geometryPage.ts'
 export type {
   TextureLevel,
+  TextureLevelAddress,
   TextureLevelReader,
   TextureLevelRequest,
-} from './texture/levelReader.ts';
-export type { AtlasLanes, LaneCounts, TextureCompression } from './texture/blockFormats.ts';
-export type { HostRetentionDelta, StreamPage } from './streaming/types.ts';
-export type { BoxTransformLot, MultiplyLot } from './math/batchRuntime.ts';
-export type { LightingCapabilities } from '../../sdk-core/src/index.ts';
-export { framingFromBounds } from './camera/framing.ts';
-export { presentationColorDiagnostic } from './diagnostic/presentationDiagnostic.ts';
-export { createGpuPageCache, httpPageSource } from './gpu/page/pages.ts';
-export type { ResidentPage } from './gpu/page/pages.ts';
-export { createPageStreamer } from './streaming/pages.ts';
-export type { ComparisonLayout } from './measurement/comparison.ts';
-export { COMPARISON_LIBRARIES, LOD_QUALITY } from '../../sdk-core/src/index.ts';
-export { detectCapabilities } from './measurement/capabilities.ts';
+  TextureLevelStore,
+} from './materials/texture/levelReader.ts'
+export type {
+  AtlasLanes,
+  LaneCounts,
+  TextureCompression,
+} from './materials/texture/blockFormats.ts'
+export type { TextureCache } from './materials/texture/textureCaches.ts'
+export type { WorldCells } from './geometry/dag/worlds/worldCells.ts'
+export type { ActorWarmth } from './geometry/dag/worlds/worldWarm.ts'
+export type {
+  HostRetentionDelta,
+  PageStreamerOptions,
+  StreamPage,
+} from './geometry/streaming/types.ts'
+export type { BatchRead } from './geometry/streaming/types.ts'
+export type { BoxTransformLot, MultiplyLot } from './geometry/decode/batchRuntime.ts'
+export { framingFromBounds } from './camera/framing.ts'
+export { presentationColorDiagnostic } from './diagnostic/events/presentationDiagnostic.ts'
+export * from './geometry/pages/pool/index.ts'
+export type { PageCacheStats } from './geometry/pages/pool/cacheOps.ts'
+// The animation banks a track names (`Mesh.bank`) and the run-time options' rules; their clock is
+// the animation's (above).
+export type {
+  AnimationBanks,
+  BankBake,
+  BankItem,
+  BankTrack,
+  DecodedBanks,
+} from '../../sdk-core/src/scene/core/animationBanks.ts'
+export type {
+  RulesByField,
+  SettingOptions,
+  SettingRange,
+  SettingValues,
+} from '../../sdk-core/src/contracts/settingRules.ts'
+// The sun's shadow settings (`world.shadows`, `WorldOptions`): their rules; a light's own shadows'
+// (`LightParameters`): the shadow distance it names and its default, the rules, the other options.
+export { SHADOW_RULES, type ShadowOptions } from '../../sdk-core/src/contracts/shadowOptions.ts'
 export {
-  HIERARCHY_ROOT,
-  MATRIX_VALUES,
-  NORMAL_MATRIX_VALUES,
-  POSITION_VALUES,
-  QUATERNION_VALUES,
-  SPHERE_VALUES,
-  boxTransformBatch,
-  boxTransformUnionBatch,
-  boxUnionBatch,
-  composeMatrix4Batch,
-  decomposeMatrix4Batch,
-  frustumKeepsBoxBatch,
-  hierarchyUpdateBatch,
-  invertMatrix4Batch,
-  linearToSrgbBatch,
-  multiplyMatrix4Batch,
-  normalMatrix3Batch,
-  sphereFromBoundsBatch,
-  srgbToLinearBatch,
-  transformDirectionsBatch,
-  transformPointsBatch,
-  transformPointsByMatricesBatch,
-} from '../../sdk-core/src/index.ts';
-
-// The camera controllers a session hands out: their contract is public because
-// `explorer.controls()` and its four siblings return it (`docs/SDK.md`, "Camera controllers").
+  LIGHT_SHADOW_RULES,
+  SHADOW_DISTANCE_DEFAULT,
+  type LightShadowOptions,
+  type ShadowDistanceOption,
+} from '../../sdk-core/src/contracts/lightShadowOptions.ts'
+// A light's own contact shadows (`LightParameters`): the rules and the options of the fields.
+export {
+  LIGHT_CONTACT_SHADOW_RULES,
+  type LightContactShadowOptions,
+} from '../../sdk-core/src/contracts/lightContactShadowOptions.ts'
+export { createPageStreamer } from './geometry/streaming/pageStreamer.ts'
+// The page cache a streamer reads through, its owner's (`PageStreamerOptions.cache`).
+export {
+  createPageCache,
+  type CacheSession,
+  type PageCache,
+} from './geometry/streaming/pageCache.ts'
+export type { RangeAsk, ReadRange } from './geometry/cluster/ranged.ts'
+export type { ByteMeter } from './geometry/cluster/byteMeter.ts'
+export { LOD_QUALITY } from '../../sdk-core/src/lod/policy.ts'
+export type { LightingCapabilities } from '../../sdk-core/src/scene/light/capabilities.ts'
+// A job around a load — cancellation, a status to observe — for pages built on the runtime.
+export { createJob } from '../../sdk-core/src/runtime/jobs/jobs.ts'
+export type { JobProgress, JobSnapshot, JobStatus } from '../../sdk-core/src/runtime/jobs/jobs.ts'
+export { detectCapabilities, type GpuCapabilities } from './api/capability/capabilities.ts'
+export type { PathRun } from './camera/path.ts'
+// The camera controllers `explorer.controls()` and its four siblings return (`docs/SDK.md`).
+export type { ChangeListener, PivotCameraControls } from './camera/controls/types.ts'
+export type { GestureChord, PivotGestures } from './camera/controls/gestures.ts'
+export type { OrbitCameraControls } from './camera/controls/orbitControls.ts'
+export type { FlyCameraControls } from './camera/controls/flyControls.ts'
+export type { FirstPersonCameraControls } from './camera/controls/firstPersonControls.ts'
+export type { HeadSettings, PersonHead } from './camera/controls/look.ts'
+export type { CharacterArmSettings } from './camera/controls/characterArm.ts'
+export type { ArmCameraSettings } from '../../sdk-core/src/collision/armCameraSettings.ts'
+export type { CharacterControlInput } from './camera/controls/characterGiven.ts'
+export type * from './modules/avatar/index.ts'
+export type { TrackballCameraControls } from './camera/controls/trackballControls.ts'
+export type { PanZoomCameraControls } from './camera/controls/panZoomControls.ts'
+/** Named by signatures of the public API: exported so a caller can name what it is handed. */
+export type { AudioLife, ModuleInfo, ModuleName } from './session/world/worldModules.ts'
+export type { ImageSequences } from './frame/render/imageSequences.ts'
+export type { WorldImageSettings } from './session/world/worldImageTypes.ts'
+export type { WorldSceneSettings } from './session/world/worldSceneTypes.ts'
+export type { ViewSet } from '../../sdk-core/src/world/camera/viewSet.ts'
+/** The graph a material is wired from: its nodes, pins and options. */
 export type {
-  ChangeListener,
-  ControlVector,
-  PivotCameraControls,
-} from './camera/controls/types.ts';
-export type { OrbitCameraControls } from './camera/controls/orbitControls.ts';
-export type { FlyCameraControls } from './camera/controls/flyControls.ts';
-export type { FirstPersonCameraControls } from './camera/controls/firstPersonControls.ts';
-export type { HeadSettings, PersonHead } from './camera/controls/look.ts';
-export type { CharacterCameraControls } from './camera/controls/characterControls.ts';
+  GraphData,
+  GraphNode,
+  ParameterValue,
+  Pin,
+} from '../../sdk-core/src/world/material/graph/graph.ts'
 export type {
-  CharacterCollision,
-  TriangleCollision,
-} from '../../sdk-core/src/collision/characterCollision.ts';
-export type { Capsule, CapsuleContact, CapsulePush } from '../../sdk-core/src/collision/capsule.ts';
-export type { TriangleTree } from '../../sdk-core/src/collision/triangleTree.ts';
-export type { VehicleDriver, VehicleInput } from '../../sdk-core/src/physics/vehicle.ts';
-export type { TrackballCameraControls } from './camera/controls/trackballControls.ts';
-export type { PanZoomCameraControls } from './camera/controls/panZoomControls.ts';
+  NodeKind,
+  NodeProp,
+  NoiseFunction,
+  VectorNoiseFunction,
+} from '../../sdk-core/src/world/material/graph/nodeSpecs.ts'
+export type {
+  MipMode,
+  NoiseOptions,
+  PannerOptions,
+  RotatorOptions,
+  TextureSampleOptions,
+  VectorNoiseOptions,
+} from '../../sdk-core/src/world/material/graph/inputs.ts'
+export type { Wire } from '../../sdk-core/src/world/material/graph/wired.ts'
+export type { CollectionValue } from '../../sdk-core/src/world/material/graph/collections.ts'
+export type {
+  FunctionData,
+  FunctionInputOptions,
+  FunctionInputType,
+  FunctionOutput,
+} from '../../sdk-core/src/world/material/graph/functions.ts'
+export type {
+  GraphNodePreview,
+  GraphNodePreviewOptions,
+} from './materials/graph/preview/previewRun.ts'
+export type * from './api/namedTypes.ts'
+/** The model compiler in the page: the native compiler in WebAssembly, `prepare`'s options, events
+ *  and result with every type they name, and the node list of a source
+ *  (`docs/compiler/in-a-browser.md`). */
+export { BROWSER_RAM_BUDGET_MB, listNodesInBrowser, prepareInBrowser } from './compiler/index.ts'
+export type {
+  BrowserCompilation,
+  BrowserListOptions,
+  BrowserPrepareOptions,
+  BrowserSource,
+} from './compiler/index.ts'
+export type {
+  CompiledNode,
+  CompiledNodeList,
+  CompiledNodeSettings,
+} from '../../sdk-core/src/contracts/compilerJob.ts'
+export type * from '../../sdk-core/src/contracts/prepareTypes.ts'

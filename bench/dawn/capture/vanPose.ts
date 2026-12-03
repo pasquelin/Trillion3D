@@ -1,0 +1,217 @@
+// The van's pose through the stages that draw and light it (#1598, `--instrument van-pose`): at
+// each image of the segments `--instrument-at` names, for the placements of one moving root — the
+// one whose box the ray of a pixel of the captured image enters first (`van-pose:<x>,<y>`), held
+// from the read that found it on —, beside the image's number:
+//   (e) the world the CPU composed it at, `state.worlds · local`, and its readers' world;
+//   (a) the world the raster drew it at: the roots' double worlds and the cut's worlds table;
+//   (b) the global field's records of it: the tracker's world and box as the records took them,
+//       the bounds and data records read back (`objectRecords.ts`);
+//   (d) its placement in the surface atlas: the CPU's matrix, the mesh imprints the GPU reads for
+//       the field's instance of it (`hitInstances.ts`, `scMeshImprints`);
+//   (c) along the normal of the face the pixel's ray entered, from inside the root to past an
+//       image of its motion: the field's distance, the object grid's cell, a march toward the
+//       face and the imprints' weight at its hit, a march away from it (`vanPoseProbe.ts`);
+//   (s) the view probes about the face's pixel: their records, rays, gather and marches, the
+//       face pixel's integration and history (`vanProbes.ts`).
+// Each position is said as its offset from (e), and in images of the root's own motion: a stage
+// one image behind reads −1.00 (`vanPoseReport.ts`). The engine's frame is left as it is: a held
+// image is sent as every reader of the device sends it (`releaseHeld`), the reads are encoded
+// after it, in a scope of their own and uncounted (`vanPoseGpu.ts`).
+import { NO_INDEX } from '../../../packages/math/src/constants.ts'
+import { multiplyMatrix4 } from '../../../packages/math/src/matrix/matrix4.ts'
+import type * as CaptureState from '../../../packages/sdk-browser/src/frame/render/cubeCaptureState.ts'
+import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
+import type { TrackedObject } from '../../../packages/sdk-browser/src/lighting/distanceField/objectTable.ts'
+import { hookAfter, type Proto } from '../page/hook.ts'
+import { imageNumber } from './imageNumbers.ts'
+import { segmentsOf } from './instrumentSegments.ts'
+import { readPoseGpu } from './vanPoseGpu.ts'
+import { engineModule, loadEngine, openProbe } from './vanPoseProbe.ts'
+import { faceProbes, openScreenKernel } from './vanFace.ts'
+import { CM, reportLines } from './vanPoseReport.ts'
+import { centreOf, findVan, type InstrumentRig, type Lock } from './vanLock.ts'
+import type { CpuPose, InstrumentAsk } from './vanPoseReport.ts'
+
+/** The label of the cut's worlds table (`WORLD_TABLE`), before its session's mark. */
+const WORLDS = 'Trillion3D DAG worlds'
+
+/** What `armInstrument` watches from before the page opens: the runtime its engine made, the
+ *  cut's worlds tables made and each one's views. */
+export const watched = {
+  armed: false,
+  runtime: null as WebgpuPagesRuntime | null,
+  tables: [] as GPUTexture[],
+  views: new WeakMap<object, GPUTexture>(),
+}
+
+/** Watches what the instrument reads, before the page of the engine's tree `root` opens: the
+ *  runtime its engine registers for its captures (`cubeCaptureHosts`), and the cut's worlds
+ *  tables, which no handle of the runtime names but by a view. Once a process. */
+export async function armInstrument(root: string) {
+  if (watched.armed) return
+  watched.armed = true
+  const path = 'packages/sdk-browser/src/frame/render/cubeCaptureState.ts'
+  const hosts = (await engineModule<typeof CaptureState>(root, path)).cubeCaptureHosts
+  const set = hosts.set.bind(hosts)
+  hosts.set = (rt, host) => ((watched.runtime = rt), set(rt, host))
+  const g = globalThis as unknown as Record<string, { prototype: Proto } | undefined>
+  const label = (of: unknown) => (of as { label?: string } | undefined)?.label ?? ''
+  hookAfter(g.GPUDevice?.prototype, 'createTexture', (_self, [given], texture) => {
+    if (!label(given).startsWith(WORLDS)) return
+    watched.tables.push(texture as GPUTexture)
+    if (watched.tables.length > 8) watched.tables.shift()
+  })
+  hookAfter(g.GPUTexture?.prototype, 'createView', (self, _args, view) => {
+    if (label(self).startsWith(WORLDS)) watched.views.set(view as object, self as GPUTexture)
+  })
+}
+
+/** The root's placement in the surface atlas and its mesh imprints' matrix, none where it has none. */
+function cacheOf(rt: WebgpuPagesRuntime, lock: Lock) {
+  const atlas = rt.surfaceAtlas
+  if (!atlas) return null
+  const holds = (id: number) => atlas.placements.rootsOf(id).includes(lock.root)
+  if (lock.cache === null || !holds(lock.cache))
+    lock.cache = [...atlas.cache.placements.keys()].find(holds) ?? null
+  const placement = lock.cache === null ? undefined : atlas.cache.placements.get(lock.cache)
+  if (!placement) return null
+  const { meshImprints } = atlas.cache
+  const imprints = placement.meshImprints >= 0 && meshImprints.has(placement.meshImprints)
+  return {
+    id: placement.id,
+    world: [12, 13, 14].map((k) => placement.world[k]),
+    meshImprints: placement.meshImprints,
+    localToWorld: imprints
+      ? Array.from(meshImprints.at(placement.meshImprints).localToWorld)
+      : null,
+  }
+}
+
+/** An image a read is of: its segment, its place in the segment from 1, the engine's number of it. */
+type Image = { label: string; index: number; frame: number | null }
+
+/** The CPU's side of a read of `lock`'s root, its motion from `before`. */
+function cpuPose(
+  rt: WebgpuPagesRuntime,
+  lock: Lock,
+  records: { p: TrackedObject; record: number }[],
+  image: Image,
+  before: { at: number[]; frame: number | null } | null,
+): CpuPose {
+  const rank = records[0].p.rank
+  // Read first: a root a parent composes composes its readers' world on read (`composeOnRead`).
+  const reader = Array.from(lock.root.world.elements).slice(0, 16)
+  const state = rt.compose
+  const slot = state && rank < state.roots ? state.parentOf[rank] : NO_INDEX
+  const composed =
+    slot === NO_INDEX
+      ? null
+      : Array.from(
+          multiplyMatrix4(
+            new Float64Array(16),
+            state!.worlds.subarray(slot * 16, slot * 16 + 16),
+            state!.localMats.subarray(rank * 16, rank * 16 + 16),
+          ),
+        )
+  const world = composed ?? reader
+  const at = [world[12], world[13], world[14]]
+  // A read's motion is an image's, the images between two reads counted where both are numbered.
+  const numbered = before && before.frame !== null && image.frame !== null
+  const apart = numbered ? image.frame! - before!.frame! : 1
+  const step = before && apart > 0 ? at.map((v, k) => (v - before.at[k]) / apart) : null
+  // Where the world puts the centre of a placement's field now: its records' box centre.
+  const now = ({ field }: TrackedObject) => {
+    const c = [0, 1, 2].map((a) => (field.min[a] + field.max[a]) / 2)
+    return [0, 1, 2].map(
+      (k) => (world[k] * c[0] + world[4 + k] * c[1] + world[8 + k] * c[2] + world[12 + k]) * CM,
+    )
+  }
+  const centre = now(records[0].p)
+  return {
+    ...image,
+    rank,
+    name: lock.name,
+    composed,
+    slot: slot === NO_INDEX ? null : slot,
+    reader,
+    worldAt: lock.root.worldAt,
+    step,
+    records: records.map(({ p, record }) => ({
+      record,
+      instance: p.instance,
+      version: p.version,
+      moving: p.moving,
+      taken: [p.world[12], p.world[13], p.world[14]],
+      box: centreOf(p.box),
+      now: now(p),
+    })),
+    cache: cacheOf(rt, lock),
+    line: { origin: centre.map((v, k) => v + lock.rel[k]), normal: lock.normal },
+  }
+}
+
+/** The van's pose read at each image of the segments `ask` names, once the page has opened on
+ *  the engine's tree `root` (`armInstrument` before it): `segment` says the segment that plays,
+ *  `null` between two; `done` waits for the reads still landing and stops. */
+export async function openInstrument(ask: InstrumentAsk, root: string, rig: InstrumentRig) {
+  const rt = watched.runtime
+  if (!rt) throw new Error('BENCH_INSTRUMENT: no runtime of the engine was seen; armed too late?')
+  const engine = await loadEngine(root)
+  const probe = await openProbe(engine, rig.device, rt)
+  const screen = await openScreenKernel(engine, rig.device, rt)
+  for (const [name, kernel] of [
+    ['probe', probe],
+    ['screen kernel', screen],
+  ] as const)
+    if ('refused' in kernel)
+      console.error(`[bench] van-pose: the ${name} refused: ${kernel.refused}`)
+  const io = { gpu: rig.gpu, device: rig.device }
+  const segments = segmentsOf(ask.at)
+  const { playing } = segments
+  let lock: Lock | null = null,
+    before: { at: number[]; frame: number | null } | null = null
+  const pending: Promise<void>[] = []
+  /** The reads of image `image`, encoded before the next frame; what they found said once they land. */
+  const readImage = (image: Image, head: string) => {
+    engine.slot.releaseHeld(rt)
+    const placements = rt.distanceFields?.scene.meshes.placements ?? []
+    const found = lock ?? findVan(rig, placements, ask.pixel)
+    if (typeof found === 'string') return void console.error(`${head}: ${found}`)
+    lock = found
+    const records = placements.flatMap((p, record) =>
+      p.root === found.root ? [{ p, record }] : [],
+    )
+    if (!records.length) return void console.error(`${head}: the root has no field record`)
+    const cpu = cpuPose(rt, found, records, image, before)
+    before = { at: (cpu.composed ?? cpu.reader).slice(12, 15), frame: image.frame }
+    const view = rt.compose?.gpu?.frame.worlds
+    const worlds = (view && watched.views.get(view)) ?? watched.tables.at(-1)
+    const gpuAsk = { rank: cpu.rank, records: records.map((r) => r.record), worlds }
+    const read = readPoseGpu(io, engine, rt, probe, {
+      ...gpuAsk,
+      ...cpu.line,
+      instance: records[0].p.instance,
+    })
+    // The view probes about the face, read after the stages, said after them (`vanProbes.ts`).
+    const seen = { camera: rig.world.camera, canvas: rig.canvas() }
+    const probes = faceProbes(io, engine, rt, screen, seen, cpu.line)
+    pending.push(
+      Promise.all([read, probes]).then(
+        ([gpu, lines]) => console.error([...reportLines(cpu, gpu), ...lines].join('\n')),
+        (error) => console.error(`${head}: the read failed: ${error}`),
+      ),
+    )
+  }
+  const stop = rig.world.onFrame(({ metrics }) => {
+    if (playing.label === null) return
+    const image = { label: playing.label, index: ++playing.index, frame: imageNumber(metrics) }
+    const head = `[bench] van-pose ${playing.label} image ${playing.index} (frame ${image.frame ?? 'held'})`
+    // An error of the instrument is said, never thrown into the engine's frame.
+    try {
+      readImage(image, head)
+    } catch (error) {
+      console.error(`${head}: the instrument failed: ${(error as Error).stack ?? error}`)
+    }
+  })
+  return segments.handle(stop, pending)
+}

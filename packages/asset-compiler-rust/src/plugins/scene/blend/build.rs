@@ -10,22 +10,13 @@
 //! left, glTF at the top left, so `v` becomes `1 - v`. That is the convention of the ma, alembic
 //! and usd drivers, and it leaves the image bytes intact.
 use super::*;
-use crate::plugins::scene::{cancel, ngon::Ngon};
+use crate::plugins::scene::convert::{primitive, Corner, Vertices};
+use crate::plugins::scene::corners::{gltf_uv, Corners};
+use trillion3d_math::vector::vec3::point_checked;
 
-/// A face that ear-clipping could not fully cut: a self-intersecting polygon, or one with no
-/// plane — all corners aligned, zero area. It comes out fanned from its first corner, which can
-/// fill it beyond its silhouette, and that is what this count says.
-const NGON_UNCUT: &str = "blend-ngon-untriangulable";
-
-/// The arrays of a primitive under construction.
-#[derive(Default)]
-struct Primitive {
-    positions: Vec<f32>,
-    normals: Vec<f32>,
-    uv: Vec<f32>,
-    indices: Vec<u32>,
-    seen: HashMap<[u32; 6], u32>,
-}
+/// A primitive under construction: the one corner builder, keyed by the vertex and the bits of
+/// the corner's normal and texture coordinate.
+type Primitive = Corners<[u32; 6]>;
 
 /// Builds the glTF mesh of a geometry and yields its JSON and its triangle count. `slots` gives
 /// the material of each mesh slot, when it has one. The cancellation token is reread by face
@@ -39,85 +30,70 @@ pub(super) fn mesh_json(
     cancelled: &AtomicBool,
 ) -> Result<(Value, usize)> {
     let mut groups: BTreeMap<u32, Primitive> = BTreeMap::new();
-    let mut cutter = Ngon::default();
     for face in 0..geometry.faces() {
         let first = geometry.offsets[face] as usize;
-        cutter.begin();
-        for vertex in geometry.face(face) {
-            cutter.corner(slice3(&geometry.positions, *vertex as usize).map(f64::from));
+        let group = groups
+            .entry(geometry.material[face])
+            .or_insert_with(|| Corners::new(Vertices::default()));
+        group.begin();
+        for (rank, vertex) in geometry.face(face).iter().enumerate() {
+            let (key, corner) = corner(geometry, normals, first + rank);
+            let point = point_checked(&geometry.positions, *vertex).unwrap_or([0.0; 3]);
+            group.corner(key, point, |out| corner.write(out));
         }
-        let Some(exact) = cutter.cut(cancelled) else {
-            return Err(cancel::refusal());
-        };
-        if !exact {
-            out.count(NGON_UNCUT, 1);
-        }
-        let group = groups.entry(geometry.material[face]).or_default();
-        for triangle in cutter.triangles() {
-            for rank in triangle {
-                let vertex = group.vertex(geometry, normals, first + rank);
-                group.indices.push(vertex);
-            }
+        let uncut = group.uncut;
+        group
+            .cut(cancelled, false)
+            .ok_or_else(crate::CompilerError::cancelled)?;
+        if group.uncut != uncut {
+            out.scene.count(crate::plugins::scene::codes::NGON_UNCUT, 1);
         }
     }
     let mut primitives = Vec::new();
     let mut triangles = 0;
     for (slot, group) in groups {
+        let group = group.vertices;
         if group.indices.is_empty() {
             continue;
         }
         triangles += group.indices.len() / 3;
-        let mut attributes = json!({
-            "POSITION": out.floats(&group.positions, 3, true),
-            "NORMAL": out.floats(&group.normals, 3, false),
-        });
-        if !group.uv.is_empty() {
-            attributes["TEXCOORD_0"] = json!(out.floats(&group.uv, 2, false));
-        }
-        let mut primitive = json!({
-            "attributes": attributes, "indices": out.indices(&group.indices), "mode": 4,
-        });
-        if let Some(Some(material)) = slots.get(slot as usize) {
-            primitive["material"] = json!(material);
-        }
-        primitives.push(primitive);
+        let material = slots.get(slot as usize).copied().flatten();
+        primitives.push(primitive(
+            &group,
+            &mut out.scene.bin,
+            &mut out.scene.accessors,
+            material,
+        ));
     }
     Ok((json!({"name": name, "primitives": primitives}), triangles))
 }
 
-impl Primitive {
-    /// The rank of this corner's vertex in this primitive, poured on first encounter.
-    fn vertex(&mut self, geometry: &Geometry, normals: &[f32], corner: usize) -> u32 {
-        let vertex = geometry.corners[corner];
-        let normal = slice3(normals, corner);
-        let uv = if geometry.uv.is_empty() {
-            [0.0, 0.0]
-        } else {
-            // Blender places the UV origin at the bottom left, glTF at the top left: only the V
-            // coordinate changes direction, and the image bytes are never retouched.
-            [geometry.uv[corner * 2], 1.0 - geometry.uv[corner * 2 + 1]]
-        };
-        let key = [
-            vertex,
-            normal[0].to_bits(),
-            normal[1].to_bits(),
-            normal[2].to_bits(),
-            uv[0].to_bits(),
-            uv[1].to_bits(),
-        ];
-        if let Some(known) = self.seen.get(&key) {
-            return *known;
-        }
-        let rank = (self.positions.len() / 3) as u32;
-        self.positions
-            .extend_from_slice(&slice3(&geometry.positions, vertex as usize));
-        self.normals.extend_from_slice(&normal);
-        if !geometry.uv.is_empty() {
-            self.uv.extend_from_slice(&uv);
-        }
-        self.seen.insert(key, rank);
-        rank
-    }
+/// What identifies a corner — its vertex and the bits of its normal and texture coordinate —
+/// and the vertex it carries.
+fn corner(geometry: &Geometry, normals: &[f32], corner: usize) -> ([u32; 6], Corner) {
+    let vertex = geometry.corners[corner];
+    let normal = slice3(normals, corner);
+    let uv = (!geometry.uv.is_empty())
+        .then(|| gltf_uv([geometry.uv[corner * 2], geometry.uv[corner * 2 + 1]]));
+    let [u, v] = uv.unwrap_or([0.0, 0.0]);
+    let [x, y, z] = normal;
+    let key = [
+        vertex,
+        x.to_bits(),
+        y.to_bits(),
+        z.to_bits(),
+        u.to_bits(),
+        v.to_bits(),
+    ];
+    let position = slice3(&geometry.positions, vertex as usize);
+    (
+        key,
+        Corner {
+            position,
+            normal,
+            uv,
+        },
+    )
 }
 
 /// The three floats of a rank, or three zeros when the array does not carry them.

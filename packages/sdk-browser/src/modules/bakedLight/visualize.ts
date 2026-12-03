@@ -1,0 +1,141 @@
+import { writeDividedVector3 } from '../../../../math/src/vector/vector.ts'
+import { matrixAtRenderOrigin } from '../../../../math/src/projection/renderOrigin.ts'
+import { contextReader } from '../../../../sdk-core/src/contracts/settingRules.ts'
+import { BAKED_LIGHT_VOLUME_RULES } from '../../../../sdk-core/src/contracts/bakedLightVolumeOptions.ts'
+import type { EngineCamera } from '../../camera/engineCamera.ts'
+import { BAKED_LIGHT_VOLUME_VISUALIZE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
+import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
+import { taaRenderMatrix } from '../../post/taa/frame.ts'
+import {
+  FLAGS_VIEW,
+  SURFACE_COLOURS_FORMAT,
+  SURFACE_WORDS_FORMAT,
+  viewOf,
+} from '../../materials/surface/surfaceOutputs.ts'
+import { stageSwapped } from '../../lighting/deferred/fullscreen.ts'
+import {
+  askSpheresPipeline,
+  beginSpheresPass,
+  createSpheresPass,
+} from '../../lighting/debugSpheres.ts'
+import { LIGHTING_ONLY_BRIGHTNESS } from '../../lighting/direct/litViewWgsl.ts'
+import { lightViewCode } from '../../visibility/shader/shadeMode.ts'
+import { bakedLightVolumeLayoutEntries } from '../../lighting/bakedLightVolume/textures.ts'
+import { VLM_VISUALIZE_WGSL, visualizeInstances, visualizeQuadIndices } from './visualizeWgsl.ts'
+import { disposeBakedLightVolumeVisualize, visualizeStateOf } from './visualizeState.ts'
+
+const read = contextReader(BAKED_LIGHT_VOLUME_RULES)
+/** The grey of the spheres: a surface of the scene's average reflectance, or the brightness the lighting view gives every surface. */
+const SPHERE_ALBEDO = 0.18
+const LIGHTING_ONLY_ALBEDO = Number(LIGHTING_ONLY_BRIGHTNESS)
+/** The `lightViewCode` of the view of the lighting alone. */
+const LIGHTING_VIEW = lightViewCode('lighting')
+/** The place of the base colour in the surfaces' views. */
+const BASE_VIEW = viewOf('baseMetal')
+
+/** The layouts, the pipeline and the indices of one instance's quads, once a device and compiled off the frame: drawn into the surfaces before the lighting. */
+const spheres = oncePerDevice((device: GPUDevice) => {
+  const stages = GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT
+  const viewer = device.createBindGroupLayout({
+    entries: [{ binding: 0, visibility: stages, buffer: { type: 'uniform' } }],
+  })
+  const lightmap = device.createBindGroupLayout({
+    entries: bakedLightVolumeLayoutEntries(0, stages),
+  })
+  const pipeline = askSpheresPipeline(device, {
+    label: BAKED_LIGHT_VOLUME_VISUALIZE_PASS,
+    module: device.createShaderModule({
+      label: BAKED_LIGHT_VOLUME_VISUALIZE_PASS,
+      code: VLM_VISUALIZE_WGSL,
+    }),
+    vertex: 'vlmVisualizeVs',
+    fragment: 'vlmVisualizeFs',
+    layout: device.createPipelineLayout({ bindGroupLayouts: [viewer, lightmap] }),
+    targets: [{ format: SURFACE_COLOURS_FORMAT }, { format: SURFACE_WORDS_FORMAT }],
+  })
+  const indices = visualizeQuadIndices()
+  const indexBuffer = device.createBuffer({
+    label: `${BAKED_LIGHT_VOLUME_VISUALIZE_PASS} quads`,
+    size: indices.byteLength,
+    usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST,
+  })
+  device.queue.writeBuffer(indexBuffer, 0, indices)
+  return { viewer, lightmap, pipeline, indexBuffer, indexCount: indices.length }
+})
+
+const RENDER_MATRIX = new Float64Array(16)
+/** The spheres' pass, its base colour and words written over at each image. */
+const PASS = createSpheresPass(BAKED_LIGHT_VOLUME_VISUALIZE_PASS, 2)
+
+/** The samples a side of `brickSize` cells on each of the indirection's sides holds. */
+function cellsOf(indirectionSize: ArrayLike<number>, brickSize: number) {
+  let cells = 1
+  for (let axis = 0; axis < indirectionSize.length; axis++)
+    cells *= indirectionSize[axis]! * brickSize
+  return cells
+}
+
+/**
+ * THE SAMPLES OF THE BAKED LIGHT VOLUME (`bakedLightVolumeVisualize`, `bakedLightVolumeVisualizeRadiusScale`,
+ * `bakedLightVolumeVisualizeMinScreenFraction`): the sphere of every sample of the finest density (eight quads an instance, drawn indexed), lit by the harmonics the lightmap
+ * stores there, drawn as unlit surfaces right after the opaque resolve — before the velocity, the tile classification and the lighting —: the fragment writes its colour in the
+ * base layer and the unlit flag in the words of the surfaces, with the scene's depth tested and written, so the lighting, the subsurface scattering, the velocity and the fog treat the
+ * spheres as any unlit surface. Nothing is drawn, and nothing is held, while it is not asked, the scene has no
+ * lightmap or the `bakedLightVolume` setting is off.
+ */
+export function encodeBakedLightVolumeVisualize(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  encoder: GPUCommandEncoder,
+  cam: EngineCamera,
+) {
+  const { gpu } = rt
+  const lightmap = rt.bakedLightVolume?.gpu
+  if (
+    !read(rt, 'bakedLightVolumeVisualize') ||
+    !read(rt, 'bakedLightVolume') ||
+    !lightmap ||
+    !gpu.surfaces ||
+    !gpu.depthView
+  )
+    // Mid-encode: an image still open may name the viewer's block, retired with it.
+    return disposeBakedLightVolumeVisualize(rt, device)
+  const { viewer, lightmap: lightmapLayout, pipeline, indexBuffer, indexCount } = spheres(device)
+  if (!stageSwapped(device, pipeline, rt.run.gate)) return
+  const { data } = lightmap
+  const cells = cellsOf(data.indirectionSize, data.brickSize)
+  if (cells <= 0) return
+  const state = visualizeStateOf(rt, device)
+  const staged = state.block.words.f
+  // The matrix the opaque surfaces were drawn with (jittered while the image accumulates), at the eye: the depth written here lands on theirs.
+  matrixAtRenderOrigin(RENDER_MATRIX, taaRenderMatrix(rt, cam), cam.eye)
+  staged.set(RENDER_MATRIX)
+  staged.set(cam.eye, 16)
+  writeDividedVector3(staged, 20, cam.world[0]!, cam.world[1]!, cam.world[2]!)
+  staged[23] = cam.projection[0]!
+  writeDividedVector3(staged, 24, cam.world[4]!, cam.world[5]!, cam.world[6]!)
+  staged[27] = read(rt, 'bakedLightVolumeVisualizeRadiusScale')
+  staged[28] = read(rt, 'bakedLightVolumeVisualizeMinScreenFraction')
+  staged[29] =
+    lightViewCode(rt.run.diagnostic) === LIGHTING_VIEW ? LIGHTING_ONLY_ALBEDO : SPHERE_ALBEDO
+  state.block.send()
+  const surfaces = gpu.surfaces.views()
+  const { targets } = state
+  targets[0] = surfaces[BASE_VIEW]!
+  targets[1] = surfaces[FLAGS_VIEW]!
+  const pass = beginSpheresPass(encoder, PASS, targets, gpu.depthView)
+  pass.setPipeline(pipeline.get()!)
+  pass.setBindGroup(
+    0,
+    state.viewerGroup(device, viewer, state.viewerResources, state.viewerEntries),
+  )
+  state.lightmapResources[0] = lightmap
+  pass.setBindGroup(
+    1,
+    state.lightmapGroup(device, lightmapLayout, state.lightmapResources, state.lightmapEntries),
+  )
+  pass.setIndexBuffer(indexBuffer, 'uint16')
+  pass.drawIndexed(indexCount, visualizeInstances(cells))
+  pass.end()
+}

@@ -1,0 +1,139 @@
+//! ufbx conversion, shared by the scene drivers served by ufbx (FBX, OBJ). A ufbx
+//! scene becomes a glTF 2.0 pair (`model.gltf` + `model.bin`) and its manifest in
+//! the cache, which `compile` consumes exactly like a hand-written glTF. Textures
+//! are referenced relative to the source folder (served under `resourceBaseUrl`)
+//! or embedded as binary views when the file carries their bytes. Nothing is ever
+//! written next to the source.
+//!
+//! This module is not a driver: it has neither a format name nor a version. The
+//! driver that calls it gives its own, and those enter the cache key and the
+//! manifest.
+use crate::plugins::scene::{ScenePlugin, SceneRequest};
+use crate::{atomic, hash, runtime_manifest, CompilerError, Result};
+use serde_json::{json, Value};
+use std::{
+    collections::{BTreeMap, HashMap},
+    fs,
+    path::{Path, PathBuf},
+    sync::atomic::{AtomicBool, Ordering},
+};
+use trillion3d_page_codec::MAX_UV_SETS;
+
+const PROGRESS_INTERVAL_BYTES: u64 = 8 * 1024 * 1024;
+fn import_error(error: &ufbx::Error) -> CompilerError {
+    if error.type_ == ufbx::ErrorType::Cancelled {
+        return CompilerError::cancelled();
+    }
+    let code = match error.type_ {
+        ufbx::ErrorType::UnsupportedVersion => "IMPORT_UNSUPPORTED_VERSION",
+        ufbx::ErrorType::OutOfMemory | ufbx::ErrorType::MemoryLimit => "IMPORT_OUT_OF_MEMORY",
+        ufbx::ErrorType::Io | ufbx::ErrorType::FileNotFound => "IMPORT_IO_ERROR",
+        _ => "IMPORT_ERROR",
+    };
+    CompilerError::new(
+        code,
+        format!("{} {}", &*error.description, error.info())
+            .trim()
+            .to_string(),
+    )
+}
+
+/// Values of a corner — position, normal, uv, colour, on a deformed mesh the file's vertex, then the
+/// texture sets past the first: twenty-seven words, zero when the attribute is missing. Two corners
+/// with the same bits are one vertex, whatever index the file gives them (`plugins::scene::corners`).
+const CORNER_VALUES: usize = 13 + 2 * (MAX_UV_SETS - 1);
+const CORNER_POSITION: std::ops::Range<usize> = 0..3;
+const CORNER_NORMAL: std::ops::Range<usize> = 3..6;
+const CORNER_UV: std::ops::Range<usize> = 6..8;
+const CORNER_COLOR: std::ops::Range<usize> = 8..12;
+/// The file's own vertex, on a deformed mesh: its bones and shape offsets are the vertex's.
+const CORNER_VERTEX: usize = 12;
+/// Where texture set `set`, from 1, lies among a corner's values.
+const fn corner_extra_uv(set: usize) -> std::ops::Range<usize> {
+    13 + 2 * (set - 1)..15 + 2 * (set - 1)
+}
+/// Binary of an intermediate scene under construction, shared with scene drivers
+/// that write their own glTF: one view per byte block, aligned to four.
+#[derive(Default)]
+pub(crate) struct Bin {
+    pub(crate) bytes: Vec<u8>,
+    pub(crate) views: Vec<Value>,
+}
+impl Bin {
+    pub(crate) fn view(&mut self, data: &[u8], target: Option<u32>) -> usize {
+        crate::compiler::source::buffers::append_view(
+            &mut self.bytes,
+            &mut self.views,
+            data,
+            target,
+        )
+    }
+}
+pub(crate) use crate::support::le::f32_bytes;
+
+/// What a conversion could not deliver: named and counted reasons, never a silent
+/// failure. Shared with scene drivers, whose manifests publish the same fields.
+#[derive(Default)]
+pub(crate) struct Report {
+    pub(crate) unsupported: BTreeMap<String, usize>,
+    pub(crate) notes: Vec<String>,
+}
+impl Report {
+    pub(crate) fn add(&mut self, kind: &str) {
+        self.add_count(kind, 1);
+    }
+    pub(crate) fn add_count(&mut self, kind: &str, count: usize) {
+        if count > 0 {
+            *self.unsupported.entry(kind.to_string()).or_insert(0) += count;
+        }
+    }
+    /// Pours another stage's report into this one: its counts add up under their own codes, its
+    /// notes follow these. The one merge of a document read's report, or of a model's manifest.
+    pub(crate) fn merge<'a>(
+        &mut self,
+        counts: impl IntoIterator<Item = (&'a str, usize)>,
+        notes: impl IntoIterator<Item = String>,
+    ) {
+        for (kind, count) in counts {
+            self.add_count(kind, count);
+        }
+        self.notes.extend(notes);
+    }
+}
+
+struct Importer<'a> {
+    /// The glTF tables every driver fills, its skins and clips (`motion.rs`) among them, its cache
+    /// key and the files it read.
+    scene: SceneTables,
+    /// Files opened besides the claimed inputs: they enter the cache key.
+    externals: external::Externals,
+    cancelled: &'a AtomicBool,
+    progress: &'a (dyn Fn(Value) + Sync),
+}
+
+mod external;
+pub(crate) mod light;
+mod lighting;
+pub(crate) mod materials;
+pub(crate) mod mesh;
+mod motion;
+pub(crate) mod opacity;
+mod primitive;
+mod runner;
+mod scene;
+pub(crate) mod tables;
+mod textures;
+mod write;
+
+use light::attach_lights;
+pub(crate) use light::{cone_angles, light_extension, light_node, LightSource};
+use lighting::*;
+use materials::*;
+use mesh::*;
+use motion::*;
+use opacity::*;
+pub(crate) use primitive::{primitive, Corner, Vertices};
+pub use runner::import_source;
+pub(crate) use tables::SceneTables;
+use textures::*;
+use write::write_scene;

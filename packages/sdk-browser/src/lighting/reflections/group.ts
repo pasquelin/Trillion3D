@@ -1,0 +1,150 @@
+import type { HizDepth } from '../../visibility/hiz/gpu/types.ts'
+import {
+  hizDepthBindEntries,
+  hizLevelZeroBindEntries,
+} from '../../visibility/hiz/gpu/pyramidTexture.ts'
+import type { ScreenReflection } from './gpu.ts'
+import { skyLightReadBindEntries, type SkyLightReadSet } from '../../modules/sky/read/engine.ts'
+import { heldProgramGroup, keptProgramGroup } from '../../gpu/bind/programGroups.ts'
+import { namedEntries } from '../../gpu/core/computeBindings.ts'
+import {
+  grantsTranslucentReflection,
+  translucentReflectionLight,
+} from '../../gpu/core/translucentReflection.ts'
+import { noProbeCache } from '../bounce/screen/standIns.ts'
+import { PROBE_CACHE_BINDINGS, PROBE_CACHE_PROBES } from './probeCache/wgsl.ts'
+import { reflectionForwardLayout } from './forwardLayout.ts'
+import { reflectionLightView, type ReflectionHost } from '../rays/view/group.ts'
+import {
+  REFLECTION_DEPTH_BINDING,
+  REFLECTION_GROUP,
+  REFLECTION_IMAGE_BINDING,
+  REFLECTION_LIGHT_VIEW_BINDING,
+  REFLECTION_SKY_LIGHT,
+  REFLECTION_VIEW_BINDING,
+} from '../rays/view/viewLayout.ts'
+
+/** What the forward programs read of the scene beside the reflection's own (`translucentReflectionWgsl`): the last lit image, the probe cache's resources. */
+interface ForwardScene {
+  image: GPUTextureView
+  params: GPUBuffer
+  grid: GPUBuffer
+  table: GPUTextureView
+  final: GPUTextureView
+  raw: GPUTextureView
+  sky: GPUTextureView
+}
+
+/** The scene each reflection's forward programs read, one object a reflection made once and set again at each bind (nothing is allocated by a bind). */
+const sceneOf = new WeakMap<ScreenReflection, ForwardScene>()
+
+/** The scene a forward program of `reflection` reflects, none on a device that does not grant the sampled textures for it (`grantsTranslucentReflection`): the probe cache
+ *  of the world's probes with the view probes' parameters when both are made and the cache keeps its maps in the format the layout holds
+ *  (`translucentReflectionLight`), else the stand-ins of no cache. */
+function forwardSceneResources(
+  reflection: ScreenReflection,
+  rt: ReflectionHost,
+): ForwardScene | undefined {
+  const { device } = reflection
+  if (!grantsTranslucentReflection(device)) return undefined
+  const light = translucentReflectionLight(device)
+  const probes = rt.bounce?.probes
+  const cache = probes?.cache.views
+  const screen = rt.gpu.viewProbes
+  const params = screen?.indirect && screen.resources.params
+  const none = noProbeCache(device, light)
+  const real = !!probes && !!cache && !!params && cache.light === light
+  let scene = sceneOf.get(reflection)
+  if (!scene) sceneOf.set(reflection, (scene = { ...none, image: reflection.lit.image.view }))
+  scene.image = reflection.lit.image.view
+  scene.params = real ? params : none.params
+  scene.grid = real ? probes.uniform : none.grid
+  scene.table = real ? probes.table : none.table
+  scene.final = real ? cache.final : none.final
+  scene.raw = real ? cache.raw : none.raw
+  scene.sky = real ? cache.sky : none.sky
+  return scene
+}
+
+/** The forward programs' reflection group of `reflection` (`reflectionForwardLayout`): the view, the depth `depth` (`GpuHiz.depth`; level 0 and its levels, the whole
+ *  pyramid with `scene`), the lighting's view `lightView` and the sky light, with `scene` the last lit image and the probe cache; made again when one of them is not the one it was made over. */
+function forwardReflectionGroup(
+  reflection: ScreenReflection,
+  depth: HizDepth,
+  lightView: GPUBuffer,
+  sky: SkyLightReadSet,
+  scene: ForwardScene | undefined,
+) {
+  const { device, forward } = reflection
+  // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
+  // next write made one, at each image.
+  const { next } = forward.identity
+  let n = 0
+  next[n++] = depth
+  next[n++] = lightView
+  next[n++] = sky.cube
+  next[n++] = sky.harmonics
+  next[n++] = sky.params
+  if (scene) {
+    next[n++] = scene.image
+    next[n++] = scene.params
+    next[n++] = scene.grid
+    next[n++] = scene.table
+    next[n++] = scene.final
+    next[n++] = scene.raw
+    next[n++] = scene.sky
+  }
+  if (next.length !== n) next.length = n
+  return (
+    heldProgramGroup(forward) ??
+    keptProgramGroup(
+      device,
+      reflectionForwardLayout(device),
+      forward,
+      [
+        { binding: REFLECTION_VIEW_BINDING, resource: { buffer: reflection.uniform } },
+        ...(scene
+          ? hizDepthBindEntries(REFLECTION_DEPTH_BINDING, depth)
+          : hizLevelZeroBindEntries(REFLECTION_DEPTH_BINDING, depth)),
+        { binding: REFLECTION_LIGHT_VIEW_BINDING, resource: { buffer: lightView } },
+        ...skyLightReadBindEntries(REFLECTION_SKY_LIGHT, sky),
+        ...(scene
+          ? [
+              { binding: REFLECTION_IMAGE_BINDING, resource: scene.image },
+              ...namedEntries(PROBE_CACHE_BINDINGS.at, {
+                params: { buffer: scene.params },
+                bounceGrid: { buffer: scene.grid },
+                cacheFinal: scene.final,
+                cacheRaw: scene.raw,
+                cacheSky: scene.sky,
+              }),
+              { binding: PROBE_CACHE_PROBES, resource: scene.table },
+            ]
+          : []),
+      ],
+      'Trillion3D reflection forward',
+    )
+  )
+}
+
+/** Binds, in the forward `pass`, the reflection group (`REFLECTION_GROUP`): the view's reflection as the forward programs read it
+ *  (`forwardReflectionGroup`). */
+export function bindForwardReflection(
+  pass: GPURenderPassEncoder,
+  rt: ReflectionHost,
+  sky: SkyLightReadSet,
+) {
+  const lightView = reflectionLightView(rt),
+    depth = rt.vis.gpuHiz?.depth()
+  if (rt.gpu.reflection && lightView && depth)
+    pass.setBindGroup(
+      REFLECTION_GROUP,
+      forwardReflectionGroup(
+        rt.gpu.reflection,
+        depth,
+        lightView,
+        sky,
+        forwardSceneResources(rt.gpu.reflection, rt),
+      ),
+    )
+}

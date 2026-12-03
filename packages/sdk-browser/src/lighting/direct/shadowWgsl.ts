@@ -1,178 +1,355 @@
-import { LIGHT_SETTINGS, MAX_SHADOW_SLICES, POINT_FACES } from '../../../../sdk-core/src/index.ts';
+import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import {
-  LAMP_MIPS,
-  PAGE_INDEX_MASK,
-  PAGE_VALID,
-  SHADOW_PAGE,
-  SUN_LEVELS,
-  lampMipOffset,
-} from '../../../../sdk-core/src/scene/light-shadow/virtual.ts';
-import { SHADOW_FACTOR_WGSL } from './shadowFactorWgsl.ts';
-
-const POISSON_16 = [
-  [-0.94201624, -0.39906216],
-  [0.94558609, -0.76890725],
-  [-0.094184101, -0.9293887],
-  [0.34495938, 0.2938776],
-  [-0.91588581, 0.45771432],
-  [-0.81544232, -0.87912464],
-  [-0.38277543, 0.27676845],
-  [0.97484398, 0.75648379],
-  [0.44323325, -0.97511554],
-  [0.53742981, -0.4737342],
-  [-0.26496911, -0.41893023],
-  [0.79197514, 0.19090188],
-  [-0.2418884, 0.99706507],
-  [-0.81409955, 0.9143759],
-  [0.19984126, 0.78641367],
-  [0.14383161, -0.1410079],
-];
-
-/** Words of the request buffer: the count, the entries the shading asked for, then one bit per
- *  table entry — a page is listed once however many pixels read it. */
-export const SHADOW_REQUEST_WORDS =
-  1 + LIGHT_SETTINGS.shadowRequestCap + LIGHT_SETTINGS.shadowTableEntries / 32;
+  forwardPool,
+  pagedShadowBindingsLabel,
+  pagedShadowTraceBindingsLabel,
+  type PagedShadowConsumerBindings,
+  type PagedShadowMaskReadBindings,
+  type PagedShadowTraceBindings,
+} from './shadowBindings.ts'
+import { pagedShadowConsumerWgsl } from './pagedShadowConsumerWgsl.ts'
+import { BLEND_TRACE_BINDINGS, BLEND_PAGED_SHADOW_BINDINGS } from '../../gpu/bind/bindLayout.ts'
+import {
+  PAGED_SHADOW_NO_PIXEL_WGSL,
+  pagedShadowFragmentSampleWgsl,
+  pagedShadowFragmentTraceWgsl,
+  pagedShadowMaskWgsl,
+  pagedShadowTraceViewWgsl,
+} from './shadowTraceWgsl.ts'
+import { SHADOW_SLICE_WGSL } from './shadowSlice.ts'
+import { pagedShadowSampleMapLocalWgsl } from '../shadows/pagedShadow/sampleMapWgsl.ts'
+import { beerShadowReadWgsl } from '../../modules/volumes/engine.ts'
+import { SHADOW_RULES } from '../../../../sdk-core/src/contracts/shadowOptions.ts'
+import {
+  PAGED_SHADOW_TRACE_KINDS_BOTH,
+  PAGED_SHADOW_TRACE_KINDS_SUN,
+} from '../shadows/pagedShadow/trace/traceWgsl.ts'
+import {
+  TRANSLUCENT_SHADOW_FLAG_SHIFT,
+  TRANSLUCENT_SHADOW_MARK,
+} from '../../materials/surface/surfaceModelWord.ts'
 
 /**
- * The shadow buffer as the GPU reads it: every slice's record (`SHADOW_RECORD_FLOATS`) — lamp
- * faces, the sun's frame, the window origin of each clipmap slot two by two, then the header —,
- * then the page table, one word per virtual page. One binding for both: the blend stage has no
- * storage binding to spare.
- */
-const SHADOW_DATA_WGSL = `struct ShadowRecord{faces:array<mat4x4f,${POINT_FACES}>,frame:array<vec4f,3>,origins:array<vec4i,${SUN_LEVELS / 2}>,info:vec4f,}
-struct ShadowData{records:array<ShadowRecord,${MAX_SHADOW_SLICES}>,table:array<u32>,}`;
-
-/**
- * What a reading asks of the scheduler. The shading that marks writes the page into the request
- * buffer the first time any pixel reads it this frame — a bit per table entry, tested before the
- * atomic, so a page thousands of pixels read costs one list slot. A pass that does not mark —
- * the blend forward stage, which keeps its early depth reject — reads without asking.
- */
-const requestWgsl = (binding: number | null) =>
-  binding === null
-    ? 'fn requestShadowPage(e:u32){}'
-    : `@group(0) @binding(${binding}) var<storage,read_write> shadowRequests:array<atomic<u32>>;
-fn requestShadowPage(e:u32){
- let word=${1 + LIGHT_SETTINGS.shadowRequestCap}u+(e>>5u);let bit=1u<<(e&31u);
- if((atomicLoad(&shadowRequests[word])&bit)!=0u){return;}
- if((atomicOr(&shadowRequests[word],bit)&bit)!=0u){return;}
- let at=atomicAdd(&shadowRequests[0],1u);
- if(at<${LIGHT_SETTINGS.shadowRequestCap}u){atomicStore(&shadowRequests[1u+at],e);}
-}`;
-
-/**
- * The virtual shadow read, shared by every pass that lights a surface: records and page table,
- * requests, the pool, and a PCF whose taps each find their own physical page.
+ * The shadow read of every lit surface, through the paged shadow maps (`../shadows/pagedShadow/`): one
+ * estimator, the receiver's trace (`pagedShadowReceiverTraceWgsl`). A shadowed light's `params.y` is the rank of
+ * its record in the frame's projection (`pagedShadowView.lights`) and two flags (`shadowSliceOf`), −1 without a
+ * shadow (`pagedShadowEncode.ts`). The opaque lit passes read the trace the projection passes stored in the
+ * frame's masks (`encodeOpaqueShadowProjection`) at their own pixel (`pagedShadowMaskPixel`, set by
+ * `pagedShadowMaskAt`): a sun its layer of the suns' mask, a local light its lane of the pixel's mask, or,
+ * past the lanes the mask keeps, one sample of its own map (`pagedShadowSampleMapLocal`). A translucent surface, which no mask holds, reads its own fragment on
+ * the same view and maps, lit forward: by default one sample of the light's map
+ * (`pagedShadowSampleFactor`), its local lights unshadowed (the project switches
+ * `shadowTranslucentQuality` and `shadowTranslucentLocalLights`, `TranslucentShadow`); at quality 1
+ * the projection's full trace (`pagedShadowTraceFactor`). A surface asks for more of its own — its local
+ * lights' shadow, a trace of the local lights' or the sun's — by the marks its item's flags carry
+ * (`translucentShadowBits`, `TRANSLUCENT_SHADOW_MARK`), the program holding the code of what any
+ * surface of its scene asks (`TranslucentMaterialShadow`).
  *
- * A map is `ShadowMap`: its first table entry, whether it is a ring — a sun level, whose pages
- * are addressed by absolute page modulo the window, `(ox, oy)` its origin — or a lamp face mip,
- * clamped at its edge, and its pages per side. Texel coordinates are relative to the map's first
- * page, texel centres at `+0.5`.
+ * A lit pass reads a shadow only for a light that has a shadow slot, and a light of no list of the
+ * cell gives its points exactly zero before any shadow read (`declaredLight`, `lamp.falloff`), as the
+ * lists rest on.
  *
- * A tap whose bilinear footprint lies in one page is one hardware comparison in that page; one
- * that straddles a seam is split along it (\`shadowPcf\`): no seam, no guard band.
+ * `pass` names the read: `'mask'` for the opaque lit passes, with `sun` the binding of the suns' mask,
+ * `local` that of the local lights' mask where the pass walks local lights; `'blend'` (the default) for a blend pass, which samples
+ * (`quality` 0) or traces (`quality` past 0) its fragment, its local lights shadowed only with
+ * `localShadows`. `trace`, the bindings a blend pass traces with (`BLEND_TRACE_BINDINGS` unless
+ * given). The block lists what it calls, the maths library's declarations included.
  */
-export const directShadowWgsl = (dataBinding: number, requestBinding: number | null) => `
-${SHADOW_DATA_WGSL}
-@group(0) @binding(${dataBinding}) var<storage,read> shadows:ShadowData;
-${requestWgsl(requestBinding)}
-const PCF_TAPS:u32=${LIGHT_SETTINGS.pcfTaps}u;
-const SHADOW_BIAS:f32=${LIGHT_SETTINGS.shadowDepthBias};
-const SHADOW_SLOPE:f32=${LIGHT_SETTINGS.shadowSlopeBias};
-const SHADOW_SLOPE_MAX:f32=${LIGHT_SETTINGS.shadowSlopeBiasMax};
-const SHADOW_NORMAL_TEXELS:f32=${LIGHT_SETTINGS.shadowNormalOffsetTexels};
-const SHADOW_PAGE:f32=${SHADOW_PAGE}.0;
-const PAGE_VALID:u32=${PAGE_VALID}u;
-const PAGE_INDEX_MASK:u32=${PAGE_INDEX_MASK}u;
-const LAMP_MIP_OFFSET:array<u32,${LAMP_MIPS}>=array<u32,${LAMP_MIPS}>(${Array.from({ length: LAMP_MIPS }, (_, mip) => `${lampMipOffset(mip)}u`).join(',')});
-const POISSON:array<vec2f,${LIGHT_SETTINGS.pcfTaps}>=array<vec2f,${LIGHT_SETTINGS.pcfTaps}>(${POISSON_16.map(
-  ([x, y]) => `vec2f(${x},${y})`,
-).join(',')});
-/** Pixel footprint at the lit point, in metres: set by the pass before it lights a surface. */
-var<private> shadowFootprint:f32=0.0;
-/** Bias in metres at the considered point: a grazing surface needs more margin than a facing
- *  one. The margin is ADDED to the reference, shadow depth being reversed like the camera's. */
-fn shadowBiasMetres(cosine:f32)->f32{
- return SHADOW_BIAS+min(SHADOW_SLOPE*sqrt(1.0-cosine*cosine)/cosine,SHADOW_SLOPE_MAX);
+export const directShadowWgsl = (options: DirectShadowOptions = {}) =>
+  options.pass === 'mask'
+    ? maskShadowWgsl(options)
+    : options.pass === 'perLight'
+      ? perLightShadowWgsl(options)
+      : blendShadowWgsl(options)
+
+/** The body of a blend pass's `shadowFactor` where some kind is read: the kinds differ in how they are
+ *  read, or in whether a surface may be shadowed by them, and a light of a kind no surface reads the
+ *  shadow of is lit whole. `sun` and `local` are the expressions of the fragment that say whether
+ *  each kind is traced. */
+const blendReadWgsl = (sun: string, local: string, localAny: boolean, localShadows: boolean) => {
+  const differ = localAny && sun !== local
+  const directional =
+    differ || (localAny && !localShadows)
+      ? `
+ let directional=pagedShadowView.lights[channel].kind==LIGHT_KIND_DIRECTIONAL;`
+      : ''
+  const gate = !localAny
+    ? `
+ if(pagedShadowView.lights[channel].kind!=LIGHT_KIND_DIRECTIONAL){return 1.0;}`
+    : localShadows
+      ? ''
+      : `
+ if(!directional&&(translucentShadowBits&${TRANSLUCENT_SHADOW_MARK.local}u)==0u){return 1.0;}`
+  const traced = differ ? `select(${local},${sun},directional)` : sun
+  const read =
+    traced === 'true'
+      ? '\n return pagedShadowTraceFactor(channel,P,N);'
+      : traced === 'false'
+        ? '\n return pagedShadowSampleFactor(channel,P);'
+        : `\n if(${traced}){return pagedShadowTraceFactor(channel,P,N);}\n return pagedShadowSampleFactor(channel,P);`
+  return `\n let channel=shadowSliceRecord(slice);${directional}${gate}\n if(shadowSkipSun&&pagedShadowView.lights[channel].kind==LIGHT_KIND_DIRECTIONAL){return 1.0;}${read}`
 }
-struct ShadowMap{base:u32,ring:u32,pages:i32,ox:i32,oy:i32,}
-fn shadowRing(v:i32,n:i32)->i32{return ((v%n)+n)%n;}
-/** Word of page \`p\` of the map — asked for —, or zero when it holds nothing readable. */
-fn shadowPageWord(m:ShadowMap,p:vec2i)->u32{
- var e=0;
- if(m.ring!=0u){
-  if(any(p<vec2i(0))||any(p>=vec2i(m.pages))){return 0u;}
-  e=i32(m.base)+shadowRing(p.y+m.oy,m.pages)*m.pages+shadowRing(p.x+m.ox,m.pages);
- }else{
-  let q=clamp(p,vec2i(0),vec2i(m.pages-1));
-  e=i32(m.base)+q.y*m.pages+q.x;
- }
- requestShadowPage(u32(e));
- let word=shadows.table[u32(e)];
- return select(0u,word,(word&PAGE_VALID)!=0u);
-}
-/** Atlas texel offset of page \`p\`, held by physical page \`word\`: added to a texel coordinate
- *  of the map, it gives that texel's place in the atlas. */
-fn shadowOffset(word:u32,p:vec2i)->vec2f{
- let phys=word&PAGE_INDEX_MASK;let side=textureDimensions(shadowAtlas).x/u32(SHADOW_PAGE);
- return (vec2f(f32(phys%side),f32(phys/side))-vec2f(p))*SHADOW_PAGE;
-}
-/** Texels a side of the pool: its size is the world's, derived from the screen (\`shadowPoolSide\`). */
-fn shadowAtlasTexels()->f32{return f32(textureDimensions(shadowAtlas).x);}
-fn shadowCompare(offset:vec2f,t:vec2f,reference:f32)->f32{
- return textureSampleCompareLevel(shadowAtlas,shadowSampler,(offset+t)/shadowAtlasTexels(),reference);
-}
-/** Offset of the neighbour page \`p\` and 1 when it is readable; else the home page's and 0. */
-fn shadowNeighbour(m:ShadowMap,p:vec2i,home:vec2f)->vec3f{
- let word=shadowPageWord(m,p);
- if(word==0u){return vec3f(home,0.0);}
- return vec3f(shadowOffset(word,p),1.0);
-}
-/**
- * Sixteen taps a texel apart around \`t\`; a lamp face clamps them at its edge (\`side\` > 0).
- * Every tap's bilinear footprint lies within 1.5 texels of \`t\`, so the filter reaches at most
- * the home page's neighbours across the one or two edges that close: their words are read, and
- * asked for, once per pixel, before the taps. Away from any edge — all but the pixels within two
- * texels of one — each tap is one hardware comparison in the home page.
- *
- * Near an edge a tap is split along the seam, never texel by texel: each page's share of the
- * bilinear weight across the seam, \`saturate(0.5 + distance to the seam)\`, multiplies one
- * hardware comparison in that page, clamped to its last texel centre on that axis, the other axis
- * still filtered by the sampler. A tap is thus two comparisons beside one edge, four at a corner,
- * which the pixel decides once for all its taps. A neighbour not readable is read at the home page's nearest texel.
- */
-fn shadowPcf(m:ShadowMap,t:vec2f,reference:f32,home:vec2i,homeWord:u32,side:f32)->f32{
- let first=vec2f(home)*SHADOW_PAGE;
- let edge=(t-1.5<first)|(t+1.5>=first+SHADOW_PAGE);
- let offset=shadowOffset(homeWord,home);
- var lit=0.0;
- if(!any(edge)){
-  let texels=shadowAtlasTexels();let uv=(offset+t)/texels;
-  for(var tap=0u;tap<PCF_TAPS;tap++){
-   lit+=textureSampleCompareLevel(shadowAtlas,shadowSampler,uv+POISSON[tap]/texels,reference);
+
+/** The shadow read of a blend pass: one sample or the trace of its fragment. */
+const blendShadowWgsl = (options: BlendShadowOptions) => {
+  const {
+    pagedShadow = BLEND_PAGED_SHADOW_BINDINGS,
+    trace = BLEND_TRACE_BINDINGS,
+    quality = TRANSLUCENT_SHADOW_DEFAULT.quality,
+    localShadows = TRANSLUCENT_SHADOW_DEFAULT.localShadows,
+    classic = false,
+    materials = NO_TRANSLUCENT_MATERIAL_SHADOW,
+  } = options
+  // The classic filter reads no edge bound.
+  const edges = classic ? undefined : options.edges
+  const asked = asksOfItsOwn(materials)
+  // Without local shadows (`shadowTranslucentLocalLights` off, no surface asking for them), the
+  // sun's code alone is compiled, and a shadowed local light is lit whole before any read; a
+  // program of no sun reads none.
+  const localAny = localShadows || materials.local
+  const kinds =
+    (options.kinds ?? PAGED_SHADOW_TRACE_KINDS_BOTH) &
+    (localAny ? PAGED_SHADOW_TRACE_KINDS_BOTH : PAGED_SHADOW_TRACE_KINDS_SUN)
+  // Whether each kind of light is read by the trace, as an expression of the fragment: always
+  // where the project's switch says, where the surface's mark does, else never (one sample).
+  const traceOf = (asks: boolean, mark: number) =>
+    classic || quality > 0 ? 'true' : asks ? `(translucentShadowBits&${mark}u)!=0u` : 'false'
+  const sun = traceOf(materials.directionalTrace, TRANSLUCENT_SHADOW_MARK.directionalTrace)
+  const local = traceOf(materials.localTrace, TRANSLUCENT_SHADOW_MARK.localTrace)
+  const reads = localAny ? [sun, local] : [sun]
+  const label = `directShadowWgsl(${pagedShadowBindingsLabel(pagedShadow)}, ${pagedShadowTraceBindingsLabel(trace)}, ${kinds}, ${quality > 0}, ${localShadows}${classic ? ', classic' : ''}${materialsLabel(materials)}${edges === undefined ? '' : `, edges ${edges}`})`
+  if (!kinds) {
+    return wgslBlock(
+      label,
+      [PAGED_SHADOW_NO_PIXEL_WGSL, shadowFactorWgsl('\n return 1.0;', asked)],
+      '',
+    )
   }
-  return lit/f32(PCF_TAPS);
- }
- let up=t-first>=vec2f(0.5*SHADOW_PAGE);
- let step=select(vec2i(-1),vec2i(1),up);
- let toward=select(vec2f(-1.0),vec2f(1.0),up);
- let seam=first+select(vec2f(0.0),vec2f(SHADOW_PAGE),up);
- var nx=vec3f(offset,0.0);var ny=nx;var nd=nx;
- if(edge.x){nx=shadowNeighbour(m,home+vec2i(step.x,0),offset);}
- if(edge.y){ny=shadowNeighbour(m,home+vec2i(0,step.y),offset);}
- if(all(edge)){nd=shadowNeighbour(m,home+step,offset);}
- for(var tap=0u;tap<PCF_TAPS;tap++){
-  var at=t+POISSON[tap];
-  if(side>0.0){at=clamp(at,vec2f(0.5),vec2f(side-0.5));}
-  let h=clamp(at,first+0.5,first+SHADOW_PAGE-0.5);
-  let n=select(min(at,seam-0.5),max(at,seam+0.5),up);
-  let w=saturate(0.5+(seam-at)*toward);
-  var sum=w.x*w.y*shadowCompare(offset,h,reference);
-  if(edge.x){sum+=(1.0-w.x)*w.y*shadowCompare(nx.xy,vec2f(select(h.x,n.x,nx.z>0.0),h.y),reference);}
-  if(edge.y){sum+=w.x*(1.0-w.y)*shadowCompare(ny.xy,vec2f(h.x,select(h.y,n.y,ny.z>0.0)),reference);}
-  if(all(edge)){sum+=(1.0-w.x)*(1.0-w.y)*shadowCompare(nd.xy,select(h,n,nd.z>0.0),reference);}
-  lit+=sum;
- }
- return lit/f32(PCF_TAPS);
+  const traces = reads.some((read) => read !== 'false')
+  const samples = reads.some((read) => read !== 'true')
+  return wgslBlock(
+    label,
+    [
+      SHADOW_SLICE_WGSL,
+      pagedShadowConsumerWgsl(pagedShadow),
+      ...(traces
+        ? [pagedShadowFragmentTraceWgsl(pagedShadow.pool, trace, kinds, undefined, classic, edges)]
+        : []),
+      ...(samples
+        ? [pagedShadowFragmentSampleWgsl(pagedShadow.pool, trace.view, kinds, 0, !traces)]
+        : []),
+      shadowFactorWgsl(blendReadWgsl(sun, local, localAny, localShadows), asked),
+    ],
+    '',
+  )
 }
-${SHADOW_FACTOR_WGSL}`;
+
+/**
+ * The shadow read of the per-light draw (\`../deferred/perLightPassWgsl.ts\`): the program lights one shadowed local light at a time, and
+ * the light's shadow is its layer of the screen mask (\`../../modules/shadows/pagedShadow/projection/perLightPass.ts\`), the layer the light's record names
+ * (\`perLight.layer\`): the pixel's blue channel, the square root of the share, squared back. A light that casts none is lit whole, a
+ * surface that faces away from the light unlit whatever the mask holds. The mask is at \`mask\` of group 0, read at the pixel
+ * \`pagedShadowMaskAt\` names.
+ */
+const perLightShadowWgsl = ({ mask, volumeShadow }: PerLightShadowOptions) =>
+  wgslBlock(
+    `directShadowWgsl(perLight ${mask}${volumeShadow === undefined ? '' : ` volume ${volumeShadow}`})`,
+    [
+      ...(volumeShadow === undefined ? [] : [beerShadowReadWgsl(volumeShadow)]),
+      shadowFactorWgsl(`
+ let encoded=textureLoad(pagedShadowPerLightMask,pagedShadowMaskPixel,perLight.layer,0).z;
+ return encoded*encoded${volumeShadow === undefined ? '' : '*beerShadowMask(light,P)'};`),
+    ],
+    `@group(0) @binding(${mask}) var pagedShadowPerLightMask:texture_2d_array<f32>;
+/** The resolve's pixel: the mask is read there. */
+var<private> pagedShadowMaskPixel:vec2i=vec2i(-1);
+fn pagedShadowMaskAt(coord:vec2i){pagedShadowMaskPixel=coord;}`,
+  )
+
+/** The shadow read of an opaque lit pass: the trace the projection stored in the frame's masks. */
+const maskShadowWgsl = ({ sun, local, fallback, volumeShadow }: MaskShadowOptions) =>
+  wgslBlock(
+    `directShadowWgsl(${sun}, ${local ?? null}${fallback ? `, ${fallback.lightGrid} ${pagedShadowBindingsLabel(fallback.pagedShadow)} ${fallback.view}` : ''}${volumeShadow === undefined ? '' : ` volume ${volumeShadow}`})`,
+    [
+      pagedShadowMaskWgsl(sun, local, fallback?.lightGrid),
+      SHADOW_SLICE_WGSL,
+      ...(local !== undefined && fallback
+        ? [
+            pagedShadowConsumerWgsl(fallback.pagedShadow),
+            pagedShadowTraceViewWgsl(fallback.view, PAGED_SHADOW_TRACE_KINDS_BOTH),
+            pagedShadowSampleMapLocalWgsl(forwardPool(fallback.pagedShadow.pool)),
+          ]
+        : []),
+      ...(volumeShadow === undefined ? [] : [beerShadowReadWgsl(volumeShadow)]),
+      shadowFactorWgsl(
+        volumeShadow === undefined
+          ? `
+ if(shadowSliceIsSun(slice)){return pagedShadowSunFactor(shadowSliceRecord(slice));}${
+   local === undefined ? '\n return 1.0;' : '\n return pagedShadowLocalFactor(slice,P);'
+ }`
+          : // The share of the light times the transmittance of the volumes toward it.
+            `
+ var share=1.0;
+ if(shadowSliceIsSun(slice)){share=pagedShadowSunFactor(shadowSliceRecord(slice));}${
+   local === undefined ? '' : '\n else{share=pagedShadowLocalFactor(slice,P);}'
+ }
+ return share*beerShadowMask(light,P);`,
+      ),
+    ],
+    '',
+  )
+
+/** \`shadowFactor\` reading a shadowed light's share through \`read\`; with \`marks\`, the fragment's
+ *  surface's marks (\`translucentShadowBits\`) its stage sets from its flags. */
+const shadowFactorWgsl = (read: string, marks = false) =>
+  // One name for every variant: a program holds one `shadowFactor`, and two variants listed together are refused by the assembler
+  // as a name declared twice with different texts, not written twice into the module.
+  wgslBlock(
+    'shadowFactorWgsl',
+    [],
+    `/** Set by a pass that reads the sun's shadow apart (the water's separated sun, multiplied by its trace
+ *  afterwards): the sun then reads as unshadowed here. */
+var<private> shadowSkipSun:bool=false;${
+      marks
+        ? `
+/** The marks of how the fragment's surface reads shadows past the project's switches
+ *  (\`TRANSLUCENT_SHADOW_MARK\`), set by its stage from its item's flags. */
+var<private> translucentShadowBits:u32=0u;`
+        : ''
+    }
+fn shadowFactor(slice:i32,light:DirectLight,P:vec3f,N:vec3f,facing:bool)->f32{
+ if(slice<0){return 1.0;}
+ if(!facing){return 0.0;}${read}
+}`,
+  )
+
+/**
+ * How a translucent surface reads a light's shadow: the project's two switches, read once when the
+ * session opens (`SHADOW_RULES.shadowTranslucentQuality`, `shadowTranslucentLocalLights`). `quality`
+ * is 0, one sample of the light's map, or past 0, the receiver's full trace; `localShadows` says
+ * whether a local light's shadow reaches the surface at all.
+ */
+export type TranslucentShadow = {
+  quality: number
+  localShadows: boolean
+  /** The shadows are classic shadow maps (`shadowVirtualEnable` off): every light is read by the classic filter, whatever `quality` says. */
+  classic?: boolean
+  /** What the surfaces of the scene ask past the switches: the code the program holds. */
+  materials?: TranslucentMaterialShadow
+  /** The binding of the pool's edge bounds, where the programs' layout holds them (`grantsShadowEdges`,
+   *  `../../blend/groupLayouts.ts`): the trace answers a window from them before its taps (`pagedShadowFragmentTraceWgsl`). */
+  edges?: number
+}
+
+/**
+ * What some surface of a scene asks of its own (`VisMaterial.translucentLocalLightShadow` and the
+ * two after it), the facts a translucent program holds the code of: `local`, that a local light's
+ * shadow reaches it where the project's switch says none does; `localTrace`, that the local lights'
+ * shadow is traced; `directionalTrace`, that the sun's is. Each surface carries its own marks
+ * (`TRANSLUCENT_SHADOW_MARK`), read in its fragments.
+ */
+export type TranslucentMaterialShadow = {
+  local: boolean
+  localTrace: boolean
+  directionalTrace: boolean
+}
+
+/** No surface asks anything: the programs hold the switches' code alone. */
+export const NO_TRANSLUCENT_MATERIAL_SHADOW: TranslucentMaterialShadow = {
+  local: false,
+  localTrace: false,
+  directionalTrace: false,
+}
+
+/** Whether some surface asks anything of its own: its marks are then read in the program. */
+export const asksOfItsOwn = ({ local, localTrace, directionalTrace }: TranslucentMaterialShadow) =>
+  local || localTrace || directionalTrace
+
+/** The marks a block name reads, empty where no surface asks. */
+const materialsLabel = (materials: TranslucentMaterialShadow) =>
+  asksOfItsOwn(materials)
+    ? `, surfaces ask ${materials.local ? 'L' : ''}${materials.localTrace ? 'T' : ''}${materials.directionalTrace ? 'D' : ''}`
+    : ''
+
+/** The statement a fragment stage sets its surface's marks with from its item's `flags` (an
+ *  expression of the stage), in a program whose surfaces ask (`asksOfItsOwn`). */
+export const translucentMarksFrom = (flags: string) =>
+  `translucentShadowBits=(${flags}>>${TRANSLUCENT_SHADOW_FLAG_SHIFT}u)&7u;`
+
+/** The switches at their defaults: one sample, the sun's shadow alone. */
+export const TRANSLUCENT_SHADOW_DEFAULT: TranslucentShadow = {
+  quality: SHADOW_RULES.shadowTranslucentQuality.default,
+  localShadows: SHADOW_RULES.shadowTranslucentLocalLights.default,
+}
+
+/** The switches as a block name reads them, empty where a program names none (the defaults). */
+export const translucentShadowLabel = (read?: TranslucentShadow) =>
+  read
+    ? `, ${read.classic ? 'classic' : read.quality > 0 ? 'traced' : 'sampled'}${read.localShadows ? ', local' : ''}${read.materials ? materialsLabel(read.materials) : ''}${read.edges === undefined ? '' : `, edges ${read.edges}`}`
+    : ''
+
+/** What a shadow read takes (`directShadowWgsl`): the pass kind — a mask read at the binding of the
+ *  mask array, or a blend pass's trace with the paged shadow maps' bindings, its trace bindings
+ *  and the kinds it traces. */
+type DirectShadowOptions = BlendShadowOptions | MaskShadowOptions | PerLightShadowOptions
+
+type PerLightShadowOptions = {
+  pass: 'perLight'
+  /** The binding of the per-light mask, an array a layer a light. */
+  mask: number
+  /** Where the shadows the density volumes cast are bound (`beerShadowReadWgsl`); left out, none is read. */
+  volumeShadow?: number
+}
+
+type BlendShadowOptions = {
+  pass?: 'blend'
+  pagedShadow?: PagedShadowConsumerBindings
+  trace?: PagedShadowTraceBindings
+  /** The light kinds the fragments trace (`pagedShadowTraceKindsOf`), both unless given. */
+  kinds?: number
+  /** One sample (0) or the full trace (past 0): `TRANSLUCENT_SHADOW_DEFAULT`'s unless given. */
+  quality?: number
+  /** Whether local lights shadow: `TRANSLUCENT_SHADOW_DEFAULT`'s unless given. */
+  localShadows?: boolean
+  /** The shadows are classic shadow maps: one read, the classic filter's, for every light (`TranslucentShadow.classic`). */
+  classic?: boolean
+  /** What some surface asks of its own: none unless given. */
+  materials?: TranslucentMaterialShadow
+  /** The binding of the pool's edge bounds the trace answers a window from (`TranslucentShadow.edges`): none unless given. */
+  edges?: number
+}
+
+type MaskShadowOptions = {
+  pass: 'mask'
+  /** The suns' mask (a layer a sun). */
+  sun: number
+  /** The local lights' mask, where the pass walks local lights. */
+  local?: number
+  /** Where the shadows the density volumes cast are bound (`beerShadowReadWgsl`); left out, none is read. */
+  volumeShadow?: number
+  /** Where the shadowed lights' grid and the maps a light past the mask's lanes is read from are bound
+   *  (`local` needs them). */
+  fallback?: PagedShadowMaskReadBindings
+}
+
+/** The shadow read of a light at a point of a volume (the fog's, a density volume's): one sample of the light's paged shadow map,
+ *  the sun's or a local light's, from the bindings `at` of the volume's program. */
+export const volumeShadowWgsl = (at: {
+  readonly pageTable: number
+  readonly projectionData: number
+  readonly shadowUniforms: number
+  readonly shadowPool: number
+  readonly shadowView: number
+}) =>
+  directShadowWgsl({
+    pagedShadow: {
+      pageTable: at.pageTable,
+      projectionData: at.projectionData,
+      uniforms: at.shadowUniforms,
+      pool: at.shadowPool,
+    },
+    trace: { view: at.shadowView, noise: 0 },
+    quality: 0,
+    localShadows: true,
+    kinds: PAGED_SHADOW_TRACE_KINDS_BOTH,
+  })

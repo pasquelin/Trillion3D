@@ -1,21 +1,25 @@
 //! What the driver produced, read as a caller would read it: the scene compiled in a throwaway
 //! directory, then the values the tests compare.
 use super::*;
+use crate::tests::directories::scratch;
 use std::sync::atomic::AtomicBool;
 
 /// Compiles these bytes through the driver in a throwaway directory, and yields the glTF and the
 /// manifest it wrote — the manifest carries the counts and the report codes.
 pub(super) fn compiled(bytes: &[u8], tag: &str) -> (Value, Value) {
-    let root = std::env::temp_dir().join(format!(
-        "trillion3d-blend-{tag}-{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .expect("clock")
-            .as_nanos()
-    ));
+    let (root, directory) = converted(bytes, tag, RAM_BUDGET);
+    let directory = directory.expect("conversion");
+    let read = |name: &str| read_json(&directory.join(name));
+    let pair = (read("model.gltf"), read("manifest.json"));
+    fs::remove_dir_all(&root).expect("cleanup");
+    pair
+}
+
+/// Converts these bytes through the driver under this RAM budget, in a throwaway directory the
+/// caller removes: that directory, and what the driver returned.
+pub(super) fn converted(bytes: &[u8], tag: &str, ram_budget: usize) -> (PathBuf, Result<PathBuf>) {
+    let root = scratch("blend", tag);
     let source = root.join("scene.blend");
-    fs::create_dir_all(&root).expect("directory");
     fs::write(&source, bytes).expect("write");
     let cache = root.join("cache");
     let directory = convert::convert(
@@ -25,26 +29,12 @@ pub(super) fn compiled(bytes: &[u8], tag: &str) -> (Value, Value) {
             cache: &cache,
             cancelled: &AtomicBool::new(false),
             progress: &|_| {},
+            ram_budget,
+            placed: false,
         },
         &BLEND,
-    )
-    .expect("conversion");
-    let read = |name: &str| -> Value {
-        serde_json::from_slice(&fs::read(directory.join(name)).expect(name)).expect(name)
-    };
-    let pair = (read("model.gltf"), read("manifest.json"));
-    fs::remove_dir_all(&root).expect("cleanup");
-    pair
-}
-
-/// The glTF material of this name, in a compiled scene.
-pub(super) fn material<'a>(gltf: &'a Value, name: &str) -> &'a Value {
-    gltf["materials"]
-        .as_array()
-        .expect("materials")
-        .iter()
-        .find(|material| material["name"] == json!(name))
-        .unwrap_or_else(|| panic!("no material named {name}"))
+    );
+    (root, directory)
 }
 
 /// The factors of a glTF material, read as numbers to be compared to an f32 tolerance.

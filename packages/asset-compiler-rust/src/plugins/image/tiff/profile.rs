@@ -6,8 +6,8 @@
 //! the library would decide in its place, and a 16-bit would come back clipped to eight
 //! without anyone having said so — exactly the loss the import policy forbids adding.
 //!
-//! Fields, types and default values follow "TIFF Revision 6.0" (Adobe Developers Association,
-//! 3 June 1992), public specification. BigTIFF is recognized by its magic number 43.
+//! Fields, types and default values are those of TIFF 6.0. BigTIFF is recognized by its magic
+//! number 43.
 use super::{DEPTH, PROFILE, UNREADABLE};
 
 /// The eight header bytes: byte order, magic number, address of the first IFD.
@@ -47,16 +47,9 @@ struct Ifd<'a> {
 impl Ifd<'_> {
     /// An unsigned integer of `width` bytes, in the order the header declares.
     fn uint(&self, at: usize, width: usize) -> Option<u32> {
-        let mut value = 0;
-        for (index, byte) in self.bytes.get(at..at + width)?.iter().enumerate() {
-            let rank = if self.big_endian {
-                width - 1 - index
-            } else {
-                index
-            };
-            value |= u32::from(*byte) << (8 * rank);
-        }
-        Some(value)
+        // Widths 1, 2 and 4 only: the narrowing is exact.
+        crate::support::le::uint_at(self.bytes, at, width, self.big_endian)
+            .map(|value| value as u32)
     }
 
     /// Values of an entry. They live in the field's four bytes when they fit — left-aligned —,
@@ -90,7 +83,7 @@ impl Ifd<'_> {
             .and_then(|entry| self.field(entry))
     }
 
-    /// The unique value of this tag, or the one the specification gives by default when it is
+    /// The unique value of this tag, or the one the format gives by default when it is
     /// missing.
     fn single(&self, first: usize, entries: usize, tag: u32, default: u32) -> Option<u32> {
         match self.find(first, entries, tag) {
@@ -140,7 +133,7 @@ pub(super) fn check(bytes: &[u8]) -> std::result::Result<(), &'static str> {
 }
 
 /// Eight bits per component, unsigned integers, and nothing else. 16-bit has its own reason:
-/// it is not an exotic profile, it is precision the contract output cannot yet carry —
+/// it is not an exotic profile, it is precision the contract output cannot carry —
 /// clipping it in silence would add a loss.
 fn depth(
     ifd: &Ifd<'_>,

@@ -1,8 +1,5 @@
-//! WebP driver, **lossless only**. Read from the format's public specification — RIFF
-//! container ("WebP Container Specification", Google) and VP8L lossless stream ("WebP
-//! Lossless Bitstream Specification") — and decoded by the `webp` feature of the `image`
-//! 0.25.10 crate, which delegates to `image-webp`, a pure-Rust decoder (MIT or Apache-2.0,
-//! notices kept with the dependency). No vendor code or SDK, no re-encoding.
+//! WebP driver, **lossless only**. The RIFF container and the VP8L lossless stream are decoded
+//! by the `webp` feature of the `image` crate. No re-encoding.
 //!
 //! **Policy.** The repository's fidelity rule forbids adding loss; it therefore only admits
 //! lossless WebP. The driver reads the RIFF header itself and decides **before** decoding:
@@ -16,6 +13,7 @@
 //! `docs/COMPILER.md` § "Input formats".
 use super::crate_image::{self, ANIMATED};
 use super::{ImageDecoded, ImageDecoder, Plugin};
+use crate::support::le::u32_at;
 
 pub(super) static WEBP: Webp = Webp;
 pub(super) struct Webp;
@@ -76,12 +74,10 @@ fn admitted(bytes: &[u8]) -> std::result::Result<(), &'static str> {
     }
     let mut offset = HEADER_BYTES;
     while offset + CHUNK_HEADER_BYTES <= bytes.len() {
-        let size = u32::from_le_bytes([
-            bytes[offset + 4],
-            bytes[offset + 5],
-            bytes[offset + 6],
-            bytes[offset + 7],
-        ]) as usize;
+        let Some(size) = u32_at(bytes, offset + 4) else {
+            break;
+        };
+        let size = size as usize;
         match &bytes[offset..offset + 4] {
             b"VP8L" => return Ok(()),
             b"VP8 " => return Err(LOSSY),
@@ -105,9 +101,8 @@ fn admitted(bytes: &[u8]) -> std::result::Result<(), &'static str> {
 /// Size announced by the RIFF header against the bytes actually there. A file shorter than
 /// what it declares is truncated: saying so here avoids handing the decoder a cut stream.
 fn container_is_whole(bytes: &[u8]) -> bool {
-    let Some(declared) = bytes.get(4..8) else {
+    let Some(declared) = u32_at(bytes, 4) else {
         return false;
     };
-    let declared = u32::from_le_bytes([declared[0], declared[1], declared[2], declared[3]]);
     bytes.len() as u64 >= u64::from(declared) + 8
 }

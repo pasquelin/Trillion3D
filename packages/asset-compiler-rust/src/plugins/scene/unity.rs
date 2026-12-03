@@ -18,14 +18,13 @@
 //! change neither geometry nor rendering, packed metal/smoothness maps and textures outside
 //! the registry.
 use super::*;
-use crate::import::{f32_bytes, normalise, SceneTables as Scene};
-use crate::{hash, hash_file, CompilerError};
+use crate::plugins::scene::convert::SceneTables;
+use crate::{hash, CompilerError};
 use serde_json::{json, Value};
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap, HashSet},
     fs,
     rc::Rc,
-    sync::atomic::Ordering,
     time::Instant,
 };
 use yaml_rust2::yaml::Yaml;
@@ -36,8 +35,8 @@ mod build;
 mod builtin;
 mod convert;
 mod instance;
+mod load;
 mod materials;
-mod merge;
 mod meta;
 mod models;
 mod overrides;
@@ -46,7 +45,6 @@ mod patch;
 mod prefab;
 mod project;
 mod render;
-mod retarget;
 mod structure;
 #[cfg(test)]
 mod tests;
@@ -54,17 +52,16 @@ mod textures;
 mod transform;
 mod yaml;
 
+use crate::plugins::scene::pour::index;
 use build::*;
 use builtin::*;
 use convert::convert;
-use merge::{array, index};
 use meta::ModelImport;
 use models::Models;
 use overrides::{cover, local_trs, material_slot, Overrides, MAX_SLOTS, SLOT_INVALID};
 use parts::{mesh_nodes, model_matrices, Parts};
 use patch::Changes;
 use project::{assets_root, meta_of, read_text, Project};
-use retarget::{retarget, Rule};
 use structure::{Structure, ADDED_UNPLACED};
 use textures::Textures;
 use transform::Trs;
@@ -82,7 +79,7 @@ impl Plugin for Unity {
     /// The version names the YAML reader and the conversion generation: changing it invalidates
     /// caches, so every already compiled Unity scene is reread.
     fn version(&self) -> &'static str {
-        "unity-yaml-rust2-0.13-gltf-6"
+        "unity-yaml-rust2-0.13-gltf-7"
     }
     fn extensions(&self) -> &'static [&'static str] {
         &["unity"]
@@ -95,8 +92,11 @@ impl ScenePlugin for Unity {
     fn accepts_head(&self, head: &[u8]) -> bool {
         head.windows(12).any(|window| window == b"tag:unity3d.")
     }
-    fn prepare(&self, request: &SceneRequest<'_>) -> Result<PreparedScene> {
-        convert(request, self).map(|directory| request.converted(directory))
+    fn convert(&self, request: &SceneRequest<'_>) -> Result<PathBuf> {
+        convert(request, self)
+    }
+    fn places_models(&self) -> bool {
+        true
     }
     /// A Unity project is recognised at directory level: as soon as a scene lives under it, the
     /// whole tree is the source, and models stored in it are its inputs, never competing
@@ -109,15 +109,8 @@ impl ScenePlugin for Unity {
 /// What a walk has at hand: the scene under construction, the project index, and enough to ask
 /// the registry for a model.
 struct World<'a> {
-    scene: &'a mut Scene,
+    scene: &'a mut SceneTables,
     project: &'a Project,
-    cache: &'a Path,
-    cancelled: &'a AtomicBool,
-    progress: &'a (dyn Fn(Value) + Sync),
-}
-impl World<'_> {
-    /// Cancellation, checked at each object: the walk stops, `convert` then refuses.
-    fn check(&self) -> Option<()> {
-        (!self.cancelled.load(Ordering::Relaxed)).then_some(())
-    }
+    /// The job's request: its cache, cancellation, progress and budget serve each model.
+    request: &'a SceneRequest<'a>,
 }

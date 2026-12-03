@@ -3,187 +3,304 @@ import {
   BODY_INDEX,
   GENERATION_SHIFT,
   GENERATIONS,
-  MAX_CATCH_UP_STEPS,
-  PHYSICS_STEP,
   POSE_WORDS,
-} from '../../../sdk-core/src/physics/index.ts';
-import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts';
-import type { Bodied } from './bodies.ts';
-import { extrapolate } from './extrapolate.ts';
-import { createPosePlacer } from './placer.ts';
+} from '../../../sdk-core/src/physics/layout.ts'
+import { PHYSICS_STEP } from '../../../sdk-core/src/physics/options.ts'
+import { slerpArc } from '../../../math/src/quaternion/quaternion.ts'
+import { sameRange } from '../../../math/src/matrix/matrixElements.ts'
+import type { ObjectPhysics } from '../../../sdk-core/src/physics/objectPhysics.ts'
+import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
+import type { Bodied } from './bodies/bodied.ts'
+import type { NodeMove } from './cooked/cookedBodies.ts'
+import { extrapolateAll, interpolateAll, landAll } from './drawnPoses.ts'
+import { createPosePlacer } from './placer.ts'
+import { beforesAt, keptBefore } from './protocol.ts'
+import { createTwoSteps, FROM } from './step/twoSteps.ts'
+import type { Pace } from './step/stepClock.ts'
 
-/** The bodies a tick's records name: meshes and generations by slot, and the way out of one. */
+/** The bodies a tick's records name, by slot: meshes, moved compiled nodes, generations, and the
+ *  physics each mesh's body was made with (`slots.physicsAt`), whatever the mesh holds since. */
 export interface PosedBodies {
-  readonly meshes: readonly (Bodied | null)[];
-  readonly generation: Uint8Array;
-  retire(index: number): void;
+  readonly meshes: readonly (Bodied | null)[]
+  readonly nested: ReadonlyMap<number, NodeMove>
+  readonly generation: Uint8Array
+  readonly slots: { physicsAt(index: number): ObjectPhysics | null }
+  retire(index: number): void
 }
 
-/** Longest a tick may be drawn over, and longest a late one is extrapolated: the catch-up ceiling. */
-const LONGEST_MS = MAX_CATCH_UP_STEPS * PHYSICS_STEP * 1000;
+/** The bodies' state as a step left them, by slot (`ObjectPhysics._state`): asleep, the velocities,
+ *  and the tick that last wrote each. */
+const bodyStates = (maxBodies: number) => ({
+  asleep: new Uint8Array(maxBodies),
+  velocity: new Float32Array(maxBodies * 6),
+  stamp: new Uint32Array(maxBodies),
+})
+type BodyStates = ReturnType<typeof bodyStates>
+
+/** Copies the 7 numbers of a pose (`x, y, z`, then the turn) from `src` at `s` into `into` at `o`. */
+function copyPose(into: Float32Array, o: number, src: ArrayLike<number>, s: number) {
+  for (let k = 0; k < 7; k++) into[o + k] = src[s + k]
+}
+
+/** The slots' two states and arcs, the last step's state, the slots on their way and the placer
+ *  that writes the drawn poses (`createPhysicsPoses`). */
+function createPoseStore(maxBodies: number, root: Object3D, pace: Pace) {
+  /** Each slot's state a step before the newest, and its newest (7 numbers a slot), and the arc
+   *  between their turns (`slerpArc`, 3 a slot). */
+  const from = new Float32Array(maxBodies * 7),
+    to = new Float32Array(maxBodies * 7),
+    arcs = new Float64Array(maxBodies * 3)
+  /** The bodies' last step: what a body late is drawn moved on by (`extrapolateAll`). */
+  const newest = bodyStates(maxBodies)
+  /** What a body's `physics.velocity` and `asleep` read (`ObjectPhysics._state`): the newest step's
+   *  arrays, or, while the page's per-step hooks lag the reads, arrays of their own (`lag`). */
+  const state: BodyStates = { ...newest }
+  const { velocity } = newest
+  /** The slots on their way, and the tick that last wrote each (`state.stamp`). */
+  const steps2 = createTwoSteps(maxBodies)
+  const placer = createPosePlacer(maxBodies, root)
+  const { position, quaternion } = placer
+  /** Copies the pose slot `index` is drawn at into `into`, 7 numbers a slot. */
+  const drawnInto = (into: Float32Array, index: number) => {
+    copyPose(into, index * 7, position, index * 3)
+    for (let k = 0; k < 4; k++) into[index * 7 + 3 + k] = quaternion[index * 4 + k]
+  }
+  return {
+    ...{ from, to, arcs, newest, state, steps2, placer, drawnInto, tick: 0 },
+    /** The arrays the reads lag in, made as they first do. */
+    lagged: null as BodyStates | null,
+    decorative: new Uint8Array(maxBodies),
+    befores: beforesAt({ bodies: maxBodies }),
+    /** Slot `index` holds where it is drawn now, until its body's next tick. */
+    hold(index: number) {
+      drawnInto(to, index)
+      copyPose(from, index * 7, to, index * 7)
+      slerpArc(arcs, index * 3, from, index * 7 + 3, to, index * 7 + 3)
+    },
+    /** The slots on their way drawn at `t` in one pass: between the two states; else on the newest,
+     *  or moved on from it by its velocities while it is late. */
+    drawAll(moving: Readonly<Int32Array>, count: number, t: number) {
+      placer.begin()
+      if (t < 1) interpolateAll(moving, count, from, to, arcs, t, position, quaternion)
+      else if (t > 1)
+        extrapolateAll(moving, count, to, velocity, (t - 1) * pace.fixedStep, position, quaternion)
+      else landAll(moving, count, to, position, quaternion)
+      placer.commit(moving, count)
+      placer.end()
+    },
+  }
+}
+type PoseStore = ReturnType<typeof createPoseStore>
+
+/** Whether the record at `at` holds exactly the pose `places` at `p` and `turns` at `q`: the
+ *  pose a slot is drawn at, or its newest state. */
+const posedAt = (
+  places: ArrayLike<number>,
+  p: number,
+  turns: ArrayLike<number>,
+  q: number,
+  floats: Float32Array,
+  at: number,
+) => sameRange(places, floats, 3, p, at + 1) && sameRange(turns, floats, 4, q, at + 4)
+
+/** A body new to its slot starts from its own pose, whatever the slot listed before it;
+ *  decorative as the `physics` it was made with is — its mesh may hold none since, or another. */
+function bindSlot(
+  store: PoseStore,
+  index: number,
+  g: number,
+  mesh: Bodied | null | undefined,
+  made: NodeMove | undefined,
+  physics: ObjectPhysics | null,
+) {
+  if (mesh) store.placer.bind(index, g, mesh)
+  else if (made) store.placer.bindNode(index, g, made.node, made.scale)
+  store.decorative[index] = physics?.decorative ? 1 : 0
+}
+
+/** The record's sleep, tick `tick` and velocities into the state `into`; whether it is asleep. */
+function noteState(
+  into: BodyStates,
+  tick: number,
+  floats: Float32Array,
+  at: number,
+  head: number,
+  index: number,
+) {
+  const { velocity, asleep: sleeping, stamp } = into
+  const asleep = (head & ASLEEP_BIT) !== 0,
+    v = index * 6
+  sleeping[index] = asleep ? 1 : 0
+  stamp[index] = tick
+  // An asleep body is not extrapolated.
+  const moves = asleep ? 0 : 1
+  for (let k = 0; k < 6; k++) velocity[v + k] = floats[at + 8 + k] * moves
+  return asleep
+}
+
+/** While `on` — the page's per-step hooks held (`step/stepReads.ts`) —, what the bodies' physics
+ *  reads (`state`) lags in arrays of its own, the newest's to begin with, moved on by `noteHeld`
+ *  alone; off, it is the newest's again, taking what it held (a body made meanwhile is told asleep
+ *  there alone). */
+function lagStates(store: PoseStore, on: boolean) {
+  const { state, newest } = store
+  const into = on ? (store.lagged ??= bodyStates(newest.asleep.length)) : newest,
+    from = on ? newest : state
+  into.asleep.set(from.asleep)
+  into.velocity.set(from.velocity)
+  into.stamp.set(from.stamp)
+  Object.assign(state, into)
+}
+
+/** `count` pose records of `words` (`floats` the same words) read into what the bodies' physics
+ *  reads, stamped as a tick of their own, a record of a body that left its slot since
+ *  (`generation`, its slots' now) skipped: a tick held for the hooks' delay. */
+function noteHeld(
+  store: PoseStore,
+  words: Uint32Array,
+  floats: Float32Array,
+  count: number,
+  generation: Uint8Array,
+) {
+  const tick = ++store.tick
+  for (let r = 0; r < count; r++) {
+    const at = r * POSE_WORDS,
+      head = words[at],
+      index = head & BODY_INDEX
+    if (generation[index] === (head >>> GENERATION_SHIFT) % GENERATIONS)
+      noteState(store.state, tick, floats, at, head, index)
+  }
+}
+
+/** Slot `index`'s earlier state taken from where `earlier` says, its newest from the record
+ *  at `at`, and the arc between their turns. */
+function shiftStates(
+  store: PoseStore,
+  earlier: number,
+  index: number,
+  floats: Float32Array,
+  at: number,
+  before: number,
+) {
+  const { from, to, arcs } = store
+  const o = index * 7
+  if (earlier === FROM.newest) copyPose(from, o, floats, at + 1)
+  else if (earlier === FROM.before) copyPose(from, o, floats, before + 1)
+  else if (earlier === FROM.last) copyPose(from, o, to, o)
+  else store.drawnInto(from, index)
+  copyPose(to, o, floats, at + 1)
+  slerpArc(arcs, index * 3, from, o + 3, to, o + 3)
+}
+
+/** The record at `at` of a tick: 1 when it moved a body from where it is drawn, else 0. */
+function receiveRecord(
+  store: PoseStore,
+  words: Uint32Array,
+  floats: Float32Array,
+  at: number,
+  bodies: PosedBodies,
+  steps: number,
+) {
+  const { generation, meshes, nested } = bodies
+  const { placer, steps2, to } = store
+  const { bound, place, position, quaternion } = placer
+  const head = words[at],
+    index = head & BODY_INDEX,
+    g = generation[index],
+    mesh = meshes[index],
+    made = mesh ? undefined : nested.get(index)
+  // A body that left its slot, or a model's moving no node (`bodies/bodySlots.ts`), draws nothing.
+  if (g !== (head >>> GENERATION_SHIFT) % GENERATIONS || !(mesh || made)) return 0
+  const fresh = bound[index] !== g
+  if (fresh) bindSlot(store, index, g, mesh, made, bodies.slots.physicsAt(index))
+  const asleep = noteState(store.newest, store.tick, floats, at, head, index)
+  if (asleep && store.decorative[index]) {
+    place(index, floats, at + 1)
+    // Its generation moves on: the next frame takes it off the moving list, and a body
+    // that takes the slot before then is listed once, not twice.
+    bodies.retire(index)
+    return 1
+  }
+  // A listed body is on its way: its record is its next state, whatever it holds.
+  if (!steps2.listed(index) && posedAt(position, index * 3, quaternion, index * 4, floats, at))
+    return 0
+  const o = index * 7,
+    before = store.befores + at,
+    same = steps === 0 && !fresh && posedAt(to, o, to, o + 3, floats, at),
+    earlier = steps2.take(index, keptBefore(head, words[before]), fresh, same)
+  if (earlier === FROM.kept) return 0
+  shiftStates(store, earlier, index, floats, at, before)
+  return 1
+}
 
 /**
- * The drawn poses of the moving bodies, between two worker ticks. Each tick's record becomes the
- * target; the start is the pose drawn when it arrived, so the image never jumps back. A tick is
- * drawn over the interval at which ticks arrive (smoothed), not over the time it simulates: a
- * worker slower than the display then shows smooth slow motion, never a pose held while it is
- * late. Past the target, a late tick is extrapolated from the bodies' velocities, for one
- * interval at most. Nothing is drawn once there: a world whose bodies all sleep sends no tick.
+ * The drawn poses of the moving bodies. A frame draws each body at the frame's time, the fraction
+ * `t` of a step the session reads once for everything the physics draws (`along`), between its
+ * two states (`step/twoSteps.ts`): the newest record a tick brought, and its state a step before — its
+ * earlier pose in that tick (`step/tickResults.ts`), else its record before, else the pose it is drawn
+ * at, at rest. Places are drawn on the line between the two, as a step moves a body, turns on the
+ * arc between them, as a step turns it; the same frames draw the same poses, whenever the ticks
+ * came. A time past the newest state — the worker is late — is drawn moved on from it by each
+ * body's velocity (none asleep), a ceiling of catch-up steps at most, while the page waits for
+ * that state: once it comes, the body is on its simulated trajectory again. Nothing is drawn once
+ * there: a world whose bodies all sleep sends no tick.
  *
  * Every write is a flat one (`placer.ts`): the node's position, quaternion and transform tree,
  * and the world matrix straight into the row the renderer reads; no per-body listener runs.
  */
-export function createPhysicsPoses(maxBodies: number, root: Object3D) {
-  const to = new Float32Array(maxBodies * 7);
-  /** The bodies' last step (`ObjectPhysics._state`): what `physics.velocity` and `asleep` read. */
-  const state = {
-    asleep: new Uint8Array(maxBodies),
-    velocity: new Float32Array(maxBodies * 6),
-    stamp: new Uint32Array(maxBodies),
-  };
-  const { velocity, asleep: sleeping, stamp } = state;
-  const moving = new Int32Array(maxBodies);
-  const listed = new Uint8Array(maxBodies),
-    decorative = new Uint8Array(maxBodies);
-  let count = 0,
-    tick = 0;
-  const placer = createPosePlacer(maxBodies, root);
-  const { bound, place, position, quaternion } = placer;
-  let start = 0,
-    span = 0,
-    arrived = -1,
-    /** Simulated seconds per page millisecond, for the extrapolation. */
-    rate = 0,
-    /** How far toward the targets the last frame drew, from the pose drawn when they came. */
-    drawn = 0,
-    awake = false;
-  const pose = new Float64Array(7);
+export function createPhysicsPoses(
+  maxBodies: number,
+  root: Object3D,
+  pace: Pace = { fixedStep: PHYSICS_STEP },
+) {
+  const store = createPoseStore(maxBodies, root, pace)
+  const { state, placer, steps2, hold, drawAll } = store
+  const { bound, place } = placer
+  /** The generations of the frame being drawn (`apply`): a slot whose body left, or went to
+   *  another mesh, is no longer alive. One closure for every frame. */
+  let generationNow: Uint8Array = new Uint8Array(0)
+  const alive = (index: number) => bound[index] === generationNow[index]
   return {
     state,
     /** Every mesh keeps its own pose numbers again (the physics stops). */
     clear: placer.clear,
+    /** The page moved `node`: a compiled node posed under it is drawn where it now stands. */
+    follow: (node: Object3D) => placer.follow(node, hold),
     /**
-     * A tick's pose records arrived, simulating `ms` of the page's time; returns how many moved a
-     * body from where it is drawn (a pose sent again unchanged asks for no frame). A record of a
-     * body that left its slot is skipped. A decorative body that fell asleep is placed at its
-     * last pose at once and retired, out of the simulation. Typed arrays only, but for a mesh
-     * met for the first time in its slot.
+     * A tick's pose records arrived, after `steps` fixed steps; returns how many moved a body from
+     * where it is drawn (a pose sent again unchanged asks for no frame). A tick of no step —
+     * commands run while paused, or before a query — moved its bodies in place: those it moved
+     * are drawn there at once. A record of a body that left its slot is skipped. A decorative body
+     * that fell asleep is placed at its last pose at once and retired, out of the simulation.
+     * Typed arrays only, but for a mesh met for the first time in its slot.
      */
-    receive(words: Uint32Array, records: number, bodies: PosedBodies, ms: number) {
-      const { generation } = bodies;
-      const floats = new Float32Array(words.buffer, words.byteOffset, words.length);
-      const now = performance.now();
-      const interval = arrived < 0 ? ms : now - arrived;
-      arrived = now;
-      // A first tick, or one after a rest, is drawn over the time it simulates.
-      span = ms <= 0 ? 0 : interval > LONGEST_MS ? ms : span > 0 ? span * 0.7 + interval * 0.3 : ms;
-      rate = span > 0 ? ms / span / 1000 : 0;
-      let moved = 0;
-      awake = false;
-      tick++;
-      placer.begin();
-      for (let r = 0; r < records; r++) {
-        const at = r * POSE_WORDS,
-          index = words[at] & BODY_INDEX,
-          g = generation[index];
-        if (g !== (words[at] >>> GENERATION_SHIFT) % GENERATIONS) continue;
-        if (bound[index] !== g) {
-          const mesh = bodies.meshes[index]!;
-          placer.bind(index, g, mesh);
-          decorative[index] = mesh.physics.decorative ? 1 : 0;
-        }
-        const asleep = (words[at] & ASLEEP_BIT) !== 0,
-          v = index * 6;
-        sleeping[index] = asleep ? 1 : 0;
-        stamp[index] = tick;
-        // An asleep body is not extrapolated.
-        const moves = asleep ? 0 : 1;
-        velocity[v] = floats[at + 8] * moves;
-        velocity[v + 1] = floats[at + 9] * moves;
-        velocity[v + 2] = floats[at + 10] * moves;
-        velocity[v + 3] = floats[at + 11] * moves;
-        velocity[v + 4] = floats[at + 12] * moves;
-        velocity[v + 5] = floats[at + 13] * moves;
-        if (asleep && decorative[index]) {
-          place(index, floats, at + 1);
-          // Off the moving list: the slot may hold another body before the list is drawn.
-          listed[index] = 0;
-          bodies.retire(index);
-          moved++;
-          continue;
-        }
-        const p = index * 3,
-          q = index * 4,
-          o = index * 7;
-        const dot =
-          quaternion[q] * floats[at + 4] +
-          quaternion[q + 1] * floats[at + 5] +
-          quaternion[q + 2] * floats[at + 6] +
-          quaternion[q + 3] * floats[at + 7];
-        const same =
-          position[p] === floats[at + 1] &&
-          position[p + 1] === floats[at + 2] &&
-          position[p + 2] === floats[at + 3];
-        if (same && Math.abs(dot) >= 1 - 1e-6 && !listed[index]) continue;
-        moved++;
-        to[o] = floats[at + 1];
-        to[o + 1] = floats[at + 2];
-        to[o + 2] = floats[at + 3];
-        to[o + 3] = floats[at + 4];
-        to[o + 4] = floats[at + 5];
-        to[o + 5] = floats[at + 6];
-        to[o + 6] = floats[at + 7];
-        awake ||= !asleep;
-        if (!listed[index]) moving[count++] = index;
-        listed[index] = 1;
-      }
-      placer.end();
-      start = now;
-      drawn = 0;
-      return moved;
+    receive(words: Uint32Array, records: number, bodies: PosedBodies, steps: number) {
+      const { generation } = bodies
+      const floats = new Float32Array(words.buffer, words.byteOffset, words.length)
+      let moved = 0
+      store.tick++
+      steps2.begin(steps)
+      placer.begin()
+      for (let r = 0; r < records; r++)
+        moved += receiveRecord(store, words, floats, r * POSE_WORDS, bodies, steps)
+      steps2.end((index) => {
+        if (bound[index] === generation[index]) place(index, store.to, index * 7)
+      })
+      placer.end()
+      return moved
     },
-    /** Draws every moving body at this frame's point; whether any is still on its way (and asks
-     *  for the next frame). */
-    apply({ generation }: PosedBodies) {
-      if (!count) return false;
-      const elapsed = performance.now() - start;
-      const alpha = span > 0 ? Math.min(1, elapsed / span) : 1;
-      // Past the target, a late tick is extrapolated, for one interval at most.
-      const ahead = awake ? Math.min(Math.max(0, elapsed - span), span) * rate : 0;
-      // Short of the target, each frame goes the rest of the way in proportion from where the
-      // last one drew: the same line from the pose drawn when the tick came, read from the node.
-      const step = alpha < 1 ? (alpha - drawn) / (1 - drawn) : 1;
-      drawn = alpha;
-      placer.begin();
-      for (let i = 0; i < count; i++) {
-        const index = moving[i];
-        // A slot whose body left, or went to another mesh, waits for that mesh's own record.
-        if (!listed[index] || bound[index] !== generation[index]) continue;
-        const o = index * 7,
-          v = index * 6;
-        // The frame at the target lands on the record exactly: sent again, it is seen unchanged.
-        if (alpha === 1 && ahead === 0) {
-          place(index, to, o);
-          continue;
-        }
-        if (alpha < 1) {
-          placer.lerp(index, to, o, step);
-          continue;
-        }
-        extrapolate(pose, to, o, velocity, v, ahead);
-        const n =
-          1 /
-          (Math.sqrt(
-            pose[3] * pose[3] + pose[4] * pose[4] + pose[5] * pose[5] + pose[6] * pose[6],
-          ) || 1);
-        for (let k = 3; k < 7; k++) pose[k] *= n;
-        place(index, pose, 0);
-      }
-      placer.end();
-      if (alpha < 1 || (awake && elapsed < 2 * span)) return true;
-      for (let i = 0; i < count; i++) listed[moving[i]] = 0;
-      count = 0;
-      return false;
+    /** Draws every moving body at `t` of its step (`along`), `waiting` while the page waits for
+     *  the worker's next state; whether any is still on its way (and asks for the next frame). */
+    apply({ generation }: PosedBodies, t: number, waiting: boolean) {
+      // A slot whose body left, or went to another mesh, leaves the list: it waits for that
+      // mesh's own record, which lists it again. The rest is drawn in one pass.
+      generationNow = generation
+      return steps2.apply(t, waiting, alive, drawAll)
     },
-  };
+    /** What the bodies' physics reads lags while `on` (`lagStates`). */
+    lag: (on: boolean) => lagStates(store, on),
+    /** A held tick's pose records read into what the bodies' physics reads (`noteHeld`). */
+    note: (words: Uint32Array, floats: Float32Array, count: number, generation: Uint8Array) =>
+      noteHeld(store, words, floats, count, generation),
+  }
 }

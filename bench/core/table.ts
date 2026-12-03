@@ -1,13 +1,13 @@
 // Rendering of a measurement row, written once. Benchmark console and aggregated table
-// compose the exact same cells in the same order: they can no longer display two formats of
+// compose the exact same cells in the same order: they cannot display two formats of
 // the same figure. Only regression icons distinguish the two outputs; the witness column has none.
-import { niveauEcart } from './baseline.ts';
-import type { LigneResultat } from './measure.ts';
+import { gapLevel } from './baseline.ts'
+import type { ResultRow } from '../kit/measureTypes.ts'
 
-const ms = (v: number | null) => (v === null ? 'null' : v.toFixed(3));
-const ns = (v: number | null) => (v === null ? '—' : v.toFixed(1));
+const ms = (v: number | null) => (v === null ? 'null' : v.toFixed(3))
+const ns = (v: number | null) => (v === null ? '—' : v.toFixed(1))
 
-const COLONNES = [
+const COLUMNS = [
   'Median (ms)',
   'P95 (ms)',
   'ns/element',
@@ -16,27 +16,40 @@ const COLONNES = [
   'vs witness',
   'Oracle',
   'Note',
-];
+]
+
+/** A Markdown table as lines: the head, its separator and a line a row of cells. The one writer of
+ *  every bench's tables, console, report and summary. */
+export function tableLines(head: string[], rows: (string | number)[][]) {
+  return [
+    `| ${head.join(' | ')} |`,
+    `|${head.map(() => '---').join('|')}|`,
+    ...rows.map((row) => `| ${row.join(' | ')} |`),
+  ]
+}
+
+/** `tableLines` as one text. */
+export const table = (head: string[], rows: (string | number)[][]) =>
+  tableLines(head, rows).join('\n')
 
 /** Header and its separator, preceded by columns added on the left by caller. */
-export function entete(before: string[] = []) {
-  const names = [...before, ...COLONNES];
-  return [`| ${names.join(' | ')} |`, `|${names.map(() => '---').join('|')}|`];
+export function header(before: string[] = []) {
+  return tableLines([...before, ...COLUMNS], [])
 }
 
-function ecartTexte(v: number | null | undefined, pastilles: boolean) {
-  const niveau = niveauEcart(v);
-  if (niveau === 'absent' || v === null || v === undefined) return '—';
-  const pct = `${v >= 0 ? '+' : ''}${(v * 100).toFixed(1)} %`;
-  if (!pastilles) return pct;
-  if (niveau === 'echec') return `🔴 ${pct}`;
-  if (niveau === 'avertissement') return `⚠️ ${pct}`;
-  return pct;
+function gapText(v: number | null | undefined, pastilles: boolean) {
+  const level = gapLevel(v)
+  if (level === 'absent' || v === null || v === undefined) return '—'
+  const pct = `${v >= 0 ? '+' : ''}${(v * 100).toFixed(1)} %`
+  if (!pastilles) return pct
+  if (level === 'failure') return `🔴 ${pct}`
+  if (level === 'warning') return `⚠️ ${pct}`
+  return pct
 }
 
-/** Table row. `avant` holds left columns (domain, measurement) of the aggregate. */
+/** Table row. `before` holds left columns (domain, measurement) of the aggregate. */
 export function ligneMd(
-  r: LigneResultat,
+  r: ResultRow,
   { before = [], pastilles = false }: { before?: string[]; pastilles?: boolean } = {},
 ) {
   const cellules = [
@@ -44,10 +57,10 @@ export function ligneMd(
     ms(r.p95Ms),
     ns(r.nsParElement),
     r.opsParSec ?? 'null',
-    ecartTexte(r.ecartBaseline, pastilles),
-    ecartTexte(r.ecartTemoin, false),
+    gapText(r.ecartBaseline, pastilles),
+    gapText(r.ecartTemoin, false),
     r.correct === null ? '—' : r.correct ? '✓' : '✗',
     r.motif ?? '',
-  ];
-  return `| ${[...before, r.name, ...cellules].join(' | ')} |`;
+  ]
+  return `| ${[...before, r.name, ...cellules].join(' | ')} |`
 }

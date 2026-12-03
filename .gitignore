@@ -9,7 +9,7 @@ benchmark-runs/
 /.worktrees
 # Personal files stay local. Shared checks read these patterns. No entry ends with a slash: a
 # pattern that does matches directories alone, and a linked worktree carries these as symbolic
-# links (scripts/local-files.ts), which git would then see as files to track.
+# links (scripts/git/local-files.ts), which git would then see as files to track.
 # Local files begin
 .claude
 .codex
@@ -31,8 +31,23 @@ graphify-out
 /scripts/graphify-libelles.test.mjs
 # Local files end
 
+# The light and shadow step tables, assembled by .mesure/tables/verif/assemble.py: kept out of the repository.
+/docs/ETAPES-LUMIERE-OMBRE.md
+
 # Local test assets (see docs/COMPILER.md, "Input formats")
 tests/assets/
-# The open world's cook, written here before it moved to pasquelin/Trillion3D-openworld (#426):
-# a leftover copy (about 1 GB) must never be staged.
-site/assets/examples/openworld/
+# Compiled from their sources by `pnpm run compile:caches` and the test runners.
+tests/fixtures/scenes/*/cache/
+
+# The compiler binary a platform package ships, copied in by `scripts/native/compiler-dist.ts` (#1352).
+packages/compiler/*/bin
+# The compiler a page runs, built by `pnpm run build:compiler-wasm` (wasi-sdk, a local setup): it
+# follows every change of the compiler, a build output of its own rather than a committed module.
+packages/sdk-browser/src/compiler/trillion3d-compiler.wasm
+
+# The frame census's detail, today's whole records, written beside its golden by a record run
+# (docs/TESTS.md): local, read only to name the facts behind a digest that moved.
+packages/sdk-browser/src/frame/slots/census.detail.json
+
+# macOS folder metadata
+.DS_Store

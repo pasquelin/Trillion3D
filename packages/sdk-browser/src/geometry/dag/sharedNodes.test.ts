@@ -1,0 +1,160 @@
+// A primitive's culling nodes are packed once, shared by every placement of it: the node table
+// does not grow with the placements, a queue entry names the placement beside the node, and the
+// cut is the one each placement cut alone gives, page for page, whatever is resident. Whether a
+// leaf is open is read from its share's bits (`shader/floorWgsl.ts`), the residency of the pages
+// the share's placements read alike: the same slots of the pool.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as G from '../../scene/host/graph/graph.fixture.ts'
+import { Matrix4 } from '../../../../sdk-core/src/world/math/matrix4.ts'
+import { packDagSelection } from './pack/pack.ts'
+import { cameraSelectionUniforms } from '../../gpu/core/selection.ts'
+import { engineCamera } from '../../camera/camera.fixture.ts'
+import { scenePages, sceneRoots } from './cut/cutFrontierScene.fixture.ts'
+import { packedWorldsToRenderOrigin } from './pack/pack.fixture.ts'
+import { evaluateDagSelectionKernel } from './oracle/oracle.fixture.ts'
+import { coldBase } from './layout.ts'
+import { CAND_WORDS, POST_WORDS, dagFlagShape, flagShapeWords } from './flagSections.ts'
+import { cutListCaps } from './lists/cutListCaps.ts'
+import { treeNodeCount } from './placement/placementTree.ts'
+import { DAG_NODE_FLOATS, type DagRoot, type PackedDag } from './types.ts'
+import { packed } from './selection/selectionHelpers.fixture.ts'
+import { dagFixture } from '../selection/dag.fixture.ts'
+import { ruleResidency } from './readiness.fixture.ts'
+
+const pages = scenePages(1024, 6)
+
+/** `count` placements of one primitive on a grid, each turned a little. */
+function field(count: number) {
+  const side = Math.ceil(Math.sqrt(count))
+  const roots = sceneRoots(
+    pages,
+    Array.from({ length: count }, (_, w) =>
+      new Matrix4()
+        .makeRotationY(w * 0.3)
+        .setPosition((w % side) * 6 - 3 * side, 0, -Math.floor(w / side) * 6),
+    ),
+  )
+  return roots
+}
+
+test('the node table holds each primitive once, from one placement to ten thousand', () => {
+  // The tree's nodes live in its own table (`tree/treeTable.ts`): the node table holds the primitives'.
+  const nodesOf = (packed: PackedDag) => packed.nodes.byteLength / (DAG_NODE_FLOATS * 4)
+  const one = packDagSelection(field(1))
+  for (const count of [1, 100, 10_000]) {
+    const packed = packDagSelection(field(count))
+    assert.equal(nodesOf(packed), nodesOf(one), `${count} placements: the primitive's nodes once`)
+    // The tree above them is a node for some sixty placements at most.
+    assert.ok(treeNodeCount(packed.placementTree) <= Math.ceil(count / 60) + 2, `${count}: tree`)
+    assert.equal(packed.entryCount - treeNodeCount(packed.placementTree), count * nodesOf(one))
+  }
+})
+
+/** The oracle's cut of `roots` packed together — or each placement packed alone, its pages put at
+ *  its rank — under `camera`, `resident` per page. */
+function cut(
+  roots: DagRoot[],
+  camera: ReturnType<typeof G.perspectiveCamera>,
+  resident: Uint8Array,
+  alone = false,
+) {
+  const uniforms = cameraSelectionUniforms(engineCamera(camera), 1, [1280, 720])
+  const of = (group: DagRoot[], first: number) => {
+    const packed = packedWorldsToRenderOrigin(packDagSelection(group), group, uniforms.cameraWorld)
+    // The cut rule's residency the host uploads, a flag a packed page at its share's record.
+    const held = ruleResidency(packed, resident.subarray(first, first + packed.pageCount))
+    const result = evaluateDagSelectionKernel(packed, uniforms, [], held)
+    const shift = (ids: readonly number[] | undefined) => (ids ?? []).map((id) => id + first)
+    return { wanted: shift(result.pageIds), drawn: shift(result.drawablePageIds) }
+  }
+  const parts = alone ? roots.map((root, w) => of([root], w * root.pages.length)) : [of(roots, 0)]
+  const sorted = (key: 'wanted' | 'drawn') => parts.flatMap((p) => p[key]).sort((a, b) => a - b)
+  return { wanted: sorted('wanted'), drawn: sorted('drawn') }
+}
+
+test('the cut over shared nodes is each placement cut alone, page for page, residency or not', () => {
+  const roots = field(9)
+  const camera = G.perspectiveCamera(55, 16 / 9, 0.1, 400)
+  let drawn = 0
+  for (const [x, z] of [
+    [0, 12],
+    [-9, 4],
+    [6, -20],
+  ]) {
+    camera.position.set(x, 3, z)
+    camera.lookAt(0, 0, -6)
+    camera.updateMatrixWorld()
+    for (const keep of [7, 3, 1]) {
+      // A page of the primitive in or out of the pool for every placement alike: its placements
+      // read the same slots.
+      const resident = Uint8Array.from({ length: roots.length * pages.length }, (_, i) => {
+        const page = i % pages.length
+        return page % keep === 0 || pages[page].parentError == null ? 1 : 0
+      })
+      const shared = cut(roots, camera, resident),
+        alone = cut(roots, camera, resident, true)
+      assert.deepEqual(shared.wanted, alone.wanted, `(${x}, ${z}), 1 in ${keep}: wanted`)
+      assert.deepEqual(shared.drawn, alone.drawn, `(${x}, ${z}), 1 in ${keep}: drawn`)
+      drawn += shared.drawn.length
+    }
+  }
+  assert.ok(drawn > 0, 'no page drawn: the proof covers nothing')
+})
+
+test('the placements of one page array, every page resident, cut as each alone', () => {
+  const [root] = packed(dagFixture()).roots
+  const roots = Array.from({ length: 9 }, (_, w) => ({
+    ...root,
+    world: new Matrix4().setPosition((w % 3) * 5 - 5, 0, -Math.floor(w / 3) * 5),
+  }))
+  // Every page resident: each leaf reads its share's bits, closed where its finer groups stand.
+  const resident = new Uint8Array(roots.length * root.pages.length).fill(1)
+  const camera = G.perspectiveCamera(55, 16 / 9, 0.1, 400)
+  camera.position.set(0, 2, 10)
+  camera.lookAt(0, 0, -5)
+  camera.updateMatrixWorld()
+  const shared = cut(roots, camera, resident),
+    alone = cut(roots, camera, resident, true)
+  assert.deepEqual(shared.drawn, alone.drawn)
+  assert.deepEqual(shared.wanted, alone.wanted)
+  assert.ok(shared.drawn.length > 0, 'nothing drawn')
+})
+
+test('the cold table holds no word per page: residency bits, then what each record holds', () => {
+  const one = packDagSelection(field(1))
+  for (const count of [100, 1000]) {
+    const packed = packDagSelection(field(count))
+    // What the placements past the first add: their pages' two residency bits.
+    const bytes = packed.coldWords.byteLength - one.coldWords.byteLength,
+      pages = packed.pageCount - one.pageCount
+    assert.ok(bytes / pages < 1, `${count} placements: ${bytes / pages} bytes a page`)
+    assert.ok(
+      coldBase(packed.pageCount) - coldBase(one.pageCount) <= Math.ceil(pages / 16) + 2,
+      `${count}`,
+    )
+  }
+})
+
+test('a cut’s flags hold its lists’ caps at most, and a root slot a placement beside the nodes', () => {
+  // The descent array's entries and as many held items — the nodes' cap, each placement's slot and
+  // the placement tree's nodes, once as queue 0's top and once as a cell —, the candidates: the
+  // visible clusters are a buffer of their own (`visible/layout.ts`).
+  const caps = cutListCaps()
+  for (const count of [100, 10_000]) {
+    const packed = packDagSelection(field(count)),
+      slots = count + 2 * treeNodeCount(packed.placementTree),
+      bound = (2 + POST_WORDS) * (caps.nodes + slots) + CAND_WORDS * caps.candidates
+    assert.ok(flagShapeWords(dagFlagShape(packed)) <= bound, `${count} placements: within the caps`)
+  }
+})
+
+test('the packing holds no host table of a word per page: a page names its placement by the index', () => {
+  const packed = packDagSelection(field(1000))
+  for (const [name, value] of Object.entries(packed))
+    if (ArrayBuffer.isView(value) && name !== 'coldWords')
+      assert.ok(value.byteLength < packed.pageCount, `${name}: ${value.byteLength} B`)
+  // The cold table is the GPU's: its residency bits, a bit a page, and its records'.
+  assert.ok(packed.coldWords.byteLength < packed.pageCount, 'coldWords')
+  assert.equal(packed.pageIndex.baseOfRoot.length, packed.worldCount)
+})

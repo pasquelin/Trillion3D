@@ -7,17 +7,23 @@
 //! is the `.meta`'s `TextureImporter` that declares it, axis by axis for wrap and as a single
 //! setting for filtering.
 use super::*;
+use crate::compiler::accessor::codes::{
+    CLAMP_TO_EDGE, DEFAULT_FILTER, LINEAR, LINEAR_MIPMAP_NEAREST, MIRRORED_REPEAT, NEAREST, REPEAT,
+};
+use crate::plugins::scene::convert::tables::media::relative_under;
 use std::collections::HashMap;
 
-/// Default wrap of a Unity texture, that of the editor without a contrary mention.
-const REPEAT: u32 = 10497;
-/// glTF wrap modes, in the order Unity numbers them: repeat, clamp, mirror.
-const WRAPS: [u32; 3] = [REPEAT, 33071, 33648];
+/// glTF wrap modes, in the order Unity numbers them: repeat (the editor's default), clamp, mirror.
+const WRAPS: [u32; 3] = [REPEAT, CLAMP_TO_EDGE, MIRRORED_REPEAT];
 /// glTF `magFilter`, `minFilter` pairs, in the order of Unity `filterMode`: nearest, bilinear,
-/// trilinear — each with the mipmap chain the editor builds. The last is also the default
-/// filtering, the one a texture without a `.meta` keeps.
-const FILTERS: [[u32; 2]; 3] = [[9728, 9984], [9729, 9985], [9729, 9987]];
-const WRAP_UNSUPPORTED: &str = "unity-texture-wrap-unsupported";
+/// trilinear — nearest reads no mipmap, as the engine's nearest does, the others with the mipmap
+/// chain the editor builds. The last is also the default filtering, the one a texture without a
+/// `.meta` keeps.
+const FILTERS: [[u32; 2]; 3] = [
+    [NEAREST, NEAREST],
+    [LINEAR, LINEAR_MIPMAP_NEAREST],
+    DEFAULT_FILTER,
+];
 const FILTER_UNSUPPORTED: &str = "unity-texture-filter-unsupported";
 
 #[derive(Default)]
@@ -30,7 +36,7 @@ impl Textures {
     pub(super) fn texture(
         &mut self,
         reference: &Ref,
-        scene: &mut Scene,
+        scene: &mut SceneTables,
         project: &Project,
     ) -> Option<usize> {
         let guid = reference.guid.as_ref()?;
@@ -41,38 +47,25 @@ impl Textures {
     }
 }
 
-fn resolve(guid: &str, scene: &mut Scene, project: &Project) -> Option<usize> {
-    let Some(asset) = project.asset(guid) else {
-        scene.report.add("unity-texture-missing");
-        return None;
-    };
+/// The texture of the asset `guid` names, when an image driver reads it under the served
+/// directory — else the one refusal of every driver (`SceneTables::image_found`) —, sampled as its
+/// `.meta` declares.
+fn resolve(guid: &str, scene: &mut SceneTables, project: &Project) -> Option<usize> {
+    let root = &project.source_dir;
+    let asset = project.asset(guid);
+    let relative = asset.and_then(|asset| relative_under(root, asset));
+    let written = asset.map_or_else(|| guid.to_string(), |a| a.to_string_lossy().into_owned());
+    let image = scene.image_found(root, relative, &written)?;
+    // A texture found is an asset's.
+    let asset = asset?;
     let name = asset.file_name()?.to_string_lossy().to_string();
-    let Some(decoder) = crate::plugins::image::by_extension(asset) else {
-        scene.report.add("unity-texture-format");
-        scene
-            .report
-            .notes
-            .push(format!("texture outside the image registry: {name}"));
-        return None;
-    };
-    let Some(uri) = project.relative_uri(asset) else {
-        scene.report.add("unity-texture-outside-source");
-        return None;
-    };
     let sampler = sampler(asset, &name, scene);
-    scene
-        .images
-        .push(json!({"name":name,"mimeType":decoder.mime(),"uri":uri}));
-    scene
-        .textures
-        .push(json!({"source":scene.images.len()-1,"sampler":sampler}));
-    scene.count("textures", 1);
-    Some(scene.textures.len() - 1)
+    Some(scene.texture(image, sampler))
 }
 
 /// Sampler the `.meta`'s `TextureImporter` declares. A missing setting keeps the editor
 /// default; a value glTF does not carry is counted by name and the axis repeats.
-fn sampler(asset: &Path, name: &str, scene: &mut Scene) -> usize {
+fn sampler(asset: &Path, name: &str, scene: &mut SceneTables) -> usize {
     let read = meta::document(&meta_of(asset));
     let importer = &read["TextureImporter"];
     // `sRGBTexture: 0` declares a data texture. The intermediate scene carries no per-texture
@@ -91,13 +84,15 @@ fn sampler(asset: &Path, name: &str, scene: &mut Scene) -> usize {
 
 /// Wrap of an axis: the setting specific to the axis, otherwise the common setting. Unity
 /// writes `-1` on an axis to say “like the common setting”; that is not a mode, we move on.
-fn wrap(importer: &Yaml, keys: &[&str], scene: &mut Scene) -> u32 {
+fn wrap(importer: &Yaml, keys: &[&str], scene: &mut SceneTables) -> u32 {
     match setting(importer, keys) {
         None => REPEAT,
         Some(mode) => match WRAPS.get(mode) {
             Some(wrap) => *wrap,
             None => {
-                scene.report.add(WRAP_UNSUPPORTED);
+                scene
+                    .report
+                    .add(crate::plugins::scene::codes::TEXTURE_WRAP_UNSUPPORTED);
                 REPEAT
             }
         },
@@ -105,7 +100,7 @@ fn wrap(importer: &Yaml, keys: &[&str], scene: &mut Scene) -> u32 {
 }
 
 /// Declared filtering, or the one glTF applies by default.
-fn filter(importer: &Yaml, scene: &mut Scene) -> [u32; 2] {
+fn filter(importer: &Yaml, scene: &mut SceneTables) -> [u32; 2] {
     let default = FILTERS[FILTERS.len() - 1];
     match setting(importer, &["filterMode"]) {
         None => default,

@@ -3,19 +3,14 @@
 #include "binding.h"
 #include "blob.h"
 #include "restore.h"
+#include "terrain.h"
 #include "words.h"
 
 #include <Jolt/Physics/Collision/CastResult.h>
 #include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
-#include <Jolt/Physics/Collision/PhysicsMaterialSimple.h>
 #include <Jolt/Physics/Collision/RayCast.h>
-#include <Jolt/Physics/Collision/Shape/BoxShape.h>
-#include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
 #include <Jolt/Physics/Collision/Shape/ScaledShape.h>
-#include <Jolt/Physics/Collision/Shape/SphereShape.h>
 #include <Jolt/Physics/Collision/ShapeCast.h>
-
-#include <cstdlib>
 
 using namespace JPH;
 
@@ -25,53 +20,59 @@ namespace {
 
 std::unordered_map<uint32_t, RefConst<Shape>> restored;
 std::vector<uint32_t> queries, hits;
+/// The ignore sets a query may name (layout.ts CAST, `ignored set`), each sorted; set 0 is none.
+std::vector<std::vector<uint32_t>> ignoreSets(1);
 
-/// Words of one query (`kind, origin x, y, z, travel x, y, z, a, b, c`) and one hit (`engine id,
-/// fraction, point x, y, z, normal x, y, z, material`); layout.ts CAST_WORDS / HIT_WORDS.
-constexpr uint32_t CAST_WORDS = 10, HIT_WORDS = 9, MISS = 0xFFFFFFFFu;
-
-/// The material index a cooked shape carries on the hit sub-shape (its name), or `MISS`.
-uint32_t materialOf(const Body &body, const SubShapeID &part) {
-  const PhysicsMaterial *material = body.GetShape()->GetMaterial(part);
-  if (!material || material == PhysicsMaterial::sDefault) return MISS;
-  return uint32_t(std::strtoul(static_cast<const PhysicsMaterialSimple *>(material)->GetDebugName(), nullptr, 10));
-}
-
-void writeHit(uint32_t *out, const BodyID &id, float fraction, RVec3 point, Vec3 normal, const SubShapeID &part) {
+/// Writes the hit on body `id`, its one lock reading the engine id and the normal (`normal(body)`).
+template <class Normal> void writeHit(uint32_t *out, const BodyID &id, float fraction, RVec3 point, Normal normal) {
   BodyLockRead lock(world().system->GetBodyLockInterfaceNoLock(), id);
   if (!lock.Succeeded()) return;
   const Body &body = lock.GetBody();
-  out[0] = uint32_t(body.GetUserData());
-  float values[7] = {fraction, float(point.GetX()), float(point.GetY()), float(point.GetZ()), normal.GetX(), normal.GetY(), normal.GetZ()};
-  std::memcpy(out + 1, values, sizeof values);
-  out[8] = materialOf(body, part);
+  out[HIT_AT_BODY] = uint32_t(body.GetUserData());
+  Vec3 n = normal(body);
+  float values[7] = {fraction, float(point.GetX()), float(point.GetY()), float(point.GetZ()), n.GetX(), n.GetY(), n.GetZ()};
+  std::memcpy(out + HIT_AT_FRACTION, values, sizeof values);
 }
 
-void cast(const uint32_t *q, uint32_t *out) {
+/// Answers the query `q` into `out`, passing through the bodies `ignored` lets through.
+void castThrough(const uint32_t *q, uint32_t *out, const BodyFilter &ignored) {
   const NarrowPhaseQuery &query = world().system->GetNarrowPhaseQuery();
-  RVec3 origin(vec3(q + 1));
-  Vec3 travel = vec3(q + 4);
-  if (q[0] == 0) {
+  RVec3 origin(vec3(q + CAST_AT_ORIGIN));
+  Vec3 travel = vec3(q + CAST_AT_TRAVEL);
+  // A trace stops at what stops its channel; what it senses is no wall to it. By the channels
+  // sought it stops at the bodies on them instead, whatever they answer.
+  const Query trace = q[CAST_AT_STOP] == CAST_STOP_SOUGHT ? soughtQuery(q + CAST_AT_SOUGHT)
+                                                        : traceQuery(q + CAST_AT_CHANNEL);
+  const LayerMeets stops(trace, Meeting::Stop);
+  const uint32_t kind = q[CAST_AT_KIND];
+  if (kind == 0) {
     RRayCast ray(origin, travel);
     RayCastResult hit;
-    if (!query.CastRay(ray, hit)) return;
-    BodyLockRead lock(world().system->GetBodyLockInterfaceNoLock(), hit.mBodyID);
-    if (!lock.Succeeded()) return;
+    // A terrain's hole is passed through (`terrain.cpp`).
+    if (!castRayPastHoles(query, ray, hit, stops, ignored)) return;
     RVec3 point = ray.GetPointOnRay(hit.mFraction);
-    Vec3 normal = lock.GetBody().GetWorldSpaceSurfaceNormal(hit.mSubShapeID2, point);
-    lock.ReleaseLock();
-    return writeHit(out, hit.mBodyID, hit.mFraction, point, normal, hit.mSubShapeID2);
+    return writeHit(out, hit.mBodyID, hit.mFraction, point,
+                    [&](const Body &body) { return body.GetWorldSpaceSurfaceNormal(hit.mSubShapeID2, point); });
   }
-  RefConst<Shape> shape = q[0] == 1 ? RefConst<Shape>(new SphereShape(f32(q + 7)))
-                         : q[0] == 2 ? RefConst<Shape>(new BoxShape(vec3(q + 7)))
-                                     : RefConst<Shape>(new CapsuleShape(f32(q + 7), f32(q + 8)));
+  // The swept shape is the body primitive of the same dimensions.
+  RefConst<Shape> shape = queryPrimitive(kind, q + CAST_AT_EXTENTS);
   RShapeCast sweep(shape, Vec3::sOne(), RMat44::sTranslation(origin), travel);
   ShapeCastSettings settings;
   ClosestHitCollisionCollector<CastShapeCollector> closest;
-  query.CastShape(sweep, settings, origin, closest);
+  query.CastShape(sweep, settings, origin, closest, {}, stops, ignored);
   if (!closest.HadHit()) return;
   const ShapeCastResult &hit = closest.mHit;
-  writeHit(out, hit.mBodyID2, hit.mFraction, origin + hit.mContactPointOn2, -hit.mPenetrationAxis.NormalizedOr(Vec3::sZero()), hit.mSubShapeID2);
+  writeHit(out, hit.mBodyID2, hit.mFraction, origin + hit.mContactPointOn2,
+           [&](const Body &) { return wayOut(hit); });
+}
+
+/// Answers the query `q` into `out`: through its one body, or every body of the ignore set it
+/// names — a set the page never wrote is none.
+void cast(const uint32_t *q, uint32_t *out) {
+  const uint32_t set = q[CAST_AT_IGNORED_SET];
+  if (set == 0) return castThrough(q, out, IgnoredBody(q[CAST_AT_IGNORED]));
+  static const std::vector<uint32_t> none;
+  castThrough(q, out, IgnoredBodies(set < ignoreSets.size() ? ignoreSets[set] : none));
 }
 
 }  // namespace
@@ -106,12 +107,22 @@ uint32_t *jolt_cast_buffer(uint32_t count) {
   return trillion::queries.data();
 }
 
+/// Makes ignore set `set` (1 and above) `count` engine ids long and returns where the page writes
+/// them, sorted, before the queries that name it: an avatar's bodies, written when it is taken or its
+/// bodies change, never per query (layout.ts CAST).
+uint32_t *jolt_ignore_set(uint32_t set, uint32_t count) {
+  if (set == 0) return nullptr;
+  if (set >= trillion::ignoreSets.size()) trillion::ignoreSets.resize(size_t(set) + 1);
+  trillion::ignoreSets[set].resize(count);
+  return trillion::ignoreSets[set].data();
+}
+
 /// Answers the `count` queries of the query buffer against the last step's bodies; returns the
 /// hit records (`jolt_cast_buffer`'s layout), a missed query's engine id `0xFFFFFFFF`.
 uint32_t *jolt_cast(uint32_t count) {
   for (uint32_t i = 0; i < count; ++i) {
     uint32_t *out = trillion::hits.data() + i * trillion::HIT_WORDS;
-    out[0] = trillion::MISS;
+    out[trillion::HIT_AT_BODY] = trillion::MISS;
     trillion::cast(trillion::queries.data() + i * trillion::CAST_WORDS, out);
   }
   return trillion::hits.data();

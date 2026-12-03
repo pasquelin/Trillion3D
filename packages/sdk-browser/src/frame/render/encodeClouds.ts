@@ -1,0 +1,115 @@
+import { measureBeforeTranslucency } from '../../post/taa/frame.ts'
+import type { EngineCamera } from '../../camera/engineCamera.ts'
+import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { skyDrawn } from './skyRoots.ts'
+import { encodeOpaqueHaze, encodeSky } from './encodeAtmosphere.ts'
+import { encodeHeightFog } from './encodeHeightFog.ts'
+import { encodeSeparateFog, finishSeparateFog, planSeparateFog } from './encodeFogSeparate.ts'
+import { skyCode } from '../../modules/sky/engine.ts'
+import { waterViewOf } from '../../modules/water/engine.ts'
+
+/**
+ * THE SKY, THE FOG AND THE HAZE OVER THE VIEW'S LIT IMAGE, then its clouds: the sky where no surface
+ * was drawn, the fog, the haze marched on the surfaces, in the order of the image, and the clouds
+ * over them (`../../modules/sky/clouds/encodeViewClouds.ts`); held back for the thin water
+ * where it is shaded over the image (`encodeAfterWater`), and the debug view of the cloud tracing
+ * laid once the translucent surfaces are drawn (`encodeCloudDebugView`).
+ */
+
+/** Whether the sky, the fog, the haze and the clouds wait for the thin water: it is shaded over the image and the camera is not under
+ *  it. A camera under the water has them laid before it, the water shaded over them. */
+const holdsForWater = (rt: WebgpuPagesRuntime) => waterViewOf(rt).stage === 'after'
+
+/** What the image lays over the lit image after the thin water, held until then (`encodeAfterWater`): by image, none once played. */
+const afterWater = new WeakMap<WebgpuPagesRuntime, { lay: () => void; finish: () => void }>()
+
+/** The sky where no surface was drawn, the fog and the haze, in the order of the image. With no separate fog: the sky, the fog over the lit image and the sky, then the haze.
+ *  In the fog's textures (`separate`) the atmosphere is one pass ahead of the fog: the sky is drawn only where a dome was drawn (`dome`); else the textures come first and the
+ *  sky is drawn over the image whole, the fog laid over it afterwards (`finishSeparateFog`). */
+function layAtmosphere(
+  rt: WebgpuPagesRuntime,
+  encoder: GPUCommandEncoder,
+  air: boolean,
+  separate: ReturnType<typeof planSeparateFog>,
+  dome: boolean,
+) {
+  if (!separate) {
+    if (air && !dome) encodeSky(rt, encoder)
+    encodeHeightFog(rt, encoder, air)
+    if (air) encodeOpaqueHaze(rt, encoder)
+    return
+  }
+  const fogFirst = air && !dome
+  if (fogFirst) encodeSeparateFog(rt, encoder)
+  if (air) {
+    // The sky pixels are the dome's where one was drawn: the atmosphere draws none of its own there.
+    if (!dome) encodeSky(rt, encoder)
+    encodeOpaqueHaze(rt, encoder)
+  }
+  if (!fogFirst) encodeSeparateFog(rt, encoder)
+}
+
+/** The sky where no surface was drawn (`air`: the image shows an atmosphere), the fog over the lit image
+ *  and the sky, the haze marched on the surfaces (`air` again), then the clouds over them. The temporal pass measures the
+ *  lit image first (`measureBeforeTranslucency`), before any of them lies on it. Where the thin water is shaded over
+ *  the image (`waterWanted`), the clouds are traced here but the sky, the fog, the haze and the clouds' composition wait for the water,
+ *  which is shaded over the lit image unfogged and without sky. */
+export function encodeSkyAndClouds(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  encoder: GPUCommandEncoder,
+  cam: EngineCamera,
+  air: boolean,
+) {
+  if (rt.gpu.hdrView) measureBeforeTranslucency(rt, encoder, rt.gpu.hdrView)
+  // The fog drawn into textures of its own is composed over the image with the sky and the haze in it where the sky pass drew a dome
+  // (the scene has a sky material for this view), else before them (`lay`), so the share of the image its scattering takes holds them or
+  // not, and is laid over the image once the clouds are in it (`finishSeparateFog`).
+  const separate = planSeparateFog(rt, device, cam, air)
+  const dome = skyDrawn(rt)
+  const water = holdsForWater(rt)
+  // An image's held work never outlives it: one an earlier image left unplayed is dropped here.
+  afterWater.delete(rt)
+  if (water)
+    afterWater.set(rt, {
+      lay: () => layAtmosphere(rt, encoder, air, separate, dome),
+      finish: () => finishSeparateFog(rt, encoder),
+    })
+  else layAtmosphere(rt, encoder, air, separate, dome)
+  // The clouds are the sky's code's: none while it is absent.
+  skyCode()?.encodeClouds(rt, device, encoder, cam, air, water)
+  if (!water) finishSeparateFog(rt, encoder)
+}
+
+/** The composition of the clouds the image held back for the water (none where it held none), encoded now: over the image the water was
+ *  shaded over, `water` the texture whose alpha marks the water's pixels, none where it drew none. */
+function composeDeferredClouds(rt: WebgpuPagesRuntime, water?: GPUTextureView) {
+  const view = rt.gpu.clouds
+  const held = view?.deferred
+  if (!view || held?.stage !== 'water') return
+  view.deferred = undefined
+  held.compose(water)
+}
+
+/** The debug view of the cloud tracing (`cloudDebugView`), laid over the lit image once the translucent surfaces are drawn: the
+ *  composition the view held back, encoded now, once. Nothing where the view has no debug view. */
+export function encodeCloudDebugView(rt: WebgpuPagesRuntime) {
+  const view = rt.gpu.clouds
+  const held = view?.deferred
+  if (!view || held?.stage !== 'translucency') return
+  view.deferred = undefined
+  held.compose()
+}
+
+/** What the image held back for the water, in order after it: the sky, the fog, the haze, then the clouds' composition
+ *  (`water` as `composeDeferredClouds` has it). Nothing where nothing was held, so the stage that finds the water done and the one
+ *  that closes the image can both call it: it plays once. */
+export function encodeAfterWater(rt: WebgpuPagesRuntime, water?: GPUTextureView) {
+  const held = afterWater.get(rt)
+  if (held) {
+    afterWater.delete(rt)
+    held.lay()
+  }
+  composeDeferredClouds(rt, water)
+  held?.finish()
+}

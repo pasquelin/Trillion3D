@@ -1,143 +1,193 @@
-import { STANDARD_LIGHTING_WGSL } from '../standardLighting.ts';
-import { DIRECT_LIGHTING_WGSL } from '../direct/lightingWgsl.ts';
-import { BOUNCE_APPLY_WGSL } from '../../bounce/applyWgsl.ts';
-import { TONE_MAPPING_WGSL } from '../toneMappingWgsl.ts';
+import { FULLSCREEN_VERTEX } from '../../gpu/shader/fullscreenTriangle.ts'
+import { DISPLAY_VALUE_WGSL } from '../toneMappingWgsl.ts'
+import { toneReadWgsl } from '../toneLutRead.ts'
+import { TONE_MAPPING_RANK } from '../../../../sdk-core/src/scene/core/environment.ts'
+import { AS_IS_FLAG, SURFACE_MODEL_MASK } from '../../materials/surface/surfaceModelWord.ts'
+import { FINISH_WGSL } from '../../post/finish/finishWgsl.ts'
+import { CATMULL_ROM_TAPS_WGSL } from '../../post/taa/historyWgsl.ts'
+import {
+  FINISH_HOOKS_WGSL,
+  PLAIN_HOOKS_WGSL,
+  SHARPEN_WGSL,
+  UNSHARPENED_WGSL,
+} from './composeFragments.ts'
+import { linearToSrgb, luminance } from '../../../../math/src/wgsl/color.ts'
+import { bilinear4, clampToExtent } from '../../../../math/src/wgsl/sampling.ts'
+import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
+import { VIEW_WGSL } from './worldAtWgsl.ts'
 
-export const FULLSCREEN_VERTEX = `@vertex fn fullscreen(@builtin(vertex_index) i:u32)->@builtin(position) vec4f{return vec4f(f32(i32(i&1u)*4-1),f32(i32(i>>1u)*4-1),0.0,1.0);}`;
-/** Last link of every composition: linear radiance carried into display space. */
-const SRGB_WGSL = `
-fn linearToSrgb(c:vec3f)->vec3f{return select(1.055*pow(max(c,vec3f(0.0)),vec3f(0.41666))-0.055,c*12.92,c<vec3f(0.0031308));}`;
-/** View uniform, shared by both programs and by the water composite: `viewport` carries the
- *  size, the raw-output flag of diagnostic views and the rank of a sampled image
- *  (`../direct/lightSamplingWgsl.ts`); `lightParams` the contract light count, tiles in X and Y, and
- *  exposure, applied before the display curve (P4); `display.x` the rank of that curve
- *  (`../toneMappingWgsl.ts`). The environment's irradiance travels with the lights. */
-export const VIEW_WGSL = `struct View{inverseViewProjection:mat4x4f,camera:vec4f,viewport:vec4f,background:vec4f,lightParams:vec4f,display:vec4f,}`;
-/** World position of a pixel at a depth, reconstructed through that view: the one reading of
- *  the depth buffer every fullscreen pass shares. */
-export const WORLD_AT_WGSL = `
-fn worldAt(pixel:vec2f,z:f32)->vec3f{
- let ndc=vec4f(pixel.x/view.viewport.x*2.0-1.0,1.0-pixel.y/view.viewport.y*2.0,z,1.0);
- let world=view.inverseViewProjection*ndc;
- return world.xyz/world.w;
-}`;
-/** The surfaces, their depth and the view: bindings 0 to 5 of every pass that lights a surface
- *  buffer — the deferred resolve, and the water composite on the same numbers. */
-export const SURFACE_BINDINGS_WGSL = `
-@group(0) @binding(0) var baseMetal:texture_2d<f32>;
-@group(0) @binding(1) var normalRough:texture_2d<f32>;
-@group(0) @binding(2) var emissiveAo:texture_2d<f32>;
-@group(0) @binding(3) var flags:texture_2d<u32>;
-@group(0) @binding(4) var depth:texture_depth_2d;
-@group(0) @binding(5) var<uniform> view:View;`;
+// THE COMPOSITION OF THE LIT IMAGE onto the display, as WGSL: the plain and the finishing programs of
+// the lit chain, and the unlit view's. The passes that light the image are `litProgram.ts`'s.
+
+/** Whether the composition reads the as-is pixels of a debug view (`asIs`), or none in a frame that
+ *  holds none (`flagless`, OMB-11). */
+export type ComposeInput = 'asIs' | 'flagless'
+
 /**
- * Unlit view: material albedo as-is, with no light, no ambient and no emission. This is not
- * a light, it is a diagnostic view — the one geometry benches that compare images pixel for
- * pixel ask for, and the one the engine renders by default as long as no light is declared,
- * because a scene with no source has nothing to light (P6).
+ * A debug view's as-is pixel (a normal or depth surface, `AS_IS_FLAG` in the shading model's bits,
+ * the page marks above them ignored), composed after the temporal
+ * pass and the chain as a buffer is visualised: the surface's flag and its base colour — what the
+ * opaque resolve wrote for it (`colourPassWgsl.ts`) — read at the render texel under the display
+ * pixel (`view.surface`, the surfaces' render pixels per display pixel), unfiltered, and shown with
+ * the sRGB transfer alone, exactly, no dither. The image's light, the transparents over it and
+ * the temporal pass's history are none of it. A raw view's output (`view.viewport.z`) is the
+ * chain's. Two loads a pixel, the second on an as-is pixel alone.
  */
-export const UNLIT_LIGHTING_SHADER = `
-${VIEW_WGSL}
-${SURFACE_BINDINGS_WGSL}
-${FULLSCREEN_VERTEX}
-@fragment fn lightSurface(@builtin(position) pixel:vec4f)->@location(0) vec4f{
- let coord=vec2i(pixel.xy);let flag=textureLoad(flags,coord,0).r;
- if(flag==0u){return vec4f(0.0);}
- return vec4f(textureLoad(baseMetal,coord,0).rgb,1.0);
-}`;
-/** Contract bindings: declared lights, their per-tile lists and their shadow pool. The shadow
- *  records and page table, binding 8, are declared with the shadow read (`directShadowWgsl`). */
-export const CONTRACT_BINDINGS_WGSL = `
-@group(0) @binding(6) var<storage,read> directLights:DirectLights;
-@group(0) @binding(7) var<storage,read> tileLights:array<u32>;
-@group(0) @binding(9) var shadowAtlas:texture_depth_2d;
-@group(0) @binding(10) var shadowSampler:sampler_comparison;`;
-/** Shared body of the two contract programs: only the bounce lines separate them. */
-const contractSurface = (bounce: string, diagnostic = '') => `
-${FULLSCREEN_VERTEX}
-${WORLD_AT_WGSL}
-@fragment fn lightSurface(@builtin(position) pixel:vec4f)->@location(0) vec4f{
- let coord=vec2i(pixel.xy);let flag=textureLoad(flags,coord,0).r;
- if(flag==0u){return vec4f(0.0);}
- let base=textureLoad(baseMetal,coord,0);
- if(flag==1u||flag==3u){return vec4f(base.rgb,1.0);}
- let normal=textureLoad(normalRough,coord,0);let emissive=textureLoad(emissiveAo,coord,0);
- let z=textureLoad(depth,coord,0);
- let P=worldAt(pixel.xy,z);
- // The pixel's footprint at its depth, the unit its shadow level is chosen in.
- shadowFootprint=length(worldAt(pixel.xy+vec2f(1.0,0.0),z)-P);
- let V=normalize(view.camera.xyz-P*view.camera.w);let N=normalize(normal.xyz);
- surfaceModel=flag;
- ${diagnostic}
- let lit=contractLighting(base.rgb,base.a,normal.a,N,V,P,emissive.a,pixel.xy);
- let ambient=environmentLighting(base.rgb,base.a,N,emissive.a);
- return vec4f(lit+ambient+emissive.rgb${bounce},1.0);
-}`;
+const AS_IS_PIXEL = ` if(view.viewport.z==0.0){
+  let texel=min(vec2i(pixel.xy*view.surface.xy),vec2i(view.surface.zw));
+  if((textureLoad(asIsFlags,texel,0).r&${SURFACE_MODEL_MASK}u)==${AS_IS_FLAG}u){return vec4f(linearToSrgb(textureLoad(asIsBase,texel,0).rgb),1.0);}
+ }
+`
+
 /**
- * Contract program: deferred resolve lit by the declared lights only, with their shadows.
- * No ambient term, no constant sky, no light written in the scene is added (P6). Surfaces
- * marked unlit or in display space come out as-is, as before: they are materials with no
- * response to light, not lit surfaces.
+ * The pipeline constants a composition is compiled with (`droppingKey`, `compositions.ts`), each a
+ * test the frame's uniforms answer the same for every pixel, kept by default and dropped where the
+ * frame told the pipeline its answer: `UPSCALES` false, the source is at the display's size — no
+ * Catmull-Rom read of it is compiled —; `FRINGES` false, the finishing draws no colour fringe — no
+ * read of the shifted red and green; `SHARPENS` false, the lit chain's sharpening strength is 0 —
+ * no read of the pixel's cross (`SHARPEN_WGSL`). A test dropped is a branch never taken: the image
+ * is the same to the bit, and the program holds fewer registers, which a pixel's latency is hidden
+ * by (measured on an M2 Max at 4112 × 2294: the finishing composition from 0.95 to 0.47 ms).
  */
-export const DIRECT_LIGHTING_SHADER = `
-${VIEW_WGSL}
-${SURFACE_BINDINGS_WGSL}
-${CONTRACT_BINDINGS_WGSL}
-${STANDARD_LIGHTING_WGSL}
-${DIRECT_LIGHTING_WGSL}
-${contractSurface('')}`;
+const composeOverrides = 'override UPSCALES:bool=true;'
+
+/** The pipeline constants of a composition that keeps the source's test where `upscales`, the
+ *  fringe's where `fringes` and the sharpening's where `sharpens` (`composeOverrides`; the fringe's
+ *  is declared by a finishing program alone, `FINISH_HOOKS_WGSL`, the sharpening's by a lit one
+ *  alone, `SHARPEN_WGSL`: `lit`). */
+export function composeConstants(
+  finish: boolean,
+  upscales: boolean,
+  fringes: boolean,
+  lit: boolean,
+  sharpens: boolean,
+) {
+  const constants: Record<string, number> = { UPSCALES: upscales ? 1 : 0 }
+  if (finish) constants.FRINGES = fringes ? 1 : 0
+  if (lit) constants.SHARPENS = sharpens ? 1 : 0
+  return constants
+}
+
+/** What linear radiance goes through before the display value: `exposed`, the radiance with its
+ *  exposure applied, the expression of the curve's rank, and `lit`, the chain of programs lit by
+ *  declared lights: the display value is read from the tone table (`toneShown`,
+ *  `../toneLutRead.ts`) and the source is sharpened before the curve (`composeFragments.ts`); the
+ *  unlit chain is `displayValue` of the curve `none`, the sRGB transfer alone. */
+type Chain = { exposed: string; curve: string; lit: boolean }
+
 /**
- * The same program, plus bounced light: probe irradiance multiplied by the pixel's diffuse
- * albedo, added to the direct. It is a separate program, not a branch, so a session without
- * bounce runs exactly the previous shader, bit for bit.
+ * Composition, one source for two separate programs — never a branch in the shader. What differs
+ * between the plain and the finishing program is four functions (`composeFragments.ts`).
+ * `chain` is what linear radiance goes through before the display value: the tone table's read
+ * (`toneShown`), `displayValue` for the unlit chain. The image's alpha (opaque unless the view carries one, `propagateAlpha`) and the raw output of diagnostic views are shared,
+ * and so are debug views: an as-is pixel is drawn over the chain's output (`AS_IS_PIXEL`), since a
+ * normal or depth material is never exposed nor tone mapped; every other pixel gets the chain, bit
+ * for bit as a frame with none (`flagless`).
+ * With `finish`, `hdr` is the image the effect chain's last bloom read, and the composition
+ * finishes it (`finished`, `../../post/finish/finishWgsl.ts`): its colour fringe, local exposure,
+ * the bloom's glow added, the vignette and the grain, before the exposure and the curve, and the
+ * dither (`ditherOf`) added to the colour shown.
+ * The source is read where the display pixel falls in it (`view.source`): at its size, its pixel
+ * as it is; drawn below it with no temporal resolve to rebuild it (`../../webgpu/pages/state/
+ * renderScale.ts`), its neighbourhood blended by the Catmull-Rom cubic in five bilinear reads —
+ * the one upscale of such an image, held to the colours a pixel can show —, the glow and the local
+ * exposure's layers read at the same place. A pipeline told the source is at the display's size
+ * holds no cubic read (`composeOverrides`).
  */
-export const BOUNCE_LIGHTING_SHADER = `
-${VIEW_WGSL}
-${SURFACE_BINDINGS_WGSL}
-${CONTRACT_BINDINGS_WGSL}
-${STANDARD_LIGHTING_WGSL}
-${DIRECT_LIGHTING_WGSL}
-${BOUNCE_APPLY_WGSL}
-${contractSurface(
-  '+bounceLighting(base.rgb,base.a,N,P,emissive.a)',
-  'if(bounceOnly()){return vec4f(bounceIrradiance(N,P,view.lightParams.w),1.0);}',
-)}`;
-/**
- * Composition, one source for two separate programs — never a branch in the shader.
- * `chaine` is what linear radiance goes through before sRGB, and `courbe` what must be
- * declared for that. Background, premultiplication and the raw output of diagnostic views are shared.
- */
-const composeSource = (courbe: string, chaine: string) => `
-${VIEW_WGSL}
+const composeSource = (chain: Chain, input: ComposeInput, finish: boolean) => {
+  const read = input === 'asIs'
+  // The lit chain reads the tone table, bound after the as-is pixels' textures
+  // (`toneReadEntries`, `compositions.ts`).
+  const shown = chain.lit
+    ? `toneShown(${chain.exposed},${chain.curve})`
+    : `displayValue(${chain.exposed},${chain.curve})`
+  return wgslProgram(
+    `
+${composeOverrides}
 @group(0) @binding(0) var hdr:texture_2d<f32>;
 @group(0) @binding(1) var<uniform> view:View;
-${FULLSCREEN_VERTEX}
-${SRGB_WGSL}${courbe}
+${read ? '@group(0) @binding(2) var asIsFlags:texture_2d<u32>;\n@group(0) @binding(3) var asIsBase:texture_2d<f32>;' : ''}
+fn sourceBilinear(at:vec2f)->vec4f{
+ let t=at-0.5;let i=vec2i(floor(t));let f=t-floor(t);let size=vec2i(view.source.zw)+1;
+ let a=clampToExtent(i,size);let b=clampToExtent(i+1,size);
+ return bilinear4(textureLoad(hdr,a,0),textureLoad(hdr,vec2i(b.x,a.y),0),textureLoad(hdr,vec2i(a.x,b.y),0),textureLoad(hdr,b,0),f);
+}
+fn sourceBicubic(at:vec2f)->vec4f{
+ var taps=catmullRomTaps(at,vec2f(1.0),vec2f(1.0));
+ var sum=vec4f(0.0);
+ for(var k=0;k<5;k++){sum+=sourceBilinear(taps.uv[k])*taps.weight[k];}
+ return vec4f(max(sum.rgb,vec3f(0.0)),saturate(sum.a));
+}
+fn sourceValue(at:vec2f)->vec4f{
+ if(!UPSCALES||all(view.source.xy==vec2f(1.0))){return textureLoad(hdr,vec2i(at),0);}
+ return sourceBicubic(at);
+}
+${finish ? FINISH_HOOKS_WGSL : PLAIN_HOOKS_WGSL}
+fn composeAt(at:vec2f,source:vec4f,gain:f32)->vec4f{
+ // @cut source -> source keep: ;
+ let value=shownAt(source,at,gain);
+ // @cut finished -> value keep: ;
+ let alpha=select(1.0,saturate(value.a),view.preExposure.z!=0.0);
+ if(view.viewport.z!=0.0){return vec4f(value.rgb,alpha);}
+ let color=${shown};
+ return vec4f(color+ditherAt(at),alpha);
+}
+${chain.lit ? SHARPEN_WGSL : UNSHARPENED_WGSL}
 fn composeColor(pixel:vec4f)->vec4f{
- let value=textureLoad(hdr,vec2i(pixel.xy),0);
- if(value.a==0.0){return view.background;}
- if(view.viewport.z!=0.0){return vec4f(value.rgb,1.0);}
- let color=linearToSrgb(${chaine});
- return vec4f(color*value.a+view.background.rgb*(1.0-value.a),1.0);
+${read ? AS_IS_PIXEL : ''} return composeChain(pixel);
 }
 @fragment fn compose(@builtin(position) pixel:vec4f)->@location(0) vec4f{return composeColor(pixel);}
 struct DisplayOutput{@location(0) capture:vec4f,@location(1) canvas:vec4f,}
 @fragment fn composePresent(@builtin(position) pixel:vec4f)->DisplayOutput{
  let color=composeColor(pixel);
  return DisplayOutput(color,color);
-}`;
+}`,
+    [
+      VIEW_WGSL,
+      ...(finish ? [FINISH_WGSL] : []),
+      FULLSCREEN_VERTEX,
+      linearToSrgb,
+      bilinear4,
+      clampToExtent,
+      CATMULL_ROM_TAPS_WGSL,
+      ...(chain.lit ? [luminance, toneReadWgsl(read ? 4 : 2)] : [DISPLAY_VALUE_WGSL]),
+    ],
+  )
+}
+/** One composition per input: reading the as-is pixels, or none. */
+const composeSources = (chain: Chain, finish = false) => ({
+  asIs: composeSource(chain, 'asIs', finish),
+  flagless: composeSource(chain, 'flagless', finish),
+})
+/** A lit program's compositions: plain, and finishing the image (#963), which read the tone table
+ *  (`lut`). */
+const compositionsOf = (chain: Chain) => ({
+  plain: composeSources(chain),
+  finish: composeSources(chain, true),
+  lut: true,
+})
 /**
  * Contract composition: exposure multiplies linear radiance before the display curve the scene
- * chose — ACES unless it chose another —, last link of the chain (P4). That is the one of
- * programs lit by declared lights.
+ * chose — the film curve unless it chose another —, last link of the chain. That is the one of
+ * programs lit by declared lights. The image holds light multiplied by its pre-exposure; the
+ * scale is `view.preExposure.y`: the exposure over that pre-exposure, the scene's number, or, where
+ * it is `'auto'`, the one the GPU measured on this very image and copied there just before
+ * (`../../post/exposure/frame.ts`).
  */
-export const COMPOSE_SHADER = composeSource(
-  TONE_MAPPING_WGSL,
-  'toneMap(value.rgb*view.lightParams.w/max(value.a,1e-6),u32(view.display.x))',
-);
+export const CONTRACT_COMPOSITIONS = compositionsOf({
+  exposed: 'value.rgb*view.preExposure.y',
+  curve: 'u32(view.display.x)',
+  lit: true,
+})
 /**
  * Unlit-view composition: identity, from linear to sRGB and nothing else. With no declared
- * source there is no radiance to expose or bring into the display range (P6) — albedo is
+ * source there is no radiance to expose, finish or bring into the display range — albedo is
  * read as-is, which is what benches that compare images pixel for pixel ask for.
  */
-export const UNLIT_COMPOSE_SHADER = composeSource('', 'value.rgb/max(value.a,1e-6)');
+export const UNLIT_COMPOSITIONS = {
+  plain: composeSources({
+    exposed: 'value.rgb',
+    curve: `${TONE_MAPPING_RANK.none}u`,
+    lit: false,
+  }),
+}

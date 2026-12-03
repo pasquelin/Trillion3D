@@ -1,0 +1,126 @@
+import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { createLentJitter } from '../backend/state/viewOverrides.ts'
+import { setMainRenderScale } from '../backend/state/renderScale.ts'
+import { setWebgpuTemporalAntialiasing } from '../../post/taa/prepare.ts'
+import { CAUSE, STANDING_ASKS } from '../../diagnostic/why/names.ts'
+import { breakHeldFrame, viewGpu } from '../backend/state/view.ts'
+import { createReferenceMean } from './referenceMean.ts'
+import { planarMirrorInView } from '../../modules/planarReflections/engine.ts'
+import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
+import { watchRingGrowth } from '../../gpu/core/readbackRing.ts'
+
+/** Where one sample of a pixel is taken, in pixels from its centre, x right and y up. */
+export interface SampleOffset {
+  x: number
+  y: number
+}
+
+/**
+ * The engine's side of a reference capture on the main view (`referenceCapture.ts`), from `standReference` to its
+ * `release`. The world's clock stands meanwhile, as the capture takes no step of the world: the hold asks only the
+ * every-image terms and the unsettled work not owed to a clock alone (`STANDING_ASKS`), since none of the others
+ * changes the image.
+ */
+export interface ReferenceStand {
+  /** Before a frame of the hold: the exposure jumps to its target at the image the frame draws, as at a view cut — the
+   *  meter's own jump, which no world's seconds are needed for (`ExposureMeter.jumpNext`); its adaptation, which the
+   *  standing clock never moves on, is asked of no image (`STANDING_ASKS`). The main view's draws are forced from the
+   *  stand on (`WebgpuTimingState.forced`), so a frame the view would hold still draws its image all the same: the jump
+   *  is metered whether the view already held or not, a meter caught mid-adaptation brought to its target. */
+  settleExposure(): void
+  /** After the hold: the exposure it settled and its pre-exposure are kept for every sample, each forced frame a new
+   *  image of the still view, the noise's clock one image on, counted from here (`noiseFrame`'s anchor) — the samples
+   *  meet the noise's indices 1 to N whatever the frames the view was held for before —, and the mean of their light
+   *  lent to the main view (`ViewOverrides.mean`, `createReferenceMean`), which the display reads: the image the last
+   *  sample shows is the reference. Refused by name where the device cannot make the mean (`REFERENCE_TOO_LARGE`), and
+   *  while a planar mirror is in view (`REFERENCE_PLANAR_MIRROR`). */
+  beginSamples(): Promise<void>
+  /** Before a sample's frame: the main view's image is drawn shifted by `offset` pixels, a jitter lent to its render
+   *  matrices (`ViewOverrides.jitter`, `taaRenderMatrix`) as the temporal pass's own is; the engine camera, the view's
+   *  fingerprint, the cut and the motion stay those of the still view. */
+  sample(offset: SampleOffset): void
+  /** After a sample's frame: refused by name where a planar mirror is in the image it drew (`REFERENCE_PLANAR_MIRROR`). */
+  sampleDrawn(): void
+  /** The main view as it was: the render scale, the temporal antialiasing and the terms asked given back, no jitter nor
+   *  mean lent — the mean's targets destroyed —, no draw forced, the readback rings back to what they held at the stand
+   *  (`watchRingGrowth`), and drawn again: the image shown is the reference. */
+  release(): void
+}
+
+/** Refuses a reference while a planar mirror is in view (`planarMirrorInView`): its reflection is not drawn in the
+ *  device proof's mirror world, and the capture's hold does not wait for the mirror's own (#1565). */
+function refuseMirror(rt: WebgpuPagesRuntime, mirrorInView: typeof planarMirrorInView) {
+  const mirror = mirrorInView(rt)
+  if (mirror === undefined) return
+  throw new EngineError(
+    'REFERENCE_PLANAR_MIRROR',
+    `The planar mirror ${mirror} is in view: a reference does not draw one yet (#1565), no reference is drawn`,
+    { mirror },
+  )
+}
+
+/**
+ * Stands the main view for a reference capture: drawn at render scale 1 — set only where the page asked another, so a
+ * view already drawn so keeps its hold — with no temporal antialiasing, the hold asking its standing terms
+ * (`ReferenceStand`). Refused by name, before anything is stood, while a planar mirror is in view, and so are the
+ * samples where one came into view during the hold or is in a sample's own image (`REFERENCE_PLANAR_MIRROR`). What it
+ * changed is given back at its release, the render scale and the temporal antialiasing among it.
+ */
+export function standReference(
+  rt: WebgpuPagesRuntime,
+  meanOf: typeof createReferenceMean = createReferenceMean,
+  mirrorInView: typeof planarMirrorInView = planarMirrorInView,
+): ReferenceStand {
+  refuseMirror(rt, mirrorInView)
+  const { main } = rt.views,
+    { hold } = rt.run.gate
+  const { bounds, asked: scale } = main.scale
+  const scaled = bounds.min !== 1 || bounds.max !== 1
+  if (scaled) setMainRenderScale(rt, 1)
+  const level = viewGpu(rt, main).temporalLevel
+  setWebgpuTemporalAntialiasing(rt, 'off')
+  const { overrides } = main,
+    jitter = createLentJitter()
+  main.overrides = { ...overrides, jitter }
+  const { asks } = hold
+  hold.asks = STANDING_ASKS
+  const releaseRings = watchRingGrowth(rt.gpu.device)
+  const releaseForced = rt.timing.forced.ask(1)
+  let mean: Awaited<ReturnType<typeof meanOf>> | undefined
+  return {
+    settleExposure: () => rt.gpu.exposure?.jumpNext(true, undefined),
+    async beginSamples() {
+      refuseMirror(rt, mirrorInView)
+      rt.gpu.exposure?.jumpNext(false, rt.run.gate.temporalRevision)
+      mean = await meanOf(rt)
+      main.overrides = { ...main.overrides, mean }
+      rt.run.gate.hold.noise.anchor = rt.run.frame
+    },
+    sample({ x, y }) {
+      jitter.offset[0] = x
+      jitter.offset[1] = y
+      jitter.grid[0] = rt.gpu.targetSize[0]
+      jitter.grid[1] = rt.gpu.targetSize[1]
+    },
+    sampleDrawn: () => refuseMirror(rt, mirrorInView),
+    release() {
+      // What it set goes back where it still holds: a scale or a level the page wrote meanwhile stays.
+      hold.asks = asks
+      if (scaled && main.scale.asked === 1) setMainRenderScale(rt, scale)
+      if (viewGpu(rt, main).temporalLevel === 'off') setWebgpuTemporalAntialiasing(rt, level)
+      // Only what it lent goes back, the jitter and the mean: what else the view's overrides came to hold meanwhile stays.
+      const { jitter: lent, mean: summed, ...rest } = main.overrides
+      const back = lent === jitter ? overrides.jitter : lent
+      main.overrides = {
+        ...rest,
+        ...(back && { jitter: back }),
+        ...(summed !== mean && summed && { mean: summed }),
+      }
+      mean?.destroy()
+      releaseForced()
+      releaseRings()
+      // The image shown is the reference: the view is drawn again as it is.
+      breakHeldFrame(rt, main, CAUSE.referenceReleased)
+    },
+  }
+}

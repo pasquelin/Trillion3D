@@ -5,10 +5,9 @@
 //! ceiling, the decompression buffer against that ceiling and against the length the index
 //! announces. A supercompression that would return something other than that length is a
 //! refusal, not a half-filled buffer.
-use super::format::{self, Layout};
+use super::format;
 use super::header::{self, Surface};
 use super::{DATA_TRUNCATED, FORMAT_UNSUPPORTED, TOO_LARGE};
-use crate::plugins::image::blocks as shared;
 use crate::plugins::image::DecodedImage;
 use crate::plugins::image::{surface_budget, RGBA8_PIXEL_BYTES};
 use std::borrow::Cow;
@@ -24,17 +23,7 @@ pub(super) fn decode(
     surface_budget(width, height, RGBA8_PIXEL_BYTES, max_alloc, TOO_LARGE)?;
     let needed = layout.level_bytes(width, height);
     let level = plain(surface, bytes, needed, max_alloc)?;
-    let (width, height) = (width as usize, height as usize);
-    let rgba = match layout {
-        Layout::Blocks { bytes, decode } => {
-            shared::to_rgba8(decode, bytes, &level, width, height, DATA_TRUNCATED)?
-        }
-        Layout::Rgba8 => level
-            .get(..width * height * 4)
-            .ok_or(DATA_TRUNCATED)?
-            .to_vec(),
-    };
-    shared::image(surface.width, surface.height, rgba, DATA_TRUNCATED)
+    layout.decode(&level, width, height, DATA_TRUNCATED)
 }
 
 /// The level's bytes once its supercompression is undone. Without supercompression, they are
@@ -58,7 +47,7 @@ fn plain<'a>(
     if announced < needed {
         return Err(DATA_TRUNCATED);
     }
-    let mut decoder = ruzstd::StreamingDecoder::new(level).map_err(|_| DATA_TRUNCATED)?;
+    let mut decoder = ruzstd::decoding::StreamingDecoder::new(level).map_err(|_| DATA_TRUNCATED)?;
     let mut out = Vec::with_capacity(surface.plain);
     decoder
         .by_ref()
@@ -69,4 +58,34 @@ fn plain<'a>(
         return Err(DATA_TRUNCATED);
     }
     Ok(Cow::Owned(out))
+}
+
+#[cfg(test)]
+mod tests {
+    // Behaviour: every Zstandard decoder built into the compiler is `ruzstd` 0.9.1 or later —
+    // `basisu`'s through `vendor/ruzstd-0.7` —, the first that bounds what one block decodes to.
+    #[test]
+    fn every_zstandard_decoder_is_the_bounded_one() {
+        let lock = include_str!("../../../../Cargo.lock");
+        let registry: Vec<(u32, u32, u32)> = lock
+            .split("[[package]]")
+            .filter(|package| package.contains("name = \"ruzstd\"") && package.contains("source ="))
+            .filter_map(|package| package.split("version = \"").nth(1)?.split('"').next())
+            .map(|version| {
+                let parts: Vec<u32> = version
+                    .split('.')
+                    .map(|n| n.parse().expect("a ruzstd version's number"))
+                    .collect();
+                let [major, minor, patch] = parts[..] else {
+                    panic!("a ruzstd version of three numbers: {version}")
+                };
+                (major, minor, patch)
+            })
+            .collect();
+        assert!(!registry.is_empty(), "ruzstd is in the lock");
+        assert!(
+            registry.iter().all(|&version| version >= (0, 9, 1)),
+            "a ruzstd before 0.9.1 is built in: {registry:?}"
+        );
+    }
 }

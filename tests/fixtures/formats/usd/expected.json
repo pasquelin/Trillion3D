@@ -59,7 +59,7 @@
     "meshInstances": 1,
     "textures": 1
   },
-  "formatVersion": 6,
+  "formatVersion": 14,
   "images": [
     {
       "mimeType": "image/png",
@@ -67,7 +67,7 @@
       "uri": "textures/checker.png"
     }
   ],
-  "manifestBinaryVersion": 7,
+  "manifestBinaryVersion": 23,
   "materials": [
     {
       "alphaMode": "BLEND",
@@ -135,13 +135,13 @@
     {
       "children": [2],
       "matrix": [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0],
-      "name": "usd-root"
+      "name": "root"
     }
   ],
   "notes": [],
   "plugin": {
     "name": "usd",
-    "version": "usd-openusd-0.7.0-gltf-8"
+    "version": "usd-openusd-0.8.0-gltf-10"
   },
   "primitives": 2,
   "rule": "The driver yields the composed scene and nothing else: polygons fan-triangulated, one primitive per material part, normals and primvars:st resolved by their interpolation, UsdPreviewSurface to pbrMetallicRoughness, and the layer's unit and up-axis carried by the scene root.",
@@ -155,11 +155,11 @@
   ],
   "scenePlugin": {
     "name": "usd",
-    "version": "usd-openusd-0.7.0-gltf-8"
+    "version": "usd-openusd-0.8.0-gltf-10"
   },
-  "selectedNodes": [0],
+  "selectedNodes": 1,
   "selectedTriangles": 4,
-  "sidecarSha256": "b061bfc6f28d6f9242a4064d4139d28dff71c084794ab8ed23acca9e2dbbff7c",
+  "sidecarSha256": "4bf545d416bc0ff05fb2b520488e51829b5c802916aa82bd00afc7e6ac3b9018",
   "sourceTriangles": 4,
   "textures": [
     {

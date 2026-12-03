@@ -69,7 +69,7 @@ impl Project {
             meta_files: 0,
         };
         let complete = walk(root, &mut |path, name| {
-            if cancelled.load(Ordering::Relaxed) {
+            if crate::plugins::scene::cancel::raised(cancelled) {
                 return false;
             }
             if name.ends_with(".meta") {
@@ -79,7 +79,7 @@ impl Project {
             true
         });
         if !complete {
-            return Err(CompilerError::new("CANCELLED", "Import cancelled"));
+            return Err(crate::CompilerError::cancelled());
         }
         Ok(project)
     }
@@ -100,18 +100,6 @@ impl Project {
     /// File this GUID names.
     pub(super) fn asset(&self, guid: &str) -> Option<&Path> {
         self.by_guid.get(guid).map(PathBuf::as_path)
-    }
-
-    /// URI of an asset relative to the served directory, escaped as any relative URI reference:
-    /// `%`, `#`, space and anything that is not an unreserved character are written there as
-    /// `%XX`, otherwise the engine would request another file, or none. `None` when the asset
-    /// is outside this directory: the engine could not request it.
-    pub(super) fn relative_uri(&self, asset: &Path) -> Option<String> {
-        let relative = normalise(asset)
-            .strip_prefix(normalise(&self.source_dir))
-            .map(Path::to_path_buf)
-            .ok()?;
-        Some(crate::uri::encode_relative(&relative))
     }
 }
 
@@ -144,10 +132,5 @@ pub(super) fn assets_root(scene: &Path) -> PathBuf {
             found = Some(ancestor.to_path_buf());
         }
     }
-    found.unwrap_or_else(|| {
-        scene
-            .parent()
-            .filter(|parent| !parent.as_os_str().is_empty())
-            .map_or_else(|| PathBuf::from("."), Path::to_path_buf)
-    })
+    found.unwrap_or_else(|| crate::compiler::source::safe_path::parent_or_dot(scene).to_path_buf())
 }

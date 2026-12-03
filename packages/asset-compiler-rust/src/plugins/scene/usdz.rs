@@ -3,8 +3,7 @@
 //! place, never to shrink them. This driver extracts it under the cache, then yields to the
 //! router what it extracted; it reads no geometry and re-encodes nothing.
 //!
-//! Provenance: AOUSD *OpenUSD Core Specification* for the package layout, PKWARE APPNOTE
-//! 6.3.10 for the container, read by `archive/zip_reader.rs`, shared with the `zip` driver.
+//! The container is read by `archive/zip_reader.rs`, shared with the `zip` driver.
 //!
 //! The extracted directory carries the layer and the images beside it: the router recognises
 //! the `usd` driver there, which resolves image URIs against that same directory. An archive
@@ -50,9 +49,11 @@ impl ScenePlugin for Usdz {
     }
     fn prepare(&self, request: &SceneRequest<'_>) -> Result<PreparedScene> {
         let source = archive::only_input(request, self)?;
-        let layer = layout(source)?;
+        // The central directory is read once: the layout is judged on it, then it extracts.
+        let mut opened = archive::zip_reader::open(source)?;
+        let layer = layout(source, &mut opened)?;
         archive::container(request, self, Some(&layer), |file, root| {
-            archive::zip_reader::extract(request, file, root)
+            archive::zip_reader::extract(request, opened, file, root)
         })
     }
 }
@@ -62,8 +63,7 @@ impl ScenePlugin for Usdz {
 /// announced is refused too, that is a local header the reader could not place. The
 /// specification then wants the **first** entry to be the package's USD layer: it is the one
 /// that carries the scene, and everything that follows it is only a resource.
-fn layout(source: &Path) -> Result<String> {
-    let mut archive = archive::zip_reader::open(source)?;
+fn layout(source: &Path, archive: &mut archive::zip_reader::Opened) -> Result<String> {
     let mut first: Option<String> = None;
     for index in 0..archive.len() {
         let entry = archive

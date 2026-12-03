@@ -7,7 +7,7 @@
 //! parser — YAML without a tag, which `yaml-rust2` (MIT OR Apache-2.0, version pinned in
 //! `Cargo.toml`) reads as-is. Data only: no script, no code and no Unity library enters here.
 use std::collections::BTreeMap;
-use yaml_rust2::{yaml::Yaml, YamlLoader};
+use yaml_rust2::yaml::Yaml;
 
 /// A serialized object: its Unity class, its body, and the `stripped` flag of a prefab hook
 /// (the object is then only an attachment point, its content lives in the source prefab).
@@ -48,7 +48,7 @@ impl Document {
                 unreadable.push(format!("unreadable header: {header}"));
                 continue;
             };
-            match YamlLoader::load_from_str(body) {
+            match super::load::documents(body) {
                 Ok(documents) => match single_value(&documents) {
                     Some(body) => {
                         let entry = Entry {

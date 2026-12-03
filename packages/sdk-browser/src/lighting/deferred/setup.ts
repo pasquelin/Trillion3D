@@ -1,168 +1,449 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
+import { createFloatAtlas } from '../../gpu/core/floatAtlas.ts'
+import { LIGHT_SHAFT_NO_MASK } from '../lightShafts/layout.ts'
+import { standInBuffer, standInTexture } from '../../gpu/core/standIns.ts'
+import { loadOnlyUsage } from '../../gpu/core/loadOnlyTarget.ts'
+import { arrayView } from '../../gpu/core/textureViews.ts'
+import { BOUNCE_ATLAS_FORMAT } from '../bounce/atlas.ts'
+import { BOUNCE_GRID_BYTES } from '../bounce/uniform.ts'
+import { BEND_MAX_LAYERS } from '../contactShadow/bendDispatches.ts'
 import {
-  MAX_SHADOW_SLICES,
-  PROBE_FLOATS,
-  SHADOW_RECORD_FLOATS,
-} from '../../../../sdk-core/src/index.ts';
-import { SHADOW_REQUEST_WORDS } from '../direct/shadowWgsl.ts';
-import { CONTRACT_SHADOW_BINDINGS } from '../direct/lightingWgsl.ts';
-import { BOUNCE_GRID_BYTES } from '../../bounce/uniform.ts';
-import { PROXY_HEADER_BYTES } from '../../bounce/nodeWgsl.ts';
-import { SUN_FAR_PROXY_BINDING } from '../../gpu/shadow/sunFarShadowWgsl.ts';
-import { DEPTH_COMPARE } from '../../camera/depthConvention.ts';
+  PAGED_SHADOW_PROJECTION_RECORD_BYTES,
+  PAGED_SHADOW_UNIFORMS_BYTES,
+} from '../shadows/pagedShadow/constants.ts'
+import { PAGED_SHADOW_SUN_MASK_FORMAT } from '../shadows/pagedShadow/projection/maskFormat.ts'
+import { PAGED_SHADOW_PROJECTION_VIEW_BYTES } from '../shadows/pagedShadow/projection/projectionView.ts'
+import { HDR_FORMAT } from '../../scene/targetFormats.ts'
+import { REFLECTION_TARGET_LAYERS } from '../reflections/weight.ts'
+import { VIEW_PROBE_FORMATS } from '../bounce/screen/viewProbeLayout.ts'
+import { AO_OCCLUSION_FORMAT } from './ambientOcclusionWgsl.ts'
+import { VOLUMETRIC_LIGHT_FORMAT } from './volumetricLightWgsl.ts'
+import { createFogStandIns } from '../fog/read.ts'
+import { DFAO_READ_WORDS } from '../distanceField/ao/readWgsl.ts'
+import { createNoFieldRead } from '../distanceField/view.ts'
+import { createLightPatternStandIns } from '../lightPattern/standIns.ts'
+import { postSamplers } from '../../gpu/core/postSamplers.ts'
+import { rectAtlasStandIn } from '../rectLightAtlas/bindings.ts'
+import { BLUE_NOISE_FORMAT } from '../../gpu/noise/blueNoiseTextures.ts'
+import { SURFACE_WORDS_FORMAT } from '../../materials/surface/surfaceOutputs.ts'
 
 /**
- * Substitute of the resident proxy: a header of zeros and four words behind it. Presence
- * is zero there, node count too, so no distant-shadow ray is fired and the distant surface
- * stays lit exactly as before that ray existed.
+ * Contract substitute resources: an empty tile list, the sun's empty list, a probe
+ * grid at zero, the paged shadow maps' stand-ins, and what the fog is read through where the scene
+ * has no cubemap and the image builds no volume (`createFogStandIns`). A device without
+ * the maps keeps valid bindings, the light simply unshadowed; a frame without bounce reads zero
+ * probes, hence zero indirect light. The blend pass borrows the same substitutes.
  */
-const PLACEHOLDER_PROXY_BYTES = PROXY_HEADER_BYTES + 16;
+export type DeferredPlaceholders = ReturnType<typeof createDeferredPlaceholders>
 
-/**
- * Bindings of the deferred pass. The unlit view stops at the surfaces and the uniform;
- * the contract program adds the declared lights, their per-tile lists, their shadow slices
- * and the atlas; the bounce one adds the probe grid. None of the three reads a light written
- * in the scene: there is none left. The water composite extends the full list with its own
- * bindings, so a surface lit there is read on the same numbers.
- */
-export function deferredLayoutEntries(
-  direct: boolean,
-  bounce = false,
-  proxy: GPUBufferBindingLayout = { type: 'storage' },
-  marks = true,
-) {
-  const entries: GPUBindGroupLayoutEntry[] = [0, 1, 2, 3, 4].map((binding) => ({
-    binding,
-    visibility: GPUShaderStage.FRAGMENT,
-    texture: {
-      sampleType: binding === 3 ? 'uint' : binding === 4 ? 'depth' : 'unfilterable-float',
-    },
-  }));
-  entries.push({ binding: 5, visibility: GPUShaderStage.FRAGMENT, buffer: { type: 'uniform' } });
-  if (direct)
-    entries.push(
-      { binding: 6, visibility: GPUShaderStage.FRAGMENT, buffer: { type: 'read-only-storage' } },
-      { binding: 7, visibility: GPUShaderStage.FRAGMENT, buffer: { type: 'read-only-storage' } },
-      { binding: 8, visibility: GPUShaderStage.FRAGMENT, buffer: { type: 'read-only-storage' } },
-      { binding: 9, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'depth' } },
-      { binding: 10, visibility: GPUShaderStage.FRAGMENT, sampler: { type: 'comparison' } },
-      // Resident proxy of the sun's distant shadow: a single binding, which carries both
-      // the columns a ray traverses, that ray's settings and the two counters of the
-      // counted frame. That is what lets the blend pass bind it too. Writable here, where the
-      // counters are written; the water composite, which only traces, declares it read-only.
-      { binding: SUN_FAR_PROXY_BINDING, visibility: GPUShaderStage.FRAGMENT, buffer: proxy },
-    );
-  // The shadow pages the resolve reads, recorded for the scheduler: only the opaque resolve asks.
-  if (direct && marks)
-    entries.push({
-      binding: CONTRACT_SHADOW_BINDINGS.requests,
-      visibility: GPUShaderStage.FRAGMENT,
-      buffer: { type: 'storage' },
-    });
-  // Probe grid and their coefficients: bound only by the bounce program, so a session
-  // without bounce keeps exactly the previous layout.
-  if (bounce)
-    entries.push(
-      { binding: 11, visibility: GPUShaderStage.FRAGMENT, buffer: { type: 'uniform' } },
-      { binding: 12, visibility: GPUShaderStage.FRAGMENT, buffer: { type: 'read-only-storage' } },
-    );
-  return entries;
-}
-
-export function createDeferredLayouts(device: GPUDevice, direct: boolean, bounce = false) {
-  return {
-    lighting: device.createBindGroupLayout({ entries: deferredLayoutEntries(direct, bounce) }),
-    composition: device.createBindGroupLayout({
-      entries: [
-        {
-          binding: 0,
-          visibility: GPUShaderStage.FRAGMENT,
-          texture: { sampleType: 'unfilterable-float' },
-        },
-        { binding: 1, visibility: GPUShaderStage.FRAGMENT, buffer: { type: 'uniform' } },
-      ],
-    }),
-  };
-}
-
-/**
- * Contract substitute resources: an empty tile list, shadow records that hold no light and an
- * empty page table, a request buffer nothing reads back, a one-texel pool, and a probe grid at
- * zero. A device that refuses the real atlas thus keeps valid
- * bindings, and the light simply stays without shadow instead of failing the frame; a frame
- * without bounce reads a grid whose probe count is zero, hence an indirect irradiance of
- * exactly zero. The blend pass borrows the same substitutes: one definition of what an
- * absent resource is worth.
- */
-export function createDeferredPlaceholders(device: GPUDevice) {
-  const tiles = device.createBuffer({
-    label: 'Trillion3D empty light tiles',
-    size: 256,
-    usage: GPUBufferUsage.STORAGE,
-  });
-  const slices = device.createBuffer({
-    label: 'Trillion3D empty shadow records',
-    // One table word, rounded up to the struct's 16-byte alignment: WGSL sizes `ShadowData` so,
-    // and a binding four bytes short invalidates every pass that reads it.
-    size: MAX_SHADOW_SLICES * SHADOW_RECORD_FLOATS * 4 + 16,
-    usage: GPUBufferUsage.STORAGE,
-  });
-  const requests = device.createBuffer({
-    label: 'Trillion3D unread shadow requests',
-    size: SHADOW_REQUEST_WORDS * 4,
-    usage: GPUBufferUsage.STORAGE,
-  });
-  const atlas = device.createTexture({
-    label: 'Trillion3D empty shadow atlas',
-    size: [1, 1, 1],
-    format: 'depth32float',
-    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT,
-  });
-  // Shadow-atlas comparison is the engine's: reversed depth, hence `greater`.
-  const sampler = device.createSampler({
-    label: 'Trillion3D shadow comparison',
-    compare: DEPTH_COMPARE,
-    magFilter: 'linear',
-    minFilter: 'linear',
-  });
+/** The empty light tiles, the sun's empty list (no directional light), the probe grid at zero and its cell table (`createDeferredPlaceholders`). */
+function createContractStandIns(device: GPUDevice) {
+  const tiles = standInBuffer(device, 'Trillion3D empty light tiles', 256, GPUBufferUsage.STORAGE)
+  // A count of zero: the sun's pass finds no directional light.
+  const sunRanks = standInBuffer(device, 'Trillion3D empty sun ranks', 16, GPUBufferUsage.STORAGE)
   // The substitute carries the size of `BounceGrid`, read where the struct is written: a binding
   // smaller than what the shader declares is refused by validation, and the device is lost.
-  // At zero, the probe count is too and `sampleBounce` returns without reading a coefficient;
-  // the probe buffer holds a whole probe, so its size also follows the struct.
-  const bounceGrid = device.createBuffer({
-    label: 'Trillion3D empty bounce grid',
-    size: BOUNCE_GRID_BYTES,
-    usage: GPUBufferUsage.UNIFORM,
-  });
-  const probes = device.createBuffer({
-    label: 'Trillion3D empty bounce probes',
-    size: PROBE_FLOATS * 4,
-    usage: GPUBufferUsage.STORAGE,
-  });
-  // The absent proxy: a header of zeros, which the shader reads as a tree with no node and as
-  // an absent distant shadow. Both lighting passes bind the same one, so a session without
-  // proxy renders exactly the same image on opaque and on blend.
-  const proxy = device.createBuffer({
-    label: 'Trillion3D empty resident proxy',
-    size: PLACEHOLDER_PROXY_BYTES,
-    usage: GPUBufferUsage.STORAGE,
-  });
+  // At zero, the probe count is too: no program finds a probe in it.
+  const bounceGrid = standInBuffer(
+    device,
+    'Trillion3D empty bounce grid',
+    BOUNCE_GRID_BYTES,
+    GPUBufferUsage.UNIFORM,
+  )
+  const probes = standInTexture(device, 'Trillion3D empty bounce cell table', BOUNCE_ATLAS_FORMAT)
   return {
     tiles,
-    slices,
-    requests,
-    atlasView: atlas.createView(),
-    sampler,
+    sunRanks,
     bounceGrid,
-    probes,
-    proxy,
-    dispose() {
-      tiles.destroy();
-      slices.destroy();
-      requests.destroy();
-      atlas.destroy();
-      bounceGrid.destroy();
-      probes.destroy();
-      proxy.destroy();
+    probes: arrayView(probes),
+    destroy() {
+      tiles.destroy()
+      sunRanks.destroy()
+      bounceGrid.destroy()
+      probes.destroy()
     },
-  };
+  }
+}
+
+/** The sky light's field-sky occlusion where the image drew none: a cell and the uniform that describes it, which
+ *  the resolve never reads (its program holds no code for it, or its flag says none applies). */
+function createSkyOcclusionStandIns(device: GPUDevice) {
+  const dfaoBent = standInBuffer(
+    device,
+    'Trillion3D empty sky light occlusion',
+    16,
+    GPUBufferUsage.STORAGE,
+  )
+  const dfaoRead = standInBuffer(
+    device,
+    'Trillion3D empty sky light occlusion read',
+    DFAO_READ_WORDS * 4,
+    GPUBufferUsage.UNIFORM,
+  )
+  // A row of no bytes: the read answers 1 (`capsuleIndirectAt`).
+  const capsuleIndirect = standInBuffer(
+    device,
+    'Trillion3D empty indirect body shadows',
+    16,
+    GPUBufferUsage.STORAGE,
+  )
+  return {
+    views: { skyShadowing: { bent: dfaoBent, params: dfaoRead }, capsuleIndirect },
+    destroy() {
+      dfaoBent.destroy()
+      dfaoRead.destroy()
+      capsuleIndirect.destroy()
+    },
+  }
+}
+
+/** The one-texel stand-ins of the lit image's own inputs: the reflection, the view probes' light, the ambient occlusion and the lightmap's light. */
+function createLitImageStandIns(device: GPUDevice) {
+  // One texel of zero: what a resolve bound before its reflection target reads.
+  const reflection = standInTexture(device, 'Trillion3D empty reflection', HDR_FORMAT, {
+    storage: true,
+    layers: REFLECTION_TARGET_LAYERS,
+  })
+  // One texel of zero, its occlusion too: what a resolve reads of the view probes where none ran, and
+  // takes the sky light's irradiance instead (`screenIndirectAt`).
+  const screenIndirect = standInTexture(
+    device,
+    'Trillion3D empty screen indirect',
+    VIEW_PROBE_FORMATS.history,
+  )
+  // One texel of zero, read as storage: the short-range global illumination a resolve reads where the view probes gathered none, which adds none.
+  const screenNearBounce = standInTexture(
+    device,
+    'Trillion3D empty short-range global illumination',
+    VIEW_PROBE_FORMATS.nearBounce,
+    { storage: true },
+  )
+  // The same two as an array of one layer, what a resolve of several closures reads where the probes gathered none of them (it then reads the first closure's).
+  const screenIndirectClosures = standInTexture(
+    device,
+    'Trillion3D empty screen indirect closures',
+    VIEW_PROBE_FORMATS.history,
+  )
+  const screenNearBounceClosures = standInTexture(
+    device,
+    'Trillion3D empty short-range global illumination closures',
+    VIEW_PROBE_FORMATS.nearBounce,
+  )
+  // One texel of zero: what a resolve reads of the ambient occlusion where the image drew none, and applies none
+  // of (`DeferredLighting.setAmbientOcclusion`).
+  const ambientOcclusion = standInTexture(
+    device,
+    'Trillion3D empty ambient occlusion',
+    AO_OCCLUSION_FORMAT,
+  )
+  // One texel of zero: the baked light volume's light where the image gathered none, which adds none
+  // (`volumetricLightWgsl.ts`).
+  const volumetricLight = standInTexture(
+    device,
+    'Trillion3D empty baked light volume light',
+    VOLUMETRIC_LIGHT_FORMAT,
+  )
+  return {
+    views: {
+      reflection: reflection.createView(),
+      screenIndirect: screenIndirect.createView(),
+      screenNearBounce: screenNearBounce.createView(),
+      screenIndirectClosures: screenIndirectClosures.createView({ dimension: '2d-array' }),
+      screenNearBounceClosures: screenNearBounceClosures.createView({ dimension: '2d-array' }),
+      ambientOcclusion: ambientOcclusion.createView(),
+      volumetricLight: volumetricLight.createView(),
+    },
+    destroy() {
+      reflection.destroy()
+      screenIndirect.destroy()
+      screenNearBounce.destroy()
+      screenIndirectClosures.destroy()
+      screenNearBounceClosures.destroy()
+      ambientOcclusion.destroy()
+      volumetricLight.destroy()
+    },
+  }
+}
+
+/** The one-texel stand-ins of the images the fog and the translucent surfaces read: the light shafts' mask, the haze's volume and the surface flags. */
+function createFogImageStandIns(device: GPUDevice) {
+  // One white texel: the light shafts' mask where the image drew none, which multiplies the fog by 1.
+  const lightShaft = standInTexture(
+    device,
+    'Trillion3D empty light shaft mask',
+    LIGHT_SHAFT_NO_MASK.format,
+    { fill: LIGHT_SHAFT_NO_MASK.fill },
+  )
+  // One cell of zero: the haze's volume where the image builds none; the view block says so
+  // (`VIEW_SLOT.haze`) and the read answers no haze before it samples (`aerialPerspective`).
+  const hazeVolume = standInTexture(device, 'Trillion3D empty haze volume', 'rgba16float', {
+    dimension: '3d',
+  })
+  // One texel of zero: the flags a translucent surface's contact shadow ray reads where the image drew no surfaces
+  // (`BLEND_BINDINGS.surfaceFlags`), those of a surface that casts.
+  const surfaceFlags = standInTexture(
+    device,
+    'Trillion3D empty surface flags',
+    SURFACE_WORDS_FORMAT,
+    { storage: true },
+  )
+  return {
+    views: {
+      surfaceFlags: surfaceFlags.createView(),
+      lightShaft: lightShaft.createView(),
+      hazeVolume: hazeVolume.createView(),
+    },
+    destroy() {
+      surfaceFlags.destroy()
+      lightShaft.destroy()
+      hazeVolume.destroy()
+    },
+  }
+}
+
+/** The stand-ins of the light inputs a scene may name none of: the light profiles, the contact shadows, the volumes' shadows and the ambient cubemap. */
+function createLightInputStandIns(device: GPUDevice) {
+  // One texel of zero: the light profiles' atlas where the scene names none, bound by the twin programs that hold the profile code
+  // (`twinOf`): a lane of 0 never reads it.
+  const lightProfile = standInTexture(device, 'Trillion3D empty light profile', 'r16float')
+  // One texel: the screen-space contact shadows' array where the image marched none (`contactBendWgsl` takes no layer from a one-texel texture).
+  const contactBend = standInTexture(
+    device,
+    'Trillion3D empty contact shadow wavefront',
+    'r32float',
+  )
+  const contactBendRanks = standInBuffer(
+    device,
+    'Trillion3D empty contact shadow wavefront ranks',
+    BEND_MAX_LAYERS * 4,
+    GPUBufferUsage.UNIFORM,
+  )
+  // One word of zero: no light has a volume's shadow (`beerShadowMask` takes the slice past the count).
+  const volumeShadowMaps = standInBuffer(
+    device,
+    'Trillion3D empty volume shadows',
+    4,
+    GPUBufferUsage.STORAGE,
+  )
+  // A header of four words: the toon buffer where no material is toon (`toon/buffer.ts`).
+  const toonTables = standInBuffer(
+    device,
+    'Trillion3D empty toon tables',
+    16,
+    GPUBufferUsage.STORAGE,
+  )
+  // One texel of zero on each of the six faces, and a colour of zero: the ambient cubemap where the image sets none, bound by
+  // the twin programs that hold the cube code (`twinOf`): it lights nothing.
+  const ambientCube = standInTexture(device, 'Trillion3D empty ambient cubemap', 'rgba16float', {
+    layers: 6,
+  })
+  const ambientCubeColour = standInBuffer(
+    device,
+    'Trillion3D empty ambient cubemap colour',
+    16,
+    GPUBufferUsage.UNIFORM,
+  )
+  return {
+    views: {
+      ambientCubemap: {
+        view: ambientCube.createView({ dimension: 'cube' }),
+        colour: ambientCubeColour,
+      },
+      lightProfile: {
+        view: arrayView(lightProfile),
+        sampler: postSamplers(device).clamped,
+        rectView: rectAtlasStandIn(device).view,
+        rectSampler: rectAtlasStandIn(device).sampler,
+      },
+      contactBend: { view: arrayView(contactBend), ranks: contactBendRanks },
+      volumeShadowMaps,
+      toonTables,
+    },
+    destroy() {
+      ambientCube.destroy()
+      ambientCubeColour.destroy()
+      lightProfile.destroy()
+      contactBend.destroy()
+      contactBendRanks.destroy()
+      volumeShadowMaps.destroy()
+      toonTables.destroy()
+    },
+  }
+}
+
+/** The one-texel stand-ins of the images a resolve reads where the frame drew none. */
+function createImageStandIns(device: GPUDevice) {
+  const lit = createLitImageStandIns(device),
+    fog = createFogImageStandIns(device),
+    inputs = createLightInputStandIns(device)
+  return {
+    views: { ...lit.views, ...fog.views, ...inputs.views },
+    destroy() {
+      lit.destroy()
+      fog.destroy()
+      inputs.destroy()
+    },
+  }
+}
+
+export function createDeferredPlaceholders(device: GPUDevice) {
+  const contract = createContractStandIns(device)
+  // The fog's, made when a program first asks for them: a scene with no fog makes none.
+  let fogStandIns: ReturnType<typeof createFogStandIns> | undefined
+  const normals = createFloatAtlas(device, 'Trillion3D empty normals', 1)
+  const pagedShadow = createPagedShadowPlaceholders(device)
+  const skyOcclusion = createSkyOcclusionStandIns(device)
+  const lightPattern = createLightPatternStandIns(device)
+  // The world field's reads where the scene has none: a view block of no clipmap.
+  const distanceField = createNoFieldRead(device)
+  const images = createImageStandIns(device)
+  return joined({
+    ...pagedShadow.views,
+    ...skyOcclusion.views,
+    tiles: contract.tiles,
+    sunRanks: contract.sunRanks,
+    get fog() {
+      return (fogStandIns ??= createFogStandIns(device)).read
+    },
+    bounceGrid: contract.bounceGrid,
+    probes: contract.probes,
+    lightPattern: lightPattern.read,
+    distanceField,
+    ...images.views,
+    /** The empty normal atlas: what a transparent item without normals reads (zeros). */
+    emptyNormals: normals.view,
+    dispose() {
+      normals.texture.destroy()
+      images.destroy()
+      fogStandIns?.destroy()
+      pagedShadow.destroy()
+      skyOcclusion.destroy()
+      lightPattern.destroy()
+      distanceField.destroy()
+      contract.destroy()
+    },
+  })
+}
+
+/** The buffers that stand in for the paged shadow maps'. */
+function pagedShadowStandInBuffers(device: GPUDevice) {
+  const pagedShadowPageTable = standInBuffer(
+    device,
+    'Trillion3D empty paged shadow map page table',
+    16,
+    GPUBufferUsage.STORAGE,
+  )
+  const pagedShadowProjectionData = standInBuffer(
+    device,
+    'Trillion3D empty paged shadow map projection data',
+    PAGED_SHADOW_PROJECTION_RECORD_BYTES,
+    GPUBufferUsage.STORAGE,
+  )
+  // The shadowed lights' grid, read by no pixel: no light holds a slice without the maps.
+  const pagedShadowLightGrid = standInBuffer(
+    device,
+    'Trillion3D empty paged shadow map light grid',
+    4,
+    GPUBufferUsage.STORAGE,
+  )
+  const pagedShadowUniforms = standInBuffer(
+    device,
+    'Trillion3D empty paged shadow map uniforms',
+    PAGED_SHADOW_UNIFORMS_BYTES,
+    GPUBufferUsage.UNIFORM,
+  )
+  const pagedShadowPool = standInBuffer(
+    device,
+    'Trillion3D empty paged shadow map pool',
+    16,
+    GPUBufferUsage.STORAGE,
+  )
+  const pagedShadowProjectionView = standInBuffer(
+    device,
+    'Trillion3D empty paged shadow map projection view',
+    PAGED_SHADOW_PROJECTION_VIEW_BYTES,
+    GPUBufferUsage.UNIFORM,
+  )
+  return {
+    pagedShadowPageTable,
+    pagedShadowProjectionData,
+    pagedShadowLightGrid,
+    pagedShadowUniforms,
+    pagedShadowPool,
+    pagedShadowProjectionView,
+  }
+}
+
+/** The textures that stand in for the paged shadow maps'. */
+function pagedShadowStandInTextures(device: GPUDevice) {
+  // The local lights' mask, read by no pixel: no light holds a slice without the maps.
+  const pagedShadowMask = standInTexture(
+    device,
+    'Trillion3D empty paged shadow map mask',
+    'r32uint',
+  )
+  // The suns' mask, read as storage (`pagedShadowSunMask`): a share of 1, which lights.
+  const pagedShadowSunMask = device.createTexture({
+    label: 'Trillion3D empty paged shadow map sun mask',
+    size: [1, 1, 1],
+    format: PAGED_SHADOW_SUN_MASK_FORMAT,
+    usage: loadOnlyUsage() | GPUTextureUsage.COPY_DST,
+  })
+  device.queue.writeTexture(
+    { texture: pagedShadowSunMask },
+    new Float32Array([1]),
+    { bytesPerRow: 4 },
+    [1, 1],
+  )
+  // Bound as storage where a blended surface's trace reads the noise by load.
+  const pagedShadowBlueNoise = standInTexture(
+    device,
+    'Trillion3D empty paged shadow map blue noise',
+    BLUE_NOISE_FORMAT,
+    { storage: true },
+  )
+  return { pagedShadowMask, pagedShadowSunMask, pagedShadowBlueNoise }
+}
+
+/** The paged shadow maps' stand-ins: no light reads them (no light has a map without them). The
+ *  resolve's local lights' mask stand-in, one zero texel, and the suns' mask stand-in, one texel of 1
+ *  (lit); the projection's view and blue noise a forward pass traces with
+ *  (`pagedShadowTraceFactor`): zeros. */
+function createPagedShadowPlaceholders(device: GPUDevice) {
+  const {
+    pagedShadowPageTable,
+    pagedShadowProjectionData,
+    pagedShadowLightGrid,
+    pagedShadowUniforms,
+    pagedShadowPool,
+    pagedShadowProjectionView,
+  } = pagedShadowStandInBuffers(device)
+  const { pagedShadowMask, pagedShadowSunMask, pagedShadowBlueNoise } =
+    pagedShadowStandInTextures(device)
+  const textures = [pagedShadowMask, pagedShadowSunMask, pagedShadowBlueNoise]
+  return {
+    views: {
+      pagedShadowPageTable,
+      pagedShadowProjectionData,
+      pagedShadowUniforms,
+      pagedShadowPool,
+      pagedShadowLightGrid,
+      pagedShadowMask: pagedShadowMask.createView(),
+      pagedShadowSunMask: pagedShadowSunMask.createView({ dimension: '2d-array' }),
+      pagedShadowProjectionView,
+      pagedShadowBlueNoise: pagedShadowBlueNoise.createView(),
+    },
+    destroy() {
+      for (const buffer of [
+        pagedShadowLightGrid,
+        pagedShadowPageTable,
+        pagedShadowProjectionData,
+        pagedShadowUniforms,
+        pagedShadowPool,
+        pagedShadowProjectionView,
+      ])
+        buffer.destroy()
+      for (const texture of textures) texture.destroy()
+    },
+  }
 }

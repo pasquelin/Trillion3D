@@ -1,5 +1,11 @@
-import { rotateByQuaternion } from '../../../../sdk-core/src/math/matrix/quaternion.ts';
-import { perspectiveSlope } from '../../../../sdk-core/src/math/primitives/camera.ts';
+import { wrap } from '../../../../math/src/scalar/reals.ts'
+import { HALF_PI, TAU } from '../../../../math/src/constants.ts'
+import {
+  rotateByQuaternion,
+  yawPitchQuaternion,
+} from '../../../../math/src/quaternion/quaternion.ts'
+import { overscannedZoom, perspectiveSlope } from '../../../../math/src/projection/camera.ts'
+import { length2 } from '../../../../math/src/vector/vector.ts'
 /**
  * The arithmetic every camera controller shares, on flat numbers alone: no DOM, no host
  * vector, no allocation beyond the buffers the caller owns. `math.test.ts`
@@ -18,17 +24,7 @@ import { perspectiveSlope } from '../../../../sdk-core/src/math/primitives/camer
  * down -Z, the identity, which is what makes this the turntable orientation.
  */
 export function orbitOrientation(out: Float64Array, spherical: ArrayLike<number>) {
-  const halfAzimuth = spherical[1] / 2,
-    halfPolar = (spherical[2] - Math.PI / 2) / 2;
-  const sy = Math.sin(halfAzimuth),
-    cy = Math.cos(halfAzimuth),
-    sx = Math.sin(halfPolar),
-    cx = Math.cos(halfPolar);
-  out[0] = cy * sx;
-  out[1] = sy * cx;
-  out[2] = -sy * sx;
-  out[3] = cy * cx;
-  return out;
+  return yawPitchQuaternion(out, spherical[1], spherical[2] - HALF_PI)
 }
 
 /**
@@ -39,19 +35,37 @@ export function orbitOrientation(out: Float64Array, spherical: ArrayLike<number>
  * measured around the circle.
  */
 export function clampAzimuth(theta: number, min: number, max: number) {
-  const turn = 2 * Math.PI,
-    arc = max - min;
-  if (!Number.isFinite(arc) || arc >= turn) return theta;
-  const span = ((arc % turn) + turn) % turn,
-    past = (((theta - min) % turn) + turn) % turn;
-  if (past <= span) return theta;
-  return past - span < turn - past ? max : min;
+  const turn = TAU,
+    arc = max - min
+  if (!Number.isFinite(arc) || arc >= turn) return theta
+  const span = wrap(arc, turn),
+    past = wrap(theta - min, turn)
+  if (past <= span) return theta
+  return past - span < turn - past ? max : min
 }
 
-/** World units a pixel is worth at `distance`, for a camera of vertical field `fov` degrees
- *  zoomed by `zoom`: a zoomed camera sees less, so a pixel spans less. */
-export function pixelWorldScale(distance: number, fov: number, height: number, zoom = 1) {
-  return (2 * distance * perspectiveSlope(fov, zoom)) / Math.max(1, height);
+/** The optics a screen length is measured through: a perspective field of `fov` degrees, or an
+ *  orthographic box's `top` and `bottom`; `zoom` 1 when the camera has none, widened by its
+ *  `overscan` (`overscannedZoom`, 0 when it has none). */
+export type ScreenLens = {
+  projection?: string
+  fov: number
+  zoom?: number
+  overscan?: number
+  top?: number
+  bottom?: number
+}
+
+/**
+ * THE WORLD LENGTH THAT SPANS `share` OF THE PICTURE'S HEIGHT at view `depth`, as `lens` draws it:
+ * a perspective view's grows with the depth, an orthographic one's is its box's height, whatever
+ * the depth; a zoomed camera sees less, so a share spans less. A pan's pixel (`share` one over the
+ * surface's height) and a handle's screen size both read it.
+ */
+export function screenWorldLength(lens: ScreenLens, depth: number, share: number) {
+  const zoom = overscannedZoom(lens.zoom ?? 1, lens.overscan ?? 0)
+  if (lens.projection === 'orthographic') return ((lens.top! - lens.bottom!) / zoom) * share
+  return 2 * depth * perspectiveSlope(lens.fov, zoom) * share
 }
 
 /**
@@ -65,23 +79,27 @@ export function panOffset(
   dy: number,
   scale: number,
 ) {
-  const right = rotateByQuaternion(SCRATCH_AXIS, q, 1, 0, 0);
-  out[0] = -right[0] * dx * scale;
-  out[1] = -right[1] * dx * scale;
-  out[2] = -right[2] * dx * scale;
-  const up = rotateByQuaternion(SCRATCH_AXIS, q, 0, 1, 0);
-  out[0] += up[0] * dy * scale;
-  out[1] += up[1] * dy * scale;
-  out[2] += up[2] * dy * scale;
-  return out;
+  const right = rotateByQuaternion(SCRATCH_AXIS, q, 1, 0, 0)
+  out[0] = -right[0] * dx * scale
+  out[1] = -right[1] * dx * scale
+  out[2] = -right[2] * dx * scale
+  const up = rotateByQuaternion(SCRATCH_AXIS, q, 0, 1, 0)
+  out[0] += up[0] * dy * scale
+  out[1] += up[1] * dy * scale
+  out[2] += up[2] * dy * scale
+  return out
 }
 
 /** Scratch axis of the two helpers below; neither is reentrant. */
-const SCRATCH_AXIS = new Float64Array(3);
+const SCRATCH_AXIS = new Float64Array(3)
 
-/** Distance after `steps` notches of a wheel or a pinch; a notch is 5 % at speed one. */
+/** What one wheel notch leaves of the distance at speed one: 5 % nearer. A pinch counts in the
+ *  same notches (`pivot.ts`). */
+export const WHEEL_STEP = 0.95
+
+/** Distance after `steps` notches of a wheel or a pinch (`WHEEL_STEP`). */
 export function dollyDistance(distance: number, steps: number, speed: number) {
-  return distance * Math.pow(0.95, steps * speed);
+  return distance * Math.pow(WHEEL_STEP, steps * speed)
 }
 
 /**
@@ -95,9 +113,30 @@ export function moveLocal(
   rise: number,
   forward: number,
 ) {
-  if (!right && !rise && !forward) return;
-  const moved = rotateByQuaternion(SCRATCH_AXIS, q, right, rise, -forward);
-  position[0] += moved[0];
-  position[1] += moved[1];
-  position[2] += moved[2];
+  if (!right && !rise && !forward) return
+  const moved = rotateByQuaternion(SCRATCH_AXIS, q, right, rise, -forward)
+  position[0] += moved[0]
+  position[1] += moved[1]
+  position[2] += moved[2]
+}
+
+/**
+ * THE WALK OF THE KEYS: the `strafe` and `advance` axes turned by the head's `yaw` about world up
+ * into a horizontal direction `out` = (x, z), a diagonal as long as a straight step — the first
+ * person's walk and the character's wish both read it, so neither walks a diagonal √2 faster. An
+ * `analog` walk — a stick's — keeps its length instead: half a stick is half a step.
+ */
+export function yawWalk(
+  out: Float64Array,
+  yaw: number,
+  strafe: number,
+  advance: number,
+  analog = false,
+) {
+  const sin = Math.sin(yaw),
+    cos = Math.cos(yaw),
+    length = analog ? 1 : length2(strafe, advance) || 1
+  out[0] = (cos * strafe - sin * advance) / length
+  out[1] = (-sin * strafe - cos * advance) / length
+  return out
 }

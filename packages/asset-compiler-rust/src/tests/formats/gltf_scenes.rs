@@ -1,4 +1,4 @@
-//! A06 — glTF 2.0 §3.5: the document renders only one scene. Nodes and lights of
+//! GlTF 2.0 §3.5: the document renders only one scene. Nodes and lights of
 //! the others, and those no scene names, do not belong to what is compiled.
 use super::*;
 
@@ -38,8 +38,8 @@ fn rewrite(options: &Options, gltf: &Value) {
     fs::write(options.source.join("mesh.gltf"), bytes).expect("write");
 }
 
-/// Kept nodes and the number of lights published by a compilation.
-fn compiled(options: &Options) -> (Vec<u64>, u64, u64) {
+/// Kept nodes, kept triangles and the number of lights published by a compilation.
+fn compiled(options: &Options) -> (u64, u64, u64) {
     let result = compile(options, |_| {}).expect("compile");
     let directory = options
         .cache
@@ -47,14 +47,9 @@ fn compiled(options: &Options) -> (Vec<u64>, u64, u64) {
         .join(result["key"].as_str().expect("key"));
     let lights = read_json(&directory.join("lights.json"));
     (
-        result["selectedNodes"]
-            .as_array()
-            .expect("nodes")
-            .iter()
-            .map(|n| n.as_u64().expect("index"))
-            .collect(),
+        result["selectedNodes"].as_u64().expect("nodes"),
         result["selectedTriangles"].as_u64().expect("triangles"),
-        lights["count"].as_u64().expect("lampes"),
+        lights["count"].as_u64().expect("lamps"),
     )
 }
 
@@ -63,10 +58,10 @@ fn compiled(options: &Options) -> (Vec<u64>, u64, u64) {
 #[test]
 fn only_the_selected_scene_is_compiled() {
     let (root, options) = scenes_fixture(Some(json!([{"nodes":[0,1]},{"nodes":[2,3]}])), Some(0));
-    let (nodes, triangles, lampes) = compiled(&options);
-    assert_eq!(nodes, vec![0, 1], "only scene 0's nodes");
+    let (nodes, triangles, lamps) = compiled(&options);
+    assert_eq!(nodes, 2, "only scene 0's nodes");
     assert_eq!(triangles, 2, "one triangle per kept node");
-    assert_eq!(lampes, 0, "scene 1's light is not of this scene");
+    assert_eq!(lamps, 0, "scene 1's light is not of this scene");
     fs::remove_dir_all(root).expect("cleanup");
 }
 
@@ -74,10 +69,10 @@ fn only_the_selected_scene_is_compiled() {
 #[test]
 fn the_named_scene_carries_its_own_lamps() {
     let (root, options) = scenes_fixture(Some(json!([{"nodes":[0,1]},{"nodes":[2,3]}])), Some(1));
-    let (nodes, triangles, lampes) = compiled(&options);
-    assert_eq!(nodes, vec![2, 3], "only scene 1's nodes");
+    let (nodes, triangles, lamps) = compiled(&options);
+    assert_eq!(nodes, 2, "only scene 1's nodes");
     assert_eq!(triangles, 2);
-    assert_eq!(lampes, 1, "node 3's light is in scene 1");
+    assert_eq!(lamps, 1, "node 3's light is in scene 1");
     fs::remove_dir_all(root).expect("cleanup");
 }
 
@@ -88,21 +83,21 @@ fn the_children_of_the_scene_roots_follow() {
     let mut gltf = read_gltf(&options);
     gltf["nodes"][0]["children"] = json!([1]);
     rewrite(&options, &gltf);
-    let (nodes, triangles, lampes) = compiled(&options);
-    assert_eq!(nodes, vec![0, 1], "node 0's child is in scene 0");
+    let (nodes, triangles, lamps) = compiled(&options);
+    assert_eq!(nodes, 2, "node 0's child is in scene 0");
     assert_eq!(triangles, 2);
-    assert_eq!(lampes, 0);
+    assert_eq!(lamps, 0);
     fs::remove_dir_all(root).expect("cleanup");
 }
 
 // Behaviour: without `scene` or `scenes`, the document excludes no one — every
-// root, therefore every node, is compiled. That is the contract in `docs/COMPILER.md`.
+// root, therefore every node, is compiled. That is the contract of `compiler/source/nodes.rs`, `scene_roots`.
 #[test]
 fn without_scenes_every_root_is_compiled() {
     let (root, options) = scenes_fixture(None, None);
-    let (nodes, triangles, lampes) = compiled(&options);
-    assert_eq!(nodes, vec![0, 1, 2, 3, 4]);
+    let (nodes, triangles, lamps) = compiled(&options);
+    assert_eq!(nodes, 5);
     assert_eq!(triangles, 5);
-    assert_eq!(lampes, 1);
+    assert_eq!(lamps, 1);
     fs::remove_dir_all(root).expect("cleanup");
 }

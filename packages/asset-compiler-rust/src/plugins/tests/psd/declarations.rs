@@ -34,14 +34,14 @@ fn with_layer_count(name: &str, count: i16) -> Vec<u8> {
 /// Pixels and named reasons of bytes built by the test.
 fn decode(case: &str, bytes: &[u8]) -> (Vec<[u8; 4]>, Vec<&'static str>) {
     let decoded =
-        registry::decode(bytes, MAX_ALLOC).unwrap_or_else(|erreur| panic!("{case}: {erreur}"));
+        registry::decode(bytes, MAX_ALLOC).unwrap_or_else(|error| panic!("{case}: {error}"));
     let raisons = decoded.notes.clone();
     let image = rgba8(decoded);
     assert_eq!(image.dimensions(), SIZE, "{case}");
     (image.pixels().map(|pixel| pixel.0).collect(), raisons)
 }
 
-// Reproduction of finding 54: a plane more than the colour channels is transparency only if the
+// A plane more than the colour channels is transparency only if the
 // file declares it. Adobe's specification says so in the layer count — a signed integer whose
 // negative announces “the first alpha channel carries the composite's transparency”. Without
 // that declaration, the plane is a stored alpha channel, that is a selection: taking it for
@@ -49,7 +49,7 @@ fn decode(case: &str, bytes: &[u8]) -> (Vec<[u8; 4]>, Vec<&'static str>) {
 #[test]
 fn an_extra_plane_is_transparency_only_if_the_file_declares_it() {
     // No layers section: both fixtures carry a selection, not a transparency.
-    for (name, base) in [("rgba-rle.psd", RVB), ("gris-alpha-rle.psd", GRIS)] {
+    for (name, base) in [("rgba-rle.psd", RVB), ("grey-alpha-rle.psd", GRIS)] {
         let (rendus, raisons) = decode(name, &fixture("psd", name));
         assert_eq!(rendus, base.to_vec(), "{name}: alpha stays opaque");
         assert_eq!(raisons, vec!["psd-alpha-channel-ignored"], "{name}");
@@ -68,7 +68,7 @@ fn an_extra_plane_is_transparency_only_if_the_file_declares_it() {
     );
 }
 
-// Reproduction of finding 54, second half: the layer count was not read at all, while only the
+// Second half: the layer count was not read at all, while only the
 // flattened composite comes out of the driver. A file that carries layers now says so, even
 // when no alpha plane is in play.
 #[test]

@@ -41,10 +41,7 @@ fn opaque_exact(primitive: &Value, materials: &[Value]) -> bool {
     };
     // MASK cuts its own holes per pixel: biasing it would move a cutout against the surface it
     // shares a plane with. BLEND never reaches this stage at all.
-    matches!(
-        material.get("alphaMode").and_then(Value::as_str),
-        None | Some("OPAQUE")
-    ) && !unsplit_material(Some(material))
+    AlphaMode::of(material) == AlphaMode::Opaque && !transmissive_material(Some(material))
 }
 
 fn priority_of(node: &Value, mesh: Option<&Value>) -> i64 {
@@ -58,23 +55,14 @@ fn priority_of(node: &Value, mesh: Option<&Value>) -> i64 {
         .unwrap_or(0)
 }
 
-/// Every opaque surface of the selected scene. Bounded work: a primitive instance keeps at most
-/// `max_planes_per_primitive` planes, the largest ones by area, and reports what it dropped.
+/// Every opaque surface of the selected scene, placed by the world matrices the step built once.
+/// Bounded work: a primitive instance keeps at most `max_planes_per_primitive` planes, the largest
+/// ones by area, and reports what it dropped.
 pub fn collect(
     inputs: &CoplanarInputs<'_>,
     bounds: &CoplanarBounds,
     dropped: &mut usize,
-) -> Result<Vec<Surface>> {
-    let world = crate::compiler_world::world_matrices(inputs.g)?;
-    collect_with_world(inputs, bounds, dropped, &world)
-}
-
-/// Same collection, with world matrices already built by the step.
-pub fn collect_with_world(
-    inputs: &CoplanarInputs<'_>,
-    bounds: &CoplanarBounds,
-    dropped: &mut usize,
-    world: &[crate::compiler_world::Mat4],
+    world: &[crate::compiler::source::node_transform::Mat4],
 ) -> Result<Vec<Surface>> {
     let nodes = values(inputs.g, "nodes")?;
     let meshes = values(inputs.g, "meshes")?;
@@ -85,16 +73,16 @@ pub fn collect_with_world(
         .cloned()
         .unwrap_or_default();
     let mut surfaces: Vec<Surface> = Vec::new();
-    for (order, node_id) in inputs.chosen.iter().enumerate() {
+    for (order, node_id) in inputs.shown.iter().enumerate() {
         (inputs.cancelled)()?;
         if order % PROGRESS_STEP == 0 {
             (inputs.progress)(
-                json!({"phase":"coplanar","step":"surfaces","completed":order,"total":inputs.chosen.len()}),
+                json!({"phase":"coplanar","step":"surfaces","completed":order,"total":inputs.shown.len()}),
             );
         }
-        let node = item(nodes, *node_id, "node")?;
-        let old_mesh = required_index(node.get("mesh"), "node.mesh")?;
-        let Some(mesh_index) = inputs.mesh_map.get(&old_mesh).copied() else {
+        let Some((node, old_mesh, mesh_index)) =
+            crate::compiler::source::nodes::compiled_mesh(nodes, *node_id, inputs.mesh_map)?
+        else {
             continue;
         };
         let priority = priority_of(node, meshes.get(old_mesh));

@@ -1,0 +1,173 @@
+// #725, #483 rule 5: out of memory on a frame target is absorbed. The targets — the Hi-Z pyramid
+// among them, the one occlusion path (#1483) — are made under the device's out-of-memory check, in
+// the frame that asks them, which draws into them at once; the device's verdict comes after. What it
+// refuses is released and refused by name, the frames held on it, never reported as a lost device,
+// and nothing is dropped to make room.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
+import { disposeQuadRun, quadBackend } from '../backend/testScenes.fixture.ts'
+import { refusing } from './refusing.fixture.ts'
+import { RETRY_MS } from '../../gpu/core/backoff.ts'
+import { COLOR, HI_Z_LEVEL_0, resized } from './targetGrant.fixture.ts'
+
+test('a new display size is drawn in the frame that asks it: its targets made there, never held', async () => {
+  const s = await resized(() => {})
+  try {
+    const draws = s.gpu.draws.length
+    s.backend.render(s.cam)
+    assert.equal(s.backend.metrics().frameVerdict, 'drawn', 'drawn, not held for the device')
+    assert.ok(s.gpu.draws.length > draws, 'drawn')
+    assert.deepEqual(s.widths(COLOR), [48], 'into the targets of the new size, made in the frame')
+    await s.backend.pendingFrame()
+    s.backend.render(s.cam)
+    assert.deepEqual(s.widths(COLOR), [48], 'granted, they stay')
+    assert.equal(s.said('frame-targets-refused').length, 0)
+  } finally {
+    s.dispose()
+  }
+})
+
+test('under pressure, the targets are refused whole: Hi-Z and its pipelines are kept', async () => {
+  // The device lacks what Hi-Z holds: before, Hi-Z left to make room; now the pyramid is a target.
+  const s = await resized((raise, hizAlive) => hizAlive && raise('Out of memory'))
+  try {
+    const visPipelines = () =>
+      (s.gpu.given as Array<{ vertex?: { entryPoint: string } }>).filter(
+        (made) => made?.vertex?.entryPoint === 'vis_vs',
+      ).length
+    const made = visPipelines()
+    s.backend.render(s.cam)
+    assert.equal(await s.backend.pendingFrame(), true)
+    s.backend.render(s.cam)
+    assert.equal(s.said('frame-targets-refused')[0]?.context.reason, 'gpu-out-of-memory')
+    assert.ok(
+      s.said('gpu-out-of-memory').every((event) => event.context.dropped !== 'hi-z'),
+      'Hi-Z is never dropped',
+    )
+    assert.equal(visPipelines(), made, 'no visibility pipeline made again without Hi-Z')
+    assert.ok(
+      s.gpu.textures.some(
+        (texture) => texture.label === HI_Z_LEVEL_0 && !s.gpu.destroyed.includes(texture),
+      ),
+      'a pyramid is held',
+    )
+  } finally {
+    s.dispose()
+  }
+})
+
+test('an impossible target is refused by name, the frames held, never a lost device', async () => {
+  const s = await resized((raise) => raise('Out of memory'))
+  try {
+    const before = s.gpu.draws.length
+    s.backend.render(s.cam)
+    const draws = s.gpu.draws.length
+    assert.ok(draws > before, 'the frame that asked them draws into them at once')
+    assert.equal(await s.backend.pendingFrame(), true)
+    s.backend.render(s.cam)
+    const [refused] = s.said('frame-targets-refused')
+    assert.equal(refused?.context.code, 'WEBGPU_FRAME_TARGETS_REFUSED')
+    assert.equal(refused?.context.reason, 'gpu-out-of-memory')
+    assert.deepEqual([refused?.context.width, refused?.context.height], [48, 48])
+    assert.equal(s.backend.metrics().frameHeld, true, 'held on the refusal')
+    assert.equal(s.gpu.draws.length, draws, 'nothing more is drawn')
+    assert.deepEqual(s.widths(COLOR), [], 'the refused targets are released')
+    assert.equal(await s.backend.pendingFrame(), false, 'the loop waits for another size')
+  } finally {
+    s.dispose()
+  }
+})
+
+test('frame targets refused at prepare are refused by name', async () => {
+  installGpuGlobals()
+  const { device } = refusing('createTexture', COLOR)
+  const { fixture, backend } = quadBackend(device, { renderScale: 1 })
+  try {
+    await assert.rejects(backend.prepare(), /WEBGPU_FRAME_TARGETS_REFUSED/)
+  } finally {
+    disposeQuadRun(backend, fixture)
+  }
+})
+
+// Targets the device refuses after the frame drew into them hold the frames, which draw nothing
+// more, and are asked again after their wait (`ScaleControl.memoryRefused`), never every frame: then
+// the frame is drawn complete. And `world/session-startup`: the page reads `frameHeld` as "nothing
+// more to draw", so the frame drawn while the device answers must not say it.
+test('refused targets hold the frames, are asked again after their wait, then drawn complete', async (t) => {
+  // The wait is time (`refusalNow`): the clock is advanced by hand, a frame of a hundredth of the wait at a time.
+  let clock = 1_000_000
+  t.mock.method(performance, 'now', () => clock)
+  t.mock.method(Math, 'random', () => 0.5)
+  let refusals = 1
+  const s = await resized((raise) => refusals-- > 0 && raise('Out of memory'))
+  try {
+    s.backend.render(s.cam)
+    assert.equal(s.backend.metrics().frameHeld, false, 'not the still frame while asked')
+    await s.backend.pendingFrame()
+    const draws = s.gpu.draws.length
+    s.backend.render(s.cam)
+    await s.backend.pendingFrame()
+    assert.equal(s.gpu.draws.length, draws, 'held: nothing more is drawn once refused')
+    assert.equal(s.said('frame-targets-refused').length, 1, 'refused by name, once')
+    let frames = 0
+    const verdicts: unknown[] = []
+    for (; frames < 1000 && s.gpu.draws.length === draws; frames++) {
+      clock += RETRY_MS / 100
+      s.backend.render(s.cam)
+      verdicts.push(s.backend.metrics().frameVerdict)
+      await s.backend.pendingFrame()
+    }
+    assert.ok(frames > 1, 'asked again after a wait, not at the next frame')
+    assert.equal(verdicts.at(-2), 'heldOnAnswer', 'asked again the held way: nothing drawn before')
+    assert.ok(s.gpu.draws.length > draws, 'the frame is drawn once granted')
+    assert.deepEqual(s.widths(COLOR), [48], 'drawn into the granted targets, at the new size')
+    await s.backend.flush()
+    s.backend.render(s.cam)
+    assert.deepEqual(s.backend.selectedPageIds().sort(), ['0', '1'], 'the frame is complete')
+  } finally {
+    s.dispose()
+  }
+})
+
+test('a visibility target the device cannot make is refused by name, once, the mode kept', async () => {
+  const s = await resized(() => {
+    throw new TypeError('refused')
+  }, 'Trillion3D visibility')
+  try {
+    const withheld = [...s.backend.capabilities.unsupported]
+    for (let i = 0; i < 3; i++) {
+      s.backend.render(s.cam)
+      await s.backend.pendingFrame()
+    }
+    const refused = s.said('frame-targets-refused')
+    assert.equal(refused.length, 1, 'asked once, not every frame')
+    assert.equal(refused[0]?.context.code, 'WEBGPU_FRAME_TARGETS_REFUSED')
+    assert.deepEqual([refused[0]?.context.width, refused[0]?.context.height], [48, 48])
+    assert.equal(s.backend.metrics().frameHeld, true, 'the previous image stays')
+    assert.deepEqual(s.backend.capabilities.unsupported, withheld, 'nothing the image has is lost')
+  } finally {
+    s.dispose()
+  }
+})
+
+// #1576: a scale whose targets have the allocation of those in place (0.7 and 0.72 of 32 px: 24 both, drawing 23 and 24) keeps them;
+// its images are drawn at the scale asked, which they hold, never kept at the scale that made them (`allocatedScale`).
+test('a scale asked within the allocation of the targets in place is drawn in them at once, nothing remade', async () => {
+  const s = await resized(() => {}, COLOR, { renderScale: 0.7 }, 32)
+  try {
+    const depth = 'Trillion3D opaque depth'
+    s.backend.render(s.cam)
+    await s.backend.flush()
+    assert.deepEqual([s.backend.renderScale(), s.widths(depth)], [0.7, [24]])
+    s.backend.setRenderScale(0.72)
+    s.backend.render(s.cam)
+    assert.deepEqual(
+      [s.backend.renderScale(), s.widths(depth)],
+      [0.72, [24]],
+      'the scale asked, in the same targets',
+    )
+  } finally {
+    s.dispose()
+  }
+})

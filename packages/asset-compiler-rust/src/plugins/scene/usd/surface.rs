@@ -6,8 +6,12 @@
 //! than flipping the normals. Texture coordinates go from USD's origin at bottom-left to
 //! glTF's, at the top.
 use super::*;
-use crate::import::Vertices;
-use crate::plugins::scene::ngon::Ngon;
+use crate::plugins::scene::convert::Vertices;
+use crate::plugins::scene::corners::{gltf_uv, Corners};
+use trillion3d_page_codec::MAX_UV_SETS;
+
+/// What identifies a face corner: its point, the slots of its normal and of each coordinate set.
+type Key = [u32; 2 + MAX_UV_SETS];
 
 /// Tables of a surface, read once for all its parts.
 pub(super) struct Surface {
@@ -16,7 +20,8 @@ pub(super) struct Surface {
     /// Rank of the first corner of each face, and its corner count.
     faces: Vec<(usize, usize)>,
     normals: Option<primvar::Primvar<[f32; 3]>>,
-    uvs: Option<primvar::Primvar<[f32; 2]>>,
+    /// The coordinate sets, `st`, `st1` to `st7` (`texture::set_rank`): none for a set it lacks.
+    uvs: [Option<primvar::Primvar<[f32; 2]>>; MAX_UV_SETS],
     reversed: bool,
     /// Faces that `holeIndices` makes invisible: they are not emitted.
     holes: BTreeSet<usize>,
@@ -36,19 +41,26 @@ impl Surface {
             primvar::read(prim, "normals", read::triples, count, corner_count).or_else(|| {
                 primvar::read(prim, "primvars:normals", read::triples, count, corner_count)
             });
-        let uvs = primvar::read(prim, "primvars:st", read::pairs, count, corner_count);
-        let sampled =
-            normals.as_ref().is_some_and(|(_, s)| *s) || uvs.as_ref().is_some_and(|(_, s)| *s);
+        let uvs: [_; MAX_UV_SETS] = std::array::from_fn(|set| {
+            let name = if set == 0 {
+                "primvars:st".to_string()
+            } else {
+                format!("primvars:st{set}")
+            };
+            primvar::read(prim, &name, read::pairs, count, corner_count)
+        });
+        let sampled = normals.as_ref().is_some_and(|(_, s)| *s)
+            || uvs.iter().flatten().any(|(_, sampled)| *sampled);
         if sampled {
-            world.refuse(world::TIME_SAMPLE);
+            world.scene.report.add(world::TIME_SAMPLE);
         }
         Self {
             points,
             corners,
             faces,
             normals: normals.map(|(primvar, _)| primvar),
-            uvs: uvs.map(|(primvar, _)| primvar),
-            reversed: mesh::scheme(prim, "orientation").as_deref() == Some("leftHanded"),
+            uvs: uvs.map(|set| set.map(|(primvar, _)| primvar)),
+            reversed: read::text_attribute(prim, "orientation").as_deref() == Some("leftHanded"),
             holes,
         }
     }
@@ -59,52 +71,40 @@ impl Surface {
         world: &mut World<'_>,
         part: &subset::Part,
     ) -> Option<(Value, usize)> {
-        let mut out = Vertices::default();
-        let mut unique: HashMap<[u32; 3], u32> = HashMap::new();
-        // A single ring and a single cutter, emptied from one face to the next: the loop walks
-        // each face of the part, and an allocation per face would only remake the same buffer.
-        let mut corners: Vec<u32> = Vec::new();
-        let mut cutter = Ngon::default();
+        let mut out: Corners<Key> = Corners::new(Vertices::default());
         let cancelled = world.cancelled;
         for face in &part.faces {
             // An invisible face enters neither the buffer nor the indices: its vertices are
-            // not even created, `corner` being called only for emitted faces.
+            // not even created.
             if self.holes.contains(face) {
                 continue;
             }
             let Some((start, count)) = self.faces.get(*face).copied() else {
                 continue;
             };
-            corners.clear();
-            corners
-                .extend((0..count).filter_map(|offset| {
-                    self.corner(&mut out, &mut unique, start + offset, *face)
-                }));
             // Fewer than three corners, or a corner the tables do not carry: the face is not a
             // surface, it leaves the scene and its count says so.
-            if corners.len() < 3 || corners.len() < count {
-                world.refuse(world::FACE_INVALID);
+            let keys: Option<Vec<_>> = (0..count)
+                .map(|offset| self.key(start + offset, *face))
+                .collect();
+            let Some(keys) = keys.filter(|keys| keys.len() >= 3) else {
+                world.scene.report.add(world::FACE_INVALID);
                 continue;
-            }
-            cutter.begin();
-            for offset in 0..count {
-                cutter.corner(self.point(start + offset));
-            }
+            };
+            let corners = keys
+                .into_iter()
+                .enumerate()
+                .map(|(offset, (key, values))| (key, self.point(start + offset), values));
             // The cutter rereads the token per face slice: a single huge mesh stops too. What
             // is placed stays, and `convert` then refuses the whole scene.
-            match cutter.cut(cancelled) {
-                None => break,
-                Some(false) => world.refuse(world::NGON_UNCUT),
-                Some(true) => {}
-            }
-            for [a, b, c] in cutter.triangles() {
-                match self.reversed {
-                    true => out.indices.extend([corners[*a], corners[*c], corners[*b]]),
-                    false => out.indices.extend([corners[*a], corners[*b], corners[*c]]),
-                }
+            if out
+                .face(corners, Values::write, cancelled, self.reversed)
+                .is_none()
+            {
+                break;
             }
         }
-        world.scene.part_primitive(&out, part.material)
+        world.scene.part_primitive(out, part.material)
     }
 
     /// Position of a corner, as a double, as the polygon cut reads it. A corner outside the
@@ -121,61 +121,70 @@ impl Surface {
         usize::try_from(*self.corners.get(corner)?).ok()
     }
 
-    /// glTF vertex of a face corner, created on first encounter. Nothing is written until the
-    /// three vertex attributes are all read: a table too short drops the corner, it does not
-    /// leave a half-vertex in the buffer.
-    fn corner(
-        &self,
-        out: &mut Vertices,
-        unique: &mut HashMap<[u32; 3], u32>,
-        corner: usize,
-        face: usize,
-    ) -> Option<u32> {
+    /// What identifies a face corner — its point, and the slots of its normal and texture
+    /// coordinate — and the values its vertex carries. `None` when a table is too short: the
+    /// corner, and its face, are dropped rather than leaving a half-vertex.
+    fn key(&self, corner: usize, face: usize) -> Option<(Key, Values)> {
         let point = self.point_index(corner)?;
+        let slot = |values: Option<u32>| values.unwrap_or(0);
         let normal = match self.normals.as_ref() {
             Some(values) => Some(values.slot(corner, face, point)?),
             None => None,
         };
-        let uv = match self.uvs.as_ref() {
-            Some(values) => Some(values.slot(corner, face, point)?),
-            None => None,
-        };
-        let key = [
-            u32::try_from(point).ok()?,
-            normal.unwrap_or(0),
-            uv.unwrap_or(0),
-        ];
-        if let Some(known) = unique.get(&key) {
-            return Some(*known);
-        }
-        let position = *self.points.get(point)?;
-        let normal = match (&self.normals, normal) {
-            (Some(values), Some(slot)) => Some(unit(values.get(slot)?)),
-            _ => None,
-        };
-        let uv = match (&self.uvs, uv) {
-            (Some(values), Some(slot)) => {
-                let [u, v] = values.get(slot)?;
-                Some([u, 1.0 - v])
+        let mut uv = [None; MAX_UV_SETS];
+        for (set, values) in self.uvs.iter().enumerate() {
+            if let Some(values) = values {
+                uv[set] = Some(values.slot(corner, face, point)?);
             }
-            _ => None,
+        }
+        let mut key = [0; 2 + MAX_UV_SETS];
+        key[..2].copy_from_slice(&[u32::try_from(point).ok()?, slot(normal)]);
+        for (set, rank) in uv.iter().enumerate() {
+            key[2 + set] = slot(*rank);
+        }
+        let values = Values {
+            position: *self.points.get(point)?,
+            normal: match (&self.normals, normal) {
+                (Some(values), Some(slot)) => Some(unit(values.get(slot)?)),
+                _ => None,
+            },
+            uv: {
+                let mut sets = [None; MAX_UV_SETS];
+                for (set, values) in self.uvs.iter().enumerate() {
+                    if let (Some(values), Some(slot)) = (values, uv[set]) {
+                        sets[set] = Some(gltf_uv(values.get(slot)?));
+                    }
+                }
+                sets
+            },
         };
-        let id = u32::try_from(unique.len()).ok()?;
-        out.positions.extend(position);
-        if let Some(normal) = normal {
-            out.normals.extend(normal);
+        Some((key, values))
+    }
+}
+
+/// What the vertex of a corner carries.
+struct Values {
+    position: [f32; 3],
+    normal: Option<[f32; 3]>,
+    uv: [Option<[f32; 2]>; MAX_UV_SETS],
+}
+
+impl Values {
+    /// Pours the vertex into `vertices`.
+    fn write(vertices: &mut Vertices, values: Self) {
+        vertices.positions.extend(values.position);
+        vertices.normals.extend(values.normal.into_iter().flatten());
+        let [first, rest @ ..] = values.uv;
+        vertices.uvs.extend(first.into_iter().flatten());
+        for (extra, uv) in vertices.extra_uvs.iter_mut().zip(rest) {
+            extra.extend(uv.into_iter().flatten());
         }
-        if let Some(uv) = uv {
-            out.uvs.extend(uv);
-        }
-        unique.insert(key, id);
-        Some(id)
     }
 }
 
 /// A normal brought back to length one; a null normal becomes glTF's up axis.
 fn unit([x, y, z]: [f32; 3]) -> [f32; 3] {
-    let unit = crate::shared_math::normalized_or(
+    let unit = trillion3d_math::vector::vec3::normalized_or(
         [f64::from(x), f64::from(y), f64::from(z)],
         [0.0, 1.0, 0.0],
     );

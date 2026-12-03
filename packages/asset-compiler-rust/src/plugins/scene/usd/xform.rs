@@ -5,6 +5,9 @@
 //! which cuts the parent stack and has no equivalent in a glTF graph, and the inverse of an
 //! arbitrary matrix, which is not computed so as not to invent a transform.
 use super::*;
+use trillion3d_math::matrix::euler::compose_turns_from_zero;
+use trillion3d_math::matrix::rotation::turn;
+use trillion3d_math::matrix::{multiply_matrix4_from_zero, scaling, translation, IDENTITY};
 
 /// Prefix USD puts in front of an operation to invert.
 const INVERT: &str = "!invert!";
@@ -17,13 +20,13 @@ const PREFIX: &str = "xformOp:";
 pub(super) fn local(world: &mut World<'_>, prim: &usd::Prim) -> [f64; 16] {
     let order = match read::first(&prim.attribute("xformOpOrder")) {
         Some((sdf::Value::TokenVec(order), _)) => order,
-        _ => return matrix::IDENTITY,
+        _ => return IDENTITY,
     };
-    let mut out = matrix::IDENTITY;
+    let mut out = IDENTITY;
     for entry in &order {
         let entry = entry.as_str();
         if entry == RESET {
-            world.refuse(world::XFORM_UNSUPPORTED);
+            world.scene.report.add(world::XFORM_UNSUPPORTED);
             continue;
         }
         let (inverted, name) = match entry.strip_prefix(INVERT) {
@@ -31,15 +34,15 @@ pub(super) fn local(world: &mut World<'_>, prim: &usd::Prim) -> [f64; 16] {
             None => (false, entry),
         };
         match operation(world, prim, name, inverted) {
-            Some(op) => out = matrix::mul(&out, &op),
-            None => world.refuse(world::XFORM_UNSUPPORTED),
+            Some(op) => out = multiply_matrix4_from_zero(&out, &op),
+            None => world.scene.report.add(world::XFORM_UNSUPPORTED),
         }
     }
     if out.iter().all(|value| value.is_finite()) {
         return out;
     }
-    world.refuse(world::XFORM_INVALID);
-    matrix::IDENTITY
+    world.scene.report.add(world::XFORM_INVALID);
+    IDENTITY
 }
 
 /// Matrix of a named operation, or `None` when this driver does not compose it.
@@ -50,18 +53,15 @@ fn operation(
     inverted: bool,
 ) -> Option<[f64; 16]> {
     let kind = name.strip_prefix(PREFIX)?.split(':').next()?;
-    let (value, sampled) = read::first(&prim.attribute(name))?;
-    if sampled {
-        world.refuse(world::TIME_SAMPLE);
-    }
+    let value = world.first(prim, name)?;
     match kind {
         "translate" => {
             let t = read::triple(&value)?;
-            Some(matrix::translation(signed(t, inverted)))
+            Some(translation(signed(t, inverted)))
         }
         "scale" => {
             let s = read::triple(&value)?;
-            Some(matrix::scaling(if inverted { inverse(s) } else { s }))
+            Some(scaling(if inverted { inverse(s) } else { s }))
         }
         "transform" => (!inverted).then(|| read::matrix(&value)).flatten(),
         "orient" => {
@@ -105,11 +105,11 @@ fn euler(kind: &str, value: &sdf::Value, inverted: bool) -> Option<[f64; 16]> {
     } else {
         steps.reverse();
     }
-    let mut out = matrix::IDENTITY;
-    for (axis, angle) in steps {
-        out = matrix::mul(&out, &matrix::rotation(axis, angle));
-    }
-    Some(out)
+    Some(compose_turns_from_zero(
+        steps
+            .into_iter()
+            .map(|(axis, angle)| turn(axis, angle.to_radians())),
+    ))
 }
 
 /// A translation triple, negated when the operation is inverted.

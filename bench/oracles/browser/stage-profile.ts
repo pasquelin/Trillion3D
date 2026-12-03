@@ -1,56 +1,64 @@
-// Oracle of `packages/sdk-browser/src/stage/mapping.ts`, rewritten from its contract: a bound is deposited on its
-// stage unless that stage is `null`; a pass is deposited by its label, an unknown label goes
-// to "geometry"; a `null` duration leaves its stage unmeasured, a truncated or missing sample
-// deposits nothing.
-import type { GpuPassTimings } from '../../../packages/sdk-core/src/index.ts';
-import type { StageAdd } from '../../../packages/sdk-browser/src/stage/profiler.ts';
+// Oracle of `packages/sdk-browser/src/diagnostic/time/stage/mapping.ts`, rewritten from its contract: a bound is deposited on its
+// stage unless that stage is `null`; a pass is deposited by its label with its own share of the
+// image (its span less what an earlier pass covered, the span itself where the timer gives no
+// share), an unknown label on no stage; a `null` duration leaves its stage unmeasured, a
+// missing sample deposits nothing.
+import type { GpuPassTimings } from '../../../packages/sdk-core/src/contracts/metrics.ts'
+import { PAGED_SHADOW_PASS_PREFIX } from '../../../packages/sdk-browser/src/diagnostic/time/stage/passLabels.ts'
+import { CPU_STEP_STAGES } from '../../../packages/sdk-browser/src/diagnostic/time/stage/cpuStepTable.ts'
 
-const ETAPE_DE: Record<string, string> = {
+/** Deposits `ms` onto the stage named `stage`. */
+export type StageNameAdd = (stage: string, ms: number) => void
+
+// Stage of each label.
+const STAGE_OF: Record<string, string> = {
   'Trillion3D DAG selection': 'selection',
-  'Trillion3D partition': 'partition',
-  'Trillion3D draw compaction': 'selection',
-  'Trillion3D HiZ pyramid': 'hiZ',
+  'Trillion3D raster binning': 'geometry',
+  'Trillion3D HiZ': 'hiZ',
   'Trillion3D material surfaces v1': 'geometry',
-  'Trillion3D shadow atlas v1': 'shadows',
-  'Trillion3D shadow cull': 'shadows',
   'Trillion3D light tiles v1': 'lightLists',
-  'Trillion3D bounce probes v1': 'bounce',
-  'Trillion3D bounce surface cache v1': 'bounce',
-  'Trillion3D deferred lighting': 'lighting',
+  'Trillion3D bounce v1': 'bounce',
+  'Trillion3D tile classification': 'lighting',
+  'Trillion3D surface colour': 'lighting',
+  'Trillion3D height fog': 'lighting',
   'Trillion3D HDR composition + present': 'present',
-};
+}
 
-export function referenceAddCpuSteps(
-  stages: ReadonlyArray<string | null>,
-  row: ArrayLike<number>,
-  add: StageAdd,
-) {
-  for (let i = 0; i < stages.length; i++) {
-    const stage = stages[i];
-    if (stage) add(stage, row[i]);
+// Every paged shadow map pass is timed with the Shadows stage: the engine's own prefix.
+const stageOf = (name: string) =>
+  STAGE_OF[name] ?? (name.startsWith(PAGED_SHADOW_PASS_PREFIX) ? 'shadows' : undefined)
+
+export function referenceAddCpuSteps(row: ArrayLike<number>, add: StageNameAdd) {
+  for (let i = 0; i < CPU_STEP_STAGES.length; i++) {
+    const stage = CPU_STEP_STAGES[i]
+    if (stage) add(stage, row[i])
   }
 }
 
-function totauxParEtape(sample: GpuPassTimings | null | undefined): Map<string, number | null> {
-  const totaux = new Map<string, number | null>();
-  if (!sample || sample.truncated) return totaux;
+function totalsBy(
+  sample: GpuPassTimings | null | undefined,
+  groupOf: (name: string) => string | undefined,
+): Map<string, number | null> {
+  const totals = new Map<string, number | null>()
+  if (!sample) return totals
   for (const pass of sample.passes) {
-    const etape = ETAPE_DE[pass.name] ?? 'geometry';
-    if (totaux.get(etape) === null) continue;
-    totaux.set(etape, pass.gpuMs === null ? null : (totaux.get(etape) ?? 0) + pass.gpuMs);
+    const group = groupOf(pass.name)
+    if (group === undefined || totals.get(group) === null) continue
+    const part = pass.gpuMs === null ? null : (pass.ownMs ?? pass.gpuMs)
+    totals.set(group, part === null ? null : (totals.get(group) ?? 0) + part)
   }
-  return totaux;
+  return totals
 }
 
-export function referenceGpuStages(sample: GpuPassTimings | null | undefined, add: StageAdd) {
-  for (const [etape, ms] of totauxParEtape(sample)) if (ms !== null) add(etape, ms);
+export function referenceGpuStages(sample: GpuPassTimings | null | undefined, add: StageNameAdd) {
+  for (const [stage, ms] of totalsBy(sample, stageOf)) if (ms !== null) add(stage, ms)
 }
 
 export function referenceDirectLightTimings(sample: GpuPassTimings | null | undefined) {
-  const totaux = totauxParEtape(sample);
+  const totals = totalsBy(sample, stageOf)
   return {
-    gpuLightListsMs: totaux.get('lightLists') ?? null,
-    gpuShadowsMs: totaux.get('shadows') ?? null,
-    gpuLightingMs: totaux.get('lighting') ?? null,
-  };
+    gpuLightListsMs: totals.get('lightLists') ?? null,
+    gpuShadowsMs: totals.get('shadows') ?? null,
+    gpuLightingMs: totals.get('lighting') ?? null,
+  }
 }

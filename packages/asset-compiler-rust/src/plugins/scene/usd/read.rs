@@ -32,6 +32,16 @@ pub(super) fn number(value: &sdf::Value) -> Option<f64> {
     })
 }
 
+/// An array of floats: widths, a roughness. Half and double precision fold into `f32`.
+pub(super) fn floats(value: &sdf::Value) -> Option<Vec<f32>> {
+    Some(match value {
+        sdf::Value::FloatVec(v) => v.clone(),
+        sdf::Value::DoubleVec(v) => v.iter().map(|x| *x as f32).collect(),
+        sdf::Value::HalfVec(v) => v.iter().map(|x| f32::from(*x)).collect(),
+        _ => return None,
+    })
+}
+
 /// A triple: a colour, a normal, a position or the three angles of a rotation.
 pub(super) fn triple(value: &sdf::Value) -> Option<[f64; 3]> {
     Some(match value {
@@ -95,6 +105,14 @@ pub(super) fn pairs(value: &sdf::Value) -> Option<Vec<[f32; 2]>> {
     })
 }
 
+/// An array of strings: group names.
+pub(super) fn strings(value: &sdf::Value) -> Option<Vec<String>> {
+    match value {
+        sdf::Value::StringVec(v) => Some(v.clone()),
+        _ => None,
+    }
+}
+
 /// An array of integers: vertex counts per face, indices, faces of a `GeomSubset`. A negative
 /// integer or one outside the domain of a `usize` becomes `None` in use, never a panic.
 pub(super) fn integers(value: &sdf::Value) -> Option<Vec<i64>> {
@@ -105,6 +123,12 @@ pub(super) fn integers(value: &sdf::Value) -> Option<Vec<i64>> {
         sdf::Value::Uint64Vec(v) => v.iter().map(|i| *i as i64).collect(),
         _ => return None,
     })
+}
+
+/// An attribute of `prim` read as `text` (`first`, sampled or not) — `subdivisionScheme`,
+/// `orientation`, `info:id`, a wrap mode.
+pub(super) fn text_attribute(prim: &usd::Prim, name: &str) -> Option<String> {
+    first(&prim.attribute(name)).and_then(|(value, _)| text(&value))
 }
 
 /// Text: a token or a string, which USD uses one for the other depending on the schemas.

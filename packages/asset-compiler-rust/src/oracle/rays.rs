@@ -1,9 +1,13 @@
-use super::geometry::{albedo_of, normalise, surface_at};
-use super::scene::World;
-use super::trace::{direct, scene_reach, trace};
+use super::geometry::albedo_of;
+use super::trace::{direct, lifted, scene_reach};
 use super::OracleJob;
-use crate::shared_math::{cross, sub};
+use crate::trace::tracer::{surface_at, trace, World};
 use std::f64::consts::PI;
+use trillion3d_math::scalar::perspective_slope;
+use trillion3d_math::sequence::random::splitmix_unit;
+use trillion3d_math::vector::vec3::{cross, frame_across, unit_or_itself};
+use trillion3d_math::vector::vecn::sub;
+use trillion3d_math::{GOLDEN, GOLDEN_32};
 
 /// Secondary bounce rays, relative to primary ones: variance that matters is first bounce,
 /// and the second bounce needs fewer paths for the same error.
@@ -12,10 +16,7 @@ const SECONDARY_SHARE: usize = 8;
 /// Hash-mixed integer mapped into [0,1). Seed comes from pixel and sample index,
 /// so two runs output the same image, regardless of thread count.
 fn hash_unit(seed: u64) -> f64 {
-    let mut x = seed.wrapping_mul(0x9e37_79b9_7f4a_7c15);
-    x = (x ^ (x >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-    x = (x ^ (x >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-    ((x ^ (x >> 31)) >> 11) as f64 / (1u64 << 53) as f64
+    splitmix_unit(seed.wrapping_mul(GOLDEN))
 }
 
 /// Direction sampled cosine-weighted around : sampling cancels the
@@ -23,15 +24,10 @@ fn hash_unit(seed: u64) -> f64 {
 fn cosine_direction(n: [f64; 3], u1: f64, u2: f64) -> [f64; 3] {
     let radius = u1.sqrt();
     let angle = 2.0 * PI * u2;
-    let up = if n[1].abs() < 0.9 {
-        [0.0, 1.0, 0.0]
-    } else {
-        [1.0, 0.0, 0.0]
-    };
-    let tangent = normalise(cross(up, n));
+    let tangent = frame_across(n);
     let bitangent = cross(n, tangent);
     let z = (1.0 - u1).max(0.0).sqrt();
-    normalise([
+    unit_or_itself([
         tangent[0] * radius * angle.cos() + bitangent[0] * radius * angle.sin() + n[0] * z,
         tangent[1] * radius * angle.cos() + bitangent[1] * radius * angle.sin() + n[1] * z,
         tangent[2] * radius * angle.cos() + bitangent[2] * radius * angle.sin() + n[2] * z,
@@ -53,11 +49,7 @@ pub fn indirect(
     seed: u64,
 ) -> [f64; 3] {
     let reach = scene_reach(world);
-    let origin = [
-        point[0] + n[0] * 1e-3,
-        point[1] + n[1] * 1e-3,
-        point[2] + n[2] * 1e-3,
-    ];
+    let origin = lifted(point, n);
     let mut total = [0.0f64; 3];
     for sample in 0..samples {
         // Stratified sampling on first number, mixed on second: hemisphere coverage
@@ -80,7 +72,8 @@ pub fn indirect(
                 surface,
                 (samples / SECONDARY_SHARE).max(1),
                 depth - 1,
-                seed.wrapping_mul(0x9e37_79b9).wrapping_add(sample as u64),
+                seed.wrapping_mul(u64::from(GOLDEN_32))
+                    .wrapping_add(sample as u64),
             );
             for axis in 0..3 {
                 arriving[axis] += deeper[axis];
@@ -103,14 +96,14 @@ pub fn indirect(
 /// field of view, y up, pixel targeted at its center.
 fn camera_ray(job: &OracleJob, x: usize, y: usize) -> [f64; 3] {
     let camera = &job.camera;
-    let forward = normalise(sub(camera.target, camera.position));
-    let right = normalise(cross(forward, camera.up));
+    let forward = unit_or_itself(sub(camera.target, camera.position));
+    let right = unit_or_itself(cross(forward, camera.up));
     let up = cross(right, forward);
-    let half = (camera.fov_degrees.to_radians() * 0.5).tan();
+    let half = perspective_slope(camera.fov_degrees);
     let aspect = job.width as f64 / job.height as f64;
     let sx = ((x as f64 + 0.5) / job.width as f64 * 2.0 - 1.0) * half * aspect;
     let sy = (1.0 - (y as f64 + 0.5) / job.height as f64 * 2.0) * half;
-    normalise([
+    unit_or_itself([
         forward[0] + right[0] * sx + up[0] * sy,
         forward[1] + right[1] * sx + up[1] * sy,
         forward[2] + right[2] * sx + up[2] * sy,

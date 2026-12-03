@@ -9,8 +9,8 @@
 //! counted: giving `(0, 0)` to the others would invent a mapping the file does not write. What
 //! a face corner becomes is read in `corner`.
 use super::*;
-use crate::import::Vertices;
-use crate::plugins::scene::ngon::Ngon;
+use crate::plugins::scene::convert::Vertices;
+use crate::plugins::scene::{claims::Claims, corners::Corners};
 
 /// A material part: its glTF material, and the faces it carries.
 struct Part {
@@ -20,26 +20,13 @@ struct Part {
 
 /// Writes the surface primitives and places the mesh in the table.
 pub(super) fn emit(world: &mut World<'_>, node: usize, surface: &Surface) -> Option<usize> {
-    let mut primitives = Vec::new();
-    let mut triangles = 0usize;
-    for part in parts(world, node, surface.loops.len()) {
-        let Some((value, count)) = build(world, surface, &part) else {
-            continue;
-        };
-        triangles += count;
-        primitives.push(value);
-    }
-    if primitives.is_empty() {
-        world.refuse(report::MESH_EMPTY);
-        return None;
-    }
+    let built = parts(world, node, surface.loops.len())
+        .iter()
+        .filter_map(|part| build(world, surface, part))
+        .collect();
     let name = world.document.nodes[node].name.clone();
-    world
-        .scene
-        .meshes
-        .push(json!({"name":name,"primitives":primitives}));
-    world.scene.mesh_triangles.push(triangles);
-    Some(world.scene.meshes.len() - 1)
+    let empty = crate::plugins::scene::codes::MESH_EMPTY;
+    world.scene.mesh_of_parts(&name, built, empty)
 }
 
 /// Parts of this mesh. With no binding, a single part without a material carries every face: a
@@ -62,22 +49,18 @@ fn parts(world: &mut World<'_>, node: usize, faces: usize) -> Vec<Part> {
             faces: (0..faces).collect(),
         }];
     }
-    let mut taken = vec![false; faces];
+    // The first binding that names a face wins it: no face is drawn twice.
+    let mut claims = Claims::new(faces, true);
     let mut out = Vec::with_capacity(binds.len());
     for (shader, named) in binds.iter().filter(|(_, named)| named.is_some()) {
-        let owned = named
-            .iter()
-            .flatten()
-            .filter(|face| **face < faces && !std::mem::replace(&mut taken[**face], true))
-            .copied()
-            .collect();
+        let owned = claims.claim(named.iter().flatten().copied().collect());
         let material = shader.and_then(|shader| material::resolve(world, shader));
         out.push(Part {
             material,
             faces: owned,
         });
     }
-    let rest: Vec<usize> = (0..faces).filter(|face| !taken[*face]).collect();
+    let rest = claims.rest();
     // What no per-face binding has taken goes back to the whole binding when there is one, and
     // otherwise comes out without a material: a face the file writes is a face of the scene.
     let whole = binds.iter().find(|(_, named)| named.is_none());
@@ -104,33 +87,33 @@ fn build(world: &mut World<'_>, surface: &Surface, part: &Part) -> Option<(Value
     let carried = |face: &usize| surface.uv_slots.get(*face).is_some_and(|uv| !uv.is_empty());
     let textured = !surface.uvs.is_empty() && part.faces.iter().all(carried);
     if !textured && !surface.uvs.is_empty() {
-        world.refuse(report::UV_DROPPED);
+        world
+            .scene
+            .report
+            .add(crate::plugins::scene::codes::UV_DROPPED);
     }
-    let mut out = Vertices::default();
-    let mut unique: HashMap<[u32; 3], u32> = HashMap::new();
-    let mut cutter = Ngon::default();
+    let mut out: Corners<[u32; 3]> = Corners::new(Vertices::default());
     let cancelled = world.cancelled;
     for face in &part.faces {
         let ring = surface.loops.get(*face).map_or(0, Vec::len);
-        if ring < 3 {
-            continue;
-        }
-        let corners: Vec<u32> = (0..ring)
-            .filter_map(|rank| surface.corner(&mut out, &mut unique, (*face, rank), textured))
+        let keys: Option<Vec<_>> = (0..ring)
+            .map(|rank| surface.key((*face, rank), textured))
             .collect();
-        if corners.len() != ring {
+        let Some(keys) = keys.filter(|_| ring >= 3) else {
             continue;
-        }
+        };
+        let corners = keys
+            .into_iter()
+            .enumerate()
+            .map(|(rank, (key, corner))| (key, surface.point(*face, rank), corner));
         // The cutter rereads the token per face slice: a single huge mesh stops too. What is
         // already placed stays, and `convert` then refuses the whole scene.
-        match surface.cut(&mut cutter, *face, cancelled) {
-            None => break,
-            Some(false) => world.refuse(report::NGON_UNCUT),
-            Some(true) => {}
-        }
-        for [a, b, c] in cutter.triangles() {
-            out.indices.extend([corners[*a], corners[*b], corners[*c]]);
+        let write = |vertices: &mut Vertices, corner: crate::plugins::scene::convert::Corner| {
+            corner.write(vertices)
+        };
+        if out.face(corners, write, cancelled, false).is_none() {
+            break;
         }
     }
-    world.scene.part_primitive(&out, part.material)
+    world.scene.part_primitive(out, part.material)
 }

@@ -1,0 +1,109 @@
+// `NORMAL_TRANSFORM_WGSL` (../lighting/standardLighting.ts): the lighting normal transformation
+// reads the shared `inverseTranspose3`, whose threshold is relative. An absolute
+// threshold `abs(det)<1e-20` on the raw determinant would fail: a uniform scale
+// rotation s has determinant ±s³, so as soon as s ≲ 2.15e-7 the rendered normal would be the LOCAL
+// normal, unrotated, and the surface would read as if unrotated.
+//
+// WHAT THIS FILE HOLDS, AND HOW. It reads no shader text with regex patterns: a suite of
+// `assert.match` on WGSL breaks on first reformat and guarantees no arithmetic. It tests
+// CALCULATION — `xformNormal` = unitOrZero(inverseTranspose3(mat3(world), n)) — on f32 model from
+// `tests/gpu/math/inverseTransposeF32.ts`: rotation tracked across all scales, singular poses —
+// flattened then collapsed — and threshold crossed on both sides.
+// This model is not the shader: `tests/gpu/math/normal-transform.gpu.ts` executes text
+// shipped on Dawn on EXACTELY these cases (`tests/gpu/math/normalTransformCases.ts`) and
+// mandates rendering what model renders — which is also where non-compiling shader fails proof.
+// Only text checks remaining here cover COMPILATION and single writing: duplicate declaration
+// would not compile, and two arithmetic copies would drift. CRITERION judging
+// a rendered normal is tested separately in `normalTransformCriterion.test.ts`.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  invTranspose3Apply,
+  invTranspose3Prep,
+} from '../../../../math/src/wgsl/inverseTranspose.ts'
+import { NORMAL_TRANSFORM_WGSL } from '../../lighting/standardLighting.ts'
+import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
+import {
+  DROPOUT_DEG,
+  angleBetween,
+  unit,
+  normalVerdict,
+  xformNormalModel,
+} from '../../../../../tests/gpu/math/inverseTransposeF32.ts'
+import {
+  FLATTENED,
+  CASES,
+  COLLAPSED,
+  TINY_REGULAR,
+} from '../../../../../tests/gpu/math/normalTransformCases.ts'
+import { RAD2DEG } from '../../../../math/src/constants.ts'
+
+/** The lighting normal transformation, as a program holds it. */
+const NORMAL_TRANSFORM = wgslModule(NORMAL_TRANSFORM_WGSL)
+
+/** Verdict — oriented direction, zero vector rejected, unit norm — of a write on a case. */
+const verdict = (cas: { truth: number[] }, rendered: number[]) =>
+  normalVerdict(rendered, cas.truth, DROPOUT_DEG)
+
+test('lighting normal follows rotation at all scales, from 1e3 to 1e-16', () => {
+  assert.ok(CASES.length >= 300, `sample too small : ${CASES.length}`)
+  for (const cas of CASES) {
+    const v = verdict(cas, xformNormalModel(cas.world, cas.normal))
+    assert.ok(v.ok, `${cas.name} : ${v.reason}`)
+  }
+  // Without effective rotation, these cases prove nothing: true normal must have moved.
+  const tournees = CASES.filter((cas) => angleBetween(cas.truth, cas.normal) * RAD2DEG > 10).length
+  assert.ok(tournees > CASES.length / 2, `only ${tournees} cases rotate normal`)
+})
+
+test('singular poses: flattened face keeps normal, collapsed face has none', () => {
+  // One expectation per case, calculated by hand in `normalTransformCases.ts`: cross product of
+  // transformed edges for rank 2, zero vector for collapsed. Former expectation — LOCAL normal
+  // rendered as is — described bug, not convention: on `scale (1,1,0) then 90° around Y` it left +Z
+  // where transformed face looks at +X.
+  for (const cas of FLATTENED) {
+    const v = verdict(cas, xformNormalModel(cas.world, cas.normal))
+    assert.ok(v.ok, `${cas.name} : ${v.reason}`)
+    const gap = angleBetween(cas.truth, unit(cas.normal)) * RAD2DEG
+    assert.ok(gap > 10, `${cas.name} : local and true normals differ by only ${gap}°`)
+  }
+  for (const cas of COLLAPSED)
+    assert.deepEqual(
+      xformNormalModel(cas.world, cas.normal),
+      [0, 0, 0],
+      `${cas.name} : face without world area does not light — zero, never NaN nor local`,
+    )
+  // And guard must not be greedy: tiny but regular matrix passes.
+  const v = verdict(TINY_REGULAR, xformNormalModel(TINY_REGULAR.world, TINY_REGULAR.normal))
+  assert.ok(v.ok, `${TINY_REGULAR.name} : caught by guard — ${v.reason}`)
+})
+
+// --- Single writing and compilation --------------------------------------------------------------
+const occurrences = (text: string, motif: RegExp) => text.match(motif)?.length ?? 0
+
+test('the lighting reads the library text, character for character, once', () => {
+  // The lighting lists the whole kernel and its unit-or-zero: the program holds the library's
+  // text of what it calls, once. A test-only check of what the assembler guarantees, read on the
+  // program's final text.
+  for (const text of [invTranspose3Prep.text, invTranspose3Apply.text])
+    assert.ok(NORMAL_TRANSFORM.includes(text), 'lighting : shared text absent')
+  const calls = ['inverseTranspose3', 'invTranspose3Prep', 'invTranspose3Apply', 'unitOrZero']
+  for (const fonction of calls)
+    assert.equal(
+      occurrences(NORMAL_TRANSFORM, new RegExp(`fn ${fonction}\\(`, 'g')),
+      1,
+      `lighting : « fn ${fonction} » declared twice, WGSL module would not compile`,
+    )
+})
+
+test('lighting normal passes through shared inverse-transpose, without recomputing it', () => {
+  const corps = NORMAL_TRANSFORM.split('fn xformNormal')[1].split('\n}')[0]
+  assert.equal(occurrences(NORMAL_TRANSFORM, /fn xformNormal\(/g), 1, 'xformNormal duplicated')
+  assert.ok(corps.includes('inverseTranspose3('), 'xformNormal no longer calls shared kernel')
+  assert.ok(corps.includes('unitOrZero('), 'xformNormal must return unit or zero direction')
+  assert.doesNotMatch(
+    corps,
+    /\bdet\b|cross\(/,
+    'xformNormal recomputes inverse-transpose instead of calling it: that was Bug 9',
+  )
+})

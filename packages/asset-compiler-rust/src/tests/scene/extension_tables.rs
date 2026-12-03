@@ -1,31 +1,36 @@
-//! Correctness of `scene-tables.json` beyond the fields the engine record reads: the lights the
-//! nodes hang, a blended surface, and the physical extensions a surface declares, written under
-//! the host's own parameter names so that nothing a surface declares is lost on the way (#272).
+//! Correctness of `scene-tables.json` beyond the fields the engine record reads: the cameras the
+//! nodes carry (their lamps are `lights.json`'s alone), a blended surface, and the physical extensions a surface declares, written under
+//! the host's own parameter names so that nothing a surface declares is lost on the way.
 //!
 //! Provenance of every case: the glTF the compilation itself publishes as `source.gltf`, built
 //! here from the repository's own triangle fixture (`tests/base.rs`); each case names the glTF
 //! field it comes from.
 use super::*;
 
-use super::scene_tables::published;
+use super::scene_tables::{published, published_folder, with_bounds};
 
 #[test]
-fn the_lights_and_cameras_are_carried_as_the_document_declares_them() {
-    let (_root, tables) = published(|gltf| {
+fn the_cameras_are_carried_as_declared_and_the_lamps_only_by_lights_json() {
+    // A lamp of a type `KHR_lights_punctual` does not name sits beside two it does: the compile
+    // goes through, `lights.json` counts it rejected, and the tables read no lamp of their own.
+    let (_root, directory) = published_folder(|gltf| {
         gltf["extensionsUsed"] = json!(["KHR_lights_punctual"]);
         gltf["extensions"] = json!({"KHR_lights_punctual":{"lights":[
             {"name":"lamp","type":"spot","color":[1.0,0.5,0.25],"intensity":3.0,"range":9.0,
                 "spot":{"innerConeAngle":0.1,"outerConeAngle":0.5}},
             {"type":"directional"},
+            {"type":"area"},
         ]}});
         gltf["nodes"] = json!([
-            {"mesh":0,"children":[1,2]},
+            {"mesh":0,"children":[1,2,3]},
             {"extensions":{"KHR_lights_punctual":{"light":0}}},
             {"extensions":{"KHR_lights_punctual":{"light":1}},"camera":0},
+            {"extensions":{"KHR_lights_punctual":{"light":2}}},
         ]);
         gltf["cameras"] =
             json!([{"name":"eye","type":"perspective","perspective":{"yfov":0.8,"znear":0.1}}]);
     });
+    let tables = read_json(&directory.join("scene-tables.json"));
     assert_eq!(tables["nodes"][2]["camera"], json!(0));
     assert_eq!(
         tables["cameras"][0],
@@ -33,19 +38,22 @@ fn the_lights_and_cameras_are_carried_as_the_document_declares_them() {
             "ymag":null,"znear":0.1,"zfar":null}),
         "a camera as declared, its silent fields silent"
     );
-    assert_eq!(tables["nodes"][1]["light"], json!(0));
-    assert_eq!(tables["nodes"][2]["light"], json!(1));
-    assert_eq!(
-        tables["lights"][0],
-        json!({"name":"lamp","type":"spot","color":[1.0,0.5,0.25],"intensity":3.0,"range":9.0,
-            "innerConeAngle":0.1,"outerConeAngle":0.5})
+    assert!(
+        tables.get("lights").is_none(),
+        "no second reading of a lamp"
     );
-    // Silent fields stay silent: the reader applies the specification's defaults, as the host does.
-    assert_eq!(
-        tables["lights"][1],
-        json!({"name":"","type":"directional","color":null,"intensity":null,"range":null,
-            "innerConeAngle":null,"outerConeAngle":null})
-    );
+    let nodes = tables["nodes"].as_array().expect("nodes");
+    assert!(nodes.iter().all(|node| node.get("light").is_none()));
+    let lights = read_json(&directory.join("lights.json"));
+    let kinds: Vec<&str> = lights["lights"]
+        .as_array()
+        .expect("lights")
+        .iter()
+        .filter_map(|light| light["kind"].as_str())
+        .collect();
+    assert_eq!(kinds, ["spot", "directional"]);
+    assert_eq!(lights["lights"][0]["color"], json!([1.0, 0.5, 0.25]));
+    assert_eq!(lights["rejected"], json!({"light-unsupported-type":1}));
 }
 
 #[test]
@@ -80,11 +88,56 @@ fn a_blended_surface_and_its_physical_extensions_are_carried() {
         m["extensions"],
         json!({
             "clearcoat":0.5,"clearcoatMap":slot,"clearcoatNormalMap":slot,"clearcoatNormalScale":2.0,
-            "sheen":1.0,"sheenColor":[0.1,0.2,0.3],"sheenRoughness":0.0,
             "specularIntensity":0.75,"specularColor":[1.0,1.0,1.0],
         }),
-        "the host's names and defaults, and nothing the material does not declare"
+        "the host's names and defaults, nothing the material does not declare, and no sheen: the clear coat takes the surface before the cloth"
     );
+}
+
+// What a material declares and the image does not show is told on the tables' step as every
+// warning of it is (`TablesWarning`): its code, the material's rank, and words naming the
+// material — where it carried the material's name in place of its rank, and no words.
+#[test]
+fn a_material_s_extensions_the_image_does_not_show_are_told_by_rank_and_in_words() {
+    let (root, mut options) = fixture();
+    options.scope = "full".into();
+    let mut gltf = read_gltf(&options);
+    with_bounds(&mut gltf);
+    gltf["materials"] = json!([{"name": "glass", "extensions": {
+        "KHR_materials_specular": {"specularColorFactor": [1.0, 0.5, 0.5]},
+        "KHR_materials_iridescence": {"iridescenceFactor": 1.0},
+        "KHR_materials_sheen": {},
+        "KHR_materials_clearcoat": {"clearcoatFactor": 1.0},
+    }}]);
+    gltf["meshes"][0]["primitives"][0]["material"] = json!(0);
+    write_gltf(&options, &gltf, None);
+    let told = std::sync::Mutex::new(Vec::new());
+    compile(&options, |event| {
+        if event["phase"] == "tables" {
+            let warnings = event["warnings"].as_array().cloned().unwrap_or_default();
+            told.lock().expect("told").extend(warnings);
+        }
+    })
+    .expect("compile");
+    let glass = |code: &str, what: &str| json!({"code": code, "material": 0, "message": format!("material glass: {what}")});
+    assert_eq!(
+        told.into_inner().expect("told"),
+        [
+            glass(
+                "gltf-specular-color-not-drawn",
+                "its specular colour is kept, not drawn"
+            ),
+            glass(
+                "gltf-iridescence-not-drawn",
+                "its iridescence is kept, not drawn"
+            ),
+            glass(
+                "gltf-sheen-dropped",
+                "its sheen is dropped: its coat or its transmission takes the surface",
+            ),
+        ]
+    );
+    fs::remove_dir_all(root).expect("cleanup");
 }
 
 #[test]
@@ -100,7 +153,7 @@ fn morph_targets_and_their_weights_are_laid_out() {
         gltf["meshes"][0]["weights"] = json!([0.5]);
         gltf["nodes"][0]["weights"] = json!([0.25]);
     });
-    let source = &tables["documents"]["source.gltf"];
+    let source = &tables["document"];
     let targets = &source["meshes"][0]["primitives"][0]["targets"];
     assert_eq!(targets.as_array().map(Vec::len), Some(1), "{tables}");
     assert!(
@@ -111,8 +164,8 @@ fn morph_targets_and_their_weights_are_laid_out() {
     assert_eq!(tables["nodes"][0]["weights"], json!([0.25]));
 }
 
-// Issue #275: a texture whose only image is an extension's (`EXT_texture_webp`,
-// `EXT_texture_avif`) keeps it, as the reference loader reads it — the extension's first,
+// A texture whose only image is an extension's (`EXT_texture_webp`,
+// `EXT_texture_avif`) keeps it, as the table publishes it — the extension's first,
 // before the core `source`.
 #[test]
 fn a_texture_keeps_the_image_its_webp_or_avif_extension_names() {

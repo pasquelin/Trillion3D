@@ -1,53 +1,65 @@
-import { surfaceOf } from '../../packages/sdk-browser/src/page/surface.ts';
-import * as G from '../../packages/sdk-browser/src/host/graph/graph.fixture.ts';
-import type { VisPage } from '../../packages/sdk-browser/src/visibility/buffer.ts';
-import { cameraMoteur } from '../../packages/sdk-browser/src/camera/camera.fixture.ts';
-import type { EngineCamera } from '../../packages/sdk-browser/src/camera/world.ts';
 import {
-  HIZ_BOUNDS_VALUES,
-  projectBoxesFlat,
-  type HizBounds,
-  type HizPage,
-} from '../../packages/sdk-browser/src/hiz/hiz.ts';
+  surfaceOf,
+  type PageSurface,
+} from '../../packages/sdk-browser/src/geometry/pages/surface.ts'
+import * as G from '../../packages/sdk-browser/src/scene/host/graph/graph.fixture.ts'
+import { Matrix4 } from '../../packages/sdk-core/src/world/math/matrix4.ts'
+import { Geometry } from '../../packages/sdk-core/src/world/geometry/geometry.ts'
+import type { Camera } from '../../packages/sdk-core/src/world/camera/camera.ts'
+import type { VisPage } from '../../packages/sdk-browser/src/visibility/types.ts'
+import { engineCamera } from '../../packages/sdk-browser/src/camera/camera.fixture.ts'
+import type { EngineCamera } from '../../packages/sdk-browser/src/camera/engineCamera.ts'
+import { identityLocations } from '../../packages/sdk-browser/src/geometry/selection/placements.fixture.ts'
+import type { HizPage } from '../../packages/sdk-browser/src/visibility/hiz/types.ts'
+import type { HizBounds } from '../../bench/oracles/browser/hizRejects.ts'
+import { buildHizPyramid } from '../../bench/oracles/browser/hizPyramid.ts'
+import { visibilityDepth } from '../../packages/sdk-browser/src/visibility/hiz/visibilityDepth.fixture.ts'
+import { HIZ_BOUNDS_VALUES } from '../../packages/sdk-browser/src/visibility/hiz/corners.ts'
+import { projectBoxesFlat } from '../../packages/sdk-browser/src/visibility/hiz/projection.fixture.ts'
+import { rasterVisibilityIds } from '../../bench/oracles/browser/cpu-image/raster.ts'
+import { boxCenter } from '../../packages/math/src/geometry/box.ts'
 
 export function cameraAt(z = 5, near = 0.1) {
-  const cam = G.perspectiveCamera(55, 1, near, 100);
-  cam.position.z = z;
-  cam.lookAt(0, 0, 0);
-  cam.updateMatrixWorld();
-  return cam;
+  const cam = G.perspectiveCamera(55, 1, near, 100)
+  cam.position.z = z
+  cam.lookAt(0, 0, 0)
+  cam.updateMatrixWorld()
+  return cam
 }
 
 export function quad(
-  material: G.GraphSurface,
+  material: PageSurface,
   min: number[],
   max: number[],
   clusterId: string,
-): { page: VisPage & HizPage; geometry: G.GraphGeometry } {
-  const z = (min[2] + max[2]) * 0.5;
-  const geometry = new G.GraphGeometry();
+): { page: VisPage & HizPage & { matrix: Matrix4 }; geometry: Geometry } {
+  const centre = new Float64Array(3)
+  boxCenter(centre, 0, min[0], min[1], min[2], max[0], max[1], max[2])
+  const z = centre[2]
+  const geometry = new Geometry()
   geometry.setAttribute(
     'position',
     G.floatAttribute(
       [min[0], min[1], z, max[0], min[1], z, max[0], max[1], z, min[0], max[1], z],
       3,
     ),
-  );
-  geometry.setIndex(G.indices([0, 1, 2, 0, 2, 3]));
-  const page: VisPage & HizPage = {
+  )
+  geometry.setIndex(G.indices([0, 1, 2, 0, 2, 3]))
+  // Rank 0 of the identity root; the oracles read that world on the page, as pages carried it.
+  const page = {
     array: new Uint32Array([0, 1, 2, 0, 2, 3]),
     attributes: geometry.attributes,
-    matrix: new G.Matrix4(),
+    matrix: new Matrix4(),
     material: surfaceOf(material),
     clusterId,
     min,
     max,
     url: clusterId,
-  };
-  return { page, geometry };
+  }
+  return { page, geometry }
 }
 
-const boxScratch = new Float64Array(HIZ_BOUNDS_VALUES);
+const boxScratch = new Float64Array(HIZ_BOUNDS_VALUES)
 /**
  * Single-box `HizBounds` adapter over the flat, batched `projectBoxesFlat`: `projectBoxToScreen`
  * was removed when the pipeline moved to the flat layout, but tests written for one box at a time
@@ -56,11 +68,22 @@ const boxScratch = new Float64Array(HIZ_BOUNDS_VALUES);
 export function projectBoxToScreen(
   min: number[],
   max: number[],
-  matrix: G.Matrix4,
-  camera: G.GraphCamera | EngineCamera,
+  matrix: Matrix4,
+  camera: Camera | EngineCamera,
   viewport: [number, number],
 ): HizBounds {
-  projectBoxesFlat([{ min, max, matrix }], 1, cameraMoteur(camera), viewport, boxScratch);
+  projectBoxesFlat(
+    [{ min, max }],
+    {
+      roots: [{ world: matrix }],
+      packed: [0],
+      placement: { baseOfRoot: Int32Array.of(0), packedCount: 1 },
+    },
+    1,
+    engineCamera(camera),
+    viewport,
+    boxScratch,
+  )
   return {
     minX: boxScratch[0],
     minY: boxScratch[1],
@@ -68,5 +91,12 @@ export function projectBoxToScreen(
     maxY: boxScratch[3],
     nearestDepth: boxScratch[4],
     clipsNear: boxScratch[5] !== 0,
-  };
+  }
+}
+
+/** The Hi-Z pyramid of the depth `occluders`, placed at the identity, leave as `cam` sees them. */
+export function occluderPyramid(occluders: VisPage[], cam: EngineCamera, size: [number, number]) {
+  const locations = identityLocations(occluders.length)
+  const ids = rasterVisibilityIds(occluders, locations, cam, size)
+  return buildHizPyramid(visibilityDepth(ids, occluders, locations, cam, size), ...size)
 }

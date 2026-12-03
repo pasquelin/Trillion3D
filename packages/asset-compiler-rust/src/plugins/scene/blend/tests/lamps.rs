@@ -1,9 +1,9 @@
 //! Lamps of the `blend` driver, proven on an SDNA written here.
 //!
 //! The repository's CC0 fixture holds no lamp, and the repository does not build `.blend` files:
-//! as for the old header layout, the file is therefore written from the public description of
+//! as for the old header layout, the file is therefore written from the structure of
 //! the format — an SDNA of a single `Lamp` structure, and a data block typed by it. That is
-//! exactly what the driver will read from a real file: the same structure, asked for by the same
+//! exactly what the driver reads from a real file: the same structure, asked for by the same
 //! field names.
 use super::*;
 
@@ -84,13 +84,13 @@ fn packed(values: &[f32; 12]) -> Vec<u8> {
 /// The lamps this file gives the driver, converted, and what it counted.
 fn converted(lamps: &[[f32; 12]], names: &[&str]) -> (Vec<Value>, Out) {
     let bytes = lamp_file(lamps);
-    let file = BlendFile::open(&bytes, MAX_BYTES).expect("the file written for this test");
+    let file = BlendFile::open(&bytes, RAM_BUDGET).expect("the file written for this test");
     let mut out = Out::default();
     for (block, name) in file.of(*b"DATA").zip(names) {
         let view = file.view(block).expect("the lamp's view");
         light::build(Some(view), (*name).to_string(), SCALE, &mut out);
     }
-    (out.lights.clone(), out)
+    (out.scene.lights.clone(), out)
 }
 
 // Behaviour: the four lamp types Blender writes become glTF lights, each field being asked for
@@ -109,31 +109,30 @@ fn the_four_blender_lamp_types_become_gltf_lights_with_their_native_emitter_radi
         ],
         [4.0, 1.0, 1.0, 1.0, 50.0, 0.0, 0.0, 0.0, 0.0, 1.0, 3.0, 4.0],
     ];
-    let names = ["Ampoule", "Soleil", "Projecteur", "Panneau"];
+    let names = ["Ampoule", "Sun", "Projecteur", "Panneau"];
     let (lights, out) = converted(&lamps, &names);
     // Power in watts is spread over the sphere for a point and a spot, over the lambertian
-    // hemisphere for an area, and a sun's strength is already an illuminance; the 683 factor is
-    // the candela per watt per steradian. Products are written in the order the conversion stores
-    // them, the last decimal of a float depending on that order.
+    // hemisphere for an area, and a sun's strength is already an illuminance. Products are written
+    // in the order the conversion stores them, the last decimal of a float depending on that order.
     let sphere = 1.0 / (4.0 * std::f64::consts::PI);
     let disc = 1.0 / std::f64::consts::PI;
     assert_eq!(
         json!(lights),
         json!([
             {"name":"Ampoule","type":"point","color":[1.0,0.5,0.25],
-             "intensity":1000.0 * sphere * 683.0,"extras":{"emitterRadius":0.5}},
-            {"name":"Soleil","type":"directional","color":[1.0,1.0,1.0],
-             "intensity":6.0 * 683.0},
+             "intensity":1000.0 * sphere,"extras":{"emitterRadius":0.5}},
+            {"name":"Sun","type":"directional","color":[1.0,1.0,1.0],
+             "intensity":6.0},
             {"name":"Projecteur","type":"spot","color":[1.0,1.0,1.0],
-             "intensity":100.0 * sphere * 683.0,"extras":{"emitterRadius":0.25},
+             "intensity":100.0 * sphere,"extras":{"emitterRadius":0.25},
              "spot":{"innerConeAngle":0.25,"outerConeAngle":0.5}},
             {"name":"Panneau","type":"point","color":[1.0,1.0,1.0],
-             "intensity":50.0 * disc * 683.0,"extras":{"emitterRadius":5.0}},
+             "intensity":50.0 * disc,"extras":{"emitterRadius":5.0}},
         ]),
         "lamps converted from the SDNA have changed"
     );
     assert!(
-        out.report.unsupported.is_empty(),
+        out.scene.report.unsupported.is_empty(),
         "nothing was expected to be refused"
     );
 }
@@ -146,7 +145,10 @@ fn a_lamp_type_this_driver_does_not_convert_is_counted_by_its_name() {
     let (lights, out) = converted(&[hemi], &["Hemi"]);
     assert!(lights.is_empty(), "no lamp was expected to come out");
     assert_eq!(
-        out.report.unsupported.get("blend-light-type-unsupported"),
+        out.scene
+            .report
+            .unsupported
+            .get("blend-light-type-unsupported"),
         Some(&1)
     );
 }

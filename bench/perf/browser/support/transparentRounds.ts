@@ -3,122 +3,148 @@
 // Each scene has its own: a lap shared between two scenes is a polymorphic call site, and
 // the timer pays for it. Likewise, each loop is in the function where the engine holds it —
 // a loop written inline in the lap slows the others, at strictly identical work.
-import { orderBlendPasses } from '../../../../packages/sdk-browser/src/webgpu/blend/order.ts';
+import { orderBlendPasses } from '../../../../packages/sdk-browser/src/blend/order/order.ts'
 import {
   expandBlendPlan,
-  itemKept,
-} from '../../../../packages/sdk-browser/src/webgpu/blend/expandCpu.ts';
+  cpuModel,
+  orderBlendPlanCpu,
+  orderEye,
+  refreshEyeKeys,
+} from '../../../../packages/sdk-browser/src/blend/expand/expandCpu.fixture.ts'
+import { instanceItem } from '../../../oracles/browser/instanceItem.ts'
+import { slotCapacity } from '../../../../packages/sdk-browser/src/blend/plan/planLayout.ts'
 import {
-  RUN_SHARED,
-  RUN_WORDS,
-  runOwner,
-} from '../../../../packages/sdk-browser/src/webgpu/blend/runs.ts';
-import { pose, spans, type BenchItem, type BenchSide, type Frame } from './scenesTransparent.ts';
+  benchSide,
+  glisse,
+  pose,
+  regimes,
+  spans,
+  type BenchSide,
+  type Side,
+  type Frame,
+} from './scenesTransparent.ts'
 import {
   argumentsReference,
   classementReference,
   encodeReference,
-} from '../../../oracles/browser/transparent-orders.ts';
+} from '../../../oracles/browser/transparent-orders.ts'
+import { blendVerdictCpu } from '../../../../packages/sdk-browser/src/blend/verdict/verdict.fixture.ts'
 
 /** What the encode loop counted on the last lap: read by the sample, not by the lap. */
-let comptes = 0;
-export const appelsEncodes = () => comptes;
+let counts = 0
+const encodedCalls = () => counts
 
 /**
- * THE ENCODE LOOP, counted: a slice that names its item and that the frustum rejects is not
- * encoded; a slice that merges several always is (`packages/sdk-browser/src/webgpu/blend/draw.ts`).
- *
- * It is in ITS function, as in the engine, where it lives in the draw pass and not in
- * ranking. Written inline in the lap, it slowed the sort the lap calls and that the
- * loop does not touch: from +7.6% to −7.6% on the double-sided camera jump, at strictly
- * identical work. A bench that measures something other than the shipped form measures nothing.
+ * THE ENCODE LOOP, counted: every slot is encoded, the frustum verdict being the GPU's — a slot
+ * whose items it rejects draws no instance (`packages/sdk-browser/src/blend/draw.ts`).
  */
-function compteAppels(blendState: BenchSide['blendState']) {
-  const runs = blendState.runs[0],
-    order = blendState.orders[0],
-    keep = blendState.keepPacked,
-    count = blendState.runCount[0];
-  let encodes = 0;
-  for (let run = 0; run < count; run++) {
-    const at = run * RUN_WORDS,
-      owner = runOwner(order[runs[at]], runs[at + 1]);
-    if (owner === RUN_SHARED || itemKept(keep, owner)) encodes++;
-  }
-  return encodes;
-}
+const callCount = (blendState: BenchSide['blendState']) => blendState.runCount
 
-/** The CPU-fallback expansion, reread as index ranges: what the rasterizer would see. */
+/** The CPU model of the order and its expansion, reread as index ranges: what the rasterizer would
+ *  see. */
 function etale(
-  blendState: BenchSide['blendState'],
-  miroir: { expanded: Uint32Array; args: Uint32Array },
+  side: BenchSide,
+  keep: Uint32Array,
+  mirror: { expanded: Uint32Array; args: Uint32Array },
   output: Uint32Array,
 ) {
-  // Reduced fixture, matching the pattern already used by `packages/sdk-browser/src/webgpu/blend/plan.test.ts`.
-  const items = blendState.blendGpu as unknown as BenchItem[];
+  const { blendState, scene } = side
+  refreshEyeKeys(blendState, orderEye(blendState))
   const instances = expandBlendPlan({
-    order: blendState.orders[0],
-    runs: blendState.runs[0],
-    runCount: blendState.runCount[0],
+    order: orderBlendPlanCpu(blendState),
+    runs: cpuModel(blendState).runs,
+    runCount: blendState.runCount,
     draws: blendState.drawsPacked,
-    keep: blendState.keepPacked,
-    itemCounts: blendState.cpuItemCounts,
-    instances: blendState.cpuInstances,
+    keep,
+    itemCounts: scene.itemCounts!,
+    instances: scene.instances!,
     maxVertexWords: blendState.maxVertexWords,
     vertexShift: blendState.vertexShift,
     instanceBase: 0,
     argsBase: 0,
-    expanded: miroir.expanded,
-    args: miroir.args,
-  });
-  let at = 0;
+    expanded: mirror.expanded,
+    args: mirror.args,
+  })
+  let at = 0
   for (let i = 0; i < instances; i++) {
-    const item = miroir.expanded[i * 2],
-      cle = miroir.expanded[i * 2 + 1];
-    output[at++] = item;
-    output[at++] = items[item].paged ? spans[cle * 2] : cle;
-    output[at++] = items[item].paged ? spans[cle * 2 + 1] : items[item].count - cle;
+    const item = instanceItem(mirror.expanded[i * 2]),
+      key = mirror.expanded[i * 2 + 1]
+    output[at++] = item
+    output[at++] = spans[key * 2]
+    output[at++] = spans[key * 2 + 1]
   }
-  return at;
+  return at
 }
 
-/** The four laps of a scene, and the CPU-fallback mirrors allocated outside the lap. */
-export function tours(before: BenchSide, after: BenchSide) {
-  const blendState = after.blendState;
-  const miroir = {
+/** The four laps of a scene, and the CPU model's mirrors allocated outside the lap. */
+function tours(before: BenchSide, after: BenchSide) {
+  const blendState = after.blendState
+  const mirror = {
     expanded: new Uint32Array(blendState.instanceCapacity * 2),
-    args: new Uint32Array(blendState.maxPlanEntries * 8),
-  };
+    args: new Uint32Array(slotCapacity(blendState.maxPlanEntries) * 4),
+  }
   /** The previous path: ranking, arguments of every item, one call per entry. */
   const reference = (images: Frame[], sequence: boolean) => {
-    const output = [];
+    const output = []
     for (const image of images) {
-      pose(before, image);
-      classementReference(before.scene, before.order, image.eye);
-      argumentsReference(before.scene, before.args);
-      const rendu = encodeReference(before.scene, before.order, before.args, before.output);
-      output.push(sequence ? before.output.subarray(0, rendu.length) : rendu.rejected);
+      pose(before, image)
+      classementReference(before.scene, before.order, image.eye)
+      argumentsReference(before.scene, before.args)
+      const rendered = encodeReference(before.scene, before.order, before.args, before.output)
+      output.push(sequence ? before.output.subarray(0, rendered.length) : rendered.rejected)
     }
-    return output;
-  };
-  /** The batch path: ranking, frustum and slices, then one call per slice. */
-  const optimisee = (images: Frame[], sequence: boolean) => {
-    const output = [];
+    return output
+  }
+  /** The frustum verdict is the GPU's: its CPU model (`verdict.fixture.ts`) runs once per frame
+   *  here, outside the timed laps, since no shipped path runs it on the CPU. */
+  const verdicts = new Map<Frame, ReturnType<typeof blendVerdictCpu>>()
+  for (const [, images] of regimes)
     for (const image of images) {
-      pose(after, image);
-      const rejets = orderBlendPasses(blendState, image.eye);
+      if (verdicts.has(image)) continue
+      pose(after, image)
+      verdicts.set(image, blendVerdictCpu(blendState, after.scene.itemCounts))
+    }
+  /** The batch path: the own entries on the CPU, the frame's GPU verdict for what the image
+   *  draws, then one call per slot. */
+  const optimised = (images: Frame[], sequence: boolean) => {
+    const output = []
+    for (const image of images) {
+      pose(after, image)
+      orderBlendPasses(blendState, image.eye)
+      const verdict = verdicts.get(image)!
       if (sequence) {
-        output.push(after.output.subarray(0, etale(blendState, miroir, after.output)));
-        continue;
+        output.push(after.output.subarray(0, etale(after, verdict.keep, mirror, after.output)))
+        continue
       }
-      comptes = compteAppels(blendState);
-      output.push(rejets);
+      counts = callCount(blendState)
+      output.push(verdict.rejected)
     }
-    return output;
-  };
+    return output
+  }
   return {
-    tourAvant: (images: Frame[]) => reference(images, false),
-    tourApres: (images: Frame[]) => optimisee(images, false),
-    tourAvantSeq: (images: Frame[]) => reference(images, true),
-    tourApresSeq: (images: Frame[]) => optimisee(images, true),
-  };
+    passBefore: (images: Frame[]) => reference(images, false),
+    passAfter: (images: Frame[]) => optimised(images, false),
+    passBeforeSeq: (images: Frame[]) => reference(images, true),
+    passAfterSeq: (images: Frame[]) => optimised(images, true),
+  }
+}
+
+/** A bench scene: both sides built apart, so neither benefits from the state the other leaves. */
+export function sceneDe(name: string, side: Side) {
+  const before = benchSide(side),
+    after = benchSide(side)
+  return { name, before, after, ...tours(before, after) }
+}
+export type Scene = ReturnType<typeof sceneDe>
+
+/** The draw calls of a scene's first frame: one per plan entry before, one per slot after. */
+export function callsOf(scene: Scene) {
+  const image = glisse[0],
+    state = scene.before
+  pose(state, image)
+  classementReference(state.scene, state.order, image.eye)
+  argumentsReference(state.scene, state.args)
+  const before = encodeReference(state.scene, state.order, state.args, state.output)
+  scene.passAfter([image])
+  return { name: scene.name, before: before.encoded, after: encodedCalls() }
 }

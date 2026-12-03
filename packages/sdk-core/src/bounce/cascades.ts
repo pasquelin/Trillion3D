@@ -1,138 +1,105 @@
-import { BOUNCE_SETTINGS } from './contracts.ts';
+import { BOUNCE_SETTINGS, type BounceShape } from './contracts.ts'
+import { sameValues } from '../../../math/src/matrix/matrixElements.ts'
 
 /**
- * Probe cascades: nested probe cubes, from tightest around camera to largest over full scene.
+ * Probe levels: nested cubes of cells centred on the eye, finer near it.
  *
- * A single grid across a city extent spends most probes on sky and puts none where the image needs them.
- * Cascades invert that: each level bears the same probe count, and spacing doubles between levels,
- * so probe density decreases with camera distance exactly as the image requires. The last level does not
- * follow the camera: it is fixed in world space and covers the full proxy extent, so that
- * no part of the scene falls out of range of a probe.
+ * Each level is a cube of `cascadeSize` cells a side whose cell is `cascadeBase` times the one of
+ * the level before: the first is 2 × `cascadeHalfExtentMetres` over `cascadeSize`, 1.04 m by default,
+ * and the four cover 25, 50, 100 and 200 m around the eye. A cube follows the eye, snapped to its
+ * own cells: it slides by whole cells, and a cell keeps its place in the world while it stays inside.
+ * The size of the scene, the size of the streets, enter nowhere: a street is as many cells across
+ * as its width over a metre, wherever the scene lies and however large it is.
  *
- * Two properties drive the rest. Probes of a level live on a **global lattice**,
- * at points `(gridIndex + ½) · spacing`: a probe never moves, and moving the camera only
- * shifts grid cells in and out. And a cell is indexed in the buffer by its modulo remainder of
- * the cube side: when the cascade shifts by one cell, only probes of the entering slice
- * change cells; all others keep theirs along with work already done.
+ * Probes live on a lattice of the world, the probe of a cell at `cell · spacing`, a multiple of its side; the cube's lowest cell is
+ * `floor(eye / spacing) - size / 2`, so the eye's cell sits just above the cube's middle. A cell is
+ * stored by its remainder modulo the side, so that sliding by one cell changes only the cells that
+ * enter: the others keep their place in every table that names them (`modules/bounce/pool/poolWgsl.ts` of the browser engine).
  *
- * Nothing here names a scene: an extent, a viewpoint, two published bounds.
+ * Nothing here names a scene: a viewpoint, an extent, published settings.
  */
 export interface BounceCascadeLevel {
-  /** Spacing of this level, in meters. */
-  spacing: number;
-  /** World cell index carried by the level's zero-index probe, on each axis. */
-  base: [number, number, number];
-  /** False for the last level, which remains fixed in world space. */
-  moving: boolean;
+  /** Side of the level's cell, in meters. */
+  spacing: number
+  /** World cell index of the level's lowest cell, on each axis. */
+  base: [number, number, number]
 }
 
-/** The grids of light probes around the camera, finer near it. */
+/** The levels of probes around the eye. */
 export interface BounceCascades {
-  /** Probes along one axis and per level. */
-  size: number;
-  /** Probes per level. */
-  probesPerLevel: number;
-  /** Probes in all. */
-  probes: number;
-  /** Each level. */
-  levels: BounceCascadeLevel[];
-  /** Ray reach: extent diagonal, beyond which there is nothing to hit. */
-  reach: number;
-  /** Work batch probes per frame, by level: published shares applied to a total batch. */
-  shareOf(total: number): number[];
+  /** Cells along one axis of a level. */
+  size: number
+  /** Cells of a level. */
+  cells: number
+  /** Probes alive at most: the pool. */
+  probes: number
+  /** Each level, finest first. */
+  levels: BounceCascadeLevel[]
   /**
-   * Repositions mobile levels around a viewpoint. Returns true when at least one base cell
-   * index changed: this is the only signal convergence needs to restart, costing
-   * no GPU readback.
+   * Repositions every level around a viewpoint. Returns true when at least one base cell
+   * index changed: the only signal a slide needs, costing no GPU readback.
    */
-  follow(viewpoint: ArrayLike<number>): boolean;
+  follow(viewpoint: ArrayLike<number>): boolean
+  /** Whether the cell `x, y, z` is inside the level's cube now. */
+  holds(level: number, x: number, y: number, z: number): boolean
 }
 
-/**
- * Spacing of each level: finest doubled at each step.
- *
- * The cascade stops at the first level that already covers the full extent — beyond, an extra level
- * would see nothing the previous one didn't, costing a pass. A small scene thus has
- * only one level, fixed, while a city has four. The last level, regardless of rank,
- * expands to cover the extent: no scene part remains out of reach of a probe.
- */
-function spacingsOf(bounds: readonly number[]): number[] {
-  const { cascadeLevels, cascadeSize, cascadeSpacingMetres, cascadeLayersAcross } = BOUNCE_SETTINGS;
-  const sizes = [0, 1, 2].map((axis) => Math.max(bounds[3 + axis] - bounds[axis], 1e-3));
-  const extent = Math.max(...sizes);
-  // The finest level never exceeds its ceiling and tightens until it retains enough
-  // layers across the thinnest scene dimension.
-  // A cube of `cascadeSize` probes only covers `cascadeSize - 3` useful cells: one boundary cell
-  // on each side, plus one because a probe is at the center of its cell.
-  const useful = cascadeSize - 3;
-  // The finest spacing is also the one that, doubled at each step, allows the last level
-  // to cover the extent: all spacings are power-of-two multiples of the finest, and the
-  // occupancy map of a level is the exact reduction of the previous level's map.
-  const finest = Math.max(
-    Math.min(cascadeSpacingMetres, Math.min(...sizes) / cascadeLayersAcross),
-    extent / (useful * 2 ** (cascadeLevels - 1)),
-  );
-  const spacings: number[] = [];
-  for (let level = 0; level < cascadeLevels; level++) {
-    spacings.push(finest * 2 ** level);
-    if (spacings[level] * useful >= extent) break;
-  }
-  return spacings;
+/** Side of the cell of level `level` of a cache of `shape` (the world's probes by default). */
+export function cellSpacing(level: number, shape: BounceShape = BOUNCE_SETTINGS) {
+  const { cascadeHalfExtentMetres, cascadeSize, cascadeBase } = shape
+  return ((2 * cascadeHalfExtentMetres) / cascadeSize) * cascadeBase ** level
 }
 
-/** Base cell indices of the three axes, from each axis cell index. */
-function baseOf(cellOf: (axis: number) => number): [number, number, number] {
-  return [cellOf(0), cellOf(1), cellOf(2)];
+/** The lowest cell index of a level of cell `spacing` centred on `viewpoint`, on each axis. */
+function centredBase(
+  spacing: number,
+  viewpoint: ArrayLike<number>,
+  size: number,
+): [number, number, number] {
+  const half = Math.floor(size / 2)
+  return [0, 1, 2].map((axis) => Math.floor(viewpoint[axis] / spacing) - half) as [
+    number,
+    number,
+    number,
+  ]
 }
 
-/**
- * Base cell index of a level placed on the extent: one cell before it. Without this boundary,
- * a ground point offset along its normal would fall outside the level, yielding zero bounce.
- */
-function fixedBase(spacing: number, bounds: readonly number[]) {
-  return baseOf((axis) => Math.floor(bounds[axis] / spacing) - 1);
-}
-
-/** Base cell index of a level following camera: cube is centered on viewpoint. */
-function movingBase(spacing: number, viewpoint: ArrayLike<number>) {
-  const half = BOUNCE_SETTINGS.cascadeSize / 2;
-  return baseOf((axis) => Math.floor(viewpoint[axis] / spacing) - half);
-}
-
-/** The probe grids that cover a scene's box. */
-export function createBounceCascades(bounds: readonly number[]): BounceCascades {
-  const size = BOUNCE_SETTINGS.cascadeSize;
-  const probesPerLevel = size * size * size;
-  const spacings = spacingsOf(bounds);
-  const levels: BounceCascadeLevel[] = spacings.map((spacing, level) => ({
-    spacing,
-    base: fixedBase(spacing, bounds),
-    moving: level < spacings.length - 1,
-  }));
-  const shares = BOUNCE_SETTINGS.cascadeShares.slice(0, levels.length);
-  const weight = shares.reduce((sum, share) => sum + share, 0) || 1;
-  return {
-    size,
-    probesPerLevel,
-    probes: probesPerLevel * levels.length,
+/** The levels of probes of a cache of `shape` (the world's probes by default) around the eye, first centred on the middle of `bounds`. */
+export function createBounceCascades(
+  bounds: readonly number[],
+  shape: BounceShape = BOUNCE_SETTINGS,
+): BounceCascades {
+  const { cascadeLevels, cascadeSize, probePool } = shape
+  const middle = [0, 1, 2].map((axis) => (bounds[axis] + bounds[3 + axis]) / 2)
+  const levels: BounceCascadeLevel[] = Array.from({ length: cascadeLevels }, (_, level) => {
+    const spacing = cellSpacing(level, shape)
+    return { spacing, base: centredBase(spacing, middle, cascadeSize) }
+  })
+  const cascades: BounceCascades = {
+    size: cascadeSize,
+    cells: cascadeSize ** 3,
+    probes: probePool,
     levels,
-    reach:
-      Math.hypot(bounds[3] - bounds[0], bounds[4] - bounds[1], bounds[5] - bounds[2]) *
-      BOUNCE_SETTINGS.rayReachFraction,
-    shareOf(total) {
-      // At least one probe per level: a level left with nothing by rounding would never
-      // converge, and the last level — carrying background geometry — would be lost.
-      return shares.map((share) => Math.max(1, Math.round((total * share) / weight)));
-    },
     follow(viewpoint) {
-      let moved = false;
+      let moved = false
       for (const level of levels) {
-        if (!level.moving) continue;
-        const base = movingBase(level.spacing, viewpoint);
-        if (base.some((value, axis) => value !== level.base[axis])) moved = true;
-        level.base = base;
+        const base = centredBase(level.spacing, viewpoint, cascadeSize)
+        if (!sameValues(base, level.base)) moved = true
+        level.base = base
       }
-      return moved;
+      return moved
     },
-  };
+    holds(level, x, y, z) {
+      const { base } = levels[level]
+      return (
+        x >= base[0] &&
+        x < base[0] + cascadeSize &&
+        y >= base[1] &&
+        y < base[1] + cascadeSize &&
+        z >= base[2] &&
+        z < base[2] + cascadeSize
+      )
+    },
+  }
+  return cascades
 }

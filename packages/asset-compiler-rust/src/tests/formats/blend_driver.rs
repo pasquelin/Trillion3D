@@ -2,8 +2,7 @@
 //! output itself — before the compiler splits anything. The golden scene is in
 //! `blend_golden.rs`.
 use super::*;
-use plugins::scene::{route, PreparedScene, Routed, SceneRequest};
-use std::io::{Read, Write};
+use std::io::Write;
 
 /// File of the CC0 fixture, as Blender wrote it: compressed with Zstandard.
 fn source() -> PathBuf {
@@ -11,36 +10,17 @@ fn source() -> PathBuf {
 }
 
 /// Passes the source through the router then the driver it picks, and returns what it wrote.
-fn converted(from: &Path, cache: &Path) -> PathBuf {
-    let prepared = match route(from).expect("routing") {
-        Routed::Driver(plugin, inputs) => {
-            assert_eq!(plugin.name(), "blend", "{}", from.display());
-            plugin.prepare(&SceneRequest {
-                source: from,
-                inputs: &inputs,
-                cache,
-                cancelled: &AtomicBool::new(false),
-                progress: &|_| {},
-            })
-        }
-        Routed::Manifest => panic!("routed to the manifest"),
-    };
-    match prepared.expect("conversion") {
-        PreparedScene::Converted { directory, .. } => directory,
-        PreparedScene::Manifest | PreparedScene::InPlace(_) => {
-            panic!("the blend driver always converts")
-        }
-    }
+pub(super) fn converted(from: &Path, cache: &Path) -> PathBuf {
+    crate::tests::formats::converted_by("blend", from, cache).expect("conversion")
 }
 
-fn scene_gltf(directory: &Path) -> Value {
-    serde_json::from_slice(&fs::read(directory.join("model.gltf")).expect("model.gltf"))
-        .expect("model.gltf is valid JSON")
+pub(super) fn scene_gltf(directory: &Path) -> Value {
+    read_json(&directory.join("model.gltf"))
 }
 
 // Behaviour 29: the shared scene comes out as one mesh instanced three times,
 // fan-triangulated, one primitive per face material index, and each primitive
-// carries its UVs.
+// carries its UVs and indices as narrow as its vertex count allows.
 #[test]
 fn one_shared_mesh_becomes_one_gltf_mesh_instanced_three_times() {
     let cache = scratch("blend", "instances");
@@ -59,6 +39,10 @@ fn one_shared_mesh_becomes_one_gltf_mesh_instanced_three_times() {
         assert_eq!(
             gltf["accessors"][indices]["count"], 12,
             "two quads, therefore four triangles"
+        );
+        assert_eq!(
+            gltf["accessors"][indices]["componentType"], 5123,
+            "a few vertices index on 16 bits, as every driver's primitive writes them"
         );
         assert!(
             primitive["attributes"]["TEXCOORD_0"].is_u64(),
@@ -125,29 +109,12 @@ fn a_packed_image_is_carried_through_byte_for_byte() {
     fs::remove_dir_all(cache).expect("cleanup");
 }
 
-/// Bytes of the fixture file once unpacked. Blender writes its Zstandard in several
-/// frames, preceded by a skippable frame: the test chains them as the driver does.
+/// Bytes of the fixture file once unpacked: Blender writes its Zstandard in several frames,
+/// preceded by a skippable frame, which the driver's own unwrapping chains (`envelope::unwrap`).
 fn unpacked() -> Vec<u8> {
     let raw = fs::read(source()).expect("source");
-    let mut rest = &raw[..];
-    let mut out = Vec::new();
-    while rest.len() >= 4 {
-        let magic = u32::from_le_bytes(rest[..4].try_into().expect("nombre magique"));
-        if magic & 0xFFFF_FFF0 == 0x184D_2A50 {
-            let length = u32::from_le_bytes(rest[4..8].try_into().expect("longueur")) as usize;
-            rest = &rest[8 + length..];
-            continue;
-        }
-        if magic != 0xFD2F_B528 {
-            break;
-        }
-        let mut frame = rest;
-        let mut decoder = ruzstd::StreamingDecoder::new(&mut frame).expect("trame Zstandard");
-        decoder.read_to_end(&mut out).expect("unpack");
-        drop(decoder);
-        rest = frame;
-    }
-    out
+    let unpacked = plugins::scene::blend::envelope::unwrap(&raw, usize::MAX).expect("unpack");
+    unpacked.into_owned()
 }
 
 /// First index where `needle` appears in `haystack`.

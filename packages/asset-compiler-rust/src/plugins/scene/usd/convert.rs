@@ -8,32 +8,44 @@ use super::*;
 /// Reads the layer and writes its conversion into the cache. Nothing is written beside the source.
 pub(super) fn convert(request: &SceneRequest<'_>, plugin: &dyn ScenePlugin) -> Result<PathBuf> {
     let started = Instant::now();
-    let file = super::source_file(request.inputs)?;
+    let file = single_input(request.inputs, NAME, ".usd, .usda or .usdc")?;
     let images = crate::plugins::scene::image_root(request.source);
-    let stage = open(file)?;
+    let root = layer_root(&images, file);
+    let stage = open(file, &root)?;
     (request.progress)(
         json!({"phase":"import-source","step":"scan","plugin":NAME,"layers":stage.layer_count()}),
     );
-    let mut scene = Scene::new(plugin);
-    scene.read_file(
-        &file.file_name().unwrap_or_default().to_string_lossy(),
-        usize::try_from(fs::metadata(file)?.len()).unwrap_or(usize::MAX),
-        &crate::hash_file(file)?,
-    );
-    traverse(&mut scene, &stage, &images, request);
+    let mut scene = SceneTables::new(plugin);
+    // Size and fingerprint from the one read pass, not a stat beside it.
+    let (sha256, size) = crate::hash_file_sized(file)?;
+    scene.read_source(file, usize::try_from(size).unwrap_or(usize::MAX), &sha256);
+    traverse(&mut scene, &stage, &images, root, request);
     super::finish(
         scene,
         request,
         plugin,
         file,
         started,
-        "usd: no visible mesh in this layer",
+        "usd: no visible mesh or curves in this layer",
     )
 }
 
-/// Opens the composed layer. An unreadable layer stops here, named, having written nothing.
-fn open(file: &Path) -> Result<usd::Stage> {
-    usd::Stage::open(&file.to_string_lossy()).map_err(|error| {
+/// The folder the layers are read under (`resolver.rs`): the source folder's, followed through its
+/// links; that of the file the source links to when it lies elsewhere, so a source that is a link
+/// opens with the layers beside the file it names.
+fn layer_root(images: &Path, file: &Path) -> PathBuf {
+    let root = crate::support::system::canonical(images).unwrap_or_else(|_| images.to_path_buf());
+    match crate::support::system::canonical(file) {
+        Ok(real) if !real.starts_with(&root) => real.parent().map_or(root, Path::to_path_buf),
+        _ => root,
+    }
+}
+
+/// Opens the composed layer, every layer it names read under `root` alone (`resolver.rs`). An
+/// unreadable layer stops here, named, having written nothing.
+fn open(file: &Path, root: &Path) -> Result<usd::Stage> {
+    let builder = usd::Stage::builder().resolver(resolver::Confined::new(root));
+    builder.open(&file.to_string_lossy()).map_err(|error| {
         CompilerError::new(
             "IMPORT_ERROR",
             format!("usd: {}: {error}", file.to_string_lossy()),
@@ -42,26 +54,34 @@ fn open(file: &Path) -> Result<usd::Stage> {
 }
 
 /// Walks the composed scene and fills the tables.
-fn traverse(scene: &mut Scene, stage: &usd::Stage, images: &Path, request: &SceneRequest<'_>) {
+fn traverse(
+    scene: &mut SceneTables,
+    stage: &usd::Stage,
+    images: &Path,
+    root: PathBuf,
+    request: &SceneRequest<'_>,
+) {
     let mut world = World {
         stage,
         scene,
         images,
-        root: fs::canonicalize(images).unwrap_or_else(|_| images.to_path_buf()),
+        root,
         materials: HashMap::new(),
         meshes: HashMap::new(),
         cancelled: request.cancelled,
+        unit: layer::meters_per_unit(stage),
+        root_width: None,
     };
     // The root carries the layer unit: a length read under it, such as a light's radius, is
     // put into metres by that same scale, and the walk takes it down with it.
-    let unit = layer::meters_per_unit(stage);
+    let unit = world.unit;
     let children: Vec<usize> = roots(stage)
         .iter()
         .filter_map(|prim| visit::visit(&mut world, prim, 0, unit))
         .collect();
     let root = json!({
-        "name": "usd-root",
-        "matrix": matrix::root(unit, layer::z_up(stage)),
+        "name": crate::plugins::scene::axes::ROOT_NAME,
+        "matrix": crate::plugins::scene::axes::root(unit, layer::z_up(stage)),
         "children": children,
     });
     world.scene.node(root);

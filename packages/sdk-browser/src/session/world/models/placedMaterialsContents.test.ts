@@ -1,0 +1,120 @@
+// A world's contents draw a placement in the material a page dressed it in: the session opens
+// with the variants its placements wear, the table keeps their surfaces, and one dressed later
+// joins the running session and is handed over once it draws.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { material } from '../../../../../sdk-core/src/world/material/index.ts'
+import { Group } from '../../../../../sdk-core/src/world/object/object3d.ts'
+import { createWorldNotices } from '../../../diagnostic/world/worldNotices.ts'
+import type { DrawSource } from '../../../geometry/selection/drawSource.ts'
+import { createWorldContents } from '../contents.ts'
+import { createWorldLink } from '../link.ts'
+import { buildWorldSource } from '../source.ts'
+import type { ModelSession } from './modelJoin.ts'
+import type { ModelMeshSource } from './modelMeshSource.ts'
+import { placeModel } from './loadedModel.ts'
+import { paintedModel } from './placedMaterials.fixture.ts'
+import { LIVE_MS } from '../residentWait.ts'
+
+/** A world of one model placed twice, the first dressed in red paint before the world saw it. */
+async function dressedScene() {
+  const scene = new Group()
+  const { model: first } = await paintedModel()
+  const second = placeModel(first)
+  first.setMaterial('paint', material.meshStandard({ color: 0xff0000 }))
+  scene.add(first, second)
+  // The world's clock in milliseconds, its slot stepped by hand.
+  const clock = new Float64Array(1)
+  const contents = createWorldContents(scene, createWorldNotices(), clock)
+  contents.changed(scene)
+  await contents.resolve()
+  contents.seat()
+  return { scene, first, second, contents, clock }
+}
+
+test('a session opens with the variants its placements wear, their surfaces kept', async () => {
+  const { first, contents } = await dressedScene()
+  const rowed = contents.models.drawsOf(first).rowed as ModelMeshSource[]
+  const variants = rowed.filter((source) => source.base)
+  assert.equal(variants.length, 2, 'the hull and the door in red')
+  let disposed = 0
+  for (const variant of variants)
+    (variant.declaration as { released: Set<() => void> }).released.add(() => disposed++)
+  const { draws } = buildWorldSource(contents.plan()).source.scene
+  for (const variant of variants) assert.ok(draws.includes(variant), 'opened with it')
+  contents.plan()
+  assert.equal(disposed, 0, 'the table keeps what a placement wears across its openings')
+  assert.deepEqual(
+    rowed.map(({ rows }) => `${rows.live[0]}${rows.live[1]}`),
+    ['01', '11', '01', '10', '10'],
+    'the first placement in red, the second in its file’s paint',
+  )
+})
+
+test('a world told a placement’s material was written seats it again, no mesh read again', async () => {
+  const { model } = await paintedModel()
+  const told: string[] = []
+  const contents = {
+    restyle: () => void told.push('restyle'),
+    stale: () => void told.push('stale'),
+  }
+  const link = createWorldLink({
+    contents: contents as never,
+    lights: { boundsMoved: () => void told.push('bounds') } as never,
+    schedule: () => void told.push('schedule'),
+    ...{ invalidate() {}, relight() {}, repicture() {}, sky() {} },
+    notices: { say() {} },
+  })
+  link.content(model)
+  assert.deepEqual(told, ['restyle', 'schedule'])
+})
+
+test('a placement dressed while a session runs joins it, and is shown in it once it draws', async () => {
+  const { second, contents } = await dressedScene()
+  contents.plan()
+  const joined: DrawSource[] = []
+  let resident = false
+  const session: ModelSession = {
+    growsInPlace: () => true,
+    growPlacements() {},
+    addPlacements: async (source) => void joined.push(source),
+    sourceResident: () => resident,
+  }
+  contents.seat(session)
+  second.setMaterial('trim', material.meshStandard({ color: 0x0000ff }))
+  contents.restyle(second)
+  contents.seat(session)
+  await contents.joining
+  const rail = contents.models.drawsOf(second).rowed.at(-1) as ModelMeshSource
+  assert.ok(joined.length === 1 && joined[0] === rail, 'the rail in blue, handed as a batch is')
+  assert.equal(contents.handOver(session), true, 'its pages not resident: a frame waits')
+  assert.equal(rail.rows.live[1], 0, 'the rail drawn in its file’s trim meanwhile')
+  resident = true
+  assert.equal(contents.handOver(session), false)
+  contents.poses.apply(second.parent!, new Map(), contents.models, () => {})
+  assert.equal(rail.rows.live[1], 1, 'shown in blue')
+  assert.equal(rail.base!.rows.live[1], 0, 'its file’s rail parked')
+})
+
+test('a dress waits on its pages for the world’s steps, `LIVE_MS` of them at most', async () => {
+  const { second, contents, clock } = await dressedScene()
+  contents.plan()
+  const session: ModelSession = {
+    growsInPlace: () => true,
+    growPlacements() {},
+    addPlacements: async () => undefined,
+    sourceResident: () => false,
+  }
+  contents.seat(session)
+  second.setMaterial('trim', material.meshStandard({ color: 0x0000ff }))
+  contents.restyle(second)
+  contents.seat(session)
+  await contents.joining
+  // Each step counts 100 ms at most: a page in the background counts none.
+  let steps = 0
+  for (; steps <= LIVE_MS / 100 && contents.handOver(session); steps++) clock[0] += 100
+  assert.equal(steps, LIVE_MS / 100, 'waiting while the first step and the 299 next count 29.9 s')
+  const rail = contents.models.drawsOf(second).rowed.at(-1) as ModelMeshSource
+  contents.poses.apply(second.parent!, new Map(), contents.models, () => {})
+  assert.equal(rail.rows.live[1], 1, 'worn all the same')
+})

@@ -1,0 +1,516 @@
+{
+  "nodes": [
+    {
+      "name": "Body",
+      "sourceNode": "00000000"
+    },
+    {
+      "name": "Armature",
+      "sourceNode": "00000001"
+    },
+    {
+      "name": "mixamorig:Hips",
+      "sourceNode": "00000002"
+    },
+    {
+      "name": "mixamorig:Spine",
+      "sourceNode": "00000003"
+    },
+    {
+      "name": "mixamorig:Spine1",
+      "sourceNode": "00000004"
+    },
+    {
+      "name": "mixamorig:Spine2",
+      "sourceNode": "00000005"
+    },
+    {
+      "name": "mixamorig:Neck",
+      "sourceNode": "00000006"
+    },
+    {
+      "name": "mixamorig:Head",
+      "sourceNode": "00000007"
+    },
+    {
+      "name": "mixamorig:HeadTop_End",
+      "sourceNode": "00000008"
+    },
+    {
+      "name": "mixamorig:LeftEye",
+      "sourceNode": "00000009"
+    },
+    {
+      "name": "mixamorig:LeftShoulder",
+      "sourceNode": "0000000a"
+    },
+    {
+      "name": "mixamorig:LeftArm",
+      "sourceNode": "0000000b"
+    },
+    {
+      "name": "mixamorig:LeftForeArm",
+      "sourceNode": "0000000c"
+    },
+    {
+      "name": "mixamorig:LeftHand",
+      "sourceNode": "0000000d"
+    },
+    {
+      "name": "mixamorig:LeftHandIndex1",
+      "sourceNode": "0000000e"
+    },
+    {
+      "name": "mixamorig:LeftHandIndex2",
+      "sourceNode": "0000000f"
+    },
+    {
+      "name": "mixamorig:LeftHandIndex3",
+      "sourceNode": "00000010"
+    },
+    {
+      "name": "mixamorig:LeftHandThumb1",
+      "sourceNode": "00000011"
+    },
+    {
+      "name": "mixamorig:LeftHandThumb2",
+      "sourceNode": "00000012"
+    },
+    {
+      "name": "mixamorig:LeftUpLeg",
+      "sourceNode": "00000013"
+    },
+    {
+      "name": "mixamorig:LeftLeg",
+      "sourceNode": "00000014"
+    },
+    {
+      "name": "mixamorig:LeftFoot",
+      "sourceNode": "00000015"
+    },
+    {
+      "name": "mixamorig:LeftToeBase",
+      "sourceNode": "00000016"
+    },
+    {
+      "name": "mixamorig:RightEye",
+      "sourceNode": "00000017"
+    },
+    {
+      "name": "mixamorig:RightShoulder",
+      "sourceNode": "00000018"
+    },
+    {
+      "name": "mixamorig:RightArm",
+      "sourceNode": "00000019"
+    },
+    {
+      "name": "mixamorig:RightForeArm",
+      "sourceNode": "0000001a"
+    },
+    {
+      "name": "mixamorig:RightHand",
+      "sourceNode": "0000001b"
+    },
+    {
+      "name": "mixamorig:RightHandIndex1",
+      "sourceNode": "0000001c"
+    },
+    {
+      "name": "mixamorig:RightHandIndex2",
+      "sourceNode": "0000001d"
+    },
+    {
+      "name": "mixamorig:RightHandIndex3",
+      "sourceNode": "0000001e"
+    },
+    {
+      "name": "mixamorig:RightHandThumb1",
+      "sourceNode": "0000001f"
+    },
+    {
+      "name": "mixamorig:RightHandThumb2",
+      "sourceNode": "00000020"
+    },
+    {
+      "name": "mixamorig:RightUpLeg",
+      "sourceNode": "00000021"
+    },
+    {
+      "name": "mixamorig:RightLeg",
+      "sourceNode": "00000022"
+    },
+    {
+      "name": "mixamorig:RightFoot",
+      "sourceNode": "00000023"
+    },
+    {
+      "name": "mixamorig:RightToeBase",
+      "sourceNode": "00000024"
+    }
+  ],
+  "ragdoll": {
+    "parts": [
+      {
+        "bone": 2,
+        "center": [0.0, -0.035000008, 0.0],
+        "halfHeight": 0.060782358,
+        "joint": {
+          "normalHalfCone": 0.0,
+          "planeAxis": [-1.0, 0.0, 0.0],
+          "planeHalfCone": 0.0,
+          "position": [0.0, 0.0, 0.0],
+          "twistAxis": [0.0, -1.0, 0.0],
+          "twistMax": 0.0,
+          "twistMin": 0.0
+        },
+        "mass": 11.233918,
+        "parent": -1,
+        "radius": 0.12767144,
+        "role": "pelvis",
+        "rotation": [0.0, 0.0, 0.70710677, 0.70710677],
+        "side": 0
+      },
+      {
+        "bone": 3,
+        "center": [0.0, 0.014999995, 0.0],
+        "halfHeight": 0.06339747,
+        "joint": {
+          "normalHalfCone": 0.2617994,
+          "planeAxis": [1.0, 0.0, 0.0],
+          "planeHalfCone": 0.34906584,
+          "position": [0.0, 0.0, 0.0],
+          "twistAxis": [0.0, 1.0, 0.0],
+          "twistMax": 0.17453292,
+          "twistMin": -0.17453292
+        },
+        "mass": 7.5097394,
+        "parent": 0,
+        "radius": 0.10828207,
+        "role": "spine",
+        "rotation": [0.0, 0.0, 0.70710677, 0.70710677],
+        "side": 0
+      },
+      {
+        "bone": 4,
+        "center": [0.0, 0.0, 0.0],
+        "halfHeight": 0.0647372,
+        "joint": {
+          "normalHalfCone": 0.2617994,
+          "planeAxis": [1.0, 0.0, 0.0],
+          "planeHalfCone": 0.34906584,
+          "position": [0.0, 0.0, 0.0],
+          "twistAxis": [0.0, 1.0, 0.0],
+          "twistMax": 0.17453292,
+          "twistMin": -0.17453292
+        },
+        "mass": 9.476483,
+        "parent": 1,
+        "radius": 0.11821593,
+        "role": "spine",
+        "rotation": [0.0, 0.0, 0.70710677, 0.70710677],
+        "side": 0
+      },
+      {
+        "bone": 5,
+        "center": [0.0, 0.047272727, 0.0],
+        "halfHeight": 0.06530351,
+        "joint": {
+          "normalHalfCone": 0.2617994,
+          "planeAxis": [1.0, 0.0, 0.0],
+          "planeHalfCone": 0.34906584,
+          "position": [0.0, 0.0, 0.0],
+          "twistAxis": [0.0, 1.0, 0.0],
+          "twistMax": 0.17453292,
+          "twistMin": -0.17453292
+        },
+        "mass": 10.0001955,
+        "parent": 2,
+        "radius": 0.12055053,
+        "role": "chest",
+        "rotation": [0.0, 0.0, -0.70710677, 0.70710677],
+        "side": 0
+      },
+      {
+        "bone": 6,
+        "center": [0.0, 0.030000031, 0.0],
+        "halfHeight": 0.06999999,
+        "joint": {
+          "normalHalfCone": 0.5235988,
+          "planeAxis": [1.0, 0.0, 0.0],
+          "planeHalfCone": 0.5235988,
+          "position": [0.0, 0.0, 0.0],
+          "twistAxis": [0.0, 1.0, 0.0],
+          "twistMax": 0.5235988,
+          "twistMin": -0.5235988
+        },
+        "mass": 1.5242374,
+        "parent": 3,
+        "radius": 0.055,
+        "role": "neck",
+        "rotation": [0.0, 0.0, 0.0, 1.0],
+        "side": 0
+      },
+      {
+        "bone": 7,
+        "center": [0.0, 0.10974306, 0.009973675],
+        "halfHeight": 0.01613042,
+        "joint": {
+          "normalHalfCone": 0.34906584,
+          "planeAxis": [1.0, 0.0, 0.0],
+          "planeHalfCone": 0.5235988,
+          "position": [0.0, 0.0, 0.0],
+          "twistAxis": [0.0, 0.9363292, 0.35112342],
+          "twistMax": 0.5235988,
+          "twistMin": -0.5235988
+        },
+        "mass": 6.9798374,
+        "parent": 4,
+        "radius": 0.122793704,
+        "role": "head",
+        "rotation": [0.7422677, 0.0, 0.0, 0.67010343],
+        "side": 0
+      },
+      {
+        "bone": 11,
+        "center": [0.14, -1.07288365e-8, 0.0],
+        "halfHeight": 0.12241893,
+        "joint": {
+          "normalHalfCone": 1.3962634,
+          "planeAxis": [0.0, -1.0, 0.0],
+          "planeHalfCone": 1.3962634,
+          "position": [0.0, 0.0, 0.0],
+          "twistAxis": [1.0, 0.0, 0.0],
+          "twistMax": 0.7853982,
+          "twistMin": -0.7853982
+        },
+        "mass": 1.8393893,
+        "parent": 3,
+        "radius": 0.050000038,
+        "role": "upperArm",
+        "rotation": [0.0, 0.0, -0.70710677, 0.70710677],
+        "side": -1
+      },
+      {
+        "bone": 12,
+        "center": [0.13000003, 1.9073486e-8, 0.0],
+        "halfHeight": 0.12996103,
+        "joint": {
+          "normalHalfCone": 0.0,
+          "planeAxis": [0.0, -1.0, 0.0],
+          "planeHalfCone": 1.2217305,
+          "position": [0.0, 0.0, 0.0],
+          "twistAxis": [1.0, 0.0, 0.0],
+          "twistMax": 0.08726646,
+          "twistMin": -0.08726646
+        },
+        "mass": 1.1838244,
+        "parent": 6,
+        "radius": 0.04000001,
+        "role": "lowerArm",
+        "rotation": [0.0, 0.0, -0.70710677, 0.70710677],
+        "side": -1
+      },
+      {
+        "bone": 13,
+        "center": [0.08476998, 1.7525682e-9, 0.019490466],
+        "halfHeight": 0.03718264,
+        "joint": {
+          "normalHalfCone": 0.43633232,
+          "planeAxis": [2.7962672e-8, -1.0, 0.0],
+          "planeHalfCone": 0.6981317,
+          "position": [0.0, 0.0, 0.0],
+          "twistAxis": [0.97713554, 2.7323319e-8, 0.21261746],
+          "twistMax": 0.17453292,
+          "twistMin": -0.17453292
+        },
+        "mass": 0.7755658,
+        "parent": 7,
+        "radius": 0.04857943,
+        "role": "hand",
+        "rotation": [0.012553792, 0.0, -0.7069953, 0.7071068],
+        "side": -1
+      },
+      {
+        "bone": 25,
+        "center": [-0.14, -1.07288365e-8, 0.0],
+        "halfHeight": 0.12241893,
+        "joint": {
+          "normalHalfCone": 1.3962634,
+          "planeAxis": [0.0, 1.0, 0.0],
+          "planeHalfCone": 1.3962634,
+          "position": [0.0, 0.0, 0.0],
+          "twistAxis": [-1.0, 0.0, 0.0],
+          "twistMax": 0.7853982,
+          "twistMin": -0.7853982
+        },
+        "mass": 1.8393893,
+        "parent": 3,
+        "radius": 0.050000038,
+        "role": "upperArm",
+        "rotation": [0.0, 0.0, 0.70710677, 0.70710677],
+        "side": 1
+      },
+      {
+        "bone": 26,
+        "center": [-0.13000003, 1.9073486e-8, 0.0],
+        "halfHeight": 0.12996103,
+        "joint": {
+          "normalHalfCone": 0.0,
+          "planeAxis": [0.0, 1.0, 0.0],
+          "planeHalfCone": 1.2217305,
+          "position": [0.0, 0.0, 0.0],
+          "twistAxis": [-1.0, 0.0, 0.0],
+          "twistMax": 0.08726646,
+          "twistMin": -0.08726646
+        },
+        "mass": 1.1838244,
+        "parent": 9,
+        "radius": 0.04000001,
+        "role": "lowerArm",
+        "rotation": [0.0, 0.0, 0.70710677, 0.70710677],
+        "side": 1
+      },
+      {
+        "bone": 27,
+        "center": [-0.08476998, 1.7525682e-9, 0.019490466],
+        "halfHeight": 0.03718264,
+        "joint": {
+          "normalHalfCone": 0.43633232,
+          "planeAxis": [2.7962672e-8, 1.0, 0.0],
+          "planeHalfCone": 0.6981317,
+          "position": [0.0, 0.0, 0.0],
+          "twistAxis": [-0.97713554, 2.7323319e-8, 0.21261746],
+          "twistMax": 0.17453292,
+          "twistMin": -0.17453292
+        },
+        "mass": 0.7755658,
+        "parent": 10,
+        "radius": 0.04857943,
+        "role": "hand",
+        "rotation": [0.012553792, 0.0, 0.7069953, 0.7071068],
+        "side": 1
+      },
+      {
+        "bone": 19,
+        "center": [0.0, -0.21500002, 0.0],
+        "halfHeight": 0.17627017,
+        "joint": {
+          "normalHalfCone": 0.6981317,
+          "planeAxis": [-1.0, 0.0, 0.0],
+          "planeHalfCone": 1.0471976,
+          "position": [0.0, 0.0, 0.0],
+          "twistAxis": [0.0, -1.0, 0.0],
+          "twistMax": 0.34906584,
+          "twistMin": -0.34906584
+        },
+        "mass": 6.9415593,
+        "parent": 0,
+        "radius": 0.08,
+        "role": "thigh",
+        "rotation": [1.0, 0.0, 0.0, 0.0],
+        "side": -1
+      },
+      {
+        "bone": 20,
+        "center": [0.0, -0.22000001, 0.0],
+        "halfHeight": 0.19999999,
+        "joint": {
+          "normalHalfCone": 0.0,
+          "planeAxis": [-1.0, 0.0, 0.0],
+          "planeHalfCone": 1.2217305,
+          "position": [0.0, 0.0, 0.0],
+          "twistAxis": [0.0, -1.0, 0.0],
+          "twistMax": 0.08726646,
+          "twistMin": -0.08726646
+        },
+        "mass": 3.381902,
+        "parent": 12,
+        "radius": 0.055,
+        "role": "calf",
+        "rotation": [1.0, 0.0, 0.0, 0.0],
+        "side": -1
+      },
+      {
+        "bone": 21,
+        "center": [1.4901161e-9, -0.04296677, 0.07476308],
+        "halfHeight": 0.10253463,
+        "joint": {
+          "normalHalfCone": 0.34906584,
+          "planeAxis": [-1.0, -3.4387295e-8, 0.0],
+          "planeHalfCone": 0.61086524,
+          "position": [0.0, 0.0, 0.0],
+          "twistAxis": [1.6117868e-8, -0.46871582, 0.883349],
+          "twistMax": 0.17453292,
+          "twistMin": -0.17453292
+        },
+        "mass": 1.2794974,
+        "parent": 13,
+        "radius": 0.045185886,
+        "role": "foot",
+        "rotation": [0.7256112, 0.0, 0.0, 0.68810487],
+        "side": -1
+      },
+      {
+        "bone": 33,
+        "center": [0.0, -0.21500002, 0.0],
+        "halfHeight": 0.17627017,
+        "joint": {
+          "normalHalfCone": 0.6981317,
+          "planeAxis": [-1.0, 0.0, 0.0],
+          "planeHalfCone": 1.0471976,
+          "position": [0.0, 0.0, 0.0],
+          "twistAxis": [0.0, -1.0, 0.0],
+          "twistMax": 0.34906584,
+          "twistMin": -0.34906584
+        },
+        "mass": 6.9415593,
+        "parent": 0,
+        "radius": 0.08,
+        "role": "thigh",
+        "rotation": [1.0, 0.0, 0.0, 0.0],
+        "side": 1
+      },
+      {
+        "bone": 34,
+        "center": [0.0, -0.22000001, 0.0],
+        "halfHeight": 0.19999999,
+        "joint": {
+          "normalHalfCone": 0.0,
+          "planeAxis": [-1.0, 0.0, 0.0],
+          "planeHalfCone": 1.2217305,
+          "position": [0.0, 0.0, 0.0],
+          "twistAxis": [0.0, -1.0, 0.0],
+          "twistMax": 0.08726646,
+          "twistMin": -0.08726646
+        },
+        "mass": 3.381902,
+        "parent": 15,
+        "radius": 0.055,
+        "role": "calf",
+        "rotation": [1.0, 0.0, 0.0, 0.0],
+        "side": 1
+      },
+      {
+        "bone": 35,
+        "center": [-1.4901161e-9, -0.04296677, 0.07476308],
+        "halfHeight": 0.10253463,
+        "joint": {
+          "normalHalfCone": 0.34906584,
+          "planeAxis": [-1.0, 3.4387295e-8, 0.0],
+          "planeHalfCone": 0.61086524,
+          "position": [0.0, 0.0, 0.0],
+          "twistAxis": [-1.6117868e-8, -0.46871582, 0.883349],
+          "twistMax": 0.17453292,
+          "twistMin": -0.17453292
+        },
+        "mass": 1.2794974,
+        "parent": 16,
+        "radius": 0.045185886,
+        "role": "foot",
+        "rotation": [0.7256112, 0.0, 0.0, 0.68810487],
+        "side": 1
+      }
+    ]
+  }
+}

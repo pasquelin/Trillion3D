@@ -1,6 +1,7 @@
 //! Which shader the driver reads in a material graph, and what a textured emission is worth.
 use super::*;
-use output::{close, factors, material};
+use crate::tests::golden::material;
+use output::{close, factors};
 
 // Behaviour: it is the active output node that designates the material's shader. A
 // `Principled BSDF` that this output's `Surface` input does not reach does not describe the
@@ -9,7 +10,7 @@ use output::{close, factors, material};
 fn a_principled_the_active_output_does_not_reach_is_counted_not_read() {
     let mut bytes = surgery::fixture();
     let volume = {
-        let file = BlendFile::open(&bytes, MAX_BYTES).expect("the fixture");
+        let file = BlendFile::open(&bytes, RAM_BUDGET).expect("the fixture");
         let surface = surgery::socket(
             &file,
             "MATransparent",
@@ -55,9 +56,10 @@ fn a_principled_the_active_output_does_not_reach_is_counted_not_read() {
 // ignores, must not extinguish the emission.
 #[test]
 fn a_textured_emission_is_scaled_by_its_strength_not_by_the_replaced_colour() {
-    let mut bytes = surgery::fixture();
+    let original = surgery::fixture();
+    let mut bytes = original.clone();
     {
-        let file = BlendFile::open(&bytes, MAX_BYTES).expect("the fixture");
+        let file = BlendFile::open(&original, RAM_BUDGET).expect("the fixture");
         let base = surgery::socket(&file, "MAOpaque", "Principled BSDF", "inputs", "Base Color");
         let emission = surgery::socket(
             &file,

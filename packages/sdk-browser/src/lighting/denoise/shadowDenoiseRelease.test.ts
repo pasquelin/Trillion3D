@@ -1,0 +1,29 @@
+// The shadow denoiser's view state let go retires each texture with the bytes the ledger knows of it
+// and its kept surfaces with the bytes they declare (`DenoiseMeta.bytes`, `retireDisposable`):
+// every byte given back to the room at once, destroyed once no image may name them. Its size is
+// compared by number: an image of the allocated size held keeps the state.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
+import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
+import { destroyRetired, openEncoder } from '../../gpu/core/frameRetire.ts'
+import { releaseShadowDenoise, stateFor } from './shadowDenoiseFrame.ts'
+
+test("the shadow denoiser's view state is given back whole to the ledger at its release", () => {
+  installGpuGlobals()
+  const { device } = fakeDevice()
+  const ledger = installGpuDeviceLedger(device, { limit: () => 1 << 26 })
+  const gpu: { allocatedSize: [number, number]; viewKey?: object } = { allocatedSize: [64, 32] }
+  const state = stateFor(gpu, device)
+  assert.ok(ledger.bytes > 0, 'its textures and kept surfaces made')
+  gpu.allocatedSize = [64, 32]
+  assert.equal(stateFor(gpu, device), state, 'the same size, another array: kept')
+  const held = ledger.bytes
+  const room = ledger.room
+  const encoder = openEncoder(device, () => device.createCommandEncoder())
+  releaseShadowDenoise(gpu)
+  assert.equal(ledger.room - room, held, 'every byte given back to the room at once')
+  destroyRetired(device, encoder)
+  assert.equal(ledger.bytes, 0, 'all destroyed once no image may name them')
+})

@@ -4,15 +4,21 @@ version = "0.1.0"
 edition = "2021"
 license = "PolyForm-Noncommercial-1.0.0"
 
-# `rlib` for the native compiler, testing the decoder against its own encoder;
-# `cdylib` for `wasm32-unknown-unknown`, exporting only the ABI of `wasm.rs`.
+# Linked by the native compiler, testing the decoder against its own encoder, and by the browser's
+# kernels (`trillion3d-geometry`, `kernels.wasm`), which export its ABI (`src/wasm.rs`) beside the
+# run-time cut's.
 [lib]
 name = "trillion3d_page_codec"
 path = "src/lib.rs"
-crate-type = ["cdylib", "rlib"]
 
-[profile.release]
-lto = true
-opt-level = "s"
-codegen-units = 1
-panic = "abort"
+# The maths primitives, shared with the compiler; it has no dependency itself.
+[dependencies]
+trillion3d-math = { path = "../math/rust" }
+# fdlibm's `logf` in pure Rust from musl (MIT), the same on every host: the logarithms the position
+# precision of a primitive is chosen from (`src/bits/grid.rs`), so the compiler and the run-time cut
+# take one precision on every platform.
+libm = "0.2.16"
+
+# The reader of the reference values the codec's mirrored primitives are tested against.
+[dev-dependencies]
+trillion3d-math = { path = "../math/rust", features = ["golden"] }

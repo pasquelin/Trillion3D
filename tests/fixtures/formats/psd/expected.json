@@ -1,27 +1,35 @@
 {
   "binary": {
     "texturePreviewAstcBytes": 0,
-    "texturePreviewBc7Bytes": 0,
-    "texturePreviewBytes": 44,
+    "texturePreviewBc7Bytes": 48,
+    "texturePreviewBytes": 0,
+    "texturePreviewEtc2Bytes": 0,
+    "texturePreviewPixels": 44,
     "texturePreviews": 1
   },
-  "case": "A quad whose base colour is rgb-brut.psd, a flattened 4 × 2 Photoshop composite in eight-bit RGB with a raw surface, compiled by the common harness.",
-  "formatVersion": 5,
-  "manifestBinaryVersion": 7,
+  "case": "A quad whose base colour is rgb-raw.psd, a flattened 4 × 2 Photoshop composite in eight-bit RGB with a raw surface, compiled by the common harness.",
+  "formatVersion": 13,
+  "manifestBinaryVersion": 23,
   "previews": [
     {
       "atlas": 0,
       "bakedLevels": 0,
       "blocks": [
         {
-          "bytes": 0,
+          "bytes": 48,
           "format": "bc7",
+          "layout": 1,
+          "sha256": "4e585569589ec9df8622fab7c6d9016b96b21f4c81ea907215c3af42f4962eca"
+        },
+        {
+          "bytes": 0,
+          "format": "astc",
           "layout": 0,
           "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
         },
         {
           "bytes": 0,
-          "format": "astc",
+          "format": "etc2",
           "layout": 0,
           "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
         }
@@ -74,7 +82,7 @@
       "pixelBytes": 44,
       "pixelOffset": 0,
       "sourceKind": 0,
-      "sourceSha256": "758e5b8ad8b931bc70210938d42fc70a6424f0c7098a70c19ba041c15eff5de9",
+      "sourceSha256": "df11a32623d3a8e9f05380afc3557b2cdcc85e1a09a4a1538034cc7da6ab6d53",
       "sourceView": 4294967295,
       "texture": 0,
       "width": 4
@@ -83,29 +91,23 @@
   "report": {
     "bakedLevels": 0,
     "base": 64,
-    "blockBytes": 0,
+    "blockBytes": 48,
     "blockFormats": ["bc7"],
     "colorTextures": 1,
     "dataTextures": 0,
     "encoded": {
       "bc7": {
-        "keptPsnrDb": null,
-        "lossless": 1,
-        "rgba": 0,
+        "keptPsnrDb": {
+          "median": 60.31,
+          "min": 60.31,
+          "p10": 60.31
+        },
+        "lossless": 0,
+        "rgba": 1,
         "twoChannel": 0
       }
     },
-    "lossless": [
-      {
-        "atlas": "srgb",
-        "format": "bc7",
-        "layout": "rgba",
-        "maskFlips": 0,
-        "maxDelta": 122,
-        "psnrDb": 14.37,
-        "sha256": "758e5b8ad8b931bc70210938d42fc70a6424f0c7098a70c19ba041c15eff5de9"
-      }
-    ],
+    "lossless": [],
     "maxLevels": 7,
     "notes": {},
     "pixelBytes": 44,
@@ -117,10 +119,11 @@
       "psnrDb": 48.0
     },
     "skipped": {},
-    "version": 4
+    "version": 12
   },
   "rule": "A flattened composite of eight bits per channel enters progressive previews like any other RGBA8 source: the lossless tail of its mip chain is produced, no reason is carried in the report, and the pixels are those the file already carried — never recomposed layers.",
   "textures": {
-    "url": "../../textures/v4/{sha}/{kind}-{level}.{format}"
+    "url": "../../textures/v12/{sha}/{kind}-{level}.{format}",
+    "version": 12
   }
 }

@@ -1,33 +1,31 @@
 //! Alembic scene driver: a static-geometry `.abc` becomes an intermediate glTF scene.
 //!
-//! **Provenance and licence, written here as in `docs/COMPILER.md` § "Input formats".** The reader is written in this
-//! repository from Alembic's public specification and its reference sources, under the
-//! BSD-3-Clause licence (Sony Pictures Imageworks, Lucasfilm): Ogawa container, metadata, objects,
-//! compound properties, scalars and arrays, samples. No library is added to the repository for
-//! this format, no vendor code or SDK is reused, nothing is deciphered or circumvented. The only
-//! public Rust crate candidate, `ogawa-rs` 0.4.0 (MIT OR Apache-2.0), was evaluated and rejected:
-//! it panics on a data type this corpus carries — the boolean of an `.inherits` —, indexes its
-//! groups unbounded, and ceilings no allocation, where this repository requires a corrupted file
-//! to yield a named refusal. The licence of the imported content remains that of its author: this
-//! driver neither grants nor withdraws any.
+//! **Reader.** Written in this repository, with no library: Ogawa container, metadata, objects,
+//! compound properties, scalars and arrays, samples. Every length is bounded and every index is
+//! checked, so that a corrupted file yields a named refusal instead of a panic or an unbounded
+//! allocation. The licence of the imported content remains that of its author: this driver
+//! neither grants nor withdraws any.
 //!
 //! **What it reads.** The `Xform` hierarchy — first sample, composed operation stack, declared
 //! inheritance —, `PolyMesh` — positions, faces, normals and texture coordinates, whatever their
-//! scope —, `SubD`, rendered as the flat polygons they carry, and `FaceSet`, each of which gives
-//! a material to the mesh that holds it. Alembic describes no shading network: a material is a
-//! name, and this driver therefore invents neither colour nor texture for it.
+//! scope —, `SubD`, rendered as the flat polygons they carry, `FaceSet`, each of which gives
+//! a material to the mesh that holds it, and `Curves`, the strands of a groom, which travel in the
+//! scene as the arrays of their node (`hair_strands`). Alembic describes no shading network: a
+//! material is a name, and this driver therefore invents neither colour nor texture for it.
 //!
-//! **What it counts on the report without returning it**: curves, points, NURBS surfaces, cameras,
-//! lamps, objects of another schema, instances by reference, animation — only the first sample is
-//! read —, faces claimed by two face sets, degenerate faces, inconsistent geometry parameters, and
-//! `.arbGeomParams`, which carries whatever the exporter chose to put there.
+//! **What it counts on the report without returning it**: points, NURBS surfaces, cameras,
+//! lamps, objects of another schema, instances by reference — but those of curves, read in place —,
+//! animation — only the first sample is read —, faces claimed by two face sets, degenerate faces,
+//! inconsistent geometry parameters, and `.arbGeomParams`, which carries whatever the exporter chose
+//! to put there.
 use super::*;
-use crate::{hash_file, CompilerError};
+use crate::plugins::scene::codes::{FILE_INVALID, SIZE_UNSUPPORTED};
 use serde_json::json;
 use std::time::Instant;
 
 mod archive;
 mod convert;
+mod curves;
 mod geom;
 mod kind;
 mod mesh;
@@ -36,7 +34,6 @@ mod property;
 mod scene;
 #[cfg(test)]
 mod tests;
-mod values;
 mod walk;
 mod xform;
 
@@ -56,10 +53,6 @@ pub(super) const HDF5_UNSUPPORTED: &str = "alembic-hdf5-unsupported";
 pub(super) const NOT_FROZEN: &str = "alembic-archive-unfrozen";
 /// The header declares a format version this reader does not read.
 pub(super) const VERSION_UNSUPPORTED: &str = "alembic-version-unsupported";
-/// The file structure does not hold: missing header, truncated block, pointer outside the file.
-pub(super) const FILE_INVALID: &str = "alembic-file-invalid";
-/// A block declares more bytes or children than the driver's allocation ceiling admits.
-pub(super) const SIZE_UNSUPPORTED: &str = "alembic-size-unsupported";
 /// A transform does not compose: unknown operation, or not enough values.
 pub(super) const VALUES_INVALID: &str = "alembic-values-invalid";
 /// A mesh's topology contradicts itself: corners outside the position table, faces beyond the
@@ -73,7 +66,7 @@ impl Plugin for Alembic {
     /// The version names the reader — written here, on the Ogawa container — and the conversion
     /// generation: changing it invalidates caches, so every already-compiled Alembic scene is reread.
     fn version(&self) -> &'static str {
-        "alembic-ogawa-1-gltf-3"
+        "alembic-ogawa-1-gltf-4"
     }
     fn extensions(&self) -> &'static [&'static str] {
         &["abc"]
@@ -87,7 +80,7 @@ impl ScenePlugin for Alembic {
     fn accepts_head(&self, head: &[u8]) -> bool {
         head.starts_with(ogawa::MAGIC)
     }
-    fn prepare(&self, request: &SceneRequest<'_>) -> Result<PreparedScene> {
-        convert::convert(request, self).map(|directory| request.converted(directory))
+    fn convert(&self, request: &SceneRequest<'_>) -> Result<PathBuf> {
+        convert::convert(request, self)
     }
 }

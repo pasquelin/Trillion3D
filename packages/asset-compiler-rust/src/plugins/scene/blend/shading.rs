@@ -12,7 +12,8 @@ const NORMAL_MAP: &str = "ShaderNodeNormalMap";
 /// A material's graph: which node feeds which input, and through which output.
 pub(super) struct Tree<'a> {
     links: HashMap<u64, (u64, u64)>,
-    file: &'a BlendFile,
+    /// The graph itself: its links resolve among its own data.
+    graph: At<'a>,
 }
 
 /// What a link brings to an input: the node it leaves, and the identifier of its output — the
@@ -35,7 +36,7 @@ pub(super) fn factor(
         return default;
     };
     if tree.source(&socket).is_some() {
-        out.report.add("blend-shader-input-unconverted");
+        out.scene.report.add("blend-shader-input-unconverted");
     }
     value(&socket, default)[0]
 }
@@ -53,12 +54,12 @@ pub(super) fn emission(
     images: &mut Images,
     out: &mut Out,
     gltf: &mut Value,
-) {
+) -> Result<()> {
     let Some(socket) = socket(node, "Emission Color") else {
-        return;
+        return Ok(());
     };
     let strength = socket_value(node, "Emission Strength", 1.0);
-    let linked = texture(&socket, tree, root, images, out);
+    let linked = texture(&socket, tree, root, images, out)?;
     let scaled: Vec<f32> = match linked {
         Some(_) => vec![strength; 3],
         None => value(&socket, 0.0)
@@ -68,7 +69,9 @@ pub(super) fn emission(
             .collect(),
     };
     if scaled.iter().any(|part| *part > 1.0) {
-        out.report.add("blend-emission-clamped");
+        out.scene
+            .report
+            .add(crate::plugins::scene::codes::EMISSION_CLAMPED);
     }
     if scaled.iter().any(|part| *part > 0.0) {
         gltf["emissiveFactor"] = json!(scaled
@@ -79,6 +82,7 @@ pub(super) fn emission(
     if let Some(index) = linked {
         gltf["emissiveTexture"] = json!({"index": index});
     }
+    Ok(())
 }
 
 /// The normal texture: the `Normal` input goes through a normal-map node, whose colour input
@@ -89,13 +93,13 @@ pub(super) fn normal_texture(
     root: &Path,
     images: &mut Images,
     out: &mut Out,
-) -> Option<usize> {
-    let source = tree.source(&socket(node, "Normal")?)?;
-    if source.text("idname") != NORMAL_MAP {
-        out.report.add("blend-shader-input-unconverted");
-        return None;
-    }
-    texture(&socket(&source, "Color")?, tree, root, images, out)
+) -> Result<Option<usize>> {
+    let Some(source) =
+        socket(node, "Normal").and_then(|normal| tree.typed_source(&normal, NORMAL_MAP, out))
+    else {
+        return Ok(None);
+    };
+    socket(&source, "Color").map_or(Ok(None), |color| texture(&color, tree, root, images, out))
 }
 
 /// The image linked on an input, when it is indeed an image that feeds it.
@@ -105,14 +109,13 @@ pub(super) fn texture(
     root: &Path,
     images: &mut Images,
     out: &mut Out,
-) -> Option<usize> {
-    let source = tree.source(socket)?;
-    if source.text("idname") != TEX_IMAGE {
-        out.report.add("blend-shader-input-unconverted");
-        return None;
-    }
-    let image = source.follow("id")?;
-    images.texture(&image, root, out)
+) -> Result<Option<usize>> {
+    let Some(source) = tree.typed_source(socket, TEX_IMAGE, out) else {
+        return Ok(None);
+    };
+    source
+        .follow("id")
+        .map_or(Ok(None), |image| images.texture(&image, root, out))
 }
 
 /// The named input of a node: by its identifier, failing that by its label.
@@ -150,21 +153,36 @@ impl<'a> Tree<'a> {
         }
         Tree {
             links,
-            file: graph.file,
+            graph: *graph,
         }
     }
     /// The node that feeds this input, if there is one.
     pub(super) fn source(&self, socket: &At<'a>) -> Option<At<'a>> {
         self.link(socket).map(|link| link.node)
     }
+    /// The node linked on `socket` when its type is `idname`; one of another type is counted
+    /// unconverted. `None` when nothing feeds it, or a node of another type does.
+    pub(super) fn typed_source(
+        &self,
+        socket: &At<'a>,
+        idname: &str,
+        out: &mut Out,
+    ) -> Option<At<'a>> {
+        let source = self.source(socket)?;
+        if source.text("idname") != idname {
+            out.scene.report.add("blend-shader-input-unconverted");
+            return None;
+        }
+        Some(source)
+    }
     /// The link that feeds this input: its node and the output it leaves.
     pub(super) fn link(&self, socket: &At<'a>) -> Option<Link<'a>> {
         let (node, from) = self.links.get(&socket.old)?;
-        let node = self.file.view(self.file.at(*node)?)?;
+        let node = self.graph.file.view(self.graph.reach(*node)?)?;
         let socket = self
-            .file
-            .at(*from)
-            .and_then(|block| self.file.view(block))
+            .graph
+            .reach(*from)
+            .and_then(|block| self.graph.file.view(block))
             .map(|socket| socket.text("identifier"))
             .unwrap_or_default();
         Some(Link { node, socket })

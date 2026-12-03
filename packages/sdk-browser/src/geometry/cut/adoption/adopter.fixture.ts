@@ -1,0 +1,82 @@
+import { createWebgpuCutAdopter } from './adoption.ts'
+import { createCutDelta } from './delta.ts'
+import { createRankList } from './copyRanks.ts'
+import {
+  createSelectionUniforms,
+  type GpuCut,
+  type GpuSelection,
+  type SelectionUniforms,
+} from '../../../gpu/core/selection.ts'
+import type { PageRec } from '../../selection/types.ts'
+import type { PageList } from '../../selection/catalogue.ts'
+
+/** Uniform block of a bench: the engine's, so a field added to the contract arrives here
+ *  without being copied in. Never compared to anything but itself or its copy. */
+export const fixtureUniforms = createSelectionUniforms
+
+/** A catalogue of `count` clusters, one per rank, all with their bytes. */
+export function fixturePages(count: number, transparent: (index: number) => boolean = () => false) {
+  return Array.from(
+    { length: count },
+    (_, i) =>
+      ({
+        url: `p${i}`,
+        triangles: i + 1,
+        transparent: transparent(i),
+        array: new Uint32Array(3),
+      }) as unknown as PageRec,
+  )
+}
+
+/** A selection that only knows how to return the current readback: all an adopter asks of it. */
+export const peekOnly = (peek: () => GpuCut | null) => ({ peek }) as unknown as GpuSelection
+
+/** Triangle totals of a readback header, as the cut ships them: all zero unless given. */
+export const fixtureTotals = (totals: Partial<GpuCut['result']> = {}) => ({
+  selectedTriangles: 0,
+  transparentTriangles: 0,
+  ...totals,
+})
+
+/**
+ * The adopter wired as the engine wires it (`publication.ts`): a difference for the
+ * requested cut and another for the drawable cut. One shared wiring pins as much as the same wiring
+ * copied into every bench.
+ */
+export function mountCutAdopter(options: {
+  packedPages: PageList
+  uniforms: SelectionUniforms
+  selection: () => GpuSelection | undefined
+}) {
+  const { packedPages } = options
+  const desired: PageRec[] = [],
+    shown: PageRec[] = []
+  // The packed ranks of the lists, rank by rank: one record may serve several placements.
+  const desiredPacked = createRankList(),
+    shownPacked = createRankList()
+  const drawnPages: PageRec[] = []
+  const drawnDelta = createCutDelta(packedPages, drawnPages),
+    delta = createCutDelta(packedPages, desired, desiredPacked)
+  const adopter = createWebgpuCutAdopter({
+    selection: options.selection,
+    desired,
+    shown,
+    shownPacked,
+    uniforms: options.uniforms,
+    delta,
+    drawnDelta,
+    drawnPages,
+    onCutDelta: () => {},
+    onDrawnDelta: () => {},
+  })
+  return {
+    adopter,
+    delta,
+    drawnDelta,
+    drawnPages,
+    desired,
+    desiredPacked,
+    shown,
+    shownPacked,
+  }
+}

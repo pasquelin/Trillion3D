@@ -1,0 +1,143 @@
+import type * as SdkBrowser from '../../witnesses/measurement.ts'
+import type { MeasureViewOptions, MeasureViewResult } from '../harness/measureOptions.ts'
+import type * as PageCoupe from '../series/cutPage.ts'
+import type * as PageExplorateur from '../harness/explorerPage.ts'
+import type * as PageMeasure from '../harness/measurePage.ts'
+import type { MovingNode } from '../report/types.ts'
+import { TAU } from '../../../packages/math/src/constants.ts'
+import { animationFrame } from '../../../tests/kit/device/frame.ts'
+
+// Named by its backend export at build time (`webgpuPagesEngine`), by whatever name a test double
+// exports otherwise: the lookup below is a plain dynamic index by design, so the namespace type
+// carries the same index signature.
+type SdkNamespace = typeof SdkBrowser & Record<string, SdkBrowser.EngineFactory | undefined>
+
+/** One view, one side, one threshold: the selected cut, the counters, the capture. */
+export async function measureView(options: MeasureViewOptions): Promise<MeasureViewResult> {
+  const sdk = (await import(options.sdkUrl)) as SdkNamespace
+  const coupe = (await import(`${options.modulesUrl}series/cutPage.ts`)) as typeof PageCoupe
+  const factory = options.backend ? sdk[options.backend] : undefined
+  if (!factory) return { error: `engine missing from dist: ${options.backend}` }
+  const canvas = document.createElement('canvas')
+  document.body.append(canvas)
+  // What the GPU reported — uncaptured error, lost device — published on the page as it
+  // happens: a failing frame carries its call stack, never the cause, and the bench comes
+  // looking for it there.
+  const lost: string[] = (globalThis.gpuIncidents = [])
+  const reglages = (await import(
+    `${options.modulesUrl}harness/explorerPage.ts`
+  )) as typeof PageExplorateur
+  const measure = (await import(
+    `${options.modulesUrl}harness/measurePage.ts`
+  )) as typeof PageMeasure
+  // What the preparation transferred on the network: resources the page already loaded are not
+  // counted, only those after.
+  // The resource-timing buffer overflows at 250 by default; a scene loads tens of thousands,
+  // and a full buffer stops recording without a word.
+  performance.setResourceTimingBufferSize(1_000_000)
+  const resourcesBefore = performance.getEntriesByType('resource').length
+  const diagnostics = measure.collecteDiagnostics(lost)
+  const explorer = await sdk.openMeasuredWorld(canvas, {
+    onDiagnostic: diagnostics.onDiagnostic,
+    ...reglages.explorerOptions(options, factory),
+  })
+  explorer.setClearColor(reglages.BENCH_BACKGROUND)
+  // What the file brought, before any bench addition. A dist older than the light-import
+  // batch has no such function: the measurement returns `null`, never an invented count.
+  const declared = typeof explorer.importedLights === 'function' ? explorer.importedLights() : null
+  const importedLights = declared
+    ? { count: declared.length, ids: declared.map((light) => light.id) }
+    : null
+  // Contract lights, placed by the harness's generic rule and passed here as data: the
+  // page computes no position and invents no scene.
+  for (const light of options.lights ?? []) explorer.addLight(light)
+  const moving = options.moving
+  // A moving light: a small circle, applied before each measured frame.
+  const moveLight = (frame: number) => {
+    if (!moving) return
+    explorer.setLight(moving.id, { position: measure.movableLampPosition(moving, frame) })
+  }
+  const pose = options.pose
+  // A moving object: the node named by the host walks a small circle. The first call places
+  // it at the world origin — one large jump, once — then later steps are small, the very
+  // case page invalidation handles. A missing name is recorded, never dropped.
+  const node = options.movingNode
+  let movingNode: MovingNode = null
+  const moveNode = (frame: number) => {
+    if (!node || (movingNode && 'error' in movingNode)) return
+    const angle = (frame / 30) * TAU,
+      r = options.movingNodeRadius ?? 1
+    const matrix = new Float32Array(16)
+    matrix[0] = matrix[5] = matrix[10] = matrix[15] = 1
+    matrix[12] = Math.cos(angle) * r
+    matrix[14] = Math.sin(angle) * r
+    try {
+      explorer.setTransform(node, matrix)
+      const previousImages = movingNode && 'images' in movingNode ? movingNode.images : 0
+      movingNode = { node, radius: r, images: previousImages + 1 }
+    } catch (error) {
+      movingNode = { node, error: String(error) }
+    }
+  }
+  const poses = options.poses
+  // The last rendered pose, the one the shadow-queue drain replays: the capture that follows
+  // is then exactly that of previous batches. One pose per frame when the camera moves.
+  let current = pose
+  const poseAt = (frame: number) => {
+    current = poses ? poses[frame % poses.length] : pose
+    return current
+  }
+  explorer.setPose(pose)
+  // Bounded warmup: the cut resides before anything is recorded.
+  for (let i = 0; i < options.warmup; i++) {
+    await explorer.awaitPages()
+    explorer.render(pose)
+    await explorer.flush()
+  }
+  // In-session reservoir tuning, if requested, is measured on the already-resident cut.
+  const liveTuning = await measure.reglerReservoirs(explorer, pose, options.livePools)
+  let last: ReturnType<typeof explorer.render> | null = null
+  for (let i = 0; i < options.frames; i++) {
+    await animationFrame()
+    moveLight(i)
+    moveNode(i)
+    last = explorer.render(poseAt(i))
+  }
+  await explorer.flush()
+  // Capture freezes the last measured pose. Restarting at poseAt(0) would average a second
+  // journey into the A/A witness (#25: still camera 0 px, moving camera leftover on `sol`).
+  const capturePose = current
+  // The capture is that of a settled pose (`harness/measurePage.ts`): its pages awaited, as the still
+  // warmup does (#1016), then drawn; `settleFrames` says how many frames, `null` if the engine
+  // reports no hold.
+  const settleFrames = await measure.calmPose(explorer, capturePose)
+  const response = await measure.posterCapture(
+    options.captureFile,
+    await explorer.capture(),
+    canvas.width,
+    canvas.height,
+  )
+  const selection = coupe.lireCoupe(explorer, options.engineId)
+  const metrics = measure.filterMetrics(last)
+  // Bytes transferred on the network since preparation, by file kind: what loading and the
+  // series actually cost the server, images and texture levels included.
+  const network = measure.networkFrom(resourcesBefore)
+  const size = { width: canvas.width, height: canvas.height }
+  explorer.dispose()
+  canvas.remove()
+  return {
+    importedLights,
+    // The engine draws its own light store: no host places a copy of its lights.
+    movingNode,
+    selection,
+    metrics,
+    network,
+    settleFrames,
+    liveTuning,
+    size,
+    lost,
+    // Compiler warnings the engine reported at open; `null` with none.
+    dagWarnings: diagnostics.warnings,
+    captureStatus: response.status,
+  }
+}

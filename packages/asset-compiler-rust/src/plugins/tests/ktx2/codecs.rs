@@ -113,10 +113,10 @@ const EAC_RG11: u32 = 155;
 /// three-bit truncation erases.
 const TABLE_13: u8 = 13;
 
-// Reproduction of finding 55: an EAC channel carries eleven bits, the contract eight. The
-// external decoder used to bring them down by `val >> 3`, a truncation that lowers one value
-// in eight by one step, and read the index field backwards, which mixed the sixteen texels of
-// a block. The driver now expands these two formats itself, in eleven bits, then rounds to
+// An EAC channel carries eleven bits, the contract eight. An
+// external decoder would bring them down by `val >> 3`, a truncation that lowers one value
+// in eight by one step, and read the index field backwards, which mixes the sixteen texels of
+// a block. The driver expands these two formats itself, in eleven bits, then rounds to
 // nearest.
 //
 // The block written here has base word 0 and multiplier 0 — which the specification reads as
@@ -129,7 +129,7 @@ fn the_eleven_bits_of_an_eac_channel_are_rounded_and_texels_stay_in_place() {
     indices[0] = 5;
     indices[15] = 7;
     let rouge = bytes::eac(0, 0, TABLE_13, indices);
-    let attendu: Vec<u8> = (0..16)
+    let expected: Vec<u8> = (0..16)
         .map(|texel| match texel {
             0 => 1,
             15 => 2,
@@ -141,17 +141,17 @@ fn the_eleven_bits_of_an_eac_channel_are_rounded_and_texels_stay_in_place() {
         registry::decode(&file, MAX_ALLOC).unwrap_or_else(|reason| panic!("eac r11: {reason}")),
     );
     let canal = |at: usize| -> Vec<u8> { image.pixels().map(|pixel| pixel.0[at]).collect() };
-    assert_eq!(canal(0), attendu, "red of an EAC R11");
+    assert_eq!(canal(0), expected, "red of an EAC R11");
     assert_eq!(canal(1), vec![0; 16], "green of an EAC R11 stays zero");
     assert_eq!(canal(3), vec![255; 16], "alpha of an EAC is opaque");
     // The second channel of an RG11 is one more block, read the same way and yielded as green.
-    let mut deux = rouge.clone();
-    deux.extend_from_slice(&bytes::eac(0, 0, TABLE_13, indices));
-    let paire = bytes::container(EAC_RG11, SIDE, SIDE, &deux);
+    let mut two = rouge.clone();
+    two.extend_from_slice(&bytes::eac(0, 0, TABLE_13, indices));
+    let pair = bytes::container(EAC_RG11, SIDE, SIDE, &two);
     let image = super::super::rgba8(
-        registry::decode(&paire, MAX_ALLOC).unwrap_or_else(|reason| panic!("eac rg11: {reason}")),
+        registry::decode(&pair, MAX_ALLOC).unwrap_or_else(|reason| panic!("eac rg11: {reason}")),
     );
     let canal = |at: usize| -> Vec<u8> { image.pixels().map(|pixel| pixel.0[at]).collect() };
-    assert_eq!(canal(0), attendu, "red of an EAC RG11");
-    assert_eq!(canal(1), attendu, "green of an EAC RG11");
+    assert_eq!(canal(0), expected, "red of an EAC RG11");
+    assert_eq!(canal(1), expected, "green of an EAC RG11");
 }

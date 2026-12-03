@@ -1,3 +1,8 @@
+import { joined } from '../../../sdk-core/src/runtime/joined.ts'
+import { setBit } from '../../../math/src/scalar/bits.ts'
+import { ALL_ASKS, BECAUSE, type HoldAsks } from '../diagnostic/why/names.ts'
+import { CAUSE_WORDS } from '../diagnostic/why/record.ts'
+
 /**
  * The three revisions of a frame, and the witness that says whether the next frame can be held.
  *
@@ -8,24 +13,49 @@
  */
 export interface FrameRevisions {
   /** World matrices, materials, source geometry, lights: everything the scene carries. */
-  scene: number;
+  scene: number
   /** Camera, projection, resolution and quality settings: everything the viewpoint carries. */
-  view: number;
+  view: number
   /** Page arrival or eviction, texture upload, residency, buffers. */
-  resources: number;
+  resources: number
 }
 
-export const createFrameRevisions = (): FrameRevisions => ({ scene: 1, view: 1, resources: 1 });
+/** The revisions before any change; the frame gate's moves alone write them (`../gate/gateCore.ts`). */
+export const createFrameRevisions = (): FrameRevisions => ({ scene: 1, view: 1, resources: 1 })
 
-export const bumpScene = (revisions: FrameRevisions) => {
-  revisions.scene++;
-};
-export const bumpView = (revisions: FrameRevisions) => {
-  revisions.view++;
-};
-export const bumpResources = (revisions: FrameRevisions) => {
-  revisions.resources++;
-};
+/** A view's noise clock before its first image (`FrameHold.noise`), and as a restart of a
+ *  deterministic session's sequences finds it again (`restartImageSequences`). */
+export const noiseClock = () => ({
+  changed: true,
+  lit: true,
+  accumulating: false,
+  anchor: 0,
+  final: false,
+  changedAt: -Infinity,
+  sampleAt: 0,
+  calmAt: -Infinity,
+})
+
+/** The first revision of `revisions` that moved since `kept`, 0 the scene, 1 the view, 2 the
+ *  resources (`BECAUSE.scene` on), -1 none. */
+const firstMoved = (kept: FrameRevisions, revisions: FrameRevisions) =>
+  kept.scene !== revisions.scene
+    ? 0
+    : kept.view !== revisions.view
+      ? 1
+      : kept.resources !== revisions.resources
+        ? 2
+        : -1
+
+/** Why a keep leaves its hold unarmed (`BECAUSE`): the revisions `moved` since the frame kept
+ *  before (`confirming`, the ordinary frame after a change), else the signature `sample` differs
+ *  from the one `held` (`unstable`, a state that converges with no write announcing it); -1 it
+ *  stands. */
+function unarmedBy(moved: boolean, held: Float64Array, sample: Float64Array) {
+  if (moved) return BECAUSE.confirming
+  for (let i = 0; i < held.length; i++) if (held[i] !== sample[i]) return BECAUSE.unstable
+  return -1
+}
 
 /**
  * Witness of a held frame: the three revisions of the last frame produced, and the signature of
@@ -33,41 +63,70 @@ export const bumpResources = (revisions: FrameRevisions) => {
  *
  * `stable` is true only after two consecutive frames whose revisions AND signature are identical.
  * That is the only honest way to cover states that converge from frame to frame without any write
- * announcing them — occluder history, the temporal pyramid, occlusion verdicts reread with a lag.
+ * announcing them — a cut read back a few frames late, pages landing.
  * Two frames that produced exactly the same work would produce an identical third; one alone
  * proves nothing.
  *
  * Nothing forgets this witness without saying why: what changes the frame increments the revision
- * that names what it changed, and `same` becomes false at the same time.
+ * that names what it changed, and `same` becomes false at the same time. `seenAt` is the count of
+ * causes stamped when it is made (`WhyRecord.bumps`): its first image names none from before.
  */
-export function createFrameHold(values: number) {
-  const held = new Float64Array(values);
+export function createFrameHold(values: number, seenAt: number) {
+  const held = new Float64Array(values)
   /** Where the caller writes the signature of the frame it has just produced. */
-  const sample = new Float64Array(values);
-  let scene = -1,
-    view = -1,
-    resources = -1,
-    stable = false;
+  const sample = new Float64Array(values)
+  /** The causes of this view alone since the retained frame, one bit a cause (`cause`). */
+  const causes = new Uint32Array(CAUSE_WORDS)
   // No frame retained: the three kept revisions are `-1`, which no counter reaches.
-  const same = (revisions: FrameRevisions) =>
-    scene === revisions.scene && view === revisions.view && resources === revisions.resources;
-  return {
+  const kept: FrameRevisions = { scene: -1, view: -1, resources: -1 }
+  // Why the hold does not stand since its last keep (`unarmed`); whether `causes` holds a bit.
+  let unarmed: number = BECAUSE.firstImage,
+    caused = false
+  const same = (revisions: FrameRevisions) => firstMoved(kept, revisions) < 0
+  const hold = joined({
     sample,
+    causes,
+    /** What the view's noise clock keeps from one image to the next (`frame/render/noiseFrame.ts`). */
+    noise: noiseClock(),
+    /** The terms and reasons asked: all, or `STANDING_ASKS` while the world's clock stands. */
+    asks: ALL_ASKS as HoldAsks,
     /** True when the revisions have not moved since the retained frame. */
     same,
+    /** The first revision that moved since the retained frame (`firstMoved`): asked only of a
+     *  frame the hold draws. */
+    firstMoved: (revisions: FrameRevisions) => firstMoved(kept, revisions),
     /** True when the last two retained frames produced exactly the same work. */
     get stable() {
-      return stable;
+      return unarmed < 0
     },
-    /** Stores the frame that has just been produced: its revisions and its signature. */
-    keep(revisions: FrameRevisions) {
-      let repeated = same(revisions);
-      for (let i = 0; repeated && i < values; i++) repeated = held[i] === sample[i];
-      stable = repeated;
-      held.set(sample);
-      scene = revisions.scene;
-      view = revisions.view;
-      resources = revisions.resources;
+    /** Why the hold does not stand since its last keep (`BECAUSE`, -1 `stable`): it never kept a
+     *  frame (`firstImage`), else `unarmedBy`. */
+    get unarmed() {
+      return unarmed
     },
-  };
+    /** The causes stamped when this view's last image was recorded or its frame kept, or the hold
+     *  made: the world's causes an image names are those stamped since, each on the first image of
+     *  each view after it, with this view's own (`../diagnostic/why/image.ts`), which its keep
+     *  clears. */
+    seenAt,
+    /** `cause` (`CAUSE`) arose for this view alone: its next image names it (`stampViewCause`). */
+    cause(cause: number) {
+      setBit(causes, cause)
+      caused = true
+    },
+    /** Stores the frame that has just been produced: its revisions, its signature, and the causes
+     *  stamped so far (`at`), those its drawing stamped among them; this view's own causes start
+     *  again. */
+    keep(revisions: FrameRevisions, at: number) {
+      unarmed = unarmedBy(!same(revisions), held, sample)
+      held.set(sample)
+      kept.scene = revisions.scene
+      kept.view = revisions.view
+      kept.resources = revisions.resources
+      hold.seenAt = at
+      if (caused) causes.fill(0)
+      caused = false
+    },
+  })
+  return hold
 }

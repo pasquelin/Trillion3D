@@ -10,7 +10,7 @@
 //! square metre, and exposure multiplies it by `2^exposure`. The radiant intensity of a point or
 //! a spot is therefore `P / 4π` W/sr — Blender spreads a spot's power over the whole sphere, the
 //! cone only cuts it —, that of a lambertian area `P / π` on axis, and a sun's illuminance is
-//! its strength as-is. glTF being photometric, `compiler_lights::photometric` does the
+//! its strength as-is. glTF being photometric, `compiler::lights::photometric` does the
 //! conversion, and rereading it yields exactly the watt read here.
 //!
 //! **The emitter radius** comes from the native data: `radius` — `shadow_soft_size` in files that
@@ -19,6 +19,7 @@
 //! receives none: the engine contract refuses any envelope to a lamp that has neither centre nor
 //! range.
 use super::*;
+use trillion3d_math::scalar::half_diagonal;
 
 /// The object type that holds a lamp.
 pub(super) const OB_LAMP: i64 = 10;
@@ -46,7 +47,7 @@ pub(super) fn build(
     out: &mut Out,
 ) -> Option<usize> {
     let Some(lamp) = lamp.filter(|data| data.layout.name == "Lamp") else {
-        out.report.add(MISSING);
+        out.scene.report.add(MISSING);
         return None;
     };
     let kind = lamp.int("type", -1);
@@ -55,12 +56,12 @@ pub(super) fn build(
         LA_SUN => ("directional", None),
         LA_SPOT => ("spot", Some(cone(&lamp))),
         _ => {
-            out.report.add(UNSUPPORTED);
+            out.scene.report.add(UNSUPPORTED);
             return None;
         }
     };
-    let power = f64::from(energy(&lamp)) * f64::from(lamp.float("exposure", 0.0)).exp2();
-    let source = crate::import::LightSource {
+    let exposure = f64::from(lamp.float("exposure", 0.0));
+    let source = crate::plugins::scene::convert::LightSource {
         name,
         kind: gltf_kind,
         colour: [
@@ -69,19 +70,23 @@ pub(super) fn build(
             lamp.float("b", 1.0),
         ]
         .map(|channel| f64::from(channel).max(0.0)),
-        intensity: crate::compiler_lights::photometric(power * spread(kind)),
+        intensity: crate::compiler::lights::radiometric_intensity(
+            f64::from(energy(&lamp)),
+            exposure,
+            spread(kind),
+        ),
         cone,
         casts_shadow: None,
         emitter_radius: radius(&lamp, kind, scale),
     };
-    out.lights.push(source.json());
-    out.count("lights", 1);
-    Some(out.lights.len() - 1)
+    let rank = out.scene.light(&source);
+    out.scene.count("lights", 1);
+    Some(rank)
 }
 
 /// The lamp's power. Files where the current field is still called `energy` have no
 /// `energy_new`; those that have one carry the power there, and keep in `energy` the value
-/// inherited from the old unit. The name present in the SDNA decides, never a position.
+/// in the other unit. The name present in the SDNA decides, never a position.
 fn energy(lamp: &At<'_>) -> f32 {
     if lamp.has("energy_new") {
         return lamp.float("energy_new", 0.0);
@@ -104,7 +109,7 @@ fn spread(kind: i64) -> f64 {
 /// cone, and `spotblend` the fraction that softens toward its edge.
 fn cone(lamp: &At<'_>) -> (f64, f64) {
     let outer = f64::from(lamp.float("spotsize", 0.0)) / 2.0;
-    crate::import::cone_angles(outer, f64::from(lamp.float("spotblend", 0.0)))
+    crate::plugins::scene::convert::cone_angles(outer, f64::from(lamp.float("spotblend", 0.0)))
 }
 
 /// The radius of the emissive envelope, in world metres, or nothing when the lamp carries none.
@@ -115,7 +120,7 @@ fn radius(lamp: &At<'_>, kind: i64, scale: f64) -> Option<f64> {
         _ if lamp.has("radius") => f64::from(lamp.float("radius", 0.0)),
         _ => f64::from(lamp.float("shadow_soft_size", 0.0)),
     };
-    Some(local * scale).filter(|value| value.is_finite() && *value > 0.0)
+    Some(local * scale)
 }
 
 /// The radius of the sphere that contains an area lamp's emissive surface: the half-diagonal of
@@ -126,7 +131,7 @@ fn area_radius(lamp: &At<'_>) -> f64 {
     match lamp.int("area_shape", LA_AREA_SQUARE) {
         LA_AREA_DISK => x / 2.0,
         LA_AREA_ELLIPSE => x.max(y) / 2.0,
-        LA_AREA_SQUARE => x.hypot(x) / 2.0,
-        _ => x.hypot(y) / 2.0,
+        LA_AREA_SQUARE => half_diagonal(x, x),
+        _ => half_diagonal(x, y),
     }
 }

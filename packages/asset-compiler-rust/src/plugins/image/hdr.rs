@@ -1,9 +1,7 @@
-//! Radiance HDR (RGBE) driver, reader written here from the format's public specification:
-//! Greg Ward's "Real Pixels" (Graphics Gems II, 1991), which defines the RGBE encoding and its
-//! run-length compression, and the Radiance manual (Lawrence Berkeley National Laboratory),
-//! which defines the header, its variables and its resolution line. No vendor SDK or code, no
-//! third-party decoder: the `image` crate only recognizes the `#?RADIANCE` signature and does
-//! not let what it refuses be named, two things this driver must do.
+//! Radiance HDR (RGBE) driver: it reads the RGBE encoding and its run-length compression, and the
+//! header, its variables and its resolution line. No vendor SDK or code, no third-party decoder:
+//! the `image` crate only recognizes the `#?RADIANCE` signature and does not let what it refuses
+//! be named, two things this driver must do.
 //!
 //! **No extra loss is added.** An RGBE carries three eight-bit mantissas and a shared exponent;
 //! the mantissa multiplied by `2^(e - 136)` is exactly the float the file describes, and `f32`
@@ -15,7 +13,10 @@
 //! run-length compression (marker `1,1,1,n`) as well as new (header `2,2,width`).
 //! Refused and named: `32-bit_rle_xyze`, which is another colour space, and any orientation
 //! other than top-to-bottom left-to-right, which would require flipping the image.
-use super::{float_budget, DecodedImage, ImageDecoded, ImageDecoder, Plugin, Transfer};
+use super::{
+    budget, wide_chain_bytes, DecodedImage, ImageDecoded, ImageDecoder, Plugin, Transfer,
+    FLOAT_PIXEL_BYTES,
+};
 
 mod scanlines;
 
@@ -67,6 +68,13 @@ impl ImageDecoder for Hdr {
             .iter()
             .any(|signature| head.starts_with(signature))
     }
+    fn dimensions(&self, bytes: &[u8]) -> std::result::Result<(u32, u32), &'static str> {
+        let (width, height, _) = header(bytes)?;
+        Ok((width, height))
+    }
+    fn chain_bytes(&self, _bytes: &[u8], pixels: usize) -> usize {
+        wide_chain_bytes(pixels)
+    }
     /// The header first — it gives the size, so the ceiling applies before any allocation —,
     /// then the pixel lines, each in one of the format's three writings.
     fn decode(
@@ -75,7 +83,7 @@ impl ImageDecoder for Hdr {
         max_alloc: u64,
     ) -> std::result::Result<ImageDecoded, &'static str> {
         let (width, height, body) = header(bytes)?;
-        float_budget(width, height, max_alloc, TOO_LARGE)?;
+        budget(width, height, FLOAT_PIXEL_BYTES, max_alloc, TOO_LARGE)?;
         let data = scanlines::decode(body, width, height)?;
         Ok(ImageDecoded::new(
             DecodedImage::RgbaF32 {

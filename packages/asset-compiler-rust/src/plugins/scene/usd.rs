@@ -2,36 +2,34 @@
 //! glTF intermediate scene. Composition — sublayers, references, inherits, variants, instances
 //! — is done before reading, and this module reads only the composed scene.
 //!
-//! **Provenance.** Public specification: the AOUSD *OpenUSD Core Specification*, including the
-//! text grammar and the binary “crate” format. Read by the `openusd` 0.7.0 crate (MIT,
-//! `mxpv/openusd` repository), version pinned in `Cargo.toml`: native Rust implementation, no
-//! C++ dependency, which reads `usda`, `usdc` and composes layers. No editor code or SDK is
-//! reused, and nothing is re-encoded: this driver reads, it never writes beside the source.
+//! **Reader.** The `openusd` crate (version pinned in `Cargo.toml`, native Rust, no C++
+//! dependency) reads the `usda` text grammar and the `usdc` binary “crate” format and composes
+//! layers. Nothing is re-encoded: this driver reads, it never writes beside the source.
 //!
 //! **Why a crate rather than a reader written here.** Both paths were open. The “crate” format
 //! is a compressed database — token, string, field, path and spec tables, compressed integers
 //! and LZ4 — and USD composition (LIVRPS, list editing, instancing) is an engine of its own:
 //! rewriting it here would have been several thousand lines for a less sure result. `openusd`
-//! is permissive, pure Rust, maintained, and its own dependencies all are (MIT or Apache-2.0).
+//! is pure Rust and does both.
 //!
 //! **What it yields**: the `Xform` and `Scope` hierarchy, triangulated polygonal `Mesh`, their
 //! normals and `primvars:st`, `GeomSubset` of the `materialBind` family as distinct primitives,
 //! instances (one glTF mesh per prototype), `UsdPreviewSurface` materials and their
-//! `UsdUVTexture` textures, `defaultPrim`, `metersPerUnit` and `upAxis`.
+//! `UsdUVTexture` textures, `defaultPrim`, `metersPerUnit` and `upAxis`, and the strands of a groom
+//! (`BasisCurves`, `curves.rs`), which travel in the scene as the arrays of their node.
 //! **What it counts in the report without yielding**: see the `usd-*` constants of `world.rs`.
 use super::*;
-use crate::import::SceneTables as Scene;
+use crate::plugins::scene::convert::SceneTables;
 use crate::CompilerError;
 use openusd::{sdf, usd};
 use serde_json::json;
 use std::{
     collections::{BTreeSet, HashMap},
-    fs,
-    sync::atomic::Ordering,
     time::Instant,
 };
 
 mod convert;
+mod curves;
 mod extras;
 mod layer;
 mod light;
@@ -41,6 +39,7 @@ mod mesh;
 mod opacity;
 mod primvar;
 mod read;
+mod resolver;
 mod sampling;
 mod subset;
 mod surface;
@@ -68,7 +67,7 @@ impl Plugin for Usd {
     /// The version names the reader and the conversion generation: changing it invalidates
     /// caches, so every already compiled USD scene is reread.
     fn version(&self) -> &'static str {
-        "usd-openusd-0.7.0-gltf-8"
+        "usd-openusd-0.8.0-gltf-10"
     }
     fn extensions(&self) -> &'static [&'static str] {
         &["usd", "usda", "usdc"]
@@ -81,38 +80,7 @@ impl ScenePlugin for Usd {
     fn accepts_head(&self, head: &[u8]) -> bool {
         head.starts_with(TEXT_MAGIC) || head.starts_with(CRATE_MAGIC)
     }
-    fn prepare(&self, request: &SceneRequest<'_>) -> Result<PreparedScene> {
-        convert::convert(request, self).map(|directory| request.converted(directory))
-    }
-}
-
-/// The requested layer. A directory that carries several USD files is an ambiguity: the
-/// compiler does not choose the root layer in the caller's place, who names one.
-fn source_file(inputs: &[PathBuf]) -> Result<&Path> {
-    match inputs {
-        [one] => Ok(one.as_path()),
-        [] => Err(CompilerError::new(
-            "SOURCE_FORMAT_UNKNOWN",
-            "usd: a .usd, .usda or .usdc layer is required",
-        )),
-        many => {
-            let names: Vec<String> = many
-                .iter()
-                .map(|file| {
-                    file.file_name()
-                        .unwrap_or_default()
-                        .to_string_lossy()
-                        .into()
-                })
-                .collect();
-            Err(CompilerError::new(
-                "SOURCE_FORMAT_AMBIGUOUS",
-                format!(
-                    "usd: this directory carries {} USD layers ({}); name the one to compile by giving its file as the source",
-                    names.len(),
-                    names.join(", ")
-                ),
-            ))
-        }
+    fn convert(&self, request: &SceneRequest<'_>) -> Result<PathBuf> {
+        convert::convert(request, self)
     }
 }

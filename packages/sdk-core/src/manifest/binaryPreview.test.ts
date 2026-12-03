@@ -1,139 +1,64 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import { TEMPLATES, sha } from '../../../../tests/fixtures/manifestBinary.ts';
-import { preview } from '../../../../tests/fixtures/manifestBinaryPreview.ts';
-import { encodeManifestBinary, decodeManifestBinary, type SlimClusterManifest } from './binary.ts';
+// A preview sidecar is read only as written: an older version, a declared geometry or byte range
+// that disagrees with the dimensions, or a block tail column of the wrong length is refused.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { preview } from '../../../../tests/fixtures/manifest/manifestBinaryPreview.ts'
+import { decodeManifestBinary } from './binaryDecode.ts'
+import { fillTexturePreviewLevels } from './binaryPreview.ts'
+import { assertManifestBinary, READ_MANIFEST_VERSIONS } from './binaryTypes.ts'
+import { MANIFEST_BINARY_VERSION } from '../contracts/writtenFormats.ts'
+import { EngineError } from '../contracts/cache.ts'
+import { previewBlockBytes } from '../texture/previewLevels.ts'
 import {
-  CLUSTERED_BLEND_FORMAT_VERSION,
-  EngineError,
-  type ClusterManifest,
-  type TexturePreview,
-} from '../contracts/index.ts';
-import { previewBlockBytes } from '../texture/previewLevels.ts';
-import { COLUMN_NAMES, MANIFEST_BINARY_HEADER_WORDS, PREVIEW_WORDS } from './binaryFormat.ts';
+  PREVIEW_FIRST_LEVEL,
+  PREVIEW_LAYOUTS,
+  PREVIEW_PIXEL_BYTES,
+  PREVIEW_PIXEL_OFFSET,
+  encode,
+  encodeExternal,
+  previewWord,
+  refused,
+} from '../../../../tests/fixtures/manifest/manifestBinaryPreviewSidecar.ts'
 
-function manifestWith(previews: TexturePreview[]): ClusterManifest {
-  return {
-    schema: CLUSTERED_BLEND_FORMAT_VERSION,
-    status: 'ready',
-    key: 'k',
-    scope: 'full',
-    sourceTriangles: 0,
-    selectedTriangles: 0,
-    selectedNodes: [],
-    totalNodes: 0,
-    primitives: [],
-    texturePreviews: previews,
-  } as ClusterManifest;
-}
-function encode(previews: TexturePreview[]) {
-  const { manifest: slim, binary } = encodeManifestBinary(manifestWith(previews), TEMPLATES);
-  slim.binary.sha256 = sha('f');
-  // `encodeManifestBinary` always backs the view with a plain `ArrayBuffer`; `.buffer` types as
-  // the wider `ArrayBufferLike`.
-  const buffer = binary.buffer.slice(
-    binary.byteOffset,
-    binary.byteOffset + binary.byteLength,
-  ) as ArrayBuffer;
-  return { slim, buffer };
-}
-/** The `texturePreviewU32` words of entry `entry`, on the finished buffer: the only way to
- *  build a sidecar whose geometry or byte range lies without going through the encoder, which
- *  would reject it itself. */
-function previewWord(buffer: ArrayBuffer, entry: number, field: number) {
-  const header = new Uint32Array(buffer, 0, MANIFEST_BINARY_HEADER_WORDS + COLUMN_NAMES.length * 2);
-  const index = COLUMN_NAMES.indexOf('texturePreviewU32');
-  const offset = header[MANIFEST_BINARY_HEADER_WORDS + index * 2];
-  return new Uint32Array(buffer, offset + (entry * PREVIEW_WORDS + field) * 4, 1);
-}
-// Word ranks, hardcoded here rather than imported: the test freezes the sidecar layout.
-const PREVIEW_FIRST_LEVEL = 6,
-  PREVIEW_PIXEL_OFFSET = 8,
-  PREVIEW_PIXEL_BYTES = 9,
-  PREVIEW_ATLAS = 10,
-  PREVIEW_BAKED_LEVELS = 11,
-  PREVIEW_LAYOUTS = 12;
-function refused(buffer: ArrayBuffer, slim: SlimClusterManifest) {
-  assert.throws(
-    () => decodeManifestBinary(slim, buffer),
-    (error: unknown) => error instanceof EngineError && error.code === 'INVALID_CACHE',
-  );
-}
+/** The oldest manifest binary version read: its previews' pixels inline in the head sidecar. */
+const INLINE_PIXELS_VERSION = READ_MANIFEST_VERSIONS.at(-1)!
 
 // Behaviour 5: a version-4 sidecar round-trips, and its reader rejects a version 3.
 test('a version 3 sidecar (the fixed-length preview entries) is refused, never read as version 4', () => {
-  const { slim, buffer } = encode([preview(0, 32, 16, 1)]);
-  const header = new Uint32Array(buffer, 0, 2);
-  header[1] = 3;
+  const { slim, buffer } = encode([preview(0, 32, 16, 1)])
+  const header = new Uint32Array(buffer, 0, 2)
+  header[1] = 3
   assert.throws(
     () => decodeManifestBinary(slim, buffer),
     (error: unknown) => error instanceof EngineError && error.code === 'UNSUPPORTED_FORMAT',
-  );
-});
+  )
+})
 
 // Behaviour 5: declared geometry is recomputed from the dimensions, never trusted — a
 // first level or pixel length that disagrees with them is rejected.
 test('a declared first level that disagrees with the source dimensions is refused', () => {
-  const { slim, buffer } = encode([preview(0, 128, 128, 1)]);
-  previewWord(buffer, 0, PREVIEW_FIRST_LEVEL)[0] += 1;
-  refused(buffer, slim);
-});
+  const { slim, buffer } = encode([preview(0, 128, 128, 1)])
+  previewWord(buffer, 0, PREVIEW_FIRST_LEVEL)[0] += 1
+  refused(buffer, slim)
+})
 test('a declared pixel byte count that disagrees with the source dimensions is refused', () => {
-  const { slim, buffer } = encode([preview(0, 128, 128, 1)]);
-  previewWord(buffer, 0, PREVIEW_PIXEL_BYTES)[0] += 4;
-  refused(buffer, slim);
-});
+  const { slim, buffer } = encode([preview(0, 128, 128, 1)])
+  previewWord(buffer, 0, PREVIEW_PIXEL_BYTES)[0] += 4
+  refused(buffer, slim)
+})
 
 // Behaviour 5: an entry's byte range must follow the previous one with no gap or
 // overlap — an offset that lies in either direction is rejected.
 test('a pixel range offset that opens a gap after the previous entry is refused', () => {
-  const { slim, buffer } = encode([preview(0, 4, 4, 1), preview(1, 4, 4, 2)]);
-  previewWord(buffer, 1, PREVIEW_PIXEL_OFFSET)[0] += 8;
-  refused(buffer, slim);
-});
+  const { slim, buffer } = encode([preview(0, 4, 4, 1), preview(1, 4, 4, 2)])
+  previewWord(buffer, 1, PREVIEW_PIXEL_OFFSET)[0] += 8
+  refused(buffer, slim)
+})
 test('a pixel range offset that overlaps the previous entry is refused', () => {
-  const { slim, buffer } = encode([preview(0, 4, 4, 1), preview(1, 4, 4, 2)]);
-  previewWord(buffer, 1, PREVIEW_PIXEL_OFFSET)[0] -= 8;
-  refused(buffer, slim);
-});
-
-test('atlas and baked levels round-trip, and the same texture may serve both atlases in order', () => {
-  const color = { ...preview(3, 256, 128, 1), atlas: 0, bakedLevels: 2 };
-  const data = { ...preview(3, 256, 128, 2), atlas: 1, bakedLevels: 2 };
-  const { slim, buffer } = encode([preview(1, 8, 8, 0), color, data]);
-  const decoded = decodeManifestBinary(slim, buffer).texturePreviews!;
-  assert.equal(decoded.length, 3);
-  assert.deepEqual(
-    decoded.map((p) => [p.texture, p.atlas, p.bakedLevels]),
-    [
-      [1, 0, 0],
-      [3, 0, 2],
-      [3, 1, 2],
-    ],
-  );
-  assert.equal(previewWord(buffer, 1, PREVIEW_ATLAS)[0], 0);
-  assert.equal(previewWord(buffer, 2, PREVIEW_ATLAS)[0], 1);
-  assert.equal(previewWord(buffer, 2, PREVIEW_BAKED_LEVELS)[0], 2);
-});
-
-test('the same texture twice for one atlas, or data before colour, is refused as unordered', () => {
-  const twice = [preview(3, 8, 8, 1), preview(3, 8, 8, 2)];
-  assert.throws(() => encode(twice), /not ordered by texture and atlas/);
-  const backwards = [{ ...preview(3, 8, 8, 1), atlas: 1 }, preview(3, 8, 8, 2)];
-  assert.throws(() => encode(backwards), /not ordered by texture and atlas/);
-});
-
-test('an unknown atlas, or more baked levels than lie above the tail, is refused by both sides', () => {
-  assert.throws(() => encode([{ ...preview(0, 8, 8, 1), atlas: 2 }]), /unknown atlas/);
-  assert.throws(
-    () => encode([{ ...preview(0, 256, 256, 1), bakedLevels: 3 }]),
-    /more levels than lie above its tail/,
-  );
-  // A sidecar whose word was forced after the fact is rejected on read, not only on write.
-  const { slim, buffer } = encode([preview(0, 256, 256, 1)]);
-  previewWord(buffer, 0, PREVIEW_ATLAS)[0] = 7;
-  refused(buffer, slim);
-});
+  const { slim, buffer } = encode([preview(0, 4, 4, 1), preview(1, 4, 4, 2)])
+  previewWord(buffer, 1, PREVIEW_PIXEL_OFFSET)[0] -= 8
+  refused(buffer, slim)
+})
 
 // Behaviour: the block tails travel in their own columns with no written range — each kept
 // entry's follows the previous at the length its dimensions imply, a lossless entry has none,
@@ -143,37 +68,130 @@ test('an unknown atlas, or more baked levels than lie above the tail, is refused
 test('block tails round-trip by layout and dimension, and a column of the wrong length is refused', () => {
   const lossless = {
     ...preview(1, 16, 16, 3),
-    layouts: { bc7: 'lossless', astc: 'rgba' } as const,
-  };
-  lossless.blocks = { bc7: [], astc: lossless.blocks.astc };
-  const previews = [preview(0, 40, 24, 1), lossless, preview(2, 8, 8, 5)];
-  const { slim, buffer } = encode(previews);
+    layouts: { bc7: 'lossless', astc: 'rgba', etc2: 'lossless' } as const,
+  }
+  lossless.blocks = { bc7: [], astc: lossless.blocks.astc, etc2: [] }
+  const previews = [preview(0, 40, 24, 1), lossless, preview(2, 8, 8, 5)]
+  const { slim, buffer } = encode(previews)
   assert.equal(
     slim.binary.texturePreviewBc7Bytes,
     previewBlockBytes(40, 24) + previewBlockBytes(8, 8),
-  );
+  )
   assert.equal(
     slim.binary.texturePreviewAstcBytes,
     previewBlockBytes(40, 24) + previewBlockBytes(16, 16) + previewBlockBytes(8, 8),
-  );
-  const decoded = decodeManifestBinary(slim, buffer).texturePreviews!;
+  )
+  assert.equal(
+    slim.binary.texturePreviewEtc2Bytes,
+    previewBlockBytes(40, 24) + previewBlockBytes(8, 8),
+  )
+  const decoded = decodeManifestBinary(slim, buffer).texturePreviews!
   decoded.forEach((entry, index) => {
-    assert.deepEqual(entry.layouts, previews[index].layouts);
-    assert.deepEqual(entry.blocks, previews[index].blocks);
-  });
+    assert.deepEqual(entry.layouts, previews[index].layouts)
+    assert.deepEqual(entry.blocks, previews[index].blocks)
+  })
   for (const delta of [-16, 16]) {
-    const lying = { ...slim, binary: { ...slim.binary } };
-    lying.binary.texturePreviewBc7Bytes += delta;
-    refused(buffer, lying);
+    const lying = { ...slim, binary: { ...slim.binary } }
+    lying.binary.texturePreviewBc7Bytes += delta
+    refused(buffer, lying)
   }
-  previewWord(buffer, 1, PREVIEW_LAYOUTS)[0] = 3;
-  refused(buffer, slim);
+  previewWord(buffer, 1, PREVIEW_LAYOUTS)[0] = 3
+  refused(buffer, slim)
   assert.throws(
-    () => encode([{ ...preview(0, 8, 8, 1), blocks: { bc7: [], astc: [] } }]),
+    () => encode([{ ...preview(0, 8, 8, 1), blocks: { bc7: [], astc: [], etc2: [] } }]),
     /wrong length/,
-  );
+  )
   assert.throws(
-    () => encode([{ ...preview(0, 8, 8, 1), layouts: { bc7: 'lossless', astc: 'rgba' } }]),
+    () =>
+      encode([
+        { ...preview(0, 8, 8, 1), layouts: { bc7: 'lossless', astc: 'rgba', etc2: 'rgba' } },
+      ]),
     /lossless texture preview carries blocks/,
-  );
-});
+  )
+})
+
+// Behaviour: a pixel column in its own file leaves the sidecar's empty and the entries counted; once
+// the file is filled in, the previews are the ones an inline cache decodes.
+test('previews with their pixels in a file of their own equal the inline ones once filled', () => {
+  const previews = [preview(0, 40, 24, 1), preview(1, 16, 16, 3), preview(2, 8, 8, 5)]
+  const whole = encode(previews)
+  const inline = decodeManifestBinary(whole.slim, whole.buffer).texturePreviews!
+  const { slim, buffer, pixels } = encodeExternal(previews)
+  assert.equal(slim.binary.texturePreviewBytes, 0)
+  assert.equal(slim.binary.texturePreviewPixels?.bytes, pixels.length)
+  const decoded = decodeManifestBinary(slim, buffer)
+  assert.deepEqual(decoded.texturePreviewPixels, slim.binary.texturePreviewPixels)
+  const entries = decoded.texturePreviews!
+  entries.forEach((entry, index) => {
+    assert.equal(entry.levels.length, inline[index].levels.length)
+    assert.ok(entry.levels.every((level) => level.length === 0))
+    assert.deepEqual(entry.blocks, inline[index].blocks)
+  })
+  fillTexturePreviewLevels(entries, new Uint8Array(pixels))
+  assert.deepEqual(entries, inline)
+})
+test('a pixel file longer or shorter than its entries imply is refused', () => {
+  const { slim, buffer, pixels } = encodeExternal([preview(0, 8, 8, 1), preview(1, 8, 8, 2)])
+  const file = slim.binary.texturePreviewPixels!
+  for (const bytes of [file.bytes + 4, file.bytes - 4])
+    refused(buffer, {
+      ...slim,
+      binary: { ...slim.binary, texturePreviewPixels: { ...file, bytes } },
+    })
+  const entries = decodeManifestBinary(slim, buffer).texturePreviews!
+  assert.throws(
+    () => fillTexturePreviewLevels(entries, new Uint8Array(pixels.subarray(0, pixels.length - 4))),
+    /too short/,
+  )
+})
+test('the descriptor of a pixel file is checked before any byte is fetched', () => {
+  const { slim } = encodeExternal([preview(0, 8, 8, 1)])
+  const file = slim.binary.texturePreviewPixels!
+  assertManifestBinary(slim.binary)
+  for (const bad of [
+    { ...file, bytes: 0 },
+    { ...file, sha256: 'xyz' },
+    { ...file, url: '' },
+  ])
+    assert.throws(
+      () => assertManifestBinary({ ...slim.binary, texturePreviewPixels: bad }),
+      (error: unknown) => error instanceof EngineError && error.code === 'UNSUPPORTED_FORMAT',
+    )
+})
+
+test('a version-21 sidecar holding the pixels inline still decodes as it did', () => {
+  const previews = [preview(0, 40, 24, 1), preview(1, 16, 16, 3)]
+  const { slim, buffer } = encode(previews, INLINE_PIXELS_VERSION)
+  assert.equal(slim.binary.version, INLINE_PIXELS_VERSION)
+  assert.ok(slim.binary.texturePreviewBytes > 0)
+  const decoded = decodeManifestBinary(slim, buffer)
+  assert.equal(decoded.texturePreviewPixels, undefined)
+  assert.ok(
+    decoded.texturePreviews!.every((entry) => entry.levels.every((level) => level.length > 0)),
+  )
+})
+test('a sidecar after version 21 refuses an inline pixel column, and version 21 a pixel file', () => {
+  const previews = [preview(0, 8, 8, 1), preview(1, 8, 8, 2)]
+  const inline = encode(previews, MANIFEST_BINARY_VERSION)
+  assert.ok(inline.slim.binary.texturePreviewBytes > 0)
+  refused(inline.buffer, inline.slim)
+  const external = encodeExternal(previews, INLINE_PIXELS_VERSION)
+  assert.ok(external.slim.binary.texturePreviewPixels)
+  refused(external.buffer, external.slim)
+  // The current version with no pixel file and an empty column is the sidecar of a cache with no pixel.
+  const empty = encodeExternal(previews, MANIFEST_BINARY_VERSION)
+  assert.doesNotThrow(() => decodeManifestBinary(empty.slim, empty.buffer))
+})
+test('a descriptor naming a pixel file beside a filled column is refused', () => {
+  const { slim, buffer } = encode([preview(0, 8, 8, 1)], MANIFEST_BINARY_VERSION)
+  const file = { url: 'preview-pixels.bin', bytes: 4, sha256: 'a'.repeat(64) }
+  refused(buffer, { ...slim, binary: { ...slim.binary, texturePreviewPixels: file } })
+})
+test('a pixel file of the wrong length leaves every preview without a level written', () => {
+  const { slim, buffer, pixels } = encodeExternal([preview(0, 8, 8, 1), preview(1, 8, 8, 2)])
+  for (const file of [pixels.slice(0, pixels.length - 4), new Uint8Array(pixels.length + 4)]) {
+    const entries = decodeManifestBinary(slim, buffer).texturePreviews!
+    assert.throws(() => fillTexturePreviewLevels(entries, file), /pixel file is too/)
+    assert.ok(entries.every((entry) => entry.levels.every((level) => level.length === 0)))
+  }
+})

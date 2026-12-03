@@ -1,0 +1,80 @@
+import { Geometry } from '../../../../sdk-core/src/world/geometry/geometry.ts'
+import { BufferAttribute } from '../../../../sdk-core/src/world/buffer/attribute.ts'
+import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
+import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
+import { jsonCopy } from '../../../../sdk-core/src/runtime/jsonCopy.ts'
+import type { SavedTerrain } from '../../session/saved/format.ts'
+import { levelLists } from './levelMesh.ts'
+import type { TerrainState } from './state.ts'
+
+/**
+ * A TERRAIN IN A SAVED SCENE OR AN EXPORT: saved as what makes it again — its options and what was
+ * written into it (`SavedTerrain`) —, never as the meshes, keepers and collision it makes for
+ * itself. Exported, each present component is written at its finest level, 0 by default.
+ */
+
+/** The saved form of the terrain `state` holds, its material itself. */
+export function savedTerrain(state: TerrainState): Omit<SavedTerrain, 'material'> & {
+  material: Material
+} {
+  const { data, loadingRange, collision } = state,
+    { grid } = data
+  const absent = Array.from(data.present).flatMap((present, rank) => (present ? [] : [rank]))
+  const own = data.componentMaterials
+  return {
+    components: [grid.componentsX, grid.componentsZ],
+    grain: grid.grain,
+    quad: grid.quad,
+    heights: Array.from(data.heights),
+    ...(data.offsets ? { offsets: Array.from(data.offsets) } : {}),
+    ...(data.holeCount ? { holes: Array.from(data.holes) } : {}),
+    ...(absent.length ? { absent } : {}),
+    layers: jsonCopy([...data.layers]),
+    ...(data.layers.length ? { weights: Array.from(data.weights) } : {}),
+    ...(data.physicalMaterial ? { physicalMaterial: { ...data.physicalMaterial } } : {}),
+    ...(own.some(Boolean) ? { componentMaterials: own.map((m) => (m ? { ...m } : null)) } : {}),
+    ...(loadingRange === Infinity ? {} : { loadingRange }),
+    ...(collision ? {} : { collision: false as const }),
+    material: state.material,
+  }
+}
+
+/**
+ * What was written into the terrain `saved` describes written again into `state`, which holds no
+ * component yet: its offsets, holes, absent components, weights and components' physical
+ * materials, the saved form checked before its terrain was made (`checkSavedTerrain`).
+ */
+export function writeSaved(state: TerrainState, saved: SavedTerrain) {
+  const { data } = state,
+    { offsets, holes, weights, componentMaterials: own } = saved
+  if (offsets) data.offsets = Float32Array.from(offsets)
+  if (holes) {
+    for (let at = 0; at < holes.length; at++) data.holes[at] = holes[at] ? 1 : 0
+    data.holeCount = data.holes.reduce((sum, hole) => sum + hole, 0)
+  }
+  if (weights) data.weights.set(weights)
+  for (const rank of saved.absent ?? []) data.present[rank] = 0
+  own?.forEach((m, rank) => (data.componentMaterials[rank] = m ?? undefined))
+}
+
+/** Each present component of `state` at its finest level, a mesh of its own wearing the terrain's
+ *  material: what an export writes of the terrain. */
+export function exportMeshes(state: TerrainState) {
+  const { data } = state,
+    { componentsX, componentsZ } = data.grid
+  const meshes: Mesh[] = []
+  for (let z = 0, rank = 0; z < componentsZ; z++)
+    for (let x = 0; x < componentsX; x++, rank++) {
+      if (!data.present[rank]) continue
+      const lists = levelLists(data, x, z, 0),
+        geometry = new Geometry()
+      geometry.setAttribute('position', new BufferAttribute(lists.positions, 3))
+      geometry.setAttribute('normal', new BufferAttribute(lists.normals, 3))
+      geometry.setAttribute('uv', new BufferAttribute(lists.uvs, 2))
+      geometry.setIndex(new BufferAttribute(lists.indices, 1))
+      const mesh = new Mesh(geometry, state.material)
+      mesh.name = `terrain component ${x},${z}`
+      meshes.push(mesh)
+    }
+  return meshes
+}

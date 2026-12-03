@@ -2,23 +2,20 @@
 
 # Trillion3D
 
-### Virtualized geometry for the web — a native Rust compiler, a WebGPU/WebGL2 runtime in TypeScript, and a bench that proves every number.
+### Virtualized geometry for the web — a native Rust compiler, a WebGPU runtime in TypeScript, and a bench that proves every number.
 
 [![Rust](https://img.shields.io/badge/Rust-native%20compiler-2b2d30?logo=rust&logoColor=dea584)](packages/asset-compiler-rust)
 [![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-2b2d30?logo=typescript&logoColor=3178c6)](packages/sdk-core)
 [![WebGPU](https://img.shields.io/badge/WebGPU-page%20raster%20%2B%20compute-2b2d30?logo=webgpu&logoColor=6fa8dc)](#what-it-does)
-[![WebGL2](https://img.shields.io/badge/WebGL2-fallback-2b2d30?logo=webgl&logoColor=e06666)](#what-it-does)
 [![Node 22](https://img.shields.io/badge/Node-%E2%89%A522.18-2b2d30?logo=node.js&logoColor=6da95f)](#quick-start)
 [![pnpm](https://img.shields.io/badge/pnpm-workspace-2b2d30?logo=pnpm&logoColor=f69220)](#quick-start)
 [![Quality](https://github.com/pasquelin/Trillion3D/actions/workflows/quality.yml/badge.svg)](https://github.com/pasquelin/Trillion3D/actions/workflows/quality.yml)
 [![Tests](https://img.shields.io/badge/tests-node%20%2B%20cargo%20%2B%20GPU%20proofs-2b2d30?logo=checkmarx&logoColor=6da95f)](#quality-bar)
 [![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial-2b2d30)](#licence)
 
-**[Documentation ↗](https://www.trillion3d.com/)** · **[Live report ↗](https://www.trillion3d.com/#/en/reports)** · **[Why](#why-trillion3d)** · **[Quick start](#quick-start)** · **[Compiler](docs/COMPILER.md)** · **[SDK](docs/SDK.md)** · **[Architecture](packages/README.md)** · **[Bench](bench/runner/README.md)** · **[The reference in numbers](docs/REFERENCE.md)** · **[Roadmap](#roadmap)**
+**[Documentation](docs/README.md)** · **[Why](#why-trillion3d)** · **[Quick start](#quick-start)** · **[Compiler](docs/COMPILER.md)** · **[SDK](docs/SDK.md)** · **[Architecture](packages/README.md)** · **[Bench](bench/runner/README.md)**
 
 </div>
-
-[Create a world](docs/SDK.md#create-a-world): `createWorld(canvasOrId)`, add objects or `scene.load` a compiled model, `onFrame` for per-frame work. It owns the scene, the camera, the renderer and the loop, and pauses once the image is stable.
 
 ---
 
@@ -26,12 +23,10 @@
 
 The best desktop engines changed what a scene can hold: geometry is streamed by clusters, one cut
 through a DAG per frame, drawn through a visibility buffer, resolved by temporal antialiasing, held
-under a fixed memory budget. None of that exists for the browser. **Trillion3D builds it for the
-web's constraints** — no hardware ray tracing, bounded and unreadable GPU memory, one browser frame —
-from the published literature only, and measures itself against the numbers those engines publish.
-The geometry is the foundation; the lighting is what it is for.
-
-Parity means four things, and none of them is a pixel count:
+under a fixed memory budget. **Trillion3D builds that for the web's constraints** — no hardware ray
+tracing, bounded and unreadable GPU memory, one browser frame — from its own derivations, and
+measures itself against the numbers those engines publish. The geometry is the foundation; the
+lighting is what it is for.
 
 |                              |                                                                                       |
 | ---------------------------- | ------------------------------------------------------------------------------------- |
@@ -42,16 +37,16 @@ Parity means four things, and none of them is a pixel count:
 
 ## What it does
 
-| Area                   | Implemented scope                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Native compiler**    | glTF/GLB, FBX, OBJ, USD/USDZ, Alembic, `.blend`, Maya ASCII and Unity scenes and packages, with a dozen image formats, read by its own drivers (no external tool); verified source hashes; a cluster DAG that reaches a single root — clusters grouped, simplified and welded level by level, each carrying its screen error; a flat culling hierarchy; streaming bundles; a bounded worker pool; DAG warnings reported to the CLI and to the engine |
-| **Cache**              | SHA-addressed page, geometry-page and bundle objects; every persisted entry validated before reuse; `formatVersion` separate from `compilerVersion`, unknown formats rejected                                                                                                                                                                                                                                                                        |
-| **WebGPU page raster** | GPU frustum + `lodScore` cut in compute, conservative backface cones, two-phase Hi-Z occlusion, visibility-buffer encode through at most six non-indexed `drawIndirect` commands, deferred material shading, temporal antialiasing                                                                                                                                                                                                                   |
-| **Textures**           | virtual texturing: a bounded tile pool, per-tile feedback read back by rank, residency driven by what the frame sampled                                                                                                                                                                                                                                                                                                                              |
-| **Lighting**           | Cook-Torrance GGX, no fixed ambient term — ambient only comes from a declared `light.ambient`/`light.hemisphere`, and a surface no light reaches stays black; sun and lamps through virtual shadow maps — a page table over a fixed pool, the level chosen per pixel, only the pages the image reads drawn — under a 1 ms budget; per-tile light rejection — the stochastic and screen-space stages are the roadmap                                  |
-| **Memory**             | fixed reservoirs for pages and tiles like the reference, adjustable in session without losing residency; no image cap; a `cpu-timing` diagnostic and per-step CPU profile                                                                                                                                                                                                                                                                            |
-| **Fallbacks**          | a world takes WebGPU pages by default when the machine grants a device, WebGL2 pages otherwise; the CPU cut stays the A/A oracle; a forced renderer the machine lacks is refused by name, never swapped                                                                                                                                                                                                                                              |
-| **Jobs**               | immutable progress snapshots, subscriptions, bounded cancellation, explicit failure semantics                                                                                                                                                                                                                                                                                                                                                        |
+| Area                   | Scope                                                                                                                                                                                                                                                                                 |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Native compiler**    | glTF/GLB, FBX, OBJ, USD/USDZ, Alembic, `.blend`, Maya ASCII and Unity scenes, a dozen image formats, read by its own drivers; a cluster DAG down to one root, each cluster carrying its screen error; streaming bundles; a bounded worker pool ([docs/COMPILER.md](docs/COMPILER.md)) |
+| **Cache**              | SHA-addressed objects, validated before reuse; `formatVersion` separate from the compiler version ([docs/FORMAT.md](docs/FORMAT.md))                                                                                                                                                  |
+| **WebGPU page raster** | the cut in compute, two-phase Hi-Z occlusion, a visibility buffer, deferred material shading, temporal antialiasing ([docs/ENGINE.md](docs/ENGINE.md))                                                                                                                                |
+| **Textures**           | virtual texturing: a bounded tile pool, residency driven by what the frame sampled                                                                                                                                                                                                    |
+| **Lighting**           | metallic-roughness microfacet shading, no fixed ambient term; sun and lamps through paged shadow maps ([docs/SHADOWS.md](docs/SHADOWS.md)); per-tile light rejection                                                                                                                |
+| **Memory**             | fixed reservoirs for pages and tiles, adjustable in session without losing residency ([docs/RESIDENCY.md](docs/RESIDENCY.md))                                                                                                                                                         |
+| **Device**             | WebGPU only: a machine that grants no device is refused by name (`WEBGPU_UNAVAILABLE`), never degraded                                                                                                                                                                                |
+| **Physics**            | Jolt in a worker, every body an ordinary mesh ([docs/PHYSICS.md](docs/PHYSICS.md))                                                                                                                                                                                                    |
 
 ## Quick start
 
@@ -61,61 +56,62 @@ Requirements: **Node.js 22.18 or newer**, **pnpm**, and a Rust toolchain with Ca
 pnpm install
 pnpm run build           # TypeScript → dist/ (ESM + declarations)
 pnpm run build:native    # → packages/asset-compiler-rust/target/release/trillion3d-compiler
-pnpm test                # unit and integration tests (node --test)
+pnpm test                # unit and integration tests
 pnpm run test:native     # cargo test
 ```
 
-The package is private and consumed locally; it is not published to npm. Scene assets are supplied
-by the host and are not part of this repository.
+This builds the repository. The package is not on npm yet; from its first release, an application
+installs it instead — `npm install trillion3d`, then `npx trillion3d-compile` for its models; the
+supported platforms are in [COMPILER.md](docs/compiler/installing-it.md#platform-packages).
 
 ```js
-import { createWorld, object, geometry, material, light } from 'trillion3d';
+import { createWorld, object, geometry, material, light } from 'trillion3d'
 
-const world = createWorld('viewer'); // a canvas element, or its id
+const world = createWorld('viewer') // a canvas element, or its id
 
-const ball = object.mesh(geometry.sphere(1), material.meshStandard({ color: 0x8899aa }));
-world.scene.add(ball);
-world.scene.add(light.directional({ intensity: 3, position: [5, 10, 2] }));
+const ball = object.mesh(geometry.sphere(1), material.meshStandard({ color: 0x8899aa }))
+world.scene.add(ball)
+world.scene.add(light.directional({ intensity: 3, position: [5, 10, 2] }))
 
-await world.scene.load('assets/city/manifest.json'); // a compiled model, added like anything else
+await world.scene.load('assets/city/manifest.json') // a compiled model, added like anything else
 
 world.onFrame(({ delta }) => {
-  ball.rotation.y += delta;
-  world.invalidate();
-});
+  ball.rotation.y += delta
+  world.invalidate()
+})
 ```
 
-## Native compiler
-
-All preparation happens in one executable, `trillion3d-compiler`. It reads the source, writes
-the cache to disk and talks to its host through three streams only: JSON events on stderr, a small
-pointer on stdout, cancel requests on stdin.
-
-```sh
-packages/asset-compiler-rust/target/release/trillion3d-compiler scenes/city/city.obj cache/city full 150000 8 8192 /assets/city/ qem-endpoints
-packages/asset-compiler-rust/target/release/trillion3d-compiler --jobs jobs.json   # many models, bounded workers, one process
-```
-
-`trillion3d` (`prepare`, `prepareMany` in Node) is a thin relay over it; any other host
-(Electron, a CI script, another language) can drive it the same way. Full reference:
+The world owns the scene, the camera, the renderer and the loop, and pauses once the image is
+stable: [Create a world](docs/sdk/create-a-world.md#create-a-world). A model is compiled once by the native
+compiler, `trillion3d-compiler`, which a host drives through three streams (JSON events on stderr,
+a pointer on stdout, cancel requests on stdin) or through `prepare` in Node:
 [docs/COMPILER.md](docs/COMPILER.md).
 
 ## Public SDK
 
-Every consumer imports `trillion3d`. Conditional exports provide common maths and contracts in
-all environments, rendering APIs to browser bundlers, and native preparation APIs to Node.
+Every consumer imports `trillion3d`; conditional exports give a worker or any environment the
+contracts, maths, jobs and diagnostics, Node the compiler process adapter, and a browser bundler
+`createWorld` and its families ([Entry points](docs/sdk/entry-points.md#entry-points)).
 
-| Environment       | Available API                                                                                                                                                                               |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Common and worker | Versioned contracts, maths, jobs, diagnostics and safety policy                                                                                                                             |
-| Node              | Common API plus native compiler process adapter and compilation jobs                                                                                                                        |
-| Browser bundler   | Common API plus `createWorld` and its families (`geometry`, `material`, `light`, `camera`, `object`, `page`, `budget`, `metric`, `diagnostic`, `capability`, `capture`, `pose`, `batch`, …) |
+Without a bundler, a page imports the browser entry built as one module, `trillion3d/module`
+(`dist/trillion3d.module.js`), with its workers, WebAssembly modules and source map beside it. A
+CDN serving the package's files (jsDelivr, unpkg) needs one `importmap` line; the workers start
+across origins. Each optional family — physics, particles, WebGPU transmission and deformation, the
+effect chain, guides, diagnostic views, the CPU page decoder of `page.decode`, the spline meshes of
+`object.splineMesh`, the handles of `controls.transform`, the reader of `scene.fromJSON` — is a chunk
+of its own, fetched with the scene or the call that uses it before any frame is drawn; a plain scene
+fetches none.
 
-An application owns the canvas, its resource URLs and controller disposal; the world owns its own
-loop by default (`interactive: false` + `world.render()` for a host-led loop instead). Node hosts
-own source/cache directories and process configuration. React and Electron integrations use these
-boundaries without bringing a framework into the core. Consumers use public exports, never internal
-source paths. See the [SDK guide](docs/SDK.md) and the [architecture notes](packages/README.md).
+```html
+<script type="importmap">
+  {
+    "imports": { "trillion3d": "https://cdn.jsdelivr.net/npm/trillion3d/dist/trillion3d.module.js" }
+  }
+</script>
+<script type="module">
+  import { createWorld } from 'trillion3d'
+</script>
+```
 
 ## Architecture
 
@@ -129,7 +125,7 @@ Node adapter → Native Rust compiler
           Versioned manifest + cached pages
                       │
                       ▼
-              Browser adapter (WebGPU page raster · WebGL2 fallbacks)
+              Browser adapter (WebGPU page raster)
                       │
                       ▼
              Host-owned canvas
@@ -137,82 +133,41 @@ Node adapter → Native Rust compiler
 Core: contracts · jobs · cancellation · diagnostics · safety policy
 ```
 
-| Directory                                                      | Responsibility                                                   |
-| -------------------------------------------------------------- | ---------------------------------------------------------------- |
-| [`packages/asset-compiler-rust`](packages/asset-compiler-rust) | Preparation library and native CLI                               |
-| [`packages/page-codec`](packages/page-codec)                   | Reference geometry-page encoder used to test the browser decoder |
-| [`packages/sdk-core`](packages/sdk-core)                       | Platform-independent TypeScript contracts and policies           |
-| [`packages/sdk-node`](packages/sdk-node)                       | Native process and filesystem integration                        |
-| [`packages/sdk-browser`](packages/sdk-browser)                 | Browser rendering and GPU resource adapters                      |
-| [`bench/runner`](bench/runner)                                 | The bench: one harness, campaigns and the HTML report            |
-| [`tests`](tests)                                               | Public package integration tests and GPU proofs                  |
+What each package owns: [packages/README.md](packages/README.md).
 
 ## Measuring
 
-Nothing is optimised before it is measured, and no claim outlives its measurement.
-
-```sh
-node bench/runner/bench.ts --moteur webgpu --avant <git-ref|dist> --apres <git-ref|dist> \
-     --vues generale,sol,rue --images 60 --pixelError 0,1
-node bench/runner/campaign.ts        # the whole campaign
-node bench/runner/summaryGlobal.ts   # one HTML report
-```
-
-- One harness, Playwright driving the machine's Chrome, nothing on disk beyond `.mesure/assets/`.
-- **Before/after in one run**, same poses, lights, caches and server — and the engine facing two
-  witnesses: bare Three.js and Three.js with a three-level `THREE.LOD` (the classic method).
-- The measurement rules — identical budgets, `null` for the unmeasured, CPU and GPU never added,
-  differences read on the frame envelope — are in [CONTRIBUTING.md](CONTRIBUTING.md#measure-before-optimising).
-
-See [bench/runner/README.md](bench/runner/README.md) and [docs/TESTS.md](docs/TESTS.md).
+Frame time is measured on the GPU bench, which draws its own scene (`bench/kit/`) in Node on the
+machine's GPU through Dawn; a Chrome harness serves the material proof and the image proofs. Both, and the reports:
+[bench/runner/README.md](bench/runner/README.md); the measurement rules:
+[CONTRIBUTING.md](CONTRIBUTING.md#measure-before-optimising).
 
 ## Quality bar
 
-Every source file fits 200 lines, no block is duplicated, core packages never see the DOM, and
-`pnpm run validate` — format, lint, Clippy, unused code, builds, declarations, links, every JS/TS/Rust
-test — gates each pull request in CI ([`quality.yml`](.github/workflows/quality.yml)); `pnpm run
-test:gpu` adds the proofs on a real GPU. The gates, one by one: [docs/TESTS.md](docs/TESTS.md#4-quality-gates).
-The rules a contribution follows: [CONTRIBUTING.md](CONTRIBUTING.md).
+`pnpm run validate` — format, lint, Clippy, unused code, builds, declarations, every
+JS/TS/Rust test — gates each pull request in CI ([`quality.yml`](.github/workflows/quality.yml));
+`pnpm run test:gpu` adds the proofs on a real GPU. The gates:
+[docs/TESTS.md](docs/TESTS.md#4-quality-gates); the rules a contribution follows:
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Documentation
 
 Every document, and what it is for, is listed once in [docs/README.md](docs/README.md). The
-documentation, the code, its identifiers and this page are in English.
-
-## Roadmap
-
-The geometry, the temporal antialiasing and the memory budgets are the foundation. What they are
-for is **real-time dynamic global illumination, reflections and shadows** — reached by
-stages, each measured before the next ([lighting strategy](docs/ENGINE.md#lighting-the-target-and-the-stages)):
-
-| Stage | Content                                                                             | State                                                      |
-| ----- | ----------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| L0    | Direct lighting and sun costed on the bench                                         | done — the sun costs its shadow sampling, not its cascades |
-| L1    | Screen traces: reflections and short bounce from the rendered HDR, depth and normal | next                                                       |
-| L2    | Stochastic direct lighting denoised by TAA: dozens of lights at the price of one    | planned                                                    |
-| L3    | Virtual shadow pages from the hardware raster, only the pages seen, cached          | planned                                                    |
-| L4    | Cooked global distance field traversed in compute, reading a surface cache          | planned                                                    |
-| L5    | World radiance probes in cascades                                                   | planned                                                    |
-| L6    | Reflections through the distance field reading the cache                            | planned                                                    |
-
-Open tasks are tracked as [GitHub issues](https://github.com/pasquelin/Trillion3D/issues); an issue is closed once it is done.
+documentation, the code and its identifiers are in English.
 
 ## Current limits
 
 - Not yet a general-purpose engine: `scene.load` reads a versioned source manifest and the source
   it names; non-triangle primitives and non-standard glTF extensions are unsupported. A world built
-  in code — `geometry`/`material`/`object`/`light` — does not go through the compiler at all.
-- Delivered simplification and page compression are those documented in
-  [docs/FORMAT.md](docs/FORMAT.md); the compiler's RAM option is an admission estimate, not an
-  enforced peak-memory limit.
-- Specular environment-map IBL, full device-loss recovery and cross-API fallback are not
-  implemented; a missing visbuffer format falls back to the untextured page raster with Hi-Z off.
-- No N-API binding of the compiler, published packages, signed native distributions or
-  cross-platform performance CI yet; WebAssembly serves the page decoder, three math kernels and
-  the physics.
-- Physics ([docs/SDK.md](docs/SDK.md#physics)) steps Jolt on its thread pool when the page is
-  cross-origin isolated, on one worker elsewhere; what 10,000 boxes landing at once cost is
-  measured there.
+  in code (`geometry`, `material`, `object`, `light`) does not go through the compiler.
+- Specular environment-map IBL is not implemented; a lost device is recovered without reloading the
+  page (`gpu-device-recovered`); a device without the visibility buffer's formats or compute
+  stage refuses the scene by name (`WEBGPU_MATERIAL_PIPELINE_UNAVAILABLE`).
+- Physics threads need a cross-origin isolated page (COOP/COEP); without it the physics runs on one
+  worker, silently.
+- No N-API binding of the compiler, published package or signed native distribution yet; only
+  macOS arm64 is built and run here
+  ([release work](packages/README.md#release-work-still-required)).
 
 ## Licence
 

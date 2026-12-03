@@ -1,37 +1,81 @@
-//! Stage `physics-cook`: the colliders of a compiled scene, cooked at build time by native Jolt
+//! Stage `physics-cook`: the colliders of a compiled scene, cooked at build time by the native physics engine
 //! (`packages/physics-jolt-wasm/cook/cook.cpp`, linked by `build.rs` from the same pinned
-//! submodule as the web module) and written with Jolt's own binary state. At runtime, loading a
+//! submodule as the web module) and written with the engine's own binary state. At runtime, loading a
 //! collider is a decode and a copy: no tree, hull or mass is computed in the browser.
 //!
 //! What it makes, per primitive: a collision level cut through the DAG at one tolerance derived
-//! from the object (`cut.rs`), split into tiles aligned on the culling hierarchy, each a Jolt
+//! from the object (`cut.rs`), split into tiles aligned on the culling hierarchy, each a native
 //! `MeshShape` stored as a SHA-addressed object like the pages; a regular grid becomes a height
-//! field (`height.rs`). Per scene: `physics.json` (`stage.rs`), with the bodies the source declares
-//! through `KHR_physics_rigid_bodies` / `KHR_implicit_shapes` (`declared.rs`) and a convex
-//! decomposition for a declared dynamic body without a shape (`decompose.rs`).
-use crate::{CompilerError, Result};
+//! field (`height.rs`). Per scene: `physics.json` (`stage.rs`), each placement carrying the matter its
+//! source declares through `KHR_physics_rigid_bodies` (`declared.rs`); the rigid bodies its nodes
+//! declare, a shapeless one given one convex hull (`hull.rs`) and the exact mass of its closed mesh
+//! (`mass.rs`), a breakable one also cut into weighed convex pieces (`pieces.rs`, `voronoi.rs`); and the soft bodies its nodes declare, each the engine's `SoftBodySharedSettings` as the
+//! physics worker would build them (`soft.rs`). A node drawing its mesh through a skin is no static
+//! ground, and a mesh only such nodes draw cooks no collider: a skinned model's collision is its
+//! ragdoll (`skinned.rs`).
+use crate::dag::DagCluster;
+use crate::{CompilerError, Options, Result};
+use serde_json::{json, Value};
+use trillion3d_page_codec::culling::CullingNode;
 
-mod cut;
+pub(crate) mod cut;
 mod declared;
-mod decompose;
-mod hausdorff;
+pub(crate) use declared::declared_motion;
+pub(crate) mod hausdorff;
 mod height;
+mod hull;
+mod mass;
+mod pieces;
+mod rules;
+mod skinned;
+pub(crate) use skinned::skinned_meshes;
+mod soft;
+pub(crate) use soft::declared_soft;
+mod soft_record;
 mod stage;
+pub(crate) mod surface;
 #[cfg(test)]
 mod tests;
+mod voronoi;
 
-pub(crate) use cut::cook_primitive;
+use rules::SOFT_VERTEX_WORDS;
+
+pub(crate) use cut::TILE_TRIANGLES;
 pub(crate) use stage::stage_physics;
 
-/// The stage contract: its name and version, which enter `physics.json` and the cache key.
+/// The stage contract: its name and version, which enter `physics.json` and the cache key. Version
+/// 11 cuts its tiles along the culling hierarchy of group parts (`cut.rs`), whose subtrees own no
+/// one rank range: the tiles differ from a version-10 cook's. Version 12 reckons a soft volume's
+/// default pressure at the 9.8 m/s2 pull. Version 13 stores each tile's surface, the triangles the
+/// page reads (`surface.rs`).
 pub const PHYSICS_COOK_STAGE: &str = "physics-cook";
-pub const PHYSICS_COOK_VERSION: u32 = 1;
+pub const PHYSICS_COOK_VERSION: u32 = 13;
 /// Version of `physics.json`, its own: a reader refuses any other.
-pub const PHYSICS_FORMAT_VERSION: u32 = 1;
-/// The Jolt commit the cook links: shapes are Jolt's binary state, readable by this Jolt alone.
+pub const PHYSICS_FORMAT_VERSION: u32 = 2;
+/// Version of a `physics.json` whose bodies carry pieces (`pieces.rs`): a reader of format 2 alone
+/// refuses it rather than lose them; one without pieces stays format 2, its bodies unchanged.
+pub const PIECES_FORMAT_VERSION: u32 = 3;
+/// The physics engine commit the cook links: shapes are its binary state, readable by this build alone.
 pub const JOLT_COMMIT: &str = env!("JOLT_COMMIT");
 /// Name of the product beside the manifest.
 pub const PHYSICS_FILE: &str = "physics.json";
+
+/// The collision of one primitive (`cut::cook_primitive`), or `{"refused": reason}` when the engine
+/// refuses one of its shapes: that primitive collides with nothing, and `physics.json`'s report
+/// names it; the compile goes on, its render untouched.
+pub(crate) fn cook_primitive(
+    o: &Options,
+    dag: &[DagCluster],
+    order: &[usize],
+    culling: &[CullingNode],
+    pos: &[f32],
+    source: &[u32],
+) -> Result<Value> {
+    match cut::cook_primitive(o, dag, order, culling, pos, source) {
+        Err(e) if e.code == PHYSICS_COOK_FAILED => Ok(json!({"refused":e.message})),
+        cooked => cooked,
+    }
+}
 
 extern "C" {
     fn cook_mesh(
@@ -39,8 +83,6 @@ extern "C" {
         vertex_count: u32,
         indices: *const u32,
         triangle_count: u32,
-        materials: *const u32,
-        material_count: u32,
         out: *mut *const u8,
         bytes: *mut u32,
     ) -> u32;
@@ -52,34 +94,44 @@ extern "C" {
         out: *mut *const u8,
         bytes: *mut u32,
     ) -> u32;
-    fn cook_hulls(
-        points: *const f32,
-        counts: *const u32,
-        parts: u32,
-        density: f32,
-        mass: *mut f32,
+    fn cook_soft_body(
+        vertices: *const f32,
+        vertex_count: u32,
+        scale: *const f32,
+        corners: *const u32,
+        corner_count: u32,
+        stretch: f32,
+        bend: f32,
         out: *mut *const u8,
         bytes: *mut u32,
     ) -> u32;
-    fn cook_hull_planes(points: *const f32, count: u32, planes: *mut f32, room: u32) -> u32;
 }
 
-fn refused(what: &str) -> CompilerError {
-    CompilerError::new("PHYSICS_COOK_FAILED", format!("Jolt refused the {what}"))
+/// The code of a shape the engine refuses, or of a soft body the page would refuse: the primitive gets
+/// no collider, the soft body is not simulated, and the report names it.
+pub(crate) const PHYSICS_COOK_FAILED: &str = "PHYSICS_COOK_FAILED";
+
+/// A body or collider the cook refuses by `message`: named in the report, never fatal.
+fn refused(message: String) -> CompilerError {
+    CompilerError::new(PHYSICS_COOK_FAILED, message)
 }
 
-/// Copies the bytes the cook left for this thread, or names what it refused.
+/// Copies the bytes the cook left for this thread, or names what it refused and the engine's reason.
 fn taken(status: u32, out: *const u8, bytes: u32, what: &str) -> Result<Vec<u8>> {
-    if status != 0 || out.is_null() {
-        return Err(refused(what));
+    // SAFETY: the cook left `bytes` bytes at `out`, valid until this thread's next call.
+    let left = (!out.is_null()).then(|| unsafe { std::slice::from_raw_parts(out, bytes as usize) });
+    match (status, left) {
+        (0, Some(left)) => Ok(left.to_vec()),
+        (_, left) => Err(refused(format!(
+            "Jolt refused the {what}: {}",
+            String::from_utf8_lossy(left.unwrap_or_default())
+        ))),
     }
-    // SAFETY: the cook returned `bytes` bytes at `out`, valid until this thread's next call.
-    Ok(unsafe { std::slice::from_raw_parts(out, bytes as usize) }.to_vec())
 }
 
-/// A static `MeshShape` of `triangles` (indices into `vertices`), every triangle of material 0.
+/// A static `MeshShape` of `triangles` (indices into `vertices`), without material: a tile is of
+/// its collider's, named in `physics.json`.
 pub(crate) fn mesh_shape(vertices: &[f32], triangles: &[u32]) -> Result<Vec<u8>> {
-    let materials = vec![0u32; triangles.len() / 3];
     let (mut out, mut bytes) = (std::ptr::null(), 0u32);
     // SAFETY: every pointer names a live slice of the length passed with it.
     let status = unsafe {
@@ -88,8 +140,6 @@ pub(crate) fn mesh_shape(vertices: &[f32], triangles: &[u32]) -> Result<Vec<u8>>
             (vertices.len() / 3) as u32,
             triangles.as_ptr(),
             (triangles.len() / 3) as u32,
-            materials.as_ptr(),
-            1,
             &mut out,
             &mut bytes,
         )
@@ -113,42 +163,31 @@ pub(crate) fn height_field_shape(
     taken(status, out, bytes, "height field")
 }
 
-/// Mass, centre of mass and inertia (column-major) of a cooked body.
-pub(crate) struct MassProperties {
-    pub mass: f32,
-    pub centre: [f32; 3],
-    pub inertia: [f32; 9],
-}
-
-/// A compound of convex hulls (one hull alone when `parts` has one) at `density` kg/m³.
-pub(crate) fn hulls_shape(parts: &[Vec<f32>], density: f32) -> Result<(Vec<u8>, MassProperties)> {
-    let points: Vec<f32> = parts.concat();
-    let counts: Vec<u32> = parts.iter().map(|p| (p.len() / 3) as u32).collect();
-    let mut mass = [0f32; 13];
+/// A soft body's `SoftBodySharedSettings`, built by the physics worker's own builder
+/// (`src/softSettings.h`): `vertices` (`x, y, z, mass` each, a mass of 0 a pin) scaled by `scale`,
+/// joined by the triangles of `corners` or, with none, each to the next; compliances `stretch`
+/// and `bend` (`INFINITY` for none).
+fn soft_settings(
+    vertices: &[f32],
+    scale: [f32; 3],
+    corners: &[u32],
+    stretch: f32,
+    bend: f32,
+) -> Result<Vec<u8>> {
     let (mut out, mut bytes) = (std::ptr::null(), 0u32);
-    // SAFETY: `counts` sums to the points `points` holds; `mass` has the 13 floats written.
+    // SAFETY: every pointer names a live slice of the length passed with it, `scale` three floats.
     let status = unsafe {
-        let (p, c, m) = (points.as_ptr(), counts.as_ptr(), mass.as_mut_ptr());
-        cook_hulls(p, c, parts.len() as u32, density, m, &mut out, &mut bytes)
+        cook_soft_body(
+            vertices.as_ptr(),
+            (vertices.len() / SOFT_VERTEX_WORDS) as u32,
+            scale.as_ptr(),
+            corners.as_ptr(),
+            corners.len() as u32,
+            stretch,
+            bend,
+            &mut out,
+            &mut bytes,
+        )
     };
-    let shape = taken(status, out, bytes, "convex hulls")?;
-    let properties = MassProperties {
-        mass: mass[0],
-        centre: [mass[1], mass[2], mass[3]],
-        inertia: mass[4..13].try_into().expect("nine floats"),
-    };
-    Ok((shape, properties))
-}
-
-/// The planes of the convex hull of `points` (normal and constant each; inside is negative).
-pub(crate) fn hull_planes(points: &[f32]) -> Vec<[f32; 4]> {
-    const ROOM: usize = 1024;
-    let mut planes = vec![[0f32; 4]; ROOM];
-    // SAFETY: `planes` has room for `ROOM` planes of four floats.
-    let count = unsafe {
-        let out = planes.as_mut_ptr().cast::<f32>();
-        cook_hull_planes(points.as_ptr(), (points.len() / 3) as u32, out, ROOM as u32)
-    };
-    planes.truncate(count as usize);
-    planes
+    taken(status, out, bytes, "soft body")
 }
