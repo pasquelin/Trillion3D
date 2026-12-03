@@ -133,3 +133,13 @@ test('a select or an array of an abstract value and a u32 is of the u32’s type
   )
   assert.deepEqual(run.f(0xffffffff, true), [0xffffffff, 0xffffffff])
 })
+
+// `~` of an abstract integer is its complement as a signed integer: `~0` is −1, below zero.
+test('the complement of an abstract integer is signed', () => {
+  const run = shaderRun<{ f: () => boolean[] }>(
+    `fn f()->array<bool,2>{let m=~0;return array<bool,2>(m<0,~5==-6);}`,
+    ['f'],
+    {},
+  )
+  assert.deepEqual(run.f(), [true, true])
+})
