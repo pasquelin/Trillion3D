@@ -8,6 +8,7 @@ import {
   BUNDLE_ENTRY,
   BUNDLE_MODULES,
   bundleModules,
+  bundleOptions,
   entryChunks,
   stripShaderComments,
 } from './build-bundle.ts'
@@ -18,6 +19,7 @@ import {
   familyChunks,
   foldPlugin,
   type Family,
+  ownUrlsPlugin,
 } from './bundle-fold.ts'
 import { ENGINE_SHADERS } from '../../packages/sdk-browser/src/gpu/core/engineShaders.fixture.ts'
 import { withoutComments } from '../../packages/math/src/wgsl/comments.fixture.ts'
@@ -97,19 +99,69 @@ async function bundled(root: string, files: Record<string, string>) {
     writeFileSync(join(root, path), source)
   }
   const { metafile } = await build({
+    ...bundleOptions(root),
     entryPoints: { [BUNDLE_ENTRY.replace(/\.js$/, '')]: join(root, CORE_ENTRY) },
-    bundle: true,
-    format: 'esm',
     splitting: true,
-    sourcemap: true,
     chunkNames: `${CHUNK_PREFIX}[name]-[hash]`,
-    outdir: root,
     logLevel: 'silent',
     metafile: true,
     plugins: [foldPlugin(root)],
   })
   return metafile
 }
+
+// A file a module fetches by its own URL is named, in the bundle at the root of `dist/`, by its
+// path in the module tree, where the package ships its one copy: the core's chunks and each
+// worker, whatever the quotes and the lines of the call.
+test("the bundle names each module's own files where the module tree ships them", async () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 't3d-urls-')))
+  const worker = 'sdk-browser/src/w/aWorker.js'
+  try {
+    await bundled(root, {
+      [CORE_ENTRY]: "export const u = () => new URL('./r.bin', import.meta.url).href;",
+      [worker]: 'postMessage(new URL(\n  "../wasm/k.wasm",\n  import.meta.url,\n).href);',
+    })
+    await build({
+      ...bundleOptions(root),
+      entryNames: '[name]',
+      entryPoints: [join(root, worker)],
+      plugins: [ownUrlsPlugin(root)],
+    })
+    assert.match(
+      readFileSync(join(root, BUNDLE_ENTRY), 'utf8'),
+      /new URL\("\.\/sdk\/r\.bin",import\.meta\.url\)/,
+    )
+    assert.match(
+      readFileSync(join(root, 'aWorker.js'), 'utf8'),
+      /new URL\("\.\/sdk-browser\/src\/wasm\/k\.wasm",import\.meta\.url\)/,
+    )
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+// The bundle's source maps carry no copy of the sources: each names its modules by their path
+// beside the bundle, where the package ships them, so a debugger reads them there; a copy in every
+// map doubled the package's weight.
+test('the source maps name the modules the package ships beside them, without a copy', async () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 't3d-maps-')))
+  try {
+    await bundled(root, {
+      [CORE_ENTRY]: "import { a } from './a.js'; export const open = () => a();",
+      [join(dirname(CORE_ENTRY), 'a.js')]: 'export const a = () => "the module\'s own words";',
+    })
+    const map = JSON.parse(readFileSync(join(root, `${BUNDLE_ENTRY}.map`), 'utf8')) as {
+      sources: string[]
+      sourcesContent?: unknown
+    }
+    assert.equal(map.sourcesContent, undefined)
+    assert.ok(map.sources.length >= 2)
+    for (const source of map.sources)
+      assert.ok(readFileSync(join(root, source), 'utf8'), `${source} beside the bundle`)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
 
 // The files only modules ask (`BUNDLE_MODULES`), on a bundle built as the CDN's is: the folded core
 // and its family chunks, each module's chunks and the chunk two modules share alone listed, the
@@ -150,9 +202,17 @@ import('${specifier(CORE_ENTRY, panel)}')];`,
       [['physics', 'stats']],
       'the chunk the physics and the panel share alone lists both',
     )
-    for (const file of ['physicsWorker.js', 'joltPhysics.wasm', 'joltPhysicsThreads.wasm'])
+    // The workers beside the bundle; the resources where the module tree ships them, the one copy.
+    for (const file of [
+      'physicsWorker.js',
+      'sdk-browser/src/physics/joltPhysics.wasm',
+      'sdk-browser/src/physics/joltPhysicsThreads.wasm',
+    ])
       assert.deepEqual(listed[file], ['physics'], file)
-    for (const file of ['cloudPattern.bin', 'cloudNoise.bin'])
+    for (const file of [
+      'sdk-browser/src/modules/sky/clouds/cloudPattern.bin',
+      'sdk-browser/src/modules/sky/clouds/cloudNoise.bin',
+    ])
       assert.deepEqual(listed[file], ['sky'], file)
     const never = (file: string) =>
       file.endsWith('.map') || file.startsWith(BUNDLE_ENTRY) || file.includes('webgpuCode')

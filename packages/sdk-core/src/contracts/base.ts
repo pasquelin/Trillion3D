@@ -1,5 +1,8 @@
-/** The version of this engine's package. */
-export const SDK_VERSION = '1.0.0'
+import manifest from '../../../../package.json' with { type: 'json' }
+
+/** The version of this engine's package, read in its manifest, the one place a release writes it;
+ *  the build writes it into the emitted module instead (`scripts/build/stamp-version.ts`). */
+export const SDK_VERSION: string = manifest.version
 /** Cache format this runtime reads. Format 5 added `scene-tables.json`, the node and material
  *  tables the prepared scene is checked against; format 7 carries `selectedNodes` as a count, not
  *  a list (#404); format 9 makes `clusters.json` the fixed-size root of a page tree (#762); format

@@ -5,7 +5,7 @@ import { nextFrame } from '../frame/scheduling.ts'
 import type { ReopenCause } from '../session/world/reopen.ts'
 
 /** What a path run reads of a session: its frame and the view it draws. */
-export type PathSession = {
+type PathSession = {
   render(pose?: CameraPose): FrameMetrics
   readonly diagnostic: string
 }

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { COMPILER_PLATFORMS } from '../../packages/sdk-node/src/compiler/platform.mts'
 import type { Run } from './installed-package/contracts.ts'
+import { archive } from './package-size.fixture.ts'
 import { packRelease, publishRelease, readRelease, releaseNames } from './release-packages.ts'
 import { readJson } from '../git/repository-files.ts'
 
@@ -30,18 +31,20 @@ function checkout(version = '1.0.0', skip = '') {
   return { root, out }
 }
 
-/** `pnpm pack` as the release calls it: the archive written, the manifest it packed recorded. */
-function fakePack(extra: string[] = []) {
+/** `pnpm pack` as the release calls it: the archive written, its files of `bytes` each, the
+ *  manifest it packed recorded. */
+function fakePack(extra: string[] = [], bytes = 1) {
   const packed: Record<string, { private?: boolean }> = {}
   const packers: Record<string, string> = {}
   const run: Run = (command, args, cwd = '') => {
     const manifest = readJson(join(cwd, 'package.json'))
     packers[manifest.name] = command
     const filename = join(args[args.length - 1], `${manifest.name.replace(/\W/g, '-')}.tgz`)
-    writeFileSync(filename, '')
     packed[manifest.name] = manifest
     const bin = cwd.includes('packages') ? ['bin/trillion3d-compiler'] : ['dist/sdk/index.js']
-    return JSON.stringify({ filename, files: [...bin, ...extra].map((path) => ({ path })) })
+    const files = [...bin, ...extra]
+    writeFileSync(filename, archive(Object.fromEntries(files.map((path) => [path, bytes]))))
+    return JSON.stringify({ filename, files: files.map((path) => ({ path })) })
   }
   return { run, packed, packers }
 }
@@ -109,6 +112,20 @@ test('the pack refuses an archive that carries the witnesses', () => {
       }),
     /carries dist\/witnesses\/measurement\.js/,
   )
+  rmSync(root, { recursive: true })
+})
+
+// Behaviour: an archive that unpacks over the limit is refused before the release is recorded, by
+// name, with its size and its largest folders: jsDelivr refuses a package over 150 MB.
+test('the pack refuses an archive over the size limit', () => {
+  const { root, out } = checkout()
+  const run = fakePack(['dist/sdk-browser/a.js'], 600).run
+  assert.throws(
+    () => packRelease({ root, out, run, pnpm: 'pnpm', publishable: false, limit: 1000 }),
+    /compiler-darwin-arm64 unpacks to 1200 bytes, over the limit of 1000 bytes; largest: bin\/trillion3d-compiler 600 bytes/,
+  )
+  assert.throws(() => readRelease(out), /ENOENT/, 'no release recorded')
+  packRelease({ root, out, run, pnpm: 'pnpm', publishable: false, limit: 1200 })
   rmSync(root, { recursive: true })
 })
 

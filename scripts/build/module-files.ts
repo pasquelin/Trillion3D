@@ -13,8 +13,8 @@ export interface ModuleFiles {
   readonly families: readonly Family[]
   /** Its workers, by their entry's built path (`WORKERS`), started only while it runs. */
   readonly workers: readonly string[]
-  /** Its resources, by their built path, copied beside the bundle (`RESOURCES`, `build-bundle.ts`)
-   *  and fetched only while it runs. */
+  /** Its resources, by their built path, where the module tree and the bundle both find them
+   *  (`RESOURCES`, `build-bundle.ts`), fetched only while it runs. */
   readonly resources: readonly string[]
 }
 
