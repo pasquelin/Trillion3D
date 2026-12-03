@@ -1,5 +1,5 @@
 import { NEVER_SEEN } from '../../../frame/backend/state/previousCamera.ts'
-import { resetStamps } from '../../../gpu/core/stampOnSubmit.ts'
+import { linkHistories, resetHistory } from '../../../gpu/core/stampOnSubmit.ts'
 import {
   NO_SKY_LIGHT_OCCLUSION,
   type SkyLightOcclusionUse,
@@ -42,25 +42,27 @@ export interface SkyOcclusionRead {
 }
 
 /** A state with nothing drawn, over the session's `gate` (`DfaoState`). */
-export const createSkyOcclusionState = (gate: LandingGate): SkyOcclusionState => ({
-  dfao: { view: undefined, why: undefined, gate },
-  seen: NEVER_SEEN,
-  revision: undefined,
-  read: undefined,
-  dfaoRead: new Float32Array(DFAO_READ_WORDS),
-  use: NO_SKY_LIGHT_OCCLUSION,
-})
+export function createSkyOcclusionState(gate: LandingGate): SkyOcclusionState {
+  const state: SkyOcclusionState = {
+    dfao: { view: undefined, why: undefined, gate },
+    seen: NEVER_SEEN,
+    revision: undefined,
+    read: undefined,
+    dfaoRead: new Float32Array(DFAO_READ_WORDS),
+    use: NO_SKY_LIGHT_OCCLUSION,
+  }
+  // One history: the image's number and the field occlusion's own, its views' (`encodeFieldSkyOcclusion`).
+  linkHistories(state, state.dfao)
+  return state
+}
 
 /** Gives the view back; the next image starts without a history. */
 export function releaseSkyOcclusion(state: SkyOcclusionState) {
-  // The images in flight wrote a history let go: none of their stamps is applied.
-  resetStamps(state)
-  if (state.dfao.view) resetStamps(state.dfao.view)
   state.dfao.view?.dispose()
   state.dfao.view = undefined
-  state.seen = NEVER_SEEN
-  state.read = undefined
-  state.use = NO_SKY_LIGHT_OCCLUSION
+  // The images in flight wrote a history let go: none of their stamps — this state's, its views' —
+  // is applied.
+  resetHistory(state, { seen: NEVER_SEEN, read: undefined, use: NO_SKY_LIGHT_OCCLUSION })
 }
 
 /** How the sky light applies the occlusion this image (`writeSkyLightRead`'s `occlusion`). */
