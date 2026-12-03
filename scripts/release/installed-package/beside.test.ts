@@ -41,3 +41,13 @@ test('a URL a chunk names by its own is found where it points, or named', () => 
     'trillion3d-chunk-A.js names ./gone.bin, which the package does not hold',
   ])
 })
+
+// A resource a local setup builds (`BUILT_RESOURCES`) is shipped only where it was built: the
+// release builds none, and the engine refuses its absence by name. A chunk naming it is no fault.
+test('a URL to a built resource the package does not hold is no fault', () => {
+  const chunk = {
+    path: 'trillion3d-pageCompile-A.js',
+    text: 'new URL("./sdk-browser/src/compiler/trillion3d-compiler.wasm",import.meta.url)',
+  }
+  assert.deepEqual(unresolvedUrls([chunk], []), [])
+})
