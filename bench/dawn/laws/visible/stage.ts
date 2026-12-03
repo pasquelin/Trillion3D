@@ -54,6 +54,8 @@ export function build(engine: Engine, world: World, boxes: readonly SceneBox[], 
  * near plane the reference draws with.
  */
 export function neutralView(world: World, canvas: { width: number; height: number }) {
+  // At the display's resolution: one image pixel a canvas pixel, no resample blending two objects.
+  world.renderScale = 1
   world.toneMapping = 'none'
   world.exposure = 1
   world.vignette = 0

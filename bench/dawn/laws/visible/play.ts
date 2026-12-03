@@ -4,7 +4,6 @@
 // canvas is read back as the engine's object-ID view and judged against the brute-force reference
 // of the same pose (`reference.ts`). Runs on the GPU, one path a process (`path.ts`), which `run.ts`
 // spawns under the bench lock.
-import { Buffer } from 'node:buffer'
 import type { BenchBrowser } from '../../page/dom.ts'
 import type { BenchGpu } from '../../machine/device.ts'
 import type { World } from '../../../../packages/sdk-browser/src/session/world/world.ts'
@@ -17,8 +16,9 @@ import { referenceIds, type RefView } from './reference.ts'
 import { LEAST_PIXELS, pixelsOf, readFrame, type Absent } from './judge.ts'
 import type { Transfer } from './palette.ts'
 import { watchFrames } from './watch.ts'
-import { createPairing } from './pairing.ts'
+import { createPairing, staleImage } from './pairing.ts'
 import { dumpFrame } from './dump.ts'
+import { mergedIds } from './cells.ts'
 import { FOV, NEAR, build, hideAndShow, neutralView, paintsOf } from './stage.ts'
 import type { Engine, Paints } from './stage.ts'
 
@@ -29,6 +29,8 @@ const SETTLE_FRAMES = 180
 const JOIN_FRAMES = 30
 /** The engine frames a path's frame is given to show an image drawn with its pose. */
 const MOST_TRIES = 8
+/** The engine frames a reopened session is given to load again: a minute of the world's clock. */
+const RELOAD_MOST = 3600
 /** The least share of the reference's covered pixels the engine's image must name alike on the
  *  path's first frame: below it the ID view is misread (colours, projection), not the engine. */
 const LEAST_AGREEMENT = 0.9
@@ -38,8 +40,9 @@ const LEAST_AGREEMENT = 0.9
  *  and the last event of the path before it. */
 export type Loss = Absent & { frame: number; kind: string; entering: boolean; after: string }
 
-/** What a path found: per frame judged, the objects missing — required by the law's rule
- *  (`judge.ts`) — and those absent but thin; the agreement on its first frame. */
+/** What a path found: the images judged (`frames`, those shown while a reopened session reloads
+ *  among them), the objects missing — required by the law's rule (`judge.ts`) — and those absent
+ *  but thin; the agreement on the first image judged, 0 with none. */
 export type PathResult = {
   seed: number
   regime: Regime
@@ -61,8 +64,8 @@ export type PathResult = {
 }
 
 /** Plays the path of `regime` over the scene of `seed`; `reopen` injects the page's reopen, `dump`
- *  names the folder the first frame and the first that misses an object are written to (`dump.ts`),
- *  and every frame of `dumpFrames` with its log (`watch.ts`). */
+ *  names the folder the first frame judged and the first that misses an object are written to
+ *  (`dump.ts`), and every frame of `dumpFrames` with its log (`watch.ts`). */
 export async function playPath(
   engine: Engine,
   rig: { browser: BenchBrowser; gpu: BenchGpu },
@@ -71,6 +74,8 @@ export async function playPath(
   options: { reopen: boolean; dump?: string; dumpFrames?: [number, number] },
 ): Promise<PathResult> {
   const { boxes, late } = visibleScene(seed)
+  const merged = mergedIds(boxes, late)
+  const events = EVENTS.filter(({ kind }) => kind !== 'reopen' || options.reopen)
   const world = engine.createWorld('view', {
     loadingIndicator: false,
     fixedTimeStep: FRAME_SECONDS * 1000,
@@ -79,8 +84,7 @@ export async function playPath(
   world.scene.background = engine.math.color('#000000')
   const paints = paintsOf(engine)
   const meshes = build(engine, world, boxes, paints)
-  const canvas = rig.browser.canvases[0]
-  const context = canvas.getContext('webgpu') as { current: GPUTexture | null }
+  const context = rig.browser.canvases[0].getContext('webgpu') as { current: GPUTexture | null }
   const frames = { browser: rig.browser, gpu: rig.gpu, world }
   const clock = createClock()
   const pose = (frame: number) => {
@@ -89,14 +93,19 @@ export async function playPath(
     world.camera.lookAt(...look)
   }
   const result: PathResult = {
-    ...{ seed, regime, frames: 0, agreement: 1, missing: [], thin: [] },
+    ...{ seed, regime, frames: 0, agreement: 0, missing: [], thin: [] },
     ...{ unpaired: [], retried: 0, staleShown: [] },
   }
-  // Every engine frame posed in its own `beforeFrame` hook, each image shown noted with its pose.
+  // Every engine frame posed in its own `beforeFrame` hook, each image shown noted with its pose,
+  // and the size the main view's last image was drawn at.
   const pairing = createPairing()
+  const drawnAt: { width?: number | null; height?: number | null } = {}
   const unhooks = [
     world.beforeFrame(() => pose(pairing.posed())),
-    world.onFrame(({ metrics }) => pairing.ended(metrics.frameVerdict)),
+    world.onFrame(({ metrics }) => {
+      pairing.ended(metrics.frameVerdict)
+      Object.assign(drawnAt, { width: metrics.renderWidth, height: metrics.renderHeight })
+    }),
   ]
   let closeWatch = () => {}
   try {
@@ -112,53 +121,48 @@ export async function playPath(
     closeWatch = () => watch?.close()
     const added = new Map<number, number>()
     const kinds = new Map([...boxes, ...late].map((box) => [box.id, box.kind]))
-    let dumped = 0
-    /** Each object's pixels in the previous frame's reference. */
-    let before = new Map<number, number>()
-    /** The image judged last. */
-    let last: Uint8Array | null = null
-    for (let frame = 0; frame < PATH_FRAMES; frame++) {
-      const now = EVENTS.filter((one) => one.frame === frame).map(({ kind }) => kind)
-      for (const kind of now)
-        await inject(kind, {
-          engine,
-          world,
-          paints,
-          meshes,
-          late,
-          added,
-          frame,
-          reopen: options.reopen,
-          seed,
-        })
-      pairing.want(frame)
-      if (now.includes('reopen') && options.reopen) await settleLoading(frames, clock, 300_000)
-      // Frames given until the canvas holds an image drawn with this frame's pose.
-      let tries = 0
-      while (pairing.shown !== frame && tries++ < MOST_TRIES) await runFrames(frames, clock, 1)
-      if (tries > 1) result.retried++
-      if (pairing.shown !== frame) {
-        result.unpaired.push(frame)
-        continue
-      }
-      const image = await readRgba(rig.gpu, rig.gpu.held.device!, context.current!)
-      if (regime !== 'still' && last && Buffer.compare(last, image.rgba) === 0)
-        result.staleShown.push(frame)
-      last = image.rgba
+    /** Each object's pixels in the previous frame's reference, the image judged last and its pose,
+     *  and whether a frame missing an object was dumped. */
+    const was = { before: new Map<number, number>(), last: null as Uint8Array | null, pose: -1 }
+    let dumpedMiss = false
+    const referenceAt = (frame: number, width: number, height: number) => {
       const { eye, look } = eyeAt(regime, frame)
-      const view: RefView = { eye, look, fov: FOV, near: NEAR, ...image }
-      // Every object standing drawn by the reference, one added mid-path from its adding on — what
-      // it hides is hidden —, judged once it had its frames to join.
-      const shown = [...boxes, ...late.filter(({ id }) => added.has(id))]
-      const reference = referenceIds(shown, view)
+      const view: RefView = { eye, look, fov: FOV, near: NEAR, width, height }
+      // Every object standing, one added mid-path from its adding on — what it hides is hidden —,
+      // judged once it had its frames to join.
+      return referenceIds([...boxes, ...late.filter(({ id }) => added.has(id))], view)
+    }
+    /** The image on the canvas, drawn with the pose of `frame`, judged — a stale one counted
+     *  apart, never judged against a pose it was not drawn with. */
+    const judgeShown = async (frame: number, tries: number, now: string[], reloading: boolean) => {
+      const image = await readRgba(rig.gpu, rig.gpu.held.device!, context.current!)
+      const sized = (drawn: unknown, canvas: number) =>
+        typeof drawn !== 'number' || drawn === canvas
+      if (
+        world.renderScale !== 1 ||
+        !sized(drawnAt.width, image.width) ||
+        !sized(drawnAt.height, image.height)
+      )
+        throw new Error(
+          `VISIBLE_LAW_UNREAD: seed ${seed} ${regime} frame ${frame}: drawn at ${drawnAt.width}×${drawnAt.height}, scale ${world.renderScale}, for a canvas of ${image.width}×${image.height}`,
+        )
+      const reference = referenceAt(frame, image.width, image.height)
+      const stale = staleImage(was, image.rgba, frame, regime !== 'still')
+      Object.assign(was, { last: image.rgba, pose: frame })
+      if (stale) {
+        result.staleShown.push(frame)
+        was.before = pixelsOf(reference)
+        return
+      }
       // The first frame judged reads the transfer and checks the read (`LEAST_AGREEMENT`).
       const first = !result.transfer
-      const read = readFrame(image, reference, result.transfer, world.pixelError)
+      const read = readFrame(image, reference, result.transfer, world.pixelError, merged)
       const joined = ({ id }: Absent) => frame - (added.get(id) ?? -Infinity) >= JOIN_FRAMES
       const missing = read.verdict.missing.filter(joined)
       // The first frame judged, and the first that misses an object, written for a person to look at.
-      if (options.dump && (first || (missing.length && !dumped++)))
+      if (options.dump && (first || (missing.length && !dumpedMiss)))
         dumpFrame(options.dump, frame, image, reference, read.drawn, read.transfer)
+      if (missing.length) dumpedMiss = true
       if (first) {
         result.agreement = read.verdict.agreement
         result.transfer = read.transfer
@@ -167,25 +171,56 @@ export async function playPath(
             `VISIBLE_LAW_UNREAD: seed ${seed} ${regime}: the engine's image names ${(100 * result.agreement).toFixed(1)} % of the reference's pixels alike at best (${read.transfer}) — the ID view or the projection is misread${options.dump ? `; see ${options.dump}` : '; --dump <dir> writes what was seen'}`,
           )
       }
-      const shownNow = pixelsOf(reference)
-      const after = EVENTS.filter((one) => one.frame <= frame).at(-1)?.kind ?? 'none'
+      const last = events.filter((one) => one.frame <= frame).at(-1)?.kind ?? 'none'
+      const after = reloading ? `${last}, reloading` : last
       watch?.take(frame, image, reference, read.drawn, read.transfer, {
-        injected: now,
-        lastEvent: after,
-        late: [...added.keys()],
-        tries,
+        ...{ injected: now, lastEvent: after, late: [...added.keys()], tries },
       })
       const loss = (absent: Absent): Loss => ({
         ...absent,
         frame,
         kind: kinds.get(absent.id) ?? '?',
-        entering: (before.get(absent.id) ?? 0) < LEAST_PIXELS,
+        entering: (was.before.get(absent.id) ?? 0) < LEAST_PIXELS,
         after,
       })
       for (const absent of missing) result.missing.push(loss(absent))
       for (const absent of read.verdict.thin.filter(joined)) result.thin.push(loss(absent))
-      before = shownNow
+      was.before = pixelsOf(reference)
       result.frames++
+    }
+    for (let frame = 0; frame < PATH_FRAMES; frame++) {
+      const now = events.filter((one) => one.frame === frame).map(({ kind }) => kind)
+      for (const kind of now)
+        await inject(kind, { engine, world, paints, meshes, late, added, frame, seed })
+      pairing.want(frame)
+      // The session opening again: every image it shows while it reloads, at this pose, judged.
+      if (now.includes('reopen'))
+        for (
+          let k = 0, seen = pairing.count;
+          world.loading.waiting || pairing.count === seen;
+          k++
+        ) {
+          if (k >= RELOAD_MOST)
+            throw new Error(
+              `VISIBLE_LAW: seed ${seed} ${regime}: still reloading after ${k} frames`,
+            )
+          const count = pairing.count
+          await runFrames(frames, clock, 1)
+          if (pairing.count > count && pairing.shown === frame)
+            await judgeShown(frame, 1, now, true)
+        }
+      // Frames given until the canvas holds an image drawn with this frame's pose.
+      let tries = 0
+      while (pairing.shown !== frame && tries++ < MOST_TRIES) await runFrames(frames, clock, 1)
+      if (tries > 1) result.retried++
+      if (pairing.shown === frame) {
+        await judgeShown(frame, tries, now, false)
+        continue
+      }
+      // No image of this pose: unjudged; the next is compared with what this frame's pose shows.
+      result.unpaired.push(frame)
+      was.before = pixelsOf(referenceAt(frame, context.current!.width, context.current!.height))
+      Object.assign(was, { last: null, pose: -1 })
     }
     return result
   } finally {
@@ -206,7 +241,6 @@ async function inject(
     late: readonly SceneBox[]
     added: Map<number, number>
     frame: number
-    reopen: boolean
     seed: number
   },
 ) {
@@ -220,5 +254,5 @@ async function inject(
       at.meshes.set(id, mesh)
       at.added.set(id, at.frame)
     }
-  } else if (at.reopen) await hideAndShow()
+  } else await hideAndShow()
 }
