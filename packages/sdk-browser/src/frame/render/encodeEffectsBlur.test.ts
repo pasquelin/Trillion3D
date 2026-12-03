@@ -1,4 +1,5 @@
 // The motion blur and the depth of field through the effects chain: the velocity stage they need, and what draws.
+import { imageCounted } from '../loop/imageCount.fixture.ts'
 import { createGraphFrame } from './graphFrame.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -72,7 +73,7 @@ function untemporal(chain: EffectChain) {
   /** One image: its entry, the velocity stage, then the passes on the resolved (or `lit`) image. */
   const image = (stage: 'resolved' | 'lit' = 'resolved') => {
     beginTaaFrame(rt, cam)
-    rt.run.images = ++rt.run.frame
+    imageCounted(rt.run)
     beginCamera(rt, cam) // as the lighting does before the velocity stage
     rt.gpu.effectsRevision = rt.context.effects!.revision // the chain, as `encodeEffects` keeps it
     const encoder = device.createCommandEncoder()
@@ -137,7 +138,7 @@ test('a depth of field draws on the lit image with no motion measured, and its q
   const sharp = image('lit')
   assert.ok(sharp && sharp !== lit, 'the lit image blurred')
   assert.equal(rt.gpu.velocity, undefined, 'no motion measured for it')
-  assert.equal(resolveFrame.temporal.slot, rt.run.frame % 8, 'its noise turns with the frame')
+  assert.equal(resolveFrame.temporal.slot, rt.run.images % 8, 'its noise turns with the images')
   Object.assign(rt.context, { depthOfFieldQuality: 'off' })
   assert.equal(effectsMoved(rt), true, 'a setting changed breaks the hold')
   assert.equal(image('lit'), undefined, 'the quality off draws nothing')

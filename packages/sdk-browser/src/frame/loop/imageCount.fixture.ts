@@ -1,0 +1,23 @@
+// The session's two counts kept apart in tests (`advanceImageNumber`): `run.frame`, which every
+// frame that encoded moves, and `run.images`, which only an image drawn or held still moves. A
+// fixture that moved them as one (`images = ++frame`) hid every count read in place of the other —
+// a frame number stored, then compared with an images-based one (#1618).
+import { advanceImageNumber } from './imageNumber.ts'
+
+/** The frames a fixture's session encoded and drew no image at before its first (a loading's
+ *  frames asked and not drawn, `notDrawn`): `run.frame` is ahead of `run.images` by them. */
+export const FRAMES_NOT_DRAWN = 3
+
+/** `n` frames that encoded and drew no image (`notDrawn`): the frame moves, the images do not. */
+export function framesNotDrawn(
+  run: { frame: number; images: number; frameHeld: boolean; heldEmpty: boolean },
+  n = 1,
+) {
+  for (let k = 0; k < n; k++) advanceImageNumber(run, false, null, false)
+}
+
+/** An image counted at the end of a frame entry: the frame and the images each move on by one. */
+export function imageCounted(run: { frame: number; images: number }) {
+  run.frame++
+  run.images++
+}

@@ -1,4 +1,5 @@
 import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
+import { imageCounted } from '../../frame/loop/imageCount.fixture.ts'
 import { beginTaaFrame, encodeTaaPass, taaRenderMatrix } from './frame.ts'
 import { createTaaFrameState } from './frameState.ts'
 import { beginCamera } from '../../frame/backend/state/previousCamera.ts'
@@ -165,7 +166,7 @@ export function runtime(options?: Parameters<typeof fakeDevice>[0]) {
     // The image's number advances and its camera is begun, as the frame begins them
     // (`encodeSurfaceLighting`); its word on the tessellation written as an entry whose programs
     // landed writes it (`followTessellationReady`).
-    rt.run.images = ++rt.run.frame
+    imageCounted(rt.run)
     noteTessellating(rt, tessellationDrawable(rt))
     beginTaaFrame(rt, cam)
     beginCamera(rt, cam)
