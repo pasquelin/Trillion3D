@@ -293,3 +293,22 @@ test(
     assert.equal(await link.judge('https://slow-address.example', url), 'address')
   },
 )
+
+test('a judgement decided lets go of the probe it no longer needs: no request left open behind it', async (t) => {
+  const url = 'https://losing.example/dist/a.js'
+  const held: AbortSignal[] = []
+  t.mock.method(globalThis, 'fetch', (asked: string, init: RequestInit = {}) => {
+    if (!String(asked).startsWith(url)) return Promise.resolve(new Response(null))
+    held.push(init.signal!)
+    return new Promise((_, reject) =>
+      init.signal!.addEventListener('abort', () => reject(new TypeError('Failed to fetch'))),
+    )
+  })
+  assert.equal(await link.judge('https://losing.example', url, undefined, true), 'origin')
+  await new Promise(setImmediate)
+  assert.deepEqual(
+    held.map((signal) => signal.aborted),
+    [true],
+    'its address’s probe aborted',
+  )
+})
