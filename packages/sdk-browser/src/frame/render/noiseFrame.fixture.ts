@@ -14,7 +14,7 @@ export const session = (
 ) => {
   const revisions = { scene: 0, view: 0, resources: 0 }
   const hold = createFrameHold(1, 0)
-  const run = { frame: 0, gate: { revisions, hold } }
+  const run = { frame: 0, images: 0, gate: { revisions, hold } }
   const taa = createTaaFrameState(),
     mode = { accumulating: true }
   const gpu = { temporal: { frame: taa } }
@@ -29,7 +29,7 @@ export const session = (
     rt,
     mode,
     image(frame: number, quiet = false, drawn = true) {
-      run.frame = frame
+      run.frame = run.images = frame
       if (moves(frame)) revisions.scene++
       const final = beginNoiseImage(rt, quiet, mode.accumulating)
       const phase = noiseFrame(rt)
