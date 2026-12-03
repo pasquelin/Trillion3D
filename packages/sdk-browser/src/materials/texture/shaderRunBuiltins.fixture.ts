@@ -44,8 +44,30 @@ const n = (value: Scalar) => Number(value)
 const isMatrix = (value: Value) =>
   value instanceof Mat || value instanceof Mat3 || value instanceof Mat2Rows
 
+/** `v` rounded by `round`, a number or each of a vector's; a whole number a double holds exactly as
+ *  it is where `whole` keeps it. */
+const roundedBy =
+  (round: (x: number) => number, whole: boolean) =>
+  (v: Value): Value =>
+    typeof v === 'number'
+      ? whole && Number.isSafeInteger(v)
+        ? v
+        : round(v)
+      : Array.isArray(v)
+        ? (v.map(roundedBy(round, whole)) as Vec)
+        : v
+
+/** A binary operator at the precision `round` gives a float, where one is given: a float operator's
+ *  (`f`) operands and result rounded, an operator of unknown type's where they are no whole number,
+ *  a word's (`u`, `i`) never. */
+function $b(op: string, a: Value, b: Value, round?: (x: number) => number): Value {
+  if (!round || /[ui]$/.test(op)) return operate(op, a, b)
+  const r = roundedBy(round, !op.endsWith('f'))
+  return r(operate(op, r(a), r(b)))
+}
+
 /** A binary operator: a matrix times a vector, otherwise component-wise. */
-function $b(op: string, a: Value, b: Value): Value {
+function operate(op: string, a: Value, b: Value): Value {
   const apply = SCALAR[op]
   // Two numbers, the most of what a kernel runs: no matrix to multiply, no vector to broadcast.
   if (typeof a === 'number' && typeof b === 'number') return apply(a, b)
@@ -56,7 +78,7 @@ function $b(op: string, a: Value, b: Value): Value {
     // by a vector and a vector by a matrix —: anything else on one is refused, not run.
     const vector = left || right
     const product =
-      op === '*' && (vector || (a instanceof Mat && b instanceof Mat))
+      op[0] === '*' && (vector || (a instanceof Mat && b instanceof Mat))
         ? matrixProduct(a, b)
         : undefined
     if (product) return product
