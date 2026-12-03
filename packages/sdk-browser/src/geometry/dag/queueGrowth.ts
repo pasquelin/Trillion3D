@@ -202,9 +202,10 @@ async function makeGrownTables(
   let aside = 0,
     flagsMade = false
   const kept = (growth: PendingGrowth | undefined, replaced: number) => {
-    if (growth) made.push(growth)
-    if (growth) aside += growth.bytes - replaced
-    return !!growth
+    if (!growth) return false
+    made.push(growth)
+    aside += growth.bytes - replaced
+    return true
   }
   if (reshape) {
     const flags = await makeDagFlags(resources, reshape.shape, aside)
