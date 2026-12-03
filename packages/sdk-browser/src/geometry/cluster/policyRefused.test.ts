@@ -6,7 +6,7 @@ import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { checked, retriableError } from './checked.ts'
 import { outcome, platform, server, violation } from './checked.fixture.ts'
-import { listenPolicy, refusedByPolicy } from './policyRefusals.ts'
+import { forgetPolicy, importRefusal, listenPolicy, refusedByPolicy } from './policyRefusals.ts'
 
 /** A server whose requests of `refused` the policy blocks: each fails by the network, its violation
  *  fired a task later, as the browser fires it; every other request answers 200. */
@@ -170,4 +170,25 @@ test('the advice names the directive the policy wrote: a policy of default-src a
   const legacy = outcome(checked('https://legacy.example/a.bin'))
   await run(10, () => legacy.done)
   assert.match((legacy.error as Error).message, /allow that origin in default-src/)
+})
+
+test('an import of code the policy refuses is told to the imports, the directive the page wrote named, and refuses no read', async (t) => {
+  const { fire } = platform(t)
+  forgetPolicy()
+  const url = 'https://chunks.example/dist/trillion3d-explorer-X.js'
+  const asked = importRefusal(url, 'https://chunks.example')
+  fire(
+    Object.assign(violation(url, 'enforce', 'script-src-elem'), {
+      originalPolicy: "default-src 'self'; script-src https://chunks.example/dist/trillion3d.js",
+    }),
+  )
+  assert.deepEqual(await asked, {
+    blocked: url,
+    directive: 'script-src-elem',
+    written: 'script-src',
+  })
+  assert.equal(refusedByPolicy(url, 'https://chunks.example'), undefined, 'no read refused')
+  const unnamed = await importRefusal(undefined, 'https://chunks.example')
+  assert.equal(unnamed?.blocked, url, 'an error naming no address: any of its origin')
+  assert.equal(await importRefusal(undefined, 'https://other.example'), undefined)
 })
