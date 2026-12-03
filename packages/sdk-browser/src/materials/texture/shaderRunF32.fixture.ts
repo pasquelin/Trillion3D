@@ -1,7 +1,9 @@
 // `shaderRun`'s built-ins (`shaderRunBuiltins.fixture.ts`) in IEEE-754 binary32, the precision a GPU
-// shades in: every float operation rounds once, as a GPU that neither fuses nor reassociates would;
-// a float literal or input rounds where it is read; an integer is never rounded — a `u32` word or an
+// shades in: every float operator rounds once, as a GPU that neither fuses nor reassociates would, a
+// float literal or input rounding where it is read; a word's operator never rounds — a `u32` or an
 // `i32` is exact on 32 bits, and a hash's word past 2²⁴ rounded to a float's would lose its low bits.
+// The runner names each operator by its type (`shaderRunExpressions.fixture.ts`) and rounds by that
+// name (`$b`'s precision); a built-in here has no type to go by, and keeps a whole number exact.
 // Transcendentals are correctly rounded, tighter than WGSL's bounds (`atan2` 4096 ULP,
 // `inverseSqrt` 2 ULP): the errors measured with this scope are those of the arithmetic, a lower
 // bound of a device's.
@@ -10,10 +12,8 @@ import { cross } from '../../../../../tests/gpu/math/f32Vec3.ts'
 
 type Value = number | boolean | Vec
 
-/** `v` as the GPU holds it, a number or each of a vector's: a whole number a double holds exactly
- *  as it is — an `i32` or a `u32`, or one of their sums and products before the runner wraps them
- *  to 32 bits —, any other rounded to the nearest binary32. The runner carries no type to a value:
- *  a float that is a whole number between 2²⁴ and 2⁵³ is the one it cannot round. */
+/** `v` as a built-in's result is held, a number or each of a vector's: a whole number a double holds
+ *  exactly as it is (`max` of two words is a word), any other rounded to the nearest binary32. */
 const single = <T>(v: T): T =>
   (typeof v === 'number'
     ? Number.isSafeInteger(v)
@@ -35,7 +35,7 @@ const eachRounded = (fn: (...x: number[]) => number) =>
 
 /** The runner's operators and the built-ins a shading reads, in binary32. */
 export const F32_SCOPE = {
-  $b: (op: string, a: Value, b: Value) => single(builtins.$b(op, single(a), single(b))),
+  $b: (op: string, a: Value, b: Value) => builtins.$b(op, a, b, Math.fround),
   // A conversion to `f32` is a float whatever it converts: a word past 2²⁴ rounds.
   f32: each((x) => Math.fround(Number(x))),
   vec3f: vector(3, (x) => Math.fround(Number(x))),

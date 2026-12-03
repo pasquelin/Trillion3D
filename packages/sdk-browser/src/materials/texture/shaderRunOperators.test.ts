@@ -55,21 +55,31 @@ function declared(name: string, own: string, texts: ReadonlyMap<string, string>)
 const WRAPPER =
   /^\(\s*(\w+)[^,]*,\s*(\w+)[^,]*,\s*(\w+)[^)]*\)\s*=>\s*(?:(\w+)\()?([\w$]+)\.\$b\(\s*\1\s*,\s*(?:(\w+)\()?\2\)?\s*,\s*(?:(\w+)\()?\3\)?\s*\)\)?$/
 
-/** Whether `value`, a `$b` handed in `own`, wraps the runner's own operators in a rounding: its
- *  object the runner's `builtins` (or a name of it), every function round them one that rounds. */
+/** The runner's own `$b` handed a precision: an arrow whose whole body is that call on its own three
+ *  parameters and a rounding, which the runner applies to its float operators alone. */
+const AT_PRECISION =
+  /^\(\s*(\w+)[^,]*,\s*(\w+)[^,]*,\s*(\w+)[^)]*\)\s*=>\s*([\w$]+)\.\$b\(\s*\1\s*,\s*\2\s*,\s*\3\s*,\s*([\w.]+)\s*\)$/
+
+/** Whether `value`, a `$b` handed in `own`, is the runner's own operators at a precision, or wrapped
+ *  in a rounding: its object the runner's `builtins` (or a name of it), every function round them,
+ *  or the precision handed, one that rounds. */
 function wrapsTheRunner(value: string, own: string, texts: ReadonlyMap<string, string>) {
-  const found = WRAPPER.exec(value)
-  if (!found) return false
-  const [, , , , result, object, ...operands] = found
-  const runner = object === 'builtins' || /^builtins\b/.test(declared(object, own, texts))
+  const runner = (object: string) =>
+    object === 'builtins' || /^builtins\b/.test(declared(object, own, texts))
   // A rounding rounds in its own text, or is made by a maker that does (`roundedBy(round)`).
   const rounds = (name: string, depth = 2): boolean => {
+    if (name === 'Math.fround') return true
     const text = declared(name, own, texts)
     const maker = /^(\w+)\(/.exec(text)?.[1]
     return /\bfround\b|\bround\(/.test(text) || (depth > 0 && !!maker && rounds(maker, depth - 1))
   }
+  const handed = AT_PRECISION.exec(value)
+  if (handed) return runner(handed[4]!) && rounds(handed[5]!)
+  const found = WRAPPER.exec(value)
+  if (!found) return false
+  const [, , , , result, object, ...operands] = found
   const around = [result, ...operands].filter((name) => name !== undefined)
-  return runner && result !== undefined && around.every((name) => rounds(name))
+  return runner(object!) && result !== undefined && around.every((name) => rounds(name))
 }
 
 /** Every way a `$b` is handed to the runner: a member `$b:` or `'$b':`, a shorthand `{ $b }`, an
@@ -105,6 +115,10 @@ test('no test hands the runner operators of its own: a scope wraps the runner’
     [
       'copy.test.ts',
       "const s = {\n  $b: (op: string, a: number, b: number) =>\n    op === '*' ? Math.imul(a, b) >>> 0 : builtins.$b(op, a, b),\n}",
+    ],
+    [
+      'precision.test.ts',
+      'const s = { $b: (op: string, a: V, c: V) => builtins.$b(op, a, c, Math.fround) }',
     ],
     ['shorthand.test.ts', 'const $b = (op, a, b) => a ^ b\nshaderRun(s, n, { $b })'],
     ['assigned.test.ts', 'const scope = {}\nscope.$b = (op, a, b) => a ^ b'],

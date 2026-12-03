@@ -29,6 +29,17 @@ const asType = (value: Expression): Expression => {
   return read ? { js: `${read}(${value.js})`, type: value.type } : value
 }
 
+/** The operators named by the kind of their result (`ExpressionTranslator.binary`). */
+const ARITHMETIC = new Set(['+', '-', '*', '/', '%', '>>'])
+/** The suffix of `op` of a result of `type`: `u`, `i`, `f` (no float right shift), or none where the
+ *  operator is no arithmetic one or the type unknown. */
+function suffixOf(op: string, type: Type) {
+  const kind = ARITHMETIC.has(op) ? kindOf(type) : ''
+  if (kind === 'u') return 'u'
+  if (kind === 'i' || kind === 'AI') return 'i'
+  return (kind === 'f' || kind === 'AF') && op !== '>>' ? 'f' : ''
+}
+
 /** A bitcast to a word, `token` (`bitcast_u32`, `bitcast_vec2i`) of `value`, read as its type: a
  *  word's 32 bits as they are, a float's encoding (`bitcast_u32`'s, of the unsigned word as wide). */
 function wordCast(token: string, value: Expression, type: Type): Expression {
@@ -74,15 +85,14 @@ export class ExpressionTranslator {
     }
     return this.types.values.get(name) ?? ''
   }
-  /** `op` on `left` and `right`: a division, a remainder or a right shift of integers the integer
-   *  one, `u` or `i` appended to the operator by the result's kind (an abstract integer's an `i32`'s),
-   *  so a right shift of a signed integer is the arithmetic one. */
+  /** `op` on `left` and `right`: an arithmetic operator named by its result's kind, `u` or `i`
+   *  appended for a word (an abstract integer's an `i32`'s), `f` for a float — so a division of
+   *  integers truncates, a right shift of a signed integer is the arithmetic one, a product of words
+   *  wraps and one of floats does not, and a single-precision scope rounds the float ones alone. */
   binary(op: string, left: Expression, right: Expression): Expression {
     const type = binaryType(op, left.type, right.type)
     if (op === '&&' || op === '||') return { js: `(${left.js}${op}${right.js})`, type }
-    const kind = op === '/' || op === '%' || op === '>>' ? kindOf(type) : ''
-    const integer = kind === 'u' ? 'u' : kind === 'i' || kind === 'AI' ? 'i' : ''
-    return asType({ js: `$b("${op}${integer}",${left.js},${right.js})`, type })
+    return asType({ js: `$b("${op}${suffixOf(op, type)}",${left.js},${right.js})`, type })
   }
   expression(min = 1): Expression {
     let left = this.unary()

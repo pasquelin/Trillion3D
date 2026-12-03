@@ -27,16 +27,33 @@ const remainder = (as: (x: number) => number) => (a: number, b: number) => {
 const asU32 = (x: number) => x >>> 0
 const asI32 = (x: number) => x | 0
 
-/** Each operator's result on two scalars, `u32` operators wrapped to 32 bits; a division and a
- *  remainder of integers (`shaderRunTranslator.fixture.ts` tells them by their operands' types) by
- *  their own: `/u` and `%u` of `u32`, `/i` and `%i` of `i32`; a right shift of a `u32`, `>>u`, the
- *  logical one, of an `i32`, `>>i`, the arithmetic one. */
+const sum = (a: number, b: number) => a + b
+const difference = (a: number, b: number) => a - b
+
+/** Each operator's result on two scalars, by the kind the translator names it with
+ *  (`shaderRunExpressions.fixture.ts`, by its result's type): a word's, `u` or `i`, the read of its
+ *  type wrapping it to 32 bits — a product's low bits kept where a double cannot hold it, a division
+ *  and a remainder of their own, `/u` and `%u` of `u32`, `/i` and `%i` of `i32`, a right shift of a
+ *  `u32`, `>>u`, the logical one, of an `i32`, `>>i`, the arithmetic one —; a float's, `f`, a
+ *  double's; an operator of unknown type with no suffix, its product a word's where its operands are
+ *  whole. */
 export const SCALAR: Record<string, (a: number, b: number) => number | boolean> = {
-  '+': (a, b) => a + b,
-  '-': (a, b) => a - b,
+  '+': sum,
+  '-': difference,
   '*': product,
   '/': (a, b) => a / b,
   '%': (a, b) => a % b,
+  '+u': sum,
+  '+i': sum,
+  '+f': sum,
+  '-u': difference,
+  '-i': difference,
+  '-f': difference,
+  '*u': product,
+  '*i': product,
+  '*f': (a, b) => a * b,
+  '/f': (a, b) => a / b,
+  '%f': (a, b) => a % b,
   '/u': quotient(asU32),
   '/i': quotient(asI32),
   '%u': remainder(asU32),
