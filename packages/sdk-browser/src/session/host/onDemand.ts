@@ -38,7 +38,7 @@ function namedModule(cause: unknown) {
  *  closed, the import to wait there (`'network'`). */
 async function judged(family: string, cause: unknown, url: string | undefined, origin: string) {
   if (!(cause instanceof TypeError)) return loadRefused(family, cause)
-  const refusal = await importRefusal(url, origin)
+  const refusal = await importRefusal(url)
   if (refusal) {
     const code = url ?? refusal.blocked
     return policyBlocked(
