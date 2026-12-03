@@ -13,7 +13,8 @@ import { HIDDEN_RELEASE_MS } from '../../../../packages/sdk-browser/src/session/
 import { EVENTS, FRAME_SECONDS, MATERIALS, PATH_FRAMES, boxMesh, centreOf } from './scene.ts'
 import { eyeAt, visibleScene } from './scene.ts'
 import type { Regime, SceneBox } from './scene.ts'
-import { engineIds, judgeImages, referenceIds, type RefView } from './reference.ts'
+import { referenceIds, type RefView } from './reference.ts'
+import { LEAST_PIXELS, engineIds, judgeImages, pixelsOf, type Absent } from './judge.ts'
 import { TRANSFERS, type Transfer } from './palette.ts'
 import { dumpFrame } from './dump.ts'
 
@@ -32,13 +33,20 @@ const JOIN_FRAMES = 30
  *  path's first frame: below it the ID view is misread (colours, projection), not the engine. */
 const LEAST_AGREEMENT = 0.9
 
-/** What a path found: per frame judged, the objects missing; the agreement on its first frame. */
+/** An object absent from a frame: where, what, its shape in the reference, whether the frame
+ *  before showed it on fewer than 16 pixels (`entering`: coming into view or from behind another),
+ *  and the last event of the path before it. */
+export type Loss = Absent & { frame: number; kind: string; entering: boolean; after: string }
+
+/** What a path found: per frame judged, the objects missing — required by the law's rule
+ *  (`judge.ts`) — and those absent but thin; the agreement on its first frame. */
 export type PathResult = {
   seed: number
   regime: Regime
   frames: number
   agreement: number
-  missing: { frame: number; id: number; kind: string; pixels: number }[]
+  missing: Loss[]
+  thin: Loss[]
   /** How the engine's output carries a colour to the image, as its first frame read it. */
   transfer?: Transfer
   /** How a path that left no result ended (`run.ts`): none for one played to its end. */
@@ -154,7 +162,7 @@ export async function playPath(
     world.camera.position.set(...eye)
     world.camera.lookAt(...look)
   }
-  const result: PathResult = { seed, regime, frames: 0, agreement: 1, missing: [] }
+  const result: PathResult = { seed, regime, frames: 0, agreement: 1, missing: [], thin: [] }
   try {
     pose(0)
     // The engine's device found as its first frames submit: the process's only world.
@@ -167,6 +175,8 @@ export async function playPath(
     const added = new Map<number, number>()
     const kinds = new Map([...boxes, ...late].map((box) => [box.id, box.kind]))
     let dumped = 0
+    /** Each object's pixels in the previous frame's reference. */
+    let before = new Map<number, number>()
     for (let frame = 0; frame < PATH_FRAMES; frame++) {
       for (const event of EVENTS.filter((one) => one.frame === frame))
         await inject(event.kind, {
@@ -189,10 +199,9 @@ export async function playPath(
       // it hides is hidden —, judged once it had its frames to join.
       const shown = [...boxes, ...late.filter(({ id }) => added.has(id))]
       const reference = referenceIds(shown, view)
-      const read = readFrame(image, reference, result.transfer)
-      const missing = read.verdict.missing.filter(
-        ({ id }) => frame - (added.get(id) ?? -Infinity) >= JOIN_FRAMES,
-      )
+      const read = readFrame(image, reference, result.transfer, world.pixelError)
+      const joined = ({ id }: Absent) => frame - (added.get(id) ?? -Infinity) >= JOIN_FRAMES
+      const missing = read.verdict.missing.filter(joined)
       // The first frame, and the first that misses an object, written for a person to look at.
       if (options.dump && (frame === 0 || (missing.length && !dumped++)))
         dumpFrame(options.dump, frame, image, reference, read.drawn, read.transfer)
@@ -204,8 +213,17 @@ export async function playPath(
             `VISIBLE_LAW_UNREAD: seed ${seed} ${regime}: the engine's image names ${(100 * result.agreement).toFixed(1)} % of the reference's pixels alike at best (${read.transfer}) — the ID view or the projection is misread${options.dump ? `; see ${options.dump}` : '; --dump <dir> writes what was seen'}`,
           )
       }
-      for (const { id, pixels } of missing)
-        result.missing.push({ frame, id, kind: kinds.get(id) ?? '?', pixels })
+      const shownNow = pixelsOf(reference)
+      const loss = (absent: Absent): Loss => ({
+        ...absent,
+        frame,
+        kind: kinds.get(absent.id) ?? '?',
+        entering: (before.get(absent.id) ?? 0) < LEAST_PIXELS,
+        after: EVENTS.filter((one) => one.frame <= frame).at(-1)?.kind ?? 'none',
+      })
+      for (const absent of missing) result.missing.push(loss(absent))
+      for (const absent of read.verdict.thin.filter(joined)) result.thin.push(loss(absent))
+      before = shownNow
       result.frames++
     }
     return result
@@ -214,17 +232,19 @@ export async function playPath(
   }
 }
 
-/** The engine's image read as identifiers and judged against `reference`, through `held` — or, on
+/** The engine's image read as identifiers and judged against `reference` at the view's screen error
+ *  `pixelError`, through `held` — or, on
  *  the first frame, through the transfer under which it names the most of the reference's pixels
  *  alike (`palette.ts`). */
 function readFrame(
   image: { rgba: Uint8Array; width: number; height: number },
   reference: Uint16Array,
   held: Transfer | undefined,
+  pixelError: number,
 ) {
   const tried = (held ? [held] : TRANSFERS).map((transfer) => {
     const drawn = engineIds(image.rgba, image.width, image.height, transfer)
-    return { transfer, drawn, verdict: judgeImages(reference, drawn) }
+    return { transfer, drawn, verdict: judgeImages(reference, drawn, image.width, pixelError) }
   })
   return tried.reduce((best, next) =>
     next.verdict.agreement > best.verdict.agreement ? next : best,
