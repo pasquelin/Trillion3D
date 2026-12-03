@@ -4,7 +4,7 @@ import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { followPlacementRows, MOVE_NONE, rootRankOfRow, rowRoots } from './update.ts'
 import { resized } from '../../../math/src/sequence/resized.ts'
 import { takeCellsMoved } from '../geometry/partition/rowCells.ts'
-import type { PlacementRows } from './rows/rows.ts'
+import { rootParentOf, type PlacementOf, type PlacementRows } from './rows/rows.ts'
 import { linkWorldCell, waitWorldRow } from '../frame/prepare/worldRoot.ts'
 import { rootMark } from '../geometry/dag/placement/rootReach.ts'
 import type { DrawDistance, RootParent } from '../geometry/selection/types.ts'
@@ -13,12 +13,14 @@ import { shadowsFollowDrawDistance } from '../lighting/shadows/casters/followCha
 import { CAUSE } from '../diagnostic/why/names.ts'
 
 /** What a GPU cut holds of a root that its rows decide: parked or taken, its mark, the distances it
- *  is drawn at, the group above its root. */
+ *  is drawn at, the group above its root — its row's (`rootParentOf`), or its node's for a root no
+ *  row places. */
 type RootWords = {
   parked?: boolean
   mark?: number
   reach?: number
   drawDistance?: DrawDistance
+  placement?: PlacementOf
   rootParent?: RootParent
 }
 
@@ -37,7 +39,7 @@ export function writeRootWords(
   cut.parkWorld(rank, !!root.parked)
   cut.markWorld(rank, rootMark(root))
   cut.drawDistanceWorld(rank, root.drawDistance)
-  if (!cut.rootParentWorld(rank, root.rootParent)) askNodeRoom(rt)
+  if (!cut.rootParentWorld(rank, rootParentOf(root))) askNodeRoom(rt)
 }
 
 /** Hands a root that was parked or taken, or began or stopped casting, or is drawn at other
