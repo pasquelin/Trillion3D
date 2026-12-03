@@ -9,27 +9,25 @@ import type { BenchGpu } from '../../machine/device.ts'
 import type { World } from '../../../../packages/sdk-browser/src/session/world/world.ts'
 import { createClock, runFrames, settleLoading } from '../../capture/frames.ts'
 import { readRgba } from '../../capture/capture.ts'
-import { HIDDEN_RELEASE_MS } from '../../../../packages/sdk-browser/src/session/world/pageLeave.ts'
-import { EVENTS, FRAME_SECONDS, MATERIALS, PATH_FRAMES, boxMesh, centreOf } from './scene.ts'
+import { EVENTS, FRAME_SECONDS, PATH_FRAMES } from './scene.ts'
 import { eyeAt, visibleScene } from './scene.ts'
 import type { Regime, SceneBox } from './scene.ts'
 import { referenceIds, type RefView } from './reference.ts'
 import { LEAST_PIXELS, pixelsOf, readFrame, type Absent } from './judge.ts'
 import type { Transfer } from './palette.ts'
 import { watchFrames } from './watch.ts'
+import { createPairing } from './pairing.ts'
 import { dumpFrame } from './dump.ts'
+import { FOV, NEAR, build, hideAndShow, neutralView, paintsOf } from './stage.ts'
+import type { Engine, Paints } from './stage.ts'
 
-/** The engine's module as the law uses it: its world and its object API. */
-type Engine = typeof import('../../../../packages/sdk-browser/src/index.ts')
-
-/** The camera's field, in degrees, and its near plane: the reference draws with the same. */
-const FOV = 60,
-  NEAR = 0.1
 /** The still frames given the quiet cells to merge and go live before the path: three seconds of
  *  the world's clock, the quiet window (`QUIET_MS`) six times over. */
 const SETTLE_FRAMES = 180
 /** The frames an object added mid-path is given to join before it is judged: a join, not a loss. */
 const JOIN_FRAMES = 30
+/** The engine frames a path's frame is given to show an image drawn with its pose. */
+const MOST_TRIES = 8
 /** The least share of the reference's covered pixels the engine's image must name alike on the
  *  path's first frame: below it the ID view is misread (colours, projection), not the engine. */
 const LEAST_AGREEMENT = 0.9
@@ -48,92 +46,17 @@ export type PathResult = {
   agreement: number
   missing: Loss[]
   thin: Loss[]
+  /** The path's frames the engine showed no image of their own pose for within `MOST_TRIES` of its
+   *  frames — held, never judged (`pairing.ts`) —, and those it needed more than one for. */
+  unpaired: number[]
+  retried: number
+  /** The path's frames whose image the engine said it drew with their own pose, the canvas holding
+   *  the previous image to the byte while the eye moved: a presentation one frame late. */
+  staleShown: number[]
   /** How the engine's output carries a colour to the image, as its first frame read it. */
   transfer?: Transfer
   /** How a path that left no result ended (`run.ts`): none for one played to its end. */
   ended?: string
-}
-
-/** The materials the objects share: unlit, white, each object's colour its vertices'. */
-const paintsOf = ({ material }: Engine) =>
-  Array.from({ length: MATERIALS }, (_, k) =>
-    material.meshBasic({
-      color: '#ffffff',
-      vertexColors: true,
-      side: k === 1 ? 'double' : 'front',
-      name: `visible-law-${k}`,
-    }),
-  )
-
-type Paints = ReturnType<typeof paintsOf>
-
-/** The meshes of `boxes` made in `world` wearing `paints`, each placed at its box's centre, by
- *  identifier. */
-function build(engine: Engine, world: World, boxes: readonly SceneBox[], paints: Paints) {
-  const { buffer, geometry, object } = engine
-  const meshes = new Map<number, { position: { x: number; set(...v: number[]): void } }>()
-  for (const box of boxes) {
-    const data = boxMesh(box)
-    const shape = geometry.createBuffer({
-      position: buffer.float32(data.positions, 3),
-      normal: buffer.float32(data.normals, 3),
-      color: buffer.float32(data.colors, 3),
-      index: buffer.uint32(data.indices),
-    })
-    const mesh = object.mesh(shape, paints[box.material])
-    mesh.position.set(...centreOf(box))
-    world.scene.add(mesh)
-    meshes.set(box.id, mesh)
-  }
-  return meshes
-}
-
-/**
- * The view as an object-ID view: every step between a surface's colour and the image that would
- * move it taken off by the engine's own switches — no display curve nor film curve, an exposure of
- * 1, no vignette, sharpening, local exposure, bloom, ambient occlusion, grain or fringe — and the
- * temporal accumulation bypassed (`no-temporal-aa`): each image is its own frame's, a hole the
- * history would hide for a few frames shows. The camera takes the canvas's shape and the field and
- * near plane the reference draws with.
- */
-function neutralView(world: World, canvas: { width: number; height: number }) {
-  world.toneMapping = 'none'
-  world.exposure = 1
-  world.vignette = 0
-  world.sharpness = 0
-  world.exposureSettings = {
-    localExposureHighlightContrast: 1,
-    localExposureShadowContrast: 1,
-    localExposureDetailStrength: 1,
-  }
-  world.bloom = { bloomQuality: 'off' }
-  world.ambientOcclusion = { ambientOcclusion: false }
-  world.film = { filmGrainIntensity: 0, chromaticAberration: 0 }
-  world.colorGrading = { toneCurveAmount: 0, expandGamut: 0, blueCorrection: 0 }
-  world.diagnostic.mode = 'no-temporal-aa'
-  if (world.diagnostic.mode !== 'no-temporal-aa')
-    throw new Error(
-      `VISIBLE_LAW: the engine draws no view no-temporal-aa (${world.diagnostic.mode})`,
-    )
-  Object.assign(world.camera, {
-    fov: FOV,
-    near: NEAR,
-    far: 500,
-    aspect: canvas.width / canvas.height,
-  })
-}
-
-/** The page hidden past `HIDDEN_RELEASE_MS` and shown again: its session given back and opened
- *  anew, every merged cell waiting again on its mesh (`assemblies.ts`, `reopen`). */
-async function hideAndShow() {
-  const document = globalThis.document as unknown as Record<string, unknown> & EventTarget
-  const show = (hidden: boolean) => {
-    Object.assign(document, { hidden, visibilityState: hidden ? 'hidden' : 'visible' })
-    document.dispatchEvent(new Event('visibilitychange'))
-  }
-  show(true)
-  await new Promise((done) => setTimeout(done, HIDDEN_RELEASE_MS + 1000))
-  show(false)
 }
 
 /** Plays the path of `regime` over the scene of `seed`; `reopen` injects the page's reopen, `dump`
@@ -164,7 +87,16 @@ export async function playPath(
     world.camera.position.set(...eye)
     world.camera.lookAt(...look)
   }
-  const result: PathResult = { seed, regime, frames: 0, agreement: 1, missing: [], thin: [] }
+  const result: PathResult = {
+    ...{ seed, regime, frames: 0, agreement: 1, missing: [], thin: [] },
+    ...{ unpaired: [], retried: 0, staleShown: [] },
+  }
+  // Every engine frame posed in its own `beforeFrame` hook, each image shown noted with its pose.
+  const pairing = createPairing()
+  const unhooks = [
+    world.beforeFrame(() => pose(pairing.posed())),
+    world.onFrame(({ metrics }) => pairing.ended(metrics.frameVerdict)),
+  ]
   let closeWatch = () => {}
   try {
     pose(0)
@@ -174,7 +106,7 @@ export async function playPath(
       await new Promise((done) => setTimeout(done, 1))
     }
     await settleLoading(frames, clock, 300_000)
-    await runFrames(frames, clock, SETTLE_FRAMES, () => pose(0))
+    await runFrames(frames, clock, SETTLE_FRAMES)
     const watch = await watchFrames(world, options.dump ?? '', options.dumpFrames ?? null)
     closeWatch = () => watch?.close()
     const added = new Map<number, number>()
@@ -182,6 +114,8 @@ export async function playPath(
     let dumped = 0
     /** Each object's pixels in the previous frame's reference. */
     let before = new Map<number, number>()
+    /** The image judged last. */
+    let last: Uint8Array | null = null
     for (let frame = 0; frame < PATH_FRAMES; frame++) {
       for (const event of EVENTS.filter((one) => one.frame === frame))
         await inject(event.kind, {
@@ -195,22 +129,34 @@ export async function playPath(
           reopen: options.reopen,
           seed,
         })
+      pairing.want(frame)
       if (event(frame, 'reopen') && options.reopen) await settleLoading(frames, clock, 300_000)
-      await runFrames(frames, clock, 1, () => pose(frame))
+      // Frames given until the canvas holds an image drawn with this frame's pose.
+      let tries = 0
+      while (pairing.shown !== frame && tries++ < MOST_TRIES) await runFrames(frames, clock, 1)
+      if (tries > 1) result.retried++
+      if (pairing.shown !== frame) {
+        result.unpaired.push(frame)
+        continue
+      }
       const image = await readRgba(rig.gpu, rig.gpu.held.device!, context.current!)
+      if (regime !== 'still' && last && sameBytes(last, image.rgba)) result.staleShown.push(frame)
+      last = image.rgba
       const { eye, look } = eyeAt(regime, frame)
       const view: RefView = { eye, look, fov: FOV, near: NEAR, ...image }
       // Every object standing drawn by the reference, one added mid-path from its adding on — what
       // it hides is hidden —, judged once it had its frames to join.
       const shown = [...boxes, ...late.filter(({ id }) => added.has(id))]
       const reference = referenceIds(shown, view)
+      // The first frame judged reads the transfer and checks the read (`LEAST_AGREEMENT`).
+      const first = !result.transfer
       const read = readFrame(image, reference, result.transfer, world.pixelError)
       const joined = ({ id }: Absent) => frame - (added.get(id) ?? -Infinity) >= JOIN_FRAMES
       const missing = read.verdict.missing.filter(joined)
-      // The first frame, and the first that misses an object, written for a person to look at.
-      if (options.dump && (frame === 0 || (missing.length && !dumped++)))
+      // The first frame judged, and the first that misses an object, written for a person to look at.
+      if (options.dump && (first || (missing.length && !dumped++)))
         dumpFrame(options.dump, frame, image, reference, read.drawn, read.transfer)
-      if (frame === 0) {
+      if (first) {
         result.agreement = read.verdict.agreement
         result.transfer = read.transfer
         if (result.agreement < LEAST_AGREEMENT)
@@ -224,6 +170,7 @@ export async function playPath(
         injected: EVENTS.filter((one) => one.frame === frame).map(({ kind }) => kind),
         lastEvent: after,
         late: [...added.keys()],
+        tries,
       })
       const loss = (absent: Absent): Loss => ({
         ...absent,
@@ -240,9 +187,14 @@ export async function playPath(
     return result
   } finally {
     closeWatch()
+    for (const unhook of unhooks) unhook()
     world.dispose()
   }
 }
+
+/** Whether two images hold the same bytes. */
+const sameBytes = (a: Uint8Array, b: Uint8Array) =>
+  a.length === b.length && a.every((value, k) => value === b[k])
 
 /** Whether `frame` holds an event of `kind`. */
 const event = (frame: number, kind: string) =>
