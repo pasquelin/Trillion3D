@@ -1,7 +1,8 @@
 // THE ONE READ POLICY (`checked`): a failure that may pass — the network, a 408, 425, 429, 5xx — is
 // asked again after a full-jitter wait, never at once, jittered above the server's Retry-After; a
-// 4xx that would fail again is asked once. Its body (`resume.test.ts`) and its gate
-// (`connectivity.test.ts`) have tests of their own.
+// 4xx that would fail again is asked once. Its body (`resume.test.ts`), its gate
+// (`connectivity.test.ts`), the judgement of a failed request (`judge.test.ts`) and the page's
+// policy (`policyRefused.test.ts`, `importRefused.test.ts`) have tests of their own.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { checked, refusedStatus, retriableError } from './checked.ts'

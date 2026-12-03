@@ -374,9 +374,10 @@ still go: a local server or a service worker may answer. A read whose six tries 
 while its origin was reached meanwhile, the browser online, is judged alone: its address and its
 origin's neutral address are probed together — its own answered, however late, CORS or a
 refusal; only its origin's, a block (an ad blocker, a firewall on that path); either silent, the
-network is down and the read waits at its gate, which a probe the page's Content-Security-Policy
-refuses (`connect-src`, its origin's root left out, say) never opens, since such a probe can tell
-nothing of the network —; failing twice more by the network, a second apart, and judged so
+network is down and the read waits at its gate; where the page's Content-Security-Policy refuses
+every probe that could tell (`connect-src` leaving out the probed addresses), what waits there is
+the probe: the gate opens at the end of each of its waits, never while offline, and what fails
+again closes it for the next —; failing twice more by the network, a second apart, and judged so
 again — the browser still online, its probes still saying so —, it is cut off: `cannot read
 <url>: CORS or refused`, or `blocked or refused` (`details.cutOff`). An http address on an https
 page (mixed content), which the browser blocks, is refused at once, but on a local host
@@ -431,13 +432,14 @@ of that origin pass. A failed import carries no status, so it is judged as a rea
 other words than an import's failed fetch (« … dynamically imported module », with its address or
 none, Safari's « Importing a module script failed. ») is the module's own, thrown as it evaluates,
 and `FAMILY_LOAD_FAILED` at once; a `script-src` (`script-src-elem`) violation of the engine's own
-code — the chunk's own address, heard at any time, or one heard since the import was sent that no
-other import named, a chunk it depends on — is `RESOURCE_BLOCKED_BY_POLICY` at once
-(`details.family`, the directive to edit in its message); else the read's judgement above
-decides, at the first answer: silent or offline, the gate closes and the import waits there as
-long as the network is down — `world.loading` says « Waiting for <host> » (`network`) — and goes
-again once the gate's probe answers; answered, or no probe allowed by the page's policy to tell,
-it goes again at once, and failing again so, the chunk is absent or broken: `FAMILY_LOAD_FAILED`
+code — the chunk's own address, heard at any time, or, the import being the only one out, one
+heard since it was sent, a chunk it depends on (with others out, the network decides) — is
+`RESOURCE_BLOCKED_BY_POLICY` at once (`details.family`, the directive to edit in its message), and
+a family refused so stays refused at its next rounds. Otherwise the read's judgement above decides, at the first answer:
+silent, offline, or no probe allowed to tell, the gate closes and the import waits there as long
+as the network is down — `world.loading` says « Waiting for <host> » (`network`) — and goes again
+at the gate's next opening; its origin answered, it goes again at once, and failing again so, the
+chunk is absent or broken: `FAMILY_LOAD_FAILED`
 (`T3D-E090`, `details.family`). Either refusal is told on `world.diagnostic.error` (and
 `world.physics.error`), and the family asked again at the next use, ten seconds later at the
 soonest. Frames that
