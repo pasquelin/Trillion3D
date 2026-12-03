@@ -51,6 +51,7 @@ export async function opened(
 ) {
   server.control.csp = csp
   server.control.faults.clear()
+  server.control.log = undefined
   let ours = false
   const closed = (what: string) => ours || closing() || note(`${what} closed`)
   const context = await browser.newContext()

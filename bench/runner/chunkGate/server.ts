@@ -2,6 +2,7 @@
 // `/dist/`, a blank page at `/` sent with the policy the case sets, and the faults it lays on a
 // path — absent, unavailable, its socket reset — or on every connection, refused while it is down.
 import { existsSync } from 'node:fs'
+import type { Socket } from 'node:net'
 import { join } from 'node:path'
 import { BUNDLE_ENTRY } from '../../../scripts/build/build-bundle.ts'
 import { familyChunks } from '../../../scripts/build/bundle-fold.ts'
@@ -24,8 +25,13 @@ export const ENTRY = `${BASE}${BUNDLE_ENTRY}`
 /** What the server does to a path, `times` more requests. */
 export type Fault = { kind: 'missing' | 'unavailable' | 'reset'; times: number }
 
-/** The server's hand: the page's policy, the faults by path. */
-type Control = { csp: string | undefined; faults: Map<string, Fault> }
+/** The server's hand: the page's policy, the faults by path, and what hears each connection it
+ *  accepts and each request it answers, where a case listens (`log`). */
+type Control = {
+  csp: string | undefined
+  faults: Map<string, Fault>
+  log: ((line: string) => void) | undefined
+}
 
 /** The served bundle's chunk of the family the proof asks — the ragdoll catalogue, whose public
  *  call (`ragdoll.catalogue()`) runs nothing and needs no GPU —, by its file name. Throws, naming
@@ -47,12 +53,13 @@ const REBIND_MS = 100
  *  listens on that port again with a fresh server of the same options: a closed `http.Server` is
  *  never listened on again. */
 export async function gateServer() {
-  const control: Control = { csp: undefined, faults: new Map() }
+  const control: Control = { csp: undefined, faults: new Map(), log: undefined }
   const options: StaticOptions = {
     mounts: [{ prefix: BASE, dir: DIST }],
     // No keep-alive: a reset socket is never a reused one the browser retries on its own.
     headers: { 'cache-control': 'no-store', connection: 'close' },
     answer: (request, response, url) => {
+      control.log?.(`${request.method} ${url.pathname}${url.search}`)
       if (url.pathname === '/favicon.ico') return reply(response, 204)
       if (url.pathname === '/') {
         if (control.csp) response.setHeader('content-security-policy', control.csp)
@@ -71,7 +78,12 @@ export async function gateServer() {
       return true
     },
   }
-  let server = staticServer(options)
+  /** A server of `options`, each connection it accepts told to `control.log`. */
+  const made = () =>
+    staticServer(options).on('connection', (socket: Socket) =>
+      control.log?.(`connection accepted from port ${socket.remotePort}`),
+    )
+  let server = made()
   const port = await listen(server)
   const goDown = () =>
     new Promise<void>((done) => {
@@ -80,7 +92,7 @@ export async function gateServer() {
     })
   /** A fresh server on `port`, asked again while the port is still in use (`EADDRINUSE`). */
   async function comeBack() {
-    server = staticServer(options)
+    server = made()
     for (let tries = 1; ; tries++)
       try {
         return await listen(server, port)

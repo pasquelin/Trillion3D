@@ -1,5 +1,5 @@
 // The chunk gate proof's cases (`chunkGate.ts`), each with its expected outcome and its time bound,
-// run in one browser: a fresh page each, the server's faults and policy set for it alone.
+// run by `runner.ts`: a fresh page each, the server's faults and policy set for it alone.
 import { readdirSync } from 'node:fs'
 import type { Browser, Page } from 'playwright'
 import { BASE, DIST, type Fault, type GateServer } from './server.ts'
@@ -34,10 +34,10 @@ export type Row = {
 
 /** What every case of one browser shares: the server, the family's chunk by file name, and the
  *  words of failed imports gathered for the report (case f). */
-type Shared = { server: GateServer; chunkName: string; wordings: string[] }
+export type Shared = { server: GateServer; chunkName: string; wordings: string[] }
 /** One case's hand: the shared, its browser and that browser's name (`label`), what hears its page
  *  (`watch`), and the policy violations case b kept for case e (`seen`). */
-type Run = Shared & {
+export type Run = Shared & {
   browser: Browser
   label: string
   watch: Watch
@@ -143,6 +143,8 @@ async function throughOutage(run: Run, page: Page, imports: number[]) {
   } catch (error) {
     first = { error }
   }
+  // Every connection and request of the server back is said: whether the browser's end follows one.
+  server.control.log = (line) => watch.note(`server: ${line}`)
   try {
     await server.comeBack()
     watch.note('server back')
@@ -236,7 +238,7 @@ async function importWording(run: Run, name: string): Promise<Row> {
 }
 
 /** The cases in their order, each by its name: b's second fills what e reads. */
-const CASES: [string, (run: Run, name: string) => Promise<Row>][] = [
+export const CASES: [string, (run: Run, name: string) => Promise<Row>][] = [
   ['a. chunk 503 once, then served', (run, name) => failsOnce(run, name, 'unavailable')],
   ['a. chunk reset once, then served', (run, name) => failsOnce(run, name, 'reset')],
   ['b. missing chunk, probes allowed', (run, name) => missingUnderPolicy(run, name, true)],
@@ -246,44 +248,3 @@ const CASES: [string, (run: Run, name: string) => Promise<Row>][] = [
   ['e. refused probe keeps t3d-probe', probeBlockedUri],
   ['f. failed import wording', importWording],
 ]
-
-/** The row of a case that threw: failed, with the first line of its error. */
-const thrown = (name: string, browser: string, error: unknown): Row => ({
-  name,
-  browser,
-  expected: 'the case runs to its end',
-  observed: `threw: ${String((error as Error)?.message ?? error).split('\n')[0]}`,
-  ms: null,
-  pass: false,
-})
-
-/** Every case in a browser of its own that `launch` opens, named `label`, closed after it: a crash
- *  costs one case alone. Each row told to `told` as its case ends, a case that threw a failed row;
- *  each event of its page or browser printed as it happens. */
-export async function cases(
-  label: string,
-  launch: () => Promise<Browser>,
-  shared: Shared,
-  told: (row: Row) => void,
-) {
-  const seen: Violation[] = []
-  for (const [name, play] of CASES) {
-    const started = Date.now()
-    const note = (what: string) =>
-      console.log(`  [${label}, ${name}, ${((Date.now() - started) / 1000).toFixed(1)} s] ${what}`)
-    let browser: Browser | undefined, row: Row
-    let closing = false
-    const watch: Watch = { note, closing: () => closing }
-    try {
-      browser = await launch()
-      browser.on('disconnected', () => closing || note('browser disconnected'))
-      row = await play({ ...shared, browser, label, watch, seen }, name)
-    } catch (error) {
-      row = thrown(name, label, error)
-    } finally {
-      closing = true
-      await browser?.close().catch((error: Error) => note(`closing threw: ${error.message}`))
-    }
-    told(row)
-  }
-}
