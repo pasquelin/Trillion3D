@@ -21,9 +21,10 @@ export function startPhysicsWorker(
     {
       type: 'start',
       protocol: PHYSICS_LAYOUT_VERSION,
-      wasm: new URL(
-        threads > 1 ? './joltPhysicsThreads.wasm' : './joltPhysics.wasm',
-        import.meta.url,
+      // One literal URL each: a bundler emits a file it names only so.
+      wasm: (threads > 1
+        ? new URL('./joltPhysicsThreads.wasm', import.meta.url)
+        : new URL('./joltPhysics.wasm', import.meta.url)
       ).href,
       budget,
       threads,

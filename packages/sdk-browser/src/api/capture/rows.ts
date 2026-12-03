@@ -1,5 +1,5 @@
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
-import { readySessionOf } from '../../session/world/session.ts'
+import { readAcrossReopens, type readySessionOf } from '../../session/world/session.ts'
 
 /** The pixels of `bottomUp`, a capture's read back bottom row first, top row first. */
 function topRowFirst(bottomUp: Uint8Array, width: number, height: number) {
@@ -42,7 +42,9 @@ function checkedSize(width: number, height: number) {
  * never one of the world: no step of its clock, its clips or its physics, none of its frame hooks,
  * so the world's next frame is the one it would have drawn without the capture (#1598). Every
  * capture's one way to its pixels (`capture.buffer`, `capture.model`), its size checked at once
- * (`checkedSize`).
+ * (`checkedSize`). It reads through a lease on the world's session (`readAcrossReopens`): a
+ * session the world replaces while it draws — a lost device, a page hidden long — is drawn again
+ * from the next one; a world disposed refuses it by name (`WORLD_DISPOSED`).
  */
 export async function capturedRows(
   world: object,
@@ -51,7 +53,9 @@ export async function capturedRows(
   read: (session: CaptureSession) => Promise<Uint8Array>,
 ) {
   checkedSize(width, height)
-  const session = await readySessionOf(world)
-  await session.frameWaits()
-  return { width, height, data: topRowFirst(await read(session), width, height) }
+  const bottomUp = await readAcrossReopens(world, async (session) => {
+    await session.frameWaits()
+    return read(session)
+  })
+  return { width, height, data: topRowFirst(bottomUp, width, height) }
 }

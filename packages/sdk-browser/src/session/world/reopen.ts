@@ -18,23 +18,49 @@ type Reopening = { causes: Set<ReopenCause>; start: number; frames: number; tick
 type ReopenState = {
   wanted: Set<ReopenCause>
   ends: WeakMap<object, End>
+  /** The last session's close a reopen made: the next one is linked to it (`End.next`). */
+  last: End | null
   reopening: Reopening | null
   since: number
   frame: ((callback: () => void) => unknown) | undefined
 }
 
-/** A session's close: whether it came, and the waits it ends (`untilEnded`) — each one there
- *  until it is over. */
-type End = { over: boolean; readonly waits: Set<() => void> }
-const newEnd = (): End => ({ over: false, waits: new Set() })
+/** A session's close: whether it came, why — the causes of the reopen it closed for, none for a
+ *  world disposed or a reopen no cause asked —, the close of the session a reopen closed next, and
+ *  the waits it ends (`untilEnded`) — each one there until it is over. */
+type End = {
+  over: boolean
+  causes: readonly ReopenCause[]
+  next: End | null
+  readonly waits: Set<() => void>
+}
+const newEnd = (): End => ({ over: false, causes: [], next: null, waits: new Set() })
 const endOf = ({ ends }: ReopenState, session: object) => entryOf(ends, session, newEnd)
 
-/** `session` closed: every wait on it ends. */
-function endSession(state: ReopenState, session: object) {
+/** `session` closed, for `causes` (none by default): every wait on it ends. */
+function endSession(state: ReopenState, session: object, causes: readonly ReopenCause[] = []) {
   const end = endOf(state, session)
   end.over = true
+  end.causes = causes
   for (const stop of end.waits) stop()
   end.waits.clear()
+  return end
+}
+
+/** `session` closed by a reopen for `causes`, linked after the close before it. */
+function reopenedFrom(state: ReopenState, session: object, causes: readonly ReopenCause[]) {
+  const end = endSession(state, session, causes)
+  if (state.last) state.last.next = end
+  state.last = end
+}
+
+/** Why `session` closed: its causes, then those of every session a reopen closed after it, each
+ *  once — what an operation that waited past several closes says of them. None while it is open. */
+function closedSince(state: ReopenState, session: object) {
+  const causes = new Set<ReopenCause>()
+  for (let end = state.ends.get(session); end?.over; end = end.next ?? undefined)
+    for (const cause of end.causes) causes.add(cause)
+  return [...causes]
 }
 
 /** Settles once `waited` has — rejected as it rejects — or `session` closed, whichever comes first:
@@ -116,6 +142,7 @@ export function worldReopens(
   const state: ReopenState = {
     wanted: new Set(),
     ends: new WeakMap(),
+    last: null,
     reopening: null,
     since: Infinity,
     frame: globalThis.requestAnimationFrame?.bind(globalThis),
@@ -137,9 +164,11 @@ export function worldReopens(
       state.wanted.clear()
       state.since = Infinity
       if (!previous) return
-      endSession(state, previous)
+      reopenedFrom(state, previous, causes)
       joinReopen(state, causes, start)
     },
+    /** Why `session` closed, and every session closed after it (`closedSince`). */
+    closedBy: (session: object): readonly ReopenCause[] => closedSince(state, session),
     /** A session drew: the reopen that led to it is said. */
     drew: () => settle(true),
     /** The page was shown after the reopen in flight waited on it (`pageShown`): its measure starts
