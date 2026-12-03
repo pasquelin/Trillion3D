@@ -24,6 +24,11 @@ larger than the device makes (`maxBufferSize`, its rows padded to 256 bytes), an
 box, are refused by the same name once the world is drawn. Its code is a family of its own
 (`modelCapture`), fetched by the first call.
 
+A capture holds a lease on the world's session while it draws, as `pose.runPath` does: a session
+the world replaces meanwhile — a lost device, a page hidden longer than the lease's minute — is
+drawn again from the next one, never refused for it; a world disposed before the image is read
+refuses the capture by name (`WORLD_DISPOSED`).
+
 Deterministic image: `world.camera.set(pose)`, then `await capture.buffer(...)`. `awaitPages()`
 rejects a requested URL that failed to load (a background load is retried three times at most); it
 waits for pages, not an image.

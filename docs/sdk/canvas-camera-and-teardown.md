@@ -17,7 +17,13 @@ eye where its sphere fits the narrower side of a view of that field and shape �
 field, 50°, and a square picture when none is given: give the camera's field and the canvas's shape.
 `pose.pointOfInterest(name, pose)` names one, `pose.runPath(world, poses, { images })` replays a
 path, one display frame per pose, and answers the frames drawn, their CPU time summarized and the
-display cadence.
+display cadence. The run holds a lease on the world's session: its page hidden — a background tab,
+a window covered on some systems —, the world keeps the session up to a minute instead of ten
+seconds, and the run takes up where it stopped once the page is shown. A session the world replaces
+under it all the same — its page hidden longer, its device lost, an option it cannot take in place —
+is followed by the next one, its warmup drawn again, and said in `reopens` (`{ frame, causes }`); a
+world disposed ends the run with `outcome: 'world-disposed'` and the frames drawn until then,
+`'complete'` otherwise. It never fails for a session the engine replaced.
 
 Render settings and effects:
 
