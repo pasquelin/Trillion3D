@@ -125,19 +125,21 @@ function packed(publishable: boolean) {
 }
 
 // Behaviour: every publication is dry-run first, the compilers before `trillion3d`; the real one
-// only when asked, of a release packed publishable.
-test('the publication dry-runs the six, then publishes them only when asked', () => {
+// only when asked, of a release packed publishable, and staged with provenance: the trusted
+// publisher may only stage, so each waits for the maintainer's approval in Staged Packages.
+test('the publication dry-runs the six, then stages them only when asked', () => {
+  const none = { published: () => false, staged: () => false }
   const dry = packed(false)
-  publishRelease({ out: dry.out, run: dry.run, publish: false, published: () => false })
+  publishRelease({ out: dry.out, run: dry.run, publish: false, ...none })
   assert.equal(dry.commands.length, 6)
-  assert.ok(dry.commands.every((command) => command.endsWith('--dry-run')))
-  assert.match(dry.commands[5], /^npm publish trillion3d\.tgz/)
+  assert.ok(dry.commands.every((command) => command.endsWith('--provenance --dry-run')))
+  assert.match(dry.commands[5], /^npm stage publish trillion3d\.tgz/)
   assert.throws(
-    () => publishRelease({ out: dry.out, run: dry.run, publish: true, published: () => false }),
+    () => publishRelease({ out: dry.out, run: dry.run, publish: true, ...none }),
     /packed private/,
   )
   const real = packed(true)
-  publishRelease({ out: real.out, run: real.run, publish: true, published: () => false })
+  publishRelease({ out: real.out, run: real.run, publish: true, ...none })
   assert.deepEqual(
     real.commands.slice(6),
     real.commands.slice(0, 6).map((c) => c.replace(' --dry-run', '')),
@@ -145,25 +147,24 @@ test('the publication dry-runs the six, then publishes them only when asked', ()
   for (const { root } of [dry, real]) rmSync(root, { recursive: true })
 })
 
-// Behaviour: a package already on npm at this version is skipped, so that a rerun of a publication
-// stopped halfway publishes the rest in order; an archive missing stops it before any npm command.
-test('the publication skips a version already published and refuses a missing archive', () => {
+// Behaviour: a package already on npm at this version, or already staged and waiting for approval,
+// is skipped, so that a rerun of a publication stopped halfway stages the rest in order and never
+// stages one twice; an archive missing stops it before any npm command.
+test('the publication skips a version published or staged and refuses a missing archive', () => {
   const release = packed(true)
-  const done = new Set(
-    releaseNames()
-      .slice(0, 2)
-      .map((name) => `${name}@1.0.0`),
-  )
+  const [first, second, third] = releaseNames().map((name) => `${name}@1.0.0`)
   const result = publishRelease({
     out: release.out,
     run: release.run,
     publish: true,
-    published: (spec) => done.has(spec),
+    published: (spec) => spec === first || spec === second,
+    staged: (spec) => spec === third,
   })
   assert.deepEqual(result.skipped, releaseNames().slice(0, 2))
+  assert.deepEqual(result.waiting, releaseNames().slice(2, 3))
   const rest = releaseNames()
-    .slice(2)
-    .map((name) => `npm publish ${name.replace(/\W/g, '-')}.tgz`)
+    .slice(3)
+    .map((name) => `npm stage publish ${name.replace(/\W/g, '-')}.tgz --provenance`)
   assert.deepEqual(release.commands, [...rest.map((c) => `${c} --dry-run`), ...rest])
   release.commands.length = 0
   rmSync(join(release.out, 'trillion3d.tgz'))
@@ -174,6 +175,7 @@ test('the publication skips a version already published and refuses a missing ar
         run: release.run,
         publish: false,
         published: () => false,
+        staged: () => false,
       }),
     /archive missing/,
   )
