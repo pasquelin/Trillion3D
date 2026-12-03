@@ -7,9 +7,10 @@
 // one thinner is noted thin, never a failure — the thin ones lost on the frame they come into view
 // or from behind another (`entering`) are counted apart, for a person to read.
 //   node bench/dawn/laws/visible/run.ts [--seeds 1-8] [--regimes still,moving,fast] [--reopen]
-//     [--display 640x360] [--dump <dir>]
+//     [--display 640x360] [--dump <dir> [--dump-frames <a-b>]]
 // `--dump` writes each path's first frame, and its first that misses an object, under
-// `<dir>/<seed>-<regime>/` (`dump.ts`).
+// `<dir>/<seed>-<regime>/` (`dump.ts`); `--dump-frames` every frame of the range besides, each with
+// its log (`watch.ts`) — for one path, name it alone (`--seeds 2 --regimes fast`).
 // `--reopen` hides the page past the engine's release delay at the path's event frame (ten seconds
 // a path), its session opened again. Each path plays in a process of its own (`path.ts`). One bench
 // at a time on the machine (`../../runs/lock.ts`). The report, JSON and Markdown, lands in
@@ -33,6 +34,7 @@ const { values } = parseArgs({
     regimes: { type: 'string', default: REGIMES.join(',') },
     reopen: { type: 'boolean', default: false },
     dump: { type: 'string' },
+    'dump-frames': { type: 'string' },
     display: { type: 'string', default: '640x360' },
   },
 })
@@ -81,6 +83,7 @@ for (const seed of seeds)
     args.push('--display', values.display)
     if (values.reopen) args.push('--reopen')
     if (values.dump) args.push('--dump', join(values.dump, `${seed}-${regime}`))
+    if (values['dump-frames']) args.push('--dump-frames', values['dump-frames'])
     const child = await runChild(args, env, false, 1800_000)
     const result = existsSync(file)
       ? (readJson(file) as PathResult)
@@ -112,6 +115,21 @@ const lines = [
           )
           .join('; ') || '—'
       } |`,
+  ),
+  '',
+  '## Thin, lost on the frame they came into view or from behind another',
+  '',
+  'Not failures (`judge.ts`, THE RULE), but what the rule cannot call: read them.',
+  '',
+  ...results.flatMap(({ seed, regime, thin }) =>
+    thin
+      .filter(({ entering }) => entering)
+      .sort((a, b) => b.thickness - a.thickness || b.pixels - a.pixels)
+      .slice(0, 8)
+      .map(
+        (one) =>
+          `- seed ${seed} ${regime}, frame ${one.frame}: ${one.id} ${one.kind}, ${one.pixels} px, ${one.thickness} thick, after ${one.after}`,
+      ),
   ),
   '',
   failed.length

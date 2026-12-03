@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { boxMesh, visibleScene, type SceneBox } from './scene.ts'
 import { MOST_OBJECTS, TRANSFERS, idColor, idLinear, idOf, srgbEncode } from './palette.ts'
 import { referenceIds, type RefView } from './reference.ts'
+import { frameRange } from './watch.ts'
 
 test('every identifier reads back from its colour through either transfer, a blended edge names none', () => {
   for (const transfer of TRANSFERS) {
@@ -94,4 +95,11 @@ test('the reference draws every box whole, the nearest at each pixel, behind the
   assert.equal(at(32, 27), 1, 'the farther box around it')
   assert.ok(!ids.includes(3), 'nothing behind the eye')
   assert.ok(ids.includes(4), 'a box through the near plane is drawn')
+})
+
+test('a range of frames to dump is two frames, the first not past the last', () => {
+  assert.deepEqual(frameRange('58-64'), [58, 64])
+  assert.deepEqual(frameRange('61-61'), [61, 61])
+  assert.throws(() => frameRange('64-58'), /--dump-frames/)
+  assert.throws(() => frameRange('61'), /--dump-frames/)
 })
