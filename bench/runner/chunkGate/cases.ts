@@ -17,9 +17,11 @@ import {
   type Watch,
 } from './page.ts'
 
-/** How long the server refuses every connection in the outage case by default, ms, and the most
- *  imports of the chunk it may see meanwhile: a loop would send far more. */
-export const OUTAGE_MS = 30_000
+/** How long the server refuses every connection in the outage case by default, ms — past the
+ *  gate's longest wait, 8 s — and the most imports of the chunk it may see meanwhile: a loop would
+ *  send far more. 15 s, not 30: a launched Chrome ends on a SIGTERM no process of the proof sends
+ *  about 30 s into a long outage (#1635). */
+export const OUTAGE_MS = 15_000
 const OUTAGE_IMPORTS_MAX = 12
 
 /** One case's line of the table. */
