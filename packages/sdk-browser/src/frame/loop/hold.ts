@@ -187,12 +187,11 @@ export function holdWebgpuFrame(rt: WebgpuPagesRuntime, device: GPUDevice) {
 }
 
 /** An image asked, `because` the reason it is drawn by (`BECAUSE`): it enters the accumulation, its
- *  verdict noted (`run.imageAsked`) — published once it is submitted (`imageDrawn`), or as not drawn
- *  (`imageNotDrawn`), never here. */
+ *  verdict noted (`run.imageAsked`) — published and traced once it is submitted (`imageDrawn`), or
+ *  as not drawn (`imageNotDrawn`), never here. */
 function drawImage(rt: WebgpuPagesRuntime, verdict: number, because: number, unsettled: number) {
   const { run } = rt,
     asked = run.imageAsked
-  if (rt.diag.traceEnabled) traceDrawnFrame(rt, verdict, because, unsettled)
   // Only an image that is drawn enters the accumulation: a held one leaves it as is (#26), and one
   // not drawn puts it back (`undoTaaFrame`).
   beginTaaFrame(rt, run.gate.cam)
@@ -213,6 +212,7 @@ export function imageDrawn(rt: WebgpuPagesRuntime) {
   const { run } = rt,
     asked = run.imageAsked
   if (asked.verdict < 0) return
+  if (rt.diag.traceEnabled) traceDrawnFrame(rt, asked.verdict, asked.because, asked.unsettled)
   if (asked.forSlot)
     drawnForSlot(
       rt,
