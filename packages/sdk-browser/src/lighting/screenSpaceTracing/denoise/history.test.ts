@@ -86,10 +86,7 @@ test('the kept surface moves at its image’s submit alone: a dropped image keep
   dropSubmitted(keep(11))
   assert.deepEqual({ keptFrame: meta.keptFrame, slot: meta.slot }, kept, 'nothing kept')
   commitSubmitted(keep(11))
-  assert.deepEqual(
-    [meta.keptFrame, meta.previousKept, meta.slot, meta.staged],
-    [11, 10, 1 - kept.slot, undefined],
-  )
+  assert.deepEqual([meta.keptFrame, meta.previousKept, meta.slot], [11, 10, 1 - kept.slot])
 })
 
 // Two images encoded before either is submitted: each submit commits what its own encoder wrote —

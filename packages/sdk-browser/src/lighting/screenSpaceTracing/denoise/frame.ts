@@ -3,7 +3,7 @@ import { madeBytesOf } from '../../../gpu/core/textureBytes.ts'
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { dispatchOn } from '../../../gpu/core/computeStages.ts'
 import { loadOnlyUsage } from '../../../gpu/core/loadOnlyTarget.ts'
-import { commitEncoderOnSubmit } from '../../../gpu/core/frameRetire.ts'
+import { stampRecord } from '../../../gpu/core/stampOnSubmit.ts'
 import { turnOnSubmit } from '../../../gpu/core/turnOnSubmit.ts'
 import { SCREEN_SPACE_BINDINGS as B } from '../rayCastWgsl.ts'
 import { SCREEN_SPACE_GROUP_SIDE } from '../screenSpaceQuality.ts'
@@ -123,9 +123,6 @@ export function createDenoiseMeta(device: GPUDevice, width: number, height: numb
     keptFrame: -2,
     previousKept: -2,
     slot: 1,
-    /** The keep encoded and not submitted yet (`encodeDenoiseKeep`): it becomes the kept surface once its image is submitted, and an image dropped leaves the kept one as it was (the encoder is held weakly, so a dropped one is not kept alive). */
-    staged: undefined as
-      { frame: number; slot: number; encoder: WeakRef<GPUCommandEncoder> } | undefined,
     /** The bytes its kept surfaces hold: what a retire of it declares. */
     bytes: madeBytesOf([...depth, ...normals]),
     destroy() {
@@ -307,7 +304,7 @@ export function encodeDenoise(
 
 /**
  * THE SURFACE OF THIS IMAGE KEPT for the next image's accumulation, once an image: the first signal to ask writes it, the others find it done. It is written in the slot the last
- * kept surface is not in, and counts as kept once the encoder that wrote it is submitted (`commitOnSubmit`): an image encoded then dropped keeps the surface it found.
+ * kept surface is not in, and counts as kept once the encoder that wrote it is submitted (`stampRecord`): an image encoded then dropped keeps the surface it found.
  */
 export function encodeDenoiseKeep(
   device: GPUDevice,
@@ -319,11 +316,11 @@ export function encodeDenoiseKeep(
   width: number,
   height: number,
 ) {
-  if (
-    meta.keptFrame === frame ||
-    (meta.staged?.encoder.deref() === encoder && meta.staged.frame === frame)
-  )
-    return
+  // The keep of this encoder (`stampRecord`), staged once an image: it becomes the kept surface once
+  // its image is submitted, and an image dropped leaves the kept one as it was.
+  if (meta.keptFrame === frame) return
+  const staged = stampRecord(encoder, meta, newKeep, applyKeep)
+  if (staged.owner === encoder && staged.frame === frame) return
   const slot = 1 - meta.slot
   const group = groupFor(
     device,
@@ -346,37 +343,19 @@ export function encodeDenoiseKeep(
     ceilDiv(height, SCREEN_SPACE_GROUP_SIDE),
   )
   pass.end()
-  meta.staged = { frame, slot, encoder: new WeakRef(encoder) }
-  // Kept only if this encoder is the one submitted: one dropped never commits (`commitOnSubmit`).
-  const { byEncoder, commit } = keepCommitsOf(meta)
-  byEncoder.set(encoder, meta.staged)
-  commitEncoderOnSubmit(encoder, commit)
+  staged.owner = encoder
+  staged.frame = frame
+  staged.slot = slot
 }
 
-/** Each meta's commit and what each encoder staged of it (`encodeDenoiseKeep`), made at its first:
- *  no closure an image, the keep of the encoder submitted whatever order they are submitted in. */
-type KeepCommits = {
-  readonly byEncoder: WeakMap<GPUCommandEncoder, { frame: number; slot: number }>
-  readonly commit: (encoder: GPUCommandEncoder) => void
-}
-const keepCommits = new WeakMap<DenoiseMeta, KeepCommits>()
+/** A keep staged (`encodeDenoiseKeep`): the encoder that staged it, the image and the slot. */
+type StagedKeep = { owner: GPUCommandEncoder | undefined; frame: number; slot: number }
+const newKeep = (): StagedKeep => ({ owner: undefined, frame: -2, slot: 0 })
 
-/** `meta`'s commit: the keep the submitted encoder staged becomes the kept surface. */
-function keepCommitsOf(meta: DenoiseMeta) {
-  let made = keepCommits.get(meta)
-  if (made) return made
-  const byEncoder: KeepCommits['byEncoder'] = new WeakMap()
-  made = {
-    byEncoder,
-    commit(encoder) {
-      const staged = byEncoder.get(encoder)
-      if (!staged) return
-      if (meta.staged?.encoder.deref() === encoder) meta.staged = undefined
-      meta.previousKept = meta.keptFrame
-      meta.keptFrame = staged.frame
-      meta.slot = staged.slot
-    },
-  }
-  keepCommits.set(meta, made)
-  return made
+/** The keep the submitted encoder staged becomes the kept surface, the one before it the previous. */
+function applyKeep(meta: DenoiseMeta, staged: StagedKeep) {
+  staged.owner = undefined
+  meta.previousKept = meta.keptFrame
+  meta.keptFrame = staged.frame
+  meta.slot = staged.slot
 }

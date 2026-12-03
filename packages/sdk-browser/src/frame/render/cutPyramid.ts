@@ -66,12 +66,15 @@ export function notePyramidBuilt(
     revision: 0,
     drawn: false,
     born: { bornFirst: 0 },
+    pending: { bornFirst: 0 },
+    taken: false,
   }
   source.revision = rt.run.gate.temporalRevision
   source.drawn = false
   // The placements it sees: those made before now, its encode (`../../geometry/dag/bornMarks.ts`).
   const kept = rt.run.gpuSelection?.poses.kept
-  source.pending = kept && markEncoded(kept)
+  source.taken = !!kept
+  if (kept) markEncoded(kept, source.pending)
   source.viewProj.set(taaRenderMatrix(rt, cam))
   writeClipDepth(source.depthMap, cam.projection)
   source.size[0] = rt.gpu.targetSize[0]
@@ -146,8 +149,7 @@ export function notePyramidDrawn(rt: WebgpuPagesRuntime) {
   if (!source) return
   source.drawn = true
   // The placements made since its encode are the ones it never saw (`../../geometry/dag/bornMarks.ts`).
-  const kept = rt.run.gpuSelection?.poses.kept,
-    { pending } = source
-  source.pending = undefined
-  if (kept && pending) markDrawn(kept, source.born, pending)
+  // In the cut that holds it now, the one it was taken in or the one that replaced it meanwhile.
+  if (source.taken) markDrawn(source.born, source.pending)
+  source.taken = false
 }

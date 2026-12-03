@@ -4,7 +4,12 @@
 import { imageCounted } from '../../frame/loop/imageCount.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { beginCamera } from '../../frame/backend/state/previousCamera.ts'
+import { beginCamera, NEVER_SEEN } from '../../frame/backend/state/previousCamera.ts'
+import { createTaaFrameState } from './frameState.ts'
+import { keepImage } from './velocityFrame.ts'
+import { dropTaaHistory } from './landing.ts'
+import { commitSubmitted } from '../../gpu/core/frameRetire.ts'
+import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { TAA_VIEW } from './bindingsWgsl.ts'
 import { runtime } from './frame.fixture.ts'
 
@@ -38,13 +43,28 @@ test('an image dropped leaves what the image before kept; its retry goes on from
   const state = velocity.frame
   frame(true)
   frame(true)
-  const held = { seen: state.seen, sample: state.sample, accumulated: state.accumulated }
+  const kept = () => ({
+    ...{ seen: state.seen, sample: state.sample, accumulated: state.accumulated },
+    ...{ stood: state.stoodKept, flicker: state.flickerRan, thin: state.thinRan },
+  })
+  const held = kept()
   frame(true, undefined, false)
-  assert.deepEqual(
-    { seen: state.seen, sample: state.sample, accumulated: state.accumulated },
-    held,
-    'nothing kept',
-  )
+  assert.deepEqual(kept(), held, 'nothing kept')
   assert.equal(frame(true)![CUT], 0, 'the retry goes on from the image before')
   assert.equal(state.seen, rt.run.images)
+})
+
+// A history dropped between an image's encode and its submit — the main image held for its slot, the
+// page setting the temporal pass meanwhile — takes none of that image's keep: it holds a history no
+// longer there, which the next image would reproject on textures no pass wrote.
+test('a history dropped while its image waits for its submit takes none of that image’s keep', () => {
+  const state = createTaaFrameState()
+  const rt = {
+    run: { images: 4, gate: { revisions: { scene: 1, resources: 2 } } },
+  } as unknown as WebgpuPagesRuntime
+  const waiting = {} as GPUCommandEncoder
+  keepImage(rt, waiting, state, [8, 4])
+  dropTaaHistory(state)
+  commitSubmitted(waiting)
+  assert.deepEqual([state.hasHistory, state.seen], [false, NEVER_SEEN])
 })
