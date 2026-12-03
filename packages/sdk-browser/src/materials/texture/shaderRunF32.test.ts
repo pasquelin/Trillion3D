@@ -23,3 +23,24 @@ fn matrix(a:vec3f,b:vec3f,v:vec2f,w:vec3f)->array<vec3f,3>{let m=mat2x3f(a,b);le
     [4, 5, 6],
   ])
 })
+
+// A float operator rounds by its type, not by its value's look: `4097.0 * 4097.0` is a whole number
+// past 2²⁴ that binary32 rounds to 16785408, and `3e9 * 3e9` a float product no word wraps. A word's
+// product beside them wraps to 32 bits, unrounded.
+test('every float operator rounds in binary32 and no word operator does, whatever their values', () => {
+  const source = `fn f(x:f32,y:f32,a:u32,b:u32)->array<f32,3>{return array<f32,3>(x*x,y*y,f32((a*b)>>16u));}
+fn w(a:u32,b:u32)->u32{let p=a*b;let s=p+b;return s;}`
+  const single = shaderRun<{
+    f: (...v: number[]) => number[]
+    w: (a: number, b: number) => number
+  }>(source, ['f', 'w'], F32_SCOPE)
+  const double = shaderRun<{ f: (...v: number[]) => number[] }>(source, ['f'], {})
+  const product = Number(BigInt.asUintN(32, 0xfffffff1n * 0x7654321n))
+  assert.deepEqual(single.f(4097, 3e9, 0xfffffff1, 0x7654321), [
+    16785408,
+    Math.fround(9e18),
+    Math.fround(product >>> 16),
+  ])
+  assert.deepEqual(double.f(4097, 3e9, 0xfffffff1, 0x7654321).slice(0, 2), [16785409, 9e18])
+  assert.equal(single.w(0xfffffff1, 0x7654321), (product + 0x7654321) >>> 0)
+})
