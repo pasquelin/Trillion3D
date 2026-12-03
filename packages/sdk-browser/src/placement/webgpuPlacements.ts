@@ -24,14 +24,16 @@ type RootWords = {
 
 /** The words of root `rank` in `cut` written as `root` says them now, each where it differs: a group
  *  the cut cannot hold asks for a cut that can (`askNodeRoom`). The one writer of them, for a root
- *  that flipped (`flipWorld`) and for every root as a cut made beside the running one, packed from
- *  the roots as they stood when it was asked, is adopted (`webgpuGrownCut.ts`, `swapCut`). */
+ *  that flipped (`flipWorld`) and for every root as a cut is adopted (`../frame/prepare/cut.ts`,
+ *  `adoptCut`). A cut that is not the running one — made beside it, not adopted yet — is refused:
+ *  its adoption writes every word from the rows as they stand then. */
 export function writeRootWords(
   rt: WebgpuPagesRuntime,
   cut: NonNullable<WebgpuPagesRuntime['run']['gpuSelection']>,
   rank: number,
   root: RootWords,
 ) {
+  if (cut !== rt.run.gpuSelection) return
   cut.parkWorld(rank, !!root.parked)
   cut.markWorld(rank, rootMark(root))
   cut.drawDistanceWorld(rank, root.drawDistance)
@@ -41,6 +43,8 @@ export function writeRootWords(
 /** Hands a root that was parked or taken, or began or stopped casting, or is drawn at other
  *  distances, or has another group above its root, to the GPU cut. */
 export const flipWorld = (rt: WebgpuPagesRuntime) => (rank: number, root: RootWords) => {
+  // A row write: the running cut holds it at once (`RunState.rowsEpoch`).
+  rt.run.rowsEpoch++
   const cut = rt.run.gpuSelection
   if (cut) writeRootWords(rt, cut, rank, root)
   // Whether it casts (`MOBILITY_SHADOWLESS`) is its mobility's: the caster passes skip it. A root

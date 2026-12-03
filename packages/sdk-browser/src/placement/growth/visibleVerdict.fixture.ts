@@ -46,6 +46,9 @@ export type Verdict = 'self' | 'stand-in' | 'nothing'
 /** One placement drawn by nothing inside the frustum: its rank, its row, and what its words said. */
 export type Missing = { rank: number; row: number; why: string }
 
+/** Why a placement is not drawn by itself when its world in the cut is not its row's. */
+export const ANOTHER_WORLD = 'drawn at another world'
+
 /** The box of a placement that names none: the session's primitive's page (`rootPage`). */
 const PAGE_BOX = Float64Array.of(-1, -1, 0, 1, 1, 0)
 
@@ -124,7 +127,7 @@ export function judgeCut(
     if (words.frame(w, ROOT_WORD) === NO_INDEX) return 'parked in the cut'
     const world = gpuWorlds[w]
     if (!trueWorlds[w].every((v, k) => Math.fround(v) === world[k]))
-      return `drawn at another world (${Array.from(world.subarray(12, 15)).join(',')})`
+      return `${ANOTHER_WORLD} (${Array.from(world.subarray(12, 15)).join(',')})`
     if ((words.frame(w, MARK_WORD) & ROOT_PARENT_MARK) === 0) return ''
     const node = words.frame(w, PARENT_WORD)
     if (node === NO_INDEX) return 'names a group no node holds'

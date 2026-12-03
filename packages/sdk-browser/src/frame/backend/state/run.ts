@@ -231,6 +231,11 @@ export interface WebgpuRunState extends WebgpuBudgetState {
   worldUploadRevision: number
   /** The placements whose world a call wrote since the last upload (`../../render/movedWorlds.ts`). */
   movedWorlds: MovedWorlds
+  /** Raised by every row write — a world named (`noteWorldMoved`), a root's words written
+   *  (`flipWorld`) —: the epoch the running cut is stamped at once it holds what they wrote
+   *  (`GpuSelection.epoch`), at its adoption (`../../prepare/cut.ts`, `adoptCut`) and at each upload
+   *  of the worlds (`../../render/worldUpload.ts`). */
+  rowsEpoch: number
   /** The session's memory funding (`../../prepare/targetFunding.ts`, `../../io/memory.ts`). */
   funding: WebgpuFunding
 }

@@ -71,6 +71,30 @@ test('a merged mesh that joins while a cut is made beside draws where its row st
   }
 })
 
+test('an adopted cut holds no zero world at its first dispatch', async () => {
+  // A merged mesh lands while a cut is made beside the running one: that cut, packed before it,
+  // takes it in its room at its adoption. Judged at once (`frame`), before the frame's upload, its
+  // every placement stands where its row does — its words and worlds the rows' at its adoption.
+  const world = await visibleWorld(MEMBERS, SIDE, mulberry32(3))
+  try {
+    const [cell] = world.cells
+    cell.error = 1e-4
+    askNodeRoom(world.rt)
+    startGrownCut(world.rt)
+    await world.merge(cell)
+    await world.rt.growth?.making
+    world.frame()
+    world.frame()
+    assert.ok(world.stats.swaps > 0, 'a cut was adopted')
+    assert.deepEqual(world.missing, [], said(3, world))
+    const { run } = world.rt
+    assert.equal(typeof run.gpuSelection!.epoch, 'number', 'stamped at its adoption')
+    assert.equal(run.gpuSelection!.epoch, run.rowsEpoch, 'at the rows’ epoch once sent')
+  } finally {
+    world.dispose()
+  }
+})
+
 test('in any order the events land, no member is drawn by nothing inside the frustum', async () => {
   const totals = { standIns: 0, swaps: 0, frames: 0 }
   const failed: string[] = []

@@ -15,6 +15,7 @@ import { admitCutTables } from './targetFunding.ts'
 import { log } from '../../diagnostic/events/log.ts'
 import { cutListCaps } from '../../geometry/dag/lists/cutListCaps.ts'
 import { requestBounds } from '../../geometry/dag/lists/requestSize.ts'
+import { writeRootWords } from '../../placement/webgpuPlacements.ts'
 
 /**
  * The GPU cut, the engine's one cut (#1483): one thread per cluster, each with its own error band.
@@ -122,25 +123,77 @@ function reportCutSteps(
 
 /**
  * `cut` becomes the session's, at open, for a growth or for a compaction of the ranks (`ranks`, the
- * placements it was packed over at their new ranks): the one place a cut takes over what followed
- * the one it replaces. Each placement lies in the HLOD 0 cell its row lies in now
- * (`linkWorldCells`, `worldRoot.ts`): a row moved while the cut was being made included. The old
- * cut is let go.
+ * placements it was packed over at their new ranks): THE ONE PLACE A CUT'S STATE IS MADE, a pure
+ * function of the rows (#1618). Its words, every rank's, as its rows say them now
+ * (`writeRootWords`) — packed from the roots as they stood when it was asked, a row parked, marked,
+ * given distances or a group above its root meanwhile reached the running cut alone —; its worlds:
+ * those of the placements the running cut held copied from it on the GPU, run by run, at their new
+ * ranks (`takeWorldsOf`) — what it was last sent, the poses named since going up with the frame's
+ * send, after the frame keeps the poses the last drawn one drew —, every other written from its row
+ * (`writeRankWorlds`), never one its packing wrote trusted; the poses the last drawn frame drew,
+ * which the velocity and the occlusion measure from, of the placements the running cut held
+ * (`keepPosesOf`); the pool's residency, the pages given up for good with it (`flaggedPages`). All
+ * of it written before the frame encodes its first dispatch, which never reads a world of none.
+ * Each placement lies in the HLOD 0 cell its row lies in now (`linkWorldCells`). The old cut is let
+ * go, and the cut stamped at the rows' epoch (`stampEpoch`). Cost, at the adoption alone: O(ranks)
+ * words compared, a GPU copy a run of ranks kept and one CPU copy of their last sent worlds, the
+ * added placements' worlds sent; none in a frame.
  */
-export function adoptCut(
-  rt: Pick<WebgpuPagesRuntime, 'context' | 'layout' | 'run' | 'gpu' | 'rootWorlds'> &
-    Partial<Pick<WebgpuPagesRuntime, 'services'>>,
-  cut: GpuSelection,
-  ranks?: Renumbering,
-) {
+export function adoptCut(rt: WebgpuPagesRuntime, cut: GpuSelection, ranks?: Renumbering) {
   const { run, layout } = rt,
-    old = run.gpuSelection
-  linkWorldCells(cut, layout.selectionRoots)
-  // The poses the last drawn frame drew, which the velocity and the occlusion measure from, cross
-  // the swap — each at its new rank after a compaction: the new tables were packed at older ones.
+    old = run.gpuSelection,
+    roots = layout.selectionRoots
+  linkWorldCells(cut, roots)
+  const kept = old ? cut.takeWorldsOf(old, layout.worldUpdates, ranks) : 0
   if (old) cut.keepPosesOf(old, ranks)
   old?.dispose()
   run.gpuSelection = cut
+  roots.forEach((root, rank) => writeRootWords(rt, cut, rank, root))
+  writeRankWorlds(rt, cut, roots, kept)
+  cut.updateResidency(layout.clusters.residency, layout.clusters.flaggedPages())
   // Its frame words were packed from the CPU's stretches: the GPU's are written into them again.
   deriveEveryRoot(rt)
+  stampEpoch(run, cut, old)
+}
+
+/** `roots` from rank `first` on, appended into the running cut's room (`appendRoots`), rebuilt from
+ *  their rows as an adoption rebuilds every rank (`adoptCut`): their words and worlds, the worlds the
+ *  host sends holding theirs — a send before their next pose compares them as the cut holds them,
+ *  never as zeros —; the cut stamped at the rows' epoch. */
+export function adoptAppended(
+  rt: WebgpuPagesRuntime,
+  cut: GpuSelection,
+  roots: readonly ClusterRoot<PageRec>[],
+  first: number,
+) {
+  roots.forEach((root, k) => writeRootWords(rt, cut, first + k, root))
+  writeRankWorlds(rt, cut, roots, 0, first)
+  stampEpoch(rt.run, cut, cut)
+}
+
+/** The worlds of `roots[k]` for each `k` from `from`, placement `at + k`, written from their rows
+ *  into the worlds the host sends and sent to `cut`, which compares them with those it holds: O(roots). */
+function writeRankWorlds(
+  rt: Pick<WebgpuPagesRuntime, 'layout'>,
+  cut: GpuSelection,
+  roots: readonly ClusterRoot<PageRec>[],
+  from: number,
+  at = 0,
+) {
+  const count = roots.length - from
+  if (count <= 0) return
+  const { worldUpdates } = rt.layout,
+    named = new Int32Array(count)
+  for (let k = 0; k < count; k++) {
+    named[k] = at + from + k
+    worldUpdates.set(roots[from + k].world.elements, named[k] * MATRIX_VALUES)
+  }
+  cut.updateWorlds(worldUpdates, named)
+}
+
+/** `cut` stamped at the rows' epoch, its words and worlds theirs: unless poses were named since the
+ *  last send — the frame's send takes them, after the frame keeps the poses the last drawn one drew
+ *  —, which leaves it at the epoch of the cut it took its worlds from, `from`. */
+function stampEpoch(run: WebgpuPagesRuntime['run'], cut: GpuSelection, from?: GpuSelection) {
+  cut.epoch = run.movedWorlds.count ? (from?.epoch ?? 0) : run.rowsEpoch
 }

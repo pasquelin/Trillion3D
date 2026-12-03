@@ -102,6 +102,7 @@ type PosesFace = JoinedObject &
     | 'followPoses'
     | 'poses'
     | 'keepPosesOf'
+    | 'takeWorldsOf'
     | 'posesMoving'
     | 'composedPlacement'
     | 'unlinked'
@@ -130,6 +131,15 @@ export function selectionPoses(run: DagRun, live: () => boolean): PosesFace {
         const at = ranks ? ranks.of(w) : w
         if (at >= 0) rewritePlacement(run, at)
       }
+    },
+    takeWorldsOf(older, sent, ranks) {
+      const kept = frames.previous.adoptWorlds(older.poses, ranks)
+      // What it last received of them is what the host sent the older one (`updateWorlds`
+      // compares its next send with it); their exact translations, copied, are sent again at their
+      // next move, whatever its own packing held.
+      packed.worlds.set(sent.subarray(0, kept * 16))
+      frames.forgetOrigin(0, kept)
+      return kept
     },
     get posesMoving() {
       return frames.previous.moving
@@ -161,6 +171,7 @@ type WorldsFace = JoinedObject &
     | 'world'
     | 'cellStates'
     | 'worldRevision'
+    | 'epoch'
     | 'updateWorlds'
     | 'placeInCell'
     | 'waitRow'
@@ -194,6 +205,12 @@ export function selectionWorlds(run: DagRun, live: () => boolean): WorldsFace {
     },
     get worldRevision() {
       return state.worldRevision
+    },
+    get epoch() {
+      return state.epoch
+    },
+    set epoch(epoch) {
+      state.epoch = epoch
     },
     updateWorlds: (next, named) => updateRuntimeWorlds(run, next, named),
     placeInCell: (w, cell, instance, file, main, actor) =>

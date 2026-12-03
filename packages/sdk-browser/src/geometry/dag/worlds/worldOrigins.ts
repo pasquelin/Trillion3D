@@ -36,11 +36,12 @@ export function createWorldOrigins(
   }
   const origins = {
     hostBytes: words.byteLength + next.byteLength,
-    /** Placement `row`'s translation as the GPU no longer holds it — its parent composed another
-     *  there (`../../../placement/compose/gpuCompose.ts`) —: its next `write` sends it, whatever it was. */
-    forget(row: number) {
+    /** Placements `[row, end)`'s translations as the GPU may no longer hold them — a parent
+     *  composed another there (`../../../placement/compose/gpuCompose.ts`), or they were copied from
+     *  the cut this one replaces —: the next `write` of each sends it, whatever it was. */
+    forget(row: number, end = row + 1) {
       // No exact translation is a NaN: the cached words then match none.
-      words.fill(0xffffffff, row * ORIGIN_WORDS, (row + 1) * ORIGIN_WORDS)
+      words.fill(0xffffffff, row * ORIGIN_WORDS, end * ORIGIN_WORDS)
     },
     /** Called only for physical pose changes, never for a camera move: every placement's, or
      *  only those of `named`, increasing — the placements a call moved. Those it sent, increasing,
