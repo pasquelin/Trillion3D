@@ -95,8 +95,9 @@
 // labels took the engine's own names (`pagedShadow.`, the digest hashing each label and ordering the buffers by it): the same bytes in
 // every buffer. Retaken when the cut's view block took the first rank of the placements made since the last drawn frame (`bornFirst`,
 // `geometry/dag/viewLayout.ts`, 512 bytes for 528 with its pad): `pagedShadow.descent.uniform`, which copies the camera cut's block (blank
-// here, the word 0), grew by it; no shadow kernel reads it (the descent's own `boxSight` tests the map's pyramid alone), and every other
-// buffer — the plan, the marking, the projections, the lights, the render parameters, the next maps — kept, word for word, every frame.
+// here, the word 0), grew by it; the descent writes the word its own (`descentOcclusion`: the first rank its maps' pyramid did not see,
+// 0 here, which no pyramid is kept for), and every other buffer — the plan, the marking, the projections, the lights, the render
+// parameters, the next maps — kept, word for word, every frame.
 // Nothing else moves them: the throttle is off here.
 import { mulberry32 } from '../../../../../math/src/sequence/random.ts'
 import test from 'node:test'
