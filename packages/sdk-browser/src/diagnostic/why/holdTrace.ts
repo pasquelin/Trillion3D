@@ -23,9 +23,10 @@ import { nameAt } from './naming.ts'
  * again (`everyImage`, `everyImageTerms`), the compiles in flight, the temporal pass running, the
  * hold witness (`stable`, the revisions it kept and compared, the signature of the last frame),
  * the surface atlas and the lobes. A still view that never holds names the term that keeps
- * moving; a session without traces reads nothing.
+ * moving; a session without traces reads nothing. Taken as the hold decides, the state it read then
+ * (`noteDrawnFrame`), and traced once the image is submitted (`traceDrawnFrame`).
  */
-export function traceDrawnFrame(
+export function noteDrawnFrame(
   rt: WebgpuPagesRuntime,
   verdict: number,
   because: number,
@@ -33,7 +34,7 @@ export function traceDrawnFrame(
 ) {
   const { gate } = rt.run,
     { blendState } = rt
-  rt.diag.traceDiagnostic('frame-drawn', 'Why the frame was drawn, not held', () => ({
+  asked.set(rt.run, {
     frame: rt.run.frame,
     verdict: FRAME_VERDICTS[verdict],
     because: DRAWN_BECAUSE[because],
@@ -48,8 +49,23 @@ export function traceDrawnFrame(
     surfaceAtlas: surfaceAtlasWhy(rt),
     compiling: pipelinesCompiling(rt.gpu.device),
     lobes: { blended: blendState.lobed, held: lobesHeld(rt) },
-  }))
+  })
 }
+
+/** The hold's decision of each run's image under way, as it decided (`noteDrawnFrame`): traced
+ *  once the image is submitted (`traceDrawnFrame`), dropped where it is not. */
+const asked = new WeakMap<object, Record<string, unknown>>()
+
+/** The image the hold asked was submitted: its decision, as the hold took it, traced. */
+export function traceDrawnFrame(rt: WebgpuPagesRuntime) {
+  const decided = asked.get(rt.run)
+  if (!decided) return
+  asked.delete(rt.run)
+  rt.diag.traceDiagnostic('frame-drawn', 'Why the frame was drawn, not held', () => decided)
+}
+
+/** The image the hold asked was not drawn: its decision is traced by none. */
+export const dropDrawnFrame = (rt: WebgpuPagesRuntime) => void asked.delete(rt.run)
 
 /** What a frame held on an answer waits for (`holdWebgpuFrame`), said as a trace: the hold's
  *  `verdict` (`VERDICT`) and the answer it was held on (`run.heldOn`), the labels of the compiles

@@ -8,6 +8,8 @@ import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { establishedRt, settledRt, temporalRt } from '../../frame/loop/hold.fixture.ts'
 import { holdFrame } from '../../frame/loop/holdFrame.fixture.ts'
+import { holdWebgpuFrame, imageDrawn, imageNotDrawn } from '../../frame/loop/hold.ts'
+import { NOT_DRAWN } from './names.ts'
 import { deferredLightingHarness } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { refusalNow } from '../../gpu/core/refusal.ts'
 import { track } from '../../lighting/deferred/compileLedger.ts'
@@ -129,4 +131,23 @@ test('a trace asks the terms again after the noise’s clock moved: the progress
     images: 5,
     needed: taaHistoryImages(frame, 64, 64),
   })
+})
+
+test('a drawn frame is traced as the hold decided it, once submitted; one not drawn is not traced', () => {
+  const { rt, device } = establishedRt()
+  const traces = traced(rt),
+    drawn = () => traces['frame-drawn']
+  Object.assign(rt.run, { diagnostic: 'frame-difference' })
+  assert.equal(holdWebgpuFrame(rt, device), false, 'asked')
+  assert.equal(drawn(), undefined, 'nothing traced before the image is submitted')
+  const decided = { ...rt.run.gate.revisions }
+  // What the frame's work moves after the decision is not the decision's.
+  rt.run.gate.revisions.resources++
+  imageDrawn(rt)
+  assert.deepEqual(drawn()?.revisions, decided, 'the revisions the hold read')
+  delete traces['frame-drawn']
+  assert.equal(holdWebgpuFrame(rt, device), false)
+  imageNotDrawn(rt, NOT_DRAWN.targets)
+  imageDrawn(rt)
+  assert.equal(drawn(), undefined, 'not drawn: never traced')
 })
