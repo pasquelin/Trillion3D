@@ -13,9 +13,11 @@ import { isSubmittedEncoder, onEverySettle } from './frameRetire.ts'
  *
  * The records are pooled a target, one an encoder in flight, its slot free again once its encoder is
  * settled (`onEverySettle`, told every encoder: no list an encoder), which it then no longer holds:
- * a steady frame makes none. A record is
- * emptied whenever its slot is taken by another encoder or by a later generation of its history
- * (`StampKind.clear`): what an earlier image or the history before a reset wrote is never applied.
+ * a steady frame makes none. A record is emptied (`StampKind.clear`) as its encoder settles — once
+ * applied where it was submitted, unapplied where it was dropped —, so a free slot holds nothing of
+ * what it carried: a light, a mark or a history let go since is reachable from no pooled record,
+ * whichever slots the next encoders take. It is emptied too as its own encoder stamps it again in a
+ * later generation of its history: what the history before a reset wrote is never applied.
  */
 export type StampKind<T extends object, R> = {
   readonly make: () => R
@@ -78,7 +80,7 @@ export function resetHistory<T extends object>(target: T, initial?: Partial<T>) 
 }
 
 /** The record of `encoder`'s stamp into `target`, of `kind`: the same one at each stamp of that
- *  encoder, emptied as its slot is taken anew (`StampKind.clear`). */
+ *  encoder, empty as it is taken (`StampKind.clear` at its last encoder's settle). */
 export function stampRecord<T extends object, R>(
   encoder: GPUCommandEncoder,
   target: T,
@@ -98,7 +100,6 @@ export function stampRecord<T extends object, R>(
     if (!free && !slot.encoder) free = slot
   }
   if (!free) slots.push((free = { encoder: undefined, generation, record: made.make() }))
-  made.clear(free.record)
   free.encoder = encoder
   free.generation = generation
   if (!site.pending) {
@@ -109,7 +110,8 @@ export function stampRecord<T extends object, R>(
 }
 
 /** `target`'s site, made once: an encoder settled applies its record where the queue took it and
- *  the history was not reset since, and frees its slot; whether a slot still waits. */
+ *  the history was not reset since, empties it whatever it did, and frees its slot; whether a slot
+ *  still waits. */
 function siteOf<T extends object, R>(target: T, kind: StampKind<T, R>) {
   const slots: Slot<R>[] = []
   const generation = generationOf(target)
@@ -124,8 +126,12 @@ function siteOf<T extends object, R>(target: T, kind: StampKind<T, R>) {
         const slot = slots[k]!
         if (slot.encoder === encoder) {
           slot.encoder = undefined
-          if (slot.generation === generation.value && isSubmittedEncoder(encoder))
-            kind.apply(target, slot.record)
+          try {
+            if (slot.generation === generation.value && isSubmittedEncoder(encoder))
+              kind.apply(target, slot.record)
+          } finally {
+            kind.clear(slot.record)
+          }
         } else if (slot.encoder) waits = true
       }
       return waits
@@ -140,8 +146,8 @@ type List = { length: number; [index: number]: number }
 
 /**
  * A plain stamp: the target's own fields, each written by `set` — a list by `list`, filled in place
- * —, applied in the order they were written; emptied as its slot is taken anew, its lists kept for
- * the next. A list is copied into the target's own, never shared.
+ * —, applied in the order they were written; emptied as its encoder settles, the values it was given
+ * let go, its lists kept for the next. A list is copied into the target's own, never shared.
  */
 export class Stamp<T extends object> {
   /** The keys written, the first `count` of them: the list kept, never shortened (a frame makes none). */
@@ -171,8 +177,13 @@ export class Stamp<T extends object> {
     return held
   }
 
-  /** Written nothing (`StampKind.clear`). */
+  /** Written nothing (`StampKind.clear`): the values it was given let go, its own lists kept. */
   clear() {
+    const { keys, values, lists } = this
+    for (let k = 0; k < this.count; k++) {
+      const key = keys[k]!
+      if (values[key] !== lists[key]) values[key] = undefined
+    }
     this.count = 0
   }
 
