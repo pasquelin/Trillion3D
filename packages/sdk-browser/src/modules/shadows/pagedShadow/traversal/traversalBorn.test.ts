@@ -20,6 +20,13 @@ import {
   OCCLUSION_TWO_PASS,
 } from '../../../../geometry/dag/shader/occlusionWgsl.ts'
 
+/** `mark`'s pyramid encoded and submitted at the poses `k` holds now (`markEncoded`, `markDrawn`). */
+function drawnAt(k: Parameters<typeof markEncoded>[0], mark: { bornFirst: number }) {
+  const pending = { bornFirst: 0 }
+  markEncoded(k, pending)
+  markDrawn(mark, pending)
+}
+
 const LAYOUT = SUNS_LAYOUT
 
 // A caster made since the image the maps' pyramid was built at (#1618 I5, the camera's rule,
@@ -93,7 +100,7 @@ test('a side view drawn between main images leaves the maps’ pyramid its own n
   const side = { bornFirst: 0 }
   poses.born(5, 2)
   poses.drawn()
-  markDrawn(side, markEncoded(poses.kept, { bornFirst: 0 }))
+  drawnAt(poses.kept, side)
   assert.equal(side.bornFirst, 8, 'the side view: none since its image')
   assert.equal(descentBorn(res, scene), 5, 'the maps: the two their pyramid never saw')
   // The next main image's pyramid sees them once submitted.
