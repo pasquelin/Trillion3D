@@ -178,3 +178,20 @@ test('a result with no graphics index keeps every group at max under auto', asyn
   for (const group of QUALITY_GROUPS) assert.equal(q.get(group), 'max', group)
   assert.equal(q.hardware?.groups, null)
 })
+
+test('auto on a hidden page decides its levels at once: the opening’s CPU work never waits for the page shown (#1624)', async (t) => {
+  // A background tab: the run it asks measures once the page is shown, its own wait (`pageBenchmark`).
+  Object.defineProperty(globalThis, 'document', {
+    configurable: true,
+    value: Object.assign(new EventTarget(), { visibilityState: 'hidden' }),
+  })
+  t.after(() => Reflect.deleteProperty(globalThis, 'document'))
+  const source = benchmark(null, result(60), true)
+  const { quality: q, decided } = quality(undefined, undefined, source)
+  let settled = false
+  void decided().then(() => (settled = true))
+  await settle()
+  assert.equal(settled, true, 'decided while hidden: the meshes pass starts')
+  assert.equal(source.runs, 1, 'its run asked, to measure once shown')
+  assert.deepEqual(levelsOf(q), new Set(['balanced']))
+})

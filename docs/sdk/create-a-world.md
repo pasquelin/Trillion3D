@@ -259,7 +259,9 @@ the two apart), with no count, and the step under way comes back once the link a
 address cut off (CORS, a refusal) is no wait on the network: its read fails by name. While the
 page is hidden (a background tab, a minimised window), an image awaited is said `hidden` whatever
 the step: a hidden page opens no session and draws nothing, and the step under way comes back as
-the page is shown.
+the page is shown. Its CPU work goes on meanwhile — its models read, its meshes made by code cut,
+its quality levels decided (under `'auto'`, the hardware benchmark measures only once the page is
+shown) —, so the session opens on them as soon as the page is.
 
 The veil goes at the world's first image presented, whatever still streams. A load begun after
 that image (`scene.load`) is a line on the canvas' lower edge, the image left visible, gone when
