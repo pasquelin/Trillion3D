@@ -1,4 +1,6 @@
-import { basename, dirname, join } from 'node:path'
+import { basename, dirname, join, posix } from 'node:path'
+import { OWN_URL } from '../../build/bundle-fold.ts'
+import { BUILT_RESOURCES } from '../../build/built-resources.ts'
 
 /** One emitted chunk: its path under the bundle's root, and its text. */
 export interface EmittedChunk {
@@ -44,4 +46,18 @@ export function missingBeside(
         .map((file) => `${path} does not find ${basename(file)} beside it`),
     )
   })
+}
+
+/** Every URL a chunk of `chunks` names by its own (`OWN_URL`) that points, from the chunk's folder,
+ *  at no file of `files` (paths under one root, forward slashes), as one line each. A resource a
+ *  local setup builds (`BUILT_RESOURCES`) is no fault where absent: the release builds none, and
+ *  the engine refuses its absence by name. */
+export function unresolvedUrls(chunks: EmittedChunk[], files: string[]): string[] {
+  const present = new Set([...files, ...BUILT_RESOURCES])
+  return chunks.flatMap(({ path, text }) =>
+    [...text.matchAll(OWN_URL)]
+      .map(([, , url]) => url!)
+      .filter((url) => !present.has(posix.normalize(posix.join(posix.dirname(path), url))))
+      .map((url) => `${path} names ${url}, which the package does not hold`),
+  )
 }
