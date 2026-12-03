@@ -200,9 +200,10 @@ function release(rt: WebgpuPagesRuntime, owed: OwedImage) {
     const put = drawnAside
       ? presentTexture(rt, gpu.device, owed.aside!.texture, frameTargetsAwaited(rt))
       : presentOwed(rt, kept, display, part !== undefined)
-    if (put) stepPut(run.delay, step)
-    if (put) shownAtSlot(run, 'owed')
-    else dropForSlot(run, 'owed')
+    if (put) {
+      stepPut(run.delay, step)
+      shownAtSlot(run, 'owed')
+    } else dropForSlot(run, 'owed')
     return put
   } finally {
     gpu.displayImage = shown
