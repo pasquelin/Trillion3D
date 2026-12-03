@@ -6,8 +6,11 @@
 import { assigned } from './shaderRunBuiltins.fixture.ts'
 import { ExpressionTranslator } from './shaderRunExpressions.fixture.ts'
 import { zeroOf } from './shaderRunStructs.fixture.ts'
-import { BINARY, DEPTH } from './shaderRunSyntax.fixture.ts'
+import { BINARY, DEPTH, type Expression } from './shaderRunSyntax.fixture.ts'
 import { concrete, type Type, typeOf } from './shaderRunTypes.fixture.ts'
+
+/** The step of `x++` and `x--`, read as `x += 1` and `x -= 1` are: an abstract integer one. */
+const ONE: Expression = { js: '1', type: 'AI' }
 
 /** WGSL tokens to JavaScript text: every operator a call of `$b`, every swizzle one of `$sw`. */
 export class Translator extends ExpressionTranslator {
@@ -161,7 +164,7 @@ export class Translator extends ExpressionTranslator {
         this.next()
         text = assigned(target.js, this.binary(op[0], target, this.expression()).js)
       } else if (op === '++' || op === '--')
-        text = (this.next(), assigned(target.js, `$b("${op[0]}",${target.js},1)`))
+        text = (this.next(), assigned(target.js, this.binary(op[0], target, ONE).js))
       else text = target.js
     }
     this.eat(end)
