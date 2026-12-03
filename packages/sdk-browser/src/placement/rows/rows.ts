@@ -109,6 +109,13 @@ export type PlacementRows = {
    *  its root once it follows (`../update.ts`), which hands the group to the running cut. A row no
    *  root reads yet keeps its note until one does: at most one a row. */
   parentMoved?: Set<number>
+  /** Per row, the seat of the mesh a run-time assembly merged it into, which draws in its stead
+   *  once it gives way to its group (`seatRootParent`, `../../session/world/assemblies/merged.ts`):
+   *  read where it stands — its rows and its row now —, the GPU proving it drawn before the row's
+   *  placement gives way (`STAND_IN_WORD`). Absent for a row whose group is an assembly's compiled
+   *  into the scene: its clusters lie in the assembly's own primitive. Kept by a growth, cleared
+   *  with the group. */
+  standIns?: (StandInSeat | undefined)[]
   /** Per row, what a copy of a model's instances carries to its surfaces' graphs
    *  (`INSTANCE_DATA_STRIDE`): its random number in `[0, 1)` (`perInstanceRandom`), the fade
    *  group its object's cull distances are (`perInstanceFadeAmount`, `models/copyFades.ts`), 0 for
@@ -191,6 +198,7 @@ export function growPlacementRows(before: PlacementRows | null, needed: number) 
     rows.cellsMoved = before.cellsMoved
     rows.instanceMoved = before.instanceMoved
     rows.parentMoved = before.parentMoved
+    rows.standIns = before.standIns
     rows.banks = before.banks
     for (const name of ROW_COLUMNS) {
       const held = before[name]
@@ -298,6 +306,17 @@ export function rowRootParent({ rows, index }: PlacementOf): RootParent | undefi
   return { error: column[at], sphere }
 }
 
+/** The seat of the mesh that stands in for a row's placement (`PlacementRows.standIns`): its rows
+ *  and its row as they stand, none while it holds none (`row` below 0). */
+export type StandInSeat = {
+  readonly batch: { readonly rows?: PlacementRows | null }
+  readonly row: number
+}
+
+/** The seat that stands in for `root`'s row, none for a row of a compiled assembly or no group. */
+export const standInOf = (root: { placement?: PlacementOf }) =>
+  root.placement?.rows.standIns?.[root.placement.index]
+
 /** The group above the root of a placement: its row's (`PlacementRows.rootParent`), read where it
  *  lies; for a node placed at its own world, which no row places, its source's (`DagRoot.rootParent`). */
 export const rootParentOf = (root: { placement?: PlacementOf; rootParent?: RootParent }) =>
@@ -311,12 +330,20 @@ export function clearRootParents(rows: PlacementRows, from: number, to: number) 
   for (let row = from; row < to; row++)
     if (column[ROOT_PARENT_STRIDE * row + 4] > 0) (rows.parentMoved ??= new Set()).add(row)
   column.fill(0, ROOT_PARENT_STRIDE * from, ROOT_PARENT_STRIDE * to)
+  rows.standIns?.fill(undefined, from, Math.min(to, rows.standIns.length))
 }
 
 /** Row `row` of `rows` is an instance of an assembly whose root's group is `parent` from now on,
- *  none for any other row; the column is made by the first row that names one. A group other than
- *  the row's notes it moved (`PlacementRows.parentMoved`); the same written again, nothing. */
-export function seatRootParent(rows: PlacementRows, row: number, parent: RootParent | undefined) {
+ *  none for any other row; the column is made by the first row that names one. `standIn`, the seat
+ *  of the mesh a run-time assembly merged it into (`PlacementRows.standIns`), none for an assembly
+ *  compiled into the scene. A group or a stand-in other than the row's notes it moved
+ *  (`PlacementRows.parentMoved`); the same written again, nothing. */
+export function seatRootParent(
+  rows: PlacementRows,
+  row: number,
+  parent: RootParent | undefined,
+  standIn?: StandInSeat,
+) {
   const column = parent ? rowColumn(rows, 'rootParent') : rows.rootParent
   if (!column) return
   const at = ROOT_PARENT_STRIDE * row
@@ -325,6 +352,11 @@ export function seatRootParent(rows: PlacementRows, row: number, parent: RootPar
     const value = Math.fround((k ? parent?.sphere[k - 1] : parent?.error) ?? 0)
     if (column[at + k] !== value) moved = true
     column[at + k] = value
+  }
+  const held = parent ? standIn : undefined
+  if (rows.standIns?.[row] !== held) {
+    ;(rows.standIns ??= [])[row] = held
+    moved = true
   }
   if (moved) (rows.parentMoved ??= new Set()).add(row)
 }

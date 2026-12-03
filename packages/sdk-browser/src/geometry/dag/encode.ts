@@ -7,6 +7,7 @@ import { OCCLUSION_GROUP } from './shader/occlusionWgsl.ts'
 import type { CutPyramid } from './occlusion.ts'
 import { workgroupCount } from '../../../../math/src/scalar/integers.ts'
 import { liveQueueZeroEntries } from './flagSections.ts'
+import { STAND_IN_ROWS } from './standIns.ts'
 
 /**
  * Cut kernels, encoded in order, in ONE compute pass for each pass of the cut: the main pass, and,
@@ -80,8 +81,14 @@ function encodeMain(
   pass.setBindGroup(OCCLUSION_GROUP, group)
   pass.setBindGroup(0, bindGroup)
   // Its dispatch also resets the blended clusters' masks, those of the live pages: the room past
-  // them holds no page a cut drew (`PackedDag.live`), and costs no thread.
-  flat(pass, preparePipeline, width, Math.max(levelEntries(resources), liveBlocks(resources)))
+  // them holds no page a cut drew (`PackedDag.live`), and costs no thread; and proves the
+  // stand-ins the cut names drawn, a thread each (`shader/rootParentWgsl.ts`, `noteStandIns`).
+  const prepared = Math.max(
+    levelEntries(resources),
+    liveBlocks(resources),
+    standInThreads(resources),
+  )
+  flat(pass, preparePipeline, width, prepared)
   // The whole descent in THIS pass: dispatches of the same pass run in order and see what the
   // previous ones wrote — prepare and pass 0 already depended on that.
   //
@@ -192,6 +199,10 @@ function arm(pass: GPUComputePassEncoder, { armPipeline, armGroup, bindGroup }: 
  *  them the rows waiting on their hand-over the camera asks for (`asking.ts`). */
 const levelEntries = ({ packed, asking }: DagResources) =>
   liveQueueZeroEntries(packed) + asking.count
+
+/** The stand-ins the cut names, a prepare thread each within the list's room (`../standIns.ts`). */
+const standInThreads = ({ packed }: DagResources) =>
+  Math.min(packed.standInsNamed?.counts.size ?? 0, STAND_IN_ROWS)
 
 /** The blocks of the pages the packing's roots fill (`PackedDag.live`), its whole capacity's
  *  without a count of them: a block a thread of `dagPrepare`, and of every descent's prepare beside

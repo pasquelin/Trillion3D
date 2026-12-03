@@ -276,7 +276,8 @@ export function selectionPlacements(run: DagRun, live: () => boolean): Placement
         mark | (resources.packed.mark[w] & (WORLD_ROOT_MARK | DRAW_MARKS | ROOT_PARENT_MARK)),
       ),
     drawDistanceWorld: (w, distance) => live() && writeDrawDistance(run, w, distance),
-    rootParentWorld: (w, parent) => !live() || writeRootParentWords(run, w, parent),
+    rootParentWorld: (w, parent, standIn) =>
+      !live() || writeRootParentWords(run, w, parent, standIn),
     get drawDistances() {
       return !!resources.packed.drawDistance
     },

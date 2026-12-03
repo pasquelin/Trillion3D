@@ -8,6 +8,7 @@ import { deepestLevel } from '../hierarchy.ts'
 import { cullingOf, levelSizesOf, placeRoot, type Packing, type PackShared } from './packRoots.ts'
 import { countRoots } from './packCapacity.ts'
 import { takesParents } from './packParents.ts'
+import { forgetStandIns } from '../standIns.ts'
 import { rootParentOf } from '../../../placement/rows/rows.ts'
 
 /** The live ranges `appendDagRoots` filled: pages and placements `[from, to)`, the primitive nodes
@@ -69,6 +70,9 @@ export function appendDagRoots(
   // The distances' and the parents' columns, when a placement appended is the first to name one.
   packed.drawDistance = p.drawDistance
   packed.parentNode = p.parentNode
+  packed.standIn = p.standIn
+  // The stand-ins the appended name are counted again at the next cut (`../standIns.ts`).
+  forgetStandIns(packed)
   const recordsTo = shared.records!.count
   shared.records!.finish(packed.clusters, packed.coldWords, coldBase(packed.pageCount), blocks)
   // Members of the tree from now on, in new groups (`joinPlacementTree`): their order words sent

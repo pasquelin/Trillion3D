@@ -22,7 +22,10 @@ import {
   PARENT_WORD,
   ROOT_PARENT_MARK,
   ROOT_WORD,
+  STAND_IN_FREE,
+  STAND_IN_WORD,
 } from '../frameTable.ts'
+import { nameStandIn } from '../standIns.ts'
 import { holdsParent, placeParentNode, takesParents } from '../pack/packParents.ts'
 import { DRAW_DISTANCE_STRIDE, sameDrawDistanceAt, writeDrawDistanceAt } from '../drawDistance.ts'
 import { DAG_NODE_FLOATS } from '../types.ts'
@@ -175,9 +178,15 @@ export function writeDrawDistance(run: DagRun, w: number, distance: DrawDistance
  * void. Nothing when it is the parent it has. False when the cut cannot take the group — its tree's
  * leaves are narrow (`takesParents`) or the group is new and the node table has no room for its
  * node: the placement names none for now — it opens whatever the group says — and the session is
- * to make a cut that can (`GpuSelection.rootParentWorld`).
+ * to make a cut that can (`GpuSelection.rootParentWorld`). `standIn`, the stand-in it gives way to
+ * (`STAND_IN_WORD`), written beside, free for none or no group (`writeStandIn`).
  */
-export function writeRootParentWords(run: DagRun, w: number, parent: RootParent | undefined) {
+export function writeRootParentWords(
+  run: DagRun,
+  w: number,
+  parent: RootParent | undefined,
+  standIn = STAND_IN_FREE,
+) {
   const { resources, state, tree } = run,
     { packed, frames } = resources
   if (!packed.parentNode && !parent) return true
@@ -195,7 +204,22 @@ export function writeRootParentWords(run: DagRun, w: number, parent: RootParent 
     tree?.touch(w)
     voidCuts(state, true)
   }
+  writeStandIn(run, w, node === NO_INDEX ? STAND_IN_FREE : standIn)
   return !parent || node !== NO_INDEX
+}
+
+/** Placement `w`'s stand-in word (`STAND_IN_WORD`) written where it differs, the cut's list of
+ *  stand-ins following (`../standIns.ts`); the column made by the first that names one. A cut in
+ *  hand gave way under the old one: void. */
+function writeStandIn({ resources, state }: DagRun, w: number, word: number) {
+  const { packed, frames } = resources
+  if (!packed.standIn && word === STAND_IN_FREE) return
+  const held = (packed.standIn ??= new Uint32Array(Math.max(1, packed.worldCount)))
+  if (held[w] === word) return
+  nameStandIn(packed, held[w], word)
+  held[w] = word
+  frames.writeWord(w, STAND_IN_WORD, word)
+  voidCuts(state, true)
 }
 
 /** The node that holds `parent` (`placeParentNode`), sent to the node table when it was written

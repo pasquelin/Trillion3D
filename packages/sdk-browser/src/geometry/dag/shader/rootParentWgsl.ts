@@ -1,5 +1,14 @@
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
-import { PARENT_WORD, ROOT_PARENT_MARK } from '../frameTable.ts'
+import {
+  DRAW_DISTANCE_MARK,
+  PARENT_WORD,
+  ROOT_PARENT_MARK,
+  STAND_IN_FREE,
+  STAND_IN_WORD,
+} from '../frameTable.ts'
+import { NO_INDEX } from '../../../../../math/src/wgsl/constants.ts'
+import { ASK_WORDS, FRAME_COUNTERS } from './floorWgsl.ts'
+import { STAND_IN_ROWS } from '../standIns.ts'
 import {
   PARENT_ERROR,
   PARENT_SPHERE,
@@ -32,10 +41,24 @@ import {
  * member's, at an error none exceeds, so a group it rejects holds no instance that would open — the
  * cut of the placements alone, a far facade's windows costing nothing. A group with a placement
  * that names no parent, and a cell, name none.
+ *
+ * A GROUP GIVEN WAY TO IS DRAWN, PROVEN IN THE SAME CUT (#1618). An instance of a run-time assembly
+ * gives way to the mesh its cell was merged into (`STAND_IN_WORD`, `../standIns.ts`), not to the
+ * claim that it draws: the cut proves it drawn — held by the cut, not parked, at a world of some
+ * scale, drawn by the view and within its distances (`standInDrawn`) — in the very test, else the
+ * instance opens as any placement; doubt draws. An instance of an assembly compiled into the scene
+ * (`STAND_IN_FREE`) needs no proof: its group's clusters lie in the assembly's own primitive. A
+ * group of the tree culls its instances whole only in a cut where every stand-in the cut names was
+ * proven drawn: the prepare tests each (`noteStandIns`), one thread a stand-in, and stamps the cut's
+ * serial into a word of `work` for one that is not — no word reset, no race —, which
+ * `outsideGroupRootParent` reads. Cost: an instance whose mark names a group and whose group's error
+ * does not show reads its stand-in word, then of its stand-in its root and mark words and its world
+ * (`preparedPose`), its filter bit when the view filters, and its root node only when it names a
+ * distance; the prepare a thread a stand-in named — none in a scene with no run-time assembly.
  */
 export const DAG_ROOT_PARENT_WGSL = wgslBlock(
   'DAG_ROOT_PARENT_WGSL',
-  [],
+  [NO_INDEX],
   `/** Whether placement \`w\`, its mark word \`mark\`, is an instance of an assembly whose group above its root
  *  does not show at the threshold: its error, at its ball's edge scale, is under it. None for a placement
  *  whose mark says it is not one. */
@@ -43,7 +66,33 @@ fn outsideRootParent(w:u32,mark:u32)->bool{
  if((mark&${ROOT_PARENT_MARK}u)==0u){return false;}
  let record=framesWord(w,${PARENT_WORD}u);
  let sphere=bitcast<vec4f>(nodesNode(record,${PARENT_SPHERE >> 2}u));
- return !errorShows(sphereEdges(sphere,viewWorld(w)).x,bitcast<f32>(nodesWord(record,${PARENT_ERROR}u)));
+ if(errorShows(sphereEdges(sphere,viewWorld(w)).x,bitcast<f32>(nodesWord(record,${PARENT_ERROR}u)))){return false;}
+ return standInDrawn(framesWord(w,${STAND_IN_WORD}u));
+}
+/** Whether the stand-in \`word\` names (\`STAND_IN_WORD\`) is drawn by this cut: none needed for a
+ *  compiled assembly's; a run-time one's rank, held by the cut, not parked, at a world of some
+ *  scale, drawn by the view and within its distances. One no rank reads is not. */
+fn standInDrawn(word:u32)->bool{
+ if(word==${STAND_IN_FREE}u){return true;}
+ let s=word-1u;
+ if(s>=cutView.worldCount){return false;}
+ let root=rootOf(s);
+ if(root==NO_INDEX){return false;}
+ placed(s);
+ if(!(placedScale>0.0)||filteredOut(s)){return false;}
+ let mark=markOf(s);
+ return !((mark&${DRAW_DISTANCE_MARK}u)!=0u&&outsideDrawDistance(s,mark,nodeAt(root)));
+}
+/** The word of \`work\` the stand-ins the cut names start at: the serial of the last cut one was
+ *  not proven drawn in, then their list (\`../floorWgsl.ts\`, \`dagWorkLayout\`). */
+fn standInBase()->u32{return counterBase()+${FRAME_COUNTERS + ASK_WORDS}u;}
+/** Prepare thread \`i\`'s stand-in proven drawn, or the cut's serial stamped: a list longer than
+ *  its room is stamped by the first thread. */
+fn noteStandIns(i:u32){
+ let count=cutView.standInCount;
+ if(i==0u&&count>${STAND_IN_ROWS}u){atomicMax(&work[standInBase()],cutView.serial);}
+ if(i>=min(count,${STAND_IN_ROWS}u)){return;}
+ if(!standInDrawn(atomicLoad(&work[standInBase()+1u+i]))){atomicMax(&work[standInBase()],cutView.serial);}
 }
 /** Whether node \`t\` of the placement tree, a group, holds no instance of an assembly whose parent
  *  group's error shows: the ball fitted over its placements' (\`TREE_PARENT_SPHERE\`, a world
@@ -52,6 +101,8 @@ fn outsideRootParent(w:u32,mark:u32)->bool{
  *  made in one pass: the placements' own tests cull, as for the distances. */
 fn outsideGroupRootParent(t:u32)->bool{
  if((cutView.occlusion&OCCLUSION_TWO_PASS)==0u){return false;}
+ // A stand-in this cut did not prove drawn: its instances are tested one by one.
+ if(atomicLoad(&work[standInBase()])==cutView.serial){return false;}
  let error=bitcast<f32>(treeWord(t,${TREE_PARENT_ERROR}u));
  if(!(error>=0.0)){return false;}
  let centre=bitcast<vec3f>(vec3u(treeWord(t,${TREE_PARENT_SPHERE}u),treeWord(t,${TREE_PARENT_SPHERE + 1}u),treeWord(t,${TREE_PARENT_SPHERE + 2}u)))-cutView.cameraWorld;

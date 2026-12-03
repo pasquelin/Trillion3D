@@ -14,6 +14,7 @@ import { hostStretches } from './hostStretches.fixture.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 import { ASK_WORDS, BLOCK_MASK_WORDS } from './shader/floorWgsl.ts'
+import { STAND_IN_WORDS } from './standIns.ts'
 
 const LIMIT = 64 << 10
 /** A thousand pages over ten nodes and ten primitives, `big` past one 64 KiB binding. */
@@ -68,8 +69,9 @@ test('`work` holds no word per page: the binding holds the list of visible clust
   // 380 bytes: the two masks of the blended clusters, sixteen blocks of two words each, the twenty-
   // nine frame counters — the lists' group counts among them —, then the word of the filter's bits
   // that the one placement takes (a bit a placement), and the word of the shadows' casters' behind it;
-  // and the list of the rows waiting on their hand-over (`ASK_WORDS`), as long whatever the pages.
-  const fixed = 380 + 4 * ASK_WORDS
+  // and the list of the rows waiting on their hand-over (`ASK_WORDS`) and the stand-ins' stamp and
+  // list (`STAND_IN_WORDS`), as long whatever the pages.
+  const fixed = 380 + 4 * (ASK_WORDS + STAND_IN_WORDS)
   assert.equal(rows.work.size, fixed, `\`work\` is ${rows.work.size} bytes for a thousand pages`)
   // A thousand pages more add sixteen blocks to each mask, two bits a page: never a word a page.
   const doubled = cameraCutBuffers({ ...pages, pageCount: 2000 }).rows.work.size

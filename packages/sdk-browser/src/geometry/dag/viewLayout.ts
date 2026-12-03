@@ -57,10 +57,12 @@ const VIEW_FIELDS = [
   ['treeTop', 'u32'],
   ['cellBase', 'u32'],
   ['worldLinks', 'u32'],
-  // Two spare words, always 0: the words past them lie where every program that reads the block
-  // reads them.
-  ['spareA', 'u32'],
-  ['spareB', 'u32'],
+  // The cut's serial (`noteCut`), which the prepare stamps into `work` where a stand-in is not
+  // proven drawn, and how many stand-ins the cut names, their list in `work` behind the rows asked
+  // (`../standIns.ts`, `shader/rootParentWgsl.ts`): in the words two spares held, where every
+  // program that reads the block reads the words past them.
+  ['serial', 'u32'],
+  ['standInCount', 'u32'],
   // The candidates hold `candCap` entries (`shader/listsWgsl.ts`, `../flagSections.ts`).
   ['candCap', 'u32'],
   // The scale every draw distance of an instance is multiplied by, and the one an object of its own's
