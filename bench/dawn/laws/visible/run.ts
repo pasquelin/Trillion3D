@@ -2,7 +2,10 @@
 // from the engine's image of it. Per seed and per motion regime, the generated scene of `scene.ts`
 // is played along its path on this machine's GPU (Dawn, no browser), each frame's image read back
 // as the engine's object-ID view and held to the reference of the same pose (`play.ts`,
-// `reference.ts`): an object the reference shows on 16 pixels or more and the engine on none fails.
+// `reference.ts`): an object the reference shows on 16 pixels or more, covering at least
+// 2·pixelError + 2 pixel centres across, that the engine draws on none fails (`judge.ts`, THE RULE);
+// one thinner is noted thin, never a failure — the thin ones lost on the frame they come into view
+// or from behind another (`entering`) are counted apart, for a person to read.
 //   node bench/dawn/laws/visible/run.ts [--seeds 1-8] [--regimes still,moving,fast] [--reopen]
 //     [--display 640x360] [--dump <dir>]
 // `--dump` writes each path's first frame, and its first that misses an object, under
@@ -66,6 +69,7 @@ const broken = (seed: number, regime: Regime, ended: string): PathResult => ({
   frames: 0,
   agreement: 0,
   missing: [],
+  thin: [],
   ended,
 })
 const results: PathResult[] = []
@@ -95,14 +99,17 @@ const failed = results.filter(({ missing, ended }) => missing.length || ended)
 const lines = [
   `# Visible law — ${seeds.length} seeds × ${regimes.join(', ')}${values.reopen ? ', reopen' : ''}`,
   '',
-  '| seed | regime | frames | agreement | missing (frame: id kind px) |',
-  '| --- | --- | --- | --- | --- |',
+  '| seed | regime | frames | agreement | thin (entering) | missing (frame: id kind px, thick, entering, after) |',
+  '| --- | --- | --- | --- | --- | --- |',
   ...results.map(
-    ({ seed, regime, frames, agreement, missing, ended }) =>
-      `| ${seed} | ${regime} | ${frames} | ${(100 * agreement).toFixed(1)} % | ${ended ?? ''}${
+    ({ seed, regime, frames, agreement, missing, thin, ended }) =>
+      `| ${seed} | ${regime} | ${frames} | ${(100 * agreement).toFixed(1)} % | ${thin.length} (${thin.filter((one) => one.entering).length}) | ${ended ?? ''}${
         missing
           .slice(0, 6)
-          .map(({ frame, id, kind, pixels }) => `${frame}: ${id} ${kind} ${pixels}`)
+          .map(
+            (one) =>
+              `${one.frame}: ${one.id} ${one.kind} ${one.pixels} px, ${one.thickness} thick${one.entering ? ', entering' : ''}, after ${one.after}`,
+          )
           .join('; ') || '—'
       } |`,
   ),

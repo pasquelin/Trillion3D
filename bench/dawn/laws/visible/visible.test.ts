@@ -4,7 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { boxMesh, visibleScene, type SceneBox } from './scene.ts'
 import { MOST_OBJECTS, TRANSFERS, idColor, idLinear, idOf, srgbEncode } from './palette.ts'
-import { LEAST_PIXELS, judgeImages, referenceIds, type RefView } from './reference.ts'
+import { referenceIds, type RefView } from './reference.ts'
 
 test('every identifier reads back from its colour through either transfer, a blended edge names none', () => {
   for (const transfer of TRANSFERS) {
@@ -94,17 +94,4 @@ test('the reference draws every box whole, the nearest at each pixel, behind the
   assert.equal(at(32, 27), 1, 'the farther box around it')
   assert.ok(!ids.includes(3), 'nothing behind the eye')
   assert.ok(ids.includes(4), 'a box through the near plane is drawn')
-})
-
-test('an object the reference shows on 16 pixels and the engine on none is missing', () => {
-  const reference = new Uint16Array(64)
-  reference.fill(1, 0, LEAST_PIXELS)
-  reference.fill(2, LEAST_PIXELS, LEAST_PIXELS + LEAST_PIXELS - 1)
-  const drawn = new Uint16Array(64)
-  assert.deepEqual(judgeImages(reference, drawn).missing, [{ id: 1, pixels: LEAST_PIXELS }])
-  // Drawn on a single pixel, it is there: the law asks for no exact shape.
-  drawn[3] = 1
-  const held = judgeImages(reference, drawn)
-  assert.deepEqual(held.missing, [])
-  assert.equal(held.agreement, 1 / (2 * LEAST_PIXELS - 1))
 })
