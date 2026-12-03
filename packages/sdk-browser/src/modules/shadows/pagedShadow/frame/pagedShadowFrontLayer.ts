@@ -1,4 +1,5 @@
 import type { EngineCamera } from '../../../../camera/engineCamera.ts'
+import { stampFor } from '../../../../gpu/core/stampOnSubmit.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import {
   cameraSeen,
@@ -100,10 +101,12 @@ function frontHistory(rt: WebgpuPagesRuntime) {
  *   (`front.drawn` is not the image the marking last ran for) or is not the image drawn just before
  *   this one (`cameraSeen`).
  * None — the marking without it — where the setting is 0 or where no depth pyramid is in place.
- * Notes this image in `seen`, whatever it finds, for the next.
+ * Notes this image in `seen`, whatever it finds, for the next, once `encoder` is submitted
+ * (`stampFor`): an image asked and not drawn leaves the image before's.
  */
 export function markingFrontLayer(
   rt: WebgpuPagesRuntime,
+  encoder: GPUCommandEncoder,
   cam: EngineCamera,
   seen: PagedShadowFrontSeen,
   held: PagedShadowMarkingFront,
@@ -111,10 +114,11 @@ export function markingFrontLayer(
   const { gpu, vis, run } = rt
   const { image, frame, width, height } = seen
   const [drawnWidth, drawnHeight] = gpu.targetSize
-  seen.image = run.images
-  seen.frame = run.frame
-  seen.width = drawnWidth
-  seen.height = drawnHeight
+  const next = stampFor(encoder, seen)
+  next.image = run.images
+  next.frame = run.frame
+  next.width = drawnWidth
+  next.height = drawnHeight
   const depth = vis.gpuHiz?.depth()?.resources[0]
   if (!tracesTranslucent(rt) || !depth) return undefined
   held.sameImage = gpu.reflection?.front.drawn === frontStamp(run.frame)

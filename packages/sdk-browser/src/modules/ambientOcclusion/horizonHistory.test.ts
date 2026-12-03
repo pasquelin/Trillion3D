@@ -1,6 +1,7 @@
 // The horizon method's temporal history and its stored texture: the images drawn on the history are counted (a quiet view is
 // drawn again until it has the images it needs), and the spatial filter stores its occlusion held from 0 to 1.
-import { imageCounted } from '../../frame/loop/imageCount.fixture.ts'
+import { framesNotDrawn, imageCounted } from '../../frame/loop/imageCount.fixture.ts'
+import { commitSubmitted, dropSubmitted } from '../../gpu/core/frameRetire.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -8,7 +9,7 @@ import {
   cameraSeen,
   previousCameraOf,
 } from '../../frame/backend/state/previousCamera.ts'
-import { ambientOcclusionSettling, occlusions } from './frame.ts'
+import { ambientOcclusionSettling, encodeAmbientOcclusion, occlusions } from './frame.ts'
 import { runHorizon } from './horizon/chain.fixture.ts'
 import { occlusionRuntime } from './occlusion.fixture.ts'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
@@ -101,5 +102,37 @@ test('the camera of the image before is kept once for the view: a history reads 
   assert.deepEqual(
     [[...previousCameraOf(run.rt).viewProjection], previousCameraOf(run.rt).image],
     [viewProjection, image],
+  )
+})
+
+// The history moves once the image that wrote it is submitted (`stampOnSubmit`): an image asked and
+// not drawn — encoded, then dropped — leaves the turn, the count and the image the one before left,
+// and its retry, the same image, reads that history whole.
+test('an image dropped leaves the horizon history the image before wrote; its retry goes on from it', async () => {
+  const run = await occlusionRuntime({ ambientOcclusionAlgorithm: 'horizon' })
+  await run.encode()
+  await run.encode()
+  const history = occlusions.get(run.rt.gpu)!.history
+  const held = { parity: history.parity, images: history.images, seen: history.seen }
+  // The next image, asked and not drawn.
+  const dropped = run.h.device.createCommandEncoder()
+  imageCounted(run.rt.run)
+  beginCamera(run.rt, run.camera)
+  encodeAmbientOcclusion(run.rt, dropped, run.camera)
+  dropSubmitted(dropped)
+  assert.deepEqual(
+    { parity: history.parity, images: history.images, seen: history.seen },
+    held,
+    'nothing moved',
+  )
+  // Its retry, the same image, a frame on: the history goes on from the image before's.
+  framesNotDrawn(run.rt.run)
+  beginCamera(run.rt, run.camera)
+  const retry = run.h.device.createCommandEncoder()
+  encodeAmbientOcclusion(run.rt, retry, run.camera)
+  commitSubmitted(retry)
+  assert.deepEqual(
+    [history.parity, history.images, history.seen],
+    [1 - held.parity, held.images + 1, run.rt.run.images],
   )
 })

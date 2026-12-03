@@ -3,6 +3,7 @@ import {
   type FogSeparateGpu,
   type SeparateLook,
 } from '../../lighting/fog/separate.ts'
+import { stampOnSubmit } from '../../gpu/core/stampOnSubmit.ts'
 import { separateFogOf } from '../../lighting/fog/separatePlan.ts'
 import { clipToPreviousClip } from '../../../../math/src/matrix/matrix4Motion.ts'
 import { readTemporalSetting } from '../../../../sdk-core/src/contracts/temporalOptions.ts'
@@ -174,10 +175,11 @@ export function finishSeparateFog(rt: WebgpuPagesRuntime, encoder: GPUCommandEnc
   if (!state.composed) return
   const filtered = state.gpu.blur(encoder, look, state.temporal)
   // The history was written at this image and under this temporal state, only where the filter ran.
-  if (filtered) {
-    state.seen = rt.run.images
-    state.revision = rt.run.gate.temporalRevision
-  }
+  if (filtered)
+    stampOnSubmit(encoder, state, {
+      seen: rt.run.images,
+      revision: rt.run.gate.temporalRevision,
+    })
   state.gpu.upsample(encoder, hdr, look)
 }
 

@@ -110,9 +110,13 @@ export const taaConverged = (
 /** Counts the image just kept among the still images in a row (`TaaFrameState.accumulated`): one
  *  more where it was still; where it was not, a run begun anew, and a motion the history followed
  *  (`followedMotion`). */
-export function countStillImage(frame: TaaFrameState, still: boolean) {
-  frame.accumulated = still ? frame.accumulated + 1 : 1
-  frame.followedMotion ||= !still
+export function countStillImage(
+  frame: TaaFrameState,
+  still: boolean,
+  into: Partial<Pick<TaaFrameState, 'accumulated' | 'followedMotion'>> = frame,
+) {
+  into.accumulated = still ? frame.accumulated + 1 : 1
+  into.followedMotion = frame.followedMotion || !still
 }
 
 /** Whether a history still forgets the view before it (`taaConverging`): the images since the view
