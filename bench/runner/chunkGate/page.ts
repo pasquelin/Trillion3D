@@ -1,7 +1,7 @@
 // The chunk gate proof's page (`chunkGate.ts`): a fresh context on the server's blank page, its
 // policy violations and `online` events kept, every import of the family's chunk counted; the
 // bundle imported, the family asked by its public call, and what that call ended in read back.
-import type { Browser, Page } from 'playwright'
+import { errors, type Browser, type Page } from 'playwright'
 import { ENTRY, type GateServer } from './server.ts'
 
 /** The query of a gate's probe (`probe.ts`): a request carrying it is no import. */
@@ -34,11 +34,21 @@ interface PageScope {
 }
 
 /** A fresh context and page of `browser` under `csp`, the server's faults cleared; `imports` the
- *  times every request of `chunk` (a path) that is no probe was sent. */
-export async function opened(browser: Browser, server: GateServer, chunk: string, csp?: string) {
+ *  times every request of `chunk` (a path) that is no probe was sent. Told to `note` as it happens:
+ *  the page crashing, an error it did not catch, the page or its context closed by anything but
+ *  its `close`. */
+export async function opened(
+  browser: Browser,
+  server: GateServer,
+  chunk: string,
+  note: (what: string) => void,
+  csp?: string,
+) {
   server.control.csp = csp
   server.control.faults.clear()
+  let ours = false
   const context = await browser.newContext()
+  context.on('close', () => ours || note('context closed'))
   await context.addInitScript(() => {
     const scope = globalThis as unknown as PageScope
     scope.violations = []
@@ -59,8 +69,15 @@ export async function opened(browser: Browser, server: GateServer, chunk: string
     if (url.pathname === chunk && !url.searchParams.has(PROBE_QUERY)) imports.push(Date.now())
   })
   const page = await context.newPage()
+  page.on('crash', () => note('page crashed'))
+  page.on('close', () => ours || note('page closed'))
+  page.on('pageerror', (error) => note(`page error: ${error.message}`))
   await page.goto(`${server.origin}/`)
-  return { page, imports, close: () => context.close() }
+  const close = () => {
+    ours = true
+    return context.close()
+  }
+  return { page, imports, close }
 }
 
 /** The bundle imported by the page, its `ragdoll` kept. */
@@ -95,7 +112,8 @@ export const askFamily = (page: Page) =>
     )
   })
 
-/** The family's outcome within `bound` ms, `undefined` while it still waits. */
+/** The family's outcome within `bound` ms, `undefined` while it still waits; any other failure
+ *  than the bound passing — the page closed, crashed — thrown as it came. */
 export async function outcomeWithin(page: Page, bound: number) {
   try {
     await page.waitForFunction(
@@ -103,8 +121,9 @@ export async function outcomeWithin(page: Page, bound: number) {
       null,
       { timeout: bound, polling: 100 },
     )
-  } catch {
-    return undefined
+  } catch (error) {
+    if (error instanceof errors.TimeoutError) return undefined
+    throw error
   }
   return page.evaluate(() => (globalThis as unknown as PageScope).outcome)
 }
