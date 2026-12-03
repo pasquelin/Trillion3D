@@ -151,3 +151,21 @@ test('a drawn frame is traced as the hold decided it, once submitted; one not dr
   imageDrawn(rt)
   assert.equal(drawn(), undefined, 'not drawn: never traced')
 })
+
+test('a drawn frame’s trace is built only where the trace takes it: a full queue builds none', () => {
+  const { rt, device } = establishedRt()
+  let built = 0
+  Object.assign(rt.diag, {
+    traceEnabled: true,
+    // The queue full: the trace is dropped, its details never asked.
+    traceDiagnostic: () => {},
+  })
+  Object.defineProperty(rt.blendState, 'lobed', {
+    configurable: true,
+    get: () => (built++, false),
+  })
+  Object.assign(rt.run, { diagnostic: 'frame-difference' })
+  assert.equal(holdWebgpuFrame(rt, device), false)
+  imageDrawn(rt)
+  assert.equal(built, 0, 'nothing of the trace read')
+})
