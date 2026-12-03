@@ -343,8 +343,8 @@ fn pagedShadowRecordMarkPrimary(r:vec4u)->bool{return (r.y>>31u)!=0u;}`,
 
 /**
  * One-thread kernels writing the next stage's indirect arguments. Group 0: 0 params, 1 counters
- * (rw atomic), 2 arguments (rw, `PAGED_SHADOW_RENDER_ARGS_WORDS`), 3 the stats, where a records count found past
- * the room sets the records' overflow flag (`PAGED_SHADOW_OVERFLOW_RECORDS`).
+ * (rw atomic), 2 arguments (rw, `PAGED_SHADOW_RENDER_ARGS_WORDS`), 3 the stats, where the places the cull asked of
+ * the records' list past its room set the records' overflow flag (`PAGED_SHADOW_OVERFLOW_RECORDS`).
  */
 export const PAGED_SHADOW_RENDER_ARGS_WGSL = wgslProgram(
   `
@@ -386,7 +386,9 @@ fn pagedShadowRenderArgsGrid(word:u32,groups:u32,z:u32){
 @compute @workgroup_size(1) fn pagedShadowRenderArgsBin(){
  let emitted=atomicLoad(&counts[PAGED_SHADOW_RENDER_COUNT_RECORDS]);
  let total=pagedShadowRenderRecordTotal(emitted);
- if(emitted>params.recordCapacity){atomicOr(&pagedShadowStats[PAGED_SHADOW_OVERFLOW_FLAGS],PAGED_SHADOW_OVERFLOW_RECORDS);}
+ // The places asked count past the capacity, the records stored never do (\`pagedShadowRenderTake\`): one
+ // place more asked than the list holds, and a record was left out.
+ if(atomicLoad(&counts[PAGED_SHADOW_RENDER_COUNT_TAKEN])>params.recordCapacity){atomicOr(&pagedShadowStats[PAGED_SHADOW_OVERFLOW_FLAGS],PAGED_SHADOW_OVERFLOW_RECORDS);}
  pagedShadowRenderArgsGrid(${PAGED_SHADOW_RENDER_ARGS_BIN}u,ceilDiv(total,WORKGROUP_THREADS),1u);
  // The software raster's records first, a group each: the dynamic layer's, then the static layer's.
  let software=pagedShadowRenderSoftwareCounts(total);
