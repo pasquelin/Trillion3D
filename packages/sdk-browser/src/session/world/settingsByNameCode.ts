@@ -1,5 +1,9 @@
 import { refusal } from '../../../../sdk-core/src/contracts/nameMatch.ts'
-import { renamed, renamedValue } from '../../../../sdk-core/src/contracts/renamedNames.ts'
+import {
+  removedName,
+  renamed,
+  renamedValue,
+} from '../../../../sdk-core/src/contracts/renamedNames.ts'
 import {
   settingFits,
   settingTakes,
@@ -38,6 +42,8 @@ function familyOf(family: unknown, field: unknown): FamilyName {
   const name = family as FamilyName
   const placed = PLACED_IN[name]
   if (typeof field === 'string' && (ruled(name, field) || placed?.includes(field))) return name
+  if (typeof field === 'string' && removedName(field))
+    refusal(`settings.${name}`)(`${field} was removed`)
   if ((WORLD_READ_ONCE as readonly unknown[]).includes(field))
     refusal('settings')(
       `${String(field)} is read once, when the world is made: give it to createWorld`,
