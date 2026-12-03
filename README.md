@@ -2,191 +2,251 @@
 
 # Trillion3D
 
-### Virtualized geometry for the web — a native Rust compiler, a WebGPU runtime in TypeScript, and a bench that proves every number.
+### Virtualized geometry for the web — a native Rust compiler and a WebGPU runtime in TypeScript.
 
-[![Rust](https://img.shields.io/badge/Rust-native%20compiler-2b2d30?logo=rust&logoColor=dea584)](packages/asset-compiler-rust)
-[![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-2b2d30?logo=typescript&logoColor=3178c6)](packages/sdk-core)
-[![WebGPU](https://img.shields.io/badge/WebGPU-page%20raster%20%2B%20compute-2b2d30?logo=webgpu&logoColor=6fa8dc)](#what-it-does)
-[![Node 22](https://img.shields.io/badge/Node-%E2%89%A522.18-2b2d30?logo=node.js&logoColor=6da95f)](#quick-start)
-[![pnpm](https://img.shields.io/badge/pnpm-workspace-2b2d30?logo=pnpm&logoColor=f69220)](#quick-start)
-[![Quality](https://github.com/pasquelin/Trillion3D/actions/workflows/quality.yml/badge.svg)](https://github.com/pasquelin/Trillion3D/actions/workflows/quality.yml)
-[![Tests](https://img.shields.io/badge/tests-node%20%2B%20cargo%20%2B%20GPU%20proofs-2b2d30?logo=checkmarx&logoColor=6da95f)](#quality-bar)
+[![npm](https://img.shields.io/npm/v/trillion3d?color=2b2d30&logo=npm&logoColor=cb3837)](https://www.npmjs.com/package/trillion3d)
+[![WebGPU](https://img.shields.io/badge/WebGPU-page%20raster%20%2B%20compute-2b2d30?logo=webgpu&logoColor=6fa8dc)](#requirements)
+[![TypeScript types](https://img.shields.io/badge/TypeScript-types%20included-2b2d30?logo=typescript&logoColor=3178c6)](#requirements)
+[![Node 22](https://img.shields.io/badge/Node-%E2%89%A522.18-2b2d30?logo=node.js&logoColor=6da95f)](#requirements)
 [![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial-2b2d30)](#licence)
 
-**[Documentation](docs/README.md)** · **[Why](#why-trillion3d)** · **[Quick start](#quick-start)** · **[Compiler](docs/COMPILER.md)** · **[SDK](docs/SDK.md)** · **[Architecture](packages/README.md)** · **[Bench](bench/runner/README.md)**
+**[Site](https://www.trillion3d.com)** · **[Scene editor](https://editor.trillion3d.com)** · **[npm](https://www.npmjs.com/package/trillion3d)** · **[unpkg](https://unpkg.com/trillion3d@1/)** · **[Documentation](https://github.com/pasquelin/Trillion3D/blob/main/docs/README.md)** · **[Issues](https://github.com/pasquelin/Trillion3D/issues)**
 
 </div>
 
 ---
 
-## Why Trillion3D
-
-The best desktop engines changed what a scene can hold: geometry is streamed by clusters, one cut
-through a DAG per frame, drawn through a visibility buffer, resolved by temporal antialiasing, held
-under a fixed memory budget. **Trillion3D builds that for the web's constraints** — no hardware ray
-tracing, bounded and unreadable GPU memory, one browser frame — from its own derivations, and
-measures itself against the numbers those engines publish. The geometry is the foundation; the
-lighting is what it is for.
-
-|                              |                                                                                       |
-| ---------------------------- | ------------------------------------------------------------------------------------- |
-| **Fixed budgets**            | memory in bytes and frame time in milliseconds are set, not discovered on the machine |
-| **Residency by the frame**   | what stays on the GPU is what the frame actually read, pages and texture tiles alike  |
-| **Compression at cook time** | the compiler pays once; the runtime decodes pages, it never recomputes them           |
-| **No work in a still scene** | a fixed camera redraws zero pages — measured, not assumed                             |
-
-## What it does
-
-| Area                   | Scope                                                                                                                                                                                                                                                                                 |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Native compiler**    | glTF/GLB, FBX, OBJ, USD/USDZ, Alembic, `.blend`, Maya ASCII and Unity scenes, a dozen image formats, read by its own drivers; a cluster DAG down to one root, each cluster carrying its screen error; streaming bundles; a bounded worker pool ([docs/COMPILER.md](docs/COMPILER.md)) |
-| **Cache**              | SHA-addressed objects, validated before reuse; `formatVersion` separate from the compiler version ([docs/FORMAT.md](docs/FORMAT.md))                                                                                                                                                  |
-| **WebGPU page raster** | the cut in compute, two-phase Hi-Z occlusion, a visibility buffer, deferred material shading, temporal antialiasing ([docs/ENGINE.md](docs/ENGINE.md))                                                                                                                                |
-| **Textures**           | virtual texturing: a bounded tile pool, residency driven by what the frame sampled                                                                                                                                                                                                    |
-| **Lighting**           | metallic-roughness microfacet shading, no fixed ambient term; sun and lamps through paged shadow maps ([docs/SHADOWS.md](docs/SHADOWS.md)); per-tile light rejection                                                                                                                  |
-| **Memory**             | fixed reservoirs for pages and tiles, adjustable in session without losing residency ([docs/RESIDENCY.md](docs/RESIDENCY.md))                                                                                                                                                         |
-| **Device**             | WebGPU only: a machine that grants no device is refused by name (`WEBGPU_UNAVAILABLE`), never degraded                                                                                                                                                                                |
-| **Physics**            | Jolt in a worker, every body an ordinary mesh ([docs/PHYSICS.md](docs/PHYSICS.md))                                                                                                                                                                                                    |
+Trillion3D draws models of any size in a browser: a native compiler cooks a model once into
+streamable clusters, and a WebGPU runtime draws only what the frame sees, under a fixed memory
+budget. The [site](https://www.trillion3d.com) has the guides, the API reference and examples; the
+[scene editor](https://editor.trillion3d.com) builds a scene in a page.
 
 ## Quick start
 
-Requirements: **Node.js 22.18 or newer**, **pnpm**, and a Rust toolchain with Cargo on your path.
-
-```sh
-pnpm install
-pnpm run build           # TypeScript → dist/ (ESM + declarations)
-pnpm run build:native    # → packages/asset-compiler-rust/target/release/trillion3d-compiler
-pnpm test                # unit and integration tests
-pnpm run test:native     # cargo test
-```
-
-This builds the repository. An application installs the published package from
-[npm](https://www.npmjs.com/package/trillion3d) instead, or loads it from a CDN with no install
-([Public SDK](#public-sdk)):
-
 ```sh
 npm install trillion3d
-npx trillion3d-compile   # compiles the application's models
 ```
-
-npm adds the compiler built for the machine; the supported platforms are in
-[COMPILER.md](docs/compiler/installing-it.md#platform-packages).
 
 ```js
 import { createWorld, object, geometry, material, light } from 'trillion3d'
 
-const world = createWorld('viewer') // a canvas element, or its id
+const world = createWorld('viewer') // the id of a canvas, or the element itself
 
-const ball = object.mesh(geometry.sphere(1), material.meshStandard({ color: 0x8899aa }))
+const ball = object.mesh(geometry.sphere(1, 64, 32), material.meshStandard({ color: 0x8899aa }))
+ball.position.set(0, 1, 0)
 world.scene.add(ball)
 world.scene.add(light.directional({ intensity: 3, position: [5, 10, 2] }))
+world.scene.add(light.ambient({ intensity: 0.2 }))
 
-await world.scene.load('assets/city/manifest.json') // a compiled model, added like anything else
-
-world.onFrame(({ delta }) => {
-  ball.rotation.y += delta
-  world.invalidate()
-})
+world.camera.position.set(0, 3, 8)
+world.camera.lookAt(0, 1, 0)
 ```
 
 The world owns the scene, the camera, the renderer and the loop, and pauses once the image is
-stable: [Create a world](docs/sdk/create-a-world.md#create-a-world). A model is compiled once by the native
-compiler, `trillion3d-compiler`, which a host drives through three streams (JSON events on stderr,
-a pointer on stdout, cancel requests on stdin) or through `prepare` in Node:
-[docs/COMPILER.md](docs/COMPILER.md).
+stable: [Create a world](https://github.com/pasquelin/Trillion3D/blob/main/docs/sdk/create-a-world.md).
+Without a bundler, see [the CDN page below](#three-ways-in).
 
-## Public SDK
+## Three ways in
 
-Every consumer imports `trillion3d`; conditional exports give a worker or any environment the
-contracts, maths, jobs and diagnostics, Node the compiler process adapter, and a browser bundler
-`createWorld` and its families ([Entry points](docs/sdk/entry-points.md#entry-points)).
+Every import is the one specifier `trillion3d`; the resolver picks the branch by condition
+([Entry points](https://github.com/pasquelin/Trillion3D/blob/main/docs/sdk/entry-points.md)).
 
-Without a bundler, a page imports the browser entry built as one module, `trillion3d/module`
-(`dist/trillion3d.module.js`), with its workers, WebAssembly modules and source map beside it. The
-package is served from npm by [unpkg](https://unpkg.com/trillion3d/), with no install: a page
-needs one `importmap` line naming the version, and the workers start across origins. jsDelivr
-refuses the package for now, as it serves no package over 150 MB.
+| You are in               | You get                                                                                                                         |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| A bundler (`browser`)    | `createWorld` and its families, with no `node:*` module reachable                                                               |
+| Node (`node`)            | `prepare`, `prepareMany`, `listNodes`, `createCompilationJob` and the `trillion3d-compile` command; no DOM or WebGPU            |
+| A worker, any other tool | the common maths, contracts, jobs and diagnostics                                                                               |
+| A page with no bundler   | `trillion3d/module`, the browser entry built as one module (`dist/trillion3d.module.js`), its workers and WebAssembly beside it |
 
-Each optional family — physics, particles, WebGPU transmission and deformation, the effect chain,
-guides, diagnostic views, the CPU page decoder of `page.decode`, the spline meshes of
-`object.splineMesh`, the handles of `controls.transform`, the reader of `scene.fromJSON` — is a
-chunk of its own, fetched with the scene or the call that uses it before any frame is drawn; a plain
-scene fetches none.
+A bundler takes `trillion3d` as the entry, the installed workers as module-worker entries, and
+copies the WebAssembly modules beside the chunks that name them
+([Installation and environment](https://github.com/pasquelin/Trillion3D/blob/main/docs/sdk/installation-and-environment-api.md)).
+
+**From a CDN, with no install.** [unpkg](https://unpkg.com/trillion3d@1/) serves the package; save
+this as `index.html` and open it from a local server or an HTTPS site:
 
 ```html
+<!doctype html>
+<meta charset="utf-8" />
+<style>
+  html,
+  body {
+    margin: 0;
+    height: 100%;
+  }
+  canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+</style>
+<canvas id="viewer"></canvas>
 <script type="importmap">
   {
-    "imports": { "trillion3d": "https://unpkg.com/trillion3d@1.0.0/dist/trillion3d.module.js" }
+    "imports": { "trillion3d": "https://unpkg.com/trillion3d@1/dist/trillion3d.module.js" }
   }
 </script>
 <script type="module">
-  import { createWorld } from 'trillion3d'
+  import { createWorld, object, geometry, material, light } from 'trillion3d'
+
+  const world = createWorld('viewer')
+  world.scene.add(
+    object.mesh(geometry.sphere(1, 64, 32), material.meshStandard({ color: 0x8899aa })),
+  )
+  world.scene.add(light.directional({ intensity: 3, position: [5, 10, 2] }))
+  world.scene.add(light.ambient({ intensity: 0.2 }))
+  world.camera.position.set(0, 1, 5)
+  world.camera.lookAt(0, 0, 0)
 </script>
 ```
 
-## Architecture
+`@1` follows the 1.x line; **pin an exact version in production** (`trillion3d@1.0.0`). jsDelivr
+cannot serve the package for now, as it refuses any package over 150 MB
+([#1617](https://github.com/pasquelin/Trillion3D/issues/1617)).
 
-```text
-Host-owned source assets
-          │
-          ▼
-Node adapter → Native Rust compiler
-                      │
-                      ▼
-          Versioned manifest + cached pages
-                      │
-                      ▼
-              Browser adapter (WebGPU page raster)
-                      │
-                      ▼
-             Host-owned canvas
+## Requirements
 
-Core: contracts · jobs · cancellation · diagnostics · safety policy
-```
+- **A WebGPU browser, on a secure context** (HTTPS or `localhost`). There is no WebGL fallback: a
+  machine that grants no WebGPU device is refused by name, `WEBGPU_UNAVAILABLE`, on `world.ready`
+  ([What draws](https://github.com/pasquelin/Trillion3D/blob/main/docs/sdk/what-draws.md)).
+  Catch it to show your own page:
 
-What each package owns: [packages/README.md](packages/README.md).
+  ```js
+  import { createWorld, EngineError } from 'trillion3d'
 
-## Measuring
+  const world = createWorld('viewer')
+  try {
+    await world.ready // resolves once the WebGPU device is granted
+  } catch (error) {
+    if (error instanceof EngineError && error.code === 'WEBGPU_UNAVAILABLE') showUnsupportedPage()
+    else throw error
+  }
+  ```
 
-Frame time is measured on the GPU bench, which draws its own scene (`bench/kit/`) in Node on the
-machine's GPU through Dawn; a Chrome harness serves the material proof and the image proofs. Both, and the reports:
-[bench/runner/README.md](bench/runner/README.md); the measurement rules:
-[CONTRIBUTING.md](CONTRIBUTING.md#measure-before-optimising).
+  `probeWorldDevice()` asks for the device alone, before any world, and rejects the same way.
 
-## Quality bar
+- **Node.js 22.18 or newer** for the compiler adapter (`engines.node`).
+- **TypeScript types** ship with the package. A browser project enables the `browser` condition
+  (`"customConditions": ["browser"]`) and installs `@webgpu/types`; a Node project uses `NodeNext`
+  ([setup](https://github.com/pasquelin/Trillion3D/blob/main/docs/sdk/installation-and-environment-api.md)).
+- **Cross-origin isolation (COOP/COEP)** for physics threads and for compiling in the page; without
+  it physics runs on one worker
+  ([Physics](https://github.com/pasquelin/Trillion3D/blob/main/docs/PHYSICS.md)).
+- **The compiler's platform package.** `npm install` takes the one for your machine: macOS arm64
+  and x64, Linux arm64 and x64 (glibc), Windows x64
+  ([Installing it](https://github.com/pasquelin/Trillion3D/blob/main/docs/compiler/installing-it.md#platform-packages)).
+  A machine none serves (Linux on musl, an install without optional dependencies) fails with
+  `COMPILER_PLATFORM_UNSUPPORTED`; a supported machine whose package is missing fails with
+  `COMPILER_EXECUTABLE_MISSING`
+  ([Using it from Node](https://github.com/pasquelin/Trillion3D/blob/main/docs/compiler/using-it-from-node.md)).
 
-`pnpm run validate` — format, lint, Clippy, unused code, builds, declarations, every
-JS/TS/Rust test — gates each pull request in CI ([`quality.yml`](.github/workflows/quality.yml));
-`pnpm run test:gpu` adds the proofs on a real GPU. The gates:
-[docs/TESTS.md](docs/TESTS.md#4-quality-gates); the rules a contribution follows:
-[CONTRIBUTING.md](CONTRIBUTING.md).
+## From a model to the screen
 
-## Documentation
+1. **Compile once**, with the command or `prepare` from Node. The arguments are the source (a
+   `.gltf`/`.glb` or another [input format](https://github.com/pasquelin/Trillion3D/blob/main/docs/compiler/input-formats.md)),
+   the cache folder, the scope (`slice` or `full`), the triangle budget, and the URL prefix that
+   serves the source's images:
 
-Every document, and what it is for, is listed once in [docs/README.md](docs/README.md). The
-documentation, the code and its identifiers are in English.
+   ```sh
+   npx trillion3d-compile models/city.glb public/city full 150000 /city/
+   ```
+
+   ```js
+   import { prepare } from 'trillion3d' // Node
+   await prepare('models/city.glb', 'public/city', 'full', 150000, { resourceBaseUrl: '/city/' })
+   ```
+
+   The compiler's stdout names the file to load as `pointer`; it is
+   `public/city/native/full/manifest.json`
+   ([The pointer](https://github.com/pasquelin/Trillion3D/blob/main/docs/compiler/the-pointer.md),
+   [Invocation](https://github.com/pasquelin/Trillion3D/blob/main/docs/compiler/invocation.md)).
+
+2. **Serve the cache over HTTP**, as static files. Every read goes through one loader that retries
+   and resumes a cut body with a `Range` request, so the server should answer `Range` and send a
+   strong `ETag` or `Last-Modified`; a cache on another origin must allow CORS and expose
+   `Content-Range, ETag, Last-Modified, Content-Encoding`
+   ([Files over HTTP](https://github.com/pasquelin/Trillion3D/blob/main/docs/sdk/create-a-world.md#files-over-http)).
+
+3. **Load it** in the page, at the scope it was compiled at:
+
+   ```js
+   const city = await world.scene.load('/city/native/full/manifest.json', { scope: 'full' })
+   ```
+
+   The result is added to the scene like any object, and `onProgress` reports the load.
+
+To compile in the page instead, with no server and no Node, use `prepareInBrowser`, then
+`world.scene.load(compiled)`
+([Compiling in a browser](https://github.com/pasquelin/Trillion3D/blob/main/docs/sdk/compiling-in-a-browser.md)).
+Another language spawns the compiler and reads the same cache
+([Using it from any other host](https://github.com/pasquelin/Trillion3D/blob/main/docs/compiler/using-it-from-any-other-host.md)).
+
+## API map
+
+The scene is described by thirteen families: `geometry`, `material`, `object`, `light`, `camera`,
+`math`, `texture` and `loader`, `helper`, `controls`, `animation`, `buffer`, `effect`, and the
+constants (`blending`, `side`, `wrap`, `toneMapping`...).
+
+- [Families](https://github.com/pasquelin/Trillion3D/blob/main/docs/sdk/families.md): each family and an example.
+- [Modules](https://github.com/pasquelin/Trillion3D/blob/main/docs/sdk/modules.md): `world.modules`, the sky, stats, physics, path tracing and sampled lighting.
+- [Lights](https://github.com/pasquelin/Trillion3D/blob/main/docs/sdk/lights.md): only a declared light lights an opaque surface.
+- [SDK guide](https://github.com/pasquelin/Trillion3D/blob/main/docs/SDK.md): the index of every section.
+- [Migration from Three.js](https://github.com/pasquelin/Trillion3D/blob/main/docs/sdk/migration-from-threejs.md): no adapter ships; code is rewritten with the families.
+- [Physics](https://github.com/pasquelin/Trillion3D/blob/main/docs/PHYSICS.md) and [maths](https://github.com/pasquelin/Trillion3D/blob/main/docs/MATHS.md).
+
+Optional families (physics, particles, effects...) load as chunks on first use; a plain scene
+fetches none.
+
+## Versioning
+
+`SDK_VERSION` (the API) and `FORMAT_VERSION` (the compiled cache) are separate constants, both
+exported by `trillion3d`, and independent of the compiler's version
+([SDK guide](https://github.com/pasquelin/Trillion3D/blob/main/docs/SDK.md),
+[The version rule](https://github.com/pasquelin/Trillion3D/blob/main/docs/format/the-version-rule.md)).
+A cache is read by the runtime that knows its format and refused otherwise (`UNSUPPORTED_FORMAT`,
+`INVALID_CACHE`): after a format bump, compile the model again. Releases are published on
+[npm](https://www.npmjs.com/package/trillion3d) and the repository's
+[GitHub](https://github.com/pasquelin/Trillion3D) page.
+
+## Why Trillion3D
+
+The best desktop engines changed what a scene can hold: geometry streamed by clusters, one cut
+through a DAG per frame, drawn through a visibility buffer, held under a fixed memory budget.
+Trillion3D builds that for the web's constraints: no hardware ray tracing, bounded and unreadable
+GPU memory, one browser frame. Memory in bytes and frame time in milliseconds are set, not
+discovered on the machine; what stays on the GPU is what the frame read; a fixed camera redraws
+nothing. How a world draws:
+[ENGINE.md](https://github.com/pasquelin/Trillion3D/blob/main/docs/ENGINE.md); the compiler:
+[COMPILER.md](https://github.com/pasquelin/Trillion3D/blob/main/docs/COMPILER.md); the cache:
+[FORMAT.md](https://github.com/pasquelin/Trillion3D/blob/main/docs/FORMAT.md); shadows:
+[SHADOWS.md](https://github.com/pasquelin/Trillion3D/blob/main/docs/SHADOWS.md).
 
 ## Current limits
 
-- Not yet a general-purpose engine: `scene.load` reads a versioned source manifest and the source
-  it names; non-triangle primitives and non-standard glTF extensions are unsupported. A world built
-  in code (`geometry`, `material`, `object`, `light`) does not go through the compiler.
-- Specular environment-map IBL is not implemented; a lost device is recovered without reloading the
-  page (`gpu-device-recovered`); a device without the visibility buffer's formats or compute
-  stage refuses the scene by name (`WEBGPU_MATERIAL_PIPELINE_UNAVAILABLE`).
-- Physics threads need a cross-origin isolated page (COOP/COEP); without it the physics runs on one
-  worker, silently.
-- No N-API binding of the compiler, published package or signed native distribution yet; only
-  macOS arm64 is built and run here
-  ([release work](packages/README.md#release-work-still-required)).
+- `scene.load` reads a compiled model; non-triangle primitives and non-standard glTF extensions are
+  unsupported. A world built in code (`geometry`, `material`, `object`, `light`) does not go
+  through the compiler.
+- Specular environment-map IBL is not implemented.
+- WebGPU only, with no fallback; a lost device is recovered without reloading the page.
+- Physics threads need a cross-origin isolated page; without it physics runs on one worker.
+- The compiler has no N-API binding: the executable and its streams (or `prepare` in Node) are the
+  integration. The package is published on npm with the compiler for five platforms; no signed
+  installer exists
+  ([release work](https://github.com/pasquelin/Trillion3D/blob/main/packages/README.md#release-work-still-required)).
+
+## Contributing
+
+Building the repository, the tests and the measurements are in
+[CONTRIBUTING.md](https://github.com/pasquelin/Trillion3D/blob/main/CONTRIBUTING.md); what each
+package owns is in [packages/README.md](https://github.com/pasquelin/Trillion3D/blob/main/packages/README.md).
 
 ## Licence
 
-Trillion3D is published under the [PolyForm Noncommercial License 1.0.0](LICENSE): free for
+Trillion3D is published under the [PolyForm Noncommercial License 1.0.0](https://github.com/pasquelin/Trillion3D/blob/main/LICENSE): free for
 noncommercial use, study, research and personal projects. **Commercial use requires a separate
-licence** from the copyright holder — open an issue or contact the author.
+licence** from the copyright holder: open an [issue](https://github.com/pasquelin/Trillion3D/issues).
 
-Copyright © 2026 Alban Pasquelin.
+The required notice is in the [LICENSE](https://github.com/pasquelin/Trillion3D/blob/main/LICENSE) file.
 
 The physics is [Jolt Physics](https://github.com/jrouwe/JoltPhysics) (MIT), built from its
-official sources: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+official sources: see [THIRD_PARTY_NOTICES.md](https://github.com/pasquelin/Trillion3D/blob/main/THIRD_PARTY_NOTICES.md).

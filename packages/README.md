@@ -4,13 +4,14 @@ This repository builds ESM JavaScript and TypeScript declarations into `dist/`, 
 specifier, `trillion3d` ([SDK.md, "Entry points"](../docs/sdk/entry-points.md#entry-points)). The compiler is
 built for five platforms, one package each (`compiler/<os>-<arch>`,
 [COMPILER.md](../docs/compiler/installing-it.md#platform-packages)); installing:
-[README](../README.md#quick-start).
+[README](../README.md#quick-start); building the repository:
+[CONTRIBUTING](../CONTRIBUTING.md#building-the-repository).
 
 | Package               | Public API                                                                             | Implementation                                                                                                                                                                                                                           |
 | --------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `math`                | the pure maths of `trillion3d` (matrices, vectors, boxes, frustums, batches)           | the pure maths package ([MATHS.md](../docs/MATHS.md#the-maths-package))                                                                                                                                                                  |
 | `sdk-core`            | versioned contracts, maths and batches, jobs, progress and cancellation, safety policy | pure TypeScript, no DOM, platform or UI import                                                                                                                                                                                           |
-| `sdk-browser`         | `createWorld` and its families ([SDK.md](../docs/sdk/families.md#families))                     | the WebGPU page raster, streaming, virtual textures, lighting, controls; witnesses and internal sessions behind the measurement entry point                                                                                              |
+| `sdk-browser`         | `createWorld` and its families ([SDK.md](../docs/sdk/families.md#families))            | the WebGPU page raster, streaming, virtual textures, lighting, controls; witnesses and internal sessions behind the measurement entry point                                                                                              |
 | `sdk-node`            | `prepare`, `prepareMany`, `createCompilationJob`, the `trillion3d-compile` CLI         | native process and job adapter and its filesystem boundary                                                                                                                                                                               |
 | `sdk`                 | the `trillion3d` facade                                                                | the common, browser and Node branches                                                                                                                                                                                                    |
 | `page-codec-wasm`     | none directly                                                                          | the one encoder of geometry pages, the compiler's and the run-time cut's (in WebAssembly), the page format's constants, the test decoder, and the math kernels the governor may play ([MATHS.md](../docs/MATHS.md#batch-math-for-hosts)) |
@@ -39,8 +40,9 @@ Node adapter cancels the subprocess through `AbortSignal` and bounds both stdout
   compression, validation — still lacks its own replaceable, versioned input/output strategy; the
   library still performs filesystem operations behind no storage port.
 - No N-API binding of the compiler: the executable and its three streams are the integration.
-- Release targets are macOS arm64/x64, Linux x64/arm64 and Windows x64; only macOS arm64 is built
-  and run here. No signed artifact, installer or cross-platform performance gate exists yet.
+- The compiler is built and published for the five platforms (macOS arm64/x64, Linux x64/arm64,
+  Windows x64), one npm package each ([COMPILER.md](../docs/compiler/installing-it.md#platform-packages)).
+  No signed artifact or installer exists yet, and no cross-platform performance gate.
 
 ## Hosts
 

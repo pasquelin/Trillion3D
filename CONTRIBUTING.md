@@ -23,6 +23,30 @@
   world, the visible objects and the pixels, against the hardware's minimum) and an absolute
   target, and proves it by a law on generated scenes, never by one scene or one machine.
 
+## Building the repository
+
+An application installs `trillion3d` from npm ([README](README.md)); this section is for working on
+the repository. Requirements: **Node.js 22.18 or newer**, **pnpm**, and a Rust toolchain with
+Cargo; the physics cook also needs CMake, a C++17 compiler and `git submodule update --init`.
+
+```sh
+pnpm install
+pnpm run build           # TypeScript → dist/ (ESM + declarations)
+pnpm run build:native    # → packages/asset-compiler-rust/target/release/trillion3d-compiler
+pnpm test                # unit and integration tests
+pnpm run test:native     # cargo test
+```
+
+- **Quality bar.** `pnpm run validate` (format, lint, Clippy, unused code, builds, declarations,
+  every JS/TS/Rust test) gates each pull request in CI
+  ([`quality.yml`](.github/workflows/quality.yml)); `pnpm run test:gpu` adds the proofs on a real
+  GPU. The gates: [docs/TESTS.md](docs/TESTS.md#4-quality-gates).
+- **Measuring.** Frame time is measured on the GPU bench, which draws its own scene (`bench/kit/`)
+  in Node on the machine's GPU through Dawn; a Chrome harness serves the material proof and the
+  image proofs. Both, and the reports: [bench/runner/README.md](bench/runner/README.md); the
+  rules: "Measure before optimising" below.
+- **Architecture.** What each package owns: [packages/README.md](packages/README.md).
+
 ## Measure before optimising
 
 - Same input, camera, quality and budgets: image and performance equal or beat `develop`'s. A
