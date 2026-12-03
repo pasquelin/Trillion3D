@@ -59,12 +59,14 @@ export class ExpressionTranslator {
     return this.types.values.get(name) ?? ''
   }
   /** `op` on `left` and `right`: a division or a remainder of integers the integer one, `u` or `i`
-   *  appended to the operator by the result's kind (an abstract integer's an `i32`'s). */
+   *  appended to the operator by the result's kind (an abstract integer's an `i32`'s); a right shift
+   *  of a signed integer the arithmetic one, `i` appended. */
   binary(op: string, left: Expression, right: Expression): Expression {
     const type = binaryType(op, left.type, right.type)
     if (op === '&&' || op === '||') return { js: `(${left.js}${op}${right.js})`, type }
-    const kind = op === '/' || op === '%' ? kindOf(type) : ''
-    const integer = kind === 'u' ? 'u' : kind === 'i' || kind === 'AI' ? 'i' : ''
+    const kind = op === '/' || op === '%' || op === '>>' ? kindOf(type) : ''
+    const signed = kind === 'i' || kind === 'AI'
+    const integer = kind === 'u' && op !== '>>' ? 'u' : signed ? 'i' : ''
     return { js: `$b("${op}${integer}",${left.js},${right.js})`, type }
   }
   expression(min = 1): Expression {
