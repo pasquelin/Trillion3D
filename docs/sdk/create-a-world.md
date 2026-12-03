@@ -372,11 +372,11 @@ stayed open 8 s, and a closed one nobody waits on opens again, once its wait end
 knew of its origin kept. `online` or the page shown again opens every gate. Offline, requests
 still go: a local server or a service worker may answer. A read whose six tries the network failed
 while its origin was reached meanwhile, the browser online, is judged alone: its address and its
-origin's neutral address are probed together — its own answered, CORS or a refusal; only its
-origin's (the address's given a second more), a block (an ad blocker, a firewall on that path);
-both silent, the network is down and the read waits at its gate; a probe the page's
-Content-Security-Policy refuses (`connect-src`) counts as answered, since no probe can tell that
-network —; failing twice more by the network, a second apart, and judged so
+origin's neutral address are probed together — its own answered, however late, CORS or a
+refusal; only its origin's, a block (an ad blocker, a firewall on that path); either silent, the
+network is down and the read waits at its gate, which a probe the page's Content-Security-Policy
+refuses (`connect-src`, its origin's root left out, say) never opens, since such a probe can tell
+nothing of the network —; failing twice more by the network, a second apart, and judged so
 again — the browser still online, its probes still saying so —, it is cut off: `cannot read
 <url>: CORS or refused`, or `blocked or refused` (`details.cutOff`). An http address on an https
 page (mixed content), which the browser blocks, is refused at once, but on a local host
@@ -428,15 +428,16 @@ noise stays.
 Optional families — physics, particles, WebGPU transmission and deformation, the effect chain, guides, diagnostic views, the CPU page decoder of `page.decode`, the spline meshes of `object.splineMesh`, the handles of `controls.transform`, the reader of `scene.fromJSON` —, the world stream and each renderer are
 chunks imported on first use, each import behind the gate of its chunk's origin, the one the reads
 of that origin pass. A failed import carries no status, so it is judged as a read is: an error in
-other words than an import's failed fetch (« … dynamically imported module: <url> », Safari's
-« Importing a module script failed. ») is the module's own, thrown as it evaluates, and
-`FAMILY_LOAD_FAILED` at once; a `script-src` (`script-src-elem`) violation of the engine's own
-code — the chunk's address heard before, or any of its chunks heard just after the failure — is
-`RESOURCE_BLOCKED_BY_POLICY` at once (`details.family`, the directive to edit in its message);
-else the read's judgement above decides: silent or offline, the gate closes and the
-import waits there as long as the network is down — `world.loading` says « Waiting for <host> »
-(`network`) — and goes again once the gate's probe answers; answered, it goes again at once, and
-failing again with its origin answering, the chunk is absent or broken: `FAMILY_LOAD_FAILED`
+other words than an import's failed fetch (« … dynamically imported module », with its address or
+none, Safari's « Importing a module script failed. ») is the module's own, thrown as it evaluates,
+and `FAMILY_LOAD_FAILED` at once; a `script-src` (`script-src-elem`) violation of the engine's own
+code — the chunk's own address, heard at any time, or one heard since the import was sent that no
+other import named, a chunk it depends on — is `RESOURCE_BLOCKED_BY_POLICY` at once
+(`details.family`, the directive to edit in its message); else the read's judgement above
+decides, at the first answer: silent or offline, the gate closes and the import waits there as
+long as the network is down — `world.loading` says « Waiting for <host> » (`network`) — and goes
+again once the gate's probe answers; answered, or no probe allowed by the page's policy to tell,
+it goes again at once, and failing again so, the chunk is absent or broken: `FAMILY_LOAD_FAILED`
 (`T3D-E090`, `details.family`). Either refusal is told on `world.diagnostic.error` (and
 `world.physics.error`), and the family asked again at the next use, ten seconds later at the
 soonest. Frames that
