@@ -140,7 +140,7 @@ export function encodeSkyOcclusion(
   // capsules' callback).
   inputs.depth = inputs.surfaceNormals = undefined as never
   inputs.vectors = inputs.field = inputs.objects = inputs.skyShadows = undefined
-  state.seen = rt.run.frame
+  state.seen = rt.run.images
   if (!view) return
   writeDfaoRead(state.dfaoRead, drawn, settings)
   device.queue.writeBuffer(view.readParams, 0, state.dfaoRead)

@@ -284,7 +284,7 @@ export function horizonMethod(
         history.valid = true
         history.images++
         history.parity = history.parity ? 0 : 1
-        history.seen = image.frame
+        history.seen = image.counted
       }
       return view.textures.ao
     },

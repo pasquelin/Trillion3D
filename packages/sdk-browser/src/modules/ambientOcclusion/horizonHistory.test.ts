@@ -1,5 +1,6 @@
 // The horizon method's temporal history and its stored texture: the images drawn on the history are counted (a quiet view is
 // drawn again until it has the images it needs), and the spatial filter stores its occlusion held from 0 to 1.
+import { imageCounted } from '../../frame/loop/imageCount.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -72,10 +73,10 @@ test('the camera of the image before is kept once for the view: a history reads 
   await run.encode()
   await run.encode()
   const before = previousCameraOf(run.rt)
-  assert.equal(before.image, run.rt.run.frame - 1, 'the image before: its number and its camera')
+  assert.equal(before.image, run.rt.run.images - 1, 'the image before: its number and its camera')
   assert.deepEqual([...before.viewProjection], [...run.camera.viewProjection])
   const seen = occlusions.get(run.rt.gpu)!.history.seen
-  assert.equal(seen, run.rt.run.frame, 'the history’s last image is the one the occlusion drew')
+  assert.equal(seen, run.rt.run.images, 'the history’s last image is the one the occlusion drew')
   assert.equal(cameraSeen(before, 0), undefined, 'a history with no image holds no camera')
   assert.equal(cameraSeen(before, seen - 1), before, 'the image before is its image')
   assert.equal(
@@ -85,7 +86,7 @@ test('the camera of the image before is kept once for the view: a history reads 
   )
   assert.equal(images(), 2)
   // An image the occlusion was not drawn in: the frame begins its camera all the same, the history's image is no longer the one before.
-  run.rt.run.frame++
+  imageCounted(run.rt.run)
   beginCamera(run.rt, run.camera)
   await run.encode()
   assert.equal(images(), 1, 'it starts again, as after a cut, over a camera nobody kept')
