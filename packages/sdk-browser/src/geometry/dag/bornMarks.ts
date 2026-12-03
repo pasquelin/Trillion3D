@@ -20,7 +20,9 @@ export type BornMark = {
   /** The mark held weakly, made once: what the kept poses hold of it. */
   ref?: WeakRef<BornMark>
   /** The kept poses that hold it now, weakly: those a replacing cut took it into (`adoptMarks`). A
-   *  pending mark holds them from its encode (`markEncoded`) until it lands (`markDrawn`), none after. */
+   *  pending mark holds them from its encode (`markEncoded`) until its encoder settles: it lands
+   *  where that encoder is submitted (`markDrawn`), and is let go where it is dropped or made stale
+   *  by a later build (`letGo`); none after. */
   holder?: WeakRef<Marked>
 }
 

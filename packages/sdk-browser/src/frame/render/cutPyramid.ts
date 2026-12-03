@@ -20,14 +20,15 @@ import { cutPyramid, pyramidSources, standingSource, type PyramidSource } from '
  * read through the levels uniform it was built with — copied on the GPU behind the build, since a
  * render scale that moves rewrites the Hi-Z's own before the next image's main pass reads it
  * (`GpuHiz.extent`) —, all kept here, the view's own, as the image notes its pyramid built
- * (`notePyramidBuilt`), standing once the encoder that built it is submitted (`BUILT`). The poses the last frame drew are the cut's
- * (`../../geometry/dag/previousPoses.ts`).
+ * (`notePyramidBuilt`), standing once the encoder that built it is submitted (`BUILT`). The poses
+ * the last frame drew are the cut's (`../../geometry/dag/previousPoses.ts`).
  *
  * A pyramid stands for the view's next image while it is the one in place — the texture a resize
  * makes again is another — and the view was not cut since (`PyramidSource.revision`), whatever size
- * that image draws at: a box is tested in the previous image's pixels (`prevSize`). Then, and only when the host asks it (`cutTwoPassOcclusion`,
- * `cutOcclusionCulling`), the view's cut — the main one, or a view's aside — runs its two passes;
- * otherwise one, no pyramid hiding anything: a view's first image, a capture's only one.
+ * that image draws at: a box is tested in the previous image's pixels (`prevSize`). Then, and only
+ * when the host asks it (`cutTwoPassOcclusion`, `cutOcclusionCulling`), the view's cut — the main
+ * one, or a view's aside — runs its two passes; otherwise one, no pyramid hiding anything: a view's
+ * first image, a capture's only one.
  */
 /** The first rank of the placements a pyramid drawn at this image's placements never saw: none. */
 const NONE_BORN = 0xffffffff
@@ -35,7 +36,8 @@ const NONE_BORN = 0xffffffff
 /** Bytes of a levels uniform. */
 const LEVELS_BYTES = HIZ_LEVELS.words * 4
 
-/** The pyramid `encoder` built stands for the view's next image once that encoder is submitted:
+/** The pyramid `encoder` built stands for the view's next image once that encoder is submitted —
+ *  as soon as the part it is has run, whichever image that part is sent with —:
  *  never at a submit of another — an image that built none —, never where it is dropped, nor where a
  *  later build took the source since (`resetHistory`). Its mark lands with it (`TAKEN_MARK`). */
 const BUILT: StampKind<PyramidSource, TakenMark> = {
