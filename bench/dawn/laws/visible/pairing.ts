@@ -10,18 +10,39 @@
 // and withheld) leaves the canvas as it was: it is the image of the frame posed now only where that
 // frame's pose is exactly the pose the image was drawn with (`samePose`) — a still eye, a session
 // reloading at one pose —, the engine then rightly drawing nothing new; else the canvas keeps the
-// pose before's and the frame stays unpaired. Pure: `play.ts` hooks it to the world.
+// pose before's and the frame stays unpaired. An image the frame pace puts on the canvas a refresh or
+// more after its frame (`drawnOwed`) pairs nothing at its frame: its number is kept with the pose it
+// was drawn at, and the frame that puts it on tells it (`FrameMetrics.owedShown`) — the canvas then
+// holds that pose's image, whatever the pose of the frame that told it. A frame not drawn
+// (`notDrawn`) pairs nothing, even at the pose the canvas holds. Pure: `play.ts` hooks it to the
+// world.
 import { Buffer } from 'node:buffer'
 import {
   SHOWN_FRAME_VERDICTS,
   type FrameVerdict,
 } from '../../../../packages/sdk-core/src/contracts/metrics.ts'
 
+/** What an engine frame tells of its image as it ends (`world.onFrame`'s metrics): its verdict, its
+ *  number in the world, and the number of a paced image the frame put on the canvas. */
+export type FrameEnding = {
+  frameVerdict?: FrameVerdict | null
+  image?: number | null
+  owedShown?: number | null
+}
+
+/** The verdicts whose image is drawn at the frame's pose; held ones that leave the canvas as it is. */
+const DRAWN = new Set<FrameVerdict>([...SHOWN_FRAME_VERDICTS, 'drawnOwed'])
+const KEPT = new Set<FrameVerdict>(['still', 'heldOnAnswer', 'targetsAwaited', 'withheld'])
+/** The paced images kept at most, waiting to be told shown: past it the oldest is given up. */
+const OWED_MOST = 64
+
 /** The pose of the path's frame the engine is to draw (`want`), the one its frame under way was
  *  posed with, and the one the image on the canvas was drawn with (`shown`, -1 none yet); two
  *  frames stand at the very same pose where `samePose` says so. */
 export function createPairing(samePose: (a: number, b: number) => boolean = (a, b) => a === b) {
   const state = { want: 0, posing: -1, shown: -1, count: 0 }
+  /** Each paced image not yet told shown, by its number, with the pose it was drawn at. */
+  const posesOf = new Map<number, number>()
   return {
     /** The path's frame whose pose the next engine frames draw. */
     want(frame: number) {
@@ -32,14 +53,27 @@ export function createPairing(samePose: (a: number, b: number) => boolean = (a, 
       state.posing = state.want
       return state.want
     },
-    /** An engine frame ended (`onFrame`) with `verdict`: an image shown is that pose's; one held
-     *  is too, where its pose is the very pose the image on the canvas was drawn with. */
-    ended(verdict: FrameVerdict | null | undefined) {
+    /** An engine frame ended (`onFrame`): a paced image it tells shown is the pose's it was drawn
+     *  at; its own image, shown, is its pose's; paced, kept until told; held, its pose's too where
+     *  that is the very pose the canvas image was drawn with; not drawn, nothing. */
+    ended({ frameVerdict: verdict, image, owedShown }: FrameEnding) {
+      // A paced image put on at this refresh: the canvas holds the pose it was drawn at.
+      const owed = owedShown ?? undefined
+      const pose = owed === undefined ? undefined : posesOf.get(owed)
+      if (pose !== undefined) {
+        posesOf.delete(owed!)
+        state.shown = pose
+        state.count++
+      }
       if (!verdict) return
-      if (SHOWN_FRAME_VERDICTS.has(verdict)) {
+      if (verdict === 'drawnOwed' && typeof image === 'number') {
+        posesOf.set(image, state.posing)
+        if (posesOf.size > OWED_MOST) posesOf.delete(posesOf.keys().next().value!)
+      } else if (DRAWN.has(verdict)) {
         state.shown = state.posing
         state.count++
-      } else if (state.shown >= 0 && samePose(state.shown, state.posing)) state.shown = state.posing
+      } else if (KEPT.has(verdict) && state.shown >= 0 && samePose(state.shown, state.posing))
+        state.shown = state.posing
     },
     /** The path's frame whose pose drew the image on the canvas, -1 none. */
     get shown() {

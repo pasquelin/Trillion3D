@@ -107,7 +107,7 @@ export async function playPath(
   const unhooks = [
     world.beforeFrame(() => pose(pairing.posed())),
     world.onFrame(({ metrics }) => {
-      pairing.ended(metrics.frameVerdict)
+      pairing.ended(metrics)
       Object.assign(drawnAt, { width: metrics.renderWidth, height: metrics.renderHeight })
     }),
   ]
