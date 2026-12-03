@@ -3,8 +3,9 @@ import { pause } from '../../geometry/cluster/checked.ts'
 import { link } from '../../geometry/cluster/connectivity.ts'
 import {
   editedDirective,
-  codeMark,
+  importDone,
   importRefusal,
+  importSent,
   listenPolicy,
   policyBlocked,
 } from '../../geometry/cluster/policyRefusals.ts'
@@ -40,7 +41,7 @@ function fetchFailure(cause: unknown) {
 }
 
 /** How a failed import of `family`'s chunk, of `origin`, at `url` where its error names it, sent
- *  at `since` (`codeMark`), ended by `cause`, judged as a read is
+ *  at `since` (`importSent`), ended by `cause`, judged as a read is
  *  (`../../geometry/cluster/checked.ts`): the module's own fault —
  *  an error of its evaluation, anything but an import's fetch failing (`fetchFailure`) —,
  *  `FAMILY_LOAD_FAILED`; the page's policy refusing it (`importRefusal`),
@@ -169,8 +170,8 @@ async function imported<M>(family: string, load: () => Promise<M>) {
   for (;;) {
     const gate = link.ready(origin)
     if (gate) await gate
-    // The violations heard so far: one heard after belongs to this import (`importRefusal`).
-    const since = codeMark()
+    // Out till judged; the violations heard so far: one heard after may be this import's.
+    const since = importSent()
     try {
       return { landed: true as const, module: await load() }
     } catch (cause) {
@@ -181,6 +182,8 @@ async function imported<M>(family: string, load: () => Promise<M>) {
       if (verdict === 'reached' && reached)
         return { landed: false as const, refusal: loadRefused(family, cause) }
       reached = verdict === 'reached'
+    } finally {
+      importDone()
     }
   }
 }
