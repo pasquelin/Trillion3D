@@ -5,7 +5,13 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { BUNDLE_ENTRY } from '../../../scripts/build/build-bundle.ts'
 import { familyChunks } from '../../../scripts/build/bundle-fold.ts'
-import { contentType, listen, reply, staticServer } from '../../../scripts/check/static-server.ts'
+import {
+  contentType,
+  listen,
+  reply,
+  staticServer,
+  type StaticOptions,
+} from '../../../scripts/check/static-server.ts'
 import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
 
 /** The bundle served: `dist/` of the repository. */
@@ -32,11 +38,17 @@ export function familyChunk() {
   return chunk
 }
 
-/** The server, listening on a free port of the loopback, with its hand (`control`); `goDown` stops
- *  it listening and drops every connection, so each new one is refused, till `comeBack`. */
+/** How often, and how far apart, `comeBack` asks the port again while the system still holds it. */
+const REBIND_TRIES = 50
+const REBIND_MS = 100
+
+/** The server, listening on a free port of the loopback, with its hand (`control`); `goDown` closes
+ *  it and drops every connection, so each new one is refused — nothing listens —, till `comeBack`
+ *  listens on that port again with a fresh server of the same options: a closed `http.Server` is
+ *  never listened on again. */
 export async function gateServer() {
   const control: Control = { csp: undefined, faults: new Map() }
-  const server = staticServer({
+  const options: StaticOptions = {
     mounts: [{ prefix: BASE, dir: DIST }],
     // No keep-alive: a reset socket is never a reused one the browser retries on its own.
     headers: { 'cache-control': 'no-store', connection: 'close' },
@@ -58,20 +70,27 @@ export async function gateServer() {
       request.socket.destroy()
       return true
     },
-  })
+  }
+  let server = staticServer(options)
   const port = await listen(server)
   const goDown = () =>
     new Promise<void>((done) => {
       server.close(() => done())
       server.closeAllConnections()
     })
-  return {
-    origin: `http://127.0.0.1:${port}`,
-    control,
-    goDown,
-    comeBack: () => listen(server, port),
-    close: goDown,
+  /** A fresh server on `port`, asked again while the port is still in use (`EADDRINUSE`). */
+  async function comeBack() {
+    server = staticServer(options)
+    for (let tries = 1; ; tries++)
+      try {
+        return await listen(server, port)
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'EADDRINUSE' || tries >= REBIND_TRIES)
+          throw error
+        await new Promise((retry) => setTimeout(retry, REBIND_MS))
+      }
   }
+  return { origin: `http://127.0.0.1:${port}`, control, goDown, comeBack, close: goDown }
 }
 
 export type GateServer = Awaited<ReturnType<typeof gateServer>>

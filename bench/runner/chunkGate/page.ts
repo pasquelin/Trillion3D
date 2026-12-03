@@ -33,22 +33,28 @@ interface PageScope {
   onlines: number
 }
 
+/** What hears a case's page: `note` prints an event as it happens; `closing` says the case's own
+ *  cleanup began — the browser closed by its runner —, so a close is no event. */
+export type Watch = { note: (what: string) => void; closing: () => boolean }
+
 /** A fresh context and page of `browser` under `csp`, the server's faults cleared; `imports` the
- *  times every request of `chunk` (a path) that is no probe was sent. Told to `note` as it happens:
- *  the page crashing, an error it did not catch, the page or its context closed by anything but
- *  its `close`. */
+ *  times every request of `chunk` (a path) that is no probe was sent. Told to `watch` as it
+ *  happens: the page crashing, an error it did not catch, the page or its context closed by
+ *  anything but this case's cleanup — its `close`, or its runner's (`watch.closing`). `close`
+ *  never throws: its failure is noted, the case's first error left to say what went wrong. */
 export async function opened(
   browser: Browser,
   server: GateServer,
   chunk: string,
-  note: (what: string) => void,
+  { note, closing }: Watch,
   csp?: string,
 ) {
   server.control.csp = csp
   server.control.faults.clear()
   let ours = false
+  const closed = (what: string) => ours || closing() || note(`${what} closed`)
   const context = await browser.newContext()
-  context.on('close', () => ours || note('context closed'))
+  context.on('close', () => closed('context'))
   await context.addInitScript(() => {
     const scope = globalThis as unknown as PageScope
     scope.violations = []
@@ -70,12 +76,12 @@ export async function opened(
   })
   const page = await context.newPage()
   page.on('crash', () => note('page crashed'))
-  page.on('close', () => ours || note('page closed'))
+  page.on('close', () => closed('page'))
   page.on('pageerror', (error) => note(`page error: ${error.message}`))
   await page.goto(`${server.origin}/`)
   const close = () => {
     ours = true
-    return context.close()
+    return context.close().catch((error: Error) => note(`closing threw: ${error.message}`))
   }
   return { page, imports, close }
 }
