@@ -94,10 +94,10 @@ test('a light that begins while the cut encodes, then the final image anchored a
     const before = noiseFrame(rt)
     beginLighting(rt, lighting)
     const after = noiseFrame(rt)
-    const at = imageCounted(rt.run)
+    imageCounted(rt.run)
     rt.gpu.temporal!.frame.stochasticSample++
     hold.keep(revisions, 0)
-    return { wanted, before, after, at }
+    return { wanted, before, after }
   }
   const first = image()
   assert.deepEqual(
