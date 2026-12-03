@@ -371,10 +371,12 @@ maybe the HTTP cache's or a service worker's, opens none; a gate forgets its clo
 stayed open 8 s, and a closed one nobody waits on opens again, once its wait ends too, what it
 knew of its origin kept. `online` or the page shown again opens every gate. Offline, requests
 still go: a local server or a service worker may answer. A read whose six tries the network failed
-while its origin was reached meanwhile, the browser online, is judged alone: its address gets a
-probe of its own — answered, CORS or a refusal —, and failing it its origin's neutral address does
-— answered, a block (an ad blocker, a firewall on that path); failed too, the network is down and
-the read waits at its gate —; failing twice more by the network, a second apart, and judged so
+while its origin was reached meanwhile, the browser online, is judged alone: its address and its
+origin's neutral address are probed together — its own answered, CORS or a refusal; only its
+origin's (the address's given a second more), a block (an ad blocker, a firewall on that path);
+both silent, the network is down and the read waits at its gate; a probe the page's
+Content-Security-Policy refuses (`connect-src`) counts as answered, since no probe can tell that
+network —; failing twice more by the network, a second apart, and judged so
 again — the browser still online, its probes still saying so —, it is cut off: `cannot read
 <url>: CORS or refused`, or `blocked or refused` (`details.cutOff`). An http address on an https
 page (mixed content), which the browser blocks, is refused at once, but on a local host
@@ -425,11 +427,13 @@ noise stays.
 
 Optional families — physics, particles, WebGPU transmission and deformation, the effect chain, guides, diagnostic views, the CPU page decoder of `page.decode`, the spline meshes of `object.splineMesh`, the handles of `controls.transform`, the reader of `scene.fromJSON` —, the world stream and each renderer are
 chunks imported on first use, each import behind the gate of its chunk's origin, the one the reads
-of that origin pass. A failed import carries no status, so it is judged as a read is: an error of
-the module's own evaluation (anything but a `TypeError`) is `FAMILY_LOAD_FAILED` at once; a
-`script-src` (`script-src-elem`) violation heard for the chunk, or for its origin, is
+of that origin pass. A failed import carries no status, so it is judged as a read is: an error in
+other words than an import's failed fetch (« … dynamically imported module: <url> », Safari's
+« Importing a module script failed. ») is the module's own, thrown as it evaluates, and
+`FAMILY_LOAD_FAILED` at once; a `script-src` (`script-src-elem`) violation of the engine's own
+code — the chunk's address heard before, or any of its chunks heard just after the failure — is
 `RESOURCE_BLOCKED_BY_POLICY` at once (`details.family`, the directive to edit in its message);
-else the chunk's address is probed, then its origin's: silent or offline, the gate closes and the
+else the read's judgement above decides: silent or offline, the gate closes and the
 import waits there as long as the network is down — `world.loading` says « Waiting for <host> »
 (`network`) — and goes again once the gate's probe answers; answered, it goes again at once, and
 failing again with its origin answering, the chunk is absent or broken: `FAMILY_LOAD_FAILED`
