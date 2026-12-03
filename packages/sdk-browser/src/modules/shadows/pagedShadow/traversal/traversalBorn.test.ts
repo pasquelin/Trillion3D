@@ -8,6 +8,7 @@ import { pagedShadowDescentWgsl } from './traversalWgsl.ts'
 import { SUNS_LAYOUT } from '../../../../lighting/shadows/pagedShadow/layout.fixture.ts'
 import { descentBorn, descentOcclusion, keepDescentBorn } from './traversalPass.ts'
 import { createPreviousPoses } from '../../../../geometry/dag/previousPoses.ts'
+import { markDrawn } from '../../../../geometry/dag/bornMarks.ts'
 import { commitSubmitted } from '../../../../gpu/core/frameRetire.ts'
 import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import type { RecordTexture } from '../../../../gpu/core/recordTexture.ts'
@@ -67,9 +68,9 @@ test('a caster born after the map’s pyramid is never culled by it', () => {
   assert.deepEqual(occlusion(false, 0), [OCCLUSION_TREE_STALE, 0], 'no pyramid: the tree alone')
 })
 
-// The maps' pyramid is drawn at frames of its own: a side view drawn between two main images moves
-// the camera's first rank on (`Kept.bornFirst`, since the last drawn image of any view), never the
-// maps' (`BornMark`, since the frame that built their pyramid was submitted). A placement made after
+// The maps' pyramid is drawn at frames of its own: a side view drawn between two main images marks
+// its own pyramid drawn, never the maps' (`BornMark`, since the frame that built their pyramid was
+// submitted). A placement made after
 // that frame and before the side view's image is one the pyramid never saw: the descent names it,
 // and still does once the side view is drawn; a frame of the maps submitted counts from there.
 test('a side view drawn between main images leaves the maps’ pyramid its own newborns', () => {
@@ -87,10 +88,12 @@ test('a side view drawn between main images leaves the maps’ pyramid its own n
   poses.drawn()
   commitSubmitted(main)
   assert.equal(descentBorn(res, scene), 8, 'none made since')
-  // Two placements made, then a side view drawn: the camera's rank moves on, the maps' stays.
+  // Two placements made, then a side view drawn: its pyramid's mark moves on, the maps' stays.
+  const side = { bornFirst: 0 }
   poses.born(5, 2)
   poses.drawn()
-  assert.equal(poses.bornFirst, 8, 'the camera: none since the side view')
+  markDrawn(poses.kept, side)
+  assert.equal(side.bornFirst, 8, 'the side view: none since its image')
   assert.equal(descentBorn(res, scene), 5, 'the maps: the two their pyramid never saw')
   // The next main image's pyramid sees them once submitted.
   const next = device.createCommandEncoder()
