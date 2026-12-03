@@ -33,11 +33,19 @@ export type Row = {
 
 /** What every case of one browser shares: the server, the family's chunk by file name, and the
  *  words of failed imports gathered for the report (case f). */
-type Run = { browser: Browser; server: GateServer; chunkName: string; wordings: string[] }
+type Shared = { server: GateServer; chunkName: string; wordings: string[] }
+/** One case's hand: the shared, its browser and that browser's name (`label`), what tells an event
+ *  of its page (`note`), and the policy violations case b kept for case e (`seen`). */
+type Run = Shared & {
+  browser: Browser
+  label: string
+  note: (what: string) => void
+  seen: Violation[]
+}
 
 const chunkOf = (run: Run) => `${BASE}${run.chunkName}`
-const open = (run: Run, csp?: string) => opened(run.browser, run.server, chunkOf(run), csp)
-const browserName = (run: Run) => run.browser.browserType().name()
+const open = (run: Run, csp?: string) =>
+  opened(run.browser, run.server, chunkOf(run), run.note, csp)
 
 /** A case on a fresh page under `csp`: the bundle imported, `before` done, the family asked, its
  *  outcome read within `bound` ms; the page closed after. */
@@ -61,7 +69,7 @@ async function failsOnce(run: Run, name: string, kind: Fault['kind']): Promise<R
   const { outcome, imports } = await asked(run, bound, fault)
   return {
     name,
-    browser: browserName(run),
+    browser: run.label,
     expected: `lands, imported ≥ 2 times, within ${bound / 1000} s`,
     observed: said(outcome, imports),
     ms: outcome?.ms ?? null,
@@ -70,9 +78,9 @@ async function failsOnce(run: Run, name: string, kind: Fault['kind']): Promise<R
 }
 
 /** Case b: a missing chunk under a policy that allows the bundle's folder — and, `probes` false,
- *  no probe —: `FAMILY_LOAD_FAILED` within the bound, never a wait. Returns the policy's violations
- *  too, for case e. */
-async function missingUnderPolicy(run: Run, name: string, probes: boolean) {
+ *  no probe —: `FAMILY_LOAD_FAILED` within the bound, never a wait. The policy's violations kept in
+ *  `run.seen`, for case e. */
+async function missingUnderPolicy(run: Run, name: string, probes: boolean): Promise<Row> {
   const bound = probes ? 10_000 : 20_000
   const { origin, control } = run.server
   const csp = `default-src 'self'; script-src ${origin}${BASE}${probes ? '' : "; connect-src 'none'"}`
@@ -80,7 +88,7 @@ async function missingUnderPolicy(run: Run, name: string, probes: boolean) {
   const { outcome, imports, seen } = await asked(run, bound, missing, csp)
   const row: Row = {
     name,
-    browser: browserName(run),
+    browser: run.label,
     expected: `FAMILY_LOAD_FAILED within ${bound / 1000} s`,
     observed: said(outcome, imports),
     ms: outcome?.ms ?? null,
@@ -88,12 +96,13 @@ async function missingUnderPolicy(run: Run, name: string, probes: boolean) {
   }
   if (outcome?.message)
     run.wordings.push(`${row.browser} engine refusal (${name}): ${outcome.message}`)
-  return { row, seen }
+  for (const violation of seen) run.seen.push(violation)
+  return row
 }
 
 /** Case c: a policy whose `script-src` allows every file of the bundle but the family's chunk:
  *  `RESOURCE_BLOCKED_BY_POLICY` naming `script-src`, fast. */
-async function chunkRefused(run: Run): Promise<Row> {
+async function chunkRefused(run: Run, name: string): Promise<Row> {
   const bound = 2_000
   const allowed = readdirSync(DIST)
     .filter((file) => file.endsWith('.js') && file !== run.chunkName)
@@ -104,8 +113,8 @@ async function chunkRefused(run: Run): Promise<Row> {
     words?.includes('script-src'),
   )
   return {
-    name: 'c. script-src excludes the chunk',
-    browser: browserName(run),
+    name,
+    browser: run.label,
     expected: `RESOURCE_BLOCKED_BY_POLICY naming script-src within ${bound / 1000} s`,
     observed:
       outcome === undefined
@@ -119,7 +128,7 @@ async function chunkRefused(run: Run): Promise<Row> {
 /** Case d: the server refuses every connection `OUTAGE_MS`, then comes back with no `online`
  *  event: the family does not settle meanwhile, imports its chunk at most `OUTAGE_IMPORTS_MAX`
  *  times, and lands after the recovery within the bound. */
-async function outage(run: Run): Promise<Row> {
+async function outage(run: Run, name: string): Promise<Row> {
   const bound = 15_000
   const { page, imports, close } = await open(run)
   try {
@@ -138,8 +147,8 @@ async function outage(run: Run): Promise<Row> {
     const after = `${((Date.now() - back) / 1000).toFixed(1)} s after recovery; `
     const onlines = await onlineEvents(page)
     return {
-      name: `d. outage ${OUTAGE_MS / 1000} s, recovery without online`,
-      browser: browserName(run),
+      name,
+      browser: run.label,
       expected: `no settle during outage, ≤ ${OUTAGE_IMPORTS_MAX} imports in it, lands ≤ ${bound / 1000} s after`,
       observed: `${early ? 'settled during the outage: ' : ''}${said(outcome, imports.length)}; ${during} imports during the outage; ${early ? '' : after}${onlines} online events`,
       ms: outcome?.ms ?? null,
@@ -151,7 +160,7 @@ async function outage(run: Run): Promise<Row> {
 }
 
 /** Case e: every `connect-src` violation of a refused probe still names its `t3d-probe` query. */
-function probeBlockedUri(browser: string, seen: Violation[]): Row {
+async function probeBlockedUri({ label: browser, seen }: Run, name: string): Promise<Row> {
   const probes = seen.filter(({ effectiveDirective, violatedDirective }) =>
     [effectiveDirective, violatedDirective].some((directive) =>
       directive?.startsWith('connect-src'),
@@ -161,7 +170,7 @@ function probeBlockedUri(browser: string, seen: Violation[]): Row {
     console.log(`  ${browser} probe violation: ${effectiveDirective} ${disposition} ${blockedURI}`)
   const kept = probes.filter(({ blockedURI }) => blockedURI.includes(`${PROBE_QUERY}=`))
   return {
-    name: 'e. refused probe keeps t3d-probe',
+    name,
     browser,
     expected: 'every connect-src violation names the t3d-probe query',
     observed: `${kept.length} of ${probes.length} keep it${probes[0] ? `, e.g. ${probes[0].blockedURI}` : ''}`,
@@ -171,9 +180,8 @@ function probeBlockedUri(browser: string, seen: Violation[]): Row {
 }
 
 /** Case f: the browser's own words for a failed dynamic import — a 404, a 503, a reset socket. */
-async function importWording(run: Run): Promise<Row> {
+async function importWording(run: Run, name: string): Promise<Row> {
   const { page, close } = await open(run)
-  const name = browserName(run)
   const failures = {
     missing: `${BASE}t3d-absent.js`,
     unavailable: chunkOf(run),
@@ -192,14 +200,14 @@ async function importWording(run: Run): Promise<Row> {
         }
       }, `${path}?wording=${kind}`)
       read.push({ kind, name: error.name })
-      run.wordings.push(`${name} raw import (${kind}): ${error.name}: ${error.message}`)
+      run.wordings.push(`${run.label} raw import (${kind}): ${error.name}: ${error.message}`)
     }
   } finally {
     await close()
   }
   return {
-    name: 'f. failed import wording',
-    browser: name,
+    name,
+    browser: run.label,
     expected: 'a TypeError for each failure (words listed below)',
     observed: read.map(({ kind, name }) => `${kind} ${name}`).join(', '),
     ms: null,
@@ -207,23 +215,54 @@ async function importWording(run: Run): Promise<Row> {
   }
 }
 
-/** Every case in `browser`, in turn. */
+/** The cases in their order, each by its name: b's second fills what e reads. */
+const CASES: [string, (run: Run, name: string) => Promise<Row>][] = [
+  ['a. chunk 503 once, then served', (run, name) => failsOnce(run, name, 'unavailable')],
+  ['a. chunk reset once, then served', (run, name) => failsOnce(run, name, 'reset')],
+  ['b. missing chunk, probes allowed', (run, name) => missingUnderPolicy(run, name, true)],
+  ['b. missing chunk, connect-src none', (run, name) => missingUnderPolicy(run, name, false)],
+  ['c. script-src excludes the chunk', chunkRefused],
+  [`d. outage ${OUTAGE_MS / 1000} s, recovery without online`, outage],
+  ['e. refused probe keeps t3d-probe', probeBlockedUri],
+  ['f. failed import wording', importWording],
+]
+
+/** The row of a case that threw: failed, with the first line of its error. */
+const thrown = (name: string, browser: string, error: unknown): Row => ({
+  name,
+  browser,
+  expected: 'the case runs to its end',
+  observed: `threw: ${String((error as Error)?.message ?? error).split('\n')[0]}`,
+  ms: null,
+  pass: false,
+})
+
+/** Every case in a browser of its own that `launch` opens, named `label`, closed after it: a crash
+ *  costs one case alone. Each row told to `told` as its case ends, a case that threw a failed row;
+ *  each event of its page or browser printed as it happens. */
 export async function cases(
-  browser: Browser,
-  server: GateServer,
-  chunkName: string,
-  wordings: string[],
+  label: string,
+  launch: () => Promise<Browser>,
+  shared: Shared,
+  told: (row: Row) => void,
 ) {
-  const run: Run = { browser, server, chunkName, wordings }
-  const rows: Row[] = []
-  rows.push(await failsOnce(run, 'a. chunk 503 once, then served', 'unavailable'))
-  rows.push(await failsOnce(run, 'a. chunk reset once, then served', 'reset'))
-  rows.push((await missingUnderPolicy(run, 'b. missing chunk, probes allowed', true)).row)
-  const unprobed = await missingUnderPolicy(run, 'b. missing chunk, connect-src none', false)
-  rows.push(unprobed.row)
-  rows.push(await chunkRefused(run))
-  rows.push(await outage(run))
-  rows.push(probeBlockedUri(browserName(run), unprobed.seen))
-  rows.push(await importWording(run))
-  return rows
+  const seen: Violation[] = []
+  for (const [name, play] of CASES) {
+    const started = Date.now()
+    const note = (what: string) =>
+      console.log(`  [${label}, ${name}, ${((Date.now() - started) / 1000).toFixed(1)} s] ${what}`)
+    let browser: Browser | undefined, row: Row
+    let closing = false
+    try {
+      browser = await launch()
+      browser.on('disconnected', () => closing || note('browser disconnected'))
+      row = await play({ ...shared, browser, label, note, seen }, name)
+    } catch (error) {
+      row = thrown(name, label, error)
+    } finally {
+      closing = true
+      await browser?.close().catch((error: Error) => note(`closing threw: ${error.message}`))
+    }
+    told(row)
+  }
 }
