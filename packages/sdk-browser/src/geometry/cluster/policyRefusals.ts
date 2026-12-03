@@ -168,9 +168,8 @@ function heard(event: Event) {
     const refusal = refusalOf(violation)
     return codeWaiters.forEach((wake) => wake(refusal))
   }
-  if (ofCode(violation)) {
+  if (ofCode(violation) && ofEngineCode(unfragmented(blockedURI))) {
     const refusal = { ...refusalOf(violation), blocked: unfragmented(blockedURI) }
-    if (!ofEngineCode(refusal.blocked)) return
     scriptRefusals.set(refusal.blocked, refusal)
     return scriptWaiters.forEach((wake) => wake(refusal))
   }
