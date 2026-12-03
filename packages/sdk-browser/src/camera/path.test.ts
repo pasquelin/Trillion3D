@@ -7,8 +7,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { CameraPose } from '../../../sdk-core/src/contracts/base.ts'
 import type { FrameMetrics } from '../../../sdk-core/src/contracts/metrics.ts'
-import { runCameraPath, type PathSession, type PathSessions } from './path.ts'
+import { runCameraPath, type PathSessions } from './path.ts'
 import type { ReopenCause } from '../session/world/reopen.ts'
+
+/** The session a path runs on, as the sessions hand it. */
+type PathSession = Awaited<ReturnType<PathSessions['first']>>
 
 /** Display frames 16 ms apart, the third one late; `onFrame` hears each one's index before it. */
 function displayFrames(onFrame?: (index: number) => void) {

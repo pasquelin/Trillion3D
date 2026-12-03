@@ -111,3 +111,16 @@ import('${specifier(CORE_ENTRY, webgpu)}'), import('${specifier(CORE_ENTRY, phys
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+// Another repository's build imports the build's lists alone, from a checkout of `packages/` and
+// `scripts/build/` (`module-files.ts`): their modules import only `node:` modules, types, and one
+// another.
+test("the build's lists import nothing outside the build's folder", () => {
+  for (const file of ['bundle-fold.ts', 'module-files.ts', 'workers.ts']) {
+    const source = readFileSync(new URL(file, import.meta.url), 'utf8')
+    const outside = [...source.matchAll(/^import (?!type )[^;]*?from '([^']+)'/gms)]
+      .map(([, specifier]) => specifier!)
+      .filter((specifier) => !specifier.startsWith('node:') && !/^\.\/[\w-]+\.ts$/.test(specifier))
+    assert.deepEqual(outside, [], file)
+  }
+})

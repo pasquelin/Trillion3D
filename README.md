@@ -51,12 +51,12 @@ Without a bundler, see [the CDN page below](#three-ways-in).
 Every import is the one specifier `trillion3d`; the resolver picks the branch by condition
 ([Entry points](https://github.com/pasquelin/Trillion3D/blob/main/docs/sdk/entry-points.md)).
 
-| You are in               | You get                                                                                                                         |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| A bundler (`browser`)    | `createWorld` and its families, with no `node:*` module reachable                                                               |
-| Node (`node`)            | `prepare`, `prepareMany`, `listNodes`, `createCompilationJob` and the `trillion3d-compile` command; no DOM or WebGPU            |
-| A worker, any other tool | the common maths, contracts, jobs and diagnostics                                                                               |
-| A page with no bundler   | `trillion3d/module`, the browser entry built as one module (`dist/trillion3d.module.js`), its workers and WebAssembly beside it |
+| You are in               | You get                                                                                                                                          |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A bundler (`browser`)    | `createWorld` and its families, with no `node:*` module reachable                                                                                |
+| Node (`node`)            | `prepare`, `prepareMany`, `listNodes`, `createCompilationJob` and the `trillion3d-compile` command; no DOM or WebGPU                             |
+| A worker, any other tool | the common maths, contracts, jobs and diagnostics                                                                                                |
+| A page with no bundler   | `trillion3d/module`, the browser entry built as one module (`dist/trillion3d.module.js`), with its workers, chunks and WebAssembly under `dist/` |
 
 A bundler takes `trillion3d` as the entry, the installed workers as module-worker entries, and
 copies the WebAssembly modules beside the chunks that name them
@@ -99,6 +99,10 @@ this as `index.html` and open it from a local server or an HTTPS site:
   world.camera.lookAt(0, 0, 0)
 </script>
 ```
+
+To serve the module from your own site instead, copy the package's `dist/` whole: the module fetches
+its workers and chunks beside it and its WebAssembly and data files from `dist/sdk-browser/src/`,
+where the package ships their one copy.
 
 `@1` follows the 1.x line; **pin an exact version in production** (`trillion3d@1.0.0`). jsDelivr
 cannot serve the package for now, as it refuses any package over 150 MB
