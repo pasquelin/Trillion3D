@@ -20,7 +20,7 @@ import { releaseWebgpuPlacements } from '../append/webgpuRelease.ts'
 import { askNodeRoom } from './growthOf.ts'
 import { startGrownCut } from './grownCutStart.ts'
 import { adoptGrownCut, joinLandedRoots } from '../webgpuGrownCut.ts'
-import { checkCutEpoch, uploadWorlds } from '../../frame/render/worldUpload.ts'
+import { uploadWorlds } from '../../frame/render/worldUpload.ts'
 import { cameraSelectionUniforms } from '../../gpu/core/selection.ts'
 import { engineCamera } from '../../camera/camera.fixture.ts'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
@@ -175,8 +175,10 @@ export async function visibleWorld(members: number, side: number, random: Random
     if (rt.run.gpuSelection !== before || rt.layout.selectionRoots.length !== held)
       judge(' (at its adoption, before the upload)', true)
     uploadWorlds(rt)
-    // The frame's cut holds the rows at their epoch, as each image checks it (`CUT_EPOCH_STALE`).
-    checkCutEpoch(rt)
+    // The frame's cut holds the rows at their epoch once the worlds went up (`uploadWorlds`).
+    const { epoch } = rt.run.gpuSelection!
+    if (epoch !== rt.run.rowsEpoch)
+      throw new Error(`CUT_EPOCH_STALE: the cut at ${epoch}, the rows at ${rt.run.rowsEpoch}`)
     rt.run.gpuSelection!.dispatch(view)
     const verdicts = judge('')
     stats.frames++

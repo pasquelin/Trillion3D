@@ -78,7 +78,7 @@ test('a cut grown in place of the running one writes the host’s pose of a plac
   // The grown cut replaces it in the next image's entry, before that image keeps its poses.
   const grown = (await cut())!
   // Its worlds of the placements both hold first, as an adoption takes them (`adoptCut`).
-  grown.takeWorldsOf(running, dag.worlds)
+  grown.takeWorldsOf(running)
   grown.keepPosesOf(running)
   running.dispose()
   const { worlds, kept } = tablesOf(grown)
