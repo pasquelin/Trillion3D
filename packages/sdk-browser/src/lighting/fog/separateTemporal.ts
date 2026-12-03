@@ -168,15 +168,13 @@ function fogTemporalHistory(device: GPUDevice, buffer: GPUBuffer, sampler: GPUSa
     resetHistory(state, { held: undefined, writtenUnder: 0 })
     groups.clear()
   }
-  /** The history of `format` and `width × height`, made again where it is not that one; whether
-   *  it was made (fresh: the image starts it). */
+  /** The history of `format` and `width × height`, made again where it is not that one (fresh: the
+   *  image starts it, `writtenUnder` 0). */
   function historyFor(format: GPUTextureFormat, width: number, height: number) {
     const { held } = state
-    if (held && held.width === width && held.height === height && held.format === format)
-      return false
+    if (held && held.width === width && held.height === height && held.format === format) return
     release()
     state.held = historyTextures(device, format, width, height)
-    return true
   }
   return {
     state,

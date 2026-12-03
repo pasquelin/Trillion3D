@@ -189,7 +189,7 @@ export function keepFrame(
   eye: ArrayLike<number>,
   preExposure: number,
   render: ArrayLike<number>,
-  counts?: Stamp<FrameRing>,
+  counts: Stamp<FrameRing>,
 ) {
   const frame = ring.frames[plan.current]
   frame.viewProjection.set(viewProjection)
@@ -197,16 +197,12 @@ export function keepFrame(
   frame.preExposure = preExposure
   frame.render[0] = render[0]
   frame.render[1] = render[1]
-  const accumulated =
-    holds && ring.accumulated > 0 ? Math.min(ring.accumulated + 1, rollingCount(ring.sequence)) : 1
-  // At once, or once the image is submitted (`counts`, `../../gpu/core/stampOnSubmit.ts`).
-  if (counts) {
-    counts.set('accumulated', accumulated)
-    counts.set('last', plan.rolling)
-  } else {
-    ring.accumulated = accumulated
-    ring.last = plan.rolling
-  }
+  // The ring's once the image is submitted (`counts`, `../../gpu/core/stampOnSubmit.ts`).
+  counts.set(
+    'accumulated',
+    holds && ring.accumulated > 0 ? Math.min(ring.accumulated + 1, rollingCount(ring.sequence)) : 1,
+  )
+  counts.set('last', plan.rolling)
 }
 
 /** The ring forgets every image, as a dropped history does. */
