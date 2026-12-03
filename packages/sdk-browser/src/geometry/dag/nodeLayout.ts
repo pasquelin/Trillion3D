@@ -51,6 +51,13 @@ export const TREE_DRAW_NEAR = 13,
 export const TREE_PARENT_ERROR = 7,
   TREE_PARENT_SPHERE = 8
 
+/** On a group of the placement tree, in the word a placement's own node leaves spare
+ *  (`NODE_SPARE`): the stand-in its instances' groups give way to, the one every member that names a
+ *  group names (`STAND_IN_WORD`), fitted with its box (`tree/treeRefitWgsl.ts`); `STAND_IN_MIXED`
+ *  where they name several. `outsideGroupRootParent` culls the group whole only once the cut proves
+ *  that one stand-in drawn (`shader/rootParentWgsl.ts`). */
+export const TREE_STAND_IN = NODE_SPARE
+
 /** The low and high corners of node `n`'s box, `<name>Low(n)` and `<name>High(n)`, from the words
  *  `<name>Word(n,k)` of the table `name` names: the one corner reader of every walk, emitted by each
  *  table a node lies in (`nodeTable.ts`, `tree/treeTable.ts`). */

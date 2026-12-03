@@ -65,9 +65,9 @@ test('every field starts where WGSL puts it, by its own alignment', () => {
     ['treeTop', 98],
     ['cellBase', 99],
     ['worldLinks', 100],
-    // The cut's serial and its stand-ins' count, then the lists' entries.
-    ['serial', 101],
-    ['standInCount', 102],
+    // Two spare words, then the lists' entries.
+    ['spareA', 101],
+    ['spareB', 102],
     ['candCap', 103],
     // The two scales of the draw distances, the instances' and the objects of their own's: no word
     // behind them moves.
@@ -114,7 +114,7 @@ test('the struct the kernels bind is the one the table describes, in order', () 
       'visCap:u32,nodeBudget:u32,alwaysCount:u32,cameraWorld:vec3f,' +
       'listCap:u32,perspective:f32,queueCap:u32,' +
       'treeTop:u32,cellBase:u32,worldLinks:u32,' +
-      'serial:u32,standInCount:u32,candCap:u32,viewDistanceScale:f32,primitiveDistanceScale:f32,' +
+      'spareA:u32,spareB:u32,candCap:u32,viewDistanceScale:f32,primitiveDistanceScale:f32,' +
       'eye:array<vec4u,2>,clipPlane:vec4f,filterBase:u32,' +
       'hardwareEdge:f32,softwareRaster:u32,tessellation:u32,depthBuckets:u32,bucketMinZ:f32,bucketMaxZ:f32,' +
       'askCount:u32,bornFirst:u32,}',

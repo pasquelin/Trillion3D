@@ -25,7 +25,6 @@ import {
   STAND_IN_FREE,
   STAND_IN_WORD,
 } from '../frameTable.ts'
-import { nameStandIn } from '../standIns.ts'
 import { holdsParent, placeParentNode, takesParents } from '../pack/packParents.ts'
 import { DRAW_DISTANCE_STRIDE, sameDrawDistanceAt, writeDrawDistanceAt } from '../drawDistance.ts'
 import { DAG_NODE_FLOATS } from '../types.ts'
@@ -208,17 +207,17 @@ export function writeRootParentWords(
   return !parent || node !== NO_INDEX
 }
 
-/** Placement `w`'s stand-in word (`STAND_IN_WORD`) written where it differs, the cut's list of
- *  stand-ins following (`../standIns.ts`); the column made by the first that names one. A cut in
- *  hand gave way under the old one: void. */
-function writeStandIn({ resources, state }: DagRun, w: number, word: number) {
+/** Placement `w`'s stand-in word (`STAND_IN_WORD`) written where it differs, the column made by
+ *  the first that names one; its group of the tree fitted again, which holds the one its members
+ *  name (`TREE_STAND_IN`). A cut in hand gave way under the old one: void. */
+function writeStandIn({ resources, state, tree }: DagRun, w: number, word: number) {
   const { packed, frames } = resources
   if (!packed.standIn && word === STAND_IN_FREE) return
   const held = (packed.standIn ??= new Uint32Array(Math.max(1, packed.worldCount)))
   if (held[w] === word) return
-  nameStandIn(packed, held[w], word)
   held[w] = word
   frames.writeWord(w, STAND_IN_WORD, word)
+  tree?.touch(w)
   voidCuts(state, true)
 }
 

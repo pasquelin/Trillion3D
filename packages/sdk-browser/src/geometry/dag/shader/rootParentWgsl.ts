@@ -4,16 +4,16 @@ import {
   PARENT_WORD,
   ROOT_PARENT_MARK,
   STAND_IN_FREE,
+  STAND_IN_MIXED,
   STAND_IN_WORD,
 } from '../frameTable.ts'
 import { NO_INDEX } from '../../../../../math/src/wgsl/constants.ts'
-import { ASK_WORDS, FRAME_COUNTERS } from './floorWgsl.ts'
-import { STAND_IN_ROWS } from '../standIns.ts'
 import {
   PARENT_ERROR,
   PARENT_SPHERE,
   TREE_PARENT_ERROR,
   TREE_PARENT_SPHERE,
+  TREE_STAND_IN,
 } from '../nodeLayout.ts'
 
 /**
@@ -43,18 +43,19 @@ import {
  * that names no parent, and a cell, name none.
  *
  * A GROUP GIVEN WAY TO IS DRAWN, PROVEN IN THE SAME CUT (#1618). An instance of a run-time assembly
- * gives way to the mesh its cell was merged into (`STAND_IN_WORD`, `../standIns.ts`), not to the
+ * gives way to the mesh its cell was merged into (`STAND_IN_WORD`), not to the
  * claim that it draws: the cut proves it drawn — held by the cut, not parked, at a world of some
  * scale, drawn by the view and within its distances (`standInDrawn`) — in the very test, else the
  * instance opens as any placement; doubt draws. An instance of an assembly compiled into the scene
  * (`STAND_IN_FREE`) needs no proof: its group's clusters lie in the assembly's own primitive. A
- * group of the tree culls its instances whole only in a cut where every stand-in the cut names was
- * proven drawn: the prepare tests each (`noteStandIns`), one thread a stand-in, and stamps the cut's
- * serial into a word of `work` for one that is not — no word reset, no race —, which
- * `outsideGroupRootParent` reads. Cost: an instance whose mark names a group and whose group's error
- * does not show reads its stand-in word, then of its stand-in its root and mark words and its world
- * (`preparedPose`), its filter bit when the view filters, and its root node only when it names a
- * distance; the prepare a thread a stand-in named — none in a scene with no run-time assembly.
+ * group of the tree culls its instances whole only on its own stand-in proven: the one its members
+ * name, fitted with its box (`TREE_STAND_IN`, `../tree/treeRefitWgsl.ts`), proven as an instance's
+ * is; members naming several (`STAND_IN_MIXED`) are each tested. No group reads another's: a
+ * stand-in unproven anywhere else, however many the scene holds, leaves every other group culled.
+ * Cost: an instance whose mark names a group and whose group's error does not show, and a group
+ * whose fitted error does not show, read their stand-in word, then of the stand-in its root and mark
+ * words and its world (`preparedPose`), its filter bit when the view filters, and its root node only
+ * when it names a distance — nothing for a compiled assembly's (`STAND_IN_FREE`), nothing besides.
  */
 export const DAG_ROOT_PARENT_WGSL = wgslBlock(
   'DAG_ROOT_PARENT_WGSL',
@@ -83,32 +84,24 @@ fn standInDrawn(word:u32)->bool{
  let mark=markOf(s);
  return !((mark&${DRAW_DISTANCE_MARK}u)!=0u&&outsideDrawDistance(s,mark,nodeAt(root)));
 }
-/** The word of \`work\` the stand-ins the cut names start at: the serial of the last cut one was
- *  not proven drawn in, then their list (\`../floorWgsl.ts\`, \`dagWorkLayout\`). */
-fn standInBase()->u32{return counterBase()+${FRAME_COUNTERS + ASK_WORDS}u;}
-/** Prepare thread \`i\`'s stand-in proven drawn, or the cut's serial stamped: a list longer than
- *  its room is stamped by the first thread. */
-fn noteStandIns(i:u32){
- let count=cutView.standInCount;
- if(i==0u&&count>${STAND_IN_ROWS}u){atomicMax(&work[standInBase()],cutView.serial);}
- if(i>=min(count,${STAND_IN_ROWS}u)){return;}
- if(!standInDrawn(atomicLoad(&work[standInBase()+1u+i]))){atomicMax(&work[standInBase()],cutView.serial);}
-}
 /** Whether node \`t\` of the placement tree, a group, holds no instance of an assembly whose parent
  *  group's error shows: the ball fitted over its placements' (\`TREE_PARENT_SPHERE\`, a world
  *  ball, the eye taken off it) at the greatest error they name (\`TREE_PARENT_ERROR\`) does not
- *  show it. None for a node that names none (an error under zero, or not a number), or in a cut
- *  made in one pass: the placements' own tests cull, as for the distances. */
+ *  show it, and the stand-in its members give way to (\`TREE_STAND_IN\`) is proven drawn by this cut.
+ *  None for a node that names none (an error under zero, or not a number), for members naming
+ *  several stand-ins, or in a cut made in one pass: the placements' own tests cull, as for the
+ *  distances. */
 fn outsideGroupRootParent(t:u32)->bool{
  if((cutView.occlusion&OCCLUSION_TWO_PASS)==0u){return false;}
- // A stand-in this cut did not prove drawn: its instances are tested one by one.
- if(atomicLoad(&work[standInBase()])==cutView.serial){return false;}
  let error=bitcast<f32>(treeWord(t,${TREE_PARENT_ERROR}u));
  if(!(error>=0.0)){return false;}
  let centre=bitcast<vec3f>(vec3u(treeWord(t,${TREE_PARENT_SPHERE}u),treeWord(t,${TREE_PARENT_SPHERE + 1}u),treeWord(t,${TREE_PARENT_SPHERE + 2}u)))-cutView.cameraWorld;
  let radius=bitcast<f32>(treeWord(t,${TREE_PARENT_SPHERE + 3}u));
  let edge=edgeScales(transformPoint(cutView.view,centre),radius).x;
- return !(error>0.0&&edge*cutView.pixelError<=viewPixels()*error);
+ if(error>0.0&&edge*cutView.pixelError<=viewPixels()*error){return false;}
+ // Its error does not show: culled whole only on its members' one stand-in proven drawn.
+ let word=treeWord(t,${TREE_STAND_IN}u);
+ return word!=${STAND_IN_MIXED}u&&standInDrawn(word);
 }
 `,
 )
