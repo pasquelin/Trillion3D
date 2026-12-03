@@ -9,7 +9,6 @@ import assert from 'node:assert/strict'
 import { tinted } from './tinted.fixture.ts'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
 import type { PageSurface } from '../../geometry/pages/surface.ts'
-import { HTTP_ATTEMPTS } from '../../session/host/onDemand.ts'
 import { RETRY_AFTER_CAP_MS } from '../../geometry/cluster/retryCap.ts'
 import {
   draw,
@@ -80,9 +79,9 @@ test('a session closed while its preparation waits for the compiler: the prepara
 })
 
 test('the compiler refused at the preparation:the scene is drawn with no graph, nothing refused, no round within the pause; the round after it draws the graph', async () => {
-  // Every load of the first round refused (`HTTP_ATTEMPTS`); the clock held within the family's
+  // Every load of the first round refused (its one import); the clock held within the family's
   // pause (`RETRY_AFTER_CAP_MS`), then moved past it.
-  const served = servedFamily('materialGraph', graphCode, HTTP_ATTEMPTS)
+  const served = servedFamily('materialGraph', graphCode, 1)
   served.open()
   const before = stillClock(1000)
   const { session, surface, rows } = graphSession()
@@ -90,14 +89,14 @@ test('the compiler refused at the preparation:the scene is drawn with no graph, 
     await session.backend.prepare()
     assert.equal(served.refusals(), 1, 'its round refused: the preparation went on')
     await draw(session.backend, 2)
-    assert.equal(served.asked(), HTTP_ATTEMPTS, 'no round within the pause')
+    assert.equal(served.asked(), 1, 'no round within the pause')
     assert.equal(programOf(surface()), undefined, 'no program, and no refusal kept of the graph')
     assert.equal(rows(), undefined, 'drawn as a surface with no graph')
     const after = stillClock(1000 + RETRY_AFTER_CAP_MS)
     try {
       // The first frame after the pause asks the next round.
       await draw(session.backend, 1)
-      assert.equal(served.asked(), HTTP_ATTEMPTS + 1, 'the next round asked')
+      assert.equal(served.asked(), 2, 'the next round asked')
       await served.demand.settled()
       assert.equal(served.demand.arrived, true, 'and landed')
       await settleImages(session, 4)

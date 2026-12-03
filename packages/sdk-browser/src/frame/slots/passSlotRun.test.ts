@@ -168,9 +168,9 @@ test('after the preparation no frame waits for a code: it is asked, and its arri
 
 test('a refused round lets the preparation go, and the next ask starts a new one; after it, a refusal holds nothing and draws nothing again', async () => {
   const { device } = fakeDevice()
-  // Every load of the first round refused (`HTTP_ATTEMPTS`); the clock held, then moved past the
+  // Every load of the first round refused (its one import); the clock held, then moved past the
   // pause a refusal keeps before a new round (`RETRY_AFTER_CAP_MS`).
-  const served = servedOcclusion(async () => ({ passSlot: recordingCode([]) }), 2)
+  const served = servedOcclusion(async () => ({ passSlot: recordingCode([]) }), 1)
   served.open()
   const before = stillClock(1000)
   const causes: number[] = []
@@ -188,7 +188,7 @@ test('a refused round lets the preparation go, and the next ask starts a new one
       assert.equal(pipelinesCompiling(device), true, 'a new round, the preparation waits again')
       await served.demand.settled()
       assert.equal(served.demand.arrived, true)
-      assert.equal(served.tries(), 3)
+      assert.equal(served.tries(), 2)
     } finally {
       after()
     }

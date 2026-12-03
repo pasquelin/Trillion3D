@@ -6,6 +6,12 @@ import { stillClock } from '../../frame/slots/censusHold.fixture.ts'
 import { onDemand } from './onDemand.ts'
 import { link } from '../../geometry/cluster/connectivity.ts'
 import { handClock } from '../../geometry/streaming/failures.fixture.ts'
+import { outcome, platform, server, violation } from '../../geometry/cluster/checked.fixture.ts'
+import { forgetPolicy } from '../../geometry/cluster/policyRefusals.ts'
+
+/** A chunk's import failing as a browser's fetch of it does: a `TypeError` naming its address. */
+const fetchFailed = (url: string) =>
+  new TypeError(`Failed to fetch dynamically imported module: ${url}`)
 
 test('a module on demand is imported once, on the first read, and read once it has arrived', async () => {
   let imports = 0
@@ -28,19 +34,119 @@ test('a module on demand is imported once, on the first read, and read once it h
   assert.equal(imports, 1)
 })
 
-test('an import that fails once is tried again, as the HTTP loader asks a file again', async () => {
+test('an import that fails once while its origin answers goes again at once, as a read does', async (t) => {
+  const url = 'https://blip.example/dist/trillion3d-effectCode-X.js'
+  const { run, probes } = server(t, [200])
   let imports = 0
   const told: EngineError[] = []
   const code = onDemand(
     'effects',
     async () => {
-      if (++imports === 1) throw new TypeError('Failed to fetch dynamically imported module')
+      if (++imports === 1) throw fetchFailed(url)
       return { name: 'effects' }
     },
     (error) => told.push(error),
   )
-  assert.deepEqual(await code.load(), { name: 'effects' })
-  assert.deepEqual([imports, code.arrived, told], [2, true, []])
+  const loaded = outcome(code.load())
+  await run(1_000, () => loaded.done)
+  assert.deepEqual(loaded.value, { name: 'effects' })
+  assert.deepEqual([imports, code.arrived, told, probes.length], [2, true, [], 1])
+})
+
+test('a chunk the network fails waits at its origin’s gate, the world told, and goes once the gate’s probe answers', async (t) => {
+  const url = 'https://down.example/dist/trillion3d-explorer-X.js'
+  const { run, reachable } = server(t, [200])
+  reachable.now = false
+  let imports = 0
+  const told: EngineError[] = []
+  const code = onDemand(
+    'session',
+    async () => {
+      if (reachable.now === false) throw (imports++, fetchFailed(url))
+      return (imports++, { name: 'session' })
+    },
+    (error) => told.push(error),
+  )
+  const loaded = outcome(code.load())
+  await run(5_000)
+  assert.equal(loaded.done, false, 'neither refused nor tried by count: it waits')
+  assert.equal(link.waits(), 'down.example', 'world.loading says the network')
+  assert.equal(imports, 1, 'no import while the gate is closed')
+  reachable.now = true
+  await run(5_000, () => loaded.done)
+  assert.deepEqual(loaded.value, { name: 'session' })
+  assert.deepEqual([imports, told, link.waits()], [2, [], undefined])
+})
+
+test('a chunk its origin serves but whose import fails again is FAMILY_LOAD_FAILED, never waited on', async (t) => {
+  const url = 'https://absent.example/dist/trillion3d-guideCode-X.js'
+  const { run } = server(t, [404])
+  let imports = 0
+  const told: EngineError[] = []
+  const code = onDemand(
+    'guides',
+    () => (imports++, Promise.reject(fetchFailed(url))),
+    (error) => told.push(error),
+  )
+  const loaded = outcome(code.load())
+  await run(1_000, () => loaded.done)
+  assert.match(String(loaded.error), /T3D-E090 FAMILY_LOAD_FAILED: the guides family did not load/)
+  assert.deepEqual([imports, told.length, link.waits()], [2, 1, undefined])
+})
+
+test('a chunk the page’s policy refuses ends at once by name, the directive the page wrote to edit', async (t) => {
+  forgetPolicy()
+  const url = 'https://policed.example/dist/trillion3d-particleCode-X.js'
+  const { fire } = platform(t)
+  const { run, probes } = server(t, [200])
+  let imports = 0
+  const told: EngineError[] = []
+  const code = onDemand(
+    'particles',
+    async () => {
+      imports++
+      setTimeout(() => {
+        const event = violation(url, 'enforce', 'script-src-elem')
+        fire(
+          Object.assign(event, {
+            originalPolicy: "script-src 'self' https://policed.example/dist/trillion3d.js",
+          }),
+        )
+      }, 0)
+      throw fetchFailed(url)
+    },
+    (error) => told.push(error),
+  )
+  const loaded = outcome(code.load())
+  await run(1_000, () => loaded.done)
+  const error = loaded.error as EngineError
+  assert.equal(error.code, 'RESOURCE_BLOCKED_BY_POLICY')
+  assert.match(
+    error.message,
+    /particles family's code .* may not be loaded.*allow that origin in script-src,/,
+  )
+  assert.deepEqual(
+    [error.details.family, error.details.url, error.details.directive, error.details.written],
+    ['particles', url, 'script-src-elem', 'script-src'],
+  )
+  assert.deepEqual([imports, probes.length, told], [1, 0, [error]], 'one import, no probe')
+})
+
+test('a module that fails as it evaluates is FAMILY_LOAD_FAILED at once, nothing probed', async (t) => {
+  const { run, probes } = server(t, [200])
+  let imports = 0
+  const code = onDemand(
+    'decals',
+    () => (imports++, Promise.reject(new SyntaxError('Unexpected token'))),
+    () => {},
+  )
+  const loaded = outcome(code.load())
+  await run(10, () => loaded.done)
+  assert.match(
+    String(loaded.error),
+    /FAMILY_LOAD_FAILED: the decals family did not load: SyntaxError/,
+  )
+  assert.deepEqual([imports, probes.length], [1, 0])
 })
 
 test('an import that always fails is FAMILY_LOAD_FAILED naming its family, asked again later', async (t) => {
@@ -53,20 +159,21 @@ test('an import that always fails is FAMILY_LOAD_FAILED naming its family, asked
     (error) => told.push(error),
   )
   await assert.rejects(code.load(), /T3D-E090 FAMILY_LOAD_FAILED: the guides family.*CHUNK_MISSING/)
-  assert.deepEqual([imports, told.length, code.arrived], [2, 1, false], 'two attempts, told once')
   assert.deepEqual(
-    [told[0].code, told[0].details.family, told[0].details.attempts],
-    ['FAMILY_LOAD_FAILED', 'guides', 2],
+    [imports, told.length, code.arrived],
+    [1, 1, false],
+    'its module at fault, told once',
   )
+  assert.deepEqual([told[0].code, told[0].details.family], ['FAMILY_LOAD_FAILED', 'guides'])
   // Not refused for good: the next ask starts a new round once the HTTP loader's longest wait
   // has passed.
   assert.equal(code.get(), undefined)
   const round = code.settled()
   await Promise.resolve()
-  assert.equal(imports, 2, 'not before the wait')
+  assert.equal(imports, 1, 'not before the wait')
   t.mock.timers.tick(RETRY_AFTER_CAP_MS)
   await round
-  assert.deepEqual([imports, told.length], [4, 2])
+  assert.deepEqual([imports, told.length], [2, 2])
 })
 
 test('a holder waiting for a module is told once, at the round that brings it, and the wait starts no import', async (t) => {
@@ -75,7 +182,7 @@ test('a holder waiting for a module is told once, at the round that brings it, a
   const code = onDemand(
     'ambient occlusion',
     async () => {
-      if (++imports <= 2) throw new Error('CHUNK_MISSING')
+      if (++imports <= 1) throw new Error('CHUNK_MISSING')
       return { name: 'ambient occlusion' }
     },
     () => {},
@@ -88,7 +195,7 @@ test('a holder waiting for a module is told once, at the round that brings it, a
   // The first round refused whole: the holder still waits.
   code.get()
   await code.settled()
-  assert.deepEqual([imports, holder.told.length], [2, 0])
+  assert.deepEqual([imports, holder.told.length], [1, 0])
   // The next round, after the wait, brings it: told once.
   code.get()
   const round = code.settled()
