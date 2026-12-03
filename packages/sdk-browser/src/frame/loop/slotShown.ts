@@ -23,6 +23,16 @@ export type SlotImages = { due: ForSlot; owed: ForSlot; shown: number }
 /** None waiting. */
 const none = (): ForSlot => ({ image: NO_IMAGE, filed: -1, verdict: -1 })
 
+/** `at` written in place: nothing made on a paced frame. */
+function setSlot(at: ForSlot, image: number, filed: number, verdict: number) {
+  at.image = image
+  at.filed = filed
+  at.verdict = verdict
+}
+
+/** `at` waits for none. */
+const clearSlot = (at: ForSlot) => setSlot(at, NO_IMAGE, -1, -1)
+
 /** Which of the record's images a step names. */
 type Which = 'due' | 'owed'
 
@@ -32,17 +42,16 @@ type Which = 'due' | 'owed'
 export function drawnForSlot(rt: WebgpuPagesRuntime, verdict: number, filed: number) {
   const slots = (rt.run.slotImages ??= { due: none(), owed: none(), shown: NO_IMAGE })
   dropForSlot(rt.run, 'due')
-  slots.due.image = rt.timing.mainImage
-  slots.due.filed = filed
-  slots.due.verdict = verdict
+  setSlot(slots.due, rt.timing.mainImage, filed, verdict)
 }
 
 /** The image due at the slot is owed past it, a frame drawn after it going on (`presentAtSlot`). */
 export function owedForSlot(run: WebgpuRunState) {
   const slots = run.slotImages
   if (!slots) return
-  Object.assign(slots.owed, slots.due)
-  Object.assign(slots.due, none())
+  const { due } = slots
+  setSlot(slots.owed, due.image, due.filed, due.verdict)
+  clearSlot(due)
 }
 
 /** The image `which` names went on the canvas: its row says it drawn with its verdict, and the
@@ -53,7 +62,7 @@ export function shownAtSlot(run: WebgpuRunState, which: Which) {
   if (!at || at.image === NO_IMAGE) return
   amendImage(run, at.filed, VERDICT.drawnOwed, at.verdict, -1)
   slots.shown = at.image
-  Object.assign(at, none())
+  clearSlot(at)
 }
 
 /** The image `which` names never goes on the canvas: its row says it not drawn (`owedDropped`). */
@@ -61,7 +70,7 @@ export function dropForSlot(run: WebgpuRunState, which: Which) {
   const at = run.slotImages?.[which]
   if (!at || at.image === NO_IMAGE) return
   amendImage(run, at.filed, VERDICT.drawnOwed, VERDICT.notDrawn, NOT_DRAWN.owedDropped)
-  Object.assign(at, none())
+  clearSlot(at)
 }
 
 /** A tick the loop draws at begins: the images its frame tells shown are the ones put on from now. */
