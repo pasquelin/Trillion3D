@@ -68,11 +68,11 @@ const ofEngineCode = (blocked: string) =>
  *  each with when it was heard (`codeHeard`). */
 const scriptRefusals = new Map<string, { refusal: PolicyRefusal; heard: number }>()
 /** How many violations of the engine's code were heard: each kept one's `heard`, the mark an import
- *  takes as it is sent (`codeMark`). */
+ *  takes as it is sent (`importSent`). */
 let codeHeard = 0
-/** The chunks whose import named them failing (`importRefusal`): a violation of one is its own
- *  import's, never another's — bounded by the families. */
-const chunksAsked = new Set<string>()
+/** The imports of the engine's code out — sent, not yet judged (`importSent`, `importDone`): a
+ *  violation none of them named is the one out's, where there is one alone. */
+let importsOut = 0
 /** The `addEventListener` the violations are heard through: a platform whose events change (a
  *  test's) is heard again through its new one. */
 let heardThrough: unknown
@@ -275,9 +275,15 @@ function compileRefusal(error: unknown): Promise<PolicyRefusal | undefined> {
   return heardWithin(codeWaiters, undefined, () => saidRefusal(error))
 }
 
-/** The mark of an import of the engine's code as it is sent (`importRefusal`'s `since`): the
- *  violations of that code heard so far. */
-export const codeMark = () => codeHeard
+/** An import of the engine's code sent: counted out till `importDone`; its mark, the violations of
+ *  that code heard so far (`importRefusal`'s `since`). */
+export function importSent() {
+  importsOut++
+  return codeHeard
+}
+
+/** An import of the engine's code landed or judged: out no more. */
+export const importDone = () => void (importsOut = Math.max(0, importsOut - 1))
 
 /**
  * Whether the page's security policy refused an import of the engine's own code that just failed —
@@ -285,9 +291,9 @@ export const codeMark = () => codeHeard
  * sent at `since` (`codeMark`): the violation of `url`, the address its error names, or of its
  * origin alone, which a report may be stripped to, heard at any time; else, once `SETTLE_MS` let
  * the browser fire it — before the import rejects or after —, a violation of the engine's code
- * heard since the import was sent that it can own: a chunk it depends on, or, its error naming no
- * address (Safari), the one asked — never a chunk another import named. None for an import that
- * failed for another cause.
+ * heard since the import was sent, where it is the one import out — a chunk it depends on, or, its
+ * error naming no address (Safari), the one asked —; with others out, whose it is none can say, and
+ * the network's judgement decides. None for an import that failed for another cause.
  */
 export async function importRefusal(url: string | undefined, since: number) {
   listenPolicy()
@@ -295,14 +301,13 @@ export async function importRefusal(url: string | undefined, since: number) {
     url === undefined
       ? undefined
       : (scriptRefusals.get(unfragmented(url)) ?? scriptRefusals.get(new URL(url).origin))
-  if (url !== undefined) chunksAsked.add(unfragmented(url))
   const known = own()
   if (known) return known.refusal
   await new Promise((settled) => setTimeout(settled, SETTLE_MS))
   const heard = own()
   if (heard) return heard.refusal
-  for (const [blocked, { refusal, heard }] of scriptRefusals)
-    if (heard > since && !chunksAsked.has(blocked)) return refusal
+  if (importsOut !== 1) return undefined
+  for (const { refusal, heard } of scriptRefusals.values()) if (heard > since) return refusal
   return undefined
 }
 
@@ -331,7 +336,7 @@ export async function compiledUnderPolicy<T>(what: string, url: string, compile:
 export function forgetPolicy() {
   refusals.clear()
   scriptRefusals.clear()
-  chunksAsked.clear()
+  importsOut = 0
   probesRefused.clear()
   codeRefusal = undefined
 }
