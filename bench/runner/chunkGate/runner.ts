@@ -66,6 +66,7 @@ async function played(
   const watch: Watch = { note, closing: () => closing }
   try {
     server = await launcher.start()
+    note(`browser pid ${server.process().pid}, its process group too`)
     stderr = createWriteStream(stderrPath)
     server.process().stderr?.pipe(stderr)
     server.process().on('exit', (code, signal) => {

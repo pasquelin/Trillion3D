@@ -17,9 +17,9 @@ import {
   type Watch,
 } from './page.ts'
 
-/** How long the server refuses every connection in the outage case, ms, and the most imports of
- *  the chunk it may see meanwhile: a loop would send far more. */
-const OUTAGE_MS = 30_000
+/** How long the server refuses every connection in the outage case by default, ms, and the most
+ *  imports of the chunk it may see meanwhile: a loop would send far more. */
+export const OUTAGE_MS = 30_000
 const OUTAGE_IMPORTS_MAX = 12
 
 /** One case's line of the table. */
@@ -34,7 +34,13 @@ export type Row = {
 
 /** What every case of one browser shares: the server, the family's chunk by file name, and the
  *  words of failed imports gathered for the report (case f). */
-export type Shared = { server: GateServer; chunkName: string; wordings: string[] }
+export type Shared = {
+  server: GateServer
+  chunkName: string
+  wordings: string[]
+  /** How long the outage case keeps the server down, ms (`OUTAGE_MS` by default). */
+  outageMs: number
+}
 /** One case's hand: the shared, its browser and that browser's name (`label`), what hears its page
  *  (`watch`), and the policy violations case b kept for case e (`seen`). */
 export type Run = Shared & {
@@ -126,7 +132,7 @@ async function chunkRefused(run: Run, name: string): Promise<Row> {
   }
 }
 
-/** The family asked while the server is down `OUTAGE_MS`, then the server back: what it ended in
+/** The family asked while the server is down `run.outageMs`, then the server back: what it ended in
  *  meanwhile (`early`) and the imports sent meanwhile (`during`). The server comes back whatever
  *  happened; the first error thrown, the page's or the server's, is the one thrown. */
 async function throughOutage(run: Run, page: Page, imports: number[]) {
@@ -138,7 +144,7 @@ async function throughOutage(run: Run, page: Page, imports: number[]) {
     first: { error: unknown } | undefined
   try {
     await askFamily(page)
-    early = await outcomeWithin(page, OUTAGE_MS)
+    early = await outcomeWithin(page, run.outageMs)
     during = imports.length
   } catch (error) {
     first = { error }
@@ -155,7 +161,7 @@ async function throughOutage(run: Run, page: Page, imports: number[]) {
   return { early, during }
 }
 
-/** Case d: the server refuses every connection `OUTAGE_MS`, then comes back with no `online`
+/** Case d: the server refuses every connection `run.outageMs`, then comes back with no `online`
  *  event: the family does not settle meanwhile, imports its chunk at most `OUTAGE_IMPORTS_MAX`
  *  times, and lands after the recovery within the bound. */
 async function outage(run: Run, name: string): Promise<Row> {
@@ -171,7 +177,7 @@ async function outage(run: Run, name: string): Promise<Row> {
     return {
       name,
       browser: run.label,
-      expected: `no settle during outage, ≤ ${OUTAGE_IMPORTS_MAX} imports in it, lands ≤ ${bound / 1000} s after`,
+      expected: `no settle during a ${run.outageMs / 1000} s outage, ≤ ${OUTAGE_IMPORTS_MAX} imports in it, lands ≤ ${bound / 1000} s after`,
       observed: `${early ? 'settled during the outage: ' : ''}${said(outcome, imports.length)}; ${during} imports during the outage; ${early ? '' : after}${onlines} online events`,
       ms: outcome?.ms ?? null,
       pass: !early && outcome?.landed === true && during <= OUTAGE_IMPORTS_MAX && onlines === 0,
@@ -244,7 +250,7 @@ export const CASES: [string, (run: Run, name: string) => Promise<Row>][] = [
   ['b. missing chunk, probes allowed', (run, name) => missingUnderPolicy(run, name, true)],
   ['b. missing chunk, connect-src none', (run, name) => missingUnderPolicy(run, name, false)],
   ['c. script-src excludes the chunk', chunkRefused],
-  [`d. outage ${OUTAGE_MS / 1000} s, recovery without online`, outage],
+  ['d. outage, recovery without online', outage],
   ['e. refused probe keeps t3d-probe', probeBlockedUri],
   ['f. failed import wording', importWording],
 ]
