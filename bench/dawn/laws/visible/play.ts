@@ -14,8 +14,9 @@ import { EVENTS, FRAME_SECONDS, MATERIALS, PATH_FRAMES, boxMesh, centreOf } from
 import { eyeAt, visibleScene } from './scene.ts'
 import type { Regime, SceneBox } from './scene.ts'
 import { referenceIds, type RefView } from './reference.ts'
-import { LEAST_PIXELS, engineIds, judgeImages, pixelsOf, type Absent } from './judge.ts'
-import { TRANSFERS, type Transfer } from './palette.ts'
+import { LEAST_PIXELS, pixelsOf, readFrame, type Absent } from './judge.ts'
+import type { Transfer } from './palette.ts'
+import { watchFrames } from './watch.ts'
 import { dumpFrame } from './dump.ts'
 
 /** The engine's module as the law uses it: its world and its object API. */
@@ -136,13 +137,14 @@ async function hideAndShow() {
 }
 
 /** Plays the path of `regime` over the scene of `seed`; `reopen` injects the page's reopen, `dump`
- *  names the folder the first frame and the first that misses an object are written to (`dump.ts`). */
+ *  names the folder the first frame and the first that misses an object are written to (`dump.ts`),
+ *  and every frame of `dumpFrames` with its log (`watch.ts`). */
 export async function playPath(
   engine: Engine,
   rig: { browser: BenchBrowser; gpu: BenchGpu },
   seed: number,
   regime: Regime,
-  options: { reopen: boolean; dump?: string },
+  options: { reopen: boolean; dump?: string; dumpFrames?: [number, number] },
 ): Promise<PathResult> {
   const { boxes, late } = visibleScene(seed)
   const world = engine.createWorld('view', {
@@ -163,6 +165,7 @@ export async function playPath(
     world.camera.lookAt(...look)
   }
   const result: PathResult = { seed, regime, frames: 0, agreement: 1, missing: [], thin: [] }
+  let closeWatch = () => {}
   try {
     pose(0)
     // The engine's device found as its first frames submit: the process's only world.
@@ -172,6 +175,8 @@ export async function playPath(
     }
     await settleLoading(frames, clock, 300_000)
     await runFrames(frames, clock, SETTLE_FRAMES, () => pose(0))
+    const watch = await watchFrames(world, options.dump ?? '', options.dumpFrames ?? null)
+    closeWatch = () => watch?.close()
     const added = new Map<number, number>()
     const kinds = new Map([...boxes, ...late].map((box) => [box.id, box.kind]))
     let dumped = 0
@@ -214,12 +219,18 @@ export async function playPath(
           )
       }
       const shownNow = pixelsOf(reference)
+      const after = EVENTS.filter((one) => one.frame <= frame).at(-1)?.kind ?? 'none'
+      watch?.take(frame, image, reference, read.drawn, read.transfer, {
+        injected: EVENTS.filter((one) => one.frame === frame).map(({ kind }) => kind),
+        lastEvent: after,
+        late: [...added.keys()],
+      })
       const loss = (absent: Absent): Loss => ({
         ...absent,
         frame,
         kind: kinds.get(absent.id) ?? '?',
         entering: (before.get(absent.id) ?? 0) < LEAST_PIXELS,
-        after: EVENTS.filter((one) => one.frame <= frame).at(-1)?.kind ?? 'none',
+        after,
       })
       for (const absent of missing) result.missing.push(loss(absent))
       for (const absent of read.verdict.thin.filter(joined)) result.thin.push(loss(absent))
@@ -228,27 +239,9 @@ export async function playPath(
     }
     return result
   } finally {
+    closeWatch()
     world.dispose()
   }
-}
-
-/** The engine's image read as identifiers and judged against `reference` at the view's screen error
- *  `pixelError`, through `held` — or, on
- *  the first frame, through the transfer under which it names the most of the reference's pixels
- *  alike (`palette.ts`). */
-function readFrame(
-  image: { rgba: Uint8Array; width: number; height: number },
-  reference: Uint16Array,
-  held: Transfer | undefined,
-  pixelError: number,
-) {
-  const tried = (held ? [held] : TRANSFERS).map((transfer) => {
-    const drawn = engineIds(image.rgba, image.width, image.height, transfer)
-    return { transfer, drawn, verdict: judgeImages(reference, drawn, image.width, pixelError) }
-  })
-  return tried.reduce((best, next) =>
-    next.verdict.agreement > best.verdict.agreement ? next : best,
-  )
 }
 
 /** Whether `frame` holds an event of `kind`. */

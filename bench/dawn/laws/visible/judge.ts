@@ -15,7 +15,7 @@
 // the same pixel-centre, top-left coverage (`reference.ts`): the rasters agree to the pixel, so the
 // rule owes them nothing more.
 // An object required and drawn on no pixel is MISSING: the law fails.
-import { idOf, type Transfer } from './palette.ts'
+import { TRANSFERS, idOf, type Transfer } from './palette.ts'
 
 /** The pixels an object must cover in the reference for its absence to count. */
 export const LEAST_PIXELS = 16
@@ -86,4 +86,23 @@ export function judgeImages(
       if (drawn[k] === reference[k]) same++
     }
   return { missing, thin, agreement: covered ? same / covered : 1 }
+}
+
+/** The engine's image read as identifiers and judged against `reference` at the view's screen error
+ *  `pixelError`, through `held` — or, on
+ *  the first frame, through the transfer under which it names the most of the reference's pixels
+ *  alike (`palette.ts`). */
+export function readFrame(
+  image: { rgba: Uint8Array; width: number; height: number },
+  reference: Uint16Array,
+  held: Transfer | undefined,
+  pixelError: number,
+) {
+  const tried = (held ? [held] : TRANSFERS).map((transfer) => {
+    const drawn = engineIds(image.rgba, image.width, image.height, transfer)
+    return { transfer, drawn, verdict: judgeImages(reference, drawn, image.width, pixelError) }
+  })
+  return tried.reduce((best, next) =>
+    next.verdict.agreement > best.verdict.agreement ? next : best,
+  )
 }
