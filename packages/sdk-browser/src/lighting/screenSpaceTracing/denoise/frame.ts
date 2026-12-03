@@ -319,7 +319,8 @@ export function encodeDenoiseKeep(
   // The keep of this encoder (`stampRecord`), staged once an image: it becomes the kept surface once
   // its image is submitted, and an image dropped leaves the kept one as it was.
   if (meta.keptFrame === frame) return
-  // Its record empty as it is taken (`frame` -2, its last encoder settled): set once this encoder kept this image.
+  // Its record empty as it is taken (`frame` -2, its last encoder settled): set once this encoder
+  // kept this image.
   const staged = stampRecord(encoder, meta, KEEP)
   if (staged.frame === frame) return
   const slot = 1 - meta.slot
