@@ -171,6 +171,8 @@ function queueDagGrowth(resources: DagResources, state: DagRuntimeState) {
       // `dispose` came meanwhile: nothing made outlives the growth.
       if (!made.length || state.disposed) return
       state.grown = {
+        // Held on the device beside the cut's tables till they are put in place or freed.
+        bytes: made.reduce((sum, growth) => sum + growth.bytes, 0),
         commit() {
           for (const growth of made) growth.commit()
           if (reshape && flagsMade) reshapeLists(resources, state, reshape, true)
