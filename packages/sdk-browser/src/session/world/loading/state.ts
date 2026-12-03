@@ -14,6 +14,7 @@ import {
   type WorldLoadingStep,
 } from './steps.ts'
 import { link } from '../../../geometry/cluster/connectivity.ts'
+import { pageHidden } from '../pageLeave.ts'
 
 /** The run-time fields a session's first image has waited for, and those of them built
  *  (`Engine.firstImageFields`). */
@@ -148,15 +149,27 @@ const WITHHELD: WorldLoading = Object.freeze({ ...IDLE, opening: true })
 /** The step of a wait on the network: a read the world needs waits at a gate (`link.waits`). */
 const NETWORK: NotedStep = { step: 'network', completed: null, total: null }
 
-/** Where the world stands (`WorldLoading`), read off what it holds and whether it draws: while
- *  something is waited for and a read waits on the network, the host it waits on. */
+/** The step of an image awaited on a hidden page, which opens no session and draws nothing
+ *  (`../pageLeave.ts`): it waits for the page to be shown. */
+const HIDDEN: NotedStep = { step: 'hidden', completed: null, total: null }
+
+/** Where the world stands (`WorldLoading`), read off what it holds and whether it draws: an image
+ *  awaited on a hidden page waits for the page to be shown; else, while something is waited for and
+ *  a read waits on the network, the host it waits on. */
 function standing(held: Held, drawing: () => boolean): WorldLoading {
   if (held.closed) return IDLE
   if (held.fault) return { ...IDLE, fault: held.fault }
   const awaited = held.awaited && !imageWithheld(held, drawing)
   if (!awaited && !held.loads.size) return held.shown ? IDLE : WITHHELD
-  const host = link.waits()
-  const { step, completed, total } = host ? NETWORK : awaited ? openingStep(held) : modelsStep(held)
+  const hidden = awaited && pageHidden()
+  const host = hidden ? undefined : link.waits()
+  const { step, completed, total } = hidden
+    ? HIDDEN
+    : host
+      ? NETWORK
+      : awaited
+        ? openingStep(held)
+        : modelsStep(held)
   const words = host ? waitingFor(host) : LOADING_WORDS[step]
   return { step, words, completed, total, waiting: true, opening: !held.shown, fault: null }
 }
@@ -357,8 +370,11 @@ function livedLoading(
 export function createWorldLoading(inputs: LoadingInputs) {
   const listeners = createListeners<[state: WorldLoading]>()
   const { held, life, read, drawingChanged } = livedLoading(listeners, inputs)
-  // A read that starts or ends waiting on the network changes what is waited for.
+  // A read that starts or ends waiting on the network changes what is waited for, as does the
+  // page hidden or shown.
   const unlink = link.listen(() => life.changed())
+  const visibility = () => life.changed()
+  globalThis.document?.addEventListener('visibilitychange', visibility)
   return {
     /** Where the world stands now (`WorldLoading`). */
     read,
@@ -383,6 +399,7 @@ export function createWorldLoading(inputs: LoadingInputs) {
     close() {
       held.closed = true
       unlink()
+      globalThis.document?.removeEventListener('visibilitychange', visibility)
       life.deaf()
       life.changed()
       listeners.clear()
@@ -435,6 +452,7 @@ export function whenFirstImageShown(loading: WorldLoadingState): Promise<void> {
  * @property firstImagePrograms - The words for compiling the programs of the first image.
  * @property image - The words for drawing the first image.
  * @property network - The words for waiting for the network.
+ * @property hidden - The words for waiting for the page to be shown.
  * @property fault - The words of a fault, `{message}` and `{code}` filled in.
  */
 export type LoadingWords = Partial<Record<WorldLoadingStep | 'fault', string>>

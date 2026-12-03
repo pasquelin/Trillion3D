@@ -244,6 +244,7 @@ them:
 | `firstImagePrograms`    | Compiling the programs of the first image  |
 | `image`                 | Drawing the first image                    |
 | `network`               | Waiting for the network                    |
+| `hidden`                | Waiting for the page to be shown           |
 
 A step counts the models' bytes, the meshes made by code read and cut, the first view's pages, or
 the distance fields built of those the first image waits for. The models' count adds up every load
@@ -254,7 +255,10 @@ while a read of the page waits for the network — any world's or loader's: a ga
 requests (« Files over HTTP ») — the step said is `network`, its words the host waited on
 (`Waiting for cdn.example.com (network, or blocked by the page's policy)`: a request cannot tell
 the two apart), with no count, and the step under way comes back once the link answers. An
-address cut off (CORS, a refusal) is no wait on the network: its read fails by name.
+address cut off (CORS, a refusal) is no wait on the network: its read fails by name. While the
+page is hidden (a background tab, a minimised window), an image awaited is said `hidden` whatever
+the step: a hidden page opens no session and draws nothing, and the step under way comes back as
+the page is shown.
 
 The veil goes at the world's first image presented, whatever still streams. A load begun after
 that image (`scene.load`) is a line on the canvas' lower edge, the image left visible, gone when
