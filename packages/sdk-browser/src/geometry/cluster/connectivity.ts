@@ -32,6 +32,9 @@ const GATE_BASE_MS = 500
 const GATE_CAP_MS = 8_000
 /** A gate's wait while the platform says it is offline, ms: its probe goes that often. */
 const OFFLINE_LOOK_MS = 8_000
+/** What an address's own probe is still given once its origin's answered, ms (`judged`): a late
+ *  answer is its own — CORS, a refusal —, a probe still out then is a block. */
+const ADDRESS_GRACE_MS = 3_000
 
 /** Whether the platform says it is offline. */
 export const offline = () => globalThis.navigator?.onLine === false
@@ -55,7 +58,6 @@ type Gate = {
   waiting: number
   wake: ReturnType<typeof createDeferred<void>>
   armedAt: number
-  said: ProbeOutcome | undefined
 }
 const gates = new Map<string, Gate>()
 /** The origins reached in all — a read answered, a gate's probe answered —: a gate's `reachedAt`. */
@@ -103,7 +105,6 @@ function gateOf(origin: string) {
         ...{ closedUntil: 0, openedAt: -Infinity, closings: 0 },
         ...{ probing: false, asking: undefined, waiting: 0, wake: createDeferred<void>() },
         armedAt: Infinity,
-        said: undefined,
       }),
     )
   return gate
@@ -207,27 +208,26 @@ const asked = (gate: Gate) =>
   (gate.asking ??= reachable(gate).finally(() => (gate.asking = undefined)))
 
 /** `gate`, its wait over, probes its origin (`reachable`): answered, it opens and its origin counts
- *  reached; failed, it closes again — unless the platform opened it meanwhile. */
+ *  reached; silent, it closes again — unless the platform opened it meanwhile. Where the page's
+ *  policy lets no probe tell (`'unprobeable'`), what waits there is the probe: the gate opens at the
+ *  end of each wait — never while the platform says offline —, its origin not counted reached, and
+ *  what fails again closes it for the next. */
 async function probed(gate: Gate) {
   if (gate.probing) return
   gate.probing = true
-  // An origin no probe may reach stays shut: its probe says nothing of the network. What may go
-  // on without one is woken to look (`waitOpen`'s `untellable`).
-  gate.said = await asked(gate)
+  const said = await asked(gate)
   gate.probing = false
-  if (gate.said === 'unprobeable') wakeAll(gate)
-  if (gate.said === 'answered') {
-    gate.reachedAt = ++reaches
-    open(gate)
-  } else if (gate.closedUntil) close(gate, cpuNow())
+  if (said === 'answered') gate.reachedAt = ++reaches
+  if (said === 'answered' || (said === 'unprobeable' && !offline())) open(gate)
+  else if (gate.closedUntil) close(gate, cpuNow())
   letGo(gate)
 }
 
 /** Where a request to `url`, an address of `gate`'s origin, failed (`Verdict`): the two probes sent
  *  together — `url`'s own, none where it is unknown, and the gate's (`asked`) —, `'address'` once
- *  its own answered; `'origin'` once only the gate's did, its own heard out — or at once, `hasty`,
- *  for a caller that needs no more than an answer —; once neither answered, none where one was
- *  silent, else `'unprobeable'`. `signal` aborting rejects with its reason. Decided, its address's
+ *  its own answered; `'origin'` once only the gate's did, its own given `ADDRESS_GRACE_MS` more —
+ *  none, `hasty`, for a caller that needs no more than an answer —; none once neither answered.
+ *  `signal` aborting rejects with its reason. Decided, its address's
  *  probe still out is let go (`stop`): no request is left open behind it; the gate's, shared, runs
  *  on for its gate. */
 function judged(
@@ -240,13 +240,14 @@ function judged(
   return new Promise<Verdict>((resolve, reject) => {
     let address: ProbeOutcome | undefined = url === undefined ? 'unprobeable' : undefined,
       origin: ProbeOutcome | undefined
-    const end = (verdict: Verdict) => (stop.abort(), resolve(verdict))
-    const failed = (error: unknown) => (stop.abort(), reject(error))
+    let grace: ReturnType<typeof setTimeout> | undefined
+    const end = (verdict: Verdict) => (clearTimeout(grace), stop.abort(), resolve(verdict))
+    const failed = (error: unknown) => (clearTimeout(grace), stop.abort(), reject(error))
     const settle = () => {
       if (address === 'answered') end('address')
       else if (origin === 'answered' && (hasty || address !== undefined)) end('origin')
-      else if (address !== undefined && origin !== undefined)
-        end(address === 'silent' || origin === 'silent' ? undefined : 'unprobeable')
+      else if (origin === 'answered') grace ??= setTimeout(() => end('origin'), ADDRESS_GRACE_MS)
+      else if (address !== undefined && origin !== undefined) end(undefined)
     }
     if (url !== undefined)
       probeOutcome(url, signalWith(stop.signal, signal)).then(
@@ -258,9 +259,9 @@ function judged(
 }
 
 /** Where a failed request is at fault (`link.judge`): its address alone, answering its probe;
- *  its address, its origin answering; nowhere a probe can tell, the page's policy refusing them;
- *  none, the network down. */
-type Verdict = 'address' | 'origin' | 'unprobeable' | undefined
+ *  its address, its origin answering; none, the network down — or no probe allowed by the page's
+ *  policy to tell, what failed then the probe of its gate (`probed`). */
+type Verdict = 'address' | 'origin' | undefined
 
 // An origin the page's policy refuses is no network down: its gate opens, and each read waiting
 // there goes back to its request, refused by name (`checked.ts`).
@@ -269,12 +270,11 @@ hearPolicy((origin) => {
   if (gate) open(gate)
 })
 
-/** A read waits on `gate` till it opens, or `signal` lets it go — or, `untellable`, till its probe
- *  said no probe may tell its network; each wait over, its probe. */
-async function waitOpen(gate: Gate, signal: AbortSignal | undefined, untellable: boolean) {
+/** A read waits on `gate` till it opens, or `signal` lets it go; each wait over, its probe. */
+async function waitOpen(gate: Gate, signal: AbortSignal | undefined) {
   if (!gate.waiting++) sayChange()
   try {
-    while (gate.closedUntil && !(untellable && gate.said === 'unprobeable')) {
+    while (gate.closedUntil) {
       if (cpuNow() >= gate.closedUntil) void probed(gate)
       else wakeBy(gate, gate.closedUntil) // a timer that ran a little early: again at its end
       await waited(gate.wake.promise, signal)
@@ -288,12 +288,10 @@ async function waitOpen(gate: Gate, signal: AbortSignal | undefined, untellable:
 /** The connectivity gates of `checked`'s requests, by origin. */
 export const link = {
   /** Nothing while `origin`'s gate is open: a request goes at once. Else what resolves once it
-   *  opens, or rejects with the reason of `signal` once it aborts. `untellable`: also once its
-   *  probe said the page's policy lets no probe tell its network — for what can wait on nothing
-   *  else, an import of the engine's code, which would wait for good; a read waits on. */
-  ready(origin: string, signal?: AbortSignal, untellable = false) {
+   *  opens, or rejects with the reason of `signal` once it aborts. */
+  ready(origin: string, signal?: AbortSignal) {
     const gate = gates.get(origin)
-    return gate?.closedUntil ? waitOpen(gate, signal, untellable) : undefined
+    return gate?.closedUntil ? waitOpen(gate, signal) : undefined
   },
   /** A request to `url` of `origin` was answered: its origin reached, `url` the address its gate's
    *  probe asks from now on, its network failures over. */
@@ -325,22 +323,22 @@ export const link = {
   /**
    * Where a request to `url` of `origin` that failed by the network is at fault (`judged`):
    * `'address'` where its own probe answered (CORS, a refusal), `'origin'` where only its origin
-   * answered (a block); `'unprobeable'` where the page's policy refuses every probe that could tell
-   * — the caller's to say what it waits on —; none — offline, or a probe silent: the network down —,
-   * `origin`'s gate closed on `url` (its origin's root where it is unknown), where what failed
-   * waits. The one
-   * judgement of a read whose quick tries are spent (`checked.ts`) and of a failed import of the
-   * engine's code (`../../session/host/onDemand.ts`), which needs no more than an answer (`hasty`:
-   * its origin's, without hearing its address out); `signal` aborting rejects with its reason.
+   * answered (a block); none — offline, the probes silent, or none allowed by the page's policy to
+   * tell —, `origin`'s gate closed, where what failed waits. The one judgement of a read whose quick
+   * tries are spent (`checked.ts`) and of a failed import of the engine's code
+   * (`../../session/host/onDemand.ts`), `hasty`: it needs no more than an answer, and its chunk is
+   * no address for its gate's probe — a read's tells more. `signal` aborting rejects with its
+   * reason.
    */
   async judge(origin: string, url: string | undefined, signal?: AbortSignal, hasty = false) {
     const verdict = offline() ? undefined : await judged(gateOf(origin), url, signal, hasty)
-    if (!verdict) link.close(origin, url ?? `${origin}/`)
+    if (!verdict) link.close(origin, hasty ? undefined : url)
     return verdict
   },
-  /** A read of `url` spent its quick tries on the network, its origin not reached meanwhile:
-   *  `origin`'s gate closes, its probe to decide when it goes again. */
-  close(origin: string, url: string) {
+  /** A request of `url` of `origin` — none for an import, whose chunk its gate's probe does not ask
+   *  — failed by the network after its tries, its origin not reached meanwhile: `origin`'s gate
+   *  closes, its probe to decide when it goes again. */
+  close(origin: string, url?: string) {
     const gate = gateOf(origin)
     gate.failedUrl ??= url
     if (!gate.closedUntil) close(gate, cpuNow())
