@@ -136,7 +136,8 @@ fwidthFine fwidthCoarse quantizeToF16`.split(/\s+/),
 )
 /** The built-ins whose result is of their first argument's type, the others another's (a lane, an
  *  offset): `select` of its first two. */
-const AS_FIRST = /^(?:subgroup(?!Ballot|All|Any|Elect)\w+|quad\w+|extractBits|insertBits|select)$/
+const AS_FIRST =
+  /^(?:subgroup(?!Ballot|All|Any|Elect)\w+|quad(?:Broadcast|SwapX|SwapY|SwapDiagonal)|extractBits|insertBits|select)$/
 /** The built-ins of a fixed result, by name. */
 const FIXED: Record<string, Type> = {
   arrayLength: 'u32',
@@ -182,6 +183,10 @@ function texelOf(type: Type) {
  *  built-in's, a structure's, a function's return. */
 export function callType(name: string, args: readonly Type[], types: ProgramTypes): Type {
   if (name in LETTER) return name
+  // A function the program declares is of its declared type, as a module's declaration shadows a
+  // built-in's name: a name like a built-in's (`quadMeasuredLuma`) is read by no built-in's rule.
+  const declared = types.returns.get(name)
+  if (declared !== undefined) return declared
   const vector = /^vec([234])([fhiub]?)$/.exec(name)
   if (vector) {
     const kind = kindOf(args[0] ?? '')
@@ -197,7 +202,7 @@ export function callType(name: string, args: readonly Type[], types: ProgramType
     return /^ptr<(.*)>$/.exec(args[0] ?? '')?.[1] ?? ''
   if (AS_FIRST.test(name)) return args[0] || (name === 'select' ? (args[1] ?? '') : '')
   if (AS_ARGUMENTS.has(name)) return args.find(concreteNumber) ?? args.find(Boolean) ?? ''
-  return FIXED[name] ?? types.returns.get(name) ?? ''
+  return FIXED[name] ?? ''
 }
 
 /** The text of `source` outside every brace: its module-scope declarations. */
