@@ -275,7 +275,9 @@ function sendPart(
   timing.frameEncoder = part
   timing.frameSelection = selection
   const { held, heldBegun } = flight
-  // Its pyramid stands for the next image once the part that built it is sent (`notePyramidBuilt`).
+  // A pyramid stands for the next image once the part that built it is sent (`notePyramidBuilt`):
+  // this one, or a part its image's cut held before it, sent ahead of it in the same `takeImage`
+  // (`../render/encoder.ts`).
   submitMain(rt, gpu.device!, part, height, width, true, held, heldBegun, rt.run.delay.held, true)
   then?.(rt)
 }
