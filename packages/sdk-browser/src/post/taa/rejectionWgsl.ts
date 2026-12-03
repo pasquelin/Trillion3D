@@ -386,11 +386,12 @@ fn analysisView(mode:u32,c:vec2i,word:u32,cellError:f32,cellCount:f32,plain:f32,
  *  target's own edge gives them to a read clamped there: the history update's read at the grid's
  *  high edge (`analysisAt`), whose footprint a device may start on the last texel, gathers that
  *  texel's words then, never those an earlier, larger image left there (#1636). A store a texel of
- *  the grid's last column or row, none where the image fills the target. */
+ *  the grid's last column or row, none where the image fills the target, whose size the uniform holds
+ *  (`view.shadingGrid`, the size the analysis targets are made at, written after they are made). */
 const STORE_REJECTION_TEXT = `
 fn storeRejection(g:vec2i,size:vec2i,words:vec4f){
  textureStore(rejectionOut,g,words);
- let past=(g==size-vec2i(1))&(size<vec2i(textureDimensions(rejectionOut)));
+ let past=(g==size-vec2i(1))&(size<vec2i(view.shadingGrid.xy));
  if(past.x){textureStore(rejectionOut,vec2i(size.x,g.y),words);}
  if(past.y){textureStore(rejectionOut,vec2i(g.x,size.y),words);}
  if(all(past)){textureStore(rejectionOut,size,words);}

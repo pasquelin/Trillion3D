@@ -175,13 +175,16 @@ test('the update never blends the words of a resurrected grid texel with those o
  *  is `image` texels a side and holds `cells`, every texel of the target past it holding `left`, an
  *  earlier, larger image's: each texel of the grid stored as the rejection stores it
  *  (`storeRejection`). */
+/** The times the rejection's stores asked the target its size (`textureDimensions`). */
+const asked = { dimensions: 0 }
 function leftInTarget(cells: (x: number, y: number) => Words, image: number, left: Words) {
   const target = new Map<string, Words>()
   const { storeRejection } = shaderRun<{
     storeRejection: (g: number[], size: number[], words: Words) => void
   }>(rejectShadingShader('rgba8unorm'), ['storeRejection'], {
     rejectionOut: {},
-    textureDimensions: () => [GRID, GRID],
+    view: { shadingGrid: [GRID, GRID, 1 / GRID, 1 / GRID] },
+    textureDimensions: () => (asked.dimensions++, [GRID, GRID]),
     textureStore: (_: unknown, p: number[], words: Words) => {
       target.set(`${p[0]},${p[1]}`, [...words])
     },
@@ -212,4 +215,10 @@ test('past a smaller image the target holds no words of an earlier one its last 
           )
     }
   }
+})
+
+test("the rejection's stores read the target's size from the uniform, never asking the texture (#1636)", () => {
+  asked.dimensions = 0
+  leftInTarget((x, y) => [x / 4, y / 4, 0, 0], 3, [0, 0, 0, 0])
+  assert.equal(asked.dimensions, 0, 'the texels written asked the target its size')
 })
