@@ -3,11 +3,12 @@
 // run-time assemblies merge per material —, footbridges across the view made of seven plain meshes
 // each (five flat planks and two rails: the footbridge of the canal dolly, #1604), thin posts
 // between the boxes, and boxes added last, mid-path. Every object is drawn by one unlit material
-// of its group and wears its identifier as its vertex colour (`idColor`): the engine's image is its
-// object-ID view, read back pixel by pixel (`judge.ts`). Pure: `run.ts` builds and plays it.
+// of its group and wears its identifier as its vertex colour (`palette.ts`): the engine's image is
+// its object-ID view, read back pixel by pixel (`reference.ts`). Pure: `play.ts` builds and plays it.
 import { mulberry32 } from '../../../../packages/math/src/sequence/random.ts'
 import { TAU } from '../../../../packages/math/src/constants.ts'
 import { appendAll } from '../../../../packages/math/src/sequence/lists.ts'
+import { idLinear } from './palette.ts'
 
 export type Vec3 = [number, number, number]
 
@@ -23,40 +24,6 @@ export type SceneBox = {
 
 /** The materials the objects share: the assemblies merge each group apart. */
 export const MATERIALS = 3
-
-/** The levels an identifier's colour takes on each channel, and their count: 6³ − 1 objects. */
-const LEVELS = 6
-export const MOST_OBJECTS = LEVELS ** 3 - 1
-
-/** The display colour of identifier `id`, 8-bit sRGB: its base-6 digits as levels 51 apart. */
-export function idColor(id: number): Vec3 {
-  if (id < 1 || id > MOST_OBJECTS) throw new Error(`VISIBLE_LAW: no colour for object ${id}`)
-  const step = 255 / (LEVELS - 1)
-  return [id % LEVELS, Math.floor(id / LEVELS) % LEVELS, Math.floor(id / LEVELS ** 2)].map((d) =>
-    Math.round(d * step),
-  ) as Vec3
-}
-
-/** The identifier an 8-bit sRGB pixel shows, or 0: one whose every channel lies within `slack` of
- *  a level — an edge blended by the antialiasing names none. */
-export function idOf(r: number, g: number, b: number, slack = 20) {
-  const step = 255 / (LEVELS - 1)
-  let id = 0
-  for (const [k, value] of [r, g, b].entries()) {
-    const level = Math.round(value / step)
-    if (Math.abs(value - level * step) > slack) return 0
-    id += level * LEVELS ** k
-  }
-  return id
-}
-
-/** The linear vertex colour that shows as `srgb` once the image is encoded for the display, with
- *  no display curve (`world.toneMapping = 'none'`). */
-export const linearOf = (srgb: Vec3) =>
-  srgb.map((c) => {
-    const v = c / 255
-    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
-  }) as Vec3
 
 /** The scene of `seed`: the objects standing from the start, and those added last. */
 export function visibleScene(seed: number) {
@@ -128,7 +95,7 @@ export function boxMesh(box: SceneBox) {
     normals: number[] = [],
     colors: number[] = [],
     indices: number[] = []
-  const color = linearOf(idColor(box.id))
+  const color = idLinear(box.id)
   for (let axis = 0; axis < 3; axis++)
     for (const sign of [-1, 1]) {
       const [u, v] = [(axis + 1) % 3, (axis + 2) % 3]
