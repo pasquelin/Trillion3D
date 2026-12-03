@@ -15,7 +15,6 @@ import { canvasHolds, presentHeld, presentTexture } from './present.ts'
 import { followAside, keepAside, letAsideGo } from './owedAside.ts'
 import { imageSent, stepPut, takeStep } from './imageDelay.ts'
 import { dropForSlot, dueImage, owedForSlot, shownAtSlot } from './slotShown.ts'
-import { notePyramidDrawn } from '../render/cutPyramid.ts'
 
 /** The main image owed at its slot while a frame drawn before it went on, and that frame's submit
  *  held for it (`WebgpuRunState.owed`): one record a run, its fields written in place. */
@@ -276,9 +275,8 @@ function sendPart(
   timing.frameEncoder = part
   timing.frameSelection = selection
   const { held, heldBegun } = flight
+  // Its pyramid stands for the next image once the part that built it is sent (`notePyramidBuilt`).
   submitMain(rt, gpu.device!, part, height, width, true, held, heldBegun, rt.run.delay.held, true)
-  // Its pyramid stands for the next image once its work is sent (`notePyramidDrawn`).
-  notePyramidDrawn(rt)
   then?.(rt)
 }
 
