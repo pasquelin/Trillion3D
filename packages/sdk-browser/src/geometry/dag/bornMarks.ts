@@ -61,7 +61,6 @@ function pruneMarks(marks: WeakRef<BornMark>[]) {
 export function markEncoded(k: Marked, pending: BornMark) {
   pending.bornFirst = k.count
   follow(k, pending)
-  return pending
 }
 
 /** `mark`'s pyramid, encoded as `pending` was taken (`markEncoded`), was submitted: `mark` holds the
@@ -69,13 +68,30 @@ export function markEncoded(k: Marked, pending: BornMark) {
  *  taken in, or the one that replaced it meanwhile —, which follow `mark` from then on. Where none
  *  holds `pending` — a cut made anew since —, `mark` bounds nothing. */
 export function markDrawn(mark: BornMark, pending: BornMark) {
-  const k = holderOf(pending)
-  const before = mark.holder?.deref()
-  if (before) unfollow(before, mark)
+  const k = pending.holder?.deref(),
+    before = mark.holder?.deref()
+  if (before && before !== k) unfollow(before, mark)
+  mark.holder = undefined
   if (!k) return
-  unfollow(k, pending)
+  // One walk of `k`'s marks, the let go gone: where it holds `pending` and `mark`.
+  pruneMarks(k.marks)
+  const { marks } = k
+  let atPending = -1,
+    atMark = -1
+  for (let at = 0; at < marks.length; at++) {
+    const held = marks[at]!.deref()
+    if (held === pending) atPending = at
+    else if (held === mark) atMark = at
+  }
+  if (atPending < 0) {
+    if (atMark >= 0) marks.splice(atMark, 1)
+    return
+  }
+  // `mark` takes `pending`'s place, its rank.
   mark.bornFirst = pending.bornFirst
-  follow(k, mark)
+  marks[atPending] = mark.ref ??= new WeakRef(mark)
+  if (atMark >= 0) marks.splice(atMark, 1)
+  mark.holder = k.self ??= new WeakRef(k)
 }
 
 /** `k` follows `mark` no more. */
