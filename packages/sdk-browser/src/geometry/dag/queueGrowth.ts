@@ -44,7 +44,9 @@ export const cutTablesAt = (resources: {
  *  (`queueDagGrowth`), unless the device refused them already. */
 export function holdListCaps(resources: DagResources, state: DagRuntimeState, wanted: CutListCaps) {
   const caps = limitedCaps(wanted, resources.device.limits)
-  const asked = state.reshape?.caps ?? resources.listCaps
+  // Caps asked, or being laid out beside the cut till its growth is in place or refused, are asked
+  // no second time.
+  const asked = state.reshape?.caps ?? state.reshaping?.caps ?? resources.listCaps
   if (sameListCaps(asked, caps) || (state.refusedCaps && sameListCaps(state.refusedCaps, caps)))
     return
   const shape = dagFlagShape(resources.packed, caps)
@@ -141,6 +143,7 @@ function queueDagGrowth(resources: DagResources, state: DagRuntimeState) {
     visible = state.growVisible || resources.visibleCap
   const ranks = state.growList || resources.listCap
   state.reshape = undefined
+  state.reshaping = reshape
   state.growList = 0
   state.growVisible = 0
   // Held as the cut's growth till its tables are in place or refused: no root is appended meanwhile
@@ -155,6 +158,7 @@ function queueDagGrowth(resources: DagResources, state: DagRuntimeState) {
   // Every view's cut in hand stood on the old tables, or on none made: each cuts again.
   const settle = () => {
     state.growing = undefined
+    state.reshaping = undefined
     recutMain(resources.owner, state)
     if (reshape || visible > resources.visibleCap)
       resources.owner.cuts.forEach((_, v) => recutView(resources.owner, v + 1))
