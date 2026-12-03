@@ -303,12 +303,17 @@ export interface FrameMetrics
   /** The last main image the device answered for: ms from its world's step to that answer, which
    *  the page hears some time after the device's work ends — a bound above it. `null` before one. */
   stepToDoneMs?: number | null
-  /** The main image drawn for its slot (`drawnOwed`) that went on the canvas at this frame's
-   *  refresh — or at refreshes left out since the frame before —: its number in its world
-   *  (`image`, the number its own frame published), the image a read of the canvas now finds;
-   *  `null` for none. An image dropped before its slot is never told (`owedDropped`). Absent from
-   *  an engine that does not pace its images. */
+  /** The main image drawn for its slot (`drawnOwed`) that went on the canvas since the frame
+   *  published before — at this frame's refresh, or at refreshes left out since —: its number in
+   *  its world (`image`, the number its own frame published), the image a read of the canvas now
+   *  finds; `null` for none. Told once, by the first frame published after its present. An image
+   *  dropped before its slot is never told (`owedDropped`). Absent from an engine that does not
+   *  pace its images. */
   owedShown?: number | null
+  /** The verdict that image went on the canvas with — the one its frame was asked with (`drawn`,
+   *  `noiseFinal`, `swapped`), which its frame published as `drawnOwed` —: the final image of a
+   *  view's establishment passes here on a paced loop. `null` with `owedShown`. */
+  owedShownVerdict?: FrameVerdict | null
   /** Why the main view's image was drawn, the one name the hold decided by, `null` when it was
    *  held: the term that draws a quiet view every image (`clouds`, `taaConverging`,
    *  `frameDifference`, …), else the first work still unsettled (`texturesPending`, `noisePhase`,

@@ -1,83 +1,163 @@
 // An image the frame pace puts on the canvas at its slot, a refresh or more after its frame, is
 // never said shown at that frame (#1618, I4): its frame says it `drawnOwed` — drawn, not on the
-// canvas, which still shows the image before —, the frame of the refresh that puts it there tells
-// it shown by its number (`FrameMetrics.owedShown`) and its why row says it drawn; one dropped
-// before its slot is said not drawn (`owedDropped`). On the quad paced on a 120 Hz display
-// (`slot.fixture.ts`), each image two ticks after its frame, a frame drawn at refresh 1 holding its
-// submit for the image owed at refresh 2.
+// canvas, which still shows the image before —, the first frame published after its present tells
+// it shown by its number and the verdict it was asked with (`FrameMetrics.owedShown`,
+// `owedShownVerdict`), even one put on at a refresh no frame was drawn at; its rows in the why
+// record and in the frame's time take that verdict back, its count made then; one dropped before
+// its slot is said not drawn (`owedDropped`), and the view draws again where it was its newest.
+// On the quad paced on a 120 Hz display (`slot.fixture.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { renderWebgpuPages } from '../render/render.ts'
+import { endCpuFrame, fileFrameTimeOf } from '../render/cpuSteps.ts'
 import { awayCamera } from '../backend/drawnQuad.fixture.ts'
 import { camera } from '../backend/testScenes.fixture.ts'
 import { createWhyRecord } from '../../diagnostic/why/record.ts'
 import { openWhy } from '../../diagnostic/why/window.ts'
+import { FRAME_VERDICTS, UNSETTLED_REASONS } from '../../diagnostic/why/names.ts'
+import { openTime } from '../../diagnostic/time/window.ts'
+import { FRAME_WORD } from '../../diagnostic/time/record.ts'
+import { rowAt } from '../../diagnostic/rowRing.ts'
 import { metricsOf } from '../io/metrics.ts'
+import { pyramidSources } from '../render/pyramidSources.ts'
 import { dropOwed, holdsImage } from './slot.ts'
+import { unsettledMask } from './unsettled.ts'
 import { slottedQuad } from './slot.fixture.ts'
-import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import type { WhyCountsByName } from '../../diagnostic/why/types.ts'
 
-/** The quad paced two ticks a slot, its why record open, its frames numbered in turn; `frame`
- *  draws one at `view` and gives its number, `told` what the frame of the last tick tells shown. */
-async function pacedQuad() {
-  const quad = await slottedQuad(2, { why: createWhyRecord() })
-  const reader = openWhy(quad.rt.run.gate.why!)
+/** The device's answers land (the kit's device answers at once): the loop draws at the next tick
+ *  it does not leave out (`../framePaceFlight.ts` `behind`). */
+const answered = () => new Promise((done) => setImmediate(done))
+
+/** The unsettled bit of an image asked and not drawn. */
+const NOT_DRAWN_BIT = 1 << UNSETTLED_REASONS.indexOf('notDrawn')
+
+/** The quad paced `after` ticks a slot, its why record and a reader of its frame's time open, its
+ *  frames numbered in turn. `frame` draws one at `view` as the loop does — drawn, its time filed,
+ *  its metrics published — and gives its number and what its metrics told shown; `timed`, the
+ *  verdicts the frame's time holds; `verdicts`, the main view's why counts read so far. */
+async function pacedQuad(after: number) {
+  const quad = await slottedQuad(after, { why: createWhyRecord() }),
+    { rt } = quad
+  const reader = openWhy(rt.run.gate.why!),
+    time = openTime(rt.context.time!),
+    counted: Record<string, number> = {}
   let image = 0
   const frame = (view: typeof camera) => {
-    quad.rt.timing.mainImage = ++image
-    renderWebgpuPages(quad.rt, view())
-    return image
+    rt.timing.mainImage = ++image
+    renderWebgpuPages(rt, view())
+    endCpuFrame(rt)
+    fileFrameTimeOf(rt, 1)
+    const { owedShown, owedShownVerdict } = metricsOf(rt)
+    return { image, told: owedShown, as: owedShownVerdict }
   }
-  const told = (rt: WebgpuPagesRuntime) => metricsOf(rt).owedShown
-  return { ...quad, reader, frame, told }
+  const timed = () => {
+    const ring = rt.context.time!.frames
+    return Array.from(
+      { length: ring.filed },
+      (_, k) => FRAME_VERDICTS[ring.rows![rowAt(ring, k) + FRAME_WORD.verdict]],
+    )
+  }
+  /** The main view's rows read now, and its verdicts counted in every window read so far. */
+  const read = () => {
+    const window = reader.read()
+    const counts: WhyCountsByName['verdicts'] = window?.counts.main?.verdicts ?? {}
+    for (const [name, count] of Object.entries(counts))
+      counted[name] = (counted[name] ?? 0) + count!
+    return (window?.images ?? [])
+      .filter(({ role }) => role === 'main')
+      .map(({ verdict, notDrawn }) => [verdict, notDrawn])
+  }
+  return { ...quad, frame, timed, read, counted, closeTime: () => time.close() }
 }
 
-test('a paced image is drawnOwed at its frame, the canvas showing the one before, and told shown at the refresh that puts it on', async () => {
-  const { rt, tick, takes, frame, told, reader } = await pacedQuad()
+test('an image put on at a refresh no frame is drawn at is told by the next frame published', async () => {
+  // Two refreshes a frame, each image on the canvas the refresh after its frame.
+  const { rt, tick, takes, frame, timed, read } = await pacedQuad(1)
   tick(0, false)
   const first = frame(awayCamera)
   assert.equal(rt.run.frameVerdict, 'drawnOwed', 'not said drawn: not on the canvas')
   assert.deepEqual(takes, [], 'its frame put nothing on the canvas')
-  assert.equal(told(rt), null, 'none shown')
+  assert.equal(first.told, null, 'none shown')
+  assert.deepEqual(read(), [['drawnOwed', null]], 'its row waits for its present')
+  assert.equal(
+    tick(1, true).length,
+    1,
+    'on the canvas at refresh 1, a refresh no frame is drawn at',
+  )
+  await answered()
+  tick(2, false)
+  const second = frame(camera)
+  assert.deepEqual([second.told, second.as], [first.image, 'drawn'], 'told by the next frame')
+  assert.deepEqual(timed(), ['drawn', 'drawnOwed'], 'its time row says it drawn once it went on')
+  assert.equal(frame(camera).told, null, 'told once')
+})
+
+test('a frame held for an owed image: each told at its present, its rows and counts settled there', async () => {
+  // The images a refresh later: each on the canvas two ticks after its frame, the frame drawn at
+  // refresh 1 holding its submit for the image owed at refresh 2.
+  const { rt, tick, frame, timed, read, counted } = await pacedQuad(2)
+  tick(0, false)
+  const first = frame(awayCamera)
   tick(1, false)
   const second = frame(camera)
   assert.ok(holdsImage(rt), 'the frame drawn at refresh 1 holds its submit')
   assert.equal(rt.run.frameVerdict, 'drawnOwed', 'held for its slot: not shown')
-  assert.equal(told(rt), null, 'the first image owed at refresh 2, not on the canvas yet')
+  assert.equal(pyramidSources.get(rt.gpu)?.drawn, false, 'its pyramid stands for none till sent')
+  assert.equal(second.told, null, 'the first image owed at refresh 2, not on the canvas yet')
+  assert.deepEqual(read(), [
+    ['drawnOwed', null],
+    ['drawnOwed', null],
+  ])
+  assert.deepEqual(counted, {}, 'counted in no verdict till settled')
   assert.equal(tick(2, true).length, 1, 'the owed image on the canvas at refresh 2')
-  assert.equal(told(rt), first, 'told shown at the refresh that put it on')
-  await new Promise((done) => setImmediate(done))
-  assert.equal(tick(3, true).length, 1, 'the held frame’s image on the canvas at its slot')
-  assert.equal(told(rt), second, 'told shown in turn')
-  const rows = reader.read()!.images.filter(({ role }) => role === 'main')
-  assert.deepEqual(
-    rows.map(({ verdict, notDrawn }) => [verdict, notDrawn]),
-    [
-      ['drawn', null],
-      ['drawn', null],
-    ],
-    'each row says it drawn once it went on',
-  )
-  tick(4, false)
-  assert.equal(told(rt), null, 'a tick that draws tells only what it puts on')
+  assert.equal(pyramidSources.get(rt.gpu)?.drawn, true, 'sent behind it: its pyramid stands')
+  await answered()
+  tick(3, false)
+  const third = frame(awayCamera)
+  assert.deepEqual([third.told, third.as], [second.image, 'drawn'], 'the newest put on, told')
+  assert.ok(first.image < second.image)
+  read()
+  assert.deepEqual(counted, { drawn: 2 }, 'counted drawn as each went on, never drawnOwed')
+  assert.deepEqual(timed().slice(0, 2), ['drawn', 'drawn'], 'each time row says it drawn')
 })
 
-test('an image owed and the frame held behind it, dropped before their slot, are said not drawn', async () => {
-  const { rt, tick, frame, told, reader } = await pacedQuad()
+test('an image owed and the frame held behind it, dropped before their slot, are said not drawn, and the view draws again', async () => {
+  const { rt, tick, frame, read, counted } = await pacedQuad(2)
   tick(0, false)
   frame(awayCamera)
   tick(1, false)
   frame(camera)
   assert.ok(holdsImage(rt), 'the frame drawn at refresh 1 holds its submit')
   dropOwed(rt)
-  const rows = reader.read()!.images.filter(({ role }) => role === 'main')
   assert.deepEqual(
-    rows.map(({ verdict, notDrawn }) => [verdict, notDrawn]),
+    read(),
     [
       ['notDrawn', 'owedDropped'],
       ['notDrawn', 'owedDropped'],
     ],
     'never shown',
   )
-  assert.equal(told(rt), null, 'none told shown')
+  assert.deepEqual(counted, { notDrawn: 2 }, 'counted once dropped')
+  assert.equal(metricsOf(rt).owedShown, null, 'none told shown')
+  assert.ok(unsettledMask(rt) & NOT_DRAWN_BIT, 'its newest image dropped: the view draws again')
+})
+
+test('an image due at its slot the canvas already holds is shown there, never dropped', async () => {
+  const { rt, tick, frame, read } = await pacedQuad(1)
+  tick(0, false)
+  const first = frame(awayCamera)
+  // The canvas holds the display colour as presented: presenting it again puts nothing new on it.
+  const presenter = rt.gpu.presenter!,
+    holds = presenter.holds
+  presenter.holds = () => true
+  try {
+    tick(1, true)
+  } finally {
+    presenter.holds = holds
+  }
+  await answered()
+  tick(2, false)
+  assert.equal(frame(camera).told, first.image, 'told shown')
+  assert.deepEqual(read()[0], ['drawn', null], 'its row says it drawn')
 })

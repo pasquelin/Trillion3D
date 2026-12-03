@@ -127,6 +127,7 @@ export const ENGINE_METRIC_KEYS = [
   'ambientOcclusion',
   'toneTable',
   'owedShown',
+  'owedShownVerdict',
 ] as const
 
 /** Measurements the engine publishes of every frame beside the host's own counters: `null`
