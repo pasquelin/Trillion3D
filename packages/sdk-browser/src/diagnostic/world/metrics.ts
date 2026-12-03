@@ -152,6 +152,7 @@ function publishLitMetrics(into: FrameMetrics, from: EngineMetrics) {
   into.surfaceAtlas = from.surfaceAtlas ?? null
   into.ambientOcclusion = from.ambientOcclusion ?? null
   into.toneTable = from.toneTable ?? null
+  into.owedShown = from.owedShown ?? null
 }
 
 /** Copies every measurement of `ENGINE_METRIC_KEYS` into the host sample, in its order: `null` when

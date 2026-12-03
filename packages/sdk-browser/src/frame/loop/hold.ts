@@ -15,6 +15,7 @@ import { beginNoiseImage } from '../render/noiseFrame.ts'
 import { taaRuns } from '../backend/state/renderScale.ts'
 import { drawsEveryImage } from './everyImage.ts'
 import { recordDrawn, recordHeld, recordNotDrawn } from '../../diagnostic/why/image.ts'
+import { drawnForSlot } from './slotShown.ts'
 import { noteHeldEmpty } from '../../diagnostic/why/heldCensus.ts'
 import { BECAUSE, DRAWN_BECAUSE, VERDICT } from '../../diagnostic/why/names.ts'
 import { isFinalImage } from '../render/finalImage.ts'
@@ -200,16 +201,25 @@ function drawImage(rt: WebgpuPagesRuntime, verdict: number, because: number, uns
   asked.verdict = verdict
   asked.because = because
   asked.unsettled = unsettled
+  asked.forSlot = false
   return false
 }
 
 /** The image asked of the drawn view was drawn at the frame's pose and submitted: recorded
- *  (`recordDrawn`), and its poses the ones the next frame keeps (`posesDrawn`). Once an image. */
+ *  (`recordDrawn`), and its poses the ones the next frame keeps (`posesDrawn`). One the frame pace
+ *  puts on the canvas at its slot, a refresh or more on (`forSlot`), is not on it yet: recorded
+ *  `drawnOwed`, shown at its present (`slotShown.ts`). Once an image. */
 export function imageDrawn(rt: WebgpuPagesRuntime) {
   const { run } = rt,
     asked = run.imageAsked
   if (asked.verdict < 0) return
-  recordDrawn(rt, asked.verdict, asked.because, asked.unsettled)
+  if (asked.forSlot)
+    drawnForSlot(
+      rt,
+      asked.verdict,
+      recordDrawn(rt, VERDICT.drawnOwed, asked.because, asked.unsettled),
+    )
+  else recordDrawn(rt, asked.verdict, asked.because, asked.unsettled)
   asked.verdict = -1
   run.gpuSelection?.posesDrawn()
 }

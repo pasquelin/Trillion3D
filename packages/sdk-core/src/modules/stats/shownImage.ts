@@ -26,24 +26,29 @@ export interface ShownInterval {
   sinceMs: number
 }
 
-/** Whether the frame of `metrics` showed an image: not held, its verdict a shown one, or none from
- *  an engine that does not hold its frames. */
-export const showsImage = ({ frameHeld, frameVerdict }: FrameMetrics) =>
-  !frameHeld && (!frameVerdict || SHOWN_FRAME_VERDICTS.has(frameVerdict))
+/** Whether the frame of `metrics` showed an image: an image drawn for its slot went on the canvas
+ *  at its refresh (`owedShown`), whatever became of its own; or not held, its verdict a shown one,
+ *  or none from an engine that does not hold its frames. */
+export const showsImage = ({ frameHeld, frameVerdict, owedShown }: FrameMetrics) =>
+  owedShown != null || (!frameHeld && (!frameVerdict || SHOWN_FRAME_VERDICTS.has(frameVerdict)))
 
 /** A world's shown interval, before any frame. */
 export const shownInterval = (): ShownInterval => ({ ms: null, sinceMs: 0 })
 
 /**
  * Files a frame's `metrics` into `into`: a frame held (`frameHeld`, a held verdict) drew no image
- * and files nothing; an image drawn adds its interval to the sum since the last shown; one shown (a
- * shown verdict, or none from an engine that does not hold its frames) takes that sum as its
- * interval. Returns whether an image was shown. O(1), nothing made: it runs every frame.
+ * and adds nothing, unless an image drawn for its slot went on at its refresh; an image drawn adds its interval to the sum since the last shown; one shown (a
+ * shown verdict, an image drawn for its slot put on the canvas at the frame's refresh — counted at
+ * its present, not at its drawing (`owedShown`) —, or none from an engine that does not hold its
+ * frames) takes that sum as its interval. Returns whether an image was shown. O(1), nothing made:
+ * it runs every frame.
  */
 export function fileShown(into: ShownInterval, metrics: FrameMetrics) {
-  const verdict = metrics.frameVerdict
-  if (metrics.frameHeld || (verdict && HELD_FRAME_VERDICTS.has(verdict))) return false
-  into.sinceMs += finiteOrNull(metrics.rafIntervalMs) ?? Number.NaN
+  const verdict = metrics.frameVerdict,
+    held = metrics.frameHeld || (!!verdict && HELD_FRAME_VERDICTS.has(verdict))
+  // A held frame's refresh counts where an image drawn for its slot went on at it.
+  if (!held || metrics.owedShown != null)
+    into.sinceMs += finiteOrNull(metrics.rafIntervalMs) ?? Number.NaN
   if (!showsImage(metrics)) return false
   into.ms = finiteOrNull(into.sinceMs)
   into.sinceMs = 0

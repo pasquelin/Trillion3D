@@ -39,6 +39,7 @@ const NEW_IMAGE: ReadonlySet<FrameVerdict | null | undefined> = new Set([
   'drawn',
   'noiseFinal',
   'swapped',
+  'drawnOwed',
 ])
 
 /** The size a frame was drawn at, 0 × 0 while it drew no image. */

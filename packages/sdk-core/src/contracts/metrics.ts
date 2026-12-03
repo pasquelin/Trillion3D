@@ -90,8 +90,11 @@ export interface GpuTimerStats {
  *  a view's establishment, drawn at the noise's canonical phase before the view holds; `withheld`,
  *  drawn and not shown, before the view has loaded or while a load blocks on slow streaming;
  *  `notDrawn`, asked and not drawn — its cut did not run, its targets were missing, its encode
- *  failed (`NOT_DRAWN_REASONS`) —: the view keeps the image before, and the next frame asks again.
- *  A verdict that says drawn is only ever written once the image was submitted. */
+ *  failed (`NOT_DRAWN_REASONS`) —: the view keeps the image before, and the next frame asks again;
+ *  `drawnOwed`, drawn at the frame's pose for a slot the frame pace puts it on the canvas at, a
+ *  refresh or more later: not on the canvas yet, the frame of its present tells it shown
+ *  (`FrameMetrics.owedShown`). A verdict that says drawn is only ever written once the image was
+ *  submitted. */
 export const FRAME_VERDICTS = [
   'drawn',
   'still',
@@ -101,6 +104,7 @@ export const FRAME_VERDICTS = [
   'noiseFinal',
   'withheld',
   'notDrawn',
+  'drawnOwed',
 ] as const
 /** One of `FRAME_VERDICTS`. */
 export type FrameVerdict = (typeof FRAME_VERDICTS)[number]
@@ -112,20 +116,24 @@ export const HELD_FRAME_VERDICTS: ReadonlySet<FrameVerdict> = new Set([
   'notDrawn',
 ])
 /** Why a frame the hold asked drew no image (`notDrawn`, `WhyImage.notDrawn`): `tablesHeld`, its
- *  cut did not run — the cut's tables are being made again —; `targets`, a target it draws into
+ *  cut did not run — the cut's tables released or lost —; `targets`, a target it draws into
  *  was missing; `encodeFailed`, its cut or its draws threw; `coverPending`, the root cover was not
- *  resident yet; `unsubmitted`, its encode ended with nothing submitted. */
+ *  resident yet; `unsubmitted`, its encode ended with nothing submitted; `owedDropped`, drawn for its
+ *  slot (`drawnOwed`) and never put on the canvas — its held submit dropped, or a newer image put
+ *  on before it. */
 export const NOT_DRAWN_REASONS = [
   'tablesHeld',
   'targets',
   'encodeFailed',
   'coverPending',
   'unsubmitted',
+  'owedDropped',
 ] as const
 /** One of `NOT_DRAWN_REASONS`. */
 export type NotDrawnReason = (typeof NOT_DRAWN_REASONS)[number]
 /** The verdicts of a frame that put a new image on the canvas: drawn, and shown. A `withheld`
- *  image is drawn and not shown; a held verdict drew none. */
+ *  image is drawn and not shown; a `drawnOwed` one is shown at a later frame (`owedShown`); a held
+ *  verdict drew none. */
 export const SHOWN_FRAME_VERDICTS: ReadonlySet<FrameVerdict> = new Set([
   'drawn',
   'swapped',
@@ -295,6 +303,12 @@ export interface FrameMetrics
   /** The last main image the device answered for: ms from its world's step to that answer, which
    *  the page hears some time after the device's work ends — a bound above it. `null` before one. */
   stepToDoneMs?: number | null
+  /** The main image drawn for its slot (`drawnOwed`) that went on the canvas at this frame's
+   *  refresh — or at refreshes left out since the frame before —: its number in its world
+   *  (`image`, the number its own frame published), the image a read of the canvas now finds;
+   *  `null` for none. An image dropped before its slot is never told (`owedDropped`). Absent from
+   *  an engine that does not pace its images. */
+  owedShown?: number | null
   /** Why the main view's image was drawn, the one name the hold decided by, `null` when it was
    *  held: the term that draws a quiet view every image (`clouds`, `taaConverging`,
    *  `frameDifference`, …), else the first work still unsettled (`texturesPending`, `noisePhase`,

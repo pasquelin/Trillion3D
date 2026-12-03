@@ -126,6 +126,7 @@ export const ENGINE_METRIC_KEYS = [
   'surfaceAtlas',
   'ambientOcclusion',
   'toneTable',
+  'owedShown',
 ] as const
 
 /** Measurements the engine publishes of every frame beside the host's own counters: `null`
