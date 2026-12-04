@@ -89,8 +89,8 @@ async function settled(
 
 /** A path of eight poses run on `world`, its page hidden after its warmup and two poses for `hidden`
  *  ms, then shown again: its session before, and the run once it ended. */
-async function hiddenFor(t: TestContext, path: PathWorld, hidden: number) {
-  const { page, world, pump, runtime } = path
+async function hiddenFor(t: TestContext, made: PathWorld, hidden: number) {
+  const { page, world, pump, runtime } = made
   const session = runtime.explorer
   const run = pose.runPath(world, VIEWS, { images: 8 })
   await new Promise(setImmediate) // its first session read, its first frame asked
@@ -105,17 +105,17 @@ async function hiddenFor(t: TestContext, path: PathWorld, hidden: number) {
 }
 
 test('a path running while its page is hidden the whole release delay keeps its session, and ends once shown', (t) =>
-  onPathWorld(t, async (path) => {
-    const { session, hiddenSession, done } = await hiddenFor(t, path, HIDDEN_RELEASE_MS * 2)
+  onPathWorld(t, async (made) => {
+    const { session, hiddenSession, done } = await hiddenFor(t, made, HIDDEN_RELEASE_MS * 2)
     assert.equal(hiddenSession, session, 'the session kept for the run')
     assert.deepEqual([done.outcome, done.frames.length, done.reopens], ['complete', 8, []])
   }))
 
 test('a path whose page stays hidden past the lease bound carries on with the session opened once shown', (t) =>
-  onPathWorld(t, async (path) => {
-    const { session, hiddenSession, done } = await hiddenFor(t, path, HIDDEN_LEASE_MS)
+  onPathWorld(t, async (made) => {
+    const { session, hiddenSession, done } = await hiddenFor(t, made, HIDDEN_LEASE_MS)
     assert.equal(hiddenSession, null, 'the GPU given back at the bound')
-    const { runtime } = path
+    const { runtime } = made
     assert.ok(runtime.explorer && runtime.explorer !== session, 'a session opened again')
     assert.equal(done.outcome, 'complete')
     assert.equal(done.frames.length, 8, 'every pose measured once')
