@@ -17,7 +17,7 @@ import { Mat } from '../../../materials/texture/shaderRunMatrix.fixture.ts'
 import { f32Bits } from '../../../../../math/src/float/bits.ts'
 import { lcgRandom } from '../../../../../math/src/sequence/random.ts'
 import { NO_INDEX } from '../../../../../math/src/constants.ts'
-import { DAG_SELECTION_SHADER } from '../shader/selectionShader.fixture.ts'
+import { DAG_SELECTION_SHADER, originView } from '../shader/selectionShader.fixture.ts'
 import { OCCLUSION_TWO_PASS } from '../shader/occlusionWgsl.ts'
 import { ROOT_PARENT_MARK, STAND_IN_FREE, STAND_IN_WORD } from '../frameTable.ts'
 import { TREE_PARENT_ERROR, TREE_PARENT_SPHERE } from '../nodeLayout.ts'
@@ -119,16 +119,7 @@ test("a growth's batch far from the packed placements fills its own groups: none
  *  by its pose) and its group of the placement tree's (`outsideGroupRootParent`, the ball in the
  *  render frame's world and the error scaled to it). */
 function parentKernel(pose: Mat, scale: number, tree: Map<number, number>, node: number[]) {
-  const view = {
-    occlusion: OCCLUSION_TWO_PASS,
-    serial: 1,
-    cameraWorld: [0, 0, 0],
-    view: new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
-    pixelError: 1,
-    pixelScale: [0, 1000],
-    perspective: 1,
-    near: 0.1,
-  }
+  const view = originView(1)
   const kernel = shaderRun<{
     outsideRootParent(w: number, mark: number): boolean
     outsideGroupRootParent(t: number): boolean
