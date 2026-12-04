@@ -89,7 +89,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       # The compiler links native Jolt from the pinned submodule (`physics-cook`, `build.rs`).
       - uses: actions/checkout@v7
@@ -118,7 +118,7 @@ jobs:
             packages/page-codec-wasm
             packages/math/rust
       # The compile's HLOD steps run on a GPU (`hlod/flatten/gpu.rs`), which the Rust tests drive: a
-      # runner has none, Mesa's software Vulkan stands in for it.
+      # runner has none, Mesa's software Vulkan stands in for it, slower: the job's hour.
       - if: steps.native.outputs.hit != 'true'
         run: sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers
       - if: steps.native.outputs.hit != 'true'
@@ -131,6 +131,7 @@ jobs:
 
   # The unit suite, split into shards of the same file list (`node --test --test-shard`); it drives
   # the compiled compiler and reads `dist/`, so each shard has both (`scripts/check/validate-steps.ts`).
+  # Five shards: three ran past their half hour.
   unit:
     needs: changes
     if: needs.changes.outputs.code == 'true'
@@ -139,7 +140,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v7
         with:
