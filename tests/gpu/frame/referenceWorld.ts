@@ -18,7 +18,7 @@ import { DEG2RAD } from '../../../packages/math/src/constants.ts'
 import { runtimeKeepingEngine } from '../../kit/device/pagesRuntime.ts'
 import { FakeCanvas } from '../../../bench/dawn/page/canvas.ts'
 import { compiledFrame } from '../../kit/device/frame.ts'
-import { shownVerdictOf } from '../../../packages/sdk-core/src/modules/stats/shownImage.ts'
+import { shownVerdictOf } from '../../../packages/sdk-core/src/modules/stats/engine.ts'
 
 /** The canvas: small, every surface still many pixels wide. */
 export const SIZE = { width: 96, height: 64 }
