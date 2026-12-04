@@ -38,7 +38,7 @@ const LEAST_AGREEMENT = 0.9
 /** An object absent from a frame: where, what, its shape in the reference, whether the frame
  *  before showed it on fewer than 16 pixels (`entering`: coming into view or from behind another),
  *  and the last event of the path before it. */
-export type Loss = Absent & {
+type Loss = Absent & {
   frame: number
   kind: string
   entering: boolean

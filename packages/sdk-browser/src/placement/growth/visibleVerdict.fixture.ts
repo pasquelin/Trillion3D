@@ -54,7 +54,7 @@ export type Ranked = {
 /** A merged mesh as the model knows it: the row that places it, and the member rows it holds. */
 export type StandIn = { rows: PlacementRows; row: number; holds: ReadonlySet<number> }
 
-export type Verdict = 'self' | 'stand-in' | 'nothing'
+type Verdict = 'self' | 'stand-in' | 'nothing'
 
 /** One placement drawn by nothing inside the frustum: its rank, its row, and what its words said. */
 export type Missing = { rank: number; row: number; why: string }

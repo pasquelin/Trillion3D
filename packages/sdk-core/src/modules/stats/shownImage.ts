@@ -35,7 +35,7 @@ export const showsImage = ({ frameHeld, frameVerdict, owedShown }: FrameMetrics)
 /** The verdict of the images the frame of `metrics` put on the canvas: the final image of a view's
  *  establishment among them first (`noiseFinal`), the one a page waits for, whichever went on after
  *  it; else its own where it was shown with it, else one drawn for its slot that went on since the
- *  frame before (`owedShownVerdict`); `null` for none. */
+ *  frame before (`owedShownVerdict`); `null` for none. @internal Read by shownImage.test.ts. */
 export function shownVerdictOf({
   frameVerdict,
   owedShownVerdict,
