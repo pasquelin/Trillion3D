@@ -390,7 +390,12 @@ once, never waited on nor probed — `RESOURCE_BLOCKED_BY_POLICY` (`details.url`
 `details.directive` the directive applied, `details.written` the one the page wrote — the one its
 message tells to edit —, `details.blocked`, `details.cutOff`), every later read of that address,
 or of its origin where the browser named the origin alone, refused with no request, a read waiting
-at that origin's gate let go to the same refusal. A violation of another directive (an image, a
+at that origin's gate let go to the same refusal. The files a world needs — `kernels.wasm`, the
+skin table, the blue noise — ship a copy as a JavaScript module beside them (`<file>.js`): refused
+so, each is imported from its copy instead, which `script-src` lets in as it let the engine's code
+in, and the world opens with no line of the page's; a copy that does not load either is
+`RESOURCE_HTTP_ERROR`, the policy named, asked again at the next read. The cloud files (16 MB) and
+the physics modules ship none: refused so, they stay refused. A violation of another directive (an image, a
 font of the same CDN) refuses no read. A refusal heard in one of the engine's workers started on a
 stand-in, which takes the page's policy, is told to the page, which refuses that address too. A
 page whose `script-src` lacks `'wasm-unsafe-eval'` may not compile WebAssembly: each module the
