@@ -1,0 +1,206 @@
+import { drawFullscreenTriangle } from '../../gpu/shader/fullscreenTriangle.ts'
+import {
+  cubeCaptureSide,
+  type CubeCaptureSettings,
+} from '../../../../sdk-core/src/contracts/cubeCaptureOptions.ts'
+import type { ResolvedCubeCapture } from '../../../../sdk-core/src/scene/cubeCapture/contracts.ts'
+import type { ViewOverrides } from '../../frame/backend/state/viewOverrides.ts'
+import type { SceneCaptureHost } from '../sky/engine.ts'
+import { faceViewCamera, filter, mipChain, writeBlock } from '../sky/skyLight/engine.ts'
+import { BLOCK_STRIDE, CUBE_FACES } from '../sky/read/engine.ts'
+import { encodeCaptureDiffuse } from './captureDiffuse.ts'
+import { retryable } from '../../frame/io/captureSlot.ts'
+import type { RunEnd } from './captureRun.ts'
+import { CAPTURE_COPY_LAYOUT } from './captureWgsl.ts'
+import { putVec4 } from '../../gpu/core/fieldLayout.ts'
+import { CAPTURE_DIFFUSE_RESULT_MIPS } from '../../lighting/cubeCapture/layout.ts'
+import { captureEye, captureKey } from './schedule.ts'
+import type { CaptureTargets } from './targets.ts'
+import { copyDistances } from './distances.ts'
+import type { CaptureRun, CaptureState } from './captureState.ts'
+
+/**
+ * HOW A CUBE CAPTURE IS DRAWN (`capture.ts` runs it): its faces drawn aside (`captureHdrViews`, the sky light's own way of capturing a
+ * scene), each copied into the scratch cube with the alpha the sky light's distance threshold gives it and the distance each texel saw
+ * (`copyFace`), then, once the six are there, the mips, the filter, the distances and the diffuse light written into the capture's layer
+ * of the cube arrays the lighting reads (`finish`). A capture due by its key is drawn whole, its six faces in one run (`capture`); one a
+ * change of the scene reached, a face a run (`redoFace`): its layer is read as it was until the sixth.
+ */
+
+/** The overrides of the views a capture draws: lit by the scene's lights and the sky light, every surface rough, no traced reflection, no
+ *  particle nor light shaft; the light patterns where the setting says. */
+const captureOverrides = (settings: CubeCaptureSettings): ViewOverrides => ({
+  skyLighting: true,
+  lighting: true,
+  reflections: false,
+  roughness: { min: 1, range: 0 },
+  particles: false,
+  lightShafts: false,
+  lightPatterns: settings.cubeCaptureLightPatterns,
+  post: false,
+  staticSceneOnly: false,
+  lodScale: 1,
+  cubeCapture: true,
+})
+
+/** The face copy's parameters for face `face` of `t`, written into its block: the depth's fade to the sky and whether the face has a
+ *  depth, the near plane, the texel size and the part of the lit image drawn; the block's offset. */
+function writeCopyBlock(
+  s: CaptureState,
+  t: CaptureTargets,
+  depth: GPUTextureView | undefined,
+  drawn: readonly number[],
+  allocated: readonly number[],
+  face: number,
+  run: CaptureRun,
+) {
+  const { copyWords, copyUints } = s
+  const { flags, depth: depthAt, image } = CAPTURE_COPY_LAYOUT.at
+  const fade = run.skyDistance !== undefined && depth !== undefined
+  putVec4(copyUints, flags, fade ? 1 : 0, depth ? 1 : 0, 0, 0)
+  const near = run.settings.cubeCaptureNearPlane
+  putVec4(copyWords, depthAt, near, run.skyDistance ?? 0, 1 / t.side, 0)
+  putVec4(copyWords, image, drawn[0] / allocated[0], drawn[1] / allocated[1], 1, 1)
+  const offset = face * BLOCK_STRIDE
+  writeBlock(s.device, t.blocks.copy, offset, copyWords)
+  return offset
+}
+
+/** The face copy: a face of the captured cube written from the lit image, its alpha from the depth, and the face of its distances. */
+function copyFace(
+  s: CaptureState,
+  encoder: GPUCommandEncoder,
+  t: CaptureTargets,
+  lit: GPUTextureView,
+  depth: GPUTextureView | undefined,
+  drawn: readonly number[],
+  allocated: readonly number[],
+  face: number,
+  run: CaptureRun,
+) {
+  const { device, own } = s
+  const offset = writeCopyBlock(s, t, depth, drawn, allocated, face, run)
+  drawFullscreenTriangle(
+    encoder,
+    { label: 'Trillion3D cube capture copy', colorAttachments: t.copyTargets[face] },
+    own.copy.get(),
+    [
+      device.createBindGroup({
+        layout: own.layouts.scene,
+        entries: [
+          { binding: 0, resource: lit },
+          { binding: 1, resource: s.sampler.clamped },
+          { binding: 2, resource: depth ?? s.noDepthView },
+        ],
+      }),
+      t.groups.copy,
+    ],
+    undefined,
+    undefined,
+    [offset],
+  )
+}
+
+/** The mips, the filter and the diffuse light of the captured cube into capture layer `layer`, and its distances, in one submit. */
+function finish(s: CaptureState, t: CaptureTargets, layer: number, run: CaptureRun) {
+  const { device, stage } = s
+  const encoder = device.createCommandEncoder({ label: 'Trillion3D cube capture' })
+  stage.slot = 0
+  stage.steps.begin(encoder)
+  mipChain(stage, t)
+  filter(stage, t, layer, 0, t.mips - 1, 0, CUBE_FACES)
+  stage.steps.end()
+  copyDistances(encoder, t.distance, t.side, layer)
+  if (run.settings.cubeCaptureDiffuse && t.resultMips.length === CAPTURE_DIFFUSE_RESULT_MIPS)
+    encodeCaptureDiffuse(s.own, encoder, t, layer, run.settings.cubeCaptureDiffuseReference)
+  device.queue.submit([encoder.finish()])
+}
+
+/** Draws the capture `c` aside and makes its cube; how it ended (`RunEnd`). */
+export async function capture(
+  s: CaptureState,
+  host: SceneCaptureHost,
+  c: ResolvedCubeCapture,
+  run: CaptureRun,
+): Promise<RunEnd> {
+  const side = cubeCaptureSide(run.settings)
+  const t = s.targets!
+  const at = s.held.get(c.id)!
+  const eye = captureEye(c)
+  const near = run.settings.cubeCaptureNearPlane
+  const key = captureKey(c, run.settings, run.skyDistance)
+  // The scene is drawn as it stands now, over the scratch cube: a capture redone stops, and a change
+  // from here on asks this one again.
+  s.redo = undefined
+  at.stale = false
+  try {
+    await host.captureHdrViews({
+      size: side * run.settings.cubeCaptureSupersample,
+      cameras: Array.from({ length: CUBE_FACES }, (_, face) => faceViewCamera(face, eye, near)),
+      overrides: captureOverrides(run.settings),
+      copy: (encoder, lit, drawn, allocated, face, depth) => {
+        if (!s.disposed) copyFace(s, encoder, t, lit, depth, drawn, allocated, face, run)
+      },
+    })
+    // The cube array was made again while the faces were drawn: this capture's layer is another's now.
+    if (s.disposed || s.targets !== t || s.held.get(c.id) !== at) return 'moved'
+    finish(s, t, at.layer, run)
+    at.key = key
+    at.done = true
+    s.version++
+    return 'made'
+  } catch (error) {
+    if (retryable(error)) return 'waits'
+    at.key = key
+    s.version++
+    s.told.failed(error)
+    return 'moved'
+  }
+}
+
+/** The redo of `c` under way, or a new one from its first face: a change from here on asks it again
+ *  once this one is whole. */
+function redoOf(s: CaptureState, c: ResolvedCubeCapture) {
+  const at = s.held.get(c.id)!
+  const t = s.targets!
+  const { redo } = s
+  if (redo && redo.at === at && redo.targets === t) return redo
+  at.stale = false
+  return (s.redo = { id: c.id, at, targets: t, face: 0 })
+}
+
+/** Draws the next face of the capture `c` a change of the scene reached, aside, into the scratch cube;
+ *  the sixth makes its cube, the lighting reading the one before till then. How it ended: `drawn`
+ *  before the sixth (`RunEnd`). */
+export async function redoFace(
+  s: CaptureState,
+  host: SceneCaptureHost,
+  c: ResolvedCubeCapture,
+  run: CaptureRun,
+): Promise<RunEnd> {
+  const redo = redoOf(s, c)
+  const { at, targets: t, face } = redo
+  const near = run.settings.cubeCaptureNearPlane
+  try {
+    await host.captureHdrViews({
+      size: cubeCaptureSide(run.settings) * run.settings.cubeCaptureSupersample,
+      cameras: [faceViewCamera(face, captureEye(c), near)],
+      overrides: captureOverrides(run.settings),
+      copy: (encoder, lit, drawn, allocated, _camera, depth) => {
+        if (!s.disposed) copyFace(s, encoder, t, lit, depth, drawn, allocated, face, run)
+      },
+    })
+    // The cube array made again, the capture gone or drawn whole meanwhile: the faces drawn are no longer this redo's.
+    if (s.disposed || s.redo !== redo || s.targets !== t || s.held.get(c.id) !== at) return 'moved'
+    if (++redo.face < CUBE_FACES) return 'drawn'
+    s.redo = undefined
+    finish(s, t, at.layer, run)
+    s.version++
+    return 'made'
+  } catch (error) {
+    if (retryable(error)) return 'waits'
+    s.redo = undefined
+    s.told.failed(error)
+    return 'moved'
+  }
+}
