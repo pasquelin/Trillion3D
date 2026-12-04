@@ -797,6 +797,7 @@ function nameResources(
   if (p.captured) {
     const set = cubeCaptureReadOf(p.device)
     indirectNamed[n++] = set.cube
+    indirectNamed[n++] = set.distance
     indirectNamed[n++] = set.block
   }
   if (indirectNamed.length !== n) indirectNamed.length = n
