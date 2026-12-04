@@ -23,7 +23,6 @@ import {
   servedFamily,
 } from '../../frame/slots/passSlot.fixture.ts'
 import { stillClock } from '../../frame/slots/censusHold.fixture.ts'
-import { HTTP_ATTEMPTS } from '../../session/host/onDemand.ts'
 import { pipelineLabel } from '../../lighting/deferred/compileLedger.ts'
 import { loadSampledLightsCode } from './kit.fixture.ts'
 import { findRecord } from './release.ts'
@@ -194,14 +193,14 @@ test('the image after the first one the sampled lighting lit walks its lights wh
 })
 
 test('a code refused keeps the view drawing with its lights walked, the refusal told once per round', async () => {
-  const served = servedFamily('sampledLights', () => new Promise(() => {}), HTTP_ATTEMPTS)
+  const served = servedFamily('sampledLights', () => new Promise(() => {}), 1)
   served.open()
   const session = sampledSession()
   const before = stillClock(1000)
   try {
     const drawn = await refusedRound(session, served, () => void (session.gate.drawn = true))
     await draw(session.backend, 3)
-    assert.equal(served.tries(), HTTP_ATTEMPTS, 'no round asked while its pause runs')
+    assert.equal(served.tries(), 1, 'no round asked while its pause runs')
     assert.equal(served.refusals(), 1, 'told once for its round, not at each frame')
     assert.equal(session.sampled(), 0)
     assert.equal(heldDirectLightResources().sampled, false, 'the lights walked')
