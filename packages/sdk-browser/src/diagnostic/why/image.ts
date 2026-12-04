@@ -1,6 +1,6 @@
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { lowestBit, setBit } from '../../../../math/src/scalar/bits.ts'
-import { targetsRetryInMs } from '../../frame/loop/deviceAnswer.ts'
+import { targetsRetryInMs } from '../../frame/loop/targetsRetry.ts'
 import { heldCompileLabel } from '../../lighting/deferred/compileLedger.ts'
 import { fileRow, rowAt } from '../rowRing.ts'
 import {
