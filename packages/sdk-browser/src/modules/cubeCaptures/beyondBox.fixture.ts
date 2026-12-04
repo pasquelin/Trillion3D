@@ -79,8 +79,8 @@ export const close = (a: Vec, b: Vec, what: string) =>
 
 /** The floor's point and the ray it reflects: up and toward the far room, out of the near box at (2, 2/3, 0), out of the far box
  *  at (6, 2, 0). */
-export const P = [0, 0, 0]
-export const R = unit([3, 1, 0])
+const P = [0, 0, 0]
+const R = unit([3, 1, 0])
 /** The vectors each capture is read along, from its own point to where the ray leaves its box. */
 export const NEAR_EXIT = [2, 2 / 3 - 1.5, 0]
 export const FAR_EXIT = [2, 0.5, 0]
