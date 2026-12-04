@@ -19,16 +19,17 @@ export interface CubeCaptureHearers {
   due(): void
 }
 
-/** How a run ended: its cube made; none and the captures moved on — the capture refused for good,
- *  not drawn again until its key moves, or its layer made again while it was drawn —; or one the
- *  engine could not start yet (`retryable`, `../../frame/io/captureSlot.ts`), asked again at a
- *  later look. */
-export type RunEnd = 'made' | 'moved' | 'waits'
+/** How a run ended: its cube made; a face of a capture redone drawn, its cube not yet whole; none
+ *  and the captures moved on — the capture refused for good, not drawn again until its key moves,
+ *  or its layer made again while it was drawn —; or one the engine could not start yet
+ *  (`retryable`, `../../frame/io/captureSlot.ts`), asked again at a later look. */
+export type RunEnd = 'made' | 'drawn' | 'moved' | 'waits'
 
 /** What a run that ended `end` tells, `due` whether a capture is due after it: a cube made draws
- *  the views again, lit with it, whose look starts the next; a run that made none while one is due
- *  asks that look, once; one that waits asks nothing, what kept it asking its own as it lets go. */
+ *  the views again, lit with it, whose look starts the next; a face drawn, or a run that made none
+ *  while one is due, asks that look, once — a face an image —; one that waits asks nothing, what
+ *  kept it asking its own as it lets go. */
 export function tellRunEnd(end: RunEnd, due: boolean, told: CubeCaptureHearers) {
   if (end === 'made') told.captured()
-  else if (end === 'moved' && due) told.due()
+  else if (end === 'drawn' || (end === 'moved' && due)) told.due()
 }
