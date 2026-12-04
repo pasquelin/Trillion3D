@@ -269,5 +269,5 @@ test('a held entry is one whole source: never a folder, and stale once the core 
 })
 
 test("the gate reads CI's Node from the one action that installs it", () => {
-  assert.match(ciNode() ?? '', /^22\.\d+\.\d+$/)
+  assert.match(ciNode() ?? '', /^26\.\d+\.\d+$/)
 })

@@ -86,8 +86,8 @@ fn a_flat_tree_gets_the_least_exponent_the_shader_reads_and_its_boxes_stay_flat(
         // The least exponent, never a lesser one: the shader clamps there (`ST_MIN_EXPONENT`).
         assert_eq!(decoded.exponents[2], RAY_TRACING_MIN_EXPONENT);
         assert!(decoded.exponents[0] > RAY_TRACING_MIN_EXPONENT);
-        for slot in 0..8 {
-            if node.slots[slot].bounds().is_some() {
+        for (slot, child) in node.slots.iter().enumerate() {
+            if child.bounds().is_some() {
                 let (low, high) = decoded.child_box(slot);
                 assert_eq!((low[2], high[2]), (3.0, 3.0));
             }
