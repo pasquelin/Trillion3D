@@ -57,7 +57,7 @@ export const TREE_PARENT_ERROR = 7,
  *  group names (`STAND_IN_WORD`), fitted with its box (`tree/treeRefitWgsl.ts`); `STAND_IN_MIXED`
  *  where they name several. `outsideGroupRootParent` culls the group whole only once the cut proves
  *  that one stand-in drawn (`shader/rootParentWgsl.ts`). */
-export const TREE_STAND_IN = NODE_SPARE
+export const TREE_STAND_IN = 17
 
 /** The low and high corners of node `n`'s box, `<name>Low(n)` and `<name>High(n)`, from the words
  *  `<name>Word(n,k)` of the table `name` names: the one corner reader of every walk, emitted by each

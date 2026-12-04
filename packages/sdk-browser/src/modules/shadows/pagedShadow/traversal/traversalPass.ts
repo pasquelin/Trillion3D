@@ -367,6 +367,7 @@ function writeBlock(
  * the camera's tree fitted late (`OCCLUSION_TREE_STALE`), whose cells' boxes are not their members',
  * every view's (`testCell`); the first rank of the placements the maps' pyramid did not see
  * (`bornFirst`, `descentBorn`) in place of the camera's, whose pyramid is drawn at other images.
+ * @internal Read by traversalBorn.test.ts.
  */
 export function descentOcclusion(
   block: Uint32Array,
@@ -383,7 +384,8 @@ export function descentOcclusion(
 /** The first rank of the placements the kept pyramid of `res`'s maps did not see: those made since
  *  the frame that drew it was submitted (`keepDescentBorn`), counted by the cut's kept poses whatever
  *  views drew between — the main view's frames with no map, a side view's (`../../../../geometry/dag/bornMarks.ts`);
- *  the first, every placement, where they do not count them yet (a cut made anew, the set's first). */
+ *  the first, every placement, where they do not count them yet (a cut made anew, the set's first).
+ *  @internal Read by traversalBorn.test.ts. */
 export function descentBorn(res: PagedShadowResources, { kept }: PagedShadowDescentScene) {
   const born = res.occlusion?.born
   return born && kept && follows(kept, born) ? born.bornFirst : 0

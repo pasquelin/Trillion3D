@@ -89,7 +89,8 @@ export const TAKEN_MARK: StampKind<{ born: BornMark }, TakenMark> = {
  *  placements made since that encode, in the kept poses that hold `pending` now — the cut it was
  *  taken in, or the one that replaced it meanwhile —, which follow `mark` from then on. Where none
  *  holds `pending` — a cut made anew since —, `mark` bounds nothing. `pending` lands once: a submit
- *  with no encode taken since — none, or one at no poses — leaves `mark` as it stands. */
+ *  with no encode taken since — none, or one at no poses — leaves `mark` as it stands.
+ *  @internal Read by previousPoses.test.ts. */
 export function markDrawn(mark: BornMark, pending: BornMark) {
   const taken = pending.holder
   if (!taken) return
