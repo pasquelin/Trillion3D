@@ -1,6 +1,6 @@
-// The visible law's rule (#1618, `judge.ts`) and the reference's coverage (`reference.ts`): an
-// object counts as lost only where the reference shows it on 16 pixels and thicker than the cut's
-// screen error lets a level shave it, and the reference covers a pixel as the GPU does.
+// The visible law's rule (#1618, `judge.ts`) and the CPU image's coverage (`reference.ts`): an
+// object counts as lost only where the CPU image shows it on 16 pixels and thicker than the cut's
+// screen error lets a level shave it, and the CPU image covers a pixel as the GPU does.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { LEAST_PIXELS, footprintReach, judgeImages, pixelsNear } from './judge.ts'
@@ -30,7 +30,7 @@ test('an object of a merged cell must cover 2·e + 2 centres across for its abse
   assert.equal(thicknessNeeded(0.5, true), 3)
   assert.equal(thicknessNeeded(1, false), 2)
   assert.equal(footprintReach(1, true), 1)
-  assert.equal(footprintReach(1, false), 0, 'a plain box is drawn where the reference draws it')
+  assert.equal(footprintReach(1, false), 0, 'a plain box is drawn where the CPU image draws it')
 })
 
 /** Every object of `ids` in a merged cell, or none. */

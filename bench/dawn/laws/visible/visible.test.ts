@@ -81,7 +81,7 @@ const box = (id: number, min: SceneBox['min'], max: SceneBox['max']): SceneBox =
   kind: 'row',
 })
 
-test('the reference draws every box whole, the nearest at each pixel, behind the eye none', () => {
+test('the CPU image draws every box whole, the nearest at each pixel, behind the eye none', () => {
   const ids = referenceIds(
     [
       box(1, [-1, -1, 9], [1, 1, 10]),

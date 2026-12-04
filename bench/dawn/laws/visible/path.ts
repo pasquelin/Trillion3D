@@ -3,7 +3,7 @@
 //   node bench/dawn/laws/visible/path.ts --seed <n> --regime still|moving|fast --out <file.json>
 //     [--no-reopen] [--display 640x360] [--dump <dir> [--dump-frames <a-b>]]
 // `--dump` writes the first frame — and the first that misses an object — under `<dir>`: the engine's
-// image, its pixels read as identifiers, the reference's identifiers, their difference, and the
+// image, its pixels read as identifiers, the CPU image's identifiers, their difference, and the
 // colours drawn against those asked (`dump.ts`). `--dump-frames` writes every frame of the range
 // there too, each with its log of events and of what the engine said of it (`watch.ts`).
 import { writeFileSync } from 'node:fs'
