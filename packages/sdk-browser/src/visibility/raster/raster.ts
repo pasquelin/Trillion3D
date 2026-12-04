@@ -343,9 +343,12 @@ function encodeMode(
   mode: number,
   seeding?: GpuRasterInput,
 ) {
+  // No binning of the image has run — its stages still compile on a session's first frames —: no
+  // cluster listed, no group to bind. A dispatch with group 0 unset loses the device.
+  if (!r.group) return 0
   const compute = steps.pass(MODE_PASSES[mode]![passes[0]!]!)
   const seeded = seeding && r.seed ? r.seed.encode(compute, seeding) : 0
-  compute.setBindGroup(0, r.group!)
+  compute.setBindGroup(0, r.group)
   for (const pass of passes) {
     const pipeline = r.raster[pass]![mode]!.get()
     if (!pipeline) continue
