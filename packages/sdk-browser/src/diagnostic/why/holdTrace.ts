@@ -3,7 +3,7 @@ import { lobesHeld } from '../../frame/prepare/lobesTarget.ts'
 import { heldCompiles, pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
 import { unsettledReasons } from '../../frame/loop/unsettled.ts'
 import { everyImageTerms } from '../../frame/loop/everyImage.ts'
-import { targetsRetryInMs } from '../../frame/loop/deviceAnswer.ts'
+import { targetsRetryInMs } from '../../frame/loop/targetsRetry.ts'
 import { surfaceAtlasWhy } from '../../lighting/surfaceAtlas/frame.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import {
