@@ -110,8 +110,9 @@ cannot serve the package for now, as it refuses any package over 150 MB
 
 ## Requirements
 
-- **A WebGPU browser, on a secure context** (HTTPS or `localhost`). There is no WebGL fallback: a
-  machine that grants no WebGPU device is refused by name, `WEBGPU_UNAVAILABLE`, on `world.ready`
+- **A WebGPU browser, on a secure context** (HTTPS or `localhost`). There is no fallback to an
+  older graphics API: a machine that grants no WebGPU device is refused by name,
+  `WEBGPU_UNAVAILABLE`, on `world.ready`
   ([What draws](https://github.com/pasquelin/Trillion3D/blob/main/docs/sdk/what-draws.md)).
   Catch it to show your own page:
 

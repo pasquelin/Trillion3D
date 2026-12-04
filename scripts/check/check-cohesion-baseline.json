@@ -331,7 +331,7 @@
   },
   {
     "function": "packages/sdk-core/src/contracts/streamingOptions.ts::STREAMING_RULES",
-    "lines": 76,
+    "lines": 77,
     "complexity": 1,
     "reason": "A table, one rule a streaming setting: no logic to split, only entries."
   },
