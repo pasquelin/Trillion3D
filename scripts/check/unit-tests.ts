@@ -12,27 +12,25 @@ export function isUnitTest(file: string): boolean {
  *  `test:unfinished`'s alike. */
 export const TEST_TIMEOUT_MS = 300_000
 
-/** The test processes a run under `env` starts at once, `TRILLION3D_TEST_CONCURRENCY` where it is
- *  set: else `true`, every one `node` would, for a shard (`TRILLION3D_TEST_SHARD`) or any CI run;
- *  else one for two cores — `node` would start one per core but one, which leaves nothing to the
- *  agents and the compiler beside it. */
+/** The test processes a run under `env` starts at once: `true`, every one `node` would, for a
+ *  shard (`TRILLION3D_TEST_SHARD`) or any CI run; else one for two cores
+ *  (`TRILLION3D_TEST_CONCURRENCY` overriding) — `node` would start one per core but one, which
+ *  leaves nothing to the agents and the compiler beside it. */
 export function testConcurrency(
   env: NodeJS.ProcessEnv,
   cores = availableParallelism(),
 ): number | true {
-  const asked = Number(env.TRILLION3D_TEST_CONCURRENCY)
-  if (asked) return asked
   if (env.TRILLION3D_TEST_SHARD || env.CI) return true
-  return Math.max(1, Math.floor(cores / 2))
+  return Number(env.TRILLION3D_TEST_CONCURRENCY) || Math.max(1, Math.floor(cores / 2))
 }
 
 /** The `node --test` flags of a run under `env`. A shard, `TRILLION3D_TEST_SHARD` (`2/3`), which
- *  `node` itself checks, runs its share of the one file list; a run caps its processes where
- *  `testConcurrency` says a number. */
+ *  `node` itself checks, runs its share of the one file list; a local run keeps every test but
+ *  caps its processes (`testConcurrency`). */
 export function testRunFlags(env: NodeJS.ProcessEnv, cores = availableParallelism()): string[] {
-  const shard = env.TRILLION3D_TEST_SHARD ? [`--test-shard=${env.TRILLION3D_TEST_SHARD}`] : []
+  if (env.TRILLION3D_TEST_SHARD) return [`--test-shard=${env.TRILLION3D_TEST_SHARD}`]
   const concurrency = testConcurrency(env, cores)
-  return concurrency === true ? shard : [...shard, `--test-concurrency=${concurrency}`]
+  return concurrency === true ? [] : [`--test-concurrency=${concurrency}`]
 }
 
 /** Runs `files` under `node --test`, one heavy step on the machine, capped locally, the tests of

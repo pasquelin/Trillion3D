@@ -126,10 +126,11 @@ export function coreSize(dist: string, budget = CORE_BUDGET_BYTES) {
   }
 }
 
-/** CI's Node, the one the budget is measured with (`.github/actions/node/action.yml`). */
+/** CI's Node, the one the budget is measured with: the default of the Node action's version
+ *  (`.github/actions/node/action.yml`). */
 export function ciNode(root = '.') {
   const action = readFileSync(join(root, '.github/actions/node/action.yml'), 'utf8')
-  return /node-version:\s*'([\d.]+)'/.exec(action)?.[1]
+  return /node-version:[^]*?default:\s*'([\d.]+)'/.exec(action)?.[1]
 }
 
 if (import.meta.main) {
