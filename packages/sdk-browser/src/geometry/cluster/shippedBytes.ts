@@ -49,7 +49,7 @@ const importCopy = (copy: string) => () =>
 /**
  * The bytes of the copy at `copy` of the file at `url`, whose fetch the page's policy `refused`: the
  * module's default export, base64. A copy the policy refuses too is that refusal; one that did not
- * load otherwise is `RESOURCE_HTTP_ERROR`, asked again at the next read.
+ * load otherwise is `RESOURCE_HTTP_ERROR`, asked again at the next read once its pause ends (`onDemand`).
  */
 async function copiedBytes(url: string, copy: string, refused: EngineError) {
   let loader = copies.get(copy)
