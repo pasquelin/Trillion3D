@@ -51,7 +51,7 @@ finishes it. Nothing is added to the list but on the boss's word; a file run by 
 (`node --test <file>`) runs every test of it.
 
 CI ([`quality.yml`](../.github/workflows/quality.yml)) runs `validate` as one parallel job per group
-of `scripts/check/validate-steps.ts`; the `unit` group is sharded (`TRILLION3D_TEST_SHARD=i/n`, passed to `node --test --test-shard`). Required check
+of `scripts/check/validate-steps.ts`; the `unit` group is sharded (`TRILLION3D_TEST_SHARD=i/n`, passed to `node --test --test-shard`), two test processes a shard (`TRILLION3D_TEST_CONCURRENCY`). Required check
 `validate` runs on every pull request, on `develop` and on pushes of `<issue>-<name>` branches.
 
 ### Unit and Integration Tests
