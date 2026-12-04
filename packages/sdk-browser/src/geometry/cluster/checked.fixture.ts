@@ -1,5 +1,8 @@
 // A server, a clock, a platform and bodies cut on their way in a test's hands, for the read
-// policy's tests (`checked.test.ts`, `connectivity.test.ts`, `resume.test.ts`, `outage.test.ts`).
+// policy's tests (`checked.test.ts`, `connectivity.test.ts`, `judge.test.ts`, `resume.test.ts`,
+// `outage.test.ts`, `policyRefused.test.ts`, `importRefused.test.ts`, `shippedBytes.test.ts`) and the
+// on-demand loader's (`../../session/host/onDemandJudged.test.ts`,
+// `../../session/host/onDemandPolicy.test.ts`).
 import type { TestContext } from 'node:test'
 
 /** An answer: a status, the network's failure, or a whole answer made from the request. */

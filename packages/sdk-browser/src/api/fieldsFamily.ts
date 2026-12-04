@@ -134,8 +134,9 @@ export interface Fields {
  * downloads it, and no engine object carries a member for it. Every read and write of what it
  * resolves is synchronous.
  * @returns The fields by name (`Fields`), the same object at every call.
- * @throws EngineError `FAMILY_LOAD_FAILED` where the family could not load; a later call tries
- *   again.
+ * @throws EngineError `FAMILY_LOAD_FAILED` where the family could not load, or
+ *   `RESOURCE_BLOCKED_BY_POLICY` where the page's policy refuses its code; a later call
+ *   tries again.
  * @example const byName = await fields()
  * byName.set(material, 'roughness', 0.4)
  * byName.settings.set(world, 'film', 'filmGrainIntensity', 0.25)

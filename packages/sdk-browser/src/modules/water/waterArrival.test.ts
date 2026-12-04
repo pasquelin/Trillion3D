@@ -14,7 +14,6 @@ import {
   servedFamily,
 } from '../../frame/slots/passSlot.fixture.ts'
 import { stillClock } from '../../frame/slots/censusHold.fixture.ts'
-import { HTTP_ATTEMPTS } from '../../session/host/onDemand.ts'
 import { loadWaterCode } from './kit.fixture.ts'
 import { waterSession } from './waterSession.fixture.ts'
 
@@ -61,9 +60,9 @@ test('a world that comes to draw water draws on without its code, and a read wai
 })
 
 test('a code refused keeps the world drawing without the water, the refusal told once per round', async () => {
-  // Every load of the first round refused (`HTTP_ATTEMPTS`); the clock held within the family's
+  // Every load of the first round refused (its one import); the clock held within the family's
   // pause (`RETRY_AFTER_CAP_MS`): the frames below ask no new round, and nothing waits for one.
-  const served = servedFamily('water', () => new Promise(() => {}), HTTP_ATTEMPTS)
+  const served = servedFamily('water', () => new Promise(() => {}), 1)
   served.open()
   const session = waterSession({ thinWater: false })
   const before = stillClock(1000)
@@ -71,7 +70,7 @@ test('a code refused keeps the world drawing without the water, the refusal told
     const drawn = await refusedRound(session, served, () => session.switchWater(true))
     await session.draw(3)
     assert.equal(served.demand.arrived, false)
-    assert.equal(served.tries(), HTTP_ATTEMPTS, 'no round asked while its pause runs')
+    assert.equal(served.tries(), 1, 'no round asked while its pause runs')
     assert.equal(served.refusals(), 1, 'told once for its round, not at each frame')
     assert.equal(session.waitedFor().includes(CODE), false, 'no frame waits')
     assert.equal(session.waterCommands(), 0)
