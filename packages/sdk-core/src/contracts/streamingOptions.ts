@@ -105,10 +105,11 @@ export const STREAMING_RULES = /* @__PURE__ */ (() =>
       DEFAULT_STREAMING_QUALITY_MIN_SCALE,
       [0.1, 1],
     ),
-    /** Times a failed read of a streaming page is tried again, whatever the failure, at once, with
-     *  no wait unless the server asks one (Retry-After) (default 3); after the last, the object the
-     *  page belongs to is given up: no page of it is asked for again. Takes a whole number from
-     *  -2147483648 to 2147483647. @defaultValue 3 */
+    /** Times a read of a streaming page that failed by a cause that would fail again (a 404, a 403,
+     *  a body other than the one announced) is tried again, at once, with no wait unless the server
+     *  asks one (Retry-After) (default 3); after the last, the object the page belongs to is given
+     *  up: no page of it is asked for again. Takes a whole number from -2147483648 to 2147483647.
+     *  @defaultValue 3 */
     streamingRetryCount: integer('streamingRetryCount', DEFAULT_STREAMING_RETRY_COUNT, NUM_RETRIES),
     /** Least requests the readout of the camera's cut holds (default 65536, from 4096 to 1048576);
      *  a request is a leaf the cut keeps and sees, and the readout also bounds the clusters listed
