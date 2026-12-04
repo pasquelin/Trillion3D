@@ -73,9 +73,15 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
+      # The whole history: the bundle-size gate judges the files a change moved from its base
+      # (`check-bundle-size.ts`, `TRILLION3D_BASE_REF`), which a shallow checkout lacks.
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: ./.github/actions/node
       - run: pnpm run validate --group typescript
+        env:
+          TRILLION3D_BASE_REF: origin/${{ github.base_ref || github.ref_name }}
 
   # Clippy and the Rust tests, beside the unit shards. The Rust tests read the scene caches the
   # release compiler cooks, so this job builds both too (`scripts/check/validate-steps.ts`).
@@ -121,6 +127,9 @@ jobs:
 
   # The unit suite, split into shards of the same file list (`node --test --test-shard`); it drives
   # the compiled compiler and reads `dist/`, so each shard has both (`scripts/check/validate-steps.ts`).
+  # Two test processes a runner: three on its four cores starved the measures of what a frame
+  # allocates (`heapGrowth.fixture.ts`) and ran WebAssembly memories out, and the shards past their
+  # half hour; six shards keep each well under it.
   unit:
     needs: changes
     if: needs.changes.outputs.code == 'true'
@@ -129,7 +138,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -153,6 +162,7 @@ jobs:
         env:
           TRILLION3D_SKIP_NATIVE: ${{ steps.native.outputs.hit == 'true' && '1' || '' }}
           TRILLION3D_TEST_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+          TRILLION3D_TEST_CONCURRENCY: 2
 
   # The one required check of `.github/ruleset.json`: it stays a single stable name whatever the
   # jobs above are split into. A group that failed, was cancelled or never ran fails it; a code
