@@ -44,7 +44,8 @@ import {
   recaptureAll,
   type CaptureHeld,
 } from './schedule.ts'
-import { copyDistances, createCaptureTargets, type CaptureTargets } from './targets.ts'
+import { createCaptureTargets, type CaptureTargets } from './targets.ts'
+import { copyDistances } from './distances.ts'
 
 /**
  * THE CUBE CAPTURES OF A SCENE, made and kept: each captured from its point by drawing the scene aside through the six faces of a
@@ -283,7 +284,7 @@ function finish(s: CaptureState, t: CaptureTargets, layer: number, run: CaptureR
   mipChain(stage, t)
   filter(stage, t, layer, 0, t.mips - 1, 0, CUBE_FACES)
   stage.steps.end()
-  copyDistances(encoder, t, layer)
+  copyDistances(encoder, t.distance, t.side, layer)
   if (run.settings.cubeCaptureDiffuse && t.resultMips.length === CAPTURE_DIFFUSE_RESULT_MIPS)
     encodeCaptureDiffuse(s.own, encoder, t, layer, run.settings.cubeCaptureDiffuseReference)
   device.queue.submit([encoder.finish()])
