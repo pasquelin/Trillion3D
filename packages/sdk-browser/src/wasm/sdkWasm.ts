@@ -127,8 +127,12 @@ function held<T>(made: Promise<T>, forget: () => void) {
   })
 }
 
-/** Resource shipped next to the module: the browser takes it by URL, not from disk. */
-const resource = () => shippedBytes(new URL('./kernels.wasm', import.meta.url).href)
+/** Resource shipped next to the module: the browser takes it by URL, not from disk; its copy as
+ *  code where the page's policy refuses that fetch (`shippedBytes`). */
+const resource = () =>
+  shippedBytes(new URL('./kernels.wasm', import.meta.url).href, {
+    copy: new URL('./kernels.wasm.js', import.meta.url).href,
+  })
 
 /** The module's bytes (`bytes`), read from `source` at the first ask, as a byte view
  *  (`sourceBytes`). */
@@ -170,9 +174,10 @@ async function instantiate(source: ByteSource): Promise<SdkWasm | null> {
  * but one another request would meet again (a 4xx, an address cut off) is made again at the next
  * call (`held`).
  * @throws EngineError `RESOURCE_BLOCKED_BY_POLICY` when the page's Content-Security-Policy refuses
- *   the module's file, or its compile (`script-src` without `'wasm-unsafe-eval'`), kept and said at
- *   every call (`held`);
- *   `RESOURCE_HTTP_ERROR` when the module's file could not be read, asked again
+ *   the module's compile (`script-src` without `'wasm-unsafe-eval'`), or its file where the module
+ *   is read from no copy (`shippedBytes`), kept and said at every call (`held`);
+ *   `RESOURCE_HTTP_ERROR` when the module's file could not be read — nor its copy, where the
+ *   page's policy refused the file —, asked again
  *   at the next call unless that read would fail again (`held`) — a body cut on its way rejects with its
  *   own error, asked again too; `MEMORY_REFUSED` when the browser refused the module its memory,
  *   its bytes said, asked again at the next call; `INTERNAL` when the module asks a start no store
