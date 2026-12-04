@@ -395,7 +395,8 @@ skin table, the blue noise — ship a copy as a JavaScript module beside them (`
 so, each is imported from its copy instead, which `script-src` lets in as it let the engine's code
 in, and the world opens with no line of the page's. Its import is judged as an optional family's
 code is, below — behind its origin's gate, waiting out an outage —; a copy that does not load
-either is `RESOURCE_HTTP_ERROR`, the policy named, asked again at the next read. A copy imported
+either is `RESOURCE_HTTP_ERROR`, the policy named, asked again at the next read, ten seconds
+later at the soonest, as a family is. A copy imported
 stays in the page's memory for its life (4 MB for the blue noise). The cloud files (16 MB) and
 the physics modules ship none: refused so, they stay refused. A violation of another directive (an image, a
 font of the same CDN) refuses no read. A refusal heard in one of the engine's workers started on a
