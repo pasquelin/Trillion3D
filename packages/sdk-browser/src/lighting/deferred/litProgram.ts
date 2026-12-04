@@ -727,6 +727,20 @@ function cutNamed(named: unknown[], n: number) {
 }
 
 /** Fills what the sun's group names, in its fixed order. */
+/** The light shapes a pass that lights by the lights' records names after `n`: the profiles' atlas with the
+ *  profiled lights, the contact shadows' bend with the contact shadows. The next free slot. */
+function nameLightShapes(named: unknown[], n: number, p: LitState, r: Resolved) {
+  if (p.profiled) {
+    named[n++] = r.lightProfile.view
+    named[n++] = r.lightProfile.rectView
+  }
+  if (p.contact) {
+    named[n++] = r.contactBend.view
+    named[n++] = r.contactBend.ranks
+  }
+  return n
+}
+
 function nameSunResources(p: LitState, r: Resolved) {
   const named = p.named.sun
   const { cloudShadow } = r
@@ -760,14 +774,7 @@ function nameLocalResources(p: LitState, r: Resolved, fallback: Fallback) {
   named[n++] = r.lightGrid
   named[n++] = r.occlusion
   // The atlas's view changes only when its texture is made: the group follows it.
-  if (p.profiled) {
-    named[n++] = r.lightProfile.view
-    named[n++] = r.lightProfile.rectView
-  }
-  if (p.contact) {
-    named[n++] = r.contactBend.view
-    named[n++] = r.contactBend.ranks
-  }
+  n = nameLightShapes(named, n, p, r)
   if (p.sampled) named[n++] = r.sampledLight
   if (p.volume) named[n++] = r.volumeShadowMaps
   named[n++] = fallback.pagedShadowUniforms.buffer
@@ -944,14 +951,7 @@ function perLightGroup(
   named[n++] = perLight.records
   named[n++] = r.occlusion
   named[n++] = r.toonTables
-  if (p.profiled) {
-    named[n++] = r.lightProfile.view
-    named[n++] = r.lightProfile.rectView
-  }
-  if (p.contact) {
-    named[n++] = r.contactBend.view
-    named[n++] = r.contactBend.ranks
-  }
+  n = nameLightShapes(named, n, p, r)
   if (p.volume) named[n++] = r.volumeShadowMaps
   if (named.length !== n) named.length = n
   return p.groups.perLight.get(named, () => [
