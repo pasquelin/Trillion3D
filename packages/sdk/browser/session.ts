@@ -60,6 +60,7 @@ export type {
   QualityResolution,
   WorldQualityOptions,
 } from '../../sdk-browser/src/session/world/quality.ts'
+export type { ReopenCause } from '../../sdk-browser/src/session/world/reopen.ts'
 export type { SavedAside } from '../../sdk-browser/src/session/saved/modelAside.ts'
 export type {
   SavedCamera,

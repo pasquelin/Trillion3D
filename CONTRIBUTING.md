@@ -26,8 +26,10 @@
 ## Building the repository
 
 An application installs `trillion3d` from npm ([README](README.md)); this section is for working on
-the repository. Requirements: **Node.js 22.18 or newer**, **pnpm**, and a Rust toolchain with
-Cargo; the physics cook also needs CMake, a C++17 compiler and `git submodule update --init`.
+the repository. Requirements: **Node.js 26** — the CI's, on which the engine's allocation measures
+and WebAssembly memories read as in the browsers; an installed package runs from Node 22.18 —,
+**pnpm**, and a Rust toolchain with Cargo; the physics cook also needs CMake, a C++17 compiler and
+`git submodule update --init`.
 
 ```sh
 pnpm install
