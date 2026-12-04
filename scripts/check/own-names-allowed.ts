@@ -111,6 +111,13 @@ export const ALLOWED: readonly Allowed[] = [
   { file: 'packages/asset-compiler-rust/src/tests/formats/world/marks.rs', terms: [UNITY] },
   // The driver's messages to the person who loads such a scene.
   { file: 'packages/sdk-node/src/messages/messages.json', terms: [UNITY] },
+  // The slot census's pipeline prints are base-62 hashes: two letters of one may spell a product's
+  // initials by chance.
+  {
+    file: 'packages/sdk-browser/src/frame/slots/census.golden.json',
+    line: /"pipelines": /,
+    terms: ['UE'],
+  },
   // The fixtures of that format (`unity/` and `unitypackage/`) and their guide, and the documents
   // of the formats the compiler reads.
   { under: 'tests/fixtures/formats/unity', terms: [UNITY] },
