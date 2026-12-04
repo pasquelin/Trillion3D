@@ -42,7 +42,8 @@ async function cookedAerial(root: string) {
 
 test(
   'a world of thousands of placements opens and draws under a cap the per-placement rows passed',
-  { skip: !existsSync(compiler), timeout: 300_000 },
+  // Cooked without a GPU on the CI's four cores, its HLOD on the CPU: past five minutes there.
+  { skip: !existsSync(compiler), timeout: 900_000 },
   async (t) => {
     const root = await mkdtemp(join(tmpdir(), 'view-rows-load-'))
     t.after(() => rm(root, { recursive: true, force: true }))

@@ -58,7 +58,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
+      # The physics' pinned Jolt: the names gate tells its files' names from foreign ones
+      # (`check-own-names.ts`).
       - uses: actions/checkout@v7
+        with:
+          submodules: true
       - uses: ./.github/actions/node
       # `format:check` covers the Rust sources too, and rustfmt alone needs no build cache.
       - uses: dtolnay/rust-toolchain@stable
@@ -89,7 +93,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       # The compiler links native Jolt from the pinned submodule (`physics-cook`, `build.rs`).
       - uses: actions/checkout@v7
@@ -118,7 +122,7 @@ jobs:
             packages/page-codec-wasm
             packages/math/rust
       # The compile's HLOD steps run on a GPU (`hlod/flatten/gpu.rs`), which the Rust tests drive: a
-      # runner has none, Mesa's software Vulkan stands in for it, slower: the job's hour.
+      # runner has none, Mesa's software Vulkan stands in for it, slower: two hours for the job.
       - if: steps.native.outputs.hit != 'true'
         run: sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers
       - if: steps.native.outputs.hit != 'true'
@@ -131,12 +135,13 @@ jobs:
 
   # The unit suite, split into shards of the same file list (`node --test --test-shard`); it drives
   # the compiled compiler and reads `dist/`, so each shard has both (`scripts/check/validate-steps.ts`).
-  # Five shards: three ran past their half hour.
+  # Five shards: three ran past their half hour; a shard cooking the aerial scene on the CPU
+  # (`view-rows-load.test.ts`) needs some more.
   unit:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
