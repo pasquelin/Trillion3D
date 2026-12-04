@@ -7,13 +7,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { wgslSource } from '../../../../../math/src/wgsl/source.fixture.ts'
 import { DAG_ROOT_PARENT_WGSL } from './rootParentWgsl.ts'
-import { DAG_SELECTION_SHADER } from './selectionShader.fixture.ts'
+import { DAG_SELECTION_SHADER, originView } from './selectionShader.fixture.ts'
 import { standInDrawn, type StandInCut } from '../oracle/predicates.fixture.ts'
 import { outsideRootParent } from '../oracle/nodeVerdict.fixture.ts'
 import { STAND_IN_FREE, STAND_IN_MIXED, STAND_IN_WAITING, STAND_IN_WORD } from '../frameTable.ts'
 import { TREE_PARENT_ERROR, TREE_PARENT_SPHERE, TREE_STAND_IN } from '../nodeLayout.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
-import { Mat } from '../../../materials/texture/shaderRunMatrix.fixture.ts'
 import { f32Bits } from '../../../../../math/src/float/bits.ts'
 import { OCCLUSION_TWO_PASS } from './occlusionWgsl.ts'
 import { TREE_REFIT_WGSL } from '../tree/treeRefitWgsl.ts'
@@ -89,17 +88,7 @@ function farGroup(word: number, parked: number[] = []) {
     DAG_SELECTION_SHADER,
     ['outsideGroupRootParent'],
     {
-      cutView: {
-        occlusion: OCCLUSION_TWO_PASS,
-        serial: 7,
-        worldCount: 4096,
-        cameraWorld: [0, 0, 0],
-        view: new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
-        pixelError: 1,
-        pixelScale: [0, 1000],
-        perspective: 1,
-        near: 0.1,
-      },
+      cutView: { ...originView(7), worldCount: 4096 },
       OCCLUSION_TWO_PASS,
       treeWord: (_: number, k: number) => tree.get(k) ?? 0,
       rootOf: (s: number) => (parked.includes(s) ? NO_INDEX : 0),
