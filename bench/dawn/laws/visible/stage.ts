@@ -8,7 +8,7 @@ import { MATERIALS, boxMesh, centreOf, type SceneBox } from './scene.ts'
 /** The engine's module as the law uses it: its world and its object API. */
 export type Engine = typeof import('../../../../packages/sdk-browser/src/index.ts')
 
-/** The camera's field, in degrees, and its near plane: the reference draws with the same. */
+/** The camera's field, in degrees, and its near plane: the CPU image draws with the same. */
 export const FOV = 60,
   NEAR = 0.1
 /** The materials the objects share: unlit, white, each object's colour its vertices'. */
@@ -53,7 +53,7 @@ export function build(engine: Engine, world: World, boxes: readonly SceneBox[], 
  * moving thin object's pixels with the background's, so no pixel shows its identifier) — and the
  * temporal accumulation bypassed (`no-temporal-aa`): each image is its own frame's, a hole the
  * history would hide for a few frames shows. The camera takes the canvas's shape and the field and
- * near plane the reference draws with.
+ * near plane the CPU image draws with.
  */
 export function neutralView(world: World, canvas: { width: number; height: number }) {
   // At the display's resolution: one image pixel a canvas pixel, no resample blending two objects.

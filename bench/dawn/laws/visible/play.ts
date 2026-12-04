@@ -31,11 +31,11 @@ const JOIN_FRAMES = 30
 const MOST_TRIES = 8
 /** The engine frames a reopened session is given to load again: a minute of the world's clock. */
 const RELOAD_MOST = 3600
-/** The least share of the reference's covered pixels the engine's image must name alike on the
+/** The least share of the CPU image's covered pixels the engine's image must name alike on the
  *  path's first frame: below it the ID view is misread (colours, projection), not the engine. */
 const LEAST_AGREEMENT = 0.9
 
-/** An object absent from a frame: where, what, its shape in the reference, whether the frame
+/** An object absent from a frame: where, what, its shape in the CPU image, whether the frame
  *  before showed it on fewer than 16 pixels (`entering`: coming into view or from behind another),
  *  and the last event of the path before it. */
 type Loss = Absent & {
@@ -197,7 +197,7 @@ export async function playPath(
         result.transfer = read.transfer
         if (result.agreement < LEAST_AGREEMENT)
           throw new Error(
-            `VISIBLE_LAW_UNREAD: seed ${seed} ${regime}: the engine's image names ${(100 * result.agreement).toFixed(1)} % of the reference's pixels alike at best (${read.transfer}) — the ID view or the projection is misread${options.dump ? `; see ${options.dump}` : '; --dump <dir> writes what was seen'}`,
+            `VISIBLE_LAW_UNREAD: seed ${seed} ${regime}: the engine's image names ${(100 * result.agreement).toFixed(1)} % of the CPU image's pixels alike at best (${read.transfer}) — the ID view or the projection is misread${options.dump ? `; see ${options.dump}` : '; --dump <dir> writes what was seen'}`,
           )
       }
       watch?.take(frame, image, reference, read.drawn, read.transfer, { ...logged, stale: false })
@@ -273,7 +273,7 @@ async function inject(
   },
 ) {
   if (kind === 'nudge') {
-    // A placement moved a millimetre: its cell undone, merged again once quiet. The reference
+    // A placement moved a millimetre: its cell undone, merged again once quiet. The CPU image
     // draws it where it stood — a millimetre moves no pixel the law counts.
     const ids = [...at.meshes.keys()]
     at.meshes.get(ids[at.seed % ids.length])!.position.x += 0.001
