@@ -33,6 +33,19 @@ const LAYOUT = SUNS_LAYOUT
 // `bornSince`): no pyramid of that image saw it, so none culls it — seen in both passes, its box
 // never tested; one made before is judged as ever. The block names the maps' first such rank
 // (`descentBorn`); the camera's tree fitted late is the shadow views' too, with or without a pyramid.
+/** A device, its kept poses (8 placements), the scene that reads them and the maps' resources,
+ *  their pyramid never built. */
+function mapsAt() {
+  const { device } = fakeDevice()
+  const table = { copyTexels() {} } as unknown as RecordTexture
+  const poses = createPreviousPoses(device, table, 8)
+  const scene = { kept: poses.kept } as unknown as Parameters<typeof descentBorn>[1]
+  const res = {
+    occlusion: { born: { bornFirst: 0 }, copied: true },
+  } as unknown as PagedShadowResources
+  return { device, poses, scene, res }
+}
+
 test('a caster born after the map’s pyramid is never culled by it', () => {
   const descent = pagedShadowDescentWgsl(LAYOUT)
   const C = wgslConstants(descent)
@@ -82,13 +95,7 @@ test('a caster born after the map’s pyramid is never culled by it', () => {
 // that frame and before the side view's image is one the pyramid never saw: the descent names it,
 // and still does once the side view is drawn; a frame of the maps submitted counts from there.
 test('a side view drawn between main images leaves the maps’ pyramid its own newborns', () => {
-  const { device } = fakeDevice()
-  const table = { copyTexels() {} } as unknown as RecordTexture
-  const poses = createPreviousPoses(device, table, 8)
-  const scene = { kept: poses.kept } as unknown as Parameters<typeof descentBorn>[1]
-  const res = {
-    occlusion: { born: { bornFirst: 0 }, copied: true },
-  } as unknown as PagedShadowResources
+  const { device, poses, scene, res } = mapsAt()
   assert.equal(descentBorn(res, scene), 0, 'before the maps’ first pyramid: every placement')
   // The main image draws the maps' pyramid and is submitted.
   const main = device.createCommandEncoder()
@@ -114,13 +121,7 @@ test('a side view drawn between main images leaves the maps’ pyramid its own n
 // encode and the submit — a part held for its slot, the landed roots joined meanwhile — is one it
 // never saw, and stays unseen once the frame is submitted.
 test('a caster made between the maps’ pyramid’s encode and its submit is one it never saw', () => {
-  const { device } = fakeDevice()
-  const table = { copyTexels() {} } as unknown as RecordTexture
-  const poses = createPreviousPoses(device, table, 8)
-  const scene = { kept: poses.kept } as unknown as Parameters<typeof descentBorn>[1]
-  const res = {
-    occlusion: { born: { bornFirst: 0 }, copied: true },
-  } as unknown as PagedShadowResources
+  const { device, poses, scene, res } = mapsAt()
   const main = device.createCommandEncoder()
   keepDescentBorn(main, res, scene)
   poses.born(6, 1)
@@ -151,13 +152,7 @@ test('a frame awaiting its submit holds no kept poses of a cut let go', async ()
 // A frame of the maps encoded then dropped unsubmitted lands nothing, and its pending mark leaves the
 // kept poses as its encoder settles: no pooled record keeps one in their marks.
 test('a maps’ frame dropped unsubmitted leaves no pending mark in the kept poses', () => {
-  const { device } = fakeDevice()
-  const table = { copyTexels() {} } as unknown as RecordTexture
-  const poses = createPreviousPoses(device, table, 8)
-  const scene = { kept: poses.kept } as unknown as Parameters<typeof descentBorn>[1]
-  const res = {
-    occlusion: { born: { bornFirst: 0 }, copied: true },
-  } as unknown as PagedShadowResources
+  const { device, poses, scene, res } = mapsAt()
   const dropped = device.createCommandEncoder()
   keepDescentBorn(dropped, res, scene)
   assert.equal(poses.kept.marks.length, 1, 'its pending mark, from its encode')
