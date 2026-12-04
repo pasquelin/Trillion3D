@@ -28,8 +28,8 @@ pub fn write(h: &Header, s: &Streams) -> Vec<u8> {
         out.stream(s.links.iter().copied(), h.link_bits());
     }
     if h.flags & FLAG_NORMAL != 0 {
-        for c in 0..2 {
-            out.stream(s.normal[c].iter().copied(), h.normal_precision);
+        for normal in &s.normal {
+            out.stream(normal.iter().copied(), h.normal_precision);
         }
     }
     for (set, flag) in UV_FLAGS.into_iter().enumerate() {
