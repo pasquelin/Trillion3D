@@ -10,6 +10,7 @@ import { askedPipelines } from '../../lighting/deferred/askedPipelines.ts'
 import { cubeFilterLayouts, cubeFilterStages } from '../sky/skyLight/engine.ts'
 import { surfaceRewritePipeline } from '../../lighting/deferred/surfaceOverride.ts'
 import { SKY_LIGHT_CUBE_FORMAT } from '../sky/read/engine.ts'
+import { CAPTURE_DISTANCE_FORMAT } from '../../lighting/cubeCapture/layout.ts'
 import {
   CAPTURE_COPY_CODE,
   CAPTURE_COPY_ENTRY,
@@ -74,11 +75,12 @@ export function createCubeCapturePipelines(
   const own = {
     layouts,
     cube: { layouts: cubeLayouts, pipelines: cubeFilterStages(device, compute, cubeLayouts) },
+    // Two targets: the face of the captured cube and the face of its distances.
     copy: draw(
       copyModule,
       [layouts.scene, layouts.copy],
       CAPTURE_COPY_ENTRY,
-      { format: SKY_LIGHT_CUBE_FORMAT },
+      [{ format: SKY_LIGHT_CUBE_FORMAT }, { format: CAPTURE_DISTANCE_FORMAT }],
       'Trillion3D cube capture copy',
     ),
     sh: diffuse(CAPTURE_DIFFUSE_ENTRIES.sh, 'Trillion3D cube capture harmonics cube'),

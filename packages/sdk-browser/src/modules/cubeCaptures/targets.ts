@@ -17,6 +17,7 @@ import {
   wholeCubeArray,
 } from '../sky/skyLight/engine.ts'
 import {
+  CAPTURE_DISTANCE_FORMAT,
   CAPTURE_DIFFUSE_REFERENCE_MIP,
   CAPTURE_DIFFUSE_RESULT_MIPS,
   captureMipCount,
@@ -45,6 +46,52 @@ const uniform = (
   return buffer
 }
 
+/** The distances of the captures, mip 0 alone: one scratch cube the face copy writes beside the captured cube, copied into the capture's
+ *  layer of the cube array the lighting reads once the capture is whole (`copyDistances`), as its colour is filtered into its layer. */
+function distanceTargets(device: GPUDevice, side: number, capacity: number) {
+  const cube = (label: string, usage: number, layers: number) =>
+    device.createTexture({
+      label,
+      size: { width: side, height: side, depthOrArrayLayers: CUBE_FACES * layers },
+      format: CAPTURE_DISTANCE_FORMAT,
+      usage,
+    })
+  const scratch = cube(
+    'Trillion3D cube capture scratch distances',
+    GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+    1,
+  )
+  const distances = cube(
+    'Trillion3D cube capture distances',
+    GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+    capacity,
+  )
+  return {
+    scratch,
+    distances,
+    faceTargets: cubeFaceTargets(scratch),
+    view: wholeCubeArray(distances),
+  }
+}
+
+/** A face copy's target `view`, cleared to zero. */
+const cleared = (view: GPUTextureView): GPURenderPassColorAttachment => ({
+  view,
+  loadOp: 'clear',
+  clearValue: { r: 0, g: 0, b: 0, a: 0 },
+  storeOp: 'store',
+})
+
+/** Encodes the copy of the scratch distances into capture layer `layer` of the distances `t` holds. */
+export function copyDistances(encoder: GPUCommandEncoder, t: CaptureTargets, layer: number) {
+  const { scratch, distances } = t.distance
+  encoder.copyTextureToTexture(
+    { texture: scratch },
+    { texture: distances, origin: { x: 0, y: 0, z: layer * CUBE_FACES } },
+    { width: t.side, height: t.side, depthOrArrayLayers: CUBE_FACES },
+  )
+}
+
 /** The array view of mip `mip` of the six faces of `texture`. */
 const arrayMip = (texture: GPUTexture, mip: number) =>
   texture.createView({ dimension: '2d-array', baseMipLevel: mip, mipLevelCount: 1 })
@@ -54,6 +101,7 @@ const arrayMip = (texture: GPUTexture, mip: number) =>
  * - the captured cube, one scratch cube: the faces of the capture being made, then its mips;
  * - the filtered cubes, one texture of `capacity` cubes, a capture's layer written by the roughness filter and, with the diffuse light
  *   on, its four smallest mips by the diffuse programs;
+ * - the distances of what each texel saw (`distanceTargets`);
  * - the temporary cube of 8 texels the exhaustive diffuse light is convolved into and halved in, before it is copied;
  * - the capture's harmonics, seven vectors, and the blocks of the passes;
  * and the bind groups of the face copy, the filter and the diffuse passes over them. The filter's are the sky light's (`filterBindGroup`).
@@ -146,6 +194,8 @@ export function createCaptureTargets(
     new Uint32Array([capturedIrradianceMip(mips)]),
   )
   const anyArray = arrayMip(captured, 0)
+  const distance = distanceTargets(device, side, capacity)
+  const faceTargets = cubeFaceTargets(captured)
   return {
     side,
     /** The filter's name for the side. */
@@ -157,9 +207,15 @@ export function createCaptureTargets(
     temporary,
     harmonics,
     blocks: { filter: filterBlock, copy: copyBlock },
-    /** The cube array the lighting reads. */
-    cubes: wholeCubeArray(filtered),
-    faceTargets: cubeFaceTargets(captured),
+    distance,
+    /** The cube arrays the lighting reads: the colours and the distances. */
+    read: { cube: wholeCubeArray(filtered), distance: distance.view },
+    faceTargets,
+    /** The face copy's targets of face `f`: the face of the captured cube and of its distances. */
+    copyTargets: Array.from({ length: CUBE_FACES }, (_, f) => [
+      cleared(faceTargets[f]),
+      cleared(distance.faceTargets[f]),
+    ]),
     groups: {
       /** The face copy's block, read at each face's offset (`copyFace`). */
       copy: device.createBindGroup({
@@ -213,6 +269,8 @@ export function createCaptureTargets(
       give(captured)
       give(filtered)
       give(temporary)
+      give(distance.scratch)
+      give(distance.distances)
       give(harmonics)
       give(filterBlock)
       give(copyBlock)
