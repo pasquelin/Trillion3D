@@ -117,6 +117,10 @@ jobs:
             packages/asset-compiler-rust
             packages/page-codec-wasm
             packages/math/rust
+      # The compile's HLOD steps run on a GPU (`hlod/flatten/gpu.rs`), which the Rust tests drive: a
+      # runner has none, Mesa's software Vulkan stands in for it.
+      - if: steps.native.outputs.hit != 'true'
+        run: sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers
       - if: steps.native.outputs.hit != 'true'
         run: pnpm run validate --group native
       - uses: actions/cache/save@v4
@@ -127,9 +131,6 @@ jobs:
 
   # The unit suite, split into shards of the same file list (`node --test --test-shard`); it drives
   # the compiled compiler and reads `dist/`, so each shard has both (`scripts/check/validate-steps.ts`).
-  # Two test processes a runner: three on its four cores starved the measures of what a frame
-  # allocates (`heapGrowth.fixture.ts`) and ran WebAssembly memories out, and the shards past their
-  # half hour; six shards keep each well under it.
   unit:
     needs: changes
     if: needs.changes.outputs.code == 'true'
@@ -138,7 +139,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -162,7 +163,6 @@ jobs:
         env:
           TRILLION3D_SKIP_NATIVE: ${{ steps.native.outputs.hit == 'true' && '1' || '' }}
           TRILLION3D_TEST_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
-          TRILLION3D_TEST_CONCURRENCY: 2
 
   # The one required check of `.github/ruleset.json`: it stays a single stable name whatever the
   # jobs above are split into. A group that failed, was cancelled or never ran fails it; a code
