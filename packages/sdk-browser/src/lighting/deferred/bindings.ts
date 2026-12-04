@@ -127,9 +127,11 @@ export const DEFERRED_BINDINGS = {
   /** The rectangle lights' pictures (`DEFERRED_LIGHT_PROFILE_BINDINGS`): the atlas and its trilinear sampler, bound beside the light profiles' (`ContractKey.profileless`). */
   rectAtlas: 83,
   rectAtlasSampler: 84,
-  /** The cube captures' cube array, its sampler and the block of their records (`../cubeCapture/compositeWgsl.ts`): the opaque indirect pass's when
-   *  captures are made (`ContractKey.captureless`). */
+  /** The cube captures' cube array, the cube array of their distances and its nearest sampler, the cube's sampler and the block of their records
+   *  (`../cubeCapture/compositeWgsl.ts`): the opaque indirect pass's when captures are made (`ContractKey.captureless`). */
   captureCube: 85,
+  captureDistance: 91,
+  captureDistanceSampler: 92,
   captureSampler: 86,
   captureBlock: 87,
   /** The toon buffer (`../toon/buffer.ts`): the profiles' rows, their baked patterns and the toon specular's peak table, one read-only storage buffer the lit passes that
@@ -153,6 +155,8 @@ export const DEFERRED_CONTACT_BEND_BINDINGS = {
 export const DEFERRED_CAPTURE_BINDINGS = {
   group: 0,
   cube: DEFERRED_BINDINGS.captureCube,
+  distance: DEFERRED_BINDINGS.captureDistance,
+  distanceSampler: DEFERRED_BINDINGS.captureDistanceSampler,
   sampler: DEFERRED_BINDINGS.captureSampler,
   block: DEFERRED_BINDINGS.captureBlock,
 } as const

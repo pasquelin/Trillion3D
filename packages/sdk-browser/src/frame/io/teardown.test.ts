@@ -204,12 +204,16 @@ test('a session in a volumetric fog then torn down leaves nothing its teardown f
   assert.deepEqual(await litTeardown(['Trillion3D fog frame'], fog), CLEAN)
 })
 
-// A cube capture: what the captures make at the image's look — their cube array, records and
-// the depth bound where a face has none — and the rewrite of the surfaces their views draw rough,
+// A cube capture: what the captures make at the image's look — their cube array, the cube array of
+// their distances, records and the depth bound where a face has none — and the rewrite of the surfaces their views draw rough,
 // its block, go with the session (`releaseCubeCaptures`, `disposeSurfaceRewrite`).
 test('a session with a cube capture then torn down leaves nothing its teardown forgot', async () => {
   const sceneCubeCapture = createSceneCubeCaptureStore()
   sceneCubeCapture.add({ id: 'hall' })
-  const kinds = ['Trillion3D cube captures', 'Trillion3D surface rewrite block']
+  const kinds = [
+    'Trillion3D cube captures',
+    'Trillion3D cube capture distances',
+    'Trillion3D surface rewrite block',
+  ]
   assert.deepEqual(await litTeardown(kinds, { context: { sceneCubeCapture } }), CLEAN)
 })
