@@ -307,7 +307,7 @@ export function rowRootParent({ rows, index }: PlacementOf): RootParent | undefi
 }
 
 /** A seat of a mesh: its rows and its row, none while it holds none (`row` below 0). */
-type StandInSeat = {
+export type StandInSeat = {
   readonly batch: { readonly rows?: PlacementRows | null }
   readonly row: number
 }
