@@ -1,8 +1,8 @@
 // THE VISIBLE LAW (#1618): no object visible in a brute-force reference of a pose is ever missing
 // from the engine's image of it. Per seed and per motion regime, the generated scene of `scene.ts`
 // is played along its path on this machine's GPU (Dawn, no browser), each frame's image read back
-// as the engine's object-ID view and held to the reference of the same pose (`play.ts`,
-// `reference.ts`): an object the reference shows on 16 pixels or more, thick enough that no level
+// as the engine's object-ID view and held to the CPU image of the same pose (`play.ts`,
+// `reference.ts`): an object the CPU image shows on 16 pixels or more, thick enough that no level
 // of its cell may shave it away, that the engine draws on none fails (`judge.ts`, THE RULE); one
 // thinner is noted thin, never a failure — the thin ones lost on the frame they come into view or
 // from behind another (`entering`) are listed apart, for a person to read. A path fails too when it
