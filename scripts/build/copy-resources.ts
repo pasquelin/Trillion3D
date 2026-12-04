@@ -3,11 +3,13 @@
 // yet a host serving the built `dist/` as-is requests them by URL alongside the module loading
 // them. Without this step, `kernels.wasm` is missing from `dist/` and the math batch kernels
 // silently fall back to their JavaScript twins. The committed file is authoritative: this step
-// compiles nothing, it copies (`pnpm run build:wasm` is what rebuilds it).
-import { copyFileSync, existsSync, mkdirSync } from 'node:fs'
+// compiles nothing, it copies (`pnpm run build:wasm` is what rebuilds it). Beside the files a world
+// needs, it writes their copies as code (`code-copies.ts`).
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { REPOSITORY_ROOT } from '../git/repository-files.ts'
 import { BUILT_RESOURCES } from './built-resources.ts'
+import { CODE_COPIES, codeCopy } from './code-copies.ts'
 
 const RESSOURCES: [string, string][] = [
   ['sdk-browser/src/wasm', 'kernels.wasm'],
@@ -38,4 +40,10 @@ for (const [paquet, nom] of [...RESSOURCES, ...built]) {
   copyFileSync(source, join(dossier, nom))
   copies++
 }
-process.stderr.write(`copied ${copies} package resources\n`)
+for (const path of CODE_COPIES) {
+  const bytes = readFileSync(join(REPOSITORY_ROOT, 'packages', path))
+  writeFileSync(join(REPOSITORY_ROOT, 'dist', `${path}.js`), codeCopy(bytes))
+}
+process.stderr.write(
+  `copied ${copies} package resources, wrote ${CODE_COPIES.length} copies as code\n`,
+)
