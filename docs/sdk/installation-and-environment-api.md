@@ -30,8 +30,9 @@ A Node TypeScript host uses `"module": "NodeNext"`, `"moduleResolution": "NodeNe
 A page without a bundler imports `trillion3d/module`. A bundler takes `trillion3d` as the entry, the
 installed workers (`pageWorker.js`, `pageIntegrationWorker.js`, `physicsWorker.js`) as module-worker
 entries, and code splitting; copy each installed WebAssembly module (`kernels.wasm`,
-`joltPhysics.wasm`, `joltPhysicsThreads.wasm`) beside every chunk naming it — with `kernels.wasm.js`,
-its copy as code, for a page whose policy refuses its fetch —, and serve that output
+`joltPhysics.wasm`, `joltPhysicsThreads.wasm`) beside every chunk naming it — with the copies as
+code a page whose policy refuses their fetch reads (`kernels.wasm.js`, `skinTable.bin.js`,
+`blueNoise.bin.js`, beside their files) —, and serve that output
 with the compiled scene cache. `pnpm run proof:package -- --browser` is the repository's executable
 esbuild configuration (`-- --bundle` without a browser).
 
