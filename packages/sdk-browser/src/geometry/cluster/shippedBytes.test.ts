@@ -8,6 +8,7 @@ import { platform, server, violation } from './checked.fixture.ts'
 import { listenPolicy } from './policyRefusals.ts'
 import { shippedBytes, sourceBytes } from './shippedBytes.ts'
 import type { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
+import { codeCopy } from '../../../../../scripts/build/code-copies.ts'
 import { BLUE_NOISE_BYTES, blueNoiseBytes } from '../../gpu/noise/blueNoiseSource.ts'
 
 /** The requests `globalThis.fetch` was asked while `run` ran, each answered with `bytes`. */
@@ -41,10 +42,10 @@ test("a request's headers go with it, and no priority is asked unless given", as
   assert.equal(asked[0].init.priority, undefined)
 })
 
-/** A copy as code of `bytes`, as the build writes it (`scripts/build/code-copies.ts`), at a
- *  `data:` address of its own: `tag` keeps it apart from another test's in the module map. */
+/** A copy as code of `bytes`, as the build writes it (`codeCopy`), at a `data:` address of its own:
+ *  `tag` keeps it apart from another test's in the module map. */
 const copyOf = (bytes: number[], tag: string) =>
-  `data:text/javascript,/*${tag}*/export default "${Buffer.from(bytes).toString('base64')}"`
+  `data:text/javascript,/*${tag}*/${encodeURIComponent(codeCopy(new Uint8Array(bytes)))}`
 
 /** The page's policy refusing every fetch of `origin` (`connect-src`), heard before any read. */
 function refusing(t: TestContext, origin: string) {
@@ -71,18 +72,32 @@ test('a file with no copy keeps the policy refusal, kept as one that would fail 
   )
 })
 
-test('a copy that does not load is a read that may pass, the policy named, and asked again at the next read', async (t) => {
+test('a copy that does not load is a read that may pass, the policy named', async (t) => {
   refusing(t, 'https://lost.example')
-  const read = () =>
+  await assert.rejects(
     shippedBytes('https://lost.example/dist/kernels.wasm', {
-      copy: 'data:text/javascript,throw new TypeError("Failed to fetch dynamically imported module")',
-    })
-  await assert.rejects(read(), (error: EngineError) => {
-    assert.equal(error.code, 'RESOURCE_HTTP_ERROR')
-    assert.match(error.message, /Content-Security-Policy .*its copy as code .* did not load either/)
-    assert.equal(retriableError(error), true)
-    return true
-  })
+      copy: 'data:text/javascript,throw new Error("broken copy")',
+    }),
+    (error: EngineError) => {
+      assert.equal(error.code, 'RESOURCE_HTTP_ERROR')
+      assert.match(
+        error.message,
+        /Content-Security-Policy .*its copy as code .* did not load either/,
+      )
+      assert.equal(retriableError(error), true, 'asked again at the next read')
+      return true
+    },
+  )
+})
+
+test('a copy that holds no bytes is the engine’s own defect, said by name', async (t) => {
+  refusing(t, 'https://empty.example')
+  await assert.rejects(
+    shippedBytes('https://empty.example/dist/kernels.wasm', {
+      copy: 'data:text/javascript,export default 1',
+    }),
+    (error: EngineError) => error.code === 'INTERNAL' && /no copy of/.test(error.message),
+  )
 })
 
 test('a fetch refused for another cause never reads the copy', async (t) => {
