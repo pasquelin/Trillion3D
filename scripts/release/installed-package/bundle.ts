@@ -78,9 +78,11 @@ export function emitInstalledBrowserBundle({
     ],
     fixture,
   )
-  // Each WebAssembly module beside the chunk that fetches it by its own URL.
+  // Each WebAssembly module beside the chunk that fetches it by its own URL, and the kernels' copy
+  // as code, which a page whose policy refuses that fetch imports.
   const modules = [
     join(wasmRoot, 'kernels.wasm'),
+    join(wasmRoot, 'kernels.wasm.js'),
     join(physicsRoot, 'joltPhysics.wasm'),
     join(physicsRoot, 'joltPhysicsThreads.wasm'),
   ]
