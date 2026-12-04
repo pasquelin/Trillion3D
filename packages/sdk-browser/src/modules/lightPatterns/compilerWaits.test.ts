@@ -10,7 +10,6 @@ import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { lightPatternIdOf } from '../../../../sdk-core/src/world/material/lightPatternMaterial.ts'
-import { HTTP_ATTEMPTS } from '../../session/host/onDemand.ts'
 import { RETRY_AFTER_CAP_MS } from '../../geometry/cluster/retryCap.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
@@ -83,7 +82,7 @@ test('a lamp whose graph waits for a refused compiler leaves no image waiting: d
   const served = servedFamily(
     'materialGraph',
     () => import('../../materials/graph/graphCode.ts'),
-    HTTP_ATTEMPTS,
+    1,
   )
   served.open()
   const before = stillClock(1000)

@@ -44,8 +44,9 @@ export interface Headless {
  * Loads the headless worlds, once: a family of its own, fetched by the first call — a page that
  * makes none never downloads it.
  * @returns The headless worlds (`Headless`), the same object at every call.
- * @throws EngineError `FAMILY_LOAD_FAILED` where the family could not load; a later call tries
- *   again.
+ * @throws EngineError `FAMILY_LOAD_FAILED` where the family could not load, or
+ *   `RESOURCE_BLOCKED_BY_POLICY` where the page's policy refuses its code; a later call
+ *   tries again.
  * @example const { createWorld } = await headless()
  * const world = createWorld(null, { quality: { preset: 'smooth' } })
  */

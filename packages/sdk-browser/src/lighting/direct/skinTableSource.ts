@@ -17,8 +17,12 @@ import { CAUSE } from '../../diagnostic/why/names.ts'
 let pending: Promise<Uint32Array> | undefined
 let loaded: Uint32Array | undefined
 
-/** The file as a page fetches it: beside the module, by its URL. */
-const resource = () => shippedBytes(new URL('./skinTable.bin', import.meta.url).href)
+/** The file as a page fetches it: beside the module, by its URL; its copy as code where the page's
+ *  policy refuses that fetch (`shippedBytes`). */
+const resource = () =>
+  shippedBytes(new URL('./skinTable.bin', import.meta.url).href, {
+    copy: new URL('./skinTable.bin.js', import.meta.url).href,
+  })
 
 /** The table's words, read once for the page; a failed read is asked again at the next call. */
 function skinTableLoaded(source: ByteSource = resource): Promise<Uint32Array> {

@@ -21,10 +21,16 @@ const cutOf = (source: unknown) => (source as Batch).cut
 const leveled = (source: unknown) =>
   cutOf(source).runtime.primitive.pages.some((page) => (page.level ?? 0) > 0)
 
-/** Draws frames, a little time between them, until `done` or `most` frames. */
-async function framesUntil(world: ReturnType<typeof dynamicWorld>, done: () => boolean, most = 60) {
-  for (let k = 0; k < most && !done(); k++) {
-    await world.frame()
+/** How long a wait for the world's own event lasts before it is taken as never coming: wide, so a
+ *  loaded machine only delays the event, and the test waits for it, never for a fixed span. */
+const NEVER_MS = 20 * QUIET_MS
+
+/** Waits, a little time between looks — drawing a frame at each when `frame` is given — until
+ *  `done`, or `NEVER_MS` passed. */
+async function until(done: () => boolean, frame?: () => Promise<unknown>) {
+  const end = performance.now() + NEVER_MS
+  while (!done() && performance.now() < end) {
+    await frame?.()
     await sleep(5)
   }
   return done()
@@ -42,7 +48,10 @@ test('a stroke rested: its mesh draws a static resource with its levels and its 
     position.setZ(40, z)
     position.needsUpdate = true
   }
+  // When the stroke's last rewrite was written: the quiet window runs from it at the earliest.
+  let stilled = 0
   for (let frame = 1; frame <= 8; frame++) {
+    stilled = performance.now()
     rewrite(frame / 100)
     await world.frame()
   }
@@ -51,12 +60,22 @@ test('a stroke rested: its mesh draws a static resource with its levels and its 
   const last = () => world.added.at(-1)
   assert.ok(!!last() && !!cutOf(last()).dynamic, 'drawn from its dynamic resource')
   assert.ok(!leveled(last()) && !cutOf(last()).runtime.primitive.rayTracing, 'no level, no tree')
-  // A world its page draws no frame of: its rest, one to two windows after the stroke, reads its
-  // mesh again, which asks one.
-  const asked = world.asked.count
-  await sleep(2 * QUIET_MS + 50)
-  assert.ok(world.asked.count > asked, 'a frame asked once quiet')
-  const rested = await framesUntil(world, () => !!last() && !last()!.dynamic && leveled(last()))
+  // A world its page draws no frame of: its rest, one to two windows after the stroke, tells the
+  // mesh its geometry changed with no new version, and the mesh read again asks a frame. Each is
+  // the world's own event, waited for — a loaded machine delays it —, its rest timed on the clock
+  // the window reads: a window after the stroke at the earliest, never before, never missing.
+  let rest: { at: number; asked: number } | undefined
+  const version = sheet.version
+  const hear = () => {
+    if (!rest && sheet.version === version)
+      rest = { at: performance.now(), asked: world.asked.count }
+  }
+  const unheard = sheet._listeners.subscribe(hear)
+  assert.ok(await until(() => !!rest), 'rested once quiet')
+  unheard()
+  assert.ok(rest!.at - stilled >= QUIET_MS, 'rested a quiet window after the stroke, never before')
+  assert.ok(await until(() => world.asked.count > rest!.asked), 'a frame asked once quiet')
+  const rested = await until(() => !!last() && !last()!.dynamic && leveled(last()), world.frame)
   assert.ok(rested, 'a static resource with its levels joined once quiet')
   assert.ok(!!cutOf(last()).runtime.primitive.rayTracing, 'its tree for the rays')
   const [served, added] = [world.served.count, world.added.length]

@@ -16,7 +16,6 @@ import {
   servedFamily,
 } from '../../frame/slots/passSlot.fixture.ts'
 import { stillClock } from '../../frame/slots/censusHold.fixture.ts'
-import { HTTP_ATTEMPTS } from '../../session/host/onDemand.ts'
 import { loadHairCode } from './kit.fixture.ts'
 import { groomSession } from './hairSession.fixture.ts'
 
@@ -59,9 +58,9 @@ test('strands switched on once the frames run are drawn without their code, neve
 })
 
 test('a code refused keeps the session drawing without the strands, the refusal told once per round', async () => {
-  // Every load of the first round refused (`HTTP_ATTEMPTS`); the clock held within the family's
+  // Every load of the first round refused (its one import); the clock held within the family's
   // pause: the frames below ask no new round, and nothing waits for one.
-  const served = servedFamily('hair', () => new Promise(() => {}), HTTP_ATTEMPTS)
+  const served = servedFamily('hair', () => new Promise(() => {}), 1)
   let before: (() => void) | undefined
   let groom: ReturnType<typeof groomSession> | undefined
   try {
@@ -71,7 +70,7 @@ test('a code refused keeps the session drawing without the strands, the refusal 
     const drawn = await refusedRound(made.session, served, () => made.switchStrands(true))
     await draw(made.session.backend, 3)
     assert.equal(served.demand.arrived, false)
-    assert.equal(served.tries(), HTTP_ATTEMPTS, 'no round asked while its pause runs')
+    assert.equal(served.tries(), 1, 'no round asked while its pause runs')
     assert.equal(served.refusals(), 1, 'told once for its round, not at each frame')
     assert.equal(made.session.waitedFor().includes(CODE), false, 'no frame waits')
     assert.equal(made.reads(), 0)
