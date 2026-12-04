@@ -77,8 +77,11 @@ impl Growth<'_> {
     pub(super) fn project(&mut self, chart: &Cluster) {
         let mesh = &self.surface.mesh;
         for &face in &chart.faces {
-            for corner in face * 3..face * 3 + 3 {
-                self.texcoords[corner] = chart.frame.project(mesh.corner(corner));
+            for (corner, texcoord) in self.texcoords[face * 3..face * 3 + 3]
+                .iter_mut()
+                .enumerate()
+            {
+                *texcoord = chart.frame.project(mesh.corner(face * 3 + corner));
             }
         }
     }
