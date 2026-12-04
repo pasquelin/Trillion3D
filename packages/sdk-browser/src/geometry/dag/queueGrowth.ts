@@ -263,7 +263,7 @@ function reshapeLists(
 
 /** True when the flags must be laid out again, or the visible list must hold the room its peak
  *  asked, or `out` the ranks the cut's demand moved to — not the ones it holds. */
-export const growthAsked = (resources: DagResources, state: DagRuntimeState) =>
+const growthAsked = (resources: DagResources, state: DagRuntimeState) =>
   !!state.reshape ||
   state.growVisible > resources.visibleCap ||
   (state.growList > 0 && state.growList !== resources.listCap)

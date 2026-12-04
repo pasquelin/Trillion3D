@@ -185,7 +185,7 @@ export function adoptAppended(
  *  whole to `cut`, which compares them with those its packing wrote: what differs goes up and is
  *  told moved (`updateWorlds`) — a host pose landed on a root a parent composes composed again by
  *  the next worlds pass (`composeHostWrites`), as a frame's send does. O(placements), at an
- *  adoption. */
+ *  adoption. @internal Read by cutHostWrites.test.ts. */
 export function sendEveryWorld(
   rt: Pick<WebgpuPagesRuntime, 'layout' | 'compose'>,
   cut: GpuSelection,
