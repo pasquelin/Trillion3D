@@ -1,9 +1,9 @@
 // What the visible law saw on a frame, written for a person to look at (#1618, `path.ts --dump`):
-// the engine's image as read back, its pixels read as identifiers, the reference's identifiers, and
-// their difference — green where both name the same object, red where the reference names one the
-// engine names otherwise or not at all, blue where the engine names one over the reference's
+// the engine's image as read back, its pixels read as identifiers, the CPU image's identifiers, and
+// their difference — green where both name the same object, red where the CPU image names one the
+// engine names otherwise or not at all, blue where the engine names one over the CPU image's
 // background, black where both show the background. Beside them, the colours the engine drew most
-// often where the reference names an object, and those it was asked for there: what a misread
+// often where the CPU image names an object, and those it was asked for there: what a misread
 // colour looks like in numbers.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -33,7 +33,7 @@ function difference(reference: Uint16Array, drawn: Uint16Array) {
   return rgba
 }
 
-/** The most frequent colours the engine drew where the reference names an object, each with the
+/** The most frequent colours the engine drew where the CPU image names an object, each with the
  *  colour asked there through `transfer` and its count. */
 function colourCounts(rgba: Uint8Array, reference: Uint16Array, transfer: Transfer) {
   const counts = new Map<string, number>()

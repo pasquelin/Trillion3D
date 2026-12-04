@@ -1,7 +1,7 @@
 // The visible law's judge (#1618): the engine's image read as its object-ID view, held to the
 // brute-force reference of the same pose (`reference.ts`). Pure.
 //
-// THE RULE. An object is required in the engine's image where the reference shows it on at least
+// THE RULE. An object is required in the engine's image where the CPU image shows it on at least
 // `LEAST_PIXELS` pixels AND at least `thicknessNeeded` pixel centres thick — the side of the
 // largest square of centres it covers whole (`thicknessOf`):
 // - inside a merged cell (`cells.ts`), `2·pixelError + 2`: its merged mesh's coarser levels may
@@ -14,7 +14,7 @@
 //   and two centres across prove a span over a pixel, which holds a centre wherever it lies.
 // A thinner object may be lost within the error the view was asked to accept: noted THIN, never a
 // failure — a person reads the thin list for what the rule cannot call.
-// An object counts as drawn only by its pixels in its own footprint — where the reference shows it,
+// An object counts as drawn only by its pixels in its own footprint — where the CPU image shows it,
 // or within `pixelError` pixels of it for an object of a merged cell, which a coarser level may
 // move that far —: a pixel of its colour anywhere else, such as a blend of two neighbours' colours
 // that lands on its level (`palette.ts`), never makes a lost object present. Both images are drawn
@@ -24,10 +24,10 @@
 // An object required and drawn on no pixel of its footprint is MISSING: the law fails.
 import { TRANSFERS, idOf, type Transfer } from './palette.ts'
 
-/** The pixels an object must cover in the reference for its absence to count. */
+/** The pixels an object must cover in the CPU image for its absence to count. */
 export const LEAST_PIXELS = 16
 
-/** The thickness an object must have in the reference, in covered pixel centres, for its absence
+/** The thickness an object must have in the CPU image, in covered pixel centres, for its absence
  *  to be a loss at the screen error `pixelError`, inside a merged cell (`merged`) or not (THE RULE). */
 export const thicknessNeeded = (pixelError: number, merged: boolean) =>
   merged ? Math.ceil(2 * pixelError) + 2 : 2
@@ -93,13 +93,13 @@ export function engineIds(rgba: Uint8Array, width: number, height: number, trans
   return ids
 }
 
-/** An object the engine drew on no pixel where the reference shows it: its pixels and thickness
+/** An object the engine drew on no pixel where the CPU image shows it: its pixels and thickness
  *  there. */
 export type Absent = { id: number; pixels: number; thickness: number }
 
 /** The engine's `drawn` image held to `reference`, `width` a row, at the screen error `pixelError`,
  *  the objects of `merged` lying in a merged cell (THE RULE above): the objects missing, those absent
- *  but thin, and the share of the reference's covered pixels whose engine pixel names the same
+ *  but thin, and the share of the CPU image's covered pixels whose engine pixel names the same
  *  object — how well the images agree, the read of the ID view checked by it. */
 export function judgeImages(
   reference: Uint16Array,
@@ -130,7 +130,7 @@ export function judgeImages(
 
 /** The engine's image read as identifiers and judged against `reference` at the view's screen error
  *  `pixelError`, the objects of `merged` in merged cells, through `held` — or, on the first frame
- *  judged, through the transfer under which it names the most of the reference's pixels alike
+ *  judged, through the transfer under which it names the most of the CPU image's pixels alike
  *  (`palette.ts`). */
 export function readFrame(
   image: { rgba: Uint8Array; width: number; height: number },

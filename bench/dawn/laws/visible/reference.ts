@@ -10,7 +10,7 @@ import { dotVector3 as dot } from '../../../../packages/math/src/vector/vector.t
 import { cross, subtract as sub, unit } from '../../../../packages/math/src/vector/vectorTuple.ts'
 import { perspectiveSlope } from '../../../../packages/math/src/projection/camera.ts'
 
-/** A view as the reference draws it: the eye, the point it looks at, the vertical field in degrees,
+/** A view as the CPU image draws it: the eye, the point it looks at, the vertical field in degrees,
  *  the near plane, and the image's size. */
 export type RefView = {
   eye: Vec3
