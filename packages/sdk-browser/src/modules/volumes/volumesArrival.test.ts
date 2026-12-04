@@ -15,7 +15,6 @@ import {
   servedFamily,
 } from '../../frame/slots/passSlot.fixture.ts'
 import { stillClock } from '../../frame/slots/censusHold.fixture.ts'
-import { HTTP_ATTEMPTS } from '../../session/host/onDemand.ts'
 import { IMAGE_POINTS, SMOKE, servedVolumes, volumesSession } from './session.fixture.ts'
 
 /** The name the volumes' code is tracked under on the compile ledger (`run.ts`, `CODE_LABELS`). */
@@ -75,9 +74,9 @@ test('a volume declared later is drawn without its code, never held, and a read 
 })
 
 test('a code refused keeps the view drawing without it, told once per round, no round asked in its pause', async () => {
-  // Every load of the first round refused (`HTTP_ATTEMPTS`); the clock held within the family's
+  // Every load of the first round refused (its one import); the clock held within the family's
   // pause (`RETRY_AFTER_CAP_MS`): the frames below ask no new round, and nothing waits for one.
-  const served = servedFamily('volumes', () => new Promise(() => {}), HTTP_ATTEMPTS)
+  const served = servedFamily('volumes', () => new Promise(() => {}), 1)
   served.open()
   const session = volumesSession([])
   const before = stillClock(1000)
@@ -86,7 +85,7 @@ test('a code refused keeps the view drawing without it, told once per round, no 
     const drawn = await refusedRound(session, served, () => session.store.add(SMOKE))
     await draw(session.backend, 3)
     assert.equal(served.demand.arrived, false)
-    assert.equal(served.tries(), HTTP_ATTEMPTS, 'no round asked while its pause runs')
+    assert.equal(served.tries(), 1, 'no round asked while its pause runs')
     assert.equal(served.refusals(), 1, 'told once for its round, not at each frame')
     assert.equal(session.waitedFor().includes(CODE), false, 'no frame waits')
     assert.deepEqual([session.viewHeld(), session.file.reads()], [false, 0])

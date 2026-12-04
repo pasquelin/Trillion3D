@@ -17,7 +17,7 @@ import { heard, recordingCode, runtime } from './passSlotRun.fixture.ts'
 installGpuGlobals()
 
 test('a capture waits for the code its view wants, arrived or refused, and for none its view does not want', async () => {
-  const served = servedOcclusion(async () => ({ passSlot: recordingCode([]) }), 2)
+  const served = servedOcclusion(async () => ({ passSlot: recordingCode([]) }), 1)
   try {
     assert.equal(passSlotsArrived(runtime(false)), undefined, 'a raw view waits for nothing')
     assert.equal(served.tries(), 0)
@@ -38,9 +38,9 @@ test('a capture waits for the code its view wants, arrived or refused, and for n
 
 test('a runtime that asked a code is told of its arrival whichever round brings it', async () => {
   const { device } = fakeDevice()
-  // Its own round refused whole (`HTTP_ATTEMPTS`); the clock moved past the family's pause, another
+  // Its own round refused whole (its one import); the clock moved past the family's pause, another
   // path's round — a capture's wait — brings the code.
-  const served = servedOcclusion(async () => ({ passSlot: recordingCode([]) }), 2)
+  const served = servedOcclusion(async () => ({ passSlot: recordingCode([]) }), 1)
   served.open()
   const before = stillClock(1000)
   const causes: number[] = []
@@ -67,16 +67,16 @@ test('a runtime that asked a code is told of its arrival whichever round brings 
 })
 
 test('a capture waits for no code refused within its pause, and leaves its wait when its session closes', async () => {
-  const served = servedOcclusion(async () => ({ passSlot: recordingCode([]) }), 2)
+  const served = servedOcclusion(async () => ({ passSlot: recordingCode([]) }), 1)
   served.open()
   const before = stillClock(1000)
   try {
-    // A round refused whole (`HTTP_ATTEMPTS`) a moment ago: its pause runs.
+    // A round refused whole (its one import) a moment ago: its pause runs.
     served.demand.get()
     await served.demand.settled()
     assert.equal(served.demand.resting(), true)
     assert.equal(passSlotsArrived(runtime()), undefined, 'drawn without it, at once')
-    assert.equal(served.tries(), 2, 'no round asked')
+    assert.equal(served.tries(), 1, 'no round asked')
   } finally {
     before()
     served.restore()

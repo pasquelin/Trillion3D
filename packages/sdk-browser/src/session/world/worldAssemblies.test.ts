@@ -87,7 +87,7 @@ test('a refused family is asked again once its pause ends, while a mesh seated m
     land()
     const mesh = seat(batchOf(true))
     await family.settled()
-    assert.deepEqual([seen.imports, seen.made], [2, 0], 'refused: two attempts, nothing made')
+    assert.deepEqual([seen.imports, seen.made], [1, 0], 'refused: one import, nothing made')
     seen.refusing = false
     const after = stillClock(1000 + RETRY_AFTER_CAP_MS)
     try {
@@ -95,7 +95,7 @@ test('a refused family is asked again once its pause ends, while a mesh seated m
       await family.settled()
       assert.deepEqual(
         [seen.imports, seen.made, seen.joined],
-        [3, 1, [mesh]],
+        [2, 1, [mesh]],
         'asked again, joined',
       )
     } finally {

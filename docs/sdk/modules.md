@@ -147,8 +147,9 @@ share alone lists both, and stays while either may run.
 ```
 
 A page that turns on a module whose files were left out gets what an absent file gives: its code
-family is asked twice, then refused with `FAMILY_LOAD_FAILED` (`T3D-E090`, naming the family) on
-`world.diagnostic.error`, and the next ask tries again. What asked for it gets what a family that
+family's import fails while its origin answers, is asked once more, and failing again is refused
+with `FAMILY_LOAD_FAILED` (`T3D-E090`, naming the family) on `world.diagnostic.error`, and the
+next ask tries again. What asked for it gets what a family that
 does not come gives: a call that awaits it (`terrain.create`, `terrain.grass`,
 `world.quality.benchmark()`, `prepareInBrowser`, `listNodesInBrowser`, `ragdoll.refit`,
 `ragdoll.fitPart`) rejects with that refusal; `'auto'` with nothing kept for the
