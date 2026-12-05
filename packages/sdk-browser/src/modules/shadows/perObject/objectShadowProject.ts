@@ -51,23 +51,25 @@ const MIN_BLEND: GPUBlendState = {
   alpha: { operation: 'min', srcFactor: 'one', dstFactor: 'one' },
 }
 
+/** The layout entries of a projection's group, read at `stage`; the sun's adds its mask. */
+const entries = (stage: number, sun: boolean): GPUBindGroupLayoutEntry[] => [
+  computeUniformEntry(B.params, { hasDynamicOffset: true }, stage),
+  computeBufferEntry(B.subjects, 'read-only-storage', stage),
+  computeTextureEntry(B.coefficients, 'float', '2d-array', stage),
+  ...hizLevelZeroEntries(B.depth, stage),
+  ...(sun
+    ? [
+        computeStorageTextureEntry(
+          B.sunMask,
+          PAGED_SHADOW_SUN_MASK_FORMAT,
+          'read-write',
+          '2d-array',
+        ),
+      ]
+    : []),
+]
+
 const programs = oncePerDevice((device) => {
-  const entries = (stage: number, sun: boolean): GPUBindGroupLayoutEntry[] => [
-    computeUniformEntry(B.params, { hasDynamicOffset: true }, stage),
-    computeBufferEntry(B.subjects, 'read-only-storage', stage),
-    computeTextureEntry(B.coefficients, 'float', '2d-array', stage),
-    ...hizLevelZeroEntries(B.depth, stage),
-    ...(sun
-      ? [
-          computeStorageTextureEntry(
-            B.sunMask,
-            PAGED_SHADOW_SUN_MASK_FORMAT,
-            'read-write',
-            '2d-array',
-          ),
-        ]
-      : []),
-  ]
   const localLayout = device.createBindGroupLayout({
     label: 'Trillion3D translucent object shadow local',
     entries: entries(FRAGMENT, false),
