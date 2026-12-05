@@ -137,7 +137,7 @@ const sharedSceneEntries = ({
  *  their hits and the probe cache for the rays it leaves, or, where the image casts them through the scene's triangles, the binder of that
  *  stage's groups (`tracedScene`; the probe cache's answer is `traceScene`'s second entry). */
 export function traceGroups(g: GroupParts, kernels: CastKernels) {
-  const { device, r, inputs, features, last, common, records } = g
+  const { device, r, inputs, features, last, final, common, records } = g
   const trace = { ray: r.ray, radiance: r.radiance, hit: r.hit }
   let meshScene: GPUBindGroup | undefined
   let addedScene: GPUBindGroup | undefined
@@ -151,8 +151,10 @@ export function traceGroups(g: GroupParts, kernels: CastKernels) {
         ...common,
         ...records,
         ...trace,
-        ...buffers({ sceneRays: r.sceneRays }),
+        ...buffers({ sceneRays: r.sceneRays, disocclusion: r.disocclusion }),
         keptDepth: r.keptDepth[last],
+        historyInfo: r.info[last],
+        historyGather: r.gather[final],
         vectors: inputs.vectors,
         flags: inputs.flags,
         blue: inputs.blue,

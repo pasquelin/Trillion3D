@@ -942,6 +942,33 @@ const PROBE_CACHE_RULES = /* @__PURE__ */ (() =>
     randomLightingFrozenFrame: integer('randomLightingFrozenFrame', -1, [-1, INT32_RANGE[1]]),
   }))()
 
+/** The shares of the work the probes trace: the probes an image, the rays a probe. */
+const SHARE_RULES = /* @__PURE__ */ (() =>
+  rulesOf({
+    /** Whether each image traces a share of the view probes alone (off by default): a probe is
+     *  traced once in viewProbeAmortizedTracingPeriod images, the tiles taking their turns in an
+     *  ordered dither, and between its turns its rays read the light the last image's filtered
+     *  probes hold where its surface stood (the four round it on its plane, by their bilinear
+     *  weights) in place of tracing. @defaultValue false */
+    viewProbeAmortizedTracing: flag('viewProbeAmortizedTracing', false),
+    /** The images over which every view probe is traced once with viewProbeAmortizedTracing on: 4,
+     *  the default, traces a quarter of them an image. Takes a whole number from 2 to 16.
+     *  @defaultValue 4 */
+    viewProbeAmortizedTracingPeriod: integer('viewProbeAmortizedTracingPeriod', 4, [2, 16]),
+    /** Whether the view probes trace fewer rays, drawn where the light comes from (off by default;
+     *  with viewProbeImportanceSampling on): viewProbeGuidedRayShare of a probe's rays, drawn in
+     *  strata over the importance sampling's probabilities — the cosine lobes of its pixels times
+     *  the light the last image gathered there, three quarters, and an even share of the directions
+     *  its pixels ask, one quarter — each weighed by one over its probability times the rays, so
+     *  that on average a probe gathers the light every texel's ray would; a second ray in a texel
+     *  is traced through one of its four quarters. @defaultValue false */
+    viewProbeGuidedRays: flag('viewProbeGuidedRays', false),
+    /** The share of a probe's rays traced with viewProbeGuidedRays on, one ray at least: 0.5, the
+     *  default, traces 32 of the 64 rays of eight rays a side. Takes a number from 0.0625 to 1.
+     *  @defaultValue 0.5 */
+    viewProbeGuidedRayShare: number('viewProbeGuidedRayShare', 0.5, [0.0625, 1]),
+  }))()
+
 /** The diffuse grid gather's settings. */
 const DIFFUSE_GRID_RULES = /* @__PURE__ */ (() =>
   rulesOf({
@@ -1221,6 +1248,7 @@ export const VIEW_PROBE_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     ...PLACEMENT_AND_OCCLUSION_RULES,
     ...TRACE_AND_CACHE_RULES,
+    ...SHARE_RULES,
     ...PROBE_CACHE_RULES,
     ...DIFFUSE_GRID_RULES,
     ...RESAMPLED_GATHER_RULES,
@@ -1290,6 +1318,13 @@ export type ViewProbeSettings = LevelKnobs & {
   fastUpdateInverseFraction: number
   /** Whether the rays' directions follow the light (the importance sampling's second half). */
   importanceLighting: boolean
+  /** The images over which every probe is traced once (`viewProbeAmortizedTracing`, `viewProbeAmortizedTracingPeriod`): 1, every probe at
+   *  every image, where it is off, the level casts none or the probes are the exact reference. */
+  tracePeriod: number
+  /** The rays a probe traces drawn by the importance's probabilities (`viewProbeGuidedRays`, `viewProbeGuidedRayShare` of the probe's
+   *  `tracingResolution²`, one at least): 0, every texel's ray as the importance sampling sorts them, where it is off or the importance
+   *  sampling is. */
+  guidedRays: number
   /** The linear steps along the ray past a hit that look for a thin feature (0 while foliage hits are skipped). */
   thicknessCertaintySteps: number
   /** Whether the probes keep an ambient occlusion of their own beside their radiance (`viewProbeExtraAmbientOcclusion`). */

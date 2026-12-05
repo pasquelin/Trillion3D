@@ -39,6 +39,10 @@ export const compositeEntries = (extraAo: boolean) =>
 const ACCUMULATED = 6
 const HIT_WORD = 4
 const MOVING_WORD = 5
+/** The headroom of the fixed point where the rays are guided (`SP_FLAG_GUIDED_RAYS`): the rays a texel of probability `p` takes weigh together
+ *  `1 + 1 / (K·p)` at most, `1 + 4 · rays / K` with a quarter of the rays drawn evenly (`guidedWgsl.ts`, `K` at least a sixteenth of the rays,
+ *  or one of sixteen), a gather texel takes the rays of four, so `4 · 65` shares of one ray at most, under `32 · 16`; the sums keep five bits less. */
+const GUIDED_HEADROOM = 32
 
 /**
  * One ray of a probe added to the texel of its octahedron it lands in (`spCompositeRay`): held to `maxRayIntensity`, weighed by the
@@ -55,6 +59,8 @@ const SP_COMPOSITE_RAY = wgslBlock(
   'SP_COMPOSITE_RAY',
   [unpackLight, SP_HORIZON],
   `const SP_ACCUMULATED_WORDS:u32=SP_TEXELS*${ACCUMULATED}u;
+/** The rays a ray's share of the fixed point is counted over: the probe's, times the headroom where they are guided. */
+fn spShareRays()->f32{return f32(SP_RAYS)*select(1.0,${GUIDED_HEADROOM}.0,spFlag(SP_FLAG_GUIDED_RAYS));}
 @group(0) @binding(${C.pixels}) var<storage,read> probePixels:array<u32>;
 @group(0) @binding(${C.ray}) var rayWords:texture_2d<u32>;
 @group(0) @binding(${C.radiance}) var radianceIn:texture_2d<u32>;
@@ -73,20 +79,23 @@ fn spCompositeRay(atlas:vec2u,index:u32,t:vec2u){
  var lighting=unpackLight(textureLoad(radianceIn,at,0).r)*weight;
  let strongest=max(lighting.x,max(lighting.y,lighting.z));
  if(strongest>spMaxRay()){lighting*=spMaxRay()/strongest;}
+ // A guided ray weighs one over its probability times the rays (\`spRayWeight\`, one for any other ray), past the hold of its own light.
+ let guided=select(1.0,spRayWeight(word),imported);
+ lighting*=guided;
  let tile=spProbeTile(index,probePixels[index]);
  let texel=(vec2f(coord)+blueNoiseVec2(tile,sp.mode.w))*(f32(SP_GATHER)/mip)-vec2f(0.5);
  let floored=floor(texel);
  let shifted=select(vec2i(1),vec2i(0),texel-floored<blueNoiseVec2(tile,sp.mode.w+${BLUE_NOISE_HALF_PERIOD}u));
  let landed=spLanding(texel,octWrapBorder(vec2u(vec2i(floored)+shifted+vec2i(1)),SP_GATHER+2u,1u));
  let base=(landed.y*SP_GATHER+landed.x)*${ACCUMULATED}u;
- let share=4294967295.0/f32(SP_RAYS);
+ let share=4294967295.0/spShareRays();
  let fixed=vec3u(max(lighting,vec3f(0.0))*(share/spMaxRay()));
  atomicAdd(&accumulated[base],fixed.x);
  atomicAdd(&accumulated[base+1u],fixed.y);
  atomicAdd(&accumulated[base+2u],fixed.z);
  atomicStore(&accumulated[base+3u],1u);
  atomicMin(&accumulated[base+${HIT_WORD}u],bitcast<u32>(spHitDistance(hitWord)));
- atomicAdd(&accumulated[base+${MOVING_WORD}u],select(0u,u32(weight*share),spHitMoves(hitWord)));
+ atomicAdd(&accumulated[base+${MOVING_WORD}u],select(0u,u32(weight*guided*share),spHitMoves(hitWord)));
 }`,
 )
 
@@ -110,7 +119,7 @@ ${extraAo ? `@group(0) @binding(${C.ao}) var aoOut:texture_storage_2d<${F.extraA
 var<workgroup> movingBytes:atomic<u32>;
 /** The byte of moving light of the probe's texel \`texelLane\`, its rays composited: above zero where one of them met what moves. */
 fn spTexelMoving(texelLane:u32)->f32{
- return round(saturate(f32(atomicLoad(&accumulated[texelLane*${ACCUMULATED}u+${MOVING_WORD}u]))*(f32(SP_RAYS)/4294967295.0))*255.0);
+ return round(saturate(f32(atomicLoad(&accumulated[texelLane*${ACCUMULATED}u+${MOVING_WORD}u]))*(spShareRays()/4294967295.0))*255.0);
 }
 /** The texel \`texelLane\` of the probe at \`atlas\` written from its rays composited, the probe \`valid\` (on a lit surface). */
 fn spCompositeTexel(atlas:vec2u,texelLane:u32,valid:bool){
@@ -119,7 +128,7 @@ fn spCompositeTexel(atlas:vec2u,texelLane:u32,valid:bool){
  var out=vec4f(0.0,0.0,0.0,255.0);
 ${extraAo ? ' var ao=1.0;\n' : ''} if(valid){
   let base=texelLane*${ACCUMULATED}u;
-  let unscale=spMaxRay()*(f32(SP_RAYS)/4294967295.0);
+  let unscale=spMaxRay()*(spShareRays()/4294967295.0);
   let light=vec3f(f32(atomicLoad(&accumulated[base])),f32(atomicLoad(&accumulated[base+1u])),f32(atomicLoad(&accumulated[base+2u])))*unscale;
   let e=spTargetDither(texel,0);
   let nearest=select(-1.0,bitcast<f32>(atomicLoad(&accumulated[base+${HIT_WORD}u])),atomicLoad(&accumulated[base+3u])>0u);

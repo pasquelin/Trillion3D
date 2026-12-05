@@ -48,6 +48,7 @@ function putWords(
   )
   putVec4(words, at.grid, geometry.tilesX, geometry.tilesY, geometry.rows, geometry.maxAdaptive)
   putVec4(words, at.lit, image.hitLight ?? 0, 0, 0, 0)
+  putVec4(words, at.shares, settings.tracePeriod, settings.guidedRays, 0, 0)
   putVec4(
     words,
     at.mode,

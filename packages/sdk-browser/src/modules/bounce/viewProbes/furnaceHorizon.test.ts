@@ -230,7 +230,7 @@ test('a direction no pixel asks is sorted under every other, and one the merges 
   assert.match(rays, /spPackRay\(spInfoCoord\(settled\),spInfoLevel\(settled\)\)\|none/)
   assert.match(
     traceScreenShader(SIDE, [4, 2]),
-    /let live=probe\.depth>0\.0&&!\(spFlag\(SP_FLAG_IMPORTANCE\)&&spRayNone\(spRayWordAt\(vec2i\(at\)\)\)\);/,
+    /let live=probe\.depth>0\.0&&!reuse\.reused&&!\(spFlag\(SP_FLAG_IMPORTANCE\)&&spRayNone\(spRayWordAt\(vec2i\(at\)\)\)\);/,
   )
   assert.match(compositeShader(SIDE, SIDE, [4, 2]), /if\(imported&&spRayNone\(word\)\)\{return;\}/)
 })

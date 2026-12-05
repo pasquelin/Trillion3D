@@ -1,0 +1,116 @@
+import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
+import { ndcToPixel } from '../../../../../math/src/wgsl/projection.ts'
+import { VIEW_PROBE_CONSTANTS } from '../../../../../sdk-core/src/bounce/viewProbeLevels.ts'
+import { STILL_PAST_WGSL } from '../../../lighting/bounce/screen/vectorsWgsl.ts'
+import { SP_QUANTIZE } from './gatherWgsl.ts'
+
+/** The bit of a probe's disocclusion word (`screenData`) that says one of its pixels holds a history younger than the images every probe is
+ *  traced over (`SP_FLAG_AMORTIZED_TRACING`): the probe is traced this image. The lowest bit is the disocclusion the spatial filter reads. */
+export const YOUNG_PIXELS_BIT = 2
+
+/**
+ * THE TURN OF A PROBE (`viewProbeAmortizedTracing`): its tile's place in an ordered dither of four by four tiles (`spBayer4`, the
+ * recursive 2 × 2 one), scaled to the `sp.shares.x` images of the period (`spTracePhase`): the tile is traced at the images of its phase, and
+ * every tile once in the period, the tiles of an image spread over the screen (a quarter: one tile of every 2 × 2).
+ */
+export const SP_TURN = wgslBlock(
+  'SP_TURN',
+  [],
+  `fn spBayer2(c:vec2u)->u32{return ((c.x^c.y)<<1u)|c.y;}
+fn spBayer4(tile:vec2u)->u32{return 4u*spBayer2(tile&vec2u(1u))+spBayer2((tile>>vec2u(1u))&vec2u(1u));}
+/** The image of the period, from 0, at which the probes of \`tile\` are traced. */
+fn spTracePhase(tile:vec2u)->u32{return (spBayer4(tile)*sp.shares.x)/16u;}
+/** Whether the probes of \`tile\` take their turn at the view's image \`frame\`. */
+fn spTracedAt(tile:vec2u,frame:u32)->bool{return spTracePhase(tile)==frame%max(sp.shares.x,1u);}`,
+)
+
+/**
+ * THE LIGHT A PROBE TAKES IN PLACE OF TRACING (`viewProbeAmortizedTracing`), the last image's probe records (`historyInfo`) read at kernel
+ * binding `info`, the probes' disocclusion words at `flags`; its filtered radiance is `spReusedRays`'. A probe reuses where it is not its turn (`spTracedAt`), none of its pixels holds a
+ * history younger than the period (`YOUNG_PIXELS_BIT`, `screenData`: uncovered, or cut where its light moved), and the last image's uniform
+ * probes round where its surface stood (`spMotionOf`, its own motion or the camera's) hold it: each of the four whose bilinear weight is
+ * worth reading (`historyMinWeight`) stood on its plane (`exp2(scale · (distance / depth)²)` over `importanceHistoryMinWeight`, the
+ * importance's own test, `spHistoryLighting`). Its rays then read those probes' light along their directions, by the same weights
+ * (`spReusedRays`), and their nearest hit's code; a probe that does not reuse is traced.
+ */
+export const spReuse = (info: number, flags: number) =>
+  wgslBlock(
+    `spReuse(${info}, ${flags})`,
+    [SP_TURN, ndcToPixel, STILL_PAST_WGSL],
+    `@group(0) @binding(${info}) var reuseInfo:texture_2d<f32>;
+@group(0) @binding(${flags}) var<storage,read> reuseFlags:array<u32>;
+const SP_REUSE_MIN_WEIGHT:f32=${VIEW_PROBE_CONSTANTS.historyMinWeight};
+const SP_REUSE_PLANE_MIN:f32=${VIEW_PROBE_CONSTANTS.importanceHistoryMinWeight};
+const SP_REUSE_PLANE_SCALE:f32=${VIEW_PROBE_CONSTANTS.depthWeightScale};
+/** Whether a probe reuses (\`reused\`), the last image's probe at the low corner of the four it reads (\`base\`) and their weights. */
+struct SpReuse{reused:bool,base:vec2u,weights:vec4f,}
+/** The corner \`i\` of the four from \`base\`, held in the grid of the uniform probes. */
+fn spReuseCorner(base:vec2u,i:u32)->vec2u{return min(base+vec2u(i&1u,i>>1u),sp.grid.xy-vec2u(1u));}
+/** The four probes round the point \`P\` of normal \`N\` and depth \`depth\`, standing on \`pixel\`: their weights, each zero where its bilinear weight
+ *  is not worth reading; none reused where one worth reading stood on another plane, or the point was off the last image. */
+fn spReuseAround(P:vec3f,N:vec3f,depth:f32,pixel:vec2u)->SpReuse{
+ var out=SpReuse(false,vec2u(0u),vec4f(0.0));
+ let clip=reflectionView.radianceViewProj*vec4f(P,1.0);
+ let size=reflectionView.radiance.xy;
+ if(clip.w<=0.0){return out;}
+ let px=ndcToPixel(spMotionOf(vec2i(pixel),P,stillPast(clip)).ndc,size);
+ if(any(px<vec2f(0.0))||any(px>size)){return out;}
+ let at=max((px-vec2f(0.5)-vec2f(spTileJitter(sp.mode.y)))/f32(sp.size.z),vec2f(0.0));
+ let f=fract(at);
+ let bilinear=vec4f((1.0-f.x)*(1.0-f.y),f.x*(1.0-f.y),(1.0-f.x)*f.y,f.x*f.y);
+ out.base=vec2u(floor(at));
+ var total=0.0;
+ for(var i=0u;i<4u;i++){
+  if(bilinear[i]<SP_REUSE_MIN_WEIGHT){continue;}
+  let kept=textureLoad(reuseInfo,vec2i(spReuseCorner(out.base,i)),0);
+  let away=abs(dot(kept.xyz,N)-dot(P,N))/depth;
+  if(!(kept.w>0.0)||!(exp2(SP_REUSE_PLANE_SCALE*away*away)>SP_REUSE_PLANE_MIN)){return out;}
+  out.weights[i]=bilinear[i];
+  total+=bilinear[i];
+ }
+ out.weights/=max(total,1e-6);
+ out.reused=total>0.0;
+ return out;
+}
+/** Whether the probe \`index\` (\`probe\`, standing on \`pixel\`, of tile \`tile\`) reuses the last image's light this image, and from which probes. */
+fn spReuseOf(index:u32,probe:SpProbe,pixel:vec2u,tile:vec2u)->SpReuse{
+ let none=SpReuse(false,vec2u(0u),vec4f(0.0));
+ if(!spFlag(SP_FLAG_AMORTIZED_TRACING)||probe.depth<=0.0){return none;}
+ if(spTracedAt(tile,sp.size.w)||(reuseFlags[index]&${YOUNG_PIXELS_BIT}u)!=0u){return none;}
+ return spReuseAround(probe.P,probe.N,probe.depth,pixel);
+}`,
+  )
+
+/**
+ * WHAT A RAY OF A PROBE THAT REUSES READS (\`spReuse\`), the last image's filtered radiance at kernel binding \`gather\`: the light of the probes
+ * it names along the ray's direction, by their weights, and their nearest hit (\`spReusedRay\`); a ray of a probe that does not reuse keeps the
+ * light and end its trace found (\`spReusedOr\`). A kernel that reads it names the rays' directions (\`spRayDirection\`, \`traceWgsl.ts\`).
+ */
+export const spReusedRays = (gather: number) =>
+  wgslBlock(
+    `spReusedRays(${gather})`,
+    [SP_QUANTIZE],
+    `@group(0) @binding(${gather}) var reuseGather:texture_2d<f32>;
+/** The light and the end word a ray along \`d\` reads of the probes \`reuse\` names: their filtered radiance in the texel of \`d\`, by their weights,
+ *  and the nearest hit their texels kept (the furthest a ray looks where none kept one); it is not moving: a probe whose light moved is traced. */
+fn spReusedRay(reuse:SpReuse,d:vec3f)->SpReused{
+ let side=sp.counts.w;
+ let texel=min(vec2u(equalAreaEncode(d)*f32(side)),vec2u(side-1u));
+ var light=vec3f(0.0);
+ var nearest=SP_PROBE_MAX_HIT;
+ for(var i=0u;i<4u;i++){
+  if(reuse.weights[i]<=0.0){continue;}
+  let kept=textureLoad(reuseGather,vec2i(spReuseCorner(reuse.base,i)*side+texel),0);
+  light+=kept.rgb*reuse.weights[i];
+  if(kept.a>0.0){nearest=min(nearest,spHitFromCode(kept.a));}
+ }
+ return SpReused(light,spHitWord(nearest,false));
+}
+struct SpReused{light:vec3f,hit:u32,}
+/** The light and end word the ray \`t\` of the probe \`index\` at \`atlas\` writes: those its trace found (\`light\`, \`hit\`), or, the probe reusing,
+ *  those it reads along its direction. */
+fn spReusedOr(reuse:SpReuse,atlas:vec2u,t:vec2u,index:u32,light:vec3f,hit:u32)->SpReused{
+ if(!reuse.reused){return SpReused(light,hit);}
+ return spReusedRay(reuse,spRayDirection(atlas,t,index));
+}`,
+  )
