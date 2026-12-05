@@ -2,7 +2,7 @@ import type { StatsReport } from '../../../../../sdk-core/src/modules/stats/repo
 import { format, make, put, UNIT_TEXT } from './dom.ts'
 import type { PanelWords } from './panelWords.ts'
 import { controlField, fieldApplies, makeSwitch, worldWriter } from './pick.ts'
-import { switchSystem } from './systemSwitch.ts'
+import { createSystemKeeps } from './systemSwitch.ts'
 import {
   PANEL_SYSTEMS,
   systemApplies,
@@ -25,6 +25,8 @@ interface SystemRow {
 export interface SystemRows {
   readonly box: HTMLElement
   readonly rows: readonly SystemRow[]
+  /** What the panel's switches wrote of each world, given back as it closes (`createSystemKeeps`). */
+  readonly keeps: ReturnType<typeof createSystemKeeps>
 }
 
 /** Makes the systems' group: its title (`control.systems`), then a row a system
@@ -45,7 +47,7 @@ export function buildSystemRows(words: PanelWords): SystemRows {
     box.append(line)
     return { system, line, button, cost }
   })
-  return { box, rows }
+  return { box, rows, keeps: createSystemKeeps() }
 }
 
 /** The systems' rows as `world` stands: each switch on while its system runs, its row greyed where
@@ -67,9 +69,10 @@ export function renderSystemRows(
 
 /** The systems' switches bound to the world read (`watched`, `worldWriter`): a click turns a system
  *  that runs off, and one that does not on, at the page's priority, the page's own word given back
- *  as it held it once the panel's is undone (`switchSystem`). */
+ *  as it held it once the panel's is undone (`SystemRows.keeps`). Returns what gives every world
+ *  back the page's words the panel still holds off or on, as it closes. */
 export function bindSystemRows(
-  { rows }: SystemRows,
+  { rows, keeps }: SystemRows,
   watched: () => SystemsWorld,
   changed: () => void,
 ) {
@@ -79,6 +82,7 @@ export function bindSystemRows(
       button,
       'click',
       (world) => (systemApplies(system, world) ? world : undefined),
-      (world) => switchSystem(system, world, !systemOn(system, world)),
+      (world) => keeps.switch(system, world, !systemOn(system, world)),
     )
+  return () => keeps.giveBack()
 }

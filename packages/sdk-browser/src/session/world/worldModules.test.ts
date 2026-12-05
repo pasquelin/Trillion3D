@@ -97,3 +97,22 @@ test('the stats started, started again on other parts or stopped ask the lights 
   assert.equal(changes, 3, 'stopped')
   modules.dispose()
 })
+
+test("`word` gives the page's own word as it wrote it, never another source's", () => {
+  const modules = createWorldModules({ canvas: {} as never, changed: () => {} })
+  const { page } = modules
+  assert.equal(page.word('fog'), undefined, 'none written')
+  page.set('fog', false)
+  assert.equal(page.word('fog'), false)
+  page.set('fog', true)
+  assert.equal(page.word('fog'), true, 'every part at its default')
+  page.set('effects', { bloom: false })
+  assert.deepEqual(page.word('effects'), { bloom: false }, 'its parts')
+  page.editor.set('effects', { motionBlur: false })
+  page.editor.set('shadows', false)
+  assert.deepEqual(page.word('effects'), { bloom: false }, "the editor's parts not in it")
+  assert.equal(page.word('shadows'), undefined, "the editor's word is not the page's")
+  page.clear('fog')
+  assert.equal(page.word('fog'), undefined, 'cleared: none')
+  modules.dispose()
+})
