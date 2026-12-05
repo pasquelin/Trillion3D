@@ -44,9 +44,10 @@ fn ptGridLookup(point:vec3f)->PtGridCell{
   let p=point-ptGridParams.boundMin.xyz;
   let d=ptGridParams.boundMax.xyz-ptGridParams.boundMin.xyz;
   let res=f32(ptGridParams.resolution);
-  let uvx=vec2i(floor(res*p.yz/d.yz));
-  let uvy=vec2i(floor(res*p.xz/d.xz));
-  let uvz=vec2i(floor(res*p.xy/d.xy));
+  let last=vec2i(i32(ptGridParams.resolution)-1);
+  let uvx=clamp(vec2i(floor(res*p.yz/d.yz)),vec2i(0),last);
+  let uvy=clamp(vec2i(floor(res*p.xz/d.xz)),vec2i(0),last);
+  let uvz=clamp(vec2i(floor(res*p.xy/d.xy)),vec2i(0),last);
   let nx=textureLoad(ptLightGrid,uvx,0,0).x;
   let ny=textureLoad(ptLightGrid,uvy,1,0).x;
   let nz=textureLoad(ptLightGrid,uvz,2,0).x;
