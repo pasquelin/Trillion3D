@@ -109,16 +109,23 @@ interface Keep {
  */
 export function createSystemKeeps() {
   const keeps = new Map<SystemsWorld, Map<string, Keep>>()
-  /** The panel's writes on `world` moved the effects' word: each part kept follows it. */
+  /** The parts kept on `world` whose effects' word is no longer what the panel left: the page wrote
+   *  since, its word stands — each forgotten. Run before any write of the panel's. */
+  const dropWrittenParts = (world: SystemsWorld, kept: Map<string, Keep>) => {
+    for (const [id, keep] of kept)
+      if (keep.held.has('whole') && keep.wrote !== wordsNow(systemNamed(id), world)) kept.delete(id)
+  }
+  /** The panel's write on `world` moved the effects' word: each part kept, still the panel's
+   *  (`dropWrittenParts` before the write), follows it. */
   const followParts = (world: SystemsWorld, kept: Map<string, Keep>) => {
     for (const [id, keep] of kept)
       if (keep.held.has('whole')) keep.wrote = wordsNow(systemNamed(id), world)
   }
-  /** Gives `system` back from `keep` where the page did not write since; forgets it either way. */
+  /** Gives `system` back from its keep where the page did not write since; forgets it either way. */
   const giveBack = (system: PanelSystem, world: SystemsWorld, kept: Map<string, Keep>) => {
-    const keep = kept.get(system.id)!
+    const keep = kept.get(system.id)
     kept.delete(system.id)
-    if (wordsNow(system, world) !== keep.wrote) return
+    if (!keep || wordsNow(system, world) !== keep.wrote) return
     restore(system, world, keep.held)
     followParts(world, kept)
   }
@@ -126,6 +133,7 @@ export function createSystemKeeps() {
     switch(system: PanelSystem, world: SystemsWorld, asked: boolean) {
       let kept = keeps.get(world)
       if (!kept) keeps.set(world, (kept = new Map()))
+      dropWrittenParts(world, kept)
       if (kept.has(system.id)) {
         giveBack(system, world, kept)
         if (systemOn(system, world) === asked) return
@@ -136,15 +144,10 @@ export function createSystemKeeps() {
       followParts(world, kept)
     },
     giveBack() {
-      for (const [world, kept] of keeps)
-        for (const id of [...kept.keys()]) {
-          // A world disposed refuses the write: nothing of it is left to give back.
-          try {
-            giveBack(systemNamed(id), world, kept)
-          } catch {
-            kept.delete(id)
-          }
-        }
+      for (const [world, kept] of keeps) {
+        dropWrittenParts(world, kept)
+        for (const id of [...kept.keys()]) giveBack(systemNamed(id), world, kept)
+      }
       keeps.clear()
     },
   }
