@@ -4,7 +4,7 @@ import {
   cubeCaptureCentre,
   type ResolvedCubeCapture,
 } from '../../../../sdk-core/src/scene/cubeCapture/contracts.ts'
-import { seesAny, type Seen } from './seen.ts'
+import { seesBox, type Seen } from './seen.ts'
 
 /**
  * WHAT A CHANGE OF THE SCENE REACHES: the boxes of the world it touched — an object's where it stood
@@ -33,16 +33,17 @@ export function clearTouched(t: Touched) {
   t.all = false
 }
 
-/** `t` touched the box `box` holds from `at`, grown by `grow` metres on each side; none touched the
- *  whole world. A box with a bound that is no number touches nothing: it would meet every reach. */
+/** `t` touched the box `box` holds from `at`, grown by `grow` metres on each side; none, or one with a
+ *  bound that is no finite number, touched the whole world. */
 export function touch(t: Touched, box: ArrayLike<number> | undefined, at = 0, grow = 0) {
-  if (!box) {
+  let finite = !!box
+  for (let k = 0; finite && k < BOX_VALUES; k++) finite = Number.isFinite(box![at + k])
+  if (!finite) {
     t.all = true
     return
   }
-  for (let k = 0; k < BOX_VALUES; k++) if (Number.isNaN(box[at + k])) return
-  for (let k = 0; k < 3; k++) t.boxes.push(box[at + k] - grow)
-  for (let k = 3; k < 6; k++) t.boxes.push(box[at + k] + grow)
+  for (let k = 0; k < 3; k++) t.boxes.push(box![at + k] - grow)
+  for (let k = 3; k < 6; k++) t.boxes.push(box![at + k] + grow)
 }
 
 /** The box of a box capture's own space, the cube of two metres its matrix carries. */
@@ -76,6 +77,10 @@ function ballMeets(capture: ResolvedCubeCapture, boxes: ArrayLike<number>, at: n
   return square <= capture.influenceRadius ** 2
 }
 
+/** Whether the box `boxes` holds from `at` meets the reach of `capture`, its world box `reach` holds. */
+const ownReachMeets = (capture: ResolvedCubeCapture, boxes: ArrayLike<number>, at: number) =>
+  capture.shape === 'box' ? boxesOverlap(reach, 0, boxes, at) : ballMeets(capture, boxes, at)
+
 /** Whether the box `boxes` holds from `at` lies in the reach of `capture` (its world box `reach`
  *  holds), or in the box of a box capture of `captures` that reach meets: what the capture may see
  *  until what it saw is read back — a room seen through an opening is most often another's box. */
@@ -85,8 +90,7 @@ function grownReachMeets(
   boxes: ArrayLike<number>,
   at: number,
 ) {
-  if (capture.shape === 'box' ? boxesOverlap(reach, 0, boxes, at) : ballMeets(capture, boxes, at))
-    return true
+  if (ownReachMeets(capture, boxes, at)) return true
   for (const touching of captures) {
     if (touching === capture || touching.shape !== 'box') continue
     reachBox(touching, other)
@@ -95,8 +99,9 @@ function grownReachMeets(
   return false
 }
 
-/** Whether the change `t` may show in the cube of `capture`: in its sight `seen` where it was read
- *  back (`seesAny`), else in its reach grown to the box captures it meets, among `captures`. */
+/** Whether the change `t` may show in the cube of `capture`: in its reach — hidden from its point, an
+ *  object there still shades and lights what it sees —, or in its sight `seen` where it was read back
+ *  (`seesBox`), else, until then, in its reach grown to the box captures it meets, among `captures`. */
 export function reaches(
   capture: ResolvedCubeCapture,
   t: Touched,
@@ -105,9 +110,13 @@ export function reaches(
 ) {
   if (t.all) return true
   const { boxes } = t
-  if (seen) return seesAny(seen, boxes)
   reachBox(capture, reach)
   for (let at = 0; at < boxes.length; at += BOX_VALUES)
-    if (grownReachMeets(capture, captures, boxes, at)) return true
+    if (
+      seen
+        ? ownReachMeets(capture, boxes, at) || seesBox(seen, boxes, at)
+        : grownReachMeets(capture, captures, boxes, at)
+    )
+      return true
   return false
 }

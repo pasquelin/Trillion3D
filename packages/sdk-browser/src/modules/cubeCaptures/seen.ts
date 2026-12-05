@@ -1,13 +1,16 @@
-import { fromHalf } from '../../../../math/src/float/half.ts'
 import { BOX_VALUES } from '../../../../math/src/geometry/box.ts'
 import { length3 } from '../../../../math/src/vector/vector.ts'
 import { CUBE_FACES } from '../sky/read/engine.ts'
 import { cubeToScene } from '../sky/skyLight/engine.ts'
+import {
+  AMBIENT_CUBEMAP_FACE_PERM,
+  AMBIENT_CUBEMAP_FACE_SIGN,
+} from '../../../../sdk-core/src/lighting/ambientCubemapMips.ts'
 
 /**
  * WHAT A CAPTURE SEES, kept on the CPU: the distances of its cube (`distances.ts`), read back once a
- * capture is made (`readSeen`, `captureDraw.ts`) and folded into `SEEN_SIDE` × `SEEN_SIDE` blocks a
- * face, each the farthest distance any of its texels saw — the sky and a texel with no depth as far
+ * capture is made (`seenRead.ts`), folded on the GPU into `SEEN_SIDE` × `SEEN_SIDE` blocks a face
+ * (`seenWgsl.ts`), each the farthest distance any of its texels saw — the sky and a texel with no depth as far
  * as can be. A change of the scene reaches the capture where it may show in its cube: a box some
  * block's direction cone meets nearer than what that block saw (`seesBox`). A painting in the room
  * beyond an arch reaches the capture of the room before it, which sees it through the arch, whatever
@@ -30,69 +33,58 @@ export interface Seen {
   readonly far: Float32Array
 }
 
-/** The direction, in the cube's frame, of the point `s`, `t` (each from −1 to 1, `t` down) of face
- *  `face`: the cube's own convention, the frame the captures are read in (`sceneToCube`). */
-function cubeDirection(face: number, s: number, t: number) {
-  switch (face) {
-    case 0:
-      return [1, -t, -s]
-    case 1:
-      return [-1, -t, s]
-    case 2:
-      return [s, 1, t]
-    case 3:
-      return [s, -1, -t]
-    case 4:
-      return [s, -t, 1]
-    default:
-      return [-s, -t, -1]
-  }
-}
+/** The fold's word for a block with a texel that had no depth (`seenWgsl.ts`): as far as can be. */
+export const SEEN_UNKNOWN = 3.0e38
 
-/** Each block's direction in the scene's axes, unit, three numbers a block. */
+/** Each block's direction in the scene's axes, unit, three numbers a block: its centre on its face,
+ *  the cube's own signed permutation of the face's side space (`AMBIENT_CUBEMAP_FACE_PERM`,
+ *  `faceDirection`), carried to the scene (`cubeToScene`). */
 const DIRECTIONS = (() => {
   const out = new Float32Array(SEEN_BLOCKS * 3)
   for (let block = 0; block < SEEN_BLOCKS; block++) {
     const face = Math.floor(block / (SEEN_SIDE * SEEN_SIDE))
     const x = block % SEEN_SIDE,
       y = Math.floor(block / SEEN_SIDE) % SEEN_SIDE
-    const v = cubeToScene(
-      cubeDirection(face, ((x + 0.5) / SEEN_SIDE) * 2 - 1, ((y + 0.5) / SEEN_SIDE) * 2 - 1),
-    )
+    const side = [((x + 0.5) / SEEN_SIDE) * 2 - 1, ((y + 0.5) / SEEN_SIDE) * 2 - 1, 1]
+    const perm = AMBIENT_CUBEMAP_FACE_PERM[face],
+      sign = AMBIENT_CUBEMAP_FACE_SIGN[face]
+    const v = cubeToScene([0, 1, 2].map((k) => sign[k] * side[perm[k]]))
     const length = length3(v[0], v[1], v[2])
     for (let k = 0; k < 3; k++) out[block * 3 + k] = v[k] / length
   }
   return out
 })()
 
-/** The half angle of a block's cone, radians: the half diagonal of a block where a face's blocks are
- *  widest, at its centre. */
-const BLOCK_HALF_ANGLE = Math.atan(Math.SQRT2 / SEEN_SIDE)
+/** The direction of block `block`, unit, in the scene's axes. */
+export const blockDirection = (block: number) =>
+  [DIRECTIONS[block * 3], DIRECTIONS[block * 3 + 1], DIRECTIONS[block * 3 + 2]] as const
 
-/** The farthest distance each block of a cube of side `side` saw, from its distances as half floats,
- *  `row` halves a row and `side` rows a face (`copyTextureToBuffer`'s layout); none where no texel
- *  had a depth — a sight that says nothing. */
-export function seenFrom(halves: Uint16Array, side: number, row: number) {
+/** The half angle of a block's cone, radians: the half diagonal of a block where a face's blocks are
+ *  widest, at its centre, and a hair more, so that a point on a corner is never between two. */
+const BLOCK_HALF_ANGLE = Math.atan(Math.SQRT2 / SEEN_SIDE) + 1e-4
+
+/** The farthest distance each block saw, from the fold of the GPU (`seenWgsl.ts`, `SEEN_SIDE` ×
+ *  `SEEN_SIDE` a face): a block with no depth as far as can be; none where no block had one — a
+ *  sight that says nothing. */
+export function seenFromFolded(folded: Float32Array) {
   const far = new Float32Array(SEEN_BLOCKS)
-  const per = Math.max(1, side / SEEN_SIDE)
   let known = false
-  for (let face = 0; face < CUBE_FACES; face++)
-    for (let y = 0; y < side; y++)
-      for (let x = 0; x < side; x++) {
-        const d = fromHalf(halves[(face * side + y) * row + x])
-        if (d > 0) known = true
-        const block =
-          (face * SEEN_SIDE + Math.min(SEEN_SIDE - 1, Math.floor(y / per))) * SEEN_SIDE +
-          Math.min(SEEN_SIDE - 1, Math.floor(x / per))
-        far[block] = Math.max(far[block], d > 0 && Number.isFinite(d) ? d : Infinity)
-      }
+  for (let block = 0; block < SEEN_BLOCKS; block++) {
+    const d = folded[block]
+    // Read back as a 32-bit float, the word may round past its double: half of it tells it apart.
+    const depth = d < SEEN_UNKNOWN / 2
+    if (depth) known = true
+    far[block] = depth ? d : Infinity
+  }
   return known ? far : undefined
 }
 
-/** Whether the box `boxes` holds from `at` may show in the cube `seen` holds: the eye inside its
- *  ball, or a block whose cone meets the ball nearer than what the block saw. */
+/** Whether the box `boxes` holds from `at` may show in the cube `seen` holds: a bound that is no
+ *  finite number, the eye inside its ball, or a block whose cone meets the ball nearer than what the
+ *  block saw. */
 export function seesBox(seen: Seen, boxes: ArrayLike<number>, at: number) {
   const { eye, far } = seen
+  for (let k = 0; k < BOX_VALUES; k++) if (!Number.isFinite(boxes[at + k])) return true
   let square = 0
   const v = [0, 0, 0]
   for (let k = 0; k < 3; k++) {
@@ -110,11 +102,5 @@ export function seesBox(seen: Seen, boxes: ArrayLike<number>, at: number) {
     const along = DIRECTIONS[d] * v[0] + DIRECTIONS[d + 1] * v[1] + DIRECTIONS[d + 2] * v[2]
     if (along >= cone * length) return true
   }
-  return false
-}
-
-/** Whether one of the boxes of `boxes` may show in the cube `seen` holds (`seesBox`). */
-export function seesAny(seen: Seen, boxes: ArrayLike<number>) {
-  for (let at = 0; at < boxes.length; at += BOX_VALUES) if (seesBox(seen, boxes, at)) return true
   return false
 }

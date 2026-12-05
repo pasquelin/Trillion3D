@@ -145,7 +145,7 @@ function redoDue(s: CaptureState) {
 
 /** What the run draws next of `run`'s captures (`nextToDraw`). */
 const nextOf = (s: CaptureState, run: CaptureRun) =>
-  nextToDraw(s.held, run.captures, run.settings, run.skyDistance, redoing(s))
+  nextToDraw(s.held, run.captures, run.settings, run.skyDistance, redoing(s), s.lastWhole)
 
 /** Draws the capture due next (`nextOf`), aside — whole, or a face of one a change of the scene reached —, and makes its cube once
  *  whole, then tells how it ended (`tellRunEnd`); awaited after the frame is submitted. */
@@ -156,6 +156,7 @@ async function runFirstDue(s: CaptureState, host: SceneCaptureHost) {
   if (!pick || !s.targets) return
   s.running = true
   try {
+    s.lastWhole = pick.whole
     const end = await (pick.whole ? capture : redoFace)(s, host, pick.capture, next)
     if (s.disposed) return
     // The records follow the captures as they are now, not as they were when this one started.
@@ -180,6 +181,8 @@ function disposeCaptures(s: CaptureState, destroy: (held: Held) => void) {
   s.targets = undefined
   s.redo = undefined
   s.held.clear()
+  for (const buffer of s.seenReads.buffers.values()) destroy(buffer)
+  s.seenReads.buffers.clear()
   destroy(s.noDepth)
   destroy(s.block)
 }

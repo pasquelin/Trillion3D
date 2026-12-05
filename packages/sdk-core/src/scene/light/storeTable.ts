@@ -67,6 +67,10 @@ export interface LightTable extends LightLanes {
   airOn: boolean
   /** The epoch's bumps that moved no light transport: a fog alone, a shadow slice alone. */
   notTransport: number
+  /** The changes of what lights the whole scene and is no one light's: the environment, the air, the
+   *  air's lights where it has none, the lighting view, a fold of the lights with the view's
+   *  settings. */
+  sceneWide: number
   /** The epoch's bumps that wrote nothing a capture of the sky reads (`publish`): a light the sky
    *  reads none of (`SunBlocks.reads`) added, changed, removed, or given a slice, a function, a
    *  profile or an atlas slot; an environment changed but for its fog and its air
@@ -205,6 +209,7 @@ export function createLightTable(): LightTable {
     membersEpoch: 0,
     airOn: true,
     notTransport: 0,
+    sceneWide: 0,
     notSky: 0,
     wearing: 0,
     contactView,
@@ -365,8 +370,25 @@ export function setTableEnvironment(table: LightTable, next: SceneEnvironment) {
   const change = table.environment.set(validateSceneEnvironment(next))
   if (change === 'same') return false
   if (change === 'untransported') table.notTransport++
+  table.sceneWide++
   table.suns.environmentChanged()
   publish(table, skyEnvironmentMoved(held, table.environment.current!))
+  return true
+}
+
+/** What lights the whole scene and is no one light's moved: the epoch with it (`sceneWide`). */
+export function moveSceneWide(table: LightTable) {
+  table.epoch++
+  table.sceneWide++
+}
+
+/** Sets what the host asks to see; whether it changed. */
+export function setTableView(table: LightTable, next: SceneLightingView) {
+  if (table.view === next) return false
+  table.view = next
+  moveSceneWide(table)
+  // No capture of the sky reads the lighting view (`skyInputsEpoch`).
+  table.notSky++
   return true
 }
 
@@ -375,7 +397,7 @@ export function setTableAir(table: LightTable, on: boolean) {
   if (on === table.airOn) return
   table.airOn = on
   table.suns.environmentChanged()
-  table.epoch++
+  moveSceneWide(table)
 }
 
 /**
@@ -400,6 +422,7 @@ function foldView<V extends object>(
   after?.()
   publish(table, gpu && table.ids.some(table.suns.reads))
   table.notTransport++
+  table.sceneWide++
 }
 
 /** Folds the lights' contact shadows with the view's settings (`writeContactShadow`): the contact lanes of every light are written again, and the

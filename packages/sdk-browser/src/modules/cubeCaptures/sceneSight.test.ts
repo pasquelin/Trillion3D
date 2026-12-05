@@ -13,7 +13,7 @@ import type { PageSurface } from '../../geometry/pages/surface.ts'
 import { createSceneSight, type SightRoot } from './sceneSight.ts'
 
 /** A root of a metre's cube at `x` on the x axis. */
-const root = (x: number): SightRoot => ({
+const root = (x: number): SightRoot & { world: { elements: number[] } } => ({
   world: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1] },
   localBox: new Float64Array([-0.5, -0.5, -0.5, 0.5, 0.5, 0.5]),
   worldBox: new Float64Array(6),
@@ -86,14 +86,27 @@ test('a lamp touches its place grown by its range, a sun and the sky light the w
   const { rt, look, sight } = sighted()
   const { store } = rt.lights
   look()
-  store.add({ id: 'lamp', kind: 'point', position: [5, 0, 0], range: 2, color: [1, 1, 1] })
+  store.add({
+    id: 'lamp',
+    kind: 'point',
+    position: [5, 0, 0],
+    range: 2,
+    color: [1, 1, 1],
+    castsShadow: false,
+  })
   assert.deepEqual(look(), [3, -2, -2, 7, 2, 2], 'added')
   assert.deepEqual(look(), [], 'still')
   store.set('lamp', { position: [8, 0, 0] })
   assert.deepEqual(look(), [3, -2, -2, 7, 2, 2, 6, -2, -2, 10, 2, 2], 'moved: both places')
   store.remove('lamp')
   assert.deepEqual(look(), [6, -2, -2, 10, 2, 2], 'removed')
-  store.add({ id: 'sun', kind: 'directional', direction: [0, -1, 0], color: [1, 1, 1] })
+  store.add({
+    id: 'sun',
+    kind: 'directional',
+    direction: [0, -1, 0],
+    color: [1, 1, 1],
+    castsShadow: false,
+  })
   assert.equal(look(), 'all')
   rt.bounce.skyEpoch++
   assert.equal(look(), 'all', 'the sky light')
@@ -154,5 +167,25 @@ test('a surface written reads only the roots that wear it, not every root', () =
   surfaceWritten(worn)
   assert.deepEqual(look(), [9.5, -0.5, -0.5, 10.5, 0.5, 0.5])
   assert.ok(read <= 1, `${read} roots read`)
+  sight.dispose()
+})
+
+test('the store’s light moving for the whole scene touches the whole world, a lamp changed in the same look too', () => {
+  const { rt, look, sight } = sighted()
+  const { store } = rt.lights
+  store.add({
+    id: 'lamp',
+    kind: 'point',
+    position: [5, 0, 0],
+    range: 2,
+    color: [1, 1, 1],
+    castsShadow: false,
+  })
+  look()
+  store.set('lamp', { position: [6, 0, 0] })
+  store.setView('unlit')
+  assert.equal(look(), 'all')
+  store.set('lamp', { position: [7, 0, 0] })
+  assert.notEqual(look(), 'all', 'a lamp alone touches its places')
   sight.dispose()
 })

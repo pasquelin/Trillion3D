@@ -75,18 +75,18 @@ test('a capture reached again while it is redone is redone once more after, from
   captures.dispose((held) => held.destroy())
 })
 
-test('each cube made reads back the distances its six faces saw, for its sight', async () => {
+test('each cube made folds the distances its six faces saw on the GPU and reads back 6 KB, for its sight', async () => {
   const { captures, gpu, image } = await madeCaptures()
-  const reads = () =>
-    gpu.textureBufferCopies.filter(
-      (c) =>
-        (c.source as GPUTexelCopyTextureInfo).texture?.label ===
-        'Trillion3D cube capture scratch distances',
-    )
-  assert.equal(reads().length, 2, 'one a capture made whole')
+  const folds = () =>
+    gpu.computePasses.filter((p) => p.label === 'Trillion3D cube capture seen').length
+  const reads = () => gpu.copies.filter((c) => c.from.label === 'Trillion3D cube capture seen fold')
+  assert.equal(folds(), 2, 'one a capture made whole')
+  assert.equal(reads().length, 2)
   captures.touched(changedAt(2), run.captures)
   for (let at = 0; at < 6; at++) await image()
-  assert.equal(reads().length, 3, 'one more once the redo is whole, none a face')
-  assert.deepEqual(reads()[2].size, { width: 128, height: 128, depthOrArrayLayers: 6 })
+  assert.equal(folds(), 3, 'one more once the redo is whole, none a face')
+  assert.equal(reads()[2].size, 6 * 16 * 16 * 4)
+  assert.equal(reads()[2].to.label, 'Trillion3D cube capture seen distances')
+  assert.equal(new Set(reads().map((c) => c.to)).size, 2, 'one small buffer a layer, used again')
   captures.dispose((held) => held.destroy())
 })
