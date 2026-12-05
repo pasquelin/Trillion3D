@@ -32,7 +32,7 @@ export function decalFields(worn: Material) {
 }
 
 /** The decals a mesh with a decal material is, one for the mesh and one for each placement of an
- *  instanced one it draws (`drawn`, `drawnPlacements`), or none while its geometry holds no
+ *  instanced one it draws (`drawn`, `drawnPlacements` of `meshRecords.ts`), or none while its geometry holds no
  *  vertex. */
 function recordsOf(mesh: Mesh, ids: string[], drawn: readonly number[]) {
   const geometry = mesh.geometry

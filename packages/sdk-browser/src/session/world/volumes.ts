@@ -17,7 +17,7 @@ type VolumeApi = {
 const composed = new Float64Array(16)
 
 /** The records a mesh with a volume material is, one for the mesh and one for each placement of an
- *  instanced one it draws (`drawn`, `drawnPlacements`), or none while its geometry holds no vertex
+ *  instanced one it draws (`drawn`, `drawnPlacements` of `meshRecords.ts`), or none while its geometry holds no vertex
  *  or its material gives an output out of its range — said once through `refused`. */
 function recordsOf(mesh: Mesh, ids: string[], drawn: readonly number[], refused: MeshRefusal) {
   const geometry = mesh.geometry
@@ -52,12 +52,12 @@ function recordsOf(mesh: Mesh, ids: string[], drawn: readonly number[], refused:
 /**
  * Keeps a session's store of the objects voxelised into the fog's volume equal to the meshes of a
  * scene that wear a volume material (`material.volume`): each mesh that is shown is one object, an
- * instanced mesh one object a placement it draws (`drawnPlacements`), its box the bounds of its
+ * instanced mesh one object a placement it draws (`drawnPlacements` of `meshRecords.ts`), its box the bounds of its
  * geometry placed by its world matrix (and its placement's), its material the outputs of its
  * material. A mesh that is hidden, loses its material or leaves the scene is removed, and so is a
  * placement an instanced mesh draws no more. `meshes` is the set the world keeps
  * (`members.volumes`); the store compares what it is given with what it holds, so a frame in which
- * nothing moved changes nothing.
+ * nothing moved changes nothing. A record the store refuses throws out of the frame.
  */
 export function createWorldVolumes(meshes: ReadonlySet<Mesh>, refused: MeshRefusal) {
   return createMeshRecords<VolumeApi, ReturnType<typeof recordsOf>[number]>(meshes, refused, {
