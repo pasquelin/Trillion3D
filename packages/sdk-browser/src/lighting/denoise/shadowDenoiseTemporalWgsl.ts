@@ -50,7 +50,7 @@ fn sdHistory(light:SdLight,base:SdSurface,uv:vec2f)->vec2f{
   if(h.g==0.0){continue;}
   let near=sdSurfacePrev(texel);
   if(near.flags==SD_SURFACE_LOST){continue;}
-  let reach=sdAmend(min(ssPixelRadius(near.depth),ssPixelRadius(base.depth)))*3.0;
+  let reach=dnAmend(min(ssPixelRadius(near.depth),ssPixelRadius(base.depth)))*3.0;
   let bilinear=select(1.0-f.x,f.x,offset.x==1)*select(1.0-f.y,f.y,offset.y==1);
   let w=bilinear*sdHistoryWeight(light,reach,base,near);
   sum+=vec2f(h.g*w,h.r*h.g*w);
