@@ -10,6 +10,7 @@ import {
   geometryOfTile,
   type ViewProbeGeometry,
 } from '../../../lighting/bounce/screen/viewProbeLayout.ts'
+import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
 /** The tile of pixels the near occlusion of the diffuse grid is searched over, from its radius in pixels: the search reaches two tiles (`2 · sp.size.z`). */
 const TILE_RANGE = [4, 64] as const
@@ -105,11 +106,11 @@ function newFieldOcclusion(
   size: readonly [number, number],
   settings: ViewProbeSettings,
 ): FieldOcclusion {
-  const params = device.createBuffer({
-    label: 'Trillion3D diffuse grid occlusion parameters',
-    size: VIEW_PROBE_PARAMS_BYTES,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const params = uniformBuffer(
+    device,
+    'Trillion3D diffuse grid occlusion parameters',
+    VIEW_PROBE_PARAMS_BYTES,
+  )
   const texture = device.createTexture({
     label: 'Trillion3D diffuse grid occlusion',
     size: [
