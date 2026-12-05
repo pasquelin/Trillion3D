@@ -1,5 +1,6 @@
 // A runtime reduced to what the view probes read of a frame, over the kit's device: the view probes' tests and the occlusion's drive it.
 
+import { FRAMES_NOT_DRAWN } from '../../frame/loop/imageCount.fixture.ts'
 import { VIEW_LAYOUT } from './worldAtWgsl.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { createWebgpuViews } from '../../frame/backend/state/view.ts'
@@ -43,7 +44,8 @@ export async function probesRuntime(options: Record<string, unknown> = {}) {
     run: {
       depthDrawn: true,
       diagnostic: 'beauty',
-      frame: 0,
+      // A loading's frames not drawn before the first image: the frame ahead of the images.
+      ...{ frame: FRAMES_NOT_DRAWN, images: 0 },
       gate: { temporalRevision: 0, cam: { eye: [0, 0, 0] } },
     },
     // The session's own bounce state: the host's word (`asked`) a test writes is read through the image's (`wanted`).

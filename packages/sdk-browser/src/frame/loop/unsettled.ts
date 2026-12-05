@@ -44,7 +44,7 @@ const LIT_WORK =
   BIT.occlusion |
   BIT.fieldsBuilding
 
-/** The run's own state: loss, capture, frame, cut and budget flags. */
+/** The run's own state: loss, capture, frame, cut and budget flags, and an image not drawn. */
 function runMask(rt: WebgpuPagesRuntime) {
   const { run, capture, timing, layout } = rt
   let mask = 0
@@ -65,6 +65,9 @@ function runMask(rt: WebgpuPagesRuntime) {
   if (run.noOccluderHistory && layout.packedPages.length > layout.blendedPageCount)
     mask |= BIT.noOccluderHistory
   if (run.deferredDrops.size) mask |= BIT.deferredDrops
+  // The view's last image asked was not drawn (`imageNotDrawn`, `hold.ts`): the image it shows is
+  // not the one asked, and the next frame draws it, whatever its hold would say.
+  if (run.frameVerdict === 'notDrawn') mask |= BIT.notDrawn
   return mask
 }
 /** The clusters' records, the pages, the shadows and the run-time meshes' fields still on their way. */

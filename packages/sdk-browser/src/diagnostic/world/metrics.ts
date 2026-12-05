@@ -154,6 +154,14 @@ function publishLitMetrics(into: FrameMetrics, from: EngineMetrics) {
   into.toneTable = from.toneTable ?? null
 }
 
+/** The images drawn for their slot that went on the canvas since the frame before: the newest, the
+ *  verdict they tell, how many. */
+function publishSlotMetrics(into: FrameMetrics, from: EngineMetrics) {
+  into.owedShown = from.owedShown ?? null
+  into.owedShownVerdict = from.owedShownVerdict ?? null
+  into.owedShownCount = from.owedShownCount ?? null
+}
+
 /** Copies every measurement of `ENGINE_METRIC_KEYS` into the host sample, in its order: `null` when
  *  that engine does not hold it. Each by name, in six runs of the list for the size of a function: a
  *  walk of the list takes a keyed store and a keyed load per key, a hundred a frame, ten times these.
@@ -165,6 +173,7 @@ function publishEngineMetrics(into: FrameMetrics, from: EngineMetrics) {
   publishTextureMetrics(into, from)
   publishShadowMetrics(into, from)
   publishLitMetrics(into, from)
+  publishSlotMetrics(into, from)
 }
 
 /** The host sample of `engine`'s frames: `fillMetrics` copies the last frame's into it. */

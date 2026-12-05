@@ -1,5 +1,7 @@
 // The horizon method's temporal history and its stored texture: the images drawn on the history are counted (a quiet view is
 // drawn again until it has the images it needs), and the spatial filter stores its occlusion held from 0 to 1.
+import { framesNotDrawn, imageCounted } from '../../frame/loop/imageCount.fixture.ts'
+import { commitSubmitted, dropSubmitted } from '../../gpu/core/frameRetire.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -7,7 +9,7 @@ import {
   cameraSeen,
   previousCameraOf,
 } from '../../frame/backend/state/previousCamera.ts'
-import { ambientOcclusionSettling, occlusions } from './frame.ts'
+import { ambientOcclusionSettling, encodeAmbientOcclusion, occlusions } from './frame.ts'
 import { runHorizon } from './horizon/chain.fixture.ts'
 import { occlusionRuntime } from './occlusion.fixture.ts'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
@@ -72,10 +74,10 @@ test('the camera of the image before is kept once for the view: a history reads 
   await run.encode()
   await run.encode()
   const before = previousCameraOf(run.rt)
-  assert.equal(before.image, run.rt.run.frame - 1, 'the image before: its number and its camera')
+  assert.equal(before.image, run.rt.run.images - 1, 'the image before: its number and its camera')
   assert.deepEqual([...before.viewProjection], [...run.camera.viewProjection])
   const seen = occlusions.get(run.rt.gpu)!.history.seen
-  assert.equal(seen, run.rt.run.frame, 'the history’s last image is the one the occlusion drew')
+  assert.equal(seen, run.rt.run.images, 'the history’s last image is the one the occlusion drew')
   assert.equal(cameraSeen(before, 0), undefined, 'a history with no image holds no camera')
   assert.equal(cameraSeen(before, seen - 1), before, 'the image before is its image')
   assert.equal(
@@ -85,7 +87,7 @@ test('the camera of the image before is kept once for the view: a history reads 
   )
   assert.equal(images(), 2)
   // An image the occlusion was not drawn in: the frame begins its camera all the same, the history's image is no longer the one before.
-  run.rt.run.frame++
+  imageCounted(run.rt.run)
   beginCamera(run.rt, run.camera)
   await run.encode()
   assert.equal(images(), 1, 'it starts again, as after a cut, over a camera nobody kept')
@@ -100,5 +102,43 @@ test('the camera of the image before is kept once for the view: a history reads 
   assert.deepEqual(
     [[...previousCameraOf(run.rt).viewProjection], previousCameraOf(run.rt).image],
     [viewProjection, image],
+  )
+})
+
+// The history moves once the image that wrote it is submitted (`stampFor`): an image asked and
+// not drawn — encoded, then dropped — leaves the turn, the count and the image the one before left,
+// and its retry, the same image, reads that history whole.
+test('an image dropped leaves the horizon history the image before wrote; its retry goes on from it', async () => {
+  const run = await occlusionRuntime({ ambientOcclusionAlgorithm: 'horizon' })
+  await run.encode()
+  await run.encode()
+  const history = occlusions.get(run.rt.gpu)!.history
+  const held = {
+    ...{ parity: history.parity, images: history.images, seen: history.seen },
+    rect: [...history.rect],
+  }
+  // The next image, asked and not drawn.
+  const dropped = run.h.device.createCommandEncoder()
+  imageCounted(run.rt.run)
+  beginCamera(run.rt, run.camera)
+  encodeAmbientOcclusion(run.rt, dropped, run.camera)
+  dropSubmitted(dropped)
+  assert.deepEqual(
+    {
+      ...{ parity: history.parity, images: history.images, seen: history.seen },
+      rect: [...history.rect],
+    },
+    held,
+    'nothing moved',
+  )
+  // Its retry, the same image, a frame on: the history goes on from the image before's.
+  framesNotDrawn(run.rt.run)
+  beginCamera(run.rt, run.camera)
+  const retry = run.h.device.createCommandEncoder()
+  encodeAmbientOcclusion(run.rt, retry, run.camera)
+  commitSubmitted(retry)
+  assert.deepEqual(
+    [history.parity, history.images, history.seen],
+    [1 - held.parity, held.images + 1, run.rt.run.images],
   )
 })

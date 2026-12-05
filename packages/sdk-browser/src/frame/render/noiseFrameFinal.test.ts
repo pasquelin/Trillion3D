@@ -102,7 +102,7 @@ test('each view has its own establishment: a side view drawn between two images 
   assert.equal(main.image(10, true).final, true, 'the main view’s final image')
   // The side view is drawn: its own witness is the gate’s meanwhile, and it draws every image (not quiet).
   gate.hold = createFrameHold(1, 0)
-  main.rt.run.frame = 11
+  main.rt.run.frame = main.rt.run.images = 11
   assert.equal(beginNoiseImage(main.rt, false, true), false)
   gate.hold = mainHold
   assert.equal(

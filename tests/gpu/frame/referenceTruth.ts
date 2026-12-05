@@ -155,7 +155,7 @@ export const plainMean = (open: typeof openWorld) =>
     for (let frame = 0; plain.length < PLAIN && frame < 4 * PLAIN; frame++) {
       lit.world.render()
       await sessionOf(lit.world).engine.flush({ image: false })
-      const { verdict, noise } = lit.frames.at(-1)!
+      const { shown: verdict, noise } = lit.frames.at(-1)!
       if (verdict !== 'drawn' && verdict !== 'noiseFinal') continue
       plain.push(await shown(lit))
       noises.add(noise)

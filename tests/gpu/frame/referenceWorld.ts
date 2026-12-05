@@ -18,6 +18,7 @@ import { DEG2RAD } from '../../../packages/math/src/constants.ts'
 import { runtimeKeepingEngine } from '../../kit/device/pagesRuntime.ts'
 import { FakeCanvas } from '../../../bench/dawn/page/canvas.ts'
 import { compiledFrame } from '../../kit/device/frame.ts'
+import { shownVerdictOf } from '../../../packages/sdk-core/src/modules/stats/engine.ts'
 
 /** The canvas: small, every surface still many pixels wide. */
 export const SIZE = { width: 96, height: 64 }
@@ -28,6 +29,9 @@ const DISTANCE = 6
 /** What one frame left in the runtime. */
 type FrameProbe = {
   verdict: string | null
+  /** The verdict of the image the frame put on the canvas: its own, shown with it, or the one an
+   *  image drawn for its slot went on with since the frame before (`owedShownVerdict`); none. */
+  shown: string | null
   because: string | null
   /** The noise's index after the frame (`noiseFrame`). */
   noise: number
@@ -70,6 +74,7 @@ function probedEngine() {
       const velocity = rt.gpu.velocity
       frames.push({
         verdict: metrics.frameVerdict ?? null,
+        shown: shownVerdictOf(metrics),
         because: metrics.drawnBecause ?? null,
         noise: noiseFrame(rt),
         view: rt.run.gate.revisions.view,
