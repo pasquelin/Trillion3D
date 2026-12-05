@@ -252,7 +252,7 @@ test('the scene stage lists a ray by its texel alone, the disocclusion is read o
     !/bitcast<u32>\(seen\.distance\)/.test(sources.traceScreen!.code),
     'no second word a ray',
   )
-  assert.match(sources.screenData!.code, /spFlag\(SP_FLAG_DISOCCLUSION\)&&spDisoccluded/)
+  assert.match(sources.screenData!.code, /spFlag\(SP_FLAG_DISOCCLUSION\)&&held<sp\.tuning\.x/)
   assert.match(sources.screenData!.code, /spFlag\(SP_FLAG_DISOCCLUSION\)&&totals\[10\]/)
   const search = sources.occlusion.code
   assert.ok(search.includes('u32(sp.occlusion.x)') && search.includes('u32(sp.occlusion.y)'))

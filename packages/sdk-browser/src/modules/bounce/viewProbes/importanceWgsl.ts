@@ -16,10 +16,11 @@ import {
 import { CACHE_PDF_UNITS, CACHE_PDF_WORDS } from '../../../lighting/bounce/cache/cacheLayout.ts'
 import { atlasEntry } from '../../../lighting/bounce/atlas.ts'
 import { bounceBindingsWgsl } from '../../../lighting/bounce/gridWgsl.ts'
-import { blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
+import { BLUE_NOISE_HALF_PERIOD, blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
 import { spCommon, spParams } from '../../../lighting/bounce/screen/commonWgsl.ts'
 import { spCacheRead } from '../../../lighting/bounce/screen/cacheReadWgsl.ts'
 import { SP_CACHE_RECORD } from './cacheRecordWgsl.ts'
+import { SP_GUIDED } from './guidedWgsl.ts'
 import { SP_CACHE_DITHER, spPdfLobes, spProbes } from './probesWgsl.ts'
 import {
   VIEW_PROBE_FORMATS as F,
@@ -238,6 +239,13 @@ fn genRays(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) l
   let share=unpack2x16float(pack2x16float(vec2f(light/max(sums[0],1e-4),0.0))).x;
   pdf=spRayPdf(index,t,ray,lit,share);
  }
+ // Guided (\`SP_GUIDED\`): fewer rays, drawn by the probabilities and weighed by their inverse, in place of the sort and its merges.
+ if(spFlag(SP_FLAG_GUIDED_RAYS)){
+  spGuidedScan(lane,select(-1.0,pdf,live));
+  let xi=blueNoiseScalar(spProbeTile(index,probePixels[index]),sp.mode.w+${BLUE_NOISE_HALF_PERIOD}u);
+  textureStore(rayOut,vec2i(group.xy*SP_TRACE+t),vec4u(spGuidedRay(lane,sp.shares.y,xi),0u,0u,0u));
+  return;
+ }
  rays[lane]=spRayInfo(t,SP_IMPORTANCE_LEVELS,pdf);
  raysSort(lane);
  spRefine(lane);
@@ -295,6 +303,7 @@ ${wgslConsts({ SP_TRACE: side, SP_RAYS: count, SP_GATHER: gather })}
       spCacheRead(B.cacheFinal, B.cacheRaw, B.cacheSky, 'workgroup', light),
       SP_CACHE_RECORD,
       workgroupSortWgsl('rays', count),
+      SP_GUIDED,
       RAYS_WGSL,
     ],
   )

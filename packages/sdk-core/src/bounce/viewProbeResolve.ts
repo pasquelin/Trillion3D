@@ -253,6 +253,31 @@ function switchesOf(
   }
 }
 
+/** The rays a probe of `rays` traces where they are guided (`viewProbeGuidedRays`): the share asked, one at least, with the importance
+ *  sampling on and a level that casts; none else. The frames a pixel's history holds rise by `rays` over it (`resolveViewProbes`): the
+ *  variance of a pixel's light goes as one over the rays an image times the images held, which the product keeps. */
+const guidedRaysOf = (values: ViewProbeValues, casts: boolean, rays: number) =>
+  casts && values.viewProbeGuidedRays && values.viewProbeImportanceSampling
+    ? clamp(Math.round(values.viewProbeGuidedRayShare * rays), 1, rays)
+    : 0
+
+/** The share of the probes an image traces (`tracePeriod`: none of it in the exact reference, whose values turn the importance sampling
+ *  off), the rays guided of the `tracing²` a probe owns, and the frames a pixel's history holds at the update speed's `speed`, raised by the
+ *  rays over those guided. */
+function sharesOf(values: ViewProbeValues, casts: boolean, tracing: number, speed: number) {
+  const rays = tracing * tracing
+  const guidedRays = guidedRaysOf(values, casts, rays)
+  const frames = (values.viewProbeMaxFramesAccumulated * speed * rays) / (guidedRays || rays)
+  return {
+    maxFramesAccumulated: Math.max(1, Math.round(frames)),
+    tracePeriod:
+      casts && !values.viewProbeExactMode && values.viewProbeAmortizedTracing
+        ? values.viewProbeAmortizedTracingPeriod
+        : 1,
+    guidedRays,
+  }
+}
+
 /** The view probes' settings of nothing written: every default, resolved once and shared — read
  *  only, as every resolved settings are. */
 let defaults: ViewProbeSettings | undefined
@@ -308,7 +333,7 @@ export function resolveViewProbes(
       values.viewProbeSpatialFilter && values.viewProbeSpatialFilterKernel > 0
         ? values.viewProbeSpatialFilterPasses
         : 0,
-    maxFramesAccumulated: Math.max(1, Math.round(values.viewProbeMaxFramesAccumulated * speed)),
+    ...sharesOf(values, casts, reference ? REFERENCE_MODE_SIDES.tracing : tracingResolution, speed),
     probeCache: values.viewProbeCache && casts,
     cache: resolveProbeCache(values, rows, light),
     occlusion,

@@ -1,0 +1,66 @@
+import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
+
+/** The share of a probe's guided rays drawn evenly over the directions its pixels ask: the defensive half of the mixture, which
+ *  holds a ray's weight under `1 / (share · rays)` times the directions asked, however dark the light makes them. */
+export const GUIDED_EVEN_SHARE = 0.25
+
+/**
+ * THE GUIDED RAYS (`viewProbeGuidedRays`, `SP_FLAG_GUIDED_RAYS`): `sp.shares.y` rays a probe in place of one a texel, drawn where the light
+ * comes from. A texel's probability is a mixture: three quarters its share of the importance sampling's probabilities (`spRayPdf`: the cosine
+ * lobes of the probe's pixels times the light the last image gathered there), one quarter an even share of the texels its pixels ask
+ * (`GUIDED_EVEN_SHARE`); a texel no pixel asks, or under the least probability traced, takes none, as the merges of the sorted rays leave it.
+ * The rays are drawn in strata (`spGuidedRay`): ray `k` of `K` at `(k + ξ) / K` of the sums of the probabilities (`spGuidedScan`, inclusive,
+ * the workgroup's), ξ the tile's blue noise at the rays' turn, so a texel of probability `p` takes `⌊K·p⌋` or `⌈K·p⌉` rays. Each weighs
+ * `1 / (K·p)` (`spRayWeightBits`, read by the composite): the light a texel gathers is, on average, the light of its own ray, whatever the
+ * probabilities. The first ray of a texel is traced through it at its level; a second and the next through one of its four quarters, a level
+ * down — four times the weight for a quarter of the share of the sphere —, the quarters turned by ξ, so each still stands for the whole
+ * texel on average. The rays past `K` are cast nowhere (`SP_RAY_NONE`): the lanes of the trace stand idle in whole waves.
+ */
+export const SP_GUIDED = wgslBlock(
+  'SP_GUIDED',
+  [],
+  `const SP_GUIDED_EVEN:f32=${GUIDED_EVEN_SHARE};
+/** The inclusive sums of the texels' probabilities (\`x\`) and of the texels asked (\`y\`), in the order of the lanes. */
+var<workgroup> guidedSums:array<vec2f,SP_RAYS>;
+/** The sums \`guidedSums\` of the texels up to the probe's lane \`lane\`, from the probability \`pdf\` the importance gives its texel. */
+fn spGuidedScan(lane:u32,pdf:f32){
+ let asked=pdf>=max(sp.weights.z,0.0);
+ guidedSums[lane]=select(vec2f(0.0),vec2f(pdf,1.0),asked);
+ for(var stride=1u;stride<SP_RAYS;stride*=2u){
+  workgroupBarrier();
+  let before=select(vec2f(0.0),guidedSums[max(lane,stride)-stride],lane>=stride);
+  workgroupBarrier();
+  guidedSums[lane]+=before;
+ }
+ workgroupBarrier();
+}
+/** The share of the draws up to a texel of sums \`sums\`, of the probe's totals \`total\`: the importance's, three quarters, and the even
+ *  share of the texels asked, a quarter — all of it where the importance gives no texel any probability. */
+fn spGuidedCdf(sums:vec2f,total:vec2f)->f32{
+ if(total.x<=0.0){return sums.y/total.y;}
+ return (1.0-SP_GUIDED_EVEN)*sums.x/total.x+SP_GUIDED_EVEN*sums.y/total.y;
+}
+/** The ray word of the guided ray \`lane\` (\`spGuidedScan\` done), \`count\` of them, the strata offset by \`xi\`. */
+fn spGuidedRay(lane:u32,count:u32,xi:f32)->u32{
+ let total=guidedSums[SP_RAYS-1u];
+ if(lane>=count||total.y<=0.0){return SP_RAY_NONE;}
+ let u=(f32(lane)+xi)/f32(count);
+ var lo=0u;
+ var hi=SP_RAYS-1u;
+ while(lo<hi){
+  let mid=(lo+hi)/2u;
+  if(spGuidedCdf(guidedSums[mid],total)>u){hi=mid;}else{lo=mid+1u;}
+ }
+ let before=select(0.0,spGuidedCdf(guidedSums[max(lo,1u)-1u],total),lo>0u);
+ let p=spGuidedCdf(guidedSums[lo],total)-before;
+ if(!(p>0.0)){return SP_RAY_NONE;}
+ let weight=1.0/(f32(count)*p);
+ let t=vec2u(lo%SP_TRACE,lo/SP_TRACE);
+ // The rays the strata gave the texel before this one: the first of them is \`⌈K·before − ξ⌉\`.
+ let first=u32(max(ceil(f32(count)*before-xi),0.0));
+ let repeat=lane-min(first,lane);
+ if(repeat==0u){return spPackRay(t,SP_IMPORTANCE_LEVELS)|spRayWeightBits(weight);}
+ let quarter=(repeat-1u+u32(xi*4.0))&3u;
+ return spPackRay(t*2u+vec2u(quarter&1u,quarter>>1u),SP_IMPORTANCE_LEVELS-1u)|spRayWeightBits(4.0*weight);
+}`,
+)
