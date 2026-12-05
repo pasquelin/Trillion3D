@@ -44,6 +44,7 @@ import { TAA_VIEW } from '../post/taa/bindingsWgsl.ts'
 import type { EngineCamera } from '../camera/engineCamera.ts'
 import { frameRecord } from '../frame/frameRecord.ts'
 import { loaded } from './drawColour.ts'
+import { uniformBuffer } from '../gpu/core/uniformBlock.ts'
 
 /**
  * THE COMPOSITION OF THE TRANSLUCENCY (`translucency.ts`) where no pass of the image composes it in its
@@ -196,11 +197,7 @@ export function upsampleGroup(
   let state = reduced.upsample
   if (!state) {
     state = {
-      uniform: device.createBuffer({
-        label: 'Trillion3D translucency upsample',
-        size: UPSAMPLE_WORDS * 4,
-        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-      }),
+      uniform: uniformBuffer(device, 'Trillion3D translucency upsample', UPSAMPLE_WORDS * 4),
       floats: new Float32Array(UPSAMPLE_WORDS),
     } satisfies UpsampleState
     reduced.upsample = state
@@ -364,11 +361,7 @@ const latePipeline = oncePerDevice((device: GPUDevice) => {
       [layersLayout(device), lateLayout(device), upsampleLayout(device)],
       'Trillion3D translucency late upsample',
     ),
-    uniform: device.createBuffer({
-      label: 'Trillion3D translucency late view',
-      size: 32,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    }),
+    uniform: uniformBuffer(device, 'Trillion3D translucency late view', 32),
     groups: new WeakMap<GPUTextureView, GPUBindGroup>(),
     floats: new Float32Array(8),
   }
