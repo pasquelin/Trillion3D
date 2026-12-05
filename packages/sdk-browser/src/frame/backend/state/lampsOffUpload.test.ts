@@ -1,0 +1,54 @@
+// The light buffer while the lights are off (`WebgpuLightState.lampsOn`): its header counts no
+// light, no simple light and no sun, and no simple light's slot goes up — none is read; on again,
+// the buffer goes up whole, the store unchanged.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { written } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { createSceneLightStore } from '../../../../../sdk-core/src/scene/light/store.ts'
+import { LIGHT_BUFFER_AT } from './lightBufferLayout.ts'
+import {
+  createSceneLightContractBuffer,
+  createSunRanksBuffer,
+  SIMPLE_HEADER_AT,
+  uploadSceneLights,
+} from './lightBuffer.ts'
+import { createWebgpuLightState } from './lights.ts'
+
+/** A store of one sun and one simple light, its buffers made on the kit's device. */
+function lit() {
+  const gpu = fakeDevice()
+  const store = createSceneLightStore()
+  store.add({ id: 'sun', kind: 'directional', direction: [0, -1, 0], color: [1, 1, 1] })
+  store.simple.set([{ position: [0, 1, 0], radius: 2, color: [1, 1, 1] }])
+  const lights = createWebgpuLightState(store)
+  lights.buffer = createSceneLightContractBuffer(gpu.device, store)
+  lights.sunRanks = createSunRanksBuffer(gpu.device, store)
+  const writes = () => gpu.writes.filter(({ buffer }) => buffer === lights.buffer)
+  return { gpu, lights, writes }
+}
+
+test('the lights off: the buffer counts none, and no simple light goes up; on again, all go up', () => {
+  const { gpu, lights, writes } = lit()
+  lights.lampsOn = false
+  uploadSceneLights(gpu.device, lights)
+  const at = (offset: number) => writes().filter((write) => write.offset === offset)
+  assert.equal(written(at(0).at(-1)!)[0], 0, 'no light counted')
+  assert.equal(written(at(SIMPLE_HEADER_AT).at(-1)!)[0], 0, 'no simple light counted')
+  const ranks = gpu.writes.filter(({ buffer }) => buffer === lights.sunRanks).at(-1)!
+  assert.equal(written(ranks)[0], 0, 'no sun ranked')
+  // The store's slots go up at the first, the simple lights' after them.
+  const slots = LIGHT_BUFFER_AT.items
+  assert.equal(
+    writes().filter((write) => write.offset > slots && write.offset !== SIMPLE_HEADER_AT).length,
+    0,
+    "no simple light's slot written",
+  )
+  lights.lampsOn = true
+  uploadSceneLights(gpu.device, lights)
+  assert.equal(written(at(SIMPLE_HEADER_AT).at(-1)!)[0], 1, 'on again: counted')
+  assert.ok(
+    writes().some((write) => write.offset > slots),
+    "on again: the simple light's slot written",
+  )
+})

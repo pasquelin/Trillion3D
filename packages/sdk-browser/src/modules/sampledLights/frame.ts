@@ -351,7 +351,7 @@ export function encodeSampledSamples(
 /**
  * Encodes the passes of the sampled lighting still to encode for the image about to be lit: all of them, or, the samples phase having been encoded before the shadow maps
  * (`encodeSampledSamples`), the traces' and the hash. Nothing while the view does not light with it, or while the frame lacks the resources (the device, the surfaces, the depth,
- * the lights, the blue noise) or a pipeline compiles. Returns the samples the later passes shade. `direct` is what the lit image binds (`directLightResources`).
+ * the lights, the blue noise) or a pipeline compiles, nor while the lights are off (`lampsOn`). Returns the samples the later passes shade. `direct` is what the lit image binds (`directLightResources`).
  */
 export function encodeSampledLights(
   rt: WebgpuPagesRuntime,
@@ -361,7 +361,8 @@ export function encodeSampledLights(
   const values = followSampledLights(rt)
   direct.sampledLight = undefined
   if (rt.gpu.device) tickKits(rt, rt.gpu.device)
-  if (!values.sampledLights) {
+  // The lights off (`lampsOn`): none to sample, what it holds let go as with its setting off.
+  if (!values.sampledLights || !rt.lights.lampsOn) {
     holdLit(rt, undefined)
     if (rt.gpu.device) releaseKitStates(rt.gpu, rt.gpu.device, rt.run.frame)
     return undefined
@@ -462,7 +463,7 @@ const readsRanks = (values: SampledLightsSettings) =>
 
 /**
  * Measures the change of each light's power since the image before, once an image, before anything that samples the lights reads it (the surfaces' draw, the volume's): the ratios are
- * then this image's. Nothing while the sampled lighting is off or the pass compiles.
+ * then this image's. Nothing while the sampled lighting is off, the lights are off (`lampsOn`) or the pass compiles.
  */
 export function encodeLightPower(
   rt: WebgpuPagesRuntime,
@@ -473,7 +474,7 @@ export function encodeLightPower(
   const values = followSampledLights(rt)
   const { device, deferred } = rt.gpu
   const buffer = rt.lights.buffer
-  if (!values.sampledLights || !device || !deferred || !buffer) return
+  if (!values.sampledLights || !rt.lights.lampsOn || !device || !deferred || !buffer) return
   const record = viewRecord(rt.gpu, device)
   const held = powerPartOf(rt, device, record)
   const input = heldOf(rt).power

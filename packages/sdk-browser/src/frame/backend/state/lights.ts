@@ -84,6 +84,9 @@ export interface WebgpuLightState {
   lampsOn: boolean
   /** `lampsOn` as the buffer last went up: a turn of it writes the buffer again (`uploadSceneLights`). */
   uploadedLamps: boolean
+  /** How many times `lampsOn` turned: a turn is a change of the light's transport
+   *  (`lightTransportEpoch`), as a light added or removed is. */
+  lampsTurns: number
   uploadedEpoch: number // store revision already pushed: an image with no change writes nothing
   /** The simple lights' epoch already pushed (`SimpleLights.epoch`). */
   uploadedSimple: number
@@ -123,6 +126,7 @@ export function createWebgpuLightState(store?: SceneLightStore): WebgpuLightStat
     casterPeak: createCasterPeak(),
     lampsOn: true,
     uploadedLamps: true,
+    lampsTurns: 0,
     uploadedEpoch: 0,
     uploadedSimple: -1,
     drawn: createDrawnLights(),
@@ -132,6 +136,12 @@ export function createWebgpuLightState(store?: SceneLightStore): WebgpuLightStat
     firstFrameLogged: false,
   }
 }
+
+/** The light's transport as the probes and the surface atlas's lighting follow it: the store's
+ *  (`SceneLightStore.transportEpoch`), moved too by each turn of the lights on or off
+ *  (`lampsTurns`), so what bounced of a light gone is traced again. */
+export const lightTransportEpoch = ({ store, lampsTurns }: WebgpuLightState) =>
+  store.transportEpoch + lampsTurns
 
 /**
  * True while the shadows can still change what the image shows: the paged shadow maps still

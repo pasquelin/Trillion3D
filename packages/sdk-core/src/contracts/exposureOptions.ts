@@ -153,11 +153,8 @@ const EXPOSURE_LUMINANCE_METHODS = ['uniform', 'ntsc', 'workingSpace'] as const
  * neighbourhood — a bilateral grid of the half-size image, which keeps the edges, blended with a
  * wide blur of it —, and a detail layer, what the pixel adds to it; the base is pulled toward
  * middle grey by a contrast scale, the detail kept by its strength. It runs on the lit image after
- * the exposure and before the curve, on by default: both contrasts are 0.8, a new project's (1 would be neutral);
- * `localExposure` (on) off draws none of it, whatever the contrasts and the curves say.
- * A contrast of 1 for
- * both layers with a detail strength of 1 would leave the image as it is, drawing none of it. Each
- * setting has its default:
+ * the exposure and before the curve, on by default (`localExposure`, off drawing none of it): both
+ * contrasts are 0.8, a new project's; 1 for both with a detail strength of 1 draws none. Defaults:
  * - `localExposureHighlightContrast` (0.8) and `localExposureShadowContrast` (0.8): the scale of
  *   the base layer above and under middle grey; under 1 the highlights come down and the shadows
  *   come up;

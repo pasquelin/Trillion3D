@@ -11,6 +11,7 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
 test('a specified cubemap handed the backdrop’s picture in place of its cube lights the world', () => {
   const rt = {
+    context: {},
     bounce: {},
     gpu: {},
     views: { active: { overrides: { skyLighting: true } } },

@@ -1,6 +1,6 @@
 // A session that draws every system the debug panel turns off, each switch its own (the panel's
 // systems group, `../modules/stats/panel/systems.ts`): the rest grid's floor and caster under a sun
-// that faces the main view and asks for shafts, one cube capture (`capturesSession.fixture.ts`), the
+// that faces the main view and asks for shafts, one cube capture of 5 m around the origin, the
 // meshes' imprints the surface atlas captures, a sky of air and clouds, and an effect chain of a
 // bloom and a motion blur, on the kit's device. What it encoded is read by its passes' labels, a
 // system's labels its own (`SYSTEM_PASSES`).
@@ -14,8 +14,10 @@ import { EffectChain } from '../../../sdk-core/src/world/effect/chain.ts'
 import { Bloom } from '../../../sdk-core/src/world/effect/bloom.ts'
 import { MotionBlur } from '../../../sdk-core/src/world/effect/motionBlur.ts'
 import type { EffectKind } from '../../../sdk-core/src/world/effect/chain.ts'
+import { createSceneCubeCaptureStore } from '../../../sdk-core/src/scene/cubeCapture/store.ts'
 // The device first: the kit's device loads the SDK module before any engine module.
-import { capturesSession } from '../modules/cubeCaptures/capturesSession.fixture.ts'
+import { gridModuleSession } from './restGridModuleSession.fixture.ts'
+import { MEMBERS } from './restGridScenes.fixture.ts'
 import { applySkyToRuntime } from '../modules/sky/kit.fixture.ts'
 import { createEffectsGate } from '../modules/effects/world/engine.ts'
 import { families } from '../session/host/families.ts'
@@ -99,8 +101,10 @@ export async function systemsSession(
 ) {
   await families.effects.load()
   const effects = new EffectChain().add(new Bloom()).add(new MotionBlur())
-  const session = capturesSession(settings, true, {
-    ...{ meshImprints: IMPRINTS, effects },
+  const captures = createSceneCubeCaptureStore()
+  captures.add({ id: 'hall', influenceRadius: 5 })
+  const session = gridModuleSession([MEMBERS.floor(), MEMBERS.caster()], settings, {
+    ...{ meshImprints: IMPRINTS, effects, sceneCubeCapture: captures },
     ...context,
   } as Partial<EngineContext>)
   const { rt, gpu } = session
