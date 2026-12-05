@@ -18,9 +18,12 @@ import { clockMoves } from '../../materials/graph/clocks.ts'
 import { followAtlasModule } from '../../frame/slots/moduleFollow.ts'
 import {
   createLightPatternPlanner,
+  createWearingWalk,
   forgetLightPatternPlan,
   lightsWearing,
+  nextWearing,
   planLightPatterns,
+  startWearing,
   type AtlasShape,
   type LightPatternPlan,
   type LightPatternPlanner,
@@ -133,6 +136,10 @@ function nameRefusal(rt: Rt, material: Material) {
   })
 }
 
+/** The walks of the lights that wear a light pattern `askLightPatternPrograms` and `standaloneLightPatterns` refill. */
+const asking = createWearingWalk(),
+  apart = createWearingWalk()
+
 /** At the frame's entry: starts the compile of the program of every material a light wears, so that
  *  the frames wait for it and none draws a slot before its program is there. */
 export function askLightPatternPrograms(rt: Rt, device: GPUDevice) {
@@ -141,14 +148,10 @@ export function askLightPatternPrograms(rt: Rt, device: GPUDevice) {
     shape = shapeOf(rt, device),
     format = lightPatternFormatOf(rt),
     { store } = rt.lights
-  // The walk of `lightsWearing` without its records: asked at every image.
-  let left = store.lightPatternCount
-  for (let slot = 0; slot < store.count && left > 0; slot++) {
-    const named = store.light(store.ids[slot])?.lightPattern
-    if (named === undefined) continue
-    left--
-    const material = lightPatternMaterialOf(named)
-    if (!material) continue
+  // Asked at every image: the walk is refilled in place.
+  const walk = startWearing(asking, store)
+  while (nextWearing(walk, store, lightPatternMaterialOf)) {
+    const { material } = walk
     nameRefusal(rt, material)
     frame.atlas.ask(material, shape, format)
   }
@@ -224,14 +227,11 @@ export function standaloneLightPatterns(rt: Rt): readonly StandaloneLight[] {
   held.version = version
   const { lights } = held
   let count = 0
-  // The walk of `lightsWearing`, its records the list's own.
-  let left = store.lightPatternCount
-  for (let slot = 0; slot < store.count && left > 0; slot++) {
-    const light = store.light(store.ids[slot])
-    if (light?.lightPattern === undefined) continue
-    left--
-    const material = lightPatternMaterialOf(light.lightPattern)
-    if (!material || (plan && plan.entryOf[slot]! > 0)) continue
+  // The walk's records are the list's own.
+  const walk = startWearing(apart, store)
+  while (nextWearing(walk, store, lightPatternMaterialOf)) {
+    const { slot, light, material } = walk
+    if (plan && plan.entryOf[slot]! > 0) continue
     const kept = (lights[count++] ??= { slot, light, material })
     kept.slot = slot
     kept.light = light
