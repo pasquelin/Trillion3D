@@ -1,6 +1,7 @@
 // What a capture saw lands on the CPU once its read-back is mapped (`landSeen`): its sight handed
 // on, a read-back a later one superseded or one of a capture let go ignored, and the layer's small
-// buffer unmapped and free for the next in every case — landed, ignored or refused.
+// buffer unmapped and free for the next in every case — landed, ignored or refused, a refused one
+// handing on no sight, so the capture's reach stands in.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
@@ -116,6 +117,6 @@ test('a read-back superseded, or of a capture let go, is ignored; a refused one 
   )
   refused.refuse()
   await settled()
-  assert.equal(told.length, 1, 'refused')
+  assert.deepEqual(told.slice(1), [undefined], 'refused: no sight, its reach stands in')
   assert.equal(r.mapping.size, 0, 'every layer free')
 })

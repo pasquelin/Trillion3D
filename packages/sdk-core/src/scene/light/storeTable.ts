@@ -10,7 +10,6 @@ import {
   type SceneLight,
   type SceneLightingView,
 } from './contracts.ts'
-import { type SceneEnvironment, validateSceneEnvironment } from '../core/environment.ts'
 import { sameSceneLight } from './equal.ts'
 import { sameSourceTexture } from './lightSourceTexture.ts'
 import {
@@ -38,7 +37,7 @@ import { NO_LIGHT_SHADOW_VIEW, type LightShadowView } from './shadowedBits.ts'
 import { contactShadowOfLight, sameLightContactShadow } from './lightContactShadow.ts'
 import { createLightRanks } from './lightRanks.ts'
 import { profileLaneOf, profileSliceOf } from './lightProfile.ts'
-import { createEnvironmentBlock, skyEnvironmentMoved } from './environmentBlock.ts'
+import { createEnvironmentBlock } from './environmentBlock.ts'
 
 /** What a light store holds: the packed table and its parts, the lights' records and the counters
  *  that tell a reader something changed. The functions below are its operations. */
@@ -179,7 +178,7 @@ function writeSlot(
  *  where it wrote nothing a capture of the sky reads (`sky` false). Every other bump of the epoch
  *  moves the sky's key (`skyInputsEpoch`): a change the writer does not prove foreign to the sky
  *  makes its cube again. */
-function publish(table: LightTable, sky: boolean) {
+export function publish(table: LightTable, sky: boolean) {
   table.epoch++
   if (!sky) table.notSky++
 }
@@ -363,47 +362,10 @@ export function removeLight(table: LightTable, id: string) {
   table.membersEpoch++
 }
 
-/** Sets the environment; whether it changed. */
-export function setTableEnvironment(table: LightTable, next: SceneEnvironment) {
-  // Same rule as `setLight`: an exposure reset as-is does not stale the frame.
-  const held = table.environment.current
-  const change = table.environment.set(validateSceneEnvironment(next))
-  if (change === 'same') return false
-  if (change === 'untransported') table.notTransport++
-  table.sceneWide++
-  table.suns.environmentChanged()
-  publish(table, skyEnvironmentMoved(held, table.environment.current!))
-  return true
-}
-
-/** What lights the whole scene and is no one light's moved: the epoch with it (`sceneWide`). */
-export function moveSceneWide(table: LightTable) {
-  table.epoch++
-  table.sceneWide++
-}
-
-/** Sets what the host asks to see; whether it changed. */
-export function setTableView(table: LightTable, next: SceneLightingView) {
-  if (table.view === next) return false
-  table.view = next
-  moveSceneWide(table)
-  // No capture of the sky reads the lighting view (`skyInputsEpoch`).
-  table.notSky++
-  return true
-}
-
-/** Turns the air on or off for the lights. */
-export function setTableAir(table: LightTable, on: boolean) {
-  if (on === table.airOn) return
-  table.airOn = on
-  table.suns.environmentChanged()
-  moveSceneWide(table)
-}
-
 /**
  * Folds the lights with the view's settings `view`, the fields `held` carries (the others of `view` are not the lights'): when any differs
  * from what the lights were folded with, `held` takes them, `rewrite` writes the lanes that depend on them again for every light, `after`
- * (the counts that depend on them) runs and the epoch is published, as a change of the air is (`setTableAir`); no light moved, no
+ * (the counts that depend on them) runs and the epoch is published, as a change of the air is (`setTableAir`, `storeWide.ts`); no light moved, no
  * shadow page is staled, and no light transport changed. A capture of the sky reads the fold where `gpu` says the lanes rewritten are
  * the GPU's and a light it reads is among them (`SunBlocks.reads`).
  */

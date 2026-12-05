@@ -20,6 +20,7 @@ import {
   captureKey,
   settleDrawn,
   sightLanded,
+  type Begun,
   type CaptureHeld,
 } from './schedule.ts'
 import { encodeSeenRead, landSeen } from './seenRead.ts'
@@ -128,20 +129,20 @@ function finish(s: CaptureState, t: CaptureTargets, layer: number, run: CaptureR
 }
 
 /** The capture `c`, held as `at`, made from the faces in the scratch cube of `t`, its drawing begun
- *  at look `begun`: its cube written, it is no longer stale unless a change reached it since
+ *  as `begun`: its cube written, it is no longer stale unless a change reached it since
  *  (`settleDrawn`), and what it saw read back (`landSeen`). */
 function made(
   s: CaptureState,
   t: CaptureTargets,
   c: ResolvedCubeCapture,
   at: CaptureHeld,
-  begun: number,
+  begun: Begun,
   run: CaptureRun,
 ) {
   const read = finish(s, t, at.layer, run)
-  settleDrawn(at, begun)
+  settleDrawn(at, begun.look)
   const landed = (seen: Parameters<typeof sightLanded>[1]) =>
-    sightLanded(at, seen, s.look, c, s.latest?.captures ?? [c])
+    sightLanded(at, seen, s.look, c, s.latest?.captures ?? [c], begun.drawing)
   if (read)
     landSeen(
       read,
@@ -177,8 +178,7 @@ export async function capture(
   // The scene is drawn as it stands now, over the scratch cube: a capture redone stops, and a change
   // from here on asks this one again (`settleDrawn`).
   s.redo = undefined
-  const begun = s.look
-  beginDrawing(at)
+  const begun = beginDrawing(at, s.look)
   try {
     await host.captureHdrViews({
       size: side * run.settings.cubeCaptureSupersample,
@@ -198,7 +198,7 @@ export async function capture(
   } catch (error) {
     if (retryable(error)) return 'waits'
     at.key = key
-    settleDrawn(at, begun)
+    settleDrawn(at, begun.look)
     s.version++
     s.told.failed(error)
     return 'moved'
@@ -212,8 +212,7 @@ function redoOf(s: CaptureState, c: ResolvedCubeCapture) {
   const t = s.targets!
   const { redo } = s
   if (redo && redo.at === at && redo.targets === t) return redo
-  beginDrawing(at)
-  return (s.redo = { id: c.id, at, targets: t, face: 0, begun: s.look })
+  return (s.redo = { id: c.id, at, targets: t, face: 0, begun: beginDrawing(at, s.look) })
 }
 
 /** Draws the next face of the capture `c` a change of the scene reached, aside, into the scratch cube;
@@ -246,7 +245,7 @@ export async function redoFace(
     if (retryable(error)) return 'waits'
     // Refused for good: asked again only by a change since it began.
     s.redo = undefined
-    settleDrawn(at, redo.begun)
+    settleDrawn(at, redo.begun.look)
     s.told.failed(error)
     return 'moved'
   }
