@@ -615,6 +615,13 @@ function editorWords(write: Write) {
   }
 }
 
+/** A source's decision on a module as the page writes it: off `false`, on with every part at its
+ *  default `true`, else its parts; none where the source holds none. */
+const pageWordOf = (decision: ModuleDecision | undefined): ModuleOption => {
+  if (decision === undefined || decision === false) return decision
+  return Object.keys(decision.parts).length ? decision.parts : true
+}
+
 /**
  * The page's words on the modules (`world.modules`), written through `write`: they hold over the
  * scene's and the quality's, under the editor's (`editor`). A sky option no source could hold is
@@ -629,6 +636,9 @@ function pageWords(manager: ModuleManager<ModuleName, Context>, write: Write) {
     clear: (name: ModuleName) => write('page', name, null),
     /** Whether module `name` runs now and who decided, with each part off or its merged fields. */
     state: (name: ModuleName) => manager.state(name),
+    /** The page's own word on module `name` as it wrote it: `false`, `true`, its parts, or none
+     *  where it wrote none — whatever the editor's and the other sources say. */
+    word: (name: ModuleName) => pageWordOf(manager.word('page', name)),
     /** Every module of the engine, in its order: its name, summary, parts, requirements, default
      *  and state now (`ModuleInfo`), a frozen snapshot — what an editor's list of modules shows. */
     list: () => listOf(manager),
