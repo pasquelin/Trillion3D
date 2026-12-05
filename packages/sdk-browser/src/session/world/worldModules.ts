@@ -1,3 +1,4 @@
+import { moduleOfWorldGone } from '../../../../sdk-core/src/contracts/errorCodes.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import {
   createModuleManager,
@@ -354,8 +355,8 @@ const mountedStats = (
  *  that has no update hook. */
 const statsHooks = (held: StatsHeld): ModuleHooks<Context, Run> => ({
   start: (context, parts) => (held.run = { parts, ...mountedStats(context, held.asked, parts) }),
-  // The run let go before its stop: a word its panel gives back as it closes (`createSystemKeeps`)
-  // finds no run to follow (`statsPanels.follow`), so none is mounted again over the one stopping.
+  // The run let go before its stop, a guard: no settle follows the panels while one stops (a word
+  // written then waits for the apply under way, `settler`), and none ever finds this run again.
   stop(run) {
     if (held.run === run) held.run = undefined
     ;(run as StatsRun).handle.stop()
@@ -766,7 +767,7 @@ export function createWorldModules(host: ModulesHost) {
     () => panels.follow(),
     () => disposed,
   )
-  const panels = statsPanels(stats, manager, context, settle)
+  const panels = statsPanels(stats, manager, context, settle, () => disposed)
   const write = writer(manager, settle, context)
   const page = pageWords(manager, write)
   return {
@@ -888,13 +889,14 @@ function settler(
  * mounted for the panel (`follow`). The panel's close gives the page's word back to the one before,
  * unless the page wrote its own meanwhile, which holds; the module stopped while the panel shows
  * closes it, so what shows is what the switch says. A panel opened over another takes its place and
- * the word before the first.
+ * the word before the first. A world disposed (`gone`) opens none.
  */
 function statsPanels(
   held: StatsHeld,
   manager: ModuleManager<ModuleName, Context>,
   context: Context,
   settle: () => void,
+  gone: () => boolean,
 ) {
   // Whether the page's word on the module is still the one `ask` wrote.
   const ours = (ask: StatsAsk) => {
@@ -921,8 +923,11 @@ function statsPanels(
       }
       return false
     },
-    /** Opens the panel `options` asks through the module's switch; its handle's `stop` closes it. */
+    /** Opens the panel `options` asks through the module's switch; its handle's `stop` closes it.
+     *  Refused on a world disposed, as every call on its modules is (`moduleOfWorldGone`): nothing
+     *  written. */
     open({ parts, ...shown }: StatsOptions): StatsHandle {
+      if (gone()) throw moduleOfWorldGone('startStats', 'stats')
       const { asked } = held
       const ask: StatsAsk = {
         shown,
