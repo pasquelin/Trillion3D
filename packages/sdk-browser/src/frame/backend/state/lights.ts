@@ -79,6 +79,11 @@ export interface WebgpuLightState {
   /** The most casters a frame found and the room they are listed in, followed for the session
    *  (`../../../lighting/shadows/casters/casterRoom.ts`), whatever shadow set draws. */
   casterPeak: PagedShadowCasterPeak
+  /** Whether the lights shine this image (`lampsShine`, the setting `directLights`), followed at its
+   *  lights' start (`encodeDirectLights`): off, the buffer goes up with no light counted. */
+  lampsOn: boolean
+  /** `lampsOn` as the buffer last went up: a turn of it writes the buffer again (`uploadSceneLights`). */
+  uploadedLamps: boolean
   uploadedEpoch: number // store revision already pushed: an image with no change writes nothing
   /** The simple lights' epoch already pushed (`SimpleLights.epoch`). */
   uploadedSimple: number
@@ -116,6 +121,8 @@ export function createWebgpuLightState(store?: SceneLightStore): WebgpuLightStat
     casts: undefined,
     casters: undefined,
     casterPeak: createCasterPeak(),
+    lampsOn: true,
+    uploadedLamps: true,
     uploadedEpoch: 0,
     uploadedSimple: -1,
     drawn: createDrawnLights(),
@@ -153,6 +160,7 @@ export function shadowsArrived(lights: WebgpuLightState) {
 export const shadowsAwaited = (lights: WebgpuLightState, pictured: boolean) =>
   pictured ? shadowsUnsettled(lights) : !shadowsArrived(lights)
 
-/** The paged shadow maps the image waits for: none in a scene without a shadow light or an unlit view. */
-const mapsWaitedFor = ({ store, pagedShadow }: WebgpuLightState) =>
-  pagedShadow && store.count && !store.unlit ? pagedShadow : undefined
+/** The paged shadow maps the image waits for: none in a scene without a shadow light, an unlit view or
+ *  an image whose lights are off (`lampsOn`). */
+const mapsWaitedFor = ({ store, pagedShadow, lampsOn }: WebgpuLightState) =>
+  pagedShadow && store.count && !store.unlit && lampsOn ? pagedShadow : undefined
