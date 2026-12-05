@@ -2,7 +2,8 @@ import { postSamplers } from '../../../gpu/core/postSamplers.ts'
 import { KEEP_ALPHA, LIGHT_THROUGH } from '../../../materials/surface/materialBlending.ts'
 import { preparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
 import { askedWhileLoading } from '../../../lighting/deferred/compileLedger.ts'
-import { commitOnSubmit, retire } from '../../../gpu/core/frameRetire.ts'
+import { retire } from '../../../gpu/core/frameRetire.ts'
+import { resetHistory, stampRecord, type StampKind } from '../../../gpu/core/stampOnSubmit.ts'
 import { createCachedGroup } from '../../../gpu/bind/cachedGroup.ts'
 import { drawFullscreenTriangle, FULLSCREEN_ENTRY } from '../../../gpu/shader/fullscreenTriangle.ts'
 import { CUBE_FACES, SKY_LIGHT_CUBE_FORMAT } from './layout.ts'
@@ -236,12 +237,27 @@ function copyFace(
         blockEntry(c, face),
       ]))
   // The face is held once the encoder that copies it is submitted: one dropped leaves the cube as it was.
-  if (copied && depthCopied)
-    commitOnSubmit(encoder, () => {
-      c.written |= 1 << face
-      c.revision++
-    })
+  if (copied && depthCopied) {
+    const held = stampRecord(encoder, c, FACES)
+    held.faces |= 1 << face
+    held.count++
+  }
   return false
+}
+
+/** The faces an encoder copied into a cube, and how many copies: the cube's once it is submitted
+ *  (`stampRecord`), each copy a revision — one record an encoder, no closure a face. */
+type CopiedFaces = { faces: number; count: number }
+const FACES: StampKind<Cube, CopiedFaces> = {
+  make: () => ({ faces: 0, count: 0 }),
+  clear(copied) {
+    copied.faces = 0
+    copied.count = 0
+  },
+  apply(c, copied) {
+    c.written |= copied.faces
+    c.revision += copied.count
+  },
 }
 
 /** `SkyMeshes.drawFace` of the cube `c`. */
@@ -272,6 +288,8 @@ export function createSkyMeshes(device: GPUDevice, width: number, depthBuffer: b
       return c.revision
     },
     drop(face) {
+      // A copy in flight holds the face as it was: none of the cube's lands (`resetHistory`).
+      resetHistory(c)
       if (!(c.written & (1 << face))) return
       c.written &= ~(1 << face)
       c.revision++

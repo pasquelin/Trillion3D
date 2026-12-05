@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import { advanceImageNumber } from './imageNumber.ts'
 import { createImageClock, imageAtMs } from '../../diagnostic/time/imageClock.ts'
 
-const session = () => ({ frame: 0, frameHeld: false, heldEmpty: false })
+const session = () => ({ frame: 0, images: 0, frameHeld: false, heldEmpty: false })
 
 test("the world's image number runs on across its sessions; a session's own starts again", () => {
   const clock = createImageClock()
@@ -20,11 +20,20 @@ test("the world's image number runs on across its sessions; a session's own star
 
 test('a frame held on an answer moves neither number; a still image held moves both', () => {
   const clock = createImageClock()
-  const run = { frame: 0, frameHeld: false, heldEmpty: false }
+  const run = { frame: 0, images: 0, frameHeld: false, heldEmpty: false }
   advanceImageNumber(run, true, clock)
   assert.deepEqual([run.frame, clock.images], [0, 0], 'held on an answer: no image')
   advanceImageNumber({ ...run, frameHeld: true }, true, clock)
   assert.equal(clock.images, 1, 'a still image held is an image')
+})
+
+test("a frame asked and not drawn moves the frame, no image counted: the session's nor the world's", () => {
+  const clock = createImageClock()
+  const run = session()
+  advanceImageNumber(run, false, clock, false)
+  assert.deepEqual([run.frame, run.images, clock.images], [1, 0, 0])
+  advanceImageNumber(run, false, clock)
+  assert.deepEqual([run.frame, run.images, clock.images], [2, 1, 1])
 })
 
 test("an image's time is since the world started", () => {

@@ -75,6 +75,7 @@ export function packDagSelection(roots: readonly DagRoot[], capacity?: DagCapaci
     live: p.live,
     parentNodes: p.parentNodes,
     ...(p.parentNode && { parentNode: p.parentNode }),
+    ...(p.standIn && { standIn: p.standIn }),
     ...(room && { shared }),
     ...(tree && { placementTree: tree }),
     ...(roomTree && { roomTree }),

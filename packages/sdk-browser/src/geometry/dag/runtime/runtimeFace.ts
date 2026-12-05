@@ -1,6 +1,6 @@
 import { joined, type JoinedObject } from '../../../../../sdk-core/src/runtime/joined.ts'
 import type { GpuSelection } from '../../../gpu/core/selection.ts'
-import { growthAsked, holdListCaps } from '../queueGrowth.ts'
+import { commitGrownTables, dropGrownTables, holdListCaps } from '../queueGrowth.ts'
 import { recutMain } from './runtimeState.ts'
 import { createAsideCut } from '../aside.ts'
 import { WORLD_ROOT_MARK } from '../worlds/worldLinks.ts'
@@ -57,8 +57,9 @@ export function selectionTables(run: DagRun): TablesFace {
   const { resources, uploadResidency, links } = run
   const { packed, pageCount, frames } = resources
   return joined({
+    // The tables its growth made beside it and not in place yet among them, from their making.
     get gpuBytes() {
-      return cutBytes(resources)
+      return cutBytes(resources) + resources.beside.bytes
     },
     get hostBytes() {
       return frames.originBytes + uploadResidency.hostBytes + (links?.hostBytes ?? 0)
@@ -97,10 +98,12 @@ type PosesFace = JoinedObject &
   Pick<
     GpuSelection,
     | 'keepPoses'
+    | 'posesDrawing'
     | 'posesDrawn'
     | 'followPoses'
     | 'poses'
     | 'keepPosesOf'
+    | 'takeWorldsOf'
     | 'posesMoving'
     | 'composedPlacement'
     | 'unlinked'
@@ -118,6 +121,7 @@ export function selectionPoses(run: DagRun, live: () => boolean): PosesFace {
   const { frames, packed } = run.resources
   return joined({
     keepPoses: () => live() && frames.previous.keep(),
+    posesDrawing: () => frames.previous.drawing(),
     posesDrawn: () => frames.previous.drawn(),
     followPoses: (pairs, count, weak) =>
       void (live() && frames.previous.follow(pairs, count, weak)),
@@ -129,6 +133,7 @@ export function selectionPoses(run: DagRun, live: () => boolean): PosesFace {
         if (at >= 0) rewritePlacement(run, at)
       }
     },
+    takeWorldsOf: (older, ranks) => frames.previous.adoptWorlds(older.poses, ranks),
     get posesMoving() {
       return frames.previous.moving
     },
@@ -159,6 +164,7 @@ type WorldsFace = JoinedObject &
     | 'world'
     | 'cellStates'
     | 'worldRevision'
+    | 'epoch'
     | 'updateWorlds'
     | 'placeInCell'
     | 'waitRow'
@@ -193,6 +199,12 @@ export function selectionWorlds(run: DagRun, live: () => boolean): WorldsFace {
     get worldRevision() {
       return state.worldRevision
     },
+    get epoch() {
+      return state.epoch
+    },
+    set epoch(epoch) {
+      state.epoch = epoch
+    },
     updateWorlds: (next, named) => updateRuntimeWorlds(run, next, named),
     placeInCell: (w, cell, instance, file, main, actor) =>
       links?.placeInCell(w, cell, instance, file, main, actor),
@@ -217,6 +229,7 @@ type PlacementsFace = JoinedObject &
   Pick<
     GpuSelection,
     | 'growing'
+    | 'commitGrownTables'
     | 'cutHeld'
     | 'holdLists'
     | 'appendRoots'
@@ -243,9 +256,10 @@ export function selectionPlacements(run: DagRun, live: () => boolean): Placement
     get growing() {
       return state.growing
     },
-    // What `tablesHeld` says, asked without growing anything.
+    commitGrownTables: () => live() && commitGrownTables(state),
+    // What `tablesHeld` says, asked without growing anything: tables grown are made beside.
     get cutHeld() {
-      return state.disposed || state.dead || !!state.growing || growthAsked(resources, state)
+      return state.disposed || state.dead
     },
     holdLists: (caps) => live() && holdListCaps(resources, state, caps),
     appendRoots: (roots) => appendRoots(run, roots),
@@ -263,7 +277,8 @@ export function selectionPlacements(run: DagRun, live: () => boolean): Placement
         mark | (resources.packed.mark[w] & (WORLD_ROOT_MARK | DRAW_MARKS | ROOT_PARENT_MARK)),
       ),
     drawDistanceWorld: (w, distance) => live() && writeDrawDistance(run, w, distance),
-    rootParentWorld: (w, parent) => !live() || writeRootParentWords(run, w, parent),
+    rootParentWorld: (w, parent, standIn) =>
+      !live() || writeRootParentWords(run, w, parent, standIn),
     get drawDistances() {
       return !!resources.packed.drawDistance
     },
@@ -337,6 +352,8 @@ export function selectionCut(run: DagRun, live: () => boolean, syncTables: () =>
     dispose() {
       state.disposed = true
       state.dead = true
+      // Tables made beside and not in place yet are none of the resources it releases.
+      dropGrownTables(state)
       run.tree?.dispose()
       state.pending = state.pending.catch(() => {})
       resources.readbacks.destroy()

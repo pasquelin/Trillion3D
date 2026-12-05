@@ -13,6 +13,7 @@
 // telling it on a still image
 // (`s/layerTerms\.reach = layerTerms\.still \? 0 : stillReachOf/layerTerms.reach = stillReachOf/` in
 // `frame.ts`).
+import { commitSubmitted } from '../../gpu/core/frameRetire.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
@@ -29,6 +30,13 @@ import {
   taaForgettingImages,
   taaHistoryImages,
 } from './landing.ts'
+
+/** An image's camera counted, its encoder submitted as the frame entry submits it (`standCamera`). */
+function stand(frame: Parameters<typeof standCamera>[0], cam: Parameters<typeof standCamera>[1]) {
+  const encoder = {} as GPUCommandEncoder
+  standCamera(frame, cam, encoder)
+  commitSubmitted(encoder)
+}
 
 /** A camera whose view-projection moves it `x` along its first axis. */
 const camera = (x: number) => {
@@ -48,16 +56,16 @@ test('the images a camera stood are counted in a row: none past a move, nor with
     eye: new Float64Array(3),
     image: 7,
   }
-  standCamera(frame, still)
-  standCamera(frame, still)
+  stand(frame, still)
+  stand(frame, still)
   assert.equal(frame.stood, 2)
-  standCamera(frame, moved)
+  stand(frame, moved)
   assert.equal(frame.stood, 0, 'moved')
-  standCamera(frame, still)
+  stand(frame, still)
   assert.equal(frame.stood, 1)
   dropTaaHistory(frame)
   assert.equal(frame.stood, 0, 'dropped')
-  standCamera(frame, still)
+  stand(frame, still)
   assert.equal(frame.stood, 0, 'no history')
 })
 

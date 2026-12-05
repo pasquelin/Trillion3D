@@ -1,4 +1,5 @@
-// A growth of the cut's tables that throws (`queueDagGrowth`, asked by `tablesHeld`): what a join
+// A growth of the cut's tables that throws (`queueDagGrowth`, asked by `tablesHeld`, which never
+// holds the frame's cut for it — the tables grow beside the ones in place): what a join
 // waits for (`GpuSelection.growing`, `../../placement/growth/grownCutStart.ts`, `cutAhead`) settles
 // as the growth ends and never rejects — the join goes on, a growth it does not own failing —, and
 // the failure is still told, the owner's work (`behind`, `state.pending`) that a drain and a landing
@@ -16,6 +17,7 @@ function throwingGrowth(failure: Error) {
     readbacks: { held: () => false },
     visibleCap: 0,
     listCap: 0,
+    beside: { bytes: 0 },
     device: {
       get limits(): never {
         throw failure
@@ -30,7 +32,7 @@ function throwingGrowth(failure: Error) {
 test('a growth that throws fails no join that waits for it, and its failure is still told', async () => {
   const failure = new Error('the device is gone')
   const { resources, state } = throwingGrowth(failure)
-  assert.equal(tablesHeld(resources, state), true, 'no cut while the tables grow')
+  assert.equal(tablesHeld(resources, state), false, 'the frame cuts on the tables in place')
   const growing = state.growing
   assert.ok(growing, 'a growth in flight')
   assert.equal(await growing, undefined, 'the wait settles, not rejected')

@@ -539,7 +539,7 @@ function encodePagedShadowMarking(
   const views = gpu.surfaces!.views()
   const tiles = lights.tiles?.buffer
   const markingFrame = scratch.marking
-  const front = markingFrontLayer(rt, cam, scratch.frontSeen, scratch.markingFront)
+  const front = markingFrontLayer(rt, frame.encoder, cam, scratch.frontSeen, scratch.markingFront)
   markingFrame.mapCount = plan.projectionCount
   markingFrame.claimed = plan.claimedCount
   markingFrame.singleMaps = plan.singleCount
