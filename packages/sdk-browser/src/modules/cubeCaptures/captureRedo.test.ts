@@ -6,71 +6,8 @@
 // brightness, asks nothing.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
-import { CUBE_CAPTURE_RULES } from '../../../../sdk-core/src/contracts/cubeCaptureOptions.ts'
-import { resolveCubeCapture } from '../../../../sdk-core/src/scene/cubeCapture/contracts.ts'
-import type { SceneCaptureHost } from '../sky/kit.fixture.ts'
-import { faceViewCamera } from '../sky/skyLight/engine.ts'
-import { gatedDevice } from '../../lighting/deferred/gatedDevice.fixture.ts'
-import { pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
-import { createCubeCaptures } from './capture.ts'
 import { touch, untouched } from './reach.ts'
-
-const settings = resolveSettings(CUBE_CAPTURE_RULES, {})
-const near = settings.cubeCaptureNearPlane
-const hall = resolveCubeCapture({ id: 'hall', influenceRadius: 5 })
-const porch = resolveCubeCapture({
-  id: 'porch',
-  influenceRadius: 5,
-  matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 10, 0, 0, 1],
-})
-const run = { revision: 1, captures: [hall, porch], settings }
-
-/** A change in a box of a metre around `x` on the x axis. */
-function changedAt(x: number) {
-  const t = untouched()
-  touch(t, [x - 0.5, -0.5, -0.5, x + 0.5, 0.5, 0.5])
-  return t
-}
-
-/** Captures on a gated device, their programs landed, both made whole; what they tell, the cameras
- *  each run asks, and how many times the cube the lighting reads was written. */
-async function madeCaptures() {
-  const gpu = gatedDevice()
-  const told: string[] = []
-  const captures = createCubeCaptures(gpu.device, {
-    failed: (error) => assert.fail(String(error)),
-    landed: () => {},
-    captured: () => void told.push('captured'),
-    due: () => void told.push('due'),
-  })
-  for (let tries = 0; tries < 5 && pipelinesCompiling(gpu.device); tries++) await gpu.land()
-  const asked: Array<ReturnType<typeof faceViewCamera>[]> = []
-  const host: SceneCaptureHost = {
-    captureHdrViews: async (job) => void asked.push([...job.cameras] as (typeof asked)[number]),
-  }
-  for (let made = 0; made < 2; made++) {
-    assert.equal(captures.due(run), true)
-    await captures.run(host)
-  }
-  assert.equal(captures.made, 2)
-  /** How many times the distances the lighting reads were written: one a capture made. */
-  const written = () =>
-    gpu.textureCopies.filter((c) => c.to.texture.label === 'Trillion3D cube capture distances')
-      .length
-  /** One image: the look, then the run it starts where one is due. */
-  const image = async () => {
-    if (captures.due(run)) await captures.run(host)
-  }
-  told.length = 0
-  asked.length = 0
-  return { gpu, captures, told, asked, written, image }
-}
-
-/** Whether `camera` is face `face`'s of a capture seen from `eye`. */
-const isFace = (camera: unknown, face: number, eye: readonly number[]) =>
-  [...(camera as ReturnType<typeof faceViewCamera>).matrix.elements].join() ===
-  [...faceViewCamera(face, eye, near).matrix.elements].join()
+import { changedAt, hall, isFace, madeCaptures, porch, run } from './captureRedo.fixture.ts'
 
 test('a capture a change reaches is drawn again a face per image, its cube read as it was until the six are drawn', async () => {
   const { captures, told, asked, written, image, gpu } = await madeCaptures()
@@ -135,5 +72,21 @@ test('a capture reached again while it is redone is redone once more after, from
   assert.equal(written(), writtenBefore + 2)
   asked.forEach(([camera], at) => assert.ok(isFace(camera, at % 6, [0, 0, 0]), `run ${at}`))
   assert.equal(captures.due(run), false, 'at rest')
+  captures.dispose((held) => held.destroy())
+})
+
+test('each cube made reads back the distances its six faces saw, for its sight', async () => {
+  const { captures, gpu, image } = await madeCaptures()
+  const reads = () =>
+    gpu.textureBufferCopies.filter(
+      (c) =>
+        (c.source as GPUTexelCopyTextureInfo).texture?.label ===
+        'Trillion3D cube capture scratch distances',
+    )
+  assert.equal(reads().length, 2, 'one a capture made whole')
+  captures.touched(changedAt(2), run.captures)
+  for (let at = 0; at < 6; at++) await image()
+  assert.equal(reads().length, 3, 'one more once the redo is whole, none a face')
+  assert.deepEqual(reads()[2].size, { width: 128, height: 128, depthOrArrayLayers: 6 })
   captures.dispose((held) => held.destroy())
 })

@@ -100,3 +100,59 @@ test('a lamp touches its place grown by its range, a sun and the sky light the w
   assert.deepEqual(look(), [])
   sight.dispose()
 })
+
+test('a write at a rank past the list — another session’s — touches nothing', () => {
+  const { look, sight } = sighted()
+  look()
+  rootWritten(7)
+  assert.deepEqual(look(), [])
+  sight.dispose()
+})
+
+test('the store’s light moving with no light changed — the environment, the air — touches the whole world', () => {
+  const { rt, look, sight } = sighted()
+  look()
+  const before = rt.lights.store.transportEpoch
+  rt.lights.store.setView('unlit')
+  assert.notEqual(rt.lights.store.transportEpoch, before, 'the light moved')
+  assert.equal(look(), 'all')
+  assert.deepEqual(look(), [])
+  sight.dispose()
+})
+
+test('a root removed and the ranks compacted touch its box alone', () => {
+  const { roots, rt, look, sight } = sighted()
+  rt.layout.selectionRoots = [...roots, root(20)]
+  look()
+  const [a, , c] = rt.layout.selectionRoots
+  rt.layout.selectionRoots = [a, c]
+  rt.layout.ranksEpoch++
+  rootWritten()
+  assert.deepEqual(look(), [9.5, -0.5, -0.5, 10.5, 0.5, 0.5])
+  sight.dispose()
+})
+
+test('a surface written reads only the roots that wear it, not every root', () => {
+  const { roots, rt, look, sight } = sighted()
+  const worn = { version: 0 } as unknown as PageSurface
+  const other = { version: 0 } as unknown as PageSurface
+  roots[1].worn = { surface: worn }
+  look()
+  let read = 0
+  rt.layout.selectionRoots = new Proxy(roots, {
+    get(target, key, receiver) {
+      if (typeof key === 'string' && /^\d+$/.test(key)) read++
+      return Reflect.get(target, key, receiver)
+    },
+  })
+  // The same list behind another face: the sight reads it as a whole once.
+  look()
+  read = 0
+  surfaceWritten(other)
+  assert.deepEqual(look(), [])
+  assert.equal(read, 0, 'no root read for a surface none wears')
+  surfaceWritten(worn)
+  assert.deepEqual(look(), [9.5, -0.5, -0.5, 10.5, 0.5, 0.5])
+  assert.ok(read <= 1, `${read} roots read`)
+  sight.dispose()
+})

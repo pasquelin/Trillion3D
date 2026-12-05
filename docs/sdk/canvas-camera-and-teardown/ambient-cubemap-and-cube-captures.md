@@ -57,11 +57,13 @@ toward the edge; where captures overlap the smallest is read first, the sky ligh
 light the rough reflection of opaque surfaces (the lobe share neither the screen nor the scene's rays
 answer), over the sky light's; where the scene's reflection ray is answered, the capture adds nothing.
 A capture is drawn between two images, one at a time, and again when its place moves or a face
-setting changes. It is drawn again by itself when what it reaches changes — an object or a light
-entering, leaving, moving or changing inside its box or ball (a lamp grown by its range), a sun, or
-the sky light —: a face per image, the six faces of one capture before another's, its cube read as
-it was until the six are drawn (each face draws the views once, the cause `captureDue`); a change
-while it is redrawn has it redrawn once more after. Its own brightness, shape or transition asks
+setting changes. It is drawn again by itself when what it sees changes — an object or a light
+entering, leaving, moving or changing where its cube saw it, through an opening too (a lamp grown by
+its range), a sun, the environment, or the sky light —: read from the distances its cube holds, and
+until they are read back, from its box or ball grown to the box captures it meets. It is drawn again
+a face per image, the six faces of one capture before another's, the capture waiting longest first,
+its cube read as it was until the six are drawn (each face draws the views once, the cause
+`captureDue`); a change while it is redrawn has it redrawn once more after. Its own brightness, shape or transition asks
 none. `explorer.recaptureCubeCaptures()` redraws all, a still view's too: the ask
 draws the main view once to start them (the cause `reflectionRecapture`), nothing where no capture
 is held. Each capture made draws the

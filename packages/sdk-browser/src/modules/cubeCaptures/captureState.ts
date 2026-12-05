@@ -43,6 +43,8 @@ export interface CaptureState {
   targets: CaptureTargets | undefined
   /** The capture being redone a face per image, none between two. */
   redo: Redo | undefined
+  /** How many changes of the scene were told (`touched`): the look a change is stamped with. */
+  look: number
   running: boolean
   /** Set by `dispose`: a capture still drawing leaves the buffers it freed alone. */
   disposed: boolean
@@ -91,6 +93,7 @@ export function captureState(device: GPUDevice, told: CubeCaptureHearers): Captu
     noDepthView: noDepth.createView(),
     targets: undefined,
     redo: undefined,
+    look: 0,
     running: false,
     disposed: false,
     written: '',
@@ -103,10 +106,12 @@ export function captureState(device: GPUDevice, told: CubeCaptureHearers): Captu
 }
 
 /** The capture being redone a face per image (`redoFace`, `captureDraw.ts`): its name, what it was held as, the cube array its faces
- *  are drawn into, and the face drawn next. */
+ *  are drawn into, the face drawn next and the look it began at. */
 export interface Redo {
   readonly id: string
   readonly at: CaptureHeld
   readonly targets: CaptureTargets
   face: number
+  /** The look it began at (`CaptureState.look`). */
+  readonly begun: number
 }

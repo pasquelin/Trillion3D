@@ -9,6 +9,7 @@ export { createFilterStage, filter, mipChain, type FilterStage } from './capture
 export { writeBlock } from './captureInputs.ts'
 export { faceViewCamera } from './captureScene.ts'
 export { cubeFilterLayouts, cubeFilterStages } from './cubeFilterPipelines.ts'
+export { cubeToScene } from './layout.ts'
 export {
   cubeFaceTargets,
   cubeMipView,
