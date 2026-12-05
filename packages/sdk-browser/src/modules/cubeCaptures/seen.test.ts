@@ -179,3 +179,19 @@ test('a change while the capture is drawn is looked at again with the sight that
   sightLanded(at, sight(5, 20), 5, nearRoom, both)
   assert.equal(at.stale, false, 'nothing changed since: at rest')
 })
+
+test('a sight that lands after the next drawing began leaves that drawing’s changes to its own sight', () => {
+  const { held, at, nearRoom, both } = rooms()
+  at.seen = sight(5, 3)
+  const first = beginDrawing(at)
+  const second = beginDrawing(at)
+  // Behind the door the first drawing saw, in the doorway the second will see through.
+  const t = untouched()
+  touch(t, near(6))
+  markReached(held, both, t, 2)
+  at.stale = false
+  sightLanded(at, sight(5, 3), 3, nearRoom, both, first.drawing)
+  assert.equal(at.stale, false, 'the first drawing’s sight sees not behind the door')
+  sightLanded(at, sight(5, 20), 4, nearRoom, both, second.drawing)
+  assert.equal(at.stale, true, 'the second drawing’s change, by its own sight')
+})

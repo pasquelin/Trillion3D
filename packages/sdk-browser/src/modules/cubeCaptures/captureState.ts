@@ -6,7 +6,7 @@ import type { CubeCaptureHearers } from './captureRun.ts'
 import { CAPTURE_COPY_LAYOUT } from './captureWgsl.ts'
 import { CAPTURE_BLOCK_WORDS } from '../../lighting/cubeCapture/layout.ts'
 import { createCubeCapturePipelines } from './pipelines.ts'
-import type { CaptureHeld } from './schedule.ts'
+import type { Begun, CaptureHeld } from './schedule.ts'
 import type { CaptureTargets } from './targets.ts'
 import { noSeenReads, type SeenReads } from './seenRead.ts'
 
@@ -119,6 +119,6 @@ export interface Redo {
   readonly at: CaptureHeld
   readonly targets: CaptureTargets
   face: number
-  /** The look it began at (`CaptureState.look`). */
-  readonly begun: number
+  /** Its drawing begun: the look and the drawing's number (`beginDrawing`). */
+  readonly begun: Begun
 }

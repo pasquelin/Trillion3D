@@ -189,3 +189,13 @@ test('the store’s light moving for the whole scene touches the whole world, a 
   assert.notEqual(look(), 'all', 'a lamp alone touches its places')
   sight.dispose()
 })
+
+test('an environment change no capture draws — the vignette, the sharpening — touches nothing', () => {
+  const { rt, look, sight } = sighted()
+  const { store } = rt.lights
+  store.setEnvironment({})
+  look()
+  store.setEnvironment({ vignette: 0.5, sharpness: 0.5 })
+  assert.deepEqual(look(), [])
+  sight.dispose()
+})

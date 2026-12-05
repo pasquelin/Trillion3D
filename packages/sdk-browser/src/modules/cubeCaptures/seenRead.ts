@@ -94,7 +94,10 @@ export function landSeen(
       const far = seenFromFolded(new Float32Array(buffer.getMappedRange().slice(0)))
       landed(far && { eye, far })
     })
-    .catch(() => {})
+    // Refused — the device lost, the buffer let go —: no sight, the capture's reach standing in.
+    .catch(() => {
+      if (held() && at.seenAsked === asked) landed(undefined)
+    })
     .finally(() => {
       buffer.unmap()
       reads.mapping.delete(layer)

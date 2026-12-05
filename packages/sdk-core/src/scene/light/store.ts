@@ -27,16 +27,13 @@ import {
   rectAtlasSlotOf,
   removeLight,
   setLight,
-  setTableAir,
-  moveSceneWide,
-  setTableView,
   setTableContactView,
   setTableShadowView,
-  setTableEnvironment,
   setTableRangeView,
   sliceOf,
   type LightTable,
 } from './storeTable.ts'
+import { moveSceneWide, setTableAir, setTableEnvironment, setTableView } from './storeWide.ts'
 
 /** The atmosphere's block as the GPU reads it, behind the environment's (`atmospherePack.ts`), and
  *  its version. */
