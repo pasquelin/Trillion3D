@@ -1,5 +1,6 @@
 import type { SceneLight } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import type { SceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
+import { UNIT_EXPOSURE } from '../../../../sdk-core/src/contracts/exposureOptions.ts'
 import { surfaceJournals } from '../../geometry/pages/surfaceWrites.ts'
 import { clearTouched, touch, untouched, type Touched } from './reach.ts'
 import { seeRoots, seeSurfaces, unseenRoots, type SightRoot } from './rootsSight.ts'
@@ -13,7 +14,8 @@ export type { SightRoot } from './rootsSight.ts'
  * `revision`), and the sky light's epoch the probes restart on (`skyEpoch`). What it keeps is where
  * each thing stood when last seen, so a change touches where it stood and where it stands
  * (`reach.ts`): a root's world box, none while it is parked, hidden or let go; a lamp's place grown by
- * its range; the whole world for a sun, a light of no range, what lights the whole scene changing
+ * its range; the whole world for a sun, a light of no range, the exposure the captures are drawn at
+ * where a light blends it in (`lookAtExposure`), what lights the whole scene changing
  * (`sceneWideEpoch`: the environment, the air, the view) or the sky light. The first look takes
  * the scene as it stands and touches nothing; a still scene reads four numbers a look.
  */
@@ -73,7 +75,7 @@ function seeLights(
  *  its air, its view, a fold of the lights), whatever lamp changed beside it. */
 function lookAtLights(
   lights: Map<string, LightSeen>,
-  last: { lights: number; wide: number },
+  last: Last,
   store: SightRuntime['lights']['store'],
   t: Touched,
 ) {
@@ -82,6 +84,33 @@ function lookAtLights(
   if (store.transportEpoch === last.lights) return
   last.lights = store.transportEpoch
   seeLights(lights, store, t)
+  last.blending = 0
+  for (const id of store.ids) if ((store.light(id)?.inverseExposureBlend ?? 0) > 0) last.blending++
+}
+
+/** The share the exposure the captures are drawn at may move by, unseen: an automatic meter's
+ *  drift, which a light that blends the exposure in shows by as little. */
+const EXPOSURE_TOLERANCE = 0.02
+
+/** The exposure the captures are drawn at, `exposure`, seen: where a light blends it into its
+ *  strength (`inverseExposureBlend`) and it moved past the tolerance since the last it touched, the
+ *  whole world is touched; where none does, it lights no capture, and is only held. */
+function lookAtExposure(last: Last, exposure: number, t: Touched) {
+  if (last.blending === 0 || Number.isNaN(last.exposure)) last.exposure = exposure
+  else if (Math.abs(exposure / last.exposure - 1) > EXPOSURE_TOLERANCE) {
+    last.exposure = exposure
+    t.all = true
+  }
+}
+
+/** What the sight read last: the store's light, its scene-wide changes, the sky's epoch, the lights
+ *  that blend the exposure in and the exposure it touched the world at. */
+interface Last {
+  lights: number
+  wide: number
+  sky: number
+  blending: number
+  exposure: number
 }
 
 /** The sight of a runtime's scene: `take` reads what changed since its last look, `dispose` closes
@@ -89,18 +118,20 @@ function lookAtLights(
 export function createSceneSight() {
   const roots = unseenRoots()
   const lights = new Map<string, LightSeen>()
-  const last = { lights: NaN, wide: NaN, sky: NaN }
+  const last: Last = { lights: NaN, wide: NaN, sky: NaN, blending: 0, exposure: NaN }
   const written = surfaceJournals.open()
   const t = untouched()
   return {
-    /** What changed since the last look (`Touched`, the sight's own, written over by the next);
-     *  nothing at the first, which takes the scene as it stands. */
-    take(rt: SightRuntime): Touched {
+    /** What changed since the last look (`Touched`, the sight's own, written over by the next),
+     *  the captures drawn at the exposure `exposure`; nothing at the first, which takes the scene as
+     *  it stands. */
+    take(rt: SightRuntime, exposure = UNIT_EXPOSURE): Touched {
       const first = roots.list === undefined
       clearTouched(t)
       seeRoots(roots, rt.layout.selectionRoots, rt.layout.ranksEpoch ?? 0, t)
       if (written.size) seeSurfaces(roots, written, t)
       lookAtLights(lights, last, rt.lights.store, t)
+      lookAtExposure(last, exposure, t)
       if (rt.bounce.skyEpoch !== last.sky && !first) t.all = true
       last.sky = rt.bounce.skyEpoch
       if (first) clearTouched(t)

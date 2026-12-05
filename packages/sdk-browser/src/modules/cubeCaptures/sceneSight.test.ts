@@ -30,8 +30,8 @@ function sighted() {
   }
   const sight = createSceneSight()
   /** The boxes the next look touched, rounded, or 'all'. */
-  const look = () => {
-    const t = sight.take(rt)
+  const look = (exposure?: number) => {
+    const t = sight.take(rt, exposure)
     return t.all ? 'all' : t.boxes.map((v) => Math.round(v * 10) / 10)
   }
   return { roots, rt, sight, look }
@@ -202,13 +202,31 @@ test('an environment change no capture draws — the vignette, the sharpening, t
   sight.dispose()
 })
 
-test('an exposure changed, which the lights that blend it in show in a capture too, touches the whole world', () => {
+test('an exposure changed lights a capture only through the lights that blend it in', () => {
   const { rt, look, sight } = sighted()
   const { store } = rt.lights
-  store.setEnvironment({})
-  look()
+  look(1)
   store.setEnvironment({ exposure: 2 })
-  assert.equal(look(), 'all')
+  assert.deepEqual(
+    look(2),
+    [],
+    'no light blends it in: nothing, the environment’s word moved or not',
+  )
+  store.add({
+    id: 'lamp',
+    kind: 'point',
+    position: [5, 0, 0],
+    range: 2,
+    color: [1, 1, 1],
+    castsShadow: false,
+    inverseExposureBlend: 1,
+  })
+  assert.deepEqual(look(2), [3, -2, -2, 7, 2, 2], 'the lamp added')
+  assert.equal(look(4), 'all', 'the exposure the captures are drawn at moved: the bias, the camera')
+  assert.deepEqual(look(4.01), [], 'a drift under the tolerance')
+  store.remove('lamp')
+  look(4.01)
+  assert.deepEqual(look(8), [], 'no light blends it in any more')
   sight.dispose()
 })
 
