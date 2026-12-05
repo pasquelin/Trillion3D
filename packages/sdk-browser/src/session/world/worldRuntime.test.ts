@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import { families } from '../host/families.ts'
 import type { MeasuredWorldOptions } from '../options.ts'
 import { worldSwitches } from './switches.ts'
-import { FRAMES, regrantedDevice, until, worldOn } from './worldOpening.fixture.ts'
+import { FRAMES, regrantedDevice, turns, until, worldOn } from './worldOpening.fixture.ts'
 
 /** No session of `world` opens until its device, lost, is granted again (`held`), and one opens on
  *  it then; the world disposed after. */
@@ -16,7 +16,7 @@ async function opensOnceGranted(
   world: ReturnType<typeof worldOn>,
   held: ReturnType<typeof regrantedDevice>,
 ) {
-  await until(() => world.handed.length > 0)
+  await turns()
   assert.deepEqual(world.handed, [], 'no session opens without the world’s device')
   held.grant()
   await until(() => world.handed.length > 0)
