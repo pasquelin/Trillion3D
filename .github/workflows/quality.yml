@@ -58,8 +58,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      # The physics' pinned Jolt: the names gate tells its files' names from foreign ones
-      # (`check-own-names.ts`).
+      # The physics module (Trillion3D-Physics) and the Jolt pinned inside it: the names gate tells
+      # their names from foreign ones (`check-own-names.ts`).
       - uses: actions/checkout@v7
         with:
           submodules: recursive
@@ -95,7 +95,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
-      # The compiler links native Jolt from the pinned submodule (`physics-cook`, `build.rs`).
+      # The compiler links native Jolt from the pinned submodules (`physics-cook`, `build.rs`).
       - uses: actions/checkout@v7
         with:
           submodules: recursive

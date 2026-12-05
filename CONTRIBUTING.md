@@ -29,7 +29,7 @@ An application installs `trillion3d` from npm ([README](README.md)); this sectio
 the repository. Requirements: **Node.js 26** — the CI's, on which the engine's allocation measures
 and WebAssembly memories read as in the browsers; an installed package runs from Node 22.18 —,
 **pnpm**, and a Rust toolchain with Cargo; the physics cook also needs CMake, a C++17 compiler and
-`git submodule update --init`.
+`git submodule update --init --recursive`.
 
 ```sh
 pnpm install
@@ -120,7 +120,8 @@ The rules of #483, for every change to geometry, streaming, memory or shadows:
 - Platform APIs (DOM, filesystem, React, Vite) stay out of the core contracts. `formatVersion`
   apart from `compilerVersion`; unknown formats and incompatible caches refused.
 - Build outputs are untracked, except the WebAssembly modules: a change under
-  `packages/page-codec-wasm` or `packages/physics-jolt-wasm` rebuilds and commits them.
+  `packages/page-codec-wasm`, or a bump of the `packages/physics-jolt-wasm` submodule, rebuilds and
+  commits them.
 - Every browser is the system Chrome through `launchChrome`, never `chromium.launch`.
 - Personal tools, prompts, indexes and settings stay untracked (`pnpm run check:local`); nothing in
   the workflow requires an assistant.
