@@ -6,7 +6,6 @@ import { retire } from '../../../gpu/core/frameRetire.ts'
 import { sameValues } from '../../../../../math/src/matrix/matrixElements.ts'
 import { CAUSE } from '../../../diagnostic/why/names.ts'
 import { trackOutcome, type LandingGate } from '../../../lighting/deferred/compileLedger.ts'
-import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
 /**
  * THE CLOUD MATERIAL ON THE GPU, one for a world's clouds part: the material's block, its five
@@ -38,7 +37,11 @@ export function createCloudMaterialGpu(
   maxAnisotropy: number,
   gate: LandingGate,
 ): CloudMaterialGpu {
-  const block = uniformBuffer(device, 'Trillion3D cloud material', CLOUD_MATERIAL_FLOATS * 4)
+  const block = device.createBuffer({
+    label: 'Trillion3D cloud material',
+    size: CLOUD_MATERIAL_FLOATS * 4,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  })
   let sampler = device.createSampler(cloudSampler(maxAnisotropy))
   const packed = new Float32Array(CLOUD_MATERIAL_FLOATS)
   const held = new Float32Array(CLOUD_MATERIAL_FLOATS)

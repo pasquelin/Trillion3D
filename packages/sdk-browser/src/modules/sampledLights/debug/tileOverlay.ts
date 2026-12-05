@@ -12,7 +12,6 @@ import {
   SAMPLED_TILE_SIZE,
 } from '../../../lighting/lightSampling/parameters.ts'
 import { DEBUG_COLORS, type DebugLines, debugColor } from '../../../diagnostic/see/debugLines.ts'
-import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
 /** @internal The names the table writes, by tile mode. */
 export const TILE_NAMES = [
@@ -128,8 +127,16 @@ export function createTileOverlay(device: GPUDevice) {
     },
     primitive: { topology: 'triangle-list', cullMode: 'none' },
   }).ask()
-  const block = uniformBuffer(device, 'Trillion3D sampled tile overlay block', BLOCK_WORDS * 4)
-  const displayBlock = uniformBuffer(device, 'Trillion3D sampled tile overlay display', 16)
+  const block = device.createBuffer({
+    label: 'Trillion3D sampled tile overlay block',
+    size: BLOCK_WORDS * 4,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  })
+  const displayBlock = device.createBuffer({
+    label: 'Trillion3D sampled tile overlay display',
+    size: 16,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  })
   // The block's words, the display's and the pass, written in place at each draw; the group over the
   // lists, made again only when the pipeline or the lists it names change.
   const floats = new Float32Array(BLOCK_WORDS)
