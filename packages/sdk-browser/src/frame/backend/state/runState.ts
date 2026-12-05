@@ -29,6 +29,7 @@ function runCounters(
   | 'occluded'
   | 'postHidden'
   | 'frame'
+  | 'images'
   | 'imageRevision'
   | 'timedSamples'
   | 'imagesCut'
@@ -55,6 +56,7 @@ function runCounters(
     occluded: 0,
     postHidden: 0,
     frame: 0,
+    images: 0,
     imageRevision: 0,
     timedSamples: 0,
     imagesCut: 0,
@@ -164,6 +166,7 @@ function runGate(
   | 'heldOn'
   | 'frameVerdict'
   | 'drawnBecause'
+  | 'imageAsked'
   | 'imageWithheld'
   | 'initialLoad'
   | 'streamingBlocks'
@@ -183,6 +186,7 @@ function runGate(
     // No image yet: the first one is drawn, for no reason recorded.
     frameVerdict: 'drawn',
     drawnBecause: null,
+    imageAsked: { verdict: -1, because: -1, unsettled: 0, forSlot: false },
     // No image is shown before the view has loaded (`../../loop/firstImage.ts`).
     imageWithheld: true,
     initialLoad: true,
@@ -204,6 +208,7 @@ function runFlight(): Pick<
   | 'feedbackWritten'
   | 'worldUploadRevision'
   | 'movedWorlds'
+  | 'rowsEpoch'
   | 'funding'
 > {
   return {
@@ -220,6 +225,7 @@ function runFlight(): Pick<
     worldUploadRevision: 0,
     // No frame before the first image: it uploads, whatever happens.
     movedWorlds: createChangedRuns(),
+    rowsEpoch: 0,
     funding: {
       ledgerBytes: undefined,
       refreshing: undefined,

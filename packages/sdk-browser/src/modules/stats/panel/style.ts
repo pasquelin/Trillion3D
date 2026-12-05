@@ -5,8 +5,8 @@ export const GPU_COLOUR = '#60a5fa',
   CPU_COLOUR = '#e879f9',
   BUDGET_COLOUR = 'rgba(255,255,255,.45)'
 
-/** Each verdict's colour on the image strip: a drawn image bright, a held one dim, a refusal
- *  red. */
+/** Each verdict's colour on the image strip: a drawn image bright, a held one dim, a refusal or
+ *  an image asked and not drawn red. */
 export const VERDICT_COLOURS: Readonly<Record<FrameVerdict, string>> = {
   drawn: '#38bdf8',
   still: '#334155',
@@ -15,6 +15,8 @@ export const VERDICT_COLOURS: Readonly<Record<FrameVerdict, string>> = {
   swapped: '#a78bfa',
   noiseFinal: '#2dd4bf',
   withheld: '#ef4444',
+  notDrawn: '#e11d48',
+  drawnOwed: '#0ea5e9',
 }
 
 /** The strip's marks: on top an image the still pose's measurement forced, at the foot one that

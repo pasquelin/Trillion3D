@@ -62,11 +62,13 @@ const worldsOf = (device: GPUDevice, count: number) =>
  *   page writes `instanceMatrix.array` then `count`;
  * - `frame(drawn, grown)` runs a frame as the engine does: the world's write, which tells the
  *   follows to the engine (`told`, then `followWebgpuPlacements`); `grown`, a cut made over the
- *   same placements replacing the running one — its own worlds, as they were when it was packed
- *   (`pack`), the placements a parent composes not recomposed till its first roots pass —; the
- *   kept poses as the frame opens (`keep`); drawn, the frame's poses sent to the worlds' table and
- *   the newcomers posed (`posed`) — held, none of that;
- * - `pack()` packs the cut a later `frame(…, true)` swaps in: the worlds as they stand now;
+ *   same placements replacing the running one as its adoption does (`../../../frame/prepare/cut.ts`,
+ *   `adoptCut`) — the worlds it was packed at (`pack`) never trusted: it takes the running one's
+ *   (`takeWorldsOf`), then the poses the last drawn frame drew (`keepPosesOf`) —; the kept poses as
+ *   the frame opens (`keep`); drawn, the frame's poses sent to the worlds' table and the newcomers
+ *   posed (`posed`) — held, none of that;
+ * - `pack()` packs the cut a later `frame(…, true)` swaps in: the worlds as they stand now, which
+ *   its adoption replaces;
  * - `handOver(lent)` seats the mesh on the rows it moved to, as the world hands a mesh over
  *   (`../contents.ts`, `handMovesOver`: its row written, `writeSeat`), the session lending the
  *   follow of the rows it left (`Handed`) — or, not `lent`, none;
@@ -125,12 +127,14 @@ export function lookout(capacity: number, moving = false, stale = false) {
     for (let i = 0; i < n; i++) told.push([pairs[2 * i], pairs[2 * i + 1]])
     followWebgpuPlacements(rt, on, pairs, n, from)
   }
-  /** A cut packed at `packed` replaces the running one (`runtimeFace.ts`, `keepPosesOf`). */
+  /** A cut packed at `packed` replaces the running one: the running one's worlds, then its kept
+   *  poses (`runtimeFace.ts`, `takeWorldsOf` then `keepPosesOf`). */
   const swap = () => {
     const older = previous
     worlds = worldsOf(gpu.device, count)
     worlds.write('Matrix', 0, count, packed.buffer, 0)
     previous = createPreviousPoses(gpu.device, worlds, count)
+    previous.adoptWorlds(older)
     previous.adopt(older)
   }
   return {

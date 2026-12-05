@@ -1,6 +1,7 @@
 // A runtime on a real held-frame witness, shared by the noise clock tests.
 import { beginNoiseImage, noiseFrame } from './noiseFrame.ts'
 import { createFrameHold } from '../revisions.ts'
+import { FRAMES_NOT_DRAWN } from '../loop/imageCount.fixture.ts'
 import { createTaaFrameState } from '../../post/taa/frameState.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
@@ -14,7 +15,7 @@ export const session = (
 ) => {
   const revisions = { scene: 0, view: 0, resources: 0 }
   const hold = createFrameHold(1, 0)
-  const run = { frame: 0, gate: { revisions, hold } }
+  const run = { frame: 0, images: 0, gate: { revisions, hold } }
   const taa = createTaaFrameState(),
     mode = { accumulating: true }
   const gpu = { temporal: { frame: taa } }
@@ -29,7 +30,9 @@ export const session = (
     rt,
     mode,
     image(frame: number, quiet = false, drawn = true) {
-      run.frame = frame
+      // The image counted `frame`, the session's frame ahead of it by a loading's frames not drawn.
+      run.images = frame
+      run.frame = frame + FRAMES_NOT_DRAWN
       if (moves(frame)) revisions.scene++
       const final = beginNoiseImage(rt, quiet, mode.accumulating)
       const phase = noiseFrame(rt)

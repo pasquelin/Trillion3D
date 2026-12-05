@@ -21,7 +21,7 @@ import { alignUp } from '../../../packages/math/src/scalar/integers.ts'
 const { maxFramesAccumulated: LONGEST, tileJitters: TURN } = VIEW_PROBE_CONSTANTS
 const BATCH = alignUp(2 * LONGEST, TURN)
 const BATCHES = 12
-/** The verdicts of a frame drawn and shown. */
+/** The verdicts of an image drawn and shown (`shown`: at its own frame, or at its slot). */
 const DRAWN = new Set(['drawn', 'noiseFinal'])
 
 /** Each pixel's light word where it holds light, none (zero) where it holds none. */
@@ -72,7 +72,7 @@ export async function run() {
     for (let frame = 0, drawn = 0; drawn < count && frame < 4 * count; frame++) {
       lit.world.render()
       await engine.flush({ image: false })
-      if (!DRAWN.has(lit.frames.at(-1)!.verdict ?? '')) continue
+      if (!DRAWN.has(lit.frames.at(-1)!.shown ?? '')) continue
       drawn++
       const { viewProbes, temporal } = lit.runtime()!.gpu
       if (!read || !viewProbes?.indirect) continue

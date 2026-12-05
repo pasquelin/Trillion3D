@@ -1,4 +1,5 @@
 import { velocityWpo } from './velocityWpo.ts'
+import { stampFor } from '../../gpu/core/stampOnSubmit.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { WebgpuGpuState } from '../../frame/backend/state/gpu.ts'
@@ -168,20 +169,25 @@ export const imageStill = (
   !imageMovers(rt, moved)
 
 /** Keeps this image, drawn on the `render` grid, as the one the next is measured against: the
- *  scene and resources it saw, the camera's view and eye, the grid. The last pass that reads the
- *  last image's view does it (`encodeVelocity`, `encodeTaaPass`). */
+ *  scene and resources it saw, the camera's view and eye, the grid — once `encoder`, which drew it,
+ *  is submitted (`stampFor`): an image asked and not drawn leaves the image before's, which its retry
+ *  is measured against. The last pass that reads the last image's view does it (`encodeVelocity`,
+ *  `encodeTaaPass`). Returns the stamp, which the pass adds its own counts to. */
 export function keepImage(
   rt: WebgpuPagesRuntime,
+  encoder: GPUCommandEncoder,
   state: TaaFrameState,
-  cam: EngineCamera,
   render: readonly number[],
 ) {
-  state.sceneSeen = rt.run.gate.revisions.scene
-  state.seen = rt.run.frame
-  state.previousRender[0] = render[0]
-  state.previousRender[1] = render[1]
-  state.resourcesSeen = rt.run.gate.revisions.resources
-  state.hasHistory = true
+  const next = stampFor(encoder, state)
+  next.set('sceneSeen', rt.run.gate.revisions.scene)
+  next.set('seen', rt.run.images)
+  const previous = next.list('previousRender', 2)
+  previous[0] = render[0]!
+  previous[1] = render[1]!
+  next.set('resourcesSeen', rt.run.gate.revisions.resources)
+  next.set('hasHistory', true)
+  return next
 }
 
 /**
@@ -275,9 +281,9 @@ export function encodeVelocity(
   velocity.layerMovers = velocity.movers && (scan || layerMovers(rt))
   velocity.still = imageStill(rt, state, cam, scan, moved)
   // The images the camera stood, whatever else moves: what a still pixel's history reach grows by.
-  standCamera(state, cam)
+  standCamera(state, cam, encoder)
   velocity.measured = encoded
-  if (!gpu.temporal?.frame.active) keepImage(rt, state, cam, gpu.targetSize)
+  if (!gpu.temporal?.frame.active) keepImage(rt, encoder, state, gpu.targetSize)
 }
 
 /** Whether the last image drawn carried motion its blur showed: a quiet view is drawn once more,

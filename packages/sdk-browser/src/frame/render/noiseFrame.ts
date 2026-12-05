@@ -5,7 +5,8 @@ import { isFinalImage } from './finalImage.ts'
 import { blueNoisePending } from '../../gpu/noise/blueNoiseTextures.ts'
 
 /**
- * THE NOISE'S CLOCK: the image number the per-image noise is indexed by, counted from an anchor so that two worlds that reach the same view by other histories meet the same noise on the
+ * THE NOISE'S CLOCK: the image number the per-image noise is indexed by — the images counted
+ * (`run.images`): a frame asked and not drawn moves none —, counted from an anchor so that two worlds that reach the same view by other histories meet the same noise on the
  * image they hold. The anchor is the later of the light's start and the view's last change once the accumulation has been through a cycle of the noise since (until then the index never
  * breaks), and the final image of the establishment is drawn at zero. `beginNoiseImage` advances it once an image; `noiseFrame` only reads.
  */
@@ -18,7 +19,7 @@ export function noiseFrame(
   // The light has not begun: zero while it will (the view is not held meanwhile).
   if (start === undefined) return 0
   const anchor = rt.run.gate?.hold?.noise?.anchor ?? 0
-  return Math.max(0, rt.run.frame - Math.max(start, anchor))
+  return Math.max(0, rt.run.images - Math.max(start, anchor))
 }
 
 /** The image the surface atlas's light began on: zero with no cache or no light to begin, `undefined` while it can begin and has not. */
@@ -64,8 +65,8 @@ export function beginNoiseImage(
   clock.lit = lit
   if (lightBegan) dropTaaHistory(rt.gpu.temporal?.frame)
   if (changed) {
-    if (clock.changedAt === -Infinity || sample - clock.sampleAt >= cycle) clock.anchor = run.frame
-    clock.changedAt = run.frame
+    if (clock.changedAt === -Infinity || sample - clock.sampleAt >= cycle) clock.anchor = run.images
+    clock.changedAt = run.images
     clock.sampleAt = sample
     return (clock.final = false)
   }
@@ -77,12 +78,12 @@ export function beginNoiseImage(
     clock.anchor = clock.changedAt
   }
   if (!established) {
-    if (clock.anchor < run.frame) clock.final = false
+    if (clock.anchor < run.images) clock.final = false
     return false
   }
   // A final image drawn before the light began is not the final one: the light's start moves no revision.
   if (!clock.final || clock.anchor < start) {
-    clock.anchor = run.frame
+    clock.anchor = run.images
     clock.final = true
   }
   return isFinalImage(run)
@@ -90,7 +91,7 @@ export function beginNoiseImage(
 
 /** The images drawn since the view last changed (a revision moved, in or between images): what a temporal history has had to follow the change; unbounded for a view that never changed. */
 export const imagesSinceChange = (run: WebgpuPagesRuntime['run']) =>
-  run.frame - (run.gate?.hold?.noise?.changedAt ?? -Infinity)
+  run.images - (run.gate?.hold?.noise?.changedAt ?? -Infinity)
 
 /** Whether the surface atlas's light can begin in this session: it lights the scene's lights from their buffer, and a store with no lit light has none. */
 const lightCanBegin = ({ lights }: Pick<WebgpuPagesRuntime, 'lights'>) =>

@@ -33,11 +33,13 @@ export interface ReferenceInputs {
 }
 
 /** The verdicts of a frame that drew a new image of the view: a sample is one of these, never a
- *  frame held, nor one withheld from the screen. */
+ *  frame held, nor one withheld from the screen, nor one asked and not drawn (`notDrawn`), which
+ *  advanced no temporal clock and is drawn again at the same offset. */
 const NEW_IMAGE: ReadonlySet<FrameVerdict | null | undefined> = new Set([
   'drawn',
   'noiseFinal',
   'swapped',
+  'drawnOwed',
 ])
 
 /** The size a frame was drawn at, 0 × 0 while it drew no image. */

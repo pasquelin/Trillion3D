@@ -35,12 +35,15 @@ export const FRAME_TABLE: RecordLayout = {
  *  the farthest, both 0 for none; then, when it is an instance of an assembly
  *  (`DagRoot.rootParent`), the node of the node table that holds the error and the ball of the
  *  group that replaces its root, in the space of its primitive (`NODE_PARENT`), else `NO_INDEX`.
- *  Word 4 is spare, always 0: the words past it lie where every program that reads a row — the
- *  rays', the scene trace's, the path tracer's — reads them. */
+ *  Word 4, `STAND_IN_WORD`, names the stand-in such an instance gives way to; the camera's cut
+ *  alone reads it (`shader/rootParentWgsl.ts`), and it lies where it always did: the words past it
+ *  lie where every program that reads a row — the rays', the scene trace's, the path tracer's —
+ *  reads them. */
 export const ROOT_WORD = 0,
   RECORD_SHIFT_WORD = 1,
   MARK_WORD = 2,
   PAGE_BASE_WORD = 3,
+  STAND_IN_WORD = 4,
   PAGE_COUNT_WORD = 5,
   INFO_SHIFT_WORD = 6,
   DRAW_NEAR_WORD = 7,
@@ -67,6 +70,20 @@ export const drawDistanceMarks = (distance: { perInstance: boolean } | undefined
  *  places it (`pack/packRoots.ts`) and when a row's parent changes (`runtime/runtimeOps.ts`): the
  *  cut reads the parent's node only where it is set (`shader/rootParentWgsl.ts`). */
 export const ROOT_PARENT_MARK = MARK_BITS.rootParent
+
+/**
+ * What `STAND_IN_WORD` holds (#1618): the stand-in an instance of an assembly gives way to, the
+ * mesh a run-time assembly merged it into (`../../session/world/assemblies/merged.ts`) — its rank
+ * plus one —, which the cut proves drawn in the very cut before the instance gives way to it
+ * (`standInDrawn`); `STAND_IN_FREE`, an instance of an assembly compiled into the scene, whose group's
+ * clusters lie in the assembly's own primitive, given way to on the group's error alone; or
+ * `STAND_IN_WAITING`, a stand-in no rank of the cut reads yet, never given way to.
+ */
+export const STAND_IN_FREE = 0,
+  STAND_IN_WAITING = 0xffffffff,
+  /** On a group of the placement tree (`TREE_STAND_IN`), members that name several stand-ins: the
+   *  group is never culled whole, its instances each tested on their own. */
+  STAND_IN_MIXED = 0xfffffffe
 
 /** The frame words as a program binds them, named `name`: `<name>Word(w,k)`, word `k` of
  *  placement `w`'s row, and `<name>StretchBits(w)`, its stretch, where it reads them;

@@ -1,10 +1,12 @@
 import { stagesPending, stagesSwapped } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
+import { resetHistory } from '../../../gpu/core/stampOnSubmit.ts'
 import {
   heldMakerOf,
   oncePerDeviceOverPrograms,
   sceneMaskKey,
 } from '../../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
+import { turnOnSubmit } from '../../../gpu/core/turnOnSubmit.ts'
 import {
   tracedDownsampleOf,
   tracedPrimaryEventsOf,
@@ -216,7 +218,8 @@ interface TracedTranslucencyState {
   device: GPUDevice
   textures?: Textures
   params?: GPUBuffer
-  /** The history that holds the last image (0 or 1), the image it was written in, and what the surface atlas's hit reads were. */
+  /** The history that holds the last image (0 or 1), the image it was written in (`run.images`, once
+   *  submitted), and what the surface atlas's hit reads were. */
   turn: 0 | 1
   lastFrame: number
   reads?: ReturnType<typeof surfaceHitReads>
@@ -243,6 +246,23 @@ const states = viewState<TracedTranslucencyState>((state) => {
  *  image that may still name them — the traced reflections module's stop (`releaseReflections`):
  *  whether it held any. */
 export const releaseTracedTranslucency = (gpu: { viewKey?: object }) => states.release(gpu)
+
+/** The history `encoder` writes into the other turn, the next image's once that encoder is
+ *  submitted as the image `image` (`run.images`), never where it is dropped (`commitOnSubmit`). */
+function turnNextOnSubmit(
+  encoder: GPUCommandEncoder,
+  state: TracedTranslucencyState,
+  image: number,
+) {
+  turnOnSubmit(encoder, state, (1 - state.turn) as 0 | 1, image)
+}
+
+/** @internal The history of the view of `gpu`: the turn that holds its last image and the image it
+ *  was written in (`run.images`); none before its first trace. */
+export function tracedTranslucencyHistory(gpu: { viewKey?: object }) {
+  const state = states.get(gpu)
+  return state && { turn: state.turn, lastFrame: state.lastFrame }
+}
 
 function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
   let state = states.get(rt.gpu)
@@ -353,7 +373,8 @@ function texturesOf(
   state.resolveGroup = undefined
   state.denoiseGroups[0] = state.denoiseGroups[1] = undefined
   state.spatialGroups[0] = state.spatialGroups[1] = undefined
-  state.lastFrame = -2
+  // The images in flight wrote the textures let go: none of their turns is the new history's.
+  resetHistory(state, { lastFrame: -2 })
   return (state.textures = createTextures(device, size, block))
 }
 
@@ -596,7 +617,9 @@ export function encodeTracedTranslucency(
   const state = stateOf(rt, device)
   const size = gpu.targetSize
   const textures = texturesOf(state, device, size, tracedDownsampleOf(v))
-  const historyValid = state.lastFrame === run.frame - 1 && !reflection.frame.historyCut
+  // Its history is the image before's where that image was submitted with it (`commitOnSubmit`),
+  // counted in the images drawn: a frame not drawn wrote none, nor moved the count.
+  const historyValid = state.lastFrame === run.images - 1 && !reflection.frame.historyCut
   writeParams(device, state, v, textures, rt, historyValid)
   state.reads = surfaceHitReads(rt, device, state.reads, light)
   traceGroups.reflection = reflectionGroup(reflection, depth, lightView, skyLightReadOf(rt))
@@ -611,7 +634,6 @@ export function encodeTracedTranslucency(
   encodeTraceAndDenoise(encoder, state, trace, denoise, traceGroups, size)
   encodeCompose(device, encoder, state, gpu.hdrView, size, compose)
   run.gpuDrawCalls += 2
-  state.turn = (1 - state.turn) as 0 | 1
-  state.lastFrame = run.frame
+  turnNextOnSubmit(encoder, state, run.images)
   return true
 }

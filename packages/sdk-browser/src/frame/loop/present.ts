@@ -14,15 +14,9 @@ const HELD_PRESENT: GPUCommandEncoderDescriptor = { label: 'Trillion3D held pres
  *  nothing there, and no view is placed over the main one (`placedOver`). */
 export function presentHeld(rt: WebgpuPagesRuntime, device: GPUDevice, awaited: boolean) {
   const { run, gpu } = rt
-  const { presenter, displayTexture } = gpu,
-    [width, height] = gpu.displaySize,
+  const { displayTexture } = gpu,
     at = rt.views.active.rect
-  if (
-    !displayTexture ||
-    !shows(rt, awaited) ||
-    (presenter!.holds(displayTexture, width, height, at) && !placedOver(rt.views))
-  )
-    return false
+  if (!displayTexture || !shows(rt, awaited) || canvasHolds(rt)) return false
   // An image for the canvas alone (`canvasOnly`) is composed onto it whole again, in one pass; else
   // the display colour is made fresh (`freshDisplay`, none while the targets hold no image), copied.
   const kept =
@@ -32,6 +26,18 @@ export function presentHeld(rt: WebgpuPagesRuntime, device: GPUDevice, awaited: 
   composeKept(rt, encoder, kept)
   submitPresent(rt, device, encoder)
   return true
+}
+
+/** Whether the canvas still shows the display colour as it was presented, whole or at its
+ *  rectangle (`presenter.holds`): presenting it again puts nothing new on it — unless a view is
+ *  placed over the main one (`placedOver`). */
+export function canvasHolds(rt: WebgpuPagesRuntime) {
+  const { presenter, displayTexture, displaySize } = rt.gpu
+  if (!presenter || !displayTexture) return false
+  const [width, height] = displaySize
+  return (
+    presenter.holds(displayTexture, width, height, rt.views.active.rect) && !placedOver(rt.views)
+  )
 }
 
 /** Whether an image of the main view may go on the canvas again: something drawn, not withheld —

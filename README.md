@@ -104,9 +104,9 @@ To serve the module from your own site instead, copy the package's `dist/` whole
 its workers and chunks beside it and its WebAssembly and data files from `dist/sdk-browser/src/`,
 where the package ships their one copy.
 
-`@1` follows the 1.x line; **pin an exact version in production** (`trillion3d@1.0.0`). jsDelivr
-cannot serve the package for now, as it refuses any package over 150 MB
-([#1617](https://github.com/pasquelin/Trillion3D/issues/1617)).
+`@1` follows the 1.x line; **pin an exact version in production** (`trillion3d@1.0.3`). jsDelivr
+serves the same files:
+`https://cdn.jsdelivr.net/npm/trillion3d@1/dist/trillion3d.module.js`.
 
 ## Requirements
 

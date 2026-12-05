@@ -6,8 +6,8 @@
 // the view drawn for it till it is whole.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { holdWebgpuFrame } from './hold.ts'
 import { temporalRt } from './hold.fixture.ts'
+import { holdFrame } from './holdFrame.fixture.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { createPresentClasses, noteClass } from '../../gpu/core/presentClasses.ts'
@@ -34,10 +34,10 @@ test('a quiet view whose offsets sway with a moving clock is drawn for that cloc
   const { device } = fakeDevice()
   const { rt, moving } = swayingView('worldPositionOffset')
   moving(true)
-  assert.equal(holdWebgpuFrame(rt, device), false, 'drawn')
+  assert.equal(holdFrame(rt, device), false, 'drawn')
   assert.equal(rt.run.drawnBecause, 'graphsAnimated', 'for the clock that sways it')
   moving(false)
-  assert.equal(holdWebgpuFrame(rt, device), false, 'drawn')
+  assert.equal(holdFrame(rt, device), false, 'drawn')
   assert.equal(rt.run.drawnBecause, 'taaConverging', 'the clock stood: for its history')
 })
 
@@ -45,6 +45,6 @@ test('a quiet view whose colour alone reads a moving clock is still: drawn for i
   const { device } = fakeDevice()
   const { rt, moving } = swayingView('emissive')
   moving(true)
-  assert.equal(holdWebgpuFrame(rt, device), false, 'drawn')
+  assert.equal(holdFrame(rt, device), false, 'drawn')
   assert.equal(rt.run.drawnBecause, 'taaConverging')
 })

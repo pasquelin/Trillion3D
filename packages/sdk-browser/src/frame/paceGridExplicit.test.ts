@@ -28,6 +28,7 @@ import { scheduled } from './paceGridOracle.fixture.ts'
 import { MARGIN_MS } from './paceGridRule.fixture.ts'
 import { row, table } from './paceGridTable.fixture.ts'
 import { renderWebgpuPages } from './render/render.ts'
+import { VERDICT } from '../diagnostic/why/names.ts'
 
 /** The rows of the grid played: a display's refresh and a GPU cost, ms. */
 const ROWS = [
@@ -224,10 +225,16 @@ function judgeImages(log: Log, after: number, end: number) {
 
 /** Whether the action is played after the loop's tick `k`: a moving view's once, from `FROM_TICK`,
  *  after a frame that holds its submit in the held regime; a still view's after the image that ends
- *  its establishment (`noiseFinal`), waiting for its slot — the next render of it is held. */
+ *  its establishment (`noiseFinal`), waiting for its slot — the next render of it is held. Such an
+ *  image is not on the canvas at its frame (`drawnOwed`): the verdict it goes on with is the one its
+ *  slot record keeps (`loop/slotShown.ts`). */
 function plays(q: Quad, k: number, still: boolean, regime: 'fraction' | 'held') {
   if (!Number.isFinite(q.rt.run.presentDue) && !holdsImage(q.rt)) return false
-  if (still) return q.rt.run.frameVerdict === 'noiseFinal'
+  if (still)
+    return (
+      q.rt.run.frameVerdict === 'drawnOwed' &&
+      q.rt.run.slotImages?.due.verdict === VERDICT.noiseFinal
+    )
   return k >= FROM_TICK && (regime === 'fraction' || holdsImage(q.rt))
 }
 

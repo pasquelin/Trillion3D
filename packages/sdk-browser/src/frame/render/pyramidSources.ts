@@ -5,6 +5,7 @@ import { viewState } from '../backend/state/viewState.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { builtPrime } from './primeBuilt.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import type { BornMark } from '../../geometry/dag/bornMarks.ts'
 
 /**
  * What each view's last built pyramid was built from, and the pyramids the cut and the patches read
@@ -25,6 +26,13 @@ export type PyramidSource = {
   /** The view's temporal revision its image was drawn at (`gate.temporalRevision`): a cut since
    *  leaves it standing for nothing. */
   revision: number
+  /** Whether the encoder that built it was submitted (`notePyramidBuilt`): one built and never
+   *  submitted stands for nothing — the texture holds an older image's pyramid. */
+  drawn: boolean
+  /** The placements made since its image was encoded (`notePyramidBuilt`), applied once the encoder
+   *  that built it is submitted: which it never saw. The pending mark is that encoder's own, taken at
+   *  the encode and held by a cut's kept poses until it settles (`TAKEN_MARK`). */
+  readonly born: BornMark
 }
 
 /** Each view's last built pyramid's source (`viewState`): its levels retired as it is let go,
@@ -51,14 +59,14 @@ export function previousPyramid(rt: WebgpuPagesRuntime): CutPyramid | undefined 
   return builtPrime(rt) ?? standingSource(rt)
 }
 
-/** The drawn view's last pyramid's source while it stands for this image's cut — its texture is the
- *  one in place (`writeCutOcclusion`) and no cut of the view came since its image (its
- *  `revision`) —, none otherwise: across a cut the previous image's depth is another view's, which
- *  hides nothing of this one. */
+/** The drawn view's last pyramid's source while it stands for this image's cut — the encoder that
+ *  built it was submitted (`drawn`), its texture is the one in place (`writeCutOcclusion`) and no
+ *  cut of the view came since its build (its `revision`) —, none otherwise: across a cut the
+ *  previous image's depth is another view's, which hides nothing of this one. */
 export function standingSource(rt: WebgpuPagesRuntime) {
   const source = pyramidSources.get(rt.gpu),
     pyramid = cutPyramid(rt)
-  return source &&
+  return source?.drawn &&
     pyramid &&
     source.view === pyramid.view &&
     source.revision === rt.run.gate.temporalRevision
