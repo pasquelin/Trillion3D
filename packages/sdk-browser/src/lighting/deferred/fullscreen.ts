@@ -26,6 +26,7 @@ import {
   track,
   type LandingGate,
 } from './compileLedger.ts'
+import { FULLSCREEN_ENTRY } from '../../gpu/shader/fullscreenTriangle.ts'
 
 /** Whether a refusal of a compile is final: a lost device is (`deviceLost`, checked where it is read); of the rest only what may pass is tried again — a pipeline the device failed to make for no fault of its own (`GPUPipelineError` that is not `validation`: the error scope reports it `internal`, `madeChecked`) and a `DOMException` (a scope popped out of turn, a device lost mid-compile, memory short). A validation refusal (the shader, entry point, layout or limits: the same answer each time), a creation the device cannot start (a missing feature: `TypeError`) and any other class (a `ReferenceError`, a `RangeError`, a plain `Error`: a programming bug) are refused for good, whether the creation rejects or throws at the call (a call inside an async function turns a throw into a rejection). A refusal said under the engine's own name is read by its `cause`, the device's own (`rasterPipelinesOver`). */
 function refusedForGood(error: unknown): boolean {
@@ -425,7 +426,7 @@ export function fullscreenDescriptor(
   return {
     ...(label !== undefined && { label }),
     layout: pipelineLayoutOf(device, [bind].flat()),
-    vertex: { module, entryPoint: 'fullscreen' },
+    vertex: { module, entryPoint: FULLSCREEN_ENTRY },
     fragment: { module, entryPoint, targets, ...(constants && { constants }) },
     primitive: { topology: 'triangle-list' },
   }

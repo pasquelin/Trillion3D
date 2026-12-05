@@ -1,5 +1,5 @@
 import { namedEntries } from '../../../gpu/core/computeBindings.ts'
-import { dagReadGroupEntries } from '../../../geometry/dag/shader/bindings.ts'
+import { dagReadGroupEntries, dagReadResourcesAt } from '../../../geometry/dag/shader/bindings.ts'
 import { surfaceHitImprintsEntries } from '../../../lighting/surfaceAtlas/hitWgsl.ts'
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import type { SceneRays } from '../../../lighting/surfaceAtlas/lighting/surfaceLighting.ts'
@@ -189,10 +189,7 @@ function recordHardwareInputs(kit: HardwareKit) {
     next[n++] = inputs.closureNormals?.[side.closure - 1]
   }
   // The cut's tables the trace of the rays binds (`dagReadGroupEntries`).
-  next[n++] = views.nodes
-  next[n++] = views.frames
-  next[n++] = views.worlds
-  next[n++] = views.tree
+  n = dagReadResourcesAt(views, next, n)
   if (next.length !== n) next.length = n
 }
 
