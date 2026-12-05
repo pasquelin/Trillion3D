@@ -53,7 +53,7 @@ test('each program holds its entries and bindings', () => {
   for (const binding of [cube, sampler, block])
     assert.match(programs.composite, new RegExp(`@binding\\(${binding}\\)`))
   assert.match(programs.composite, new RegExp(`array<CubeCapture,${MAX_CUBE_CAPTURES}>`))
-  assert.match(programs.local, /fn resolvedLocalLight\(/)
+  assert.match(programs.local, /fn resolvedLocalCover\(/)
   assert.match(programs.local, /fn capturedAmbient\(/)
   assert.deepEqual(
     cubeCaptureLayoutEntries(DEFERRED_CAPTURE_BINDINGS, 2).map((e) => e.binding),
