@@ -6,7 +6,7 @@ import type { SceneDecal } from '../../../../sdk-core/src/scene/decal/contracts.
 import { decalBlendOf } from '../../../../sdk-core/src/world/material/decalMaterial.ts'
 import { instanceWorld } from './poses/poseSeat.ts'
 import { isDecalNode, isInstancedNode } from '../../scene/host/graph/kinds.ts'
-import { drawnPlacements, NONE, shown } from './volumes.ts'
+import { createMeshRecords, type MeshRefusal } from './meshRecords.ts'
 
 /** The decal calls of a session (`api/decalApi.ts`) the world writes its decal meshes through. */
 type DecalApi = {
@@ -61,54 +61,14 @@ function recordsOf(mesh: Mesh, ids: string[], drawn: readonly number[]) {
  * world keeps (`members.decals`); the store compares what it is given with what it holds, so a
  * frame in which nothing moved changes nothing.
  */
-export function createWorldDecals(
-  meshes: ReadonlySet<Mesh>,
-  refused: (mesh: Mesh, error: unknown) => void,
-) {
-  /** The identifiers each mesh holds in the store, one a placement. */
-  const ids = new Map<Mesh, string[]>()
-  const said = new WeakSet<Mesh>()
-  let next = 1
-  /** `mesh`'s decals written, the placements it draws no more removed; its identifiers kept. */
-  const write = (api: DecalApi, mesh: Mesh, drawn: readonly number[]) => {
-    const held = ids.get(mesh) ?? [],
-      wanted = drawn.length
-    // The identifiers the store holds: those held before, then those added in order.
-    let stored = held.length
-    const fresh = stored
-    while (held.length < wanted) held.push(`world-decal-${next++}`)
-    let kept = wanted
-    try {
-      const records = recordsOf(mesh, held.slice(0, wanted), drawn)
-      records.forEach((record, at) => {
-        if (at < fresh) api.setDecal(record.id, record)
-        else {
-          api.addDecal(record)
-          stored = at + 1
-        }
-      })
-      // A mesh that gives no record holds none: what it held is removed.
-      if (!records.length) kept = 0
-    } catch (error) {
-      if (!said.has(mesh)) refused(mesh, error)
-      said.add(mesh)
-      kept = 0
-    }
-    for (const id of held.slice(kept, stored)) api.removeDecal(id)
-    held.length = kept
-    if (kept) ids.set(mesh, held)
-    else ids.delete(mesh)
-  }
-  return {
-    /** The session changed: its store starts empty. */
-    reset() {
-      ids.clear()
-    },
-    /** Writes the shown meshes into the store, removes those it holds no more. */
-    sync(api: DecalApi) {
-      for (const mesh of meshes)
-        write(api, mesh, isDecalNode(mesh) && shown(mesh) ? drawnPlacements(mesh) : NONE)
-      for (const mesh of [...ids.keys()]) if (!meshes.has(mesh)) write(api, mesh, NONE)
-    },
-  }
+export function createWorldDecals(meshes: ReadonlySet<Mesh>, refused: MeshRefusal) {
+  return createMeshRecords<DecalApi, ReturnType<typeof recordsOf>[number]>(meshes, refused, {
+    prefix: 'world-decal-',
+    wears: isDecalNode,
+    recordsOf,
+    add: (api, record) => api.addDecal(record),
+    set: (api, record) => api.setDecal(record.id, record),
+    remove: (api, id) => api.removeDecal(id),
+    refusesThrows: true,
+  })
 }
