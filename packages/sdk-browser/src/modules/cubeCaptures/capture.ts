@@ -1,51 +1,27 @@
 import { clamp, clampLowWins } from '../../../../math/src/scalar/reals.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
-import { postSamplers } from '../../gpu/core/postSamplers.ts'
-import { drawFullscreenTriangle } from '../../gpu/shader/fullscreenTriangle.ts'
-import {
-  cubeCaptureSide,
-  type CubeCaptureSettings,
-} from '../../../../sdk-core/src/contracts/cubeCaptureOptions.ts'
+import { cubeCaptureSide } from '../../../../sdk-core/src/contracts/cubeCaptureOptions.ts'
 import type { ResolvedCubeCapture } from '../../../../sdk-core/src/scene/cubeCapture/contracts.ts'
-import type { ViewOverrides } from '../../frame/backend/state/viewOverrides.ts'
 import type { SceneCaptureHost } from '../sky/engine.ts'
-import {
-  createFilterStage,
-  faceViewCamera,
-  filter,
-  mipChain,
-  writeBlock,
-  type FilterStage,
-} from '../sky/skyLight/engine.ts'
-import { BLOCK_STRIDE, CUBE_FACES } from '../sky/read/engine.ts'
-import { encodeCaptureDiffuse } from './captureDiffuse.ts'
+import { CUBE_FACES } from '../sky/read/engine.ts'
 import {
   holdCubeCaptureRead,
   cubeCaptureStandInCubes,
 } from '../../lighting/cubeCapture/captureRead.ts'
-import { retryable } from '../../frame/io/captureSlot.ts'
-import { tellRunEnd, type CubeCaptureHearers, type RunEnd } from './captureRun.ts'
-import { CAPTURE_COPY_LAYOUT } from './captureWgsl.ts'
-import { putVec4 } from '../../gpu/core/fieldLayout.ts'
+import { tellRunEnd, type CubeCaptureHearers } from './captureRun.ts'
 import {
   MAX_CUBE_CAPTURES,
-  CAPTURE_BLOCK_WORDS,
-  CAPTURE_DIFFUSE_RESULT_MIPS,
   CAPTURE_HEADER_WORDS,
   CAPTURE_RECORD_WORDS,
 } from '../../lighting/cubeCapture/layout.ts'
-import { createCubeCapturePipelines } from './pipelines.ts'
 import { packCubeCaptures, cubeCaptureSorted } from './records.ts'
-import {
-  captureEye,
-  captureKey,
-  firstDue,
-  lookAtCaptures,
-  recaptureAll,
-  type CaptureHeld,
-} from './schedule.ts'
+import { captureKey, lookAtCaptures, markReached, nextToDraw, recaptureAll } from './schedule.ts'
 import { createCaptureTargets, type CaptureTargets } from './targets.ts'
-import { copyDistances } from './distances.ts'
+import { captureState, isCompiled, type CaptureRun, type CaptureState } from './captureState.ts'
+import { capture, redoFace } from './captureDraw.ts'
+import type { Touched } from './reach.ts'
+
+export type { CaptureRun } from './captureState.ts'
 
 /**
  * THE CUBE CAPTURES OF A SCENE, made and kept: each captured from its point by drawing the scene aside through the six faces of a
@@ -54,112 +30,9 @@ import { copyDistances } from './distances.ts'
  * in one cube array; with the diffuse light on, its four smallest mips then hold the capture's diffuse light, summed into harmonics and
  * evaluated, or convolved exhaustively. The records of the captures that are made are written, in the order they are composited, for the lighting
  * to read (`read`). Captures are made between two frames, one at a time, as the sky light's scene is: `due` looks at the scene's captures once
- * a frame, `run` draws the first that is due, `recapture` asks every one again.
+ * a frame, `run` draws the first that is due (`captureDraw.ts`), `recapture` asks every one again, and `touched` asks again, a face per
+ * image, the ones a change of the scene reached.
  */
-
-/** The overrides of the views a capture draws: lit by the scene's lights and the sky light, every surface rough, no traced reflection, no
- *  particle nor light shaft; the light patterns where the setting says. */
-const captureOverrides = (settings: CubeCaptureSettings): ViewOverrides => ({
-  skyLighting: true,
-  lighting: true,
-  reflections: false,
-  roughness: { min: 1, range: 0 },
-  particles: false,
-  lightShafts: false,
-  lightPatterns: settings.cubeCaptureLightPatterns,
-  post: false,
-  staticSceneOnly: false,
-  lodScale: 1,
-  cubeCapture: true,
-})
-
-/** What `run` is told besides the host: the scene's captures, the settings, and the distance in metres past which the capture holds the sky
- *  (the sky light's threshold) where a sky light that is not static shines, else none. */
-export interface CaptureRun {
-  /** The store's revision: the records are written again when it moves. */
-  readonly revision: number
-  readonly captures: readonly ResolvedCubeCapture[]
-  readonly settings: CubeCaptureSettings
-  readonly skyDistance?: number
-}
-
-/** Whether a pipeline is compiled: a module's predicate, a look at the captures making none. */
-const isCompiled = (pipeline: { readonly ready: boolean }) => pipeline.ready
-
-/** What the captures hold: their programs and the filter stage of the sky light's, the captures by id, the records' buffer and their
- *  words, the face copy's words, the depth bound where a face has none, the cube array, and where the runs and the looks stand. */
-interface CaptureState {
-  readonly device: GPUDevice
-  readonly told: CubeCaptureHearers
-  readonly own: ReturnType<typeof createCubeCapturePipelines>
-  readonly stage: FilterStage
-  readonly held: Map<string, CaptureHeld>
-  readonly sampler: ReturnType<typeof postSamplers>
-  readonly block: GPUBuffer
-  readonly words: Float32Array
-  readonly copyWords: Float32Array
-  readonly copyUints: Uint32Array
-  readonly noDepth: GPUTexture
-  /** The view of `noDepth` a face with no depth binds, made with it. */
-  readonly noDepthView: GPUTextureView
-  targets: CaptureTargets | undefined
-  running: boolean
-  /** Set by `dispose`: a capture still drawing leaves the buffers it freed alone. */
-  disposed: boolean
-  /** What the records were last written for: the store's revision and `version`, which moves when a capture is made or lost. */
-  written: string
-  version: number
-  /** The run of the last look at the captures, the `version` it saw, and how many it found due. */
-  looked: CaptureRun | undefined
-  lookedVersion: number
-  dueCount: number
-  latest: CaptureRun | undefined
-}
-
-/** The captures' state as they start: their programs, buffers and textures made, no cube array, nothing looked at. */
-function captureState(device: GPUDevice, told: CubeCaptureHearers): CaptureState {
-  const own = createCubeCapturePipelines(device, told.failed, told.landed)
-  const stage: FilterStage = createFilterStage(device, own.cube.pipelines)
-  const held = new Map<string, CaptureHeld>()
-  const sampler = postSamplers(device)
-  const block = device.createBuffer({
-    label: 'Trillion3D cube capture records',
-    size: CAPTURE_BLOCK_WORDS * 4,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
-  const words = new Float32Array(CAPTURE_BLOCK_WORDS)
-  const copyWords = new Float32Array(CAPTURE_COPY_LAYOUT.words)
-  const copyUints = new Uint32Array(copyWords.buffer)
-  const noDepth = device.createTexture({
-    label: 'Trillion3D cube capture no depth',
-    size: { width: 1, height: 1 },
-    format: 'depth32float',
-    usage: GPUTextureUsage.TEXTURE_BINDING,
-  })
-  return {
-    device,
-    told,
-    own,
-    stage,
-    held,
-    sampler,
-    block,
-    words,
-    copyWords,
-    copyUints,
-    noDepth,
-    noDepthView: noDepth.createView(),
-    targets: undefined,
-    running: false,
-    disposed: false,
-    written: '',
-    version: 0,
-    looked: undefined,
-    lookedVersion: 0,
-    dueCount: 0,
-    latest: undefined,
-  }
-}
 
 /** The set the lighting reads: the cube arrays `cubes` (the colours and the distances), the samplers and the records. */
 const holdRead = ({ device, sampler, block }: CaptureState, cubes: CaptureTargets['read']) =>
@@ -184,6 +57,7 @@ function targetsFor(s: CaptureState, side: number, count: number) {
   for (const h of s.held.values()) {
     h.key = ''
     h.done = false
+    h.stale = false
   }
   s.version++
   const made = createCaptureTargets(s.device, s.own, side, Math.max(room, targets?.capacity ?? 0))
@@ -215,117 +89,6 @@ function writeRecords(s: CaptureState, run: CaptureRun) {
     0,
     (CAPTURE_HEADER_WORDS + made.length * CAPTURE_RECORD_WORDS) * 4,
   )
-}
-
-/** The face copy's parameters for face `face` of `t`, written into its block: the depth's fade to the sky and whether the face has a
- *  depth, the near plane, the texel size and the part of the lit image drawn; the block's offset. */
-function writeCopyBlock(
-  s: CaptureState,
-  t: CaptureTargets,
-  depth: GPUTextureView | undefined,
-  drawn: readonly number[],
-  allocated: readonly number[],
-  face: number,
-  run: CaptureRun,
-) {
-  const { copyWords, copyUints } = s
-  const { flags, depth: depthAt, image } = CAPTURE_COPY_LAYOUT.at
-  const fade = run.skyDistance !== undefined && depth !== undefined
-  putVec4(copyUints, flags, fade ? 1 : 0, depth ? 1 : 0, 0, 0)
-  const near = run.settings.cubeCaptureNearPlane
-  putVec4(copyWords, depthAt, near, run.skyDistance ?? 0, 1 / t.side, 0)
-  putVec4(copyWords, image, drawn[0] / allocated[0], drawn[1] / allocated[1], 1, 1)
-  const offset = face * BLOCK_STRIDE
-  writeBlock(s.device, t.blocks.copy, offset, copyWords)
-  return offset
-}
-
-/** The face copy: a face of the captured cube written from the lit image, its alpha from the depth, and the face of its distances. */
-function copyFace(
-  s: CaptureState,
-  encoder: GPUCommandEncoder,
-  t: CaptureTargets,
-  lit: GPUTextureView,
-  depth: GPUTextureView | undefined,
-  drawn: readonly number[],
-  allocated: readonly number[],
-  face: number,
-  run: CaptureRun,
-) {
-  const { device, own } = s
-  const offset = writeCopyBlock(s, t, depth, drawn, allocated, face, run)
-  drawFullscreenTriangle(
-    encoder,
-    { label: 'Trillion3D cube capture copy', colorAttachments: t.copyTargets[face] },
-    own.copy.get(),
-    [
-      device.createBindGroup({
-        layout: own.layouts.scene,
-        entries: [
-          { binding: 0, resource: lit },
-          { binding: 1, resource: s.sampler.clamped },
-          { binding: 2, resource: depth ?? s.noDepthView },
-        ],
-      }),
-      t.groups.copy,
-    ],
-    undefined,
-    undefined,
-    [offset],
-  )
-}
-
-/** The mips, the filter and the diffuse light of the captured cube into capture layer `layer`, and its distances, in one submit. */
-function finish(s: CaptureState, t: CaptureTargets, layer: number, run: CaptureRun) {
-  const { device, stage } = s
-  const encoder = device.createCommandEncoder({ label: 'Trillion3D cube capture' })
-  stage.slot = 0
-  stage.steps.begin(encoder)
-  mipChain(stage, t)
-  filter(stage, t, layer, 0, t.mips - 1, 0, CUBE_FACES)
-  stage.steps.end()
-  copyDistances(encoder, t.distance, t.side, layer)
-  if (run.settings.cubeCaptureDiffuse && t.resultMips.length === CAPTURE_DIFFUSE_RESULT_MIPS)
-    encodeCaptureDiffuse(s.own, encoder, t, layer, run.settings.cubeCaptureDiffuseReference)
-  device.queue.submit([encoder.finish()])
-}
-
-/** Draws the capture `c` aside and makes its cube; how it ended (`RunEnd`). */
-async function capture(
-  s: CaptureState,
-  host: SceneCaptureHost,
-  c: ResolvedCubeCapture,
-  run: CaptureRun,
-): Promise<RunEnd> {
-  const side = cubeCaptureSide(run.settings)
-  const t = s.targets!
-  const at = s.held.get(c.id)!
-  const eye = captureEye(c)
-  const near = run.settings.cubeCaptureNearPlane
-  const key = captureKey(c, run.settings, run.skyDistance)
-  try {
-    await host.captureHdrViews({
-      size: side * run.settings.cubeCaptureSupersample,
-      cameras: Array.from({ length: CUBE_FACES }, (_, face) => faceViewCamera(face, eye, near)),
-      overrides: captureOverrides(run.settings),
-      copy: (encoder, lit, drawn, allocated, face, depth) => {
-        if (!s.disposed) copyFace(s, encoder, t, lit, depth, drawn, allocated, face, run)
-      },
-    })
-    // The cube array was made again while the faces were drawn: this capture's layer is another's now.
-    if (s.disposed || s.targets !== t || s.held.get(c.id) !== at) return 'moved'
-    finish(s, t, at.layer, run)
-    at.key = key
-    at.done = true
-    s.version++
-    return 'made'
-  } catch (error) {
-    if (retryable(error)) return 'waits'
-    at.key = key
-    s.version++
-    s.told.failed(error)
-    return 'moved'
-  }
 }
 
 /** How many captures are made and read. */
@@ -360,25 +123,47 @@ function lookAtScene(s: CaptureState, next: CaptureRun) {
     s.lookedVersion = s.version
     writeRecords(s, next)
   }
-  return !s.running && s.dueCount > 0 && s.own.all.every(isCompiled)
+  dropEndedRedo(s)
+  return !s.running && (s.dueCount > 0 || redoDue(s)) && s.own.all.every(isCompiled)
 }
 
-/** Draws the first capture that is due, aside, and makes its cube, then tells how it ended (`tellRunEnd`); awaited after the frame
- *  is submitted. */
+/** A redo whose capture is gone, or whose cube array was made again, holds nothing more. */
+function dropEndedRedo(s: CaptureState) {
+  if (s.redo && (redoing(s) === undefined || s.redo.targets !== s.targets)) s.redo = undefined
+}
+
+/** The capture being redone, while it is the one held under its name (`nextToDraw`'s `redoing`). */
+const redoing = ({ redo, held }: CaptureState) =>
+  redo && held.get(redo.id) === redo.at ? redo.id : undefined
+
+/** Whether a capture is redone, or one made was reached by a change of the scene (`markReached`): a face is due. */
+function redoDue(s: CaptureState) {
+  if (redoing(s) !== undefined) return true
+  for (const h of s.held.values()) if (h.stale && h.done) return true
+  return false
+}
+
+/** What the run draws next of `run`'s captures (`nextToDraw`). */
+const nextOf = (s: CaptureState, run: CaptureRun) =>
+  nextToDraw(s.held, run.captures, run.settings, run.skyDistance, redoing(s), s.lastWhole)
+
+/** Draws the capture due next (`nextOf`), aside — whole, or a face of one a change of the scene reached —, and makes its cube once
+ *  whole, then tells how it ended (`tellRunEnd`); awaited after the frame is submitted. */
 async function runFirstDue(s: CaptureState, host: SceneCaptureHost) {
   if (!s.latest || s.running) return
   const next = s.latest
-  const first = firstDue(s.held, next.captures, next.settings, next.skyDistance)
-  if (!first || !s.targets) return
+  const pick = nextOf(s, next)
+  if (!pick || !s.targets) return
   s.running = true
   try {
-    const end = await capture(s, host, first, next)
+    s.lastWhole = pick.whole
+    const end = await (pick.whole ? capture : redoFace)(s, host, pick.capture, next)
     if (s.disposed) return
     // The records follow the captures as they are now, not as they were when this one started.
     const now = s.latest ?? next
     writeRecords(s, now)
     // Between two images, which nothing else may draw again: a still view is told.
-    tellRunEnd(end, !!firstDue(s.held, now.captures, now.settings, now.skyDistance), s.told)
+    tellRunEnd(end, !!nextOf(s, now), s.told)
   } finally {
     s.running = false
   }
@@ -394,7 +179,10 @@ function disposeCaptures(s: CaptureState, destroy: (held: Held) => void) {
   holdCubeCaptureRead(s.device, undefined)
   s.targets?.release(destroy)
   s.targets = undefined
+  s.redo = undefined
   s.held.clear()
+  for (const buffer of s.seenReads.buffers.values()) destroy(buffer)
+  s.seenReads.buffers.clear()
   destroy(s.noDepth)
   destroy(s.block)
 }
@@ -415,6 +203,9 @@ export function createCubeCaptures(device: GPUDevice, told: CubeCaptureHearers) 
     run: (host: SceneCaptureHost) => runFirstDue(s, host),
     /** Asks every capture again at the next look. */
     recapture: () => (recaptureAll(s.held), s.version++),
+    /** What a change of the scene touched (`Touched`): each of `captures` it reaches is drawn again, a face per image. */
+    touched: (t: Touched, captures: readonly ResolvedCubeCapture[]) =>
+      markReached(s.held, captures, t, ++s.look),
     /** Lets the captures go (`disposeCaptures`), what they hold given to `destroy`: the retire list, where an image still
      *  being encoded may name it. */
     dispose: (destroy: (held: Held) => void) => disposeCaptures(s, destroy),
