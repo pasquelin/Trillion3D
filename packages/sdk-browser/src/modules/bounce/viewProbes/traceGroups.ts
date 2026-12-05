@@ -1,4 +1,8 @@
-import { DAG_BINDING, dagReadGroupEntries } from '../../../geometry/dag/shader/bindings.ts'
+import {
+  DAG_BINDING,
+  dagReadGroupEntries,
+  dagReadResourcesAt,
+} from '../../../geometry/dag/shader/bindings.ts'
 import { createWebgpuBindIdentity } from '../../../gpu/bind/bindIdentity.ts'
 import { namedEntries } from '../../../gpu/core/computeBindings.ts'
 import { sceneTraceGroupBinder } from '../../../lighting/rays/sceneTrace/sceneTraceGroup.ts'
@@ -57,10 +61,7 @@ function tracedSceneBinder(g: GroupParts) {
     previous: GPUTextureView,
   ): readonly [GPUBindGroup, GPUBindGroup] => {
     const { views } = rays
-    identity.next[0] = views.nodes
-    identity.next[1] = views.frames
-    identity.next[2] = views.worlds
-    identity.next[3] = views.tree
+    dagReadResourcesAt(views, identity.next, 0)
     identity.next[4] = previous
     if (identity.moved())
       group = device.createBindGroup({
