@@ -3,6 +3,7 @@ import type { BounceCascades } from '../../../../sdk-core/src/bounce/cascades.ts
 import { VIEW_PROBE_CONSTANTS } from '../../../../sdk-core/src/bounce/viewProbeLevels.ts'
 import { MAX_TRACE_DISTANCE_METRES } from '../../../../sdk-core/src/bounce/viewProbeOptions.ts'
 import { arrayOf, fieldLayout } from '../../gpu/core/fieldLayout.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /** A level of probes, one vector: its lowest cell (`base`) and its cell's side (`spacing`). */
 export const BOUNCE_LEVEL = fieldLayout('BounceLevel', [
@@ -68,12 +69,13 @@ export function createBounceUniform(device: GPUDevice, cascades: BounceCascades)
   const packed = new ArrayBuffer(BOUNCE_GRID_BYTES)
   const floats = new Float32Array(packed)
   const integers = new Uint32Array(packed)
-  const buffer = device.createBuffer({
-    label: 'Trillion3D bounce cascades v1',
-    size: packed.byteLength,
-    // The pool's last pass writes the count of the probes it queued into it, as storage.
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-  })
+  // The pool's last pass writes the count of the probes it queued into it, as storage.
+  const buffer = uniformBuffer(
+    device,
+    'Trillion3D bounce cascades v1',
+    packed.byteLength,
+    GPUBufferUsage.STORAGE,
+  )
   floats[G.reach] = MAX_TRACE_DISTANCE_METRES
   floats[G.reach + 1] = VIEW_PROBE_CONSTANTS.radianceProbeMinTraceScale
   floats[G.reach + 2] = floats[G.reach + 3] = 1

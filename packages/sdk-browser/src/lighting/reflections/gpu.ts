@@ -26,6 +26,7 @@ import { retire, retireDisposable } from '../../gpu/core/frameRetire.ts'
 import { standInTexture } from '../../gpu/core/standIns.ts'
 import { VECTOR_FORMAT } from '../../post/taa/velocityWgsl.ts'
 import { closureSideBytes, createClosureSides, layersOf } from './closureSides.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /** Bytes a view's reflection holds at `width × height` (`createScreenReflection`): its target, its
  *  lit image — the other of the HDR targets that take turns (`litImageBytes`) —, its grids
@@ -56,11 +57,7 @@ export function reflectionBytes(
 
 /** The view uniform and the depth the view keeps of its last image. */
 function createReflectionTargets(device: GPUDevice, width: number, height: number) {
-  const uniform = device.createBuffer({
-    label: 'Trillion3D reflection view',
-    size: REFLECTION_VIEW_BYTES,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const uniform = uniformBuffer(device, 'Trillion3D reflection view', REFLECTION_VIEW_BYTES)
   // The depth the march walked in the last image the trace kept (`reflectionKeptDepth`, `past.ts`): the opaque one, a covering pane folded over it where the image folds the transparents.
   const depth = createKernelTexture(
     device,

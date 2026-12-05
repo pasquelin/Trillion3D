@@ -7,6 +7,7 @@ import type { ViewOverrides } from '../../frame/backend/state/viewOverrides.ts'
 import { fullscreenDescriptor, preparedPipeline } from './fullscreen.ts'
 import { REWRITE_CODE } from './surfaceRewriteWgsl.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /**
  * THE SURFACE REWRITE of a view that overrides its surfaces (`ViewOverrides`): before any light
@@ -80,11 +81,7 @@ function createRewriter(device: GPUDevice): Rewriter {
       ),
     ),
     layout,
-    block: device.createBuffer({
-      label: 'Trillion3D surface rewrite block',
-      size: WORDS * 4,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    }),
+    block: uniformBuffer(device, 'Trillion3D surface rewrite block', WORDS * 4),
     words: new Float32Array(new ArrayBuffer(WORDS * 4)),
   }
 }

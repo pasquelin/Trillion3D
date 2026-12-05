@@ -16,6 +16,7 @@ import {
 import { UNIT_EXPOSURE } from '../../../../sdk-core/src/contracts/exposureOptions.ts'
 import { viewJitterWords } from './jitterWords.ts'
 import { VIEW_LAYOUT } from './worldAtWgsl.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 const AT = VIEW_LAYOUT.at
 /** The bytes of the view uniform: the lighting's, and a view's own copy of it (`viewUniformCopy`). */
@@ -221,12 +222,13 @@ function termWrites({ device, buffer, packed }: ViewBuffer) {
 }
 
 export function createDeferredView(device: GPUDevice) {
-  const buffer = device.createBuffer({
-    label: 'Trillion3D deferred view v1',
-    size: VIEW_BYTES,
-    // The exposure the meter copies in is copied out again, into the finishing's uniform.
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC,
-  })
+  // The exposure the meter copies in is copied out again, into the finishing's uniform.
+  const buffer = uniformBuffer(
+    device,
+    'Trillion3D deferred view v1',
+    VIEW_BYTES,
+    GPUBufferUsage.COPY_SRC,
+  )
   const packed = new Float32Array(VIEW_LAYOUT.words)
   const setJitter = (jitter: ArrayLike<number> | null, phase = 0) =>
     void viewJitterWords(jitter, packed, AT.jitter, phase)

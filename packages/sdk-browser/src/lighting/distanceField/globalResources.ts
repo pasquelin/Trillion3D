@@ -18,6 +18,7 @@ import { ARGS_WORDS, CLIP_BLOCK_BYTES, CONTROL, LISTED } from './clipmapBlock.ts
 import { clipmapSizes } from './clipmapUniforms.ts'
 import { OBJECT_COUNTS } from './cullWgsl.ts'
 import { MIP_BLOCK_BYTES } from './mipWgsl.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /**
  * THE WORLD FIELD'S RESOURCES: the page tables of the static meshes and of all, the table
@@ -185,14 +186,7 @@ function updateListsOf(
 
 /** The uniform blocks the update is given. */
 function blocksOf(device: GPUDevice, keep: Keep) {
-  const block = (label: string, bytes: number) =>
-    keep(
-      device.createBuffer({
-        label,
-        size: bytes,
-        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-      }),
-    )
+  const block = (label: string, bytes: number) => keep(uniformBuffer(device, label, bytes))
   return {
     blocks: block('Trillion3D world field blocks', 2 * MAX * CLIP_BLOCK_BYTES),
     cullBlocks: block('Trillion3D world field culling blocks', 2 * CLIP_BLOCK_BYTES),

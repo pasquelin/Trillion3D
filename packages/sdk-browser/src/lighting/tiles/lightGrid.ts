@@ -10,6 +10,7 @@ import { TILE_STRIDE_WORDS } from '../direct/lightWgsl.ts'
 import { createTileLightPool } from './pool.ts'
 import { buildComputeStage } from '../../gpu/core/computeStages.ts'
 import { LIGHT_TILES_PASS } from '../../diagnostic/time/stage/passLabels.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /** The pass's uniform: the inverse matrix, the viewport and columns, the origin, two depth rows,
  *  the word the grid's records start at, the cull (`TileView.cull`) and the fog's slice map
@@ -61,11 +62,7 @@ export async function createGrid(device: GPUDevice, layouts: GPUBindGroupLayout[
   const packed = new Float32Array(UNIFORM_FLOATS)
   const grid: Grid = {
     pipeline,
-    uniform: device.createBuffer({
-      label: 'Trillion3D light tile view v1',
-      size: UNIFORM_FLOATS * 4,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    }),
+    uniform: uniformBuffer(device, 'Trillion3D light tile view v1', UNIFORM_FLOATS * 4),
     pool: createTileLightPool(device),
     packed,
     words: new Uint32Array(packed.buffer),
