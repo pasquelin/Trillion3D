@@ -40,7 +40,7 @@ export interface SettingsSwitch {
 
 /** How a system is switched: the module it is (`world.modules`), a part of the effects module (one
  *  word of the page for every part), or its settings (`SettingsSwitch`). */
-export type SystemSwitch =
+type SystemSwitch =
   | { readonly module: EngineModuleName }
   | { readonly part: EffectPart }
   | { readonly settings: SettingsSwitch }
