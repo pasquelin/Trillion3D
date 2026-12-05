@@ -2,9 +2,9 @@ import type { StatsReport } from '../../../../../sdk-core/src/modules/stats/repo
 import { format, make, put, UNIT_TEXT } from './dom.ts'
 import type { PanelWords } from './panelWords.ts'
 import { controlField, fieldApplies, makeSwitch, worldWriter } from './pick.ts'
+import { switchSystem } from './systemSwitch.ts'
 import {
   PANEL_SYSTEMS,
-  switchSystem,
   systemApplies,
   systemCost,
   systemOn,
@@ -49,7 +49,7 @@ export function buildSystemRows(words: PanelWords): SystemRows {
 }
 
 /** The systems' rows as `world` stands: each switch on while its system runs, its row greyed where
- *  the world lacks its switch; beside it, its GPU time in `report` (`systemCost`), a dash while the
+ *  the world lacks its switch or the system it is drawn by is off (`systemApplies`); beside it, its GPU time in `report` (`systemCost`), a dash while the
  *  timer measures none. */
 export function renderSystemRows(
   { rows }: SystemRows,
@@ -66,8 +66,8 @@ export function renderSystemRows(
 }
 
 /** The systems' switches bound to the world read (`watched`, `worldWriter`): a click turns a system
- *  that runs off at the page's priority, and gives one that does not back to the other words and
- *  the preset (`switchSystem`). */
+ *  that runs off, and one that does not on, at the page's priority, the page's own word given back
+ *  as it held it once the panel's is undone (`switchSystem`). */
 export function bindSystemRows(
   { rows }: SystemRows,
   watched: () => SystemsWorld,
