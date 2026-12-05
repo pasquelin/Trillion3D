@@ -62,7 +62,7 @@ export type SystemName = keyof typeof SYSTEM_PASSES
 const labelOf = (command: string) => /^(?:compute|render) (.*)$/.exec(command)?.[1]
 
 /** How many of `commands` are passes of `system`. */
-export const passesOf = (commands: readonly string[], system: SystemName) =>
+const passesOf = (commands: readonly string[], system: SystemName) =>
   commands.filter((command) => {
     const label = labelOf(command)
     return label !== undefined && SYSTEM_PASSES[system].some((pattern) => pattern.test(label))
