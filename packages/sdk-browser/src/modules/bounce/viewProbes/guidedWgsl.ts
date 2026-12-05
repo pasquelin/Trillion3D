@@ -14,7 +14,11 @@ export const GUIDED_EVEN_SHARE = 0.25
  * `1 / (K·p)` (`spRayWeightBits`, read by the composite): the light a texel gathers is, on average, the light of its own ray, whatever the
  * probabilities. The first ray of a texel is traced through it at its level; a second and the next through one of its four quarters, a level
  * down — four times the weight for a quarter of the share of the sphere —, the quarters turned by ξ, so each still stands for the whole
- * texel on average. The rays past `K` are cast nowhere (`SP_RAY_NONE`): the lanes of the trace stand idle in whole waves.
+ * texel on average. The rays past `K` are cast nowhere (`SP_RAY_NONE`): the lanes of the trace stand idle in whole waves. A texel asked that
+ * no ray fell in gathers zero, its share of the estimate, not a hole: the lane of each texel says it is asked (`SP_RAY_ASKED`), and the
+ * composite counts it gathered (#1663: counted as holes, the filter took the weighed texels for the whole probe, the light rose by one over
+ * the share of texels a ray fell in, and again at each image where the probes reused it). ξ turns with the probes' gather state
+ * (`sp.frames.x`), never with the eight directions' turn alone: a heavy ray drawn at the same place every eighth image stood still.
  */
 export const SP_GUIDED = wgslBlock(
   'SP_GUIDED',
@@ -40,8 +44,14 @@ fn spGuidedCdf(sums:vec2f,total:vec2f)->f32{
  if(total.x<=0.0){return sums.y/total.y;}
  return (1.0-SP_GUIDED_EVEN)*sums.x/total.x+SP_GUIDED_EVEN*sums.y/total.y;
 }
-/** The ray word of the guided ray \`lane\` (\`spGuidedScan\` done), \`count\` of them, the strata offset by \`xi\`. */
+/** The ray word of the guided ray \`lane\` (\`spGuidedScan\` done), \`count\` of them, the strata offset by \`xi\`, with the bit that says
+ *  whether the texel of the lane is asked (\`SP_RAY_ASKED\`): the composite counts it gathered, at zero where no ray fell in it. */
 fn spGuidedRay(lane:u32,count:u32,xi:f32)->u32{
+ let own=guidedSums[lane].y-select(0.0,guidedSums[max(lane,1u)-1u].y,lane>0u);
+ return spGuidedDraw(lane,count,xi)|select(0u,SP_RAY_ASKED,own>0.0);
+}
+/** The word of the guided ray \`lane\` alone, what it draws (\`spGuidedRay\`). */
+fn spGuidedDraw(lane:u32,count:u32,xi:f32)->u32{
  let total=guidedSums[SP_RAYS-1u];
  if(lane>=count||total.y<=0.0){return SP_RAY_NONE;}
  let u=(f32(lane)+xi)/f32(count);
