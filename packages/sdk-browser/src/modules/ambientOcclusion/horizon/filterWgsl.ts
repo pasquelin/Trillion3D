@@ -2,7 +2,7 @@ import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { PI } from '../../../../../math/src/wgsl/constants.ts'
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslF32 } from '../../../../../math/src/wgsl/number.ts'
-import { VECTOR_CODEC_WGSL } from '../../../post/taa/velocityWgsl.ts'
+import { SURFACE_STOOD_WGSL } from '../../../lighting/bounce/screen/vectorsWgsl.ts'
 import { FULLSCREEN_VERTEX } from '../../../gpu/shader/fullscreenTriangle.ts'
 import { HORIZON_BINDINGS as B, HORIZON_SPATIAL_FORMAT } from './layout.ts'
 import { HORIZON_COMMON_WGSL } from './searchWgsl.ts'
@@ -112,11 +112,12 @@ fn hzSpatialMain(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_id
  * history is read through, and the history of an image with none is one white texel —; the history's value at a position,
  * blended from the four texels about it after each is held between two bounds; the position in the last image of a point of
  * this one — the camera's own motion (`view.clip`) with the point's depth, or, where the pixel moves by itself (its vector says
- * so, `hasOwnMotion`) and the velocity stage measured the image (`view.delta.w`), the vector — with the device depth it had there.
+ * so, `hasOwnMotion`) and the velocity stage measured the image (`view.delta.w`), the vector (`surfaceStood`) — with the device depth it had
+ * there; a still point behind the last eye stood nowhere in it, and is placed off it.
  */
 const HISTORY_WGSL = wgslBlock(
   'HORIZON_HISTORY_WGSL',
-  [HORIZON_COMMON_WGSL, VECTOR_CODEC_WGSL],
+  [HORIZON_COMMON_WGSL, SURFACE_STOOD_WGSL],
   `@group(0) @binding(${B.history}) var historyTex:texture_2d<f32>;
 @group(0) @binding(${B.vectors}) var vectors:texture_2d<u32>;
 fn hzHistoryAt(p:vec2i)->f32{
@@ -136,14 +137,12 @@ fn hzHistoryClamped(uv:vec2f,low:f32,high:f32)->f32{
 }
 fn hzReproject(uv:vec2f,deviceZ:f32)->vec3f{
  let ndc=vec2f(uv.x*2.0-1.0,1.0-uv.y*2.0);
- let before=view.clip*vec4f(ndc,deviceZ,1.0);
- var screen=before.xy/before.w;
- if(view.delta.w>0.5){
-  let pixel=clamp(aoPixelAt(uv),vec2i(0),vec2i(view.lens.zw)-vec2i(1));
-  let word=textureLoad(vectors,pixel,0).r;
-  if(hasOwnMotion(word)){screen=ndc-decodeVector(word);}
- }
- return vec3f(screen.x*0.5+0.5,0.5-screen.y*0.5,before.z/before.w);
+ var word=0u;
+ if(view.delta.w>0.5){word=textureLoad(vectors,clamp(aoPixelAt(uv),vec2i(0),vec2i(view.lens.zw)-vec2i(1)),0).r;}
+ let stood=surfaceStood(view.clip,ndc,deviceZ,word);
+ // A still point behind the last eye stood nowhere in the last image: off it, as a point that left it.
+ let screen=select(vec2f(-3.0,3.0),stood.past,stood.placed);
+ return vec3f(screen.x*0.5+0.5,0.5-screen.y*0.5,stood.clip.z/stood.clip.w);
 }`,
 )
 
