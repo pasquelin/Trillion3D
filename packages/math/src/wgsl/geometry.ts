@@ -122,6 +122,68 @@ export const sphereBehindPlane = wgslFn(
   'fn sphereBehindPlane(plane:vec4f,centre:vec3f,radius:f32)->bool{return planeDistance(plane,centre)< -radius;}',
 )
 
+/** True when the box `[lo, hi]` and the sphere overlap: the squared distance from the centre to the
+ *  box, zero inside it, under the squared radius. */
+export const boxOverlapsSphere = wgslFn(
+  'boxOverlapsSphere',
+  [],
+  `fn boxOverlapsSphere(lo:vec3f,hi:vec3f,centre:vec3f,radius:f32)->bool{
+ let d=max(lo-centre,vec3f(0.0))+max(centre-hi,vec3f(0.0));
+ return dot(d,d)<radius*radius;
+}`,
+)
+
+/** The span of the ray from `origin` along the unit `direction` inside the sphere, kept within
+ *  `[tMin, tMax]` — a span whose entry is not below its exit misses —, or `(-1, -1)` when its line
+ *  passes outside. */
+export const raySphereSpan = wgslFn(
+  'raySphereSpan',
+  [],
+  `fn raySphereSpan(origin:vec3f,direction:vec3f,centre:vec3f,radius:f32,tMin:f32,tMax:f32)->vec2f{
+ let oc=origin-centre;
+ let b=dot(oc,direction);
+ let q=oc-b*direction;
+ let h=radius*radius-dot(q,q);
+ if(h>0.0){
+  let s=sqrt(h);
+  return vec2f(max(-b-s,tMin),min(-b+s,tMax));
+ }
+ return vec2f(-1.0);
+}`,
+)
+
+/** The span of the ray from `origin` along `direction` inside the infinite cone of `apex`, the unit
+ *  `axis` and the cosine `cosTheta` of its half angle, the nappe along the axis alone: from 0 to
+ *  where it leaves for a ray that starts inside, from where it enters to `far` for one that never
+ *  leaves, or `(-1, -1)` when it misses — a span whose entry is not below its exit misses too. */
+export const rayConeSpan = wgslFn(
+  'rayConeSpan',
+  [],
+  `fn rayConeSpan(origin:vec3f,direction:vec3f,apex:vec3f,axis:vec3f,cosTheta:f32,far:f32)->vec2f{
+ let ba=axis*cosTheta;
+ let oa=origin-apex;
+ let m0=dot(ba,ba);
+ let m1=dot(oa,ba);
+ let m3=dot(direction,ba);
+ let m4=dot(direction,oa);
+ let m5=dot(oa,oa);
+ let k2=m0*m0-m3*m3;
+ let k1=m0*m0*m4-m1*m3;
+ let k0=m0*m0*m5-m1*m1;
+ let h=k1*k1-k2*k0;
+ if(h>0.0){
+  let s=sign(k2);
+  let t=(-k1+vec2f(-s,s)*sqrt(h))/k2;
+  let y=m1+t*m3;
+  let c=select(0,1,y.x>0.0)+select(0,2,y.y>0.0);
+  if(c==1){return vec2f(0.0,t.x);}
+  if(c==2){return vec2f(t.y,far);}
+  if(c==3){return t;}
+ }
+ return vec2f(-1.0);
+}`,
+)
+
 /** The half extents `e` of a box carried by the linear part of `world`: per axis the absolute
  *  columns against them, `|world[0]|·e.x + |world[1]|·e.y + |world[2]|·e.z` (`transformHalfExtent`
  *  of `../geometry/box.ts`). */

@@ -1,4 +1,5 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
+import { boxOverlapsSphere } from '../../../../math/src/wgsl/geometry.ts'
 import { PT_LIGHT, PT_LIGHT_MAXIMUM } from './lightRecords.ts'
 
 /** The width, in texels, of the texture that holds the grid's lists of lights (a list starts at `offset`, in row `offset / width`). */
@@ -77,12 +78,8 @@ fn ptGridLightId(index:u32,cell:PtGridCell)->u32{
 /** The grid's builder, over the lights `directLights.lights` (declared by the program) and the outputs `ptLightGridOut`, `ptLightGridDataOut`. */
 export const PT_BUILD_LIGHT_GRID_WGSL = wgslBlock(
   'PT_BUILD_LIGHT_GRID_WGSL',
-  [PT_GRID_PARAMS_WGSL],
-  `fn ptBoxOverlapsSphere(lo:vec3f,hi:vec3f,centre:vec3f,radius:f32)->bool{
- let d=max(lo-centre,vec3f(0.0))+max(centre-hi,vec3f(0.0));
- return dot(d,d)<radius*radius;
-}
-fn ptBoxBehindPlane(lo:vec3f,hi:vec3f,normal:vec3f,centre:vec3f)->bool{
+  [PT_GRID_PARAMS_WGSL, boxOverlapsSphere],
+  `fn ptBoxBehindPlane(lo:vec3f,hi:vec3f,normal:vec3f,centre:vec3f)->bool{
  return dot(select(lo,hi,normal>vec3f(0.0))-centre,normal)<0.0;
 }
 fn ptBoxOverlapsCone(lo:vec3f,hi:vec3f,apex:vec3f,axis:vec3f,cosTheta:f32,radius:f32)->bool{
@@ -126,7 +123,7 @@ fn ${PT_LIGHT_GRID_ENTRY}(@builtin(global_invocation_id) id:vec3u){
   let light=directLights.lights[index];
   let kind=u32(light.position.w);
   let radius=light.colour.w;
-  if(!ptBoxOverlapsSphere(lo,hi,light.position.xyz,radius)){continue;}
+  if(!boxOverlapsSphere(lo,hi,light.position.xyz,radius)){continue;}
   if(kind!=${PT_LIGHT.point}u&&ptBoxBehindPlane(lo,hi,light.axis.xyz,light.position.xyz)){continue;}
   if(kind==${PT_LIGHT.spot}u&&!ptBoxOverlapsCone(lo,hi,light.position.xyz,light.axis.xyz,light.size.z,radius)){continue;}
   singular=singular&&kind!=${PT_LIGHT.rect}u&&light.tangent.w==0.0;

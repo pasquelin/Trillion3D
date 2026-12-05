@@ -48,9 +48,12 @@ test('a cell that more lights overlap than it keeps says so, and its lookup loop
   )
 })
 
-test("the builder reuses the engine's plane and slab helpers", () => {
+test("the builder reuses the engine's plane, slab, sphere and cone helpers", () => {
   const build = lightGridBuildProgram()
   assert.ok(build.includes('fn boxBehindPlane('))
   assert.ok(build.includes('rayInverseDirection(d)'))
   assert.ok(!build.includes('lgBoxBehindPlane'))
+  for (const helper of ['boxOverlapsSphere', 'raySphereSpan', 'rayConeSpan'])
+    assert.ok(build.includes(`fn ${helper}(`), helper)
+  assert.ok(build.includes('rayConeSpan(origin,dir,apex,axis,cosTheta,LG_FAR)'))
 })
