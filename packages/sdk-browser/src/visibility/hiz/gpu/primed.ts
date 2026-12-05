@@ -7,6 +7,7 @@ import type { OpenPass } from '../../../gpu/core/lazyComputePass.ts'
 import { sequentialEntries } from '../../../gpu/core/computeBindings.ts'
 import type { HizPrimedPush } from './types.ts'
 import { programSwapped, type LandingGate } from '../../../lighting/deferred/compileLedger.ts'
+import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
 /** The primed build's uniform and its bind group over each pyramid, by the Hi-Z that made them. */
 const held = new WeakMap<
@@ -34,11 +35,7 @@ export function encodePrimedLayer(h: HizState, open: OpenPass, push: HizPrimedPu
   if (!kernel) return false
   let own = held.get(h)
   if (!own) {
-    const uniform = device.createBuffer({
-      label: 'Trillion3D Hi-Z primed push',
-      size: HIZ_PRIMED_BYTES,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    })
+    const uniform = uniformBuffer(device, 'Trillion3D Hi-Z primed push', HIZ_PRIMED_BYTES)
     h.buffers.push(uniform)
     held.set(h, (own = { uniform, push: new Float32Array(4), groups: new WeakMap() }))
   }

@@ -30,6 +30,7 @@ import {
 } from '../../gpu/core/computeBindings.ts'
 import { BLUE_NOISE_FORMAT } from '../../gpu/noise/blueNoiseTextures.ts'
 import { graphFrameEntry } from '../shader/graphFrameWgsl.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /** Zeros, bound where a pass has nothing to read: the direct path's instance and slot lists
  *  (`./bindings.ts`), a ray batch's missing geometry and placements' records. A read past it is zero
@@ -125,11 +126,7 @@ export async function createWebgpuVisibilityShaders(
   masks: MaskSet = NO_MASKS,
   wpo: WpoSet = NO_WPO,
 ) {
-  const shadeUniform = device.createBuffer({
-    label: 'Trillion3D resolve uniform',
-    size: SHADE_UNIFORM_BYTES,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const shadeUniform = uniformBuffer(device, 'Trillion3D resolve uniform', SHADE_UNIFORM_BYTES)
   const visBindGroupLayout = device.createBindGroupLayout({
     entries: visLayoutEntries(grantsVertexTextures(device)),
   })

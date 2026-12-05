@@ -20,6 +20,7 @@ import {
   type HizWorkPipelines,
   type HizState,
 } from './hizOps.ts'
+import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
 /** The frame's depth pyramid (`shader.ts`): reverse-Z, its farthest layer for the occlusion, its
  *  nearest for the readers of the whole depth. Without compute, returns `undefined`. Its level 0
@@ -60,17 +61,14 @@ function hizState(
 ): HizState {
   // The deepest pyramid's build passes, at the device's alignment.
   const slots = hizUniformSlots(device.limits)
-  const uniforms = device.createBuffer({
-    label: 'Trillion3D HiZ uniforms',
-    size: slots.bytes,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const uniforms = uniformBuffer(device, 'Trillion3D HiZ uniforms', slots.bytes)
   // `COPY_SRC`: the cut keeps the levels each pyramid was built with (`../../../frame/render/cutPyramid.ts`).
-  const levels = device.createBuffer({
-    label: 'Trillion3D Hi-Z levels',
-    size: HIZ_LEVELS.words * 4,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC,
-  })
+  const levels = uniformBuffer(
+    device,
+    'Trillion3D Hi-Z levels',
+    HIZ_LEVELS.words * 4,
+    GPUBufferUsage.COPY_SRC,
+  )
   buffers.push(uniforms, levels)
   return {
     ...pipelines,
