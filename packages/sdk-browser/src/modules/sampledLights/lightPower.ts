@@ -16,7 +16,6 @@ import {
   POWER_FRAME_WORDS,
   powerDeltaWgsl,
 } from './powerDeltaWgsl.ts'
-import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /** What an image gives the power pass. */
 export interface LightPowerImage {
@@ -158,7 +157,11 @@ export function createLightPower(device: GPUDevice, failed: (error: unknown) => 
     'Trillion3D sampled light power',
     failed,
   )
-  const frame = uniformBuffer(device, 'Trillion3D sampled light power frame', POWER_FRAME_WORDS * 4)
+  const frame = device.createBuffer({
+    label: 'Trillion3D sampled light power frame',
+    size: POWER_FRAME_WORDS * 4,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  })
   const exposures = [0, 1].map((i) =>
     device.createBuffer({
       label: `Trillion3D sampled light power exposure ${i}`,
