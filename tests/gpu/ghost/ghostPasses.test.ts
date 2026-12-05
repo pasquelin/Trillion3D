@@ -10,6 +10,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { lawOf, presetsBy, storeBits } from './ghostPasses.ts'
 import { imagesToForget } from '../../../packages/sdk-browser/src/lighting/bounce/screen/historyReady.ts'
+import { INDIRECT_HISTORY_MOST } from '../../../packages/sdk-browser/src/lighting/screenSpaceTracing/denoise/accumulationWgsl.ts'
 import { resolveSettings } from '../../../packages/sdk-core/src/contracts/settingRules.ts'
 import {
   SCREEN_SPACE_TRACING_RULES,
@@ -78,6 +79,6 @@ test('the screen traces spread, forget by their filter and their accumulation wh
   assert.equal(forgets({}), 0, 'the scene’s method: no screen history')
   assert.equal(forgets({ reflectionTraceKind: 'screen' }), imagesToForget(7), 'one eighth an image')
   const both = { reflectionTraceKind: 'screen', globalIlluminationMethod: 'screen' } as const
-  assert.equal(forgets(both), imagesToForget(127), 'the accumulation, the longer')
+  assert.equal(forgets(both), imagesToForget(INDIRECT_HISTORY_MOST), 'the accumulation, the longer')
   assert.equal(forgets({ ...both, screenGiDenoiserTemporal: false }), imagesToForget(7))
 })

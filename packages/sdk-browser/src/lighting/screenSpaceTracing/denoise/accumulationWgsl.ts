@@ -10,6 +10,7 @@ import {
   DENOISE_COMMON_WGSL,
   DENOISE_LOAD_WGSL,
   denoiseSignalWgsl,
+  INDIRECT_STORED_SAMPLES,
   type DenoiseSignal,
 } from './signalWgsl.ts'
 
@@ -18,6 +19,13 @@ const G = SCREEN_SPACE_GROUP
 /** The weight a history is capped at for the indirect light, the signal's own (the reflections' is their lobe's area, between 1 and 1024). */
 const INDIRECT_TARGET_SAMPLES = 128
 const REFLECTION_MAX_TARGET_SAMPLES = 1024
+
+/** The images the indirect light's accumulation averages at most, less the new one: its history keeps the targeted weight less the
+ *  new image's, one sample at least, and is written with `INDIRECT_STORED_SAMPLES` at most, so it keeps the share `most / (most + 1)`
+ *  of what it held at each image (`imagesToForget`). */
+export const INDIRECT_HISTORY_MOST = Math.min(INDIRECT_STORED_SAMPLES, INDIRECT_TARGET_SAMPLES - 1)
+/** The same for the reflections' accumulation, at its roughest lobe: the targeted weight less one sample. */
+export const REFLECTION_HISTORY_MOST = REFLECTION_MAX_TARGET_SAMPLES - 1
 
 /** The weight the history is capped at: the reflections' lobe area in pixels, the indirect light's own. */
 const accumulationTarget = (reflections: boolean) =>
