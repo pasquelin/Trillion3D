@@ -64,6 +64,8 @@ export const THIN_GEOMETRY_SHADING_RANGES = ['foliage', 'foliageAndHair', 'all',
  *  not, in 32 bits. `temporalHistoryPacked`, true — whether the history keeps its colour in the
  *  11-11-10 format where the device stores to it, four bytes a pixel; `false`, half floats, eight
  *  bytes: the cinematic preset's value. Read when the pass is made, and made again when it changes.
+ *  `temporalHistoryValidityBilinear`, false — whether the history update reads its validity by one
+ *  bilinear tap rather than five Catmull-Rom taps, four reads fewer a moving pixel —, read each image.
  *
  *  `temporalShadingRejectionMode`, `'stability'` — whether the clamp of the flicker measure (the
  *  rejection that finds the texels that oscillate, `temporalShadingRejectionFlickering`) widens by the
@@ -182,6 +184,10 @@ export const TEMPORAL_RULES = /* @__PURE__ */ (() =>
      *  eight bytes a pixel, a finer blue and shadows: the cinematic preset's value. @defaultValue
      *  true */
     temporalHistoryPacked: flag('temporalHistoryPacked', true),
+    /** Whether the temporal anti-aliasing reads its history's validity back by one bilinear tap
+     *  instead of the colour's five Catmull-Rom taps (false by default): four texture reads fewer a
+     *  moving display pixel, the colour read as before. @defaultValue false */
+    temporalHistoryValidityBilinear: flag('temporalHistoryValidityBilinear', false),
     /** The most samples a display pixel's history holds in the temporal anti-aliasing, 8 to 32 (16
      *  by default): higher is steadier on highlights of a still image but ghosts more on fireflies.
      *  Takes a number from 8 to 32. @defaultValue 16 */

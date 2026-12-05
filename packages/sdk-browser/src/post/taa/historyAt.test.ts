@@ -62,6 +62,8 @@ test("a still pixel's own texel is the Catmull-Rom's read at its centre, the lig
       viewport: [WIDTH, HEIGHT, 1 / WIDTH, 1 / HEIGHT],
       preExposure: [1.75, 1, 0, 0],
       resurrection: [0, 0.5, 0, 0],
+      // The validity read by the five taps, as the colour (`validityRead`).
+      reads: [0, 0, 0, 0],
     },
     history: color,
     validityHistory: validity,
