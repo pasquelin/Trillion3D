@@ -28,8 +28,10 @@
 An application installs `trillion3d` from npm ([README](README.md)); this section is for working on
 the repository. Requirements: **Node.js 26** — the CI's, on which the engine's allocation measures
 and WebAssembly memories read as in the browsers; an installed package runs from Node 22.18 —,
-**pnpm**, and a Rust toolchain with Cargo; the physics cook also needs CMake, a C++17 compiler and
-`git submodule update --init --recursive`.
+**pnpm**, and a Rust toolchain with Cargo; the physics cook also needs CMake and a C++17 compiler.
+The physics module is a submodule (Trillion3D-Physics, Jolt nested in it): run
+`git submodule update --init --recursive` before the cook and before `pnpm test`, whose tests read
+its files (`layoutDigest.test.ts`, `options.test.ts`) and run its own.
 
 ```sh
 pnpm install
@@ -122,6 +124,10 @@ The rules of #483, for every change to geometry, streaming, memory or shadows:
 - Build outputs are untracked, except the WebAssembly modules: a change under
   `packages/page-codec-wasm`, or a bump of the `packages/physics-jolt-wasm` submodule, rebuilds and
   commits them.
+- A shared rule reaches the physics module in three steps:
+  `pnpm run generate:shared-rules` writes its headers under `packages/physics-jolt-wasm/src/`,
+  they are committed and pushed in Trillion3D-Physics, then the engine commits the
+  moved submodule pointer.
 - Every browser is the system Chrome through `launchChrome`, never `chromium.launch`.
 - Personal tools, prompts, indexes and settings stay untracked (`pnpm run check:local`); nothing in
   the workflow requires an assistant.

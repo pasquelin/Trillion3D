@@ -28,6 +28,7 @@ import { compileMatcher, type Form, type Group, type Matcher } from './rename-ma
 import { renameText } from './rename-text.ts'
 import { deleteCitations } from './rename-regions.ts'
 import { knownNames, regionsOf, type Known, type Span } from '../check/cited-symbols.ts'
+import { ownSubmoduleFiles } from '../git/repository-files.ts'
 import { excludedNames, keeper, type Keeper } from './rename-kept.ts'
 import {
   anchorRenamer,
@@ -52,7 +53,9 @@ import { printPlan, publicDelta, writeDelta } from './rename-report.ts'
 const git = (root: string, ...args: string[]) =>
   execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', maxBuffer: 1 << 30 })
 
-/** The tree's files, tracked or new; folders, submodules and links left out. */
+/** The tree's files, tracked or new, and the physics submodule's own, which the own-names gate
+ *  reads as the tree's (`ownSubmoduleFiles`): moved by a rename, never by `git mv`; folders, other
+ *  submodules and links left out. */
 function listFiles(root: string) {
   const tracked = git(root, 'ls-files', '-z').split('\0').filter(Boolean)
   const fresh = git(root, 'ls-files', '-z', '--others', '--exclude-standard').split('\0')
@@ -60,7 +63,8 @@ function listFiles(root: string) {
     const path = join(root, file)
     return existsSync(path) && lstatSync(path).isFile()
   }
-  const files = [...new Set([...tracked, ...fresh.filter(Boolean)])].filter(isFile).sort()
+  const listed = [...tracked, ...fresh.filter(Boolean), ...ownSubmoduleFiles(root)]
+  const files = [...new Set(listed)].filter(isFile).sort()
   return { files, tracked: new Set(tracked) }
 }
 

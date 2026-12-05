@@ -3,10 +3,12 @@
 // written for that engine, or another product named in comparison (an engine, a physics library, a
 // scene library) makes our code read as a copy of it; the universal words of 3D stay ours
 // (`own-names-terms.ts` lists both). The gate reads:
-// - every tracked or new file's and folder's path, a folder once, on line 0;
+// - every tracked or new file's and folder's path, a folder once, on line 0, the physics
+//   submodule's own files among them (the Jolt nested in it aside);
 // - the content of packages/, scripts/, tests/, bench/ and docs/ (TypeScript, WGSL, Rust, C++,
-//   Markdown, JSON), a term's words met in any case and inside identifiers — camel, snake or
-//   kebab (`screenProbeView`, `VSM_PAGE`, `surface-cache`) —, or across a line's break in prose;
+//   Markdown, JSON), that submodule's too, a term's words met in any case and inside identifiers —
+//   camel, snake or kebab (`screenProbeView`, `VSM_PAGE`, `surface-cache`) —, or across a line's
+//   break in prose;
 // - the initials that engine gives two of its systems, opening a name of code (`hvView`,
 //   `TV_SH_WGSL`: `INITIALS`);
 // - the other products a word cannot spell (`PhysX`, `three.js`, `Babylon.js`: `OTHER_PRODUCTS`);
@@ -25,7 +27,13 @@
 // every hit.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { readJson, REPOSITORY_ROOT, repositoryFiles } from '../git/repository-files.ts'
+import {
+  ownSubmoduleFiles,
+  readJson,
+  requireOwnSubmodule,
+  REPOSITORY_ROOT,
+  repositoryFiles,
+} from '../git/repository-files.ts'
 import { appendAll } from '../../packages/math/src/sequence/lists.ts'
 import {
   CONSOLE_TERM,
@@ -38,7 +46,7 @@ import {
   type Term,
 } from './own-names-terms.ts'
 import { ALLOWED, allow } from './own-names-allowed.ts'
-import { knownNames } from './cited-symbols.ts'
+import { knownNames, readsContent } from './cited-symbols.ts'
 import { foreignSymbolHits, placed, type Found, type Hit } from './own-names-hits.ts'
 import { countsOf, ratchet, type Counts } from './own-names-ratchet.ts'
 
@@ -230,20 +238,19 @@ const SELF = new Set([
   'scripts/check/cited-symbols.ts',
   BASELINE,
 ])
-const CONTENT_ROOT = /^(?:packages|scripts|tests|bench|docs)\//
-const CONTENT_TYPE = /\.(?:[cm]?ts|wgsl|rs|cpp|cc|hpp|h|md|json)$/
-/** Third-party sources, kept as their authors published them. */
-const VENDORED = /^packages\/asset-compiler-rust\/vendor\//
 
 /** Every forbidden term of the repository: its paths, its contents, its public names. */
 async function repositoryHits(): Promise<Hit[]> {
-  const files = repositoryFiles()
-  if (!files) throw new Error('Not a Git repository.')
+  const tracked = repositoryFiles()
+  if (!tracked) throw new Error('Not a Git repository.')
+  // Without the module its counts in the baseline would read as fallen.
+  requireOwnSubmodule()
+  // The physics module is ours, though a submodule git lists none of: its paths and its code too.
+  const files = [...tracked, ...ownSubmoduleFiles()]
   const hits = pathHits(files)
   const texts = new Map<string, string>()
   for (const file of files) {
-    if (!CONTENT_ROOT.test(file) || !CONTENT_TYPE.test(file)) continue
-    if (VENDORED.test(file) || SELF.has(file)) continue
+    if (!readsContent(file) || SELF.has(file)) continue
     const text = readFileSync(join(REPOSITORY_ROOT, file), 'utf8')
     if (!text.includes('\0')) texts.set(file, text)
   }

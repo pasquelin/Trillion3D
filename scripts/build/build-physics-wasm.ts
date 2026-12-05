@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// Compiles `packages/physics-jolt-wasm` (the Trillion3D-Physics submodule: Jolt from its own pinned
-// submodule plus the flat C API) into two standalone WebAssembly modules, single-threaded and threaded (shared
-// memory, for cross-origin isolated pages), and deposits them next to their loader, in
-// `packages/sdk-browser/src/physics/`. Outside of `pnpm run validate`: emscripten, CMake and Ninja
-// are a local setup, and the committed module is authoritative for every other consumer
-// (`pnpm install` alone is enough; the tracked-output rule is in CONTRIBUTING.md). Run
+// Compiles `packages/physics-jolt-wasm` (the Trillion3D-Physics submodule: Jolt from its own
+// pinned submodule plus the flat C API) into two standalone WebAssembly modules, single-threaded
+// and threaded (shared memory, for cross-origin isolated pages), and deposits them next to their
+// loader, in `packages/sdk-browser/src/physics/`. Outside of `pnpm run validate`: emscripten,
+// CMake and Ninja are a local setup, and the committed module is authoritative for every other
+// consumer (`pnpm install` alone is enough; the tracked-output rule is in CONTRIBUTING.md). Run
 // `git submodule update --init --recursive` first.
 import { copyFileSync, existsSync, mkdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'

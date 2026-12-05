@@ -2,10 +2,11 @@
 
 The page's side is [PHYSICS.md](../PHYSICS.md). Jolt Physics is built into one standalone module
 behind a flat C API (`packages/physics-jolt-wasm/src/`, the
-[Trillion3D-Physics](https://github.com/pasquelin/Trillion3D-Physics) submodule), loaded by `physics/joltModule.ts` and
-stepped by a worker (`physics/physicsWorker.ts`) on the frames' clock (`physics/step/stepClock.ts`);
-the buffer layouts are `packages/sdk-core/src/physics/layout.ts`. Everything the physics draws is
-drawn between two steps by one mechanism (`physics/step/twoSteps.ts`).
+[Trillion3D-Physics](https://github.com/pasquelin/Trillion3D-Physics) submodule), loaded by
+`physics/joltModule.ts` and stepped by a worker (`physics/physicsWorker.ts`) on the frames' clock
+(`physics/step/stepClock.ts`); the buffer layouts are `packages/sdk-core/src/physics/layout.ts`.
+Everything the physics draws is drawn between two steps by one mechanism
+(`physics/step/twoSteps.ts`).
 
 The physics is a module (`sdk-core/modules/physics/descriptor.ts`, `PHYSICS_MODULE`, no parts yet;
 [Modules](modules.md)). Its hooks in `session/world/worldModules.ts` start and stop the physics'

@@ -78,10 +78,13 @@ jobs:
     timeout-minutes: 10
     steps:
       # The whole history: the bundle-size gate judges the files a change moved from its base
-      # (`check-bundle-size.ts`, `TRILLION3D_BASE_REF`), which a shallow checkout lacks.
+      # (`check-bundle-size.ts`, `TRILLION3D_BASE_REF`), which a shallow checkout lacks. The
+      # physics module's tests are the tools' too (`tsconfig.tools.json`, `check:tools-types`); the
+      # Jolt nested in it, which no gate of this job reads, stays out.
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          submodules: true
       - uses: ./.github/actions/node
       - run: pnpm run validate --group typescript
         env:
