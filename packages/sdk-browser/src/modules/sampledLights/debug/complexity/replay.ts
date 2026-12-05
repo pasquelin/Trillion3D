@@ -20,6 +20,7 @@ import { COMPLEXITY_ENTRY_WORDS, COMPLEXITY_MAX_LIGHTS } from './entries.ts'
 import { COST_ENTRY, costWgsl } from './costWgsl.ts'
 import { REPLAY_ENTRY, replayWgsl } from './replayWgsl.ts'
 import { geometryLayoutEntries } from '../../geometryLayout.ts'
+import { uniformBuffer } from '../../../../gpu/core/uniformBlock.ts'
 
 const B = SAMPLED_BINDINGS
 const D = DEFERRED_BINDINGS
@@ -70,11 +71,7 @@ const costLayoutEntries = (): GPUBindGroupLayoutEntry[] => [
 
 /** The replay's and the cost's pipelines and resources of a device, made when the view first asks. */
 export function createLightComplexity(device: GPUDevice, failed: (error: unknown) => void) {
-  const requestBuffer = device.createBuffer({
-    label: 'Trillion3D light complexity request',
-    size: 16,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const requestBuffer = uniformBuffer(device, 'Trillion3D light complexity request', 16)
   const entries = device.createBuffer({
     label: 'Trillion3D light complexity entries',
     size: COMPLEXITY_MAX_LIGHTS * COMPLEXITY_ENTRY_WORDS * 4,
