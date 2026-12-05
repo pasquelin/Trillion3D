@@ -26,14 +26,13 @@ export const skyEnvironmentMoved = (held: SceneEnvironment | undefined, next: Sc
   !sameSceneAtmosphere(held.atmosphere, next.atmosphere)
 
 /** What of an environment is laid on the image alone, after the lighting: the sharpening, the
- *  vignette, the exposure and the display curve. An image drawn with no effect — a cube capture's —
- *  is read as linear light before all four (`ViewOverrides.readLit`), at a pre-exposure of 1
- *  (`beginPreExposure`); the exposure word the lighting holds is read by diagnostic views alone. */
+ *  vignette and the display curve. An image drawn with no effect — a cube capture's — is read as
+ *  linear light before all three (`ViewOverrides.readLit`). Not the exposure: a light that blends
+ *  the exposure out of its strength (`inverseExposureBlend`) is lit by it in a capture too. */
 const imageAlone = (e: SceneEnvironment) => ({
   ...e,
   sharpness: undefined,
   vignette: undefined,
-  exposure: undefined,
   toneMapping: undefined,
 })
 
