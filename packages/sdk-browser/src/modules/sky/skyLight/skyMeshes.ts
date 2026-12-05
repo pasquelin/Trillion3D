@@ -14,6 +14,7 @@ import {
   SKY_MESH_ENTRY,
   SKY_MESH_LAYOUT,
 } from './skyMeshWgsl.ts'
+import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
 /**
  * THE SKY MESHES' CUBE: the image of the sky meshes (the surfaces of a sky material), drawn alone from the sky light's place through the
@@ -114,11 +115,7 @@ function cubeOf(device: GPUDevice, width: number, depthBuffer: boolean) {
     : undefined
   const module = device.createShaderModule({ label: 'Trillion3D sky meshes', code: SKY_MESH_CODE })
   const block = () =>
-    device.createBuffer({
-      label: 'Trillion3D sky meshes block',
-      size: SKY_MESH_LAYOUT.words * 4,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    })
+    uniformBuffer(device, 'Trillion3D sky meshes block', SKY_MESH_LAYOUT.words * 4)
   return {
     device,
     width,

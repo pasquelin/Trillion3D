@@ -43,6 +43,7 @@ import {
 } from './tileOverlay.ts'
 import { CASTER_HITS_FORMAT } from './casters/castersWgsl.ts'
 import { VISUALIZE_BLOCK_WORDS, VISUALIZE_ENTRY, VISUALIZE_WGSL } from './visualizeWgsl.ts'
+import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
 /** The pixels from the display's edge the tables start. */
 const LINE = TEXT_LINE
@@ -210,11 +211,7 @@ function drawVisualize(
       VISUALIZE_ENTRY,
       device.createPipelineLayout({ bindGroupLayouts: [visualizeLayout(device)] }),
     ),
-    block: device.createBuffer({
-      label: 'Trillion3D sampled visualize block',
-      size: BLOCK_STRIDE * MAX_TILES,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    }),
+    block: uniformBuffer(device, 'Trillion3D sampled visualize block', BLOCK_STRIDE * MAX_TILES),
     ...idleHitsOf(device),
     ...blockOf(),
     rect: [0, 0, 0, 0],

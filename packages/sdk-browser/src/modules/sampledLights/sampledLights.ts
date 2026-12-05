@@ -128,6 +128,7 @@ import {
 import type { FrontTiles } from '../../lighting/reflections/frontTiles.ts'
 import { geometryLayoutEntries } from './geometryLayout.ts'
 import { madeOnce as lazily } from '../../gpu/core/madeOnce.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 const B = SAMPLED_BINDINGS
 const D = DEFERRED_BINDINGS
@@ -384,11 +385,7 @@ function makeResources(device: GPUDevice, g: SampledGeometry, lights: number) {
       storageBuffer(device, 'Trillion3D sampled guide 0', guideBytes),
       storageBuffer(device, 'Trillion3D sampled guide 1', guideBytes),
     ] as const,
-    params: device.createBuffer({
-      label: 'Trillion3D sampled params',
-      size: SAMPLED_PARAMS_WORDS * 4,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    }),
+    params: uniformBuffer(device, 'Trillion3D sampled params', SAMPLED_PARAMS_WORDS * 4),
     /** Every texture and buffer the resources hold, each handed to `give` (the retire list, where an
      *  image still being encoded may name it), so the device's books count each one given back. */
     release(give: (held: GPUTexture | GPUBuffer) => void) {
@@ -884,11 +881,11 @@ function createTraceStages(
       HAIR_SURFACE_TRACE_ENTRY,
       'Trillion3D sampled hair voxel trace',
     ))
-  const hairTraceSettings = device.createBuffer({
-    label: 'Trillion3D sampled hair voxel trace settings',
-    size: 16,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const hairTraceSettings = uniformBuffer(
+    device,
+    'Trillion3D sampled hair voxel trace settings',
+    16,
+  )
   return {
     traceStage,
     traceClosures,

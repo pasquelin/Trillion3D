@@ -46,6 +46,7 @@ import {
   pagedShadowVisualizePerLightWgsl,
   pagedShadowVisualizeSunsWgsl,
 } from './visualizeWgsl.ts'
+import { uniformBuffer } from '../../../../gpu/core/uniformBlock.ts'
 
 /** The pass of the views' kernels. */
 const VISUALIZE_PASS = `${PAGED_SHADOW_PASS_PREFIX}visualize`
@@ -259,11 +260,11 @@ function stateOf(
   height: number,
 ) {
   const state = (held.visualize ??= {
-    params: device.createBuffer({
-      label: 'pagedShadow.visualize.params',
-      size: 4 * PAGED_SHADOW_VISUALIZE_PARAM_WORDS,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    }),
+    params: uniformBuffer(
+      device,
+      'pagedShadow.visualize.params',
+      4 * PAGED_SHADOW_VISUALIZE_PARAM_WORDS,
+    ),
     width: 0,
     height: 0,
   })

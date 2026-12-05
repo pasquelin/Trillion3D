@@ -44,6 +44,7 @@ import {
   castersHairEntries,
   castersHairWgsl,
 } from './castersHairWgsl.ts'
+import { uniformBuffer } from '../../../../gpu/core/uniformBlock.ts'
 
 /** The longest a ray goes, in metres. */
 const REACH = 10485.76
@@ -173,11 +174,11 @@ function writeParams(
   size: readonly [number, number],
   baked: boolean,
 ) {
-  state.params ??= device.createBuffer({
-    label: 'Trillion3D sampled casters params',
-    size: CASTERS_PARAMS.words * 4,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  state.params ??= uniformBuffer(
+    device,
+    'Trillion3D sampled casters params',
+    CASTERS_PARAMS.words * 4,
+  )
   const values = followSampledLights(rt)
   const at = CASTERS_PARAMS.at
   const { words, floats } = state
@@ -303,11 +304,11 @@ function encodeCastersHair(
     usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
   })
   if (!pipeline || !state.hair) return undefined
-  state.hairParams ??= device.createBuffer({
-    label: 'Trillion3D sampled casters hair params',
-    size: CASTERS_HAIR_PARAMS.words * 4,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  state.hairParams ??= uniformBuffer(
+    device,
+    'Trillion3D sampled casters hair params',
+    CASTERS_HAIR_PARAMS.words * 4,
+  )
   const { hairWords: words, hairFloats: floats } = state
   const at = CASTERS_HAIR_PARAMS.at
   words[at.size] = size[0]

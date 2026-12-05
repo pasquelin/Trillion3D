@@ -22,6 +22,7 @@ import {
   type CacheTemp,
 } from '../../../lighting/bounce/cache/cacheLayout.ts'
 import { levelView } from '../../../gpu/core/textureViews.ts'
+import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
 /** The atlases of the cache: the raw one, the final one with its border and levels of detail and the sky's share (a texel where it is not
  *  kept), and, for the levels of detail the final atlas does not hold, a texel each that the fixup's kernel writes to. */
@@ -101,11 +102,11 @@ export function createCacheStorage(device: GPUDevice, shape: CacheShape, slots: 
         cacheTileCapacity(shape.resolution, slots),
         2,
       ),
-      params: device.createBuffer({
-        label: 'Trillion3D probe cache parameters v1',
-        size: PROBE_CACHE_PARAMS_BYTES,
-        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-      }),
+      params: uniformBuffer(
+        device,
+        'Trillion3D probe cache parameters v1',
+        PROBE_CACHE_PARAMS_BYTES,
+      ),
     }
   })
 }
