@@ -123,7 +123,13 @@ function lookAtScene(s: CaptureState, next: CaptureRun) {
     s.lookedVersion = s.version
     writeRecords(s, next)
   }
+  dropEndedRedo(s)
   return !s.running && (s.dueCount > 0 || redoDue(s)) && s.own.all.every(isCompiled)
+}
+
+/** A redo whose capture is gone, or whose cube array was made again, holds nothing more. */
+function dropEndedRedo(s: CaptureState) {
+  if (s.redo && (redoing(s) === undefined || s.redo.targets !== s.targets)) s.redo = undefined
 }
 
 /** The capture being redone, while it is the one held under its name (`nextToDraw`'s `redoing`). */
@@ -196,7 +202,7 @@ export function createCubeCaptures(device: GPUDevice, told: CubeCaptureHearers) 
     recapture: () => (recaptureAll(s.held), s.version++),
     /** What a change of the scene touched (`Touched`): each of `captures` it reaches is drawn again, a face per image. */
     touched: (t: Touched, captures: readonly ResolvedCubeCapture[]) =>
-      markReached(s.held, captures, t),
+      markReached(s.held, captures, t, ++s.look),
     /** Lets the captures go (`disposeCaptures`), what they hold given to `destroy`: the retire list, where an image still
      *  being encoded may name it. */
     dispose: (destroy: (held: Held) => void) => disposeCaptures(s, destroy),
