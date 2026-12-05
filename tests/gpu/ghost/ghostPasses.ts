@@ -31,6 +31,7 @@ import {
 import { VIEW_PROBE_PRESET_LEVELS } from '../../../packages/sdk-core/src/bounce/viewProbeLevels.ts'
 import { REFLECTION_PRESET_LEVELS } from '../../../packages/sdk-core/src/contracts/reflectionLevels.ts'
 import { SHADOW_PRESET_LEVELS } from '../../../packages/sdk-core/src/contracts/shadowOptions.ts'
+import { screenReflectionTemporalRequired } from '../../../packages/sdk-browser/src/lighting/screenSpaceTracing/settings.ts'
 
 export interface PassLaw {
   /** The images a history that followed a change takes to forget the view before it, under one
@@ -173,12 +174,53 @@ const SHADOW_MAPS: PassLaw = {
   owed: {},
 }
 
+/** The images the screen reflections' filter averages: it blends each new image in by one eighth
+ *  (`HISTORY_BLEND`, `lighting/screenSpaceTracing/temporalWgsl.ts`), keeping seven eighths of its
+ *  history — an average of `most + 1` (`imagesToForget`). */
+const SCREEN_REFLECTION_MOST = 7
+/** The images the screen indirect light's accumulation averages at most: its history is capped at
+ *  128 samples less the new image's one at least (`INDIRECT_TARGET_SAMPLES`,
+ *  `lighting/screenSpaceTracing/denoise/accumulationWgsl.ts`). */
+const SCREEN_INDIRECT_MOST = 127
+
+/** The screen-space traces' (`lighting/screenSpaceTracing/`), where the view's settings name the
+ *  screen's method (`ScreenSpaceTracingOptions`): none else. At rest: the reflections' filter, where
+ *  it runs (`screenReflectionTemporalRequired`), forgets a change within `imagesToForget` of its
+ *  images, the indirect light's accumulation, where its denoiser accumulates, within those of its
+ *  own; the longer. In motion: a pixel that stood nowhere in the last image — off its screen, or
+ *  behind its eye (`surfaceStood`, `lighting/bounce/screen/vectorsWgsl.ts`) — takes the new image
+ *  alone, one the block's vector carries is read where it stood: none of the mover. Their rays read
+ *  the last lit image wherever the mover stands on it, the light it bounces past its boxes onto the
+ *  floor and the wall: it spreads. A quality preset writes none of their settings
+ *  (`screenSpaceTracingOptions.ts`): the pass is the same at each, the finest its preset. */
+const SCREEN_TRACES: PassLaw = {
+  forgets(rt, world) {
+    const values = world.screenSpaceTracing
+    const temporal = !!rt.gpu.temporal?.frame?.active
+    const filters =
+      values.reflectionTraceKind === 'screen' && screenReflectionTemporalRequired(values, temporal)
+    const accumulates =
+      values.globalIlluminationMethod === 'screen' &&
+      values.screenGiDenoiser &&
+      values.screenGiDenoiserTemporal
+    return Math.max(
+      filters ? imagesToForget(SCREEN_REFLECTION_MOST) : 0,
+      accumulates ? imagesToForget(SCREEN_INDIRECT_MOST) : 0,
+    )
+  },
+  follows: () => 0,
+  spreads: true,
+  presets: presetsBy({}, () => false),
+  owed: {},
+}
+
 /** Each history's law, by the name a chart isolates it by. */
 const LAWS: Readonly<Record<History, PassLaw>> = {
   temporal: TEMPORAL,
   bounce: BOUNCE,
   reflections: REFLECTIONS,
   shadowMaps: SHADOW_MAPS,
+  screenTraces: SCREEN_TRACES,
 }
 
 /** The presets every pass of `laws` runs at by a path of its own, owed none — each once, in the
