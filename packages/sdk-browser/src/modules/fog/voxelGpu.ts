@@ -20,6 +20,7 @@ import {
   writeVoxelObjects,
   type VoxelImage,
 } from './voxelLayout.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /** What the voxelisation reads of the colour atlas for the textures its graphs read: a texture's slot,
  *  and the texture taken into the atlas and asked at its full detail (`frame/render/fogGraphMaps.ts`). */
@@ -229,11 +230,7 @@ function writeVoxelImage(
  * derives of them.
  */
 export function createVoxelBuffers(device: GPUDevice) {
-  const frame = device.createBuffer({
-    label: 'Trillion3D fog voxel frame',
-    size: FOG_VOXEL_FRAME.words * 4,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const frame = uniformBuffer(device, 'Trillion3D fog voxel frame', FOG_VOXEL_FRAME.words * 4)
   const records = createRecordBuffers(device)
   const graphs = createGraphBuffers(device)
   const parts: VoxelParts = {
