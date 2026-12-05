@@ -89,6 +89,9 @@ const VIEW_FIELDS = [
   // The rows waiting on their hand-over the camera's cut asks for and never draws, their list in
   // `work` behind the frame counters: how many it holds, 0 for none (`asking.ts`, `shader/askingWgsl.ts`).
   ['askCount', 'u32'],
+  // The first rank of the placements made since the image before was drawn, which no pyramid of
+  // that image saw: seen by the occlusion (`shader/occlusionWgsl.ts`, `../previousPoses.ts`).
+  ['bornFirst', 'u32'],
 ] as const
 
 const LAYOUT = fieldLayout('Uniforms', VIEW_FIELDS)

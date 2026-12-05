@@ -4,6 +4,7 @@
 // owed to a clock; the exposure jumps then is kept; the samples' draws are forced; the release puts
 // the view and every value the stand changed back; a planar mirror in view, or in a sample's own image,
 // refuses the reference.
+import { FRAMES_NOT_DRAWN } from '../loop/imageCount.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createCadence, NEVER } from '../../diagnostic/time/gpu/cadence.ts'
@@ -47,7 +48,9 @@ function runtime(bounds = { auto: false, min: 1, max: 1 }, scale?: unknown, leve
   const rt = {
     views: { main, active: main },
     run: {
-      frame: 41,
+      // 41 images counted, the frame ahead of them by a loading's frames not drawn.
+      images: 41,
+      frame: 41 + FRAMES_NOT_DRAWN,
       gate: {
         hold: createFrameHold(1, 0),
         temporalRevision: 7,
@@ -130,7 +133,7 @@ test('the exposure jumps at each frame of the hold, is kept from the samples on,
   assert.equal(
     rt.run.gate.hold.noise.anchor,
     41,
-    'the first sample at index 1, whatever the view held',
+    'the first sample at index 1, whatever the view held: counted from the images, not the frame',
   )
   stand.release()
   assert.equal(rt.timing.forced.every, NEVER)

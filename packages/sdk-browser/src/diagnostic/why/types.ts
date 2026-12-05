@@ -1,4 +1,4 @@
-import type { FrameVerdict } from '../../../../sdk-core/src/contracts/metrics.ts'
+import type { FrameVerdict, NotDrawnReason } from '../../../../sdk-core/src/contracts/metrics.ts'
 import type { VIEW_ROLES } from './names.ts'
 
 /** What a view is to the engine (`WhyImage.role`, `VIEW_ROLES`): the world's main view, a view
@@ -51,6 +51,11 @@ export interface WhyImage {
    *  frames wait for, its pipeline's label or the name it was asked under (`lit program per
    *  light`, `blend lit program`, …) —: what asked it held; `null` for any other image. */
   compile: string | null
+  /** Asked and not drawn (`notDrawn`), why: its cut did not run (`tablesHeld`), a target was missing
+   *  (`targets`), its encode failed (`encodeFailed`), the root cover was not resident
+   *  (`coverPending`), nothing was submitted (`unsubmitted`), or it was drawn for its slot and
+   *  dropped before it (`owedDropped`); `null` for any other image. */
+  notDrawn: NotDrawnReason | null
 }
 
 /** How many images of a window had each name; names no image had are left out. */

@@ -9,7 +9,7 @@ import { phasesOf, session } from './noiseFrame.fixture.ts'
 
 const world = (frame: number, lighting?: { begunAt?: number } | null, lit = true) =>
   ({
-    run: { frame },
+    run: { frame, images: frame },
     context: {},
     surfaceAtlas: lighting === null ? undefined : { lighting },
     lights: { buffer: lit ? {} : undefined, store: { unlit: false } },

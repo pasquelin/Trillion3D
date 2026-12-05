@@ -1,7 +1,7 @@
 import { noiseFrame } from '../../frame/render/noiseFrame.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { viewProbeVectors } from '../../lighting/bounce/screen/vectorSource.ts'
-import { NO_CAMERA, previousCameraOf } from '../../frame/backend/state/previousCamera.ts'
+import { previousViewProjectionOf } from '../../frame/backend/state/previousCamera.ts'
 import { reflectionGroup, reflectionLightView } from '../../lighting/rays/view/group.ts'
 import { skyLightReadOf } from '../../frame/render/skyLightState.ts'
 import { planMapSettings } from '../../lighting/shadows/pagedShadow/frame/pagedShadowMapSettings.ts'
@@ -85,6 +85,20 @@ function kitOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
   return kit
 }
 
+/** What the lit image binds that the sampling reads too, into `inputs`: each the lighting's stand-in
+ *  where the image binds none. */
+function litBindings(
+  inputs: SampledLightsInputs,
+  direct: DirectLightResources,
+  placeholders: NonNullable<WebgpuPagesRuntime['gpu']['deferred']>['placeholders'],
+) {
+  inputs.tiles = direct.tiles ?? placeholders.tiles
+  inputs.sunRanks = direct.sunRanks ?? placeholders.sunRanks
+  inputs.toonTables = direct.toonTables ?? placeholders.toonTables
+  inputs.lightPattern = direct.lightPattern ?? placeholders.lightPattern
+  inputs.lightProfile = direct.lightProfile ?? placeholders.lightProfile
+}
+
 /**
  * Encodes the first lot of the sampled lighting for the image about to be lit (`createSampledLights`): the tiles of its surfaces by mode, the
  * lights drawn for each downsampled pixel, the hash of the lights each tile saw. Nothing while the view does not light with it, or while the
@@ -105,7 +119,6 @@ function sampledInputs(
   if (!noise || !power) return undefined
   const width = rt.gpu.targetSize[0],
     height = rt.gpu.targetSize[1]
-  const previous = previousCameraOf(rt)
   const { placeholders } = deferred
   // Each layer's inputs one record of the runtime, written again at each image: the layer's passes read it before the next ask.
   const held = heldOf(rt)
@@ -116,12 +129,7 @@ function sampledInputs(
   inputs.frontTiles = target?.tiles
   inputs.view = deferred.uniform
   inputs.lights = direct.lights
-  // What the lit image binds that the sampling reads too, each the lighting's stand-in where the image binds none.
-  inputs.tiles = direct.tiles ?? placeholders.tiles
-  inputs.sunRanks = direct.sunRanks ?? placeholders.sunRanks
-  inputs.toonTables = direct.toonTables ?? placeholders.toonTables
-  inputs.lightPattern = direct.lightPattern ?? placeholders.lightPattern
-  inputs.lightProfile = direct.lightProfile ?? placeholders.lightProfile
+  litBindings(inputs, direct, placeholders)
   inputs.texturedRects = readRectLightAtlasSetting(rt, 'sampledLightsTexturedRectLights')
   inputs.noise = noise.view
   inputs.reflection = reflectionOf(rt)
@@ -133,7 +141,7 @@ function sampledInputs(
   inputs.field = surfaceFieldOf(rt, device)
   // The nearest translucent layer has no motion vectors: it is reprojected by the camera's motion alone.
   inputs.vectors = target ? undefined : viewProbeVectors(rt)
-  inputs.previousViewProjection = (previous.image > 0 ? previous : NO_CAMERA).viewProjection
+  inputs.previousViewProjection = previousViewProjectionOf(rt)
   inputs.stochasticClosures =
     key.closures === true && readClosureSetting(rt, 'stochasticClosureLighting')
   inputs.settings = values

@@ -141,7 +141,7 @@ test('the finishing’s group is made for an image that shows a film effect, wit
     [...uniform().subarray(FINISH.at.grainLevels, FINISH.at.grainLevels + 3)],
     [0, 0, 0],
   )
-  rt.run.frame = 3
+  rt.run.frame = rt.run.images = 3
   finishedGroup(rt, post, undefined)
   assert.deepEqual(
     [uniform()[FINISH.at.dither + 1], uniform()[FINISH.at.dither + 2]],

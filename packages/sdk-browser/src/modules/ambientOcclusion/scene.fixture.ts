@@ -102,6 +102,7 @@ export function imageOf(noiseIndex = 0): AoImage {
     perspective: true,
     noiseIndex,
     frame: noiseIndex,
+    counted: noiseIndex,
     viewProjection: new Float64Array(16),
     historyCut: false,
     before: undefined,

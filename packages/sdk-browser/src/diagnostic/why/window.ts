@@ -6,12 +6,20 @@ import {
   DRAWN_BECAUSE,
   EVERY_IMAGE_TERMS,
   FRAME_VERDICTS,
+  NOT_DRAWN_REASONS,
   UNSETTLED_REASONS,
   VIEW_ROLES,
   WHY_CAUSES,
 } from './names.ts'
 import { bitNames, nameAt } from './naming.ts'
-import { COUNTED, heldCompileAt, ROLE_COUNTS, WHY_WORD, type WhyRecord } from './record.ts'
+import {
+  COUNTED,
+  heldCompileAt,
+  ROLE_COUNTS,
+  WHY_WORD,
+  type WhyReader,
+  type WhyRecord,
+} from './record.ts'
 import type {
   WhyCountsByName,
   WhyHandle,
@@ -41,6 +49,7 @@ function imageAt(why: WhyRecord, ring: Int32Array, at: number): WhyImage {
     answer: nameAt(DEVICE_ANSWERS, answer),
     retryInMs: retry >= 0 ? retry : null,
     compile: answer === DEVICE_ANSWER.pipelines ? heldCompileAt(why, at) : null,
+    notDrawn: nameAt(NOT_DRAWN_REASONS, ring[at + WHY_WORD.notDrawn]),
   }
 }
 
@@ -91,6 +100,13 @@ const progressOf = ({
   needed,
 })
 
+/** What removes `reader` from `why`'s readers: made apart from the handle, whose window a closure
+ *  of its scope would hold, so the window is collected (`openRowWindow`'s `onClose`). */
+const leaves = (why: WhyRecord, reader: WhyReader) => () => {
+  const at = why.readers.indexOf(reader)
+  if (at >= 0) why.readers.splice(at, 1)
+}
+
 /**
  * A reader of `why` (`world.diagnostic.why.open()`): the first one open makes the ring, and the
  * frame path records into it from the next image (`recordDrawn`); the last one closed stops it.
@@ -98,8 +114,12 @@ const progressOf = ({
  * another reader moves nothing of it. The names are built here, on read, never on the frame path.
  */
 export function openWhy(why: WhyRecord): WhyHandle {
-  const window = openRowWindow(why.ring),
-    seen = why.counts.slice()
+  const reader = { openedAt: why.ring.filed, seen: why.counts.slice() }
+  const { seen } = reader
+  // Its reader goes as the window closes, closed or collected unclosed: none counts for a handle gone.
+  // The window opened first: one that fails to open leaves no reader behind.
+  const window = openRowWindow(why.ring, leaves(why, reader))
+  why.readers.push(reader)
   return {
     read() {
       const span = window.take()

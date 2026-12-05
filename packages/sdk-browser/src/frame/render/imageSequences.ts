@@ -66,5 +66,6 @@ export function restartImageSequences(rt: WebgpuPagesRuntime) {
     )
   const { gate } = rt.run
   gate.cutView()
-  Object.assign(gate.hold.noise, noiseClock(), { anchor: rt.run.frame })
+  // Anchored on the images counted, which the clock counts from (`noiseFrame`), never the frame.
+  Object.assign(gate.hold.noise, noiseClock(), { anchor: rt.run.images })
 }

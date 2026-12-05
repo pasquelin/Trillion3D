@@ -1,4 +1,5 @@
 import { subsurfaceCheckerboardOn } from '../../../../sdk-core/src/contracts/subsurfaceScatteringOptions.ts'
+import { resetHistory, stampFor } from '../../gpu/core/stampOnSubmit.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import {
@@ -116,7 +117,8 @@ function createSubsurfaceScattering(device: GPUDevice): SubsurfaceScattering {
       retireDisposable(device, state.pixel)
       state.view = state.table = state.pixel = undefined
       state.groups = undefined
-      state.valid = false
+      // The images in flight wrote into the textures let go.
+      resetHistory(state, { valid: false })
     },
   }
   return state
@@ -302,10 +304,12 @@ export function encodeSubsurfaceScattering(
     pixel.encode(encoder, run.frame, shape, groups.common, needed.color, view.textures.pass2, x, y)
   } else state.pixel?.forget()
   drawRecombine(encoder, view, groups, pipelines, gpu.hdrView!)
+  // The history the next image reads, once this one is submitted (`stampFor`).
   if (!shape.forceSeparable) {
-    state.written = written
-    state.valid = true
-    state.seen = run.frame
+    const next = stampFor(encoder, state)
+    next.set('written', written)
+    next.set('valid', true)
+    next.set('seen', run.images)
   }
   state.drawn = true
 }
@@ -334,7 +338,9 @@ function fillImage(
   image.frame = lightingPhase(rt)
   taaRenderJitter(rt, image.jitter)
   image.vectors = !!gpu.velocity && hasMeasuredVectors(gpu.velocity)
-  if (run.gate.temporalRevision !== state.revision || (state.valid && !before)) state.valid = false
+  // A cut, or a history whose image is not the one before: dropped, and so are the stamps in flight.
+  if (run.gate.temporalRevision !== state.revision || (state.valid && !before))
+    resetHistory(state, { valid: false })
   state.revision = run.gate.temporalRevision
   image.historyValid = state.valid
 }

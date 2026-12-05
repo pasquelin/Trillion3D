@@ -265,13 +265,15 @@ test('the descent copies the cut’s words without a view of them and clears its
   const uniform = fake.writes.filter((w) => labelled('pagedShadow.descent.uniform')(w.buffer))
   assert.equal(uniform.length, 2, 'the block written each frame')
   const words = new Uint32Array(Uint8Array.from(writtenBytes(uniform.at(-1)!)).buffer)
-  // The words the descent writes over the cut's (`writeBlock`); every other one is the cut's.
+  // The words the descent writes over the cut's (`writeBlock`, `descentOcclusion`); every other one
+  // is the cut's.
   const own = [
     'queueCap',
     'candCap',
     'nodeBudget',
     'listCap',
     'occlusion',
+    'bornFirst',
     'cullOff',
     'filterBase',
   ] as const
