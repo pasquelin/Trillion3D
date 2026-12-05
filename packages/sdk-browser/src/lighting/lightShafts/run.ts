@@ -55,7 +55,7 @@ export interface LightShaftFrame {
   readonly exposure: number
   /** The number of this image and the view's camera of the image before (`previousCamera.ts`): a
    *  chain's history reprojects by it where its last image is that one. */
-  readonly cameras: { frame: number; before: CameraImage }
+  readonly cameras: { image: number; before: CameraImage }
   readonly temporal?: {
     readonly state: TaaFrameState
     readonly camera: Pick<EngineCamera, 'viewProjection' | 'eye'>
@@ -173,7 +173,7 @@ function drawTemporal(
     temporalBindings,
   )
   f.draw.draw(f.encoder, pipeline, group, history.next, f.sizes.shaft.view, false)
-  history.commit(f.sizes, exposure, f.cameras.frame)
+  history.commit(f.sizes, exposure, f.cameras.image)
   return history.held
 }
 

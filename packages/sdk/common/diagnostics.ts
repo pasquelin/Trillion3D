@@ -18,6 +18,7 @@ export {
   FRAME_VERDICTS,
   HELD_EMPTY_VERDICTS,
   HELD_FRAME_VERDICTS,
+  NOT_DRAWN_REASONS,
   SHOWN_FRAME_VERDICTS,
 } from '../../sdk-core/src/contracts/metrics.ts'
 export type {
@@ -29,6 +30,7 @@ export type {
   GpuPassTiming,
   GpuPassTimings,
   GpuTimerStats,
+  NotDrawnReason,
   TessellationLoss,
   ViewFrameMetrics,
 } from '../../sdk-core/src/contracts/metrics.ts'

@@ -9,7 +9,7 @@ import type { SurfaceLightingState } from './surfaceLighting.ts'
 export function beginLighting(rt: WebgpuPagesRuntime, lighting: SurfaceLightingState) {
   if (!lighting.begun && lightInputsReady(rt)) {
     lighting.begun = true
-    lighting.begunAt = rt.run.frame
+    lighting.begunAt = rt.run.images
     lighting.begunFeedback = rt.surfaceAtlas?.cache?.feedbackFrame ?? 0
   }
   return lighting.begun

@@ -100,10 +100,11 @@ export async function session(
   } as never)
   await prepareWebgpuBackend(rt, gpu.device)
   let made = 0
-  /** `count` placements of a new mesh joined, of the primitive `brings` (the held one by default),
-   *  of the session's geometry or, `own`, of a geometry of its own, wearing `wears` where given;
-   *  `before` is handed the new mesh before it joins. */
-  const join = async (
+  /** `count` placements of a new mesh added to the session (`addWebgpuPlacements`), of the
+   *  primitive `brings` (the held one by default), of the session's geometry or, `own`, of a
+   *  geometry of its own, wearing `wears` where given; `before` is handed the new mesh before it
+   *  joins. No cut is made beside nor adopted: the refusal, the source and its rows. */
+  const add = async (
     count: number,
     brings?: Primitive,
     own = false,
@@ -117,9 +118,20 @@ export async function session(
     before?.(added)
     const rows = rowsOf(count)
     const ranks = { meshes: brings?.mesh ?? 7, primitives: 0, placements: rows }
+    const source = drawSourceOf(added, ranks)
+    return { refused: await addWebgpuPlacements(rt, source, brings ?? held), source, rows }
+  }
+  /** `count` placements of a new mesh joined (`add`), the cut made beside for them adopted. */
+  const join = async (
+    count: number,
+    brings?: Primitive,
+    own = false,
+    wears?: PageSurface,
+    before?: (mesh: Object3D) => void,
+  ) => {
     gpu.writes.length = 0
     const cut = rt.run.gpuSelection
-    const refused = await addWebgpuPlacements(rt, drawSourceOf(added, ranks), brings ?? held)
+    const { refused } = await add(count, brings, own, wears, before)
     startGrownCut(rt)
     await rt.growth?.making
     assert.ok(adoptGrownCut(rt), 'the roots joined the cut')
@@ -135,5 +147,5 @@ export async function session(
       same: rt.run.gpuSelection === cut,
     }
   }
-  return { rt, join, dispose: () => disposeWebgpuPages(rt) }
+  return { rt, add, join, dispose: () => disposeWebgpuPages(rt) }
 }

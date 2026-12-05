@@ -32,6 +32,9 @@ export type CutHeld = {
   device: GPUDevice
   admit: CutAdmission
   share: number
+  /** The bytes its growths made beside its tables and not in place yet (`admitBeside`): held on the
+   *  device from their making till their growth is put in place or freed (`../queueGrowth.ts`). */
+  beside?: { bytes: number }
 }
 /** A cut whose buffers and textures a resource made joins (`cutBuffer`, `cutTexture`). */
 type CutHolder = Omit<CutHeld, 'buffers' | 'textures'> & {
@@ -73,18 +76,27 @@ export function admitInto<T>(
  * A growth's admission (`../lists/listGrowth.ts`, `../queueGrowth.ts`): each resource it makes, in place of
  * the `freed` bytes it replaces, admitted (`admitInto`) beside the `reserved` bytes it keeps for
  * later and what it made so far, which the cut holds only once the growth commits. `made` holds
- * each resource made and its bytes, in order: what the growth puts in place, or frees refused.
+ * each resource made and its bytes, in order: what the growth puts in place, or frees refused —
+ * `release` then takes its bytes off those the cut holds beside its tables (`CutHeld.beside`), at
+ * once, never at the end of the growth that refused it.
  */
 export function admitBeside<T>(cut: CutHeld, freed: number, reserved = 0) {
   const made: { resource: T; bytes: number }[] = []
-  let beside = reserved
+  let beside = reserved,
+    held = 0
   return {
     made,
     admit(resource: { label?: string; bytes: number }, build: () => T) {
       const built = admitInto(cut, resource, build, freed, beside)
       beside += resource.bytes
+      held += resource.bytes
+      if (cut.beside) cut.beside.bytes += resource.bytes
       made.push({ resource: built, bytes: resource.bytes })
       return built
+    },
+    release() {
+      if (cut.beside) cut.beside.bytes -= held
+      held = 0
     },
   }
 }

@@ -23,6 +23,8 @@ import { hostStretches } from '../hostStretches.fixture.ts'
 import { armed } from '../../../frame/loop/framePipelines.fixture.ts'
 import { startProgramsAhead } from '../../../frame/loop/framePipelines.ts'
 import { cutRecordsBound } from '../shader/copyCull.fixture.ts'
+import { OCCLUSION_TREE_STALE } from '../shader/occlusionWgsl.ts'
+import { viewWord } from '../viewLayout.ts'
 
 /** A field of `side`² placements cut on a mock device, its tree followed by the run itself
  *  (`createDagRuntime`) over a writer of leaves that records what each fit names — `ready` once
@@ -107,6 +109,27 @@ test('nothing fits before the worlds the leaves read are on the GPU', async () =
   ready.now = true
   cut()
   assert.equal(state().passes, 1, 'the first fit, once they are')
+})
+
+// A move the tree cannot fit yet — its kernels not ready — leaves its cells' boxes not their
+// members': the cut is told so in its occlusion word (#1618, I5), and reads none of them till a fit.
+test('a cut over a tree whose fit is owed says it stale in its occlusion word, a fit clears it', async () => {
+  const ready = { now: true },
+    { selection, cut, moved, gpu } = await followed(40, ready)
+  const stale = () => {
+    const sent = gpu.writes.filter((write) => write.buffer.label === 'Trillion3D DAG uniforms')
+    const data = sent.at(-1)!.data
+    const words = new Uint32Array(data.buffer, data.byteOffset, data.byteLength / 4)
+    return (words[viewWord('occlusion')] & OCCLUSION_TREE_STALE) !== 0
+  }
+  assert.equal(stale(), false, 'fitted')
+  ready.now = false
+  selection.updateWorlds(moved(7), Int32Array.of(7))
+  cut()
+  assert.equal(stale(), true, 'a move, no fit')
+  ready.now = true
+  cut()
+  assert.equal(stale(), false, 'fitted again')
 })
 
 test('a pose a send moves refits its group and the nodes above it, never the whole tree', async () => {

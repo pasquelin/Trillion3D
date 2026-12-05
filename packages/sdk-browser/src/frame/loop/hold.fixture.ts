@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { deferredLightingHarness } from '../../lighting/deferred/gatedDevice.fixture.ts'
-import { holdWebgpuFrame, keepWebgpuFrame } from './hold.ts'
+import { holdWebgpuFrame, imageDrawn, keepWebgpuFrame } from './hold.ts'
 import { createImageDelay } from './imageDelay.ts'
+import { FRAMES_NOT_DRAWN, imageCounted } from './imageCount.fixture.ts'
 import { NO_RASTERS, noRefusals } from '../../materials/graph/graphRasters.ts'
 import type { GuideSet } from '../../modules/guides/engine.ts'
 import { createScaleControl } from '../scale/scaleControl.ts'
@@ -30,15 +31,12 @@ import { createWebgpuBounceState } from '../backend/state/bounce.ts'
 /** No simple light: a store's own, which a test may fill. */
 const noSimpleLights = () => ({ capacity: 0, count: 0 })
 
-/**
- * An `rt` reduced to the strict necessary read by `frameSettled`/`holdWebgpuFrame`/`keepWebgpuFrame`:
- * every `frameSettled` condition is true there by construction. `gpu.presenter` and
- * `gpu.displayTexture` stay absent so hold encodes no present command.
- */
+/** An `rt` reduced to the strict necessary read by `frameSettled`/`holdWebgpuFrame`/`keepWebgpuFrame`:
+ *  every `frameSettled` condition is true there by construction. `gpu.presenter` and
+ *  `gpu.displayTexture` stay absent so hold encodes no present command. */
 export function settledRt() {
   const run = {
-    // The world's record of why each image was drawn, no reader open (`world.diagnostic.why`): the
-    // gate stamps the causes on it, the hold records the images.
+    // The world's record of why each image was drawn, no reader open: the gate stamps its causes.
     gate: createFrameGateCore(HOLD_SIGNATURE_VALUES, createWhyRecord()),
     delay: createImageDelay(),
     lost: false,
@@ -49,10 +47,12 @@ export function settledRt() {
     coverageBudgetLimited: false,
     noOccluderHistory: false,
     deferredDrops: new Set<string>(),
-    frame: 0,
+    frame: FRAMES_NOT_DRAWN, // a loading's frames not drawn: the frame ahead of the images
+    images: 0,
     frameHeld: false,
     heldEmpty: false,
     heldOn: -1,
+    imageAsked: { verdict: -1, because: -1, unsettled: 0, forSlot: false },
     ...newHeldCensus(),
     imageRevision: 0,
     // Read by `sampleWebgpuFrame`, constant, so `keep()` judges two consecutive frames identical.
@@ -193,9 +193,10 @@ export function sessionBounce(rt: ReturnType<typeof settledRt>, asked: boolean) 
   return rt
 }
 
-/** The image the frame entry ends on (`../render/gpuCut.ts`): its number moves on, the world's time it was drawn at is stamped (`WebgpuRun.drawnTime`, none without a world), the frame is kept. */
+/** The image the frame entry ends on (`../render/gpuCut.ts`): the image asked submitted, so recorded (`imageDrawn`), its number moves on, the world's time it was drawn at is stamped (`WebgpuRun.drawnTime`, none without a world), the frame is kept. */
 export function keptImage(rt: WebgpuPagesRuntime) {
-  rt.run.frame++
+  imageDrawn(rt)
+  imageCounted(rt.run)
   const clock = rt.context.worldClock
   rt.run.drawnTime = clock ? clock[0] : Number.NaN
   keepWebgpuFrame(rt)

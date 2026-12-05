@@ -4,8 +4,8 @@ import type { WebgpuPagesRuntime } from '../runtime.ts'
 /** The image number of a history that was never drawn (`cameraSeen`): not an image number, which starts at 0. */
 export const NEVER_SEEN = -1
 
-/** A camera as an image drew it: its view-projection without jitter, its eye, and the number of the image (`WebgpuRun.frame`)
- *  that drew with it; `NEVER_SEEN` for none. */
+/** A camera as an image drew it: its view-projection without jitter, its eye, and the number of the image among those counted
+ *  (`WebgpuRun.images`: a frame asked and not drawn is none, its retry the same image) that drew with it; `NEVER_SEEN` for none. */
 export interface CameraImage {
   readonly viewProjection: Float64Array
   readonly eye: Float64Array
@@ -30,6 +30,8 @@ const newImage = (image: number): CameraImage => ({
 interface CameraPair {
   now: CameraImage
   before: CameraImage
+  /** The frame (`WebgpuRun.frame`) that last began `now`: a second call of that frame changes nothing. */
+  frame: number
 }
 const pairs = new WeakMap<object, CameraPair>()
 
@@ -45,15 +47,23 @@ const pairs = new WeakMap<object, CameraPair>()
 export function beginCamera(rt: WebgpuPagesRuntime, cam: EngineCamera) {
   let pair = pairs.get(rt.views.active)
   if (!pair)
-    pairs.set(rt.views.active, (pair = { now: newImage(NEVER_SEEN), before: newImage(NEVER_SEEN) }))
+    pairs.set(
+      rt.views.active,
+      (pair = { now: newImage(NEVER_SEEN), before: newImage(NEVER_SEEN), frame: NEVER_SEEN }),
+    )
   const { now, before } = pair
-  if (now.image === rt.run.frame) return
-  before.viewProjection.set(now.viewProjection)
-  before.eye.set(now.eye)
-  before.image = now.image
+  if (pair.frame === rt.run.frame) return
+  pair.frame = rt.run.frame
+  // The retry of an image asked and not drawn is the same image: its camera is the one it draws
+  // with now, the image before it the same.
+  if (now.image !== rt.run.images) {
+    before.viewProjection.set(now.viewProjection)
+    before.eye.set(now.eye)
+    before.image = now.image
+  }
   now.viewProjection.set(cam.viewProjection)
   now.eye.set(cam.eye)
-  now.image = rt.run.frame
+  now.image = rt.run.images
 }
 
 /** The active view's camera of the image before the one begun, `NO_CAMERA` before any. */
@@ -64,3 +74,10 @@ export const previousCameraOf = (rt: Pick<WebgpuPagesRuntime, 'views'>): CameraI
  *  (`seen` `NEVER_SEEN`) or one that skipped an image since. */
 export const cameraSeen = (before: CameraImage, seen: number) =>
   seen !== NEVER_SEEN && before.image === seen ? before : undefined
+
+/** The view-projection of the active view's camera of the image before, zeros before any (`NO_CAMERA`):
+ *  the first image, number 0, is an image (`NEVER_SEEN` is none). */
+export const previousViewProjectionOf = (rt: Pick<WebgpuPagesRuntime, 'views'>) => {
+  const before = previousCameraOf(rt)
+  return (before.image !== NEVER_SEEN ? before : NO_CAMERA).viewProjection
+}
