@@ -48,7 +48,7 @@ fn ocTake(acc:ptr<function,OcMoments>,pos:vec2f,light:SdLight,base:SdSurface,rea
  var w=1.0;
  if(!force){
   let near=sdSurfaceAt(texel);
-  w=sdHistoryWeight(light,min(sdAmend(ssPixelRadius(near.depth)),reach),base,near);
+  w=sdHistoryWeight(light,min(dnAmend(ssPixelRadius(near.depth)),reach),base,near);
  }
  let share=s.m/s.n;
  (*acc).m1+=vec2f(1.0,share)*w;
@@ -61,7 +61,7 @@ fn occlusionRejection(@builtin(global_invocation_id) gid:vec3u){
  let at=vec2i(id.xy);
  let light=sdLight();
  let base=sdSurfaceAt(at);
- let reach=sdAmend(ssPixelRadius(base.depth));
+ let reach=dnAmend(ssPixelRadius(base.depth));
  var acc=OcMoments(vec2f(0.0),vec2f(0.0));
  let centre=vec2f(id.xy)+vec2f(0.5);
  ocTake(&acc,centre,light,base,reach,true);
@@ -107,7 +107,7 @@ fn occlusionTemporal(@builtin(global_invocation_id) gid:vec3u){
   history=sdHistory(light,stood,place.xy);
  }
  // The neighbourhood's moments: the rejection pre-convolution over a rotated three by three.
- let reach=sdAmend(ssPixelRadius(base.depth));
+ let reach=dnAmend(ssPixelRadius(base.depth));
  var first=vec2f(0.0);
  var second=vec2f(0.0);
  for(var k=0;k<9;k++){
