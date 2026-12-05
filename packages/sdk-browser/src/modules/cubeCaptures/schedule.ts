@@ -34,19 +34,28 @@ export interface CaptureHeld {
   seen?: Seen
   seenAsked: number
   /** What changed since its drawing began, until the sight of that drawing lands (`sightLanded`):
-   *  looked at then with the sight it lands with, which the one before may not have seen. */
+   *  looked at then with the sight it lands with, which the one before may not have seen; and how
+   *  many drawings began, the number of the one it belongs to. */
   unseen?: Touched
+  drawing: number
 }
 
 /** What a capture no change reached holds. */
-const UNTOUCHED = { stale: false, staleSince: 0, touchedAt: 0, seenAsked: 0 }
+const UNTOUCHED = { stale: false, staleSince: 0, touchedAt: 0, seenAsked: 0, drawing: 0 }
 
 /** The boxes a drawing keeps of what changed meanwhile, past which it keeps the whole world. */
 const UNSEEN_BOXES = 64
 
 /** The drawing of `at` begins: what changes from now on is kept till its sight lands. */
-export function beginDrawing(at: CaptureHeld) {
+export function beginDrawing(at: CaptureHeld, look = 0): Begun {
   at.unseen = untouched()
+  return { look, drawing: ++at.drawing }
+}
+
+/** A drawing begun: the look it began at and its number (`CaptureHeld.drawing`). */
+export interface Begun {
+  readonly look: number
+  readonly drawing: number
 }
 
 /** `at`, reached at look `look`: stale, behind those stale before it. */
@@ -64,17 +73,20 @@ function keepUnseen(at: CaptureHeld, t: Touched) {
   else for (const bound of t.boxes) kept.boxes.push(bound)
 }
 
-/** The sight of the drawing of `capture`, held as `at`, landed at look `look` (`seenRead.ts`): kept,
- *  and what changed while it was drawn and read back asks it again where it reaches by that sight
- *  (`reaches`, among `captures`), however the sight before saw it. */
+/** The sight of drawing `drawing` of `capture`, held as `at`, landed at look `look` (`seenRead.ts`):
+ *  kept, and, that drawing still the last begun, what changed while it was drawn and read back asks
+ *  it again where it reaches by that sight (`reaches`, among `captures`), however the sight before
+ *  saw it. A drawing begun since keeps its changes for its own sight. */
 export function sightLanded(
   at: CaptureHeld,
   seen: Seen | undefined,
   look: number,
   capture: ResolvedCubeCapture,
   captures: readonly ResolvedCubeCapture[],
+  drawing = at.drawing,
 ) {
   at.seen = seen
+  if (drawing !== at.drawing) return
   const kept = at.unseen
   at.unseen = undefined
   if (kept && reaches(capture, kept, seen, captures)) markStale(at, look)
