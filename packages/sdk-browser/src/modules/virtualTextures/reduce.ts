@@ -26,6 +26,7 @@ import {
   computeUniformEntry,
   sequentialEntries,
 } from '../../gpu/core/computeBindings.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 const PASS: GPUComputePassDescriptor = { label: TEXTURE_FEEDBACK_REDUCE_PASS }
 
@@ -124,16 +125,8 @@ function createReduceState(device: GPUDevice) {
       'gather',
       'Trillion3D texture feedback gather',
     ),
-    uniform: device.createBuffer({
-      label: 'Trillion3D texture feedback reduce uniform',
-      size: 32,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    }),
-    gatherUniform: device.createBuffer({
-      label: 'Trillion3D texture feedback gather uniform',
-      size: 16,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    }),
+    uniform: uniformBuffer(device, 'Trillion3D texture feedback reduce uniform', 32),
+    gatherUniform: uniformBuffer(device, 'Trillion3D texture feedback gather uniform', 16),
     words: new Uint32Array(8),
     capWord: new Uint32Array(1),
     // The groups follow the target and the buffers: rebuilt when one moved (`bindIdentity.ts`).

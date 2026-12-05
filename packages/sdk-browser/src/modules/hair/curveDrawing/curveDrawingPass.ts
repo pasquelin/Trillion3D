@@ -3,7 +3,7 @@ import { autoKernel } from '../../../gpu/core/computeStages.ts'
 import { screenPassGroup } from '../../../diagnostic/see/screenPass.ts'
 import { boundGroups } from '../../../gpu/bind/boundGroups.ts'
 import { retire, retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
-import { uniformBlock, type UniformBlock } from '../../../gpu/core/uniformBlock.ts'
+import { uniformBlock, type UniformBlock, uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 import { storageBufferCap } from '../../../session/memory/pools.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../../diagnostic/time/stage/passLabels.ts'
 import type { HairScene } from '../scene.ts'
@@ -299,11 +299,7 @@ function sizedTargets(
 /** A uniform block per level of the furthest depth pyramid of an image of `common`'s size, holding its level. */
 const levelBlocksOf = (device: GPUDevice, common: CurveDrawingCommon) =>
   Array.from({ length: curveDrawingHzbLevels(...common.resolution) }, (_, level) => {
-    const block = device.createBuffer({
-      label: `${PREFIX}furthest depth level ${level}`,
-      size: 16,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    })
+    const block = uniformBuffer(device, `${PREFIX}furthest depth level ${level}`, 16)
     device.queue.writeBuffer(block, 0, new Uint32Array([level, 0, 0, 0]))
     return block
   })

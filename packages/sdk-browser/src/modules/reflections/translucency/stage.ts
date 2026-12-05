@@ -89,6 +89,7 @@ import { retire } from '../../../gpu/core/frameRetire.ts'
 import { viewState } from '../../../frame/backend/state/viewState.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
 import { putVec4 } from '../../../gpu/core/fieldLayout.ts'
+import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
 /** The kernel's workgroup side. */
 const SIDE = 8
@@ -318,11 +319,11 @@ function writeParams(
     0,
   )
   putVec4(paramFloats, P.history, 0, 0, historyValid ? 1 : 0, 0)
-  state.params ??= device.createBuffer({
-    label: 'Trillion3D traced translucency parameters',
-    size: RTT_PARAMS.words * 4,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  state.params ??= uniformBuffer(
+    device,
+    'Trillion3D traced translucency parameters',
+    RTT_PARAMS.words * 4,
+  )
   device.queue.writeBuffer(state.params, 0, paramWords)
 }
 

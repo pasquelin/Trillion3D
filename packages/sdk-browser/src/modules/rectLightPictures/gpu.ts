@@ -38,6 +38,7 @@ import {
   writeFilterSlots,
   type Figures,
 } from './slotData.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /** The pictures drawn into the atlas in one pass at most: eight bound textures. */
 const SLOTS_PER_ADD_PASS = 8
@@ -289,11 +290,7 @@ export function releaseAtlasPasses(device: GPUDevice, passes: AtlasPasses) {
 /** `pass` with room for `count` slots: its figures made once, its rectangles and `from` grown —
  *  the old retired, the groups over them made again — where it holds fewer. */
 function holdSlots(device: GPUDevice, pass: HeldPass, count: number) {
-  pass.figures ??= device.createBuffer({
-    label: 'rect light atlas figures',
-    size: FIGURE_BYTES,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  pass.figures ??= uniformBuffer(device, 'rect light atlas figures', FIGURE_BYTES)
   if (count <= pass.capacity) return
   if (pass.rects) retire(device, pass.rects)
   if (pass.from) retire(device, pass.from)
