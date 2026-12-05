@@ -158,3 +158,9 @@ export const layoutsOf = <Name extends string>(
       device.createBindGroupLayout({ label: `${label} ${name}`, entries: [...entries] }),
     ]),
   ) as Record<Name, GPUBindGroupLayout>
+
+/** The pipeline layout of a program of `layouts` (`layoutsOf`): its one bind group, made each time it is asked. */
+export const pipelineLayoutsOf =
+  <Name extends string>(device: GPUDevice, layouts: Record<Name, GPUBindGroupLayout>) =>
+  (program: Name) =>
+    device.createPipelineLayout({ bindGroupLayouts: [layouts[program]] })

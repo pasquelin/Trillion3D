@@ -6,6 +6,7 @@ import {
   computeUniformEntry,
   layoutsOf,
   namedEntries,
+  pipelineLayoutsOf,
   storageEntries,
   wholeBuffer,
   withoutBindings,
@@ -95,8 +96,7 @@ type Program = keyof typeof LAYOUTS
  */
 const meshGridPrograms = oncePerDevice((device: GPUDevice) => {
   const layouts = layoutsOf(device, LABEL, LAYOUTS)
-  const pipelineLayout = (program: Program) =>
-    device.createPipelineLayout({ bindGroupLayouts: [layouts[program]] })
+  const pipelineLayout = pipelineLayoutsOf(device, layouts)
   const label = (program: Program) => `${LABEL} ${program}`
   const stage = (program: Program, module: GPUShaderModule, entry: string) =>
     preparedComputeStage(device, pipelineLayout(program), module, entry, undefined, label(program))
