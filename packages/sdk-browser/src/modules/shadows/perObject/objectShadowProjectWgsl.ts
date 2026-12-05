@@ -5,6 +5,7 @@ import { transformHalfExtent } from '../../../../../math/src/wgsl/geometry.ts'
 import { viewDepthOfDevice } from '../../../../../math/src/wgsl/projection.ts'
 import { bilinear1, clampToExtent } from '../../../../../math/src/wgsl/sampling.ts'
 import { workgroupSumLoop } from '../../../gpu/core/workgroupSumWgsl.ts'
+import { FULLSCREEN_VERTEX } from '../../../gpu/shader/fullscreenTriangle.ts'
 import { hizDepthWgsl } from '../../../visibility/hiz/gpu/pyramidTexture.ts'
 import { PAGED_SHADOW_SUN_MASK_FORMAT } from '../../../lighting/shadows/pagedShadow/projection/maskFormat.ts'
 import { OBJECT_SHADOW_SERIES_WGSL } from '../../../lighting/shadows/perObject/objectShadowSeriesWgsl.ts'
@@ -142,13 +143,8 @@ fn objectShadowVisibility(pixel:vec2f)->f32{
 
 const LOCAL_WGSL = wgslBlock(
   'OBJECT_SHADOW_PROJECT_LOCAL_WGSL',
-  [CORE],
+  [CORE, FULLSCREEN_VERTEX],
   `
-@vertex
-fn objectShadowVertex(@builtin(vertex_index) corner:u32)->@builtin(position) vec4f{
- var quad=array<vec2f,3>(vec2f(-1.0,-1.0),vec2f(3.0,-1.0),vec2f(-1.0,3.0));
- return vec4f(quad[corner],0.0,1.0);
-}
 // A light's layer holds the square root of its visibility in every channel; the draw takes the minimum.
 @fragment
 fn objectShadowFragment(@builtin(position) position:vec4f)->@location(0) vec4f{

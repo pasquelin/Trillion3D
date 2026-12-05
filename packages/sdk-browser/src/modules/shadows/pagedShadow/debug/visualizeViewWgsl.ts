@@ -1,7 +1,7 @@
 import { PAGED_SHADOW_MAP_VIEWS } from '../../../../../../sdk-core/src/diagnostic/views.ts'
 import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
 import { colorMapInferno } from '../../../../../../math/src/wgsl/inferno.ts'
-import { SCREEN_PASS_VERTEX } from '../../../../diagnostic/see/screenPass.ts'
+import { FULLSCREEN_VERTEX } from '../../../../gpu/shader/fullscreenTriangle.ts'
 import { modeConstant, PAGED_SHADOW_VISUALIZE_RAY_COLOR_WGSL } from '../projection/visualizeWgsl.ts'
 import { pagedShadowGrayscale } from '../../../../lighting/shadows/pagedShadow/debug/pageColorWgsl.ts'
 
@@ -17,7 +17,6 @@ const VIEW_WGSL = `struct VizView{display:vec2u,source:vec2u,placement:u32,mode:
 @group(0) @binding(2) var vizColour:texture_2d<f32>;
 const ${modeConstant('paged-shadow-map-ray-count')}:u32=${PAGED_SHADOW_MAP_VIEWS['paged-shadow-map-ray-count']}u;
 const ${modeConstant('paged-shadow-map-overdraw')}:u32=${PAGED_SHADOW_MAP_VIEWS['paged-shadow-map-overdraw']}u;
-${SCREEN_PASS_VERTEX}
 @fragment fn fsPagedShadowView(@builtin(position) position:vec4f)->@location(0) vec4f{
  let pixel=vec2u(position.xy);
  let scene=textureLoad(sceneCopy,vec2i(pixel),0);
@@ -43,4 +42,5 @@ export const PAGED_SHADOW_VIEW_PROGRAM = wgslProgram(VIEW_WGSL, [
   PAGED_SHADOW_VISUALIZE_RAY_COLOR_WGSL,
   pagedShadowGrayscale,
   colorMapInferno,
+  FULLSCREEN_VERTEX,
 ])

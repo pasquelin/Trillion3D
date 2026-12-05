@@ -21,6 +21,7 @@ import {
 import { sceneMaskWgsl } from '../../../lighting/rays/sceneTrace/sceneMaskWgsl.ts'
 import { sceneTraceWgsl } from '../../../lighting/rays/sceneTrace/sceneTraceWgsl.ts'
 import { SKY_ALBEDO_WGSL, SKY_MODEL_WGSL } from './skyLightTracedModelWgsl.ts'
+import { FULLSCREEN_VERTEX } from '../../../gpu/shader/fullscreenTriangle.ts'
 import { REFLECTION_CONSTANTS_WGSL } from '../../../lighting/reflections/constantsWgsl.ts'
 import {
   REFLECTION_GROUP,
@@ -344,9 +345,6 @@ const COMPOSITE_WGSL = `
 @group(0) @binding(${SKY_COMPOSITE_BINDINGS.flags}) var flags:texture_2d<u32>;
 struct SkyCompositeParams{ratio:vec4f,}
 @group(0) @binding(${SKY_COMPOSITE_BINDINGS.params}) var<uniform> params:SkyCompositeParams;
-@vertex fn fullscreen(@builtin(vertex_index) i:u32)->@builtin(position) vec4f{
- return vec4f(f32(i32(i&1u)*4-1),f32(i32(i>>1u)*4-1),0.0,1.0);
-}
 @fragment fn ${SKY_COMPOSITE_ENTRY}(@builtin(position) position:vec4f)->@location(0) vec4f{
  let pixel=vec2i(position.xy);
  let base=textureLoad(baseMetal,pixel,0);
@@ -357,4 +355,5 @@ struct SkyCompositeParams{ratio:vec4f,}
 }`
 
 /** The program of the composite. */
-export const skyCompositeProgram = () => wgslProgram(COMPOSITE_WGSL, [SKY_ALBEDO_WGSL])
+export const skyCompositeProgram = () =>
+  wgslProgram(COMPOSITE_WGSL, [SKY_ALBEDO_WGSL, FULLSCREEN_VERTEX])
