@@ -144,7 +144,7 @@ function declarationFiles(folder: string) {
 }
 
 /** A file of code, whose names the gates read: a Markdown or a JSON file declares nothing. */
-export const CODE_FILE = /\.(?:[cm]?ts|wgsl|rs|cpp|cc|hpp|h)$/
+const CODE_FILE = /\.(?:[cm]?ts|wgsl|rs|cpp|cc|hpp|h)$/
 
 /** The folders whose content the own-names gate reads. */
 const CONTENT_ROOT = /^(?:packages|scripts|tests|bench|docs)\//
