@@ -65,6 +65,11 @@ import {
   screenReflectionTurn,
   screenReflectionTileMaxRoughness,
 } from './settings.ts'
+import {
+  screenIndirectHistoryMost,
+  screenReflectionHistoryMost,
+  stampScreenHistory,
+} from './settling.ts'
 
 /** What a runtime keeps of the screen-space traces: the targets of its size, the view uniform and the sampler of the image held. */
 interface Held {
@@ -443,6 +448,7 @@ export function encodeScreenSpaceReflections(
     : inputs
   encodeScreenReflections(device, encoder, state.targets, reads, colour, plan)
   const taaActive = !!rt.gpu.temporal?.frame?.active
+  stampScreenHistory(rt, 'reflections', screenReflectionHistoryMost(values, taaActive))
   let traced = state.targets.reflectionView
   if (plan.denoise) {
     // The denoiser replaces the temporal filter: reconstruction along the lobe, pre-convolutions, accumulation.
@@ -534,6 +540,7 @@ export function encodeScreenSpaceIndirect(
   )
   encodeScreenDiffuse(device, encoder, targets, inputs, values.screenGiLevel)
   const { diffuseView, occlusionView } = targets.indirectTargets()
+  stampScreenHistory(rt, 'indirect', screenIndirectHistoryMost(values))
   const size = [
     ceilDiv(targets.width, targets.ratio),
     ceilDiv(targets.height, targets.ratio),

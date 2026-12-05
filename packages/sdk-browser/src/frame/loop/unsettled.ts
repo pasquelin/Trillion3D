@@ -6,6 +6,7 @@ import { skyCode } from '../../modules/sky/engine.ts'
 import { reflectionsPending } from '../../lighting/reflections/gpu.ts'
 import { keepsLitImage, reflectionsSettling } from '../../lighting/reflections/frame.ts'
 import { drawsNoLight } from '../backend/state/viewOverrides.ts'
+import { screenTracesSettling } from '../../lighting/screenSpaceTracing/settling.ts'
 import { translucentLightVolumeSettling } from '../../lighting/translucency/read.ts'
 import { translucentBounceSettling } from '../../lighting/translucentBounce/frame.ts'
 import { texturesVerifying } from '../../modules/virtualTextures/hearing/engine.ts'
@@ -125,7 +126,7 @@ function exposureMask(rt: WebgpuPagesRuntime) {
   } else if (exposureChanged(rt) || finishMoving(rt)) return BIT.finishing
   return 0
 }
-/** The temporal histories still advancing: bounce probes, deformation, the fog's volume, the view probes' and the occlusion's. */
+/** The temporal histories still advancing: bounce probes, deformation, the fog's volume, the view probes', the screen indirect light's and the occlusion's. */
 function historyMask(rt: WebgpuPagesRuntime, frame: number | undefined) {
   const { vis, bounce } = rt
   let mask = 0
@@ -146,6 +147,8 @@ function historyMask(rt: WebgpuPagesRuntime, frame: number | undefined) {
   // The histories of the pass slots' passes converge over the images they are drawn on — the horizon occlusion's, and the view
   // probes', built over the frames they hold at most (`slotsSettling`).
   mask |= slotsSettling(rt, BIT)
+  // The screen indirect light, which lights the pixels in the view probes' place, accumulates its history over the images it is traced on (`screenTracesSettling`).
+  if (screenTracesSettling(rt, 'indirect')) mask |= BIT.viewProbes
   // The traced sky light's denoised history converges over the images it is traced on (`skyLightTracedSettling`).
   if (skyCode()?.skyLightTracedSettling(rt) === true) mask |= BIT.occlusion
   return mask
@@ -155,13 +158,17 @@ function historyMask(rt: WebgpuPagesRuntime, frame: number | undefined) {
  * the exposure's change test, whose curves are listed anew (`exposureCurvesOf`); the
  * hold names the `frame` it is about to draw, whose update then reuses what was read. The
  * reflections' bit says that the view holds no lit image of itself yet (`reflectionsPending`), or
- * that their history has not yet forgotten the view's last change (`reflectionsSettling`); a view
- * that keeps no lit image waits for neither (`keepsLitImage`).
+ * that their history, the scene's trace's or the screen's, has not yet forgotten the view's last
+ * change (`reflectionsSettling`, `screenTracesSettling`); a view that keeps no lit image waits for
+ * none (`keepsLitImage`).
  */
 export function unsettledMask(rt: WebgpuPagesRuntime, frame?: number) {
   const other = runMask(rt) | loadMask(rt) | historyMask(rt, frame)
   if (drawsNoLight(rt.views.active.overrides)) return other & ~LIT_WORK
-  return keepsLitImage(rt) && (reflectionsPending(rt.gpu.reflection) || reflectionsSettling(rt))
+  return keepsLitImage(rt) &&
+    (reflectionsPending(rt.gpu.reflection) ||
+      reflectionsSettling(rt) ||
+      screenTracesSettling(rt, 'reflections'))
     ? other | BIT.reflections
     : other
 }
