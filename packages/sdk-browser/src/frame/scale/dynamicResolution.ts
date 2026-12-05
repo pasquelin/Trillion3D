@@ -509,12 +509,12 @@ function modelled(h: DynamicResolution, target: number) {
  * - The split told: the frames drawn at scales apart (their `x` spread `SPREAD` of their mean at
  *   least), and the times on the line to the timer's grain, or its slope positive and `SURE_SLOPE`
  *   times its standard error at least over `SPLIT_FRAMES` frames. Its intercept, 0 where negative,
- *   replaces the fixed part held where it is measured as well or better, or the two part by more than
- *   their errors.
+ *   replaces the fixed part held where it is measured as well or better, never where it is vaguer.
  * - Else the fixed part held is kept, 0 — the proportional model — before any: the frames drawn at
  *   one scale cannot tell the two parts apart, and a slope the noise could make is no evidence.
  * Then the part per pixel at full scale on the fixed part held, 0 at least: with one, the learnt
- * sums' where the browse agrees with them, with none the browse's own; where its times fall under the fixed part, or its part per pixel
+ * sums' pooled on it where the browse agrees with them, with none the browse's own; where its
+ * times fall under the fixed part, or its part per pixel
  * parts from the sums' by more than `SURE_CHANGE` times its standard error, the load changed — the
  * split forgotten (`forgetLoad`), the browse's own times the part per pixel, followed at once.
  *
@@ -524,7 +524,7 @@ function modelled(h: DynamicResolution, target: number) {
  * `σ² (Σw² + 2k Σw²(x − x̄) + k² Σw²(x − x̄)²) / (Σw)²` — for weights all alike, the textbook
  * `σ² (1 + (x₀ − x̄)² / v) / n`. The weights decay, so a move's frames, the newest, weigh the most:
  * read as alike, they would be counted as many as the sums' frames, and a split from a handful of
- * them, vaguer than the one held, would pass for its contradiction (#1611).
+ * them would pass for one measured as well as the one held (#1611).
  * Fields written, none returned: a call boxes no number.
  */
 function learnCost(h: DynamicResolution) {
@@ -587,9 +587,13 @@ function tellSplit(h: DynamicResolution) {
           slope * slope * spread * frames > SURE_SLOPE * SURE_SLOPE * residual)
   if (!told) return
   // The intercept and its standard error, the line's spread about it read where the scales are. A
-  // split told again replaces the one held where it is measured as well or better, or where the two
-  // part by more than their errors — the held one contradicted —, never frozen; a vaguer measure
-  // the held one agrees with leaves it.
+  // split told again replaces the one held where it is measured as well or better; a vaguer one
+  // never does. Tested at every GPU time as a small move's frames come in, a vaguer line's
+  // contradiction at `SURE_SLOPE` of their errors is crossed by the noise alone in the end — the
+  // largest of a walk of tests, not one test, at 4 of its deviations: on the 85 % load, a line 20
+  // times vaguer than the held split replaced it 2.5 s after a move of 2 %, the cadence eaten
+  // (#1664). A load that changed leaves the split by its own tests (`learnPixel`): its times under
+  // the fixed part, or the browse's part per pixel off the learnt one.
   const total = learnt[W],
     intercept = line[LINE_INTERCEPT],
     fixed = intercept > ROUNDING * y ? intercept : 0,
@@ -602,11 +606,7 @@ function tellSplit(h: DynamicResolution) {
         (total * total),
     ),
     held = cost.fixedErrorMs
-  if (
-    !cost.split ||
-    error <= held ||
-    (fixed - cost.fixedMs) ** 2 > SURE_SLOPE * SURE_SLOPE * (error * error + held * held)
-  ) {
+  if (!cost.split || error <= held) {
     cost.fixedMs = fixed
     cost.fixedErrorMs = error
   }
@@ -630,12 +630,19 @@ function learnPixel(h: DynamicResolution) {
       cost.fixedMs > 0 &&
       (cost.fixedMs - mean) ** 2 > SURE_CHANGE * SURE_CHANGE * meanNoise &&
       mean < cost.fixedMs,
-    // The learnt sums' part per pixel where the browse's frames are: the line's at their scales, the
-    // fixed part held, where the sums span scales; else their pooled `(y − fixed) / x`, the slope of
-    // frames at one scale being their noise.
+    // The learnt sums' part per pixel where the browse's frames are. With a split told, on its fixed
+    // part, pooled: `(Σw y − fixed Σw) / Σw x`, every frame's time weighing as the sums decay, at
+    // whatever scale it was drawn. Read off the line at the browse's scales instead — its slope plus
+    // `(intercept − fixed) / x` there —, it would differ by `(intercept − fixed)(1/x − 1/x̄)`: the
+    // line's intercept where the scales are a move or two apart, swung by the noise of the few
+    // frames drawn since — 0.1 ms and more, on a fixed part known to 0.04 —, a part per pixel off
+    // by 8 % and a scale by 4 %, moved again by the next move's frames (#1664); a line measured as
+    // well or better replaces the split before this (`tellSplit`). With none, where the sums span
+    // scales, the line's at their scales: the proportional model, pooled across them, is no time of
+    // any.
     held = !(total > 0)
       ? newest
-      : spansScales(line)
+      : !cost.split && spansScales(line)
         ? line[LINE_SLOPE] + ((line[LINE_INTERCEPT] - cost.fixedMs) * sums[SIX]) / browsed
         : (learnt[Y] - cost.fixedMs * total) / learnt[X],
     gap = newest - held,
