@@ -13,6 +13,7 @@ import { faceViewCamera } from '../sky/skyLight/engine.ts'
 import {
   beginDrawing,
   captureKey,
+  cubeMade,
   drawingRefused,
   lookAtCaptures,
   markReached,
@@ -209,5 +210,28 @@ test('a drawing refused for good after the next began leaves the changes of the 
   const second = beginDrawing(at)
   drawingRefused(at, 3, nearRoom, both, second.drawing)
   assert.equal(at.stale, true, 'the first drawing’s change, through the arch')
+  at.stale = false
   sightLanded(at, sight(5, 20), 4, nearRoom, both, first.drawing)
+  assert.equal(at.stale, false, 'the late sight asks nothing')
+  assert.equal(at.unseen, undefined, 'and keeps no change')
+  assert.equal(at.carried, undefined)
+})
+
+test('a change in the middle of a drawing asks exactly one drawing more, not two', () => {
+  const { at, nearRoom, both, held } = rooms()
+  at.seen = sight(5, 20)
+  const first = beginDrawing(at, 1)
+  const t = untouched()
+  touch(t, near(15))
+  markReached(held, both, t, 2)
+  // The first is made, still stale: the change came after it began.
+  cubeMade(at, first)
+  assert.equal(at.stale, true)
+  // The next begins before the first's sight landed, and draws the change.
+  const second = beginDrawing(at, 2)
+  sightLanded(at, sight(5, 20), 3, nearRoom, both, first.drawing)
+  cubeMade(at, second)
+  assert.equal(at.stale, false, 'the second drew it')
+  sightLanded(at, sight(5, 20), 4, nearRoom, both, second.drawing)
+  assert.equal(at.stale, false, 'its sight asks no third drawing')
 })
