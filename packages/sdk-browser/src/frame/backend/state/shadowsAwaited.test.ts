@@ -28,6 +28,7 @@ function sunLights() {
     settle = settles.current
   const lights = {
     store: { count: 1, unlit: false },
+    lampsOn: true,
     pagedShadow: { settle, countersOn: true },
   } as unknown as WebgpuLightState
   return { lights, settles, settle }

@@ -153,7 +153,8 @@ const EXPOSURE_LUMINANCE_METHODS = ['uniform', 'ntsc', 'workingSpace'] as const
  * neighbourhood — a bilateral grid of the half-size image, which keeps the edges, blended with a
  * wide blur of it —, and a detail layer, what the pixel adds to it; the base is pulled toward
  * middle grey by a contrast scale, the detail kept by its strength. It runs on the lit image after
- * the exposure and before the curve, on by default: both contrasts are 0.8, a new project's (1 would be neutral).
+ * the exposure and before the curve, on by default: both contrasts are 0.8, a new project's (1 would be neutral);
+ * `localExposure` (on) off draws none of it, whatever the contrasts and the curves say.
  * A contrast of 1 for
  * both layers with a detail strength of 1 would leave the image as it is, drawing none of it. Each
  * setting has its default:
@@ -253,6 +254,8 @@ export const EXPOSURE_RULES = /* @__PURE__ */ (() =>
      *  1); a lower one raises the luminance the EV100s are read from. Takes a number of at least
      *  0.01. @defaultValue 0.78 */
     exposureLensAttenuation: number('exposureLensAttenuation', 0.78, atLeast(0.01)),
+    /** Whether the local exposure runs; true by default. @defaultValue true */
+    localExposure: flag('localExposure', true),
     /** Scale of the smooth light of the neighbourhood above middle grey, from 0 up: under 1 the
      *  highlights come down, 1 leaves them; 0.8 by default, which turns the local exposure on; 1
      *  for both contrasts with a detail strength of 1 turns it off. Takes a finite number of at

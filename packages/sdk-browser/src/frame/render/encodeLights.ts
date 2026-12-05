@@ -18,7 +18,14 @@ import { followSkinTable } from '../../lighting/direct/skinTableSource.ts'
 import { followSubsurfaceProfiles } from '../../lighting/subsurfaceProfile/litRows.ts'
 import { ensureBounce, syncBouncePlacements } from '../prepare/bounce.ts'
 import { followGlobalLighting } from '../prepare/globalLighting.ts'
-import { bounceHasLight, lampCount, litByLamps, litProbes, litView } from '../prepare/lit.ts'
+import {
+  bounceHasLight,
+  lampCount,
+  lampsShine,
+  litByLamps,
+  litProbes,
+  litView,
+} from '../prepare/lit.ts'
 import { cutAtFill, shadowsFill } from './imageCut.ts'
 import type { QueuedBounce } from '../backend/state/bounce.ts'
 import {
@@ -323,6 +330,8 @@ export function encodeDirectLights(
 ) {
   const { lights } = rt,
     { store } = lights
+  // Off, the buffer goes up with no light counted and the image counts none (`lampsShine`).
+  lights.lampsOn = lampsShine(rt)
   const active = lampCount(rt)
   lights.lightsActive = active
   // The meshes' distance fields and the global field, before any pass that reads them: a field
