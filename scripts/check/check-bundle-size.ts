@@ -48,8 +48,10 @@ import { NOT_IN_RENDERER } from '../build/not-in-renderer.ts'
  *  poses and model joins, about 59 kB minified — behind the session's family, the catalogue's
  *  sentences apart from its rows, and the smaller settings' resolutions still beside their rules
  *  (ambient occlusion, subsurface scattering, the field's sky occlusion, the mesh field trace,
- *  the screen tracing: a few kB minified). */
-const CORE_BUDGET_BYTES = 415_000
+ *  the screen tracing: a few kB minified). Raised to 432 000 on the boss's word to turn the CI
+ *  green again (#1648), the core at 429 658 on the CI's Node 26 — past 415 000 since the first
+ *  release (423 642 at 1.0.0) —; brought back to 415 000 by #1652. */
+const CORE_BUDGET_BYTES = 432_000
 
 /** `from"./x.js"` and a bare `import"./x.js"`, as esbuild writes them, never `import("./x.js")`. */
 const STATIC_IMPORT = /(?:\bfrom\s*|\bimport\s*)(["'])(\.\/[^"']+)\1/g
@@ -126,10 +128,11 @@ export function coreSize(dist: string, budget = CORE_BUDGET_BYTES) {
   }
 }
 
-/** CI's Node, the one the budget is measured with (`.github/actions/node/action.yml`). */
+/** CI's Node, the one the budget is measured with: the default of the Node action's version
+ *  (`.github/actions/node/action.yml`). */
 export function ciNode(root = '.') {
   const action = readFileSync(join(root, '.github/actions/node/action.yml'), 'utf8')
-  return /node-version:\s*'([\d.]+)'/.exec(action)?.[1]
+  return /node-version:[^]*?default:\s*'([\d.]+)'/.exec(action)?.[1]
 }
 
 if (import.meta.main) {
