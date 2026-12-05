@@ -6,6 +6,7 @@ import { viewDepthOfDevice } from '../../../../../math/src/wgsl/projection.ts'
 import { bilinear1, clampToExtent } from '../../../../../math/src/wgsl/sampling.ts'
 import { workgroupSumLoop } from '../../../gpu/core/workgroupSumWgsl.ts'
 import { FULLSCREEN_VERTEX } from '../../../gpu/shader/fullscreenTriangle.ts'
+import { viewportNdc, viewXYAtDepth } from '../viewPlaceWgsl.ts'
 import { hizDepthWgsl } from '../../../visibility/hiz/gpu/pyramidTexture.ts'
 import { PAGED_SHADOW_SUN_MASK_FORMAT } from '../../../lighting/shadows/pagedShadow/projection/maskFormat.ts'
 import { OBJECT_SHADOW_SERIES_WGSL } from '../../../lighting/shadows/perObject/objectShadowSeriesWgsl.ts'
@@ -52,6 +53,8 @@ const CORE = wgslBlock(
     hizDepthWgsl(0, B.depth),
     bilinear1,
     clampToExtent,
+    viewportNdc,
+    viewXYAtDepth,
   ],
   `
 struct ObjectShadowParams{
@@ -72,23 +75,13 @@ struct ObjectShadowSubject{
 @group(0) @binding(${B.subjects}) var<storage,read> shadowSubjects:array<ObjectShadowSubject>;
 // The atlases' coefficient layers: atlas a at layers 2a (the cosines) and 2a+1 (the sines).
 @group(0) @binding(${B.coefficients}) var coefficients:texture_2d_array<f32>;
-fn objectShadowNdc(pixel:vec2f)->vec2f{
- let v=shadowParams.viewport;
- return vec2f(2.0*(pixel.x-v.x)/v.z-1.0,1.0-2.0*(pixel.y-v.y)/v.w);
-}
-fn objectShadowViewXY(ndc:vec2f,depth:f32)->vec2f{
- let p=shadowParams.clipToView*vec4f(ndc,0.5,1.0);
- if(shadowParams.range.w<0.5){return p.xy/p.w;}
- let v=p.xyz/p.w;
- return v.xy/(-v.z)*depth;
-}
 // The surface's offset from the eye at the pixel, in centimetres, w 1; all 0 where the pixel holds no surface.
 fn objectShadowRelative(pixel:vec2f)->vec4f{
  let z=hizOpaqueDepth(vec2i(pixel));
  // Reverse depth: a pixel that holds no surface reads 0.
  if(z<=0.0){return vec4f(0.0);}
  let depth=viewDepthOfDevice(shadowParams.depthTerms,z);
- let view=vec4f(objectShadowViewXY(objectShadowNdc(pixel),depth),-depth,0.0);
+ let view=vec4f(viewXYAtDepth(shadowParams.clipToView,shadowParams.range.w<0.5,viewportNdc(pixel,shadowParams.viewport),depth),-depth,0.0);
  return vec4f((shadowParams.viewToWorld*view).xyz*100.0,1.0);
 }
 // The place in a subject's atlas of a point of its clip space.
