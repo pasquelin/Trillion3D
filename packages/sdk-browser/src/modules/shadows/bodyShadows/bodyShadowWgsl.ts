@@ -4,6 +4,7 @@ import { PI } from '../../../../../math/src/wgsl/constants.ts'
 import { fastAcos } from '../../../../../math/src/wgsl/geometry.ts'
 import { meshFieldWgsl } from '../../../lighting/distanceField/meshFieldWgsl.ts'
 import type { CapsuleHooks } from './hooks.ts'
+import { viewportNdc, viewXYAtDepth } from '../viewPlaceWgsl.ts'
 import { FLOAT32_MAX } from '../../../../../math/src/constants.ts'
 import { wgslF32 } from '../../../../../math/src/wgsl/number.ts'
 import {
@@ -167,32 +168,22 @@ var<workgroup> tileShapes:array<u32,${2 * CAPSULE_TILE_SHAPES}>;`
 
 /** The view's reading of a pixel: its place on the screen, and its place in the translated world at a depth. */
 const VIEW_WGSL = `
-fn capsulePixelNdc(pixel:vec2f)->vec2f{
- let v=capsuleParams.viewport;
- return vec2f(2.0*(pixel.x-v.x)/v.z-1.0,1.0-2.0*(pixel.y-v.y)/v.w);
-}
-fn capsuleViewXY(ndc:vec2f,depth:f32)->vec2f{
- let p=capsuleParams.clipToView*vec4f(ndc,0.5,1.0);
- if(capsuleParams.extra.w<0.5){return p.xy/p.w;}
- let v=p.xyz/p.w;
- return v.xy/(-v.z)*depth;
-}
 fn capsuleTranslated(ndc:vec2f,depth:f32)->vec3f{
- return (capsuleParams.viewToWorld*vec4f(capsuleViewXY(ndc,depth),-depth,1.0)).xyz;
+ return (capsuleParams.viewToWorld*vec4f(viewXYAtDepth(capsuleParams.clipToView,capsuleParams.extra.w<0.5,ndc,depth),-depth,1.0)).xyz;
 }
 // The sphere that bounds a tile between two depths: its centre in the translated world and its radius.
 fn capsuleTileSphere(group:vec2u,near:f32,far:f32)->vec4f{
  let side=${CAPSULE_TILE}.0*capsuleParams.shape.z;
  let first=capsuleParams.scissor.xy+vec2f(group)*side;
- let a=capsulePixelNdc(first);
- let b=capsulePixelNdc(first+vec2f(side));
+ let a=viewportNdc(first,capsuleParams.viewport);
+ let b=viewportNdc(first+vec2f(side),capsuleParams.viewport);
  var lo=vec3f(1.0e30);
  var hi=vec3f(-1.0e30);
  for(var corner=0u;corner<4u;corner++){
   let ndc=vec2f(select(a.x,b.x,(corner&1u)==1u),select(a.y,b.y,(corner&2u)==2u));
   for(var end=0u;end<2u;end++){
    let depth=select(near,far,end==1u);
-   let p=vec3f(capsuleViewXY(ndc,depth),-depth);
+   let p=vec3f(viewXYAtDepth(capsuleParams.clipToView,capsuleParams.extra.w<0.5,ndc,depth),-depth);
    lo=min(lo,p);
    hi=max(hi,p);
   }
@@ -505,7 +496,7 @@ const rayText = (mode: CapsuleMode) => {
 /** The pixel's trace through the kept shapes (and casters) of its group. */
 const entryTraceText = (mode: CapsuleMode, casters: boolean) => ` var visibility=1.0;
  if(tileOn&&counted){
-  let surface=capsuleTranslated(capsulePixelNdc(vec2f(pixel)+0.5),depth);
+  let surface=capsuleTranslated(viewportNdc(vec2f(pixel)+0.5,capsuleParams.viewport),depth);
 ${rayText(mode)}
   visibility=capsuleTrace(surface,rayDirection,lightDistance,lightAngle,capsuleParams.shape.y,tileGroup,kept);${
     casters
@@ -574,6 +565,8 @@ export function bodyShadowShader(mode: CapsuleMode, hooks: CapsuleHooks, casters
     capsuleSphereCone,
     capsuleCapArea,
     fastAcos,
+    viewportNdc,
+    viewXYAtDepth,
     ...hooks.uses,
     ...(casters ? [meshFieldWgsl(1, 0)] : []),
   ]
