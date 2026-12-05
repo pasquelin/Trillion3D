@@ -431,6 +431,82 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'Freeze culling',
     'Holds the cut (its levels, HLOD, frustum and occlusion) at the camera of now while the camera moves on (`world.diagnostic.freeze`): stepping aside in the X-ray view shows what it submitted and what it dropped.',
   ),
+  'control.systems': word(
+    'Systems',
+    'Each system of the engine, on or off for this world: a switch turned off writes over the page and the quality, turned back on gives the system back to them; beside each, the GPU time its passes took.',
+  ),
+  'control.systemCost': word(
+    'GPU time',
+    "The GPU time the passes of this system took a frame over the last second, from the engine's timer by stage; a dash while the timer is off or its passes drew nothing.",
+  ),
+  'control.system.lights': word(
+    'Lights',
+    'The light of the suns and the lamps (`directLights`): off, no light list, no shadow map and no pass of a light; the sky light and the emission alone light the image.',
+  ),
+  'control.system.shadows': word(
+    'Shadows',
+    'The shadows the lights cast (the `shadows` module): off, no shadow map is drawn and every surface is lit as if nothing stood between it and the light.',
+  ),
+  'control.system.bounce': word(
+    'Bounced light',
+    'The light that bounces and the view probes (the `bounce` module): off, no probe is traced and the surfaces read the sky light alone.',
+  ),
+  'control.system.surfaceAtlas': word(
+    'Surface atlas',
+    'The captured surfaces the rays of the bounce and of the reflections read their light from (`surfaceAtlasOn`): off, nothing is captured nor lit, and those rays read no light where they meet a surface.',
+  ),
+  'control.system.reflections': word(
+    'Reflections',
+    'The traced reflections (the `reflections` module): off, no ray is traced and the surfaces reflect what the probes hold.',
+  ),
+  'control.system.cubeCaptures': word(
+    'Cube captures',
+    'The cubes the rough reflections read (the `cubeCaptures` module): off, no cube is captured.',
+  ),
+  'control.system.antialiasing': word(
+    'Temporal antialiasing',
+    'The temporal antialiasing (`temporalAntialiasing`): off, every image is drawn on its own, its edges not smoothed over the images.',
+  ),
+  'control.system.ambientOcclusion': word(
+    'Ambient occlusion',
+    'The darkening of the ambient light in corners and creases (the `ambientOcclusion` module).',
+  ),
+  'control.system.fog': word(
+    'Volumetric fog',
+    'The volume of the fog lit by the lights, and the fog spheres (the `fog` module); the height fog itself is drawn all the same.',
+  ),
+  'control.system.atmosphere': word(
+    'Atmosphere and clouds',
+    'The air and the clouds of the sky (`atmosphereOn`, `cloudsOn`): off, neither is drawn nor tints the light.',
+  ),
+  'control.system.lightShafts': word(
+    'Light shafts',
+    'The shafts of light around the sun (`lightShafts`).',
+  ),
+  'control.system.bloom': word(
+    'Bloom',
+    'The glow around the bright parts of the image (the bloom part of the `effects` module).',
+  ),
+  'control.system.motionBlur': word(
+    'Motion blur',
+    'The blur of what moves across the image (the motion blur part of the `effects` module).',
+  ),
+  'control.system.depthOfField': word(
+    'Depth of field',
+    'The blur of what lies before and past the focus (the depth of field part of the `effects` module).',
+  ),
+  'control.system.localExposure': word(
+    'Local exposure',
+    'The exposure brought nearer to middle grey region by region (`localExposure`): off, the image is exposed as one.',
+  ),
+  'control.system.tracedTranslucency': word(
+    'Traced translucency',
+    'The see-through surfaces drawn by rays (`rayTracedTranslucency`): off, the raster draws them.',
+  ),
+  'control.system.subsurface': word(
+    'Subsurface scattering',
+    'The light spread under skin and the like (the `subsurface` module): off, those surfaces are lit as plain ones.',
+  ),
   'view.beauty': word('Render', 'The normal image.'),
   'view.xray': word(
     'x-ray',

@@ -18,7 +18,7 @@ test('the controls are one form under the summary: each a row as a summary line 
   assert.equal(fixed.className, 't3s-fixed', 'in the fixed block, whatever the tab')
   assert.deepEqual(
     groups.map((group) => fixed.children.indexOf(group) - fixed.children.indexOf(summary)),
-    [1, 2, 3],
+    [1, 2, 3, 4],
     'right under the summary, one group after the other',
   )
   const labels = groups.map((group) =>
@@ -29,6 +29,12 @@ test('the controls are one form under the summary: each a row as a summary line 
   )
   assert.deepEqual(labels, [
     ['View', 'Freeze culling', 'Resolution', 'Quality'],
+    [
+      ...['Lights', 'Shadows', 'Bounced light', 'Surface atlas', 'Reflections', 'Cube captures'],
+      ...['Temporal antialiasing', 'Ambient occlusion', 'Volumetric fog', 'Atmosphere and clouds'],
+      ...['Light shafts', 'Bloom', 'Motion blur', 'Depth of field', 'Local exposure'],
+      ...['Traced translucency', 'Subsurface scattering'],
+    ],
     ['GPU timed', 'Measure the still pose', 'World'],
     ['Actions', 'Capture', 'Series', 'Instruments'],
   ])

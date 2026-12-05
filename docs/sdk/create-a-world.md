@@ -507,6 +507,17 @@ lights, hair, volumes, and `other` for a mode none holds; each mode named by the
 the panel's words) and one the world refused when asked greyed as refused; its list is read at the
 start, when the viewer opens it (pointer or keyboard) and while the world offers no more than the
 render; `Freeze culling`, a switch (`world.diagnostic.freeze`; greyed where the world has none).
+Then `Systems`, folded until opened: a switch for each system of the
+engine — the lights (`world.simpleLight.directLights`), the shadows, the bounce, the reflections, the
+cube captures, the ambient occlusion, the fog and the subsurface scattering (their modules,
+`world.modules`), the surface atlas (`world.surfaceAtlas.surfaceAtlasOn`), the temporal
+antialiasing (`world.temporalAntialiasing`), the atmosphere and clouds and the light shafts
+(`world.skyQuality`), the bloom, the motion blur and the depth of field (the effects module's
+parts), the local exposure (`world.exposureSettings.localExposure`) and the traced translucency
+(`world.reflections.rayTracedTranslucency`) —: off, it writes the system's off word at the page's
+priority, so none of its passes is drawn; back on, it clears that word, and the quality and the
+scene decide again. Beside each switch, the GPU time its passes took (the engine's timer by stage),
+a dash while the timer is off or they drew nothing; greyed where the world lacks the switch.
 Then what is measured: `GPU timed` (`1 in 12`, the default, `1 in 3`, `every image`), `Measure
 the still pose`, a switch
 (`time.open({ drawStill: true })` while on),

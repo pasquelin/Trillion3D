@@ -1,0 +1,84 @@
+import type { StatsReport } from '../../../../../sdk-core/src/modules/stats/report.ts'
+import { format, make, put, UNIT_TEXT } from './dom.ts'
+import type { PanelWords } from './panelWords.ts'
+import { controlField, fieldApplies, makeSwitch, worldWriter } from './pick.ts'
+import {
+  PANEL_SYSTEMS,
+  switchSystem,
+  systemApplies,
+  systemCost,
+  systemOn,
+  type PanelSystem,
+  type SystemsWorld,
+} from './systems.ts'
+
+/** A system's row: its switch and, beside it, its GPU time. */
+interface SystemRow {
+  readonly system: PanelSystem
+  readonly line: HTMLElement
+  readonly button: HTMLButtonElement
+  readonly cost: HTMLElement
+}
+
+/** The panel's group of the engine's systems (`PANEL_SYSTEMS`), folded under its title until the
+ *  viewer opens it: a row a system, each always laid out, greyed while the world lacks its switch. */
+export interface SystemRows {
+  readonly box: HTMLElement
+  readonly rows: readonly SystemRow[]
+}
+
+/** Makes the systems' group: its title (`control.systems`), then a row a system
+ *  (`control.system.<id>`), its switch and its GPU time, a dash before any is read. */
+export function buildSystemRows(words: PanelWords): SystemRows {
+  const { word, labelOf } = words
+  const box = make('details', 't3s-group t3s-systems')
+  const title = make('summary', '', labelOf('control.systems'))
+  title.title = word('control.systems', 'hint')
+  box.append(title)
+  const costHint = word('control.systemCost', 'hint')
+  const rows = PANEL_SYSTEMS.map((system): SystemRow => {
+    const key = `system.${system.id}`
+    const button = makeSwitch(labelOf(`control.${key}`), word(`control.${key}`, 'hint'))
+    const cost = make('span', 't3s-cost', '—')
+    cost.title = costHint
+    const line = controlField(words, key, button, cost)
+    box.append(line)
+    return { system, line, button, cost }
+  })
+  return { box, rows }
+}
+
+/** The systems' rows as `world` stands: each switch on while its system runs, its row greyed where
+ *  the world lacks its switch; beside it, its GPU time in `report` (`systemCost`), a dash while the
+ *  timer measures none. */
+export function renderSystemRows(
+  { rows }: SystemRows,
+  world: SystemsWorld,
+  report: StatsReport | null,
+) {
+  for (const { system, line, button, cost } of rows) {
+    const applies = systemApplies(system, world)
+    fieldApplies(line, applies)
+    if (applies) button.setAttribute('aria-pressed', String(systemOn(system, world)))
+    const ms = systemCost(system, report)
+    put(cost, ms === null ? '—' : `${format(ms, 'ms')} ${UNIT_TEXT.ms}`)
+  }
+}
+
+/** The systems' switches bound to the world read (`watched`, `worldWriter`): a click turns a system
+ *  that runs off at the page's priority, and gives one that does not back to the other words and
+ *  the preset (`switchSystem`). */
+export function bindSystemRows(
+  { rows }: SystemRows,
+  watched: () => SystemsWorld,
+  changed: () => void,
+) {
+  const write = worldWriter(watched, changed)
+  for (const { system, button } of rows)
+    write(
+      button,
+      'click',
+      (world) => (systemApplies(system, world) ? world : undefined),
+      (world) => switchSystem(system, world, !systemOn(system, world)),
+    )
+}

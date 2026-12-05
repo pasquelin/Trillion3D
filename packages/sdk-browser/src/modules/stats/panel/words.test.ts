@@ -31,6 +31,7 @@ import { SAID_KEYS } from './details/overview.ts'
 import { COLUMNS } from './details/table.ts'
 import { DETAILS_TABS } from './details/tabs.ts'
 import { viewGroupOf } from './tools.ts'
+import { PANEL_SYSTEMS } from './systems.ts'
 import { WHY_NAME_TABLES, whyNameKey } from './whyWords.ts'
 
 /** The keys among `keys` that have no words of their own: no hint, or a label only spelled out of
@@ -121,7 +122,8 @@ test('every control of the panel and the details window has its words: each row,
     ...['view', 'freeze', 'resolution', 'quality', 'every', 'still', 'world', 'actions', 'state'],
     ...['role', 'details', 'resume', 'custom', 'resolutionChoice'],
     ...['everyAuto', 'resolutionAuto', 'qualityAuto', 'everyImage', 'everyN'],
-    ...['viewUnavailable', 'viewRefused'],
+    ...['viewUnavailable', 'viewRefused', 'systems', 'systemCost'],
+    ...PANEL_SYSTEMS.map(({ id }) => `system.${id}`),
     ...ACTIONS,
   ]
   assert.deepEqual(wordless(controls.map((id) => `control.${id}`)), [])
