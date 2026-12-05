@@ -5,7 +5,7 @@ import { madeOnce } from '../../gpu/core/madeOnce.ts'
 
 /**
  * THE PIPELINES OF PASSES THAT SWAP THEM IN AS THEY LAND, each compiled at once, off the frame, its
- * compilation's failure handed to `failed`: a fullscreen draw into one colour target, a compute
+ * compilation's failure handed to `failed`: a fullscreen draw into a colour target or several, a compute
  * stage over one bind group, or a stage made elsewhere (`compiled`, the clouds' tracing). Each is
  * asked (the frames wait for it), unless `swaps`: known ahead, made ahead; arrived later, swapped in
  * — one made before the session's first image is asked, the first image waiting for it, one made
@@ -48,13 +48,14 @@ export function askedPipelines(
       module: GPUShaderModule,
       groups: GPUBindGroupLayout[],
       entry: string,
-      target: GPUColorTargetState,
+      target: GPUColorTargetState | GPUColorTargetState[],
       label: string,
     ) {
+      const targets = Array.isArray(target) ? target : [target]
       return compiled(
         preparedPipeline(
           device,
-          fullscreenDescriptor(device, module, groups, entry, [target], label),
+          fullscreenDescriptor(device, module, groups, entry, targets, label),
         ),
       )
     },

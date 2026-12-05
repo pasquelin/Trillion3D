@@ -704,7 +704,125 @@ interface SharedBindings {
   readonly shadows: { pagedShadowSunMask: GPUTextureView; lightPatternAtlas: GPUTextureView }
 }
 
-/** Fills what the three groups name, in their fixed order. */
+/** How many resources every group names first (`nameResources`): the surfaces, the depth, the declared lights and the tiles' list. */
+const PASS_INPUTS = 4
+
+/** Writes the four every group names first at the start of `named`. */
+function nameInputs(
+  named: unknown[],
+  surface: SurfaceBuffer,
+  depth: GPUTextureView,
+  lights: GPUBuffer,
+  tileList: GPUBuffer,
+) {
+  named[0] = surface
+  named[1] = depth
+  named[2] = lights
+  named[3] = tileList
+}
+
+/** Cuts `named` to the count `n` written: emptied by `length = 0`, it gave its store back and the next write made one, at each image. */
+function cutNamed(named: unknown[], n: number) {
+  if (named.length !== n) named.length = n
+}
+
+/** Fills what the sun's group names, in its fixed order. */
+/** The light shapes a pass that lights by the lights' records names after `n`: the profiles' atlas with the
+ *  profiled lights, the contact shadows' bend with the contact shadows. The next free slot. */
+function nameLightShapes(named: unknown[], n: number, p: LitState, r: Resolved) {
+  if (p.profiled) {
+    named[n++] = r.lightProfile.view
+    named[n++] = r.lightProfile.rectView
+  }
+  if (p.contact) {
+    named[n++] = r.contactBend.view
+    named[n++] = r.contactBend.ranks
+  }
+  return n
+}
+
+function nameSunResources(p: LitState, r: Resolved) {
+  const named = p.named.sun
+  const { cloudShadow } = r
+  let n = PASS_INPUTS
+  named[n++] = r.sunRanks
+  named[n++] = r.sunMask
+  named[n++] = r.toonTables
+  named[n++] = r.lightPattern
+  named[n++] = cloudShadow.block
+  named[n++] = cloudShadow.maps[0]
+  named[n++] = cloudShadow.maps[1]
+  named[n++] = cloudShadow.sampler
+  named[n++] = r.occlusion
+  if (p.contact) {
+    named[n++] = r.contactBend.view
+    named[n++] = r.contactBend.ranks
+  }
+  if (p.volume) named[n++] = r.volumeShadowMaps
+  cutNamed(named, n)
+}
+
+/** Fills what the local lights' group names, in its fixed order. */
+function nameLocalResources(p: LitState, r: Resolved, fallback: Fallback) {
+  const named = p.named.local
+  let n = PASS_INPUTS
+  named[n++] = r.tiles
+  named[n++] = r.mask
+  named[n++] = r.sunMask
+  named[n++] = r.toonTables
+  named[n++] = r.lightPattern
+  named[n++] = r.lightGrid
+  named[n++] = r.occlusion
+  // The atlas's view changes only when its texture is made: the group follows it.
+  n = nameLightShapes(named, n, p, r)
+  if (p.sampled) named[n++] = r.sampledLight
+  if (p.volume) named[n++] = r.volumeShadowMaps
+  named[n++] = fallback.pagedShadowUniforms.buffer
+  named[n++] = fallback.pagedShadowPageTable.buffer
+  named[n++] = fallback.pagedShadowProjectionData.buffer
+  named[n++] = fallback.pagedShadowPool.buffer
+  named[n++] = fallback.pagedShadowView.buffer
+  cutNamed(named, n)
+}
+
+/** Fills what the indirect light's group names, in its fixed order. */
+function nameIndirectResources(p: LitState, r: Resolved) {
+  const named = p.named.indirect
+  const { sky, shadowing } = r
+  let n = PASS_INPUTS
+  named[n++] = r.occlusion
+  named[n++] = r.reflection
+  named[n++] = sky.cube
+  named[n++] = r.toonTables
+  named[n++] = r.lightmapLight
+  named[n++] = sky.sampler
+  named[n++] = sky.harmonics
+  named[n++] = sky.params
+  if (p.bounce) named[n++] = r.screen
+  if (p.closures) {
+    named[n++] = r.screenClosures
+    named[n++] = r.screenGiClosures
+  }
+  if (p.skyShadowing) {
+    named[n++] = shadowing.bent
+    named[n++] = shadowing.params
+  }
+  if (p.capsule) named[n++] = r.capsuleIndirect
+  if (p.cubed) {
+    named[n++] = r.cube.view
+    named[n++] = r.cube.colour
+  }
+  if (p.captured) {
+    const set = cubeCaptureReadOf(p.device)
+    named[n++] = set.cube
+    named[n++] = set.distance
+    named[n++] = set.block
+  }
+  cutNamed(named, n)
+}
+
+/** Fills what the three groups name, in their fixed order: each written in place, cut to its count; the four every group names first
+ *  here, the rest by each group's own (`nameSunResources`, `nameLocalResources`, `nameIndirectResources`). */
 function nameResources(
   p: LitState,
   surface: SurfaceBuffer,
@@ -714,92 +832,13 @@ function nameResources(
   r: Resolved,
   fallback: Fallback,
 ) {
-  // Each written in place, cut to its count: emptied by `length = 0`, it gave its store back and
-  // the next write made one, at each image.
-  const { sun: sunNamed, local: localNamed, indirect: indirectNamed } = p.named
-  const { cloudShadow, sky, shadowing } = r
-  let n = 0
-  sunNamed[n++] = surface
-  sunNamed[n++] = depth
-  sunNamed[n++] = lights
-  sunNamed[n++] = tileList
-  sunNamed[n++] = r.sunRanks
-  sunNamed[n++] = r.sunMask
-  sunNamed[n++] = r.toonTables
-  sunNamed[n++] = r.lightPattern
-  sunNamed[n++] = cloudShadow.block
-  sunNamed[n++] = cloudShadow.maps[0]
-  sunNamed[n++] = cloudShadow.maps[1]
-  sunNamed[n++] = cloudShadow.sampler
-  sunNamed[n++] = r.occlusion
-  if (p.contact) {
-    sunNamed[n++] = r.contactBend.view
-    sunNamed[n++] = r.contactBend.ranks
-  }
-  if (p.volume) sunNamed[n++] = r.volumeShadowMaps
-  if (sunNamed.length !== n) sunNamed.length = n
-  n = 0
-  localNamed[n++] = surface
-  localNamed[n++] = depth
-  localNamed[n++] = lights
-  localNamed[n++] = tileList
-  localNamed[n++] = r.tiles
-  localNamed[n++] = r.mask
-  localNamed[n++] = r.sunMask
-  localNamed[n++] = r.toonTables
-  localNamed[n++] = r.lightPattern
-  localNamed[n++] = r.lightGrid
-  localNamed[n++] = r.occlusion
-  // The atlas's view changes only when its texture is made: the group follows it.
-  if (p.profiled) {
-    localNamed[n++] = r.lightProfile.view
-    localNamed[n++] = r.lightProfile.rectView
-  }
-  if (p.contact) {
-    localNamed[n++] = r.contactBend.view
-    localNamed[n++] = r.contactBend.ranks
-  }
-  if (p.sampled) localNamed[n++] = r.sampledLight
-  if (p.volume) localNamed[n++] = r.volumeShadowMaps
-  localNamed[n++] = fallback.pagedShadowUniforms.buffer
-  localNamed[n++] = fallback.pagedShadowPageTable.buffer
-  localNamed[n++] = fallback.pagedShadowProjectionData.buffer
-  localNamed[n++] = fallback.pagedShadowPool.buffer
-  localNamed[n++] = fallback.pagedShadowView.buffer
-  if (localNamed.length !== n) localNamed.length = n
-  n = 0
-  indirectNamed[n++] = surface
-  indirectNamed[n++] = depth
-  indirectNamed[n++] = lights
-  indirectNamed[n++] = tileList
-  indirectNamed[n++] = r.occlusion
-  indirectNamed[n++] = r.reflection
-  indirectNamed[n++] = sky.cube
-  indirectNamed[n++] = r.toonTables
-  indirectNamed[n++] = r.lightmapLight
-  indirectNamed[n++] = sky.sampler
-  indirectNamed[n++] = sky.harmonics
-  indirectNamed[n++] = sky.params
-  if (p.bounce) indirectNamed[n++] = r.screen
-  if (p.closures) {
-    indirectNamed[n++] = r.screenClosures
-    indirectNamed[n++] = r.screenGiClosures
-  }
-  if (p.skyShadowing) {
-    indirectNamed[n++] = shadowing.bent
-    indirectNamed[n++] = shadowing.params
-  }
-  if (p.capsule) indirectNamed[n++] = r.capsuleIndirect
-  if (p.cubed) {
-    indirectNamed[n++] = r.cube.view
-    indirectNamed[n++] = r.cube.colour
-  }
-  if (p.captured) {
-    const set = cubeCaptureReadOf(p.device)
-    indirectNamed[n++] = set.cube
-    indirectNamed[n++] = set.block
-  }
-  if (indirectNamed.length !== n) indirectNamed.length = n
+  const { sun, local, indirect } = p.named
+  nameInputs(sun, surface, depth, lights, tileList)
+  nameInputs(local, surface, depth, lights, tileList)
+  nameInputs(indirect, surface, depth, lights, tileList)
+  nameSunResources(p, r)
+  nameLocalResources(p, r, fallback)
+  nameIndirectResources(p, r)
 }
 
 /** The three groups of a frame, made again only when a resource of one was replaced. */
@@ -912,14 +951,7 @@ function perLightGroup(
   named[n++] = perLight.records
   named[n++] = r.occlusion
   named[n++] = r.toonTables
-  if (p.profiled) {
-    named[n++] = r.lightProfile.view
-    named[n++] = r.lightProfile.rectView
-  }
-  if (p.contact) {
-    named[n++] = r.contactBend.view
-    named[n++] = r.contactBend.ranks
-  }
+  n = nameLightShapes(named, n, p, r)
   if (p.volume) named[n++] = r.volumeShadowMaps
   if (named.length !== n) named.length = n
   return p.groups.perLight.get(named, () => [
