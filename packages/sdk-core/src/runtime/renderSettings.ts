@@ -144,6 +144,12 @@ export function createRenderSettings<T extends Readonly<Record<string, RenderSet
       entryOf(name)
       return layers[source].has(name)
     },
+    /** The value the layer of `source` holds of `name`, none where it holds none: what that source
+     *  wrote, whatever a stronger one says. */
+    heldBy<N extends Name>(name: N, source: RenderSettingSource) {
+      entryOf(name)
+      return layers[source].get(name) as ValueOf<T[N]> | undefined
+    },
     /** Writes `value` into the layer of `source`; refused when out of the entry's bounds. */
     set<N extends Name>(name: N, value: ValueOf<T[N]>, source: RenderSettingSource) {
       check(name, entryOf(name), value, source)

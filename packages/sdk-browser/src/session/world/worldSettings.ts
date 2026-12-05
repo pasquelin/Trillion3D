@@ -156,7 +156,7 @@ export function worldSettings(parts: WorldParts) {
      *  `set(name, value)` takes `true`, `false` or an object of parts, each `true`, `false` or its
      *  settings, and applies at once; `clear(name)` takes the word back, to the weaker sources and
      *  the module's default; `state(name)` says whether the module runs, who decided, and its
-     *  merged parts; `list()` gives every module of the engine, in its order, with its summary,
+     *  merged parts; `word(name)` the page's own word, as it wrote it, none where it wrote none; `list()` gives every module of the engine, in its order, with its summary,
      *  parts, requirements, default and state (`ModuleInfo`). `editor.set(name, value)` and
      *  `editor.clear(name)` are the editor's word, written by an editor hosting the world, never by
      *  a game: it holds over every other source's for the whole project, the page's kept beneath

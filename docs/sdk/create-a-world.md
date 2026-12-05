@@ -515,9 +515,11 @@ antialiasing (`world.temporalAntialiasing`), the atmosphere and clouds and the l
 (`world.skyQuality`), the bloom, the motion blur and the depth of field (the effects module's
 parts), the local exposure (`world.exposureSettings.localExposure`) and the traced translucency
 (`world.reflections.rayTracedTranslucency`) —: off, it writes the system's off word at the page's
-priority, so none of its passes is drawn; back on, it clears that word, and the quality and the
-scene decide again. Beside each switch, the GPU time its passes took (the engine's timer by stage),
-a dash while the timer is off or they drew nothing; greyed where the world lacks the switch.
+priority, so none of its passes is drawn; back on, it gives the page's own word back as the page
+held it (none where it held none), and where the system still stands off — off by default, or held
+off by the quality or the scene — writes its word on. Beside each switch, the GPU time its passes
+took (the engine's timer by stage), a dash while the timer is off or they drew nothing; greyed where
+the world lacks the switch, the light shafts' while the lights are off.
 Then what is measured: `GPU timed` (`1 in 12`, the default, `1 in 3`, `every image`), `Measure
 the still pose`, a switch
 (`time.open({ drawStill: true })` while on),

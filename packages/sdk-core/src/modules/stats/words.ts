@@ -441,11 +441,11 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   ),
   'control.system.lights': word(
     'Lights',
-    'The light of the suns and the lamps (`directLights`): off, no light list, no shadow map and no pass of a light; the sky light and the emission alone light the image.',
+    'The light of the suns and the lamps (`directLights`): off, no light list, no shadow map and no pass of a light; the sky light and the emission alone light the image. Its GPU time counts its lists, its shadow maps, its shafts and its atlases; its light in the lit pass is drawn with the rest.',
   ),
   'control.system.shadows': word(
     'Shadows',
-    'The shadows the lights cast (the `shadows` module): off, no shadow map is drawn and every surface is lit as if nothing stood between it and the light.',
+    "The shadows the lights cast (the `shadows` module): off, no shadow map is drawn and every surface is lit as if nothing stood between it and the light. The suns the surface atlas traces through the meshes' fields are the atlas's.",
   ),
   'control.system.bounce': word(
     'Bounced light',
