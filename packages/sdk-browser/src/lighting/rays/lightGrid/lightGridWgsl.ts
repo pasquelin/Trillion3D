@@ -2,8 +2,11 @@ import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import {
   boxBehindPlane,
+  boxOverlapsSphere,
   rayBoxSpan,
+  rayConeSpan,
   rayInverseDirection,
+  raySphereSpan,
 } from '../../../../../math/src/wgsl/geometry.ts'
 import {
   LIGHT_GRID_HEADER as H,
@@ -36,53 +39,15 @@ const TEXEL = `vec2u(i%${LIGHT_GRID_WIDTH}u,i/${LIGHT_GRID_WIDTH}u)`
  */
 const LIGHT_GRID_TESTS_WGSL = wgslBlock(
   'LIGHT_GRID_TESTS_WGSL',
-  [boxBehindPlane, rayBoxSpan, rayInverseDirection],
+  [boxBehindPlane, boxOverlapsSphere, rayBoxSpan, rayConeSpan, rayInverseDirection, raySphereSpan],
   `const LG_FAR:f32=3.0e38;
 fn lgOverlap(a:vec2f,b:vec2f)->bool{return max(a.x,b.x)<min(a.y,b.y);}
-fn lgBoxOverlapsSphere(lo:vec3f,hi:vec3f,centre:vec3f,radius:f32)->bool{
- let d=max(lo-centre,vec3f(0.0))+max(centre-hi,vec3f(0.0));
- return dot(d,d)<radius*radius;
-}
 fn lgRayOverlapsBox(o:vec3f,d:vec3f,tMax:f32,lo:vec3f,hi:vec3f)->bool{
  let span=rayBoxSpan(lo,hi,o,rayInverseDirection(d));
  return span.x<=min(span.y,tMax);
 }
-fn lgRayInCone(origin:vec3f,dir:vec3f,apex:vec3f,axis:vec3f,cosTheta:f32)->vec2f{
- let ba=axis*cosTheta;
- let oa=origin-apex;
- let m0=dot(ba,ba);
- let m1=dot(oa,ba);
- let m3=dot(dir,ba);
- let m4=dot(dir,oa);
- let m5=dot(oa,oa);
- let k2=m0*m0-m3*m3;
- let k1=m0*m0*m4-m1*m3;
- let k0=m0*m0*m5-m1*m1;
- let h=k1*k1-k2*k0;
- if(h>0.0){
-  let s=sign(k2);
-  let t=(-k1+vec2f(-s,s)*sqrt(h))/k2;
-  let y=m1+t*m3;
-  let c=select(0,1,y.x>0.0)+select(0,2,y.y>0.0);
-  if(c==1){return vec2f(0.0,t.x);}
-  if(c==2){return vec2f(t.y,LG_FAR);}
-  if(c==3){return t;}
- }
- return vec2f(-1.0);
-}
-fn lgRayInSphere(origin:vec3f,dir:vec3f,centre:vec3f,radius:f32,tMin:f32,tMax:f32)->vec2f{
- let oc=origin-centre;
- let b=dot(oc,dir);
- let q=oc-b*dir;
- let h=radius*radius-dot(q,q);
- if(h>0.0){
-  let t=-b+vec2f(-1.0,1.0)*sqrt(h);
-  return vec2f(max(t.x,tMin),min(t.y,tMax));
- }
- return vec2f(-1.0);
-}
 fn lgEdgeInCone(origin:vec3f,dir:vec3f,length:f32,apex:vec3f,axis:vec3f,cosTheta:f32,radius:f32)->bool{
- return lgOverlap(lgRayInCone(origin,dir,apex,axis,cosTheta),lgRayInSphere(origin,dir,apex,radius,0.0,length));
+ return lgOverlap(rayConeSpan(origin,dir,apex,axis,cosTheta,LG_FAR),raySphereSpan(origin,dir,apex,radius,0.0,length));
 }
 fn lgBoxOverlapsCone(lo:vec3f,hi:vec3f,apex:vec3f,axis:vec3f,cosTheta:f32,radius:f32)->bool{
  if(all(lo<=apex)&&all(apex<=hi)){return true;}
@@ -98,6 +63,14 @@ fn lgBoxOverlapsCone(lo:vec3f,hi:vec3f,apex:vec3f,axis:vec3f,cosTheta:f32,radius
 }`,
 )
 
+/** The builder's records, parameters and output, and the write of the word `i` of the grid. */
+const BUILD_BINDINGS = `struct LgLight{place:vec4f,axis:vec4f,tag:vec4u,}
+struct LgParams{boundMin:vec4f,boundMax:vec4f,resolution:u32,maxCount:u32,axis:u32,finite:u32,countsAt:u32,dataAt:u32,bytes:u32,stride:u32,}
+@group(0) @binding(${B.params}) var<uniform> lp:LgParams;
+@group(0) @binding(${B.lights}) var<storage,read> lights:array<LgLight>;
+@group(0) @binding(${B.grid}) var grid:texture_storage_2d<r32uint,write>;
+fn lgPut(i:u32,value:u32){textureStore(grid,${TEXEL},vec4u(value));}`
+
 /**
  * THE LIGHT GRID'S BUILDER (`lightGridBuild`, a thread a cell of each axis): the box that holds the reach of the local lights (`lp.boundMin` to `lp.boundMax`) is cut in `lp.resolution` cells a side seen along each of the three axes, and the cell
  * (x, y) of an axis keeps, in the order of the lights, those whose sphere of reach overlaps the cell's box, whose face is not behind it (a spot, a rectangle) and, for a spot, whose cone does; its count is a word at `lp.countsAt`
@@ -106,12 +79,7 @@ fn lgBoxOverlapsCone(lo:vec3f,hi:vec3f,apex:vec3f,axis:vec3f,cosTheta:f32,radius
  */
 export const lightGridBuildProgram = () =>
   wgslProgram(
-    `struct LgLight{place:vec4f,axis:vec4f,tag:vec4u,}
-struct LgParams{boundMin:vec4f,boundMax:vec4f,resolution:u32,maxCount:u32,axis:u32,finite:u32,countsAt:u32,dataAt:u32,bytes:u32,stride:u32,}
-@group(0) @binding(${B.params}) var<uniform> lp:LgParams;
-@group(0) @binding(${B.lights}) var<storage,read> lights:array<LgLight>;
-@group(0) @binding(${B.grid}) var grid:texture_storage_2d<r32uint,write>;
-fn lgPut(i:u32,value:u32){textureStore(grid,${TEXEL},vec4u(value));}
+    `${BUILD_BINDINGS}
 @compute @workgroup_size(${LIGHT_GRID_GROUP},${LIGHT_GRID_GROUP},1)
 fn ${LIGHT_GRID_ENTRY}(@builtin(global_invocation_id) id:vec3u){
  let res=lp.resolution;
@@ -143,7 +111,7 @@ fn ${LIGHT_GRID_ENTRY}(@builtin(global_invocation_id) id:vec3u){
   let radius=light.place.w;
   let normal=light.axis.xyz;
   let kind=light.tag.x>>${LIGHT_GRID_KIND_SHIFT}u;
-  if(!lgBoxOverlapsSphere(lo,hi,centre,radius)){continue;}
+  if(!boxOverlapsSphere(lo,hi,centre,radius)){continue;}
   if(kind!=${LIGHT_KIND.point}u&&boxBehindPlane(vec4f(normal,-dot(normal,centre)),lo,hi)){continue;}
   if(kind==${LIGHT_KIND.spot}u&&!lgBoxOverlapsCone(lo,hi,centre,normal,light.axis.w,radius)){continue;}
   if(visible>=lp.maxCount){

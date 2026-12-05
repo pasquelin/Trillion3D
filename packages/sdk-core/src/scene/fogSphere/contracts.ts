@@ -8,6 +8,7 @@ import {
   type VolumeRefusal,
 } from '../volume/objectFields.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
+import { isFiniteTuple } from '../../../../math/src/scalar/allFinite.ts'
 
 /**
  * A FOG SPHERE (`SceneFogSphere`): a sphere of fog placed in the scene, the way a light is
@@ -120,8 +121,7 @@ function finite(id: string, name: string, value: unknown): number {
 
 /** A colour of three finite numbers, held to `[0, most]`. */
 function colour(id: string, name: string, value: unknown, most: number): LinearRgb {
-  if (!Array.isArray(value) || value.length !== 3 || !value.every(Number.isFinite))
-    refuse(id, `${name} expects three finite numbers`)
+  if (!isFiniteTuple(value, 3)) refuse(id, `${name} expects three finite numbers`)
   return value.map((c) => clamp(c, 0, most)) as unknown as LinearRgb
 }
 

@@ -62,7 +62,7 @@ test('every pass works over the rect of its light: the thread counts from its fi
 })
 
 test('a bilateral distance of a reference with no sample is the reference pixel’s own reach, and a last-image point behind its eye is not read', () => {
-  assert.ok(PROGRAMS.temporal.includes('select(dist,sdAmend(ssPixelRadius(base.depth)),dist<0.0)'))
+  assert.ok(PROGRAMS.temporal.includes('select(dist,dnAmend(ssPixelRadius(base.depth)),dist<0.0)'))
   assert.ok(PROGRAMS.temporal.includes('clip.w<=1e-8'))
   assert.ok(PROGRAMS.temporal.includes('near.flags==SD_SURFACE_LOST'))
 })

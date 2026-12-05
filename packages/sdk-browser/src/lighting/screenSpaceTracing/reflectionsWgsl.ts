@@ -10,6 +10,7 @@ import {
   visibleGgxHalf,
 } from '../../../../math/src/wgsl/sampling.ts'
 import { PHYSICAL_SURFACE_FLAG } from '../../materials/surface/physicalLobes.ts'
+import { FULLSCREEN_XY } from '../../gpu/shader/fullscreenTriangle.ts'
 import { PIXEL_MODEL, pixelModelOf } from '../../materials/surface/pixelModel.ts'
 import { specularOfFlags } from '../../materials/surface/surfaceSpecular.ts'
 import {
@@ -170,9 +171,8 @@ const LIST = SCREEN_SPACE_BINDINGS.list
 
 /** The full-screen triangle and the tile quad's vertex programs, shared by the fragment passes. */
 const VERTEX = `
-@vertex fn fullscreenVertex(@builtin(vertex_index) id:u32)->@builtin(position) vec4f{
- let corner=vec2f(f32((id<<1u)&2u),f32(id&2u));
- return vec4f(corner*2.0-vec2f(1.0),0.5,1.0);
+@vertex fn fullscreenVertex(@builtin(vertex_index) i:u32)->@builtin(position) vec4f{
+ return vec4f(${FULLSCREEN_XY},0.5,1.0);
 }
 @group(${SCREEN_SPACE_GROUP}) @binding(${LIST}) var<storage,read> tileList:array<u32>;
 @vertex fn tileVertex(@builtin(instance_index) tile:u32,@builtin(vertex_index) id:u32)->@builtin(position) vec4f{

@@ -1,7 +1,7 @@
 import type { ViewProbeSettings } from '../../../../../sdk-core/src/bounce/viewProbeOptions.ts'
 import { isPending, isSwapped } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import { dagReadGroupEntries } from '../../../geometry/dag/shader/bindings.ts'
+import { dagReadGroupEntries, dagReadResourcesAt } from '../../../geometry/dag/shader/bindings.ts'
 import { createWebgpuBindIdentity } from '../../../gpu/bind/bindIdentity.ts'
 import { namedEntries } from '../../../gpu/core/computeBindings.ts'
 import { startedTracedKernel } from '../cache/cacheKernels.ts'
@@ -103,10 +103,7 @@ export function occlusionTrianglesBinder(g: GroupParts) {
   ): readonly [GPUBindGroup, GPUBindGroup] => {
     const { views } = rays
     identity.next[0] = layouts[0]
-    identity.next[1] = views.nodes
-    identity.next[2] = views.frames
-    identity.next[3] = views.worlds
-    identity.next[4] = views.tree
+    dagReadResourcesAt(views, identity.next, 1)
     identity.next[5] = g.overflow?.buffer
     if (identity.moved())
       group = device.createBindGroup({

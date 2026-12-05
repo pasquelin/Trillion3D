@@ -4,3 +4,8 @@ export function allFinite(values: ArrayLike<number>) {
   for (let i = 0; i < values.length; i++) if (!Number.isFinite(values[i])) return false
   return true
 }
+
+/** Whether `value` is an array of `length` finite numbers: what a contract takes for a vector, a
+ *  colour or a rotation of a set length. */
+export const isFiniteTuple = (value: unknown, length: number): value is number[] =>
+  Array.isArray(value) && value.length === length && value.every(Number.isFinite)

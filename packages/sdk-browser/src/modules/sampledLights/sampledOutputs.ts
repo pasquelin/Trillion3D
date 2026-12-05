@@ -8,18 +8,17 @@
  * at the module's stop (`forgetSampled`).
  */
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
-import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { noiseFrame } from '../../frame/render/noiseFrame.ts'
-import type { HairNodes, HairVoxelSet, HairVoxelSettings } from '../hair/view/engine.ts'
 import type {
   PagedShadowMarkingFrontSamples,
   PagedShadowMarkingSamples,
 } from '../shadows/engine.ts'
-import type { Cascade } from '../translucentLightVolume/engine.ts'
 import { SAMPLED_GROUP } from '../../lighting/lightSampling/layout.ts'
 import type { SampledSamples } from './sampledLights.ts'
 import type { SampledVolumeBinding } from './volume.ts'
+import type { encodeSampledHair, sampledHairReady } from './hairFrame.ts'
+import type { sampleTranslucencyCells } from './volumeFrame.ts'
 
 /** Whether the last lit pass of a runtime was lit with the sampled light: only then do the lit passes
  *  leave the lights to it (`sampledLightsKey`). None for a runtime whose code is absent, or whose
@@ -173,28 +172,9 @@ export interface SampledHair {
 /** What the code lends the owners that call it inside their own passes, once it arrived: the
  *  translucent light volume's own cells sampled into its injection's pass, and the hair strands' draws. */
 export interface SampledLent {
-  translucencyCells(
-    rt: WebgpuPagesRuntime,
-    cam: EngineCamera,
-    pass: GPUComputePassEncoder,
-    cascades: readonly Cascade[],
-    dim: number,
-  ): SampledVolumeBinding | undefined
-  hairReady(
-    rt: WebgpuPagesRuntime,
-    device: GPUDevice,
-    voxel: HairVoxelSettings | undefined,
-  ): boolean
-  encodeHair(
-    rt: WebgpuPagesRuntime,
-    device: GPUDevice,
-    encoder: GPUCommandEncoder,
-    nodes: HairNodes,
-    viewBuffer: GPUBuffer,
-    eye: ArrayLike<number>,
-    voxels: { set: HairVoxelSet; settings: HairVoxelSettings } | undefined,
-    fibre: { lut: GPUTextureView; sampler: GPUSampler; components: number },
-  ): SampledHair
+  readonly translucencyCells: typeof sampleTranslucencyCells
+  readonly hairReady: typeof sampledHairReady
+  readonly encodeHair: typeof encodeSampledHair
 }
 
 /** What the code lent, none before it arrived. */

@@ -1,3 +1,6 @@
+import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
+import { FULLSCREEN_VERTEX } from '../../gpu/shader/fullscreenTriangle.ts'
+
 /**
  * THE ATLAS'S PASSES, in WGSL. The vertex stage is the one every pass draws its rectangles with: an instance a slot, two triangles over the
  * slot's rectangle of the target level, the picture's coordinate and the coordinate in the slot handed on. The pixel stages: the picture drawn
@@ -93,11 +96,13 @@ struct ClearFigures{size:vec2u,}
 }`
 
 /** A mip level of a picture, before it is drawn into the atlas, from the level above (`pictures.ts`). */
-export const PICTURE_MIP_WGSL = `
+export const PICTURE_MIP_WGSL = wgslProgram(
+  `
 @group(0) @binding(0) var above:texture_2d<f32>;
 @group(0) @binding(1) var aboveSampler:sampler;
-@vertex fn fullscreen(@builtin(vertex_index) i:u32)->@builtin(position) vec4f{return vec4f(f32(i32(i&1u)*4-1),f32(i32(i>>1u)*4-1),0.0,1.0);}
 @fragment fn halve(@builtin(position) p:vec4f)->@location(0) vec4f{
  // The pixel of the level under, read at the centre of the 2 by 2 texels over it.
  return textureSampleLevel(above,aboveSampler,p.xy/vec2f(max(textureDimensions(above)>>vec2u(1u),vec2u(1u))),0.0);
-}`
+}`,
+  [FULLSCREEN_VERTEX],
+)

@@ -14,6 +14,7 @@ import { sizedBuffer } from '../../../gpu/core/sizedBuffer.ts'
 import { resized } from '../../../../../math/src/sequence/resized.ts'
 import { sortStable } from '../../../../../math/src/sequence/stableSort.ts'
 import { preparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
+import { FULLSCREEN_ENTRY } from '../../../gpu/shader/fullscreenTriangle.ts'
 import {
   hizLevelZeroBindEntries,
   hizLevelZeroEntries,
@@ -50,23 +51,25 @@ const MIN_BLEND: GPUBlendState = {
   alpha: { operation: 'min', srcFactor: 'one', dstFactor: 'one' },
 }
 
+/** The layout entries of a projection's group, read at `stage`; the sun's adds its mask. */
+const entries = (stage: number, sun: boolean): GPUBindGroupLayoutEntry[] => [
+  computeUniformEntry(B.params, { hasDynamicOffset: true }, stage),
+  computeBufferEntry(B.subjects, 'read-only-storage', stage),
+  computeTextureEntry(B.coefficients, 'float', '2d-array', stage),
+  ...hizLevelZeroEntries(B.depth, stage),
+  ...(sun
+    ? [
+        computeStorageTextureEntry(
+          B.sunMask,
+          PAGED_SHADOW_SUN_MASK_FORMAT,
+          'read-write',
+          '2d-array',
+        ),
+      ]
+    : []),
+]
+
 const programs = oncePerDevice((device) => {
-  const entries = (stage: number, sun: boolean): GPUBindGroupLayoutEntry[] => [
-    computeUniformEntry(B.params, { hasDynamicOffset: true }, stage),
-    computeBufferEntry(B.subjects, 'read-only-storage', stage),
-    computeTextureEntry(B.coefficients, 'float', '2d-array', stage),
-    ...hizLevelZeroEntries(B.depth, stage),
-    ...(sun
-      ? [
-          computeStorageTextureEntry(
-            B.sunMask,
-            PAGED_SHADOW_SUN_MASK_FORMAT,
-            'read-write',
-            '2d-array',
-          ),
-        ]
-      : []),
-  ]
   const localLayout = device.createBindGroupLayout({
     label: 'Trillion3D translucent object shadow local',
     entries: entries(FRAGMENT, false),
@@ -88,7 +91,7 @@ const programs = oncePerDevice((device) => {
         (pipeline = preparedPipeline(device, {
           label: 'Trillion3D translucent object shadow local',
           layout: device.createPipelineLayout({ bindGroupLayouts: [localLayout] }),
-          vertex: { module, entryPoint: 'objectShadowVertex' },
+          vertex: { module, entryPoint: FULLSCREEN_ENTRY },
           fragment: {
             module,
             entryPoint: 'objectShadowFragment',
