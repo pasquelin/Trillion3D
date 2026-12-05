@@ -5,8 +5,6 @@ import { surfaceJournals } from '../../geometry/pages/surfaceWrites.ts'
 import { clearTouched, touch, untouched, type Touched } from './reach.ts'
 import { seeRoots, seeSurfaces, unseenRoots, type SightRoot } from './rootsSight.ts'
 
-export type { SightRoot } from './rootsSight.ts'
-
 /**
  * WHAT CHANGED IN THE SCENE THE CUBE CAPTURES SEE, read from the signals the engine already keeps for
  * its other caches, never a tracker of its own beside them: the roots' journal and the journal of the
@@ -17,7 +15,8 @@ export type { SightRoot } from './rootsSight.ts'
  * its range; the whole world for a sun, a light of no range, the exposure the captures are drawn at
  * where a light blends it in (`lookAtExposure`), what lights the whole scene changing
  * (`sceneWideEpoch`: the environment, the air, the view) or the sky light. The first look takes
- * the scene as it stands and touches nothing; a still scene reads four numbers a look.
+ * the scene as it stands and touches nothing; a still scene compares a few counters a look, and reads
+ * the exposure only where a light blends it in.
  */
 
 /** What the sight reads of a runtime. */
@@ -88,20 +87,31 @@ function lookAtLights(
   for (const id of store.ids) if ((store.light(id)?.inverseExposureBlend ?? 0) > 0) last.blending++
 }
 
-/** The share the exposure the captures are drawn at may move by, unseen: an automatic meter's
- *  drift, which a light that blends the exposure in shows by as little. */
+/** The share the exposure the captures are drawn at may move by, unseen. The captures run no meter:
+ *  the exposure is the one the engine holds — a fixed one, the bias, the manual camera and its
+ *  lens —, and the share keeps a held value nudged by rounding, or a slider's last hair, from
+ *  drawing every capture again. */
 const EXPOSURE_TOLERANCE = 0.02
 
-/** The exposure the captures are drawn at, `exposure`, seen: where a light blends it into its
- *  strength (`inverseExposureBlend`) and it moved past the tolerance since the last it touched, the
- *  whole world is touched; where none does, it lights no capture, and is only held. */
-function lookAtExposure(last: Last, exposure: number, t: Touched) {
-  if (last.blending === 0 || Number.isNaN(last.exposure)) last.exposure = exposure
-  else if (Math.abs(exposure / last.exposure - 1) > EXPOSURE_TOLERANCE) {
-    last.exposure = exposure
+/** The exposure the captures are drawn at, which `exposure` reads, seen: where a light blends it
+ *  into its strength (`inverseExposureBlend`) and it moved past the tolerance since the last it
+ *  touched, the whole world is touched; where none does, it lights no capture and is not read — the
+ *  light that comes to blend it touches its own place, and the exposure is held from then on. */
+function lookAtExposure(last: Last, exposure: () => number, t: Touched) {
+  if (last.blending === 0) {
+    last.exposure = NaN
+    return
+  }
+  const now = exposure()
+  if (Number.isNaN(last.exposure)) last.exposure = now
+  else if (Math.abs(now / last.exposure - 1) > EXPOSURE_TOLERANCE) {
+    last.exposure = now
     t.all = true
   }
 }
+
+/** The exposure of a view that holds none. */
+const unitExposure = () => UNIT_EXPOSURE
 
 /** What the sight read last: the store's light, its scene-wide changes, the sky's epoch, the lights
  *  that blend the exposure in and the exposure it touched the world at. */
@@ -123,9 +133,9 @@ export function createSceneSight() {
   const t = untouched()
   return {
     /** What changed since the last look (`Touched`, the sight's own, written over by the next),
-     *  the captures drawn at the exposure `exposure`; nothing at the first, which takes the scene as
-     *  it stands. */
-    take(rt: SightRuntime, exposure = UNIT_EXPOSURE): Touched {
+     *  the captures drawn at the exposure `exposure` reads — read only where a light blends it in;
+     *  nothing at the first, which takes the scene as it stands. */
+    take(rt: SightRuntime, exposure: () => number = unitExposure): Touched {
       const first = roots.list === undefined
       clearTouched(t)
       seeRoots(roots, rt.layout.selectionRoots, rt.layout.ranksEpoch ?? 0, t)
