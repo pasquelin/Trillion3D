@@ -12,6 +12,7 @@ import { frustumExcludesBox } from '../../../../../math/src/geometry/frustum/box
 import { dagScratch, kernelRule, projectedError } from './math.fixture.ts'
 import type { DescentFlags } from './descent.fixture.ts'
 import { NO_INDEX } from '../../../../../math/src/constants.ts'
+import { STAND_IN_FREE } from '../frameTable.ts'
 
 /** The cut rule as the oracle applies it on page `page`: `drawsCluster`'s operands, then the page. */
 export type CutRuleAt = (
@@ -73,4 +74,29 @@ export function createDagOraclePredicates(context: PredicateContext) {
   const draws = (index: number, threshold: number, ready: boolean, childReady: boolean) =>
     rule(ready, bandPixels(index, 1), bandPixels(index, 0), childReady, threshold, index)
   return { visible, draws }
+}
+
+/** What the cut reads of the stand-in a placement names (`standInDrawn`): how many placements it
+ *  holds, and of placement `s` its root, its world's largest axis scale, whether the view's filter
+ *  leaves it out and whether its draw distances do. */
+export type StandInCut = {
+  worldCount: number
+  rootOf: (s: number) => number
+  scaleOf: (s: number) => number
+  filtered: (s: number) => boolean
+  outsideDistance: (s: number) => boolean
+}
+
+/**
+ * The kernel's proof that the stand-in a placement's `STAND_IN_WORD` names is drawn by this very
+ * cut (`standInDrawn`, `../shader/rootParentWgsl.ts`), its mirror (#1618): an assembly compiled
+ * into the scene needs none (`STAND_IN_FREE`); a run-time stand-in is drawn when the cut holds its
+ * rank, it is not parked, its world has a scale, the view draws it and its distances hold it. A
+ * stand-in no rank reads (`STAND_IN_WAITING`) is never drawn. Doubt draws the instance.
+ */
+export function standInDrawn(word: number, cut: StandInCut) {
+  if (word === STAND_IN_FREE) return true
+  const s = (word - 1) >>> 0
+  if (s >= cut.worldCount || cut.rootOf(s) === NO_INDEX) return false
+  return cut.scaleOf(s) > 0 && !cut.filtered(s) && !cut.outsideDistance(s)
 }

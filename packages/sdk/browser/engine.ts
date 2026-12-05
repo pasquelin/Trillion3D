@@ -108,7 +108,11 @@ export { texture } from '../../sdk-browser/src/materials/live/index.ts'
 export type { PixelImage } from '../../sdk-browser/src/materials/live/index.ts'
 export type { PlacementGrowth } from '../../sdk-browser/src/placement/engineSceneUpdates.ts'
 export type { PlacementLink } from '../../sdk-browser/src/placement/compose/gpuCompose.ts'
-export type { PlacementRows } from '../../sdk-browser/src/placement/rows/rows.ts'
+export type {
+  PlacementRows,
+  StandIn,
+  StandInSeat,
+} from '../../sdk-browser/src/placement/rows/rows.ts'
 export type { Releasable } from '../../sdk-core/src/runtime/releasable.ts'
 export type { RenderScale } from '../../sdk-browser/src/frame/scale/renderScaleOption.ts'
 export type { SoundClassMix } from '../../sdk-browser/src/modules/audio/mix.ts'

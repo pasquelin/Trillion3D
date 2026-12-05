@@ -67,6 +67,7 @@ function selectionOver(run: DagRun, roots: RootsOnGpu): GpuSelection {
     roots.roots(frames.rows)
     frames.previous.posed()
     run.tree?.sync()
+    state.treeStale = !!run.tree?.stale
     // The cut's groups follow the placements' records they bind, made again only for another view.
     followRecords(resources)
     if (links?.sync()) voidCuts(state, false)

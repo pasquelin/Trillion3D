@@ -1,7 +1,6 @@
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { grownLength } from '../../../../math/src/sequence/resized.ts'
-import { createSessionCut } from '../../frame/prepare/cut.ts'
-import { holdGrownWorlds, keepMovesFor } from './growthAnnounce.ts'
+import { adoptAppended, createSessionCut } from '../../frame/prepare/cut.ts'
 import { dagRootCounts, placementRoom } from '../../geometry/dag/pack/packCapacity.ts'
 import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
@@ -64,14 +63,9 @@ export function startGrownCut(rt: WebgpuPagesRuntime) {
   // Copies alone bring no root: the running cut holds what they join — unless its ranks are to be
   // let go of the roots let go for good, which a cut made beside does.
   if (cut && !starved && !compact && (!added.length || cut.appendRoots(added))) {
-    // The worlds the host sends hold theirs at once, at their ranks.
-    holdGrownWorlds(
-      rt.layout.worldUpdates,
-      added,
-      rt.layout.selectionRoots.length + growth.appended,
-    )
-    // No cut made beside it will be adopted: the moves are its own.
-    rt.run.movedWorlds.since = undefined
+    // Their words and worlds the rows', as an adoption writes them; the worlds the host sends hold
+    // theirs at once, at their ranks.
+    adoptAppended(rt, cut, added, rt.layout.selectionRoots.length + growth.appended)
     growth.appended = growth.roots.length
     // One landed beside it, unadopted, is for fewer roots: released.
     dropLanded(rt, growth)
@@ -182,8 +176,6 @@ async function makeCut(rt: WebgpuPagesRuntime, growth: GrowthInFlight): Promise<
   // A cut made for other roots, landed but never adopted, is no cut this one can wait for: its
   // tables are released before this one's are asked.
   dropLanded(rt, growth, { held: kept.length, roots: roots.length })
-  // The poses named while it is made reach it at its swap (`replayMoves`).
-  keepMovesFor(rt)
   const make = (ahead: boolean) =>
     createSessionCut(rt, rt.gpu.device!, roots, grownCutCapacity(kept, roots, ahead))
       .then((result) => ({ ...result, error: undefined as unknown }))
@@ -199,7 +191,6 @@ async function makeCut(rt: WebgpuPagesRuntime, growth: GrowthInFlight): Promise<
   // The running cut goes on and the roots wait parked, as for any content the session cannot take:
   // said by name by the owner (`onContentRefused`), never a lost device.
   if (!cut) {
-    rt.run.movedWorlds.since = undefined
     growth.asked = false
     // Nor is a cut asked again to let the roots let go for good go until more of them are.
     growth.refusedLeft = rt.layout.rootsLeft

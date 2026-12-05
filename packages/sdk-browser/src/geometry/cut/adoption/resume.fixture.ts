@@ -119,6 +119,8 @@ export function banc(panne?: 'envoi') {
       frame: 0,
       imageRevision: 1,
       clearColor: 0,
+      // No image asked: the cut runs alone, under no hold (`imageNotDrawn` says nothing then).
+      imageAsked: { verdict: -1, because: -1, unsettled: 0, forSlot: false },
     },
     gpu: { device: fakeDevice().device, cache: {}, targetSize: VIEWPORT },
     capabilities: { unsupported: [] },

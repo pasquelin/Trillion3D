@@ -15,6 +15,8 @@ import { admitCutTables } from './targetFunding.ts'
 import { log } from '../../diagnostic/events/log.ts'
 import { cutListCaps } from '../../geometry/dag/lists/cutListCaps.ts'
 import { requestBounds } from '../../geometry/dag/lists/requestSize.ts'
+import { writeRootWords } from '../../placement/webgpuPlacements.ts'
+import { composeHostWrites } from '../../placement/compose/gpuComposeState.ts'
 
 /**
  * The GPU cut, the engine's one cut (#1483): one thread per cluster, each with its own error band.
@@ -42,7 +44,7 @@ export async function prepareGpuCut(
   if (!made.cut) made = await open()
   if (!made.cut) throw new Error(`GPU_SELECTION_REFUSED: ${made.refused}`)
   layOutWorlds(rt.layout, Math.max(1, selectionRoots.length, made.cut.worldCapacity))
-  adoptCut(rt, made.cut)
+  adoptCut(rt, made.cut, undefined, true)
 }
 
 /** The worlds the host sends a cut laid out for `placements` placements, those held kept: a growth
@@ -121,26 +123,83 @@ function reportCutSteps(
 }
 
 /**
- * `cut` becomes the session's, at open, for a growth or for a compaction of the ranks (`ranks`, the
- * placements it was packed over at their new ranks): the one place a cut takes over what followed
- * the one it replaces. Each placement lies in the HLOD 0 cell its row lies in now
- * (`linkWorldCells`, `worldRoot.ts`): a row moved while the cut was being made included. The old
- * cut is let go.
+ * `cut` becomes the session's, at open (`opening`), for a growth or for a compaction of the ranks
+ * (`ranks`, the placements it was packed over at their new ranks): THE ONE PLACE A CUT'S STATE IS
+ * MADE, from the rows (#1618). Its worlds: those of the placements the running cut held copied from
+ * it on the GPU, run by run, at their new ranks (`takeWorldsOf`) — the poses a parent composed
+ * among them —, then every world the host sends, the placements it adds written from their rows
+ * (`sendEveryWorld`): what differs from its packing goes up and is told moved, as a send tells it —
+ * its tree, its boxes, its cuts in hand follow —, never a world its packing wrote trusted. The poses
+ * the last drawn frame drew, which the velocity and the occlusion measure from, of the placements
+ * the running cut held (`keepPosesOf`). Its words, every rank's, as its rows say them now
+ * (`writeRootWords`) — a row parked, marked, given distances or a group above its root while it was
+ * made reached the running cut alone —, and the pool's residency, the pages given up for good with
+ * it (`flaggedPages`): at open, packed from the rows in this very step on a pool none of its pages
+ * reached, it holds them already. All of it before the frame encodes its first dispatch. Each
+ * placement lies in the HLOD 0 cell its row lies in now (`linkWorldCells`). The old cut is let go,
+ * and the cut stamped at the rows' epoch (`stampEpoch`). Cost, at the adoption alone: a GPU copy a
+ * run of ranks kept, O(placements) worlds and words compared, those that differ sent; none in a
+ * frame.
  */
 export function adoptCut(
-  rt: Pick<WebgpuPagesRuntime, 'context' | 'layout' | 'run' | 'gpu' | 'rootWorlds'> &
-    Partial<Pick<WebgpuPagesRuntime, 'services'>>,
+  rt: WebgpuPagesRuntime,
   cut: GpuSelection,
   ranks?: Renumbering,
+  opening = false,
 ) {
   const { run, layout } = rt,
-    old = run.gpuSelection
-  linkWorldCells(cut, layout.selectionRoots)
-  // The poses the last drawn frame drew, which the velocity and the occlusion measure from, cross
-  // the swap — each at its new rank after a compaction: the new tables were packed at older ones.
+    old = run.gpuSelection,
+    roots = layout.selectionRoots
+  linkWorldCells(cut, roots)
+  const kept = old ? cut.takeWorldsOf(old, ranks) : 0
   if (old) cut.keepPosesOf(old, ranks)
   old?.dispose()
   run.gpuSelection = cut
+  sendEveryWorld(rt, cut, roots, kept)
+  if (!opening) {
+    roots.forEach((root, rank) => writeRootWords(rt, cut, rank, root))
+    cut.updateResidency(layout.clusters.residency, layout.clusters.flaggedPages())
+  }
   // Its frame words were packed from the CPU's stretches: the GPU's are written into them again.
   deriveEveryRoot(rt)
+  stampEpoch(run, cut, old)
+}
+
+/** `roots` from rank `first` on, appended into the running cut's room (`appendRoots`) from their
+ *  rows as they stand: the worlds the host sends hold theirs at once — a send before their next
+ *  pose compares them as the cut holds them, never as zeros —; the cut stamped at the rows' epoch.
+ *  Their words are those rows' too, packed in this very step: their roots' follow writes what moves
+ *  of them once they join (`../../placement/webgpuGrownCut.ts`). */
+export function adoptAppended(
+  rt: WebgpuPagesRuntime,
+  cut: GpuSelection,
+  roots: readonly ClusterRoot<PageRec>[],
+  first: number,
+) {
+  const { worldUpdates } = rt.layout
+  roots.forEach((root, k) => worldUpdates.set(root.world.elements, (first + k) * MATRIX_VALUES))
+  stampEpoch(rt.run, cut, cut)
+}
+
+/** The worlds the host sends, those of `roots` from rank `from` on written from their rows, sent
+ *  whole to `cut`, which compares them with those its packing wrote: what differs goes up and is
+ *  told moved (`updateWorlds`) — a host pose landed on a root a parent composes composed again by
+ *  the next worlds pass (`composeHostWrites`), as a frame's send does. O(placements), at an
+ *  adoption. @internal Read by cutHostWrites.test.ts. */
+export function sendEveryWorld(
+  rt: Pick<WebgpuPagesRuntime, 'layout' | 'compose'>,
+  cut: GpuSelection,
+  roots: readonly ClusterRoot<PageRec>[],
+  from: number,
+) {
+  const { worldUpdates } = rt.layout
+  for (let rank = from; rank < roots.length; rank++)
+    worldUpdates.set(roots[rank].world.elements, rank * MATRIX_VALUES)
+  composeHostWrites(rt, cut.updateWorlds(worldUpdates))
+}
+/** `cut` stamped at the rows' epoch, its words and worlds theirs: unless poses were named since the
+ *  last send — the frame's send takes them, after the frame keeps the poses the last drawn one drew
+ *  —, which leaves it at the epoch of the cut it took its worlds from, `from`. */
+function stampEpoch(run: WebgpuPagesRuntime['run'], cut: GpuSelection, from?: GpuSelection) {
+  cut.epoch = run.movedWorlds.count ? (from?.epoch ?? 0) : run.rowsEpoch
 }

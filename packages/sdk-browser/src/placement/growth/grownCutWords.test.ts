@@ -1,5 +1,5 @@
 // A cut made beside the running one is packed from the roots as they stand when it is asked
-// (`grownCutStart.ts`, `makeCut`), and adopted frames later (`../webgpuGrownCut.ts`, `swapCut`). What a
+// (`grownCutStart.ts`, `makeCut`), and adopted frames later (`../../frame/prepare/cut.ts`, `adoptCut`). What a
 // row says of its root meanwhile reaches the running cut alone — a merged cell undone gives its
 // placements back, the group above their roots taken off their rows (`seatRootParent`); a mesh's
 // `maxDrawDistance` written —: the cut adopted holds every root's words as the rows say them at the
@@ -24,6 +24,9 @@ import {
   ROOT_PARENT_MARK,
 } from '../../geometry/dag/frameTable.ts'
 import { NO_INDEX } from '../../../../math/src/constants.ts'
+import { NODE_TABLE } from '../../geometry/dag/nodeTable.ts'
+import { PARENT_SPHERE } from '../../geometry/dag/nodeLayout.ts'
+import { texelBytesOf } from '../../gpu/core/textureBytes.ts'
 import { fromF32Bits } from '../../../../math/src/float/bits.ts'
 
 type Texture = { label?: string; width: number; height: number; words: Uint32Array }
@@ -75,4 +78,66 @@ test('a cut made beside the running one takes the groups and the distances its r
   } finally {
     world.dispose()
   }
+})
+
+test('in any order a group is written on a row and a cut is made beside, the adopted cut names the row’s', async () => {
+  // The row is the one owner of a placement's group (#1618): written by the assemblies and touched,
+  // its root follows it only at the poses' next apply. A cut asked and landing on either side of
+  // that write — its packing before it or after — names, once adopted, the group the row holds
+  // then: never one a root kept of an earlier write.
+  const first = { error: 0.25, sphere: [0, 0, 0, 2] as const },
+    other = { error: 0.5, sphere: [0, 0, 0, 3] as const }
+  const orders = [
+    ['written', 'asked', 'landed'],
+    ['asked', 'written', 'landed'],
+    ['asked', 'landed', 'written'],
+  ] as const
+  const failed: string[] = []
+  for (const then of [undefined, other])
+    for (const order of orders) {
+      const frames: Texture[] = [],
+        nodes: Texture[] = []
+      const world = await session(4, (device) => {
+        const make = device.createTexture.bind(device)
+        device.createTexture = (descriptor) => {
+          const texture = make(descriptor)
+          if (descriptor.label === FRAME_TABLE.label) frames.push(texture as unknown as Texture)
+          if (descriptor.label === NODE_TABLE.label) nodes.push(texture as unknown as Texture)
+          return texture
+        }
+      })
+      try {
+        const { rt } = world
+        const root = rt.layout.selectionRoots[1],
+          { rows, index } = root.placement!
+        // Its group named and followed, then a cut that can hold groups asked.
+        seatRootParent(rows, index, first)
+        updateWebgpuPlacements(rt, rows, index, index)
+        askNodeRoom(rt)
+        for (const step of order)
+          if (step === 'written') seatRootParent(rows, index, then)
+          else if (step === 'asked') startGrownCut(rt)
+          else await rt.growth?.making
+        assert.ok(adoptGrownCut(rt), 'the cut made beside adopted')
+        rt.run.gpuSelection!.dispatch(createSelectionUniforms())
+        const table = frames.at(-1)!,
+          node = nodes.at(-1)!
+        const word = (k: number) => table.words[recordWordAt(FRAME_TABLE, table, 'Row', 1, k)]
+        const named = word(PARENT_WORD),
+          marked = (word(MARK_WORD) & ROOT_PARENT_MARK) !== 0
+        const radius = () => {
+          const channels = texelBytesOf(NODE_TABLE.format) / 4,
+            k = PARENT_SPHERE + 3
+          const at = recordWordAt(NODE_TABLE, node, 'Node', named, Math.floor(k / channels))
+          return fromF32Bits(node.words[at + (k % channels)])
+        }
+        const holds = then
+          ? marked && named !== NO_INDEX && radius() === then.sphere[3]
+          : !marked && named === NO_INDEX
+        if (!holds) failed.push(`${order.join(' > ')}, then ${then ? 'another group' : 'none'}`)
+      } finally {
+        world.dispose()
+      }
+    }
+  assert.deepEqual(failed, [])
 })

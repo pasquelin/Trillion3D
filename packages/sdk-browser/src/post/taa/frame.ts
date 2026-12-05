@@ -1,4 +1,5 @@
 import { jitterViewProjection, taaJitter, upscalePhases } from './jitter.ts'
+import { stampFor } from '../../gpu/core/stampOnSubmit.ts'
 import { writeTaaView, type TaaHistoryTerms } from './view.ts'
 import { preExposureOf } from '../exposure/pre.ts'
 import { copyMatrix4 } from '../../../../math/src/matrix/matrix4.ts'
@@ -106,10 +107,17 @@ const analysisRestarts = (state: TaaFrameState, work: AnalysisWork) =>
 
 /** Keeps the analysis `work` this image runs, the history started again where `restart`
  *  (`analysisRestarts`). */
-function keepAnalysis(state: TaaFrameState, work: AnalysisWork, restart: boolean) {
+function keepAnalysis(
+  encoder: GPUCommandEncoder,
+  state: TaaFrameState,
+  work: AnalysisWork,
+  restart: boolean,
+) {
   if (restart) dropTaaHistory(state)
-  state.flickerRan = work.flicker
-  state.thinRan = work.thin
+  // Ran once `encoder` is submitted (`stampFor`): an image dropped ran nothing its retry counts on.
+  const next = stampFor(encoder, state)
+  next.set('flickerRan', work.flicker)
+  next.set('thinRan', work.thin)
 }
 
 /**
@@ -126,6 +134,11 @@ function keepAnalysis(state: TaaFrameState, work: AnalysisWork, restart: boolean
  */
 export function beginTaaFrame(rt: WebgpuPagesRuntime, cam: EngineCamera) {
   const temporal = rt.gpu.temporal
+  // What an image asked and not drawn puts back (`undoTaaFrame`).
+  if (temporal) {
+    temporal.frame.stochasticBefore = temporal.frame.stochasticSample
+    temporal.frame.guideDrawBefore = temporal.frame.guideDraw
+  }
   // Switched off, the pass is kept but nothing accumulates (`setWebgpuTemporalAntialiasing`).
   const active = taaRuns(rt)
   if (temporal) temporal.frame.active = active
@@ -170,6 +183,16 @@ export function beginTaaFrame(rt: WebgpuPagesRuntime, cam: EngineCamera) {
     targetSize[0],
     targetSize[1],
   )
+}
+/** An image `beginTaaFrame` began and that was not drawn (`imageNotDrawn`,
+ *  `../../frame/loop/hold.ts`): the lighting's sample and the histories' draw index put back as
+ *  they stood, so that a frame no image showed advances no temporal clock. The history itself is
+ *  only kept by an image whose resolve ran (`keepTaaImage`), the jitter's rank with it. */
+export function undoTaaFrame(rt: WebgpuPagesRuntime) {
+  const frame = rt.gpu.temporal?.frame
+  if (!frame) return
+  frame.stochasticSample = frame.stochasticBefore
+  frame.guideDraw = frame.guideDrawBefore
 }
 /** The jitter the active view's owner lends its image (`ViewOverrides.jitter`), none where it is steady. */
 function followedJitter(rt: WebgpuPagesRuntime, { overrides } = rt.views.active) {
@@ -401,6 +424,7 @@ const layersOf = (rt: WebgpuPagesRuntime, frame: TaaFrameState) => {
  *  and of the lighting samples. */
 function keepTaaImage(
   rt: WebgpuPagesRuntime,
+  encoder: GPUCommandEncoder,
   state: TaaFrameState,
   cam: EngineCamera,
   { slices, pre }: ImageTerms,
@@ -408,10 +432,13 @@ function keepTaaImage(
   still: boolean,
 ) {
   const { targetSize } = rt.gpu
-  keepImage(rt, state, cam, targetSize)
-  keepFrame(state.ring, slices, holds, cam.viewProjection, cam.eye, pre.now, targetSize)
-  countStillImage(state, still)
-  state.sample = (state.sample + 1) % state.phases
+  // What the next image reads of this one is its once `encoder` is submitted (`stampFor`): the
+  // frame's slot written in place, which a retry of the same image writes again.
+  const next = keepImage(rt, encoder, state, targetSize),
+    ring = stampFor(encoder, state.ring)
+  keepFrame(state.ring, slices, holds, cam.viewProjection, cam.eye, pre.now, targetSize, ring)
+  countStillImage(state, still, next)
+  next.set('sample', (state.sample + 1) % state.phases)
 }
 
 /** Whether this image runs the pass `temporal`: on, the surfaces drawn, and the vectors and the
@@ -474,14 +501,12 @@ export function encodeTaaPass(
     // A diagnostic view of the pass is stored to its own target, the frames written as the beauty
     // writes them (`viewOut`, `resolveWgsl.ts`).
     viewed = viewCode !== 0
-  // The analysis, the update and the resolve run whole or not at all: a pass missing a program
-  // leaves the histories, the flags and the counts as the last image left them, swapped in, no frame
-  // held (`listSwapped`).
+  // The analysis, the update and the resolve run whole or not at all: a pass missing a program leaves
+  // the histories, the flags and the counts as the last image left them, swapped in (`listSwapped`).
   if (!temporal.ready(run.gate, inputs, slices, work, half, execution, viewed)) return undefined
-  keepAnalysis(state, work, restart)
+  keepAnalysis(encoder, state, work, restart)
   state.slices = slices
-  // The pass weighs the pre-exposed colour as the image holds it: the tone weights `1 / (luma + 4)` and the measures do not
-  // follow the exposure the composition applies later.
+  // Weighed on the pre-exposed colour as the image holds it (`1 / (luma + 4)`), never the exposure composed later.
   const terms = { shape, slices, knobs, work, viewCode, pre, moved }
   writeImageUniform(rt, device, temporal, cam, terms)
   readSharedInputs(rt, inputs, current, responsive)
@@ -501,10 +526,20 @@ export function encodeTaaPass(
     execution,
     viewed,
   )
-  if (inputs.filter) gpu.targetBytes += temporal.layers.uncounted()
-  if (viewed) gpu.targetBytes += temporal.viewUncounted()
-  keepTaaImage(rt, state, cam, terms, holds, still)
+  countTaaBytes(rt, temporal, !!inputs.filter, viewed)
+  keepTaaImage(rt, encoder, state, cam, terms, holds, still)
   return output
+}
+
+/** The bytes the pass's filtered layers and its diagnostic view hold beyond the targets counted. */
+function countTaaBytes(
+  rt: WebgpuPagesRuntime,
+  temporal: Temporal,
+  filter: boolean,
+  viewed: boolean,
+) {
+  if (filter) rt.gpu.targetBytes += temporal.layers.uncounted()
+  if (viewed) rt.gpu.targetBytes += temporal.viewUncounted()
 }
 
 /** Jitter phases of the view's cycle: one without temporal accumulation. */

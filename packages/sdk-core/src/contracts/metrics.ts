@@ -83,12 +83,18 @@ export interface GpuTimerStats {
    *  0 with no timer. */
   queryCount: number
 }
-/** What became of an image (`FrameMetrics.frameVerdict`): `drawn`; `still`, held, the previous image
- *  to the bit; `heldOnAnswer`, held on an answer the device still owes (a compile, a buffer);
- *  `targetsAwaited`, held on targets the device has not granted; `swapped`, drawn into targets
- *  made aside and swapped in; `noiseFinal`, the last image of a view's establishment, drawn at the
- *  noise's canonical phase before the view holds; `withheld`, drawn and not shown, before the view
- *  has loaded or while a load blocks on slow streaming. */
+/** What became of an image (`FrameMetrics.frameVerdict`): `drawn`, drawn at the frame's pose and
+ *  submitted; `still`, held, the previous image to the bit; `heldOnAnswer`, held on an answer the
+ *  device still owes (a compile, a buffer); `targetsAwaited`, held on targets the device has not
+ *  granted; `swapped`, drawn into targets made aside and swapped in; `noiseFinal`, the last image of
+ *  a view's establishment, drawn at the noise's canonical phase before the view holds; `withheld`,
+ *  drawn and not shown, before the view has loaded or while a load blocks on slow streaming;
+ *  `notDrawn`, asked and not drawn — its cut did not run, its targets were missing, its encode
+ *  failed (`NOT_DRAWN_REASONS`) —: the view keeps the image before, and the next frame asks again;
+ *  `drawnOwed`, drawn at the frame's pose for a slot the frame pace puts it on the canvas at, a
+ *  refresh or more later: not on the canvas yet, the frame of its present tells it shown
+ *  (`FrameMetrics.owedShown`). A verdict that says drawn is only ever written once the image was
+ *  submitted. */
 export const FRAME_VERDICTS = [
   'drawn',
   'still',
@@ -97,6 +103,8 @@ export const FRAME_VERDICTS = [
   'swapped',
   'noiseFinal',
   'withheld',
+  'notDrawn',
+  'drawnOwed',
 ] as const
 /** One of `FRAME_VERDICTS`. */
 export type FrameVerdict = (typeof FRAME_VERDICTS)[number]
@@ -105,9 +113,27 @@ export const HELD_FRAME_VERDICTS: ReadonlySet<FrameVerdict> = new Set([
   'still',
   'heldOnAnswer',
   'targetsAwaited',
+  'notDrawn',
 ])
+/** Why a frame the hold asked drew no image (`notDrawn`, `WhyImage.notDrawn`): `tablesHeld`, its
+ *  cut did not run — the cut's tables released or lost —; `targets`, a target it draws into
+ *  was missing; `encodeFailed`, its cut or its draws threw; `coverPending`, the root cover was not
+ *  resident yet; `unsubmitted`, its encode ended with nothing submitted; `owedDropped`, drawn for its
+ *  slot (`drawnOwed`) and never put on the canvas — its held submit dropped, or a newer image put
+ *  on before it. */
+export const NOT_DRAWN_REASONS = [
+  'tablesHeld',
+  'targets',
+  'encodeFailed',
+  'coverPending',
+  'unsubmitted',
+  'owedDropped',
+] as const
+/** One of `NOT_DRAWN_REASONS`. */
+export type NotDrawnReason = (typeof NOT_DRAWN_REASONS)[number]
 /** The verdicts of a frame that put a new image on the canvas: drawn, and shown. A `withheld`
- *  image is drawn and not shown; a held verdict drew none. */
+ *  image is drawn and not shown; a `drawnOwed` one is shown at a later frame (`owedShown`); a held
+ *  verdict drew none. */
 export const SHOWN_FRAME_VERDICTS: ReadonlySet<FrameVerdict> = new Set([
   'drawn',
   'swapped',
@@ -255,12 +281,14 @@ export interface FrameMetrics
    *  hold its frames. */
   frameVerdict?: FrameVerdict | null
   /** The main image's number in its session at the frame's entry: the number `gpuPassMs.frame`
-   *  and `world.diagnostic.time` name its image by. An image drawn or held still moves it on; a
-   *  frame held on an answer (`heldOnAnswer`, `targetsAwaited`) does not, and bears the number of
-   *  the image to come. Absent from an engine that does not number its images. */
+   *  and `world.diagnostic.time` name its image by. An image drawn or held still moves it on, and
+   *  so does a frame asked and not drawn (`notDrawn`), whose work it names; a frame held on an
+   *  answer (`heldOnAnswer`, `targetsAwaited`) does not, and bears the number of the image to
+   *  come. Absent from an engine that does not number its images. */
   frame?: number | null
   /** The same image's number in its world, which no session restarts: images drawn or held still
-   *  since the world was made (`ImageClock`; a session drawn for no world counts its own). Absent
+   *  since the world was made (`ImageClock`; a session drawn for no world counts its own) — a frame
+   *  asked and not drawn (`notDrawn`) is none, and bears the number of the image to come. Absent
    *  from an engine that does not number its images. */
   image?: number | null
   /** That image's time since its world started, whole ms, at the display frame it belongs to:
@@ -277,6 +305,22 @@ export interface FrameMetrics
   /** The last main image the device answered for: ms from its world's step to that answer, which
    *  the page hears some time after the device's work ends — a bound above it. `null` before one. */
   stepToDoneMs?: number | null
+  /** The main image drawn for its slot (`drawnOwed`) that went on the canvas since the frame
+   *  published before — at this frame's refresh, or at refreshes left out since —: its number in
+   *  its world (`image`, the number its own frame published), the image a read of the canvas now
+   *  finds; `null` for none. Told once, by the first frame drawn after its present. An image
+   *  dropped before its slot is never told (`owedDropped`). Absent from an engine that does not
+   *  pace its images. */
+  owedShown?: number | null
+  /** The verdict that image went on the canvas with — the one its frame was asked with (`drawn`,
+   *  `noiseFinal`, `swapped`), which its frame published as `drawnOwed` —: the final image of a
+   *  view's establishment passes here on a paced loop, `noiseFinal` told whatever image went on
+   *  after it before this frame. `null` with `owedShown`. */
+  owedShownVerdict?: FrameVerdict | null
+  /** How many images drawn for their slot went on the canvas since the frame published before —
+   *  `owedShown` the newest —: two where a refresh no frame was drawn at put one on before this
+   *  frame's put the next. `null` with `owedShown`. */
+  owedShownCount?: number | null
   /** Why the main view's image was drawn, the one name the hold decided by, `null` when it was
    *  held: the term that draws a quiet view every image (`clouds`, `taaConverging`,
    *  `frameDifference`, …), else the first work still unsettled (`texturesPending`, `noisePhase`,

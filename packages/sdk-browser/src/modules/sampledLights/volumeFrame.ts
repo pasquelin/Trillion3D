@@ -9,7 +9,7 @@ import { TRANSLUCENT_LIGHT_VOLUME_RULES } from '../../../../sdk-core/src/contrac
 import { readSetting } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { cameraForward } from '../../camera/forward.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
-import { NO_CAMERA, previousCameraOf } from '../../frame/backend/state/previousCamera.ts'
+import { previousViewProjectionOf } from '../../frame/backend/state/previousCamera.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { directLightResources } from '../../frame/prepare/contractLight.ts'
 import type { CloudShadowSet } from '../../lighting/atmosphere/cloudShadowRead.ts'
@@ -198,7 +198,6 @@ function writeImage(
   cam: EngineCamera,
   cut: boolean,
 ) {
-  const previous = previousCameraOf(rt)
   const { inputs } = held
   into.settings = followSampledLights(rt)
   into.image = rt.run.frame
@@ -206,7 +205,7 @@ function writeImage(
   into.cut = cut
   into.camera = cameraOf(held, cam)
   into.preExposure = inputs.preExposure
-  into.previousViewProjection = (previous.image > 0 ? previous : NO_CAMERA).viewProjection
+  into.previousViewProjection = previousViewProjectionOf(rt)
   into.ratios = powerOf(rt)
   into.sunRank = rt.lights.store.forwardDirectionalSlot
   into.lightCells = inputs.lightCells

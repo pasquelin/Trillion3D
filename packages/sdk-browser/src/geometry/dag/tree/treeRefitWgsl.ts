@@ -15,6 +15,8 @@
  * both 0 when a member is drawn at every distance or it holds none (`shader/drawDistanceWgsl.ts`).
  * A cell holds none.
  *
+ * It takes too the stand-in its instances give way to (`TREE_STAND_IN`): the one every member
+ * naming a group names (`STAND_IN_WORD`), `STAND_IN_MIXED` where they name several.
  * It takes too the world ball its instances' parent groups are tested at (`TREE_PARENT_ERROR`,
  * `TREE_PARENT_SPHERE`; `shader/rootParentWgsl.ts`): the sphere about the union of its members'
  * parent balls — each the leaf's (`PARENT_LEAF`) — and the greatest of their errors, both grown by
@@ -41,7 +43,15 @@ import { D_INFINITY, D_NEG_INFINITY, D_ZERO } from '../../../../../math/src/wgsl
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { FLAT_INDEX_WGSL, WORKGROUP_THREADS_WGSL } from '../../../gpu/dispatch/grid.ts'
 import { treeTableWgsl } from './treeTable.ts'
-import { DRAW_FAR_WORD, DRAW_NEAR_WORD, frameTableWgsl, ROOT_WORD } from '../frameTable.ts'
+import {
+  DRAW_FAR_WORD,
+  DRAW_NEAR_WORD,
+  frameTableWgsl,
+  ROOT_WORD,
+  STAND_IN_FREE,
+  STAND_IN_MIXED,
+  STAND_IN_WORD,
+} from '../frameTable.ts'
 import {
   LEAF_DOUBLES,
   LEAF_STRIDE_CONSTANT,
@@ -57,6 +67,7 @@ import {
   TREE_DRAW_NEAR,
   TREE_PARENT_ERROR,
   TREE_PARENT_SPHERE,
+  TREE_STAND_IN,
 } from '../nodeLayout.ts'
 import { FINITE_SENTINEL } from '../../../../../math/src/wgsl/constants.ts'
 import { f64WordsInto } from '../../../../../math/src/float/bits.ts'
@@ -114,6 +125,9 @@ fn fitGroup(j:u32){
  var phi=vec3f(-FINITE_SENTINEL);
  var most=0.0;
  var parented=true;
+ // The stand-in its parented members give way to: the one they all name, else several.
+ var standIn=${STAND_IN_FREE}u;
+ var seen=false;
  var live=0u;
  for(var a=0u;a<3u;a++){lo[a]=D_INFINITY;hi[a]=D_NEG_INFINITY;}
  for(var k=0u;k<gm;k++){
@@ -137,6 +151,9 @@ fn fitGroup(j:u32){
     let radius=vec3f(bitcast<f32>(rest.y));
     plo=min(plo,centre-radius);phi=max(phi,centre+radius);
     most=max(most,bitcast<f32>(flag.x));
+    let word=framesWord(w,${STAND_IN_WORD}u);
+    if(!seen){standIn=word;seen=true;}
+    else if(word!=standIn){standIn=${STAND_IN_MIXED}u;}
    }
   }
  }
@@ -151,6 +168,7 @@ fn fitGroup(j:u32){
   treeSetWord(params.base+j,${TREE_PARENT_ERROR}u,bitcast<u32>(select(-1.0,most*(1.0+${PARENT_MARGIN}),held)));
   for(var a=0u;a<3u;a++){treeSetWord(params.base+j,${TREE_PARENT_SPHERE}u+a,bitcast<u32>(select(0.0,middle[a],held)));}
   treeSetWord(params.base+j,${TREE_PARENT_SPHERE + 3}u,bitcast<u32>(select(0.0,across,held)));
+  treeSetWord(params.base+j,${TREE_STAND_IN}u,select(${STAND_IN_FREE}u,standIn,held));
  }
 }
 fn fitCell(j:u32){
