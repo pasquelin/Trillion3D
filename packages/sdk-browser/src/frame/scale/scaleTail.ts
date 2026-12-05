@@ -11,8 +11,6 @@ import { leastRate, STEP_SCALE } from './scaleAim.ts'
  *  then within a few hundredths of itself. An aim moves at most once per as many GPU times, and the
  *  scale rises at most once: the tail it read then gone. */
 const FRAMES = 128
-/** The GPU times the tail must hold before it is read: before, the guard is today's. */
-const READ = FRAMES / 2
 /** The share of the GPU times at or under the tail: the 95th percentile. */
 const TAIL = 0.95
 /** How far a rise of the scale goes toward the one the tail allows at once: a quarter of the way,
@@ -56,7 +54,8 @@ interface TailWindow {
   tail: ScaleTail
 }
 
-/** The tail forgotten, the aim back at the slowest cadence: another load, display or setting. */
+/** The tail forgotten, the aim back at the slowest cadence: another load, display or bounds, or a
+ *  budget named. */
 export function forgetTail(w: TailWindow) {
   const t = w.tail
   t.count = t.next = t.aimed = t.moved = 0
@@ -85,27 +84,47 @@ const scaleFor = (fixed: number, part: number, target: number) =>
  *  the pace gives a frame (`../framePaceLaw.ts` `FRAME_MARGIN_MS`). */
 const budgetOf = (k: number, period: number) => k * period - FRAME_MARGIN_MS
 
+/** Whether the cadence of `k` refreshes is one faster the tail takes: never under the display's
+ *  frame cap (`capFloor`), and a quarter of the pixels at most (`STEP_SCALE`, as an automatic
+ *  scale's step) holds the tail within its budget less the headroom. */
+function faster(
+  w: TailWindow,
+  fixed: number,
+  part: number,
+  k: number,
+  period: number,
+  capFloor: number,
+) {
+  const { min, max } = w.bounds,
+    headed = 1 - w.rules.dynamicResolutionHeadroomPercent / 100
+  return (
+    k >= Math.max(1, capFloor) &&
+    scaleFor(fixed, part, budgetOf(k, period) * headed) >= Math.max(min, max * STEP_SCALE)
+  )
+}
+
 /**
- * The guard's aim, one cadence at a time and a whole tail apart (`FRAMES`): a cadence slower where
- * the scale's floor no longer holds the tail within the aim's budget; one faster, never under the
- * display's frame cap (`capFloor`), where a quarter of the pixels at most (`STEP_SCALE`, as an
- * automatic scale's step) holds it within that budget less the headroom. The floor and the
- * headroom between them hold the aim through the noise.
+ * The guard's aim. Its first, once the tail is full: the fastest cadence the tail takes, from the
+ * slowest (`faster`) — at once, whatever the cadence the pace shows, as the setting is switched on
+ * while the page runs as when it opens. Then one cadence at a time and a whole tail apart
+ * (`FRAMES`): a cadence slower where the scale's floor no longer holds the tail within the aim's
+ * budget; one faster where it takes it. The floor and the headroom between them hold the aim
+ * through the noise.
  */
 function aimTail(w: TailWindow, fixed: number, part: number, period: number, capFloor: number) {
   const t = w.tail,
-    slowest = leastRate(period),
-    headed = 1 - w.rules.dynamicResolutionHeadroomPercent / 100
-  if (!(w.aim.tail > 0)) w.aim.tail = slowest
+    slowest = leastRate(period)
+  if (!(w.aim.tail > 0)) {
+    let k = slowest
+    while (faster(w, fixed, part, k - 1, period, capFloor)) k--
+    w.aim.tail = k
+    t.aimed = 0
+    return
+  }
   if (++t.aimed < FRAMES) return
-  const k = w.aim.tail,
-    { min, max } = w.bounds
-  if (k < slowest && scaleFor(fixed, part, budgetOf(k, period)) < min) w.aim.tail = k + 1
-  else if (
-    k - 1 >= Math.max(1, capFloor) &&
-    scaleFor(fixed, part, budgetOf(k - 1, period) * headed) >= Math.max(min, max * STEP_SCALE)
-  )
-    w.aim.tail = k - 1
+  const k = w.aim.tail
+  if (k < slowest && scaleFor(fixed, part, budgetOf(k, period)) < w.bounds.min) w.aim.tail = k + 1
+  else if (faster(w, fixed, part, k - 1, period, capFloor)) w.aim.tail = k - 1
   else return
   t.aimed = 0
 }
@@ -142,10 +161,12 @@ function fitTail(w: TailWindow, fixed: number, part: number, period: number) {
 }
 
 /**
- * A GPU time of `gpuMs` drawn at `scale` read into the tail, then, once it holds `READ` of them, the
- * guard's aim and the scale it steers to (`ScaleTail.s`) judged on it (`aimTail`, `fitTail`) on a
- * refresh of `period` ms and the display's frame cap, `capFloor` refreshes. Whether the tail
- * steers the scale: else the guard is today's.
+ * A GPU time of `gpuMs` drawn at `scale` read into the tail, the setting `on` or not: switched on
+ * while the page runs, the tail is already full, and the guard acts at once, as one that opened
+ * with it. Then, the setting on and the tail full (`FRAMES`), the guard's aim and the scale it
+ * steers to (`ScaleTail.s`) judged on it (`aimTail`, `fitTail`) on a refresh of `period` ms and the
+ * display's frame cap, `capFloor` refreshes. Whether the tail steers the scale: else the guard is
+ * today's, its aim and waits gone.
  */
 export function steerTail(
   w: TailWindow,
@@ -153,13 +174,15 @@ export function steerTail(
   scale: number,
   period: number,
   capFloor: number,
+  on: boolean,
 ) {
   const t = w.tail
   t.ms[t.next] = gpuMs
   t.scales[t.next] = scale
   t.next = (t.next + 1) % FRAMES
   t.count = Math.min(t.count + 1, FRAMES)
-  if (t.count < READ) return false
+  if (!on) w.aim.tail = t.aimed = t.moved = 0
+  if (!on || t.count < FRAMES) return false
   t.s = w.s
   const fixed = Math.max(0, w.dynamic.cost.fixedMs),
     part = tailPart(t, fixed)

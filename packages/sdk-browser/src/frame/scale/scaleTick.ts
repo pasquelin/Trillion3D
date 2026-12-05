@@ -91,9 +91,9 @@ function paceDrawn(p: ScaleParts, now: number, withheld: boolean) {
  * page's (`dynamicResolutionFrameTimeBudgetMs`), else the interval of the cadence the automatic
  * scale aims at, judged on the pace first (`scaleAim.ts`) — the frame cap's at first —, less what
  * a frame must take to be over it; the scale no lower than a step toward a faster cadence allows.
- * A guarded scale with no budget named aims on its slowest frames where the settings say so
- * (`dynamicResolutionFasterCadence`, `scaleTail.ts`): its tail then moves the render scale, the
- * fit moving the edge and shadow budgets alone; else the tail is forgotten.
+ * A guarded scale with no budget named keeps its slowest frames (`scaleTail.ts`) and aims on them
+ * where the settings say so (`dynamicResolutionFasterCadence`): its tail then moves the render
+ * scale, the fit moving the edge and shadow budgets alone; another scale forgets them.
  */
 export function observeFrame(
   p: ScaleParts,
@@ -128,9 +128,9 @@ export function observeFrame(
   w.dynamic.budgetMs = (named > 0 ? named : aimOf(w.aim, cap.floor) * period) * cost.budgetShare
   w.dynamic.refreshMs = period
   w.dynamic.now = cap.drawnAt
-  const tailed = faster && w.bounds.guarded && !(named > 0),
-    byTail = tailed && steerTail(w, gpuMs, scale, period, cap.floor)
+  const guard = w.bounds.guarded && !(named > 0),
+    byTail = guard && steerTail(w, gpuMs, scale, period, cap.floor, faster)
   refreshFraction(w.dynamic, w)
   if (byTail) w.s = w.tail.s
-  else if (!tailed && w.tail.count) forgetTail(w)
+  else if (!guard && w.tail.count) forgetTail(w)
 }

@@ -56,7 +56,7 @@ function run(w: ReturnType<typeof guardWindow>, gpu: (s: number) => number, fram
   for (let f = 0; f < frames; f++) {
     const s = w.s,
       ms = gpu(s)
-    if (steerTail(w, ms, s, HZ120, 1)) w.s = w.tail.s
+    if (steerTail(w, ms, s, HZ120, 1, true)) w.s = w.tail.s
     times.push(ms)
     scales.push(s)
     aims.push(w.aim.tail)
