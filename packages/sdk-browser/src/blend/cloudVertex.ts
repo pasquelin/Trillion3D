@@ -14,6 +14,7 @@ import {
   type CloudFogSet,
 } from '../modules/sky/read/engine.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
+import { uniformBuffer } from '../gpu/core/uniformBlock.ts'
 
 /**
  * THE CLOUDS ON THE TRANSLUCENT SURFACES, PER VERTEX: what the blend programs that read them
@@ -71,11 +72,7 @@ function heldOf(rt: WebgpuPagesRuntime, device: GPUDevice): Held {
   let h = held.get(rt)
   if (!h) {
     const block = (label: string, words: number) =>
-      device.createBuffer({
-        label: `Trillion3D translucent cloud ${label}`,
-        size: words * 4,
-        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-      })
+      uniformBuffer(device, `Trillion3D translucent cloud ${label}`, words * 4)
     held.set(
       rt,
       (h = {

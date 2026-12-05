@@ -25,6 +25,7 @@ import {
   VOLUME_MARK_TEXTURE_BINDING,
 } from './radianceMarkWgsl.ts'
 import { radianceMarkLayout, RADIANCE_MARK_TARGET_FORMAT } from './radianceMarkStage.ts'
+import { uniformBuffer } from '../gpu/core/uniformBlock.ts'
 
 /** Where the surfaces of an image mark the cells of the translucent light volume (`TranslucentLightVolumeGpu.prepare`): the volume's frame
  *  uniform and the marks' texture. */
@@ -43,11 +44,11 @@ function keep(device: GPUDevice) {
     MARK_FORMAT,
     { dimension: '3d', storage: true },
   )
-  const params = device.createBuffer({
-    label: 'Trillion3D translucent radiance mark parameters',
-    size: TRANSLUCENT_MARK_PARAMS_BYTES,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const params = uniformBuffer(
+    device,
+    'Trillion3D translucent radiance mark parameters',
+    TRANSLUCENT_MARK_PARAMS_BYTES,
+  )
   return {
     device,
     params,

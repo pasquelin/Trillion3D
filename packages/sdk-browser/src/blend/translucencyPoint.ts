@@ -4,6 +4,7 @@ import { FULLSCREEN_VERTEX } from '../gpu/shader/fullscreenTriangle.ts'
 import { fullscreenDescriptor, preparedPipeline } from '../lighting/deferred/fullscreen.ts'
 import { writeChanged } from '../gpu/core/writeChanged.ts'
 import { wordsOf } from '../gpu/core/wordViews.ts'
+import { uniformBuffer } from '../gpu/core/uniformBlock.ts'
 
 /**
  * THE PASSES THAT READ A TEXTURE AT THE TEXEL UNDER THE PIXEL, no filter, for the layers drawn smaller than the image
@@ -65,11 +66,7 @@ export const pointPass = (
       ...fullscreenDescriptor(device, module, layout, entry, targets, label),
       ...(depth && { depthStencil: depth }),
     }),
-    uniform: device.createBuffer({
-      label: `${label} span`,
-      size: 16,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    }),
+    uniform: uniformBuffer(device, `${label} span`, 16),
     groups: new WeakMap(),
     floats: new Float32Array(4),
   }
