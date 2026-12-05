@@ -6,13 +6,12 @@ import {
   computeUniformEntry,
   layoutsOf,
   namedEntries,
-  pipelineLayoutsOf,
   storageEntries,
   wholeBuffer,
   withoutBindings,
 } from '../../../gpu/core/computeBindings.ts'
 import { dispatchOn, preparedComputeStage } from '../../../gpu/core/computeStages.ts'
-import { chainCompiled } from '../../deferred/fullscreen.ts'
+import { chainCompiled, pipelineLayoutOf } from '../../deferred/fullscreen.ts'
 import { shapeView, type ShapeHolder, type ShapeMaker } from '../../../gpu/core/shapeView.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { textureBytesOf } from '../../../gpu/core/textureBytes.ts'
@@ -96,7 +95,7 @@ type Program = keyof typeof LAYOUTS
  */
 const meshGridPrograms = oncePerDevice((device: GPUDevice) => {
   const layouts = layoutsOf(device, LABEL, LAYOUTS)
-  const pipelineLayout = pipelineLayoutsOf(device, layouts)
+  const pipelineLayout = (program: Program) => pipelineLayoutOf(device, [layouts[program]])
   const label = (program: Program) => `${LABEL} ${program}`
   const stage = (program: Program, module: GPUShaderModule, entry: string) =>
     preparedComputeStage(device, pipelineLayout(program), module, entry, undefined, label(program))
