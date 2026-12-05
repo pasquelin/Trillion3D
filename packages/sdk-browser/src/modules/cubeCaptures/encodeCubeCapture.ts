@@ -9,6 +9,8 @@ import {
 import { createCubeCaptures, type CaptureRun, type CubeCaptures } from './capture.ts'
 import { createSceneSight, type SceneSight } from './sceneSight.ts'
 import { touchedAny } from './reach.ts'
+import { heldExposureOf } from '../../post/exposure/applied.ts'
+import { UNIT_EXPOSURE } from '../../../../sdk-core/src/contracts/exposureOptions.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
@@ -54,7 +56,8 @@ function letGo(rt: WebgpuPagesRuntime, captures: CubeCaptures, device: GPUDevice
 function followScene(rt: WebgpuPagesRuntime, captures: CubeCaptures, run: CaptureRun) {
   let sight = sights.get(rt)
   if (!sight) sights.set(rt, (sight = createSceneSight()))
-  const touched = sight.take(rt)
+  // The exposure a capture's view is drawn at: the one the engine holds, else none (it runs no meter).
+  const touched = sight.take(rt, heldExposureOf(rt)?.exposure ?? UNIT_EXPOSURE)
   if (touchedAny(touched)) captures.touched(touched, run.captures)
 }
 
