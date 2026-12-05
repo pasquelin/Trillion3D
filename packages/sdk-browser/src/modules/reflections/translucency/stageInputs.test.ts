@@ -1,7 +1,8 @@
 // The see-through surfaces drawn by rays read the lights and the fog of their own image, never the
 // opaque trace's record (`ReflectionTrace.inputs`), which only an image that traces the reflections
 // binds: with the reflections off, or the module turned on while the trace's kernels compile, the
-// see-through surfaces are traced all the same. The lit quad's session drawn, then its traced
+// see-through surfaces are traced all the same; with the traced translucency off, none of its passes is
+// encoded. The lit quad's session drawn, then its traced
 // translucency encoded over a scene trace standing in for the lighting's (the quad holds no
 // acceleration structure), until its kernels landed.
 import test from 'node:test'
@@ -111,4 +112,15 @@ test("the module turned on while the trace's kernels compile: the see-through su
   gate.drawn = true
   assert.equal(session.rt.vis.reflectionPipelines, undefined, "the trace's kernels not made")
   await assertOwnInputs(session)
+})
+
+test('the traced translucency off: none of its passes is encoded, the raster draws the see-through surfaces', async (t) => {
+  const context = { rayTracedTranslucency: 'off' }
+  const session = litSession(context as never, undefined, GRANTS)
+  t.after(() => session.close())
+  await session.backend.prepare()
+  await draw(session.backend, 2)
+  const { drew } = await traced(session)
+  assert.equal(drew, false, 'not drawn by rays')
+  assert.equal(session.passes('Trillion3D traced translucency'), 0, 'none of its passes')
 })

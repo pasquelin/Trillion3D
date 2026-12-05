@@ -12,13 +12,15 @@ const SHARPEST = 1e30
 
 const moved = (value: number) => Math.abs(value - 1) > NEARLY
 
-/** Whether the settings ask the local exposure to run: a contrast, or the detail, not 1, or a contrast curve
- *  (`curved`: a curve set, whatever it gives). At 1 for all three and with no curve the layers put every pixel back where it was. */
+/** Whether the settings ask the local exposure to run: its switch on (`localExposure`), and a contrast, or the detail, not 1, or a
+ *  contrast curve (`curved`: a curve set, whatever it gives). At 1 for all three and with no curve the layers put every pixel back
+ *  where it was; its switch off, none of its passes is drawn whatever they say. */
 export const localExposureOn = (settings: ExposureValues, curved = false) =>
-  curved ||
-  moved(settings.localExposureHighlightContrast) ||
-  moved(settings.localExposureShadowContrast) ||
-  moved(settings.localExposureDetailStrength)
+  settings.localExposure &&
+  (curved ||
+    moved(settings.localExposureHighlightContrast) ||
+    moved(settings.localExposureShadowContrast) ||
+    moved(settings.localExposureDetailStrength))
 
 /** How far past a threshold the contrast takes over: `1 / (1 − strength)` stops. */
 export const reachOf = (strength: number) => (strength >= 1 ? SHARPEST : 1 / (1 - strength))

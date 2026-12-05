@@ -277,9 +277,15 @@ const NO_WORK = { captured: 0, copied: 0, refreshed: 0, waiting: 0 } as const
 const atlasViewOf = (mode: string): number | undefined =>
   (ATLAS_VIEWS as Record<string, number | undefined>)[mode]
 
+/** Whether the surface atlas runs (`surfaceAtlasOn`): off, no pass asks it, nothing of it is made,
+ *  captured nor lit, and what it held is given back at its next encode (`encodeSurfaceAtlas`). */
+const atlasOn = (rt: WebgpuPagesRuntime) => readSurfaceAtlasSetting(rt, 'surfaceAtlasOn')
+
 /** Asks for the surface atlas for the image to come: a pass that reads it calls it each image, before
- *  the surface atlas's own encode. A session with no imprints in its cache makes none. */
+ *  the surface atlas's own encode. A session with no imprints in its cache makes none, nor one whose
+ *  surface atlas is off (`atlasOn`). */
 export function demandSurfaceAtlas(rt: WebgpuPagesRuntime) {
+  if (!atlasOn(rt)) return
   const state = stateOfSession(rt)
   if (state) state.demanded = true
 }
@@ -641,7 +647,8 @@ function ensureGpu(rt: WebgpuPagesRuntime, device: GPUDevice, state: SurfaceAtla
 /**
  * The surface atlas's update for this image of the main view, on `encoder`: the placements brought level
  * with the cut, the cache updated for `cam`, its tables written, the pages it captures drawn, shaded,
- * resolved and copied into the atlas. Nothing where nothing asks for the cache.
+ * resolved and copied into the atlas. Nothing where nothing asks for the cache, nor while it is off
+ * (`atlasOn`): what it held is then given back, and a cache never made is not made.
  */
 export function encodeSurfaceAtlas(
   rt: WebgpuPagesRuntime,
@@ -650,13 +657,15 @@ export function encodeSurfaceAtlas(
   cam: EngineCamera,
 ) {
   if (rt.views.active !== rt.views.main) return
-  const state = stateOf(rt, device)
+  const on = atlasOn(rt)
+  const state = on ? stateOf(rt, device) : rt.surfaceAtlas
   if (!state) return
   resolveSurfaceAtlasSettings(rt.context, viewProbeSettingsOf(rt).level, state.settings)
   const shown =
     atlasViewOf(rt.run.diagnostic) !== undefined || surfaceAtlasViewsAsked(rt, state.settings)
-  if (!state.demanded && !shown) {
+  if (!on || (!state.demanded && !shown)) {
     if (state.atlases) release(state)
+    state.demanded = state.updated = false
     return
   }
   state.demanded = false

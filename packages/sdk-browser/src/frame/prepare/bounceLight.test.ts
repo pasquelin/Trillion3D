@@ -4,9 +4,11 @@ import assert from 'node:assert/strict'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { bounceHasLight } from './lit.ts'
 
-/** A runtime of `lamps` lamps, no sky, whose census says whether a surface gives light (`lights`). */
+/** A runtime of `lamps` lamps, shining (its settings the defaults), no sky, whose census says whether a surface gives light
+ *  (`lights`). */
 const world = (lamps: number, lights: boolean | undefined) =>
   ({
+    context: {},
     bounce: { reason: null, probes: undefined },
     lights: { store: { count: lamps, simple: { count: 0 } } },
     views: { active: { overrides: { cubeCapture: false, skyLighting: true } } },
