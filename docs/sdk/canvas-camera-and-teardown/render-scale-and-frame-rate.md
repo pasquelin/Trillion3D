@@ -14,6 +14,13 @@ temporal antialiasing rebuilds the image.
   where it stayed fixed, is drawn at about 0.87 of it in four. Every image is timed, as under
   `'auto'`. It never acts where the world's clock is its own (a fixed time step, a reference: the
   bench's deterministic mode), nor on a scale the page names.
+  With `dynamicResolutionFasterCadence` on (off by default) and no budget named, it aims instead at
+  the display's fastest whole cadence its slowest frames hold — at once, switched on at load or
+  while the page runs, then one cadence at a time: the 95th percentile of its last 128 GPU times, within the cadence's interval less the frame's margin
+  and the headroom, the faster cadence taken where a quarter of the pixels at most holds it (60 a
+  second on a 120 Hz display, 120 where cheap enough), the slower one only where the floor no longer
+  holds it. The scale is lowered before that percentile passes the budget and raised slowly, a
+  quarter of the way at most once a tail (`scale/scaleTail.ts`).
 - `'auto'`: dynamic resolution, from the controller's floor to that default fraction, from GPU
   frame time against the frame time budget
   (`dynamicResolutionFrameTimeBudgetMs`, 0: the frame cap's interval, the display's refresh unless
@@ -61,7 +68,7 @@ by name, and reads back what it wrote:
 name the family each setting a group writes belongs to (`antialiasing` the temporal pass's). `standard`
 reads as not enumerable, so a copy that changes a field (`{ ...resolution, mode: 'fast' }`) asks it.
 
-`world.dynamicResolution`: the eleven settings tuning that fit. Fields, ranges, defaults and how to
+`world.dynamicResolution`: the twelve settings tuning that fit. Fields, ranges, defaults and how to
 set them: [Dynamic resolution](../../engine/temporal-antialiasing/dynamic-resolution.md#dynamic-resolution).
 
 ```js

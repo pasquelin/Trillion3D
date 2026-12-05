@@ -52,7 +52,19 @@ const HISTORY_SIZES: SettingRange = [1, 4096]
  *    the older ones no longer count, read no lower than 2;
  *  - `dynamicResolutionUseCpuTimeLogic`, off — a frame the CPU took longer than the budget lets,
  *    or than the budget less its headroom, is not over budget by its GPU time: lowering the
- *    resolution would not shorten it. The CPU time is the engine's own for the image, the one thread's. */
+ *    resolution would not shorten it. The CPU time is the engine's own for the image, the one thread's;
+ *  - `dynamicResolutionFasterCadence`, off — the engine's own render scale (a page that names no
+ *    `renderScale` and no budget) aims at the display's fastest whole cadence its slowest frames
+ *    hold, one faster cadence at a time — 60 images a second on a 120 Hz display, 120 where cheap
+ *    enough —, judged on the 95th percentile of its last GPU times with the frame's margin, rather
+ *    than at 30 images a second on their mean (`packages/sdk-browser/src/frame/scale/scaleTail.ts`). */
+/** Whether the engine's own render scale — a page that names no renderScale and no budget — aims at
+ *  the display's fastest whole cadence its slowest frames hold, one faster cadence at a time, judged
+ *  on the 95th percentile of its last GPU times: the scale lowered before that percentile passes the
+ *  cadence's interval less the frame's margin, raised slowly, never under its floor; false by
+ *  default, the aim 30 images a second on the mean. @defaultValue false */
+const FASTER_CADENCE = /* @__PURE__ */ flag('dynamicResolutionFasterCadence', false)
+
 export const DYNAMIC_RESOLUTION_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     /** The frame's GPU time budget the render scale is fitted to, in milliseconds (default 0).
@@ -111,6 +123,7 @@ export const DYNAMIC_RESOLUTION_RULES = /* @__PURE__ */ (() =>
      *  their GPU time, since a lower resolution would not shorten it; false by default.
      *  @defaultValue false */
     dynamicResolutionUseCpuTimeLogic: flag('dynamicResolutionUseCpuTimeLogic', false),
+    dynamicResolutionFasterCadence: FASTER_CADENCE,
   }))()
 /** The field of one setting of the dynamic resolution. */
 export type DynamicResolutionField = keyof typeof DYNAMIC_RESOLUTION_RULES
