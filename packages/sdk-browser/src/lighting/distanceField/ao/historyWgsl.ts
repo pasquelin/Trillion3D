@@ -1,7 +1,7 @@
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { deviceDepthOfView, unprojectPoint } from '../../../../../math/src/wgsl/projection.ts'
-import { VECTOR_CODEC_WGSL } from '../../../post/taa/velocityWgsl.ts'
+import { SURFACE_STOOD_WGSL } from '../../bounce/screen/vectorsWgsl.ts'
 import { DFAO_COMMON_WGSL } from './commonWgsl.ts'
 import { TILE_SIZE } from './cones.ts'
 import { DFAO_BENT_FORMAT, DFAO_BINDING as B, DFAO_FLAG } from './layout.ts'
@@ -32,20 +32,17 @@ fn dfaoUpsampleOnly(@builtin(global_invocation_id) id:vec3u){
  * history is another surface's — the point the last image's depth there puts in the world (`previousUnproject`)
  * further from this cell's point than `dfao.history.y / 1000` of its depth —, and the cell's place in the last
  * image, from the motion of its surface: the vector the velocity stage drew where the surface moves by itself
- * (`hasOwnMotion`), else the camera's alone (`clipToPreviousClip`).
+ * (`hasOwnMotion`), else the camera's alone (`clipToPreviousClip`): `dfaoStood`, through `surfaceStood`, none for a still
+ * cell behind the last eye.
  */
 const HISTORY_PLACE = wgslBlock(
   'DFAO_HISTORY_PLACE_WGSL',
-  [DFAO_COMMON_WGSL, VECTOR_CODEC_WGSL, unprojectPoint, deviceDepthOfView],
+  [DFAO_COMMON_WGSL, SURFACE_STOOD_WGSL, unprojectPoint, deviceDepthOfView],
   `@group(0) @binding(${B.vectors}) var surfaceVectors:texture_2d<u32>;
-fn dfaoMotion(texel:vec2u,ndc:vec2f,depth:f32)->vec2f{
- if((dfao.counts.w&${DFAO_FLAG.velocity}u)!=0u){
-  let last=vec2i(dfao.grid.zw)-vec2i(1);
-  let word=textureLoad(surfaceVectors,min(vec2i(texel)*2,last),0).r;
-  if(hasOwnMotion(word)){return decodeVector(word);}
- }
- let before=dfao.clipToPreviousClip*vec4f(ndc,deviceDepthOfView(dfao.depth,depth*0.01),1.0);
- return ndc-before.xy/before.w;
+fn dfaoStood(texel:vec2u,ndc:vec2f,depth:f32)->SurfaceStood{
+ var word=0u;
+ if((dfao.counts.w&${DFAO_FLAG.velocity}u)!=0u){word=textureLoad(surfaceVectors,min(vec2i(texel)*2,vec2i(dfao.grid.zw)-vec2i(1)),0).r;}
+ return surfaceStood(dfao.clipToPreviousClip,ndc,deviceDepthOfView(dfao.depth,depth*0.01),word);
 }
 fn dfaoHistoryWeight(ndc:vec2f,depth:f32,oldNdc:vec2f,oldDepth:f32)->f32{
  let now=dfaoWorldAt(ndc,depth);
@@ -57,7 +54,7 @@ fn dfaoHistoryWeight(ndc:vec2f,depth:f32,oldNdc:vec2f,oldDepth:f32)->f32{
 /**
  * THE HISTORY'S UPDATE (`dfaoUpdateHistory`), a thread a cell of the grid's view: the upsample of the cones
  * (`dfaoUpsample`) mixed with the last image's value where this cell's surface was, by the share `weight · position
- * weight` (`dfaoHistoryWeight`), the last image's read bilinearly; 0 where that falls outside the last view. The
+ * weight` (`dfaoHistoryWeight`), the last image's read bilinearly; 0 where that falls outside the last view or behind its eye. The
  * result is held finite. With the stability pass on, the alpha — the cell's depth — carries the sign of whether the
  * history was kept: negative where it was dropped, for the pass that follows to fill (`dfaoFilterHistory`).
  */
@@ -73,10 +70,11 @@ fn dfaoUpdateHistory(@builtin(global_invocation_id) id:vec3u){
  if(any(id.xy>=dfao.grid.zw/2u)){return;}
  let value=dfaoUpsample(id.xy);
  let ndc=dfaoViewNdc(vec2f(id.xy)+vec2f(0.5));
- let oldNdc=ndc-dfaoMotion(id.xy,ndc,value.w);
+ let stood=dfaoStood(id.xy,ndc,value.w);
+ let oldNdc=ndc-stood.motion;
  let oldUv=oldNdc*dfao.historyScale.xy+dfao.historyScale.wz;
  var weight=dfao.history.x;
- if(any(oldUv>dfao.historyUv.zw)||any(oldUv<dfao.historyUv.xy)){weight=0.0;}
+ if(!stood.placed||any(oldUv>dfao.historyUv.zw)||any(oldUv<dfao.historyUv.xy)){weight=0.0;}
  let past=textureSampleLevel(lastBent,lastSampler,clamp(oldUv,dfao.historyUv.xy,dfao.historyUv.zw),0.0);
  weight*=dfaoHistoryWeight(ndc,value.w,oldNdc,past.w);
  var depth=value.w;
