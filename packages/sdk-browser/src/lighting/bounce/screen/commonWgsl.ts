@@ -168,10 +168,11 @@ const SP_SKY_LEAK = wgslBlock(
 
 /**
  * A RAY'S END AS THE TRACE STORES IT (`spHitWord`), and the ray word. The end: the distance it reached in its bits but the lowest, which
- * says whether what it met moves against the probe (`spHitMoving`, the one test of a moving ray). The ray word: the texel of the octahedron a
+ * says whether what it met moves against the probe (`spHitMoving`, the one test of a moving ray), and the highest, a reused probe's ray
+ * (`spHitReused`). The ray word: the texel of the octahedron a
  * ray is traced through and its level (`spPackRay`; 6, 6 and 4 bits; bit 16 a ray cast nowhere, `spRayNone`), the size of that level's grid
- * (`spRayMip`), and, in the fifteen bits above, the weight of a guided ray (`spRayWeight`: a half float with no sign, `guidedWgsl.ts`; none, a
- * ray of the texel's own share, weighs one).
+ * (`spRayMip`), and, in the fourteen bits above, the weight of a guided ray (`spRayWeight`: a half float with no sign and nine bits of mantissa,
+ * `guidedWgsl.ts`; none, a ray of the texel's own share, weighs one), bit 31 its lane's texel asked (`spRayAsked`).
  */
 export const SP_HITS = wgslBlock(
   'SP_HITS',
@@ -182,16 +183,25 @@ fn spHitWord(distance:f32,moving:bool)->u32{
 }
 fn spHitDistance(word:u32)->f32{return bitcast<f32>(word&0x7ffffffeu);}
 fn spHitMoves(word:u32)->bool{return (word&1u)!=0u;}
+/** The bit of an end word, above the distance's, that says the ray is a probe's that reuses the last image's light (\`reuseWgsl.ts\`): its
+ *  light is its lane's own texel's, read whole, whatever the ray word says; with no distance, the last image gathered none there. */
+const SP_HIT_REUSED:u32=0x80000000u;
+fn spHitReused(word:u32)->bool{return (word&SP_HIT_REUSED)!=0u;}
 fn spPackRay(coord:vec2u,level:u32)->u32{return (coord.x&63u)|((coord.y&63u)<<6u)|((level&15u)<<12u);}
 /** The bit of a ray word that casts no ray: a direction no pixel of the probe asks, left over by the importance's merges (\`genRays\`). */
 const SP_RAY_NONE:u32=0x10000u;
 fn spRayNone(word:u32)->bool{return (word&SP_RAY_NONE)!=0u;}
 fn spRayCoord(word:u32)->vec2u{return vec2u(word&63u,(word>>6u)&63u);}
 fn spRayLevel(word:u32)->u32{return (word>>12u)&15u;}
-fn spRayWeightBits(weight:f32)->u32{return (pack2x16float(vec2f(weight,0.0))&0x7fffu)<<17u;}
+/** The weight of a guided ray in bits 17 to 30: its half float with no sign, rounded to nine bits of mantissa. */
+fn spRayWeightBits(weight:f32)->u32{return (((pack2x16float(vec2f(weight,0.0))&0x7fffu)+1u)>>1u)<<17u;}
+/** The bit of a ray word that says the texel of its lane is one its probe's pixels ask (\`guidedWgsl.ts\`): gathered, at zero where no guided ray
+ *  fell in it, never a hole the filter fills. */
+const SP_RAY_ASKED:u32=0x80000000u;
+fn spRayAsked(word:u32)->bool{return (word&SP_RAY_ASKED)!=0u;}
 fn spRayWeight(word:u32)->f32{
- let bits=word>>17u;
- return select(1.0,unpack2x16float(bits).x,bits!=0u);
+ let bits=(word>>17u)&0x3fffu;
+ return select(1.0,unpack2x16float(bits<<1u).x,bits!=0u);
 }
 /** Texels a side of the grid a ray of level \`level\` is a texel of, for probes tracing \`trace\` rays a side. */
 fn spRayMip(level:u32,trace:u32)->u32{return (trace<<SP_IMPORTANCE_LEVELS)>>level;}

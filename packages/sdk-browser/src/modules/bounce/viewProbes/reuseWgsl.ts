@@ -98,19 +98,24 @@ fn spReusedRay(reuse:SpReuse,d:vec3f)->SpReused{
  let texel=min(vec2u(equalAreaEncode(d)*f32(side)),vec2u(side-1u));
  var light=vec3f(0.0);
  var nearest=SP_PROBE_MAX_HIT;
+ var gathered=false;
  for(var i=0u;i<4u;i++){
   if(reuse.weights[i]<=0.0){continue;}
   let kept=textureLoad(reuseGather,vec2i(spReuseCorner(reuse.base,i)*side+texel),0);
   light+=kept.rgb*reuse.weights[i];
-  if(kept.a>0.0){nearest=min(nearest,spHitFromCode(kept.a));}
+  if(kept.a>0.0){nearest=min(nearest,spHitFromCode(kept.a));gathered=true;}
  }
- return SpReused(light,spHitWord(nearest,false));
+ return SpReused(light,select(0u,spHitWord(nearest,false),gathered)|SP_HIT_REUSED);
 }
 struct SpReused{light:vec3f,hit:u32,}
-/** The light and end word the ray \`t\` of the probe \`index\` at \`atlas\` writes: those its trace found (\`light\`, \`hit\`), or, the probe reusing,
- *  those it reads along its direction. */
-fn spReusedOr(reuse:SpReuse,atlas:vec2u,t:vec2u,index:u32,light:vec3f,hit:u32)->SpReused{
+/** The light and end word the ray \`t\` of the probe \`index\` writes: those its trace found (\`light\`, \`hit\`), or, the probe reusing, those
+ *  it reads through its lane's own texel (at the tile's point of it, as a probe of no importance sampling traces it), whatever its ray
+ *  word: the composite reads it as that texel's, whole (\`SP_HIT_REUSED\`). The light a probe reuses is copied, never drawn again through the
+ *  guided rays' weights: a copy drawn through them is unbiased, but its error multiplies from image to image, and the light of a still
+ *  view sank or flared. */
+fn spReusedOr(reuse:SpReuse,t:vec2u,index:u32,light:vec3f,hit:u32)->SpReused{
  if(!reuse.reused){return SpReused(light,hit);}
- return spReusedRay(reuse,spRayDirection(atlas,t,index));
+ let tile=spProbeTile(index,probePixels[index]);
+ return spReusedRay(reuse,equalAreaDecode((vec2f(t)+blueNoiseVec2(tile,sp.mode.w))/f32(SP_TRACE)));
 }`,
   )
