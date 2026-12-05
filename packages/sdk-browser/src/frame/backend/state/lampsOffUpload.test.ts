@@ -19,7 +19,13 @@ import { createWebgpuLightState } from './lights.ts'
 function lit() {
   const gpu = fakeDevice()
   const store = createSceneLightStore()
-  store.add({ id: 'sun', kind: 'directional', direction: [0, -1, 0], color: [1, 1, 1] })
+  store.add({
+    id: 'sun',
+    kind: 'directional',
+    direction: [0, -1, 0],
+    color: [1, 1, 1],
+    castsShadow: false,
+  })
   store.simple.set([{ position: [0, 1, 0], radius: 2, color: [1, 1, 1] }])
   const lights = createWebgpuLightState(store)
   lights.buffer = createSceneLightContractBuffer(gpu.device, store)
