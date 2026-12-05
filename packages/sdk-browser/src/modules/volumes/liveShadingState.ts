@@ -45,6 +45,7 @@ import { publishDensityVolumeCamera } from './cameraMap.ts'
 import { publishDensityVolumeShadowBuffer } from './volumeShadowRead.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { WORLD_TIME, clockMoves } from '../../materials/graph/clocks.ts'
+import { FULLSCREEN_ENTRY } from '../../gpu/shader/fullscreenTriangle.ts'
 
 /** The pipelines of a program, by the slot they fill. */
 type PipelineSlot =
@@ -553,7 +554,7 @@ export function composeOf(
       .createRenderPipelineAsync({
         label: `Trillion3D density volume ${label}`,
         layout: device.createPipelineLayout({ bindGroupLayouts: [layouts[layout]] }),
-        vertex: { module, entryPoint: 'dvComposeVertex' },
+        vertex: { module, entryPoint: FULLSCREEN_ENTRY },
         fragment: { module, entryPoint: fragment, targets: [target] },
         primitive: { topology: 'triangle-list' },
       })

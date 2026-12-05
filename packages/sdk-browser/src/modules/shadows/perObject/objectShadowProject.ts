@@ -14,6 +14,7 @@ import { sizedBuffer } from '../../../gpu/core/sizedBuffer.ts'
 import { resized } from '../../../../../math/src/sequence/resized.ts'
 import { sortStable } from '../../../../../math/src/sequence/stableSort.ts'
 import { preparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
+import { FULLSCREEN_ENTRY } from '../../../gpu/shader/fullscreenTriangle.ts'
 import {
   hizLevelZeroBindEntries,
   hizLevelZeroEntries,
@@ -88,7 +89,7 @@ const programs = oncePerDevice((device) => {
         (pipeline = preparedPipeline(device, {
           label: 'Trillion3D translucent object shadow local',
           layout: device.createPipelineLayout({ bindGroupLayouts: [localLayout] }),
-          vertex: { module, entryPoint: 'objectShadowVertex' },
+          vertex: { module, entryPoint: FULLSCREEN_ENTRY },
           fragment: {
             module,
             entryPoint: 'objectShadowFragment',
