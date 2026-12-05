@@ -2,6 +2,7 @@ import { PREVIEW_LAYOUT_NAMES } from '../../../../sdk-core/src/texture/previewFo
 import { VIS_UNIFORM } from '../../visibility/shader/uniformLayout.ts'
 import { uniformSlots, uniformStride, type UniformSlots } from '../../session/memory/pools.ts'
 import { computeBufferEntry, computeTextureEntry } from '../core/computeBindings.ts'
+import { uniformBuffer } from '../core/uniformBlock.ts'
 
 /**
  * Binding numbers of the four WebGPU-path layouts, the single source of truth: the layout
@@ -42,11 +43,11 @@ export const visUniformLayout = (limits: Parameters<typeof uniformSlots>[0], cou
     : (visSlots = uniformSlots(limits, count, VIS_UNIFORM_BYTES / 4))
 /** The visibility uniform of `count` slots on `device` (`visUniformLayout`). */
 export const visUniformBuffer = (device: GPUDevice, count: number) =>
-  device.createBuffer({
-    label: 'Trillion3D visibility uniforms',
-    size: visUniformLayout(device.limits, count).bytes,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  uniformBuffer(
+    device,
+    'Trillion3D visibility uniforms',
+    visUniformLayout(device.limits, count).bytes,
+  )
 export const VIS_BINDINGS = {
   cache: 0,
   position: 1,
