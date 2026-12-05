@@ -6,6 +6,7 @@ import type { createScaleMemory } from './scaleMemory.ts'
 import { forgetHistory, type ScaleWindow } from './scaleWindow.ts'
 import { recordFrame, refreshFraction } from './dynamicResolution.ts'
 import { aimOf, aimScale, boundOf, guardAim, unpaced } from './scaleAim.ts'
+import { forgetTail, steerTail } from './scaleTail.ts'
 
 /** What a tick reads and moves: the controller's state, the display's clock and size, the
  *  render targets' memory cap and the frame cap (`../cadence.ts`). */
@@ -90,6 +91,9 @@ function paceDrawn(p: ScaleParts, now: number, withheld: boolean) {
  * page's (`dynamicResolutionFrameTimeBudgetMs`), else the interval of the cadence the automatic
  * scale aims at, judged on the pace first (`scaleAim.ts`) — the frame cap's at first —, less what
  * a frame must take to be over it; the scale no lower than a step toward a faster cadence allows.
+ * A guarded scale with no budget named aims on its slowest frames where the settings say so
+ * (`dynamicResolutionFasterCadence`, `scaleTail.ts`): its tail then moves the render scale, the
+ * fit moving the edge and shadow budgets alone; else the tail is forgotten.
  */
 export function observeFrame(
   p: ScaleParts,
@@ -114,6 +118,7 @@ export function observeFrame(
       dynamicResolutionFrameTimeBudgetMs: named,
       dynamicResolutionOverBudgetHeadroomPercent: late,
       dynamicResolutionHeadroomPercent: headroom,
+      dynamicResolutionFasterCadence: faster,
     } = w.rules
   cost.budgetShare = 1 - late / 100
   cost.targetShare = cost.budgetShare * (1 - headroom / 100)
@@ -123,5 +128,9 @@ export function observeFrame(
   w.dynamic.budgetMs = (named > 0 ? named : aimOf(w.aim, cap.floor) * period) * cost.budgetShare
   w.dynamic.refreshMs = period
   w.dynamic.now = cap.drawnAt
+  const tailed = faster && w.bounds.guarded && !(named > 0),
+    byTail = tailed && steerTail(w, gpuMs, scale, period, cap.floor)
   refreshFraction(w.dynamic, w)
+  if (byTail) w.s = w.tail.s
+  else if (!tailed && w.tail.count) forgetTail(w)
 }

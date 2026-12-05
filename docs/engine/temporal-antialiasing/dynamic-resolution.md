@@ -101,8 +101,9 @@ stops.
 | `dynamicResolutionChangePercentThreshold`    | Change under which the scale does not move, percent 0 to 100                                            | `2`     |
 | `dynamicResolutionMaxOverBudgetFrames`       | Frames in a row over budget past which older ones do not count; whole, at least 0, read no lower than 2 | `2`     |
 | `dynamicResolutionUseCpuTimeLogic`           | A frame whose CPU time passes the budget (or budget less headroom) is not over budget by GPU time       | `false` |
+| `dynamicResolutionFasterCadence`             | The engine's own scale aims at the fastest whole cadence the 95th percentile of its GPU times holds     | `false` |
 
-The eleven settings are each also a `createWorld` option, set by `world.dynamicResolution`,
+The twelve settings are each also a `createWorld` option, set by `world.dynamicResolution`,
 `explorer.setDynamicResolution(field, value)` and tool `trillion3d_set_dynamic_resolution`, applied
 from the next GPU time; `null` restores a default. Examples:
 [Render scale](../../sdk/canvas-camera-and-teardown/render-scale-and-frame-rate.md#render-scale-dynamic-resolution-and-frame-rate).
