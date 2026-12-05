@@ -29,7 +29,7 @@ export const word = (option: ModuleParts) =>
   )
 
 /** A runtime that holds the session's settings (`context`), an image counter and the image's clocks,
- *  its frame gate and its shown image's read, over no device. */
+ *  its frame gate and its shown image's read, its lights and no root, over no device. */
 export const runtime = (context: SkyQualityOptions) =>
   ({
     run: { frame: 1, graphClocks: { time: 0, realTime: 0 }, gate: createFrameGateCore(1) },
@@ -39,6 +39,7 @@ export const runtime = (context: SkyQualityOptions) =>
     gpu: {},
     bounce: { skyEpoch: 0 },
     lights: { store: createSceneLightStore() },
+    layout: { selectionRoots: [], ranksEpoch: 0 },
   }) as unknown as WebgpuPagesRuntime
 
 /** The engine that draws the scene aside for a captured sky light: none is asked here. */

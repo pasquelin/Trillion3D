@@ -24,6 +24,7 @@ import {
 import type { CubeCapturePipelines } from './pipelines.ts'
 import { CAPTURE_COPY_LAYOUT } from './captureWgsl.ts'
 import { cleared, distanceTargets } from './distances.ts'
+import { createSeenFold } from './seenRead.ts'
 
 /** The dispatches of one capture that read the filter block at a dynamic offset: the mips and the filter of every level. */
 const FILTER_SLOTS = 64
@@ -229,6 +230,7 @@ export function createCaptureTargets(
   const { harmonics, filterBlock, copyBlock } = captureBuffers(device)
   const diffuse = diffuseBlocks(device, side, mips)
   const distance = distanceTargets(device, side, capacity)
+  const { buffer: seenFold, group: seen } = createSeenFold(device, own, distance.scratch)
   const faceTargets = cubeFaceTargets(captured)
   const copy = device.createBindGroup({
     layout: own.layouts.copy,
@@ -252,9 +254,12 @@ export function createCaptureTargets(
       cleared(faceTargets[f]),
       cleared(distance.faceTargets[f]),
     ]),
-    /** The face copy's block, read at each face's offset (`copyFace`), and the groups of the filter and the diffuse passes. */
+    /** The fold of what the capture saw, six faces' blocks (`seenRead.ts`). */
+    seenFold,
+    /** The face copy's block, read at each face's offset (`copyFace`), and the groups of the filter, the diffuse passes and the fold. */
     groups: {
       copy,
+      seen,
       ...filterGroups(device, own, cubes, filterBlock, mips, capacity),
       ...diffuseGroups(device, own, cubes, harmonics, diffuse, mips, capacity),
     },
@@ -264,7 +269,8 @@ export function createCaptureTargets(
     release(give: (held: GPUTexture | GPUBuffer) => void) {
       for (const held of [captured, filtered, temporary, distance.scratch, distance.distances])
         give(held)
-      for (const held of [harmonics, filterBlock, copyBlock, diffuse.referenceBlock]) give(held)
+      for (const held of [harmonics, filterBlock, copyBlock, seenFold, diffuse.referenceBlock])
+        give(held)
       give(diffuse.mipBlock)
       for (const block of diffuse.shBlocks) give(block)
     },
