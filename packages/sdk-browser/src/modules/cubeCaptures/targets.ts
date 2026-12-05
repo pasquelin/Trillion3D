@@ -1,4 +1,5 @@
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
+import { arrayLevelView } from '../../gpu/core/textureViews.ts'
 import {
   BLOCK_STRIDE,
   CAPTURED_CUBE_USAGE,
@@ -46,10 +47,6 @@ const uniform = (
   device.queue.writeBuffer(buffer, 0, data.buffer, data.byteOffset, data.byteLength)
   return buffer
 }
-
-/** The array view of mip `mip` of the six faces of `texture`. */
-const arrayMip = (texture: GPUTexture, mip: number) =>
-  texture.createView({ dimension: '2d-array', baseMipLevel: mip, mipLevelCount: 1 })
 
 /** The cubes a capture is made in, of side `side` and `mips` mips: the scratch cube the faces are drawn into, the cube array of
  *  `capacity` filtered cubes the lighting reads, and the temporary cube of 8 texels the exhaustive diffuse light is convolved in. */
@@ -184,7 +181,7 @@ function diffuseGroups(
         { binding: 3, resource: output },
       ],
     })
-  const anyArray = arrayMip(captured, 0)
+  const anyArray = arrayLevelView(captured, 0)
   return {
     harmonics: device.createBindGroup({
       layout: own.cube.layouts.irradiance,
@@ -200,10 +197,12 @@ function diffuseGroups(
         group(shBlocks[l], anyArray, storageMip(filtered, mips - 1 - l, layer)),
       ),
     ),
-    reference: group(referenceBlock, arrayMip(captured, sourceMip), storageMip(temporary, 0)),
+    reference: group(referenceBlock, arrayLevelView(captured, sourceMip), storageMip(temporary, 0)),
     halve: resultMips
       .slice(1)
-      .map((m) => group(referenceBlock, arrayMip(temporary, m - 1), storageMip(temporary, m))),
+      .map((m) =>
+        group(referenceBlock, arrayLevelView(temporary, m - 1), storageMip(temporary, m)),
+      ),
   }
 }
 
