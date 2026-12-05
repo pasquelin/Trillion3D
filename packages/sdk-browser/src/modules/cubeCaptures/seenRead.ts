@@ -13,7 +13,7 @@ import type { CaptureTargets } from './targets.ts'
  */
 
 /** The bytes of a sight's blocks. */
-export const SEEN_BYTES = CUBE_FACES * SEEN_SIDE * SEEN_SIDE * 4
+const SEEN_BYTES = CUBE_FACES * SEEN_SIDE * SEEN_SIDE * 4
 
 /** The small buffers the CPU maps, one a layer, and the layers whose buffer is mapped. */
 export interface SeenReads {

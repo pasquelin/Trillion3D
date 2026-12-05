@@ -115,7 +115,7 @@ export function lookAtCaptures(
 
 /** The first of `captures` given a layer whose held key differs from its own (`lookAtCaptures`'
  *  order): the capture a run draws next; none when none is due. */
-export const firstDue = (
+const firstDue = (
   held: Map<string, CaptureHeld>,
   captures: readonly ResolvedCubeCapture[],
   settings: CubeCaptureSettings,

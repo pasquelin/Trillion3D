@@ -114,7 +114,7 @@ export function captureState(device: GPUDevice, told: CubeCaptureHearers): Captu
 
 /** The capture being redone a face per image (`redoFace`, `captureDraw.ts`): its name, what it was held as, the cube array its faces
  *  are drawn into, the face drawn next and the look it began at. */
-export interface Redo {
+interface Redo {
   readonly id: string
   readonly at: CaptureHeld
   readonly targets: CaptureTargets

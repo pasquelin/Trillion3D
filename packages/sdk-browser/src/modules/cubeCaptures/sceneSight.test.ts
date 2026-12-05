@@ -10,7 +10,8 @@ import { worldMoved } from '../../geometry/selection/rootWorld.ts'
 import { rootWritten } from '../../geometry/selection/rootsRevision.ts'
 import { surfaceWritten } from '../../geometry/pages/surfaceWrites.ts'
 import type { PageSurface } from '../../geometry/pages/surface.ts'
-import { createSceneSight, type SightRoot } from './sceneSight.ts'
+import { createSceneSight } from './sceneSight.ts'
+import type { SightRoot } from './rootsSight.ts'
 
 /** A root of a metre's cube at `x` on the x axis. */
 const root = (x: number): SightRoot & { world: { elements: number[] } } => ({
@@ -31,7 +32,7 @@ function sighted() {
   const sight = createSceneSight()
   /** The boxes the next look touched, rounded, or 'all'. */
   const look = (exposure?: number) => {
-    const t = sight.take(rt, exposure)
+    const t = sight.take(rt, () => exposure ?? 1)
     return t.all ? 'all' : t.boxes.map((v) => Math.round(v * 10) / 10)
   }
   return { roots, rt, sight, look }
@@ -239,5 +240,36 @@ test('a fog changed, which the captures draw, touches the whole world', () => {
   assert.equal(look(), 'all', 'its density')
   store.setEnvironment({ fog: { color: [0.8, 0.5, 0.5], density: 0.02 } })
   assert.equal(look(), 'all', 'its colour')
+  sight.dispose()
+})
+
+test('a light whose blend of the exposure is set on or off is counted again; none, the exposure is not read', () => {
+  const { rt, sight } = sighted()
+  const { store } = rt.lights
+  let read = 0
+  const at = (exposure: number) => () => (read++, exposure)
+  const look = (exposure: number) => {
+    const t = sight.take(rt, at(exposure))
+    return t.all ? 'all' : t.boxes.length
+  }
+  store.add({
+    id: 'lamp',
+    kind: 'point',
+    position: [5, 0, 0],
+    range: 2,
+    color: [1, 1, 1],
+    castsShadow: false,
+  })
+  look(1)
+  look(2)
+  assert.equal(read, 0, 'no light blends it in: never read')
+  store.set('lamp', { inverseExposureBlend: 1 })
+  look(2)
+  assert.equal(look(4), 'all', 'counted once set on')
+  store.set('lamp', { inverseExposureBlend: 0 })
+  look(4)
+  read = 0
+  assert.equal(look(8), 0, 'set off: nothing')
+  assert.equal(read, 0, 'and not read')
   sight.dispose()
 })
