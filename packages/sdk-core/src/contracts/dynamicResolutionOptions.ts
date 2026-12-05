@@ -55,11 +55,11 @@ const HISTORY_SIZES: SettingRange = [1, 4096]
  *    resolution would not shorten it. The CPU time is the engine's own for the image, the one thread's;
  *  - `dynamicResolutionFasterCadence`, off — the engine's own render scale (a page that names no
  *    `renderScale` and no budget) aims at the display's fastest whole cadence its slowest frames
- *    hold, one faster cadence at a time — 60 images a second on a 120 Hz display, 120 where cheap
+ *    hold, at once and then one cadence at a time — 60 images a second on a 120 Hz display, 120 where cheap
  *    enough —, judged on the 95th percentile of its last GPU times with the frame's margin, rather
  *    than at 30 images a second on their mean (`packages/sdk-browser/src/frame/scale/scaleTail.ts`). */
 /** Whether the engine's own render scale — a page that names no renderScale and no budget — aims at
- *  the display's fastest whole cadence its slowest frames hold, one faster cadence at a time, judged
+ *  the display's fastest whole cadence its slowest frames hold, at once and then one at a time, judged
  *  on the 95th percentile of its last GPU times: the scale lowered before that percentile passes the
  *  cadence's interval less the frame's margin, raised slowly, never under its floor; false by
  *  default, the aim 30 images a second on the mean. @defaultValue false */
