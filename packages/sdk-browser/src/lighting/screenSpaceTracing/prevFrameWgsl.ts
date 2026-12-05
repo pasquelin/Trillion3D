@@ -5,7 +5,7 @@ import {
   SCREEN_SPACE_CAST_WGSL,
   SCREEN_SPACE_REPROJECT_WGSL,
 } from './rayCastWgsl.ts'
-import { VECTOR_CODEC_WGSL } from '../../post/taa/velocityWgsl.ts'
+import { SURFACE_STOOD_WGSL } from '../bounce/screen/vectorsWgsl.ts'
 import { SCREEN_SPACE_GROUP_SIDE, SCREEN_SPACE_GROUP_THREADS } from './screenSpaceQuality.ts'
 import { SCREEN_SPACE_GROUP } from './screenSpaceView.ts'
 
@@ -17,8 +17,8 @@ const B = SCREEN_SPACE_BINDINGS
 
 /**
  * THE LAST LIT IMAGE, REDUCED TO A CHAIN OF FIVE LEVELS FOR THE INDIRECT LIGHT, leak-free: no light of a surface leaks onto a surface
- * of another depth. The first pass (reduceFirst) takes each pixel's colour from where the last image stood (the camera's motion, or the pixel's
- * own vector), weights it by how near the world point the last depth puts there lies to the pixel's own (within a hundred pixels' radius
+ * of another depth. The first pass (reduceFirst) takes each pixel's colour from where the last image stood (`surfaceStood`: the camera's motion, or the
+ * pixel's own vector; none for a still point behind the last eye), weights it by how near the world point the last depth puts there lies to the pixel's own (within a hundred pixels' radius
  * at the pixel's depth), zeroes the sky past the sky distance, corrects the exposure, fades it at the borders of both images, and
  * averages it by groups of 2 by 2 and 4 by 4 into the chain's first two levels (alpha the sum of the weights). The second pass (reduceLower)
  * reduces the second level with the furthest depth of the pyramid into the last three. The chain is rgba16f, the alpha in the colour's fourth
@@ -44,13 +44,11 @@ fn reductionFirstColor(pixel:vec2u)->Reduced{
  let screen=vec2f(uv.x*2.0-1.0,1.0-uv.y*2.0);
  let deviceZ=hizOpaqueDepth(vec2i(floor(uv*ssView.size.xy)));
  let depth=ssSceneDepth(deviceZ);
- let thisClip=vec4f(screen,deviceZ,1.0);
- let prevClip=ssView.clipToPrevClip*thisClip;
- var prevScreen=prevClip.xy/prevClip.w;
  let isSky=depth>ssView.sky.x&&ssView.sky.x>0.0;
  let vectorSize=vec2i(textureDimensions(colorVectors));
  let words=textureLoad(colorVectors,clampToExtent(vec2i(floor(uv*vec2f(vectorSize))),vectorSize),0);
- if(hasOwnMotion(words.r)){prevScreen=thisClip.xy-decodeVector(words.r);}
+ let stood=surfaceStood(ssView.clipToPrevClip,screen,deviceZ,words.r);
+ let prevScreen=stood.past;
  let frameUV=prevScreen*ssView.previous.xy+ssView.previous.zw;
  let colorSize=vec2f(textureDimensions(colorImage));
  let edge=vec2f(0.5)/colorSize;
@@ -61,7 +59,8 @@ fn reductionFirstColor(pixel:vec2u)->Reduced{
  let prevWorld=ssView.prevClipToWorld*vec4f(prevScreen,prevDeviceZ,1.0);
  let referenceWorld=ssWorldAt(screen,deviceZ);
  let d=referenceWorld-prevWorld.xyz/prevWorld.w;
- let weight=saturate(1.0-dot(d,d)*reductionRadius(depth));
+ // A still point behind the last eye stood nowhere in the last image: none of its light is taken.
+ let weight=select(0.0,saturate(1.0-dot(d,d)*reductionRadius(depth)),stood.placed);
  let rgb=textureLoad(colorImage,vec2i(floor(sampleUV*colorSize)),0).rgb;
  var color=reductionClean(vec4f(rgb*weight,weight));
  if(isSky){color=vec4f(0.0);}
@@ -148,7 +147,7 @@ fn reduceFirst(@builtin(global_invocation_id) id:vec3u,@builtin(workgroup_id) gr
  let first=reductionFirstColor(id.xy);
  reduceGroup(index,group.xy,first.color,first.depth,0u);
 }`,
-    [SCREEN_SPACE_INPUTS_WGSL, SCREEN_SPACE_REPROJECT_WGSL, VECTOR_CODEC_WGSL],
+    [SCREEN_SPACE_INPUTS_WGSL, SCREEN_SPACE_REPROJECT_WGSL, SURFACE_STOOD_WGSL],
   )
 
 /** The second pass's program: reduceLower reduces level 1 into levels 2 to 4; it writes level 2 itself and hands 3 and 4 to storeLevel. */
