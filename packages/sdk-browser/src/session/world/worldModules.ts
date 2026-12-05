@@ -1,3 +1,4 @@
+import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import {
   createModuleManager,
   type ModuleHooks,
@@ -353,9 +354,11 @@ const mountedStats = (
  *  that has no update hook. */
 const statsHooks = (held: StatsHeld): ModuleHooks<Context, Run> => ({
   start: (context, parts) => (held.run = { parts, ...mountedStats(context, held.asked, parts) }),
+  // The run let go before its stop: a word its panel gives back as it closes (`createSystemKeeps`)
+  // finds no run to follow (`statsPanels.follow`), so none is mounted again over the one stopping.
   stop(run) {
-    ;(run as StatsRun).handle.stop()
     if (held.run === run) held.run = undefined
+    ;(run as StatsRun).handle.stop()
   },
 })
 
@@ -756,7 +759,13 @@ export function createWorldModules(host: ModulesHost) {
     moduleHooks(hearing, (run) => void (sky = run), context.lives, stats),
   )
   manager.apply(context)
-  const settle = settler(manager, context, host, () => panels.follow())
+  const settle = settler(
+    manager,
+    context,
+    host,
+    () => panels.follow(),
+    () => disposed,
+  )
   const panels = statsPanels(stats, manager, context, settle)
   const write = writer(manager, settle, context)
   const page = pageWords(manager, write)
@@ -787,17 +796,30 @@ export function createWorldModules(host: ModulesHost) {
     /** The stop of the world's ragdoll fits under way (`CompilerLife`), which a fit runs under. */
     compiler,
     /** Stops every running module; the world's animation counted no more. */
-    dispose() {
-      disposed = true
-      // A call that needs a module of a world gone is refused (`refuseModuleOff`).
-      wordsGone(page)
-      manager.dispose()
-      // A panel open lets go of its parent: the world shows nothing from now on.
-      stats.asked = undefined
-      host.animation?.dispose()
-    },
+    dispose: modulesDisposal(manager, page, stats, host, () => void (disposed = true)),
   }
 }
+
+/** What stops every running module of a world (`createWorldModules`' `dispose`), the world's
+ *  animation counted no more: told first (`gone`), so its settles apply nothing from then on. */
+const modulesDisposal =
+  (
+    manager: ModuleManager<ModuleName, Context>,
+    page: ReturnType<typeof pageWords>,
+    stats: StatsHeld,
+    host: ModulesHost,
+    gone: () => void,
+  ) =>
+  () => {
+    gone()
+    // A call that needs a module of a world gone is refused (`refuseModuleOff`).
+    wordsGone(page)
+    // A panel open lets go of its parent, the world showing nothing from now on — before the
+    // modules stop: a word written as they stop opens none again.
+    stats.asked = undefined
+    manager.dispose()
+    host.animation?.dispose()
+  }
 
 /**
  * A source's word on a module written into `manager`'s layer, then applied (`settle`). A word of
@@ -814,6 +836,11 @@ const writer =
     if (name === 'physics' && manager.state(name).enabled) context.lives.physics?.start()
   }
 
+/** The passes a settle runs at most: past them, the modules' words written by their own hooks never
+ *  stop moving — an engine's fault —, and the settle throws (`INTERNAL`). */
+const MOST_SETTLES = 32
+const UNSETTLED = `the modules' words still moved after ${MOST_SETTLES} applies: a module's hook writes a word that undoes another's`
+
 /**
  * The words written applied, and the stats panels following them (`statsPanels.follow`): what
  * `settle` does after each write. A word written while they are applied — a module's stop hook that
@@ -827,19 +854,27 @@ function settler(
   context: Context,
   host: ModulesHost,
   follow: () => boolean,
+  disposed: () => boolean,
 ) {
   let settling = false,
     pending = false
   return () => {
+    // Disposed, the modules run nothing again and no panel follows: a word written meanwhile (a
+    // panel's close giving back the page's words) is kept in its layer, applied never.
+    if (disposed()) return
     if (settling) return void (pending = true)
     settling = true
+    // A hook that throws leaves `pending` as it stood: what was written in its apply is in its layer
+    // and is applied at the next settle.
     try {
-      do {
+      for (let pass = 0; ; pass++) {
+        if (pass === MOST_SETTLES) throw new EngineError('INTERNAL', UNSETTLED)
         pending = false
         context.panel = host.canvas.parentElement ?? undefined
         const drawn = manager.apply(context).some((ran) => DRAWN[ran])
         if (follow() || drawn) host.changed()
-      } while (pending)
+        if (!pending) return
+      }
     } finally {
       settling = false
     }
