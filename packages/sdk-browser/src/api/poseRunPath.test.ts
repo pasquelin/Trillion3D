@@ -55,16 +55,15 @@ async function pathWorld(t: TestContext) {
   return { page, world, pump, runtime: worldPartsOf(world)!.runtime }
 }
 
+type PathWorld = Awaited<ReturnType<typeof pathWorld>>
+
 const VIEWS: CameraPose[] = [
   { position: [0, 1, 6], target: [0, 0, 0] },
   { position: [3, 1, 4], target: [0, 0, 0] },
 ]
 
 /** `body` on a world of `pathWorld`, disposed after it while the page it watches is the test's. */
-async function onPathWorld(
-  t: TestContext,
-  body: (made: Awaited<ReturnType<typeof pathWorld>>) => Promise<void>,
-) {
+async function onPathWorld(t: TestContext, body: (made: PathWorld) => Promise<void>) {
   const made = await pathWorld(t)
   try {
     await body(made)
@@ -88,35 +87,35 @@ async function settled(
   return kept
 }
 
+/** A path of eight poses run on `world`, its page hidden after its warmup and two poses for `hidden`
+ *  ms, then shown again: its session before, and the run once it ended. */
+async function hiddenFor(t: TestContext, made: PathWorld, hidden: number) {
+  const { page, world, pump, runtime } = made
+  const session = runtime.explorer
+  const run = pose.runPath(world, VIEWS, { images: 8 })
+  await new Promise(setImmediate) // its first session read, its first frame asked
+  await pump(6) // its warmup and two poses
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  page.show('hidden')
+  t.mock.timers.tick(hidden)
+  t.mock.timers.reset()
+  const hiddenSession = runtime.explorer
+  page.show('visible')
+  return { session, hiddenSession, done: await settled(run, pump) }
+}
+
 test('a path running while its page is hidden the whole release delay keeps its session, and ends once shown', (t) =>
-  onPathWorld(t, async ({ page, world, pump, runtime }) => {
-    const session = runtime.explorer
-    const run = pose.runPath(world, VIEWS, { images: 8 })
-    await new Promise(setImmediate) // its first session read, its first frame asked
-    await pump(6) // its warmup and two poses
-    t.mock.timers.enable({ apis: ['setTimeout'] })
-    page.show('hidden')
-    t.mock.timers.tick(HIDDEN_RELEASE_MS * 2)
-    t.mock.timers.reset()
-    assert.equal(runtime.explorer, session, 'the session kept for the run')
-    page.show('visible')
-    const done = await settled(run, pump)
+  onPathWorld(t, async (made) => {
+    const { session, hiddenSession, done } = await hiddenFor(t, made, HIDDEN_RELEASE_MS * 2)
+    assert.equal(hiddenSession, session, 'the session kept for the run')
     assert.deepEqual([done.outcome, done.frames.length, done.reopens], ['complete', 8, []])
   }))
 
 test('a path whose page stays hidden past the lease bound carries on with the session opened once shown', (t) =>
-  onPathWorld(t, async ({ page, world, pump, runtime }) => {
-    const session = runtime.explorer
-    const run = pose.runPath(world, VIEWS, { images: 8 })
-    await new Promise(setImmediate) // its first session read, its first frame asked
-    await pump(6)
-    t.mock.timers.enable({ apis: ['setTimeout'] })
-    page.show('hidden')
-    t.mock.timers.tick(HIDDEN_LEASE_MS)
-    t.mock.timers.reset()
-    assert.equal(runtime.explorer, null, 'the GPU given back at the bound')
-    page.show('visible')
-    const done = await settled(run, pump)
+  onPathWorld(t, async (made) => {
+    const { session, hiddenSession, done } = await hiddenFor(t, made, HIDDEN_LEASE_MS)
+    assert.equal(hiddenSession, null, 'the GPU given back at the bound')
+    const { runtime } = made
     assert.ok(runtime.explorer && runtime.explorer !== session, 'a session opened again')
     assert.equal(done.outcome, 'complete')
     assert.equal(done.frames.length, 8, 'every pose measured once')

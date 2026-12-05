@@ -16,6 +16,10 @@ await loadDisplacementCode()
  *  bins (`../passes/binning.ts`). */
 const NO_STEPS: BinningSteps = { ready: () => true, clear() {}, decode() {}, bins() {} }
 
+/** The binning's steps still compiling, as on a session's first frames: the binning encodes
+ *  nothing. */
+export const STEPS_COMPILING: BinningSteps = { ...NO_STEPS, ready: () => false }
+
 /** A raster over a fake device — with the 64-bit atomic maximum or without it (`wide`) —, whose
  *  passes hold the plane's code or not (`clipping`), and an image that asks the tessellation or not. */
 export function rasterOf(tessellating: boolean, clipping = false, wide = false) {
@@ -62,13 +66,13 @@ export function rasterOf(tessellating: boolean, clipping = false, wide = false) 
     }),
   } as unknown as GpuRasterInput
   const encoder = device.createCommandEncoder()
-  /** The kernels dispatched, in order, from the pass `label` on. */
-  const frame = () => {
-    raster.encodeBinning(encoder, input, RASTER_PASS_MAIN, NO_STEPS)
+  /** The kernels dispatched, in order, by an image whose binning runs `binning`. */
+  const frame = (binning = NO_STEPS) => {
+    raster.encodeBinning(encoder, input, RASTER_PASS_MAIN, binning)
     const steps = new ComputeRun().begin(encoder)
     raster.encodeDepth(steps, RASTER_PASS_MAIN, input)
     steps.end()
-    raster.encodeBinning(encoder, input, RASTER_PASS_POST, NO_STEPS)
+    raster.encodeBinning(encoder, input, RASTER_PASS_POST, binning)
     raster.encodeClose(encoder, input, [64, 64], true)
     return f.dispatches.map((d) => d.entryPoint)
   }
