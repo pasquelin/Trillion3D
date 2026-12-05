@@ -26,6 +26,7 @@ import type { CubeCapturePipelines } from './pipelines.ts'
 import { CAPTURE_COPY_LAYOUT } from './captureWgsl.ts'
 import { cleared, distanceTargets } from './distances.ts'
 import { createSeenFold } from './seenRead.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /** The dispatches of one capture that read the filter block at a dynamic offset: the mips and the filter of every level. */
 const FILTER_SLOTS = 64
@@ -39,11 +40,7 @@ const uniform = (
   data: ArrayBufferView,
   size = data.byteLength,
 ) => {
-  const buffer = device.createBuffer({
-    label,
-    size,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const buffer = uniformBuffer(device, label, size)
   device.queue.writeBuffer(buffer, 0, data.buffer, data.byteOffset, data.byteLength)
   return buffer
 }
@@ -81,8 +78,7 @@ type CaptureCubes = ReturnType<typeof captureCubes>
 
 /** The buffers of a capture's passes: its harmonics, seven vectors, the filter's blocks and the face copy's, one a face. */
 function captureBuffers(device: GPUDevice) {
-  const blocks = (label: string, size: number) =>
-    device.createBuffer({ label, size, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST })
+  const blocks = (label: string, size: number) => uniformBuffer(device, label, size)
   return {
     harmonics: device.createBuffer({
       label: 'Trillion3D cube capture harmonics',
