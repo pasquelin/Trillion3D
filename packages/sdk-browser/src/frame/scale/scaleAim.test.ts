@@ -75,21 +75,29 @@ function atTwo() {
   return aim
 }
 
+/** A GPU time of `gpu` ms at scale `s` read at `at` ms, the pace at two refreshes just then — no
+ *  step: a time the step to come measures from (`scaleAim.ts` `keepTime`). */
+const keptAt = (aim: ReturnType<typeof createScaleAim>, s: number, gpu: number, at: number) =>
+  aimScale(aim, paceAt(2, gpu, gpu, 2, at), AUTO, s, gpu, HZ120, 1, at)
+
 test('a faster cadence is taken for a small step of the scale only: 9 ms at full scale at 120 Hz steps to every refresh, 12 ms does not', () => {
   // 9 ms with a quarter of the pixels less, 6.75, and the 1 ms margin fit a refresh (8.33 ms);
   // 12 ms would ask 37 % of them.
   const nine = atTwo()
+  keptAt(nine, 1, 9, 1100)
   aimScale(nine, paceAt(2, 9, 9.2), AUTO, 1, 9, HZ120, 1, SAMPLE_MS + 100)
   assert.equal(nine.aim, 1)
   assert.equal(nine.before, 2)
   assert.ok(Math.abs(nine.floor - Math.sqrt(0.75)) < 1e-12, `${nine.floor}`)
   assert.equal(boundOf(nine, AUTO, 0.9, 1), 2, 'the pace held to the cadence the step left')
   const twelve = atTwo()
+  keptAt(twelve, 1, 12, 1100)
   aimScale(twelve, paceAt(2, 12, 12.2), AUTO, 1, 12, HZ120, 1, SAMPLE_MS + 100)
   assert.equal(twelve.aim, 2)
   // Below its most, from the scale the fit holds, as a fresh start would; the pace's cadence held
   // less than a window: no step.
   const below = atTwo()
+  keptAt(below, 0.95, 9, 1100)
   aimScale(below, paceAt(2, 9, 9.2), AUTO, 0.95, 9, HZ120, 1, SAMPLE_MS + 100)
   assert.equal(below.aim, 1)
   assert.ok(Math.abs(below.floor - 0.95 * Math.sqrt(0.75)) < 1e-12, `${below.floor}`)
@@ -100,6 +108,7 @@ test('a faster cadence is taken for a small step of the scale only: 9 ms at full
 
 test('a step is judged on the GPU times of its window’s second half: held where their mean fits the aim’s budget, else the aim back, and not tried again before the cost model changes', () => {
   const held = atTwo()
+  keptAt(held, 1, 9, 2000)
   aimScale(held, paceAt(2, 9, 9.2), AUTO, 1, 9, HZ120, 1, 3000)
   aimScale(held, paceAt(1), AUTO, 0.9, 7.2, HZ120, 1, 3000 + SAMPLE_MS / 2)
   assert.equal(held.before, 2, 'judged a window on')
@@ -110,6 +119,7 @@ test('a step is judged on the GPU times of its window’s second half: held wher
   // Two images over a refresh, then a light one: the window's mean, 8.4 ms, is over the 8.33 a
   // refresh gives — one light image passes no step.
   const failed = atTwo()
+  keptAt(failed, 1, 9, 2000)
   aimScale(failed, paceAt(2, 9, 9.2), AUTO, 1, 9, HZ120, 1, 3000)
   aimScale(failed, paceAt(1), AUTO, 0.87, 9.6, HZ120, 1, 3000 + SAMPLE_MS / 2)
   aimScale(failed, paceAt(1), AUTO, 0.87, 9.6, HZ120, 1, 3000 + SAMPLE_MS - 1)
@@ -134,6 +144,7 @@ test('a step is judged on the GPU times of its window’s second half: held wher
   // within the bounds: tried again.
   Object.assign(failed.cost, { fixedMs: 3, pixelMs: 4.5, changes: failed.cost.changes + 1 })
   const changed = 3000 + 101 * SAMPLE_MS
+  keptAt(failed, 1, 7.5, changed - SAMPLE_MS / 2)
   aimScale(failed, paceAt(2, 7.5, 7.6), AUTO, 1, 7.5, HZ120, 1, changed)
   assert.equal(failed.aim, 1)
 })
@@ -217,4 +228,32 @@ test('a failed step measures from the GPU times before it at the scales they wer
   assert.ok(failed.cost.fixedMs + 4 * failed.cost.fixedErrorMs > 2 * HZ120 - 2)
   aimScale(failed, paceAt(2, 9), AUTO, 1, 9, HZ120, 1, 2500 + SAMPLE_MS + 100)
   assert.equal(failed.aim, 2, 'the cadence kept')
+})
+
+// Before the cure (#1664): the times kept before a step were read whatever they spanned — after
+// frames the scale did not steer for 2 s or more, a step began from the one time read since.
+test('steered images resume after a gap of more than a window, the pace held: no step from one time — the step waits for half a window of them', () => {
+  const aim = atTwo()
+  keptAt(aim, 1, 9, 1100)
+  aimScale(aim, paceAt(2, 9, 9.2), AUTO, 1, 9, HZ120, 1, 5000)
+  assert.equal(aim.before, 0, 'no step from the one time')
+  assert.equal(aim.aim, 2)
+  for (let at = 5100; at < 6000; at += 100)
+    aimScale(aim, paceAt(2, 9, 9.2), AUTO, 1, 9, HZ120, 1, at)
+  assert.equal(aim.before, 0, 'none within the half')
+  aimScale(aim, paceAt(2, 9, 9.2), AUTO, 1, 9, HZ120, 1, 6000)
+  assert.equal(aim.before, 2, 'a step once half a window of times is kept')
+  assert.equal(aim.fromN, 11)
+})
+
+test('a load that changed (`CostModel.changes`) forgets the times kept before a step: none from the load before', () => {
+  const aim = atTwo()
+  keptAt(aim, 1, 9, 1100)
+  aim.cost.changes++
+  aimScale(aim, paceAt(2, 9, 9.2), AUTO, 1, 9, HZ120, 1, 2100)
+  assert.equal(aim.before, 0, 'no step from the load before')
+  keptAt(aim, 1, 9, 2500)
+  aimScale(aim, paceAt(2, 9, 9.2), AUTO, 1, 9, HZ120, 1, 3100)
+  assert.equal(aim.before, 2)
+  assert.equal(aim.fromN, 3)
 })
