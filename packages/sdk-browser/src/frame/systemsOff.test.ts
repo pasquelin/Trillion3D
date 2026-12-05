@@ -10,6 +10,7 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import type { EngineContext } from '../session/engine/types.ts'
+import { surfaceAtlasBusy } from '../lighting/surfaceAtlas/frame.ts'
 import {
   effectsOff,
   SYSTEM_PASSES,
@@ -82,3 +83,46 @@ for (const [system, field] of LIVE)
     await session.draw(IMAGES)
     assert.ok(session.passes(system, on) > 0, 'on again: encoded')
   })
+
+/** The probes' restarts of `session` from now on, counted on its probes as they stand. */
+function restartsOf(session: Awaited<ReturnType<typeof systemsSession>>) {
+  const probes = session.rt.bounce.probes!
+  const restart = probes.restart.bind(probes)
+  const counted = { restarts: 0 }
+  probes.restart = () => {
+    counted.restarts++
+    restart()
+  }
+  return counted
+}
+
+test('the lights turned off or on restart the probes and settle the atlas again: no bounce of a light gone stays', async (t) => {
+  const session = await drawn(t)
+  const counted = restartsOf(session)
+  const lighting = session.rt.surfaceAtlas!.lighting!
+  const before = lighting.epoch
+  session.write({ directLights: false })
+  await session.draw(2)
+  assert.equal(counted.restarts, 1, 'off: the probes traced again')
+  assert.notEqual(lighting.epoch, before, "off: the atlas's light settles again")
+  assert.equal(session.rt.bounce.sunColour, 0, 'off: no sun lights the probes')
+  const off = lighting.epoch
+  session.write({ directLights: true })
+  await session.draw(2)
+  assert.equal(counted.restarts, 2, 'on again: traced again')
+  assert.notEqual(lighting.epoch, off, 'on again: settles again')
+})
+
+test('the surface atlas turned off or on restarts the probes, whose rays read it; on again, a still view draws until it is made', async (t) => {
+  const session = await drawn(t)
+  const counted = restartsOf(session)
+  session.write({ surfaceAtlasOn: false })
+  await session.draw(2)
+  assert.equal(counted.restarts, 1, 'off: the probes traced again')
+  session.write({ surfaceAtlasOn: true })
+  await session.draw(1)
+  // The image that read the write asked the atlas for the next: a still view draws it.
+  assert.equal(surfaceAtlasBusy(session.rt), true, 'asked, not made yet: the next image is drawn')
+  await session.draw(1)
+  assert.equal(counted.restarts, 2, 'on again: traced again')
+})

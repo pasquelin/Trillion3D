@@ -1,3 +1,5 @@
+import { lightTransportEpoch } from '../backend/state/lights.ts'
+import { readSurfaceAtlasSetting } from '../../../../sdk-core/src/contracts/surfaceAtlasOptions.ts'
 import { directLightResources } from '../prepare/contractLight.ts'
 import { encodePoint } from '../slots/run.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
@@ -330,8 +332,11 @@ export function encodeDirectLights(
 ) {
   const { lights } = rt,
     { store } = lights
-  // Off, the buffer goes up with no light counted and the image counts none (`lampsShine`).
-  lights.lampsOn = lampsShine(rt)
+  // Off, the buffer goes up with no light counted and the image counts none (`lampsShine`); a turn
+  // moves the light's transport (`lightTransportEpoch`).
+  const shine = lampsShine(rt)
+  if (shine !== lights.lampsOn) lights.lampsTurns++
+  lights.lampsOn = shine
   const active = lampCount(rt)
   lights.lightsActive = active
   // The meshes' distance fields and the global field, before any pass that reads them: a field
@@ -425,7 +430,8 @@ function encodeTileLists(
   return tiles.encode(encoder, rt.run.frame)
 }
 
-/** The probes traced again where a light, or the light patterns the bounce reads, changed. */
+/** The probes traced again where a light, the light patterns the bounce reads, or the surface atlas their rays read
+ *  (`surfaceAtlasOn`) changed. */
 function restartOnLightChange(
   rt: WebgpuPagesRuntime,
   probes: NonNullable<WebgpuPagesRuntime['bounce']['probes']>,
@@ -435,11 +441,18 @@ function restartOnLightChange(
   // grid needs to restart, and it costs no read. A change of fog alone is not one.
   // The light patterns the bounce's lights wear are light transport too: the atlas changed, or the bounce began or
   // stopped reading it (`lightPatternBounce`), and the probes are traced again.
+  // The atlas turned on or off gives the rays that meet a surface another light.
   const functions = lightPatternRevision(rt, 'lightPatternBounce'),
-    epoch = lights.store.transportEpoch + bounce.skyEpoch
-  if (bounce.lightEpoch !== epoch || bounce.lightPatterns !== functions) {
+    epoch = lightTransportEpoch(lights) + bounce.skyEpoch,
+    atlas = readSurfaceAtlasSetting(rt, 'surfaceAtlasOn')
+  if (
+    bounce.lightEpoch !== epoch ||
+    bounce.lightPatterns !== functions ||
+    bounce.surfaceAtlasOn !== atlas
+  ) {
     bounce.lightEpoch = epoch
     bounce.lightPatterns = functions
+    bounce.surfaceAtlasOn = atlas
     probes.restart()
     probesCode(rt).restartTranslucencyCache(bounce)
     restartDiffuseGrid(bounce)

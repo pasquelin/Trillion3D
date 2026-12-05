@@ -121,3 +121,21 @@ test("an editor's off holds over the page's setting; cleared, the page's word ho
   world.modules.page.editor.clear('sampledLights')
   assert.deepEqual([world.modules.page.state('sampledLights').by, world.gate.drawn], ['page', true])
 })
+
+test('the lights off (`directLights`): none of its passes drawn while it runs; on again, drawn', async (t) => {
+  const world = sampledWorld(t)
+  world.served.open()
+  await world.session.backend.prepare()
+  world.settings.set('sampledLights', true, 'page')
+  await world.draw(4)
+  assert.ok(world.passes() > 0, 'its passes drawn')
+  const context = world.session.rt.context as { directLights?: boolean }
+  context.directLights = false
+  await world.draw(1)
+  const off = world.passes()
+  await world.draw(3)
+  assert.equal(world.passes(), off, 'the lights off: nothing drawn')
+  context.directLights = true
+  await world.draw(3)
+  assert.ok(world.passes() > off, 'on again: drawn')
+})
