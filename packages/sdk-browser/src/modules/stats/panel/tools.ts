@@ -20,11 +20,14 @@ import {
   type QualityWorld,
 } from './qualityRows.ts'
 import { appendAll } from '../../../../../math/src/sequence/lists.ts'
+import type { StatsReport } from '../../../../../sdk-core/src/modules/stats/report.ts'
+import { bindSystemRows, buildSystemRows, renderSystemRows, type SystemRows } from './systemRows.ts'
+import type { SystemsWorld } from './systems.ts'
 
 /** What the panel's own controls need of a world (`world.diagnostic`): its view mode, read and
- *  written, the modes it offers, its cut's freeze; its quality (`QualityWorld`); and a frame asked
- *  once one changed. */
-export interface ViewWorld extends QualityWorld {
+ *  written, the modes it offers, its cut's freeze; its quality (`QualityWorld`); its systems'
+ *  switches (`SystemsWorld`); and a frame asked once one changed. */
+export interface ViewWorld extends QualityWorld, SystemsWorld {
   diagnostic?: { mode?: string; readonly modes?: readonly string[]; freeze?: boolean }
   invalidate?(): void
 }
@@ -43,7 +46,7 @@ interface ViewSeen {
 /** The panel's own controls, the first group of its controls whatever tab is open: the view mode
  *  of the world read, what the mode shows its title, the cut's freeze, the resolution and the
  *  quality (`QualityRows`); each a row (`line`) always laid out, greyed while the world lacks it
- *  (`fieldApplies`). */
+ *  (`fieldApplies`). The engine's systems follow in a group of their own (`SystemRows`). */
 export interface ToolsBlock {
   box: HTMLElement
   viewLine: HTMLElement
@@ -51,11 +54,12 @@ export interface ToolsBlock {
   freezeLine: HTMLElement
   freeze: HTMLButtonElement
   quality: QualityRows
+  systems: SystemRows
   seen: ViewSeen
 }
 
 /** Makes the panel's own controls, each a row: the view's choice, the freeze's switch, the
- *  resolution's and the quality's choices. */
+ *  resolution's and the quality's choices; and the systems' group (`buildSystemRows`). */
 export function buildTools(words: PanelWords): ToolsBlock {
   const view = makeSelect(words.word('control.view', 'hint'))
   const freeze = makeSwitch(words.labelOf('control.freeze'), words.word('control.freeze', 'hint'))
@@ -65,7 +69,8 @@ export function buildTools(words: PanelWords): ToolsBlock {
   const box = make('div', 't3s-group')
   box.append(viewLine, freezeLine, quality.resolutionLine, quality.qualityLine)
   const seen: ViewSeen = { world: null, modes: [], refused: new Set(), listed: null }
-  return { box, viewLine, view, freezeLine, freeze, quality, seen }
+  const systems = buildSystemRows(words)
+  return { box, viewLine, view, freezeLine, freeze, quality, systems, seen }
 }
 
 /** Reads the modes `world` offers, the normal image (`beauty`) first; another world forgets the
@@ -167,10 +172,16 @@ function viewChoices(words: PanelWords, seen: ViewSeen): Listed[] {
 }
 
 /** The panel's own controls as `world` stands: its mode chosen, what the mode shows the choice's
- *  title, its freeze on or off, its resolution and quality (`renderQualityRows`); a row the world
- *  lacks greyed (`fieldApplies`), never removed. The list is made once for the modes read
- *  (`ViewSeen.listed`): a tick writes the choice alone. */
-export function renderTools(block: ToolsBlock, words: PanelWords, world: ViewWorld) {
+ *  title, its freeze on or off, its resolution and quality (`renderQualityRows`), its systems and
+ *  the GPU time each took in `report` (`renderSystemRows`); a row the world lacks greyed
+ *  (`fieldApplies`), never removed. The list is made once for the modes read (`ViewSeen.listed`): a
+ *  tick writes the choice alone. */
+export function renderTools(
+  block: ToolsBlock,
+  words: PanelWords,
+  world: ViewWorld,
+  report: StatsReport | null = null,
+) {
   const { seen } = block
   if (seen.world !== world || seen.modes.length < 2) readModes(seen, world)
   const diagnostic = world.diagnostic
@@ -182,6 +193,7 @@ export function renderTools(block: ToolsBlock, words: PanelWords, world: ViewWor
   fieldApplies(block.freezeLine, typeof diagnostic?.freeze === 'boolean')
   block.freeze.setAttribute('aria-pressed', String(Boolean(diagnostic?.freeze)))
   renderQualityRows(block.quality, world)
+  renderSystemRows(block.systems, world, report)
 }
 
 /**
@@ -189,7 +201,8 @@ export function renderTools(block: ToolsBlock, words: PanelWords, world: ViewWor
  * again as the viewer opens it, with the pointer or the keyboard (its focus); a mode chosen is
  * written to the world (`world.diagnostic.mode`, the page's own mechanism), and greyed when the
  * world kept the one it had; the freeze toggled; the resolution and the quality chosen
- * (`bindQualityRows`). Each has the world and the panel draw again.
+ * (`bindQualityRows`); a system turned off or on (`bindSystemRows`). Each has the world and the
+ * panel draw again.
  */
 export function bindTools(block: ToolsBlock, watched: () => ViewWorld, changed: () => void) {
   const { view, freeze, seen } = block
@@ -210,4 +223,5 @@ export function bindTools(block: ToolsBlock, watched: () => ViewWorld, changed: 
   })
   write(freeze, 'click', diagnostic, (own) => void (own.freeze = !own.freeze))
   bindQualityRows(block.quality, watched, changed)
+  bindSystemRows(block.systems, watched, changed)
 }
