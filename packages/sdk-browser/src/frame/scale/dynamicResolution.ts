@@ -101,6 +101,8 @@ export const SURE_SLOPE = 4
  * (`scaleAim.ts`) read it, with `targetShare`, the share of a cadence's interval the fit aims at
  * (less the over-budget and the fit's headroom), and `budgetShare`, the share a frame must pass to
  * be over it (less the over-budget headroom): written by the controller at each GPU time.
+ * `fixedMostMs` the most the fixed part may be whatever its error: a step's split is never more than
+ * the lower of the two mean times it was learnt from (`scaleAim.ts` `learnStep`); none bounds a line's.
  */
 export const createCostModel = () => ({
   fixedMs: 0,
@@ -109,6 +111,7 @@ export const createCostModel = () => ({
   budgetShare: 1,
   noiseMs: 0,
   fixedErrorMs: 0,
+  fixedMostMs: Infinity,
   changes: 0,
   split: false,
 })
@@ -615,6 +618,7 @@ function tellSplit(h: DynamicResolution) {
   if (!cost.split || !(held > 0) || error <= held) {
     cost.fixedMs = fixed
     cost.fixedErrorMs = error
+    cost.fixedMostMs = Infinity
   }
   if (!cost.split) cost.changes++
   cost.split = true
@@ -681,6 +685,7 @@ function lineWeights(learnt: Float64Array, k: number, tilt: number, bend: number
 function forgetLoad(h: DynamicResolution) {
   for (let i = 0; i < LOAD_SUMS; i++) h.learnt[i] = 0
   h.cost.fixedMs = h.cost.fixedErrorMs = 0
+  h.cost.fixedMostMs = Infinity
   h.cost.split = false
   h.cost.changes++
 }
