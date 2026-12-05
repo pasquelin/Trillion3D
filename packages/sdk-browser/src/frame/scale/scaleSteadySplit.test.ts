@@ -109,6 +109,10 @@ test('a failed step’s split, then frames at scales far apart: the line they te
     // 8.4 at 0.87 of it, a split of 6.53 + 2.47·s² learnt from the two.
     aimScale(a, paceAt(3), auto, 0.5, 30, HZ120, 1, 0)
     aimScale(a, paceAt(2), auto, 0.8, 15, HZ120, 1, 100)
+    // 9 ms at full scale kept half a window before the step, the pace just at two refreshes.
+    const kept = paceAt(2, 9)
+    kept.changedAt = 2000
+    aimScale(a, kept, auto, 1, 9, HZ120, 1, 2000)
     aimScale(a, paceAt(2, 9), auto, 1, 9, HZ120, 1, 3000)
     for (const [at, ms] of [
       [SAMPLE_MS / 2, 9.6],

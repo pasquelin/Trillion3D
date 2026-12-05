@@ -92,6 +92,12 @@ export function createScaleAim(cost: CostModel = createCostModel()) {
     pastMs: 0,
     pastX: 0,
     pastN: 0,
+    /** The cost model's changes the kept times are of (`CostModel.changes`): a load that changed
+     *  forgets them (`keepTime`). */
+    keptChanges: 0,
+    /** GPU times still kept for no step after the history was forgotten (`forgetAim`): the next one
+     *  may describe an image of before it, as the dynamic resolution's `ignore`. */
+    ignore: 0,
     /** The cost model's changes the step was sized on (`CostModel.changes`). */
     sized: 0,
     /** The cost model's changes (`CostModel.changes`) when a step last failed, −1 for none: no step
@@ -118,13 +124,25 @@ export const aimOf = (a: ScaleAim, floor: number) => Math.max(a.aim, floor)
 export function forgetAim(a: ScaleAim) {
   a.aim = a.before = a.floor = a.sum = a.count = a.atFloor = 0
   a.nowN = a.pastN = 0
+  a.ignore = 1
   a.failed = -1
   a.at = a.nowAt = a.pastAt = -Infinity
 }
 
 /** An image of `gpuMs` ms drawn at scale `s`, read at `now` while no step runs, into the halves of
- *  the window before a step (`createScaleAim`): a half `SETTLED_MS` old begins another. */
+ *  the window before a step (`createScaleAim`): a half `SETTLED_MS` old begins another; a load that
+ *  changed (`CostModel.changes`) forgets both — their times are of another load —, and the first
+ *  time after the history was forgotten is kept by none (`ignore`). */
 function keepTime(a: ScaleAim, gpuMs: number, s: number, now: number) {
+  if (a.ignore > 0) {
+    a.ignore--
+    return
+  }
+  if (a.cost.changes !== a.keptChanges) {
+    a.keptChanges = a.cost.changes
+    a.nowN = a.pastN = 0
+    a.nowAt = a.pastAt = -Infinity
+  }
   if (now - a.nowAt >= SETTLED_MS) {
     a.pastAt = a.nowAt
     a.pastMs = a.nowMs
@@ -138,14 +156,17 @@ function keepTime(a: ScaleAim, gpuMs: number, s: number, now: number) {
   a.nowN++
 }
 
+/** Whether the times kept before a step at `now` (`keepTime`) span half the pace's window at least:
+ *  a whole half kept, begun within the window. Fewer — the frames unsteered a while, the times of a
+ *  load that changed forgotten — are no measure for the step to start from (`learnStep`). */
+const kept = (a: ScaleAim, now: number) => a.pastN > 0 && now - a.pastAt <= SAMPLE_MS
+
 /** The step that begins at `now` measures from the GPU times of the pace's window before it
- *  (`keepTime`): their mean, the mean squared scale they were drawn at, their count — the half before
- *  the one in hand where it began within the window. */
-function stepFrom(a: ScaleAim, now: number) {
-  const past = now - a.pastAt <= SAMPLE_MS ? 1 : 0,
-    n = a.nowN + past * a.pastN
-  a.fromMs = (a.nowMs + past * a.pastMs) / n
-  a.fromX = (a.nowX + past * a.pastX) / n
+ *  (`keepTime`, `kept`): their mean, the mean squared scale they were drawn at, their count. */
+function stepFrom(a: ScaleAim) {
+  const n = a.nowN + a.pastN
+  a.fromMs = (a.nowMs + a.pastMs) / n
+  a.fromX = (a.nowX + a.pastX) / n
   a.fromN = n
 }
 
@@ -223,12 +244,13 @@ export function aimScale(
     held > floor &&
     now - p.changedAt >= SAMPLE_MS &&
     p.costs.count > 0 &&
+    kept(a, now) &&
     steps(a, p, held - 1 > floor)
   ) {
     a.before = a.aim--
     a.at = now
     a.sum = a.count = a.atFloor = a.sumX = 0
-    stepFrom(a, now)
+    stepFrom(a)
     a.sized = a.cost.changes
   }
 }
