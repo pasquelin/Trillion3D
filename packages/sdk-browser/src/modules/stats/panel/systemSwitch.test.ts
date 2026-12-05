@@ -153,3 +153,38 @@ test("as the panel closes, each world gets back the page's words it held, but wh
   assert.equal(page.module('effects'), undefined, 'none held: none')
   assert.equal(page.module('shadows'), true, 'written since: it stands')
 })
+
+test('two parts held, the page writes the effects between: its word stands, and comes back', () => {
+  const { modules, page, click } = realWorld()
+  click('bloom')
+  click('motionBlur')
+  const written = { bloom: false, motionBlur: false, outline: false }
+  modules.page.set('effects', written)
+  click('bloom')
+  assert.deepEqual(page.module('effects'), { ...written, bloom: true }, 'on over the page’s word')
+  click('bloom')
+  assert.deepEqual(page.module('effects'), written, "the page's word, not the panel's old copy")
+  click('motionBlur')
+  click('motionBlur')
+  assert.deepEqual(page.module('effects'), written)
+})
+
+test('the page writes the effects, then another system is clicked: the effects stay the page’s', () => {
+  const { modules, page, keeps, click } = realWorld()
+  click('bloom')
+  modules.page.set('effects', { bloom: true })
+  click('shadows')
+  keeps.giveBack()
+  assert.deepEqual(page.module('effects'), { bloom: true }, "the page's word stands at the close")
+  assert.equal(page.module('shadows'), undefined)
+})
+
+test("two parts held, the page writes its effects on whole: a part turned off and on gives the page's word back, not a held part's old one", () => {
+  const { modules, page, click } = realWorld()
+  click('bloom')
+  click('motionBlur')
+  modules.page.set('effects', true)
+  click('bloom')
+  click('bloom')
+  assert.equal(page.module('effects'), true, "the page's own word, whole")
+})
