@@ -86,19 +86,47 @@ function nameHitShaded(
   if (next.length !== n) next.length = n
 }
 
+/** The finishing pass's group: the shaded hits written back into the rays, with the height fog where the view has it. */
+function hitShadedFinish(
+  { device, r, inputs, features }: GroupParts,
+  lists: { litList: GPUBuffer; litSorted: GPUBuffer; litRadiance: GPUBuffer },
+  records: GroupParts['common'] & GroupParts['probe'],
+) {
+  return device.createBindGroup({
+    layout: probeLitFinishLayout(
+      device,
+      probeLitFinishKey({ heightFog: features.heightFog, light: features.light }),
+    ),
+    entries: [
+      ...namedEntries(PROBE_LIT_FINISH.at, {
+        ...records,
+        ray: r.ray,
+        radiance: r.radiance,
+        blue: inputs.blue,
+        ...buffers({ pixels: r.pixels, ...lists }),
+      }),
+      ...surfaceHitImprintsEntries(PROBE_LIT_HIT, inputs.hit),
+      ...(features.heightFog
+        ? [{ binding: TRACE_TRACED_FOG.lights, resource: { buffer: inputs.lights } }]
+        : []),
+      ...rayFogBindEntries(TRACE_TRACED_FOG, features.heightFog, inputs.fog),
+    ],
+  })
+}
+
 /** The groups of the hit shading over the resources of an image, `scene` the scene trace's. */
 function hitShadedGroups(
-  { device, r, inputs, features, common, probe }: GroupParts,
+  g: GroupParts,
   rays: SceneRays,
   lit: LitListResources,
   hit: CacheHitShading,
   scene: GPUBindGroup,
 ): LitListGroups {
+  const { device, r, inputs, common, probe } = g
   const group = (layout: GPUBindGroupLayout, entries: GPUBindGroupEntry[]) =>
     device.createBindGroup({ layout, entries })
   const L = PROBE_LIT_COMPACT.at
   const D = PROBE_LIT_DIRECT.at
-  const F = PROBE_LIT_FINISH.at
   const lists = {
     litList: lit.list,
     litSorted: lit.sorted,
@@ -128,26 +156,7 @@ function hitShadedGroups(
       ...lightProfileBindEntries(PROBE_LIT_HOST.lightProfile, hit.lightProfile),
       { binding: PROBE_LIT_HOST.lightGrid, resource: hit.lightGridView },
     ]),
-    finish: group(
-      probeLitFinishLayout(
-        device,
-        probeLitFinishKey({ heightFog: features.heightFog, light: features.light }),
-      ),
-      [
-        ...namedEntries(F, {
-          ...records,
-          ray: r.ray,
-          radiance: r.radiance,
-          blue: inputs.blue,
-          ...buffers({ pixels: r.pixels, ...lists }),
-        }),
-        ...surfaceHitImprintsEntries(PROBE_LIT_HIT, inputs.hit),
-        ...(features.heightFog
-          ? [{ binding: TRACE_TRACED_FOG.lights, resource: { buffer: inputs.lights } }]
-          : []),
-        ...rayFogBindEntries(TRACE_TRACED_FOG, features.heightFog, inputs.fog),
-      ],
-    ),
+    finish: hitShadedFinish(g, lists, records),
   }
 }
 

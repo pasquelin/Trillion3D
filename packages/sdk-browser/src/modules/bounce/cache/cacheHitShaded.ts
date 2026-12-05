@@ -196,6 +196,21 @@ function nameCacheHitShaded(
   if (next.length !== n) next.length = n
 }
 
+/** The hit lists' buffers, whole, under the names the passes bind them by. */
+const litLists = (lit: LitListResources) => ({
+  litList: wholeBuffer(lit.list),
+  litSorted: wholeBuffer(lit.sorted),
+  litRadiance: wholeBuffer(lit.radiance),
+})
+
+/** The cache's grid, queue, table and parameters every pass of its hit shading binds. */
+const cacheProbes = (wiring: CacheWiring, s: CacheStorage) => ({
+  grid: wholeBuffer(wiring.grid),
+  queue: wholeBuffer(wiring.queue),
+  table: wiring.table,
+  params: wholeBuffer(s.params),
+})
+
 /** The groups of the probe cache's hit shading over the resources of an image, `scene` the scene trace's. */
 function cacheHitShadedGroups(
   device: GPUDevice,
@@ -211,17 +226,8 @@ function cacheHitShadedGroups(
   const marks = atlas.marks!
   const group = (layout: GPUBindGroupLayout, entries: GPUBindGroupEntry[]) =>
     device.createBindGroup({ layout, entries })
-  const lists = {
-    litList: wholeBuffer(lit.list),
-    litSorted: wholeBuffer(lit.sorted),
-    litRadiance: wholeBuffer(lit.radiance),
-  }
-  const probes = {
-    grid: wholeBuffer(wiring.grid),
-    queue: wholeBuffer(wiring.queue),
-    table: wiring.table,
-    params: wholeBuffer(s.params),
-  }
+  const lists = litLists(lit)
+  const probes = cacheProbes(wiring, s)
   const ownBindings = { ...B, ...O }
   return {
     scene,
