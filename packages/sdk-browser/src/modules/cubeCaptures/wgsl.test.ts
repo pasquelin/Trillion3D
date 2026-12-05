@@ -49,15 +49,15 @@ test('each program holds its entries and bindings', () => {
   assert.match(programs.copy, new RegExp(`fn ${CAPTURE_COPY_ENTRY}`))
   for (const entry of Object.values(CAPTURE_DIFFUSE_ENTRIES))
     assert.match(programs.diffuse, new RegExp(`fn ${entry}\\(`))
-  const { cube, sampler, block } = DEFERRED_CAPTURE_BINDINGS
-  for (const binding of [cube, sampler, block])
+  const { cube, distance, distanceSampler, sampler, block } = DEFERRED_CAPTURE_BINDINGS
+  for (const binding of [cube, distance, distanceSampler, sampler, block])
     assert.match(programs.composite, new RegExp(`@binding\\(${binding}\\)`))
   assert.match(programs.composite, new RegExp(`array<CubeCapture,${MAX_CUBE_CAPTURES}>`))
   assert.match(programs.local, /fn resolvedLocalCover\(/)
   assert.match(programs.local, /fn capturedAmbient\(/)
   assert.deepEqual(
     cubeCaptureLayoutEntries(DEFERRED_CAPTURE_BINDINGS, 2).map((e) => e.binding),
-    [cube, sampler, block],
+    [cube, distance, distanceSampler, sampler, block],
   )
 })
 
