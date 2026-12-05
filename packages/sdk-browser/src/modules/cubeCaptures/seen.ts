@@ -55,7 +55,8 @@ const DIRECTIONS = (() => {
   return out
 })()
 
-/** The direction of block `block`, unit, in the scene's axes. */
+/** The direction of block `block`, unit, in the scene's axes: what a test checks the faces by.
+ *  @internal */
 export const blockDirection = (block: number) =>
   [DIRECTIONS[block * 3], DIRECTIONS[block * 3 + 1], DIRECTIONS[block * 3 + 2]] as const
 

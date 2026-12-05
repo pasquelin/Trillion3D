@@ -51,13 +51,16 @@ function letGo(rt: WebgpuPagesRuntime, captures: CubeCaptures, device: GPUDevice
   captures.dispose((held) => retireOrDestroy(device, held))
 }
 
+/** The exposure a capture's view of `rt` is drawn at: the one the engine holds, else none (it runs
+ *  no meter); read only where a light blends it in (`sceneSight.ts`). */
+const capturesExposure = (rt: WebgpuPagesRuntime) => heldExposureOf(rt)?.exposure ?? UNIT_EXPOSURE
+
 /** The captures of `rt` asked again, a face per image, where what changed in its scene since the
  *  last look reaches them (`CubeCaptures.touched`); its first look takes the scene as it stands. */
 function followScene(rt: WebgpuPagesRuntime, captures: CubeCaptures, run: CaptureRun) {
   let sight = sights.get(rt)
   if (!sight) sights.set(rt, (sight = createSceneSight()))
-  // The exposure a capture's view is drawn at: the one the engine holds, else none (it runs no meter).
-  const touched = sight.take(rt, heldExposureOf(rt)?.exposure ?? UNIT_EXPOSURE)
+  const touched = sight.take(rt, () => capturesExposure(rt))
   if (touchedAny(touched)) captures.touched(touched, run.captures)
 }
 
