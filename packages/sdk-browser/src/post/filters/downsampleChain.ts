@@ -7,6 +7,7 @@ import { DOWNSAMPLE_BYTES, DOWNSAMPLE_PARAMS } from './downsampleWgsl.ts'
 import { filterPrograms } from './filterPrograms.ts'
 import { fullscreenDraw } from './fullscreenDraw.ts'
 import { halfSize } from './levelSizes.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 const AT = DOWNSAMPLE_PARAMS.at
 /** The words of a level's uniform, rewritten for each: a write copies them at once. */
@@ -27,11 +28,7 @@ export function downsampleUniform(
   size: readonly number[],
   above: readonly number[],
 ) {
-  const uniform = device.createBuffer({
-    label,
-    size: DOWNSAMPLE_BYTES,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const uniform = uniformBuffer(device, label, DOWNSAMPLE_BYTES)
   words[AT.inTexel] = 1 / above[0]
   words[AT.inTexel + 1] = 1 / above[1]
   words[AT.outTexel] = 1 / size[0]
