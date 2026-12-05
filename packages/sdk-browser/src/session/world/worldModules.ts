@@ -756,23 +756,9 @@ export function createWorldModules(host: ModulesHost) {
     moduleHooks(hearing, (run) => void (sky = run), context.lives, stats),
   )
   manager.apply(context)
-  // The words written applied, and the stats panels following them.
-  const settle = () => {
-    context.panel = host.canvas.parentElement ?? undefined
-    const drawn = manager.apply(context).some((ran) => DRAWN[ran])
-    if (panels.follow() || drawn) host.changed()
-  }
+  const settle = settler(manager, context, host, () => panels.follow())
   const panels = statsPanels(stats, manager, context, settle)
-  // A word of any source on the physics module that leaves it on — a clear that gives the word to
-  // another source's "on" among them — asks its life to start (`PhysicsLife.start`, harmless while
-  // it runs), as a module already on runs no start hook: a simulation a fatal failure ended, its
-  // module still on, starts again, the physics asked again next time as a family that did not
-  // load is.
-  const write: Write = (source, name, value) => {
-    manager.set(source, name, value)
-    settle()
-    if (name === 'physics' && manager.state(name).enabled) context.lives.physics?.start()
-  }
+  const write = writer(manager, settle, context)
   const page = pageWords(manager, write)
   return {
     /** The sky module's resolved parts and lights while it runs. */
@@ -810,6 +796,53 @@ export function createWorldModules(host: ModulesHost) {
       stats.asked = undefined
       host.animation?.dispose()
     },
+  }
+}
+
+/**
+ * A source's word on a module written into `manager`'s layer, then applied (`settle`). A word of
+ * any source on the physics module that leaves it on — a clear that gives the word to another
+ * source's "on" among them — asks its life to start (`PhysicsLife.start`, harmless while it runs),
+ * as a module already on runs no start hook: a simulation a fatal failure ended, its module still
+ * on, starts again, the physics asked again next time as a family that did not load is.
+ */
+const writer =
+  (manager: ModuleManager<ModuleName, Context>, settle: () => void, context: Context): Write =>
+  (source, name, value) => {
+    manager.set(source, name, value)
+    settle()
+    if (name === 'physics' && manager.state(name).enabled) context.lives.physics?.start()
+  }
+
+/**
+ * The words written applied, and the stats panels following them (`statsPanels.follow`): what
+ * `settle` does after each write. A word written while they are applied — a module's stop hook that
+ * writes one, as a stats panel's close gives back the page's words its switches held — is taken in
+ * the layer at once and applied once the apply under way is done, again until none is left: an
+ * apply never runs inside another, whose modules to run it decided before the word (one stopped
+ * there started again over it), nor a panel follows a run half stopped (mounted again, orphaned).
+ */
+function settler(
+  manager: ModuleManager<ModuleName, Context>,
+  context: Context,
+  host: ModulesHost,
+  follow: () => boolean,
+) {
+  let settling = false,
+    pending = false
+  return () => {
+    if (settling) return void (pending = true)
+    settling = true
+    try {
+      do {
+        pending = false
+        context.panel = host.canvas.parentElement ?? undefined
+        const drawn = manager.apply(context).some((ran) => DRAWN[ran])
+        if (follow() || drawn) host.changed()
+      } while (pending)
+    } finally {
+      settling = false
+    }
   }
 }
 
