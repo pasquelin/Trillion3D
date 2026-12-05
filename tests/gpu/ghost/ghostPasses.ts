@@ -32,6 +32,8 @@ import { VIEW_PROBE_PRESET_LEVELS } from '../../../packages/sdk-core/src/bounce/
 import { REFLECTION_PRESET_LEVELS } from '../../../packages/sdk-core/src/contracts/reflectionLevels.ts'
 import { SHADOW_PRESET_LEVELS } from '../../../packages/sdk-core/src/contracts/shadowOptions.ts'
 import { screenReflectionTemporalRequired } from '../../../packages/sdk-browser/src/lighting/screenSpaceTracing/settings.ts'
+import { SCREEN_REFLECTION_FILTER_MOST } from '../../../packages/sdk-browser/src/lighting/screenSpaceTracing/temporalWgsl.ts'
+import { INDIRECT_HISTORY_MOST } from '../../../packages/sdk-browser/src/lighting/screenSpaceTracing/denoise/accumulationWgsl.ts'
 
 export interface PassLaw {
   /** The images a history that followed a change takes to forget the view before it, under one
@@ -174,20 +176,11 @@ const SHADOW_MAPS: PassLaw = {
   owed: {},
 }
 
-/** The images the screen reflections' filter averages: it blends each new image in by one eighth
- *  (`HISTORY_BLEND`, `lighting/screenSpaceTracing/temporalWgsl.ts`), keeping seven eighths of its
- *  history — an average of `most + 1` (`imagesToForget`). */
-const SCREEN_REFLECTION_MOST = 7
-/** The images the screen indirect light's accumulation averages at most: its history is capped at
- *  128 samples less the new image's one at least (`INDIRECT_TARGET_SAMPLES`,
- *  `lighting/screenSpaceTracing/denoise/accumulationWgsl.ts`). */
-const SCREEN_INDIRECT_MOST = 127
-
 /** The screen-space traces' (`lighting/screenSpaceTracing/`), where the view's settings name the
  *  screen's method (`ScreenSpaceTracingOptions`): none else. At rest: the reflections' filter, where
  *  it runs (`screenReflectionTemporalRequired`), forgets a change within `imagesToForget` of its
- *  images, the indirect light's accumulation, where its denoiser accumulates, within those of its
- *  own; the longer. In motion: a pixel that stood nowhere in the last image — off its screen, or
+ *  images (`SCREEN_REFLECTION_FILTER_MOST`), the indirect light's accumulation, where its denoiser
+ *  accumulates, within those of its own (`INDIRECT_HISTORY_MOST`); the longer. In motion: a pixel that stood nowhere in the last image — off its screen, or
  *  behind its eye (`surfaceStood`, `lighting/bounce/screen/vectorsWgsl.ts`) — takes the new image
  *  alone, one the block's vector carries is read where it stood: none of the mover. Their rays read
  *  the last lit image wherever the mover stands on it, the light it bounces past its boxes onto the
@@ -204,8 +197,8 @@ const SCREEN_TRACES: PassLaw = {
       values.screenGiDenoiser &&
       values.screenGiDenoiserTemporal
     return Math.max(
-      filters ? imagesToForget(SCREEN_REFLECTION_MOST) : 0,
-      accumulates ? imagesToForget(SCREEN_INDIRECT_MOST) : 0,
+      filters ? imagesToForget(SCREEN_REFLECTION_FILTER_MOST) : 0,
+      accumulates ? imagesToForget(INDIRECT_HISTORY_MOST) : 0,
     )
   },
   follows: () => 0,

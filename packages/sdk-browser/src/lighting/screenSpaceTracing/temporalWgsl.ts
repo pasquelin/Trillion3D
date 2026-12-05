@@ -10,6 +10,8 @@ export const TEMPORAL_HISTORY_BINDING = 16
 
 /** The blend of the history with each new image: one eighth. */
 const HISTORY_BLEND = 8
+/** The images the filter averages, less the new one: it keeps `HISTORY_BLEND - 1` parts of its history to the new image's one (`imagesToForget`). */
+export const SCREEN_REFLECTION_FILTER_MOST = HISTORY_BLEND - 1
 
 /** The bindings of the history and of the result, the luma-chroma conversions, the history load and the filter's weights. */
 const TEMPORAL_DECLARATIONS_TEXT = `@group(${SCREEN_SPACE_GROUP}) @binding(${TEMPORAL_HISTORY_BINDING}) var historyImage:texture_2d<f32>;
