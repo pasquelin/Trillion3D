@@ -12,6 +12,7 @@ import { dispatchRows, WORKGROUP_THREADS } from '../../gpu/dispatch/grid.ts'
 import { createReadbackRing } from '../../gpu/core/readbackRing.ts'
 import { MAX_STREAMING_REQUESTS } from './atlasRequests.ts'
 import { STREAM_BLOCK, STREAM_ENTRIES, STREAMING_SHADER } from './streamingWgsl.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 const PASS: GPUComputePassDescriptor = { label: 'Trillion3D mesh field streaming' }
 
@@ -110,11 +111,7 @@ function dispatchStreaming(
 /** The block the passes read and the list of requests they write. */
 function createStreamingBuffers(device: GPUDevice) {
   return {
-    params: device.createBuffer({
-      label: 'Trillion3D mesh field streaming block',
-      size: STREAM_BLOCK.words * 4,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    }),
+    params: uniformBuffer(device, 'Trillion3D mesh field streaming block', STREAM_BLOCK.words * 4),
     requests: device.createBuffer({
       label: 'Trillion3D mesh field requests',
       size: REQUEST_BYTES,

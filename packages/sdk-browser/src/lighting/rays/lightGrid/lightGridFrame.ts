@@ -31,6 +31,7 @@ import {
   LIGHT_GRID_PARAM_WORDS,
   lightGridBuildProgram,
 } from './lightGridWgsl.ts'
+import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
 /** The usage of the grid's texture: written by the builder, read by the lookups, its header written by the host. */
 const usage = () => GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.COPY_DST
@@ -127,11 +128,11 @@ function createLightGridHolder(device: GPUDevice) {
   let preparedImage = -1
   let prepared: GPUTextureView | undefined
   let recordsBuffer: GPUBuffer | undefined
-  const params = device.createBuffer({
-    label: 'Trillion3D light grid parameters',
-    size: LIGHT_GRID_PARAM_WORDS * 4,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const params = uniformBuffer(
+    device,
+    'Trillion3D light grid parameters',
+    LIGHT_GRID_PARAM_WORDS * 4,
+  )
   const paramWords = new Uint32Array(LIGHT_GRID_PARAM_WORDS)
   const paramFloats = new Float32Array(paramWords.buffer)
   let group: GPUBindGroup | undefined
