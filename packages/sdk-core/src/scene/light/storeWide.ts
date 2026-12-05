@@ -1,6 +1,6 @@
 import type { SceneLightingView } from './contracts.ts'
 import { type SceneEnvironment, validateSceneEnvironment } from '../core/environment.ts'
-import { imageAloneMoved, skyEnvironmentMoved } from './environmentBlock.ts'
+import { onlyImageAloneMoved, skyEnvironmentMoved } from './environmentBlock.ts'
 import { publish, type LightTable } from './storeTable.ts'
 
 /**
@@ -18,9 +18,11 @@ export function setTableEnvironment(table: LightTable, next: SceneEnvironment) {
   if (change === 'same') return false
   // The sharpening, the vignette, the fog: no light is carried otherwise.
   if (change === 'untransported') table.notTransport++
-  // The cube captures draw the fog and the exposure some lights blend in, never what is laid on the
-  // image after the lighting: the sharpening, the vignette, the curve (`imageAloneMoved`).
-  if (!held || !imageAloneMoved(held, table.environment.current!)) table.sceneWide++
+  // The cube captures draw the fog, never what is laid on the image after the lighting: the
+  // sharpening, the vignette, the curve, the exposure — which lights them only through the lights
+  // that blend it in, followed by their sight (`onlyImageAloneMoved`).
+  // None held reads as the empty one: its defaults.
+  if (!onlyImageAloneMoved(held ?? {}, table.environment.current!)) table.sceneWide++
   table.suns.environmentChanged()
   publish(table, skyEnvironmentMoved(held, table.environment.current!))
   return true
