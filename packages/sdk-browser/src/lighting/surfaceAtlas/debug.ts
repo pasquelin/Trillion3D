@@ -15,6 +15,7 @@ import { CANVAS_FORMAT } from '../../gpu/core/canvasFormat.ts'
 import type { SurfaceAtlases } from './atlases.ts'
 import { ATLAS_VIEW_UNIFORM, ATLAS_VIEW_WGSL, TILE_LOCKED } from './debugWgsl.ts'
 import { TILE } from './layout.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /**
  * THE VIEWS OF THE ATLAS (the diagnostic modes `surface-atlas-…`): the whole atlas drawn onto the
@@ -139,11 +140,11 @@ const atlasGroup = (
 /** The viewer of the atlas on `device`. */
 export function createAtlasViewer(device: GPUDevice) {
   const { layout, pipeline } = createViewerPipeline(device)
-  const uniform = device.createBuffer({
-    label: 'Trillion3D surface atlas view uniform',
-    size: ATLAS_VIEW_UNIFORM.words * 4,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const uniform = uniformBuffer(
+    device,
+    'Trillion3D surface atlas view uniform',
+    ATLAS_VIEW_UNIFORM.words * 4,
+  )
   const words = new Uint32Array(ATLAS_VIEW_UNIFORM.words)
   const floats = new Float32Array(words.buffer)
   const info: TileInfo = { buffer: undefined, words: new Uint32Array(0) }

@@ -8,6 +8,7 @@ import type { LandingGate } from '../deferred/compileLedger.ts'
 import { createKernel } from './kernel.ts'
 import { CLEAR_BLOCKS_WGSL, CLEAR_GROUP } from './compressWgsl.ts'
 import { BLOCK, BLOCK_LAYERS, CAPTURE_PARAMS, stagingOf } from './layout.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /**
  * THE COMPRESSED ATLAS, ON THE HOST. A block-compressed texture is no storage texture, and WebGPU has
@@ -79,11 +80,7 @@ export function createBlockClear(device: GPUDevice) {
     [computeBufferEntry(7, 'storage')],
     { parameterBytes: CAPTURE_PARAMS.words * 4 },
   )
-  const params = device.createBuffer({
-    label: `${label} parameters`,
-    size: CAPTURE_PARAMS.words * 4,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const params = uniformBuffer(device, `${label} parameters`, CAPTURE_PARAMS.words * 4)
   const words = new Uint32Array(CAPTURE_PARAMS.words)
   return {
     /** Whether the program is compiled. */

@@ -15,6 +15,7 @@ import {
   MATERIAL_WORDS,
   materialPropertiesLines,
 } from './materialPropertiesText.ts'
+import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
 /**
  * THE MATERIAL OF THE PIXEL UNDER THE CURSOR printed over the image (`material-properties`). One thread reads the pixel the cursor (`debugPixelX`, `debugPixelY`; the middle of the
@@ -123,11 +124,7 @@ function encodeMaterialProperties(
 
 /** What the material properties view keeps between images: the cursor's uniform, the kernel's result and its readback, made at the first image the view is shown. */
 export function createMaterialProperties(device: GPUDevice) {
-  const query = device.createBuffer({
-    label: 'Trillion3D debug material properties query',
-    size: 16,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const query = uniformBuffer(device, 'Trillion3D debug material properties query', 16)
   const found = device.createBuffer({
     label: 'Trillion3D debug material properties result',
     size: FOUND_BYTES,

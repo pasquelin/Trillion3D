@@ -12,6 +12,7 @@ import {
 } from '../../../modules/hair/debugLines/engine.ts'
 import { debugColor } from '../../../diagnostic/see/debugLines.ts'
 import { LINES_FINISH_WGSL } from './gpuLinesFinishWgsl.ts'
+import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
 /**
  * THE LINES THE GPU APPENDS, one mechanism for every view that draws what a kernel finds: the kernel appends lines (`gpuLineSink`) to a buffer of its own with one atomic count, a
@@ -188,11 +189,7 @@ export function createGpuLines(device: GPUDevice, capacity = GPU_LINE_CAPACITY) 
     uniform(name: string, data: ArrayBuffer) {
       let buffer = uniforms.get(name)
       if (!buffer) {
-        buffer = device.createBuffer({
-          label: `${LABEL} ${name}`,
-          size: data.byteLength,
-          usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-        })
+        buffer = uniformBuffer(device, `${LABEL} ${name}`, data.byteLength)
         uniforms.set(name, buffer)
       }
       device.queue.writeBuffer(buffer, 0, data)

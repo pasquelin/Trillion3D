@@ -20,6 +20,7 @@ import { classesLanded } from '../../deferred/fullscreen.ts'
 import { imprintClassesCompiled } from './imprintClasses.ts'
 import type { ShadeClasses } from '../../../visibility/passes/shadePipelines.ts'
 import type { ImprintImage } from './raster.ts'
+import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
 /**
  * THE SHADING OF A CAPTURE: the engine's material classes shade the surfaces an imprint raster drew
@@ -98,11 +99,7 @@ function writeUniform(
 
 /** The uniform buffer of the resolve. */
 const createResolveUniform = (device: GPUDevice) =>
-  device.createBuffer({
-    label: 'Trillion3D imprint capture resolve uniform',
-    size: SHADE_UNIFORM_BYTES,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  uniformBuffer(device, 'Trillion3D imprint capture resolve uniform', SHADE_UNIFORM_BYTES)
 
 /** Each class of `classes` over `keys` shaded over its bin of `bins`, in `pass`: one the device
  *  refused skipped, its imprints unshaded, as the image's surfaces are (`materialPasses.ts`). */
