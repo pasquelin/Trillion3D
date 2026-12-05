@@ -19,8 +19,10 @@ const plainView = () => ({
   clipPlane: [0, 0, 0, 0],
 })
 
-test('the block holds the hundred and twenty-eight words the host allocates', () => {
-  assert.equal(VIEW_BLOCK_WORDS, 128)
+test('the block holds the hundred and thirty-two words the host allocates', () => {
+  // A uniform block is a whole number of sixteen bytes: the first placement made since the last
+  // drawn frame (`bornFirst`) opened four words past the hundred and twenty-eight.
+  assert.equal(VIEW_BLOCK_WORDS, 132)
   // The buffer is allocated from the same number the kernels read by: one source, no drift.
 })
 
@@ -85,6 +87,8 @@ test('every field starts where WGSL puts it, by its own alignment', () => {
     ['bucketMaxZ', 126],
     // The rows the camera's cut asks for and never draws (`asking.ts`), in the word left behind.
     ['askCount', 127],
+    // The first placement made since the last drawn frame, which the occlusion sees.
+    ['bornFirst', 128],
   ]
   for (const [field, word] of asWritten) assert.equal(viewWord(field), word, field)
 })
@@ -113,7 +117,7 @@ test('the struct the kernels bind is the one the table describes, in order', () 
       'spareA:u32,spareB:u32,candCap:u32,viewDistanceScale:f32,primitiveDistanceScale:f32,' +
       'eye:array<vec4u,2>,clipPlane:vec4f,filterBase:u32,' +
       'hardwareEdge:f32,softwareRaster:u32,tessellation:u32,depthBuckets:u32,bucketMinZ:f32,bucketMaxZ:f32,' +
-      'askCount:u32,}',
+      'askCount:u32,bornFirst:u32,}',
   )
   // And the shipped shader carries that exact struct, not a copy of it.
   assert.ok(DAG_SELECTION_SHADER.includes(VIEW_UNIFORM_STRUCT))

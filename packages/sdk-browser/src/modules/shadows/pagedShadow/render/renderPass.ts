@@ -76,6 +76,7 @@ import {
 import { createAtlasRaster, type AtlasFrame } from '../../classic/atlas/atlasRaster.ts'
 import { pagedShadowOcclusionContext, pagedShadowTwoPass } from '../occlusion/occlusionPass.ts'
 import {
+  keepDescentBorn,
   preparePagedShadowDescent,
   pagedShadowDescentGrowth,
   type DescentSizes,
@@ -246,6 +247,8 @@ export function encodePagedShadowRender(
   const stats = (ctx.stats ??= { passes: 0, records: 0, roomLimited: false, empty: false })
   if (!sizeLists(ctx, res, scene, frame, passes)) return said(stats, 0, 0, true, false)
   const work = bindFrame(ctx, res, scene, frame, room, passes)
+  // The pyramid this frame builds counts the placements made from its encode on, applied at its submit.
+  keepDescentBorn(encoder, res, scene.descent)
   writeWork(work, res, scene, frame, passes, empty)
   pagedShadowEncodeRaster(encoder, work)
   // The leaves the shadow views asked for, to the streaming: copied behind the descent that wrote

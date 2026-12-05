@@ -37,6 +37,7 @@ import {
 import { later, quietNow } from '../quietWindow.ts'
 import { mergeReady, place, quietRun, setView, stepCell } from './stepping.ts'
 import { stepSpan } from '../residentWait.ts'
+import { assemblyOf } from './assemblyOf.ts'
 
 /** `mesh` joins the group `key` its batch, casting and switches name, to be placed once quiet —
  *  `changing`: by a change in place (`Joined.changing`) —; none for a mesh that joins no assembly,
@@ -296,6 +297,9 @@ export function createWorldAssemblies(parts: Parts) {
     /** One step before a frame: quiet placements placed in their cells, quiet cells merged, merged
      *  cells resident given way to. True while something waits on a frame. */
     step: (session: ModelSession | undefined) => !state.disposed && stepAll(state, session),
+    /** The run-time assembly `object` is placed in now, or `null` (`assemblyOf.ts`): read in O(1),
+     *  for `world.diagnostic.assemblyOf`. */
+    of: (object: Object3D) => assemblyOf(state, object),
     /** The world is gone (`runtime.ts`). */
     dispose: () => dispose(state),
   }

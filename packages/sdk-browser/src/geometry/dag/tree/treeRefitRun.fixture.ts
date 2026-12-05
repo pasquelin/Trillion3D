@@ -38,6 +38,8 @@ import {
   FRAME_TABLE,
   MARK_WORD,
   PARENT_WORD,
+  STAND_IN_FREE,
+  STAND_IN_WORD,
   ROOT_WORD,
 } from '../frameTable.ts'
 import { f32Bits, fromF32Bits } from '../../../../../math/src/float/bits.ts'
@@ -55,7 +57,7 @@ function treeTableOf(tree: PlacementTree) {
 }
 
 /** Each placement's frame words the refit and the leaves read: its root, its mark, the distances it
- *  is drawn at, the node of the group above its root. */
+ *  is drawn at, the node of the group above its root and the stand-in it gives way to. */
 const frameWords = (dag: PackedDag) =>
   Array.from({ length: dag.worldSources.length * FRAME_ROW_WORDS }, (_, k) => {
     const w = Math.floor(k / FRAME_ROW_WORDS),
@@ -63,6 +65,7 @@ const frameWords = (dag: PackedDag) =>
     if (at === ROOT_WORD) return dag.rootNodes[w]
     if (at === MARK_WORD) return dag.mark[w]
     if (at === PARENT_WORD) return dag.parentNode?.[w] ?? NO_INDEX
+    if (at === STAND_IN_WORD) return dag.standIn?.[w] ?? STAND_IN_FREE
     const distance = drawDistanceAt(dag.drawDistance, w)
     if (at === DRAW_NEAR_WORD) return f32Bits(distance?.min ?? 0)
     return at === DRAW_FAR_WORD ? f32Bits(distance?.max ?? 0) : 0

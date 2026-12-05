@@ -201,6 +201,7 @@ function writeOcclusion(target: Float32Array, ints: Uint32Array, uniforms: Selec
   target[W('viewDistanceScale')] = uniforms.viewDistanceScale ?? 1
   target[W('primitiveDistanceScale')] = uniforms.primitiveDistanceScale ?? 1
   ints[W('occlusion')] = occlusion
+  ints[W('bornFirst')] = uniforms.bornFirst ?? 0
   if (!twoPassOf(uniforms)) return
   target.set(uniforms.prevViewProj!, W('prevViewProj'))
   target.set(uniforms.prevDepthMap!, W('prevDepthMap'))

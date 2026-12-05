@@ -58,6 +58,8 @@ const config: KnipConfig = {
         'bench/kit/workerBoot.ts',
         // The cost model's command lines: the scale laws' sweeps, the model itself.
         'bench/dawn/{laws/sweep,laws/cook,laws/table,model/run}.ts',
+        // The visible law on Dawn (#1618), launched by hand, and the one path it spawns by file a process.
+        'bench/dawn/laws/visible/{run,path}.ts',
         // The water and anisotropy costs on Dawn, launched by hand.
         'bench/dawn/costs/{waterCost,anisotropyCost}.ts',
         // The reference matrix's digest of a run and its report, launched by hand (#1598).

@@ -55,7 +55,7 @@ const convergedPoses = new WeakMap<object, ConvergedPose>()
  *  size its images were drawn at copied (`gpu.targetSize` is written in place). */
 const keepConverged = (rt: WebgpuPagesRuntime, textures: WebgpuTileStreamer, phases: number) =>
   convergedPoses.set(rt.run.gate.hold, {
-    frame: rt.run.frame,
+    image: rt.run.images,
     served: textures.residency.tally.served,
     phases,
     width: rt.gpu.targetSize[0],

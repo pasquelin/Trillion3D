@@ -238,7 +238,7 @@ function frameOf(
     quality,
     projection,
     exposure: pre.shown,
-    cameras: { frame: rt.run.frame, before: previousCameraOf(rt) },
+    cameras: { image: rt.run.images, before: previousCameraOf(rt) },
     temporal,
   })
   frame.encoder = encoder
@@ -249,7 +249,7 @@ function frameOf(
   frame.quality = quality
   frame.projection = taaRenderProjection(rt, cam, projection)
   frame.exposure = pre.shown
-  frame.cameras.frame = rt.run.frame
+  frame.cameras.image = rt.run.images
   frame.cameras.before = previousCameraOf(rt)
   frame.temporal = temporal
   return frame

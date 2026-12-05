@@ -1,4 +1,5 @@
 import type { FieldSkyOcclusionSettings } from '../../../../../sdk-core/src/contracts/fieldSkyOcclusionOptions.ts'
+import { linkHistories, stampFor } from '../../../gpu/core/stampOnSubmit.ts'
 import { dispatchOn } from '../../../gpu/core/computeStages.ts'
 import { ComputeRun } from '../../../gpu/core/lazyComputePass.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
@@ -242,7 +243,12 @@ function dfaoViewOf(state: DfaoState, device: GPUDevice, inputs: DfaoInputs) {
   asked.extent = inputs.image.extent
   asked.objects = objectCapacity(inputs.objects?.count ?? 0)
   asked.perTile = inputs.settings.objectsPerCullTile
-  return ensureDfaoView(state, device, asked)
+  const before = state.view,
+    view = ensureDfaoView(state, device, asked)
+  // A view made now is linked before its first stamp: its history is its state's, a reset of the
+  // state one of the view's.
+  if (view && view !== before) linkHistories(state, view)
+  return view
 }
 
 /** What the image's uniform and groups are given, written over at each image (`uploadDfao`): frame
@@ -312,9 +318,11 @@ function encodeDfaoChain(
   )
   encodePack(programs, view, lit ? dfaoPackFrom(device, programs, view, lit) : groups[PACKS[at]])
   steps.end()
-  view.historyAt = at
-  view.historyValid = settings.useHistory
-  const last = (view.lastView ??= [0, 0])
+  // The next image's history once this one is submitted (`stampFor`): a dropped image leaves it.
+  const next = stampFor(encoder, view)
+  next.set('historyAt', at)
+  next.set('historyValid', settings.useHistory)
+  const last = next.list('lastView', 2)
   last[0] = Math.floor(image.view[0] / AO_DOWNSAMPLE)
   last[1] = Math.floor(image.view[1] / AO_DOWNSAMPLE)
 }

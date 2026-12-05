@@ -1,7 +1,7 @@
 import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 import { waited } from '../../../../sdk-core/src/runtime/sharedRead.ts'
 
-/** @internal How long a page stays hidden before its worlds give their GPU back, ms: a glance at another tab
+/** How long a page stays hidden before its worlds give their GPU back, ms: a glance at another tab
  *  keeps the scene drawn; a page left behind holds none of the GPU's memory. Counted from the moment
  *  the page was hidden, or from the moment nobody waited on the world any more, whichever is later
  *  (`watchPageLeave`). */

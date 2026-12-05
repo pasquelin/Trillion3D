@@ -1,12 +1,6 @@
 import type { ClusterRoot } from '../geometry/selection/types.ts'
 import { worldMoved } from '../geometry/selection/rootWorld.ts'
-import {
-  rowCasting,
-  rowDrawDistance,
-  rowRootParent,
-  sameRootParent,
-  type PlacementRows,
-} from './rows/rows.ts'
+import { rowCasting, rowDrawDistance, type PlacementRows } from './rows/rows.ts'
 import { sameDrawDistanceAt } from '../geometry/dag/drawDistance.ts'
 import { settleRoot } from './hidden.ts'
 import { markCasting } from '../visibility/shader/castingMark.ts'
@@ -70,13 +64,11 @@ function followOwner<T>(
   return reseated
 }
 
-/** `root` an instance of the assembly its row names now (`PlacementRows.rootParent`): true when the
- *  group above its root changed. */
+/** Whether the group above `root`'s root changed on its row since it last followed it
+ *  (`PlacementRows.parentMoved`): the row holds the group, the root no copy of it (#1618). */
 function followRootParent(root: ClusterRoot<unknown>) {
-  const next = rowRootParent(root.placement!)
-  if (sameRootParent(root.rootParent, next)) return false
-  root.rootParent = next
-  return true
+  const { rows, index } = root.placement!
+  return !!rows.parentMoved?.delete(index)
 }
 
 /** The rank of the root that reads row `index` of `rows`, or -1 when none does. */
@@ -100,9 +92,9 @@ export const forgetRowRoots = (roots: readonly object[]) => {
  * Brings the roots of rows `from` to `to` level with what the owner wrote in them: each root's
  * world is already the row (a view), so only what the engine DERIVES from it follows — its world
  * box, taken when read (`worldMoved`), its parked flag, its shadowless and far-shadow bits
- * (`ClusterRoot.mark`), the distances it is drawn at (`ClusterRoot.drawDistance`) and the group
- * above its root, an instance of an assembly's (`ClusterRoot.rootParent`), which `flip` hands to a GPU
- * cut when the engine has one. `posed` hears the rank of every root the
+ * (`ClusterRoot.mark`), the distances it is drawn at (`ClusterRoot.drawDistance`) and whether the
+ * group above its root, an instance of an assembly's, changed on its row (`PlacementRows.parentMoved`)
+ * — the row holds it, the root none —, which `flip` hands to a GPU cut when the engine has one. `posed` hears the rank of every root the
  * rows pose, with the pose it now has — never forced: a row taken or parked where it stands is
  * shown or hidden, not moved —, and says whether it moved (`MOVE_*`). A root that began or stopped
  * casting is not made a moving caster for it. `follow` names each root that reads a written row,

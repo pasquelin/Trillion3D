@@ -1,7 +1,7 @@
 import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 import { sampleWebgpuFrame } from './signature.ts'
 import { CPU_STEP } from '../../diagnostic/time/stage/cpuStepTable.ts'
-import { beginTaaFrame } from '../../post/taa/frame.ts'
+import { beginTaaFrame, undoTaaFrame } from '../../post/taa/frame.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { frameTargetsAwaited, madePending } from '../prepare/targetGrant.ts'
 import { asidePending, swapAsideTargets } from '../prepare/targetsAside.ts'
@@ -10,15 +10,21 @@ import { presentHeld } from './present.ts'
 import { awaitsSlot } from './slot.ts'
 import { deviceAnswering, targetsAwaitedOn } from './deviceAnswer.ts'
 import { NOISE_PHASE, unsettledMask } from './unsettled.ts'
-import { traceDrawnFrame, traceHeldOnAnswer } from '../../diagnostic/why/holdTrace.ts'
+import {
+  dropDrawnFrame,
+  noteDrawnFrame,
+  traceDrawnFrame,
+  traceHeldOnAnswer,
+} from '../../diagnostic/why/holdTrace.ts'
 import { beginNoiseImage } from '../render/noiseFrame.ts'
 import { taaRuns } from '../backend/state/renderScale.ts'
 import { drawsEveryImage } from './everyImage.ts'
-import { recordDrawn, recordHeld } from '../../diagnostic/why/image.ts'
+import { recordDrawn, recordHeld, recordNotDrawn } from '../../diagnostic/why/image.ts'
+import { drawnForSlot, mainDrawn } from './slotShown.ts'
 import { noteHeldEmpty } from '../../diagnostic/why/heldCensus.ts'
 import { BECAUSE, DRAWN_BECAUSE, VERDICT } from '../../diagnostic/why/names.ts'
 import { isFinalImage } from '../render/finalImage.ts'
-import { heldStill } from './imageNumber.ts'
+import { composedImageNumber, heldStill } from './imageNumber.ts'
 import { lowestBit } from '../../../../math/src/scalar/bits.ts'
 import { isAsked } from '../../diagnostic/time/gpu/cadence.ts'
 /**
@@ -185,17 +191,61 @@ export function holdWebgpuFrame(rt: WebgpuPagesRuntime, device: GPUDevice) {
   return true
 }
 
-/** A drawn image, `because` the reason it is drawn by (`BECAUSE`): it enters the accumulation and
- *  is recorded (`recordDrawn`). */
+/** An image asked, `because` the reason it is drawn by (`BECAUSE`): it enters the accumulation, its
+ *  verdict noted (`run.imageAsked`) — published and traced once it is submitted (`imageDrawn`), or
+ *  as not drawn (`imageNotDrawn`), never here. */
 function drawImage(rt: WebgpuPagesRuntime, verdict: number, because: number, unsettled: number) {
-  const { run } = rt
-  if (rt.diag.traceEnabled) traceDrawnFrame(rt, verdict, because, unsettled)
-  // Only an image that is drawn enters the accumulation: a held one leaves it as is (#26).
+  const { run } = rt,
+    asked = run.imageAsked
+  // The decision as the hold took it, traced once the image is submitted (`imageDrawn`).
+  if (rt.diag.traceEnabled) noteDrawnFrame(rt, verdict, because, unsettled)
+  // Only an image that is drawn enters the accumulation: a held one leaves it as is (#26), and one
+  // not drawn puts it back (`undoTaaFrame`).
   beginTaaFrame(rt, run.gate.cam)
   run.frameHeld = false
   run.heldEmpty = false
-  recordDrawn(rt, verdict, because, unsettled)
+  asked.verdict = verdict
+  asked.because = because
+  asked.unsettled = unsettled
+  asked.forSlot = false
   return false
+}
+
+/** The image asked of the drawn view was drawn at the frame's pose and submitted: recorded
+ *  (`recordDrawn`), and its poses the ones the next frame keeps (`posesDrawn`). One the frame pace
+ *  puts on the canvas at its slot, a refresh or more on (`forSlot`), is not on it yet: recorded
+ *  `drawnOwed`, shown at its present (`slotShown.ts`). Once an image. */
+export function imageDrawn(rt: WebgpuPagesRuntime) {
+  const { run } = rt,
+    asked = run.imageAsked
+  if (asked.verdict < 0) return
+  traceDrawnFrame(rt)
+  if (asked.forSlot)
+    drawnForSlot(
+      rt,
+      asked.verdict,
+      asked.because,
+      recordDrawn(rt, VERDICT.drawnOwed, asked.because, asked.unsettled),
+    )
+  else {
+    recordDrawn(rt, asked.verdict, asked.because, asked.unsettled)
+    if (rt.views.active === rt.views.main) mainDrawn(run, composedImageNumber(rt))
+  }
+  asked.verdict = -1
+  run.gpuSelection?.posesDrawn()
+}
+
+/** The image asked of the drawn view was not drawn, for `reason` (`NOT_DRAWN`): recorded so
+ *  (`recordNotDrawn`), never as drawn; its temporal clocks put back (`undoTaaFrame`) and its poses
+ *  not kept (`posesDrawn` not called), so that it advances neither; the next frame asks again
+ *  (`notDrawn`, `unsettled.ts`). The first reason said stands: once an image. */
+export function imageNotDrawn(rt: WebgpuPagesRuntime, reason: number) {
+  const asked = rt.run.imageAsked
+  if (asked.verdict < 0) return
+  undoTaaFrame(rt)
+  dropDrawnFrame(rt)
+  recordNotDrawn(rt, asked.because, asked.unsettled, reason)
+  asked.verdict = -1
 }
 
 /** Whether the session's draws are forced (`WebgpuTimingState.forced`): the one integer test of
