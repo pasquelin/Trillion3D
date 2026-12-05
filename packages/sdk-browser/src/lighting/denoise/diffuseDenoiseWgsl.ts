@@ -172,18 +172,9 @@ fn diffusePreConvolve(@builtin(global_invocation_id) gid:vec3u){
 /** The neighbourhood the history is bounded by: the seven by seven pixels about the pixel. */
 const REJECTION_RADIUS = 3
 
-/**
- * THE ACCUMULATION IN TIME OF THE DIFFUSE SIGNAL (`diffuseTemporal`, a thread a pixel): the pre-convolved sample of this image (the source) blended with the history, the last image's result.
- *  - where the pixel stood and the history gathered there, as the shadow's (`historyWgsl`): the four texels around the place, each weighed by its bilinear share and by its plane distance and normals'
- *    agreement against the surface the last image kept there, within three times the smaller of the two pixels' reach; the colour times the pre-exposure's change since;
- *  - its rejection: the neighbourhood's mean colours (each sample brought to one) over the seven by seven pixels about the pixel, each weighed by its plane distance within the pixel's own reach, give a
- *    box (the least and the greatest of those that weighed) which the history's mean colour is brought into; no sample in the neighbourhood (weighed or not, the pixel's own whole when it has one, all of
- *    them whole where it has none) leaves no history;
- *  - the blend: the history is kept up to the weight the signal is held to (`DIFFUSE_TARGETED_SAMPLES`) less the sample's, the sum is the result.
- */
-export const diffuseTemporalWgsl = () =>
-  wgslProgram(
-    `@group(${G}) @binding(${D.historyB}) var historyB:texture_2d<f32>;
+/** The history read at `uv` (`dfHistory`): the bilinear taps of the last image that kept a sample and whose surface is not lost, each
+ *  weighed by its share and by the base's plane. */
+const DIFFUSE_HISTORY = `@group(${G}) @binding(${D.historyB}) var historyB:texture_2d<f32>;
 fn dfHistory(base:SdSurface,uv:vec2f)->DfSample{
  let size=vec2i(dnParams.previous.xy);
  let spot=uv*vec2f(size)-vec2f(0.5);
@@ -203,7 +194,20 @@ fn dfHistory(base:SdSurface,uv:vec2f)->DfSample{
   sum=dfAdd(sum,dfScale(DfSample(n,textureLoad(historyA,texel,0)*n),w));
  }
  return sum;
-}
+}`
+
+/**
+ * THE ACCUMULATION IN TIME OF THE DIFFUSE SIGNAL (`diffuseTemporal`, a thread a pixel): the pre-convolved sample of this image (the source) blended with the history, the last image's result.
+ *  - where the pixel stood and the history gathered there, as the shadow's (`historyWgsl`): the four texels around the place, each weighed by its bilinear share and by its plane distance and normals'
+ *    agreement against the surface the last image kept there, within three times the smaller of the two pixels' reach; the colour times the pre-exposure's change since;
+ *  - its rejection: the neighbourhood's mean colours (each sample brought to one) over the seven by seven pixels about the pixel, each weighed by its plane distance within the pixel's own reach, give a
+ *    box (the least and the greatest of those that weighed) which the history's mean colour is brought into; no sample in the neighbourhood (weighed or not, the pixel's own whole when it has one, all of
+ *    them whole where it has none) leaves no history;
+ *  - the blend: the history is kept up to the weight the signal is held to (`DIFFUSE_TARGETED_SAMPLES`) less the sample's, the sum is the result.
+ */
+export const diffuseTemporalWgsl = () =>
+  wgslProgram(
+    `${DIFFUSE_HISTORY}
 @compute @workgroup_size(${SIDE},${SIDE})
 fn diffuseTemporal(@builtin(global_invocation_id) gid:vec3u){
  let id=sdPixelOf(gid.xy);

@@ -63,6 +63,14 @@ fn lgBoxOverlapsCone(lo:vec3f,hi:vec3f,apex:vec3f,axis:vec3f,cosTheta:f32,radius
 }`,
 )
 
+/** The builder's records, parameters and output, and the write of the word `i` of the grid. */
+const BUILD_BINDINGS = `struct LgLight{place:vec4f,axis:vec4f,tag:vec4u,}
+struct LgParams{boundMin:vec4f,boundMax:vec4f,resolution:u32,maxCount:u32,axis:u32,finite:u32,countsAt:u32,dataAt:u32,bytes:u32,stride:u32,}
+@group(0) @binding(${B.params}) var<uniform> lp:LgParams;
+@group(0) @binding(${B.lights}) var<storage,read> lights:array<LgLight>;
+@group(0) @binding(${B.grid}) var grid:texture_storage_2d<r32uint,write>;
+fn lgPut(i:u32,value:u32){textureStore(grid,${TEXEL},vec4u(value));}`
+
 /**
  * THE LIGHT GRID'S BUILDER (`lightGridBuild`, a thread a cell of each axis): the box that holds the reach of the local lights (`lp.boundMin` to `lp.boundMax`) is cut in `lp.resolution` cells a side seen along each of the three axes, and the cell
  * (x, y) of an axis keeps, in the order of the lights, those whose sphere of reach overlaps the cell's box, whose face is not behind it (a spot, a rectangle) and, for a spot, whose cone does; its count is a word at `lp.countsAt`
@@ -71,12 +79,7 @@ fn lgBoxOverlapsCone(lo:vec3f,hi:vec3f,apex:vec3f,axis:vec3f,cosTheta:f32,radius
  */
 export const lightGridBuildProgram = () =>
   wgslProgram(
-    `struct LgLight{place:vec4f,axis:vec4f,tag:vec4u,}
-struct LgParams{boundMin:vec4f,boundMax:vec4f,resolution:u32,maxCount:u32,axis:u32,finite:u32,countsAt:u32,dataAt:u32,bytes:u32,stride:u32,}
-@group(0) @binding(${B.params}) var<uniform> lp:LgParams;
-@group(0) @binding(${B.lights}) var<storage,read> lights:array<LgLight>;
-@group(0) @binding(${B.grid}) var grid:texture_storage_2d<r32uint,write>;
-fn lgPut(i:u32,value:u32){textureStore(grid,${TEXEL},vec4u(value));}
+    `${BUILD_BINDINGS}
 @compute @workgroup_size(${LIGHT_GRID_GROUP},${LIGHT_GRID_GROUP},1)
 fn ${LIGHT_GRID_ENTRY}(@builtin(global_invocation_id) id:vec3u){
  let res=lp.resolution;
