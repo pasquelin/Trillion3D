@@ -14,7 +14,8 @@ import type { RunEnd } from './captureRun.ts'
 import { CAPTURE_COPY_LAYOUT } from './captureWgsl.ts'
 import { putVec4 } from '../../gpu/core/fieldLayout.ts'
 import { CAPTURE_DIFFUSE_RESULT_MIPS } from '../../lighting/cubeCapture/layout.ts'
-import { captureEye, captureKey } from './schedule.ts'
+import { captureEye, captureKey, settleDrawn, type CaptureHeld } from './schedule.ts'
+import { encodeSeenRead, landSeen } from './seenRead.ts'
 import type { CaptureTargets } from './targets.ts'
 import { copyDistances } from './distances.ts'
 import type { CaptureRun, CaptureState } from './captureState.ts'
@@ -101,7 +102,8 @@ function copyFace(
   )
 }
 
-/** The mips, the filter and the diffuse light of the captured cube into capture layer `layer`, and its distances, in one submit. */
+/** The mips, the filter and the diffuse light of the captured cube into capture layer `layer`, and its distances, in one submit, with
+ *  the read-back of what it saw (`encodeSeenRead`). */
 function finish(s: CaptureState, t: CaptureTargets, layer: number, run: CaptureRun) {
   const { device, stage } = s
   const encoder = device.createCommandEncoder({ label: 'Trillion3D cube capture' })
@@ -113,7 +115,27 @@ function finish(s: CaptureState, t: CaptureTargets, layer: number, run: CaptureR
   copyDistances(encoder, t.distance, t.side, layer)
   if (run.settings.cubeCaptureDiffuse && t.resultMips.length === CAPTURE_DIFFUSE_RESULT_MIPS)
     encodeCaptureDiffuse(s.own, encoder, t, layer, run.settings.cubeCaptureDiffuseReference)
+  const read = encodeSeenRead(device, encoder, t)
   device.queue.submit([encoder.finish()])
+  return read
+}
+
+/** The capture `c`, held as `at`, made from the faces in the scratch cube of `t`, its drawing begun
+ *  at look `begun`: its cube written, it is no longer stale unless a change reached it since
+ *  (`settleDrawn`), and what it saw read back (`landSeen`). */
+function made(
+  s: CaptureState,
+  t: CaptureTargets,
+  c: ResolvedCubeCapture,
+  at: CaptureHeld,
+  begun: number,
+  run: CaptureRun,
+) {
+  const read = finish(s, t, at.layer, run)
+  settleDrawn(at, begun)
+  landSeen(read, at, captureEye(c), () => !s.disposed && s.held.get(c.id) === at)
+  s.version++
+  return 'made' as const
 }
 
 /** Draws the capture `c` aside and makes its cube; how it ended (`RunEnd`). */
@@ -130,9 +152,9 @@ export async function capture(
   const near = run.settings.cubeCaptureNearPlane
   const key = captureKey(c, run.settings, run.skyDistance)
   // The scene is drawn as it stands now, over the scratch cube: a capture redone stops, and a change
-  // from here on asks this one again.
+  // from here on asks this one again (`settleDrawn`).
   s.redo = undefined
-  at.stale = false
+  const begun = s.look
   try {
     await host.captureHdrViews({
       size: side * run.settings.cubeCaptureSupersample,
@@ -144,29 +166,29 @@ export async function capture(
     })
     // The cube array was made again while the faces were drawn: this capture's layer is another's now.
     if (s.disposed || s.targets !== t || s.held.get(c.id) !== at) return 'moved'
-    finish(s, t, at.layer, run)
+    // Seen from another point, or with other faces: what it saw before says nothing of it.
+    if (at.key !== key) at.seen = undefined
     at.key = key
     at.done = true
-    s.version++
-    return 'made'
+    return made(s, t, c, at, begun, run)
   } catch (error) {
     if (retryable(error)) return 'waits'
     at.key = key
+    settleDrawn(at, begun)
     s.version++
     s.told.failed(error)
     return 'moved'
   }
 }
 
-/** The redo of `c` under way, or a new one from its first face: a change from here on asks it again
- *  once this one is whole. */
+/** The redo of `c` under way, or a new one from its first face, begun at this look: a change from
+ *  here on asks it again once this one is whole (`settleDrawn`). */
 function redoOf(s: CaptureState, c: ResolvedCubeCapture) {
   const at = s.held.get(c.id)!
   const t = s.targets!
   const { redo } = s
   if (redo && redo.at === at && redo.targets === t) return redo
-  at.stale = false
-  return (s.redo = { id: c.id, at, targets: t, face: 0 })
+  return (s.redo = { id: c.id, at, targets: t, face: 0, begun: s.look })
 }
 
 /** Draws the next face of the capture `c` a change of the scene reached, aside, into the scratch cube;
@@ -194,12 +216,12 @@ export async function redoFace(
     if (s.disposed || s.redo !== redo || s.targets !== t || s.held.get(c.id) !== at) return 'moved'
     if (++redo.face < CUBE_FACES) return 'drawn'
     s.redo = undefined
-    finish(s, t, at.layer, run)
-    s.version++
-    return 'made'
+    return made(s, t, c, at, redo.begun, run)
   } catch (error) {
     if (retryable(error)) return 'waits'
+    // Refused for good: asked again only by a change since it began.
     s.redo = undefined
+    settleDrawn(at, redo.begun)
     s.told.failed(error)
     return 'moved'
   }
