@@ -256,6 +256,7 @@ export const VIEW_PROBE_FLAGS = {
   importanceLighting: 1 << 2,
   radianceHistory: 1 << 3,
   temporal: 1 << 4,
+  amortizedTracing: 1 << 5,
   cache: 1 << 6,
   octahedral: 1 << 7,
   occlusion: 1 << 8,
@@ -269,6 +270,7 @@ export const VIEW_PROBE_FLAGS = {
   skipFoliageHits: 1 << 16,
   cacheSky: 1 << 17,
   backfaceDiffuse: 1 << 18,
+  guidedRays: 1 << 19,
   skipUnlitHits: 1 << 20,
   occlusionInIntegration: 1 << 21,
   materialAo: 1 << 23,
@@ -308,7 +310,7 @@ export const VIEW_PROBE_FLAGS = {
  * lighting's (`z`: the pixels' history test and the occlusion texel each reads) and, in `w`, the least lanes of a subgroup that must still be marching for the screen trace of a ray to go on (`viewProbeScreenTracesMinimumOccupancy`); `traced`, the numbers of the rays cast through the scene's triangles in
  * metres (`viewProbeHardwareRayTracingBias`, `…NormalBias`, `…HairBias`, then the pull-back bias); `tracedHit`, what a hit of
  * theirs is read with (the imprints' depth bias and the nearest hit that lights anything, centimetres), the way a ray
- * avoids the geometry it starts on, `lit`, the mode word of the hit shading that lights those hits where it runs (`x`, `hitLightWord`: zero where the hits are lit from the imprints) and, as a float, the exposure of the image its lights are strengthened under (`y`), `gi`, the short-range global illumination's furthest reach as a share of the screen (`x`), its steps a slice (`y`), the most a sample adds (`z`, `viewProbeNearBounceMaxRayIntensity`) and the relative thickness its history test allows (`w`); `projection`, the depth scale of the projection (`x`: one under a perspective, a power of ten under an orthographic projection), which the near occlusion's stochastic rays scale their slope tolerance by; `eyeXY`, `eyeZ`, the eye's three doubles in words (x and y, then z in the first two words of `eyeZ`) the poses of a hit's placement are taken at (`stHitVelocity`); `previous`, the inverse of
+ * avoids the geometry it starts on, `lit`, the mode word of the hit shading that lights those hits where it runs (`x`, `hitLightWord`: zero where the hits are lit from the imprints) and, as a float, the exposure of the image its lights are strengthened under (`y`), `gi`, the short-range global illumination's furthest reach as a share of the screen (`x`), its steps a slice (`y`), the most a sample adds (`z`, `viewProbeNearBounceMaxRayIntensity`) and the relative thickness its history test allows (`w`); `shares`, the images over which every probe is traced once (`x`, `viewProbeAmortizedTracingPeriod` where `amortizedTracing` is up, else 1) and the rays a probe traces where they are guided (`y`, `ViewProbeSettings.guidedRays`), none (`zw`); `projection`, the depth scale of the projection (`x`: one under a perspective, a power of ten under an orthographic projection), which the near occlusion's stochastic rays scale their slope tolerance by; `eyeXY`, `eyeZ`, the eye's three doubles in words (x and y, then z in the first two words of `eyeZ`) the poses of a hit's placement are taken at (`stHitVelocity`); `previous`, the inverse of
  * the view-projection the last lit image was drawn with.
  */
 export const VIEW_PROBE_PARAMS = fieldLayout('ViewProbeParams', [
@@ -331,6 +333,7 @@ export const VIEW_PROBE_PARAMS = fieldLayout('ViewProbeParams', [
   ['traced', 'vec4f'],
   ['tracedHit', 'vec4f'],
   ['lit', 'vec4u'],
+  ['shares', 'vec4u'],
   ['gi', 'vec4f'],
   ['projection', 'vec4f'],
   ['eyeXY', 'vec4u'],

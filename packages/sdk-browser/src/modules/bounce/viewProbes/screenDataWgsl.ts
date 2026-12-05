@@ -5,6 +5,7 @@ import { blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
 import { spCommon, spParams } from '../../../lighting/bounce/screen/commonWgsl.ts'
 import { spHistory } from '../../../lighting/bounce/screen/historyWgsl.ts'
 import { spProbes, spSurface } from './probesWgsl.ts'
+import { YOUNG_PIXELS_BIT } from './reuseWgsl.ts'
 import {
   PDF_BALL_WORD,
   PDF_LOBE_WORDS,
@@ -14,7 +15,8 @@ import {
 
 /** The screen data's bindings: the probes' records and pixels, the image's normals and flags, the last
  *  image's shading, and what it writes — nine coefficients of the directions the probe's pixels face, a
- *  word a probe saying whether most of them hold no history. */
+ *  word a probe saying whether most of them hold no history (its lowest bit) and whether one of them holds a history younger than the
+ *  images every probe is traced over (`YOUNG_PIXELS_BIT`, `reuseWgsl.ts`). */
 export const SCREEN_DATA_BINDINGS = bindingTable({
   ...PROBE_PIXEL_BINDINGS,
   normals: [5, 'float'],
@@ -29,8 +31,9 @@ export const SCREEN_DATA_BINDINGS = bindingTable({
 
 const B = SCREEN_DATA_BINDINGS.at
 /** The values a thread of the data kernel sums: the nine coefficients, the pixels counted, the pixels
- *  without history, the three components of the normals counted, the pixels that ask every direction. */
-const SUMS = 15
+ *  without history, the three components of the normals counted, the pixels that ask every direction, the pixels whose history is younger
+ *  than the images every probe is traced over (`SP_FLAG_AMORTIZED_TRACING`). */
+const SUMS = 16
 /** The pixels of a probe's footprint, a thread each. */
 const FOOTPRINT = 64
 
@@ -70,11 +73,11 @@ const SCREEN_DATA_WGSL = wgslBlock(
 @group(0) @binding(${B.disocclusion}) var<storage,read_write> disocclusion:array<u32>;
 const SP_SUMS:u32=${SUMS}u;
 var<workgroup> partial:array<array<f32,${SUMS}>,${FOOTPRINT}>;
-/** Whether the last image's pixels round the surface \`s\` of \`pixel\` hold no history, that is, fewer than the frames the filter waits for. */
-fn spDisoccluded(pixel:vec2u,s:SpSurface)->bool{
+/** The images the last image's pixels round the surface \`s\` of \`pixel\` hold with this one, held to the longest; none where they hold no history. */
+fn spHeldFrames(pixel:vec2u,s:SpSurface)->f32{
  let h=spReproject(pixel,s.P,s.N,s.foliage,blueNoiseScalar(pixel,sp.frames.z));
- if(dot(h.weights,vec4f(1.0))<=0.0){return true;}
- return min(spHistoryFrames(h)+1.0,f32(sp.counts.x))<sp.tuning.x;
+ if(dot(h.weights,vec4f(1.0))<=0.0){return 0.0;}
+ return min(spHistoryFrames(h)+1.0,f32(sp.counts.x));
 }
 /** What the thread \`lane\` of the probe adds: the footprint pixel it stands on, its lobe, one pixel, whether it has no history. */
 fn spFootprint(lane:u32,probe:SpProbe,own:vec2f)->array<f32,${SUMS}>{
@@ -89,7 +92,12 @@ fn spFootprint(lane:u32,probe:SpProbe,own:vec2f)->array<f32,${SUMS}>{
   let lobe=spPdfLobe(s.N,s.hair||s.foliage);
   for(var k=0u;k<9u;k++){mine[k]=lobe[k];}
   mine[9]=1.0;
-  mine[10]=select(0.0,1.0,spFlag(SP_FLAG_DISOCCLUSION)&&spDisoccluded(pixel,s));
+  // Disoccluded: fewer images than the filter waits for; young: fewer than the images every probe is traced over.
+  if(spFlag(SP_FLAG_DISOCCLUSION)||spFlag(SP_FLAG_AMORTIZED_TRACING)){
+   let held=spHeldFrames(pixel,s);
+   mine[10]=select(0.0,1.0,spFlag(SP_FLAG_DISOCCLUSION)&&held<sp.tuning.x);
+   mine[15]=select(0.0,1.0,spFlag(SP_FLAG_AMORTIZED_TRACING)&&held<f32(sp.shares.x));
+  }
   mine[11]=s.N.x;
   mine[12]=s.N.y;
   mine[13]=s.N.z;
@@ -139,7 +147,7 @@ fn screenData(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index
  let ball=spPdfBallWords(centre,partial[0][0],totals[14]>0.0);
  brdf[index*${PDF_LOBE_WORDS}u+${PDF_BALL_WORD}u]=ball.x;
  brdf[index*${PDF_LOBE_WORDS}u+${PDF_BALL_WORD + 1}u]=ball.y;
- disocclusion[index]=select(0u,1u,spFlag(SP_FLAG_DISOCCLUSION)&&totals[10]>=count*sp.tuning.y);
+ disocclusion[index]=select(0u,1u,spFlag(SP_FLAG_DISOCCLUSION)&&totals[10]>=count*sp.tuning.y)|select(0u,${YOUNG_PIXELS_BIT}u,totals[15]>0.0);
 }`,
 )
 

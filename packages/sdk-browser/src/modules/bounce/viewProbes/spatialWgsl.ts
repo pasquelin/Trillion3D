@@ -118,7 +118,7 @@ fn spPairOf(atlas:vec2u,k:u32)->vec4f{
  if(any(tile<vec2i(0))||any(tile>=vec2i(sp.grid.xy))){return vec4f(0.0);}
  let neighbour=vec2u(tile);
  let probe=spReadProbe(neighbour);
- let relax=disocclusion[index]!=0u||moving;
+ let relax=(disocclusion[index]&1u)!=0u||moving;
  return vec4f(probe.P,spPairWeight(own,spPixelOf(atlas),probe,spPixelOf(neighbour),relax,moving&&!own.foliage));
 }
 `
@@ -195,7 +195,7 @@ fn spFilterTexel(id:vec2u,wg:vec2u){
   let tile=spProbeTile(index,probePixels[index]);
   let direction=equalAreaDecode((vec2f(t)+blueNoiseVec2(tile,sp.mode.w))/f32(SP_GATHER));
   let moving=probeMoving[index]>0.01;
-  let relax=disocclusion[index]!=0u||moving;
+  let relax=(disocclusion[index]&1u)!=0u||moving;
   // A probe that moves takes its neighbours whatever their hits' angle, eight more of them, but on its own surface alone (\`spPairWeight\`).
   let probes=spGroupProbes(wg);
   let row=((atlas.y-probes.first.y)*probes.span.x+atlas.x-probes.first.x)*SP_NEIGHBOUR_COUNT;

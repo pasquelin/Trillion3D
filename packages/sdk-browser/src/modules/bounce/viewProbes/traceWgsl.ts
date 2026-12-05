@@ -34,6 +34,7 @@ import { spCompact, type SceneCompaction } from '../../../lighting/rays/compactW
 import { spCommon, spParams } from '../../../lighting/bounce/screen/commonWgsl.ts'
 import { spHistoryDepth } from '../../../lighting/bounce/screen/historyWgsl.ts'
 import { SP_CACHE_DITHER, spProbes } from './probesWgsl.ts'
+import { spReuse, spReusedRays } from './reuseWgsl.ts'
 import {
   VIEW_PROBE_FORMATS as F,
   PROBE_PIXEL_BINDINGS,
@@ -55,9 +56,12 @@ export const TRACE_SCREEN_BINDINGS = bindingTable({
   vectors: [7, 'uint'],
   radiance: [8, { store: F.trace }],
   hit: [9, { store: F.hit }],
+  historyInfo: [10, 'float'],
+  historyGather: [11, 'float'],
   sceneRays: [12, 'buffer'],
   flags: [13, 'uint'],
   blue: [14, 'float'],
+  disocclusion: [15, 'buffer-read'],
 })
 
 const S = TRACE_SCREEN_BINDINGS.at
@@ -362,7 +366,10 @@ fn traceScreen(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_inde
  let t=vec2u(lane%SP_TRACE,lane/SP_TRACE);
  let at=atlas*SP_TRACE+t;
  // A ray the importance casts nowhere (a direction no pixel asks, \`SP_RAY_NONE\`) is neither marched nor listed for the scene.
- let live=probe.depth>0.0&&!(spFlag(SP_FLAG_IMPORTANCE)&&spRayNone(spRayWordAt(vec2i(at))));
+ // A probe whose turn this image is not reads the last image's light in place of tracing (\`spReuseOf\`): none of its rays is marched nor listed.
+ let stands=probePixels[index];
+ let reuse=spReuseOf(index,probe,vec2u(stands&0xffffu,stands>>16u),spProbeTile(index,stands));
+ let live=probe.depth>0.0&&!reuse.reused&&!(spFlag(SP_FLAG_IMPORTANCE)&&spRayNone(spRayWordAt(vec2i(at))));
  if(lane==0u){
   spCompactBegin();
  }
@@ -394,8 +401,9 @@ ${
  if(lane==0u){sceneBase=sceneRaysAppend(spCompactTotal(),${WORKGROUP_THREADS}u);}
  workgroupBarrier();
  if(wants){sceneRays.entries[sceneBase+slot]=at.x|(at.y<<16u);}
- textureStore(radianceOut,vec2i(at),vec4u(packLight(ditherLight(seen.radiance,noise)),0u,0u,0u));
- textureStore(hitOut,vec2i(at),vec4u(select(0u,spHitWord(seen.distance,seen.moving),live&&spFlag(SP_FLAG_SCREEN_TRACES)),0u,0u,0u));
+ let answer=spReusedOr(reuse,atlas,t,index,seen.radiance,select(0u,spHitWord(seen.distance,seen.moving),live&&spFlag(SP_FLAG_SCREEN_TRACES)));
+ textureStore(radianceOut,vec2i(at),vec4u(packLight(ditherLight(answer.light,noise)),0u,0u,0u));
+ textureStore(hitOut,vec2i(at),vec4u(answer.hit,0u,0u,0u));
 }`,
   )
 
@@ -424,6 +432,8 @@ ${wgslConsts({ SP_TRACE: side })}`,
       spVectors(S.vectors),
       spHistoryDepth(S.keptDepth),
       spScreenTraceBlock(lanes, hierarchical),
+      spReuse(S.historyInfo, S.disocclusion),
+      spReusedRays(S.historyGather),
       spTraceScreenEntry(lanes, hierarchical, compaction),
     ],
   )

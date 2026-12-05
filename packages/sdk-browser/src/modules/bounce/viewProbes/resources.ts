@@ -196,7 +196,7 @@ function closureTextures(
  * What a view's view probes keep, at the sizes of `capacity` (`viewProbeGeometry`, of the size the view's targets are made at):
  * the probes' records, the rays' words, the trace's radiance and ends, the gathered radiance, the probes' irradiance, the pixels'
  * history (with the shading and depth it was found at), the young history's filtered words with the list and marks of the tiles its filter runs over,
- * what the integration leaves them, and the occlusion; and the buffers: each probe's pixel, its cosine lobes, whether it is disoccluded, its share of
+ * what the integration leaves them, and the occlusion; and the buffers: each probe's pixel, its cosine lobes, whether it is disoccluded (and whether a pixel of it is young, `YOUNG_PIXELS_BIT`), its share of
  * rays that move, the placement's mask, counts and lists, the list of the rays the screen left to the scene (and the head that empties it),
  * the indirect arguments of the kernels over the probes in use and the tiles of pixels each integration is dispatched over (and their
  * arguments). All written by compute passes, so every texture is a storage texture and a sampled one.
