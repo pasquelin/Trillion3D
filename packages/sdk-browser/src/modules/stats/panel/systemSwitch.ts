@@ -14,7 +14,7 @@ import {
 type Held = ReadonlyMap<string, unknown>
 
 /** The page's own words on `world` (`pageWordsOf`); a world no `createWorld` made holds none. */
-const NONE: PageWords = { setting: () => undefined, module: () => undefined }
+const NONE: PageWords = { setting: () => undefined, module: () => undefined, gone: () => false }
 const wordsOf = (world: SystemsWorld) => pageWordsOf(world) ?? NONE
 
 /** The effects' word as an object of parts: a copy of it where it is one, else empty. */
@@ -105,7 +105,8 @@ interface Keep {
  * none —, unless the page wrote since (its layer no longer what the panel left), whose word then
  * stands and is acted on; where the system still does not stand as asked (off by default, or held
  * off by the scene or the quality), what the page holds is kept, and its value written. `giveBack`,
- * as the panel closes, gives every world back what the page held, but where it wrote since.
+ * as the panel closes, gives every world back what the page held, but where it wrote since, and
+ * none to a world disposed.
  */
 export function createSystemKeeps() {
   const keeps = new Map<SystemsWorld, Map<string, Keep>>()
@@ -145,6 +146,8 @@ export function createSystemKeeps() {
     },
     giveBack() {
       for (const [world, kept] of keeps) {
+        // A world disposed takes no word back: its settings refuse it, and nothing of it is drawn.
+        if (wordsOf(world).gone()) continue
         dropWrittenParts(world, kept)
         for (const id of [...kept.keys()]) giveBack(systemNamed(id), world, kept)
       }
