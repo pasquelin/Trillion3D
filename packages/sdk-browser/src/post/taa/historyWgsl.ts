@@ -100,7 +100,12 @@ fn bicubicRead(tex:texture_2d<f32>,samp:sampler,taps:TaaTaps,lo:vec2f,hi:vec2f)-
  * centre, where its other taps weigh none and its centre tap falls on the texel (weights
  * `(0, 0, 1, 0, 0)`), when the centre's coordinate is exact (a side a power of two); on another side
  * it comes back from the screen some ulps off, and the five taps leak up to about 2.5e-4 of a
- * neighbour a read at 4112 pixels, image after image, which this read does not.
+ * neighbour a read at 4112 pixels, image after image, which this read does not. Where the session
+ * reads the validity by one tap (`view.reads.x`, `temporalHistoryValidityBilinear`), `validityRead`
+ * takes it bilinearly at the point the colour's taps surround, which the update holds half a texel
+ * inside the history (`prevUv`): four texture
+ * reads fewer a pixel, the colour read as before; the validity read differs from the five taps' by
+ * `VALIDITY_TAP_BOUND` of its range at most, nothing at a texel's centre (`validityTap.test.ts`).
  */
 const historyReadText = ({ F, V4, S }: Precision) => `${
   S
@@ -114,12 +119,16 @@ fn bicubicRead${S}(tex:texture_2d<f32>,samp:sampler,taps:TaaTaps,lo:vec2f,hi:vec
     : ''
 }
 struct TaaPast${S}{color:${V4},tag:${V4}}
+fn validityRead${S}(tex:texture_2d<f32>,taps:TaaTaps,uv:vec2f,lo:vec2f,hi:vec2f)->${V4}{
+ if(view.reads.x!=0.0){return ${V4}(textureSampleLevel(tex,historySampler,uv,0.0));}
+ return bicubicRead${S}(tex,historySampler,taps,lo,hi);
+}
 fn historyRead${S}(uv:vec2f,resurrected:bool)->TaaPast${S}{
  var taps=catmullRomTaps(uv,view.viewport.xy,view.viewport.zw);
  let lo=0.5*view.viewport.zw;let hi=vec2f(1.0)-lo;
  var color:${V4};var tag:${V4};
- if(resurrected){color=bicubicRead${S}(historyResurrected,historySampler,taps,lo,hi);tag=bicubicRead${S}(validityResurrected,historySampler,taps,lo,hi);}
- else{color=bicubicRead${S}(history,historySampler,taps,lo,hi);tag=bicubicRead${S}(validityHistory,historySampler,taps,lo,hi);}
+ if(resurrected){color=bicubicRead${S}(historyResurrected,historySampler,taps,lo,hi);tag=validityRead${S}(validityResurrected,taps,uv,lo,hi);}
+ else{color=bicubicRead${S}(history,historySampler,taps,lo,hi);tag=validityRead${S}(validityHistory,taps,uv,lo,hi);}
  if(any(color.rgb<${V4}(0.0).rgb)){
   let centre=clamp(taps.uv[2],lo,hi);
   if(resurrected){color=max(${V4}(textureSampleLevel(historyResurrected,historySampler,centre,0.0)),${V4}(0.0));}
@@ -133,6 +142,11 @@ fn historyAt${S}(hp:vec2i)->TaaPast${S}{
  let color=${V4}(textureLoad(history,hp,0));
  return TaaPast${S}(${V4}(color.rgb*${F}(view.preExposure.x),color.a),${V4}(textureLoad(validityHistory,hp,0)));
 }`
+
+/** @internal The most the validity read by one bilinear tap (`validityRead`) differs from the five
+ *  Catmull-Rom taps' read, as a share of the range the validity spans around the point: 9/32, a
+ *  step of the validity across a texel's corner, read at that corner; at a texel's centre, none. Read by name by `validityTap.test.ts`. */
+export const VALIDITY_TAP_BOUND = 9 / 32
 
 const HISTORY_READ_WGSL = wgslBlock(
   'HISTORY_READ_WGSL',
