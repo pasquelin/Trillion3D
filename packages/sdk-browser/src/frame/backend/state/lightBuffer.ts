@@ -68,7 +68,7 @@ const simpleHeader = new Uint32Array(2)
 export const SIMPLE_HEADER_AT = 8
 
 /** Writes the simple lights into the slots after the store's own, and their count in the header: none
- *  counted while the lights are off (`on`). */
+ *  counted nor written while the lights are off (`on`), no pass reading a slot past the count. */
 function writeSimpleLights(
   device: GPUDevice,
   buffer: GPUBuffer,
@@ -82,7 +82,7 @@ function writeSimpleLights(
     : (simple.hairLit ? SIMPLE_HEADER.hair : 0) |
       (simple.classicCount << SIMPLE_HEADER.classicShift)
   device.queue.writeBuffer(buffer, SIMPLE_HEADER_AT, simpleHeader)
-  if (simple.count)
+  if (on && simple.count)
     device.queue.writeBuffer(
       buffer,
       LIGHT_BUFFER_AT.items + store.count * SLOT_BYTES,

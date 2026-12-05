@@ -1,3 +1,4 @@
+import { lightTransportEpoch } from '../../frame/backend/state/lights.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { DISTANCE_FIELD_UNITS_PER_METRE as CM } from '../../../../sdk-core/src/contracts/distanceFieldAbi.ts'
 import {
@@ -332,12 +333,17 @@ export const surfaceHitOf = (
   light = surfaceAtlasLightOf(rt, device),
 ): SurfaceHitReads['hit'] => (rt.surfaceAtlas?.hit ?? hitStandIns(device).hit).resources(rt, light)
 
-/** Whether the cache has work left or an atlas view is shown: a frame that is still is not held. The view
- *  follows the cache's own clocks — the age of a page —, which an image advances. */
+/** Whether the cache has work left, is asked and not made yet (turned on again, its atlases given back
+ *  while it was off; none the budget refused, `refused`, `why`), or an atlas view is shown: a frame that is still is
+ *  not held. The view follows the cache's own clocks — the age of a page —, which an image advances. */
 export const surfaceAtlasBusy = (
   rt: Pick<WebgpuPagesRuntime, 'surfaceAtlas' | 'run' | 'context'>,
 ) =>
   !!rt.surfaceAtlas?.busy ||
+  (!!rt.surfaceAtlas?.demanded &&
+    !rt.surfaceAtlas.atlases &&
+    !rt.surfaceAtlas.refused &&
+    rt.surfaceAtlas.why === null) ||
   atlasViewOf(rt.run.diagnostic) !== undefined ||
   (!!rt.surfaceAtlas && surfaceAtlasViewsAsked(rt, rt.surfaceAtlas.settings))
 
@@ -363,7 +369,7 @@ export function surfaceAtlasWhy(rt: Pick<WebgpuPagesRuntime, 'surfaceAtlas' | 'r
     // every image that captured or copied a page and by a new transport epoch, and what the last image captured and copied.
     lightingSettle: state.lighting?.settle ?? null,
     // The light table's epochs: the lighting settles again when `transportEpoch` moves (`surfaceLighting.ts` `uploadParams`).
-    transportEpoch: rt.lights.store.transportEpoch,
+    transportEpoch: lightTransportEpoch(rt.lights),
     lightEpoch: rt.lights.store.epoch,
     captured: state.metrics?.captured ?? null,
     copied: state.metrics?.copied ?? null,
