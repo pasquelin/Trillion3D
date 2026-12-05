@@ -7,6 +7,7 @@ import type { HostImage } from '../../../../sdk-core/src/contracts/hostImage.ts'
 import { levelView } from '../../gpu/core/textureViews.ts'
 import { computeSamplerEntry, computeTextureEntry } from '../../gpu/core/computeBindings.ts'
 import { PICTURE_MIP_WGSL } from './passWgsl.ts'
+import { FULLSCREEN_ENTRY } from '../../gpu/shader/fullscreenTriangle.ts'
 
 /** The format a picture is held in while it is drawn into the atlas: 8 bits a channel, read as a colour in the working space (sRGB decoded). */
 const PICTURE_FORMAT: GPUTextureFormat = 'rgba8unorm-srgb'
@@ -30,7 +31,7 @@ export const pictureProgram = oncePerDevice((device: GPUDevice) => {
   return preparedPipeline(device, {
     label: RECT_ATLAS_ADD_PASS,
     layout: device.createPipelineLayout({ bindGroupLayouts: [pictureLayout(device)] }),
-    vertex: { module, entryPoint: 'fullscreen' },
+    vertex: { module, entryPoint: FULLSCREEN_ENTRY },
     fragment: { module, entryPoint: 'halve', targets: [{ format: PICTURE_FORMAT }] },
     primitive: { topology: 'triangle-list' },
   })
