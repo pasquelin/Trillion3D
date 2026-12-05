@@ -3,12 +3,10 @@
 // written for that engine, or another product named in comparison (an engine, a physics library, a
 // scene library) makes our code read as a copy of it; the universal words of 3D stay ours
 // (`own-names-terms.ts` lists both). The gate reads:
-// - every tracked or new file's and folder's path, a folder once, on line 0, the physics
-//   submodule's own files among them (the Jolt nested in it aside);
-// - the content of packages/, scripts/, tests/, bench/ and docs/ (TypeScript, WGSL, Rust, C++,
-//   Markdown, JSON), that submodule's too, a term's words met in any case and inside identifiers —
-//   camel, snake or kebab (`screenProbeView`, `VSM_PAGE`, `surface-cache`) —, or across a line's
-//   break in prose;
+// - every tracked or new file's and folder's path (the physics submodule's too), once, on line 0;
+// - the content of packages/ (that submodule's too), scripts/, tests/, bench/ and docs/ (TypeScript,
+//   WGSL, Rust, C++, Markdown, JSON), a term's words met in any case and inside identifiers — camel,
+//   snake or kebab (`screenProbeView`, `VSM_PAGE`, `surface-cache`) —, or across a line's break;
 // - the initials that engine gives two of its systems, opening a name of code (`hvView`,
 //   `TV_SH_WGSL`: `INITIALS`);
 // - the other products a word cannot spell (`PhysX`, `three.js`, `Babylon.js`: `OTHER_PRODUCTS`);
@@ -243,9 +241,8 @@ const SELF = new Set([
 async function repositoryHits(): Promise<Hit[]> {
   const tracked = repositoryFiles()
   if (!tracked) throw new Error('Not a Git repository.')
-  // Without the module its counts in the baseline would read as fallen.
+  // The physics module is ours, though git lists none of its files; missing, its counts would fall.
   requireOwnSubmodule()
-  // The physics module is ours, though a submodule git lists none of: its paths and its code too.
   const files = [...tracked, ...ownSubmoduleFiles()]
   const hits = pathHits(files)
   const texts = new Map<string, string>()
