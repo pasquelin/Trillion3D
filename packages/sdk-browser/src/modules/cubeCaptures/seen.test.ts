@@ -13,6 +13,7 @@ import { faceViewCamera } from '../sky/skyLight/engine.ts'
 import {
   beginDrawing,
   captureKey,
+  drawingRefused,
   lookAtCaptures,
   markReached,
   sightLanded,
@@ -194,4 +195,19 @@ test('a sight that lands after the next drawing began leaves that drawing’s ch
   assert.equal(at.stale, false, 'the first drawing’s sight sees not behind the door')
   sightLanded(at, sight(5, 20), 4, nearRoom, both, second.drawing)
   assert.equal(at.stale, true, 'the second drawing’s change, by its own sight')
+})
+
+test('a drawing refused for good after the next began leaves the changes of the drawing before to the reach', () => {
+  const { at, nearRoom, both, held } = rooms()
+  at.seen = sight(5, 20)
+  const first = beginDrawing(at)
+  const t = untouched()
+  touch(t, near(15))
+  markReached(held, both, t, 2)
+  at.stale = false
+  // The next drawing begins before the first's sight landed, and is refused for good.
+  const second = beginDrawing(at)
+  drawingRefused(at, 3, nearRoom, both, second.drawing)
+  assert.equal(at.stale, true, 'the first drawing’s change, through the arch')
+  sightLanded(at, sight(5, 20), 4, nearRoom, both, first.drawing)
 })

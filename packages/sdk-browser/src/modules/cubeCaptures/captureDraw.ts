@@ -17,6 +17,7 @@ import { CAPTURE_DIFFUSE_RESULT_MIPS } from '../../lighting/cubeCapture/layout.t
 import {
   beginDrawing,
   captureEye,
+  drawingRefused,
   captureKey,
   settleDrawn,
   sightLanded,
@@ -199,6 +200,7 @@ export async function capture(
     if (retryable(error)) return 'waits'
     at.key = key
     settleDrawn(at, begun.look)
+    drawingRefused(at, s.look, c, s.latest?.captures ?? [c], begun.drawing)
     s.version++
     s.told.failed(error)
     return 'moved'
@@ -246,6 +248,7 @@ export async function redoFace(
     // Refused for good: asked again only by a change since it began.
     s.redo = undefined
     settleDrawn(at, redo.begun.look)
+    drawingRefused(at, s.look, c, s.latest?.captures ?? [c], redo.begun.drawing)
     s.told.failed(error)
     return 'moved'
   }

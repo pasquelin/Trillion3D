@@ -25,6 +25,14 @@ export const skyEnvironmentMoved = (held: SceneEnvironment | undefined, next: Sc
   !sameSceneFog(held.fog, next.fog) ||
   !sameSceneAtmosphere(held.atmosphere, next.atmosphere)
 
+/** What of an environment is laid on the image alone, after the lighting: the sharpening and the
+ *  vignette, which an image drawn with no effect — a cube capture's — never shows. */
+const imageAlone = (e: SceneEnvironment) => ({ ...e, sharpness: undefined, vignette: undefined })
+
+/** Whether `next` differs from `held` by the sharpening or the vignette alone (`imageAlone`). */
+export const imageAloneMoved = (held: SceneEnvironment, next: SceneEnvironment) =>
+  sameSceneEnvironment(imageAlone(held), imageAlone(next))
+
 /** What `set` found: the environment it was given is the one held (`'same'`), differs from it by
  *  what carries no light only (`'untransported'`), or moves light transport (`'transported'`). */
 export type EnvironmentChange = 'same' | 'untransported' | 'transported'
