@@ -28,6 +28,7 @@ import { ADAPTIVE_VOLUME_SHADOW_BUILD_WGSL } from './liveShadingAdaptiveVolumeSh
 import { DENSITY_VOLUME_BOX_WALK_WGSL } from './sparseVoxels/boxHierarchyWgsl.ts'
 import { DENSITY_VOLUME_VELOCITY_WGSL } from './liveShadingVelocityWgsl.ts'
 import { VECTOR_FORMAT } from '../../post/taa/velocityWgsl.ts'
+import { FULLSCREEN_VERTEX } from '../../gpu/shader/fullscreenTriangle.ts'
 import { VOLUME_HOLDOUT_FORMAT, holdoutAddWgsl } from '../../post/volumeHoldout.ts'
 import {
   DENSITY_VOLUME_COMPOSITE_WGSL,
@@ -519,10 +520,6 @@ fn dvFilterMode()->u32{return dvView.svt0.y;}
 fn dvFilterWidth()->u32{return dvView.svt0.z;}
 fn dvDownsampled(pixel:vec2u)->vec4f{return textureLoad(dvComposeIn,vec2i(pixel),0);}
 fn dvDownsampledAt(uv:vec2f)->vec4f{return textureSampleLevel(dvComposeIn,dvSampler,uv,0.0);}
-@vertex fn dvComposeVertex(@builtin(vertex_index) i:u32)->@builtin(position) vec4f{
- let corner=vec2f(f32((i<<1u)&2u),f32(i&2u));
- return vec4f(corner*2.0-1.0,0.0,1.0);
-}
 @fragment fn dvComposeFragment(@builtin(position) at:vec4f)->@location(0) vec4f{
  return dvFiltered(vec2i(at.xy));
 }
@@ -554,6 +551,7 @@ fn dvDownsampledAt(uv:vec2f)->vec4f{return textureSampleLevel(dvComposeIn,dvSamp
       DENSITY_VOLUME_PIXEL_RAY_READ,
       BEER_DATA_WGSL,
       DENSITY_VOLUME_COMPOSITE_WGSL,
+      FULLSCREEN_VERTEX,
     ],
   )
 

@@ -12,6 +12,7 @@
  * refuses and its writes are the fields family's (`fieldWrite.ts`).
  */
 import { isRecord, isSwitchSet, refusal } from '../../contracts/nameMatch.ts'
+import { isFiniteTuple } from '../../../../math/src/scalar/allFinite.ts'
 import { currentKeys } from '../../contracts/renamedNames.ts'
 import {
   resolveSetting,
@@ -77,8 +78,7 @@ function fits(kind: Kind, value: unknown): boolean {
   if (kind === 'color') return isColour(value)
   if (typeof kind === 'string')
     return typeof value === kind && (kind !== 'number' || Number.isFinite(value))
-  if ('numbers' in kind)
-    return Array.isArray(value) && value.length === kind.numbers && value.every(Number.isFinite)
+  if ('numbers' in kind) return isFiniteTuple(value, kind.numbers)
   if ('switches' in kind) return isSwitchSet(kind.switches, value)
   if ('brand' in kind)
     return typeof value === 'string' || (isRecord(value) && value[kind.brand] === true)
