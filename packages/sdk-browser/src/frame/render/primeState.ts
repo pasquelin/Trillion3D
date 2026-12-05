@@ -11,6 +11,7 @@ import { createWebgpuView, type WebgpuView } from '../backend/state/view.ts'
 import { onView } from '../backend/state/viewSwitch.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { VIEW_ROLE } from '../../diagnostic/why/names.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /**
  * THE PRIMED PYRAMID'S OWN: a view that holds nothing but what a small depth-only draw needs — a
@@ -123,11 +124,7 @@ function makePrime(
   view.vis.visView = ids.createView()
   let levels: GPUBuffer | undefined
   try {
-    levels = device.createBuffer({
-      label: 'Trillion3D primed pyramid levels',
-      size: HIZ_LEVELS.words * 4,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    })
+    levels = uniformBuffer(device, 'Trillion3D primed pyramid levels', HIZ_LEVELS.words * 4)
     view.vis.gpuRaster = createGpuRaster(device, width, height, capacity, rasters)
   } catch (error) {
     // A refusal of the budget leaves nothing of the pyramid counted.

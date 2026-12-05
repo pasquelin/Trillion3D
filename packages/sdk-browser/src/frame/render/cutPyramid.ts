@@ -11,6 +11,7 @@ import { builtPrime, type PrimeBuilt } from './primeBuilt.ts'
 import { follows, markEncoded, TAKEN_MARK, type TakenMark } from '../../geometry/dag/bornMarks.ts'
 import { resetHistory, stampRecord, type StampKind } from '../../gpu/core/stampOnSubmit.ts'
 import { cutPyramid, pyramidSources, standingSource, type PyramidSource } from './pyramidSources.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /**
  * THE PYRAMID THE CUT'S OCCLUSION READS (`../../geometry/dag/shader/occlusionWgsl.ts`), and what it
@@ -72,11 +73,7 @@ export function notePyramidBuilt(
     size: [0, 0],
     view: pyramid.view,
     device,
-    levels: device.createBuffer({
-      label: 'Trillion3D cut pyramid levels',
-      size: LEVELS_BYTES,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    }),
+    levels: uniformBuffer(device, 'Trillion3D cut pyramid levels', LEVELS_BYTES),
     revision: 0,
     drawn: false,
     born: { bornFirst: 0 },
