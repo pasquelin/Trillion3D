@@ -74,11 +74,13 @@ export function createScaleAim(cost: CostModel = createCostModel()) {
     sum: 0,
     count: 0,
     atFloor: 0,
-    /** The squared scales of those times, summed; the mean GPU time the pace read and the squared
-     *  scale it was drawn at as the step began: the step measures the cost at two scales. */
+    /** The squared scales of those times, summed; the mean GPU time the pace read, the squared
+     *  scale it was drawn at and the costs that mean is of as the step began: the step measures the
+     *  cost at two scales. */
     sumX: 0,
     fromMs: 0,
     fromX: 0,
+    fromN: 0,
     /** The cost model's changes the step was sized on (`CostModel.changes`). */
     sized: 0,
     /** The cost model's changes (`CostModel.changes`) when a step last failed, −1 for none: no step
@@ -188,6 +190,7 @@ export function aimScale(
     a.sum = a.count = a.atFloor = a.sumX = 0
     a.fromMs = p.reading.gpuMean
     a.fromX = s * s
+    a.fromN = p.costs.count
     a.sized = a.cost.changes
   }
 }
@@ -325,14 +328,21 @@ function judged(a: ScaleAim, gpuMs: number, s: number, period: number, now: numb
  *  its intercept the fixed part, its slope the part per pixel. A step moves the scale by a wide share
  *  and reads two seconds of frames, a measure a small part per pixel lost in the noise of a few
  *  frames needs; the model takes it, and the step is not tried again while it holds
- *  (`CostModel.changes`). */
+ *  (`CostModel.changes`). The fixed part's standard error is the two means' noise
+ *  (`CostModel.noiseMs`, a time's, over the times each is of) through the line,
+ *  `σ √(x₁² / n₂ + x₂² / n₁) / (x₁ − x₂)`: a split the dynamic resolution's line measures better
+ *  replaces it (`dynamicResolution.ts` `tellSplit`), and the aim reads it as no surer than it is
+ *  (`slower`). */
 function learnStep(a: ScaleAim) {
   const c = a.cost,
     x = a.sumX / a.count,
     ms = a.sum / a.count,
-    pixel = (a.fromMs - ms) / (a.fromX - x)
-  if (c.split || !(a.fromX - x > STEP_SPREAD * a.fromX) || !(pixel > 0)) return
+    spread = a.fromX - x,
+    pixel = (a.fromMs - ms) / spread
+  if (c.split || !(spread > STEP_SPREAD * a.fromX) || !(pixel > 0)) return
   c.fixedMs = Math.max(0, a.fromMs - pixel * a.fromX)
+  c.fixedErrorMs =
+    (c.noiseMs * Math.sqrt((a.fromX * a.fromX) / a.count + (x * x) / Math.max(1, a.fromN))) / spread
   c.pixelMs = pixel
   c.split = true
   c.changes++
