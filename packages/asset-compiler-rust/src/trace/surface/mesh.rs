@@ -56,9 +56,9 @@ impl Corners {
         };
         for (k, &v) in triangle.iter().enumerate() {
             let v = v as usize;
-            for set in 0..SETS {
+            for (set, block) in corner.uv.iter_mut().enumerate() {
                 if let Some(uv) = read(Channel::Uv(set), v) {
-                    put(&mut corner.uv[set], k, 2, uv);
+                    put(block, k, 2, uv);
                 }
             }
             if let Some(n) = read(Channel::Normal, v) {

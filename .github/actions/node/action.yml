@@ -1,6 +1,15 @@
 name: Node and pnpm
 description: pnpm, Node and the installed dependencies, shared by every job that runs a gate.
 
+inputs:
+  node-version:
+    # The Node the engine is written and measured on, whose V8 is the nearest to the browsers':
+    # its allocation measures (`heapGrowth.fixture.ts`) and its WebAssembly memories read as they
+    # do there. The release proves its archives installed on the oldest Node the package names
+    # (`engines`) as well (`release.yml`, `proof`).
+    description: The Node version the job runs on.
+    default: '26.9.0'
+
 runs:
   using: composite
   steps:
@@ -9,7 +18,7 @@ runs:
     - uses: pnpm/action-setup@v6
     - uses: actions/setup-node@v7
       with:
-        node-version: '22.18.0'
+        node-version: ${{ inputs.node-version }}
         cache: pnpm
     - run: pnpm install --frozen-lockfile
       shell: bash

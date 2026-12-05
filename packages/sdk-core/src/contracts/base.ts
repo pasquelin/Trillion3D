@@ -1,8 +1,12 @@
 import manifest from '../../../../package.json' with { type: 'json' }
 
+/** The version a manifest names: read in a call marked pure, so that a bundle that never reads
+ *  the version drops the manifest with it (`tests/integration/sdk-bundle.test.ts`). */
+const versionOf = (read: { version: string }) => read.version
+
 /** The version of this engine's package, read in its manifest, the one place a release writes it;
  *  the build writes it into the emitted module instead (`scripts/build/stamp-version.ts`). */
-export const SDK_VERSION: string = manifest.version
+export const SDK_VERSION: string = /* @__PURE__ */ versionOf(manifest)
 /** Cache format this runtime reads. Format 5 added `scene-tables.json`, the node and material
  *  tables the prepared scene is checked against; format 7 carries `selectedNodes` as a count, not
  *  a list (#404); format 9 makes `clusters.json` the fixed-size root of a page tree (#762); format
