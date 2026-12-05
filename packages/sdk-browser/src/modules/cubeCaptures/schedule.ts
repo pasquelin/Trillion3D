@@ -46,9 +46,11 @@ const UNTOUCHED = { stale: false, staleSince: 0, touchedAt: 0, seenAsked: 0, dra
 /** The boxes a drawing keeps of what changed meanwhile, past which it keeps the whole world. */
 const UNSEEN_BOXES = 64
 
-/** The drawing of `at` begins: what changes from now on is kept till its sight lands. */
+/** The drawing of `at` begins: what changes from now on is kept till its sight lands; its number. */
 export function beginDrawing(at: CaptureHeld, look = 0): Begun {
-  at.unseen = untouched()
+  // A drawing before it whose sight has not landed keeps its changes here: drawn by this one, they
+  // are looked at again with this one's sight, or with the reach if it is refused.
+  at.unseen ??= untouched()
   return { look, drawing: ++at.drawing }
 }
 
@@ -90,6 +92,22 @@ export function sightLanded(
   const kept = at.unseen
   at.unseen = undefined
   if (kept && reaches(capture, kept, seen, captures)) markStale(at, look)
+}
+
+/** Drawing `drawing` of `capture`, held as `at`, refused for good at look `look`: what changed
+ *  while it and the drawings before it whose sight never landed were drawn asks it again where it
+ *  reaches by the sight it holds, else its reach (`reaches`, among `captures`). */
+export function drawingRefused(
+  at: CaptureHeld,
+  look: number,
+  capture: ResolvedCubeCapture,
+  captures: readonly ResolvedCubeCapture[],
+  drawing: number,
+) {
+  if (drawing !== at.drawing) return
+  const kept = at.unseen
+  at.unseen = undefined
+  if (kept && reaches(capture, kept, at.seen, captures)) markStale(at, look)
 }
 
 /** `at` was drawn, its drawing begun at look `begun`: no longer stale, unless a change reached it

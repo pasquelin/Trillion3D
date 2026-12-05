@@ -199,3 +199,15 @@ test('an environment change no capture draws â€” the vignette, the sharpening â€
   assert.deepEqual(look(), [])
   sight.dispose()
 })
+
+test('a fog changed, which the captures draw, touches the whole world', () => {
+  const { rt, look, sight } = sighted()
+  const { store } = rt.lights
+  store.setEnvironment({ fog: { color: [0.5, 0.5, 0.5], density: 0.01 } })
+  look()
+  store.setEnvironment({ fog: { color: [0.5, 0.5, 0.5], density: 0.02 } })
+  assert.equal(look(), 'all', 'its density')
+  store.setEnvironment({ fog: { color: [0.8, 0.5, 0.5], density: 0.02 } })
+  assert.equal(look(), 'all', 'its colour')
+  sight.dispose()
+})
