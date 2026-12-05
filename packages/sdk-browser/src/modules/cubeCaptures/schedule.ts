@@ -7,6 +7,8 @@ import { cubeCaptureSide } from '../../../../sdk-core/src/contracts/cubeCaptureO
 import { reaches, type Touched } from './reach.ts'
 import { keepUnseen, markStale } from './drawings.ts'
 
+import type { Seen } from './seen.ts'
+
 export {
   beginDrawing,
   cubeMade,
@@ -15,7 +17,6 @@ export {
   sightLanded,
   type Begun,
 } from './drawings.ts'
-import type { Seen } from './seen.ts'
 
 /**
  * WHEN A CUBE CAPTURE IS CAPTURED. Pure: it decides, `capture.ts` draws. A capture is asked when it is added, when the point it is
