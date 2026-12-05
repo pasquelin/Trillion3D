@@ -7,6 +7,7 @@ import { HZ120 } from '../scale/scaleFit.fixture.ts'
 import { awayCamera, drawnQuad } from '../backend/drawnQuad.fixture.ts'
 import { camera } from '../backend/testScenes.fixture.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import type { EngineContext } from '../../session/engine/types.ts'
 import { renderWebgpuPages } from '../render/render.ts'
 import { destroyAllRetired } from '../../gpu/core/frameRetire.ts'
 import { skipsWebgpuFrame } from './interactiveFrame.ts'
@@ -28,11 +29,11 @@ export function notingCanvas(seen: { rt?: WebgpuPagesRuntime }) {
 /** The quad's runtime presenting into a noting canvas (`takes`), paced on a 120 Hz display: each
  *  image put on the canvas `after` ticks after its frame. `tick(k, skips, left)` runs the loop's
  *  tick at refresh `k`, the pace leaving it out where it `skips`, the loop where it is `left` out,
- *  and gives the tick's takes. */
-export async function slottedQuad(after: number) {
+ *  and gives the tick's takes. `options`, the context's beside its canvas (a why record). */
+export async function slottedQuad(after: number, options: Partial<EngineContext> = {}) {
   const seen: { rt?: WebgpuPagesRuntime } = {},
     { canvas, takes } = notingCanvas(seen)
-  const { rt } = await drawnQuad({ gpuCanvas: canvas })
+  const { rt } = await drawnQuad({ ...options, gpuCanvas: canvas })
   seen.rt = rt
   const { scale } = rt.views.main
   Object.defineProperty(scale, 'refreshMs', { value: HZ120 })

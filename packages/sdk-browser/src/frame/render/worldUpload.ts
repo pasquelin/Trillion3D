@@ -26,8 +26,21 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
  * exact translations beside them, and each cut reads a translation at its own eye
  * (`../../geometry/dag/shader/worldPoseWgsl.ts`). A frame's CPU follows what moved, never the
  * world's placements.
+ *
+ * Once sent, nothing named is left: the running cut holds the rows' words and worlds, stamped at
+ * their epoch (`GpuSelection.epoch`) — what every dispatch of the image reads; the proofs check it
+ * there (`../../placement/growth/visibleWorld.fixture.ts`), the engine's frame never throws on it.
  */
 export function uploadWorlds(rt: WebgpuPagesRuntime) {
+  const moved = sendWorlds(rt),
+    { run } = rt,
+    cut = run.gpuSelection
+  if (cut && !run.movedWorlds.count) cut.epoch = run.rowsEpoch
+  return moved
+}
+
+/** The worlds' send of `uploadWorlds`: whether the poses moved. */
+function sendWorlds(rt: WebgpuPagesRuntime) {
   const { run } = rt,
     { selectionRoots, worldUpdates } = rt.layout
   const write = run.gate.updateWorlds(rt.setup.worlds, (nodes) => noteMoved(rt, nodes))
@@ -37,8 +50,6 @@ export function uploadWorlds(rt: WebgpuPagesRuntime) {
   if (write) rt.vis.deformation?.frame.forget()
   // The poses the host wrote: their roots' worlds, boxes and motion, the revision already bumped.
   if (write && !reshaped) finishMoves(rt, false)
-  // A cut made beside the running one takes every world at its swap (`replayMoves`).
-  if (reshaped && run.movedWorlds.since) run.movedWorlds.since.walked = true
   followFlips(rt, reshaped, write ? write.flipped : undefined)
   const worldsMoved = run.worldUploadRevision !== run.gate.revisions.scene
   rt.timing.worldCounts.rootsUploaded = 0

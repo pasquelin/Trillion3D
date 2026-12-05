@@ -94,7 +94,7 @@ export function standReference(
       rt.gpu.exposure?.jumpNext(false, rt.run.gate.temporalRevision)
       mean = await meanOf(rt)
       main.overrides = { ...main.overrides, mean }
-      rt.run.gate.hold.noise.anchor = rt.run.frame
+      rt.run.gate.hold.noise.anchor = rt.run.images
     },
     sample({ x, y }) {
       jitter.offset[0] = x

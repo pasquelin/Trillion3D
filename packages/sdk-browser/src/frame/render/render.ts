@@ -3,12 +3,13 @@ import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 import type { ViewCamera } from '../../camera/world.ts'
 import { renderGpuCut } from './gpuCut.ts'
 import { shadowsFollowSurfaces } from '../../lighting/shadows/casters/followChanges.ts'
-import { CAUSE } from '../../diagnostic/why/names.ts'
+import { CAUSE, NOT_DRAWN } from '../../diagnostic/why/names.ts'
 import { uploadWorlds } from './worldUpload.ts'
-import { holdWebgpuFrame } from '../loop/hold.ts'
+import { holdWebgpuFrame, imageNotDrawn } from '../loop/hold.ts'
 import { releaseHeld } from '../loop/slot.ts'
 import { countMainImage, taaRuns } from '../backend/state/renderScale.ts'
 import { advanceImageNumber } from '../loop/imageNumber.ts'
+import { tellOwedShown } from '../loop/slotShown.ts'
 import { followFirstImage } from '../loop/firstImage.ts'
 import { requestFrameTargets } from '../prepare/targetGrant.ts'
 import { refreshBlendScene } from '../../blend/sceneRefresh.ts'
@@ -51,20 +52,25 @@ export function renderWebgpuPages(rt: WebgpuPagesRuntime, camera: ViewCamera, as
   }
 }
 
+/** An image asked while a capture draws aside is not drawn, never refused: every view keeps the
+ *  image it shows, and the first frame after the capture draws the one owed (`captureDrawing`) —
+ *  its frame published all the same, telling what went on the canvas since the frame before
+ *  (`tellOwedShown`). A closed or lost session's is refused as ever (`enterImage`). Whether the
+ *  capture held it. */
+function heldByCapture(rt: WebgpuPagesRuntime) {
+  const { run, capture } = rt
+  if (!capture.capturing || capture.surfaceRenderAllowed || run.lost || rt.context.signal?.aborted)
+    return false
+  if (rt.views.active === rt.views.main) tellOwedShown(run)
+  captureDrawing(capture)
+  return true
+}
+
 /** Renders one image: refreshes the scene inputs a row depends on, then hands the frame to the GPU
  *  cut, the engine's one cut (#1483), whichever view is drawn. */
 function renderImage(rt: WebgpuPagesRuntime, camera: ViewCamera, aspect: number | undefined) {
-  const { run, capture } = rt
-  // An image asked while a capture draws aside is not drawn, never refused: every view keeps the
-  // image it shows, and the first frame after the capture draws the one owed (`captureDrawing`). A
-  // closed or lost session's is refused as ever (`enterImage`).
-  if (
-    capture.capturing &&
-    !capture.surfaceRenderAllowed &&
-    !run.lost &&
-    !rt.context.signal?.aborted
-  )
-    return void captureDrawing(capture)
+  const { run } = rt
+  if (heldByCapture(rt)) return
   // A frame that holds its submit for its last image's slot is sent before any other image
   // begins: nothing reaches the device ahead of its work, the image it waited for drawn aside for
   // its own slot (`../loop/slot.ts` `releaseHeld`).
@@ -88,20 +94,29 @@ function renderImage(rt: WebgpuPagesRuntime, camera: ViewCamera, aspect: number 
   // previous image is this one. No CPU step is run below.
   // A measurement draws such an image again instead (`drawsForced`, in the hold).
   const held = holdWebgpuFrame(rt, gpuDevice)
+  let ended = false
   // The frame's number moves once, whatever happens, after the passes have encoded: every pass of an image reads the number its hold's decision took.
   try {
     if (held) return
     // What landed before this image is drawn by it, where it is the main view's: no barrier draws
     // again for it (`swapsLanded`). A capture or a side view draws the main view with nothing.
     if (main) imageEntered(gpuDevice)
-    // Drawn: the next frame keeps the poses this one draws at.
-    run.gpuSelection?.posesDrawn()
+    // Being drawn: its newcomers take their poses as its cut syncs; the next frame keeps the poses
+    // this one draws at once it is submitted (`imageDrawn`).
+    run.gpuSelection?.posesDrawing()
     drawFrameInputs(rt, gpuDevice, pixelError, cam)
     const cpuStart = cpuNow()
     resetFrameCounters(rt)
     renderGpuCut(rt, cam, pixelError, cpuStart)
+    ended = true
   } finally {
-    advanceImageNumber(run, held, main ? rt.timing.clock : null)
+    // An image asked that no exit said drawn or not was not submitted, or threw: never said drawn.
+    if (!held) imageNotDrawn(rt, ended ? NOT_DRAWN.unsubmitted : NOT_DRAWN.encodeFailed)
+    // An image asked and not drawn is no image: the images counted are the next one drawn's; its
+    // frame moves on, every pass's memo of one frame keyed on it (`advanceImageNumber`).
+    advanceImageNumber(run, held, main ? rt.timing.clock : null, run.frameVerdict !== 'notDrawn')
+    // The images drawn for their slot put on since the last frame told are this frame's to tell.
+    if (main) tellOwedShown(run)
   }
 }
 

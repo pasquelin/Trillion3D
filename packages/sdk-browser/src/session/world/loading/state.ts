@@ -54,11 +54,17 @@ export interface WorldLoading {
 }
 
 /** The verdicts of a main image put on the canvas, or held there still — the engine's own first
- *  image (`frame/loop/firstImage.ts`, `followFirstImage`) is the first main image neither withheld
- *  nor held empty, whatever is still streaming. A frame with none is an engine's that does not
- *  hold its frames: every image it draws is shown. */
+ *  image (`frame/loop/firstImage.ts`, `followFirstImage`) is the first main image neither withheld,
+ *  nor held empty, nor asked and not drawn, nor drawn for a slot it is not on the canvas at yet
+ *  (`drawnOwed`: it may be dropped before it, its present told by a later frame, `owedShown`),
+ *  whatever is still streaming. A frame with none is an engine's that does not hold its frames:
+ *  every image it draws is shown. */
 const shown = (verdict: FrameVerdict | null | undefined) =>
-  !verdict || (verdict !== 'withheld' && !HELD_EMPTY_VERDICTS.has(verdict))
+  !verdict ||
+  (verdict !== 'withheld' &&
+    verdict !== 'notDrawn' &&
+    verdict !== 'drawnOwed' &&
+    !HELD_EMPTY_VERDICTS.has(verdict))
 
 /** How often at most, ms, the run-time fields the first image waits for are read
  *  (`LoadingInputs.fields`): a person's pace, never each frame — their read walks the world's roots. */
@@ -226,12 +232,15 @@ function seeFrame(life: Life, metrics: FrameMetrics) {
   if (held.awaited) {
     held.framed = true
     const verdict = metrics.frameVerdict
-    if (shown(verdict)) {
+    // An image drawn for its slot is shown at the frame that tells it put on the canvas.
+    if (shown(verdict) || typeof metrics.owedShown === 'number') {
       held.shown = true
       held.awaited = false
       held.pages = null
     } else {
-      const flying = verdict === 'withheld' ? (metrics.pagesLoading ?? 0) : 0
+      // An image withheld, or one asked and not drawn as the root cover loads, still loads its pages.
+      const flying =
+        verdict === 'withheld' || verdict === 'notDrawn' ? (metrics.pagesLoading ?? 0) : 0
       held.pages =
         flying > 0 ? { completed: metrics.pageLoads, total: metrics.pageLoads + flying } : null
       // Read past the pages alone, which the image waits for first.

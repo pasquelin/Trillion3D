@@ -1,5 +1,6 @@
 import type { CullView } from '../../render/cutFreeze.ts'
 import type { OwedImage } from '../../loop/slot.ts'
+import type { SlotImages } from '../../loop/slotShown.ts'
 import type { ImageDelay } from '../../loop/imageDelay.ts'
 import type { ViewCamera } from '../../../camera/world.ts'
 import type { MeshEdges } from '../../../../../sdk-core/src/diagnostic/meshEdges.ts'
@@ -35,6 +36,11 @@ export interface WebgpuRunState extends WebgpuBudgetState {
   occluded: number
   postHidden: number
   frame: number
+  /** The session's images, drawn or held still (`advanceImageNumber`): `frame` less the frames
+   *  asked and not drawn (`notDrawn`) — what the noise's clock, the settling (`imagesSinceChange`)
+   *  and the histories carried from one image to the next count (`../../render/noiseFrame.ts`).
+   *  `frame`, which every frame that encoded moves, keys what one frame's work memoizes. */
+  images: number
   imageRevision: number
   /** The timing samples closed so far: each closed image, abandoned or waiting ones included, takes the next number, whatever `imageRevision` is. */
   timedSamples: number
@@ -156,6 +162,13 @@ export interface WebgpuRunState extends WebgpuBudgetState {
    *  (`VIEW_RUN_KEYS`); `FrameMetrics.frameVerdict` and `drawnBecause` are the main view's. */
   frameVerdict: FrameVerdict
   drawnBecause: string | null
+  /** The image the hold asked of the drawn view, not settled yet (`drawImage`,
+   *  `../../loop/hold.ts`): its verdict (`VERDICT`, -1 none asked), the reason it is drawn by
+   *  (`BECAUSE`) and its unsettled bits — published once it is submitted (`imageDrawn`), or as not
+   *  drawn (`imageNotDrawn`), never before; and whether it waits for its slot on the canvas
+   *  (`forSlot`, `../../render/encoder.ts` `waitsForSlot`), said `drawnOwed` then. One record a run,
+   *  written in place. */
+  readonly imageAsked: { verdict: number; because: number; unsettled: number; forSlot: boolean }
   /** True when the image being drawn is drawn only for what settles over images — the view stands and nothing is unsettled
    *  (`holdWebgpuFrame`), a term of `drawsEveryImage` alone drawing it: the lighting runs more of its updates in it. */
   stillImage: boolean
@@ -201,6 +214,9 @@ export interface WebgpuRunState extends WebgpuBudgetState {
    *  held for it (`../../loop/slot.ts`): made at the first image owed so, where the pace puts its
    *  images a refresh later; none on a page that never does, one compare a frame. */
   owed?: OwedImage
+  /** The main images drawn for their slot, due, owed and put on since the loop's last tick that
+   *  drew (`../../loop/slotShown.ts`): made at the first one. */
+  slotImages?: SlotImages
   /** The steps of the main images and the time each took from its step to the canvas and to the
    *  device's answer (`../../loop/imageDelay.ts`). */
   delay: ImageDelay
@@ -220,6 +236,11 @@ export interface WebgpuRunState extends WebgpuBudgetState {
   worldUploadRevision: number
   /** The placements whose world a call wrote since the last upload (`../../render/movedWorlds.ts`). */
   movedWorlds: MovedWorlds
+  /** Raised by every row write — a world named (`noteWorldMoved`), a root's words written
+   *  (`flipWorld`) —: the epoch the running cut is stamped at once it holds what they wrote
+   *  (`GpuSelection.epoch`), at its adoption (`../../prepare/cut.ts`, `adoptCut`) and at each upload
+   *  of the worlds (`../../render/worldUpload.ts`). */
+  rowsEpoch: number
   /** The session's memory funding (`../../prepare/targetFunding.ts`, `../../io/memory.ts`). */
   funding: WebgpuFunding
 }
