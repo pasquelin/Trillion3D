@@ -17,6 +17,7 @@ import { CAPTURE_DIFFUSE_RESULT_MIPS } from '../../lighting/cubeCapture/layout.t
 import {
   beginDrawing,
   captureEye,
+  cubeMade,
   drawingRefused,
   captureKey,
   settleDrawn,
@@ -141,7 +142,7 @@ function made(
   run: CaptureRun,
 ) {
   const read = finish(s, t, at.layer, run)
-  settleDrawn(at, begun.look)
+  cubeMade(at, begun)
   const landed = (seen: Parameters<typeof sightLanded>[1]) =>
     sightLanded(at, seen, s.look, c, s.latest?.captures ?? [c], begun.drawing)
   if (read)

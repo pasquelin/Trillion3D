@@ -4,7 +4,17 @@ import {
 } from '../../../../sdk-core/src/scene/cubeCapture/contracts.ts'
 import type { CubeCaptureSettings } from '../../../../sdk-core/src/contracts/cubeCaptureOptions.ts'
 import { cubeCaptureSide } from '../../../../sdk-core/src/contracts/cubeCaptureOptions.ts'
-import { reaches, untouched, type Touched } from './reach.ts'
+import { reaches, type Touched } from './reach.ts'
+import { keepUnseen, markStale } from './drawings.ts'
+
+export {
+  beginDrawing,
+  cubeMade,
+  drawingRefused,
+  settleDrawn,
+  sightLanded,
+  type Begun,
+} from './drawings.ts'
 import type { Seen } from './seen.ts'
 
 /**
@@ -33,89 +43,17 @@ export interface CaptureHeld {
    *  till the first lands, its reach standing in (`reaches`). */
   seen?: Seen
   seenAsked: number
-  /** What changed since its drawing began, until the sight of that drawing lands (`sightLanded`):
-   *  looked at then with the sight it lands with, which the one before may not have seen; and how
-   *  many drawings began, the number of the one it belongs to. */
+  /** What changed since its drawing began, until the sight of that drawing lands (`sightLanded`),
+   *  looked at then with that sight, which the one before may not have seen; what changed during
+   *  the drawings before it whose sight had not landed (`carried`), drawn by it, looked at again
+   *  only where it is refused; and how many drawings began (`drawings.ts`). */
   unseen?: Touched
+  carried?: Touched
   drawing: number
 }
 
 /** What a capture no change reached holds. */
 const UNTOUCHED = { stale: false, staleSince: 0, touchedAt: 0, seenAsked: 0, drawing: 0 }
-
-/** The boxes a drawing keeps of what changed meanwhile, past which it keeps the whole world. */
-const UNSEEN_BOXES = 64
-
-/** The drawing of `at` begins: what changes from now on is kept till its sight lands; its number. */
-export function beginDrawing(at: CaptureHeld, look = 0): Begun {
-  // A drawing before it whose sight has not landed keeps its changes here: drawn by this one, they
-  // are looked at again with this one's sight, or with the reach if it is refused.
-  at.unseen ??= untouched()
-  return { look, drawing: ++at.drawing }
-}
-
-/** A drawing begun: the look it began at and its number (`CaptureHeld.drawing`). */
-export interface Begun {
-  readonly look: number
-  readonly drawing: number
-}
-
-/** `at`, reached at look `look`: stale, behind those stale before it. */
-function markStale(at: CaptureHeld, look: number) {
-  at.touchedAt = look
-  if (!at.stale) at.staleSince = look
-  at.stale = true
-}
-
-/** The change `t` kept by the drawing under way of `at` (`beginDrawing`). */
-function keepUnseen(at: CaptureHeld, t: Touched) {
-  const kept = at.unseen
-  if (!kept || kept.all) return
-  if (t.all || kept.boxes.length + t.boxes.length > UNSEEN_BOXES * 6) kept.all = true
-  else for (const bound of t.boxes) kept.boxes.push(bound)
-}
-
-/** The sight of drawing `drawing` of `capture`, held as `at`, landed at look `look` (`seenRead.ts`):
- *  kept, and, that drawing still the last begun, what changed while it was drawn and read back asks
- *  it again where it reaches by that sight (`reaches`, among `captures`), however the sight before
- *  saw it. A drawing begun since keeps its changes for its own sight. */
-export function sightLanded(
-  at: CaptureHeld,
-  seen: Seen | undefined,
-  look: number,
-  capture: ResolvedCubeCapture,
-  captures: readonly ResolvedCubeCapture[],
-  drawing = at.drawing,
-) {
-  at.seen = seen
-  if (drawing !== at.drawing) return
-  const kept = at.unseen
-  at.unseen = undefined
-  if (kept && reaches(capture, kept, seen, captures)) markStale(at, look)
-}
-
-/** Drawing `drawing` of `capture`, held as `at`, refused for good at look `look`: what changed
- *  while it and the drawings before it whose sight never landed were drawn asks it again where it
- *  reaches by the sight it holds, else its reach (`reaches`, among `captures`). */
-export function drawingRefused(
-  at: CaptureHeld,
-  look: number,
-  capture: ResolvedCubeCapture,
-  captures: readonly ResolvedCubeCapture[],
-  drawing: number,
-) {
-  if (drawing !== at.drawing) return
-  const kept = at.unseen
-  at.unseen = undefined
-  if (kept && reaches(capture, kept, at.seen, captures)) markStale(at, look)
-}
-
-/** `at` was drawn, its drawing begun at look `begun`: no longer stale, unless a change reached it
- *  since, which keeps it stale behind the captures waiting longer. */
-export function settleDrawn(at: CaptureHeld, begun: number) {
-  if (at.touchedAt <= begun) at.stale = false
-  else at.staleSince = at.touchedAt
-}
 
 /** The point a capture is captured from, metres. */
 export const captureEye = (capture: ResolvedCubeCapture) => {

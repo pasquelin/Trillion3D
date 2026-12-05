@@ -190,13 +190,19 @@ test('the store’s light moving for the whole scene touches the whole world, a 
   sight.dispose()
 })
 
-test('an environment change no capture draws — the vignette, the sharpening — touches nothing', () => {
+test('an environment change no capture draws — the vignette, the sharpening, the exposure, the curve — touches nothing', () => {
   const { rt, look, sight } = sighted()
   const { store } = rt.lights
   store.setEnvironment({})
   look()
   store.setEnvironment({ vignette: 0.5, sharpness: 0.5 })
   assert.deepEqual(look(), [])
+  store.setEnvironment({ vignette: 0.5, sharpness: 0.5, exposure: 2, toneMapping: 'none' })
+  assert.deepEqual(
+    look(),
+    [],
+    'the exposure and the curve, laid on the image after a capture reads it',
+  )
   sight.dispose()
 })
 
