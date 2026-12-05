@@ -9,6 +9,8 @@ export interface PageWords {
   setting(name: string): unknown
   /** The page's own word on module `name` (`world.modules.set`); none where it wrote none. */
   module(name: EngineModuleName): ModuleOption
+  /** Whether the world is disposed: it takes no word from then on, its settings refusing one. */
+  gone(): boolean
 }
 
 /** The page's own words on `world` (`PageWords`), read from its parts: what a tool that writes at
@@ -21,5 +23,6 @@ export function pageWordsOf(world: unknown): PageWords | undefined {
   return {
     setting: (name) => settings.heldBy(name as never, 'page'),
     module: (name) => parts.modules.page.word(name),
+    gone: () => parts.state?.disposed === true,
   }
 }
