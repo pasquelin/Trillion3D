@@ -106,7 +106,7 @@ test('an image of light shafts drawn as the one before allocates nothing', () =>
     quality: { lightShaftFirstStepDistance: 0.1 },
     projection: identity,
     exposure: 1,
-    cameras: { frame: 0, before: NO_CAMERA },
+    cameras: { image: 0, before: NO_CAMERA },
     temporal,
   }
   const maskWords = new Float32Array(LIGHT_SHAFT_MASK_FLOATS)
@@ -114,7 +114,7 @@ test('an image of light shafts drawn as the one before allocates nothing', () =>
   const image = (i: number) => {
     // A jitter of eight phases: the temporal weights are made again at each image.
     state.jitter[0] = ((i & 7) - 3.5) / 8
-    frame.cameras.frame = i
+    frame.cameras.image = i
     lightShaftOrigin(identity, eye, settings, DOWN, view, origin)
     planLightShafts(input, plan)
     targets.begin()

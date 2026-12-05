@@ -1,5 +1,6 @@
 // The TAA frame: the render matrix and jitter it carries, the uniform it writes (cut, moved, noise
 // clock), the history a cut drops and the convergence count. The velocity stage: `frameVelocity.test.ts`.
+import { imageCounted } from '../../frame/loop/imageCount.fixture.ts'
 import '../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -75,7 +76,7 @@ test('an accumulated frame advances jitter, writes the uniform and returns the w
   assert.equal(u[CUT], 0, 'a moved pose is no cut')
   // A view drawn less often than its frame — other views drew the frames between, poses moving —
   // measures from the scene's kept poses as every view does: its history stands.
-  rt.run.frame += 2
+  for (let k = 0; k < 2; k++) imageCounted(rt.run)
   u = frame(false)!
   assert.equal(u[MOVED], 1)
   assert.equal(u[CUT], 0, 'frames the view did not draw: the history stands')

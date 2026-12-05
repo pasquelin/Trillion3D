@@ -4,6 +4,7 @@ import { BOUNDS_AT, FILE_ROWS, FRAME_WORD } from '../../diagnostic/time/record.t
 import { timeRead } from '../../diagnostic/time/filing.ts'
 import { fileRow } from '../../diagnostic/rowRing.ts'
 import { VERDICT } from '../../diagnostic/why/names.ts'
+import { timedForSlot } from '../loop/slotShown.ts'
 import { gpuFrameCostSnapshot } from '../../diagnostic/time/costAudit.ts'
 import type { HostCpuStep } from '../../session/host/cpuProfile.ts'
 import { debugMode } from '../../session/host/debugMode.ts'
@@ -126,6 +127,9 @@ export function fileFrameTimeOf(rt: WebgpuPagesRuntime, cpuMs: number) {
   rows[at + FRAME_WORD.atMs] = timing.mainAtMs
   rows[at + FRAME_WORD.round] = round
   rows[at + FRAME_WORD.verdict] = VERDICT[rt.run.frameVerdict]
+  // An image drawn for its slot: its row takes its verdict at its present (`slotShown.ts`).
+  if (rt.run.frameVerdict === 'drawnOwed')
+    timedForSlot(rt.run, timing.mainImage, time.frames.filed - 1)
   rows[at + FRAME_WORD.profiled] = files === FILE_ROWS.profiled ? 1 : 0
   rows[at + FRAME_WORD.intervalMs] = scale.frameIntervalMs ?? Number.NaN
   rows[at + FRAME_WORD.refreshMs] = scale.refreshMs ?? Number.NaN

@@ -319,7 +319,10 @@ export function holdReflectionImage(rt: WebgpuPagesRuntime) {
   const reflection = rt.gpu.reflection
   if (!reflection || !holdsLit(rt)) return
   const { frame } = reflection
-  reflection.litFrame = rt.run.frame
+  // Stamped as it is encoded, not at the submit (`stampFor`): the image trades its lit textures as it
+  // is encoded (`adoptLitImage`), so an image dropped leaves a lit image no pass wrote, which its
+  // retry must not reproject — it starts again, its history cut (`cameraSeen` of this number).
+  reflection.litFrame = rt.run.images
   holdLitImage(
     reflection.lit,
     frame.viewProjection,

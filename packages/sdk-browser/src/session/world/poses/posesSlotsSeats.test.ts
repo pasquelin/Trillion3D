@@ -18,7 +18,7 @@ test('a cut packed frames before it replaces the running one: each box follows t
   const lit = lookout(8)
   lit.show([box(1), box(2), box(3), box(4)])
   lit.frame()
-  // The grown cut is packed now; its composed placements keep these poses till its first pass.
+  // The grown cut is packed now: its adoption takes the running cut's worlds over these.
   lit.pack()
   lit.show([box(2), box(3), box(4), box(5)])
   lit.frame()
