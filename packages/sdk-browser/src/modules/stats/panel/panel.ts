@@ -320,7 +320,8 @@ function panelClock(context: ClockContext) {
 
 /** The viewer's controls bound for the panel and its details window (`host`): the instruments',
  *  the strip's pointer, the panel's own tools, the header's gestures, the frame's size watched
- *  (from `corner`, `place` placing the panel); what unbinds the last two pushed to `undo`. */
+ *  (from `corner`, `place` placing the panel); what unbinds the instruments, gives back the
+ *  tools' page words and unbinds the header pushed to `undo`. */
 function bindPanel(
   parts: PanelParts,
   [host, details, door]: readonly [DetailsHost, Details, StatsInstruments],
@@ -329,7 +330,8 @@ function bindPanel(
   const { state, layout, collector, strip, words, redraw, reread } = host
   undo.push(bindInstruments(parts, host, door))
   bindStrip(parts, [strip, collector, details], words, reread)
-  bindTools(parts.tools, collector.watched, redraw)
+  // As the panel closes, the page's words its systems' switches hold are given back.
+  undo.push(bindTools(parts.tools, collector.watched, redraw))
   undo.push(bindHeader(parts, { state, layout }, reread, place))
   observeFrame(parts, { state, layout }, [corner, undo], redraw, place)
 }

@@ -181,3 +181,16 @@ test('the light shafts are greyed while the lights are off: no light draws a sha
   panel.tick()
   assert.ok(greyed(systemRow(panel, 'Light shafts')), 'the lights off: greyed')
 })
+
+test("the panel's close gives back the page's words its switches hold", (t) => {
+  const panel = mounted(t, false)
+  const modules = modulesOf()
+  Object.assign(panel.world, { modules })
+  panel.tick()
+  systemRow(panel, 'Shadows').button.dispatch('click')
+  panel.stop()
+  assert.deepEqual(modules.writes, [
+    ['set', 'shadows', false],
+    ['clear', 'shadows'],
+  ])
+})

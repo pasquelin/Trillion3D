@@ -1,6 +1,7 @@
 import type { ModuleOption } from '../../../../../sdk-core/src/modules/descriptor.ts'
 import { pageWordsOf, type PageWords } from '../../../session/world/pageWords.ts'
 import {
+  PANEL_SYSTEMS,
   systemOn,
   type EffectPart,
   type PanelSystem,
@@ -12,17 +13,6 @@ import {
  *  effect part's entry and the effects' whole word, or each of its settings, by name. */
 type Held = ReadonlyMap<string, unknown>
 
-/** What the panel keeps by world and by system (`Held`): given back at the next click, then
- *  forgotten. */
-const keptBy = new WeakMap<object, Map<string, Held>>()
-
-/** The panel's keep of `world`, made at its first write. */
-function keptOf(world: SystemsWorld) {
-  let kept = keptBy.get(world)
-  if (!kept) keptBy.set(world, (kept = new Map()))
-  return kept
-}
-
 /** The page's own words on `world` (`pageWordsOf`); a world no `createWorld` made holds none. */
 const NONE: PageWords = { setting: () => undefined, module: () => undefined }
 const wordsOf = (world: SystemsWorld) => pageWordsOf(world) ?? NONE
@@ -33,9 +23,9 @@ const partsOf = (word: ModuleOption): Record<string, unknown> =>
 
 /** What the page holds of `part`: its entry of the effects' word, and the whole word as the page
  *  held it before the panel wrote any part (`kept`, another part's keep, else the word now). */
-function heldPart(words: PageWords, part: EffectPart, kept: Map<string, Held>): Held {
+function heldPart(words: PageWords, part: EffectPart, kept: Map<string, Keep>): Held {
   const now = words.module('effects')
-  const before = [...kept.values()].find((held) => held.has('whole'))
+  const before = [...kept.values()].find(({ held }) => held.has('whole'))?.held
   return new Map([
     ['entry', partsOf(now)[part]],
     ['whole', before ? before.get('whole') : now],
@@ -64,7 +54,7 @@ const restoreSettings = (world: SystemsWorld, settings: SettingsSwitch, held: He
   )
 
 /** What the page holds now of `system` (`Held`), the panel's other keeps of `world` beside. */
-function heldOf({ switch: on }: PanelSystem, world: SystemsWorld, kept: Map<string, Held>): Held {
+function heldOf({ switch: on }: PanelSystem, world: SystemsWorld, kept: Map<string, Keep>): Held {
   const words = wordsOf(world)
   if ('module' in on) return new Map([[on.module, words.module(on.module)]])
   if ('part' in on) return heldPart(words, on.part, kept)
@@ -92,20 +82,73 @@ function write({ switch: on }: PanelSystem, world: SystemsWorld, asked: boolean)
   } else on.settings.write(world, { ...(asked ? on.settings.on : on.settings.off) })
 }
 
-/**
- * Turns `system` on or off in `world` as the viewer asks (`asked`), at the page's priority: what
- * the panel wrote of it before is first given back as the page held it — its own word, its own
- * values, or none —; where the system still does not stand as asked (off by default, or held off by
- * the scene or the quality), what the page holds is kept, and its value on or off written.
- */
-export function switchSystem(system: PanelSystem, world: SystemsWorld, asked: boolean) {
-  const kept = keptOf(world)
-  const held = kept.get(system.id)
-  if (held) {
-    kept.delete(system.id)
-    restore(system, world, held)
-    if (systemOn(system, world) === asked) return
-  }
-  kept.set(system.id, heldOf(system, world, kept))
-  write(system, world, asked)
+/** What the page's layer holds of `system` now, as one text: its module's word, the effects' whole
+ *  word for a part, or its settings' values — what tells whether the page wrote since the panel. */
+function wordsNow({ switch: on }: PanelSystem, world: SystemsWorld) {
+  const words = wordsOf(world)
+  if ('module' in on) return JSON.stringify([words.module(on.module)])
+  if ('part' in on) return JSON.stringify([words.module('effects')])
+  return JSON.stringify(Object.keys(on.settings.off).map((name) => words.setting(name)))
 }
+
+/** What the panel keeps of a system it wrote: what the page held before (`held`), and what the
+ *  page's layer held once the panel wrote (`wrote`, `wordsNow`). */
+interface Keep {
+  readonly held: Held
+  wrote: string
+}
+
+/**
+ * The systems' switches of one panel, and what it keeps of each world it wrote (`Keep`). `switch`
+ * turns `system` on or off in `world` as the viewer asks (`asked`), at the page's priority: what the
+ * panel wrote before is first given back as the page held it — its own word, its own values, or
+ * none —, unless the page wrote since (its layer no longer what the panel left), whose word then
+ * stands and is acted on; where the system still does not stand as asked (off by default, or held
+ * off by the scene or the quality), what the page holds is kept, and its value written. `giveBack`,
+ * as the panel closes, gives every world back what the page held, but where it wrote since.
+ */
+export function createSystemKeeps() {
+  const keeps = new Map<SystemsWorld, Map<string, Keep>>()
+  /** The panel's writes on `world` moved the effects' word: each part kept follows it. */
+  const followParts = (world: SystemsWorld, kept: Map<string, Keep>) => {
+    for (const [id, keep] of kept)
+      if (keep.held.has('whole')) keep.wrote = wordsNow(systemNamed(id), world)
+  }
+  /** Gives `system` back from `keep` where the page did not write since; forgets it either way. */
+  const giveBack = (system: PanelSystem, world: SystemsWorld, kept: Map<string, Keep>) => {
+    const keep = kept.get(system.id)!
+    kept.delete(system.id)
+    if (wordsNow(system, world) !== keep.wrote) return
+    restore(system, world, keep.held)
+    followParts(world, kept)
+  }
+  return {
+    switch(system: PanelSystem, world: SystemsWorld, asked: boolean) {
+      let kept = keeps.get(world)
+      if (!kept) keeps.set(world, (kept = new Map()))
+      if (kept.has(system.id)) {
+        giveBack(system, world, kept)
+        if (systemOn(system, world) === asked) return
+      }
+      const held = heldOf(system, world, kept)
+      write(system, world, asked)
+      kept.set(system.id, { held, wrote: wordsNow(system, world) })
+      followParts(world, kept)
+    },
+    giveBack() {
+      for (const [world, kept] of keeps)
+        for (const id of [...kept.keys()]) {
+          // A world disposed refuses the write: nothing of it is left to give back.
+          try {
+            giveBack(systemNamed(id), world, kept)
+          } catch {
+            kept.delete(id)
+          }
+        }
+      keeps.clear()
+    },
+  }
+}
+
+/** The system of the table named `id`. */
+const systemNamed = (id: string) => PANEL_SYSTEMS.find((system) => system.id === id)!

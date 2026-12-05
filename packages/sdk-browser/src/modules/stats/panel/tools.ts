@@ -202,7 +202,7 @@ export function renderTools(
  * written to the world (`world.diagnostic.mode`, the page's own mechanism), and greyed when the
  * world kept the one it had; the freeze toggled; the resolution and the quality chosen
  * (`bindQualityRows`); a system turned off or on (`bindSystemRows`). Each has the world and the
- * panel draw again.
+ * panel draw again. Returns what gives back the page's words the systems' switches still hold.
  */
 export function bindTools(block: ToolsBlock, watched: () => ViewWorld, changed: () => void) {
   const { view, freeze, seen } = block
@@ -223,5 +223,5 @@ export function bindTools(block: ToolsBlock, watched: () => ViewWorld, changed: 
   })
   write(freeze, 'click', diagnostic, (own) => void (own.freeze = !own.freeze))
   bindQualityRows(block.quality, watched, changed)
-  bindSystemRows(block.systems, watched, changed)
+  return bindSystemRows(block.systems, watched, changed)
 }
