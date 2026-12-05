@@ -1,14 +1,15 @@
 import type { StatsReport, StatsRow } from '../../../../../sdk-core/src/modules/stats/report.ts'
 import type { ModuleOption } from '../../../../../sdk-core/src/modules/descriptor.ts'
 import type { EngineModuleName } from '../../../../../sdk-core/src/modules/table.ts'
-import { EFFECT_PARTS } from '../../../../../sdk-core/src/modules/effects/descriptor.ts'
+import type { EffectKind } from '../../../../../sdk-core/src/world/effect/chain.ts'
 import {
   tracedTranslucencyOn,
   type TracedTranslucencyValues,
 } from '../../../../../sdk-core/src/contracts/tracedTranslucencyOptions.ts'
 
-/** A part of the effects module: a kind of pass of the chain. */
-type EffectPart = (typeof EFFECT_PARTS)[number]
+/** A part of the effects module the panel turns off: a kind of pass of the chain
+ *  (`EFFECT_PARTS`). */
+export type EffectPart = Exclude<EffectKind, 'outline'>
 
 /** What the systems' rows need of a world: its modules' words, read and written at the page's
  *  priority (`world.modules`), its temporal antialiasing's level, its families of settings by
@@ -26,69 +27,115 @@ export interface SystemsWorld {
   invalidate?(): void
 }
 
-/**
- * How a system is switched: the module it is (`world.modules`), off its page's word `false` and on
- * that word cleared; a part of the effects module, off the page's word naming each part switched off
- * and on that part left out of it, the word cleared once none is; the temporal antialiasing's level
- * (`world.temporalAntialiasing`), off `'off'` and on cleared; or settings of a family (`world.<member>`),
- * off the values `off` and on each cleared, on as the world resolves them while `on` says so.
- */
-type SystemSwitch =
+/** The settings a system is switched by: read from the world as it resolves them (none where it has
+ *  none), written at the page's priority (`null` giving one back), each named as the world's
+ *  registry names it; its values off and on, and whether the values read are on. */
+export interface SettingsSwitch {
+  readonly read: (world: SystemsWorld) => Readonly<Record<string, unknown>> | undefined
+  readonly write: (world: SystemsWorld, written: Record<string, unknown>) => void
+  readonly off: Readonly<Record<string, unknown>>
+  readonly on: Readonly<Record<string, unknown>>
+  readonly isOn: (values: Readonly<Record<string, unknown>>) => boolean
+}
+
+/** How a system is switched: the module it is (`world.modules`), a part of the effects module (one
+ *  word of the page for every part), or its settings (`SettingsSwitch`). */
+export type SystemSwitch =
   | { readonly module: EngineModuleName }
   | { readonly part: EffectPart }
-  | { readonly antialiasing: true }
-  | {
-      readonly member: string
-      readonly off: Readonly<Record<string, unknown>>
-      readonly on: (values: Readonly<Record<string, unknown>>) => boolean
-    }
+  | { readonly settings: SettingsSwitch }
 
-/** What a system's GPU time is read from: its stage's row of the engine's timer by stage, or the
- *  rows of its passes (`passes`, by their labels) where it shares its stage with others. */
-type SystemCost = { readonly stage: string } | { readonly passes: readonly RegExp[] }
+/** What a system's GPU time is read from: the rows of whole stages of the engine's timer by stage,
+ *  and the rows of its passes, by their labels, in the stages it shares with others. */
+type SystemCost = { readonly stages?: readonly string[]; readonly passes?: readonly RegExp[] }
 
-/** A system of the engine the panel turns off: its name (`control.system.<id>`), its switch and
- *  what its GPU time is read from. */
+/** A system of the engine the panel turns off: its name (`control.system.<id>`), its switch, what
+ *  its GPU time is read from, and the system it is drawn by, its row greyed while that one is off. */
 export interface PanelSystem {
   readonly id: string
   readonly switch: SystemSwitch
   readonly cost: SystemCost
+  readonly requires?: string
 }
 
-/** A setting switched off by `false`, on while it is true. */
-const flag = (member: string, field: string): SystemSwitch => ({
-  member,
-  off: { [field]: false },
-  on: (values) => values[field] === true,
+/** The family of settings `member` of `world`, by its accessor; none where the world has none. */
+const familyOf = (world: SystemsWorld, member: string) => {
+  const values = (world as Record<string, unknown>)[member]
+  return values && typeof values === 'object' ? (values as Record<string, unknown>) : undefined
+}
+
+/** The settings `off` of the family `member` (`world.<member>`), on at `on`, on while `isOn` says. */
+const family = (
+  member: string,
+  off: Record<string, unknown>,
+  on: Record<string, unknown>,
+  isOn: SettingsSwitch['isOn'],
+): SystemSwitch => ({
+  settings: {
+    read: (world) => familyOf(world, member),
+    write: (world, written) => void ((world as Record<string, unknown>)[member] = written),
+    ...{ off, on, isOn },
+  },
 })
+
+/** A setting of the family `member` switched off by `false`, on by `true`. */
+const flag = (member: string, field: string) =>
+  family(member, { [field]: false }, { [field]: true }, (values) => values[field] === true)
+
+/** The temporal antialiasing's level (`world.temporalAntialiasing`, the registry's
+ *  `antialiasing`): off `'off'`, on the engine's own level (`true`). */
+const ANTIALIASING: SystemSwitch = {
+  settings: {
+    read: ({ temporalAntialiasing: level }) =>
+      typeof level === 'string' ? { antialiasing: level } : undefined,
+    write: (world, written) => void (world.temporalAntialiasing = written.antialiasing),
+    off: { antialiasing: 'off' },
+    on: { antialiasing: true },
+    isOn: (values) => values.antialiasing !== 'off',
+  },
+}
+
+/** The passes the lights alone run, beside their lists: their shadow maps, their shafts, their
+ *  patterns' and rectangles' atlases. Their light in the lit pass is drawn there with the rest. */
+const LIGHT_PASSES = [
+  /^pagedShadow\./,
+  /^Trillion3D light shafts/,
+  /^Trillion3D light pattern atlas/,
+  /^Trillion3D rect light atlas/,
+]
 
 /**
  * THE SYSTEMS THE PANEL TURNS OFF, in the frame's order: each a module of the engine where it is
- * one, else its setting, and the GPU time of its passes beside it. The lamps, the surface atlas and
+ * one, else its settings, and the GPU time of its passes beside it. The lamps, the surface atlas and
  * the local exposure are settings of their own (`directLights`, `surfaceAtlasOn`, `localExposure`);
  * the air and the clouds, the light shafts and the traced translucency are the quality's settings
- * (the sky module's parts are the scene's own sky, whose word would switch the module on).
+ * (the sky module's parts are the scene's own sky, whose word would switch the module on). The
+ * suns' shadows the surface atlas traces through the meshes' fields are its own, not the shadows'.
  */
 export const PANEL_SYSTEMS: readonly PanelSystem[] = [
-  { id: 'lights', switch: flag('simpleLight', 'directLights'), cost: { stage: 'lightLists' } },
-  { id: 'shadows', switch: { module: 'shadows' }, cost: { stage: 'shadows' } },
-  { id: 'bounce', switch: { module: 'bounce' }, cost: { stage: 'bounce' } },
+  {
+    id: 'lights',
+    switch: flag('simpleLight', 'directLights'),
+    cost: { stages: ['lightLists'], passes: LIGHT_PASSES },
+  },
+  { id: 'shadows', switch: { module: 'shadows' }, cost: { passes: [/^pagedShadow\./] } },
+  { id: 'bounce', switch: { module: 'bounce' }, cost: { stages: ['bounce'] } },
   {
     id: 'surfaceAtlas',
     switch: flag('surfaceAtlas', 'surfaceAtlasOn'),
-    cost: { stage: 'surfaceAtlas' },
+    cost: { stages: ['surfaceAtlas'], passes: [/^Trillion3D sun field shadow/] },
   },
-  { id: 'reflections', switch: { module: 'reflections' }, cost: { stage: 'reflections' } },
+  {
+    id: 'reflections',
+    switch: { module: 'reflections' },
+    cost: { passes: [/^Trillion3D reflection /] },
+  },
   {
     id: 'cubeCaptures',
     switch: { module: 'cubeCaptures' },
     cost: { passes: [/^Trillion3D cube capture/] },
   },
-  {
-    id: 'antialiasing',
-    switch: { antialiasing: true },
-    cost: { passes: [/^Trillion3D temporal /] },
-  },
+  { id: 'antialiasing', switch: ANTIALIASING, cost: { passes: [/^Trillion3D temporal /] } },
   {
     id: 'ambientOcclusion',
     switch: { module: 'ambientOcclusion' },
@@ -101,11 +148,12 @@ export const PANEL_SYSTEMS: readonly PanelSystem[] = [
   },
   {
     id: 'atmosphere',
-    switch: {
-      member: 'skyQuality',
-      off: { atmosphereOn: false, cloudsOn: false },
-      on: (values) => values.atmosphereOn === true || values.cloudsOn === true,
-    },
+    switch: family(
+      'skyQuality',
+      { atmosphereOn: false, cloudsOn: false },
+      { atmosphereOn: true, cloudsOn: true },
+      (values) => values.atmosphereOn === true || values.cloudsOn === true,
+    ),
     cost: {
       passes: [
         /^Trillion3D (air|cloud|opaque haze|height fog)/,
@@ -117,6 +165,7 @@ export const PANEL_SYSTEMS: readonly PanelSystem[] = [
     id: 'lightShafts',
     switch: flag('skyQuality', 'lightShafts'),
     cost: { passes: [/^Trillion3D light shafts/] },
+    requires: 'lights',
   },
   { id: 'bloom', switch: { part: 'bloom' }, cost: { passes: [/^Trillion3D bloom/] } },
   {
@@ -136,11 +185,12 @@ export const PANEL_SYSTEMS: readonly PanelSystem[] = [
   },
   {
     id: 'tracedTranslucency',
-    switch: {
-      member: 'reflections',
-      off: { rayTracedTranslucency: 'off' },
-      on: (values) => tracedTranslucencyOn(values as unknown as TracedTranslucencyValues),
-    },
+    switch: family(
+      'reflections',
+      { rayTracedTranslucency: 'off' },
+      { rayTracedTranslucency: 'on' },
+      (values) => tracedTranslucencyOn(values as unknown as TracedTranslucencyValues),
+    ),
     cost: { passes: [/^Trillion3D traced translucency/] },
   },
   {
@@ -150,18 +200,18 @@ export const PANEL_SYSTEMS: readonly PanelSystem[] = [
   },
 ]
 
-/** The family of settings `member` of `world`, by its accessor; none where the world has none. */
-const familyOf = (world: SystemsWorld, member: string) => {
-  const values = (world as Record<string, unknown>)[member]
-  return values && typeof values === 'object' ? (values as Record<string, unknown>) : undefined
-}
+/** The system `id` of the table. */
+const systemOf = (id: string) => PANEL_SYSTEMS.find((system) => system.id === id)
 
-/** Whether `world` has what switches `system`: its modules, its level, its family and its fields. */
-export function systemApplies({ switch: on }: PanelSystem, world: SystemsWorld) {
+/** Whether `world` has what switches `system`, and the system it is drawn by runs: its modules, its
+ *  level, its family and its fields. */
+export function systemApplies(system: PanelSystem, world: SystemsWorld): boolean {
+  const required = system.requires && systemOf(system.requires)
+  if (required && systemApplies(required, world) && !systemOn(required, world)) return false
+  const on = system.switch
   if ('module' in on || 'part' in on) return !!world.modules
-  if ('antialiasing' in on) return typeof world.temporalAntialiasing === 'string'
-  const values = familyOf(world, on.member)
-  return !!values && Object.keys(on.off).every((field) => field in values)
+  const values = on.settings.read(world)
+  return !!values && Object.keys(on.settings.off).every((field) => field in values)
 }
 
 /** Whether `system` runs in `world` as its words and settings resolve now. */
@@ -171,61 +221,29 @@ export function systemOn({ switch: on }: PanelSystem, world: SystemsWorld) {
     const state = world.modules?.state('effects')
     return !!state?.enabled && state.parts[on.part] !== false
   }
-  if ('antialiasing' in on) return world.temporalAntialiasing !== 'off'
-  const values = familyOf(world, on.member)
-  return !!values && on.on(values)
-}
-
-/** The page's word on the effects module with `part` off (`off`) or left out: each part the world
- *  holds off, but `part` as asked; the word cleared once no part is off. */
-function writeEffectPart(world: SystemsWorld, part: EffectPart, off: boolean) {
-  const modules = world.modules!
-  const { parts } = modules.state('effects')
-  const word: Record<string, boolean> = {}
-  for (const one of EFFECT_PARTS) if (one === part ? off : parts[one] === false) word[one] = false
-  if (Object.keys(word).length) modules.set('effects', word)
-  else modules.clear('effects')
-}
-
-/** Turns `system` off in `world` at the page's priority, or gives it back to the other sources'
- *  words and the preset (`on`): a module's word cleared, a setting's value cleared. */
-export function switchSystem({ switch: on }: PanelSystem, world: SystemsWorld, turnOn: boolean) {
-  if ('module' in on) {
-    if (turnOn) world.modules!.clear(on.module)
-    else world.modules!.set(on.module, false)
-  } else if ('part' in on) writeEffectPart(world, on.part, !turnOn)
-  else if ('antialiasing' in on) world.temporalAntialiasing = turnOn ? null : 'off'
-  else {
-    const written = Object.fromEntries(
-      Object.entries(on.off).map(([field, value]) => [field, turnOn ? null : value]),
-    )
-    ;(world as Record<string, unknown>)[on.member] = written
-  }
+  const values = on.settings.read(world)
+  return !!values && on.settings.isOn(values)
 }
 
 /** Whether a pass row of the timer is one of `passes`. */
-const ofPasses = (row: StatsRow, passes: readonly RegExp[]) =>
+const ofPasses = (row: StatsRow, passes: readonly RegExp[] = []) =>
   passes.some((pattern) => pattern.test(row.key))
 
 /**
  * The GPU time `system` took, in milliseconds, as the engine's timer by stage gives it in `report`
- * (its GPU section, `gpu.<stage>`): its stage's own row, or the sum of its passes' rows across the
- * stages; `null` while the timer measures nothing — none read, or its passes drew none.
+ * (its GPU section, `gpu.<stage>`): the rows of its whole stages, and those of its passes in the
+ * other stages; `null` while the timer measures nothing — none read, or its passes drew none.
  */
 export function systemCost({ cost }: PanelSystem, report: StatsReport | null) {
   const gpu = report?.sections.find((section) => section.id === 'gpu')
   if (!gpu) return null
-  if ('stage' in cost) {
-    const value = gpu.rows.find((row) => row.key === `gpu.${cost.stage}`)?.value ?? null
-    return value || null
+  const whole = new Set((cost.stages ?? []).map((stage) => `gpu.${stage}`))
+  let sum = 0
+  for (const stage of gpu.rows) {
+    if (whole.has(stage.key)) sum += stage.value ?? 0
+    else
+      for (const pass of stage.children ?? [])
+        if (pass.value !== null && ofPasses(pass, cost.passes)) sum += pass.value
   }
-  let sum = 0,
-    seen = false
-  for (const stage of gpu.rows)
-    for (const pass of stage.children ?? [])
-      if (pass.value !== null && ofPasses(pass, cost.passes)) {
-        sum += pass.value
-        seen = true
-      }
-  return seen && sum > 0 ? sum : null
+  return sum > 0 ? sum : null
 }

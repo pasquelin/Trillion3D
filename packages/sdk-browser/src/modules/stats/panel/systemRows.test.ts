@@ -1,8 +1,9 @@
 // The panel's group of the engine's systems, drawn on a document in Node: each switch turns its
-// system off at the page's priority — its module's word, its effect part, its level or its setting —
-// and, turned back on, clears what it wrote, so the other sources and the preset decide again; a
-// world that lacks a system's switch greys its row; beside each, the GPU time the engine's timer by
-// stage gave its stage or its passes, a dash while it gave none.
+// system off at the page's priority — its module's word, its level or its setting — and, turned
+// back on, clears what it wrote (a real world's page words: `systemSwitch.test.ts`); a world that
+// lacks a system's switch greys its row, and so does one whose system it is drawn by is off; beside
+// each, the GPU time the engine's timer by stage gave its stages and its passes, a dash while it
+// gave none.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { StatsReport, StatsRow } from '../../../../../sdk-core/src/modules/stats/report.ts'
@@ -77,23 +78,6 @@ test('a module switched off writes its page word false; back on, the word is cle
   assert.deepEqual(modules.writes.at(-1), ['clear', 'shadows'])
 })
 
-test("the effects' parts share the module's one word: each part off named in it, cleared once none is", (t) => {
-  const panel = mounted(t, false)
-  const modules = modulesOf()
-  Object.assign(panel.world, { modules })
-  panel.tick()
-  systemRow(panel, 'Bloom').button.dispatch('click')
-  systemRow(panel, 'Motion blur').button.dispatch('click')
-  systemRow(panel, 'Bloom').button.dispatch('click')
-  systemRow(panel, 'Motion blur').button.dispatch('click')
-  assert.deepEqual(modules.writes, [
-    ['set', 'effects', { bloom: false }],
-    ['set', 'effects', { bloom: false, motionBlur: false }],
-    ['set', 'effects', { motionBlur: false }],
-    ['clear', 'effects'],
-  ])
-})
-
 test("a setting switched off writes its off value at the page's priority; back on, it is cleared", (t) => {
   const panel = mounted(t, false)
   const lights = familyOf(panel.world, 'simpleLight', { directLights: true })
@@ -125,31 +109,51 @@ test('a world without a system’s switch greys its row', (t) => {
   assert.ok(greyed(systemRow(panel, 'Surface atlas')))
 })
 
-/** A GPU section of the timer: the stage `shadows`, and the stage `effects` holding a bloom's two
- *  passes and the local exposure's. */
+/** A GPU section of the timer: the light lists; the shadows' maps and the atlas's suns traced
+ *  through the fields; the surface atlas; the reflections' trace and the depth pyramid they share;
+ *  a bloom's two passes and the local exposure's, which drew nothing. */
 function timed(): StatsReport {
   const pass = (key: string, value: number | null): StatsRow => ({
     ...{ key, raw: true, value, max: value, unit: 'ms', share: null },
   })
+  const stage = (key: string, value: number, ...children: StatsRow[]): StatsRow => ({
+    ...{ key, value, max: value, unit: 'ms', share: 0.1, children },
+  })
   const rows: StatsRow[] = [
-    { key: 'gpu.shadows', value: 1.25, max: 2, unit: 'ms', share: 0.1 },
-    {
-      ...{ key: 'gpu.effects', value: 0.9, max: 1, unit: 'ms', share: 0.1 },
-      children: [
-        pass('Trillion3D bloom', 0.5),
-        pass('Trillion3D bloom setup', 0.25),
-        pass('Trillion3D local exposure', null),
-      ],
-    },
+    stage('gpu.lightLists', 0.125),
+    stage(
+      'gpu.shadows',
+      1.5,
+      pass('pagedShadow.render.cull', 1),
+      pass('pagedShadow.projection', 0.25),
+      pass('Trillion3D sun field shadow', 0.25),
+    ),
+    stage('gpu.surfaceAtlas', 0.5),
+    stage(
+      'gpu.reflections',
+      0.75,
+      pass('Trillion3D reflection trace', 0.5),
+      pass('Trillion3D reflections', 0.25),
+    ),
+    stage(
+      'gpu.effects',
+      0.9,
+      pass('Trillion3D bloom', 0.5),
+      pass('Trillion3D bloom setup', 0.25),
+      pass('Trillion3D local exposure', null),
+    ),
   ]
   return { sections: [{ id: 'gpu', total: 10, unit: 'ms', rows }] } as unknown as StatsReport
 }
 
 const system = (id: string) => PANEL_SYSTEMS.find((one) => one.id === id)!
 
-test("the cost is the timer's: a stage's own row, or the sum of a system's passes; none while unmeasured", () => {
+test("the cost is the timer's: a system's whole stages and its passes; none while unmeasured", () => {
   const report = timed()
-  assert.equal(systemCost(system('shadows'), report), 1.25)
+  assert.equal(systemCost(system('lights'), report), 1.375, 'its lists, then its shadow maps')
+  assert.equal(systemCost(system('shadows'), report), 1.25, "the maps alone, not the atlas's suns")
+  assert.equal(systemCost(system('surfaceAtlas'), report), 0.75, "its stage, and its suns' shadow")
+  assert.equal(systemCost(system('reflections'), report), 0.5, 'its trace, not the depth pyramid')
   assert.equal(systemCost(system('bloom'), report), 0.75)
   assert.equal(systemCost(system('localExposure'), report), null, 'its pass drew nothing')
   assert.equal(systemCost(system('bounce'), report), null, 'its stage was not timed')
@@ -165,4 +169,15 @@ test('each row shows its cost beside its switch, a dash where the timer gave non
   renderSystemRows(rows, {}, timed())
   const cost = (id: string) => rows.rows.find((row) => row.system.id === id)!.cost.textContent
   assert.deepEqual(['shadows', 'bloom', 'localExposure'].map(cost), ['1.25 ms', '0.75 ms', '—'])
+})
+
+test('the light shafts are greyed while the lights are off: no light draws a shaft', (t) => {
+  const panel = mounted(t, false)
+  familyOf(panel.world, 'simpleLight', { directLights: true })
+  familyOf(panel.world, 'skyQuality', { lightShafts: true })
+  panel.tick()
+  assert.ok(!greyed(systemRow(panel, 'Light shafts')), 'the lights on: its switch')
+  systemRow(panel, 'Lights').button.dispatch('click')
+  panel.tick()
+  assert.ok(greyed(systemRow(panel, 'Light shafts')), 'the lights off: greyed')
 })
