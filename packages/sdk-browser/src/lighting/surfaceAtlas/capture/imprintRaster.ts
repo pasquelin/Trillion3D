@@ -65,6 +65,7 @@ import {
 import { encodeImprintRowCount, releaseImprintRowCount } from './imprintRowCount.ts'
 import type { ImprintRaster } from './raster.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
+import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
 /** The capture atlas's textures the raster writes (`raster.ts`). */
 type Targets = Parameters<ImprintRaster['draw']>[1]
@@ -213,11 +214,7 @@ function createDescent(device: GPUDevice): Descent {
   return {
     block: new Uint32Array(DAG_UNIFORM_BYTES / 4),
     shape: { queueWords: 0, candCap: 0, nodeBudget: 0 },
-    uniform: device.createBuffer({
-      label: 'Trillion3D imprint capture descent uniform',
-      size: DAG_UNIFORM_BYTES,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    }),
+    uniform: uniformBuffer(device, 'Trillion3D imprint capture descent uniform', DAG_UNIFORM_BYTES),
     args,
     groups: {
       cut: heldGroup(),
