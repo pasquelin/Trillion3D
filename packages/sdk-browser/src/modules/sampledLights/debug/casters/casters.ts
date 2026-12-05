@@ -304,11 +304,11 @@ function encodeCastersHair(
     usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
   })
   if (!pipeline || !state.hair) return undefined
-  state.hairParams ??= uniformBuffer(
-    device,
-    'Trillion3D sampled casters hair params',
-    CASTERS_HAIR_PARAMS.words * 4,
-  )
+  state.hairParams ??= device.createBuffer({
+    label: 'Trillion3D sampled casters hair params',
+    size: CASTERS_HAIR_PARAMS.words * 4,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  })
   const { hairWords: words, hairFloats: floats } = state
   const at = CASTERS_HAIR_PARAMS.at
   words[at.size] = size[0]

@@ -22,7 +22,6 @@ import {
   type SampledLightsSettings,
 } from '../../lighting/lightSampling/parameters.ts'
 import { directionalRatio } from '../../lighting/lightSampling/paramsWgsl.ts'
-import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /** What the passes bind and the readers read of a volume. */
 export interface SampledVolumeBinding {
@@ -302,7 +301,11 @@ function writeFloats(
 
 /** One domain's resources. */
 function createDomain(device: GPUDevice, domain: 0 | 1) {
-  const params = uniformBuffer(device, 'Trillion3D sampled volume params', VOLUME_PARAMS_WORDS * 4)
+  const params = device.createBuffer({
+    label: 'Trillion3D sampled volume params',
+    size: VOLUME_PARAMS_WORDS * 4,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  })
   const standIn = device.createBuffer({
     label: 'Trillion3D sampled volume no ratios',
     size: 16,

@@ -16,7 +16,6 @@ import { pictureState, type PictureState } from '../../materials/texture/imageEx
 import { writeTexels } from '../../materials/virtual/write.ts'
 import type { ToonLayout } from '../../../../sdk-core/src/lighting/toonProfile/rows.ts'
 import { TOON_BAKE_WGSL } from './bakeWgsl.ts'
-import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 const ENTRIES: GPUBindGroupLayoutEntry[] = [
   computeUniformEntry(0),
@@ -123,7 +122,11 @@ export function bakeToonPatterns(
       at: number,
       layout: GPUBindGroupLayout,
     ) => {
-      const uniform = uniformBuffer(device, 'Trillion3D toon bake word', 16)
+      const uniform = device.createBuffer({
+        label: 'Trillion3D toon bake word',
+        size: 16,
+        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+      })
       device.queue.writeBuffer(uniform, 0, new Uint32Array([at, texels, 0, 0]))
       retire(device, uniform)
       return device.createBindGroup({
