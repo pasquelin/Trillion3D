@@ -36,6 +36,7 @@ import {
   type WebgpuBindIdentity,
 } from '../../../gpu/bind/bindIdentity.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
+import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
 /**
  * THE SPHERES AT THE WORLD'S PROBES (`probeCacheVisualize`, `radianceProbesWgsl.ts`): for each level the view asks for, a kernel lists the probes and the draw puts a sphere at
@@ -209,11 +210,7 @@ function levelBuffersOf(device: GPUDevice, kept: SpheresKept, level: number, cel
     kept.capacity = cells
   }
   return (levels[level] ??= {
-    view: device.createBuffer({
-      label: `${LABEL} view ${level}`,
-      size: words.byteLength,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    }),
+    view: uniformBuffer(device, `${LABEL} view ${level}`, words.byteLength),
     list: device.createBuffer({
       label: `${LABEL} list ${level}`,
       size: cells * 16,
@@ -412,11 +409,7 @@ export function createRadianceProbes(device: GPUDevice) {
   })
   const words = new Float32Array(RADIANCE_PROBE_VIEW_WORDS)
   const maps = new Float32Array(12)
-  const mapsBuffer = device.createBuffer({
-    label: `${LABEL} maps`,
-    size: maps.byteLength,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const mapsBuffer = uniformBuffer(device, `${LABEL} maps`, maps.byteLength)
   const kept: SpheresKept = {
     levels: [],
     capacity: 0,
