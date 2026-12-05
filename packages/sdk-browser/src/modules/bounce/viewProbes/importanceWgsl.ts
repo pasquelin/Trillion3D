@@ -16,7 +16,7 @@ import {
 import { CACHE_PDF_UNITS, CACHE_PDF_WORDS } from '../../../lighting/bounce/cache/cacheLayout.ts'
 import { atlasEntry } from '../../../lighting/bounce/atlas.ts'
 import { bounceBindingsWgsl } from '../../../lighting/bounce/gridWgsl.ts'
-import { BLUE_NOISE_HALF_PERIOD, blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
+import { blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
 import { spCommon, spParams } from '../../../lighting/bounce/screen/commonWgsl.ts'
 import { spCacheRead } from '../../../lighting/bounce/screen/cacheReadWgsl.ts'
 import { SP_CACHE_RECORD } from './cacheRecordWgsl.ts'
@@ -242,7 +242,7 @@ fn genRays(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) l
  // Guided (\`SP_GUIDED\`): fewer rays, drawn by the probabilities and weighed by their inverse, in place of the sort and its merges.
  if(spFlag(SP_FLAG_GUIDED_RAYS)){
   spGuidedScan(lane,select(-1.0,pdf,live));
-  let xi=blueNoiseScalar(spProbeTile(index,probePixels[index]),sp.mode.w+${BLUE_NOISE_HALF_PERIOD}u);
+  let xi=blueNoiseScalar(spProbeTile(index,probePixels[index]),sp.frames.x);
   textureStore(rayOut,vec2i(group.xy*SP_TRACE+t),vec4u(spGuidedRay(lane,sp.shares.y,xi),0u,0u,0u));
   return;
  }

@@ -147,22 +147,39 @@ test('a reused ray reads the probes’ filtered light along its direction by the
   assert.equal(ray.hit & 1, 0, 'not moving')
 })
 
-test('the screen stage marches and lists no ray of a reused probe, and writes the light it read in its place', () => {
+test('the screen stage marches and lists no ray of a reused probe, and writes the light of its lane’s own texel, read whole', () => {
   assert.match(SCREEN, /let live=probe\.depth>0\.0&&!reuse\.reused&&/)
-  assert.match(SCREEN, /let answer=spReusedOr\(reuse,atlas,t,index,seen\.radiance,/)
+  assert.match(SCREEN, /let answer=spReusedOr\(reuse,t,index,seen\.radiance,/)
+  const asked: number[][] = []
   const { spReusedOr } = shaderRun<{
-    spReusedOr: (...args: [Reuse, number[], number[], number, number[], number]) => object
+    spReusedOr: (...args: [Reuse, number[], number, number[], number]) => object
   }>(SCREEN, ['spReusedOr'], {
-    spReusedRay: () => ({ light: [9, 9, 9], hit: 4 }),
-    spRayDirection: () => [0, 0, 1],
+    sp: { mode: [0, 0, 0, 0] },
+    probePixels: [0, 0, 0, 0, 0, 0],
+    spProbeTile: () => [0, 0],
+    blueNoiseVec2: () => [0.5, 0.5],
+    equalAreaDecode: (uv: number[]) => (asked.push(uv), [0, 0, 1]),
+    spReusedRay: () => ({ light: [9, 9, 9], hit: 0x80000004 }),
   })
   const traced = { reused: false, base: [0, 0], weights: [0, 0, 0, 0] }
-  assert.deepEqual(spReusedOr(traced, [1, 1], [2, 3], 5, [1, 2, 3], 7), {
-    light: [1, 2, 3],
-    hit: 7,
-  })
-  assert.deepEqual(spReusedOr({ ...traced, reused: true }, [1, 1], [2, 3], 5, [1, 2, 3], 7), {
+  assert.deepEqual(spReusedOr(traced, [2, 3], 5, [1, 2, 3], 7), { light: [1, 2, 3], hit: 7 })
+  assert.deepEqual(spReusedOr({ ...traced, reused: true }, [2, 3], 5, [1, 2, 3], 7), {
     light: [9, 9, 9],
-    hit: 4,
+    hit: 0x80000004,
   })
+  // The lane's own texel, whatever its ray word: the guided rays never draw a reused probe's light again.
+  assert.deepEqual(asked, [[2.5 / 8, 3.5 / 8]])
+})
+
+test('a reused ray says so in its end word, with no distance where the last image gathered none', () => {
+  const { spReusedRay } = shaderRun<{
+    spReusedRay: (reuse: Reuse, d: Vec3) => { light: number[]; hit: number }
+  }>(SCREEN, ['spReusedRay'], {
+    sp: { counts: [10, 0, 0, 8], grid: [60, 34, 40, 0] },
+    reuseGather: {},
+    equalAreaEncode: () => [0.3, 0.9],
+    textureLoad: () => [0, 0, 0, 0],
+  })
+  const ray = spReusedRay({ reused: true, base: [5, 2], weights: [1, 0, 0, 0] }, [0, 0, 1])
+  assert.equal(ray.hit >>> 0, 0x80000000)
 })

@@ -401,7 +401,7 @@ ${
  if(lane==0u){sceneBase=sceneRaysAppend(spCompactTotal(),${WORKGROUP_THREADS}u);}
  workgroupBarrier();
  if(wants){sceneRays.entries[sceneBase+slot]=at.x|(at.y<<16u);}
- let answer=spReusedOr(reuse,atlas,t,index,seen.radiance,select(0u,spHitWord(seen.distance,seen.moving),live&&spFlag(SP_FLAG_SCREEN_TRACES)));
+ let answer=spReusedOr(reuse,t,index,seen.radiance,select(0u,spHitWord(seen.distance,seen.moving),live&&spFlag(SP_FLAG_SCREEN_TRACES)));
  textureStore(radianceOut,vec2i(at),vec4u(packLight(ditherLight(answer.light,noise)),0u,0u,0u));
  textureStore(hitOut,vec2i(at),vec4u(answer.hit,0u,0u,0u));
 }`,
