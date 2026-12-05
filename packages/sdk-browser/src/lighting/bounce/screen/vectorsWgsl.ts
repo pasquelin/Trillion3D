@@ -20,6 +20,27 @@ export const SURFACE_PAST_WGSL = wgslBlock(
 )
 
 /**
+ * WHERE A SURFACE SEEN AT A SCREEN POSITION STOOD ON THE LAST SCREEN (`surfaceStood`): the point at the device position `screen` and
+ * depth `z`, taken into the last image's clip space by `toLast` (`clip`), stood at `past` there (`surfacePast` over its vector `word`), moved by
+ * `motion` (`screen` less `past`; the vector itself for a surface that moves by itself). A still point behind the last image's eye (`clip.w`
+ * at most 1e-8) stood nowhere in it, the mirror its division would give is another surface's: `placed` is false, `past` the point's own
+ * position and `motion` none. A surface that moves by itself is placed by its vector. The one reprojection of a pixel into the last image
+ * the screen passes share.
+ */
+export const SURFACE_STOOD_WGSL = wgslBlock(
+  'SURFACE_STOOD_WGSL',
+  [SURFACE_PAST_WGSL],
+  `struct SurfaceStood{past:vec2f,motion:vec2f,clip:vec4f,placed:bool,}
+fn surfaceStood(toLast:mat4x4f,screen:vec2f,z:f32,word:u32)->SurfaceStood{
+ let clip=toLast*vec4f(screen,z,1.0);
+ let ahead=clip.w>1e-8;
+ let moves=hasOwnMotion(word);
+ let past=surfacePast(word,screen,select(screen,clip.xy/clip.w,ahead));
+ return SurfaceStood(past,select(screen-past,decodeVector(word),moves),clip,ahead||moves);
+}`,
+)
+
+/**
  * WHERE A STILL POINT IS READ IN THE LAST IMAGE (`stillPast`): the device position the camera's motion alone carries the pixel it
  * was found at to — its point's in the last image's view-projection (`clip`, `ReflectionView.radianceViewProj`), the change of
  * sub-pixel jitter between the two images taken out (`ReflectionView.jitter`: the last image's `zw` off, this image's `xy` back on),

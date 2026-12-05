@@ -2,7 +2,7 @@ import { wgslBlock, wgslVariants } from '../../../../math/src/wgsl/decl.ts'
 import { screenEdgeVignette } from '../../../../math/src/wgsl/projection.ts'
 import { clampToExtent } from '../../../../math/src/wgsl/sampling.ts'
 import { hizDepthWgsl } from '../../visibility/hiz/gpu/pyramidTexture.ts'
-import { VECTOR_CODEC_WGSL } from '../../post/taa/velocityWgsl.ts'
+import { SURFACE_STOOD_WGSL } from '../bounce/screen/vectorsWgsl.ts'
 import { LOBE_AXIS_WGSL } from '../lobeAxisWgsl.ts'
 import { PHYSICAL_SURFACE_FLAG } from '../../materials/surface/physicalLobes.ts'
 import { SURFACE_MODEL_MASK, UNLIT_FLAG } from '../../materials/surface/surfaceModelWord.ts'
@@ -252,26 +252,26 @@ fn ssRayFromView(screen:vec2f,z:f32,viewDir:vec3f)->SsRay{
 )
 
 /**
- * What a hit of the reflections reads of the image held: the screen position it stood at there, by the camera's motion or, where the
- * surface moves by itself, by its vector (hasOwnMotion, decodeVector: this position less the last), and the vignette that fades the
- * hits near the border of this image and of the last. Read as the current image (reflection.w is the correction; tiles.z set), a hit is
+ * What a hit of the reflections reads of the image held: the screen position it stood at there (surfaceStood), by the camera's motion
+ * or, where the surface moves by itself, by its vector, and the vignette that fades the hits near the border of this image and of the
+ * last, none for a still hit behind the last eye, which stood nowhere in it. Read as the current image (reflection.w is the correction; tiles.z set), a hit is
  * not moved. ssColorAt is the colour at a texture coordinate of the image held, negative and not-a-number values made black.
  */
 export const SCREEN_SPACE_REPROJECT_WGSL = wgslBlock(
   'SCREEN_SPACE_REPROJECT_WGSL',
-  [SCREEN_SPACE_INPUTS_WGSL, VECTOR_CODEC_WGSL, screenEdgeVignette],
+  [SCREEN_SPACE_INPUTS_WGSL, SURFACE_STOOD_WGSL, screenEdgeVignette],
   `
 struct SsReprojected{uv:vec2f,vignette:f32,}
 fn ssReprojectHit(hitUVz:vec3f)->SsReprojected{
  let thisScreen=(hitUVz.xy-vec2f(0.5))*vec2f(2.0,-2.0);
- let thisClip=vec4f(thisScreen,hitUVz.z,1.0);
- let prevClip=ssView.clipToPrevClip*thisClip;
- var prevScreen=prevClip.xy/prevClip.w;
  let size=vec2i(textureDimensions(colorVectors));
  let words=textureLoad(colorVectors,clampToExtent(vec2i(floor(hitUVz.xy*vec2f(size))),size),0);
- if(hasOwnMotion(words.r)){prevScreen=thisClip.xy-decodeVector(words.r);}
- if(ssView.tiles.z!=0.0){prevScreen=thisScreen;}
- return SsReprojected(prevScreen*ssView.previous.xy+ssView.previous.zw,min(screenEdgeVignette(thisScreen),screenEdgeVignette(prevScreen)));
+ let stood=surfaceStood(ssView.clipToPrevClip,thisScreen,hitUVz.z,words.r);
+ var prevScreen=stood.past;
+ var placed=stood.placed;
+ if(ssView.tiles.z!=0.0){prevScreen=thisScreen;placed=true;}
+ let vignette=select(0.0,min(screenEdgeVignette(thisScreen),screenEdgeVignette(prevScreen)),placed);
+ return SsReprojected(prevScreen*ssView.previous.xy+ssView.previous.zw,vignette);
 }
 fn ssColorAt(uv:vec2f)->vec4f{
  let rgb=textureSampleLevel(colorImage,colorSampler,uv,0.0).rgb;

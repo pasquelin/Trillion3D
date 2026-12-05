@@ -1,6 +1,6 @@
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { wgslBlock, wgslVariants } from '../../../../math/src/wgsl/decl.ts'
-import { VECTOR_CODEC_WGSL } from '../../post/taa/velocityWgsl.ts'
+import { SURFACE_STOOD_WGSL } from '../bounce/screen/vectorsWgsl.ts'
 import { DENOISE_BINDINGS as D } from '../screenSpaceTracing/denoise/denoiseView.ts'
 import { SCREEN_SPACE_BINDINGS as B } from '../screenSpaceTracing/rayCastWgsl.ts'
 import { SCREEN_SPACE_GROUP_SIDE } from '../screenSpaceTracing/screenSpaceQuality.ts'
@@ -19,7 +19,7 @@ const LEAST_HISTORY = 0.1
 export const historyWgsl = wgslVariants((occlusion: boolean) =>
   wgslBlock(
     `SD_HISTORY_WGSL(${occlusion ? 'occlusion' : 'shadow'})`,
-    [denoiseCommonOf(occlusion ? 'occlusion' : 'shadow'), VECTOR_CODEC_WGSL],
+    [denoiseCommonOf(occlusion ? 'occlusion' : 'shadow'), SURFACE_STOOD_WGSL],
     `@group(${G}) @binding(${D.historyA}) var historyA:texture_2d<f32>;
 @group(${G}) @binding(${D.prevDepth}) var prevDepth:texture_2d<f32>;
 @group(${G}) @binding(${D.prevNormals}) var prevNormals:texture_2d<f32>;
@@ -62,16 +62,14 @@ fn sdHistory(light:SdLight,base:SdSurface,uv:vec2f)->vec2f{
 fn sdPlace(at:vec2i)->vec4f{
  let screen=ssScreenOfPixel(vec2f(at)+vec2f(0.5));
  let z=hizOpaqueDepth(at);
- let prevClip=ssView.clipToPrevClip*vec4f(screen,z,1.0);
- // A point behind the last image's eye has no place in it: none of its history is read.
- var placed=prevClip.w>1e-8;
- var back=select(vec2f(0.0),screen-prevClip.xy/prevClip.w,placed);
  let words=textureLoad(colorVectors,clampToExtent(at,vec2i(textureDimensions(colorVectors))),0);
- if(hasOwnMotion(words.r)){back=decodeVector(words.r);placed=true;}
- let uv=(screen-back)*vec2f(0.5,-0.5)+vec2f(0.5);
+ // A still point behind the last image's eye has no place in it: none of its history is read.
+ let stood=surfaceStood(ssView.clipToPrevClip,screen,z,words.r);
+ let uv=(screen-stood.motion)*vec2f(0.5,-0.5)+vec2f(0.5);
  let edge=vec2f(0.5)/dnParams.previous.xy;
- let inside=placed&&dnParams.grid.w==0.0&&all(uv>=edge)&&all(uv<=vec2f(1.0)-edge);
- return vec4f(uv,select(z,prevClip.z/prevClip.w,prevClip.w>1e-8),select(0.0,1.0,inside));
+ let inside=stood.placed&&dnParams.grid.w==0.0&&all(uv>=edge)&&all(uv<=vec2f(1.0)-edge);
+ let clip=stood.clip;
+ return vec4f(uv,select(z,clip.z/clip.w,clip.w>1e-8),select(0.0,1.0,inside));
 }`,
   ),
 )

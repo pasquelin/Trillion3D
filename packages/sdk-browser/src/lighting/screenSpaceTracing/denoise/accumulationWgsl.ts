@@ -1,6 +1,6 @@
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { interleavedGradientNoise } from '../../../../../math/src/wgsl/sampling.ts'
-import { VECTOR_CODEC_WGSL } from '../../../post/taa/velocityWgsl.ts'
+import { SURFACE_STOOD_WGSL } from '../../bounce/screen/vectorsWgsl.ts'
 import { SCREEN_SPACE_BINDINGS as B } from '../rayCastWgsl.ts'
 import { SCREEN_SPACE_GROUP_SIDE } from '../screenSpaceQuality.ts'
 import { SCREEN_SPACE_GROUP } from '../screenSpaceView.ts'
@@ -107,14 +107,11 @@ fn denoiseCompute(@builtin(global_invocation_id) id:vec3u){
  let current=incoming.s;
  var confusion=incoming.conf;
  // Where the texel stood in the last image.
- let prevClip=ssView.clipToPrevClip*vec4f(screen,hizOpaqueDepth(pixel),1.0);
- var back=screen-prevClip.xy/prevClip.w;
- let words=textureLoad(colorVectors,clampToExtent(pixel,vec2i(textureDimensions(colorVectors))),0);
- if(hasOwnMotion(words.r)){back=decodeVector(words.r);}
- let historyUV=(screen-back)*vec2f(0.5,-0.5)+vec2f(0.5);
+ let stood=surfaceStood(ssView.clipToPrevClip,screen,hizOpaqueDepth(pixel),textureLoad(colorVectors,clampToExtent(pixel,vec2i(textureDimensions(colorVectors))),0).r);
+ let historyUV=(screen-stood.motion)*vec2f(0.5,-0.5)+vec2f(0.5);
  let edge=vec2f(0.5)/ssView.size.xy;
  var history=DnSig(0.0,vec4f(0.0),0.0);
- if(all(historyUV>=edge)&&all(historyUV<=vec2f(1.0)-edge)&&dnParams.grid.w==0.0){
+ if(stood.placed&&all(historyUV>=edge)&&all(historyUV<=vec2f(1.0)-edge)&&dnParams.grid.w==0.0){
   let at=historyUV*vec2f(dnParams.grid.xy)+vec2f(0.5-shift)-vec2f(0.5);
   let tl=vec2i(floor(at));
   let f=at-floor(at);
@@ -157,8 +154,8 @@ ${history}
 /**
  * THE ACCUMULATION IN TIME (`denoiseCompute`, a thread a texel of the grid): the pass's input (the spatial pass's result) is blended with the history, the last
  * accumulated image, found where each texel stood.
- *  - Where it stood: the texel's surface point projected into the last image by the camera's motion, or by the surface's own vector where it moves by itself; a
- *    texel whose place is off the view, or an image with no history (`grid.w`), has none.
+ *  - Where it stood (`surfaceStood`): the texel's surface point projected into the last image by the camera's motion, or by the surface's own vector where it moves
+ *    by itself; a texel whose place is off the view or behind the last eye, or an image with no history (`grid.w`), has none.
  *  - The history is read at that place, the four texels around it for the reflections, bilinear, one of them drawn by the weights for the indirect light, each
  *    weighted by its likeness to the texel's surface in the last image (the metadata kept then).
  *  - The history is clamped to the mean of the texel and its four neighbours, plus or minus 1.25 standard deviations, in luma-chroma for the reflections; the
@@ -184,7 +181,7 @@ export const denoiseAccumulationWgsl = (signal: DenoiseSignal) =>
     DENOISE_COMMON_WGSL,
     denoiseSignalWgsl(signal),
     DENOISE_LOAD_WGSL('history'),
-    VECTOR_CODEC_WGSL,
+    SURFACE_STOOD_WGSL,
     interleavedGradientNoise,
     ...(signal === 'reflections' ? [LOBE_ON_SCREEN_WGSL] : []),
   ])
