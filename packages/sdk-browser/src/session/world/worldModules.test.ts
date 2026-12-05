@@ -6,6 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { texture } from '../../materials/live/index.ts'
 import { createWorldModules } from './worldModules.ts'
+import { statsParts } from '../../../../sdk-core/src/modules/stats/descriptor.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -115,4 +116,14 @@ test("`word` gives the page's own word as it wrote it, never another source's", 
   page.clear('fog')
   assert.equal(page.word('fog'), undefined, 'cleared: none')
   modules.dispose()
+})
+
+test('a stats panel asked of a world disposed is refused as every call on its modules is, nothing written', () => {
+  const modules = createWorldModules({ canvas: {} as never, changed: () => {} })
+  modules.dispose()
+  assert.throws(
+    () => modules.openStats({ parts: statsParts(undefined) }),
+    (error: { code?: string }) => error.code === 'MODULE_OFF',
+  )
+  assert.equal(modules.page.word('stats'), undefined, 'no word written')
 })
