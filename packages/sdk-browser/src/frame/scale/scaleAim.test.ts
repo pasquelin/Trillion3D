@@ -187,3 +187,34 @@ test('a step’s floor holds the dynamic resolution: the scale goes no lower tha
   refreshFraction(h, f)
   assert.equal(f.s, Math.sqrt(0.75))
 })
+
+// Before the cure (#1664): the step measured from the pace's reading, a trimmed mean, paired with
+// the scale at the step's start whatever the scales its times were drawn at, counted as the pace's
+// costs; and the aim read its split's fixed part up to four errors over it, past the lower mean time
+// the step measured — the cadence eaten by a fixed part no frame showed.
+test('a failed step measures from the GPU times before it at the scales they were drawn at, and its fixed part is never read over the lower mean it measured', () => {
+  const failed = atTwo()
+  failed.cost.noiseMs = 1
+  // The window before the step: 9.5 ms at full scale, then 8.6 at 0.9 — the step begins there.
+  aimScale(failed, paceAt(2, 9), AUTO, 1, 9.5, HZ120, 1, 1500)
+  aimScale(failed, paceAt(2, 9), AUTO, 0.9, 8.6, HZ120, 1, 2500)
+  assert.equal(failed.before, 2, 'a step')
+  // Its window's second half at 0.8: 8.4 ms on average, over the 8.33 a refresh gives.
+  for (const [at, ms] of [
+    [SAMPLE_MS / 2, 9.6],
+    [SAMPLE_MS - 1, 9.6],
+    [SAMPLE_MS, 6],
+  ])
+    aimScale(failed, paceAt(1), AUTO, 0.8, ms, HZ120, 1, 2500 + at)
+  assert.equal(failed.aim, 2, 'the aim back')
+  // From 9.05 ms at 0.905 of the squared scale to 8.4 at 0.64.
+  const pixel = (9.05 - 8.4) / (0.905 - 0.64)
+  assert.ok(Math.abs(failed.cost.pixelMs - pixel) < 1e-9, `${failed.cost.pixelMs}`)
+  assert.ok(Math.abs(failed.cost.fixedMs - (9.05 - pixel * 0.905)) < 1e-9, `${failed.cost.fixedMs}`)
+  assert.equal(failed.cost.fixedMostMs, 8.4)
+  // Four of its errors over it, 17 ms, would eat the two refreshes' 14.7 kept free of the noise;
+  // the 8.4 measured does not.
+  assert.ok(failed.cost.fixedMs + 4 * failed.cost.fixedErrorMs > 2 * HZ120 - 2)
+  aimScale(failed, paceAt(2, 9), AUTO, 1, 9, HZ120, 1, 2500 + SAMPLE_MS + 100)
+  assert.equal(failed.aim, 2, 'the cadence kept')
+})
