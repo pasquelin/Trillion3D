@@ -43,10 +43,12 @@ test('a steady load with 3 % noise on the GPU time: no change larger than 3 % on
   )
 })
 
-// Unfinished (`scripts/check/unfinished-tests.ts`): a fixed part of 85 % held at 60 a second
-// leaves about 1.2 ms to the pixels, which the noise of the model's own estimates swings by 3 to 5 %
-// of the scale — a few moves a minute, up to 9 drops over 3 % in five minutes, where develop makes up
-// to 50. Its cure is an issue of its own.
+// Before the cure (#1664): a fixed part of 85 % held at 60 a second leaves about 1.2 ms to the
+// pixels; the part per pixel read off the line at the browse's scales swung 8 % with the few frames
+// drawn since a move, the scale 4 %, every few seconds — and a line from that small move, 20 times
+// vaguer than the split held, passed for its contradiction at last (seed 1, at 66 s: 14.90 ± 0.04
+// replaced by 12.04 ± 0.70, the cadence eaten, the scale lifted to its most): 11 of the 12 seeds
+// dropped more than 3 % once settled, up to 7 times.
 test('a fixed part of 85 % of the budget with 3 % noise on the GPU time: no change larger than 3 % once settled', () => {
   assert.deepEqual(
     breaking(
