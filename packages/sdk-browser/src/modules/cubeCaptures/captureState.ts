@@ -8,6 +8,7 @@ import { CAPTURE_BLOCK_WORDS } from '../../lighting/cubeCapture/layout.ts'
 import { createCubeCapturePipelines } from './pipelines.ts'
 import type { CaptureHeld } from './schedule.ts'
 import type { CaptureTargets } from './targets.ts'
+import { noSeenReads, type SeenReads } from './seenRead.ts'
 
 /** WHAT THE CUBE CAPTURES HOLD (`capture.ts`): what a run is told, and the state their looks and runs share. */
 
@@ -45,6 +46,10 @@ export interface CaptureState {
   redo: Redo | undefined
   /** How many changes of the scene were told (`touched`): the look a change is stamped with. */
   look: number
+  /** Whether the last run drew a capture whole: the next draws a face first (`nextToDraw`). */
+  lastWhole: boolean
+  /** The small buffers what each capture saw is read back into (`seenRead.ts`). */
+  readonly seenReads: SeenReads
   running: boolean
   /** Set by `dispose`: a capture still drawing leaves the buffers it freed alone. */
   disposed: boolean
@@ -94,6 +99,8 @@ export function captureState(device: GPUDevice, told: CubeCaptureHearers): Captu
     targets: undefined,
     redo: undefined,
     look: 0,
+    lastWhole: false,
+    seenReads: noSeenReads(),
     running: false,
     disposed: false,
     written: '',

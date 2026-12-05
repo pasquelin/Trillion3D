@@ -58,7 +58,8 @@ light the rough reflection of opaque surfaces (the lobe share neither the screen
 answer), over the sky light's; where the scene's reflection ray is answered, the capture adds nothing.
 A capture is drawn between two images, one at a time, and again when its place moves or a face
 setting changes. It is drawn again by itself when what it sees changes — an object or a light
-entering, leaving, moving or changing where its cube saw it, through an opening too (a lamp grown by
+entering, leaving, moving or changing inside its box or ball, or where its cube saw it, through an
+opening too (a lamp grown by
 its range), a sun, the environment, or the sky light —: read from the distances its cube holds, and
 until they are read back, from its box or ball grown to the box captures it meets. It is drawn again
 a face per image, the six faces of one capture before another's, the capture waiting longest first,

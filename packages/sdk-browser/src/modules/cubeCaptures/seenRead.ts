@@ -1,65 +1,102 @@
-import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { CUBE_FACES } from '../sky/read/engine.ts'
 import type { CaptureHeld } from './schedule.ts'
-import { seenFrom } from './seen.ts'
+import { SEEN_SIDE, seenFromFolded, type Seen } from './seen.ts'
+import type { CubeCapturePipelines } from './pipelines.ts'
 import type { CaptureTargets } from './targets.ts'
 
 /**
- * THE READ-BACK OF WHAT A CAPTURE SAW (`seen.ts`): the scratch distances of a capture made whole,
- * copied beside its finish into a buffer the CPU maps once the device is done with it — no image
- * waits for it —, folded into the capture's sight (`CaptureHeld.seen`). Until it lands, and where it
- * fails, the capture's reach stands in for its sight (`reach.ts`).
+ * THE READ-BACK OF WHAT A CAPTURE SAW (`seen.ts`): the scratch distances of a capture made whole
+ * folded on the GPU beside its finish (`seenWgsl.ts`), the six faces' blocks copied into the small
+ * buffer of its layer, which the CPU maps once the device is done with it — no image waits for it,
+ * 6 KB a capture. A layer's buffer is mapped once at a time: a capture made again while its last
+ * read-back is in flight reads none, its reach standing in for its sight (`reach.ts`) until the next.
  */
 
-/** The bytes of a row of a copy to a buffer: a multiple of 256. */
-const ROW_ALIGNMENT = 256
+/** The bytes of a sight's blocks. */
+export const SEEN_BYTES = CUBE_FACES * SEEN_SIDE * SEEN_SIDE * 4
 
-/** A read-back encoded: its buffer, the cube's side and the halves of a row. */
-export interface SeenRead {
-  readonly buffer: GPUBuffer
-  readonly side: number
-  readonly row: number
+/** The small buffers the CPU maps, one a layer, and the layers whose buffer is mapped. */
+export interface SeenReads {
+  readonly buffers: Map<number, GPUBuffer>
+  readonly mapping: Set<number>
 }
 
-/** Encodes the copy of the scratch distances of `t` into a buffer the CPU maps. */
+/** The buffer the GPU folds what a capture saw into (`seenWgsl.ts`), and the group of the fold over
+ *  the scratch distances `scratch`. */
+export function createSeenFold(device: GPUDevice, own: CubeCapturePipelines, scratch: GPUTexture) {
+  const buffer = device.createBuffer({
+    label: 'Trillion3D cube capture seen fold',
+    size: SEEN_BYTES,
+    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
+  })
+  const group = device.createBindGroup({
+    layout: own.layouts.seen,
+    entries: [
+      { binding: 0, resource: scratch.createView({ dimension: '2d-array' }) },
+      { binding: 1, resource: { buffer } },
+    ],
+  })
+  return { buffer, group }
+}
+
+/** No buffer yet. */
+export const noSeenReads = (): SeenReads => ({ buffers: new Map(), mapping: new Set() })
+
+/** Encodes the fold of the scratch distances of `t` and its copy into the buffer of layer `layer`:
+ *  that buffer, none where it is still mapped or the fold's program is not there. */
 export function encodeSeenRead(
   device: GPUDevice,
+  own: CubeCapturePipelines,
   encoder: GPUCommandEncoder,
   t: CaptureTargets,
-): SeenRead {
-  const { side } = t
-  const bytesPerRow = ceilDiv(side * 2, ROW_ALIGNMENT) * ROW_ALIGNMENT
-  const buffer = device.createBuffer({
-    label: 'Trillion3D cube capture seen distances',
-    size: bytesPerRow * side * CUBE_FACES,
-    usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
-  })
-  encoder.copyTextureToBuffer(
-    { texture: t.distance.scratch },
-    { buffer, bytesPerRow, rowsPerImage: side },
-    { width: side, height: side, depthOrArrayLayers: CUBE_FACES },
-  )
-  return { buffer, side, row: bytesPerRow / 2 }
+  reads: SeenReads,
+  layer: number,
+) {
+  const pipeline = own.seen.get()
+  if (!pipeline || reads.mapping.has(layer)) return undefined
+  let buffer = reads.buffers.get(layer)
+  if (!buffer)
+    reads.buffers.set(
+      layer,
+      (buffer = device.createBuffer({
+        label: 'Trillion3D cube capture seen distances',
+        size: SEEN_BYTES,
+        usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
+      })),
+    )
+  const pass = encoder.beginComputePass({ label: 'Trillion3D cube capture seen' })
+  pass.setPipeline(pipeline)
+  pass.setBindGroup(0, t.groups.seen)
+  pass.dispatchWorkgroups(1, 1, CUBE_FACES)
+  pass.end()
+  encoder.copyBufferToBuffer(t.seenFold, 0, buffer, 0, SEEN_BYTES)
+  return buffer
 }
 
-/** The read-back `read` of the capture held as `at`, seen from `eye`, mapped once the device is done:
- *  its sight written where no later capture of it asked one since and it is still held (`held`); the
- *  buffer let go whatever happens. */
+/** The buffer of layer `layer`, written for the capture held as `at` seen from `eye`, mapped once the
+ *  device is done: its sight handed to `landed` where no later read-back of it was asked since and it
+ *  is still held (`held`); the buffer unmapped and free again whatever happens. */
 export function landSeen(
-  read: SeenRead,
+  buffer: GPUBuffer,
+  layer: number,
+  reads: SeenReads,
   at: CaptureHeld,
   eye: readonly number[],
   held: () => boolean,
+  landed: (seen: Seen | undefined) => void,
 ) {
   const asked = ++at.seenAsked
-  const { buffer, side, row } = read
+  reads.mapping.add(layer)
   buffer
     .mapAsync(GPUMapMode.READ)
     .then(() => {
       if (!held() || at.seenAsked !== asked) return
-      const far = seenFrom(new Uint16Array(buffer.getMappedRange()), side, row)
-      at.seen = far && { eye, far }
+      const far = seenFromFolded(new Float32Array(buffer.getMappedRange().slice(0)))
+      landed(far && { eye, far })
     })
     .catch(() => {})
-    .finally(() => buffer.destroy())
+    .finally(() => {
+      buffer.unmap()
+      reads.mapping.delete(layer)
+    })
 }
