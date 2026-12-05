@@ -16,9 +16,22 @@ import { createWorldModules } from './worldModules.ts'
 import { worldRuntimeOf } from './worldRuntime.ts'
 import { worldSwitches } from './switches.ts'
 
-/** Turns of the event loop until `done`, a hundred at most. */
+/** How long a wait for what must come holds before it fails: the opening's work takes more turns of
+ *  the event loop on a busy machine, never this long. */
+const UNTIL_MS = 10_000
+
+/** Turns of the event loop until `done`; refused past `UNTIL_MS`, never passed on silently. */
 export async function until(done: () => boolean) {
-  for (let turn = 0; turn < 100 && !done(); turn++) await new Promise(setImmediate)
+  const end = performance.now() + UNTIL_MS
+  while (!done()) {
+    if (performance.now() > end) throw new Error(`waited ${UNTIL_MS} ms for ${done}`)
+    await new Promise(setImmediate)
+  }
+}
+
+/** A hundred turns of the event loop: what a test that something does NOT come waits out. */
+export async function turns() {
+  for (let turn = 0; turn < 100; turn++) await new Promise(setImmediate)
 }
 
 /** A world's device the test loses (`lose`: none held, the next asked) and grants again. */
