@@ -2,7 +2,6 @@
 // settle and hold through their noise, at any read-back lag (`scaleSteady.fixture.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { recordFrame, refreshFraction } from './dynamicResolution.ts'
 import { HZ120, HZ60, steadyLoad } from './scaleFit.fixture.ts'
 import { createScaleWindow } from './scaleWindow.ts'
 import {
@@ -17,6 +16,7 @@ import {
   SEEDS,
   SEEN,
   told,
+  drawInto,
 } from './scaleSteady.fixture.ts'
 
 for (const [hz, refresh] of [
@@ -73,12 +73,7 @@ test('a settled split, on a move of the scale: no vaguer split replaces it', () 
     const f = createScaleWindow({ auto: true, min: 0.5, max: 1 }),
       h = f.dynamic,
       gpu = steadyLoad(14.88, 2.63, 0.03, seed),
-      draw = (s: number, frames: number) => {
-        for (let i = 0; i < frames; i++) {
-          recordFrame(h, f, gpu(s), s)
-          refreshFraction(h, f)
-        }
-      }
+      draw = drawInto(f, gpu)
     Object.assign(h, { budgetMs: 2 * HZ120, ignore: 0 })
     draw(1, 256)
     draw(0.7, 3000)

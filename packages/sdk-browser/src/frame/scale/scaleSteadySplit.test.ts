@@ -6,7 +6,6 @@ import assert from 'node:assert/strict'
 import { mulberry32 } from '../../../../math/src/sequence/random.ts'
 import { createFramePace } from '../framePace.ts'
 import { SAMPLE_MS } from '../framePaceWindow.ts'
-import { recordFrame, refreshFraction } from './dynamicResolution.ts'
 import { aimScale } from './scaleAim.ts'
 import { HZ120, simulate, steadyLoad } from './scaleFit.fixture.ts'
 import {
@@ -17,6 +16,7 @@ import {
   SEEDS,
   SETTLE_MS,
   settledScales,
+  drawInto,
 } from './scaleSteady.fixture.ts'
 import { createScaleWindow } from './scaleWindow.ts'
 
@@ -126,12 +126,7 @@ test('a failed step’s split, then frames at scales far apart: the line they te
     )
     // The load, 5.5 + 3.5·s² with 3 % noise, drawn at full scale and at 0.7.
     const gpu = steadyLoad(5.5, 3.5, 0.03, 1),
-      draw = (s: number, frames: number) => {
-        for (let i = 0; i < frames; i++) {
-          recordFrame(h, f, gpu(s), s)
-          refreshFraction(h, f)
-        }
-      }
+      draw = drawInto(f, gpu)
     Object.assign(h, { budgetMs: 2 * HZ120, ignore: 0 })
     draw(1, 256)
     draw(0.7, 256)
