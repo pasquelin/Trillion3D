@@ -43,6 +43,7 @@ fn dnNormalized(a:DnSig)->DnSig{
  o.n=select(0.0,1.0,a.n>0.0);
  return o;
 }
+/** The distance the world blurs by at a pixel of the view depth depth, twice its radius times the root of two (the furthest pixel of a three by three). */
 fn dnAmend(radius:f32)->f32{return radius*2.8284271;}
 /** The grid's size in texels, and the texel under a position, held within it. */
 fn dnGridSize()->vec2i{return vec2i(dnParams.grid.xy);}

@@ -48,7 +48,7 @@ fn dfStore(at:vec2i,s:DfSample){
 }
 fn dfPlane(base:SdSurface,nb:SdSurface,reach:f32)->f32{return sdHistoryWeight(sdLight(),max(reach,1e-6),base,nb);}
 /** The reach of two pixels' surfaces: twice the root of two of the smaller of their pixels' radii. */
-fn dfPixelReach(base:SdSurface,nb:SdSurface)->f32{return sdAmend(min(ssPixelRadius(nb.depth),ssPixelRadius(base.depth)));}
+fn dfPixelReach(base:SdSurface,nb:SdSurface)->f32{return dnAmend(min(ssPixelRadius(nb.depth),ssPixelRadius(base.depth)));}
 /** A tap of the pass's own grid (full resolution), weighed against the surface under it within the pixels' reach. */
 fn dfTakeNear(acc:ptr<function,DfSample>,base:SdSurface,pos:vec2f){
  if(sdOutside(pos)){return;}
@@ -228,7 +228,7 @@ fn diffuseTemporal(@builtin(global_invocation_id) gid:vec3u){
   high=max(high,mean);
   seen=true;
  }
- let reach=sdAmend(ssPixelRadius(base.depth));
+ let reach=dnAmend(ssPixelRadius(base.depth));
  for(var k=0;k<${(2 * REJECTION_RADIUS + 1) ** 2};k++){
   let x=k%${2 * REJECTION_RADIUS + 1}-${REJECTION_RADIUS};
   let y=k/${2 * REJECTION_RADIUS + 1}-${REJECTION_RADIUS};
