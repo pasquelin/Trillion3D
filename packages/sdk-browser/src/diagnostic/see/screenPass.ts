@@ -4,15 +4,10 @@ import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
 import { followLanding, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../why/names.ts'
-
-/** The vertex stage of a screen pass: one triangle that covers the viewport; the fragment stage chooses the pixels it paints. */
-export const SCREEN_PASS_VERTEX = `@vertex fn screenPassVs(@builtin(vertex_index) vertex:u32)->@builtin(position) vec4f{
- let corner=vec2f(f32((vertex<<1u)&2u),f32(vertex&2u));
- return vec4f(corner*2.0-vec2f(1.0),0.0,1.0);
-}`
+import { FULLSCREEN_ENTRY } from '../../gpu/shader/fullscreenTriangle.ts'
 
 /**
- * THE ONE SCREEN PASS OF THE DIAGNOSTIC VIEWS: a fragment stage `entry` of `code` (which includes `SCREEN_PASS_VERTEX`) over the display image, painting only the
+ * THE ONE SCREEN PASS OF THE DIAGNOSTIC VIEWS: a fragment stage `entry` of `code` (which lists `FULLSCREEN_VERTEX`) over the display image, painting only the
  * pixels it does not discard. Compiled off the frame, no image waiting for it: the view shows from the image its program landed
  * (`screenPassReady`), which its landing draws, the image drawn on without it meanwhile.
  */
@@ -27,7 +22,7 @@ export function screenPassPipeline(
   return preparedPipeline(device, {
     label,
     layout,
-    vertex: { module, entryPoint: 'screenPassVs' },
+    vertex: { module, entryPoint: FULLSCREEN_ENTRY },
     fragment: { module, entryPoint: entry, targets: [{ format: DISPLAY_FORMAT }] },
     primitive: { topology: 'triangle-list', cullMode: 'none' },
   }).start()

@@ -2,7 +2,7 @@ import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
 import { WORLD_AT_WGSL, VIEW_WGSL } from '../../../deferred/worldAtWgsl.ts'
 import { PAGE_INFO_STRUCT_WGSL } from '../../../../visibility/shader/pageWgsl.ts'
 import { visPageIndex, visRowIn } from '../../../../visibility/visWords.ts'
-import { SCREEN_PASS_VERTEX } from '../../../../diagnostic/see/screenPass.ts'
+import { FULLSCREEN_VERTEX } from '../../../../gpu/shader/fullscreenTriangle.ts'
 import { ROOT_WORDS_WGSL } from '../../casters/rootWordsWgsl.ts'
 import {
   MOBILITY_DEFORMS,
@@ -26,7 +26,6 @@ export const CASTER_COLOR_WGSL = wgslProgram(
 @group(0) @binding(3) var<storage,read> rootWords:array<u32>;
 @group(0) @binding(4) var depth:texture_depth_2d;
 @group(0) @binding(5) var<uniform> view:View;
-${SCREEN_PASS_VERTEX}
 fn shadowCasterColor(word:u32)->vec3f{
  if((word&${MOBILITY_SHADOWLESS}u)!=0u){return select(vec3f(1.0,1.0,0.0),vec3f(0.5),(word&${MOBILITY_NO_CONTACT_SHADOW}u)!=0u);}
  let deforms=(word&${MOBILITY_DEFORMS}u)!=0u;
@@ -48,5 +47,13 @@ fn shadowCasterColor(word:u32)->vec3f{
  let word=pagedShadowRootWords(pages[visPageIndex(id)].placement).word;
  return vec4f(shadowCasterColor(word)*shading,1.0);
 }`,
-  [VIEW_WGSL, WORLD_AT_WGSL, PAGE_INFO_STRUCT_WGSL, visPageIndex, visRowIn, ROOT_WORDS_WGSL],
+  [
+    VIEW_WGSL,
+    WORLD_AT_WGSL,
+    PAGE_INFO_STRUCT_WGSL,
+    visPageIndex,
+    visRowIn,
+    ROOT_WORDS_WGSL,
+    FULLSCREEN_VERTEX,
+  ],
 )
