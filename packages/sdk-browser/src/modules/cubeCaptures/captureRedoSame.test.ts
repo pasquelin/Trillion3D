@@ -63,7 +63,7 @@ async function drawn() {
       .filter((p) => p.label === 'Trillion3D cube capture copy')
       .map((p) => ({
         targets: p.colors.map((c) => {
-          const view = c!.view as GPUTextureViewDescriptor & { texture: GPUTexture }
+          const view = c!.view as unknown as GPUTextureViewDescriptor & { texture: GPUTexture }
           return `${view.texture.label}@${view.baseArrayLayer}`
         }),
         offsets: p.commands.filter(([name]) => name === 'setBindGroup').map(([, a]) => a[2]),

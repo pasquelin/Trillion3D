@@ -4,7 +4,7 @@ import {
 } from '../../../../sdk-core/src/scene/cubeCapture/contracts.ts'
 import type { CubeCaptureSettings } from '../../../../sdk-core/src/contracts/cubeCaptureOptions.ts'
 import { cubeCaptureSide } from '../../../../sdk-core/src/contracts/cubeCaptureOptions.ts'
-import { reaches, type Touched } from './reach.ts'
+import { reaches, untouched, type Touched } from './reach.ts'
 import type { Seen } from './seen.ts'
 
 /**
@@ -33,10 +33,52 @@ export interface CaptureHeld {
    *  till the first lands, its reach standing in (`reaches`). */
   seen?: Seen
   seenAsked: number
+  /** What changed since its drawing began, until the sight of that drawing lands (`sightLanded`):
+   *  looked at then with the sight it lands with, which the one before may not have seen. */
+  unseen?: Touched
 }
 
 /** What a capture no change reached holds. */
 const UNTOUCHED = { stale: false, staleSince: 0, touchedAt: 0, seenAsked: 0 }
+
+/** The boxes a drawing keeps of what changed meanwhile, past which it keeps the whole world. */
+const UNSEEN_BOXES = 64
+
+/** The drawing of `at` begins: what changes from now on is kept till its sight lands. */
+export function beginDrawing(at: CaptureHeld) {
+  at.unseen = untouched()
+}
+
+/** `at`, reached at look `look`: stale, behind those stale before it. */
+function markStale(at: CaptureHeld, look: number) {
+  at.touchedAt = look
+  if (!at.stale) at.staleSince = look
+  at.stale = true
+}
+
+/** The change `t` kept by the drawing under way of `at` (`beginDrawing`). */
+function keepUnseen(at: CaptureHeld, t: Touched) {
+  const kept = at.unseen
+  if (!kept || kept.all) return
+  if (t.all || kept.boxes.length + t.boxes.length > UNSEEN_BOXES * 6) kept.all = true
+  else for (const bound of t.boxes) kept.boxes.push(bound)
+}
+
+/** The sight of the drawing of `capture`, held as `at`, landed at look `look` (`seenRead.ts`): kept,
+ *  and what changed while it was drawn and read back asks it again where it reaches by that sight
+ *  (`reaches`, among `captures`), however the sight before saw it. */
+export function sightLanded(
+  at: CaptureHeld,
+  seen: Seen | undefined,
+  look: number,
+  capture: ResolvedCubeCapture,
+  captures: readonly ResolvedCubeCapture[],
+) {
+  at.seen = seen
+  const kept = at.unseen
+  at.unseen = undefined
+  if (kept && reaches(capture, kept, seen, captures)) markStale(at, look)
+}
 
 /** `at` was drawn, its drawing begun at look `begun`: no longer stale, unless a change reached it
  *  since, which keeps it stale behind the captures waiting longer. */
@@ -130,21 +172,25 @@ export function markReached(
 ) {
   for (const capture of captures) {
     const at = held.get(capture.id)
-    if (!at || !reaches(capture, t, at.seen, captures)) continue
-    at.touchedAt = look
-    if (!at.stale) at.staleSince = look
-    at.stale = true
+    if (!at) continue
+    keepUnseen(at, t)
+    if (reaches(capture, t, at.seen, captures)) markStale(at, look)
   }
 }
 
-/** The capture made that a change reached longest ago (`staleSince`), the first of `captures` of
- *  those reached at the same look: a change that reaches every capture at every image starves none. */
-function longestStale(held: Map<string, CaptureHeld>, captures: readonly ResolvedCubeCapture[]) {
+/** The capture made, its key `current`, that a change reached longest ago (`staleSince`), the first of
+ *  `captures` of those reached at the same look: a change that reaches every capture at every image
+ *  starves none. */
+function longestStale(
+  held: Map<string, CaptureHeld>,
+  captures: readonly ResolvedCubeCapture[],
+  current: (capture: ResolvedCubeCapture) => boolean,
+) {
   let oldest: ResolvedCubeCapture | undefined
   let since = Infinity
   for (const c of captures) {
     const at = held.get(c.id)
-    if (at?.stale && at.done && at.staleSince < since) {
+    if (at?.stale && at.done && at.staleSince < since && current(c)) {
       oldest = c
       since = at.staleSince
     }
@@ -160,20 +206,29 @@ export interface NextDraw {
 
 /** What a run draws next: the capture being redone (`redoing`), a face, while its key holds — the six
  *  faces of one capture are drawn before another starts —; else the first whose key moved, whole
- *  (`firstDue`); else the one made that a change of the scene reached longest ago (`longestStale`), a face. None
- *  when none is due. */
+ *  (`firstDue`), and the one made that a change of the scene reached longest ago (`longestStale`), a
+ *  face: the face first after a run drawn whole (`afterWhole`), so a capture whose point moves at
+ *  every image starves no redo. None when none is due. */
 export function nextToDraw(
   held: Map<string, CaptureHeld>,
   captures: readonly ResolvedCubeCapture[],
   settings: CubeCaptureSettings,
   skyDistance?: number,
   redoing?: string,
+  afterWhole = false,
 ): NextDraw | undefined {
+  const current = (c: ResolvedCubeCapture) =>
+    held.get(c.id)?.key === captureKey(c, settings, skyDistance)
   const redone = redoing === undefined ? undefined : captures.find((c) => c.id === redoing)
-  if (redone && held.get(redone.id)?.key === captureKey(redone, settings, skyDistance))
-    return { capture: redone, whole: false }
+  if (redone && current(redone)) return { capture: redone, whole: false }
+  const reached = () => {
+    const stale = longestStale(held, captures, current)
+    return stale && { capture: stale, whole: false }
+  }
+  if (afterWhole) {
+    const face = reached()
+    if (face) return face
+  }
   const first = firstDue(held, captures, settings, skyDistance)
-  if (first) return { capture: first, whole: true }
-  const reached = longestStale(held, captures)
-  return reached && { capture: reached, whole: false }
+  return first ? { capture: first, whole: true } : reached()
 }

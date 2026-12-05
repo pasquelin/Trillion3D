@@ -111,3 +111,25 @@ test('a redo whose cube array is made again halfway ends; every capture is drawn
   assert.equal(captures.due(side), false)
   captures.dispose((held) => held.destroy())
 })
+
+test('a capture whose point moves at every image starves no redo: whole and redone runs take turns', async () => {
+  const { captures, asked, image } = await madeCaptures()
+  captures.touched(changedAt(10), run.captures)
+  for (let at = 0; at < 14; at++) {
+    const moved = {
+      ...run,
+      revision: 10 + at,
+      captures: [{ ...hall, captureOffset: [0, at * 0.01 + 0.01, 0] as const }, porch],
+    }
+    await image(moved)
+  }
+  const single = asked.filter((cameras) => cameras.length === 1)
+  assert.equal(single.length, 6, 'the porch redone whole, a face a run')
+  single.forEach(([camera], face) => assert.ok(isFace(camera, face, [10, 0, 0]), `face ${face}`))
+  assert.ok(
+    asked.filter((cameras) => cameras.length === 6).length >= 2,
+    'the hall drawn whole between',
+  )
+  assert.equal(captures.due(run), true, 'the hall still moved')
+  captures.dispose((held) => held.destroy())
+})

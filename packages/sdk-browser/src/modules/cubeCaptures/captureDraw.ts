@@ -14,7 +14,14 @@ import type { RunEnd } from './captureRun.ts'
 import { CAPTURE_COPY_LAYOUT } from './captureWgsl.ts'
 import { putVec4 } from '../../gpu/core/fieldLayout.ts'
 import { CAPTURE_DIFFUSE_RESULT_MIPS } from '../../lighting/cubeCapture/layout.ts'
-import { captureEye, captureKey, settleDrawn, type CaptureHeld } from './schedule.ts'
+import {
+  beginDrawing,
+  captureEye,
+  captureKey,
+  settleDrawn,
+  sightLanded,
+  type CaptureHeld,
+} from './schedule.ts'
 import { encodeSeenRead, landSeen } from './seenRead.ts'
 import type { CaptureTargets } from './targets.ts'
 import { copyDistances } from './distances.ts'
@@ -115,7 +122,7 @@ function finish(s: CaptureState, t: CaptureTargets, layer: number, run: CaptureR
   copyDistances(encoder, t.distance, t.side, layer)
   if (run.settings.cubeCaptureDiffuse && t.resultMips.length === CAPTURE_DIFFUSE_RESULT_MIPS)
     encodeCaptureDiffuse(s.own, encoder, t, layer, run.settings.cubeCaptureDiffuseReference)
-  const read = encodeSeenRead(device, encoder, t)
+  const read = encodeSeenRead(device, s.own, encoder, t, s.seenReads, layer)
   device.queue.submit([encoder.finish()])
   return read
 }
@@ -133,7 +140,23 @@ function made(
 ) {
   const read = finish(s, t, at.layer, run)
   settleDrawn(at, begun)
-  landSeen(read, at, captureEye(c), () => !s.disposed && s.held.get(c.id) === at)
+  const landed = (seen: Parameters<typeof sightLanded>[1]) =>
+    sightLanded(at, seen, s.look, c, s.latest?.captures ?? [c])
+  if (read)
+    landSeen(
+      read,
+      at.layer,
+      s.seenReads,
+      at,
+      captureEye(c),
+      () => !s.disposed && s.held.get(c.id) === at,
+      landed,
+    )
+  else {
+    // Its layer's read-back still in flight, of the cube before: none for this one, its reach standing in.
+    at.seenAsked++
+    landed(undefined)
+  }
   s.version++
   return 'made' as const
 }
@@ -155,6 +178,7 @@ export async function capture(
   // from here on asks this one again (`settleDrawn`).
   s.redo = undefined
   const begun = s.look
+  beginDrawing(at)
   try {
     await host.captureHdrViews({
       size: side * run.settings.cubeCaptureSupersample,
@@ -188,6 +212,7 @@ function redoOf(s: CaptureState, c: ResolvedCubeCapture) {
   const t = s.targets!
   const { redo } = s
   if (redo && redo.at === at && redo.targets === t) return redo
+  beginDrawing(at)
   return (s.redo = { id: c.id, at, targets: t, face: 0, begun: s.look })
 }
 

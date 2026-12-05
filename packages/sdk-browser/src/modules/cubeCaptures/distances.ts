@@ -14,7 +14,7 @@ export function distanceTargets(device: GPUDevice, side: number, capacity: numbe
     })
   const scratch = cube(
     'Trillion3D cube capture scratch distances',
-    GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+    GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC | GPUTextureUsage.TEXTURE_BINDING,
     1,
   )
   const distances = cube(

@@ -28,6 +28,8 @@ import {
   removeLight,
   setLight,
   setTableAir,
+  moveSceneWide,
+  setTableView,
   setTableContactView,
   setTableShadowView,
   setTableEnvironment,
@@ -112,6 +114,12 @@ function counterReaders(table: LightTable) {
     get epoch() {
       return table.epoch
     },
+    /** Bumped by a change of what lights the whole scene and is no one light's: the environment, the
+     *  air, the air's lights where it has none, the lighting view, a fold of the lights with the
+     *  view's settings — what a reader that follows each light by its own `revision` cannot see. */
+    get sceneWideEpoch() {
+      return table.sceneWide
+    },
     /** Bumped when a light is added or removed, which may move the slots; a change of a light moves its own `revision` alone. */
     get membersEpoch() {
       return table.membersEpoch
@@ -185,14 +193,7 @@ function lightReaders(table: LightTable, simple: SimpleLights) {
 function writers(table: LightTable, simple: SimpleLights) {
   return {
     /** Sets what the host asks to see; whether it changed. */
-    setView(next: SceneLightingView) {
-      if (table.view === next) return false
-      table.view = next
-      table.epoch++
-      // No capture of the sky reads the lighting view (`skyInputsEpoch`).
-      table.notSky++
-      return true
-    },
+    setView: (next: SceneLightingView) => setTableView(table, next),
     /** Adds a light and returns its slot. */
     add: (light: SceneLight) => addLight(table, light),
     /** Changes the light `id` by the fields of `patch`. */
@@ -209,7 +210,7 @@ function writers(table: LightTable, simple: SimpleLights) {
      *  the clouds light a medium by them, so a clouds part that draws there asks for them
      *  (`packAtmosphere`); off by default, the block of a scene with no atmosphere all zero. */
     setAirlessSuns(on: boolean) {
-      if (table.suns.setAirless(on)) table.epoch++
+      if (table.suns.setAirless(on)) moveSceneWide(table)
     },
     /** Folds the lights' contact shadows with the view's settings: the lanes of every light are
      *  written again when they differ from the last fold (`setTableContactView`). */
