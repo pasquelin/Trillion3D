@@ -12,7 +12,7 @@ import { families } from '../host/families.ts'
 import type { MeasuredWorldOptions } from '../options.ts'
 import { createWorldContents } from './contents.ts'
 import { createWorldNotices } from '../../diagnostic/world/worldNotices.ts'
-import { regrantedDevice, until, worldOn } from './worldOpening.fixture.ts'
+import { regrantedDevice, turns, until, worldOn } from './worldOpening.fixture.ts'
 
 test('a resolve counts the meshes it reads as each lands, forward only over the world’s life, to their total', async () => {
   // Mutant: `resolve` counts each pass from naught — a mesh read again would step the count back.
@@ -97,7 +97,7 @@ test('the meshes a world reads before its first session opens are noted with the
   ])
   // The session prepares on its settings read: a mesh the page adds now joins it once open.
   world.scene.add(object.mesh(geometry.box(5, 1, 1), paint))
-  await until(() => notes.length > 5)
+  await turns()
   assert.equal(notes.length, 5, 'nothing noted once a session reads the settings')
   arrive()
   await until(() => world.runtime.explorer !== null)
