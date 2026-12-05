@@ -882,6 +882,23 @@ function settler(
   }
 }
 
+/** The handle of the page's panel `ask` (`statsPanels.open`): its stop closes it (`close`); what it
+ *  reads, the module's run while that is mounted for it, none once it is not. */
+function statsHandleOf(held: StatsHeld, ask: StatsAsk, close: () => void): StatsHandle {
+  const mounted = () => (held.run?.for === ask ? held.run.handle : undefined)
+  return {
+    stop: close,
+    ready: mounted()?.ready ?? Promise.resolve(),
+    get instruments() {
+      return mounted()?.instruments ?? null
+    },
+    show(tab) {
+      ask.shown.tab = tab
+      mounted()?.show(tab)
+    },
+  }
+}
+
 /**
  * The stats panels a page opens on the world (`startStats`), each through the stats module's
  * switch: the page's word on the module becomes the panel's parts, as `world.modules.set` writes
@@ -937,19 +954,7 @@ function statsPanels(
       held.asked = ask
       manager.set('page', 'stats', ask.word)
       settle()
-      // The module's run while it is mounted for this panel, none once it is not.
-      const mounted = () => (held.run?.for === ask ? held.run.handle : undefined)
-      return {
-        stop: () => close(ask),
-        ready: mounted()?.ready ?? Promise.resolve(),
-        get instruments() {
-          return mounted()?.instruments ?? null
-        },
-        show(tab) {
-          ask.shown.tab = tab
-          mounted()?.show(tab)
-        },
-      }
+      return statsHandleOf(held, ask, () => close(ask))
     },
   }
 }
