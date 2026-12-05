@@ -43,6 +43,7 @@ import { putDepthTerms } from '../post/taa/view.ts'
 import { TAA_VIEW } from '../post/taa/bindingsWgsl.ts'
 import type { EngineCamera } from '../camera/engineCamera.ts'
 import { frameRecord } from '../frame/frameRecord.ts'
+import { loaded } from './drawColour.ts'
 
 /**
  * THE COMPOSITION OF THE TRANSLUCENCY (`translucency.ts`) where no pass of the image composes it in its
@@ -249,16 +250,9 @@ export function upsampleGroup(
   return state.group!
 }
 
-/** A colour attachment the composition loads and stores, its view set each image. */
-const loadedColour = (): GPURenderPassColorAttachment => ({
-  view: undefined as unknown as GPUTextureView,
-  loadOp: 'load',
-  storeOp: 'store',
-})
-
 /** The composition's colour attachments, one array for one target and one for two, their views set
  *  each image: no image allocates one. */
-const composeColour = frameRecord([[loadedColour()], [loadedColour(), loadedColour()]])
+const composeColour = frameRecord([[loaded()], [loaded(), loaded()]])
 /** The compose pass's descriptor, held: its attachments are those of the views composed onto. */
 const COMPOSE: GPURenderPassDescriptor = frameRecord({
   label: TRANSLUCENCY_COMPOSE_PASS,
