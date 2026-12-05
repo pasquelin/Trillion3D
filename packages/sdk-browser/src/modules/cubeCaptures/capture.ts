@@ -21,7 +21,7 @@ import { BLOCK_STRIDE, CUBE_FACES } from '../sky/read/engine.ts'
 import { encodeCaptureDiffuse } from './captureDiffuse.ts'
 import {
   holdCubeCaptureRead,
-  cubeCaptureStandInCube,
+  cubeCaptureStandInCubes,
 } from '../../lighting/cubeCapture/captureRead.ts'
 import { retryable } from '../../frame/io/captureSlot.ts'
 import { tellRunEnd, type CubeCaptureHearers, type RunEnd } from './captureRun.ts'
@@ -45,11 +45,12 @@ import {
   type CaptureHeld,
 } from './schedule.ts'
 import { createCaptureTargets, type CaptureTargets } from './targets.ts'
+import { copyDistances } from './distances.ts'
 
 /**
  * THE CUBE CAPTURES OF A SCENE, made and kept: each captured from its point by drawing the scene aside through the six faces of a
  * cube (`captureHdrViews`, the sky light's own way of capturing a scene), the faces copied with the alpha the sky light's distance threshold gives
- * them (`copyCaptureFaceMain`), the mips made and the cube filtered by roughness with the sky light's programs, into the layer of the capture
+ * them and the distance each texel saw (`copyCaptureFaceMain`, the distances in a cube array of their own, `targets.ts`), the mips made and the cube filtered by roughness with the sky light's programs, into the layer of the capture
  * in one cube array; with the diffuse light on, its four smallest mips then hold the capture's diffuse light, summed into harmonics and
  * evaluated, or convolved exhaustively. The records of the captures that are made are written, in the order they are composited, for the lighting
  * to read (`read`). Captures are made between two frames, one at a time, as the sky light's scene is: `due` looks at the scene's captures once
@@ -160,9 +161,14 @@ function captureState(device: GPUDevice, told: CubeCaptureHearers): CaptureState
   }
 }
 
-/** The set the lighting reads: the cube array `cube`, the sampler and the records. */
-const holdRead = ({ device, sampler, block }: CaptureState, cube: GPUTextureView) =>
-  holdCubeCaptureRead(device, { cube, sampler: sampler.mipped, block })
+/** The set the lighting reads: the cube arrays `cubes` (the colours and the distances), the samplers and the records. */
+const holdRead = ({ device, sampler, block }: CaptureState, cubes: CaptureTargets['read']) =>
+  holdCubeCaptureRead(device, {
+    ...cubes,
+    distanceSampler: sampler.point,
+    sampler: sampler.mipped,
+    block,
+  })
 
 /** How many captures a cube array of the device holds: six layers a capture. */
 const capacity = (device: GPUDevice) =>
@@ -182,7 +188,7 @@ function targetsFor(s: CaptureState, side: number, count: number) {
   s.version++
   const made = createCaptureTargets(s.device, s.own, side, Math.max(room, targets?.capacity ?? 0))
   s.targets = made
-  holdRead(s, made.cubes)
+  holdRead(s, made.read)
   return made
 }
 
@@ -211,8 +217,8 @@ function writeRecords(s: CaptureState, run: CaptureRun) {
   )
 }
 
-/** The face copy's parameters for face `face` of `t`, written into its block: the depth's fade to the sky, the near plane, the texel
- *  size and the part of the lit image drawn; the block's offset. */
+/** The face copy's parameters for face `face` of `t`, written into its block: the depth's fade to the sky and whether the face has a
+ *  depth, the near plane, the texel size and the part of the lit image drawn; the block's offset. */
 function writeCopyBlock(
   s: CaptureState,
   t: CaptureTargets,
@@ -225,7 +231,7 @@ function writeCopyBlock(
   const { copyWords, copyUints } = s
   const { flags, depth: depthAt, image } = CAPTURE_COPY_LAYOUT.at
   const fade = run.skyDistance !== undefined && depth !== undefined
-  putVec4(copyUints, flags, fade ? 1 : 0, 0, 0, 0)
+  putVec4(copyUints, flags, fade ? 1 : 0, depth ? 1 : 0, 0, 0)
   const near = run.settings.cubeCaptureNearPlane
   putVec4(copyWords, depthAt, near, run.skyDistance ?? 0, 1 / t.side, 0)
   putVec4(copyWords, image, drawn[0] / allocated[0], drawn[1] / allocated[1], 1, 1)
@@ -234,7 +240,7 @@ function writeCopyBlock(
   return offset
 }
 
-/** The face copy: a face of the captured cube written from the lit image, its alpha from the depth. */
+/** The face copy: a face of the captured cube written from the lit image, its alpha from the depth, and the face of its distances. */
 function copyFace(
   s: CaptureState,
   encoder: GPUCommandEncoder,
@@ -250,17 +256,7 @@ function copyFace(
   const offset = writeCopyBlock(s, t, depth, drawn, allocated, face, run)
   drawFullscreenTriangle(
     encoder,
-    {
-      label: 'Trillion3D cube capture copy',
-      colorAttachments: [
-        {
-          view: t.faceTargets[face],
-          loadOp: 'clear',
-          clearValue: { r: 0, g: 0, b: 0, a: 0 },
-          storeOp: 'store',
-        },
-      ],
-    },
+    { label: 'Trillion3D cube capture copy', colorAttachments: t.copyTargets[face] },
     own.copy.get(),
     [
       device.createBindGroup({
@@ -279,7 +275,7 @@ function copyFace(
   )
 }
 
-/** The mips, the filter and the diffuse light of the captured cube into capture layer `layer`, in one submit. */
+/** The mips, the filter and the diffuse light of the captured cube into capture layer `layer`, and its distances, in one submit. */
 function finish(s: CaptureState, t: CaptureTargets, layer: number, run: CaptureRun) {
   const { device, stage } = s
   const encoder = device.createCommandEncoder({ label: 'Trillion3D cube capture' })
@@ -288,6 +284,7 @@ function finish(s: CaptureState, t: CaptureTargets, layer: number, run: CaptureR
   mipChain(stage, t)
   filter(stage, t, layer, 0, t.mips - 1, 0, CUBE_FACES)
   stage.steps.end()
+  copyDistances(encoder, t.distance, t.side, layer)
   if (run.settings.cubeCaptureDiffuse && t.resultMips.length === CAPTURE_DIFFUSE_RESULT_MIPS)
     encodeCaptureDiffuse(s.own, encoder, t, layer, run.settings.cubeCaptureDiffuseReference)
   device.queue.submit([encoder.finish()])
@@ -406,7 +403,7 @@ function disposeCaptures(s: CaptureState, destroy: (held: Held) => void) {
  *  due after a run that made none (`CubeCaptureHearers`). */
 export function createCubeCaptures(device: GPUDevice, told: CubeCaptureHearers) {
   const s = captureState(device, told)
-  holdRead(s, cubeCaptureStandInCube(device))
+  holdRead(s, cubeCaptureStandInCubes(device))
   return {
     /** How many captures are made and read. */
     get made() {
