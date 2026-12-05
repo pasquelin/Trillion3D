@@ -1,6 +1,7 @@
 import { postSamplers } from '../../../gpu/core/postSamplers.ts'
 import { preparedComputeStage } from '../../../gpu/core/computeStages.ts'
-import { layoutsOf, pipelineLayoutsOf } from '../../../gpu/core/computeBindings.ts'
+import { layoutsOf } from '../../../gpu/core/computeBindings.ts'
+import { pipelineLayoutOf } from '../../deferred/fullscreen.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { zeroImage } from '../../../gpu/core/standIns.ts'
 import { preparedPipelines } from '../../../gpu/core/preparedPipelines.ts'
@@ -57,7 +58,7 @@ function scatterPipeline(device: GPUDevice, layout: GPUPipelineLayout) {
 export const dfaoPrograms = oncePerDevice((device: GPUDevice) => {
   const filterableMip = hasFloat32Filterable(device.features)
   const layouts = layoutsOf(device, LABEL, dfaoLayoutsOf(filterableMip))
-  const pipelineLayout = pipelineLayoutsOf(device, layouts)
+  const pipelineLayout = (program: DfaoProgram) => pipelineLayoutOf(device, [layouts[program]])
   const stage = (program: DfaoProgram, shader: keyof typeof DFAO_SHADERS, entry: string) => {
     const label = `${LABEL} ${shader}`
     return preparedComputeStage(
