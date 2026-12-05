@@ -62,7 +62,7 @@ jobs:
       # (`check-own-names.ts`).
       - uses: actions/checkout@v7
         with:
-          submodules: true
+          submodules: recursive
       - uses: ./.github/actions/node
       # `format:check` covers the Rust sources too, and rustfmt alone needs no build cache.
       - uses: dtolnay/rust-toolchain@stable
@@ -98,7 +98,7 @@ jobs:
       # The compiler links native Jolt from the pinned submodule (`physics-cook`, `build.rs`).
       - uses: actions/checkout@v7
         with:
-          submodules: true
+          submodules: recursive
       - uses: dtolnay/rust-toolchain@stable
         id: rust
         with:
@@ -149,7 +149,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          submodules: true
+          submodules: recursive
       - uses: ./.github/actions/node
       - uses: dtolnay/rust-toolchain@stable
         id: rust

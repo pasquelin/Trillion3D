@@ -142,12 +142,17 @@ function declarationFiles(folder: string) {
     .map((file) => join(folder, file))
 }
 
+/** Our own physics module, a submodule (Trillion3D-Physics): its sources are read whole, as
+ *  the tree's own code, and the Jolt nested in it by its headers alone, as any submodule's. */
+const OWN_SUBMODULE_SOURCE =
+  /^packages\/physics-jolt-wasm\/(?!JoltPhysics\/)\S*\.(?:[cm]?ts|cpp|cc|hpp|h)$/
+
 /** The tree's own names: what the code of `texts` declares (a Markdown or a JSON file declares
- *  nothing), what its submodules' headers declare, and the names of its files and of its
- *  submodules' (a backticked `SpringPart.h` of the physics library is no citation). With
- *  `libraries`, the names the gate also takes for ours (`used`): every identifier and word the
- *  code of `texts` and of the submodules' headers holds, what the type libraries declare, and
- *  `libraries`, the names of the libraries and formats our docs cite. */
+ *  nothing), what its submodules' headers and its own physics module's sources declare, and the
+ *  names of its files and of its submodules' (a backticked `SpringPart.h` of the physics library
+ *  is no citation). With `libraries`, the names the gate also takes for ours (`used`): every
+ *  identifier and word the code of `texts` and of those submodule files holds, what the type
+ *  libraries declare, and `libraries`, the names of the libraries and formats our docs cite. */
 export function knownNames(
   root: string,
   files: readonly string[],
@@ -169,7 +174,8 @@ export function knownNames(
   }
   const own = new Set(files)
   for (const file of nested) {
-    if (own.has(file) || !/\.(?:h|hpp)$/.test(file) || !existsSync(join(root, file))) continue
+    const read = /\.(?:h|hpp)$/.test(file) || OWN_SUBMODULE_SOURCE.test(file)
+    if (own.has(file) || !read || !existsSync(join(root, file))) continue
     const text = readFileSync(join(root, file), 'utf8')
     addDeclared(text, declared)
     if (used) addUsed(text, file, used)
