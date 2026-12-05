@@ -17,6 +17,7 @@ import { bitWords, workgroupCount } from '../../../../math/src/scalar/integers.t
 import { dispatchRows, WORKGROUP_THREADS } from '../dispatch/grid.ts'
 import { TRANSPARENT_OCCLUSION_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { createWebgpuBindIdentity, type WebgpuBindIdentity } from '../bind/bindIdentity.ts'
+import { uniformBuffer } from './uniformBlock.ts'
 
 const PASS: GPUComputePassDescriptor = { label: TRANSPARENT_OCCLUSION_PASS }
 
@@ -90,11 +91,11 @@ function newOcclusion(
   buffers: ReturnType<typeof occlusionBuffers>,
   made: NonNullable<Awaited<ReturnType<typeof occlusionPipeline>>>,
 ): Occlusion {
-  const uniforms = device.createBuffer({
-    label: 'Trillion3D transparent occlusion uniform v1',
-    size: PROJECTION_UNI.words * 4,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const uniforms = uniformBuffer(
+    device,
+    'Trillion3D transparent occlusion uniform v1',
+    PROJECTION_UNI.words * 4,
+  )
   return {
     ...{ device, entryCount, sources, ...buffers, ...made, uniforms },
     ...{ bound: createWebgpuBindIdentity(), bindGroup: undefined, disposed: false },
