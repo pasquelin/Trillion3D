@@ -1,5 +1,5 @@
 import { createWebgpuBindIdentity } from '../../../gpu/bind/bindIdentity.ts'
-import { dagReadGroupEntries } from '../../../geometry/dag/shader/bindings.ts'
+import { dagReadGroupEntries, dagReadResourcesAt } from '../../../geometry/dag/shader/bindings.ts'
 import { namedEntries, wholeBuffer } from '../../../gpu/core/computeBindings.ts'
 import { skyLightReadBindEntries } from '../../sky/read/engine.ts'
 import {
@@ -203,10 +203,7 @@ export function cacheHitShadedBinder(device: GPUDevice, wiring: CacheWiring) {
     next[n++] = hit.lightProfile.sampler
     next[n++] = s.shape.light
     next[n++] = hit.lightGridView
-    next[n++] = rays.views.nodes
-    next[n++] = rays.views.frames
-    next[n++] = rays.views.worlds
-    next[n++] = rays.views.tree
+    n = dagReadResourcesAt(rays.views, next, n)
     if (next.length !== n) next.length = n
     const scene = sceneGroup(cacheLitSceneLayout(device), rays.sceneTrace, CACHE_TRACED_SCENE.first)
     if (identity.moved() || !groups) {

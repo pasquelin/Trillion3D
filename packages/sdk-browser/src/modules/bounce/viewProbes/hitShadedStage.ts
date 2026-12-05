@@ -1,5 +1,5 @@
 import { createWebgpuBindIdentity } from '../../../gpu/bind/bindIdentity.ts'
-import { dagReadGroupEntries } from '../../../geometry/dag/shader/bindings.ts'
+import { dagReadGroupEntries, dagReadResourcesAt } from '../../../geometry/dag/shader/bindings.ts'
 import { namedEntries } from '../../../gpu/core/computeBindings.ts'
 import { litListGroups } from '../../../lighting/reflections/hitShading/kernels.ts'
 import {
@@ -89,10 +89,7 @@ export function hitShadedBinder(g: GroupParts) {
     next[n++] = hit.lightProfile.view
     next[n++] = hit.lightProfile.sampler
     next[n++] = hit.lightGridView
-    next[n++] = views.nodes
-    next[n++] = views.frames
-    next[n++] = views.worlds
-    next[n++] = views.tree
+    n = dagReadResourcesAt(views, next, n)
     next[n++] = inputs.hit.tables
     next[n++] = inputs.hit.depth
     next[n++] = inputs.hit.indirect

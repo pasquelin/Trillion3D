@@ -9,7 +9,7 @@ import type { ViewProbeSettings } from '../../../../../sdk-core/src/bounce/viewP
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { bounceLitImage } from '../../../lighting/bounce/screen/cast.ts'
 import { NEVER_SEEN } from '../../../frame/backend/state/previousCamera.ts'
-import { dagReadGroupEntries } from '../../../geometry/dag/shader/bindings.ts'
+import { dagReadGroupEntries, dagReadResourcesAt } from '../../../geometry/dag/shader/bindings.ts'
 import { createCachedGroup } from '../../../gpu/bind/cachedGroup.ts'
 import { ledgerAdmitted } from '../../../gpu/core/deviceLedger.ts'
 import { DEG2RAD } from '../../../../../math/src/constants.ts'
@@ -644,10 +644,7 @@ function bindGroups(rt: WebgpuPagesRuntime, device: GPUDevice, state: Held, reac
   trace[0] = b.resources
   trace[1] = b.noise
   trace[2] = b.normals
-  trace[3] = r.rays.views.nodes
-  trace[4] = r.rays.views.frames
-  trace[5] = r.rays.views.worlds
-  trace[6] = r.rays.views.tree
+  dagReadResourcesAt(r.rays.views, trace, 3)
   trace[7] = hit.tables
   trace[8] = hit.depth
   trace[9] = hit.final

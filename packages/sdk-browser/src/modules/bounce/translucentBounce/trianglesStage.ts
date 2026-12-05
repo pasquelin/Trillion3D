@@ -6,7 +6,7 @@ import {
 import { isPending, isSwapped } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
 import type { TranslucentBounceValues } from '../../../../../sdk-core/src/contracts/translucentBounceOptions.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import { dagReadGroupEntries } from '../../../geometry/dag/shader/bindings.ts'
+import { dagReadGroupEntries, dagReadResourcesAt } from '../../../geometry/dag/shader/bindings.ts'
 import { createWebgpuBindIdentity } from '../../../gpu/bind/bindIdentity.ts'
 import { namedEntries } from '../../../gpu/core/computeBindings.ts'
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
@@ -85,10 +85,7 @@ export function trianglesBinder(device: GPUDevice) {
     next[3] = i.params
     next[4] = i.bounceGrid
     next[5] = i.blue
-    next[6] = views.nodes
-    next[7] = views.frames
-    next[8] = views.worlds
-    next[9] = views.tree
+    dagReadResourcesAt(views, next, 6)
     // The hit's resources, one by one: the object holding them is written in place each image (`hitImprints.ts`).
     next[10] = hit.tables
     next[11] = hit.depth
