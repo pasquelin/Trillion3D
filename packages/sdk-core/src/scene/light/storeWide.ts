@@ -18,7 +18,8 @@ export function setTableEnvironment(table: LightTable, next: SceneEnvironment) {
   if (change === 'same') return false
   // The sharpening, the vignette, the fog: no light is carried otherwise.
   if (change === 'untransported') table.notTransport++
-  // The cube captures draw the fog, not the sharpening nor the vignette (no effect on their images).
+  // The cube captures draw the fog, never what is laid on the image after the lighting: the
+  // sharpening, the vignette, the exposure, the curve (`imageAloneMoved`).
   if (!held || !imageAloneMoved(held, table.environment.current!)) table.sceneWide++
   table.suns.environmentChanged()
   publish(table, skyEnvironmentMoved(held, table.environment.current!))
