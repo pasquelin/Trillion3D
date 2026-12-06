@@ -37,29 +37,27 @@ export function assertBrowserEntryPoint(entry = process.argv[1], testRun = under
 /** What `chromium.launchServer` takes: `LaunchOptions` and a server's own. */
 type LaunchServerOptions = NonNullable<Parameters<typeof chromium.launchServer>[0]>
 
-/** How Chrome for Testing is installed where Playwright looks for it. */
-const TESTING_INSTALL = 'pnpm exec playwright install chromium'
-
 /**
- * `options` on their Chrome, its channel set here and nowhere else: Chrome for Testing headless —
- * Playwright's default —, the system Chrome visible. A headless launch without Chrome for Testing
- * is refused, never moved to the system Chrome.
+ * `options` on their Chrome (headless — Playwright's default — or visible, as the header says): a
+ * channel or a browser path given is overridden. A headless launch without Chrome for Testing is
+ * refused, never moved to the system Chrome.
  */
 function onChrome<O extends LaunchOptions | LaunchServerOptions>(options: O): O {
   const headless = options.headless ?? true
-  const testing = chromium.executablePath()
-  if (headless && !existsSync(testing))
-    throw new Error(
-      `${CHROME_REFUSED}: Chrome for Testing, which every headless launch opens, is not ` +
-        `installed at ${testing}: run ${TESTING_INSTALL}.`,
-    )
+  if (headless) {
+    const testing = chromium.executablePath()
+    if (!existsSync(testing))
+      throw new Error(
+        `${CHROME_REFUSED}: Chrome for Testing, which every headless launch opens, is not ` +
+          `installed at ${testing}: run pnpm exec playwright install chromium.`,
+      )
+  }
   return { ...options, channel: headless ? 'chromium' : 'chrome', executablePath: undefined }
 }
 
 /**
- * Launches Chrome: Chrome for Testing headless, the system Chrome visible (`onChrome`). `options`
- * are those of `chromium.launch` — `headless`, `args` —, with the channel set here and nowhere
- * else: a channel or a browser path given is overridden.
+ * Launches Chrome on `onChrome`'s channel. `options` are those of `chromium.launch` — `headless`,
+ * `args`.
  * Playwright's own headless shell, which `chromium.launch` opens without a channel, composites a
  * WebGPU canvas it cannot read: the device is lost right after the first frame, every
  * scene with it. Refused unless a bench, script or Chrome proof run is the entry point

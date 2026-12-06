@@ -9,9 +9,8 @@ Two benches, one per question:
 - **Images: the Chrome harness** (`bench/runner/`, this folder). Playwright drives Chrome: the
   engine's image proofs, the screen error of what is drawn, and the published reports. It reads no
   time. A headless run opens Playwright's Chrome for Testing, installed by
-  `pnpm exec playwright install chromium`, and a visible one the system Chrome: the system Chrome
-  launched headless was seen ending on a SIGTERM sent from outside the run about 31 s in (#1635).
-  The channel is chosen in `harness/chrome.ts` alone.
+  `pnpm exec playwright install chromium`, and a visible one the system Chrome; the channel, and
+  the reason (#1635), are in `harness/chrome.ts` alone.
 - **Cadence: a site page in Chrome** (`bench/runner/sitePlay/`). An example page of the site played
   in the system's Chrome on the real display, its numbers read off the engine's own stats panel: the
   frame interval a viewer sees, which the bench's virtual clock cannot give

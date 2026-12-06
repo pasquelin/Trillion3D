@@ -87,22 +87,16 @@ test('a harness run from a scratch folder reaches Playwright, stubbed: nothing s
   assert.equal(scratchHarness("async () => 'stubbed'", 'launchChrome()'), 'stubbed\n')
 })
 
-// The system Chrome launched headless ends on a SIGTERM from outside the run about 31 s in, on
-// some machines (#1635): a headless launch opens Chrome for Testing, a visible one the system
-// Chrome. Playwright's headless shell loses every WebGPU device right after the first frame, so
-// a harness asking for it, or for another browser path, never gets it.
+// Headless opens Chrome for Testing, visible the system Chrome (#1635, the reason in chrome.ts);
+// Playwright's headless shell, or another browser path, is never given to a harness asking for it.
 test('a headless launch opens Chrome for Testing, a visible one the system Chrome', () => {
   const given = "channel: 'chromium-headless-shell', executablePath: '/shell'"
-  for (const [options, channel] of [
-    ['', 'chromium'],
-    [`{ headless: true, ${given} }`, 'chromium'],
-    [`{ headless: false, ${given} }`, 'chrome'],
-  ])
-    assert.equal(
-      scratchHarness(CHANNEL_AND_PATH, `launchChrome(${options})`),
-      `["${channel}",null]\n`,
-      options,
-    )
+  const calls = ['', `{ headless: true, ${given} }`, `{ headless: false, ${given} }`]
+  const printed = scratchHarness(
+    CHANNEL_AND_PATH,
+    `Promise.all([${calls.map((options) => `launchChrome(${options})`)}]).then((r) => r.join(' '))`,
+  )
+  assert.equal(printed, '["chromium",null] ["chromium",null] ["chrome",null]\n')
 })
 
 test('a headless launch without Chrome for Testing is refused by name, with its install', () => {
