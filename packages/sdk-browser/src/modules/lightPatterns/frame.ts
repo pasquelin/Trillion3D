@@ -219,11 +219,8 @@ export function standaloneLightPatterns(rt: Rt): readonly StandaloneLight[] {
     held.version === version
   )
     return held.lights
-  if (!held) standaloneHeld.set(rt, (held = { epoch: 0, materials, plan, version, lights: [] }))
-  held.epoch = store.epoch
-  held.materials = materials
-  held.plan = plan
-  held.version = version
+  // Never yet found: an epoch no store has, so that a walk that throws leaves nothing found.
+  if (!held) standaloneHeld.set(rt, (held = { epoch: -1, materials, plan, version, lights: [] }))
   const { lights } = held
   let count = 0
   // The walk's records are the list's own.
@@ -237,6 +234,11 @@ export function standaloneLightPatterns(rt: Rt): readonly StandaloneLight[] {
     kept.material = material
   }
   lights.length = count
+  // What the list was found under, written once it is whole: a walk that threw is walked again.
+  held.epoch = store.epoch
+  held.materials = materials
+  held.plan = plan
+  held.version = version
   return lights
 }
 

@@ -90,3 +90,20 @@ test('a material disposed leaves the lamps apart at the next ask, though no ligh
   forgetLightPatternMaterial(own)
   assert.deepEqual(standaloneLightPatterns(rt), [], 'its lamp wears none')
 })
+
+test('an ask that throws mid-walk holds no list: the next ask walks the store again', () => {
+  const rt = runtime([true, false, true], undefined)
+  const { store } = (rt as unknown as { lights: { store: { light: (n: string) => unknown } } })
+    .lights
+  const light = store.light
+  store.light = (name: string) => {
+    if (name === 'light1') throw new Error('no light')
+    return light(name)
+  }
+  assert.throws(() => standaloneLightPatterns(rt), /no light/)
+  store.light = light
+  assert.deepEqual(
+    standaloneLightPatterns(rt).map((found) => found.slot),
+    [0, 2],
+  )
+})
