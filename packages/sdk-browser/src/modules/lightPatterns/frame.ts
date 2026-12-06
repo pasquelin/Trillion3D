@@ -24,10 +24,10 @@ import {
   nextWearing,
   planLightPatterns,
   startWearing,
-  stopWearing,
   type AtlasShape,
   type LightPatternPlan,
   type LightPatternPlanner,
+  type WearingWalk,
   type WearingLight,
 } from './plan.ts'
 import { slotGateRuns } from '../../session/moduleGates.ts'
@@ -49,6 +49,8 @@ export interface LightPatternFrame {
   readonly atlas: LightPatternAtlas
   readonly planner: LightPatternPlanner
   plan?: LightPatternPlan
+  /** The walk of the lamps `askLightPatternPrograms` refills at each image: the frame's own, so that nothing outlives it. */
+  asking?: WearingWalk
   /** Whether the atlas is made and its light indices are in the light buffer. */
   active: boolean
 }
@@ -137,11 +139,6 @@ function nameRefusal(rt: Rt, material: Material) {
   })
 }
 
-/** The walks of the lights that wear a light pattern `askLightPatternPrograms` and `standaloneLightPatterns` refill, each let go
- *  of its last lamp when its caller ends, by a throw or not (`stopWearing`). */
-const asking = createWearingWalk(),
-  apart = createWearingWalk()
-
 /** At the frame's entry: starts the compile of the program of every material a light wears, so that
  *  the frames wait for it and none draws a slot before its program is there. */
 export function askLightPatternPrograms(rt: Rt, device: GPUDevice) {
@@ -150,16 +147,12 @@ export function askLightPatternPrograms(rt: Rt, device: GPUDevice) {
     shape = shapeOf(rt, device),
     format = lightPatternFormatOf(rt),
     { store } = rt.lights
-  // Asked at every image: the walk is refilled in place.
-  const walk = startWearing(asking, store)
-  try {
-    while (nextWearing(walk, store, lightPatternMaterialOf)) {
-      const { material } = walk
-      nameRefusal(rt, material)
-      frame.atlas.ask(material, shape, format)
-    }
-  } finally {
-    stopWearing(walk)
+  // Asked at every image: the frame's walk is refilled in place.
+  const walk = startWearing((frame.asking ??= createWearingWalk()), store)
+  while (nextWearing(walk, store, lightPatternMaterialOf)) {
+    const { material } = walk
+    nameRefusal(rt, material)
+    frame.atlas.ask(material, shape, format)
   }
 }
 
@@ -234,18 +227,14 @@ export function standaloneLightPatterns(rt: Rt): readonly StandaloneLight[] {
   const { lights } = held
   let count = 0
   // The walk's records are the list's own.
-  const walk = startWearing(apart, store)
-  try {
-    while (nextWearing(walk, store, lightPatternMaterialOf)) {
-      const { slot, light, material } = walk
-      if (plan && plan.entryOf[slot]! > 0) continue
-      const kept = (lights[count++] ??= { slot, light, material })
-      kept.slot = slot
-      kept.light = light
-      kept.material = material
-    }
-  } finally {
-    stopWearing(walk)
+  const walk = startWearing(createWearingWalk(), store)
+  while (nextWearing(walk, store, lightPatternMaterialOf)) {
+    const { slot, light, material } = walk
+    if (plan && plan.entryOf[slot]! > 0) continue
+    const kept = (lights[count++] ??= { slot, light, material })
+    kept.slot = slot
+    kept.light = light
+    kept.material = material
   }
   lights.length = count
   return lights
