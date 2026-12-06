@@ -5,7 +5,7 @@
 import { createHash } from 'node:crypto'
 import { mulberry32 } from '../../../../../math/src/sequence/random.ts'
 import { Mat } from '../../../materials/texture/shaderRunMatrix.fixture.ts'
-import { builtins, each } from '../../../materials/texture/shaderRunBuiltins.fixture.ts'
+import { each } from '../../../materials/texture/shaderRunBuiltins.fixture.ts'
 import { floorLog2 } from '../../../../../math/src/scalar/integers.ts'
 import { FLOAT32_MAX } from '../../../../../math/src/constants.ts'
 
@@ -62,16 +62,11 @@ export function bitsDigest() {
 }
 
 /** The built-ins of the paged shadow map helpers that `shaderRun` lacks: a signed `firstLeadingBit`,
- *  `inverseSqrt`, `mat4x4f`, a matrix times a matrix (column by column, as `shaderRun` multiplies
- *  a vector), `arrayLength` and the `array<T,N>(…)` lists of `withArrays`. */
+ *  `inverseSqrt`, `mat4x4f`, `arrayLength` and the `array<T,N>(…)` lists of `withArrays`. */
 export const MORE_BUILTINS = {
   firstLeadingBit: each((x) => floorLog2(Number(x) < 0 ? ~Number(x) : Number(x))),
   inverseSqrt: each((x) => 1 / Math.sqrt(Number(x))),
   mat4x4f: (...columns: number[][]) => new Mat(columns.flat()),
-  $b: (op: string, a: unknown, b: unknown) =>
-    a instanceof Mat && b instanceof Mat
-      ? new Mat([0, 1, 2, 3].flatMap((c) => builtins.$b(op, a, b[c] as number[]) as number[]))
-      : builtins.$b(op, a as number, b as number),
   arrayLength: (p: { get: () => unknown[] }) => p.get().length,
   arrayOf: (...items: unknown[]) => items,
 }

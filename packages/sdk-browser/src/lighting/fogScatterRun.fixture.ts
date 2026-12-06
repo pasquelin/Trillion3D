@@ -153,7 +153,6 @@ export function scatter(
       0,
     ]),
     fogGiVolume: giVolume,
-    mat2x3f: (ambient: number[], directional: number[]) => [ambient, directional],
     shadowFactor: (_slice: number, light: Light) => (
       world.shadowReads?.push(light.params[0]),
       world.shade ?? 1
