@@ -28,14 +28,7 @@ export class Mat3 {
   readonly columns: number[][];
   [column: number]: readonly number[]
   constructor(columns: readonly (readonly number[])[]) {
-    const own = columns.map((column) => Array.from(column))
-    this.columns = own
-    own.forEach((_, column) =>
-      Object.defineProperty(this, column, {
-        get: () => own[column],
-        set: (value: readonly number[]) => void (own[column] = Array.from(value)),
-      }),
-    )
+    this.columns = columns.map((column) => Array.from(column))
   }
 
   /** Its columns in order: a test reads a matrix a function returns as them (`[diffuse, specular]`). */
@@ -43,6 +36,17 @@ export class Mat3 {
     yield* this.columns
   }
 }
+
+// A column read and written whole by its index, defined once for every matrix of three rows.
+for (let column = 0; column < 3; column++)
+  Object.defineProperty(Mat3.prototype, column, {
+    get(this: Mat3) {
+      return this.columns[column]
+    },
+    set(this: Mat3, value: readonly number[]) {
+      this.columns[column] = Array.from(value)
+    },
+  })
 
 /** A column-major matrix of two rows (`mat2x2f`, `mat3x2f`), from its columns: read by its index,
  *  times a vector of as many components as it has columns. */
