@@ -7,6 +7,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { beginGatherImage, endGatherImage, heldOf } from './frame.ts'
+import { followsLast } from '../../../frame/loop/imageNumber.ts'
 
 // Mutant: the image numbered by the session's frames (`run.frame`), red — the frame another view
 // draws between two of this view's leaves no image before, and its histories start again at each.
@@ -29,4 +30,14 @@ test('a view drawn beside another numbers its gather by its own frames, and cont
     true,
     'one view alone: the session’s frame before',
   )
+})
+
+// Mutant: the histories made at `NEVER_SEEN` (-1), red — a new view's first frame is its 0, which
+// -1 is the frame before: its first image would read reservoirs and light no image wrote.
+test('a new view’s first image, its frame 0, continues no history of the gather', () => {
+  const rt = { run: { frame: 7, viewFrames: 0 } } as unknown as WebgpuPagesRuntime
+  const state = heldOf({ gpu: {} } as WebgpuPagesRuntime)
+  assert.equal(beginGatherImage(rt, state, true), false, 'no image before its first')
+  for (const last of [state.temporalImage, state.accumulateImage])
+    assert.equal(followsLast(last, rt.run.viewFrames), false, 'no history written before it')
 })
