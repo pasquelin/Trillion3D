@@ -20,21 +20,25 @@ const EVERY_FILE = [...UNBOUNDED_SPREADS, ...CAPPED_BUFFERS, ...IMAGE_BEFORE]
  *  before refused there on every frame or image number (`IMAGE_BEFORE_NAMED`, which holds
  *  `IMAGE_BEFORE`). Each block's `files` holds `VIEW_SOURCES`. */
 const restrictedSyntax = (files: string[], ignores: string[], entries: object[]) => [
-  { files, ignores, rules: { 'no-restricted-syntax': ['error', ...entries, ...EVERY_FILE] } },
+  { files, ignores, rules: { 'no-restricted-syntax': refused([...entries, ...EVERY_FILE]) } },
   {
     files: [VIEW_SOURCES],
     ignores,
     rules: {
-      'no-restricted-syntax': [
-        'error',
+      'no-restricted-syntax': refused([
         ...entries,
         ...UNBOUNDED_SPREADS,
         ...CAPPED_BUFFERS,
         ...IMAGE_BEFORE_NAMED,
-      ],
+      ]),
     },
   },
 ]
+
+/** The rule's entry refusing `entries`. */
+function refused(entries: object[]): ['error', ...object[]] {
+  return ['error', ...entries]
+}
 
 export default tseslint.config(
   {
