@@ -82,6 +82,30 @@ test('a row vector times a 4×4 matrix is the vector against each column', () =>
   assert.deepEqual(f([0, 0, 1, 5], move), [0, 0, 1, 7])
 })
 
+// A matrix's constructor takes its components one by one as well as by columns, cut in columns of its
+// rows, and none for the zero matrix: `mat2x3f(1,2,3,4,5,6)` made empty columns, `mat3x3f()` none.
+test('a matrix is built of its scalars, its columns or nothing, the zero matrix', () => {
+  const { f, g } = shaderRun<{ f: () => number[][]; g: () => number[][] }>(
+    `fn f()->array<vec3f,6>{let a=mat2x3f(1.0,2.0,3.0,4.0,5.0,6.0);let b=mat3x3f(1.0,2.0,3.0,4.0,5.0,6.0,7.0,8.0,9.0);let c=mat3x3f(vec3f(1.0),vec3f(2.0),vec3f(3.0));return array<vec3f,6>(a[0],a[1],b[2],c[1],mat3x3f()[1],mat2x3f()[1]);}
+fn g()->array<vec4f,3>{let m=mat4x4f();return array<vec4f,3>(m[3],vec4f(mat2x2f()[1],mat3x2f()[2]),vec4f(mat2x2f(1.0,2.0,3.0,4.0)[1],mat3x2f(vec2f(5.0),vec2f(6.0),vec2f(7.0))[2]));}`,
+    ['f', 'g'],
+    {},
+  )
+  assert.deepEqual(f(), [
+    [1, 2, 3],
+    [4, 5, 6],
+    [7, 8, 9],
+    [2, 2, 2],
+    [0, 0, 0],
+    [0, 0, 0],
+  ])
+  assert.deepEqual(g(), [
+    [0, 0, 0, 0],
+    [0, 0, 0, 0],
+    [3, 4, 7, 7],
+  ])
+})
+
 // WGSL zeroes a variable declared with no value, an array's every element too: the runner's arrays
 // held none, so an element no statement wrote read `undefined` — a measure NaN from end to end, no
 // word said (`flickerMeasureWgsl.ts`'s `variation`, written in the responsive mode alone).

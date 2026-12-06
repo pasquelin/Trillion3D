@@ -4,7 +4,7 @@ import { f32Bits, fromF32Bits } from '../../../../math/src/float/bits.ts'
 import { cross } from '../../../../math/src/vector/vectorTuple.ts'
 import { fromHalf, toHalf } from '../../../../math/src/float/half.ts'
 import { SCALAR } from './shaderRunOperators.fixture.ts'
-import { Mat, Mat2Rows, Mat3, matrixProduct } from './shaderRunMatrix.fixture.ts'
+import { columnsOf, Mat, Mat2Rows, Mat3, matrixProduct } from './shaderRunMatrix.fixture.ts'
 import { resources } from './shaderRunResources.fixture.ts'
 
 /** A vector: its components. A boolean vector holds booleans. */
@@ -187,20 +187,12 @@ export const builtins = {
   $signed: each((x) => n(x) | 0),
   $unsigned: each((x) => n(x) >>> 0),
   array: (...values: unknown[]) => values.map($cp),
-  mat2x2f: (...values: Array<number | number[]>) => Mat2Rows.of(values),
-  mat3x2f: (...values: Array<number | number[]>) => Mat2Rows.of(values),
-  mat3x3f: (...columns: number[][]) => new Mat3(columns),
-  // Two columns of three; zero without arguments.
-  mat2x3f: (...columns: number[][]) =>
-    new Mat3(
-      columns.length
-        ? columns
-        : [
-            [0, 0, 0],
-            [0, 0, 0],
-          ],
-    ),
-  mat4x4f: (...values: Array<number | number[]>) => new Mat(values.flat()),
+  // A matrix of its scalars or its columns, the zero matrix of none (`columnsOf`).
+  mat2x2f: (...values: Array<number | number[]>) => Mat2Rows.of(values, 2),
+  mat3x2f: (...values: Array<number | number[]>) => Mat2Rows.of(values, 3),
+  mat3x3f: (...values: Array<number | number[]>) => Mat3.of(values, 3),
+  mat2x3f: (...values: Array<number | number[]>) => Mat3.of(values, 2),
+  mat4x4f: (...values: Array<number | number[]>) => new Mat(columnsOf(values, 4, 4).flat()),
   vec2f: vector(2, float),
   vec3f: vector(3, float),
   vec4f: vector(4, float),
