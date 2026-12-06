@@ -1,6 +1,7 @@
 import { startedComputeStage } from '../../../../gpu/core/computeStages.ts'
 import { programSwapped } from '../../../../lighting/deferred/compileLedger.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
+import { shiningSunSlot } from '../../../../frame/backend/state/lights.ts'
 import { reflectionLayout } from '../../../../lighting/rays/view/layouts.ts'
 import { encodeTrace } from './fieldShadow.ts'
 import { retire } from '../../../../gpu/core/frameRetire.ts'
@@ -38,8 +39,8 @@ export interface FieldWaterSource {
  * lists, the same cascade, the same options) traced again from the water's depth over the tiles that hold water, then upsampled over the tiles that hold water alone (the trace and the upsample dispatched indirectly
  * over the list) into a layer a sun of the frame, which the water pass multiplies into its separated sun (`modules/water/passes/waterSunShadow.ts`).
  *
- * The prepared run of this image and its forward sun (`SceneLightStore.forwardDirectionalSlot`) with the water's two programs compiled — they are started
- * here, off the frame, and swapped in: none is returned while they compile, no frame held after the session's first image — or none: no cascade this image (the shadows are virtual, no field, a sun without one).
+ * The prepared run of this image and its forward sun (`shiningSunSlot`) with the water's two programs compiled — they are started
+ * here, off the frame, and swapped in: none is returned while they compile, no frame held after the session's first image — or none: no cascade this image (the shadows are virtual, no field, a sun without one, the lights off).
  */
 export function forwardFieldSun(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const kit = kitOf(device),
@@ -88,14 +89,14 @@ function startWaterStages(kit: FieldKit, device: GPUDevice, rt: WebgpuPagesRunti
   )
 }
 
-/** The sun of the run `prepared` the forward pass shades the water with (`SceneLightStore.forwardDirectionalSlot`), none where the run has none. */
+/** The sun of the run `prepared` the forward pass shades the water with (`shiningSunSlot`), none where the run has none or the lights are off. */
 function forwardEntry(
   rt: WebgpuPagesRuntime,
   prepared: PreparedField,
   plan: NonNullable<NonNullable<WebgpuPagesRuntime['lights']['pagedShadow']>['plan']>,
 ) {
   const { store } = rt.lights
-  const slot = store.forwardDirectionalSlot
+  const slot = shiningSunSlot(rt.lights)
   if (slot < 0) return undefined
   for (let k = 0; k < prepared.count; k++) {
     const entry = prepared.suns[k]!
