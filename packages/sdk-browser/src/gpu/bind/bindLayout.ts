@@ -1,5 +1,5 @@
 import { PREVIEW_LAYOUT_NAMES } from '../../../../sdk-core/src/texture/previewFormat.ts'
-import { VIS_UNIFORM } from '../../visibility/shader/uniformLayout.ts'
+import { SHADE_UNIFORM, VIS_UNIFORM } from '../../visibility/shader/uniformLayout.ts'
 import { uniformSlots, uniformStride, type UniformSlots } from '../../session/memory/pools.ts'
 import { computeBufferEntry, computeTextureEntry } from '../core/computeBindings.ts'
 import { uniformBuffer } from '../core/uniformBlock.ts'
@@ -48,6 +48,9 @@ export const visUniformBuffer = (device: GPUDevice, count: number) =>
     'Trillion3D visibility uniforms',
     visUniformLayout(device.limits, count).bytes,
   )
+/** The material resolve's uniform on `device` (`SHADE_UNIFORM`), one block. */
+export const shadeUniformBuffer = (device: GPUDevice) =>
+  uniformBuffer(device, 'Trillion3D resolve uniform', SHADE_UNIFORM.words * 4)
 export const VIS_BINDINGS = {
   cache: 0,
   position: 1,

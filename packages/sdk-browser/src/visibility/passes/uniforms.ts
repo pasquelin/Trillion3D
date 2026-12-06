@@ -1,4 +1,8 @@
-import { visUniformBuffer, visUniformLayout } from '../../gpu/bind/bindLayout.ts'
+import {
+  shadeUniformBuffer,
+  visUniformBuffer,
+  visUniformLayout,
+} from '../../gpu/bind/bindLayout.ts'
 import { viewProj } from '../../frame/backend/helpers.ts'
 import { slotCount } from '../bins/contract.ts'
 import type { WebgpuVisState } from '../../frame/backend/state/vis.ts'
@@ -12,7 +16,6 @@ import {
   switchOn,
   writeNormalCurvature,
 } from '../../materials/surface/pixelModel.ts'
-import { SHADE_UNIFORM_BYTES } from '../shader/request.ts'
 import { SHADE_UNIFORM, VIS_UNIFORM } from '../shader/uniformLayout.ts'
 import { writeDepthRamp } from '../../camera/depthConvention.ts'
 import { renderMipBias, renderPixelRatio } from '../../frame/backend/state/renderScale.ts'
@@ -21,7 +24,6 @@ import { wordViews } from '../../gpu/core/wordViews.ts'
 import { viewClipRoutes, writeViewClipPlane } from '../../frame/render/viewClip.ts'
 import { tessellationWanted } from '../tessellation/wanted.ts'
 import { holdoutOn } from '../../frame/prepare/alphaHoldout.ts'
-import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /** One entry per indirect draw slot, plus the direct path's first. Size follows the
  *  scene's coplanar-layer count: with no layer, one layer's `BASE_SLOTS`. */
@@ -142,11 +144,7 @@ function writeShadeUniform(
   const { vis, run } = rt,
     { shadeUniPacked } = vis,
     [width, height] = rt.gpu.targetSize
-  const shadeUniform = (vis.shadeUniform ??= uniformBuffer(
-    device,
-    'Trillion3D resolve uniform',
-    SHADE_UNIFORM_BYTES,
-  ))
+  const shadeUniform = (vis.shadeUniform ??= shadeUniformBuffer(device))
   shadeUniPacked.set(viewProj, SHADE.viewProj)
   shadeUniPacked[SHADE.viewport] = width
   shadeUniPacked[SHADE.viewport + 1] = height
