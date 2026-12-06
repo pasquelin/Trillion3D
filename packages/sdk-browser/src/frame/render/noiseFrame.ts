@@ -111,7 +111,9 @@ const lightCanBegin = ({ lights }: Pick<WebgpuPagesRuntime, 'lights'>) =>
   !!lights?.buffer && !lights.store.unlit
 
 /** The light begun on the image the drawn view is drawing (`beginLighting`, at the session's image
- *  `begunAt`): its noise's clock counts its own images from this one (`noiseFrame`). */
+ *  `begunAt`): its noise's clock counts its own images from this one (`noiseFrame`). The light's
+ *  beginning is a change of the view, seen on its next image (`lightBegan`): a view that stood calm a
+ *  whole noise cycle before it anchors there and draws its phase 0 once more. */
 export function litBegunHere(run: WebgpuPagesRuntime['run'], begunAt: number) {
   const clock = run.gate?.hold?.noise
   if (!clock) return
