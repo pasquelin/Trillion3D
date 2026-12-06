@@ -10,7 +10,9 @@ export const TEMPORAL_HISTORY_BINDING = 16
 
 /** The blend of the history with each new image: one eighth. */
 const HISTORY_BLEND = 8
-/** The images the filter averages, less the new one: it keeps `HISTORY_BLEND - 1` parts of its history to the new image's one (`imagesToForget`). */
+/** The images the filter averages, less the new one: it keeps `HISTORY_BLEND - 1` parts of its history to the new image's one (`imagesToForget`),
+ *  exactly where its blend averages — each channel over its luma plus 4 (`hdrWeight`), the light a display compresses —, more in linear light
+ *  for a darker history; the clamp to the neighbourhood only brings it nearer (`temporalShare.test.ts`). */
 export const SCREEN_REFLECTION_FILTER_MOST = HISTORY_BLEND - 1
 
 /** The bindings of the history and of the result, the luma-chroma conversions, the history load and the filter's weights. */
