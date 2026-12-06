@@ -1,4 +1,5 @@
 import type { ModuleOption } from '../../../../../sdk-core/src/modules/descriptor.ts'
+import { EFFECT_PARTS } from '../../../../../sdk-core/src/modules/effects/descriptor.ts'
 import type { EngineModuleName } from '../../../../../sdk-core/src/modules/table.ts'
 import { pageWordsOf, type PageWords } from '../../../session/world/pageWords.ts'
 import {
@@ -22,14 +23,16 @@ const partsOf = (word: ModuleOption): Record<string, unknown> =>
   word && typeof word === 'object' ? { ...word } : {}
 
 /** What the page holds of `part`: its entry of the effects' word, and the whole word as the page
- *  held it before the panel wrote any part (`kept`, another part's keep, else the word now). */
-function heldPart(words: PageWords, part: EffectPart, kept: Kept): Held {
-  const now = words.module('effects')
+ *  held it before the panel wrote any part, with whether the effects were off then (`kept`, another
+ *  part's keep, else the word and the module now). */
+function heldPart(world: SystemsWorld, part: EffectPart, kept: Kept): Held {
+  const now = wordsOf(world).module('effects')
   const [another] = partsKept(kept)
   const before = another?.[1].held
   return new Map([
     ['entry', partsOf(now)[part]],
     ['whole', before ? before.get('whole') : now],
+    ['off', before ? before.get('off') : !world.modules!.state('effects').enabled],
   ])
 }
 
@@ -37,14 +40,17 @@ function heldPart(words: PageWords, part: EffectPart, kept: Kept): Held {
 const setOrClear = (world: SystemsWorld, name: EngineModuleName, word: ModuleOption) =>
   word === undefined ? world.modules!.clear(name) : world.modules!.set(name, word)
 
-/** The effects' word given back for `part`: its entry as `held` had it; once no entry is left, the
- *  whole word the page held, or none. */
+/** The effects' word given back for `part`: its entry as `held` had it; once no entry is left — or,
+ *  the effects off before the panel, none on, the others' off its own (`write`) —, the whole word
+ *  the page held, or none. */
 function restorePart(world: SystemsWorld, part: EffectPart, held: Held) {
   const parts = partsOf(wordsOf(world).module('effects'))
   const entry = held.get('entry')
   if (entry === undefined) delete parts[part]
   else parts[part] = entry
-  if (Object.keys(parts).length) return world.modules!.set('effects', parts as ModuleOption)
+  const left = Object.values(parts)
+  if (left.length && !(held.get('off') && left.every((setting) => setting === false)))
+    return world.modules!.set('effects', parts as ModuleOption)
   const whole = held.get('whole') as ModuleOption
   setOrClear(world, 'effects', typeof whole === 'object' ? {} : whole)
 }
@@ -60,7 +66,7 @@ const restoreSettings = (world: SystemsWorld, settings: SettingsSwitch, held: He
 function heldOf({ switch: on }: PanelSystem, world: SystemsWorld, kept: Kept): Held {
   const words = wordsOf(world)
   if ('module' in on) return new Map([[on.module, words.module(on.module)]])
-  if ('part' in on) return heldPart(words, on.part, kept)
+  if ('part' in on) return heldPart(world, on.part, kept)
   return new Map(Object.keys(on.settings.off).map((name) => [name, words.setting(name)]))
 }
 
@@ -72,11 +78,15 @@ function restore({ switch: on }: PanelSystem, world: SystemsWorld, held: Held) {
 }
 
 /** Writes `system` on or off (`asked`) at the page's priority: its module's word, its effect part's
- *  entry in the effects' word, or its settings' values on or off. */
+ *  entry in the effects' word, or its settings' values on or off. A part turned on while the
+ *  effects are off turns them on with it alone: every other part written off, never on by its
+ *  default. */
 function write({ switch: on }: PanelSystem, world: SystemsWorld, asked: boolean) {
   if ('module' in on) world.modules!.set(on.module, asked)
   else if ('part' in on) {
     const parts = partsOf(wordsOf(world).module('effects'))
+    if (asked && !world.modules!.state('effects').enabled)
+      for (const part of EFFECT_PARTS) parts[part] = false
     parts[on.part] = asked
     world.modules!.set('effects', parts as ModuleOption)
   } else on.settings.write(world, { ...(asked ? on.settings.on : on.settings.off) })
