@@ -41,6 +41,12 @@ export interface WebgpuRunState extends WebgpuBudgetState {
    *  and the histories carried from one image to the next count (`../../render/noiseFrame.ts`).
    *  `frame`, which every frame that encoded moves, keys what one frame's work memoizes. */
   images: number
+  /** The drawn view's own `frame` and `images`, each view keeping its own (`VIEW_RUN_KEYS`) and
+   *  advancing them as it is drawn (`advanceImageNumber`): what its noise's clock, its settling and
+   *  the histories it carries from one of its images to the next count, a frame another view drew
+   *  between two of its own being none of them. One view alone counts the session's. */
+  viewFrames: number
+  viewImages: number
   imageRevision: number
   /** The timing samples closed so far: each closed image, abandoned or waiting ones included, takes the next number, whatever `imageRevision` is. */
   timedSamples: number

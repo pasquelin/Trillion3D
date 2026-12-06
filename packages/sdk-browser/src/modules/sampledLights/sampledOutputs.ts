@@ -144,7 +144,7 @@ export function letGoEarlySamples(rt: WebgpuPagesRuntime) {
 }
 
 /** The fog's volume each runtime's last image drew its samples into, and the session's frame it
- *  drew them in (`run.frame`): the binding's own number is its view's (`viewFrames`), which another
+ *  drew them in (`run.frame`): the binding's own number is its view's (`run.viewFrames`), which another
  *  view's frame may share. Written in place. */
 const fogVolumes = new WeakMap<
   WebgpuPagesRuntime,

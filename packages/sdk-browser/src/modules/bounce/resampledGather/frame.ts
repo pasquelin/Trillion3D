@@ -61,7 +61,6 @@ import {
 } from './resources.ts'
 import { RESERVOIR_TRACE_ENTRY } from './traceWgsl.ts'
 import { viewState } from '../../../frame/backend/state/viewState.ts'
-import { viewFrames } from '../../../frame/render/noiseFrame.ts'
 
 const B = RESERVOIR_BINDINGS
 /** The images the gather's resources are kept for after the final gather method moved off the reservoirs. */
@@ -148,7 +147,7 @@ export interface Held {
   width: number
   height: number
   factor: number
-  /** The number of the image being gathered among the view's own frames (`viewFrames`), written as it begins (`beginGatherImage`). */
+  /** The number of the image being gathered among the view's own frames (`run.viewFrames`), written as it begins (`beginGatherImage`). */
   image: number
   /** The image number the last reservoirs and accumulation were made at, and the parity of the set they were written to. */
   lastImage: number
@@ -502,11 +501,11 @@ export function encodeResampledGather(
   finish(rt, device, encoder, state)
 }
 
-/** @internal Numbers the image the gather begins among the view's own frames (`viewFrames`): an image another view drew between two of
+/** @internal Numbers the image the gather begins among the view's own frames (`run.viewFrames`): an image another view drew between two of
  *  its own is none of them, and leaves its histories whole. Whether it continues the history of the image before, the vectors reaching
  *  it (`reach`). */
 export function beginGatherImage(rt: Pick<WebgpuPagesRuntime, 'run'>, state: Held, reach: boolean) {
-  state.image = viewFrames(rt.run)
+  state.image = rt.run.viewFrames
   return state.lastImage === state.image - 1 && reach
 }
 

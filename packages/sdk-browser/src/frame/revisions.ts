@@ -34,20 +34,11 @@ export const noiseClock = () => ({
   changedAt: -Infinity,
   sampleAt: 0,
   calmAt: -Infinity,
-  /** The session's images other views drew while this one was aside, never reset: its own images
-   *  are the session's less these (`viewImages`); while the view is aside, less the session's image
-   *  it was switched out at (`useWebgpuView`). */
-  away: 0,
-  /** The same of the session's frames (`run.frame`, which a frame encoded and not drawn moves too):
-   *  its own frames are the session's less these (`viewFrames`). */
-  framesAway: 0,
-  /** `away` as the view last changed (`changedAt`), as its anchor was written (`anchor`) and as it
-   *  first saw the light's start (`litAt`): what the counts since each leave out. */
-  changedAway: 0,
-  anchorAway: 0,
-  litAway: 0,
-  /** The light's start (`noiseFrame`) the clock last saw, `litAway` noted at it. */
+  /** The light's start the clock last saw (`noiseFrame`), the session's image, and the same in the
+   *  view's own images as it saw it (`litFrom`): the light's start is the session's, the clock's
+   *  other numbers the view's (`run.viewImages`). */
   litAt: -Infinity,
+  litFrom: 0,
 })
 
 /** The first revision of `revisions` that moved since `kept`, 0 the scene, 1 the view, 2 the

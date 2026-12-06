@@ -8,7 +8,6 @@ import { createReferenceMean } from './referenceMean.ts'
 import { planarMirrorInView } from '../../modules/planarReflections/engine.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { watchRingGrowth } from '../../gpu/core/readbackRing.ts'
-import { anchorNoise } from '../render/noiseFrame.ts'
 
 /** Where one sample of a pixel is taken, in pixels from its centre, x right and y up. */
 export interface SampleOffset {
@@ -95,7 +94,7 @@ export function standReference(
       rt.gpu.exposure?.jumpNext(false, rt.run.gate.temporalRevision)
       mean = await meanOf(rt)
       main.overrides = { ...main.overrides, mean }
-      anchorNoise(rt.run.gate.hold.noise, rt.run.images)
+      rt.run.gate.hold.noise.anchor = rt.run.viewImages
     },
     sample({ x, y }) {
       jitter.offset[0] = x

@@ -182,7 +182,7 @@ export interface SampledLightsInputs {
   power: GPUBuffer
   /** The strands' voxels where the view holds hair and `sampledLightsHairVoxelTraces` holds: the surfaces' rays the distance field traces are also marched through them; none, no hair is traced. */
   hairVoxels?: { set: HairVoxelSet; settings: HairVoxelSettings }
-  /** The number of the image among the view's own frames (`viewFrames`): the guide of the image before is history only if this is the very next one. */
+  /** The number of the image among the view's own frames (`run.viewFrames`): the guide of the image before is history only if this is the very next one. */
   image: number
   /** The shadows are classic shadow maps (`shadowVirtualEnable` off). */
   classicShadows: boolean

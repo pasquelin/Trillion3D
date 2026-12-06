@@ -90,7 +90,6 @@ import { viewState } from '../../../frame/backend/state/viewState.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
 import { putVec4 } from '../../../gpu/core/fieldLayout.ts'
 import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
-import { viewImages } from '../../../frame/render/noiseFrame.ts'
 
 /** The kernel's workgroup side. */
 const SIDE = 8
@@ -220,7 +219,7 @@ interface TracedTranslucencyState {
   device: GPUDevice
   textures?: Textures
   params?: GPUBuffer
-  /** The history that holds the last image (0 or 1), the image it was written in (`viewImages`, once
+  /** The history that holds the last image (0 or 1), the image it was written in (`run.viewImages`, once
    *  submitted), and what the surface atlas's hit reads were. */
   turn: 0 | 1
   lastFrame: number
@@ -620,9 +619,9 @@ export function encodeTracedTranslucency(
   const size = gpu.targetSize
   const textures = texturesOf(state, device, size, tracedDownsampleOf(v))
   // Its history is the image before's where that image was submitted with it (`commitOnSubmit`),
-  // counted in the view's own images drawn (`viewImages`): a frame not drawn wrote none, nor moved
+  // counted in the view's own images drawn (`run.viewImages`): a frame not drawn wrote none, nor moved
   // the count, and an image another view drew between is none of its own.
-  const image = viewImages(run)
+  const image = run.viewImages
   const historyValid = state.lastFrame === image - 1 && !reflection.frame.historyCut
   writeParams(device, state, v, textures, rt, historyValid)
   state.reads = surfaceHitReads(rt, device, state.reads, light)

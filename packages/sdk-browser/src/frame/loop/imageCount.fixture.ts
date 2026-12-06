@@ -9,15 +9,20 @@ import { advanceImageNumber } from './imageNumber.ts'
 export const FRAMES_NOT_DRAWN = 3
 
 /** `n` frames that encoded and drew no image (`notDrawn`): the frame moves, the images do not. */
-export function framesNotDrawn(
-  run: { frame: number; images: number; frameHeld: boolean; heldEmpty: boolean },
-  n = 1,
-) {
+export function framesNotDrawn(run: Parameters<typeof advanceImageNumber>[0], n = 1) {
   for (let k = 0; k < n; k++) advanceImageNumber(run, false, null, false)
 }
 
-/** An image counted at the end of a frame entry: the frame and the images each move on by one. */
-export function imageCounted(run: { frame: number; images: number }) {
+/** An image counted at the end of a frame entry: the frame and the images each move on by one,
+ *  the session's and the drawn view's. */
+export function imageCounted(run: {
+  frame: number
+  images: number
+  viewFrames: number
+  viewImages: number
+}) {
   run.frame++
   run.images++
+  run.viewFrames++
+  run.viewImages++
 }

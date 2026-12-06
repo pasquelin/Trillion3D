@@ -97,7 +97,7 @@ test('the indices an image draws from are read in place, −1 for what the sessi
     vis: {},
     context: { realClock: real, worldClock: world },
   })
-  rt.run.frame = rt.run.images = 12
+  rt.run.frame = rt.run.images = rt.run.viewFrames = rt.run.viewImages = 12
   const taa = rt.gpu.temporal!.frame
   taa.sample = 3
   taa.accumulated = 9

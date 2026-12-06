@@ -13,7 +13,7 @@ import { previousViewProjectionOf } from '../../frame/backend/state/previousCame
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { directLightResources } from '../../frame/prepare/contractLight.ts'
 import type { CloudShadowSet } from '../../lighting/atmosphere/cloudShadowRead.ts'
-import { noiseFrame, viewFrames } from '../../frame/render/noiseFrame.ts'
+import { noiseFrame } from '../../frame/render/noiseFrame.ts'
 import { lightPatternResources } from '../lightPatterns/engine.ts'
 import { opaquePyramidOf } from '../../lighting/reflections/frame.ts'
 import { surfaceFieldOf } from '../../lighting/surfaceAtlas/frame.ts'
@@ -200,7 +200,7 @@ function writeImage(
 ) {
   const { inputs } = held
   into.settings = followSampledLights(rt)
-  into.image = viewFrames(rt.run)
+  into.image = rt.run.viewFrames
   into.frame = noiseFrame(rt)
   into.cut = cut
   into.camera = cameraOf(held, cam)
