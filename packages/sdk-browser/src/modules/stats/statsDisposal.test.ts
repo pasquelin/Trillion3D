@@ -15,8 +15,7 @@ import { worldPartsOf } from '../../session/world/session.ts'
 import { pageWordsOf } from '../../session/world/pageWords.ts'
 import { findAll, installDocument } from './panel/dom.fixture.ts'
 import { createSystemKeeps } from './panel/systemSwitch.ts'
-import { PANEL_SYSTEMS } from './panel/systems.ts'
-import type { SystemsWorld } from './panel/systems.ts'
+import { systemOf, type SystemsWorld } from './panel/systems.ts'
 
 /** Some turns of the event loop: a panel's code asked lands in them, and the panel mounts. */
 async function turns() {
@@ -81,7 +80,7 @@ test('the modules disposed while the panel holds a module off: no panel is left'
 
 test('words held in two worlds, one disposed: the other gets its words back, nothing throws', (t) => {
   const keeps = createSystemKeeps()
-  const lights = PANEL_SYSTEMS.find(({ id }) => id === 'lights')!
+  const lights = systemOf('lights')
   const [gone, kept] = [worldOf(t), worldOf(t)]
   keeps.switch(lights, gone as unknown as SystemsWorld, false)
   keeps.switch(lights, kept as unknown as SystemsWorld, false)
