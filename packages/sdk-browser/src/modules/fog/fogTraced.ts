@@ -1,3 +1,4 @@
+import type { ShadowValues } from '../../../../sdk-core/src/contracts/shadowOptions.ts'
 import type { VolumetricFogValues } from '../../../../sdk-core/src/contracts/volumetricFogOptions.ts'
 import { shadowsFogOf } from '../../../../sdk-core/src/scene/light/fields.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
@@ -13,8 +14,9 @@ import { viewKey } from '../../frame/backend/state/viewKey.ts'
 import { shiningSunSlot } from '../../frame/backend/state/lights.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 
+type HeldWords = { words: Uint32Array<ArrayBuffer>; owners: string[] }
 /** The words `writeFogTracedLights` fills for each view, kept from image to image and grown with the light buffer (a light's rank is below the lights' count). */
-const heldByView = new WeakMap<object, { words: Uint32Array<ArrayBuffer>; owners: string[] }>()
+const heldByView = new WeakMap<object, HeldWords>()
 
 /**
  * The lights whose shadow the fog's volume holds by a ray traced from each cell (`volumetricFogTracedLightInjection`), as a bit a rank of the light buffer, 32 ranks a word: every light that casts its
@@ -49,9 +51,19 @@ export function writeFogTracedLights(
     trace.maskHold.use(FOG_TRACED_HOLD, '', fogTracedMaker(device, 'traced'), isSwapped, isPending)
       ?.kernel
   if (rays && !kernel?.ready) return
-  const { store } = rt.lights
-  const sun = shiningSunSlot(rt.lights)
-  const words = ceilDiv(store.ids.length, FOG_TRACED_WORD_BITS)
+  const held = heldWordsOf(rt, ceilDiv(rt.lights.store.ids.length, FOG_TRACED_WORD_BITS))
+  const used = markTracedLights(rt, shadows, held)
+  if (used === 0) return
+  into.tracedLights = held.words
+  into.tracedOwners = held.owners
+  into.tracedWords = used
+  // An image with no scene trace names the lights all the same, where the volume was traced for these lights in its allocation (`buildVolume`): it keeps the shadows the last trace left, read as they are, rather than hand the lights back to their maps for one image.
+  into.rays = rays
+  into.tracedKernel = kernel
+}
+
+/** The view's held words, grown (doubled, four at least) when the light buffer outgrew them, and their first `words` cleared. */
+function heldWordsOf(rt: WebgpuPagesRuntime, words: number): HeldWords {
   const key = viewKey(rt.gpu)
   let held = heldByView.get(key)
   if (!held || held.words.length < words) {
@@ -59,6 +71,13 @@ export function writeFogTracedLights(
     heldByView.set(key, held)
   }
   held.words.fill(0, 0, words)
+  return held
+}
+
+/** Sets the bit of each light the fog traces (shadows the fog, cast by rays, the sun only if it shines) in `held`'s words and names it in its owners; returns how many words hold a bit. */
+function markTracedLights(rt: WebgpuPagesRuntime, shadows: ShadowValues, held: HeldWords) {
+  const { store } = rt.lights
+  const sun = shiningSunSlot(rt.lights)
   // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
   // next write made one, at each image.
   const { owners } = held
@@ -76,11 +95,5 @@ export function writeFogTracedLights(
     used = Math.max(used, word + 1)
   }
   if (owners.length !== owned) owners.length = owned
-  if (used === 0) return
-  into.tracedLights = held.words
-  into.tracedOwners = held.owners
-  into.tracedWords = used
-  // An image with no scene trace names the lights all the same, where the volume was traced for these lights in its allocation (`buildVolume`): it keeps the shadows the last trace left, read as they are, rather than hand the lights back to their maps for one image.
-  into.rays = rays
-  into.tracedKernel = kernel
+  return used
 }
