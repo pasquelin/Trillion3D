@@ -71,7 +71,7 @@ fn dfaoUpdateHistory(@builtin(global_invocation_id) id:vec3u){
  let value=dfaoUpsample(id.xy);
  let ndc=dfaoViewNdc(vec2f(id.xy)+vec2f(0.5));
  let stood=dfaoStood(id.xy,ndc,value.w);
- let oldNdc=ndc-stood.motion;
+ let oldNdc=stood.past;
  let oldUv=oldNdc*dfao.historyScale.xy+dfao.historyScale.wz;
  var weight=dfao.history.x;
  if(!stood.placed||any(oldUv>dfao.historyUv.zw)||any(oldUv<dfao.historyUv.xy)){weight=0.0;}

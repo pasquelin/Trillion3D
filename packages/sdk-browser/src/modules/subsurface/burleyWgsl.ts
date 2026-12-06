@@ -31,7 +31,7 @@ fn sssHistory(uv:vec2f)->SssHistory{
  var word=0u;
  if(view.jitter.z>0.5){word=textureLoad(vectors,clamp(pixel,vec2i(0),vec2i(textureDimensions(vectors))-vec2i(1)),0).r;}
  let stood=surfaceStood(view.clip,ndc,hizOpaqueDepth(pixel),word);
- let there=ndc-stood.motion;
+ let there=stood.past;
  h.off=!stood.placed||max(abs(there.x),abs(there.y))>=1.0;
  h.value=vec4f(0.0);
  if(!h.off){
