@@ -76,19 +76,19 @@ function writeSimpleLights(
   on: boolean,
 ) {
   const { simple } = store
-  simpleHeader[0] = on ? simple.count : 0
-  simpleHeader[1] = !on
-    ? 0
-    : (simple.hairLit ? SIMPLE_HEADER.hair : 0) |
-      (simple.classicCount << SIMPLE_HEADER.classicShift)
+  const count = on ? simple.count : 0
+  const flags =
+    (simple.hairLit ? SIMPLE_HEADER.hair : 0) | (simple.classicCount << SIMPLE_HEADER.classicShift)
+  simpleHeader[0] = count
+  simpleHeader[1] = on ? flags : 0
   device.queue.writeBuffer(buffer, SIMPLE_HEADER_AT, simpleHeader)
-  if (on && simple.count)
+  if (count)
     device.queue.writeBuffer(
       buffer,
       LIGHT_BUFFER_AT.items + store.count * SLOT_BYTES,
       simple.packed,
       0,
-      simple.count * SCENE_LIGHT_FLOATS,
+      count * SCENE_LIGHT_FLOATS,
     )
 }
 
