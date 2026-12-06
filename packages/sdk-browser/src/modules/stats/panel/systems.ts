@@ -150,6 +150,8 @@ const LIGHT_PASSES = [
  * the air and the clouds, the light shafts and the traced translucency are the quality's settings
  * (the sky module's parts are the scene's own sky, whose word would switch the module on). The
  * suns' shadows the surface atlas traces through the meshes' fields are its own, not the shadows'.
+ * The scene's height fog has no row (it runs while the air is not shown, the atmosphere's row
+ * leaving it out): the systems' times summed can fall short of the image's time.
  */
 export const PANEL_SYSTEMS: readonly PanelSystem[] = [
   {
