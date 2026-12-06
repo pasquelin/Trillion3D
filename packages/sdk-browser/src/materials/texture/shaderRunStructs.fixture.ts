@@ -3,7 +3,8 @@
 // the text's own declarations; and what a structure's constructor (`S(a,b)`) builds, by the same
 // declaration. A zero the runner cannot know — an array's size no value gives, a type it has no zero
 // of — throws by its name, never an empty list whose elements read `undefined`.
-import { $cp, MATRICES } from './shaderRunBuiltins.fixture.ts'
+import { $cp } from './shaderRunBuiltins.fixture.ts'
+import { MATRICES } from './shaderRunConstructors.fixture.ts'
 import { tokens } from './shaderRunTokens.fixture.ts'
 
 /** The zero of each scalar, vector and matrix type the runner knows, as JavaScript, by the type's
