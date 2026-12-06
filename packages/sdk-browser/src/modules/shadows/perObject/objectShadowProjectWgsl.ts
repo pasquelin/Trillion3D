@@ -2,11 +2,14 @@ import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { FLOAT32_MAX } from '../../../../../math/src/wgsl/constants.ts'
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { transformHalfExtent } from '../../../../../math/src/wgsl/geometry.ts'
-import { viewDepthOfDevice } from '../../../../../math/src/wgsl/projection.ts'
+import {
+  viewDepthOfDevice,
+  viewportNdc,
+  viewXYAtDepth,
+} from '../../../../../math/src/wgsl/projection.ts'
 import { bilinear1, clampToExtent } from '../../../../../math/src/wgsl/sampling.ts'
 import { workgroupSumLoop } from '../../../gpu/core/workgroupSumWgsl.ts'
 import { FULLSCREEN_VERTEX } from '../../../gpu/shader/fullscreenTriangle.ts'
-import { viewportNdc, viewXYAtDepth } from '../viewPlaceWgsl.ts'
 import { hizDepthWgsl } from '../../../visibility/hiz/gpu/pyramidTexture.ts'
 import { PAGED_SHADOW_SUN_MASK_FORMAT } from '../../../lighting/shadows/pagedShadow/projection/maskFormat.ts'
 import { OBJECT_SHADOW_SERIES_WGSL } from '../../../lighting/shadows/perObject/objectShadowSeriesWgsl.ts'
