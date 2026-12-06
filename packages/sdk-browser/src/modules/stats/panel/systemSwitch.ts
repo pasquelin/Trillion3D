@@ -1,5 +1,5 @@
 import type { ModuleOption } from '../../../../../sdk-core/src/modules/descriptor.ts'
-import { EFFECT_PARTS } from '../../../../../sdk-core/src/modules/effects/descriptor.ts'
+import { EFFECT_PARTS } from '../../../../../sdk-core/src/modules/effects/engine.ts'
 import type { EngineModuleName } from '../../../../../sdk-core/src/modules/table.ts'
 import { pageWordsOf, type PageWords } from '../../../session/world/pageWords.ts'
 import {
