@@ -12,19 +12,20 @@ import { cloudSetupOf } from '../modules/sky/clouds/cloudModes.ts'
 import { reconstructProgram } from '../modules/sky/clouds/reconstructWgsl.ts'
 import { fogTemporalWgsl, TEMPORAL_ENTRY } from './fog/separateTemporalWgsl.ts'
 import {
+  DEPTH,
+  near,
+  PIXEL,
+  SIDE,
+  texture,
+  type V,
+} from './screenSpaceTracing/screenSpaceRun.fixture.ts'
+import {
   LIGHT_SHAFT_TEMPORAL_ENTRY,
   lightShaftTemporalProgram,
 } from './lightShafts/temporalWgsl.ts'
 
-type V = number[]
-const SIDE = 8
-/** The pixel the tests run: the mirror of its screen position is well inside the image. */
-const PIXEL = [2, 1]
-const DEPTH = 0.5
-const texture = (load: (at: V) => V | number) => ({ size: [SIDE, SIDE], load })
 /** A plus of black with one white neighbour: the filtered image and a white history differ. */
 const plus = (at: V) => (at[0] === PIXEL[0]! + 1 ? [1, 1, 1, 1] : [0, 0, 0, 1])
-const near = (a: V, b: V) => a.every((value, i) => Math.abs(value - b[i]!) <= 1e-9)
 
 /** The light shafts' filtered pixel under the camera's `motion`, after a cut (`cut`) or not, over a white history. */
 function shaft(motion: Mat, cut: boolean) {

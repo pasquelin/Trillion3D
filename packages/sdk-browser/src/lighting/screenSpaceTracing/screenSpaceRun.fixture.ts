@@ -11,7 +11,9 @@ export const PIXEL = [2, 1]
 export const UV = [(PIXEL[0]! + 0.5) / SIDE, (PIXEL[1]! + 0.5) / SIDE]
 export const DEPTH = 0.5
 
-export const texture = (load: (at: V) => V, size = [SIDE, SIDE]) => ({ size, load })
+export const texture = (load: (at: V) => V | number, size = [SIDE, SIDE]) => ({ size, load })
+/** Whether `a` and `b` agree within 1e-9 lane by lane. */
+export const near = (a: V, b: V) => a.every((value, i) => Math.abs(value - b[i]!) <= 1e-9)
 export const sink = () => ({
   stored: [] as V[],
   store(_: V, a: V, b?: V) {
