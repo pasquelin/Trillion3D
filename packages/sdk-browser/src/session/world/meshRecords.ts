@@ -39,6 +39,95 @@ type MeshRecordKind<Api, R extends { readonly id: string }> = {
   refusesThrows: boolean
 }
 
+/** A synchroniser's own: its kind, the identifiers each mesh holds in the store (one a placement), the meshes already said
+ *  refused, the next identifier's count, and its report of a refusal, made once. */
+interface MeshRecords<Api, R extends { readonly id: string }> {
+  readonly kind: MeshRecordKind<Api, R>
+  readonly refused: MeshRefusal
+  readonly ids: Map<Mesh, string[]>
+  readonly said: WeakSet<Mesh>
+  next: number
+  readonly report: MeshRefusal
+}
+
+/** Says `mesh` refused through `r.refused`, once: marked said before the call, so a report that throws is still made once. */
+function reportOnce<Api, R extends { readonly id: string }>(
+  r: MeshRecords<Api, R>,
+  mesh: Mesh,
+  error: unknown,
+) {
+  if (r.said.has(mesh)) return
+  r.said.add(mesh)
+  r.refused(mesh, error)
+}
+
+/** The identifiers of `held` from `kept` to `stored` removed from the store, every one though one throws (an identifier the host
+ *  removed itself), then forgotten; the first throw then refuses the mesh or leaves the frame, as the kind says. */
+function removeDropped<Api, R extends { readonly id: string }>(
+  r: MeshRecords<Api, R>,
+  api: Api,
+  mesh: Mesh,
+  held: string[],
+  kept: number,
+  stored: number,
+) {
+  let failed = false,
+    first: unknown
+  for (let at = kept; at < stored; at++)
+    try {
+      r.kind.remove(api, held[at]!)
+    } catch (error) {
+      if (!failed) first = error
+      failed = true
+    }
+  held.length = kept
+  if (!failed) return
+  if (!r.kind.refusesThrows) throw first
+  r.report(mesh, first)
+}
+
+/** `mesh`'s records written, the placements it draws no more removed; its identifiers kept. */
+function writeRecords<Api, R extends { readonly id: string }>(
+  r: MeshRecords<Api, R>,
+  api: Api,
+  mesh: Mesh,
+  drawn: readonly number[],
+) {
+  const { kind, ids } = r
+  const held = ids.get(mesh) ?? [],
+    wanted = drawn.length
+  // The identifiers the store holds: those held before, then those added in order.
+  let stored = held.length
+  const fresh = stored
+  while (held.length < wanted) held.push(`${kind.prefix}${r.next++}`)
+  let kept = 0
+  try {
+    const records = kind.recordsOf(mesh, held.slice(0, wanted), drawn, r.report)
+    // A mesh that gives no record holds none: what it held is removed.
+    if (records.length) kept = wanted
+    records.forEach((record, at) => {
+      if (at < fresh) kind.set(api, record)
+      else {
+        kind.add(api, record)
+        stored = at + 1
+      }
+    })
+  } catch (error) {
+    // A throw that leaves the frame keeps what the store holds, the identifiers it never added forgotten.
+    if (!kind.refusesThrows) {
+      kept = stored
+      throw error
+    }
+    kept = 0
+    r.report(mesh, error)
+  } finally {
+    // The mesh's identifiers set first, then those of the placements drawn no more removed from the store.
+    if (kept) ids.set(mesh, held)
+    else ids.delete(mesh)
+    removeDropped(r, api, mesh, held, kept, stored)
+  }
+}
+
 /**
  * Keeps a session's store equal to the meshes of `meshes` that wear the material of `kind`: each
  * mesh that is shown is one record, an instanced mesh one a placement it draws
@@ -52,68 +141,15 @@ export function createMeshRecords<Api, R extends { readonly id: string }>(
   refused: MeshRefusal,
   kind: MeshRecordKind<Api, R>,
 ) {
-  /** The identifiers each mesh holds in the store, one a placement. */
-  const ids = new Map<Mesh, string[]>()
-  const said = new WeakSet<Mesh>()
-  let next = 1
-  const report = (mesh: Mesh, error: unknown) => {
-    if (said.has(mesh)) return
-    // Said before the call: a report that throws is still made once.
-    said.add(mesh)
-    refused(mesh, error)
+  const r: MeshRecords<Api, R> = {
+    kind,
+    refused,
+    ids: new Map(),
+    said: new WeakSet(),
+    next: 1,
+    report: (mesh, error) => reportOnce(r, mesh, error),
   }
-  /** The identifiers of `held` from `kept` to `stored` removed from the store, every one though one throws (an identifier the
-   *  host removed itself), then forgotten; the first throw then refuses the mesh or leaves the frame, as the kind says. */
-  const removeDropped = (api: Api, mesh: Mesh, held: string[], kept: number, stored: number) => {
-    let failed = false,
-      first: unknown
-    for (let at = kept; at < stored; at++)
-      try {
-        kind.remove(api, held[at]!)
-      } catch (error) {
-        if (!failed) first = error
-        failed = true
-      }
-    held.length = kept
-    if (!failed) return
-    if (!kind.refusesThrows) throw first
-    report(mesh, first)
-  }
-  /** `mesh`'s records written, the placements it draws no more removed; its identifiers kept. */
-  const write = (api: Api, mesh: Mesh, drawn: readonly number[]) => {
-    const held = ids.get(mesh) ?? [],
-      wanted = drawn.length
-    // The identifiers the store holds: those held before, then those added in order.
-    let stored = held.length
-    const fresh = stored
-    while (held.length < wanted) held.push(`${kind.prefix}${next++}`)
-    let kept = 0
-    try {
-      const records = kind.recordsOf(mesh, held.slice(0, wanted), drawn, report)
-      // A mesh that gives no record holds none: what it held is removed.
-      if (records.length) kept = wanted
-      records.forEach((record, at) => {
-        if (at < fresh) kind.set(api, record)
-        else {
-          kind.add(api, record)
-          stored = at + 1
-        }
-      })
-    } catch (error) {
-      // A throw that leaves the frame keeps what the store holds, the identifiers it never added forgotten.
-      if (!kind.refusesThrows) {
-        kept = stored
-        throw error
-      }
-      kept = 0
-      report(mesh, error)
-    } finally {
-      // The mesh's identifiers set first, then those of the placements drawn no more removed from the store.
-      if (kept) ids.set(mesh, held)
-      else ids.delete(mesh)
-      removeDropped(api, mesh, held, kept, stored)
-    }
-  }
+  const { ids } = r
   return {
     /** The session changed: its store starts empty. */
     reset() {
@@ -122,8 +158,8 @@ export function createMeshRecords<Api, R extends { readonly id: string }>(
     /** Writes the shown meshes into the store, removes those it holds no more. */
     sync(api: Api) {
       for (const mesh of meshes)
-        write(api, mesh, kind.wears(mesh) && shown(mesh) ? drawnPlacements(mesh) : NONE)
-      for (const mesh of [...ids.keys()]) if (!meshes.has(mesh)) write(api, mesh, NONE)
+        writeRecords(r, api, mesh, kind.wears(mesh) && shown(mesh) ? drawnPlacements(mesh) : NONE)
+      for (const mesh of [...ids.keys()]) if (!meshes.has(mesh)) writeRecords(r, api, mesh, NONE)
     },
   }
 }
