@@ -148,23 +148,18 @@ export function letGoEarlySamples(rt: WebgpuPagesRuntime) {
  *  view's frame may share. Written in place. */
 const fogVolumes = new WeakMap<
   WebgpuPagesRuntime,
-  { binding: SampledVolumeBinding; frame: number }
+  { binding: SampledVolumeBinding | undefined; frame: number }
 >()
 
 /** Keeps the fog's volume this image drew, `undefined` where it drew none: its record then marked
  *  stale (no frame is -1) and the volume let go, the record kept to be written again in place. */
 export function holdVolumeFog(rt: WebgpuPagesRuntime, binding: SampledVolumeBinding | undefined) {
   const held = fogVolumes.get(rt)
-  if (!binding) {
-    if (held) {
-      held.frame = -1
-      held.binding = undefined as never
-    }
-    return
-  }
-  if (!held) return void fogVolumes.set(rt, { binding, frame: rt.run.frame })
-  held.binding = binding
-  held.frame = rt.run.frame
+  const frame = binding ? rt.run.frame : -1
+  if (held) {
+    held.binding = binding
+    held.frame = frame
+  } else if (binding) fogVolumes.set(rt, { binding, frame })
 }
 
 /** The fog's volume of this image if its samples were drawn: what the fog's scatter and the
@@ -173,7 +168,7 @@ export function sampledVolumeFog(rt: WebgpuPagesRuntime) {
   const held = fogVolumes.get(rt)
   if (!held || held.frame !== rt.run.frame) return undefined
   const { binding } = held
-  return binding.drawn === binding.image ? binding : undefined
+  return binding && binding.drawn === binding.image ? binding : undefined
 }
 
 /** The draws of the strands' samples the hair's lighting reads, and how many each sample holds. */
