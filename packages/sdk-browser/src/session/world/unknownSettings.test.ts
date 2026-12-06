@@ -7,6 +7,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { worldSwitches } from './switches.ts'
 import { memberOf } from '../../../../sdk-core/src/runtime/settingFamilies.ts'
+import { RENAMED } from '../../../../sdk-core/src/contracts/renamedNames.ts'
+import { oldNames } from '../../../../sdk-core/src/contracts/renamedNames.fixture.ts'
 
 type Family = { get(field: string): unknown; set(options: Record<string, unknown>): void }
 
@@ -60,5 +62,37 @@ test('a world option placed in a family, written in its object, is told the worl
   familiesOfAWorld().cut.set({ pixelError: 2 })
   assert.deepEqual(saidOf(warned), [
     `[trillion3d] "pixelError" is not a setting of ${CUT}: it is written through world.pixelError; the object's other settings are taken`,
+  ])
+})
+
+test('a setting the engine removed is said removed, once, under its name and under the name it had before it was renamed', (t) => {
+  const warned = t.mock.method(console, 'warn', () => {})
+  const ATLAS = `world.${memberOf('surfaceAtlas')}`
+  const removed = 'surfaceAtlasFeedbackResLevelBias'
+  const old = oldNames(RENAMED.key).get(removed)!
+  const { surfaceAtlas } = familiesOfAWorld()
+  const held = surfaceAtlas.get('surfaceAtlasFeedbackHiResLevelBias')
+  surfaceAtlas.set({ [removed]: 0 })
+  surfaceAtlas.set({ [old]: 0, surfaceAtlasFeedbackHiResLevelBias: 2 })
+  assert.equal(
+    surfaceAtlas.get('surfaceAtlasFeedbackHiResLevelBias'),
+    2,
+    'the other settings taken',
+  )
+  assert.notEqual(held, 2)
+  // The family says the name the page wrote; the old name is said where it is read (`currentKeys`), never again by the family.
+  assert.deepEqual(saidOf(warned), [
+    `[trillion3d] removed setting "${removed}" left out of the object written to ${ATLAS}; the object's other settings are taken`,
+    `[trillion3d] "${old}" was removed: left out`,
+  ])
+})
+
+// A removed setting written in a family never its own is said left out of the object written, never
+// removed from that family: the engine keeps no family of a removed setting.
+test('a setting the engine removed, written in another family, is not said removed from it', (t) => {
+  const warned = t.mock.method(console, 'warn', () => {})
+  familiesOfAWorld().cut.set({ surfaceAtlasFeedbackResLevelBias: 0 })
+  assert.deepEqual(saidOf(warned), [
+    `[trillion3d] removed setting "surfaceAtlasFeedbackResLevelBias" left out of the object written to ${CUT}; the object's other settings are taken`,
   ])
 })
