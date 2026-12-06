@@ -1,7 +1,11 @@
 import { isTexture } from '../texture/contract.ts'
 import { EngineError } from '../contracts/cache.ts'
 import { renamed } from '../contracts/renamedNames.ts'
-import { STRONGEST_FIRST, type RenderSettingSource } from '../runtime/renderSettings.ts'
+import {
+  STRONGEST_FIRST,
+  writeCounts,
+  type RenderSettingSource,
+} from '../runtime/renderSettings.ts'
 import {
   mergeModuleParts,
   resolveModuleOption,
@@ -201,7 +205,7 @@ function runOn<Name extends string, Context, Instance>(
  * What the sources wrote of the modules: each source's decision by module name (`layers`), the
  * modules written since the last apply (`written`: a module's parts are its own layers' alone, so
  * one running that none wrote holds the parts it had, never merged nor keyed again), and each
- * source's count of writes by module name (`revisions`). `write` records one, none taking the
+ * source's count of writes by module name (`revision`). `write` records one, none taking the
  * source's word back.
  */
 function sourceWrites<Name extends string>() {
@@ -209,17 +213,14 @@ function sourceWrites<Name extends string>() {
     STRONGEST_FIRST.map((source) => [source, new Map<Name, ModuleDecision>()]),
   ) as Layers<Name>
   const written = new Set<Name>()
-  const revisions = Object.fromEntries(
-    STRONGEST_FIRST.map((source) => [source, new Map<Name, number>()]),
-  ) as Record<RenderSettingSource, Map<Name, number>>
+  const { count, revision } = writeCounts<Name>()
   const write = (source: RenderSettingSource, name: Name, decision: ModuleDecision | undefined) => {
     if (decision === undefined) layers[source].delete(name)
     else layers[source].set(name, decision)
     written.add(name)
-    const counts = revisions[source]
-    counts.set(name, (counts.get(name) ?? 0) + 1)
+    count(source, name)
   }
-  return { layers, written, revisions, write }
+  return { layers, written, revision, write }
 }
 
 /**
@@ -235,7 +236,7 @@ export function createModuleManager<Name extends string, Context, Instance>(
   hooks: Readonly<Record<Name, ModuleHooks<Context, Instance>>>,
 ): ModuleManager<Name, Context> {
   const byName = new Map<string, ModuleDescriptor<Name>>(descriptors.map((d) => [d.name, d]))
-  const { layers, written, revisions, write } = sourceWrites<Name>()
+  const { layers, written, revision, write } = sourceWrites<Name>()
   // In start order: a Map keeps its insertion order.
   const running = new Map<Name, { instance: Instance; parts: string }>()
   let disposed = false
@@ -255,7 +256,7 @@ export function createModuleManager<Name extends string, Context, Instance>(
     },
     clear: (source, name) => manager.set(source, name, null),
     word: (source, name) => layers[source].get(current(name)),
-    revision: (source, name) => revisions[source].get(current(name)) ?? 0,
+    revision: (source, name) => revision(source, current(name)),
     runs: (name) => running.has(current(name)),
     state(given) {
       const name = current(given)
