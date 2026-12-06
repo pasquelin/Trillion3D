@@ -7,7 +7,8 @@ import { NO_RASTERS, noRefusals } from '../../materials/graph/graphRasters.ts'
 import type { GuideSet } from '../../modules/guides/engine.ts'
 import { createScaleControl } from '../scale/scaleControl.ts'
 import { createFrameGateCore } from '../gate/gateCore.ts'
-import { HOLD_SIGNATURE_VALUES, sampleWebgpuFrame } from './signature.ts'
+import { countersOfDrawnImage } from './holdCounters.fixture.ts'
+import { HOLD_SIGNATURE_VALUES } from './signature.ts'
 import { createTaaFrameState, STOCHASTIC_SLOTS } from '../../post/taa/frameState.ts'
 import { isFinalImage } from '../render/finalImage.ts'
 import { createImageScratch } from '../backend/state/gpu.ts'
@@ -241,27 +242,6 @@ export function temporalRt() {
 /** The images a view is given to hold: those of its establishment, a cycle of the noise after its last change, and the final image. */
 export const HOLD_WITHIN = 8 + STOCHASTIC_SLOTS + 1
 
-/** The counters a held frame rewrites (`recordHeldFrameWork`), in the signature's own names. */
-const COUNTERS = ['gpuDrawCalls', 'blendDrawCalls'] as const
-
-/** The slot of the signature each of `COUNTERS` stands in, read off a sample of the signature's own function over distinct counters: the one place the layout is written stays the signature's. */
-const SIGNATURE_SLOT = (() => {
-  const run = Object.fromEntries(COUNTERS.map((counter, k) => [counter, 1000 + k]))
-  const probe = {
-    run: { gpuSelection: undefined, ...run },
-    layout: { packedPages: [], clusters: { infoEpoch: 0, touchRevision: () => 0 } },
-  } as unknown as Parameters<typeof sampleWebgpuFrame>[0]
-  const into = new Float64Array(HOLD_SIGNATURE_VALUES)
-  sampleWebgpuFrame(probe, into)
-  return Object.fromEntries(
-    COUNTERS.map((counter, k) => {
-      const slot = into.indexOf(1000 + k)
-      assert.ok(slot >= 0, `${counter} stands in the signature`)
-      return [counter, slot]
-    }),
-  ) as Record<(typeof COUNTERS)[number], number>
-})()
-
 /**
  * The images an establishment draws once everything else is established, the last of them the final one at the canonical phase of the noise (`isFinalImage`): each is checked to be drawn,
  * lets the test encode it (`draw`, told whether it is the final one) and plays its end as the frame entry does (the image number advances, the frame is kept); the holds that follow
@@ -290,9 +270,7 @@ export function drawFinalImage(
       'established: the image is drawn before the hold',
     )
     assert.equal(rt.run.frameHeld, false)
-    // The image draws what the frames before it drew (a held frame wrote its own counters, which the signature would read as another image).
-    const { sample } = rt.run.gate.hold
-    for (const counter of COUNTERS) rt.run[counter] = sample[SIGNATURE_SLOT[counter]]
+    countersOfDrawnImage(rt)
     final = isFinalImage(rt.run)
     draw(final)
     keptImage(rt)
