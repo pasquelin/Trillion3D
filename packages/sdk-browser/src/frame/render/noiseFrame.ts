@@ -67,6 +67,7 @@ export function beginNoiseImage(
   if (changed) {
     if (clock.changedAt === -Infinity || sample - clock.sampleAt >= cycle) clock.anchor = run.images
     clock.changedAt = run.images
+    clock.away = 0
     clock.sampleAt = sample
     return (clock.final = false)
   }
@@ -89,9 +90,13 @@ export function beginNoiseImage(
   return isFinalImage(run)
 }
 
-/** The images drawn since the view last changed (a revision moved, in or between images): what a temporal history has had to follow the change; unbounded for a view that never changed. */
-export const imagesSinceChange = (run: WebgpuPagesRuntime['run']) =>
-  run.images - (run.gate?.hold?.noise?.changedAt ?? -Infinity)
+/** The images of the drawn view since it last changed (a revision moved, in or between images): what its temporal histories have had to
+ *  follow the change — the session's images less those other views drew meanwhile (`away`), which move no history of this one —;
+ *  unbounded for a view that never changed. */
+export const imagesSinceChange = (run: WebgpuPagesRuntime['run']) => {
+  const clock = run.gate?.hold?.noise
+  return run.images - (clock?.changedAt ?? -Infinity) - (clock?.away ?? 0)
+}
 
 /** Whether the surface atlas's light can begin in this session: it lights the scene's lights from their buffer, and a store with no lit light has none. */
 const lightCanBegin = ({ lights }: Pick<WebgpuPagesRuntime, 'lights'>) =>
