@@ -13,8 +13,11 @@ export const UV = [(PIXEL[0]! + 0.5) / SIDE, (PIXEL[1]! + 0.5) / SIDE]
 export const DEPTH = 0.5
 
 export const texture = (load: (at: V) => V | number, size = [SIDE, SIDE]) => ({ size, load })
-/** Whether `a` and `b` agree within 1e-9 lane by lane. */
-export const near = (a: V, b: V) => a.every((value, i) => nearly(value, b[i]!))
+/** Whether `a` and `b` hold as many lanes, each finite and the two alike within the float tolerance (`nearly`): a lane not a
+ *  number, or one more on either side, is no likeness. */
+export const sameLanes = (a: V, b: V) =>
+  a.length === b.length &&
+  a.every((value, i) => Number.isFinite(value) && Number.isFinite(b[i]!) && nearly(value, b[i]!))
 /** A plus of black with one white neighbour, right of `PIXEL`: the filtered image and a white history differ. */
 export const plus = (at: V) => (at[0] === PIXEL[0]! + 1 ? [1, 1, 1, 1] : [0, 0, 0, 1])
 export const sink = () => ({
