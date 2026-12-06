@@ -4,6 +4,7 @@ import { shaderRun } from './shaderRun.fixture.ts'
 import { Mat } from './shaderRunMatrix.fixture.ts'
 import { structMembers, zeroOf } from './shaderRunStructs.fixture.ts'
 import { tokens } from './shaderRunTokens.fixture.ts'
+import { programTypes } from './shaderRunTypes.fixture.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { PAGED_SHADOW_RENDER_OUT_WGSL } from '../../modules/shadows/kit.fixture.ts'
 
@@ -320,4 +321,27 @@ test('a float negated flips its sign, a zero’s too, a scalar and a vector’s 
   assert.ok(Object.is(f(0), -0), '−0.0 for 0.0')
   assert.equal(f(-2), 2)
   assert.deepEqual(g([0, -0]), [-0, 0])
+})
+
+// WGSL makes a module variable or an override declared with no type of its value's concrete type,
+// an abstract integer an `i32`; a constant alone stays abstract. Typed abstract, the variable's
+// operators ran at its exact value: 0x7fffffff + 1 never wrapped, its half was 2³⁰.
+test('a module variable or override of an abstract value is of its concrete type, a constant abstract', () => {
+  const text = `var<private> x=0x7fffffff;
+override o=0x7fffffff;
+const c=0x7fffffff;
+fn f()->i32{x=x+1;return x/2;}
+fn g()->i32{return (o+1)/2;}
+fn h()->i32{return i32((c+1)/2);}`
+  assert.deepEqual(
+    ['x', 'o', 'c'].map((name) => programTypes(text).values.get(name)),
+    ['i32', 'i32', 'AI'],
+  )
+  const run = shaderRun<{ f: () => number; g: () => number; h: () => number }>(
+    text,
+    ['f', 'g', 'h'],
+    // An override with no type the pipeline gives: here the scope.
+    { o: 0x7fffffff },
+  )
+  assert.deepEqual([run.f(), run.g(), run.h()], [-1073741824, -1073741824, 1073741824])
 })
