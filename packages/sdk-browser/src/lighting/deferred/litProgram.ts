@@ -31,12 +31,11 @@ import {
 import { localPassWgsl, sunPassWgsl } from './lightPassWgsl.ts'
 import {
   buildRenderPipeline,
-  pipelineLayoutOf,
+  fullscreenDescriptor,
   preparedPipeline,
   type PreparedPipeline,
 } from './fullscreen.ts'
 import { FURNACE_ENTRY, FURNACE_SAMPLES, FURNACE_SKY_ENTRY } from './furnaceWgsl.ts'
-import { FULLSCREEN_ENTRY } from '../../gpu/shader/fullscreenTriangle.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import { createPassGroup } from './passGroup.ts'
 import type { ToonDataViews } from './toonData.ts'
@@ -595,13 +594,17 @@ function furnacePipelines(p: LitState, samples: number) {
   let sky = p.furnace?.sky
   if (!sky) {
     const module = moduleOfClass(modules, TILE_CLASS.complex)
-    sky = preparedPipeline(device, {
-      label: `${label}_FURNACE_SKY`,
-      layout: pipelineLayoutOf(device, [layouts.sun]),
-      vertex: { module, entryPoint: FULLSCREEN_ENTRY },
-      fragment: { module, entryPoint: FURNACE_SKY_ENTRY, targets },
-      primitive: { topology: 'triangle-list' },
-    })
+    sky = preparedPipeline(
+      device,
+      fullscreenDescriptor(
+        device,
+        module,
+        layouts.sun,
+        FURNACE_SKY_ENTRY,
+        targets,
+        `${label}_FURNACE_SKY`,
+      ),
+    )
   }
   return (p.furnace = { samples, modules, tiles, sky })
 }
