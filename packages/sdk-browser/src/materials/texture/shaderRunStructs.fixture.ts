@@ -144,7 +144,7 @@ export function structZero(source: string) {
     const alias = type.length === 1 ? aliases.get(type[0]) : undefined
     if (alias !== undefined) return zero(tokens(alias))
     const plain = plainOf(type)
-    if (Object.hasOwn(MATRICES, plain)) return MATRICES[plain]()
+    if (Object.hasOwn(MATRICES, plain)) return MATRICES[plain as keyof typeof MATRICES]()
     const text = PLAIN.get(plain)
     if (text === undefined)
       throw new Error(`${type.join('')}: no structure nor alias of the text, no type with a zero`)
