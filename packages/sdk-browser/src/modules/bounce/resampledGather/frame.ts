@@ -221,6 +221,10 @@ function newBinds(): Binds {
   return binds
 }
 
+/** The number of a history no image wrote: -2, which no frame follows (`followsLast`) — not
+ *  `NEVER_SEEN`, -1, the frame before a new view's first, its 0. */
+const NONE_WRITTEN = -2
+
 /** @internal The gather's state of the view `rt` draws, made at its first ask. */
 export const heldOf = (rt: Pick<WebgpuPagesRuntime, 'gpu'>): Held => {
   let state = held.get(rt.gpu)
@@ -229,9 +233,9 @@ export const heldOf = (rt: Pick<WebgpuPagesRuntime, 'gpu'>): Held => {
       width: -1,
       height: -1,
       factor: -1,
-      lastImage: NEVER_SEEN,
-      temporalImage: NEVER_SEEN,
-      accumulateImage: NEVER_SEEN,
+      lastImage: NONE_WRITTEN,
+      temporalImage: NONE_WRITTEN,
+      accumulateImage: NONE_WRITTEN,
       resetAsked: false,
       resetPending: false,
       turn: 0,
@@ -437,7 +441,7 @@ export function reservoirResourcesOf(
       what: 'the resampled gather',
       make: () => createReservoirResources(device, [width, height], reduction),
     }).value
-  state.lastImage = NEVER_SEEN
+  state.lastImage = NONE_WRITTEN
   state.groups = newGroups()
   return state.resources
 }
