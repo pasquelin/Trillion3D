@@ -186,7 +186,7 @@ test('a zero the runner cannot know throws by its name, never an empty list', ()
   )
   assert.throws(() => run('fn f()->f32{var a:array<f32>;return a[0];}'), /sized at run time/)
   // A type it has no zero of, a name the text declares nothing of.
-  assert.throws(() => run('fn f()->f32{var m:mat2x2f;return 0.0;}'), /mat2x2f/)
+  assert.throws(() => run('fn f()->f32{var m:mat4x2f;return 0.0;}'), /mat4x2f/)
   assert.throws(() => run('fn f()->f32{var q:Nope;return 0.0;}'), /Nope/)
   // Tokens past the array's `>`, a value read as its type: refused, never a zero.
   assert.throws(() => zeroOf(['array', '<', 'f32', ',', '2', '>=', 'x']), /array<f32,2>=x/)
@@ -344,4 +344,22 @@ fn h()->i32{return i32((c+1)/2);}`
     { o: 0x7fffffff },
   )
   assert.deepEqual([run.f(), run.g(), run.h()], [-1073741824, -1073741824, 1073741824])
+})
+
+// WGSL zeroes a matrix declared with no value, of every shape the runner builds: it knew the zero
+// of a 4×4 and a 3×3 alone, `var l: mat2x3<f32>;` threw.
+test('a matrix declared with no value is the zero matrix, of every shape the runner builds', () => {
+  const { f } = shaderRun<{ f: () => number[][][] }>(
+    `fn f()->array<vec4f,5>{var a:mat2x3<f32>;var b:mat2x2f;var c:mat3x2f;var d:mat3x3<f16>;var e:mat4x4h;
+return array<vec4f,5>(vec4f(a[1],1.0),vec4f(b[1],c[2]),vec4f(d[2],1.0),e[3],vec4f(a*vec2f(1.0)+d[0],2.0));}`,
+    ['f'],
+    {},
+  )
+  assert.deepEqual(f(), [
+    [0, 0, 0, 1],
+    [0, 0, 0, 0],
+    [0, 0, 0, 1],
+    [0, 0, 0, 0],
+    [0, 0, 0, 2],
+  ])
 })
