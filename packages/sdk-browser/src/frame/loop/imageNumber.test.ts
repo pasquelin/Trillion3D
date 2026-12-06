@@ -3,12 +3,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { advanceImageNumber } from './imageNumber.ts'
+import { sessionRun as session } from './imageCount.fixture.ts'
 import { createImageClock, imageAtMs } from '../../diagnostic/time/imageClock.ts'
-
-const session = () => ({
-  ...{ frame: 0, images: 0, viewFrames: 0, viewImages: 0 },
-  ...{ frameHeld: false, heldEmpty: false },
-})
 
 test("the world's image number runs on across its sessions; a session's own starts again", () => {
   const clock = createImageClock()
