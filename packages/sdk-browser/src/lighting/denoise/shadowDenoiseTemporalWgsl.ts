@@ -68,8 +68,7 @@ fn sdPlace(at:vec2i)->vec4f{
  let uv=stood.past*vec2f(0.5,-0.5)+vec2f(0.5);
  let edge=vec2f(0.5)/dnParams.previous.xy;
  let inside=stood.placed&&dnParams.grid.w==0.0&&all(uv>=edge)&&all(uv<=vec2f(1.0)-edge);
- let clip=stood.clip;
- return vec4f(uv,select(z,clip.z/clip.w,stood.ahead),select(0.0,1.0,inside));
+ return vec4f(uv,select(z,stood.clip.z/stood.clip.w,stood.ahead),select(0.0,1.0,inside));
 }`,
   ),
 )
