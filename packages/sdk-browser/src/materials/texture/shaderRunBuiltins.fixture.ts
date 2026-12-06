@@ -46,24 +46,22 @@ const isMatrix = (value: Value) =>
 
 /** `v` rounded by `round`, a number or each of a vector's; a whole number a double holds exactly as
  *  it is where `whole` keeps it. */
-const roundedBy =
-  (round: (x: number) => number, whole: boolean) =>
-  (v: Value): Value =>
-    typeof v === 'number'
-      ? whole && Number.isSafeInteger(v)
-        ? v
-        : round(v)
-      : Array.isArray(v)
-        ? (v.map(roundedBy(round, whole)) as Vec)
-        : v
+export function roundedBy<T>(v: T, round: (x: number) => number, whole: boolean): T {
+  if (typeof v === 'number') return (whole && Number.isSafeInteger(v) ? v : round(v)) as T
+  return (Array.isArray(v) ? v.map((x) => roundedBy(x, round, whole)) : v) as T
+}
 
 /** A binary operator at the precision `round` gives a float, where one is given: a float operator's
  *  (`f`) operands and result rounded, an operator of unknown type's where they are no whole number,
  *  a word's (`u`, `i`) never. */
 function $b(op: string, a: Value, b: Value, round?: (x: number) => number): Value {
   if (!round || /[ui]$/.test(op)) return operate(op, a, b)
-  const r = roundedBy(round, !op.endsWith('f'))
-  return r(operate(op, r(a), r(b)))
+  const whole = !op.endsWith('f')
+  return roundedBy(
+    operate(op, roundedBy(a, round, whole), roundedBy(b, round, whole)),
+    round,
+    whole,
+  )
 }
 
 /** A binary operator: a matrix times a vector, otherwise component-wise. */
