@@ -11,6 +11,7 @@
  */
 import { wgslFn } from '../../../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
+import { FULLSCREEN_XY } from '../../../../gpu/shader/fullscreenTriangle.ts'
 import { PAGED_SHADOW_CONSTANTS_WGSL } from '../../../../lighting/shadows/pagedShadow/constants.ts'
 import type { PagedShadowLayout } from '../../../../lighting/shadows/pagedShadow/layout.ts'
 import {
@@ -77,7 +78,7 @@ struct PagedShadowAtlasCopyOut{@builtin(position) position:vec4f,@location(0) @i
 struct PagedShadowAtlasCopyDepth{@builtin(frag_depth) depth:f32,}
 @vertex fn pagedShadowAtlasCopyVs(@builtin(vertex_index) i:u32,@builtin(instance_index) map:u32)->PagedShadowAtlasCopyOut{
  var out:PagedShadowAtlasCopyOut;
- out.position=vec4f(vec2f(f32((i<<1u)&2u),f32(i&2u))*2.0-1.0,0.0,1.0);
+ out.position=vec4f(${FULLSCREEN_XY},0.0,1.0);
  out.map=map;
  return out;
 }
