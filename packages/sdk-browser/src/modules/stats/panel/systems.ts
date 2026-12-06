@@ -1,4 +1,4 @@
-import type { StatsReport, StatsRow } from '../../../../../sdk-core/src/modules/stats/report.ts'
+import type { StatsReport } from '../../../../../sdk-core/src/modules/stats/report.ts'
 import type { ModuleOption } from '../../../../../sdk-core/src/modules/descriptor.ts'
 import type { EngineModuleName } from '../../../../../sdk-core/src/modules/table.ts'
 import type { EffectKind } from '../../../../../sdk-core/src/world/effect/chain.ts'
@@ -225,10 +225,6 @@ export function systemOn({ switch: on }: PanelSystem, world: SystemsWorld) {
   return !!values && on.settings.isOn(values)
 }
 
-/** Whether a pass row of the timer is one of `passes`. */
-const ofPasses = (row: StatsRow, passes: readonly RegExp[] = []) =>
-  passes.some((pattern) => pattern.test(row.key))
-
 /**
  * The GPU time `system` took, in milliseconds, as the engine's timer by stage gives it in `report`
  * (its GPU section, `gpu.<stage>`): the rows of its whole stages, and those of its passes in the
@@ -237,13 +233,15 @@ const ofPasses = (row: StatsRow, passes: readonly RegExp[] = []) =>
 export function systemCost({ cost }: PanelSystem, report: StatsReport | null) {
   const gpu = report?.sections.find((section) => section.id === 'gpu')
   if (!gpu) return null
-  const whole = new Set((cost.stages ?? []).map((stage) => `gpu.${stage}`))
+  const { stages = [], passes = [] } = cost
+  const whole = new Set(stages.map((stage) => `gpu.${stage}`))
   let sum = 0
   for (const stage of gpu.rows) {
     if (whole.has(stage.key)) sum += stage.value ?? 0
     else
       for (const pass of stage.children ?? [])
-        if (pass.value !== null && ofPasses(pass, cost.passes)) sum += pass.value
+        if (pass.value !== null && passes.some((pattern) => pattern.test(pass.key)))
+          sum += pass.value
   }
   return sum > 0 ? sum : null
 }
