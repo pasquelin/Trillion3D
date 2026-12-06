@@ -5,7 +5,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from './shaderRun.fixture.ts'
 import { F32_SCOPE } from './shaderRunF32.fixture.ts'
-import { binaryType, callType, programTypes } from './shaderRunTypes.fixture.ts'
+import { programTypes } from './shaderRunProgramTypes.fixture.ts'
+import { binaryType, callType } from './shaderRunTypes.fixture.ts'
 
 test('a scalar’s length and normalize, and a 2×3 matrix by a vector either side, in binary32', () => {
   const run = shaderRun<{
