@@ -333,8 +333,9 @@ const c=0x7fffffff;
 fn f()->i32{x=x+1;return x/2;}
 fn g()->i32{return (o+1)/2;}
 fn h()->i32{return i32((c+1)/2);}`
+  const { values } = programTypes(text)
   assert.deepEqual(
-    ['x', 'o', 'c'].map((name) => programTypes(text).values.get(name)),
+    ['x', 'o', 'c'].map((name) => values.get(name)),
     ['i32', 'i32', 'AI'],
   )
   const run = shaderRun<{ f: () => number; g: () => number; h: () => number }>(

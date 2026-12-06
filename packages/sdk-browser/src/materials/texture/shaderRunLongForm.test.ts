@@ -86,8 +86,9 @@ fn scalar(a:f32)->f16{return f16(a);}`,
   assert.deepEqual(run.short(2049), [2048, 2048, 2048])
   assert.equal(run.scalar(2051), 2052)
   assert.deepEqual([...run.matrix(1.0006)[0]], [1 + 2 ** -10, 1])
+  const zero = run.zero()
   assert.deepEqual(
-    [0, 1, 2].map((k) => [...run.zero()[k]]),
+    [0, 1, 2].map((k) => [...zero[k]]),
     [
       [0, 0],
       [0, 0],
