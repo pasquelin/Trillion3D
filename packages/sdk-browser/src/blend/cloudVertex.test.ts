@@ -243,3 +243,30 @@ test('the sky surfaces take the stand-ins and hold nothing for the image: the cl
     'the image’s clouds are made when the transparents ask',
   )
 })
+
+test('the lights off, the clouds shade no light on the transparents: the stand-in, no block written', () => {
+  const lit = runtimeOf(true, undefined, 7)
+  const map = {} as GPUTextureView
+  const set = {
+    frames: [{ surfaceStrength: 1, airStrength: 1, farDepthKm: 1 }],
+    maps: [map],
+    sampler: {},
+    camera: [0, 0, 0],
+  } as never
+  const store = {
+    ids: ['sun'],
+    forwardDirectionalSlot: 0,
+    atmosphereLight: (k: number) => (k === 0 ? { id: 'sun' } : undefined),
+  }
+  Object.assign(lit.rt, { blendState: { cloudShade: true }, lights: { store, lampsOn: true } })
+  assert.equal(translucentCloudVertex(lit.rt, lit.device, set).shade.map, map, 'on: its map')
+  const dark = runtimeOf(true, undefined, 7)
+  Object.assign(dark.rt, { blendState: { cloudShade: true }, lights: { store, lampsOn: false } })
+  // The stand-ins are made, their zeros written once for the device.
+  const none = cloudVertexStandIns(dark.device).shade
+  const written = dark.writes.length
+  const shade = translucentCloudVertex(dark.rt, dark.device, set).shade
+  // Was: the sun read raw (`forwardDirectionalSlot`), its shade written for a light the buffer holds none of.
+  assert.equal(shade, none, 'off: the stand-in')
+  assert.equal(dark.writes.length, written, 'off: no block written')
+})

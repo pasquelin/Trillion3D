@@ -4,6 +4,7 @@ import { UNBOUNDED_SPREADS } from './scripts/lint/lint-spread.ts'
 import { CAPPED_BUFFERS, MEMORY_DOORS, MEMORY_MADE } from './scripts/lint/lint-buffers.ts'
 import { INDEX_READERS, RAW_INDEX } from './scripts/lint/lint-corners.ts'
 import { IMAGE_BEFORE, IMAGE_BEFORE_NAMED, VIEW_SOURCES } from './scripts/lint/lint-image-before.ts'
+import { RAW_SUN, SUN_HOME } from './scripts/lint/lint-lights.ts'
 import js from '@eslint/js'
 import tseslint from 'typescript-eslint'
 import globals from 'globals'
@@ -69,6 +70,18 @@ export default tseslint.config(
     files: ['packages/*/src/**/*.{ts,mts}'],
     ignores: [...MEMORY_DOORS, ...TEST_TS_GLOBS],
     rules: { 'no-restricted-properties': ['error', ...MEMORY_MADE] },
+  },
+  {
+    // The store's raw sun read outside `shiningSunSlot`'s home (`scripts/lint/lint-lights.ts`), in the
+    // browser engine's runtime sources; a test module reads it. It replaces the entries above there,
+    // so it lists them, the memory's doors apart.
+    files: ['packages/sdk-browser/src/**/*.{ts,mts}'],
+    ignores: [SUN_HOME, ...MEMORY_DOORS, ...TEST_TS_GLOBS],
+    rules: { 'no-restricted-properties': ['error', ...RAW_SUN, ...MEMORY_MADE] },
+  },
+  {
+    files: MEMORY_DOORS,
+    rules: { 'no-restricted-properties': ['error', ...RAW_SUN] },
   },
   ...tseslint.configs.recommended,
   {

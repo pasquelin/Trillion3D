@@ -6,6 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { texture } from '../../materials/live/index.ts'
 import { createWorldModules } from './worldModules.ts'
+import { statsParts } from '../../../../sdk-core/src/modules/stats/engine.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -96,4 +97,33 @@ test('the stats started, started again on other parts or stopped ask the lights 
   modules.page.set('stats', false)
   assert.equal(changes, 3, 'stopped')
   modules.dispose()
+})
+
+test("`word` gives the page's own word as it wrote it, never another source's", () => {
+  const modules = createWorldModules({ canvas: {} as never, changed: () => {} })
+  const { page } = modules
+  assert.equal(page.word('fog'), undefined, 'none written')
+  page.set('fog', false)
+  assert.equal(page.word('fog'), false)
+  page.set('fog', true)
+  assert.equal(page.word('fog'), true, 'every part at its default')
+  page.set('effects', { bloom: false })
+  assert.deepEqual(page.word('effects'), { bloom: false }, 'its parts')
+  page.editor.set('effects', { motionBlur: false })
+  page.editor.set('shadows', false)
+  assert.deepEqual(page.word('effects'), { bloom: false }, "the editor's parts not in it")
+  assert.equal(page.word('shadows'), undefined, "the editor's word is not the page's")
+  page.clear('fog')
+  assert.equal(page.word('fog'), undefined, 'cleared: none')
+  modules.dispose()
+})
+
+test('a stats panel asked of a world disposed is refused as every call on its modules is, nothing written', () => {
+  const modules = createWorldModules({ canvas: {} as never, changed: () => {} })
+  modules.dispose()
+  assert.throws(
+    () => modules.openStats({ parts: statsParts(undefined) }),
+    (error: { code?: string }) => error.code === 'MODULE_OFF',
+  )
+  assert.equal(modules.page.word('stats'), undefined, 'no word written')
 })

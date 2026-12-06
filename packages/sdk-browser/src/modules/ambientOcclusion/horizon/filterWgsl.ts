@@ -1,6 +1,7 @@
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { PI } from '../../../../../math/src/wgsl/constants.ts'
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
+import { uvToNdc } from '../../../../../math/src/wgsl/projection.ts'
 import { wgslF32 } from '../../../../../math/src/wgsl/number.ts'
 import { SURFACE_STOOD_WGSL } from '../../../lighting/bounce/screen/vectorsWgsl.ts'
 import { FULLSCREEN_VERTEX } from '../../../gpu/shader/fullscreenTriangle.ts'
@@ -117,7 +118,7 @@ fn hzSpatialMain(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_id
  */
 const HISTORY_WGSL = wgslBlock(
   'HORIZON_HISTORY_WGSL',
-  [HORIZON_COMMON_WGSL, SURFACE_STOOD_WGSL],
+  [HORIZON_COMMON_WGSL, SURFACE_STOOD_WGSL, uvToNdc],
   `@group(0) @binding(${B.history}) var historyTex:texture_2d<f32>;
 @group(0) @binding(${B.vectors}) var vectors:texture_2d<u32>;
 fn hzHistoryAt(p:vec2i)->f32{
@@ -136,7 +137,7 @@ fn hzHistoryClamped(uv:vec2f,low:f32,high:f32)->f32{
  return a*(1.0-w.x)*(1.0-w.y)+b*w.x*(1.0-w.y)+c*(1.0-w.x)*w.y+d*w.x*w.y;
 }
 fn hzReproject(uv:vec2f,deviceZ:f32)->vec3f{
- let ndc=vec2f(uv.x*2.0-1.0,1.0-uv.y*2.0);
+ let ndc=uvToNdc(uv);
  var word=0u;
  if(view.delta.w>0.5){word=textureLoad(vectors,clamp(aoPixelAt(uv),vec2i(0),vec2i(view.lens.zw)-vec2i(1)),0).r;}
  let stood=surfaceStood(view.clip,ndc,deviceZ,word);

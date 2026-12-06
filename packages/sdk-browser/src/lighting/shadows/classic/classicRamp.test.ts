@@ -9,7 +9,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
-import { F32_SCOPE } from '../../shaderRunF32.fixture.ts'
+import { F32_SCOPE } from '../../../materials/texture/shaderRunF32.fixture.ts'
 import { pagedShadowLayout } from '../pagedShadow/layout.ts'
 import { pagedShadowSunsProjectionWgsl } from '../../../modules/shadows/kit.fixture.ts'
 import { cascadeBiasInDistance, spotBiasInDistance } from './classicBias.fixture.ts'
