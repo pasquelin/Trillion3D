@@ -648,7 +648,7 @@ function bindGroups(rt: WebgpuPagesRuntime, device: GPUDevice, state: Held, reac
   trace[n++] = hit.tables
   trace[n++] = hit.depth
   trace[n++] = hit.final
-  trace[n++] = hit.instances
+  trace[n] = hit.instances
   state.sceneBinder ??= sceneTraceGroupBinder(device)
   const traceGroups = state.traceGroups
   traceGroups[0] = state.groups.trace(

@@ -272,7 +272,7 @@ export function cacheTracedBinder(device: GPUDevice, wiring: CacheWiring) {
       next[8] = q.reads.hit.instances
       let n = dagReadResourcesAt(rays.views, next, 9)
       next[n++] = atlas
-      next[n++] = kernels.layouts[0]
+      next[n] = kernels.layouts[0]
     },
     (kernels, s, q, rays, atlas) => ({
       layout: kernels.layouts[0],

@@ -94,7 +94,7 @@ export function trianglesBinder(device: GPUDevice) {
     next[n++] = i.probes
     next[n++] = i.cacheFinal
     next[n++] = i.cacheRaw
-    next[n++] = i.cacheSky
+    next[n] = i.cacheSky
     if (identity.moved())
       group = device.createBindGroup({
         label: 'Trillion3D translucent bounce triangles',
