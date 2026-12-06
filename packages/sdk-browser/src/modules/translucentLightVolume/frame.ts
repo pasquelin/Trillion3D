@@ -180,22 +180,9 @@ function withVolume<T>(
   const { placeholders } = gpu.deferred
   const cut = rt.run.gate.temporalRevision !== held.revision
   if (last) held.revision = rt.run.gate.temporalRevision
-  cameraForward(forward, cam.world)
-  writeDividedVector3(right, 0, cam.world[0], cam.world[1], cam.world[2])
-  writeDividedVector3(up, 0, cam.world[4], cam.world[5], cam.world[6])
-  view.scaleX = cam.projection[0]
-  view.scaleY = cam.projection[5]
-  view.perspective = cam.perspective === 1
+  writeCameraView(cam)
   const pre = preExposureOf(rt)
-  view.eye = cam.eye
-  // The lights off (`lampsOn`): none listed for the cells to take in, the stand-ins kept (`NO_LIGHTS`).
-  if (lights.lampsOn) {
-    inputs.lights.packed = lights.store.packed
-    inputs.lights.kindOf = lights.store.kindOf
-    inputs.lights.count = lights.store.count
-    inputs.lights.capacity = lights.store.capacity
-    inputs.lights.simple = lights.store.simple
-  }
+  writeLights(lights)
   inputs.lightBuffer = buffer
   inputs.pagedShadow = pagedShadowOrStandIns(pagedShadowConsumerResources(rt), placeholders)
   // The injection is a lighting of the deferred kind: it reads the atlas where the opaque lighting does.
@@ -217,6 +204,28 @@ function withVolume<T>(
   } finally {
     letGoImage()
   }
+}
+
+/** The camera's axes and projection the cascades are placed by (`view`, `forward`, `right`, `up`). */
+function writeCameraView(cam: EngineCamera) {
+  cameraForward(forward, cam.world)
+  writeDividedVector3(right, 0, cam.world[0], cam.world[1], cam.world[2])
+  writeDividedVector3(up, 0, cam.world[4], cam.world[5], cam.world[6])
+  view.scaleX = cam.projection[0]
+  view.scaleY = cam.projection[5]
+  view.perspective = cam.perspective === 1
+  view.eye = cam.eye
+}
+
+/** The lights listed for the cells to take in, from the store; the lights off (`lampsOn`), none,
+ *  the stand-ins kept (`NO_LIGHTS`). */
+function writeLights(lights: WebgpuPagesRuntime['lights']) {
+  if (!lights.lampsOn) return
+  inputs.lights.packed = lights.store.packed
+  inputs.lights.kindOf = lights.store.kindOf
+  inputs.lights.count = lights.store.count
+  inputs.lights.capacity = lights.store.capacity
+  inputs.lights.simple = lights.store.simple
 }
 
 /** What `inputs` and `sampling` named of an image let go once its uses returned: its GPU objects,
