@@ -11,7 +11,8 @@ import { greyed, mounted } from './mounted.fixture.ts'
 import { installDocument } from './dom.fixture.ts'
 import { panelWords } from './panelWords.ts'
 import { buildSystemRows, renderSystemRows } from './systemRows.ts'
-import { systemCost, systemOf } from './systems.ts'
+import { systemCost } from './systems.ts'
+import { systemNamed } from './systems.fixture.ts'
 
 /** A world's modules as `world.modules` holds them, each word the page wrote kept, every write
  *  recorded. */
@@ -156,29 +157,33 @@ function timed(): StatsReport {
 
 test("the cost is the timer's: a system's whole stages and its passes; none while unmeasured", () => {
   const report = timed()
-  assert.equal(systemCost(systemOf('lights'), report), 1.375, 'its lists, then its shadow maps')
+  assert.equal(systemCost(systemNamed('lights'), report), 1.375, 'its lists, then its shadow maps')
   assert.equal(
-    systemCost(systemOf('shadows'), report),
+    systemCost(systemNamed('shadows'), report),
     1.25,
     "the maps alone, not the atlas's suns",
   )
   assert.equal(
-    systemCost(systemOf('surfaceAtlas'), report),
+    systemCost(systemNamed('surfaceAtlas'), report),
     0.75,
     "its stage, and its suns' shadow",
   )
-  assert.equal(systemCost(systemOf('reflections'), report), 0.5, 'its trace, not the depth pyramid')
-  assert.equal(systemCost(systemOf('bloom'), report), 0.75)
-  assert.equal(systemCost(systemOf('localExposure'), report), null, 'its pass drew nothing')
-  assert.equal(systemCost(systemOf('bounce'), report), null, 'its stage was not timed')
   assert.equal(
-    systemCost(systemOf('atmosphere'), report),
+    systemCost(systemNamed('reflections'), report),
+    0.5,
+    'its trace, not the depth pyramid',
+  )
+  assert.equal(systemCost(systemNamed('bloom'), report), 0.75)
+  assert.equal(systemCost(systemNamed('localExposure'), report), null, 'its pass drew nothing')
+  assert.equal(systemCost(systemNamed('bounce'), report), null, 'its stage was not timed')
+  assert.equal(
+    systemCost(systemNamed('atmosphere'), report),
     0.75,
     'the air and its sky, never the height fog, which runs while the air is not shown',
   )
-  assert.equal(systemCost(systemOf('shadows'), null), null, 'no report')
+  assert.equal(systemCost(systemNamed('shadows'), null), null, 'no report')
   const off = { sections: [] } as unknown as StatsReport
-  assert.equal(systemCost(systemOf('shadows'), off), null, 'the timer off')
+  assert.equal(systemCost(systemNamed('shadows'), off), null, 'the timer off')
 })
 
 test('each row shows its cost beside its switch, a dash where the timer gave none', (t) => {
