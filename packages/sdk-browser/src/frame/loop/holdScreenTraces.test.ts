@@ -77,8 +77,8 @@ test('a screen indirect light that accumulates keeps a changed view drawn till i
   const { rt } = stagedRt()
   stampScreenHistory(rt, 'indirect', screenIndirectHistoryMost(settings()))
   const forget = imagesToForget(INDIRECT_HISTORY_MOST)
-  assert.deepEqual(at(rt, 265), ['viewProbes'], 'four images after the camera stopped')
-  assert.deepEqual(at(rt, 261 + forget - 1), ['viewProbes'], 'the last image before')
+  assert.deepEqual(at(rt, 265), ['screenIndirect'], 'four images after the camera stopped')
+  assert.deepEqual(at(rt, 261 + forget - 1), ['screenIndirect'], 'the last image before')
   assert.deepEqual(at(rt, 261 + forget), [], 'the accumulation has forgotten the change')
 })
 
@@ -89,7 +89,7 @@ test('screen traces owe nothing where the last image ran none or ran them with n
   assert.deepEqual(at(rt, 265), [], 'no history kept')
   stampScreenHistory(rt, 'reflections', SCREEN_REFLECTION_FILTER_MOST)
   stampScreenHistory(rt, 'indirect', INDIRECT_HISTORY_MOST)
-  assert.deepEqual(at(rt, 265), ['reflections', 'viewProbes'])
+  assert.deepEqual(at(rt, 265), ['reflections', 'screenIndirect'])
   frame.image = 8
   assert.deepEqual(at(rt, 265), [], 'the last image staged ran no screen trace')
   frame.image = 7
@@ -97,7 +97,7 @@ test('screen traces owe nothing where the last image ran none or ran them with n
   rt.views.active = { ...rt.views.active, overrides: { ...overrides, reflections: false } }
   assert.deepEqual(
     at(rt, 265),
-    ['viewProbes'],
+    ['screenIndirect'],
     'a view that reflects nothing waits for no reflection',
   )
   rt.views.active = { ...rt.views.active, overrides: { ...overrides, skyMeshCapture: true } }
