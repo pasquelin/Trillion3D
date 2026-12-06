@@ -78,15 +78,22 @@ type CaptureCubes = ReturnType<typeof captureCubes>
 
 /** The buffers of a capture's passes: its harmonics, seven vectors, the filter's blocks and the face copy's, one a face. */
 function captureBuffers(device: GPUDevice) {
-  const blocks = (label: string, size: number) => uniformBuffer(device, label, size)
   return {
     harmonics: device.createBuffer({
       label: 'Trillion3D cube capture harmonics',
       size: IRRADIANCE_VECTORS * 16,
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.UNIFORM,
     }),
-    filterBlock: blocks('Trillion3D cube capture filter blocks', FILTER_SLOTS * BLOCK_STRIDE),
-    copyBlock: blocks('Trillion3D cube capture copy blocks', CUBE_FACES * BLOCK_STRIDE),
+    filterBlock: uniformBuffer(
+      device,
+      'Trillion3D cube capture filter blocks',
+      FILTER_SLOTS * BLOCK_STRIDE,
+    ),
+    copyBlock: uniformBuffer(
+      device,
+      'Trillion3D cube capture copy blocks',
+      CUBE_FACES * BLOCK_STRIDE,
+    ),
   }
 }
 
