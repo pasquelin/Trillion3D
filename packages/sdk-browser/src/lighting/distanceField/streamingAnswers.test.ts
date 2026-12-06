@@ -24,7 +24,7 @@ const settled = () => new Promise((resolve) => setImmediate(resolve))
 /** The bytes of the answers' ring after `frames` frames of one placement, each frame's reads
  *  landed before the next where `landed`, else every frame drawn ahead of them. */
 async function answerBytes(frames: number, landed: boolean, objects = 1) {
-  const { device, buffers } = fakeDevice()
+  const { device, buffers, destroyed } = fakeDevice()
   const scene = device.createBindGroupLayout({ entries: sceneLayoutEntries() })
   await streamingStagesOf(device, scene).stages.prepare()
   const streaming = createStreaming(device, scene)
@@ -38,7 +38,7 @@ async function answerBytes(frames: number, landed: boolean, objects = 1) {
     if (landed) await settled()
   }
   await settled()
-  const made = buffers.filter((b) => b.label === LABEL && !b.destroyed)
+  const made = buffers.filter((b) => b.label === LABEL && !destroyed.includes(b))
   streaming.dispose()
   return made.reduce((sum, b) => sum + b.size, 0)
 }
