@@ -363,3 +363,20 @@ return array<vec4f,5>(vec4f(a[1],1.0),vec4f(b[1],c[2]),vec4f(d[2],1.0),e[3],vec4
     [0, 0, 0, 2],
   ])
 })
+
+// A structure's member of a matrix is its zero matrix, of every shape the runner builds: `$zero`
+// knew a 4×4 and a 3×3 alone, a `mat2x2f` member read its constructor's text as JSON and threw.
+test('a structure declared with no value zeroes its matrix members, of every shape', () => {
+  const { f } = shaderRun<{ f: () => number[][] }>(
+    `struct S{a:mat2x2f,b:mat3x2<f32>,c:mat2x3f,d:mat3x3h,e:mat4x4f}
+fn f()->array<vec4f,4>{var s:S;return array<vec4f,4>(vec4f(s.a[1],s.b[2]),vec4f(s.c[1],1.0),vec4f(s.d[2],1.0),s.e[3]);}`,
+    ['f'],
+    {},
+  )
+  assert.deepEqual(f(), [
+    [0, 0, 0, 0],
+    [0, 0, 0, 1],
+    [0, 0, 0, 1],
+    [0, 0, 0, 0],
+  ])
+})
