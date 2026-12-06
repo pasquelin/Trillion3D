@@ -147,6 +147,65 @@ function dispatchPower(
   pass.end()
 }
 
+/** The pass's uniform and the two buffers of the pre-exposure the images take turns with. */
+function createPowerUniforms(device: GPUDevice) {
+  return {
+    frame: device.createBuffer({
+      label: 'Trillion3D sampled light power frame',
+      size: POWER_FRAME_WORDS * 4,
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    }),
+    exposures: [0, 1].map((i) =>
+      device.createBuffer({
+        label: `Trillion3D sampled light power exposure ${i}`,
+        size: 16,
+        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+      }),
+    ),
+  }
+}
+
+/** The buffers of power and of ratios a view holds, and the lights they hold. */
+interface PowerHeld {
+  capacity: number
+  power: GPUBuffer[]
+  ratios: GPUBuffer | undefined
+}
+
+function releasePower(device: GPUDevice, held: PowerHeld) {
+  for (const buffer of held.power) retire(device, buffer)
+  if (held.ratios) retire(device, held.ratios)
+  held.power = []
+  held.ratios = undefined
+  held.capacity = 0
+}
+
+/** The buffers made again where they hold fewer than `lightCount` lights; whether they were, the power before lost with them. */
+function growPower(device: GPUDevice, held: PowerHeld, lightCount: number) {
+  if (lightCount <= held.capacity) return false
+  releasePower(device, held)
+  held.capacity = Math.max(lightCount, 16)
+  const made = createPowerBuffers(device, held.capacity)
+  held.power = made.power
+  held.ratios = made.ratios
+  return true
+}
+
+/** What the group of turn `turn` binds: the image, the power before and now, the ratios and the exposure before. */
+function bindTurn(
+  bound: PowerBound,
+  input: LightPowerImage,
+  held: PowerHeld,
+  exposures: GPUBuffer[],
+  turn: number,
+) {
+  bound.input = input
+  bound.before = held.power[turn ^ 1]!
+  bound.now = held.power[turn]!
+  bound.ratios = held.ratios!
+  bound.exposureBefore = exposures[turn ^ 1]!
+}
+
 export function createLightPower(device: GPUDevice, failed: (error: unknown) => void) {
   const layout = createPowerLayout(device)
   const groups = createPassGroup(device, layout)
@@ -158,21 +217,8 @@ export function createLightPower(device: GPUDevice, failed: (error: unknown) => 
     'Trillion3D sampled light power',
     failed,
   )
-  const frame = device.createBuffer({
-    label: 'Trillion3D sampled light power frame',
-    size: POWER_FRAME_WORDS * 4,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
-  const exposures = [0, 1].map((i) =>
-    device.createBuffer({
-      label: `Trillion3D sampled light power exposure ${i}`,
-      size: 16,
-      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-    }),
-  )
-  let capacity = 0
-  let power: GPUBuffer[] = []
-  let ratios: GPUBuffer | undefined
+  const { frame, exposures } = createPowerUniforms(device)
+  const held: PowerHeld = { capacity: 0, power: [], ratios: undefined }
   let turn = 0
   let lastImage = -2
   let done = -1
@@ -184,30 +230,16 @@ export function createLightPower(device: GPUDevice, failed: (error: unknown) => 
   const named: unknown[] = []
   const bound = { frame } as PowerBound
   const entries = () => powerEntries(bound)
-  const release = () => {
-    for (const buffer of power) retire(device, buffer)
-    if (ratios) retire(device, ratios)
-    power = []
-    ratios = undefined
-    capacity = 0
-  }
   return {
     /** The buffer of the ratios (one 32-bit float per light, as words) of this image, none while the pass compiles: its program swapped
      *  in meanwhile (`programSwapped`), asked for the session's first image, which waits for it, started after it, no frame held — the
      *  image lit without the sampled lighting, which reads the ratios —, a page's read waiting for it and its landing telling `input.gate`. */
     encode(encoder: GPUCommandEncoder, input: LightPowerImage): GPUBuffer | undefined {
-      if (done === input.image && ratios) return ratios
+      if (done === input.image && held.ratios) return held.ratios
       const pipeline = swappedPipeline(device, stage, input.gate)
       if (!pipeline) return undefined
       let valid = followsLast(lastImage, input.image) && input.measured
-      if (input.lightCount > capacity) {
-        release()
-        capacity = Math.max(input.lightCount, 16)
-        const made = createPowerBuffers(device, capacity)
-        power = made.power
-        ratios = made.ratios
-        valid = false
-      }
+      if (growPower(device, held, input.lightCount)) valid = false
       lastImage = input.image
       done = input.image
       turn ^= 1
@@ -216,17 +248,13 @@ export function createLightPower(device: GPUDevice, failed: (error: unknown) => 
       // The pre-exposure the power of this image is measured under is the next image's 'before'.
       preExposure[0] = input.preExposure
       device.queue.writeBuffer(exposures[turn]!, 0, preExposure)
-      bound.input = input
-      bound.before = power[turn ^ 1]!
-      bound.now = power[turn]!
-      bound.ratios = ratios!
-      bound.exposureBefore = exposures[turn ^ 1]!
+      bindTurn(bound, input, held, exposures, turn)
       const group = powerGroup(groups, bound, named, entries)
       dispatchPower(encoder, pipeline, group, input.lightCount)
-      return ratios
+      return held.ratios
     },
     dispose() {
-      release()
+      releasePower(device, held)
       groups.release()
       retire(device, frame)
       for (const buffer of exposures) retire(device, buffer)
