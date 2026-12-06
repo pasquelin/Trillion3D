@@ -12,7 +12,7 @@
 // whole run written to `<out>/<scene>.json`.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { onFreshPage } from '../harness/chrome.ts'
+import { chromeName, onFreshPage } from '../harness/chrome.ts'
 import { readBounds } from '../harness/page.ts'
 import { ENGINES } from '../harness/sideOptions.ts'
 import { parseArgs } from '../harness/flags.ts'
@@ -71,7 +71,7 @@ async function onPage<T>(work: (page: import('playwright').Page) => Promise<T>) 
     view,
     work,
     (page, browser) => {
-      drawnOn = browser.version()
+      drawnOn = chromeName(browser)
       page.on('pageerror', (e) => errors.push(`pageerror ${e.message}`))
       page.on(
         'console',

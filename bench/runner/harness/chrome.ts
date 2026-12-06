@@ -34,6 +34,18 @@ export function assertBrowserEntryPoint(entry = process.argv[1], testRun = under
   )
 }
 
+/** The Chrome a launch opens (the header says why): its Playwright channel and its name. */
+const chromeOf = (headless: boolean) =>
+  headless
+    ? ({ channel: 'chromium', name: 'Chrome for Testing' } as const)
+    : ({ channel: 'chrome', name: 'Chrome' } as const)
+
+/** The Chrome `browser` is, as a record names the Chrome that drew its images: its name and its
+ *  version. Chrome for Testing and the system Chrome can share a version number and still draw
+ *  differently. `headless` is the launch's, Playwright's default. */
+export const chromeName = (browser: Pick<Browser, 'version'>, headless = true) =>
+  `${chromeOf(headless).name} ${browser.version()}`
+
 /** What `chromium.launchServer` takes: `LaunchOptions` and a server's own. */
 type LaunchServerOptions = NonNullable<Parameters<typeof chromium.launchServer>[0]>
 
@@ -52,7 +64,7 @@ function onChrome<O extends LaunchOptions | LaunchServerOptions>(options: O): O 
           `installed at ${testing}: run pnpm exec playwright install chromium.`,
       )
   }
-  return { ...options, channel: headless ? 'chromium' : 'chrome', executablePath: undefined }
+  return { ...options, channel: chromeOf(headless).channel, executablePath: undefined }
 }
 
 /**

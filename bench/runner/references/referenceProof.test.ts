@@ -13,9 +13,13 @@ import {
   refuseOtherBrowser,
   sceneReference,
 } from './referenceProof.ts'
+import { chromeName } from '../harness/chrome.ts'
 import { imageSettings, referenceImage, type ReferenceRecord } from './referenceStore.ts'
 import { rapport } from '../summary/summaryTestFixtures.ts'
 import type { BenchSettings } from '../harness/benchSettings.ts'
+
+/** A Chrome numbered 131, of either kind. */
+const chrome131 = { version: () => '131.0.6778.33' }
 
 /** A 2 × 2 reference of `scene-test`, drawn bottom row red and top row green, written in `dir`. */
 function stored(settings: BenchSettings, pose: unknown) {
@@ -35,7 +39,7 @@ function stored(settings: BenchSettings, pose: unknown) {
     scene: 'scene-test',
     commit: 'abcdef0123456789',
     dirty: false,
-    browser: '131.0.6778.33',
+    browser: chromeName(chrome131),
     pathVersion: 1,
     settings: imageSettings(settings),
     views: { salon: view },
@@ -108,10 +112,16 @@ test('an image off git that is not the one its record names is refused, before a
 test("a run on another browser than the reference's is refused, both named", () => {
   const report = rapport({})
   const { record } = stored(report.settings, report.series[0].pose)
-  assert.doesNotThrow(() => refuseOtherBrowser(record, '131.0.6778.33'))
+  assert.doesNotThrow(() => refuseOtherBrowser(record, chromeName(chrome131)))
+  const newer = chromeName({ version: () => '140.0.7339.16' })
   assert.throws(
-    () => refuseOtherBrowser(record, '140.0.7339.16'),
-    /drawn on Chrome 131\.0\.6778\.33, this run opens Chrome 140\.0\.7339\.16/,
+    () => refuseOtherBrowser(record, newer),
+    /drawn on Chrome for Testing 131\.0\.6778\.33, this run opens Chrome for Testing 140\.0\.7339\.16/,
+  )
+  // The system Chrome, opened visible, at Chrome for Testing's very number.
+  assert.throws(
+    () => refuseOtherBrowser(record, chromeName(chrome131, false)),
+    /drawn on Chrome for Testing 131\.0\.6778\.33, this run opens Chrome 131\.0\.6778\.33/,
   )
 })
 
