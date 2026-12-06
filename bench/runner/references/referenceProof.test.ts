@@ -113,6 +113,12 @@ test("a run on another browser than the reference's is refused, both named", () 
     () => refuseOtherBrowser(record, '140.0.7339.16'),
     /drawn on Chrome 131\.0\.6778\.33, this run opens Chrome 140\.0\.7339\.16/,
   )
-  const unnamed = { ...record, browser: undefined } as unknown as ReferenceRecord
-  assert.throws(() => refuseOtherBrowser(unnamed, '131.0.6778.33'), /names no browser/)
+})
+
+test('a reference that names no browser is refused before any browser opens', () => {
+  const report = rapport({})
+  const { dir, record } = stored(report.settings, report.series[0].pose)
+  const unnamed = { ...record, browser: '' }
+  writeFileSync(join(dir, 'scene-test', 'reference.json'), JSON.stringify(unnamed))
+  assert.throws(() => sceneReference(report, dir), /names no browser/)
 })
