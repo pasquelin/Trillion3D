@@ -5,11 +5,7 @@
 // bloom and a motion blur, on the kit's device. What it encoded is read by its passes' labels, a
 // system's labels its own (`SYSTEM_PASSES`).
 import { validateSceneAtmosphere } from '../../../sdk-core/src/scene/core/atmosphere.ts'
-import { resolveSettings, settingsWritten } from '../../../sdk-core/src/contracts/settingRules.ts'
-import { BLOOM_RULES } from '../../../sdk-core/src/contracts/bloomRules.ts'
-import { GAUSSIAN_BLUR_RULES } from '../../../sdk-core/src/contracts/gaussianBlurRules.ts'
-import { MOTION_BLUR_RULES } from '../../../sdk-core/src/contracts/motionBlurOptions.ts'
-import { DEPTH_OF_FIELD_RULES } from '../../../sdk-core/src/contracts/depthOfFieldRules.ts'
+import { settingsWritten } from '../../../sdk-core/src/contracts/settingRules.ts'
 import { EffectChain } from '../../../sdk-core/src/world/effect/chain.ts'
 import { Bloom } from '../../../sdk-core/src/world/effect/bloom.ts'
 import { MotionBlur } from '../../../sdk-core/src/world/effect/motionBlur.ts'
@@ -21,6 +17,7 @@ import { MEMBERS } from './restGridScenes.fixture.ts'
 import { applySkyToRuntime } from '../modules/sky/kit.fixture.ts'
 import { createEffectsGate } from '../modules/effects/world/engine.ts'
 import { families } from '../session/host/families.ts'
+import { resolvedFamilies } from '../session/engine/familySettings.ts'
 import type { EngineContext } from '../session/engine/types.ts'
 import { word } from './render/skyFollow.fixture.ts'
 
@@ -68,13 +65,10 @@ const passesOf = (commands: readonly string[], system: SystemName) =>
     return label !== undefined && SYSTEM_PASSES[system].some((pattern) => pattern.test(label))
   }).length
 
-/** The effects module's word on the chain with the kinds of `off` off, the view's settings of each
- *  kind at their defaults. */
+/** The effects module's word on the chain with the kinds of `off` off, the view's settings at their
+ *  defaults (`resolvedFamilies`). */
 export function effectsOff(...off: EffectKind[]) {
-  const defaults: Record<string, unknown> = resolveSettings(
-    { ...BLOOM_RULES, ...GAUSSIAN_BLUR_RULES, ...MOTION_BLUR_RULES, ...DEPTH_OF_FIELD_RULES },
-    {},
-  )
+  const defaults: Record<string, unknown> = resolvedFamilies({})
   const gate = createEffectsGate((field) => defaults[field])
   for (const kind of off) gate.kinds[kind] = false
   return gate
