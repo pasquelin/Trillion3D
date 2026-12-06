@@ -239,7 +239,8 @@ export function createModuleManager<Name extends string, Context, Instance>(
       if (decision === undefined) layers[source].delete(name)
       else layers[source].set(name, decision)
       written.add(name)
-      revisions[source].set(name, manager.revision(source, name) + 1)
+      const counts = revisions[source]
+      counts.set(name, (counts.get(name) ?? 0) + 1)
     },
     clear: (source, name) => manager.set(source, name, null),
     word: (source, name) => layers[source].get(current(name)),
