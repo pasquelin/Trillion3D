@@ -1,15 +1,16 @@
 // The fog volume's history of a cell is read where the cell stood in the last view (`fogHistoryUV`), run as shipped: a cell behind
 // the last eye stood nowhere in it — its division by a negative w mirrors it across the view, and its depth, below zero, has no
-// slice: not a number, which no bound of the volume tells off (#1676). It falls off the last volume, which keeps none of its history; a cell in front of the eye reads its own place.
+// slice: not a number, which no bound of the volume tells off (#1676). It falls off the last volume, which keeps none of its
+// history; a cell in front of the eye reads its own place.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../materials/texture/shaderRun.fixture.ts'
 import { FOG_PROGRAMS } from '../modules/fog/kit.fixture.ts'
-import { camera, EYE, frameScope, image, previousOf } from './fogVolumeRun.fixture.ts'
+import { camera, EYE, frameScope, image, previousOf, type V3 } from './fogVolumeRun.fixture.ts'
 import { CELL } from './fogScatterRun.fixture.ts'
 
 /** Where the cell `CELL` reads its history, the last view's camera at `lastEye`, this one at `EYE`, both looking down −z. */
-function historyOf(lastEye: [number, number, number]) {
+function historyOf(lastEye: V3) {
   const frame = frameScope(image(camera(EYE), true, {}, { previous: previousOf(camera(lastEye)) }))
   const run = shaderRun<{
     fogHistoryUV: (P: number[]) => number[]
