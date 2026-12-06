@@ -69,11 +69,10 @@ export function typeOf(type: readonly string[], aliases: ReadonlyMap<string, Typ
   return type.join('')
 }
 
-/** A type's kind of component: `u`, `i`, `f` (a half too), `b`, `AI` or `AF`; '' for another. */
+/** A type's kind of component: `u`, `i`, `f`, `h` (a half), `b`, `AI` or `AF`; '' for another. */
 export function kindOf(type: Type) {
   if (type === 'AI' || type === 'AF') return type
-  const letter = LETTER[type] ?? /^(?:vec[234]|mat[234]x[234])([fhiub])$/.exec(type)?.[1] ?? ''
-  return letter === 'h' ? 'f' : letter
+  return LETTER[type] ?? /^(?:vec[234]|mat[234]x[234])([fhiub])$/.exec(type)?.[1] ?? ''
 }
 
 /** A declared value's type of an abstract one: an integer `i32`, a float `f32`. */
@@ -122,7 +121,7 @@ export function binaryType(op: string, a: Type, b: Type): Type {
 }
 
 /** Whether a type's components are of a concrete kind: a number's, not an abstract one nor a bool. */
-const concreteNumber = (type: Type) => ['u', 'i', 'f'].includes(kindOf(type))
+const concreteNumber = (type: Type) => ['u', 'i', 'f', 'h'].includes(kindOf(type))
 
 /** What indexing a value of `type` gives: an array's element, a vector's component, a matrix's
  *  column, a pointer's array's element. */

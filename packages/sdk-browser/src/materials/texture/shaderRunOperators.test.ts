@@ -1,9 +1,10 @@
 // The runner's operators are one implementation (`shaderRunOperators.fixture.ts`, typed by
 // `shaderRunExpressions.fixture.ts`): a test's scope may hand them a precision,
-// `builtins.$b(op, x, y, Math.fround)`, which the runner applies to its float operators alone, never
-// round what they give (a word's result with them) nor answer an operator itself. A private copy is
-// right the day it is written and wrong in silence the day the runner's change (two hash tests went
-// red that way, their copies knowing `>>` once the runner said `>>u`).
+// `builtins.$b(op, x, y, Math.fround)`, a half's apart (`…, Math.fround, halfRound)`), which the
+// runner applies to its float operators alone, never round what they give (a word's result with
+// them) nor answer an operator itself. A private copy is right the day it is written and wrong in
+// silence the day the runner's change (two hash tests went red that way, their copies knowing `>>`
+// once the runner said `>>u`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
@@ -51,10 +52,10 @@ function declared(name: string, own: string, texts: ReadonlyMap<string, string>)
 }
 
 /** The runner's own `$b` handed a precision: an arrow whose whole body is that call on its own three
- *  parameters and a rounding, which the runner applies to its float operators alone (a word's
+ *  parameters and a rounding, a half's operators' second, which the runner applies to its float operators alone (a word's
  *  never) — the one way a scope sets the runner's precision. */
 const AT_PRECISION =
-  /^\(\s*(\w+)[^,]*,\s*(\w+)[^,]*,\s*(\w+)[^)]*\)\s*=>\s*([\w$]+)\.\$b\(\s*\1\s*,\s*\2\s*,\s*\3\s*,\s*[\w.]+\s*\)$/
+  /^\(\s*(\w+)[^,]*,\s*(\w+)[^,]*,\s*(\w+)[^)]*\)\s*=>\s*([\w$]+)\.\$b\(\s*\1\s*,\s*\2\s*,\s*\3\s*,\s*[\w.]+\s*(?:,\s*[\w.]+\s*)?\)$/
 
 /** Whether `value`, a `$b` handed in `own`, is the runner's own operators at a precision: its object
  *  the runner's `builtins`, or a name of it. A rounding around the runner's result would round a
@@ -105,6 +106,10 @@ test('no test hands the runner operators of its own: a scope hands the runner’
     [
       'precision.test.ts',
       'const s = { $b: (op: string, a: V, c: V) => builtins.$b(op, a, c, Math.fround) }',
+    ],
+    [
+      'halves.test.ts',
+      'const s = { $b: (op: string, a: V, c: V) => builtins.$b(op, a, c, Math.fround, halfRound) }',
     ],
     ['shorthand.test.ts', 'const $b = (op, a, b) => a ^ b\nshaderRun(s, n, { $b })'],
     ['assigned.test.ts', 'const scope = {}\nscope.$b = (op, a, b) => a ^ b'],

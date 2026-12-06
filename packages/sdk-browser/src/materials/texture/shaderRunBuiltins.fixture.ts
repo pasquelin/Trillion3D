@@ -59,17 +59,15 @@ export function roundedBy<T>(v: T, round: (x: number) => number, whole: boolean)
 }
 
 /** A binary operator at the precision `round` gives a float, where one is given: a float operator's
- *  (`f`) operands and result rounded, an operator of unknown type's where they are no whole number,
- *  a word's (`u`, `i`) or an abstract integer's (`a`) never. */
-function $b(op: string, a: Value, b: Value, round?: (x: number) => number): Value {
+ *  (`f`) operands and result rounded, a half's (`h`) by `half` where one is given, else by `round`,
+ *  an operator of unknown type's where they are no whole number, a word's (`u`, `i`) or an abstract
+ *  integer's (`a`) never. */
+function $b(op: string, a: Value, b: Value, round?: (x: number) => number, half = round): Value {
   const kind = op[op.length - 1]
   if (!round || kind === 'u' || kind === 'i' || kind === 'a') return operate(op, a, b)
-  const whole = kind !== 'f'
-  return roundedBy(
-    operate(op, roundedBy(a, round, whole), roundedBy(b, round, whole)),
-    round,
-    whole,
-  )
+  const whole = kind !== 'f' && kind !== 'h'
+  const by = kind === 'h' ? half! : round
+  return roundedBy(operate(op, roundedBy(a, by, whole), roundedBy(b, by, whole)), by, whole)
 }
 
 /** A binary operator: a matrix times a vector, otherwise component-wise. */

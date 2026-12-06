@@ -1,8 +1,9 @@
 // `shaderRun`'s built-ins (`shaderRunBuiltins.fixture.ts`) in IEEE-754 binary32, the precision a GPU
 // shades in. What it rounds:
 //  - every float operator (`+f`, `-f`, `*f`, `/f`, `%f`, a float negation), its operands and its
-//    result, once each, as a GPU that neither fuses nor reassociates would, a float literal or
-//    input so rounding where it is read; a word's operator (`u`, `i`) or an abstract integer's
+//    result, once each — a half's (`+h`, `-h`, `*h`, `/h`, `%h`) to the nearest half, binary16 —,
+//    as a GPU that neither fuses nor reassociates would, a float literal or input so rounding where
+//    it is read; a word's operator (`u`, `i`) or an abstract integer's
 //    (`a`) never — a `u32` or an `i32` is exact on 32 bits, an abstract integer at its exact value,
 //    and a hash's word past 2²⁴ rounded to a float's would lose its low bits.
 //    The runner names each operator by its type (`shaderRunExpressions.fixture.ts`) and rounds by
@@ -17,6 +18,7 @@
 // measured with this scope are those of the arithmetic, a lower bound of a device's.
 import { builtins, each, roundedBy, vector, type Vec } from './shaderRunBuiltins.fixture.ts'
 import { cross } from '../../../../../tests/gpu/math/f32Vec3.ts'
+import { halfRound } from '../../../../math/src/float/half.ts'
 
 type Value = number | boolean | Vec
 
@@ -48,7 +50,8 @@ function normalize(v: number | number[]): number | number[] {
 
 /** The runner's operators and the built-ins a shading reads, in binary32. */
 export const F32_SCOPE = {
-  $b: (op: string, a: Value, b: Value) => builtins.$b(op, a, b, Math.fround),
+  // A half's operator (`h`) rounds to the nearest half, every other float one to binary32.
+  $b: (op: string, a: Value, b: Value) => builtins.$b(op, a, b, Math.fround, halfRound),
   // A conversion to `f32` is a float whatever it converts: a word past 2²⁴ rounds.
   f32: each(toF32),
   vec2f: vector(2, toF32),
