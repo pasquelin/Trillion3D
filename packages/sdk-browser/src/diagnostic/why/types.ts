@@ -11,6 +11,10 @@ export interface WhyImage {
   /** Its session's image number (an image held on an answer moves none: it shares the next one's;
    *  a session the world reopens numbers its images from 0 again). */
   frame: number
+  /** The same image's number among its view's own images (`run.viewImages`): what the view's
+   *  noise's clock counts, its last change among them (`FrameHold.noise.changedAt`); the images
+   *  other views drew in between are none of them. */
+  viewImage: number
   /** The same image's number in the world, which no session restarts, and its time since the
    *  world started, whole ms (`FrameMetrics.image`, `imageAtMs`). */
   image: number

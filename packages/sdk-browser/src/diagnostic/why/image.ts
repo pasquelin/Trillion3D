@@ -68,6 +68,7 @@ function noteImage(
     counts = why.counts,
     from = view.role * ROLE_COUNTS
   ring[at + WHY_WORD.frame] = run.frame
+  ring[at + WHY_WORD.viewImage] = run.viewImages
   // The world's stamp (`ImageClock`): the main image of the frame, which the views drawn beside it
   // share; a capture, the last one's.
   ring[at + WHY_WORD.image] = rt.timing.mainImage
