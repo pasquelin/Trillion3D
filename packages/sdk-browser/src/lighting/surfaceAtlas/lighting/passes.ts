@@ -519,8 +519,9 @@ function shadowArgsPass(e: Encoding, { kernels, buffers }: TracedShadows) {
   single(e, kernels.shadowArgs.pipeline(SHADOW_ARGS_ENTRY), args)
 }
 
-// Eight of the pass's own, then the cut's tables.
-const TRACE_NAMES = frameRecord(slots(8 + DAG_READ_TABLE_COUNT))
+/** The names of the shadow trace's own resources, the cut's tables after them. */
+const TRACE_OWN = 8
+const TRACE_NAMES = frameRecord(slots(TRACE_OWN + DAG_READ_TABLE_COUNT))
 const traceEntries = () => {
   const e = encoded()
   const { buffers, views } = e.traced!
@@ -552,7 +553,7 @@ function shadowTracePass(e: Encoding, { kernels, buffers, sceneTrace, views }: T
   names[5] = buffers.masks
   names[6] = e.inputs.lights
   names[7] = e.resources.compactedLightTiles
-  dagReadResourcesAt(views, names, 8)
+  dagReadResourcesAt(views, names, TRACE_OWN)
   const tracing = kernels.shadowTrace.group(names, traceEntries)
   const scene = sceneGroup(kernels.shadowTrace, sceneTrace, SHADOW_TRACE_SCENE)
   fromContext(
