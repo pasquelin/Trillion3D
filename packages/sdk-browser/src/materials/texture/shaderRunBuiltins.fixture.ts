@@ -53,10 +53,10 @@ export function roundedBy<T>(v: T, round: (x: number) => number, whole: boolean)
 
 /** A binary operator at the precision `round` gives a float, where one is given: a float operator's
  *  (`f`) operands and result rounded, an operator of unknown type's where they are no whole number,
- *  a word's (`u`, `i`) never. */
+ *  a word's (`u`, `i`) or an abstract integer's (`a`) never. */
 function $b(op: string, a: Value, b: Value, round?: (x: number) => number): Value {
   const kind = op[op.length - 1]
-  if (!round || kind === 'u' || kind === 'i') return operate(op, a, b)
+  if (!round || kind === 'u' || kind === 'i' || kind === 'a') return operate(op, a, b)
   const whole = kind !== 'f'
   return roundedBy(
     operate(op, roundedBy(a, round, whole), roundedBy(b, round, whole)),
