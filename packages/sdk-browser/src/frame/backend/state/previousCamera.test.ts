@@ -10,7 +10,7 @@ import {
   previousCameraOf,
   previousViewProjectionOf,
 } from './previousCamera.ts'
-import { framesNotDrawn, imageCounted } from '../../loop/imageCount.fixture.ts'
+import { framesNotDrawn, imageCounted, sessionRun } from '../../loop/imageCount.fixture.ts'
 import type { WebgpuPagesRuntime } from '../runtime.ts'
 import type { EngineCamera } from '../../../camera/engineCamera.ts'
 
@@ -23,14 +23,7 @@ const at = (x: number) =>
 
 test('a frame not drawn leaves the camera of the image before, and its retry draws with its own', () => {
   const view = {}
-  const run = {
-    frame: 0,
-    images: 0,
-    viewFrames: 0,
-    viewImages: 0,
-    frameHeld: false,
-    heldEmpty: false,
-  }
+  const run = sessionRun()
   const rt = { views: { active: view }, run } as unknown as WebgpuPagesRuntime
   framesNotDrawn(run, 3)
   // Image 0 drawn at camera 1; a history drawn at it notes its number.
@@ -55,14 +48,7 @@ test('a frame not drawn leaves the camera of the image before, and its retry dra
 // The first image is number 0: a pass that reprojects by the camera of the image before reads its
 // camera at image 1, never the zeros of none.
 test('the camera of image 0 is the image before of image 1', () => {
-  const run = {
-    frame: 0,
-    images: 0,
-    viewFrames: 0,
-    viewImages: 0,
-    frameHeld: false,
-    heldEmpty: false,
-  }
+  const run = sessionRun()
   const rt = { views: { active: {} }, run } as unknown as WebgpuPagesRuntime
   beginCamera(rt, at(1))
   assert.equal(previousViewProjectionOf(rt)[0], 0, 'none before the first image')
