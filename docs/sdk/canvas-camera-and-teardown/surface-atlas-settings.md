@@ -38,9 +38,10 @@ Defaults = view probes' level `ultra` row (`cinematic` same); level `high` has a
   `surfaceAtlasDilationMode` (`0`: 1 two-sided meshes, 2 all).
 - `surfaceAtlasDiffuseColorBoost` (`1`, up to `4`), `surfaceAtlasFastCameraMode` (`false`: lower
   density, half the greatest resolution, twice the captures).
-- Feedback asking for finer pages: `surfaceAtlasFeedback` (`true`), `surfaceAtlasFeedbackTileSize`
-  (`16`, raised to a power of two), `surfaceAtlasFeedbackMinPageHits` (`1`),
-  `surfaceAtlasFeedbackUniqueElements` (`1024`), `surfaceAtlasFeedbackResLevelBias` (`-0.5`), `surfaceAtlasFeedbackHiResLevelBias` (`1`: in its place for a reflected ray).
+- Feedback asking for finer pages, told only by a ray that reads the finest pages (a reflected ray):
+  `surfaceAtlasFeedback` (`true`), `surfaceAtlasFeedbackTileSize` (`16`, raised to a power of two),
+  `surfaceAtlasFeedbackMinPageHits` (`1`), `surfaceAtlasFeedbackUniqueElements` (`1024`),
+  `surfaceAtlasFeedbackHiResLevelBias` (`1`: levels added to the one the ray's cone calls for).
 
 ## Lighting of the imprints' texels
 

@@ -1,6 +1,7 @@
 # Light that bounces
 
-Dynamic, on by default (`bounce: false` turns it off; the `bounce` module, on by default, is a
+Dynamic, on by default (`bounce: false` turns it off, `world.bounce = null` gives it back to the
+quality preset; the `bounce` module, on by default, is a
 switch over it: off, the image `bounce: false` draws, and nothing of it fetched or held). World probes hold a probe cache: a
 per-probe direction map of light, traced through the world field with surface-atlas light
 at hits (`bounce/cache/`, `bounce/probeRayWgsl.ts`, `lighting/surfaceAtlas/hitWgsl.ts`), a budget of
