@@ -347,6 +347,28 @@ fn h()->i32{return i32((c+1)/2);}`
   assert.deepEqual([run.f(), run.g(), run.h()], [-1073741824, -1073741824, 1073741824])
 })
 
+// A module variable or override whose value is a name is of that name's type, `true` or `false` a
+// `bool`: read as a literal, a name was an abstract integer, so an `i32`, and `y/2.0` truncated 1.5
+// to 0; `false`, its `e` read as an exponent, an `f32`.
+test('a module variable or override whose value is a name or a bool literal is of that type', () => {
+  const text = `const h=1.5;
+alias F=f32;
+const t:F=2.5;
+var<private> y=h;
+override z=t;
+var<private> b=false;
+override on=true;
+fn f()->f32{return y/2.0;}
+fn g()->f32{return z/2.0;}`
+  const { values } = programTypes(text)
+  assert.deepEqual(
+    ['y', 'z', 'b', 'on'].map((name) => values.get(name)),
+    ['f32', 'f32', 'bool', 'bool'],
+  )
+  const run = shaderRun<{ f: () => number; g: () => number }>(text, ['f', 'g'], { z: 2.5 })
+  assert.deepEqual([run.f(), run.g()], [0.75, 1.25])
+})
+
 // WGSL zeroes a matrix declared with no value, of every shape the runner builds: it knew the zero
 // of a 4×4 and a 3×3 alone, `var l: mat2x3<f32>;` threw.
 test('a matrix declared with no value is the zero matrix, of every shape the runner builds', () => {

@@ -262,6 +262,15 @@ export function callType(name: string, args: readonly Type[], types: ProgramType
   return FIXED[name] ?? ''
 }
 
+/** The type of a module declaration's value of one token, `token`: `true` or `false` a `bool`, a
+ *  name the type of the value it names declared before (`values`, '' unknown), a number its
+ *  literal's. */
+function valueType(token: string, values: ReadonlyMap<string, Type>): Type {
+  if (token === 'true' || token === 'false') return 'bool'
+  if (/^[A-Za-z_]/.test(token)) return values.get(token) ?? ''
+  return literalType(token)
+}
+
 /** The text of `source` outside every brace: its module-scope declarations. */
 function moduleScope(source: string) {
   let depth = 0,
@@ -289,7 +298,7 @@ export function programTypes(text: string): ProgramTypes {
     const inferred = type
       ? typeOf(tokens(type), aliases)
       : head.length === 1
-        ? literalType(head[0])
+        ? valueType(head[0], values)
         : head[call] === '('
           ? callType(call > 1 ? typeOf(head.slice(0, call), aliases) : head[0], [], NO_TYPES)
           : ''
