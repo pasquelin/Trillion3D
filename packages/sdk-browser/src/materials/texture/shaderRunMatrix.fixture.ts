@@ -1,10 +1,13 @@
 // The WGSL matrices `shaderRun` (`shaderRun.fixture.ts`) runs a shader with, and their products
 // with a vector, in JavaScript double precision.
 
+/** What a matrix's constructor is given: its scalars, its columns, or none. */
+export type Parts = Array<number | number[]>
+
 /** The columns of `rows` components a matrix's constructor of `count` columns makes of `values`:
  *  its scalars or its columns, end to end, cut in columns; zeros where it is given none, as WGSL's
  *  constructor of no argument is the zero matrix. */
-export function columnsOf(values: Array<number | number[]>, rows: number, count: number) {
+export function columnsOf(values: Parts, rows: number, count: number) {
   const flat = values.length ? values.flat() : new Array<number>(rows * count).fill(0)
   return Array.from({ length: count }, (_, k) => flat.slice(rows * k, rows * k + rows))
 }
@@ -40,7 +43,7 @@ export class Mat3 {
   }
 
   /** The matrix of `count` columns of `values`, built as WGSL's constructor builds it (`columnsOf`). */
-  static of(values: Array<number | number[]>, count: number) {
+  static of(values: Parts, count: number) {
     return new Mat3(columnsOf(values, 3, count))
   }
 
@@ -73,7 +76,7 @@ export class Mat2Rows {
   }
 
   /** The matrix of `count` columns of `values`, built as WGSL's constructor builds it (`columnsOf`). */
-  static of(values: Array<number | number[]>, count: number) {
+  static of(values: Parts, count: number) {
     return new Mat2Rows(columnsOf(values, 2, count))
   }
 }
