@@ -110,3 +110,20 @@ test('an instanced decal mesh is one decal a placement it draws: one hidden is l
   decals.sync(api)
   assert.deepEqual(placedAt(), [0, 1, 2])
 })
+
+test('a report that throws leaves no identifier behind: the decal is added once its box has extent', () => {
+  const { scene, members } = world()
+  const flat = object.mesh(geometry.plane(1, 1), material.deferredDecal())
+  scene.add(flat)
+  members.take()
+  const api = session()
+  let throws = true
+  const decals = createWorldDecals(members.decals, () => {
+    if (throws) throw new Error('the report failed')
+  })
+  assert.throws(() => decals.sync(api), /the report failed/)
+  throws = false
+  flat.geometry = geometry.box(1, 1, 1)
+  decals.sync(api)
+  assert.equal(api.store.count, 1, 'added, not set under an identifier the store never held')
+})

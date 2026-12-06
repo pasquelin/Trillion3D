@@ -68,8 +68,7 @@ export function createMeshRecords<Api, R extends { readonly id: string }>(
     let stored = held.length
     const fresh = stored
     while (held.length < wanted) held.push(`${kind.prefix}${next++}`)
-    let kept = 0,
-      leaves = true
+    let kept = 0
     try {
       const records = kind.recordsOf(mesh, held.slice(0, wanted), drawn, report)
       // A mesh that gives no record holds none: what it held is removed.
@@ -81,20 +80,23 @@ export function createMeshRecords<Api, R extends { readonly id: string }>(
           stored = at + 1
         }
       })
-      leaves = false
     } catch (error) {
-      if (!kind.refusesThrows) throw error
-      leaves = false
-      report(mesh, error)
+      // A throw that leaves the frame keeps what the store holds, the identifiers it never added forgotten.
+      if (!kind.refusesThrows) {
+        kept = stored
+        throw error
+      }
       kept = 0
+      report(mesh, error)
     } finally {
-      // A throw that leaves the frame keeps what the store holds, the identifiers it never added
-      // forgotten; else the placements drawn no more are removed.
-      if (leaves) kept = stored
-      else for (const id of held.slice(kept, stored)) kind.remove(api, id)
-      held.length = kept
+      // The mesh's identifiers set first, then those of the placements drawn no more removed from the store.
       if (kept) ids.set(mesh, held)
       else ids.delete(mesh)
+      try {
+        for (let at = kept; at < stored; at++) kind.remove(api, held[at]!)
+      } finally {
+        held.length = kept
+      }
     }
   }
   return {
