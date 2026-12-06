@@ -3,6 +3,7 @@ import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import {
   boxBehindPlane,
   boxOverlapsSphere,
+  gridCellOf,
   rayBoxSpan,
   rayConeSpan,
   rayInverseDirection,
@@ -142,7 +143,7 @@ fn ${LIGHT_GRID_ENTRY}(@builtin(global_invocation_id) id:vec3u){
 export const lightGridLookupWgsl = (binding: number) =>
   wgslBlock(
     `LIGHT_GRID_LOOKUP_WGSL(${binding})`,
-    [],
+    [gridCellOf],
     `@group(0) @binding(${binding}) var lightGrid:texture_storage_2d<r32uint,read>;
 /** The lights a point can be reached by: how many, where the cell's list begins in ranks (a marker when every light counts), and what the ranks are read with: the suns, the bytes of a rank and where the lists begin. */
 struct LitCell{count:u32,offset:u32,suns:u32,bytes:u32,dataAt:u32,}
@@ -158,10 +159,9 @@ fn litCellOf(point:vec3f)->LitCell{
   let res=lgWord(${H.resolution}u);
   let p=point-boundMin;
   let d=boundMax-boundMin;
-  let last=vec2i(i32(res)-1);
-  let uvx=clamp(vec2i(floor(f32(res)*p.yz/d.yz)),vec2i(0),last);
-  let uvy=clamp(vec2i(floor(f32(res)*p.xz/d.xz)),vec2i(0),last);
-  let uvz=clamp(vec2i(floor(f32(res)*p.xy/d.xy)),vec2i(0),last);
+  let uvx=gridCellOf(p.yz,d.yz,res);
+  let uvy=gridCellOf(p.xz,d.xz,res);
+  let uvz=gridCellOf(p.xy,d.xy,res);
   let cells=res*res;
   let countsAt=lgWord(${H.countsAt}u);
   let axis=lgWord(${H.axis}u);
