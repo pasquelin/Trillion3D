@@ -3,15 +3,17 @@ import { MATHS_FORMS, MATHS_HOME, MATHS_ORACLES } from './scripts/lint/lint-math
 import { UNBOUNDED_SPREADS } from './scripts/lint/lint-spread.ts'
 import { CAPPED_BUFFERS, MEMORY_DOORS, MEMORY_MADE } from './scripts/lint/lint-buffers.ts'
 import { INDEX_READERS, RAW_INDEX } from './scripts/lint/lint-corners.ts'
+import { IMAGE_BEFORE } from './scripts/lint/lint-image-before.ts'
 import js from '@eslint/js'
 import tseslint from 'typescript-eslint'
 import globals from 'globals'
 
 /** The `no-restricted-syntax` entries refused in every file: a list spread into a call of any
- *  number of arguments (`scripts/lint/lint-spread.ts`) and a buffer capped by `maxByteLength`
- *  (`scripts/lint/lint-buffers.ts`). A later block that sets the rule for its own files replaces
- *  them there, so it spreads them too. */
-const EVERY_FILE = [...UNBOUNDED_SPREADS, ...CAPPED_BUFFERS]
+ *  number of arguments (`scripts/lint/lint-spread.ts`), a buffer capped by `maxByteLength`
+ *  (`scripts/lint/lint-buffers.ts`) and a comparison with the image before written by hand on a
+ *  runtime's count (`scripts/lint/lint-image-before.ts`). A later block that sets the rule for its
+ *  own files replaces them there, so it spreads them too. */
+const EVERY_FILE = [...UNBOUNDED_SPREADS, ...CAPPED_BUFFERS, ...IMAGE_BEFORE]
 
 export default tseslint.config(
   {
