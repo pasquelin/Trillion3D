@@ -24,7 +24,7 @@ const drawnPlacements = (mesh: Mesh): readonly number[] =>
 export type MeshRefusal = (mesh: Mesh, error: unknown) => void
 
 /** A kind of record a session's store holds for the meshes that wear its material. */
-export type MeshRecordKind<Api, R extends { readonly id: string }> = {
+type MeshRecordKind<Api, R extends { readonly id: string }> = {
   /** The identifiers' prefix, a count after it. */
   prefix: string
   /** Whether a mesh of the set wears the kind's material. */
@@ -68,7 +68,8 @@ export function createMeshRecords<Api, R extends { readonly id: string }>(
     let stored = held.length
     const fresh = stored
     while (held.length < wanted) held.push(`${kind.prefix}${next++}`)
-    let kept = 0
+    let kept = 0,
+      leaves = true
     try {
       const records = kind.recordsOf(mesh, held.slice(0, wanted), drawn, report)
       // A mesh that gives no record holds none: what it held is removed.
@@ -80,15 +81,21 @@ export function createMeshRecords<Api, R extends { readonly id: string }>(
           stored = at + 1
         }
       })
+      leaves = false
     } catch (error) {
       if (!kind.refusesThrows) throw error
+      leaves = false
       report(mesh, error)
       kept = 0
+    } finally {
+      // A throw that leaves the frame keeps what the store holds, the identifiers it never added
+      // forgotten; else the placements drawn no more are removed.
+      if (leaves) kept = stored
+      else for (const id of held.slice(kept, stored)) kind.remove(api, id)
+      held.length = kept
+      if (kept) ids.set(mesh, held)
+      else ids.delete(mesh)
     }
-    for (const id of held.slice(kept, stored)) kind.remove(api, id)
-    held.length = kept
-    if (kept) ids.set(mesh, held)
-    else ids.delete(mesh)
   }
   return {
     /** The session changed: its store starts empty. */
