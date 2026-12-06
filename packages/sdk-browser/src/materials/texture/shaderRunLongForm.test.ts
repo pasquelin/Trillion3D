@@ -62,3 +62,35 @@ fn column()->vec2<f32>{return mat2x2<f32>()[1];}`,
   assert.deepEqual(run.zero(), [0, 0, 0])
   assert.deepEqual(run.column(), [0, 0])
 })
+
+test('a half constructor, long or short, or a conversion to f16 runs and rounds each component to the nearest half', () => {
+  const run = shaderRun<{
+    vector: (a: number) => number[]
+    short: (a: number) => number[]
+    matrix: (a: number) => number[][]
+    zero: () => number[][]
+    scalar: (a: number) => number
+  }>(
+    `fn vector(a:f32)->vec2<f16>{return vec2<f16>(a,1.0006);}
+fn short(a:f32)->vec3h{return vec3h(a);}
+fn matrix(a:f32)->mat2x2<f16>{return mat2x2<f16>(a,1.0,2.0,3.0);}
+fn zero()->mat3x2<f16>{return mat3x2<f16>();}
+fn scalar(a:f32)->f16{return f16(a);}`,
+    ['vector', 'short', 'matrix', 'zero', 'scalar'],
+    F32_SCOPE,
+  )
+  // Halves near 1 are 2⁻¹⁰ apart: 1.0004 is nearest 1, 1.0006 nearest 1 + 2⁻¹⁰; 2049 lies between
+  // the halves 2048 and 2050, a tie that goes to the even one.
+  assert.deepEqual(run.vector(1.0004), [1, 1 + 2 ** -10])
+  assert.deepEqual(run.short(2049), [2048, 2048, 2048])
+  assert.equal(run.scalar(2051), 2052)
+  assert.deepEqual([...run.matrix(1.0006)[0]], [1 + 2 ** -10, 1])
+  assert.deepEqual(
+    [0, 1, 2].map((k) => [...run.zero()[k]]),
+    [
+      [0, 0],
+      [0, 0],
+      [0, 0],
+    ],
+  )
+})
