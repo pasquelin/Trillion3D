@@ -118,7 +118,7 @@ const NO_LIGHT = new Uint32Array(1)
 
 /**
  * Pushes the store to the GPU if and only if its revision has changed since the last image, or the
- * lights were turned on or off (`WebgpuLightState.lampsOn`): off, the buffer counts no light — the
+ * lights were turned on or off (`WebgpuLightState.lampsOn`, a turn setting `uploadedEpoch` back): off, the buffer counts no light — the
  * store's, the simple ones, the suns' ranks —, so no pass that walks it lights by one. A store grown past the buffer's slots
  * gets a new buffer first, the old one released: its holders — the tile pass, the resolve, the blend pass, bounce — compare the
  * buffer they bound with `lights.buffer` and bind the new one. The strengths go up as the store holds them: the exposure is no
@@ -137,12 +137,8 @@ export function uploadSceneLights(device: GPUDevice, lights: WebgpuLightState) {
     lights.uploadedEpoch = -1
   }
   const { simple } = store
-  if (lights.uploadedLamps !== lights.lampsOn) {
-    lights.uploadedLamps = lights.lampsOn
-    lights.uploadedEpoch = -1
-  }
   const storeMoved = lights.uploadedEpoch !== store.epoch
-  // Off, the simple lights counted none since the turn wrote the buffer: their moves write nothing.
+  // Off, the simple lights counted none since the turn wrote the buffer (`lampsTurns`): their moves write nothing.
   if (!storeMoved && (lights.uploadedSimple === simple.epoch || !lights.lampsOn)) return false
   lights.uploadedSimple = simple.epoch
   // Lights handed at every image (a particle's) move the simple slots alone: the store's are not written again.
