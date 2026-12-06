@@ -6,6 +6,7 @@ import type { EngineCamera } from '../../../camera/engineCamera.ts'
 import { FOG_SUN_LIGHT_PATTERN_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import { fogSettingsOf } from '../../../frame/render/fogSettings.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import { shiningSunSlot } from '../../../frame/backend/state/lights.ts'
 import { forgetGroup, heldGroup, type HeldGroup } from '../../../gpu/bind/bindIdentity.ts'
 import { computeUniformEntry } from '../../../gpu/core/computeBindings.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
@@ -268,10 +269,10 @@ function cameraOf({ eye, world, projection, perspective }: EngineCamera): SunFog
   return bounds
 }
 
-/** The sun the volume lights, where it wears a light pattern this view draws (`lightPatternsDrawn`: the light patterns module runs) and the atlas gives the volume none of it. */
+/** The sun the volume lights, where it shines (`shiningSunSlot`: none while the lights are off), wears a light pattern this view
+ *  draws (`lightPatternsDrawn`: the light patterns module runs) and the atlas gives the volume none of it. */
 function sunWithoutAtlas(rt: WebgpuPagesRuntime) {
-  const { store } = rt.lights
-  const slot = store.forwardDirectionalSlot
+  const slot = shiningSunSlot(rt.lights)
   if (slot < 0 || !lightPatternsDrawn(rt)) return undefined
   const frame = rt.lights.lightPattern
   const inAtlas =
