@@ -150,9 +150,10 @@ export function shadowSetup(
   setup.device = device
   setup.settings = settings
   setup.beerFormat = beerFormat
-  // No light has a map to make while the volumes cast no shadows (the grids of the voxel-grid pipeline are still built).
+  // No light has a map to make while the volumes cast no shadows (the grids of the voxel-grid pipeline are still built), nor
+  // while the lights are off (`lampsOn`), whatever slices the last plan left them.
   const { lights } = setup
-  if (placed && settings('densityVolumesShadows'))
+  if (placed && settings('densityVolumesShadows') && rt.lights.lampsOn)
     shadowLightsOf(rt.lights.store, setup.kinds, lights)
   else if (lights.length) lights.length = 0
   // The adaptive maps keep samples a texel: their resolution is halved until their lists and blocks fit the device's largest binding.
