@@ -9,7 +9,6 @@ import type { Capture } from '../../../tests/kit/server/staticServer.ts'
 import type { BenchSettings } from '../harness/benchSettings.ts'
 import { REPOSITORY_ROOT, readJson } from '../../../scripts/git/repository-files.ts'
 import { git } from '../../../scripts/git/git-paths.ts'
-import { parseArgs } from '../harness/flags.ts'
 
 /** The published references, one folder per scene: its `reference.json`, in git. */
 export const REFERENCES_DIR = resolve(import.meta.dirname, './data')
@@ -36,16 +35,34 @@ export const REFERENCE_ARGS = [
   'overview,ground,street',
 ]
 
+/** The flags `references/reference.ts` reads itself, each with a value: the bench never sees them. */
+const OWN_FLAG = /^--(scene|references)(?:=(.*))?$/
+
+/** `argv` split into its own flags (`OWN_FLAG`) and the rest. An own flag without a value, with an
+ *  empty one or followed by another flag is refused by name; the flag after it is never taken. */
+function ownFlags(argv: string[]) {
+  const own = new Map<string, string>()
+  const rest: string[] = []
+  for (let i = 0; i < argv.length; i++) {
+    const match = OWN_FLAG.exec(argv[i])
+    if (!match) {
+      rest.push(argv[i])
+      continue
+    }
+    const value = match[2] ?? argv[i + 1]
+    if (!value || value.startsWith('--')) throw new Error(`--${match[1]} needs a value`)
+    if (match[2] === undefined) i++
+    own.set(match[1], value)
+  }
+  return { own, rest }
+}
+
 /** What `references/reference.ts` is asked: its scenes, where it writes the records and the images
  *  (`--references <dir>`: both there), and the bench flags left, which the bench reads. */
 export function referenceRun(argv: string[]) {
-  const own = parseArgs(argv)
+  const { own, rest } = ownFlags(argv)
   const scenes = (own.get('scene') ?? REFERENCE_SCENES.join(',')).split(',').filter(Boolean)
   const asked = own.get('references')
-  const rest = argv.filter(
-    (arg, i) =>
-      !/^--(scene|references)(=|$)/.test(arg) && !/^--(scene|references)$/.test(argv[i - 1] ?? ''),
-  )
   return {
     scenes,
     rest,

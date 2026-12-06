@@ -54,3 +54,14 @@ test('--references writes the records and the images in the folder it names', ()
   assert.equal(fallback.dir, REFERENCES_DIR)
   assert.equal(fallback.images, REFERENCE_IMAGES_DIR)
 })
+
+test('--references and --scene without a value are refused by name, the flag after them kept', () => {
+  for (const name of ['references', 'scene']) {
+    const refused = new RegExp(`--${name} needs a value`)
+    assert.throws(() => referenceRun([`--${name}`]), refused, 'no value')
+    assert.throws(() => referenceRun([`--${name}=`]), refused, 'an empty value')
+    assert.throws(() => referenceRun([`--${name}`, '']), refused, 'an empty value')
+    assert.throws(() => referenceRun([`--${name}`, '--visible']), refused, 'a flag after it')
+  }
+  assert.deepEqual(referenceRun(['--references=/tmp/refs', '--visible']).rest, ['--visible'])
+})
