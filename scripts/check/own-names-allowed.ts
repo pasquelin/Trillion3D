@@ -127,12 +127,6 @@ export const ALLOWED: readonly Allowed[] = [
   // that name it.
   { file: 'bench/perf/browser/support/scenesLoading.ts', terms: [THREE_JS] },
   { file: 'bench/runner/trajectory/poses.ts', terms: [THREE_JS] },
-  // The frame census records each resource's digest as twelve random letters and digits, which can
-  // spell any initials by chance (`jglxb2ueXC59`): its digest values, never its names.
-  {
-    file: 'packages/sdk-browser/src/frame/slots/census.golden.json',
-    line: /^\s*"[^"]+": "[\w-]{12} \d+",?$/,
-  },
 ]
 
 /** `hits` without the allowed ones, and the entries of `allowed` that allow none: a guard moved
