@@ -14,6 +14,7 @@ import {
   INDIRECT_HISTORY_MOST,
   REFLECTION_HISTORY_MOST,
 } from '../../../packages/sdk-browser/src/lighting/screenSpaceTracing/denoise/accumulationWgsl.ts'
+import { SCREEN_REFLECTION_FILTER_MOST } from '../../../packages/sdk-browser/src/lighting/screenSpaceTracing/temporalWgsl.ts'
 import { resolveSettings } from '../../../packages/sdk-core/src/contracts/settingRules.ts'
 import {
   SCREEN_SPACE_TRACING_RULES,
@@ -81,10 +82,17 @@ test('the screen traces spread, forget by the histories the engine counts where 
       screenSpaceTracing: resolveSettings(SCREEN_SPACE_TRACING_RULES, options),
     } as unknown as Parameters<typeof law.forgets>[1])
   assert.equal(forgets({}), 0, 'the scene’s method: no screen history')
-  assert.equal(forgets({ reflectionTraceKind: 'screen' }), imagesToForget(7), 'one eighth an image')
+  assert.equal(
+    forgets({ reflectionTraceKind: 'screen' }),
+    imagesToForget(SCREEN_REFLECTION_FILTER_MOST),
+    'one eighth an image',
+  )
   const both = { reflectionTraceKind: 'screen', globalIlluminationMethod: 'screen' } as const
   assert.equal(forgets(both), imagesToForget(INDIRECT_HISTORY_MOST), 'the accumulation, the longer')
-  assert.equal(forgets({ ...both, screenGiDenoiserTemporal: false }), imagesToForget(7))
+  assert.equal(
+    forgets({ ...both, screenGiDenoiserTemporal: false }),
+    imagesToForget(SCREEN_REFLECTION_FILTER_MOST),
+  )
   const denoised = { reflectionTraceKind: 'screen', screenReflectionDenoiser: true } as const
   assert.equal(
     forgets(denoised),
