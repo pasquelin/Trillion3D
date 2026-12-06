@@ -47,7 +47,7 @@ export function useWebgpuView(rt: WebgpuPagesRuntime, view: WebgpuView) {
   views.active = view
   followDrawnDiagnostic(run, from.overrides, view.overrides)
   tradeCamera(run.gate, from, view)
-  // The images drawn while a view is aside are other views': its histories did not follow them (`imagesSinceChange`).
+  // The images drawn while a view is aside are other views': its histories and its noise did not follow them (`viewImages`, `imagesSinceChange`).
   run.gate.hold.noise.away -= run.images
   from.hold = run.gate.useViewHold(view.hold)
   run.gate.hold.noise.away += run.images
