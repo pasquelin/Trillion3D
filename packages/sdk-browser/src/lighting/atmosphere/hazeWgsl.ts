@@ -1,5 +1,6 @@
 import { HALF_MAX } from '../../../../math/src/wgsl/constants.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
+import { uvToNdc } from '../../../../math/src/wgsl/projection.ts'
 import { ATMOSPHERE_SLOT } from '../../../../sdk-core/src/scene/core/atmospherePack.ts'
 import { AIR_RAY_WGSL } from './airRayWgsl.ts'
 import { EYE_FLOOR, VIEW_SLOT } from './layout.ts'
@@ -196,7 +197,7 @@ fn hazeMain(@builtin(global_invocation_id) id:vec3u){
  if(frame.hidden.x!=0.0||id.x>=AERIAL_WIDTH||id.y>=AERIAL_WIDTH||id.z>=AERIAL_SLICES){return;}
  let index=cellIndex(id);
  let uv=(vec2f(id.xy)+0.5)/f32(AERIAL_WIDTH);
- let seen=airRay(vec2f(uv.x*2.0-1.0,1.0-uv.y*2.0));
+ let seen=airRay(uvToNdc(uv));
  let ray=froxelOf(seen.origin,seen.dir,id.z,atmo(${ATMOSPHERE_SLOT.scatteredFactor}u).w);
  if(!ray.inside){
   storeHaze(id,index,${clear});${
@@ -223,7 +224,13 @@ fn hazeMain(@builtin(global_invocation_id) id:vec3u){
      : ''
  }
 }`,
-    [HAZE_CELL_WGSL, HAZE_FROXEL_WGSL, HAZE_VIEW_WGSL, ...(separate ? [VOLUME_STORE_WGSL] : [])],
+    [
+      HAZE_CELL_WGSL,
+      HAZE_FROXEL_WGSL,
+      HAZE_VIEW_WGSL,
+      uvToNdc,
+      ...(separate ? [VOLUME_STORE_WGSL] : []),
+    ],
     shape,
   )
 }

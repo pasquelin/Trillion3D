@@ -1,4 +1,5 @@
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
+import { uvToNdc } from '../../../../math/src/wgsl/projection.ts'
 import {
   SCREEN_SPACE_BINDINGS,
   SCREEN_SPACE_INPUTS_WGSL,
@@ -41,7 +42,7 @@ const FIRST_PIXEL = `
 fn reductionFirstColor(pixel:vec2u)->Reduced{
  let min_=vec2f(0.5)*ssView.size.zw;
  let uv=clamp((vec2f(pixel)+vec2f(0.5))*ssView.size.zw,min_,vec2f(1.0)-min_);
- let screen=vec2f(uv.x*2.0-1.0,1.0-uv.y*2.0);
+ let screen=uvToNdc(uv);
  let deviceZ=hizOpaqueDepth(vec2i(floor(uv*ssView.size.xy)));
  let depth=ssSceneDepth(deviceZ);
  let thisClip=vec4f(screen,deviceZ,1.0);
@@ -148,7 +149,7 @@ fn reduceFirst(@builtin(global_invocation_id) id:vec3u,@builtin(workgroup_id) gr
  let first=reductionFirstColor(id.xy);
  reduceGroup(index,group.xy,first.color,first.depth,0u);
 }`,
-    [SCREEN_SPACE_INPUTS_WGSL, SCREEN_SPACE_REPROJECT_WGSL, VECTOR_CODEC_WGSL],
+    [SCREEN_SPACE_INPUTS_WGSL, SCREEN_SPACE_REPROJECT_WGSL, VECTOR_CODEC_WGSL, uvToNdc],
   )
 
 /** The second pass's program: reduceLower reduces level 1 into levels 2 to 4; it writes level 2 itself and hands 3 and 4 to storeLevel. */
