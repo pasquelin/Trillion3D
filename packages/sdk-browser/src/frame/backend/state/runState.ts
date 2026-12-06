@@ -13,7 +13,7 @@ import { newHeldCensus } from '../../../diagnostic/why/heldCensus.ts'
 import { createChangedRuns } from '../../../geometry/residency/ranges.ts'
 import { createImageDelay } from '../../loop/imageDelay.ts'
 
-/** The frame's counters and what the last image showed. */
+/** The frame's counters: what it drew, what it set aside and the images it counted. */
 function runCounters(
   clearColor: number,
 ): Pick<
@@ -36,15 +36,6 @@ function runCounters(
   | 'timedSamples'
   | 'imagesCut'
   | 'imageCutParts'
-  | 'diagnostic'
-  | 'shownDiagnostic'
-  | 'meshEdges'
-  | 'diagnosticPixelError'
-  | 'lastCamera'
-  | 'gpuSelection'
-  | 'hizPyramidFresh'
-  | 'depthDrawn'
-  | 'gpuMetricsReady'
 > {
   return {
     clearColor,
@@ -65,6 +56,23 @@ function runCounters(
     timedSamples: 0,
     imagesCut: 0,
     imageCutParts: 0,
+  }
+}
+
+/** What the last image showed: its diagnostic view, its camera and the passes it left fresh. */
+function runShown(): Pick<
+  WebgpuRunState,
+  | 'diagnostic'
+  | 'shownDiagnostic'
+  | 'meshEdges'
+  | 'diagnosticPixelError'
+  | 'lastCamera'
+  | 'gpuSelection'
+  | 'hizPyramidFresh'
+  | 'depthDrawn'
+  | 'gpuMetricsReady'
+> {
+  return {
     diagnostic: 'beauty',
     shownDiagnostic: 'beauty',
     meshEdges: null,
@@ -245,6 +253,7 @@ export function createWebgpuRunState(
 ): WebgpuRunState {
   return {
     ...runCounters(clearColor),
+    ...runShown(),
     ...createWebgpuBudgetState(),
     ...runDraws(),
     ...runPages(),
