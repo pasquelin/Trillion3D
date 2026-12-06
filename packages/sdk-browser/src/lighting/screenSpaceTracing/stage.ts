@@ -16,7 +16,7 @@ import { viewKey } from '../../frame/backend/state/viewKey.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { skyLightReadOf } from '../../frame/render/skyLightState.ts'
-import { noiseFrame } from '../../frame/render/noiseFrame.ts'
+import { noiseFrame, viewImages } from '../../frame/render/noiseFrame.ts'
 import { wantsContractLighting } from '../../frame/prepare/lit.ts'
 import { drawsLit } from '../../visibility/shader/shadeMode.ts'
 import { viewProbeVectors } from '../bounce/screen/vectorSource.ts'
@@ -385,8 +385,9 @@ export function screenSpaceFrameInputs(
   ))
 }
 
-/** The denoiser run of this image: its samples, its pre-convolutions and whether it accumulates over the images. */
-function denoiseRun(
+/** The denoiser run of this image: its samples, its pre-convolutions and whether it accumulates over the images, numbered among the view's
+ *  own images (`viewImages`): one another view drew between two of them leaves its history whole. */
+export function denoiseRun(
   rt: WebgpuPagesRuntime,
   samples: number,
   preConvolution: number,
@@ -397,7 +398,7 @@ function denoiseRun(
     samples,
     preConvolution,
     temporal,
-    frame: rt.run.images,
+    frame: viewImages(rt.run),
     cut: !!frame.historyCut,
     noiseFrame: noiseFrame(rt) % 8,
     exposure: frame.preExposure ?? 1,
