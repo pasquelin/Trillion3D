@@ -1,4 +1,5 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
+import { pixelToNdc } from '../../../../math/src/wgsl/projection.ts'
 import { DEFERRED_BINDINGS } from './bindings.ts'
 import {
   TILE_CLASS,
@@ -21,7 +22,7 @@ import { VIEW_WGSL } from './worldAtWgsl.ts'
  */
 export const TILE_VERTEX_WGSL = wgslBlock(
   'TILE_VERTEX_WGSL',
-  [VIEW_WGSL],
+  [VIEW_WGSL, pixelToNdc],
   `
 override TILE_CLASS:u32=0u;
 @group(0) @binding(${DEFERRED_BINDINGS.tileList}) var<storage,read> tileList:array<u32>;
@@ -30,7 +31,7 @@ override TILE_CLASS:u32=0u;
  let stride=((size.x+${TILE_PIXELS - 1}u)/${TILE_PIXELS}u)*((size.y+${TILE_PIXELS - 1}u)/${TILE_PIXELS}u);
  let packed=tileList[TILE_CLASS*stride+instance];
  let pixel=(vec2f(vec2u(packed&0xffffu,packed>>16u))+vec2f(f32(corner&1u),f32(corner>>1u)))*${TILE_PIXELS}.0;
- return vec4f(pixel.x/view.viewport.x*2.0-1.0,1.0-pixel.y/view.viewport.y*2.0,0.0,1.0);
+ return vec4f(pixelToNdc(pixel,view.viewport.xy),0.0,1.0);
 }`,
 )
 
