@@ -38,6 +38,15 @@ export const viewImages = (run: WebgpuPagesRuntime['run']) => run.images - run.g
 export const viewFrames = (run: WebgpuPagesRuntime['run']) =>
   run.frame - run.gate.hold.noise.framesAway
 
+/** Sets the drawn view's counts aside (`sign` -1, as it leaves) or takes them back (`sign` 1, as it
+ *  is drawn again) at the session's image and frame: what other views draw meanwhile lands in its
+ *  `away` and `framesAway` (`viewImages`, `viewFrames`, `useWebgpuView`). */
+export function setViewCountsAside(run: WebgpuPagesRuntime['run'], sign: 1 | -1) {
+  const clock = run.gate.hold.noise
+  clock.away += sign * run.images
+  clock.framesAway += sign * run.frame
+}
+
 /** Anchors the drawn view's noise at the session's image `image` (`noiseFrame`). */
 export function anchorNoise(clock: ReturnType<typeof noiseClock>, image: number) {
   clock.anchor = image
