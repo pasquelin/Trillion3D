@@ -82,10 +82,9 @@ export interface WebgpuLightState {
   /** Whether the lights shine this image (`lampsShine`, the setting `directLights`), followed at its
    *  lights' start (`encodeDirectLights`): off, the buffer goes up with no light counted. */
   lampsOn: boolean
-  /** `lampsOn` as the buffer last went up: a turn of it writes the buffer again (`uploadSceneLights`). */
-  uploadedLamps: boolean
   /** How many times `lampsOn` turned: a turn is a change of the light's transport
-   *  (`lightTransportEpoch`), as a light added or removed is. */
+   *  (`lightTransportEpoch`), as a light added or removed is, and writes the buffer again
+   *  (`uploadedEpoch`). */
   lampsTurns: number
   uploadedEpoch: number // store revision already pushed: an image with no change writes nothing
   /** The simple lights' epoch already pushed (`SimpleLights.epoch`). */
@@ -125,7 +124,6 @@ export function createWebgpuLightState(store?: SceneLightStore): WebgpuLightStat
     casters: undefined,
     casterPeak: createCasterPeak(),
     lampsOn: true,
-    uploadedLamps: true,
     lampsTurns: 0,
     uploadedEpoch: 0,
     uploadedSimple: -1,
