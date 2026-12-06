@@ -9,8 +9,8 @@
  * none. Divided by a negative depth, it lands mirrored through the screen's centre, and reads
  * another surface's light there.
  *
- * The world: a polished metal floor, a gate of two glossy grey pillars a hand's breadth before the
- * eye at rest, a block that gives off a blue light of its own gliding and stopping 0.6 m above the
+ * The world: a polished metal floor, a gate of two glossy grey pillars whose faces stand 0.45 m
+ * before the eye at rest, a block that gives off a blue light of its own gliding and stopping 0.6 m above the
  * floor beyond them, its reflection in the floor below it. The camera backs out through the gate:
  * it starts 4 m ahead of its rest along the floor and stops 0.45 m behind the pillars' front faces.
  * Whatever lies ahead of the eye closer than one image's step was behind the eye an image before:
@@ -23,8 +23,8 @@
  *   fast       4      0.089   0.18   0.36   0.89
  *   veryFast   16     0.36    0.71   1.4    3.6
  *
- * so a pillar's face stood behind the last eye at 12 images a second very fast and on a page at 60
- * very fast: the proof's plain and page regimes each play one such case (`ghostProof.ts`).
+ * so a pillar's face stood behind the last eye fast at 12 images a second, and very fast at 60, 30
+ * and 12: the proof's plain and page regimes each play one such case (`ghostProof.ts`).
  *
  * The view's settings name the screen's method for both (`reflectionTraceKind`,
  * `globalIlluminationMethod`: `'screen'`), its reflections through their temporal filter even
@@ -44,17 +44,10 @@
  * as still. A ray the screen cannot answer takes the sky light, never black: the chart declares no
  * mirror's places. The block's mark is its blue: hidden, a grey (`colourMark`).
  */
-import type {
-  Chart,
-  ChartBox,
-  ChartEngine,
-  ChartNode,
-  ChartPose,
-  GhostDressed,
-  Vec3,
-} from './chart.ts'
+import type { Chart, ChartBox, ChartPose, GhostDressed, Vec3 } from './chart.ts'
 import { colourMark, GHOST_CONTROLS, ghostDressed } from './ghost.ts'
-import { boxOfHalf, isolation, room } from './room.ts'
+import { MAT, mirrored } from './mat.ts'
+import { boxOfHalf, isolation, pillar, room } from './room.ts'
 
 /** Where everything stands once the motion stops: the block above the floor, the eye behind the
  *  gate, its aim through it. */
@@ -66,34 +59,19 @@ const BLOCK: Vec3 = [0.25, 0.25, 0.25]
 const AHEAD: Vec3 = [0, 0, -4]
 /** The block's light. */
 const BLUE = '#2050ff'
-/** The gate's pillars: their centres, 0.3 m from the eye's line on each side, and half sizes. */
+/** The gate's pillars: their centres, 0.55 m from the eye's line on each side — their inner faces
+ *  0.3 m —, and half sizes. */
 const GATE_AT: readonly Vec3[] = [
   [-0.55, 1.5, 3.75],
   [0.55, 1.5, 3.75],
 ]
 const GATE: Vec3 = [0.25, 1.5, 0.2]
-/** The polished floor: its top, and its span from the back wall to behind the eye. */
-const FLOOR_TOP = 0.02
-const FLOOR: ChartBox = { centre: [0, FLOOR_TOP / 2, 1.8], half: [4, FLOOR_TOP / 2, 4.2] }
+/** The polished floor, its top the mat's (`MAT[1]`), from the back wall to behind the eye. */
+const FLOOR: ChartBox = { centre: [0, MAT[1] / 2, 1.8], half: [4, MAT[1] / 2, 4.2] }
 /** How far round the block's image the floor's roughness blurs it, metres. */
 const BLUR = 0.05
-
-/** `box` mirrored by the floor's top, grown by `BLUR` each way across the floor. */
-const mirrored = ({ centre, half }: ChartBox): ChartBox => ({
-  centre: [centre[0], 2 * FLOOR_TOP - centre[1], centre[2]],
-  half: [half[0] + BLUR, half[1], half[2] + BLUR],
-})
-
-/** A node of `half` sizes at `at`, painted `paint`. */
-function boxNode(
-  { geometry, material, object }: ChartEngine,
-  { centre, half }: ChartBox,
-  paint: Parameters<ChartEngine['material']['meshStandard']>[0],
-) {
-  const node = object.mesh(boxOfHalf(geometry, half), material.meshStandard(paint))
-  node.position.set(...centre)
-  return node
-}
+/** The gloss of the floor and of the pillars. */
+const GLOSS = 0.1
 
 export const screenTrace: Chart<GhostDressed> = {
   id: 'screen-trace',
@@ -112,35 +90,37 @@ export const screenTrace: Chart<GhostDressed> = {
       globalIlluminationMethod: 'screen',
       screenReflectionTemporal: true,
     }
-    const floor = boxNode(engine, FLOOR, { color: '#d4d4d4', metalness: 1, roughness: 0.1 })
-    const gate = GATE_AT.map((at) => ({ centre: at, half: GATE }))
-    const [left, right] = gate.map((box) =>
-      boxNode(engine, box, { color: '#b4b4b4', roughness: 0.1 }),
-    ) as [ChartNode, ChartNode]
-    const pillars = [left, right]
+    const metal = material.meshStandard({ color: '#d4d4d4', metalness: 1, roughness: GLOSS })
+    const floor = object.mesh(boxOfHalf(geometry, FLOOR.half), metal)
+    floor.position.set(...FLOOR.centre)
+    const gate = GATE_AT.map((at) => pillar(engine, at, GATE, GLOSS))
     const glow = material.meshStandard({ color: '#000000', emissive: BLUE, emissiveIntensity: 1.5 })
     const block = object.mesh(boxOfHalf(geometry, BLOCK), glow)
-    world.scene.add(floor, block, left, right)
+    world.scene.add(floor, block)
+    for (const { node } of gate) world.scene.add(node)
     // The gate and its image in the floor, which no motion moves.
-    const still = [...gate, ...gate.map(mirrored)]
+    const pillars = gate.map(({ box }) => box)
+    const still = [...pillars, ...pillars.map((box) => mirrored(box, BLUR))]
     const at = (mover: Vec3): ChartBox => ({ centre: mover, half: BLOCK })
     const walked = ghostDressed(world, block, {
       rest: REST,
       from: BLOCK_FROM,
       strafe: AHEAD,
       signature: [-0.5, -0.5, 1],
-      boxes: ({ mover }) => [at(mover), mirrored(at(mover)), ...still],
+      boxes: ({ mover }) => [at(mover), mirrored(at(mover), BLUR), ...still],
       isolates: {
         history: 'screenTraces',
         carrier: 'colour',
         mark: colourMark(glow, 'emissive', BLUE),
         isolate: isolation(world, {
           passes: ['temporal', 'occlusion', 'bloom'],
-          nodes: [block, ...pillars].map((node) => [node, { shadow: true }] as const),
+          nodes: [block, ...gate.map(({ node }) => node)].map(
+            (node) => [node, { shadow: true }] as const,
+          ),
         }),
       },
     })
     // The blue shows on the block and its reflection, not over the grey gate the boxes hold too.
-    return { ...walked, showsAt: [at(REST.mover), mirrored(at(REST.mover))] }
+    return { ...walked, showsAt: [at(REST.mover), mirrored(at(REST.mover), BLUR)] }
   },
 }
