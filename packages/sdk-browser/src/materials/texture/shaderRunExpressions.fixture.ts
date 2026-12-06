@@ -1,7 +1,8 @@
 // The WGSL expressions and their JavaScript (`shaderRun.fixture.ts`), the statements round them read
 // by `Translator` (`shaderRunTranslator.fixture.ts`): every operator a call of `$b`, every swizzle
 // one of `$sw`; each expression's WGSL type followed (`shaderRunTypes.fixture.ts`), so a division
-// or a remainder of integers is the integer one (`/u`, `/i`, `%u`, `%i`) wherever it stands.
+// or a remainder of integers is the integer one (`/u`, `/i`, `%u`, `%i`, an abstract integer's
+// `/a`, `%a` at its exact value) wherever it stands.
 import { assigned } from './shaderRunBuiltins.fixture.ts'
 import {
   BINARY,
@@ -82,10 +83,11 @@ export class ExpressionTranslator {
     }
     return this.types.values.get(name) ?? ''
   }
-  /** `op` on `left` and `right`: an arithmetic operator named by its result's kind, `u` or `i`
-   *  appended for a word (an abstract integer's an `i32`'s), `f` for a float — so a division of
-   *  integers truncates, a right shift of a signed integer is the arithmetic one, a product of words
-   *  wraps and one of floats does not, and a single-precision scope rounds the float ones alone. */
+  /** `op` on `left` and `right`: an arithmetic operator named by its result's kind
+   *  (`suffixOf`), `u` or `i` appended for a word, `a` for an abstract integer, `f` for a float —
+   *  so a division of integers truncates, a right shift of a signed integer is the arithmetic one,
+   *  a product of words wraps and one of abstract integers or of floats does not, and a
+   *  single-precision scope rounds the float ones alone. */
   binary(op: string, left: Expression, right: Expression): Expression {
     const type = binaryType(op, left.type, right.type)
     if (op === '&&' || op === '||') return { js: `(${left.js}${op}${right.js})`, type }
