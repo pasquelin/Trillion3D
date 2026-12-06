@@ -65,7 +65,7 @@ fn sdPlace(at:vec2i)->vec4f{
  let words=textureLoad(colorVectors,clampToExtent(at,vec2i(textureDimensions(colorVectors))),0);
  // A still point behind the last image's eye has no place in it: none of its history is read.
  let stood=surfaceStood(ssView.clipToPrevClip,screen,z,words.r);
- let uv=(screen-stood.motion)*vec2f(0.5,-0.5)+vec2f(0.5);
+ let uv=stood.past*vec2f(0.5,-0.5)+vec2f(0.5);
  let edge=vec2f(0.5)/dnParams.previous.xy;
  let inside=stood.placed&&dnParams.grid.w==0.0&&all(uv>=edge)&&all(uv<=vec2f(1.0)-edge);
  let clip=stood.clip;

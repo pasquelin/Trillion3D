@@ -119,7 +119,7 @@ fn denoiseCompute(@builtin(global_invocation_id) id:vec3u){
  var confusion=incoming.conf;
  // Where the texel stood in the last image.
  let stood=surfaceStood(ssView.clipToPrevClip,screen,hizOpaqueDepth(pixel),textureLoad(colorVectors,clampToExtent(pixel,vec2i(textureDimensions(colorVectors))),0).r);
- let historyUV=(screen-stood.motion)*vec2f(0.5,-0.5)+vec2f(0.5);
+ let historyUV=stood.past*vec2f(0.5,-0.5)+vec2f(0.5);
  let edge=vec2f(0.5)/ssView.size.xy;
  var history=DnSig(0.0,vec4f(0.0),0.0);
  if(stood.placed&&all(historyUV>=edge)&&all(historyUV<=vec2f(1.0)-edge)&&dnParams.grid.w==0.0){

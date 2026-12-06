@@ -61,7 +61,7 @@ fn temporalCompute(@builtin(global_invocation_id) id:vec3u){
  let pixels=stood.motion*size;
  let velocity=length(pixels);
  let blur=saturate(abs(pixels.x)*2.0+abs(pixels.y)*2.0);
- let historyScreen=screen-stood.motion;
+ let historyScreen=stood.past;
  let offScreen=max(abs(historyScreen.x),abs(historyScreen.y))>=1.0;
  let ignoreHistory=!stood.placed||offScreen||ssView.temporal.w!=0.0;
 `
