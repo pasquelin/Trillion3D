@@ -22,6 +22,8 @@ export const MAX_LIGHTS_PER_TILE = 32
 /** The imprints the atlas keeps and the resolutions they are kept at. */
 const ATLAS_RULES = /* @__PURE__ */ (() =>
   rulesOf({
+    /** Whether the surface atlas runs (true by default). @defaultValue true */
+    surfaceAtlasOn: flag('surfaceAtlasOn', true),
     /** The side in texels of the atlas that holds the captured surface of the meshes' imprints
      *  (4096 by default), cut into pages of 128; times surfaceAtlasResolution, the pages along a
      *  side are used from 1 to 64 (a count outside is clamped to it). Takes a whole number of at

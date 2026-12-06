@@ -1,3 +1,5 @@
+import { moduleOfWorldGone } from '../../../../sdk-core/src/contracts/errorCodes.ts'
+import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import {
   createModuleManager,
   type ModuleHooks,
@@ -353,9 +355,11 @@ const mountedStats = (
  *  that has no update hook. */
 const statsHooks = (held: StatsHeld): ModuleHooks<Context, Run> => ({
   start: (context, parts) => (held.run = { parts, ...mountedStats(context, held.asked, parts) }),
+  // The run let go before its stop, a guard: no settle follows the panels while one stops (a word
+  // written then waits for the apply under way, `settler`), and none ever finds this run again.
   stop(run) {
-    ;(run as StatsRun).handle.stop()
     if (held.run === run) held.run = undefined
+    ;(run as StatsRun).handle.stop()
   },
 })
 
@@ -615,6 +619,13 @@ function editorWords(write: Write) {
   }
 }
 
+/** A source's decision on a module as the page writes it: off `false`, on with every part at its
+ *  default `true`, else its parts; none where the source holds none. */
+const pageWordOf = (decision: ModuleDecision | undefined): ModuleOption => {
+  if (decision === undefined || decision === false) return decision
+  return Object.keys(decision.parts).length ? decision.parts : true
+}
+
 /**
  * The page's words on the modules (`world.modules`), written through `write`: they hold over the
  * scene's and the quality's, under the editor's (`editor`). A sky option no source could hold is
@@ -629,6 +640,9 @@ function pageWords(manager: ModuleManager<ModuleName, Context>, write: Write) {
     clear: (name: ModuleName) => write('page', name, null),
     /** Whether module `name` runs now and who decided, with each part off or its merged fields. */
     state: (name: ModuleName) => manager.state(name),
+    /** The page's own word on module `name` as it wrote it: `false`, `true`, its parts, or none
+     *  where it wrote none — whatever the editor's and the other sources say. */
+    word: (name: ModuleName) => pageWordOf(manager.word('page', name)),
     /** Every module of the engine, in its order: its name, summary, parts, requirements, default
      *  and state now (`ModuleInfo`), a frozen snapshot — what an editor's list of modules shows. */
     list: () => listOf(manager),
@@ -733,11 +747,9 @@ const moduleHooks = (
 export function createWorldModules(host: ModulesHost) {
   let sky: SkyRun | undefined
   let disposed = false
+  const gone = () => disposed
   // Its stop reads the module's state, once the manager is made.
-  const compiler = createCompilerLife(
-    () => manager.state('compiler'),
-    () => disposed,
-  )
+  const compiler = createCompilerLife(() => manager.state('compiler'), gone)
   const context = contextOf(host, compiler)
   const hearing = pictureHearing(host.pictured)
   const stats: StatsHeld = { asked: undefined, run: undefined }
@@ -746,23 +758,9 @@ export function createWorldModules(host: ModulesHost) {
     moduleHooks(hearing, (run) => void (sky = run), context.lives, stats),
   )
   manager.apply(context)
-  // The words written applied, and the stats panels following them.
-  const settle = () => {
-    context.panel = host.canvas.parentElement ?? undefined
-    const drawn = manager.apply(context).some((ran) => DRAWN[ran])
-    if (panels.follow() || drawn) host.changed()
-  }
-  const panels = statsPanels(stats, manager, context, settle)
-  // A word of any source on the physics module that leaves it on — a clear that gives the word to
-  // another source's "on" among them — asks its life to start (`PhysicsLife.start`, harmless while
-  // it runs), as a module already on runs no start hook: a simulation a fatal failure ended, its
-  // module still on, starts again, the physics asked again next time as a family that did not
-  // load is.
-  const write: Write = (source, name, value) => {
-    manager.set(source, name, value)
-    settle()
-    if (name === 'physics' && manager.state(name).enabled) context.lives.physics?.start()
-  }
+  const settle = settler(manager, context, host, () => panels.follow(), gone)
+  const panels = statsPanels(stats, manager, context, settle, gone)
+  const write = writer(manager, settle, context)
   const page = pageWords(manager, write)
   return {
     /** The sky module's resolved parts and lights while it runs. */
@@ -773,6 +771,11 @@ export function createWorldModules(host: ModulesHost) {
     scene: (value: ModuleOption) => write('scene', 'sky', value),
     /** The page's words (`world.modules`, `pageWords`), the editor's among them. */
     page,
+    /** What `source` wrote of module `name`, as the page writes a word (`false`, `true`, its parts,
+     *  or none), and how many times it wrote it (`ModuleManager.revision`): what a tool writing
+     *  over the page's word for a while reads (`pageWordsOf`). */
+    word: (source: RenderSettingSource, name: ModuleName) => pageWordOf(manager.word(source, name)),
+    revision: manager.revision,
     /** Whether module `name` runs now (`ModuleManager.runs`), read with no allocation: the one
      *  word a call made at every pointer move reads before the words are asked to refuse it
      *  (the foliage's queries at once, `worldSceneMethods`). */
@@ -791,14 +794,104 @@ export function createWorldModules(host: ModulesHost) {
     /** The stop of the world's ragdoll fits under way (`CompilerLife`), which a fit runs under. */
     compiler,
     /** Stops every running module; the world's animation counted no more. */
-    dispose() {
-      disposed = true
-      // A call that needs a module of a world gone is refused (`refuseModuleOff`).
-      wordsGone(page)
-      manager.dispose()
-      // A panel open lets go of its parent: the world shows nothing from now on.
-      stats.asked = undefined
-      host.animation?.dispose()
+    dispose: modulesDisposal(manager, page, stats, host, () => void (disposed = true)),
+  }
+}
+
+/** What stops every running module of a world (`createWorldModules`' `dispose`), the world's
+ *  animation counted no more: told first (`gone`), so its settles apply nothing from then on. */
+const modulesDisposal =
+  (
+    manager: ModuleManager<ModuleName, Context>,
+    page: ReturnType<typeof pageWords>,
+    stats: StatsHeld,
+    host: ModulesHost,
+    gone: () => void,
+  ) =>
+  () => {
+    gone()
+    // A call that needs a module of a world gone is refused (`refuseModuleOff`).
+    wordsGone(page)
+    // A panel open lets go of its parent, the world showing nothing from now on — before the
+    // modules stop: a word written as they stop opens none again.
+    stats.asked = undefined
+    manager.dispose()
+    host.animation?.dispose()
+  }
+
+/**
+ * A source's word on a module written into `manager`'s layer, then applied (`settle`). A word of
+ * any source on the physics module that leaves it on — a clear that gives the word to another
+ * source's "on" among them — asks its life to start (`PhysicsLife.start`, harmless while it runs),
+ * as a module already on runs no start hook: a simulation a fatal failure ended, its module still
+ * on, starts again, the physics asked again next time as a family that did not load is.
+ */
+const writer =
+  (manager: ModuleManager<ModuleName, Context>, settle: () => void, context: Context): Write =>
+  (source, name, value) => {
+    manager.set(source, name, value)
+    settle()
+    if (name === 'physics' && manager.state(name).enabled) context.lives.physics?.start()
+  }
+
+/** The passes a settle runs at most: past them, the modules' words written by their own hooks never
+ *  stop moving — an engine's fault —, and the settle throws (`INTERNAL`). */
+const MOST_SETTLES = 32
+const UNSETTLED = `the modules' words still moved after ${MOST_SETTLES} applies: a module's hook writes a word that undoes another's`
+
+/**
+ * The words written applied, and the stats panels following them (`statsPanels.follow`): what
+ * `settle` does after each write. A word written while they are applied — a module's stop hook that
+ * writes one, as a stats panel's close gives back the page's words its switches held — is taken in
+ * the layer at once and applied once the apply under way is done, again until none is left: an
+ * apply never runs inside another, whose modules to run it decided before the word (one stopped
+ * there started again over it), nor a panel follows a run half stopped (mounted again, orphaned).
+ */
+function settler(
+  manager: ModuleManager<ModuleName, Context>,
+  context: Context,
+  host: ModulesHost,
+  follow: () => boolean,
+  disposed: () => boolean,
+) {
+  let settling = false,
+    pending = false
+  return () => {
+    // Disposed, the modules run nothing again and no panel follows: a word written meanwhile (a
+    // panel's close giving back the page's words) is kept in its layer, applied never.
+    if (disposed()) return
+    if (settling) return void (pending = true)
+    settling = true
+    // A hook that throws leaves `pending` as it stood: what was written in its apply is in its layer
+    // and is applied at the next settle.
+    try {
+      for (let pass = 0; ; pass++) {
+        if (pass === MOST_SETTLES) throw new EngineError('INTERNAL', UNSETTLED)
+        pending = false
+        context.panel = host.canvas.parentElement ?? undefined
+        const drawn = manager.apply(context).some((ran) => DRAWN[ran])
+        if (follow() || drawn) host.changed()
+        if (!pending) return
+      }
+    } finally {
+      settling = false
+    }
+  }
+}
+
+/** The handle of the page's panel `ask` (`statsPanels.open`): its stop closes it (`close`); what it
+ *  reads, the module's run while that is mounted for it, none once it is not. */
+function statsHandleOf(held: StatsHeld, ask: StatsAsk, close: () => void): StatsHandle {
+  const mounted = () => (held.run?.for === ask ? held.run.handle : undefined)
+  return {
+    stop: close,
+    ready: mounted()?.ready ?? Promise.resolve(),
+    get instruments() {
+      return mounted()?.instruments ?? null
+    },
+    show(tab) {
+      ask.shown.tab = tab
+      mounted()?.show(tab)
     },
   }
 }
@@ -810,13 +903,14 @@ export function createWorldModules(host: ModulesHost) {
  * mounted for the panel (`follow`). The panel's close gives the page's word back to the one before,
  * unless the page wrote its own meanwhile, which holds; the module stopped while the panel shows
  * closes it, so what shows is what the switch says. A panel opened over another takes its place and
- * the word before the first.
+ * the word before the first. A world disposed (`gone`) opens none.
  */
 function statsPanels(
   held: StatsHeld,
   manager: ModuleManager<ModuleName, Context>,
   context: Context,
   settle: () => void,
+  gone: () => boolean,
 ) {
   // Whether the page's word on the module is still the one `ask` wrote.
   const ours = (ask: StatsAsk) => {
@@ -843,8 +937,11 @@ function statsPanels(
       }
       return false
     },
-    /** Opens the panel `options` asks through the module's switch; its handle's `stop` closes it. */
+    /** Opens the panel `options` asks through the module's switch; its handle's `stop` closes it.
+     *  Refused on a world disposed, as every call on its modules is (`moduleOfWorldGone`): nothing
+     *  written. */
     open({ parts, ...shown }: StatsOptions): StatsHandle {
+      if (gone()) throw moduleOfWorldGone('startStats', 'stats')
       const { asked } = held
       const ask: StatsAsk = {
         shown,
@@ -854,19 +951,7 @@ function statsPanels(
       held.asked = ask
       manager.set('page', 'stats', ask.word)
       settle()
-      // The module's run while it is mounted for this panel, none once it is not.
-      const mounted = () => (held.run?.for === ask ? held.run.handle : undefined)
-      return {
-        stop: () => close(ask),
-        ready: mounted()?.ready ?? Promise.resolve(),
-        get instruments() {
-          return mounted()?.instruments ?? null
-        },
-        show(tab) {
-          ask.shown.tab = tab
-          mounted()?.show(tab)
-        },
-      }
+      return statsHandleOf(held, ask, () => close(ask))
     },
   }
 }

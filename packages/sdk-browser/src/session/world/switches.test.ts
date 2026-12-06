@@ -110,6 +110,10 @@ test('the screen error and the bounce are the page’s settings, applied once ea
   switches.bounce = true
   switches.settings.set('bounce', false, 'quality')
   assert.equal(switches.bounce, true, 'a preset does not overwrite the page')
+  assert.throws(() => (switches.bounce = undefined as never), /RENDER_SETTING_VALUE/)
+  assert.equal(switches.settings.get('bounce'), true, "undefined leaves the page's word")
+  switches.bounce = null
+  assert.equal(switches.bounce, false, 'null gives it back to the preset')
 })
 
 // The motion blur's drawing is a family by rule of the world's registry (`MOTION_BLUR_RULES`): the

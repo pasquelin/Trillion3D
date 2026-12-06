@@ -12,6 +12,7 @@ import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { pipelinesSettled } from '../../../../lighting/deferred/compileLedger.ts'
 import { createPreparedField, fieldViewOf } from './fieldShadowKit.ts'
 import { forwardFieldSun } from './fieldShadowWater.ts'
+import { forwardSunLights } from './fieldShadowSun.fixture.ts'
 
 test('the water’s forward field sun, asked at each image, is found with nothing allocated', async () => {
   const gpu = fakeDevice({ limits: { maxStorageBuffersPerShaderStage: 16 } })
@@ -19,10 +20,7 @@ test('the water’s forward field sun, asked at each image, is found with nothin
   const rt = {
     gpu: {},
     run: { frame: 5, gate: { resourcesChanged() {} } },
-    lights: {
-      pagedShadow: { plan: { projected: [{ id: 'moon' }, { id: 'sun' }] } },
-      store: { forwardDirectionalSlot: 3, slotOf: (id: string) => (id === 'sun' ? 3 : 1) },
-    },
+    lights: forwardSunLights(),
     diag: { engineDiagnostic() {} },
   } as unknown as WebgpuPagesRuntime
   const mine = fieldViewOf(rt.gpu, device)
@@ -47,4 +45,7 @@ test('the water’s forward field sun, asked at each image, is found with nothin
   }, [forwardFieldSun])
   assert.equal(other, 0, 'the same record at every image')
   assert.ok(bytes < SAMPLES, `${bytes} bytes over ${SAMPLES} images`)
+  // The lights off: the buffer holds no sun for the water to be shaded by (`shiningSunSlot`).
+  rt.lights.lampsOn = false
+  assert.equal(forwardFieldSun(rt, device), undefined, 'the lights off: no forward sun')
 })

@@ -237,3 +237,21 @@ test("a source's word reads as it was written: its parts as given, off, or none"
   manager.clear('page', 'pictured')
   assert.equal(manager.word('page', 'pictured'), undefined, 'taken back: none')
 })
+
+// A tool that writes over a source's word for a while tells whether that source wrote since by its
+// revision, even a word written again as it was.
+test("each write of a source's word counts, the same word written again too", () => {
+  const manager = createModuleManager([PICTURED], {
+    pictured: { start: () => ({}), stop: () => {} },
+  })
+  assert.equal(manager.revision('page', 'pictured'), 0, 'none written')
+  manager.set('page', 'pictured', false)
+  const first = manager.revision('page', 'pictured')
+  manager.set('page', 'pictured', false)
+  assert.ok(manager.revision('page', 'pictured') > first, 'the same word again: a write')
+  const second = manager.revision('page', 'pictured')
+  manager.set('editor', 'pictured', true)
+  assert.equal(manager.revision('page', 'pictured'), second, "another source's: not the page's")
+  manager.clear('page', 'pictured')
+  assert.ok(manager.revision('page', 'pictured') > second, 'taken back: a write')
+})
