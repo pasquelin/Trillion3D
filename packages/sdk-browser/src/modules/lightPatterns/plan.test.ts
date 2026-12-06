@@ -8,6 +8,7 @@ import type { Material } from '../../../../sdk-core/src/world/material/material.
 import { forgetLightPatternMaterial } from '../../../../sdk-core/src/world/material/lightPatternMaterial.ts'
 import { createLightPatternPlanner, planLightPatterns, type AtlasShape } from './plan.ts'
 import { lampsAlong } from './plan.fixture.ts'
+import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 
 /** Four cells of 8 texels. */
 const AT: AtlasShape = { edge: 2, slot: 8, side: 16 }
@@ -68,4 +69,23 @@ test('a material disposed leaves the plan at the next image, though no light mov
   assert.equal(store.epoch, epoch, 'the store did not move')
   assert.deepEqual(cellsOf(plan()), { a: 0 }, 'the disposed material holds no cell')
   assert.deepEqual(entries, [1, 0], 'its lamp wears none')
+})
+
+/** A plan whose walk throws at the second lamp's material, all of it then let go of: the first lamp's record watched. */
+function planThrown() {
+  const { store, materialOf } = lampsAlong([1, 2])
+  const first = new WeakRef(store.light('lamp0')!)
+  let asked = 0
+  const throwing = (id: string) => {
+    if (++asked > 1) throw new Error('no material')
+    return materialOf(id)
+  }
+  const planner = createLightPatternPlanner()
+  assert.throws(() => planLightPatterns(planner, store, AT, -1, [0, 0, 0], false, throwing))
+  return first
+}
+
+test('a walk of the lamps that throws holds no lamp past the plan', async () => {
+  const first = planThrown()
+  assert.ok(await collectUntil(() => first.deref() === undefined), 'the lamp is collected')
 })

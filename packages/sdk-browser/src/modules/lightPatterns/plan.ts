@@ -77,6 +77,11 @@ export function startWearing(walk: WearingWalk, store: WornStore) {
   return walk
 }
 
+/** `walk` let go of the light and the material it met: a walk left by a throw holds neither past its caller. */
+export function stopWearing(walk: WearingWalk) {
+  walk.light = walk.material = undefined
+}
+
 /** Moves `walk` to the next light of `store` that wears a light pattern material that exists (`materialOf`), in slot order: it stops
  *  with the last of them (`SceneLightStore.lightPatternCount` says how many there are). Whether one was met. */
 export function nextWearing(
@@ -99,7 +104,7 @@ export function nextWearing(
   }
   walk.slot = slot
   walk.left = left
-  walk.light = walk.material = undefined
+  stopWearing(walk)
   return false
 }
 
@@ -211,18 +216,22 @@ function walkWearers(
   const walk = ++planner.walk
   const { bySlot, order } = planner
   const step = startWearing(wearers, store)
-  while (nextWearing(step, store, materialOf)) {
-    const { slot, light, material } = step
-    let wearer = bySlot[slot]
-    if (!wearer) {
-      wearer = bySlot[slot] = { slot, light, material, far: 0, granted: false, met: 0 }
-      order.push(wearer)
+  try {
+    while (nextWearing(step, store, materialOf)) {
+      const { slot, light, material } = step
+      let wearer = bySlot[slot]
+      if (!wearer) {
+        wearer = bySlot[slot] = { slot, light, material, far: 0, granted: false, met: 0 }
+        order.push(wearer)
+      }
+      wearer.light = light
+      wearer.material = material
+      wearer.met = walk
+      const at = light.position
+      wearer.far = at ? (at[0] - eye[0]) ** 2 + (at[1] - eye[1]) ** 2 + (at[2] - eye[2]) ** 2 : 0
     }
-    wearer.light = light
-    wearer.material = material
-    wearer.met = walk
-    const at = light.position
-    wearer.far = at ? (at[0] - eye[0]) ** 2 + (at[1] - eye[1]) ** 2 + (at[2] - eye[2]) ** 2 : 0
+  } finally {
+    stopWearing(step)
   }
   let kept = 0
   for (let at = 0; at < order.length; at++) {

@@ -24,6 +24,7 @@ import {
   nextWearing,
   planLightPatterns,
   startWearing,
+  stopWearing,
   type AtlasShape,
   type LightPatternPlan,
   type LightPatternPlanner,
@@ -136,7 +137,8 @@ function nameRefusal(rt: Rt, material: Material) {
   })
 }
 
-/** The walks of the lights that wear a light pattern `askLightPatternPrograms` and `standaloneLightPatterns` refill. */
+/** The walks of the lights that wear a light pattern `askLightPatternPrograms` and `standaloneLightPatterns` refill, each let go
+ *  of its last lamp when its caller ends, by a throw or not (`stopWearing`). */
 const asking = createWearingWalk(),
   apart = createWearingWalk()
 
@@ -150,10 +152,14 @@ export function askLightPatternPrograms(rt: Rt, device: GPUDevice) {
     { store } = rt.lights
   // Asked at every image: the walk is refilled in place.
   const walk = startWearing(asking, store)
-  while (nextWearing(walk, store, lightPatternMaterialOf)) {
-    const { material } = walk
-    nameRefusal(rt, material)
-    frame.atlas.ask(material, shape, format)
+  try {
+    while (nextWearing(walk, store, lightPatternMaterialOf)) {
+      const { material } = walk
+      nameRefusal(rt, material)
+      frame.atlas.ask(material, shape, format)
+    }
+  } finally {
+    stopWearing(walk)
   }
 }
 
@@ -229,13 +235,17 @@ export function standaloneLightPatterns(rt: Rt): readonly StandaloneLight[] {
   let count = 0
   // The walk's records are the list's own.
   const walk = startWearing(apart, store)
-  while (nextWearing(walk, store, lightPatternMaterialOf)) {
-    const { slot, light, material } = walk
-    if (plan && plan.entryOf[slot]! > 0) continue
-    const kept = (lights[count++] ??= { slot, light, material })
-    kept.slot = slot
-    kept.light = light
-    kept.material = material
+  try {
+    while (nextWearing(walk, store, lightPatternMaterialOf)) {
+      const { slot, light, material } = walk
+      if (plan && plan.entryOf[slot]! > 0) continue
+      const kept = (lights[count++] ??= { slot, light, material })
+      kept.slot = slot
+      kept.light = light
+      kept.material = material
+    }
+  } finally {
+    stopWearing(walk)
   }
   lights.length = count
   return lights
