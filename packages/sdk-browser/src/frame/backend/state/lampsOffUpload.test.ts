@@ -1,11 +1,12 @@
 // The light buffer while the lights are off (`WebgpuLightState.lampsOn`): its header counts no
-// light, no simple light and no sun, and no simple light's slot goes up — none is read; on again,
+// light, no forward sun, no simple light and no sun, and no simple light's slot goes up — none is read; on again,
 // the buffer goes up whole, the store unchanged.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { written } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { createSceneLightStore } from '../../../../../sdk-core/src/scene/light/store.ts'
+import { LIGHT_HEADER_FORWARD } from '../../../../../sdk-core/src/scene/light/contracts.ts'
 import { LIGHT_BUFFER_AT } from './lightBufferLayout.ts'
 import {
   createSceneLightContractBuffer,
@@ -41,7 +42,9 @@ test('the lights off: the buffer counts none, and no simple light goes up; on ag
   lights.uploadedEpoch = -1
   uploadSceneLights(gpu.device, lights)
   const at = (offset: number) => writes().filter((write) => write.offset === offset)
-  assert.equal(written(at(0).at(-1)!)[0], 0, 'no light counted')
+  const header = written(at(0).at(-1)!)
+  assert.equal(header[0], 0, 'no light counted')
+  assert.equal(header[LIGHT_HEADER_FORWARD], 0, 'no forward sun')
   assert.equal(written(at(SIMPLE_HEADER_AT).at(-1)!)[0], 0, 'no simple light counted')
   const ranks = gpu.writes.filter(({ buffer }) => buffer === lights.sunRanks).at(-1)!
   assert.equal(written(ranks)[0], 0, 'no sun ranked')
