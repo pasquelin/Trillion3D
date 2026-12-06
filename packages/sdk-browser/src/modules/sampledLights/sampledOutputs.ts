@@ -151,10 +151,17 @@ const fogVolumes = new WeakMap<
   { binding: SampledVolumeBinding; frame: number }
 >()
 
-/** Keeps the fog's volume this image drew, `undefined` where it drew none. */
+/** Keeps the fog's volume this image drew, `undefined` where it drew none: its record then marked
+ *  stale (no frame is -1) and the volume let go, the record kept to be written again in place. */
 export function holdVolumeFog(rt: WebgpuPagesRuntime, binding: SampledVolumeBinding | undefined) {
-  if (!binding) return void fogVolumes.delete(rt)
   const held = fogVolumes.get(rt)
+  if (!binding) {
+    if (held) {
+      held.frame = -1
+      held.binding = undefined as never
+    }
+    return
+  }
   if (!held) return void fogVolumes.set(rt, { binding, frame: rt.run.frame })
   held.binding = binding
   held.frame = rt.run.frame
