@@ -89,9 +89,9 @@ export function pageAccessors(held: Held, settings: WorldSettings) {
     get bounce(): boolean {
       return held.bounce
     },
-    /** The page's switch; `undefined` or `null` gives the setting back to the preset. */
-    set bounce(on: boolean | null | undefined) {
-      if (on == null) settings.clear('bounce', 'page')
+    /** The page's switch; `null` gives the setting back to the preset. */
+    set bounce(on: boolean | null) {
+      if (on === null) settings.clear('bounce', 'page')
       else settings.set('bounce', on, 'page')
     },
     /** The level asked, resolved over the page, the preset and the scene; whether the image

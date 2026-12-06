@@ -118,11 +118,11 @@ export function worldSettings(parts: WorldParts) {
     quality: switches.quality,
     /** Light bounced off the surfaces, traced against the resident proxy; on by default. Applied
      *  in place on a path that carries it, taken by the next opening on one that does not. Written,
-     *  over the quality preset; `undefined` gives it back to it. */
+     *  over the quality preset; `null` gives it back to it. */
     get bounce(): boolean {
       return switches.bounce
     },
-    set bounce(on: boolean | null | undefined) {
+    set bounce(on: boolean | null) {
       switches.bounce = on
     },
     /** Temporal antialiasing: sub-pixel jitter accumulated over frames, at a quality level —
