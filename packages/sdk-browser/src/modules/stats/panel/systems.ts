@@ -1,11 +1,12 @@
 import type { StatsReport } from '../../../../../sdk-core/src/modules/stats/report.ts'
-import type { ModuleOption } from '../../../../../sdk-core/src/modules/descriptor.ts'
+import type { ModuleOption, ModuleReason } from '../../../../../sdk-core/src/modules/descriptor.ts'
 import type { EngineModuleName } from '../../../../../sdk-core/src/modules/table.ts'
 import type { EffectKind } from '../../../../../sdk-core/src/world/effect/chain.ts'
 import {
   tracedTranslucencyOn,
   type TracedTranslucencyValues,
 } from '../../../../../sdk-core/src/contracts/tracedTranslucencyOptions.ts'
+import { pageWordsOf } from '../../../session/world/pageWords.ts'
 
 /** A part of the effects module the panel turns off: a kind of pass of the chain
  *  (`EFFECT_PARTS`). */
@@ -20,6 +21,7 @@ export interface SystemsWorld {
     clear(name: EngineModuleName): void
     state(name: EngineModuleName): {
       readonly enabled: boolean
+      readonly by: ModuleReason
       readonly parts: Readonly<Record<string, unknown>>
     }
   }
@@ -203,12 +205,32 @@ export const PANEL_SYSTEMS: readonly PanelSystem[] = [
 /** The system `id` of the table. */
 export const systemOf = (id: string) => PANEL_SYSTEMS.find((system) => system.id === id)!
 
-/** Whether `world` has what switches `system`, and the system it is drawn by runs: its modules, its
- *  level, its family and its fields. */
+/** Whether a source stronger than the page decides `system` in `world`, whatever the page writes:
+ *  its module the editor's word or another module's need, its part the editor's word on the effects
+ *  (off whole, or that part), one of its settings the editor's value. */
+function decidedAbove({ switch: on }: PanelSystem, world: SystemsWorld) {
+  const words = pageWordsOf(world)
+  if ('module' in on) {
+    const { by } = world.modules!.state(on.module)
+    return by === 'editor' || typeof by === 'object'
+  }
+  if ('part' in on) {
+    const word = words?.module('effects', 'editor')
+    return word === false || (!!word && typeof word === 'object' && on.part in word)
+  }
+  return Object.keys(on.settings.off).some((name) => words?.setting(name, 'editor') !== undefined)
+}
+
+/** Whether `world` has what switches `system`, the system it is drawn by runs, and the page's word
+ *  decides it (`decidedAbove`): its modules, its level, its family and its fields. */
 export function systemApplies(system: PanelSystem, world: SystemsWorld): boolean {
   const required = system.requires && systemOf(system.requires)
   if (required && systemApplies(required, world) && !systemOn(required, world)) return false
-  const on = system.switch
+  return switchable(system, world) && !decidedAbove(system, world)
+}
+
+/** Whether `world` has what switches `system`: its modules, its level, its family and its fields. */
+function switchable({ switch: on }: PanelSystem, world: SystemsWorld) {
   if ('module' in on || 'part' in on) return !!world.modules
   const values = on.settings.read(world)
   return !!values && Object.keys(on.settings.off).every((field) => field in values)

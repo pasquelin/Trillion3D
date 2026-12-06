@@ -15,7 +15,7 @@ import type { World } from '../../../session/world/world.ts'
 import type { WorldParts } from '../../../session/world/worldParts.ts'
 import { pageWordsOf } from '../../../session/world/pageWords.ts'
 import { createSystemKeeps } from './systemSwitch.ts'
-import { systemOf, systemOn, type SystemsWorld } from './systems.ts'
+import { systemApplies, systemOf, systemOn, type SystemsWorld } from './systems.ts'
 
 /** A world as `createWorld` registers one: its switches, which carry the families' accessors and
  *  the level, and its modules, `world.modules` the page's words on them. */
@@ -219,4 +219,20 @@ test('the page writes the very word the panel left: it is the page’s own, and 
   assert.equal(page.module('shadows'), false, "the page's off stands")
   assert.equal(page.setting('directLights'), false, "the page's value stands")
   assert.deepEqual(page.module('effects'), { bloom: false }, "the page's effects stand")
+})
+
+test('a system the editor decides is refused: its module, its part, its setting, the others left', () => {
+  const { world, modules, settings } = realWorld()
+  const applies = (id: string) => systemApplies(systemOf(id), world)
+  assert.equal(applies('shadows'), true, 'the page decides')
+  modules.page.editor.set('shadows', true)
+  assert.equal(applies('shadows'), false, "the editor's module")
+  modules.page.editor.set('effects', { depthOfField: false })
+  assert.equal(applies('depthOfField'), false, "the editor's part")
+  assert.equal(applies('bloom'), true, 'a part the editor leaves')
+  modules.page.editor.set('effects', false)
+  assert.equal(applies('bloom'), false, 'the effects the editor turned off')
+  settings.set('directLights', true, 'editor')
+  assert.equal(applies('lights'), false, "the editor's setting")
+  assert.equal(applies('localExposure'), true, 'a setting the editor leaves')
 })
