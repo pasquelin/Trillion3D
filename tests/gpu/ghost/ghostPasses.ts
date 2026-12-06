@@ -31,9 +31,10 @@ import {
 import { VIEW_PROBE_PRESET_LEVELS } from '../../../packages/sdk-core/src/bounce/viewProbeLevels.ts'
 import { REFLECTION_PRESET_LEVELS } from '../../../packages/sdk-core/src/contracts/reflectionLevels.ts'
 import { SHADOW_PRESET_LEVELS } from '../../../packages/sdk-core/src/contracts/shadowOptions.ts'
-import { screenReflectionTemporalRequired } from '../../../packages/sdk-browser/src/lighting/screenSpaceTracing/settings.ts'
-import { SCREEN_REFLECTION_FILTER_MOST } from '../../../packages/sdk-browser/src/lighting/screenSpaceTracing/temporalWgsl.ts'
-import { INDIRECT_HISTORY_MOST } from '../../../packages/sdk-browser/src/lighting/screenSpaceTracing/denoise/accumulationWgsl.ts'
+import {
+  screenIndirectHistoryMost,
+  screenReflectionHistoryMost,
+} from '../../../packages/sdk-browser/src/lighting/screenSpaceTracing/settling.ts'
 
 export interface PassLaw {
   /** The images a history that followed a change takes to forget the view before it, under one
@@ -177,10 +178,10 @@ const SHADOW_MAPS: PassLaw = {
 }
 
 /** The screen-space traces' (`lighting/screenSpaceTracing/`), where the view's settings name the
- *  screen's method (`ScreenSpaceTracingOptions`): none else. At rest: the reflections' filter, where
- *  it runs (`screenReflectionTemporalRequired`), forgets a change within `imagesToForget` of its
- *  images (`SCREEN_REFLECTION_FILTER_MOST`), the indirect light's accumulation, where its denoiser
- *  accumulates, within those of its own (`INDIRECT_HISTORY_MOST`); the longer. In motion: a pixel that stood nowhere in the last image — off its screen, or
+ *  screen's method (`ScreenSpaceTracingOptions`): none else. At rest: each forgets a change within
+ *  `imagesToForget` of the images the engine counts its history averages under the view's settings
+ *  (`screenReflectionHistoryMost`, `screenIndirectHistoryMost`, `settling.ts`); the longer. In
+ *  motion: a pixel that stood nowhere in the last image — off its screen, or
  *  behind its eye (`surfaceStood`, `lighting/bounce/screen/vectorsWgsl.ts`) — takes the new image
  *  alone, one the block's vector carries is read where it stood: none of the mover. Their rays read
  *  the last lit image wherever the mover stands on it, the light it bounces past its boxes onto the
@@ -190,16 +191,11 @@ const SCREEN_TRACES: PassLaw = {
   forgets(rt, world) {
     const values = world.screenSpaceTracing
     const temporal = !!rt.gpu.temporal?.frame?.active
-    const filters =
-      values.reflectionTraceKind === 'screen' && screenReflectionTemporalRequired(values, temporal)
-    const accumulates =
-      values.globalIlluminationMethod === 'screen' &&
-      values.screenGiDenoiser &&
-      values.screenGiDenoiserTemporal
-    return Math.max(
-      filters ? imagesToForget(SCREEN_REFLECTION_FILTER_MOST) : 0,
-      accumulates ? imagesToForget(INDIRECT_HISTORY_MOST) : 0,
+    const most = Math.max(
+      values.reflectionTraceKind === 'screen' ? screenReflectionHistoryMost(values, temporal) : 0,
+      values.globalIlluminationMethod === 'screen' ? screenIndirectHistoryMost(values) : 0,
     )
+    return most > 0 ? imagesToForget(most) : 0
   },
   follows: () => 0,
   spreads: true,
