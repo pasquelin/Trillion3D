@@ -129,11 +129,11 @@ export const $cp = <T>(value: T): T => {
     : value
 }
 
-/** A vector constructor: its arguments flattened, one scalar splat to `size`. */
+/** A vector constructor: its arguments flattened, one scalar splat to `size`, none the zero. */
 export const vector =
   (size: number, convert: (x: Scalar) => number) =>
   (...args: Value[]) => {
-    const flat: number[] = []
+    const flat: number[] = args.length ? [] : [convert(0)]
     for (const arg of args as Array<Scalar | Vec>)
       if (Array.isArray(arg)) for (const part of arg) flat.push(convert(part))
       else flat.push(convert(arg))
