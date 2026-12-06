@@ -1,4 +1,5 @@
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
+import { LAST_PLACE_WGSL } from '../bounce/screen/vectorsWgsl.ts'
 import { wgslF32 } from '../../../../math/src/wgsl/number.ts'
 import { ndcToUv, uvToNdc } from '../../../../math/src/wgsl/projection.ts'
 import { HALF_MAX } from '../../../../math/src/constants.ts'
@@ -95,12 +96,13 @@ fn ${TEMPORAL_ENTRY}(@builtin(global_invocation_id) id:vec3u,@builtin(local_invo
  let screen=uvToNdc(uv);
  // The motion of the pixel: the camera's, from the nearest depth of the cross around it.
  let corners=max(max(depthAt(p+vec2i(-CROSS,-CROSS)),depthAt(p+vec2i(CROSS,-CROSS))),max(depthAt(p+vec2i(-CROSS,CROSS)),depthAt(p+vec2i(CROSS,CROSS))));
- let prevClip=taa.clipToPrevClip*vec4f(screen,max(corners,depthAt(p)),1.0);
- let back=screen-prevClip.xy/prevClip.w;
+ // Nowhere behind the last eye: the mirror its division would give is another surface's.
+ let last=lastPlace(taa.clipToPrevClip*vec4f(screen,max(corners,depthAt(p)),1.0),screen);
+ let back=screen-last.at;
  let velocity=length(back*taa.size.xy);
- let past=screen-back;
+ let past=last.at;
  let cut=taa.params.w!=0.0;
- let ignored=cut||max(abs(past.x),abs(past.y))>=1.0;
+ let ignored=cut||!last.ahead||max(abs(past.x),abs(past.y))>=1.0;
  // The input at the pixel, and the box of it and its four neighbours the history is held to.
  let centre=inputAt(p);
  let n1=inputAt(p+vec2i(0,-1));let n3=inputAt(p+vec2i(-1,0));
@@ -152,5 +154,6 @@ fn ${TEMPORAL_ENTRY}(@builtin(global_invocation_id) id:vec3u,@builtin(local_invo
       DITHER_WGSL,
       uvToNdc,
       ndcToUv,
+      LAST_PLACE_WGSL,
     ],
   )
