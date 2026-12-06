@@ -28,6 +28,10 @@ const remainder = (as: (x: number) => number) => (a: number, b: number) => {
  *  a multiple of `b` a double holds, so its division rounds nothing; `a` where `b` is zero; no −0
  *  (`0/-2`, an integer has none). */
 const abstractQuotient = (a: number, b: number) => (b === 0 ? a : (a - (a % b)) / b + 0)
+/** The product of abstract integers, exact as WGSL's 64-bit one, never wrapped to a word: a double's
+ *  product is the exact one rounded once, as `Number(BigInt(a) * BigInt(b))` gives it, and exact up
+ *  to 2⁵³; no −0 (`0*-2`). */
+const abstractProduct = (a: number, b: number) => a * b + 0
 const asU32 = (x: number) => x >>> 0
 const asI32 = (x: number) => x | 0
 /** An abstract integer as `remainder` reads it: its exact value, held by a double, no −0 (an integer
@@ -62,7 +66,7 @@ export const SCALAR: Record<string, (a: number, b: number) => number | boolean> 
   '*i': product,
   '+a': sum,
   '-a': difference,
-  '*a': product,
+  '*a': abstractProduct,
   '*f': (a, b) => a * b,
   '/f': (a, b) => a / b,
   '%f': (a, b) => a % b,
