@@ -334,19 +334,22 @@ export const surfaceHitOf = (
   light = surfaceAtlasLightOf(rt, device),
 ): SurfaceHitReads['hit'] => (rt.surfaceAtlas?.hit ?? hitStandIns(device).hit).resources(rt, light)
 
-/** Whether the cache has work left, is asked and not made yet (turned on again, its atlases given back
- *  while it was off; none the budget refused, `refused`, `why`), or an atlas view is shown: a frame that is still is
- *  not held. The view follows the cache's own clocks — the age of a page —, which an image advances. */
+/** Whether the cache is asked and not made yet: turned on again, its atlases given back while it was
+ *  off; none the budget refused (`refused`, `why`). */
+const awaited = (state: SurfaceAtlasFrameState) =>
+  state.demanded && !state.atlases && !state.refused && state.why === null
+
+/** Whether the cache has work left, is awaited (`awaited`), or an atlas view is shown: a frame that is
+ *  still is not held. The view follows the cache's own clocks — the age of a page —, which an image advances. */
 export const surfaceAtlasBusy = (
   rt: Pick<WebgpuPagesRuntime, 'surfaceAtlas' | 'run' | 'context'>,
-) =>
-  !!rt.surfaceAtlas?.busy ||
-  (!!rt.surfaceAtlas?.demanded &&
-    !rt.surfaceAtlas.atlases &&
-    !rt.surfaceAtlas.refused &&
-    rt.surfaceAtlas.why === null) ||
-  atlasViewOf(rt.run.diagnostic) !== undefined ||
-  (!!rt.surfaceAtlas && surfaceAtlasViewsAsked(rt, rt.surfaceAtlas.settings))
+) => {
+  const state = rt.surfaceAtlas
+  return (
+    (!!state && (state.busy || awaited(state) || surfaceAtlasViewsAsked(rt, state.settings))) ||
+    atlasViewOf(rt.run.diagnostic) !== undefined
+  )
+}
 
 /** What keeps the cache busy, term by term (`closeImage`, `updateImage`), for a trace: the capture's programs, the requests the last
  *  image left (mesh imprints to add, locked imprints to update, high-resolution pages to add), the imprints' asks and what they are owed, the pages it asked again, and the diagnostic
