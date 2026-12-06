@@ -39,6 +39,16 @@ fn matrix(a:vec3f,b:vec3f,v:vec2f,w:vec3f)->Products{let m=mat2x3f(a,b);return P
     ['vec3f', 'vec2f'],
   )
   assert.equal(binaryType('*', 'mat4x2f', 'mat3x4f'), 'mat3x2f')
+  // A matrix written in its long form is the same type, its product as typed, so as rounded.
+  assert.deepEqual(
+    [
+      binaryType('*', 'mat2x3<f32>', 'vec2f'),
+      binaryType('*', 'vec3f', 'mat2x3<f16>'),
+      binaryType('*', 'mat4x2<f32>', 'mat3x4f'),
+      binaryType('*', 'f32', 'mat2x2<f32>'),
+    ],
+    ['vec3f', 'vec2h', 'mat3x2f', 'mat2x2f'],
+  )
 })
 
 // A float operator rounds by its type, not by its value's look: `4097.0 * 4097.0` is a whole number
