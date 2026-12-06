@@ -21,6 +21,7 @@ import { wordViews } from '../../gpu/core/wordViews.ts'
 import { viewClipRoutes, writeViewClipPlane } from '../../frame/render/viewClip.ts'
 import { tessellationWanted } from '../tessellation/wanted.ts'
 import { holdoutOn } from '../../frame/prepare/alphaHoldout.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /** One entry per indirect draw slot, plus the direct path's first. Size follows the
  *  scene's coplanar-layer count: with no layer, one layer's `BASE_SLOTS`. */
@@ -100,10 +101,7 @@ export function writeWebgpuVisibilityUniforms(
     [width, height] = rt.gpu.targetSize,
     pixelRatio = renderPixelRatio(rt),
     mipBias = renderMipBias(rt)
-  const visUniform = (vis.visUniform ??= device.createBuffer({
-    size: layout.bytes,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  }))
+  const visUniform = (vis.visUniform ??= uniformBuffer(device, '', layout.bytes))
   const visInts = wordViews(visUniPacked.buffer, visUniPacked.byteOffset).u
   fillShared(rt, cam, width, height, pixelRatio, mipBias, tableRows)
   let changed = made
@@ -144,10 +142,7 @@ function writeShadeUniform(
   const { vis, run } = rt,
     { shadeUniPacked } = vis,
     [width, height] = rt.gpu.targetSize
-  const shadeUniform = (vis.shadeUniform ??= device.createBuffer({
-    size: SHADE_UNIFORM_BYTES,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  }))
+  const shadeUniform = (vis.shadeUniform ??= uniformBuffer(device, '', SHADE_UNIFORM_BYTES))
   shadeUniPacked.set(viewProj, SHADE.viewProj)
   shadeUniPacked[SHADE.viewport] = width
   shadeUniPacked[SHADE.viewport + 1] = height

@@ -16,6 +16,7 @@ import { heldIndirectWords } from './indirectWordsHeld.ts'
 import { viewProbeSettingsOf } from './settingsOf.ts'
 import { viewProbesCut } from './cast.ts'
 import type { ViewProbeSettings } from '../../../../../sdk-core/src/bounce/viewProbeOptions.ts'
+import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
 const NORMALS_VIEW = viewOf('normalRough')
 
@@ -114,11 +115,7 @@ function heldOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
     device,
     texture,
     view: texture.createView(),
-    params: device.createBuffer({
-      label: 'Trillion3D indirect words parameters',
-      size: 16,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    }),
+    params: uniformBuffer(device, 'Trillion3D indirect words parameters', 16),
     size: [width, height],
     frame: -1,
     group: undefined,

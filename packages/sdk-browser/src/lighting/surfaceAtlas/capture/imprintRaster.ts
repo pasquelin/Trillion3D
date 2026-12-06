@@ -148,17 +148,20 @@ function createBuffers(device: GPUDevice, side: number, views: number) {
       size: Math.max(16, size),
       usage,
     })
-  const uniforms = GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
-  const atlas = make('atlas', 16, uniforms)
+  const atlas = uniformBuffer(device, 'Trillion3D imprint capture atlas', 16)
   device.queue.writeBuffer(atlas, 0, Uint32Array.of(side, 0, 0, 0))
-  const uniform = make('uniform', VIS_UNIFORM.words * 4, uniforms)
+  const uniform = uniformBuffer(device, 'Trillion3D imprint capture uniform', VIS_UNIFORM.words * 4)
   const viewport = new Float32Array(VIS_UNIFORM.words)
   viewport[VIS_UNIFORM.at.viewport] = viewport[VIS_UNIFORM.at.viewport + 1] = side
   device.queue.writeBuffer(uniform, 0, viewport)
   const owned = {
     atlas,
     uniform,
-    params: make('parameters', IMPRINT_PARAMS.words * 4, uniforms),
+    params: uniformBuffer(
+      device,
+      'Trillion3D imprint capture parameters',
+      IMPRINT_PARAMS.words * 4,
+    ),
     table: make('views', imprintTableWords(views) * 4, storage()),
     counts: make(
       'counters',

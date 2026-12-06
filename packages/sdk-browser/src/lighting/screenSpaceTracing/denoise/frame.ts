@@ -24,6 +24,7 @@ import {
   denoiseSpatialPipeline,
 } from './pipelines.ts'
 import type { DenoiseSignal } from './signalWgsl.ts'
+import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
 /** The bytes between two passes' parameters in the buffer that holds them (a uniform offset's alignment). */
 const PARAMS_STRIDE = 256
@@ -70,11 +71,11 @@ export function createDenoiseSignal(
   const sets: Record<string, DenoiseSet | undefined> = {}
   const set = (name: string) =>
     (sets[name] ??= makeSet(device, `${signal} ${name}`, grid[0], grid[1]))
-  const params = device.createBuffer({
-    label: `Trillion3D screen space denoise ${signal} parameters`,
-    size: PARAMS_STRIDE * (ACCUMULATION_SLOT + 1),
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const params = uniformBuffer(
+    device,
+    `Trillion3D screen space denoise ${signal} parameters`,
+    PARAMS_STRIDE * (ACCUMULATION_SLOT + 1),
+  )
   return {
     signal,
     grid,
