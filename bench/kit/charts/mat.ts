@@ -24,6 +24,13 @@ export const MAT: Vec3 = [7, 0.02, 4]
 const WHITE = { color: '#f2f2f2', roughness: 0.95 }
 const PILLAR_AT: Vec3 = [-0.4, 1.5, 2.2]
 
+/** `box` mirrored by the mat's top, grown by `blur` metres each way across the floor: its image in a
+ *  polished floor at the mat's height. */
+export const mirrored = ({ centre, half }: ChartBox, blur: number): ChartBox => ({
+  centre: [centre[0], 2 * MAT[1] - centre[1], centre[2]],
+  half: [half[0] + blur, half[1], half[2] + blur],
+})
+
 /** The mat laid on the room's floor, painted `paint`, white and matte where left out. */
 export function matOf(
   { geometry, material, object }: ChartEngine,

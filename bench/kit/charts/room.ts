@@ -179,12 +179,18 @@ export const boxOfHalf = (geometry: ChartEngine['geometry'], half: Vec3) =>
 const PILLAR: Vec3 = [0.2, 1.5, 0.2]
 
 /** The grey pillar of a chart's foreground, which the strafing camera slides across what the chart
- *  reads, standing at `at`, of half sizes `half`: its node, which the chart adds to its scene and its
- *  isolation keeps from casting its shadow (`isolation`), and its box (`GhostDressed.boxes`). */
-export function pillar({ geometry, material, object }: ChartEngine, at: Vec3, half = PILLAR) {
+ *  reads, standing at `at`, of half sizes `half` and of `roughness` (a matte one where left out): its
+ *  node, which the chart adds to its scene and its isolation keeps from casting its shadow
+ *  (`isolation`), and its box (`GhostDressed.boxes`). */
+export function pillar(
+  { geometry, material, object }: ChartEngine,
+  at: Vec3,
+  half = PILLAR,
+  roughness = 0.8,
+) {
   const node = object.mesh(
     boxOfHalf(geometry, half),
-    material.meshStandard({ color: '#b4b4b4', roughness: 0.8 }),
+    material.meshStandard({ color: '#b4b4b4', roughness }),
   )
   node.position.set(...at)
   const box: ChartBox = { centre: at, half }
