@@ -21,6 +21,7 @@ import {
 } from '../../../lighting/bounce/diffuseGrid/gatherWgsl.ts'
 import type { FieldMaps } from './maps.ts'
 import { feedbackTileSize, feedbackTileJitterAlong } from './pixelsTile.ts'
+import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
 /** The surfaces' view of the normals and roughness, which the gather and the move of the probes read. */
 export const NORMALS_VIEW = viewOf('normalRough')
@@ -160,11 +161,11 @@ export function createFieldPixels(
   const reduced = [ceilDiv(size[0], reduction), ceilDiv(size[1], reduction)] as const
   const diffuse = gatherTexture(device, reduced, 'diffuse light')
   const specular = gatherTexture(device, reduced, 'rough specular')
-  const params = device.createBuffer({
-    label: 'Trillion3D diffuse grid gather parameters',
-    size: FIELD_GATHER_PARAM_WORDS * 4,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const params = uniformBuffer(
+    device,
+    'Trillion3D diffuse grid gather parameters',
+    FIELD_GATHER_PARAM_WORDS * 4,
+  )
   const words = new Float32Array(FIELD_GATHER_PARAM_WORDS)
   const views = { diffuse: diffuse.createView(), specular: specular.createView() }
   const identity = createWebgpuBindIdentity()

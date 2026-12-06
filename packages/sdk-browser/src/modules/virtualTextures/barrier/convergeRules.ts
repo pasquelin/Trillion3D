@@ -24,8 +24,8 @@ export const texturesConverged = (
 ) => quiet >= Math.max(phases, ROWS_HEARD) && (!pending || !reading)
 
 /** What a convergence that ended on a quiet round (`texturesConverged`) leaves of its view's pose:
- *  the images counted after its last image (`image`, `run.images`: what the noise's clock anchors
- *  on, never `run.frame`, which a frame drawn no image moves too), the tiles every seat had served by then
+ *  the view's images counted after its last image (`image`, `run.viewImages`: what the noise's clock anchors
+ *  on, never `run.viewFrames`, which a frame drawn no image moves too), the tiles every seat had served by then
  *  (`served`, the residency's tally), the jitter phases its round heard, and the size its images
  *  were drawn at in the targets (`width`, `height`: `gpu.targetSize`). */
 export type ConvergedPose = {

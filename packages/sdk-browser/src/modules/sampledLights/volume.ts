@@ -6,6 +6,7 @@
  * change, and its history is dropped with it, with a camera cut or a skipped image.
  */
 import { halton } from '../../../../math/src/sequence/halton.ts'
+import { followsLast } from '../../frame/loop/imageNumber.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { writeClipDepth } from '../../gpu/core/selectionProjection.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
@@ -54,7 +55,7 @@ export interface SampledVolumeImage {
   height: number
   near: number
   far: number
-  /** The image's number, its frame index for the jitter, whether the camera cut the history, the view-projection of the image before (zeros for none). */
+  /** The image's number among the view's own frames (`run.viewFrames`), its frame index for the jitter, whether the camera cut the history, the view-projection of the image before (zeros for none). */
   image: number
   frame: number
   cut: boolean
@@ -299,18 +300,94 @@ function writeFloats(
   }
 }
 
+/** A domain's uniform and the stand-in bound where an image gives no ratios. */
+function domainBuffers(device: GPUDevice) {
+  return {
+    params: device.createBuffer({
+      label: 'Trillion3D sampled volume params',
+      size: VOLUME_PARAMS_WORDS * 4,
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    }),
+    standIn: device.createBuffer({
+      label: 'Trillion3D sampled volume no ratios',
+      size: 16,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+    }),
+  }
+}
+
+/** A grid's resources retired: what the commands of this image already encoded may still name them. */
+function retireGrid(device: GPUDevice, made: GridResources) {
+  retire(device, made.samples)
+  retire(device, made.rays)
+  retire(device, made.compactData)
+  retire(device, made.compactCount)
+  retire(device, made.compactArgs)
+  retire(device, made.hash[0]!)
+  retire(device, made.hash[1]!)
+}
+
+/** Whether `grid` was made for the grid, downsample and samples a voxel of `shape`. */
+const gridFits = (grid: GridResources, shape: DomainShape) =>
+  grid.grid[0] === shape.grid[0] &&
+  grid.grid[1] === shape.grid[1] &&
+  grid.grid[2] === shape.grid[2] &&
+  grid.shift === shape.shift &&
+  grid.per === shape.per
+
+/** The one record a domain's binding is written into while its grid stands: its uniform and the downsampled grid's and hash's sizes, the rest
+ *  written by each image (`bindGrid`). */
+function newBinding(
+  params: GPUBuffer,
+  standIn: GPUBuffer,
+  made: GridResources,
+  down: readonly [number, number, number],
+  tiles: readonly [number, number, number],
+): SampledVolumeBinding {
+  return {
+    params,
+    samplesWrite: made.writeView,
+    samplesRead: made.readView,
+    rays: made.raysView,
+    compactData: made.compactData,
+    compactCount: made.compactCount,
+    compactArgs: made.compactArgs,
+    sampleSize: made.sampleSize,
+    hashHistory: made.hash[0]!,
+    hashCurrent: made.hash[0]!,
+    ratios: standIn,
+    downSize: down,
+    hashTiles: tiles,
+    image: -1,
+    drawn: -1,
+  }
+}
+
+/** The image's binding: the grid's views and buffers, the hash it reads the history from and the one it writes this turn, the ratios, the image. */
+function bindGrid(
+  into: SampledVolumeBinding,
+  made: GridResources,
+  turn: number,
+  ratios: GPUBuffer,
+  image: number,
+) {
+  into.samplesWrite = made.writeView
+  into.samplesRead = made.readView
+  into.rays = made.raysView
+  into.compactData = made.compactData
+  into.compactCount = made.compactCount
+  into.compactArgs = made.compactArgs
+  into.sampleSize = made.sampleSize
+  into.hashHistory = made.hash[turn ^ 1]!
+  into.hashCurrent = made.hash[turn]!
+  into.ratios = ratios
+  into.image = image
+  into.drawn = -1
+}
+
 /** One domain's resources. */
 function createDomain(device: GPUDevice, domain: 0 | 1) {
-  const params = device.createBuffer({
-    label: 'Trillion3D sampled volume params',
-    size: VOLUME_PARAMS_WORDS * 4,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
-  const standIn = device.createBuffer({
-    label: 'Trillion3D sampled volume no ratios',
-    size: 16,
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-  })
+  const { params, standIn } = domainBuffers(device)
   let made: GridResources | undefined
   let turn = 0
   let lastImage = -2
@@ -329,22 +406,9 @@ function createDomain(device: GPUDevice, domain: 0 | 1) {
   const release = () => {
     binding = held = undefined
     if (!made) return
-    retire(device, made.samples)
-    retire(device, made.rays)
-    retire(device, made.compactData)
-    retire(device, made.compactCount)
-    retire(device, made.compactArgs)
-    retire(device, made.hash[0]!)
-    retire(device, made.hash[1]!)
+    retireGrid(device, made)
     made = undefined
   }
-  /** Whether `made` was made for the grid, downsample and samples a voxel of `shape`. */
-  const fits = (grid: GridResources) =>
-    grid.grid[0] === shape.grid[0] &&
-    grid.grid[1] === shape.grid[1] &&
-    grid.grid[2] === shape.grid[2] &&
-    grid.shift === shape.shift &&
-    grid.per === shape.per
   return {
     release,
     current: () => binding,
@@ -357,8 +421,8 @@ function createDomain(device: GPUDevice, domain: 0 | 1) {
       by[0] = by[1] = by[2] = 1 << shape.shift
       ceil3(shape.grid, by, down)
       ceil3(shape.grid, VOLUME_HASH_TILE, tiles)
-      let history = lastImage === input.image - 1 && !input.cut && shape.guide
-      if (!made || !fits(made)) {
+      let history = followsLast(lastImage, input.image) && !input.cut && shape.guide
+      if (!made || !gridFits(made, shape)) {
         release()
         made = createGridResources(device, shape, down, tiles)
         history = false
@@ -368,35 +432,8 @@ function createDomain(device: GPUDevice, domain: 0 | 1) {
       writeWords(u, input, shape, domain, down, tiles, history)
       writeFloats(f, input, shape, cascades)
       device.queue.writeBuffer(params, 0, words)
-      const into = (held ??= {
-        params,
-        samplesWrite: made.writeView,
-        samplesRead: made.readView,
-        rays: made.raysView,
-        compactData: made.compactData,
-        compactCount: made.compactCount,
-        compactArgs: made.compactArgs,
-        sampleSize: made.sampleSize,
-        hashHistory: made.hash[0]!,
-        hashCurrent: made.hash[0]!,
-        ratios: standIn,
-        downSize: down,
-        hashTiles: tiles,
-        image: -1,
-        drawn: -1,
-      })
-      into.samplesWrite = made.writeView
-      into.samplesRead = made.readView
-      into.rays = made.raysView
-      into.compactData = made.compactData
-      into.compactCount = made.compactCount
-      into.compactArgs = made.compactArgs
-      into.sampleSize = made.sampleSize
-      into.hashHistory = made.hash[turn ^ 1]!
-      into.hashCurrent = made.hash[turn]!
-      into.ratios = input.ratios ?? standIn
-      into.image = input.image
-      into.drawn = -1
+      const into = (held ??= newBinding(params, standIn, made, down, tiles))
+      bindGrid(into, made, turn, input.ratios ?? standIn, input.image)
       return (binding = into)
     },
     dispose() {

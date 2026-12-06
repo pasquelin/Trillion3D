@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { RayTracedSkyLightSettings } from '../../../../../sdk-core/src/contracts/rayTracedSkyLightOptions.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import { noiseClock } from '../../../frame/revisions.ts'
 import { skyLightRaysMost } from '../../../lighting/skyLightTraced/skyLightTracedGate.ts'
 import { skyLightImageWeight, skyLightSettlingImages } from './skyLightTracedDenoise.ts'
 import { skyLightTracedSettling } from './skyLightTracedFrame.ts'
@@ -29,7 +30,12 @@ const device = () => {
 const runtime = (frame: number, changedAt: number) =>
   ({
     gpu: { viewKey: {} },
-    run: { frame, images: frame, gate: { hold: { noise: { changedAt } } } },
+    run: {
+      frame,
+      images: frame,
+      viewImages: frame,
+      gate: { hold: { noise: { ...noiseClock(), changedAt } } },
+    },
   }) as unknown as WebgpuPagesRuntime
 
 test('the directions of 256 by 256 pixels fit the device at 128 rays a pixel of its default 128 MiB binding', () => {
@@ -74,7 +80,7 @@ test('the denoiser settles a view after nine tenths of the history it is held to
   assert.equal(
     skyLightTracedSettling({
       ...rt,
-      run: { ...rt.run, frame: 9, images: 9 },
+      run: { ...rt.run, frame: 9, images: 9, viewImages: 9 },
     } as WebgpuPagesRuntime),
     false,
   )

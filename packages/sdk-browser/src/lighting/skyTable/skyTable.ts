@@ -1,5 +1,6 @@
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { skyTableMips } from './skyTableWgsl.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /** The sky's table: the radiance in floats, the density a float. */
 export const SKY_TABLE_TEXTURE_FORMAT = 'rgba32float' as const
@@ -32,11 +33,7 @@ export function createSkyTable(device: GPUDevice, size: number, label: string) {
     })
   const radiance = texture('sky', SKY_TABLE_TEXTURE_FORMAT, 1)
   const pdf = texture('sky density', SKY_TABLE_PDF_FORMAT, mips)
-  const build = device.createBuffer({
-    label: `${label} sky table parameters`,
-    size: SKY_TABLE_BLOCK * (mips + 1),
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const build = uniformBuffer(device, `${label} sky table parameters`, SKY_TABLE_BLOCK * (mips + 1))
   return {
     size,
     mips,

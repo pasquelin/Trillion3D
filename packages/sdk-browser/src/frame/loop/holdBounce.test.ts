@@ -9,6 +9,7 @@ import { createShadowMobility } from '../../lighting/shadows/casters/mobility.ts
 import { createPagedShadowViewSettles } from '../backend/state/pagedShadowSettle.ts'
 import { servedFamily } from '../slots/passSlot.fixture.ts'
 import { bounceSlotCode as passSlot } from '../../modules/bounce/kit.fixture.ts'
+import { atImage } from './imageCount.fixture.ts'
 
 /** The bounce's code arrived, as a session's preparation has it: the view probes' convergence is
  *  its to answer (`passSlot.settling`), read through its row of the pass slots. */
@@ -119,21 +120,21 @@ test('view probes follow a change by blending: a view changed (a tile landed) is
   })) as unknown as Read
   rt.gpu.viewProbes = { indirect: {}, frame: 500 } as unknown as View
   assert.equal(unsettledMask(rt), 0, 'a view that never changed, its history whole')
-  rt.run.frame = rt.run.images = 261
+  atImage(rt.run, 261)
   rt.run.gate.hold.noise.changedAt = 261
-  rt.run.frame = rt.run.images = 265
+  atImage(rt.run, 265)
   assert.deepEqual(
     unsettledReasons(unsettledMask(rt)),
     ['viewProbes'],
     'four images after the change',
   )
-  rt.run.frame = rt.run.images = 261 + imagesToForget(10) - 1
+  atImage(rt.run, 261 + imagesToForget(10) - 1)
   assert.deepEqual(
     unsettledReasons(unsettledMask(rt)),
     ['viewProbes'],
     'the last image before the old light is under a display step',
   )
-  rt.run.frame = rt.run.images = 261 + imagesToForget(10)
+  atImage(rt.run, 261 + imagesToForget(10))
   assert.equal(unsettledMask(rt), 0, 'the history has taken the change in')
 })
 

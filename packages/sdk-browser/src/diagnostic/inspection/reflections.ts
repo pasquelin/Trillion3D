@@ -13,6 +13,7 @@ import type { ReflectionGrids } from '../../lighting/reflections/grids.ts'
 import { type InspectedView, unprojectInto, viewForward } from './camera.ts'
 import { INSPECTION_REFLECTION_CAP, type InspectedReflections } from './types.ts'
 import { SAMPLES_WGSL } from './reflectionSamplesWgsl.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 const PASS: GPUComputePassDescriptor = { label: 'Trillion3D inspection reflections' }
 
@@ -53,11 +54,7 @@ export function encodeReflectionSamples(
     size: bytes,
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
   })
-  const uniform = device.createBuffer({
-    label: 'Trillion3D inspection reflection grid',
-    size: 32,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const uniform = uniformBuffer(device, 'Trillion3D inspection reflection grid', 32)
   device.queue.writeBuffer(
     uniform,
     0,
