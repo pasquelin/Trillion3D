@@ -644,11 +644,11 @@ function bindGroups(rt: WebgpuPagesRuntime, device: GPUDevice, state: Held, reac
   trace[0] = b.resources
   trace[1] = b.noise
   trace[2] = b.normals
-  dagReadResourcesAt(r.rays.views, trace, 3)
-  trace[7] = hit.tables
-  trace[8] = hit.depth
-  trace[9] = hit.final
-  trace[10] = hit.instances
+  let n = dagReadResourcesAt(r.rays.views, trace, 3)
+  trace[n++] = hit.tables
+  trace[n++] = hit.depth
+  trace[n++] = hit.final
+  trace[n++] = hit.instances
   state.sceneBinder ??= sceneTraceGroupBinder(device)
   const traceGroups = state.traceGroups
   traceGroups[0] = state.groups.trace(

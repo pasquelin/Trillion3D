@@ -103,8 +103,8 @@ export function occlusionTrianglesBinder(g: GroupParts) {
   ): readonly [GPUBindGroup, GPUBindGroup] => {
     const { views } = rays
     identity.next[0] = layouts[0]
-    dagReadResourcesAt(views, identity.next, 1)
-    identity.next[5] = g.overflow?.buffer
+    const n = dagReadResourcesAt(views, identity.next, 1)
+    identity.next[n] = g.overflow?.buffer
     if (identity.moved())
       group = device.createBindGroup({
         label: 'Trillion3D view probe occlusion triangles',
