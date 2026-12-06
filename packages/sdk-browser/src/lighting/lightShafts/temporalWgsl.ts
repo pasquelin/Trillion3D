@@ -92,7 +92,8 @@ const TONE = `fn toneOf(y:f32)->f32{return 1.0/(y*view.exposure.x+4.0);}`
  *   the exposure ratio, then held within the box. A cut, or a position off the last screen, takes the
  *   filtered image in its place;
  * - THE SHARPENING: the filtered image goes toward the nearest pixel's by half the history's blur
- *   (the move back times the view size, twice the sum of its two axes, at most one) and by `1 / (1 + 128 · contrast)`, the box's
+ *   (the move back times the view size, twice the sum of its two axes, at most one; one behind the last eye) and by
+ *   `1 / (1 + 128 · contrast)`, the box's
  *   luma range, saturated;
  * - THE BLEND: the history takes `1 - 1/lerp` of the output, the image `1/lerp`, each weighted by its
  *   tone weight (`toneOf`); a cut takes the image whole. An alpha above 0.995 is one. Back to colour,
@@ -123,7 +124,8 @@ fn shaftPixel(base:vec2i,offset:vec2i)->vec4f{
  let last=lastPlace(view.clipToPrevClip*vec4f(screen,z,1.0),screen);
  let back=screen-last.at;
  let blurPixels=abs(back*view.outputSize.xy);
- let historyBlur=saturate(blurPixels.x*2.0+blurPixels.y*2.0);
+ // A point behind the last eye is blurred as one that left the screen: its motion is none, its history none.
+ let historyBlur=select(saturate(blurPixels.x*2.0+blurPixels.y*2.0),1.0,!last.ahead);
  let historyScreen=last.at;
  let offScreen=!last.ahead||max(abs(historyScreen.x),abs(historyScreen.y))>=1.0;
  let base=vec2i(nearest*vec2f(textureDimensions(source)));
