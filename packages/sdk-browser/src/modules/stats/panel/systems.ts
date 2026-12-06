@@ -251,11 +251,21 @@ export function systemApplies(system: PanelSystem, world: SystemsWorld): boolean
 /** The settings `on` switches, alone or beside its module's word; none for an effect part. */
 export const settingsOf = (on: SystemSwitch) => ('part' in on ? undefined : on.settings)
 
+/** Whether the settings `on` switches pass `test` as `world` reads them; true where it has none. */
+function settingsPass(
+  on: SystemSwitch,
+  world: SystemsWorld,
+  test: (settings: SettingsSwitch, values: Readonly<Record<string, unknown>>) => boolean,
+) {
+  const settings = settingsOf(on)
+  if (!settings) return true
+  const values = settings.read(world)
+  return !!values && test(settings, values)
+}
+
 /** Whether `world` has what switches `system`: its modules, its level, its family and its fields. */
 function switchable({ switch: on }: PanelSystem, world: SystemsWorld) {
-  const settings = settingsOf(on)
-  const values = settings?.read(world)
-  if (settings && !(values && Object.keys(settings.off).every((field) => field in values)))
+  if (!settingsPass(on, world, ({ off }, values) => Object.keys(off).every((f) => f in values)))
     return false
   return 'module' in on || 'part' in on ? !!world.modules : true
 }
@@ -263,9 +273,7 @@ function switchable({ switch: on }: PanelSystem, world: SystemsWorld) {
 /** Whether `system` runs in `world` as its words and settings resolve now: its module's word and,
  *  where it has some, its settings all on. */
 export function systemOn({ switch: on }: PanelSystem, world: SystemsWorld) {
-  const settings = settingsOf(on)
-  const values = settings?.read(world)
-  if (settings && !(values && settings.isOn(values))) return false
+  if (!settingsPass(on, world, ({ isOn }, values) => isOn(values))) return false
   if ('module' in on) return !!world.modules?.state(on.module).enabled
   if ('part' in on) {
     const state = world.modules?.state('effects')
