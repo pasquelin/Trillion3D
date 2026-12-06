@@ -364,6 +364,22 @@ export const surfaceAtlasRecordsWgsl = (
     `${CONSTANTS}\n${recordTables(group, first, access)}${RECORD_READS}${RECORD_DECODES}`,
   )
 
+/** The request of the page the cone of the ray asks for (`scWriteFeedback`), written by a
+ *  high-resolution read alone, or none without `feedback`. */
+const feedbackRequest = (feedback: boolean) =>
+  feedback
+    ? ` // The level the cone of the ray asks for, and the page of it the point falls in: a request only a
+ // high-resolution read writes (scWriteFeedback), so asked by it alone, at its level bias.
+ if(hiRes){
+  let resolution=max(imprint.extent.x,imprint.extent.y)/max(radius,1.0);
+  let desired=u32(clamp(log2(resolution)+bitcast<f32>(atomicLoad(&scFeedback[${FEEDBACK_AT.hiResLevelBias}u])),f32(SC_MIN_IMPRINT_LEVEL),f32(SC_MAX_IMPRINT_LEVEL)));
+  let levelSize=scPagesOf(vec2u(desired)-imprint.resBias);
+  let localPage=vec2u(imprintUv*vec2f(levelSize));
+  s.feedback=vec2u(index|(desired<<24u),localPage.x+(localPage.y<<8u));
+ }
+`
+    : ''
+
 /** The sample of an imprint at a point of its face (`scComputeSample`) and the accumulator the imprints' samples
  *  add into. */
 const sampleReads = (feedback: boolean, material: boolean) => `
@@ -401,20 +417,7 @@ fn scComputeSample(imprint:ScImprint,index:u32,local:vec2f,radius:f32,hiRes:bool
  s.weights=vec4f((1.0-f.x)*f.y,f.x*f.y,f.x*(1.0-f.y),(1.0-f.x)*(1.0-f.y));
  s.valid=levels.x>0u;
  s.feedback=vec2u(0u);
-${
-  feedback
-    ? ` // The level the cone of the ray asks for, and the page of it the point falls in: a request only a
- // high-resolution read writes (scWriteFeedback), so asked by it alone, at its level bias.
- if(hiRes){
-  let resolution=max(imprint.extent.x,imprint.extent.y)/max(radius,1.0);
-  let desired=u32(clamp(log2(resolution)+bitcast<f32>(atomicLoad(&scFeedback[${FEEDBACK_AT.hiResLevelBias}u])),f32(SC_MIN_IMPRINT_LEVEL),f32(SC_MAX_IMPRINT_LEVEL)));
-  let levelSize=scPagesOf(vec2u(desired)-imprint.resBias);
-  let localPage=vec2u(imprintUv*vec2f(levelSize));
-  s.feedback=vec2u(index|(desired<<24u),localPage.x+(localPage.y<<8u));
- }
-`
-    : ''
-} return s;
+${feedbackRequest(feedback)} return s;
 }
 struct ScAccum{
  best:ScSample,validMeshImprints:bool,maxWeight:f32,
