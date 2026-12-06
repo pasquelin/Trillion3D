@@ -20,6 +20,27 @@ export const pixelToNdc = wgslFn(
   'fn pixelToNdc(pixel:vec2f,size:vec2f)->vec2f{return uvToNdc(pixel/size);}',
 )
 
+/** A pixel to device coordinates inside `viewport` (`x`, `y`, width, height in pixels): its place
+ *  from the viewport's corner through `pixelToNdc`. */
+export const viewportNdc = wgslFn(
+  'viewportNdc',
+  [pixelToNdc],
+  'fn viewportNdc(pixel:vec2f,viewport:vec4f)->vec2f{return pixelToNdc(pixel-viewport.xy,viewport.zw);}',
+)
+
+/** The view-space `x` and `y` of the device coordinates `ndc` at the view depth `depth`, through `clipToView`: read off the
+ *  unprojected point under an orthographic projection, scaled along its ray to the depth under a perspective. */
+export const viewXYAtDepth = wgslFn(
+  'viewXYAtDepth',
+  [],
+  `fn viewXYAtDepth(clipToView:mat4x4f,orthographic:bool,ndc:vec2f,depth:f32)->vec2f{
+ let p=clipToView*vec4f(ndc,0.5,1.0);
+ if(orthographic){return p.xy/p.w;}
+ let v=p.xyz/p.w;
+ return v.xy/(-v.z)*depth;
+}`,
+)
+
 /** The three first lanes of the homogeneous `h`, each divided by its `w`. */
 export const perspectiveDivide = wgslFn(
   'perspectiveDivide',

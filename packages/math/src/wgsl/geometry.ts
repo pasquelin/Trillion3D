@@ -115,6 +115,15 @@ export const boxBehindPlane = wgslFn(
   'fn boxBehindPlane(plane:vec4f,bmin:vec3f,bmax:vec3f)->bool{return boxPlaneDistance(plane,bmin,bmax)<0.0;}',
 )
 
+/** The cell of a grid `cells` a side across a box that holds the point at `p` from the box's low
+ *  corner, the box `d` wide, both seen in one plane: `floor(cells · p / d)`, kept inside the grid,
+ *  so that a point on the far face falls in the last cell, never past it. */
+export const gridCellOf = wgslFn(
+  'gridCellOf',
+  [],
+  'fn gridCellOf(p:vec2f,d:vec2f,cells:u32)->vec2i{return clamp(vec2i(floor(f32(cells)*p/d)),vec2i(0),vec2i(i32(cells)-1));}',
+)
+
 /** True when the sphere lies wholly behind the plane, whose normal is a unit vector. */
 export const sphereBehindPlane = wgslFn(
   'sphereBehindPlane',

@@ -1,5 +1,6 @@
 // A mesh wearing a volume material is an object of the fog's volume: written to the session's store
-// under its own identifier, removed once hidden; a throw of the store leaves the frame.
+// under its own identifier, removed once hidden; a throw of the store leaves the frame, the
+// identifiers it never added forgotten.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
@@ -47,4 +48,42 @@ test('a throw of the store leaves the sync, said to no one', () => {
   members.take()
   const volumes = createWorldVolumes(members.volumes, () => assert.fail('nothing refused'))
   assert.throws(() => volumes.sync(calls(true)), /refused/)
+})
+
+test('an add the store refused leaves no identifier behind: the next sync adds, never sets it', () => {
+  const { scene, members } = linkedScene()
+  const fog = object.instanced(geometry.box(1, 1, 1), material.volume(), 2)
+  fog.count = 1
+  scene.add(fog)
+  members.take()
+  const volumes = createWorldVolumes(members.volumes, () => assert.fail('nothing refused'))
+  const api = calls()
+  volumes.sync(api)
+  fog.count = 2
+  assert.throws(() => volumes.sync(calls(true)), /refused/)
+  volumes.sync(api)
+  assert.deepEqual(api.log, [
+    'add world-fog-volume-1',
+    'set world-fog-volume-1',
+    'add world-fog-volume-3',
+  ])
+})
+
+test('a removal the store refuses leaves the sync once every other is done', () => {
+  const { scene, members } = linkedScene()
+  const fog = object.instanced(geometry.box(1, 1, 1), material.volume(), 3)
+  scene.add(fog)
+  members.take()
+  const volumes = createWorldVolumes(members.volumes, () => assert.fail('nothing refused'))
+  const api = calls()
+  volumes.sync(api)
+  api.removeFogVolume = (id: string) => {
+    if (id === 'world-fog-volume-2') throw new RangeError('unknown')
+    api.log.push(`remove ${id}`)
+  }
+  fog.visible = false
+  assert.throws(() => volumes.sync(api), /unknown/)
+  assert.deepEqual(api.log.slice(3), ['remove world-fog-volume-1', 'remove world-fog-volume-3'])
+  volumes.sync(api)
+  assert.equal(api.log.length, 5, 'none held, none removed again')
 })
