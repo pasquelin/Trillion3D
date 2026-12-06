@@ -241,11 +241,13 @@ export function callType(name: string, args: readonly Type[], types: ProgramType
   if (name === 'select') return args.slice(0, 2).find(concreteNumber) ?? args[0] ?? ''
   if (types.members(name)) return name
   if (name === 'dot') return SCALAR_OF[kindOf(args[0] ?? '')] ?? ''
-  // A gather of a colour texture takes the component it asks first, its texture second.
+  // A read's texture is its first one: a gather of a colour texture takes the component it asks
+  // before it.
   if (TEXEL_READS.has(name))
-    return name.startsWith('textureGather')
-      ? texelOf(args.find((arg) => arg.startsWith('texture')) ?? '', true)
-      : texelOf(args[0] ?? '', false)
+    return texelOf(
+      args.find((arg) => arg.startsWith('texture')) ?? '',
+      name.startsWith('textureGather'),
+    )
   if (name === 'textureDimensions') return dimensionsOf(args[0] ?? '')
   if (name === 'cross') return args.find(concreteNumber) ?? ''
   if (name === 'transpose')
