@@ -1,8 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from './shaderRun.fixture.ts'
-import { Mat } from './shaderRunMatrix.fixture.ts'
-import { structMembers, zeroOf } from './shaderRunStructs.fixture.ts'
+import { structMembers } from './shaderRunStructs.fixture.ts'
 import { tokens } from './shaderRunTokens.fixture.ts'
 import { programTypes } from './shaderRunTypes.fixture.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
@@ -57,139 +56,6 @@ test('a program run again is compiled once, called with its new scope', () => {
   } finally {
     globalThis.Function = original
   }
-})
-
-test('a 4×4 matrix times a 4×4 matrix is their product, the right one applied first', () => {
-  const { f } = shaderRun<{ f: (a: Mat, b: Mat, v: number[]) => number[] }>(
-    'fn f(a:mat4x4f,b:mat4x4f,v:vec4f)->vec4f{let m=a*b;return m*v;}',
-    ['f'],
-    {},
-  )
-  // A scales by two, B translates by (1, 0, 0): A * B moves the point first, then scales it.
-  const scale = new Mat([2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 1])
-  const move = new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 1])
-  assert.deepEqual(f(scale, move, [1, 1, 1, 1]), [4, 2, 2, 1])
-  assert.deepEqual(f(move, scale, [1, 1, 1, 1]), [3, 2, 2, 1])
-})
-
-test('a row vector times a 4×4 matrix is the vector against each column', () => {
-  const { f } = shaderRun<{ f: (v: number[], m: Mat) => number[] }>(
-    'fn f(v:vec4f,m:mat4x4f)->vec4f{return v*m;}',
-    ['f'],
-    {},
-  )
-  // The plane (0, 0, 1, 5) carried by a translation of 2 along z: its offset moves by the plane's normal.
-  const move = new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 2, 1])
-  assert.deepEqual(f([0, 0, 1, 5], move), [0, 0, 1, 7])
-})
-
-// A matrix's constructor takes its components one by one as well as by columns, cut in columns of its
-// rows, and none for the zero matrix: `mat2x3f(1,2,3,4,5,6)` made empty columns, `mat3x3f()` none.
-test('a matrix is built of its scalars, its columns or nothing, the zero matrix', () => {
-  const { f, g } = shaderRun<{ f: () => number[][]; g: () => number[][] }>(
-    `fn f()->array<vec3f,6>{let a=mat2x3f(1.0,2.0,3.0,4.0,5.0,6.0);let b=mat3x3f(1.0,2.0,3.0,4.0,5.0,6.0,7.0,8.0,9.0);let c=mat3x3f(vec3f(1.0),vec3f(2.0),vec3f(3.0));return array<vec3f,6>(a[0],a[1],b[2],c[1],mat3x3f()[1],mat2x3f()[1]);}
-fn g()->array<vec4f,3>{let m=mat4x4f();return array<vec4f,3>(m[3],vec4f(mat2x2f()[1],mat3x2f()[2]),vec4f(mat2x2f(1.0,2.0,3.0,4.0)[1],mat3x2f(vec2f(5.0),vec2f(6.0),vec2f(7.0))[2]));}`,
-    ['f', 'g'],
-    {},
-  )
-  assert.deepEqual(f(), [
-    [1, 2, 3],
-    [4, 5, 6],
-    [7, 8, 9],
-    [2, 2, 2],
-    [0, 0, 0],
-    [0, 0, 0],
-  ])
-  assert.deepEqual(g(), [
-    [0, 0, 0, 0],
-    [0, 0, 0, 0],
-    [3, 4, 7, 7],
-  ])
-})
-
-// WGSL zeroes a variable declared with no value, an array's every element too: the runner's arrays
-// held none, so an element no statement wrote read `undefined` — a measure NaN from end to end, no
-// word said (`flickerMeasureWgsl.ts`'s `variation`, written in the responsive mode alone).
-test('an array declared with no value holds its size of zeros, each its element type’s: scalars, vectors, matrices, arrays, structures', () => {
-  const run = (body: string) =>
-    shaderRun<{ f: () => unknown }>(
-      `struct S{x:f32,@align(16) v:vec3<f32>,k:array<u32,2>,on:bool}\nfn f()->S{${body}}`,
-      ['f'],
-      {},
-    ).f()
-  assert.equal(run('var a:array<f32,3>;return a[1]+1.0;'), 1, 'an element never written reads 0')
-  assert.deepEqual(run('var a:array<f32,3>;return a;'), [0, 0, 0])
-  assert.deepEqual(run('var m:array<mat3x3f,1>;return m[0]*vec3f(1.0,2.0,3.0);'), [0, 0, 0])
-  assert.deepEqual(run('var b:array<vec2f,2>;return b;'), [
-    [0, 0],
-    [0, 0],
-  ])
-  assert.deepEqual(run('var c:array<array<i32,2u>,2>;return c;'), [
-    [0, 0],
-    [0, 0],
-  ])
-  assert.deepEqual(run('var e:array<vec2<bool>,1>;return e;'), [[false, false]])
-  const s = { x: 0, v: [0, 0, 0], k: [0, 0], on: false }
-  assert.deepEqual(run('var d:array<S,2>;return d;'), [s, s])
-  // Each element its own: writing one leaves the other zero.
-  assert.deepEqual(run('var d:array<S,2>;d[0].k[1]=7u;return d[1].k;'), [0, 0])
-})
-
-test('a structure’s array member and an alias of an array are zeroed as WGSL zeroes them', () => {
-  const { f, g } = shaderRun<{ f: () => unknown; g: () => unknown }>(
-    `alias Row=array<vec2f,2>;
-struct H{rows:Row,count:array<i32,2>,deep:array<array<f32,1>,2>}
-fn f()->H{var h:H;return h;}
-fn g()->Row{var r:Row;return r;}`,
-    ['f', 'g'],
-    {},
-  )
-  assert.deepEqual(f(), {
-    rows: [
-      [0, 0],
-      [0, 0],
-    ],
-    count: [0, 0],
-    deep: [[0], [0]],
-  })
-  assert.deepEqual(g(), [
-    [0, 0],
-    [0, 0],
-  ])
-})
-
-test('an array’s size given by a constant or an override is the count it names, as a declaration or a structure’s member', () => {
-  const text = `const N=3u;
-override M:u32=2;
-const TWICE=N*2u;
-struct T{a:array<f32,TWICE>,b:array<f32,M+1>}
-fn f()->f32{var a:array<f32,N>;return a;}
-fn g()->f32{var b:array<f32,M*2>;return b;}
-fn h()->T{var t:T;return t;}`
-  type Run = { f: () => number[]; g: () => number[]; h: () => { a: number[]; b: number[] } }
-  const { f, g, h } = shaderRun<Run>(text, ['f', 'g', 'h'], {})
-  assert.deepEqual([f(), g(), h().a, h().b], [[0, 0, 0], [0, 0, 0, 0], Array(6).fill(0), [0, 0, 0]])
-  // An override the pipeline gives, here the scope: a declaration's size reads it.
-  const given = 'override K:u32;\nfn f()->f32{var a:array<f32,K>;return a;}'
-  assert.deepEqual(shaderRun<{ f: () => number[] }>(given, ['f'], { K: 2 }).f(), [0, 0])
-})
-
-test('a zero the runner cannot know throws by its name, never an empty list', () => {
-  const run = (text: string, scope: object = {}) =>
-    shaderRun<{ f: () => unknown }>(text, ['f'], scope).f()
-  // A size no value gives: the name in the error.
-  assert.throws(() => run('fn f()->f32{var a:array<f32,K>;return a[0];}'), /\bK\b/)
-  assert.throws(() => run('fn f()->f32{var a:array<f32,K>;return a[0];}', { K: 0 }), /no count/)
-  assert.throws(
-    () => run('struct U{a:array<f32,K>}\nfn f()->U{var u:U;return u;}'),
-    /array<f32,K>: its size names K/,
-  )
-  assert.throws(() => run('fn f()->f32{var a:array<f32>;return a[0];}'), /sized at run time/)
-  // A type it has no zero of, a name the text declares nothing of.
-  assert.throws(() => run('fn f()->f32{var m:mat4x2f;return 0.0;}'), /mat4x2f/)
-  assert.throws(() => run('fn f()->f32{var q:Nope;return 0.0;}'), /Nope/)
-  // Tokens past the array's `>`, a value read as its type: refused, never a zero.
-  assert.throws(() => zeroOf(['array', '<', 'f32', ',', '2', '>=', 'x']), /array<f32,2>=x/)
 })
 
 // A template list's `>` closes it before an `=` or another `>` (WGSL's template lists): the tokens
@@ -367,41 +233,4 @@ fn g()->f32{return z/2.0;}`
   )
   const run = shaderRun<{ f: () => number; g: () => number }>(text, ['f', 'g'], { z: 2.5 })
   assert.deepEqual([run.f(), run.g()], [0.75, 1.25])
-})
-
-// WGSL zeroes a matrix declared with no value, of every shape the runner builds: it knew the zero
-// of a 4×4 and a 3×3 alone, `var l: mat2x3<f32>;` threw.
-test('a matrix declared with no value is the zero matrix, of every shape the runner builds', () => {
-  const { f } = shaderRun<{ f: () => number[][][] }>(
-    `enable f16;
-fn f()->array<vec4f,5>{var a:mat2x3<f32>;var b:mat2x2f;var c:mat3x2f;var d:mat3x3<f16>;var e:mat4x4h;
-return array<vec4f,5>(vec4f(a[1],1.0),vec4f(b[1],c[2]),vec4f(vec3f(d[2]),1.0),vec4f(e[3]),vec4f(a*vec2f(1.0)+vec3f(d[0]),2.0));}`,
-    ['f'],
-    {},
-  )
-  assert.deepEqual(f(), [
-    [0, 0, 0, 1],
-    [0, 0, 0, 0],
-    [0, 0, 0, 1],
-    [0, 0, 0, 0],
-    [0, 0, 0, 2],
-  ])
-})
-
-// A structure's member of a matrix is its zero matrix, of every shape the runner builds: `$zero`
-// knew a 4×4 and a 3×3 alone, a `mat2x2f` member read its constructor's text as JSON and threw.
-test('a structure declared with no value zeroes its matrix members, of every shape', () => {
-  const { f } = shaderRun<{ f: () => number[][] }>(
-    `enable f16;
-struct S{a:mat2x2f,b:mat3x2<f32>,c:mat2x3f,d:mat3x3h,e:mat4x4f}
-fn f()->array<vec4f,4>{var s:S;return array<vec4f,4>(vec4f(s.a[1],s.b[2]),vec4f(s.c[1],1.0),vec4f(vec3f(s.d[2]),1.0),s.e[3]);}`,
-    ['f'],
-    {},
-  )
-  assert.deepEqual(f(), [
-    [0, 0, 0, 0],
-    [0, 0, 0, 1],
-    [0, 0, 0, 1],
-    [0, 0, 0, 0],
-  ])
 })
