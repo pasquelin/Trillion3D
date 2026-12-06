@@ -45,7 +45,7 @@ const difference = (a: number, b: number) => a - b
  *  and a remainder of their own, `/u` and `%u` of `u32`, `/i` and `%i` of `i32`, a right shift of a
  *  `u32`, `>>u`, the logical one, of an `i32`, `>>i`, the arithmetic one —; an abstract integer's,
  *  `a`, its exact value's, held by a double, its product, division, remainder and right shift no
- *  read of a word; a float's, `f`, a double's; an arithmetic operator with no suffix is one of
+ *  read of a word; a float's, `f`, and a half's, `h`, a double's; an arithmetic operator with no suffix is one of
  *  unknown type, its product a word's where its operands are whole. The bitwise operators, `<<`
  *  and the comparisons take no suffix: they are the same for every type, their result read as its
  *  type. */
@@ -69,6 +69,11 @@ export const SCALAR: Record<string, (a: number, b: number) => number | boolean> 
   '*f': (a, b) => a * b,
   '/f': (a, b) => a / b,
   '%f': (a, b) => a % b,
+  '+h': sum,
+  '-h': difference,
+  '*h': (a, b) => a * b,
+  '/h': (a, b) => a / b,
+  '%h': (a, b) => a % b,
   '/u': quotient(asU32),
   '/i': quotient(asI32),
   '%u': remainder(asU32),
