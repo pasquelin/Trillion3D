@@ -587,17 +587,59 @@ export function planSlots(
   historyLost: boolean,
 ) {
   const r = state.ready
-  const { words, floats } = state.params
   const temporal = values.resampledGatherTemporalResampling
-  const history = RESERVOIR_SET.history
-  const previousSet = history[state.turn]
-  const currentSet = history[1 - state.turn]
+  const historyOk = temporalHistoryOk(state, values, image, continues, temporal)
+  const currentSet = RESERVOIR_SET.history[1 - state.turn]
+  const validates = planTemporal(state, values, image, temporal, historyOk)
+  const passes = values.resampledGatherSpatialResampling
+    ? values.resampledGatherSpatialResamplingNumPasses
+    : 0
+  const final = planSpatial(state, temporal && historyOk ? currentSet : RESERVOIR_SET.rays, passes)
+  copyCommon(state, PARAM_SLOT.upsample)
+  writeSets(state, PARAM_SLOT.upsample, final, 0, 0)
+  const accumulates = values.resampledGatherTemporal
+  if (accumulates) planAccumulate(state, values, image, continues, historyLost)
+  if (values.resampledGatherBilateralFilter) copyCommon(state, PARAM_SLOT.bilateral)
+  // The first rays' own fields last: their slot is the one the others copied.
+  writeSets(state, PARAM_SLOT.rays, 0, RESERVOIR_SET.rays, 0)
+  r.validates = validates
+  r.temporal = temporal
+  r.historyOk = historyOk
+  r.spatialPasses = passes
+  r.accumulates = accumulates
+}
+
+/** Whether the temporal resampling keeps the last image's history: the view goes on from the image it gathered and no reset waits. A reset is
+ *  asked on the setting's rising edge and made by the first temporal resampling that runs, the clearing of its history. */
+function temporalHistoryOk(
+  state: Held,
+  values: ReservoirValues,
+  image: number,
+  continues: boolean,
+  temporal: boolean,
+) {
   const resetAsked = values.resampledGatherTemporalResamplingResetHistory
   if (resetAsked && !state.resetAsked) state.resetPending = true
   state.resetAsked = resetAsked
   const historyOk = continues && followsLast(state.temporalImage, image) && !state.resetPending
   // The clearing of the history is the reset made.
   if (temporal) state.resetPending = false
+  return historyOk
+}
+
+/** The slots of the temporal resampling and of the validation of its reservoirs, the history it reads and the one it writes swapped each image;
+ *  whether the validation runs, every so many images where a history is kept. */
+function planTemporal(
+  state: Held,
+  values: ReservoirValues,
+  image: number,
+  temporal: boolean,
+  historyOk: boolean,
+) {
+  const { words, floats } = state.params
+  const history = RESERVOIR_SET.history
+  const previousSet = history[state.turn]
+  const currentSet = history[1 - state.turn]
   const validates =
     temporal &&
     historyOk &&
@@ -613,11 +655,14 @@ export function planSlots(
     writeSets(state, PARAM_SLOT.temporal, RESERVOIR_SET.rays, currentSet, previousSet)
     words[wordOf(PARAM_SLOT.temporal, 'image') + 3] = 1
   }
-  // The spatial passes the settings run, each reading the set the one before wrote, the first the temporal resampling's where it kept a history.
-  let final: number = temporal && historyOk ? currentSet : RESERVOIR_SET.rays
-  const passes = values.resampledGatherSpatialResampling
-    ? values.resampledGatherSpatialResamplingNumPasses
-    : 0
+  return validates
+}
+
+/** The slots of the spatial passes the settings run, each reading the set the one before wrote, the first `first` — the temporal resampling's
+ *  where it kept a history —; the set the last one wrote, the one the upsampling reads. */
+function planSpatial(state: Held, first: number, passes: number) {
+  const { floats } = state.params
+  let final = first
   for (let pass = 0; pass < passes; pass++) {
     const slot = PARAM_SLOT.spatial + pass
     const out = final === RESERVOIR_SET.rays ? RESERVOIR_SET.spatial : RESERVOIR_SET.rays
@@ -626,26 +671,25 @@ export function planSlots(
     floats[wordOf(slot, 'spatial') + 3] = pass
     final = out
   }
-  copyCommon(state, PARAM_SLOT.upsample)
-  writeSets(state, PARAM_SLOT.upsample, final, 0, 0)
-  const accumulates = values.resampledGatherTemporal
-  if (accumulates) {
-    const accumulateHistory =
-      continues &&
-      followsLast(state.accumulateImage, image) &&
-      !values.resampledGatherClearHistoryEveryFrame &&
-      !historyLost
-    copyCommon(state, PARAM_SLOT.accumulate)
-    words[wordOf(PARAM_SLOT.accumulate, 'image') + 3] = accumulateHistory ? 1 : 0
-  }
-  if (values.resampledGatherBilateralFilter) copyCommon(state, PARAM_SLOT.bilateral)
-  // The first rays' own fields last: their slot is the one the others copied.
-  writeSets(state, PARAM_SLOT.rays, 0, RESERVOIR_SET.rays, 0)
-  r.validates = validates
-  r.temporal = temporal
-  r.historyOk = historyOk
-  r.spatialPasses = passes
-  r.accumulates = accumulates
+  return final
+}
+
+/** The accumulation's slot: whether it reads its history — kept where the last image accumulated, no clearing is asked and the lighting did
+ *  not change greatly (`historyLost`). */
+function planAccumulate(
+  state: Held,
+  values: ReservoirValues,
+  image: number,
+  continues: boolean,
+  historyLost: boolean,
+) {
+  const accumulateHistory =
+    continues &&
+    followsLast(state.accumulateImage, image) &&
+    !values.resampledGatherClearHistoryEveryFrame &&
+    !historyLost
+  copyCommon(state, PARAM_SLOT.accumulate)
+  state.params.words[wordOf(PARAM_SLOT.accumulate, 'image') + 3] = accumulateHistory ? 1 : 0
 }
 
 /** The groups the chain dispatches with this image (`Held.traceGroups`, `resampleGroups`), what they bind written in the view's record
