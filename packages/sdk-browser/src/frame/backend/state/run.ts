@@ -36,10 +36,11 @@ export interface WebgpuRunState extends WebgpuBudgetState {
   occluded: number
   postHidden: number
   frame: number
-  /** The session's images, drawn or held still (`advanceImageNumber`): `frame` less the frames
-   *  asked and not drawn (`notDrawn`) — what the noise's clock, the settling (`imagesSinceChange`)
-   *  and the histories carried from one image to the next count (`../../render/noiseFrame.ts`).
-   *  `frame`, which every frame that encoded moves, keys what one frame's work memoizes. */
+  /** The session's images, drawn or held still (`advanceImageNumber`), every view's together:
+   *  `frame` less the frames asked and not drawn (`notDrawn`). A view's noise's clock, its settling
+   *  (`imagesSinceChange`) and the histories it carries from one image to the next count its own
+   *  (`viewImages`, `viewFrames`, `../../render/noiseFrame.ts`), never these. `frame`, which every
+   *  frame that encoded moves, keys what one frame's work memoizes. */
   images: number
   /** The drawn view's own `frame` and `images`, each view keeping its own (`VIEW_RUN_KEYS`) and
    *  advancing them as it is drawn (`advanceImageNumber`): what its noise's clock, its settling and
