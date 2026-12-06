@@ -27,17 +27,16 @@ import { isFiniteTuple } from '../../../math/src/scalar/allFinite.ts'
 function resolveVolumes(value: unknown, refuse: Refuse): LightmapBakeVolume[] {
   const what = `${LIGHTMAP_BAKE_FIELD}.${LIGHTMAP_BAKE_VOLUMES}`
   if (!Array.isArray(value)) return refuse(`${what} must be an array of boxes`)
-  return value.map((box: unknown, at) => {
+  return value.map((box: unknown, at): LightmapBakeVolume => {
     const [low, high] = Array.isArray(box) ? box : []
     if (!isFiniteTuple(low, 3) || !isFiniteTuple(high, 3) || (box as unknown[]).length !== 2)
       return refuse(`${what}[${at}] must be a lower and an upper corner, three numbers each`)
     if (low.some((part, k) => !(part < high[k])))
       return refuse(`${what}[${at}] must have its upper corner above its lower`)
-    const volume: LightmapBakeVolume = [
-      [low[0]!, low[1]!, low[2]!],
-      [high[0]!, high[1]!, high[2]!],
+    return [
+      [low[0], low[1], low[2]],
+      [high[0], high[1], high[2]],
     ]
-    return volume
   })
 }
 
