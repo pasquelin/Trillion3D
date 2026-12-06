@@ -8,7 +8,12 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { linkPlan } from './tree.ts'
-import { engineLists, runtimePages } from './runtime.ts'
+import {
+  buildEntries,
+  engineLists,
+  SITE_BUILD as RUNTIME_FILE,
+  SITE_PORTAL as PORTAL_FILE,
+} from './runtime.ts'
 import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
 import { WORKERS } from '../../../scripts/build/workers.ts'
 import { RESOURCES } from '../../../scripts/build/build-bundle.ts'
@@ -52,7 +57,7 @@ export async function buildRuntime(root: string, outdir: string) {
 }`
 
 test('the runtime’s pages are the ones the site’s build names, one under its engine read in the chosen engine', () => {
-  assert.deepEqual(runtimePages(SITE_BUILD, '/engine', 'scripts/docs/build-runtime.ts'), [
+  assert.deepEqual(buildEntries(SITE_BUILD, '/engine', RUNTIME_FILE), [
     ['engine', 'site/examples/engine.ts'],
     ['kit', 'site/examples/kit/index.ts'],
     ['chase', 'site/examples/chase/index.ts'],
@@ -64,8 +69,8 @@ test('the runtime’s pages are the ones the site’s build names, one under its
 test('a site build that names no page is refused: its shape changed', () => {
   const noPages = SITE_BUILD.replace(/^\s*\w+: '(?:site|\.engine)\/[^']+',\n/gm, '')
   assert.throws(
-    () => runtimePages(noPages, '/engine', 'scripts/docs/build-runtime.ts'),
-    /build-runtime\.ts names no pages: its shape changed/,
+    () => buildEntries(noPages, '/engine', RUNTIME_FILE),
+    /build-runtime\.ts names no entries: its shape changed/,
   )
 })
 
@@ -80,7 +85,7 @@ const SITE_PORTAL = `export async function buildPortal(root: string, outdir: str
 }`
 
 test('the portal’s entry is the one the site’s portal build names, written on one line', () => {
-  assert.deepEqual(runtimePages(SITE_PORTAL, '/engine', 'scripts/docs/build-portal.ts'), [
+  assert.deepEqual(buildEntries(SITE_PORTAL, '/engine', PORTAL_FILE), [
     ['portal', 'site/app/main.tsx'],
   ])
 })

@@ -17,8 +17,8 @@ import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
 
 /** The site's runtime and portal builds, its plugin of the modules computed at build time, and
  *  that of the engine's import its portal leaves external with the loader of its program texts. */
-const SITE_BUILD = 'scripts/docs/build-runtime.ts'
-const SITE_PORTAL = 'scripts/docs/build-portal.ts'
+export const SITE_BUILD = 'scripts/docs/build-runtime.ts'
+export const SITE_PORTAL = 'scripts/docs/build-portal.ts'
 const SITE_INLINE = 'scripts/docs/inline-modules.ts'
 const SITE_EXTERNAL = 'scripts/docs/external-engine.ts'
 /** Where the site reads its engine: an entry under it is read in the chosen engine. */
@@ -44,20 +44,20 @@ export const ENGINE_SCRIPTS = ['scripts/build', 'scripts/git']
  * several on one. Refused where it names none: the site's build changed its shape, and a runtime
  * without its pages serves nothing.
  */
-export function runtimePages(text: string, engine: string, file: string) {
-  const pages = [...text.matchAll(/\b(\w+): '((?:site|\.engine)\/[^']+)'/g)].map(
+export function buildEntries(text: string, engine: string, file: string) {
+  const entries = [...text.matchAll(/\b(\w+): '((?:site|\.engine)\/[^']+)'/g)].map(
     ([, name, path]) =>
       [
         name!,
         path!.startsWith(SITE_ENGINE) ? join(engine, path!.slice(SITE_ENGINE.length)) : path!,
       ] as const,
   )
-  if (!pages.length)
+  if (!entries.length)
     throw new Error(
-      `SITE_PLAY_RUNTIME: the site's ${file} names no pages: its shape changed, read it ` +
+      `SITE_PLAY_RUNTIME: the site's ${file} names no entries: its shape changed, read it ` +
         'again (bench/runner/sitePlay/runtime.ts)',
     )
-  return pages
+  return entries
 }
 
 /**
@@ -87,8 +87,13 @@ export async function engineLists(engine: string) {
     read(ENGINE_LISTS.resources),
     read(ENGINE_LISTS.built),
   ])
-  const held = built.map(sourceOf).filter((source) => existsSync(source))
-  const unbuilt = built.filter((one) => !existsSync(sourceOf(one))).map((one) => basename(one))
+  const held: string[] = []
+  const unbuilt: string[] = []
+  for (const one of built) {
+    const source = sourceOf(one)
+    if (existsSync(source)) held.push(source)
+    else unbuilt.push(basename(one))
+  }
   return {
     workers: workers.map(sourceOf),
     resources: [...resources.map(sourceOf), ...held],
@@ -106,7 +111,7 @@ const engineAt = (engine: string): Plugin => ({
   },
 })
 
-/** What both builds are made with, as the site's: a package the engine's sources import is found
+/** What every build is made with, as the site's: a package the engine's sources import is found
  *  in this checkout's `node_modules` when they have none of their own (a commit's sources, out of
  *  git). */
 const COMMON: BuildOptions = {
@@ -124,9 +129,9 @@ const COMMON: BuildOptions = {
 const siteModule = async <T>(site: string, file: string) =>
   (await import(pathToFileURL(join(site, file)).href)) as T
 
-/** The entries the site's build `file` names, read in the engine at `engine` (`runtimePages`). */
+/** The entries the site's build `file` names, read in the engine at `engine` (`buildEntries`). */
 const siteEntries = (site: string, file: string, engine: string) =>
-  Object.fromEntries(runtimePages(readFileSync(join(site, file), 'utf8'), engine, file))
+  Object.fromEntries(buildEntries(readFileSync(join(site, file), 'utf8'), engine, file))
 
 /**
  * The site's portal (`SITE_PORTAL`) built into `outdir` with the engine at `engine`, as the site
@@ -155,7 +160,7 @@ async function buildPortal(site: string, engine: string, outdir: string, inline:
 
 /**
  * Builds the examples' runtime into `outdir` as the site builds its own, from the engine sources at
- * `engine`: the pages' modules (`runtimePages`) bundled and split, the engine's workers
+ * `engine`: the pages' modules (`buildEntries`) bundled and split, the engine's workers
  * (`engineLists`) each standalone as `<name>.js` beside them, and the site's portal
  * (`buildPortal`) — three builds into one flat folder —, then its resources and the third parties'
  * notices copied beside; a built resource the engine does not hold (the compiler, which only a
@@ -168,8 +173,10 @@ export async function buildRuntime(
   siteRuntime: string,
 ) {
   const pages = siteEntries(site, SITE_BUILD, engine)
-  const { workers, resources, unbuilt } = await engineLists(engine)
-  const { inlineModules } = await siteModule<{ inlineModules: Plugin }>(site, SITE_INLINE)
+  const [{ workers, resources, unbuilt }, { inlineModules }] = await Promise.all([
+    engineLists(engine),
+    siteModule<{ inlineModules: Plugin }>(site, SITE_INLINE),
+  ])
   await Promise.all([
     build({
       ...COMMON,
