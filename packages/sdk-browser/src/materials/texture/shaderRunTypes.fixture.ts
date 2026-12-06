@@ -207,9 +207,9 @@ function dimensionsOf(type: Type) {
 }
 
 /** The value a texture of `type` reads: `vec4` of its sampled type's or its storage format's kind,
- *  a depth texture's `f32`. */
-function texelOf(type: Type) {
-  if (/^texture_depth/.test(type)) return 'f32'
+ *  a depth texture's `f32` — but where it is `gathered`, four texels, a `vec4f`. */
+function texelOf(type: Type, gathered: boolean) {
+  if (/^texture_depth/.test(type)) return gathered ? 'vec4f' : 'f32'
   const kind =
     /<(u32|i32|f32)/.exec(type)?.[1] ?? /^texture_storage_\w+<\w*?(uint|sint)/.exec(type)?.[1]
   return kind === 'u32' || kind === 'uint'
@@ -243,7 +243,11 @@ export function callType(name: string, args: readonly Type[], types: ProgramType
   if (name === 'select') return args.slice(0, 2).find(concreteNumber) ?? args[0] ?? ''
   if (types.members(name)) return name
   if (name === 'dot') return SCALAR_OF[kindOf(args[0] ?? '')] ?? ''
-  if (TEXEL_READS.has(name)) return texelOf(args[0] ?? '')
+  // A gather of a colour texture takes the component it asks first, its texture second.
+  if (TEXEL_READS.has(name))
+    return name.startsWith('textureGather')
+      ? texelOf(args.find((arg) => arg.startsWith('texture')) ?? '', true)
+      : texelOf(args[0] ?? '', false)
   if (name === 'textureDimensions') return dimensionsOf(args[0] ?? '')
   if (name === 'cross') return args.find(concreteNumber) ?? ''
   if (name === 'transpose')
