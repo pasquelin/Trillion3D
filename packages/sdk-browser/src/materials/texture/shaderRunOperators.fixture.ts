@@ -24,6 +24,12 @@ const remainder = (as: (x: number) => number) => (a: number, b: number) => {
     y = as(b)
   return y === 0 || (x === -(2 ** 31) && y === -1) ? 0 : as(x % y)
 }
+/** The remainder of abstract integers, held exactly by doubles: of the dividend's sign, no −0 (an
+ *  integer has none); zero where `b` is zero. */
+const abstractRemainder = (a: number, b: number) => (b === 0 ? 0 : (a % b) + 0)
+/** The quotient of abstract integers truncated toward zero, exact: the dividend less its remainder is
+ *  a multiple of `b` a double holds, so its division rounds nothing; `a` where `b` is zero. */
+const abstractQuotient = (a: number, b: number) => (b === 0 ? a : (a - (a % b)) / b)
 const asU32 = (x: number) => x >>> 0
 const asI32 = (x: number) => x | 0
 
@@ -35,7 +41,7 @@ const difference = (a: number, b: number) => a - b
  *  type wrapping it to 32 bits — a product's low bits kept where a double cannot hold it, a division
  *  and a remainder of their own, `/u` and `%u` of `u32`, `/i` and `%i` of `i32`, a right shift of a
  *  `u32`, `>>u`, the logical one, of an `i32`, `>>i`, the arithmetic one —; an abstract integer's,
- *  `a`, its exact value's, held by a double, its right shift `>>a` no read of a word; a float's, `f`, a
+ *  `a`, its exact value's, held by a double, its division, remainder and right shift no read of a word; a float's, `f`, a
  *  double's; an arithmetic operator with no suffix is one of unknown type, its product a word's
  *  where its operands are whole. The bitwise operators, `<<` and the comparisons take no suffix: they
  *  are the same for every type, their result read as its type. */
@@ -63,8 +69,8 @@ export const SCALAR: Record<string, (a: number, b: number) => number | boolean> 
   '/i': quotient(asI32),
   '%u': remainder(asU32),
   '%i': remainder(asI32),
-  '/a': quotient(asI32),
-  '%a': remainder(asI32),
+  '/a': abstractQuotient,
+  '%a': abstractRemainder,
   '<': (a, b) => a < b,
   '>': (a, b) => a > b,
   '<=': (a, b) => a <= b,
