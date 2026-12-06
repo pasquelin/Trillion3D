@@ -747,11 +747,9 @@ const moduleHooks = (
 export function createWorldModules(host: ModulesHost) {
   let sky: SkyRun | undefined
   let disposed = false
+  const gone = () => disposed
   // Its stop reads the module's state, once the manager is made.
-  const compiler = createCompilerLife(
-    () => manager.state('compiler'),
-    () => disposed,
-  )
+  const compiler = createCompilerLife(() => manager.state('compiler'), gone)
   const context = contextOf(host, compiler)
   const hearing = pictureHearing(host.pictured)
   const stats: StatsHeld = { asked: undefined, run: undefined }
@@ -760,14 +758,8 @@ export function createWorldModules(host: ModulesHost) {
     moduleHooks(hearing, (run) => void (sky = run), context.lives, stats),
   )
   manager.apply(context)
-  const settle = settler(
-    manager,
-    context,
-    host,
-    () => panels.follow(),
-    () => disposed,
-  )
-  const panels = statsPanels(stats, manager, context, settle, () => disposed)
+  const settle = settler(manager, context, host, () => panels.follow(), gone)
+  const panels = statsPanels(stats, manager, context, settle, gone)
   const write = writer(manager, settle, context)
   const page = pageWords(manager, write)
   return {
