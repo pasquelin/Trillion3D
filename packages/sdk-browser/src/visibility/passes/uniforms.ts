@@ -1,4 +1,4 @@
-import { visUniformLayout } from '../../gpu/bind/bindLayout.ts'
+import { visUniformBuffer, visUniformLayout } from '../../gpu/bind/bindLayout.ts'
 import { viewProj } from '../../frame/backend/helpers.ts'
 import { slotCount } from '../bins/contract.ts'
 import type { WebgpuVisState } from '../../frame/backend/state/vis.ts'
@@ -101,11 +101,7 @@ export function writeWebgpuVisibilityUniforms(
     [width, height] = rt.gpu.targetSize,
     pixelRatio = renderPixelRatio(rt),
     mipBias = renderMipBias(rt)
-  const visUniform = (vis.visUniform ??= uniformBuffer(
-    device,
-    'Trillion3D visibility uniforms',
-    layout.bytes,
-  ))
+  const visUniform = (vis.visUniform ??= visUniformBuffer(device, slots))
   const visInts = wordViews(visUniPacked.buffer, visUniPacked.byteOffset).u
   fillShared(rt, cam, width, height, pixelRatio, mipBias, tableRows)
   let changed = made
@@ -148,7 +144,7 @@ function writeShadeUniform(
     [width, height] = rt.gpu.targetSize
   const shadeUniform = (vis.shadeUniform ??= uniformBuffer(
     device,
-    'Trillion3D shade uniforms',
+    'Trillion3D resolve uniform',
     SHADE_UNIFORM_BYTES,
   ))
   shadeUniPacked.set(viewProj, SHADE.viewProj)
