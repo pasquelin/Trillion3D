@@ -39,7 +39,7 @@ import {
 } from '../../materials/graph/graphCompiler.ts'
 import { releaseGraphClasses } from '../../materials/graph/surfaceClasses.ts'
 import { followGraphRasters } from '../prepare/lateGraphs.ts'
-import { sceneHoldsImprints } from '../../lighting/surfaceAtlas/frame.ts'
+import { atlasOn, sceneHoldsImprints } from '../../lighting/surfaceAtlas/frame.ts'
 import { startDistanceFieldPrograms } from '../../lighting/distanceField/frame.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { askPassSlots, pruneSlots } from '../slots/run.ts'
@@ -111,14 +111,22 @@ const imprintsStarted = new WeakMap<ShadeCensus, { imprints: ShadeClasses; revis
 /** The resolve classes the surface atlas's capture shades with (`ShadeClasses.imprints`), started for
  *  every class of the census before the cache stands, where the scene carries imprints
  *  (`sceneHoldsImprints`) and the options demand the cache — the bounce's probes read it at their hits
- *  (`demandSurfaceAtlas`) —, of the set the frames switch to (`askShadeClasses`): the cache's first
+ *  (`demandSurfaceAtlas`), the atlas on (`atlasOn`) —, of the set the frames switch to (`askShadeClasses`): the cache's first
  *  capture finds them made, or swaps in what is not (`imprintClassesCompiled`). Once a census and a
  *  set: an entry that moved neither walks no class, as `startDisplacedClasses`. */
 function startImprintClasses(rt: WebgpuPagesRuntime) {
   const { vis } = rt,
     census = vis.shadeCensus,
     classes = vis.shadeClasses
-  if (rt.surfaceAtlas || !rt.bounce.wanted || !census || !classes || !sceneHoldsImprints(rt)) return
+  if (
+    rt.surfaceAtlas ||
+    !rt.bounce.wanted ||
+    !atlasOn(rt) ||
+    !census ||
+    !classes ||
+    !sceneHoldsImprints(rt)
+  )
+    return
   const imprints = (layerOwed(rt) ? classes.withEmissiveAo() : classes).imprints()
   const at = imprintsStarted.get(census)
   if (at?.imprints === imprints && at.revision === census.revision) return
