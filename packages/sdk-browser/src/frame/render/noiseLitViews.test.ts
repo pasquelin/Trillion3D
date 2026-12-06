@@ -8,6 +8,7 @@ import { beginLighting } from '../../lighting/surfaceAtlas/lighting/beginLightin
 import { beginNoiseImage, noiseFrame } from './noiseFrame.ts'
 import { createFrameHold } from '../revisions.ts'
 import { createTaaFrameState } from '../../post/taa/frameState.ts'
+import { imageCounted, sessionRun } from '../loop/imageCount.fixture.ts'
 import type { SurfaceLightingState } from '../../lighting/surfaceAtlas/lighting/surfaceLighting.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
@@ -24,7 +25,7 @@ test('the view that begins the light counts its noise 0, 1, 2, 3 from it, and a 
     temporal: { frame: createTaaFrameState() },
   })
   const views = [view(), view()]
-  const run = { frame: 0, images: 0, viewFrames: 0, viewImages: 0, textureConverging: false }
+  const run = { ...sessionRun(), textureConverging: false }
   const rt = {
     run: Object.assign(run, { gate: { revisions, hold: views[0]!.hold } }),
     lights: {
@@ -51,9 +52,8 @@ test('the view that begins the light counts its noise 0, 1, 2, 3 from it, and a 
     if (lighting.begun) noise[at]!.push(noiseFrame(rt))
     own.temporal.frame.stochasticSample++
     own.hold.keep(revisions, 0)
-    own.images++
-    run.frame++
-    run.images++
+    imageCounted(run)
+    own.images = run.viewImages
   }
   for (let k = 0; k < 3; k++) image(k % 2)
   image(1, true)
