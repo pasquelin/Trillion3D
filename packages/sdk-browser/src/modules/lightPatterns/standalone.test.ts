@@ -107,3 +107,23 @@ test('an ask that throws mid-walk holds no list: the next ask walks the store ag
     [0, 2],
   )
 })
+
+test('a walk that throws is walked again even where what it was asked under comes back', () => {
+  const rt = runtime([true, true, true], { entryOf: [1, 0, 0] }, { bounce: false })
+  const { context, lights } = rt as unknown as {
+    context: { lightPatternBounce: boolean }
+    lights: { store: { light: (n: string) => unknown } }
+  }
+  const slots = () => standaloneLightPatterns(rt).map((found) => found.slot)
+  assert.deepEqual(slots(), [0, 1, 2], 'the cache no reader: every lamp apart')
+  const light = lights.store.light
+  lights.store.light = (name: string) => {
+    if (name === 'light2') throw new Error('no light')
+    return light(name)
+  }
+  context.lightPatternBounce = true
+  assert.throws(slots, /no light/)
+  lights.store.light = light
+  context.lightPatternBounce = false
+  assert.deepEqual(slots(), [0, 1, 2], 'walked again, not the list the throw left')
+})
