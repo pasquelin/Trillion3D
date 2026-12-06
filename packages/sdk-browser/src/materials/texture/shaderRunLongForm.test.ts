@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import { shaderRun } from './shaderRun.fixture.ts'
 import { ExpressionTranslator } from './shaderRunExpressions.fixture.ts'
 import { F32_SCOPE } from './shaderRunF32.fixture.ts'
+import { Mat3 } from './shaderRunMatrix.fixture.ts'
 import { tokens } from './shaderRunTokens.fixture.ts'
 import { programTypes } from './shaderRunTypes.fixture.ts'
 
@@ -93,4 +94,25 @@ fn scalar(a:f32)->f16{return f16(a);}`,
       [0, 0],
     ],
   )
+})
+
+// A matrix parameter written in its long form keeps its type through a product, so the product is a
+// float one the single-precision scope rounds: 4097 × 4097 = 16785409 is past binary32's whole
+// numbers, which hold it as 16785408; the vector times the matrix, each column's dot, rounds alike.
+test('a product with a long-form matrix parameter rounds in binary32 from end to end', () => {
+  const run = shaderRun<{
+    right: (m: Mat3, v: number[]) => number[]
+    left: (m: Mat3, v: number[]) => number[]
+  }>(
+    `fn right(m:mat2x3<f32>,v:vec2<f32>)->vec3<f32>{return m*v;}
+fn left(m:mat2x3<f32>,v:vec3<f32>)->vec2<f32>{return v*m;}`,
+    ['right', 'left'],
+    F32_SCOPE,
+  )
+  const m = new Mat3([
+    [4097, 1, 0],
+    [0, 0, 4097],
+  ])
+  assert.deepEqual(run.right(m, [4097, 0]), [16785408, 4097, 0])
+  assert.deepEqual(run.left(m, [4097, 0, 4097]), [16785408, 16785408])
 })
