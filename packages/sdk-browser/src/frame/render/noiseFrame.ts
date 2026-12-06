@@ -31,6 +31,13 @@ export function noiseFrame(
  *  was aside (`away`); one view alone counts the session's. */
 export const viewImages = (run: WebgpuPagesRuntime['run']) => run.images - run.gate.hold.noise.away
 
+/** The drawn view's own frames: the session's (`run.frame`) less those other views moved while it
+ *  was aside (`framesAway`); one view alone counts the session's. What a history that follows the
+ *  frame before by its number reads: a frame another view drew between two of its own is none of
+ *  them. */
+export const viewFrames = (run: WebgpuPagesRuntime['run']) =>
+  run.frame - run.gate.hold.noise.framesAway
+
 /** Anchors the drawn view's noise at the session's image `image` (`noiseFrame`). */
 export function anchorNoise(clock: ReturnType<typeof noiseClock>, image: number) {
   clock.anchor = image

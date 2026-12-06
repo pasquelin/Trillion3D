@@ -67,8 +67,8 @@ export function restartImageSequences(rt: WebgpuPagesRuntime) {
   const { gate } = rt.run
   gate.cutView()
   // Anchored on the images counted, which the clock counts from (`noiseFrame`), never the frame; the
-  // images other views drew are kept (`away`), the view's own count running on.
+  // images and frames other views drew are kept (`away`, `framesAway`), the view's own counts running on.
   const clock = gate.hold.noise
-  Object.assign(clock, noiseClock(), { away: clock.away })
+  Object.assign(clock, noiseClock(), { away: clock.away, framesAway: clock.framesAway })
   anchorNoise(clock, rt.run.images)
 }
