@@ -139,6 +139,8 @@ export function createSystemKeeps() {
   }
   return {
     switch(system: PanelSystem, world: SystemsWorld, asked: boolean) {
+      // A world disposed takes no word back: let go of it, not held till the panel closes.
+      for (const other of keeps.keys()) if (wordsOf(other).gone()) keeps.delete(other)
       let kept = keeps.get(world)
       if (!kept) keeps.set(world, (kept = new Map()))
       dropWrittenParts(world, kept)
