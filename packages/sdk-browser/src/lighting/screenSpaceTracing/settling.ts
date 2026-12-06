@@ -50,15 +50,22 @@ export function stampScreenHistory(
   mine[trace].forget = imagesToForget(most)
 }
 
-/** Whether the view's screen trace `trace` still follows its last change: it ran in the image the view's reflections staged last
- *  with a history that takes more images to forget a change than have passed since it (`imagesSinceChange`). A history keeps what
- *  the motion left until then: a view held sooner keeps it for ever, which a world opened on the view does not show. Read by the
- *  unsettled mask without allocation. */
-export function screenTracesSettling(
-  rt: Pick<WebgpuPagesRuntime, 'gpu' | 'run'>,
+/** @internal The images the view's screen trace `trace` takes to forget a change: those its history took when it last ran
+ *  (`stampScreenHistory`), where it ran in the image the view's reflections staged last; none else. Read by `screenTracesSettling`,
+ *  and by name by `frame/restGridHorizons.fixture.ts`. */
+export function screenTraceImagesToForget(
+  gpu: Pick<WebgpuPagesRuntime['gpu'], 'reflection' | 'viewKey'>,
   trace: ScreenTrace,
 ) {
-  const reflection = rt.gpu.reflection
-  const mine = reflection && stamps.get(viewKey(rt.gpu))?.[trace]
-  return !!mine && mine.image === reflection.frame.image && imagesSinceChange(rt.run) < mine.forget
+  const reflection = gpu.reflection
+  const mine = reflection && stamps.get(viewKey(gpu))?.[trace]
+  return mine && mine.image === reflection.frame.image ? mine.forget : 0
 }
+
+/** Whether the view's screen trace `trace` still follows its last change: fewer images have passed since it (`imagesSinceChange`)
+ *  than its history takes to forget it (`screenTraceImagesToForget`). A history keeps what the motion left until then: a view held
+ *  sooner keeps it for ever, which a world opened on the view does not show. Read by the unsettled mask without allocation. */
+export const screenTracesSettling = (
+  rt: Pick<WebgpuPagesRuntime, 'gpu' | 'run'>,
+  trace: ScreenTrace,
+) => imagesSinceChange(rt.run) < screenTraceImagesToForget(rt.gpu, trace)
