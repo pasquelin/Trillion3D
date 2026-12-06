@@ -14,6 +14,10 @@ import {
 } from './referenceStore.ts'
 import type { BenchReport } from '../report/types.ts'
 
+/** A run refused by name, on its scene, with the command that draws its reference again. */
+const refusedOn = (scene: string, why: string) => new Error(`--reference on ${scene}: ${why}`)
+const drawIt = (scene: string) => `node bench/runner/references/reference.ts --scene ${scene}`
+
 /** The scene's reference, once the run is known comparable: drawn from a commit, at the same
  *  image settings and pose path, on a still camera, with a reference for each of `views` —
  *  refused before any series runs rather than after it. */
@@ -25,11 +29,9 @@ export function sceneReference(
 ): ReferenceRecord {
   const { scene, settings } = report
   const record = readReference(scene, dir)
-  const refused = (why: string) => new Error(`--reference on ${scene}: ${why}`)
-  if (!record)
-    throw refused(
-      `no reference image; draw it: node bench/runner/references/reference.ts --scene ${scene}`,
-    )
+  const refused = (why: string) => refusedOn(scene, why)
+  if (!record) throw refused(`no reference image; draw it: ${drawIt(scene)}`)
+  if (!record.browser) throw refused(`the reference names no browser; redraw it: ${drawIt(scene)}`)
   if (record.dirty)
     throw refused(`the reference was drawn from uncommitted changes on ${record.commit}`)
   const mismatch = settingsMismatch(record, settings)
@@ -52,12 +54,10 @@ export function sceneReference(
  *  frame differently, and the score would mix them. Called once the run's browser is open. */
 export function refuseOtherBrowser(record: ReferenceRecord, browser: string) {
   if (record.browser === browser) return
-  const drawn = record.browser
-    ? `the reference was drawn on Chrome ${record.browser}`
-    : 'the reference names no browser'
-  throw new Error(
-    `--reference on ${record.scene}: ${drawn}, this run opens Chrome ${browser}; ` +
-      `redraw it: node bench/runner/references/reference.ts --scene ${record.scene}`,
+  throw refusedOn(
+    record.scene,
+    `the reference was drawn on Chrome ${record.browser}, this run opens Chrome ${browser}; ` +
+      `redraw it: ${drawIt(record.scene)}`,
   )
 }
 
