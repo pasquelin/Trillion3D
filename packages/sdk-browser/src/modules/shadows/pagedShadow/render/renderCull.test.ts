@@ -10,6 +10,22 @@ import { CULL } from './renderCullView.fixture.ts'
 import { PAGED_SHADOW_RENDER_ARGS_WGSL } from './renderParamsWgsl.ts'
 import { PAGED_SHADOW_RENDER_ARGS_POST } from '../../../../lighting/shadows/pagedShadow/bytes/renderBytes.ts'
 
+/** The cull over a list of `room` places, its counts in `counts` and its records in `records`, every
+ *  page of a window one to draw. */
+const fullCull = (counts: number[], records: number[][], room: number) =>
+  shaderRun<{
+    pagedShadowRenderEmit(...a: unknown[]): void
+    pagedShadowRenderHold(...a: unknown[]): void
+  }>(CULL, ['pagedShadowRenderEmit', 'pagedShadowRenderHold'], {
+    ...wgslConstants(CULL),
+    counts,
+    records,
+    params: { recordCapacity: room },
+    pagedShadowTableLevelOrigin: () => ({}),
+    pagedShadowTableEntryAt: () => ({}),
+    pagedShadowPageMarkWord: () => 0xffffffff,
+  })
+
 // The records to draw and those held back share one list and one count of its places
 // (`pagedShadowRenderTake`): from its head and from its end, never one place for two, every place asked
 // counted. Three windows to draw and
@@ -20,18 +36,7 @@ test('the records to draw and those held back share the list’s places, every p
   for (const holdsFirst of [false, true]) {
     const counts = new Array(64).fill(0),
       records = Array.from({ length: room }, () => [-1, -1, -1, -1])
-    const cull = shaderRun<{
-      pagedShadowRenderEmit(...a: unknown[]): void
-      pagedShadowRenderHold(...a: unknown[]): void
-    }>(CULL, ['pagedShadowRenderEmit', 'pagedShadowRenderHold'], {
-      ...C,
-      counts,
-      records,
-      params: { recordCapacity: room },
-      pagedShadowTableLevelOrigin: () => ({}),
-      pagedShadowTableEntryAt: () => ({}),
-      pagedShadowPageMarkWord: () => 0xffffffff,
-    })
+    const cull = fullCull(counts, records, room)
     // A rect of three pages a row, a window of one page each: three records to draw.
     const draw = () => cull.pagedShadowRenderEmit(9, 0, 0, {}, 0, [0, 0, 2, 0], 1, 1)
     const hold = () => {
@@ -126,21 +131,21 @@ test('the second half’s arguments size the post cull over the casters found si
 // `../overflowLog.ts`): the argument kernel after the cull reads the places asked, which count past the
 // capacity, where the records stored never do. A list asked exactly its capacity is full, not past it.
 test('the records’ overflow is raised after a cull that asked one place too many, never after one that asked its capacity', () => {
-  const C = wgslConstants(CULL),
-    K = wgslConstants(PAGED_SHADOW_RENDER_ARGS_WGSL)
+  const K = wgslConstants(PAGED_SHADOW_RENDER_ARGS_WGSL)
   const room = 4
   const flagsAfter = (windows: number) => {
     const counts = new Array(64).fill(0),
       records = Array.from({ length: room }, () => [-1, -1, -1, -1])
-    shaderRun<{ pagedShadowRenderEmit(...a: unknown[]): void }>(CULL, ['pagedShadowRenderEmit'], {
-      ...C,
-      counts,
-      records,
-      params: { recordCapacity: room },
-      pagedShadowTableLevelOrigin: () => ({}),
-      pagedShadowTableEntryAt: () => ({}),
-      pagedShadowPageMarkWord: () => 0xffffffff,
-    }).pagedShadowRenderEmit(9, 0, 0, {}, 0, [0, 0, windows - 1, 0], 1, 1)
+    fullCull(counts, records, room).pagedShadowRenderEmit(
+      9,
+      0,
+      0,
+      {},
+      0,
+      [0, 0, windows - 1, 0],
+      1,
+      1,
+    )
     const stats = new Array(64).fill(0)
     shaderRun<{ pagedShadowRenderArgsBin(): void }>(
       PAGED_SHADOW_RENDER_ARGS_WGSL,
