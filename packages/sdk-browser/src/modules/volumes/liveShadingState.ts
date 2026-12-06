@@ -45,7 +45,7 @@ import { publishDensityVolumeCamera } from './cameraMap.ts'
 import { publishDensityVolumeShadowBuffer } from './volumeShadowRead.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { WORLD_TIME, clockMoves } from '../../materials/graph/clocks.ts'
-import { fullscreenDescriptor } from '../../lighting/deferred/fullscreen.ts'
+import { fullscreenDescriptor, pipelineLayoutOf } from '../../lighting/deferred/fullscreen.ts'
 
 /** The pipelines of a program, by the slot they fill. */
 type PipelineSlot =
@@ -461,7 +461,7 @@ function askKernels(
   made: Program,
   module: GPUShaderModule,
 ) {
-  const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [made.layout] })
+  const pipelineLayout = pipelineLayoutOf(device, [made.layout])
   const failed = (error: unknown) =>
     rt.diag.diagnosticFailure('density-volume-program-failed', error)
   for (const [slot, entryPoint] of kernelsOf(made.variant))
