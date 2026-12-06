@@ -277,21 +277,20 @@ export function programTypes(text: string): ProgramTypes {
   for (const [, name, type] of source.matchAll(/\balias (\w+)\s*=\s*([^;]+);/g))
     aliases.set(name, typeOf(tokens(type), aliases))
   const values = new Map<string, Type>()
-  const declared = /\b(?:var(?:<[^>]*>)?|const|override)\s+(\w+)\s*(?::([^=;]+))?(?:=([^;]+))?;/g
-  for (const [, name, type, value] of moduleScope(source).matchAll(declared)) {
+  const declared = /\b(var(?:<[^>]*>)?|const|override)\s+(\w+)\s*(?::([^=;]+))?(?:=([^;]+))?;/g
+  for (const [, kind, name, type, value] of moduleScope(source).matchAll(declared)) {
     const head = value ? tokens(value) : []
     // A constructor's name, its long form (`vec2<f32>(…)`) read as its short one.
     const call = TEMPLATED.test(head[0] ?? '') && head[1] === '<' ? head.indexOf('>') + 1 : 1
-    values.set(
-      name,
-      type
-        ? typeOf(tokens(type), aliases)
-        : head.length === 1
-          ? literalType(head[0])
-          : head[call] === '('
-            ? callType(call > 1 ? typeOf(head.slice(0, call), aliases) : head[0], [], NO_TYPES)
-            : '',
-    )
+    const inferred = type
+      ? typeOf(tokens(type), aliases)
+      : head.length === 1
+        ? literalType(head[0])
+        : head[call] === '('
+          ? callType(call > 1 ? typeOf(head.slice(0, call), aliases) : head[0], [], NO_TYPES)
+          : ''
+    // A constant keeps its value's abstract type; a variable or an override takes its concrete one.
+    values.set(name, kind === 'const' ? inferred : concrete(inferred))
   }
   const returns = new Map<string, Type>()
   const header = /\bfn (\w+)\s*\([^{]*\)\s*(?:->\s*(?:@\w+(?:\([^)]*\))?\s*)*([^{]+?))?\s*\{/g
