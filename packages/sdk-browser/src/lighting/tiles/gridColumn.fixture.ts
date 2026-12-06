@@ -5,7 +5,6 @@
 // running them one after the other is one of the orders the GPU may take.
 import { WORKGROUP_THREADS } from '../../gpu/dispatch/grid.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { builtins } from '../../materials/texture/shaderRunBuiltins.fixture.ts'
 import { wgslConstants } from '../../materials/texture/shaderRule.fixture.ts'
 import { directLightWgsl } from '../direct/lightWgsl.ts'
 import { gridCompactWgsl } from './compactWgsl.ts'
@@ -52,14 +51,6 @@ const entryOf = (index: number, run: Run) =>
     ? [(index | (run.slot ? TILE_SHADOWED : 0)) >>> 0, run.first | (run.last << 16)]
     : [index, EMPTY_RUN]
 
-/** WGSL's `u32` arithmetic: sums, differences and products wrap (a quotient is the runner's, its
- *  operands' types telling it an integer one). */
-const u32 = (op: string, a: unknown, b: unknown) => {
-  if (typeof a !== 'number' || typeof b !== 'number') return builtins.$b(op, a as never, b as never)
-  if (op === '*') return Math.imul(a, b) >>> 0
-  if (op === '+' || op === '-') return (op === '+' ? a + b : a - b) >>> 0
-  return builtins.$b(op, a, b)
-}
 /** The workgroup's scalars the routines write. */
 const SCALARS = /\b(linkBase|listBase)\b/g
 const NAMES = [
@@ -125,7 +116,6 @@ function workgroup(
       // lane's inclusive prefix, `laneSums[WORKGROUP_THREADS - 1]` the total.
       laneScan: (lane: number, value: number) =>
         (laneSums[lane] = ((laneSums[lane - 1] ?? 0) + value) >>> 0),
-      $b: u32,
     },
   )
   return { counter, fns, ws }

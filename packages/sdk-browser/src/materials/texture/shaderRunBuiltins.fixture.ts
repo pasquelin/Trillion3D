@@ -5,12 +5,16 @@ import { cross } from '../../../../math/src/vector/vectorTuple.ts'
 import { fromHalf, toHalf } from '../../../../math/src/float/half.ts'
 import { SCALAR } from './shaderRunOperators.fixture.ts'
 import { Mat, Mat2Rows, Mat3, matrixProduct } from './shaderRunMatrix.fixture.ts'
+import {
+  constructors,
+  float,
+  half,
+  int,
+  type Scalar,
+  type Value,
+  type Vec,
+} from './shaderRunConstructors.fixture.ts'
 import { resources } from './shaderRunResources.fixture.ts'
-
-/** A vector: its components. A boolean vector holds booleans. */
-export type Vec = Array<number | boolean>
-type Value = number | boolean | Vec | Mat | Mat3 | Mat2Rows
-type Scalar = number | boolean
 
 const LETTERS = { x: 0, y: 1, z: 2, w: 3, r: 0, g: 1, b: 2, a: 3 } as Record<string, number>
 
@@ -44,8 +48,27 @@ const n = (value: Scalar) => Number(value)
 const isMatrix = (value: Value) =>
   value instanceof Mat || value instanceof Mat3 || value instanceof Mat2Rows
 
+/** `v` rounded by `round`, a number or each of a vector's; a whole number a double holds exactly as
+ *  it is where `whole` keeps it. */
+export function roundedBy<T>(v: T, round: (x: number) => number, whole: boolean): T {
+  if (typeof v === 'number') return (whole && Number.isSafeInteger(v) ? v : round(v)) as T
+  return (Array.isArray(v) ? v.map((x) => roundedBy(x, round, whole)) : v) as T
+}
+
+/** A binary operator at the precision `round` gives a float, where one is given: a float operator's
+ *  (`f`) operands and result rounded, a half's (`h`) by `half` where one is given, else by `round`,
+ *  an operator of unknown type's where they are no whole number, a word's (`u`, `i`) or an abstract
+ *  integer's (`a`) never. */
+function $b(op: string, a: Value, b: Value, round?: (x: number) => number, half = round): Value {
+  const kind = op[op.length - 1]
+  if (!round || kind === 'u' || kind === 'i' || kind === 'a') return operate(op, a, b)
+  const whole = kind !== 'f' && kind !== 'h'
+  const by = kind === 'h' ? half! : round
+  return roundedBy(operate(op, roundedBy(a, by, whole), roundedBy(b, by, whole)), by, whole)
+}
+
 /** A binary operator: a matrix times a vector, otherwise component-wise. */
-function $b(op: string, a: Value, b: Value): Value {
+function operate(op: string, a: Value, b: Value): Value {
   const apply = SCALAR[op]
   // Two numbers, the most of what a kernel runs: no matrix to multiply, no vector to broadcast.
   if (typeof a === 'number' && typeof b === 'number') return apply(a, b)
@@ -56,7 +79,7 @@ function $b(op: string, a: Value, b: Value): Value {
     // by a vector and a vector by a matrix —: anything else on one is refused, not run.
     const vector = left || right
     const product =
-      op === '*' && (vector || (a instanceof Mat && b instanceof Mat))
+      op[0] === '*' && (vector || (a instanceof Mat && b instanceof Mat))
         ? matrixProduct(a, b)
         : undefined
     if (product) return product
@@ -108,19 +131,6 @@ export const $cp = <T>(value: T): T => {
     : value
 }
 
-/** A vector constructor: its arguments flattened, one scalar splat to `size`. */
-export const vector =
-  (size: number, convert: (x: Scalar) => number) =>
-  (...args: Value[]) => {
-    const flat: number[] = []
-    for (const arg of args as Array<Scalar | Vec>)
-      if (Array.isArray(arg)) for (const part of arg) flat.push(convert(part))
-      else flat.push(convert(arg))
-    return flat.length === 1 ? new Array<number>(size).fill(flat[0]) : flat
-  }
-const float = (x: Scalar) => Number(x)
-const int = (x: Scalar) => Math.trunc(Number(x))
-
 const numeric = (f: (...x: number[]) => number) => each((...x) => f(...x.map(n)))
 /** WGSL's `round`: to the nearest whole number, a half to the even one (2.5 to 2, −1.5 to −2),
  *  where `Math.round` takes a half up. */
@@ -161,23 +171,12 @@ export const builtins = {
     const v = n(x) < 0 ? ~n(x) : n(x)
     return v ? 31 - Math.clz32(v) : 0xffffffff
   }),
+  // An integer result read as its type (`shaderRunExpressions.fixture`): an `i32` signed, a bit
+  // search's all ones −1; a `u32` wrapped to 32 bits.
+  $signed: each((x) => n(x) | 0),
+  $unsigned: each((x) => n(x) >>> 0),
   array: (...values: unknown[]) => values.map($cp),
-  mat2x2f: (...values: Array<number | number[]>) => Mat2Rows.of(values),
-  mat3x2f: (...values: Array<number | number[]>) => Mat2Rows.of(values),
-  mat3x3f: (...columns: number[][]) => new Mat3(columns),
-  mat4x4f: (...values: Array<number | number[]>) => new Mat(values.flat()),
-  vec2f: vector(2, float),
-  vec3f: vector(3, float),
-  vec4f: vector(4, float),
-  vec2i: vector(2, int),
-  vec3i: vector(3, int),
-  vec4i: vector(4, int),
-  vec2u: vector(2, (x) => int(x) >>> 0),
-  vec3u: vector(3, (x) => int(x) >>> 0),
-  vec4u: vector(4, (x) => int(x) >>> 0),
-  vec2b: vector(2, (x) => Number(Boolean(x))),
-  vec3b: vector(3, (x) => Number(Boolean(x))),
-  vec4b: vector(4, (x) => Number(Boolean(x))),
+  ...constructors,
   bitcast_u32: toBits,
   bitcast_vec2u: toBits,
   bitcast_vec3u: toBits,
@@ -187,6 +186,7 @@ export const builtins = {
   bitcast_vec3f: toFloat,
   bitcast_vec4f: toFloat,
   f32: each(float),
+  f16: each(half),
   i32: each(int),
   u32: each((x) => int(x) >>> 0),
   min: numeric(Math.min),
