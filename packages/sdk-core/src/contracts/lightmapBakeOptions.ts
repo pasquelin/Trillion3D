@@ -21,10 +21,7 @@ import {
 } from './lightmapBakeAbi.ts'
 import { fieldsOf, isRecord, jsonJobOption, refusal, type Refuse } from './nameMatch.ts'
 import { resolveNamed } from './settingRules.ts'
-import { isFiniteNumber } from '../../../math/src/scalar/reals.ts'
-
-const finite3 = (value: unknown): value is readonly [number, number, number] =>
-  Array.isArray(value) && value.length === 3 && value.every(isFiniteNumber)
+import { isFiniteTuple } from '../../../math/src/scalar/allFinite.ts'
 
 /** The boxes `value` names, each a lower then an upper corner above it. */
 function resolveVolumes(value: unknown, refuse: Refuse): LightmapBakeVolume[] {
@@ -32,7 +29,7 @@ function resolveVolumes(value: unknown, refuse: Refuse): LightmapBakeVolume[] {
   if (!Array.isArray(value)) return refuse(`${what} must be an array of boxes`)
   return value.map((box: unknown, at) => {
     const [low, high] = Array.isArray(box) ? box : []
-    if (!finite3(low) || !finite3(high) || (box as unknown[]).length !== 2)
+    if (!isFiniteTuple(low, 3) || !isFiniteTuple(high, 3) || (box as unknown[]).length !== 2)
       return refuse(`${what}[${at}] must be a lower and an upper corner, three numbers each`)
     if (low.some((part, k) => !(part < high[k])))
       return refuse(`${what}[${at}] must have its upper corner above its lower`)
