@@ -1,6 +1,14 @@
 // The WGSL matrices `shaderRun` (`shaderRun.fixture.ts`) runs a shader with, and their products
 // with a vector, in JavaScript double precision.
 
+/** The columns of `rows` components a matrix's constructor of `count` columns makes of `values`:
+ *  its scalars or its columns, end to end, cut in columns; zeros where it is given none, as WGSL's
+ *  constructor of no argument is the zero matrix. */
+export function columnsOf(values: Array<number | number[]>, rows: number, count: number) {
+  const flat = values.length ? values.flat() : new Array<number>(rows * count).fill(0)
+  return Array.from({ length: count }, (_, k) => flat.slice(rows * k, rows * k + rows))
+}
+
 /** A column-major 4×4 matrix, its own copy of `m`: a column is read by its index, and written
  *  whole by it (`m[k]=vec4f(…)`, a WGSL matrix built column by column). */
 export class Mat {
@@ -31,6 +39,11 @@ export class Mat3 {
     this.columns = columns.map((column) => Array.from(column))
   }
 
+  /** The matrix of `count` columns of `values`, built as WGSL's constructor builds it (`columnsOf`). */
+  static of(values: Array<number | number[]>, count: number) {
+    return new Mat3(columnsOf(values, 3, count))
+  }
+
   /** Its columns in order: a test reads a matrix a function returns as them (`[diffuse, specular]`). */
   *[Symbol.iterator]() {
     yield* this.columns
@@ -59,12 +72,9 @@ export class Mat2Rows {
     own.forEach((_, column) => Object.defineProperty(this, column, { get: () => own[column] }))
   }
 
-  /** The matrix of `values` — numbers or columns, end to end — in columns of two. */
-  static of(values: Array<number | number[]>) {
-    const flat = values.flat()
-    return new Mat2Rows(
-      Array.from({ length: flat.length / 2 }, (_, k) => flat.slice(2 * k, 2 * k + 2)),
-    )
+  /** The matrix of `count` columns of `values`, built as WGSL's constructor builds it (`columnsOf`). */
+  static of(values: Array<number | number[]>, count: number) {
+    return new Mat2Rows(columnsOf(values, 2, count))
   }
 }
 
