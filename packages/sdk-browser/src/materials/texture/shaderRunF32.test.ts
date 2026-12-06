@@ -131,3 +131,23 @@ test('vec2f, vec3f and vec4f round their components alike', () => {
     ],
   )
 })
+
+// A half's operator rounds in binary16, as its constructors do: rounded in binary32, the product
+// (1 + 2⁻¹⁰)² kept its 2⁻²⁰, and 2048 + 1 stayed 2049, where halves near 2048 are 2 apart and the
+// tie goes to the even 2048.
+test('every half operator rounds in binary16, its type named by its own suffix', () => {
+  const run = shaderRun<{ product: (a: number, b: number) => number; sum: () => number }>(
+    `enable f16;
+fn product(a:f16,b:f16)->f16{return a*b;}
+fn sum()->f16{return f16(2049.0)+f16(1.0);}`,
+    ['product', 'sum'],
+    F32_SCOPE,
+  )
+  const near = 1 + 2 ** -10
+  assert.equal(run.product(near, near), 1.001953125)
+  assert.equal(run.sum(), 2048)
+  assert.deepEqual(
+    [binaryType('*', 'f16', 'f16'), binaryType('+', 'vec3h', 'AF')],
+    ['f16', 'vec3h'],
+  )
+})
