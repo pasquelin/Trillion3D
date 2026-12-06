@@ -6,7 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { linkPlan } from './tree.ts'
 import { engineLists, runtimePages } from './runtime.ts'
 import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
@@ -52,7 +52,7 @@ export async function buildRuntime(root: string, outdir: string) {
 }`
 
 test('the runtime’s pages are the ones the site’s build names, one under its engine read in the chosen engine', () => {
-  assert.deepEqual(runtimePages(SITE_BUILD, '/engine'), [
+  assert.deepEqual(runtimePages(SITE_BUILD, '/engine', 'scripts/docs/build-runtime.ts'), [
     ['engine', 'site/examples/engine.ts'],
     ['kit', 'site/examples/kit/index.ts'],
     ['chase', 'site/examples/chase/index.ts'],
@@ -63,11 +63,30 @@ test('the runtime’s pages are the ones the site’s build names, one under its
 
 test('a site build that names no page is refused: its shape changed', () => {
   const noPages = SITE_BUILD.replace(/^\s*\w+: '(?:site|\.engine)\/[^']+',\n/gm, '')
-  assert.throws(() => runtimePages(noPages, '/engine'), /names no pages: its shape changed/)
+  assert.throws(
+    () => runtimePages(noPages, '/engine', 'scripts/docs/build-runtime.ts'),
+    /build-runtime\.ts names no pages: its shape changed/,
+  )
+})
+
+/** The site's portal build as it reads (`scripts/docs/build-portal.ts` of the site), cut. */
+const SITE_PORTAL = `export async function buildPortal(root: string, outdir: string) {
+  await build({
+    absWorkingDir: root,
+    entryPoints: { portal: 'site/app/main.tsx' },
+    outdir,
+    chunkNames: 'portal-[hash]',
+  })
+}`
+
+test('the portal’s entry is the one the site’s portal build names, written on one line', () => {
+  assert.deepEqual(runtimePages(SITE_PORTAL, '/engine', 'scripts/docs/build-portal.ts'), [
+    ['portal', 'site/app/main.tsx'],
+  ])
 })
 
 test('the runtime’s workers and resources are the engine’s own lists, read under its packages', async () => {
-  const { workers, resources } = await engineLists(REPOSITORY_ROOT)
+  const { workers, resources, unbuilt } = await engineLists(REPOSITORY_ROOT)
   const under = (built: string) => join(REPOSITORY_ROOT, 'packages', built.replace(/\.js$/, '.ts'))
   assert.deepEqual(workers, WORKERS.map(under), 'each worker’s source module')
   assert.deepEqual(resources.slice(0, RESOURCES.length), RESOURCES.map(under))
@@ -75,6 +94,11 @@ test('the runtime’s workers and resources are the engine’s own lists, read u
     resources.slice(RESOURCES.length),
     BUILT_RESOURCES.map(under).filter((source) => existsSync(source)),
     'a built resource where the checkout holds it',
+  )
+  assert.deepEqual(
+    unbuilt,
+    BUILT_RESOURCES.filter((built) => !existsSync(under(built))).map((built) => basename(built)),
+    'the name of a built resource the checkout does not hold, taken from the built site',
   )
   for (const source of [...workers, ...resources]) assert.ok(existsSync(source), source)
 })
