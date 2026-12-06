@@ -13,7 +13,7 @@ import { reconstructProgram } from '../modules/sky/clouds/reconstructWgsl.ts'
 import { fogTemporalWgsl, TEMPORAL_ENTRY } from './fog/separateTemporalWgsl.ts'
 import {
   DEPTH,
-  near,
+  sameLanes,
   PIXEL,
   plus,
   SIDE,
@@ -59,8 +59,8 @@ function shaft(motion: Mat, cut: boolean) {
 }
 
 test('the light shafts take the new image alone for a point behind the last eye, as after a cut; in front of it, the history', () => {
-  assert.ok(near(shaft(BEHIND, false), shaft(BEHIND, true)))
-  assert.ok(!near(shaft(STILL, false), shaft(STILL, true)))
+  assert.ok(sameLanes(shaft(BEHIND, false), shaft(BEHIND, true)))
+  assert.ok(!sameLanes(shaft(STILL, false), shaft(STILL, true)))
 })
 
 /** The camera's motion that carries every point ten screens to the right: off the last screen, the most blur. */
@@ -68,7 +68,7 @@ const AWAY = new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 10, 0, 0, 1])
 
 // Mutant: the blur of a point behind the last eye left at its motion's, none (`select(…,1.0,!last.ahead)` dropped), red.
 test('the light shafts sharpen a point behind the last eye as one that left the screen: no seam between them', () => {
-  assert.ok(near(shaft(BEHIND, false), shaft(AWAY, false)))
+  assert.ok(sameLanes(shaft(BEHIND, false), shaft(AWAY, false)))
 })
 
 /** The fog's filtered pixel under the camera's `motion`, after a cut (`cut`) or not, over a white history. */
@@ -104,8 +104,8 @@ function fog(motion: Mat, cut: boolean) {
 }
 
 test('the fog takes the new image alone for a point behind the last eye, as after a cut; in front of it, the history', () => {
-  assert.ok(near(fog(BEHIND, false), fog(BEHIND, true)))
-  assert.ok(!near(fog(STILL, false), fog(STILL, true)))
+  assert.ok(sameLanes(fog(BEHIND, false), fog(BEHIND, true)))
+  assert.ok(!sameLanes(fog(STILL, false), fog(STILL, true)))
 })
 
 /** Whether the clouds' reconstruction reads the history for the pixel, the last view-projection `motion` and this one's

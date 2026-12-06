@@ -13,7 +13,7 @@ import { SCREEN_SPACE_REPROJECT_WGSL } from './rayCastWgsl.ts'
 import { historyWgsl } from '../denoise/shadowDenoiseTemporalWgsl.ts'
 import {
   DEPTH,
-  near,
+  sameLanes,
   PIXEL,
   plus,
   scope,
@@ -62,10 +62,10 @@ const temporalResult = (motion: Mat, word: number, cut: boolean) =>
   temporalFiltered(scope(motion, word, { temporal: [0, 0, 1, cut ? 1 : 0] }), plus, [1, 1, 1, 1])
 
 test('the temporal filter takes the new image alone for a still point behind the last eye, as after a cut; in front of it, the history', () => {
-  assert.ok(near(temporalResult(BEHIND, 0, false), temporalResult(BEHIND, 0, true)))
-  assert.ok(!near(temporalResult(STILL, 0, false), temporalResult(STILL, 0, true)))
+  assert.ok(sameLanes(temporalResult(BEHIND, 0, false), temporalResult(BEHIND, 0, true)))
+  assert.ok(!sameLanes(temporalResult(STILL, 0, false), temporalResult(STILL, 0, true)))
   assert.ok(
-    !near(temporalResult(BEHIND, OWN_MOTION, false), temporalResult(BEHIND, OWN_MOTION, true)),
+    !sameLanes(temporalResult(BEHIND, OWN_MOTION, false), temporalResult(BEHIND, OWN_MOTION, true)),
   )
 })
 
