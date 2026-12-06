@@ -95,10 +95,8 @@ async function main() {
   const mounts = resolveMounts(REPOSITORY_ROOT, sides, resources ? resolve(resources) : null)
   const captures = new Map<string, Capture>()
   const { server, port } = await startServer({ mounts, captures })
-  const browser = await launchChrome({
-    headless: !visible,
-    args: ENGINES.webgpu.flags,
-  })
+  const launch = { headless: !visible, args: ENGINES.webgpu.flags }
+  const browser = await launchChrome(launch)
   const report: {
     startedAt: string
     command: string
@@ -110,7 +108,7 @@ async function main() {
     startedAt: new Date().toISOString(),
     command: `node bench/runner/references/oracle.ts ${args.join(' ')}`,
     head: git(REPOSITORY_ROOT, 'rev-parse', 'HEAD'),
-    browser: chromeName(browser, !visible),
+    browser: chromeName(browser, launch),
     settings,
     views: [],
   }

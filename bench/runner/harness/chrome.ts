@@ -42,9 +42,9 @@ const chromeOf = (headless: boolean) =>
 
 /** The Chrome `browser` is, as a record names the Chrome that drew its images: its name and its
  *  version. Chrome for Testing and the system Chrome can share a version number and still draw
- *  differently. `headless` is the launch's, Playwright's default. */
-export const chromeName = (browser: Pick<Browser, 'version'>, headless = true) =>
-  `${chromeOf(headless).name} ${browser.version()}`
+ *  differently. `launch` is what opened it, headless by Playwright's default. */
+export const chromeName = (browser: Pick<Browser, 'version'>, launch: LaunchOptions = {}) =>
+  `${chromeOf(launch.headless ?? true).name} ${browser.version()}`
 
 /** What `chromium.launchServer` takes: `LaunchOptions` and a server's own. */
 type LaunchServerOptions = NonNullable<Parameters<typeof chromium.launchServer>[0]>
@@ -94,13 +94,13 @@ export async function launchChromeServer(options: LaunchServerOptions = {}) {
  * `run` on the one page of a fresh Chrome (`launch`), sized `view` and loaded from `url`; the page
  * and the browser are closed after it. A large scene leaves several hundred MB in Chromium's GPU
  * process that closing the page does not release: a fresh browser per run frees it. `watch` hears
- * the page and its browser before the page loads.
+ * the page, its browser and the browser's `chromeName` before the page loads.
  */
 export async function onFreshPage<T>(
   launch: LaunchOptions,
   view: { url: string; width: number; height: number; dpr: number },
   run: (page: Page) => Promise<T>,
-  watch?: (page: Page, browser: Browser) => void,
+  watch?: (page: Page, browser: Browser, name: string) => void,
 ): Promise<T> {
   const browser = await launchChrome(launch)
   try {
@@ -108,7 +108,7 @@ export async function onFreshPage<T>(
       viewport: { width: view.width, height: view.height },
       deviceScaleFactor: view.dpr,
     })
-    watch?.(page, browser)
+    watch?.(page, browser, chromeName(browser, launch))
     await page.goto(view.url, { waitUntil: 'load' })
     return await run(page)
   } finally {
