@@ -56,3 +56,9 @@ test('open, the panel keeps its one surface: no rule but the folded panel’s re
   const outside = STYLE.replace(/\.t3s\[data-compact\][^{]*\{[^}]*\}/g, '')
   assert.ok(!outside.includes('--t3s-folded-'), 'only the folded panel is dressed by the page')
 })
+
+test('the systems’ folded group keeps a mark of its fold: a chevron turned once it is open', () => {
+  const mark = rule('.t3s-systems>summary::before')
+  assert.ok(mark.get('content'), 'a mark drawn before the title')
+  assert.ok(rule('.t3s-systems[open]>summary::before').get('transform'), 'turned once open')
+})
