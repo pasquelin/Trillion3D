@@ -107,21 +107,23 @@ function write({ switch: on }: PanelSystem, world: SystemsWorld, asked: boolean)
   if (on.settings) on.settings.write(world, { ...(asked ? on.settings.on : on.settings.off) })
 }
 
-/** How many times the page's layer was written of `system`, as one text: its module's word and
- *  each of its settings, or the effects' whole word for a part — what tells whether the page wrote
- *  since the panel, even the very word the panel left. */
+/** How many times the page's layer was written of `system`: its module's word and each of its
+ *  settings, summed, or the effects' whole word for a part — each count only grows, so the sum
+ *  moves at any write: what tells whether the page wrote since the panel, even the very word the
+ *  panel left. */
 function wordsNow({ switch: on }: PanelSystem, world: SystemsWorld) {
   const words = wordsOf(world)
-  if ('part' in on) return String(words.moduleRevision('effects'))
-  const settings = Object.keys(settingsOf(on)?.off ?? {}).map(words.settingRevision)
-  return ('module' in on ? [words.moduleRevision(on.module), ...settings] : settings).join()
+  if ('part' in on) return words.moduleRevision('effects')
+  let written = 'module' in on ? words.moduleRevision(on.module) : 0
+  for (const name in settingsOf(on)?.off) written += words.settingRevision(name)
+  return written
 }
 
 /** What the panel keeps of a system it wrote: what the page held before (`held`), and how many
  *  times the page's layer was written once the panel wrote (`wrote`, `wordsNow`). */
 interface Keep {
   readonly held: Held
-  wrote: string
+  wrote: number
 }
 
 /** The panel's keeps on one world, by the system each is of. */
