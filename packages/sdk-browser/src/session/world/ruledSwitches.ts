@@ -22,10 +22,11 @@ import { PLACED_IN } from '../../../../sdk-core/src/runtime/placedOptions.ts'
 
 /** What is said of `written`, a field of a family's object at `place` read as `name` (`currentKey`), that none of its `rules` hold:
  *  the name the page wrote, with the one it took where it was renamed, and the world member that writes it where it is a world option
- *  placed in the family (`placed`); a setting the engine removed (`removedName`) said removed. */
+ *  placed in the family (`placed`); a setting the engine removed (`removedName`) said removed and left out of the object, never
+ *  removed from `place`, a family that may never have been its own. */
 function unknownSetting(place: string, written: string, name: string, placed: readonly string[]) {
   if (removedName(written))
-    return `[trillion3d] removed setting "${written}" in ${place}; the object's other settings are taken`
+    return `[trillion3d] removed setting "${written}" left out of the object written to ${place}; the object's other settings are taken`
   const field = written === name ? `"${name}"` : `"${written}" (now "${name}")`
   if (placed.includes(name))
     return `[trillion3d] ${field} is not a setting of ${place}: it is written through world.${name}; the object's other settings are taken`

@@ -43,7 +43,8 @@ function familyOf(family: unknown, field: unknown): FamilyName {
   const placed = PLACED_IN[name]
   if (typeof field === 'string') {
     if (ruled(name, field) || placed?.includes(field)) return name
-    if (removedName(field)) refusal(`settings.${name}`)(`${field} was removed`)
+    // The engine keeps no family of a removed setting: named in none, never in one not its own.
+    if (removedName(field)) refusal('settings')(`${field} was removed`)
   }
   if ((WORLD_READ_ONCE as readonly unknown[]).includes(field))
     refusal('settings')(
