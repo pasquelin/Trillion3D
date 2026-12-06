@@ -1,13 +1,14 @@
 // The engine's reference images: where `references/reference.ts` writes them, what each carries, and
 // how the class-2 proof (`references/referenceProof.ts`) reads them back.
 import { existsSync, readFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { join, relative, resolve } from 'node:path'
 import { decodePng } from '../../../packages/sdk-node/src/image/png.mts'
 import { sha256 } from '../../../packages/sdk-node/src/compiler/provenance.mts'
 import type { CameraPose } from '../../../packages/sdk-core/src/contracts/base.ts'
 import type { Capture } from '../../../tests/kit/server/staticServer.ts'
 import type { BenchSettings } from '../harness/benchSettings.ts'
-import { readJson } from '../../../scripts/git/repository-files.ts'
+import { REPOSITORY_ROOT, readJson } from '../../../scripts/git/repository-files.ts'
+import { git } from '../../../scripts/git/git-paths.ts'
 
 /** The published references, one folder per scene: its `reference.json`, in git. */
 export const REFERENCES_DIR = resolve(import.meta.dirname, './data')
@@ -87,6 +88,14 @@ export const imageSettings = (settings: BenchSettings): ImageSettings =>
 /** The image settings `settings` holds otherwise than `record`, by name; empty when comparable. */
 export const settingsMismatch = (record: ReferenceRecord, settings: BenchSettings) =>
   IMAGE_SETTINGS.filter((key) => record.settings[key] !== settings[key])
+
+/** Whether the checkout at `root` holds uncommitted changes to tracked files, the records in
+ *  `records` left out: a scene drawn before this one in the same run has just rewritten its own
+ *  `reference.json`, which changes no image. */
+export function uncommittedChanges(root = REPOSITORY_ROOT, records = REFERENCES_DIR) {
+  const status = ['status', '--porcelain', '--untracked-files=no']
+  return git(root, ...status, '--', '.', `:(exclude)${relative(root, records)}`) !== ''
+}
 
 /** A scene's record, or `null` when it has no reference in `dir`. */
 export function readReference(scene: string, dir = REFERENCES_DIR): ReferenceRecord | null {

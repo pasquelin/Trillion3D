@@ -25,6 +25,7 @@ import {
   REFERENCES_DIR,
   REFERENCE_IMAGES_DIR,
   imageSettings,
+  uncommittedChanges,
   type ReferenceRecord,
 } from './referenceStore.ts'
 import { measurePayload, withGpuIncidents } from '../series/seriesPage.ts'
@@ -69,19 +70,7 @@ async function referenceScene(argv: string[], scene: string, dir: string, images
     const record: ReferenceRecord = {
       scene,
       commit,
-      // The records themselves are left out: a scene drawn before this one in the same run has just
-      // rewritten its own `reference.json`, which changes no image.
-      dirty:
-        side.from === 'folder' &&
-        git(
-          REPOSITORY_ROOT,
-          'status',
-          '--porcelain',
-          '--untracked-files=no',
-          '--',
-          '.',
-          ':(exclude)bench/references',
-        ) !== '',
+      dirty: side.from === 'folder' && uncommittedChanges(),
       // The Chrome that read the street, the first of the scene's launches.
       browser,
       from: side.from,
