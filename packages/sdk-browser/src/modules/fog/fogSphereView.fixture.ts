@@ -72,7 +72,7 @@ export function harness(
   const stand = createFogStandIns(device)
   const rt = {
     context: { sceneFogSphere: volumes },
-    lights: { store: lights, buffer },
+    lights: { store: lights, buffer, lampsOn: true },
     gpu: {
       targetSize: [160, 90],
       deferred: { placeholders: { fog: stand.read } },
