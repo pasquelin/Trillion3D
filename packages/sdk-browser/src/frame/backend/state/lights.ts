@@ -168,6 +168,12 @@ export function shadowsArrived(lights: WebgpuLightState) {
 export const shadowsAwaited = (lights: WebgpuLightState, pictured: boolean) =>
   pictured ? shadowsUnsettled(lights) : !shadowsArrived(lights)
 
+/** The rank of the directional light the image's lights shine with — the one the forward readers
+ *  take (`SceneLightStore.forwardDirectionalSlot`) —, −1 while they are off (`lampsOn`): the light
+ *  buffer then holds none to read. */
+export const shiningSunSlot = ({ store, lampsOn }: Pick<WebgpuLightState, 'store' | 'lampsOn'>) =>
+  lampsOn ? store.forwardDirectionalSlot : -1
+
 /** The paged shadow maps the image waits for: none in a scene without a shadow light, an unlit view or
  *  an image whose lights are off (`lampsOn`). */
 const mapsWaitedFor = ({ store, pagedShadow, lampsOn }: WebgpuLightState) =>

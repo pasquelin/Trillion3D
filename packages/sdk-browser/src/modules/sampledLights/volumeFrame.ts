@@ -11,6 +11,7 @@ import { cameraForward } from '../../camera/forward.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { previousViewProjectionOf } from '../../frame/backend/state/previousCamera.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { shiningSunSlot } from '../../frame/backend/state/lights.ts'
 import { directLightResources } from '../../frame/prepare/contractLight.ts'
 import type { CloudShadowSet } from '../../lighting/atmosphere/cloudShadowRead.ts'
 import { noiseFrame } from '../../frame/render/noiseFrame.ts'
@@ -207,7 +208,7 @@ function writeImage(
   into.preExposure = inputs.preExposure
   into.previousViewProjection = previousViewProjectionOf(rt)
   into.ratios = powerOf(rt)
-  into.sunRank = rt.lights.store.forwardDirectionalSlot
+  into.sunRank = shiningSunSlot(rt.lights)
   into.lightCells = inputs.lightCells
   into.width = rt.gpu.targetSize[0]
   into.height = rt.gpu.targetSize[1]
