@@ -1,5 +1,5 @@
 // A signal's history carried from one image to the next (`encodeAccumulation`) moves only once the
-// image that wrote it is submitted (`commitOnSubmit`), counted in the images drawn (`run.images`,
+// image that wrote it is submitted (`commitOnSubmit`), counted in the view’s images drawn (`viewImages`,
 // `DenoiseRun.frame`): an image encoded then dropped — asked and not drawn — leaves the history the
 // image before wrote, and its retry, the same image, reads that history, in the turn it was written
 // in, never the one the dropped image would have written.
@@ -15,6 +15,9 @@ import {
   type DenoiseRun,
 } from './frame.ts'
 import type { ScreenSpaceInputs } from '../frame.ts'
+import { denoiseRun } from '../stage.ts'
+import { noiseClock } from '../../../frame/revisions.ts'
+import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 
 const SIZE = 16
 
@@ -105,4 +108,23 @@ test('each submit commits what its own encoder wrote, whatever was encoded after
   assert.equal(meta.keptFrame, 12, 'the surface of image 12')
   commitSubmitted(kept11)
   assert.deepEqual([meta.keptFrame, meta.previousKept], [13, 12])
+})
+
+// Mutant: the run numbered by the session's images (`run.images`), red — the images another view
+// draws between two of this view's leave no image before, and its history starts again at each.
+test('a view drawn beside another numbers its runs by its own images, and reads the history of the one before', () => {
+  const { signal, encode } = denoiser()
+  const noise = { ...noiseClock() }
+  const rt = {
+    run: { images: 10, gate: { hold: { noise } } },
+    gpu: { reflection: { frame: {} } },
+    context: {},
+    lights: {},
+  } as unknown as WebgpuPagesRuntime
+  const run = () => denoiseRun(rt, 4, 0, true).frame
+  commitSubmitted(encode(run()))
+  // Another view draws the session's image 11 (`away`); this view's next is the session's 12.
+  Object.assign(rt.run, { images: 12 })
+  noise.away += 1
+  assert.equal(run(), signal.lastFrame + 1, 'the image after the history’s, its own')
 })
