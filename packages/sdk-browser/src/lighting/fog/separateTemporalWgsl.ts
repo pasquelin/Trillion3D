@@ -60,10 +60,8 @@ const LEAST_SHARE = 0.01
 
 const B = TEMPORAL_BINDINGS
 
-/** The filter's program for a history stored in `format` (the quantization of its channels follows it). */
-export const fogTemporalWgsl = (format: GPUTextureFormat) =>
-  wgslProgram(
-    `${TEMPORAL_LAYOUT.wgsl}
+/** The filter's bindings for a history stored in `format`, and the reads of its input. */
+const declarationsOf = (format: GPUTextureFormat) => `${TEMPORAL_LAYOUT.wgsl}
 @group(0) @binding(${B.uniform}) var<uniform> taa:FogTemporal;
 @group(0) @binding(${B.colour}) var colour:texture_2d<f32>;
 @group(0) @binding(${B.depth}) var depthTexture:texture_depth_2d;
@@ -89,7 +87,10 @@ fn depthAt(p:vec2i)->f32{
 // The tone weight of a colour in the luma-chroma space: the luma over four, scaled to the exposure shown.
 fn toneWeightOf(c:vec3f)->f32{return 1.0/(4.0*c.x*taa.params.y+4.0);}
 
-@compute @workgroup_size(${TEMPORAL_GROUP},${TEMPORAL_GROUP},1)
+`
+
+/** The kernel's start: the pixel's motion, the box of its input, and its history held to the box. */
+const KERNEL_READ = `@compute @workgroup_size(${TEMPORAL_GROUP},${TEMPORAL_GROUP},1)
 fn ${TEMPORAL_ENTRY}(@builtin(global_invocation_id) id:vec3u,@builtin(local_invocation_id) lid:vec3u){
  let p=vec2i(id.xy);
  let uv=(vec2f(p)+0.5)*taa.size.zw;
@@ -119,7 +120,12 @@ fn ${TEMPORAL_ENTRY}(@builtin(global_invocation_id) id:vec3u,@builtin(local_invo
  let pastColour=toYcocg(pastRead);
  let lumaPast=4.0*pastColour.x;
  var kept=clamp(pastColour,boxLow,boxHigh);
- // The share of the new image: the setting's, toward a fixed share by the motion, at least a share of the
+`
+
+/** The kernel's end: the blend, the second level, and the history written in `format`. */
+const kernelBlendOf = (
+  format: GPUTextureFormat,
+) => ` // The share of the new image: the setting's, toward a fixed share by the motion, at least a share of the
  // history's luma over its difference with the image's, a responsive pixel's and a cut's.
  let flags=textureLoad(vectors,clamp(p,vec2i(0),vec2i(textureDimensions(vectors))-vec2i(1)),0).g;
  var blend=mix(taa.params.x,${wgslF32(MOVING_BLEND)},saturate(velocity/${wgslF32(MOVING_PIXELS)}));
@@ -145,15 +151,17 @@ fn ${TEMPORAL_ENTRY}(@builtin(global_invocation_id) id:vec3u,@builtin(local_invo
   let stored=min(rgb,vec3f(${wgslF32(HALF_MAX)}));
   textureStore(historyOut,p,vec4f(ditherFloat(stored,frameRandom(p,taa.frame.x).x,${quantizationErrorsOf(format)}),0.0));
  }
-}`,
-    [
-      ...(format === 'rg11b10ufloat' ? [TEXTURE_FORMATS_TIER1_WGSL] : []),
-      YCOCG_WGSL,
-      PIXEL_FLAGS_WGSL,
-      CATMULL_ROM_TAPS_WGSL,
-      DITHER_WGSL,
-      uvToNdc,
-      ndcToUv,
-      LAST_PLACE_WGSL,
-    ],
-  )
+}`
+
+/** The filter's program for a history stored in `format` (the quantization of its channels follows it). */
+export const fogTemporalWgsl = (format: GPUTextureFormat) =>
+  wgslProgram(declarationsOf(format) + KERNEL_READ + kernelBlendOf(format), [
+    ...(format === 'rg11b10ufloat' ? [TEXTURE_FORMATS_TIER1_WGSL] : []),
+    YCOCG_WGSL,
+    PIXEL_FLAGS_WGSL,
+    CATMULL_ROM_TAPS_WGSL,
+    DITHER_WGSL,
+    uvToNdc,
+    ndcToUv,
+    LAST_PLACE_WGSL,
+  ])
