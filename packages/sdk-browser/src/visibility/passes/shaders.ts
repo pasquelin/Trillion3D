@@ -1,6 +1,5 @@
 import { grantsVertexTextures } from '../../gpu/core/vertexTextures.ts'
 import { shaderErrors } from '../../gpu/core/shaderModule.ts'
-import { SHADE_UNIFORM_BYTES } from '../shader/request.ts'
 import { SHADE_SHADER, shadeShader } from '../shader/shadeWgsl.ts'
 import { visShader } from '../shader/visWgsl.ts'
 import type { Clipping } from '../../gpu/core/clipDistances.ts'
@@ -10,6 +9,7 @@ import {
   VIS_BINDINGS,
   VIS_UNIFORM_BYTES,
   atlasLayoutEntries,
+  shadeUniformBuffer,
   visUniformBuffer,
 } from '../../gpu/bind/bindLayout.ts'
 import {
@@ -30,7 +30,6 @@ import {
 } from '../../gpu/core/computeBindings.ts'
 import { BLUE_NOISE_FORMAT } from '../../gpu/noise/blueNoiseTextures.ts'
 import { graphFrameEntry } from '../shader/graphFrameWgsl.ts'
-import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /** Zeros, bound where a pass has nothing to read: the direct path's instance and slot lists
  *  (`./bindings.ts`), a ray batch's missing geometry and placements' records. A read past it is zero
@@ -126,7 +125,7 @@ export async function createWebgpuVisibilityShaders(
   masks: MaskSet = NO_MASKS,
   wpo: WpoSet = NO_WPO,
 ) {
-  const shadeUniform = uniformBuffer(device, 'Trillion3D resolve uniform', SHADE_UNIFORM_BYTES)
+  const shadeUniform = shadeUniformBuffer(device)
   const visBindGroupLayout = device.createBindGroupLayout({
     entries: visLayoutEntries(grantsVertexTextures(device)),
   })
