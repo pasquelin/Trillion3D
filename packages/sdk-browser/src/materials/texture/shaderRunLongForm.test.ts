@@ -72,20 +72,22 @@ test('a half constructor, long or short, or a conversion to f16 runs and rounds 
     zero: () => number[][]
     scalar: (a: number) => number
   }>(
-    `fn vector(a:f32)->vec2<f16>{return vec2<f16>(a,1.0006);}
-fn short(a:f32)->vec3h{return vec3h(a);}
-fn matrix(a:f32)->mat2x2<f16>{return mat2x2<f16>(a,1.0,2.0,3.0);}
+    `enable f16;
+fn vector(a:f32)->vec2<f16>{return vec2<f16>(vec2<f32>(a,1.0006));}
+fn short(a:f32)->vec3h{return vec3h(vec3f(a));}
+fn matrix(a:f32)->mat2x2<f16>{return mat2x2<f16>(1.0006,f16(a),2.0,3.0);}
 fn zero()->mat3x2<f16>{return mat3x2<f16>();}
 fn scalar(a:f32)->f16{return f16(a);}`,
     ['vector', 'short', 'matrix', 'zero', 'scalar'],
     F32_SCOPE,
   )
   // Halves near 1 are 2⁻¹⁰ apart: 1.0004 is nearest 1, 1.0006 nearest 1 + 2⁻¹⁰; 2049 lies between
-  // the halves 2048 and 2050, a tie that goes to the even one.
+  // the halves 2048 and 2050, a tie that goes to the even one. WGSL builds a half from halves or an
+  // abstract literal alone: an f32 is converted first, `f16(a)`, `vec3h(vec3f(a))`.
   assert.deepEqual(run.vector(1.0004), [1, 1 + 2 ** -10])
   assert.deepEqual(run.short(2049), [2048, 2048, 2048])
   assert.equal(run.scalar(2051), 2052)
-  assert.deepEqual([...run.matrix(1.0006)[0]], [1 + 2 ** -10, 1])
+  assert.deepEqual([...run.matrix(1.0004)[0]], [1 + 2 ** -10, 1])
   const zero = run.zero()
   assert.deepEqual(
     [0, 1, 2].map((k) => [...zero[k]]),

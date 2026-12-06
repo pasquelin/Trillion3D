@@ -373,8 +373,9 @@ fn g()->f32{return z/2.0;}`
 // of a 4×4 and a 3×3 alone, `var l: mat2x3<f32>;` threw.
 test('a matrix declared with no value is the zero matrix, of every shape the runner builds', () => {
   const { f } = shaderRun<{ f: () => number[][][] }>(
-    `fn f()->array<vec4f,5>{var a:mat2x3<f32>;var b:mat2x2f;var c:mat3x2f;var d:mat3x3<f16>;var e:mat4x4h;
-return array<vec4f,5>(vec4f(a[1],1.0),vec4f(b[1],c[2]),vec4f(d[2],1.0),e[3],vec4f(a*vec2f(1.0)+d[0],2.0));}`,
+    `enable f16;
+fn f()->array<vec4f,5>{var a:mat2x3<f32>;var b:mat2x2f;var c:mat3x2f;var d:mat3x3<f16>;var e:mat4x4h;
+return array<vec4f,5>(vec4f(a[1],1.0),vec4f(b[1],c[2]),vec4f(vec3f(d[2]),1.0),vec4f(e[3]),vec4f(a*vec2f(1.0)+vec3f(d[0]),2.0));}`,
     ['f'],
     {},
   )
@@ -391,8 +392,9 @@ return array<vec4f,5>(vec4f(a[1],1.0),vec4f(b[1],c[2]),vec4f(d[2],1.0),e[3],vec4
 // knew a 4×4 and a 3×3 alone, a `mat2x2f` member read its constructor's text as JSON and threw.
 test('a structure declared with no value zeroes its matrix members, of every shape', () => {
   const { f } = shaderRun<{ f: () => number[][] }>(
-    `struct S{a:mat2x2f,b:mat3x2<f32>,c:mat2x3f,d:mat3x3h,e:mat4x4f}
-fn f()->array<vec4f,4>{var s:S;return array<vec4f,4>(vec4f(s.a[1],s.b[2]),vec4f(s.c[1],1.0),vec4f(s.d[2],1.0),s.e[3]);}`,
+    `enable f16;
+struct S{a:mat2x2f,b:mat3x2<f32>,c:mat2x3f,d:mat3x3h,e:mat4x4f}
+fn f()->array<vec4f,4>{var s:S;return array<vec4f,4>(vec4f(s.a[1],s.b[2]),vec4f(s.c[1],1.0),vec4f(vec3f(s.d[2]),1.0),s.e[3]);}`,
     ['f'],
     {},
   )
