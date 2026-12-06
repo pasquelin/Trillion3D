@@ -3,6 +3,7 @@
  * that power was measured under, and the ratios the draws of the surfaces and of the volume read (`encode` returns their buffer: `capacity` words of ratios, then `capacity` words of the rank each light had in the view's image before plus one, 0 for none). One of a view, its history being its own. Idempotent for an image.
  */
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
+import { followsLast } from '../../frame/loop/imageNumber.ts'
 import { startedComputeStage } from '../../gpu/core/computeStages.ts'
 import { swappedPipeline, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { computeBufferEntry, computeUniformEntry } from '../../gpu/core/computeBindings.ts'
@@ -198,7 +199,7 @@ export function createLightPower(device: GPUDevice, failed: (error: unknown) => 
       if (done === input.image && ratios) return ratios
       const pipeline = swappedPipeline(device, stage, input.gate)
       if (!pipeline) return undefined
-      let valid = lastImage === input.image - 1 && input.measured
+      let valid = followsLast(lastImage, input.image) && input.measured
       if (input.lightCount > capacity) {
         release()
         capacity = Math.max(input.lightCount, 16)
