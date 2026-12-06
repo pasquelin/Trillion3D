@@ -68,3 +68,22 @@ test('an add the store refused leaves no identifier behind: the next sync adds, 
     'add world-fog-volume-3',
   ])
 })
+
+test('a removal the store refuses leaves the sync once every other is done', () => {
+  const { scene, members } = linkedScene()
+  const fog = object.instanced(geometry.box(1, 1, 1), material.volume(), 3)
+  scene.add(fog)
+  members.take()
+  const volumes = createWorldVolumes(members.volumes, () => assert.fail('nothing refused'))
+  const api = calls()
+  volumes.sync(api)
+  api.removeFogVolume = (id: string) => {
+    if (id === 'world-fog-volume-2') throw new RangeError('unknown')
+    api.log.push(`remove ${id}`)
+  }
+  fog.visible = false
+  assert.throws(() => volumes.sync(api), /unknown/)
+  assert.deepEqual(api.log.slice(3), ['remove world-fog-volume-1', 'remove world-fog-volume-3'])
+  volumes.sync(api)
+  assert.equal(api.log.length, 5, 'none held, none removed again')
+})
