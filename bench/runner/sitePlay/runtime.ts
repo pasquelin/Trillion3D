@@ -6,16 +6,21 @@
 // entries and the plugin of the `.inline.ts` modules are the site's, and `#engine/` — and an entry
 // the site reads under its `.engine/` — is resolved in the chosen engine's sources instead of the
 // site's `.engine`, which stays as it is. The portal, the site's other build into the same folder,
-// is left out: an example page opened alone never loads it.
+// is built beside them the same way (its entry read off `scripts/docs/build-portal.ts`, its import
+// of the engine left external, `./engine.js`): the home page loads it, and every page is reached
+// from there.
 import { copyFileSync, existsSync, readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { build, type BuildOptions, type Plugin } from 'esbuild'
 import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
 
-/** The site's runtime build, and its plugin of the modules computed at build time. */
+/** The site's runtime and portal builds, its plugin of the modules computed at build time, and
+ *  that of the engine's import its portal leaves external with the loader of its program texts. */
 const SITE_BUILD = 'scripts/docs/build-runtime.ts'
+const SITE_PORTAL = 'scripts/docs/build-portal.ts'
 const SITE_INLINE = 'scripts/docs/inline-modules.ts'
+const SITE_EXTERNAL = 'scripts/docs/external-engine.ts'
 /** Where the site reads its engine: an entry under it is read in the chosen engine. */
 const SITE_ENGINE = '.engine/'
 
@@ -33,13 +38,14 @@ const ENGINE_LISTS = {
 export const ENGINE_SCRIPTS = ['scripts/build', 'scripts/git']
 
 /**
- * The modules an example page imports, as the site's runtime build (`text`, its source) names them
- * — `<name>: 'site/…'`, its pages' own, or `<name>: '.engine/…'`, read in the engine at `engine` —:
- * the site's file exports no list of them, so its entries are read by their form. Refused where it
- * names none: the site's build changed its shape, and a runtime without its pages serves nothing.
+ * The modules a build of the site's (`file`, `text` its source) bundles, as it names them —
+ * `<name>: 'site/…'`, its pages' own, or `<name>: '.engine/…'`, read in the engine at `engine` —:
+ * the site's files export no list of them, so their entries are read by their form, one a line or
+ * several on one. Refused where it names none: the site's build changed its shape, and a runtime
+ * without its pages serves nothing.
  */
-export function runtimePages(text: string, engine: string) {
-  const pages = [...text.matchAll(/^\s*(\w+): '((?:site|\.engine)\/[^']+)',?\s*$/gm)].map(
+export function runtimePages(text: string, engine: string, file: string) {
+  const pages = [...text.matchAll(/\b(\w+): '((?:site|\.engine)\/[^']+)'/g)].map(
     ([, name, path]) =>
       [
         name!,
@@ -48,7 +54,7 @@ export function runtimePages(text: string, engine: string) {
   )
   if (!pages.length)
     throw new Error(
-      `SITE_PLAY_RUNTIME: the site's ${SITE_BUILD} names no pages: its shape changed, read it ` +
+      `SITE_PLAY_RUNTIME: the site's ${file} names no pages: its shape changed, read it ` +
         'again (bench/runner/sitePlay/runtime.ts)',
     )
   return pages
@@ -58,7 +64,7 @@ export function runtimePages(text: string, engine: string) {
  * The own lists of the engine at `engine` (`ENGINE_LISTS`), imported from its sources: the source
  * of each worker, and of each resource to copy — the built ones where the checkout holds them —,
  * each the path its build names under `dist/` read under its packages (a built module's `.js` its
- * `.ts`).
+ * `.ts`); and the names of the built ones it does not hold (`unbuilt`).
  * Refused for an engine older than the lists, or whose file of one exports it no more.
  */
 export async function engineLists(engine: string) {
@@ -82,7 +88,12 @@ export async function engineLists(engine: string) {
     read(ENGINE_LISTS.built),
   ])
   const held = built.map(sourceOf).filter((source) => existsSync(source))
-  return { workers: workers.map(sourceOf), resources: [...resources.map(sourceOf), ...held] }
+  const unbuilt = built.filter((one) => !existsSync(sourceOf(one))).map((one) => basename(one))
+  return {
+    workers: workers.map(sourceOf),
+    resources: [...resources.map(sourceOf), ...held],
+    unbuilt,
+  }
 }
 
 /** `#engine/<path>` read under `engine`, the checkout chosen, whatever the site's `.engine` holds. */
@@ -109,30 +120,71 @@ const COMMON: BuildOptions = {
   logLevel: 'warning',
 }
 
+/** A module of the site's, at `file` under `site`. */
+const siteModule = async <T>(site: string, file: string) =>
+  (await import(pathToFileURL(join(site, file)).href)) as T
+
+/** The entries the site's build `file` names, read in the engine at `engine` (`runtimePages`). */
+const siteEntries = (site: string, file: string, engine: string) =>
+  Object.fromEntries(runtimePages(readFileSync(join(site, file), 'utf8'), engine, file))
+
+/**
+ * The site's portal (`SITE_PORTAL`) built into `outdir` with the engine at `engine`, as the site
+ * builds it: `portal.js` and the areas it imports on demand as `portal-*.js` chunks; its import of
+ * the engine left external, `./engine.js` beside it (the site's own plugin, first), the rest of
+ * `#engine/` read in the chosen engine.
+ */
+async function buildPortal(site: string, engine: string, outdir: string, inline: Plugin) {
+  const { externalEngine, PROGRAM_TEXT } = await siteModule<{
+    externalEngine: Plugin
+    PROGRAM_TEXT: BuildOptions['loader']
+  }>(site, SITE_EXTERNAL)
+  await build({
+    ...COMMON,
+    absWorkingDir: site,
+    entryPoints: siteEntries(site, SITE_PORTAL, engine),
+    outdir,
+    chunkNames: 'portal-[hash]',
+    splitting: true,
+    jsx: 'automatic',
+    define: { 'process.env.NODE_ENV': '"production"' },
+    plugins: [externalEngine, engineAt(engine), inline],
+    loader: PROGRAM_TEXT,
+  })
+}
+
 /**
  * Builds the examples' runtime into `outdir` as the site builds its own, from the engine sources at
  * `engine`: the pages' modules (`runtimePages`) bundled and split, the engine's workers
- * (`engineLists`) each standalone as `<name>.js` beside them — two builds into one flat folder —,
- * then its resources and the third parties' notices copied beside.
+ * (`engineLists`) each standalone as `<name>.js` beside them, and the site's portal
+ * (`buildPortal`) — three builds into one flat folder —, then its resources and the third parties'
+ * notices copied beside; a built resource the engine does not hold (the compiler, which only a
+ * local setup builds) is copied from the built site's runtime, `siteRuntime`, where it lies.
  */
-export async function buildRuntime(site: string, engine: string, outdir: string) {
-  const pages = runtimePages(readFileSync(join(site, SITE_BUILD), 'utf8'), engine)
-  const { workers, resources } = await engineLists(engine)
-  const { inlineModules } = (await import(pathToFileURL(join(site, SITE_INLINE)).href)) as {
-    inlineModules: Plugin
-  }
+export async function buildRuntime(
+  site: string,
+  engine: string,
+  outdir: string,
+  siteRuntime: string,
+) {
+  const pages = siteEntries(site, SITE_BUILD, engine)
+  const { workers, resources, unbuilt } = await engineLists(engine)
+  const { inlineModules } = await siteModule<{ inlineModules: Plugin }>(site, SITE_INLINE)
   await Promise.all([
     build({
       ...COMMON,
       absWorkingDir: site,
-      entryPoints: Object.fromEntries(pages),
+      entryPoints: pages,
       outdir,
       splitting: true,
       plugins: [engineAt(engine), inlineModules],
     }),
     build({ ...COMMON, absWorkingDir: site, entryPoints: workers, outdir, entryNames: '[name]' }),
+    buildPortal(site, engine, outdir, inlineModules),
   ])
-  for (const resource of resources) copyFileSync(resource, join(outdir, basename(resource)))
+  const fromSite = unbuilt.map((name) => join(siteRuntime, name)).filter((one) => existsSync(one))
+  for (const resource of [...resources, ...fromSite])
+    copyFileSync(resource, join(outdir, basename(resource)))
   const notices = join(engine, 'THIRD_PARTY_NOTICES.md')
   if (existsSync(notices)) copyFileSync(notices, join(outdir, basename(notices)))
 }
