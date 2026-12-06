@@ -198,6 +198,31 @@ function runOn<Name extends string, Context, Instance>(
 }
 
 /**
+ * What the sources wrote of the modules: each source's decision by module name (`layers`), the
+ * modules written since the last apply (`written`: a module's parts are its own layers' alone, so
+ * one running that none wrote holds the parts it had, never merged nor keyed again), and each
+ * source's count of writes by module name (`revisions`). `write` records one, none taking the
+ * source's word back.
+ */
+function sourceWrites<Name extends string>() {
+  const layers = Object.fromEntries(
+    STRONGEST_FIRST.map((source) => [source, new Map<Name, ModuleDecision>()]),
+  ) as Layers<Name>
+  const written = new Set<Name>()
+  const revisions = Object.fromEntries(
+    STRONGEST_FIRST.map((source) => [source, new Map<Name, number>()]),
+  ) as Record<RenderSettingSource, Map<Name, number>>
+  const write = (source: RenderSettingSource, name: Name, decision: ModuleDecision | undefined) => {
+    if (decision === undefined) layers[source].delete(name)
+    else layers[source].set(name, decision)
+    written.add(name)
+    const counts = revisions[source]
+    counts.set(name, (counts.get(name) ?? 0) + 1)
+  }
+  return { layers, written, revisions, write }
+}
+
+/**
  * The manager of `descriptors`, started and stopped through `hooks` by module name. A module's value
  * is the one the strongest source holding it gives (`STRONGEST_FIRST`), its descriptor's default
  * when none does; every module an enabled one requires is enabled too, transitively, even one a
@@ -210,18 +235,9 @@ export function createModuleManager<Name extends string, Context, Instance>(
   hooks: Readonly<Record<Name, ModuleHooks<Context, Instance>>>,
 ): ModuleManager<Name, Context> {
   const byName = new Map<string, ModuleDescriptor<Name>>(descriptors.map((d) => [d.name, d]))
-  const layers = Object.fromEntries(
-    STRONGEST_FIRST.map((source) => [source, new Map<Name, ModuleDecision>()]),
-  ) as Layers<Name>
+  const { layers, written, revisions, write } = sourceWrites<Name>()
   // In start order: a Map keeps its insertion order.
   const running = new Map<Name, { instance: Instance; parts: string }>()
-  // The modules a source wrote since the last apply: a module's parts are its own layers' alone
-  // (`partsOf`), so one running that none wrote holds the parts it had, never merged nor keyed again.
-  const written = new Set<Name>()
-  // Each source's writes by module name (`revision`).
-  const revisions = Object.fromEntries(
-    STRONGEST_FIRST.map((source) => [source, new Map<Name, number>()]),
-  ) as Record<RenderSettingSource, Map<Name, number>>
   let disposed = false
   const descriptorOf = (name: Name) => byName.get(name) ?? (missing([name]) as never)
   const partsOf = (name: Name) =>
@@ -235,12 +251,7 @@ export function createModuleManager<Name extends string, Context, Instance>(
   const manager: ModuleManager<Name, Context> = {
     set(source, given, value) {
       const name = current(given)
-      const decision = resolveModuleOption(descriptorOf(name), value)
-      if (decision === undefined) layers[source].delete(name)
-      else layers[source].set(name, decision)
-      written.add(name)
-      const counts = revisions[source]
-      counts.set(name, (counts.get(name) ?? 0) + 1)
+      write(source, name, resolveModuleOption(descriptorOf(name), value))
     },
     clear: (source, name) => manager.set(source, name, null),
     word: (source, name) => layers[source].get(current(name)),
