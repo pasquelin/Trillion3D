@@ -19,6 +19,7 @@ import {
   type PagedShadowBindingSpec,
 } from '../resources.ts'
 import { clipmapVirtualSpaceAsked } from '../../../../modules/instruments/engine.ts'
+import { uniformBuffer } from '../../../../gpu/core/uniformBlock.ts'
 
 /** The pixels of black round the square the clipmap is drawn in. */
 const BORDER = 2
@@ -160,10 +161,7 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice, layout: PagedShadowL
         'fsClipmapVirtualSpace',
         pipelineLayout,
       ),
-      params: device.createBuffer({
-        size: 16,
-        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-      }),
+      params: uniformBuffer(device, `${PASS_CLIPMAP} parameters`, 16),
     }),
   )
   return state

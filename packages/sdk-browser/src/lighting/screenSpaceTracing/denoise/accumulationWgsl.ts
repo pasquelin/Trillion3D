@@ -1,6 +1,6 @@
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { interleavedGradientNoise } from '../../../../../math/src/wgsl/sampling.ts'
-import { VECTOR_CODEC_WGSL } from '../../../post/taa/velocityWgsl.ts'
+import { SURFACE_STOOD_WGSL } from '../../bounce/screen/vectorsWgsl.ts'
 import { SCREEN_SPACE_BINDINGS as B } from '../rayCastWgsl.ts'
 import { SCREEN_SPACE_GROUP_SIDE } from '../screenSpaceQuality.ts'
 import { SCREEN_SPACE_GROUP } from '../screenSpaceView.ts'
@@ -10,6 +10,7 @@ import {
   DENOISE_COMMON_WGSL,
   DENOISE_LOAD_WGSL,
   denoiseSignalWgsl,
+  INDIRECT_STORED_SAMPLES,
   type DenoiseSignal,
 } from './signalWgsl.ts'
 
@@ -18,6 +19,16 @@ const G = SCREEN_SPACE_GROUP
 /** The weight a history is capped at for the indirect light, the signal's own (the reflections' is their lobe's area, between 1 and 1024). */
 const INDIRECT_TARGET_SAMPLES = 128
 const REFLECTION_MAX_TARGET_SAMPLES = 1024
+
+/** The images the indirect light's accumulation averages at most, less the new one: its history keeps the targeted weight less the
+ *  new image's, one sample at least, and is written with `INDIRECT_STORED_SAMPLES` at most, so it keeps the share `most / (most + 1)`
+ *  of what it held at each image (`imagesToForget`). */
+export const INDIRECT_HISTORY_MOST = Math.min(INDIRECT_STORED_SAMPLES, INDIRECT_TARGET_SAMPLES - 1)
+/** The same for the reflections' accumulation, at its roughest lobe: the targeted weight less one sample. The view's maximum roughness
+ *  bounds it on no view: a lobe of the default 0.6 covers over 1024 pixels on any view wider than about 45 pixels at a field of 90 degrees (over 30 000 on 256), and a
+ *  pixel rougher than the maximum, which traces none, still gathers its neighbours' samples (the spatial pass, the clamp's taps) and
+ *  accumulates them up to its own lobe. */
+export const REFLECTION_HISTORY_MOST = REFLECTION_MAX_TARGET_SAMPLES - 1
 
 /** The weight the history is capped at: the reflections' lobe area in pixels, the indirect light's own. */
 const accumulationTarget = (reflections: boolean) =>
@@ -107,14 +118,11 @@ fn denoiseCompute(@builtin(global_invocation_id) id:vec3u){
  let current=incoming.s;
  var confusion=incoming.conf;
  // Where the texel stood in the last image.
- let prevClip=ssView.clipToPrevClip*vec4f(screen,hizOpaqueDepth(pixel),1.0);
- var back=screen-prevClip.xy/prevClip.w;
- let words=textureLoad(colorVectors,clampToExtent(pixel,vec2i(textureDimensions(colorVectors))),0);
- if(hasOwnMotion(words.r)){back=decodeVector(words.r);}
- let historyUV=(screen-back)*vec2f(0.5,-0.5)+vec2f(0.5);
+ let stood=surfaceStood(ssView.clipToPrevClip,screen,hizOpaqueDepth(pixel),textureLoad(colorVectors,clampToExtent(pixel,vec2i(textureDimensions(colorVectors))),0).r);
+ let historyUV=stood.past*vec2f(0.5,-0.5)+vec2f(0.5);
  let edge=vec2f(0.5)/ssView.size.xy;
  var history=DnSig(0.0,vec4f(0.0),0.0);
- if(all(historyUV>=edge)&&all(historyUV<=vec2f(1.0)-edge)&&dnParams.grid.w==0.0){
+ if(stood.placed&&all(historyUV>=edge)&&all(historyUV<=vec2f(1.0)-edge)&&dnParams.grid.w==0.0){
   let at=historyUV*vec2f(dnParams.grid.xy)+vec2f(0.5-shift)-vec2f(0.5);
   let tl=vec2i(floor(at));
   let f=at-floor(at);
@@ -157,8 +165,8 @@ ${history}
 /**
  * THE ACCUMULATION IN TIME (`denoiseCompute`, a thread a texel of the grid): the pass's input (the spatial pass's result) is blended with the history, the last
  * accumulated image, found where each texel stood.
- *  - Where it stood: the texel's surface point projected into the last image by the camera's motion, or by the surface's own vector where it moves by itself; a
- *    texel whose place is off the view, or an image with no history (`grid.w`), has none.
+ *  - Where it stood (`surfaceStood`): the texel's surface point projected into the last image by the camera's motion, or by the surface's own vector where it moves
+ *    by itself; a texel whose place is off the view or behind the last eye, or an image with no history (`grid.w`), has none.
  *  - The history is read at that place, the four texels around it for the reflections, bilinear, one of them drawn by the weights for the indirect light, each
  *    weighted by its likeness to the texel's surface in the last image (the metadata kept then).
  *  - The history is clamped to the mean of the texel and its four neighbours, plus or minus 1.25 standard deviations, in luma-chroma for the reflections; the
@@ -184,7 +192,7 @@ export const denoiseAccumulationWgsl = (signal: DenoiseSignal) =>
     DENOISE_COMMON_WGSL,
     denoiseSignalWgsl(signal),
     DENOISE_LOAD_WGSL('history'),
-    VECTOR_CODEC_WGSL,
+    SURFACE_STOOD_WGSL,
     interleavedGradientNoise,
     ...(signal === 'reflections' ? [LOBE_ON_SCREEN_WGSL] : []),
   ])

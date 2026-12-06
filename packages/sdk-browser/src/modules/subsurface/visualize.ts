@@ -23,6 +23,7 @@ import { PIXEL_FIELDS } from './debugPixel.ts'
 import { subsurfaceDebugSource } from './frame.ts'
 import { subsurfacePrograms } from './pipelines.ts'
 import { SSS_VISUALIZE_ENTRY, SSS_VISUALIZE_WGSL } from './visualizeWgsl.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 const FRAGMENT = 2
 const LABEL = `${SUBSURFACE_PASS} visualize`
@@ -34,11 +35,7 @@ export const visualizePrograms = oncePerDevice((device: GPUDevice) => {
     label: LABEL,
     entries: [{ binding: 0, visibility: FRAGMENT, buffer: { type: 'uniform' } }],
   })
-  const block = device.createBuffer({
-    label: LABEL,
-    size: 16,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const block = uniformBuffer(device, LABEL, 16)
   return {
     block,
     group: device.createBindGroup({

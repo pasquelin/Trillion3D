@@ -15,6 +15,7 @@ import {
 import { matrixAtRenderOrigin } from '../../../../../../math/src/projection/renderOrigin.ts'
 import { viewMarking, type PagedShadowMarkingFront } from '../markingPass.ts'
 import { waterDepthPrepassWanted } from '../../../water/engine.ts'
+import { viewState } from '../../../../frame/backend/state/viewState.ts'
 
 /** The image the marking last ran for: its number among the images counted (`WebgpuRun.images`,
  *  what the view's camera of the image before is asked by), its frame's (`WebgpuRun.frame`, what
@@ -27,12 +28,24 @@ export interface PagedShadowFrontSeen {
 }
 
 /** A marking that has run for no image. */
-export const newFrontSeen = (): PagedShadowFrontSeen => ({
+const newFrontSeen = (): PagedShadowFrontSeen => ({
   image: NEVER_SEEN,
   frame: NEVER_SEEN,
   width: 0,
   height: 0,
 })
+
+/** Each view's last marking (`PagedShadowFrontSeen`): the views drawn beside one another each read
+ *  the front layer of their own image before, which another view's marking would otherwise take the
+ *  place of. Nothing to release with the view. */
+const frontSeens = viewState<PagedShadowFrontSeen>(() => {})
+
+/** The drawn view's last marking, made at its first ask. */
+export function frontSeenOf(rt: Pick<WebgpuPagesRuntime, 'gpu'>) {
+  let seen = frontSeens.get(rt.gpu)
+  if (!seen) frontSeens.set(rt.gpu, (seen = newFrontSeen()))
+  return seen
+}
 
 /** The new front layer, its matrix and size made once. */
 export const newMarkingFront = (): PagedShadowMarkingFront => ({
@@ -84,9 +97,10 @@ export const drawsWaterBeforeMarking = (rt: WebgpuPagesRuntime) =>
 export const drawsFrontBeforeMarking = (rt: WebgpuPagesRuntime) =>
   marksSunPages(rt) && viewMarkingOf(rt) === 'pixels' && tracesTranslucent(rt) && !frontHistory(rt)
 
-/** The camera of the marking's last image, where it holds a front layer to read (`historyCamera`). */
+/** The camera of the drawn view's last marked image, where it holds a front layer to read
+ *  (`historyCamera`). */
 function frontHistory(rt: WebgpuPagesRuntime) {
-  const seen = rt.lights.pagedShadow?.frameScratch?.frontSeen
+  const seen = frontSeens.get(rt.gpu)
   return seen && historyCamera(rt, seen.image, seen.frame)
 }
 

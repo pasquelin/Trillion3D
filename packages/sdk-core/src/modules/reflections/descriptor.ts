@@ -8,8 +8,8 @@ import { defineModule } from '../descriptor.ts'
  * page that says nothing draws as it always did. A switch over `reflectionQuality`, never in its
  * place: while it runs, the settings as every layer resolves them (a saved scene, the page, the
  * editor) decide, as before the module. Off, the image is the one `reflectionQuality: 'off'` draws —
- * no ray traced, the surfaces reading the probes' field, the reflection view still staged for the
- * view probes and the translucency's light — and the see-through surfaces are drawn by the raster:
+ * no ray traced through the scene, the screen reflections in its place where they run, else the
+ * surfaces reading the probes' field, the reflection view still staged for the view probes and the translucency's light — and the see-through surfaces are drawn by the raster:
  * nothing of its code is fetched and the trace holds nothing on the GPU. The settings stay as written
  * and trace again when it is switched back on. It has no parts.
  */

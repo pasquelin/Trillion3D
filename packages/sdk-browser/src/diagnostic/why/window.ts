@@ -36,6 +36,7 @@ function imageAt(why: WhyRecord, ring: Int32Array, at: number): WhyImage {
     answer = ring[at + WHY_WORD.answer]
   return {
     frame: ring[at + WHY_WORD.frame],
+    viewImage: ring[at + WHY_WORD.viewImage],
     image: ring[at + WHY_WORD.image],
     atMs: ring[at + WHY_WORD.atMs],
     view: ring[at + WHY_WORD.view],

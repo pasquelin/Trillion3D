@@ -8,6 +8,7 @@ import {
   uvToNdc,
 } from '../../../../../math/src/wgsl/projection.ts'
 import { fieldLayout } from '../../../gpu/core/fieldLayout.ts'
+import { LAST_PLACE_WGSL } from '../../../lighting/bounce/screen/vectorsWgsl.ts'
 import { FULLSCREEN_VERTEX } from '../../../gpu/shader/fullscreenTriangle.ts'
 import { AIR_FOG_BINDINGS, airProgram } from '../../../lighting/atmosphere/programs.ts'
 import { fogBlockOf } from '../../../lighting/fog/readWgsl.ts'
@@ -121,7 +122,8 @@ struct Taps{colour:vec4f,secondary:vec4f,depth:DepthData}
 struct Reprojected{cell:vec2i,tracedNow:bool,previousUv:vec2f,valid:bool,depth:vec4f}
 /** The traced texel pixel \`position\` lies in, whether it is the pixel traced now, and where the
  *  ray of the pixel lands in the last image: from the cloud's front depth, read as the depth along
- *  the view axis (an approximation), through the clip matrices of both images without jitter. */
+ *  the view axis (an approximation), through the clip matrices of both images without jitter; none
+ *  where it lay behind the last eye (\`lastPlace\`). */
 fn reproject(position:vec2f)->Reprojected{
  let pixel=vec2i(position);
  let cell=pixel/${setup.mode.traceDownsample};
@@ -130,10 +132,10 @@ fn reproject(position:vec2f)->Reprojected{
  let tracedDepth4=loadBounded(tracedDepth,view.traced,cell);
  let frontKm=tracedDepth4.x;
  let current=vec4f(screen,deviceZOfDepth(frontKm*1000.0),1.0);
- let previous=view.previousViewProj*(view.inverseViewProj*current);
- let velocity=screen-previous.xy/previous.w;
- let previousUv=ndcToUv(screen-velocity);
- let valid=all(previousUv>vec2f(0.0))&&all(previousUv<vec2f(1.0))&&frontKm>=view.distances.x;
+ // Nowhere behind the last eye, after a turn past a right angle: the mirror its division would give is another direction's.
+ let last=lastPlace(view.previousViewProj*(view.inverseViewProj*current),screen);
+ let previousUv=ndcToUv(last.at);
+ let valid=last.ahead&&all(previousUv>vec2f(0.0))&&all(previousUv<vec2f(1.0))&&frontKm>=view.distances.x;
  return Reprojected(cell,sub.x==i32(view.offset.x)&&sub.y==i32(view.offset.y),previousUv,valid,tracedDepth4);
 }
 `
@@ -230,7 +232,16 @@ export function reconstructProgram(setup: CloudSetup, hasHistory: boolean, fogSp
     // Where the fog is laid on the image, the air's group is the first and the reconstruction's the second.
     const group = fogged ? 1 : 0
     const uses = [FULLSCREEN_VERTEX, BOUNDED_READ_WGSL]
-    if (hasHistory) uses.push(HALF_MAX, isFiniteWord, ndcToUv, uvToNdc, pixelToNdc, unprojectPoint)
+    if (hasHistory)
+      uses.push(
+        HALF_MAX,
+        isFiniteWord,
+        ndcToUv,
+        uvToNdc,
+        pixelToNdc,
+        unprojectPoint,
+        LAST_PLACE_WGSL,
+      )
     const own = `${common(setup.minMaxDepth, group)}${hasHistory ? history(setup, group) : ''}${pathOf(kind, setup, group)}${entry(setup.minMaxDepth, fogged)}`
     code = fogged
       ? airProgram(COMPOSE_AIR_BINDINGS, own, [

@@ -589,7 +589,8 @@ open the frames record nothing and a cause costs one test. `why.read()` returns 
 last read (`WhyWindow`, `null` once closed): `frames` spans them all, `{ from, to }` by the record's
 own numbers, which run on across the sessions the world opens (`to - from + 1` images); `images`
 details the last 512 — its session's image number `frame` (a session the world reopens numbers its
-images from 0 again), the view's `role` (`main`, `pageView`, `planarReflection`, `markedDepth`,
+images from 0 again), its number among its view's own images `viewImage` (those other views drew in
+between none of them), the view's `role` (`main`, `pageView`, `planarReflection`, `markedDepth`,
 `skyFace`, `aside`) and its index `view`, `verdict` and `because` as `metrics.frameVerdict` and
 `drawnBecause` (an image a measurement forces is `forced`, its verdict the hold's rule), the
 unsettled `reasons`, the `term` that drew a quiet view (its `because` then), the `answer` a held

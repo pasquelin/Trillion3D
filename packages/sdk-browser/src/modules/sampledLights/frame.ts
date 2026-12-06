@@ -134,7 +134,7 @@ function sampledInputs(
   inputs.noise = noise.view
   inputs.reflection = reflectionOf(rt)
   inputs.pagedShadow = direct.pagedShadow
-  inputs.image = rt.run.frame
+  inputs.image = rt.run.viewFrames
   inputs.gate = rt.run.gate
   // The kind of the maps the frame draws (`planMapSettings`: a set held for a move keeps its own).
   inputs.classicShadows = !planMapSettings(rt).shadows.shadowVirtualEnable
@@ -486,8 +486,10 @@ export function encodeLightPower(
   const record = viewRecord(rt.gpu, device)
   const held = powerPartOf(rt, device, record)
   const input = heldOf(rt).power
-  input.previous = held.ranks.encode(rt.lights.store, rt.run.frame, readsRanks(values))
-  input.image = rt.run.frame
+  // The histories follow the view's own frames (`run.viewFrames`): one another view drew between two of them leaves them whole.
+  const image = rt.run.viewFrames
+  input.previous = held.ranks.encode(rt.lights.store, image, readsRanks(values))
+  input.image = image
   input.lights = buffer
   input.lightCount = sampledLightSlots(rt)
   input.lightPattern =

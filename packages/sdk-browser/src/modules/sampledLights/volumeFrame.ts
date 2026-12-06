@@ -201,7 +201,7 @@ function writeImage(
 ) {
   const { inputs } = held
   into.settings = followSampledLights(rt)
-  into.image = rt.run.frame
+  into.image = rt.run.viewFrames
   into.frame = noiseFrame(rt)
   into.cut = cut
   into.camera = cameraOf(held, cam)

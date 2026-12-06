@@ -58,12 +58,7 @@ import {
 import { waterDepthMarked } from '../../../water/engine.ts'
 import type { OnePassVariant } from './pagedShadowAskProjection.ts'
 import type { ProjectionLightRecord } from './pagedShadowPlan.ts'
-import {
-  markingFrontLayer,
-  newFrontSeen,
-  newMarkingFront,
-  type PagedShadowFrontSeen,
-} from './pagedShadowFrontLayer.ts'
+import { frontSeenOf, markingFrontLayer, newMarkingFront } from './pagedShadowFrontLayer.ts'
 import { frameRecord } from '../../../../frame/frameRecord.ts'
 import { FLAGS_VIEW, viewOf } from '../../../../materials/surface/surfaceOutputs.ts'
 
@@ -112,9 +107,9 @@ export interface PagedShadowFrameScratch {
   /** The marking's frame and its view of the engine's frame, their fields set each frame, the view's let go at its end. */
   marking: PagedShadowMarkingFrame
   markingView: PagedShadowMarkingView
-  /** The translucent front layer the marking reads (`markingFrontLayer`) and the image it last ran for. */
+  /** The translucent front layer the marking reads (`markingFrontLayer`); the image it last ran
+   *  for is the view's own (`frontSeenOf`). */
   markingFront: PagedShadowMarkingFront
-  frontSeen: PagedShadowFrontSeen
   /** The plan's lights the raster draws from its first entry, the fully cached ones left out (`rasterLights`, which
    *  counts them): never shortened. */
   raster: PagedShadowLightAllocation[]
@@ -197,7 +192,6 @@ const frameScratch = (pagedShadow: EnginePagedShadow) =>
     },
     markingView: restingMarkingView(),
     markingFront: newMarkingFront(),
-    frontSeen: newFrontSeen(),
     raster: [],
     atlas: { plan: undefined as never, buffer: undefined, mapCount: 0, cached: false },
     holding: { frame: undefined as never, views: undefined as never },
@@ -539,7 +533,7 @@ function encodePagedShadowMarking(
   const views = gpu.surfaces!.views()
   const tiles = lights.tiles?.buffer
   const markingFrame = scratch.marking
-  const front = markingFrontLayer(rt, frame.encoder, cam, scratch.frontSeen, scratch.markingFront)
+  const front = markingFrontLayer(rt, frame.encoder, cam, frontSeenOf(rt), scratch.markingFront)
   markingFrame.mapCount = plan.projectionCount
   markingFrame.claimed = plan.claimedCount
   markingFrame.singleMaps = plan.singleCount
