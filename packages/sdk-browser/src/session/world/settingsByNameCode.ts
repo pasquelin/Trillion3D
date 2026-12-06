@@ -41,9 +41,10 @@ function familyOf(family: unknown, field: unknown): FamilyName {
     refuseName(family, FAMILY_NAMES, 'settings', 'family')
   const name = family as FamilyName
   const placed = PLACED_IN[name]
-  if (typeof field === 'string' && (ruled(name, field) || placed?.includes(field))) return name
-  if (typeof field === 'string' && removedName(field))
-    refusal(`settings.${name}`)(`${field} was removed`)
+  if (typeof field === 'string') {
+    if (ruled(name, field) || placed?.includes(field)) return name
+    if (removedName(field)) refusal(`settings.${name}`)(`${field} was removed`)
+  }
   if ((WORLD_READ_ONCE as readonly unknown[]).includes(field))
     refusal('settings')(
       `${String(field)} is read once, when the world is made: give it to createWorld`,
