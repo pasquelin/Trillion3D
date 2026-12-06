@@ -1,5 +1,4 @@
 import { lightTransportEpoch } from '../backend/state/lights.ts'
-import { readSurfaceAtlasSetting } from '../../../../sdk-core/src/contracts/surfaceAtlasOptions.ts'
 import { directLightResources } from '../prepare/contractLight.ts'
 import { encodePoint } from '../slots/run.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
@@ -59,6 +58,7 @@ import { encodeLightProfiles } from '../../modules/lightProfiles/engine.ts'
 import { encodeRectLightAtlas } from '../../modules/rectLightPictures/engine.ts'
 import { encodeDistanceFields } from '../../lighting/distanceField/frame.ts'
 import {
+  atlasOn,
   demandSurfaceAtlas,
   encodeSurfaceAtlas,
   surfaceHitReads,
@@ -447,7 +447,7 @@ function restartOnLightChange(
   // The atlas turned on or off gives the rays that meet a surface another light.
   const functions = lightPatternRevision(rt, 'lightPatternBounce'),
     epoch = lightTransportEpoch(lights) + bounce.skyEpoch,
-    atlas = readSurfaceAtlasSetting(rt, 'surfaceAtlasOn')
+    atlas = atlasOn(rt)
   if (
     bounce.lightEpoch !== epoch ||
     bounce.lightPatterns !== functions ||
