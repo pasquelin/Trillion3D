@@ -42,19 +42,18 @@ const drawReference = (payload: ReturnType<typeof measurePayload>) => (page: Pag
     }, payload),
   )
 
-/** One view drawn: its image written under `<images>/<scene>/`, its entry in `record`. */
-async function drawView(
+/** One view drawn, `result` the page's and `capture` its image: the image written under
+ *  `<images>/<scene>/`, its entry in `record`. */
+function drawView(
   record: ReferenceRecord,
   view: string,
   pose: CameraPose,
-  drawn: ReturnType<ReturnType<typeof drawReference>>,
-  captures: ReadonlyMap<string, Capture>,
+  result: ReferencePage.ReferenceViewResult,
+  capture: Capture | undefined,
   images: string,
 ) {
   const { scene } = record
   const file = `${view}.png`
-  const result = await drawn
-  const capture = captures.get(file)
   if ('error' in result || !capture)
     throw new Error(`${scene} ${view}: ${'error' in result ? result.error : 'no capture'}`)
   writeFileSync(join(images, scene, file), encodePng(capture.w, capture.h, capture.body, true))
@@ -91,13 +90,13 @@ async function referenceScene(argv: string[], scene: string, dir: string, images
   const { server, port } = await startServer({ port: settings.port, mounts, captures })
   const { width, height, dpr } = settings
   const view = { url: `http://127.0.0.1:${port}/`, width, height, dpr }
-  const onPage = <T>(run: (page: Page) => Promise<T>) =>
-    onFreshPage({ headless: !settings.visible, args: side.engine.flags }, view, run)
+  const launch = { headless: !settings.visible, args: side.engine.flags }
+  const onPage = <T>(run: (page: Page) => Promise<T>) => onFreshPage(launch, view, run)
   try {
     const urls = { sdkUrl: sdkEntryUrl(side), manifestUrl: side.manifestUrl }
     const { bounds, browser } = await onPage(async (page) => ({
       bounds: await readStreet(page, urls),
-      browser: chromeName(page.context().browser()!, !settings.visible),
+      browser: chromeName(page.context().browser()!, launch),
     }))
     // The engine commit that drew them: the last one to change `packages/` in the tree drawn from,
     // the working tree or the commit `--after` named (`git <sha>` in `harness/dists.ts`).
@@ -124,8 +123,10 @@ async function referenceScene(argv: string[], scene: string, dir: string, images
     const lights = benchLights(bounds, settings)
     for (const view of views) {
       const pose = poseAt(bounds, VIEWS[view].index)
-      const payload = measurePayload(side, 0, pose, null, `${view}.png`, settings, lights, manifest)
-      await drawView(record, view, pose, onPage(drawReference(payload)), captures, images)
+      const file = `${view}.png`
+      const payload = measurePayload(side, 0, pose, null, file, settings, lights, manifest)
+      const result = await onPage(drawReference(payload))
+      drawView(record, view, pose, result, captures.get(file), images)
     }
     writeFileSync(join(dir, scene, 'reference.json'), JSON.stringify(record, null, 2) + '\n')
   } finally {
