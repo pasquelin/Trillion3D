@@ -79,8 +79,8 @@ export interface WebgpuLightState {
   /** The most casters a frame found and the room they are listed in, followed for the session
    *  (`../../../lighting/shadows/casters/casterRoom.ts`), whatever shadow set draws. */
   casterPeak: PagedShadowCasterPeak
-  /** Whether the lights shine this image (`lampsShine`, the setting `directLights`), followed at its
-   *  lights' start (`encodeDirectLights`): off, the buffer goes up with no light counted. */
+  /** Whether the lights shine this image (`lampsShine`, the setting `directLights`), followed at the
+   *  image's entry (`followLamps`): off, the buffer goes up with no light counted. */
   lampsOn: boolean
   /** How many times `lampsOn` turned: a turn is a change of the light's transport
    *  (`lightTransportEpoch`), as a light added or removed is, and writes the buffer again

@@ -143,3 +143,26 @@ test('the lights off (`directLights`): none of its passes drawn while it runs; o
   await world.draw(3)
   assert.ok(world.passes() > off, 'on again: drawn')
 })
+
+test("the lights turned: the image of the turn measures the lights' power as all its readers see them", async (t) => {
+  const world = sampledWorld(t)
+  world.served.open()
+  await world.session.backend.prepare()
+  world.settings.set('sampledLights', true, 'page')
+  await world.draw(4)
+  const { gpu } = world.session
+  const measured = () =>
+    gpu.commands.filter((command) => command === 'compute Trillion3D sampled light power').length
+  assert.ok(measured() > 0, 'measured while on')
+  const context = world.session.rt.context as { directLights?: boolean }
+  const turn = async (on: boolean) => {
+    context.directLights = on
+    settingsWritten(context)
+    const before = measured()
+    await world.draw(1)
+    return measured() - before
+  }
+  assert.equal(await turn(false), 0, 'turned off: the image measures none')
+  await world.draw(2)
+  assert.equal(await turn(true), 1, 'turned on: the image measures them, before its lights sample')
+})
