@@ -4,7 +4,7 @@
 // declaration. A zero the runner cannot know — an array's size no value gives, a type it has no zero
 // of — throws by its name, never an empty list whose elements read `undefined`.
 import { $cp } from './shaderRunBuiltins.fixture.ts'
-import { Mat, Mat3 } from './shaderRunMatrix.fixture.ts'
+import { MATRICES } from './shaderRunConstructors.fixture.ts'
 import { tokens } from './shaderRunTokens.fixture.ts'
 
 /** The zero of each scalar, vector and matrix type the runner knows, as JavaScript, by the type's
@@ -12,8 +12,8 @@ import { tokens } from './shaderRunTokens.fixture.ts'
 const PLAIN = new Map<string, string>()
 PLAIN.set('bool', 'false')
 for (const t of ['f32', 'f16', 'i32', 'u32', 'atomic<u32>', 'atomic<i32>']) PLAIN.set(t, '0')
-PLAIN.set('mat4x4f', `mat4x4f(${Array(16).fill(0)})`)
-PLAIN.set('mat3x3f', 'mat3x3f([0,0,0],[0,0,0],[0,0,0])')
+// A matrix of each shape the runner builds, its constructor of no argument the zero matrix.
+for (const name of Object.keys(MATRICES)) PLAIN.set(name, `${name}()`)
 for (const n of [2, 3, 4]) {
   for (const k of ['f', 'h', 'i', 'u']) PLAIN.set(`vec${n}${k}`, `[${Array(n).fill(0)}]`)
   PLAIN.set(`vec${n}<bool>`, `[${Array(n).fill(false)}]`)
@@ -144,8 +144,7 @@ export function structZero(source: string) {
     const alias = type.length === 1 ? aliases.get(type[0]) : undefined
     if (alias !== undefined) return zero(tokens(alias))
     const plain = plainOf(type)
-    if (plain === 'mat4x4f') return new Mat(new Array<number>(16).fill(0))
-    if (plain === 'mat3x3f') return new Mat3([0, 1, 2].map(() => [0, 0, 0]))
+    if (Object.hasOwn(MATRICES, plain)) return MATRICES[plain as keyof typeof MATRICES]()
     const text = PLAIN.get(plain)
     if (text === undefined)
       throw new Error(`${type.join('')}: no structure nor alias of the text, no type with a zero`)

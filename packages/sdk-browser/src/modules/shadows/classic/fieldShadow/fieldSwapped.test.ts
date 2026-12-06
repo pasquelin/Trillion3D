@@ -15,6 +15,7 @@ import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { stagesOf } from './fieldShadow.ts'
 import { createPreparedField, fieldViewOf, kitOf } from './fieldShadowKit.ts'
 import { forwardFieldSun } from './fieldShadowWater.ts'
+import { forwardSunLights } from './fieldShadowSun.fixture.ts'
 
 /** The limits the kit's layouts need of the fake device. */
 const LIMITS = { limits: { maxStorageBuffersPerShaderStage: 16 } }
@@ -27,10 +28,7 @@ function runtime() {
   const rt = {
     gpu: {},
     run: { frame: 5, gate },
-    lights: {
-      pagedShadow: { plan: { projected: [{ id: 'moon' }, { id: 'sun' }] } },
-      store: { forwardDirectionalSlot: 3, slotOf: (id: string) => (id === 'sun' ? 3 : 1) },
-    },
+    lights: forwardSunLights(),
     diag: { engineDiagnostic() {} },
   } as unknown as WebgpuPagesRuntime
   return { rt, told }

@@ -53,6 +53,7 @@ function sunUnderFog() {
     run: { frame: 1 },
     views: { active: { overrides: { lightPatterns: true } } },
     lights: {
+      lampsOn: true,
       store: {
         count: 1,
         ids: ['sun'],
@@ -185,4 +186,26 @@ test("the function's program compiling after the session's first image holds no 
   image()
   assert.equal(sunFogWaiting(rt), true, 'drawn: the volume takes it in')
   assert.equal(told.length, 1, 'a compiled program is only read')
+})
+
+test('the lights off, the sun lights no volume: its function drawn no more, its clock holding no image', async () => {
+  const { rt, gpu, view, image } = sunUnderFog()
+  image()
+  await landed()
+  image()
+  const horizon = historyHorizon(fogSettingsOf(rt))
+  for (let drawn = 1; drawn < horizon; drawn++) image()
+  rt.lights.lampsOn = false
+  const before = gpu.commands.length
+  image()
+  // Was: the sun read raw (`forwardDirectionalSlot`), its function drawn for a light the buffer holds none of.
+  for (let drawn = 1; drawn < horizon; drawn++) image()
+  assert.equal(
+    gpu.commands.slice(before).filter((command) => command.includes('fog sun light pattern'))
+      .length,
+    0,
+    'no pass drawn',
+  )
+  view.step()
+  assert.equal(sunFogWaiting(rt), false, 'the time moved: its clock holds no image')
 })

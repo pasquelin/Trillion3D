@@ -169,7 +169,7 @@
   },
   {
     "function": "packages/sdk-core/src/contracts/exposureOptions.ts::EXPOSURE_RULES",
-    "lines": 120,
+    "lines": 122,
     "complexity": 1,
     "reason": "A table, one rule an exposure setting: no logic to split, only entries."
   },
@@ -228,8 +228,14 @@
     "reason": "A table, one rule a sky light setting: no logic to split, only entries."
   },
   {
+    "function": "packages/sdk-core/src/contracts/surfaceAtlasOptions.ts::ATLAS_RULES",
+    "lines": 61,
+    "complexity": 1,
+    "reason": "A table, one rule a surface atlas setting of its imprints and its switch: no logic to split, only entries."
+  },
+  {
     "function": "packages/sdk-core/src/contracts/surfaceAtlasOptions.ts::CAPTURE_RULES",
-    "lines": 99,
+    "lines": 102,
     "complexity": 1,
     "reason": "A table, one rule a surface atlas capture setting: no logic to split, only entries."
   },

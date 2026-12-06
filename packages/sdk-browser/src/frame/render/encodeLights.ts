@@ -1,3 +1,4 @@
+import { lightTransportEpoch } from '../backend/state/lights.ts'
 import { directLightResources } from '../prepare/contractLight.ts'
 import { encodePoint } from '../slots/run.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
@@ -18,7 +19,14 @@ import { followSkinTable } from '../../lighting/direct/skinTableSource.ts'
 import { followSubsurfaceProfiles } from '../../lighting/subsurfaceProfile/litRows.ts'
 import { ensureBounce, syncBouncePlacements } from '../prepare/bounce.ts'
 import { followGlobalLighting } from '../prepare/globalLighting.ts'
-import { bounceHasLight, lampCount, litByLamps, litProbes, litView } from '../prepare/lit.ts'
+import {
+  bounceHasLight,
+  lampCount,
+  lampsShine,
+  litByLamps,
+  litProbes,
+  litView,
+} from '../prepare/lit.ts'
 import { cutAtFill, shadowsFill } from './imageCut.ts'
 import type { QueuedBounce } from '../backend/state/bounce.ts'
 import {
@@ -50,6 +58,7 @@ import { encodeLightProfiles } from '../../modules/lightProfiles/engine.ts'
 import { encodeRectLightAtlas } from '../../modules/rectLightPictures/engine.ts'
 import { encodeDistanceFields } from '../../lighting/distanceField/frame.ts'
 import {
+  atlasOn,
   demandSurfaceAtlas,
   encodeSurfaceAtlas,
   surfaceHitReads,
@@ -187,6 +196,19 @@ export function followSimpleLights(rt: WebgpuPagesRuntime) {
     readSimpleLightSetting(rt, 'hairSimpleLights'),
     readSimpleLightSetting(rt, 'sampledSimpleLights'),
   )
+}
+
+/** Turns the lights on or off (`lampsShine`) at the image's entry, before any reader of `lampsOn` — the
+ *  light power at the lighting's head, the volumes, the buffer's upload —, so that all of the image see
+ *  them as one. Off, the buffer goes up with no light counted and the image counts none; a turn moves
+ *  the light's transport (`lightTransportEpoch`) and writes the buffer again whole. */
+export function followLamps(rt: WebgpuPagesRuntime) {
+  const { lights } = rt
+  const shine = lampsShine(rt)
+  if (shine === lights.lampsOn) return
+  lights.lampsTurns++
+  lights.uploadedEpoch = -1
+  lights.lampsOn = shine
 }
 
 /** A view that lists no light: the scene's lights are followed as far as they exist. The world's
@@ -416,7 +438,8 @@ function encodeTileLists(
   return tiles.encode(encoder, rt.run.frame)
 }
 
-/** The probes traced again where a light, or the light patterns the bounce reads, changed. */
+/** The probes traced again where a light, the light patterns the bounce reads, or the surface atlas their rays read
+ *  (`surfaceAtlasOn`) changed. */
 function restartOnLightChange(
   rt: WebgpuPagesRuntime,
   probes: NonNullable<WebgpuPagesRuntime['bounce']['probes']>,
@@ -426,11 +449,18 @@ function restartOnLightChange(
   // grid needs to restart, and it costs no read. A change of fog alone is not one.
   // The light patterns the bounce's lights wear are light transport too: the atlas changed, or the bounce began or
   // stopped reading it (`lightPatternBounce`), and the probes are traced again.
+  // The atlas turned on or off gives the rays that meet a surface another light.
   const functions = lightPatternRevision(rt, 'lightPatternBounce'),
-    epoch = lights.store.transportEpoch + bounce.skyEpoch
-  if (bounce.lightEpoch !== epoch || bounce.lightPatterns !== functions) {
+    epoch = lightTransportEpoch(lights) + bounce.skyEpoch,
+    atlas = atlasOn(rt)
+  if (
+    bounce.lightEpoch !== epoch ||
+    bounce.lightPatterns !== functions ||
+    bounce.surfaceAtlasOn !== atlas
+  ) {
     bounce.lightEpoch = epoch
     bounce.lightPatterns = functions
+    bounce.surfaceAtlasOn = atlas
     probes.restart()
     probesCode(rt).restartTranslucencyCache(bounce)
     restartDiffuseGrid(bounce)
