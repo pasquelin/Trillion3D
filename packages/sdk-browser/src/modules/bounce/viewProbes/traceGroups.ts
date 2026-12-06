@@ -61,8 +61,8 @@ function tracedSceneBinder(g: GroupParts) {
     previous: GPUTextureView,
   ): readonly [GPUBindGroup, GPUBindGroup] => {
     const { views } = rays
-    dagReadResourcesAt(views, identity.next, 0)
-    identity.next[4] = previous
+    const n = dagReadResourcesAt(views, identity.next, 0)
+    identity.next[n] = previous
     if (identity.moved())
       group = device.createBindGroup({
         layout: layouts[0],
