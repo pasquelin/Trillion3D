@@ -5,6 +5,7 @@ import { controlField, fieldApplies, makeSwitch, worldWriter } from './pick.ts'
 import { createSystemKeeps, type SystemKeeps } from './systemSwitch.ts'
 import {
   PANEL_SYSTEMS,
+  readWorld,
   systemApplies,
   systemCost,
   systemOn,
@@ -60,10 +61,12 @@ export function renderSystemRows(
   report: StatsReport | null,
 ) {
   keeps.forgetGone()
+  // Read once for every row: nothing is written to the world till they are drawn.
+  const read = readWorld(world)
   for (const { system, line, button, cost } of rows) {
-    const applies = systemApplies(system, world)
+    const applies = systemApplies(system, world, read)
     fieldApplies(line, applies)
-    if (applies) setAttr(button, 'aria-pressed', String(systemOn(system, world)))
+    if (applies) setAttr(button, 'aria-pressed', String(systemOn(system, world, read)))
     const ms = systemCost(system, report)
     put(cost, ms === null ? '—' : `${format(ms, 'ms')} ${UNIT_TEXT.ms}`)
   }

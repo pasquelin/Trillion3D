@@ -190,6 +190,19 @@ test('each row shows its cost beside its switch, a dash where the timer gave non
   assert.deepEqual(['shadows', 'bloom', 'localExposure'].map(cost), ['1.25 ms', '0.75 ms', '—'])
 })
 
+test("a refresh reads each module's state once, whatever rows ask it", (t) => {
+  const page = installDocument()
+  t.after(page.restore)
+  const rows = buildSystemRows(panelWords(undefined))
+  const modules = modulesOf()
+  const reads = new Map<string, number>()
+  const state = modules.state
+  modules.state = (name) => (reads.set(name, (reads.get(name) ?? 0) + 1), state(name))
+  renderSystemRows(rows, { modules } as never, null)
+  assert.ok(reads.size > 1, 'the modules read')
+  for (const [name, count] of reads) assert.equal(count, 1, name)
+})
+
 test('the light shafts are greyed while the lights are off: no light draws a shaft', (t) => {
   const panel = mounted(t, false)
   familyOf(panel.world, 'simpleLight', { directLights: true })
