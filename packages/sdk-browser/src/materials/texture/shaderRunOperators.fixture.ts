@@ -29,8 +29,8 @@ const asI32 = (x: number) => x | 0
 
 /** Each operator's result on two scalars, `u32` operators wrapped to 32 bits; a division and a
  *  remainder of integers (`shaderRunTranslator.fixture.ts` tells them by their operands' types) by
- *  their own: `/u` and `%u` of `u32`, `/i` and `%i` of `i32`; a right shift of an `i32`, `>>i`, the
- *  arithmetic one. */
+ *  their own: `/u` and `%u` of `u32`, `/i` and `%i` of `i32`; a right shift of a `u32`, `>>u`, the
+ *  logical one, of an `i32`, `>>i`, the arithmetic one. */
 export const SCALAR: Record<string, (a: number, b: number) => number | boolean> = {
   '+': (a, b) => a + b,
   '-': (a, b) => a - b,
@@ -48,6 +48,7 @@ export const SCALAR: Record<string, (a: number, b: number) => number | boolean> 
   '==': (a, b) => a === b,
   '!=': (a, b) => a !== b,
   '>>': (a, b) => a >>> b,
+  '>>u': (a, b) => a >>> b,
   '>>i': (a, b) => (a | 0) >> b,
   '<<': (a, b) => (a << b) >>> 0,
   '&': (a, b) => (a & b) >>> 0,
