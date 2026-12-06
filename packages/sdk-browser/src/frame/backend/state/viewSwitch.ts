@@ -10,6 +10,7 @@ import { disposeLightShafts } from '../../../lighting/lightShafts/frame.ts'
 import { releaseSlotViews } from '../../slots/run.ts'
 import { releaseScreenSpaceTracing } from '../../../lighting/screenSpaceTracing/stage.ts'
 import { releaseShadowDenoise } from '../../../lighting/denoise/shadowDenoiseFrame.ts'
+import { setViewCountsAside } from '../../render/noiseFrame.ts'
 import { releaseObjectShadowRead } from '../../../blend/objectShadow/objectShadowSelf.ts'
 import type { WebgpuPagesRuntime } from '../runtime.ts'
 import { viewKey } from './viewKey.ts'
@@ -48,11 +49,9 @@ export function useWebgpuView(rt: WebgpuPagesRuntime, view: WebgpuView) {
   followDrawnDiagnostic(run, from.overrides, view.overrides)
   tradeCamera(run.gate, from, view)
   // The images and frames drawn while a view is aside are other views': its histories and its noise did not follow them (`viewImages`, `viewFrames`, `imagesSinceChange`).
-  run.gate.hold.noise.away -= run.images
-  run.gate.hold.noise.framesAway -= run.frame
+  setViewCountsAside(run, -1)
   from.hold = run.gate.useViewHold(view.hold)
-  run.gate.hold.noise.away += run.images
-  run.gate.hold.noise.framesAway += run.frame
+  setViewCountsAside(run, 1)
   // Hi-Z dropped while `view` was aside: the pyramid it kept goes too.
   from.hiz = vis.gpuHiz?.swap(view.hiz)
   if (!vis.gpuHiz) view.hiz?.destroy()
