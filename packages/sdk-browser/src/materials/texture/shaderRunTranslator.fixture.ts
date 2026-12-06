@@ -8,7 +8,7 @@ import { assigned } from './shaderRunBuiltins.fixture.ts'
 import { ExpressionTranslator } from './shaderRunExpressions.fixture.ts'
 import { zeroOf } from './shaderRunStructs.fixture.ts'
 import { BINARY, DEPTH, type Expression } from './shaderRunSyntax.fixture.ts'
-import { concrete, type Type, typeOf } from './shaderRunTypes.fixture.ts'
+import { declaredType, type Type, typeOf } from './shaderRunTypes.fixture.ts'
 
 /** The step of `x++` and `x--`, read as `x += 1` and `x -= 1` are: an abstract integer one. */
 const ONE: Expression = { js: '1', type: 'AI' }
@@ -143,9 +143,7 @@ export class Translator extends ExpressionTranslator {
   simple(end: string) {
     let text: string
     if (['let', 'var', 'const'].includes(this.peek())) {
-      // A `const` of an abstract value stays abstract, as a module's does; a `let` or a `var` is
-      // its concrete type.
-      const keeps = this.next() === 'const'
+      const keyword = this.next()
       const name = this.next(),
         type: string[] = []
       while (this.peek() !== '=' && this.peek() !== end) type.push(this.next())
@@ -157,7 +155,7 @@ export class Translator extends ExpressionTranslator {
         this.next()
         const value = this.expression()
         text = `let ${name}=$cp(${value.js})`
-        this.define(name, declared || (keeps ? value.type : concrete(value.type)))
+        this.define(name, declared || declaredType(keyword, value.type))
       }
     } else {
       const target = this.expression(),

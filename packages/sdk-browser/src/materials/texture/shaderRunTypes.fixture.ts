@@ -78,6 +78,10 @@ export function kindOf(type: Type) {
 
 /** A declared value's type of an abstract one: an integer `i32`, a float `f32`. */
 export const concrete = (type: Type) => (type === 'AI' ? 'i32' : type === 'AF' ? 'f32' : type)
+/** The type a declaration of `keyword` gives its value of type `type`, in a module or a function:
+ *  a `const` keeps an abstract one, a `var`, a `let` or an `override` takes its concrete one. */
+export const declaredType = (keyword: string, type: Type) =>
+  keyword === 'const' ? type : concrete(type)
 
 /** A literal's type: `u` or `i` by its suffix, `f32` by `f`, otherwise abstract — a float where
  *  it has a point or an exponent. */
@@ -289,8 +293,7 @@ export function programTypes(text: string): ProgramTypes {
         : head[call] === '('
           ? callType(call > 1 ? typeOf(head.slice(0, call), aliases) : head[0], [], NO_TYPES)
           : ''
-    // A constant keeps its value's abstract type; a variable or an override takes its concrete one.
-    values.set(name, kind === 'const' ? inferred : concrete(inferred))
+    values.set(name, declaredType(kind, inferred))
   }
   const returns = new Map<string, Type>()
   const header = /\bfn (\w+)\s*\([^{]*\)\s*(?:->\s*(?:@\w+(?:\([^)]*\))?\s*)*([^{]+?))?\s*\{/g
