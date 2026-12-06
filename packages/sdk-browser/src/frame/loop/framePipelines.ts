@@ -121,9 +121,9 @@ function startImprintClasses(rt: WebgpuPagesRuntime) {
   if (
     rt.surfaceAtlas ||
     !rt.bounce.wanted ||
-    !atlasOn(rt) ||
     !census ||
     !classes ||
+    !atlasOn(rt) ||
     !sceneHoldsImprints(rt)
   )
     return
