@@ -37,7 +37,7 @@ function lit() {
 
 test('the lights off: the buffer counts none, and no simple light goes up; on again, all go up', () => {
   const { gpu, lights, writes } = lit()
-  // Turned as `encodeDirectLights` turns them: the buffer written again whole.
+  // Turned as `followLamps` turns them: the buffer written again whole.
   lights.lampsOn = false
   lights.uploadedEpoch = -1
   uploadSceneLights(gpu.device, lights)
