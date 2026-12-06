@@ -26,17 +26,22 @@ export interface CompilerSide {
   worktree: boolean
 }
 
-/** Each compiler source's id in `side` (`none` where it has none), or why git cannot say them. */
+/** Each compiler source's id in `side` (absent where it has none), read in one listing of its
+ *  tree, or why git cannot say them. */
 function compilerIds({ dir, rev, worktree }: CompilerSide): Map<string, string> | string {
-  if (gitSays(dir, 'rev-parse', '--verify', `${rev}^{commit}`) === null)
-    return `git cannot read ${rev} in ${dir}`
+  const listed = gitSays(dir, 'ls-tree', `${rev}^{commit}`, '--', ...COMPILER_SOURCES)
+  if (listed === null) return `git cannot read ${rev} in ${dir}`
   if (worktree) {
     const changed = gitSays(dir, 'status', '--porcelain', '--', ...COMPILER_SOURCES)
     if (changed === null) return `git cannot read the files of ${dir}`
     if (changed) return `${dir} has changed compiler sources (${changed.split('\n')[0]!.trim()}…)`
   }
-  const id = (path: string) => gitSays(dir, 'rev-parse', `${rev}:${path}`) ?? 'none'
-  return new Map(COMPILER_SOURCES.map((path) => [path, id(path)]))
+  // `<mode> <type> <id>\t<path>`, one a line.
+  const ids = listed
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => line.split('\t'))
+  return new Map(ids.map(([meta, path]) => [path!, meta!.split(' ')[2]!]))
 }
 
 /**
@@ -44,8 +49,9 @@ function compilerIds({ dir, rev, worktree }: CompilerSide): Map<string, string> 
  * ids differ, or what git cannot say; null where every source is the same.
  */
 export function compilerDiffers(site: CompilerSide, engine: CompilerSide): string | null {
-  const [ours, theirs] = [compilerIds(site), compilerIds(engine)]
+  const ours = compilerIds(site)
   if (typeof ours === 'string') return ours
+  const theirs = compilerIds(engine)
   if (typeof theirs === 'string') return theirs
   const differ = COMPILER_SOURCES.filter((path) => ours.get(path) !== theirs.get(path))
   return differ.length ? `their compiler sources differ: ${differ.join(', ')}` : null
