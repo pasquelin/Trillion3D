@@ -72,7 +72,7 @@
     "full blend": {
       "bindGroupLayouts": "2CppR1Rxe2ef 4",
       "pipelineLayouts": "diAiczSpFD4x 3",
-      "pipelines": "QwNC3XJcCE6D 6"
+      "pipelines": "Z8jBa0exQyYD 6"
     },
     "full opaque": {
       "bindGroupLayouts": "PdfVEHR6roq8 4",
@@ -87,7 +87,7 @@
     "lobeless blend": {
       "bindGroupLayouts": "2CppR1Rxe2ef 4",
       "pipelineLayouts": "diAiczSpFD4x 3",
-      "pipelines": "sTJKazjpYc82 6"
+      "pipelines": "-kpmvJzokhLx 6"
     },
     "lobeless opaque": {
       "bindGroupLayouts": "GjFksOdCYKCX 4",
@@ -102,7 +102,7 @@
     "sampled blend": {
       "bindGroupLayouts": "2CppR1Rxe2ef 4",
       "pipelineLayouts": "diAiczSpFD4x 3",
-      "pipelines": "QwNC3XJcCE6D 6"
+      "pipelines": "Z8jBa0exQyYD 6"
     },
     "sampled opaque": {
       "bindGroupLayouts": "KUW6JdzmPS_O 4",
@@ -117,7 +117,7 @@
     "volumeShadow blend": {
       "bindGroupLayouts": "2CppR1Rxe2ef 4",
       "pipelineLayouts": "diAiczSpFD4x 3",
-      "pipelines": "QwNC3XJcCE6D 6"
+      "pipelines": "Z8jBa0exQyYD 6"
     },
     "volumeShadow opaque": {
       "bindGroupLayouts": "kqQzCskGtqKO 8",
@@ -174,7 +174,7 @@
       "liveAfterRelease": "T1PNoYwrqgwD 0",
       "metrics": "JEQ90yX7bSgW 102",
       "pipelineLayouts": "j4zoE6drilDF 180",
-      "pipelines": "8BF7gogBRuLS 255"
+      "pipelines": "0Q0RkInghByg 255"
     },
     "S2 the lit view with the bounce, the engine's default": {
       "bindGroupLayouts": "6KU0Nrc2IsY0 260",
@@ -219,7 +219,7 @@
       "liveAfterRelease": "T1PNoYwrqgwD 0",
       "metrics": "CpbNjDFWSl92 102",
       "pipelineLayouts": "wIMMOxK8ZD2w 235",
-      "pipelines": "ISsfyD1FlLur 317"
+      "pipelines": "YoFXt2f6ud46 317"
     },
     "S3 the lit view, the ambient occlusion off": {
       "bindGroupLayouts": "rSDSoBvftQ4F 222",
@@ -264,7 +264,7 @@
       "liveAfterRelease": "T1PNoYwrqgwD 0",
       "metrics": "6MKmK3UtNn4h 102",
       "pipelineLayouts": "ZmHD-H7NSHoy 179",
-      "pipelines": "1q-M0_dSgltp 252"
+      "pipelines": "62Ku0Wyi_OiP 252"
     },
     "S4 a raw diagnostic view": {
       "bindGroupLayouts": "fCEbKhWrNPsv 223",
@@ -309,7 +309,7 @@
       "liveAfterRelease": "T1PNoYwrqgwD 0",
       "metrics": "RhKMBYDlEUSZ 102",
       "pipelineLayouts": "dFsQoaNP_dK1 180",
-      "pipelines": "C2aw1Wc2Ra5f 255"
+      "pipelines": "IQuQB8Rt1bJf 255"
     },
     "S5 the lit view with a view beside the main one": {
       "bindGroupLayouts": "yXPMaxXmHufG 235",
@@ -354,7 +354,7 @@
       "liveAfterRelease": "T1PNoYwrqgwD 0",
       "metrics": "kqJs-f4eWszi 102",
       "pipelineLayouts": "D8WxW-1yju4e 195",
-      "pipelines": "jRKYLAlPEIBO 255"
+      "pipelines": "rp21RilN0Q2A 255"
     },
     "S6 the lit view with the sampled lighting": {
       "bindGroupLayouts": "tVm_1IK0xzHD 263",
@@ -399,7 +399,7 @@
       "liveAfterRelease": "T1PNoYwrqgwD 0",
       "metrics": "gKyQiSSEPXzI 102",
       "pipelineLayouts": "nrYVY-NKPfTP 243",
-      "pipelines": "QDunSMTP2moI 306"
+      "pipelines": "NZ_IkhPp7oz8 306"
     },
     "S7 the lit view under a sky word with its sky light and clouds": {
       "bindGroupLayouts": "X2FZCVBMwJle 248",
@@ -444,7 +444,7 @@
       "liveAfterRelease": "T1PNoYwrqgwD 0",
       "metrics": "0mFNM-b3aPIS 102",
       "pipelineLayouts": "Zw6DLmifm4ub 199",
-      "pipelines": "VnGZqF6LUPnp 276"
+      "pipelines": "PJZbjAjywbKB 276"
     },
     "S8 a debug view of the lit image": {
       "bindGroupLayouts": "-mkdBE8KMraw 227",
@@ -489,7 +489,7 @@
       "liveAfterRelease": "T1PNoYwrqgwD 0",
       "metrics": "7PS1liPAyXfl 102",
       "pipelineLayouts": "SGRubMgXlhgY 181",
-      "pipelines": "pZwSXrHk7JxJ 259"
+      "pipelines": "WyVUo0yhX6tF 259"
     },
     "S9 the bounce with the ambient occlusion over the view probes' light": {
       "bindGroupLayouts": "kAzjn9WOXjRO 261",
@@ -534,7 +534,7 @@
       "liveAfterRelease": "T1PNoYwrqgwD 0",
       "metrics": "iHxcSNOi6xF3 102",
       "pipelineLayouts": "JhZY4XDAmGN0 236",
-      "pipelines": "GxTsNoAHXWwk 320"
+      "pipelines": "r6RT_1tO0rDH 320"
     }
   }
 }
