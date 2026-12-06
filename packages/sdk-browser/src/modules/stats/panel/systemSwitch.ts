@@ -3,6 +3,7 @@ import { EFFECT_PARTS } from '../../../../../sdk-core/src/modules/effects/descri
 import type { EngineModuleName } from '../../../../../sdk-core/src/modules/table.ts'
 import { pageWordsOf, type PageWords } from '../../../session/world/pageWords.ts'
 import {
+  settingsOf,
   systemOn,
   type EffectPart,
   type PanelSystem,
@@ -68,44 +69,52 @@ const restoreSettings = (world: SystemsWorld, settings: SettingsSwitch, held: He
     Object.fromEntries(Object.keys(settings.off).map((name) => [name, held.get(name) ?? null])),
   )
 
-/** What the page holds now of `system` (`Held`), the panel's other keeps of `world` beside. */
+/** The key a module's word is held under in `Held`, beside its settings' names. */
+const MODULE = 'module'
+
+/** What the page holds now of `system` (`Held`), the panel's other keeps of `world` beside: its
+ *  module's word and each of its settings, or its effect part's. */
 function heldOf({ switch: on }: PanelSystem, world: SystemsWorld, kept: Kept): Held {
   const words = wordsOf(world)
-  if ('module' in on) return new Map([[on.module, words.module(on.module)]])
   if ('part' in on) return heldPart(world, on.part, kept)
-  return new Map(Object.keys(on.settings.off).map((name) => [name, words.setting(name)]))
+  const held = new Map(
+    Object.keys(on.settings?.off ?? {}).map((name) => [name, words.setting(name)]),
+  )
+  if ('module' in on) held.set(MODULE, words.module(on.module))
+  return held
 }
 
 /** Gives `system` back to what the page held of it (`held`). */
 function restore({ switch: on }: PanelSystem, world: SystemsWorld, held: Held) {
-  if ('module' in on) setOrClear(world, on.module, held.get(on.module) as ModuleOption)
-  else if ('part' in on) restorePart(world, on.part, held)
-  else restoreSettings(world, on.settings, held)
+  if ('part' in on) return restorePart(world, on.part, held)
+  if ('module' in on) setOrClear(world, on.module, held.get(MODULE) as ModuleOption)
+  if (on.settings) restoreSettings(world, on.settings, held)
 }
 
-/** Writes `system` on or off (`asked`) at the page's priority: its module's word, its effect part's
- *  entry in the effects' word, or its settings' values on or off. A part turned on while the
+/** Writes `system` on or off (`asked`) at the page's priority: its module's word and its settings'
+ *  values on or off, or its effect part's entry in the effects' word. A part turned on while the
  *  effects are off turns them on with it alone: every other part written off, never on by its
  *  default. */
 function write({ switch: on }: PanelSystem, world: SystemsWorld, asked: boolean) {
-  if ('module' in on) world.modules!.set(on.module, asked)
-  else if ('part' in on) {
+  if ('part' in on) {
     const parts = partsOf(wordsOf(world).module('effects'))
     if (asked && !world.modules!.state('effects').enabled)
       for (const part of EFFECT_PARTS) parts[part] = false
     parts[on.part] = asked
-    world.modules!.set('effects', parts as ModuleOption)
-  } else on.settings.write(world, { ...(asked ? on.settings.on : on.settings.off) })
+    return world.modules!.set('effects', parts as ModuleOption)
+  }
+  if ('module' in on) world.modules!.set(on.module, asked)
+  if (on.settings) on.settings.write(world, { ...(asked ? on.settings.on : on.settings.off) })
 }
 
-/** How many times the page's layer was written of `system`, as one text: its module's word, the
- *  effects' whole word for a part, or each of its settings — what tells whether the page wrote since
- *  the panel, even the very word the panel left. */
+/** How many times the page's layer was written of `system`, as one text: its module's word and
+ *  each of its settings, or the effects' whole word for a part — what tells whether the page wrote
+ *  since the panel, even the very word the panel left. */
 function wordsNow({ switch: on }: PanelSystem, world: SystemsWorld) {
   const words = wordsOf(world)
-  if ('module' in on) return String(words.moduleRevision(on.module))
   if ('part' in on) return String(words.moduleRevision('effects'))
-  return Object.keys(on.settings.off).map(words.settingRevision).join()
+  const settings = Object.keys(settingsOf(on)?.off ?? {}).map(words.settingRevision)
+  return ('module' in on ? [words.moduleRevision(on.module), ...settings] : settings).join()
 }
 
 /** What the panel keeps of a system it wrote: what the page held before (`held`), and how many
