@@ -134,7 +134,7 @@ export function createDenoiseMeta(device: GPUDevice, width: number, height: numb
 export type DenoiseMeta = ReturnType<typeof createDenoiseMeta>
 
 /** How an image runs the denoiser: the most samples of the reconstruction, the pre-convolutions, whether the result accumulates, the image's number among the
- *  images drawn (`run.images`: to tell a gap in the images, a frame not drawn none), whether the view's history is dropped (a camera cut), its noise frame and the exposure of its signal. */
+ *  view's own images drawn (`viewImages`: to tell a gap in its images, a frame not drawn none, an image of another view none), whether the view's history is dropped (a camera cut), its noise frame and the exposure of its signal. */
 export interface DenoiseRun {
   samples: number
   preConvolution: number
