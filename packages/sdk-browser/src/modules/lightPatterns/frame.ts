@@ -187,6 +187,8 @@ const standaloneHeld = new WeakMap<
     plan: LightPatternPlan | undefined
     version: number
     lights: HeldLight[]
+    /** The walk the list is found by, refilled in place. */
+    walk: WearingWalk
   }
 >()
 
@@ -220,11 +222,15 @@ export function standaloneLightPatterns(rt: Rt): readonly StandaloneLight[] {
   )
     return held.lights
   // Never yet found: an epoch no store has, so that a walk that throws leaves nothing found.
-  if (!held) standaloneHeld.set(rt, (held = { epoch: -1, materials, plan, version, lights: [] }))
+  if (!held)
+    standaloneHeld.set(
+      rt,
+      (held = { epoch: -1, materials, plan, version, lights: [], walk: createWearingWalk() }),
+    )
   const { lights } = held
   let count = 0
   // The walk's records are the list's own.
-  const walk = startWearing(createWearingWalk(), store)
+  const walk = startWearing(held.walk, store)
   while (nextWearing(walk, store, lightPatternMaterialOf)) {
     const { slot, light, material } = walk
     if (plan && plan.entryOf[slot]! > 0) continue
