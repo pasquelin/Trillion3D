@@ -237,6 +237,17 @@ test('a system the editor decides is refused: its module, its part, its setting,
   assert.equal(applies('localExposure'), true, 'a setting the editor leaves')
 })
 
+test('the lights the editor turns off grey the light shafts they draw, as the page turning them off does', () => {
+  const { world, settings } = realWorld()
+  const applies = (id: string) => systemApplies(systemOf(id), world)
+  assert.equal(applies('lightShafts'), true, 'the lights on')
+  settings.set('directLights', false, 'editor')
+  assert.equal(applies('lights'), false, "the editor's setting")
+  assert.equal(applies('lightShafts'), false, 'no lights to draw them')
+  settings.set('directLights', true, 'editor')
+  assert.equal(applies('lightShafts'), true, 'the editor turns the lights on again')
+})
+
 test('the bounced light runs while its module and its setting are both on, and is switched by both', () => {
   const { world, settings, page, keeps, click } = realWorld()
   const on = () => systemOn(systemOf('bounce'), world)

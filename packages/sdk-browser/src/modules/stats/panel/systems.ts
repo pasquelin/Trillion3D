@@ -240,11 +240,12 @@ function decidedAbove({ switch: on }: PanelSystem, world: SystemsWorld) {
   return false
 }
 
-/** Whether `world` has what switches `system`, the system it is drawn by runs, and the page's word
- *  decides it (`decidedAbove`): its modules, its level, its family and its fields. */
+/** Whether `world` has what switches `system`, the system it is drawn by runs — whoever decides
+ *  that one, the page or the editor —, and the page's word decides it (`decidedAbove`): its
+ *  modules, its level, its family and its fields. */
 export function systemApplies(system: PanelSystem, world: SystemsWorld): boolean {
   const required = system.requires && systemOf(system.requires)
-  if (required && systemApplies(required, world) && !systemOn(required, world)) return false
+  if (required && switchable(required, world) && !systemOn(required, world)) return false
   return switchable(system, world) && !decidedAbove(system, world)
 }
 
