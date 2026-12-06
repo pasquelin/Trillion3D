@@ -28,6 +28,7 @@ function runtime() {
     gpu: {},
     run: { frame: 5, gate },
     lights: {
+      lampsOn: true,
       pagedShadow: { plan: { projected: [{ id: 'moon' }, { id: 'sun' }] } },
       store: { forwardDirectionalSlot: 3, slotOf: (id: string) => (id === 'sun' ? 3 : 1) },
     },

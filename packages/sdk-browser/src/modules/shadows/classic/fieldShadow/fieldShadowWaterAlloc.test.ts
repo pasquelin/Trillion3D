@@ -20,6 +20,7 @@ test('the water’s forward field sun, asked at each image, is found with nothin
     gpu: {},
     run: { frame: 5, gate: { resourcesChanged() {} } },
     lights: {
+      lampsOn: true,
       pagedShadow: { plan: { projected: [{ id: 'moon' }, { id: 'sun' }] } },
       store: { forwardDirectionalSlot: 3, slotOf: (id: string) => (id === 'sun' ? 3 : 1) },
     },
@@ -47,4 +48,7 @@ test('the water’s forward field sun, asked at each image, is found with nothin
   }, [forwardFieldSun])
   assert.equal(other, 0, 'the same record at every image')
   assert.ok(bytes < SAMPLES, `${bytes} bytes over ${SAMPLES} images`)
+  // The lights off: the buffer holds no sun for the water to be shaded by (`shiningSunSlot`).
+  rt.lights.lampsOn = false
+  assert.equal(forwardFieldSun(rt, device), undefined, 'the lights off: no forward sun')
 })
