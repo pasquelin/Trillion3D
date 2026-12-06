@@ -38,7 +38,8 @@ export const REST_MARGIN = 10
 /** What one view drew over a row's ticks: its images, the ticks of its first and last, its images
  *  beyond the first in a tick and the tick of the first such, its frames held on an answer and the
  *  answers they were held on (`heldOn`: `WhyImage.answer`, with the compile waited for where one
- *  is named, each once), the session image number of each image (`WhyImage.frame`), the tick and
+ *  is named, each once), the number of each image among the view's own (`WhyImage.viewImage`, the
+ *  scale its noise's clock records its last change on, `lastChanges`), the tick and
  *  the reason of each image (`drawnAt`, `drawnBy`), the causes its images named, the reasons they
  *  were drawn by, and its last verdict. */
 export interface ViewSeen {
@@ -49,7 +50,7 @@ export interface ViewSeen {
   extraAt: number
   held: number
   heldOn: string[]
-  frames: number[]
+  viewImages: number[]
   drawnAt: number[]
   drawnBy: string[]
   causes: string[]
@@ -84,7 +85,7 @@ const added = (list: string[], name: string | null) => {
 
 /** A view's record before its first image of a row. */
 const unseen = (): ViewSeen => ({
-  ...{ drawn: 0, first: -1, last: -1, extra: 0, extraAt: -1, held: 0, heldOn: [], frames: [] },
+  ...{ drawn: 0, first: -1, last: -1, extra: 0, extraAt: -1, held: 0, heldOn: [], viewImages: [] },
   ...{ drawnAt: [], drawnBy: [], causes: [], because: [], verdict: '' },
 })
 
@@ -113,7 +114,7 @@ function tally(seen: Seen, at: number, images: readonly WhyImage[]) {
     if (view.last === at && view.extra++ === 0) view.extraAt = at
     view.drawn++
     view.last = at
-    view.frames.push(image.frame)
+    view.viewImages.push(image.viewImage)
     view.drawnAt.push(at)
     view.drawnBy.push(String(image.because))
     if (view.first < 0) view.first = at

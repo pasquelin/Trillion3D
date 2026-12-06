@@ -92,7 +92,7 @@ test('a still view records the image held as still, drawn for nothing, moved by 
   const window = reader.read()!
   assert.deepEqual(window.images, [
     {
-      ...{ frame: rt.run.frame, image: 41, atMs: 61_234 },
+      ...{ frame: rt.run.frame, viewImage: rt.run.viewImages, image: 41, atMs: 61_234 },
       ...{ view: 0, role: 'main' },
       ...{ verdict: 'still', because: null },
       ...{
