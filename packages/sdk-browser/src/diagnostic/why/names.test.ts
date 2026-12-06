@@ -7,6 +7,4 @@ import { UNSETTLED_REASONS } from './names.ts'
 // Mutant: a 33rd reason appended to `UNSETTLED_REASONS`, red.
 test('every unsettled reason has a bit of its own in one 32-bit word', () => {
   assert.ok(UNSETTLED_REASONS.length <= 32, `${UNSETTLED_REASONS.length} reasons`)
-  const bits = new Set(UNSETTLED_REASONS.map((_, index) => 1 << index))
-  assert.equal(bits.size, UNSETTLED_REASONS.length)
 })
