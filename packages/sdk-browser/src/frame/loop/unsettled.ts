@@ -42,6 +42,7 @@ const LIT_WORK =
   BIT.translucentLightVolume |
   BIT.translucentBounce |
   BIT.viewProbes |
+  BIT.screenIndirect |
   BIT.occlusion |
   BIT.fieldsBuilding
 
@@ -147,8 +148,8 @@ function historyMask(rt: WebgpuPagesRuntime, frame: number | undefined) {
   // The histories of the pass slots' passes converge over the images they are drawn on — the horizon occlusion's, and the view
   // probes', built over the frames they hold at most (`slotsSettling`).
   mask |= slotsSettling(rt, BIT)
-  // The screen indirect light, which lights the pixels in the view probes' place, accumulates its history over the images it is traced on (`screenTracesSettling`).
-  if (screenTracesSettling(rt, 'indirect')) mask |= BIT.viewProbes
+  // The screen indirect light accumulates its history over the images it is traced on (`screenTracesSettling`).
+  if (screenTracesSettling(rt, 'indirect')) mask |= BIT.screenIndirect
   // The traced sky light's denoised history converges over the images it is traced on (`skyLightTracedSettling`).
   if (skyCode()?.skyLightTracedSettling(rt) === true) mask |= BIT.occlusion
   return mask
