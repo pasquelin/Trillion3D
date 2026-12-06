@@ -21,14 +21,7 @@ export function noiseFrame(
   const { run } = rt
   const clock = run.gate?.hold?.noise
   if (!clock) return Math.max(0, run.images - start)
-  return Math.max(0, run.viewImages - Math.max(viewLitFrom(run, start), clock.anchor))
-}
-
-/** The light's start `start`, the session's image, in the drawn view's own images: as its clock
- *  first saw it (`beginNoiseImage`), else the images the session drew since taken off the view's. */
-function viewLitFrom(run: WebgpuPagesRuntime['run'], start: number) {
-  const clock = run.gate.hold.noise
-  return clock.litAt === start ? clock.litFrom : run.viewImages - (run.images - start)
+  return Math.max(0, run.viewImages - Math.max(clock.litFrom, clock.anchor))
 }
 
 /** The image the surface atlas's light began on: zero with no cache or no light to begin, `undefined` while it can begin and has not. */
@@ -74,9 +67,10 @@ export function beginNoiseImage(
   clock.accumulating = accumulating
   clock.lit = lit
   if (lightBegan) dropTaaHistory(rt.gpu.temporal?.frame)
-  // The light's start seen first, in the view's own images from here (`noiseFrame`).
+  // The light's start first seen by a view that did not begin it (`litBegunHere`): its own images
+  // count from here (`noiseFrame`).
   if (lit && clock.litAt !== start) {
-    clock.litFrom = viewLitFrom(run, start)
+    clock.litFrom = now
     clock.litAt = start
   }
   if (changed) {
@@ -115,3 +109,12 @@ export const imagesSinceChange = (run: WebgpuPagesRuntime['run']) => {
 /** Whether the surface atlas's light can begin in this session: it lights the scene's lights from their buffer, and a store with no lit light has none. */
 const lightCanBegin = ({ lights }: Pick<WebgpuPagesRuntime, 'lights'>) =>
   !!lights?.buffer && !lights.store.unlit
+
+/** The light begun on the image the drawn view is drawing (`beginLighting`, at the session's image
+ *  `begunAt`): its noise's clock counts its own images from this one (`noiseFrame`). */
+export function litBegunHere(run: WebgpuPagesRuntime['run'], begunAt: number) {
+  const clock = run.gate?.hold?.noise
+  if (!clock) return
+  clock.litAt = begunAt
+  clock.litFrom = run.viewImages
+}
