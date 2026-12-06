@@ -3,9 +3,15 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { git } from '../../../scripts/git/git-paths.ts'
-import { uncommittedChanges } from './referenceStore.ts'
+import {
+  REFERENCES_DIR,
+  REFERENCE_IMAGES_DIR,
+  REFERENCE_SCENES,
+  referenceRun,
+  uncommittedChanges,
+} from './referenceStore.ts'
 
 test('a record rewritten by the same run leaves the tree clean, any other change does not', () => {
   const root = mkdtempSync(join(tmpdir(), 'reference-tree-'))
@@ -21,4 +27,18 @@ test('a record rewritten by the same run leaves the tree clean, any other change
   assert.equal(uncommittedChanges(root, records), false, 'a record just drawn')
   writeFileSync(join(root, 'engine.ts'), 'export const changed = 1\n')
   assert.equal(uncommittedChanges(root, records), true, 'the engine changed')
+})
+
+test('--references writes the records and the images in the folder it names', () => {
+  const asked = referenceRun(['--scene', 'sponza', '--references', '/tmp/refs', '--visible'])
+  assert.deepEqual(asked, {
+    scenes: ['sponza'],
+    rest: ['--visible'],
+    dir: resolve('/tmp/refs'),
+    images: resolve('/tmp/refs'),
+  })
+  const fallback = referenceRun([])
+  assert.deepEqual(fallback.scenes, REFERENCE_SCENES)
+  assert.equal(fallback.dir, REFERENCES_DIR)
+  assert.equal(fallback.images, REFERENCE_IMAGES_DIR)
 })

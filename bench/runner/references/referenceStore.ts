@@ -9,6 +9,7 @@ import type { Capture } from '../../../tests/kit/server/staticServer.ts'
 import type { BenchSettings } from '../harness/benchSettings.ts'
 import { REPOSITORY_ROOT, readJson } from '../../../scripts/git/repository-files.ts'
 import { git } from '../../../scripts/git/git-paths.ts'
+import { parseArgs } from '../harness/flags.ts'
 
 /** The published references, one folder per scene: its `reference.json`, in git. */
 export const REFERENCES_DIR = resolve(import.meta.dirname, './data')
@@ -34,6 +35,24 @@ export const REFERENCE_ARGS = [
   '--views',
   'overview,ground,street',
 ]
+
+/** What `references/reference.ts` is asked: its scenes, where it writes the records and the images
+ *  (`--references <dir>`: both there), and the bench flags left, which the bench reads. */
+export function referenceRun(argv: string[]) {
+  const own = parseArgs(argv)
+  const scenes = (own.get('scene') ?? REFERENCE_SCENES.join(',')).split(',').filter(Boolean)
+  const asked = own.get('references')
+  const rest = argv.filter(
+    (arg, i) =>
+      !/^--(scene|references)(=|$)/.test(arg) && !/^--(scene|references)$/.test(argv[i - 1] ?? ''),
+  )
+  return {
+    scenes,
+    rest,
+    dir: resolve(asked ?? REFERENCES_DIR),
+    images: resolve(asked ?? REFERENCE_IMAGES_DIR),
+  }
+}
 
 /** The settings that change the image: a capture drawn with other values is not comparable. */
 const IMAGE_SETTINGS = [
