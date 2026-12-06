@@ -55,46 +55,47 @@ async function referenceScene(argv: string[], scene: string, dir: string, images
     dpr: settings.dpr,
   }
   const onPage = <T>(run: (page: Page) => Promise<T>) =>
-    onFreshPage({ headless: !settings.visible, args: side.engine.flags }, view, run, (_, b) => {
-      record.browser = b.version()
-    })
-  // The engine commit that drew them: the last one to change `packages/` in the tree drawn from,
-  // the working tree or the commit `--after` named (`git <sha>` in `harness/dists.ts`).
-  const tree = /^git ([0-9a-f]+)/.exec(side.from)?.[1] ?? 'HEAD'
-  const commit = git(REPOSITORY_ROOT, 'log', '-1', '--format=%H', tree, '--', 'packages')
-  const record: ReferenceRecord = {
-    scene,
-    commit,
-    // The records themselves are left out: a scene drawn before this one in the same run has just
-    // rewritten its own `reference.json`, which changes no image.
-    dirty:
-      side.from === 'folder' &&
-      git(
-        REPOSITORY_ROOT,
-        'status',
-        '--porcelain',
-        '--untracked-files=no',
-        '--',
-        '.',
-        ':(exclude)bench/references',
-      ) !== '',
-    // Set by the first page, before any image (`onPage`).
-    browser: '',
-    from: side.from,
-    command: `node bench/runner/references/reference.ts ${[...argv, '--scene', scene].join(' ')}`,
-    generatedAt: new Date().toISOString(),
-    pathVersion: PATH_VERSION,
-    engine: settings.engine,
-    settings: imageSettings(settings),
-    supersampling: 0,
-    approximations: [],
-    views: {},
-  }
-  mkdirSync(join(dir, scene), { recursive: true })
-  mkdirSync(join(images, scene), { recursive: true })
+    onFreshPage({ headless: !settings.visible, args: side.engine.flags }, view, run)
   try {
     const urls = { sdkUrl: sdkEntryUrl(side), manifestUrl: side.manifestUrl }
-    const bounds = await onPage((page) => readStreet(page, urls))
+    const { bounds, browser } = await onPage(async (page) => ({
+      bounds: await readStreet(page, urls),
+      browser: page.context().browser()!.version(),
+    }))
+    // The engine commit that drew them: the last one to change `packages/` in the tree drawn from,
+    // the working tree or the commit `--after` named (`git <sha>` in `harness/dists.ts`).
+    const tree = /^git ([0-9a-f]+)/.exec(side.from)?.[1] ?? 'HEAD'
+    const commit = git(REPOSITORY_ROOT, 'log', '-1', '--format=%H', tree, '--', 'packages')
+    const record: ReferenceRecord = {
+      scene,
+      commit,
+      // The records themselves are left out: a scene drawn before this one in the same run has just
+      // rewritten its own `reference.json`, which changes no image.
+      dirty:
+        side.from === 'folder' &&
+        git(
+          REPOSITORY_ROOT,
+          'status',
+          '--porcelain',
+          '--untracked-files=no',
+          '--',
+          '.',
+          ':(exclude)bench/references',
+        ) !== '',
+      // The Chrome that read the street, the first of the scene's launches.
+      browser,
+      from: side.from,
+      command: `node bench/runner/references/reference.ts ${[...argv, '--scene', scene].join(' ')}`,
+      generatedAt: new Date().toISOString(),
+      pathVersion: PATH_VERSION,
+      engine: settings.engine,
+      settings: imageSettings(settings),
+      supersampling: 0,
+      approximations: [],
+      views: {},
+    }
+    mkdirSync(join(dir, scene), { recursive: true })
+    mkdirSync(join(images, scene), { recursive: true })
     const lights = benchLights(bounds, settings)
     for (const view of views) {
       const pose = poseAt(bounds, VIEWS[view].index)
@@ -129,10 +130,10 @@ async function referenceScene(argv: string[], scene: string, dir: string, images
         `${scene} ${view}: ${capture.w}×${capture.h}, held in ${result.settleFrames} frames\n`,
       )
     }
+    writeFileSync(join(dir, scene, 'reference.json'), JSON.stringify(record, null, 2) + '\n')
   } finally {
     await new Promise((done) => server.close(done))
   }
-  writeFileSync(join(dir, scene, 'reference.json'), JSON.stringify(record, null, 2) + '\n')
 }
 
 async function main() {

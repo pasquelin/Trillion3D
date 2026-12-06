@@ -100,8 +100,9 @@ async function main() {
   const target = { url: `http://127.0.0.1:${port}/`, width, height, dpr }
   const onPage = <T>(run: (page: Page) => Promise<T>): Promise<T> =>
     onFreshPage({ headless: !settings.visible, args: FLAGS }, target, run, (tab, browser) => {
-      report.provenance.browser = browser.version()
-      if (reference) refuseOtherBrowser(reference, browser.version())
+      const version = browser.version()
+      report.provenance.browser = version
+      if (reference) refuseOtherBrowser(reference, version)
       tab.on('pageerror', (e) =>
         report.errors.push({ kind: 'pageerror', message: String(e.message) }),
       )
