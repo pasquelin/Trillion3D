@@ -333,9 +333,12 @@ export function encodeDirectLights(
   const { lights } = rt,
     { store } = lights
   // Off, the buffer goes up with no light counted and the image counts none (`lampsShine`); a turn
-  // moves the light's transport (`lightTransportEpoch`).
+  // moves the light's transport (`lightTransportEpoch`) and writes the buffer again whole.
   const shine = lampsShine(rt)
-  if (shine !== lights.lampsOn) lights.lampsTurns++
+  if (shine !== lights.lampsOn) {
+    lights.lampsTurns++
+    lights.uploadedEpoch = -1
+  }
   lights.lampsOn = shine
   const active = lampCount(rt)
   lights.lightsActive = active

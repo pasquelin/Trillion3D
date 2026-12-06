@@ -36,7 +36,9 @@ function lit() {
 
 test('the lights off: the buffer counts none, and no simple light goes up; on again, all go up', () => {
   const { gpu, lights, writes } = lit()
+  // Turned as `encodeDirectLights` turns them: the buffer written again whole.
   lights.lampsOn = false
+  lights.uploadedEpoch = -1
   uploadSceneLights(gpu.device, lights)
   const at = (offset: number) => writes().filter((write) => write.offset === offset)
   assert.equal(written(at(0).at(-1)!)[0], 0, 'no light counted')
@@ -51,6 +53,7 @@ test('the lights off: the buffer counts none, and no simple light goes up; on ag
     "no simple light's slot written",
   )
   lights.lampsOn = true
+  lights.uploadedEpoch = -1
   uploadSceneLights(gpu.device, lights)
   assert.equal(written(at(SIMPLE_HEADER_AT).at(-1)!)[0], 1, 'on again: counted')
   assert.ok(
