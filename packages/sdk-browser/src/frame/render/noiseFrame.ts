@@ -95,7 +95,7 @@ export function beginNoiseImage(
  *  unbounded for a view that never changed. */
 export const imagesSinceChange = (run: WebgpuPagesRuntime['run']) => {
   const clock = run.gate?.hold?.noise
-  return run.images - (clock?.changedAt ?? -Infinity) - (clock?.away ?? 0)
+  return clock ? run.images - clock.changedAt - clock.away : Infinity
 }
 
 /** Whether the surface atlas's light can begin in this session: it lights the scene's lights from their buffer, and a store with no lit light has none. */
