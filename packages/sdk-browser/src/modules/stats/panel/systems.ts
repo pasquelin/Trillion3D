@@ -171,7 +171,7 @@ export const PANEL_SYSTEMS: readonly PanelSystem[] = [
     ),
     cost: {
       passes: [
-        /^Trillion3D (air|cloud|opaque haze|height fog)/,
+        /^Trillion3D (air|cloud|opaque haze)/,
         /^Trillion3D sky( light (sky table|clouds))?$/,
       ],
     },

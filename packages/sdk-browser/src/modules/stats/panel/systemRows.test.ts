@@ -111,7 +111,8 @@ test('a world without a system’s switch greys its row', (t) => {
 
 /** A GPU section of the timer: the light lists; the shadows' maps and the atlas's suns traced
  *  through the fields; the surface atlas; the reflections' trace and the depth pyramid they share;
- *  a bloom's two passes and the local exposure's, which drew nothing. */
+ *  a bloom's two passes and the local exposure's, which drew nothing; the air, its sky, and the
+ *  height fog drawn where the air is not shown. */
 function timed(): StatsReport {
   const pass = (key: string, value: number | null): StatsRow => ({
     ...{ key, raw: true, value, max: value, unit: 'ms', share: null },
@@ -142,6 +143,13 @@ function timed(): StatsReport {
       pass('Trillion3D bloom setup', 0.25),
       pass('Trillion3D local exposure', null),
     ),
+    stage(
+      'gpu.sky',
+      1,
+      pass('Trillion3D air', 0.5),
+      pass('Trillion3D sky', 0.25),
+      pass('Trillion3D height fog', 0.25),
+    ),
   ]
   return { sections: [{ id: 'gpu', total: 10, unit: 'ms', rows }] } as unknown as StatsReport
 }
@@ -163,6 +171,11 @@ test("the cost is the timer's: a system's whole stages and its passes; none whil
   assert.equal(systemCost(systemOf('bloom'), report), 0.75)
   assert.equal(systemCost(systemOf('localExposure'), report), null, 'its pass drew nothing')
   assert.equal(systemCost(systemOf('bounce'), report), null, 'its stage was not timed')
+  assert.equal(
+    systemCost(systemOf('atmosphere'), report),
+    0.75,
+    'the air and its sky, never the height fog, which runs while the air is not shown',
+  )
   assert.equal(systemCost(systemOf('shadows'), null), null, 'no report')
   const off = { sections: [] } as unknown as StatsReport
   assert.equal(systemCost(systemOf('shadows'), off), null, 'the timer off')

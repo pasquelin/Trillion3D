@@ -40,7 +40,6 @@ export const SYSTEM_PASSES = {
   atmosphere: [
     /^Trillion3D air/,
     /^Trillion3D sky$/,
-    /^Trillion3D height fog/,
     /^Trillion3D sky light sky table/,
     /^Trillion3D cloud/,
     /^Trillion3D sky light clouds/,
