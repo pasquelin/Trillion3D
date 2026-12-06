@@ -15,23 +15,19 @@ import globals from 'globals'
  *  own files replaces them there, so it spreads them too. */
 const EVERY_FILE = [...UNBOUNDED_SPREADS, ...CAPPED_BUFFERS, ...IMAGE_BEFORE]
 
+/** The same in the engine's browser sources (`VIEW_SOURCES`), the image before refused there on
+ *  every frame or image number (`IMAGE_BEFORE_NAMED`, which holds `IMAGE_BEFORE`). */
+const EVERY_VIEW_FILE = [...UNBOUNDED_SPREADS, ...CAPPED_BUFFERS, ...IMAGE_BEFORE_NAMED]
+
 /** A block setting `no-restricted-syntax` to `entries` and those refused in every file for
- *  `files` but `ignores`, then the same for the engine's browser sources among them, the image
- *  before refused there on every frame or image number (`IMAGE_BEFORE_NAMED`, which holds
- *  `IMAGE_BEFORE`). Each block's `files` holds `VIEW_SOURCES`. */
+ *  `files` but `ignores`, then the same for the engine's browser sources among them
+ *  (`EVERY_VIEW_FILE`). Each block's `files` holds `VIEW_SOURCES`. */
 const restrictedSyntax = (files: string[], ignores: string[], entries: object[]) => [
   { files, ignores, rules: { 'no-restricted-syntax': refused([...entries, ...EVERY_FILE]) } },
   {
     files: [VIEW_SOURCES],
     ignores,
-    rules: {
-      'no-restricted-syntax': refused([
-        ...entries,
-        ...UNBOUNDED_SPREADS,
-        ...CAPPED_BUFFERS,
-        ...IMAGE_BEFORE_NAMED,
-      ]),
-    },
+    rules: { 'no-restricted-syntax': refused([...entries, ...EVERY_VIEW_FILE]) },
   },
 ]
 
