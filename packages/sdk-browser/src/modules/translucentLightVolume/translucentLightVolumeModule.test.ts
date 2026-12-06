@@ -21,6 +21,10 @@ import { camera } from '../../frame/backend/testScenes.fixture.ts'
 import { loadTranslucentLightVolumeCode } from './kit.fixture.ts'
 import { volumeSession } from './volumeSession.fixture.ts'
 import { createTranslucentLightVolumeGate } from './world/engine.ts'
+import { settingsWritten } from '../../../../sdk-core/src/contracts/settingRules.ts'
+import { TRANSLUCENCY_FRAME } from '../../lighting/translucency/layout.ts'
+import type { FakeBuffer } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { words } from '../../../../../tests/kit/fakeDevice/fakeBuffers.ts'
 
 /** The pane scene opened with `settings` under a world's gate on its volume, its modules over the
  *  volume's life (`createSlotLife`) told as a world tells its open session — `session`, once
@@ -286,4 +290,31 @@ test("turned on after the first image, its code here: no frame held, its program
   await session.draw(1)
   assert.ok(session.volumeCommands() > 0, 'the volume built in the image the landing asked')
   assert.equal(landings(), 1, 'nothing more told')
+})
+
+test('the lights turned off: the volume lists no light for its cells to take in; on again, the sun', async (t) => {
+  const world = volumeWorld(t)
+  const session = world.open()
+  world.served.open()
+  await session.backend.prepare()
+  const { gpu, context } = session
+  /** The lights the last frame of the volume listed in its first cascade (`TRANSLUCENCY_FRAME`'s `lists`). */
+  const listed = () => {
+    const frame = gpu.buffers.findLast(
+      ({ label }) => label === 'Trillion3D translucent light volume frame',
+    )!
+    return words((frame as unknown as FakeBuffer).data)[TRANSLUCENCY_FRAME.at.lists + 1]
+  }
+  const write = (directLights: boolean) => {
+    Object.assign(context, { directLights })
+    settingsWritten(context)
+  }
+  await session.draw(3)
+  assert.ok(listed() > 0, 'on: the sun listed')
+  write(false)
+  await session.draw(2)
+  assert.equal(listed(), 0, 'off: none listed')
+  write(true)
+  await session.draw(2)
+  assert.ok(listed() > 0, 'on again: the sun listed')
 })
