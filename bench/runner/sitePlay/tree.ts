@@ -115,7 +115,7 @@ export async function pageTree(
     const siteSide = { dir: join(site, '.engine'), rev: 'HEAD', worktree: true }
     const fromSite = await buildRuntime(site, source.root, join(tree, RUNTIME), {
       dir: join(built, RUNTIME),
-      compilerDiffers: compilerDiffers(siteSide, played),
+      compilerDiffers: () => compilerDiffers(siteSide, played),
     })
     return { root: tree, engine: { kind: engine.kind, ...source, fromSite }, remove }
   } catch (error) {
