@@ -6,7 +6,7 @@
 // Each scene's bench poses (`trajectory/poses.ts`), at the reference case (`REFERENCE_ARGS`, any bench flag after
 // them wins), drawn by the engine's reference mode and written with the commit that drew them.
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
 import type { Page } from 'playwright'
 import { encodePng } from '../../../packages/sdk-node/src/image/png.mts'
 import { sha256 } from '../../../packages/sdk-node/src/compiler/provenance.mts'
@@ -16,15 +16,12 @@ import { benchLights } from '../lighting/lamps.ts'
 import { PATH_VERSION, VIEWS, poseAt } from '../trajectory/poses.ts'
 import { assetsManifest } from '../assets/scene.ts'
 import { equipSides, readOptions, resolveMounts } from '../harness/options.ts'
-import { parseArgs } from '../harness/flags.ts'
 import { resolveSides, sdkEntryUrl } from '../harness/dists.ts'
 import type * as ReferencePage from './referencePage.ts'
 import {
   REFERENCE_ARGS,
-  REFERENCE_SCENES,
-  REFERENCES_DIR,
-  REFERENCE_IMAGES_DIR,
   imageSettings,
+  referenceRun,
   uncommittedChanges,
   type ReferenceRecord,
 } from './referenceStore.ts'
@@ -126,17 +123,7 @@ async function referenceScene(argv: string[], scene: string, dir: string, images
 }
 
 async function main() {
-  const argv = process.argv.slice(2)
-  const own = parseArgs(argv)
-  const scenes = (own.get('scene') ?? REFERENCE_SCENES.join(',')).split(',').filter(Boolean)
-  const asked = own.get('runner/references/data')
-  const dir = resolve(asked ?? REFERENCES_DIR),
-    images = resolve(asked ?? REFERENCE_IMAGES_DIR)
-  // The bench reads every other flag; these two are this command's own.
-  const rest = argv.filter(
-    (arg, i) =>
-      !/^--(scene|references)(=|$)/.test(arg) && !/^--(scene|references)$/.test(argv[i - 1] ?? ''),
-  )
+  const { scenes, rest, dir, images } = referenceRun(process.argv.slice(2))
   for (const scene of scenes) await referenceScene(rest, scene, dir, images)
 }
 
