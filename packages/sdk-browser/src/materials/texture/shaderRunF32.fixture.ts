@@ -14,21 +14,14 @@
 // `saturate`, `step`, …) runs in the runner's doubles, its result rounded only where a float
 // operator next reads it. WGSL's bounds are wider (`atan2` 4096 ULP, `inverseSqrt` 2 ULP): the errors
 // measured with this scope are those of the arithmetic, a lower bound of a device's.
-import { builtins, each, vector, type Vec } from './shaderRunBuiltins.fixture.ts'
+import { builtins, each, roundedBy, vector, type Vec } from './shaderRunBuiltins.fixture.ts'
 import { cross } from '../../../../../tests/gpu/math/f32Vec3.ts'
 
 type Value = number | boolean | Vec
 
 /** `v` as a built-in's result is held, a number or each of a vector's: a whole number a double holds
  *  exactly as it is (`max` of two words is a word), any other rounded to the nearest binary32. */
-const single = <T>(v: T): T =>
-  (typeof v === 'number'
-    ? Number.isSafeInteger(v)
-      ? v
-      : Math.fround(v)
-    : Array.isArray(v)
-      ? v.map(single)
-      : v) as T
+const single = <T>(v: T): T => roundedBy(v, Math.fround, true)
 const num = (v: Value) => v as number[]
 const dot = (a: Value, b: Value) =>
   num(a).reduce(
