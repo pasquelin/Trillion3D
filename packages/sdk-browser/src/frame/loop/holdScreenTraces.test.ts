@@ -35,13 +35,13 @@ function stagedRt() {
   rt.gpu.reflection = { lit: { held: { valid: true } }, frame, depthImage: 6 } as never
   Object.assign(rt.vis, { gpuHiz: {} })
   Object.assign(rt.gpu, { hdrTexture: {}, deferred: {} })
-  rt.run.frame = rt.run.images = 261
+  rt.run.frame = rt.run.images = rt.run.viewFrames = rt.run.viewImages = 261
   rt.run.gate.hold.noise.changedAt = 261
   return { rt, frame }
 }
 
 const at = (rt: ReturnType<typeof stagedRt>['rt'], image: number) => {
-  rt.run.frame = rt.run.images = image
+  rt.run.frame = rt.run.images = rt.run.viewFrames = rt.run.viewImages = image
   return unsettledReasons(unsettledMask(rt))
 }
 

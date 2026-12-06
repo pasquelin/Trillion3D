@@ -49,6 +49,8 @@ export function settledRt() {
     deferredDrops: new Set<string>(),
     frame: FRAMES_NOT_DRAWN, // a loading's frames not drawn: the frame ahead of the images
     images: 0,
+    viewFrames: FRAMES_NOT_DRAWN,
+    viewImages: 0,
     frameHeld: false,
     heldEmpty: false,
     heldOn: -1,

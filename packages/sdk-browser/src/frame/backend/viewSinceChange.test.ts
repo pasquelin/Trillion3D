@@ -11,7 +11,7 @@ import { renderWebgpuPages } from '../render/render.ts'
 import { flushWebgpuPages } from '../render/flush.ts'
 import { imagesSinceChange } from '../render/noiseFrame.ts'
 
-// Mutant: the count read off the session's images alone (`away` left out of `imagesSinceChange`),
+// Mutant: the count read off the session's images (`run.images` for `run.viewImages` in `imagesSinceChange`),
 // red — the main view counts the side view's images as its own.
 test('a view counts its own images since its change, never those of a view drawn beside it', async () => {
   const { rt } = await drawnQuad()
@@ -31,6 +31,7 @@ test('a view counts its own images since its change, never those of a view drawn
     await main(() => renderWebgpuPages(rt, awayCamera()))
     await main(() => flushWebgpuPages(rt))
   }
+  // The change, in the main view's own images, precedes the side view: the session's number too.
   const changedAt = rt.run.gate.hold.noise.changedAt
   const since = own.filter((image) => image >= changedAt).length
   assert.ok(since >= 3, 'the main view drew images after its change')
