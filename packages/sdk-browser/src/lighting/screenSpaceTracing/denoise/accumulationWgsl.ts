@@ -24,7 +24,10 @@ const REFLECTION_MAX_TARGET_SAMPLES = 1024
  *  new image's, one sample at least, and is written with `INDIRECT_STORED_SAMPLES` at most, so it keeps the share `most / (most + 1)`
  *  of what it held at each image (`imagesToForget`). */
 export const INDIRECT_HISTORY_MOST = Math.min(INDIRECT_STORED_SAMPLES, INDIRECT_TARGET_SAMPLES - 1)
-/** The same for the reflections' accumulation, at its roughest lobe: the targeted weight less one sample. */
+/** The same for the reflections' accumulation, at its roughest lobe: the targeted weight less one sample. The view's maximum roughness
+ *  bounds it on no view: a lobe of the default 0.6 covers over 1024 pixels on any view wider than about 45 pixels at a field of 90 degrees (over 30 000 on 256), and a
+ *  pixel rougher than the maximum, which traces none, still gathers its neighbours' samples (the spatial pass, the clamp's taps) and
+ *  accumulates them up to its own lobe. */
 export const REFLECTION_HISTORY_MOST = REFLECTION_MAX_TARGET_SAMPLES - 1
 
 /** The weight the history is capped at: the reflections' lobe area in pixels, the indirect light's own. */
