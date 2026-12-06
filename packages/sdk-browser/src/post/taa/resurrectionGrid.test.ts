@@ -171,24 +171,30 @@ test('the update never blends the words of a resurrected grid texel with those o
   }
 })
 
+/** The rejection's store of a texel (`storeRejection`) in the program of the step `step`, into a
+ *  target `GRID` texels a side whose stores `store` takes; asking the texture its size
+ *  (`textureDimensions`) throws, the size being the uniform's. */
+const storeOf = (step: number, store: (p: number[], words: Words) => void) =>
+  shaderRun<{ storeRejection: (g: number[], size: number[], words: Words) => void }>(
+    rejectShadingShader('rgba8unorm'),
+    ['storeRejection'],
+    {
+      STEP: step,
+      rejectionOut: {},
+      view: { shadingGrid: [GRID, GRID, 1 / GRID, 1 / GRID] },
+      textureDimensions: () => {
+        throw new Error('the texels written asked the target its size')
+      },
+      textureStore: (_: unknown, p: number[], words: Words) => store(p, words),
+    },
+  ).storeRejection
+
 /** The words the shading rejection leaves in a target `GRID` texels a side for an image whose grid
  *  is `image` texels a side and holds `cells`, every texel of the target past it holding `left`, an
- *  earlier, larger image's: each texel of the grid stored as the rejection stores it
- *  (`storeRejection`). */
-/** The times the rejection's stores asked the target its size (`textureDimensions`). */
-const asked = { dimensions: 0 }
+ *  earlier, larger image's: each texel of the grid stored as the program of the step 2 stores it. */
 function leftInTarget(cells: (x: number, y: number) => Words, image: number, left: Words) {
   const target = new Map<string, Words>()
-  const { storeRejection } = shaderRun<{
-    storeRejection: (g: number[], size: number[], words: Words) => void
-  }>(rejectShadingShader('rgba8unorm'), ['storeRejection'], {
-    rejectionOut: {},
-    view: { shadingGrid: [GRID, GRID, 1 / GRID, 1 / GRID] },
-    textureDimensions: () => (asked.dimensions++, [GRID, GRID]),
-    textureStore: (_: unknown, p: number[], words: Words) => {
-      target.set(`${p[0]},${p[1]}`, [...words])
-    },
-  })
+  const storeRejection = storeOf(2, (p, words) => target.set(`${p[0]},${p[1]}`, [...words]))
   for (let y = 0; y < image; y++)
     for (let x = 0; x < image; x++) storeRejection([x, y], [image, image], cells(x, y))
   return (x: number, y: number) => target.get(`${x},${y}`) ?? left
@@ -218,26 +224,14 @@ test('past a smaller image the target holds no words of an earlier one its last 
 })
 
 test("the rejection's stores read the target's size from the uniform, never asking the texture (#1636)", () => {
-  asked.dimensions = 0
-  leftInTarget((x, y) => [x / 4, y / 4, 0, 0], 3, [0, 0, 0, 0])
-  assert.equal(asked.dimensions, 0, 'the texels written asked the target its size')
+  assert.doesNotThrow(() => leftInTarget((x, y) => [x / 4, y / 4, 0, 0], 3, [0, 0, 0, 0]))
 })
 
 /** The stores the rejection's program of the step `step` makes to store one texel `g` of an image
  *  whose grid is three texels a side, in a target of `GRID`. */
 function storesAt(step: number, g: number[]) {
   let stores = 0
-  const { storeRejection } = shaderRun<{
-    storeRejection: (g: number[], size: number[], words: Words) => void
-  }>(rejectShadingShader('rgba8unorm'), ['storeRejection'], {
-    STEP: step,
-    rejectionOut: {},
-    view: { shadingGrid: [GRID, GRID, 1 / GRID, 1 / GRID] },
-    textureStore: () => {
-      stores++
-    },
-  })
-  storeRejection(g, [3, 3], [0, 0, 0, 0])
+  storeOf(step, () => stores++)(g, [3, 3], [0, 0, 0, 0])
   return stores
 }
 
