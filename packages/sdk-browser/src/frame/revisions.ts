@@ -38,6 +38,9 @@ export const noiseClock = () => ({
    *  are the session's less these (`viewImages`); while the view is aside, less the session's image
    *  it was switched out at (`useWebgpuView`). */
   away: 0,
+  /** The same of the session's frames (`run.frame`, which a frame encoded and not drawn moves too):
+   *  its own frames are the session's less these (`viewFrames`). */
+  framesAway: 0,
   /** `away` as the view last changed (`changedAt`), as its anchor was written (`anchor`) and as it
    *  first saw the light's start (`litAt`): what the counts since each leave out. */
   changedAway: 0,
