@@ -1,4 +1,5 @@
 import { stagesPending, stagesSwapped } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
+import { followsLast } from '../../../frame/loop/imageNumber.ts'
 import { resetHistory } from '../../../gpu/core/stampOnSubmit.ts'
 import {
   heldMakerOf,
@@ -622,7 +623,7 @@ export function encodeTracedTranslucency(
   // counted in the view's own images drawn (`run.viewImages`): a frame not drawn wrote none, nor moved
   // the count, and an image another view drew between is none of its own.
   const image = run.viewImages
-  const historyValid = state.lastFrame === image - 1 && !reflection.frame.historyCut
+  const historyValid = followsLast(state.lastFrame, image) && !reflection.frame.historyCut
   writeParams(device, state, v, textures, rt, historyValid)
   state.reads = surfaceHitReads(rt, device, state.reads, light)
   traceGroups.reflection = reflectionGroup(reflection, depth, lightView, skyLightReadOf(rt))

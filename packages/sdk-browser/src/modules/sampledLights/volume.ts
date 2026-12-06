@@ -6,6 +6,7 @@
  * change, and its history is dropped with it, with a camera cut or a skipped image.
  */
 import { halton } from '../../../../math/src/sequence/halton.ts'
+import { followsLast } from '../../frame/loop/imageNumber.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { writeClipDepth } from '../../gpu/core/selectionProjection.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
@@ -357,7 +358,7 @@ function createDomain(device: GPUDevice, domain: 0 | 1) {
       by[0] = by[1] = by[2] = 1 << shape.shift
       ceil3(shape.grid, by, down)
       ceil3(shape.grid, VOLUME_HASH_TILE, tiles)
-      let history = lastImage === input.image - 1 && !input.cut && shape.guide
+      let history = followsLast(lastImage, input.image) && !input.cut && shape.guide
       if (!made || !fits(made)) {
         release()
         made = createGridResources(device, shape, down, tiles)

@@ -6,6 +6,7 @@
  * samples and the rays the later passes trace and shade.
  */
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
+import { followsLast } from '../../frame/loop/imageNumber.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import {
   computeBufferEntry,
@@ -2146,7 +2147,7 @@ function prepareImage(
   const { device } = k
   const input = inputs.input
   // The guide holds the image before only if that was the last one encoded: after a pause, a cut or a skipped image it holds nothing to guide by.
-  let historyValid = state.lastImage === inputs.image - 1
+  let historyValid = followsLast(state.lastImage, inputs.image)
   state.lastImage = inputs.image
   if (!fitsResources(state, g, inputs.lightCount)) {
     releaseKit(k, state)
