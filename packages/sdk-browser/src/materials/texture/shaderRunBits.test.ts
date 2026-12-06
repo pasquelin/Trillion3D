@@ -167,6 +167,17 @@ test('a division or a remainder of abstract integers truncates their exact value
   assert.deepEqual(run.f(), [2147483647, 1, -3, -1, 0])
 })
 
+// `*` of abstract integers is their exact product, no word's wrap: `0x80000000*0x400000` is 2⁵³,
+// which `>>40` takes to 8192 — wrapped to 32 bits, it was 0.
+test('the product of abstract integers is exact, past 2³² too', () => {
+  const run = shaderRun<{ f: () => number[] }>(
+    `fn f()->array<i32,3>{return array<i32,3>(0x80000000*0x400000>>40,0x10001*0x10001>>32,0*-2);}`,
+    ['f'],
+    {},
+  )
+  assert.deepEqual(run.f(), [8192, 1, 0])
+})
+
 // A function's `const` keeps an abstract value abstract, as a module's does: `k+a` of a `u32` is a
 // `u32`, 0xfffffffe and not −2.
 test('a function’s const of an abstract integer takes the type of what it meets', () => {
