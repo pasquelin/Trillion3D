@@ -6,51 +6,25 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { BEHIND, Mat, STILL } from '../../materials/texture/shaderRunMatrix.fixture.ts'
+import { BEHIND, type Mat, STILL } from '../../materials/texture/shaderRunMatrix.fixture.ts'
 import { denoiseAccumulationWgsl } from './denoise/accumulationWgsl.ts'
 import { prevFrameFirstWgsl } from './prevFrameWgsl.ts'
 import { SCREEN_SPACE_REPROJECT_WGSL } from './rayCastWgsl.ts'
-import { temporalWgsl } from './temporalWgsl.ts'
 import { historyWgsl } from '../denoise/shadowDenoiseTemporalWgsl.ts'
+import {
+  DEPTH,
+  PIXEL,
+  scope,
+  SIDE,
+  sink,
+  temporalFiltered,
+  texture,
+  UV,
+  type V,
+} from './screenSpaceRun.fixture.ts'
 
-type V = number[]
-const SIDE = 8
-/** The pixel the tests reproject: its screen position is (-0.375, 0.625), the mirror of it (0.375, -0.625) is well inside the image. */
-const PIXEL = [2, 1]
-const UV = [(PIXEL[0]! + 0.5) / SIDE, (PIXEL[1]! + 0.5) / SIDE]
-const DEPTH = 0.5
 /** A vector word with the surface's own motion (`hasOwnMotion`, bit 0) and a vector of about nothing; a still surface's word is 0. */
 const OWN_MOTION = 32767 | (32767 << 16)
-
-const texture = (load: (at: V) => V, size = [SIDE, SIDE]) => ({ size, load })
-const sink = () => ({
-  stored: [] as V[],
-  store(_: V, a: V, b?: V) {
-    this.stored.push(b ?? a)
-  },
-})
-
-const view = (motion: Mat, extra: object = {}) => ({
-  size: [SIDE, SIDE, 1 / SIDE, 1 / SIDE],
-  clipToPrevClip: motion,
-  prevClipToWorld: motion,
-  clipToWorld: STILL,
-  previous: [0.5, -0.5, 0.5, 0.5],
-  tiles: [0, 0, 0, 0],
-  temporal: [0, 0, 1, 0],
-  blur: [1, 0, 1, 0],
-  frame: [0, 0, 0, 0],
-  depth: [0, 1, 1, 0],
-  pixelRadius: [0.01, 0, 0, 0],
-  sky: [0, 1, 0, 0],
-  camera: [0, 0, 0, 1],
-  ...extra,
-})
-const scope = (motion: Mat, word: number, extra: object = {}) => ({
-  ssView: view(motion, extra),
-  colorVectors: texture(() => [word, 0, 0, 0]),
-  hizOpaqueDepth: () => DEPTH,
-})
 
 /** How many history texels the denoiser's accumulation loads for the pixel. */
 function accumulationReads(motion: Mat, word: number) {
@@ -82,23 +56,12 @@ test('the accumulation reads no history for a still point behind the last eye; a
 })
 
 /** The reflections' temporal filter's result at the pixel: a white history over a plus of black with one white neighbour, after a cut (`cut`) or not. */
-function temporalResult(motion: Mat, word: number, cut: boolean) {
-  const out = sink()
-  const { temporalCompute } = shaderRun<{ temporalCompute: (id: V) => void }>(
-    temporalWgsl(),
-    ['temporalCompute'],
-    {
-      ...scope(motion, word, { temporal: [0, 0, 1, cut ? 1 : 0] }),
-      colorImage: texture((at) => (at[0] === PIXEL[0]! + 1 ? [1, 1, 1, 1] : [0, 0, 0, 1])),
-      historyImage: texture(() => [1, 1, 1, 1]),
-      temporalOut: out,
-      ditherFloat: (rgb: V) => rgb,
-      frameRandom: () => [0, 0],
-    },
+const temporalResult = (motion: Mat, word: number, cut: boolean) =>
+  temporalFiltered(
+    scope(motion, word, { temporal: [0, 0, 1, cut ? 1 : 0] }),
+    (at) => (at[0] === PIXEL[0]! + 1 ? [1, 1, 1, 1] : [0, 0, 0, 1]),
+    [1, 1, 1, 1],
   )
-  temporalCompute([...PIXEL, 0])
-  return out.stored[0]!
-}
 const near = (a: V, b: V) => a.every((value, i) => Math.abs(value - b[i]!) <= 1e-9)
 
 test('the temporal filter takes the new image alone for a still point behind the last eye, as after a cut; in front of it, the history', () => {
