@@ -127,3 +127,20 @@ test('a report that throws leaves no identifier behind: the decal is added once 
   decals.sync(api)
   assert.equal(api.store.count, 1, 'added, not set under an identifier the store never held')
 })
+
+test('a decal the host removed itself is said, the next ones still removed once the mesh hides', () => {
+  const { scene, members } = world()
+  const stamps = object.instanced(geometry.box(1, 1, 1), material.deferredDecal(), 3)
+  scene.add(stamps)
+  members.take()
+  const api = session()
+  const refused: unknown[] = []
+  const decals = createWorldDecals(members.decals, (_mesh, error) => void refused.push(error))
+  decals.sync(api)
+  api.removeDecal('world-decal-2')
+  stamps.visible = false
+  decals.sync(api)
+  assert.equal(api.store.count, 0, 'the third decal removed too')
+  assert.equal(refused.length, 1)
+  assert.match(String(refused[0]), /world-decal-2/)
+})

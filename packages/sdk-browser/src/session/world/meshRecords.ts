@@ -60,6 +60,23 @@ export function createMeshRecords<Api, R extends { readonly id: string }>(
     if (!said.has(mesh)) refused(mesh, error)
     said.add(mesh)
   }
+  /** The identifiers of `held` from `kept` to `stored` removed from the store, every one though one throws (an identifier the
+   *  host removed itself), then forgotten; the first throw then refuses the mesh or leaves the frame, as the kind says. */
+  const removeDropped = (api: Api, mesh: Mesh, held: string[], kept: number, stored: number) => {
+    let failed = false,
+      first: unknown
+    for (let at = kept; at < stored; at++)
+      try {
+        kind.remove(api, held[at]!)
+      } catch (error) {
+        if (!failed) first = error
+        failed = true
+      }
+    held.length = kept
+    if (!failed) return
+    if (!kind.refusesThrows) throw first
+    report(mesh, first)
+  }
   /** `mesh`'s records written, the placements it draws no more removed; its identifiers kept. */
   const write = (api: Api, mesh: Mesh, drawn: readonly number[]) => {
     const held = ids.get(mesh) ?? [],
@@ -92,11 +109,7 @@ export function createMeshRecords<Api, R extends { readonly id: string }>(
       // The mesh's identifiers set first, then those of the placements drawn no more removed from the store.
       if (kept) ids.set(mesh, held)
       else ids.delete(mesh)
-      try {
-        for (let at = kept; at < stored; at++) kind.remove(api, held[at]!)
-      } finally {
-        held.length = kept
-      }
+      removeDropped(api, mesh, held, kept, stored)
     }
   }
   return {
