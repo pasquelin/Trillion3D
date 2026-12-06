@@ -163,10 +163,16 @@ export function createSystemKeeps() {
     restore(system, world, keep.held)
     followParts(world, kept)
   }
-  return {
+  const keeper = {
+    /** Lets go of every world disposed: it takes no word back, and is not held till the panel
+     *  closes. Run as the rows are drawn and before each switch. */
+    forgetGone() {
+      for (const world of keeps.keys()) if (wordsOf(world).gone()) keeps.delete(world)
+    },
+    /** Whether the panel holds words of `world` to give back. */
+    holds: (world: SystemsWorld) => keeps.has(world),
     switch(system: PanelSystem, world: SystemsWorld, asked: boolean) {
-      // A world disposed takes no word back: let go of it, not held till the panel closes.
-      for (const other of keeps.keys()) if (wordsOf(other).gone()) keeps.delete(other)
+      keeper.forgetGone()
       let kept = keeps.get(world)
       if (!kept) keeps.set(world, (kept = new Map()))
       dropWrittenParts(world, kept)
@@ -189,4 +195,8 @@ export function createSystemKeeps() {
       keeps.clear()
     },
   }
+  return keeper
 }
+
+/** The systems' switches of one panel (`createSystemKeeps`). */
+export type SystemKeeps = ReturnType<typeof createSystemKeeps>

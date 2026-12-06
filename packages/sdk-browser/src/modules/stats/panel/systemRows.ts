@@ -2,7 +2,7 @@ import type { StatsReport } from '../../../../../sdk-core/src/modules/stats/repo
 import { format, make, put, setAttr, UNIT_TEXT } from './dom.ts'
 import type { PanelWords } from './panelWords.ts'
 import { controlField, fieldApplies, makeSwitch, worldWriter } from './pick.ts'
-import { createSystemKeeps } from './systemSwitch.ts'
+import { createSystemKeeps, type SystemKeeps } from './systemSwitch.ts'
 import {
   PANEL_SYSTEMS,
   systemApplies,
@@ -21,10 +21,12 @@ interface SystemRow {
 }
 
 /** The panel's group of the engine's systems (`PANEL_SYSTEMS`), folded under its title until the
- *  viewer opens it: a row a system, each always laid out, greyed while the world lacks its switch. */
+ *  viewer opens it: a row a system, each always laid out, greyed while the world lacks its switch;
+ *  and what its switches keep of each world they wrote (`createSystemKeeps`). */
 export interface SystemRows {
   readonly box: HTMLElement
   readonly rows: readonly SystemRow[]
+  readonly keeps: SystemKeeps
 }
 
 /** Makes the systems' group: its title (`control.systems`), then a row a system
@@ -45,17 +47,19 @@ export function buildSystemRows(words: PanelWords): SystemRows {
     box.append(line)
     return { system, line, button, cost }
   })
-  return { box, rows }
+  return { box, rows, keeps: createSystemKeeps() }
 }
 
 /** The systems' rows as `world` stands: each switch on while its system runs, its row greyed where
- *  the world lacks its switch or the system it is drawn by is off (`systemApplies`); beside it, its GPU time in `report` (`systemCost`), a dash while the
- *  timer measures none. */
+ *  the world lacks its switch or the system it is drawn by is off (`systemApplies`); beside it, its
+ *  GPU time in `report` (`systemCost`), a dash while the timer measures none. A world disposed the
+ *  switches still keep is let go (`forgetGone`). */
 export function renderSystemRows(
-  { rows }: SystemRows,
+  { rows, keeps }: SystemRows,
   world: SystemsWorld,
   report: StatsReport | null,
 ) {
+  keeps.forgetGone()
   for (const { system, line, button, cost } of rows) {
     const applies = systemApplies(system, world)
     fieldApplies(line, applies)
@@ -70,12 +74,11 @@ export function renderSystemRows(
  *  as it held it once the panel's is undone (`createSystemKeeps`). Returns what gives every world
  *  back the page's words the panel still holds off or on, as it closes. */
 export function bindSystemRows(
-  { rows }: SystemRows,
+  { rows, keeps }: SystemRows,
   watched: () => SystemsWorld,
   changed: () => void,
 ) {
   const write = worldWriter(watched, changed)
-  const keeps = createSystemKeeps()
   for (const { system, button } of rows)
     write(
       button,

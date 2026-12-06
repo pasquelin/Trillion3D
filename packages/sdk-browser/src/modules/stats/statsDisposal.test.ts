@@ -88,3 +88,13 @@ test('words held in two worlds, one disposed: the other gets its words back, not
   assert.doesNotThrow(() => keeps.giveBack())
   assert.equal(pageWordsOf(kept)!.setting('directLights'), undefined, 'given back')
 })
+
+test('a world disposed is let go as the rows are drawn, not held till the next click or the close', (t) => {
+  const keeps = createSystemKeeps()
+  const world = worldOf(t)
+  keeps.switch(systemOf('lights'), world as unknown as SystemsWorld, false)
+  assert.equal(keeps.holds(world as unknown as SystemsWorld), true, 'held while it stands')
+  world.dispose()
+  keeps.forgetGone()
+  assert.equal(keeps.holds(world as unknown as SystemsWorld), false, 'let go once gone')
+})
