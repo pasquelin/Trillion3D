@@ -103,17 +103,18 @@ export async function engineLists(engine: string) {
   }
 }
 
-/** How a build says the chosen engine lacks a file the site imports (`engineAt`). */
-const LACKS = 'the engine has no '
-
 /** `#engine/<path>` read under `engine`, the checkout chosen, whatever the site's `.engine` holds;
- *  a path it lacks an error of the build's (`LACKS`). */
+ *  a path it lacks refuses the build, by name: the engine is older than the site. */
 const engineAt = (engine: string): Plugin => ({
   name: 'site-play-engine',
   setup(bundler) {
     bundler.onResolve({ filter: /^#engine\// }, ({ path }) => {
       const file = join(engine, path.slice('#engine/'.length))
-      return existsSync(file) ? { path: file } : { errors: [{ text: `${LACKS}${file}` }] }
+      if (existsSync(file)) return { path: file }
+      const text =
+        `SITE_PLAY_RUNTIME: the engine at ${engine} is older than the site: it has no ` +
+        `${file}; play a later one`
+      return { errors: [{ text }] }
     })
   },
 })
@@ -140,26 +141,20 @@ const siteModule = async <T>(site: string, file: string) =>
 const siteEntries = (site: string, file: string, engine: string) =>
   Object.fromEntries(buildEntries(readFileSync(join(site, file), 'utf8'), engine, file))
 
-/** The first file the engine at `engine` lacks of those a failed build (`error`) imports. */
-function lacking(error: unknown) {
-  const { errors } = error as { errors?: { text: string }[] }
-  return errors?.find(({ text }) => text.startsWith(LACKS))?.text.slice(LACKS.length)
-}
-
 /**
  * The site's portal (`SITE_PORTAL`) built into `outdir` with the engine at `engine`, as the site
  * builds it: `portal.js` and the areas it imports on demand as `portal-*.js` chunks; its import of
  * the engine left external, `./engine.js` beside it (the site's own plugin, first), the rest of
  * `#engine/` read in the chosen engine. Its API reference (`site/content/reference/api.json`,
  * which `usage.inline.ts` reads) is the site's file, generated from the site's own `.engine`, not
- * the chosen one. Refused, by the file it lacks, for an engine older than the portal.
+ * the chosen one.
  */
 async function buildPortal(site: string, engine: string, outdir: string, inline: Plugin) {
   const { externalEngine, PROGRAM_TEXT } = await siteModule<{
     externalEngine: Plugin
     PROGRAM_TEXT: BuildOptions['loader']
   }>(site, SITE_EXTERNAL)
-  const portal = build({
+  await build({
     ...COMMON,
     absWorkingDir: site,
     entryPoints: siteEntries(site, SITE_PORTAL, engine),
@@ -171,32 +166,24 @@ async function buildPortal(site: string, engine: string, outdir: string, inline:
     plugins: [externalEngine, engineAt(engine), inline],
     loader: PROGRAM_TEXT,
   })
-  await portal.catch((error: unknown) => {
-    const file = lacking(error)
-    if (!file) throw error
-    throw new Error(
-      `SITE_PLAY_RUNTIME: the engine at ${engine} is older than the site's portal: it has no ` +
-        `${file}; play a later one`,
-      { cause: error },
-    )
-  })
 }
 
-/** The built site's runtime, and why its compiler may not be the chosen engine's (`compiler.ts`),
- *  null where it is. */
+/** The built site's runtime, and what says why its compiler may not be the chosen engine's
+ *  (`compiler.ts`), null where it is: asked only where a built resource is taken from it. */
 interface SiteRuntime {
   dir: string
-  compilerDiffers: string | null
+  compilerDiffers: () => string | null
 }
 
 /** Where a built resource the engine at `engine` lacks (`unbuilt`) is copied from: the built
  *  site's runtime (`site`) where it lies there; refused where its compiler is not the engine's. */
 function fromSiteRuntime(engine: string, unbuilt: readonly string[], site: SiteRuntime) {
   const held = unbuilt.filter((name) => existsSync(join(site.dir, name)))
-  if (held.length && site.compilerDiffers)
+  const differs = held.length ? site.compilerDiffers() : null
+  if (differs)
     throw new Error(
       `SITE_PLAY_RUNTIME: the engine at ${engine} holds no ${held.join(', ')} (a local setup ` +
-        `builds it), and the built site's is not its: ${site.compilerDiffers}; build it in the ` +
+        `builds it), and the built site's is not its: ${differs}; build it in the ` +
         'engine (pnpm run build:compiler-wasm) or play an engine with the same compiler sources',
     )
   return held

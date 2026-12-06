@@ -79,7 +79,10 @@ function fixture(t: TestContext, without: readonly string[] = []) {
 
 test('the portal is built beside the pages, its engine external, its build-time values the played engine’s', async (t) => {
   const { site, engine, built, out } = fixture(t)
-  const fromSite = await buildRuntime(site, engine, out, { dir: built, compilerDiffers: null })
+  const fromSite = await buildRuntime(site, engine, out, {
+    dir: built,
+    compilerDiffers: () => null,
+  })
   const portal = readFileSync(join(out, 'portal.js'), 'utf8')
   assert.match(portal, /from"\.\/engine\.js"/, 'the engine left external, beside it')
   assert.match(portal, /the played engine/, 'a `.inline.ts` value read in the engine played')
@@ -93,7 +96,7 @@ test('a built resource the engine lacks is refused where its compiler sources di
   const { site, engine, built, out } = fixture(t)
   const differs = 'packages/asset-compiler-rust differs'
   await assert.rejects(
-    buildRuntime(site, engine, out, { dir: built, compilerDiffers: differs }),
+    buildRuntime(site, engine, out, { dir: built, compilerDiffers: () => differs }),
     /SITE_PLAY_RUNTIME: .*trillion3d-compiler\.wasm.*packages\/asset-compiler-rust differs/,
   )
   assert.equal(existsSync(join(out, WASM)), false)
@@ -102,8 +105,8 @@ test('a built resource the engine lacks is refused where its compiler sources di
 test('an engine older than the site’s portal is refused by name', async (t) => {
   const { site, engine, built, out } = fixture(t, ['engine/packages/math/src/reals.ts'])
   await assert.rejects(
-    buildRuntime(site, engine, out, { dir: built, compilerDiffers: null }),
-    /SITE_PLAY_RUNTIME: the engine at .* is older than the site's portal: .*packages\/math\/src\/reals\.ts/,
+    buildRuntime(site, engine, out, { dir: built, compilerDiffers: () => null }),
+    /SITE_PLAY_RUNTIME: the engine at .* is older than the site: it has no .*packages\/math\/src\/reals\.ts/,
   )
 })
 
