@@ -48,6 +48,19 @@ export function sceneReference(
   return record
 }
 
+/** Refuses by name a run on another Chrome than the reference's: two browsers rasterize the same
+ *  frame differently, and the score would mix them. Called once the run's browser is open. */
+export function refuseOtherBrowser(record: ReferenceRecord, browser: string) {
+  if (record.browser === browser) return
+  const drawn = record.browser
+    ? `the reference was drawn on Chrome ${record.browser}`
+    : 'the reference names no browser'
+  throw new Error(
+    `--reference on ${record.scene}: ${drawn}, this run opens Chrome ${browser}; ` +
+      `redraw it: node bench/runner/references/reference.ts --scene ${record.scene}`,
+  )
+}
+
 /** Same pose to a millionth of the scene's own coordinates: both are read off the same model. */
 function samePose(a: unknown, b: unknown): boolean {
   if (typeof a === 'number' && typeof b === 'number')
