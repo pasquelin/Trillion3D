@@ -3,6 +3,7 @@
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { STILL, type Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
 import { temporalWgsl } from './temporalWgsl.ts'
+import { nearly } from '../../../../math/src/float/near.fixture.ts'
 
 export type V = number[]
 export const SIDE = 8
@@ -13,7 +14,9 @@ export const DEPTH = 0.5
 
 export const texture = (load: (at: V) => V | number, size = [SIDE, SIDE]) => ({ size, load })
 /** Whether `a` and `b` agree within 1e-9 lane by lane. */
-export const near = (a: V, b: V) => a.every((value, i) => Math.abs(value - b[i]!) <= 1e-9)
+export const near = (a: V, b: V) => a.every((value, i) => nearly(value, b[i]!))
+/** A plus of black with one white neighbour, right of `PIXEL`: the filtered image and a white history differ. */
+export const plus = (at: V) => (at[0] === PIXEL[0]! + 1 ? [1, 1, 1, 1] : [0, 0, 0, 1])
 export const sink = () => ({
   stored: [] as V[],
   store(_: V, a: V, b?: V) {

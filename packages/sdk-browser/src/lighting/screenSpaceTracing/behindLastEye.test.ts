@@ -15,6 +15,7 @@ import {
   DEPTH,
   near,
   PIXEL,
+  plus,
   scope,
   SIDE,
   sink,
@@ -58,11 +59,7 @@ test('the accumulation reads no history for a still point behind the last eye; a
 
 /** The reflections' temporal filter's result at the pixel: a white history over a plus of black with one white neighbour, after a cut (`cut`) or not. */
 const temporalResult = (motion: Mat, word: number, cut: boolean) =>
-  temporalFiltered(
-    scope(motion, word, { temporal: [0, 0, 1, cut ? 1 : 0] }),
-    (at) => (at[0] === PIXEL[0]! + 1 ? [1, 1, 1, 1] : [0, 0, 0, 1]),
-    [1, 1, 1, 1],
-  )
+  temporalFiltered(scope(motion, word, { temporal: [0, 0, 1, cut ? 1 : 0] }), plus, [1, 1, 1, 1])
 
 test('the temporal filter takes the new image alone for a still point behind the last eye, as after a cut; in front of it, the history', () => {
   assert.ok(near(temporalResult(BEHIND, 0, false), temporalResult(BEHIND, 0, true)))

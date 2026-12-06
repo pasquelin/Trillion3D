@@ -15,6 +15,7 @@ import {
   DEPTH,
   near,
   PIXEL,
+  plus,
   SIDE,
   texture,
   type V,
@@ -23,9 +24,6 @@ import {
   LIGHT_SHAFT_TEMPORAL_ENTRY,
   lightShaftTemporalProgram,
 } from './lightShafts/temporalWgsl.ts'
-
-/** A plus of black with one white neighbour: the filtered image and a white history differ. */
-const plus = (at: V) => (at[0] === PIXEL[0]! + 1 ? [1, 1, 1, 1] : [0, 0, 0, 1])
 
 /** The light shafts' filtered pixel under the camera's `motion`, after a cut (`cut`) or not, over a white history. */
 function shaft(motion: Mat, cut: boolean) {
