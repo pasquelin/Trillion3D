@@ -15,14 +15,6 @@ export function framesNotDrawn(run: Parameters<typeof advanceImageNumber>[0], n 
 
 /** An image counted at the end of a frame entry: the frame and the images each move on by one,
  *  the session's and the drawn view's. */
-export function imageCounted(run: {
-  frame: number
-  images: number
-  viewFrames: number
-  viewImages: number
-}) {
-  run.frame++
-  run.images++
-  run.viewFrames++
-  run.viewImages++
+export function imageCounted(run: Parameters<typeof advanceImageNumber>[0]) {
+  advanceImageNumber(run, false, null)
 }
