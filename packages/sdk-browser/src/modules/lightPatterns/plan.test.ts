@@ -81,7 +81,11 @@ function planThrown() {
     return materialOf(id)
   }
   const planner = createLightPatternPlanner()
-  assert.throws(() => planLightPatterns(planner, store, AT, -1, [0, 0, 0], false, throwing))
+  assert.throws(
+    () => planLightPatterns(planner, store, AT, -1, [0, 0, 0], false, throwing),
+    /no material/,
+  )
+  assert.equal(asked, 2, 'the walk met lamp0, then threw at lamp1')
   return first
 }
 

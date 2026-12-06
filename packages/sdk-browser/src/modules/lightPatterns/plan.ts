@@ -77,11 +77,6 @@ export function startWearing(walk: WearingWalk, store: WornStore) {
   return walk
 }
 
-/** `walk` let go of the light and the material it met: a walk left by a throw holds neither past its caller. */
-export function stopWearing(walk: WearingWalk) {
-  walk.light = walk.material = undefined
-}
-
 /** Moves `walk` to the next light of `store` that wears a light pattern material that exists (`materialOf`), in slot order: it stops
  *  with the last of them (`SceneLightStore.lightPatternCount` says how many there are). Whether one was met. */
 export function nextWearing(
@@ -104,7 +99,7 @@ export function nextWearing(
   }
   walk.slot = slot
   walk.left = left
-  stopWearing(walk)
+  walk.light = walk.material = undefined
   return false
 }
 
@@ -156,6 +151,8 @@ interface Planner extends LightPatternPlanner {
   spare: Float32Array<ArrayBuffer>
   /** The count of walks of the store, the current one's. */
   walk: number
+  /** The walk of the lamps the plan refills: the planner's own, so that nothing outlives the planner, a throw included. */
+  readonly step: WearingWalk
   /** The lights met, by the store's slot. */
   readonly bySlot: (Wearer | undefined)[]
   /** The lights met, nearest first where a limit sorts them: the order of the image before, sorted again. */
@@ -180,6 +177,7 @@ export function createLightPatternPlanner(): LightPatternPlanner {
     plan: { slots: [], entryOf: [], table: new Float32Array(0), rows: 0, skipped: 0, version: 0 },
     spare: new Float32Array(0),
     walk: 0,
+    step: createWearingWalk(),
     bySlot: [],
     order: [],
     held: new Map(),
@@ -202,9 +200,6 @@ export function forgetLightPatternPlan(planner: LightPatternPlanner) {
   kept.epoch = -1
 }
 
-/** The walk of the lights `walkWearers` refills. */
-const wearers = createWearingWalk()
-
 /** Walks the lights of `store` that wear a light pattern material that exists (`nextWearing`): each met is kept by its slot, its
  *  distance from `eye` written, and listed in `order` where it was not; those no more met leave both. */
 function walkWearers(
@@ -215,23 +210,19 @@ function walkWearers(
 ) {
   const walk = ++planner.walk
   const { bySlot, order } = planner
-  const step = startWearing(wearers, store)
-  try {
-    while (nextWearing(step, store, materialOf)) {
-      const { slot, light, material } = step
-      let wearer = bySlot[slot]
-      if (!wearer) {
-        wearer = bySlot[slot] = { slot, light, material, far: 0, granted: false, met: 0 }
-        order.push(wearer)
-      }
-      wearer.light = light
-      wearer.material = material
-      wearer.met = walk
-      const at = light.position
-      wearer.far = at ? (at[0] - eye[0]) ** 2 + (at[1] - eye[1]) ** 2 + (at[2] - eye[2]) ** 2 : 0
+  const step = startWearing(planner.step, store)
+  while (nextWearing(step, store, materialOf)) {
+    const { slot, light, material } = step
+    let wearer = bySlot[slot]
+    if (!wearer) {
+      wearer = bySlot[slot] = { slot, light, material, far: 0, granted: false, met: 0 }
+      order.push(wearer)
     }
-  } finally {
-    stopWearing(step)
+    wearer.light = light
+    wearer.material = material
+    wearer.met = walk
+    const at = light.position
+    wearer.far = at ? (at[0] - eye[0]) ** 2 + (at[1] - eye[1]) ** 2 + (at[2] - eye[2]) ** 2 : 0
   }
   let kept = 0
   for (let at = 0; at < order.length; at++) {
