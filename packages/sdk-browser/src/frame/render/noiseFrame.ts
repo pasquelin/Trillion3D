@@ -3,11 +3,10 @@ import { dropTaaHistory } from '../../post/taa/landing.ts'
 import { stochasticCycle, stochasticPhase } from '../../post/taa/frameState.ts'
 import { isFinalImage } from './finalImage.ts'
 import { blueNoisePending } from '../../gpu/noise/blueNoiseTextures.ts'
-import type { noiseClock } from '../revisions.ts'
 
 /**
- * THE NOISE'S CLOCK: the image number the per-image noise is indexed by — the images counted
- * (`run.images`): a frame asked and not drawn moves none —, the images other views drew meanwhile left out (`viewImages`), counted from an anchor so that two worlds that reach the same view by other histories meet the same noise on the
+ * THE NOISE'S CLOCK: the image number the per-image noise is indexed by — the drawn view's own images (`run.viewImages`): a frame
+ * asked and not drawn moves none, nor an image another view drew —, counted from an anchor so that two worlds that reach the same view by other histories meet the same noise on the
  * image they hold. The anchor is the later of the light's start and the view's last change once the accumulation has been through a cycle of the noise since (until then the index never
  * breaks), and the final image of the establishment is drawn at zero. `beginNoiseImage` advances it once an image; `noiseFrame` only reads.
  */
@@ -19,38 +18,17 @@ export function noiseFrame(
   const start = lightStart(rt)
   // The light has not begun: zero while it will (the view is not held meanwhile).
   if (start === undefined) return 0
-  const clock = rt.run.gate?.hold?.noise
-  if (!clock) return Math.max(0, rt.run.images - start)
-  // The start and the anchor in the view's own images: each less the images other views had drawn by then.
-  const litAway = clock.litAt === start ? clock.litAway : clock.away
-  const base = Math.max(start - litAway, clock.anchor - clock.anchorAway)
-  return Math.max(0, viewImages(rt.run) - base)
+  const { run } = rt
+  const clock = run.gate?.hold?.noise
+  if (!clock) return Math.max(0, run.images - start)
+  return Math.max(0, run.viewImages - Math.max(litFrom(run, start), clock.anchor))
 }
 
-/** The drawn view's own images: the session's (`run.images`) less those other views drew while it
- *  was aside (`away`); one view alone counts the session's. */
-export const viewImages = (run: WebgpuPagesRuntime['run']) => run.images - run.gate.hold.noise.away
-
-/** The drawn view's own frames: the session's (`run.frame`) less those other views moved while it
- *  was aside (`framesAway`); one view alone counts the session's. What a history that follows the
- *  frame before by its number reads: a frame another view drew between two of its own is none of
- *  them. */
-export const viewFrames = (run: WebgpuPagesRuntime['run']) =>
-  run.frame - run.gate.hold.noise.framesAway
-
-/** Sets the drawn view's counts aside (`sign` -1, as it leaves) or takes them back (`sign` 1, as it
- *  is drawn again) at the session's image and frame: what other views draw meanwhile lands in its
- *  `away` and `framesAway` (`viewImages`, `viewFrames`, `useWebgpuView`). */
-export function setViewCountsAside(run: WebgpuPagesRuntime['run'], sign: 1 | -1) {
+/** The light's start `start`, the session's image, in the drawn view's own images: as its clock
+ *  first saw it (`beginNoiseImage`), else the images the session drew since taken off the view's. */
+function litFrom(run: WebgpuPagesRuntime['run'], start: number) {
   const clock = run.gate.hold.noise
-  clock.away += sign * run.images
-  clock.framesAway += sign * run.frame
-}
-
-/** Anchors the drawn view's noise at the session's image `image` (`noiseFrame`). */
-export function anchorNoise(clock: ReturnType<typeof noiseClock>, image: number) {
-  clock.anchor = image
-  clock.anchorAway = clock.away
+  return clock.litAt === start ? clock.litFrom : run.viewImages - (run.images - start)
 }
 
 /** The image the surface atlas's light began on: zero with no cache or no light to begin, `undefined` while it can begin and has not. */
@@ -77,7 +55,8 @@ export function beginNoiseImage(
 ) {
   const { run } = rt
   const { hold } = run.gate
-  const clock = hold.noise
+  const clock = hold.noise,
+    now = run.viewImages
   const sample = stochasticPhase(rt.gpu.temporal?.frame),
     cycle = stochasticCycle(accumulating)
   // Changed: a revision moved since the frame the gate kept, or one moved while that frame was drawn (a tile landed), which leaves the witness unstable; counted once. The temporal
@@ -97,14 +76,12 @@ export function beginNoiseImage(
   if (lightBegan) dropTaaHistory(rt.gpu.temporal?.frame)
   // The light's start seen first, in the view's own images from here (`noiseFrame`).
   if (lit && clock.litAt !== start) {
+    clock.litFrom = litFrom(run, start)
     clock.litAt = start
-    clock.litAway = clock.away
   }
   if (changed) {
-    if (clock.changedAt === -Infinity || sample - clock.sampleAt >= cycle)
-      anchorNoise(clock, run.images)
-    clock.changedAt = run.images
-    clock.changedAway = clock.away
+    if (clock.changedAt === -Infinity || sample - clock.sampleAt >= cycle) clock.anchor = now
+    clock.changedAt = now
     clock.sampleAt = sample
     return (clock.final = false)
   }
@@ -114,26 +91,25 @@ export function beginNoiseImage(
   if (clock.calmAt !== clock.changedAt) {
     clock.calmAt = clock.changedAt
     clock.anchor = clock.changedAt
-    clock.anchorAway = clock.changedAway
   }
   if (!established) {
-    if (clock.anchor < run.images) clock.final = false
+    if (clock.anchor < now) clock.final = false
     return false
   }
   // A final image drawn before the light began is not the final one: the light's start moves no revision.
-  if (!clock.final || clock.anchor < start) {
-    anchorNoise(clock, run.images)
+  if (!clock.final || clock.anchor < clock.litFrom) {
+    clock.anchor = now
     clock.final = true
   }
   return isFinalImage(run)
 }
 
 /** The images of the drawn view since it last changed (a revision moved, in or between images): what its temporal histories have had to
- *  follow the change — the session's images less those other views drew meanwhile (`away` since `changedAway`), which move no
- *  history of this one —; unbounded for a view that never changed. */
+ *  follow the change — its own images (`run.viewImages`), those other views drew moving no history of this one —; unbounded for a view
+ *  that never changed. */
 export const imagesSinceChange = (run: WebgpuPagesRuntime['run']) => {
   const clock = run.gate?.hold?.noise
-  return clock ? run.images - clock.changedAt - (clock.away - clock.changedAway) : Infinity
+  return clock ? run.viewImages - clock.changedAt : Infinity
 }
 
 /** Whether the surface atlas's light can begin in this session: it lights the scene's lights from their buffer, and a store with no lit light has none. */

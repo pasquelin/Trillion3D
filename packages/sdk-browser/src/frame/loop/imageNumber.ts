@@ -15,12 +15,15 @@ export const heldStill = (run: { readonly frameHeld: boolean; readonly heldEmpty
  * that encoded and drew no image (`drawn` false, `notDrawn`) moves the session's frame — which
  * every pass's memo of one frame is keyed on, so that its retry measures and primes anew —, never
  * the images counted: the session's (`run.images`, what the noise's clock and the settling count,
- * `../render/noiseFrame.ts`) nor the world's (`FrameMetrics.image`).
+ * `../render/noiseFrame.ts`) nor the world's (`FrameMetrics.image`). The drawn view's own counts
+ * (`viewFrames`, `viewImages`) move with the session's.
  */
 export function advanceImageNumber(
   run: {
     frame: number
     images: number
+    viewFrames: number
+    viewImages: number
     readonly frameHeld: boolean
     readonly heldEmpty: boolean
   },
@@ -30,8 +33,10 @@ export function advanceImageNumber(
 ) {
   if (held && !heldStill(run)) return
   run.frame++
+  run.viewFrames++
   if (!held && !drawn) return
   run.images++
+  run.viewImages++
   // The world's number moves with the main view's own images (`clock`): no session restarts it,
   // and the views beside it and the captures share the main image's (`ImageClock`).
   if (clock) clock.images++

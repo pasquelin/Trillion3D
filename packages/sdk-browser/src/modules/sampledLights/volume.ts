@@ -54,7 +54,7 @@ export interface SampledVolumeImage {
   height: number
   near: number
   far: number
-  /** The image's number among the view's own frames (`viewFrames`), its frame index for the jitter, whether the camera cut the history, the view-projection of the image before (zeros for none). */
+  /** The image's number among the view's own frames (`run.viewFrames`), its frame index for the jitter, whether the camera cut the history, the view-projection of the image before (zeros for none). */
   image: number
   frame: number
   cut: boolean

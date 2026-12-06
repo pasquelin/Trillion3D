@@ -10,7 +10,12 @@ import { denoiseRayTracedAo, RAY_TRACED_AO_SETTLING_IMAGES } from './rayTracedAo
 function runtime(frame: number, changedAt: number, denoised: boolean) {
   const rt = {
     gpu: {},
-    run: { frame, images: frame, gate: { hold: { noise: { ...noiseClock(), changedAt } } } },
+    run: {
+      frame,
+      images: frame,
+      viewImages: frame,
+      gate: { hold: { noise: { ...noiseClock(), changedAt } } },
+    },
   } as unknown as WebgpuPagesRuntime
   const state = { output: {}, denoised, settings: { method: 'disc', horizon: {} } }
   occlusions.set(rt.gpu, state as never)

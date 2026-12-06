@@ -1,5 +1,5 @@
 // A signal's history carried from one image to the next (`encodeAccumulation`) moves only once the
-// image that wrote it is submitted (`commitOnSubmit`), counted in the view’s images drawn (`viewImages`,
+// image that wrote it is submitted (`commitOnSubmit`), counted in the view’s images drawn (`run.viewImages`,
 // `DenoiseRun.frame`): an image encoded then dropped — asked and not drawn — leaves the history the
 // image before wrote, and its retry, the same image, reads that history, in the turn it was written
 // in, never the one the dropped image would have written.
@@ -114,17 +114,15 @@ test('each submit commits what its own encoder wrote, whatever was encoded after
 // draws between two of this view's leave no image before, and its history starts again at each.
 test('a view drawn beside another numbers its runs by its own images, and reads the history of the one before', () => {
   const { signal, encode } = denoiser()
-  const noise = noiseClock()
   const rt = {
-    run: { images: 10, gate: { hold: { noise } } },
+    run: { images: 10, viewImages: 10, gate: { hold: { noise: noiseClock() } } },
     gpu: { reflection: { frame: {} } },
     context: {},
     lights: {},
   } as unknown as WebgpuPagesRuntime
   const run = () => denoiseRun(rt, 4, 0, true).frame
   commitSubmitted(encode(run()))
-  // Another view draws the session's image 11 (`away`); this view's next is the session's 12.
-  Object.assign(rt.run, { images: 12 })
-  noise.away += 1
+  // Another view draws the session's image 11; this view's next is the session's 12, its own 11.
+  Object.assign(rt.run, { images: 12, viewImages: 11 })
   assert.equal(run(), signal.lastFrame + 1, 'the image after the history’s, its own')
 })

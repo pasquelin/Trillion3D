@@ -1,7 +1,7 @@
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { noiseClock } from '../revisions.ts'
-import { anchorNoise, noiseFrame } from './noiseFrame.ts'
+import { noiseFrame } from './noiseFrame.ts'
 
 /**
  * THE INDICES AN IMAGE DRAWS FROM, read between two frames (`world.diagnostic.sequences`): two runs
@@ -66,9 +66,6 @@ export function restartImageSequences(rt: WebgpuPagesRuntime) {
     )
   const { gate } = rt.run
   gate.cutView()
-  // Anchored on the images counted, which the clock counts from (`noiseFrame`), never the frame; the
-  // images and frames other views drew are kept (`away`, `framesAway`), the view's own counts running on.
-  const clock = gate.hold.noise
-  Object.assign(clock, noiseClock(), { away: clock.away, framesAway: clock.framesAway })
-  anchorNoise(clock, rt.run.images)
+  // Anchored on the view's images counted, which the clock counts from (`noiseFrame`), never the frame.
+  Object.assign(gate.hold.noise, noiseClock(), { anchor: rt.run.viewImages })
 }

@@ -1,5 +1,5 @@
 // The sampled lighting's histories — the guide of the surfaces, the lights' power, their ranks, the
-// volume — follow the image before by its number, counted in the view's own frames (`viewFrames`):
+// volume — follow the image before by its number, counted in the view's own frames (`run.viewFrames`):
 // the frames another view draws in between move the session's count (`run.frame`), never the
 // number of the view that did not draw them. A view drawn beside another one every image reads the
 // history of its image before, as a view drawn alone does.
