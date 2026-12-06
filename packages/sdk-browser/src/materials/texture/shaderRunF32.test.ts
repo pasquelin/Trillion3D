@@ -105,6 +105,26 @@ test('a cross product, a transpose and a texture’s size are of their WGSL type
   )
 })
 
+// A gather is a `vec4` of four texels, a depth texture's too, its texture where it stands: after
+// the component asked of a colour texture, first of a depth one.
+test('a gather is a vec4 of its texture’s kind, a depth texture’s of f32', () => {
+  const types = programTypes('')
+  assert.deepEqual(
+    [
+      callType('textureGather', ['texture_depth_2d', 'sampler', 'vec2f'], types),
+      callType(
+        'textureGatherCompare',
+        ['texture_depth_2d', 'sampler_comparison', 'vec2f', 'f32'],
+        types,
+      ),
+      callType('textureGather', ['AI', 'texture_2d<u32>', 'sampler', 'vec2f'], types),
+      callType('textureGather', ['AI', 'texture_2d<i32>', 'sampler', 'vec2f'], types),
+      callType('textureSample', ['texture_depth_2d', 'sampler', 'vec2f'], types),
+    ],
+    ['vec4f', 'vec4f', 'vec4u', 'vec4i', 'f32'],
+  )
+})
+
 // The float vectors' constructors round alike, two components as three and four.
 test('vec2f, vec3f and vec4f round their components alike', () => {
   const run = shaderRun<{ two: (x: number) => number[]; three: (x: number) => number[] }>(
