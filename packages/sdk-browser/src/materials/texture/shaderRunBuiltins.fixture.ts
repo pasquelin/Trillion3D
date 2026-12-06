@@ -55,8 +55,9 @@ export function roundedBy<T>(v: T, round: (x: number) => number, whole: boolean)
  *  (`f`) operands and result rounded, an operator of unknown type's where they are no whole number,
  *  a word's (`u`, `i`) never. */
 function $b(op: string, a: Value, b: Value, round?: (x: number) => number): Value {
-  if (!round || /[ui]$/.test(op)) return operate(op, a, b)
-  const whole = !op.endsWith('f')
+  const kind = op[op.length - 1]
+  if (!round || kind === 'u' || kind === 'i') return operate(op, a, b)
+  const whole = kind !== 'f'
   return roundedBy(
     operate(op, roundedBy(a, round, whole), roundedBy(b, round, whole)),
     round,
