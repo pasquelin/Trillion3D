@@ -5,7 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../materials/texture/shaderRun.fixture.ts'
-import { BEHIND, type Mat, STILL } from '../materials/texture/shaderRunMatrix.fixture.ts'
+import { BEHIND, Mat, STILL } from '../materials/texture/shaderRunMatrix.fixture.ts'
 import { resolveSettings } from '../../../sdk-core/src/contracts/settingRules.ts'
 import { SKY_QUALITY_RULES } from '../../../sdk-core/src/modules/sky/engine.ts'
 import { cloudSetupOf } from '../modules/sky/clouds/cloudModes.ts'
@@ -62,6 +62,14 @@ function shaft(motion: Mat, cut: boolean) {
 test('the light shafts take the new image alone for a point behind the last eye, as after a cut; in front of it, the history', () => {
   assert.ok(near(shaft(BEHIND, false), shaft(BEHIND, true)))
   assert.ok(!near(shaft(STILL, false), shaft(STILL, true)))
+})
+
+/** The camera's motion that carries every point ten screens to the right: off the last screen, the most blur. */
+const AWAY = new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 10, 0, 0, 1])
+
+// Mutant: the blur of a point behind the last eye left at its motion's, none (`select(…,1.0,!last.ahead)` dropped), red.
+test('the light shafts sharpen a point behind the last eye as one that left the screen: no seam between them', () => {
+  assert.ok(near(shaft(BEHIND, false), shaft(AWAY, false)))
 })
 
 /** The fog's filtered pixel under the camera's `motion`, after a cut (`cut`) or not, over a white history. */
