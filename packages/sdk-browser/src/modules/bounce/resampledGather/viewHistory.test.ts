@@ -15,14 +15,14 @@ test('a view drawn beside another numbers its gather by its own frames, and cont
   const state = heldOf({ gpu: {} } as WebgpuPagesRuntime)
   Object.assign(state.ready, { temporal: true, accumulates: true })
   assert.equal(beginGatherImage(rt, state, true), false, 'the first image: no history')
-  endGatherImage(state)
+  endGatherImage(rt, state)
   // Another view draws the session's frame 11; this view's next is the session's 12, its own 11.
   Object.assign(rt.run, { frame: 12, viewFrames: 11 })
   assert.equal(beginGatherImage(rt, state, true), true, 'the image after the history’s, its own')
-  assert.equal(state.temporalImage, state.image - 1, 'the reservoirs of its image before')
-  assert.equal(state.accumulateImage, state.image - 1, 'the light of its image before')
+  assert.equal(state.temporalImage, rt.run.viewFrames - 1, 'the reservoirs of its image before')
+  assert.equal(state.accumulateImage, rt.run.viewFrames - 1, 'the light of its image before')
   // A view alone: the session's next frame is its own.
-  endGatherImage(state)
+  endGatherImage(rt, state)
   Object.assign(rt.run, { frame: 13, viewFrames: 12 })
   assert.equal(
     beginGatherImage(rt, state, true),
