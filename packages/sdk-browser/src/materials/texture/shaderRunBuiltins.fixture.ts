@@ -4,7 +4,14 @@ import { f32Bits, fromF32Bits } from '../../../../math/src/float/bits.ts'
 import { cross } from '../../../../math/src/vector/vectorTuple.ts'
 import { fromHalf, halfRound, toHalf } from '../../../../math/src/float/half.ts'
 import { SCALAR } from './shaderRunOperators.fixture.ts'
-import { Mat, Mat2Rows, Mat3, matrixProduct } from './shaderRunMatrix.fixture.ts'
+import {
+  Mat,
+  Mat2Rows,
+  Mat3,
+  columnsOf,
+  matrixProduct,
+  type Parts,
+} from './shaderRunMatrix.fixture.ts'
 import { resources } from './shaderRunResources.fixture.ts'
 
 /** A vector: its components. A boolean vector holds booleans. */
@@ -142,22 +149,29 @@ export const vector =
 const float = (x: Scalar) => Number(x)
 /** A value converted to `f16`: the nearest half, ties to even. */
 const half = (x: Scalar) => halfRound(Number(x))
-type Parts = Array<number | number[]>
+type Make = (...values: Parts) => Mat | Mat3 | Mat2Rows
 /** Each matrix constructor by its shape: a matrix of its scalars or its columns, the zero matrix of
- *  none (`columnsOf`); a 4×4 one holds its components flat, never cut in columns. */
-const MATRIX = {
-  mat2x2: (...values: Parts) => Mat2Rows.of(values, 2),
-  mat3x2: (...values: Parts) => Mat2Rows.of(values, 3),
-  mat3x3: (...values: Parts) => Mat3.of(values, 3),
-  mat2x3: (...values: Parts) => Mat3.of(values, 2),
-  mat4x4: (...values: Parts) =>
-    new Mat(values.length ? values.flat() : new Array<number>(16).fill(0)),
+ *  none (`columnsOf`). */
+const MATRIX: Record<string, Make> = {
+  mat2x2: (...values) => Mat2Rows.of(values, 2),
+  mat3x2: (...values) => Mat2Rows.of(values, 3),
+  mat3x3: (...values) => Mat3.of(values, 3),
+  mat2x3: (...values) => Mat3.of(values, 2),
+  mat4x4: (...values) => new Mat(columnsOf(values, 4, 4).flat()),
 }
 /** A matrix constructor of halves: `make`'s, each scalar it is given the nearest half (`half`). */
 const ofHalves =
-  <M>(make: (...values: Parts) => M) =>
-  (...values: Parts) =>
+  (make: Make): Make =>
+  (...values) =>
     make(...values.map((v) => (Array.isArray(v) ? v.map(half) : half(v))))
+/** Each matrix constructor the runner builds by its name, every shape of floats (`mat2x2f`) and of
+ *  halves (`mat2x2h`, `ofHalves`). */
+export const MATRICES: Record<string, Make> = Object.fromEntries(
+  Object.entries(MATRIX).flatMap(([shape, make]) => [
+    [`${shape}f`, make],
+    [`${shape}h`, ofHalves(make)],
+  ]),
+)
 const int = (x: Scalar) => Math.trunc(Number(x))
 
 const numeric = (f: (...x: number[]) => number) => each((...x) => f(...x.map(n)))
@@ -205,16 +219,7 @@ export const builtins = {
   $signed: each((x) => n(x) | 0),
   $unsigned: each((x) => n(x) >>> 0),
   array: (...values: unknown[]) => values.map($cp),
-  mat2x2f: MATRIX.mat2x2,
-  mat3x2f: MATRIX.mat3x2,
-  mat3x3f: MATRIX.mat3x3,
-  mat2x3f: MATRIX.mat2x3,
-  mat4x4f: MATRIX.mat4x4,
-  mat2x2h: ofHalves(MATRIX.mat2x2),
-  mat3x2h: ofHalves(MATRIX.mat3x2),
-  mat3x3h: ofHalves(MATRIX.mat3x3),
-  mat2x3h: ofHalves(MATRIX.mat2x3),
-  mat4x4h: ofHalves(MATRIX.mat4x4),
+  ...MATRICES,
   vec2f: vector(2, float),
   vec3f: vector(3, float),
   vec4f: vector(4, float),
