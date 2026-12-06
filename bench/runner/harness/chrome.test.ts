@@ -39,7 +39,7 @@ test('launchChrome from a unit test is refused before Playwright is reached', as
     throw new Error('Playwright reached')
   })
   try {
-    await assert.rejects(launchChrome({ headless: true }), /Chrome refused/)
+    await assert.rejects(launchChrome({ headless: true }), /no explicit run/)
     assert.equal(launch.mock.callCount(), 0)
   } finally {
     launch.mock.restore()
