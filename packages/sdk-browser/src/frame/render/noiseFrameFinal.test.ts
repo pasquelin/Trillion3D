@@ -6,6 +6,7 @@ import { isFinalImage } from './finalImage.ts'
 import { createFrameHold } from '../revisions.ts'
 import { STOCHASTIC_SLOTS } from '../../post/taa/frameState.ts'
 import { phasesOf, session } from './noiseFrame.fixture.ts'
+import { atImage } from '../loop/imageCount.fixture.ts'
 
 test('a change after the final image starts a new establishment: its images are drawn within the cycle, and it ends on a new final image', () => {
   const world = session((frame) => frame === 1 || frame === 30)
@@ -102,7 +103,7 @@ test('each view has its own establishment: a side view drawn between two images 
   assert.equal(main.image(10, true).final, true, 'the main view’s final image')
   // The side view is drawn: its own witness is the gate’s meanwhile, and it draws every image (not quiet).
   gate.hold = createFrameHold(1, 0)
-  main.rt.run.frame = main.rt.run.images = main.rt.run.viewFrames = main.rt.run.viewImages = 11
+  atImage(main.rt.run, 11)
   assert.equal(beginNoiseImage(main.rt, false, true), false)
   gate.hold = mainHold
   assert.equal(
