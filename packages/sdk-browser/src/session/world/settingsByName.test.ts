@@ -149,15 +149,18 @@ test('an option the world reads once, or one a member writes live, is refused by
   assert.deepEqual(written, [])
 })
 
-test('a setting the engine removed is refused as removed, under the name the page wrote', () => {
+// The engine keeps no family of a removed setting: the refusal names none, so a removed setting
+// written in a family never its own is not said removed from that family.
+test('a setting the engine removed is refused as removed, under the name the page wrote, in no family', () => {
   const { world } = opened('setFilm')
   const removed = 'surfaceAtlasFeedbackResLevelBias'
   const old = oldNames(RENAMED.key).get(removed)!
-  for (const written of [removed, old])
-    assert.throws(
-      () => byName.settings.set(world, 'surfaceAtlas', written, 0),
-      new RegExp(`^TypeError: settings\\.surfaceAtlas: ${written} was removed$`),
-    )
+  for (const family of ['surfaceAtlas', 'film'])
+    for (const written of [removed, old])
+      assert.throws(
+        () => byName.settings.set(world, family, written, 0),
+        new RegExp(`^TypeError: settings: ${written} was removed$`),
+      )
 })
 
 test('a family, a field or a value the settings do not take is refused by name, nothing written', () => {

@@ -82,7 +82,17 @@ test('a setting the engine removed is said removed, once, under its name and und
   assert.notEqual(held, 2)
   // The family says the name the page wrote; the old name is said where it is read (`currentKeys`), never again by the family.
   assert.deepEqual(saidOf(warned), [
-    `[trillion3d] removed setting "${removed}" in ${ATLAS}; the object's other settings are taken`,
+    `[trillion3d] removed setting "${removed}" left out of the object written to ${ATLAS}; the object's other settings are taken`,
     `[trillion3d] "${old}" was removed: left out`,
+  ])
+})
+
+// A removed setting written in a family never its own is said left out of the object written, never
+// removed from that family: the engine keeps no family of a removed setting.
+test('a setting the engine removed, written in another family, is not said removed from it', (t) => {
+  const warned = t.mock.method(console, 'warn', () => {})
+  familiesOfAWorld().cut.set({ surfaceAtlasFeedbackResLevelBias: 0 })
+  assert.deepEqual(saidOf(warned), [
+    `[trillion3d] removed setting "surfaceAtlasFeedbackResLevelBias" left out of the object written to ${CUT}; the object's other settings are taken`,
   ])
 })
