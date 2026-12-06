@@ -144,3 +144,18 @@ test('a decal the host removed itself is said, the next ones still removed once 
   assert.equal(refused.length, 1)
   assert.match(String(refused[0]), /world-decal-2/)
 })
+
+test('a refusal whose report throws is still said once', () => {
+  const { scene, members } = world()
+  scene.add(object.mesh(geometry.plane(1, 1), material.deferredDecal()))
+  members.take()
+  const api = session()
+  let said = 0
+  const decals = createWorldDecals(members.decals, () => {
+    said++
+    throw new Error('the report failed')
+  })
+  assert.throws(() => decals.sync(api), /the report failed/)
+  decals.sync(api)
+  assert.equal(said, 1)
+})

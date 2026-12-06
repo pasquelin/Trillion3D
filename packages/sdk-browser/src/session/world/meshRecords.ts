@@ -57,8 +57,10 @@ export function createMeshRecords<Api, R extends { readonly id: string }>(
   const said = new WeakSet<Mesh>()
   let next = 1
   const report = (mesh: Mesh, error: unknown) => {
-    if (!said.has(mesh)) refused(mesh, error)
+    if (said.has(mesh)) return
+    // Said before the call: a report that throws is still made once.
     said.add(mesh)
+    refused(mesh, error)
   }
   /** The identifiers of `held` from `kept` to `stored` removed from the store, every one though one throws (an identifier the
    *  host removed itself), then forgotten; the first throw then refuses the mesh or leaves the frame, as the kind says. */
