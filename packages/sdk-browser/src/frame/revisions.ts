@@ -35,10 +35,9 @@ export const noiseClock = () => ({
   sampleAt: 0,
   calmAt: -Infinity,
   /** The session's images other views drew since this view's last change, which its histories never
-   *  followed (`imagesSinceChange`), and the session's image it was last switched out at
-   *  (`useWebgpuView`). */
+   *  followed (`imagesSinceChange`); while the view is aside, less the session's image it was
+   *  switched out at (`useWebgpuView`). */
   away: 0,
-  leftAt: 0,
 })
 
 /** The first revision of `revisions` that moved since `kept`, 0 the scene, 1 the view, 2 the
