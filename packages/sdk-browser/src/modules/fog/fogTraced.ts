@@ -10,6 +10,7 @@ import {
   type SceneRays,
 } from '../../lighting/surfaceAtlas/lighting/surfaceLighting.ts'
 import { viewKey } from '../../frame/backend/state/viewKey.ts'
+import { shiningSunSlot } from '../../frame/backend/state/lights.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 
 /** The words `writeFogTracedLights` fills for each view, kept from image to image and grown with the light buffer (a light's rank is below the lights' count). */
@@ -17,8 +18,8 @@ const heldByView = new WeakMap<object, { words: Uint32Array<ArrayBuffer>; owners
 
 /**
  * The lights whose shadow the fog's volume holds by a ray traced from each cell (`volumetricFogTracedLightInjection`), as a bit a rank of the light buffer, 32 ranks a word: every light that casts its
- * shadow by rays (`rayTracedSamples`) and shadows the fog (`shadowsFog`), the sun only if it is the fog's directional light. None, written into `into` (the volume's inputs,
- * nothing allocated but the words' growth): `tracedLights` the words, `tracedOwners` the ids of the lights they name (a rank can change hands), `tracedWords` how many hold a bit, while the setting is off or the pass that traces them is still compiling (asked from the first image the
+ * shadow by rays (`rayTracedSamples`) and shadows the fog (`shadowsFog`), the sun only if it is the fog's directional light (`shiningSunSlot`). None, written into `into` (the volume's inputs,
+ * nothing allocated but the words' growth): `tracedLights` the words, `tracedOwners` the ids of the lights they name (a rank can change hands), `tracedWords` how many hold a bit, while the setting is off, the lights are off (`lampsOn`: the light buffer holds none) or the pass that traces them is still compiling (asked from the first image the
  * setting is on). `rays` is the scene trace the lighting made for this image and `tracedKernel` the pass that traces over it (asked of the hold once for the image, and ready), none where it made none: the volume is then not traced again.
  */
 export function writeFogTracedLights(
@@ -37,7 +38,7 @@ export function writeFogTracedLights(
   into.rays = undefined
   into.tracedKernel = undefined
   const shadows = rt.lights.pagedShadow?.state.maps.shadows
-  if (!settings.volumetricFogTracedLightInjection || !shadows) return
+  if (!settings.volumetricFogTracedLightInjection || !shadows || !rt.lights.lampsOn) return
   // The pass is asked of the programs the scene trace holds, as the pass that runs it is, and only in an image the lighting settled them for (it made the scene trace's rays): nothing is compiled
   // outside the hold, and none before a scene trace exists. An image with no rays names the lights all the same (below).
   const trace = rt.surfaceAtlas?.lighting?.sceneTrace
@@ -49,6 +50,7 @@ export function writeFogTracedLights(
       ?.kernel
   if (rays && !kernel?.ready) return
   const { store } = rt.lights
+  const sun = shiningSunSlot(rt.lights)
   const words = ceilDiv(store.ids.length, FOG_TRACED_WORD_BITS)
   const key = viewKey(rt.gpu)
   let held = heldByView.get(key)
@@ -66,7 +68,7 @@ export function writeFogTracedLights(
     const light = store.light(id)
     const rank = store.slotOf(id)
     if (!light || rank < 0 || !shadowsFogOf(light)) continue
-    if (light.kind === 'directional' && rank !== store.forwardDirectionalSlot) continue
+    if (light.kind === 'directional' && rank !== sun) continue
     if (rayTracedSamples(shadows, light) <= 0) continue
     const word = Math.floor(rank / FOG_TRACED_WORD_BITS)
     held.words[word]! |= 1 << (rank % FOG_TRACED_WORD_BITS)
