@@ -36,7 +36,7 @@ test('unitRoot: the only root as it is, else the greatest in [0, 1] to the toler
 
 /** The exposure curve's own solver before it took `solveCubic`: the same steps, its products
  *  grouped from the left (`((−⅓·a)·a)`, `((2/27·a)·a)·a`), so its last bits may differ. */
-function exposureSolverBefore(c: readonly number[]) {
+function exposureSolverBefore(c: ArrayLike<number>) {
   const SMALL = 1e-8
   const cbrt = (x: number) => (x > 0 ? x ** (1 / 3) : x < 0 ? -((-x) ** (1 / 3)) : 0)
   const denominator = c[3] !== 0 ? c[3] : SMALL * SMALL
