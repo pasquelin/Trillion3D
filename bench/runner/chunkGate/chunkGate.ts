@@ -55,8 +55,8 @@ const dir = resolve(options.logs ?? join(tmpdir(), 'trillion3d-chunk-gate'))
 const logs: Logs = { dir, crashes: join(dir, 'crash') }
 mkdirSync(logs.crashes, { recursive: true })
 
-/** The bench's headless Chrome, its logging on its standard error and its crash dumps under `logs.crashes`
- *  — Playwright turns them off by default (`--disable-breakpad`). */
+/** The bench's headless Chrome, its logging on its standard error and its crash dumps under
+ *  `logs.crashes` — Playwright turns them off by default (`--disable-breakpad`). */
 const CHROME: Launcher = {
   label: 'chrome',
   type: chromium,

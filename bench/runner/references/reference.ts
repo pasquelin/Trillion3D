@@ -55,7 +55,9 @@ async function referenceScene(argv: string[], scene: string, dir: string, images
     dpr: settings.dpr,
   }
   const onPage = <T>(run: (page: Page) => Promise<T>) =>
-    onFreshPage({ headless: !settings.visible, args: side.engine.flags }, view, run)
+    onFreshPage({ headless: !settings.visible, args: side.engine.flags }, view, run, (_, b) => {
+      record.browser = b.version()
+    })
   // The engine commit that drew them: the last one to change `packages/` in the tree drawn from,
   // the working tree or the commit `--after` named (`git <sha>` in `harness/dists.ts`).
   const tree = /^git ([0-9a-f]+)/.exec(side.from)?.[1] ?? 'HEAD'
@@ -76,6 +78,8 @@ async function referenceScene(argv: string[], scene: string, dir: string, images
         '.',
         ':(exclude)bench/references',
       ) !== '',
+    // Set by the first page, before any image (`onPage`).
+    browser: '',
     from: side.from,
     command: `node bench/runner/references/reference.ts ${[...argv, '--scene', scene].join(' ')}`,
     generatedAt: new Date().toISOString(),

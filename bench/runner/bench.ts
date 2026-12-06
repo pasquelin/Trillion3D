@@ -25,7 +25,11 @@ import { runGazeSeries } from './gaze/gazeNetworkRun.ts'
 import { publish } from './harness/benchPublish.ts'
 import { runFluids } from './fluids/fluids.ts'
 import { readLimits } from './harness/limits.ts'
-import { againstReference, sceneReference } from './references/referenceProof.ts'
+import {
+  againstReference,
+  refuseOtherBrowser,
+  sceneReference,
+} from './references/referenceProof.ts'
 import type { BenchReport, RunContext, Series } from './report/types.ts'
 import { REPOSITORY_ROOT } from '../../scripts/git/repository-files.ts'
 import { git } from '../../scripts/git/git-paths.ts'
@@ -97,6 +101,7 @@ async function main() {
   const onPage = <T>(run: (page: Page) => Promise<T>): Promise<T> =>
     onFreshPage({ headless: !settings.visible, args: FLAGS }, target, run, (tab, browser) => {
       report.provenance.browser = browser.version()
+      if (reference) refuseOtherBrowser(reference, browser.version())
       tab.on('pageerror', (e) =>
         report.errors.push({ kind: 'pageerror', message: String(e.message) }),
       )

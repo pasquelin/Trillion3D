@@ -103,12 +103,15 @@ async function main() {
     startedAt: string
     command: string
     head: string
+    browser: string
     settings: typeof settings
     views: OracleView[]
   } = {
     startedAt: new Date().toISOString(),
     command: `node bench/runner/references/oracle.ts ${args.join(' ')}`,
     head: git(REPOSITORY_ROOT, 'rev-parse', 'HEAD'),
+    // Chrome for Testing headless, the system Chrome visible (`harness/chrome.ts`).
+    browser: browser.version(),
     settings,
     views: [],
   }
