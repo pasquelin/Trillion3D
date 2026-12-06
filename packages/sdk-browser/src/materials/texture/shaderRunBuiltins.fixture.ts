@@ -2,7 +2,7 @@
 // JavaScript double precision.
 import { f32Bits, fromF32Bits } from '../../../../math/src/float/bits.ts'
 import { cross } from '../../../../math/src/vector/vectorTuple.ts'
-import { fromHalf, toHalf } from '../../../../math/src/float/half.ts'
+import { fromHalf, halfRound, toHalf } from '../../../../math/src/float/half.ts'
 import { SCALAR } from './shaderRunOperators.fixture.ts'
 import { Mat, Mat2Rows, Mat3, matrixProduct } from './shaderRunMatrix.fixture.ts'
 import { resources } from './shaderRunResources.fixture.ts'
@@ -140,6 +140,24 @@ export const vector =
     return flat.length === 1 ? new Array<number>(size).fill(flat[0]) : flat
   }
 const float = (x: Scalar) => Number(x)
+/** A value converted to `f16`: the nearest half, ties to even. */
+const half = (x: Scalar) => halfRound(Number(x))
+type Parts = Array<number | number[]>
+/** Each matrix constructor by its shape: a matrix of its scalars or its columns, the zero matrix of
+ *  none (`columnsOf`); a 4×4 one holds its components flat, never cut in columns. */
+const MATRIX = {
+  mat2x2: (...values: Parts) => Mat2Rows.of(values, 2),
+  mat3x2: (...values: Parts) => Mat2Rows.of(values, 3),
+  mat3x3: (...values: Parts) => Mat3.of(values, 3),
+  mat2x3: (...values: Parts) => Mat3.of(values, 2),
+  mat4x4: (...values: Parts) =>
+    new Mat(values.length ? values.flat() : new Array<number>(16).fill(0)),
+}
+/** A matrix constructor of halves: `make`'s, each scalar it is given the nearest half (`half`). */
+const ofHalves =
+  <M>(make: (...values: Parts) => M) =>
+  (...values: Parts) =>
+    make(...values.map((v) => (Array.isArray(v) ? v.map(half) : half(v))))
 const int = (x: Scalar) => Math.trunc(Number(x))
 
 const numeric = (f: (...x: number[]) => number) => each((...x) => f(...x.map(n)))
@@ -187,17 +205,22 @@ export const builtins = {
   $signed: each((x) => n(x) | 0),
   $unsigned: each((x) => n(x) >>> 0),
   array: (...values: unknown[]) => values.map($cp),
-  // A matrix of its scalars or its columns, the zero matrix of none (`columnsOf`).
-  mat2x2f: (...values: Array<number | number[]>) => Mat2Rows.of(values, 2),
-  mat3x2f: (...values: Array<number | number[]>) => Mat2Rows.of(values, 3),
-  mat3x3f: (...values: Array<number | number[]>) => Mat3.of(values, 3),
-  mat2x3f: (...values: Array<number | number[]>) => Mat3.of(values, 2),
-  // A 4×4 matrix holds its components flat, never cut in columns.
-  mat4x4f: (...values: Array<number | number[]>) =>
-    new Mat(values.length ? values.flat() : new Array<number>(16).fill(0)),
+  mat2x2f: MATRIX.mat2x2,
+  mat3x2f: MATRIX.mat3x2,
+  mat3x3f: MATRIX.mat3x3,
+  mat2x3f: MATRIX.mat2x3,
+  mat4x4f: MATRIX.mat4x4,
+  mat2x2h: ofHalves(MATRIX.mat2x2),
+  mat3x2h: ofHalves(MATRIX.mat3x2),
+  mat3x3h: ofHalves(MATRIX.mat3x3),
+  mat2x3h: ofHalves(MATRIX.mat2x3),
+  mat4x4h: ofHalves(MATRIX.mat4x4),
   vec2f: vector(2, float),
   vec3f: vector(3, float),
   vec4f: vector(4, float),
+  vec2h: vector(2, half),
+  vec3h: vector(3, half),
+  vec4h: vector(4, half),
   vec2i: vector(2, int),
   vec3i: vector(3, int),
   vec4i: vector(4, int),
@@ -216,6 +239,7 @@ export const builtins = {
   bitcast_vec3f: toFloat,
   bitcast_vec4f: toFloat,
   f32: each(float),
+  f16: each(half),
   i32: each(int),
   u32: each((x) => int(x) >>> 0),
   min: numeric(Math.min),
