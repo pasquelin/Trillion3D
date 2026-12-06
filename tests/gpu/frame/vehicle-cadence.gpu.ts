@@ -65,15 +65,27 @@ for (const pixelRatio of [1, 2, 3])
       resolve(import.meta.dirname, 'vehicleCadencePage.ts'),
       'vehicleCadence',
     )) as typeof import('./vehicleCadencePage.ts')
-    const result = (await runOnDawn(page.run, {
-      seconds: 8,
-      pixelRatio,
-    })) as Partial<CadenceReading> & {
+    // What the page throws outside its run — a frame's callback, a rejected promise — is read
+    // with its run, never a failure of whichever test runs when it comes.
+    const pageErrors: string[] = []
+    const result = (await runOnDawn(
+      page.run,
+      { seconds: 8, pixelRatio },
+      pageErrors,
+    )) as Partial<CadenceReading> & {
       error?: string
       errors?: string[]
+      unavailable?: string
     }
+    // A run that breaks is printed whole before it is judged: what it read up to there.
+    if (result.error || result.unavailable || result.errors?.length || pageErrors.length)
+      console.log(
+        JSON.stringify({ pixelRatio, ...result, frames: result.frames?.length, pageErrors }),
+      )
+    assert.equal(result.unavailable, undefined, 'WebGPU must be available')
     assert.equal(result.error, undefined, result.error)
     assert.deepEqual(result.errors, [])
+    assert.deepEqual(pageErrors, [])
     // The cadence reads the GPU time by the engine's timer: a device without GPU timestamps has
     // none, and draws on every refresh by design (`frame/cadence.ts`) — named, never passed.
     if (!result.timestampQuery) {
