@@ -180,7 +180,11 @@ export function createSystemKeeps() {
       dropWrittenParts(world, kept)
       if (kept.has(system)) {
         giveBack(system, world, kept)
-        if (systemOn(system, world) === asked) return
+        if (systemOn(system, world) === asked) {
+          // Every word given back: the world is no longer held.
+          if (!kept.size) keeps.delete(world)
+          return
+        }
       }
       const held = heldOf(system, world, kept)
       write(system, world, asked)

@@ -48,6 +48,17 @@ test("a module turned off and on again: the page's own word comes back, or none"
   assert.equal(page.module('fog'), true, "the page's own word, kept")
 })
 
+test('a world whose every word is given back is no longer held', () => {
+  const { world, keeps, click } = realWorld()
+  click('shadows')
+  assert.equal(keeps.holds(world), true, 'its word held')
+  click('shadows')
+  assert.equal(keeps.holds(world), false, 'given back: nothing held')
+  click('fog')
+  click('fog')
+  assert.equal(keeps.holds(world), false, 'nor after another')
+})
+
 test("the effects' parts are written into the page's own word, which comes back whole", () => {
   const { modules, page, click } = realWorld()
   modules.page.set('effects', { outline: false })
