@@ -130,9 +130,13 @@ export function createRenderSettings<T extends Readonly<Record<string, RenderSet
   const { layers, entryOf, resolve } = layeredValues(table)
   const { hooks, write } = hookedWrites(resolve)
   // Each source's writes by name (`revision`).
-  const revisions = new Map<string, number>()
-  const count = (name: string, source: RenderSettingSource) =>
-    revisions.set(`${source} ${name}`, (revisions.get(`${source} ${name}`) ?? 0) + 1)
+  const revisions = Object.fromEntries(
+    STRONGEST_FIRST.map((source) => [source, new Map<string, number>()]),
+  ) as Record<RenderSettingSource, Map<string, number>>
+  const count = (name: string, source: RenderSettingSource) => {
+    const counts = revisions[source]
+    counts.set(name, (counts.get(name) ?? 0) + 1)
+  }
   return {
     /** The table the registry resolves. */
     table,
@@ -159,7 +163,7 @@ export function createRenderSettings<T extends Readonly<Record<string, RenderSet
      *  a while whether the source wrote since. */
     revision(name: Name, source: RenderSettingSource) {
       entryOf(name)
-      return revisions.get(`${source} ${name}`) ?? 0
+      return revisions[source].get(name) ?? 0
     },
     /** Writes `value` into the layer of `source`; refused when out of the entry's bounds. */
     set<N extends Name>(name: N, value: ValueOf<T[N]>, source: RenderSettingSource) {
