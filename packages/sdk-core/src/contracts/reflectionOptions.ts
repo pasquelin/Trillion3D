@@ -34,7 +34,9 @@ import {
  * (`packages/sdk-browser/src/lighting/reflections/`).
  *
  * LEVELS. `reflectionQuality` names one quality level (`REFLECTION_LEVELS`, `./reflectionLevels.ts`): `'off'` traces
- * no ray, every surface reads the probes' field alone; `'medium'` traces the screen alone (no scene march, no far trace, no probe cache); `'high'`, `'ultra'` (the default) and `'cinematic'` trace
+ * nothing through the scene: the screen-space reflections answer in its place where their method
+ * (`reflectionTraceKind`, `./screenSpaceTracingOptions.ts`) is not `'off'` (`resolveScreenSpaceMethod`), and
+ * where it is, every surface reads the probes' field alone; `'medium'` traces the screen alone (no scene march, no far trace, no probe cache); `'high'`, `'ultra'` (the default) and `'cinematic'` trace
  * and hold the values of their row of `REFLECTION_LEVEL_KNOBS`; `true` is the default level and `false` `'off'`, as
  * the temporal anti-aliasing's level reads them (`resolveSetting`). The other settings are individual, each
  * with its own default. The traced reflections module (`world.modules`, `reflections`) is a switch over
@@ -186,9 +188,10 @@ export const REFLECTION_RULES = /* @__PURE__ */ (() =>
      *  cache); high a ray every 2x2 pixels, 3 neighbours read, minimum weight 1, the front layer
      *  when reflectionFrontLayer asks; ultra a ray every pixel, 5 neighbours read, minimum weight
      *  0, the front layer when reflectionFrontLayer asks; cinematic a ray every pixel, 5 neighbours
-     *  read, minimum weight 0, the transparents' front layer traced. off traces no ray: every
-     *  surface reads the world's probes alone, and the quality preset 'smooth' writes it,
-     *  'balanced' and 'fine' write high; the preset 'cinematic' writes cinematic. true is the
+     *  read, minimum weight 0, the transparents' front layer traced. off traces nothing through the
+     *  scene: the screen-space reflections answer in its place unless reflectionTraceKind is off,
+     *  and then every surface reads the world's probes alone; the quality preset 'smooth' writes
+     *  it, 'balanced' and 'fine' write high; the preset 'cinematic' writes cinematic. true is the
      *  default level, false is off. Takes one of 'off', 'medium', 'high', 'ultra', 'cinematic',
      *  true or false. @defaultValue "ultra" */
     reflectionQuality: choice('reflectionQuality', DEFAULT_REFLECTION_LEVEL, REFLECTION_LEVELS),
