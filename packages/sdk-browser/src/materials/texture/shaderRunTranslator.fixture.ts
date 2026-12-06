@@ -2,8 +2,8 @@
 // every swizzle one of `$sw`, a declaration's zero by `shaderRunStructs.fixture`; each expression's
 // WGSL type followed (`shaderRunTypes.fixture.ts`), so a division or a remainder of integers is
 // the integer one (`/u`, `/i`, `%u`, `%i`, an abstract integer's `/a`, `%a` at its exact value)
-// wherever it stands. The functions, blocks and statements
-// are read here, their expressions by `ExpressionTranslator` (`shaderRunExpressions.fixture.ts`).
+// wherever it stands. The functions, blocks and statements are read here, their expressions by
+// `ExpressionTranslator` (`shaderRunExpressions.fixture.ts`).
 import { assigned } from './shaderRunBuiltins.fixture.ts'
 import { ExpressionTranslator } from './shaderRunExpressions.fixture.ts'
 import { zeroOf } from './shaderRunStructs.fixture.ts'
