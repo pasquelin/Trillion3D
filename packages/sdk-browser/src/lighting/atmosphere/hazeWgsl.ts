@@ -168,24 +168,11 @@ fn writeHazeView(){
 }`,
 )
 
-/** The volume's builder, one thread a cell, a group of four across: the cell's ray is the pixel's
- *  (`airRay`), the eye's or, in an orthographic view, the pixel's own. The first thread also writes
- *  the view's block (`HAZE_VIEW_WGSL`); in a view the air is not drawn in, it writes that block
- *  alone. `separate`: the haze's light and the air's also go into their own volumes. */
-export const hazeProgram = (shape: AirShape, separate: boolean) => {
+/** The text of the volume's builder (`hazeProgram`): its entry and the cell's store, `separate` writing the haze's light and the
+ *  air's into their own volumes too. */
+function hazeMainWgsl(separate: boolean) {
   const clear = 'vec4f(0.0,0.0,0.0,1.0)'
-  return airProgram(
-    {
-      air: 'read_write',
-      transmittance: true,
-      multiScatter: true,
-      frame: true,
-      shadow: shape.shadows,
-      cloudShadow: true,
-      volumes: separate,
-      hazeVolume: true,
-    },
-    `${AIR_TO_SCENE}
+  return `${AIR_TO_SCENE}
 /** Writes a cell to the light buffer's volume and to the 3D texture the fog pass samples. */
 fn storeHaze(id:vec3u,index:u32,v:vec4f){
  storeCell(index,v);
@@ -223,7 +210,26 @@ fn hazeMain(@builtin(global_invocation_id) id:vec3u){
  storeVolume(1u,index,vec4f(r.radianceRay*held,dot(r.transmittanceRay,grey)));`
      : ''
  }
-}`,
+}`
+}
+
+/** The volume's builder, one thread a cell, a group of four across: the cell's ray is the pixel's
+ *  (`airRay`), the eye's or, in an orthographic view, the pixel's own. The first thread also writes
+ *  the view's block (`HAZE_VIEW_WGSL`); in a view the air is not drawn in, it writes that block
+ *  alone. `separate`: the haze's light and the air's also go into their own volumes. */
+export const hazeProgram = (shape: AirShape, separate: boolean) =>
+  airProgram(
+    {
+      air: 'read_write',
+      transmittance: true,
+      multiScatter: true,
+      frame: true,
+      shadow: shape.shadows,
+      cloudShadow: true,
+      volumes: separate,
+      hazeVolume: true,
+    },
+    hazeMainWgsl(separate),
     [
       HAZE_CELL_WGSL,
       HAZE_FROXEL_WGSL,
@@ -233,4 +239,3 @@ fn hazeMain(@builtin(global_invocation_id) id:vec3u){
     ],
     shape,
   )
-}
