@@ -35,19 +35,18 @@ export interface SystemsWorld {
 type ModuleState = ReturnType<NonNullable<SystemsWorld['modules']>['state']>
 
 /** What the rows read of a world once a refresh (`readWorld`): the words of each source on it
- *  (`pageWordsOf`), and each module's state, each read at its first ask, none where the world has
+ *  (`pageWordsOf`), and each module's state, read at its first ask; none where the world has
  *  none. */
 export interface WorldRead {
-  words(): PageWords | undefined
+  readonly words: PageWords | undefined
   state(name: EngineModuleName): ModuleState | undefined
 }
 
 /** A reading of `world` (`WorldRead`), to be dropped once anything is written to it. */
 export function readWorld(world: SystemsWorld): WorldRead {
-  let words: PageWords | undefined | null = null
   const states = new Map<EngineModuleName, ModuleState | undefined>()
   return {
-    words: () => (words === null ? (words = pageWordsOf(world)) : words),
+    words: pageWordsOf(world),
     state(name) {
       if (!states.has(name)) states.set(name, world.modules?.state(name))
       return states.get(name)
@@ -251,7 +250,7 @@ function decidedAbove({ switch: on }: PanelSystem, read: WorldRead) {
   const settings = settingsOf(on)
   if (
     settings &&
-    Object.keys(settings.off).some((name) => read.words()?.setting(name, 'editor') !== undefined)
+    Object.keys(settings.off).some((name) => read.words?.setting(name, 'editor') !== undefined)
   )
     return true
   if ('module' in on) {
@@ -259,7 +258,7 @@ function decidedAbove({ switch: on }: PanelSystem, read: WorldRead) {
     return by === 'editor' || typeof by === 'object'
   }
   if ('part' in on) {
-    const word = read.words()?.module('effects', 'editor')
+    const word = read.words?.module('effects', 'editor')
     return word === false || (!!word && typeof word === 'object' && on.part in word)
   }
   return false
