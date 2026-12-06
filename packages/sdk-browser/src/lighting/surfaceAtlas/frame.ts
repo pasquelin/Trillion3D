@@ -280,7 +280,8 @@ const atlasViewOf = (mode: string): number | undefined =>
 
 /** Whether the surface atlas runs (`surfaceAtlasOn`): off, no pass asks it, nothing of it is made,
  *  captured nor lit, and what it held is given back at its next encode (`encodeSurfaceAtlas`). */
-const atlasOn = (rt: WebgpuPagesRuntime) => readSurfaceAtlasSetting(rt, 'surfaceAtlasOn')
+export const atlasOn = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
+  readSurfaceAtlasSetting(rt, 'surfaceAtlasOn')
 
 /** Asks for the surface atlas for the image to come: a pass that reads it calls it each image, before
  *  the surface atlas's own encode. A session with no imprints in its cache makes none, nor one whose
