@@ -4,6 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { builtins } from '../../../materials/texture/shaderRunBuiltins.fixture.ts'
+import { BEHIND, Mat, STILL } from '../../../materials/texture/shaderRunMatrix.fixture.ts'
 import { DFAO_CULL_OBJECTS_WGSL } from './cullWgsl.ts'
 import { DFAO_UPDATE_HISTORY_WGSL } from './historyWgsl.ts'
 import { DFAO_FLAG } from './layout.ts'
@@ -63,7 +64,7 @@ test("the history takes the velocity stage's vector only where the surface moves
 
 /** The cell (3, 3)'s update over a red history kept at the cell's own depth, the camera's motion `clip` and the last image's
  *  inverse view-projection the same (the identity, or a motion that puts every point behind the last eye at its own depth). */
-function updated(clip: number[]) {
+function updated(clip: Mat) {
   const out: number[][] = []
   const { dfaoUpdateHistory } = shaderRun<{ dfaoUpdateHistory: (id: number[]) => void }>(
     DFAO_UPDATE_HISTORY_WGSL,
@@ -76,9 +77,9 @@ function updated(clip: number[]) {
         history: [0.9, 10, 0, 0],
         historyScale: [0.5, -0.5, 0.5, 0.5],
         historyUv: [0, 0, 1, 1],
-        clipToPreviousClip: builtins.mat4x4f(...clip),
-        previousUnproject: builtins.mat4x4f(...clip),
-        unprojectToWorld: builtins.mat4x4f(...IDENTITY),
+        clipToPreviousClip: clip,
+        previousUnproject: clip,
+        unprojectToWorld: STILL,
       },
       dfaoUpsample: () => [0, 0, 0, 200],
       lastBent: {},
@@ -92,6 +93,6 @@ function updated(clip: number[]) {
 }
 
 test('a still cell behind the last eye keeps no history; one in front of it, its share', () => {
-  assert.deepEqual(updated([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, 0, 0, 0, -1]), [0, 0, 0, 200])
-  assert.deepEqual(updated(IDENTITY), [0.9, 0, 0, 200])
+  assert.deepEqual(updated(BEHIND), [0, 0, 0, 200])
+  assert.deepEqual(updated(STILL), [0.9, 0, 0, 200])
 })

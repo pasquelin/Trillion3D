@@ -6,7 +6,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
+import { BEHIND, Mat, STILL } from '../../materials/texture/shaderRunMatrix.fixture.ts'
 import { denoiseAccumulationWgsl } from './denoise/accumulationWgsl.ts'
 import { prevFrameFirstWgsl } from './prevFrameWgsl.ts'
 import { SCREEN_SPACE_REPROJECT_WGSL } from './rayCastWgsl.ts'
@@ -19,12 +19,6 @@ const SIDE = 8
 const PIXEL = [2, 1]
 const UV = [(PIXEL[0]! + 0.5) / SIDE, (PIXEL[1]! + 0.5) / SIDE]
 const DEPTH = 0.5
-const diagonal = (...d: number[]) =>
-  new Mat([d[0]!, 0, 0, 0, 0, d[1]!, 0, 0, 0, 0, d[2]!, 0, 0, 0, 0, d[3]!])
-/** The camera's motion from this image's clip space to the last one's: none (the point in front of the eye), or one that puts every point
- *  behind the last eye at its own depth (w = -1, z = -z: the device depth z / w is the one it has now). It is its own inverse. */
-const STILL = diagonal(1, 1, 1, 1)
-const BEHIND = diagonal(1, 1, -1, -1)
 /** A vector word with the surface's own motion (`hasOwnMotion`, bit 0) and a vector of about nothing; a still surface's word is 0. */
 const OWN_MOTION = 32767 | (32767 << 16)
 
