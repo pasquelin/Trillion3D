@@ -3,7 +3,7 @@ import { MATHS_FORMS, MATHS_HOME, MATHS_ORACLES } from './scripts/lint/lint-math
 import { UNBOUNDED_SPREADS } from './scripts/lint/lint-spread.ts'
 import { CAPPED_BUFFERS, MEMORY_DOORS, MEMORY_MADE } from './scripts/lint/lint-buffers.ts'
 import { INDEX_READERS, RAW_INDEX } from './scripts/lint/lint-corners.ts'
-import { IMAGE_BEFORE } from './scripts/lint/lint-image-before.ts'
+import { IMAGE_BEFORE, IMAGE_BEFORE_NAMED, VIEW_SOURCES } from './scripts/lint/lint-image-before.ts'
 import js from '@eslint/js'
 import tseslint from 'typescript-eslint'
 import globals from 'globals'
@@ -14,6 +14,27 @@ import globals from 'globals'
  *  runtime's count (`scripts/lint/lint-image-before.ts`). A later block that sets the rule for its
  *  own files replaces them there, so it spreads them too. */
 const EVERY_FILE = [...UNBOUNDED_SPREADS, ...CAPPED_BUFFERS, ...IMAGE_BEFORE]
+
+/** A block setting `no-restricted-syntax` to `entries` and those refused in every file for
+ *  `files` but `ignores`, then the same for the engine's browser sources among them, the image
+ *  before refused there on every frame or image number (`IMAGE_BEFORE_NAMED`, which holds
+ *  `IMAGE_BEFORE`). Each block's `files` holds `VIEW_SOURCES`. */
+const restrictedSyntax = (files: string[], ignores: string[], entries: object[]) => [
+  { files, ignores, rules: { 'no-restricted-syntax': ['error', ...entries, ...EVERY_FILE] } },
+  {
+    files: [VIEW_SOURCES],
+    ignores,
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...entries,
+        ...UNBOUNDED_SPREADS,
+        ...CAPPED_BUFFERS,
+        ...IMAGE_BEFORE_NAMED,
+      ],
+    },
+  },
+]
 
 export default tseslint.config(
   {
@@ -29,26 +50,19 @@ export default tseslint.config(
     ],
   },
   js.configs.recommended,
-  {
-    files: ['**/*.{ts,mts}'],
-    rules: { 'no-restricted-syntax': ['error', ...EVERY_FILE] },
-  },
-  {
-    // The inline forms of a formula `packages/math` holds (`scripts/lint/lint-maths.ts`), refused outside
-    // it and its declared oracles. A later block that sets `no-restricted-syntax` for its own files
-    // replaces these entries there, so it lists them too.
-    files: ['**/*.{ts,mts}'],
-    ignores: [MATHS_HOME, ...MATHS_ORACLES],
-    rules: { 'no-restricted-syntax': ['error', ...MATHS_FORMS, ...EVERY_FILE] },
-  },
-  {
-    // A geometry's index read raw outside the gate (`scripts/lint/lint-corners.ts`), refused in the
-    // engine's runtime sources — the maths, which hold no geometry, and the tests apart — but in the
-    // files that read it as the host built it. It replaces the entries above there, so it lists them.
-    files: ['packages/*/src/**/*.{ts,mts}'],
-    ignores: [MATHS_HOME, ...MATHS_ORACLES, ...INDEX_READERS],
-    rules: { 'no-restricted-syntax': ['error', ...RAW_INDEX, ...MATHS_FORMS, ...EVERY_FILE] },
-  },
+  ...restrictedSyntax(['**/*.{ts,mts}'], [], []),
+  // The inline forms of a formula `packages/math` holds (`scripts/lint/lint-maths.ts`), refused outside
+  // it and its declared oracles. A later block that sets `no-restricted-syntax` for its own files
+  // replaces these entries there, so it lists them too.
+  ...restrictedSyntax(['**/*.{ts,mts}'], [MATHS_HOME, ...MATHS_ORACLES], MATHS_FORMS),
+  // A geometry's index read raw outside the gate (`scripts/lint/lint-corners.ts`), refused in the
+  // engine's runtime sources — the maths, which hold no geometry, and the tests apart — but in the
+  // files that read it as the host built it. It replaces the entries above there, so it lists them.
+  ...restrictedSyntax(
+    ['packages/*/src/**/*.{ts,mts}'],
+    [MATHS_HOME, ...MATHS_ORACLES, ...INDEX_READERS],
+    [...RAW_INDEX, ...MATHS_FORMS],
+  ),
   {
     // A WebAssembly memory made outside its doors (`scripts/lint/lint-buffers.ts`), in the engine's
     // runtime sources; a test module — a test, a fixture, a measure, a GPU proof — makes its own.

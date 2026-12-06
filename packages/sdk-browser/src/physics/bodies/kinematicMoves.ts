@@ -165,6 +165,7 @@ function framePose(node: FollowedNode, body: number, frame: number, seconds: num
   const renewed = node.generation !== body
   if (!renewed && node.moved === frame) return
   passMove(node)
+  // eslint-disable-next-line no-restricted-syntax -- the physics' frames, its steps, no view's image
   node.span = !renewed && node.listed && node.moved === frame - 1 ? seconds : 0
   node.held = heldOver(node.speed, node.speedGain, node.span)
   node.turnHeld = heldOver(node.spin, node.spinGain, node.span)
