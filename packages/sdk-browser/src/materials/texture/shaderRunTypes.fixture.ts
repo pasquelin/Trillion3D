@@ -75,7 +75,7 @@ export function kindOf(type: Type) {
 }
 
 /** A declared value's type of an abstract one: an integer `i32`, a float `f32`. */
-export const concrete = (type: Type) => (type === 'AI' ? 'i32' : type === 'AF' ? 'f32' : type)
+const concrete = (type: Type) => (type === 'AI' ? 'i32' : type === 'AF' ? 'f32' : type)
 /** The type a declaration of `keyword` gives its value of type `type`, in a module or a function:
  *  a `const` keeps an abstract one, a `var`, a `let` or an `override` takes its concrete one. */
 export const declaredType = (keyword: string, type: Type) =>
