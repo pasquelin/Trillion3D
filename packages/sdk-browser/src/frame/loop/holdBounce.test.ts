@@ -128,11 +128,7 @@ test('view probes follow a change by blending: a view changed (a tile landed) is
     ['viewProbes'],
     'four images after the change',
   )
-  rt.run.frame =
-    rt.run.images =
-    rt.run.viewFrames =
-    rt.run.viewImages =
-      261 + imagesToForget(10) - 1
+  atImage(rt.run, 261 + imagesToForget(10) - 1)
   assert.deepEqual(
     unsettledReasons(unsettledMask(rt)),
     ['viewProbes'],
