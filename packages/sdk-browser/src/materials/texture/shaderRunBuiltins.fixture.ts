@@ -2,22 +2,19 @@
 // JavaScript double precision.
 import { f32Bits, fromF32Bits } from '../../../../math/src/float/bits.ts'
 import { cross } from '../../../../math/src/vector/vectorTuple.ts'
-import { fromHalf, halfRound, toHalf } from '../../../../math/src/float/half.ts'
+import { fromHalf, toHalf } from '../../../../math/src/float/half.ts'
 import { SCALAR } from './shaderRunOperators.fixture.ts'
+import { Mat, Mat2Rows, Mat3, matrixProduct } from './shaderRunMatrix.fixture.ts'
 import {
-  Mat,
-  Mat2Rows,
-  Mat3,
-  columnsOf,
-  matrixProduct,
-  type Parts,
-} from './shaderRunMatrix.fixture.ts'
+  constructors,
+  float,
+  half,
+  int,
+  type Scalar,
+  type Value,
+  type Vec,
+} from './shaderRunConstructors.fixture.ts'
 import { resources } from './shaderRunResources.fixture.ts'
-
-/** A vector: its components. A boolean vector holds booleans. */
-export type Vec = Array<number | boolean>
-type Value = number | boolean | Vec | Mat | Mat3 | Mat2Rows
-type Scalar = number | boolean
 
 const LETTERS = { x: 0, y: 1, z: 2, w: 3, r: 0, g: 1, b: 2, a: 3 } as Record<string, number>
 
@@ -134,44 +131,6 @@ export const $cp = <T>(value: T): T => {
     : value
 }
 
-/** A vector constructor: its arguments flattened, one scalar splat to `size`, none the zero. */
-export const vector =
-  (size: number, convert: (x: Scalar) => number) =>
-  (...args: Value[]) => {
-    const flat: number[] = args.length ? [] : [convert(0)]
-    for (const arg of args as Array<Scalar | Vec>)
-      if (Array.isArray(arg)) for (const part of arg) flat.push(convert(part))
-      else flat.push(convert(arg))
-    return flat.length === 1 ? new Array<number>(size).fill(flat[0]) : flat
-  }
-const float = (x: Scalar) => Number(x)
-/** A value converted to `f16`: the nearest half, ties to even. */
-const half = (x: Scalar) => halfRound(Number(x))
-type Make = (...values: Parts) => Mat | Mat3 | Mat2Rows
-/** Each matrix constructor by its shape: a matrix of its scalars or its columns, the zero matrix of
- *  none (`columnsOf`). */
-const MATRIX: Record<string, Make> = {
-  mat2x2: (...values) => Mat2Rows.of(values, 2),
-  mat3x2: (...values) => Mat2Rows.of(values, 3),
-  mat3x3: (...values) => Mat3.of(values, 3),
-  mat2x3: (...values) => Mat3.of(values, 2),
-  mat4x4: (...values) => new Mat(columnsOf(values, 4, 4).flat()),
-}
-/** A matrix constructor of halves: `make`'s, each scalar it is given the nearest half (`half`). */
-const ofHalves =
-  (make: Make): Make =>
-  (...values) =>
-    make(...values.map((v) => (Array.isArray(v) ? v.map(half) : half(v))))
-/** Each matrix constructor the runner builds by its name, every shape of floats (`mat2x2f`) and of
- *  halves (`mat2x2h`, `ofHalves`). */
-export const MATRICES: Record<string, Make> = Object.fromEntries(
-  Object.entries(MATRIX).flatMap(([shape, make]) => [
-    [`${shape}f`, make],
-    [`${shape}h`, ofHalves(make)],
-  ]),
-)
-const int = (x: Scalar) => Math.trunc(Number(x))
-
 const numeric = (f: (...x: number[]) => number) => each((...x) => f(...x.map(n)))
 /** WGSL's `round`: to the nearest whole number, a half to the even one (2.5 to 2, −1.5 to −2),
  *  where `Math.round` takes a half up. */
@@ -217,22 +176,7 @@ export const builtins = {
   $signed: each((x) => n(x) | 0),
   $unsigned: each((x) => n(x) >>> 0),
   array: (...values: unknown[]) => values.map($cp),
-  ...MATRICES,
-  vec2f: vector(2, float),
-  vec3f: vector(3, float),
-  vec4f: vector(4, float),
-  vec2h: vector(2, half),
-  vec3h: vector(3, half),
-  vec4h: vector(4, half),
-  vec2i: vector(2, int),
-  vec3i: vector(3, int),
-  vec4i: vector(4, int),
-  vec2u: vector(2, (x) => int(x) >>> 0),
-  vec3u: vector(3, (x) => int(x) >>> 0),
-  vec4u: vector(4, (x) => int(x) >>> 0),
-  vec2b: vector(2, (x) => Number(Boolean(x))),
-  vec3b: vector(3, (x) => Number(Boolean(x))),
-  vec4b: vector(4, (x) => Number(Boolean(x))),
+  ...constructors,
   bitcast_u32: toBits,
   bitcast_vec2u: toBits,
   bitcast_vec3u: toBits,

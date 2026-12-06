@@ -16,7 +16,8 @@
 // `saturate`, `step`, …) runs in the runner's doubles, its result rounded only where a float
 // operator next reads it. WGSL's bounds are wider (`atan2` 4096 ULP, `inverseSqrt` 2 ULP): the errors
 // measured with this scope are those of the arithmetic, a lower bound of a device's.
-import { builtins, each, roundedBy, vector, type Vec } from './shaderRunBuiltins.fixture.ts'
+import { builtins, each, roundedBy } from './shaderRunBuiltins.fixture.ts'
+import { vector, type Vec } from './shaderRunConstructors.fixture.ts'
 import { cross } from '../../../../../tests/gpu/math/f32Vec3.ts'
 import { halfRound } from '../../../../math/src/float/half.ts'
 
