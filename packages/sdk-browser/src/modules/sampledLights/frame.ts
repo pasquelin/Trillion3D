@@ -1,4 +1,4 @@
-import { noiseFrame } from '../../frame/render/noiseFrame.ts'
+import { noiseFrame, viewFrames } from '../../frame/render/noiseFrame.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { viewProbeVectors } from '../../lighting/bounce/screen/vectorSource.ts'
 import { previousViewProjectionOf } from '../../frame/backend/state/previousCamera.ts'
@@ -134,7 +134,7 @@ function sampledInputs(
   inputs.noise = noise.view
   inputs.reflection = reflectionOf(rt)
   inputs.pagedShadow = direct.pagedShadow
-  inputs.image = rt.run.frame
+  inputs.image = viewFrames(rt.run)
   inputs.gate = rt.run.gate
   // The kind of the maps the frame draws (`planMapSettings`: a set held for a move keeps its own).
   inputs.classicShadows = !planMapSettings(rt).shadows.shadowVirtualEnable
@@ -485,8 +485,10 @@ export function encodeLightPower(
   const record = viewRecord(rt.gpu, device)
   const held = powerPartOf(rt, device, record)
   const input = heldOf(rt).power
-  input.previous = held.ranks.encode(rt.lights.store, rt.run.frame, readsRanks(values))
-  input.image = rt.run.frame
+  // The histories follow the view's own frames (`viewFrames`): one another view drew between two of them leaves them whole.
+  const image = viewFrames(rt.run)
+  input.previous = held.ranks.encode(rt.lights.store, image, readsRanks(values))
+  input.image = image
   input.lights = buffer
   input.lightCount = sampledLightSlots(rt)
   input.lightPattern =

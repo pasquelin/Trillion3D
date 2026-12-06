@@ -47,10 +47,12 @@ export function useWebgpuView(rt: WebgpuPagesRuntime, view: WebgpuView) {
   views.active = view
   followDrawnDiagnostic(run, from.overrides, view.overrides)
   tradeCamera(run.gate, from, view)
-  // The images drawn while a view is aside are other views': its histories and its noise did not follow them (`viewImages`, `imagesSinceChange`).
+  // The images and frames drawn while a view is aside are other views': its histories and its noise did not follow them (`viewImages`, `viewFrames`, `imagesSinceChange`).
   run.gate.hold.noise.away -= run.images
+  run.gate.hold.noise.framesAway -= run.frame
   from.hold = run.gate.useViewHold(view.hold)
   run.gate.hold.noise.away += run.images
+  run.gate.hold.noise.framesAway += run.frame
   // Hi-Z dropped while `view` was aside: the pyramid it kept goes too.
   from.hiz = vis.gpuHiz?.swap(view.hiz)
   if (!vis.gpuHiz) view.hiz?.destroy()
