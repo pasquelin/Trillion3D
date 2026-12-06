@@ -188,11 +188,14 @@ function withVolume<T>(
   view.perspective = cam.perspective === 1
   const pre = preExposureOf(rt)
   view.eye = cam.eye
-  inputs.lights.packed = lights.store.packed
-  inputs.lights.kindOf = lights.store.kindOf
-  inputs.lights.count = lights.store.count
-  inputs.lights.capacity = lights.store.capacity
-  inputs.lights.simple = lights.store.simple
+  // The lights off (`lampsOn`): none listed for the cells to take in, the stand-ins kept (`NO_LIGHTS`).
+  if (lights.lampsOn) {
+    inputs.lights.packed = lights.store.packed
+    inputs.lights.kindOf = lights.store.kindOf
+    inputs.lights.count = lights.store.count
+    inputs.lights.capacity = lights.store.capacity
+    inputs.lights.simple = lights.store.simple
+  }
   inputs.lightBuffer = buffer
   inputs.pagedShadow = pagedShadowOrStandIns(pagedShadowConsumerResources(rt), placeholders)
   // The injection is a lighting of the deferred kind: it reads the atlas where the opaque lighting does.
