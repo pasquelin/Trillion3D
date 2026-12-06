@@ -1,4 +1,5 @@
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
+import { LAST_PLACE_WGSL } from '../bounce/screen/vectorsWgsl.ts'
 import { wgslF32 } from '../../../../math/src/wgsl/number.ts'
 import { HALF_MAX } from '../../../../math/src/constants.ts'
 import { uvToNdc } from '../../../../math/src/wgsl/projection.ts'
@@ -80,7 +81,8 @@ const TONE = `fn toneOf(y:f32)->f32{return 1.0/(y*view.exposure.x+4.0);}`
  *   depth that coordinate names;
  * - REPROJECTION: that depth and screen position through `clipToPrevClip`, the position the pixel
  *   was at in the last image, `historyScreen`; its distance from the pixel, `back`, in screen units;
- *   the pixel is off the last screen when `historyScreen` leaves the unit square;
+ *   the pixel is off the last screen when `historyScreen` leaves the unit square, or when its point
+ *   lies behind the last eye (`lastPlace`);
  * - THE SPACE: the colour in the luma-chroma space, scaled so luma is `R + 2G + B`, the alpha as it
  *   is — what the weights and the contrast are tuned in;
  * - THE FILTER: the plus of five pixels around the nearest one (the coordinates held within the
@@ -117,12 +119,13 @@ fn shaftPixel(base:vec2i,offset:vec2i)->vec4f{
  let nearest=viewportUv*view.inputUv.xy+view.inputUv.zw;
  let depthSize=vec2i(textureDimensions(sceneDepth));
  let z=textureLoad(sceneDepth,clamp(vec2i(nearest*vec2f(depthSize)),vec2i(0),depthSize-vec2i(1)),0);
- let previousClip=view.clipToPrevClip*vec4f(screen,z,1.0);
- let back=screen-previousClip.xy/previousClip.w;
+ // Where the pixel stood: nowhere behind the last eye, the mirror its division would give being another surface's.
+ let last=lastPlace(view.clipToPrevClip*vec4f(screen,z,1.0),screen);
+ let back=screen-last.at;
  let blurPixels=abs(back*view.outputSize.xy);
  let historyBlur=saturate(blurPixels.x*2.0+blurPixels.y*2.0);
- let historyScreen=screen-back;
- let offScreen=max(abs(historyScreen.x),abs(historyScreen.y))>=1.0;
+ let historyScreen=last.at;
+ let offScreen=!last.ahead||max(abs(historyScreen.x),abs(historyScreen.y))>=1.0;
  let base=vec2i(nearest*vec2f(textureDimensions(source)));
  let n1=shaftPixel(base,vec2i(0,-1));
  let n3=shaftPixel(base,vec2i(-1,0));
@@ -156,4 +159,5 @@ export const lightShaftTemporalProgram = wgslProgram(BODY, [
   YCOCG_WGSL,
   DITHER_WGSL,
   uvToNdc,
+  LAST_PLACE_WGSL,
 ])
