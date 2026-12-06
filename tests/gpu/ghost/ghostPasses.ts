@@ -195,7 +195,7 @@ const SCREEN_TRACES: PassLaw = {
       values.reflectionTraceKind === 'screen' ? screenReflectionHistoryMost(values, temporal) : 0,
       values.globalIlluminationMethod === 'screen' ? screenIndirectHistoryMost(values) : 0,
     )
-    return most > 0 ? imagesToForget(most) : 0
+    return imagesToForget(most)
   },
   follows: () => 0,
   spreads: true,
