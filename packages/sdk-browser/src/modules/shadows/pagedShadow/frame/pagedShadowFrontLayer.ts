@@ -28,7 +28,7 @@ export interface PagedShadowFrontSeen {
 }
 
 /** A marking that has run for no image. */
-export const newFrontSeen = (): PagedShadowFrontSeen => ({
+const newFrontSeen = (): PagedShadowFrontSeen => ({
   image: NEVER_SEEN,
   frame: NEVER_SEEN,
   width: 0,

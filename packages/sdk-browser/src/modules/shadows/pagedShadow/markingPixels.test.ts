@@ -10,12 +10,7 @@ import {
   pagedShadowPixelPageMarkingWgsl,
 } from '../../../lighting/shadows/pagedShadow/markingWgsl.ts'
 import { frontStamp } from '../../../lighting/reflections/frontLayer.ts'
-import {
-  frontSeenOf,
-  markingFrontLayer,
-  newFrontSeen,
-  newMarkingFront,
-} from './frame/pagedShadowFrontLayer.ts'
+import { frontSeenOf, markingFrontLayer, newMarkingFront } from './frame/pagedShadowFrontLayer.ts'
 import { beginCamera } from '../../../frame/backend/state/previousCamera.ts'
 import type { EngineCamera } from '../../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
@@ -131,7 +126,7 @@ test('the marking reads the front layer of the image drawn just before it, and o
     run: { frame: 0 },
     setup: { translucentShadow: { quality: 1 } },
   } as unknown as WebgpuPagesRuntime
-  const seen = newFrontSeen(),
+  const seen = frontSeenOf({ gpu: {} } as never),
     held = newMarkingFront()
   const camera = (x: number) =>
     ({
@@ -174,7 +169,7 @@ test('the marking reads the front layer of the image drawn just before it, and o
   assert.equal(held.sameImage, true)
   assert.equal(held.depth, view)
   // So is the first image's, which has no image before it.
-  const first = newFrontSeen()
+  const first = frontSeenOf({ gpu: {} } as never)
   Object.assign(rt.run, { frame: 11, images: 11 - FRAMES_NOT_DRAWN })
   frontPass(11)
   const firstEncoder = {} as GPUCommandEncoder
@@ -245,7 +240,7 @@ test('a marking whose image is dropped notes nothing', () => {
     run: { frame: 5, images: 2 },
     setup: { translucentShadow: { quality: 1 } },
   } as unknown as WebgpuPagesRuntime
-  const seen = newFrontSeen()
+  const seen = frontSeenOf({ gpu: {} } as never)
   const dropped = {} as GPUCommandEncoder
   markingFrontLayer(rt, dropped, {} as EngineCamera, seen, newMarkingFront())
   dropSubmitted(dropped)

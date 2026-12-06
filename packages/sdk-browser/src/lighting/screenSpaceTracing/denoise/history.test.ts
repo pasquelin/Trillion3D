@@ -15,7 +15,7 @@ import {
   type DenoiseRun,
 } from './frame.ts'
 import type { ScreenSpaceInputs } from '../frame.ts'
-import { denoiseRun } from '../stage.ts'
+import { denoiseRun } from './run.ts'
 import { noiseClock } from '../../../frame/revisions.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 
