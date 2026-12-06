@@ -61,6 +61,7 @@ import {
 } from './resources.ts'
 import { RESERVOIR_TRACE_ENTRY } from './traceWgsl.ts'
 import { viewState } from '../../../frame/backend/state/viewState.ts'
+import { viewFrames } from '../../../frame/render/noiseFrame.ts'
 
 const B = RESERVOIR_BINDINGS
 /** The images the gather's resources are kept for after the final gather method moved off the reservoirs. */
@@ -147,6 +148,8 @@ export interface Held {
   width: number
   height: number
   factor: number
+  /** The number of the image being gathered among the view's own frames (`viewFrames`), written as it begins (`beginGatherImage`). */
+  image: number
   /** The image number the last reservoirs and accumulation were made at, and the parity of the set they were written to. */
   lastImage: number
   /** The image the last reservoirs, then the last accumulated light, were written at (a pass switched off leaves its history behind). */
@@ -228,6 +231,7 @@ export const heldOf = (rt: Pick<WebgpuPagesRuntime, 'gpu'>): Held => {
       width: -1,
       height: -1,
       factor: -1,
+      image: NEVER_SEEN,
       lastImage: NEVER_SEEN,
       temporalImage: NEVER_SEEN,
       accumulateImage: NEVER_SEEN,
@@ -483,11 +487,11 @@ export function encodeResampledGather(
   if (!gatherReady(rt, device, state)) return
   const r = state.ready
   const { resources } = r
-  const image = rt.run.frame
   const pre = preExposureOf(rt)
   r.pre = pre.now
   const reach = vectorsReach(r.reflection.lit.held, r.reflection.frame.image ?? NEVER_SEEN)
-  const continues = state.lastImage === image - 1 && reach
+  const continues = beginGatherImage(rt, state, reach)
+  const { image } = state
   fillImageParams(state, r.values, r.rays, r.reflection.lit.held.viewProjection, image, pre)
   planSlots(state, r.values, image, continues, rt.bounce.historyLost)
   device.queue.writeBuffer(resources.params, 0, state.params.bytes)
@@ -496,6 +500,23 @@ export function encodeResampledGather(
   r.currentLight = resources.history[1 - state.turn]
   bindGroups(rt, device, state, reach)
   finish(rt, device, encoder, state)
+}
+
+/** @internal Numbers the image the gather begins among the view's own frames (`viewFrames`): an image another view drew between two of
+ *  its own is none of them, and leaves its histories whole. Whether it continues the history of the image before, the vectors reaching
+ *  it (`reach`). */
+export function beginGatherImage(rt: Pick<WebgpuPagesRuntime, 'run'>, state: Held, reach: boolean) {
+  state.image = viewFrames(rt.run)
+  return state.lastImage === state.image - 1 && reach
+}
+
+/** @internal The image gathered: its number kept as the histories' — the reservoirs' where it resampled them, the light's where it
+ *  accumulated it. */
+export function endGatherImage(state: Held) {
+  const { image, ready } = state
+  state.lastImage = image
+  if (ready.temporal) state.temporalImage = image
+  if (ready.accumulates) state.accumulateImage = image
 }
 
 /** What the gather reads this image, its kernels compiled and its resources made at the image's size, written in the view's record
@@ -724,9 +745,7 @@ function finish(
   const pass = encoder.beginComputePass({ label: 'Trillion3D resampled gather' })
   const result = dispatchChain(device, pass, state)
   pass.end()
-  state.lastImage = rt.run.frame
-  if (r.temporal) state.temporalImage = rt.run.frame
-  if (r.accumulates) state.accumulateImage = rt.run.frame
+  endGatherImage(state)
   state.turn = (1 - state.turn) as 0 | 1
   // The near occlusion the spatial filtering lacks (`resampledGatherNearOcclusion`), which the lighting then applies to the light; none where the pass searches none.
   const occlusion = encodeReservoirOcclusion(rt, encoder)
