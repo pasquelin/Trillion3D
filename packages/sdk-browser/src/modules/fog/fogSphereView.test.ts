@@ -91,6 +91,24 @@ test('the sun the volumes are lit by: the forward directional light, its colour 
   near(sunOf(aired).light, [4, 2, 1, 1], 'not the air’s', 1e-6)
 })
 
+test('the lights off (`lampsOn`): the volumes are lit by no sun; on again, by the forward one', () => {
+  const { rt, volumes, image, header } = harness(sunStore())
+  volumes.add({ id: 'a', matrix: at(0, 2, -12) })
+  rt.lights.lampsOn = false
+  image([0, 2, 0])
+  assert.deepEqual(
+    [header(1), header(2)],
+    [
+      [0, 0, 0, 0],
+      [0, 0, 0, 0],
+    ],
+    'no sun',
+  )
+  rt.lights.lampsOn = true
+  image([0, 2, 0])
+  near(header(1), [4, 2, 1, 1], 'the sun again', 1e-6)
+})
+
 test('the lists of the tiles: a buffer made for the tile grid while a volume is drawn, the programs bound to it, the passes that fill it, the buffer let go with the last volume', async () => {
   const { gpu, rt, volumes, stand, image, header } = harness(sunStore())
   volumes.add({ id: 'a', matrix: at(0, 2, -12) })

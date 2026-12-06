@@ -137,9 +137,11 @@ function askingAt(store: WebgpuPagesRuntime['lights']['store'], slot: number) {
   return settings.shaftOcclusion || settings.shaftBloom ? settings : undefined
 }
 
-/** Whether a light of the store asks for shafts (`askingAt`): what makes a view's shafts. */
+/** Whether a light of the store asks for shafts (`askingAt`): what makes a view's shafts. None while
+ *  the lights are off (`WebgpuLightState.lampsOn`): no light shines to draw a shaft of. */
 function anyAsking(rt: WebgpuPagesRuntime) {
-  const { store } = rt.lights
+  const { store, lampsOn } = rt.lights
+  if (!lampsOn) return false
   for (let slot = 0; slot < store.count; slot++) if (askingAt(store, slot)) return true
   return false
 }

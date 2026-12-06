@@ -5,7 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../materials/texture/shaderRun.fixture.ts'
-import { F32_SCOPE } from './shaderRunF32.fixture.ts'
+import { F32_SCOPE } from '../materials/texture/shaderRunF32.fixture.ts'
 import { ROUGHNESS_FLOOR } from './shaderConstants.ts'
 import { STANDARD_LIGHTING_WGSL } from './standardLighting.ts'
 import { LOBELESS_LIGHTING_WGSL } from './direct/lobesWgsl.ts'

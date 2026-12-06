@@ -234,12 +234,6 @@ const halfTowardZero = (value: number) => {
 // rounded as a single here, it is a value a half holds, so a device that rounds a half to the
 // nearest and one that rounds it toward zero convert it alike, and the store takes it as it is.
 test('the colour a 16-bit history update hands its store is one, whether the device rounds a half float to the nearest or toward zero', () => {
-  const single = (value: unknown): unknown =>
-    typeof value === 'number'
-      ? Math.fround(value)
-      : Array.isArray(value)
-        ? value.map(single)
-        : value
   const b = builtins as unknown as Record<string, (...values: unknown[]) => unknown>
   for (const format of STORED_FORMATS) {
     const program = wgslProgram(
@@ -248,7 +242,7 @@ test('the colour a 16-bit history update hands its store is one, whether the dev
     )
     const storedBy = (toHalf: (value: number) => number) =>
       shaderRun<{ stored: (colour: number[], draw: number) => number[] }>(program, ['stored'], {
-        $b: (op: string, x: unknown, y: unknown) => single(b.$b(op, x, y)),
+        $b: (op: string, x: never, y: never) => builtins.$b(op, x, y, Math.fround),
         vec3h: (...values: unknown[]) => (b.vec3f(...values) as number[]).map(toHalf),
       }).stored
     const nearest = storedBy((value) => fromHalf(toHalfBits(value))),
