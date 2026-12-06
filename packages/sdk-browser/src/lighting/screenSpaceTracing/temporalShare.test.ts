@@ -6,6 +6,7 @@
 // shipped text.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 import { STILL } from '../../materials/texture/shaderRunMatrix.fixture.ts'
 import { DISPLAY_STEPS, imagesToForget } from '../bounce/screen/historyReady.ts'
 import { PIXEL, scope, temporalFiltered, type V } from './screenSpaceRun.fixture.ts'
@@ -39,7 +40,7 @@ test('the filter keeps seven eighths of its history where its blend averages, mo
 
 test('a still view forgets a darker history to a display step in the images the unsettled mask waits for', () => {
   const target = compressed(filtered([0, 0, 0, 1], true))
-  const gap = (c: V) => Math.max(...compressed(c).map((x, i) => Math.abs(x - target[i]!)))
+  const gap = (c: V) => maxOf(compressed(c).map((x, i) => Math.abs(x - target[i]!)))
   let history = [0, 0, 0, 1]
   const first = gap(history)
   for (let image = 0; image < imagesToForget(SCREEN_REFLECTION_FILTER_MOST); image++)
