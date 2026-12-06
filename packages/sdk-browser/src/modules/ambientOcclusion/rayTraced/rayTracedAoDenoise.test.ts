@@ -3,13 +3,14 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { RayTracedAmbientOcclusionSettings } from '../../../../../sdk-core/src/contracts/rayTracedAmbientOcclusionOptions.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import { noiseClock } from '../../../frame/revisions.ts'
 import { ambientOcclusionSettling, occlusions } from '../frame.ts'
 import { denoiseRayTracedAo, RAY_TRACED_AO_SETTLING_IMAGES } from './rayTracedAoDenoise.ts'
 
 function runtime(frame: number, changedAt: number, denoised: boolean) {
   const rt = {
     gpu: {},
-    run: { frame, images: frame, gate: { hold: { noise: { changedAt } } } },
+    run: { frame, images: frame, gate: { hold: { noise: { ...noiseClock(), changedAt } } } },
   } as unknown as WebgpuPagesRuntime
   const state = { output: {}, denoised, settings: { method: 'disc', horizon: {} } }
   occlusions.set(rt.gpu, state as never)
