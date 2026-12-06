@@ -198,6 +198,19 @@ export function followSimpleLights(rt: WebgpuPagesRuntime) {
   )
 }
 
+/** Turns the lights on or off (`lampsShine`) at the image's entry, before any reader of `lampsOn` — the
+ *  light power at the lighting's head, the volumes, the buffer's upload —, so that all of the image see
+ *  them as one. Off, the buffer goes up with no light counted and the image counts none; a turn moves
+ *  the light's transport (`lightTransportEpoch`) and writes the buffer again whole. */
+export function followLamps(rt: WebgpuPagesRuntime) {
+  const { lights } = rt
+  const shine = lampsShine(rt)
+  if (shine === lights.lampsOn) return
+  lights.lampsTurns++
+  lights.uploadedEpoch = -1
+  lights.lampsOn = shine
+}
+
 /** A view that lists no light: the scene's lights are followed as far as they exist. The world's
  *  change boxes stay for the first lit frame's plan. */
 function followUnlitLights(rt: WebgpuPagesRuntime, device: GPUDevice) {
@@ -332,14 +345,6 @@ export function encodeDirectLights(
 ) {
   const { lights } = rt,
     { store } = lights
-  // Off, the buffer goes up with no light counted and the image counts none (`lampsShine`); a turn
-  // moves the light's transport (`lightTransportEpoch`) and writes the buffer again whole.
-  const shine = lampsShine(rt)
-  if (shine !== lights.lampsOn) {
-    lights.lampsTurns++
-    lights.uploadedEpoch = -1
-  }
-  lights.lampsOn = shine
   const active = lampCount(rt)
   lights.lightsActive = active
   // The meshes' distance fields and the global field, before any pass that reads them: a field
