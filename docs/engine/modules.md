@@ -1653,8 +1653,9 @@ gate is one record for the world's life, handed by reference to every session it
 (`EngineContext.reflectionsGate`, its life made with the leaves' lives, `worldLeafLivesOf`); its one
 reading (`reflectionsRun`, `world/gate.ts`) is folded into the one reader of the reflections'
 settings (`lighting/reflections/settings.ts`): off, the settings resolve as `reflectionQuality:
-'off'` whatever it says — no ray traced, the surfaces reading the probes' field, the front layer
-traced by none —, and the same reading answers the row's `wanted` — with the view's facts: an image
+'off'` whatever it says — no ray traced through the scene, the screen-space reflections in its place
+where their method (`reflectionTraceKind`) is not `'off'`, else the surfaces reading the probes'
+field, the front layer traced by none —, and the same reading answers the row's `wanted` — with the view's facts: an image
 wants the code where the active view holds its reflection, is lit (a raw view traces nothing) and
 the settings trace the reflections or the see-through surfaces (`reflectionsWanted`, `wanted.ts`);
 the kernels' ask reads the same facts but the reflections' own setting alone
