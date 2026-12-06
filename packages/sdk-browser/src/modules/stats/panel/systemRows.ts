@@ -1,5 +1,5 @@
 import type { StatsReport } from '../../../../../sdk-core/src/modules/stats/report.ts'
-import { format, make, put, UNIT_TEXT } from './dom.ts'
+import { format, make, put, setAttr, UNIT_TEXT } from './dom.ts'
 import type { PanelWords } from './panelWords.ts'
 import { controlField, fieldApplies, makeSwitch, worldWriter } from './pick.ts'
 import { createSystemKeeps } from './systemSwitch.ts'
@@ -59,7 +59,7 @@ export function renderSystemRows(
   for (const { system, line, button, cost } of rows) {
     const applies = systemApplies(system, world)
     fieldApplies(line, applies)
-    if (applies) button.setAttribute('aria-pressed', String(systemOn(system, world)))
+    if (applies) setAttr(button, 'aria-pressed', String(systemOn(system, world)))
     const ms = systemCost(system, report)
     put(cost, ms === null ? '—' : `${format(ms, 'ms')} ${UNIT_TEXT.ms}`)
   }
