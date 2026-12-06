@@ -123,7 +123,7 @@ test("a run on another browser than the reference's is refused, both named", () 
   // The system Chrome, opened visible, at Chrome for Testing's very number: redrawn visible, the
   // reference is drawn on the run's own Chrome, and the next run is not refused again.
   assert.throws(
-    () => refuseOtherBrowser(record, chromeName(chrome131, false), true),
+    () => refuseOtherBrowser(record, chromeName(chrome131, { headless: false }), true),
     /drawn on Chrome for Testing 131\.0\.6778\.33, this run opens Chrome 131\.0\.6778\.33; redraw it: .*--scene scene-test --visible$/,
   )
   assert.throws(() => refuseOtherBrowser(record, newer, false), /--scene scene-test$/)
