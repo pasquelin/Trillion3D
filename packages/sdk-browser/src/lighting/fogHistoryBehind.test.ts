@@ -20,12 +20,11 @@ function historyOf(lastEye: V3) {
 }
 
 test('a cell behind the last eye falls off the last volume; one in front of it reads its place', () => {
-  // The last eye a kilometre further down −z: every cell lay behind it, so far that its depth has no slice at all.
-  const behind = historyOf([EYE[0], EYE[1], EYE[2] - 1000])
-  assert.ok(
-    behind.some((x) => x < 0),
-    `off the volume: ${behind}`,
-  )
+  // The last eye a kilometre further down −z, so far that the cell's depth has no slice at all; then a few metres past the cell.
+  for (const ahead of [1000, 21]) {
+    const behind = historyOf([EYE[0], EYE[1], EYE[2] - ahead])
+    assert.deepEqual(behind, [-1, -1, -1], `off the volume, the last eye ${ahead} m ahead`)
+  }
   const still = historyOf(EYE)
   assert.ok(
     still.every((x) => x >= 0 && x < 1),
