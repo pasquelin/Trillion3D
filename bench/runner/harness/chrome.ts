@@ -1,9 +1,13 @@
-// System Chrome, launched in a uniform way for the benchmark, the oracles and the Chrome proofs.
+// Chrome, launched in a uniform way for the benchmark, the oracles and the Chrome proofs.
 //
-// Playwright locates it via channel (`channel: 'chrome'`) on Windows, macOS, or Linux:
-// no path is hardcoded here, and a machine without Chrome installed receives Playwright's error,
-// which names what is missing. The system Chrome is launched, never Playwright's Chromium:
-// measurements and proofs run on the browser used by end users.
+// A visible launch opens the system Chrome (`channel: 'chrome'`), the browser end users run, on
+// the real display. A headless launch opens Playwright's Chrome for Testing (`channel:
+// 'chromium'`: the full browser in Chrome's new headless mode, installed by
+// `pnpm exec playwright install chromium`): the system Chrome launched headless was seen ending on
+// a SIGTERM sent from outside the run about 31 s in, whatever launched it, even on a blank page
+// with a fresh profile, while Chrome for Testing ran on (#1635). Playwright locates both on
+// Windows, macOS, or Linux: no path is hardcoded here.
+import { existsSync } from 'node:fs'
 import { chromium } from 'playwright'
 import type { Browser, LaunchOptions, Page } from 'playwright'
 import { isUnitTest } from '../../../scripts/check/unit-tests.ts'
@@ -33,16 +37,29 @@ export function assertBrowserEntryPoint(entry = process.argv[1], testRun = under
 /** What `chromium.launchServer` takes: `LaunchOptions` and a server's own. */
 type LaunchServerOptions = NonNullable<Parameters<typeof chromium.launchServer>[0]>
 
-/** `options` on the system Chrome: its channel set here and nowhere else. */
-const onChrome = <O extends LaunchOptions | LaunchServerOptions>(options: O): O => ({
-  ...options,
-  channel: 'chrome',
-  executablePath: undefined,
-})
+/** How Chrome for Testing is installed where Playwright looks for it. */
+const TESTING_INSTALL = 'pnpm exec playwright install chromium'
 
 /**
- * Launches system Chrome. `options` are those of `chromium.launch` — `headless`, `args` —,
- * with the channel set here and nowhere else: a channel or a browser path given is overridden.
+ * `options` on their Chrome, its channel set here and nowhere else: Chrome for Testing headless —
+ * Playwright's default —, the system Chrome visible. A headless launch without Chrome for Testing
+ * is refused, never moved to the system Chrome.
+ */
+function onChrome<O extends LaunchOptions | LaunchServerOptions>(options: O): O {
+  const headless = options.headless ?? true
+  const testing = chromium.executablePath()
+  if (headless && !existsSync(testing))
+    throw new Error(
+      `${CHROME_REFUSED}: Chrome for Testing, which every headless launch opens, is not ` +
+        `installed at ${testing}: run ${TESTING_INSTALL}.`,
+    )
+  return { ...options, channel: headless ? 'chromium' : 'chrome', executablePath: undefined }
+}
+
+/**
+ * Launches Chrome: Chrome for Testing headless, the system Chrome visible (`onChrome`). `options`
+ * are those of `chromium.launch` — `headless`, `args` —, with the channel set here and nowhere
+ * else: a channel or a browser path given is overridden.
  * Playwright's own headless shell, which `chromium.launch` opens without a channel, composites a
  * WebGPU canvas it cannot read: the device is lost right after the first frame, every
  * scene with it. Refused unless a bench, script or Chrome proof run is the entry point
@@ -54,7 +71,7 @@ export async function launchChrome(options: LaunchOptions = {}) {
 }
 
 /**
- * Launches system Chrome as `launchChrome` does, as a browser server: its process at hand — its
+ * Launches Chrome as `launchChrome` does, as a browser server: its process at hand — its
  * standard error, its exit code and signal —, for a proof that must say why the browser ended.
  * A page reaches it by `chromium.connect(server.wsEndpoint())`. Refused as `launchChrome` is.
  */
