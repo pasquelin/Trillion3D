@@ -1,7 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
-import { NO_LIGHT_INDEX } from './lightSamplerWgsl.ts'
+import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
+import { F32_SCOPE } from '../../materials/texture/shaderRunF32.fixture.ts'
+import {
+  lightSampleRayUv,
+  NO_LIGHT_INDEX,
+  packLightSample,
+  packLightSampleRay,
+  unpackTile,
+} from './lightSamplerWgsl.ts'
 import {
   LIGHT_SAMPLER_DECLS,
   NO_LIGHT_PACKED,
@@ -107,5 +115,49 @@ test('a light sample and its ray pack as laid out', () => {
       completed: true,
     }),
     0x8000 | (32 << 16) | (32 << 22),
+  )
+})
+
+// The shipped functions, run in binary32: their `vec2<f32>(…)` and `vec2<u32>(…)` are the short
+// forms', so each packs and unpacks as its reference does.
+test('the shipped light sample and ray functions pack and unpack as their references', () => {
+  const run = <T>(decl: Parameters<typeof shaderRun>[0], name: string) =>
+    shaderRun<Record<string, T>>(decl, [name], F32_SCOPE)[name]
+  const sample = { index: 1234, weight: 3.5, visible: true, guided: true, volumetric: false }
+  assert.equal(
+    run<(...v: unknown[]) => number>(packLightSample, 'packLightSample')(
+      1234,
+      3.5,
+      true,
+      true,
+      false,
+    ),
+    packLightSampleRef(sample),
+  )
+  const ray = {
+    distance: 12.5,
+    uv: [0.5, 1] as [number, number],
+    type: 2,
+    firstPerson: true,
+    completed: true,
+  }
+  const packed = packLightSampleRayRef(ray)
+  assert.equal(
+    run<(...v: unknown[]) => number>(packLightSampleRay, 'packLightSampleRay')(
+      12.5,
+      [0.5, 1],
+      2,
+      true,
+      true,
+    ),
+    packed,
+  )
+  assert.deepEqual(
+    run<(p: number) => number[]>(lightSampleRayUv, 'lightSampleRayUv')(packed),
+    unpackLightSampleRayRef(packed).uv.map(Math.fround),
+  )
+  assert.deepEqual(
+    run<(p: number) => number[]>(unpackTile, 'unpackTile')(0xabcd1234),
+    [0x1234, 0xabcd],
   )
 })
