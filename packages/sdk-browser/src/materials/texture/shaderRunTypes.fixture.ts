@@ -3,9 +3,8 @@
 // values and bindings, a structure's members, an alias's type, a literal's suffix —: by them a
 // division or a remainder of integers truncates as WGSL's does wherever it stands
 // (`shaderRunTranslator.fixture.ts`), where the runner, all doubles, knew an integer only at a
-// function's return, an index or a constructor.
-import { structMembers } from './shaderRunStructs.fixture.ts'
-import { tokens } from './shaderRunTokens.fixture.ts'
+// function's return, an index or a constructor. A program's names beyond a function's own are
+// read by `programTypes` (`shaderRunProgramTypes.fixture.ts`).
 
 /**
  * A type as the runner follows it: `u32`, `i32`, `f32`, `f16`, `bool`; a vector by its size and its
@@ -259,66 +258,4 @@ export function callType(name: string, args: readonly Type[], types: ProgramType
   if (AS_FIRST.has(name)) return args[0] ?? ''
   if (AS_ARGUMENTS.has(name)) return args.find(concreteNumber) ?? args.find(Boolean) ?? ''
   return FIXED[name] ?? ''
-}
-
-/** The type of a module declaration's value of one token, `token`: `true` or `false` a `bool`, a
- *  name the type of the value it names declared before (`values`, '' unknown), a number its
- *  literal's. */
-function valueType(token: string, values: ReadonlyMap<string, Type>): Type {
-  if (token === 'true' || token === 'false') return 'bool'
-  if (/^[A-Za-z_]/.test(token)) return values.get(token) ?? ''
-  return literalType(token)
-}
-
-/** The text of `source` outside every brace: its module-scope declarations. */
-function moduleScope(source: string) {
-  let depth = 0,
-    out = ''
-  for (const c of source) {
-    if (c === '{') depth++
-    else if (c === '}') depth--
-    else if (depth === 0) out += c
-  }
-  return out
-}
-
-/** The types of `text`'s names beyond a function's own (`ProgramTypes`), its comments left out. */
-export function programTypes(text: string): ProgramTypes {
-  const source = text.replace(/\/\/[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '')
-  const aliases = new Map<string, Type>()
-  for (const [, name, type] of source.matchAll(/\balias (\w+)\s*=\s*([^;]+);/g))
-    aliases.set(name, typeOf(tokens(type), aliases))
-  const values = new Map<string, Type>()
-  const declared = /\b(var(?:<[^>]*>)?|const|override)\s+(\w+)\s*(?::([^=;]+))?(?:=([^;]+))?;/g
-  for (const [, kind, name, type, value] of moduleScope(source).matchAll(declared)) {
-    const head = value ? tokens(value) : []
-    // A constructor's name, its long form (`vec2<f32>(…)`) read as its short one.
-    const call = TEMPLATED.test(head[0] ?? '') && head[1] === '<' ? head.indexOf('>') + 1 : 1
-    const inferred = type
-      ? typeOf(tokens(type), aliases)
-      : head.length === 1
-        ? valueType(head[0], values)
-        : head[call] === '('
-          ? callType(call > 1 ? typeOf(head.slice(0, call), aliases) : head[0], [], NO_TYPES)
-          : ''
-    values.set(name, declaredType(kind, inferred))
-  }
-  const returns = new Map<string, Type>()
-  const header = /\bfn (\w+)\s*\([^{]*\)\s*(?:->\s*(?:@\w+(?:\([^)]*\))?\s*)*([^{]+?))?\s*\{/g
-  for (const [, name, type] of source.matchAll(header))
-    returns.set(name, type ? typeOf(tokens(type), aliases) : '')
-  const structs = structMembers(source)
-  const read = new Map<string, Map<string, Type>>()
-  return {
-    aliases,
-    values,
-    returns,
-    members(name) {
-      if (read.has(name)) return read.get(name)
-      const own = structs.of(name)
-      const members = own && new Map(own.map(({ key, type }) => [key, typeOf(type, aliases)]))
-      if (members) read.set(name, members)
-      return members
-    },
-  }
 }
