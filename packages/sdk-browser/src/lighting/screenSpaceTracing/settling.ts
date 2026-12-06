@@ -47,7 +47,7 @@ export function stampScreenHistory(
     stamps.set(key, mine)
   }
   mine[trace].image = rt.gpu.reflection?.frame.image ?? -1
-  mine[trace].forget = most > 0 ? imagesToForget(most) : 0
+  mine[trace].forget = imagesToForget(most)
 }
 
 /** Whether the view's screen trace `trace` still follows its last change: it ran in the image the view's reflections staged last
