@@ -18,3 +18,11 @@ export function framesNotDrawn(run: Parameters<typeof advanceImageNumber>[0], n 
 export function imageCounted(run: Parameters<typeof advanceImageNumber>[0]) {
   advanceImageNumber(run, false, null)
 }
+
+/** A session at image `n` whose one view drew every image: its frame and images, and the view's, are all `n`. */
+export function atImage(
+  run: { frame: number; images: number; viewFrames: number; viewImages: number },
+  n: number,
+) {
+  run.frame = run.images = run.viewFrames = run.viewImages = n
+}
