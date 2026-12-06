@@ -75,8 +75,8 @@ const MODULE = 'module'
 /** What the page holds now of `system` (`Held`), the panel's other keeps of `world` beside: its
  *  module's word and each of its settings, or its effect part's. */
 function heldOf({ switch: on }: PanelSystem, world: SystemsWorld, kept: Kept): Held {
-  const words = wordsOf(world)
   if ('part' in on) return heldPart(world, on.part, kept)
+  const words = wordsOf(world)
   const held = new Map(
     Object.keys(on.settings?.off ?? {}).map((name) => [name, words.setting(name)]),
   )
