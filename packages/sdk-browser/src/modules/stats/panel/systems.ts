@@ -13,8 +13,9 @@ import { pageWordsOf } from '../../../session/world/pageWords.ts'
 export type EffectPart = Exclude<EffectKind, 'outline'>
 
 /** What the systems' rows need of a world: its modules' words, read and written at the page's
- *  priority (`world.modules`), its temporal antialiasing's level, its families of settings by
- *  their accessors (`world.<family>`), and a frame asked once one changed. */
+ *  priority (`world.modules`), its temporal antialiasing's level, its bounced light's setting, its
+ *  families of settings by their accessors (`world.<family>`), and a frame asked once one
+ *  changed. */
 export interface SystemsWorld {
   modules?: {
     set(name: EngineModuleName, value: ModuleOption): void
@@ -26,6 +27,7 @@ export interface SystemsWorld {
     }
   }
   temporalAntialiasing?: unknown
+  bounce?: unknown
   invalidate?(): void
 }
 
@@ -40,10 +42,11 @@ export interface SettingsSwitch {
   readonly isOn: (values: Readonly<Record<string, unknown>>) => boolean
 }
 
-/** How a system is switched: the module it is (`world.modules`), a part of the effects module (one
- *  word of the page for every part), or its settings (`SettingsSwitch`). */
+/** How a system is switched: the module it is (`world.modules`), with the settings that turn it
+ *  off beside its word where it has some, a part of the effects module (one word of the page for
+ *  every part), or its settings (`SettingsSwitch`). */
 type SystemSwitch =
-  | { readonly module: EngineModuleName }
+  | { readonly module: EngineModuleName; readonly settings?: SettingsSwitch }
   | { readonly part: EffectPart }
   | { readonly settings: SettingsSwitch }
 
@@ -97,6 +100,16 @@ const ANTIALIASING: SystemSwitch = {
   },
 }
 
+/** The bounced light's own setting (`world.bounce`, the registry's `bounce`), which turns it off
+ *  beside its module's word: off `false`, on `true`. */
+const BOUNCE: SettingsSwitch = {
+  read: ({ bounce }) => (typeof bounce === 'boolean' ? { bounce } : undefined),
+  write: (world, written) => void (world.bounce = written.bounce),
+  off: { bounce: false },
+  on: { bounce: true },
+  isOn: (values) => values.bounce === true,
+}
+
 /** The passes the lights alone run, beside their lists: their shadow maps, their shafts, their
  *  patterns' and rectangles' atlases. Their light in the lit pass is drawn there with the rest. */
 const LIGHT_PASSES = [
@@ -108,7 +121,7 @@ const LIGHT_PASSES = [
 
 /**
  * THE SYSTEMS THE PANEL TURNS OFF, in the frame's order: each a module of the engine where it is
- * one, else its settings, and the GPU time of its passes beside it. The lamps, the surface atlas and
+ * one — the bounced light with its own setting beside (`world.bounce`) —, else its settings, and the GPU time of its passes beside it. The lamps, the surface atlas and
  * the local exposure are settings of their own (`directLights`, `surfaceAtlasOn`, `localExposure`);
  * the air and the clouds, the light shafts and the traced translucency are the quality's settings
  * (the sky module's parts are the scene's own sky, whose word would switch the module on). The
@@ -121,7 +134,7 @@ export const PANEL_SYSTEMS: readonly PanelSystem[] = [
     cost: { stages: ['lightLists'], passes: LIGHT_PASSES },
   },
   { id: 'shadows', switch: { module: 'shadows' }, cost: { passes: [/^pagedShadow\./] } },
-  { id: 'bounce', switch: { module: 'bounce' }, cost: { stages: ['bounce'] } },
+  { id: 'bounce', switch: { module: 'bounce', settings: BOUNCE }, cost: { stages: ['bounce'] } },
   {
     id: 'surfaceAtlas',
     switch: flag('surfaceAtlas', 'surfaceAtlasOn'),
@@ -210,6 +223,12 @@ export const systemOf = (id: string) => PANEL_SYSTEMS.find((system) => system.id
  *  (off whole, or that part), one of its settings the editor's value. */
 function decidedAbove({ switch: on }: PanelSystem, world: SystemsWorld) {
   const words = pageWordsOf(world)
+  const settings = settingsOf(on)
+  if (
+    settings &&
+    Object.keys(settings.off).some((name) => words?.setting(name, 'editor') !== undefined)
+  )
+    return true
   if ('module' in on) {
     const { by } = world.modules!.state(on.module)
     return by === 'editor' || typeof by === 'object'
@@ -218,7 +237,7 @@ function decidedAbove({ switch: on }: PanelSystem, world: SystemsWorld) {
     const word = words?.module('effects', 'editor')
     return word === false || (!!word && typeof word === 'object' && on.part in word)
   }
-  return Object.keys(on.settings.off).some((name) => words?.setting(name, 'editor') !== undefined)
+  return false
 }
 
 /** Whether `world` has what switches `system`, the system it is drawn by runs, and the page's word
@@ -229,22 +248,30 @@ export function systemApplies(system: PanelSystem, world: SystemsWorld): boolean
   return switchable(system, world) && !decidedAbove(system, world)
 }
 
+/** The settings `on` switches, alone or beside its module's word; none for an effect part. */
+export const settingsOf = (on: SystemSwitch) => ('part' in on ? undefined : on.settings)
+
 /** Whether `world` has what switches `system`: its modules, its level, its family and its fields. */
 function switchable({ switch: on }: PanelSystem, world: SystemsWorld) {
-  if ('module' in on || 'part' in on) return !!world.modules
-  const values = on.settings.read(world)
-  return !!values && Object.keys(on.settings.off).every((field) => field in values)
+  const settings = settingsOf(on)
+  const values = settings?.read(world)
+  if (settings && !(values && Object.keys(settings.off).every((field) => field in values)))
+    return false
+  return 'module' in on || 'part' in on ? !!world.modules : true
 }
 
-/** Whether `system` runs in `world` as its words and settings resolve now. */
+/** Whether `system` runs in `world` as its words and settings resolve now: its module's word and,
+ *  where it has some, its settings all on. */
 export function systemOn({ switch: on }: PanelSystem, world: SystemsWorld) {
+  const settings = settingsOf(on)
+  const values = settings?.read(world)
+  if (settings && !(values && settings.isOn(values))) return false
   if ('module' in on) return !!world.modules?.state(on.module).enabled
   if ('part' in on) {
     const state = world.modules?.state('effects')
     return !!state?.enabled && state.parts[on.part] !== false
   }
-  const values = on.settings.read(world)
-  return !!values && on.settings.isOn(values)
+  return true
 }
 
 /**
