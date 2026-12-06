@@ -9,8 +9,7 @@
  */
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { noiseFrame, viewFrames } from '../../frame/render/noiseFrame.ts'
-import { viewKey } from '../../frame/backend/state/viewKey.ts'
+import { noiseFrame } from '../../frame/render/noiseFrame.ts'
 import type {
   PagedShadowMarkingFrontSamples,
   PagedShadowMarkingSamples,
@@ -144,23 +143,30 @@ export function letGoEarlySamples(rt: WebgpuPagesRuntime) {
   letGoEarly(early.front.get(rt))
 }
 
-/** The fog's volume each view's last image drew its samples into, keyed on the view (`viewKey`):
- *  its number is the view's own (`viewFrames`), which another view's frame may share. */
-const fogVolumes = new WeakMap<object, SampledVolumeBinding>()
+/** The fog's volume each runtime's last image drew its samples into, and the session's frame it
+ *  drew them in (`run.frame`): the binding's own number is its view's (`viewFrames`), which another
+ *  view's frame may share. Written in place. */
+const fogVolumes = new WeakMap<
+  WebgpuPagesRuntime,
+  { binding: SampledVolumeBinding; frame: number }
+>()
 
 /** Keeps the fog's volume this image drew, `undefined` where it drew none. */
 export function holdVolumeFog(rt: WebgpuPagesRuntime, binding: SampledVolumeBinding | undefined) {
-  if (binding) fogVolumes.set(viewKey(rt.gpu), binding)
-  else fogVolumes.delete(viewKey(rt.gpu))
+  if (!binding) return void fogVolumes.delete(rt)
+  const held = fogVolumes.get(rt)
+  if (!held) return void fogVolumes.set(rt, { binding, frame: rt.run.frame })
+  held.binding = binding
+  held.frame = rt.run.frame
 }
 
 /** The fog's volume of this image if its samples were drawn: what the fog's scatter and the
  *  translucent light volume's injection read. */
 export function sampledVolumeFog(rt: WebgpuPagesRuntime) {
-  const binding = fogVolumes.get(viewKey(rt.gpu))
-  return binding && binding.drawn === binding.image && binding.image === viewFrames(rt.run)
-    ? binding
-    : undefined
+  const held = fogVolumes.get(rt)
+  if (!held || held.frame !== rt.run.frame) return undefined
+  const { binding } = held
+  return binding.drawn === binding.image ? binding : undefined
 }
 
 /** The draws of the strands' samples the hair's lighting reads, and how many each sample holds. */
