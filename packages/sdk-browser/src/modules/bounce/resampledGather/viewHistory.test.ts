@@ -12,7 +12,7 @@ import { beginGatherImage, endGatherImage, heldOf } from './frame.ts'
 // Mutant: the image numbered by the session's frames (`run.frame`), red — the frame another view
 // draws between two of this view's leaves no image before, and its histories start again at each.
 test('a view drawn beside another numbers its gather by its own frames, and continues the histories of its image before', () => {
-  const noise = { ...noiseClock() }
+  const noise = noiseClock()
   const rt = { run: { frame: 10, gate: { hold: { noise } } } } as unknown as WebgpuPagesRuntime
   const state = heldOf({ gpu: {} } as WebgpuPagesRuntime)
   Object.assign(state.ready, { temporal: true, accumulates: true })

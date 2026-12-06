@@ -114,7 +114,7 @@ test('each submit commits what its own encoder wrote, whatever was encoded after
 // draws between two of this view's leave no image before, and its history starts again at each.
 test('a view drawn beside another numbers its runs by its own images, and reads the history of the one before', () => {
   const { signal, encode } = denoiser()
-  const noise = { ...noiseClock() }
+  const noise = noiseClock()
   const rt = {
     run: { images: 10, gate: { hold: { noise } } },
     gpu: { reflection: { frame: {} } },
