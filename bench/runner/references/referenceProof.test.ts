@@ -7,7 +7,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { encodePng } from '../../../packages/sdk-node/src/image/png.mts'
 import { sha256 } from '../../../packages/sdk-node/src/compiler/provenance.mts'
-import { againstReference, referenceLines, sceneReference } from './referenceProof.ts'
+import {
+  againstReference,
+  referenceLines,
+  refuseOtherBrowser,
+  sceneReference,
+} from './referenceProof.ts'
 import { imageSettings, referenceImage, type ReferenceRecord } from './referenceStore.ts'
 import { rapport } from '../summary/summaryTestFixtures.ts'
 import type { BenchSettings } from '../harness/benchSettings.ts'
@@ -30,6 +35,7 @@ function stored(settings: BenchSettings, pose: unknown) {
     scene: 'scene-test',
     commit: 'abcdef0123456789',
     dirty: false,
+    browser: '131.0.6778.33',
     pathVersion: 1,
     settings: imageSettings(settings),
     views: { salon: view },
@@ -97,4 +103,16 @@ test('an image off git that is not the one its record names is refused, before a
     () => sceneReference(report, dir, ['salon'], empty),
     /no reference image .*abcdef012345/,
   )
+})
+
+test("a run on another browser than the reference's is refused, both named", () => {
+  const report = rapport({})
+  const { record } = stored(report.settings, report.series[0].pose)
+  assert.doesNotThrow(() => refuseOtherBrowser(record, '131.0.6778.33'))
+  assert.throws(
+    () => refuseOtherBrowser(record, '140.0.7339.16'),
+    /drawn on Chrome 131\.0\.6778\.33, this run opens Chrome 140\.0\.7339\.16/,
+  )
+  const unnamed = { ...record, browser: undefined } as unknown as ReferenceRecord
+  assert.throws(() => refuseOtherBrowser(unnamed, '131.0.6778.33'), /names no browser/)
 })
