@@ -24,19 +24,17 @@ const remainder = (as: (x: number) => number) => (a: number, b: number) => {
     y = as(b)
   return y === 0 || (x === -(2 ** 31) && y === -1) ? 0 : as(x % y)
 }
-/** The quotient of abstract integers truncated toward zero, exact: the dividend less its
- *  remainder is a multiple of `b` a double holds, so its division rounds nothing; `a` where `b` is
- *  zero; no −0 (`0/-2`, an integer has none). */
-const abstractQuotient = (a: number, b: number) => (b === 0 ? a : (a - (a % b)) / b + 0)
-/** The product of abstract integers, exact as WGSL's 64-bit one, never wrapped to a word: a
- *  double's product is the exact one rounded once, as `Number(BigInt(a) * BigInt(b))` gives it,
- *  exact up to 2⁵³; no −0 (`0*-2`). */
-const abstractProduct = (a: number, b: number) => a * b + 0
 const asU32 = (x: number) => x >>> 0
 const asI32 = (x: number) => x | 0
-/** An abstract integer as `remainder` reads it: its exact value, held by a double, no −0 (an integer
- *  has none). */
+/** An abstract integer as `remainder` reads it, and as its quotient and product give it: its exact
+ *  value, held by a double, no −0 (`0/-2`, `0*-2`: an integer has none). */
 const asAbstract = (x: number) => x + 0
+/** The quotient of abstract integers truncated toward zero, exact: the dividend less its
+ *  remainder is a multiple of `b` a double holds, so its division rounds nothing; `a` where `b` is
+ *  zero. */
+const abstractQuotient = (a: number, b: number) => (b === 0 ? a : asAbstract((a - (a % b)) / b))
+/** The product of abstract integers, never wrapped to a word: exact up to 2⁵³. */
+const abstractProduct = (a: number, b: number) => asAbstract(a * b)
 
 const sum = (a: number, b: number) => a + b
 const difference = (a: number, b: number) => a - b
