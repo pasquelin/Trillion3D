@@ -192,7 +192,7 @@ export function encodeClear(
     const size = { x: levelSide(target.size.x, level), y: levelSide(target.size.y, level) }
     if (debug && target.format === 'rgba16float') {
       const { layout, pipeline } = clearProgram(device)
-      const sizes = uniformBuffer(device, 'Trillion3D rect light picture clear sizes', 16)
+      const sizes = uniformBuffer(device, `${RECT_ATLAS_CLEAR_PASS} sizes`, 16)
       device.queue.writeBuffer(sizes, 0, new Uint32Array([size.x, size.y, 0, 0]))
       retire(device, sizes)
       const pass = encoder.beginComputePass({ label: RECT_ATLAS_CLEAR_PASS })
