@@ -79,6 +79,8 @@ test('a run the reference cannot judge is refused by name, never scored', () => 
   const report = rapport({})
   const { dir } = stored(report.settings, report.series[0].pose)
   assert.throws(() => sceneReference({ ...report, scene: 'other' }, dir), /no reference image/)
+  const visible = { ...report, scene: 'other', settings: { ...report.settings, visible: true } }
+  assert.throws(() => sceneReference(visible, dir), /draw it: .*--scene other --visible$/)
   const wider = { ...report, settings: { ...report.settings, width: 1280 } }
   assert.throws(() => sceneReference(wider, dir), /width differ/)
   const moving = { ...report, settings: { ...report.settings, movingCamera: true } }
@@ -112,17 +114,19 @@ test('an image off git that is not the one its record names is refused, before a
 test("a run on another browser than the reference's is refused, both named", () => {
   const report = rapport({})
   const { record } = stored(report.settings, report.series[0].pose)
-  assert.doesNotThrow(() => refuseOtherBrowser(record, chromeName(chrome131)))
+  assert.doesNotThrow(() => refuseOtherBrowser(record, chromeName(chrome131), false))
   const newer = chromeName({ version: () => '140.0.7339.16' })
   assert.throws(
-    () => refuseOtherBrowser(record, newer),
+    () => refuseOtherBrowser(record, newer, false),
     /drawn on Chrome for Testing 131\.0\.6778\.33, this run opens Chrome for Testing 140\.0\.7339\.16/,
   )
-  // The system Chrome, opened visible, at Chrome for Testing's very number.
+  // The system Chrome, opened visible, at Chrome for Testing's very number: redrawn visible, the
+  // reference is drawn on the run's own Chrome, and the next run is not refused again.
   assert.throws(
-    () => refuseOtherBrowser(record, chromeName(chrome131, false)),
-    /drawn on Chrome for Testing 131\.0\.6778\.33, this run opens Chrome 131\.0\.6778\.33/,
+    () => refuseOtherBrowser(record, chromeName(chrome131, false), true),
+    /drawn on Chrome for Testing 131\.0\.6778\.33, this run opens Chrome 131\.0\.6778\.33; redraw it: .*--scene scene-test --visible$/,
   )
+  assert.throws(() => refuseOtherBrowser(record, newer, false), /--scene scene-test$/)
 })
 
 test('a reference that names no browser is refused before any browser opens', () => {

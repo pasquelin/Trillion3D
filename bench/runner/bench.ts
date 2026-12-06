@@ -102,7 +102,7 @@ async function main() {
     onFreshPage({ headless: !settings.visible, args: FLAGS }, target, run, (tab, browser) => {
       const opened = chromeName(browser, !settings.visible)
       report.provenance.browser = opened
-      if (reference) refuseOtherBrowser(reference, opened)
+      if (reference) refuseOtherBrowser(reference, opened, settings.visible)
       tab.on('pageerror', (e) =>
         report.errors.push({ kind: 'pageerror', message: String(e.message) }),
       )
