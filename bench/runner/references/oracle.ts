@@ -14,7 +14,7 @@ import { existsSync } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import type { CameraPose } from '../../../packages/sdk-core/src/contracts/base.ts'
-import { launchChrome } from '../harness/chrome.ts'
+import { chromeName, launchChrome } from '../harness/chrome.ts'
 import { ENGINES, resolveCache } from '../harness/sideOptions.ts'
 import { VIEWS, poseAt } from '../trajectory/poses.ts'
 import { parseArgs } from '../harness/flags.ts'
@@ -110,8 +110,7 @@ async function main() {
     startedAt: new Date().toISOString(),
     command: `node bench/runner/references/oracle.ts ${args.join(' ')}`,
     head: git(REPOSITORY_ROOT, 'rev-parse', 'HEAD'),
-    // Chrome for Testing headless, the system Chrome visible (`harness/chrome.ts`).
-    browser: browser.version(),
+    browser: chromeName(browser, !visible),
     settings,
     views: [],
   }

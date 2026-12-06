@@ -56,7 +56,7 @@ export function refuseOtherBrowser(record: ReferenceRecord, browser: string) {
   if (record.browser === browser) return
   throw refusedOn(
     record.scene,
-    `the reference was drawn on Chrome ${record.browser}, this run opens Chrome ${browser}; ` +
+    `the reference was drawn on ${record.browser}, this run opens ${browser}; ` +
       `redraw it: ${drawIt(record.scene)}`,
   )
 }

@@ -8,7 +8,7 @@
 // records machine load at each series boundary. Caller judges if the machine was quiet.
 import { mkdir } from 'node:fs/promises'
 import type { Page } from 'playwright'
-import { onFreshPage } from './harness/chrome.ts'
+import { chromeName, onFreshPage } from './harness/chrome.ts'
 import { PATH_VERSION, VIEWS, poseAt, trajectoryPoses } from './trajectory/poses.ts'
 import { assetsManifest, readsCache } from './assets/scene.ts'
 import { equipSides, readOptions, resolveMounts } from './harness/options.ts'
@@ -100,9 +100,9 @@ async function main() {
   const target = { url: `http://127.0.0.1:${port}/`, width, height, dpr }
   const onPage = <T>(run: (page: Page) => Promise<T>): Promise<T> =>
     onFreshPage({ headless: !settings.visible, args: FLAGS }, target, run, (tab, browser) => {
-      const version = browser.version()
-      report.provenance.browser = version
-      if (reference) refuseOtherBrowser(reference, version)
+      const opened = chromeName(browser, !settings.visible)
+      report.provenance.browser = opened
+      if (reference) refuseOtherBrowser(reference, opened)
       tab.on('pageerror', (e) =>
         report.errors.push({ kind: 'pageerror', message: String(e.message) }),
       )
