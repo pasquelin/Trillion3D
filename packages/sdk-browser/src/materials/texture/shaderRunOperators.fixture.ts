@@ -25,8 +25,9 @@ const remainder = (as: (x: number) => number) => (a: number, b: number) => {
   return y === 0 || (x === -(2 ** 31) && y === -1) ? 0 : as(x % y)
 }
 /** The quotient of abstract integers truncated toward zero, exact: the dividend less its remainder is
- *  a multiple of `b` a double holds, so its division rounds nothing; `a` where `b` is zero. */
-const abstractQuotient = (a: number, b: number) => (b === 0 ? a : (a - (a % b)) / b)
+ *  a multiple of `b` a double holds, so its division rounds nothing; `a` where `b` is zero; no −0
+ *  (`0/-2`, an integer has none). */
+const abstractQuotient = (a: number, b: number) => (b === 0 ? a : (a - (a % b)) / b + 0)
 const asU32 = (x: number) => x >>> 0
 const asI32 = (x: number) => x | 0
 /** An abstract integer as `remainder` reads it: its exact value, held by a double, no −0 (an integer
