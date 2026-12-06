@@ -1,5 +1,6 @@
 import { retire } from '../../../gpu/core/frameRetire.ts'
 import {
+  LIGHT_HEADER_FORWARD,
   LIGHT_KIND,
   LIGHT_SETTINGS,
   SCENE_LIGHT_FLOATS,
@@ -113,8 +114,10 @@ function writeBlock(
   device.queue.writeBuffer(buffer, at, block)
 }
 
-/** The count of lights the buffer's header holds while the lights are off (`WebgpuLightState.lampsOn`). */
-const NO_LIGHT = new Uint32Array(1)
+/** The header words the store writes while the lights are off (`WebgpuLightState.lampsOn`): no light
+ *  counted and no forward sun (`LIGHT_HEADER_FORWARD`), so no reader of that sun — the water, the
+ *  clouds' shadow — lights by one turned off. */
+const NO_LIGHT = new Uint32Array(LIGHT_HEADER_FORWARD + 1)
 
 /**
  * Pushes the store to the GPU if and only if its revision has changed since the last image, or the
