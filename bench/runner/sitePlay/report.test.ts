@@ -79,7 +79,10 @@ const SETUP = {
     display: { width: 1566, height: 1054, dpr: 2 },
     ...{ lang: 'en', isolation: true, warmSeconds: 10, passes: 3, reload: false, details: false },
   },
-  engine: { kind: 'site', root: '/engine', commit: 'abc', subject: 'a commit', dirty: [] },
+  engine: {
+    ...{ kind: 'site', root: '/engine', commit: 'abc', subject: 'a commit' },
+    ...{ dirty: [], fromSite: [] },
+  },
   site: { dir: '/site', commit: 'def' },
   machine: { power: 'AC Power', driver: null, busy: null },
   turnHeights: 1,
@@ -89,11 +92,11 @@ const SETUP = {
 
 /** The report of `reads` written under a folder of the test's own, removed after it: its
  *  Markdown, and its JSON read back. */
-function reportOf(t: TestContext, reads: ReturnType<typeof read>[]) {
+function reportOf(t: TestContext, reads: ReturnType<typeof read>[], setup = SETUP) {
   const dir = mkdtempSync(join(tmpdir(), 'trillion3d-site-play-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const result = { url: 'http://page', chrome: '1', reads, stopped: null, console: [] }
-  const text = writeReport(join(dir, 'play'), SETUP, result as unknown as Result)
+  const text = writeReport(join(dir, 'play'), setup, result as unknown as Result)
   return { text, json: JSON.parse(readFileSync(join(dir, 'play.json'), 'utf8')) }
 }
 
@@ -152,4 +155,15 @@ test('a play’s folder is made for it, and removed again where the play throws'
   assert.equal(existsSync(files), false, 'no empty folder left by a refusal')
   assert.equal(await inPlayFolder(files, async () => 'read'), 'read')
   assert.ok(existsSync(files), 'kept with what the play wrote')
+})
+
+// Mutant: what the tree took from the built site left unsaid, red on the engine's line.
+test('a built resource taken from the built site is said on the engine’s line', (t) => {
+  const engine = { ...SETUP.engine, fromSite: ['trillion3d-compiler.wasm'] }
+  const { text } = reportOf(t, [read(1, 25, drawn(LEVELS))], { ...SETUP, engine })
+  assert.match(
+    text,
+    /^- engine: .*, trillion3d-compiler\.wasm from the built site's runtime \(the same compiler sources\)$/m,
+  )
+  assert.doesNotMatch(reportOf(t, [read(1, 25, drawn(LEVELS))]).text, /from the built site/)
 })

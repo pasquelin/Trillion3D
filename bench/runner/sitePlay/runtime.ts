@@ -8,12 +8,14 @@
 // site's `.engine`, which stays as it is. The portal, the site's other build into the same folder,
 // is built beside them the same way (its entry read off `scripts/docs/build-portal.ts`, its import
 // of the engine left external, `./engine.js`): the home page loads it, and every page is reached
-// from there.
+// from there. What a `.inline.ts` module of the site computes at build time under Node reads its
+// `#engine/` in the chosen engine too (`readSiteOnEngine`): the charts the gallery lists are its.
 import { copyFileSync, existsSync, readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { build, type BuildOptions, type Plugin } from 'esbuild'
 import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
+import { readSiteOnEngine } from '../../dawn/page/sitePage.ts'
 
 /** The site's runtime and portal builds, its plugin of the modules computed at build time, and
  *  that of the engine's import its portal leaves external with the loader of its program texts. */
@@ -101,13 +103,18 @@ export async function engineLists(engine: string) {
   }
 }
 
-/** `#engine/<path>` read under `engine`, the checkout chosen, whatever the site's `.engine` holds. */
+/** How a build says the chosen engine lacks a file the site imports (`engineAt`). */
+const LACKS = 'the engine has no '
+
+/** `#engine/<path>` read under `engine`, the checkout chosen, whatever the site's `.engine` holds;
+ *  a path it lacks an error of the build's (`LACKS`). */
 const engineAt = (engine: string): Plugin => ({
   name: 'site-play-engine',
   setup(bundler) {
-    bundler.onResolve({ filter: /^#engine\// }, ({ path }) => ({
-      path: join(engine, path.slice('#engine/'.length)),
-    }))
+    bundler.onResolve({ filter: /^#engine\// }, ({ path }) => {
+      const file = join(engine, path.slice('#engine/'.length))
+      return existsSync(file) ? { path: file } : { errors: [{ text: `${LACKS}${file}` }] }
+    })
   },
 })
 
@@ -133,18 +140,26 @@ const siteModule = async <T>(site: string, file: string) =>
 const siteEntries = (site: string, file: string, engine: string) =>
   Object.fromEntries(buildEntries(readFileSync(join(site, file), 'utf8'), engine, file))
 
+/** The first file the engine at `engine` lacks of those a failed build (`error`) imports. */
+function lacking(error: unknown) {
+  const { errors } = error as { errors?: { text: string }[] }
+  return errors?.find(({ text }) => text.startsWith(LACKS))?.text.slice(LACKS.length)
+}
+
 /**
  * The site's portal (`SITE_PORTAL`) built into `outdir` with the engine at `engine`, as the site
  * builds it: `portal.js` and the areas it imports on demand as `portal-*.js` chunks; its import of
  * the engine left external, `./engine.js` beside it (the site's own plugin, first), the rest of
- * `#engine/` read in the chosen engine.
+ * `#engine/` read in the chosen engine. Its API reference (`site/content/reference/api.json`,
+ * which `usage.inline.ts` reads) is the site's file, generated from the site's own `.engine`, not
+ * the chosen one. Refused, by the file it lacks, for an engine older than the portal.
  */
 async function buildPortal(site: string, engine: string, outdir: string, inline: Plugin) {
   const { externalEngine, PROGRAM_TEXT } = await siteModule<{
     externalEngine: Plugin
     PROGRAM_TEXT: BuildOptions['loader']
   }>(site, SITE_EXTERNAL)
-  await build({
+  const portal = build({
     ...COMMON,
     absWorkingDir: site,
     entryPoints: siteEntries(site, SITE_PORTAL, engine),
@@ -156,6 +171,35 @@ async function buildPortal(site: string, engine: string, outdir: string, inline:
     plugins: [externalEngine, engineAt(engine), inline],
     loader: PROGRAM_TEXT,
   })
+  await portal.catch((error: unknown) => {
+    const file = lacking(error)
+    if (!file) throw error
+    throw new Error(
+      `SITE_PLAY_RUNTIME: the engine at ${engine} is older than the site's portal: it has no ` +
+        `${file}; play a later one`,
+      { cause: error },
+    )
+  })
+}
+
+/** The built site's runtime, and why its compiler may not be the chosen engine's (`compiler.ts`),
+ *  null where it is. */
+interface SiteRuntime {
+  dir: string
+  compilerDiffers: string | null
+}
+
+/** Where a built resource the engine at `engine` lacks (`unbuilt`) is copied from: the built
+ *  site's runtime (`site`) where it lies there; refused where its compiler is not the engine's. */
+function fromSiteRuntime(engine: string, unbuilt: readonly string[], site: SiteRuntime) {
+  const held = unbuilt.filter((name) => existsSync(join(site.dir, name)))
+  if (held.length && site.compilerDiffers)
+    throw new Error(
+      `SITE_PLAY_RUNTIME: the engine at ${engine} holds no ${held.join(', ')} (a local setup ` +
+        `builds it), and the built site's is not its: ${site.compilerDiffers}; build it in the ` +
+        'engine (pnpm run build:compiler-wasm) or play an engine with the same compiler sources',
+    )
+  return held
 }
 
 /**
@@ -164,20 +208,24 @@ async function buildPortal(site: string, engine: string, outdir: string, inline:
  * (`engineLists`) each standalone as `<name>.js` beside them, and the site's portal
  * (`buildPortal`) — three builds into one flat folder —, then its resources and the third parties'
  * notices copied beside; a built resource the engine does not hold (the compiler, which only a
- * local setup builds) is copied from the built site's runtime, `siteRuntime`, where it lies.
+ * local setup builds) is copied from the built site's runtime (`fromSiteRuntime`). Every build
+ * ends before a failure goes on: the tree is removed then, with nothing writing in it. Returns
+ * the names taken from the built site.
  */
 export async function buildRuntime(
   site: string,
   engine: string,
   outdir: string,
-  siteRuntime: string,
+  siteRuntime: SiteRuntime,
 ) {
   const pages = siteEntries(site, SITE_BUILD, engine)
   const [{ workers, resources, unbuilt }, { inlineModules }] = await Promise.all([
     engineLists(engine),
     siteModule<{ inlineModules: Plugin }>(site, SITE_INLINE),
   ])
-  await Promise.all([
+  const fromSite = fromSiteRuntime(engine, unbuilt, siteRuntime)
+  readSiteOnEngine(site, engine)
+  const builds = await Promise.allSettled([
     build({
       ...COMMON,
       absWorkingDir: site,
@@ -189,9 +237,11 @@ export async function buildRuntime(
     build({ ...COMMON, absWorkingDir: site, entryPoints: workers, outdir, entryNames: '[name]' }),
     buildPortal(site, engine, outdir, inlineModules),
   ])
-  const fromSite = unbuilt.map((name) => join(siteRuntime, name)).filter((one) => existsSync(one))
-  for (const resource of [...resources, ...fromSite])
-    copyFileSync(resource, join(outdir, basename(resource)))
+  const failed = builds.find((one) => one.status === 'rejected')
+  if (failed) throw failed.reason
+  const copied = [...resources, ...fromSite.map((name) => join(siteRuntime.dir, name))]
+  for (const resource of copied) copyFileSync(resource, join(outdir, basename(resource)))
   const notices = join(engine, 'THIRD_PARTY_NOTICES.md')
   if (existsSync(notices)) copyFileSync(notices, join(outdir, basename(notices)))
+  return fromSite
 }

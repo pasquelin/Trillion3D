@@ -12,6 +12,7 @@ import { commitEngine, engineRoot, gitSays } from '../../dawn/page/engineRoot.ts
 import { CHART_FOLDER, type EngineChoice } from './options.ts'
 import { buildRuntime, ENGINE_SCRIPTS } from './runtime.ts'
 import { buildChartPage } from './chartPage.ts'
+import { compilerDiffers, type CompilerSide } from './compiler.ts'
 
 /** The built site's runtime: the one entry a scratch tree builds instead of linking. */
 const RUNTIME = 'runtime'
@@ -39,13 +40,15 @@ export function linkPlan(built: string, names: readonly string[], tree: string) 
 }
 
 /** The engine a tree runs: whose, read where, its commit and subject (`null` where git cannot
- *  say), and its files changed from that commit. */
+ *  say), its files changed from that commit, and the built resources its runtime took from the
+ *  built site's (`buildRuntime`). */
 export interface EngineIdentity {
   kind: EngineChoice['kind']
   root: string
   commit: string | null
   subject: string | null
   dirty: string[]
+  fromSite: string[]
 }
 
 /** The engine the site's own runtime was built from: its `.engine` checkout, as git says it. */
@@ -53,7 +56,7 @@ function siteEngine(site: string): EngineIdentity {
   const root = join(site, '.engine')
   const commit = gitSays(root, 'rev-parse', 'HEAD')
   const subject = commit && gitSays(root, 'log', '-1', '--format=%s')
-  return { kind: 'site', root, commit, subject, dirty: [] }
+  return { kind: 'site', root, commit, subject, dirty: [], fromSite: [] }
 }
 
 /** A tree served to the page: its root, the engine it runs, and what removes it. */
@@ -105,8 +108,16 @@ export async function pageTree(
     if (chart) await buildChartPage(source.root, chart, join(tree, CHART_FOLDER))
     mkdirSync(tree, { recursive: true })
     for (const { link, target } of plan) symlinkSync(target, link)
-    await buildRuntime(site, source.root, join(tree, RUNTIME), join(built, RUNTIME))
-    return { root: tree, engine: { kind: engine.kind, ...source }, remove }
+    const played: CompilerSide =
+      engine.kind === 'checkout'
+        ? { dir: source.root, rev: 'HEAD', worktree: true }
+        : { dir: REPOSITORY_ROOT, rev: source.commit, worktree: false }
+    const siteSide = { dir: join(site, '.engine'), rev: 'HEAD', worktree: true }
+    const fromSite = await buildRuntime(site, source.root, join(tree, RUNTIME), {
+      dir: join(built, RUNTIME),
+      compilerDiffers: compilerDiffers(siteSide, played),
+    })
+    return { root: tree, engine: { kind: engine.kind, ...source, fromSite }, remove }
   } catch (error) {
     remove()
     throw error
