@@ -56,9 +56,11 @@ export function typeOf(type: readonly string[], aliases: ReadonlyMap<string, Typ
   const [head = ''] = type
   const args = templateOf(type)
   // A vector or a matrix in its long form is its short one, its component an alias's type too.
-  const component = args && (LETTER[typeOf(args[0], aliases)] ?? '')
-  if (/^vec[234]$/.test(head)) return args ? head + component : ''
-  if (/^mat[234]x[234]$/.test(head)) return head + (component || 'f')
+  if (TEMPLATED.test(head)) {
+    const component = args ? (LETTER[typeOf(args[0], aliases)] ?? '') : ''
+    if (head[0] === 'v') return args ? head + component : ''
+    return head + (component || 'f')
+  }
   if (head === 'array' && args)
     return `array<${typeOf(args[0], aliases)}${args[1] ? `,${args[1].join('')}` : ''}>`
   if (head === 'ptr' && args) return `ptr<${typeOf(args[1] ?? [], aliases)}>`
