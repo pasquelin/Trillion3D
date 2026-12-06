@@ -33,6 +33,9 @@ const dot = (a: Value, b: Value) =>
 const eachRounded = (fn: (...x: number[]) => number) =>
   each((...x) => single(fn(...(x as number[]))))
 
+/** A value converted to `f32`, as a float whatever it was. */
+const toF32 = (x: unknown) => Math.fround(Number(x))
+
 /** A vector's direction, a scalar's sign: a vector in gives a vector out. */
 function normalize(v: number): number
 function normalize(v: number[]): number[]
@@ -46,10 +49,10 @@ function normalize(v: number | number[]): number | number[] {
 export const F32_SCOPE = {
   $b: (op: string, a: Value, b: Value) => builtins.$b(op, a, b, Math.fround),
   // A conversion to `f32` is a float whatever it converts: a word past 2²⁴ rounds.
-  f32: each((x) => Math.fround(Number(x))),
-  vec2f: vector(2, (x) => Math.fround(Number(x))),
-  vec3f: vector(3, (x) => Math.fround(Number(x))),
-  vec4f: vector(4, (x) => Math.fround(Number(x))),
+  f32: each(toF32),
+  vec2f: vector(2, toF32),
+  vec3f: vector(3, toF32),
+  vec4f: vector(4, toF32),
   dot,
   cross: (a: Value, b: Value) => cross(num(a), num(b)),
   // A scalar's length is its magnitude, its normal its sign.
