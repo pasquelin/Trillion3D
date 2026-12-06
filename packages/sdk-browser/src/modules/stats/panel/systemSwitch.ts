@@ -1,4 +1,5 @@
 import type { ModuleOption } from '../../../../../sdk-core/src/modules/descriptor.ts'
+import type { EngineModuleName } from '../../../../../sdk-core/src/modules/table.ts'
 import { pageWordsOf, type PageWords } from '../../../session/world/pageWords.ts'
 import {
   systemOn,
@@ -32,18 +33,20 @@ function heldPart(words: PageWords, part: EffectPart, kept: Kept): Held {
   ])
 }
 
+/** The page's word on module `name` written back: `word`, or none where it is none. */
+const setOrClear = (world: SystemsWorld, name: EngineModuleName, word: ModuleOption) =>
+  word === undefined ? world.modules!.clear(name) : world.modules!.set(name, word)
+
 /** The effects' word given back for `part`: its entry as `held` had it; once no entry is left, the
  *  whole word the page held, or none. */
 function restorePart(world: SystemsWorld, part: EffectPart, held: Held) {
-  const modules = world.modules!
   const parts = partsOf(wordsOf(world).module('effects'))
   const entry = held.get('entry')
   if (entry === undefined) delete parts[part]
   else parts[part] = entry
-  if (Object.keys(parts).length) return modules.set('effects', parts as ModuleOption)
+  if (Object.keys(parts).length) return world.modules!.set('effects', parts as ModuleOption)
   const whole = held.get('whole') as ModuleOption
-  if (whole === undefined) modules.clear('effects')
-  else modules.set('effects', typeof whole === 'object' ? {} : whole)
+  setOrClear(world, 'effects', typeof whole === 'object' ? {} : whole)
 }
 
 /** The settings of `settings` as the page held them (`held`), each none it held cleared. */
@@ -63,11 +66,8 @@ function heldOf({ switch: on }: PanelSystem, world: SystemsWorld, kept: Kept): H
 
 /** Gives `system` back to what the page held of it (`held`). */
 function restore({ switch: on }: PanelSystem, world: SystemsWorld, held: Held) {
-  if ('module' in on) {
-    const word = held.get(on.module) as ModuleOption
-    if (word === undefined) world.modules!.clear(on.module)
-    else world.modules!.set(on.module, word)
-  } else if ('part' in on) restorePart(world, on.part, held)
+  if ('module' in on) setOrClear(world, on.module, held.get(on.module) as ModuleOption)
+  else if ('part' in on) restorePart(world, on.part, held)
   else restoreSettings(world, on.settings, held)
 }
 
