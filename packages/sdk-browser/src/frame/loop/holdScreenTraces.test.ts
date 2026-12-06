@@ -100,6 +100,9 @@ test('screen traces owe nothing where the last image ran none or ran them with n
     ['screenIndirect'],
     'a view that reflects nothing waits for no reflection',
   )
-  rt.views.active = { ...rt.views.active, overrides: { ...overrides, skyMeshCapture: true } }
+  rt.views.active = {
+    ...rt.views.active,
+    overrides: { ...overrides, skyMeshCapture: { depthBuffer: false, empty() {} } },
+  }
   assert.deepEqual(at(rt, 265), [], 'a view that draws no light')
 })
