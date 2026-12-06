@@ -105,6 +105,8 @@ export const dagDescentEntries = (
  *  the nodes, the placements' frame words and records, and the placement tree. */
 const READ_TABLES = ['nodes', 'frames', 'worlds', 'tree'] as const
 export type DagReadTables = Record<(typeof READ_TABLES)[number], GPUTextureView>
+/** How many tables those are: the slots a list of a group's resources keeps for them (`dagReadResourcesAt`). */
+export const DAG_READ_TABLE_COUNT = READ_TABLES.length
 
 /** Their declarations, in group 0 at the culling's bindings and under its names: one text the
  *  culling and a pass beside it both list. */
