@@ -24,13 +24,13 @@ const remainder = (as: (x: number) => number) => (a: number, b: number) => {
     y = as(b)
   return y === 0 || (x === -(2 ** 31) && y === -1) ? 0 : as(x % y)
 }
-/** The quotient of abstract integers truncated toward zero, exact: the dividend less its remainder is
- *  a multiple of `b` a double holds, so its division rounds nothing; `a` where `b` is zero; no −0
- *  (`0/-2`, an integer has none). */
+/** The quotient of abstract integers truncated toward zero, exact: the dividend less its
+ *  remainder is a multiple of `b` a double holds, so its division rounds nothing; `a` where `b` is
+ *  zero; no −0 (`0/-2`, an integer has none). */
 const abstractQuotient = (a: number, b: number) => (b === 0 ? a : (a - (a % b)) / b + 0)
-/** The product of abstract integers, exact as WGSL's 64-bit one, never wrapped to a word: a double's
- *  product is the exact one rounded once, as `Number(BigInt(a) * BigInt(b))` gives it, and exact up
- *  to 2⁵³; no −0 (`0*-2`). */
+/** The product of abstract integers, exact as WGSL's 64-bit one, never wrapped to a word: a
+ *  double's product is the exact one rounded once, as `Number(BigInt(a) * BigInt(b))` gives it,
+ *  exact up to 2⁵³; no −0 (`0*-2`). */
 const abstractProduct = (a: number, b: number) => a * b + 0
 const asU32 = (x: number) => x >>> 0
 const asI32 = (x: number) => x | 0
@@ -46,10 +46,11 @@ const difference = (a: number, b: number) => a - b
  *  type wrapping it to 32 bits — a product's low bits kept where a double cannot hold it, a division
  *  and a remainder of their own, `/u` and `%u` of `u32`, `/i` and `%i` of `i32`, a right shift of a
  *  `u32`, `>>u`, the logical one, of an `i32`, `>>i`, the arithmetic one —; an abstract integer's,
- *  `a`, its exact value's, held by a double, its division, remainder and right shift no read of a word; a float's, `f`, a
- *  double's; an arithmetic operator with no suffix is one of unknown type, its product a word's
- *  where its operands are whole. The bitwise operators, `<<` and the comparisons take no suffix: they
- *  are the same for every type, their result read as its type. */
+ *  `a`, its exact value's, held by a double, its product, division, remainder and right shift no
+ *  read of a word; a float's, `f`, a double's; an arithmetic operator with no suffix is one of
+ *  unknown type, its product a word's where its operands are whole. The bitwise operators, `<<`
+ *  and the comparisons take no suffix: they are the same for every type, their result read as its
+ *  type. */
 export const SCALAR: Record<string, (a: number, b: number) => number | boolean> = {
   '+': sum,
   '-': difference,
