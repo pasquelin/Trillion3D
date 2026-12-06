@@ -15,7 +15,8 @@ import type { World } from '../../../session/world/world.ts'
 import type { WorldParts } from '../../../session/world/worldParts.ts'
 import { pageWordsOf } from '../../../session/world/pageWords.ts'
 import { createSystemKeeps } from './systemSwitch.ts'
-import { systemApplies, systemOf, systemOn, type SystemsWorld } from './systems.ts'
+import { systemApplies, systemOn, type SystemsWorld } from './systems.ts'
+import { systemNamed } from './systems.fixture.ts'
 
 /** A world as `createWorld` registers one: its switches, which carry the families' accessors and
  *  the level, and its modules, `world.modules` the page's words on them. */
@@ -31,7 +32,8 @@ function realWorld() {
   })
   const keeps = createSystemKeeps()
   /** The viewer's click on the switch of `id`: the system turned the other way. */
-  const click = (id: string) => keeps.switch(systemOf(id), world, !systemOn(systemOf(id), world))
+  const click = (id: string) =>
+    keeps.switch(systemNamed(id), world, !systemOn(systemNamed(id), world))
   return { world, settings: switches.settings, modules, page: pageWordsOf(world)!, keeps, click }
 }
 
@@ -105,24 +107,24 @@ test("a setting turned off and on again: the page's own value comes back, or non
 
 test('a system off by default is turned on by its value on; off again, the page holds none', () => {
   const { world, page, click } = realWorld()
-  assert.equal(systemOn(systemOf('tracedTranslucency'), world), false, 'the raster by default')
+  assert.equal(systemOn(systemNamed('tracedTranslucency'), world), false, 'the raster by default')
   click('tracedTranslucency')
-  assert.equal(systemOn(systemOf('tracedTranslucency'), world), true, 'traced, as asked')
+  assert.equal(systemOn(systemNamed('tracedTranslucency'), world), true, 'traced, as asked')
   assert.equal(page.setting('rayTracedTranslucency'), 'on')
   click('tracedTranslucency')
-  assert.equal(systemOn(systemOf('tracedTranslucency'), world), false)
+  assert.equal(systemOn(systemNamed('tracedTranslucency'), world), false)
   assert.equal(page.setting('rayTracedTranslucency'), undefined)
 })
 
 test('a system the quality holds off is turned on over it; off again, the quality decides', () => {
   const { world, settings, page, click } = realWorld()
   settings.set('antialiasing', 'off', 'quality')
-  assert.equal(systemOn(systemOf('antialiasing'), world), false)
+  assert.equal(systemOn(systemNamed('antialiasing'), world), false)
   click('antialiasing')
-  assert.equal(systemOn(systemOf('antialiasing'), world), true, "the engine's own level")
+  assert.equal(systemOn(systemNamed('antialiasing'), world), true, "the engine's own level")
   click('antialiasing')
   assert.equal(page.setting('antialiasing'), undefined)
-  assert.equal(systemOn(systemOf('antialiasing'), world), false, "the quality's off again")
+  assert.equal(systemOn(systemNamed('antialiasing'), world), false, "the quality's off again")
 })
 
 test('the page writes while the panel holds a system off: its newer word stands and comes back', () => {
@@ -144,7 +146,7 @@ test('the page writes while the panel holds a system off: its newer word stands 
   assert.deepEqual(page.module('effects'), { bloom: false, outline: false })
   click('bloom')
   assert.deepEqual(page.module('effects'), { bloom: true, outline: false }, "the page's newer word")
-  assert.equal(systemOn(systemOf('bloom'), world), true)
+  assert.equal(systemOn(systemNamed('bloom'), world), true)
 })
 
 test("as the panel closes, each world gets back the page's words it held, but where the page wrote since", () => {
@@ -202,18 +204,18 @@ test("the page turned the effects off: a part turned on runs alone, and off agai
   const { world, modules, page, click, keeps } = realWorld()
   modules.page.set('effects', false)
   click('bloom')
-  assert.equal(systemOn(systemOf('bloom'), world), true, 'the bloom on')
+  assert.equal(systemOn(systemNamed('bloom'), world), true, 'the bloom on')
   for (const other of ['motionBlur', 'depthOfField'])
-    assert.equal(systemOn(systemOf(other), world), false, `${other} still off`)
+    assert.equal(systemOn(systemNamed(other), world), false, `${other} still off`)
   assert.equal(modules.page.state('effects').parts.outline, false, 'the outline still off')
   click('bloom')
   assert.equal(page.module('effects'), false, "the page's off, whole")
   click('bloom')
   click('motionBlur')
   click('bloom')
-  assert.equal(systemOn(systemOf('motionBlur'), world), true, 'the motion blur on')
-  assert.equal(systemOn(systemOf('bloom'), world), false, 'the bloom off again')
-  assert.equal(systemOn(systemOf('depthOfField'), world), false, 'the depth of field still off')
+  assert.equal(systemOn(systemNamed('motionBlur'), world), true, 'the motion blur on')
+  assert.equal(systemOn(systemNamed('bloom'), world), false, 'the bloom off again')
+  assert.equal(systemOn(systemNamed('depthOfField'), world), false, 'the depth of field still off')
   keeps.giveBack()
   assert.equal(page.module('effects'), false, "the page's off at the close")
 })
@@ -234,7 +236,7 @@ test('the page writes the very word the panel left: it is the page’s own, and 
 
 test('a system the editor decides is refused: its module, its part, its setting, the others left', () => {
   const { world, modules, settings } = realWorld()
-  const applies = (id: string) => systemApplies(systemOf(id), world)
+  const applies = (id: string) => systemApplies(systemNamed(id), world)
   assert.equal(applies('shadows'), true, 'the page decides')
   modules.page.editor.set('shadows', true)
   assert.equal(applies('shadows'), false, "the editor's module")
@@ -250,7 +252,7 @@ test('a system the editor decides is refused: its module, its part, its setting,
 
 test('the lights the editor turns off grey the light shafts they draw, as the page turning them off does', () => {
   const { world, settings } = realWorld()
-  const applies = (id: string) => systemApplies(systemOf(id), world)
+  const applies = (id: string) => systemApplies(systemNamed(id), world)
   assert.equal(applies('lightShafts'), true, 'the lights on')
   settings.set('directLights', false, 'editor')
   assert.equal(applies('lights'), false, "the editor's setting")
@@ -261,7 +263,7 @@ test('the lights the editor turns off grey the light shafts they draw, as the pa
 
 test('the bounced light runs while its module and its setting are both on, and is switched by both', () => {
   const { world, settings, page, keeps, click } = realWorld()
-  const on = () => systemOn(systemOf('bounce'), world)
+  const on = () => systemOn(systemNamed('bounce'), world)
   assert.equal(on(), true, 'both on by default')
   settings.set('bounce', false, 'page')
   assert.equal(on(), false, 'its setting off: no bounce, the module on')

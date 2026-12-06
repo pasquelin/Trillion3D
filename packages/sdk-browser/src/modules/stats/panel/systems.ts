@@ -241,7 +241,7 @@ export const PANEL_SYSTEMS: readonly PanelSystem[] = [
 ]
 
 /** The system `id` of the table. */
-export const systemOf = (id: string) => PANEL_SYSTEMS.find((system) => system.id === id)!
+const systemOf = (id: string) => PANEL_SYSTEMS.find((system) => system.id === id)!
 
 /** Whether a source stronger than the page decides `system` in `world`, whatever the page writes:
  *  its module the editor's word or another module's need, its part the editor's word on the effects
