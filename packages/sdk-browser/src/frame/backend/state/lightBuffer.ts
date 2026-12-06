@@ -142,7 +142,8 @@ export function uploadSceneLights(device: GPUDevice, lights: WebgpuLightState) {
     lights.uploadedEpoch = -1
   }
   const storeMoved = lights.uploadedEpoch !== store.epoch
-  if (!storeMoved && lights.uploadedSimple === simple.epoch) return false
+  // Off, the simple lights counted none since the turn wrote the buffer: their moves write nothing.
+  if (!storeMoved && (lights.uploadedSimple === simple.epoch || !lights.lampsOn)) return false
   lights.uploadedSimple = simple.epoch
   // Lights handed at every image (a particle's) move the simple slots alone: the store's are not written again.
   if (!storeMoved) {
@@ -165,14 +166,15 @@ export function uploadSceneLights(device: GPUDevice, lights: WebgpuLightState) {
     )
   writeBlock(device, buffer, HEAD_BYTES, store.environmentPacked, kept.environment)
   writeBlock(device, buffer, LIGHT_BUFFER_AT.atmosphere, store.atmospherePacked, kept.atmosphere)
-  // Only the declared slots: those past the count are never read.
-  device.queue.writeBuffer(
-    buffer,
-    LIGHT_BUFFER_AT.items,
-    packed,
-    SCENE_LIGHT_HEADER_FLOATS,
-    store.count * SCENE_LIGHT_FLOATS,
-  )
+  // Only the declared slots: those past the count are never read, none while the lights are off.
+  if (lights.lampsOn)
+    device.queue.writeBuffer(
+      buffer,
+      LIGHT_BUFFER_AT.items,
+      packed,
+      SCENE_LIGHT_HEADER_FLOATS,
+      store.count * SCENE_LIGHT_FLOATS,
+    )
   writeSimpleLights(device, buffer, store, lights.lampsOn)
   if (lights.sunRanks) writeSunRanks(device, lights.sunRanks, store, lights.lampsOn)
   return true
