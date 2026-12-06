@@ -25,8 +25,6 @@ interface SystemRow {
 export interface SystemRows {
   readonly box: HTMLElement
   readonly rows: readonly SystemRow[]
-  /** What the panel's switches wrote of each world, given back as it closes (`createSystemKeeps`). */
-  readonly keeps: ReturnType<typeof createSystemKeeps>
 }
 
 /** Makes the systems' group: its title (`control.systems`), then a row a system
@@ -47,7 +45,7 @@ export function buildSystemRows(words: PanelWords): SystemRows {
     box.append(line)
     return { system, line, button, cost }
   })
-  return { box, rows, keeps: createSystemKeeps() }
+  return { box, rows }
 }
 
 /** The systems' rows as `world` stands: each switch on while its system runs, its row greyed where
@@ -69,14 +67,15 @@ export function renderSystemRows(
 
 /** The systems' switches bound to the world read (`watched`, `worldWriter`): a click turns a system
  *  that runs off, and one that does not on, at the page's priority, the page's own word given back
- *  as it held it once the panel's is undone (`SystemRows.keeps`). Returns what gives every world
+ *  as it held it once the panel's is undone (`createSystemKeeps`). Returns what gives every world
  *  back the page's words the panel still holds off or on, as it closes. */
 export function bindSystemRows(
-  { rows, keeps }: SystemRows,
+  { rows }: SystemRows,
   watched: () => SystemsWorld,
   changed: () => void,
 ) {
   const write = worldWriter(watched, changed)
+  const keeps = createSystemKeeps()
   for (const { system, button } of rows)
     write(
       button,
