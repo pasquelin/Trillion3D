@@ -33,7 +33,11 @@ function resolveVolumes(value: unknown, refuse: Refuse): LightmapBakeVolume[] {
       return refuse(`${what}[${at}] must be a lower and an upper corner, three numbers each`)
     if (low.some((part, k) => !(part < high[k])))
       return refuse(`${what}[${at}] must have its upper corner above its lower`)
-    return [low, high] as LightmapBakeVolume
+    const volume: LightmapBakeVolume = [
+      [low[0]!, low[1]!, low[2]!],
+      [high[0]!, high[1]!, high[2]!],
+    ]
+    return volume
   })
 }
 
