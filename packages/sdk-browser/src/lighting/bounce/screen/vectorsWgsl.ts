@@ -22,8 +22,9 @@ export const SURFACE_PAST_WGSL = wgslBlock(
 /**
  * WHERE A CLIP POSITION OF THE LAST IMAGE LIES ON ITS SCREEN (`lastPlace`): its device position, where the point lies in front of the
  * last eye (`ahead`: `clip.w` above 1e-8). A point behind it stood nowhere in that image — the mirror its division would give is another
- * surface's —: it keeps `here`. The one test of the last eye the passes that carry a point into the last image by the camera's motion
- * share (`surfaceStood`, the light shafts', the fog's and the clouds' histories).
+ * surface's —: it keeps `here`. The test of the last eye `surfaceStood`, the light shafts', the fog's (its filter's and its
+ * volume's) and the clouds' histories share; the passes that read the last image through `stillPast` or `screenPast` keep their own,
+ * `w` above zero, which differs from this one for a point within 1e-8 of the last eye's plane.
  */
 export const LAST_PLACE_WGSL = wgslBlock(
   'LAST_PLACE_WGSL',
