@@ -1,9 +1,9 @@
 /**
  * The full-screen triangle: corners (−1, −1), (3, −1) and (−1, 3) from the vertex index alone, no
- * buffer and no attribute, covering the viewport. One home for every program that draws it: each
- * axis is an expression of the vertex index `i`, so a program writes the corner as it needs it —
- * a position, a depth of its own, a coordinate it derives. Expressions, not declarations: a
- * program writes them in its own text.
+ * buffer and no attribute, covering the viewport. A full-screen pass lists its vertex stage,
+ * `FULLSCREEN_VERTEX`, and names its entry, `FULLSCREEN_ENTRY` (`fullscreenDescriptor` does). A
+ * pass whose vertex stage returns more than the position, or a depth of its own, writes its own
+ * stage with the corner `FULLSCREEN_XY`, an expression of the vertex index `i`.
  */
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 
