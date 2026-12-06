@@ -21,12 +21,12 @@ export function noiseFrame(
   const { run } = rt
   const clock = run.gate?.hold?.noise
   if (!clock) return Math.max(0, run.images - start)
-  return Math.max(0, run.viewImages - Math.max(litFrom(run, start), clock.anchor))
+  return Math.max(0, run.viewImages - Math.max(viewLitFrom(run, start), clock.anchor))
 }
 
 /** The light's start `start`, the session's image, in the drawn view's own images: as its clock
  *  first saw it (`beginNoiseImage`), else the images the session drew since taken off the view's. */
-function litFrom(run: WebgpuPagesRuntime['run'], start: number) {
+function viewLitFrom(run: WebgpuPagesRuntime['run'], start: number) {
   const clock = run.gate.hold.noise
   return clock.litAt === start ? clock.litFrom : run.viewImages - (run.images - start)
 }
@@ -76,7 +76,7 @@ export function beginNoiseImage(
   if (lightBegan) dropTaaHistory(rt.gpu.temporal?.frame)
   // The light's start seen first, in the view's own images from here (`noiseFrame`).
   if (lit && clock.litAt !== start) {
-    clock.litFrom = litFrom(run, start)
+    clock.litFrom = viewLitFrom(run, start)
     clock.litAt = start
   }
   if (changed) {
