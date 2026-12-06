@@ -14,6 +14,7 @@ import { BACKDROP_CODE, BACKDROP_ENTRY, BACKDROP_LAYOUT } from './backdropWgsl.t
 import { backdropSampler } from './sampler.ts'
 import { uniformSlots, type UniformSlots } from '../../../session/memory/pools.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
+import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
 const FRAGMENT = 2
 
@@ -114,11 +115,7 @@ function nextSlot(device: GPUDevice, holds: BackdropHolds, frame: number) {
   if (!holds.buffer || !holds.slots || slot >= holds.slots.count) {
     if (holds.buffer) retire(device, holds.buffer)
     holds.slots = uniformSlots(device.limits, Math.max(4, slot * 2), BACKDROP_LAYOUT.words)
-    holds.buffer = device.createBuffer({
-      label: 'Trillion3D backdrop',
-      size: holds.slots.bytes,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    })
+    holds.buffer = uniformBuffer(device, 'Trillion3D backdrop', holds.slots.bytes)
   }
   return holds.slots.offset(slot)
 }

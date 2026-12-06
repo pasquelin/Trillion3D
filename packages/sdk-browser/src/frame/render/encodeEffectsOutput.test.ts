@@ -22,6 +22,7 @@ import { halton } from '../../../../math/src/sequence/halton.ts'
 import { commandArgs } from '../../../../../tests/kit/fakeDevice/fakeRenderPass.ts'
 import type { PostFrame } from '../../post/finish/finish.ts'
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
+import { atImage } from '../loop/imageCount.fixture.ts'
 
 test('a view left as it is and an empty chain make nothing and hand the input on', () => {
   const { device, textures } = fakeDevice()
@@ -141,7 +142,7 @@ test('the finishing’s group is made for an image that shows a film effect, wit
     [...uniform().subarray(FINISH.at.grainLevels, FINISH.at.grainLevels + 3)],
     [0, 0, 0],
   )
-  rt.run.frame = rt.run.images = 3
+  atImage(rt.run, 3)
   finishedGroup(rt, post, undefined)
   assert.deepEqual(
     [uniform()[FINISH.at.dither + 1], uniform()[FINISH.at.dither + 2]],

@@ -21,6 +21,7 @@ import {
   type GpuLines,
   type HeldBindings,
 } from './gpuLines.ts'
+import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
 /**
  * THE REFLECTION RAY UNDER THE CURSOR over the image (`reflectionVisualizeTraces`). One thread finds the grid texel the cursor falls in, reads the ray its pixel cast this image (the depth
@@ -142,11 +143,7 @@ function reflectionTraceText(
 
 /** What the reflection ray view keeps between images: the cursor's uniform, the kernel's result and its readback, made at the first image the view is shown. */
 export function createReflectionTraces(device: GPUDevice) {
-  const query = device.createBuffer({
-    label: 'Trillion3D debug reflection trace query',
-    size: 16,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const query = uniformBuffer(device, 'Trillion3D debug reflection trace query', 16)
   const found = device.createBuffer({
     label: 'Trillion3D debug reflection trace result',
     size: FOUND_BYTES,

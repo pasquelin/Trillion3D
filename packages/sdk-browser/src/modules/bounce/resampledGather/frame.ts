@@ -1,4 +1,5 @@
 import { invertMatrix4 } from '../../../../../math/src/matrix/matrix4Inverse.ts'
+import { followsLast } from '../../../frame/loop/imageNumber.ts'
 import {
   isPending,
   isSwapped,
@@ -220,6 +221,10 @@ function newBinds(): Binds {
   return binds
 }
 
+/** The number of a history no image wrote: -2, which no frame follows (`followsLast`) — not
+ *  `NEVER_SEEN`, -1, the frame before a new view's first, its 0. */
+const NONE_WRITTEN = -2
+
 /** @internal The gather's state of the view `rt` draws, made at its first ask. */
 export const heldOf = (rt: Pick<WebgpuPagesRuntime, 'gpu'>): Held => {
   let state = held.get(rt.gpu)
@@ -228,9 +233,9 @@ export const heldOf = (rt: Pick<WebgpuPagesRuntime, 'gpu'>): Held => {
       width: -1,
       height: -1,
       factor: -1,
-      lastImage: NEVER_SEEN,
-      temporalImage: NEVER_SEEN,
-      accumulateImage: NEVER_SEEN,
+      lastImage: NONE_WRITTEN,
+      temporalImage: NONE_WRITTEN,
+      accumulateImage: NONE_WRITTEN,
       resetAsked: false,
       resetPending: false,
       turn: 0,
@@ -436,7 +441,7 @@ export function reservoirResourcesOf(
       what: 'the resampled gather',
       make: () => createReservoirResources(device, [width, height], reduction),
     }).value
-  state.lastImage = NEVER_SEEN
+  state.lastImage = NONE_WRITTEN
   state.groups = newGroups()
   return state.resources
 }
@@ -483,11 +488,11 @@ export function encodeResampledGather(
   if (!gatherReady(rt, device, state)) return
   const r = state.ready
   const { resources } = r
-  const image = rt.run.frame
   const pre = preExposureOf(rt)
   r.pre = pre.now
   const reach = vectorsReach(r.reflection.lit.held, r.reflection.frame.image ?? NEVER_SEEN)
-  const continues = state.lastImage === image - 1 && reach
+  const continues = beginGatherImage(rt, state, reach)
+  const image = rt.run.viewFrames
   fillImageParams(state, r.values, r.rays, r.reflection.lit.held.viewProjection, image, pre)
   planSlots(state, r.values, image, continues, rt.bounce.historyLost)
   device.queue.writeBuffer(resources.params, 0, state.params.bytes)
@@ -496,6 +501,23 @@ export function encodeResampledGather(
   r.currentLight = resources.history[1 - state.turn]
   bindGroups(rt, device, state, reach)
   finish(rt, device, encoder, state)
+}
+
+/** @internal Numbers the image the gather begins among the view's own frames (`run.viewFrames`): an image another view drew between two of
+ *  its own is none of them, and leaves its histories whole. Whether it continues the history of the image before, the vectors reaching
+ *  it (`reach`). */
+export function beginGatherImage(rt: Pick<WebgpuPagesRuntime, 'run'>, state: Held, reach: boolean) {
+  return followsLast(state.lastImage, rt.run.viewFrames) && reach
+}
+
+/** @internal The image gathered: its number kept as the histories' — the reservoirs' where it resampled them, the light's where it
+ *  accumulated it. */
+export function endGatherImage(rt: Pick<WebgpuPagesRuntime, 'run'>, state: Held) {
+  const image = rt.run.viewFrames,
+    { ready } = state
+  state.lastImage = image
+  if (ready.temporal) state.temporalImage = image
+  if (ready.accumulates) state.accumulateImage = image
 }
 
 /** What the gather reads this image, its kernels compiled and its resources made at the image's size, written in the view's record
@@ -565,17 +587,59 @@ export function planSlots(
   historyLost: boolean,
 ) {
   const r = state.ready
-  const { words, floats } = state.params
   const temporal = values.resampledGatherTemporalResampling
-  const history = RESERVOIR_SET.history
-  const previousSet = history[state.turn]
-  const currentSet = history[1 - state.turn]
+  const historyOk = temporalHistoryOk(state, values, image, continues, temporal)
+  const currentSet = RESERVOIR_SET.history[1 - state.turn]
+  const validates = planTemporal(state, values, image, temporal, historyOk)
+  const passes = values.resampledGatherSpatialResampling
+    ? values.resampledGatherSpatialResamplingNumPasses
+    : 0
+  const final = planSpatial(state, temporal && historyOk ? currentSet : RESERVOIR_SET.rays, passes)
+  copyCommon(state, PARAM_SLOT.upsample)
+  writeSets(state, PARAM_SLOT.upsample, final, 0, 0)
+  const accumulates = values.resampledGatherTemporal
+  if (accumulates) planAccumulate(state, values, image, continues, historyLost)
+  if (values.resampledGatherBilateralFilter) copyCommon(state, PARAM_SLOT.bilateral)
+  // The first rays' own fields last: their slot is the one the others copied.
+  writeSets(state, PARAM_SLOT.rays, 0, RESERVOIR_SET.rays, 0)
+  r.validates = validates
+  r.temporal = temporal
+  r.historyOk = historyOk
+  r.spatialPasses = passes
+  r.accumulates = accumulates
+}
+
+/** Whether the temporal resampling keeps the last image's history: the view goes on from the image it gathered and no reset waits. A reset is
+ *  asked on the setting's rising edge and made by the first temporal resampling that runs, the clearing of its history. */
+function temporalHistoryOk(
+  state: Held,
+  values: ReservoirValues,
+  image: number,
+  continues: boolean,
+  temporal: boolean,
+) {
   const resetAsked = values.resampledGatherTemporalResamplingResetHistory
   if (resetAsked && !state.resetAsked) state.resetPending = true
   state.resetAsked = resetAsked
-  const historyOk = continues && state.temporalImage === image - 1 && !state.resetPending
+  const historyOk = continues && followsLast(state.temporalImage, image) && !state.resetPending
   // The clearing of the history is the reset made.
   if (temporal) state.resetPending = false
+  return historyOk
+}
+
+/** The slots of the temporal resampling and of the validation of its reservoirs, the history it reads and the one it writes swapped each image;
+ *  whether the validation runs, every so many images where a history is kept. */
+function planTemporal(
+  state: Held,
+  values: ReservoirValues,
+  image: number,
+  temporal: boolean,
+  historyOk: boolean,
+) {
+  const { words, floats } = state.params
+  const history = RESERVOIR_SET.history
+  const previousSet = history[state.turn]
+  const currentSet = history[1 - state.turn]
   const validates =
     temporal &&
     historyOk &&
@@ -591,11 +655,14 @@ export function planSlots(
     writeSets(state, PARAM_SLOT.temporal, RESERVOIR_SET.rays, currentSet, previousSet)
     words[wordOf(PARAM_SLOT.temporal, 'image') + 3] = 1
   }
-  // The spatial passes the settings run, each reading the set the one before wrote, the first the temporal resampling's where it kept a history.
-  let final: number = temporal && historyOk ? currentSet : RESERVOIR_SET.rays
-  const passes = values.resampledGatherSpatialResampling
-    ? values.resampledGatherSpatialResamplingNumPasses
-    : 0
+  return validates
+}
+
+/** The slots of the spatial passes the settings run, each reading the set the one before wrote, the first `first` — the temporal resampling's
+ *  where it kept a history —; the set the last one wrote, the one the upsampling reads. */
+function planSpatial(state: Held, first: number, passes: number) {
+  const { floats } = state.params
+  let final = first
   for (let pass = 0; pass < passes; pass++) {
     const slot = PARAM_SLOT.spatial + pass
     const out = final === RESERVOIR_SET.rays ? RESERVOIR_SET.spatial : RESERVOIR_SET.rays
@@ -604,26 +671,25 @@ export function planSlots(
     floats[wordOf(slot, 'spatial') + 3] = pass
     final = out
   }
-  copyCommon(state, PARAM_SLOT.upsample)
-  writeSets(state, PARAM_SLOT.upsample, final, 0, 0)
-  const accumulates = values.resampledGatherTemporal
-  if (accumulates) {
-    const accumulateHistory =
-      continues &&
-      state.accumulateImage === image - 1 &&
-      !values.resampledGatherClearHistoryEveryFrame &&
-      !historyLost
-    copyCommon(state, PARAM_SLOT.accumulate)
-    words[wordOf(PARAM_SLOT.accumulate, 'image') + 3] = accumulateHistory ? 1 : 0
-  }
-  if (values.resampledGatherBilateralFilter) copyCommon(state, PARAM_SLOT.bilateral)
-  // The first rays' own fields last: their slot is the one the others copied.
-  writeSets(state, PARAM_SLOT.rays, 0, RESERVOIR_SET.rays, 0)
-  r.validates = validates
-  r.temporal = temporal
-  r.historyOk = historyOk
-  r.spatialPasses = passes
-  r.accumulates = accumulates
+  return final
+}
+
+/** The accumulation's slot: whether it reads its history — kept where the last image accumulated, no clearing is asked and the lighting did
+ *  not change greatly (`historyLost`). */
+function planAccumulate(
+  state: Held,
+  values: ReservoirValues,
+  image: number,
+  continues: boolean,
+  historyLost: boolean,
+) {
+  const accumulateHistory =
+    continues &&
+    followsLast(state.accumulateImage, image) &&
+    !values.resampledGatherClearHistoryEveryFrame &&
+    !historyLost
+  copyCommon(state, PARAM_SLOT.accumulate)
+  state.params.words[wordOf(PARAM_SLOT.accumulate, 'image') + 3] = accumulateHistory ? 1 : 0
 }
 
 /** The groups the chain dispatches with this image (`Held.traceGroups`, `resampleGroups`), what they bind written in the view's record
@@ -724,9 +790,7 @@ function finish(
   const pass = encoder.beginComputePass({ label: 'Trillion3D resampled gather' })
   const result = dispatchChain(device, pass, state)
   pass.end()
-  state.lastImage = rt.run.frame
-  if (r.temporal) state.temporalImage = rt.run.frame
-  if (r.accumulates) state.accumulateImage = rt.run.frame
+  endGatherImage(rt, state)
   state.turn = (1 - state.turn) as 0 | 1
   // The near occlusion the spatial filtering lacks (`resampledGatherNearOcclusion`), which the lighting then applies to the light; none where the pass searches none.
   const occlusion = encodeReservoirOcclusion(rt, encoder)

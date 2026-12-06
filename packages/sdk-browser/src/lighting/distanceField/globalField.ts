@@ -23,6 +23,7 @@ import {
   type AtlasLayout,
   type ReadResources,
 } from './view.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /**
  * THE WORLD FIELD OF A VIEW, from the meshes' fields in the scene: its resources, made when
@@ -205,11 +206,7 @@ function updateField(
 
 /** The uniform buffer of the view block. */
 const createViewBuffer = (device: GPUDevice) =>
-  device.createBuffer({
-    label: 'Trillion3D world field view',
-    size: GDF_VIEW.words * 4,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  uniformBuffer(device, 'Trillion3D world field view', GDF_VIEW.words * 4)
 
 /** The global field over `pipelines`, its view block written each frame. */
 export function createGlobalField(device: GPUDevice, pipelines: GlobalPipelines) {

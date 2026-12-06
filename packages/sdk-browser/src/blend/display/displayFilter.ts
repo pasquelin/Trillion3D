@@ -12,6 +12,7 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { DISPLAY_FILTER_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /**
  * The display layers: multiplies and subtracts act on a canvas of display values, after the tone curve,
@@ -102,10 +103,7 @@ export function createDisplayFilter(device: GPUDevice, width: number, height: nu
   const masking = clear(mask)
   const program = programOf(device)
   // The share of the layers the image covers: a frame drawn below its targets fills their top-left.
-  const drawn = device.createBuffer({
-    size: 16,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const drawn = uniformBuffer(device, `${DISPLAY_FILTER_PASS} drawn share`, 16)
   const share = new Float32Array([1, 1, 0, 0])
   device.queue.writeBuffer(drawn, 0, share)
   return {

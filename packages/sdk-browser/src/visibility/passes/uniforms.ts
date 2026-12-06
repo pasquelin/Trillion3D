@@ -1,4 +1,8 @@
-import { visUniformLayout } from '../../gpu/bind/bindLayout.ts'
+import {
+  shadeUniformBuffer,
+  visUniformBuffer,
+  visUniformLayout,
+} from '../../gpu/bind/bindLayout.ts'
 import { viewProj } from '../../frame/backend/helpers.ts'
 import { slotCount } from '../bins/contract.ts'
 import type { WebgpuVisState } from '../../frame/backend/state/vis.ts'
@@ -12,7 +16,6 @@ import {
   switchOn,
   writeNormalCurvature,
 } from '../../materials/surface/pixelModel.ts'
-import { SHADE_UNIFORM_BYTES } from '../shader/request.ts'
 import { SHADE_UNIFORM, VIS_UNIFORM } from '../shader/uniformLayout.ts'
 import { writeDepthRamp } from '../../camera/depthConvention.ts'
 import { renderMipBias, renderPixelRatio } from '../../frame/backend/state/renderScale.ts'
@@ -100,10 +103,7 @@ export function writeWebgpuVisibilityUniforms(
     [width, height] = rt.gpu.targetSize,
     pixelRatio = renderPixelRatio(rt),
     mipBias = renderMipBias(rt)
-  const visUniform = (vis.visUniform ??= device.createBuffer({
-    size: layout.bytes,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  }))
+  const visUniform = (vis.visUniform ??= visUniformBuffer(device, slots))
   const visInts = wordViews(visUniPacked.buffer, visUniPacked.byteOffset).u
   fillShared(rt, cam, width, height, pixelRatio, mipBias, tableRows)
   let changed = made
@@ -144,10 +144,7 @@ function writeShadeUniform(
   const { vis, run } = rt,
     { shadeUniPacked } = vis,
     [width, height] = rt.gpu.targetSize
-  const shadeUniform = (vis.shadeUniform ??= device.createBuffer({
-    size: SHADE_UNIFORM_BYTES,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  }))
+  const shadeUniform = (vis.shadeUniform ??= shadeUniformBuffer(device))
   shadeUniPacked.set(viewProj, SHADE.viewProj)
   shadeUniPacked[SHADE.viewport] = width
   shadeUniPacked[SHADE.viewport + 1] = height

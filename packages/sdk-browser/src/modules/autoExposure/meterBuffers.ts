@@ -8,6 +8,7 @@ import {
   METER_PARAMS,
   METER_WORDS,
 } from '../../post/exposure/meterLayout.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /** The measure's buffers over the view's exposure buffer `exposure` — its uniform, the measure's
  *  words, the exposure the meter holds, the curves' tables, the compensation's then the two
@@ -17,21 +18,13 @@ import {
  *  back its own three (`giveBack`), never the exposure. */
 export function createMeterBuffers(device: GPUDevice, exposure: GPUBuffer) {
   const label = METER_LABEL
-  const uniform = device.createBuffer({
-    label,
-    size: METER_PARAMS.words * 4,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const uniform = uniformBuffer(device, label, METER_PARAMS.words * 4)
   const histogram = device.createBuffer({
     label,
     size: METER_WORDS * 4,
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
   })
-  const curve = device.createBuffer({
-    label,
-    size: EXPOSURE_CURVE_TABLES * EXPOSURE_CURVE_SAMPLES * 4,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const curve = uniformBuffer(device, label, EXPOSURE_CURVE_TABLES * EXPOSURE_CURVE_SAMPLES * 4)
   let adaptGroup: GPUBindGroup | undefined
   return {
     uniform,

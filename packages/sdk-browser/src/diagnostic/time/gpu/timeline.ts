@@ -87,6 +87,7 @@ function corrected(state: TimelineState) {
 function readIdle(state: TimelineState, at: number, span: ImageSpan | null, round: number) {
   if (at <= state.frame) return null
   state.raw =
+    // eslint-disable-next-line no-restricted-syntax -- the GPU timing's session frames, the device's neighbours, no view's image
     at === state.frame + 1 ? (idleBetweenMs(span, state.previous) ?? Number.NaN) : Number.NaN
   state.taken = 0
   if (!Number.isNaN(state.raw)) {

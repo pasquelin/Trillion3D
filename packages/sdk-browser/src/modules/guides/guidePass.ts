@@ -29,6 +29,7 @@ import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
 import { DEPTH_CLEAR } from '../../camera/depthConvention.ts'
 import { CORNER_STRIDE, STRIDE, createVertexPair } from './vertexPair.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /** The vertex layouts: a segment an instance — its ends, the colour of each, its width —, a face's
  *  corner a vertex. */
@@ -289,11 +290,7 @@ function createPackingBuffers(
     /** The uniform made at the first image, then the packing's vertices uploaded: what its
      *  buffers hold (`packingVertices`). */
     upload(packed: GuidePacking) {
-      uniform ??= device.createBuffer({
-        label,
-        size: GUIDE_UNIFORM_FLOATS * 4,
-        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-      })
+      uniform ??= uniformBuffer(device, label, GUIDE_UNIFORM_FLOATS * 4)
       return vertices.upload(packed)
     },
     /** The group of `depth`, the view written (`writeGuideView`) at the anchor of what the

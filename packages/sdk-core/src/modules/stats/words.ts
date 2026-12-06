@@ -2685,6 +2685,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     "The see-through surfaces' indirect light is still converging.",
   ),
   'reason.viewProbes': word('view probes', 'The view probes are still converging.'),
+  'reason.screenIndirect': word(
+    'screen indirect light',
+    "The screen's indirect light is still forgetting the view's last change.",
+  ),
   'reason.occlusion': word('occlusion', 'The occlusion verdicts are still settling.'),
   'reason.casterSettling': word(
     'shadow casters settling',

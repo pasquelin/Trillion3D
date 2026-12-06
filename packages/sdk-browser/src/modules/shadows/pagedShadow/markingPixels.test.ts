@@ -10,7 +10,7 @@ import {
   pagedShadowPixelPageMarkingWgsl,
 } from '../../../lighting/shadows/pagedShadow/markingWgsl.ts'
 import { frontStamp } from '../../../lighting/reflections/frontLayer.ts'
-import { markingFrontLayer, newFrontSeen, newMarkingFront } from './frame/pagedShadowFrontLayer.ts'
+import { frontSeenOf, markingFrontLayer, newMarkingFront } from './frame/pagedShadowFrontLayer.ts'
 import { beginCamera } from '../../../frame/backend/state/previousCamera.ts'
 import type { EngineCamera } from '../../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
@@ -126,7 +126,7 @@ test('the marking reads the front layer of the image drawn just before it, and o
     run: { frame: 0 },
     setup: { translucentShadow: { quality: 1 } },
   } as unknown as WebgpuPagesRuntime
-  const seen = newFrontSeen(),
+  const seen = frontSeenOf({ gpu: {} } as never),
     held = newMarkingFront()
   const camera = (x: number) =>
     ({
@@ -169,7 +169,7 @@ test('the marking reads the front layer of the image drawn just before it, and o
   assert.equal(held.sameImage, true)
   assert.equal(held.depth, view)
   // So is the first image's, which has no image before it.
-  const first = newFrontSeen()
+  const first = frontSeenOf({ gpu: {} } as never)
   Object.assign(rt.run, { frame: 11, images: 11 - FRAMES_NOT_DRAWN })
   frontPass(11)
   const firstEncoder = {} as GPUCommandEncoder
@@ -188,6 +188,49 @@ test('the marking reads the front layer of the image drawn just before it, and o
   assert.equal(image(14, 10), undefined)
 })
 
+// Mutant: one marking record for the session (`frontSeenOf` a single record), red — the view drawn
+// beside takes its place, and each view finds no layer of its own image before.
+test('two views drawn in turn each read the front layer of their own image before', () => {
+  const depth = {} as GPUTextureView
+  const view = () => ({
+    gpu: { targetSize: [64, 32], reflection: { front: { drawn: 0 } } },
+    active: {},
+  })
+  const views = [view(), view()]
+  const rt = {
+    vis: { gpuHiz: { depth: () => ({ resources: [depth] }) } },
+    views: { active: {} },
+    run: { frame: 0, images: 0 },
+    setup: { translucentShadow: { quality: 1 } },
+  } as unknown as WebgpuPagesRuntime
+  const held = newMarkingFront()
+  const camera = {
+    viewProjection: new Float64Array(16),
+    eye: new Float64Array(3),
+  } as unknown as EngineCamera
+  /** View `at` drawn at the session's frame `frame`: its marking, then its front pass. */
+  const image = (at: number, frame: number) => {
+    Object.assign(rt, { gpu: views[at]!.gpu })
+    rt.views.active = views[at]!.active as never
+    Object.assign(rt.run, { frame, images: frame })
+    beginCamera(rt, camera)
+    const encoder = {} as GPUCommandEncoder
+    const front = markingFrontLayer(rt, encoder, camera, frontSeenOf(rt), held)
+    commitSubmitted(encoder)
+    ;(rt.gpu.reflection!.front as { drawn: number }).drawn = frontStamp(frame)
+    return front
+  }
+  assert.equal(image(0, 5), undefined, 'the main view’s first image: none before it')
+  assert.equal(image(1, 6), undefined, 'the side view’s first image: none before it')
+  for (let frame = 7; frame < 11; frame++)
+    assert.equal(image(frame % 2, frame), held, `frame ${frame}: its view’s layer before`)
+  assert.notEqual(
+    frontSeenOf({ gpu: views[0]!.gpu } as never),
+    frontSeenOf({ gpu: views[1]!.gpu } as never),
+    'one record a view',
+  )
+})
+
 // The marking notes its image once that image is submitted (`stampFor`): one asked and not drawn
 // leaves the note of the image before, which its retry reads.
 test('a marking whose image is dropped notes nothing', () => {
@@ -197,7 +240,7 @@ test('a marking whose image is dropped notes nothing', () => {
     run: { frame: 5, images: 2 },
     setup: { translucentShadow: { quality: 1 } },
   } as unknown as WebgpuPagesRuntime
-  const seen = newFrontSeen()
+  const seen = frontSeenOf({ gpu: {} } as never)
   const dropped = {} as GPUCommandEncoder
   markingFrontLayer(rt, dropped, {} as EngineCamera, seen, newMarkingFront())
   dropSubmitted(dropped)

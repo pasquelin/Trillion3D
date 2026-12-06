@@ -19,7 +19,7 @@ import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 // A world with the lighting's inputs ready (`lightInputsReady` with nothing to wait for), at image `frame`, its stochastic rank `sample`.
 const world = (frame: number, sample: number) =>
   ({
-    run: { frame, images: frame, textureConverging: false },
+    run: { frame, images: frame, viewFrames: frame, viewImages: frame, textureConverging: false },
     lights: {
       store: { shadowedSuns: 0, shadowedLocals: 0, unlit: false, count: 0 },
       pagedShadow: undefined,

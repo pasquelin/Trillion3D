@@ -8,6 +8,7 @@ import { unsettledMask, unsettledReasons } from './unsettled.ts'
 import { settledRt } from './hold.fixture.ts'
 import { imagesToForget } from '../../lighting/bounce/screen/historyReady.ts'
 import { defaultReflections } from '../../../../sdk-core/src/contracts/reflectionResolve.ts'
+import { atImage } from './imageCount.fixture.ts'
 
 /** A settled runtime whose view keeps its lit image (`keepsLitImage`), one held already, its last image staged as the reflections'
  *  seventh and traced (the rank of the trace's depth that image's) under `settings`; its view last changed at image 261. */
@@ -17,7 +18,7 @@ function tracedRt(settings = defaultReflections()) {
   rt.gpu.reflection = { lit: { held: { valid: true } }, frame, depthImage: 7 } as never
   Object.assign(rt.vis, { gpuHiz: {} })
   Object.assign(rt.gpu, { hdrTexture: {}, deferred: {} })
-  rt.run.frame = rt.run.images = 261
+  atImage(rt.run, 261)
   rt.run.gate.hold.noise.changedAt = 261
   return { rt, frame }
 }
@@ -25,38 +26,38 @@ function tracedRt(settings = defaultReflections()) {
 test('reflections traced with their history keep a changed view drawn till the images their setting forgets a change in', () => {
   const { rt } = tracedRt()
   const forget = imagesToForget(defaultReflections().historyFrames)
-  rt.run.frame = rt.run.images = 265
+  atImage(rt.run, 265)
   assert.deepEqual(
     unsettledReasons(unsettledMask(rt)),
     ['reflections'],
     'four images after the camera stopped',
   )
-  rt.run.frame = rt.run.images = 261 + forget - 1
+  atImage(rt.run, 261 + forget - 1)
   assert.deepEqual(
     unsettledReasons(unsettledMask(rt)),
     ['reflections'],
     'the last image before what the motion left is under a display step',
   )
-  rt.run.frame = rt.run.images = 261 + forget
+  atImage(rt.run, 261 + forget)
   assert.equal(unsettledMask(rt), 0, 'the history has forgotten the change')
 })
 
 test('the images waited for are the history’s own setting’s', () => {
   const settings = { ...defaultReflections(), historyFrames: 24 }
   const { rt } = tracedRt(settings)
-  rt.run.frame = rt.run.images = 261 + imagesToForget(12)
+  atImage(rt.run, 261 + imagesToForget(12))
   assert.deepEqual(
     unsettledReasons(unsettledMask(rt)),
     ['reflections'],
     'a history of 24 images forgets slower than one of 12',
   )
-  rt.run.frame = rt.run.images = 261 + imagesToForget(24)
+  atImage(rt.run, 261 + imagesToForget(24))
   assert.equal(unsettledMask(rt), 0)
 })
 
 test('reflections owe nothing where the last image traced none, traced them with no history, or the view keeps no lit image', () => {
   const { rt, frame } = tracedRt()
-  rt.run.frame = rt.run.images = 265
+  atImage(rt.run, 265)
   assert.deepEqual(unsettledReasons(unsettledMask(rt)), ['reflections'])
   frame.image = 8
   assert.equal(unsettledMask(rt), 0, 'the last image staged them and traced none')

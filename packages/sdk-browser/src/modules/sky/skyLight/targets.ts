@@ -25,6 +25,7 @@ import {
   wholeCubeArray,
 } from './cubeViews.ts'
 import type { SkyLightPipelines } from './pipelines.ts'
+import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
 /** The dispatches of one capture frame that read a block at a dynamic offset: the whole capture
  *  runs the mips and the filter of every level, never more than twice the levels of the largest
@@ -48,12 +49,7 @@ function createCubes(device: GPUDevice, width: number, mips: number) {
 
 /** The blocks the passes read, a slot to a face or a dispatch, `BLOCK_STRIDE` bytes apart. */
 function createBlocks(device: GPUDevice) {
-  const block = (label: string, slots: number) =>
-    device.createBuffer({
-      label,
-      size: slots * BLOCK_STRIDE,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    })
+  const block = (label: string, slots: number) => uniformBuffer(device, label, slots * BLOCK_STRIDE)
   return {
     face: block('Trillion3D sky light faces', CUBE_FACES),
     /** The air's frame and the trace block the clouds of a frame's faces are traced in: one each,

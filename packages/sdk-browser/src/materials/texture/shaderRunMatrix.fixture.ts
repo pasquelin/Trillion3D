@@ -32,6 +32,14 @@ export class Mat {
   }
 }
 
+/** The diagonal 4×4 matrix of `d`. */
+const diagonal = (...d: readonly number[]) =>
+  new Mat([d[0]!, 0, 0, 0, 0, d[1]!, 0, 0, 0, 0, d[2]!, 0, 0, 0, 0, d[3]!])
+/** A camera's motion from this image's clip space to the last one's, each its own inverse: none (`STILL`), or one that puts every
+ *  point behind the last eye at its own depth (`BEHIND`: w = -1, z = -z, the device depth z / w the one it has now) (#1676). */
+export const STILL = diagonal(1, 1, 1, 1)
+export const BEHIND = diagonal(1, 1, -1, -1)
+
 /** A column-major matrix of three rows (`mat3x3f`, `mat2x3f`), from its columns, each read and
  *  written whole by its index: times a vector of as many components as it has columns, or a vector
  *  of three times it. */

@@ -20,6 +20,7 @@ import { reflectionLightView } from '../rays/view/group.ts'
 import type { TraceInputs } from '../../modules/reflections/engine.ts'
 import { REFLECTION_LIGHT_VIEW_BINDING, REFLECTION_VIEW_BINDING } from '../rays/view/viewLayout.ts'
 import { reflectionDebugDrawn } from './frame.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 const LABEL = 'Trillion3D reflection views'
 const FRAGMENT = 2
@@ -58,11 +59,7 @@ const programs = oncePerDevice((device: GPUDevice) => {
   return {
     own,
     view,
-    shown: device.createBuffer({
-      label: LABEL,
-      size: 16,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    }),
+    shown: uniformBuffer(device, LABEL, 16),
     stages: pipeline(REFLECTION_STAGES_ENTRY),
     history: pipeline(REFLECTION_HISTORY_ENTRY),
   }

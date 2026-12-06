@@ -18,8 +18,8 @@ const WHY_IMAGES = 512
 export const CAUSE_WORDS = bitWords(WHY_CAUSES.length)
 
 /** The words of one image's record in the ring, by name: its image number in its session
- *  (`run.frame`), its number in the world and its time since the world started, whole ms
- *  (`ImageClock`), its view's index (`WebgpuView.index`) and role (`VIEW_ROLES`), its verdict
+ *  (`run.frame`), its view's own image number (`run.viewImages`), its number in the world and its
+ *  time since the world started, whole ms (`ImageClock`), its view's index (`WebgpuView.index`) and role (`VIEW_ROLES`), its verdict
  *  (`FRAME_VERDICTS`), why it was drawn (`DRAWN_BECAUSE`, -1 held: a term's index when a term drew
  *  it), its unsettled bits (`UNSETTLED_REASONS`), the answer it was held on (`DEVICE_ANSWERS`, -1
  *  none: a drawn image was held on none), the whole milliseconds before targets the device refused
@@ -28,6 +28,7 @@ export const CAUSE_WORDS = bitWords(WHY_CAUSES.length)
  *  cause set (`CAUSE_WORDS` words). */
 export const WHY_WORD = ranksOf([
   'frame',
+  'viewImage',
   'image',
   'atMs',
   'view',

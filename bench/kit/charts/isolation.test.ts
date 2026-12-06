@@ -39,14 +39,20 @@ type Passes = ReturnType<typeof passesOf>
 /** Whether a pass runs at its level or its switch (`passesOf`): neither `'off'` nor `false`. */
 const runs = (value: Passes[keyof Passes]) => value !== 'off' && value !== false
 
-/** The pass whose level or switch each history a ghost chart's world may keep runs by: the shadow
- *  maps' cache is every world's, judged by what its mover casts (`CARRIES`). */
-const PASS_OF: Record<Exclude<History, 'shadowMaps'> | 'occlusion', keyof Passes> = {
-  temporal: 'temporal',
-  bounce: 'indirect',
-  reflections: 'reflections',
-  occlusion: 'occlusion',
+/** The passes whose levels or switches each history a ghost chart's world may keep runs by, which
+ *  its isolation leaves on: the shadow maps' cache is every world's, judged by what its mover casts
+ *  (`CARRIES`); the screen traces answer in the place of the view probes and of the reflections, at
+ *  their levels, whose probes draw the vectors a mover's history is found by
+ *  (`bench/kit/charts/screen-trace.ts`). */
+const RUNS_BY: Record<History, readonly (keyof Passes)[]> = {
+  temporal: ['temporal'],
+  bounce: ['indirect'],
+  reflections: ['reflections'],
+  shadowMaps: [],
+  screenTraces: ['indirect', 'reflections'],
 }
+/** The passes a chart's isolation may keep out that keep a history of their own. */
+const HISTORIES: readonly (keyof Passes)[] = ['temporal', 'indirect', 'reflections', 'occlusion']
 
 // A chart may keep a pass out of its world, never the scene from a pass it leaves on: a node kept
 // from the imprints or the fields is what a ray of the reflections or of the view probes leaving
@@ -167,7 +173,8 @@ const CARRIES: Record<
 // shadow cache's block kept from casting (`block: { shadow: true }` in its `keeps`), the contact
 // chart's sun casting no contact shadow (`sunContact: 0`), the bloom left on the temporal resolve's
 // chart (`'bloom'` out of its passes), the car's cabin kept from the reflections
-// (`cabin.visibleInReflections = false`), each red.
+// (`cabin.visibleInReflections = false`), the screen trace's chart keeping the view probes out
+// (`'indirect'` in its isolation's passes), each red.
 test('a chart a ghost proof holds, isolated, isolates one history, its mover carrying its mark into it', async (t) => {
   freshPanels(t)
   let held = 0
@@ -189,12 +196,15 @@ test('a chart a ghost proof holds, isolated, isolates one history, its mover car
     assert.ok(CARRIES[carrier](mover, history, world), `${chart.id}: its mover carries its mark`)
     const passes = passesOf(world)
     if (!one) {
-      for (const [name, pass] of Object.entries(PASS_OF))
-        assert.ok(runs(passes[pass]), `${chart.id}: ${name}`)
+      for (const pass of HISTORIES) assert.ok(runs(passes[pass]), `${chart.id}: ${pass}`)
       continue
     }
-    for (const [name, pass] of Object.entries(PASS_OF))
-      assert.equal(runs(passes[pass]), name === history, `${chart.id}: ${name} runs only if judged`)
+    for (const pass of HISTORIES)
+      assert.equal(
+        runs(passes[pass]),
+        RUNS_BY[history].includes(pass),
+        `${chart.id}: ${pass} runs only if judged`,
+      )
     assert.equal(mover.castShadow, carrier === 'shadow', `${chart.id}: its mover's shadow`)
     const contact = lightsOf(world).some((l) => l.contactShadowLength > 0)
     assert.equal(contact, carrier === 'contactShadow', `${chart.id}: contact shadows`)

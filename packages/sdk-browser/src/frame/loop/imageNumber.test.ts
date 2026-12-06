@@ -3,9 +3,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { advanceImageNumber } from './imageNumber.ts'
+import { sessionRun as session } from './imageCount.fixture.ts'
 import { createImageClock, imageAtMs } from '../../diagnostic/time/imageClock.ts'
-
-const session = () => ({ frame: 0, images: 0, frameHeld: false, heldEmpty: false })
 
 test("the world's image number runs on across its sessions; a session's own starts again", () => {
   const clock = createImageClock()
@@ -20,7 +19,7 @@ test("the world's image number runs on across its sessions; a session's own star
 
 test('a frame held on an answer moves neither number; a still image held moves both', () => {
   const clock = createImageClock()
-  const run = { frame: 0, images: 0, frameHeld: false, heldEmpty: false }
+  const run = session()
   advanceImageNumber(run, true, clock)
   assert.deepEqual([run.frame, clock.images], [0, 0], 'held on an answer: no image')
   advanceImageNumber({ ...run, frameHeld: true }, true, clock)
@@ -34,6 +33,7 @@ test("a frame asked and not drawn moves the frame, no image counted: the session
   assert.deepEqual([run.frame, run.images, clock.images], [1, 0, 0])
   advanceImageNumber(run, false, clock)
   assert.deepEqual([run.frame, run.images, clock.images], [2, 1, 1])
+  assert.deepEqual([run.viewFrames, run.viewImages], [2, 1], "the drawn view's own move with them")
 })
 
 test("an image's time is since the world started", () => {

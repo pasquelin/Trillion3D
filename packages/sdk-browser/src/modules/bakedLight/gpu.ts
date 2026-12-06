@@ -16,6 +16,7 @@ import {
   BAKED_LIGHT_VOLUME_VIEW_WORDS,
   writeBakedLightVolumeView,
 } from '../../lighting/bakedLightVolume/view.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /** What streams the finest bricks into a lightmap: the reader of a cell, the memory in megabytes the
  *  loaded bricks may take, and what is told of a cell that fails or does not fit. */
@@ -51,11 +52,11 @@ export function createBakedLightVolumeGpu(
     ? (layout.map((n) => n * paddedBrickSide(data.brickSize)) as [number, number, number])
     : data.atlasSize
   const textures = createBakedLightVolumeTextures(device, data, undefined, atlas)
-  const view = device.createBuffer({
-    label: 'Trillion3D baked light volume view',
-    size: BAKED_LIGHT_VOLUME_VIEW_WORDS * 4,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const view = uniformBuffer(
+    device,
+    'Trillion3D baked light volume view',
+    BAKED_LIGHT_VOLUME_VIEW_WORDS * 4,
+  )
   const block = new Float32Array(BAKED_LIGHT_VOLUME_VIEW_WORDS)
   writeBakedLightVolumeView(block, 0, data, true, atlas)
   device.queue.writeBuffer(view, 0, block)

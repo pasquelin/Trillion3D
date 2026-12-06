@@ -6,6 +6,7 @@ import {
 } from '../../../../../sdk-core/src/modules/benchmark/hardwareBenchmark.ts'
 import { createTimingQueries } from '../../../diagnostic/time/gpu/encoder.ts'
 import { BENCHMARK_FORMAT, VERTEX_BYTES } from './benchmarkPipelines.ts'
+import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
 /** The long pass's target. */
 const LONG_WIDTH = 1920
@@ -68,11 +69,11 @@ export function createBenchmarkTargets(device: GPUDevice, layout: GPUBindGroupLa
   const own = <T extends Owned>(resource: T) => (owned.push(resource), resource)
   const pingPong = [own(target(device, side, side, true)), own(target(device, side, side, true))]
   const heights = own(
-    device.createBuffer({
-      label: 'Trillion3D benchmark rectangles',
-      size: (GPU_BENCHMARK_ITERATIONS + 1) * UNIFORM_STRIDE,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    }),
+    uniformBuffer(
+      device,
+      'Trillion3D benchmark rectangles',
+      (GPU_BENCHMARK_ITERATIONS + 1) * UNIFORM_STRIDE,
+    ),
   )
   const sampler = device.createSampler({ label: 'Trillion3D benchmark point clamp' })
   const timed = createTimingQueries(device, STAMPS + 1)
