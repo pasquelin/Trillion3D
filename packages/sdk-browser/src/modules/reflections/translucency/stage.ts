@@ -90,6 +90,7 @@ import { viewState } from '../../../frame/backend/state/viewState.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
 import { putVec4 } from '../../../gpu/core/fieldLayout.ts'
 import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
+import { viewImages } from '../../../frame/render/noiseFrame.ts'
 
 /** The kernel's workgroup side. */
 const SIDE = 8
@@ -219,7 +220,7 @@ interface TracedTranslucencyState {
   device: GPUDevice
   textures?: Textures
   params?: GPUBuffer
-  /** The history that holds the last image (0 or 1), the image it was written in (`run.images`, once
+  /** The history that holds the last image (0 or 1), the image it was written in (`viewImages`, once
    *  submitted), and what the surface atlas's hit reads were. */
   turn: 0 | 1
   lastFrame: number
@@ -619,8 +620,10 @@ export function encodeTracedTranslucency(
   const size = gpu.targetSize
   const textures = texturesOf(state, device, size, tracedDownsampleOf(v))
   // Its history is the image before's where that image was submitted with it (`commitOnSubmit`),
-  // counted in the images drawn: a frame not drawn wrote none, nor moved the count.
-  const historyValid = state.lastFrame === run.images - 1 && !reflection.frame.historyCut
+  // counted in the view's own images drawn (`viewImages`): a frame not drawn wrote none, nor moved
+  // the count, and an image another view drew between is none of its own.
+  const image = viewImages(run)
+  const historyValid = state.lastFrame === image - 1 && !reflection.frame.historyCut
   writeParams(device, state, v, textures, rt, historyValid)
   state.reads = surfaceHitReads(rt, device, state.reads, light)
   traceGroups.reflection = reflectionGroup(reflection, depth, lightView, skyLightReadOf(rt))
@@ -635,6 +638,6 @@ export function encodeTracedTranslucency(
   encodeTraceAndDenoise(encoder, state, trace, denoise, traceGroups, size)
   encodeCompose(device, encoder, state, gpu.hdrView, size, compose)
   run.gpuDrawCalls += 2
-  turnNextOnSubmit(encoder, state, run.images)
+  turnNextOnSubmit(encoder, state, image)
   return true
 }
