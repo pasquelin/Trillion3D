@@ -4,15 +4,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
+import { BEHIND, Mat, STILL } from '../../materials/texture/shaderRunMatrix.fixture.ts'
 import { SSS_SAMPLED_WGSL } from './burleyWgsl.ts'
 
 const SIDE = 16
-const diagonal = (...d: number[]) =>
-  new Mat([d[0]!, 0, 0, 0, 0, d[1]!, 0, 0, 0, 0, d[2]!, 0, 0, 0, 0, d[3]!])
-/** The camera's motion: none, or one that puts every point behind the last eye at its own depth (w = -1). */
-const STILL = diagonal(1, 1, 1, 1)
-const BEHIND = diagonal(1, 1, -1, -1)
 const HISTORY = [1, 2, 3, 4]
 
 const historyOf = (clip: Mat) =>
