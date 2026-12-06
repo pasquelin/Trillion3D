@@ -34,6 +34,8 @@ export const NO_TYPES: ProgramTypes = {
 const LETTER: Record<string, string> = { f32: 'f', f16: 'h', i32: 'i', u32: 'u', bool: 'b' }
 const SCALAR_OF: Record<string, Type> = { f: 'f32', h: 'f16', i: 'i32', u: 'u32', b: 'bool' }
 const DEPTH: Record<string, number> = { '<': 1, '>': -1 }
+/** A vector's or a matrix's name with no component letter: its long form's head (`vec2<f32>`). */
+export const TEMPLATED = /^(?:vec[234]|mat[234]x[234])$/
 
 /** The arguments of a type's template list, its tokens `type` (`array<vec2<f32>,4>`): each one's
  *  tokens; none where it has no list. */
@@ -53,8 +55,10 @@ function templateOf(type: readonly string[]) {
 export function typeOf(type: readonly string[], aliases: ReadonlyMap<string, Type>): Type {
   const [head = ''] = type
   const args = templateOf(type)
-  if (/^vec[234]$/.test(head)) return args ? head + (LETTER[args[0][0]] ?? '') : ''
-  if (/^mat[234]x[234]$/.test(head)) return head + (LETTER[args?.[0][0] ?? 'f32'] ?? 'f')
+  // A vector or a matrix in its long form is its short one, its component an alias's type too.
+  const component = args && (LETTER[typeOf(args[0], aliases)] ?? '')
+  if (/^vec[234]$/.test(head)) return args ? head + component : ''
+  if (/^mat[234]x[234]$/.test(head)) return head + (component || 'f')
   if (head === 'array' && args)
     return `array<${typeOf(args[0], aliases)}${args[1] ? `,${args[1].join('')}` : ''}>`
   if (head === 'ptr' && args) return `ptr<${typeOf(args[1] ?? [], aliases)}>`
@@ -280,14 +284,16 @@ export function programTypes(text: string): ProgramTypes {
   const declared = /\b(?:var(?:<[^>]*>)?|const|override)\s+(\w+)\s*(?::([^=;]+))?(?:=([^;]+))?;/g
   for (const [, name, type, value] of moduleScope(source).matchAll(declared)) {
     const head = value ? tokens(value) : []
+    // A constructor's name, its long form (`vec2<f32>(…)`) read as its short one.
+    const call = TEMPLATED.test(head[0] ?? '') && head[1] === '<' ? head.indexOf('>') + 1 : 1
     values.set(
       name,
       type
         ? typeOf(tokens(type), aliases)
         : head.length === 1
           ? literalType(head[0])
-          : head[1] === '('
-            ? callType(head[0], [], NO_TYPES)
+          : head[call] === '('
+            ? callType(call > 1 ? typeOf(head.slice(0, call), aliases) : head[0], [], NO_TYPES)
             : '',
     )
   }

@@ -20,6 +20,7 @@ import {
   memberOf,
   NO_TYPES,
   type ProgramTypes,
+  TEMPLATED,
   type Type,
   typeOf,
 } from './shaderRunTypes.fixture.ts'
@@ -133,8 +134,10 @@ export class ExpressionTranslator {
     // A typed array's constructor, `array<vec2f,5>(…)`: its template read for its type, its values
     // an array.
     const array = token === 'array' && this.peek() === '<' ? this.template() : undefined
-    // A vector's templated constructor, `vec3<bool>(…)`: its shorthand, `vec3b` for a boolean one.
-    if (/^vec[234]$/.test(token) && this.peek() === '<') token += this.template()[0][0]
+    // A vector's or a matrix's constructor in its long form, `vec3<bool>(…)`, `mat2x2<f32>(…)`: its
+    // short form's, `vec3b`, `mat2x2f`, read and typed as that one.
+    if (TEMPLATED.test(token) && this.peek() === '<')
+      token = typeOf([token, '<', ...this.template(), '>'], this.types.aliases)
     if (this.peek() !== '(') return { js: token, type: this.typeOfName(token) }
     this.next()
     const args: Expression[] = []
