@@ -87,8 +87,8 @@ export interface ReferenceRecord {
   /** Uncommitted changes in the tree the dist was built from: a reference drawn from them names
    *  no commit, and the proof refuses it. */
   dirty: boolean
-  /** The version of the Chrome that drew it (`browser.version()`): a headless launch opens
-   *  Chrome for Testing, a visible one the system Chrome (`harness/chrome.ts`). */
+  /** The Chrome that drew it, its name and version (`harness/chrome.ts::chromeName`): a headless
+   *  launch opens Chrome for Testing, a visible one the system Chrome. */
   browser: string
   from: string
   command: string

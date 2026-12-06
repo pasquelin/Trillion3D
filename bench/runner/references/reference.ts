@@ -11,7 +11,7 @@ import type { Page } from 'playwright'
 import { encodePng } from '../../../packages/sdk-node/src/image/png.mts'
 import { sha256 } from '../../../packages/sdk-node/src/compiler/provenance.mts'
 import { startServer, type Capture } from '../../../tests/kit/server/staticServer.ts'
-import { onFreshPage } from '../harness/chrome.ts'
+import { chromeName, onFreshPage } from '../harness/chrome.ts'
 import { benchLights } from '../lighting/lamps.ts'
 import { PATH_VERSION, VIEWS, poseAt } from '../trajectory/poses.ts'
 import { assetsManifest } from '../assets/scene.ts'
@@ -58,7 +58,7 @@ async function referenceScene(argv: string[], scene: string, dir: string, images
     const urls = { sdkUrl: sdkEntryUrl(side), manifestUrl: side.manifestUrl }
     const { bounds, browser } = await onPage(async (page) => ({
       bounds: await readStreet(page, urls),
-      browser: page.context().browser()!.version(),
+      browser: chromeName(page.context().browser()!, !settings.visible),
     }))
     // The engine commit that drew them: the last one to change `packages/` in the tree drawn from,
     // the working tree or the commit `--after` named (`git <sha>` in `harness/dists.ts`).
