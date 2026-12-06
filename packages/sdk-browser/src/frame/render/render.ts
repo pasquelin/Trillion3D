@@ -22,7 +22,7 @@ import { followBlendGraphs, followBlendWorld } from '../../blend/growth.ts'
 import { enterGraphFrame, leaveGraphFrame } from '../../materials/graph/graphCompiler.ts'
 import { followModelSwitches } from '../prepare/lobesTarget.ts'
 import { followContactShadows } from '../../lighting/contactShadow/frame.ts'
-import { followSimpleLights } from './encodeLights.ts'
+import { followLamps, followSimpleLights } from './encodeLights.ts'
 import { followClosureLimit } from '../prepare/closures.ts'
 import { lightingPhase } from '../../lighting/surfaceAtlas/lighting/phase.ts'
 import { askFramePipelines } from '../loop/framePipelines.ts'
@@ -197,6 +197,8 @@ function followSceneInputs(rt: WebgpuPagesRuntime, gpuDevice: GPUDevice) {
   followContactShadows(rt)
   // The simple lights take the run's settings, before the view's lit state and the program's key read their count.
   followSimpleLights(rt)
+  // The lights turned on or off, before any pass of the image reads whether they shine.
+  followLamps(rt)
   // The surfaces' format turned since the last image: the scene moved in place.
   followModelSwitches(rt)
   // Textures that came or went switch the pipelines' feedback output, the target following.

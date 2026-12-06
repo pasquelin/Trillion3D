@@ -1,4 +1,5 @@
 import { wgslBlock, wgslFn } from '../../../../math/src/wgsl/decl.ts'
+import { uvToNdc } from '../../../../math/src/wgsl/projection.ts'
 import { LOCAL_LOG_WGSL } from '../exposure/localLogWgsl.ts'
 import { wgslVec3 } from '../../../../math/src/wgsl/number.ts'
 import { applyMatrix3Vector3 } from '../../../../math/src/vector/vector.ts'
@@ -82,7 +83,7 @@ export const GLOWED_PIXEL_WGSL = wgslFn(
  */
 export const FINISH_WGSL = wgslBlock(
   'FINISH_WGSL',
-  [GLOWED_PIXEL_WGSL, LOCAL_LOG_WGSL, HERMITE_WGSL],
+  [GLOWED_PIXEL_WGSL, LOCAL_LOG_WGSL, HERMITE_WGSL, uvToNdc],
   `
 ${FINISH.wgsl}
 @group(1) @binding(0) var<uniform> finish:Finish;
@@ -119,7 +120,7 @@ fn fringeTaps(uv:vec2f)->vec4f{
  return vec4f((q-away*finish.fringe.x+vec2f(1.0))*0.5,(q-away*finish.fringe.y+vec2f(1.0))*0.5);
 }
 fn vignetteMask(uv:vec2f)->vec3f{
- let p=vec2f(uv.x*2.0-1.0,1.0-uv.y*2.0)*finish.screen.xy;
+ let p=uvToNdc(uv)*finish.screen.xy;
  var weight=0.0;
  if(finish.screen.z==0.0){
   let q=(p-finish.around.xy)*finish.look.x;

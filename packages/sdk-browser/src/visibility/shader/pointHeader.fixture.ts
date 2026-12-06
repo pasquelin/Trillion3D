@@ -6,7 +6,7 @@ import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
 import { wgslConstants } from '../../materials/texture/shaderRule.fixture.ts'
 import { encodePage } from '../../geometry/codec/encodePage.fixture.ts'
 import { residentGeometryPage } from '../../geometry/codec/geometryPage.ts'
-import { STRUCTS, integer$b, type Fn } from './triangleScene.fixture.ts'
+import { STRUCTS, type Fn } from './triangleScene.fixture.ts'
 import * as F from '../types.ts'
 import { perspectiveProjection } from '../../../../math/src/projection/camera.ts'
 import { lcgFloatRandom } from '../../../../math/src/sequence/seeded.fixture.ts'
@@ -93,18 +93,11 @@ const DECODE = [
   'clusterIndex clusterTriangle clusterBlock clusterWindow clusterField clusterPosition',
   'clusterUv clusterUvRange clusterUvFields clusterUvSet clusterUvAt pageUv3 clusterNormal clusterColor clusterOffsets clusterUvSets clusterHasUv clusterUvValue octCellsDecode',
 ].flatMap((line) => line.split(' '))
-/** Column-major 4×4 product, which `shaderRun`'s operators leave to the scope. */
+/** Column-major 4×4 product, of the camera the runs look through. */
 const product = (a: readonly number[], b: readonly number[]) =>
   Array.from({ length: 16 }, (_, i) =>
     [0, 1, 2, 3].reduce((sum, k) => sum + a[k * 4 + (i % 4)] * b[(i & ~3) + k], 0),
   )
-const BASE_SCOPE = {
-  ...STRUCTS,
-  $b: (op: string, a: unknown, b: unknown) =>
-    a instanceof Mat && b instanceof Mat
-      ? new Mat(product(a.m, b.m))
-      : integer$b(op, a as number, b as number),
-}
 /** The camera the runs of the scene look through, eight metres before the pages and as far out:
  *  `zoom` 1 frames them; the corner comparisons zoom in until their triangles are large. */
 export const cameraViewProj = (zoom: number) =>
@@ -131,5 +124,5 @@ const GEOMETRY = { indices: words, positions: pool, uvs, pages, vertColor: () =>
 /** The shipped `names` of `code` over the scene. */
 export const stages = (code: string, names: string[], scope: object) =>
   shaderRun<Record<string, Fn>>(code, names.concat(DECODE), {
-    ...{ ...BASE_SCOPE, ...wgslConstants(code), ...GEOMETRY, ...scope },
+    ...{ ...STRUCTS, ...wgslConstants(code), ...GEOMETRY, ...scope },
   })

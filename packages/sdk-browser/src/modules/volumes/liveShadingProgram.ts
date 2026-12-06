@@ -1,5 +1,6 @@
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { wgslBlock, type WgslDecl } from '../../../../math/src/wgsl/decl.ts'
+import { pixelToNdc } from '../../../../math/src/wgsl/projection.ts'
 import {
   computeBufferEntry,
   computeSamplerEntry,
@@ -168,7 +169,7 @@ struct DvView{
 /** The program declares dvView and dvDepth (the opaque depth). */
 export const DENSITY_VOLUME_PIXEL_RAY_READ = wgslBlock(
   'DENSITY_VOLUME_PIXEL_RAY_READ',
-  [DENSITY_VOLUME_PIXEL_RAY],
+  [DENSITY_VOLUME_PIXEL_RAY, pixelToNdc],
   `
 /** The camera's ray of a view pixel and the opaque depth under it: the view depth of the depth buffer
  *  (its far value converts to a huge depth), the ray's length per unit of it. */
@@ -176,7 +177,7 @@ fn dvPixelRay(viewPixel:vec2f)->DvPixelRay{
  let extent=dvView.rect.xy+dvView.rect.zw;
  let at=vec2i(clamp(viewPixel,vec2f(0.0),vec2f(extent)-vec2f(1.0)));
  let z=textureLoad(dvDepth,at,0);
- let ndc=vec2f(2.0*(viewPixel.x+0.5)/f32(extent.x)-1.0,1.0-2.0*(viewPixel.y+0.5)/f32(extent.y));
+ let ndc=pixelToNdc(viewPixel+0.5,vec2f(extent));
  let clip=dvView.inverseViewProj*vec4f(ndc,1.0,1.0);
  let near=clip.xyz/clip.w-dvView.eye.xyz;
  let forward=dvView.forward.xyz;

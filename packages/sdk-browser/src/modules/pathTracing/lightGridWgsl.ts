@@ -1,5 +1,5 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
-import { boxOverlapsSphere } from '../../../../math/src/wgsl/geometry.ts'
+import { boxOverlapsSphere, gridCellOf } from '../../../../math/src/wgsl/geometry.ts'
 import { PT_LIGHT, PT_LIGHT_MAXIMUM } from './lightRecords.ts'
 
 /** The width, in texels, of the texture that holds the grid's lists of lights (a list starts at `offset`, in row `offset / width`). */
@@ -34,7 +34,7 @@ const SINGULAR = '0x80000000u'
  */
 export const PT_LIGHT_GRID_WGSL = wgslBlock(
   'PT_LIGHT_GRID_WGSL',
-  [PT_GRID_PARAMS_WGSL],
+  [PT_GRID_PARAMS_WGSL, gridCellOf],
   `struct PtGridCell{lights:u32,mis:u32,offset:u32,}
 fn ptGridDataAt(index:u32)->u32{
  return textureLoad(ptLightGridData,vec2i(i32(index%${PT_GRID_DATA_WIDTH}u),i32(index/${PT_GRID_DATA_WIDTH}u)),0).x;
@@ -44,11 +44,10 @@ fn ptGridLookup(point:vec3f)->PtGridCell{
  if(all(ptGridParams.boundMin.xyz<=point)&&all(point<=ptGridParams.boundMax.xyz)){
   let p=point-ptGridParams.boundMin.xyz;
   let d=ptGridParams.boundMax.xyz-ptGridParams.boundMin.xyz;
-  let res=f32(ptGridParams.resolution);
-  let last=vec2i(i32(ptGridParams.resolution)-1);
-  let uvx=clamp(vec2i(floor(res*p.yz/d.yz)),vec2i(0),last);
-  let uvy=clamp(vec2i(floor(res*p.xz/d.xz)),vec2i(0),last);
-  let uvz=clamp(vec2i(floor(res*p.xy/d.xy)),vec2i(0),last);
+  let res=ptGridParams.resolution;
+  let uvx=gridCellOf(p.yz,d.yz,res);
+  let uvy=gridCellOf(p.xz,d.xz,res);
+  let uvz=gridCellOf(p.xy,d.xy,res);
   let nx=textureLoad(ptLightGrid,uvx,0,0).x;
   let ny=textureLoad(ptLightGrid,uvy,1,0).x;
   let nz=textureLoad(ptLightGrid,uvz,2,0).x;
