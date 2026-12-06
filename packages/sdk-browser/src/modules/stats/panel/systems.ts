@@ -6,7 +6,7 @@ import {
   tracedTranslucencyOn,
   type TracedTranslucencyValues,
 } from '../../../../../sdk-core/src/contracts/tracedTranslucencyOptions.ts'
-import { pageWordsOf } from '../../../session/world/pageWords.ts'
+import { pageWordsOf, type PageWords } from '../../../session/world/pageWords.ts'
 
 /** A part of the effects module the panel turns off: a kind of pass of the chain
  *  (`EFFECT_PARTS`). */
@@ -29,6 +29,30 @@ export interface SystemsWorld {
   temporalAntialiasing?: unknown
   bounce?: unknown
   invalidate?(): void
+}
+
+/** A module's state as `world.modules` gives it. */
+type ModuleState = ReturnType<NonNullable<SystemsWorld['modules']>['state']>
+
+/** What the rows read of a world once a refresh (`readWorld`): the words of each source on it
+ *  (`pageWordsOf`), and each module's state, each read at its first ask, none where the world has
+ *  none. */
+export interface WorldRead {
+  words(): PageWords | undefined
+  state(name: EngineModuleName): ModuleState | undefined
+}
+
+/** A reading of `world` (`WorldRead`), to be dropped once anything is written to it. */
+export function readWorld(world: SystemsWorld): WorldRead {
+  let words: PageWords | undefined | null = null
+  const states = new Map<EngineModuleName, ModuleState | undefined>()
+  return {
+    words: () => (words === null ? (words = pageWordsOf(world)) : words),
+    state(name) {
+      if (!states.has(name)) states.set(name, world.modules?.state(name))
+      return states.get(name)
+    },
+  }
 }
 
 /** The settings a system is switched by: read from the world as it resolves them (none where it has
@@ -221,20 +245,19 @@ export const systemOf = (id: string) => PANEL_SYSTEMS.find((system) => system.id
 /** Whether a source stronger than the page decides `system` in `world`, whatever the page writes:
  *  its module the editor's word or another module's need, its part the editor's word on the effects
  *  (off whole, or that part), one of its settings the editor's value. */
-function decidedAbove({ switch: on }: PanelSystem, world: SystemsWorld) {
-  const words = pageWordsOf(world)
+function decidedAbove({ switch: on }: PanelSystem, read: WorldRead) {
   const settings = settingsOf(on)
   if (
     settings &&
-    Object.keys(settings.off).some((name) => words?.setting(name, 'editor') !== undefined)
+    Object.keys(settings.off).some((name) => read.words()?.setting(name, 'editor') !== undefined)
   )
     return true
   if ('module' in on) {
-    const { by } = world.modules!.state(on.module)
+    const { by } = read.state(on.module)!
     return by === 'editor' || typeof by === 'object'
   }
   if ('part' in on) {
-    const word = words?.module('effects', 'editor')
+    const word = read.words()?.module('effects', 'editor')
     return word === false || (!!word && typeof word === 'object' && on.part in word)
   }
   return false
@@ -242,11 +265,15 @@ function decidedAbove({ switch: on }: PanelSystem, world: SystemsWorld) {
 
 /** Whether `world` has what switches `system`, the system it is drawn by runs — whoever decides
  *  that one, the page or the editor —, and the page's word decides it (`decidedAbove`): its
- *  modules, its level, its family and its fields. */
-export function systemApplies(system: PanelSystem, world: SystemsWorld): boolean {
+ *  modules, its level, its family and its fields. `read` is this refresh's reading of `world`. */
+export function systemApplies(
+  system: PanelSystem,
+  world: SystemsWorld,
+  read = readWorld(world),
+): boolean {
   const required = system.requires && systemOf(system.requires)
-  if (required && switchable(required, world) && !systemOn(required, world)) return false
-  return switchable(system, world) && !decidedAbove(system, world)
+  if (required && switchable(required, world) && !systemOn(required, world, read)) return false
+  return switchable(system, world) && !decidedAbove(system, read)
 }
 
 /** The settings `on` switches, alone or beside its module's word; none for an effect part. */
@@ -272,12 +299,16 @@ function switchable({ switch: on }: PanelSystem, world: SystemsWorld) {
 }
 
 /** Whether `system` runs in `world` as its words and settings resolve now: its module's word and,
- *  where it has some, its settings all on. */
-export function systemOn({ switch: on }: PanelSystem, world: SystemsWorld) {
+ *  where it has some, its settings all on. `read` is this refresh's reading of `world`. */
+export function systemOn(
+  { switch: on }: PanelSystem,
+  world: SystemsWorld,
+  read = readWorld(world),
+) {
   if (!settingsPass(on, world, ({ isOn }, values) => isOn(values))) return false
-  if ('module' in on) return !!world.modules?.state(on.module).enabled
+  if ('module' in on) return !!read.state(on.module)?.enabled
   if ('part' in on) {
-    const state = world.modules?.state('effects')
+    const state = read.state('effects')
     return !!state?.enabled && state.parts[on.part] !== false
   }
   return true
