@@ -92,7 +92,13 @@ const SETUP = {
 function reportOf(t: TestContext, reads: ReturnType<typeof read>[]) {
   const dir = mkdtempSync(join(tmpdir(), 'trillion3d-site-play-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
-  const result = { url: 'http://page', chrome: '1', reads, stopped: null, console: [] }
+  const result = {
+    url: 'http://page',
+    chrome: 'Chrome 131.0.6778.33',
+    reads,
+    stopped: null,
+    console: [],
+  }
   const text = writeReport(join(dir, 'play'), SETUP, result as unknown as Result)
   return { text, json: JSON.parse(readFileSync(join(dir, 'play.json'), 'utf8')) }
 }
@@ -102,6 +108,11 @@ test("passes at one level are compared under their rows, the Node bench's line g
   const { text, json } = reportOf(t, [read(1, 25, same), read(2, 25.5, same), read(3, 26, same)])
   assert.match(text, /\| median \(spread\) \| {2}\| 25\.50 \(3\.9 %\)/)
   assert.doesNotMatch(text, /REFUSED/)
+  assert.match(
+    text,
+    /\n- Chrome 131\.0\.6778\.33, /,
+    "Chrome's name said once, as chromeName gives it",
+  )
   assert.ok(text.includes(`\n    ${benchEnvironment(LEVELS)}\n`), 'the line, a block to copy')
   assert.equal(json.schema, 'trillion3d-site-play/2')
   assert.equal(json.paths[0].across.figures.intervalP50.median, 25.5)
