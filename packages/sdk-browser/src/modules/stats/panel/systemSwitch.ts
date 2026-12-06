@@ -1,7 +1,7 @@
 import type { ModuleOption } from '../../../../../sdk-core/src/modules/descriptor.ts'
 import { pageWordsOf, type PageWords } from '../../../session/world/pageWords.ts'
 import {
-  PANEL_SYSTEMS,
+  systemOf,
   systemOn,
   type EffectPart,
   type PanelSystem,
@@ -114,13 +114,13 @@ export function createSystemKeeps() {
    *  since, its word stands — each forgotten. Run before any write of the panel's. */
   const dropWrittenParts = (world: SystemsWorld, kept: Map<string, Keep>) => {
     for (const [id, keep] of kept)
-      if (keep.held.has('whole') && keep.wrote !== wordsNow(systemNamed(id), world)) kept.delete(id)
+      if (keep.held.has('whole') && keep.wrote !== wordsNow(systemOf(id), world)) kept.delete(id)
   }
   /** The panel's write on `world` moved the effects' word: each part kept, still the panel's
    *  (`dropWrittenParts` before the write), follows it. */
   const followParts = (world: SystemsWorld, kept: Map<string, Keep>) => {
     for (const [id, keep] of kept)
-      if (keep.held.has('whole')) keep.wrote = wordsNow(systemNamed(id), world)
+      if (keep.held.has('whole')) keep.wrote = wordsNow(systemOf(id), world)
   }
   /** Gives `system` back from its keep where the page did not write since; forgets it either way. */
   const giveBack = (system: PanelSystem, world: SystemsWorld, kept: Map<string, Keep>) => {
@@ -149,12 +149,9 @@ export function createSystemKeeps() {
         // A world disposed takes no word back: its settings refuse it, and nothing of it is drawn.
         if (wordsOf(world).gone()) continue
         dropWrittenParts(world, kept)
-        for (const id of [...kept.keys()]) giveBack(systemNamed(id), world, kept)
+        for (const id of [...kept.keys()]) giveBack(systemOf(id), world, kept)
       }
       keeps.clear()
     },
   }
 }
-
-/** The system of the table named `id`. */
-const systemNamed = (id: string) => PANEL_SYSTEMS.find((system) => system.id === id)!

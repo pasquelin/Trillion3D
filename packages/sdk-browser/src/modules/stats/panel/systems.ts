@@ -201,7 +201,7 @@ export const PANEL_SYSTEMS: readonly PanelSystem[] = [
 ]
 
 /** The system `id` of the table. */
-const systemOf = (id: string) => PANEL_SYSTEMS.find((system) => system.id === id)
+export const systemOf = (id: string) => PANEL_SYSTEMS.find((system) => system.id === id)!
 
 /** Whether `world` has what switches `system`, and the system it is drawn by runs: its modules, its
  *  level, its family and its fields. */
