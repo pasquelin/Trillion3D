@@ -180,7 +180,7 @@ export function renderTools(
   block: ToolsBlock,
   words: PanelWords,
   world: ViewWorld,
-  report: StatsReport | null = null,
+  report: StatsReport | null,
 ) {
   const { seen } = block
   if (seen.world !== world || seen.modes.length < 2) readModes(seen, world)
