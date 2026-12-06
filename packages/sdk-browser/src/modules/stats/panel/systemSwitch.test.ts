@@ -206,3 +206,17 @@ test("the page turned the effects off: a part turned on runs alone, and off agai
   keeps.giveBack()
   assert.equal(page.module('effects'), false, "the page's off at the close")
 })
+
+test('the page writes the very word the panel left: it is the page’s own, and stands at the close', () => {
+  const { modules, settings, page, keeps, click } = realWorld()
+  click('shadows')
+  modules.page.set('shadows', false)
+  click('lights')
+  settings.set('directLights', false, 'page')
+  click('bloom')
+  modules.page.set('effects', { bloom: false })
+  keeps.giveBack()
+  assert.equal(page.module('shadows'), false, "the page's off stands")
+  assert.equal(page.setting('directLights'), false, "the page's value stands")
+  assert.deepEqual(page.module('effects'), { bloom: false }, "the page's effects stand")
+})

@@ -771,6 +771,11 @@ export function createWorldModules(host: ModulesHost) {
     scene: (value: ModuleOption) => write('scene', 'sky', value),
     /** The page's words (`world.modules`, `pageWords`), the editor's among them. */
     page,
+    /** What `source` wrote of module `name`, as the page writes a word (`false`, `true`, its parts,
+     *  or none), and how many times it wrote it (`ModuleManager.revision`): what a tool writing
+     *  over the page's word for a while reads (`pageWordsOf`). */
+    word: (source: RenderSettingSource, name: ModuleName) => pageWordOf(manager.word(source, name)),
+    revision: manager.revision,
     /** Whether module `name` runs now (`ModuleManager.runs`), read with no allocation: the one
      *  word a call made at every pointer move reads before the words are asked to refuse it
      *  (the foliage's queries at once, `worldSceneMethods`). */

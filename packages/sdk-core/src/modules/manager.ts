@@ -32,6 +32,10 @@ export interface ModuleManager<Name extends string, Context> {
   /** What `source` said of module `name`, as written (`set`): the parts it was given held as they
    *  were, none where it said nothing — what a word written over it for a while gives back. */
   word(source: RenderSettingSource, name: Name): ModuleDecision | undefined
+  /** How many times `source` wrote module `name` (`set`, `clear`), 0 before its first write: each
+   *  write counts, the very word written again too — what tells a tool that wrote over that word
+   *  for a while whether the source wrote since. */
+  revision(source: RenderSettingSource, name: Name): number
   /** Whether module `name` is to run, why — the source or default that decided, or the module that
    *  needs it —, and its merged parts; none is to run once the manager is disposed. */
   state(name: Name): ModuleState
@@ -214,6 +218,10 @@ export function createModuleManager<Name extends string, Context, Instance>(
   // The modules a source wrote since the last apply: a module's parts are its own layers' alone
   // (`partsOf`), so one running that none wrote holds the parts it had, never merged nor keyed again.
   const written = new Set<Name>()
+  // Each source's writes by module name (`revision`).
+  const revisions = Object.fromEntries(
+    STRONGEST_FIRST.map((source) => [source, new Map<Name, number>()]),
+  ) as Record<RenderSettingSource, Map<Name, number>>
   let disposed = false
   const descriptorOf = (name: Name) => byName.get(name) ?? (missing([name]) as never)
   const partsOf = (name: Name) =>
@@ -231,9 +239,11 @@ export function createModuleManager<Name extends string, Context, Instance>(
       if (decision === undefined) layers[source].delete(name)
       else layers[source].set(name, decision)
       written.add(name)
+      revisions[source].set(name, manager.revision(source, name) + 1)
     },
     clear: (source, name) => manager.set(source, name, null),
     word: (source, name) => layers[source].get(current(name)),
+    revision: (source, name) => revisions[source].get(current(name)) ?? 0,
     runs: (name) => running.has(current(name)),
     state(given) {
       const name = current(given)

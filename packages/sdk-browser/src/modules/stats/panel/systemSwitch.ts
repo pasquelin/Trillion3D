@@ -15,7 +15,13 @@ import {
 type Held = ReadonlyMap<string, unknown>
 
 /** The page's own words on `world` (`pageWordsOf`); a world no `createWorld` made holds none. */
-const NONE: PageWords = { setting: () => undefined, module: () => undefined, gone: () => false }
+const NONE: PageWords = {
+  setting: () => undefined,
+  module: () => undefined,
+  settingRevision: () => 0,
+  moduleRevision: () => 0,
+  gone: () => false,
+}
 const wordsOf = (world: SystemsWorld) => pageWordsOf(world) ?? NONE
 
 /** The effects' word as an object of parts: a copy of it where it is one, else empty. */
@@ -92,17 +98,18 @@ function write({ switch: on }: PanelSystem, world: SystemsWorld, asked: boolean)
   } else on.settings.write(world, { ...(asked ? on.settings.on : on.settings.off) })
 }
 
-/** What the page's layer holds of `system` now, as one text: its module's word, the effects' whole
- *  word for a part, or its settings' values — what tells whether the page wrote since the panel. */
+/** How many times the page's layer was written of `system`, as one text: its module's word, the
+ *  effects' whole word for a part, or each of its settings — what tells whether the page wrote since
+ *  the panel, even the very word the panel left. */
 function wordsNow({ switch: on }: PanelSystem, world: SystemsWorld) {
   const words = wordsOf(world)
-  if ('module' in on) return JSON.stringify([words.module(on.module)])
-  if ('part' in on) return JSON.stringify([words.module('effects')])
-  return JSON.stringify(Object.keys(on.settings.off).map((name) => words.setting(name)))
+  if ('module' in on) return String(words.moduleRevision(on.module))
+  if ('part' in on) return String(words.moduleRevision('effects'))
+  return Object.keys(on.settings.off).map(words.settingRevision).join()
 }
 
-/** What the panel keeps of a system it wrote: what the page held before (`held`), and what the
- *  page's layer held once the panel wrote (`wrote`, `wordsNow`). */
+/** What the panel keeps of a system it wrote: what the page held before (`held`), and how many
+ *  times the page's layer was written once the panel wrote (`wrote`, `wordsNow`). */
 interface Keep {
   readonly held: Held
   wrote: string
