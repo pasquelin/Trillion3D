@@ -4,6 +4,7 @@
  * or an image that does not follow the one before, has none. The words (the rank before plus one, 0 for none, a word a rank) are written to the GPU only when they differ from those it holds.
  */
 import { retire } from '../../gpu/core/frameRetire.ts'
+import { followsLast } from '../../frame/loop/imageNumber.ts'
 import { writeChanged } from '../../gpu/core/writeChanged.ts'
 import { grownLength } from '../../../../math/src/sequence/resized.ts'
 import type { SceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
@@ -56,7 +57,7 @@ export function createPreviousRanks(device: GPUDevice) {
         send()
         return buffer!
       }
-      const follows = lastImage === image - 1
+      const follows = followsLast(lastImage, image)
       const same =
         follows &&
         signature.scene === store.epoch &&

@@ -42,6 +42,13 @@ export function advanceImageNumber(
   if (clock) clock.images++
 }
 
+/** Whether a history the drawn view wrote at its number `last` is that of its image before `now`:
+ *  the one test of every history carried from one image to the next. Both are the view's own
+ *  numbers — its images (`run.viewImages`), its frames (`run.viewFrames`) or a pass's own count of
+ *  the view's images —, never the session's: an image another view drew between two of its own is
+ *  none of them. */
+export const followsLast = (last: number, now: number) => last === now - 1
+
 /** The world's number of the image being composed, which the present that puts it on the canvas
  *  tells (`gpu.composingImage`): its frame's stamp (`stampMainImage`) while no image counted took
  *  it — the main image of a loop frame, or one drawn outside the loop's frames after a frame held

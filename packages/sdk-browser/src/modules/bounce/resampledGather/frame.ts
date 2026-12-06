@@ -1,4 +1,5 @@
 import { invertMatrix4 } from '../../../../../math/src/matrix/matrix4Inverse.ts'
+import { followsLast } from '../../../frame/loop/imageNumber.ts'
 import {
   isPending,
   isSwapped,
@@ -506,7 +507,7 @@ export function encodeResampledGather(
  *  it (`reach`). */
 export function beginGatherImage(rt: Pick<WebgpuPagesRuntime, 'run'>, state: Held, reach: boolean) {
   state.image = rt.run.viewFrames
-  return state.lastImage === state.image - 1 && reach
+  return followsLast(state.lastImage, state.image) && reach
 }
 
 /** @internal The image gathered: its number kept as the histories' — the reservoirs' where it resampled them, the light's where it
@@ -593,7 +594,7 @@ export function planSlots(
   const resetAsked = values.resampledGatherTemporalResamplingResetHistory
   if (resetAsked && !state.resetAsked) state.resetPending = true
   state.resetAsked = resetAsked
-  const historyOk = continues && state.temporalImage === image - 1 && !state.resetPending
+  const historyOk = continues && followsLast(state.temporalImage, image) && !state.resetPending
   // The clearing of the history is the reset made.
   if (temporal) state.resetPending = false
   const validates =
@@ -630,7 +631,7 @@ export function planSlots(
   if (accumulates) {
     const accumulateHistory =
       continues &&
-      state.accumulateImage === image - 1 &&
+      followsLast(state.accumulateImage, image) &&
       !values.resampledGatherClearHistoryEveryFrame &&
       !historyLost
     copyCommon(state, PARAM_SLOT.accumulate)
