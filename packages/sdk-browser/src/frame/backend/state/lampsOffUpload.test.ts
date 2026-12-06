@@ -51,9 +51,9 @@ test('the lights off: the buffer counts none, and no simple light goes up; on ag
   // The store's slots go up at the first, the simple lights' after them.
   const slots = LIGHT_BUFFER_AT.items
   assert.equal(
-    writes().filter((write) => write.offset > slots && write.offset !== SIMPLE_HEADER_AT).length,
+    writes().filter((write) => write.offset >= slots).length,
     0,
-    "no simple light's slot written",
+    "no slot written, the store's nor a simple light's",
   )
   lights.lampsOn = true
   lights.uploadedEpoch = -1
