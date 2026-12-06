@@ -2,8 +2,9 @@
 // shades in. What it rounds:
 //  - every float operator (`+f`, `-f`, `*f`, `/f`, `%f`, a float negation), its operands and its
 //    result, once each, as a GPU that neither fuses nor reassociates would, a float literal or
-//    input so rounding where it is read; a word's operator (`u`, `i`) never — a `u32` or an `i32`
-//    is exact on 32 bits, and a hash's word past 2²⁴ rounded to a float's would lose its low bits.
+//    input so rounding where it is read; a word's operator (`u`, `i`) or an abstract integer's
+//    (`a`) never — a `u32` or an `i32` is exact on 32 bits, an abstract integer at its exact value,
+//    and a hash's word past 2²⁴ rounded to a float's would lose its low bits.
 //    The runner names each operator by its type (`shaderRunExpressions.fixture.ts`) and rounds by
 //    that name (`$b`'s precision); an operator of unknown type keeps a whole number exact;
 //  - `f32(…)`, `vec2f`, `vec3f`, `vec4f`, `dot`, `cross`, `length`, `normalize`, `mix`, each step;
