@@ -34,9 +34,10 @@ export const noiseClock = () => ({
   changedAt: -Infinity,
   sampleAt: 0,
   calmAt: -Infinity,
-  /** The light's start the clock last saw (`noiseFrame`), the session's image, and the same in the
-   *  view's own images as it saw it (`viewLitFrom`): the light's start is the session's, the clock's
-   *  other numbers the view's (`run.viewImages`). */
+  /** The light's start the clock last saw (`noiseFrame`), the session's image, and the view's own
+   *  image its noise counts from since: the one the light began on where this view drew it
+   *  (`litBegunHere`), else its first image to see it lit (`beginNoiseImage`). The light's start is
+   *  the session's, the clock's other numbers the view's (`run.viewImages`). */
   litAt: -Infinity,
   litFrom: 0,
 })
