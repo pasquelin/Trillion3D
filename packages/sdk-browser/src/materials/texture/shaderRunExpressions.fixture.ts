@@ -17,9 +17,8 @@ import {
   typeOf,
 } from './shaderRunTypes.fixture.ts'
 
-/** The bit searches, and the signed integer types: a search of an `i32` that finds no bit is −1. */
+/** The bit searches: a search of an `i32` that finds no bit is −1. */
 const BIT_SEARCH = /^first(?:Leading|Trailing)Bit$/
-const SIGNED = /^(?:i32|vec[234]i)$/
 
 /** WGSL tokens to JavaScript expressions, each with its WGSL type, the names' types read from the
  *  scopes a reader of statements opens and from the program's. */
@@ -58,15 +57,14 @@ export class ExpressionTranslator {
     }
     return this.types.values.get(name) ?? ''
   }
-  /** `op` on `left` and `right`: a division or a remainder of integers the integer one, `u` or `i`
-   *  appended to the operator by the result's kind (an abstract integer's an `i32`'s); a right shift
-   *  of a signed integer the arithmetic one, `i` appended. */
+  /** `op` on `left` and `right`: a division, a remainder or a right shift of integers the integer
+   *  one, `u` or `i` appended to the operator by the result's kind (an abstract integer's an `i32`'s),
+   *  so a right shift of a signed integer is the arithmetic one. */
   binary(op: string, left: Expression, right: Expression): Expression {
     const type = binaryType(op, left.type, right.type)
     if (op === '&&' || op === '||') return { js: `(${left.js}${op}${right.js})`, type }
     const kind = op === '/' || op === '%' || op === '>>' ? kindOf(type) : ''
-    const signed = kind === 'i' || kind === 'AI'
-    const integer = kind === 'u' && op !== '>>' ? 'u' : signed ? 'i' : ''
+    const integer = kind === 'u' ? 'u' : kind === 'i' || kind === 'AI' ? 'i' : ''
     return { js: `$b("${op}${integer}",${left.js},${right.js})`, type }
   }
   expression(min = 1): Expression {
@@ -131,7 +129,7 @@ export class ExpressionTranslator {
         )
     const js = `${token}(${args.map((arg) => arg.js)})`
     // A bit search answers all ones when it finds none: −1 when it searches an `i32`.
-    if (BIT_SEARCH.test(token) && SIGNED.test(type)) return { js: `$signed(${js})`, type }
+    if (BIT_SEARCH.test(token) && kindOf(type) === 'i') return { js: `$signed(${js})`, type }
     return { js, type }
   }
   postfix(value: Expression): Expression {
