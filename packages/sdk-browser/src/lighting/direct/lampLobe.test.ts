@@ -4,7 +4,7 @@ import test from 'node:test'
 import { kindLane } from '../../../../sdk-core/src/scene/light/lanes.fixture.ts'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { F32_SCOPE } from '../shaderRunF32.fixture.ts'
+import { F32_SCOPE } from '../../materials/texture/shaderRunF32.fixture.ts'
 import { NO_SHADING_MODEL } from './shadingModelScope.fixture.ts'
 import { testLight } from './testLight.fixture.ts'
 import { STANDARD_LIGHTING_WGSL } from '../standardLighting.ts'
@@ -112,7 +112,8 @@ test('a sphere widens the highlight and keeps its energy; the soft radius and a 
   // sine 0.1, a tube whose ends are 0.6 apart in cosine.
   const energy = (sine: number, soft: number, lineCos: number) =>
     area.lobeEnergy(0.04, 0.8, sine, soft, lineCos)
-  assert.deepEqual(energy(0, 0, 1), [0.04, 1])
+  // No source to widen it: a² comes back as it went in, the single-precision number the scope holds.
+  assert.deepEqual(energy(0, 0, 1), [Math.fround(0.04), 1])
   near(energy(0.2, 0, 1), [0.04, 0.444753], 1e-5)
   near(energy(0, 0.1, 1), [0.043049, 1], 1e-5)
   near(energy(0, 0, 0.6), [0.04, 0.434688], 1e-5)

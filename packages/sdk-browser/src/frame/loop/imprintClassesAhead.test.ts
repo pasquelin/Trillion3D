@@ -1,6 +1,7 @@
 // The classes the surface atlas's capture shades with (`ShadeClasses.imprints`) are started ahead, no
 // frame waiting, only where the options demand the cache (`startImprintClasses`): a world whose bounce
-// is off compiles none of them, a weak machine pays nothing at open for a cache it never makes.
+// is off, or whose surface atlas is (`surfaceAtlasOn`), compiles none of them, a weak machine pays
+// nothing at open for a cache it never makes.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { startProgramsAhead } from './framePipelines.ts'
@@ -43,4 +44,19 @@ test('an entry that moved nothing walks the imprints’ classes no more, a censu
   Object.assign(counted, { revision: 1 })
   startProgramsAhead(rt)
   assert.equal(walked, 4, 'the census taken anew: its classes started again')
+})
+
+test('the surface atlas off (`surfaceAtlasOn`): none of the imprints’ classes started, the bounce wanting it or not', async () => {
+  const kit = armed(),
+    { rt } = kit
+  Object.assign(rt.vis, { shadeCensus: census([5, 9]), shadeClasses: await classes(kit, [5, 9]) })
+  Object.assign(rt.context, { meshImprints: [{}], surfaceAtlasOn: false })
+  Object.assign(rt, { bounce: { ...rt.bounce, wanted: true } })
+  const imprints = rt.vis.shadeClasses!.imprints()
+  startProgramsAhead(rt)
+  assert.deepEqual(
+    [5, 9].filter((key) => imprints.of(key).pending || imprints.of(key).ready),
+    [],
+    'the atlas off: none',
+  )
 })

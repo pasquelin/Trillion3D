@@ -5,6 +5,7 @@
 // boxes' lights.
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../../../materials/texture/shaderRunMatrix.fixture.ts'
+import { builtins } from '../../../../materials/texture/shaderRunBuiltins.fixture.ts'
 import { wgslConstants } from '../../../../materials/texture/shaderRule.fixture.ts'
 import { PAGED_SHADOW_CONSTANTS_WGSL } from '../../../../lighting/shadows/pagedShadow/constants.ts'
 import { castInvalidationWgsl } from './castInvalidationWgsl.ts'
@@ -142,7 +143,7 @@ export function lightView(d: Draw, k: number) {
   const p = directional ? [-1 / 100, 0, 0.5, 1] : [0, 1, 0.05, 0]
   const viewToClip = new Mat([s, 0, 0, 0, 0, s, 0, 0, 0, 0, p[0], p[1], 0, 0, p[2], p[3]])
   const toUv = new Mat([0.5, 0, 0, 0, 0, -0.5, 0, 0, 0, 0, 1, 0, 0.5, 0.5, 0, 1])
-  const uv = MORE_BUILTINS.$b('*', MORE_BUILTINS.$b('*', toUv, viewToClip), view) as Mat
+  const uv = builtins.$b('*', builtins.$b('*', toUv, viewToClip), view) as Mat
   return {
     uv: new Mat(uv.m.map(Math.fround)),
     viewToClip: new Mat(viewToClip.m.map(Math.fround)),

@@ -277,7 +277,9 @@ fn pagedShadowTightAxis(a:vec3f,fit:f32,grow:f32)->vec3f{
  return select(a,a*(fit+grow/full),full>0.0);
 }
 /** A place of the list, for a record to draw or one held back: false past its capacity, the place
- *  counted all the same (the frame's peak, \`pagedShadowRenderArgsBin\`). */
+ *  counted all the same — the places asked, past the capacity too, which the argument kernel after the
+ *  cull reads to tell a list asked more than it holds (\`pagedShadowRenderArgsBin\`,
+ *  \`PAGED_SHADOW_OVERFLOW_RECORDS\`). */
 fn pagedShadowRenderTake()->bool{return atomicAdd(&counts[PAGED_SHADOW_RENDER_COUNT_TAKEN],1u)<params.recordCapacity;}
 /** A mip view the first cull holds back: candidate \`k\`, its mip view's place \`viewIndex\` (the
  *  views' pass lists a view a map and a mip), from the end of the list. */
@@ -355,10 +357,12 @@ fn pagedShadowRenderEmit(row:u32,word:u32,bin:u32,h:PagedShadowHandle,mipLevel:u
    }
    if(!found){continue;}${marks ? unreachedText(throttled) : ''}
    // A place of the list first, as a record held back takes one: the two never share a place, and
-   // every place asked is counted (the frame's peak, \`pagedShadowRenderArgsBin\`).
+   // every place asked is counted (\`pagedShadowRenderTake\`). A place taken is under the capacity, and
+   // the records stored with one never pass it: their count starts where the places asked do — none,
+   // or the second half's beside the records held (\`pagedShadowRenderArgsSecond\`) — and moves only
+   // here, after a place was taken.
    if(!pagedShadowRenderTake()){continue;}
    let slot=atomicAdd(&counts[PAGED_SHADOW_RENDER_COUNT_RECORDS],1u);
-   if(slot>=params.recordCapacity){continue;}
    atomicAdd(&counts[PAGED_SHADOW_RENDER_TIER_RECORDS+bin],1u);${throttled ? cullCountedText : ''}
    records[slot]=vec4u(row,word|(bin<<24u),first.x|(first.y<<8u)|(last.x<<16u)|(last.y<<24u),0u);
   }

@@ -9,7 +9,7 @@ import { startedComputeStages } from '../../gpu/core/computeStages.ts'
 import { oncePerDeviceKey } from '../../gpu/core/oncePerDevice.ts'
 import type { LandingGate } from '../deferred/compileLedger.ts'
 import { dispatchRows, WORKGROUP_THREADS } from '../../gpu/dispatch/grid.ts'
-import { createReadbackRing } from '../../gpu/core/readbackRing.ts'
+import { createReadbackRing, type ReadbackRing } from '../../gpu/core/readbackRing.ts'
 import { MAX_STREAMING_REQUESTS } from './atlasRequests.ts'
 import { STREAM_BLOCK, STREAM_ENTRIES, STREAMING_SHADER } from './streamingWgsl.ts'
 import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
@@ -26,6 +26,14 @@ const PASS: GPUComputePassDescriptor = { label: 'Trillion3D mesh field streaming
 
 /** The bytes of the request list: its count, then two words a request. */
 const REQUEST_BYTES = (MAX_STREAMING_REQUESTS * 2 + 1) * 4
+
+/** The ring the request lists come back through: four buffers, a frame each in flight, made at once. */
+const ANSWERS = {
+  label: 'Trillion3D mesh field answers',
+  bytes: REQUEST_BYTES,
+  count: 4,
+  eager: true,
+} as const
 
 /** What a frame's streaming passes read of the view and the settings. */
 export interface StreamingInputs {
@@ -146,13 +154,12 @@ export function createStreaming(device: GPUDevice, sceneLayout: GPUBindGroupLayo
   let wanted: GPUBuffer | undefined
   let group: GPUBindGroup | undefined
   let answer: Uint32Array | undefined
-  const ring = createReadbackRing(
-    device,
-    { label: 'Trillion3D mesh field answers', bytes: REQUEST_BYTES, count: 4 },
-    (mapped) => {
-      answer = new Uint32Array(mapped.slice(0, REQUEST_BYTES))
-    },
-  )
+  const read = (mapped: ArrayBuffer) => {
+    answer = new Uint32Array(mapped.slice(0, REQUEST_BYTES))
+  }
+  // Made whole by the first frame that streams (`eager`): its buffers are what the bound asks,
+  // never as many as reads happened to be in flight at once, which the device's pace decides.
+  let ring: ReadbackRing | undefined
   const words = new Float32Array(STREAM_BLOCK.words)
   const ints = new Uint32Array(words.buffer)
 
@@ -162,7 +169,9 @@ export function createStreaming(device: GPUDevice, sceneLayout: GPUBindGroupLayo
     },
     /** Encodes the passes and the copy of the answer, on `encoder`, over the scene group. */
     encode(encoder: GPUCommandEncoder, scene: GPUBindGroup, inputs: StreamingInputs) {
-      if (inputs.objects === 0 || !stages.swapped(inputs.gate) || !ring.available()) return
+      if (inputs.objects === 0 || !stages.swapped(inputs.gate)) return
+      ring ??= createReadbackRing(device, ANSWERS, read)
+      if (!ring.available()) return
       const capacity = nextPow2(Math.max(1, inputs.assets))
       if (!wanted || wanted.size < capacity * 4) {
         if (wanted) retire(device, wanted)
@@ -181,7 +190,7 @@ export function createStreaming(device: GPUDevice, sceneLayout: GPUBindGroupLayo
       encoder.copyBufferToBuffer(requests, 0, staging, 0, REQUEST_BYTES)
     },
     /** After `queue.submit` of the frame's encoder: the copy maps. */
-    submitted: () => ring.submitted(),
+    submitted: () => ring?.submitted(),
     /** The latest answer that came back, once. */
     takeAnswer() {
       const taken = answer
@@ -189,7 +198,7 @@ export function createStreaming(device: GPUDevice, sceneLayout: GPUBindGroupLayo
       return taken
     },
     dispose() {
-      ring.destroy()
+      ring?.destroy()
       wanted?.destroy()
       params.destroy()
       requests.destroy()

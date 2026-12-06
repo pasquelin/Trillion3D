@@ -45,8 +45,7 @@ import { publishDensityVolumeCamera } from './cameraMap.ts'
 import { publishDensityVolumeShadowBuffer } from './volumeShadowRead.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { WORLD_TIME, clockMoves } from '../../materials/graph/clocks.ts'
-import { FULLSCREEN_ENTRY } from '../../gpu/shader/fullscreenTriangle.ts'
-import { pipelineLayoutOf } from '../../lighting/deferred/fullscreen.ts'
+import { fullscreenDescriptor, pipelineLayoutOf } from '../../lighting/deferred/fullscreen.ts'
 
 /** The pipelines of a program, by the slot they fill. */
 type PipelineSlot =
@@ -462,7 +461,7 @@ function askKernels(
   made: Program,
   module: GPUShaderModule,
 ) {
-  const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [made.layout] })
+  const pipelineLayout = pipelineLayoutOf(device, [made.layout])
   const failed = (error: unknown) =>
     rt.diag.diagnosticFailure('density-volume-program-failed', error)
   for (const [slot, entryPoint] of kernelsOf(made.variant))
@@ -552,13 +551,16 @@ export function composeOf(
     rt.diag.diagnosticFailure('density-volume-program-failed', error)
   for (const { slot, label, layout, fragment, target } of composePipelines(format))
     device
-      .createRenderPipelineAsync({
-        label: `Trillion3D density volume ${label}`,
-        layout: pipelineLayoutOf(device, [layouts[layout]]),
-        vertex: { module, entryPoint: FULLSCREEN_ENTRY },
-        fragment: { module, entryPoint: fragment, targets: [target] },
-        primitive: { topology: 'triangle-list' },
-      })
+      .createRenderPipelineAsync(
+        fullscreenDescriptor(
+          device,
+          module,
+          layouts[layout],
+          fragment,
+          [target],
+          `Trillion3D density volume ${label}`,
+        ),
+      )
       .then((pipeline) => {
         if (scene.closed) return
         compose[slot] = pipeline

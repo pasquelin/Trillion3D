@@ -1,13 +1,12 @@
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
-import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { fullscreenDescriptor, preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import { RECT_ATLAS_ADD_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import type { HostImage } from '../../../../sdk-core/src/contracts/hostImage.ts'
 import { levelView } from '../../gpu/core/textureViews.ts'
 import { computeSamplerEntry, computeTextureEntry } from '../../gpu/core/computeBindings.ts'
 import { PICTURE_MIP_WGSL } from './passWgsl.ts'
-import { FULLSCREEN_ENTRY } from '../../gpu/shader/fullscreenTriangle.ts'
 
 /** The format a picture is held in while it is drawn into the atlas: 8 bits a channel, read as a colour in the working space (sRGB decoded). */
 const PICTURE_FORMAT: GPUTextureFormat = 'rgba8unorm-srgb'
@@ -28,13 +27,17 @@ const pictureLayout = oncePerDevice((device: GPUDevice) =>
 /** The pipeline that draws a mip level of a picture from the one above, once a device. */
 export const pictureProgram = oncePerDevice((device: GPUDevice) => {
   const module = device.createShaderModule({ label: RECT_ATLAS_ADD_PASS, code: PICTURE_MIP_WGSL })
-  return preparedPipeline(device, {
-    label: RECT_ATLAS_ADD_PASS,
-    layout: device.createPipelineLayout({ bindGroupLayouts: [pictureLayout(device)] }),
-    vertex: { module, entryPoint: FULLSCREEN_ENTRY },
-    fragment: { module, entryPoint: 'halve', targets: [{ format: PICTURE_FORMAT }] },
-    primitive: { topology: 'triangle-list' },
-  })
+  return preparedPipeline(
+    device,
+    fullscreenDescriptor(
+      device,
+      module,
+      pictureLayout(device),
+      'halve',
+      [{ format: PICTURE_FORMAT }],
+      RECT_ATLAS_ADD_PASS,
+    ),
+  )
 })
 
 /** The mip levels of a picture of `width` by `height`: down to one texel. */

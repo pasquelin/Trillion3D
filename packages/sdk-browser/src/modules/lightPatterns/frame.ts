@@ -27,6 +27,7 @@ import {
   type AtlasShape,
   type LightPatternPlan,
   type LightPatternPlanner,
+  type WearingWalk,
   type WearingLight,
 } from './plan.ts'
 import { slotGateRuns } from '../../session/moduleGates.ts'
@@ -48,6 +49,8 @@ export interface LightPatternFrame {
   readonly atlas: LightPatternAtlas
   readonly planner: LightPatternPlanner
   plan?: LightPatternPlan
+  /** The walk of the lamps `askLightPatternPrograms` refills at each image: the frame's own, so that nothing outlives it. */
+  asking?: WearingWalk
   /** Whether the atlas is made and its light indices are in the light buffer. */
   active: boolean
 }
@@ -136,10 +139,6 @@ function nameRefusal(rt: Rt, material: Material) {
   })
 }
 
-/** The walks of the lights that wear a light pattern `askLightPatternPrograms` and `standaloneLightPatterns` refill. */
-const asking = createWearingWalk(),
-  apart = createWearingWalk()
-
 /** At the frame's entry: starts the compile of the program of every material a light wears, so that
  *  the frames wait for it and none draws a slot before its program is there. */
 export function askLightPatternPrograms(rt: Rt, device: GPUDevice) {
@@ -148,8 +147,8 @@ export function askLightPatternPrograms(rt: Rt, device: GPUDevice) {
     shape = shapeOf(rt, device),
     format = lightPatternFormatOf(rt),
     { store } = rt.lights
-  // Asked at every image: the walk is refilled in place.
-  const walk = startWearing(asking, store)
+  // Asked at every image: the frame's walk is refilled in place.
+  const walk = startWearing((frame.asking ??= createWearingWalk()), store)
   while (nextWearing(walk, store, lightPatternMaterialOf)) {
     const { material } = walk
     nameRefusal(rt, material)
@@ -188,6 +187,8 @@ const standaloneHeld = new WeakMap<
     plan: LightPatternPlan | undefined
     version: number
     lights: HeldLight[]
+    /** The walk the list is found by, refilled in place. */
+    walk: WearingWalk
   }
 >()
 
@@ -220,15 +221,17 @@ export function standaloneLightPatterns(rt: Rt): readonly StandaloneLight[] {
     held.version === version
   )
     return held.lights
-  if (!held) standaloneHeld.set(rt, (held = { epoch: 0, materials, plan, version, lights: [] }))
-  held.epoch = store.epoch
-  held.materials = materials
-  held.plan = plan
-  held.version = version
+  if (!held)
+    standaloneHeld.set(
+      rt,
+      (held = { epoch: -1, materials, plan, version, lights: [], walk: createWearingWalk() }),
+    )
+  // An epoch no store has while the list is walked: a walk that throws leaves nothing found, and is walked again.
+  held.epoch = -1
   const { lights } = held
   let count = 0
   // The walk's records are the list's own.
-  const walk = startWearing(apart, store)
+  const walk = startWearing(held.walk, store)
   while (nextWearing(walk, store, lightPatternMaterialOf)) {
     const { slot, light, material } = walk
     if (plan && plan.entryOf[slot]! > 0) continue
@@ -238,6 +241,11 @@ export function standaloneLightPatterns(rt: Rt): readonly StandaloneLight[] {
     kept.material = material
   }
   lights.length = count
+  // What the list was found under, written once it is whole.
+  held.epoch = store.epoch
+  held.materials = materials
+  held.plan = plan
+  held.version = version
   return lights
 }
 

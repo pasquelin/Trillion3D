@@ -1,6 +1,17 @@
 // The WGSL matrices `shaderRun` (`shaderRun.fixture.ts`) runs a shader with, and their products
 // with a vector, in JavaScript double precision.
 
+/** What a matrix's constructor is given: its scalars, its columns, or none. */
+export type Parts = Array<number | number[]>
+
+/** The columns of `rows` components a matrix's constructor of `count` columns makes of `values`:
+ *  its scalars or its columns, end to end, cut in columns; zeros where it is given none, as WGSL's
+ *  constructor of no argument is the zero matrix. */
+export function columnsOf(values: Parts, rows: number, count: number) {
+  const flat = values.length ? values.flat() : new Array<number>(rows * count).fill(0)
+  return Array.from({ length: count }, (_, k) => flat.slice(rows * k, rows * k + rows))
+}
+
 /** A column-major 4×4 matrix, its own copy of `m`: a column is read by its index, and written
  *  whole by it (`m[k]=vec4f(…)`, a WGSL matrix built column by column). */
 export class Mat {
@@ -29,21 +40,37 @@ const diagonal = (...d: readonly number[]) =>
 export const STILL = diagonal(1, 1, 1, 1)
 export const BEHIND = diagonal(1, 1, -1, -1)
 
-/** A column-major 3×3 matrix, from its three columns (`mat3x3f`), each read and written whole by
- *  its index. */
+/** A column-major matrix of three rows (`mat3x3f`, `mat2x3f`), from its columns, each read and
+ *  written whole by its index: times a vector of as many components as it has columns, or a vector
+ *  of three times it. */
 export class Mat3 {
   readonly columns: number[][];
   [column: number]: readonly number[]
   constructor(columns: readonly (readonly number[])[]) {
-    const own = columns.map((column) => Array.from(column))
-    this.columns = own
-    for (let column = 0; column < 3; column++)
-      Object.defineProperty(this, column, {
-        get: () => own[column],
-        set: (value: readonly number[]) => void (own[column] = Array.from(value)),
-      })
+    this.columns = columns.map((column) => Array.from(column))
+  }
+
+  /** The matrix of `count` columns of `values`, built as WGSL's constructor builds it (`columnsOf`). */
+  static of(values: Parts, count: number) {
+    return new Mat3(columnsOf(values, 3, count))
+  }
+
+  /** Its columns in order: a test reads a matrix a function returns as them (`[diffuse, specular]`). */
+  *[Symbol.iterator]() {
+    yield* this.columns
   }
 }
+
+// A column read and written whole by its index, defined once for every matrix of three rows.
+for (let column = 0; column < 3; column++)
+  Object.defineProperty(Mat3.prototype, column, {
+    get(this: Mat3) {
+      return this.columns[column]
+    },
+    set(this: Mat3, value: readonly number[]) {
+      this.columns[column] = Array.from(value)
+    },
+  })
 
 /** A column-major matrix of two rows (`mat2x2f`, `mat3x2f`), from its columns: read by its index,
  *  times a vector of as many components as it has columns. */
@@ -56,12 +83,9 @@ export class Mat2Rows {
     own.forEach((_, column) => Object.defineProperty(this, column, { get: () => own[column] }))
   }
 
-  /** The matrix of `values` — numbers or columns, end to end — in columns of two. */
-  static of(values: Array<number | number[]>) {
-    const flat = values.flat()
-    return new Mat2Rows(
-      Array.from({ length: flat.length / 2 }, (_, k) => flat.slice(2 * k, 2 * k + 2)),
-    )
+  /** The matrix of `count` columns of `values`, built as WGSL's constructor builds it (`columnsOf`). */
+  static of(values: Parts, count: number) {
+    return new Mat2Rows(columnsOf(values, 2, count))
   }
 }
 

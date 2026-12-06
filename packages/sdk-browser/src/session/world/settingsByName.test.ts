@@ -7,6 +7,8 @@ import { recording } from './switches.fixture.ts'
 import type { World } from './world.ts'
 import type { WorldParts } from './worldParts.ts'
 import { SETTING_FAMILIES } from '../../../../sdk-core/src/runtime/settingFamilies.ts'
+import { RENAMED } from '../../../../sdk-core/src/contracts/renamedNames.ts'
+import { oldNames } from '../../../../sdk-core/src/contracts/renamedNames.fixture.ts'
 
 /** The fields by name, loaded once: every call below checked and written at once. */
 let byName: Fields
@@ -145,6 +147,20 @@ test('an option the world reads once, or one a member writes live, is refused by
       ),
     )
   assert.deepEqual(written, [])
+})
+
+// The engine keeps no family of a removed setting: the refusal names none, so a removed setting
+// written in a family never its own is not said removed from that family.
+test('a setting the engine removed is refused as removed, under the name the page wrote, in no family', () => {
+  const { world } = opened('setFilm')
+  const removed = 'surfaceAtlasFeedbackResLevelBias'
+  const old = oldNames(RENAMED.key).get(removed)!
+  for (const family of ['surfaceAtlas', 'film'])
+    for (const written of [removed, old])
+      assert.throws(
+        () => byName.settings.set(world, family, written, 0),
+        new RegExp(`^TypeError: settings: ${written} was removed$`),
+      )
 })
 
 test('a family, a field or a value the settings do not take is refused by name, nothing written', () => {
