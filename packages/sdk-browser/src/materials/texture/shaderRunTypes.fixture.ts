@@ -82,14 +82,23 @@ export function literalType(token: string): Type {
   return /[.e]/i.test(token) ? 'AF' : 'AI'
 }
 
-/** The type of a product with a matrix (`matCxR`, C columns of R rows): a matrix times a vector a
- *  vector of its rows, a vector times it one of its columns, a matrix times a matrix the left one's
- *  rows by the right one's columns, a scalar times it the matrix. */
+/** A matrix type, `matCxRf` or its long form `matCxR<f32>` (`<f16>` a half's `h`): its columns, its
+ *  rows and its kind's letter. */
+const MATRIX = /^mat([234])x([234])(?:([fh])|<(f32|f16)>)$/
+
+/** The type of a product with a matrix (`matCxR`, C columns of R rows, written either way): a matrix
+ *  times a vector a vector of its rows, a vector times it one of its columns, a matrix times a matrix
+ *  the left one's rows by the right one's columns, a scalar times it the matrix, in its short form. */
 function matrixProductType(a: Type, b: Type): Type {
-  const [ma, mb] = [a, b].map((t) => /^mat([234])x([234])([fh])$/.exec(t))
-  if (ma && mb) return `mat${mb[1]}x${ma[2]}${ma[3]}`
-  if (ma) return /^vec/.test(b) ? `vec${ma[2]}${ma[3]}` : a
-  if (mb) return /^vec/.test(a) ? `vec${mb[1]}${mb[3]}` : b
+  const [ma, mb] = [a, b].map((t) => {
+    const m = MATRIX.exec(t)
+    return m && { columns: m[1], rows: m[2], kind: m[3] ?? LETTER[m[4]] }
+  })
+  if (ma && mb) return `mat${mb.columns}x${ma.rows}${ma.kind}`
+  if (ma)
+    return /^vec/.test(b) ? `vec${ma.rows}${ma.kind}` : `mat${ma.columns}x${ma.rows}${ma.kind}`
+  if (mb)
+    return /^vec/.test(a) ? `vec${mb.columns}${mb.kind}` : `mat${mb.columns}x${mb.rows}${mb.kind}`
   return ''
 }
 
