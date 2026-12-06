@@ -12,8 +12,9 @@ import { tokens } from './shaderRunTokens.fixture.ts'
 const PLAIN = new Map<string, string>()
 PLAIN.set('bool', 'false')
 for (const t of ['f32', 'f16', 'i32', 'u32', 'atomic<u32>', 'atomic<i32>']) PLAIN.set(t, '0')
-PLAIN.set('mat4x4f', `mat4x4f(${Array(16).fill(0)})`)
-PLAIN.set('mat3x3f', 'mat3x3f([0,0,0],[0,0,0],[0,0,0])')
+// A matrix of each shape the runner builds, its constructor of no argument the zero matrix.
+for (const shape of ['mat2x2', 'mat3x2', 'mat2x3', 'mat3x3', 'mat4x4'])
+  for (const k of ['f', 'h']) PLAIN.set(shape + k, `${shape}${k}()`)
 for (const n of [2, 3, 4]) {
   for (const k of ['f', 'h', 'i', 'u']) PLAIN.set(`vec${n}${k}`, `[${Array(n).fill(0)}]`)
   PLAIN.set(`vec${n}<bool>`, `[${Array(n).fill(false)}]`)
