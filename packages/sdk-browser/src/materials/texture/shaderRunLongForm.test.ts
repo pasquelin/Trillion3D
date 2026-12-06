@@ -8,7 +8,7 @@ import { ExpressionTranslator } from './shaderRunExpressions.fixture.ts'
 import { F32_SCOPE } from './shaderRunF32.fixture.ts'
 import { Mat3 } from './shaderRunMatrix.fixture.ts'
 import { tokens } from './shaderRunTokens.fixture.ts'
-import { programTypes } from './shaderRunTypes.fixture.ts'
+import { programTypes } from './shaderRunProgramTypes.fixture.ts'
 
 const typeOfExpression = (text: string) => new ExpressionTranslator(tokens(text)).expression().type
 

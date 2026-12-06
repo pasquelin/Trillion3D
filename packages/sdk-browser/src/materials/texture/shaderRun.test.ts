@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { shaderRun } from './shaderRun.fixture.ts'
 import { structMembers } from './shaderRunStructs.fixture.ts'
 import { tokens } from './shaderRunTokens.fixture.ts'
-import { programTypes } from './shaderRunTypes.fixture.ts'
+import { programTypes } from './shaderRunProgramTypes.fixture.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { PAGED_SHADOW_RENDER_OUT_WGSL } from '../../modules/shadows/kit.fixture.ts'
 
