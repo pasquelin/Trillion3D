@@ -4,7 +4,7 @@
 // eight, the blue noise's layers) visit every phase, however many views the page draws.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import * as G from '../../scene/host/graph/graph.fixture.ts'
+import { cameraAt } from './twoPlaces.fixture.ts'
 import { drawnQuad } from './drawnQuad.fixture.ts'
 import { addWebgpuView, renderWebgpuView } from './state/persistentView.ts'
 import { onView } from './state/viewSwitch.ts'
@@ -12,15 +12,6 @@ import { renderWebgpuPages } from '../render/render.ts'
 import { flushWebgpuPages } from '../render/flush.ts'
 import { noiseFrame } from '../render/noiseFrame.ts'
 import { STOCHASTIC_SLOTS } from '../../post/taa/frameState.ts'
-
-/** A camera before the quad, moved a little more at each `tick`: every image of it is a change. */
-function movingCamera(tick: number) {
-  const camera = G.perspectiveCamera(55, 1, 0.1, 100)
-  camera.position.set(tick * 0.01, 0, 3)
-  camera.lookAt(0, 0, 0)
-  camera.updateMatrixWorld()
-  return camera
-}
 
 // Mutant: the index read off the session's images alone (the other views' images not taken out of
 // `noiseFrame`), red — each view steps by two and `noise % 8` takes four values.
@@ -30,9 +21,9 @@ test('a view drawn beside another steps its noise by one at each of its images, 
   const sideNoise: number[] = [],
     mainNoise: number[] = []
   for (let tick = 0; tick < STOCHASTIC_SLOTS + 1; tick++) {
-    renderWebgpuView(rt, side, movingCamera(tick), 0)
+    renderWebgpuView(rt, side, cameraAt(tick * 0.01, 3), 0)
     sideNoise.push(onView(rt, side, noiseFrame))
-    renderWebgpuPages(rt, movingCamera(tick))
+    renderWebgpuPages(rt, cameraAt(tick * 0.01, 3))
     await flushWebgpuPages(rt)
     mainNoise.push(noiseFrame(rt))
   }
