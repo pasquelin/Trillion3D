@@ -13,8 +13,11 @@ import { retire } from '../../../gpu/core/frameRetire.ts'
 import { sizedBuffer } from '../../../gpu/core/sizedBuffer.ts'
 import { resized } from '../../../../../math/src/sequence/resized.ts'
 import { sortStable } from '../../../../../math/src/sequence/stableSort.ts'
-import { preparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
-import { FULLSCREEN_ENTRY } from '../../../gpu/shader/fullscreenTriangle.ts'
+import {
+  fullscreenDescriptor,
+  pipelineLayoutOf,
+  preparedPipeline,
+} from '../../../lighting/deferred/fullscreen.ts'
 import {
   hizLevelZeroBindEntries,
   hizLevelZeroEntries,
@@ -88,23 +91,23 @@ const programs = oncePerDevice((device) => {
     if (!pipeline)
       locals.set(
         format,
-        (pipeline = preparedPipeline(device, {
-          label: 'Trillion3D translucent object shadow local',
-          layout: device.createPipelineLayout({ bindGroupLayouts: [localLayout] }),
-          vertex: { module, entryPoint: FULLSCREEN_ENTRY },
-          fragment: {
+        (pipeline = preparedPipeline(
+          device,
+          fullscreenDescriptor(
+            device,
             module,
-            entryPoint: 'objectShadowFragment',
-            targets: [{ format, blend: MIN_BLEND }],
-          },
-          primitive: { topology: 'triangle-list' },
-        })),
+            localLayout,
+            'objectShadowFragment',
+            [{ format, blend: MIN_BLEND }],
+            'Trillion3D translucent object shadow local',
+          ),
+        )),
       )
     return pipeline
   }
   const sun = preparedComputeStage(
     device,
-    device.createPipelineLayout({ bindGroupLayouts: [sunLayout] }),
+    pipelineLayoutOf(device, [sunLayout]),
     device.createShaderModule({
       label: 'Trillion3D translucent object shadow sun',
       code: objectShadowSunShader(),
