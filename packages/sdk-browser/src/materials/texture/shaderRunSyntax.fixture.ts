@@ -19,12 +19,13 @@ export interface Expression {
 
 /** The operators named by the kind of their result (`ExpressionTranslator.binary`). */
 const ARITHMETIC = new Set(['+', '-', '*', '/', '%', '>>'])
-/** The suffix of `op` of a result of `type`: `u`, `i`, `f` (no float right shift), or none where the
- *  operator is no arithmetic one or the type unknown. */
+/** The suffix of `op` of a result of `type`: `u`, `i`, `a` (an abstract integer, no 32-bit word),
+ *  `f` (no float right shift), or none where the operator is no arithmetic one or the type unknown. */
 export function suffixOf(op: string, type: Type) {
   const kind = ARITHMETIC.has(op) ? kindOf(type) : ''
   if (kind === 'u') return 'u'
-  if (kind === 'i' || kind === 'AI') return 'i'
+  if (kind === 'i') return 'i'
+  if (kind === 'AI') return 'a'
   return (kind === 'f' || kind === 'AF') && op !== '>>' ? 'f' : ''
 }
 

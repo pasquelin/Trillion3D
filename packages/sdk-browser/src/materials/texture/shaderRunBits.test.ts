@@ -144,6 +144,17 @@ test('the complement of an abstract integer is signed', () => {
   assert.deepEqual(run.f(), [true, true])
 })
 
+// `>>` of an abstract integer shifts its exact value, no `i32` read of it: `0xffffffff>>4` is
+// 268435455, not −1; a negative one rounds down as an `i32`'s does, `-9>>1` −5.
+test('the right shift of an abstract integer shifts its exact value', () => {
+  const run = shaderRun<{ f: () => number[] }>(
+    `fn f()->array<i32,2>{let s=0xffffffff>>4;return array<i32,2>(s,-9>>1);}`,
+    ['f'],
+    {},
+  )
+  assert.deepEqual(run.f(), [268435455, -5])
+})
+
 // A function's `const` keeps an abstract value abstract, as a module's does: `k+a` of a `u32` is a
 // `u32`, 0xfffffffe and not −2.
 test('a function’s const of an abstract integer takes the type of what it meets', () => {
