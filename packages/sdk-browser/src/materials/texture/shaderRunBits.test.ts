@@ -155,6 +155,17 @@ test('the right shift of an abstract integer shifts its exact value', () => {
   assert.deepEqual(run.f(), [268435455, -5])
 })
 
+// `/` and `%` of abstract integers truncate their exact values, no `i32` read of them:
+// `0xffffffff/2` is 2147483647, not 0, `0x1ffffffff%3` 1; toward zero below it, `-7/2` −3, `-7%2` −1.
+test('a division or a remainder of abstract integers truncates their exact values', () => {
+  const run = shaderRun<{ f: () => number[] }>(
+    `fn f()->array<i32,4>{let q=0xffffffff/2;let r=0x1ffffffff%3;return array<i32,4>(q,r,-7/2,-7%2);}`,
+    ['f'],
+    {},
+  )
+  assert.deepEqual(run.f(), [2147483647, 1, -3, -1])
+})
+
 // A function's `const` keeps an abstract value abstract, as a module's does: `k+a` of a `u32` is a
 // `u32`, 0xfffffffe and not −2.
 test('a function’s const of an abstract integer takes the type of what it meets', () => {
