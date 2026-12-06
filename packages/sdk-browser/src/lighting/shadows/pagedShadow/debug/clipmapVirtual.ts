@@ -161,7 +161,7 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice, layout: PagedShadowL
         'fsClipmapVirtualSpace',
         pipelineLayout,
       ),
-      params: uniformBuffer(device, 'Trillion3D clipmap virtual space parameters', 16),
+      params: uniformBuffer(device, `${PASS_CLIPMAP} parameters`, 16),
     }),
   )
   return state
