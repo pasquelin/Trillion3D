@@ -8,6 +8,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Page } from 'playwright'
+import type { CameraPose } from '../../../packages/sdk-core/src/contracts/base.ts'
 import { encodePng } from '../../../packages/sdk-node/src/image/png.mts'
 import { sha256 } from '../../../packages/sdk-node/src/compiler/provenance.mts'
 import { startServer, type Capture } from '../../../tests/kit/server/staticServer.ts'
@@ -30,6 +31,48 @@ import { readStreet } from '../street/street.ts'
 import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
 import { git } from '../../../scripts/git/git-paths.ts'
 
+/** The page's drawing of one view in reference mode, `payload` its `measurePayload`. */
+const drawReference = (payload: ReturnType<typeof measurePayload>) => (page: Page) =>
+  withGpuIncidents(page, () =>
+    page.evaluate(async (o) => {
+      const module = (await import(
+        `${o.modulesUrl}references/referencePage.ts`
+      )) as typeof ReferencePage
+      return module.referenceView(o)
+    }, payload),
+  )
+
+/** One view drawn: its image written under `<images>/<scene>/`, its entry in `record`. */
+async function drawView(
+  record: ReferenceRecord,
+  view: string,
+  pose: CameraPose,
+  drawn: ReturnType<ReturnType<typeof drawReference>>,
+  captures: ReadonlyMap<string, Capture>,
+  images: string,
+) {
+  const { scene } = record
+  const file = `${view}.png`
+  const result = await drawn
+  const capture = captures.get(file)
+  if ('error' in result || !capture)
+    throw new Error(`${scene} ${view}: ${'error' in result ? result.error : 'no capture'}`)
+  writeFileSync(join(images, scene, file), encodePng(capture.w, capture.h, capture.body, true))
+  record.supersampling = result.supersampling
+  record.approximations = result.approximations
+  record.views[view] = {
+    pose,
+    file,
+    sha256: sha256(capture.body),
+    width: capture.w,
+    height: capture.h,
+    settleFrames: result.settleFrames,
+  }
+  process.stdout.write(
+    `${scene} ${view}: ${capture.w}×${capture.h}, held in ${result.settleFrames} frames\n`,
+  )
+}
+
 /** One scene: its poses drawn in reference mode, the record written under `<dir>/<scene>/`, the
  *  images under `<images>/<scene>/`. */
 async function referenceScene(argv: string[], scene: string, dir: string, images: string) {
@@ -46,12 +89,8 @@ async function referenceScene(argv: string[], scene: string, dir: string, images
   const captures = new Map<string, Capture>()
   const mounts = resolveMounts(REPOSITORY_ROOT, sides, null)
   const { server, port } = await startServer({ port: settings.port, mounts, captures })
-  const view = {
-    url: `http://127.0.0.1:${port}/`,
-    width: settings.width,
-    height: settings.height,
-    dpr: settings.dpr,
-  }
+  const { width, height, dpr } = settings
+  const view = { url: `http://127.0.0.1:${port}/`, width, height, dpr }
   const onPage = <T>(run: (page: Page) => Promise<T>) =>
     onFreshPage({ headless: !settings.visible, args: side.engine.flags }, view, run)
   try {
@@ -85,36 +124,8 @@ async function referenceScene(argv: string[], scene: string, dir: string, images
     const lights = benchLights(bounds, settings)
     for (const view of views) {
       const pose = poseAt(bounds, VIEWS[view].index)
-      const file = `${view}.png`
-      const payload = measurePayload(side, 0, pose, null, file, settings, lights, manifest)
-      const result = await onPage((page) =>
-        withGpuIncidents(page, () =>
-          page.evaluate(async (o) => {
-            const module = (await import(
-              `${o.modulesUrl}references/referencePage.ts`
-            )) as typeof ReferencePage
-            return module.referenceView(o)
-          }, payload),
-        ),
-      )
-      const capture = captures.get(file)
-      if ('error' in result || !capture)
-        throw new Error(`${scene} ${view}: ${'error' in result ? result.error : 'no capture'}`)
-      const png = encodePng(capture.w, capture.h, capture.body, true)
-      writeFileSync(join(images, scene, file), png)
-      record.supersampling = result.supersampling
-      record.approximations = result.approximations
-      record.views[view] = {
-        pose,
-        file,
-        sha256: sha256(capture.body),
-        width: capture.w,
-        height: capture.h,
-        settleFrames: result.settleFrames,
-      }
-      process.stdout.write(
-        `${scene} ${view}: ${capture.w}×${capture.h}, held in ${result.settleFrames} frames\n`,
-      )
+      const payload = measurePayload(side, 0, pose, null, `${view}.png`, settings, lights, manifest)
+      await drawView(record, view, pose, onPage(drawReference(payload)), captures, images)
     }
     writeFileSync(join(dir, scene, 'reference.json'), JSON.stringify(record, null, 2) + '\n')
   } finally {
