@@ -101,7 +101,11 @@ export function writeWebgpuVisibilityUniforms(
     [width, height] = rt.gpu.targetSize,
     pixelRatio = renderPixelRatio(rt),
     mipBias = renderMipBias(rt)
-  const visUniform = (vis.visUniform ??= uniformBuffer(device, '', layout.bytes))
+  const visUniform = (vis.visUniform ??= uniformBuffer(
+    device,
+    'Trillion3D visibility uniforms',
+    layout.bytes,
+  ))
   const visInts = wordViews(visUniPacked.buffer, visUniPacked.byteOffset).u
   fillShared(rt, cam, width, height, pixelRatio, mipBias, tableRows)
   let changed = made
@@ -142,7 +146,11 @@ function writeShadeUniform(
   const { vis, run } = rt,
     { shadeUniPacked } = vis,
     [width, height] = rt.gpu.targetSize
-  const shadeUniform = (vis.shadeUniform ??= uniformBuffer(device, '', SHADE_UNIFORM_BYTES))
+  const shadeUniform = (vis.shadeUniform ??= uniformBuffer(
+    device,
+    'Trillion3D shade uniforms',
+    SHADE_UNIFORM_BYTES,
+  ))
   shadeUniPacked.set(viewProj, SHADE.viewProj)
   shadeUniPacked[SHADE.viewport] = width
   shadeUniPacked[SHADE.viewport + 1] = height

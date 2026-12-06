@@ -61,7 +61,7 @@ export function createHairTable(
     format: HAIR_LUT_FORMAT,
     usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
   })
-  const params = uniformBuffer(device, '', 16)
+  const params = uniformBuffer(device, `${HAIR_STRANDS_PASS_PREFIX}scattering table parameters`, 16)
   device.queue.writeBuffer(
     params,
     0,

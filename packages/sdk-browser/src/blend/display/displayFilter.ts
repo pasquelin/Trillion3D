@@ -103,7 +103,7 @@ export function createDisplayFilter(device: GPUDevice, width: number, height: nu
   const masking = clear(mask)
   const program = programOf(device)
   // The share of the layers the image covers: a frame drawn below its targets fills their top-left.
-  const drawn = uniformBuffer(device, '', 16)
+  const drawn = uniformBuffer(device, 'Trillion3D display filter drawn share', 16)
   const share = new Float32Array([1, 1, 0, 0])
   device.queue.writeBuffer(drawn, 0, share)
   return {
