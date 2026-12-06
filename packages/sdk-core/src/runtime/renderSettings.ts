@@ -129,6 +129,10 @@ export function createRenderSettings<T extends Readonly<Record<string, RenderSet
   type Name = keyof T & string
   const { layers, entryOf, resolve } = layeredValues(table)
   const { hooks, write } = hookedWrites(resolve)
+  // Each source's writes by name (`revision`).
+  const revisions = new Map<string, number>()
+  const count = (name: string, source: RenderSettingSource) =>
+    revisions.set(`${source} ${name}`, (revisions.get(`${source} ${name}`) ?? 0) + 1)
   return {
     /** The table the registry resolves. */
     table,
@@ -150,14 +154,23 @@ export function createRenderSettings<T extends Readonly<Record<string, RenderSet
       entryOf(name)
       return layers[source].get(name) as ValueOf<T[N]> | undefined
     },
+    /** How many times `source` wrote `name` (`set`, `clear`), 0 before its first write: each write
+     *  counts, the very value written again too — what tells a tool that wrote over that value for
+     *  a while whether the source wrote since. */
+    revision(name: Name, source: RenderSettingSource) {
+      entryOf(name)
+      return revisions.get(`${source} ${name}`) ?? 0
+    },
     /** Writes `value` into the layer of `source`; refused when out of the entry's bounds. */
     set<N extends Name>(name: N, value: ValueOf<T[N]>, source: RenderSettingSource) {
       check(name, entryOf(name), value, source)
+      count(name, source)
       write(name, () => layers[source].set(name, value))
     },
     /** Removes the value `source` wrote for `name`: a weaker source's, or the default, shows. */
     clear(name: Name, source: RenderSettingSource) {
       entryOf(name)
+      count(name, source)
       write(name, () => layers[source].delete(name))
     },
     /** Calls `hook` with each new resolved value of `name`; returns its remover. */
