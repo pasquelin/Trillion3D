@@ -51,6 +51,8 @@ function runtime(bounds = { auto: false, min: 1, max: 1 }, scale?: unknown, leve
       // 41 images counted, the frame ahead of them by a loading's frames not drawn.
       images: 41,
       frame: 41 + FRAMES_NOT_DRAWN,
+      viewImages: 41,
+      viewFrames: 41 + FRAMES_NOT_DRAWN,
       gate: {
         hold: createFrameHold(1, 0),
         temporalRevision: 7,

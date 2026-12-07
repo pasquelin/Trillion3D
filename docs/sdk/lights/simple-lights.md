@@ -22,6 +22,10 @@ invalidates no cache, shadow map or cube capture.
 
 `world.simpleLight` (also `createWorld` options), reference defaults:
 
+- `directLights` (`true`): whether the scene's lights — the suns and the lamps — and the simple lights
+  light the image; `false` counts none of them: no light list, no shadow map, no shaft, no pass of a
+  light is drawn, the sky light and the emission alone light the image (the bounce of them included).
+  The lights stay declared and shine again when it is back on.
 - `allowCheapLights` (`true`); `hairSimpleLights` (`true`): lights hair.
 - `sampledSimpleLights` (`1`): in sampled views, `0` none, `1` entries with `allowSampledLighting`,
   `2` all go sampled; the rest use the classic local pass.

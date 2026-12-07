@@ -34,7 +34,8 @@ brightest other, first added among equals; `atmosphereSun: false` excludes a lig
 atmosphere on, `background` is not shown and the `skyLight` part lights the scene from the sky (off:
 background colour). Below the horizon it is the sky, unless `lowerHemisphereIsSolidColor` is `true`
 (off): then `lowerHemisphereColor` (black) replaces it, `lowerHemisphereCoverage` (1, 0 to 1) being
-its alpha. Bounce is on by default (`world.bounce`, `false` turns it off): the sky light reaches a
+its alpha. Bounce is on by default (`world.bounce`, `false` turns it off, `null` gives it back to the quality
+preset): the sky light reaches a
 surface only where the scene lets it; bounce off, it lights every surface the sky is not hidden from.
 
 A dome worn with a sky material (`material.meshBasic({ sky: true, map, side: 'back' })`, its map a picture,

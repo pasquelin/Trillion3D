@@ -23,6 +23,7 @@ import { createAtlasTexture, fitAtlasTexture, type AtlasTexture } from './atlasT
 import type { AtlasShape, LightPatternPlan } from './plan.ts'
 import { clockMoves } from '../../materials/graph/clocks.ts'
 import { texturesStream } from '../virtualTextures/session/engine.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /** What tells whether a clock a slot reads moved since the view's last image (`clockMoves`), and
  *  whether its session streams its textures (`texturesStream`): the runtime. */
@@ -127,11 +128,11 @@ function fitGiven(atlas: Atlas, count: number, bytes: number) {
   if (atlas.given) retire(atlas.device, atlas.given)
   atlas.givenSlots = count
   if (needed > atlas.stride) atlas.data = slotData((atlas.stride = needed))
-  atlas.given = atlas.device.createBuffer({
-    label: 'Trillion3D light pattern parameters',
-    size: count * atlas.stride,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  atlas.given = uniformBuffer(
+    atlas.device,
+    'Trillion3D light pattern parameters',
+    count * atlas.stride,
+  )
 }
 
 /** The most bytes the parameters of a slot of `plan` take. */

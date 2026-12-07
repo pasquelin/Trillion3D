@@ -9,6 +9,7 @@ import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { destroyAll, validationScope } from '../../gpu/core/errorScope.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /** The pass's pipeline, once a device (`oncePerDevice`), built off the frame. */
 const pipelineOf = oncePerDevice((device: GPUDevice) => {
@@ -50,11 +51,7 @@ function meanTargets(device: GPUDevice, width: number, height: number) {
     format: HDR_FORMAT,
     usage: usage | GPUTextureUsage.TEXTURE_BINDING,
   })
-  const share = device.createBuffer({
-    label: 'Trillion3D reference share',
-    size: 16,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const share = uniformBuffer(device, 'Trillion3D reference share', 16)
   return { targets: [...sums, mean], share }
 }
 

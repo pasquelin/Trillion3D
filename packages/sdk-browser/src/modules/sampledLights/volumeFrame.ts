@@ -11,6 +11,7 @@ import { cameraForward } from '../../camera/forward.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { previousViewProjectionOf } from '../../frame/backend/state/previousCamera.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { shiningSunSlot } from '../../frame/backend/state/lights.ts'
 import { directLightResources } from '../../frame/prepare/contractLight.ts'
 import type { CloudShadowSet } from '../../lighting/atmosphere/cloudShadowRead.ts'
 import { noiseFrame } from '../../frame/render/noiseFrame.ts'
@@ -200,14 +201,14 @@ function writeImage(
 ) {
   const { inputs } = held
   into.settings = followSampledLights(rt)
-  into.image = rt.run.frame
+  into.image = rt.run.viewFrames
   into.frame = noiseFrame(rt)
   into.cut = cut
   into.camera = cameraOf(held, cam)
   into.preExposure = inputs.preExposure
   into.previousViewProjection = previousViewProjectionOf(rt)
   into.ratios = powerOf(rt)
-  into.sunRank = rt.lights.store.forwardDirectionalSlot
+  into.sunRank = shiningSunSlot(rt.lights)
   into.lightCells = inputs.lightCells
   into.width = rt.gpu.targetSize[0]
   into.height = rt.gpu.targetSize[1]
@@ -218,7 +219,7 @@ type SampledMedium = { farEnd: number; startAt: number; anisotropy: number } | u
 
 /**
  * Samples, traces and hashes the fog's volume of this image, before the fog is built: where the fog's volume (`medium`) is built, or the translucent light volume lit from the sampled lighting shares the samples. Nothing
- * where the settings leave the lights to the walk of their lists, or while the pipelines compile. What the frame gives it is what it wrote this image into `volumeFrameInputsOf(rt)`. The samples of the translucent light volume's own cells are given back, retired, on every image whose injection does not read them (`sampleTranslucencyCells`): no
+ * where the settings leave the lights to the walk of their lists, while the lights are off (`lampsOn`), or while the pipelines compile. What the frame gives it is what it wrote this image into `volumeFrameInputsOf(rt)`. The samples of the translucent light volume's own cells are given back, retired, on every image whose injection does not read them (`sampleTranslucencyCells`): no
  * volume made (`translucentLightVolumeOn`), the volume sharing the fog's samples (`sampledLightsVolumeUnified`), or the fog's volume drawn
  * this image, which the injection reads in their place (`sampledVolumeFog`).
  */
@@ -231,6 +232,8 @@ export function encodeSampledVolume(
 ) {
   holdVolumeFog(rt, undefined)
   const volumeOn = translucentLightVolumeOn(rt.context)
+  // The lights off (`lampsOn`): no light to sample, nothing drawn and the volume's samples given back.
+  if (!rt.lights.lampsOn) return findRecord(rt.gpu, device)?.volumes?.volume.releaseTranslucency()
   encodeFogSamples(rt, device, encoder, cam, medium, frameOf(rt), volumeOn)
   if (!volumeOn || followSampledLights(rt).sampledLightsVolumeUnified || sampledVolumeFog(rt))
     findRecord(rt.gpu, device)?.volumes?.volume.releaseTranslucency()

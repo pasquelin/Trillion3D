@@ -3,6 +3,7 @@ import { retire } from '../../../gpu/core/frameRetire.ts'
 import { texelBytesOf } from '../../../gpu/core/textureBytes.ts'
 import { FRAMES_FORMAT, LIGHT_FORMAT } from './commonWgsl.ts'
 import { PARAM_SLOT, PARAM_SLOT_BYTES, RESERVOIR_VECTORS } from './params.ts'
+import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
 /** The bytes of a reservoir: four `vec4f`. */
 const RESERVOIR_BYTES = RESERVOIR_VECTORS * 16
@@ -85,11 +86,11 @@ export function createReservoirResources(
     return { light: light.createView(), rest: rest.createView(), frames: kept.createView() }
   }
   const pools = [pool('rays'), pool('history')] as const
-  const params = device.createBuffer({
-    label: 'Trillion3D reservoir parameters',
-    size: PARAM_SLOT_BYTES * PARAM_SLOT.count,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const params = uniformBuffer(
+    device,
+    'Trillion3D reservoir parameters',
+    PARAM_SLOT_BYTES * PARAM_SLOT.count,
+  )
   return {
     size,
     factor,

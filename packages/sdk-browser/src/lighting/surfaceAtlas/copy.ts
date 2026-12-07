@@ -39,6 +39,7 @@ import {
 } from './layout.ts'
 import { surfaceAtlasReadLayoutEntries } from './sampleWgsl.ts'
 import { spliceAll } from '../../../../math/src/sequence/lists.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /**
  * THE CAPTURE'S KERNELS ON THE GPU (`copyWgsl.ts`): the pipelines of the five — six for a compressed
@@ -407,11 +408,11 @@ function paramBuffersOf(device: GPUDevice, order: Kernel[]) {
   return Object.fromEntries(
     order.map((kernel) => [
       kernel,
-      device.createBuffer({
-        label: `Trillion3D surface atlas ${kernel} parameters`,
-        size: CAPTURE_PARAMS.words * 4,
-        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-      }),
+      uniformBuffer(
+        device,
+        `Trillion3D surface atlas ${kernel} parameters`,
+        CAPTURE_PARAMS.words * 4,
+      ),
     ]),
   ) as Record<Kernel, GPUBuffer>
 }

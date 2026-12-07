@@ -7,6 +7,7 @@ import {
 } from '../../../../diagnostic/see/screenPass.ts'
 import { CASTER_COLOR_WGSL } from './casterColorWgsl.ts'
 import { retireOrDestroy } from '../../../../gpu/core/frameRetire.ts'
+import { uniformBuffer } from '../../../../gpu/core/uniformBlock.ts'
 
 const PASS = 'Trillion3D shadow caster colours'
 
@@ -52,15 +53,7 @@ export function encodeShadowCasterColor(
   const made = screenPassReady(device, pipeline, rt.run.gate)
   if (!made) return
   let block = params.get(device)
-  if (!block)
-    params.set(
-      device,
-      (block = device.createBuffer({
-        label: PASS,
-        size: 16,
-        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-      })),
-    )
+  if (!block) params.set(device, (block = uniformBuffer(device, PASS, 16)))
   device.queue.writeBuffer(block, 0, new Float32Array([...gpu.displaySize, 0, 0]))
   drawScreenPass(encoder, PASS, made, gpu.displayView, [
     screenPassGroup(device, made, [

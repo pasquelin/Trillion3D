@@ -4,6 +4,7 @@ import { tileScatterPipeline } from '../tileScatter.ts'
 import { DFSH_STAND_IN_FORMAT } from './layout.ts'
 import type { DfshSettings } from './params.ts'
 import { layoutsOf } from '../../../gpu/core/computeBindings.ts'
+import { pipelineLayoutOf } from '../../deferred/fullscreen.ts'
 import { DFSH_LAYOUTS, type DfshProgram } from './layouts.ts'
 import { DFSH_SHADERS } from './shaders.ts'
 
@@ -23,8 +24,7 @@ const COMPUTE = {
  */
 export const dfshPrograms = oncePerDevice((device: GPUDevice) => {
   const layouts = layoutsOf(device, LABEL, DFSH_LAYOUTS)
-  const pipelineLayout = (program: DfshProgram) =>
-    device.createPipelineLayout({ bindGroupLayouts: [layouts[program]] })
+  const pipelineLayout = (program: DfshProgram) => pipelineLayoutOf(device, [layouts[program]])
   const compute = Object.fromEntries(
     Object.entries(COMPUTE).map(([program, [shader, entry]]) => {
       const label = `${LABEL} ${shader}`

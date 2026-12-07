@@ -231,8 +231,9 @@ export function drawBeside(grid: Grid, other: Grid) {
   })
 }
 
-/** The session image number each view of `grid` last changed at, by key: the engine's own record
- *  of it (`changedAt`, `../render/noiseFrame.ts`), from which its temporal history forgets the view
+/** The image each view of `grid` last changed at, by key, numbered among the view's own images
+ *  (`run.viewImages`, as the record numbers them, `WhyImage.viewImage`): the engine's own record of
+ *  it (`changedAt`, `../render/noiseFrame.ts`), from which its temporal history forgets the view
  *  before and its noise cycles to the final image. -Infinity for a view that never changed. */
 export function lastChanges(grid: Grid) {
   const { rt } = grid

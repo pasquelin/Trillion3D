@@ -34,6 +34,7 @@ import {
   screenReflectionTilePipelines,
   screenSpaceLayouts,
 } from './pipelines.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 const HDR = 'rgba16float' as const
 
@@ -247,11 +248,7 @@ export type ScreenSpaceTargets = ReturnType<typeof createScreenSpaceTargets>
 
 /** The uniform buffer of a view. */
 export const createScreenSpaceViewBuffer = (device: GPUDevice) =>
-  device.createBuffer({
-    label: 'Trillion3D screen space view',
-    size: SCREEN_SPACE_VIEW_BYTES,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  uniformBuffer(device, 'Trillion3D screen space view', SCREEN_SPACE_VIEW_BYTES)
 
 /** The entries of a pass's group that are the inputs (inputEntries), color the image its rays read. */
 export const inputGroupEntries = (

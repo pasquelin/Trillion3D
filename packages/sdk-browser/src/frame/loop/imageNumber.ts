@@ -13,14 +13,17 @@ export const heldStill = (run: { readonly frameHeld: boolean; readonly heldEmpty
  * An image drawn counts, and so does a still image held (`heldStill`): the page waits for it. A frame held on an answer in flight or on targets not granted drew nothing and is no image:
  * the number depends on the scene and the images drawn, never on how long a compile took. A frame
  * that encoded and drew no image (`drawn` false, `notDrawn`) moves the session's frame — which
- * every pass's memo of one frame is keyed on, so that its retry measures and primes anew —, never
- * the images counted: the session's (`run.images`, what the noise's clock and the settling count,
- * `../render/noiseFrame.ts`) nor the world's (`FrameMetrics.image`).
+ * every pass's memo of one frame is keyed on, so that its retry measures and primes anew — and the
+ * drawn view's (`run.viewFrames`), never the images counted: the session's (`run.images`, every
+ * view's together), the drawn view's own (`run.viewImages`, what its noise's clock and its settling
+ * count, `../render/noiseFrame.ts`) nor the world's (`FrameMetrics.image`).
  */
 export function advanceImageNumber(
   run: {
     frame: number
     images: number
+    viewFrames: number
+    viewImages: number
     readonly frameHeld: boolean
     readonly heldEmpty: boolean
   },
@@ -30,12 +33,21 @@ export function advanceImageNumber(
 ) {
   if (held && !heldStill(run)) return
   run.frame++
+  run.viewFrames++
   if (!held && !drawn) return
   run.images++
+  run.viewImages++
   // The world's number moves with the main view's own images (`clock`): no session restarts it,
   // and the views beside it and the captures share the main image's (`ImageClock`).
   if (clock) clock.images++
 }
+
+/** Whether a history the drawn view wrote at its number `last` is that of its image before `now`:
+ *  the one test of every history carried from one image to the next. Both are the view's own
+ *  numbers — its images (`run.viewImages`), its frames (`run.viewFrames`) or a pass's own count of
+ *  the view's images —, never the session's: an image another view drew between two of its own is
+ *  none of them. */
+export const followsLast = (last: number, now: number) => last === now - 1
 
 /** The world's number of the image being composed, which the present that puts it on the canvas
  *  tells (`gpu.composingImage`): its frame's stamp (`stampMainImage`) while no image counted took

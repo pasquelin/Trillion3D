@@ -497,10 +497,11 @@ export function directLightResources(rt: WebgpuPagesRuntime) {
   contractResources.lights = active && !lit ? unlitLights(rt) : lights.buffer
   contractResources.tiles = lit ? lights.tiles?.buffer : undefined
   // The lights the sun's pass and the local lights' pass walk: none for a view whose light buffer is
-  // cleared of its lights.
-  contractResources.suns = lit ? lights.store.suns : 0
+  // cleared of its lights, nor while the lights are off (`lampsOn`): neither pass is drawn.
+  const shine = lit && lights.lampsOn
+  contractResources.suns = shine ? lights.store.suns : 0
   // Simple lights are local lights: the pass is drawn while the image has any (their count: it only gates the draw, no program flips with it).
-  contractResources.locals = lit ? lights.store.locals + lights.store.simple.count : 0
+  contractResources.locals = shine ? lights.store.locals + lights.store.simple.count : 0
   litKeyInto(rt, contractResources, active)
   shadowResources(rt, active)
   bounceResources(rt, lit)

@@ -76,14 +76,20 @@ export type HeldComponent = {
   readonly kept: (KeptLevel | undefined)[]
 }
 
-/** The geometry of `lists`: dynamic, bounded by `box` grown by a quarter of its extent and a metre,
- *  within which a write of heights is uploaded in place. */
-function levelGeometry(lists: LevelLists, box: Float64Array) {
+/** The geometry that wears `lists`: its positions, normals, texture coordinates and indices. */
+export function listsGeometry(lists: LevelLists) {
   const geometry = new Geometry()
   geometry.setAttribute('position', new BufferAttribute(lists.positions, 3))
   geometry.setAttribute('normal', new BufferAttribute(lists.normals, 3))
   geometry.setAttribute('uv', new BufferAttribute(lists.uvs, 2))
   geometry.setIndex(new BufferAttribute(lists.indices, 1))
+  return geometry
+}
+
+/** The geometry of `lists`: dynamic, bounded by `box` grown by a quarter of its extent and a metre,
+ *  within which a write of heights is uploaded in place. */
+function levelGeometry(lists: LevelLists, box: Float64Array) {
+  const geometry = listsGeometry(lists)
   geometry.usage = 'dynamic'
   const grow = 1 + 0.25 * Math.max(box[3] - box[0], box[4] - box[1], box[5] - box[2])
   geometry.maxBounds = new Box3(

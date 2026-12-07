@@ -274,7 +274,8 @@ Which law reads a chart follows what its pass does with the mover, not what carr
 - **The presence law**, a pass that carries the mover's mark past its boxes — the view probes'
   bounce (the indirect light's chart, the colour bounce's), the tail the shadow maps' filters spread
   a shadow by (the shadow cache's), the imprints the reflections' rays go on into (the mirror's, the
-  rough metal's), every pass at once (the car's, `lawOf('every')`) — (`presencePlay.ts`). A twin
+  rough metal's), the last image the screen traces read wherever the mover stands on it (the screen
+  trace's), every pass at once (the car's, `lawOf('every')`) — (`presencePlay.ts`). A twin
   would carry none of what the mover lights or hides past its boxes, and its mark shown at the stop
   builds its imprints and fields then and restarts its noise clock: no twin holds such a chart; the
   pixels a reflection left are the pixels its chart's boxes left, the mirrored box beside the

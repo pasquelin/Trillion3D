@@ -43,6 +43,7 @@ fn dnNormalized(a:DnSig)->DnSig{
  o.n=select(0.0,1.0,a.n>0.0);
  return o;
 }
+/** The distance the world blurs by at a pixel of the view depth depth, twice its radius times the root of two (the furthest pixel of a three by three). */
 fn dnAmend(radius:f32)->f32{return radius*2.8284271;}
 /** The grid's size in texels, and the texel under a position, held within it. */
 fn dnGridSize()->vec2i{return vec2i(dnParams.grid.xy);}
@@ -165,18 +166,21 @@ fn dnRejection(clamped:DnSig,history:DnSig)->f32{
  return max(factor,diff.a);
 }`
 
+/** The most weight the indirect light's history is written with: its second texture holds the weight over it, saturated (`dnEncodeB`). */
+export const INDIRECT_STORED_SAMPLES = 64
+
 /** The indirect light's parts: mean radiance and the missed share, in the space they are read in. */
 const INDIRECT_SIGNAL_TEXT = `fn dnDecodeInput(a:vec4f,b:vec4f)->DnLoaded{
  let n=a.a;
  return DnLoaded(DnSig(n,vec4f(n*a.rgb,0.0),n*b.r),1.0);
 }
 fn dnDecodeHistory(a:vec4f,b:vec4f,unit:bool)->DnLoaded{
- var n=b.g*64.0;
+ var n=b.g*${INDIRECT_STORED_SAMPLES}.0;
  if(unit){n=select(0.0,1.0,b.g>0.0);}
  return DnLoaded(DnSig(n,vec4f(n*a.rgb,0.0),n*b.r),1.0);
 }
 fn dnEncodeA(s:DnSig)->vec4f{return vec4f(min(s.c.rgb*safeRcp(s.n),vec3f(DN_MAX_HALF)),1.0);}
-fn dnEncodeB(s:DnSig,conf:f32)->vec4f{return vec4f(s.m*safeRcp(s.n),saturate(s.n/64.0),0.0,0.0);}
+fn dnEncodeB(s:DnSig,conf:f32)->vec4f{return vec4f(s.m*safeRcp(s.n),saturate(s.n/${INDIRECT_STORED_SAMPLES}.0),0.0,0.0);}
 fn dnToAccum(s:DnSig)->DnSig{return s;}
 fn dnFromAccum(s:DnSig)->DnSig{return s;}
 fn dnToReject(s:DnSig)->DnSig{return s;}

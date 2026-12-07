@@ -7,6 +7,7 @@ import { session } from './noiseFrame.fixture.ts'
 import { imageSequences, restartImageSequences } from './imageSequences.ts'
 import { dropTaaHistory } from '../../post/taa/landing.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { atImage } from '../loop/imageCount.fixture.ts'
 
 /** A run whose loading moved a revision at each of its first `loaded` images, then — `calm` — stood
  *  still, or — not — kept landing a tile every fourth image, closer than a cycle of the noise, until
@@ -97,7 +98,7 @@ test('the indices an image draws from are read in place, −1 for what the sessi
     vis: {},
     context: { realClock: real, worldClock: world },
   })
-  rt.run.frame = rt.run.images = 12
+  atImage(rt.run, 12)
   const taa = rt.gpu.temporal!.frame
   taa.sample = 3
   taa.accumulated = 9

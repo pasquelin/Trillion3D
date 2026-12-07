@@ -8,15 +8,13 @@ import assert from 'node:assert/strict'
 import { pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
 import { gatedDevice, tellingGate } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { CAUSE } from '../why/names.ts'
-import {
-  SCREEN_PASS_VERTEX,
-  drawScreenPass,
-  screenPassPipeline,
-  screenPassReady,
-} from './screenPass.ts'
+import { drawScreenPass, screenPassPipeline, screenPassReady } from './screenPass.ts'
+import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
+import { FULLSCREEN_VERTEX } from '../../gpu/shader/fullscreenTriangle.ts'
 
-const CODE = `${SCREEN_PASS_VERTEX}
-@fragment fn fsWhite()->@location(0) vec4f{ return vec4f(1.0); }`
+const CODE = wgslProgram('@fragment fn fsWhite()->@location(0) vec4f{ return vec4f(1.0); }', [
+  FULLSCREEN_VERTEX,
+])
 
 test('a screen pass holds no image for its program: none drawn while it compiles, it from the image it landed, which its landing tells the gate once', async () => {
   const { device, land, compiled } = gatedDevice()

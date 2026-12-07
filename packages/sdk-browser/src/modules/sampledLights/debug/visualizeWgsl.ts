@@ -17,7 +17,7 @@ import { VIEW_RAY_WGSL, WORLD_AT_WGSL } from '../../../lighting/deferred/worldAt
 import { SURFACE_COLOUR_LAYERS, SURFACE_WORDS } from '../../../materials/surface/surfaceOutputs.ts'
 import { SURFACE_F0_WGSL, specularOfFlags } from '../../../materials/surface/surfaceSpecular.ts'
 import { pagedShadowIntToColor } from '../../../lighting/shadows/pagedShadow/debug/pageColorWgsl.ts'
-import { SCREEN_PASS_VERTEX } from '../../../diagnostic/see/screenPass.ts'
+import { FULLSCREEN_VERTEX } from '../../../gpu/shader/fullscreenTriangle.ts'
 import { HIZ_OPAQUE_LAYER } from '../../../visibility/hiz/gpu/pyramidTexture.ts'
 import { VISUALIZE } from './modes.ts'
 import { DEBUG_PIXEL_BLOCK, DEBUG_PIXEL_KIND } from '../spatialDebugWgsl.ts'
@@ -44,7 +44,6 @@ export const VISUALIZE_WGSL = wgslProgram(
 @group(0) @binding(9) var colours:texture_2d_array<f32>;
 @group(0) @binding(10) var words:texture_2d_array<u32>;
 @group(0) @binding(11) var hairHits:texture_2d<u32>;
-${SCREEN_PASS_VERTEX}
 @fragment fn ${VISUALIZE_ENTRY}(@builtin(position) pos:vec4f)->@location(0) vec4f{
  let local=pos.xy-vis.rect.xy;
  // A tile of an overview is a rounded rectangle; a view of the whole image is not clipped.
@@ -161,5 +160,6 @@ ${SCREEN_PASS_VERTEX}
     specularOfFlags,
     octDecode,
     pagedShadowIntToColor,
+    FULLSCREEN_VERTEX,
   ],
 )

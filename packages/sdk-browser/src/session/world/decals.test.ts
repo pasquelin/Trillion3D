@@ -110,3 +110,52 @@ test('an instanced decal mesh is one decal a placement it draws: one hidden is l
   decals.sync(api)
   assert.deepEqual(placedAt(), [0, 1, 2])
 })
+
+test('a report that throws leaves no identifier behind: the decal is added once its box has extent', () => {
+  const { scene, members } = world()
+  const flat = object.mesh(geometry.plane(1, 1), material.deferredDecal())
+  scene.add(flat)
+  members.take()
+  const api = session()
+  let throws = true
+  const decals = createWorldDecals(members.decals, () => {
+    if (throws) throw new Error('the report failed')
+  })
+  assert.throws(() => decals.sync(api), /the report failed/)
+  throws = false
+  flat.geometry = geometry.box(1, 1, 1)
+  decals.sync(api)
+  assert.equal(api.store.count, 1, 'added, not set under an identifier the store never held')
+})
+
+test('a decal the host removed itself is said, the next ones still removed once the mesh hides', () => {
+  const { scene, members } = world()
+  const stamps = object.instanced(geometry.box(1, 1, 1), material.deferredDecal(), 3)
+  scene.add(stamps)
+  members.take()
+  const api = session()
+  const refused: unknown[] = []
+  const decals = createWorldDecals(members.decals, (_mesh, error) => void refused.push(error))
+  decals.sync(api)
+  api.removeDecal('world-decal-2')
+  stamps.visible = false
+  decals.sync(api)
+  assert.equal(api.store.count, 0, 'the third decal removed too')
+  assert.equal(refused.length, 1)
+  assert.match(String(refused[0]), /world-decal-2/)
+})
+
+test('a refusal whose report throws is still said once', () => {
+  const { scene, members } = world()
+  scene.add(object.mesh(geometry.plane(1, 1), material.deferredDecal()))
+  members.take()
+  const api = session()
+  let said = 0
+  const decals = createWorldDecals(members.decals, () => {
+    said++
+    throw new Error('the report failed')
+  })
+  assert.throws(() => decals.sync(api), /the report failed/)
+  decals.sync(api)
+  assert.equal(said, 1)
+})

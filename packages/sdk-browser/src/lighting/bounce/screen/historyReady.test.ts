@@ -67,4 +67,5 @@ test('a history forgets a change to under a display step after the images this c
     assert.ok(kept(most, n) <= 1 / DISPLAY_STEPS, `${most}: ${n} images`)
     assert.ok(kept(most, n - 1) > 1 / DISPLAY_STEPS, `${most}: ${n - 1} images are too few`)
   }
+  assert.equal(imagesToForget(0), 0, 'a history of no image has nothing to forget')
 })

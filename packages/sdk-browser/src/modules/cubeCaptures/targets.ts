@@ -1,4 +1,5 @@
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
+import { arrayLevelView } from '../../gpu/core/textureViews.ts'
 import {
   BLOCK_STRIDE,
   CAPTURED_CUBE_USAGE,
@@ -25,6 +26,7 @@ import type { CubeCapturePipelines } from './pipelines.ts'
 import { CAPTURE_COPY_LAYOUT } from './captureWgsl.ts'
 import { cleared, distanceTargets } from './distances.ts'
 import { createSeenFold } from './seenRead.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /** The dispatches of one capture that read the filter block at a dynamic offset: the mips and the filter of every level. */
 const FILTER_SLOTS = 64
@@ -38,18 +40,10 @@ const uniform = (
   data: ArrayBufferView,
   size = data.byteLength,
 ) => {
-  const buffer = device.createBuffer({
-    label,
-    size,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const buffer = uniformBuffer(device, label, size)
   device.queue.writeBuffer(buffer, 0, data.buffer, data.byteOffset, data.byteLength)
   return buffer
 }
-
-/** The array view of mip `mip` of the six faces of `texture`. */
-const arrayMip = (texture: GPUTexture, mip: number) =>
-  texture.createView({ dimension: '2d-array', baseMipLevel: mip, mipLevelCount: 1 })
 
 /** The cubes a capture is made in, of side `side` and `mips` mips: the scratch cube the faces are drawn into, the cube array of
  *  `capacity` filtered cubes the lighting reads, and the temporary cube of 8 texels the exhaustive diffuse light is convolved in. */
@@ -84,16 +78,22 @@ type CaptureCubes = ReturnType<typeof captureCubes>
 
 /** The buffers of a capture's passes: its harmonics, seven vectors, the filter's blocks and the face copy's, one a face. */
 function captureBuffers(device: GPUDevice) {
-  const blocks = (label: string, size: number) =>
-    device.createBuffer({ label, size, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST })
   return {
     harmonics: device.createBuffer({
       label: 'Trillion3D cube capture harmonics',
       size: IRRADIANCE_VECTORS * 16,
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.UNIFORM,
     }),
-    filterBlock: blocks('Trillion3D cube capture filter blocks', FILTER_SLOTS * BLOCK_STRIDE),
-    copyBlock: blocks('Trillion3D cube capture copy blocks', CUBE_FACES * BLOCK_STRIDE),
+    filterBlock: uniformBuffer(
+      device,
+      'Trillion3D cube capture filter blocks',
+      FILTER_SLOTS * BLOCK_STRIDE,
+    ),
+    copyBlock: uniformBuffer(
+      device,
+      'Trillion3D cube capture copy blocks',
+      CUBE_FACES * BLOCK_STRIDE,
+    ),
   }
 }
 
@@ -184,7 +184,7 @@ function diffuseGroups(
         { binding: 3, resource: output },
       ],
     })
-  const anyArray = arrayMip(captured, 0)
+  const anyArray = arrayLevelView(captured, 0)
   return {
     harmonics: device.createBindGroup({
       layout: own.cube.layouts.irradiance,
@@ -200,10 +200,12 @@ function diffuseGroups(
         group(shBlocks[l], anyArray, storageMip(filtered, mips - 1 - l, layer)),
       ),
     ),
-    reference: group(referenceBlock, arrayMip(captured, sourceMip), storageMip(temporary, 0)),
+    reference: group(referenceBlock, arrayLevelView(captured, sourceMip), storageMip(temporary, 0)),
     halve: resultMips
       .slice(1)
-      .map((m) => group(referenceBlock, arrayMip(temporary, m - 1), storageMip(temporary, m))),
+      .map((m) =>
+        group(referenceBlock, arrayLevelView(temporary, m - 1), storageMip(temporary, m)),
+      ),
   }
 }
 

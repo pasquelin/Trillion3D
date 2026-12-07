@@ -9,6 +9,7 @@ import { airBindEntries, airLayoutEntries, type AirProgram } from './programs.ts
 import { volumesBytes } from './separatedWgsl.ts'
 import { AIR_PROGRAM_MAKERS, type AirProgramName } from './shaders.ts'
 import { HAZE_VOLUME_FORMAT, type AirShape } from './shape.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /** The sky is composited over the lit image: premultiplied, an alpha of one where it draws. */
 const OVER: GPUBlendComponent = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' }
@@ -172,11 +173,7 @@ export function createAirResources(
     format: HAZE_VOLUME_FORMAT,
     usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
   })
-  const frameBuffer = device.createBuffer({
-    label: 'Trillion3D air frame',
-    size: FRAME_FLOATS * 4,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const frameBuffer = uniformBuffer(device, 'Trillion3D air frame', FRAME_FLOATS * 4)
   const pass = createAirPasses(device, shape, failed)
   const volumes = lazyVolumes(device, shape)
   // The passes the shape makes at once: the transmittance table's is none where it makes no table.

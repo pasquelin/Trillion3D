@@ -9,6 +9,7 @@ import { FURNACE_ENTRY, FURNACE_SAMPLES, FURNACE_SKY_ENTRY, FURNACE_WGSL } from 
 import { sunPassWgsl } from './lightPassWgsl.ts'
 import { TILE_CLASSES } from './tileClass.ts'
 import { assertProgramAssembles } from '../../gpu/core/wgslNames.fixture.ts'
+import { FULLSCREEN_ENTRY } from '../../gpu/shader/fullscreenTriangle.ts'
 
 test('the furnace program holds its entries over the sun pass’s bindings, for every class of tile, and the sun pass holds none of them', () => {
   for (const tileClass of TILE_CLASSES) {
@@ -20,7 +21,7 @@ test('the furnace program holds its entries over the sun pass’s bindings, for 
       `the furnace’s background of class ${tileClass}`,
     )
     assert.match(furnace, new RegExp(`override ${FURNACE_SAMPLES}:u32=64u;`))
-    assert.match(furnace, /@vertex fn furnaceCorner/)
+    assert.match(furnace, new RegExp(`@vertex fn ${FULLSCREEN_ENTRY}\\(`))
     assert.match(furnace, /@vertex fn tile\(/, 'the tiles’ vertex stage')
     assert.doesNotMatch(furnace, /fn sunMain/)
     const sun = wgslModule(sunPassWgsl(FULL_CONTRACT, tileClass))

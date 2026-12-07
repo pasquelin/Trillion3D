@@ -11,15 +11,12 @@ import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { uniformSlots } from '../../../session/memory/pools.ts'
 import { writeChangedSlots } from '../../../gpu/core/writeChanged.ts'
 import { dispatchRows, WORKGROUP_THREADS } from '../../../gpu/dispatch/grid.ts'
+import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
 /** The parameters of `count` levels of `words` words each, in the buffer `params` a refit binds. */
 export function createRefitLevels(device: GPUDevice, label: string, count: number, words: number) {
   const slots = uniformSlots(device.limits, count, words)
-  const params = device.createBuffer({
-    label,
-    size: slots.bytes,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const params = uniformBuffer(device, label, slots.bytes)
   const image = new Uint32Array(slots.bytes / 4)
   return {
     params,

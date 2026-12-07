@@ -169,7 +169,7 @@ test('the reflections have their levels: off, then the rows medium, high, ultra 
     ['ultra', true, 1, 5, 0],
     'true is the default level',
   )
-  // Off traces no ray: no lobe is rough enough, the probes’ field answers every surface.
+  // Off traces no ray through the scene: no lobe is rough enough for it; the screen reflections answer in its place where they run, else the probes’ field.
   assert.deepEqual(rows({ reflectionQuality: false }).slice(0, 2), ['off', false])
   assert.equal(reflections({ reflectionQuality: 'off' }).maxRoughness, 0)
   assert.equal(reflections({}).maxRoughness, 0.4)

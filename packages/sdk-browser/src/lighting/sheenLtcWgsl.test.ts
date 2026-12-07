@@ -3,7 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../materials/texture/shaderRun.fixture.ts'
-import { F32_SCOPE } from './shaderRunF32.fixture.ts'
+import { F32_SCOPE } from '../materials/texture/shaderRunF32.fixture.ts'
 import { wgslModule } from '../../../math/src/wgsl/assemble.ts'
 import { fromHalf } from '../../../math/src/float/half.ts'
 import { lerp } from '../../../math/src/scalar/reals.ts'

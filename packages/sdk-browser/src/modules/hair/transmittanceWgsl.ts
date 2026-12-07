@@ -1,5 +1,5 @@
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
-import { FULLSCREEN_XY } from '../../gpu/shader/fullscreenTriangle.ts'
+import { FULLSCREEN_VERTEX } from '../../gpu/shader/fullscreenTriangle.ts'
 import { HAIR_IMAGE_WGSL } from './imageBlock.ts'
 import { HAIR_COVERAGE_WGSL } from './ribbonWgsl.ts'
 import { HAIR_TILE_EDGE, HAIR_TRANSMITTANCE_FORMAT } from './visibilityMath.ts'
@@ -88,5 +88,7 @@ const ONE_BITS=${ONE_BITS}u;
  * triangle drawn within the scissor of the tiles of the strands' rectangle, so that the pixels outside
  * them, which no pass reads, are left as they are.
  */
-export const CLEAR_TARGETS_WGSL = `@vertex fn hairClearTargetsVs(@builtin(vertex_index) i:u32)->@builtin(position) vec4f{return vec4f(${FULLSCREEN_XY},0.0,1.0);}
-@fragment fn hairClearTargetsFs()->@location(0) f32{return 1.0;}`
+export const CLEAR_TARGETS_WGSL = wgslProgram(
+  '@fragment fn hairClearTargetsFs()->@location(0) f32{return 1.0;}',
+  [FULLSCREEN_VERTEX],
+)

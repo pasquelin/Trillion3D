@@ -1,6 +1,5 @@
 import { grantsVertexTextures } from '../../gpu/core/vertexTextures.ts'
 import { shaderErrors } from '../../gpu/core/shaderModule.ts'
-import { SHADE_UNIFORM_BYTES } from '../shader/request.ts'
 import { SHADE_SHADER, shadeShader } from '../shader/shadeWgsl.ts'
 import { visShader } from '../shader/visWgsl.ts'
 import type { Clipping } from '../../gpu/core/clipDistances.ts'
@@ -10,6 +9,7 @@ import {
   VIS_BINDINGS,
   VIS_UNIFORM_BYTES,
   atlasLayoutEntries,
+  shadeUniformBuffer,
   visUniformBuffer,
 } from '../../gpu/bind/bindLayout.ts'
 import {
@@ -125,11 +125,7 @@ export async function createWebgpuVisibilityShaders(
   masks: MaskSet = NO_MASKS,
   wpo: WpoSet = NO_WPO,
 ) {
-  const shadeUniform = device.createBuffer({
-    label: 'Trillion3D resolve uniform',
-    size: SHADE_UNIFORM_BYTES,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const shadeUniform = shadeUniformBuffer(device)
   const visBindGroupLayout = device.createBindGroupLayout({
     entries: visLayoutEntries(grantsVertexTextures(device)),
   })

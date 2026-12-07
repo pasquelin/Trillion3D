@@ -1,4 +1,5 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
+import { followsLast } from '../../../frame/loop/imageNumber.ts'
 import { madeBytesOf } from '../../../gpu/core/textureBytes.ts'
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { dispatchOn } from '../../../gpu/core/computeStages.ts'
@@ -24,6 +25,7 @@ import {
   denoiseSpatialPipeline,
 } from './pipelines.ts'
 import type { DenoiseSignal } from './signalWgsl.ts'
+import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
 /** The bytes between two passes' parameters in the buffer that holds them (a uniform offset's alignment). */
 const PARAMS_STRIDE = 256
@@ -70,11 +72,11 @@ export function createDenoiseSignal(
   const sets: Record<string, DenoiseSet | undefined> = {}
   const set = (name: string) =>
     (sets[name] ??= makeSet(device, `${signal} ${name}`, grid[0], grid[1]))
-  const params = device.createBuffer({
-    label: `Trillion3D screen space denoise ${signal} parameters`,
-    size: PARAMS_STRIDE * (ACCUMULATION_SLOT + 1),
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const params = uniformBuffer(
+    device,
+    `Trillion3D screen space denoise ${signal} parameters`,
+    PARAMS_STRIDE * (ACCUMULATION_SLOT + 1),
+  )
   return {
     signal,
     grid,
@@ -133,7 +135,7 @@ export function createDenoiseMeta(device: GPUDevice, width: number, height: numb
 export type DenoiseMeta = ReturnType<typeof createDenoiseMeta>
 
 /** How an image runs the denoiser: the most samples of the reconstruction, the pre-convolutions, whether the result accumulates, the image's number among the
- *  images drawn (`run.images`: to tell a gap in the images, a frame not drawn none), whether the view's history is dropped (a camera cut), its noise frame and the exposure of its signal. */
+ *  view's own images drawn (`run.viewImages`: to tell a gap in its images, a frame not drawn none, an image of another view none), whether the view's history is dropped (a camera cut), its noise frame and the exposure of its signal. */
 export interface DenoiseRun {
   samples: number
   preConvolution: number
@@ -146,7 +148,8 @@ export interface DenoiseRun {
 
 /** Whether the surface of the image before `frame` is held: kept last, or, the image's own having been kept since, before that. */
 const holdsPrevious = (meta: DenoiseMeta, frame: number) =>
-  meta.keptFrame === frame - 1 || (meta.keptFrame === frame && meta.previousKept === frame - 1)
+  followsLast(meta.keptFrame, frame) ||
+  (meta.keptFrame === frame && followsLast(meta.previousKept, frame))
 
 /** The kept surface a run compares with: the slot of the last kept image (not the one `frame` writes), whose depth and normals are read. */
 export const previousSlot = (meta: DenoiseMeta, frame: number) =>
@@ -235,7 +238,7 @@ function encodeAccumulation(
 ): DenoiseSource {
   const { device, state, run, encoder } = c
   // The history the image before wrote, where that image was submitted (`commitOnSubmit`).
-  const history = state.lastFrame === run.frame - 1 && holdsPrevious(meta, run.frame)
+  const history = followsLast(state.lastFrame, run.frame) && holdsPrevious(meta, run.frame)
   const read = state.set(`history${state.turn % 2}`)
   const write = state.set(`history${(state.turn + 1) % 2}`)
   const slot = previousSlot(meta, run.frame)

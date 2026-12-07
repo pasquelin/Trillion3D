@@ -1,6 +1,6 @@
 /**
  * THE REFLECTIONS' LEVELS: the values each quality level holds (`REFLECTION_LEVEL_KNOBS`), apart from the settings
- * that read them (`./reflectionOptions.ts`). The lowest level allows none; the second, `medium`, the screen's reflections alone:
+ * that read them (`./reflectionOptions.ts`). The lowest level allows none: no ray through the scene, the screen reflections in its place where they run, else the probes' field; the second, `medium`, the screen's reflections alone:
  * the rays march the screen and go no further, with the sampling
  * of the next row; then `high`, which traces one ray in a block of two pixels a side, reads three of the rays
  * around a pixel, filters at least a little, stops the rays of foliage pixels at a roughness of 0.2 (and the view probes' rough specular

@@ -18,6 +18,7 @@ import {
   tessLayout,
   type TessellationCapacity,
 } from '../../visibility/tessellation/uniform.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /** The table, built the first time a displaced surface is drawn and kept for the session. */
 let table: ReturnType<typeof buildTessellationTable> | undefined
@@ -46,11 +47,7 @@ function standInPyramid(device: GPUDevice) {
 /** A uniform for each chain of the tessellation. */
 const chainUniforms = (device: GPUDevice) =>
   Array.from({ length: TESS_CHAINS }, () =>
-    device.createBuffer({
-      label: 'Trillion3D tessellation uniform',
-      size: TESS_UNIFORM_BYTES,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    }),
+    uniformBuffer(device, 'Trillion3D tessellation uniform', TESS_UNIFORM_BYTES),
   )
 
 /** The buffer that keeps the patches the main pass's occlusion test hid for the post pass: a

@@ -188,11 +188,11 @@ export function judgeNoOp(id: string, seen: Seen, rule = 'R3') {
 export function judgeOpening(id: string, seen: Seen, k: number, changed: Record<string, number>) {
   const keys = Object.keys(changed).filter((key) => seen.views[key])
   const after = (key: string) =>
-    seen.views[key].frames.filter((frame) => frame >= changed[key]).length
+    seen.views[key].viewImages.filter((image) => image >= changed[key]).length
   const over = keys.some((key) => after(key) > k)
   const expected = `every view draws at most ${k} images from its last change, then still for good`
   const notes = keys.map(
-    (key) => `${key} changed last at image ${changed[key]}, ${after(key)} from it`,
+    (key) => `${key} changed last at its image ${changed[key]}, ${after(key)} from it`,
   )
   return rowOf(id, 'R1', expected, seen, {
     red: over || seen.restFrom < 0,

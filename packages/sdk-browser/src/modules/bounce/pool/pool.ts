@@ -40,6 +40,7 @@ import {
 } from '../../../lighting/bounce/pool/poolMarkWgsl.ts'
 import { POOL_FINISH_SHADER, POOL_SHADER } from './poolWgsl.ts'
 import type { MarkProbes, MarkSurface, PoolStats } from '../../../lighting/bounce/pool/marks.ts'
+import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
 /** Statistics in flight at once: one an image at most, never a wait. */
 const IN_FLIGHT = 3
@@ -100,11 +101,7 @@ async function createProbeMarks(device: GPUDevice, grid: GPUBuffer, marks: GPUBu
     ],
   })
   const { markProbes } = await buildComputeStages(device, [layout], module, ['markProbes'])
-  const source = device.createBuffer({
-    label: 'Trillion3D bounce marks view probes v1',
-    size: 16,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const source = uniformBuffer(device, 'Trillion3D bounce marks view probes v1', 16)
   const { u: words } = wordViews(new ArrayBuffer(16))
   const bound = createWebgpuBindIdentity()
   let group: GPUBindGroup | undefined
@@ -152,11 +149,7 @@ function createPoolBuffers(device: GPUDevice, slots: number, shape: PoolShape, a
     adaptive: storage('adaptive', adaptive ? shape.entries * POOL_ADAPTIVE.probes : 1),
     misses: storage('misses', adaptive ? shape.entries * 4 : 1),
     args: storage('arguments', POOL_ARGS.words, GPUBufferUsage.INDIRECT),
-    params: device.createBuffer({
-      label: 'Trillion3D bounce pool parameters v1',
-      size: POOL_PARAMS_BYTES,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    }),
+    params: uniformBuffer(device, 'Trillion3D bounce pool parameters v1', POOL_PARAMS_BYTES),
   }
 }
 

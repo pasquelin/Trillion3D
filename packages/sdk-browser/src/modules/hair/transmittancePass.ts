@@ -24,6 +24,7 @@ import {
   HAIR_TRANSMITTANCE_FORMAT,
 } from './visibilityMath.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
+import { FULLSCREEN_ENTRY } from '../../gpu/shader/fullscreenTriangle.ts'
 
 /** The target of an image the pass writes nothing to but clears: the depth of the nearest strand. */
 const CLEARED_TARGET: GPUColorTargetState = { format: HAIR_ONLY_DEPTH_FORMAT, writeMask: 0 }
@@ -83,7 +84,7 @@ const clearPipeline = oncePerDevice((device) => {
   return preparedPipeline(device, {
     label: `${HAIR_STRANDS_PASS_PREFIX}clear targets`,
     layout: 'auto',
-    vertex: { module, entryPoint: 'hairClearTargetsVs' },
+    vertex: { module, entryPoint: FULLSCREEN_ENTRY },
     fragment: {
       module,
       entryPoint: 'hairClearTargetsFs',

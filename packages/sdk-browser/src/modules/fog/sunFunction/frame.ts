@@ -6,6 +6,7 @@ import type { EngineCamera } from '../../../camera/engineCamera.ts'
 import { FOG_SUN_LIGHT_PATTERN_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import { fogSettingsOf } from '../../../frame/render/fogSettings.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import { shiningSunSlot } from '../../../frame/backend/state/lights.ts'
 import { forgetGroup, heldGroup, type HeldGroup } from '../../../gpu/bind/bindIdentity.ts'
 import { computeUniformEntry } from '../../../gpu/core/computeBindings.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
@@ -56,6 +57,7 @@ import { sunFogRenderWgsl } from './renderWgsl.ts'
 import { SUN_FOG_VIEW_BINDING } from './viewWgsl.ts'
 import { viewState } from '../../../frame/backend/state/viewState.ts'
 import { clockMoves } from '../../../materials/graph/clocks.ts'
+import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
 /**
  * THE SUN'S LIGHT PATTERN FOR THE VOLUMETRIC FOG, drawn into a texture of the fog's own where the atlas does not hold it (the setting
@@ -160,11 +162,11 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (!state) {
     const made: SunFog = {
       device,
-      viewBuffer: device.createBuffer({
-        label: 'Trillion3D fog sun light pattern view',
-        size: SUN_FOG_VIEW_FLOATS * 4,
-        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-      }),
+      viewBuffer: uniformBuffer(
+        device,
+        'Trillion3D fog sun light pattern view',
+        SUN_FOG_VIEW_FLOATS * 4,
+      ),
       held: {
         data: new Uint8Array(0),
         view: new Float32Array(SUN_FOG_VIEW_FLOATS),
@@ -268,10 +270,10 @@ function cameraOf({ eye, world, projection, perspective }: EngineCamera): SunFog
   return bounds
 }
 
-/** The sun the volume lights, where it wears a light pattern this view draws (`lightPatternsDrawn`: the light patterns module runs) and the atlas gives the volume none of it. */
+/** The sun the volume lights, where it shines (`shiningSunSlot`: none while the lights are off), wears a light pattern this view
+ *  draws (`lightPatternsDrawn`: the light patterns module runs) and the atlas gives the volume none of it. */
 function sunWithoutAtlas(rt: WebgpuPagesRuntime) {
-  const { store } = rt.lights
-  const slot = store.forwardDirectionalSlot
+  const slot = shiningSunSlot(rt.lights)
   if (slot < 0 || !lightPatternsDrawn(rt)) return undefined
   const frame = rt.lights.lightPattern
   const inAtlas =
@@ -312,11 +314,11 @@ function fitGiven(state: SunFog, bytes: number) {
   if (state.given) retire(state.device, state.given)
   state.givenBytes = alignUp(bytes, 16)
   state.held.pipeline = undefined
-  return (state.given = state.device.createBuffer({
-    label: 'Trillion3D fog sun light pattern material',
-    size: state.givenBytes,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  }))
+  return (state.given = uniformBuffer(
+    state.device,
+    'Trillion3D fog sun light pattern material',
+    state.givenBytes,
+  ))
 }
 
 /** The bind group of a draw over `layout`, `given` at `bytes` and the maps' `maps`, made again only when one of them moved

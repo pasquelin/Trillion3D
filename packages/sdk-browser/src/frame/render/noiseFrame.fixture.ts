@@ -15,7 +15,7 @@ export const session = (
 ) => {
   const revisions = { scene: 0, view: 0, resources: 0 }
   const hold = createFrameHold(1, 0)
-  const run = { frame: 0, images: 0, gate: { revisions, hold } }
+  const run = { frame: 0, images: 0, viewFrames: 0, viewImages: 0, gate: { revisions, hold } }
   const taa = createTaaFrameState(),
     mode = { accumulating: true }
   const gpu = { temporal: { frame: taa } }
@@ -31,8 +31,8 @@ export const session = (
     mode,
     image(frame: number, quiet = false, drawn = true) {
       // The image counted `frame`, the session's frame ahead of it by a loading's frames not drawn.
-      run.images = frame
-      run.frame = frame + FRAMES_NOT_DRAWN
+      run.images = run.viewImages = frame
+      run.frame = run.viewFrames = frame + FRAMES_NOT_DRAWN
       if (moves(frame)) revisions.scene++
       const final = beginNoiseImage(rt, quiet, mode.accumulating)
       const phase = noiseFrame(rt)

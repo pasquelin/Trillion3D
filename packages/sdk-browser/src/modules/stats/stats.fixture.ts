@@ -28,6 +28,7 @@ export const whyImage = (
   causes: string[] = ['viewMoved'],
 ): WhyImage => ({
   frame,
+  viewImage: frame,
   image: frame,
   atMs: frame * 16,
   view: 0,

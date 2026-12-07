@@ -6,6 +6,7 @@ import {
 } from '../../gpu/core/computeBindings.ts'
 import { layoutStagesOf } from '../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
+import { levelView } from '../../gpu/core/textureViews.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 
 /**
@@ -70,8 +71,6 @@ export function encodePreshadingMips(
   if (!pipeline) return
   const size = [texture.width, texture.height, texture.depthOrArrayLayers] as const
   for (let level = 1; level < levels; level++) {
-    const view = (mip: number) =>
-      texture.createView({ dimension: '3d', baseMipLevel: mip, mipLevelCount: 1 })
     const pass = encoder.beginComputePass({
       label: 'Trillion3D density volume preshading mips',
     })
@@ -81,9 +80,9 @@ export function encodePreshadingMips(
       device.createBindGroup({
         layout: stage.layout,
         entries: [
-          { binding: 0, resource: view(level - 1) },
+          { binding: 0, resource: levelView(texture, level - 1) },
           { binding: 1, resource: sampler },
-          { binding: 2, resource: view(level) },
+          { binding: 2, resource: levelView(texture, level) },
         ],
       }),
     )

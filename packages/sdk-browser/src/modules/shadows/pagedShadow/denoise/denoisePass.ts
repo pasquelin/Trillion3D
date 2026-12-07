@@ -69,6 +69,7 @@ import {
   pagedShadowDenoiseTilesWgsl,
 } from './denoiseTilesWgsl.ts'
 import { PN_REACH, pagedShadowPenumbraWgsl } from './penumbraWgsl.ts'
+import { uniformBuffer } from '../../../../gpu/core/uniformBlock.ts'
 
 const STEP: GPUComputePassDescriptor = { label: PAGED_SHADOW_DENOISE_PASS }
 const TILES_STEP: GPUComputePassDescriptor = { label: PAGED_SHADOW_DENOISE_TILES_PASS }
@@ -298,11 +299,7 @@ function stateOf(device: GPUDevice, held: DenoiseHolder) {
   if (!state) {
     const stride = ringStride(device.limits)
     state = {
-      ring: device.createBuffer({
-        label: `${PAGED_SHADOW_DENOISE_PASS}.params`,
-        size: stride * RING_SLOTS,
-        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-      }),
+      ring: uniformBuffer(device, `${PAGED_SHADOW_DENOISE_PASS}.params`, stride * RING_SLOTS),
       stride,
       slot: 0,
       scratch: new Map(),

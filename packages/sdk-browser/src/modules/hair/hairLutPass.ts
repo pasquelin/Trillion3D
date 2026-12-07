@@ -5,6 +5,7 @@ import { retire } from '../../gpu/core/frameRetire.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
 import { HAIR_LUT_FORMAT, HAIR_LUT_GROUP, HAIR_LUT_WGSL } from './hairLutWgsl.ts'
 import { hairLutAbsorptions } from './hairLutSize.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /** The settings of the table (`hairLut*`). */
 export interface HairTableSettings {
@@ -60,10 +61,7 @@ export function createHairTable(
     format: HAIR_LUT_FORMAT,
     usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
   })
-  const params = device.createBuffer({
-    size: 16,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const params = uniformBuffer(device, `${HAIR_STRANDS_PASS_PREFIX}scattering table parameters`, 16)
   device.queue.writeBuffer(
     params,
     0,

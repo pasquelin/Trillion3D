@@ -5,6 +5,7 @@ import { LIGHT_SHAFT_FORMAT, LIGHT_SHAFT_MASK_FORMAT, type LightShaftSizes } fro
 import { createLightShaftHistory, type LightShaftHistory } from './temporalHistory.ts'
 import { LIGHT_SHAFT_VIEW } from './wgsl.ts'
 import { LIGHT_SHAFT_TEMPORAL_VIEW } from './temporalWgsl.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /** The uniform of a draw takes a slot of this many bytes: the offsets of a uniform binding are
  *  multiples of the device's alignment, 256 at most on a default device. */
@@ -67,11 +68,11 @@ function createUniformSlots(device: GPUDevice) {
     slot(floats: Float32Array<ArrayBuffer>) {
       if (!taken || (slots + 1) * SLOT_BYTES > taken.buffer.size) {
         if (taken) retire(device, taken.buffer)
-        const buffer = device.createBuffer({
-          label: 'Trillion3D light shafts uniforms',
-          size: Math.max(16, 2 * (slots + 1)) * SLOT_BYTES,
-          usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-        })
+        const buffer = uniformBuffer(
+          device,
+          'Trillion3D light shafts uniforms',
+          Math.max(16, 2 * (slots + 1)) * SLOT_BYTES,
+        )
         taken = { slot: 0, buffer, offset: 0 }
       }
       taken.slot = slots

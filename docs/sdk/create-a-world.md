@@ -507,6 +507,19 @@ lights, hair, volumes, and `other` for a mode none holds; each mode named by the
 the panel's words) and one the world refused when asked greyed as refused; its list is read at the
 start, when the viewer opens it (pointer or keyboard) and while the world offers no more than the
 render; `Freeze culling`, a switch (`world.diagnostic.freeze`; greyed where the world has none).
+Then `Systems`, folded until opened: a switch for each system of the
+engine — the lights (`world.simpleLight.directLights`), the shadows, the bounce, the reflections, the
+cube captures, the ambient occlusion, the fog and the subsurface scattering (their modules,
+`world.modules`), the surface atlas (`world.surfaceAtlas.surfaceAtlasOn`), the temporal
+antialiasing (`world.temporalAntialiasing`), the atmosphere and clouds and the light shafts
+(`world.skyQuality`), the bloom, the motion blur and the depth of field (the effects module's
+parts), the local exposure (`world.exposureSettings.localExposure`) and the traced translucency
+(`world.reflections.rayTracedTranslucency`) —: off, it writes the system's off word at the page's
+priority, so none of its passes is drawn; back on, it gives the page's own word back as the page
+held it (none where it held none), and where the system still stands off — off by default, or held
+off by the quality or the scene — writes its word on. Beside each switch, the GPU time its passes
+took (the engine's timer by stage), a dash while the timer is off or they drew nothing; greyed where
+the world lacks the switch, the light shafts' while the lights are off.
 Then what is measured: `GPU timed` (`1 in 12`, the default, `1 in 3`, `every image`), `Measure
 the still pose`, a switch
 (`time.open({ drawStill: true })` while on),
@@ -576,7 +589,8 @@ open the frames record nothing and a cause costs one test. `why.read()` returns 
 last read (`WhyWindow`, `null` once closed): `frames` spans them all, `{ from, to }` by the record's
 own numbers, which run on across the sessions the world opens (`to - from + 1` images); `images`
 details the last 512 — its session's image number `frame` (a session the world reopens numbers its
-images from 0 again), the view's `role` (`main`, `pageView`, `planarReflection`, `markedDepth`,
+images from 0 again), its number among its view's own images `viewImage` (those other views drew in
+between none of them), the view's `role` (`main`, `pageView`, `planarReflection`, `markedDepth`,
 `skyFace`, `aside`) and its index `view`, `verdict` and `because` as `metrics.frameVerdict` and
 `drawnBecause` (an image a measurement forces is `forced`, its verdict the hold's rule), the
 unsettled `reasons`, the `term` that drew a quiet view (its `because` then), the `answer` a held

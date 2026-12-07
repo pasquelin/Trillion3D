@@ -2,6 +2,7 @@ import { retire } from '../../gpu/core/frameRetire.ts'
 import { uniformStride } from '../../session/memory/pools.ts'
 import { BEND_MAX_DISPATCHES, BEND_MAX_LAYERS } from './bendDispatches.ts'
 import { arrayView, eachLayerView } from '../../gpu/core/textureViews.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /** The lanes of the ranks' uniform: `BEND_MAX_LAYERS` words, none marked by the rank no light has. */
 const NO_RANK = 0xffffffff
@@ -75,17 +76,17 @@ export function bendTargetFor(
     usage:
       GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC,
   })
-  const ranks = device.createBuffer({
-    label: 'Trillion3D contact shadow wavefront ranks',
-    size: BEND_MAX_LAYERS * 4,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const ranks = uniformBuffer(
+    device,
+    'Trillion3D contact shadow wavefront ranks',
+    BEND_MAX_LAYERS * 4,
+  )
   const stride = uniformStride(device.limits)
-  const params = device.createBuffer({
-    label: 'Trillion3D contact shadow march parameters',
-    size: count * BEND_MAX_DISPATCHES * stride,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const params = uniformBuffer(
+    device,
+    'Trillion3D contact shadow march parameters',
+    count * BEND_MAX_DISPATCHES * stride,
+  )
   const target: BendTarget = {
     texture,
     ranks,
