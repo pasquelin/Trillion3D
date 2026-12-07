@@ -119,11 +119,11 @@
       "psnrDb": 48.0
     },
     "skipped": {},
-    "version": 12
+    "version": 13
   },
   "rule": "A flattened composite of eight bits per channel enters progressive previews like any other RGBA8 source: the lossless tail of its mip chain is produced, no reason is carried in the report, and the pixels are those the file already carried — never recomposed layers.",
   "textures": {
-    "url": "../../textures/v12/{sha}/{kind}-{level}.{format}",
-    "version": 12
+    "url": "../../textures/v13/{sha}/{kind}-{level}.{format}",
+    "version": 13
   }
 }
