@@ -89,10 +89,9 @@ test('a GPU total redraws every pool by the split, and the pools never sum past 
     handle.gpu = total
     const { shadowPool, bounceProbes, geometryPool, texturePool } = handle.split
     assert.ok(shadowPool + bounceProbes + geometryPool + texturePool <= total, `${total}`)
-    assert.deepEqual(
-      { ...pools, pageCache: undefined },
-      { gpu: total, geometryPool, texturePool, pageCache: undefined },
-    )
+    // The total alone is kept: the pools are read from its split, never written back as asked.
+    assert.deepEqual({ ...pools, pageCache: undefined }, { gpu: total, pageCache: undefined })
+    assert.deepEqual([handle.geometryPool, handle.texturePool], [geometryPool, texturePool])
     // A pool set alone stays within what the total leaves it.
     handle.geometryPool = DEFAULT_GEOMETRY_POOL_BUDGET
     handle.texturePool = DEFAULT_TEXTURE_POOL_BUDGET
@@ -195,7 +194,7 @@ test('the split never caps the geometry pool by what it gave before', () => {
   assert.equal(handle.geometryPool, DEFAULT_GEOMETRY_POOL_BUDGET)
   // A canvas declared redraws by the same rule.
   handle.gpu = FIXED + 200 * MIB
-  handle.canvas = { width: 1920, height: 1080 }
+  handle.canvas = { width: 3840, height: 2160 }
   handle.gpu = FIXED + 4 * GIB
   assert.equal(handle.split.geometryPool, DEFAULT_GEOMETRY_POOL_BUDGET)
   // Asked once: the pool asked comes back whole once a total holds it again.
@@ -224,6 +223,9 @@ test('a geometry pool is whole bytes above zero, written or given at the worldâ€
   assert.equal(handle.geometryPool, 1, 'a byte, the least pool')
   for (const bytes of [0, -1, Number.NaN, Infinity])
     assert.throws(() => worldPools({ geometryPoolBytes: bytes }), /INVALID_GEOMETRY_POOL_BUDGET/)
+  // The texture pool's the same: refused by name, never handed on.
+  for (const bytes of [0, -5, Number.NaN, Infinity])
+    assert.throws(() => (handle.texturePool = bytes), /INVALID_TEXTURE_POOL_BUDGET/, `${bytes}`)
 })
 
 test('the deviceâ€™s ceiling, once a session says it, holds the pool asked and is the ceiling read', () => {
