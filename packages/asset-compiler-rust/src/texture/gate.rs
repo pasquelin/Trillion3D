@@ -100,13 +100,14 @@ pub(crate) struct Gate {
 /// kept chain encoded again (`verdict.rs`). A level file that cannot be written leaves the chain
 /// out of the family too, under the note.
 /// `files` false writes no level above the tail: the stored family kept no
-/// file, and the levels are the source image's.
+/// file, and the levels are the source image's. `stored` are the blocks the file stores in the
+/// family's codec, level 0 first, kept where they read back as the chain (`encode_chain`).
 pub(super) fn cook_chain(
     o: &Options,
     (key, kind): (&str, AtlasKind),
     format: BlockFormat,
     sheet: &GateSheet,
-    levels: &[Cow<'_, [u8]>],
+    (levels, stored): (&[Cow<'_, [u8]>], &[&[u8]]),
     (width, height): (u32, u32),
     files: bool,
 ) -> (Gate, Cooked) {
@@ -145,8 +146,8 @@ pub(super) fn cook_chain(
             &levels[from..],
             &sizes,
             codec,
-            sheet.channels,
-            &sheet.cutoffs,
+            (sheet.channels, &sheet.cutoffs),
+            stored.get(from..).unwrap_or_default(),
         )
     };
     let measure = known.unwrap_or(encoded);

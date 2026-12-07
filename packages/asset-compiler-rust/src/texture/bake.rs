@@ -10,7 +10,7 @@ use super::gate::Gate;
 use super::reduce::AtlasKind;
 use super::setting::{Compression, Route, FLOAT_DATA};
 use super::*;
-use crate::plugins::image::DecodedImage;
+use crate::plugins::image::{BlockCodec, DecodedImage, SourceBlocks};
 use entries::entries;
 use entries::stored_family;
 use std::borrow::Cow;
@@ -82,6 +82,7 @@ pub(super) fn one_image(
                 &sha256,
                 provenance,
             ),
+            source.blocks.as_ref(),
             image_index,
             &routed,
         ),
@@ -124,7 +125,7 @@ pub(crate) fn cook_decoded(
         .iter()
         .map(|reader| (reader, Route::Gated(None)))
         .collect();
-    cook_routed(o, source, image_index, &routed)
+    cook_routed(o, source, None, image_index, &routed)
 }
 
 /// What every chain of one decoded image shares: the image, its fingerprint, where it was read
@@ -135,6 +136,8 @@ pub(super) struct Source<'a> {
     pub stored: &'a [Vec<u8>],
     pub wide: Option<&'a [u16]>,
     pub sha256: &'a str,
+    /// The blocks the file stores in a codec sampled as is, kept where they read back as a chain.
+    pub blocks: Option<&'a SourceBlocks>,
     pub provenance: PreviewSource,
     pub image_index: usize,
     pub size: (u32, u32),
@@ -149,6 +152,21 @@ impl Source<'_> {
             Some(wide) => reduce::chain_wide(self.decoded, wide, kind),
             None => reduce::chain(self.decoded, self.stored, kind),
         }
+    }
+
+    /// The levels of the file's own blocks, level 0 first, when it stores them in the stored
+    /// family's codec of `layout` — BC7 for RGBA, BC5 for two channels —; none otherwise.
+    pub fn stored_blocks(&self, layout: Layout) -> Vec<&[u8]> {
+        let codec = match layout {
+            Layout::Rgba => BlockCodec::Bc7,
+            Layout::TwoChannel => BlockCodec::Bc5,
+            _ => return Vec::new(),
+        };
+        self.blocks
+            .filter(|blocks| blocks.codec == codec)
+            .map_or_else(Vec::new, |blocks| {
+                blocks.levels.iter().map(Vec::as_slice).collect()
+            })
     }
 
     /// The sidecar entries of `readers` for the chain `key` of `kind`, its `pixels` tail, the
@@ -176,10 +194,12 @@ impl Source<'_> {
 }
 
 /// The chains of `readers`, each texture with the cook its setting asks for (`setting.rs`): one
-/// chain per atlas and cook, the textures that share both sharing the chain.
+/// chain per atlas and cook, the textures that share both sharing the chain. `blocks` are the ones
+/// the file stores in a codec sampled as is (`Source::stored_blocks`).
 fn cook_routed(
     o: &Options,
     (decoded, stored, wide, sha256, provenance): DecodedSource<'_>,
+    blocks: Option<&SourceBlocks>,
     image_index: usize,
     readers: &[(&AtlasTexture, Route)],
 ) -> std::result::Result<Baked, &'static str> {
@@ -190,6 +210,7 @@ fn cook_routed(
         stored,
         wide,
         sha256,
+        blocks,
         provenance,
         image_index,
         size,
