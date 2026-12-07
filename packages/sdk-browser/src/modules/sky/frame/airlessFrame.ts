@@ -20,7 +20,8 @@ import { retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
  * eye over the planet the clouds stand on (`airlessPlanet`, the clouds part's own radius), the
  * image's matrices and size — as the atmosphere's own frame is where there is one
  * (`encodeAtmosphere`). The clouds' shadow maps and the trace read it; the first of them to ask in
- * an image writes it, the same words for the image the others draw. The clouds read the pre-exposure from their own block, not from the frame's.
+ * an image writes it, the same words for the image the others draw. The clouds read the
+ * pre-exposure from their own block, not from the frame's.
  */
 
 const frame = new Float32Array(FRAME_FLOATS)
