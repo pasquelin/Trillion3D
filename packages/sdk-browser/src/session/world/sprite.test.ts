@@ -1,6 +1,7 @@
 // #364: what a world hands the engine for a sprite — its surface, its bounds, its row — so that
 // every raster turns it to the camera and every culling test keeps it whichever way it turns.
 import { HALF_PI } from '../../../../math/src/constants.ts'
+import { rootMark } from '../../geometry/dag/placement/rootReach.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
@@ -65,8 +66,10 @@ test("a sprite's size rule written at run time is a new entry, whose roots carry
     fixture.mesh.material = hostSurface(entry.material, 'sprite')
     const { roots, dag } = packed(fixture)
     const frames = new Uint32Array(primitiveFrameWords(dag).buffer)
-    assert.equal(roots[0].mark, dag.mark[0], 'the CPU cut root and the packed DAG agree')
-    marks.push(frames[primitiveWordAt(0) + MARK_WORD])
+    // The packed mark carries the root's reach above its bits (`rootMark`): its turn's, while it
+    // shrinks with distance.
+    assert.equal(rootMark(roots[0]), dag.mark[0], 'the CPU cut root and the packed DAG agree')
+    marks.push(frames[primitiveWordAt(0) + MARK_WORD]! & 0xffff)
     fixture.geometry.dispose()
   }
   assert.deepEqual(marks, [1, SPRITE_UNCULLED | 1, 1], 'the GPU frame word follows')

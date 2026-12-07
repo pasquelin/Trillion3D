@@ -1,4 +1,5 @@
 import { EngineError } from '../../../../../sdk-core/src/contracts/cache.ts'
+import { rootMark } from '../placement/rootReach.ts'
 import { parentErrorOf } from '../../selection/helpers.ts'
 import { openBuckets, type PlacementIndex } from '../../selection/placements.ts'
 import {
@@ -108,7 +109,7 @@ function nodeBlockOf(p: Packing, root: DagRoot, culling: Culling) {
 }
 
 /**
- * Placement `w`'s mark and its columns, from its root. A placement of the world DAG is marked so,
+ * Placement `w`'s mark — its reach in its high bits (`rootMark`) — and its columns, from its root. A placement of the world DAG is marked so,
  * whatever its root's own bits (`WORLD_ROOT_MARK`), one that names a distance
  * (`DRAW_DISTANCE_MARK`, `DRAW_INSTANCE_MARK`), and one that is an instance of an assembly (`ROOT_PARENT_MARK`). The
  * distances' column is made by the first placement that names some, the parents' likewise: the node
@@ -118,8 +119,11 @@ function nodeBlockOf(p: Packing, root: DagRoot, culling: Culling) {
 function placeMark(p: Packing, root: DagRoot, w: number) {
   const distance = root.drawDistance,
     parent = rootParentOf(root)
+  // Its reach in the high bits as every sender builds them (`rootMark`) — a sprite's turn from its
+  // collection, which no send follows until it moves —, over a mark that already names one.
   p.mark[w] =
     (root.mark ?? 0) |
+    rootMark(root) |
     (root.hlod ? WORLD_ROOT_MARK : 0) |
     drawDistanceMarks(distance) |
     (parent ? ROOT_PARENT_MARK : 0)
