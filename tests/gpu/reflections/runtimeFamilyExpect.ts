@@ -1,6 +1,7 @@
 // What the family's floor must show (`runtimeFamilyCases.ts`): at each pixel of the grid the page read, the
 // floor point its primary ray meets, the mean of the lobe the engine traces there — its rays as the engine draws them
-// (`runtimeFamilyLobe.ts`), a deterministic many-sample reference over the exact geometry (`runtimeFamilyRays.ts`) —, times
+// (`runtimeFamilyLobe.ts`), a deterministic many-sample reference over the exact geometry (`runtimeFamilyRays.ts`), each body bringing back its emission and the
+// light it sends back of what the others and the floor throw on it (`runtimeFamilyLight.ts`) —, times
 // the share of the lobe the rays answer (`tracedShare`): the reflection target holds that share alone, the rest being the view
 // probes' rough light, and holds it before any weight — the opaque resolve weighs it on the floor's reflectance after
 // (`bilateralEntries.ts`), so no Fresnel or split-sum term enters here.
@@ -13,7 +14,9 @@ import { add, scale } from '../../../packages/math/src/vector/vectorTuple.fixtur
 import { camera } from '../../../packages/sdk-browser/src/lighting/reflections/boxes.fixture.ts'
 import { gridPixels, type FamilyCase, type Rgb } from './runtimeFamilyCases.ts'
 import { lobeDirections, tracedRoughness } from './runtimeFamilyLobe.ts'
-import { crossings, radiance } from './runtimeFamilyRays.ts'
+import { crossings } from './runtimeFamilyRays.ts'
+import { FLOOR_REACH, firstMet, radiance } from './runtimeFamilyLight.ts'
+import { lcgRandom, type Random } from '../../../packages/math/src/sequence/random.ts'
 import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
 import { clamp } from '../../../packages/math/src/scalar/reals.ts'
 import { defaultReflections } from '../../../packages/sdk-core/src/contracts/reflectionResolve.ts'
@@ -26,7 +29,6 @@ import { defaultReflections } from '../../../packages/sdk-core/src/contracts/ref
 const LOBE_SAMPLES = 4096
 /** The error the proof declares: relative to the expected value, plus an absolute floor. */
 export const TOLERANCE = { relative: 0.25, absolute: 0.02 }
-const FLOOR_REACH = 30
 
 /**
  * The share of a lobe of roughness `rough` the engine's rays answer, by its rule (`reflectionTraceShare`, `reach.ts`) and its default
@@ -39,12 +41,13 @@ export function tracedShare(rough: number) {
   return clamp((maxRoughness - tracedRoughness(rough)) / roughnessFade, 0, 1)
 }
 
-/** The mean radiance of the floor's traced lobe at `here` seen along `v`, over `count` of its rays; a ray under the floor brings nothing back. */
-function lobeMean(c: FamilyCase, here: Vec3, v: Vec3, count: number): Rgb {
+/** The mean radiance of the floor's traced lobe at `here` seen along `v`, over `count` of its rays, `random` drawing the light
+ *  each surface they meet sends back (`radiance`); a ray under the floor brings nothing back. */
+function lobeMean(c: FamilyCase, here: Vec3, v: Vec3, count: number, random: Random): Rgb {
   const total: Rgb = [0, 0, 0]
   for (const l of lobeDirections(c.floor.roughness, v, count)) {
     if (l[1] <= 0) continue
-    const { rgb } = radiance(c, here, l)
+    const { rgb } = radiance(c, here, l, random)
     for (let m = 0; m < 3; m++) total[m] += rgb[m] / count
   }
   return total
@@ -83,11 +86,13 @@ export function expectedFloor(
   // No ray past the bar: the target holds nothing of the lobe, which needs no sample.
   const share = tracedShare(rough),
     count = share > 0 ? lobeSamples : 0
+  // The draws of the reflected light, the case's own: the same case expects the same values at every run.
+  const random = lcgRandom(c.seed)
   const out: Decided[] = []
   for (const [index, [i, j]] of gridPixels(width, height).entries()) {
     const here = floorPoint(primary(i, j))
     if (!here) continue
-    const first = (p: Vec3, d: Vec3) => radiance(c, p, mirror(d)).first
+    const first = (p: Vec3, d: Vec3) => firstMet(c, p, mirror(d))
     const own = first(here, primary(i, j))
     let rim = false
     for (const [di, dj] of [
@@ -105,7 +110,7 @@ export function expectedFloor(
       v: Vec3 = [-d[0], -d[1], -d[2]]
     out.push({
       index,
-      expected: lobeMean(c, here, v, count).map((e) => e * share) as Rgb,
+      expected: lobeMean(c, here, v, count, random).map((e) => e * share) as Rgb,
       at: [i, j],
       hit: own,
       point: here,

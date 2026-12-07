@@ -17,9 +17,11 @@ export type Shape = {
   centre: [number, number, number]
   yaw: number
   pitch: number
-  /** What it emits, linear; zero for a dark body. Its surface sends back no light it receives (`runtimeFamilyWorld.ts`), so its
-   *  radiance is this alone: the light the bodies throw on each other (the engine's bounce) is not the reflection's to prove. */
+  /** What it emits, linear; zero for a dark body. */
   emission: Rgb
+  /** Its colour, linear: its surface sends back this share of the light the others and the floor throw on it
+   *  (`runtimeFamilyLight.ts`), which the reflection shows as well as its emission. */
+  albedo: Rgb
   /** 1 opaque; under 1 the shape is blended. */
   opacity: number
   /** Where a moving shape ends: its centre plus this; zero for a still one. A `skinned` post stays where it
@@ -80,8 +82,7 @@ function shape(r: Random, extent: number): Shape {
   const yaw = kind === 'skinned' ? 0 : between(r, 0, 6.28)
   const pitch = kind === 'quad' || kind === 'disc' || kind === 'box' ? between(r, -0.6, 0.6) : 0
   const emission: Rgb = emits ? (colour(r).map((c) => c * between(r, 0.5, 8)) as Rgb) : [0, 0, 0]
-  // The three draws of the colour a body lit by the others once had: kept, so each seed makes the scene its reports name.
-  colour(r)
+  const albedo = colour(r)
   return {
     kind,
     size,
@@ -89,6 +90,7 @@ function shape(r: Random, extent: number): Shape {
     yaw,
     pitch,
     emission,
+    albedo,
     opacity: blended ? between(r, 0.25, 0.8) : 1,
     move:
       kind === 'skinned'

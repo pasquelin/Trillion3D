@@ -1,19 +1,14 @@
 // The exact geometry of the family (`runtimeFamilyCases.ts`): the crossings of a ray with each shape, closed
 // form where one exists (sphere, ellipsoid, box, post, quad, disc) and the root of the torus's quartic
-// bracketed and bisected to 1e-9, in the shape's own frame; and the radiance a ray brings back through up
-// to three layers, as the proxy's contract says (a blended surface weighs its own radiance by its opacity and
-// lets the rest through, an opaque one ends the ray). Nothing here reads the engine: the contract's layer
-// count is `LAYERS`.
+// bracketed and bisected to 1e-9, in the shape's own frame, and the normal of a shape where a ray meets it.
+// What a ray brings back of them is `runtimeFamilyLight.ts`'s. Nothing here reads the engine.
 import { dotVector3 } from '../../../packages/math/src/vector/vector.ts'
-import { subtract, type Vec3 } from '../../../packages/math/src/vector/vectorTuple.ts'
+import { subtract, unit, type Vec3 } from '../../../packages/math/src/vector/vectorTuple.ts'
 import { add } from '../../../packages/math/src/vector/vectorTuple.fixture.ts'
 import { slabCut } from '../../../packages/math/src/geometry/slab.ts'
 import { rayRectangle, raySphere } from './rayShapes.ts'
-import type { FamilyCase, Rgb, Shape } from './runtimeFamilyCases.ts'
+import type { Shape } from './runtimeFamilyCases.ts'
 import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
-
-/** Surfaces met in a ray before it ends: a blended one is looked through, up to this many. */
-const LAYERS = 3
 
 /** A world vector in a shape's frame: the inverse of its pose, `pitch` about x then `yaw` about y. */
 function unturn(v: Vec3, yaw: number, pitch: number): Vec3 {
@@ -24,11 +19,19 @@ function unturn(v: Vec3, yaw: number, pitch: number): Vec3 {
   return [x, y0 * cp + z0 * sp, -y0 * sp + z0 * cp]
 }
 
+/** A vector of a shape's frame in the world: `unturn` undone, yaw about y then pitch about x reversed. */
+function turn(v: Vec3, yaw: number, pitch: number): Vec3 {
+  const [cp, sp, cy, sy] = [Math.cos(pitch), Math.sin(pitch), Math.cos(yaw), Math.sin(yaw)]
+  const y0 = v[1] * cp - v[2] * sp,
+    z0 = v[1] * sp + v[2] * cp
+  return [v[0] * cy + z0 * sy, y0, -v[0] * sy + z0 * cy]
+}
+
 /** Where shape `s` stands once its move is made: its centre plus the move. */
 const finalCentre = (s: Shape): Vec3 => (s.kind === 'skinned' ? s.centre : add(s.centre, s.move))
 
-/** The parameters `t > 1e-6` at which the ray `o + t d` crosses shape `s`, ascending. */
-export function crossings(s: Shape, o: Vec3, d: Vec3): number[] {
+/** The ray `o + t d` in shape `s`'s own frame, a skinned post's straightened: the same `t` meets the same point. */
+function ownRay(s: Shape, o: Vec3, d: Vec3) {
   const lo = unturn(subtract(o, finalCentre(s)), s.yaw, s.pitch),
     ld = unturn(d, s.yaw, s.pitch)
   if (s.kind === 'skinned') {
@@ -40,6 +43,12 @@ export function crossings(s: Shape, o: Vec3, d: Vec3): number[] {
       ld[at] -= s.move[at] * ld[1] * k
     }
   }
+  return { lo, ld }
+}
+
+/** The parameters `t > 1e-6` at which the ray `o + t d` crosses shape `s`, ascending. */
+export function crossings(s: Shape, o: Vec3, d: Vec3): number[] {
+  const { lo, ld } = ownRay(s, o, d)
   const hits: number[] = []
   const [a, b] = s.size
   const quadratic = (qa: number, qb: number, qc: number) => {
@@ -128,26 +137,40 @@ export function crossings(s: Shape, o: Vec3, d: Vec3): number[] {
   return hits.filter((t) => t > 1e-6).sort((x, y) => x - y)
 }
 
-/** What the ray brings back: the emission of what it meets, a blended surface weighing its own and letting
- *  the rest through, an opaque one (emitting or dark) ending it; the third layer is the last. The
- *  environment is black. `first` names the first thing met, or -1. */
-export function radiance(c: FamilyCase, o: Vec3, d: Vec3): { rgb: Rgb; first: number } {
-  const hits: { t: number; at: number }[] = []
-  c.shapes.forEach((s, at) => {
-    const t = crossings(s, o, d)
-    // A closed blended solid is met at its front and its back; an opaque or open one at its first face.
-    const both = s.opacity < 1 && s.kind !== 'quad' && s.kind !== 'disc'
-    for (const x of both ? t : t.slice(0, 1)) hits.push({ t: x, at })
-  })
-  hits.sort((x, y) => x.t - y.t)
-  const rgb: Rgb = [0, 0, 0]
-  let through = 1
-  for (const { at } of hits.slice(0, LAYERS)) {
-    const s = c.shapes[at],
-      weight = through * s.opacity
-    for (let k = 0; k < 3; k++) rgb[k] += weight * s.emission[k]
-    through *= 1 - s.opacity
-    if (s.opacity === 1) break
+/** The unit normal of shape `s` where the ray `o + t d` meets it, turned toward the ray's origin: the side the ray sees. */
+export function normalAt(s: Shape, o: Vec3, d: Vec3, t: number): Vec3 {
+  const { lo, ld } = ownRay(s, o, d)
+  const p: Vec3 = [lo[0] + t * ld[0], lo[1] + t * ld[1], lo[2] + t * ld[2]]
+  const [a, b] = s.size
+  let n: Vec3
+  if (s.kind === 'sphere' || s.kind === 'morph') {
+    // The gradient of the ellipsoid's implicit function: each axis divided by its squared half axis.
+    const ky = 1 / (a * (1 + 0.6 * s.weight))
+    n = [p[0] / (a * a), p[1] * ky * ky, p[2] / (a * a)]
+  } else if (s.kind === 'box') {
+    // The face the point lies on: the axis it is farthest along, for its half side.
+    const far = [0, 1, 2].map((k) => Math.abs(p[k]) / s.size[k])
+    const k = far.indexOf(Math.max(...far))
+    n = [0, 0, 0]
+    n[k] = Math.sign(p[k]) || 1
+  } else if (s.kind === 'post' || s.kind === 'skinned') {
+    // The side or a cap, whichever the point lies nearer.
+    const radial = Math.hypot(p[0], p[2])
+    n =
+      Math.abs(radial - a) < Math.abs(Math.abs(p[1]) - b)
+        ? [p[0], 0, p[2]]
+        : [0, Math.sign(p[1]) || 1, 0]
+    if (s.kind === 'skinned') {
+      // Back through the shear: the gradient of the straight post times the shear's Jacobian, transposed.
+      const k = 1 / (2 * b)
+      n = [n[0], n[1] - k * (s.move[0] * n[0] + s.move[2] * n[2]), n[2]]
+    }
+  } else if (s.kind === 'quad' || s.kind === 'disc') n = [0, 1, 0]
+  else {
+    // The torus: away from the nearest point of its ring.
+    const radial = Math.hypot(p[0], p[2]) || 1
+    n = [p[0] - (a * p[0]) / radial, p[1], p[2] - (a * p[2]) / radial]
   }
-  return { rgb, first: hits.length ? hits[0].at : -1 }
+  const world = unit(turn(n, s.yaw, s.pitch))
+  return dotVector3(world, d) > 0 ? [-world[0], -world[1], -world[2]] : world
 }
