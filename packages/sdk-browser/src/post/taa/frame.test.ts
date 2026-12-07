@@ -206,9 +206,17 @@ test('the jitter the lighting is handed is none where the image is drawn steady,
   rt.gpu.temporalLevel = 'max'
   frame(false)
   assert.deepEqual([...taaDrawnJitter(rt, into)!], [...taaRenderJitter(rt, new Float64Array(2))])
-  const offset = Float64Array.of(0.3, 0)
+  // A reference of `factor: 1`, the pass off, lends its one sample at the pixel's centre: a jitter lent, of y 0.
+  rt.capture.capturing = true
+  rt.gpu.temporalLevel = 'off'
+  frame(false)
+  const offset = Float64Array.of(0, 0)
   Object.assign(rt.views.active, {
     overrides: { jitter: { offset, grid: Float64Array.of(64, 32), matrix: new Float64Array(16) } },
   })
-  assert.ok(Object.is(taaDrawnJitter(rt, into)![1], 0), 'a lent sample of y 0 is handed as it is')
+  const lent = taaDrawnJitter(rt, into)
+  assert.ok(
+    lent && Object.is(lent[1], 0),
+    'a jitter lent with a y offset of 0 is handed, never none',
+  )
 })
