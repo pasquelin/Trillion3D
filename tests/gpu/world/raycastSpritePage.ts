@@ -1,9 +1,12 @@
-// Page of the sprite ray proof (`raycast-sprite.gpu.ts`): a world draws two sprites — one turned an
-// eighth that shrinks with distance, one that keeps its size on screen —, then rays from the eye are
-// cast with `world.raycast` through each sprite's centre, through a point near each corner of its
-// quad and through a point beyond each corner, and each answer is read beside the oracle's: the
-// quad turned to the world's camera by the rasters' own arithmetic on the CPU (`spriteAt`), met by
-// the engine's two-sided test in doubles (`nearestTriangle`). A generated scene: no file of the site.
+// Page of the sprite ray proof (`raycast-sprite.gpu.ts`): a world draws three sprites — one turned an
+// eighth that shrinks with distance, one that keeps its size on screen, and one stretched to
+// `scale(10, 10, 1)` whose plane the camera sees edge-on, its quad turned past the box of its own
+// plane —, then rays from the eye are cast with `world.raycast` through each sprite's centre,
+// through a point near each corner of its quad and through a point beyond each corner, and each
+// answer is read beside the oracle's: the quad turned to the world's camera by the rasters' own
+// arithmetic on the CPU (`spriteAt`), met by the engine's two-sided test in doubles
+// (`nearestTriangle`). The first sprite's rotation is then written at run time, an image drawn, and
+// its rays cast again: they meet its quad as it turns now. A generated scene: no file of the site.
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import type { Mesh } from '../../../packages/sdk-core/src/world/object/mesh.ts'
@@ -23,7 +26,9 @@ const CORNERS = [
   [-0.5, 0.5],
 ]
 
-/** The sprites, each named at its place. */
+/** The sprites, each named at its place. The stretched one stands high and far, its plane turned a
+ *  quarter about y — the plane of the camera's view, which looks down −z from (0, 6, 9) —, so that
+ *  no ray at another sprite passes it. */
 function build(world: World) {
   const turned = object.sprite(material.sprite({ color: 0xb04a3a, rotation: Math.PI / 4 }))
   turned.name = 'turned'
@@ -32,8 +37,13 @@ function build(world: World) {
   kept.name = 'kept'
   kept.position.set(2, 0, 0)
   kept.scale.set(0.05, 0.05, 1)
-  world.scene.add(turned, kept)
-  return [turned, kept] as const
+  const stretched = object.sprite(material.sprite({ color: 0x70b03a }))
+  stretched.name = 'stretched'
+  stretched.position.set(0, 20, -40)
+  stretched.rotation.y = Math.PI / 2
+  stretched.scale.set(10, 10, 1)
+  world.scene.add(turned, kept, stretched)
+  return [turned, kept, stretched] as const
 }
 
 /** The world corners of `sprite`'s quad as the world's camera draws it (`spriteAt`, the CPU twin
@@ -74,6 +84,24 @@ function targets(centre: number[], corners: number[][]) {
   ]
 }
 
+/** The rays at `sprite` from the eye, each answer beside the oracle's, labelled `label`. */
+async function readSprite(world: World, sprite: Sprite, label: string) {
+  const eye = world.camera.position.toArray()
+  const { corners, triangles } = drawnQuad(world, sprite)
+  const readings = []
+  for (const { name, at } of targets(sprite.position.toArray(), corners)) {
+    const direction = new Vector3(at[0]! - eye[0]!, at[1]! - eye[1]!, at[2]! - eye[2]!).normalize()
+    const expected = nearestTriangle(triangles, eye, direction.toArray())
+    const hit = await world.raycast(new Ray(new Vector3(...eye), direction))
+    readings.push({
+      name: `${label}, ${name}`,
+      got: hit && { object: hit.object.name, distance: hit.distance },
+      expected: expected && { object: sprite.name, distance: expected.distance },
+    })
+  }
+  return readings
+}
+
 /** Each ray's answer beside the oracle's: the object's name and the distance. */
 export async function run() {
   const { world, close } = open()
@@ -81,25 +109,14 @@ export async function run() {
     await world.ready
     const sprites = build(world)
     await frame(world)
-    const eye = world.camera.position.toArray()
     const readings = []
-    for (const sprite of sprites) {
-      const { corners, triangles } = drawnQuad(world, sprite)
-      for (const { name, at } of targets(sprite.position.toArray(), corners)) {
-        const direction = new Vector3(
-          at[0]! - eye[0]!,
-          at[1]! - eye[1]!,
-          at[2]! - eye[2]!,
-        ).normalize()
-        const expected = nearestTriangle(triangles, eye, direction.toArray())
-        const hit = await world.raycast(new Ray(new Vector3(...eye), direction))
-        readings.push({
-          name: `${sprite.name}, ${name}`,
-          got: hit && { object: hit.object.name, distance: hit.distance },
-          expected: expected && { object: sprite.name, distance: expected.distance },
-        })
-      }
-    }
+    for (const sprite of sprites) readings.push(...(await readSprite(world, sprite, sprite.name)))
+    // Unturned at run time, a repaint in place: near its square's corners lies past the eighth's
+    // diamond, which a record left as it was would still hold.
+    const [turned] = sprites
+    ;(turned.material as unknown as { rotation: number }).rotation = 0
+    await frame(world)
+    readings.push(...(await readSprite(world, turned, 'turned, unturned at run time')))
     return { readings, errors: [] }
   } catch (error) {
     return { error: error instanceof Error ? error.stack : String(error) }
