@@ -45,13 +45,14 @@ export type Pools = {
 export const worldPools = ({
   geometryPoolBytes,
   texturePoolBytes,
-}: { geometryPoolBytes?: number; texturePoolBytes?: number } = {}): Pools => ({
-  ...(geometryPoolBytes !== undefined && {
-    geometryPool: (checkGeometryPoolBudget(geometryPoolBytes), geometryPoolBytes),
-  }),
-  ...(texturePoolBytes !== undefined && { texturePool: texturePoolBytes }),
-  pageCache: createPageCache(DEFAULT_CACHED_BYTES),
-})
+}: { geometryPoolBytes?: number; texturePoolBytes?: number } = {}): Pools => {
+  if (geometryPoolBytes !== undefined) checkGeometryPoolBudget(geometryPoolBytes)
+  return {
+    ...(geometryPoolBytes !== undefined && { geometryPool: geometryPoolBytes }),
+    ...(texturePoolBytes !== undefined && { texturePool: texturePoolBytes }),
+    pageCache: createPageCache(DEFAULT_CACHED_BYTES),
+  }
+}
 
 /** The GPU total as asked, else the default total of the declared canvas beside what the session
  *  holds (`defaultGpuBudget`): its frame at full resolution funded before the pools, the geometry
@@ -240,9 +241,8 @@ function budgetPools(
     set geometryPool(bytes: number) {
       checkGeometryPoolBudget(bytes)
       const ceiling = geometryCeiling()
-      pools.geometryPool = clamp(
+      pools.geometryPool = Math.min(
         bytes,
-        1,
         pools.gpu === undefined ? ceiling : room('texturePool', ceiling),
       )
       rebalance()
@@ -275,17 +275,14 @@ export function worldBudget(
 ) {
   const split = () => splitOf(pools)
   /** A pool as it is drawn: the one the page asked within its share, else the share. */
-  const drawn = (key: PoolKey) => {
-    const share = split()[key]
-    return Math.min(pools[key] ?? share, share)
-  }
-  const { schedule: rebalance } = microtaskOnce(
-    () =>
-      void session.explorer?.setMemoryBudgets({
-        geometryPoolBytes: drawn('geometryPool'),
-        texturePoolBytes: drawn('texturePool'),
-      }),
-  )
+  const drawn = (key: PoolKey, shares = split()) => Math.min(pools[key] ?? shares[key], shares[key])
+  const { schedule: rebalance } = microtaskOnce(() => {
+    const shares = split()
+    void session.explorer?.setMemoryBudgets({
+      geometryPoolBytes: drawn('geometryPool', shares),
+      texturePoolBytes: drawn('texturePool', shares),
+    })
+  })
   /** What the GPU total leaves a pool beside the fixed shares and the other pool as asked. */
   const room = (other: PoolKey, ceiling: number) => {
     const shares = split()
