@@ -114,3 +114,35 @@ fn a_bc4_texture_set_to_alpha_keeps_its_blocks_in_its_level_file() {
     let written = level_file(&dir, &previews[0].sha256, AtlasKind::Data, 0, "bc4");
     assert_eq!(written, tile_records(&blocks, 128, 128, ONE_CHANNEL_CELL));
 }
+
+// Behaviour: a chain that keeps its file's blocks lives under the key every family of the chain
+// shares — its ASTC level files are those of any encode of the same source, never written twice
+// —, and the stored family's level file an earlier encode left there is replaced, once, by the
+// file's own blocks.
+#[test]
+fn kept_blocks_share_the_chain_key_and_replace_an_encoded_level_file() {
+    let dir = scratch("texture-preview", "source-blocks-key");
+    let blocks = noise(32 * 32, 19, true);
+    let file = dds(98, 128, 1, &blocks);
+    fs::write(dir.join("leaf.dds"), &file).expect("write");
+    let g = json!({
+        "materials": [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}],
+        "meshes": [{"primitives": [{"attributes": {}, "material": 0}]}],
+        "textures": [{"source": 0}],
+        "images": [{"uri": "leaf.dds"}],
+    });
+    let sheet = crate::texture::gate::GateSheet {
+        layout: Layout::Rgba,
+        channels: [true, true, true, false],
+        cutoffs: Vec::new(),
+    };
+    let key = sheet.key(&crate::hash(&file));
+    let native = dir.join("cache").join("native");
+    let level0 = native.join(level_path(&key, AtlasKind::Color, 0, "bc7"));
+    fs::create_dir_all(level0.parent().expect("folder")).expect("folder");
+    fs::write(&level0, b"an earlier encode's level").expect("stamp");
+    let (previews, _) = stage_scene_in(&dir, &g, vec![BlockFormat::Bc7, BlockFormat::Astc]);
+    assert_eq!(previews[0].sha256, key);
+    let written = level_file(&dir, &key, AtlasKind::Color, 0, "bc7");
+    assert_eq!(written, tile_records(&blocks, 128, 128, BLOCK_CELL));
+}
