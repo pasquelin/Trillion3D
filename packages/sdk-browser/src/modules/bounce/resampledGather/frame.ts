@@ -18,7 +18,6 @@ import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { blueNoiseNow } from '../../../gpu/noise/blueNoiseTextures.ts'
 import { exposureChange, preExposureOf } from '../../../post/exposure/pre.ts'
-import { storedLightExposureOf } from '../../../post/exposure/frame.ts'
 import { vectorsReach } from '../../../lighting/reflections/litImage.ts'
 import { sceneTraceGroupBinder } from '../../../lighting/rays/sceneTrace/sceneTraceGroup.ts'
 import { surfaceAtlasLightOf } from '../../../lighting/surfaceAtlas/light.ts'
@@ -257,7 +256,7 @@ export const heldOf = (rt: Pick<WebgpuPagesRuntime, 'gpu'>): Held => {
         openTexture: false,
         openReduction: 0,
         openBent: false,
-        exposure: 1,
+        preExposure: 1,
         appliesOcclusion: false,
       },
     }
@@ -802,8 +801,8 @@ function finish(
   words.openTexture = !!occlusion
   words.openReduction = occlusion?.reduction ?? 0
   words.openBent = occlusion?.bent ?? false
-  // The light is written under the image's pre-exposure: the words are under the cached lighting's.
-  words.exposure = storedLightExposureOf(rt) / r.pre
+  // The light is traced under the image's pre-exposure (`rs.exposure.x`).
+  words.preExposure = r.pre
   words.appliesOcclusion = !!occlusion
   writeIndirectWords(rt, device, encoder, words)
 }
