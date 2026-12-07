@@ -8,22 +8,31 @@
 use super::format;
 use super::header::{self, Surface};
 use super::{DATA_TRUNCATED, FORMAT_UNSUPPORTED, TOO_LARGE};
-use crate::plugins::image::DecodedImage;
 use crate::plugins::image::{surface_budget, RGBA8_PIXEL_BYTES};
+use crate::plugins::image::{DecodedImage, SourceBlocks};
 use std::borrow::Cow;
 use std::io::Read;
 
+/// Level 0's pixels, and its blocks as stored when its codec is one a pool samples as is.
 pub(super) fn decode(
     surface: &Surface,
     bytes: &[u8],
     max_alloc: u64,
-) -> std::result::Result<DecodedImage, &'static str> {
+) -> std::result::Result<(DecodedImage, Option<SourceBlocks>), &'static str> {
     let layout = format::layout(surface.format).ok_or(FORMAT_UNSUPPORTED)?;
     let (width, height) = (surface.width, surface.height);
     surface_budget(width, height, RGBA8_PIXEL_BYTES, max_alloc, TOO_LARGE)?;
     let needed = layout.level_bytes(width, height);
     let level = plain(surface, bytes, needed, max_alloc)?;
-    layout.decode(&level, width, height, DATA_TRUNCATED)
+    let image = layout.decode(&level, width, height, DATA_TRUNCATED)?;
+    let blocks = format::sampled_as_is(surface.format).and_then(|codec| {
+        let level = level.get(..usize::try_from(needed).ok()?)?;
+        Some(SourceBlocks {
+            codec,
+            levels: vec![level.to_vec()],
+        })
+    });
+    Ok((image, blocks))
 }
 
 /// The level's bytes once its supercompression is undone. Without supercompression, they are

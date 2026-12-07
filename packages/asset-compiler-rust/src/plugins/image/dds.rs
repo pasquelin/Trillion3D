@@ -5,19 +5,13 @@
 //! the driver only does the integer interpolation the codec defines, block by block,
 //! with no filter, no extra rounding, no re-encoding. The source file is never modified.
 //!
-//! **Decoding is a fallback, not the destination.** The repository rule is that a texture
-//! received already compressed for the GPU keeps its compressed blocks on the GPU when the
-//! machine accepts them. This batch does not build that chain — transport, atlas and GPU are
-//! another job. `DecodedImage` currently has two variants, `Rgba8` and `RgbaF32`, and this driver
-//! only returns the first. What will need adding, exactly: a third variant
-//! `DecodedImage::Blocks { codec, width, height, data }`, a `match` at the consumer
-//! (`texture/bake.rs`, today `Rgba8` cooked in the byte atlases and `RgbaF32` in the half-float
-//! one) that asks for it explicitly, and a driver that returns it. The
-//! driver is already split for that: `codec` names the codec and its block geometry, `header`
-//! returns the surface and the offset of its raw bytes, `blocks` is only the reconstruction —
-//! the only part meant to be the fallback. BC6H (float HDR) therefore does not wait on
-//! the contract, which already has its float output: it waits on this `Blocks` variant, like
-//! the other raw codecs.
+//! **The blocks travel beside the pixels.** A texture received already compressed for the GPU
+//! keeps its blocks: for a codec an atlas pool samples as is (BC4, BC5, BC7,
+//! `Codec::sampled_as_is`) the driver hands every stored level's blocks as the file stores them
+//! (`ImageDecoded::blocks`), and the bake keeps them wherever they read back as the chain
+//! (`texture/blocks/quality.rs:as_stored`) — no second encode (#51). The pixels stay: the chain's
+//! reduction, the quality gate and the other families read them. BC1, BC2 and BC3 have no pool
+//! of their own and are encoded from their pixels; BC6H (float HDR) is still refused here.
 //!
 //! Codecs declared one by one: BC1, BC2, BC3, BC4, BC5, BC7, and the uncompressed surfaces
 //! RGBA8, BGRA8 and BGRX8. Everything else — float BC6H, signed variants, premultiplied-alpha
@@ -53,11 +47,11 @@ impl Plugin for Dds {
         "dds"
     }
     /// The suffixes name what is carried through to the output: the transfer function and the
-    /// stored levels. They were added with them, because the version enters the cache identity:
-    /// an entry written when every surface was returned as sRGB, or its levels regenerated,
-    /// carries a preview decoded twice.
+    /// stored levels, then the blocks handed as stored (#51). They were added with them, because
+    /// the version enters the cache identity: an entry written when every surface was returned as
+    /// sRGB, or its levels regenerated, carries a preview decoded twice.
     fn version(&self) -> &'static str {
-        "dds-texture2ddecoder-0.1.2-transfert-mips"
+        "dds-texture2ddecoder-0.1.2-transfert-mips-blocks"
     }
     fn extensions(&self) -> &'static [&'static str] {
         &["dds"]
@@ -86,6 +80,8 @@ impl ImageDecoder for Dds {
     ) -> std::result::Result<ImageDecoded, &'static str> {
         let surface = header::parse(bytes)?;
         let (image, mips) = blocks::decode(&surface, bytes, max_alloc)?;
-        Ok(ImageDecoded::new(image, surface.transfer).with_mips(mips))
+        Ok(ImageDecoded::new(image, surface.transfer)
+            .with_mips(mips)
+            .with_blocks(blocks::source(&surface, bytes)))
     }
 }

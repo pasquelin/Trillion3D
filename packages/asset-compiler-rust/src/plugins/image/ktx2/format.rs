@@ -15,7 +15,7 @@
 //! index field backwards; the neighbouring module says which of the two defects does what.
 use super::eac;
 use crate::plugins::image::blocks::{Layout, Order};
-use crate::plugins::image::Transfer;
+use crate::plugins::image::{BlockCodec, Transfer};
 use texture2ddecoder::{
     decode_astc, decode_bc1, decode_bc1a, decode_bc2, decode_bc3, decode_bc4, decode_bc5,
     decode_bc7, decode_etc2_rgb, decode_etc2_rgba1, decode_etc2_rgba8,
@@ -38,6 +38,17 @@ pub(super) fn transfer(format: u32) -> Option<Transfer> {
         return Some(Transfer::Srgb);
     }
     layout(format).map(|_| Transfer::Linear)
+}
+
+/// The codec an atlas pool samples as this `vkFormat` stores it, when it is one: the driver then
+/// hands level 0's blocks beside its pixels (`SourceBlocks`).
+pub(super) fn sampled_as_is(format: u32) -> Option<BlockCodec> {
+    Some(match format {
+        139 => BlockCodec::Bc4,
+        141 => BlockCodec::Bc5,
+        145 | 146 => BlockCodec::Bc7,
+        _ => return None,
+    })
 }
 
 /// Layout of this `vkFormat`: the only table that links a declared format to its bytes. The
