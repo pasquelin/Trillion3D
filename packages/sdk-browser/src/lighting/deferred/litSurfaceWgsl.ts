@@ -33,7 +33,7 @@ import { PHYSICAL_SURFACE_FLAG } from '../../materials/surface/physicalLobes.ts'
 import { SURFACE_EMISSIVE_AO_WGSL } from '../../materials/surface/surfaceEmission.ts'
 import { specularOfFlags } from '../../materials/surface/surfaceSpecular.ts'
 import { SURFACE_CHANNELS_WGSL, channelsOfFlags } from '../../materials/surface/surfaceChannels.ts'
-import { preExposedWgsl } from '../../post/exposure/preWgsl.ts'
+import { VIEW_PRE_EXPOSED_WGSL } from '../../post/exposure/preWgsl.ts'
 import { lightStrengthWgsl } from '../direct/lightStrengthWgsl.ts'
 import { LIT_VIEW_WGSL } from '../direct/litViewWgsl.ts'
 import { readLobesStatement } from '../direct/lobesWgsl.ts'
@@ -88,10 +88,6 @@ export const SUBSURFACE_BINDING_WGSL = wgslBlock(
   [],
   SUBSURFACE_TARGET.wgsl,
 )
-
-/** The pre-exposure of the lit image, the view's (`view.preExposure.x`): what every light a pass
- *  writes is multiplied by. */
-export const VIEW_PRE_EXPOSED_WGSL = preExposedWgsl('view.preExposure.x')
 
 /** A light's strength under the view's exposure (`lightStrength`): the pre-exposure the light is written multiplied by times the
  *  scale the composition applies (`view.preExposure.xy`), the exposure of the image. */
