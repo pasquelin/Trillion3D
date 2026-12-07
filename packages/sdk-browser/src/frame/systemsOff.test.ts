@@ -126,3 +126,22 @@ test('the surface atlas turned off or on restarts the probes, whose rays read it
   await session.draw(1)
   assert.equal(counted.restarts, 2, 'on again: traced again')
 })
+
+// A page captured after the probes traced it — an emitter's, as the compiles of a cold start fall — was read black, and a series
+// closed on that held it for good: the floor before an emissive panel opened lit at 135 one run, at 2.7 the next
+// (`tests/gpu/bounce/emissive-bounce.gpu.ts`).
+test("the atlas's light reaching its end restarts the probes, whose rays read it, once", async (t) => {
+  const session = await drawn(t)
+  const lighting = session.rt.surfaceAtlas!.lighting!
+  for (let at = 0; at < 200 && lighting.settle > 0; at++) await session.draw(1)
+  assert.equal(lighting.settle, 0, "the atlas's light settled")
+  await session.draw(1)
+  const counted = restartsOf(session)
+  await session.draw(2)
+  assert.equal(counted.restarts, 0, 'nothing moved: the series stays closed')
+  lighting.lightSettled++
+  await session.draw(1)
+  assert.equal(counted.restarts, 1, 'the pages took their final light after the trace')
+  await session.draw(2)
+  assert.equal(counted.restarts, 1, 'once')
+})

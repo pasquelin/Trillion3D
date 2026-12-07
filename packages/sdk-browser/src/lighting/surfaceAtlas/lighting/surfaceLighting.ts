@@ -230,6 +230,9 @@ export interface SurfaceLightingState {
   why: string | null
   /** The images it still takes to settle. */
   settle: number
+  /** How many times the pages' light reached its end, `settle` brought down to zero (`settleRuns`): what a ray read of the pages
+   *  before is not their light, and the probes' series that read it opens again (`restartOnLightChange`). */
+  lightSettled: number
   /** Whether the light has begun: its inputs were ready once (`lightInputsReady`), and the image number it began at (`noiseFrame`). */
   begun: boolean
   begunAt?: number
@@ -295,6 +298,7 @@ export function createSurfaceLighting(): SurfaceLightingState {
     pass: new LazyComputePass(SURFACE_ATLAS_LIGHTING_PASS),
     why: null,
     settle: 0,
+    lightSettled: 0,
     begun: false,
     epoch: NaN,
     historyLost: true,
@@ -872,8 +876,18 @@ function runLightingPasses(
     state.stochasticHistory = true
   } else state.stochasticHistory = false
   state.pass.end()
-  state.settle = Math.max(0, state.settle - runs)
+  settleRuns(state, runs)
   return 'lit' as const
+}
+
+/** `runs` updates of the pages' light taken off what it still takes to settle; the one that ends it counts the light's end
+ *  (`lightSettled`), whatever changed it — pages captured or copied, the lights' transport, the light patterns. */
+export function settleRuns(
+  state: Pick<SurfaceLightingState, 'settle' | 'lightSettled'>,
+  runs: number,
+) {
+  if (state.settle > 0 && state.settle <= runs) state.lightSettled++
+  state.settle = Math.max(0, state.settle - runs)
 }
 
 /** What an image's lighting is made over: the state, the session and device, the encoder, the cache and its atlases, the image's inputs, its shape and the kernels and resources it is lit with. */

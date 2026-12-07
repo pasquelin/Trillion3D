@@ -450,7 +450,7 @@ function encodeTileLists(
 }
 
 /** The probes traced again where a light, the light patterns the bounce reads, or the surface atlas their rays read
- *  (`surfaceAtlasOn`) changed. */
+ *  (`surfaceAtlasOn`, or the light its pages hold: `lightSettled`) changed. */
 function restartOnLightChange(
   rt: WebgpuPagesRuntime,
   probes: NonNullable<WebgpuPagesRuntime['bounce']['probes']>,
@@ -460,18 +460,23 @@ function restartOnLightChange(
   // grid needs to restart, and it costs no read. A change of fog alone is not one.
   // The light patterns the bounce's lights wear are light transport too: the atlas changed, or the bounce began or
   // stopped reading it (`lightPatternBounce`), and the probes are traced again.
-  // The atlas turned on or off gives the rays that meet a surface another light.
+  // The atlas turned on or off gives the rays that meet a surface another light. So does its light reaching its end: a page
+  // captured after the probes traced it — an emitter's, as the compiles of a cold start fall — was read black, and a series
+  // closed on it would hold that for good, the image then hanging on which of the two came first.
   const functions = lightPatternRevision(rt, 'lightPatternBounce'),
     epoch = lightTransportEpoch(lights) + bounce.skyEpoch,
-    atlas = atlasOn(rt)
+    atlas = atlasOn(rt),
+    settled = rt.surfaceAtlas?.lighting?.lightSettled ?? 0
   if (
     bounce.lightEpoch !== epoch ||
     bounce.lightPatterns !== functions ||
-    bounce.surfaceAtlasOn !== atlas
+    bounce.surfaceAtlasOn !== atlas ||
+    bounce.atlasSettled !== settled
   ) {
     bounce.lightEpoch = epoch
     bounce.lightPatterns = functions
     bounce.surfaceAtlasOn = atlas
+    bounce.atlasSettled = settled
     probes.restart()
     probesCode(rt).restartTranslucencyCache(bounce)
     restartDiffuseGrid(bounce)
