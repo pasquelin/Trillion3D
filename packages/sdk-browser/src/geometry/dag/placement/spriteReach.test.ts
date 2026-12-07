@@ -23,7 +23,7 @@ import {
   turnReachOf,
 } from './rootReach.ts'
 import type { ClusterRoot, PageRec } from '../../selection/types.ts'
-import { moveRootRows, type MovedRootTarget } from '../../../frame/render/movedRoot.ts'
+import { followTurn, moveRootRows, type MovedRootTarget } from '../../../frame/render/movedRoot.ts'
 import { refreshBlendBounds } from '../../../blend/worlds.ts'
 import type { BlendGpuItem } from '../../../blend/state.ts'
 
@@ -102,21 +102,59 @@ test('a sprite root takes its turn reach and sends it as its world moves; no oth
   assert.equal(sent.length, 2)
 })
 
-test('a sprite stretched as it moves sends its grown reach with its move (`moveRootRows`)', () => {
-  const m = world([1, 1, 1]),
-    sprite = rootAt(m, MARK_BITS.sprite)
+/** A runtime a move reads: the marks it sends, the transparent entries it sends again (one an
+ *  entry a page), the local boxes it notes. */
+function movedTarget() {
   const sent: number[] = []
   const rt = {
     run: {
       movedWorlds: { mark: () => {} },
       gpuSelection: { markWorld: (_rank: number, mark: number) => void sent.push(mark) },
     },
-    blendState: { occlusionEpoch: 0 },
+    blendState: {
+      occlusionEpoch: 0,
+      occlusionMoved: { from: Infinity, to: -Infinity },
+      occlusionPosed: { mark: () => {} },
+      table: { entryOf: (page: number) => page },
+    },
   } as unknown as MovedRootTarget
+  return { rt, sent, locals: () => Array.from(rt.rootWorlds!.localsMoved.take()) }
+}
+
+test('a sprite stretched as it moves sends its grown reach, its transparent entries and its box', () => {
+  const m = world([1, 1, 1]),
+    sprite = rootAt(m, MARK_BITS.sprite)
+  // Blended, its two pages from packed rank 4: the depth test reads their grown boxes.
+  Object.assign(sprite, { pages: [{ transparent: true }, { transparent: true }], packedBase: 4 })
+  const { rt, sent, locals } = movedTarget()
   m.copy(world([10, 10, 1]))
   moveRootRows(rt, sprite, 2)
   assert.ok(Math.abs(sprite.reach! - 4.5) < 1e-9, `its reach at its new world: ${sprite.reach}`)
   assert.deepEqual(sent, [rootMark(sprite)], 'its mark sent once')
+  assert.deepEqual(rt.blendState.occlusionMoved, { from: 4, to: 5 }, 'its entries sent again')
+  assert.deepEqual(locals(), [2], 'its local box sent again')
+  // Moved along, unturned and unscaled: nothing of its turn is taken again.
+  m.elements[12] += 3
+  moveRootRows(rt, sprite, 2)
+  assert.equal(sent.length, 1, 'no mark')
+  assert.deepEqual(locals(), [], 'no box')
+})
+
+test("a parent's move composing a stretched sprite takes its turn as its own move does", () => {
+  const m = world([1, 1, 1]),
+    sprite = rootAt(m, MARK_BITS.sprite)
+  const { rt, sent, locals } = movedTarget()
+  followTurn(rt, sprite, 5)
+  sent.length = 0
+  locals()
+  // The composition writes its world (`composeOnRead`): read through the root's world.
+  m.copy(world([10, 10, 1]))
+  followTurn(rt, sprite, 5)
+  assert.deepEqual(sent, [rootMark(sprite)], 'its mark sent')
+  assert.deepEqual(locals(), [5], 'its box noted')
+  const plain = rootAt(m, 0)
+  followTurn(rt, plain, 6)
+  assert.equal(sent.length, 1, 'no other root reads its turn')
 })
 
 test("a transparent sprite's world box holds its quad turned, by axis", () => {
