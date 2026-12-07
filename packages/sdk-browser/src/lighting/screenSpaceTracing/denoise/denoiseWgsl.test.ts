@@ -111,7 +111,7 @@ test('the parameters land in their fields', () => {
   })
   assert.deepEqual(
     [...words],
-    [10, 6, 2, 1, 8, 64, 1, 0, 3, 0.5, 0, 0, 10, 6, 0, 0, 0, 0, 10, 6, 0, 0, 10, 6],
+    [10, 6, 2, 1, 8, 64, 1, 0, 3, 0.5, 0, 0, 10, 6, 1, 0, 0, 0, 10, 6, 0, 0, 10, 6],
   )
   writeDenoiseParams(words, {
     width: 10,
@@ -123,10 +123,11 @@ test('the parameters land in their fields', () => {
     spread: 1,
     frame: 0,
     exposure: 1,
+    historyExposure: 0.25,
     previousWidth: 12,
     previousHeight: 8,
     rect: [2, 1, 7, 5],
     lastRect: [1, 1, 6, 4],
   })
-  assert.deepEqual([...words].slice(12), [12, 8, 0, 0, 2, 1, 7, 5, 1, 1, 6, 4])
+  assert.deepEqual([...words].slice(12), [12, 8, 0.25, 0, 2, 1, 7, 5, 1, 1, 6, 4])
 })

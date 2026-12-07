@@ -4,7 +4,7 @@ import { REFLECTION_SKY_LIGHT } from '../rays/view/viewLayout.ts'
 import { REFLECTION_ENVIRONMENT_WGSL } from '../reflections/field.ts'
 import { SCREEN_SPACE_BINDINGS as B, SCREEN_SPACE_INPUTS_WGSL } from './rayCastWgsl.ts'
 import { SCREEN_SPACE_GROUP_SIDE } from './screenSpaceQuality.ts'
-import { SCREEN_SPACE_GROUP } from './screenSpaceView.ts'
+import { SCREEN_SPACE_GROUP, SCREEN_SPACE_PRE_EXPOSED_WGSL } from './screenSpaceView.ts'
 
 /** The binding of the traced reflections the composition reads. */
 export const COMPOSE_INPUT_BINDING = 17
@@ -12,7 +12,7 @@ export const COMPOSE_INPUT_BINDING = 17
 /**
  * THE REFLECTIONS COMPOSED WITH THE ENVIRONMENT (\`composeCompute\`), a thread a pixel: what the reflection target holds for the opaque
  * resolve is the rays' answer and, where they did not answer, the radiance around the scene along the reflected direction at the surface's
- * roughness (the sky light's filtered cube): \`traced.rgb + (1 - traced.a) * environment\`, the traced alpha being the share of the rays that hit,
+ * roughness (the sky light's filtered cube): \`traced.rgb + (1 - traced.a) * environment\`, the traced light taken out of the pre-exposure it is kept under (\`unPreExposed\`), the traced alpha being the share of the rays that hit,
  * faded by the roughness and the intensity. A pixel that casts no ray (no surface, far plane, unlit) writes zero.
  */
 export const composeWgsl = () =>
@@ -31,9 +31,14 @@ fn composeCompute(@builtin(global_invocation_id) id:vec3u){
   let traced=textureLoad(tracedImage,pixel,0);
   let P=ssWorldAt(ssScreenOfPixel(vec2f(pixel)+vec2f(0.5)),z);
   let R=reflect(ssCameraVector(P),normalize(normal.xyz));
-  color=traced.rgb+(1.0-saturate(traced.a))*reflectionEnvironment(R,normal.a);
+  color=unPreExposed(traced.rgb)+(1.0-saturate(traced.a))*reflectionEnvironment(R,normal.a);
  }
  textureStore(targetOut,pixel,0,vec4f(color,0.0));
 }`,
-    [SCREEN_SPACE_INPUTS_WGSL, skyLightReadWgsl(REFLECTION_SKY_LIGHT), REFLECTION_ENVIRONMENT_WGSL],
+    [
+      SCREEN_SPACE_INPUTS_WGSL,
+      SCREEN_SPACE_PRE_EXPOSED_WGSL,
+      skyLightReadWgsl(REFLECTION_SKY_LIGHT),
+      REFLECTION_ENVIRONMENT_WGSL,
+    ],
   )

@@ -12,7 +12,7 @@ import {
   SCREEN_SPACE_CAST_WGSL,
   SCREEN_SPACE_SURFACE_WGSL,
 } from './rayCastWgsl.ts'
-import { SCREEN_SPACE_GROUP } from './screenSpaceView.ts'
+import { SCREEN_SPACE_GROUP, SCREEN_SPACE_PRE_EXPOSED_WGSL } from './screenSpaceView.ts'
 
 const B = SCREEN_SPACE_BINDINGS
 
@@ -86,7 +86,8 @@ fn diffuseCompute(@builtin(workgroup_id) group3:vec3u,@builtin(local_invocation_
   if(marched.found){
    let uv=min(marched.hit.xy*ssView.reduced.xy+ssView.reduced.zw,ssView.reducedLimit.xy);
    let sampled=textureSampleLevel(colorImage,colorSampler,uv,marched.level);
-   let diffuse=sampled.rgb/(1.0+dot(sampled.rgb,vec3f(0.3,0.59,0.11)));
+   let scene=unPreExposed(sampled.rgb);
+   let diffuse=scene/(1.0+dot(scene,vec3f(0.3,0.59,0.11)));
    color=vec2u(pack2x16float(diffuse.rg),pack2x16float(vec2f(diffuse.b,1.0)));
   }
  }
@@ -108,7 +109,7 @@ const DIFFUSE_AVERAGE_TEXT = ` let dest=pixelId+rayId*TILE_PIXELS;
    hits+=ba.y;
   }
   var diffuse=sum/f32(RAYS);
-  diffuse=diffuse/(1.0-dot(diffuse,vec3f(0.3,0.59,0.11)));
+  diffuse=preExposed(diffuse/(1.0-dot(diffuse,vec3f(0.3,0.59,0.11))));
   let occlusion=1.0-hits/f32(RAYS);
   let outPixel=vec2i(lanePixel(group,index));
   let extent=vec2i(textureDimensions(diffuseOut));
@@ -125,8 +126,8 @@ const DIFFUSE_AVERAGE_TEXT = ` let dest=pixelId+rayId*TILE_PIXELS;
  * first lanes gather the tile's surfaces (the normal in the view, packed on three bytes, and the depth, negative where nothing is traced)
  * into the workgroup memory; each lane then casts the cosine-weighted ray its Hammersley point (scrambled per pixel and frame) draws
  * about the pixel's normal, through the depth pyramid, and where it hits reads the reduced chain of the last lit image at the level the
- * march ended on, weighted by one over one plus its luminance; the first lanes then average a pixel's rays (an unhit ray brings nothing,
- * and the occlusion is the share that hit), the weight undone, and write the light and the occlusion (one less the share).
+ * march ended on, weighted by one over one plus its luminance (the scene's: its pre-exposure taken out); the first lanes then average a pixel's rays (an unhit ray brings nothing,
+ * and the occlusion is the share that hit), the weight undone, and write the light under the image's pre-exposure and the occlusion (one less the share).
  * The image is traced at 1 or 2 pixels per texel (reducedLimit.z, the offset w).
  */
 export const diffuseWgsl = (level: number) => {
@@ -138,6 +139,7 @@ export const diffuseWgsl = (level: number) => {
     [
       SCREEN_SPACE_CAST_WGSL(true),
       SCREEN_SPACE_SURFACE_WGSL,
+      SCREEN_SPACE_PRE_EXPOSED_WGSL,
       interleavedGradientNoise,
       rand3dPcg16,
       hammersley16,

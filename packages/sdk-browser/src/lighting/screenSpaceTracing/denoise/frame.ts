@@ -144,6 +144,8 @@ export interface DenoiseRun {
   cut: boolean
   noiseFrame: number
   exposure: number
+  /** What the history's light, written at the image before, is multiplied by to be this image's (`exposureChange`; 1 where left out). */
+  historyExposure?: number
 }
 
 /** Whether the surface of the image before `frame` is held: kept last, or, the image's own having been kept since, before that. */
@@ -193,6 +195,7 @@ function encodeDenoisePass(c: DenoisePassContext, spec: DenoisePassSpec) {
     spread: 1,
     frame: run.noiseFrame,
     exposure: run.exposure,
+    historyExposure: run.historyExposure,
   })
   device.queue.writeBuffer(state.params, slot * PARAMS_STRIDE, state.words)
   const group = groupFor(
