@@ -193,3 +193,39 @@ test('an engine older than the site is refused by name, in a build as in a modul
     /SITE_PLAY_RUNTIME: the engine at .* is older than the site: it has no .*later\.ts/,
   )
 })
+
+test('a compiler module that cannot be read is passed over for the next, by its reason', async (t) => {
+  const { site, engine, out, given } = fixture(t, { compilers: [ENGINE_WASM, `built/${WASM}`] })
+  writeFileSync(join(engine, '..', ENGINE_WASM), COMPILER.subarray(0, 100))
+  const compilers = await buildRuntime(site, engine, out, given)
+  assert.deepEqual(compilers, [{ name: WASM, from: "the built site's runtime", hash: HASH }])
+  const alone = fixture(t, { compilers: [ENGINE_WASM] })
+  writeFileSync(join(alone.engine, '..', ENGINE_WASM), COMPILER.subarray(0, 100))
+  await assert.rejects(
+    buildRuntime(alone.site, alone.engine, alone.out, alone.given),
+    /SITE_PLAY_RUNTIME: no trillion3d-compiler\.wasm .*the engine played's: it cannot be read as a compiler/,
+  )
+})
+
+test('a compiler module that names no implementation hash is never served, whatever the sources say', async (t) => {
+  const nameless = Buffer.from(
+    COMPILER.toString('latin1').replace('implementationHash', 'implementationHasX'),
+    'latin1',
+  )
+  const { site, engine, out, given } = fixture(t, { without: ['engine/.cargo/config.toml'] })
+  writeFileSync(join(given.siteRuntime, WASM), nameless)
+  await assert.rejects(buildRuntime(site, engine, out, given), /cannot be read as a compiler/)
+})
+
+test('the compiler served is the module checked, whatever its file becomes during the builds', async (t) => {
+  const { site, engine, out, given } = fixture(t)
+  const swap = `import { writeFileSync } from 'node:fs'
+writeFileSync(${JSON.stringify(join(given.siteRuntime, WASM))}, 'changed during the builds')
+export const SWAPPED = true`
+  writeFileSync(
+    join(site, 'site/app/older.inline.ts'),
+    `${swap}\nexport { LATER } from '#engine/later.ts'`,
+  )
+  await buildRuntime(site, engine, out, given)
+  assert.deepEqual(readFileSync(join(out, WASM)), COMPILER)
+})
