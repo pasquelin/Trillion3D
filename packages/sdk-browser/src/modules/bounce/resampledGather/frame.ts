@@ -17,7 +17,7 @@ import { DEG2RAD } from '../../../../../math/src/constants.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { blueNoiseNow } from '../../../gpu/noise/blueNoiseTextures.ts'
-import { preExposureOf } from '../../../post/exposure/pre.ts'
+import { exposureChange, preExposureOf } from '../../../post/exposure/pre.ts'
 import { storedLightExposureOf } from '../../../post/exposure/frame.ts'
 import { vectorsReach } from '../../../lighting/reflections/litImage.ts'
 import { sceneTraceGroupBinder } from '../../../lighting/rays/sceneTrace/sceneTraceGroup.ts'
@@ -301,7 +301,7 @@ function writeCommon(
   words.fill(0, at, at + 4)
   at = wordOf(slot, 'exposure')
   floats[at] = pre
-  floats[at + 1] = pre / previous
+  floats[at + 1] = exposureChange(pre, previous)
   floats[at + 2] = values.resampledGatherMaxRayIntensity
   floats[at + 3] = maxTrace
   at = wordOf(slot, 'threshold')
