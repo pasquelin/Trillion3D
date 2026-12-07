@@ -3,7 +3,7 @@
 use super::{Baked, Source};
 use crate::texture::blocks::{BlockFormat, Layout, FAMILIES};
 use crate::texture::collect::AtlasTexture;
-use crate::texture::gate::{cook_chain, Cooked, GateSheet};
+use crate::texture::gate::{cook_chain, Cooked, Gate, GateSheet};
 use crate::texture::reduce::{self, AtlasKind};
 use rayon::prelude::*;
 
@@ -26,50 +26,16 @@ pub(super) fn cook(
         true => sheet.key(source.sha256),
         false => sheet.key(&format!("{}-stored-blocks", source.sha256)),
     };
-    let mut layouts: [Option<Layout>; FAMILIES] = [None; FAMILIES];
-    let mut blocks: [Vec<u8>; FAMILIES] = Default::default();
-    let mut baked = Baked::default();
     let cook = |format, files| {
         let stored: &[&[u8]] = if format == BlockFormat::STORED {
             &stored
         } else {
             &[]
         };
-        cook_chain(
-            o,
-            (&key, kind),
-            format,
-            &sheet,
-            (&levels, stored),
-            size,
-            files,
-        )
+        let chain = (&levels[..], stored);
+        cook_chain(o, (&key, kind), format, &sheet, chain, size, files)
     };
-    // The stored family first, when the job cooks any — it keeps every chain it measures —: a
-    // chain whose stored files did not write has no level file, in any family. The others then cook side by side, their
-    // decisions gathered in the job's order.
-    let (stored, others) = match o.texture_formats.split_first() {
-        Some((&stored, others)) => (Some(stored), others),
-        None => (None, &[][..]),
-    };
-    debug_assert!(stored.is_none_or(|format| format == BlockFormat::STORED));
-    let first = stored.map(|format| cook(format, true));
-    let files = matches!(first, Some((_, Cooked::Kept(_))));
-    let others: Vec<_> = others
-        .par_iter()
-        .map(|&format| cook(format, files))
-        .collect();
-    for (gate, cooked) in first.into_iter().chain(others) {
-        match cooked {
-            Cooked::Kept(tail) => {
-                layouts[gate.format.index()] = Some(sheet.layout);
-                blocks[gate.format.index()] = tail;
-            }
-            Cooked::Refused => {}
-            Cooked::Failed(failure) => baked.add_note(failure),
-        }
-        baked.gates.push(gate);
-    }
+    let (layouts, blocks, mut baked) = cook_families(&o.texture_formats, sheet.layout, cook);
     // The levels above the tail are the stored family's files: one that does not write —
     // full disk, forbidden folder — does not cost the tail, the entry comes out without a
     // baked level, the engine loads the source image, and the report says so.
@@ -85,4 +51,42 @@ pub(super) fn cook(
         (&pixels, layouts, &blocks),
     )?;
     Ok(baked)
+}
+
+/// The chain cooked by `cook` in every family of `formats`, the job's order: the layout each kept
+/// it in (`layout`), each one's tail blocks, and the gates and notes. The stored family first,
+/// when the job cooks any — it keeps every chain it measures —: a chain whose stored files did
+/// not write has no level file, in any family. The others then cook side by side, their decisions
+/// gathered in the job's order.
+fn cook_families(
+    formats: &[BlockFormat],
+    layout: Layout,
+    cook: impl Fn(BlockFormat, bool) -> (Gate, Cooked) + Sync,
+) -> ([Option<Layout>; FAMILIES], [Vec<u8>; FAMILIES], Baked) {
+    let mut layouts: [Option<Layout>; FAMILIES] = [None; FAMILIES];
+    let mut blocks: [Vec<u8>; FAMILIES] = Default::default();
+    let mut baked = Baked::default();
+    let (stored, others) = match formats.split_first() {
+        Some((&stored, others)) => (Some(stored), others),
+        None => (None, &[][..]),
+    };
+    debug_assert!(stored.is_none_or(|format| format == BlockFormat::STORED));
+    let first = stored.map(|format| cook(format, true));
+    let files = matches!(first, Some((_, Cooked::Kept(_))));
+    let others: Vec<_> = others
+        .par_iter()
+        .map(|&format| cook(format, files))
+        .collect();
+    for (gate, cooked) in first.into_iter().chain(others) {
+        match cooked {
+            Cooked::Kept(tail) => {
+                layouts[gate.format.index()] = Some(layout);
+                blocks[gate.format.index()] = tail;
+            }
+            Cooked::Refused => {}
+            Cooked::Failed(failure) => baked.add_note(failure),
+        }
+        baked.gates.push(gate);
+    }
+    (layouts, blocks, baked)
 }
