@@ -179,6 +179,7 @@ export function worldRuntimeOf(parts: RuntimeNeeds) {
     viewport: views.mainRect,
     placeMain: views.follow,
     drawing: () => switches.held.drawing,
+    cachedPages: () => pools.pageCache.pageCount,
     options: () =>
       sessionOptions(options, {
         gpuDevice: device.gpuDevice, // the world's device: a session never asks another
