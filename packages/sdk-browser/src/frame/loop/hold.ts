@@ -64,9 +64,10 @@ function recordHeldFrameWork(rt: WebgpuPagesRuntime, presented: boolean, submitM
 
 /** Why a drawn view is drawn again although nothing in it is unsettled (`BECAUSE`): its hold never
  *  kept an image (`firstImage`), else a revision moved since the kept image, the first of them
- *  (asked only now) — `view` here a view setting (quality, camera post, …) or a camera's move its
- *  last image drawn already showed but its hold never kept, the camera's own move since that image
- *  being named before (`drawnBecause`) —, else what its last keep left unarmed (`confirming` after
+ *  (asked only now) — `view` here a view setting (the depth range or the quality threshold alone,
+ *  the camera's post-process, the main view's place, …) or a camera's move its last image drawn
+ *  already showed but its hold never kept, the camera's own move since that image being named
+ *  before (`drawnBecause`) —, else what its last keep left unarmed (`confirming` after
  *  a change, `unstable` when its last two images' work differed). */
 function movedBecause({ gate }: WebgpuPagesRuntime['run']) {
   const { hold } = gate
