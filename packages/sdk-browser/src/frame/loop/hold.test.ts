@@ -283,6 +283,24 @@ test('a camera that stood since the image drawn before names its cut, though tha
   assert.equal(rt.run.drawnBecause, 'cutMoving', 'the camera stood since the image drawn before')
 })
 
+test('a camera that moves names the view before its cut alone: before no other work owed, and no view setting is its move', () => {
+  const { rt, device } = establishedRt((made) => seeCamera(made))
+  // The camera moves while the textures converge: the work owed names the image.
+  rt.run.textureConverging = true
+  seeCamera(rt, 1)
+  rt.run.cutPosesHeld = false
+  assert.equal(holdFrame(rt, device), false)
+  assert.equal(rt.run.drawnBecause, 'texturesPending', 'work the move does not make itself')
+  keptImage(rt)
+  rt.run.textureConverging = false
+  holdFrame(rt, device)
+  keptImage(rt)
+  // The quality threshold moves, the camera stands: its view revision moved, never the camera.
+  seeCamera(rt, 0, 2)
+  assert.equal(holdFrame(rt, device), false)
+  assert.equal(rt.run.drawnBecause, 'cutMoving', 'a view setting is no camera move')
+})
+
 test('while the world’s clock stands, an established view is held through a term and a work owed to a clock alone, and drawn again by them once it runs', () => {
   // A material graph that animates (a term), the beauty image's exposure still adapting on the
   // world's seconds (a work).
