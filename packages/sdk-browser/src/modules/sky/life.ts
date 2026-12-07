@@ -12,6 +12,7 @@ import { skyRuns } from './world/gate.ts'
 import { disposeCloudView } from './clouds/viewTargets.ts'
 import { applySkyToRuntime, disposeSkyModule, skyStateOf } from './frame/encodeCloudsSky.ts'
 import { releaseSkyMeshes } from './frame/encodeSkyMeshes.ts'
+import { releaseAirlessFrame } from './frame/airlessFrame.ts'
 import { releaseSkyLightTraced, skyLightViewOf } from './skyLightTraced/skyLightTracedState.ts'
 
 /**
@@ -49,8 +50,9 @@ export function releaseViewSky(gpu: { viewKey?: object }) {
  * The sky module's stop (`PassSlotCode.release`): all the session `rt` holds of the sky given back —
  * the word followed with its sources, the clouds' material, the sky light's cubes and the backdrop
  * (`disposeSkyModule`: the sky light's capture and the clouds' shadow maps let go with their
- * sources), the sky meshes' capture with its views (`releaseSkyMeshes`), every view's clouds and
- * ray-traced sky light, and
+ * sources), the sky meshes' capture with its views (`releaseSkyMeshes`), the frame of the clouds'
+ * air where the scene has none (`releaseAirlessFrame`), every view's clouds and ray-traced sky
+ * light, and
  * the sky light's read uniform, which only a light the code set fills (`writeSkyLightParams`),
  * retired with the image that may still name it: the programs read the stand-in from then on, as
  * before any light. Whether it held any: the image after is then drawn again.
@@ -60,6 +62,7 @@ export function releaseSky(rt: WebgpuPagesRuntime) {
   let held = !!skyStateOf(rt)?.given
   disposeSkyModule(rt)
   held = releaseSkyMeshes(rt) || held
+  releaseAirlessFrame(rt)
   held = releaseEveryView(rt, releaseViewSky) || held
   const light = skyLightStateOf(rt)
   const params = light.params
