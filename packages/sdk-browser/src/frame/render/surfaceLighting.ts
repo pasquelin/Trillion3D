@@ -81,7 +81,8 @@ import { frameRecord } from '../frameRecord.ts'
 
 const inverseViewProj = new Float64Array(16),
   cameraWorldArray: [number, number, number, number] = [0, 0, 0, 1]
-/** The jitter the raster drew the image with (`taaDrawnJitter`), refilled each image it is jittered. */
+/** The jitter the raster drew the image with, refilled each image; handed to the lighting only where it is jittered
+ *  (`taaDrawnJitter`). */
 const drawnJitter: [number, number] = [0, 0]
 /** The size of the image composed, the display's and the surfaces', refilled each image
  *  (`ComposeSource`): the session's own sizes until its close puts them back (`frameRecord`). */
