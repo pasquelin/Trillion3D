@@ -35,7 +35,7 @@ pub(super) fn decode(
 
 /// Level 0's blocks as stored, `level` its bytes once plain, when its codec is one a pool samples
 /// as is (`format::sampled_as_is`); `None` otherwise or where the level does not read whole. A
-/// supercompressed level is already owned: it is handed over, not copied; a plain one copies its
+/// supercompressed level is already owned: it is handed over, not copied, cut to its blocks; a plain one copies its
 /// level's bytes alone, and only once they read whole.
 fn blocks(surface: &Surface, level: Cow<'_, [u8]>, needed: u64) -> Option<SourceBlocks> {
     let codec = format::sampled_as_is(surface.format)?;
@@ -43,7 +43,9 @@ fn blocks(surface: &Surface, level: Cow<'_, [u8]>, needed: u64) -> Option<Source
     let level = match level {
         Cow::Borrowed(level) => level.get(..needed)?.to_vec(),
         Cow::Owned(mut level) => {
+            // An inflated level longer than its blocks gives back what it held past them.
             level.truncate(needed);
+            level.shrink_to_fit();
             (level.len() == needed).then_some(level)?
         }
     };
