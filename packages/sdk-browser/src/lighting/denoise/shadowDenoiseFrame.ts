@@ -4,7 +4,7 @@ import type { ShadowValues } from '../../../../sdk-core/src/contracts/shadowOpti
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { noiseFrame } from '../../frame/render/noiseFrame.ts'
-import { preExposureOf } from '../../post/exposure/pre.ts'
+import { exposureChange, preExposureOf } from '../../post/exposure/pre.ts'
 import {
   computeBufferEntry,
   computeStorageTextureEntry,
@@ -687,9 +687,6 @@ interface DenoiseStages {
   postFilter: ReturnType<typeof stagesOf>['postFilter']
   final: ReturnType<typeof stagesOf>['final']
 }
-
-/** How much brighter this image's pre-exposure is than the image before's (1 where either is nothing): the factor the history's colour is brought to this image's exposure by. */
-const exposureChange = (now: number, before: number) => (now > 0 && before > 0 ? now / before : 1)
 
 /** What the passes of a signal's run share this image (`denoiseContext`), and the light the running
  *  job denoises: its bind groups (`cache`), the side of its two histories it reads (`side`), the rect
