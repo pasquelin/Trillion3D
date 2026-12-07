@@ -135,8 +135,9 @@ test("a growth's placements join the tree in place, the cut the flat one's", () 
 test('a member drawn whatever the view is listed apart: every box stays finite, the cut the flat one', () => {
   const roots = placementField(40, 6)
   roots[70] = { ...roots[70], mark: SPRITE_UNCULLED }
-  // Deformed by a reach: its leaf grows by it, its group holds it, nothing opens.
-  roots[71] = { ...roots[71], mark: 0x4000 << 16 }
+  // Deformed by a reach of 2 (`ClusterRoot.reach`), its mark's high bits once packed (`rootMark`):
+  // its leaf grows by it, its group holds it, nothing opens.
+  roots[71] = { ...roots[71], reach: 2 }
   const dag = packDagSelection(roots),
     tree = dag.placementTree!
   const { set } = tree.always
