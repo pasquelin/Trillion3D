@@ -33,15 +33,16 @@ export interface ReferenceStand {
    *  image of the still view, the noise's clock one image on, counted from here (`noiseFrame`'s anchor) — the samples
    *  meet the noise's indices 1 to N whatever the frames the view was held for before —, and the mean of their light
    *  lent to the main view (`ViewOverrides.mean`, `createReferenceMean`), which the display reads: the image the last
-   *  sample shows is the reference. Refused by name where the device cannot make the mean (`REFERENCE_TOO_LARGE`), and
-   *  while a planar mirror is in view (`REFERENCE_PLANAR_MIRROR`). */
+   *  sample shows is the reference. Refused by name where the device cannot make the mean (`REFERENCE_TOO_LARGE`),
+   *  while a planar mirror is in view (`REFERENCE_PLANAR_MIRROR`), and where the view would draw its samples with the
+   *  temporal antialiasing on or a render scale other than 1 (`REFERENCE_SETTINGS_CHANGED`). */
   beginSamples(): Promise<void>
   /** Before a sample's frame: the main view's image is drawn shifted by `offset` pixels, a jitter lent to its render
    *  matrices (`ViewOverrides.jitter`, `taaRenderMatrix`) as the temporal pass's own is; the engine camera, the view's
    *  fingerprint, the cut and the motion stay those of the still view. */
   sample(offset: SampleOffset): void
   /** After a sample's frame: refused by name where a planar mirror is in the image it drew (`REFERENCE_PLANAR_MIRROR`),
-   *  and where the page wrote the temporal antialiasing since the stand (`REFERENCE_SETTINGS_CHANGED`). */
+   *  and where it was drawn with the temporal antialiasing on or a render scale other than 1 (`REFERENCE_SETTINGS_CHANGED`). */
   sampleDrawn(): void
   /** The main view as it was: the render scale, the temporal antialiasing and the terms asked given back, no jitter nor
    *  mean lent — the mean's targets destroyed —, no draw forced, the readback rings back to what they held at the stand
@@ -61,14 +62,23 @@ function refuseMirror(rt: WebgpuPagesRuntime, mirrorInView: typeof planarMirrorI
   )
 }
 
-/** Refuses the samples once the page wrote the temporal antialiasing since the stand (`mainWrites`), the value it held
- *  included: a level it turned on again draws a sample through its history, the mean no longer the samples' alone. */
-function refuseSettings(pageWroteTemporal: boolean) {
-  if (!pageWroteTemporal) return
+/** Refuses the samples where the main view draws as the stand does not: the temporal antialiasing on — a level the page
+ *  turned on again draws a sample through its history, the mean no longer the samples' alone — or a render scale other
+ *  than 1. Read on the state drawn, never on the page's writes: a write of the stand's own value draws the same image. */
+function refuseSettings(rt: WebgpuPagesRuntime) {
+  const { main } = rt.views,
+    { bounds } = main.scale
+  const setting =
+    viewGpu(rt, main).temporalLevel !== 'off'
+      ? 'temporalAntialiasing'
+      : bounds.min !== 1 || bounds.max !== 1
+        ? 'renderScale'
+        : undefined
+  if (!setting) return
   throw new EngineError(
     'REFERENCE_SETTINGS_CHANGED',
-    'The page wrote the temporal antialiasing while the reference drew its samples: no reference is drawn',
-    { setting: 'temporalAntialiasing' },
+    `The page set the ${setting === 'renderScale' ? 'render scale' : 'temporal antialiasing'} while the reference drew: no reference is drawn`,
+    { setting },
   )
 }
 
@@ -76,8 +86,8 @@ function refuseSettings(pageWroteTemporal: boolean) {
  * Stands the main view for a reference capture: drawn at render scale 1 — set only where the page asked another, so a
  * view already drawn so keeps its hold — with no temporal antialiasing, the hold asking its standing terms
  * (`ReferenceStand`). Refused by name, before anything is stood, while a planar mirror is in view, and so are the
- * samples where one came into view during the hold or is in a sample's own image (`REFERENCE_PLANAR_MIRROR`), and a sample
- * drawn after the page wrote the temporal antialiasing (`REFERENCE_SETTINGS_CHANGED`). What it changed is given back
+ * samples where one came into view during the hold or is in a sample's own image (`REFERENCE_PLANAR_MIRROR`), and an image
+ * sample drawn with the temporal antialiasing on or a render scale other than 1 (`REFERENCE_SETTINGS_CHANGED`). What it changed is given back
  * at its release, the render scale and the temporal antialiasing among it, each given back unless the page wrote it
  * since (`mainWrites`).
  */
@@ -109,6 +119,7 @@ export function standReference(
   return {
     settleExposure: () => rt.gpu.exposure?.jumpNext(true, undefined),
     async beginSamples() {
+      refuseSettings(rt)
       refuseMirror(rt, mirrorInView)
       rt.gpu.exposure?.jumpNext(false, rt.run.gate.temporalRevision)
       mean = await meanOf(rt)
@@ -123,7 +134,7 @@ export function standReference(
     },
     sampleDrawn() {
       refuseMirror(rt, mirrorInView)
-      refuseSettings(pageWroteTemporal())
+      refuseSettings(rt)
     },
     release() {
       // What it set goes back where the page wrote nothing since: a scale or a level it wrote meanwhile stays, the
