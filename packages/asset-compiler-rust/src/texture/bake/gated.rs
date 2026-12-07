@@ -19,15 +19,17 @@ pub(super) fn cook(
     let levels = source.chain(kind);
     let pixels = reduce::tail(&levels, source.first_level);
     let sheet = GateSheet::of(readers, layout);
-    let stored = source.stored_blocks(sheet.layout);
-    let key = sheet.key(&source.chain_seed(stored));
+    // Every family of the chain shares its key, the one folder its entry names: the stored family's
+    // verdict says whether it kept the file's blocks (`gate::verdict_name`).
+    let key = sheet.key(source.sha256);
+    let kept = source.kept_blocks(sheet.layout);
     let cook = |format, files| {
-        let stored: &[Vec<u8>] = if format == BlockFormat::STORED {
-            stored
+        let kept: &[Option<&[u8]>] = if format == BlockFormat::STORED {
+            &kept
         } else {
             &[]
         };
-        let chain = (&levels[..], stored);
+        let chain = (&levels[..], kept);
         cook_chain(o, (&key, kind), format, &sheet, chain, size, files)
     };
     let (layouts, blocks, mut baked) = cook_families(&o.texture_formats, sheet.layout, cook);

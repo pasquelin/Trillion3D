@@ -100,14 +100,14 @@ pub(crate) struct Gate {
 /// kept chain encoded again (`verdict.rs`). A level file that cannot be written leaves the chain
 /// out of the family too, under the note.
 /// `files` false writes no level above the tail: the stored family kept no
-/// file, and the levels are the source image's. `stored` are the blocks the file stores in the
-/// family's codec, level 0 first, kept where they read back as the chain (`encode_chain`).
+/// file, and the levels are the source image's. `kept` are the file's own blocks in the family's
+/// codec, level 0 first, `Some` where they read back as the chain (`Source::kept_blocks`).
 pub(super) fn cook_chain(
     o: &Options,
     (key, kind): (&str, AtlasKind),
     format: BlockFormat,
     sheet: &GateSheet,
-    (levels, stored): (&[Cow<'_, [u8]>], &[Vec<u8>]),
+    (levels, kept): (&[Cow<'_, [u8]>], &[Option<&[u8]>]),
     (width, height): (u32, u32),
     files: bool,
 ) -> (Gate, Cooked) {
@@ -123,6 +123,8 @@ pub(super) fn cook_chain(
         (gate, cooked)
     };
     let file = format.file_name(sheet.layout);
+    let keeps = kept.iter().any(Option::is_some);
+    let name = verdict_name(file, sheet.layout, keeps);
     let first = preview_first_level(width, height) as usize;
     let written_levels = if files { first as u32 } else { 0 };
     // A chain that fits in its tail is encoded whole either way: no verdict for it.
@@ -130,7 +132,7 @@ pub(super) fn cook_chain(
     // decodes it, and its measure is reported. Any other family is kept only when it passes.
     let refused = |measure: &Measure| format != BlockFormat::STORED && !measure.passes();
     let known = (first > 0)
-        .then(|| verdict::read(o, key, kind, file, written_levels, refused))
+        .then(|| verdict::read(o, (key, kind), (file, &name), written_levels, refused))
         .flatten();
     if let Some(measure) = known.filter(|measure| refused(measure)) {
         return gate(measure, Cooked::Refused);
@@ -147,13 +149,13 @@ pub(super) fn cook_chain(
             &sizes,
             codec,
             (sheet.channels, &sheet.cutoffs),
-            stored.get(from..).unwrap_or_default(),
+            kept.get(from..).unwrap_or_default(),
         )
     };
     let measure = known.unwrap_or(encoded);
     if fresh && first > 0 {
         let _t = crate::support::perf::Timer::new(crate::support::perf::Phase::TextureWrite);
-        verdict::write(o, key, kind, file, &measure);
+        verdict::write(o, (key, kind), &name, &measure);
     }
     if refused(&measure) {
         return gate(measure, Cooked::Refused);
@@ -167,7 +169,7 @@ pub(super) fn cook_chain(
             key,
             kind,
             (width, height),
-            file,
+            (file, keeps),
             written_levels,
             |level, (w, h)| Ok(tile_records(&blocks[level], w, h, BLOCK_CELL)),
         )
@@ -176,4 +178,19 @@ pub(super) fn cook_chain(
         return gate(measure, Cooked::Failed(LEVEL_WRITE_FAILED));
     }
     gate(measure, Cooked::Kept(blocks[first - from..].concat()))
+}
+
+/// The name a chain's verdict lives under, beside its family's level `file`: `-rebuilt-z` after it
+/// for a two-channel chain, measured on the Z the shader rebuilds (`quality::shown`) since #51, and
+/// `-stored-blocks` for a stored family that keeps its file's blocks (`keeps`). A verdict taken
+/// another way is never read for it, and the files it vouched for are then written again once
+/// (`write_levels`, `replace`).
+fn verdict_name(file: &str, layout: Layout, keeps: bool) -> String {
+    let rebuilt = if layout == Layout::TwoChannel {
+        "-rebuilt-z"
+    } else {
+        ""
+    };
+    let kept = if keeps { "-stored-blocks" } else { "" };
+    format!("{file}{rebuilt}{kept}")
 }

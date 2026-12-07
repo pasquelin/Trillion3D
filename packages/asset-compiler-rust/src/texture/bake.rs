@@ -2,6 +2,7 @@
 mod entries;
 mod gated;
 mod half;
+pub(crate) mod kept;
 mod single;
 pub(crate) mod write;
 use super::blocks::{Layout, FAMILIES};
@@ -13,6 +14,7 @@ use super::*;
 use crate::plugins::image::{DecodedImage, SourceBlocks};
 use entries::entries;
 use entries::stored_family;
+use kept::StoredBlocks;
 use std::borrow::Cow;
 
 /// What a decoded byte image brings to its cook: its pixels, the levels its file stores below
@@ -52,13 +54,18 @@ pub(super) fn one_image(
     let read = source::image_bytes(inputs, image, |bytes, provenance| {
         // Bytes that read were hashed by the table, from the same read (`source::ImageShas`).
         let sha256 = inputs.image_shas.get(image_index).ok_or("image-missing")?;
-        let source = {
+        // The blocks the file stores, read here alone: a decode elsewhere copies none (#51).
+        let (source, blocks) = {
             let _t = crate::support::perf::Timer::new(crate::support::perf::Phase::TextureDecode);
-            crate::plugins::image::decode(bytes, PREVIEW_MAX_ALLOC)?
+            let source = crate::plugins::image::decode(bytes, PREVIEW_MAX_ALLOC)?;
+            (
+                source,
+                crate::plugins::image::stored_blocks(bytes, PREVIEW_MAX_ALLOC),
+            )
         };
-        Ok((source, provenance, sha256.to_owned()))
+        Ok((source, blocks, provenance, sha256.to_owned()))
     });
-    let (source, provenance, sha256) = read.map_err(fail)?;
+    let (source, blocks, provenance, sha256) = read.map_err(fail)?;
     // A floating image is no byte image: its chain stays in floating point, in the half-float
     // atlas (`hdr.rs`), its own cook (`half::cook`).
     let mut unknown = false;
@@ -82,7 +89,7 @@ pub(super) fn one_image(
                 &sha256,
                 provenance,
             ),
-            source.blocks.as_ref(),
+            blocks.as_ref(),
             image_index,
             &routed,
         ),
@@ -137,7 +144,7 @@ pub(super) struct Source<'a> {
     pub wide: Option<&'a [u16]>,
     pub sha256: &'a str,
     /// The blocks the file stores in a codec sampled as is, kept where they read back as a chain.
-    pub blocks: Option<&'a SourceBlocks>,
+    pub blocks: StoredBlocks<'a>,
     pub provenance: PreviewSource,
     pub image_index: usize,
     pub size: (u32, u32),
@@ -151,27 +158,6 @@ impl Source<'_> {
         match self.wide {
             Some(wide) => reduce::chain_wide(self.decoded, wide, kind),
             None => reduce::chain(self.decoded, self.stored, kind),
-        }
-    }
-
-    /// The levels of the file's own blocks, level 0 first, when it stores them in the stored
-    /// family's codec of `layout` (`BlockFormat::file_name`: BC7 for RGBA, BC5 for two channels,
-    /// BC4 for one); none otherwise.
-    pub fn stored_blocks(&self, layout: Layout) -> &[Vec<u8>] {
-        let file = BlockFormat::STORED.file_name(layout);
-        self.blocks
-            .filter(|blocks| blocks.codec.name() == file)
-            .map_or(&[][..], |blocks| blocks.levels.as_slice())
-    }
-
-    /// The fingerprint a chain's key starts from: the image's, `-stored-blocks` after it when the
-    /// chain may keep the file's own blocks (`stored` not empty), so that it reads no level file an
-    /// encode of the same source wrote (#51).
-    pub fn chain_seed(&self, stored: &[Vec<u8>]) -> Cow<'_, str> {
-        if stored.is_empty() {
-            Cow::Borrowed(self.sha256)
-        } else {
-            Cow::Owned(format!("{}-stored-blocks", self.sha256))
         }
     }
 
@@ -201,7 +187,7 @@ impl Source<'_> {
 
 /// The chains of `readers`, each texture with the cook its setting asks for (`setting.rs`): one
 /// chain per atlas and cook, the textures that share both sharing the chain. `blocks` are the ones
-/// the file stores in a codec sampled as is (`Source::stored_blocks`).
+/// the file stores in a codec sampled as is (`Source::kept_blocks`).
 fn cook_routed(
     o: &Options,
     (decoded, stored, wide, sha256, provenance): DecodedSource<'_>,
@@ -216,7 +202,7 @@ fn cook_routed(
         stored,
         wide,
         sha256,
-        blocks,
+        blocks: StoredBlocks::new(blocks),
         provenance,
         image_index,
         size,

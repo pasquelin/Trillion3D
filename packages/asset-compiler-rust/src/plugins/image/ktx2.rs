@@ -18,8 +18,8 @@
 //!
 //! **The blocks travel beside the pixels.** For a `vkFormat` an atlas pool samples as is (BC4,
 //! BC5, BC7, `format::sampled_as_is`), `level` hands level 0's blocks, supercompression undone,
-//! beside its pixels (`ImageDecoded::blocks`); the bake keeps them wherever they read back as the
-//! chain (`texture/blocks/quality.rs:as_stored`), no second encode (#51). A Basis Universal
+//! when the bake asks for them (`ImageDecoder::stored_blocks`); the bake keeps them wherever they
+//! read back as the level (`texture/bake/kept.rs`), no second encode (#51). A Basis Universal
 //! payload hands none: `basis` transcodes it to RGBA8, which the bake encodes.
 //!
 //! **What the file declares around its texels** is read, not skipped: `dfd` returns the
@@ -31,7 +31,7 @@
 //! falls outside the file is a refusal. Everything else — cubes, arrays, volumes, `vkFormat`
 //! off the list, unknown supercompression, truncated file, exceeded allocation ceiling — is a
 //! named refusal, never a panic: an unreadable texture lets the engine fall back to white.
-use super::{ImageDecoded, ImageDecoder, Plugin};
+use super::{ImageDecoded, ImageDecoder, Plugin, SourceBlocks};
 
 mod basis;
 mod declared;
@@ -118,14 +118,17 @@ impl ImageDecoder for Ktx2 {
         max_alloc: u64,
     ) -> std::result::Result<ImageDecoded, &'static str> {
         let surface = header::parse(bytes)?;
-        let (mut image, blocks) = if surface.format == format::UNDEFINED {
-            (basis::decode(&surface, bytes, max_alloc)?, None)
+        let mut image = if surface.format == format::UNDEFINED {
+            basis::decode(&surface, bytes, max_alloc)?
         } else {
             level::decode(&surface, bytes, max_alloc)?
         };
         let notes = declared::apply(&mut image, surface.premultiplied, bytes);
-        Ok(ImageDecoded::new(image, surface.transfer)
-            .with_notes(notes)
-            .with_blocks(blocks))
+        Ok(ImageDecoded::new(image, surface.transfer).with_notes(notes))
+    }
+    /// Level 0's blocks as stored, supercompression undone (`level::blocks`): the driver reads that
+    /// level alone.
+    fn stored_blocks(&self, bytes: &[u8], max_alloc: u64) -> Option<SourceBlocks> {
+        level::blocks(&header::parse(bytes).ok()?, bytes, max_alloc)
     }
 }
