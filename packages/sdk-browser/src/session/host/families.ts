@@ -1,5 +1,5 @@
 import type { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
-import { onDemand } from './onDemand.ts'
+import { onDemand, orOwnAddress } from './onDemand.ts'
 import { createListeners } from '../../../../sdk-core/src/runtime/listeners.ts'
 import { requireSdkWasm } from '../../wasm/sdkWasm.ts'
 import { waited } from '../../../../sdk-core/src/runtime/sharedRead.ts'
@@ -13,23 +13,11 @@ export const familyRefusals = createListeners<[error: EngineError]>()
 export const familyNotices = createListeners<[error: EngineError]>()
 /** One family of the table: its name, the one loader (`onDemand.ts`), its refusal told — an error
  *  (`familyRefusals`), or a notice for a family nothing drawn depends on (`aside`: the image is
- *  right without it, only slower to draw; `familyNotices`); `before`, what its chunk waits for
- *  before it is imported. An address the loader gives — its chunk's, of its own, after a failed
- *  fetch — is imported as it is, past the bundle's folding. */
-const family = <M>(
-  name: string,
-  load: () => Promise<M>,
-  aside = false,
-  before?: () => Promise<unknown>,
-) =>
-  onDemand(
-    name,
-    async (address?: string) => {
-      if (before) await before()
-      if (address === undefined) return load()
-      return import(/* webpackIgnore: true */ /* @vite-ignore */ address) as Promise<M>
-    },
-    (error) => (aside ? familyNotices : familyRefusals).emit(error),
+ *  right without it, only slower to draw; `familyNotices`); an address of its chunk's own, after a
+ *  failed fetch, imported as it is (`orOwnAddress`). */
+const family = <M>(name: string, load: () => Promise<M>, aside = false) =>
+  onDemand(name, orOwnAddress(load), (error) =>
+    (aside ? familyNotices : familyRefusals).emit(error),
   )
 
 /**
@@ -119,13 +107,12 @@ export const families = {
    *  and the rest of a geometry its rewrites turned dynamic, which these tasks cut
    *  (`../../session/world/dynamic/dynamicSettle.ts`). */
   pageWork: family('page tasks', () => import('../../geometry/work/workCode.ts')),
-  // The decoder is the SDK module's (`wasm/decode.rs`): the chunk arrives once the module has.
-  pageCodec: family(
-    'page decoder',
-    () => import('../../geometry/codec/geometryPage.ts'),
-    false,
-    () => requireSdkWasm(),
-  ),
+  pageCodec: family('page decoder', async () => {
+    // The decoder is the SDK module's (`wasm/decode.rs`): the chunk arrives once the module has —
+    // its import at an address of its own (`orOwnAddress`) follows its fetch, after the module.
+    await requireSdkWasm()
+    return import('../../geometry/codec/geometryPage.ts')
+  }),
   /** The manifest's read, its pages' checks and the voxel levels (`../../scene/manifestRead.ts`), and a compiled model's read, which
    *  begins with its manifest's (`scene.load`, `../world/models/modelLoad.ts`), fetched by the first model or session that reads one. */
   manifestLoad: family('manifest load', () => import('../../scene/manifestLoad.ts')),
