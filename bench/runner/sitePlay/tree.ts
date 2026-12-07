@@ -12,7 +12,7 @@ import { commitEngine, engineRoot, gitSays } from '../../dawn/page/engineRoot.ts
 import { CHART_FOLDER, type EngineChoice } from './options.ts'
 import { buildRuntime, ENGINE_SCRIPTS } from './runtime.ts'
 import { buildChartPage } from './chartPage.ts'
-import { compilerDiffers, type CompilerSide } from './compiler.ts'
+import { engineSources, type ServedCompiler } from './compiler.ts'
 
 /** The built site's runtime: the one entry a scratch tree builds instead of linking. */
 const RUNTIME = 'runtime'
@@ -40,15 +40,15 @@ export function linkPlan(built: string, names: readonly string[], tree: string) 
 }
 
 /** The engine a tree runs: whose, read where, its commit and subject (`null` where git cannot
- *  say), its files changed from that commit, and the built resources its runtime took from the
- *  built site's (`buildRuntime`). */
+ *  say), its files changed from that commit, and the compilers its runtime serves: where each was
+ *  taken, and its implementation hash (`buildRuntime`, none for the site's own tree). */
 export interface EngineIdentity {
   kind: EngineChoice['kind']
   root: string
   commit: string | null
   subject: string | null
   dirty: string[]
-  fromSite: string[]
+  compilers: ServedCompiler[]
 }
 
 /** The engine the site's own runtime was built from: its `.engine` checkout, as git says it. */
@@ -56,7 +56,7 @@ function siteEngine(site: string): EngineIdentity {
   const root = join(site, '.engine')
   const commit = gitSays(root, 'rev-parse', 'HEAD')
   const subject = commit && gitSays(root, 'log', '-1', '--format=%s')
-  return { kind: 'site', root, commit, subject, dirty: [], fromSite: [] }
+  return { kind: 'site', root, commit, subject, dirty: [], compilers: [] }
 }
 
 /** A tree served to the page: its root, the engine it runs, and what removes it. */
@@ -108,16 +108,11 @@ export async function pageTree(
     if (chart) await buildChartPage(source.root, chart, join(tree, CHART_FOLDER))
     mkdirSync(tree, { recursive: true })
     for (const { link, target } of plan) symlinkSync(target, link)
-    const played: CompilerSide =
-      engine.kind === 'checkout'
-        ? { dir: source.root, rev: 'HEAD', worktree: true }
-        : { dir: REPOSITORY_ROOT, rev: source.commit, worktree: false }
-    const siteSide = { dir: join(site, '.engine'), rev: 'HEAD', worktree: true }
-    const fromSite = await buildRuntime(site, source.root, join(tree, RUNTIME), {
-      dir: join(built, RUNTIME),
-      compilerDiffers: () => compilerDiffers(siteSide, played),
+    const compilers = await buildRuntime(site, source.root, join(tree, RUNTIME), {
+      siteRuntime: join(built, RUNTIME),
+      sources: engineSources(source.root, source.commit),
     })
-    return { root: tree, engine: { kind: engine.kind, ...source, fromSite }, remove }
+    return { root: tree, engine: { kind: engine.kind, ...source, compilers }, remove }
   } catch (error) {
     remove()
     throw error

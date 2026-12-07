@@ -1,20 +1,52 @@
 // The scratch tree's runtime built (`runtime.ts`) on a site and an engine of the test's own: the
 // site's portal built beside the pages, its import of the engine left external and the rest of
 // `#engine/` — what a `.inline.ts` module computes at build time included — read in the engine
-// played; an engine older than the portal refused by name; a built resource the engine lacks
-// copied from the built site's runtime, refused where the two engines' compiler sources differ
-// (`compiler.ts`).
+// played; an engine older than the site refused by name, in a build or in a module computed under
+// Node; the compiler served only where its implementation hash is that of the engine's sources
+// (`compiler.ts`), the engine's own or the built site's, refused where none is.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { buildRuntime } from './runtime.ts'
-import { compilerDiffers } from './compiler.ts'
-import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
-import { git } from '../../../scripts/git/git-paths.ts'
+import type { EngineSources } from './compiler.ts'
 
 const WASM = 'trillion3d-compiler.wasm'
+
+/**
+ * A compiler module as the compiler answers a host, WASI with threads: `--version` writes its
+ * implementation hash, that of the fixture's two inputs (`src/lib.rs`, `../../.cargo/config.toml`)
+ * and the physics engine's commit `JOLT`, as `build.rs` hashes them; `--build-inputs` its crate
+ * folder and the two inputs. From this source, through `wat2wasm --enable-threads`:
+ *
+ * (module
+ *   (import "env" "memory" (memory $memory 1 1 shared))
+ *   (import "wasi_snapshot_preview1" "args_get" (func $args (param i32 i32) (result i32)))
+ *   (import "wasi_snapshot_preview1" "fd_write" (func $write (param i32 i32 i32 i32) (result i32)))
+ *   (export "memory" (memory $memory))
+ *   (data (i32.const 1024) "{\"implementationHash\":\"d94e46e045077f65fb5a59420a2a266c280bb75718aaf0e88f7fdbea7cc3939d\"}\n")
+ *   (data (i32.const 2048) "./\nsrc/lib.rs\n../../.cargo/config.toml\n")
+ *   (func (export "_start")
+ *     (drop (call $args (i32.const 0) (i32.const 256)))
+ *     (if (i32.eq (i32.load8_u offset=2 (i32.load (i32.const 4))) (i32.const 118))
+ *       (then (i32.store (i32.const 64) (i32.const 1024)) (i32.store (i32.const 68) (i32.const 90)))
+ *       (else (i32.store (i32.const 64) (i32.const 2048)) (i32.store (i32.const 68) (i32.const 39))))
+ *     (drop (call $write (i32.const 1) (i32.const 64) (i32.const 1) (i32.const 72)))))
+ */
+const COMPILER = Buffer.from(
+  'AGFzbQEAAAABEgNgAn9/AX9gBH9/f38Bf2AAAAJUAwNlbnYGbWVtb3J5AgMBARZ3YXNpX3NuYXBzaG90X3ByZXZpZXcxCGFy' +
+    'Z3NfZ2V0AAAWd2FzaV9zbmFwc2hvdF9wcmV2aWV3MQhmZF93cml0ZQABAwIBAgcTAgZtZW1vcnkCAAZfc3RhcnQAAgpMAUoA' +
+    'QQBBgAIQABpBBCgCAC0AAkH2AEYEQEHAAEGACDYCAEHEAEHaADYCAAVBwABBgBA2AgBBxABBJzYCAAtBAUHAAEEBQcgAEAEa' +
+    'CwuOAQIAQYAIC1p7ImltcGxlbWVudGF0aW9uSGFzaCI6ImQ5NGU0NmUwNDUwNzdmNjVmYjVhNTk0MjBhMmEyNjZjMjgwYmI3' +
+    'NTcxOGFhZjBlODhmN2ZkYmVhN2NjMzkzOWQifQoAQYAQCycuLwpzcmMvbGliLnJzCi4uLy4uLy5jYXJnby9jb25maWcudG9t' +
+    'bAo=',
+  'base64',
+)
+const HASH = 'd94e46e045077f65fb5a59420a2a266c280bb75718aaf0e88f7fdbea7cc3939d'
+const JOLT = '0123456789abcdef0123456789abcdef01234567'
+/** Where the engine holds its compiler module. */
+const ENGINE_WASM = `engine/packages/sdk-browser/src/compiler/${WASM}`
 
 /** The site's plugin of its `.inline.ts` modules, as the site writes it: run under Node. */
 const INLINE_PLUGIN = `import { pathToFileURL } from 'node:url'
@@ -53,19 +85,31 @@ const FIXTURE: Record<string, string> = {
     "import * as sdk from '#engine/packages/sdk-browser/src/index.ts'",
     "import { clamp } from '#engine/packages/math/src/reals.ts'",
     "import { VALUE } from './value.inline.ts'",
-    'console.log(sdk, clamp(VALUE))',
+    "import { LATER } from './older.inline.ts'",
+    'console.log(sdk, clamp(VALUE), LATER)',
   ].join('\n'),
   'engine/package.json': '{ "type": "module" }',
   'engine/value.ts': "export const VALUE = 'the played engine'",
+  'engine/later.ts': "export const LATER = 'a file the site imports'",
   'engine/packages/math/src/reals.ts': 'export const clamp = (value) => value',
   'engine/scripts/build/workers.ts': 'export const WORKERS = []',
   'engine/scripts/build/build-bundle.ts': 'export const RESOURCES = []',
   'engine/scripts/build/built-resources.ts': `export const BUILT_RESOURCES = ['sdk-browser/src/compiler/${WASM}']`,
-  [`built/${WASM}`]: 'the site’s compiler',
+  'engine/packages/asset-compiler-rust/src/lib.rs': 'pub fn compile() {}\n',
+  'engine/.cargo/config.toml': '[env]\n',
+  'site/site/app/older.inline.ts': "export { LATER } from '#engine/later.ts'",
+  'site/.engine/later.ts': "export const LATER = 'a file the site imports'",
 }
 
-/** A fixture under a folder of the test's own, removed after it, but the files `without`. */
-function fixture(t: TestContext, without: readonly string[] = []) {
+/** A fixture under a folder of the test's own, removed after it, but the files `without`, its
+ *  compiler module at `compilers`: the engine's sources read as they stand, `JOLT` its physics. */
+function fixture(
+  t: TestContext,
+  {
+    without = [],
+    compilers = [`built/${WASM}`],
+  }: { without?: string[]; compilers?: string[] } = {},
+) {
   const root = mkdtempSync(join(tmpdir(), 'site-play-runtime-'))
   t.after(() => rmSync(root, { recursive: true, force: true }))
   for (const [path, text] of Object.entries(FIXTURE)) {
@@ -73,58 +117,79 @@ function fixture(t: TestContext, without: readonly string[] = []) {
     mkdirSync(dirname(join(root, path)), { recursive: true })
     writeFileSync(join(root, path), text)
   }
+  for (const path of compilers) {
+    mkdirSync(dirname(join(root, path)), { recursive: true })
+    writeFileSync(join(root, path), COMPILER)
+  }
   const at = (name: string) => join(root, name)
-  return { site: at('site'), engine: at('engine'), built: at('built'), out: at('out') }
+  const engine = at('engine')
+  const sources: EngineSources = {
+    where: engine,
+    read: (paths) =>
+      paths.map((path) =>
+        existsSync(join(engine, path)) ? readFileSync(join(engine, path)) : null,
+      ),
+    jolt: JOLT,
+  }
+  const out = at('out')
+  return { site: at('site'), engine, out, given: { siteRuntime: at('built'), sources } }
 }
 
 test('the portal is built beside the pages, its engine external, its build-time values the played engine’s', async (t) => {
-  const { site, engine, built, out } = fixture(t)
-  const fromSite = await buildRuntime(site, engine, out, {
-    dir: built,
-    compilerDiffers: () => null,
-  })
+  const { site, engine, out, given } = fixture(t)
+  const compilers = await buildRuntime(site, engine, out, given)
   const portal = readFileSync(join(out, 'portal.js'), 'utf8')
   assert.match(portal, /from"\.\/engine\.js"/, 'the engine left external, beside it')
   assert.match(portal, /the played engine/, 'a `.inline.ts` value read in the engine played')
   assert.doesNotMatch(portal, /the site engine/)
   assert.ok(existsSync(join(out, 'engine.js')), 'the pages’ modules beside it')
-  assert.equal(readFileSync(join(out, WASM), 'utf8'), 'the site’s compiler')
-  assert.deepEqual(fromSite, [WASM], 'what was taken from the built site, said')
+  assert.deepEqual(readFileSync(join(out, WASM)), COMPILER, 'the built site’s compiler, served')
+  const from = "the built site's runtime"
+  assert.deepEqual(compilers, [{ name: WASM, from, hash: HASH }], 'where it came from, said')
 })
 
-test('a built resource the engine lacks is refused where its compiler sources differ from the site’s', async (t) => {
-  const { site, engine, built, out } = fixture(t)
-  const differs = 'packages/asset-compiler-rust differs'
+test('the engine’s own compiler is served where it is the build of its sources', async (t) => {
+  const { site, engine, out, given } = fixture(t, { compilers: [ENGINE_WASM] })
+  const compilers = await buildRuntime(site, engine, out, given)
+  assert.deepEqual(compilers, [{ name: WASM, from: 'the engine played', hash: HASH }])
+  assert.deepEqual(readFileSync(join(out, WASM)), COMPILER)
+})
+
+test('a compiler whose hash is not that of the engine’s sources is refused, the engine’s own as the site’s', async (t) => {
+  const changed = 'engine/packages/asset-compiler-rust/src/lib.rs'
+  for (const compilers of [[`built/${WASM}`], [ENGINE_WASM]]) {
+    const { site, engine, out, given } = fixture(t, { compilers })
+    writeFileSync(join(engine, '..', changed), 'pub fn compile() { changed() }\n')
+    await assert.rejects(
+      buildRuntime(site, engine, out, given),
+      new RegExp(
+        `SITE_PLAY_RUNTIME: no ${WASM} built from the engine at .*\\(${HASH}\\): the sources hash to [0-9a-f]{64}`,
+      ),
+    )
+    assert.equal(existsSync(join(out, WASM)), false, 'and nothing built')
+  }
+  const { site, engine, out, given } = fixture(t, { without: ['engine/.cargo/config.toml'] })
+  await assert.rejects(buildRuntime(site, engine, out, given), /has no \.cargo\/config\.toml/)
+})
+
+test('a runtime with no compiler anywhere is refused by name, never served without one', async (t) => {
+  const { site, engine, out, given } = fixture(t, { compilers: [] })
   await assert.rejects(
-    buildRuntime(site, engine, out, { dir: built, compilerDiffers: () => differs }),
-    /SITE_PLAY_RUNTIME: .*trillion3d-compiler\.wasm.*packages\/asset-compiler-rust differs/,
+    buildRuntime(site, engine, out, given),
+    /SITE_PLAY_RUNTIME: no trillion3d-compiler\.wasm .*: neither the engine played nor the built site's runtime holds one/,
   )
-  assert.equal(existsSync(join(out, WASM)), false)
 })
 
-test('an engine older than the site’s portal is refused by name', async (t) => {
-  const { site, engine, built, out } = fixture(t, ['engine/packages/math/src/reals.ts'])
+test('an engine older than the site is refused by name, in a build as in a module computed under Node', async (t) => {
+  const missing = { without: ['engine/packages/math/src/reals.ts'] }
+  const { site, engine, out, given } = fixture(t, missing)
   await assert.rejects(
-    buildRuntime(site, engine, out, { dir: built, compilerDiffers: () => null }),
+    buildRuntime(site, engine, out, given),
     /SITE_PLAY_RUNTIME: the engine at .* is older than the site: it has no .*packages\/math\/src\/reals\.ts/,
   )
-})
-
-test('two engines’ compilers are the same where their compiler sources are, else the paths that differ say why', () => {
-  const at = (rev: string) => ({ dir: REPOSITORY_ROOT, rev, worktree: false })
-  assert.equal(compilerDiffers(at('HEAD'), at('HEAD')), null)
-  const changed = git(
-    REPOSITORY_ROOT,
-    'log',
-    '-1',
-    '--format=%H',
-    '--',
-    'packages/asset-compiler-rust',
+  const later = fixture(t, { without: ['engine/later.ts'] })
+  await assert.rejects(
+    buildRuntime(later.site, later.engine, later.out, later.given),
+    /SITE_PLAY_RUNTIME: the engine at .* is older than the site: it has no .*later\.ts/,
   )
-  assert.match(
-    compilerDiffers(at(changed), at(`${changed}^`)) ?? '',
-    /packages\/asset-compiler-rust/,
-  )
-  const nowhere = { dir: tmpdir(), rev: 'HEAD', worktree: true }
-  assert.match(compilerDiffers(nowhere, at('HEAD')) ?? '', /git cannot read/)
 })
