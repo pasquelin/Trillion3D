@@ -261,6 +261,28 @@ test('a camera that moves draws its image for the view, the cut it moves owed by
   assert.equal(rt.run.drawnBecause, 'cutMoving', 'a view that stands, its cut still moving')
 })
 
+/** The frame entry's read of the camera (`viewChanged`), moved `step` along its view's x first, at
+ *  the quality threshold `error`. */
+function seeCamera(rt: WebgpuPagesRuntime, step = 0, error = 1) {
+  const { gate } = rt.run
+  gate.cam.view[12] += step
+  gate.viewChanged(gate.cam, [4, 4], error)
+}
+
+test('a camera that stood since the image drawn before names its cut, though that image was never kept', () => {
+  const { rt, device } = establishedRt((made) => seeCamera(made))
+  // The camera moves while the textures converge: its image is drawn, never kept (`keepWebgpuFrame`).
+  rt.run.textureConverging = true
+  seeCamera(rt, 1)
+  rt.run.cutPosesHeld = false
+  assert.equal(holdFrame(rt, device), false)
+  keptImage(rt)
+  // The camera stands, the textures converged: only the cut taken under its last pose is owed.
+  rt.run.textureConverging = false
+  assert.equal(holdFrame(rt, device), false)
+  assert.equal(rt.run.drawnBecause, 'cutMoving', 'the camera stood since the image drawn before')
+})
+
 test('while the world’s clock stands, an established view is held through a term and a work owed to a clock alone, and drawn again by them once it runs', () => {
   // A material graph that animates (a term), the beauty image's exposure still adapting on the
   // world's seconds (a work).
