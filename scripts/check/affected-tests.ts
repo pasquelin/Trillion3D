@@ -23,10 +23,13 @@ const barrel =
  *  `module` always passes it. */
 type Role = 'barrel' | 'aggregator' | 'module'
 
-/** One source file of the graph: the files it reads values from, and its role. */
+/** One source file of the graph: the files it reads values from, its role, and the files it
+ *  re-exports (`export … from`, `export * from`), which a runtime loads whether or not a name of
+ *  theirs is read. */
 interface GraphNode {
   dependencies: Set<string>
   role: Role
+  reExported: Set<string>
 }
 
 /** The folder of `file` whose tests always run when it changes: two levels under a package's `src/`
@@ -93,7 +96,13 @@ function resolver(facts: Facts, known: (file: string) => boolean) {
           : names.flatMap((name) => definers(target, name, new Set()) ?? []),
       ),
     )
-    return { dependencies: new Set([...modules, ...read]), role }
+    const { stars, reExports } = facts.get(importer)!
+    const reExported = new Set(
+      [...stars, ...reExports.map(({ specifier }) => specifier)].flatMap((specifier) =>
+        targets(importer, specifier),
+      ),
+    )
+    return { dependencies: new Set([...modules, ...read]), role, reExported }
   }
 }
 
@@ -106,12 +115,20 @@ function importGraph(files: Map<string, string>, changed: Set<string>): Map<stri
 }
 
 /** Whether running one of `entries` runs code of a `changed` file: a chain of value imports leads
- *  from it to one, through every module whatever its role. */
-function reaches(graph: Map<string, GraphNode>, changed: Set<string>, entries: Iterable<string>) {
+ *  from it to one, through every module whatever its role — and, where `loaded`, through every
+ *  module one re-exports, as a browser loads them all whether or not a name of theirs is read. */
+function reaches(
+  graph: Map<string, GraphNode>,
+  changed: Set<string>,
+  entries: Iterable<string>,
+  loaded = false,
+) {
   const reached = new Set(entries)
   for (const file of reached) {
     if (changed.has(file)) return true
-    for (const dependency of graph.get(file)?.dependencies ?? []) reached.add(dependency)
+    const node = graph.get(file)
+    for (const dependency of node?.dependencies ?? []) reached.add(dependency)
+    if (loaded) for (const target of node?.reExported ?? []) reached.add(target)
   }
   return false
 }
@@ -126,7 +143,7 @@ export function reachesChanged(
 }
 
 /** Whether `changed` touches what the Chrome page check reads: a Chrome proof, or a module one of
- *  its pages reaches. */
+ *  its pages loads (`reaches`, re-exports followed). */
 function chromePagesChanged(
   files: Map<string, string>,
   graph: Map<string, GraphNode>,
@@ -139,6 +156,7 @@ function chromePagesChanged(
       graph,
       changed,
       proofs.flatMap((proof) => chromePagesOf(proof, files.get(proof)!)),
+      true,
     )
   )
 }
