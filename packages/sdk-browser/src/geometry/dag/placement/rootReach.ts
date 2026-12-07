@@ -33,17 +33,15 @@ function sendReach(selection: MarkSink | undefined, rank: number, root: ClusterR
 }
 
 /**
- * THE REACH OF A SPRITE'S TURN: every raster turns its quad to face the camera (`SPRITE_WGSL`), its
- * corners at most `radius` from its origin in its plane, scaled by the lengths of the world's first
- * two axes — a ball about its origin in the world of `radius` times the larger. Its bounds are the
- * cube of `radius` in its own space (`drawnSprite`), which the world takes through its scale: grown
- * on every side by the reach answered, that box holds the ball read back in its own space — along
- * each axis its radius times that row of the world's inverse —, whatever the scale and however the
- * quad turns; a flat box as well. 1 · `radius` at a uniform scale; infinite for a world with no
- * inverse, which no box holds. `world` is column-major, its linear part read alone.
+ * HOW FAR A SPRITE'S QUAD TURNS, BY AXIS OF ITS OWN SPACE: every raster turns it to face the camera
+ * (`SPRITE_WGSL`), its corners at most `radius` from its origin in its plane, scaled by the lengths
+ * of the world's first two axes — a ball about its origin in the world of `radius` times the
+ * larger. Read back in its own space, that ball reaches along axis `a` its radius times row `a` of
+ * the world's inverse: `out[a]`, written and answered. Infinite along every axis for a world with no
+ * inverse, which no box holds. `world` is column-major, its linear part read alone; nothing here
+ * allocates — a moved sprite asks this each time it moves.
  */
-export function spriteTurnReach(world: ArrayLike<number>, radius: number) {
-  // Read as scalars: a moved sprite asks this every frame, and nothing here allocates.
+export function spriteTurnExtents(world: ArrayLike<number>, radius: number, out: Float64Array) {
   const ax = world[0]!,
     ay = world[1]!,
     az = world[2]!
@@ -59,12 +57,47 @@ export function spriteTurnReach(world: ArrayLike<number>, radius: number) {
     r0y = bz * cx - bx * cz,
     r0z = bx * cy - by * cx
   const det = Math.abs(ax * r0x + ay * r0y + az * r0z)
-  if (!(det > 0)) return Infinity
-  const row0 = Math.hypot(r0x, r0y, r0z),
-    row1 = Math.hypot(cy * az - cz * ay, cz * ax - cx * az, cx * ay - cy * ax),
-    row2 = Math.hypot(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx)
-  const far = radius * Math.max(Math.hypot(ax, ay, az), Math.hypot(bx, by, bz))
-  return (far * Math.max(row0, row1, row2)) / det
+  if (!(det > 0)) return out.fill(Infinity)
+  const far = (radius * Math.max(Math.hypot(ax, ay, az), Math.hypot(bx, by, bz))) / det
+  out[0] = far * Math.hypot(r0x, r0y, r0z)
+  out[1] = far * Math.hypot(cy * az - cz * ay, cz * ax - cx * az, cx * ay - cy * ax)
+  out[2] = far * Math.hypot(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx)
+  return out
+}
+
+/** The extents `spriteTurnExtents` writes, held between calls. */
+const extents = new Float64Array(3)
+
+/**
+ * THE REACH OF A SPRITE'S TURN, the one number a root's mark carries (`rootMark`), which every cut,
+ * the tree's leaves and the ray query grow its bounds by on every side: the least that takes the
+ * cube of `radius` its pages are bounded by (`drawnSprite`) over every axis's extent
+ * (`spriteTurnExtents`). 0 at a uniform scale, whose ball the cube holds; one number, so an axis
+ * the cube already holds grows with the others — the transparent list grows its boxes by axis
+ * (`spriteTurnBox`).
+ */
+export function spriteTurnReach(world: ArrayLike<number>, radius: number) {
+  spriteTurnExtents(world, radius, extents)
+  return Math.max(0, extents[0]! - radius, extents[1]! - radius, extents[2]! - radius)
+}
+
+/** The cube's half-width of the sprite bounded by `box` (six bounds flat, from `at`): its farthest
+ *  bound from its origin. */
+const cubeRadius = (box: ArrayLike<number>, at: number) => {
+  let radius = 0
+  for (let k = 0; k < 6; k++) radius = Math.max(radius, Math.abs(box[at + k]!))
+  return radius
+}
+
+/** `box` (six bounds flat, from `at`), a sprite's cube, grown in place along each axis to hold its
+ *  quad however it turns at `world` (`spriteTurnExtents`): no farther than the cube where it holds. */
+export function spriteTurnBox(world: ArrayLike<number>, box: Float64Array, at = 0) {
+  spriteTurnExtents(world, cubeRadius(box, at), extents)
+  for (let a = 0; a < 3; a++) {
+    box[at + a] = Math.min(box[at + a]!, -extents[a]!)
+    box[at + 3 + a] = Math.max(box[at + 3 + a]!, extents[a]!)
+  }
+  return box
 }
 
 /** The turn reach of `root` at its world (`spriteTurnReach`): a sprite that shrinks with distance's,
@@ -74,15 +107,7 @@ export function turnReachOf(root: ClusterRoot<PageRec>) {
   const mark = root.mark ?? 0,
     box = root.localBox
   if (!(mark & MARK_BITS.sprite) || mark & SPRITE_UNCULLED || !box) return 0
-  return boxTurnReach(root.world.elements, box)
-}
-
-/** `spriteTurnReach` of a sprite bounded by the cube `box` (six bounds flat, from `at`): its radius
- *  the cube's half-width, its farthest bound from its origin. */
-export function boxTurnReach(world: ArrayLike<number>, box: ArrayLike<number>, at = 0) {
-  let radius = 0
-  for (let k = 0; k < 6; k++) radius = Math.max(radius, Math.abs(box[at + k]!))
-  return spriteTurnReach(world, radius)
+  return spriteTurnReach(root.world.elements, cubeRadius(box, 0))
 }
 
 /** Root `rank`'s turn reach at its world as it stands (`turnReachOf`), sent to `selection` with its

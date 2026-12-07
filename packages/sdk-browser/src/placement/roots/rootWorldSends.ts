@@ -6,6 +6,10 @@
  */
 import { MATRIX_VALUES } from '../../../../math/src/batch/strides.ts'
 import { packDoubles } from '../../../../math/src/float/splitDouble.ts'
+import { MARK_BITS } from '../../visibility/shader/castingMark.ts'
+import { SPRITE_UNCULLED } from '../../visibility/shader/spriteWgsl.ts'
+import { spriteTurnBox } from '../../geometry/dag/placement/rootReach.ts'
+import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
 import { resized } from '../../../../math/src/sequence/resized.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { composedRoot } from '../compose/gpuComposeState.ts'
@@ -69,6 +73,17 @@ export function sendSpan(rt: WebgpuPagesRuntime, device: GPUDevice, from: number
   if (first >= 0) sendRun(rt, device, first, to)
 }
 
+/** The box a sprite's quad turns in, axis by axis (`spriteTurnBox`), for a sprite that shrinks with
+ *  distance: what the root boxes pass carries, as the transparent list's boxes are grown; any other
+ *  root's own box. */
+const turned = new Float64Array(6)
+function turnedBox(root: Pick<ClusterRoot<PageRec>, 'mark' | 'world'>, box: Float64Array) {
+  const mark = root.mark ?? 0
+  if (!(mark & MARK_BITS.sprite) || mark & SPRITE_UNCULLED) return box
+  turned.set(box)
+  return spriteTurnBox(root.world.elements, turned)
+}
+
 /** The local boxes of roots `[from, to)`, sent: a root's own, read and never written, and whether
  *  it has a world box at all — the root boxes pass carries the one by its world. */
 export function sendLocals(rt: WebgpuPagesRuntime, device: GPUDevice, from: number, to: number) {
@@ -78,9 +93,10 @@ export function sendLocals(rt: WebgpuPagesRuntime, device: GPUDevice, from: numb
   held.localWords = resized(held.localWords, count * ROOT_LOCAL_WORDS)
   held.localWords.fill(0, 0, count * ROOT_LOCAL_WORDS)
   for (let k = 0; k < count; k++) {
-    const { localBox, worldBox } = rootAt(rt, from + k)
+    const root = rootAt(rt, from + k),
+      { localBox, worldBox } = root
     if (!localBox || !worldBox || !(localBox[3] >= localBox[0])) continue
-    packDoubles(held.localWords, k * ROOT_LOCAL_WORDS, localBox, 0, 6)
+    packDoubles(held.localWords, k * ROOT_LOCAL_WORDS, turnedBox(root, localBox), 0, 6)
     held.localWords[k * ROOT_LOCAL_WORDS + (ROOT_LOCAL_DOUBLES - 1) * 2] = 1
   }
   const at = from * ROOT_LOCAL_WORDS * 4
