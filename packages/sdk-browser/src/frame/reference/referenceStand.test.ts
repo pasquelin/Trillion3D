@@ -45,11 +45,12 @@ function runtime(bounds = { auto: false, min: 1, max: 1 }, scale?: unknown, leve
   const control = {
     bounds,
     asked: scale,
-    // The bounds follow the scale asked, as the view's own do: 1 asked, drawn at 1; else the ones it was made at.
+    // The last image drawn at 1; the bounds follow a fixed scale asked, as the view's own do, else stay those it was made at.
+    drawn: 1,
     set: (next: unknown) =>
       void (asked.push(next),
       (control.asked = next),
-      (control.bounds = next === 1 ? { auto: false, min: 1, max: 1 } : bounds)),
+      (control.bounds = typeof next === 'number' ? { auto: false, min: next, max: next } : bounds)),
   }
   const main = { scale: control, overrides: NO_OVERRIDES }
   const rt = {
@@ -247,7 +248,7 @@ test('a page that writes the temporal antialiasing off while the samples draw is
   await stand.beginSamples()
   setWebgpuTemporalAntialiasing(rt, 'off')
   stand.sample({ x: 0.25, y: 0.25 })
-  stand.sampleDrawn()
+  assert.doesNotThrow(() => stand.sampleDrawn())
   stand.release()
 })
 
@@ -272,12 +273,23 @@ test('a sample drawn at a render scale other than 1, written by the page, refuse
   const stand = standReference(rt, meanOf)
   await stand.beginSamples()
   setMainRenderScale(rt, 0.5)
-  main.scale.bounds = { auto: false, min: 0.5, max: 0.5 }
   stand.sample({ x: 0.25, y: 0.25 })
+  // The sample's frame drawn at the scale the page asked.
+  main.scale.drawn = 0.5
   assert.throws(() => stand.sampleDrawn(), {
     code: 'REFERENCE_SETTINGS_CHANGED',
     details: { setting: 'renderScale' },
   })
+  stand.release()
+})
+
+test('a render scale the page asks after a sample drawn at 1 does not refuse it: the scale read is the one drawn', async () => {
+  const { rt } = runtime({ auto: false, min: 1, max: 1 }, undefined, 'off')
+  const stand = standReference(rt, meanOf)
+  await stand.beginSamples()
+  stand.sample({ x: 0.25, y: 0.25 })
+  setMainRenderScale(rt, 0.5)
+  assert.doesNotThrow(() => stand.sampleDrawn())
   stand.release()
 })
 
