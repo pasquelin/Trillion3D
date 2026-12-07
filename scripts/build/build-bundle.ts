@@ -14,6 +14,7 @@ import {
   CORE_ENTRY,
   FAMILY_CHUNKS_DEFINE,
   FAMILY_MODULES,
+  PLACEHOLDER,
   chunkPlaceholders,
   familyChunks,
   foldPlugin,
@@ -160,34 +161,34 @@ export const coreOptions = (dist: string) =>
  * The writing of each family's chunk, as the core's build at `dist` named it (`metafile`), in place
  * of its placeholder (`chunkPlaceholders`): `text` a file's source with every placeholder of a
  * family the build made a chunk of replaced, `unwritten` those no file held so far — a table the
- * core lost. A family whose module the core holds keeps its placeholder. The chunk lands beside the
- * module that holds the table — the import of each chunk is in that module too, so its hash
- * already depends on theirs.
+ * core lost. A family whose module the core holds has its placeholder blanked, spaces as many: the
+ * table names no chunk for it, and the runtime knows nothing of the placeholders. The chunk lands
+ * beside the module that holds the table — the import of each chunk is in that module too, so its
+ * hash already depends on theirs.
  */
 export function filledChunkNames(dist: string, metafile: Pick<Metafile, 'outputs'>) {
   const entries = entryChunks(metafile, dist)
   const placeholders = chunkPlaceholders()
-  const pairs = (Object.keys(FAMILY_MODULES) as Family[]).flatMap((family) => {
+  const names = new Map<string, string>()
+  const chunks = new Set<string>()
+  for (const family of Object.keys(FAMILY_MODULES) as Family[]) {
     const [{ chunk }] = familyChunks(dist, family, entries)
-    if (!chunk) return []
     const placeholder = placeholders[family]
-    if (chunk.length !== placeholder.length)
+    if (chunk && chunk.length !== placeholder.length)
       throw new Error(`${chunk}: not as long as its placeholder ${placeholder}`)
-    return [[placeholder, chunk] as const]
-  })
+    names.set(placeholder, chunk ?? ' '.repeat(placeholder.length))
+    if (chunk) chunks.add(chunk)
+  }
   const seen = new Set<string>()
   return {
-    text(source: string) {
-      let text = source
-      for (const [placeholder, chunk] of pairs)
-        if (text.includes(placeholder)) {
-          seen.add(placeholder)
-          text = text.replaceAll(placeholder, chunk)
-        }
-      return text
-    },
-    unwritten: () =>
-      pairs.flatMap(([placeholder, chunk]) => (seen.has(placeholder) ? [] : [chunk])),
+    // One pass over each file: every placeholder has the same shape (`PLACEHOLDER`).
+    text: (source: string) =>
+      source.replace(PLACEHOLDER, (placeholder) => {
+        const name = names.get(placeholder) ?? placeholder
+        seen.add(name)
+        return name
+      }),
+    unwritten: () => [...chunks].filter((chunk) => !seen.has(chunk)),
   }
 }
 
@@ -210,8 +211,8 @@ async function buildBundle(dist: string) {
       const path = join(dist, name)
       writeFileSync(path, stripShaderComments(chunks.text(readFileSync(path, 'utf8'))))
     }
-  if (chunks.unwritten().length)
-    throw new Error(`no table of the bundle names ${chunks.unwritten().join(', ')}`)
+  const unwritten = chunks.unwritten()
+  if (unwritten.length) throw new Error(`no table of the bundle names ${unwritten.join(', ')}`)
   writeFileSync(join(dist, BUNDLE_SOURCES), JSON.stringify(bundleSources(core.metafile, dist)))
   writeFileSync(join(dist, BUNDLE_MODULES), JSON.stringify(bundleModules(core.metafile, dist)))
 }
