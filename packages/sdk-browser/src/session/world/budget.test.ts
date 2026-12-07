@@ -164,3 +164,44 @@ test("a CPU total applies live to the world's page cache, the one every session 
   assert.equal(sessionPools(pools).pageCache, pools.pageCache)
   assert.equal(sessionPools(pools).pageCache, sessionPools(pools).pageCache)
 })
+
+/** A session that holds nothing yet: no frame, no shadow, the pools' floors none. */
+const NOTHING = {
+  frameTargets: 0,
+  frameShare: 0,
+  shadowPool: 0,
+  shadowReserve: 0,
+  bounceProbes: 0,
+  effectTargets: 0,
+  geometryMinimum: 0,
+  textureMinimum: 0,
+}
+
+test('the geometry pool is held to the device the world draws on, never to a fixed ceiling', () => {
+  const GIB = 1024 * MIB
+  // A device whose one storage binding holds 2 GiB: the pool is one such buffer (`storageBufferCap`).
+  const limits = { maxBufferSize: 4 * GIB, maxStorageBufferBindingSize: 2 * GIB }
+  const pools = worldPools()
+  const handle = worldBudget(
+    pools,
+    { explorer: { gpuDevice: { limits } } as never },
+    { last: null },
+    { ...DEFAULT_PHYSICS_BUDGET },
+  )
+  assert.equal(handle.geometryPoolCeiling, 2 * GIB, 'the device’s binding, not the default')
+  // Under the default total, a pool past the default is funded, not clamped to it.
+  handle.geometryPool = GIB
+  assert.equal(pools.geometryPool, GIB)
+  assert.equal(handle.geometryPool, GIB)
+  assert.equal(handle.split.geometryPool, GIB, 'the default total funds the pool asked')
+  assert.equal(sessionPools(pools).admitGpuMemory(NOTHING).geometryPoolBytes, GIB)
+  // Past the device's binding: brought back to it.
+  handle.geometryPool = 3 * GIB
+  assert.equal(pools.geometryPool, 2 * GIB)
+  // A total the page set still holds it to what the total leaves.
+  const total = budget(null, { gpu: FIXED + 1536 * MIB })
+  total.geometryPool = GIB
+  assert.equal(total.geometryPool, 1024 * MIB, 'within 1536 MiB less the texture pool’s 512')
+  total.geometryPool = 2 * GIB
+  assert.equal(total.geometryPool, 1024 * MIB)
+})

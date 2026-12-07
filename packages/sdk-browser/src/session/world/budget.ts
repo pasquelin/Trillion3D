@@ -5,10 +5,8 @@ import type { PhysicsBudget } from '../../../../sdk-core/src/physics/engine.ts'
 import type { ActiveGpuMemory } from '../memory/activeMemory.ts'
 import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
 import type { MeasuredWorld } from '../explorer.ts'
-import {
-  DEFAULT_GEOMETRY_POOL_BUDGET,
-  DEFAULT_TEXTURE_POOL_BUDGET,
-} from '../../../../sdk-core/src/contracts/poolBudgets.ts'
+import { DEFAULT_TEXTURE_POOL_BUDGET } from '../../../../sdk-core/src/contracts/poolBudgets.ts'
+import { storageBufferCap } from '../memory/pools.ts'
 import {
   DEFAULT_BUDGET_CANVAS,
   defaultGpuBudget,
@@ -47,9 +45,10 @@ export const worldPools = ({
 })
 
 /** The GPU total as asked, else the default total of the declared canvas beside what the session
- *  holds (`defaultGpuBudget`): its frame at full resolution funded before the pools. */
+ *  holds (`defaultGpuBudget`): its frame at full resolution funded before the pools, the geometry
+ *  pool at the one the page asked. */
 const gpuOf = (pools: Pools, canvas = pools.canvas, active = pools.activeGpu) =>
-  pools.gpu ?? defaultGpuBudget(canvas, active)
+  pools.gpu ?? defaultGpuBudget(canvas, active, pools.geometryPool)
 /** The one call of the split rule: the totals as asked, defaults for those not set, `at`'s values
  *  (a write, an admission) in place of the pools' own. */
 const splitOf = (pools: Pools, at: Partial<Pools> & { active?: ActiveGpuMemory } = {}) => {
@@ -176,37 +175,49 @@ function budgetTotals(
  *  the GPU total leaves it, and makes one rebalance. */
 function budgetPools(
   pools: Pools,
+  session: { readonly explorer: MeasuredWorld | null },
   frames: { readonly last: FrameMetrics | null },
   rebalance: () => void,
   split: () => Split,
   room: (other: PoolKey, ceiling: number) => number,
 ) {
+  /** What one storage buffer of the world's device holds: the geometry pool's one ceiling. */
+  const geometryCeiling = () => storageBufferCap(session.explorer?.gpuDevice?.limits)
   // What the last frame published, `null` or `undefined` when it held no such pool.
   const held = (key: 'geometryPoolBytes' | 'texturePoolBytes') => frames.last?.[key]
   return {
     /** How the two totals are shared: the shadow pool and the bounce probes at their largest, the
      *  effect chain's targets on the declared `canvas`, then half each to the geometry and texture
-     *  pools, capped at their ceilings; the decoded-page cache takes the whole CPU total,
-     *  within which the session in place reserves its manifest tables, its transfer queue and the
+     *  pools, the texture pool capped at its ceiling and the geometry pool given the rest; the
+     *  decoded-page cache takes the whole CPU total, within which the session in place reserves its manifest tables, its transfer queue and the
      *  engine's cut tables. What the rule gives, before a pool set on its own. */
     get split() {
       return split()
     },
-    /** The largest pools a world may ask for: the engine's starting budgets. */
+    /** The largest geometry pool a world may ask for, in bytes: what one storage buffer of the
+     *  device the world draws on holds (`storageBufferCap`, its `maxBufferSize` and
+     *  `maxStorageBufferBindingSize`), the bound the pool is drawn within (`geometryPoolFor`);
+     *  `Infinity` before a session holds a device, the pool then held to it as it is drawn. */
     get geometryPoolCeiling() {
-      return DEFAULT_GEOMETRY_POOL_BUDGET
+      return geometryCeiling()
     },
     /** The largest texture pool a world may ask for, in bytes. */
     get texturePoolCeiling() {
       return DEFAULT_TEXTURE_POOL_BUDGET
     },
-    /** Bytes of GPU memory kept for geometry pages; set it to change the envelope, within what
-     *  `gpu` leaves beside the shadows, the bounce probes and the texture pool. */
+    /** Bytes of GPU memory kept for geometry pages; set it to change the envelope, within the
+     *  device's ceiling (`geometryPoolCeiling`) and, under a total the page set, what `gpu` leaves
+     *  beside the shadows, the bounce probes and the texture pool. Under the default total, the
+     *  total funds the pool asked (`defaultGpuBudget`). */
     get geometryPool() {
       return held('geometryPoolBytes') ?? pools.geometryPool ?? split().geometryPool
     },
     set geometryPool(bytes: number) {
-      pools.geometryPool = Math.min(bytes, room('texturePool', DEFAULT_GEOMETRY_POOL_BUDGET))
+      const ceiling = geometryCeiling()
+      pools.geometryPool = Math.min(
+        bytes,
+        pools.gpu === undefined ? ceiling : room('texturePool', ceiling),
+      )
       rebalance()
     },
     /** Bytes of GPU memory kept for texture pages; set it to change the envelope, within what
@@ -256,6 +267,6 @@ export function worldBudget(
   }
   return joined(
     budgetTotals(pools, physics, redraw),
-    budgetPools(pools, frames, rebalance, split, room),
+    budgetPools(pools, session, frames, rebalance, split, room),
   )
 }
