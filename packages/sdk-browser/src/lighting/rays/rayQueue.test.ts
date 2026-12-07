@@ -167,7 +167,7 @@ const traceDouble = (entry: string, bind: unknown) => {
   }
 }
 
-test('a cast hands the trace how near a line it meets one, and the cone a pointer’s pixels open', async () => {
+test('a cast hands the trace how near a line it meets one, the cone a pointer’s pixels open, and the view its sprites face', async () => {
   const seen: number[] = []
   const reading = (entry: string, bind: unknown) => {
     if (entry !== 'traceRays') return undefined
@@ -178,11 +178,13 @@ test('a cast hands the trace how near a line it meets one, and the cone a pointe
       const floats = new Float32Array(query.buffer, query.byteOffset, query.byteLength / 4)
       const at = new Uint32Array(params.buffer, params.byteOffset, 4)[RAY_PARAMS.at.rayWord]!
       seen.push(floats[at + RAY_RECORD.at.lineReach]!, floats[at + RAY_RECORD.at.lineSlope]!)
+      seen.push(floats[at + RAY_RECORD.at.facing]!, floats[at + RAY_RECORD.at.facing + 5]!)
     }
   }
   const { queue } = rig(1, { kernel: reading })
-  await queue.cast(ray(0), undefined, { lineReach: 0.5, lineSlope: 0.25 })
-  assert.deepEqual(seen, [0.5, 0.25])
+  const facing = [2, 0, 0, 0, 0, 3, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+  await queue.cast(ray(0), undefined, { lineReach: 0.5, lineSlope: 0.25, facing })
+  assert.deepEqual(seen, [0.5, 0.25, 2, 3], 'and the view its sprites face')
   queue.dispose()
 })
 
