@@ -215,6 +215,8 @@ pub fn reads_back_exactly(
     (width, height): (u32, u32),
     layout: Layout,
 ) -> bool {
+    #[cfg(test)]
+    READ_BACKS.with(|count| count.set(count.get() + 1));
     let whole = width % 4 == 0 && height % 4 == 0;
     let bytes = layout.block_bytes();
     if !whole || stored.len() != super::layout_block_bytes(width, height, layout) {
@@ -237,4 +239,16 @@ pub fn reads_back_exactly(
                 back[texel * 4..texel * 4 + compared] == pixels[at..at + compared]
             })
         })
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Levels `reads_back_exactly` has read on this thread (`read_backs`).
+    static READ_BACKS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+/// Levels read back against a file's blocks on this thread so far.
+#[cfg(test)]
+pub fn read_backs() -> u32 {
+    READ_BACKS.with(std::cell::Cell::get)
 }
