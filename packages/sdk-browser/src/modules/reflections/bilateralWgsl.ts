@@ -1,4 +1,5 @@
 import { wgslBlock, wgslFn } from '../../../../math/src/wgsl/decl.ts'
+import { VIEW_PRE_EXPOSED_WGSL } from '../../post/exposure/preWgsl.ts'
 import { slabPerspective } from '../../../../math/src/wgsl/projection.ts'
 import {
   weightedTonemap,
@@ -156,6 +157,7 @@ export const REFLECTION_BILATERAL_WGSL = wgslBlock(
     REFLECTION_TEMPORAL_WGSL,
     reflectionEnvironmentLobesWgsl(true),
     FRONT_PACK_WGSL,
+    VIEW_PRE_EXPOSED_WGSL,
     surfaceReflects,
     REFLECTION_PROBES_LEFT_WGSL,
   ],

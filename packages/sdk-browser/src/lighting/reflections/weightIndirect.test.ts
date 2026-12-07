@@ -46,7 +46,7 @@ const indirect = (read: boolean, only: boolean, sky = false, cover?: number[]) =
     ['resolvedIndirect'],
     {
       surfaceModel: 2,
-      view: { reflection: [1, 1, 0, 0] },
+      view: { reflection: [1, 1, 0, 0], preExposure: [1, 1, 0, 0] },
       reflectionTarget: {
         load: (_: number[], layer: number) => [texels.rays, [0, 0, 0, 0]][layer],
       },
@@ -119,7 +119,7 @@ test('without a sky light the environment a ray reaches is black, so the occlusi
       ['resolvedReflection'],
       {
         surfaceModel: 2,
-        view: { reflection: [1, 1, 0, 0] },
+        view: { reflection: [1, 1, 0, 0], preExposure: [1, 1, 0, 0] },
         reflectionTarget: {
           load: (_: number[], layer: number) =>
             [
@@ -147,7 +147,7 @@ test('a rough clear coat is weighed on its own roughness and normal, the base lo
     reflectionBaseShare: (traced: object, f0: Vec3, rough: number, N: Vec3, V: Vec3) => Vec3
   }>(wgslModule(reflectionWeighWgsl(true)), ['reflectionCoatShare', 'reflectionBaseShare'], {
     hasCoat: () => true,
-    view: { reflection: [1, 1, 0, 0] },
+    view: { reflection: [1, 1, 0, 0], preExposure: [1, 1, 0, 0] },
     lobes: { coat: 0.5, coatRough: 0.9, coatN: [0, 0, 1] },
     // The weight of the environment BRDF is its roughness here, to read which roughness it is asked at.
     reflectionWeight: (_f0: number[], _f90: number, rough: number) => (
