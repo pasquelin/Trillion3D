@@ -48,7 +48,7 @@ fn write_chain(
 ) -> (bool, u32, Vec<&'static str>) {
     let written = {
         let _t = crate::support::perf::Timer::new(crate::support::perf::Phase::TextureWrite);
-        write_levels(o, key, kind, size, (file, false), first_level, encode)
+        write_levels(o, key, kind, size, file, first_level, encode)
     };
     let notes = if written.is_err() {
         vec![LEVEL_WRITE_FAILED]

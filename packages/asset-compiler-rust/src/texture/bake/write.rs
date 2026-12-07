@@ -37,16 +37,14 @@ pub fn level_path(sha256: &str, kind: AtlasKind, level: u32, format: &str) -> St
 }
 
 /// Writes the files of levels `0..count` of a chain — a texture's above its sidecar tail —,
-/// `encode` giving each level's file bytes only when it is missing, or always when `replace`:
-/// a stored family that keeps its file's blocks replaces, once, the files an encode of the same
-/// chain left (`gate::cook_chain`), atomically; returns `count`. The path is the level's, in
-/// `format`.
+/// `encode` giving each level's file bytes only when it is missing;
+/// returns `count`. The path is the level's, in `format`.
 pub(crate) fn write_levels(
     o: &Options,
     sha256: &str,
     kind: AtlasKind,
     (width, height): (u32, u32),
-    (format, replace): (&str, bool),
+    format: &str,
     count: u32,
     encode: impl Fn(usize, (u32, u32)) -> Result<Vec<u8>>,
 ) -> Result<u32> {
@@ -54,7 +52,7 @@ pub(crate) fn write_levels(
     for level in 0..count as usize {
         let _t = crate::support::perf::Timer::new(crate::support::perf::Phase::TextureWrite);
         let path = native.join(level_path(sha256, kind, level as u32, format));
-        if replace || !path.exists() {
+        if !path.exists() {
             let bytes = encode(level, preview_level_size(width, height, level as u32))?;
             if let Some(parent) = path.parent() {
                 fs::create_dir_all(parent)?;

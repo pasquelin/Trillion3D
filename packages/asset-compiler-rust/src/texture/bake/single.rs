@@ -107,15 +107,9 @@ fn cook_blocks(
     let tail: Vec<u8> = (first as usize..levels.len()).flat_map(blocks_of).collect();
     let written = {
         let _t = crate::support::perf::Timer::new(crate::support::perf::Phase::TextureWrite);
-        write_levels(
-            source.o,
-            &key,
-            kind,
-            size,
-            (file, false),
-            first,
-            |level, (w, h)| Ok(tile_records(&blocks_of(level), w, h, cell)),
-        )
+        write_levels(source.o, &key, kind, size, file, first, |level, (w, h)| {
+            Ok(tile_records(&blocks_of(level), w, h, cell))
+        })
     };
     let mut baked = Baked::default();
     if written.is_err() {
