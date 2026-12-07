@@ -369,7 +369,7 @@ const latePipeline = oncePerDevice((device: GPUDevice) => {
 
 /** The late composition made for `device` given back with its session (`releaseTranslucencyPasses`). */
 export const releaseLateComposition = (device: GPUDevice) =>
-  releasePassUniforms(latePipeline, device)
+  releasePassUniforms(latePipeline, device, (late) => [late.uniform])
 
 /** The late composition's pipelines; the reduced layers' too where the targets are smaller (`scaled`). */
 export const latePipelinesOf = (device: GPUDevice, scaled: boolean) => {

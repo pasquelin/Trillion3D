@@ -44,7 +44,7 @@ const downsample = oncePerDevice((device: GPUDevice) =>
 
 /** The pass made for `device` given back with its session (`releaseTranslucencyPasses`). */
 export const releaseTranslucencyDepth = (device: GPUDevice) =>
-  releasePassUniforms(downsample, device)
+  releasePassUniforms(downsample, device, (pass) => [pass.uniform])
 
 /** The pass's pipeline, which the targets of the smaller layers are asked to compile (`followTranslucency`). */
 export const translucencyDepthPipelines = (device: GPUDevice) => [downsample(device).pipeline]

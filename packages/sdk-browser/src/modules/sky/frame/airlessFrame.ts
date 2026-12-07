@@ -16,11 +16,11 @@ import { retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
 
 /**
  * THE FRAME OF THE CLOUDS' AIR WHERE THE SCENE HAS NO ATMOSPHERE: the stand-in tables of such an
- * air (`airlessAirOf`, the device's) and its frame, the session's, written for this image — the eye over the planet the clouds
- * stand on (`airlessPlanet`, the clouds part's own radius), the image's matrices and size — as the
- * atmosphere's own frame is where there is one (`encodeAtmosphere`). The clouds' shadow maps and
- * the trace read it; the first of them to ask in an image writes it, the same words for the image
- * the others draw. The clouds read the pre-exposure from their own block, not from the frame's.
+ * air (`airlessAirOf`, the device's) and its frame, the session's, written for this image — the
+ * eye over the planet the clouds stand on (`airlessPlanet`, the clouds part's own radius), the
+ * image's matrices and size — as the atmosphere's own frame is where there is one
+ * (`encodeAtmosphere`). The clouds' shadow maps and the trace read it; the first of them to ask in
+ * an image writes it, the same words for the image the others draw. The clouds read the pre-exposure from their own block, not from the frame's.
  */
 
 const frame = new Float32Array(FRAME_FLOATS)
@@ -30,7 +30,7 @@ const inverse = new Float64Array(16)
 const planet: Written<AirlessPlanet> = airlessPlanet(0)
 const extra = { frameIndex: 0 }
 /** The stand-in air with the frame of `FRAME_FLOATS` floats a session writes. */
-export type FramedAirlessAir = AirlessAir & { readonly frame: GPUBuffer }
+type FramedAirlessAir = AirlessAir & { readonly frame: GPUBuffer }
 
 /** What each runtime keeps of the air with no atmosphere: the device it was made on, the air with
  *  its frame, and the image the frame was last written for. */
