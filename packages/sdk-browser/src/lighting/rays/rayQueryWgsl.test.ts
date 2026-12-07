@@ -139,7 +139,7 @@ test('of a face and a line drawn over it in one plane, a ray names the line whic
     // The most a hit of the batch is lifted by: the line's own layer over its placement's.
     params: { recordWord: 0, liftUnits: lineUnits + depthLayerUnits(1) },
     // Record 0 the face's, record 1 the line's: each in the pool, one quad.
-    query: [1, RECORD_DRAWABLE, 0, 3, 1, lineFlags >>> 0, 0, 3],
+    query: [1, RECORD_DRAWABLE, 0, 3, 0, 1, lineFlags >>> 0, 0, 3, 0],
     rqPlacements: [placed, placed],
     deformedOf: () => [0, 0],
     pageHeaderFor: () => ({}),
