@@ -81,7 +81,8 @@ pub use levels::*;
 /// new chains under names of their own: no existing byte moves, no increment. BC7 encoded once with
 /// the basic search, in place of the fast one and the slow one after it, moves the BC7 bytes under
 /// chain keys of their own, the encoder's settings in them (`blocks::encoding`): no file another
-/// encoding wrote is read, no increment.
+/// encoding wrote is read, no increment. A chain that keeps the blocks its file stores (#51,
+/// `blocks/quality.rs:as_stored`) lives under a key of its own (`-stored-blocks`): no increment.
 pub const TEXTURE_PREVIEW_VERSION: u32 = 12;
 pub use bake::write::{level_path, texture_version_dir, LEVEL_WRITE_FAILED, TEXTURE_DIR};
 pub use blocks::{BlockFormat, Layout, FAMILIES};

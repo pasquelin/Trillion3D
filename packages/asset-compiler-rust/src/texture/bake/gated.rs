@@ -19,11 +19,32 @@ pub(super) fn cook(
     let levels = source.chain(kind);
     let pixels = reduce::tail(&levels, source.first_level);
     let sheet = GateSheet::of(readers, layout);
-    let key = sheet.key(source.sha256);
+    let stored = source.stored_blocks(sheet.layout);
+    // A chain that may keep the file's own blocks lives under a key of its own: no level file an
+    // encode of the same source wrote is read for it (#51).
+    let key = match stored.is_empty() {
+        true => sheet.key(source.sha256),
+        false => sheet.key(&format!("{}-stored-blocks", source.sha256)),
+    };
     let mut layouts: [Option<Layout>; FAMILIES] = [None; FAMILIES];
     let mut blocks: [Vec<u8>; FAMILIES] = Default::default();
     let mut baked = Baked::default();
-    let cook = |format, files| cook_chain(o, (&key, kind), format, &sheet, &levels, size, files);
+    let cook = |format, files| {
+        let stored: &[&[u8]] = if format == BlockFormat::STORED {
+            &stored
+        } else {
+            &[]
+        };
+        cook_chain(
+            o,
+            (&key, kind),
+            format,
+            &sheet,
+            (&levels, stored),
+            size,
+            files,
+        )
+    };
     // The stored family first, when the job cooks any — it keeps every chain it measures —: a
     // chain whose stored files did not write has no level file, in any family. The others then cook side by side, their
     // decisions gathered in the job's order.

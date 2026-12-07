@@ -142,23 +142,58 @@ fn flipped(source: u8, back: u8, cutoffs: &[Cut]) -> bool {
 /// Encodes every level of a chain in `codec` — one family and layout —, a block whose read-back
 /// flips a texel across one of `cutoffs` searched again (`sided`), and measures each level's
 /// read-back, dropped once measured: the blocks, level by level, and the measure. `sizes` gives
-/// each level's dimensions in chain order.
+/// each level's dimensions in chain order. `stored` are the blocks a file stores in `codec` for the
+/// first levels, level by level: a level whose stored blocks read back as it is keeps them
+/// (`as_stored`), never encoded a second time (#51).
 pub fn encode_chain(
     levels: &[impl AsRef<[u8]>],
     sizes: &[(u32, u32)],
     codec: (BlockFormat, Layout),
-    channels: Channels,
-    cutoffs: &[Cut],
+    (channels, cutoffs): (Channels, &[Cut]),
+    stored: &[&[u8]],
 ) -> (Vec<Vec<u8>>, Measure) {
     let mut measure = Measure::default();
     let mut blocks = Vec::with_capacity(levels.len());
-    for (pixels, &size) in levels.iter().zip(sizes) {
+    for (index, (pixels, &size)) in levels.iter().zip(sizes).enumerate() {
         let pixels = pixels.as_ref();
-        let (encoded, decoded) = encode_alike(pixels, size, |texels, inside| {
-            sided(texels, codec, cutoffs, inside)
+        let kept = stored
+            .get(index)
+            .and_then(|&stored| as_stored(stored, pixels, size, codec, (channels, cutoffs)));
+        let (encoded, decoded) = kept.unwrap_or_else(|| {
+            encode_alike(pixels, size, |texels, inside| {
+                sided(texels, codec, cutoffs, inside)
+            })
         });
         measure.add_level(pixels, &decoded, channels, cutoffs);
         blocks.push(encoded);
     }
     (blocks, measure)
+}
+
+/// The blocks a file stores for a level, `stored`, and their read-back, when that read-back is the
+/// level's texels exactly — not one level of 255 apart — on every channel the readers sample and
+/// the layout shows, and no texel changes side of a cut: the image is then the chain's own, which
+/// no encode can come closer to. A two-channel layout shows X and Y, Z rebuilt from them by the
+/// shader (`decode::two_channel`), so only those two are compared. Only a level of whole blocks
+/// is taken: a file pads a partial block as it likes, the encoder by repeating the edge. `None`
+/// sends the level to the encoder, as before.
+fn as_stored(
+    stored: &[u8],
+    pixels: &[u8],
+    (width, height): (u32, u32),
+    codec: (BlockFormat, Layout),
+    (channels, cutoffs): (Channels, &[Cut]),
+) -> Option<(Vec<u8>, Vec<u8>)> {
+    let whole = width % 4 == 0 && height % 4 == 0;
+    if !whole || stored.len() != super::level_block_bytes(width, height) {
+        return None;
+    }
+    let back = super::decode::decode_level(stored, width, height, codec.0, codec.1).ok()?;
+    let mut shown = channels;
+    if codec.1 == Layout::TwoChannel {
+        shown[2..].fill(false);
+    }
+    let mut gap = Measure::default();
+    gap.add_level(pixels, &back, shown, cutoffs);
+    (gap.squared == 0.0 && gap.flips == 0).then(|| (stored.to_vec(), back))
 }
