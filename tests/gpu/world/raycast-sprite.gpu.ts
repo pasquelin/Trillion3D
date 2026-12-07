@@ -1,8 +1,9 @@
 // #263: `world.raycast` meets a sprite on its quad turned to the world's camera, as the rasters turn
 // it (`raycastSpritePage.ts`): a ray through its centre or near a corner of its quad meets it at the
 // distance the oracle finds, a ray beyond a corner meets nothing — for a sprite turned by its
-// rotation that shrinks with distance, and one that keeps its size on screen, which no box of the
-// placement tree bounds.
+// rotation that shrinks with distance, one that keeps its size on screen, which no box of the
+// placement tree bounds, and one stretched to `scale(10, 10, 1)` seen edge-on of its plane, whose
+// bounds grow by its turn's reach; and for a rotation written at run time, which its record follows.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
@@ -24,7 +25,8 @@ test('a ray meets a sprite on its quad turned to the camera, and passes beyond i
     'raycastSprite',
   )) as PageProofResult & { readings: Reading[] }
   assertSoundProof(result)
-  assert.ok(result.readings.length > 0, 'rays were cast')
+  // Three sprites and the turned one again, nine rays each.
+  assert.equal(result.readings.length, 36, 'every ray cast')
   for (const { name, got, expected } of result.readings) {
     if (!expected) {
       assert.equal(got, null, `${name}: nothing met`)
