@@ -19,6 +19,7 @@ import type { DirectLightResources } from '../../lighting/deferred/program.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { armHold, drawFinalImage, establishedRt, keptImage, settledRt } from './hold.fixture.ts'
 import { holdFrame } from './holdFrame.fixture.ts'
+import { CUT_MOVING } from './unsettled.ts'
 import { surface, view } from './deferredHarness.fixture.ts'
 import { deferredLightingHarness } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { directLightResources } from '../prepare/contractLight.ts'
@@ -263,6 +264,7 @@ test('a camera that moves draws its image for the view, the cut it moves owed by
   rt.run.cutPosesHeld = false
   assert.equal(holdFrame(rt, device), false)
   assert.equal(rt.run.drawnBecause, 'view', 'the view moved: the cause, before the cut it moves')
+  assert.equal(rt.run.imageAsked.unsettled & CUT_MOVING, CUT_MOVING, 'its cut owed all the same')
   // The camera stands again: the cut still read under the last pose is the work drawn for.
   keptImage(rt)
   assert.equal(holdFrame(rt, device), false)
