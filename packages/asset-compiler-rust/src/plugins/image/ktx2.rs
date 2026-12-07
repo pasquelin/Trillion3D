@@ -16,12 +16,11 @@
 //! lose at its encoder; the driver only does the reconstruction the codec
 //! defines, with no filter, no extra rounding, no re-encoding. The source is never modified.
 //!
-//! **Decoding is a fallback, not the destination.** The repository rule is that a texture
-//! received already compressed for the GPU keeps its compressed blocks on the GPU when the
-//! machine accepts them. This batch does not build that chain — transport, atlas and GPU are
-//! another job — and the `DecodedImage` contract has only an `Rgba8` variant. The driver is
-//! split to welcome it: `header` returns the surface and the bounds of its level 0, `format`
-//! names the codec and its block geometry, `level` and `basis` are only the reconstruction.
+//! **The blocks travel beside the pixels.** For a `vkFormat` an atlas pool samples as is (BC4,
+//! BC5, BC7, `format::sampled_as_is`), `level` hands level 0's blocks, supercompression undone,
+//! beside its pixels (`ImageDecoded::blocks`); the bake keeps them wherever they read back as the
+//! chain (`texture/blocks/quality.rs:as_stored`), no second encode (#51). A Basis Universal
+//! payload hands none: `basis` transcodes it to RGBA8, which the bake encodes.
 //!
 //! **What the file declares around its texels** is read, not skipped: `dfd` returns the
 //! transfer function and the premultiplied-alpha flag of the format descriptor, `keys`
@@ -79,9 +78,10 @@ impl Plugin for Ktx2 {
     /// The three readers enter the version: changing one of them changes what the driver
     /// returns, hence the cache identity. The suffix names the EAC decoder written here, for
     /// the same reason: an entry written in the external-decoder era carries mixed and
-    /// truncated texels, and would without it be reread as if it were correct.
+    /// truncated texels, and would without it be reread as if it were correct. `blocks` names
+    /// the level-0 blocks handed as stored (#51).
     fn version(&self) -> &'static str {
-        "ktx2-basisu-0.1.0-texture2ddecoder-0.1.2-ruzstd-0.9.1-eac11-dfd-cles"
+        "ktx2-basisu-0.1.0-texture2ddecoder-0.1.2-ruzstd-0.9.1-eac11-dfd-cles-blocks"
     }
     fn extensions(&self) -> &'static [&'static str] {
         &["ktx2"]
@@ -118,12 +118,14 @@ impl ImageDecoder for Ktx2 {
         max_alloc: u64,
     ) -> std::result::Result<ImageDecoded, &'static str> {
         let surface = header::parse(bytes)?;
-        let mut image = if surface.format == format::UNDEFINED {
-            basis::decode(&surface, bytes, max_alloc)?
+        let (mut image, blocks) = if surface.format == format::UNDEFINED {
+            (basis::decode(&surface, bytes, max_alloc)?, None)
         } else {
             level::decode(&surface, bytes, max_alloc)?
         };
         let notes = declared::apply(&mut image, surface.premultiplied, bytes);
-        Ok(ImageDecoded::new(image, surface.transfer).with_notes(notes))
+        Ok(ImageDecoded::new(image, surface.transfer)
+            .with_notes(notes)
+            .with_blocks(blocks))
     }
 }
