@@ -5,7 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { viewJitterWords } from './jitterWords.ts'
 
-test('a jitter lent with a y offset of 0 (a reference of factor 1) holds −0, a steady image +0', () => {
+test('a jitter lent with a y offset of 0 holds −0, a steady image +0', () => {
   const sample = viewJitterWords([0.25, 0], [0, 0, 0, 0], 0, 3)
   assert.ok(
     Object.is(sample[1], -0),

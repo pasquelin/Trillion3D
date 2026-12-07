@@ -8,7 +8,7 @@ import { createReferenceMean } from './referenceMean.ts'
 import { planarMirrorInView } from '../../modules/planarReflections/engine.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { watchRingGrowth } from '../../gpu/core/readbackRing.ts'
-import { mainWrites, type MainWrites } from '../backend/state/mainWrites.ts'
+import { mainWrites } from '../backend/state/mainWrites.ts'
 
 /** Where one sample of a pixel is taken, in pixels from its centre, x right and y up. */
 export interface SampleOffset {
@@ -41,8 +41,7 @@ export interface ReferenceStand {
    *  fingerprint, the cut and the motion stay those of the still view. */
   sample(offset: SampleOffset): void
   /** After a sample's frame: refused by name where a planar mirror is in the image it drew (`REFERENCE_PLANAR_MIRROR`),
-   *  and where the page wrote the temporal antialiasing since the stand (`REFERENCE_SETTINGS_CHANGED`, `mainWrites`):
-   *  a pass it turned on again would put its history into the mean. */
+   *  and where the page wrote the temporal antialiasing since the stand (`REFERENCE_SETTINGS_CHANGED`). */
   sampleDrawn(): void
   /** The main view as it was: the render scale, the temporal antialiasing and the terms asked given back, no jitter nor
    *  mean lent — the mean's targets destroyed —, no draw forced, the readback rings back to what they held at the stand
@@ -62,11 +61,10 @@ function refuseMirror(rt: WebgpuPagesRuntime, mirrorInView: typeof planarMirrorI
   )
 }
 
-/** Refuses the samples where the page wrote the temporal antialiasing since the stand (`writes` past `stood`), the
- *  value it held included: a level it turned on again draws a sample through its history, the mean no longer the
- *  samples' alone. */
-function refuseSettings(writes: MainWrites, stood: MainWrites) {
-  if (writes.temporal === stood.temporal) return
+/** Refuses the samples once the page wrote the temporal antialiasing since the stand (`mainWrites`), the value it held
+ *  included: a level it turned on again draws a sample through its history, the mean no longer the samples' alone. */
+function refuseSettings(pageWroteTemporal: boolean) {
+  if (!pageWroteTemporal) return
   throw new EngineError(
     'REFERENCE_SETTINGS_CHANGED',
     'The page wrote the temporal antialiasing while the reference drew its samples: no reference is drawn',
@@ -99,6 +97,7 @@ export function standReference(
   // The writes counted once the stand's own are: one past them is the page's, which its release keeps.
   const writes = mainWrites(rt),
     stood = { ...writes }
+  const pageWroteTemporal = () => writes.temporal !== stood.temporal
   const { overrides } = main,
     jitter = createLentJitter()
   main.overrides = { ...overrides, jitter }
@@ -124,14 +123,14 @@ export function standReference(
     },
     sampleDrawn() {
       refuseMirror(rt, mirrorInView)
-      refuseSettings(writes, stood)
+      refuseSettings(pageWroteTemporal())
     },
     release() {
       // What it set goes back where the page wrote nothing since: a scale or a level it wrote meanwhile stays, the
       // very value the stand set included.
       hold.asks = asks
       if (scaled && writes.scale === stood.scale) setMainRenderScale(rt, scale)
-      if (writes.temporal === stood.temporal) setWebgpuTemporalAntialiasing(rt, level)
+      if (!pageWroteTemporal()) setWebgpuTemporalAntialiasing(rt, level)
       // Only what it lent goes back, the jitter and the mean: what else the view's overrides came to hold meanwhile stays.
       const { jitter: lent, mean: summed, ...rest } = main.overrides
       const back = lent === jitter ? overrides.jitter : lent
