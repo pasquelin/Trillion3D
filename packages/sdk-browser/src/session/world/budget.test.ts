@@ -223,6 +223,8 @@ test('a geometry pool is whole bytes above zero, written or given at the worldâ€
   assert.equal(handle.geometryPool, 1, 'a byte, the least pool')
   for (const bytes of [0, -1, Number.NaN, Infinity])
     assert.throws(() => worldPools({ geometryPoolBytes: bytes }), /INVALID_GEOMETRY_POOL_BUDGET/)
+  for (const bytes of [0, -1, Number.NaN, Infinity])
+    assert.throws(() => worldPools({ texturePoolBytes: bytes }), /INVALID_TEXTURE_POOL_BUDGET/)
   // The texture pool's the same: refused by name, never handed on.
   for (const bytes of [0, -5, Number.NaN, Infinity])
     assert.throws(() => (handle.texturePool = bytes), /INVALID_TEXTURE_POOL_BUDGET/, `${bytes}`)
@@ -248,4 +250,54 @@ test('the deviceâ€™s ceiling, once a session says it, holds the pool asked and i
   )
   handle.geometryPool = 3 * GIB
   assert.equal(handle.geometryPool, 2 * GIB)
+  // The ceiling is that session's: the pool asked stays as asked, a later session on another scene
+  // reads none until it says its own.
+  assert.equal(pools.geometryPool, 3 * GIB, 'the ask is never the ceiling')
+  const next = sessionPools(pools)
+  assert.equal(handle.geometryPoolCeiling, Infinity, 'a new session has said none yet')
+  assert.equal(handle.geometryPool, 3 * GIB)
+  // A device whose binding the roots alone fill leaves the streaming slots a byte, the ask whole.
+  assert.equal(next.admitGpuMemory({ ...NOTHING_HELD, geometryCeiling: 0 }).geometryPoolBytes, 1)
+  assert.equal(pools.geometryPool, 3 * GIB)
+})
+
+test('a pool written takes the room the other pool is drawn at, not the one it was asked at', () => {
+  // The texture pool asked at 512 MiB under a large total, then the total cut to 300 MiB: the
+  // texture pool is drawn at its 150 MiB share, and the geometry pool may take the rest.
+  const handle = budget(null)
+  handle.gpu = FIXED + 2 * GIB
+  handle.texturePool = 512 * MIB
+  handle.gpu = FIXED + 300 * MIB
+  handle.geometryPool = 100 * MIB
+  assert.equal(handle.geometryPool, 100 * MIB)
+  const other = budget(null)
+  other.gpu = FIXED + 2 * GIB
+  other.geometryPool = GIB
+  other.gpu = FIXED + 300 * MIB
+  other.texturePool = 100 * MIB
+  assert.equal(other.texturePool, 100 * MIB)
+})
+
+test('under a total the page set, a session opens on the pools as drawn, never past their share', () => {
+  const pools = worldPools()
+  const handle = budget(null, {}, pools)
+  handle.gpu = FIXED + 200 * MIB
+  // Nothing asked: the shares, not the defaults the session would take of itself.
+  const opened = sessionPools(pools)
+  assert.deepEqual(
+    [opened.geometryPoolBytes, opened.texturePoolBytes],
+    [handle.split.geometryPool, handle.split.texturePool],
+  )
+  assert.ok(opened.geometryPoolBytes! + opened.texturePoolBytes! <= 200 * MIB)
+  // Asked past the share before the total was cut: the share.
+  const asked = worldPools({ geometryPoolBytes: GIB, texturePoolBytes: 512 * MIB })
+  const cut = budget(null, {}, asked)
+  cut.gpu = FIXED + 200 * MIB
+  const reopened = sessionPools(asked)
+  assert.deepEqual(
+    [reopened.geometryPoolBytes, reopened.texturePoolBytes],
+    [cut.split.geometryPool, cut.split.texturePool],
+  )
+  // The default total funds the pools asked: a session opens on them as asked.
+  assert.equal(sessionPools(worldPools({ geometryPoolBytes: GIB })).geometryPoolBytes, GIB)
 })
