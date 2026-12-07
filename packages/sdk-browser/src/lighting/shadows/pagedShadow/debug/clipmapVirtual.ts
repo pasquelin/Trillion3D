@@ -3,11 +3,11 @@ import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { retire, retireOrDestroy } from '../../../../gpu/core/frameRetire.ts'
 import { DISPLAY_FORMAT } from '../../../../scene/targetFormats.ts'
 import {
-  SCREEN_PASS_VERTEX,
   drawScreenPass,
   screenPassPipeline,
   screenPassReady,
 } from '../../../../diagnostic/see/screenPass.ts'
+import { FULLSCREEN_VERTEX } from '../../../../gpu/shader/fullscreenTriangle.ts'
 import { PAGED_SHADOW_CONSTANTS_WGSL } from '../constants.ts'
 import type { PagedShadowLayout } from '../layout.ts'
 import { PAGED_SHADOW_PAGE_LOOKUP_WGSL } from '../pageTableWgsl.ts'
@@ -19,6 +19,7 @@ import {
   type PagedShadowBindingSpec,
 } from '../resources.ts'
 import { clipmapVirtualSpaceAsked } from '../../../../modules/instruments/engine.ts'
+import { uniformBuffer } from '../../../../gpu/core/uniformBlock.ts'
 
 /** The pixels of black round the square the clipmap is drawn in. */
 const BORDER = 2
@@ -78,7 +79,6 @@ fn clipmapColor(pixelUv:vec2f)->vec3f{
  }
  return color;
 }
-${SCREEN_PASS_VERTEX}
 @fragment fn fsClipmapDesaturate(@builtin(position) position:vec4f)->@location(0) vec4f{
  let scene=textureLoad(sceneCopy,vec2i(position.xy),0);
  return vec4f(vec3f(pagedShadowGrayscale(scene.rgb)),scene.a);
@@ -98,6 +98,7 @@ export const clipmapVirtualSpaceWgsl = (layout: PagedShadowLayout) =>
     pagedShadowIntToColor,
     pagedShadowGrayscale,
     pagedShadowBindingsWgsl(0, SPECS, layout),
+    FULLSCREEN_VERTEX,
   ])
 
 const PASS_DESATURATE = 'Trillion3D shadow clipmap desaturate'
@@ -160,10 +161,7 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice, layout: PagedShadowL
         'fsClipmapVirtualSpace',
         pipelineLayout,
       ),
-      params: device.createBuffer({
-        size: 16,
-        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-      }),
+      params: uniformBuffer(device, `${PASS_CLIPMAP} parameters`, 16),
     }),
   )
   return state

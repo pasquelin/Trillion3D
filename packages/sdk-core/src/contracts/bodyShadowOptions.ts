@@ -1,4 +1,5 @@
 import { DEG2RAD } from '../../../math/src/constants.ts'
+import { isFiniteTuple } from '../../../math/src/scalar/allFinite.ts'
 import {
   flagSetting as flag,
   nonNegativeSetting as nonNegative,
@@ -136,22 +137,19 @@ export type ShadowCapsuleBody =
       readonly rotation: readonly [number, number, number, number]
     }
 
-const isVector = (value: unknown, length: number): value is readonly number[] =>
-  Array.isArray(value) && value.length === length && value.every(Number.isFinite)
-
 /** Whether `value` is one shape of a shadow body: a sphere or a capsule of a bone, with a centre and a radius above 0, a capsule also a length of at least 0 and a rotation. */
 function isShadowCapsuleBody(value: unknown): value is ShadowCapsuleBody {
   if (typeof value !== 'object' || value === null) return false
   const body = value as Record<string, unknown>
   if (typeof body.bone !== 'string' || !body.bone) return false
-  if (!isVector(body.center, 3) || typeof body.radius !== 'number' || !(body.radius > 0))
+  if (!isFiniteTuple(body.center, 3) || typeof body.radius !== 'number' || !(body.radius > 0))
     return false
   if (body.kind === 'sphere') return true
   return (
     body.kind === 'capsule' &&
     typeof body.length === 'number' &&
     body.length >= 0 &&
-    isVector(body.rotation, 4)
+    isFiniteTuple(body.rotation, 4)
   )
 }
 

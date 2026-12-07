@@ -101,7 +101,7 @@ test('the translucent cloud shade is the forward light’s map and block, made o
   store.add(sun('moon', { atmosphereSunIndex: 1 }))
   const rt = {
     run: { frame: 1 },
-    lights: { store },
+    lights: { store, lampsOn: true },
     gpu: {},
     vis: { blendPipelines: { reads: { clouds: true, fog: false } } },
     blendState: { cloudShade: true },

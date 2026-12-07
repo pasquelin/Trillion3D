@@ -49,6 +49,7 @@ import { sendWords } from '../../../placement/roots/rootListPass.ts'
 import { askCasts, castsWalked, takeCastWalk, walkSubmitted } from './castDiffList.ts'
 import { commitOnSubmit } from '../../../gpu/core/frameRetire.ts'
 import { destroyCastDiffGpu, gpus } from './release.ts'
+import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
 const LABEL = `${PAGED_SHADOW_PASS_PREFIX}castDiff`
 const DIFF_PASS: GPUComputePassDescriptor = { label: LABEL }
@@ -87,11 +88,7 @@ export interface CastDiffAsk {
  *  buffers, and what the submit of a walk's command buffer tells — its state run counted, the
  *  arrivals it carried from `mobility` told. */
 function createCastDiffGpu(device: GPUDevice, casts: CastChanges, mobility: ShadowMobility) {
-  const params = device.createBuffer({
-    label: `${LABEL}.params`,
-    size: CAST_DIFF_PARAMS_BYTES,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const params = uniformBuffer(device, `${LABEL}.params`, CAST_DIFF_PARAMS_BYTES)
   const named: GPUBufferBinding[] = Array.from({ length: 9 }, () => ({ buffer: params })),
     held = heldGroup(),
     heldState = heldGroup()

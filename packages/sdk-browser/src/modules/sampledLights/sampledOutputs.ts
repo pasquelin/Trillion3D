@@ -8,18 +8,17 @@
  * at the module's stop (`forgetSampled`).
  */
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
-import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { noiseFrame } from '../../frame/render/noiseFrame.ts'
-import type { HairNodes, HairVoxelSet, HairVoxelSettings } from '../hair/view/engine.ts'
 import type {
   PagedShadowMarkingFrontSamples,
   PagedShadowMarkingSamples,
 } from '../shadows/engine.ts'
-import type { Cascade } from '../translucentLightVolume/engine.ts'
 import { SAMPLED_GROUP } from '../../lighting/lightSampling/layout.ts'
 import type { SampledSamples } from './sampledLights.ts'
 import type { SampledVolumeBinding } from './volume.ts'
+import type { encodeSampledHair, sampledHairReady } from './hairFrame.ts'
+import type { sampleTranslucencyCells } from './volumeFrame.ts'
 
 /** Whether the last lit pass of a runtime was lit with the sampled light: only then do the lit passes
  *  leave the lights to it (`sampledLightsKey`). None for a runtime whose code is absent, or whose
@@ -144,22 +143,32 @@ export function letGoEarlySamples(rt: WebgpuPagesRuntime) {
   letGoEarly(early.front.get(rt))
 }
 
-/** The fog's volume each runtime's last image drew its samples into. */
-const fogVolumes = new WeakMap<WebgpuPagesRuntime, SampledVolumeBinding>()
+/** The fog's volume each runtime's last image drew its samples into, and the session's frame it
+ *  drew them in (`run.frame`): the binding's own number is its view's (`run.viewFrames`), which another
+ *  view's frame may share. Written in place. */
+const fogVolumes = new WeakMap<
+  WebgpuPagesRuntime,
+  { binding: SampledVolumeBinding | undefined; frame: number }
+>()
 
-/** Keeps the fog's volume this image drew, `undefined` where it drew none. */
+/** Keeps the fog's volume this image drew, `undefined` where it drew none: its record then marked
+ *  stale (no frame is -1) and the volume let go, the record kept to be written again in place. */
 export function holdVolumeFog(rt: WebgpuPagesRuntime, binding: SampledVolumeBinding | undefined) {
-  if (binding) fogVolumes.set(rt, binding)
-  else fogVolumes.delete(rt)
+  const held = fogVolumes.get(rt)
+  const frame = binding ? rt.run.frame : -1
+  if (held) {
+    held.binding = binding
+    held.frame = frame
+  } else if (binding) fogVolumes.set(rt, { binding, frame })
 }
 
 /** The fog's volume of this image if its samples were drawn: what the fog's scatter and the
  *  translucent light volume's injection read. */
 export function sampledVolumeFog(rt: WebgpuPagesRuntime) {
-  const binding = fogVolumes.get(rt)
-  return binding && binding.drawn === binding.image && binding.image === rt.run.frame
-    ? binding
-    : undefined
+  const held = fogVolumes.get(rt)
+  if (!held || held.frame !== rt.run.frame) return undefined
+  const { binding } = held
+  return binding && binding.drawn === binding.image ? binding : undefined
 }
 
 /** The draws of the strands' samples the hair's lighting reads, and how many each sample holds. */
@@ -173,28 +182,9 @@ export interface SampledHair {
 /** What the code lends the owners that call it inside their own passes, once it arrived: the
  *  translucent light volume's own cells sampled into its injection's pass, and the hair strands' draws. */
 export interface SampledLent {
-  translucencyCells(
-    rt: WebgpuPagesRuntime,
-    cam: EngineCamera,
-    pass: GPUComputePassEncoder,
-    cascades: readonly Cascade[],
-    dim: number,
-  ): SampledVolumeBinding | undefined
-  hairReady(
-    rt: WebgpuPagesRuntime,
-    device: GPUDevice,
-    voxel: HairVoxelSettings | undefined,
-  ): boolean
-  encodeHair(
-    rt: WebgpuPagesRuntime,
-    device: GPUDevice,
-    encoder: GPUCommandEncoder,
-    nodes: HairNodes,
-    viewBuffer: GPUBuffer,
-    eye: ArrayLike<number>,
-    voxels: { set: HairVoxelSet; settings: HairVoxelSettings } | undefined,
-    fibre: { lut: GPUTextureView; sampler: GPUSampler; components: number },
-  ): SampledHair
+  readonly translucencyCells: typeof sampleTranslucencyCells
+  readonly hairReady: typeof sampledHairReady
+  readonly encodeHair: typeof encodeSampledHair
 }
 
 /** What the code lent, none before it arrived. */

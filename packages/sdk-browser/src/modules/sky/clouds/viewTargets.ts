@@ -5,6 +5,7 @@ import { CLOUD_FORMAT, type ImageSize, type Size } from './reconstructLayout.ts'
 import { createCloudViewState } from './reconstruct.ts'
 import { CLOUD_DEPTH_RANGE_FORMAT } from './traceWgsl.ts'
 import type { CloudDrawn } from './viewChoice.ts'
+import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
 /**
  * THE IMAGES OF A VIEW'S CLOUDS, made when an image first asks for them and kept while their sizes
@@ -235,11 +236,7 @@ function passResources(device: GPUDevice) {
     block(slot: string, floats: number): GPUBuffer {
       let buffer = blocks.get(slot)
       if (!buffer) {
-        buffer = device.createBuffer({
-          label: `Trillion3D cloud ${slot}`,
-          size: floats * 4,
-          usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-        })
+        buffer = uniformBuffer(device, `Trillion3D cloud ${slot}`, floats * 4)
         blocks.set(slot, buffer)
       }
       return buffer

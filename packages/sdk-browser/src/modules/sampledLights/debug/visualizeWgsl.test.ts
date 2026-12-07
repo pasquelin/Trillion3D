@@ -9,10 +9,11 @@ import {
   TILE_NAMES,
 } from './tileOverlay.ts'
 import { SAMPLED_TILE, SAMPLED_TILE_MODES } from '../../../lighting/lightSampling/parameters.ts'
+import { FULLSCREEN_ENTRY } from '../../../gpu/shader/fullscreenTriangle.ts'
 
 test('the visualize program has its fragment and vertex entries and each denoiser view', () => {
   assert.ok(VISUALIZE_WGSL.includes(`fn ${VISUALIZE_ENTRY}(`))
-  assert.ok(VISUALIZE_WGSL.includes('@vertex fn screenPassVs('))
+  assert.ok(VISUALIZE_WGSL.includes(`@vertex fn ${FULLSCREEN_ENTRY}(`))
   for (const view of Object.values(VISUALIZE).filter((v) => v >= 6))
     assert.ok(VISUALIZE_WGSL.includes(`mode==${view}u`), `view ${view}`)
   assert.ok(!VISUALIZE_WGSL.includes('`'))

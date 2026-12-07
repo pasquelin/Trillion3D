@@ -28,6 +28,7 @@ import {
   SMALL_DEPTH_WGSL,
   smallDepthSize,
 } from './hardwareOcclusionWgsl.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /** The boxes' vertex stage on its own layout, prepared off the frame once a device: depth tested against the depth the image drew, nothing written, no face culled. */
 const boxPipeline = oncePerDevice((device: GPUDevice) =>
@@ -144,11 +145,7 @@ function smallDepthFor(
     format: DEPTH_FORMAT,
     usage: GPUTextureUsage.RENDER_ATTACHMENT,
   })
-  const last = device.createBuffer({
-    label: 'Trillion3D hardware occlusion small depth clamp',
-    size: 8,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const last = uniformBuffer(device, 'Trillion3D hardware occlusion small depth clamp', 8)
   device.queue.writeBuffer(last, 0, new Uint32Array([size[0] - 1, size[1] - 1]))
   const group = device.createBindGroup({
     layout: pipeline.getBindGroupLayout(0),

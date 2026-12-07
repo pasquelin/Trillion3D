@@ -43,6 +43,7 @@ import {
 import { cameraAxes, rectSymbol, sphereSymbol, spotSymbol } from './symbols.ts'
 import { lerp } from '../../../../../../math/src/scalar/reals.ts'
 import { maxOf } from '../../../../../../math/src/sequence/lists.ts'
+import { uniformBuffer } from '../../../../gpu/core/uniformBlock.ts'
 
 /** `GPUShaderStage.FRAGMENT`, written in the clear. */
 const FRAGMENT = 2
@@ -316,11 +317,11 @@ function heatmapPass(device: GPUDevice) {
       HEATMAP_ENTRY,
       device.createPipelineLayout({ bindGroupLayouts: [layout] }),
     ),
-    block: device.createBuffer({
-      label: 'Trillion3D light complexity heat map block',
-      size: HEATMAP_BLOCK_WORDS * 4,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    }),
+    block: uniformBuffer(
+      device,
+      'Trillion3D light complexity heat map block',
+      HEATMAP_BLOCK_WORDS * 4,
+    ),
   }
 }
 

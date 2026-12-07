@@ -79,6 +79,13 @@ export interface WebgpuLightState {
   /** The most casters a frame found and the room they are listed in, followed for the session
    *  (`../../../lighting/shadows/casters/casterRoom.ts`), whatever shadow set draws. */
   casterPeak: PagedShadowCasterPeak
+  /** Whether the lights shine this image (`lampsShine`, the setting `directLights`), followed at the
+   *  image's entry (`followLamps`): off, the buffer goes up with no light counted. */
+  lampsOn: boolean
+  /** How many times `lampsOn` turned: a turn is a change of the light's transport
+   *  (`lightTransportEpoch`), as a light added or removed is, and writes the buffer again
+   *  (`uploadedEpoch`). */
+  lampsTurns: number
   uploadedEpoch: number // store revision already pushed: an image with no change writes nothing
   /** The simple lights' epoch already pushed (`SimpleLights.epoch`). */
   uploadedSimple: number
@@ -116,6 +123,8 @@ export function createWebgpuLightState(store?: SceneLightStore): WebgpuLightStat
     casts: undefined,
     casters: undefined,
     casterPeak: createCasterPeak(),
+    lampsOn: true,
+    lampsTurns: 0,
     uploadedEpoch: 0,
     uploadedSimple: -1,
     drawn: createDrawnLights(),
@@ -125,6 +134,12 @@ export function createWebgpuLightState(store?: SceneLightStore): WebgpuLightStat
     firstFrameLogged: false,
   }
 }
+
+/** The light's transport as the probes and the surface atlas's lighting follow it: the store's
+ *  (`SceneLightStore.transportEpoch`), moved too by each turn of the lights on or off
+ *  (`lampsTurns`), so what bounced of a light gone is traced again. */
+export const lightTransportEpoch = ({ store, lampsTurns }: WebgpuLightState) =>
+  store.transportEpoch + lampsTurns
 
 /**
  * True while the shadows can still change what the image shows: the paged shadow maps still
@@ -153,6 +168,13 @@ export function shadowsArrived(lights: WebgpuLightState) {
 export const shadowsAwaited = (lights: WebgpuLightState, pictured: boolean) =>
   pictured ? shadowsUnsettled(lights) : !shadowsArrived(lights)
 
-/** The paged shadow maps the image waits for: none in a scene without a shadow light or an unlit view. */
-const mapsWaitedFor = ({ store, pagedShadow }: WebgpuLightState) =>
-  pagedShadow && store.count && !store.unlit ? pagedShadow : undefined
+/** The rank of the directional light the image's lights shine with — the one the forward readers
+ *  take (`SceneLightStore.forwardDirectionalSlot`) —, −1 while they are off (`lampsOn`): the light
+ *  buffer then holds none to read. */
+export const shiningSunSlot = ({ store, lampsOn }: Pick<WebgpuLightState, 'store' | 'lampsOn'>) =>
+  lampsOn ? store.forwardDirectionalSlot : -1
+
+/** The paged shadow maps the image waits for: none in a scene without a shadow light, an unlit view or
+ *  an image whose lights are off (`lampsOn`). */
+const mapsWaitedFor = ({ store, pagedShadow, lampsOn }: WebgpuLightState) =>
+  pagedShadow && store.count && !store.unlit && lampsOn ? pagedShadow : undefined
