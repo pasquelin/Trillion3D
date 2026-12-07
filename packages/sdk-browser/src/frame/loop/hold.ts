@@ -73,11 +73,19 @@ function movedBecause({ gate }: WebgpuPagesRuntime['run']) {
   return moved >= 0 ? BECAUSE.scene + moved : hold.unarmed
 }
 
+/** Whether the drawn view moved since its kept image (`viewMoved`), a view that kept one: the cause of
+ *  the image, which names it before the work the move leaves unsettled (a cut taken under the camera
+ *  before, `cutMoving`). The first image is its own cause (`firstImage`). */
+function viewMoves({ gate }: WebgpuPagesRuntime['run']) {
+  const { hold } = gate
+  return hold.unarmed !== BECAUSE.firstImage && hold.viewMoved(gate.revisions)
+}
+
 /**
  * Whether this image is held, and why not: the view stands (`gate.held`), nothing is unsettled, nothing draws it every image (read only then), and it is not the final
  * image of its establishment (`beginNoiseImage`), which is drawn once more, at the canonical phase of the noise, before the view is held on it. `because` is the reason
- * it is drawn by (`DRAWN_BECAUSE`), -1 when it is held: the term (its index), the first work unsettled, why the view does not stand (`movedBecause`), the noise's clock
- * changed.
+ * it is drawn by (`DRAWN_BECAUSE`), -1 when it is held: the term (its index), the view that moved (`viewMoves`), the first work unsettled, why the view does not stand
+ * (`movedBecause`), the noise's clock changed. The reason only names the image: whether it is drawn is decided above it, the same whatever the name.
  */
 function holdDecision(rt: WebgpuPagesRuntime) {
   const { run } = rt
@@ -91,13 +99,15 @@ function holdDecision(rt: WebgpuPagesRuntime) {
   const because =
     term >= 0
       ? term
-      : unsettled
-        ? BECAUSE.lost + lowestBit(unsettled)
-        : !held
-          ? movedBecause(run)
-          : run.gate.hold.noise.changed
-            ? BECAUSE.noiseClock
-            : -1
+      : !held && viewMoves(run)
+        ? BECAUSE.view
+        : unsettled
+          ? BECAUSE.lost + lowestBit(unsettled)
+          : !held
+            ? movedBecause(run)
+            : run.gate.hold.noise.changed
+              ? BECAUSE.noiseClock
+              : -1
   return { unsettled, established, because }
 }
 

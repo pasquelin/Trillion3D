@@ -248,6 +248,19 @@ test('an image after a change, kept once, confirms it; one whose last two images
   assert.equal(rt.run.drawnBecause, 'unstable', 'the last two images’ work differed')
 })
 
+test('a camera that moves draws its image for the view, the cut it moves owed by it all the same', () => {
+  const { rt, device } = establishedRt()
+  // The camera moved: its view revision, and the cut taken under the camera before it (`cutMoving`).
+  rt.run.gate.breakView(CAUSE.viewMoved)
+  rt.run.cutPosesHeld = false
+  assert.equal(holdFrame(rt, device), false)
+  assert.equal(rt.run.drawnBecause, 'view', 'the view moved: the cause, before the cut it moves')
+  // The camera stands again: the cut still read under the last pose is the work drawn for.
+  keptImage(rt)
+  assert.equal(holdFrame(rt, device), false)
+  assert.equal(rt.run.drawnBecause, 'cutMoving', 'a view that stands, its cut still moving')
+})
+
 test('while the world’s clock stands, an established view is held through a term and a work owed to a clock alone, and drawn again by them once it runs', () => {
   // A material graph that animates (a term), the beauty image's exposure still adapting on the
   // world's seconds (a work).
