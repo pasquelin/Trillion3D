@@ -36,8 +36,9 @@ const meanOf = async () => {
   return mean
 }
 
-/** A runtime of the state the stand reads, its main view drawn `width × height` at `bounds` (1 asked, at 1), the page having asked
- *  `scale`, its temporal antialiasing at `level`. */
+/** A runtime of the state the stand reads: its main view's render-scale bounds `bounds` (at 1 by default), the scale the
+ *  page asked `scale` (none by default), its temporal antialiasing at `level` (off by default), its last image drawn at
+ *  scale 1, its targets 8 × 4, lit (`beauty`) and drawn by no capture. */
 function runtime(bounds = { auto: false, min: 1, max: 1 }, scale?: unknown, level = 'off') {
   const asked: unknown[] = [],
     jumps: unknown[] = [],
@@ -61,6 +62,7 @@ function runtime(bounds = { auto: false, min: 1, max: 1 }, scale?: unknown, leve
       frame: 41 + FRAMES_NOT_DRAWN,
       viewImages: 41,
       viewFrames: 41 + FRAMES_NOT_DRAWN,
+      diagnostic: 'beauty',
       gate: {
         hold: createFrameHold(1, 0),
         temporalRevision: 7,
@@ -69,6 +71,8 @@ function runtime(bounds = { auto: false, min: 1, max: 1 }, scale?: unknown, leve
       },
     },
     capabilities: { unsupported: [] },
+    capture: { capturing: false },
+    context: {},
     gpu: {
       temporalLevel: level,
       targetSize: [8, 4],
@@ -149,20 +153,21 @@ test('the exposure jumps at each frame of the hold, is kept from the samples on,
   assert.equal(rt.timing.forced.every, NEVER)
 })
 
-test('the render scale is set to 1 only where the page asked another', () => {
+test('the render scale is set to 1 wherever the page has not asked it already, whatever bounds the canvas holds', () => {
   assert.deepEqual(runtime().asked, [])
-  standReference(runtime().rt, meanOf)
-  for (const bounds of [
-    { auto: true, min: 0.5, max: 1 },
-    { auto: false, min: 0.5, max: 0.5 },
-  ]) {
-    const { rt, asked } = runtime(bounds)
+  for (const [bounds, scale] of [
+    // A canvas that grew, no scale asked: its bounds at 1 now, below it at the next size.
+    [{ auto: true, min: 1, max: 1 }, undefined],
+    [{ auto: true, min: 0.5, max: 1 }, 'auto'],
+    [{ auto: false, min: 0.5, max: 0.5 }, 0.5],
+  ] as const) {
+    const { rt, asked } = runtime(bounds, scale)
     standReference(rt, meanOf)
-    assert.deepEqual(asked, [1])
+    assert.deepEqual(asked, [1], `${scale}`)
   }
-  const kept = runtime()
+  const kept = runtime(undefined, 1)
   standReference(kept.rt, meanOf)
-  assert.deepEqual(kept.asked, [], 'a view at 1 keeps its hold')
+  assert.deepEqual(kept.asked, [], 'a view the page asked at 1 keeps its hold')
 })
 
 test('the release takes back only the jitter it lent: an override the page wrote during the capture stays', () => {
@@ -298,5 +303,39 @@ test('the temporal antialiasing turned on again during the hold refuses the refe
   const stand = standReference(rt, meanOf)
   setWebgpuTemporalAntialiasing(rt, 'max')
   await assert.rejects(stand.beginSamples(), { code: 'REFERENCE_SETTINGS_CHANGED' })
+  stand.release()
+})
+
+test('the temporal antialiasing asked but bypassed by the view drawn (`no-temporal-aa`) does not refuse the samples', async () => {
+  const { rt } = runtime(undefined, 1, 'off')
+  const stand = standReference(rt, meanOf)
+  setWebgpuTemporalAntialiasing(rt, 'max')
+  Object.assign(rt.run, { diagnostic: 'no-temporal-aa' })
+  await stand.beginSamples()
+  stand.sample({ x: 0.25, y: 0.25 })
+  assert.doesNotThrow(() => stand.sampleDrawn())
+  stand.release()
+})
+
+test('a sample drawn below 1 while the scale asked is 1 is a view not held yet, its targets at 1 not granted', async () => {
+  const { rt, main } = runtime(undefined, 1, 'off')
+  const stand = standReference(rt, meanOf)
+  await stand.beginSamples()
+  stand.sample({ x: 0.25, y: 0.25 })
+  main.scale.drawn = 0.75
+  assert.throws(() => stand.sampleDrawn(), {
+    code: 'REFERENCE_NOT_HELD',
+    details: { reason: 'targetsAwaited', drawn: 0.75, verdict: null },
+  })
+  stand.release()
+})
+
+test('bounds below 1 that scale no targets, a capture drawn aside, do not refuse the samples’ start', async () => {
+  const { rt, main } = runtime(undefined, 1, 'off')
+  const stand = standReference(rt, meanOf)
+  main.scale.bounds = { auto: true, min: 0.5, max: 1 }
+  Object.assign(rt.capture, { capturing: true })
+  await assert.doesNotReject(stand.beginSamples())
+  Object.assign(rt.capture, { capturing: false })
   stand.release()
 })

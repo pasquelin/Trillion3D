@@ -212,7 +212,7 @@ export const refusedWhileDrawing = <T>(
  * name where the device cannot hold the mean (`REFERENCE_TOO_LARGE`), while the view does not hold
  * (`REFERENCE_NOT_HELD`), while the shadows draw coarser than they ask (`REFERENCE_SHADOWS_REDUCED`),
  * while a planar mirror is in view (`REFERENCE_PLANAR_MIRROR`), for an image sample drawn with the
- * temporal antialiasing on or a render scale other than 1 (`REFERENCE_SETTINGS_CHANGED`), when a
+ * temporal antialiasing on or a render scale other than 1, while the samples draw or from their start on (`REFERENCE_SETTINGS_CHANGED`), when a
  * sample draws no image or the samples run past `mode.samplesSeconds` (`REFERENCE_SAMPLE_NOT_DRAWN`),
  * when the canvas changes size (`REFERENCE_CANVAS_RESIZED`), while another capture of the session runs (`REFERENCE_CAPTURE_BUSY`), and
  * where `asked` is not the size the view holds, before any sample (`CAPTURE_SIZE`). Records what it
