@@ -76,7 +76,8 @@ fn forwardFront(position:vec4f,front:bool)->bool{
 }
 fn forwardFrontTraced(position:vec4f)->Reflected{
  let t=textureLoad(frontTraced,vec2i(position.xy));
- return Reflected(frontUnpack(t.x),frontUnpack(t.y));
+ // The front layer holds its light under the image's pre-exposure: the host's (\`preExposedWgsl\`) takes it out.
+ return Reflected(unPreExposed(frontUnpack(t.x)),unPreExposed(frontUnpack(t.y)));
 }
 /** What a fragment at framebuffer \`position\` reflects of \`P\`, of normal \`N\` and roughness \`rough\`, seen from
  *  \`V\`: the front's traced radiance where \`front\` lets it be the front surface and its depth is that one's. */

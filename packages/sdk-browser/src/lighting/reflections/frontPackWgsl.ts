@@ -2,7 +2,7 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { maxChannel } from '../../../../math/src/wgsl/sampling.ts'
 
 /**
- * The front layer's codec (`FRONT_TRACED_FORMAT`, `frontLayer.ts`): a radiance on a shared exponent,
+ * The front layer's codec (`FRONT_TRACED_FORMAT`, `frontLayer.ts`): a radiance, under the image's pre-exposure, on a shared exponent,
  * nine bits a channel (rgb9e5), a colour in one word. One home: the reflections' accumulation packs
  * (`temporalWgsl.ts`), the forward fragments unpack (`forwardTrace`).
  */
