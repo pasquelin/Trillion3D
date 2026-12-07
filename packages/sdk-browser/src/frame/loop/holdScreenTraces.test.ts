@@ -7,7 +7,6 @@ import assert from 'node:assert/strict'
 import { unsettledMask, unsettledReasons } from './unsettled.ts'
 import { reflectionsStagedRt } from './reflectionsStaged.fixture.ts'
 import { imagesToForget } from '../../lighting/bounce/screen/historyReady.ts'
-import { defaultReflections } from '../../../../sdk-core/src/contracts/reflectionResolve.ts'
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import {
   SCREEN_SPACE_TRACING_RULES,
