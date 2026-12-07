@@ -81,7 +81,7 @@ test('a chunk whose failure the browser keeps lands once the network is back, as
   assert.deepEqual(loaded.value, { name: 'ragdoll catalogue' })
   assert.equal(asked.length, 2)
   const again = new URL(asked[1] ?? '')
-  assert.equal(again.href.slice(0, url.length), url, 'its own chunk, from its own origin')
+  assert.ok(again.href.startsWith(url), 'its own chunk, from its own origin')
   assert.notEqual(again.hash, '', 'at an address of its own, by a fragment the server never sees')
 })
 
