@@ -38,14 +38,13 @@ export function chromePagesOf(proof: string, source: string): string[] {
       const name = besideProof(node.initializer)
       if (name !== null) constants.set(node.name.text, name)
     }
-    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
+    if (
+      ts.isCallExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      node.expression.text === 'inChrome'
+    ) {
       const [page] = node.arguments
-      const name =
-        node.expression.text !== 'inChrome'
-          ? null
-          : page && ts.isIdentifier(page)
-            ? (constants.get(page.text) ?? null)
-            : besideProof(page)
+      const name = page && ts.isIdentifier(page) ? constants.get(page.text) : besideProof(page)
       if (name?.endsWith('.ts')) pages.add(posix.join(posix.dirname(proof), name))
     }
     ts.forEachChild(node, visit)
