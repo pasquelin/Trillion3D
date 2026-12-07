@@ -97,7 +97,7 @@ const TEMPORAL_FILTER_TEXT = ` // The filtered image: the plus of five, weighted
 
 /** The aliasing taken back, the blend of the history with the filtered image, and the stochastic rounding into the history's format. */
 const TEMPORAL_BLEND_TEXT = ` // The aliasing taken back where the history blurred the image.
- let contrast=lumaMax-lumaMin;
+ let contrast=(lumaMax-lumaMin)*ssView.blur.z;
  let aliasing=saturate(saturate(blur)*0.5+1.0/(1.0+contrast*128.0));
  filtered=mix(filtered,center,aliasing);
  var blend=1.0/${HISTORY_BLEND}.0;

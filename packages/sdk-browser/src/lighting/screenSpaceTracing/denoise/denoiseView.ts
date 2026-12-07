@@ -25,7 +25,8 @@ export const DENOISE_BINDINGS = {
  *    (`../../denoise/`), the image's turn in the cells of the rays' grid `w` (which pixel of its cell the rays were cast from);
  *  - `time`: the frame index modulo 8 `x`, the exposure the signal's brightness is weighted with `y` (its pre-exposure), and, for the shadow denoiser
  *    (`../../denoise/`), the rank of the light in the light buffer `z` and the layer of the suns' mask it is taken into `w`;
- *  - `previous`: the extent in texels of the image before `xy` (the grid's where the size did not change), the history is read over;
+ *  - `previous`: the extent in texels of the image before `xy` (the grid's where the size did not change), the history is read over, and what the
+ *    history's light is multiplied by to be under this image's pre-exposure `z` (1 where the signal is not pre-exposed);
  *  - `rect`: the texels the pass works over, first column and row then one past the last (the grid whole by default; the shadow denoiser's, a light's screen rect), `lastRect` the rect the history was written over.
  */
 const LAYOUT = fieldLayout('DenoiseParams', [
@@ -52,6 +53,7 @@ export interface DenoiseParamsFields {
   spread: number
   frame: number
   exposure: number
+  historyExposure?: number
   light?: number
   slot?: number
   turn?: number
@@ -71,7 +73,12 @@ export function writeDenoiseParams(words: Float32Array, fields: DenoiseParamsFie
   )
   words.set([fields.frame, fields.exposure, fields.light ?? 0, fields.slot ?? 0], at.time)
   words.set(
-    [fields.previousWidth ?? fields.width, fields.previousHeight ?? fields.height, 0, 0],
+    [
+      fields.previousWidth ?? fields.width,
+      fields.previousHeight ?? fields.height,
+      fields.historyExposure ?? 1,
+      0,
+    ],
     at.previous,
   )
   words.set(fields.rect ?? [0, 0, fields.width, fields.height], at.rect)

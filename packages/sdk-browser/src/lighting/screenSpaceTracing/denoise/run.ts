@@ -1,5 +1,6 @@
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { noiseFrame } from '../../../frame/render/noiseFrame.ts'
+import { exposureChange, preExposureOf } from '../../../post/exposure/pre.ts'
 import type { DenoiseRun } from './frame.ts'
 
 /** The denoiser run of this image: its samples, its pre-convolutions and whether it accumulates over the images, numbered among the view's
@@ -11,6 +12,7 @@ export function denoiseRun(
   temporal: boolean,
 ): DenoiseRun {
   const frame = rt.gpu.reflection!.frame
+  const pre = preExposureOf(rt)
   return {
     samples,
     preConvolution,
@@ -18,6 +20,8 @@ export function denoiseRun(
     frame: rt.run.viewImages,
     cut: !!frame.historyCut,
     noiseFrame: noiseFrame(rt) % 8,
-    exposure: frame.preExposure ?? 1,
+    // The signals are held under the image's pre-exposure (`screenSpaceExposure`): weighed as they are, the history brought to it.
+    exposure: 1,
+    historyExposure: exposureChange(pre.now, pre.previous),
   }
 }

@@ -15,6 +15,7 @@ import {
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { viewKey } from '../../frame/backend/state/viewKey.ts'
 import { reflects } from '../../frame/backend/state/viewOverrides.ts'
+import { exposureChange, preExposureOf } from '../../post/exposure/pre.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import type { LandingGate } from '../deferred/compileLedger.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
@@ -332,11 +333,11 @@ function writeViewMatrices(
   multiplyMatrix4(clipToPrevClip, lastViewProjection, clipToWorld)
 }
 
-/** The reflections' four numbers of the view: the parameters' first three, then the held image's pre-exposure undone (the held image is lit multiplied by it; the reflection target is read before it). */
+/** The reflections' four numbers of the view: the parameters' first three, then what the held image's light is multiplied by to be this image's (`held`). */
 const reflectionFields = (
   code: number,
   turn: number,
-  preExposure: number,
+  held: number,
 ): [number, number, number, number] => [
   ...(screenReflectionParams(
     values.screenReflectionIntensity,
@@ -345,8 +346,25 @@ const reflectionFields = (
     false,
     turn,
   ).slice(0, 3) as [number, number, number]),
-  1 / preExposure,
+  held,
 ]
+
+/**
+ * THE SCREEN TRACES' PRE-EXPOSURE: every light they keep — the rays' answers, the reduced image, the reflections and their history, the
+ * indirect light and the denoiser's history — is held under the image's pre-exposure `now`, as the view probes keep theirs, so that their half
+ * floats neither clip a bright light nor lose a dark one's precision. `held`, what the held lit image's light (under its own pre-exposure
+ * `heldUnder`) is multiplied by to be this image's; `history`, what the histories written at the image before (`previous`) are; `weight`, the
+ * scale of the temporal filter's luma weight, which weighs the light as the scene's (its pre-exposure taken out), as before it was kept so.
+ */
+export const screenSpaceExposure = (
+  { now, previous }: { now: number; previous: number },
+  heldUnder: number,
+) => ({
+  now,
+  held: exposureChange(now, heldUnder),
+  history: exposureChange(now, previous),
+  weight: 1 / now,
+})
 
 /** The fields of the view uniform of this image: the matrices, the sizes of the chain, the frame, the reflections' parameters and the temporal filter's jitter. */
 function viewFields(
@@ -369,6 +387,7 @@ function viewFields(
   const frameIndex = noiseFrame(rt) % 8
   const turn = screenReflectionTurn(!!taa?.active, taa?.sample ?? 0, noiseFrame(rt))
   const jitter = frame.jitter ?? [0, 0]
+  const exposure = screenSpaceExposure(preExposureOf(rt), lastHeld.preExposure)
   const chain = reducedColorScaleBias(
     [width, height],
     [width, height],
@@ -393,13 +412,22 @@ function viewFields(
     reduced: [...chain.scaleBias],
     reducedLimit: [chain.uvMax[0], chain.uvMax[1], targets.ratio, 0.5],
     frame: [frameIndex, turn, rt.run.frame, code],
-    reflection: reflectionFields(code, turn, lastHeld.preExposure),
+    reflection: reflectionFields(code, turn, exposure.held),
     tiles: [targets.tilesAcross, targets.tilesDown, 0, screenReflectionTileMaxRoughness(values)],
     minSpecular: values.screenReflectionTilesMinSpecular,
-    preExposure: frame.preExposure ?? 1,
-    sky: [values.screenGiSkyDistance, 1 / lastHeld.preExposure],
-    temporal: [(jitter[0] * width) / 2, (jitter[1] * height) / 2, 1, frame.historyCut ? 1 : 0],
-    blur: [values.screenReflectionFilterSize, values.screenReflectionCatmullRom ? 1 : 0, 1],
+    preExposure: exposure.now,
+    sky: [values.screenGiSkyDistance, exposure.held],
+    temporal: [
+      (jitter[0] * width) / 2,
+      (jitter[1] * height) / 2,
+      exposure.history,
+      frame.historyCut ? 1 : 0,
+    ],
+    blur: [
+      values.screenReflectionFilterSize,
+      values.screenReflectionCatmullRom ? 1 : 0,
+      exposure.weight,
+    ],
   }
 }
 
@@ -580,8 +608,8 @@ export function encodeScreenSpaceReflections(
  * THE SCREEN INDIRECT LIGHT'S OUTPUT, for the pass that composes it with the indirect light (the view probes' integration):
  * - `diffuse`: a view of an `rgba16float` texture of `size` texels, one per `ratio` (1 or 2) pixels of the image on each axis (texel `t` stands for the
  *   pixel centre `t * ratio + 0.5`; a pixel reads the texel `floor(pixel / ratio)`). `rgb` is the MEAN RADIANCE the
- *   cosine-weighted rays brought back, in the units of the reflection target (the last lit image divided by the pre-exposure it was lit with; not
- *   pre-exposed): the irradiance is pi times it, the diffuse light albedo times it. A ray that hit nothing brought none. `a` is 1.
+ *   cosine-weighted rays brought back, under the image's pre-exposure (`screenSpaceExposure`; the words' writer is told so,
+ *   `IndirectSource.preExposure`): the irradiance is pi times it, the diffuse light albedo times it. A ray that hit nothing brought none. `a` is 1.
  * - `occlusion`: a view of a texture of the same texels (`r32float`, or, from the denoiser, `rg32float`: the first channel is the one): ONE MINUS the share of the rays that hit (0 where all hit, 1 where none): the
  *   openness the rays found, the ambient occlusion factor to multiply the sky light by; 1 at a pixel nothing was traced for.
  * A pixel nothing was traced for (no surface, the far plane, an unlit surface) holds zero radiance and an occlusion of 1. With `screenGiDenoiser` the two are
