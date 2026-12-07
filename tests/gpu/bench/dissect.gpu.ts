@@ -1,6 +1,9 @@
 // The bench takes a shader apart by itself: a kernel whose three stages cost what the proof makes
 // them cost (a cheap one, a slow loop, a slower one) is cut at each named point in memory, and the
 // steps the bench reads are in the order the proof built them, the biggest where the biggest loop is.
+// The machine is shared: another job on it only ever adds time to a dispatch. So every variant is
+// played once a round, the rounds interleaved — a burst of load lands on all of them, never on one —
+// and each keeps its fastest round, the cost of its code with nothing beside it.
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { setDissect } from '../../../bench/dawn/passes/dissectHooks.ts'
@@ -25,38 +28,59 @@ const KERNEL = /* wgsl */ `
   out[id.x] = x;
 }`
 
+/** How many times each variant is played, interleaved with the others. */
+const ROUNDS = 15
+
+type Device = Awaited<ReturnType<typeof openBenchDevice>>
+
+/** The kernel made stopped at `cut` (null: whole): the cut is applied when its module is made. */
+function variantOf(device: GPUDevice, hash: string, out: GPUBuffer, cut: string | null) {
+  setDissect({ pass: 'kernel', hash, cut })
+  return { cut, ...kernelOn(device, KERNEL, out) }
+}
+
+/** One dispatch of `kernel`, its pass time read off the GPU's own timestamps. */
+async function play({ gpu, device }: Device, kernel: ReturnType<typeof variantOf>) {
+  await device.queue.onSubmittedWorkDone()
+  gpu.timer.open(device)
+  const encoder = device.createCommandEncoder()
+  const pass = encoder.beginComputePass({ label: 'kernel' })
+  pass.setPipeline(kernel.pipeline)
+  pass.setBindGroup(0, kernel.bind)
+  pass.dispatchWorkgroups(1024)
+  pass.end()
+  device.queue.submit([encoder.finish()])
+  return (await gpu.timer.close())!.passes[0].ms
+}
+
+/** A variant's rounds: its fastest one, and the spread of the middle half. */
+function variantFrom(cut: string | null, runs: number[]): Variant {
+  const sorted = [...runs].sort((a, b) => a - b)
+  const quarter = (q: number) => sorted[Math.round(q * (sorted.length - 1))]
+  return { cut, frameMs: sorted[0], passMs: sorted[0], iqrMs: quarter(0.75) - quarter(0.25) }
+}
+
+/** The whole shader first and last — how far the machine drifted —, each cut between, in
+ *  `ROUNDS` interleaved rounds. */
+async function measure(opened: Device, cuts: readonly string[]) {
+  const out = opened.device.createBuffer({ size: 1 << 20, usage: GPUBufferUsage.STORAGE })
+  const hash = hashOf(KERNEL)
+  const whole = variantOf(opened.device, hash, out, null)
+  const order = [whole, ...cuts.map((cut) => variantOf(opened.device, hash, out, cut)), whole]
+  setDissect(null)
+  const runs = order.map((): number[] => [])
+  for (let round = 0; round < ROUNDS; round++)
+    for (const [i, kernel] of order.entries()) runs[i].push(await play(opened, kernel))
+  return order.map((kernel, i) => variantFrom(kernel.cut, runs[i]))
+}
+
 test(
   'the steps the bench reads follow the cost the proof put in each stage',
   { timeout: 240_000 },
   async () => {
     const { steps } = await runOnDawn(async () => {
-      const { gpu, device } = await openBenchDevice()
-      const out = device.createBuffer({ size: 1 << 20, usage: GPUBufferUsage.STORAGE })
-      const hash = hashOf(KERNEL)
       const cuts = cutsOf(KERNEL).map((c) => c.name)
-      const time = async (cut: string | null): Promise<Variant> => {
-        setDissect({ pass: 'kernel', hash, cut })
-        const { pipeline, bind } = kernelOn(device, KERNEL, out)
-        const runs: number[] = []
-        for (let k = 0; k < 9; k++) {
-          await device.queue.onSubmittedWorkDone()
-          gpu.timer.open(device)
-          const encoder = device.createCommandEncoder()
-          const pass = encoder.beginComputePass({ label: 'kernel' })
-          pass.setPipeline(pipeline)
-          pass.setBindGroup(0, bind)
-          pass.dispatchWorkgroups(1024)
-          pass.end()
-          device.queue.submit([encoder.finish()])
-          runs.push((await gpu.timer.close())!.passes[0].ms)
-        }
-        runs.sort((a, b) => a - b)
-        return { cut, frameMs: runs[4], passMs: runs[4], iqrMs: runs[6] - runs[2] }
-      }
-      const variants = [await time(null)]
-      for (const cut of cuts) variants.push(await time(cut))
-      variants.push(await time(null))
-      return stepsOf(cuts, variants)
+      return stepsOf(cuts, await measure(await openBenchDevice(), cuts))
     }, null)
     const cost = Object.fromEntries(steps.map((s) => [s.to, s.passMs]))
     assert.ok(
