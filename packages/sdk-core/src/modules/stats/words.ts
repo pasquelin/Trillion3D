@@ -2808,6 +2808,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'cause.cameraCut': word('camera cut', 'Another camera, or a cut of the view history.'),
   'cause.viewMoved': word('view moved', "The view's pose, projection or viewport changed."),
   'cause.viewQuality': word('view quality', "The view's depth range or quality changed."),
+  'cause.viewPlaced': word('view placed', 'The main view was placed elsewhere on its canvas.'),
   'cause.simpleLights': word('simple lights', 'The simple lights changed.'),
   'cause.skyFaceWaiting': word('sky face waiting', 'A face of the sky cube waits to be drawn.'),
   'cause.skyQuality': word('sky quality', "The sky's quality settings changed."),
