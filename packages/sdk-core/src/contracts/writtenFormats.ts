@@ -272,8 +272,11 @@ export const STREAMING_PAGE_BYTES = 131072
  * new chains under names of their own: no existing byte moves, no increment. BC7 encoded once with
  * the basic search, in place of the fast one and the slow one after it, moves the BC7 bytes under
  * chain keys of their own, the encoder's settings in them (`blocks::encoding`): no file another
- * encoding wrote is read, no increment. A chain that keeps the blocks its file stores (#51,
- * `blocks/quality.rs:as_stored`) lives under a key of its own (`-stored-blocks`): no increment.
+ * encoding wrote is read, no increment. A gated chain that keeps the blocks its file stores (#51,
+ * `bake/kept.rs`) keeps its key, its stored family's verdict named `-stored-blocks` and its level
+ * files written again once; a BC4 one lives under a key hashed with `-stored-blocks`. A
+ * two-channel chain, measured on the Z the shader rebuilds, names its verdicts `-rebuilt-z`: no
+ * increment.
  */
 export const TEXTURE_PREVIEW_VERSION = 12
 
