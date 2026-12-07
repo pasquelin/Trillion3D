@@ -58,6 +58,9 @@ interface RecordTable {
   packedCount: number
   /** The surfaces written since the last sync (`surfaceJournals`), opened at the first. */
   written?: Set<PageSurface>
+  /** The records each sprite's or line's surface was worn by at the build: a primitive's base and
+   *  the page's rank in it, two numbers a record (`rewriteWorn`). */
+  readonly worn: Map<PageSurface, number[]>
 }
 
 /** The flags of a record whose surface draws a sprite, kept on screen or not (`neverCulled`): none
@@ -113,25 +116,33 @@ function followPage(rt: WebgpuPagesCore, t: RecordTable, prim: Primitive, p: num
   writeRecord(rt, t, prim, p)
 }
 
-/** The records of the pages wearing a surface `written` names written again: a sprite's rotation, or
- *  a line's width, repainted in place (`redeclareSurface`), which no move of the pool names. Only a
- *  sprite's or a line's surface writes a word of a record: the walk is taken for those alone. */
-function rewriteWorn(rt: WebgpuPagesCore, t: RecordTable, written: Set<PageSurface>) {
-  let worn = false
-  for (const surface of written) worn ||= !!surface.sprite || (surface.lineWidth ?? 0) > 0
-  if (worn)
-    for (const prim of t.prims.values())
-      for (let p = 0; p < prim.count; p++) {
-        const rec = rt.layout.recordOf(prim.first + p)
-        if (rec && written.has(rec.material)) writeRecord(rt, t, prim, p)
-      }
+/** The records of the pages wearing a surface `written` names written again — a sprite's rotation,
+ *  a line's width, repainted in place (`redeclareSurface`), which no move of the pool names —, as
+ *  the build indexed them (`worn`): only a sprite's or a line's surface writes a word of a record,
+ *  and one that was is rewritten whatever it draws now. */
+function rewriteWorn(t: RecordTable, written: Set<PageSurface>, rt: WebgpuPagesCore) {
+  for (const surface of written) {
+    const at = t.worn.get(surface)
+    if (!at) continue
+    for (let k = 0; k < at.length; k += 2) writeRecord(rt, t, t.prims.get(at[k]!)!, at[k + 1]!)
+  }
   written.clear()
+}
+
+/** Indexes record `p` of `prim` under the surface its page wears, a sprite's or a line's. */
+function indexWorn(rt: WebgpuPagesCore, t: RecordTable, prim: Primitive, p: number) {
+  const material = rt.layout.recordOf(prim.first + p)?.material
+  if (!material || !(material.sprite || (material.lineWidth ?? 0) > 0)) return
+  let at = t.worn.get(material)
+  if (!at) t.worn.set(material, (at = []))
+  at.push(prim.base, p)
 }
 
 /** Every record, from the pool as it stands: at the first read, and once the packing moved. */
 function buildTable(rt: WebgpuPagesCore, t: RecordTable, next: CutTables) {
   t.tables = next
   t.prims.clear()
+  t.worn.clear()
   t.dirty.clear()
   t.words = new Uint32Array(Math.max(1, next.recordCount) * RECORD_WORDS)
   t.deepestUnits = 0
@@ -151,7 +162,10 @@ function buildTable(rt: WebgpuPagesCore, t: RecordTable, next: CutTables) {
     t.prims.set(base, prim)
     for (let p = 0; p < prim.count; p++) readPage(rt, prim, p)
     readiness.settle()
-    for (let p = 0; p < prim.count; p++) writeRecord(rt, t, prim, p)
+    for (let p = 0; p < prim.count; p++) {
+      writeRecord(rt, t, prim, p)
+      indexWorn(rt, t, prim, p)
+    }
   }
 }
 
@@ -170,6 +184,7 @@ function buildTable(rt: WebgpuPagesCore, t: RecordTable, next: CutTables) {
 export function createRayRecords(rt: WebgpuPagesCore) {
   const t: RecordTable = {
     prims: new Map(),
+    worn: new Map(),
     block: emptyGeometryBlock(),
     dirty: createChangedRuns(),
     words: new Uint32Array(0),
@@ -189,7 +204,7 @@ export function createRayRecords(rt: WebgpuPagesCore) {
         next.recordCount === t.recordCount &&
         packedPages.length === t.packedCount
       ) {
-        if (written.size) rewriteWorn(rt, t, written)
+        if (written.size) rewriteWorn(t, written, rt)
         return false
       }
       t.recordCount = next.recordCount

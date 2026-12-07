@@ -120,6 +120,26 @@ test("a sprite's rotation written at run time reaches its record: the surface it
   records.dispose()
 })
 
+test('a written line or sprite surface rewrites the records it was worn by alone, whatever it now draws', () => {
+  const { records, tables, slots, recs } = rig({ rotation: 0, sizeAttenuation: true })
+  slots.set('a', 40)
+  slots.set('b', 41)
+  records.sync(tables)
+  records.takeDirty()
+  // The line's width written to none in place: its record is no line now.
+  const line = recs[1]!.material as unknown as PageSurface & { lineWidth: number }
+  line.lineWidth = 0
+  surfaceWritten(line)
+  records.sync(tables)
+  assert.deepEqual([...records.takeDirty()], [5], 'the line’s record alone')
+  assert.equal(flags(records.words, 5) & RECORD_LINE, 0, 'a line no more')
+  // A surface no record of the table wears: nothing.
+  surfaceWritten({ version: 0, lineWidth: 2 } as unknown as PageSurface)
+  records.sync(tables)
+  assert.deepEqual([...records.takeDirty()], [], 'none written')
+  records.dispose()
+})
+
 test("a record's slot is the cache's, read when the log names its page", () => {
   const { records, tables, slots } = rig()
   slots.set('a', 40)
