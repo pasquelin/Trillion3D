@@ -5,23 +5,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { unsettledMask, unsettledReasons } from './unsettled.ts'
-import { settledRt } from './hold.fixture.ts'
+import { reflectionsStagedRt } from './reflectionsStaged.fixture.ts'
 import { imagesToForget } from '../../lighting/bounce/screen/historyReady.ts'
 import { defaultReflections } from '../../../../sdk-core/src/contracts/reflectionResolve.ts'
 import { atImage } from './imageCount.fixture.ts'
 
-/** A settled runtime whose view keeps its lit image (`keepsLitImage`), one held already, its last image staged as the reflections'
- *  seventh and traced (the rank of the trace's depth that image's) under `settings`; its view last changed at image 261. */
-function tracedRt(settings = defaultReflections()) {
-  const rt = settledRt()
-  const frame = { image: 7, settings }
-  rt.gpu.reflection = { lit: { held: { valid: true } }, frame, depthImage: 7 } as never
-  Object.assign(rt.vis, { gpuHiz: {} })
-  Object.assign(rt.gpu, { hdrTexture: {}, deferred: {} })
-  atImage(rt.run, 261)
-  rt.run.gate.hold.noise.changedAt = 261
-  return { rt, frame }
-}
+/** The reflections' seventh image staged and traced (the trace's depth that image's). */
+const tracedRt = (settings = defaultReflections()) => reflectionsStagedRt(7, settings)
 
 test('reflections traced with their history keep a changed view drawn till the images their setting forgets a change in', () => {
   const { rt } = tracedRt()
