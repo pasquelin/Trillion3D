@@ -13,25 +13,43 @@ test('a live setMemoryBudgets above the old ceiling grows the pool in place', as
     assert.equal(rt.setup.slots, 1)
     assert.deepEqual(drawn(), ['3'], 'the root alone, for want of room')
     const rootBytes = rt.setup.geometryPool.allocatedBytes
-    const { placement, selectionRoots: roots } = rt.layout
+    // The ranks as they stand, read out: a growth rewrites the layout's tables in place
+    // (`postPackedBases`), so their identity alone proves nothing.
+    const ranks = () => {
+      const { placement, selectionRoots } = rt.layout
+      return {
+        placement,
+        baseOfRoot: [...placement.baseOfRoot],
+        packedCount: placement.packedCount,
+        roots: [...selectionRoots],
+      }
+    }
+    const held = ranks()
     const { pinned, uploadedBytes } = cache.stats()
+    // One pin, the root page's: the count and that page name every pin.
+    assert.equal(pinned, 1, 'one page pinned')
     assert.ok(cache.isPinned('3'), 'the root page the image draws is pinned')
     const report = await setWebgpuMemoryBudgets(rt, { geometryPoolBytes: 1 << 20 })
     assert.deepEqual([report.geometryPool.slots, report.geometryPool.clamp], [4, 'scene'])
     // The whole catalogue now fits: the new pool holds each page at its own size, in a buffer of
     // twice the old one at least, within the room the budget gives it (`geometryRoomBytes`).
-    const held = cache.buffer.size
+    const grown = cache.buffer.size
     assert.ok(rt.setup.homes!.bytes < 4 * rt.setup.pageBytes)
-    assert.equal(held, Math.max(rt.setup.homes!.bytes, 2 * rootBytes))
-    assert.equal(report.geometryPool.allocatedBytes, held, 'what the pool holds: its buffer')
-    assert.equal(report.transientBytes, rootBytes + held, 'the old pool beside the new')
+    assert.equal(grown, Math.max(rt.setup.homes!.bytes, 2 * rootBytes))
+    assert.equal(report.geometryPool.allocatedBytes, grown, 'what the pool holds: its buffer')
+    assert.equal(report.transientBytes, rootBytes + grown, 'the old pool beside the new')
     // The same session: its pool resized, nothing prepared again.
     assert.equal(rt.gpu.cache, cache)
     // Every rank and every pin kept: the same rank tables and roots of the layout — the pool's own
     // placement is laid out anew —, the root page still resident and pinned — moved on the GPU,
     // never read nor uploaded again.
-    assert.equal(rt.layout.placement, placement, 'the same rank tables')
-    assert.equal(rt.layout.selectionRoots, roots, 'the same roots, each at its rank')
+    const kept = ranks()
+    assert.equal(kept.placement, held.placement, 'the same rank tables')
+    assert.deepEqual(kept, held, 'every rank where it was')
+    assert.ok(
+      kept.roots.every((root, rank) => root === held.roots[rank]),
+      'the same roots, each at its rank',
+    )
     assert.ok(cache.holds('3') && cache.isPinned('3'), 'the root page resident and pinned')
     const after = cache.stats()
     assert.deepEqual(
@@ -56,7 +74,8 @@ test('an allocation refusal during a grow leaves the pool and every table in pla
       bins: vis.gpuBins,
       pool: rt.setup.geometryPool,
       cache: gpu.cache,
-      // The cache keeps its identity through a resize: its buffer is the pool itself.
+      // The cache keeps its identity through a resize: its buffer is the pool itself. The device
+      // refuses the probe, before any resize: neither the buffer nor a pin is touched.
       buffer: gpu.cache?.buffer,
       pinned: gpu.cache?.stats().pinned,
     })
@@ -67,7 +86,10 @@ test('an allocation refusal during a grow leaves the pool and every table in pla
     const report = await setWebgpuMemoryBudgets(rt, { geometryPoolBytes: 1 << 20 })
     assert.equal(report.geometryPool.slots, 1, 'the pool in place is kept')
     assert.equal(report.evictedPages, 0)
-    assert.deepEqual(tables(), before)
+    const after = tables()
+    assert.deepEqual(after, before)
+    for (const [name, held] of Object.entries(after))
+      assert.equal(held, before[name as keyof typeof before], `${name}: the same, not a copy`)
     // The session draws on, from what it holds.
     await draw()
     assert.deepEqual(drawn(), ['3'])
