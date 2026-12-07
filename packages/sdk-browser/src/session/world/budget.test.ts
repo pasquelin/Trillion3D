@@ -15,6 +15,7 @@ import { pagedShadowLayout } from '../../lighting/shadows/pagedShadow/layout.ts'
 import { poolSliceBytes } from '../../lighting/shadows/pagedShadow/layoutBytes.ts'
 import { SHADOW_POOL_BYTES, BOUNCE_PROBE_BYTES } from '../memory/shadowBudgetBytes.ts'
 import { DEFAULT_GPU_BUDGET, EFFECT_TARGET_BYTES } from '../memory/budget.fixture.ts'
+import { NOTHING_HELD } from '../memory/memoryBudget.ts'
 
 const budget = (
   frame: Partial<FrameMetrics> | null,
@@ -165,18 +166,6 @@ test("a CPU total applies live to the world's page cache, the one every session 
   assert.equal(sessionPools(pools).pageCache, sessionPools(pools).pageCache)
 })
 
-/** A session that holds nothing yet: no frame, no shadow, the pools' floors none. */
-const NOTHING = {
-  frameTargets: 0,
-  frameShare: 0,
-  shadowPool: 0,
-  shadowReserve: 0,
-  bounceProbes: 0,
-  effectTargets: 0,
-  geometryMinimum: 0,
-  textureMinimum: 0,
-}
-
 test('the geometry pool is held to the device the world draws on, never to a fixed ceiling', () => {
   const GIB = 1024 * MIB
   // A device whose one storage binding holds 2 GiB: the pool is one such buffer (`storageBufferCap`).
@@ -195,7 +184,7 @@ test('the geometry pool is held to the device the world draws on, never to a fix
   assert.equal(pools.geometryPool, GIB)
   assert.equal(handle.geometryPool, GIB)
   assert.equal(handle.split.geometryPool, GIB, 'the default total funds the pool asked')
-  assert.equal(sessionPools(pools).admitGpuMemory(NOTHING).geometryPoolBytes, GIB)
+  assert.equal(sessionPools(pools).admitGpuMemory(NOTHING_HELD).geometryPoolBytes, GIB)
   // Past the device's binding: brought back to it.
   handle.geometryPool = 3 * GIB
   assert.equal(pools.geometryPool, 2 * GIB)

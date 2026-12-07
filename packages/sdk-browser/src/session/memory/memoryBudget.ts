@@ -26,7 +26,7 @@ export const DEFAULT_BUDGET_CANVAS: BudgetCanvas = Object.freeze({ width: 3840, 
 export const effectTargetExcess = (width: number, height: number, canvas: BudgetCanvas) =>
   Math.max(0, effectChainBytesAt(width, height) - effectTargetReserve(canvas))
 /** What no session holds yet: the default total is then its fixed shares and pools alone. */
-const NOTHING_HELD: ActiveGpuMemory = Object.freeze({
+export const NOTHING_HELD: ActiveGpuMemory = Object.freeze({
   frameTargets: 0,
   frameShare: 0,
   shadowPool: 0,
