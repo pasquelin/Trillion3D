@@ -4,20 +4,27 @@ import type { CutTables } from '../../geometry/dag/cut/cutReaders.ts'
 import { FLAG_CLUSTER_PAGE } from '../../visibility/types.ts'
 import { rowIndexCount } from '../../geometry/rows/page/pageRow.ts'
 import { emptyGeometryBlock, rowGeometry } from '../../geometry/rows/page/pageRowMaterial.ts'
+import type { VisMaterial } from '../../visibility/materialType.ts'
 import type { WebgpuPagesCore } from '../../frame/backend/runtime.ts'
 import { createChangedRuns } from '../../geometry/residency/ranges.ts'
 import { depthLayerUnits, MAX_DEPTH_LAYER } from '../../../../sdk-core/src/lod/depthLayer.ts'
 
 /** Words of a record of the table: its pool slot plus one (zero out of the pool), its flags and its
- *  coplanar layer's depth units (`RECORD_DEPTH_SHIFT`), the first vertex of its float geometry, and
- *  its corners. */
-export const RECORD_WORDS = 4
+ *  coplanar layer's depth units (`RECORD_DEPTH_SHIFT`), the first vertex of its float geometry, its
+ *  corners, and a sprite's rotation in radians, the bits of an f32 (`RECORD_ROTATION`, 0 on any
+ *  other surface). */
+export const RECORD_WORDS = 5
+/** The word of a record holding a sprite's rotation (`writeSpriteWords`'s first). */
+export const RECORD_ROTATION = 4
 /** A record's flags beside `FLAG_CLUSTER_PAGE`: a ray tests it — the finest the pool holds of its
- *  surface —; it has no area a ray meets — a sprite —; its quads are line segments, met where the
- *  ray passes within its reach of one (`rayPageWgsl.ts`). */
+ *  surface —; it is a sprite, its quad met turned to the camera as every raster turns it
+ *  (`SPRITE_WGSL`), and one that keeps its size on screen (`RECORD_SPRITE_FIXED`, the rasters'
+ *  mode −1); its quads are line segments, met where the ray passes within its reach of one
+ *  (`rayPageWgsl.ts`). */
 export const RECORD_DRAWABLE = 1,
-  RECORD_NO_AREA = 2,
-  RECORD_LINE = 4
+  RECORD_SPRITE = 2,
+  RECORD_LINE = 4,
+  RECORD_SPRITE_FIXED = 8
 /** Where the flags hold the depth units the rasters lift the cluster by for its own coplanar layer
  *  (`depthLayerUnits`, the decode's `depthBias` of it): the top bits, as many as the deepest layer's
  *  units take. A ray's hit is lifted by them and its placement's layer (`rqLift`). */
@@ -39,6 +46,8 @@ interface RecordTable {
   readonly block: ReturnType<typeof emptyGeometryBlock>
   readonly dirty: ReturnType<typeof createChangedRuns>
   words: Uint32Array<ArrayBuffer>
+  /** The same words read as floats: a sprite's rotation is written through it. */
+  rotations: Float32Array<ArrayBuffer>
   /** The most depth units a record's coplanar layer carries since the table was built. */
   deepestUnits: number
   tables: CutTables | undefined
@@ -46,6 +55,10 @@ interface RecordTable {
   recordCount: number
   packedCount: number
 }
+
+/** The flags of a record whose surface draws `sprite`: none on a surface that draws no sprite. */
+const spriteFlags = (sprite: VisMaterial['sprite']) =>
+  !sprite ? 0 : RECORD_SPRITE | (sprite.sizeAttenuation ? 0 : RECORD_SPRITE_FIXED)
 
 /** Record `first + p`'s words from page `page`, its `p`th, of a primitive. */
 function writeRecord(rt: WebgpuPagesCore, t: RecordTable, prim: Primitive, p: number) {
@@ -69,11 +82,12 @@ function writeRecord(rt: WebgpuPagesCore, t: RecordTable, prim: Primitive, p: nu
   words[at + 1] =
     (geo?.quantized ? FLAG_CLUSTER_PAGE : 0) |
     (geo && slot >= 0 && ready && !geo.voxel ? RECORD_DRAWABLE : 0) |
-    (rec.material.sprite ? RECORD_NO_AREA : 0) |
+    spriteFlags(rec.material.sprite) |
     ((rec.material.lineWidth ?? 0) > 0 ? RECORD_LINE : 0) |
     (units << RECORD_DEPTH_SHIFT)
   words[at + 2] = geo?.vertexBase ?? 0
   words[at + 3] = rowIndexCount(rec)
+  t.rotations[at + RECORD_ROTATION] = rec.material.sprite?.rotation ?? 0
   t.dirty.mark(r)
 }
 
@@ -100,6 +114,7 @@ function buildTable(rt: WebgpuPagesCore, t: RecordTable, next: CutTables) {
   t.prims.clear()
   t.dirty.clear()
   t.words = new Uint32Array(Math.max(1, next.recordCount) * RECORD_WORDS)
+  t.rotations = new Float32Array(t.words.buffer)
   t.deepestUnits = 0
   // A placement's records are its share's first placement's (`PackedDag.shares`).
   for (const w of next.shares) {
@@ -139,6 +154,7 @@ export function createRayRecords(rt: WebgpuPagesCore) {
     block: emptyGeometryBlock(),
     dirty: createChangedRuns(),
     words: new Uint32Array(0),
+    rotations: new Float32Array(0),
     deepestUnits: 0,
     tables: undefined,
     recordCount: -1,

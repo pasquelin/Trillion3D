@@ -126,7 +126,13 @@ function pick(tree: Node[], nodes: Node[], layers: number[], units: number[]) {
         recordWord: 0,
         liftUnits,
       },
-      query: units.flatMap((u) => [1, (RECORD_DRAWABLE | (u << RECORD_DEPTH_SHIFT)) >>> 0, 0, 3]),
+      query: units.flatMap((u) => [
+        1,
+        (RECORD_DRAWABLE | (u << RECORD_DEPTH_SHIFT)) >>> 0,
+        0,
+        3,
+        0,
+      ]),
       rqPlacements: layers.map((layer) => ({ switches: layer << PLACEMENT_LAYER_SHIFT })),
       flatIndex: () => 0,
       rqRay: () => ({
