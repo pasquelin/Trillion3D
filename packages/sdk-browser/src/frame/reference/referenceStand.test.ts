@@ -235,3 +235,16 @@ test('a page that sets render scale 1 and the temporal antialiasing off while th
   stand.release()
   assert.deepEqual([main.scale.asked, rt.gpu.temporalLevel], [1, 'off'])
 })
+
+test('a page that writes the temporal antialiasing while the samples draw refuses the reference by name', async () => {
+  const { rt } = runtime({ auto: false, min: 1, max: 1 }, undefined, 'max')
+  const stand = standReference(rt, meanOf)
+  await stand.beginSamples()
+  stand.sample({ x: 0.25, y: 0.25 })
+  stand.sampleDrawn()
+  // The page turns the pass on again, from its panel: the samples' mean would take its history in.
+  setWebgpuTemporalAntialiasing(rt, 'max')
+  stand.sample({ x: 0.75, y: 0.75 })
+  assert.throws(() => stand.sampleDrawn(), { code: 'REFERENCE_SETTINGS_CHANGED' })
+  stand.release()
+})
