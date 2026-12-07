@@ -140,10 +140,12 @@ export async function run(): Promise<ReservoirReading> {
         : `the device grants no hardware ray tracing (viewProbeHardwareRayTracing held off, 'rayTracingAllowed'): the reservoirs cannot gather, the source is '${reading.source}'`
       return reading
     }
+    // The world holds: its last frames are held, none drawn, so the words are the last drawn image's (`IndirectWordsHeld.frame`),
+    // an earlier frame than the runtime's.
     const words = heldIndirectWords.get(rt.gpu)
-    if (!words || words.frame !== rt.run.frame) {
+    if (!words || words.frame < 0) {
       reading.missing =
-        'the reservoirs wrote no words this image: their kernels or the scene trace are not there'
+        'the reservoirs wrote no words in any image: their kernels or the scene trace are not there'
       return reading
     }
     reading.preExposure = preExposureOf(rt).now
