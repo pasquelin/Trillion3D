@@ -82,11 +82,10 @@ export function sessionPools(pools: Pools) {
       (active: ActiveGpuMemory) => {
         const split = splitOf(pools, { active })
         pools.activeGpu = { ...active }
-        // A ceiling over the pool asked, never grown past it: growing it refused the frame
-        // targets. The grant held is
-        // a ceiling too, never under the floor the split keeps: the texture pool's, within its
-        // budget; a byte for the geometry pool's, whose floor lies beside its budget
-        // (`admittedPools`).
+        // A ceiling over the pool asked, never grown past it: growing it refused the frame targets.
+        // The grant held is a ceiling too, never under the floor the split keeps: the texture
+        // pool's, within its budget; a byte for the geometry pool's, whose floor lies beside its
+        // budget (`admittedPools`).
         const under = (
           asked: number | undefined,
           held: number | undefined,

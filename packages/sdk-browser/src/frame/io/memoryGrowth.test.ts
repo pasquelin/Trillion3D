@@ -13,8 +13,8 @@ test('a live setMemoryBudgets above the old ceiling grows the pool in place', as
     assert.equal(rt.setup.slots, 1)
     assert.deepEqual(drawn(), ['3'], 'the root alone, for want of room')
     const rootBytes = rt.setup.geometryPool.allocatedBytes
-    const { placement, selectionRoots: roots } = rt.layout,
-      { pinned, uploadedBytes } = cache.stats()
+    const { placement, selectionRoots: roots } = rt.layout
+    const { pinned, uploadedBytes } = cache.stats()
     assert.ok(cache.isPinned('3'), 'the root page the image draws is pinned')
     const report = await setWebgpuMemoryBudgets(rt, { geometryPoolBytes: 1 << 20 })
     assert.deepEqual([report.geometryPool.slots, report.geometryPool.clamp], [4, 'scene'])
@@ -27,13 +27,15 @@ test('a live setMemoryBudgets above the old ceiling grows the pool in place', as
     assert.equal(report.transientBytes, rootBytes + held, 'the old pool beside the new')
     // The same session: its pool resized, nothing prepared again.
     assert.equal(rt.gpu.cache, cache)
-    // Every rank and every pin kept: the same placement tables and roots, the root page still
-    // resident and pinned — moved on the GPU, never read nor uploaded again.
-    assert.equal(rt.layout.placement, placement, 'the same placement tables')
+    // Every rank and every pin kept: the same rank tables and roots of the layout — the pool's own
+    // placement is laid out anew —, the root page still resident and pinned — moved on the GPU,
+    // never read nor uploaded again.
+    assert.equal(rt.layout.placement, placement, 'the same rank tables')
     assert.equal(rt.layout.selectionRoots, roots, 'the same roots, each at its rank')
     assert.ok(cache.holds('3') && cache.isPinned('3'), 'the root page resident and pinned')
+    const after = cache.stats()
     assert.deepEqual(
-      [cache.stats().pinned, cache.stats().uploadedBytes],
+      [after.pinned, after.uploadedBytes],
       [pinned, uploadedBytes],
       'no pin lost, no page uploaded again',
     )
