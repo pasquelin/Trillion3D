@@ -16,7 +16,7 @@ import { retire, retireBacklog } from '../../gpu/core/frameRetire.ts'
 import { opened } from '../../gpu/core/frameRetire.fixture.ts'
 import { createTextureCaches } from '../../materials/texture/textureCaches.ts'
 import { createPageCache } from '../../geometry/streaming/pageCache.ts'
-import { installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
+import { installGpuDeviceLedger, type GpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
 import { holdDeviceTenure } from '../../gpu/core/deviceTenure.ts'
 import { EffectChain } from '../../../../sdk-core/src/world/effect/chain.ts'
 import { Bloom } from '../../../../sdk-core/src/world/effect/bloom.ts'
@@ -126,6 +126,8 @@ type Lit = {
   scene?: ReturnType<typeof quadScene>
   environment?: SceneEnvironment
   given?: (rt: WebgpuPagesRuntime) => void
+  /** What makes a step of the teardown throw, set on the device and its ledger before the session. */
+  rigged?: (device: GPUDevice, ledger: GpuDeviceLedger) => void
 }
 
 /**
@@ -133,15 +135,17 @@ type Lit = {
  * so it shows its chain (`effectsShown`), its air and its fog —, drawn until each of `kinds`, a
  * resource named by its label, is made (sixteen images at most, once what the first bound
  * settled), then torn down on the world's device, which holds its tenure across. The kinds it never
- * made, and what the sweep finds its teardown forgot. The effect chain's code, which a frame that
- * draws one waits for, has arrived before prepare asks its kinds.
+ * made, and what the sweep finds its teardown forgot; `rigged`, the error its close was refused
+ * with and what it left retired. The effect chain's code, which a frame that draws one waits for,
+ * has arrived before prepare asks its kinds.
  */
 async function litTeardown(kinds: readonly string[], lit: Lit = {}) {
-  const { context = {}, scene = quadScene(), environment = {}, given } = lit
+  const { context = {}, scene = quadScene(), environment = {}, given, rigged } = lit
   await families.effects.load()
   const gpu = fakeDevice({ limits: SHADOW_LIMITS })
   const ledger = installGpuDeviceLedger(gpu.device)
   const tenure = holdDeviceTenure(gpu.device)
+  rigged?.(gpu.device, ledger)
   const sceneLights = createSceneLightStore()
   sceneLights.add(SUN)
   sceneLights.setEnvironment({ exposure: 1, ...environment })
@@ -154,12 +158,16 @@ async function litTeardown(kinds: readonly string[], lit: Lit = {}) {
   }
   for (let k = 0; k < 16 && unmade().length; k++) await drawFrames(rt, 1)
   const never = unmade()
-  await disposeWebgpuPages(rt)
+  const refused = await disposeWebgpuPages(rt).then(
+    () => undefined,
+    (error: Error) => error.message,
+  )
+  const { retired } = retireBacklog(gpu.device)
   tenure()
   const forgotten = ledger.sweep()
   scene.geometry.dispose()
   scene.material.dispose()
-  return { never, forgotten }
+  return { never, forgotten, ...(rigged && { refused, retired }) }
 }
 
 /** Nothing a kind never made, nothing a teardown forgot. */
@@ -216,4 +224,68 @@ test('a session with a cube capture then torn down leaves nothing its teardown f
     'Trillion3D surface rewrite block',
   ]
   assert.deepEqual(await litTeardown(kinds, { context: { sceneCubeCapture } }), CLEAN)
+})
+
+// Clouds with no atmosphere: the stand-in air they read and its frame, written each image, are the
+// session's, given back with the sky (`releaseSky`).
+test('a session under clouds with no atmosphere then torn down leaves nothing its teardown forgot', async () => {
+  const given = (rt: WebgpuPagesRuntime) =>
+    applySkyToRuntime(rt, word({ clouds: true }), {} as never)
+  assert.deepEqual(await litTeardown(['Trillion3D no air frame'], { given }), CLEAN)
+})
+
+// A glass drawn at half the image's size: the passes of the smaller layers — the depth at their
+// size and the marks laid back — and their uniforms go with the session.
+test('a session drawn through a smaller glass then torn down leaves nothing its teardown forgot', async () => {
+  const kinds = ['Trillion3D translucency depth span', 'Trillion3D translucency responsive span']
+  const context = { translucencyScreenPercentage: 50 }
+  assert.deepEqual(await litTeardown(kinds, { context, scene: quadScene(glass()) }), CLEAN)
+})
+
+// A glass drawn after the motion blur: the late composition's view uniform goes with the session.
+test('a session drawn through a late glass then torn down leaves nothing its teardown forgot', async () => {
+  const late = G.physicalSurface({
+    ...{ color: 0xffffff, transparent: true, opacity: 0.5, translucencyPass: 'afterMotionBlur' },
+  })
+  const kinds = ['Trillion3D translucency late view']
+  assert.deepEqual(await litTeardown(kinds, { scene: quadScene(late) }), CLEAN)
+})
+
+/** A refusal said by the step that throws. */
+const FAILED = 'a release failed'
+
+// A release of the blend that throws midway: the translucency's other passes still give their
+// uniforms back; the one whose retire threw is the sweep's, nothing else is left retired.
+test('a translucency pass whose release throws leaves the others given back', async () => {
+  const rigged = (_: GPUDevice, ledger: GpuDeviceLedger) => {
+    const retiring = ledger.retiring.bind(ledger)
+    ledger.retiring = (resource, declared) => {
+      if ((resource as GPUBuffer).label === 'Trillion3D translucency depth span')
+        throw new Error(FAILED)
+      return retiring(resource, declared)
+    }
+  }
+  const scene = quadScene(glass())
+  const left = await litTeardown(['Trillion3D translucency responsive span'], {
+    ...{ context: { translucencyScreenPercentage: 50 }, scene, rigged },
+  })
+  const forgotten = [{ label: 'Trillion3D translucency depth span', bytes: 16 }]
+  assert.deepEqual(left, { never: [], forgotten, refused: FAILED, retired: 0 })
+})
+
+// The radiance mark's parameters destroyed, then a throw: its target and stand-ins still go.
+test('a radiance mark whose first release throws gives back the rest', async () => {
+  const rigged = (device: GPUDevice) => {
+    const create = device.createBuffer.bind(device)
+    device.createBuffer = (descriptor) => {
+      const made = create(descriptor)
+      if (descriptor.label !== 'Trillion3D translucent radiance mark parameters') return made
+      const destroy = made.destroy.bind(made)
+      made.destroy = () => (destroy(), assert.fail(FAILED))
+      return made
+    }
+  }
+  const kinds = ['Trillion3D translucent radiance mark parameters']
+  const left = await litTeardown(kinds, { scene: quadScene(glass()), rigged })
+  assert.deepEqual(left, { never: [], forgotten: [], refused: FAILED, retired: 0 })
 })

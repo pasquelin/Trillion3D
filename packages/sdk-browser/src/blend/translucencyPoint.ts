@@ -5,6 +5,7 @@ import { fullscreenDescriptor, preparedPipeline } from '../lighting/deferred/ful
 import { writeChanged } from '../gpu/core/writeChanged.ts'
 import { wordsOf } from '../gpu/core/wordViews.ts'
 import { uniformBuffer } from '../gpu/core/uniformBlock.ts'
+import { retireOrDestroy, runAll } from '../gpu/core/frameRetire.ts'
 
 /**
  * THE PASSES THAT READ A TEXTURE AT THE TEXEL UNDER THE PIXEL, no filter, for the layers drawn smaller than the image
@@ -70,6 +71,20 @@ export const pointPass = (
     groups: new WeakMap(),
     floats: new Float32Array(4),
   }
+}
+
+/** What `once` made for `device` given back at its session's close (`releaseTranslucencyPasses`):
+ *  its uniforms (`uniformsOf`) retired, each though another's retire threw, then destroyed by the
+ *  same close once its encoders settled (`destroyAllRetired`). */
+export function releasePassUniforms<T>(
+  once: { known(device: GPUDevice): T | undefined; forget(device: GPUDevice): void },
+  device: GPUDevice,
+  uniformsOf: (made: T) => GPUBuffer[],
+) {
+  const made = once.known(device)
+  if (made === undefined) return
+  once.forget(device)
+  runAll(uniformsOf(made).map((uniform) => () => retireOrDestroy(device, uniform)))
 }
 
 /** The group of `source` with the pass's uniform, made once for the view. */

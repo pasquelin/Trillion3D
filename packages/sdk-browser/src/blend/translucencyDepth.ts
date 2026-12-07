@@ -3,7 +3,13 @@ import { DEPTH_CLEAR } from '../camera/depthConvention.ts'
 import { oncePerDevice } from '../gpu/core/oncePerDevice.ts'
 import { programSwapped, type LandingGate } from '../lighting/deferred/compileLedger.ts'
 import type { TranslucencyTargets } from './translucency.ts'
-import { pointGroup, pointPass, pointProgram, writePoint } from './translucencyPoint.ts'
+import {
+  pointGroup,
+  pointPass,
+  pointProgram,
+  releasePassUniforms,
+  writePoint,
+} from './translucencyPoint.ts'
 import { frameRecord } from '../frame/frameRecord.ts'
 
 /**
@@ -35,6 +41,10 @@ const downsample = oncePerDevice((device: GPUDevice) =>
     { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'always' },
   ),
 )
+
+/** The pass made for `device` given back with its session (`releaseTranslucencyPasses`). */
+export const releaseTranslucencyDepth = (device: GPUDevice) =>
+  releasePassUniforms(downsample, device, (pass) => [pass.uniform])
 
 /** The pass's pipeline, which the targets of the smaller layers are asked to compile (`followTranslucency`). */
 export const translucencyDepthPipelines = (device: GPUDevice) => [downsample(device).pipeline]
