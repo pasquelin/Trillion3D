@@ -62,9 +62,15 @@ test('the bundle’s table names each family’s chunk, in place of its placehol
       after.map((text) => text.length),
       before.map((text) => text.length),
     )
-    const [chunk] = after.join('\n').match(/trillion3d-webgpuCode-[A-Z2-7]{8}\.js/) ?? []
-    assert.ok(chunk && existsSync(join(root, chunk)), `the webgpu chunk named: ${chunk}`)
-    const { physics } = chunkPlaceholders()
+    // Read in the table itself, where its placeholder stood: never the import of the chunk.
+    const placeholders = chunkPlaceholders()
+    const file = before.findIndex((text) => text.includes(placeholders.webgpu))
+    assert.ok(file >= 0, 'the table holds the webgpu placeholder')
+    const at = before[file]!.indexOf(placeholders.webgpu)
+    const chunk = after[file]!.slice(at, at + placeholders.webgpu.length)
+    assert.match(chunk, /^trillion3d-webgpuCode-[A-Z2-7]{8}\.js$/)
+    assert.ok(existsSync(join(root, chunk)), `the webgpu chunk named: ${chunk}`)
+    const { physics } = placeholders
     assert.ok(before.join('\n').includes(physics), 'a family with no chunk, in the table')
     assert.ok(!after.join('\n').includes(physics), 'its placeholder blanked: it names no chunk')
   } finally {
