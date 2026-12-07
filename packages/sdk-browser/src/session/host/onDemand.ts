@@ -96,7 +96,7 @@ function importAddresses() {
     /** `url` the chunk, where it is fetched over the network (`http:`, `https:`). */
     at(url: string) {
       const parsed = URL.canParse(url) ? new URL(url) : undefined
-      if (parsed?.protocol === 'http:' || parsed?.protocol === 'https:') chunk = plain(parsed.href)
+      if (parsed?.protocol === 'http:' || parsed?.protocol === 'https:') chunk = parsed.href
     },
     /** An import's fetch failed: the next goes to a new address of the chunk's own. */
     failed() {
@@ -311,7 +311,7 @@ async function imported<M>(
       const verdict = await judged(family, cause, { url, origin, since, kept, last })
       if (verdict instanceof EngineError) return { landed: false as const, refusal: verdict }
       if (verdict === 'reached' && reached) {
-        const refusal = await failedAgain(family, cause, address === undefined ? undefined : chunk)
+        const refusal = await failedAgain(family, cause, address && chunk)
         return { landed: false as const, refusal }
       }
       reached = verdict === 'reached'

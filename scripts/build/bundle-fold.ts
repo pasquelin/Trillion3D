@@ -116,14 +116,19 @@ export const FAMILY_CHUNKS_DEFINE = '__TRILLION3D_FAMILY_CHUNKS__'
 const PLACEHOLDER_DIGITS = '0189'
 /** The length of the hash esbuild gives a chunk's name (`chunkNames`, `[hash]`). */
 const CHUNK_HASH_LENGTH = 8
+/** Any placeholder of `chunkPlaceholders`, wherever a file holds one. */
+export const PLACEHOLDER = new RegExp(
+  `${CHUNK_PREFIX}\\w+-[${PLACEHOLDER_DIGITS}]{${CHUNK_HASH_LENGTH}}\\.js`,
+  'g',
+)
 
 /**
  * Each family's chunk name with a placeholder for its hash, by family: the table the core's build
  * defines (`FAMILY_CHUNKS_DEFINE`) before any hash is known, its hashes written once the chunks are
  * (`filledChunkNames`, `build-bundle.ts`). Each placeholder is its family's own — the index of the
  * family in `PLACEHOLDER_DIGITS` — and as long as the name it stands for: no line or column of the
- * bundle moves, its source map stays true. A family whose module the core holds keeps its
- * placeholder, which names no chunk.
+ * bundle moves, its source map stays true. A family whose module the core holds has its
+ * placeholder blanked (`filledChunkNames`): no chunk.
  */
 export function chunkPlaceholders(): Record<Family, string> {
   const families = Object.keys(FAMILY_MODULES) as Family[]
