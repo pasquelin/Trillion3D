@@ -1,0 +1,114 @@
+//! A texture a DDS stores already in the stored family's codec keeps its blocks: the level files
+//! and the tail hold the file's own bytes, level by level — level 0 and the levels it stores below
+//! it —, never a second encode of their decoded texels (#51).
+use super::*;
+
+/// A DX10 DDS of `side` × `side`, `levels` levels, its codec named by `dxgi`, `payload` its blocks.
+fn dds(dxgi: u32, side: u32, levels: u32, payload: &[u8]) -> Vec<u8> {
+    let mut file = vec![0u8; 148];
+    let mut put = |at: usize, value: u32| file[at..at + 4].copy_from_slice(&value.to_le_bytes());
+    // DDS_HEADER after the magic: size, flags, height, width, mips, pixel format, caps.
+    for (at, value) in [
+        (4, 124),
+        (8, 0x2_1007),
+        (12, side),
+        (16, side),
+        (28, levels),
+    ] {
+        put(at, value);
+    }
+    // DDS_PIXELFORMAT: size, DDPF_FOURCC, then DX10 names the codec; DDSCAPS_TEXTURE.
+    put(76, 32);
+    put(80, 0x4);
+    put(108, 0x1000);
+    // DDS_HEADER_DXT10: format, TEXTURE2D, misc, one array slice.
+    for (at, value) in [(128, dxgi), (132, 3), (140, 1)] {
+        put(at, value);
+    }
+    file[..4].copy_from_slice(b"DDS ");
+    file[84..88].copy_from_slice(b"DX10");
+    file.extend_from_slice(payload);
+    file
+}
+
+/// `count` sixteen-byte blocks of noise, each a valid BC7 mode (the lowest set bit of its first
+/// byte) or BC5 pair: what no encoder hands back as they are once decoded.
+fn noise(count: usize, seed: u32, bc7: bool) -> Vec<u8> {
+    let mut state = seed;
+    let mut next = || {
+        state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        (state >> 24) as u8
+    };
+    (0..count)
+        .flat_map(|_| {
+            let mut block: Vec<u8> = (0..16).map(|_| next()).collect();
+            if bc7 {
+                let mode = block[0] % 8;
+                block[0] = (1u8 << mode) | (block[0] << (mode + 1));
+            }
+            block
+        })
+        .collect()
+}
+
+/// The level file `level` of the chain `sha` in the atlas of `kind`, its blocks named `file`.
+fn level_file(dir: &Path, sha: &str, kind: AtlasKind, level: u32, file: &str) -> Vec<u8> {
+    let native = dir.join("cache").join("native");
+    fs::read(native.join(level_path(sha, kind, level, file))).expect("level file")
+}
+
+#[test]
+fn a_bc7_base_colour_keeps_its_blocks_in_its_level_file() {
+    let dir = scratch("texture-preview", "source-blocks-bc7");
+    let blocks = noise(32 * 32, 7, true);
+    fs::write(dir.join("leaf.dds"), dds(98, 128, 1, &blocks)).expect("write");
+    let g = json!({
+        "materials": [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}],
+        "meshes": [{"primitives": [{"attributes": {}, "material": 0}]}],
+        "textures": [{"source": 0}],
+        "images": [{"uri": "leaf.dds"}],
+    });
+    let (previews, _) = stage_scene(&dir, &g);
+    assert_eq!(previews[0].baked_levels, 1);
+    let written = level_file(&dir, &previews[0].sha256, AtlasKind::Color, 0, "bc7");
+    assert_eq!(written, tile_records(&blocks, 128, 128, BLOCK_CELL));
+}
+
+#[test]
+fn a_bc5_normal_map_keeps_its_stored_levels_down_to_the_tail() {
+    let dir = scratch("texture-preview", "source-blocks-bc5");
+    let (level0, level1) = (noise(32 * 32, 11, false), noise(16 * 16, 13, false));
+    let file = dds(83, 128, 2, &[level0.clone(), level1.clone()].concat());
+    fs::write(dir.join("bump.dds"), file).expect("write");
+    let g = json!({
+        "materials": [{"normalTexture": {"index": 0}}],
+        "meshes": [{"primitives": [{"attributes": {}, "material": 0}]}],
+        "textures": [{"source": 0}],
+        "images": [{"uri": "bump.dds"}],
+    });
+    let (previews, _) = stage_scene(&dir, &g);
+    let preview = &previews[0];
+    assert_eq!(preview.layouts[0], Some(Layout::TwoChannel));
+    let written = level_file(&dir, &preview.sha256, AtlasKind::Data, 0, "bc5");
+    assert_eq!(written, tile_records(&level0, 128, 128, BLOCK_CELL));
+    // Level 1, 64 × 64, is the tail's first: the file's own blocks lead it.
+    assert_eq!(&preview.blocks[0][..level1.len()], &level1[..]);
+}
+
+#[test]
+fn a_bc4_texture_set_to_alpha_keeps_its_blocks_in_its_level_file() {
+    let dir = scratch("texture-preview", "source-blocks-bc4");
+    // 32 × 32 blocks of eight bytes: two to each sixteen bytes of noise.
+    let blocks = noise(32 * 32 / 2, 17, false);
+    fs::write(dir.join("mask.dds"), dds(80, 128, 1, &blocks)).expect("write");
+    let g = json!({
+        "materials": [{"occlusionTexture": {"index": 0}}],
+        "meshes": [{"primitives": [{"attributes": {}, "material": 0}]}],
+        "textures": [{"source": 0, "extras": {"compression": "alpha"}}],
+        "images": [{"uri": "mask.dds"}],
+    });
+    let (previews, _) = stage_scene(&dir, &g);
+    assert_eq!(previews[0].layouts[0], Some(Layout::OneChannel));
+    let written = level_file(&dir, &previews[0].sha256, AtlasKind::Data, 0, "bc4");
+    assert_eq!(written, tile_records(&blocks, 128, 128, ONE_CHANNEL_CELL));
+}
