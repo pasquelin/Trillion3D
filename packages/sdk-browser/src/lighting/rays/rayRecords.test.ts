@@ -5,6 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { NO_INDEX } from '../../../../math/src/constants.ts'
+import { fromF32Bits } from '../../../../math/src/float/bits.ts'
 import { FLAG_CLUSTER_PAGE } from '../../visibility/types.ts'
 import type { WebgpuPagesCore } from '../../frame/backend/runtime.ts'
 import type { CutTables } from '../../geometry/dag/cut/cutReaders.ts'
@@ -65,6 +66,9 @@ function rig(aSprite?: Sprite) {
 }
 
 const flags = (words: Uint32Array, r: number) => words[r * RECORD_WORDS + 1]
+/** Record `r`'s rotation, read back as the float it was written. */
+const rotation = (words: Uint32Array, r: number) =>
+  fromF32Bits(words[r * RECORD_WORDS + RECORD_ROTATION]!)
 
 test('a cluster the pool holds is tested out of every view; one it gives back is not', () => {
   const { records, tables, slots } = rig()
@@ -93,8 +97,7 @@ test("a sprite's record carries its rule as every raster reads it: its rotation,
     assert.ok(flags(words, 3) & RECORD_DRAWABLE, 'tested: its quad has an area')
     assert.ok(flags(words, 3) & RECORD_SPRITE, 'turned to the camera')
     assert.equal((flags(words, 3) & RECORD_SPRITE_FIXED) !== 0, !sizeAttenuation, 'its size rule')
-    const rotation = new Float32Array(words.buffer, (3 * RECORD_WORDS + RECORD_ROTATION) * 4, 1)
-    assert.equal(rotation[0], 0.75, 'its rotation, in radians')
+    assert.equal(rotation(words, 3), 0.75, 'its rotation, in radians')
     assert.equal(flags(words, 5) & (RECORD_SPRITE | RECORD_SPRITE_FIXED), 0, 'none on a line')
     assert.equal(words[5 * RECORD_WORDS + RECORD_ROTATION], 0, 'no rotation on a line')
   }
@@ -106,13 +109,11 @@ test("a sprite's rotation written at run time reaches its record: the surface it
   slots.set('a', 40)
   records.sync(tables)
   records.takeDirty()
-  const rotation = () =>
-    new Float32Array(records.words.buffer, (3 * RECORD_WORDS + RECORD_ROTATION) * 4, 1)[0]
   // The repaint writes the surface in place and journals it (`redeclareSurface`).
   sprite.rotation = 1.5
   surfaceWritten(recs[0]!.material as unknown as PageSurface)
   assert.equal(records.sync(tables), false, 'the table stands')
-  assert.equal(rotation(), 1.5, 'its new rotation')
+  assert.equal(rotation(records.words, 3), 1.5, 'its new rotation')
   assert.deepEqual([...records.takeDirty()], [3], 'its record alone to send')
   records.sync(tables)
   assert.deepEqual([...records.takeDirty()], [], 'written once')

@@ -76,8 +76,8 @@ function rootsOf(drawn: Drawn, placed: readonly Placed[], roots: ClusterRoot<Pag
         undefined,
     }
     // A sprite's quad turns past its bounds as far as its world's scale takes it: its reach from the
-    // first, its mark packed with it (no selection to send it to yet).
-    holdTurnReach(undefined, -1, root)
+    // first.
+    holdTurnReach(root)
     roots.push(root)
   }
 }

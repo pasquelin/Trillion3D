@@ -75,13 +75,13 @@ test('a sprite root takes its turn reach and sends it as its world moves; no oth
   assert.equal(turnReachOf(rootAt(m, 0)), 0, 'no sprite')
   const sent: number[][] = []
   const selection = { markWorld: (rank: number, mark: number) => void sent.push([rank, mark]) }
-  assert.equal(holdTurnReach(selection, 3, sprite), true, 'its first reach')
+  assert.equal(holdTurnReach(sprite, selection, 3), true, 'its first reach')
   assert.ok(Math.abs(sprite.reach! - 0.5) < 1e-12)
   assert.deepEqual(sent, [[3, rootMark(sprite)]], 'its mark sent with it')
-  assert.equal(holdTurnReach(selection, 3, sprite), false, 'unmoved: nothing sent')
+  assert.equal(holdTurnReach(sprite, selection, 3), false, 'unmoved: nothing sent')
   m.copy(world([10, 10, 1]))
   sprite.deformReach = 1
-  assert.equal(holdTurnReach(selection, 3, sprite), true, 'stretched')
+  assert.equal(holdTurnReach(sprite, selection, 3), true, 'stretched')
   assert.ok(Math.abs(sprite.reach! - 6) < 1e-9, 'its turn added to its deformation')
   assert.equal(sent.length, 2)
 })
