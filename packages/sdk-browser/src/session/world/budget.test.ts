@@ -301,3 +301,45 @@ test('under a total the page set, a session opens on the pools as drawn, never p
   // The default total funds the pools asked: a session opens on them as asked.
   assert.equal(sessionPools(worldPools({ geometryPoolBytes: GIB })).geometryPoolBytes, GIB)
 })
+
+test('a session opens on a total the page set by the rule that took it: what the last session held', () => {
+  // The last session held fewer shadows and a smaller chain than the shares a split reserves: a
+  // total between the two was taken against what it held, and a session reopened on it opens.
+  const held = {
+    ...NOTHING_HELD,
+    shadowPool: 100 * MIB,
+    bounceProbes: BOUNCE_PROBE_BYTES,
+    effectTargets: 10 * MIB,
+  }
+  const pools = worldPools()
+  const handle = budget(null, {}, pools)
+  sessionPools(pools).admitGpuMemory(held)
+  const total = 100 * MIB + BOUNCE_PROBE_BYTES + 10 * MIB + 200 * MIB
+  assert.ok(total < FIXED, 'under the shares a split reserves')
+  handle.gpu = total
+  const reopened = sessionPools(pools)
+  assert.ok(reopened.geometryPoolBytes! + reopened.texturePoolBytes! <= 200 * MIB)
+  assert.ok(handle.geometryPool > 0, 'the budget still reads its pools')
+  assert.ok(reopened.admitGpuMemory(held).geometryPoolBytes > 0)
+})
+
+test('a device whose roots fill its binding says a ceiling of a byte, which a write takes', () => {
+  const pools = worldPools()
+  const handle = budget(null, {}, pools)
+  sessionPools(pools).admitGpuMemory({ ...NOTHING_HELD, geometryCeiling: 0 })
+  assert.equal(handle.geometryPoolCeiling, 1)
+  handle.geometryPool = handle.geometryPoolCeiling
+  assert.equal(handle.geometryPool, 1)
+})
+
+test('a known ceiling holds the default geometry pool too, when none is asked', () => {
+  const pools = worldPools()
+  const handle = budget(null, {}, pools)
+  const granted = sessionPools(pools).admitGpuMemory({
+    ...NOTHING_HELD,
+    geometryCeiling: 256 * MIB,
+  })
+  assert.equal(granted.geometryPoolBytes, 256 * MIB)
+  assert.equal(handle.split.geometryPool, 256 * MIB)
+  assert.equal(handle.geometryPool, 256 * MIB)
+})
