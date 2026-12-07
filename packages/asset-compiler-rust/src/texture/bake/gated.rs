@@ -3,7 +3,7 @@
 use super::{Baked, Source};
 use crate::texture::blocks::{BlockFormat, Layout, FAMILIES};
 use crate::texture::collect::AtlasTexture;
-use crate::texture::gate::{cook_chain, Cooked, Gate, GateSheet};
+use crate::texture::gate::{cook_chain, warm_keeps, Cooked, Gate, GateSheet};
 use crate::texture::reduce::{self, AtlasKind};
 use rayon::prelude::*;
 
@@ -22,14 +22,12 @@ pub(super) fn cook(
     // Every family of the chain shares its key, the one folder its entry names: the stored family's
     // verdict says whether it kept the file's blocks (`gate::verdict_name`).
     let key = sheet.key(source.sha256);
-    let kept = source.kept_blocks(sheet.layout);
+    let (kept, keeps) = kept(source, &sheet, (&key, kind));
     let cook = |format, files| {
-        let kept: &[Option<&[u8]>] = if format == BlockFormat::STORED {
-            &kept
-        } else {
-            &[]
+        let chain = match format == BlockFormat::STORED {
+            true => (&levels[..], &kept[..], keeps),
+            false => (&levels[..], &[][..], false),
         };
-        let chain = (&levels[..], kept);
         cook_chain(o, (&key, kind), format, &sheet, chain, size, files)
     };
     let (layouts, blocks, mut baked) = cook_families(&o.texture_formats, sheet.layout, cook);
@@ -86,4 +84,24 @@ fn cook_families(
         baked.gates.push(gate);
     }
     (layouts, blocks, baked)
+}
+
+/// The file's own blocks the stored family of the chain `key` keeps, level by level, and whether
+/// it keeps any: none for a job that cooks no family or a file that stores no block of the layout;
+/// from the first carried level on for a warm chain that keeps them (`warm_keeps`), whose levels
+/// below are its files'; every level otherwise.
+fn kept<'s>(
+    source: &'s Source<'_>,
+    sheet: &GateSheet,
+    (key, kind): (&str, AtlasKind),
+) -> (Vec<Option<&'s [u8]>>, bool) {
+    if source.o.texture_formats.is_empty() || !source.blocks.stores(sheet.layout) {
+        return (Vec::new(), false);
+    }
+    let first = source.first_level;
+    let warm = warm_keeps(source.o, (key, kind), sheet.layout, first);
+    let from = if warm { first as usize } else { 0 };
+    let kept = source.kept_blocks_from(sheet.layout, from);
+    let keeps = warm || kept.iter().any(Option::is_some);
+    (kept, keeps)
 }

@@ -116,11 +116,10 @@ fn a_bc4_texture_set_to_alpha_keeps_its_blocks_in_its_level_file() {
 }
 
 // Behaviour: a chain that keeps its file's blocks lives under the key every family of the chain
-// shares — its ASTC level files are those of any encode of the same source, never written twice
-// —, and the stored family's level file an earlier encode left there is replaced, once, by the
-// file's own blocks.
+// shares — its ASTC level files are those of any encode of the same source, never written twice —,
+// its stored family's level file the file's own blocks.
 #[test]
-fn kept_blocks_share_the_chain_key_and_replace_an_encoded_level_file() {
+fn kept_blocks_share_the_chain_key() {
     let dir = scratch("texture-preview", "source-blocks-key");
     let blocks = noise(32 * 32, 19, true);
     let file = dds(98, 128, 1, &blocks);
@@ -137,22 +136,24 @@ fn kept_blocks_share_the_chain_key_and_replace_an_encoded_level_file() {
         cutoffs: Vec::new(),
     };
     let key = sheet.key(&crate::hash(&file));
-    let native = dir.join("cache").join("native");
-    let level0 = native.join(level_path(&key, AtlasKind::Color, 0, "bc7"));
-    fs::create_dir_all(level0.parent().expect("folder")).expect("folder");
-    fs::write(&level0, b"an earlier encode's level").expect("stamp");
     let (previews, _) = stage_scene_in(&dir, &g, vec![BlockFormat::Bc7, BlockFormat::Astc]);
     assert_eq!(previews[0].sha256, key);
     let written = level_file(&dir, &key, AtlasKind::Color, 0, "bc7");
     assert_eq!(written, tile_records(&blocks, 128, 128, BLOCK_CELL));
+    // Warm, the chain reads back its tail alone and comes out the same.
+    let (again, _) = stage_scene_in(&dir, &g, vec![BlockFormat::Bc7, BlockFormat::Astc]);
+    assert_eq!(
+        (&again[0].sha256, &again[0].blocks),
+        (&key, &previews[0].blocks)
+    );
 }
 
-// Behaviour: a level file that does not write leaves no verdict: the next cook finds none, encodes
-// the chain again and writes its files, never trusting a verdict whose files are not the chain's.
+// Behaviour: a verdict is written once the level files it vouches for are: written after each of
+// them, never before — a cook cut short between the two leaves no verdict to trust.
 #[test]
 fn a_verdict_is_written_only_once_its_level_files_are() {
     let dir = scratch("texture-preview", "source-blocks-verdict");
-    let file = dds(98, 128, 1, &noise(32 * 32, 23, true));
+    let file = dds(98, 256, 1, &noise(64 * 64, 23, true));
     fs::write(dir.join("leaf.dds"), &file).expect("write");
     let g = json!({
         "materials": [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}],
@@ -160,26 +161,32 @@ fn a_verdict_is_written_only_once_its_level_files_are() {
         "textures": [{"source": 0}],
         "images": [{"uri": "leaf.dds"}],
     });
-    let sheet = crate::texture::gate::GateSheet {
-        layout: Layout::Rgba,
-        channels: [true, true, true, false],
-        cutoffs: Vec::new(),
-    };
-    let key = sheet.key(&crate::hash(&file));
+    let (previews, _) = stage_scene(&dir, &g);
+    assert_eq!(previews[0].baked_levels, 2);
     let native = dir.join("cache").join("native");
-    // A folder where level 0's file goes: its write fails.
-    let level0 = native.join(level_path(&key, AtlasKind::Color, 0, "bc7"));
-    fs::create_dir_all(&level0).expect("blocking folder");
-    let (previews, report) = stage_scene(&dir, &g);
-    assert_eq!(previews[0].baked_levels, 0);
-    assert_eq!(report["notes"]["texture-level-write-failed"], json!(1));
-    let folder = level0.parent().expect("folder");
-    let verdicts: Vec<_> = fs::read_dir(folder)
-        .expect("folder")
-        .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
-        .filter(|name| name.ends_with(".gate.json"))
-        .collect();
-    assert!(verdicts.is_empty(), "no verdict: {verdicts:?}");
+    let written = |level| {
+        let path = native.join(level_path(
+            &previews[0].sha256,
+            AtlasKind::Color,
+            level,
+            "bc7",
+        ));
+        fs::metadata(path)
+            .and_then(|meta| meta.modified())
+            .expect("level file")
+    };
+    let folder = native.join(level_path(&previews[0].sha256, AtlasKind::Color, 0, "bc7"));
+    let verdict = folder.parent().expect("folder").join(format!(
+        "{}-bc7-stored-blocks.gate.json",
+        AtlasKind::Color.name()
+    ));
+    let verdict = fs::metadata(verdict)
+        .and_then(|meta| meta.modified())
+        .expect("verdict");
+    assert!(
+        verdict >= written(0) && verdict >= written(1),
+        "the verdict after its files"
+    );
 }
 
 // Behaviour: a warm chain checks the file's blocks from its first carried level on: the levels

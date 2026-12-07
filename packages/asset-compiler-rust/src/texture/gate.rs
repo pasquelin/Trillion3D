@@ -101,13 +101,15 @@ pub(crate) struct Gate {
 /// out of the family too, under the note.
 /// `files` false writes no level above the tail: the stored family kept no
 /// file, and the levels are the source image's. `kept` are the file's own blocks in the family's
-/// codec, level 0 first, `Some` where they read back as the chain (`Source::kept_blocks`).
+/// codec, level 0 first, `Some` where they read back as the chain (`Source::kept_blocks`), and
+/// `keeps` whether the chain keeps any (its verdict's name, `verdict_name`). The verdict is
+/// written once the level files it vouches for are: a cook cut short leaves none to trust.
 pub(super) fn cook_chain(
     o: &Options,
     (key, kind): (&str, AtlasKind),
     format: BlockFormat,
     sheet: &GateSheet,
-    (levels, kept): (&[Cow<'_, [u8]>], &[Option<&[u8]>]),
+    (levels, kept, keeps): (&[Cow<'_, [u8]>], &[Option<&[u8]>], bool),
     (width, height): (u32, u32),
     files: bool,
 ) -> (Gate, Cooked) {
@@ -123,8 +125,7 @@ pub(super) fn cook_chain(
         (gate, cooked)
     };
     let file = format.file_name(sheet.layout);
-    let keeps = kept.iter().any(Option::is_some);
-    let name = verdict_name(file, sheet.layout, keeps);
+    let name = verdict_name(file, keeps);
     let first = preview_first_level(width, height) as usize;
     let written_levels = if files { first as u32 } else { 0 };
     // A chain that fits in its tail is encoded whole either way: no verdict for it.
@@ -153,11 +154,14 @@ pub(super) fn cook_chain(
         )
     };
     let measure = known.unwrap_or(encoded);
-    if fresh && first > 0 {
-        let _t = crate::support::perf::Timer::new(crate::support::perf::Phase::TextureWrite);
-        verdict::write(o, (key, kind), &name, &measure);
-    }
+    let remember = || {
+        if fresh && first > 0 {
+            let _t = crate::support::perf::Timer::new(crate::support::perf::Phase::TextureWrite);
+            verdict::write(o, (key, kind), &name, &measure);
+        }
+    };
     if refused(&measure) {
+        remember();
         return gate(measure, Cooked::Refused);
     }
     // A verdict read back has just seen every level file (`verdict::read`): none is looked for
@@ -169,7 +173,7 @@ pub(super) fn cook_chain(
             key,
             kind,
             (width, height),
-            (file, keeps),
+            file,
             written_levels,
             |level, (w, h)| Ok(tile_records(&blocks[level], w, h, BLOCK_CELL)),
         )
@@ -177,20 +181,31 @@ pub(super) fn cook_chain(
     if failed {
         return gate(measure, Cooked::Failed(LEVEL_WRITE_FAILED));
     }
+    remember();
     gate(measure, Cooked::Kept(blocks[first - from..].concat()))
 }
 
-/// The name a chain's verdict lives under, beside its family's level `file`: `-rebuilt-z` after it
-/// for a two-channel chain, measured on the Z the shader rebuilds (`quality::shown`) since #51, and
-/// `-stored-blocks` for a stored family that keeps its file's blocks (`keeps`). A verdict taken
-/// another way is never read for it, and the files it vouched for are then written again once
-/// (`write_levels`, `replace`).
-fn verdict_name(file: &str, layout: Layout, keeps: bool) -> String {
-    let rebuilt = if layout == Layout::TwoChannel {
-        "-rebuilt-z"
+/// The name a chain's verdict lives under, beside its family's level `file`: `-stored-blocks` after
+/// it for a stored family that keeps its file's blocks (`keeps`). A warm cook reads that verdict to
+/// check the file's blocks from the tail on (`warm_keeps`).
+fn verdict_name(file: &str, keeps: bool) -> String {
+    if keeps {
+        format!("{file}-stored-blocks")
     } else {
-        ""
-    };
-    let kept = if keeps { "-stored-blocks" } else { "" };
-    format!("{file}{rebuilt}{kept}")
+        file.to_owned()
+    }
+}
+
+/// Whether the stored family's chain of `key` in `layout` keeps its file's blocks and is warm: its
+/// `-stored-blocks` verdict there, with the level files below `first` it vouches for. Those levels
+/// are then the files', and only the tail's blocks need reading back.
+pub(super) fn warm_keeps(
+    o: &Options,
+    (key, kind): (&str, AtlasKind),
+    layout: Layout,
+    first: u32,
+) -> bool {
+    let file = BlockFormat::STORED.file_name(layout);
+    let name = verdict_name(file, true);
+    first > 0 && verdict::read(o, (key, kind), (file, &name), first, |_| false).is_some()
 }

@@ -28,7 +28,7 @@ fn a_kept_verdict_is_read_back_and_a_verdict_without_its_files_is_not() {
         .parent()
         .unwrap()
         .to_path_buf();
-    let verdict = folder.join("linear-eac-rg-rebuilt-z.gate.json");
+    let verdict = folder.join("linear-eac-rg.gate.json");
     assert!(verdict.is_file(), "a verdict file");
     // The same chain under a verdict forged as refused: followed, no encode, no tail in ETC2.
     fs::write(
