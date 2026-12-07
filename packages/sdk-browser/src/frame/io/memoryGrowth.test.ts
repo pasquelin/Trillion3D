@@ -17,14 +17,10 @@ test('a live setMemoryBudgets above the old ceiling grows the pool in place', as
     // (`postPackedBases`), so their identity alone proves nothing.
     const ranks = () => {
       const { placement, selectionRoots } = rt.layout
-      return {
-        placement,
-        baseOfRoot: [...placement.baseOfRoot],
-        packedCount: placement.packedCount,
-        roots: [...selectionRoots],
-      }
+      return { placement, baseOfRoot: [...placement.baseOfRoot], roots: [...selectionRoots] }
     }
     const held = ranks()
+    const { packedCount } = held.placement
     const { pinned, uploadedBytes } = cache.stats()
     // One pin, the root page's: the count and that page name every pin.
     assert.equal(pinned, 1, 'one page pinned')
@@ -45,10 +41,14 @@ test('a live setMemoryBudgets above the old ceiling grows the pool in place', as
     // never read nor uploaded again.
     const kept = ranks()
     assert.equal(kept.placement, held.placement, 'the same rank tables')
-    assert.deepEqual(kept, held, 'every rank where it was')
-    assert.ok(
-      kept.roots.every((root, rank) => root === held.roots[rank]),
-      'the same roots, each at its rank',
+    assert.deepEqual(
+      [kept.baseOfRoot, kept.placement.packedCount],
+      [held.baseOfRoot, packedCount],
+      'every rank where it was',
+    )
+    assert.equal(kept.roots.length, held.roots.length)
+    kept.roots.forEach((root, rank) =>
+      assert.equal(root, held.roots[rank], 'the same root, at its rank'),
     )
     assert.ok(cache.holds('3') && cache.isPinned('3'), 'the root page resident and pinned')
     const after = cache.stats()
@@ -86,9 +86,7 @@ test('an allocation refusal during a grow leaves the pool and every table in pla
     const report = await setWebgpuMemoryBudgets(rt, { geometryPoolBytes: 1 << 20 })
     assert.equal(report.geometryPool.slots, 1, 'the pool in place is kept')
     assert.equal(report.evictedPages, 0)
-    const after = tables()
-    assert.deepEqual(after, before)
-    for (const [name, held] of Object.entries(after))
+    for (const [name, held] of Object.entries(tables()))
       assert.equal(held, before[name as keyof typeof before], `${name}: the same, not a copy`)
     // The session draws on, from what it holds.
     await draw()
