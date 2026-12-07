@@ -279,6 +279,7 @@ export function createRayQueue(rt: WebgpuPagesRuntime, device: GPUDevice) {
       flying.clear()
       q.ring.destroy()
       q.query.dispose()
+      q.records.dispose()
     },
   }
 }

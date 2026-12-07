@@ -19,6 +19,8 @@ import {
   RECORD_WORDS,
 } from './rayRecords.ts'
 import { depthLayerUnits, LINE_DEPTH_LAYER } from '../../../../sdk-core/src/lod/depthLayer.ts'
+import { surfaceWritten } from '../../geometry/pages/surfaceWrites.ts'
+import type { PageSurface } from '../../geometry/pages/surface.ts'
 
 type Sprite = { rotation: number; sizeAttenuation: boolean }
 
@@ -59,7 +61,7 @@ function rig(aSprite?: Sprite) {
     shares: [0, 1],
     recordShift: new Uint32Array([3, 4]),
   } as unknown as CutTables
-  return { records: createRayRecords(rt), tables, slots }
+  return { records: createRayRecords(rt), tables, slots, recs }
 }
 
 const flags = (words: Uint32Array, r: number) => words[r * RECORD_WORDS + 1]
@@ -96,6 +98,25 @@ test("a sprite's record carries its rule as every raster reads it: its rotation,
     assert.equal(flags(words, 5) & (RECORD_SPRITE | RECORD_SPRITE_FIXED), 0, 'none on a line')
     assert.equal(words[5 * RECORD_WORDS + RECORD_ROTATION], 0, 'no rotation on a line')
   }
+})
+
+test("a sprite's rotation written at run time reaches its record: the surface it wears, repainted in place", () => {
+  const sprite = { rotation: 0.75, sizeAttenuation: true }
+  const { records, tables, slots, recs } = rig(sprite)
+  slots.set('a', 40)
+  records.sync(tables)
+  records.takeDirty()
+  const rotation = () =>
+    new Float32Array(records.words.buffer, (3 * RECORD_WORDS + RECORD_ROTATION) * 4, 1)[0]
+  // The repaint writes the surface in place and journals it (`redeclareSurface`).
+  sprite.rotation = 1.5
+  surfaceWritten(recs[0]!.material as unknown as PageSurface)
+  assert.equal(records.sync(tables), false, 'the table stands')
+  assert.equal(rotation(), 1.5, 'its new rotation')
+  assert.deepEqual([...records.takeDirty()], [3], 'its record alone to send')
+  records.sync(tables)
+  assert.deepEqual([...records.takeDirty()], [], 'written once')
+  records.dispose()
 })
 
 test("a record's slot is the cache's, read when the log names its page", () => {
