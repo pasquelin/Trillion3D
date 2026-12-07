@@ -29,7 +29,13 @@ impl<'a> StoredBlocks<'a> {
     /// file stores, which every chain borrows as they are (`reduce::chain`) —, `Some` where they are
     /// in the stored family's codec of `layout` and read back as the level exactly
     /// (`reads_back_exactly`); empty when the file stores none in that codec.
-    pub fn kept(&self, layout: Layout, own: &[&[u8]], size: (u32, u32)) -> Vec<Option<&'a [u8]>> {
+    pub fn kept(
+        &self,
+        layout: Layout,
+        own: &[&[u8]],
+        size: (u32, u32),
+        _from: usize,
+    ) -> Vec<Option<&'a [u8]>> {
         let file = BlockFormat::STORED.file_name(layout);
         let (Some(slot), Some(blocks)) = (
             LAYOUTS.iter().position(|&each| each == layout),
@@ -67,7 +73,7 @@ impl super::Source<'_> {
         let own: Vec<&[u8]> = std::iter::once(&**self.decoded.as_raw())
             .chain(self.stored.iter().map(Vec::as_slice))
             .collect();
-        self.blocks.kept(layout, &own, self.size)
+        self.blocks.kept(layout, &own, self.size, 0)
     }
 
     /// The fingerprint a chain of the stored family alone starts its key from (`single.rs`): the

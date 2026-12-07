@@ -49,6 +49,18 @@ pub(super) fn blocks(surface: &Surface, bytes: &[u8], max_alloc: u64) -> Option<
     })
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Levels inflated from Zstandard on this thread (`inflations`).
+    static INFLATIONS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+/// Levels inflated from Zstandard on this thread so far.
+#[cfg(test)]
+pub(crate) fn inflations() -> u32 {
+    INFLATIONS.with(std::cell::Cell::get)
+}
+
 /// The level's bytes once its supercompression is undone. Without supercompression, they are
 /// the file's, borrowed as-is; in Zstandard, the index announces the expected length, which
 /// bounds both the allocation and the read — a longer stream is truncated at that bound, hence
@@ -70,6 +82,8 @@ fn plain<'a>(
     if announced < needed {
         return Err(DATA_TRUNCATED);
     }
+    #[cfg(test)]
+    INFLATIONS.with(|count| count.set(count.get() + 1));
     let mut decoder = ruzstd::decoding::StreamingDecoder::new(level).map_err(|_| DATA_TRUNCATED)?;
     let mut out = Vec::with_capacity(surface.plain);
     decoder

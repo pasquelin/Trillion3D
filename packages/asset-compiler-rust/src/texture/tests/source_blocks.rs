@@ -146,3 +146,67 @@ fn kept_blocks_share_the_chain_key_and_replace_an_encoded_level_file() {
     let written = level_file(&dir, &key, AtlasKind::Color, 0, "bc7");
     assert_eq!(written, tile_records(&blocks, 128, 128, BLOCK_CELL));
 }
+
+// Behaviour: a level file that does not write leaves no verdict: the next cook finds none, encodes
+// the chain again and writes its files, never trusting a verdict whose files are not the chain's.
+#[test]
+fn a_verdict_is_written_only_once_its_level_files_are() {
+    let dir = scratch("texture-preview", "source-blocks-verdict");
+    let file = dds(98, 128, 1, &noise(32 * 32, 23, true));
+    fs::write(dir.join("leaf.dds"), &file).expect("write");
+    let g = json!({
+        "materials": [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}],
+        "meshes": [{"primitives": [{"attributes": {}, "material": 0}]}],
+        "textures": [{"source": 0}],
+        "images": [{"uri": "leaf.dds"}],
+    });
+    let sheet = crate::texture::gate::GateSheet {
+        layout: Layout::Rgba,
+        channels: [true, true, true, false],
+        cutoffs: Vec::new(),
+    };
+    let key = sheet.key(&crate::hash(&file));
+    let native = dir.join("cache").join("native");
+    // A folder where level 0's file goes: its write fails.
+    let level0 = native.join(level_path(&key, AtlasKind::Color, 0, "bc7"));
+    fs::create_dir_all(&level0).expect("blocking folder");
+    let (previews, report) = stage_scene(&dir, &g);
+    assert_eq!(previews[0].baked_levels, 0);
+    assert_eq!(report["notes"]["texture-level-write-failed"], json!(1));
+    let folder = level0.parent().expect("folder");
+    let verdicts: Vec<_> = fs::read_dir(folder)
+        .expect("folder")
+        .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+        .filter(|name| name.ends_with(".gate.json"))
+        .collect();
+    assert!(verdicts.is_empty(), "no verdict: {verdicts:?}");
+}
+
+// Behaviour: a warm chain checks the file's blocks from its first carried level on: the levels
+// below are its files', vouched for by its verdict, and none of them is read back again.
+#[test]
+fn kept_blocks_are_checked_from_the_level_asked_only() {
+    use crate::plugins::image::{BlockCodec, SourceBlocks};
+    let levels = vec![noise(4, 29, true), noise(1, 31, true)];
+    let decode = |level: &[u8], side| {
+        crate::texture::blocks::decode::decode_level(
+            level,
+            side,
+            side,
+            BlockFormat::Bc7,
+            Layout::Rgba,
+        )
+        .expect("decodable")
+    };
+    let own = [decode(&levels[0], 8), decode(&levels[1], 4)];
+    let own: Vec<&[u8]> = own.iter().map(Vec::as_slice).collect();
+    let blocks = SourceBlocks {
+        codec: BlockCodec::Bc7,
+        levels: levels.clone(),
+    };
+    let stored = crate::texture::bake::kept::StoredBlocks::new(Some(&blocks));
+    let warm = stored.kept(Layout::Rgba, &own, (8, 8), 1);
+    assert_eq!(warm, vec![None, Some(&levels[1][..])]);
+    let cold = stored.kept(Layout::Rgba, &own, (8, 8), 0);
+    assert_eq!(cold, vec![Some(&levels[0][..]), Some(&levels[1][..])]);
+}

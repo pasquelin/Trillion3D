@@ -158,6 +158,15 @@ pub trait ImageDecoder: Plugin + Sync {
     fn stored_blocks(&self, _bytes: &[u8], _max_alloc: u64) -> Option<SourceBlocks> {
         None
     }
+    /// Decodes, and hands the blocks the file stores in a codec an atlas pool samples as is: what
+    /// the bake asks for. By default the decode and no block.
+    fn decode_with_blocks(
+        &self,
+        bytes: &[u8],
+        max_alloc: u64,
+    ) -> std::result::Result<(ImageDecoded, Option<SourceBlocks>), &'static str> {
+        Ok((self.decode(bytes, max_alloc)?, None))
+    }
     /// Decodes under this allocation ceiling. A larger image is a refusal, not a panic.
     fn decode(
         &self,
@@ -175,6 +184,24 @@ pub fn by_extension(path: &Path) -> Option<&'static dyn ImageDecoder> {
 /// The blocks these bytes store in a codec an atlas pool samples as is (`ImageDecoder::stored_blocks`).
 pub fn stored_blocks(bytes: &[u8], max_alloc: u64) -> Option<SourceBlocks> {
     by_head(bytes)?.stored_blocks(bytes, max_alloc)
+}
+
+/// These bytes decoded, and the blocks they store in a codec sampled as is
+/// (`ImageDecoder::decode_with_blocks`).
+pub fn decode_with_blocks(
+    bytes: &[u8],
+    max_alloc: u64,
+) -> std::result::Result<(ImageDecoded, Option<SourceBlocks>), &'static str> {
+    by_head(bytes)
+        .ok_or("image-format-unknown")?
+        .decode_with_blocks(bytes, max_alloc)
+}
+
+/// Levels a KTX2 driver has inflated from Zstandard on this thread: what proves a level inflated
+/// once (#51).
+#[cfg(test)]
+pub(crate) fn ktx2_inflations() -> u32 {
+    ktx2::inflations()
 }
 
 /// The driver that recognizes these bytes.
