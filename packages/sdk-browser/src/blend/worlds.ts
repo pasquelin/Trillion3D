@@ -1,4 +1,4 @@
-import { boxIsEmpty, boxTransform } from '../../../math/src/geometry/box.ts'
+import { boxGrow, boxIsEmpty, boxTransform } from '../../../math/src/geometry/box.ts'
 import { allFinite } from '../../../math/src/scalar/allFinite.ts'
 import { copyMatrix4 } from '../../../math/src/matrix/matrix4.ts'
 import { matrixWindingCw } from '../../../math/src/matrix/orientation.ts'
@@ -7,6 +7,7 @@ import { resized } from '../../../math/src/sequence/resized.ts'
 import { readHostBox } from '../scene/host/world/bounds.ts'
 import type { BlendGpuItem, WebgpuBlendState } from './state.ts'
 import { boxTurnReach } from '../geometry/dag/placement/rootReach.ts'
+import { neverCulled } from '../visibility/shader/spriteWgsl.ts'
 
 /** The local box an item's triangles lie in, six bounds into `out` from `at`: its pages' box
  *  (`pageBox`) when known, else its geometry's; false, `out` untouched, when it knows neither. */
@@ -46,13 +47,8 @@ export function refreshBlendBounds(
   }
   // A sprite's quad turns past its box as far as its world's scale takes it, as a root's does: its
   // box is grown by the same reach (`boxTurnReach`). One kept on screen is never culled by it.
-  if (item.surface.sprite?.sizeAttenuation) {
-    const reach = boxTurnReach(item.matrix.elements, box)
-    for (let a = 0; a < 3; a++) {
-      box[a] -= reach
-      box[3 + a] += reach
-    }
-  }
+  if (item.surface.sprite && !neverCulled(item.surface))
+    boxGrow(box, 0, box, 0, boxTurnReach(item.matrix.elements, box))
   boxTransform(box, 0, box, 0, item.matrix.elements)
   item.bounds = !boxIsEmpty(box, 0) && allFinite(box) ? box : undefined
 }

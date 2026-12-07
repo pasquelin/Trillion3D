@@ -104,7 +104,8 @@ const traceDouble = (entry: string, bind: unknown) => {
 }
 
 test('a cast hands the trace how near a line it meets one, the cone a pointer’s pixels open, and the view its sprites face', async () => {
-  const [seen, facing] = [[] as number[], Array<number>(16).fill(2)]
+  const seen: number[] = []
+  const facing = Array<number>(16).fill(2)
   const reading = (entry: string, bind: unknown) => {
     if (entry !== 'traceRays') return undefined
     return () => {

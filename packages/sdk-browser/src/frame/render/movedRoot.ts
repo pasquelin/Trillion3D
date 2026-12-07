@@ -13,7 +13,7 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
  *  runtime's list of moved placements, which names it (`movedWorlds.ts`). */
 export type MovedRootTarget = Pick<WebgpuPagesRuntime, 'rootWorlds'> & {
   run?: Parameters<typeof noteWorldMoved>[0] & {
-    gpuSelection?: Parameters<typeof holdTurnReach>[0]
+    gpuSelection?: Parameters<typeof holdTurnReach>[1]
   }
   blendState: {
     occlusionEpoch: number
@@ -25,8 +25,9 @@ export type MovedRootTarget = Pick<WebgpuPagesRuntime, 'rootWorlds'> & {
 
 /**
  * The world of one placement moved: only what reads it follows, and no word of a cluster is
- * written here; a sprite's turn reach is taken at it, its mark sent when it moved (`holdTurnReach`). Its CPU box and stretch are taken again when read (`worldMoved`); its world goes to
- * the GPU (`rootWorlds.ts`), which the decode of the clusters it draws reads (`../../visibility/decode/`),
+ * written here; a sprite's turn reach is taken at it, its mark sent when it moved (`holdTurnReach`).
+ * Its CPU box and stretch are taken again when read (`worldMoved`); its world goes to the GPU
+ * (`rootWorlds.ts`), which the decode of the clusters it draws reads (`../../visibility/decode/`),
  * and the winding that picks each cluster's face mode is taken from it there. Placement `rank` is
  * named beside that send: its world alone goes up to the cut (`movedWorlds.ts`), and the GPU cut's
  * tree fits again the group of the pose its send says moved (`updateWorlds`). A transparent
@@ -36,7 +37,7 @@ export function moveRootRows(rt: MovedRootTarget, root: ClusterRoot<PageRec>, ra
   worldMoved(root, rank)
   if (rt.run) noteWorldMoved(rt.run, rank)
   // A sprite's quad turns past its bounds as far as its new world's scale takes it.
-  holdTurnReach(rt.run?.gpuSelection, rank, root)
+  holdTurnReach(root, rt.run?.gpuSelection, rank)
   noteRootWorld(rt, rank)
   poseEntries(rt, root)
   // Its winding is taken at its new world version (`winding.ts`).

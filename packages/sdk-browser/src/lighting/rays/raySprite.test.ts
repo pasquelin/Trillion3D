@@ -7,7 +7,13 @@ import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
 import { RAY_QUERY_WGSL } from './rayQueryWgsl.ts'
-import { RECORD_DRAWABLE, RECORD_SPRITE, RECORD_SPRITE_FIXED } from './rayRecords.ts'
+import {
+  RECORD_DRAWABLE,
+  RECORD_ROTATION,
+  RECORD_SPRITE,
+  RECORD_SPRITE_FIXED,
+} from './rayRecords.ts'
+import { f32Bits } from '../../../../math/src/float/bits.ts'
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import { Matrix4 } from '../../../../sdk-core/src/world/math/matrix4.ts'
 
@@ -44,11 +50,11 @@ function meet(y: number, z: number, flags: number, rotation = 0, facing = true) 
   const toOrigin = new Matrix4().makeTranslation(10, y, z)
   const seen = new Matrix4().multiplyMatrices(view(), toOrigin).elements
   const place = new Matrix4().makeTranslation(-10, -y, -z).elements
-  const record = new Uint32Array([1, flags, 0, 6, 0])
-  new Float32Array(record.buffer)[4] = rotation
+  const record = [1, flags, 0, 6]
+  record[RECORD_ROTATION] = f32Bits(rotation)
   const { rqPage } = shaderRun<{ rqPage(...args: unknown[]): Hit }>(RAY_QUERY_WGSL, ['rqPage'], {
     params: { recordWord: 0, liftUnits: 0 },
-    query: [...record],
+    query: record,
     rqPlacements: [{ switches: 0 }],
     rqFacing: new Mat(facing ? Array.from(seen) : new Array<number>(16).fill(0)),
     rqPlace: new Mat(Array.from(place)),

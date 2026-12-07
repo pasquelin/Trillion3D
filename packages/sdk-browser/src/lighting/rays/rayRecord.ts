@@ -12,8 +12,8 @@ import { packDoubles } from '../../../../math/src/float/splitDouble.ts'
  * unit direction, its reach, and how near a line it passes to meet it (`lineReach`, world units,
  * and `lineSlope` more per unit of its way: the cone a pointer's pixels open), and the view its
  * sprites face (`facing`: the view-projection of the camera it is cast through, taken to its
- * origin; zeros for none, and no sprite is met), in 128 bytes as WGSL aligns the struct. A hit is 32 bytes: its flags, the placement, the page and
- * the triangle met, the world normal of that triangle and the distance along the ray.
+ * origin; zeros for none, and no sprite is met), in 128 bytes as WGSL aligns the struct. A hit is
+ * 32 bytes: its flags, the placement, the page and the triangle met, the world normal of that triangle and the distance along the ray.
  */
 export const RAY_RECORD = fieldLayout('RayRecord', [
   ['eyeXY', 'vec4u'],
