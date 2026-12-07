@@ -209,7 +209,7 @@ function budgetPools(
   frames: { readonly last: FrameMetrics | null },
   rebalance: () => void,
   split: () => Split,
-  room: (other: PoolKey, ceiling: number) => number,
+  room: (other: PoolKey, ceiling?: number) => number,
   drawn: (key: PoolKey) => number,
 ) {
   // What the last frame published, `null` or `undefined` when it held no such pool.
@@ -218,10 +218,10 @@ function budgetPools(
     /** How the two totals are shared: the shadow pool and the bounce probes at their largest, the
      *  effect chain's targets on the declared `canvas`, then half each to the geometry and texture
      *  pools, each capped: the texture pool at its default, the geometry pool at the size the page
-     *  asked (its default when none) within the device's ceiling; the decoded-page cache takes the whole CPU total, within which the
-     *  session in place reserves its manifest tables, its transfer queue and the engine's cut
-     *  tables. A pool the page asked is drawn at it within its share (`geometryPool`,
-     *  `texturePool`). */
+     *  asked (its default when none) within the device's ceiling; the decoded-page cache takes the
+     *  whole CPU total, within which the session in place reserves its manifest tables, its
+     *  transfer queue and the engine's cut tables. A pool the page asked is drawn at it within its
+     *  share (`geometryPool`, `texturePool`). */
     get split() {
       return split()
     },
@@ -248,8 +248,7 @@ function budgetPools(
       checkGeometryPoolBudget(bytes)
       // Kept as asked, under a total the page set within what it leaves; the device's ceiling, its
       // session's alone, is applied as it is drawn (`askedGeometry`), never written here.
-      pools.geometryPool =
-        pools.gpu === undefined ? bytes : Math.min(bytes, room('texturePool', Infinity))
+      pools.geometryPool = pools.gpu === undefined ? bytes : Math.min(bytes, room('texturePool'))
       rebalance()
     },
     /** Bytes of GPU memory kept for texture pages; set it to change the envelope, within what
@@ -288,7 +287,7 @@ export function worldBudget(
     })
   })
   /** What the GPU total leaves a pool beside the fixed shares and the other pool as it is drawn. */
-  const room = (other: PoolKey, ceiling: number) => {
+  const room = (other: PoolKey, ceiling = Infinity) => {
     const shares = split()
     return clamp(gpuOf(pools) - shares.fixed - drawn(other, shares), 1, ceiling)
   }
