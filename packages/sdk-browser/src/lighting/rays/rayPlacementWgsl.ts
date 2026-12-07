@@ -184,7 +184,7 @@ export const RAY_PLACEMENT_WGSL = wgslBlock(
   })}
 /** Whether the walk of a ray was cut short by a bound. */
 var<private> rqCut:bool;
-struct RqRay{eyeXY:vec4u,eyeZ:vec2u,filterFirst:u32,filterWord:u32,direction:vec3f,reach:f32,lineReach:f32,lineSlope:f32,}
+struct RqRay{eyeXY:vec4u,eyeZ:vec2u,filterFirst:u32,filterWord:u32,direction:vec3f,reach:f32,lineReach:f32,lineSlope:f32,facing:mat4x4f,}
 ${wideTraversal({
   name: 'rqDag',
   params: ',root:u32,pageBase:u32,shift:u32,reach:f32,lineReach:f32,lineSlope:f32,w:u32',
