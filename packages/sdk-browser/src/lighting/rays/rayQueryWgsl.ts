@@ -44,7 +44,13 @@ fn rqRay(k:u32)->RqRay{
   bitcast<vec3f>(vec3u(query[d],query[d+1u],query[d+2u])),
   bitcast<f32>(query[at+${RAY_RECORD.at.reach}u]),
   bitcast<f32>(query[at+${RAY_RECORD.at.lineReach}u]),
-  bitcast<f32>(query[at+${RAY_RECORD.at.lineSlope}u]));
+  bitcast<f32>(query[at+${RAY_RECORD.at.lineSlope}u]),
+  mat4x4f(rqColumn(at,0u),rqColumn(at,1u),rqColumn(at,2u),rqColumn(at,3u)));
+}
+/** Column \`c\` of the view the sprites of the ray at word \`at\` face (\`rayRecord.ts\`, \`facing\`). */
+fn rqColumn(at:u32,c:u32)->vec4f{
+ let f=at+${RAY_RECORD.at.facing}u+c*4u;
+ return bitcast<vec4f>(vec4u(query[f],query[f+1u],query[f+2u],query[f+3u]));
 }
 /** Ray \`k\`'s hit, written at its rank (\`rayRecord.ts\`): the nearest it met, its face normal
  *  brought to the world, unit, and whether its walk was cut short. */
