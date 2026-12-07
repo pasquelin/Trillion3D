@@ -176,7 +176,13 @@ test('a session drawn through a bloom then torn down leaves nothing its teardown
 /** A clear glass: fully transmissive, index 1.5, half a unit thick (the dispose proof's). */
 const glass = () =>
   G.physicalSurface({
-    ...{ color: 0xffffff, metalness: 0, roughness: 0, transmission: 1, ior: 1.5 },
+    ...{
+      color: 0xffffff,
+      metalness: 0,
+      roughness: 0,
+      transmission: 1,
+      ior: 1.5,
+    },
     ...{ thickness: 0.5, transparent: true, side: G.DOUBLE_SIDE },
   })
 
@@ -216,4 +222,36 @@ test('a session with a cube capture then torn down leaves nothing its teardown f
     'Trillion3D surface rewrite block',
   ]
   assert.deepEqual(await litTeardown(kinds, { context: { sceneCubeCapture } }), CLEAN)
+})
+
+// Clouds with no atmosphere: the stand-in air they read and its frame, written each image, are the
+// session's, given back with the sky (`releaseSky`).
+test('a session under clouds with no atmosphere then torn down leaves nothing its teardown forgot', async () => {
+  const given = (rt: WebgpuPagesRuntime) =>
+    applySkyToRuntime(rt, word({ clouds: true }), {} as never)
+  assert.deepEqual(await litTeardown(['Trillion3D no air frame'], { given }), CLEAN)
+})
+
+// A glass drawn at half the image's size: the passes of the smaller layers — the depth at their
+// size and the marks laid back — and their uniforms go with the session.
+test('a session drawn through a smaller glass then torn down leaves nothing its teardown forgot', async () => {
+  const kinds = ['Trillion3D translucency depth span', 'Trillion3D translucency responsive span']
+  const context = {
+    translucencyScreenPercentage: 50,
+  } as Partial<EngineContext>
+  assert.deepEqual(await litTeardown(kinds, { context, scene: quadScene(glass()) }), CLEAN)
+})
+
+// A glass drawn after the motion blur: the late composition's view uniform goes with the session.
+test('a session drawn through a late glass then torn down leaves nothing its teardown forgot', async () => {
+  const late = G.physicalSurface({
+    ...{
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.5,
+      translucencyPass: 'afterMotionBlur',
+    },
+  })
+  const kinds = ['Trillion3D translucency late view']
+  assert.deepEqual(await litTeardown(kinds, { scene: quadScene(late) }), CLEAN)
 })

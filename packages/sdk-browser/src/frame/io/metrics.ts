@@ -23,6 +23,7 @@ import { releaseTargets } from '../prepare/targets.ts'
 import { disposeBlendResources } from '../../blend/resources.ts'
 import { releaseObjectShadowDraw } from '../../blend/objectShadow/objectShadowDraw.ts'
 import { releaseRadianceMark } from '../../blend/radianceMark.ts'
+import { releaseTranslucencyPasses } from '../../blend/translucencyRelease.ts'
 import { directLightTimings, passOwnMs } from '../../diagnostic/time/stage/mapping.ts'
 import { gpuDeviceLedgerOf } from '../../gpu/core/deviceLedger.ts'
 import { lastProgramAsked, programsAsked } from '../../lighting/deferred/compileLedger.ts'
@@ -371,6 +372,7 @@ function disposeBlend(rt: WebgpuPagesRuntime) {
   disposeBlendResources(blendState)
   releaseObjectShadowDraw(rt)
   releaseRadianceMark(rt)
+  if (rt.gpu.device) releaseTranslucencyPasses(rt.gpu.device)
   blendState.kernels = undefined
 }
 
