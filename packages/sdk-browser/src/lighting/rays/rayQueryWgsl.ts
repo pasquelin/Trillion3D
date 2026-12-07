@@ -73,6 +73,8 @@ fn rqAnswer(k:u32,best:RqHit){
  if(k>=params.rays){return;}
  let ray=rqRay(k);
  rqCut=false;
+ rqFacing=ray.facing;
+ rqDirection=ray.direction;
  // The reach in the walks' measure (\`rqLift\`): a hit on no layer is met within it.
  var best=RqHit(ray.reach/rqLowest(),1.0,0u,0u,0u,vec3f(0.0),false);
 ${placementTreeCast({
