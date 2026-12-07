@@ -134,26 +134,28 @@ test('the material’s occlusion is taken out of every sample and the pixel’s 
 })
 
 test('the light is averaged tonemapped by how young it is at the image’s exposure: one bright pixel lights its dim neighbours little', () => {
+  // The words hold the light pre-exposed (#1679): 4 and 0.25 under a pre-exposure of 4 are 16 and 1, which carry the exposure.
   const seen = filterField(
-    { light: 4, occlusion: 0.9, frames: 0 },
-    { light: 0.25, occlusion: 0.5, frames: 0 },
+    { light: 16, occlusion: 0.9, frames: 0 },
+    { light: 1, occlusion: 0.5, frames: 0 },
     undefined,
     {
       preExposure: 4,
     },
   )
-  // The plain mean would be 0.47, the tonemap at an exposure of one 0.31.
+  // The plain mean would be 0.47, the tonemap at an exposure of one 0.31: under the pre-exposure, four times them.
   near(
     seen.light,
-    blend(
-      [
-        [4, 1],
-        [0.25, 16],
-      ],
-      4,
-    ),
+    4 *
+      blend(
+        [
+          [4, 1],
+          [0.25, 16],
+        ],
+        4,
+      ),
     'tonemapped at the exposure',
-    0.006,
+    0.024,
   )
 })
 

@@ -102,7 +102,7 @@ test('the noise of a ray is drawn at its texel of the traces’ atlas, and the l
     trace,
     /let noise=interleavedGradientNoise\(vec2f\(at\)\+vec2f\(0\.5\),f32\(sp\.frames\.x%SP_TILE_JITTERS\)\);/,
   )
-  assert.match(trace, /packLight\(ditherLight\(seen\.radiance,noise\)\)/)
+  assert.match(trace, /packLight\(ditherLight\(preExposed\(seen\.radiance\),noise\)\)/)
 })
 
 test('the composite writes the dithered light, the code of the nearest hit, and each texel’s moving weight as a byte, a probe’s the mean of its bytes', () => {
