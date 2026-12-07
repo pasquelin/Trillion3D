@@ -43,8 +43,10 @@ fn noise(count: usize, seed: u32, bc7: bool) -> Vec<u8> {
         .flat_map(|_| {
             let mut block: Vec<u8> = (0..16).map(|_| next()).collect();
             if bc7 {
-                let mode = block[0] % 8;
-                block[0] = (1u8 << mode) | (block[0] << (mode + 1));
+                // Mode 7 has no bit above its own: a shift past the byte leaves none.
+                let mode = u32::from(block[0] % 8);
+                let above = block[0].checked_shl(mode + 1).unwrap_or(0);
+                block[0] = (1u8 << mode) | above;
             }
             block
         })
