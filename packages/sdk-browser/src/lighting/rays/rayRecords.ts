@@ -5,6 +5,8 @@ import { FLAG_CLUSTER_PAGE } from '../../visibility/types.ts'
 import { rowIndexCount } from '../../geometry/rows/page/pageRow.ts'
 import { emptyGeometryBlock, rowGeometry } from '../../geometry/rows/page/pageRowMaterial.ts'
 import type { VisMaterial } from '../../visibility/materialType.ts'
+import type { PageSurface } from '../../geometry/pages/surface.ts'
+import { surfaceJournals } from '../../geometry/pages/surfaceWrites.ts'
 import type { WebgpuPagesCore } from '../../frame/backend/runtime.ts'
 import { createChangedRuns } from '../../geometry/residency/ranges.ts'
 import { depthLayerUnits, MAX_DEPTH_LAYER } from '../../../../sdk-core/src/lod/depthLayer.ts'
@@ -54,6 +56,8 @@ interface RecordTable {
   /** What the table was built over beside the links: its records and the packing's pages. */
   recordCount: number
   packedCount: number
+  /** The surfaces written since the last sync (`surfaceJournals`), opened at the first. */
+  written?: Set<PageSurface>
 }
 
 /** The flags of a record whose surface draws `sprite`: none on a surface that draws no sprite. */
@@ -106,6 +110,21 @@ function followPage(rt: WebgpuPagesCore, t: RecordTable, prim: Primitive, p: num
   readPage(rt, prim, p)
   prim.readiness.settle((q) => writeRecord(rt, t, prim, q))
   writeRecord(rt, t, prim, p)
+}
+
+/** The records of the pages wearing a surface `written` names written again: a sprite's rotation, or
+ *  a line's width, repainted in place (`redeclareSurface`), which no move of the pool names. Only a
+ *  sprite's or a line's surface writes a word of a record: the walk is taken for those alone. */
+function rewriteWorn(rt: WebgpuPagesCore, t: RecordTable, written: Set<PageSurface>) {
+  let worn = false
+  for (const surface of written) worn ||= !!surface.sprite || (surface.lineWidth ?? 0) > 0
+  if (worn)
+    for (const prim of t.prims.values())
+      for (let p = 0; p < prim.count; p++) {
+        const rec = rt.layout.recordOf(prim.first + p)
+        if (rec && written.has(rec.material)) writeRecord(rt, t, prim, p)
+      }
+  written.clear()
 }
 
 /** Every record, from the pool as it stands: at the first read, and once the packing moved. */
@@ -165,16 +184,26 @@ export function createRayRecords(rt: WebgpuPagesCore) {
      *  was: every word goes up. */
     sync(next: CutTables) {
       const { packedPages } = rt.layout
+      const written = (t.written ??= surfaceJournals.open())
       if (
         next.cutLinks === t.tables?.cutLinks &&
         next.recordCount === t.recordCount &&
         packedPages.length === t.packedCount
-      )
+      ) {
+        if (written.size) rewriteWorn(rt, t, written)
         return false
+      }
       t.recordCount = next.recordCount
       t.packedCount = packedPages.length
       buildTable(rt, t, next)
+      // Every record read its surface as it stands. An empty journal is left as it is.
+      if (written.size) written.clear()
       return true
+    },
+    /** The journal of the surfaces' writes is closed. */
+    dispose() {
+      if (t.written) surfaceJournals.close(t.written)
+      t.written = undefined
     },
     /** Packed page `page` — its primitive page's least rank — took a slot, moved or left the pool,
      *  as the residency log names it once per primitive (`../../geometry/residency/residencyFollow.ts`),
