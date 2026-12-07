@@ -22,6 +22,7 @@ import {
   CORE_ENTRY,
   FAMILY_CHUNKS_DEFINE,
   FAMILY_MODULES,
+  PLACEHOLDER,
   chunkPlaceholders,
 } from './bundle-fold.ts'
 
@@ -29,7 +30,7 @@ test('each family has a placeholder of its own, as long as its chunk’s name, w
   const placeholders = Object.values(chunkPlaceholders())
   assert.equal(placeholders.length, Object.keys(FAMILY_MODULES).length)
   assert.equal(new Set(placeholders).size, placeholders.length)
-  for (const name of placeholders) assert.match(name, /^trillion3d-\w+-[0189]{8}\.js$/)
+  for (const name of placeholders) assert.match(name, new RegExp(`^${PLACEHOLDER.source}$`))
 })
 
 const specifier = (from: string, to: string) => {
@@ -64,7 +65,8 @@ test('the bundle’s table names each family’s chunk, in place of its placehol
     const [chunk] = after.join('\n').match(/trillion3d-webgpuCode-[A-Z2-7]{8}\.js/) ?? []
     assert.ok(chunk && existsSync(join(root, chunk)), `the webgpu chunk named: ${chunk}`)
     const { physics } = chunkPlaceholders()
-    assert.ok(after.join('\n').includes(physics), 'a family with no chunk keeps its placeholder')
+    assert.ok(before.join('\n').includes(physics), 'a family with no chunk, in the table')
+    assert.ok(!after.join('\n').includes(physics), 'its placeholder blanked: it names no chunk')
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

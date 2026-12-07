@@ -5,7 +5,7 @@
  */
 import { checked } from './checked.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
-import { onDemand } from '../../session/host/onDemand.ts'
+import { onDemand, orOwnAddress } from '../../session/host/onDemand.ts'
 
 /** The bytes of a shipped file, or a function that reads them: the host may supply them — that is what Node does,
  *  which cannot follow a file URL with `fetch`. */
@@ -44,10 +44,11 @@ const copies = new Map<string, ReturnType<typeof onDemand<{ default?: unknown }>
 /** The import of `copy`, an address no bundler follows: the copy is a file beside the one it copies,
  *  not a chunk, and imports nothing — an address of its own the loader gives after a failed fetch
  *  (`onDemand`'s `at`) is the whole copy anew. */
-const importCopy = (copy: string) => (address?: string) =>
-  import(/* webpackIgnore: true */ /* @vite-ignore */ address ?? copy) as Promise<{
-    default?: unknown
-  }>
+const importCopy = (copy: string) =>
+  orOwnAddress(
+    () =>
+      import(/* webpackIgnore: true */ /* @vite-ignore */ copy) as Promise<{ default?: unknown }>,
+  )
 
 /**
  * The bytes of the copy at `copy` of the file at `url`, whose fetch the page's policy `refused`: the
