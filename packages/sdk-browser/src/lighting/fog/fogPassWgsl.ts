@@ -8,9 +8,9 @@ import { DEFERRED_BINDINGS, DEFERRED_FOG_BINDINGS } from '../deferred/bindings.t
 import {
   DEPTH_BINDING_WGSL,
   VIEW_BINDING_WGSL,
-  VIEW_PRE_EXPOSED_WGSL,
   WORDS_BINDING_WGSL,
 } from '../deferred/litSurfaceWgsl.ts'
+import { VIEW_PRE_EXPOSED_WGSL } from '../../post/exposure/preWgsl.ts'
 import { PIXEL_TILE_CLASS_WGSL } from '../deferred/tileClass.ts'
 import { WORLD_AT_WGSL } from '../deferred/worldAtWgsl.ts'
 import { directLightWgsl } from '../direct/lightWgsl.ts'
