@@ -34,7 +34,7 @@ export function sceneReference(
   const refused = (why: string) => refusedOn(scene, why)
   const draw = drawIt(scene, settings.visible)
   if (!record) throw refused(`no reference image; draw it: ${draw}`)
-  if (!record.browser) throw refused(`the reference names no browser; redraw it: ${draw}`)
+  if (!record.browser) throw refused(`its record names no browser; redraw it: ${draw}`)
   if (record.dirty)
     throw refused(`the reference was drawn from uncommitted changes on ${record.commit}`)
   const mismatch = settingsMismatch(record, settings)
@@ -53,14 +53,14 @@ export function sceneReference(
   return record
 }
 
-/** Refuses by name a run on another Chrome than the reference's: two browsers rasterize the same
- *  frame differently, and the score would mix them. Called once the run's browser is open, named
- *  by `chromeName`; `visible` is the run's. */
+/** Refuses by name a run on another Chrome than the reference image's: two browsers rasterize the
+ *  same frame differently, and the score would mix them. Called once the run's browser is open,
+ *  named by `chromeName`; `visible` is the run's. */
 export function refuseOtherBrowser(record: ReferenceRecord, browser: string, visible: boolean) {
   if (record.browser === browser) return
   throw refusedOn(
     record.scene,
-    `the reference was drawn on ${record.browser}, this run opens ${browser}; ` +
+    `the reference image was drawn on ${record.browser}, this run opens ${browser}; ` +
       `redraw it: ${drawIt(record.scene, visible)}`,
   )
 }
