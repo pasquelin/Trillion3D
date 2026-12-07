@@ -1,6 +1,7 @@
 // The world of one case of the family (`runtimeFamilyCases.ts`), made at run time — no cooked proxy —: the
 // floor, the shapes as their meshes, the camera. The background is black and the one light is a hemisphere
-// of no intensity, so a floor shows only what it reflects and a dark body brings back nothing.
+// of no intensity, and every body is black metal, which sends back none of the light the others throw on it: a floor shows only
+// what it reflects, a body's emission, and a dark body brings back nothing.
 import { HALF_PI } from '../../../packages/math/src/constants.ts'
 import { BufferAttribute } from '../../../packages/sdk-core/src/world/buffer/attribute.ts'
 import { animation } from '../../../packages/sdk-core/src/world/animation/engine.ts'
@@ -71,7 +72,9 @@ function shapeMesh(s: Shape) {
   const mesh = object.mesh(
     shapeGeometry(s),
     material.meshStandard({
-      color: linear(s.albedo),
+      // Black and metal: no diffuse and no specular, so the body's radiance is its emission alone, whatever the bodies around it emit.
+      color: [0, 0, 0],
+      metalness: 1,
       emissive: linear(s.emission.map((v) => v / peak) as Rgb),
       emissiveIntensity: peak,
       opacity: s.opacity,
