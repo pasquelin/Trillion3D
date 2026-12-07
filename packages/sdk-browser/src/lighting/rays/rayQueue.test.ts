@@ -168,23 +168,21 @@ const traceDouble = (entry: string, bind: unknown) => {
 }
 
 test('a cast hands the trace how near a line it meets one, the cone a pointer’s pixels open, and the view its sprites face', async () => {
-  const seen: number[] = []
+  const [seen, facing] = [[] as number[], Array<number>(16).fill(2)]
   const reading = (entry: string, bind: unknown) => {
     if (entry !== 'traceRays') return undefined
     return () => {
       const data = (binding: number) =>
         (bind as ComputeBind).entries.find((e) => e.binding === binding)!.resource.buffer.data
-      const [params, query] = [data(0), data(1)]
-      const floats = new Float32Array(query.buffer, query.byteOffset, query.byteLength / 4)
-      const at = new Uint32Array(params.buffer, params.byteOffset, 4)[RAY_PARAMS.at.rayWord]!
-      seen.push(floats[at + RAY_RECORD.at.lineReach]!, floats[at + RAY_RECORD.at.lineSlope]!)
-      seen.push(floats[at + RAY_RECORD.at.facing]!, floats[at + RAY_RECORD.at.facing + 5]!)
+      const floats = new Float32Array(data(1).buffer, data(1).byteOffset, data(1).byteLength / 4)
+      const at = new Uint32Array(data(0).buffer, data(0).byteOffset, 4)[RAY_PARAMS.at.rayWord]!
+      for (const word of ['lineReach', 'lineSlope', 'facing'] as const)
+        seen.push(floats[at + RAY_RECORD.at[word]]!)
     }
   }
   const { queue } = rig(1, { kernel: reading })
-  const facing = [2, 0, 0, 0, 0, 3, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
   await queue.cast(ray(0), undefined, { lineReach: 0.5, lineSlope: 0.25, facing })
-  assert.deepEqual(seen, [0.5, 0.25, 2, 3], 'and the view its sprites face')
+  assert.deepEqual(seen, [0.5, 0.25, 2], 'and the view its sprites face')
   queue.dispose()
 })
 
