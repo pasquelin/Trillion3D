@@ -354,27 +354,27 @@ function disposeCut(rt: WebgpuPagesRuntime) {
   ])
 }
 
-/** The blend state's tables, rows and resources. */
+/** The blend state's tables, rows and resources, each step whatever another threw (`runAllOn`). */
 function disposeBlend(rt: WebgpuPagesRuntime) {
-  const { blendState } = rt,
-    { pagedBlendCopies } = rt.setup
-  blendState.compaction?.dispose()
-  blendState.compaction = undefined
+  const { blendState } = rt
   blendState.table = undefined
-  // Its rows no longer read by a blend item (`PlacementRows.blended`).
-  for (const { placement } of blendState.blendGpu) if (placement) delete placement.rows.blended
-  blendState.blendGpu.length = 0
+  blendState.kernels = undefined
   // None retired among none: the counts read zero drawn (`drawnBlendItems`).
   blendState.retiredItems = 0
-  blendState.dirtySpans.clear()
-  pagedBlendCopies.clear()
-  blendState.visibleBlend.length = 0
-  disposeBlendResources(blendState)
   runAllOn(rt, [
+    () => (blendState.compaction?.dispose(), (blendState.compaction = undefined)),
+    () => {
+      // Its rows no longer read by a blend item (`PlacementRows.blended`).
+      for (const { placement } of blendState.blendGpu) if (placement) delete placement.rows.blended
+      blendState.blendGpu.length = 0
+      blendState.dirtySpans.clear()
+      blendState.visibleBlend.length = 0
+    },
+    ({ setup }) => setup.pagedBlendCopies.clear(),
+    () => disposeBlendResources(blendState),
     releaseObjectShadowDraw,
     releaseRadianceMark,
-    (rt) => rt.gpu.device && releaseTranslucencyPasses(rt.gpu.device),
-    () => (blendState.kernels = undefined),
+    ({ gpu }) => gpu.device && releaseTranslucencyPasses(gpu.device),
   ])
 }
 
