@@ -128,8 +128,8 @@ and how many went on since the frame before, `metrics.owedShownCount`; one dropp
 `notDrawn`, `owedDropped`, in `world.diagnostic.why`, and the view draws again). `metrics.drawnBecause` names the
 one reason the hold drew it by (`null` held): a term that draws a quiet view every image (`clouds`,
 `taaConverging`, `frameDifference`, …), else `view` when the camera moved since the view's last
-image drawn and nothing is unsettled but the cut it moves (`cutMoving`, named after it; any other
-work owed, `texturesPending` or `shadowsPending`, names the image first), else the first unsettled
+image drawn and nothing is unsettled but the cut it moves (`cutMoving`, named after it; with any
+other work owed, the first unsettled names the image as it would with the camera still), else the first unsettled
 work (`texturesPending`, `noisePhase`, …), else the view's `firstImage`, the revision that moved
 (`scene`, `view` — a view setting such as the quality threshold, never the camera's move —,
 `resources`), `confirming` (the image after a change, which proves it settled) or `unstable` (the
