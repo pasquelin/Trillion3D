@@ -20,15 +20,10 @@ pub(super) fn cook(
     let pixels = reduce::tail(&levels, source.first_level);
     let sheet = GateSheet::of(readers, layout);
     let stored = source.stored_blocks(sheet.layout);
-    // A chain that may keep the file's own blocks lives under a key of its own: no level file an
-    // encode of the same source wrote is read for it (#51).
-    let key = match stored.is_empty() {
-        true => sheet.key(source.sha256),
-        false => sheet.key(&format!("{}-stored-blocks", source.sha256)),
-    };
+    let key = sheet.key(&source.chain_seed(stored));
     let cook = |format, files| {
-        let stored: &[&[u8]] = if format == BlockFormat::STORED {
-            &stored
+        let stored: &[Vec<u8>] = if format == BlockFormat::STORED {
+            stored
         } else {
             &[]
         };

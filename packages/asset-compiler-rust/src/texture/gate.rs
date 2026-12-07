@@ -107,7 +107,7 @@ pub(super) fn cook_chain(
     (key, kind): (&str, AtlasKind),
     format: BlockFormat,
     sheet: &GateSheet,
-    (levels, stored): (&[Cow<'_, [u8]>], &[&[u8]]),
+    (levels, stored): (&[Cow<'_, [u8]>], &[Vec<u8>]),
     (width, height): (u32, u32),
     files: bool,
 ) -> (Gate, Cooked) {

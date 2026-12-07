@@ -41,17 +41,20 @@ pub(super) fn transfer(format: u32) -> Option<Transfer> {
 }
 
 /// The codec an atlas pool samples as this `vkFormat` stores it, when it is one: the driver then
-/// hands level 0's blocks beside its pixels (`SourceBlocks`).
+/// hands level 0's blocks beside its pixels (`SourceBlocks`). A subset of `layout`'s rows.
 pub(super) fn sampled_as_is(format: u32) -> Option<BlockCodec> {
     Some(match format {
+        // BC4_UNORM_BLOCK
         139 => BlockCodec::Bc4,
+        // BC5_UNORM_BLOCK
         141 => BlockCodec::Bc5,
+        // BC7_UNORM_BLOCK, BC7_SRGB_BLOCK
         145 | 146 => BlockCodec::Bc7,
         _ => return None,
     })
 }
 
-/// Layout of this `vkFormat`: the only table that links a declared format to its bytes. The
+/// Layout of this `vkFormat`: the table that links a declared format to its bytes. The
 /// `_SRGB` variants carry the same bytes as their `_UNORM`; `SRGB` says which.
 pub(super) fn layout(format: u32) -> Option<Layout> {
     let blocks = Layout::blocks;

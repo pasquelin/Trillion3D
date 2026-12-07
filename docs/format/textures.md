@@ -9,8 +9,8 @@ A block whose read-back flips a texel across an alpha cutoff is encoded again
 (`blocks/quality/alike.rs:sided`).
 A DDS or KTX2 that stores the stored family's own codec — BC7 for RGBA, BC5 for a normal map,
 BC4 for `alpha` — keeps its blocks, not a second encode, for each level of whole blocks whose
-read-back is the chain's texels exactly on the channels read (`blocks/quality.rs:as_stored`,
-`bake/single.rs:as_stored`); its chain's key ends in `-stored-blocks`. Other levels are encoded.
+read-back is the chain's texels exactly on the channels read (`blocks/quality.rs:as_stored`);
+its chain's key ends in `-stored-blocks` (`bake.rs:chain_seed`). Other levels are encoded.
 
 A level file opens on a head of one little-endian `u32` per tile record (where its compressed bytes
 end, counted from the head's end), then each record (tile's blocks and gutter) raw DEFLATE alone;

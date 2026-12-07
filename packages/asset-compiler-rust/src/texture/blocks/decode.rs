@@ -6,7 +6,7 @@
 //! format's block decoder. A two-channel level comes back with X in R and Y in G
 //! whichever the family — BC5 and EAC RG11 lay them there, the luminance-alpha
 //! block puts Y in A and it is moved — with Z rebuilt as the shader rebuilds it.
-use super::{BlockFormat, Layout, BLOCK_BYTES};
+use super::{BlockFormat, Layout};
 
 /// Z of a unit normal from its X and Y, in bytes as the map holds them.
 pub fn rebuilt_z(x: u8, y: u8) -> u8 {
@@ -16,8 +16,8 @@ pub fn rebuilt_z(x: u8, y: u8) -> u8 {
     ((z + 1.0) * 127.5).round().clamp(0.0, 255.0) as u8
 }
 
-/// RGBA8 texels of one level's blocks, row-major, block by block (`decode_block`), or a refusal
-/// on short bytes.
+/// RGBA8 texels of one level's blocks, row-major, block by block (`decode_block`) at the layout's
+/// bytes a block, or a refusal on short bytes.
 pub fn decode_level(
     blocks: &[u8],
     width: u32,
@@ -27,12 +27,12 @@ pub fn decode_level(
 ) -> Result<Vec<u8>, &'static str> {
     let (width, height) = (width as usize, height as usize);
     let across = width.div_ceil(4);
-    let blocks = blocks.as_chunks::<BLOCK_BYTES>().0;
+    let blocks = blocks.chunks_exact(layout.block_bytes());
     if blocks.len() < across * height.div_ceil(4) {
         return Err("truncated");
     }
     let mut rgba = vec![0u8; width * height * 4];
-    for (index, block) in blocks.iter().enumerate().take(across * height.div_ceil(4)) {
+    for (index, block) in blocks.enumerate().take(across * height.div_ceil(4)) {
         let back = decode_block(block, format, layout);
         let (bx, by) = (index % across * 4, index / across * 4);
         for texel in 0..16 {
@@ -46,10 +46,12 @@ pub fn decode_level(
     Ok(rgba)
 }
 
-/// The sixteen RGBA8 texels of one block, row-major, edge texels included, on the stack.
-pub fn decode_block(block: &[u8; BLOCK_BYTES], format: BlockFormat, layout: Layout) -> [u8; 64] {
+/// The sixteen RGBA8 texels of one block, row-major, edge texels included, on the stack. A BC4
+/// block (`Layout::OneChannel`) comes back in R.
+pub fn decode_block(block: &[u8], format: BlockFormat, layout: Layout) -> [u8; 64] {
     use texture2ddecoder::{
-        decode_astc_block, decode_bc5_block, decode_bc7_block, decode_etc2_rgba8_block,
+        decode_astc_block, decode_bc4_block, decode_bc5_block, decode_bc7_block,
+        decode_etc2_rgba8_block,
     };
     // Each block decoder starts from the buffer the crate's level decoder hands it: opaque black,
     // ASTC's zero.
@@ -61,10 +63,11 @@ pub fn decode_block(block: &[u8; BLOCK_BYTES], format: BlockFormat, layout: Layo
     match (format, layout) {
         (BlockFormat::Bc7, Layout::TwoChannel) => decode_bc5_block(block, &mut words),
         (BlockFormat::Bc7, Layout::Rgba) => decode_bc7_block(block, &mut words),
+        (BlockFormat::Bc7, Layout::OneChannel) => decode_bc4_block(block, &mut words),
         (BlockFormat::Astc, _) => decode_astc_block(block, 4, 4, &mut words),
         (BlockFormat::Etc2, Layout::Rgba) => decode_etc2_rgba8_block(block, &mut words),
         (BlockFormat::Etc2, Layout::TwoChannel) => eac_rg_block(block, &mut words),
-        _ => unreachable!("only the gated layouts are read back"),
+        _ => unreachable!("only the gated layouts and BC4 are read back"),
     }
     let mut rgba = [0u8; 64];
     for (texel, word) in rgba.as_chunks_mut::<4>().0.iter_mut().zip(words) {

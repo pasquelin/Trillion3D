@@ -10,7 +10,7 @@ use super::gate::Gate;
 use super::reduce::AtlasKind;
 use super::setting::{Compression, Route, FLOAT_DATA};
 use super::*;
-use crate::plugins::image::{BlockCodec, DecodedImage, SourceBlocks};
+use crate::plugins::image::{DecodedImage, SourceBlocks};
 use entries::entries;
 use entries::stored_family;
 use std::borrow::Cow;
@@ -155,20 +155,24 @@ impl Source<'_> {
     }
 
     /// The levels of the file's own blocks, level 0 first, when it stores them in the stored
-    /// family's codec of `layout` — BC7 for RGBA, BC5 for two channels, BC4 for one —; none
-    /// otherwise.
-    pub fn stored_blocks(&self, layout: Layout) -> Vec<&[u8]> {
-        let codec = match layout {
-            Layout::Rgba => BlockCodec::Bc7,
-            Layout::TwoChannel => BlockCodec::Bc5,
-            Layout::OneChannel => BlockCodec::Bc4,
-            _ => return Vec::new(),
-        };
+    /// family's codec of `layout` (`BlockFormat::file_name`: BC7 for RGBA, BC5 for two channels,
+    /// BC4 for one); none otherwise.
+    pub fn stored_blocks(&self, layout: Layout) -> &[Vec<u8>] {
+        let file = BlockFormat::STORED.file_name(layout);
         self.blocks
-            .filter(|blocks| blocks.codec == codec)
-            .map_or_else(Vec::new, |blocks| {
-                blocks.levels.iter().map(Vec::as_slice).collect()
-            })
+            .filter(|blocks| blocks.codec.name() == file)
+            .map_or(&[][..], |blocks| blocks.levels.as_slice())
+    }
+
+    /// The fingerprint a chain's key starts from: the image's, `-stored-blocks` after it when the
+    /// chain may keep the file's own blocks (`stored` not empty), so that it reads no level file an
+    /// encode of the same source wrote (#51).
+    pub fn chain_seed(&self, stored: &[Vec<u8>]) -> Cow<'_, str> {
+        if stored.is_empty() {
+            Cow::Borrowed(self.sha256)
+        } else {
+            Cow::Owned(format!("{}-stored-blocks", self.sha256))
+        }
     }
 
     /// The sidecar entries of `readers` for the chain `key` of `kind`, its `pixels` tail, the
