@@ -21,15 +21,15 @@ import { fieldLayout } from '../../gpu/core/fieldLayout.ts'
  *    its offset `w` (`diffuseBounceHalfResolution`: 2 and a half pixel, else 1);
  *  - `frame`: the frame index modulo 8 `x`, the frame's turn of the reflections (`screenReflectionParams`) `y`, the frame number `z`, the
  *    reflections' quality code `w`;
- *  - `reflection`: the reflections' intensity in 0..1 `x`, the roughness mask's scale `y`, the discard `z`, the pre-exposure correction of
- *    the image the rays read `w`;
+ *  - `reflection`: the reflections' intensity in 0..1 `x`, the roughness mask's scale `y`, the discard `z`, what the light of the
+ *    image the rays read is multiplied by to be under this image's pre-exposure `w` (`screenSpaceExposure`);
  *  - `tiles`: the reflection tiles' extent `xy`, whether the rays read the current image, which a hit does not move on (`z`: one, else zero), the tiles' maximum
  *    roughness `w`; `tileSpecular`: the least specular `x`, the image's pre-exposure `w`;
- *  - `temporal`: the reflections' temporal filter: the jitter of the image in pixels `xy`, the correction of the history's pre-exposure `z`, whether the
- *    history is dropped (a camera cut) `w`; `blur`: the width of its kernel `x`, whether the kernel is a Catmull-Rom `y`, the exposure scale of the
- *    luma weight `z`;
- *  - `sky`: the sky's distance in metres `x` (a pixel of the last image farther than this brings no light; 0 turns it off), the pre-exposure
- *    correction of the last image `y`.
+ *  - `temporal`: the reflections' temporal filter: the jitter of the image in pixels `xy`, what the history's light is multiplied by to be under this image's pre-exposure `z`, whether the
+ *    history is dropped (a camera cut) `w`; `blur`: the width of its kernel `x`, whether the kernel is a Catmull-Rom `y`, the scale of the luma weight
+ *    `z` (one over the pre-exposure: the light weighed as the scene's);
+ *  - `sky`: the sky's distance in metres `x` (a pixel of the last image farther than this brings no light; 0 turns it off), what the last
+ *    image's light is multiplied by to be under this image's pre-exposure `y`.
  */
 export const LAYOUT = fieldLayout('ScreenSpaceView', [
   ['worldToClip', 'mat4x4f'],

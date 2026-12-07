@@ -110,6 +110,11 @@ over it (`view.preExposure.y`, `meterWgsl.ts`).
   for the field's and the screen's, the image's for the reservoirs'). Their 11-11-10 and half floats then
   neither clip a bright light (a red face under a bright sky read 150 for 193) nor lose a dark one's
   precision. Tonemapped averages (integration's rough specular, young history) give the same result.
+- Screen traces keep theirs pre-exposed too (`screenSpaceExposure`, `stage.ts`): the rays' answers
+  and the reduced image × `exposureChange(now, held image's)`, the reflections' and the denoiser's
+  histories × `exposureChange(now, previous)`, the temporal filter's luma weight and its aliasing
+  contrast on the scene's light (`blur.z` = 1/now), the indirect light's tonemap on it too; the
+  composition and the words' writer take it out or name it.
 - Histogram measures image ÷ it; local exposure, bloom, depth of field, light shafts use image ×
   exposure over it.
 

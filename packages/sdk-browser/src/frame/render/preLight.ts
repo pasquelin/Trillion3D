@@ -117,8 +117,8 @@ function encodeIndirectWords(
     openReduction: 0,
     openBent: false,
     appliesOcclusion: false,
-    // The light is the held image's taken out of its pre-exposure: the scene's.
-    preExposure: 1,
+    // The light is held under the image's pre-exposure (`screenSpaceExposure`).
+    preExposure: preExposureOf(rt).now,
   })
 }
 

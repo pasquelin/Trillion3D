@@ -59,8 +59,11 @@ test('the screen’s and the reservoirs’ words name the pre-exposure their lig
     new URL('../../../modules/bounce/diffuseGrid/cache.ts', import.meta.url),
     'utf8',
   )
-  // The screen's light is the held image's taken out of its pre-exposure: the scene's.
-  assert.match(preLight, /writeIndirectWords\(rt, device, encoder, \{[^}]*preExposure: 1,/)
+  // The screen's light is held under the image's pre-exposure (`screenSpaceExposure`).
+  assert.match(
+    preLight,
+    /writeIndirectWords\(rt, device, encoder, \{[^}]*preExposure: preExposureOf\(rt\)\.now,/,
+  )
   // The reservoirs' light is traced times the image's pre-exposure (`rs.exposure.x`).
   assert.match(reservoirs, /words\.preExposure = r\.pre\n/)
   // The field's gather takes the probe cache's own pre-exposure out (`bounce.reach.w`): the scene's light.
