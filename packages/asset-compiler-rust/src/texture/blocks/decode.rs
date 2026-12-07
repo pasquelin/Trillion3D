@@ -18,7 +18,6 @@ pub fn rebuilt_z(x: u8, y: u8) -> u8 {
 
 /// RGBA8 texels of one level's blocks, row-major, block by block (`decode_block`), or a refusal
 /// on short bytes.
-#[cfg(test)]
 pub fn decode_level(
     blocks: &[u8],
     width: u32,
