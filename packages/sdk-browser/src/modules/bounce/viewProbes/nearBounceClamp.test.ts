@@ -26,6 +26,7 @@ test('the most a near bounce sample adds is a number of the last image’s pre-e
     sp: { frames: [0, 0, 0, 0], gi: [0, 0, 5, 1] },
     view: { preExposure: [0.5, 1, 0, 0] },
     reflectionView: { radiance: [64, 64, 1, 1 / 2] },
+    reflectionImage: {},
     interleavedGradientNoise: () => 0.5,
     spHitHistory: () => ({ texel: [0, 0], expected: [0, 0, 0, 1], speed: 0, kept: true }),
     spKeptDepth: () => 0.5,
