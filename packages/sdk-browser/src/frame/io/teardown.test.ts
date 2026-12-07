@@ -272,3 +272,20 @@ test('a translucency pass whose release throws leaves the others given back', as
   const forgotten = [{ label: 'Trillion3D translucency depth span', bytes: 16 }]
   assert.deepEqual(left, { never: [], forgotten, refused: FAILED, retired: 0 })
 })
+
+// The radiance mark's parameters destroyed, then a throw: its target and stand-ins still go.
+test('a radiance mark whose first release throws gives back the rest', async () => {
+  const rigged = (device: GPUDevice) => {
+    const create = device.createBuffer.bind(device)
+    device.createBuffer = (descriptor) => {
+      const made = create(descriptor)
+      if (descriptor.label !== 'Trillion3D translucent radiance mark parameters') return made
+      const destroy = made.destroy.bind(made)
+      made.destroy = () => (destroy(), assert.fail(FAILED))
+      return made
+    }
+  }
+  const kinds = ['Trillion3D translucent radiance mark parameters']
+  const left = await litTeardown(kinds, { scene: quadScene(glass()), rigged })
+  assert.deepEqual(left, { never: [], forgotten: [], refused: FAILED, retired: 0 })
+})
