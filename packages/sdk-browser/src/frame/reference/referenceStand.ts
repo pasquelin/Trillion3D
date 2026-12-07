@@ -8,6 +8,7 @@ import { createReferenceMean } from './referenceMean.ts'
 import { planarMirrorInView } from '../../modules/planarReflections/engine.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { watchRingGrowth } from '../../gpu/core/readbackRing.ts'
+import { mainWrites } from '../backend/state/mainWrites.ts'
 
 /** Where one sample of a pixel is taken, in pixels from its centre, x right and y up. */
 export interface SampleOffset {
@@ -64,7 +65,8 @@ function refuseMirror(rt: WebgpuPagesRuntime, mirrorInView: typeof planarMirrorI
  * view already drawn so keeps its hold — with no temporal antialiasing, the hold asking its standing terms
  * (`ReferenceStand`). Refused by name, before anything is stood, while a planar mirror is in view, and so are the
  * samples where one came into view during the hold or is in a sample's own image (`REFERENCE_PLANAR_MIRROR`). What it
- * changed is given back at its release, the render scale and the temporal antialiasing among it.
+ * changed is given back at its release, the render scale and the temporal antialiasing among it where the page wrote
+ * neither since (`mainWrites`).
  */
 export function standReference(
   rt: WebgpuPagesRuntime,
@@ -79,6 +81,9 @@ export function standReference(
   if (scaled) setMainRenderScale(rt, 1)
   const level = viewGpu(rt, main).temporalLevel
   setWebgpuTemporalAntialiasing(rt, 'off')
+  // The writes counted once the stand's own are: one past them is the page's, which its release keeps.
+  const writes = mainWrites(rt),
+    stood = { ...writes }
   const { overrides } = main,
     jitter = createLentJitter()
   main.overrides = { ...overrides, jitter }
@@ -104,10 +109,11 @@ export function standReference(
     },
     sampleDrawn: () => refuseMirror(rt, mirrorInView),
     release() {
-      // What it set goes back where it still holds: a scale or a level the page wrote meanwhile stays.
+      // What it set goes back where the page wrote nothing since: a scale or a level it wrote meanwhile stays, the
+      // very value the stand set included.
       hold.asks = asks
-      if (scaled && main.scale.asked === 1) setMainRenderScale(rt, scale)
-      if (viewGpu(rt, main).temporalLevel === 'off') setWebgpuTemporalAntialiasing(rt, level)
+      if (scaled && writes.scale === stood.scale) setMainRenderScale(rt, scale)
+      if (writes.temporal === stood.temporal) setWebgpuTemporalAntialiasing(rt, level)
       // Only what it lent goes back, the jitter and the mean: what else the view's overrides came to hold meanwhile stays.
       const { jitter: lent, mean: summed, ...rest } = main.overrides
       const back = lent === jitter ? overrides.jitter : lent
