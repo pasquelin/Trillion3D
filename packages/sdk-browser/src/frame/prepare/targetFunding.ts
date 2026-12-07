@@ -6,6 +6,7 @@ import {
 } from '../../lighting/shadows/pagedShadow/frame/pagedShadowFunding.ts'
 import { shadowHeldBytes } from '../../lighting/shadows/pagedShadow/frame/pagedShadowStats.ts'
 import { setWebgpuMemoryBudgets } from '../io/memory.ts'
+import { geometryBudgetCeiling, type GeometryPool } from '../../session/memory/pools.ts'
 import { textureBytesBeside } from '../io/besidePools.ts'
 import { vertexBytesOf } from '../io/metrics.ts'
 import { taaTargetBytes } from '../../post/taa/historyTargets.ts'
@@ -111,6 +112,12 @@ function applyPools(
   record()
 }
 
+/** The device's ceiling on the geometry budget (`geometryBudgetCeiling`), where its limits name one. */
+function geometryCeilingOf(pool: GeometryPool, limits: GPUSupportedLimits | undefined) {
+  const geometryCeiling = geometryBudgetCeiling(pool, limits)
+  return Number.isFinite(geometryCeiling) ? { geometryCeiling } : {}
+}
+
 export function fundFrameTargets(
   rt: WebgpuPagesRuntime,
   size: FrameSize,
@@ -162,6 +169,7 @@ export function fundFrameTargets(
     geometryMinimum,
     textureMinimum,
     cutTables: cutHeld + rt.run.funding.cutAsked,
+    ...geometryCeilingOf(setup.geometryPool, gpu.device?.limits),
   })
   return applyPools(rt, pools)
 }

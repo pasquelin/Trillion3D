@@ -42,7 +42,7 @@ test('under a GPU total set, a larger canvas redraws the pools; a bad one change
   handle.gpu = DEFAULT_GPU_BUDGET
   handle.canvas = uhd
   assert.equal(handle.gpu, DEFAULT_GPU_BUDGET)
-  assert.ok(pools.geometryPool! < DEFAULT_GEOMETRY_POOL_BUDGET, 'the larger reserve comes first')
+  assert.ok(handle.geometryPool < DEFAULT_GEOMETRY_POOL_BUDGET, 'the larger reserve comes first')
   assert.throws(() => (handle.canvas = { width: 0, height: 1 }), /INVALID_BUDGET_CANVAS/)
   assert.deepEqual(handle.canvas, uhd)
 })
