@@ -97,7 +97,8 @@ function applyPools(
   pools: ReturnType<NonNullable<WebgpuPagesRuntime['context']['admitGpuMemory']>>,
 ) {
   // This call may run inside prepare itself: the host report's wait would await
-  // this very target grant. Admission only redistributes the existing tables.
+  // this very target grant. Admission redistributes the grant; a pool it raises grows live
+  // (`setWebgpuMemoryBudgets`).
   const { setup, gpu } = rt
   const record = () => {
     rt.run.funding.ledgerBytes = gpuDeviceLedgerOf(gpu.device)?.bytes ?? 0
