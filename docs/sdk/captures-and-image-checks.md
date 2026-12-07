@@ -64,8 +64,8 @@ change the indirect light's level are judged after it. The sums take 20 bytes a
 pixel while the samples draw (189 MB at 4112 × 2294), refused by name where the device cannot make
 them (`REFERENCE_TOO_LARGE`). A world with a planar mirror in view is refused by name
 (`REFERENCE_PLANAR_MIRROR`), at the capture's start or as soon as one is in a sample's image: the device
-proof's mirror world draws no reflection yet, and the capture's hold does not wait for the mirror's
-own; #1565 lifts the refusal. `world.reference` says what it
+proof's mirror world draws no reflection yet; #1565 lifts the refusal. The capture's hold already
+waits for each mirror's own hold, and a mirror follows each sample's jitter in its own pixels. `world.reference` says what it
 draws and what the last capture took (`last`). It is refused by name: `REFERENCE_NOT_HELD` (the view
 not held within `holdFrames` and `holdSeconds`, with the reason it was still drawn for, or a sample's
 image withheld from the screen, a load blocking),
