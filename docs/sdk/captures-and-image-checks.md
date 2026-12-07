@@ -50,7 +50,7 @@ A world created with `reference` (`createWorld(canvas, { reference: { factor: 4 
 engine's reference mode: render scale 1, no temporal antialiasing, and its capture is the reference
 image, at the canvas's size (another size is refused, `CAPTURE_SIZE`). After a capture the render
 scale and the temporal antialiasing go back to what they were, unless the page wrote them while it drew:
-then the page's stay. The capture holds the view on
+then the page's stay. A write of the page counts even when it writes the value it reads. The capture holds the view on
 its converged image — lighting histories ready, nothing loading, shadows at the detail they ask, the
 exposure settled — with the world's clock standing, then draws `factor²` new images of the still view,
 each with a sub-pixel jitter of the Hammersley set and its own noise, and sums their light in 32-bit
@@ -71,7 +71,8 @@ own; #1565 lifts the refusal. `world.reference` says what it
 draws and what the last capture took (`last`). It is refused by name: `REFERENCE_NOT_HELD` (the view
 not held within `holdFrames` and `holdSeconds`, with the reason it was still drawn for, or a sample's
 image withheld from the screen, a load blocking),
-`REFERENCE_SHADOWS_REDUCED`, `REFERENCE_PLANAR_MIRROR`, `REFERENCE_SAMPLE_NOT_DRAWN` (a sample that draws no image, or the samples
+`REFERENCE_SHADOWS_REDUCED`, `REFERENCE_PLANAR_MIRROR`, `REFERENCE_SETTINGS_CHANGED` (the page wrote the temporal
+antialiasing while the samples drew), `REFERENCE_SAMPLE_NOT_DRAWN` (a sample that draws no image, or the samples
 past `samplesSeconds`), `REFERENCE_CANVAS_RESIZED`, and
 `REFERENCE_CAPTURE_BUSY` for a capture asked while one draws; an option outside its range — a `factor`
 not a power of two, a count below 1, seconds not above 0 — is refused when the world opens
