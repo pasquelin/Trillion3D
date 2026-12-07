@@ -9,7 +9,8 @@ import { CHROME_PAGE_CHECK, CHROME_PROOF, chromePagesOf } from './chrome-pages.t
 // itself; nor does it run through an aggregator that composes a whole subsystem, unless that
 // aggregator imports the changed file itself. A file's direct importers are always selected. The
 // check of the Chrome pages' imports, which reaches the pages by their proofs and not by an import
-// (`chrome-pages.ts`), is selected by a change to a proof or to any module a page reaches.
+// (`chrome-pages.ts`), is selected by a change to a proof or to any module a page loads, re-exports
+// followed.
 
 /** Modules a file imports from which it is an aggregator: it composes a whole subsystem (the
  *  renderer, the world), so a test that drives it tests that subsystem, not each of its parts. */
