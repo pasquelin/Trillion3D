@@ -394,7 +394,7 @@ ${
  if(lane==0u){sceneBase=sceneRaysAppend(spCompactTotal(),${WORKGROUP_THREADS}u);}
  workgroupBarrier();
  if(wants){sceneRays.entries[sceneBase+slot]=at.x|(at.y<<16u);}
- textureStore(radianceOut,vec2i(at),vec4u(packLight(ditherLight(seen.radiance,noise)),0u,0u,0u));
+ textureStore(radianceOut,vec2i(at),vec4u(packLight(ditherLight(preExposed(seen.radiance),noise)),0u,0u,0u));
  textureStore(hitOut,vec2i(at),vec4u(select(0u,spHitWord(seen.distance,seen.moving),live&&spFlag(SP_FLAG_SCREEN_TRACES)),0u,0u,0u));
 }`,
   )

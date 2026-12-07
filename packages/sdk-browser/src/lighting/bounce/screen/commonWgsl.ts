@@ -7,6 +7,7 @@ import {
   octWrapBorder,
 } from '../../../../../math/src/wgsl/octahedral.ts'
 import { slabPerspective } from '../../../../../math/src/wgsl/projection.ts'
+import { VIEW_PRE_EXPOSED_WGSL } from '../../../post/exposure/preWgsl.ts'
 import { hammersley16, rand3dPcg16 } from '../../../../../math/src/wgsl/sampling.ts'
 import {
   cosineLobeShader,
@@ -136,20 +137,24 @@ export const spCoefficientTexel = (extraAo: boolean) =>
  * A POINT'S DEPTH as the weights measure it: its view depth, the engine's linear one (`surfaceLinearDepth`); under an orthographic camera,
  * where the clip depth is not a length, its distance from the eye's plane along the view (`viewEyeDistance`, metres), so that a plane's distance
  * is relative to a depth in both projections (`spDepthOf`; the projection's own measure alone is taken, the other never computed: the
- * horizon search asks it of every sample). `spMaxRay` is the intensity a traced ray is held to (`viewProbeMaxRayIntensity`)
- * in the units of the light the probes trace, which is not pre-exposed: the setting is a number of the pre-exposed light, so it is divided by
- * the pre-exposure every light is written multiplied by (`view.preExposure`).
+ * horizon search asks it of every sample). `spMaxRay` is the intensity a traced ray is held to (`viewProbeMaxRayIntensity`), a number of the
+ * pre-exposed light, which is the light the probes keep: every light of their chain is written multiplied by the image's pre-exposure
+ * (`preExposed`, `view.preExposure.x`), from the rays the stages trace to the words the lighting reads (`unPreExposed` there), so that the
+ * small floats it is kept in neither clip a bright light nor lose a dark one's precision. `spHistoryExposure` is the change of the
+ * pre-exposure since the image whose light the probes read again (their pixels' history, their last filtered radiance): what that light is
+ * multiplied by to be this image's (`exposureChange`, one where the history is not read).
  */
 const SP_DEPTHS = wgslBlock(
   'SP_DEPTHS',
-  [SP_REFLECTION, slabPerspective, WORLD_AT_WGSL],
+  [SP_REFLECTION, slabPerspective, WORLD_AT_WGSL, VIEW_PRE_EXPOSED_WGSL],
   `fn spDepthOf(p:vec3f)->f32{
  if(slabPerspective(reflectionView.slab)){return max(surfaceLinearDepth(p),1e-3);}
  return max(viewEyeDistance(p),1e-3);
 }
 /** The furthest a ray looks for a surface, in metres (\`viewProbeMaxTraceDistance\`). */
 fn spMaxTrace()->f32{return sp.spatial.w;}
-fn spMaxRay()->f32{return sp.weights.w/view.preExposure.x;}`,
+fn spMaxRay()->f32{return sp.weights.w;}
+fn spHistoryExposure()->f32{return sp.projection.y;}`,
 )
 
 /**

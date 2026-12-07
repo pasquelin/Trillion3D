@@ -295,7 +295,7 @@ const traceSceneStage = (fog: boolean, light: LightAtlasFormat, filterableMip: b
 @group(0) @binding(${C.hit}) var hitIo:texture_storage_2d<${F.hit},read_write>;
 @group(0) @binding(${C.lights}) var<storage,read> directLights:DirectLights;
 fn spTraceLight(light:vec3f,texel:vec2i)->u32{
- return packLight(ditherLight(light,spTargetDither(vec2u(texel),0)));
+ return packLight(ditherLight(preExposed(light),spTargetDither(vec2u(texel),0)));
 }
 @compute @workgroup_size(WORKGROUP_THREADS)
 fn traceScene(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups) groups:vec3u){

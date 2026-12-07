@@ -23,7 +23,7 @@ const B = INDIRECT_WORDS_BINDINGS
 /** The words' format (`VIEW_PROBE_FORMATS.history`): four words a pixel, which the lighting reads (`SCREEN_INDIRECT_WGSL`). */
 export const INDIRECT_WORDS_FORMAT = 'rgba32uint' as const
 
-/** The flags of the writer's parameters (`x` the reduction of the sources, `y` these bits, `z` the factor the light is written under, the image's pre-exposure as float bits, `w` the reduction of the openness texture where it is not the light's, zero for the light's): the light's alpha says whether its texel answered; the openness is read from its own texture. */
+/** The flags of the writer's parameters (`x` the reduction of the sources, `y` these bits, `z` the factor the light is written under, as float bits: the image's pre-exposure over the one the source holds it under, `w` the reduction of the openness texture where it is not the light's, zero for the light's): the light's alpha says whether its texel answered; the openness is read from its own texture. */
 export const INDIRECT_WORDS_FLAG = { alphaAnswers: 1, openTexture: 2 } as const
 
 /** The layout of the writer's group 0; `bent` where the openness texture holds the bent normal's word (`spBentPack`), else an amount. */

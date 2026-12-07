@@ -17,6 +17,7 @@ import { viewProbeSettingsOf } from './settingsOf.ts'
 import { viewProbesCut } from './cast.ts'
 import type { ViewProbeSettings } from '../../../../../sdk-core/src/bounce/viewProbeOptions.ts'
 import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
+import { preExposureOf } from '../../../post/exposure/pre.ts'
 
 const NORMALS_VIEW = viewOf('normalRough')
 
@@ -57,8 +58,8 @@ const WORDS_MODE_OCCLUDING = 2
 const WORDS_MODE = WORDS_MODE_OCCLUDING + 4
 
 /** What gathered the pixels' indirect light, as the writer reads it: textures of the mean radiance by texel (`light`, its alpha saying the texel answered where `alphaAnswers`), of the rough specular's radiance
- *  and of the openness (read where `openTexture`), a texel every `reduction` pixels (the texel t at the pixel t times the reduction), and the factor the radiance is written under (the image's pre-exposure, where the source
- *  holds it apart). */
+ *  and of the openness (read where `openTexture`), a texel every `reduction` pixels (the texel t at the pixel t times the reduction), and the factor that takes the source's radiance out of the pre-exposure it
+ *  holds it under (`exposure`): the writer then puts it under the image's, which the lighting takes out of every word it reads, the view probes' as these. */
 export interface IndirectSource {
   light: GPUTextureView
   rough: GPUTextureView
@@ -150,7 +151,8 @@ export function writeIndirectWords(
   paramWords[1] =
     (source.alphaAnswers ? INDIRECT_WORDS_FLAG.alphaAnswers : 0) |
     (source.openTexture ? INDIRECT_WORDS_FLAG.openTexture : 0)
-  paramFloats[2] = source.exposure
+  // The lighting reads the words under the image's pre-exposure, as the view probes keep theirs (`unPreExposed`).
+  paramFloats[2] = source.exposure * preExposureOf(rt).now
   paramWords[3] = source.openReduction
   device.queue.writeBuffer(state.params, 0, paramWords)
   const normals = surfaces.views()[NORMALS_VIEW]

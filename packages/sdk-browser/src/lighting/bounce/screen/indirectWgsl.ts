@@ -8,6 +8,7 @@ import { SUBSURFACE_FLAG } from '../../../materials/surface/subsurface.ts'
 import { unpackLight } from '../../../gpu/core/smallFloatWgsl.ts'
 import { DEFERRED_BINDINGS } from '../../deferred/bindings.ts'
 import { VIEW_WGSL } from '../../deferred/worldAtWgsl.ts'
+import { VIEW_PRE_EXPOSED_WGSL } from '../../../post/exposure/preWgsl.ts'
 import { SP_BENT_WGSL } from './historyWgsl.ts'
 import { SCREEN_CLOSURES_GATHERED, VIEW_PROBE_FORMATS as F } from './viewProbeLayout.ts'
 
@@ -42,6 +43,7 @@ const SCREEN_INDIRECT_DEPS = [
   unpackLight,
   SP_BENT_WGSL,
   VIEW_WGSL,
+  VIEW_PRE_EXPOSED_WGSL,
   PI,
   BOUNCED_OCCLUSION,
   fastAcos,
@@ -74,14 +76,14 @@ const screenNearBounceReads = (closures: boolean) =>
   closures
     ? `fn screenNearBounceAt(coord:vec2i)->vec3f{
  if(screenClosure==0u||!screenClosuresGathered()){
-  return textureLoad(screenNearBounce,clampToExtent(coord,vec2i(textureDimensions(screenNearBounce)))).rgb;
+  return unPreExposed(textureLoad(screenNearBounce,clampToExtent(coord,vec2i(textureDimensions(screenNearBounce)))).rgb);
  }
- return textureLoad(screenNearBounceClosures,clampToExtent(coord,vec2i(textureDimensions(screenNearBounceClosures).xy)),screenClosure,0).rgb;
+ return unPreExposed(textureLoad(screenNearBounceClosures,clampToExtent(coord,vec2i(textureDimensions(screenNearBounceClosures).xy)),screenClosure,0).rgb);
 }
 @group(0) @binding(${DEFERRED_BINDINGS.screenNearBounceClosures}) var screenNearBounceClosures:texture_2d_array<f32>;
 `
     : `fn screenNearBounceAt(coord:vec2i)->vec3f{
- return textureLoad(screenNearBounce,clampToExtent(coord,vec2i(textureDimensions(screenNearBounce)))).rgb;
+ return unPreExposed(textureLoad(screenNearBounce,clampToExtent(coord,vec2i(textureDimensions(screenNearBounce)))).rgb);
 }
 `
 
@@ -92,10 +94,10 @@ const screenIndirectText = (
 ${screenNearBounceReads(closures)}fn screenOcclusionOf(word:vec4u)->f32{return select(0.0,max(spBentUnpack(word.w).w,1.0/255.0),word.w!=0u);}
 fn screenIndirectAt(coord:vec2i)->vec4f{
  let word=screenWordsAt(coord);
- return vec4f(unpackLight(word.x),screenOcclusionOf(word));
+ return vec4f(unPreExposed(unpackLight(word.x)),screenOcclusionOf(word));
 }
-fn screenRoughAt(coord:vec2i)->vec3f{return unpackLight(screenWordsAt(coord).y);}
-fn screenBackAt(coord:vec2i)->vec3f{return unpackLight(screenWordsAt(coord).z);}
+fn screenRoughAt(coord:vec2i)->vec3f{return unPreExposed(unpackLight(screenWordsAt(coord).y));}
+fn screenBackAt(coord:vec2i)->vec3f{return unPreExposed(unpackLight(screenWordsAt(coord).z));}
 /** The share of the cone of angle \`arc0\` that the cone of angle \`arc1\` covers, their axes \`between\` apart (an approximation, smooth). */
 fn screenConeIntersection(arc0:f32,arc1:f32,between:f32)->f32{
  let difference=abs(arc0-arc1);
@@ -143,7 +145,8 @@ fn screenDiffuse(base:vec3f,diffuse:vec4f,seen:vec4f,foliage:bool)->vec3f{
 
 /**
  * WHAT THE LIGHTING READS OF THE VIEW PROBES, from the history they keep (`VIEW_PROBE_FORMATS.history`, four words a pixel, at
- * the pixel `coord` the resolve is shading): the pixel's irradiance in `rgb` and its near occlusion in `a`
+ * the pixel `coord` the resolve is shading), its light kept under the image's pre-exposure, as every light of the probes' chain is, and
+ * taken out of it here (`unPreExposed`), the lighting summing it with lights that are not: the pixel's irradiance in `rgb` and its near occlusion in `a`
  * (`screenIndirectAt`), the light of its rough specular reflection (`screenRoughAt`: the radiance of the probes along four
  * points of its specular lobe, or the diffuse light over pi, accumulated like the irradiance), the irradiance at the back of a
  * thin double-sided sheet that transmits light (`screenBackAt`; zero for any other surface), and the direction of the open sky the

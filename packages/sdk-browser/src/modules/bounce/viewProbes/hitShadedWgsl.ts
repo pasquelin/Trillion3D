@@ -300,7 +300,7 @@ fn spLitFinish(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workgrou
  radiance+=spSkyLeak(direction,found);
  let lit=makeFinite3(${fog ? 'spRayFogged(radiance,spTracedStart(probe,direction),direction,found,true)' : 'radiance'});
  let noise=blueNoiseVec2(spProbeTile(index,probePixels[index]),sp.mode.w).y;
- textureStore(radianceOut,vec2i(texel),vec4u(packLight(ditherLight(lit,noise)),0u,0u,0u));
+ textureStore(radianceOut,vec2i(texel),vec4u(packLight(ditherLight(preExposed(lit),noise)),0u,0u,0u));
 }`,
     ),
   ])
