@@ -104,7 +104,7 @@ test('the two lighting passes cast the ray again as the stage did, read the impr
     const fogged = probeLitFinishProgram(8, [4, 4], true)
     assert.match(dry, /spSkyLeak\(direction,found\)/)
     assert.ok(!dry.includes('spRayFogged(radiance') && fogged.includes('spRayFogged(radiance'))
-    assert.match(dry, /ditherLight\(lit,noise\)/)
+    assert.match(dry, /ditherLight\(preExposed\(lit\),noise\)/)
     assert.match(dry, /scConeTangent\(look\.cone\)\*hitCm/)
   }
   // the probes’ lights are strengthened under the exposure of the view’s image (its own word of the parameters), held under its pre-exposure in the first pass and divided out in the second, which writes a finite light

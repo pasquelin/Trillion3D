@@ -164,7 +164,7 @@ test('the radiance both entries write is dithered into the 11-11-10 word by the 
   const program = traceSceneShader(8, [4, 4], false, [], undefined, false)
   assert.match(
     program,
-    /fn spTraceLight\(light:vec3f,texel:vec2i\)->u32\{\n return packLight\(ditherLight\(light,spTargetDither\(vec2u\(texel\),0\)\)\);\n\}/,
+    /fn spTraceLight\(light:vec3f,texel:vec2i\)->u32\{\n return packLight\(ditherLight\(preExposed\(light\),spTargetDither\(vec2u\(texel\),0\)\)\);\n\}/,
   )
   const near = program.slice(program.indexOf('fn traceScene('), program.indexOf('fn traceFar('))
   const far = program.slice(program.indexOf('fn traceFar('))

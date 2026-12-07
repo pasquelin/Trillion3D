@@ -85,6 +85,8 @@ export function temporalPixel(
         mode: [0, 0, flags, 0],
         occlusion: [2, 4, 0, pixel.clamp ?? 1],
         frames: [0, 0, 0, 0],
+        // No change of the pre-exposure since the last image: the history as it was kept.
+        projection: [1, 1, 0, 0],
       },
       historyOut,
       shadingOut,

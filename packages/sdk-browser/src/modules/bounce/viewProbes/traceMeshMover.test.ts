@@ -57,7 +57,7 @@ function meshRay(ray: MeshRay = {}) {
     },
     msdf: { distances: [4000, 180, 0, 0] },
     bounce: { eye: [0, 0, eye, 0] },
-    view: { display: [0, 1, 2, 3] },
+    view: { display: [0, 1, 2, 3], preExposure: [1, 1, 0, 0] },
     SP_FLAG_POSES_MOVING: 2,
     spFlag: (bit: number) => bit === 2 && poses,
     stHitVelocity: (...args: unknown[]) => (asked.push(args), [placement, 0, 0]),
