@@ -88,7 +88,7 @@ transparents' fragment stage (limit sixteen). Layout words 3 to 6 are new chains
 { "textures": [{ "source": 0, "extras": { "compression": "grayscale" } }] }
 ```
 
-- Version: `TEXTURE_PREVIEW_VERSION` 12 (`rust/texture.rs`, `core/contracts/writtenFormats.ts`).
+- Version: `TEXTURE_PREVIEW_VERSION` 13 (`rust/texture.rs`, `core/contracts/writtenFormats.ts`).
 - Writes `rust/texture/bake/write.rs:write_levels`, `rust/texture/levels.rs:tile_records`,
   `rust/manifest_binary/preview.rs:encode_previews`; gate `rust/texture/blocks/quality.rs`; half-float
   cook `rust/texture/bake/half.rs:cook`.
