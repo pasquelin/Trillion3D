@@ -64,7 +64,11 @@ const laying = oncePerDevice((device: GPUDevice) => ({
 }))
 
 /** The passes made for `device` given back with its session (`releaseTranslucencyPasses`). */
-export const releaseTranslucencyMarks = (device: GPUDevice) => releasePassUniforms(laying, device)
+export const releaseTranslucencyMarks = (device: GPUDevice) =>
+  releasePassUniforms(laying, device, ({ responsive, feedback }) => [
+    responsive.uniform,
+    feedback.uniform,
+  ])
 
 /** The passes' pipelines, which the targets of the smaller layers are asked to compile. */
 export function upsampleResponsivePipelines(device: GPUDevice) {
