@@ -150,7 +150,7 @@ pub fn encode_chain(
     sizes: &[(u32, u32)],
     codec: (BlockFormat, Layout),
     (channels, cutoffs): (Channels, &[Cut]),
-    stored: &[&[u8]],
+    stored: &[Vec<u8>],
 ) -> (Vec<Vec<u8>>, Measure) {
     let mut measure = Measure::default();
     let mut blocks = Vec::with_capacity(levels.len());
@@ -158,7 +158,7 @@ pub fn encode_chain(
         let pixels = pixels.as_ref();
         let kept = stored
             .get(index)
-            .and_then(|&stored| as_stored(stored, pixels, size, codec, (channels, cutoffs)));
+            .and_then(|stored| as_stored(stored, pixels, size, codec, (channels, cutoffs)));
         let (encoded, decoded) = kept.unwrap_or_else(|| {
             encode_alike(pixels, size, |texels, inside| {
                 sided(texels, codec, cutoffs, inside)
@@ -177,7 +177,7 @@ pub fn encode_chain(
 /// shader (`decode::two_channel`), so only those two are compared. Only a level of whole blocks
 /// is taken: a file pads a partial block as it likes, the encoder by repeating the edge. `None`
 /// sends the level to the encoder, as before.
-fn as_stored(
+pub(crate) fn as_stored(
     stored: &[u8],
     pixels: &[u8],
     (width, height): (u32, u32),
@@ -185,7 +185,7 @@ fn as_stored(
     (channels, cutoffs): (Channels, &[Cut]),
 ) -> Option<(Vec<u8>, Vec<u8>)> {
     let whole = width % 4 == 0 && height % 4 == 0;
-    if !whole || stored.len() != super::level_block_bytes(width, height) {
+    if !whole || stored.len() != super::layout_block_bytes(width, height, codec.1) {
         return None;
     }
     let back = super::decode::decode_level(stored, width, height, codec.0, codec.1).ok()?;

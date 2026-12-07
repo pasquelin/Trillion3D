@@ -25,11 +25,14 @@ pub(super) fn decode(
     let needed = layout.level_bytes(width, height);
     let level = plain(surface, bytes, needed, max_alloc)?;
     let image = layout.decode(&level, width, height, DATA_TRUNCATED)?;
+    // A supercompressed level is already owned: it is handed over, not copied.
     let blocks = format::sampled_as_is(surface.format).and_then(|codec| {
-        let level = level.get(..usize::try_from(needed).ok()?)?;
+        let needed = usize::try_from(needed).ok()?;
+        let mut level = (level.len() >= needed).then(|| level.into_owned())?;
+        level.truncate(needed);
         Some(SourceBlocks {
             codec,
-            levels: vec![level.to_vec()],
+            levels: vec![level],
         })
     });
     Ok((image, blocks))

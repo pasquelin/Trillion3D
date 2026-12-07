@@ -74,6 +74,17 @@ pub enum BlockCodec {
     Bc7,
 }
 
+impl BlockCodec {
+    /// The codec's name: the extension the bake gives its level files (`BlockFormat::file_name`).
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Bc4 => "bc4",
+            Self::Bc5 => "bc5",
+            Self::Bc7 => "bc7",
+        }
+    }
+}
+
 /// The 4 × 4 blocks a file stores, row-major, level 0 first then each level it stores below it:
 /// the bytes the bake keeps where they read back exactly as the chain it would otherwise encode,
 /// so that a texture received compressed for the GPU is not compressed a second time (#51).
