@@ -108,6 +108,11 @@ function heldThisImage(rt: WebgpuPagesRuntime, state: PreState) {
   return held
 }
 
+/** How much brighter the pre-exposure `now` is than `before`, the one a history was written under (1 where either is nothing): the
+ *  factor every history kept from an image before is brought to this image's pre-exposure by (`PreExposure.previous`). */
+export const exposureChange = (now: number, before: number) =>
+  now > 0 && before > 0 ? now / before : 1
+
 /** The pre-exposure of the view's image: the one `beginPreExposure` fixed, 1 before it. */
 export const preExposureOf = (rt: Pick<WebgpuPagesRuntime, 'gpu'>): PreExposure =>
   states.get(viewKey(rt.gpu)) ?? UNIT
