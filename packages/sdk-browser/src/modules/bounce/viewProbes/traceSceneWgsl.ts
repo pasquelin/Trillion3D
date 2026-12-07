@@ -35,6 +35,7 @@ import {
   poseTableEntry,
   sceneHitVelocityAt,
 } from '../../../lighting/rays/sceneTrace/sceneHitVelocityWgsl.ts'
+import { VIEW_PRE_EXPOSED_WGSL } from '../../../post/exposure/preWgsl.ts'
 
 /** The scene stage's bindings: the probes' records and pixels, the ray words, the radiance and ends written (the ends read and
  *  written in place), the cascades' uniform, the lights (the sky they hold), the list of the rays the screen left, the engine's blue
@@ -290,6 +291,7 @@ const traceSceneStage = (fog: boolean, light: LightAtlasFormat, filterableMip: b
       packLight,
       ditherLight,
       SP_TARGET_DITHER,
+      VIEW_PRE_EXPOSED_WGSL,
     ],
     `@group(0) @binding(${C.radiance}) var radianceOut:texture_storage_2d<${F.trace},write>;
 @group(0) @binding(${C.hit}) var hitIo:texture_storage_2d<${F.hit},read_write>;

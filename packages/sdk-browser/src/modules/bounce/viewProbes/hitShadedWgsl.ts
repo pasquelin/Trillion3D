@@ -50,6 +50,7 @@ import {
   TRACE_TRACED_SCENE,
 } from '../../../lighting/rays/sceneTrace/tracedBindings.ts'
 import { spRays } from './traceWgsl.ts'
+import { VIEW_PRE_EXPOSED_WGSL } from '../../../post/exposure/preWgsl.ts'
 
 /** The bindings the hit shading's passes share with the stage that marks the hits (`traceTracedWgsl.ts`), and its own: the lists, the lights, the light patterns' atlas and the light profiles'. */
 const SHARED = {
@@ -268,6 +269,7 @@ export const probeLitFinishProgram = (
     tracedImprintLightWgsl(PROBE_LIT_HIT, light),
     ditherLight,
     packLight,
+    VIEW_PRE_EXPOSED_WGSL,
     hitLightModeWgsl('sp.lit.x'),
     LIT_RESOLVE_WGSL,
     litScaleWgsl(PROBE_LIT_HOST.scale),

@@ -27,6 +27,7 @@ import {
   INTEGRATE_TILE_MODE,
   INTEGRATE_TILE_MODE_COUNT,
 } from '../../../lighting/bounce/screen/viewProbeLayout.ts'
+import { VIEW_PRE_EXPOSED_WGSL } from '../../../post/exposure/preWgsl.ts'
 
 /** Where the integration finds what it reads: the probes' pixels, each tile's adaptive probes (their count, their list), the
  *  probes' share of rays that move, their irradiance and their filtered radiance, the lobes of the pixels (the physical lobes target), the surfaces' base colour
@@ -403,6 +404,7 @@ const roughSpecularWgsl = (lobes: number, extraAo: boolean, mips: number) =>
       sampleSphereEven,
       weightedTonemap,
       weightedUntonemap,
+      VIEW_PRE_EXPOSED_WGSL,
       INVERSE_PI,
       visibleGgxHalf,
       directionVisibility,
