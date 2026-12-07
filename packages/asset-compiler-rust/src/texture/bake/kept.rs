@@ -27,9 +27,13 @@ impl<'a> StoredBlocks<'a> {
 
     /// Whether the file stores blocks in the stored family's codec of `layout`.
     pub fn stores(&self, layout: Layout) -> bool {
+        self.in_codec_of(layout).is_some()
+    }
+
+    /// The file's blocks when they are in the stored family's codec of `layout`.
+    fn in_codec_of(&self, layout: Layout) -> Option<&'a SourceBlocks> {
         let file = BlockFormat::STORED.file_name(layout);
-        self.blocks
-            .is_some_and(|blocks| blocks.codec.name() == file)
+        self.blocks.filter(|blocks| blocks.codec.name() == file)
     }
 
     /// The file's blocks for each of `own` — the image's own levels, level 0 then the levels its
@@ -43,10 +47,9 @@ impl<'a> StoredBlocks<'a> {
         size: (u32, u32),
         from: usize,
     ) -> Vec<Option<&'a [u8]>> {
-        let file = BlockFormat::STORED.file_name(layout);
         let (Some(slot), Some(blocks)) = (
             LAYOUTS.iter().position(|&each| each == layout),
-            self.blocks.filter(|blocks| blocks.codec.name() == file),
+            self.in_codec_of(layout),
         ) else {
             return Vec::new();
         };
