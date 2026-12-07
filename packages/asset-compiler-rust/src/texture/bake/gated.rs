@@ -24,10 +24,12 @@ pub(super) fn cook(
     let key = sheet.key(source.sha256);
     let (kept, keeps) = kept(source, &sheet, (&key, kind));
     let cook = |format, files| {
-        let chain = match format == BlockFormat::STORED {
-            true => (&levels[..], &kept[..], keeps),
-            false => (&levels[..], &[][..], false),
+        let (kept, keeps) = if format == BlockFormat::STORED {
+            (&kept[..], keeps)
+        } else {
+            (&[][..], false)
         };
+        let chain = (&levels[..], kept, keeps);
         cook_chain(o, (&key, kind), format, &sheet, chain, size, files)
     };
     let (layouts, blocks, mut baked) = cook_families(&o.texture_formats, sheet.layout, cook);
@@ -87,15 +89,15 @@ fn cook_families(
 }
 
 /// The file's own blocks the stored family of the chain `key` keeps, level by level, and whether
-/// it keeps any: none for a job that cooks no family or a file that stores no block of the layout;
-/// from the first carried level on for a warm chain that keeps them (`warm_keeps`), whose levels
-/// below are its files'; every level otherwise.
+/// it keeps any: none for a file that stores no block of the layout, as for a job that cooks no
+/// family, which reads none (`bake::one_image`); from the first carried level on for a warm chain
+/// that keeps them (`warm_keeps`), whose levels below are its files'; every level otherwise.
 fn kept<'s>(
     source: &'s Source<'_>,
     sheet: &GateSheet,
     (key, kind): (&str, AtlasKind),
 ) -> (Vec<Option<&'s [u8]>>, bool) {
-    if source.o.texture_formats.is_empty() || !source.blocks.stores(sheet.layout) {
+    if !source.blocks.stores(sheet.layout) {
         return (Vec::new(), false);
     }
     let first = source.first_level;
