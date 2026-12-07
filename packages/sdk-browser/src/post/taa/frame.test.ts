@@ -195,7 +195,7 @@ test('the shading history draws by the noise clock’s index word for word, and 
   }
 })
 
-test('the jitter the lighting is handed is none where the image is drawn steady, the render jitter where it is jittered', () => {
+test('the jitter the lighting is handed is none where the image is drawn steady, the render jitter where it is jittered, the lent one where a reference lends it', () => {
   const { rt, frame } = runtime()
   const into = new Float64Array(2)
   rt.capture.capturing = true
@@ -210,9 +210,14 @@ test('the jitter the lighting is handed is none where the image is drawn steady,
   rt.capture.capturing = true
   rt.gpu.temporalLevel = 'off'
   frame(false)
-  const offset = Float64Array.of(0, 0)
   Object.assign(rt.views.active, {
-    overrides: { jitter: { offset, grid: Float64Array.of(64, 32), matrix: new Float64Array(16) } },
+    overrides: {
+      jitter: {
+        offset: Float64Array.of(0, 0),
+        grid: Float64Array.of(64, 32),
+        matrix: new Float64Array(16),
+      },
+    },
   })
   const lent = taaDrawnJitter(rt, into)
   assert.ok(
