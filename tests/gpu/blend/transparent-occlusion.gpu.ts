@@ -5,18 +5,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { dirname, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { DEFAULT_SCENE, sceneDerived } from '../../../bench/runner/assets/scene.ts'
+import { DEFAULT_SCENE, missingCache, sceneManifest } from '../../../bench/runner/assets/scene.ts'
 import { cacheHoldsBlend } from '../../../bench/runner/assets/cacheManifest.ts'
 import { loadPage, runOnDawn } from '../../kit/device/onDawn.ts'
 
 const POSES = 30
-const cache = join(sceneDerived(DEFAULT_SCENE), 'native/full')
+const manifest = sceneManifest(DEFAULT_SCENE)
+const cache = dirname(manifest)
 
 test('the transparent occlusion test rejects no cluster the reference sees, on every pose', async () => {
-  const manifest = join(cache, 'manifest.json')
-  assert.ok(existsSync(manifest), `setup: the bench scene's cache is missing (${manifest})`)
+  assert.ok(existsSync(manifest), `setup: ${missingCache(DEFAULT_SCENE)}`)
   const page = (await loadPage(
     resolve(import.meta.dirname, 'transparentOcclusionPage.ts'),
     'transparentOcclusion',
