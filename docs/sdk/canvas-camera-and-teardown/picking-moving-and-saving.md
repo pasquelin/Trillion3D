@@ -41,7 +41,7 @@ if (hit && 'guide' in hit) select(boneOfGuide.get(hit.guide))
 
 - A sprite is hit on its quad turned to the camera of the view the ray is cast through (the main
   view, or `{ view }`), as that view draws it: its rotation, its size kept on screen or not; a
-  `Ray` faces the main view's camera.
+  `Ray` faces the main view's camera, or the one `{ view }` names.
 - Hidden objects and `helper` marks are passed by (`{ helpers: true }` meets marks).
   `{ objects }` limits the subtrees, `{ skip }` passes subtrees by, `{ reach }` bounds the distance
   (a number of 0 or more, `INVALID_RAYCAST_REACH` else, as `world.raycastNow` reads its own).
