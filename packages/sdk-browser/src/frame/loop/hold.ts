@@ -73,19 +73,26 @@ function movedBecause({ gate }: WebgpuPagesRuntime['run']) {
   return moved >= 0 ? BECAUSE.scene + moved : hold.unarmed
 }
 
-/** Whether the drawn view moved since its kept image (`viewMoved`), a view that kept one: the cause of
- *  the image, which names it before the work the move leaves unsettled (a cut taken under the camera
- *  before, `cutMoving`). The first image is its own cause (`firstImage`). */
-function viewMoves({ gate }: WebgpuPagesRuntime['run']) {
-  const { hold } = gate
-  return hold.unarmed !== BECAUSE.firstImage && hold.viewMoved(gate.revisions)
+/** The reason a drawn image is named by (`DRAWN_BECAUSE`), -1 when it is held: the term (its index), the view that moved since its kept image (`viewMoved`: the cause,
+ *  named before the work its move leaves unsettled, `cutMoving`), the first work unsettled, why the view does not stand (`movedBecause`), the noise's clock changed. */
+function drawnBecause(
+  run: WebgpuPagesRuntime['run'],
+  term: number,
+  unsettled: number,
+  held: boolean,
+) {
+  if (term >= 0) return term
+  if (!held && run.gate.hold.viewMoved(run.gate.revisions)) return BECAUSE.view
+  if (unsettled) return BECAUSE.lost + lowestBit(unsettled)
+  if (!held) return movedBecause(run)
+  // A change of the clock itself (the light began, the temporal pass turned on) draws an image although the gate stands.
+  return run.gate.hold.noise.changed ? BECAUSE.noiseClock : -1
 }
 
 /**
  * Whether this image is held, and why not: the view stands (`gate.held`), nothing is unsettled, nothing draws it every image (read only then), and it is not the final
- * image of its establishment (`beginNoiseImage`), which is drawn once more, at the canonical phase of the noise, before the view is held on it. `because` is the reason
- * it is drawn by (`DRAWN_BECAUSE`), -1 when it is held: the term (its index), the view that moved (`viewMoves`), the first work unsettled, why the view does not stand
- * (`movedBecause`), the noise's clock changed. The reason only names the image: whether it is drawn is decided above it, the same whatever the name.
+ * image of its establishment (`beginNoiseImage`), which is drawn once more, at the canonical phase of the noise, before the view is held on it. `because` only names
+ * the image (`drawnBecause`): whether it is drawn is decided above it.
  */
 function holdDecision(rt: WebgpuPagesRuntime) {
   const { run } = rt
@@ -95,20 +102,7 @@ function holdDecision(rt: WebgpuPagesRuntime) {
     established = held && unsettled === 0
   const term = established ? drawsEveryImage(rt) : -1
   if (beginNoiseImage(rt, established && term < 0, taaRuns(rt))) unsettled |= NOISE_PHASE
-  // A change of the clock itself (the light began, the temporal pass turned on) draws an image although the gate stands.
-  const because =
-    term >= 0
-      ? term
-      : !held && viewMoves(run)
-        ? BECAUSE.view
-        : unsettled
-          ? BECAUSE.lost + lowestBit(unsettled)
-          : !held
-            ? movedBecause(run)
-            : run.gate.hold.noise.changed
-              ? BECAUSE.noiseClock
-              : -1
-  return { unsettled, established, because }
+  return { unsettled, established, because: drawnBecause(run, term, unsettled, held) }
 }
 
 /** The verdict of a drawn image (`VERDICT`), the hold's or one a measurement forces (`drawsForced`): withheld from the screen, drawn into targets swapped in, the noise's
