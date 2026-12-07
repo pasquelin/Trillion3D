@@ -1,7 +1,7 @@
 import { jitterViewProjection, taaJitter, upscalePhases } from './jitter.ts'
 import { stampFor } from '../../gpu/core/stampOnSubmit.ts'
 import { writeTaaView, type TaaHistoryTerms } from './view.ts'
-import { preExposureOf } from '../exposure/pre.ts'
+import { exposureChange, preExposureOf } from '../exposure/pre.ts'
 import { copyMatrix4 } from '../../../../math/src/matrix/matrix4.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
@@ -394,7 +394,7 @@ function writeImageUniform(
     knobs,
     work,
     // The colour history holds light multiplied by the pre-exposure of the image before, brought to this image's by the ratio.
-    pre.now / pre.previous,
+    exposureChange(pre.now, pre.previous),
     historyTerms,
     pre.now,
     shownTranslucencyDrawn(gpu, translucencyDrawn),
