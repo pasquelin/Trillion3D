@@ -302,7 +302,7 @@ test('under a total the page set, a session opens on the pools as drawn, never p
   assert.equal(sessionPools(worldPools({ geometryPoolBytes: GIB })).geometryPoolBytes, GIB)
 })
 
-test('a session opens on a total the page set by the rule that took it: what the last session held', () => {
+test('a session reopens on a total the page set against what the last session held', () => {
   // The last session held fewer shadows and a smaller chain than the shares a split reserves: a
   // total between the two was taken against what it held, and a session reopened on it opens.
   const held = {
@@ -317,10 +317,13 @@ test('a session opens on a total the page set by the rule that took it: what the
   const total = 100 * MIB + BOUNCE_PROBE_BYTES + 10 * MIB + 200 * MIB
   assert.ok(total < FIXED, 'under the shares a split reserves')
   handle.gpu = total
+  // Under the shares a split reserves with nothing held, it opens on the pools asked (none here),
+  // which its first admission bounds to the total.
   const reopened = sessionPools(pools)
-  assert.ok(reopened.geometryPoolBytes! + reopened.texturePoolBytes! <= 200 * MIB)
+  assert.deepEqual([reopened.geometryPoolBytes, reopened.texturePoolBytes], [undefined, undefined])
   assert.ok(handle.geometryPool > 0, 'the budget still reads its pools')
-  assert.ok(reopened.admitGpuMemory(held).geometryPoolBytes > 0)
+  const granted = reopened.admitGpuMemory(held)
+  assert.ok(granted.geometryPoolBytes + granted.texturePoolBytes <= 200 * MIB)
 })
 
 test('a device whose roots fill its binding says a ceiling of a byte, which a write takes', () => {

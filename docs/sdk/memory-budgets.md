@@ -28,13 +28,15 @@ What a host sets and reads; pool mechanics: [RESIDENCY.md](../RESIDENCY.md).
   total. A canvas drawn past it is not shrunk; diagnostic `effect targets over budget` with the bytes past.
 - **Pools.** A write must be whole bytes above zero (`INVALID_GEOMETRY_POOL_BUDGET`,
   `INVALID_TEXTURE_POOL_BUDGET`), at the world's creation too; it is kept as asked, under a `gpu`
-  the page set held to what that total leaves beside the other pool as drawn — a byte at least.
+  the page set held to what that total leaves beside the other pool as drawn — a byte at least —,
+  and a texture pool to `texturePoolCeiling`.
   Unset, `gpu` funds the geometry pool asked. What a session draws of it is the share the split
   gives, at most what was asked; a floor the scene needs (root cover, texture tails) is held beside
   it whatever the budget, said by the pool's clamp. `geometryPoolCeiling` is the device's: what one
   storage buffer holds (`maxBufferSize`, `maxStorageBufferBindingSize`) past the pool's root region,
-  as the session says it; `Infinity` before. A pool asked past it is drawn at it, the ask kept
-  whole: the next session, on another scene or device, says its own. On WebGPU
+  as the session says it, a byte at least; `Infinity` before. A pool asked past it, or the default
+  one, is drawn at it, the ask kept whole: the next session, on another scene or device, says its
+  own. On WebGPU
   `geometryAllocationBytes` counts slots and vertex buffers. Two writes before the next frame settle
   in one rebalance; a budget set during prepare waits for prepare (`durationMs`).
   - Texture pool floor `minimum`: every tail (one tile per texture, 900 a layer) plus one tile to
