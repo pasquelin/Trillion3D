@@ -175,10 +175,29 @@ fn the_codecs_sampled_as_stored_hand_level_zero_s_blocks() {
             None => vec![0; block],
         };
         let file = bytes::container(format, SIDE, SIDE, &level);
-        registry::decode(&file, MAX_ALLOC)
-            .unwrap_or_else(|reason| panic!("format {format}: {reason}"));
-        let handed =
-            registry::stored_blocks(&file, MAX_ALLOC).map(|blocks| (blocks.codec, blocks.levels));
+        let handed = registry::decode_with_blocks(&file, MAX_ALLOC)
+            .unwrap_or_else(|reason| panic!("format {format}: {reason}"))
+            .1
+            .map(|blocks| (blocks.codec, blocks.levels));
         assert_eq!(handed, codec.map(|codec| (codec, vec![level])), "{format}");
     }
+}
+
+// A level 0 in BC7 under Zstandard is inflated once for its pixels and its blocks together, and
+// its blocks are the inflated bytes (#51).
+#[test]
+fn a_zstandard_bc7_level_is_inflated_once_for_pixels_and_blocks() {
+    let level: Vec<u8> = (0..16u8).map(|n| n.wrapping_mul(29) | 1).collect();
+    // One Zstandard frame of one raw block: magic, a single-segment descriptor and its one-byte
+    // content size, then the block header (last, raw, sixteen bytes) and the bytes.
+    let mut frame = vec![0x28, 0xb5, 0x2f, 0xfd, 0x20, 16, 0x81, 0x00, 0x00];
+    frame.extend_from_slice(&level);
+    let file = bytes::container(145, SIDE, SIDE, &frame);
+    let file = bytes::patched(file, bytes::SUPERCOMPRESSION, 2);
+    let file = bytes::patched64(file, bytes::HEADER_END + 16, 16);
+    let before = registry::ktx2_inflations();
+    let (_, blocks) =
+        registry::decode_with_blocks(&file, MAX_ALLOC).unwrap_or_else(|reason| panic!("{reason}"));
+    assert_eq!(blocks.map(|blocks| blocks.levels), Some(vec![level]));
+    assert_eq!(registry::ktx2_inflations() - before, 1, "inflated once");
 }
