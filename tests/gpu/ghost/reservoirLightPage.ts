@@ -20,7 +20,7 @@ import { FakeCanvas } from '../../../bench/dawn/page/canvas.ts'
 import { reservoirGroundManifest } from './reservoirScene.ts'
 
 /** The canvas, CSS and image pixels alike. */
-const SIZE: [number, number] = [96, 64]
+const SIZE = { width: 96, height: 64 }
 /** The sky light's radiance, one colour in every direction, its channels apart so that none is read for another. */
 export const SKY: readonly [number, number, number] = [0.5, 0.25, 0.125]
 /** The most images drawn for the world to hold. */
