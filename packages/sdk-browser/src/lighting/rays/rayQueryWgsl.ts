@@ -18,7 +18,9 @@ import { RAY_PLACEMENT_WGSL } from './rayPlacementWgsl.ts'
  * pointer's pixels open, as wide as at each cell's farthest corner (`rqGrowth`) —, from the
  * ray's origin rounded to single precision — a packing too small for a tree tries its placements in
  * turn. Level 2 is each placement met: its hierarchy, its pages and their triangles, in its own
- * space from the ray's exact origin (`rayPlacementWgsl.ts`). One dispatch reads every placement,
+ * space from the ray's exact origin (`rayPlacementWgsl.ts`). Beside the walk, each member the tree
+ * lists as drawn whatever the view (`PlacementTree.always`) is entered whatever its box: no box
+ * bounds a sprite kept on screen nor a placement deformed past every finite reach. One dispatch reads every placement,
  * each table a record table whatever the world's size. The hit is written at the ray's rank: the
  * placement, the page and the triangle met, the distance, and the face normal brought to the world
  * by the inverse transpose of the placement's world, as its winding turns it — what the host turns
@@ -93,6 +95,9 @@ ${placementTreeCast({
   // placement's nodes are (`rqGrowth`): never by the ray's reach, which a miss holds as its best.
   grow: (low, high) => `rqGrowth(${low},${high},ray.lineReach,vec4f(origin,ray.lineSlope))`,
 })}
+ // What no box of the tree bounds — a sprite kept on screen, a placement deformed past every finite
+ // reach — is entered whatever its box: the members drawn whatever the view, the tree's own list.
+ for(var j=0u;j<params.always;j++){best=rqEnter(treeAlwaysAt(j),ray,best);}
  rqAnswer(k,best);
 }`,
   [
