@@ -20,8 +20,8 @@ import { RAY_PLACEMENT_WGSL } from './rayPlacementWgsl.ts'
  * turn. Level 2 is each placement met: its hierarchy, its pages and their triangles, in its own
  * space from the ray's exact origin (`rayPlacementWgsl.ts`). Beside the walk, each member the tree
  * lists as drawn whatever the view (`PlacementTree.always`) is entered whatever its box: no box
- * bounds a sprite kept on screen nor a placement deformed past every finite reach. One dispatch reads every placement,
- * each table a record table whatever the world's size. The hit is written at the ray's rank: the
+ * bounds a sprite kept on screen nor a placement deformed past every finite reach. One dispatch
+ * reads every placement, each table a record table whatever the world's size. The hit is written at the ray's rank: the
  * placement, the page and the triangle met, the distance, and the face normal brought to the world
  * by the inverse transpose of the placement's world, as its winding turns it — what the host turns
  * into an intersection (`rayQueue.ts`).

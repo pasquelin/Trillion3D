@@ -43,20 +43,28 @@ function sendReach(selection: MarkSink | undefined, rank: number, root: ClusterR
  * inverse, which no box holds. `world` is column-major, its linear part read alone.
  */
 export function spriteTurnReach(world: ArrayLike<number>, radius: number) {
-  const a = [world[0]!, world[1]!, world[2]!],
-    b = [world[4]!, world[5]!, world[6]!],
-    c = [world[8]!, world[9]!, world[10]!]
-  const cross = (u: number[], v: number[]) => [
-    u[1]! * v[2]! - u[2]! * v[1]!,
-    u[2]! * v[0]! - u[0]! * v[2]!,
-    u[0]! * v[1]! - u[1]! * v[0]!,
-  ]
-  // The inverse's rows are the crosses of the other two axes over the determinant.
-  const rows = [cross(b, c), cross(c, a), cross(a, b)]
-  const det = Math.abs(a[0]! * rows[0]![0]! + a[1]! * rows[0]![1]! + a[2]! * rows[0]![2]!)
+  // Read as scalars: a moved sprite asks this every frame, and nothing here allocates.
+  const ax = world[0]!,
+    ay = world[1]!,
+    az = world[2]!
+  const bx = world[4]!,
+    by = world[5]!,
+    bz = world[6]!
+  const cx = world[8]!,
+    cy = world[9]!,
+    cz = world[10]!
+  // The inverse's rows are the crosses of the other two axes over the determinant: b × c, c × a,
+  // a × b.
+  const r0x = by * cz - bz * cy,
+    r0y = bz * cx - bx * cz,
+    r0z = bx * cy - by * cx
+  const det = Math.abs(ax * r0x + ay * r0y + az * r0z)
   if (!(det > 0)) return Infinity
-  const far = radius * Math.max(Math.hypot(a[0]!, a[1]!, a[2]!), Math.hypot(b[0]!, b[1]!, b[2]!))
-  return (far * Math.max(...rows.map((row) => Math.hypot(row[0]!, row[1]!, row[2]!)))) / det
+  const row0 = Math.hypot(r0x, r0y, r0z),
+    row1 = Math.hypot(cy * az - cz * ay, cz * ax - cx * az, cx * ay - cy * ax),
+    row2 = Math.hypot(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx)
+  const far = radius * Math.max(Math.hypot(ax, ay, az), Math.hypot(bx, by, bz))
+  return (far * Math.max(row0, row1, row2)) / det
 }
 
 /** The turn reach of `root` at its world (`spriteTurnReach`): a sprite that shrinks with distance's,
@@ -78,12 +86,9 @@ export function boxTurnReach(world: ArrayLike<number>, box: ArrayLike<number>, a
 }
 
 /** Root `rank`'s turn reach at its world as it stands (`turnReachOf`), sent to `selection` with its
- *  mark when the sum moved (`sendReach`): at its collection, and each time its world moves. */
-export function holdTurnReach(
-  selection: MarkSink | undefined,
-  rank: number,
-  root: ClusterRoot<PageRec>,
-) {
+ *  mark when the sum moved (`sendReach`): at its collection — no selection yet, its mark packed with
+ *  it —, and each time its world moves. */
+export function holdTurnReach(root: ClusterRoot<PageRec>, selection?: MarkSink, rank = -1) {
   root.turnReach = turnReachOf(root)
   return sendReach(selection, rank, root)
 }

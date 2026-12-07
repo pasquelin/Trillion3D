@@ -9,6 +9,8 @@ import type { PageSurface } from '../../geometry/pages/surface.ts'
 import { surfaceJournals } from '../../geometry/pages/surfaceWrites.ts'
 import type { WebgpuPagesCore } from '../../frame/backend/runtime.ts'
 import { createChangedRuns } from '../../geometry/residency/ranges.ts'
+import { f32Bits } from '../../../../math/src/float/bits.ts'
+import { neverCulled } from '../../visibility/shader/spriteWgsl.ts'
 import { depthLayerUnits, MAX_DEPTH_LAYER } from '../../../../sdk-core/src/lod/depthLayer.ts'
 
 /** Words of a record of the table: its pool slot plus one (zero out of the pool), its flags and its
@@ -48,8 +50,6 @@ interface RecordTable {
   readonly block: ReturnType<typeof emptyGeometryBlock>
   readonly dirty: ReturnType<typeof createChangedRuns>
   words: Uint32Array<ArrayBuffer>
-  /** The same words read as floats: a sprite's rotation is written through it. */
-  rotations: Float32Array<ArrayBuffer>
   /** The most depth units a record's coplanar layer carries since the table was built. */
   deepestUnits: number
   tables: CutTables | undefined
@@ -60,9 +60,10 @@ interface RecordTable {
   written?: Set<PageSurface>
 }
 
-/** The flags of a record whose surface draws `sprite`: none on a surface that draws no sprite. */
-const spriteFlags = (sprite: VisMaterial['sprite']) =>
-  !sprite ? 0 : RECORD_SPRITE | (sprite.sizeAttenuation ? 0 : RECORD_SPRITE_FIXED)
+/** The flags of a record whose surface draws a sprite, kept on screen or not (`neverCulled`): none
+ *  on a surface that draws no sprite. */
+const spriteFlags = (surface: Pick<VisMaterial, 'sprite'>) =>
+  !surface.sprite ? 0 : RECORD_SPRITE | (neverCulled(surface) ? RECORD_SPRITE_FIXED : 0)
 
 /** Record `first + p`'s words from page `page`, its `p`th, of a primitive. */
 function writeRecord(rt: WebgpuPagesCore, t: RecordTable, prim: Primitive, p: number) {
@@ -86,12 +87,12 @@ function writeRecord(rt: WebgpuPagesCore, t: RecordTable, prim: Primitive, p: nu
   words[at + 1] =
     (geo?.quantized ? FLAG_CLUSTER_PAGE : 0) |
     (geo && slot >= 0 && ready && !geo.voxel ? RECORD_DRAWABLE : 0) |
-    spriteFlags(rec.material.sprite) |
+    spriteFlags(rec.material) |
     ((rec.material.lineWidth ?? 0) > 0 ? RECORD_LINE : 0) |
     (units << RECORD_DEPTH_SHIFT)
   words[at + 2] = geo?.vertexBase ?? 0
   words[at + 3] = rowIndexCount(rec)
-  t.rotations[at + RECORD_ROTATION] = rec.material.sprite?.rotation ?? 0
+  words[at + RECORD_ROTATION] = f32Bits(rec.material.sprite?.rotation ?? 0)
   t.dirty.mark(r)
 }
 
@@ -133,7 +134,6 @@ function buildTable(rt: WebgpuPagesCore, t: RecordTable, next: CutTables) {
   t.prims.clear()
   t.dirty.clear()
   t.words = new Uint32Array(Math.max(1, next.recordCount) * RECORD_WORDS)
-  t.rotations = new Float32Array(t.words.buffer)
   t.deepestUnits = 0
   // A placement's records are its share's first placement's (`PackedDag.shares`).
   for (const w of next.shares) {
@@ -173,7 +173,6 @@ export function createRayRecords(rt: WebgpuPagesCore) {
     block: emptyGeometryBlock(),
     dirty: createChangedRuns(),
     words: new Uint32Array(0),
-    rotations: new Float32Array(0),
     deepestUnits: 0,
     tables: undefined,
     recordCount: -1,
@@ -196,8 +195,8 @@ export function createRayRecords(rt: WebgpuPagesCore) {
       t.recordCount = next.recordCount
       t.packedCount = packedPages.length
       buildTable(rt, t, next)
-      // Every record read its surface as it stands. An empty journal is left as it is.
-      if (written.size) written.clear()
+      // Every record read its surface as it stands.
+      written.clear()
       return true
     },
     /** The journal of the surfaces' writes is closed. */
