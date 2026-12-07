@@ -67,7 +67,7 @@ const B = RAYS_BINDINGS.at
  * jitter, those on its plane, `exp2(scale · (distance / depth)²)` over `importanceHistoryMinWeight`), the share the last image does
  * not give — one minus a quarter of the probes that did — from the probe cache through the direction (`spCacheSample`, the cone
  * of the probe's rays one texel of its octahedron); where the cache covers no point of the probe or is not read, one. A direction's
- * luminance is that light's.
+ * luminance is that light's, both under this image's pre-exposure (`spHistoryExposure`, `preExposed`).
  */
 const SP_LIGHTING = wgslBlock(
   'SP_LIGHTING',
@@ -97,7 +97,8 @@ fn spHistoryLighting(P:vec3f,N:vec3f,depth:f32,pixel:vec2u,t:vec2u)->vec4f{
    total+=1.0;
   }
  }
- if(total>0.0){out=vec4f(radiance/total,out.a);}
+ // The last image's light was kept under its pre-exposure: brought to this image's, as the probe cache's is.
+ if(total>0.0){out=vec4f(radiance*(spHistoryExposure()/total),out.a);}
  out.a=1.0-saturate(total/4.0);
  return out;
 }
@@ -111,7 +112,7 @@ fn spLightLuminance(probe:SpProbe,pixel:vec2u,direction:vec3f,t:vec2u)->f32{
   transparency=kept.a;
  }
  if(transparency>0.0){
-  if(spFlag(SP_FLAG_CACHE)&&spCacheCovers()){lighting+=transparency*spCacheSample(probe.P,direction,f32(SP_TRACE)).radiance;}
+  if(spFlag(SP_FLAG_CACHE)&&spCacheCovers()){lighting+=transparency*preExposed(spCacheSample(probe.P,direction,f32(SP_TRACE)).radiance);}
   else{lighting=vec3f(1.0);}
  }
  return luminance(lighting);
