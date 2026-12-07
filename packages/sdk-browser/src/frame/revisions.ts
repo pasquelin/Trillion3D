@@ -88,6 +88,8 @@ export function createFrameHold(values: number, seenAt: number) {
   // Why the hold does not stand since its last keep (`unarmed`); whether `causes` holds a bit.
   let unarmed: number = BECAUSE.firstImage,
     caused = false
+  // The view revision of the last image drawn (`drawn`), -1 before the first.
+  let drawnView = -1
   const same = (revisions: FrameRevisions) => firstMoved(kept, revisions) < 0
   const hold = joined({
     sample,
@@ -101,9 +103,14 @@ export function createFrameHold(values: number, seenAt: number) {
     /** The first revision that moved since the retained frame (`firstMoved`): asked only of a
      *  frame the hold draws. */
     firstMoved: (revisions: FrameRevisions) => firstMoved(kept, revisions),
-    /** True when the view's revision moved since a retained frame, false before the first: the
-     *  camera, the projection, the resolution or a quality setting (`FrameRevisions.view`). */
-    viewMoved: (revisions: FrameRevisions) => kept.view >= 0 && kept.view !== revisions.view,
+    /** True when the view's revision moved since the last image drawn, kept or not, false before
+     *  the first: the camera, the projection, the resolution or a quality setting
+     *  (`FrameRevisions.view`). */
+    viewMoved: (revisions: FrameRevisions) => drawnView >= 0 && drawnView !== revisions.view,
+    /** An image of this view was drawn at `revisions` (`imageDrawn`), kept or not. */
+    drawn(revisions: FrameRevisions) {
+      drawnView = revisions.view
+    },
     /** True when the last two retained frames produced exactly the same work. */
     get stable() {
       return unarmed < 0
