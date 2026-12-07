@@ -1,5 +1,6 @@
 import { wgslConsts } from '../../../../math/src/wgsl/consts.ts'
-import { markReachWgsl } from '../../geometry/dag/placement/rootReach.ts'
+import { markReachWgsl, UNBOUNDED_EXTENT_WGSL } from '../../geometry/dag/placement/rootReach.ts'
+import { SPRITE_UNCULLED } from '../../visibility/shader/spriteWgsl.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { placementRay } from '../../geometry/dag/placement/placementRayWgsl.ts'
 import { matrixWindingCw, worldMatrix3 } from '../../../../math/src/wgsl/matrix.ts'
@@ -170,6 +171,7 @@ export const RAY_PLACEMENT_WGSL = wgslBlock(
   'RAY_PLACEMENT_WGSL',
   [
     markReachWgsl,
+    UNBOUNDED_EXTENT_WGSL,
     RAY_TABLES_WGSL,
     worldAtEyeWgsl('worlds'),
     RAY_NODES_WGSL,
@@ -233,7 +235,9 @@ fn rqEnter(w:u32,ray:RqRay,best:RqHit)->RqHit{
  let pageBase=framesWord(w,RQ_PAGE_BASE_WORD);
  let shift=framesWord(w,RQ_SHIFT_WORD);
  var hit=RqHit(best.distance,1.0,0u,0u,0u,vec3f(0.0),false);
- if(nodesWord(entry.root,RQ_CHILD_COUNT)!=0u){hit=rqDag(entry.origin,entry.direction,best.distance,entry.root,pageBase,shift,markReach(entry.mark),lineReach,ray.lineSlope,w);}
+ // A sprite kept on screen grows with its distance: no box bounds it, its boxes grown past all.
+ let reach=select(markReach(entry.mark),UNBOUNDED_EXTENT,(entry.mark&${SPRITE_UNCULLED}u)!=0u);
+ if(nodesWord(entry.root,RQ_CHILD_COUNT)!=0u){hit=rqDag(entry.origin,entry.direction,best.distance,entry.root,pageBase,shift,reach,lineReach,ray.lineSlope,w);}
  else{
   let first=pageBase+nodesWord(entry.root,RQ_FIRST_PAGE);
   for(var k=0u;k<nodesWord(entry.root,RQ_PAGE_COUNT);k++){hit=rqPage(entry.origin,entry.direction,lineReach,ray.lineSlope,first+k,first+k+shift,w,hit);}
