@@ -19,6 +19,8 @@ import { taaRenderJitter, taaRenderMatrix, taaRenderProjection } from '../../pos
 import { NO_OVERRIDES } from '../backend/state/viewOverrides.ts'
 import { createFrameHold } from '../revisions.ts'
 import { standReference } from './referenceStand.ts'
+import { setMainRenderScale } from '../backend/state/renderScale.ts'
+import { setWebgpuTemporalAntialiasing } from '../../post/taa/prepare.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { originCamera as camera, pixelOf } from '../../post/taa/renderPixel.fixture.ts'
 
@@ -221,4 +223,15 @@ test('the release gives back every value the stand changed: the render scale the
   assert.deepEqual(values(), [1, 'off', STANDING_ASKS], 'stood')
   stand.release()
   assert.deepEqual(values(), before, 'given back')
+})
+
+test('a page that sets render scale 1 and the temporal antialiasing off while the capture draws keeps both after the release', async () => {
+  const { rt, main } = runtime({ auto: true, min: 0.5, max: 1 }, 'auto', 'max')
+  const stand = standReference(rt, meanOf)
+  await stand.beginSamples()
+  // The page's own writes, of the very values the stand set: written, they are the page's.
+  setMainRenderScale(rt, 1)
+  setWebgpuTemporalAntialiasing(rt, 'off')
+  stand.release()
+  assert.deepEqual([main.scale.asked, rt.gpu.temporalLevel], [1, 'off'])
 })

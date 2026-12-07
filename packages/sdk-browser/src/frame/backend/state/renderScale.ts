@@ -12,10 +12,12 @@ import { imageTimeMs } from '../../../materials/graph/clocks.ts'
 import { drawsLit } from '../../../visibility/shader/shadeMode.ts'
 import { taaWanted } from './gpu.ts'
 import { replacesStages } from '../../../diagnostic/experiments/gpuVariant.ts'
+import { mainWrites } from './mainWrites.ts'
 
 /** The main view's render scale, asked from its next image (`Engine.setRenderScale`): its bounds,
- *  and the resources the image reads moved. */
+ *  and the resources the image reads moved; the write counted (`mainWrites`). */
 export function setMainRenderScale(rt: WebgpuPagesRuntime, scale: RenderScale | undefined) {
+  mainWrites(rt).scale++
   rt.views.main.scale.set(scale)
   rt.run.gate.resourcesChanged(CAUSE.renderScale)
 }
