@@ -92,3 +92,13 @@ test('a camera put elsewhere by its pose alone cuts its view once; a turn past 7
   enter(gate, camera)
   assert.equal(gate.temporalRevision, first + 2, 'a turn of 90° in one image is a cut')
 })
+
+test('a cut the camera asks at frame entry is a camera move, as its pose moving is', () => {
+  const gate = createFrameGateCore(1)
+  const camera = G.perspectiveCamera() as ViewCamera
+  enter(gate, camera)
+  gate.hold.drawn()
+  camera.temporalRevision = 1
+  enter(gate, camera)
+  assert.equal(gate.hold.cameraMoving, true, 'the host cut its camera in place')
+})
