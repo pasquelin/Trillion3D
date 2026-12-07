@@ -111,7 +111,7 @@ test('an image off git that is not the one its record names is refused, before a
   )
 })
 
-test("a run on another browser than the reference's is refused, both named", () => {
+test("a run on another browser than the reference image's is refused, both named", () => {
   const report = rapport({})
   const { record } = stored(report.settings, report.series[0].pose)
   assert.doesNotThrow(() => refuseOtherBrowser(record, chromeName(chrome131), false))
@@ -121,7 +121,7 @@ test("a run on another browser than the reference's is refused, both named", () 
     /drawn on Chrome for Testing 131\.0\.6778\.33, this run opens Chrome for Testing 140\.0\.7339\.16/,
   )
   // The system Chrome, opened visible, at Chrome for Testing's very number: redrawn visible, the
-  // reference is drawn on the run's own Chrome, and the next run is not refused again.
+  // reference image is drawn on the run's own Chrome, and the next run is not refused again.
   assert.throws(
     () => refuseOtherBrowser(record, chromeName(chrome131, { headless: false }), true),
     /drawn on Chrome for Testing 131\.0\.6778\.33, this run opens Chrome 131\.0\.6778\.33; redraw it: .*--scene scene-test --visible$/,
