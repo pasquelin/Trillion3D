@@ -13,29 +13,36 @@ use crate::plugins::image::{DecodedImage, SourceBlocks};
 use std::borrow::Cow;
 use std::io::Read;
 
-/// Level 0's pixels, and its blocks as stored when its codec is one a pool samples as is.
 pub(super) fn decode(
     surface: &Surface,
     bytes: &[u8],
     max_alloc: u64,
-) -> std::result::Result<(DecodedImage, Option<SourceBlocks>), &'static str> {
+) -> std::result::Result<DecodedImage, &'static str> {
     let layout = format::layout(surface.format).ok_or(FORMAT_UNSUPPORTED)?;
     let (width, height) = (surface.width, surface.height);
     surface_budget(width, height, RGBA8_PIXEL_BYTES, max_alloc, TOO_LARGE)?;
     let needed = layout.level_bytes(width, height);
     let level = plain(surface, bytes, needed, max_alloc)?;
-    let image = layout.decode(&level, width, height, DATA_TRUNCATED)?;
-    // A supercompressed level is already owned: it is handed over, not copied.
-    let blocks = format::sampled_as_is(surface.format).and_then(|codec| {
-        let needed = usize::try_from(needed).ok()?;
-        let mut level = (level.len() >= needed).then(|| level.into_owned())?;
-        level.truncate(needed);
-        Some(SourceBlocks {
-            codec,
-            levels: vec![level],
-        })
-    });
-    Ok((image, blocks))
+    layout.decode(&level, width, height, DATA_TRUNCATED)
+}
+
+/// Level 0's blocks as stored, supercompression undone, when its codec is one a pool samples as is
+/// (`format::sampled_as_is`); `None` otherwise or where the level does not read whole. A
+/// supercompressed level is already owned: it is handed over, not copied.
+pub(super) fn blocks(surface: &Surface, bytes: &[u8], max_alloc: u64) -> Option<SourceBlocks> {
+    let codec = format::sampled_as_is(surface.format)?;
+    let layout = format::layout(surface.format)?;
+    let needed = layout.level_bytes(surface.width, surface.height);
+    let mut level = plain(surface, bytes, needed, max_alloc).ok()?.into_owned();
+    let needed = usize::try_from(needed).ok()?;
+    if level.len() < needed {
+        return None;
+    }
+    level.truncate(needed);
+    Some(SourceBlocks {
+        codec,
+        levels: vec![level],
+    })
 }
 
 /// The level's bytes once its supercompression is undone. Without supercompression, they are

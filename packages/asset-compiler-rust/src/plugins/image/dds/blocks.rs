@@ -49,8 +49,8 @@ pub(super) fn decode(
 }
 
 /// The blocks of every stored level, as the file stores them, when its codec is one a pool samples
-/// as is (`Codec::sampled_as_is`); `None` otherwise. `decode` has read the same levels first, so
-/// each lies inside the file.
+/// as is (`Codec::sampled_as_is`); `None` otherwise, and for a level the file cuts short. No more
+/// than the file's bytes are copied.
 pub(super) fn source(surface: &Surface, bytes: &[u8]) -> Option<SourceBlocks> {
     let codec = surface.codec.sampled_as_is()?;
     let layout = surface.codec.layout();
