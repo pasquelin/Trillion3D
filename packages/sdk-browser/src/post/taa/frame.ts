@@ -240,6 +240,11 @@ export function taaRenderJitter<Out extends { [axis: number]: number }>(
   return out
 }
 
+/** The jitter this image's scene is drawn with (`taaRenderJitter`) into `out`, none (`null`) where it is drawn steady — no jitter
+ *  lent, no accumulation —: what the lighting's view words are handed, a steady image's words then +0 as none is. */
+export const taaDrawnJitter = (rt: WebgpuPagesRuntime, out: [number, number] | Float64Array) =>
+  followedJitter(rt) || rt.gpu.temporal?.frame?.active ? taaRenderJitter(rt, out) : null
+
 /** Render matrix of this image: the camera's when the image does not accumulate. */
 export function taaRenderMatrix(rt: WebgpuPagesRuntime, cam: EngineCamera): ArrayLike<number> {
   const lent = followedJitter(rt)
