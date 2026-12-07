@@ -79,15 +79,35 @@ test('an allocation refusal during a grow leaves the pool and every table in pla
       buffer: gpu.cache?.buffer,
       pinned: gpu.cache?.stats().pinned,
     })
+    // What the tables hold, copied out: a refused grow that wrote into a table it kept would keep
+    // its identity and lose its words.
+    const bytesOf = (buffer: GPUBuffer | undefined) =>
+      Array.from((buffer as unknown as { data: Uint8Array }).data)
+    const contents = () => {
+      const bins = vis.gpuBins!
+      return {
+        pageTable: bytesOf(vis.pageTable),
+        zeroRows: bytesOf(vis.zeroRows),
+        indirect: bytesOf(bins.indirectBuffer),
+        instances: bytesOf(bins.instanceBuffer),
+        slotOffsets: bytesOf(bins.slotOffsetBuffer),
+        buffer: bytesOf(gpu.cache?.buffer),
+        pool: structuredClone(rt.setup.geometryPool),
+      }
+    }
     const before = tables()
     for (const [name, held] of Object.entries(before))
       assert.ok(held !== undefined, `${name}: a table the grow leaves alone`)
+    const written = contents()
     refusing.on = true
     const report = await setWebgpuMemoryBudgets(rt, { geometryPoolBytes: 1 << 20 })
     assert.equal(report.geometryPool.slots, 1, 'the pool in place is kept')
     assert.equal(report.evictedPages, 0)
     for (const [name, held] of Object.entries(tables()))
       assert.equal(held, before[name as keyof typeof before], `${name}: the same, not a copy`)
+    const after = contents()
+    for (const name of Object.keys(written) as (keyof typeof written)[])
+      assert.deepEqual(after[name], written[name], `${name}: every word as it was`)
     // The session draws on, from what it holds.
     await draw()
     assert.deepEqual(drawn(), ['3'])
