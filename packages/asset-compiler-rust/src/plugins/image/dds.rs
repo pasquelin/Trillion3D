@@ -8,7 +8,7 @@
 //! **The blocks travel beside the pixels.** A texture received already compressed for the GPU
 //! keeps its blocks: for a codec an atlas pool samples as is (BC4, BC5, BC7,
 //! `Codec::sampled_as_is`) the driver hands every stored level's blocks as the file stores them
-//! when the bake asks for them (`ImageDecoder::stored_blocks`), and the bake keeps them wherever
+//! when the bake asks for them (`ImageDecoder::decode_with_blocks`), and the bake keeps them wherever
 //! they read back as the level (`texture/bake/kept.rs`) — no second encode (#51). The pixels stay: the chain's
 //! reduction, the quality gate and the other families read them. BC1, BC2 and BC3 have no pool
 //! of their own and are encoded from their pixels; BC6H (float HDR) is still refused here.
@@ -82,8 +82,14 @@ impl ImageDecoder for Dds {
         let (image, mips) = blocks::decode(&surface, bytes, max_alloc)?;
         Ok(ImageDecoded::new(image, surface.transfer).with_mips(mips))
     }
-    /// Every stored level's blocks, as the file stores them: no more than the file's bytes.
-    fn stored_blocks(&self, bytes: &[u8], _max_alloc: u64) -> Option<SourceBlocks> {
-        blocks::source(&header::parse(bytes).ok()?, bytes)
+    /// The decode, and every stored level's blocks as the file stores them: no more than the file's
+    /// bytes.
+    fn decode_with_blocks(
+        &self,
+        bytes: &[u8],
+        max_alloc: u64,
+    ) -> std::result::Result<(ImageDecoded, Option<SourceBlocks>), &'static str> {
+        let decoded = self.decode(bytes, max_alloc)?;
+        Ok((decoded, blocks::source(&header::parse(bytes)?, bytes)))
     }
 }
