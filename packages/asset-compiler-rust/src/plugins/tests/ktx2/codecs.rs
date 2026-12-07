@@ -155,3 +155,30 @@ fn the_eleven_bits_of_an_eac_channel_are_rounded_and_texels_stay_in_place() {
     assert_eq!(canal(0), expected, "red of an EAC RG11");
     assert_eq!(canal(1), expected, "green of an EAC RG11");
 }
+
+// The codecs a pool samples as stored (BC4, BC5, BC7, `_SRGB` included) hand level 0's blocks
+// beside its pixels, byte for byte; every other declared codec hands none (#51).
+#[test]
+fn the_codecs_sampled_as_stored_hand_level_zero_s_blocks() {
+    use registry::BlockCodec;
+    for (format, block) in BLOCKS {
+        let codec = match format {
+            139 => Some(BlockCodec::Bc4),
+            141 => Some(BlockCodec::Bc5),
+            145 | 146 => Some(BlockCodec::Bc7),
+            _ => None,
+        };
+        // Bytes of their own for the three, odd so a BC7 block names mode 0; zeros, which every
+        // declared decoder reads, for the others.
+        let level: Vec<u8> = match codec {
+            Some(_) => (0..block as u8).map(|n| n.wrapping_mul(37) | 1).collect(),
+            None => vec![0; block],
+        };
+        let file = bytes::container(format, SIDE, SIDE, &level);
+        let handed = registry::decode(&file, MAX_ALLOC)
+            .unwrap_or_else(|reason| panic!("format {format}: {reason}"))
+            .blocks
+            .map(|blocks| (blocks.codec, blocks.levels));
+        assert_eq!(handed, codec.map(|codec| (codec, vec![level])), "{format}");
+    }
+}

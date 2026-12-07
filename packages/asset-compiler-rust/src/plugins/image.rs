@@ -24,7 +24,7 @@ mod tga;
 mod tiff;
 mod webp;
 
-pub use decoded::{DecodedImage, ImageDecoded, Transfer};
+pub use decoded::{BlockCodec, DecodedImage, ImageDecoded, SourceBlocks, Transfer};
 
 /// Version of the image driver contract. Changing it requires rereading every driver, and
 /// invalidates caches: since `image-plugin-3`, a driver returns an `ImageDecoded` — the pixels, the
