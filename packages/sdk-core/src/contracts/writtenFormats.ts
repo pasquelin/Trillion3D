@@ -272,13 +272,14 @@ export const STREAMING_PAGE_BYTES = 131072
  * new chains under names of their own: no existing byte moves, no increment. BC7 encoded once with
  * the basic search, in place of the fast one and the slow one after it, moves the BC7 bytes under
  * chain keys of their own, the encoder's settings in them (`blocks::encoding`): no file another
- * encoding wrote is read, no increment. A gated chain that keeps the blocks its file stores (#51,
- * `bake/kept.rs`) keeps its key, its stored family's verdict named `-stored-blocks` and its level
- * files written again once; a BC4 one lives under a key hashed with `-stored-blocks`. A
- * two-channel chain, measured on the Z the shader rebuilds, names its verdicts `-rebuilt-z`: no
- * increment.
+ * encoding wrote is read, no increment. Version 13 keeps the blocks a DDS or a KTX2 stores in the
+ * stored family's codec wherever they read back as the level (#51, `bake/kept.rs`), in place of a
+ * second encode: those level files change bytes under the same names, its stored family's verdict
+ * named `-stored-blocks`, a BC4 chain's key hashed with `-stored-blocks`. It also measures a
+ * two-channel chain on X, Y and the Z the shader rebuilds from them (`quality::shown`), not on the
+ * Z a file holds: the gate's bar moves for normal maps.
  */
-export const TEXTURE_PREVIEW_VERSION = 12
+export const TEXTURE_PREVIEW_VERSION = 13
 
 /**
  * Largest side sidecar level can have. Choice bounds section: at most

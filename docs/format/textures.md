@@ -12,10 +12,10 @@ RGBA, BC5 for a normal map, BC4 for `alpha` — keeps its blocks, not a second e
 level of whole blocks whose read-back is the level's texels exactly on what the layout shows
 (`blocks/quality.rs:reads_back_exactly`, `bake/kept.rs`); other levels are encoded. A gated
 chain keeps its key, shared by its families; its stored family's verdict is named
-`<file>-stored-blocks` and its level files are written again once (`gate.rs:verdict_name`). A BC4
-chain's key is hashed from the image's fingerprint followed by `-stored-blocks`
-(`bake.rs:chain_seed`). A two-channel chain is measured on X, Y and the Z the shader rebuilds
-from them, its verdict named `<file>-rebuilt-z`.
+`<file>-stored-blocks` (`gate.rs:verdict_name`), and a warm cook reads it to check the tail's
+blocks alone (`gate.rs:warm_keeps`). A BC4 chain's key is hashed from the image's fingerprint
+followed by `-stored-blocks` (`bake/kept.rs:chain_seed`). A two-channel chain is measured on X, Y
+and the Z the shader rebuilds from them (`blocks/quality.rs:shown`). Version 13.
 
 A level file opens on a head of one little-endian `u32` per tile record (where its compressed bytes
 end, counted from the head's end), then each record (tile's blocks and gutter) raw DEFLATE alone;
