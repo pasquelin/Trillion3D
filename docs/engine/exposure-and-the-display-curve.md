@@ -115,6 +115,10 @@ over it (`view.preExposure.y`, `meterWgsl.ts`).
   histories × `exposureChange(now, previous)`, the temporal filter's luma weight and its aliasing
   contrast on the scene's light (`blur.z` = 1/now), the indirect light's tonemap on it too; the
   composition and the words' writer take it out or name it.
+- The reflection target and the transparents' front layer hold their light pre-exposed: every writer
+  (`preExposed`: the traced reflections' last pass, the screen traces' composition, the planar
+  reflections' composite) and every reader (`unPreExposed`: the opaque resolve, the forward
+  fragments by their host's block) — their half floats and shared exponent clip no sunlit mirror.
 - Histogram measures image ÷ it; local exposure, bloom, depth of field, light shafts use image ×
   exposure over it.
 

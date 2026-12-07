@@ -12,7 +12,7 @@ export const COMPOSE_INPUT_BINDING = 17
 /**
  * THE REFLECTIONS COMPOSED WITH THE ENVIRONMENT (\`composeCompute\`), a thread a pixel: what the reflection target holds for the opaque
  * resolve is the rays' answer and, where they did not answer, the radiance around the scene along the reflected direction at the surface's
- * roughness (the sky light's filtered cube): \`traced.rgb + (1 - traced.a) * environment\`, the traced light taken out of the pre-exposure it is kept under (\`unPreExposed\`), the traced alpha being the share of the rays that hit,
+ * roughness (the sky light's filtered cube): \`traced.rgb + (1 - traced.a) * environment\`, both under the image's pre-exposure, as the target holds its light (the traced light kept so, the environment put under it, \`preExposed\`), the traced alpha being the share of the rays that hit,
  * faded by the roughness and the intensity. A pixel that casts no ray (no surface, far plane, unlit) writes zero.
  */
 export const composeWgsl = () =>
@@ -31,7 +31,7 @@ fn composeCompute(@builtin(global_invocation_id) id:vec3u){
   let traced=textureLoad(tracedImage,pixel,0);
   let P=ssWorldAt(ssScreenOfPixel(vec2f(pixel)+vec2f(0.5)),z);
   let R=reflect(ssCameraVector(P),normalize(normal.xyz));
-  color=unPreExposed(traced.rgb)+(1.0-saturate(traced.a))*reflectionEnvironment(R,normal.a);
+  color=traced.rgb+(1.0-saturate(traced.a))*preExposed(reflectionEnvironment(R,normal.a));
  }
  textureStore(targetOut,pixel,0,vec4f(color,0.0));
 }`,

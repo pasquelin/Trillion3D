@@ -58,6 +58,8 @@ function forward(texel: number[], answered = true) {
       frontTraced: { load: () => texel },
       reflectionView: { front: [answered ? 1 : 0, 0, 0, 0] },
       reflectionEnvironmentOf: () => ({ base: field, coat: [0, 0, 0] }),
+      // The host's pre-exposure (`preExposedWgsl`), one: the front's light as it is.
+      unPreExposed: (c: Vec3) => c,
     },
   )
   return (z: number, front = true) =>
