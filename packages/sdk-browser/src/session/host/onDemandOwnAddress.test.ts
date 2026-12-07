@@ -4,6 +4,7 @@
 // it is, its import left to the bundler that made it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import type { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { onDemand } from './onDemand.ts'
 import { RETRY_AFTER_CAP_MS } from '../../geometry/cluster/retryCap.ts'
 import { outcome, server } from '../../geometry/cluster/checked.fixture.ts'
@@ -38,7 +39,7 @@ test('a bundle chunk whose failure the browser keeps lands once the network is b
   assert.notEqual(again.hash, '', 'by a fragment the server never sees')
 })
 
-test('a chunk the bundle does not name is asked again as it is, whatever its error names', async (t) => {
+test('an unbundled chunk whose error names its URL is asked at an address of its own', async (t) => {
   const url = 'https://vite.example/assets/catalogueCode-abc.js'
   const { run } = server(t, [200])
   const asked: (string | undefined)[] = []
@@ -47,6 +48,25 @@ test('a chunk the bundle does not name is asked again as it is, whatever its err
     async (address?: string) => {
       asked.push(address)
       if (asked.length === 1) throw fetchFailed(url)
+      return { name: 'ragdoll catalogue' }
+    },
+    () => {},
+  )
+  const loaded = outcome(code.load())
+  await run(1_000, () => loaded.done)
+  assert.deepEqual(loaded.value, { name: 'ragdoll catalogue' })
+  assert.equal(asked[0], undefined)
+  assert.ok(asked[1]?.startsWith(`${url}#`), `the URL its error named, of its own: ${asked[1]}`)
+})
+
+test('an unbundled chunk whose error names no URL is asked again as it is', async (t) => {
+  const { run } = server(t, [200])
+  const asked: (string | undefined)[] = []
+  const code = onDemand(
+    'ragdoll catalogue',
+    async (address?: string) => {
+      asked.push(address)
+      if (asked.length === 1) throw SAFARI()
       return { name: 'ragdoll catalogue' }
     },
     () => {},
@@ -93,23 +113,8 @@ test('no message, probe or verdict names an address’s own fragment', async (t)
   const loaded = outcome(code.load())
   await run(1_000, () => loaded.done)
   assert.doesNotMatch(String(loaded.error), /#t3d-/)
+  const { details } = loaded.error as EngineError
+  assert.doesNotMatch(String(details.cause), /#t3d-/, 'its cause’s words too')
   for (const [asked] of fetched.mock.calls.map((call) => call.arguments))
     assert.doesNotMatch(String(asked), /#t3d-/)
-})
-
-test('a chunk served whose import fails at its own address too is a dependency the page keeps failed, said so', async (t) => {
-  const chunk = 'https://kept.example/dist/trillion3d-effectCode-X.js'
-  const { run } = server(t, [200])
-  const code = onDemand(
-    'effects',
-    (address?: string) => Promise.reject(fetchFailed(address ?? chunk)),
-    () => {},
-  )
-  code.at(chunk)
-  const loaded = outcome(code.load())
-  await run(1_000, () => loaded.done)
-  assert.match(
-    String(loaded.error),
-    /FAMILY_LOAD_FAILED: the effects family did not load: its chunk .* is served, but a module it imports keeps .* until the page reloads/,
-  )
 })

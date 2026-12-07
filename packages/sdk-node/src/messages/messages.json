@@ -2341,7 +2341,7 @@
       "level": "error",
       "message": "An optional family of the browser engine did not load.",
       "cause": "The chunk of a family the page uses (physics, particles, transmission, deformation, effects, guides, diagnostics, measurement, world stream, impostors, page decoder, WebGPU renderer) is absent or broken: its module failed as it evaluated, or its import failed again while its origin answered the engine's probes — a chunk missing from the served folder, a server that refuses it. A family whose chunk is served but a module of which the browser keeps failed — its fetch failed during an outage, and some browsers never fetch a failed module again — is refused too, its message saying so: only a reload of the page fetches that module again; the CDN bundle asks a chunk whose import failed again at an address of its own, which renews the chunk but not the modules it imports. A chunk the network fails is not refused: its import waits at its origin's connectivity gate, as a read does, and goes again once the origin answers; one the page's Content-Security-Policy refuses is RESOURCE_BLOCKED_BY_POLICY. `details.family` names the family; the frames that draw with it wait for it, and a session whose renderer does not arrive does not open, refused with this error.",
-      "action": "Check that every chunk of the bundle is served beside the entry module and reachable; the engine asks the family again on its next use."
+      "action": "Check that every chunk of the bundle is served beside the entry module and reachable; the engine asks the family again on its next use. If `details.keptDependency` is set, reload the page: the browser keeps the failed module until then."
     },
     {
       "id": "T3D-E091",
