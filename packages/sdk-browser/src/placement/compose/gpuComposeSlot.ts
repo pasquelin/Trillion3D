@@ -7,7 +7,7 @@ import { MATRIX_VALUES } from '../../../../math/src/batch/strides.ts'
 import { matrixWindingCw } from '../../../../math/src/matrix/orientation.ts'
 import { sameElements } from '../../../../math/src/matrix/matrixElements.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { moveRootRows, poseEntries } from '../../frame/render/movedRoot.ts'
+import { followTurn, moveRootRows, poseEntries } from '../../frame/render/movedRoot.ts'
 import { slotRanks, type ComposeState, type SlotGroups } from './gpuComposeState.ts'
 import { worldMoved } from '../../geometry/selection/rootWorld.ts'
 import { noteMoved } from '../roots/rootMoves.ts'
@@ -137,8 +137,12 @@ export function settleSlot(
   if (turned) remakeBins(rt, state, slot)
   if (!moved && !relinked) return moved
   // The corners of its blended roots' transparent entries are written again, from the worlds the
-  // GPU composes.
-  for (const rank of ranks) poseEntries(rt, rt.layout.selectionRoots[rank])
+  // GPU composes, and a sprite's turn is taken again at its composed world (`followTurn`).
+  for (const rank of ranks) {
+    const root = rt.layout.selectionRoots[rank]
+    followTurn(rt, root, rank)
+    poseEntries(rt, root)
+  }
   // The groups a move moved fit again; a root linked anew is touched by its link
   // (`composedPlacement`), its group fitted with it.
   if (moved) moveGroups(rt, state, slot)
