@@ -55,6 +55,18 @@ function fetchFailure(cause: unknown) {
   return { url: named !== undefined && URL.canParse(named) ? named : undefined }
 }
 
+/** The addresses of its own a chunk was asked at so far (`ownAddress`). */
+let ownAddresses = 0
+
+/** `url` at an address of its own, by a fragment the server never sees: a browser keeps a failed
+ *  import's failure under its address — some never fetch it again —, but an import of another
+ *  address is a fetch of its own (#1635). */
+function ownAddress(url: string) {
+  const own = new URL(url)
+  own.hash = `t3d-import-${++ownAddresses}`
+  return own.href
+}
+
 /** A failed import, as it is judged (`judged`): the address its error names, its origin, its mark
  *  (`importSent`), its family's refusal of the round before, and whether an `'untellable'` verdict
  *  would end it (`last`, `link.judge`). */
@@ -189,9 +201,17 @@ function refusalsOf(refused: (error: EngineError) => void, ended: () => void) {
  *  as long as the network is down; its origin reached, the next goes at once, and reached again,
  *  the chunk itself is at fault — absent, refused, broken —; where no probe may tell, the platform
  *  online, sent again at each of its gate's waits and refused once they reached their longest
- *  (`untellable`); else the refusal judged, the round's before (`kept`) told to it. */
-async function imported<M>(family: string, load: () => Promise<M>, kept?: EngineError) {
+ *  (`untellable`); else the refusal judged, the round's before (`kept`) told to it. Once a fetch
+ *  failed at an address its error names, each import goes to an address of that chunk's own
+ *  (`ownAddress`), never to one whose failure the browser keeps. */
+async function imported<M>(
+  family: string,
+  load: (address?: string) => Promise<M>,
+  kept?: EngineError,
+) {
   let origin = ORIGIN,
+    // Where the next import goes: the chunk's own address once a fetch of it failed, naming it.
+    address: string | undefined,
     reached = false,
     // Its failures in a row where no probe may tell (`'untellable'`), the platform online.
     untold = 0
@@ -203,10 +223,13 @@ async function imported<M>(family: string, load: () => Promise<M>, kept?: Engine
     // Out till judged; the violations heard so far: one heard after may be this import's.
     const since = importSent()
     try {
-      return { landed: true as const, module: await load() }
+      return { landed: true as const, module: await load(address) }
     } catch (cause) {
       const url = fetchFailure(cause)?.url
-      if (url) origin = new URL(url).origin
+      if (url) {
+        origin = new URL(url).origin
+        address = ownAddress(url)
+      }
       const last = untold === GATE_STEPS // one more untellable and it gives up
       const verdict = await judged(family, cause, { url, origin, since, kept, last })
       if (verdict instanceof EngineError) return { landed: false as const, refusal: verdict }
@@ -244,12 +267,13 @@ async function imported<M>(family: string, load: () => Promise<M>, kept?: Engine
  * `load` waits for the module itself, refused as the round was. A frame never reads a module that
  * has not arrived: what uses it waits for it first (`families.ts`).
  * @param family - The family's name, which its refusal names.
- * @param load - The module's dynamic import, a relative specifier as the bundle folds it.
+ * @param load - The module's dynamic import, a relative specifier as the bundle folds it; given an
+ *   address — its chunk's, of its own (`ownAddress`) —, the import of that address.
  * @param refused - Told each final refusal, the page's error channel.
  */
 export function onDemand<M>(
   family: string,
-  load: () => Promise<M>,
+  load: (address?: string) => Promise<M>,
   refused: (error: EngineError) => void,
 ) {
   let module: M | undefined, loading: Promise<void> | undefined
