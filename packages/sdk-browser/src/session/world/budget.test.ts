@@ -166,32 +166,84 @@ test("a CPU total applies live to the world's page cache, the one every session 
   assert.equal(sessionPools(pools).pageCache, sessionPools(pools).pageCache)
 })
 
-test('the geometry pool is held to the device the world draws on, never to a fixed ceiling', () => {
-  const GIB = 1024 * MIB
-  // A device whose one storage binding holds 2 GiB: the pool is one such buffer (`storageBufferCap`).
-  const limits = { maxBufferSize: 4 * GIB, maxStorageBufferBindingSize: 2 * GIB }
+const GIB = 1024 * MIB
+
+test('the geometry pool asked is funded past the default, and held to what a set total leaves', () => {
   const pools = worldPools()
-  const handle = worldBudget(
-    pools,
-    // A session on that device, which takes the pools as they are asked.
-    { explorer: { gpuDevice: { limits }, setMemoryBudgets: async () => {} } as never },
-    { last: null },
-    { ...DEFAULT_PHYSICS_BUDGET },
-  )
-  assert.equal(handle.geometryPoolCeiling, 2 * GIB, 'the device’s binding, not the default')
+  const handle = budget(null, {}, pools)
   // Under the default total, a pool past the default is funded, not clamped to it.
   handle.geometryPool = GIB
-  assert.equal(pools.geometryPool, GIB)
   assert.equal(handle.geometryPool, GIB)
   assert.equal(handle.split.geometryPool, GIB, 'the default total funds the pool asked')
   assert.equal(sessionPools(pools).admitGpuMemory(NOTHING_HELD).geometryPoolBytes, GIB)
-  // Past the device's binding: brought back to it.
-  handle.geometryPool = 3 * GIB
-  assert.equal(pools.geometryPool, 2 * GIB)
-  // A total the page set still holds it to what the total leaves.
+  // A total the page set holds it to what the total leaves.
   const total = budget(null, { gpu: FIXED + 1536 * MIB })
   total.geometryPool = GIB
   assert.equal(total.geometryPool, 1024 * MIB, 'within 1536 MiB less the texture pool’s 512')
   total.geometryPool = 2 * GIB
   assert.equal(total.geometryPool, 1024 * MIB)
+})
+
+test('the split never caps the geometry pool by what it gave before', () => {
+  // Nothing asked: a small total, then a large one, gives the default again, never the small share.
+  const pools = worldPools()
+  const handle = budget(null, {}, pools)
+  handle.gpu = FIXED + 200 * MIB
+  assert.ok(handle.split.geometryPool < 200 * MIB)
+  handle.gpu = FIXED + 4 * GIB
+  assert.equal(handle.split.geometryPool, DEFAULT_GEOMETRY_POOL_BUDGET)
+  assert.equal(handle.geometryPool, DEFAULT_GEOMETRY_POOL_BUDGET)
+  // A canvas declared redraws by the same rule.
+  handle.gpu = FIXED + 200 * MIB
+  handle.canvas = { width: 1920, height: 1080 }
+  handle.gpu = FIXED + 4 * GIB
+  assert.equal(handle.split.geometryPool, DEFAULT_GEOMETRY_POOL_BUDGET)
+  // Asked once: the pool asked comes back whole once a total holds it again.
+  handle.geometryPool = GIB
+  handle.gpu = FIXED + 200 * MIB
+  assert.ok(handle.geometryPool < 200 * MIB)
+  handle.gpu = FIXED + 4 * GIB
+  assert.equal(handle.split.geometryPool, GIB)
+  assert.equal(handle.geometryPool, GIB)
+  // Set once with nothing asked, the total leaves the pool free to be asked past the default.
+  const once = budget(null, { gpu: FIXED + 4 * GIB })
+  once.geometryPool = 2 * GIB
+  assert.equal(once.geometryPool, 2 * GIB)
+  assert.equal(once.split.geometryPool, 2 * GIB)
+})
+
+test('a geometry pool is whole bytes above zero, written or given at the world’s creation', () => {
+  const pools = worldPools()
+  const handle = budget(null, {}, pools)
+  handle.geometryPool = GIB
+  for (const bytes of [0, -5, 1.5, Number.NaN, Infinity]) {
+    assert.throws(() => (handle.geometryPool = bytes), /INVALID_GEOMETRY_POOL_BUDGET/, `${bytes}`)
+    assert.equal(handle.geometryPool, GIB, `${bytes}: the pool asked before stands`)
+  }
+  handle.geometryPool = 1
+  assert.equal(handle.geometryPool, 1, 'a byte, the least pool')
+  for (const bytes of [0, -1, Number.NaN, Infinity])
+    assert.throws(() => worldPools({ geometryPoolBytes: bytes }), /INVALID_GEOMETRY_POOL_BUDGET/)
+})
+
+test('the device’s ceiling, once a session says it, holds the pool asked and is the ceiling read', () => {
+  const pools = worldPools()
+  const handle = budget(null, {}, pools)
+  assert.equal(handle.geometryPoolCeiling, Infinity, 'no device yet: none known')
+  // Asked before any device: kept as asked, the device unknown.
+  handle.geometryPool = 64 * GIB
+  assert.equal(handle.geometryPool, 64 * GIB)
+  // A session on a device whose binding leaves 2 GiB to the streaming slots beside its roots.
+  const granted = sessionPools(pools).admitGpuMemory({ ...NOTHING_HELD, geometryCeiling: 2 * GIB })
+  assert.equal(granted.geometryPoolBytes, 2 * GIB, 'granted what the device holds')
+  assert.equal(handle.geometryPoolCeiling, 2 * GIB)
+  assert.equal(handle.geometryPool, 2 * GIB, 'the pool asked brought back to the device')
+  assert.equal(handle.split.geometryPool, 2 * GIB)
+  assert.equal(
+    handle.gpu,
+    FIXED + 2 * GIB + DEFAULT_TEXTURE_POOL_BUDGET,
+    'funds what the device holds',
+  )
+  handle.geometryPool = 3 * GIB
+  assert.equal(handle.geometryPool, 2 * GIB)
 })
