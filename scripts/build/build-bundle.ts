@@ -12,6 +12,9 @@ import { build, type BuildOptions, type Metafile } from 'esbuild'
 import {
   CHUNK_PREFIX,
   CORE_ENTRY,
+  FAMILY_CHUNKS_DEFINE,
+  FAMILY_MODULES,
+  chunkPlaceholders,
   familyChunks,
   foldPlugin,
   ownUrlsPlugin,
@@ -140,18 +143,59 @@ export const bundleOptions = (dist: string): BuildOptions => ({
   logLevel: 'warning',
 })
 
+/** The build of the core at `dist`: the page's entry, its families' chunks and the chunks they
+ *  share, each family's chunk named in the core by a placeholder (`chunkPlaceholders`). */
+export const coreOptions = (dist: string) =>
+  ({
+    ...bundleOptions(dist),
+    entryPoints: { [BUNDLE_ENTRY.replace(/\.js$/, '')]: join(dist, CORE_ENTRY) },
+    splitting: true,
+    chunkNames: `${CHUNK_PREFIX}[name]-[hash]`,
+    plugins: [foldPlugin(dist)],
+    define: { [FAMILY_CHUNKS_DEFINE]: JSON.stringify(chunkPlaceholders()) },
+    metafile: true, // the sources of each file, which the size gate lists (`core-sources.ts`)
+  }) satisfies BuildOptions
+
+/**
+ * The writing of each family's chunk, as the core's build at `dist` named it (`metafile`), in place
+ * of its placeholder (`chunkPlaceholders`): `text` a file's source with every placeholder of a
+ * family the build made a chunk of replaced, `unwritten` those no file held so far — a table the
+ * core lost. A family whose module the core holds keeps its placeholder. The chunk lands beside the
+ * module that holds the table — the import of each chunk is in that module too, so its hash
+ * already depends on theirs.
+ */
+export function filledChunkNames(dist: string, metafile: Pick<Metafile, 'outputs'>) {
+  const entries = entryChunks(metafile, dist)
+  const placeholders = chunkPlaceholders()
+  const pairs = (Object.keys(FAMILY_MODULES) as Family[]).flatMap((family) => {
+    const [{ chunk }] = familyChunks(dist, family, entries)
+    if (!chunk) return []
+    const placeholder = placeholders[family]
+    if (chunk.length !== placeholder.length)
+      throw new Error(`${chunk}: not as long as its placeholder ${placeholder}`)
+    return [[placeholder, chunk] as const]
+  })
+  const seen = new Set<string>()
+  return {
+    text(source: string) {
+      let text = source
+      for (const [placeholder, chunk] of pairs)
+        if (text.includes(placeholder)) {
+          seen.add(placeholder)
+          text = text.replaceAll(placeholder, chunk)
+        }
+      return text
+    },
+    unwritten: () =>
+      pairs.flatMap(([placeholder, chunk]) => (seen.has(placeholder) ? [] : [chunk])),
+  }
+}
+
 /** Run by `build.ts` after `cleanBundle`, which the build provenance needs first. */
 async function buildBundle(dist: string) {
   const common = bundleOptions(dist)
   const [core] = await Promise.all([
-    build({
-      ...common,
-      entryPoints: { [BUNDLE_ENTRY.replace(/\.js$/, '')]: join(dist, CORE_ENTRY) },
-      splitting: true,
-      chunkNames: `${CHUNK_PREFIX}[name]-[hash]`,
-      plugins: [foldPlugin(dist)],
-      metafile: true, // the sources of each file, which the size gate lists (`core-sources.ts`)
-    }),
+    build(coreOptions(dist)),
     // A worker runs alone: nothing it holds is shared with the page's module.
     build({
       ...common,
@@ -160,11 +204,14 @@ async function buildBundle(dist: string) {
       plugins: [ownUrlsPlugin(dist)],
     }),
   ])
+  const chunks = filledChunkNames(dist, core.metafile)
   for (const name of readdirSync(dist))
     if (name.endsWith('.js') && written(name)) {
       const path = join(dist, name)
-      writeFileSync(path, stripShaderComments(readFileSync(path, 'utf8')))
+      writeFileSync(path, stripShaderComments(chunks.text(readFileSync(path, 'utf8'))))
     }
+  if (chunks.unwritten().length)
+    throw new Error(`no table of the bundle names ${chunks.unwritten().join(', ')}`)
   writeFileSync(join(dist, BUNDLE_SOURCES), JSON.stringify(bundleSources(core.metafile, dist)))
   writeFileSync(join(dist, BUNDLE_MODULES), JSON.stringify(bundleModules(core.metafile, dist)))
 }

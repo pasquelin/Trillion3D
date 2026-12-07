@@ -108,6 +108,36 @@ export function familyChunks(dist: string, family: Family, entries?: ReadonlyMap
   })
 }
 
+/** The name the core's build defines as the table of every family's chunk (`chunkPlaceholders`),
+ *  which `sdk-browser/src/session/host/families.ts` reads. */
+export const FAMILY_CHUNKS_DEFINE = '__TRILLION3D_FAMILY_CHUNKS__'
+
+/** The digits of a placeholder's hash: none is one of esbuild's (`A`–`Z`, `2`–`7`). */
+const PLACEHOLDER_DIGITS = '0189'
+/** The length of the hash esbuild gives a chunk's name (`chunkNames`, `[hash]`). */
+const CHUNK_HASH_LENGTH = 8
+
+/**
+ * Each family's chunk name with a placeholder for its hash, by family: the table the core's build
+ * defines (`FAMILY_CHUNKS_DEFINE`) before any hash is known, its hashes written once the chunks are
+ * (`filledChunkNames`, `build-bundle.ts`). Each placeholder is its family's own — the index of the
+ * family in `PLACEHOLDER_DIGITS` — and as long as the name it stands for: no line or column of the
+ * bundle moves, its source map stays true. A family whose module the core holds keeps its
+ * placeholder, which names no chunk.
+ */
+export function chunkPlaceholders(): Record<Family, string> {
+  const families = Object.keys(FAMILY_MODULES) as Family[]
+  return Object.fromEntries(
+    families.map((family, index) => {
+      let hash = ''
+      for (let n = index, i = 0; i < CHUNK_HASH_LENGTH; i++, n = Math.floor(n / 4))
+        hash = PLACEHOLDER_DIGITS[n % 4] + hash
+      const module = basename(FAMILY_MODULES[family][0], '.js')
+      return [family, `${CHUNK_PREFIX}${module}-${hash}.js`]
+    }),
+  ) as Record<Family, string>
+}
+
 /** Whether the module of another family has the base name of `path`: their chunks then share
  *  their name but its hash, and one of them alone in a bundle may be either's. */
 const sharesName = (path: string) =>
