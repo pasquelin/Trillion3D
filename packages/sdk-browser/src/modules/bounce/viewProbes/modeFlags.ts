@@ -49,6 +49,9 @@ export interface ViewProbeImage {
   hitLight?: number
   /** The exposure the CPU knows for this view's image (`PreExposure.exposure`), which the hit shading's lights are strengthened under (1 when absent). */
   exposure?: number
+  /** The change of the pre-exposure since the last image (`exposureChange`), which the light the probes keep from it — their pixels' history, their
+   *  last filtered radiance — is multiplied by to be this image's: every light of their chain is kept pre-exposed (1 when absent, and where no history is read). */
+  historyExposure?: number
   /** The view of the history's frames is drawn (`'view-probe-history-frames'`): every lit pixel's words are set aside and the lighting
    *  is given its counts in their place (`spHistoryFramesWord`), its history left as it is. */
   historyView?: boolean
