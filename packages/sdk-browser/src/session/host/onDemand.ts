@@ -236,7 +236,7 @@ function refusalsOf(refused: (error: EngineError) => void, ended: () => void) {
  *  judged (`judged`): the module once one lands; the network's, the next import waits at the gate,
  *  as long as the network is down; its origin reached, the next goes at once, and reached again,
  *  the chunk itself is at fault — absent, refused, broken — or, asked at an address of its own, a
- *  module it imports (`failedAgain`); where no probe may tell, the platform online, sent again at
+ *  module absent or kept failed till a reload (`failedAgain`); where no probe may tell, the platform online, sent again at
  *  each of its gate's waits and refused once they reached their longest (`untellable`); else the
  *  refusal judged, the round's before (`kept`) told to it. Each import goes where `targets` says:
  *  after a failed fetch, an address of the bundle chunk's own (`importAddresses`). */
@@ -251,7 +251,7 @@ async function imported<M>(
     reached = false,
     // Its failures in a row where no probe may tell (`'untellable'`), the platform online.
     untold = 0,
-    // The import that failed again with its origin reached, judged once it is done (`failedAgain`).
+    // The import that failed again with its origin reached, refused once it is done (`failedAgain`).
     again: { cause: unknown; head: string | undefined } | undefined
   // Listened to before any import: the browser may fire a refusal's violation before it rejects.
   listenPolicy()
@@ -273,7 +273,7 @@ async function imported<M>(
       const last = untold === GATE_STEPS // one more untellable and it gives up
       const verdict = await judged(family, cause, { url, origin, since, kept, last })
       if (verdict instanceof EngineError) return { landed: false as const, refusal: verdict }
-      if (verdict === 'reached' && reached) again = { cause, head: address && url }
+      if (verdict === 'reached' && reached) again = { cause, head: address && (chunk ?? url) }
       reached = verdict === 'reached'
       untold = verdict === 'untellable' ? untold + 1 : 0
       if (untold > GATE_STEPS)
@@ -282,7 +282,7 @@ async function imported<M>(
       importDone()
     }
   }
-  return { landed: false as const, refusal: await failedAgain(family, again.cause, again.head) }
+  return { landed: false as const, refusal: failedAgain(family, again.cause, again.head) }
 }
 
 /**
