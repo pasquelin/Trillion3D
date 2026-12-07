@@ -10,7 +10,7 @@
 // of the engine left external, `./engine.js`): the home page loads it, and every page is reached
 // from there. What a `.inline.ts` module of the site computes at build time under Node reads its
 // `#engine/` in the chosen engine too (`readSiteOnEngine`): the charts the gallery lists are its.
-import { copyFileSync, existsSync, readFileSync } from 'node:fs'
+import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { build, type BuildOptions, type Plugin } from 'esbuild'
@@ -216,8 +216,9 @@ export async function buildRuntime(
   ])
   const failed = builds.find((one) => one.status === 'rejected')
   if (failed) throw failed.reason
-  for (const resource of [...resources, ...compilers.map(({ file }) => file)])
-    copyFileSync(resource, join(outdir, basename(resource)))
+  for (const resource of resources) copyFileSync(resource, join(outdir, basename(resource)))
+  // The compilers' bytes as checked, never their files read again after the builds.
+  for (const { name, bytes } of compilers) writeFileSync(join(outdir, name), bytes)
   const notices = join(engine, 'THIRD_PARTY_NOTICES.md')
   if (existsSync(notices)) copyFileSync(notices, join(outdir, basename(notices)))
   return compilers.map(({ name, from, hash }) => ({ name, from, hash }))

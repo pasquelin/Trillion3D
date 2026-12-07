@@ -60,6 +60,12 @@ test('a folder that is no repository’s root is read in the repository at the e
   const { repo, first, second, outside } = repository(t)
   const exported = engineSources(outside, first, repo)
   assert.deepEqual(exported.read([FILE, 'none.rs', FILE]).map(text), ['first', null, 'first'])
+  const folder = 'packages/asset-compiler-rust'
+  assert.deepEqual(
+    exported.read([folder, FILE]).map(text),
+    [null, 'first'],
+    'a folder is no file, and what git says of it is passed over',
+  )
   assert.equal(exported.jolt, null, 'the first commit pins no physics engine')
   const inside = join(repo, 'packages')
   const within = engineSources(inside, second, repo)
