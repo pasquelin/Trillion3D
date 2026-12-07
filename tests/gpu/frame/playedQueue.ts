@@ -35,9 +35,10 @@ import { REFRESH } from './playedDisplay.ts'
  *  the submit before and the slot's due it was named for (`named`, NaN: none named), and the
  *  loop's images in flight before it. */
 type Submit = { at: number; took: boolean; due: number; inflight: number }
-/** A refresh's submits, each a frame's work where the images in flight rose after it (`main`), and
- *  the time its callbacks took, ms. */
-type Refresh = { ended: number; submits: (Submit & { main: boolean })[] }
+/** A refresh's submits, each a frame's work where the images in flight rose after it (`main`), the
+ *  time its callbacks ended at (`handed`: what they put on the canvas handed over then) and the
+ *  time its work on the main thread took, a frame drawn apart after them included, ms. */
+type Refresh = { ended: number; handed: number; submits: (Submit & { main: boolean })[] }
 type Run = WebgpuPagesRuntime['run']
 type Owed = NonNullable<Run['owed']>
 
@@ -116,9 +117,12 @@ export function watchSubmits(
     },
     /** The ms since the refresh's callbacks began. */
     elapsed: () => performance.now() - at.start,
-    /** The refresh's callbacks ended, `after` images in flight. */
-    end: (after: number): Refresh => ({
+    /** The device's queue given back as it was found. */
+    restore: () => void (queue.submit = submit),
+    /** The refresh's work ended, `after` images in flight, its callbacks at `handed` ms. */
+    end: (after: number, handed: number): Refresh => ({
       ended: performance.now() - at.start,
+      handed,
       submits: log.map((entry, i) => ({
         ...entry,
         main: (log[i + 1]?.inflight ?? after) > entry.inflight,
@@ -142,6 +146,8 @@ type Drawn<T> = {
   info: T
 }
 
+/** The event loop's turns a frame drawn apart from its tick is waited for at most. */
+const APART_TURNS = 16
 /** The images scanned back for the one a slot names. */
 const RECENT = 16
 
@@ -182,7 +188,7 @@ export function playQueue<T>() {
     },
     /** Refresh `k` played, its submits as `watchSubmits` heard them, the frame it drew: its
      *  callbacks begun at the refresh, or as the main thread freed after it. */
-    refresh(k: number, { ended, submits }: Refresh, drawn?: Drawn<T>) {
+    refresh(k: number, { ended, handed: over, submits }: Refresh, drawn?: Drawn<T>) {
       const base = Math.max(k * REFRESH, state.busy),
         handed: Shot[] = [],
         shot = drawn && shotOf(k, k * REFRESH, drawn.gpu, drawn.lead, drawn.after, drawn.refresh)
@@ -206,7 +212,7 @@ export function playQueue<T>() {
         state.last = target
         if (put(queue, target, k, end)) handed.push(target)
       }
-      for (const target of handed) target.end = Math.max(target.end, base + ended)
+      for (const target of handed) target.end = Math.max(target.end, base + over)
       state.busy = base + ended
     },
   }
@@ -237,7 +243,12 @@ export async function playRefresh<T extends Read & { gpu: number; answer: number
   if (runtime) runtime.run.gpuFramesInFlight = images.inFlight(k)
   watch.begin()
   display.refresh(k)
-  const heard = watch.end(runtime?.run.gpuFramesInFlight ?? 0),
+  const handed = watch.elapsed()
+  // A tick that put an image on the canvas draws its frame in a task of its own, once the rendering
+  // update after the callbacks showed that image (`frameScheduler.ts` `framesApart`): waited for.
+  for (let turn = 0; turn < APART_TURNS && runtime?.run.slotPut && !drawnOf(); turn++)
+    await new Promise((done) => setImmediate(done))
+  const heard = watch.end(runtime?.run.gpuFramesInFlight ?? 0, handed),
     drawn = drawnOf()
   if (!drawn || !device || !runtime) return images.refresh(k, heard)
   const { scale } = runtime.views.main,
