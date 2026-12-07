@@ -101,9 +101,12 @@ export type PlacedTargets = JoinedObject & {
 }
 
 /** How far a ray reaches, and how near a line it must pass to meet it, in world units — and that
- *  much more per world unit of its way (`lineSlope`), the cone a pointer's pixels open. */
+ *  much more per world unit of its way (`lineSlope`), the cone a pointer's pixels open —, and the
+ *  view-projection, column-major, of the camera its sprites face (`facing`), each met on its quad as
+ *  that view draws it: none, no sprite is met. */
 export type RayReach = {
   reach?: number
   lineReach?: number
   lineSlope?: number
+  facing?: ArrayLike<number>
 }
