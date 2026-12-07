@@ -118,10 +118,10 @@ fn spMaterialOf(t:vec2i)->vec3f{
  let albedo=min(base.rgb*(1.0-base.a),vec3f(sp.foliage.w));
  return bouncedOcclusion(albedo,surfaceEmissiveAo(t,textureLoad(sceneFlags,t,0).r).a);
 }
-/** A light \`c\` tonemapped by \`heavy\` at the image's exposure (the young history's one tonemap, \`weightedTonemap\`), and back: one bright
+/** A light \`c\` tonemapped by \`heavy\` at the image's exposure (the young history's one tonemap, \`weightedTonemap\`: the light is kept pre-exposed), and back: one bright
  *  sample of a young neighbour does not light the pixel. */
-fn spYoungTonemap(c:vec3f,heavy:f32)->vec3f{return weightedTonemap(c,heavy*view.preExposure.x);}
-fn spYoungUntonemap(c:vec3f,heavy:f32)->vec3f{return weightedUntonemap(c,heavy*view.preExposure.x);}`,
+fn spYoungTonemap(c:vec3f,heavy:f32)->vec3f{return weightedTonemap(c,heavy);}
+fn spYoungUntonemap(c:vec3f,heavy:f32)->vec3f{return weightedUntonemap(c,heavy);}`,
 )
 
 /** The sums the filter takes (`SpYoungSums`): the light, the back and the rough specular with their weight, the occlusion (the open sky's
@@ -238,12 +238,12 @@ fn spYoungFiltered(at:vec2i,own:SpHeld,frames:f32,occlusionFrames:f32)->vec4u{
  *  shading `shading` whose light holds `frames` and occlusion `occlusionFrames` (`spHistoryFramesWord`) — its light the frames its light holds
  *  over the longest in red, its occlusion's in green, one in blue where the young history's filter stands in for its history (a count under
  *  `spYoungSettled`), all under the lighting's exposure, which the view of the bounced light multiplies back (`bounceIrradiance`; held to
- *  what the small floats hold); its occlusion all open, along its normal, so that the view reads its light. */
+ *  what the small floats hold), pre-exposed as every word the lighting reads (`unPreExposed`); its occlusion all open, along its normal, so that the view reads its light. */
 const SP_HISTORY_FRAMES = `fn spHistoryFramesWord(shading:vec2u,frames:f32,occlusionFrames:f32)->vec4u{
  let longest=f32(sp.counts.x);
  let young=select(0.0,1.0,min(frames,occlusionFrames)<spYoungSettled());
  let counts=vec3f(frames/longest,occlusionFrames/longest,young)/max(view.lightParams.w,1e-6);
- return vec4u(packLight(counts),0u,0u,spBentPack(normalize(spShadingNormal(shading.x))));
+ return vec4u(packLight(preExposed(counts)),0u,0u,spBentPack(normalize(spShadingNormal(shading.x))));
 }`
 
 /** The direction of the open sky the filtered occlusion keeps: with the bent normal, the direction of the weighed sum of the neighbours'

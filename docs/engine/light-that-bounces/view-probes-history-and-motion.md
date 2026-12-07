@@ -65,6 +65,11 @@ scene stage (`traceSceneWgsl.ts`, one pass), in order:
 - `viewProbeSceneTraces` turns march off: screen, then probe cache alone. Stage asks for surface
   atlas (`demandSurfaceAtlas`) as reflections do.
 
+Every light of the chain, from a ray's to the pixel's words, is kept under the image's pre-exposure
+(`preExposed`; what the last image kept brought to this one's by `spHistoryExposure`; the lighting
+takes it out, `unPreExposed`): see "Pre-exposure" in
+[Exposure and the display curve](../exposure-and-the-display-curve.md).
+
 Pixel keeps one `rgba32uint` texture of four words (`VIEW_PROBE_FORMATS.history`), written by the
 temporal pass (`temporalWgsl.ts`): diffuse light; rough specular reflection light; light at back of
 a thin double-sided transmitting sheet; open-sky direction near occlusion found, beside its

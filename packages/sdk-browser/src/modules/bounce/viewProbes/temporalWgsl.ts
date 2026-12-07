@@ -71,7 +71,7 @@ export const temporalEntries = (bentNormal: boolean, integrate: number, gi = fal
 
 /**
  * WHAT THE LAST IMAGE KEPT at a pixel, weighed over the four texels of its history (`spKeptOf`): the light, the rough
- * specular light and the backface's, the occlusion with the direction of the open sky (`xyz`, `w`: `spBentUnpack`, not
+ * specular light and the backface's, brought from the last image's pre-exposure to this one's (`spHistoryExposure`), the occlusion with the direction of the open sky (`xyz`, `w`: `spBentUnpack`, not
  * unit once weighed), their means, and the weight held; a texel that kept none (no occlusion in its word: no lit surface
  * was there) gives none.
  */
@@ -99,12 +99,14 @@ fn spKeptOf(h:SpHistory)->SpKept{
   }
  }
  if(held<=0.0){return SpKept(vec3f(0.0),vec3f(0.0),vec3f(0.0),vec4f(0.0),0.0);}
- return SpKept(light/held,rough/held,back/held,occlusion/held,held);
+ // The light was kept under the last image's pre-exposure: brought to this image's.
+ let exposed=spHistoryExposure()/held;
+ return SpKept(light*exposed,rough*exposed,back*exposed,occlusion/held,held);
 }`,
 )
 
 /** The short-range global illumination the last image kept where the pixel's history stands (`spKeptGi`): the colours of
- *  the four texels `h` names, by their weights, none where it has none. */
+ *  the four texels `h` names, by their weights, brought to this image's pre-exposure (`spHistoryExposure`), none where it has none. */
 const SP_KEPT_GI = wgslBlock(
   'SP_KEPT_GI',
   [],
@@ -116,7 +118,7 @@ fn spKeptGi(h:SpHistory)->vec3f{
  for(var i=0u;i<4u;i++){
   if(h.weights[i]>0.0){sum+=textureLoad(giHistory,h.texel+vec2i(i32(i&1u),i32(i>>1u))).rgb*h.weights[i];}
  }
- return sum/max(dot(h.weights,vec4f(1.0)),1e-5);
+ return sum*(spHistoryExposure()/max(dot(h.weights,vec4f(1.0)),1e-5));
 }`,
 )
 
