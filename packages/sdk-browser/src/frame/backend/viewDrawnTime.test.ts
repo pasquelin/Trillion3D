@@ -76,3 +76,26 @@ test('a frame that draws no image stamps no time: the view keeps its last image�
   assert.deepEqual([rt.run.frameHeld, rt.run.heldEmpty], [false, false], 'the frame was not held')
   assert.equal(rt.run.drawnTime, 4.032, 'the time of the view’s last image')
 })
+
+test('an image said not drawn while a frame drawn before holds its submit is neither stamped nor kept', async () => {
+  const now = Float64Array.of(4)
+  const { rt } = await drawnQuad({ worldClock: now })
+  now[0] = 4.032
+  renderWebgpuPages(rt, awayCamera())
+  await flushWebgpuPages(rt)
+  const kept = rt.run.gate.revisions.view
+  // A frame drawn before its slot holds its last part (`sendImage`); this one finds no target.
+  Object.assign(rt.run, { owed: { due: NaN, part: {} } })
+  Object.assign(rt.vis, { visView: undefined })
+  now[0] = 5
+  renderWebgpuPages(rt, camera())
+  Object.assign(rt.run, { owed: undefined })
+  assert.equal(rt.run.frameVerdict, 'notDrawn', 'said not drawn')
+  assert.equal(rt.run.drawnTime, 4.032, 'the time of the view’s last image')
+  assert.equal(
+    rt.run.gate.hold.same(rt.run.gate.revisions),
+    false,
+    'not kept: its view never drawn',
+  )
+  assert.notEqual(rt.run.gate.revisions.view, kept)
+})
