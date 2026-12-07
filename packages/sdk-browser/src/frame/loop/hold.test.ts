@@ -287,14 +287,14 @@ test('a camera that stood since the image drawn before names its cut, though tha
 
 test('a camera that moves names the view before its cut alone: before no other work owed, and no view setting is its move', () => {
   const { rt, device } = establishedRt((made) => seeCamera(made))
-  // The camera moves while the textures converge: the work owed names the image.
-  rt.run.textureConverging = true
+  // The camera moves while a capture is asked: the first work owed names the image, as standing.
+  Object.assign(rt.capture, { capturePending: true })
   seeCamera(rt, 1)
   rt.run.cutPosesHeld = false
   assert.equal(holdFrame(rt, device), false)
-  assert.equal(rt.run.drawnBecause, 'texturesPending', 'work the move does not make itself')
+  assert.equal(rt.run.drawnBecause, 'capturePending', 'work the move does not make itself')
   keptImage(rt)
-  rt.run.textureConverging = false
+  Object.assign(rt.capture, { capturePending: false })
   holdFrame(rt, device)
   keptImage(rt)
   // The quality threshold moves, the camera stands: its view revision moved, never the camera.
