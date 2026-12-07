@@ -22,7 +22,7 @@ import { drawsEveryImage } from './everyImage.ts'
 import { recordDrawn, recordHeld, recordNotDrawn } from '../../diagnostic/why/image.ts'
 import { drawnForSlot, mainDrawn } from './slotShown.ts'
 import { noteHeldEmpty } from '../../diagnostic/why/heldCensus.ts'
-import { BECAUSE, DRAWN_BECAUSE, VERDICT } from '../../diagnostic/why/names.ts'
+import { BECAUSE, DRAWN_FORCED, VERDICT } from '../../diagnostic/why/names.ts'
 import { isFinalImage } from '../render/finalImage.ts'
 import { composedImageNumber, heldStill } from './imageNumber.ts'
 import { lowestBit } from '../../../../math/src/scalar/bits.ts'
@@ -252,14 +252,11 @@ export function imageNotDrawn(rt: WebgpuPagesRuntime, reason: number) {
  *  the hold where it would hold still (`holdWebgpuFrame`). */
 const drawsForced = (rt: WebgpuPagesRuntime) => isAsked(rt.timing.forced)
 
-/** The reason of an image a measurement forces (`run.drawnBecause`). */
-const FORCED = DRAWN_BECAUSE[BECAUSE.forced]
-
 /** Whether the view's last frame showed the image its hold holds: held still — an image of the view's number (`heldStill`) —, or drawn
  *  again only because a measurement forces the session's draws (`drawsForced`), as a reference's stand does. */
 export const heldImage = (
   run: Pick<WebgpuPagesRuntime['run'], 'frameHeld' | 'heldEmpty' | 'drawnBecause'>,
-) => heldStill(run) || run.drawnBecause === FORCED
+) => heldStill(run) || run.drawnBecause === DRAWN_FORCED
 
 /** Stores the frame that has just been fully encoded and submitted: it alone allows a hold. The
  *  witness does not see a settle frame: two identical ordinary frames remain two consecutive frames
@@ -268,7 +265,7 @@ export const heldImage = (
  *  meanwhile is kept as ever. */
 export function keepWebgpuFrame(rt: WebgpuPagesRuntime) {
   const { gate, textureConverging, drawnBecause } = rt.run
-  if (textureConverging || drawnBecause === FORCED) return
+  if (textureConverging || drawnBecause === DRAWN_FORCED) return
   sampleWebgpuFrame(rt, gate.hold.sample)
   // The causes since are the next image's (`world.diagnostic.why`).
   gate.keep()
