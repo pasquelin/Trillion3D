@@ -226,24 +226,36 @@ export function aheadTaaImage(rt: WebgpuPagesRuntime, size: number[], jitter: Fl
 
 /** The jitter this image's scene is drawn with, in the pixels of its target (`gpu.targetSize`), into `out`: what the render matrix
  *  (`taaRenderMatrix`) is shifted by — the lent offset brought to the target's grid where the view's owner lends one
- *  (`ViewOverrides.jitter`), the temporal pass's where the image accumulates, none else. Every pass that places a pixel of the
- *  jittered raster reads it here: the lighting, the reflections, the subsurface, the guides, the selection. */
+ *  (`ViewOverrides.jitter`), the temporal pass's where the image accumulates, none (0, 0) else; whether it is jittered,
+ *  the one rule of `taaRenderJitter` and `taaDrawnJitter`. */
+function fillDrawnJitter(rt: WebgpuPagesRuntime, out: { [axis: number]: number }) {
+  const lent = followedJitter(rt)
+  const frame = rt.gpu.temporal?.frame
+  if (!lent && !frame?.active) {
+    out[0] = out[1] = 0
+    return false
+  }
+  const { targetSize } = rt.gpu
+  for (let axis = 0; axis < 2; axis++)
+    out[axis] = lent ? lentPixels(lent, targetSize, axis) : frame!.jitter[axis]!
+  return true
+}
+
+/** The jitter this image's scene is drawn with into `out` (`fillDrawnJitter`), 0 where it is steady. Every pass that
+ *  places a pixel of the jittered raster reads it here: the reflections, the subsurface, the guides, the selection; the
+ *  lighting through `taaDrawnJitter`. */
 export function taaRenderJitter<Out extends { [axis: number]: number }>(
   rt: WebgpuPagesRuntime,
   out: Out,
 ) {
-  const lent = followedJitter(rt)
-  const frame = rt.gpu.temporal?.frame
-  const { targetSize } = rt.gpu
-  for (let axis = 0; axis < 2; axis++)
-    out[axis] = lent ? lentPixels(lent, targetSize, axis) : frame?.active ? frame.jitter[axis]! : 0
+  fillDrawnJitter(rt, out)
   return out
 }
 
-/** The jitter this image's scene is drawn with (`taaRenderJitter`) into `out`, none (`null`) where it is drawn steady — no jitter
- *  lent, no accumulation —: what the lighting's view words are handed, a steady image's words then +0 as none is. */
+/** The jitter this image's scene is drawn with into `out`, none (`null`) where it is drawn steady — no jitter lent, no
+ *  accumulation —: what the lighting's view words are handed, a steady image's words then +0 as none is. */
 export const taaDrawnJitter = (rt: WebgpuPagesRuntime, out: [number, number] | Float64Array) =>
-  followedJitter(rt) || rt.gpu.temporal?.frame?.active ? taaRenderJitter(rt, out) : null
+  fillDrawnJitter(rt, out) ? out : null
 
 /** Render matrix of this image: the camera's when the image does not accumulate. */
 export function taaRenderMatrix(rt: WebgpuPagesRuntime, cam: EngineCamera): ArrayLike<number> {
