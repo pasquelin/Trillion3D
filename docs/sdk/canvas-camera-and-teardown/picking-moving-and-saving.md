@@ -39,7 +39,10 @@ const hit = await world.raycast(at, { view, guides: bones, linePixels: 8 })
 if (hit && 'guide' in hit) select(boneOfGuide.get(hit.guide))
 ```
 
-- Sprites, hidden objects and `helper` marks are passed by (`{ helpers: true }` meets marks).
+- A sprite is hit on its quad turned to the camera of the view the ray is cast through (the main
+  view, or `{ view }`), as that view draws it: its rotation, its size kept on screen or not; a
+  `Ray` faces the main view's camera.
+- Hidden objects and `helper` marks are passed by (`{ helpers: true }` meets marks).
   `{ objects }` limits the subtrees, `{ skip }` passes subtrees by, `{ reach }` bounds the distance
   (a number of 0 or more, `INVALID_RAYCAST_REACH` else, as `world.raycastNow` reads its own).
   A loaded model counts one placement at a time, through the model or any node holding it: skipping

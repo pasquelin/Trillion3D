@@ -119,7 +119,8 @@ fn rqChild(n:u32,slot:u32,reach:f32,cone:vec4f,pageBase:u32)->WideChild{
  * placement `w`'s root and mark words, its world at the eye `eyeXY`, `eyeZ` (three doubles, as a
  * ray holds its origin), and the ray taken into its space by the inverse of that world
  * (`placementRay`) — `offset` the ray's origin from the eye, `direction` its direction. The entry
- * says the ray there, the root, the mark word, whether the world mirrors (`matrixWindingCw`), and whether there is
+ * says the ray there, the root, the mark word, whether the world mirrors (`matrixWindingCw`), that
+ * world (`world`, what a sprite's quad is turned in), and whether there is
  * anything to enter (`found`): a placement parked or hidden (its root none) or a singular world
  * holds nothing a ray meets, and the first is turned back before its world is read.
  */
@@ -137,13 +138,14 @@ export const PLACEMENT_ENTER_WGSL = wgslBlock(
     PE_ROOT_WORD: ROOT_WORD,
     PE_MARK_WORD: MARK_WORD,
   })}
-struct PlacementEntry{origin:vec3f,direction:vec3f,root:u32,mark:u32,mirrored:bool,found:bool,}
+struct PlacementEntry{origin:vec3f,direction:vec3f,root:u32,mark:u32,mirrored:bool,found:bool,world:mat4x4f,}
 fn placementEnter(w:u32,eyeXY:vec4u,eyeZ:vec2u,offset:vec3f,direction:vec3f)->PlacementEntry{
  let root=framesWord(w,PE_ROOT_WORD);
  let mark=framesWord(w,PE_MARK_WORD);
- var entry=PlacementEntry(vec3f(0.0),vec3f(0.0),root,mark,false,false);
+ var entry=PlacementEntry(vec3f(0.0),vec3f(0.0),root,mark,false,false,mat4x4f());
  if(root==NO_INDEX){return entry;}
  let m=worldsWorldAtEye(w,eyeXY,vec4u(eyeZ,0u,0u));
+ entry.world=m;
  let placed=placementRay(worldMatrix3(m),offset-m[3].xyz,direction);
  entry.origin=placed.origin;
  entry.direction=placed.direction;
@@ -224,6 +226,8 @@ fn rqEnter(w:u32,ray:RqRay,best:RqHit)->RqHit{
  // The origin is the eye: at zero, the placement at its translation from it.
  let entry=placementEnter(w,ray.eyeXY,ray.eyeZ,vec3f(0.0),ray.direction);
  if(!entry.found){return best;}
+ // A sprite's quad is turned in the world at the ray's origin (\`rqSprite\`).
+ rqPlace=entry.world;
  // A world length in the placement's space: the unit world direction's length there.
  let lineReach=ray.lineReach*length(entry.direction);
  let pageBase=framesWord(w,RQ_PAGE_BASE_WORD);
