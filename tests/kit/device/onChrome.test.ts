@@ -17,7 +17,9 @@ const BARE = /^[^./]/
 function chromePages() {
   return listProofFiles(CHROME_SUFFIX).flatMap((proof) => {
     const source = readFileSync(join(REPOSITORY_ROOT, proof), 'utf8')
-    return [...source.matchAll(/resolve\(import\.meta\.dirname, '([^']+)'\)/g)].map((match) =>
+    const pages = [...source.matchAll(/resolve\(import\.meta\.dirname, '([^']+)'\)/g)]
+    assert.ok(pages.length > 0, `${proof} names its page otherwise: this check would skip it`)
+    return pages.map((match) =>
       posixPath(relative(REPOSITORY_ROOT, resolve(REPOSITORY_ROOT, proof, '..', match[1]))),
     )
   })
@@ -44,7 +46,7 @@ function unresolvedFrom(page: string, { inputs }: Metafile) {
 
 test('no module a Chrome page imports statically names a package or a Node builtin', async () => {
   const pages = chromePages()
-  assert.ok(pages.length > 0, 'no Chrome page found')
+  assert.ok(pages.length > 0, 'no Chrome proof found')
   const { metafile } = await build({
     absWorkingDir: REPOSITORY_ROOT,
     entryPoints: pages,
@@ -56,7 +58,6 @@ test('no module a Chrome page imports statically names a package or a Node built
     platform: 'browser',
     logLevel: 'silent',
     supported: { 'import-attributes': true, 'top-level-await': true },
-    loader: { '.wasm': 'file' },
     plugins: [
       {
         name: 'bare-is-external',
