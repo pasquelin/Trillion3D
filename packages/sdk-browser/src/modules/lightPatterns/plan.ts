@@ -51,27 +51,70 @@ export interface WearingLight {
   readonly material: Material
 }
 
-/** The lights of `store` that wear a light pattern material that exists (`materialOf`), in slot order: it stops with the last of them
- *  (`SceneLightStore.lightPatternCount` says how many there are). */
-export function* lightsWearing(
-  store: SceneLightStore,
+/** What a walk of the lights that wear a light pattern reads of the store. */
+type WornStore = Pick<SceneLightStore, 'count' | 'ids' | 'light' | 'lightPatternCount'>
+
+/** A walk of the lights that wear a light pattern (`nextWearing`), refilled in place: the light met, its material and its slot, and
+ *  how many lights wearing one are left to meet. It holds no light once the walk ends. */
+export interface WearingWalk {
+  slot: number
+  left: number
+  light: SceneLight | undefined
+  material: Material | undefined
+}
+
+export const createWearingWalk = (): WearingWalk => ({
+  slot: -1,
+  left: 0,
+  light: undefined,
+  material: undefined,
+})
+
+/** `walk` set at the start of the lights of `store`. */
+export function startWearing(walk: WearingWalk, store: WornStore) {
+  walk.slot = -1
+  walk.left = store.lightPatternCount
+  return walk
+}
+
+/** Moves `walk` to the next light of `store` that wears a light pattern material that exists (`materialOf`), in slot order: it stops
+ *  with the last of them (`SceneLightStore.lightPatternCount` says how many there are). Whether one was met. */
+export function nextWearing(
+  walk: WearingWalk,
+  store: WornStore,
   materialOf: (id: string) => Material | undefined,
-): Generator<WearingLight> {
-  let left = store.lightPatternCount
-  for (let slot = 0; slot < store.count && left > 0; slot++) {
+): walk is WearingWalk & WearingLight {
+  let { slot, left } = walk
+  while (++slot < store.count && left > 0) {
     const light = store.light(store.ids[slot])
     if (light?.lightPattern === undefined) continue
     left--
     const material = materialOf(light.lightPattern)
-    if (material) yield { slot, light, material }
+    if (!material) continue
+    walk.slot = slot
+    walk.left = left
+    walk.light = light
+    walk.material = material
+    return true
   }
+  walk.slot = slot
+  walk.left = left
+  walk.light = walk.material = undefined
+  return false
+}
+
+/** The lights of `store` that wear a light pattern material that exists (`nextWearing`), in slot order. */
+export function* lightsWearing(
+  store: WornStore,
+  materialOf: (id: string) => Material | undefined,
+): Generator<WearingLight> {
+  const walk = startWearing(createWearingWalk(), store)
+  while (nextWearing(walk, store, materialOf))
+    yield { slot: walk.slot, light: walk.light, material: walk.material }
 }
 
 /** What the planner reads of the store. */
-type PlannedStore = Pick<
-  SceneLightStore,
-  'count' | 'ids' | 'light' | 'lightPatternCount' | 'epoch' | 'assignLightPattern'
->
+type PlannedStore = WornStore & Pick<SceneLightStore, 'epoch' | 'assignLightPattern'>
 
 /** A light that wears a light pattern this image: its slot in the store, its record, its material, its squared distance from the
  *  eye (a sun's is 0: it is everywhere), and whether the plan gives it an entry. Kept by the store's slot while it wears one. */
@@ -108,6 +151,8 @@ interface Planner extends LightPatternPlanner {
   spare: Float32Array<ArrayBuffer>
   /** The count of walks of the store, the current one's. */
   walk: number
+  /** The walk of the lamps the plan refills: the planner's own, so that nothing outlives the planner, a throw included. */
+  readonly step: WearingWalk
   /** The lights met, by the store's slot. */
   readonly bySlot: (Wearer | undefined)[]
   /** The lights met, nearest first where a limit sorts them: the order of the image before, sorted again. */
@@ -132,6 +177,7 @@ export function createLightPatternPlanner(): LightPatternPlanner {
     plan: { slots: [], entryOf: [], table: new Float32Array(0), rows: 0, skipped: 0, version: 0 },
     spare: new Float32Array(0),
     walk: 0,
+    step: createWearingWalk(),
     bySlot: [],
     order: [],
     held: new Map(),
@@ -154,8 +200,8 @@ export function forgetLightPatternPlan(planner: LightPatternPlanner) {
   kept.epoch = -1
 }
 
-/** Walks the lights of `store` that wear a light pattern material that exists (`lightsWearing`, without its records): each met is
- *  kept by its slot, its distance from `eye` written, and listed in `order` where it was not; those no more met leave both. */
+/** Walks the lights of `store` that wear a light pattern material that exists (`nextWearing`): each met is kept by its slot, its
+ *  distance from `eye` written, and listed in `order` where it was not; those no more met leave both. */
 function walkWearers(
   planner: Planner,
   store: PlannedStore,
@@ -164,13 +210,9 @@ function walkWearers(
 ) {
   const walk = ++planner.walk
   const { bySlot, order } = planner
-  let left = store.lightPatternCount
-  for (let slot = 0; slot < store.count && left > 0; slot++) {
-    const light = store.light(store.ids[slot])
-    if (light?.lightPattern === undefined) continue
-    left--
-    const material = materialOf(light.lightPattern)
-    if (!material) continue
+  const step = startWearing(planner.step, store)
+  while (nextWearing(step, store, materialOf)) {
+    const { slot, light, material } = step
     let wearer = bySlot[slot]
     if (!wearer) {
       wearer = bySlot[slot] = { slot, light, material, far: 0, granted: false, met: 0 }

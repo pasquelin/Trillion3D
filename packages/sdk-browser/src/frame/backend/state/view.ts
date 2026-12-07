@@ -29,6 +29,9 @@ import type { ColorGradingValues } from '../../../../../sdk-core/src/contracts/c
  */
 export const VIEW_RUN_KEYS = [
   'lastCamera',
+  // Its own frames and images, which its noise and its histories count (`advanceImageNumber`).
+  'viewFrames',
+  'viewImages',
   'desired',
   'shown',
   // The packed rank of each page of the two lists above, parallel to them.

@@ -15,6 +15,7 @@ import {
   drawIndirectBytes,
   slotCount,
 } from './contract.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /** The bins' bindings' kinds, in their order (`BIN_BINDING`): the decoded clusters and the list of
  *  visible clusters are read, the work buffer, the outputs and the lists written, then the uniform. */
@@ -148,11 +149,7 @@ function createBinBuffers(
     size: DECODE_ARGS_BYTES,
     usage: STORAGE | GPUBufferUsage.INDIRECT,
   })
-  const uniform = device.createBuffer({
-    label: 'Trillion3D raster bins uniform',
-    size: BIN_UNIFORM_BYTES,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const uniform = uniformBuffer(device, 'Trillion3D raster bins uniform', BIN_UNIFORM_BYTES)
   return { instanceBuffer, indirectBuffer, slotOffsetBuffer, workBuffer, argsBuffer, uniform }
 }
 type BinBuffers = ReturnType<typeof createBinBuffers>

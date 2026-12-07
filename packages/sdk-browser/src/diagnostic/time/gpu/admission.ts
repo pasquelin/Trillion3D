@@ -64,6 +64,7 @@ const CADENCE = 0,
 function verdictOf(state: TimingState, readerOnly: boolean, frame: number, every: number) {
   if (every === NEVER) return INTERVAL
   const last = readerOnly ? Math.max(state.lastFrame, state.readerFrame) : state.lastFrame
+  // eslint-disable-next-line no-restricted-syntax -- the GPU timing's session frames, no view's image
   const second = !state.between && frame === last + 1
   if (!second && frame - last < every) return INTERVAL
   const held = readbacksOf(state, readerOnly)?.held() ?? 0

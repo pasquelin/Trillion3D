@@ -1,4 +1,5 @@
 import { stagesPending, stagesSwapped } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
+import { followsLast } from '../../../frame/loop/imageNumber.ts'
 import { resetHistory } from '../../../gpu/core/stampOnSubmit.ts'
 import {
   heldMakerOf,
@@ -89,6 +90,7 @@ import { retire } from '../../../gpu/core/frameRetire.ts'
 import { viewState } from '../../../frame/backend/state/viewState.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
 import { putVec4 } from '../../../gpu/core/fieldLayout.ts'
+import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
 /** The kernel's workgroup side. */
 const SIDE = 8
@@ -218,7 +220,7 @@ interface TracedTranslucencyState {
   device: GPUDevice
   textures?: Textures
   params?: GPUBuffer
-  /** The history that holds the last image (0 or 1), the image it was written in (`run.images`, once
+  /** The history that holds the last image (0 or 1), the image it was written in (`run.viewImages`, once
    *  submitted), and what the surface atlas's hit reads were. */
   turn: 0 | 1
   lastFrame: number
@@ -318,11 +320,11 @@ function writeParams(
     0,
   )
   putVec4(paramFloats, P.history, 0, 0, historyValid ? 1 : 0, 0)
-  state.params ??= device.createBuffer({
-    label: 'Trillion3D traced translucency parameters',
-    size: RTT_PARAMS.words * 4,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  state.params ??= uniformBuffer(
+    device,
+    'Trillion3D traced translucency parameters',
+    RTT_PARAMS.words * 4,
+  )
   device.queue.writeBuffer(state.params, 0, paramWords)
 }
 
@@ -618,8 +620,10 @@ export function encodeTracedTranslucency(
   const size = gpu.targetSize
   const textures = texturesOf(state, device, size, tracedDownsampleOf(v))
   // Its history is the image before's where that image was submitted with it (`commitOnSubmit`),
-  // counted in the images drawn: a frame not drawn wrote none, nor moved the count.
-  const historyValid = state.lastFrame === run.images - 1 && !reflection.frame.historyCut
+  // counted in the view's own images drawn (`run.viewImages`): a frame not drawn wrote none, nor moved
+  // the count, and an image another view drew between is none of its own.
+  const image = run.viewImages
+  const historyValid = followsLast(state.lastFrame, image) && !reflection.frame.historyCut
   writeParams(device, state, v, textures, rt, historyValid)
   state.reads = surfaceHitReads(rt, device, state.reads, light)
   traceGroups.reflection = reflectionGroup(reflection, depth, lightView, skyLightReadOf(rt))
@@ -634,6 +638,6 @@ export function encodeTracedTranslucency(
   encodeTraceAndDenoise(encoder, state, trace, denoise, traceGroups, size)
   encodeCompose(device, encoder, state, gpu.hdrView, size, compose)
   run.gpuDrawCalls += 2
-  turnNextOnSubmit(encoder, state, run.images)
+  turnNextOnSubmit(encoder, state, image)
   return true
 }

@@ -65,6 +65,7 @@ import {
 import { encodeImprintRowCount, releaseImprintRowCount } from './imprintRowCount.ts'
 import type { ImprintRaster } from './raster.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
+import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
 /** The capture atlas's textures the raster writes (`raster.ts`). */
 type Targets = Parameters<ImprintRaster['draw']>[1]
@@ -147,17 +148,20 @@ function createBuffers(device: GPUDevice, side: number, views: number) {
       size: Math.max(16, size),
       usage,
     })
-  const uniforms = GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
-  const atlas = make('atlas', 16, uniforms)
+  const atlas = uniformBuffer(device, 'Trillion3D imprint capture atlas', 16)
   device.queue.writeBuffer(atlas, 0, Uint32Array.of(side, 0, 0, 0))
-  const uniform = make('uniform', VIS_UNIFORM.words * 4, uniforms)
+  const uniform = uniformBuffer(device, 'Trillion3D imprint capture uniform', VIS_UNIFORM.words * 4)
   const viewport = new Float32Array(VIS_UNIFORM.words)
   viewport[VIS_UNIFORM.at.viewport] = viewport[VIS_UNIFORM.at.viewport + 1] = side
   device.queue.writeBuffer(uniform, 0, viewport)
   const owned = {
     atlas,
     uniform,
-    params: make('parameters', IMPRINT_PARAMS.words * 4, uniforms),
+    params: uniformBuffer(
+      device,
+      'Trillion3D imprint capture parameters',
+      IMPRINT_PARAMS.words * 4,
+    ),
     table: make('views', imprintTableWords(views) * 4, storage()),
     counts: make(
       'counters',
@@ -213,11 +217,7 @@ function createDescent(device: GPUDevice): Descent {
   return {
     block: new Uint32Array(DAG_UNIFORM_BYTES / 4),
     shape: { queueWords: 0, candCap: 0, nodeBudget: 0 },
-    uniform: device.createBuffer({
-      label: 'Trillion3D imprint capture descent uniform',
-      size: DAG_UNIFORM_BYTES,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    }),
+    uniform: uniformBuffer(device, 'Trillion3D imprint capture descent uniform', DAG_UNIFORM_BYTES),
     args,
     groups: {
       cut: heldGroup(),

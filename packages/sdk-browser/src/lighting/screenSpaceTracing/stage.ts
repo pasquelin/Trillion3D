@@ -51,6 +51,7 @@ import {
   type DenoiseSource,
 } from './denoise/frame.ts'
 import type { DenoiseSignal } from './denoise/signalWgsl.ts'
+import { denoiseRun } from './denoise/run.ts'
 import {
   SCREEN_SPACE_VIEW_WORDS,
   writeScreenSpaceView,
@@ -65,6 +66,11 @@ import {
   screenReflectionTurn,
   screenReflectionTileMaxRoughness,
 } from './settings.ts'
+import {
+  screenIndirectHistoryMost,
+  screenReflectionHistoryMost,
+  stampScreenHistory,
+} from './settling.ts'
 
 /** What a runtime keeps of the screen-space traces: the targets of its size, the view uniform and the sampler of the image held. */
 interface Held {
@@ -380,25 +386,6 @@ export function screenSpaceFrameInputs(
   ))
 }
 
-/** The denoiser run of this image: its samples, its pre-convolutions and whether it accumulates over the images. */
-function denoiseRun(
-  rt: WebgpuPagesRuntime,
-  samples: number,
-  preConvolution: number,
-  temporal: boolean,
-): DenoiseRun {
-  const frame = rt.gpu.reflection!.frame
-  return {
-    samples,
-    preConvolution,
-    temporal,
-    frame: rt.run.images,
-    cut: !!frame.historyCut,
-    noiseFrame: noiseFrame(rt) % 8,
-    exposure: frame.preExposure ?? 1,
-  }
-}
-
 /** Denoises `source` (the trace's output) as `signal`, at `ratio` pixels a texel, and keeps the surface for the next image when it accumulates. */
 function runDenoise(
   device: GPUDevice,
@@ -443,6 +430,7 @@ export function encodeScreenSpaceReflections(
     : inputs
   encodeScreenReflections(device, encoder, state.targets, reads, colour, plan)
   const taaActive = !!rt.gpu.temporal?.frame?.active
+  stampScreenHistory(rt, 'reflections', screenReflectionHistoryMost(values, taaActive))
   let traced = state.targets.reflectionView
   if (plan.denoise) {
     // The denoiser replaces the temporal filter: reconstruction along the lobe, pre-convolutions, accumulation.
@@ -534,6 +522,7 @@ export function encodeScreenSpaceIndirect(
   )
   encodeScreenDiffuse(device, encoder, targets, inputs, values.screenGiLevel)
   const { diffuseView, occlusionView } = targets.indirectTargets()
+  stampScreenHistory(rt, 'indirect', screenIndirectHistoryMost(values))
   const size = [
     ceilDiv(targets.width, targets.ratio),
     ceilDiv(targets.height, targets.ratio),

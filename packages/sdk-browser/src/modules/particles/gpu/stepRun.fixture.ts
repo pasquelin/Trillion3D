@@ -4,7 +4,7 @@
 // its mesh's triangles —, each slot through the program's own `stepSlot`, so a test of a module runs
 // the text the device compiles.
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
-import { builtins } from '../../../materials/texture/shaderRunBuiltins.fixture.ts'
+import { F32_SCOPE } from '../../../materials/texture/shaderRunF32.fixture.ts'
 import { stepWgsl } from './stepWgsl.ts'
 import { PARAMS, SIGHT, STEP } from './stepLayout.ts'
 import { stepModules, type StepModules } from './moduleSet.ts'
@@ -34,22 +34,6 @@ export type RunDepth = {
   size: [number, number]
   drawn?: [number, number]
   load(coords: number[]): number
-}
-
-/** `value` as the GPU's 32-bit floats hold it, a number or each of a vector's: rounded to the
- *  nearest one (`Math.fround`), a whole number — a counter, a hash's word — as it is. */
-const rounded = (value: unknown): unknown =>
-  typeof value === 'number' && !Number.isInteger(value)
-    ? Math.fround(value)
-    : Array.isArray(value)
-      ? value.map(rounded)
-      : value
-
-/** What makes the program's arithmetic the GPU's: each operator's result and each exponential
- *  rounded to 32 bits (`rounded`), where `shaderRun` computes in doubles. */
-export const F32 = {
-  $b: (op: string, a: never, b: never) => rounded(builtins.$b(op, a, b)),
-  exp: (x: never) => rounded(builtins.exp(x)),
 }
 
 /** A struct's words as the object `shaderRun` reads: each member of `layout`'s WGSL by its type. */
@@ -94,16 +78,16 @@ const dead = (): RunParticle => ({
  * pool emptied at a restart or a skip ahead, its time ahead in steps — and runs each one's slots —
  * the window the last step left and its births — through the program of the pool's modules
  * (`modules`, read from its spawn by default), colliding with `depth` where it has one, its
- * arithmetic in 32 bits with `f32` (`F32`, or the hooks it gives — a GPU's exponential, say);
+ * arithmetic in 32 bits with `f32` (`F32_SCOPE`, or the hooks it gives — a GPU's exponential, say);
  * `particles` holds the slots, `alive` the live ones.
  */
 export function stepRun(
   pool: ParticlePool,
   modules: StepModules = stepModules(pool.spawn),
   depth?: RunDepth,
-  f32: boolean | Partial<typeof F32> = false,
+  f32: boolean | Partial<typeof F32_SCOPE> = false,
 ) {
-  const arithmetic = f32 === true ? F32 : f32 || {}
+  const arithmetic = f32 === true ? F32_SCOPE : f32 || {}
   const particles = Array.from({ length: pool.capacity }, dead)
   const words = new ArrayBuffer(STEP.words * 4),
     target = { floats: new Float32Array(words), uints: new Uint32Array(words) },

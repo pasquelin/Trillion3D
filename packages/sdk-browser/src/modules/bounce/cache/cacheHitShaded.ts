@@ -1,5 +1,5 @@
 import { createWebgpuBindIdentity } from '../../../gpu/bind/bindIdentity.ts'
-import { dagReadGroupEntries } from '../../../geometry/dag/shader/bindings.ts'
+import { dagReadGroupEntries, dagReadResourcesAt } from '../../../geometry/dag/shader/bindings.ts'
 import { namedEntries, wholeBuffer } from '../../../gpu/core/computeBindings.ts'
 import { skyLightReadBindEntries } from '../../sky/read/engine.ts'
 import {
@@ -160,6 +160,112 @@ export const cacheLitResourcesFor = (
   tiles: number,
 ) => admitLitListResources(device, held, 'Trillion3D probe cache hit shading', tiles * TILE_RAYS)
 
+/** The resources the groups of an image name, written over `next` and cut to their count: what moves them is what makes the groups again. */
+function nameCacheHitShaded(
+  next: unknown[],
+  kernels: CacheLitKernels,
+  s: CacheStorage,
+  q: Queued,
+  rays: SceneRays,
+  hit: CacheHitShading,
+  atlas: TraceAtlas,
+  lit: LitListResources,
+) {
+  let n = 0
+  next[n++] = kernels
+  next[n++] = s
+  next[n++] = atlas
+  next[n++] = lit.list
+  next[n++] = lit.sorted
+  next[n++] = lit.args
+  next[n++] = lit.radiance
+  next[n++] = q.lights
+  next[n++] = q.sky.cube
+  next[n++] = q.sky.harmonics
+  next[n++] = q.sky.params
+  next[n++] = q.reads.hit.tables
+  next[n++] = q.reads.hit.depth
+  next[n++] = q.reads.hit.indirect!
+  next[n++] = q.reads.hit.instances
+  next[n++] = hit.lightPattern
+  next[n++] = hit.lightProfile.view
+  next[n++] = hit.lightProfile.sampler
+  next[n++] = s.shape.light
+  next[n++] = hit.lightGridView
+  n = dagReadResourcesAt(rays.views, next, n)
+  if (next.length !== n) next.length = n
+}
+
+/** The hit lists' buffers, whole, under the names the passes bind them by. */
+const litLists = (lit: LitListResources) => ({
+  litList: wholeBuffer(lit.list),
+  litSorted: wholeBuffer(lit.sorted),
+  litRadiance: wholeBuffer(lit.radiance),
+})
+
+/** The cache's grid, queue, table and parameters every pass of its hit shading binds. */
+const cacheProbes = (wiring: CacheWiring, s: CacheStorage) => ({
+  grid: wholeBuffer(wiring.grid),
+  queue: wholeBuffer(wiring.queue),
+  table: wiring.table,
+  params: wholeBuffer(s.params),
+})
+
+/** The groups of the probe cache's hit shading over the resources of an image, `scene` the scene trace's. */
+function cacheHitShadedGroups(
+  device: GPUDevice,
+  wiring: CacheWiring,
+  s: CacheStorage,
+  q: Queued,
+  rays: SceneRays,
+  hit: CacheHitShading,
+  atlas: TraceAtlas,
+  lit: LitListResources,
+  scene: GPUBindGroup,
+): LitListGroups {
+  const marks = atlas.marks!
+  const group = (layout: GPUBindGroupLayout, entries: GPUBindGroupEntry[]) =>
+    device.createBindGroup({ layout, entries })
+  const lists = litLists(lit)
+  const probes = cacheProbes(wiring, s)
+  const ownBindings = { ...B, ...O }
+  return {
+    scene,
+    compact: group(
+      cacheLitCompactLayout(device),
+      namedEntries(CACHE_LIT_COMPACT_BINDINGS, {
+        ...probes,
+        tiles: wholeBuffer(s.tiles),
+        marks,
+        litList: lists.litList,
+      }),
+    ),
+    ...litListGroups(device, lit, marks),
+    direct: group(cacheLitDirectLayout(device), [
+      ...namedEntries(ownBindings, {
+        ...probes,
+        marks,
+        lights: wholeBuffer(q.lights),
+        ...lists,
+      }),
+      ...dagReadGroupEntries(rays.views),
+      { binding: CACHE_LIT_HOST.lightPattern.atlas, resource: hit.lightPattern },
+      ...lightProfileBindEntries(CACHE_LIT_HOST.lightProfile, hit.lightProfile),
+      { binding: CACHE_LIT_HOST.lightGrid, resource: hit.lightGridView },
+    ]),
+    finish: group(cacheLitFinishLayout(device, s.shape.light), [
+      ...namedEntries(ownBindings, {
+        ...probes,
+        raw: atlas.view,
+        marks,
+        ...lists,
+      }),
+      ...skyLightReadBindEntries(CACHE_TRACE_SKY_LIGHT, q.sky),
+      ...surfaceHitImprintsEntries(CACHE_LIT_HIT, q.reads.hit),
+    ]),
+  }
+}
+
 /**
  * The binder of the probe cache's hit shading: `(kernels, storage, queued, rays, hit, atlas, resources)` the run of the image, whose groups over the kernels' layouts, the scene trace of the image and the lists are made again only where a resource they name moved; the run is one object the binder keeps, written over each image. The groups of the passes that
  * need the cache's tile list read it whole.
@@ -178,88 +284,13 @@ export function cacheHitShadedBinder(device: GPUDevice, wiring: CacheWiring) {
     atlas: TraceAtlas,
     lit: LitListResources,
   ) => {
-    const marks = atlas.marks!
     // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
     // next write made one, at each image.
-    const { next } = identity
-    let n = 0
-    next[n++] = kernels
-    next[n++] = s
-    next[n++] = atlas
-    next[n++] = lit.list
-    next[n++] = lit.sorted
-    next[n++] = lit.args
-    next[n++] = lit.radiance
-    next[n++] = q.lights
-    next[n++] = q.sky.cube
-    next[n++] = q.sky.harmonics
-    next[n++] = q.sky.params
-    next[n++] = q.reads.hit.tables
-    next[n++] = q.reads.hit.depth
-    next[n++] = q.reads.hit.indirect!
-    next[n++] = q.reads.hit.instances
-    next[n++] = hit.lightPattern
-    next[n++] = hit.lightProfile.view
-    next[n++] = hit.lightProfile.sampler
-    next[n++] = s.shape.light
-    next[n++] = hit.lightGridView
-    next[n++] = rays.views.nodes
-    next[n++] = rays.views.frames
-    next[n++] = rays.views.worlds
-    next[n++] = rays.views.tree
-    if (next.length !== n) next.length = n
+    nameCacheHitShaded(identity.next, kernels, s, q, rays, hit, atlas, lit)
     const scene = sceneGroup(cacheLitSceneLayout(device), rays.sceneTrace, CACHE_TRACED_SCENE.first)
-    if (identity.moved() || !groups) {
-      const group = (layout: GPUBindGroupLayout, entries: GPUBindGroupEntry[]) =>
-        device.createBindGroup({ layout, entries })
-      const lists = {
-        litList: wholeBuffer(lit.list),
-        litSorted: wholeBuffer(lit.sorted),
-        litRadiance: wholeBuffer(lit.radiance),
-      }
-      const probes = {
-        grid: wholeBuffer(wiring.grid),
-        queue: wholeBuffer(wiring.queue),
-        table: wiring.table,
-        params: wholeBuffer(s.params),
-      }
-      const ownBindings = { ...B, ...O }
-      groups = {
-        scene,
-        compact: group(
-          cacheLitCompactLayout(device),
-          namedEntries(CACHE_LIT_COMPACT_BINDINGS, {
-            ...probes,
-            tiles: wholeBuffer(s.tiles),
-            marks,
-            litList: lists.litList,
-          }),
-        ),
-        ...litListGroups(device, lit, marks),
-        direct: group(cacheLitDirectLayout(device), [
-          ...namedEntries(ownBindings, {
-            ...probes,
-            marks,
-            lights: wholeBuffer(q.lights),
-            ...lists,
-          }),
-          ...dagReadGroupEntries(rays.views),
-          { binding: CACHE_LIT_HOST.lightPattern.atlas, resource: hit.lightPattern },
-          ...lightProfileBindEntries(CACHE_LIT_HOST.lightProfile, hit.lightProfile),
-          { binding: CACHE_LIT_HOST.lightGrid, resource: hit.lightGridView },
-        ]),
-        finish: group(cacheLitFinishLayout(device, s.shape.light), [
-          ...namedEntries(ownBindings, {
-            ...probes,
-            raw: atlas.view,
-            marks,
-            ...lists,
-          }),
-          ...skyLightReadBindEntries(CACHE_TRACE_SKY_LIGHT, q.sky),
-          ...surfaceHitImprintsEntries(CACHE_LIT_HIT, q.reads.hit),
-        ]),
-      }
-    } else groups.scene = scene
+    if (identity.moved() || !groups)
+      groups = cacheHitShadedGroups(device, wiring, s, q, rays, hit, atlas, lit, scene)
+    else groups.scene = scene
     const run = runOf(kernels, lit, groups, hit.settings.bucket)
     run.grid = hit.lightGrid
     return run

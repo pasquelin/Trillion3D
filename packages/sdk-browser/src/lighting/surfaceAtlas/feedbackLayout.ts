@@ -19,9 +19,8 @@ export const FEEDBACK_AT = {
   jitterX: 5,
   jitterY: 6,
   frame: 7,
-  resLevelBias: 8,
-  lastUsed: 9,
-  hiResLevelBias: 10,
+  lastUsed: 8,
+  hiResLevelBias: 9,
 } as const
 
 /** The words the header takes, its place in the buffer to the first element. */

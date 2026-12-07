@@ -4,6 +4,7 @@ const R = SURFACE_ATLAS_RULES
 
 /** What the settings of the imprints the atlas keeps and the resolutions they are kept at mean. */
 const ATLAS_MEANINGS = /* @__PURE__ */ (() => ({
+  surfaceAtlasOn: `Whether the surface atlas runs (${R.surfaceAtlasOn.default} by default). Off, nothing of it is made, captured nor lit and what it held is given back: the rays of the bounce and of the reflections that meet a surface read no light from it, as in a scene whose meshes hold no imprint, and the atlas is captured again once it is back on.`,
   surfaceAtlasSize: `The side in texels of the atlas that holds the captured surface of the meshes' imprints (${R.surfaceAtlasSize.default} by default), cut into pages of 128; times surfaceAtlasResolution, the pages along a side are used from 1 to 64 (a count outside is clamped to it). A change empties the atlas.`,
   surfaceAtlasResolution: `A factor from 0.5 to 1 on the atlas's pages along a side, and on the resolutions of the imprints (${R.surfaceAtlasResolution.default} by default): a smaller one keeps the surface at lower detail in less memory. A change of the atlas's pages empties it.`,
   surfaceAtlasSceneDetail: `Divides the least resolution an imprint is kept at, from 0.125 to 8 (${R.surfaceAtlasSceneDetail.default} by default): a higher detail keeps smaller imprints, a lower one fewer.`,
@@ -48,8 +49,7 @@ const FEEDBACK_MEANINGS = /* @__PURE__ */ (() => ({
   surfaceAtlasFeedbackTileSize: `The rays tell one page in each tile of this many pixels a side (${R.surfaceAtlasFeedbackTileSize.default} by default, from 1 to 256, raised to a power of two); a finer page is not given up for room until no ray read it for as many images as a tile has pixels.`,
   surfaceAtlasFeedbackMinPageHits: `The reports a page must exceed in an image to be requested (${R.surfaceAtlasFeedbackMinPageHits.default} by default).`,
   surfaceAtlasFeedbackUniqueElements: `The pages the rays tell at most in an image (${R.surfaceAtlasFeedbackUniqueElements.default} by default, from 1 to 16384, raised to a power of two).`,
-  surfaceAtlasFeedbackHiResLevelBias: `Levels added in its place for a ray that reads the finest pages, a reflected ray (${R.surfaceAtlasFeedbackHiResLevelBias.default} by default, so what a pane mirrors keeps its thin bars).`,
-  surfaceAtlasFeedbackResLevelBias: `Levels added to the one a ray's cone calls for when it tells which finer page it would have read (${R.surfaceAtlasFeedbackResLevelBias.default} by default); lower asks coarser pages, higher finer ones.`,
+  surfaceAtlasFeedbackHiResLevelBias: `Levels added to the one a ray's cone calls for when it tells which finer page it would have read; only a ray that reads the finest pages, a reflected ray, tells one (${R.surfaceAtlasFeedbackHiResLevelBias.default} by default, so what a pane mirrors keeps its thin bars).`,
 }))()
 
 /** What the settings of how much of the cache's light an image updates mean. */

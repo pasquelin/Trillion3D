@@ -42,6 +42,7 @@ import {
   hairSampleWgsl,
 } from './hairWgsl.ts'
 import { directLightResources } from '../../frame/prepare/contractLight.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 const ro = (binding: number) => computeBufferEntry(binding, 'read-only-storage')
 
@@ -76,11 +77,11 @@ function deviceOf(rt: WebgpuPagesRuntime, device: GPUDevice): DeviceHair {
       HAIR_SAMPLE_ENTRY,
     ),
     masks: new Map(),
-    params: device.createBuffer({
-      label: `${HAIR_STRANDS_PASS_PREFIX}sampled params`,
-      size: HAIR_PARAMS_WORDS * 4,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    }),
+    params: uniformBuffer(
+      device,
+      `${HAIR_STRANDS_PASS_PREFIX}sampled params`,
+      HAIR_PARAMS_WORDS * 4,
+    ),
     capacity: 0,
   }
   devices.set(device, held)

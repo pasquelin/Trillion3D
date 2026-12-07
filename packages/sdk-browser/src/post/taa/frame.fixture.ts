@@ -101,6 +101,8 @@ function fakeEngine(
       gpuDrawCalls: 0,
       frame: 0,
       images: 0,
+      viewFrames: 0,
+      viewImages: 0,
       gate,
       gpuSelection: fakeSelection(),
     },

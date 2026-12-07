@@ -1,4 +1,5 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
+import { rayConeSpan, raySphereSpan } from '../../../../math/src/wgsl/geometry.ts'
 import { PT_LIGHTS_WGSL } from './lightsWgsl.ts'
 
 /**
@@ -10,7 +11,7 @@ import { PT_LIGHTS_WGSL } from './lightsWgsl.ts'
  */
 export const PT_VOLUME_LIGHT_WGSL = wgslBlock(
   'PT_VOLUME_LIGHT_WGSL',
-  [PT_LIGHTS_WGSL],
+  [PT_LIGHTS_WGSL, rayConeSpan, raySphereSpan],
   `struct PtVolumeSetup{tMin:f32,tMax:f32,importance:f32,t0:f32,height:f32,thetaMin:f32,thetaMax:f32,k:f32,}
 fn ptVolumeValid(s:PtVolumeSetup)->bool{return s.tMin<s.tMax;}
 fn ptVolumeUniform(importance:f32,tMin:f32,tMax:f32)->PtVolumeSetup{
@@ -32,40 +33,6 @@ fn ptVolumeDistance(s:PtVolumeSetup,e:f32)->vec2f{
  }
  return vec2f(mix(s.tMin,s.tMax,e),1.0/s.k);
 }
-fn ptRaySphereOverlap(ro:vec3f,rd:vec3f,centre:vec3f,radius:f32,tMin:f32,tMax:f32)->vec2f{
- let oc=ro-centre;
- let b=dot(oc,rd);
- let d=oc-b*rd;
- let h=radius*radius-dot(d,d);
- if(h>0.0){
-  let s=sqrt(h);
-  return vec2f(max(-b-s,tMin),min(-b+s,tMax));
- }
- return vec2f(-1.0);
-}
-fn ptRayConeOverlap(ro:vec3f,rd:vec3f,apex:vec3f,axis:vec3f,cosTheta:f32)->vec2f{
- let ba=axis*cosTheta;
- let oa=ro-apex;
- let m0=dot(ba,ba);
- let m1=dot(oa,ba);
- let m3=dot(rd,ba);
- let m4=dot(rd,oa);
- let m5=dot(oa,oa);
- let k2=m0*m0-m3*m3;
- let k1=m0*m0*m4-m1*m3;
- let k0=m0*m0*m5-m1*m1;
- let h=k1*k1-k2*k0;
- if(h>0.0){
-  let s=sign(k2);
-  let t=(-k1+vec2f(-s,s)*sqrt(h))/k2;
-  let y=m1+t*m3;
-  let c=select(0,1,y.x>0.0)+select(0,2,y.y>0.0);
-  if(c==1){return vec2f(0.0,t.x);}
-  if(c==2){return vec2f(t.y,PT_T_MAX);}
-  if(c==3){return t;}
- }
- return vec2f(-1.0);
-}
 fn ptClipRayByPlane(ro:vec3f,rd:vec3f,n:vec3f,c:vec3f,t:ptr<function,vec2f>){
  let d=dot(rd,n);
  let plane=dot(c-ro,n)/d;
@@ -79,7 +46,7 @@ fn ptPrepareVolumeLight(id:u32,ro:vec3f,rd:vec3f,tMin:f32,tMax:f32)->PtVolumeSet
  if(kind!=PT_LIGHT_POINT&&kind!=PT_LIGHT_SPOT&&kind!=PT_LIGHT_RECT){return none;}
  let centre=light.position.xyz;
  let reach=select(1.0e18,light.colour.w,light.colour.w>0.0);
- var t=ptRaySphereOverlap(ro,rd,centre,reach,tMin,tMax);
+ var t=raySphereSpan(ro,rd,centre,reach,tMin,tMax);
  if(!(t.x<t.y)){return none;}
  let colour=light.colour.xyz;
  var importance=max(colour.x,max(colour.y,colour.z));
@@ -90,7 +57,7 @@ fn ptPrepareVolumeLight(id:u32,ro:vec3f,rd:vec3f,tMin:f32,tMax:f32)->PtVolumeSet
  }
  if(kind==PT_LIGHT_SPOT){
   let n=light.axis.xyz;
-  let cone=ptRayConeOverlap(ro,rd,centre,n,light.size.z);
+  let cone=rayConeSpan(ro,rd,centre,n,light.size.z,PT_T_MAX);
   if(!(cone.x<cone.y)){return none;}
   t=vec2f(max(cone.x,t.x),min(cone.y,t.y));
   // The point of the ray where the cone's value is the largest, which keeps a ray through the edge of the cone from being left out.

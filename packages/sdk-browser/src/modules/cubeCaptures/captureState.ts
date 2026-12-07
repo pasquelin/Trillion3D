@@ -9,6 +9,7 @@ import { createCubeCapturePipelines } from './pipelines.ts'
 import type { Begun, CaptureHeld } from './schedule.ts'
 import type { CaptureTargets } from './targets.ts'
 import { noSeenReads, type SeenReads } from './seenRead.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /** WHAT THE CUBE CAPTURES HOLD (`capture.ts`): what a run is told, and the state their looks and runs share. */
 
@@ -69,11 +70,7 @@ export function captureState(device: GPUDevice, told: CubeCaptureHearers): Captu
   const stage: FilterStage = createFilterStage(device, own.cube.pipelines)
   const held = new Map<string, CaptureHeld>()
   const sampler = postSamplers(device)
-  const block = device.createBuffer({
-    label: 'Trillion3D cube capture records',
-    size: CAPTURE_BLOCK_WORDS * 4,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const block = uniformBuffer(device, 'Trillion3D cube capture records', CAPTURE_BLOCK_WORDS * 4)
   const words = new Float32Array(CAPTURE_BLOCK_WORDS)
   const copyWords = new Float32Array(CAPTURE_COPY_LAYOUT.words)
   const copyUints = new Uint32Array(copyWords.buffer)

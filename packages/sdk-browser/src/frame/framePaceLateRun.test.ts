@@ -274,6 +274,7 @@ test('the costs before a rise are left out where the slowing went past the next 
     [41, false],
   ] as const) {
     const { pace, frame, clock } = onDevice(false)
+    // eslint-disable-next-line no-restricted-syntax -- the pace's clock, no view's history
     while (clock.now < 9000 || clock.images !== clock.sampled + 1) frame(37)
     for (let i = 0; i < 16; i++) frame(step)
     assert.equal(pace.proving, -Infinity, `${step} ms: proven`)

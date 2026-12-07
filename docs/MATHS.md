@@ -23,8 +23,8 @@ Layout, under `packages/math/src/`:
 - `projection/`: `camera.ts` (camera frame, focal and pixel scales), `renderOrigin.ts`, `clip.ts`,
   `forwardZ.ts` (a light's shadow-map reversed-depth projections down +z), `projectionOracles.ts`.
 - `scalar/`: `reals.ts`, `integers.ts`, `quantile.ts` (nearest and floor ranks; median = nearest
-  rank at 0.5; mean), `search.ts`, `hermite.ts`, `uint64.ts` (two little-endian 32-bit words),
-  `constants.ts`.
+  rank at 0.5; mean), `search.ts`, `hermite.ts`, `cubic.ts` (a cubic's real roots by Cardano's
+  formula, no allocation), `uint64.ts` (two little-endian 32-bit words), `constants.ts`.
 - `sequence/`: `halton.ts`; `random.ts` (seeded generators, twins of Rust `random.rs`);
   `lists.ts` (a list of any length into a call without the spread: `appendAll`, `spliceAll`,
   `maxOf`, `minOf`); `sweep.fixture.ts` (Halton sweep and edge values for rewrite proofs).

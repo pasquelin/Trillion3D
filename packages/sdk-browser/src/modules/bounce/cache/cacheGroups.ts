@@ -3,7 +3,7 @@ import { createWebgpuBindIdentity } from '../../../gpu/bind/bindIdentity.ts'
 import { namedEntries, wholeBuffer } from '../../../gpu/core/computeBindings.ts'
 import { putVec4 } from '../../../gpu/core/fieldLayout.ts'
 import { wordViews } from '../../../gpu/core/wordViews.ts'
-import { dagReadGroupEntries } from '../../../geometry/dag/shader/bindings.ts'
+import { dagReadGroupEntries, dagReadResourcesAt } from '../../../geometry/dag/shader/bindings.ts'
 import { sceneTraceGroupBinder } from '../../../lighting/rays/sceneTrace/sceneTraceGroup.ts'
 import {
   surfaceHitImprintsEntries,
@@ -266,16 +266,13 @@ export function cacheTracedBinder(device: GPUDevice, wiring: CacheWiring) {
       atlas: TraceAtlas,
     ) => {
       traceKeys(next, s, q)
-      next[13] = atlas
-      next[14] = kernels.layouts[0]
       next[5] = q.reads.hit.tables
       next[6] = q.reads.hit.depth
       next[7] = q.reads.hit.final
       next[8] = q.reads.hit.instances
-      next[9] = rays.views.nodes
-      next[10] = rays.views.frames
-      next[11] = rays.views.worlds
-      next[12] = rays.views.tree
+      let n = dagReadResourcesAt(rays.views, next, 9)
+      next[n++] = atlas
+      next[n] = kernels.layouts[0]
     },
     (kernels, s, q, rays, atlas) => ({
       layout: kernels.layouts[0],
