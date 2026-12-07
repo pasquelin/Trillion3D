@@ -1,6 +1,7 @@
 // The records a ray decodes (`createRayRecords`): a cluster the pool holds is tested, drawn by a view
-// or not — no drawn cluster is read —; one the pool gives back is not; a line has no area; the records go up
-// as the runs the pool's moves wrote.
+// or not — no drawn cluster is read —; one the pool gives back is not; a line is met as its segments, a
+// sprite as its quad turned to the camera, its rule carried; the records go up as the runs the pool's
+// moves wrote.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { NO_INDEX } from '../../../../math/src/constants.ts'
@@ -12,23 +13,27 @@ import {
   RECORD_DEPTH_SHIFT,
   RECORD_DRAWABLE,
   RECORD_LINE,
-  RECORD_NO_AREA,
+  RECORD_ROTATION,
+  RECORD_SPRITE,
+  RECORD_SPRITE_FIXED,
   RECORD_WORDS,
 } from './rayRecords.ts'
 import { depthLayerUnits, LINE_DEPTH_LAYER } from '../../../../sdk-core/src/lod/depthLayer.ts'
 
+type Sprite = { rotation: number; sizeAttenuation: boolean }
+
 /** Two placements of one cluster each, the second a line's, one coplanar layer over the faces it
  *  lies on: their records 3 and 5, no cluster drawn. */
-function rig() {
+function rig(aSprite?: Sprite) {
   const slots = new Map<string, number>()
-  const record = (url: string, lineWidth = 0, depthLayer = 0) => ({
+  const record = (url: string, lineWidth = 0, depthLayer = 0, sprite?: Sprite) => ({
     url,
     depthLayer,
     attributes: {},
     geometryPage: { url, vertexCount: 3, indexCount: 3, flags: 0, bytes: 64 },
-    material: { version: 0, lineWidth },
+    material: { version: 0, lineWidth, sprite },
   })
-  const recs = [record('a'), record('b', 2, LINE_DEPTH_LAYER)]
+  const recs = [record('a', 0, 0, aSprite), record('b', 2, LINE_DEPTH_LAYER)]
   const rt = {
     layout: {
       recordOf: (page: number) => recs[page],
@@ -68,13 +73,29 @@ test('a cluster the pool holds is tested out of every view; one it gives back is
   assert.equal(flags(words, 3), FLAG_CLUSTER_PAGE | RECORD_DRAWABLE, 'tested with no cluster drawn')
   assert.equal(flags(words, 5) & RECORD_DRAWABLE, 0, 'out of the pool, not tested')
   assert.ok(flags(words, 5) & RECORD_LINE, 'a line is met as its segments')
-  assert.equal(flags(words, 5) & RECORD_NO_AREA, 0, 'a line is not passed by')
+  assert.equal(flags(words, 5) & RECORD_SPRITE, 0, 'a line is no sprite')
   records.takeDirty()
   slots.delete('a')
   records.moved(0)
   assert.equal(flags(records.words, 3) & RECORD_DRAWABLE, 0, 'given back, not tested')
   assert.deepEqual([...records.takeDirty()], [3], 'one record to send')
   assert.equal(records.sync(tables), false, 'the table stands')
+})
+
+test("a sprite's record carries its rule as every raster reads it: its rotation, and whether it keeps its size on screen", () => {
+  for (const sizeAttenuation of [true, false]) {
+    const { records, tables, slots } = rig({ rotation: 0.75, sizeAttenuation })
+    slots.set('a', 40)
+    records.sync(tables)
+    const { words } = records
+    assert.ok(flags(words, 3) & RECORD_DRAWABLE, 'tested: its quad has an area')
+    assert.ok(flags(words, 3) & RECORD_SPRITE, 'turned to the camera')
+    assert.equal((flags(words, 3) & RECORD_SPRITE_FIXED) !== 0, !sizeAttenuation, 'its size rule')
+    const rotation = new Float32Array(words.buffer, (3 * RECORD_WORDS + RECORD_ROTATION) * 4, 1)
+    assert.equal(rotation[0], 0.75, 'its rotation, in radians')
+    assert.equal(flags(words, 5) & (RECORD_SPRITE | RECORD_SPRITE_FIXED), 0, 'none on a line')
+    assert.equal(words[5 * RECORD_WORDS + RECORD_ROTATION], 0, 'no rotation on a line')
+  }
 })
 
 test("a record's slot is the cache's, read when the log names its page", () => {
