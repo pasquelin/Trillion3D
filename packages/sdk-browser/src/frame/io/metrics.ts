@@ -370,10 +370,12 @@ function disposeBlend(rt: WebgpuPagesRuntime) {
   pagedBlendCopies.clear()
   blendState.visibleBlend.length = 0
   disposeBlendResources(blendState)
-  releaseObjectShadowDraw(rt)
-  releaseRadianceMark(rt)
-  if (rt.gpu.device) releaseTranslucencyPasses(rt.gpu.device)
-  blendState.kernels = undefined
+  runAllOn(rt, [
+    releaseObjectShadowDraw,
+    releaseRadianceMark,
+    (rt) => rt.gpu.device && releaseTranslucencyPasses(rt.gpu.device),
+    () => (blendState.kernels = undefined),
+  ])
 }
 
 /** The image passes, the light tiles and shadows, the bounce, the roots and the light buffers. The

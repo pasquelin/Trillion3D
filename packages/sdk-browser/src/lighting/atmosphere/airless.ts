@@ -11,7 +11,8 @@ import { standInBuffer, standInTexture } from '../../gpu/core/standIns.ts'
  * (`writeAirlessFrame`).
  *
  * Stand-ins every session binds alike and none writes: made once in the device's tenure
- * (`oncePerSharedDevice`), which destroys them at its end; a scene with no clouds never asks them.
+ * (`oncePerSharedDevice`), which destroys them at its end; a scene with neither clouds nor sky meshes
+ * never asks them.
  */
 export interface AirlessAir {
   readonly transmittance: GPUTextureView
