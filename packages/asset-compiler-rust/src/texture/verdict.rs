@@ -18,10 +18,10 @@ fn verdict_path(key: &str, kind: AtlasKind, name: &str) -> String {
     format!("{}/{}-{name}.gate.json", image_dir(key), kind.name())
 }
 
-/// The measure a previous cook left under `name` for the chain of `key` in the family's level `file`, when
-/// `refused` says the gate refuses it or its `levels` files above the tail are all there for a kept
-/// chain; `None` otherwise. A kept verdict read here has seen every level file: the cook writes
-/// none.
+/// The measure a previous cook left under `name` for the chain of `key` in the family's level
+/// `file`, when `refused` says the gate refuses it or its `levels` files above the tail are all
+/// there for a kept chain; `None` otherwise. A kept verdict read here has seen every level file:
+/// the cook writes none.
 pub(super) fn read(
     o: &Options,
     (key, kind): (&str, AtlasKind),

@@ -220,7 +220,7 @@ pub fn reads_back_exactly(
     if !whole || stored.len() != super::layout_block_bytes(width, height, layout) {
         return false;
     }
-    let shown = match layout {
+    let compared = match layout {
         Layout::Rgba => 4,
         Layout::TwoChannel => 2,
         _ => 1,
@@ -234,7 +234,7 @@ pub fn reads_back_exactly(
             let (bx, by) = (index % across * 4, index / across * 4);
             (0..16).all(|texel| {
                 let at = ((by + texel / 4) * width + bx + texel % 4) * 4;
-                back[texel * 4..texel * 4 + shown] == pixels[at..at + shown]
+                back[texel * 4..texel * 4 + compared] == pixels[at..at + compared]
             })
         })
 }
