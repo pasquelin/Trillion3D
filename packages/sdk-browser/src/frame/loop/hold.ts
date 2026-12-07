@@ -73,7 +73,7 @@ function movedBecause({ gate }: WebgpuPagesRuntime['run']) {
   return moved >= 0 ? BECAUSE.scene + moved : hold.unarmed
 }
 
-/** The reason a drawn image is named by (`DRAWN_BECAUSE`), -1 when it is held: the term (its index), the view that moved since its kept image (`viewMoved`: the cause,
+/** The reason a drawn image is named by (`DRAWN_BECAUSE`), -1 when it is held: the term (its index), the view that moved since its last image drawn (`viewMoved`: the cause,
  *  named before the work its move leaves unsettled, `cutMoving`), the first work unsettled, why the view does not stand (`movedBecause`), the noise's clock changed. */
 function drawnBecause(
   run: WebgpuPagesRuntime['run'],
@@ -236,6 +236,7 @@ export function imageDrawn(rt: WebgpuPagesRuntime) {
     if (rt.views.active === rt.views.main) mainDrawn(run, composedImageNumber(rt))
   }
   asked.verdict = -1
+  run.gate.hold.drawn(run.gate.revisions)
   run.gpuSelection?.posesDrawn()
 }
 
