@@ -9,6 +9,8 @@ import {
 } from '../../geometry/dag/tree/treeWalkWgsl.ts'
 import { HIT_CUT, HIT_FOUND, RAY_HIT, RAY_RECORD } from './rayRecord.ts'
 import { RAY_PLACEMENT_WGSL } from './rayPlacementWgsl.ts'
+import { SPRITE_UNCULLED } from '../../visibility/shader/spriteWgsl.ts'
+import { reachUnboundedWgsl } from '../../geometry/dag/placement/rootReach.ts'
 
 /**
  * THE RAY QUERY (`rayQuery.ts`): one thread a ray, the nearest triangle it meets of what the engine
@@ -34,6 +36,9 @@ export const RAY_QUERY_WGSL = wgslProgram(
     RQ_FOUND: HIT_FOUND,
     RQ_CUT: HIT_CUT,
   })}
+/** Whether placement \`w\` is one the tree lists as drawn whatever the view (\`drawnAlways\`): a
+ *  sprite kept on screen, or deformed past every finite reach. */
+fn rqListed(w:u32)->bool{let mark=framesWord(w,PE_MARK_WORD);return (mark&${SPRITE_UNCULLED}u)!=0u||reachUnbounded(mark);}
 /** Ray \`k\` of the batch, as its record lies in the query's buffer (\`rayRecord.ts\`). */
 fn rqRay(k:u32)->RqRay{
  let at=params.rayWord+k*RQ_RAY_WORDS;
@@ -86,7 +91,8 @@ ${placementTreeCast({
   placements: 'params.placements',
   root: 'params.treeRoot',
   table: 'tree',
-  enter: 'best=rqEnter(w,ray,best);',
+  // A member the tree lists as drawn whatever the view is the list's to enter (below), once.
+  enter: 'if(params.always==0u||!rqListed(w)){best=rqEnter(w,ray,best);}',
   stop: '',
   visit: '',
   steps: 'RQ_TREE_STEPS',
@@ -97,7 +103,12 @@ ${placementTreeCast({
 })}
  // What no box of the tree bounds — a sprite kept on screen, a placement deformed past every finite
  // reach — is entered whatever its box: the members drawn whatever the view, the tree's own list.
- for(var j=0u;j<params.always;j++){best=rqEnter(treeAlwaysAt(j),ray,best);}
+ for(var j=0u;j<params.always;j++){
+  let w=treeAlwaysAt(j);
+  // A sprite kept on screen faces the ray's view: a ray cast through none passes it by.
+  if((framesWord(w,PE_MARK_WORD)&${SPRITE_UNCULLED}u)!=0u&&!rqFaces()){continue;}
+  best=rqEnter(w,ray,best);
+ }
  rqAnswer(k,best);
 }`,
   [
@@ -107,5 +118,6 @@ ${placementTreeCast({
     RAY_PLACEMENT_WGSL,
     inverseTranspose3,
     unitOrZero,
+    reachUnboundedWgsl,
   ],
 )
