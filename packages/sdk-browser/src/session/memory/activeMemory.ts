@@ -49,15 +49,15 @@ export function validateActiveMemory(active: ActiveGpuMemory) {
  * shares. A minimum is never silently raised after this admission decision. A `reserve` takes
  * what the pools would hold above their floors — a byte each at least, the least budget a pool
  * takes —, never more. The geometry pool's share holds what it holds beside its budget
- * (`ActiveGpuMemory.geometryMinimum`) and the streaming slots of its budget, with no ceiling here:
- * the device's binding bounds it where it is drawn (`geometryPoolFor`); its budget is that share
- * less what lies beside, a byte at least —
+ * (`ActiveGpuMemory.geometryMinimum`) and the streaming slots of its budget, at most
+ * `geometryCeiling` of them; its budget is that share less what lies beside, a byte at least —
  * the floor counted once, where a budget raised to it held it twice, once its streaming slots'
  * and once beside them. The texture pool's floor lies within its budget. */
 export function admittedPools(
   available: number,
   geometryMinimum: number,
   textureMinimum: number,
+  geometryCeiling: number,
   textureCeiling: number,
   reserve = 0,
 ) {
@@ -66,9 +66,11 @@ export function admittedPools(
     throw new Error(`GPU_BUDGET_UNDER_MINIMUM: available=${available}, required=${required}`)
   const floors = Math.max(1, geometryMinimum) + Math.max(1, textureMinimum)
   available = clamp(available - reserve, floors, available)
+  const geometryMax = geometryMinimum + geometryCeiling
   const textureMax = Math.max(textureMinimum, textureCeiling)
-  const half = Math.max(Math.floor(available / 2), geometryMinimum)
-  const texturePool = clamp(available - half, textureMinimum, textureMax)
-  const geometryPool = available - texturePool
+  let geometryPool = clamp(Math.floor(available / 2), geometryMinimum, geometryMax)
+  let texturePool = clamp(available - geometryPool, textureMinimum, textureMax)
+  geometryPool = Math.min(geometryMax, available - texturePool)
+  texturePool = Math.min(textureMax, available - geometryPool)
   return { geometryPool: Math.max(1, geometryPool - geometryMinimum), texturePool }
 }
