@@ -5,7 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { unsettledMask, unsettledReasons } from './unsettled.ts'
-import { settledRt } from './hold.fixture.ts'
+import { reflectionsStagedRt } from './reflectionsStaged.fixture.ts'
 import { imagesToForget } from '../../lighting/bounce/screen/historyReady.ts'
 import { defaultReflections } from '../../../../sdk-core/src/contracts/reflectionResolve.ts'
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
@@ -28,18 +28,8 @@ import {
 const settings = (options: ScreenSpaceTracingOptions = {}) =>
   resolveSettings(SCREEN_SPACE_TRACING_RULES, options)
 
-/** A settled runtime whose view keeps its lit image (`keepsLitImage`), its reflections' seventh image staged — the scene's trace
- *  not run in it (its depth another image's) —; its view last changed at image 261. */
-function stagedRt() {
-  const rt = settledRt()
-  const frame = { image: 7, settings: defaultReflections() }
-  rt.gpu.reflection = { lit: { held: { valid: true } }, frame, depthImage: 6 } as never
-  Object.assign(rt.vis, { gpuHiz: {} })
-  Object.assign(rt.gpu, { hdrTexture: {}, deferred: {} })
-  atImage(rt.run, 261)
-  rt.run.gate.hold.noise.changedAt = 261
-  return { rt, frame }
-}
+/** The reflections' seventh image staged, the scene's trace not run in it (its depth another image's). */
+const stagedRt = () => reflectionsStagedRt(6)
 
 const at = (rt: ReturnType<typeof stagedRt>['rt'], image: number) => {
   atImage(rt.run, image)
