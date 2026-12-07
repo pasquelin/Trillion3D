@@ -221,10 +221,10 @@ test('a geometry pool is whole bytes above zero, written or given at the worldâ€
   }
   handle.geometryPool = 1
   assert.equal(handle.geometryPool, 1, 'a byte, the least pool')
-  for (const bytes of [0, -1, Number.NaN, Infinity])
+  for (const bytes of [0, -1, Number.NaN, Infinity]) {
     assert.throws(() => worldPools({ geometryPoolBytes: bytes }), /INVALID_GEOMETRY_POOL_BUDGET/)
-  for (const bytes of [0, -1, Number.NaN, Infinity])
     assert.throws(() => worldPools({ texturePoolBytes: bytes }), /INVALID_TEXTURE_POOL_BUDGET/)
+  }
   // The texture pool's the same: refused by name, never handed on.
   for (const bytes of [0, -5, Number.NaN, Infinity])
     assert.throws(() => (handle.texturePool = bytes), /INVALID_TEXTURE_POOL_BUDGET/, `${bytes}`)
