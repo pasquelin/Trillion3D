@@ -26,9 +26,9 @@ import {
   COLOURS_BINDING_WGSL,
   EMISSIVE_BINDING_WGSL,
   VIEW_BINDING_WGSL,
-  VIEW_PRE_EXPOSED_WGSL,
   WORDS_BINDING_WGSL,
 } from './litSurfaceWgsl.ts'
+import { VIEW_PRE_EXPOSED_WGSL } from '../../post/exposure/preWgsl.ts'
 
 /** The entries of the two programs. */
 export const SURFACE_COLOUR_ENTRY = 'surfaceColourMain'
