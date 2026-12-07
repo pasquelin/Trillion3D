@@ -2,6 +2,7 @@
 // Hi-Z pyramid, target grant, anti-aliasing history and effect chain: the main view's hold is never
 // reset by it, and once both are sized neither asks the device anything.
 import { HOLD_WITHIN } from '../loop/hold.fixture.ts'
+import { WHY_CAUSES } from '../../diagnostic/why/names.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
@@ -187,6 +188,11 @@ test('the main view placed at a rectangle presents there from its next image, a 
   placeMainView(rt, { x: 1.4, y: 2.6, width: 10.2, height: 4 })
   assert.deepEqual(rt.views.main.rect, { x: 1, y: 3, width: 10, height: 4 }, 'whole canvas pixels')
   assert.equal(breaks.mock.callCount(), 1, 'its held image broken')
+  assert.equal(
+    WHY_CAUSES[breaks.mock.calls[0].arguments[0] as number],
+    'viewPlaced',
+    'for its place, never a camera move',
+  )
   placeMainView(rt, { x: 1, y: 3, width: 10, height: 4 })
   assert.equal(breaks.mock.callCount(), 1, 'the same rectangle breaks nothing')
   placeMainView(rt, undefined)
