@@ -8,8 +8,8 @@
 //! **The blocks travel beside the pixels.** A texture received already compressed for the GPU
 //! keeps its blocks: for a codec an atlas pool samples as is (BC4, BC5, BC7,
 //! `Codec::sampled_as_is`) the driver hands every stored level's blocks as the file stores them
-//! (`ImageDecoded::blocks`), and the bake keeps them wherever they read back as the chain
-//! (`texture/blocks/quality.rs:as_stored`) — no second encode (#51). The pixels stay: the chain's
+//! when the bake asks for them (`ImageDecoder::stored_blocks`), and the bake keeps them wherever
+//! they read back as the level (`texture/bake/kept.rs`) — no second encode (#51). The pixels stay: the chain's
 //! reduction, the quality gate and the other families read them. BC1, BC2 and BC3 have no pool
 //! of their own and are encoded from their pixels; BC6H (float HDR) is still refused here.
 //!
@@ -17,7 +17,7 @@
 //! RGBA8, BGRA8 and BGRX8. Everything else — float BC6H, signed variants, premultiplied-alpha
 //! `DXT2`/`DXT4`, 16-bit formats, YUV, cubes, volumes, arrays — is a named refusal, never a
 //! panic: an unreadable texture lets the engine fall back to white.
-use super::{ImageDecoded, ImageDecoder, Plugin};
+use super::{ImageDecoded, ImageDecoder, Plugin, SourceBlocks};
 
 mod blocks;
 mod codec;
@@ -80,8 +80,10 @@ impl ImageDecoder for Dds {
     ) -> std::result::Result<ImageDecoded, &'static str> {
         let surface = header::parse(bytes)?;
         let (image, mips) = blocks::decode(&surface, bytes, max_alloc)?;
-        Ok(ImageDecoded::new(image, surface.transfer)
-            .with_mips(mips)
-            .with_blocks(blocks::source(&surface, bytes)))
+        Ok(ImageDecoded::new(image, surface.transfer).with_mips(mips))
+    }
+    /// Every stored level's blocks, as the file stores them: no more than the file's bytes.
+    fn stored_blocks(&self, bytes: &[u8], _max_alloc: u64) -> Option<SourceBlocks> {
+        blocks::source(&header::parse(bytes).ok()?, bytes)
     }
 }

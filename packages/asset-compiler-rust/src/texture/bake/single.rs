@@ -4,7 +4,6 @@
 //! nothing is measured, the chain is what was asked.
 use super::write::{write_levels, LEVEL_WRITE_FAILED};
 use super::{stored_family, Baked, Source};
-use crate::texture::blocks::quality::as_stored;
 use crate::texture::blocks::{encode_channel, encode_one_channel, BlockFormat, Layout, FAMILIES};
 use crate::texture::collect::AtlasTexture;
 use crate::texture::reduce::{self, AtlasKind};
@@ -19,14 +18,13 @@ fn key(sha256: &str, kind: AtlasKind, codec: &str) -> String {
 /// `BlockFormat::STORED` holds: its tail in the sidecar, its levels above it as files. A job that
 /// cooks no family keeps the chain lossless. A level the file stores in BC4 keeps its blocks where
 /// they read back as the level's first channel, the one the BC4 lane samples
-/// (`quality::as_stored`), never encoded a second time (#51).
+/// (`Source::kept_blocks`), never encoded a second time (#51).
 pub(super) fn cook_one_channel(
     source: &Source<'_>,
     kind: AtlasKind,
     readers: &[&AtlasTexture],
 ) -> std::result::Result<Baked, &'static str> {
     let pixels = reduce::tail(&source.chain(kind), source.first_level);
-    let codec = (BlockFormat::STORED, Layout::OneChannel);
     cook_blocks(
         source,
         kind,
@@ -34,12 +32,7 @@ pub(super) fn cook_one_channel(
         Layout::OneChannel,
         pixels,
         ONE_CHANNEL_CELL,
-        |stored, pixels, w, h| {
-            let read = ([true, false, false, false], &[][..]);
-            stored
-                .and_then(|stored| as_stored(stored, pixels, (w, h), codec, read))
-                .map_or_else(|| encode_one_channel(pixels, w, h), |(kept, _)| kept)
-        },
+        |kept, pixels, w, h| kept.map_or_else(|| encode_one_channel(pixels, w, h), <[u8]>::to_vec),
     )
 }
 
@@ -77,9 +70,10 @@ pub(super) fn cook_channel(
 }
 
 /// The chain of `readers` in the atlas of `kind` in `layout`'s blocks, `encode` giving a level's
-/// blocks from the ones the file stores for it in `layout`'s codec (`Source::stored_blocks`), if
+/// blocks from the file's own ones kept for it in `layout`'s codec (`Source::kept_blocks`), if
 /// any, and its RGBA8 texels, and `cell` cutting its files; `pixels` the tail's RGBA8 texels. A
-/// chain the file stores blocks for lives under a key of its own (`Source::chain_seed`).
+/// chain that keeps a file's blocks lives under a key of its own (`Source::chain_seed`); a job
+/// that cooks no family writes no file, and its chain keeps the image's key.
 fn cook_blocks(
     source: &Source<'_>,
     kind: AtlasKind,
@@ -90,22 +84,38 @@ fn cook_blocks(
     encode: impl Fn(Option<&[u8]>, &[u8], u32, u32) -> Vec<u8> + Sync,
 ) -> std::result::Result<Baked, &'static str> {
     let file = BlockFormat::STORED.file_name(layout);
-    let stored = source.stored_blocks(layout);
-    let key = key(&source.chain_seed(stored), kind, file);
     if source.o.texture_formats.is_empty() {
-        return lossless_pixels(source, kind, readers, &key, &pixels);
+        return lossless_pixels(
+            source,
+            kind,
+            readers,
+            &key(source.sha256, kind, file),
+            &pixels,
+        );
     }
+    let kept = source.kept_blocks(layout);
+    let key = key(
+        &source.chain_seed(kept.iter().any(Option::is_some)),
+        kind,
+        file,
+    );
     let (levels, size, first) = (source.chain(kind), source.size, source.first_level);
     let blocks_of = |level: usize| {
         let (w, h) = preview_level_size(size.0, size.1, level as u32);
-        encode(stored.get(level).map(Vec::as_slice), &levels[level], w, h)
+        encode(kept.get(level).copied().flatten(), &levels[level], w, h)
     };
     let tail: Vec<u8> = (first as usize..levels.len()).flat_map(blocks_of).collect();
     let written = {
         let _t = crate::support::perf::Timer::new(crate::support::perf::Phase::TextureWrite);
-        write_levels(source.o, &key, kind, size, file, first, |level, (w, h)| {
-            Ok(tile_records(&blocks_of(level), w, h, cell))
-        })
+        write_levels(
+            source.o,
+            &key,
+            kind,
+            size,
+            (file, false),
+            first,
+            |level, (w, h)| Ok(tile_records(&blocks_of(level), w, h, cell)),
+        )
     };
     let mut baked = Baked::default();
     if written.is_err() {
