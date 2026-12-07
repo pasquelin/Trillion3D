@@ -5,6 +5,7 @@ import { fullscreenDescriptor, preparedPipeline } from '../lighting/deferred/ful
 import { writeChanged } from '../gpu/core/writeChanged.ts'
 import { wordsOf } from '../gpu/core/wordViews.ts'
 import { uniformBuffer } from '../gpu/core/uniformBlock.ts'
+import { retireOrDestroy } from '../gpu/core/frameRetire.ts'
 
 /**
  * THE PASSES THAT READ A TEXTURE AT THE TEXEL UNDER THE PIXEL, no filter, for the layers drawn smaller than the image
@@ -73,7 +74,7 @@ export const pointPass = (
 }
 
 /** What `once` made for `device` given back at its session's close (`releaseTranslucencyPasses`):
- *  its uniforms (`uniformsOf`) destroyed, made again at the next ask. */
+ *  its uniforms (`uniformsOf`) retired past the work in flight (`retireOrDestroy`). */
 export function releasePassUniforms<T>(
   once: { known(device: GPUDevice): T | undefined; forget(device: GPUDevice): void },
   device: GPUDevice,
@@ -82,7 +83,7 @@ export function releasePassUniforms<T>(
   const made = once.known(device)
   if (made === undefined) return
   once.forget(device)
-  for (const uniform of uniformsOf(made)) uniform.destroy()
+  for (const uniform of uniformsOf(made)) retireOrDestroy(device, uniform)
 }
 
 /** The group of `source` with the pass's uniform, made once for the view. */
