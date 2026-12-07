@@ -66,6 +66,7 @@ export function session() {
     held: 2,
     noted: 0,
     moved: createChangedRuns(),
+    localsMoved: createChangedRuns(),
     whole: false,
     worldWords: new Uint32Array(0),
     localWords: new Uint32Array(0),

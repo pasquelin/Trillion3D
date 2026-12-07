@@ -58,8 +58,10 @@ function createRootWorlds() {
     capacity: 0,
     sent: 0,
     held: 0,
-    /** Roots whose world moved since the last send. */
+    /** Roots whose world moved since the last send; and those whose local box moved — a sprite's
+     *  turn (`noteRootLocal`). */
     moved: createChangedRuns(),
+    localsMoved: createChangedRuns(),
     /** Every root is sent at the next send; the table's age it last sent them at. */
     whole: true,
     /** How many times a root's world was noted moved (`noteRootWorld`), in all: the diagnostic
@@ -86,6 +88,12 @@ export function disposeRootWorlds(rt: Pick<WebgpuPagesRuntime, 'rootWorlds'>) {
   rt.rootWorlds?.boxes?.destroy()
   rt.rootWorlds?.locals?.destroy()
   rt.rootWorlds = undefined
+}
+
+/** Root `rank`'s local box moved — a sprite's quad turns in another box (`sendLocals`) —: sent at
+ *  the next send. Its world moved with it, which has its box derived again. */
+export function noteRootLocal(rt: Pick<WebgpuPagesRuntime, 'rootWorlds'>, rank: number) {
+  rootWorldsOf(rt).localsMoved.mark(rank)
 }
 
 /** Root `rank`'s world moved: sent at the next send, and its box derived again. */
@@ -183,6 +191,7 @@ function renumberTables(device: GPUDevice, held: RootWorlds, r: Renumbering) {
   held.sent = keptBefore(r, held.sent)
   held.held = keptBefore(r, held.held)
   renumberMarks(held.moved, r)
+  renumberMarks(held.localsMoved, r)
   renumberMoved(held.roots, r)
   return true
 }
@@ -233,6 +242,7 @@ export function sendRootWorlds(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (held.whole) {
     held.whole = false
     held.moved.take()
+    held.localsMoved.take()
     if (all) sendSpan(rt, device, 0, all - 1)
     sendLocals(rt, device, 0, all)
     held.sent = roots
@@ -245,6 +255,7 @@ export function sendRootWorlds(rt: WebgpuPagesRuntime, device: GPUDevice) {
   sendTaken(rt, device, clamp(held.held, roots, all), all)
   held.sent = roots
   held.held = all
+  sendMovedLocals(rt, device, all)
   if (!held.moved.count) return
   // Joined by the engine's one rule (`joinedRanges`): scattered moves are a few writes, each
   // rewriting at most a few roots between them, which the host holds as they stand.
@@ -255,4 +266,17 @@ export function sendRootWorlds(rt: WebgpuPagesRuntime, device: GPUDevice) {
     if (from < all) sendSpan(rt, device, from, Math.min(joinedSpans[r * 2 + 1], all - 1))
   }
   noteMoved(held.roots, moved)
+}
+
+/** The local boxes noted moved since the last send (`noteRootLocal`), sent run by run of neighbours. */
+function sendMovedLocals(rt: WebgpuPagesRuntime, device: GPUDevice, all: number) {
+  const held = rt.rootWorlds!
+  if (!held.localsMoved.count) return
+  const ranks = held.localsMoved.take()
+  for (let k = 0; k < ranks.length;) {
+    let end = k + 1
+    while (end < ranks.length && ranks[end] === ranks[end - 1]! + 1) end++
+    sendLocals(rt, device, ranks[k]!, Math.min(ranks[end - 1]! + 1, all))
+    k = end
+  }
 }
