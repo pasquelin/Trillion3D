@@ -9,7 +9,8 @@ import { readFileSync } from 'node:fs'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { packLight } from '../../../gpu/core/smallFloatWgsl.ts'
 import { screenIndirectWgsl } from './indirectWgsl.ts'
-import { exposureChange } from '../../../post/exposure/pre.ts'
+import { exposureChange, preExposureOf } from '../../../post/exposure/pre.ts'
+import { screenIndirectSource } from '../../../frame/render/preLight.ts'
 
 type Vec3 = [number, number, number]
 
@@ -59,11 +60,6 @@ test('the screen’s and the reservoirs’ words name the pre-exposure their lig
     new URL('../../../modules/bounce/diffuseGrid/cache.ts', import.meta.url),
     'utf8',
   )
-  // The screen's light is held under the image's pre-exposure (`screenSpaceExposure`).
-  assert.match(
-    preLight,
-    /writeIndirectWords\(rt, device, encoder, \{[^}]*preExposure: preExposureOf\(rt\)\.now,/,
-  )
   // The reservoirs' light is traced times the image's pre-exposure (`rs.exposure.x`).
   assert.match(reservoirs, /words\.preExposure = r\.pre\n/)
   // The field's gather takes the probe cache's own pre-exposure out (`bounce.reach.w`): the scene's light.
@@ -75,4 +71,14 @@ test('the screen’s and the reservoirs’ words name the pre-exposure their lig
     writer,
     /paramFloats\[2\] = exposureChange\(preExposureOf\(rt\)\.now, source\.preExposure\)/,
   )
+})
+
+test('the screen’s words are written under the image’s pre-exposure, through the frame’s own record of them (`screenIndirectSource`)', () => {
+  // A view that began no image: its pre-exposure is one, as `preExposureOf` answers it.
+  const rt = { gpu: {} } as Parameters<typeof screenIndirectSource>[0]
+  const view = {} as GPUTextureView
+  const source = screenIndirectSource(rt, { diffuse: view, occlusion: view, ratio: 2 })
+  assert.equal(source.preExposure, preExposureOf(rt).now)
+  assert.equal(source.reduction, 2)
+  assert.equal(source.light, view)
 })

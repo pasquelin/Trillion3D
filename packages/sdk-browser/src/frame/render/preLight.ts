@@ -5,8 +5,13 @@ import { reflectionsCode } from '../../modules/reflections/engine.ts'
 import { drawHeldVolumeMarks } from '../../blend/radianceMark.ts'
 import { bounceCode } from '../../modules/bounce/engine.ts'
 import { indirectSourceOf } from '../../lighting/bounce/screen/cast.ts'
-import { castNoProbes, writeIndirectWords } from '../../lighting/bounce/screen/indirectWords.ts'
+import {
+  castNoProbes,
+  type IndirectSource,
+  writeIndirectWords,
+} from '../../lighting/bounce/screen/indirectWords.ts'
 import { encodePoint } from '../slots/run.ts'
+import { preExposureOf } from '../../post/exposure/pre.ts'
 import { encodeFogVolume, resolveImageFogMedium } from './encodeFogVolume.ts'
 import { writeSkyLightParams } from './skyLightParams.ts'
 import { encodeQueuedBounce } from './encodeLights.ts'
@@ -15,6 +20,7 @@ import { encodePlanarReflections } from '../../modules/planarReflections/engine.
 import { encodeLightShaftOcclusion } from '../../lighting/lightShafts/frame.ts'
 import {
   encodeScreenSpaceIndirect,
+  type ScreenIndirectOutput,
   encodeScreenSpaceReflections,
   screenIndirectAsked,
   screenReflectionsAsked,
@@ -106,21 +112,31 @@ function encodeIndirectWords(
   code?.idleResampledGather(rt)
   if (source === 'field') return code?.encodeFieldPixels(rt, device, encoder)
   if (source !== 'screen' || !screenIndirectAsked(rt, true)) return
-  const out = encodeScreenSpaceIndirect(rt, device, encoder, cam)
-  writeIndirectWords(rt, device, encoder, {
-    light: out.diffuse,
-    rough: out.diffuse,
-    open: out.occlusion,
-    reduction: out.ratio,
-    alphaAnswers: false,
-    openTexture: true,
-    openReduction: 0,
-    openBent: false,
-    appliesOcclusion: false,
-    // The light is held under the image's pre-exposure (`screenSpaceExposure`).
-    preExposure: preExposureOf(rt).now,
-  })
+  writeIndirectWords(
+    rt,
+    device,
+    encoder,
+    screenIndirectSource(rt, encodeScreenSpaceIndirect(rt, device, encoder, cam)),
+  )
 }
+
+/** The screen's indirect light as the one writer of the lighting's words reads it (`IndirectSource`): its light and its openness, a
+ *  texel every `ratio` pixels, held under the image's pre-exposure (`screenSpaceExposure`). */
+export const screenIndirectSource = (
+  rt: Pick<WebgpuPagesRuntime, 'gpu'>,
+  out: Pick<ScreenIndirectOutput, 'diffuse' | 'occlusion' | 'ratio'>,
+): IndirectSource => ({
+  light: out.diffuse,
+  rough: out.diffuse,
+  open: out.occlusion,
+  reduction: out.ratio,
+  alphaAnswers: false,
+  openTexture: true,
+  openReduction: 0,
+  openBent: false,
+  appliesOcclusion: false,
+  preExposure: preExposureOf(rt).now,
+})
 
 /**
  * The pixels' indirect light, in its order, then what every surface reflects, traced here: the opaque ones, the resolve's
