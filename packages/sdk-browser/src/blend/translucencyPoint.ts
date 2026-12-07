@@ -72,6 +72,26 @@ export const pointPass = (
   }
 }
 
+/** A pass that owns its uniform; or a set of them, by name. */
+type UniformOwner = { readonly uniform: GPUBuffer }
+
+/** What `once` made for `device` — a pass that owns a uniform, or a set of them — given back at its
+ *  session's close (`releaseTranslucencyPasses`): the uniforms destroyed, made again at the next
+ *  ask. */
+export function releasePassUniforms(
+  once: {
+    known(device: GPUDevice): UniformOwner | Record<string, UniformOwner> | undefined
+    forget(device: GPUDevice): void
+  },
+  device: GPUDevice,
+) {
+  const made = once.known(device)
+  if (!made) return
+  once.forget(device)
+  const passes = 'uniform' in made ? [made as UniformOwner] : Object.values(made)
+  for (const pass of passes) pass.uniform.destroy()
+}
+
 /** The group of `source` with the pass's uniform, made once for the view. */
 export function pointGroup(
   device: GPUDevice,
