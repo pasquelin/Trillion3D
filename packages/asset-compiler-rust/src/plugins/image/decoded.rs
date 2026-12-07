@@ -59,6 +59,28 @@ pub struct ImageDecoded {
     /// chain reduces from them, rounded to bytes once at each level. `None` for a file that stores
     /// 8 bits or fewer, and for a float image.
     pub wide: Option<Vec<u16>>,
+    /// The blocks the file stores in a codec an atlas pool samples as is, as it stores them
+    /// (`SourceBlocks`); `None` for any other codec and every non-block file.
+    pub blocks: Option<SourceBlocks>,
+}
+
+/// A codec whose blocks the engine samples as the file stores them: the stored family's layouts
+/// (BC7 colour, BC5 normal map, BC4 one channel). Every other block codec reaches the bake as
+/// pixels only.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum BlockCodec {
+    Bc4,
+    Bc5,
+    Bc7,
+}
+
+/// The 4 × 4 blocks a file stores, row-major, level 0 first then each level it stores below it:
+/// the bytes the bake keeps where they read back exactly as the chain it would otherwise encode,
+/// so that a texture received compressed for the GPU is not compressed a second time (#51).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct SourceBlocks {
+    pub codec: BlockCodec,
+    pub levels: Vec<Vec<u8>>,
 }
 
 impl ImageDecoded {
@@ -71,7 +93,14 @@ impl ImageDecoded {
             notes: Vec::new(),
             mips: Vec::new(),
             wide: None,
+            blocks: None,
         }
+    }
+
+    /// The same, with the blocks the file stores in a codec sampled as is.
+    pub fn with_blocks(mut self, blocks: Option<SourceBlocks>) -> Self {
+        self.blocks = blocks;
+        self
     }
 
     /// The same, with the levels the file stores below the image's.
