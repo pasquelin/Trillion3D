@@ -72,7 +72,7 @@ draws and what the last capture took (`last`). It is refused by name: `REFERENCE
 not held within `holdFrames` and `holdSeconds`, with the reason it was still drawn for, or a sample's
 image withheld from the screen, a load blocking),
 `REFERENCE_SHADOWS_REDUCED`, `REFERENCE_PLANAR_MIRROR`, `REFERENCE_SETTINGS_CHANGED` (an image sample drawn with the
-temporal antialiasing on or a render scale other than 1), `REFERENCE_SAMPLE_NOT_DRAWN` (a sample that draws no image, or the samples
+temporal antialiasing on or a render scale other than 1, while the samples draw or from their start on), `REFERENCE_SAMPLE_NOT_DRAWN` (a sample that draws no image, or the samples
 past `samplesSeconds`), `REFERENCE_CANVAS_RESIZED`, and
 `REFERENCE_CAPTURE_BUSY` for a capture asked while one draws; an option outside its range — a `factor`
 not a power of two, a count below 1, seconds not above 0 — is refused when the world opens
