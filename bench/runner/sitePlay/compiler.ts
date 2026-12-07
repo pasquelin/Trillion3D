@@ -24,6 +24,7 @@ import {
   type MemoryPages,
 } from '../../../packages/sdk-browser/src/wasm/wasmMemory.ts'
 import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
+import { errorText } from '../../../packages/sdk-core/src/runtime/errorText.ts'
 import { gitSays } from '../../dawn/page/engineRoot.ts'
 
 /** The compiler's crate, which its inputs are named from, and the physics engine whose commit
@@ -45,7 +46,8 @@ function repositoryRoot(dir: string) {
   return top !== null && existsSync(dir) && realpathSync(top) === realpathSync(dir)
 }
 
-/** The blobs of `paths` at `commit` in `repository`, in one `git cat-file --batch`. */
+/** The blobs of `paths` at `commit` in `repository`, in one `git cat-file --batch`: null for a
+ *  path that is none, or no file (a folder, a submodule), whose content is passed over. */
 function blobsAt(repository: string, commit: string, paths: readonly string[]) {
   const input = paths.map((path) => `${commit}:${path}\n`).join('')
   const out = execFileSync('git', ['-C', repository, 'cat-file', '--batch'], {
@@ -59,11 +61,11 @@ function blobsAt(repository: string, commit: string, paths: readonly string[]) {
     const end = out.indexOf(10, at)
     const [, type, size] = out.toString('utf8', at, end).split(' ')
     at = end + 1
-    if (type !== 'blob') {
+    if (size === undefined) {
       blobs.push(null)
       continue
     }
-    blobs.push(out.subarray(at, at + Number(size)))
+    blobs.push(type === 'blob' ? out.subarray(at, at + Number(size)) : null)
     at += Number(size) + 1
   }
   return blobs
@@ -108,9 +110,11 @@ export function engineSources(
 /** What the compiler module `module`, its shared memory of `limits`, writes out for `flag`: run
  *  under Node's WASI on one thread, every import it does not call a stub. */
 function ask(module: WebAssembly.Module, limits: MemoryPages, flag: string) {
-  const dir = mkdtempSync(join(tmpdir(), 'site-play-compiler-'))
-  const fd = openSync(join(dir, 'out'), 'w')
+  let dir: string | undefined
+  let fd: number | undefined
   try {
+    dir = mkdtempSync(join(tmpdir(), 'site-play-compiler-'))
+    fd = openSync(join(dir, 'out'), 'w')
     const wasi = new WASI({
       version: 'preview1',
       args: ['compiler', flag],
@@ -133,23 +137,27 @@ function ask(module: WebAssembly.Module, limits: MemoryPages, flag: string) {
     wasi.start(new WebAssembly.Instance(module, imports as WebAssembly.Imports))
     return readFileSync(join(dir, 'out'), 'utf8')
   } finally {
-    closeSync(fd)
-    rmSync(dir, { recursive: true, force: true })
+    if (fd !== undefined) closeSync(fd)
+    if (dir !== undefined) rmSync(dir, { recursive: true, force: true })
   }
 }
 
-/** The implementation hash the module at `file` embeds, and the inputs it was hashed over. */
+/** The implementation hash the module at `file` embeds, the inputs it was hashed over, and its
+ *  bytes as read: the ones served. Refused for a module that names no hash. */
 async function moduleIdentity(file: string) {
   const bytes = readFileSync(file)
   const module = await WebAssembly.compile(bytes)
   const limits = memoryLimits(new Uint8Array(bytes).buffer)
   const { implementationHash } = JSON.parse(ask(module, limits, '--version')) as {
-    implementationHash: string
+    implementationHash?: unknown
   }
+  if (typeof implementationHash !== 'string' || !/^[0-9a-f]{64}$/.test(implementationHash))
+    throw new Error('it names no implementation hash')
   const lines = ask(module, limits, '--build-inputs')
     .split('\n')
     .map((line) => line.trim())
-  return { hash: implementationHash, inputs: lines.filter((line) => line && !line.endsWith('/')) }
+  const inputs = lines.filter((line) => line && !line.endsWith('/'))
+  return { hash: implementationHash, inputs, bytes }
 }
 
 /** The hash of `inputs`, named from the compiler's crate, in `sources`, as `build.rs` makes it:
@@ -176,22 +184,31 @@ export interface ServedCompiler {
 
 /**
  * Of `candidates` (each a module's file and where it lies), the first that is the build of
- * `sources`; refused, by each candidate's reason, where none is — or none lies anywhere.
+ * `sources`, with the bytes checked; refused, by each candidate's reason — one that cannot be
+ * read as a compiler, a build cut short, passed over for the next —, where none is, or none lies
+ * anywhere.
  */
 export async function compilerOf(
   name: string,
   candidates: readonly { from: string; file: string }[],
   sources: EngineSources,
-): Promise<ServedCompiler & { file: string }> {
+): Promise<ServedCompiler & { bytes: Buffer }> {
   const reasons: string[] = []
   // The sources hashed once per list of inputs: two modules of one build list the same.
   const hashed = new Map<string, ReturnType<typeof sourcesHash>>()
   for (const { from, file } of candidates.filter(({ file }) => existsSync(file))) {
-    const { hash, inputs } = await moduleIdentity(file)
+    let identity: Awaited<ReturnType<typeof moduleIdentity>>
+    try {
+      identity = await moduleIdentity(file)
+    } catch (error) {
+      reasons.push(`${from}'s: it cannot be read as a compiler (${errorText(error)})`)
+      continue
+    }
+    const { hash, inputs, bytes } = identity
     const key = inputs.join('\n')
     const ours = hashed.get(key) ?? sourcesHash(inputs, sources)
     hashed.set(key, ours)
-    if (ours.hash === hash) return { name, from, hash, file }
+    if (ours.hash !== undefined && ours.hash === hash) return { name, from, hash, bytes }
     reasons.push(`${from}'s (${hash}): ${ours.why ?? `the sources hash to ${ours.hash}`}`)
   }
   const why = reasons.length
