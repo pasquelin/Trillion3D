@@ -82,14 +82,16 @@ impl ImageDecoder for Dds {
         let (image, mips) = blocks::decode(&surface, bytes, max_alloc)?;
         Ok(ImageDecoded::new(image, surface.transfer).with_mips(mips))
     }
-    /// The decode, and every stored level's blocks as the file stores them: no more than the file's
-    /// bytes.
+    /// The decode, and every stored level's blocks as the file stores them — no more than the
+    /// file's bytes —, from one reading of its header.
     fn decode_with_blocks(
         &self,
         bytes: &[u8],
         max_alloc: u64,
     ) -> std::result::Result<(ImageDecoded, Option<SourceBlocks>), &'static str> {
-        let decoded = self.decode(bytes, max_alloc)?;
-        Ok((decoded, blocks::source(&header::parse(bytes)?, bytes)))
+        let surface = header::parse(bytes)?;
+        let (image, mips) = blocks::decode(&surface, bytes, max_alloc)?;
+        let decoded = ImageDecoded::new(image, surface.transfer).with_mips(mips);
+        Ok((decoded, blocks::source(&surface, bytes)))
     }
 }
