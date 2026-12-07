@@ -105,7 +105,9 @@ over it (`view.preExposure.y`, `meterWgsl.ts`).
   `viewProbeMaxRayIntensity` read as it is, the filtered radiance, irradiance, integration, pixels'
   history and near bounce in the same units; history and last filtered radiance × `exposureChange`
   (`pre.now / pre.previous`, `spHistoryExposure`); lighting reads the words ÷ it (`unPreExposed`), and
-  the one writer of the other sources' words puts them under it. Their 11-11-10 and half floats then
+  the one writer of the other sources' words puts them under it
+  (`exposureChange` from the pre-exposure each holds its light under, `IndirectSource.preExposure`: 1
+  for the field's and the screen's, the image's for the reservoirs'). Their 11-11-10 and half floats then
   neither clip a bright light (a red face under a bright sky read 150 for 193) nor lose a dark one's
   precision. Tonemapped averages (integration's rough specular, young history) give the same result.
 - Histogram measures image ÷ it; local exposure, bloom, depth of field, light shafts use image ×
