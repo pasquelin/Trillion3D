@@ -54,14 +54,18 @@ pub(super) fn one_image(
     let read = source::image_bytes(inputs, image, |bytes, provenance| {
         // Bytes that read were hashed by the table, from the same read (`source::ImageShas`).
         let sha256 = inputs.image_shas.get(image_index).ok_or("image-missing")?;
-        // The blocks the file stores, read here alone: a decode elsewhere copies none (#51).
+        // The blocks the file stores, read here alone and only for a job that cooks a family: a
+        // decode elsewhere copies none (#51).
         let (source, blocks) = {
             let _t = crate::support::perf::Timer::new(crate::support::perf::Phase::TextureDecode);
-            let source = crate::plugins::image::decode(bytes, PREVIEW_MAX_ALLOC)?;
-            (
-                source,
-                crate::plugins::image::stored_blocks(bytes, PREVIEW_MAX_ALLOC),
-            )
+            if inputs.o.texture_formats.is_empty() {
+                (
+                    crate::plugins::image::decode(bytes, PREVIEW_MAX_ALLOC)?,
+                    None,
+                )
+            } else {
+                crate::plugins::image::decode_with_blocks(bytes, PREVIEW_MAX_ALLOC)?
+            }
         };
         Ok((source, blocks, provenance, sha256.to_owned()))
     });

@@ -13,28 +13,32 @@ use crate::plugins::image::{DecodedImage, SourceBlocks};
 use std::borrow::Cow;
 use std::io::Read;
 
+/// Level 0's pixels, and when `with_blocks` asks for them its blocks as stored, from one undoing
+/// of its supercompression.
 pub(super) fn decode(
     surface: &Surface,
     bytes: &[u8],
     max_alloc: u64,
-) -> std::result::Result<DecodedImage, &'static str> {
+    with_blocks: bool,
+) -> std::result::Result<(DecodedImage, Option<SourceBlocks>), &'static str> {
     let layout = format::layout(surface.format).ok_or(FORMAT_UNSUPPORTED)?;
     let (width, height) = (surface.width, surface.height);
     surface_budget(width, height, RGBA8_PIXEL_BYTES, max_alloc, TOO_LARGE)?;
     let needed = layout.level_bytes(width, height);
     let level = plain(surface, bytes, needed, max_alloc)?;
-    layout.decode(&level, width, height, DATA_TRUNCATED)
+    let image = layout.decode(&level, width, height, DATA_TRUNCATED)?;
+    let blocks = with_blocks
+        .then(|| blocks(surface, level, needed))
+        .flatten();
+    Ok((image, blocks))
 }
 
-/// Level 0's blocks as stored, supercompression undone, when its codec is one a pool samples as is
-/// (`format::sampled_as_is`); `None` otherwise or where the level does not read whole. A
+/// Level 0's blocks as stored, `level` its bytes once plain, when its codec is one a pool samples
+/// as is (`format::sampled_as_is`); `None` otherwise or where the level does not read whole. A
 /// supercompressed level is already owned: it is handed over, not copied; a plain one copies its
 /// level's bytes alone, and only once they read whole.
-pub(super) fn blocks(surface: &Surface, bytes: &[u8], max_alloc: u64) -> Option<SourceBlocks> {
+fn blocks(surface: &Surface, level: Cow<'_, [u8]>, needed: u64) -> Option<SourceBlocks> {
     let codec = format::sampled_as_is(surface.format)?;
-    let layout = format::layout(surface.format)?;
-    let needed = layout.level_bytes(surface.width, surface.height);
-    let level = plain(surface, bytes, needed, max_alloc).ok()?;
     let needed = usize::try_from(needed).ok()?;
     let level = match level {
         Cow::Borrowed(level) => level.get(..needed)?.to_vec(),

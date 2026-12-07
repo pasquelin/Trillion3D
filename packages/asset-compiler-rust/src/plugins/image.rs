@@ -152,14 +152,9 @@ pub trait ImageDecoder: Plugin + Sync {
     fn expanded_payload_bytes(&self, _bytes: &[u8]) -> std::result::Result<usize, &'static str> {
         Ok(0)
     }
-    /// The blocks the file stores in a codec an atlas pool samples as is, as it stores them, read
-    /// under this allocation ceiling; `None` for any other codec. Only the bake asks for them, beside
-    /// a decode of the same bytes: a decode alone copies no block (#51).
-    fn stored_blocks(&self, _bytes: &[u8], _max_alloc: u64) -> Option<SourceBlocks> {
-        None
-    }
-    /// Decodes, and hands the blocks the file stores in a codec an atlas pool samples as is: what
-    /// the bake asks for. By default the decode and no block.
+    /// Decodes, and hands the blocks the file stores in a codec an atlas pool samples as is, as it
+    /// stores them: what the bake asks for, a decode alone copying no block (#51). By default the
+    /// decode and no block.
     fn decode_with_blocks(
         &self,
         bytes: &[u8],
@@ -179,11 +174,6 @@ pub trait ImageDecoder: Plugin + Sync {
 pub fn by_extension(path: &Path) -> Option<&'static dyn ImageDecoder> {
     let name = path.file_name()?.to_str()?;
     super::claiming(DECODERS, &super::extension_of(name)?)
-}
-
-/// The blocks these bytes store in a codec an atlas pool samples as is (`ImageDecoder::stored_blocks`).
-pub fn stored_blocks(bytes: &[u8], max_alloc: u64) -> Option<SourceBlocks> {
-    by_head(bytes)?.stored_blocks(bytes, max_alloc)
 }
 
 /// These bytes decoded, and the blocks they store in a codec sampled as is

@@ -18,7 +18,7 @@
 //!
 //! **The blocks travel beside the pixels.** For a `vkFormat` an atlas pool samples as is (BC4,
 //! BC5, BC7, `format::sampled_as_is`), `level` hands level 0's blocks, supercompression undone,
-//! when the bake asks for them (`ImageDecoder::stored_blocks`); the bake keeps them wherever they
+//! when the bake asks for them (`ImageDecoder::decode_with_blocks`); the bake keeps them wherever they
 //! read back as the level (`texture/bake/kept.rs`), no second encode (#51). A Basis Universal
 //! payload hands none: `basis` transcodes it to RGBA8, which the bake encodes.
 //!
@@ -119,18 +119,35 @@ impl ImageDecoder for Ktx2 {
         bytes: &[u8],
         max_alloc: u64,
     ) -> std::result::Result<ImageDecoded, &'static str> {
+        Ok(self.read(bytes, max_alloc, false)?.0)
+    }
+    /// The decode and level 0's blocks as stored, from one undoing of its supercompression
+    /// (`level::decode`): the driver reads that level alone.
+    fn decode_with_blocks(
+        &self,
+        bytes: &[u8],
+        max_alloc: u64,
+    ) -> std::result::Result<(ImageDecoded, Option<SourceBlocks>), &'static str> {
+        self.read(bytes, max_alloc, true)
+    }
+}
+
+impl Ktx2 {
+    /// The image the file declares, and its level 0's blocks when `with_blocks` asks for them.
+    fn read(
+        &self,
+        bytes: &[u8],
+        max_alloc: u64,
+        with_blocks: bool,
+    ) -> std::result::Result<(ImageDecoded, Option<SourceBlocks>), &'static str> {
         let surface = header::parse(bytes)?;
-        let mut image = if surface.format == format::UNDEFINED {
-            basis::decode(&surface, bytes, max_alloc)?
+        let (mut image, blocks) = if surface.format == format::UNDEFINED {
+            (basis::decode(&surface, bytes, max_alloc)?, None)
         } else {
-            level::decode(&surface, bytes, max_alloc)?
+            level::decode(&surface, bytes, max_alloc, with_blocks)?
         };
         let notes = declared::apply(&mut image, surface.premultiplied, bytes);
-        Ok(ImageDecoded::new(image, surface.transfer).with_notes(notes))
-    }
-    /// Level 0's blocks as stored, supercompression undone (`level::blocks`): the driver reads that
-    /// level alone.
-    fn stored_blocks(&self, bytes: &[u8], max_alloc: u64) -> Option<SourceBlocks> {
-        level::blocks(&header::parse(bytes).ok()?, bytes, max_alloc)
+        let decoded = ImageDecoded::new(image, surface.transfer).with_notes(notes);
+        Ok((decoded, blocks))
     }
 }
