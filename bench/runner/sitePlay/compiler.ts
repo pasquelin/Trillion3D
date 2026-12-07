@@ -7,12 +7,22 @@
 // a module, a crate or an embedded file comes in through a listed file that names it.
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, rmSync } from 'node:fs'
-import { realpathSync } from 'node:fs'
+import {
+  closeSync,
+  existsSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, posix } from 'node:path'
 import { WASI } from 'node:wasi'
-import { memoryLimits } from '../../../packages/sdk-browser/src/wasm/wasmMemory.ts'
+import {
+  memoryLimits,
+  type MemoryPages,
+} from '../../../packages/sdk-browser/src/wasm/wasmMemory.ts'
 import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
 import { gitSays } from '../../dawn/page/engineRoot.ts'
 
@@ -95,9 +105,9 @@ export function engineSources(
   }
 }
 
-/** What the compiler module `module` writes out for `flag`: run under Node's WASI on one thread,
- *  every import it does not call a stub. */
-function ask(module: WebAssembly.Module, bytes: Buffer, flag: string) {
+/** What the compiler module `module`, its shared memory of `limits`, writes out for `flag`: run
+ *  under Node's WASI on one thread, every import it does not call a stub. */
+function ask(module: WebAssembly.Module, limits: MemoryPages, flag: string) {
   const dir = mkdtempSync(join(tmpdir(), 'site-play-compiler-'))
   const fd = openSync(join(dir, 'out'), 'w')
   try {
@@ -108,7 +118,7 @@ function ask(module: WebAssembly.Module, bytes: Buffer, flag: string) {
       returnOnExit: true,
     })
     const memory = new WebAssembly.Memory({
-      ...memoryLimits(new Uint8Array(bytes).buffer),
+      ...limits,
       shared: true,
     })
     const imports: Record<string, Record<string, unknown>> = {
@@ -121,9 +131,9 @@ function ask(module: WebAssembly.Module, bytes: Buffer, flag: string) {
           throw new Error(`the compiler called ${from}.${name}`)
         }
     wasi.start(new WebAssembly.Instance(module, imports as WebAssembly.Imports))
-    closeSync(fd)
     return readFileSync(join(dir, 'out'), 'utf8')
   } finally {
+    closeSync(fd)
     rmSync(dir, { recursive: true, force: true })
   }
 }
@@ -132,10 +142,11 @@ function ask(module: WebAssembly.Module, bytes: Buffer, flag: string) {
 async function moduleIdentity(file: string) {
   const bytes = readFileSync(file)
   const module = await WebAssembly.compile(bytes)
-  const { implementationHash } = JSON.parse(ask(module, bytes, '--version')) as {
+  const limits = memoryLimits(new Uint8Array(bytes).buffer)
+  const { implementationHash } = JSON.parse(ask(module, limits, '--version')) as {
     implementationHash: string
   }
-  const lines = ask(module, bytes, '--build-inputs')
+  const lines = ask(module, limits, '--build-inputs')
     .split('\n')
     .map((line) => line.trim())
   return { hash: implementationHash, inputs: lines.filter((line) => line && !line.endsWith('/')) }
@@ -173,15 +184,21 @@ export async function compilerOf(
   sources: EngineSources,
 ): Promise<ServedCompiler & { file: string }> {
   const reasons: string[] = []
+  // The sources hashed once per list of inputs: two modules of one build list the same.
+  const hashed = new Map<string, ReturnType<typeof sourcesHash>>()
   for (const { from, file } of candidates.filter(({ file }) => existsSync(file))) {
     const { hash, inputs } = await moduleIdentity(file)
-    const ours = sourcesHash(inputs, sources)
+    const key = inputs.join('\n')
+    const ours = hashed.get(key) ?? sourcesHash(inputs, sources)
+    hashed.set(key, ours)
     if (ours.hash === hash) return { name, from, hash, file }
     reasons.push(`${from}'s (${hash}): ${ours.why ?? `the sources hash to ${ours.hash}`}`)
   }
+  const why = reasons.length
+    ? reasons.join('; ')
+    : `neither ${candidates.map(({ from }) => from).join(' nor ')} holds one`
   throw new Error(
-    `SITE_PLAY_RUNTIME: no ${name} built from the engine at ${sources.where}: ` +
-      `${reasons.length ? reasons.join('; ') : `neither ${candidates.map(({ from }) => from).join(' nor ')} holds one`}` +
-      '; build it in the engine played (pnpm run build:compiler-wasm)',
+    `SITE_PLAY_RUNTIME: no ${name} built from the engine at ${sources.where}: ${why}; ` +
+      'build it in the engine played (pnpm run build:compiler-wasm)',
   )
 }

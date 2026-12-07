@@ -73,12 +73,10 @@ export function engineImport(
   return pathToFileURL(join(engineRoot, specifier.slice(ENGINE_IMPORT.length))).href
 }
 
-/** The refusal `code` names where the site imports `file` of the engine at `engineRoot`, which
+/** The refusal, named `code`, where the site imports `file` of the engine at `engineRoot`, which
  *  lacks it: an engine older than the site. */
 export const olderThanSite = (code: string, engineRoot: string, file: string) =>
-  new Error(
-    `${code}: the engine at ${engineRoot} is older than the site: it has no ${file}; play a later one`,
-  )
+  `${code}: the engine at ${engineRoot} is older than the site: it has no ${file}; play a later one`
 
 /** The sites whose engine imports this process already reads in an engine. */
 const hooked = new Map<string, string>()
@@ -101,7 +99,7 @@ export function readSiteOnEngine(site: string, engineRoot: string, code = 'BENCH
         engineImport(specifier, context.parentURL, site, engineRoot)
       if (!url) return next(specifier, context)
       const file = fileURLToPath(url)
-      if (!existsSync(file)) throw olderThanSite(code, engineRoot, file)
+      if (!existsSync(file)) throw new Error(olderThanSite(code, engineRoot, file))
       return { url, shortCircuit: true }
     },
   })
