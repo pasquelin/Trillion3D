@@ -1,14 +1,14 @@
 // The scratch page tree's plan (`tree.ts`, `runtime.ts`): every entry of the built site linked but
 // its runtime, a built site without its pages refused; the entries of the runtime's pages and of
 // the portal read off the site's own builds, an entry under its `.engine/` read in the chosen
-// engine, a build whose shape changed refused; its workers and resources the engine's own lists,
-// the built ones it lacks named, an engine older than them refused. The builds themselves:
+// engine, a build whose shape changed refused; its workers, resources and built ones the engine's
+// own lists, an engine older than them refused. The builds themselves:
 // `runtime.test.ts`.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { basename, join } from 'node:path'
+import { join } from 'node:path'
 import { linkPlan } from './tree.ts'
 import {
   buildEntries,
@@ -93,20 +93,11 @@ test('the portal’s entry is the one the site’s portal build names, written o
 })
 
 test('the runtime’s workers and resources are the engine’s own lists, read under its packages', async () => {
-  const { workers, resources, unbuilt } = await engineLists(REPOSITORY_ROOT)
+  const { workers, resources, built } = await engineLists(REPOSITORY_ROOT)
   const under = (built: string) => join(REPOSITORY_ROOT, 'packages', built.replace(/\.js$/, '.ts'))
   assert.deepEqual(workers, WORKERS.map(under), 'each worker’s source module')
-  assert.deepEqual(resources.slice(0, RESOURCES.length), RESOURCES.map(under))
-  assert.deepEqual(
-    resources.slice(RESOURCES.length),
-    BUILT_RESOURCES.map(under).filter((source) => existsSync(source)),
-    'a built resource where the checkout holds it',
-  )
-  assert.deepEqual(
-    unbuilt,
-    BUILT_RESOURCES.filter((built) => !existsSync(under(built))).map((built) => basename(built)),
-    'the name of a built resource the checkout does not hold, taken from the built site',
-  )
+  assert.deepEqual(resources, RESOURCES.map(under))
+  assert.deepEqual(built, BUILT_RESOURCES.map(under), 'a built one, held or not (`compiler.ts`)')
   for (const source of [...workers, ...resources]) assert.ok(existsSync(source), source)
 })
 

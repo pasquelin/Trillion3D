@@ -15,7 +15,8 @@ import { basename, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { build, type BuildOptions, type Plugin } from 'esbuild'
 import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
-import { readSiteOnEngine } from '../../dawn/page/sitePage.ts'
+import { olderThanSite, readSiteOnEngine } from '../../dawn/page/sitePage.ts'
+import { compilerOf, type EngineSources, type ServedCompiler } from './compiler.ts'
 
 /** The site's runtime and portal builds, its plugin of the modules computed at build time, and
  *  that of the engine's import its portal leaves external with the loader of its program texts. */
@@ -23,6 +24,8 @@ export const SITE_BUILD = 'scripts/docs/build-runtime.ts'
 export const SITE_PORTAL = 'scripts/docs/build-portal.ts'
 const SITE_INLINE = 'scripts/docs/inline-modules.ts'
 const SITE_EXTERNAL = 'scripts/docs/external-engine.ts'
+/** What a refusal of the runtime is named. */
+const REFUSED = 'SITE_PLAY_RUNTIME'
 /** Where the site reads its engine: an entry under it is read in the chosen engine. */
 const SITE_ENGINE = '.engine/'
 
@@ -64,9 +67,9 @@ export function buildEntries(text: string, engine: string, file: string) {
 
 /**
  * The own lists of the engine at `engine` (`ENGINE_LISTS`), imported from its sources: the source
- * of each worker, and of each resource to copy — the built ones where the checkout holds them —,
- * each the path its build names under `dist/` read under its packages (a built module's `.js` its
- * `.ts`); and the names of the built ones it does not hold (`unbuilt`).
+ * of each worker, of each resource to copy, and of each built one (the compiler, which the engine
+ * may not hold: `compiler.ts`), each the path its build names under `dist/` read under its
+ * packages (a built module's `.js` its `.ts`).
  * Refused for an engine older than the lists, or whose file of one exports it no more.
  */
 export async function engineLists(engine: string) {
@@ -89,17 +92,10 @@ export async function engineLists(engine: string) {
     read(ENGINE_LISTS.resources),
     read(ENGINE_LISTS.built),
   ])
-  const held: string[] = []
-  const unbuilt: string[] = []
-  for (const one of built) {
-    const source = sourceOf(one)
-    if (existsSync(source)) held.push(source)
-    else unbuilt.push(basename(one))
-  }
   return {
     workers: workers.map(sourceOf),
-    resources: [...resources.map(sourceOf), ...held],
-    unbuilt,
+    resources: resources.map(sourceOf),
+    built: built.map(sourceOf),
   }
 }
 
@@ -111,10 +107,7 @@ const engineAt = (engine: string): Plugin => ({
     bundler.onResolve({ filter: /^#engine\// }, ({ path }) => {
       const file = join(engine, path.slice('#engine/'.length))
       if (existsSync(file)) return { path: file }
-      const text =
-        `SITE_PLAY_RUNTIME: the engine at ${engine} is older than the site: it has no ` +
-        `${file}; play a later one`
-      return { errors: [{ text }] }
+      return { errors: [{ text: olderThanSite(REFUSED, engine, file).message }] }
     })
   },
 })
@@ -168,25 +161,22 @@ async function buildPortal(site: string, engine: string, outdir: string, inline:
   })
 }
 
-/** The built site's runtime, and what says why its compiler may not be the chosen engine's
- *  (`compiler.ts`), null where it is: asked only where a built resource is taken from it. */
-interface SiteRuntime {
-  dir: string
-  compilerDiffers: () => string | null
-}
-
-/** Where a built resource the engine at `engine` lacks (`unbuilt`) is copied from: the built
- *  site's runtime (`site`) where it lies there; refused where its compiler is not the engine's. */
-function fromSiteRuntime(engine: string, unbuilt: readonly string[], site: SiteRuntime) {
-  const held = unbuilt.filter((name) => existsSync(join(site.dir, name)))
-  const differs = held.length ? site.compilerDiffers() : null
-  if (differs)
-    throw new Error(
-      `SITE_PLAY_RUNTIME: the engine at ${engine} holds no ${held.join(', ')} (a local setup ` +
-        `builds it), and the built site's is not its: ${differs}; build it in the ` +
-        'engine (pnpm run build:compiler-wasm) or play an engine with the same compiler sources',
-    )
-  return held
+/** The compiler modules `built` (the engine's own files, held or not) served beside the runtime:
+ *  each the engine's own, else the built site's runtime's (`siteRuntime`), the first that is the
+ *  build of the engine's `sources` (`compilerOf`). */
+function servedCompilers(built: readonly string[], siteRuntime: string, sources: EngineSources) {
+  return Promise.all(
+    built.map((file) =>
+      compilerOf(
+        basename(file),
+        [
+          { from: 'the engine played', file },
+          { from: "the built site's runtime", file: join(siteRuntime, basename(file)) },
+        ],
+        sources,
+      ),
+    ),
+  )
 }
 
 /**
@@ -194,24 +184,24 @@ function fromSiteRuntime(engine: string, unbuilt: readonly string[], site: SiteR
  * `engine`: the pages' modules (`buildEntries`) bundled and split, the engine's workers
  * (`engineLists`) each standalone as `<name>.js` beside them, and the site's portal
  * (`buildPortal`) — three builds into one flat folder —, then its resources and the third parties'
- * notices copied beside; a built resource the engine does not hold (the compiler, which only a
- * local setup builds) is copied from the built site's runtime (`fromSiteRuntime`). Every build
- * ends before a failure goes on: the tree is removed then, with nothing writing in it. Returns
- * the names taken from the built site.
+ * notices copied beside, and the compiler built from the engine's `sources`, its own or the built
+ * site's runtime's (`servedCompilers`), checked before any build. Every build ends before a
+ * failure goes on: the tree is removed then, with nothing writing in it. Returns the compilers
+ * served: their names, where each was taken, and their implementation hashes.
  */
 export async function buildRuntime(
   site: string,
   engine: string,
   outdir: string,
-  siteRuntime: SiteRuntime,
-) {
+  { siteRuntime, sources }: { siteRuntime: string; sources: EngineSources },
+): Promise<ServedCompiler[]> {
   const pages = siteEntries(site, SITE_BUILD, engine)
-  const [{ workers, resources, unbuilt }, { inlineModules }] = await Promise.all([
+  const [{ workers, resources, built }, { inlineModules }] = await Promise.all([
     engineLists(engine),
     siteModule<{ inlineModules: Plugin }>(site, SITE_INLINE),
   ])
-  const fromSite = fromSiteRuntime(engine, unbuilt, siteRuntime)
-  readSiteOnEngine(site, engine)
+  const compilers = await servedCompilers(built, siteRuntime, sources)
+  readSiteOnEngine(site, engine, REFUSED)
   const builds = await Promise.allSettled([
     build({
       ...COMMON,
@@ -226,9 +216,9 @@ export async function buildRuntime(
   ])
   const failed = builds.find((one) => one.status === 'rejected')
   if (failed) throw failed.reason
-  const copied = [...resources, ...fromSite.map((name) => join(siteRuntime.dir, name))]
-  for (const resource of copied) copyFileSync(resource, join(outdir, basename(resource)))
+  for (const resource of [...resources, ...compilers.map(({ file }) => file)])
+    copyFileSync(resource, join(outdir, basename(resource)))
   const notices = join(engine, 'THIRD_PARTY_NOTICES.md')
   if (existsSync(notices)) copyFileSync(notices, join(outdir, basename(notices)))
-  return fromSite
+  return compilers.map(({ name, from, hash }) => ({ name, from, hash }))
 }

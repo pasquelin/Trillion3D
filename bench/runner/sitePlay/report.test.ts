@@ -81,7 +81,7 @@ const SETUP = {
   },
   engine: {
     ...{ kind: 'site', root: '/engine', commit: 'abc', subject: 'a commit' },
-    ...{ dirty: [], fromSite: [] },
+    ...{ dirty: [], compilers: [] },
   },
   site: { dir: '/site', commit: 'def' },
   machine: { power: 'AC Power', driver: null, busy: null },
@@ -157,14 +157,15 @@ test('a play’s folder is made for it, and removed again where the play throws'
   assert.ok(existsSync(files), 'kept with what the play wrote')
 })
 
-// Mutant: what the tree took from the built site left unsaid, red on the engine's line.
-test('a built resource taken from the built site is said on the engine’s line', (t) => {
-  const engine = { ...SETUP.engine, fromSite: ['trillion3d-compiler.wasm'] }
+// Mutant: the compiler served left unsaid, red on the engine's line.
+test('the compiler served is said on the engine’s line: where it was taken, and its hash', (t) => {
+  const compiler = { name: 'trillion3d-compiler.wasm', from: "the built site's runtime" }
+  const engine = { ...SETUP.engine, compilers: [{ ...compiler, hash: 'd94e46e0' }] }
   const reads = [read(1, 25, drawn(LEVELS))]
   const { text } = reportOf(t, reads, { ...SETUP, engine })
   assert.match(
     text,
-    /^- engine: .*, trillion3d-compiler\.wasm from the built site's runtime \(the same compiler sources\)$/m,
+    /^- engine: .*; trillion3d-compiler\.wasm d94e46e0 from the built site's runtime$/m,
   )
-  assert.doesNotMatch(reportOf(t, reads).text, /from the built site/)
+  assert.doesNotMatch(reportOf(t, reads).text, /trillion3d-compiler/)
 })
