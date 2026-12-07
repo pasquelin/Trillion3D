@@ -12,7 +12,7 @@ What a host sets and reads; pool mechanics: [RESIDENCY.md](../RESIDENCY.md).
 | `world.budget.physics`      | `DEFAULT_PHYSICS_BUDGET` | [PHYSICS.md](../PHYSICS.md#budgets)                                                           |
 
 - **GPU split.** Shadow pool, bounce probes, effect targets reserved first, then geometry and
-  texture pools up to their ceilings. Root coverage and texture tails are mandatory. The geometry
+  texture pools, the texture pool up to its ceiling, the geometry pool the rest. Root coverage and texture tails are mandatory. The geometry
   pool's share counts its root region and vertex storage once, beside the streaming slots its
   budget pays for: the budget is the share less them, never raised to them.
 - **GPU total.** Unset, it only divides the pools and refuses nothing. Set, it is also the
@@ -26,7 +26,9 @@ What a host sets and reads; pool mechanics: [RESIDENCY.md](../RESIDENCY.md).
 - **Canvas.** Declared larger, it grows the default total, or takes pool room under a page-set
   total. A canvas drawn past it is not shrunk; diagnostic `effect targets over budget` with the bytes past.
 - **Pools.** A write is clamped to `geometryPoolCeiling` / `texturePoolCeiling` and to what `gpu`
-  leaves, never under the floors. On WebGPU `geometryAllocationBytes` counts slots and vertex
+  leaves, never under the floors. `geometryPoolCeiling` is the device's: what one storage buffer
+  holds (`maxBufferSize`, `maxStorageBufferBindingSize`), `Infinity` before a session holds a
+  device; unset, `gpu` funds the geometry pool asked. On WebGPU `geometryAllocationBytes` counts slots and vertex
   buffers. Two writes before the next frame settle in one rebalance; a budget set during prepare waits for prepare (`durationMs`).
   - Texture pool floor `minimum`: every tail (one tile per texture, 900 a layer) plus one tile to
     stream into, a layer more when tails fill whole layers.
