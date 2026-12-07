@@ -226,4 +226,13 @@ test('a module a Chrome page loads through a re-export no one reads selects the 
   ])
   for (const file of ['tests/gpu/world/b.ts', 'tests/gpu/world/starred.ts'])
     assert.ok(relatedTests(files, new Set([file])).includes(CHROME_PAGE_CHECK), file)
+  files.set('tests/gpu/world/apart.ts', 'export const apart = 1')
+  assert.ok(
+    !relatedTests(files, new Set(['tests/gpu/world/apart.ts'])).includes(CHROME_PAGE_CHECK),
+    'a module no page loads',
+  )
+  assert.ok(
+    !reachesChanged(files, new Set(['tests/gpu/world/b.ts']), 'tests/gpu/world/framePage.ts'),
+    'the tests keep stopping at a re-export no one reads',
+  )
 })

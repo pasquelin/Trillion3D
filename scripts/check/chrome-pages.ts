@@ -10,7 +10,7 @@ import ts from 'typescript'
 export const CHROME_PROOF = /\.chrome\.ts$/
 
 /** The unit test that reads every Chrome page's imports without a browser: affected by a change
- *  to any module a page reaches. */
+ *  to any module a page loads, re-exports followed. */
 export const CHROME_PAGE_CHECK = 'tests/kit/device/onChrome.test.ts'
 
 /** The literal `resolve(import.meta.dirname, '<page>')` names, or `null`. */
