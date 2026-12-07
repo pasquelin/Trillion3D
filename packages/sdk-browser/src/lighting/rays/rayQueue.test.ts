@@ -123,6 +123,24 @@ test('a cast hands the trace how near a line it meets one, the cone a pointer’
   queue.dispose()
 })
 
+test('a batch tells the trace the members the tree’s list holds as written', async () => {
+  let always = -1
+  const reading = (entry: string, bind: unknown) => {
+    if (entry !== 'traceRays') return undefined
+    return () => {
+      const params = (bind as ComputeBind).entries.find((e) => e.binding === 0)!.resource.buffer
+        .data
+      always = new Uint32Array(params.buffer, params.byteOffset, RAY_PARAMS.words)[
+        RAY_PARAMS.at.always
+      ]!
+    }
+  }
+  const { queue } = rig(1, { kernel: reading, always: 3 })
+  await queue.cast(ray(0))
+  assert.equal(always, 3)
+  queue.dispose()
+})
+
 test('a cast answers the mesh whose instance row places the placement the trace met', async () => {
   // A world's batch and a loaded model's meshes are placed by rows: the root's pages name no node,
   // its row's owner is the mesh (`rootSource`) — the one a hit names and a filter lists.
