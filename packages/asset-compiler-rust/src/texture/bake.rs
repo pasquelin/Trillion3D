@@ -155,11 +155,13 @@ impl Source<'_> {
     }
 
     /// The levels of the file's own blocks, level 0 first, when it stores them in the stored
-    /// family's codec of `layout` — BC7 for RGBA, BC5 for two channels —; none otherwise.
+    /// family's codec of `layout` — BC7 for RGBA, BC5 for two channels, BC4 for one —; none
+    /// otherwise.
     pub fn stored_blocks(&self, layout: Layout) -> Vec<&[u8]> {
         let codec = match layout {
             Layout::Rgba => BlockCodec::Bc7,
             Layout::TwoChannel => BlockCodec::Bc5,
+            Layout::OneChannel => BlockCodec::Bc4,
             _ => return Vec::new(),
         };
         self.blocks
