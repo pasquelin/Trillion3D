@@ -47,6 +47,7 @@ export const worldPools = ({
   texturePoolBytes,
 }: { geometryPoolBytes?: number; texturePoolBytes?: number } = {}): Pools => {
   if (geometryPoolBytes !== undefined) checkGeometryPoolBudget(geometryPoolBytes)
+  if (texturePoolBytes !== undefined) checkTexturePoolBudget(texturePoolBytes)
   return {
     ...(geometryPoolBytes !== undefined && { geometryPool: geometryPoolBytes }),
     ...(texturePoolBytes !== undefined && { texturePool: texturePoolBytes }),
@@ -54,11 +55,16 @@ export const worldPools = ({
   }
 }
 
+/** The geometry pool the page asked, within the device's ceiling its session said (a byte at least:
+ *  the root region alone fills a binding past it); never written back into the ask, which the next
+ *  session, on another scene or device, reads whole. */
+const askedGeometry = ({ geometryPool, geometryCeiling = Infinity }: Pools) =>
+  geometryPool === undefined ? undefined : Math.min(geometryPool, Math.max(1, geometryCeiling))
 /** The GPU total as asked, else the default total of the declared canvas beside what the session
  *  holds (`defaultGpuBudget`): its frame at full resolution funded before the pools, the geometry
- *  pool at the one the page asked. */
+ *  pool at the one the page asked (`askedGeometry`). */
 const gpuOf = (pools: Pools, canvas = pools.canvas, active = pools.activeGpu) =>
-  pools.gpu ?? defaultGpuBudget(canvas, active, pools.geometryPool)
+  pools.gpu ?? defaultGpuBudget(canvas, active, askedGeometry(pools))
 /** The one call of the split rule: the totals as asked, defaults for those not set, `at`'s values
  *  (a write, an admission) in place of the pools' own. */
 const splitOf = (pools: Pools, at: Partial<Pools> & { active?: ActiveGpuMemory } = {}) => {
@@ -69,9 +75,16 @@ const splitOf = (pools: Pools, at: Partial<Pools> & { active?: ActiveGpuMemory }
     at.cpu ?? pools.cpu ?? DEFAULT_CACHED_BYTES,
     canvas,
     active,
-    pools.geometryPool,
+    askedGeometry(pools),
   )
 }
+type Split = ReturnType<typeof splitOf>
+type PoolKey = 'geometryPool' | 'texturePool'
+
+/** A pool as it is drawn: the one the page asked (the geometry pool's within the device's ceiling)
+ *  within its share of `shares`, else the share. */
+const drawnOf = (pools: Pools, key: PoolKey, shares: Split) =>
+  Math.min((key === 'geometryPool' ? askedGeometry(pools) : pools[key]) ?? shares[key], shares[key])
 /**
  * What a session opens with: the pools as asked, and the world's page cache. Its admission
  * (`admitGpuMemory`) splits the total beside what the session holds, read anew from this session's
@@ -86,22 +99,20 @@ const splitOf = (pools: Pools, at: Partial<Pools> & { active?: ActiveGpuMemory }
  * always be late for the next one.
  */
 export function sessionPools(pools: Pools) {
-  // What another session held or was granted says nothing of this one.
+  // What another session held, was granted or said of its device says nothing of this one.
   pools.activeGpu = undefined
   delete pools.granted
+  delete pools.geometryCeiling
+  // Under a total the page set, the pools as drawn: the session never opens past their shares.
+  const shares = pools.gpu === undefined ? undefined : splitOf(pools)
   return {
-    geometryPoolBytes: pools.geometryPool,
-    texturePoolBytes: pools.texturePool,
+    geometryPoolBytes: shares ? drawnOf(pools, 'geometryPool', shares) : pools.geometryPool,
+    texturePoolBytes: shares ? drawnOf(pools, 'texturePool', shares) : pools.texturePool,
     pageCache: pools.pageCache,
     admitGpuMemory: Object.assign(
       (active: ActiveGpuMemory) => {
-        // The device's ceiling, once the session says it: a pool asked past it is brought back.
-        const { geometryCeiling } = active
-        if (geometryCeiling !== undefined) {
-          pools.geometryCeiling = Math.max(1, geometryCeiling)
-          if (pools.geometryPool !== undefined)
-            pools.geometryPool = Math.min(pools.geometryPool, pools.geometryCeiling)
-        }
+        // The device's ceiling, once the session says it: a pool asked past it is drawn at it.
+        if (active.geometryCeiling !== undefined) pools.geometryCeiling = active.geometryCeiling
         const split = splitOf(pools, { active })
         pools.activeGpu = { ...active }
         // A ceiling over the pool asked, never grown past it: growing it refused the frame targets.
@@ -116,7 +127,7 @@ export function sessionPools(pools: Pools) {
         ) => Math.min(asked ?? Math.max(held ?? share, floor), share)
         const admitted = {
           geometryPoolBytes: under(
-            pools.geometryPool,
+            askedGeometry(pools),
             pools.granted?.geometryPoolBytes,
             split.geometryPool,
             1,
@@ -135,9 +146,6 @@ export function sessionPools(pools: Pools) {
     ),
   }
 }
-
-type Split = ReturnType<typeof splitOf>
-type PoolKey = 'geometryPool' | 'texturePool'
 
 /** The totals of `world.budget`: the physics envelopes, the GPU and CPU totals, the canvas, and the
  *  split of the totals. */
@@ -204,15 +212,13 @@ function budgetPools(
   room: (other: PoolKey, ceiling: number) => number,
   drawn: (key: PoolKey) => number,
 ) {
-  /** The device's ceiling, as its session said it (`geometryBudgetCeiling`); none known before. */
-  const geometryCeiling = () => pools.geometryCeiling ?? Infinity
   // What the last frame published, `null` or `undefined` when it held no such pool.
   const held = (key: 'geometryPoolBytes' | 'texturePoolBytes') => frames.last?.[key]
   return {
     /** How the two totals are shared: the shadow pool and the bounce probes at their largest, the
      *  effect chain's targets on the declared `canvas`, then half each to the geometry and texture
-     *  pools, capped at their ceilings — the texture pool's default, the geometry pool the page
-     *  asked, else its default —; the decoded-page cache takes the whole CPU total, within which the
+     *  pools, each capped: the texture pool at its default, the geometry pool at the size the page
+     *  asked (its default when none) within the device's ceiling; the decoded-page cache takes the whole CPU total, within which the
      *  session in place reserves its manifest tables, its transfer queue and the engine's cut
      *  tables. A pool the page asked is drawn at it within its share (`geometryPool`,
      *  `texturePool`). */
@@ -222,29 +228,28 @@ function budgetPools(
     /** The largest geometry pool a world may ask for, in bytes: what one storage buffer of the
      *  device the world draws on holds past the pool's root region (`maxBufferSize`,
      *  `maxStorageBufferBindingSize`; `geometryBudgetCeiling`), as its session said it — the
-     *  bound the pool is drawn within (`geometryPoolFor`); `Infinity` before a session said it,
-     *  a pool asked past it then brought back to it. */
+     *  bound the pool is drawn within (`geometryPoolFor`); `Infinity` before a session said it.
+     *  A pool asked past it is drawn at it, the ask kept whole for the next session. */
     get geometryPoolCeiling() {
-      return geometryCeiling()
+      return pools.geometryCeiling ?? Infinity
     },
     /** The largest texture pool a world may ask for, in bytes. */
     get texturePoolCeiling() {
       return DEFAULT_TEXTURE_POOL_BUDGET
     },
-    /** Bytes of GPU memory kept for geometry pages; set it to change the envelope, within the
-     *  device's ceiling (`geometryPoolCeiling`) and, under a total the page set, what `gpu` leaves
-     *  beside the shadows, the bounce probes and the texture pool. Under the default total, the
-     *  total funds the pool asked (`defaultGpuBudget`). */
+    /** Bytes of GPU memory kept for geometry pages; set it to change the envelope, under a total
+     *  the page set within what `gpu` leaves beside the shadows, the bounce probes and the texture
+     *  pool as it is drawn; under the default total, the total funds the pool asked
+     *  (`defaultGpuBudget`). It is drawn within the device's ceiling (`geometryPoolCeiling`). */
     get geometryPool() {
       return held('geometryPoolBytes') ?? drawn('geometryPool')
     },
     set geometryPool(bytes: number) {
       checkGeometryPoolBudget(bytes)
-      const ceiling = geometryCeiling()
-      pools.geometryPool = Math.min(
-        bytes,
-        pools.gpu === undefined ? ceiling : room('texturePool', ceiling),
-      )
+      // Kept as asked, under a total the page set within what it leaves; the device's ceiling, its
+      // session's alone, is applied as it is drawn (`askedGeometry`), never written here.
+      pools.geometryPool =
+        pools.gpu === undefined ? bytes : Math.min(bytes, room('texturePool', Infinity))
       rebalance()
     },
     /** Bytes of GPU memory kept for texture pages; set it to change the envelope, within what
@@ -274,8 +279,7 @@ export function worldBudget(
   physics: PhysicsBudget,
 ) {
   const split = () => splitOf(pools)
-  /** A pool as it is drawn: the one the page asked within its share, else the share. */
-  const drawn = (key: PoolKey, shares = split()) => Math.min(pools[key] ?? shares[key], shares[key])
+  const drawn = (key: PoolKey, shares = split()) => drawnOf(pools, key, shares)
   const { schedule: rebalance } = microtaskOnce(() => {
     const shares = split()
     void session.explorer?.setMemoryBudgets({
@@ -283,10 +287,10 @@ export function worldBudget(
       texturePoolBytes: drawn('texturePool', shares),
     })
   })
-  /** What the GPU total leaves a pool beside the fixed shares and the other pool as asked. */
+  /** What the GPU total leaves a pool beside the fixed shares and the other pool as it is drawn. */
   const room = (other: PoolKey, ceiling: number) => {
     const shares = split()
-    return clamp(gpuOf(pools) - shares.fixed - (pools[other] ?? shares[other]), 1, ceiling)
+    return clamp(gpuOf(pools) - shares.fixed - drawn(other, shares), 1, ceiling)
   }
   /** Redraws both pools by the split of `gpu` on `canvas`, the grant of the session in place let
    *  go; a refused total changes nothing. The pools asked stay as asked: the split, read anew,
