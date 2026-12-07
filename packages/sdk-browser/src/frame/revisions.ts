@@ -106,8 +106,10 @@ export function createFrameHold(values: number, seenAt: number) {
      *  frame the hold draws. */
     firstMoved: (revisions: FrameRevisions) => firstMoved(kept, revisions),
     /** The frame entry read this view's camera moved: its pose, its projection or the viewport it
-     *  is drawn at (`CAUSE.viewMoved`, `viewChanged`), never a view setting nor a view the engine
-     *  breaks itself, which move the view revision alone. */
+     *  is drawn at (`CAUSE.viewMoved`), or another camera or a cut its host asked (`cameraCut`,
+     *  `enterFrame`). Never a view setting — the depth range or the quality threshold alone
+     *  (`viewQuality`), a camera post-process, … — nor a break the engine asks itself
+     *  (`cutView`, `placeMainView`), which move the view revision alone. */
     cameraMoved() {
       cameraMoves++
     },
