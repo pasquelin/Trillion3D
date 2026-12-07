@@ -9,7 +9,7 @@ import { displayOwed } from '../prepare/displayMoving.ts'
 import { presentHeld } from './present.ts'
 import { awaitsSlot } from './slot.ts'
 import { deviceAnswering, targetsAwaitedOn } from './deviceAnswer.ts'
-import { NOISE_PHASE, unsettledMask } from './unsettled.ts'
+import { CUT_MOVING, NOISE_PHASE, unsettledMask } from './unsettled.ts'
 import {
   dropDrawnFrame,
   noteDrawnFrame,
@@ -73,8 +73,9 @@ function movedBecause({ gate }: WebgpuPagesRuntime['run']) {
   return moved >= 0 ? BECAUSE.scene + moved : hold.unarmed
 }
 
-/** The reason a drawn image is named by (`DRAWN_BECAUSE`), -1 when it is held: the term (its index), the view that moved since its last image drawn (`viewMoved`: the cause,
- *  named before the work its move leaves unsettled, `cutMoving`), the first work unsettled, why the view does not stand (`movedBecause`), the noise's clock changed. */
+/** The reason a drawn image is named by (`DRAWN_BECAUSE`), -1 when it is held: the term (its index), `view` when the camera moved since the view's last image drawn
+ *  (`cameraMoving`) and nothing is unsettled but the cut it moves itself (`CUT_MOVING`: the cause, named before it), the first work unsettled, why the view does not stand
+ *  (`movedBecause`), the noise's clock changed. */
 function drawnBecause(
   run: WebgpuPagesRuntime['run'],
   term: number,
@@ -82,7 +83,7 @@ function drawnBecause(
   held: boolean,
 ) {
   if (term >= 0) return term
-  if (!held && run.gate.hold.viewMoved(run.gate.revisions)) return BECAUSE.view
+  if ((unsettled & ~CUT_MOVING) === 0 && run.gate.hold.cameraMoving) return BECAUSE.view
   if (unsettled) return BECAUSE.lost + lowestBit(unsettled)
   if (!held) return movedBecause(run)
   // A change of the clock itself (the light began, the temporal pass turned on) draws an image although the gate stands.
@@ -236,7 +237,7 @@ export function imageDrawn(rt: WebgpuPagesRuntime) {
     if (rt.views.active === rt.views.main) mainDrawn(run, composedImageNumber(rt))
   }
   asked.verdict = -1
-  run.gate.hold.drawn(run.gate.revisions)
+  run.gate.hold.drawn()
   run.gpuSelection?.posesDrawn()
 }
 
