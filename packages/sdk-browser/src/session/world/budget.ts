@@ -54,7 +54,13 @@ const gpuOf = (pools: Pools, canvas = pools.canvas, active = pools.activeGpu) =>
 const splitOf = (pools: Pools, at: Partial<Pools> & { active?: ActiveGpuMemory } = {}) => {
   const { canvas = pools.canvas, active = pools.activeGpu } = at
   const gpu = at.gpu ?? gpuOf(pools, canvas, active)
-  return splitMemoryBudget(gpu, at.cpu ?? pools.cpu ?? DEFAULT_CACHED_BYTES, canvas, active)
+  return splitMemoryBudget(
+    gpu,
+    at.cpu ?? pools.cpu ?? DEFAULT_CACHED_BYTES,
+    canvas,
+    active,
+    pools.geometryPool,
+  )
 }
 /**
  * What a session opens with: the pools as asked, and the world's page cache. Its admission
@@ -188,7 +194,7 @@ function budgetPools(
   return {
     /** How the two totals are shared: the shadow pool and the bounce probes at their largest, the
      *  effect chain's targets on the declared `canvas`, then half each to the geometry and texture
-     *  pools, the texture pool capped at its ceiling and the geometry pool given the rest; the
+     *  pools, capped at their ceilings — the texture pool's default, the geometry pool asked —; the
      *  decoded-page cache takes the whole CPU total, within which the session in place reserves its manifest tables, its transfer queue and the
      *  engine's cut tables. What the rule gives, before a pool set on its own. */
     get split() {
