@@ -4,6 +4,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
+import { packLight as packLightWgsl } from '../../../gpu/core/smallFloatWgsl.ts'
 import { screenIndirectWgsl } from '../../../lighting/bounce/screen/indirectWgsl.ts'
 import { occlusionShader } from './occlusionWgsl.ts'
 import { temporalShader } from './temporalWgsl.ts'
@@ -70,6 +71,7 @@ test('the history the last image kept is brought to this image’s pre-exposure,
       packLight: (rgb: Vec3) => number
     }>(temporalShader(1, [4, 2], false, 1), ['spKeptOf', 'packLight'], {
       sp: { projection: [1, change, 0, 0] },
+      historyIn: {},
       spBentUnpack: () => [0, 0, 1, 0.5],
       textureLoad: () => [
         word(packLight, [8, 4, 2]),
@@ -91,25 +93,26 @@ test('the history the last image kept is brought to this image’s pre-exposure,
 })
 
 test('the lighting reads the probes’ words out of the pre-exposure they are kept under', () => {
-  const now = 0.01
-  const { screenIndirectAt, screenRoughAt, screenBackAt, packLight } = shaderRun<{
+  const now = 0.25
+  const { packLight } = shaderRun<{ packLight: (rgb: Vec3) => number }>(
+    packLightWgsl,
+    ['packLight'],
+    {},
+  )
+  const words = [packLight([0.5, 0.25, 0.125]), packLight([1, 1, 1]), packLight([2, 2, 2]), 0]
+  const { screenIndirectAt, screenRoughAt, screenBackAt } = shaderRun<{
     screenIndirectAt: (coord: number[]) => number[]
     screenRoughAt: (coord: number[]) => number[]
     screenBackAt: (coord: number[]) => number[]
-    packLight: (rgb: Vec3) => number
-  }>(
-    screenIndirectWgsl(false),
-    ['screenIndirectAt', 'screenRoughAt', 'screenBackAt', 'packLight'],
-    {
-      view: { preExposure: [now, 1, 0, 0] },
-      textureDimensions: () => [4, 4],
-      textureLoad: () => words,
-    },
-  )
-  const words = [packLight([0.5, 0.25, 0.125]), packLight([1, 1, 1]), packLight([2, 2, 2]), 0]
-  assert.deepEqual(screenIndirectAt([1, 1]).slice(0, 3), [50, 25, 12.5])
-  assert.deepEqual(screenRoughAt([1, 1]), [100, 100, 100])
-  assert.deepEqual(screenBackAt([1, 1]), [200, 200, 200])
+  }>(screenIndirectWgsl(false), ['screenIndirectAt', 'screenRoughAt', 'screenBackAt'], {
+    view: { preExposure: [now, 1, 0, 0] },
+    screenIndirect: {},
+    textureDimensions: () => [4, 4],
+    textureLoad: () => words,
+  })
+  assert.deepEqual(screenIndirectAt([1, 1]).slice(0, 3), [2, 1, 0.5])
+  assert.deepEqual(screenRoughAt([1, 1]), [4, 4, 4])
+  assert.deepEqual(screenBackAt([1, 1]), [8, 8, 8])
 })
 
 test('the near bounce’s sample of the last image is put under this image’s pre-exposure', () => {
@@ -131,6 +134,7 @@ test('the near bounce’s sample of the last image is put under this image’s p
         sp: { frames: [0, 0, 0, 0], gi: [0, 0, most, 1] },
         view: { preExposure: [now, 1, 0, 0] },
         reflectionView: { radiance: [64, 64, 1, 1 / previous] },
+        reflectionImage: {},
         interleavedGradientNoise: () => 0.5,
         spHitHistory: () => ({ texel: [0, 0], expected: [0, 0, 0, 1], speed: 0, kept: true }),
         spKeptDepth: () => 0.5,
