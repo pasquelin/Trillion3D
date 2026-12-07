@@ -1,12 +1,15 @@
 import { candidates, importFacts, type ImportFacts } from './import-facts.ts'
 import { isUnitTest } from './unit-tests.ts'
+import { CHROME_PAGE_CHECK, CHROME_PROOF, chromePagesOf } from './chrome-pages.ts'
 
 // The unit tests a change can affect, as the "affected" selection of Bazel, Nx or Turborepo: the
 // tests of the changed file's own domain folder, and those that reach it by a chain of value
 // imports. Type-only imports run no code and are not followed. A named import through a barrel
 // also reaches the file that defines the name, so a chain never has to run through the barrel
 // itself; nor does it run through an aggregator that composes a whole subsystem, unless that
-// aggregator imports the changed file itself. A file's direct importers are always selected.
+// aggregator imports the changed file itself. A file's direct importers are always selected. The
+// check of the Chrome pages' imports, which reaches the pages by their proofs and not by an import
+// (`chrome-pages.ts`), is selected by a change to a proof or to any module a page reaches.
 
 /** Modules a file imports from which it is an aggregator: it composes a whole subsystem (the
  *  renderer, the world), so a test that drives it tests that subsystem, not each of its parts. */
@@ -102,15 +105,10 @@ function importGraph(files: Map<string, string>, changed: Set<string>): Map<stri
   return new Map([...files.keys()].map((file) => [file, node(file)]))
 }
 
-/** Whether running `entry` runs code of a `changed` file: a chain of value imports leads from it to
- *  one, through every module whatever its role. */
-export function reachesChanged(
-  files: Map<string, string>,
-  changed: Set<string>,
-  entry: string,
-): boolean {
-  const graph = importGraph(files, changed)
-  const reached = new Set([entry])
+/** Whether running one of `entries` runs code of a `changed` file: a chain of value imports leads
+ *  from it to one, through every module whatever its role. */
+function reaches(graph: Map<string, GraphNode>, changed: Set<string>, entries: Iterable<string>) {
+  const reached = new Set(entries)
   for (const file of reached) {
     if (changed.has(file)) return true
     for (const dependency of graph.get(file)?.dependencies ?? []) reached.add(dependency)
@@ -118,9 +116,42 @@ export function reachesChanged(
   return false
 }
 
+/** Whether running `entry` runs code of a `changed` file (`reaches`). */
+export function reachesChanged(
+  files: Map<string, string>,
+  changed: Set<string>,
+  entry: string,
+): boolean {
+  return reaches(importGraph(files, changed), changed, [entry])
+}
+
+/** Whether `changed` touches what the Chrome page check reads: a Chrome proof, or a module one of
+ *  its pages reaches. */
+function chromePagesChanged(
+  files: Map<string, string>,
+  graph: Map<string, GraphNode>,
+  changed: Set<string>,
+) {
+  const proofs = [...files.keys()].filter((file) => CHROME_PROOF.test(file))
+  return (
+    proofs.some((proof) => changed.has(proof)) ||
+    reaches(
+      graph,
+      changed,
+      proofs.flatMap((proof) => chromePagesOf(proof, files.get(proof)!)),
+    )
+  )
+}
+
 /** The unit tests `changed` can affect, sorted. */
 export function relatedTests(files: Map<string, string>, changed: Set<string>): string[] {
-  return affectedTests(importGraph(files, changed), changed)
+  const graph = importGraph(files, changed)
+  const tests = affectedTests(graph, changed)
+  return files.has(CHROME_PAGE_CHECK) &&
+    !tests.includes(CHROME_PAGE_CHECK) &&
+    chromePagesChanged(files, graph, changed)
+    ? [...tests, CHROME_PAGE_CHECK].sort()
+    : tests
 }
 
 /** The unit tests of `graph` that `changed` can affect, sorted. */
