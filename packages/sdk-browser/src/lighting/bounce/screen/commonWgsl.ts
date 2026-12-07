@@ -7,7 +7,6 @@ import {
   octWrapBorder,
 } from '../../../../../math/src/wgsl/octahedral.ts'
 import { slabPerspective } from '../../../../../math/src/wgsl/projection.ts'
-import { VIEW_PRE_EXPOSED_WGSL } from '../../../post/exposure/preWgsl.ts'
 import { hammersley16, rand3dPcg16 } from '../../../../../math/src/wgsl/sampling.ts'
 import {
   cosineLobeShader,
@@ -146,7 +145,7 @@ export const spCoefficientTexel = (extraAo: boolean) =>
  */
 const SP_DEPTHS = wgslBlock(
   'SP_DEPTHS',
-  [SP_REFLECTION, slabPerspective, WORLD_AT_WGSL, VIEW_PRE_EXPOSED_WGSL],
+  [SP_REFLECTION, slabPerspective, WORLD_AT_WGSL],
   `fn spDepthOf(p:vec3f)->f32{
  if(slabPerspective(reflectionView.slab)){return max(surfaceLinearDepth(p),1e-3);}
  return max(viewEyeDistance(p),1e-3);

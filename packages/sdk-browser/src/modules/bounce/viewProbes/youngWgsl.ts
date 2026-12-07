@@ -29,6 +29,7 @@ import {
   VIEW_PROBE_FORMATS as F,
   bindingTable,
 } from '../../../lighting/bounce/screen/viewProbeLayout.ts'
+import { VIEW_PRE_EXPOSED_WGSL } from '../../../post/exposure/preWgsl.ts'
 
 /** The young history's filter's bindings: the uniform, what the temporal pass wrote this image (the words, the shading and the depths), the
  *  filtered words written (`filtered`) and the history's words set aside (`aside`, the history's other turn, free once the temporal pass read
@@ -340,6 +341,7 @@ const SP_YOUNG = (bentNormal: boolean) =>
       unpackLight,
       ditherLight,
       makeFinite3,
+      VIEW_PRE_EXPOSED_WGSL,
       listWgsl({ name: 'youngTiles', group: 0, binding: B.tiles, entry: 'u32', append: false }),
       SP_LISTED_TILE,
     ],

@@ -27,6 +27,7 @@ import {
   bindingTable,
 } from '../../../lighting/bounce/screen/viewProbeLayout.ts'
 import { STILL_PAST_WGSL, spVectors } from '../../../lighting/bounce/screen/vectorsWgsl.ts'
+import { VIEW_PRE_EXPOSED_WGSL } from '../../../post/exposure/preWgsl.ts'
 
 /** The rays' bindings: the probes' records and pixels, the last image's probes and their filtered radiance, the probes'
  *  coefficients of the pixels' directions, the ray words written, the cascades and
@@ -71,7 +72,7 @@ const B = RAYS_BINDINGS.at
  */
 const SP_LIGHTING = wgslBlock(
   'SP_LIGHTING',
-  [ndcToPixel, luminance, STILL_PAST_WGSL],
+  [ndcToPixel, luminance, STILL_PAST_WGSL, VIEW_PRE_EXPOSED_WGSL],
   `const SP_HISTORY_MIN_WEIGHT_PROBE:f32=${VIEW_PROBE_CONSTANTS.importanceHistoryMinWeight};
 const SP_HISTORY_PLANE_SCALE:f32=${VIEW_PROBE_CONSTANTS.depthWeightScale};
 @group(0) @binding(${B.historyInfo}) var historyInfo:texture_2d<f32>;

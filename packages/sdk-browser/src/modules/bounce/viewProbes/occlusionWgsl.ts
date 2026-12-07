@@ -27,6 +27,7 @@ import {
   VIEW_PROBE_FORMATS as F,
   bindingTable,
 } from '../../../lighting/bounce/screen/viewProbeLayout.ts'
+import { VIEW_PRE_EXPOSED_WGSL } from '../../../post/exposure/preWgsl.ts'
 
 /** The occlusion's bindings: the image's normals and flags beside its depth, the occlusion written (as `F.occlusion` says; with the
  *  bent normal, `occlusionEntries` binds it as `F.bentOcclusion`). */
@@ -113,7 +114,7 @@ fn spHorizonCos(at:vec2f,P:vec3f,V:vec3f,depth:f32,invForeground:f32,low:f32,cur
  */
 const SP_HORIZON_LIGHT = wgslBlock(
   'SP_HORIZON_LIGHT',
-  [PI, fastAcos, SP_HIT_HISTORY, interleavedGradientNoise, makeFinite3],
+  [PI, fastAcos, SP_HIT_HISTORY, interleavedGradientNoise, makeFinite3, VIEW_PRE_EXPOSED_WGSL],
   `/** The colour of the last image at the sample: the light it lit it with, taken out of its pre-exposure, kept where the sample is in view of both images, the last image agrees with the depth
  *  it expects there (the history thickness of the light, widened or narrowed by the noise), held to the most a sample adds in its own pre-exposed light (the setting's unit), and put under this image's pre-exposure, as the probes keep every light. */
 fn spSampleColor(at:vec2f,Q:vec3f,z:f32)->vec3f{

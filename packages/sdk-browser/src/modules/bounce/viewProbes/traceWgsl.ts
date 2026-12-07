@@ -44,6 +44,7 @@ import {
   SP_THIN_FEATURE,
   SP_FIXED_TOLERANCE,
 } from '../../../lighting/bounce/screen/traceFeatureWgsl.ts'
+import { VIEW_PRE_EXPOSED_WGSL } from '../../../post/exposure/preWgsl.ts'
 
 /** The screen trace's bindings: the probes' records and pixels, the ray words, the last image's pixels (their depths, the ones it
  *  was lit at) and the surfaces' vectors, the radiance and ends written, the list the rays the screen left are
@@ -350,7 +351,7 @@ const spTraceScreenEntry = (
 ) =>
   wgslBlock(
     `SP_TRACE_SCREEN_ENTRY(${lanes}, ${hierarchical}, ${compaction})`,
-    [SCENE_RAYS_LIST, packLight, ditherLight, spCompact(compaction)],
+    [SCENE_RAYS_LIST, packLight, ditherLight, VIEW_PRE_EXPOSED_WGSL, spCompact(compaction)],
     `@group(0) @binding(${S.radiance}) var radianceOut:texture_storage_2d<${F.trace},write>;
 @group(0) @binding(${S.hit}) var hitOut:texture_storage_2d<${F.hit},write>;
 var<workgroup> sceneBase:u32;

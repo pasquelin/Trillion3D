@@ -37,6 +37,7 @@ import {
 import { SP_FAR_PENDING, SP_RAY_CONE, spListedRays } from './listedRaysWgsl.ts'
 import { spRays } from './traceWgsl.ts'
 import { spMoversWgsl } from './moversWgsl.ts'
+import { VIEW_PRE_EXPOSED_WGSL } from '../../../post/exposure/preWgsl.ts'
 
 /**
  * THE SCENE STAGE'S RAYS CAST THROUGH THE SCENE'S TRIANGLES (`traceTriangles`): the stage that answers the rays the screen left when
@@ -204,6 +205,7 @@ const traceTriangles = (
       SP_FAR_PENDING,
       ditherLight,
       packLight,
+      VIEW_PRE_EXPOSED_WGSL,
       spTracedLit(fog, light, programs, hitShaded),
     ],
     `@group(0) @binding(${T.radiance}) var radianceOut:texture_storage_2d<${F.trace},write>;
