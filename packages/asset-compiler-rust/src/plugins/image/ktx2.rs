@@ -41,6 +41,8 @@ mod format;
 mod header;
 mod keys;
 mod level;
+#[cfg(test)]
+pub(super) use level::inflations;
 
 pub(super) static KTX2: Ktx2 = Ktx2;
 pub(super) struct Ktx2;
