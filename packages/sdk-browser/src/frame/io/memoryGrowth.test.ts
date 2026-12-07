@@ -13,6 +13,9 @@ test('a live setMemoryBudgets above the old ceiling grows the pool in place', as
     assert.equal(rt.setup.slots, 1)
     assert.deepEqual(drawn(), ['3'], 'the root alone, for want of room')
     const rootBytes = rt.setup.geometryPool.allocatedBytes
+    const { placement, selectionRoots: roots } = rt.layout,
+      { pinned, uploadedBytes } = cache.stats()
+    assert.ok(cache.isPinned('3'), 'the root page the image draws is pinned')
     const report = await setWebgpuMemoryBudgets(rt, { geometryPoolBytes: 1 << 20 })
     assert.deepEqual([report.geometryPool.slots, report.geometryPool.clamp], [4, 'scene'])
     // The whole catalogue now fits: the new pool holds each page at its own size, in a buffer of
@@ -24,6 +27,16 @@ test('a live setMemoryBudgets above the old ceiling grows the pool in place', as
     assert.equal(report.transientBytes, rootBytes + held, 'the old pool beside the new')
     // The same session: its pool resized, nothing prepared again.
     assert.equal(rt.gpu.cache, cache)
+    // Every rank and every pin kept: the same placement tables and roots, the root page still
+    // resident and pinned — moved on the GPU, never read nor uploaded again.
+    assert.equal(rt.layout.placement, placement, 'the same placement tables')
+    assert.equal(rt.layout.selectionRoots, roots, 'the same roots, each at its rank')
+    assert.ok(cache.holds('3') && cache.isPinned('3'), 'the root page resident and pinned')
+    assert.deepEqual(
+      [cache.stats().pinned, cache.stats().uploadedBytes],
+      [pinned, uploadedBytes],
+      'no pin lost, no page uploaded again',
+    )
     await draw(4)
     assert.deepEqual(drawn().sort(), ['0', '1'], 'the finer clusters, once resident')
   } finally {
@@ -41,6 +54,9 @@ test('an allocation refusal during a grow leaves the pool and every table in pla
       bins: vis.gpuBins,
       pool: rt.setup.geometryPool,
       cache: gpu.cache,
+      // The cache keeps its identity through a resize: its buffer is the pool itself.
+      buffer: gpu.cache?.buffer,
+      pinned: gpu.cache?.stats().pinned,
     })
     const before = tables()
     for (const [name, held] of Object.entries(before))
