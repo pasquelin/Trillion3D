@@ -1,5 +1,8 @@
 // A sprite's quad turns to every camera (`SPRITE_WGSL`): its root's bounds, the cube of its farthest
-// corner in its own space, are grown by the reach its turn takes (`spriteTurnReach`), so that every
+// corner in its own space, hold the ball it turns in, read back in that space — along each axis as
+// far as it reaches there (`spriteTurnExtents`), the transparent list's box by axis (`spriteTurnBox`),
+// the root's by the least reach its mark carries that holds every axis (`spriteTurnReach`): 0 at a
+// uniform scale. So every
 // cut, the tree's leaves, the occlusion and the ray query — all of which read the root's mark — hold
 // the quad however it turns, whatever its world's scale: a sprite stretched to `scale(10, 10, 1)` seen
 // edge-on of its own plane included. The reach is the root's from its collection, and follows its
@@ -12,7 +15,13 @@ import { Quaternion } from '../../../../../sdk-core/src/world/math/quaternion.ts
 import { Vector3 } from '../../../../../sdk-core/src/world/math/vector3.ts'
 import { MARK_BITS } from '../../../visibility/shader/castingMark.ts'
 import { SPRITE_UNCULLED } from '../../../visibility/shader/spriteWgsl.ts'
-import { holdTurnReach, rootMark, spriteTurnReach, turnReachOf } from './rootReach.ts'
+import {
+  holdTurnReach,
+  rootMark,
+  spriteTurnExtents,
+  spriteTurnReach,
+  turnReachOf,
+} from './rootReach.ts'
 import type { ClusterRoot, PageRec } from '../../selection/types.ts'
 import { moveRootRows, type MovedRootTarget } from '../../../frame/render/movedRoot.ts'
 import { refreshBlendBounds } from '../../../blend/worlds.ts'
@@ -39,13 +48,20 @@ function holds(m: Matrix4, radius: number, reach: number) {
   return true
 }
 
-test("a sprite's turn reaches as far as its quad turns, whatever its world's scale", () => {
-  assert.ok(Math.abs(spriteTurnReach(world([1, 1, 1]).elements, 0.5) - 0.5) < 1e-12, 'unscaled')
+test("a sprite's turn reaches as far as its quad turns, by axis, and no farther than its cube where it holds", () => {
+  assert.equal(spriteTurnReach(world([1, 1, 1]).elements, 0.5), 0, 'unscaled: its cube holds it')
+  assert.equal(spriteTurnReach(world([3, 3, 3]).elements, 0.5), 0, 'a uniform scale: as well')
   const stretched = world([10, 10, 1])
+  const extents = spriteTurnExtents(stretched.elements, 0.5, new Float64Array(3))
+  assert.deepEqual(
+    Array.from(extents, (e) => Math.round(e * 1e9) / 1e9),
+    [0.5, 0.5, 5],
+    'by axis',
+  )
   const reach = spriteTurnReach(stretched.elements, 0.5)
-  assert.ok(Math.abs(reach - 5) < 1e-9, `stretched: ${reach}`)
+  assert.ok(Math.abs(reach - 4.5) < 1e-9, `the least that holds every axis: ${reach}`)
   assert.ok(holds(stretched, 0.5, reach), 'its cube grown holds the quad seen edge-on')
-  assert.equal(holds(stretched, 0.5, 0), false, 'its cube alone does not')
+  assert.equal(holds(stretched, 0.5, reach - 1e-3), false, 'no less does')
   const turned = new Quaternion().setFromAxisAngle(new Vector3(1, 2, 3).normalize(), 0.7)
   for (const scale of [
     [0.2, 3, 1],
@@ -68,21 +84,21 @@ const rootAt = (m: Matrix4, mark: number) =>
   }) as unknown as ClusterRoot<PageRec>
 
 test('a sprite root takes its turn reach and sends it as its world moves; no other root does', () => {
-  const m = world([1, 1, 1]),
+  const m = world([10, 10, 1]),
     sprite = rootAt(m, MARK_BITS.sprite)
-  assert.ok(Math.abs(turnReachOf(sprite) - 0.5) < 1e-12, 'a sprite that shrinks with distance')
+  assert.ok(Math.abs(turnReachOf(sprite) - 4.5) < 1e-9, 'a sprite that shrinks with distance')
   assert.equal(turnReachOf(rootAt(m, MARK_BITS.sprite | SPRITE_UNCULLED)), 0, 'kept on screen')
   assert.equal(turnReachOf(rootAt(m, 0)), 0, 'no sprite')
   const sent: number[][] = []
   const selection = { markWorld: (rank: number, mark: number) => void sent.push([rank, mark]) }
   assert.equal(holdTurnReach(sprite, selection, 3), true, 'its first reach')
-  assert.ok(Math.abs(sprite.reach! - 0.5) < 1e-12)
+  assert.ok(Math.abs(sprite.reach! - 4.5) < 1e-9)
   assert.deepEqual(sent, [[3, rootMark(sprite)]], 'its mark sent with it')
   assert.equal(holdTurnReach(sprite, selection, 3), false, 'unmoved: nothing sent')
-  m.copy(world([10, 10, 1]))
+  m.copy(world([1, 1, 1]))
   sprite.deformReach = 1
-  assert.equal(holdTurnReach(sprite, selection, 3), true, 'stretched')
-  assert.ok(Math.abs(sprite.reach! - 6) < 1e-9, 'its turn added to its deformation')
+  assert.equal(holdTurnReach(sprite, selection, 3), true, 'unstretched')
+  assert.equal(sprite.reach, 1, 'its deformation alone')
   assert.equal(sent.length, 2)
 })
 
@@ -99,11 +115,11 @@ test('a sprite stretched as it moves sends its grown reach with its move (`moveR
   } as unknown as MovedRootTarget
   m.copy(world([10, 10, 1]))
   moveRootRows(rt, sprite, 2)
-  assert.ok(Math.abs(sprite.reach! - 5) < 1e-9, `its reach at its new world: ${sprite.reach}`)
+  assert.ok(Math.abs(sprite.reach! - 4.5) < 1e-9, `its reach at its new world: ${sprite.reach}`)
   assert.deepEqual(sent, [rootMark(sprite)], 'its mark sent once')
 })
 
-test("a transparent sprite's world box holds its quad turned, by the same reach", () => {
+test("a transparent sprite's world box holds its quad turned, by axis", () => {
   const stretched = world([10, 10, 1])
   const item = (sizeAttenuation: boolean) =>
     ({
@@ -114,9 +130,11 @@ test("a transparent sprite's world box holds its quad turned, by the same reach"
     }) as unknown as BlendGpuItem
   const shrinking = item(true)
   refreshBlendBounds(shrinking)
-  // Seen edge-on, its quad reaches 5 along z from its origin at z = 7: its box holds it.
+  // Seen edge-on, its quad reaches 5 along z from its origin at z = 7: its box holds it, and is
+  // grown on that axis alone — along x and y its cube already reaches 5.
   const box = shrinking.bounds!
   assert.ok(box[2]! <= 2 && box[5]! >= 12, `along z: ${box[2]}, ${box[5]}`)
+  assert.ok(box[0]! >= -1.001 && box[3]! <= 9.001, `along x, its cube's: ${box[0]}, ${box[3]}`)
   const kept = item(false)
   refreshBlendBounds(kept)
   assert.ok(kept.bounds![5]! < 8, 'one kept on screen is never culled by its box: left as it is')

@@ -76,7 +76,8 @@ test('the CPU and GPU cuts keep a stretched sprite seen edge-on of its plane whe
   cam.updateMatrixWorld()
   assert.ok(cpuUrls(stretched, 0, cam).length > 0, 'the CPU cut selects it')
   // The GPU cut grows its planes by the reach its mark carries (below), packed with the root.
-  assert.ok(roots[0].reach! >= 10 * radius, `its turn reach: ${roots[0].reach}`)
+  // Its cube grown to the 10 radii its quad turns across the view: 9 more.
+  assert.ok(roots[0].reach! >= 9 * radius, `its turn reach: ${roots[0].reach}`)
   assert.equal(dag.mark[0], rootMark(roots[0]), 'its mark carries it to the GPU cut')
   stretched.geometry.dispose()
 })
