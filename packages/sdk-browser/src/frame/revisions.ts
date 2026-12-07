@@ -88,8 +88,10 @@ export function createFrameHold(values: number, seenAt: number) {
   // Why the hold does not stand since its last keep (`unarmed`); whether `causes` holds a bit.
   let unarmed: number = BECAUSE.firstImage,
     caused = false
-  // The view revision of the last image drawn (`drawn`), -1 before the first.
-  let drawnView = -1
+  // The camera's moves read at frame entry (`cameraMoved`), and their count at the last image
+  // drawn (`drawn`), -1 before the first.
+  let cameraMoves = 0,
+    drawnMoves = -1
   const same = (revisions: FrameRevisions) => firstMoved(kept, revisions) < 0
   const hold = joined({
     sample,
@@ -103,13 +105,19 @@ export function createFrameHold(values: number, seenAt: number) {
     /** The first revision that moved since the retained frame (`firstMoved`): asked only of a
      *  frame the hold draws. */
     firstMoved: (revisions: FrameRevisions) => firstMoved(kept, revisions),
-    /** True when the view's revision moved since the last image drawn, kept or not, false before
-     *  the first: the camera, the projection, the resolution or a quality setting
-     *  (`FrameRevisions.view`). */
-    viewMoved: (revisions: FrameRevisions) => drawnView >= 0 && drawnView !== revisions.view,
-    /** An image of this view was drawn at `revisions` (`imageDrawn`), kept or not. */
-    drawn(revisions: FrameRevisions) {
-      drawnView = revisions.view
+    /** The frame entry read this view's camera moved: its pose, its projection or the viewport it
+     *  is drawn at (`CAUSE.viewMoved`, `viewChanged`), never a view setting nor a view the engine
+     *  breaks itself, which move the view revision alone. */
+    cameraMoved() {
+      cameraMoves++
+    },
+    /** An image of this view was drawn (`imageDrawn`), kept or not. */
+    drawn() {
+      drawnMoves = cameraMoves
+    },
+    /** True when the camera moved since this view's last image drawn, false before the first. */
+    get cameraMoving() {
+      return drawnMoves >= 0 && drawnMoves !== cameraMoves
     },
     /** True when the last two retained frames produced exactly the same work. */
     get stable() {

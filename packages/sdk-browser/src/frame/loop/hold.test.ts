@@ -248,10 +248,18 @@ test('an image after a change, kept once, confirms it; one whose last two images
   assert.equal(rt.run.drawnBecause, 'unstable', 'the last two images’ work differed')
 })
 
+/** The frame entry's read of the camera (`viewChanged`), moved `step` along its view's x first, at
+ *  the quality threshold `error`. */
+function seeCamera(rt: WebgpuPagesRuntime, step = 0, error = 1) {
+  const { gate } = rt.run
+  gate.cam.view[12] += step
+  gate.viewChanged(gate.cam, [4, 4], error)
+}
+
 test('a camera that moves draws its image for the view, the cut it moves owed by it all the same', () => {
-  const { rt, device } = establishedRt()
-  // The camera moved: its view revision, and the cut taken under the camera before it (`cutMoving`).
-  rt.run.gate.breakView(CAUSE.viewMoved)
+  const { rt, device } = establishedRt((made) => seeCamera(made))
+  // The camera moved, and the cut was taken under the camera before it (`cutMoving`).
+  seeCamera(rt, 1)
   rt.run.cutPosesHeld = false
   assert.equal(holdFrame(rt, device), false)
   assert.equal(rt.run.drawnBecause, 'view', 'the view moved: the cause, before the cut it moves')
@@ -260,14 +268,6 @@ test('a camera that moves draws its image for the view, the cut it moves owed by
   assert.equal(holdFrame(rt, device), false)
   assert.equal(rt.run.drawnBecause, 'cutMoving', 'a view that stands, its cut still moving')
 })
-
-/** The frame entry's read of the camera (`viewChanged`), moved `step` along its view's x first, at
- *  the quality threshold `error`. */
-function seeCamera(rt: WebgpuPagesRuntime, step = 0, error = 1) {
-  const { gate } = rt.run
-  gate.cam.view[12] += step
-  gate.viewChanged(gate.cam, [4, 4], error)
-}
 
 test('a camera that stood since the image drawn before names its cut, though that image was never kept', () => {
   const { rt, device } = establishedRt((made) => seeCamera(made))
