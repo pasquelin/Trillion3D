@@ -67,6 +67,18 @@ function ownAddress(url: string) {
   return own.href
 }
 
+/**
+ * `load`, a module's dynamic import, given the address `onDemand` passes once a fetch of its chunk
+ * failed — the chunk's, of its own (`ownAddress`) —: that address imported as it is, past the
+ * bundle's folding.
+ */
+export const orOwnAddress =
+  <M>(load: () => Promise<M>) =>
+  (address?: string) =>
+    address === undefined
+      ? load()
+      : (import(/* webpackIgnore: true */ /* @vite-ignore */ address) as Promise<M>)
+
 /** A failed import, as it is judged (`judged`): the address its error names, its origin, its mark
  *  (`importSent`), its family's refusal of the round before, and whether an `'untellable'` verdict
  *  would end it (`last`, `link.judge`). */
@@ -268,7 +280,7 @@ async function imported<M>(
  * has not arrived: what uses it waits for it first (`families.ts`).
  * @param family - The family's name, which its refusal names.
  * @param load - The module's dynamic import, a relative specifier as the bundle folds it; given an
- *   address — its chunk's, of its own (`ownAddress`) —, the import of that address.
+ *   address — its chunk's, of its own (`ownAddress`) —, the import of that address (`orOwnAddress`).
  * @param refused - Told each final refusal, the page's error channel.
  */
 export function onDemand<M>(
