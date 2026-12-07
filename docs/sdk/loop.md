@@ -258,12 +258,12 @@ controller, the hooks' `delta` and `time`, and the world's sounds. Each frame's 
 display's interval, one running interval after the loop slept, or the fixed time step — are mapped
 through it:
 
-| Member               | Does                                                                                                                                                                                                                         |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `time`               | the world's seconds at its last frame, read only                                                                                                                                                                             |
+| Member               | Does |
+| - | - |
+| `time`               | the world's seconds at its last frame, read only |
 | `paused`             | `true` stands every clocked part; the world is still drawn, its camera moved by the page or a gesture, the image's own clock (a graph's `time` with `ignorePause`, the temporal noise) runs on; a sound marked `ui` plays on |
-| `timeDilation`       | how fast the world's time runs against the real time, a factor of no unit, from `0.0001` to `20` (0.25: slow motion, a sound's pitch with it)                                                                                |
-| `onChange(listener)` | tells each pause, resume and dilation; returns its remover                                                                                                                                                                   |
+| `timeDilation` | how fast the world's time runs against the real time, a factor of no unit, from `0.0001` to `20` (0.25: slow motion, a sound's pitch with it) |
+| `onChange(listener)` | tells each pause, resume and dilation; returns its remover |
 
 A change asks a frame; a world whose clock is never touched pays a product a frame for it. Each
 part's own clock still multiplies it: `world.physics.paused` and `timeScale`, a particle effect's
