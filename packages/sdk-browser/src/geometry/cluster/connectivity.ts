@@ -20,7 +20,7 @@ import { waited } from '../../../../sdk-core/src/runtime/sharedRead.ts'
 import { signalWith } from '../../../../sdk-core/src/runtime/followSignal.ts'
 import { createListeners } from '../../../../sdk-core/src/runtime/listeners.ts'
 import { ladder } from './readBackoff.ts'
-import { probeOutcome, type ProbeOutcome } from './probe.ts'
+import { probeOutcome, type ProbeAnswer, type ProbeOutcome } from './probe.ts'
 import { hearPolicy } from './policyRefusals.ts'
 import { reportsUp, reportUp } from './linkReport.ts'
 
@@ -233,12 +233,13 @@ async function probed(gate: Gate) {
  *  one was silent, else `'untellable'`.
  *  `signal` aborting rejects with its reason. Decided, its address's
  *  probe still out is let go (`stop`): no request is left open behind it; the gate's, shared, runs
- *  on for its gate. */
+ *  on for its gate. What `url`'s own probe heard is told to `heard` (`probeOutcome`). */
 function judged(
   gate: Gate,
   url: string | undefined,
   signal: AbortSignal | undefined,
   hasty: boolean,
+  heard?: (answer: ProbeAnswer) => void,
 ) {
   const stop = new AbortController()
   return new Promise<Verdict>((resolve, reject) => {
@@ -255,7 +256,7 @@ function judged(
         end(address === 'silent' || origin === 'silent' ? undefined : 'untellable')
     }
     if (url !== undefined)
-      probeOutcome(url, signalWith(stop.signal, signal)).then(
+      probeOutcome(url, signalWith(stop.signal, signal), heard).then(
         (said) => ((address = said), settle()),
         failed,
       )
@@ -334,7 +335,8 @@ export const link = {
    * (`../../session/host/onDemand.ts`), `hasty`: it needs no more than an answer, and its chunk is
    * no address for its gate's probe — a read's tells more. `last`: an `'untellable'` verdict ends
    * the caller, who will wait at the gate no more — it closes nothing, no wait left shown for it.
-   * `signal` aborting rejects with its reason.
+   * `signal` aborting rejects with its reason. What `url`'s probe heard — its status, its type —
+   * is told to `heard`.
    */
   async judge(
     origin: string,
@@ -342,8 +344,9 @@ export const link = {
     signal?: AbortSignal,
     hasty = false,
     last = false,
+    heard?: (answer: ProbeAnswer) => void,
   ) {
-    const verdict = offline() ? undefined : await judged(gateOf(origin), url, signal, hasty)
+    const verdict = offline() ? undefined : await judged(gateOf(origin), url, signal, hasty, heard)
     const waits = verdict === undefined || (verdict === 'untellable' && !last)
     if (waits) link.close(origin, hasty ? undefined : url)
     return verdict

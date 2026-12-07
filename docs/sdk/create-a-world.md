@@ -448,12 +448,14 @@ decides, at the first answer: silent or offline, the gate closes and the import 
 long as the network is down — `world.loading` says « Waiting for <host> » (`network`) — and goes
 again at the gate's next opening; its origin answered, it goes again at once, and failing again
 so, the chunk is absent or broken: `FAMILY_LOAD_FAILED` (`T3D-E090`, `details.family`). Some
-browsers keep a failed import's failure and never fetch that module again: in the CDN bundle, which
-names each family's chunk, an import whose fetch failed goes again to an address of that chunk's
-own (a fragment the server never sees), so the family lands once the network is back; a module the
-chunk imports, failed so, no such address renews: the chunk served, that refusal says so
-(`details.keptDependency`), and only a reload of the page fetches it again. Outside the CDN bundle
-(the module tree, another bundler's chunks) the import goes again as it is. Where the
+browsers keep a failed import's failure and never fetch that module again: an import whose fetch
+failed goes again to an address of its chunk's own (a fragment the server never sees) — the chunk
+the CDN bundle names for that family, else the module the failure's words name; Safari's name
+none, so outside the bundle its import goes again as it is —, and the family lands once the network
+is back. A module the chunk imports, failed so, no such address renews: the chunk served as
+JavaScript and each chunk of the bundle it imports answering, that refusal says so
+(`details.keptDependency`) and only a reload of the page fetches it again; one of them absent or
+of another type is named, absent or broken. Where the
 page's policy lets no probe of that origin tell (`connect-src` leaving it out), the import is its
 own probe, sent again at each of the gate's waits; the browser online, once those waits reached
 their longest (about half a minute), it is `FAMILY_LOAD_FAILED` too, its message saying no probe
