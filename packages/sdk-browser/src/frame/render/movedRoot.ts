@@ -3,6 +3,7 @@ import { matrixWindingCw } from '../../../../math/src/matrix/orientation.ts'
 import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
 
 import { noteWorldMoved } from './movedWorlds.ts'
+import { holdTurnReach } from '../../geometry/dag/placement/rootReach.ts'
 import { extendSpan } from '../../../../math/src/sequence/span.ts'
 import { noteRootWorld } from '../../placement/roots/rootWorlds.ts'
 import { worldMoved, worldVersion } from '../../geometry/selection/rootWorld.ts'
@@ -11,7 +12,9 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 /** What a moved root rewrites: the memos its world feeds, its transparent entries' corners, and the
  *  runtime's list of moved placements, which names it (`movedWorlds.ts`). */
 export type MovedRootTarget = Pick<WebgpuPagesRuntime, 'rootWorlds'> & {
-  run?: Parameters<typeof noteWorldMoved>[0]
+  run?: Parameters<typeof noteWorldMoved>[0] & {
+    gpuSelection?: Parameters<typeof holdTurnReach>[0]
+  }
   blendState: {
     occlusionEpoch: number
     occlusionMoved?: { from: number; to: number }
@@ -22,7 +25,7 @@ export type MovedRootTarget = Pick<WebgpuPagesRuntime, 'rootWorlds'> & {
 
 /**
  * The world of one placement moved: only what reads it follows, and no word of a cluster is
- * written here. Its CPU box and stretch are taken again when read (`worldMoved`); its world goes to
+ * written here; a sprite's turn reach is taken at it, its mark sent when it moved (`holdTurnReach`). Its CPU box and stretch are taken again when read (`worldMoved`); its world goes to
  * the GPU (`rootWorlds.ts`), which the decode of the clusters it draws reads (`../../visibility/decode/`),
  * and the winding that picks each cluster's face mode is taken from it there. Placement `rank` is
  * named beside that send: its world alone goes up to the cut (`movedWorlds.ts`), and the GPU cut's
@@ -32,6 +35,8 @@ export type MovedRootTarget = Pick<WebgpuPagesRuntime, 'rootWorlds'> & {
 export function moveRootRows(rt: MovedRootTarget, root: ClusterRoot<PageRec>, rank: number) {
   worldMoved(root, rank)
   if (rt.run) noteWorldMoved(rt.run, rank)
+  // A sprite's quad turns past its bounds as far as its new world's scale takes it.
+  holdTurnReach(rt.run?.gpuSelection, rank, root)
   noteRootWorld(rt, rank)
   poseEntries(rt, root)
   // Its winding is taken at its new world version (`winding.ts`).

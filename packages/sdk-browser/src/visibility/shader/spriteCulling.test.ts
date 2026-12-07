@@ -1,5 +1,7 @@
 // A sprite that keeps its size on screen grows with its view depth, so no fixed world bound
-// holds its quad: its root is never culled by a camera cut (`neverCulled`, `SPRITE_UNCULLED`).
+// holds its quad: its root is never culled by a camera cut (`neverCulled`, `SPRITE_UNCULLED`). One
+// that shrinks with distance is kept wherever its quad, turned to the camera, is in view, however
+// its world stretches it: its bounds grow by its turn's reach (`turnReachOf`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
@@ -14,6 +16,7 @@ import { DAG_SELECTION_SHADER } from '../../geometry/dag/shader/selectionShader.
 import { primitiveFrameWords, primitiveWordAt } from '../../geometry/dag/worlds/worlds.ts'
 import { neverCulled, spriteMark } from './spriteWgsl.ts'
 import { MARK_WORD } from '../../geometry/dag/frameTable.ts'
+import { rootMark } from '../../geometry/dag/placement/rootReach.ts'
 
 /** The test DAG worn as a sprite, its record's sprite facts written in place; `hierarchical` gives
  *  it its culling hierarchy. */
@@ -58,6 +61,25 @@ for (const hierarchical of [false, true])
     constant.geometry.dispose()
     attenuated.geometry.dispose()
   })
+
+test('the CPU and GPU cuts keep a stretched sprite seen edge-on of its plane where its turned quad is in view', () => {
+  const stretched = spriteFixture(true)
+  stretched.mesh.scale.set(10, 10, 1)
+  stretched.mesh.updateMatrixWorld(true)
+  const { roots, dag } = packed(stretched),
+    radius = Math.max(...Array.from(roots[0].localBox!, Math.abs))
+  // Looking down −x from far off, 3 radii toward −z: the camera's right is −z, along which its quad
+  // turns 10 radii, where the box in its plane, z = 0, lies outside so narrow a view.
+  const cam = G.perspectiveCamera(1, 1, 0.1, 1e6)
+  cam.position.set(200 * radius, 0, -3 * radius)
+  cam.lookAt(-1e6, 0, -3 * radius)
+  cam.updateMatrixWorld()
+  assert.ok(cpuUrls(stretched, 0, cam).length > 0, 'the CPU cut selects it')
+  // The GPU cut grows its planes by the reach its mark carries (below), packed with the root.
+  assert.ok(roots[0].reach! >= 10 * radius, `its turn reach: ${roots[0].reach}`)
+  assert.equal(dag.mark[0], rootMark(roots[0]), 'its mark carries it to the GPU cut')
+  stretched.geometry.dispose()
+})
 
 test('the GPU cut reads the mark behind the record shift and opens its planes to the camera only', () => {
   const fixture = spriteFixture(false)

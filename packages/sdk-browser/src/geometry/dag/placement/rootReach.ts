@@ -4,6 +4,8 @@ import { wgslF32 } from '../../../../../math/src/wgsl/number.ts'
 import { REACH_UNBOUNDED } from './placementTree.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import type { ClusterRoot, PageRec } from '../../selection/types.ts'
+import { MARK_BITS } from '../../../visibility/shader/castingMark.ts'
+import { SPRITE_UNCULLED } from '../../../visibility/shader/spriteWgsl.ts'
 
 /** THE MARK WORD A ROOT SENDS THE GPU CUT (`markWorld`): its `mark` with its deformation `reach`
  *  in the high sixteen bits — the smallest half float at or above it (`halfCeilBits`): a reach the
@@ -13,17 +15,77 @@ import type { ClusterRoot, PageRec } from '../../selection/types.ts'
 export const rootMark = ({ mark = 0, reach = 0 }: { mark?: number; reach?: number }) =>
   ((mark & 0xffff) | (halfCeilBits(reach) << 16)) >>> 0
 
+/** The selection a root's mark word is sent to (`GpuSelection.markWorld`). */
+type MarkSink = { markWorld(rank: number, mark: number): void }
+
 /** THE ONE WRITER OF A ROOT'S REACH (`ClusterRoot.reach`), the sum of what its deformation moves a
- *  vertex (`deformReach`, `holdReach`) and what its surfaces' offsets may (`offsetReach`,
- *  `holdOffsetReach`): root `rank` reaches that far from where its pages are bounded, which the CPU
+ *  vertex (`deformReach`, `holdReach`), what its surfaces' offsets may (`offsetReach`,
+ *  `holdOffsetReach`) and how far a sprite's quad turns past its bounds (`turnReach`,
+ *  `holdTurnReach`): root `rank` reaches that far from where its pages are bounded, which the CPU
  *  cut reads there and the GPU cut in its mark word (`rootMark`), sent again only when it changes.
  *  Returns whether it changed. */
-function sendReach(rt: WebgpuPagesRuntime, rank: number, root: ClusterRoot<PageRec>) {
-  const total = (root.deformReach ?? 0) + (root.offsetReach ?? 0)
+function sendReach(selection: MarkSink | undefined, rank: number, root: ClusterRoot<PageRec>) {
+  const total = (root.deformReach ?? 0) + (root.offsetReach ?? 0) + (root.turnReach ?? 0)
   if (total === (root.reach ?? 0)) return false
   root.reach = total
-  rt.run.gpuSelection?.markWorld(rank, rootMark(root))
+  selection?.markWorld(rank, rootMark(root))
   return true
+}
+
+/**
+ * THE REACH OF A SPRITE'S TURN: every raster turns its quad to face the camera (`SPRITE_WGSL`), its
+ * corners at most `radius` from its origin in its plane, scaled by the lengths of the world's first
+ * two axes — a ball about its origin in the world of `radius` times the larger. Its bounds are the
+ * cube of `radius` in its own space (`drawnSprite`), which the world takes through its scale: grown
+ * on every side by the reach answered, that box holds the ball read back in its own space — along
+ * each axis its radius times that row of the world's inverse —, whatever the scale and however the
+ * quad turns; a flat box as well. 1 · `radius` at a uniform scale; infinite for a world with no
+ * inverse, which no box holds. `world` is column-major, its linear part read alone.
+ */
+export function spriteTurnReach(world: ArrayLike<number>, radius: number) {
+  const a = [world[0]!, world[1]!, world[2]!],
+    b = [world[4]!, world[5]!, world[6]!],
+    c = [world[8]!, world[9]!, world[10]!]
+  const cross = (u: number[], v: number[]) => [
+    u[1]! * v[2]! - u[2]! * v[1]!,
+    u[2]! * v[0]! - u[0]! * v[2]!,
+    u[0]! * v[1]! - u[1]! * v[0]!,
+  ]
+  // The inverse's rows are the crosses of the other two axes over the determinant.
+  const rows = [cross(b, c), cross(c, a), cross(a, b)]
+  const det = Math.abs(a[0]! * rows[0]![0]! + a[1]! * rows[0]![1]! + a[2]! * rows[0]![2]!)
+  if (!(det > 0)) return Infinity
+  const far = radius * Math.max(Math.hypot(a[0]!, a[1]!, a[2]!), Math.hypot(b[0]!, b[1]!, b[2]!))
+  return (far * Math.max(...rows.map((row) => Math.hypot(row[0]!, row[1]!, row[2]!)))) / det
+}
+
+/** The turn reach of `root` at its world (`spriteTurnReach`): a sprite that shrinks with distance's,
+ *  its radius its local cube's half-width; none for one kept on screen — no box bounds it, and no cut
+ *  culls it (`SPRITE_UNCULLED`) — nor for any other root. */
+export function turnReachOf(root: ClusterRoot<PageRec>) {
+  const mark = root.mark ?? 0,
+    box = root.localBox
+  if (!(mark & MARK_BITS.sprite) || mark & SPRITE_UNCULLED || !box) return 0
+  return boxTurnReach(root.world.elements, box)
+}
+
+/** `spriteTurnReach` of a sprite bounded by the cube `box` (six bounds flat, from `at`): its radius
+ *  the cube's half-width, its farthest bound from its origin. */
+export function boxTurnReach(world: ArrayLike<number>, box: ArrayLike<number>, at = 0) {
+  let radius = 0
+  for (let k = 0; k < 6; k++) radius = Math.max(radius, Math.abs(box[at + k]!))
+  return spriteTurnReach(world, radius)
+}
+
+/** Root `rank`'s turn reach at its world as it stands (`turnReachOf`), sent to `selection` with its
+ *  mark when the sum moved (`sendReach`): at its collection, and each time its world moves. */
+export function holdTurnReach(
+  selection: MarkSink | undefined,
+  rank: number,
+  root: ClusterRoot<PageRec>,
+) {
+  root.turnReach = turnReachOf(root)
+  return sendReach(selection, rank, root)
 }
 
 /** A reach that is not a number bounds nothing: unbounded, as the GPU's cap reads it
@@ -39,14 +101,14 @@ export function holdReach(rt: WebgpuPagesRuntime, rank: number, reach: number) {
   // maps that do not grow its bounds by the offsets' (`pagedShadowOffsetGrows`).
   if (root.deformReach !== held) rt.lights.mobility.touch(rank)
   root.deformReach = held
-  return sendReach(rt, rank, root)
+  return sendReach(rt.run.gpuSelection, rank, root)
 }
 
 /** Root `rank`'s offsets move a vertex up to `reach` (`sendReach`), in its units. */
 export function holdOffsetReach(rt: WebgpuPagesRuntime, rank: number, reach: number) {
   const root = rt.layout.selectionRoots[rank]
   root.offsetReach = boundedReach(reach)
-  return sendReach(rt, rank, root)
+  return sendReach(rt.run.gpuSelection, rank, root)
 }
 
 /** The reach a mark word carries (`rootMark`), read in WGSL: infinite past every finite one. */

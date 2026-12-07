@@ -243,11 +243,13 @@ export type ClusterRoot<T> = {
    *  absent on one that does not deform (#357). */
   deformation?: { joints: number[]; targets: number[]; still?: number[]; softVertices?: number }
   /** How far its deformation moves a vertex this frame, in its units
-   *  (`../../modules/deformation/frame.ts`), and how far its surfaces' offsets may
-   *  (`../../frame/render/offsetReach.ts`): absent or zero at rest. Their sum is `reach`, which
-   *  every cut grows its bounds by (`holdReach`). */
+   *  (`../../modules/deformation/frame.ts`), how far its surfaces' offsets may
+   *  (`../../frame/render/offsetReach.ts`), and how far a sprite's quad turns past its bounds
+   *  (`turnReach`, `../dag/placement/rootReach.ts`): absent or zero at rest. Their sum is `reach`,
+   *  which every cut grows its bounds by (`holdReach`). */
   deformReach?: number
   offsetReach?: number
+  turnReach?: number
   reach?: number
   /** The surface its placement wears. */
   worn?: RootWorn

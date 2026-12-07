@@ -19,6 +19,7 @@ import type { DrawSource } from './drawSource.ts'
 import { rowCasting, rowDrawDistance } from '../../placement/rows/rows.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { pagesBlend } from './collectBlend.ts'
+import { holdTurnReach } from '../dag/placement/rootReach.ts'
 import { unaddressedPage } from '../rows/page/pageSlots.ts'
 /** One primitive drawn by pages: its source mesh, the surface it wears, its records and shape —
  *  shared by every placement. */
@@ -74,6 +75,9 @@ function rootsOf(drawn: Drawn, placed: readonly Placed[], roots: ClusterRoot<Pag
         withCasting(spriteMark(surface), placement ? rowCasting(placement) : source.casting) ||
         undefined,
     }
+    // A sprite's quad turns past its bounds as far as its world's scale takes it: its reach from the
+    // first, its mark packed with it (no selection to send it to yet).
+    holdTurnReach(undefined, -1, root)
     roots.push(root)
   }
 }

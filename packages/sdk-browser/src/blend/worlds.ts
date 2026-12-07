@@ -6,6 +6,7 @@ import { sameMatrixBits } from '../../../math/src/matrix/matrixElements.ts'
 import { resized } from '../../../math/src/sequence/resized.ts'
 import { readHostBox } from '../scene/host/world/bounds.ts'
 import type { BlendGpuItem, WebgpuBlendState } from './state.ts'
+import { boxTurnReach } from '../geometry/dag/placement/rootReach.ts'
 
 /** The local box an item's triangles lie in, six bounds into `out` from `at`: its pages' box
  *  (`pageBox`) when known, else its geometry's; false, `out` untouched, when it knows neither. */
@@ -26,16 +27,31 @@ export function readItemBox(
  * same function sets the first frame's box and the one that follows a move, so a box cannot
  * describe a placement other than the draw.
  *
+ * A sprite's box is grown first by the reach its quad turns past it (`boxTurnReach`), as its root's.
  * `worldBox` is allocated once per item and never per frame. An empty or non-finite box drops
  * `bounds`: without a box, the frustum never rejects the item — a transparent does not vanish
  * because its bounds are doubtful.
  */
-export function refreshBlendBounds(item: BlendGpuItem) {
+export function refreshBlendBounds(
+  item: Pick<
+    BlendGpuItem,
+    'worldBox' | 'pageBox' | 'sourceGeometry' | 'matrix' | 'surface' | 'bounds'
+  >,
+) {
   const box = item.worldBox
   if (!box) return
   if (!readItemBox(item, box, 0)) {
     item.bounds = undefined
     return
+  }
+  // A sprite's quad turns past its box as far as its world's scale takes it, as a root's does: its
+  // box is grown by the same reach (`boxTurnReach`). One kept on screen is never culled by it.
+  if (item.surface.sprite?.sizeAttenuation) {
+    const reach = boxTurnReach(item.matrix.elements, box)
+    for (let a = 0; a < 3; a++) {
+      box[a] -= reach
+      box[3 + a] += reach
+    }
   }
   boxTransform(box, 0, box, 0, item.matrix.elements)
   item.bounds = !boxIsEmpty(box, 0) && allFinite(box) ? box : undefined
