@@ -113,8 +113,8 @@ export function cutView(core: GateState) {
 }
 
 /** Rereads this frame's view: the engine camera, the viewport when known, the quality threshold;
- *  returns true if any of its numbers moved, breaking its hold with what moved (`viewMoved`,
- *  `viewQuality`). */
+ *  returns true if any of its numbers moved, breaking its hold with what moved (`viewMoved`, which
+ *  its hold also counts as the camera's move, `cameraMoved`, or `viewQuality`). */
 export function viewChanged(
   core: GateState,
   view: EngineCamera,
@@ -128,6 +128,7 @@ export function viewChanged(
     error,
   )
   if (cause < 0) return false
+  if (cause === CAUSE.viewMoved) core.own.hold.cameraMoved()
   breakView(core, cause)
   return true
 }

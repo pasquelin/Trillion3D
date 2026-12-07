@@ -24,6 +24,9 @@ const BIT = Object.fromEntries(
 ) as Record<UnsettledReason, number>
 export const TEXTURES_PENDING = BIT.texturesPending,
   SHADOWS_PENDING = BIT.shadowsPending,
+  /** A cut taken under other poses or another camera: the one work a camera's move leaves owed
+   *  by itself (`drawnBecause`, `hold.ts`). */
+  CUT_MOVING = BIT.cutMoving,
   /** The final image of an establishment, drawn at the canonical phase of the noise before the view is held (`finalNoiseImage`). */
   NOISE_PHASE = BIT.noisePhase
 /** The bits that say the view has not loaded what its scene holds yet: the root cover, the cut's
