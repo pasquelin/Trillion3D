@@ -157,7 +157,7 @@ fn the_eleven_bits_of_an_eac_channel_are_rounded_and_texels_stay_in_place() {
 }
 
 // The codecs a pool samples as stored (BC4, BC5, BC7, `_SRGB` included) hand level 0's blocks
-// beside its pixels, byte for byte; every other declared codec hands none (#51).
+// when the bake asks for them, byte for byte; every other declared codec hands none (#51).
 #[test]
 fn the_codecs_sampled_as_stored_hand_level_zero_s_blocks() {
     use registry::BlockCodec;
@@ -175,10 +175,10 @@ fn the_codecs_sampled_as_stored_hand_level_zero_s_blocks() {
             None => vec![0; block],
         };
         let file = bytes::container(format, SIDE, SIDE, &level);
-        let handed = registry::decode(&file, MAX_ALLOC)
-            .unwrap_or_else(|reason| panic!("format {format}: {reason}"))
-            .blocks
-            .map(|blocks| (blocks.codec, blocks.levels));
+        registry::decode(&file, MAX_ALLOC)
+            .unwrap_or_else(|reason| panic!("format {format}: {reason}"));
+        let handed =
+            registry::stored_blocks(&file, MAX_ALLOC).map(|blocks| (blocks.codec, blocks.levels));
         assert_eq!(handed, codec.map(|codec| (codec, vec![level])), "{format}");
     }
 }

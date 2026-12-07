@@ -1,15 +1,14 @@
 //! The blocks a DDS stores for a codec the GPU samples as is (BC4, BC5, BC7) come out of the
-//! driver beside the pixels, byte for byte, level by level: what the bake keeps when they read
-//! back exactly as the chain (#51). A codec the engine holds in no pool of its own (BC1) brings
-//! none.
+//! driver when the bake asks for them (`stored_blocks`), byte for byte, level by level: what the
+//! bake keeps when they read back exactly as the chain (#51). A codec the engine holds in no pool
+//! of its own (BC1) brings none.
 use super::super::super::image as registry;
 use super::{bc7_block, bytes, MAX_ALLOC, RAMP};
 use registry::{BlockCodec, SourceBlocks};
 
 fn blocks_of(file: &[u8]) -> Option<SourceBlocks> {
-    registry::decode(file, MAX_ALLOC)
-        .unwrap_or_else(|reason| panic!("{reason}"))
-        .blocks
+    registry::decode(file, MAX_ALLOC).unwrap_or_else(|reason| panic!("{reason}"));
+    registry::stored_blocks(file, MAX_ALLOC)
 }
 
 #[test]
