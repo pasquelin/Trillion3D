@@ -7,10 +7,15 @@ family name cooks BC and it, `all` every family), kept only where the quality ga
 gated: a BC7 chain is encoded once, every mode tried (`blocks.rs:bc7_settings`), figures in the report.
 A block whose read-back flips a texel across an alpha cutoff is encoded again
 (`blocks/quality/alike.rs:sided`).
-A DDS or KTX2 that stores the stored family's own codec — BC7 for RGBA, BC5 for a normal map,
-BC4 for `alpha` — keeps its blocks, not a second encode, for each level of whole blocks whose
-read-back is the chain's texels exactly on the channels read (`blocks/quality.rs:as_stored`);
-its chain's key ends in `-stored-blocks` (`bake.rs:chain_seed`). Other levels are encoded.
+A DDS (every level it stores) or a KTX2 (its level 0) in the stored family's own codec — BC7 for
+RGBA, BC5 for a normal map, BC4 for `alpha` — keeps its blocks, not a second encode, for each
+level of whole blocks whose read-back is the level's texels exactly on what the layout shows
+(`blocks/quality.rs:reads_back_exactly`, `bake/kept.rs`); other levels are encoded. A gated
+chain keeps its key, shared by its families; its stored family's verdict is named
+`<file>-stored-blocks` and its level files are written again once (`gate.rs:verdict_name`). A BC4
+chain's key is hashed from the image's fingerprint followed by `-stored-blocks`
+(`bake.rs:chain_seed`). A two-channel chain is measured on X, Y and the Z the shader rebuilds
+from them, its verdict named `<file>-rebuilt-z`.
 
 A level file opens on a head of one little-endian `u32` per tile record (where its compressed bytes
 end, counted from the head's end), then each record (tile's blocks and gutter) raw DEFLATE alone;
