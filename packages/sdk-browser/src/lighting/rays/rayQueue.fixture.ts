@@ -6,18 +6,23 @@ import { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { NO_INDEX } from '../../../../math/src/constants.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { VIEW_BLOCK_WORDS } from '../../geometry/dag/viewLayout.ts'
 import { createRayQueue } from './rayQueue.ts'
 
 /** A session's tables on the kit's device, as the queue reads them: `placements` placements, two
- *  rows, the cut's record tables one texel each; `kernel`, a test's double of a kernel. */
+ *  rows, the cut's record tables one texel each, `always` members the tree lists as drawn whatever
+ *  the view; `kernel`, a test's double of a kernel. */
 export function rig(
   placements = 1,
   {
     kernel,
     selectionRoots = [],
     context = {},
-  }: Pick<FakeDeviceOptions, 'kernel'> & { selectionRoots?: unknown[]; context?: object } = {},
+    always = 0,
+  }: Pick<FakeDeviceOptions, 'kernel'> & {
+    selectionRoots?: unknown[]
+    context?: object
+    always?: number
+  } = {},
 ) {
   const gpu = fakeDevice({ kernel, deferred: true })
   const buffer = (label: string) =>
@@ -45,7 +50,8 @@ export function rig(
     recordShift: new Uint32Array(placements),
     recordCount: 1,
     // The main view's block as the cut wrote it: no member drawn whatever the view.
-    descent: { block: new Uint32Array(VIEW_BLOCK_WORDS) },
+    // The members the tree's list holds as written (`TreeTable.alwaysWritten`).
+    always,
   }
   const rt = {
     run: {

@@ -25,6 +25,9 @@ export type CutTables = {
    *  (`GpuSelection.pageCount`). */
   pages: number
   treeRoot: number
+  /** The members the tree's list holds as last written (`TreeTable.alwaysWritten`): none without a
+   *  tree. */
+  always: number
   placements: number
   /** Each placement's first page and group links, the first placement of each share (a page array
    *  on a node array, `PackedDag.shares`), its record shift, and the records the packing holds
@@ -89,6 +92,7 @@ function writeTables(resources: DagResources, block: Uint32Array, into: CutTable
   into.cold = cutTables.cold.view
   into.pages = resources.pageCount
   into.treeRoot = packed.placementTree ? 0 : NO_INDEX
+  into.always = treeTable.alwaysWritten
   into.placements = packed.live?.worlds ?? packed.worldCount
   into.cutLinks = packed.cutLinks
   into.shares = packed.shares

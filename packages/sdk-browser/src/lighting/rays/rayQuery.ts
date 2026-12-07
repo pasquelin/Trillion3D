@@ -14,7 +14,6 @@ import {
 import type { RaySources } from './raySources.ts'
 import { depthLayerUnits, MAX_DEPTH_LAYER } from '../../../../sdk-core/src/lod/depthLayer.ts'
 import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
-import { viewWord } from '../../geometry/dag/viewLayout.ts'
 
 /** Where a batch lies in the query's buffer, in words: the records first, kept from batch to batch,
  *  the rays and their filters, the hits, then the deformation index. */
@@ -100,7 +99,7 @@ function writeRecords(device: GPUDevice, records: RayRecords, buffer: GPUBuffer,
 
 /** The uniform of a batch (`RAY_PARAMS`): the most a hit is lifted by, its cluster's own layer and its
  *  placement's summed and capped as the decode sums them, from the records as they were just written;
- *  the members of the tree drawn whatever the view, as the last cut counted them. */
+ *  the members of the tree drawn whatever the view, as its list was last written. */
 function writeParams(
   words: Uint32Array,
   { tables, rows, entryCount, records, placedLayer }: RaySources,
@@ -119,8 +118,8 @@ function writeParams(
   words[P.entries] = entryCount
   words[P.treeRoot] = tables.treeRoot
   words[P.placements] = tables.placements
-  // As the cut that wrote the tree's list counted it: none without a tree.
-  words[P.always] = tables.descent.block[viewWord('alwaysCount')]!
+  // As the tree's list was last written: none without a tree.
+  words[P.always] = tables.always
   words[P.liftUnits] = Math.min(
     records.deepestUnits + depthLayerUnits(placedLayer),
     depthLayerUnits(MAX_DEPTH_LAYER),
