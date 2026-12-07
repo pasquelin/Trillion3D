@@ -3,7 +3,7 @@ import { oncePerSharedDevice } from '../../gpu/core/deviceTenure.ts'
 import { standInBuffer, standInTexture } from '../../gpu/core/standIns.ts'
 
 /**
- * THE AIR OF A SCENE WITH NO ATMOSPHERE, as the clouds read it: what a program that binds the air's
+ * THE AIR OF A SCENE WITH NO ATMOSPHERE, as the clouds and the sky meshes' capture read it: what a program that binds the air's
  * tables finds where the scene has none. The transmittance table is white (the light reaches the
  * medium whole), the multiple-scattering table and the buffer of the haze's volumes are empty, the
  * sampler is the tables'. The lights' share of it is the light buffer's own (`packAtmosphere`, the
