@@ -170,6 +170,16 @@ pub fn encode_chain(
     (blocks, measure)
 }
 
+/// Whether `stored` reads back as `pixels`: stub (#51).
+pub fn reads_back_exactly(
+    _stored: &[u8],
+    _pixels: &[u8],
+    _size: (u32, u32),
+    _layout: Layout,
+) -> bool {
+    false
+}
+
 /// The blocks a file stores for a level, `stored`, and their read-back, when that read-back is the
 /// level's texels exactly — not one level of 255 apart — on every channel the readers sample and
 /// the layout shows, and no texel changes side of a cut: the image is then the chain's own, which
