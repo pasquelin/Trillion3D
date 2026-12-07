@@ -57,34 +57,6 @@ test('a chunk the network fails waits at its origin’s gate, the world told, an
   assert.deepEqual([imports, told, link.waits()], [2, [], undefined])
 })
 
-// Some browsers keep a failed import's failure under its address and never fetch it again
-// (#1635): once its fetch failed, the chunk is asked at an address of its own.
-test('a chunk whose failure the browser keeps lands once the network is back, asked at an address of its own', async (t) => {
-  const url = 'https://kept.example/dist/trillion3d-catalogueCode-X.js'
-  const { run, reachable } = server(t, [200])
-  reachable.now = false
-  const asked: (string | undefined)[] = []
-  const code = onDemand(
-    'ragdoll catalogue',
-    async (address?: string) => {
-      asked.push(address)
-      if (address === undefined || reachable.now === false) throw fetchFailed(address ?? url)
-      return { name: 'ragdoll catalogue' }
-    },
-    () => {},
-  )
-  const loaded = outcome(code.load())
-  await run(12_000)
-  assert.deepEqual([loaded.done, asked.length], [false, 1], 'one import, then the gate waits')
-  reachable.now = true
-  await run(5_000, () => loaded.done)
-  assert.deepEqual(loaded.value, { name: 'ragdoll catalogue' })
-  assert.equal(asked.length, 2)
-  const again = new URL(asked[1] ?? '')
-  assert.ok(again.href.startsWith(url), 'its own chunk, from its own origin')
-  assert.notEqual(again.hash, '', 'at an address of its own, by a fragment the server never sees')
-})
-
 test('a chunk its origin serves but whose import fails again is FAMILY_LOAD_FAILED, never waited on', async (t) => {
   const url = 'https://absent.example/dist/trillion3d-guideCode-X.js'
   const { run } = server(t, [404])

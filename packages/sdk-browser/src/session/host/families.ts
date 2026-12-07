@@ -349,6 +349,27 @@ export const families = {
    *  its first page is staged. */
   pageInstall: family('page install', () => import('../../geometry/pages/install/installCode.ts')),
 }
+
+/** Each family's chunk in the CDN bundle, by its name in `families`, as the bundle's build writes
+ *  it (`scripts/build/bundle-fold.ts`, `chunkPlaceholders`); none outside that bundle — the module
+ *  tree, another bundler's chunks —, whose imports are asked again as they are (`onDemand`). */
+declare const __TRILLION3D_FAMILY_CHUNKS__: Readonly<Record<string, string>> | undefined
+const BUNDLE_CHUNKS =
+  typeof __TRILLION3D_FAMILY_CHUNKS__ === 'undefined' ? undefined : __TRILLION3D_FAMILY_CHUNKS__
+
+/** The hash of a placeholder the build left, its family's module held by the core: no chunk. */
+const NO_CHUNK = /-[0189]{8}\.js$/
+
+/** Where this module lies, in the bundle beside every chunk: a base, never a file for a bundler to
+ *  follow — the chunks are the bundle's own. */
+const HERE = import.meta.url
+
+// Each family told its chunk, beside this module in the bundle: an import whose fetch failed goes
+// again to an address of that chunk's own.
+for (const [name, family] of Object.entries(families)) {
+  const chunk = BUNDLE_CHUNKS?.[name]
+  if (chunk && !NO_CHUNK.test(chunk)) family.at(new URL(chunk, HERE).href)
+}
 export type FamilyName = keyof typeof families
 
 /**

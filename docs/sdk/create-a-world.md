@@ -447,7 +447,13 @@ a family refused so stays refused at its next rounds. Otherwise the read's judge
 decides, at the first answer: silent or offline, the gate closes and the import waits there as
 long as the network is down — `world.loading` says « Waiting for <host> » (`network`) — and goes
 again at the gate's next opening; its origin answered, it goes again at once, and failing again
-so, the chunk is absent or broken: `FAMILY_LOAD_FAILED` (`T3D-E090`, `details.family`). Where the
+so, the chunk is absent or broken: `FAMILY_LOAD_FAILED` (`T3D-E090`, `details.family`). Some
+browsers keep a failed import's failure and never fetch that module again: in the CDN bundle, which
+names each family's chunk, an import whose fetch failed goes again to an address of that chunk's
+own (a fragment the server never sees), so the family lands once the network is back; a module the
+chunk imports, failed so, no such address renews: the chunk served, that refusal says so
+(`details.keptDependency`), and only a reload of the page fetches it again. Outside the CDN bundle
+(the module tree, another bundler's chunks) the import goes again as it is. Where the
 page's policy lets no probe of that origin tell (`connect-src` leaving it out), the import is its
 own probe, sent again at each of the gate's waits; the browser online, once those waits reached
 their longest (about half a minute), it is `FAMILY_LOAD_FAILED` too, its message saying no probe
