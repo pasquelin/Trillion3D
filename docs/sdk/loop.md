@@ -128,10 +128,12 @@ and how many went on since the frame before, `metrics.owedShownCount`; one dropp
 `notDrawn`, `owedDropped`, in `world.diagnostic.why`, and the view draws again). `metrics.drawnBecause` names the
 one reason the hold drew it by (`null` held): a term that draws a quiet view every image (`clouds`,
 `taaConverging`, `frameDifference`, …), else `view` when the camera moved since the view's last
-image drawn and nothing is unsettled but the cut it moves (`cutMoving`, named after it; with any
-other work owed, the first unsettled names the image as it would with the camera still), else the first unsettled
-work (`texturesPending`, `noisePhase`, …), else the view's `firstImage`, the revision that moved
-(`scene`, `view` — a view setting such as the quality threshold, never the camera's move —,
+image drawn (its pose, projection or viewport, or a cut of it) and nothing is unsettled but the work
+its move owes itself (`cutMoving`, `metricsPending`, `cutPending`, `residencyBusy`, named after it;
+with any other work owed, such as `texturesPending`, the first unsettled names the image as it would
+with the camera still), else the first unsettled work (`texturesPending`, `noisePhase`, …), else
+the view's `firstImage`, the revision that moved (`scene`, `view` — a view setting such as the depth
+range or the quality threshold alone, or a camera's move its last image already drew —,
 `resources`), `confirming` (the image after a change, which proves it settled) or `unstable` (the
 last two images differed in their work with no revision moved), else `noiseClock`; `swapped` for a
 quiet image drawn into targets swapped in, `forced` for one a measurement forces (its verdict
@@ -256,12 +258,12 @@ controller, the hooks' `delta` and `time`, and the world's sounds. Each frame's 
 display's interval, one running interval after the loop slept, or the fixed time step — are mapped
 through it:
 
-| Member               | Does |
-| - | - |
-| `time`               | the world's seconds at its last frame, read only |
+| Member               | Does                                                                                                                                                                                                                         |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `time`               | the world's seconds at its last frame, read only                                                                                                                                                                             |
 | `paused`             | `true` stands every clocked part; the world is still drawn, its camera moved by the page or a gesture, the image's own clock (a graph's `time` with `ignorePause`, the temporal noise) runs on; a sound marked `ui` plays on |
-| `timeDilation` | how fast the world's time runs against the real time, a factor of no unit, from `0.0001` to `20` (0.25: slow motion, a sound's pitch with it) |
-| `onChange(listener)` | tells each pause, resume and dilation; returns its remover |
+| `timeDilation`       | how fast the world's time runs against the real time, a factor of no unit, from `0.0001` to `20` (0.25: slow motion, a sound's pitch with it)                                                                                |
+| `onChange(listener)` | tells each pause, resume and dilation; returns its remover                                                                                                                                                                   |
 
 A change asks a frame; a world whose clock is never touched pays a product a frame for it. Each
 part's own clock still multiplies it: `world.physics.paused` and `timeScale`, a particle effect's
