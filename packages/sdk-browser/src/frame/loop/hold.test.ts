@@ -303,6 +303,25 @@ test('a camera that moves names the view before its cut alone: before no other w
   assert.equal(rt.run.drawnBecause, 'cutMoving', 'a view setting is no camera move')
 })
 
+test('a camera that orbits a scene still loading names the view before the cut it streams', () => {
+  const { rt, device } = establishedRt((made) => seeCamera(made))
+  seeCamera(rt, 1)
+  // The cut taken under the pose before, its readback late, its pages awaited and streaming.
+  Object.assign(rt.run, { cutPosesHeld: false, gpuMetricsReady: false })
+  rt.services.cutPending.count = 2
+  Object.assign(rt.services.residency, { busy: true })
+  assert.equal(holdFrame(rt, device), false)
+  assert.equal(rt.run.drawnBecause, 'view', 'the orbit, before the work its cut owes')
+})
+
+test('a quality threshold that moves alone draws for the view revision, the camera standing', () => {
+  const { rt, device } = establishedRt((made) => seeCamera(made))
+  seeCamera(rt, 0, 2)
+  assert.equal(holdFrame(rt, device), false)
+  assert.equal(rt.run.drawnBecause, 'view', 'a view setting: the revision that moved')
+  assert.equal(rt.run.gate.hold.cameraMoving, false, 'never a camera move')
+})
+
 test('while the world’s clock stands, an established view is held through a term and a work owed to a clock alone, and drawn again by them once it runs', () => {
   // A material graph that animates (a term), the beauty image's exposure still adapting on the
   // world's seconds (a work).
