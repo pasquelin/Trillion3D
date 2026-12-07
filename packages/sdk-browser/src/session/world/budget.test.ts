@@ -184,7 +184,8 @@ test('the geometry pool is held to the device the world draws on, never to a fix
   const pools = worldPools()
   const handle = worldBudget(
     pools,
-    { explorer: { gpuDevice: { limits } } as never },
+    // A session on that device, which takes the pools as they are asked.
+    { explorer: { gpuDevice: { limits }, setMemoryBudgets: async () => {} } as never },
     { last: null },
     { ...DEFAULT_PHYSICS_BUDGET },
   )

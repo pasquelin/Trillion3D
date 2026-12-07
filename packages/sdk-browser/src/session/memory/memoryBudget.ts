@@ -39,7 +39,8 @@ const NOTHING_HELD: ActiveGpuMemory = Object.freeze({
 /**
  * The GPU total by default for a declared canvas: the fixed shares — the shadows
  * (`SHADOW_POOL_BYTES`), the bounce probes, the effect chain's targets on the declared canvas —, then
- * the two pools at their defaults, the geometry pool at the one the page asks (`geometryPool`). Once a session said what it holds (`active`), each fixed share
+ * the two pools at their defaults, the geometry pool at the one the page asks (`geometryPool`).
+ * Once a session said what it holds (`active`), each fixed share
  * is at least what it holds or reserves — the shadows still to be made (`shadowReserve`), a chain
  * on a canvas past the declared one —, the frame's share at the render scale's maximum on the real
  * canvas is added (`ActiveGpuMemory.frameShare`), so are the camera cut's tables
@@ -77,8 +78,9 @@ export function defaultGpuBudget(
  *   probes at their largest
  *   (`BOUNCE_PROBE_BYTES`), then the effect chain's targets on the declared `canvas`
  *   (`effectTargetReserve`, 3840 × 2160 by default); the rest in two halves, the geometry pool
- *   and the texture pool, the texture pool no larger than its ceiling; the geometry pool has none of
- *   the split's, the device's one storage binding holding it where it is drawn (`geometryPoolFor`). The three fixed shares never shrink: a total under them is
+ *   and the texture pool, each no larger than its ceiling: the texture pool's default, and the
+ *   geometry pool the page asks (`geometryPool`, the default when it asks none), which the device's
+ *   one storage binding holds (`geometryPoolCeiling`, `geometryPoolFor`). The three fixed shares never shrink: a total under them is
  *   refused by name. A total that leaves the other two less than their floors — the
  *   root cover, the texture tails — leaves them at those floors, which the pools' own clamps name.
  * - CPU: the decoded-page cache takes it all (`pageCache.ts`), the session's manifest tables and
@@ -100,6 +102,7 @@ export function splitMemoryBudget(
   cpu: number,
   canvas: BudgetCanvas = DEFAULT_BUDGET_CANVAS,
   active?: ActiveGpuMemory,
+  geometryPool = DEFAULT_GEOMETRY_POOL_BUDGET,
 ) {
   checkBudget(gpu, 'INVALID_GPU_BUDGET')
   checkBudget(cpu, 'INVALID_CPU_BUDGET')
@@ -115,6 +118,7 @@ export function splitMemoryBudget(
       gpu - shares.fixed,
       held.geometryMinimum,
       held.textureMinimum,
+      geometryPool,
       DEFAULT_TEXTURE_POOL_BUDGET,
       held.shadowReserve,
     ),
