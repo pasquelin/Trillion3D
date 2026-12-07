@@ -43,6 +43,11 @@ type Facts = Map<string, ImportFacts>
 function resolver(facts: Facts, known: (file: string) => boolean) {
   const targets = (importer: string, specifier: string): string[] =>
     candidates(importer, specifier).filter(known)
+  // The files `file` re-exports (`export … from`, `export * from`).
+  const reExportTargets = (file: string, module: ImportFacts): string[] =>
+    [...module.stars, ...module.reExports.map(({ specifier }) => specifier)].flatMap((specifier) =>
+      targets(file, specifier),
+    )
   // The files that define `name` as `file` exports it; null when `file` does not export it.
   const definers = (file: string, name: string, seen: Set<string>): string[] | null => {
     const module = facts.get(file)
@@ -67,16 +72,11 @@ function resolver(facts: Facts, known: (file: string) => boolean) {
     const module = facts.get(file)
     if (!module || seen.has(file)) return [file]
     seen.add(file)
-    const specifiers = [...module.stars, ...module.reExports.map(({ specifier }) => specifier)]
-    return [
-      file,
-      ...specifiers.flatMap((specifier) =>
-        targets(file, specifier).flatMap((target) => whole(target, seen)),
-      ),
-    ]
+    return [file, ...reExportTargets(file, module).flatMap((target) => whole(target, seen))]
   }
   return (importer: string): GraphNode => {
-    const imports = facts.get(importer)!.imports.map(({ specifier, names }) => ({
+    const module = facts.get(importer)!
+    const imports = module.imports.map(({ specifier, names }) => ({
       names,
       modules: targets(importer, specifier),
     }))
@@ -96,13 +96,11 @@ function resolver(facts: Facts, known: (file: string) => boolean) {
           : names.flatMap((name) => definers(target, name, new Set()) ?? []),
       ),
     )
-    const { stars, reExports } = facts.get(importer)!
-    const reExported = new Set(
-      [...stars, ...reExports.map(({ specifier }) => specifier)].flatMap((specifier) =>
-        targets(importer, specifier),
-      ),
-    )
-    return { dependencies: new Set([...modules, ...read]), role, reExported }
+    return {
+      dependencies: new Set([...modules, ...read]),
+      role,
+      reExported: new Set(reExportTargets(importer, module)),
+    }
   }
 }
 
