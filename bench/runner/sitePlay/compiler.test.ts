@@ -5,11 +5,11 @@
 // commit, nothing read.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { engineSources } from './compiler.ts'
+import { git as gitIn } from '../../../scripts/git/git-paths.ts'
 
 const FILE = 'packages/asset-compiler-rust/src/lib.rs'
 const JOLT_PATH = 'packages/physics-jolt-wasm/JoltPhysics'
@@ -28,9 +28,7 @@ function repository(t: TestContext) {
   })
   const repo = join(root, 'engine')
   const git = (...args: string[]) =>
-    execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], {
-      encoding: 'utf8',
-    }).trim()
+    gitIn(repo, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args)
   mkdirSync(join(repo, 'packages/asset-compiler-rust/src'), { recursive: true })
   git('init', '-q')
   const commit = (text: string) => {

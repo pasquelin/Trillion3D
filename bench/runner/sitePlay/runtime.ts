@@ -107,7 +107,7 @@ const engineAt = (engine: string): Plugin => ({
     bundler.onResolve({ filter: /^#engine\// }, ({ path }) => {
       const file = join(engine, path.slice('#engine/'.length))
       if (existsSync(file)) return { path: file }
-      return { errors: [{ text: olderThanSite(REFUSED, engine, file).message }] }
+      return { errors: [{ text: olderThanSite(REFUSED, engine, file) }] }
     })
   },
 })
