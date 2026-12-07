@@ -21,28 +21,14 @@ function unique(url: string) {
   return own.href
 }
 
-/** What a probe of an address heard where its server answered it readably (`cors`): whether its
- *  status was `ok`, and its type (`Content-Type`, empty where none); an opaque answer tells
- *  neither. */
-export type ProbeAnswer = { ok: boolean; type: string }
-
 /** One request of `url` by `init`, its address made its own (`unique`) unless `as` is, past every
  *  cache, within the activity watch's wait (`HTTP_ACTIVITY_TIMEOUT_MS`): whether it was answered,
- *  whatever its status, opaque as it may be — its body let go at once —, a readable answer told to
- *  `heard`; `caller` aborting rejects with its reason. */
-async function answers(
-  url: string,
-  init: RequestInit,
-  caller?: AbortSignal,
-  as = false,
-  heard?: (answer: ProbeAnswer) => void,
-) {
+ *  whatever its status, opaque as it may be — its body let go at once —; `caller` aborting rejects
+ *  with its reason. */
+async function answers(url: string, init: RequestInit, caller?: AbortSignal, as = false) {
   const signal = signalWith(AbortSignal.timeout(HTTP_ACTIVITY_TIMEOUT_MS), caller)
   try {
-    const response = await fetch(as ? url : unique(url), { ...init, cache: 'no-store', signal })
-    if (response.type !== 'opaque')
-      heard?.({ ok: response.ok, type: response.headers.get('content-type') ?? '' })
-    letGo(response)
+    letGo(await fetch(as ? url : unique(url), { ...init, cache: 'no-store', signal }))
     return true
   } catch {
     caller?.throwIfAborted()
@@ -61,20 +47,15 @@ async function answers(
  * one, which an extra query breaks into a 403 that sends no CORS, its `no-cors` HEAD refused by
  * COEP — failing both is asked once more as it is, in `cors`. Unanswered, it is `'silent'`, or
  * `'unprobeable'` where the page's policy refused a probe of that address before (`connect-src`,
- * `probeRefused`): its failure says nothing of the network. What a readable answer said — its
- * status, its type — is told to `heard`.
+ * `probeRefused`): its failure says nothing of the network.
  */
-export async function probeOutcome(
-  url: string,
-  caller?: AbortSignal,
-  heard?: (answer: ProbeAnswer) => void,
-): Promise<ProbeOutcome> {
+export async function probeOutcome(url: string, caller?: AbortSignal): Promise<ProbeOutcome> {
   const first = { method: 'GET', headers: { Range: 'bytes=0-0' }, mode: 'cors' } as const
-  if (await answers(url, first, caller, false, heard)) return 'answered'
+  if (await answers(url, first, caller)) return 'answered'
   if (await answers(url, { method: 'HEAD', mode: 'no-cors' }, caller)) return 'answered'
   const signed =
     globalThis.crossOriginIsolated === true && URL.canParse(url) && !!new URL(url).search
-  if (signed && (await answers(url, first, caller, true, heard))) return 'answered'
+  if (signed && (await answers(url, first, caller, true))) return 'answered'
   return probeRefused(url) ? 'unprobeable' : 'silent'
 }
 
