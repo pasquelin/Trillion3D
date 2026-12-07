@@ -106,7 +106,8 @@ const REVISIONS = ['scene', 'view', 'resources'] as const
 
 /** Why the hold drew an image, the one name it decided by (`FrameMetrics.drawnBecause`): a term
  *  that draws a quiet view (`EVERY_IMAGE_TERMS`: they open the table, so a term's reason is its
- *  index), else the first work unsettled (`UNSETTLED_REASONS`), else the view's first image
+ *  index), else the view moved since its kept image (`view`, the cause of the work its move leaves
+ *  unsettled, `cutMoving` among it), else the first work unsettled (`UNSETTLED_REASONS`), else the view's first image
  *  (`firstImage`), the first revision moved since its kept image (`REVISIONS`), the image that
  *  follows a change, kept once, to confirm it (`confirming`), or the last two images' work
  *  differing (`unstable`), else the noise's clock changed (`noiseClock`); a quiet image drawn into

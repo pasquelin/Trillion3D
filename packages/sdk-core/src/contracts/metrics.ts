@@ -323,7 +323,8 @@ export interface FrameMetrics
   owedShownCount?: number | null
   /** Why the main view's image was drawn, the one name the hold decided by, `null` when it was
    *  held: the term that draws a quiet view every image (`clouds`, `taaConverging`,
-   *  `frameDifference`, …), else the first work still unsettled (`texturesPending`, `noisePhase`,
+   *  `frameDifference`, …), else `view` when the view moved since its kept image (before the work
+   *  its move leaves unsettled, `cutMoving`), else the first work still unsettled (`texturesPending`, `noisePhase`,
    *  …), else the view's `firstImage`, the first revision that moved since the kept image (`scene`,
    *  `view`, `resources`), `confirming` (the image after a change, which proves it settled) or
    *  `unstable` (the last two images differed in their work), else `noiseClock` (the noise's clock

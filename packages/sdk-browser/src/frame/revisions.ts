@@ -101,6 +101,9 @@ export function createFrameHold(values: number, seenAt: number) {
     /** The first revision that moved since the retained frame (`firstMoved`): asked only of a
      *  frame the hold draws. */
     firstMoved: (revisions: FrameRevisions) => firstMoved(kept, revisions),
+    /** True when the view's revision moved since the retained frame: the camera, the projection,
+     *  the resolution or a quality setting (`FrameRevisions.view`). */
+    viewMoved: (revisions: FrameRevisions) => kept.view !== revisions.view,
     /** True when the last two retained frames produced exactly the same work. */
     get stable() {
       return unarmed < 0
