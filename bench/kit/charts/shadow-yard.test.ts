@@ -28,7 +28,12 @@ import {
   shadowYardSmallThings,
 } from './shadowYardFar.ts'
 import { SUN_AT } from './shadowYardKit.ts'
-import { cutsOf, stillLampsThatMove, tourThroughSolids } from './tourCheck.fixture.ts'
+import {
+  cutsOf,
+  stillLampsThatMove,
+  straightDownAt,
+  tourThroughSolids,
+} from './tourCheck.fixture.ts'
 import { LIGHTS_PER_LOAD, MOST_LIGHTS, lampAt, circles } from './shadowYardHall.ts'
 import { shadowYardDiamonds } from './shadowYardKit.ts'
 import { BLOCKS_PER_LOAD, ringPlace, fanTurn, gateSwing, bobHeight } from './shadowYardMoving.ts'
@@ -138,9 +143,7 @@ test('the tour cuts to the bolts and to the view straight down, and nowhere else
   const bolts = stations.findIndex(
     ({ target }) => target[0] === BOLTS_AT[0] && target[2] === BOLTS_AT[2],
   )
-  const down = stations.findIndex(
-    ({ eye, target }) => Math.hypot(eye[0] - target[0], eye[2] - target[2]) < 0.1,
-  )
+  const down = straightDownAt(stations)
   const before = (k: number) => (k + stations.length - 1) % stations.length
   assert.deepEqual(
     cutsOf(stations),
