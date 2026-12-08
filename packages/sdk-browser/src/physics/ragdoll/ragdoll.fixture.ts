@@ -256,6 +256,12 @@ export const assertAnimated = (
     assert.deepEqual(localOf(model.bone(bone)!), animated[k], `bone ${bone} is the animation's`),
   )
 
+/** Asserts each mark of `guides` stands on its part of `ragdoll`, part by part. */
+export const assertMarksOnParts = (guides: Object3D, ragdoll: Ragdoll) =>
+  guides.children.forEach((mark, k) =>
+    assert.deepEqual([...mark.position.elements], [...ragdoll.parts[k].position.elements]),
+  )
+
 /** The distance between two points: the maths' own (`distanceVector3`). */
 export { distanceVector3 as gap } from '../../../../math/src/vector/vector.ts'
 
