@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { PHYSICS_LAYOUT_DIGEST, sameLayout } from '../../../../sdk-core/src/physics/layoutDigest.ts'
 import { openJolt } from '../joltModule.ts'
+import { answering } from '../module.fixture.ts'
 
 /** The committed single-threaded module's bytes. */
 const bytes = () => readFile(new URL('../joltPhysics.wasm', import.meta.url))
@@ -28,16 +29,8 @@ test('a module’s digest is read as the unsigned word it is: past 2³¹ it come
 })
 
 test('a module built from another word layout is refused by name before it steps', async (t) => {
-  const instantiate = WebAssembly.instantiate
   // The module answers the layout it was built from, here the one before the ragdolls'.
-  t.mock.method(
-    WebAssembly,
-    'instantiate',
-    async (module: WebAssembly.Module, imports: WebAssembly.Imports) => {
-      const { exports } = (await instantiate(module, imports)) as WebAssembly.Instance
-      return { exports: { ...exports, jolt_layout_digest: () => BEFORE_RAGDOLLS } }
-    },
-  )
+  answering(t, { jolt_layout_digest: () => BEFORE_RAGDOLLS })
   const refused = (error: Error & { code: string }) => {
     assert.equal(error.code, 'PHYSICS_FAILED')
     const named = `another word layout (${BEFORE_RAGDOLLS}, the page's ${PHYSICS_LAYOUT_DIGEST})`
