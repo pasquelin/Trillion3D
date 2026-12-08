@@ -1,5 +1,5 @@
 import type { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
-import { onDemand } from './onDemand.ts'
+import { onDemand, orOwnAddress } from './onDemand.ts'
 import { createListeners } from '../../../../sdk-core/src/runtime/listeners.ts'
 import { requireSdkWasm } from '../../wasm/sdkWasm.ts'
 import { waited } from '../../../../sdk-core/src/runtime/sharedRead.ts'
@@ -13,9 +13,12 @@ export const familyRefusals = createListeners<[error: EngineError]>()
 export const familyNotices = createListeners<[error: EngineError]>()
 /** One family of the table: its name, the one loader (`onDemand.ts`), its refusal told — an error
  *  (`familyRefusals`), or a notice for a family nothing drawn depends on (`aside`: the image is
- *  right without it, only slower to draw; `familyNotices`). */
+ *  right without it, only slower to draw; `familyNotices`); an address of its chunk's own, after a
+ *  failed fetch, imported as it is (`orOwnAddress`). */
 const family = <M>(name: string, load: () => Promise<M>, aside = false) =>
-  onDemand(name, load, (error) => (aside ? familyNotices : familyRefusals).emit(error))
+  onDemand(name, orOwnAddress(load), (error) =>
+    (aside ? familyNotices : familyRefusals).emit(error),
+  )
 
 /**
  * The engine's optional families, each the code of one module the CDN bundle makes a chunk
@@ -105,7 +108,8 @@ export const families = {
    *  (`../../session/world/dynamic/dynamicSettle.ts`). */
   pageWork: family('page tasks', () => import('../../geometry/work/workCode.ts')),
   pageCodec: family('page decoder', async () => {
-    // The decoder is the SDK module's (`wasm/decode.rs`): the chunk arrives once the module has.
+    // The decoder is the SDK module's (`wasm/decode.rs`): the chunk arrives once the module has —
+    // its import at an address of its own (`orOwnAddress`) follows its fetch, after the module.
     await requireSdkWasm()
     return import('../../geometry/codec/geometryPage.ts')
   }),
@@ -344,6 +348,25 @@ export const families = {
    *  (`../../geometry/pages/install/installCode.ts`), fetched with the page cache and awaited before
    *  its first page is staged. */
   pageInstall: family('page install', () => import('../../geometry/pages/install/installCode.ts')),
+}
+
+/** Each family's chunk in the CDN bundle, by its name in `families`, as the bundle's build writes
+ *  it (`scripts/build/bundle-fold.ts`, `chunkPlaceholders`) — blank for a family whose module the
+ *  core holds, which has none; none outside that bundle — the module
+ *  tree, another bundler's chunks —, whose imports are asked again as they are (`onDemand`). */
+declare const __TRILLION3D_FAMILY_CHUNKS__: Readonly<Record<string, string>> | undefined
+const BUNDLE_CHUNKS =
+  typeof __TRILLION3D_FAMILY_CHUNKS__ === 'undefined' ? undefined : __TRILLION3D_FAMILY_CHUNKS__
+
+/** Where this module lies, in the bundle beside every chunk: a base, never a file for a bundler to
+ *  follow — the chunks are the bundle's own. */
+const HERE = import.meta.url
+
+// Each family told its chunk, beside this module in the bundle: an import whose fetch failed goes
+// again to an address of that chunk's own.
+for (const [name, family] of Object.entries(families)) {
+  const chunk = BUNDLE_CHUNKS?.[name]?.trim()
+  if (chunk) family.at(new URL(chunk, HERE).href)
 }
 export type FamilyName = keyof typeof families
 
