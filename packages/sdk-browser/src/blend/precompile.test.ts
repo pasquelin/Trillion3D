@@ -16,6 +16,7 @@ import { material } from '../../../sdk-core/src/world/material/index.ts'
 import type { MaterialGraph } from '../../../sdk-core/src/world/material/graph/api.ts'
 import type { Blending } from '../../../sdk-core/src/world/constants/index.ts'
 import { blendItem } from './blendItems.fixture.ts'
+import { constantGraph } from '../materials/graph/tinted.fixture.ts'
 
 /** Blend items as prepare leaves them, one per blending mode. */
 function items(blendings: Blending[], transmissive: boolean[] = []) {
@@ -68,11 +69,7 @@ test('a precompiled variant is drawn without a compile; a variant a draw asked f
 
 test('the blend modules hold the programs of the graphs the translucent items wear, once each', () => {
   const wearing = (graph: MaterialGraph, transparent: boolean) => blendItem({ transparent, graph })
-  const tinted = (r: number) => {
-    const graph = material.graph('surface')
-    graph.output('emissive', graph.constant(r, 0, 0))
-    return graph
-  }
+  const tinted = (r: number) => constantGraph('surface', 'emissive', [r, 0, 0])
   const shared = tinted(1)
   // Two surfaces whose graphs compile alike are one program; a graph an opaque surface wears is
   // the resolve's, never the transparent pass's.
@@ -220,8 +217,7 @@ test('the transparent pass names the clocks its programs’ graphs read: the ima
     graph.output('opacity', graph.sine(graph.time(undefined, ignorePause), 2))
     return graph
   }
-  const still = material.graph('surface')
-  still.output('opacity', still.constant(0.5))
+  const still = constantGraph('surface', 'opacity', [0.5])
   const programs = (...graphs: MaterialGraph[]) =>
     graphs.map((graph) => {
       const program = programOf({ graph, transparent: true })
