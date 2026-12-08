@@ -13,9 +13,7 @@ import { webgpuPagesEngine } from '../../frame/backend/pages.ts'
 import { createWebgpuPagesRuntime, type WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { pause } from '../../geometry/cluster/checked.ts'
 import { engineWorld, framesUntil } from './engineWorld.fixture.ts'
-
-/** A display frame's span. */
-const FRAME_MS = 16
+import { FRAME_MS } from './restyle.fixture.ts'
 
 /** The engine's session over the mock device, its camera before a floor, once the floor draws: the
  *  world, its pages runtime (`rt`), and `until`, which leads frames till `done` holds — asserted,
