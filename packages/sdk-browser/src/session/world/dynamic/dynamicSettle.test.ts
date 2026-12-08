@@ -13,6 +13,7 @@ import {
   dynamicOn,
   sheet,
   stroke,
+  strokedSheet,
 } from './dynamicSettle.fixture.ts'
 
 test('a geometry its rewrites turned dynamic rests a quiet window, then its meshes are read again once and it leaves the dynamic path', async (t) => {
@@ -58,20 +59,14 @@ test('a geometry whose resource is still being cut when the window passes rests 
 
 test('on the wall clock a geometry rests with no frame drawn: its timer alone rests it', async (t) => {
   const world = dynamicOn(t, true)
-  const drawn = sheet(world)
-  await drawn.read()
-  await world.frame()
-  await stroke(world, drawn, 8)
+  const drawn = await strokedSheet(world, 8)
   await world.idle(2 * QUIET_MS)
   assert.deepEqual(world.rereads, ['sheet'], 'read again once quiet')
 })
 
 test('on a fixed time step a world that draws no frame keeps its clock, and its geometry, still', async (t) => {
   const world = dynamicOn(t)
-  const drawn = sheet(world)
-  await drawn.read()
-  await world.frame()
-  await stroke(world, drawn, 8)
+  const drawn = await strokedSheet(world, 8)
   await world.idle(4 * QUIET_MS)
   assert.deepEqual(world.rereads, [], 'no frame: no time passed on its clock')
   await world.rest(2 * QUIET_MS)
@@ -80,10 +75,7 @@ test('on a fixed time step a world that draws no frame keeps its clock, and its 
 
 test('a geometry declared dynamic never rests', async (t) => {
   const world = dynamicOn(t)
-  const drawn = sheet(world, true)
-  await drawn.read()
-  await world.frame()
-  await stroke(world, drawn, 4)
+  const drawn = await strokedSheet(world, 4, true)
   await world.rest(10 * QUIET_MS)
   assert.deepEqual(world.rereads, [], 'never read again')
   assert.ok(world.dynamic.wants(drawn.mesh), 'dynamic still')
@@ -91,10 +83,7 @@ test('a geometry declared dynamic never rests', async (t) => {
 
 test('a rewrite read and not yet uploaded holds its geometry dynamic until it went up', async (t) => {
   const world = dynamicOn(t)
-  const drawn = sheet(world)
-  await drawn.read()
-  await world.frame()
-  await stroke(world, drawn, 3)
+  const drawn = await strokedSheet(world, 3)
   // A rewrite read, then frames whose session does not take it: it stays pending.
   drawn.rewrite(0.5)
   await drawn.read()
@@ -106,10 +95,7 @@ test('a rewrite read and not yet uploaded holds its geometry dynamic until it we
 
 test('a geometry that rested turns dynamic again at its first rewrite, its stroke going on', async (t) => {
   const world = dynamicOn(t)
-  const drawn = sheet(world)
-  await drawn.read()
-  await world.frame()
-  await stroke(world, drawn, 4)
+  const drawn = await strokedSheet(world, 4)
   await world.rest(2 * QUIET_MS)
   assert.equal(world.dynamic.wants(drawn.mesh), false, 'rested')
   // A single rewrite, frames after the last: not two in a row.
