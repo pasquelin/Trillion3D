@@ -17,12 +17,10 @@ import { createGuideSet } from './guideSet.ts'
 import { createWebgpuGuidePass } from './guidePass.ts'
 import { GUIDE_CORNER_FLOATS } from './guidePack.ts'
 import { NO_GATE } from '../../lighting/deferred/gatedDevice.fixture.ts'
+import { encodeImage } from './guidePass.fixture.ts'
 
 await families.guides.load()
 
-const identity = Float64Array.from({ length: 16 }, (_, i) => (i % 5 === 0 ? 1 : 0))
-const color = { color: true } as unknown as GPUTextureView,
-  depth = { depth: true } as unknown as GPUTextureView
 const moved = (x: number) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1]
 
 test('a guide given a camera is packed for its views alone, and its changes move their revision alone', () => {
@@ -87,18 +85,7 @@ test('a view draws every view’s guides and its camera’s own, each from buffe
   const viewA = { camera: a, key: {} },
     viewB = { camera: b, key: {} }
   const encode = (viewer: typeof viewA, size = [8, 4]) =>
-    pass.encode(
-      encoder,
-      guides,
-      color,
-      depth,
-      { viewProjection: identity },
-      size,
-      1,
-      [0, 0],
-      undefined,
-      viewer,
-    )
+    encodeImage(pass, encoder, guides, { size, viewer })
   encode(viewA)
   await pipelinesSettled(device)
   draws.length = 0
@@ -143,8 +130,7 @@ test('a translucent face is blended after the opaque ones, on the foreground’s
   assert.deepEqual([packed.corners, packed.opaque], [72, 36], 'the opaque box first')
   const alpha = (corner: number) => packed.faceWords[corner * GUIDE_CORNER_FLOATS + 3]! >>> 24
   assert.deepEqual([alpha(0), alpha(36)], [255, 128], 'the glass at half its alpha, after')
-  const encode = () =>
-    pass.encode(encoder, guides, color, depth, { viewProjection: identity }, [8, 4], 1, [0, 0])
+  const encode = () => encodeImage(pass, encoder, guides)
   encode()
   await pipelinesSettled(device)
   draws.length = 0
