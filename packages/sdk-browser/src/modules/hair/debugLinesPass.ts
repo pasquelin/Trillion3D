@@ -1,11 +1,10 @@
 import { DISPLAY_FORMAT } from '../../scene/targetFormats.ts'
 import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
 import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
-import { screenPassReady } from '../../diagnostic/see/screenPass.ts'
+import { screenPassGroup, screenPassReady } from '../../diagnostic/see/screenPass.ts'
 import { swappedPipeline, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { boundGroups } from '../../gpu/bind/boundGroups.ts'
-import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
 import { DEBUG_LINE_FLOATS, type DebugLines } from '../../diagnostic/see/debugLines.ts'
 import {
@@ -229,14 +228,13 @@ const lineGroups = () =>
     boundGroups<GPUBuffer, GPUBuffer, GPUTextureView | undefined>(
       1,
       (device, pipeline, uniform, lines, depth) =>
-        device.createBindGroup({
-          layout: pipeline.getBindGroupLayout(0),
-          entries: sequentialEntries(
-            depth
-              ? [{ buffer: uniform }, { buffer: lines }, depth]
-              : [{ buffer: uniform }, { buffer: lines }],
-          ),
-        }),
+        screenPassGroup(
+          device,
+          pipeline,
+          depth
+            ? [{ buffer: uniform }, { buffer: lines }, depth]
+            : [{ buffer: uniform }, { buffer: lines }],
+        ),
     ),
   )
 

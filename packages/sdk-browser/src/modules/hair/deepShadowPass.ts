@@ -1,9 +1,9 @@
 import { clamp } from '../../../../math/src/scalar/reals.ts'
+import { screenPassGroup } from '../../diagnostic/see/screenPass.ts'
 import { DEPTH_COMPARE_OR_EQUAL } from '../../camera/depthConvention.ts'
 import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
 import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
-import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { askedKey, ensureSet, heldFor, keyCopy, type HeldSet } from '../../gpu/core/heldTextures.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
@@ -412,17 +412,14 @@ function writeDeepSlots(
  *  where either is another buffer (`boundGroups`). */
 const allocateGroups = () =>
   boundGroups<GPUBuffer, GPUBuffer, DeepResources>(1, (device, pipeline, view, boxes, set) =>
-    device.createBindGroup({
-      layout: pipeline.getBindGroupLayout(0),
-      entries: sequentialEntries([
-        { buffer: set.params },
-        { buffer: view },
-        { buffer: set.lights },
-        { buffer: boxes },
-        { buffer: set.viewInfos },
-        { buffer: set.viewBlocks },
-      ]),
-    }),
+    screenPassGroup(device, pipeline, [
+      { buffer: set.params },
+      { buffer: view },
+      { buffer: set.lights },
+      { buffer: boxes },
+      { buffer: set.viewInfos },
+      { buffer: set.viewBlocks },
+    ]),
   )
 
 /** Slot `slot`'s view block in `set`: binding 0 of both phases' group. */
@@ -564,20 +561,19 @@ export const deepShadowMaskBinds = () =>
   boundGroups<HairDeepShadowSet, HairNodes, DeepShadowMaskTarget>(
     8,
     (device, pipeline, set, nodes, target) =>
-      device.createBindGroup({
-        layout: pipeline.getBindGroupLayout(0),
-        entries: sequentialEntries(
-          hairNodeResources(nodes).concat([
-            { buffer: target.mask, offset: target.maskOffset, size: target.maskSize },
-            { buffer: target.viewBuffer },
-            { buffer: set.maskLights, offset: target.offset, size: 48 },
-            { buffer: set.slotMaps, offset: target.offset, size: 64 },
-            { buffer: set.viewInfos },
-            set.frontView,
-            set.layersView,
-          ]),
-        ),
-      }),
+      screenPassGroup(
+        device,
+        pipeline,
+        hairNodeResources(nodes).concat([
+          { buffer: target.mask, offset: target.maskOffset, size: target.maskSize },
+          { buffer: target.viewBuffer },
+          { buffer: set.maskLights, offset: target.offset, size: 48 },
+          { buffer: set.slotMaps, offset: target.offset, size: 64 },
+          { buffer: set.viewInfos },
+          set.frontView,
+          set.layersView,
+        ]),
+      ),
   )
 
 /** Encodes the transmittance toward one light from its deep shadow over the stored samples of `nodes`. */

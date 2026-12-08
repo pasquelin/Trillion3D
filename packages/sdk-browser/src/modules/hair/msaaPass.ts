@@ -1,8 +1,8 @@
 import { DEPTH_COMPARE_OR_EQUAL } from '../../camera/depthConvention.ts'
+import { screenPassGroup } from '../../diagnostic/see/screenPass.ts'
 import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
 import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
-import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { preparedPipelines } from '../../gpu/core/preparedPipelines.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
@@ -146,10 +146,7 @@ export const hairMsaaPass = (
 export function msaaBinds() {
   return {
     draw: boundGroups<GPUBuffer, undefined, undefined>(2, (device, pipeline, view) =>
-      device.createBindGroup({
-        layout: pipeline.getBindGroupLayout(1),
-        entries: sequentialEntries([{ buffer: view }]),
-      }),
+      screenPassGroup(device, pipeline, [{ buffer: view }], 1),
     ),
     fill: boundGroups<GPUBuffer, HairTiles, GPUTextureView>(
       1,
@@ -174,18 +171,15 @@ export function msaaResolveBinds() {
     Pick<HairMsaaTargets, 'msaaDepthView' | 'msaaVisView'>,
     GPUBuffer
   >(2, (device, pipeline, tiles, band, targets, image) =>
-    device.createBindGroup({
-      layout: pipeline.getBindGroupLayout(0),
-      entries: sequentialEntries([
-        { buffer: image },
-        { buffer: tiles.counts },
-        { buffer: tiles.data },
-        { buffer: band.samples },
-        { buffer: band.window },
-        targets.msaaDepthView,
-        targets.msaaVisView,
-      ]),
-    }),
+    screenPassGroup(device, pipeline, [
+      { buffer: image },
+      { buffer: tiles.counts },
+      { buffer: tiles.data },
+      { buffer: band.samples },
+      { buffer: band.window },
+      targets.msaaDepthView,
+      targets.msaaVisView,
+    ]),
   )
 }
 
