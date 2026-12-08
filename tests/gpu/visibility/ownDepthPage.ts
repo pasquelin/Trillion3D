@@ -25,7 +25,7 @@ import {
   VIS_OWN_DEPTH_FRAGMENT,
 } from '../../../packages/sdk-browser/src/visibility/shader/visWgsl.ts'
 import { hookAfter, type Proto } from '../../../bench/dawn/page/hook.ts'
-import { openedDevice, settleBy } from '../world/proofWorld.ts'
+import { openedSession, settleBy } from '../world/proofWorld.ts'
 import { populate, type OwnDepthScene } from './ownDepthScene.ts'
 
 /** The longest a world's cut is given to come to rest (`cutAtRest`), in milliseconds. */
@@ -210,7 +210,8 @@ async function cutAtRest(world: ReturnType<typeof createWorld>, device: GPUDevic
 /** `world` drawn until it opens and its cut is at rest (`cutAtRest`), its targets read, its device, and the cut its held image
  *  shows. */
 export async function heldTargets(world: ReturnType<typeof createWorld>) {
-  const device = await openedDevice(world)
+  const device = (await openedSession(world, { waitFirst: true })).gpuDevice
+  if (!device) throw new Error('the world holds no device')
   const rest = await cutAtRest(world, device)
   await device.queue.onSubmittedWorkDone()
   const target = (label: string) => {
