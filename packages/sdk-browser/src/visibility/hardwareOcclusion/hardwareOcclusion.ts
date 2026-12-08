@@ -15,7 +15,7 @@ import { dispatchRows, WORKGROUP_THREADS } from '../../gpu/dispatch/grid.ts'
 import { drawFullscreenTriangle, FULLSCREEN_ENTRY } from '../../gpu/shader/fullscreenTriangle.ts'
 import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
-import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
+import { DEPTH_FORMAT, DEPTH_WRITTEN_WHOLE } from '../../scene/targetFormats.ts'
 import {
   BOX_VERTICES,
   MAX_QUERIES,
@@ -62,7 +62,7 @@ const smallDepthPipeline = oncePerDevice((device: GPUDevice) => {
     vertex: { module, entryPoint: FULLSCREEN_ENTRY },
     fragment: { module, entryPoint: SMALL_DEPTH_ENTRY, targets: [] },
     primitive: { topology: 'triangle-list' },
-    depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'always' },
+    depthStencil: DEPTH_WRITTEN_WHOLE,
   })
 })
 const verdictKernel = autoKernel(

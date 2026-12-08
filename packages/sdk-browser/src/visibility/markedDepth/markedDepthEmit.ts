@@ -1,4 +1,4 @@
-import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
+import { DEPTH_WRITTEN_WHOLE } from '../../scene/targetFormats.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
@@ -22,7 +22,7 @@ const pipelines = oncePerDevice((device) => {
       vertex: { module: code, entryPoint: FULLSCREEN_ENTRY },
       fragment: { module: code, entryPoint, targets },
       primitive: { topology: 'triangle-list' },
-      depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'always' },
+      depthStencil: DEPTH_WRITTEN_WHOLE,
     })
   return {
     depth: make('emitDepth', []),
