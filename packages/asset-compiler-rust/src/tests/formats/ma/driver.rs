@@ -78,4 +78,4 @@ pub(in crate::tests) fn normals(run: &GoldenRun, gltf: &Value, part: &Value) -> 
         .to_vec()
 }
 
-pub(in crate::tests) use crate::tests::base::alike_normals as close;
+pub(in crate::tests) use crate::tests::base::alike_normals;
