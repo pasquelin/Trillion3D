@@ -203,28 +203,24 @@ function historyStep(
   groups: Record<string, GPUBindGroup>,
   program: 'upsampleOnly' | 'updateHistory' | 'filterHistory',
 ) {
-  const { grid } = occlusionBuffers(view.shape.extent, sized)
-  dispatchOn(
-    pass,
-    programs.single[program],
-    groups[program],
-    ceilDiv(grid[0], HISTORY_GROUP),
-    ceilDiv(grid[1], HISTORY_GROUP),
-  )
+  overGrid(pass, programs.single[program], view, groups[program])
 }
 
 /** The image the history ended in, in the texture `at` of the history (`encodeHistory`), packed into the buffer the lit pass
  *  reads (`packWgsl.ts`). */
 function encodePack(programs: DfaoPrograms, view: DfaoView, group: GPUBindGroup) {
+  overGrid(steps.pass(PACK_PASS), programs.single.pack, view, group)
+}
+
+/** `stage` dispatched on `pass` with `group` over the view's grid of occlusion texels, a workgroup a square of `HISTORY_GROUP`. */
+function overGrid(
+  pass: GPUComputePassEncoder,
+  stage: DfaoPrograms['single'][keyof DfaoPrograms['single']],
+  view: DfaoView,
+  group: GPUBindGroup,
+) {
   const { grid } = occlusionBuffers(view.shape.extent, sized)
-  const pass = steps.pass(PACK_PASS)
-  dispatchOn(
-    pass,
-    programs.single.pack,
-    group,
-    ceilDiv(grid[0], HISTORY_GROUP),
-    ceilDiv(grid[1], HISTORY_GROUP),
-  )
+  dispatchOn(pass, stage, group, ceilDiv(grid[0], HISTORY_GROUP), ceilDiv(grid[1], HISTORY_GROUP))
 }
 
 type Dfao = {
