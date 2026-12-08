@@ -85,8 +85,9 @@ export function readsDist(project: ts.ParsedCommandLine): boolean {
 
 /** `tsc` with `args` on `project` (absolute), run from `root` in a process of its own: its status,
  *  what it printed, and whether it found nothing to say (status 0). A `tsc` that could not start, or
- *  was killed, throws with what it printed. */
-function tsc(root: string, project: string, args: readonly string[]) {
+ *  was killed, throws with what it printed. The one way the gates start a `tsc`: the changed files'
+ *  check here, each project's (`check-types.ts`). */
+export function tsc(root: string, project: string, args: readonly string[]) {
   const { status, stdout, stderr, error } = spawnSync(
     process.execPath,
     [TSC, '-p', project, '--pretty', 'false', ...args],

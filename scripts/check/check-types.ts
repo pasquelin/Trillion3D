@@ -4,16 +4,13 @@
 // heap a `tsc` process gets, and the type checks were about to die out of memory; a project
 // that grows past the ceiling is split before it gets there (`tsconfig.tools.json` and the browser
 // SDK's tests, `tsconfig.tests.browser*.json`).
-import { spawnSync } from 'node:child_process'
-import { createRequire } from 'node:module'
+import { resolve } from 'node:path'
 import { REPOSITORY_ROOT } from '../git/repository-files.ts'
+import { tsc } from './ts-projects.ts'
 
 /** The most a project's program may take, in bytes: three gibibytes, under the four a `tsc` process
  *  gets by default, with room for the project to grow before it is split. */
 export const PROJECT_MEMORY_CEILING = 3 * 2 ** 30
-
-/** The `tsc` of the repository's TypeScript. */
-const TSC = createRequire(import.meta.url).resolve('typescript/lib/tsc.js')
 
 /** What `tsc --noEmit --extendedDiagnostics` printed of `project`, read: its errors, and the
  *  memory its program took, in bytes — `tsc` says it in thousands (`Memory used: …K`) —, `null`
@@ -50,12 +47,11 @@ export function projectFaults(
 
 /** `tsc --noEmit` on `project`, from the repository root, read (`projectFaults`). */
 export function checkTypes(project: string): string[] {
-  const { status, stdout, stderr } = spawnSync(
-    process.execPath,
-    [TSC, '-p', project, '--noEmit', '--pretty', 'false', '--extendedDiagnostics'],
-    { cwd: REPOSITORY_ROOT, encoding: 'utf8', maxBuffer: 1 << 30 },
-  )
-  return projectFaults(project, `${stdout}${stderr}`, status === 0)
+  const { clean, stdout, stderr } = tsc(REPOSITORY_ROOT, resolve(REPOSITORY_ROOT, project), [
+    '--noEmit',
+    '--extendedDiagnostics',
+  ])
+  return projectFaults(project, `${stdout}${stderr}`, clean)
 }
 
 if (import.meta.main) {
