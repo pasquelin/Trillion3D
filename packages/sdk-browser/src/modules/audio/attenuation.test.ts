@@ -9,19 +9,15 @@ import { translation } from '../../../../math/src/matrix/matrix4.fixture.ts'
 const close = (actual: number, expected: number, what: string) =>
   assert.ok(Math.abs(actual - expected) < 1e-9, `${what}: ${actual} ≠ ${expected}`)
 
-/** A node standing at `(x, y, z)`, unturned: its world matrix. */
+/** A node at the origin, unturned: its world matrix. */
+const ORIGIN = translation()
 /** A node at the origin turned a quarter about `+y`: its `x` is the world's `-z`. */
 const quarter = [0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1]
 
 /** The level of a point sound (a sphere of no radius) along `settings`' curve, `distance` metres
  *  into a falloff of `falloff`, the distance scaled by `scale`. */
 const curveGain = (settings: SoundAttenuation, distance: number, falloff: number, scale = 1) =>
-  shapeGain(
-    { ...settings, radius: 0, falloffDistance: falloff },
-    translation(0, 0, 0),
-    [distance, 0, 0],
-    scale,
-  )
+  shapeGain({ ...settings, radius: 0, falloffDistance: falloff }, ORIGIN, [distance, 0, 0], scale)
 
 test('each curve falls over the falloff', () => {
   const curve = (name: SoundAttenuation['curve'], extra: SoundAttenuation = {}) => ({
@@ -43,16 +39,12 @@ test('each curve falls over the falloff', () => {
 
 test('a point source falls by the inverse distance law from its edge, silent at its falloff end', () => {
   const source = { radius: 2, falloffDistance: 238, curve: 'pointSource' as const }
-  assert.equal(shapeGain(source, translation(0, 0, 0), [2, 0, 0]), 1, 'full at its edge')
-  close(shapeGain(source, translation(0, 0, 0), [8, 0, 0]), 2 / 8, 'its radius over the distance')
-  close(shapeGain(source, translation(0, 0, 0), [16, 0, 0]), 2 / 16, '6 dB lower each doubling')
-  assert.equal(shapeGain(source, translation(0, 0, 0), [240, 0, 0]), 0, 'silent at its end')
+  assert.equal(shapeGain(source, ORIGIN, [2, 0, 0]), 1, 'full at its edge')
+  close(shapeGain(source, ORIGIN, [8, 0, 0]), 2 / 8, 'its radius over the distance')
+  close(shapeGain(source, ORIGIN, [16, 0, 0]), 2 / 16, '6 dB lower each doubling')
+  assert.equal(shapeGain(source, ORIGIN, [240, 0, 0]), 0, 'silent at its end')
   // Faded over the falloff's last tenth: half its law's level half way through that tenth.
-  close(
-    shapeGain(source, translation(0, 0, 0), [2 + 0.95 * 238, 0, 0]),
-    (2 / (2 + 0.95 * 238)) * 0.5,
-    'fading',
-  )
+  close(shapeGain(source, ORIGIN, [2 + 0.95 * 238, 0, 0]), (2 / (2 + 0.95 * 238)) * 0.5, 'fading')
 })
 
 test('a point source is full, never louder, with the listener inside a capsule', () => {
@@ -63,13 +55,9 @@ test('a point source is full, never louder, with the listener inside a capsule',
     falloffDistance: 100,
     curve: 'pointSource' as const,
   }
-  assert.equal(shapeGain(capsule, translation(0, 0, 0), [0, 0, 0]), 1, 'on its axis')
-  assert.equal(
-    shapeGain(capsule, translation(0, 0, 0), [0.5, 2, 0]),
-    1,
-    'between its axis and its skin',
-  )
-  close(shapeGain(capsule, translation(0, 0, 0), [3, 0, 0]), 1 / 3, 'past its skin, the law')
+  assert.equal(shapeGain(capsule, ORIGIN, [0, 0, 0]), 1, 'on its axis')
+  assert.equal(shapeGain(capsule, ORIGIN, [0.5, 2, 0]), 1, 'between its axis and its skin')
+  close(shapeGain(capsule, ORIGIN, [3, 0, 0]), 1 / 3, 'past its skin, the law')
 })
 
 test("a point source cone is loudest inside its angle, its angle's falloff a straight line", () => {
@@ -81,19 +69,19 @@ test("a point source cone is loudest inside its angle, its angle's falloff a str
     falloffDistance: 10,
     curve: 'pointSource' as const,
   }
-  assert.equal(shapeGain(cone, translation(0, 0, 0), [0, 0, -5]), 1, 'ahead, inside its angle')
+  assert.equal(shapeGain(cone, ORIGIN, [0, 0, -5]), 1, 'ahead, inside its angle')
   const degrees = (45 * Math.PI) / 180
   const sideways = [Math.sin(degrees) * 5, 0, -Math.cos(degrees) * 5]
-  close(shapeGain(cone, translation(0, 0, 0), sideways), 0.5, 'half way through its angle')
-  assert.equal(shapeGain(cone, translation(0, 0, 0), [0, 0, 5]), 0, 'behind it')
+  close(shapeGain(cone, ORIGIN, sideways), 0.5, 'half way through its angle')
+  assert.equal(shapeGain(cone, ORIGIN, [0, 0, 5]), 0, 'behind it')
 })
 
 test('a sphere is full inside its radius and silent past its falloff', () => {
   const sphere = { radius: 2, falloffDistance: 10 }
-  assert.equal(shapeGain(sphere, translation(0, 0, 0), [1, 0, 0]), 1)
-  close(shapeGain(sphere, translation(0, 0, 0), [0, 7, 0]), 0.5, 'half way through its falloff')
-  assert.equal(shapeGain(sphere, translation(0, 0, 0), [0, 0, 12]), 0)
-  assert.equal(shapeGain({ ...sphere, attenuate: false }, translation(0, 0, 0), [0, 0, 50]), 1)
+  assert.equal(shapeGain(sphere, ORIGIN, [1, 0, 0]), 1)
+  close(shapeGain(sphere, ORIGIN, [0, 7, 0]), 0.5, 'half way through its falloff')
+  assert.equal(shapeGain(sphere, ORIGIN, [0, 0, 12]), 0)
+  assert.equal(shapeGain({ ...sphere, attenuate: false }, ORIGIN, [0, 0, 50]), 1)
 })
 
 test("a box is read along the node's own axes, and is silent past its falloff whatever the curve", () => {
@@ -101,14 +89,14 @@ test("a box is read along the node's own axes, and is silent past its falloff wh
   // Turned a quarter, the box's long side lies along the world's `z`.
   assert.equal(shapeGain(box, quarter, [0, 0, 3.5]), 1)
   close(shapeGain(box, quarter, [3.5, 0, 0]), 1 - 2.5 / 10, 'across its short side')
-  assert.equal(shapeGain({ ...box, curve: 'inverse' }, translation(0, 0, 0), [16, 0, 0]), 0)
+  assert.equal(shapeGain({ ...box, curve: 'inverse' }, ORIGIN, [16, 0, 0]), 0)
 })
 
 test("a capsule stands along the node's up, and is a sphere when no taller than its radius", () => {
   const capsule = { shape: 'capsule' as const, radius: 1, halfHeight: 5, falloffDistance: 10 }
-  assert.equal(shapeGain(capsule, translation(0, 0, 0), [0, 4.5, 0]), 1)
-  close(shapeGain(capsule, translation(0, 0, 0), [6, 3, 0]), 1 - 5 / 10, 'beside its segment')
-  close(shapeGain({ ...capsule, halfHeight: 1 }, translation(0, 0, 0), [0, 6, 0]), 0.5, 'a sphere')
+  assert.equal(shapeGain(capsule, ORIGIN, [0, 4.5, 0]), 1)
+  close(shapeGain(capsule, ORIGIN, [6, 3, 0]), 1 - 5 / 10, 'beside its segment')
+  close(shapeGain({ ...capsule, halfHeight: 1 }, ORIGIN, [0, 6, 0]), 0.5, 'a sphere')
 })
 
 test('a cone hears ahead of the node (-z), fades past its angle, and keeps its own sphere', () => {
@@ -119,22 +107,18 @@ test('a cone hears ahead of the node (-z), fades past its angle, and keeps its o
     coneFalloffAngle: 30,
     falloffDistance: 10,
   }
-  assert.equal(shapeGain(cone, translation(0, 0, 0), [0, 0, -5]), 1)
+  assert.equal(shapeGain(cone, ORIGIN, [0, 0, -5]), 1)
   const sideways = (degrees: number) => [
     Math.sin((degrees * Math.PI) / 180) * 5,
     0,
     -Math.cos((degrees * Math.PI) / 180) * 5,
   ]
-  close(shapeGain(cone, translation(0, 0, 0), sideways(45)), 0.5, 'half way through its angle')
-  assert.equal(shapeGain(cone, translation(0, 0, 0), [0, 0, 5]), 0, 'behind it')
+  close(shapeGain(cone, ORIGIN, sideways(45)), 0.5, 'half way through its angle')
+  assert.equal(shapeGain(cone, ORIGIN, [0, 0, 5]), 0, 'behind it')
   const sphere = { ...cone, coneSphereRadius: 6, coneSphereFalloff: 2 }
-  assert.equal(
-    shapeGain(sphere, translation(0, 0, 0), [0, 0, 5]),
-    1,
-    'behind it, inside its sphere',
-  )
+  assert.equal(shapeGain(sphere, ORIGIN, [0, 0, 5]), 1, 'behind it, inside its sphere')
   const offset = { ...cone, coneOffset: 4, radius: 3 }
-  assert.equal(shapeGain(offset, translation(0, 0, 0), [0, 0, 1.5]), 1, 'its apex behind the node')
+  assert.equal(shapeGain(offset, ORIGIN, [0, 0, 1.5]), 1, 'its apex behind the node')
 })
 
 test('the air closes a low-pass with the distance past the radius, in a line or on the log scale', () => {
