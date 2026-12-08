@@ -1,3 +1,4 @@
+import { OVER } from '../../../materials/surface/materialBlending.ts'
 import { HDR_FORMAT } from '../../../scene/targetFormats.ts'
 import { screenPassGroup } from '../../../diagnostic/see/screenPass.ts'
 import { preparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
@@ -8,13 +9,6 @@ import { HAIR_STRANDS_PASS_PREFIX } from '../../../diagnostic/time/stage/passLab
 import { CURVE_DRAWING_COMPOSE_WGSL } from './rasterWgsl.ts'
 
 const LABEL = `${HAIR_STRANDS_PASS_PREFIX}curve raster compose`
-
-/** What the colour premultiplied by its coverage leaves of what is under it: the image under, less the coverage. */
-const OVER: GPUBlendComponent = {
-  srcFactor: 'one',
-  dstFactor: 'one-minus-src-alpha',
-  operation: 'add',
-}
 
 const pipeline = oncePerDevice((device) => {
   const module = device.createShaderModule({ label: LABEL, code: CURVE_DRAWING_COMPOSE_WGSL })

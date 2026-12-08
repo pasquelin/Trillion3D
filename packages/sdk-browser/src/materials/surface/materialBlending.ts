@@ -63,7 +63,7 @@ export const KEEP_ALPHA: GPUBlendComponent = {
   operation: 'add',
 }
 /** The layer lets `1 − a` of what is behind it through. */
-const TRANSMIT: GPUBlendComponent = {
+export const TRANSMIT: GPUBlendComponent = {
   srcFactor: 'zero',
   dstFactor: 'one-minus-src-alpha',
   operation: 'add',
@@ -79,7 +79,7 @@ export const OVER: GPUBlendComponent = {
 /** A premultiplied layer over the image, the image's alpha kept. */
 export const OVER_ALPHA_KEPT: GPUBlendState = {
   color: OVER,
-  alpha: { operation: 'add', srcFactor: 'zero', dstFactor: 'one' },
+  alpha: KEEP_ALPHA,
 }
 /** `GPUColorWrite.ALPHA`: the write mask of the passes that lay the image's alpha alone. */
 export const ALPHA_ONLY = 0x8

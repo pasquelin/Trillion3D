@@ -1,3 +1,4 @@
+import { OVER, TRANSMIT } from '../../materials/surface/materialBlending.ts'
 import { drawFullscreenTriangle } from '../../gpu/shader/fullscreenTriangle.ts'
 import { startedFullscreenPipeline } from '../deferred/fullscreen.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
@@ -11,12 +12,6 @@ import {
 import { airLayoutEntries } from './programs.ts'
 import { opaqueHazeProgram } from './opaqueHazeWgsl.ts'
 import type { AirResources } from './resources.ts'
-
-/** The haze is laid over the lit image premultiplied: its light added, what is under it kept by its
- *  transmittance (the alpha), the image's own alpha, the share of the background left visible, kept
- *  the same way. */
-const OVER: GPUBlendComponent = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' }
-const ALPHA_THROUGH: GPUBlendComponent = { srcFactor: 'zero', dstFactor: 'one-minus-src-alpha' }
 
 /** The held group's inputs. */
 interface HeldHaze {
@@ -57,7 +52,10 @@ function opaqueHazePipeline(
     module,
     layout,
     'opaqueHazeMain',
-    [{ format: HDR_FORMAT, blend: { color: OVER, alpha: ALPHA_THROUGH } }],
+    // The haze is laid over the lit image premultiplied: its light added, what is under it kept by
+    // its transmittance (the alpha), the image's own alpha, the share of the background left
+    // visible, kept the same way.
+    [{ format: HDR_FORMAT, blend: { color: OVER, alpha: TRANSMIT } }],
     'Trillion3D opaque haze',
     failed,
   )

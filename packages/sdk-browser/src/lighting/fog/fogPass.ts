@@ -1,3 +1,4 @@
+import { OVER, TRANSMIT } from '../../materials/surface/materialBlending.ts'
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { drawFullscreenTriangle } from '../../gpu/shader/fullscreenTriangle.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
@@ -23,12 +24,12 @@ import {
  *  the share of the background left visible, kept the same way. A fog that holds its light out
  *  (`SceneHeightFog.holdout`) adds its coverage to that alpha instead, punching a hole in it. */
 const FOG_OVER: GPUBlendState = {
-  color: { operation: 'add', srcFactor: 'one', dstFactor: 'one-minus-src-alpha' },
-  alpha: { operation: 'add', srcFactor: 'zero', dstFactor: 'one-minus-src-alpha' },
+  color: OVER,
+  alpha: TRANSMIT,
 }
 const FOG_HOLDOUT: GPUBlendState = {
   color: FOG_OVER.color,
-  alpha: { operation: 'add', srcFactor: 'one', dstFactor: 'one-minus-src-alpha' },
+  alpha: OVER,
 }
 
 /** What the fog pass is bound to: the frame's resources, each by its stand-in where the image has none. */
