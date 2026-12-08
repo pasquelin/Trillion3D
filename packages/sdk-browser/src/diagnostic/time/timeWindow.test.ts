@@ -11,6 +11,7 @@ import {
   mainSample,
   outside,
   sampledImage,
+  timedImage,
   timedSession,
 } from './gpu/imageTimer.fixture.ts'
 import { createTimeRecord } from './record.ts'
@@ -72,12 +73,7 @@ test("every bound covers the differences its value sums: the instrument's clock 
 test("the timer's tallies count the frames read: a one-frame window its own image", async () => {
   const { f, rt, time } = timedSession()
   const reader = openTime(time)
-  const image = () => {
-    const timer = rt.timing.gpuTiming!
-    const encoder = timer.createEncoder(rt.run.frame)
-    finishTimed(f, encoder, [1n, 2n])
-    timer.submitted(encoder, {})
-  }
+  const image = () => timedImage({ f, rt }, [1n, 2n])
   frameOf(rt, image)
   frameOf(rt, image)
   await reader.flush()
@@ -102,11 +98,9 @@ test("a reader that reads every frame gets every sampled image's GPU time, each 
     )
   // The samples land two frames after their image, as a page's: read every frame meanwhile.
   for (let k = 1; k <= 6; k++) {
-    frameOf(rt, () => {
-      const encoder = timer.createEncoder(rt.run.frame)
-      finishTimed(f, encoder, [BigInt(k) * 10n ** 7n, BigInt(k) * 10n ** 7n + 3_000_000n])
-      timer.submitted(encoder, {})
-    })
+    frameOf(rt, () =>
+      timedImage({ f, rt }, [BigInt(k) * 10n ** 7n, BigInt(k) * 10n ** 7n + 3_000_000n]),
+    )
     read()
     if (k % 2 === 0) await timer.flush()
   }
