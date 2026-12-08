@@ -9,7 +9,7 @@ import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { resolveWorldStreaming } from '../../../../sdk-core/src/contracts/worldStreamingOptions.ts'
 import { between, cellUrl, io, noBudget, settled, sizedWhole, world } from './cells.fixture.ts'
 import { rowCell } from './rowCells.ts'
-import { sourceAt } from './sourceAt.fixture.ts'
+import { sourceAlong as sourceAt } from './sourceSet.fixture.ts'
 import type { PartitionFeed } from './sourceFeed.ts'
 
 const ORIGIN = [0, 0, 0],

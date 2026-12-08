@@ -13,6 +13,7 @@ import { createCellEvents, type CellStates, type StreamingCellEvent } from './ce
 import { createHlodCells } from '../hlod/hlodCells.ts'
 import { createCellHolds } from './cellHolds.ts'
 import { createLoadSlots } from './loadSlots.ts'
+import { looseGrid } from './sourceSet.fixture.ts'
 import { createStreamingSource } from './source.ts'
 import type { WorldCells } from '../dag/worlds/worldCells.ts'
 
@@ -141,11 +142,7 @@ test('the HLOD cells give the events their actors: held, read, and drawn as the 
     content: bounds.slice(),
   }
   const world = { table: { chain: table } as never, hold: async () => {}, release() {} }
-  const grid = (range: number, level: number) => ({
-    ...{ cell: 1, range, priority: 0, level, blocks: false },
-    ...{ files: level < 0, main: level < 0, flat: true },
-  })
-  const grids = [grid(1, -1), grid(2, 0), grid(4, 1)]
+  const grids = [looseGrid(1, 1, -1), looseGrid(1, 2, 0), looseGrid(1, 4, 1)]
   const streaming = resolveWorldStreaming()
   const source = createStreamingSource(streaming, { scheme: 'hashSet', hlod: { grids } })
   const cells = createHlodCells(
