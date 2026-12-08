@@ -15,6 +15,7 @@
 // as the 32-bit text's, each pair of values through one exchange (`share2`) where the 32-bit text
 // takes two, so the band's lockstep, which runs the tile again at each meeting of its lanes, runs it
 // some forty per cent fewer times an image — what a series spends most of its time on.
+import assert from 'node:assert/strict'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 import { bilinearRead } from '../../materials/texture/bilinear.fixture.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
@@ -25,7 +26,7 @@ import { settledColumns, settledMeasureProgram, SIXTEEN } from './rejectionBand.
 import { rejectShadingShader } from './rejectionWgsl.ts'
 import { reprojectShader, WITNESS_SHIFT } from './reprojectWgsl.ts'
 import { taaResolveShader } from './resolveWgsl.ts'
-import { type HistoryFrame, runImages } from './stillView.fixture.ts'
+import { type HistoryFrame, runImages, wholeHistoryStep } from './stillView.fixture.ts'
 import { RIDGE_MARK } from './velocityWgsl.ts'
 
 /** The history's pixels a render texel a side. */
@@ -199,4 +200,14 @@ export function lineSeries(run: LineRun) {
     validity = valid
   }
   return { steps, drops, colours }
+}
+
+/** That a witnessed series held its line: no validity ever fell, and from image `settled` on no
+ *  pixel moved by more than its share of a whole history an image. */
+export function heldWitnessed({ steps, drops }: ReturnType<typeof lineSeries>, settled: number) {
+  const fallen = drops.findIndex((d) => d > 0)
+  assert.equal(fallen, -1, `a validity fell by ${drops[fallen]} at the image ${fallen + 1}`)
+  const largest = maxOf(steps.slice(settled))
+  const most = wholeHistoryStep(WALL, WIRE)
+  assert.ok(largest <= most, `an image moved a pixel by ${largest}, at most ${most}`)
 }

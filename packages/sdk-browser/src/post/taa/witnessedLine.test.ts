@@ -24,7 +24,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
-import { lineSeries, phasesOf, WALL, WIRE } from './stillLine.fixture.ts'
+import { heldWitnessed, lineSeries, phasesOf, WALL, WIRE } from './stillLine.fixture.ts'
 import { wholeHistoryStep } from './stillView.fixture.ts'
 
 /** The history pixels of row 3 over render texels 12 to 17. */
@@ -36,12 +36,7 @@ const series = (width: number, witness: boolean) =>
   lineSeries({ step: 1, lines: [14.3], width, witness, images: 2 * phasesOf(1), pixels: PIXELS })
 
 test('a still line under a render texel, witnessed, is never erased over two cycles of the jitter: no validity ever falls, and past the first cycle no pixel moves by more than its share of a whole history an image', () => {
-  const most = wholeHistoryStep(WALL, WIRE)
-  const { steps, drops } = series(0.5, true)
-  const fallen = drops.findIndex((d) => d > 0)
-  assert.equal(fallen, -1, `a validity fell by ${drops[fallen]} at the image ${fallen + 1}`)
-  const largest = maxOf(steps.slice(phasesOf(1)))
-  assert.ok(largest <= most, `an image moved a pixel by ${largest}, at most ${most}`)
+  heldWitnessed(series(0.5, true), phasesOf(1))
 })
 
 // The witnessed series' twin, the same line over the same images, no column settled: what every
