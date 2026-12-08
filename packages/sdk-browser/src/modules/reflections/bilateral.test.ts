@@ -7,17 +7,24 @@ import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { REFLECTION_BILATERAL_WGSL } from './bilateralWgsl.ts'
 import { wgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
-import { type Vec3, filtered, history, near } from './bilateralTop.fixture.ts'
+import { type Vec3, filtered, history } from './bilateralTop.fixture.ts'
+import { near } from '../../../../math/src/float/near.fixture.ts'
 
 test('a converged, quiet pixel keeps its own history, reading nothing more, and so does a mirror, whatever its spread', () => {
   const read: number[][] = []
   const fresh: number[][] = []
-  near(filtered({ own: history(0.5, 0, 12), other: history(2, 0, 12), read, fresh }), 0.5, 'quiet')
+  near(
+    filtered({ own: history(0.5, 0, 12), other: history(2, 0, 12), read, fresh }),
+    0.5,
+    'quiet',
+    1e-4,
+  )
   assert.deepEqual([read, fresh], [[], []], 'no neighbour, no hit')
   near(
     filtered({ own: history(0.5, 0.9, 12), other: history(2, 0, 12), rough: 0.01 }),
     0.5,
     'a mirror: the radius is under a pixel',
+    1e-4,
   )
 })
 
@@ -29,6 +36,7 @@ test('a noisy pixel mixes its neighbours by luminance: a neighbour as far as the
     filtered({ own: history(0.5, spread, 12), other: history(2, 0, 12) }),
     (0.5 + 4 * weight * 2) / (1 + 4 * weight),
     'four taps, no disocclusion',
+    1e-4,
   )
 })
 
@@ -39,6 +47,7 @@ test('a new history takes twice the neighbours, whole, in a heavier tonemap that
     filtered({ own: history(0.5, 0, 0), other: history(2, 0, 0) }),
     tonemapped / (1 - tonemapped),
     'a quiet pixel with no image yet',
+    1e-4,
   )
   const firefly = filtered({ own: history(0.5, 0, 0), other: history(1000, 0, 0) })
   // The plain mean of the nine samples would be 889.
@@ -46,8 +55,18 @@ test('a new history takes twice the neighbours, whole, in a heavier tonemap that
 })
 
 test('the boost is off where the setting is zero or the history holds a single image', () => {
-  near(filtered({ own: history(0.5, 0, 0), other: history(2, 0, 0), disocclusion: 0 }), 0.5, 'zero')
-  near(filtered({ own: history(0.5, 0, 0), other: history(2, 0, 0), frames: 1 }), 0.5, 'one image')
+  near(
+    filtered({ own: history(0.5, 0, 0), other: history(2, 0, 0), disocclusion: 0 }),
+    0.5,
+    'zero',
+    1e-4,
+  )
+  near(
+    filtered({ own: history(0.5, 0, 0), other: history(2, 0, 0), frames: 1 }),
+    0.5,
+    'one image',
+    1e-4,
+  )
 })
 
 test('a neighbour off the pixel’s plane weighs nothing: the gaussian of its distance over the depth', () => {
@@ -55,6 +74,7 @@ test('a neighbour off the pixel’s plane weighs nothing: the gaussian of its di
     filtered({ own: history(0.5, 0, 0), other: history(2, 0, 0), lift: 1000 }),
     0.5,
     'a hundred depths off',
+    1e-4,
   )
   // A hair off the plane keeps nearly its whole weight: (0.001 / 10)² × 10000 = 10⁻⁴.
   const hair = filtered({ own: history(0.5, 0, 0), other: history(2, 0, 0), lift: 0.001 })
@@ -73,7 +93,7 @@ test('a neighbour whose normal turns past the lobe’s half angle weighs nothing
   const aligned = field(0)
   const slight = field(0.3)
   assert.ok(aligned > slight && slight > 0.5, `weighed down: ${aligned} > ${slight} > 0.5`)
-  near(field(0.8), 0.5, 'past the half angle')
+  near(field(0.8), 0.5, 'past the half angle', 1e-4)
 })
 
 test('a neighbour is the pixel plus the tap’s offset and a half, cut to a whole number toward zero: an offset of −1.5 reads the pixel 1 to the left', () => {
@@ -105,7 +125,7 @@ test('a near mirror new to the screen is filtered over the young reach, though i
   const [w, tonemap] = [share ** 3, (c: number) => c / (1 + share * c)]
   const mean = (tonemap(0.5) + 4 * w * tonemap(2)) / (1 + 4 * w)
   const value = filtered({ own: history(0.5, 0, 1), other: history(2, 0, 1), rough })
-  near(value, mean / (1 - share * mean), 'a pixel round it')
+  near(value, mean / (1 - share * mean), 'a pixel round it', 1e-4)
 })
 
 test('a true mirror, new or settled, and a settled pixel whose lobe spans under a pixel keep their own history bit for bit, reading no neighbour; a lobe narrower than a pixel at a unit depth reads no hit', () => {
@@ -150,7 +170,7 @@ test('the ray of a coated pixel answers its coat whole and its base lobe not at 
     'neither roughness changes it',
   )
   const bare = blend({ on: false, coat: 0 }).bilateralShares(own)
-  near(bare[0], 1 - 0.25, 'a bare lobe')
+  near(bare[0], 1 - 0.25, 'a bare lobe', 1e-4)
   assert.equal(bare[1], 0, 'no coat, no share')
   // The environment through the base lobe is the rough light of both lobes: the coat's rest reads it, not an environment of its own.
   const seen = {
