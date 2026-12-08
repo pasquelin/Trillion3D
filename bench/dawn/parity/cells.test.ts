@@ -1,20 +1,11 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { afterEach, test } from 'node:test'
+import { test } from 'node:test'
 import { frameTag, oursShots, readMatrix, referenceShots } from './cells.ts'
+import { scratchFolder } from './scratch.fixture.ts'
 
-const made: string[] = []
-afterEach(() => {
-  for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true })
-})
-
-function folder() {
-  const dir = mkdtempSync(join(tmpdir(), 'parity-cells-'))
-  made.push(dir)
-  return dir
-}
+const folder = () => scratchFolder('parity-cells')
 
 test('the matrix is the file’s cells, groups and views; a file without one is refused', () => {
   const dir = folder()
