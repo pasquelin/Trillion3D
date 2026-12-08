@@ -55,6 +55,16 @@ function integrate(noV: number, roughness: number): [number, number] {
 
 export const unorm16 = (v: number) => Math.trunc(clamp(v, 0, 1) * 65535 + 0.5)
 
+/** `a` and `b` as one word of two 16-bit unsigned integers, `a` in the low half. */
+const unorm16Pair = (a: number, b: number) => (unorm16(a) | (unorm16(b) << 16)) >>> 0
+
+/** The values of `table` packed two a word (`unorm16Pair`), the first in the low half. */
+export function unorm16Words(table: ArrayLike<number>) {
+  const words = new Uint32Array(table.length / 2)
+  for (let i = 0; i < words.length; i++) words[i] = unorm16Pair(table[i * 2], table[i * 2 + 1])
+  return words
+}
+
 let table: Uint32Array<ArrayBuffer> | null = null
 
 /** The table's words (`ENV_BRDF_TEXELS`), row after row, built once. */
@@ -65,7 +75,7 @@ export function environmentBrdfTable() {
     const roughness = (y + 0.5) / ENV_BRDF_HEIGHT
     for (let x = 0; x < ENV_BRDF_WIDTH; x++) {
       const [a, b] = integrate((x + 0.5) / ENV_BRDF_WIDTH, roughness)
-      words[y * ENV_BRDF_WIDTH + x] = (unorm16(a) | (unorm16(b) << 16)) >>> 0
+      words[y * ENV_BRDF_WIDTH + x] = unorm16Pair(a, b)
     }
   }
   return (table = words)
