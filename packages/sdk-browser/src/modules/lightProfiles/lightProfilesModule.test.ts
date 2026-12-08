@@ -18,13 +18,13 @@ import { PROFILE_SIDE } from './profileCodec.ts'
 import { createLightProfilesGate } from './world/engine.ts'
 import type { LightProfileReader } from './file/engine.ts'
 import {
-  declared,
   followedWorld,
   openedOffFollowed,
   wordFollowed,
   wordTurnsGate,
 } from '../../session/world/slotWorld.fixture.ts'
 import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 /** A spot that names the profile `lamp-profile`, as a cache's record names one. */
 const PROFILED: SceneLight = {

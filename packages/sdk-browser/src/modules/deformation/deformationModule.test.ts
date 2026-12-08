@@ -18,7 +18,7 @@ import { createWorldAnimation } from '../animation/engine.ts'
 import { createDeformationGate, createDeformationLife } from './world/engine.ts'
 import { createDeformationFrame } from './frame.ts'
 import { deformedOf } from './source.ts'
-import { declared } from '../../session/world/slotWorld.fixture.ts'
+import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 /** A world's modules over its deformation's life and its animation: the words the life told the
  *  world, a session open to hear them while `open.now`. */

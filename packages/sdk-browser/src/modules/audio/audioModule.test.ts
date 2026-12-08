@@ -16,7 +16,7 @@ import { handTimers, noContext, startsOf, worldOf } from './audioModule.fixture.
 import { asContext, FakeContext, seconds } from './fakeAudio.fixture.ts'
 import { tailOf } from './reverbTail.ts'
 import { sequenceOf } from '../../../../sdk-core/src/world/sequence/kit.fixture.ts'
-import { declared } from '../../session/world/slotWorld.fixture.ts'
+import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 const looped = () => object.sound(seconds(4), { loop: true })
 const played = () => object.sound(seconds(4), { loop: true, autoplay: false })

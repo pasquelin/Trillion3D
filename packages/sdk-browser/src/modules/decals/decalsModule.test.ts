@@ -15,7 +15,8 @@ import { createDecalsGate } from './world/gate.ts'
 import { DECALS_SLOT } from './engine.ts'
 import { decalPasses, drawnUntil, withSign } from './decalSession.fixture.ts'
 import { loadDecalCode } from './kit.fixture.ts'
-import { declared, wordTurnsGate } from '../../session/world/slotWorld.fixture.ts'
+import { wordTurnsGate } from '../../session/world/slotWorld.fixture.ts'
+import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 /** The decals' uniforms, by their buffers' label: the view's and each decal's. */
 const UNIFORM = /^Trillion3D decals (view|given)$/

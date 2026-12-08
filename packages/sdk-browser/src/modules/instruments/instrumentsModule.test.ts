@@ -15,8 +15,9 @@ import { oitDebugAsked } from '../../blend/oit/oitDebug.ts'
 import { standInWorld } from '../../session/world/standInSession.fixture.ts'
 import { DEBUG_VIEWS_SLOT } from './engine.ts'
 import { createInstrumentsGate } from './world/engine.ts'
-import { declared, slotWorld } from '../../session/world/slotWorld.fixture.ts'
+import { slotWorld } from '../../session/world/slotWorld.fixture.ts'
 import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 /** The view the tests ask: its false colour paints the image the lit quad draws. */
 const VIEW = 'paged-shadow-map-shadow-casters'

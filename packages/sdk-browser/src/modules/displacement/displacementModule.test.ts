@@ -20,12 +20,8 @@ import { DISPLACEMENT_SLOT, displacementOn } from './engine.ts'
 import { loadDisplacementCode } from './kit.fixture.ts'
 import { createDisplacementGate } from './world/engine.ts'
 import { displacedSession } from './displacedSession.fixture.ts'
-import {
-  declared,
-  openedAfterStop,
-  slotWorld,
-  wordTurnsGate,
-} from '../../session/world/slotWorld.fixture.ts'
+import { openedAfterStop, slotWorld, wordTurnsGate } from '../../session/world/slotWorld.fixture.ts'
+import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 type Session = ReturnType<typeof displacedSession>
 

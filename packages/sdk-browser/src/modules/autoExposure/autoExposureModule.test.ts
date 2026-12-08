@@ -29,13 +29,9 @@ import { image, metersOf, readyDevice, viewOf } from '../../post/exposure/exposu
 import { AUTO_EXPOSURE_SLOT } from './engine.ts'
 import { loadAutoExposureCode } from './kit.fixture.ts'
 import { createAutoExposureGate } from './world/engine.ts'
-import {
-  declared,
-  openedAfterStop,
-  slotWorld,
-  wordTurnsGate,
-} from '../../session/world/slotWorld.fixture.ts'
+import { openedAfterStop, slotWorld, wordTurnsGate } from '../../session/world/slotWorld.fixture.ts'
 import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 type Session = ReturnType<typeof litSession>
 /** A buffer or a texture the device made, as its label and size tell it. */

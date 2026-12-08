@@ -26,13 +26,9 @@ import { HAIR_SLOT } from './engine.ts'
 import { createHairGate } from './world/engine.ts'
 import { loadHairCode } from './kit.fixture.ts'
 import { groomSession } from './hairSession.fixture.ts'
-import {
-  declared,
-  openedAfterStop,
-  slotWorld,
-  wordTurnsGate,
-} from '../../session/world/slotWorld.fixture.ts'
+import { openedAfterStop, slotWorld, wordTurnsGate } from '../../session/world/slotWorld.fixture.ts'
 import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 /** One group of one strand of three points along y, about the lit quad's middle. */
 const STRANDS = parseHairStrands(

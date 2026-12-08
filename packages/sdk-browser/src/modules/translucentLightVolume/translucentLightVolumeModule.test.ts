@@ -23,13 +23,13 @@ import { camera } from '../../frame/backend/testScenes.fixture.ts'
 import { loadTranslucentLightVolumeCode } from './kit.fixture.ts'
 import { volumeSession } from './volumeSession.fixture.ts'
 import {
-  declared,
   openedAfterStop,
   slotWorld,
   turnedOnLater,
   wordTurnsGate,
 } from '../../session/world/slotWorld.fixture.ts'
 import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 /** The pane scene opened with `settings` under a world's gate on its volume (`slotWorld`), its
  *  compiles landing a task after they are asked where `later`, the family served by the test

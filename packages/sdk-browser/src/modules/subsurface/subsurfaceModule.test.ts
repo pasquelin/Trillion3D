@@ -23,7 +23,8 @@ import { createSubsurfaceGate } from './world/engine.ts'
 import { SUBSURFACE_SLOT } from './engine.ts'
 import { passSlot } from './subsurfaceCode.ts'
 import { loadSubsurfaceCode } from './kit.fixture.ts'
-import { declared, wordTurnsGate } from '../../session/world/slotWorld.fixture.ts'
+import { wordTurnsGate } from '../../session/world/slotWorld.fixture.ts'
+import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 installGpuGlobals()
 

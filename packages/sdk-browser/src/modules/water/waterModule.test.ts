@@ -16,13 +16,13 @@ import { drawnAskingNone, drawnUntil, servedFamily } from '../../frame/slots/pas
 import { loadWaterCode } from './kit.fixture.ts'
 import { waterSession } from './waterSession.fixture.ts'
 import {
-  declared,
   openedAfterStop,
   slotWorld,
   turnedOnLater,
   wordTurnsGate,
 } from '../../session/world/slotWorld.fixture.ts'
 import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 /** Whether a resource the device made is one the water's passes hold in the session, by its label:
  *  its targets, the separated sun's stand-in, the sun's masks on the water; not the session's
