@@ -242,3 +242,12 @@ export function assertStandsActive(world: World, ragdoll: Ragdoll) {
   const pelvis = ragdoll.parts[0].position.y
   assert.ok(pelvis > standing - 0.1, `its pelvis where it stood (${pelvis.toFixed(3)} m)`)
 }
+
+/** How far aside the animation is carried while the body stands (`+x`), metres, over how many
+ *  frames (`carryAside`). */
+export const ASIDE = 0.3
+export const CARRIED = 15
+
+/** `model`'s animation carried `ASIDE` along `+x` over `CARRIED` frames of `world`, evenly. */
+export const carryAside = (world: Awaited<ReturnType<typeof ragdollWorld>>, model: LoadedModel) =>
+  world.run(CARRIED, (f) => void (model.position.x = (ASIDE * (f + 1)) / CARRIED))
