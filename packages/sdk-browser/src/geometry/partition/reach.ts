@@ -35,13 +35,15 @@ export function sourcesDistance(
   eye: ArrayLike<number>,
   others?: SourceEyes,
 ) {
-  const count = others ? others.count : 0
   let nearest = Infinity
-  for (let k = !others || others.view ? -1 : 0; k < count; k++) {
-    const x = k < 0 ? eye[0] : others!.eyes[3 * k],
-      z = k < 0 ? eye[2] : others!.eyes[3 * k + 2]
+  if (!others || others.view)
     for (let o = 0; o < bounds.length; o += BOX_VALUES)
-      nearest = Math.min(nearest, boxGroundDistance(bounds, o, x, z))
+      nearest = Math.min(nearest, boxGroundDistance(bounds, o, eye[0], eye[2]))
+  if (others) {
+    const { eyes, count } = others
+    for (let k = 0; k < count; k++)
+      for (let o = 0; o < bounds.length; o += BOX_VALUES)
+        nearest = Math.min(nearest, boxGroundDistance(bounds, o, eyes[3 * k], eyes[3 * k + 2]))
   }
   out[at] = nearest
 }

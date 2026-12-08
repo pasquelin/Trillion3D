@@ -3,7 +3,6 @@
 // import nothing outside the package, and handed on from here.
 import { PerformanceObserver } from 'node:perf_hooks'
 import { allocatedBy, gcOf } from '../../../math/src/collector.fixture.ts'
-import { minOf } from '../../../math/src/sequence/lists.ts'
 
 export { allocatedBy, gcOf }
 
@@ -39,15 +38,17 @@ const MOST_ROUNDS = 20,
  *  The stop reads the rounds alone, never the bound a test asserts. */
 export function leastHeapGrowth(run: () => void, measured = 10_000, warm = 20_000, rounds = 5) {
   collector ??= gcOf()
-  const read: number[] = []
-  const settled = () =>
-    read.length >= rounds && Math.abs(read[read.length - 1] - read[read.length - 2]) <= ALIKE
-  while (read.length < MOST_ROUNDS && !settled()) {
+  let least = Infinity,
+    previous = NaN
+  for (let round = 0; round < MOST_ROUNDS; round++) {
     for (let at = 0; at < warm; at++) run()
     collector()
-    read.push(allocatedBy(run, measured))
+    const bytes = allocatedBy(run, measured)
+    least = Math.min(least, bytes)
+    if (round + 1 >= rounds && Math.abs(bytes - previous) <= ALIKE) break
+    previous = bytes
   }
-  return minOf(read)
+  return least
 }
 
 /** The bytes the heap grew by over `frames` runs of `frame`, and the collections that started while
