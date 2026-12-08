@@ -10,6 +10,7 @@ import { structureIndex } from '../../selection/structure.ts'
 import type { DagRoot } from '../types.ts'
 import { LINK_WORDS, setLink } from './worldLinks.ts'
 import { CELL_TOLD, createLinkFollower } from './worldFollow.ts'
+import { translation } from '../../../../../math/src/matrix/matrix4.fixture.ts'
 
 /** One placement per object of a world of `leaves` objects per instance at `offsets` along the
  *  strip: object `u` of instance `k`, one unit-wide page at `offsets[k] + u`. */
@@ -30,7 +31,7 @@ export function objectPlacements(leaves: number, offsets: readonly number[] = [0
       const pages = [{ ...page, url: `object${k}-${u}` }]
       const structure = structureIndex({ version: 1, roots: [0], groups: [] }, 1)
       return {
-        world: { elements: translated(offset + u) },
+        world: { elements: translation(offset + u) },
         pages,
         culling: cullingInPlace(pages),
         structure,
