@@ -13,7 +13,7 @@ import { ATMOSPHERE_SLOT } from '../core/atmospherePack.ts'
 import { diskSolidAngle } from '../core/atmosphereOptics.ts'
 import { createSceneLightStore } from './store.ts'
 import { baseOf } from './fields.ts'
-import { sunLight } from './store.fixture.ts'
+import { atmosphereBlock, sunLight } from './store.fixture.ts'
 import type { SceneLight } from './contracts.ts'
 
 const source = sunLight({ id: 'disk', castsShadow: true })
@@ -53,18 +53,17 @@ test('the sun’s colour follows its temperature, its disk its tint, and the air
     shadowsAir: true,
     transmittancePerPixel: true,
   })
-  const block = (at: number) => Array.from(store.atmospherePacked.subarray(at * 4, at * 4 + 4))
   const colour = () => Array.from(store.packed.subarray(baseOf(slot) + 4, baseOf(slot) + 7))
   const factor = temperatureFactor(3000)
   const lit = factor.map((c) => 2 * c)
   near(
-    block(ATMOSPHERE_SLOT.sunIlluminance).slice(0, 3),
+    atmosphereBlock(store, ATMOSPHERE_SLOT.sunIlluminance).slice(0, 3),
     lit,
     'the illuminance: colour, temperature, intensity',
     1e-5,
   )
   const solid = diskSolidAngle(0.5357 * (Math.PI / 180) * 0.5)
-  const disk = block(ATMOSPHERE_SLOT.sunDisk)
+  const disk = atmosphereBlock(store, ATMOSPHERE_SLOT.sunDisk)
   near(
     [0, 1, 2].map((c) => (disk[c] * solid) / lit[c]),
     [1, 0.5, 0.25],
@@ -72,11 +71,15 @@ test('the sun’s colour follows its temperature, its disk its tint, and the air
     1e-5,
   )
   near(
-    block(ATMOSPHERE_SLOT.lightFlags),
+    atmosphereBlock(store, ATMOSPHERE_SLOT.lightFlags),
     [1, 0, 1, 0],
     'it shades the air, its transmittance per point',
   )
-  assert.equal(block(ATMOSPHERE_SLOT.lightSlots)[0], slot, 'its slot in the light buffer')
+  assert.equal(
+    atmosphereBlock(store, ATMOSPHERE_SLOT.lightSlots)[0],
+    slot,
+    'its slot in the light buffer',
+  )
   near(
     colour(),
     factor,
@@ -87,9 +90,9 @@ test('the sun’s colour follows its temperature, its disk its tint, and the air
   assert.ok(colour()[2] < factor[2], 'read once at the ground: the air reddens it')
   store.setAirOn(false)
   near(colour(), factor, 'the atmosphere off: as declared', 1e-6)
-  assert.equal(block(ATMOSPHERE_SLOT.planet)[0], 0, 'and no air in the block')
+  assert.equal(atmosphereBlock(store, ATMOSPHERE_SLOT.planet)[0], 0, 'and no air in the block')
   store.setAirOn(true)
-  assert.equal(block(ATMOSPHERE_SLOT.planet)[0], 1)
+  assert.equal(atmosphereBlock(store, ATMOSPHERE_SLOT.planet)[0], 1)
   for (const bad of [{ sunDiskTint: [1, -1, 1] }, { temperatureKelvin: NaN }, { shadowsAir: 1 }])
     assert.throws(
       () => validateSceneLight({ ...source, ...bad } as never),
@@ -105,8 +108,6 @@ test('a sun whose disk is a point draws no disk: a radius of 0 is kept, a cosine
   // The disk's luminance is the illuminance over its solid angle, which is 0 at a radius of 0: none
   // is written, not an infinity (and a NaN for a channel of 0), and the cosine of its edge is 1.
   assert.equal(diskSolidAngle(0), 0)
-  const block = (slot: number) =>
-    Array.from(store.atmospherePacked.subarray(slot * 4, slot * 4 + 4))
-  assert.deepEqual(block(ATMOSPHERE_SLOT.sunDisk), [0, 0, 0, 1])
-  assert.equal(block(ATMOSPHERE_SLOT.sunDirection)[3], 1)
+  assert.deepEqual(atmosphereBlock(store, ATMOSPHERE_SLOT.sunDisk), [0, 0, 0, 1])
+  assert.equal(atmosphereBlock(store, ATMOSPHERE_SLOT.sunDirection)[3], 1)
 })

@@ -21,6 +21,10 @@ export const sunLight = (extra: Partial<SceneLight> = {}): SceneLight => ({
   ...extra,
 })
 
+/** The four words of the atmosphere's block `at` as the store packs them (`ATMOSPHERE_SLOT`). */
+export const atmosphereBlock = (store: SceneLightStore, at: number) =>
+  Array.from(store.atmospherePacked.subarray(at * 4, at * 4 + 4))
+
 export const LIGHT: SceneLight = {
   id: 'l0',
   kind: 'point',
