@@ -13,7 +13,7 @@ import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
 import type { ChartWorld } from './chart.ts'
-import { panelled } from './charts.fixture.ts'
+import { movesOnItsClock, panelled } from './charts.fixture.ts'
 import { SHADOW_YARD_STATIONS, shadowYard } from './shadow-yard.ts'
 import {
   BASE_HEIGHT,
@@ -81,20 +81,8 @@ test('each load lays four lights that cast and six blocks of the ring, up then d
 // the moved poses; a mover placed from a clock of its own (`Date.now()`), red on the paused one.
 test('what moves moves on the world’s clock and stands on a paused one', async (t) => {
   const { world } = await panelled(t, shadowYard)
-  world.render()
-  const first = poses(world)
-  for (let tick = 0; tick < 6; tick++) world.render()
-  const later = poses(world)
+  const first = movesOnItsClock(world, () => poses(world))
   assert.ok(first.length >= 3 * BLOCKS_PER_LOAD + 3, 'the ring, the fan, the gate and the bob')
-  assert.ok(
-    later.every((pose, k) => pose !== first[k]),
-    'every mover moved',
-  )
-  pressControl('pause', true)
-  world.render()
-  const paused = poses(world)
-  for (let tick = 0; tick < 6; tick++) world.render()
-  assert.deepEqual(poses(world), paused, 'paused, nothing moves')
 })
 
 // Mutant: a bay reaching for `engine.buffer` or `engine.texture` unguarded, red on the dress.
