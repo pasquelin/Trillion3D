@@ -19,7 +19,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
+import { contactScope } from './contactScope.fixture.ts'
 import { LIGHT_SHADOWED } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import { contactShadowWgsl } from './contactShadowWgsl.ts'
 
@@ -42,33 +42,17 @@ type Run = { contactShadow: (light: object, P: number[], L: number[], bits: numb
 function march(scene: Scene, px: number, frame = 0, rise = 0, x = px + 0.5) {
   let depths = 0
   let flags = 0
-  const scope = {
-    view: {
-      viewProjection: new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
-      viewport: [100, 100, 0, 0],
-      jitter: [0, 0, 0, frame],
-      contact: [0, 0, -1, 1],
-      camera: [0, 0, 0, 0],
-    },
-    pixelModel: 0,
-    contactSceneDepth: (pixel: number[]) => {
+  const scope = contactScope({
+    depth: (pixel) => {
       depths++
       return scene(pixel[0]!)
     },
-    contactSceneFlags: () => {
+    flags: () => {
       flags++
       return 0
     },
-    contactAsked: false,
-    contactAttenuation: (occlusion: number) => occlusion,
-    contactPoint: [0, 0, 0],
-    contactStart: [0, 0, 0, 0],
-    contactOrigin: [0, 0, 0],
-    contactOwn: [0, 0],
-    contactDepth: 0,
-    contactScale: 0,
-    contactAskedTolerance: 0,
-  }
+    frame,
+  })
   const { contactShadow } = shaderRun<Run>(PROGRAM, ['contactShadow'], scope)
   const light = contactShadow(
     { contactGi: [0.8, 0.7, 0.2, 1] },
