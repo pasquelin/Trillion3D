@@ -57,7 +57,7 @@ export function hostScene(count: number, blend = false) {
 }
 
 /** Every read the scene watch's scan makes of a node's matrix mode on `meshes`, counted. */
-export function countScans(meshes: readonly object[]) {
+function countScans(meshes: readonly object[]) {
   let reads = 0
   for (const mesh of meshes) {
     let proto = Object.getPrototypeOf(mesh)
