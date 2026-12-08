@@ -1,7 +1,6 @@
 // The tables and surfaces the held-record tests share (`materialHeld.test.ts`,
 // `materialHeldReads.test.ts`): graphs worn in place, a table whose classes land when told, and what
 // a record and its rows say once uploaded.
-import assert from 'node:assert/strict'
 import { createMaterialTable } from './materialTable.ts'
 import { F, landWhenTold, layers, sentWords } from './materialTable.fixture.ts'
 import { MATERIAL_RECORD_WORDS } from './materialLayout.ts'
@@ -11,7 +10,8 @@ import { surfaceVariant } from '../../geometry/pages/surfaceVariant.ts'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { noiseGraph, tinted } from '../graph/tinted.fixture.ts'
-import { isProgram, programOf, type GraphSurface } from '../graph/surfaceProgram.ts'
+import { compiledProgram } from '../graph/compiledProgram.fixture.ts'
+import type { GraphSurface } from '../graph/surfaceProgram.ts'
 
 /** A graph whose base colour is a parameter, or a noise of `scale`: two programs. */
 export const paint = (noise?: number) => (noise === undefined ? tinted() : noiseGraph(noise))
@@ -21,9 +21,7 @@ export const wearing = (graph: ReturnType<typeof paint>) => surfaceOf(G.standard
 
 /** The id of the program `surface` wears. */
 export function programId(surface: GraphSurface) {
-  const program = programOf(surface)
-  assert.ok(isProgram(program))
-  return program.id
+  return compiledProgram(surface).id
 }
 
 /** A table whose classes land once the test says so (`landWhenTold`). */
