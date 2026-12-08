@@ -21,7 +21,7 @@ import { floatPicture } from '../../modules/sky/backdrop/floatPicture.fixture.ts
 
 test('a written picture or a turn shows at once, and the light reads what the image shows', async () => {
   const { rt, follow, land } = runtime()
-  const map = floats()
+  const map = floatPicture()
   assert.equal(follow({ map }), undefined, 'its programs compiling: nothing shown, no light')
   assert.equal(skyBackdropPending(rt), true, 'and the view drawn on')
   await land()
@@ -43,7 +43,7 @@ test('a written picture or a turn shows at once, and the light reads what the im
 
 test('another picture is built beside the one shown, which shows and lights until it is built', async () => {
   const { rt, device, follow, land, destroyed } = runtime()
-  const first = floats()
+  const first = floatPicture()
   follow({ map: first })
   await land()
   const shown = follow({ map: first })!
@@ -60,7 +60,7 @@ test('another picture is built beside the one shown, which shows and lights unti
   destroyAllRetired(device)
   assert.ok(destroyed.length > 0, 'the picture before let go, after the frames that read it')
   // Another size of the same texture: the same swap, the light never handed a freed view.
-  const wider = floats(8, 2)
+  const wider = floatPicture(8, 2)
   follow({ map: wider })
   const before = destroyed.length
   const handed = follow({ map: wider })!
@@ -100,7 +100,7 @@ test('a refused picture is said once and gives no light; no backdrop holds nothi
   const wrong = texture.data(new Uint8Array(32), 4, 2, 'rgba32f')
   for (let frame = 0; frame < 3; frame++) assert.equal(follow({ map: wrong }), undefined)
   assert.deepEqual(said, ['sky-backdrop-picture-refused'])
-  const map = floats()
+  const map = floatPicture()
   follow({ map })
   await land()
   assert.ok(follow({ map }))
@@ -112,7 +112,7 @@ test('a refused picture is said once and gives no light; no backdrop holds nothi
 
 test('a disposed texture is let go, shown nothing, until it is written again', async () => {
   const { rt, device, follow, land, destroyed } = runtime()
-  const map = floats()
+  const map = floatPicture()
   follow({ map })
   await land()
   assert.ok(follow({ map }))
@@ -148,7 +148,7 @@ test('a picture disposed while it loads shows nothing, owes nothing', async () =
 
 test('the next picture disposed lets go of the one held too: a barred map holds nothing', async () => {
   const { rt, device, follow, land, destroyed } = runtime()
-  const first = floats()
+  const first = floatPicture()
   follow({ map: first })
   await land()
   const shown = follow({ map: first })!
@@ -167,7 +167,7 @@ test('the next picture disposed lets go of the one held too: a barred map holds 
 
 test('a hidden backdrop keeps its picture on the device, and shows it again sending nothing', async () => {
   const { rt, device, follow, land, textures, destroyed } = runtime()
-  const map = floats()
+  const map = floatPicture()
   follow({ map })
   await land()
   const shown = follow({ map })!
@@ -195,7 +195,7 @@ test('its programs are asked as the backdrop appears, compiled while its picture
 
 test('a backdrop at rest allocates nothing an image', async () => {
   const { rt, device, follow, land } = runtime()
-  const map = floats(),
+  const map = floatPicture(),
     part = resolveBackdrop({ map, rotation: 30 })!
   follow({ map })
   await land()
@@ -207,7 +207,7 @@ test('a backdrop at rest allocates nothing an image', async () => {
 
 test('a backdrop at rest reads no size of its picture an image', async () => {
   const { rt, device, follow, land } = runtime()
-  const map = floats(),
+  const map = floatPicture(),
     part = resolveBackdrop({ map })!
   follow({ map })
   await land()
