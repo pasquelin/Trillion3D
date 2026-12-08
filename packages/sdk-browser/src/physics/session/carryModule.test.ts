@@ -75,15 +75,18 @@ async function paintedScene() {
   return { rig, body, vehicle, bodies: Uint32Array.of(engineIdOf(rig.bodies, body)) }
 }
 
-/** Each wheel's turn in the body's frame after the last step. */
-function wheelTurns(rig: Awaited<ReturnType<typeof scene>>['rig']) {
-  const words = rig.jolt.vehicles()
+/** `width` floats of each of the `words[1]` rows of `stride` words a state block's head leaves,
+ *  from word `at` of the first: what the module wrote of each wheel or part after the last step. */
+function rows(words: Uint32Array, at: number, stride: number, width: number) {
   const floats = new Float32Array(words.buffer, words.byteOffset, words.length)
-  return Array.from({ length: words[1] }, (_, i) => {
-    const at = VEHICLE_STATE_WORDS + i * WHEEL_POSE_WORDS + 3
-    return Array.from(floats.subarray(at, at + 4))
-  })
+  return Array.from({ length: words[1] }, (_, i) =>
+    Array.from(floats.subarray(at + i * stride, at + i * stride + width)),
+  )
 }
+
+/** Each wheel's turn in the body's frame after the last step. */
+const wheelTurns = (rig: Awaited<ReturnType<typeof scene>>['rig']) =>
+  rows(rig.jolt.vehicles(), VEHICLE_STATE_WORDS + 3, WHEEL_POSE_WORDS, 4)
 
 /** Each tyre's load after the last step, N (`WHEEL_TYRE_AT` load). */
 function tyreLoads(rig: Awaited<ReturnType<typeof scene>>['rig']) {
@@ -194,14 +197,8 @@ test('a car carried into a fresh module on a painted height field drives on as i
 })
 
 /** Each part's place after the last step of `world`'s one ragdoll. */
-function partsOf(world: Awaited<ReturnType<typeof ragdollWorld>>) {
-  const words = world.jolt.ragdolls()
-  const floats = new Float32Array(words.buffer, words.byteOffset, words.length)
-  return Array.from({ length: words[1] }, (_, k) => {
-    const at = RAGDOLL_STATE_WORDS + k * PART_POSE_WORDS
-    return Array.from(floats.subarray(at, at + 3))
-  })
-}
+const partsOf = (world: Awaited<ReturnType<typeof ragdollWorld>>) =>
+  rows(world.jolt.ragdolls(), RAGDOLL_STATE_WORDS, PART_POSE_WORDS, 3)
 
 /** A world of one humanoid let fall limp from 2 m up, made by its first frame: its fall's reflexes
  *  off, their state being the module's own, which no carry hands on (docs/PHYSICS.md, "Not
