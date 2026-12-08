@@ -3,6 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolvePlanarReflection } from './contracts.ts'
 import { createScenePlanarReflectionStore } from './store.ts'
+import { provesNamedStore } from '../namedStore.fixture.ts'
 
 test('a planar reflection: the defaults in metres, each field held to its range, a wrong field refused', () => {
   const bare = resolvePlanarReflection({ id: 'a' })
@@ -55,14 +56,14 @@ test('a planar reflection: the defaults in metres, each field held to its range,
 
 test('the store: names are unique, a patch changes one field, a setting to the same value moves nothing', () => {
   const store = createScenePlanarReflectionStore()
-  store.add({ id: 'lake' })
-  assert.throws(() => store.add({ id: 'lake' }), { code: 'DUPLICATE_SCENE_PLANAR_REFLECTION' })
-  const revision = store.revision
-  store.set('lake', { screenPercentage: 50 })
-  assert.equal(store.revision, revision)
-  store.set('lake', { screenPercentage: 75 })
+  provesNamedStore(
+    store,
+    { id: 'lake' },
+    { screenPercentage: 50 },
+    { screenPercentage: 75 },
+    { duplicate: 'DUPLICATE_SCENE_PLANAR_REFLECTION', unknown: 'UNKNOWN_SCENE_PLANAR_REFLECTION' },
+  )
   assert.equal(store.get('lake')?.screenPercentage, 75)
-  assert.throws(() => store.remove('pond'), { code: 'UNKNOWN_SCENE_PLANAR_REFLECTION' })
   store.remove('lake')
   assert.equal(store.count, 0)
 })
