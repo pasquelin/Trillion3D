@@ -96,12 +96,12 @@ test('counters: tested and kept account for all pages', () => {
 })
 
 test('counters: triangle counts reflect cluster rejection', () => {
-  const { counts } = countedFrontAndBack([18, 12])
+  const { kept, counts } = countedFrontAndBack([18, 12])
   assert.equal(counts.testedTriangles, 6 + 4)
-  assert.equal(
-    counts.rejectedTriangles + (counts.testedTriangles - counts.rejectedTriangles),
-    counts.testedTriangles,
-  )
+  // The back quad, hidden behind the front one, is the one rejected: its 4 triangles, the front's 6 kept.
+  assert.equal(counts.rejected, 1)
+  assert.equal(counts.rejectedTriangles, 4)
+  assert.equal(kept.length, 1)
 })
 
 test('counters: oversized pages are counted separately', () => {
