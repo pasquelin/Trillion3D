@@ -61,16 +61,6 @@ export function projectProgram(
   return ts.createProgram({ rootNames, options: project.options, host })
 }
 
-/** The errors `tsc --noEmit` reports on `program`, one formatted line each. */
-export function typeErrors(program: ts.Program, root: string): string[] {
-  const host: ts.FormatDiagnosticsHost = {
-    getCanonicalFileName: (file) => file,
-    getCurrentDirectory: () => root,
-    getNewLine: () => '\n',
-  }
-  return ts.getPreEmitDiagnostics(program).map((d) => ts.formatDiagnostics([d], host).trim())
-}
-
 /** Whether `project`, a type-check-only (`noEmit`) project, carves `file` (absolute) out on purpose:
  *  its `include` covers it and its `exclude` takes it back, such as the `tests/fixtures/public/`
  *  sources a test type-checks with its own options. An emitting project's `exclude` only says what
