@@ -113,12 +113,16 @@ export function cutView(core: GateState) {
 }
 
 /** Rereads this frame's view — the engine camera, the viewport when known, the quality threshold —
- *  and breaks its hold with what moved (`viewMoved`, `viewQuality`); returns that cause, -1 none. */
-function readView(
+ *  and breaks its hold with what moved (`viewMoved`, `viewQuality`); returns true if any of its
+ *  numbers moved. Its hold counts one camera move an entry (`cameraMoved`): a pose, projection or
+ *  viewport moved, or the cut the entry read of its camera (`cut`, `enterFrame`), or both — a cut
+ *  to another camera elsewhere is read by its cut and by its fingerprint. */
+export function viewChanged(
   core: GateState,
   view: EngineCamera,
   viewport: readonly [number, number] | undefined,
   error: number,
+  cut = false,
 ) {
   const cause = core.own.fingerprint.read(
     view,
@@ -127,19 +131,7 @@ function readView(
     error,
   )
   if (cause >= 0) breakView(core, cause)
-  return cause
-}
-
-/** Rereads this frame's view (`readView`); returns true if any of its numbers moved, its hold
- *  counting a pose, projection or viewport moved as the camera's move (`cameraMoved`). */
-export function viewChanged(
-  core: GateState,
-  view: EngineCamera,
-  viewport: readonly [number, number] | undefined,
-  error: number,
-) {
-  const cause = readView(core, view, viewport, error)
-  if (cause === CAUSE.viewMoved) core.own.hold.cameraMoved()
+  if (cut || cause === CAUSE.viewMoved) core.own.hold.cameraMoved()
   return cause >= 0
 }
 
@@ -174,10 +166,7 @@ export function enterFrame(
   const cut = trackViewCamera(core.own, camera, cam, viewport?.[0] ?? -1, viewport?.[1] ?? -1)
   if (cut) breakView(core, CAUSE.cameraCut)
   core.pixelError = context.pixelError ?? DEFAULT_PIXEL_ERROR
-  // One camera move an entry, whether the host cut its camera, moved it, or both: a cut to another
-  // camera elsewhere is read twice, by its cut and by its fingerprint.
-  if (readView(core, cam, viewport, core.pixelError) === CAUSE.viewMoved || cut)
-    core.own.hold.cameraMoved()
+  viewChanged(core, cam, viewport, core.pixelError, cut)
   readScene(core, source, drawn)
   followSettings(core, context)
   return held(core)
