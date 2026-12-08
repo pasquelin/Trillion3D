@@ -21,6 +21,7 @@ import { collectUntil } from '../../../packages/sdk-core/src/runtime/collect.fix
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { HALF_PI } from '../../../packages/math/src/constants.ts'
 import { changed, flatWorld, HELD_LIGHT, settled, type Look, type World } from './appendProof.ts'
+import { stripesOf } from '../visibility/ownDepthScene.ts'
 
 /** The graphs of new shapes given in turn. */
 const ROUNDS = 10
@@ -41,17 +42,12 @@ export function shaped(seed: number) {
   return g
 }
 
-/** Stripes along the first texture axis, `4 + seed` of them, of graph `g`: read by the rasters,
- *  which have no world position. */
-const stripesOf = (g: Graph, seed: number) =>
-  g.frac(g.multiply(g.componentMask(g.texCoord(), 'r'), g.constant(4 + seed)))
-
 /** An opaque surface graph of a shape of its own, cut in `seed`'s stripes: what the visibility and
  *  the shadow maps' rasters hold the program of. */
 function cutShaped(seed: number) {
   const g = material.graph('surface')
   g.output('baseColor', g.constant(0.2, 0.6, 0.9))
-  g.output('opacityMask', stripesOf(g, seed))
+  g.output('opacityMask', stripesOf(g, 4 + seed))
   return g
 }
 
@@ -60,7 +56,7 @@ function cutShaped(seed: number) {
 function movedShaped(seed: number) {
   const g = material.graph('surface')
   g.output('baseColor', g.constant(0.9, 0.6, 0.2))
-  g.output('worldPositionOffset', g.multiply(g.constant(0, 0.05, 0), stripesOf(g, seed)))
+  g.output('worldPositionOffset', g.multiply(g.constant(0, 0.05, 0), stripesOf(g, 4 + seed)))
   return g
 }
 
@@ -125,7 +121,7 @@ function lightPatternEdited(): Edited {
     stage: (_world, _at, _of, sun) => void (sun!.lightPattern = paint),
     give(seed) {
       const g = material.graph('lightPattern')
-      g.output('emissive', g.multiply(g.constant(1, 1, 1), stripesOf(g, seed)))
+      g.output('emissive', g.multiply(g.constant(1, 1, 1), stripesOf(g, 4 + seed)))
       paint.graph = g
     },
   }
