@@ -1,7 +1,7 @@
 import '../../../wasm/sdkWasm.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { nearAll } from '../../../../../../tests/kit/assert/near.ts'
+import { near } from '../../../../../math/src/float/near.fixture.ts'
 import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
 import { Geometry } from '../../../../../sdk-core/src/world/geometry/geometry.ts'
@@ -83,8 +83,6 @@ function poseFrame(model: LoadedModel, ...nodes: Object3D[]) {
   poses.apply(scene, new Map(), noModels(), () => {})
 }
 
-const near = (a: readonly number[], b: readonly number[]) => nearAll(a, b, 1e-12)
-
 test('a compiled model gives every node of its file at rest, whatever moved its placement since', () => {
   const { model, spine } = character()
   // A clip, a page or the physics turns the spine: the placement holds the turn, the graph its
@@ -107,7 +105,7 @@ test('a compiled model gives every node of its file at rest, whatever moved its 
     'each node by its rank, named as a lookup finds it, its parent by rank',
   )
   assert.deepEqual(bones[1].position, [0, 0.5, 0], 'the spine where the file put it')
-  assert.ok(near(bones[1].quaternion, [0, 0, Math.SQRT1_2, Math.SQRT1_2]), 'turned as filed')
+  near(bones[1].quaternion, [0, 0, Math.SQRT1_2, Math.SQRT1_2], 'turned as filed', 1e-12)
   assert.deepEqual(
     [bones[0].position, bones[0].scale],
     [
@@ -197,7 +195,7 @@ test('a bone a socket hangs from is found once and carries it with the animation
   model.updateMatrixWorld(true)
   const at = sword.getWorldPosition(new Vector3())
   // Filed, the spine turns the arm up (the hand at 0, 2.05); straightened, the arm goes along x.
-  assert.ok(near([at.x, at.y, at.z], [0.55, 1.5, 0]), `the sword follows the hand: ${at.toArray()}`)
+  near([at.x, at.y, at.z], [0.55, 1.5, 0], `the sword follows the hand: ${at.toArray()}`, 1e-12)
   assert.deepEqual(model.skeleton.bones[3].position, [0.25, 0, 0], 'the rest is not the pose')
 })
 
@@ -228,13 +226,14 @@ test('a skeleton helper draws a line from each node to its parent, following the
   )
   const [, arm] = lines.children
   const direction = () => new Vector3(0, 0, 1).applyQuaternion(arm.quaternion).toArray()
-  assert.ok(near(arm.position.toArray(), [0, 1.5, 0]), 'from the spine, in the model’s frame')
-  assert.ok(near(direction(), [0, 1, 0]) && near([arm.scale.z], [0.3]), 'up to the arm, as filed')
-  assert.ok(near(lines.position.toArray(), [10, 0, 0]), 'where the model stands')
+  near(arm.position.toArray(), [0, 1.5, 0], 'from the spine, in the model’s frame', 1e-12)
+  near(direction(), [0, 1, 0], 'up to the arm', 1e-12)
+  near(arm.scale.z, 0.3, 'as filed', 1e-12)
+  near(lines.position.toArray(), [10, 0, 0], 'where the model stands', 1e-12)
   // A clip writes the spine's pose, no frame between: the next update reads it.
   model.getObjectByName('spine')!.rotation.set(0, 0, 0)
   lines.update()
-  assert.ok(near(direction(), [1, 0, 0]), `along x once the spine is straight: ${direction()}`)
+  near(direction(), [1, 0, 0], `along x once the spine is straight: ${direction()}`, 1e-12)
 })
 
 test('a skeleton helper writes nothing on a still frame: no visibility, no pose', () => {

@@ -4,7 +4,7 @@
 // coat's own map, on stored tangents as on a frame rebuilt from the triangle.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { assertNear } from '../../../../../tests/kit/assert/near.ts'
+import { near } from '../../../../math/src/float/near.fixture.ts'
 import { SHADE_SHADER } from './shadeWgsl.ts'
 import { PHYSICAL_RESOLVE_WGSL } from './physicalWgsl.ts'
 import { shadeHitProgram } from '../../modules/pathTracing/kit.fixture.ts'

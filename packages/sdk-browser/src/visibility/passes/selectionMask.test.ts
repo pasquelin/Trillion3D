@@ -4,6 +4,7 @@
 // draws no mask.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { transformHomogeneousPoint } from '../../../../math/src/vector/vector.ts'
 import { selectionClip, selectionMasksOf } from './selectionMask.ts'
 import { SELECTION_HEAD_WGSL, SELECTION_ROWS_WGSL } from './selectionRowsWgsl.ts'
 import { visSelectionShader } from './selectionMaskWgsl.ts'
@@ -17,7 +18,7 @@ const MATRIX = Float64Array.from([1.2, 0, 0, 0, 0, 1.6, 0, 0, 0, 0, 0.1, 1, 0.3,
 
 /** The clip position of `p` by the column-major `m`. */
 const clipOf = (m: ArrayLike<number>, [x, y, z]: number[]) =>
-  [0, 1, 2, 3].map((r) => m[r]! * x! + m[4 + r]! * y! + m[8 + r]! * z! + m[12 + r]!)
+  transformHomogeneousPoint([0, 0, 0, 0], m, x!, y!, z!)
 
 /** The display pixel (y down) a clip position lands at over a `width × height` square. */
 const pixelOf = ([x, y, , w]: number[], width: number, height: number) => [
