@@ -1,7 +1,7 @@
 // How the visible law stages its scene in the engine (#1618): the shared unlit materials and the
 // meshes of the boxes, the view made an object-ID view by the engine's own switches, and the page
 // hidden long enough for the session to open again. `play.ts` plays the path on it.
-import { showPage } from '../../../../tests/kit/device/renderHarness.ts'
+import { showPage } from '../../page/dom.ts'
 import type { World } from '../../../../packages/sdk-browser/src/session/world/world.ts'
 import { HIDDEN_RELEASE_MS } from '../../../../packages/sdk-browser/src/session/world/pageLeave.ts'
 import { MATERIALS, boxMesh, centreOf, type SceneBox } from './scene.ts'
