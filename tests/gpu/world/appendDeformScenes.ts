@@ -10,10 +10,8 @@ import { WaterSurface } from '../../../packages/sdk-core/src/fluids/waterSurface
 import { clamp } from '../../../packages/math/src/scalar/reals.ts'
 import { HALF_PI } from '../../../packages/math/src/constants.ts'
 import { Texture } from '../../../packages/sdk-core/src/world/texture/texture.ts'
-import { type World } from './appendProof.ts'
+import { paint, row, type World } from './appendProof.ts'
 
-export const ball = geometry.sphere(0.6, 16, 12)
-export const paint = material.meshStandard({ color: 0xb04a3a, roughness: 0.7 })
 export const cloth = material.meshStandard({ color: 0x3a7ab0, roughness: 0.5 })
 export const glass = material.meshStandard({
   color: 0x70b03a,
@@ -51,7 +49,7 @@ function swelling() {
   shape.morphAttributes.position = [new BufferAttribute(offsets, 3)]
   return shape
 }
-export const swell = swelling()
+const swell = swelling()
 
 /** Skinned meshes of `shape` along x at depth `z`, their upper joint bent. */
 export function skinned(world: World, shape: typeof tall, z: number, count = 2, bend = 0.7) {
@@ -69,14 +67,17 @@ export function skinned(world: World, shape: typeof tall, z: number, count = 2, 
   }
 }
 
-/** Morphed meshes along x at depth `z`, their target weighted. */
-export function morphed(world: World, z: number, count = 2) {
-  for (let i = 0; i < count; i++) {
-    const mesh = object.mesh(swell, paint)
-    mesh.position.set((i - (count - 1) / 2) * 1.6, 0.6, z)
-    mesh.morphTargetInfluences![0] = 0.3 + 0.35 * (i % 3)
-    world.scene.add(mesh)
-  }
+/** Morphed meshes along x at depth `z` (`row`), one a weight of `weights` on their target, `count`
+ *  of them weighted in turn 0.3, 0.65 and 1 by default. */
+export function morphed(
+  world: World,
+  z: number,
+  count = 2,
+  weights = Array.from({ length: count }, (_, i) => 0.3 + 0.35 * (i % 3)),
+) {
+  row(world, swell, paint, z, weights.length).forEach(
+    (mesh, i) => (mesh.morphTargetInfluences![0] = weights[i]!),
+  )
 }
 
 /** A sheet the waves carry, lying at the water's level at depth `z`. */
