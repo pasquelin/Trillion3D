@@ -11,7 +11,7 @@ import test from 'node:test'
 import { openGrid, type GridOptions } from './restGrid.fixture.ts'
 import { assertGrid, type GridRow } from './restGridRows.fixture.ts'
 import { gridTest } from './restGridRun.fixture.ts'
-import { clockRow, openedRow, runningRow, stoodRow } from './restGridCases.fixture.ts'
+import { clockRow, clockedRows, openedRow } from './restGridCases.fixture.ts'
 import {
   FRONT_LAMP,
   LAMP_SHADOWS,
@@ -77,18 +77,11 @@ async function stillScene(rows: GridRow[], name: string) {
 
 /** The rows of a member whose graph drives `output` by the world's time: at rest while the clock
  *  stands, drawn at every tick while it runs, at rest again within K once it stands. */
-async function clockedScene(rows: GridRow[], output: ClockedOutput) {
-  const name = `a member whose ${output} reads the time`
-  const members = [MEMBERS.floor(), MEMBERS.caster(), MEMBERS.clocked(output)]
-  const grid = await openGrid(gridScene(members), { lights: [SUN] })
-  try {
-    await openedRow(rows, grid, `${name}: opened, clock standing`)
-    await runningRow(rows, grid, `${name}: clock running`)
-    await stoodRow(rows, grid, `${name}: clock stood again`, () => (grid.clock.runs = false))
-  } finally {
-    await grid.engine.dispose()
-  }
-}
+const clockedScene = (rows: GridRow[], output: ClockedOutput) =>
+  clockedRows(rows, output, `a member whose ${output} reads the time`, { lights: [SUN] }, 0, [
+    'clock stood again',
+    (grid) => (grid.clock.runs = false),
+  ])
 
 test('the rest grid, R1: a settled world draws nothing past K images on one view, its clock standing or running, scene by scene', async (t) => {
   gridTest(t)

@@ -1,7 +1,16 @@
 // The rest grid's row makers on an open grid: each applies one case at rest — the opening, the
 // world's clock set running, a change, a write of what is held, a change made in motion — observes
 // the ticks after it and judges them by the rule (`restGridJudges.fixture.ts`), K read after it.
-import { MAIN_KEY, lastChanges, sideKey, tick, type Grid } from './restGrid.fixture.ts'
+import {
+  MAIN_KEY,
+  lastChanges,
+  openGrid,
+  sideKey,
+  tick,
+  type Grid,
+  type GridOptions,
+} from './restGrid.fixture.ts'
+import { MEMBERS, gridScene, type ClockedOutput } from './restGridScenes.fixture.ts'
 import { imagesToRest } from './restGridHorizons.fixture.ts'
 import {
   AFTER_TICKS,
@@ -69,6 +78,28 @@ export function stoodRow(
   return gridRow(rows, id, async () =>
     judgeStood(id, await observe(grid, apply), imagesToRest(grid, distant)),
   )
+}
+
+/** The rows of a member whose graph drives `output` by the world's time, named `name`, on a grid
+ *  of `options`, `distant` lamps among its lights: at rest while the clock stands, drawn at every
+ *  tick while it runs, then `last` (its id and its change) resting every view again within K. */
+export async function clockedRows(
+  rows: GridRow[],
+  output: ClockedOutput,
+  name: string,
+  options: GridOptions,
+  distant: number,
+  [last, apply]: readonly [string, (grid: Grid) => unknown],
+) {
+  const members = [MEMBERS.floor(), MEMBERS.caster(), MEMBERS.clocked(output)]
+  const grid = await openGrid(gridScene(members), options)
+  try {
+    await openedRow(rows, grid, `${name}: opened, clock standing`, distant)
+    await runningRow(rows, grid, `${name}: clock running`)
+    await stoodRow(rows, grid, `${name}: ${last}`, () => apply(grid), distant)
+  } finally {
+    await grid.engine.dispose()
+  }
 }
 
 /** R1 with the world's clock set running at rest, nothing in view reading it: no image for
