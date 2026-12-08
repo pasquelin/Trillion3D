@@ -9,9 +9,9 @@ import {
   pointProgram,
   releasePassUniforms,
   writePoint,
-  drawPoint,
 } from './translucencyPoint.ts'
 import { frameRecord } from '../frame/frameRecord.ts'
+import { drawFullscreenTriangle } from '../gpu/shader/fullscreenTriangle.ts'
 
 /**
  * @internal THE DEPTH THE SMALLER LAYERS ARE TESTED AGAINST. Layers drawn into targets smaller than the image are tested against the scene's depth taken at
@@ -82,6 +82,6 @@ export function downsampleTranslucencyDepth(
   writePoint(device, made, source[0] / width, source[1] / height, source[0] - 1, source[1] - 1)
   const group = pointGroup(device, made, scene, 'Trillion3D translucency depth')
   attachment.view = set.reduced!.depthView
-  drawPoint(encoder, DESCRIPTOR, made, group, width, height)
+  drawFullscreenTriangle(encoder, DESCRIPTOR, made.pipeline.get(), group, width, height)
   return true
 }
