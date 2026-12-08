@@ -25,6 +25,7 @@ import {
   releaseGraphClasses,
 } from '../../materials/graph/surfaceClasses.ts'
 import { takeGraphRefusals } from '../../materials/graph/kept.ts'
+import { constantGraph } from '../../materials/graph/tinted.fixture.ts'
 import { hearGraphs, type GraphSaid } from '../../materials/graph/graphSaid.ts'
 
 const RECORDS = 100
@@ -153,9 +154,7 @@ test('a surface whose graph does not compile is drawn from its parameters', () =
 
 /** The program of a graph that makes its emission `n`: one program for each `n`. */
 function programN(n: number) {
-  const graph = material.graph('surface')
-  graph.output('emissive', graph.constant(n, 0, 0))
-  const program = programOf({ graph })
+  const program = programOf({ graph: constantGraph('surface', 'emissive', [n, 0, 0]) })
   assert.ok(isProgram(program))
   return program
 }
