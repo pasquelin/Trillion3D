@@ -112,7 +112,7 @@ export function hitScope(motion: { known: boolean; shift: number[]; moves: boole
 /** What a still true mirror at `depth` — or a lobe of `rough` — stores one image on (`temporalPixelOf`) from the history texel `texel`
  *  (`runScope`'s order): its own ray meeting the light `fresh` 20 m off, its hit still, the box its 3 × 3 draws from `fresh` up to
  *  `high`. */
-export function stillMirrorImage(
+function stillMirrorImage(
   texel: readonly unknown[],
   depth: number,
   fresh: number,

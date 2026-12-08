@@ -238,7 +238,7 @@ export function assertStandsActive(world: World, ragdoll: Ragdoll) {
 /** How far aside the animation is carried while the body stands (`+x`), metres, over how many
  *  frames (`carryAside`). */
 export const ASIDE = 0.3
-export const CARRIED = 15
+const CARRIED = 15
 
 /** `model`'s animation carried `ASIDE` along `+x` over `CARRIED` frames of `world`, evenly. */
 export const carryAside = (world: Awaited<ReturnType<typeof ragdollWorld>>, model: LoadedModel) =>

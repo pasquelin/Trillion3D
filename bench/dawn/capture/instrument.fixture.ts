@@ -5,7 +5,7 @@ import { integrateShader } from '../../../packages/sdk-browser/src/modules/bounc
 import { readInstrument } from './vanPoseReport.ts'
 
 /** The integration's programs an instrument reads on: one and two integrations classified, one unclassified. */
-export const INTEGRATIONS = [
+const INTEGRATIONS = [
   [1, true],
   [2, true],
   [1, false],
