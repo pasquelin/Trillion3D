@@ -1,10 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import * as G from '../../scene/host/graph/graph.fixture.ts'
 import type { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import type { PageRec } from '../selection/types.ts'
 import { createSelectionResult, selectVisiblePages } from './cut.fixture.ts'
-import { dagFixture, wideCamera, collectFixture } from '../selection/dag.fixture.ts'
+import { dagFixture, wideCamera, collectFixture, lookingAt } from '../selection/dag.fixture.ts'
 import { dagCulling } from '../selection/helpers.fixture.ts'
 import { engineCamera } from '../../camera/camera.fixture.ts'
 import { createHeldResidency } from './held.fixture.ts'
@@ -33,14 +32,6 @@ function bothCuts(cam: Camera) {
     }
   }
   return { flat: cut(dagFixture()), hierarchical: cut(hierarchicalFixture()) }
-}
-
-function lookingAt(from: [number, number, number], at: [number, number, number]) {
-  const cam = G.perspectiveCamera(55, 16 / 9, 0.1, 1000)
-  cam.position.set(...from)
-  cam.lookAt(...at)
-  cam.updateMatrixWorld()
-  return cam
 }
 
 for (const [name, cam] of [
