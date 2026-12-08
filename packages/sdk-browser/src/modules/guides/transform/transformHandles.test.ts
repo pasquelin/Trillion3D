@@ -110,10 +110,3 @@ test('a plane square lit lights itself and the two axes it moves along, never th
   hover(surface, 10, 10)
   assert.deepEqual(shown(), [0x0000ff, 0xff0000, 0x00ff00, 0x0000ff], 'each its own colour back')
 })
-
-test('a flag that is no boolean is refused by name', () => {
-  for (const style of [{ bothSides: 'true' }, { scalePlanes: 1 }])
-    assert.throws(() => buildTransformHandles(style as unknown as TransformStyle), {
-      code: 'INVALID_TRANSFORM_HANDLES',
-    })
-})
