@@ -24,6 +24,7 @@ import type { SurfaceDeclaration } from '../../../geometry/pages/surfaceDeclarat
 import { Texture } from '../../../../../sdk-core/src/world/texture/texture.ts'
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import { Vector3 } from '../../../../../sdk-core/src/world/math/vector3.ts'
+import type { TableNode } from '../../../../../sdk-core/src/scene/core/tableContracts.ts'
 
 /** The faces a surface draws, as a declaration names them. */
 export const FRONT_SIDE: Side = 'front',
@@ -51,6 +52,24 @@ export function triangleMesh(surface: PageSurface) {
   const made = new Mesh(geometry, surface)
   return made
 }
+
+/** A triangle of positions alone, all zero, with a morph target of zeros where `morphed`: what a
+ *  prepared graph is handed for each primitive (`geometryOf`). */
+export function trianglePositions(morphed = false) {
+  const geometry = new Geometry()
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(9), 3))
+  if (morphed) geometry.morphAttributes.position = [new BufferAttribute(new Float32Array(9), 3)]
+  return geometry
+}
+
+/** A node of a scene's tables, nothing on it but `fields`: no mesh, camera, skin, weights nor
+ *  placement unless given, shown. */
+export const tableNode = (fields: Partial<TableNode>): TableNode => ({
+  ...{ name: '', children: [], mesh: null, camera: null, skin: null },
+  ...{ weights: null, matrix: null, translation: null, rotation: null, scale: null },
+  visible: true,
+  ...fields,
+})
 
 /** The host attributes of a triangle in the z = 0 plane: indexed positions only. */
 export function triangleAttributes() {
