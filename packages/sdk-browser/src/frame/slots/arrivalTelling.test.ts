@@ -8,19 +8,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { RETRY_AFTER_CAP_MS } from '../../geometry/cluster/retryCap.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
-import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { askGraphCompiler, compilerAbsent } from '../../materials/graph/graphCompiler.ts'
 import { inFrame } from '../../materials/graph/graphFrame.fixture.ts'
 import { servedFamily } from './passSlot.fixture.ts'
-import { heard } from './passSlotRun.fixture.ts'
+import { heardRuntime } from './heardRuntime.fixture.ts'
 import { stillClock } from './censusHold.fixture.ts'
 import { arrivalTelling } from './arrivalTelling.ts'
-
-/** A runtime that keeps the causes it was drawn again for. */
-function heardRuntime() {
-  const causes: number[] = []
-  return { causes, rt: heard(causes) as unknown as WebgpuPagesRuntime }
-}
 
 test('a pass slot’s code refused: the views waiting for it are drawn again at its pause’s end, then once it arrived', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
