@@ -123,15 +123,15 @@ test('an exposed disk is held to 64000 per channel, the cap applied after the ex
   assert.deepEqual(disks, [64000, 64000, 64000])
 })
 
-test('an eye inside the air reads the sky table, up to a hair over its top', () => {
-  assert.equal(skyRun(1, 0, 5, TOP_RADIUS - 1, 3).skyMain([0, 0, 0, 0])[0], 5)
-  assert.equal(skyRun(1, 0, 5, TOP_RADIUS + 0.005, 3).skyMain([0, 0, 0, 0])[0], 5)
-})
-
-test('an eye above the air marches the sky, the table does not describe that view', () => {
-  assert.equal(skyRun(1, 0, 5, TOP_RADIUS + 1, 3).skyMain([0, 0, 0, 0])[0], 3)
-  assert.equal(skyRun(1, 0, 5, TOP_RADIUS + 500, 3).skyMain([0, 0, 0, 0])[0], 3)
-})
+// The table answers 5, the march 3.
+for (const [name, heights, seen] of [
+  ['an eye inside the air reads the sky table, up to a hair over its top', [-1, 0.005], 5],
+  ['an eye above the air marches the sky, the table does not describe that view', [1, 500], 3],
+] as const)
+  test(name, () => {
+    for (const over of heights)
+      assert.equal(skyRun(1, 0, 5, TOP_RADIUS + over, 3).skyMain([0, 0, 0, 0])[0], seen)
+  })
 
 test('the march is reachable under the default (table) shape: its resources are bound', () => {
   const { bindings } = skyProgram(DEFAULT_AIR_SHAPE)
