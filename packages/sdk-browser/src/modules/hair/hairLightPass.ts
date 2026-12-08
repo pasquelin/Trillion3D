@@ -122,20 +122,29 @@ function makeLightPipeline(
   const layout = device.createPipelineLayout({
     bindGroupLayouts: [localLayout, hairLightLayout(device)],
   })
-  const variant = (blend?: GPUBlendState) =>
-    preparedPipeline(device, {
-      label: name,
-      layout,
-      vertex: { module, entryPoint: 'hairLightVs' },
-      fragment: {
-        module,
-        entryPoint: 'hairLightMain',
-        targets: [{ format: HAIR_LIGHT_FORMAT, blend }],
-      },
-      primitive: { topology: 'triangle-list', cullMode: 'none' },
-    })
-  return { first: variant(), next: variant(ADD_BLEND) }
+  return {
+    first: lightPipeline(device, name, layout, module, 'hairLightMain'),
+    next: lightPipeline(device, name, layout, module, 'hairLightMain', ADD_BLEND),
+  }
 }
+
+/** A pipeline that lights the strands' samples into the light target (`HAIR_LIGHT_FORMAT`) over
+ *  `layout`: `module`'s `entryPoint` after its `hairLightVs`, `blend` blending. */
+const lightPipeline = (
+  device: GPUDevice,
+  label: string,
+  layout: GPUPipelineLayout,
+  module: GPUShaderModule,
+  entryPoint: string,
+  blend?: GPUBlendState,
+) =>
+  preparedPipeline(device, {
+    label,
+    layout,
+    vertex: { module, entryPoint: 'hairLightVs' },
+    fragment: { module, entryPoint, targets: [{ format: HAIR_LIGHT_FORMAT, blend }] },
+    primitive: { topology: 'triangle-list', cullMode: 'none' },
+  })
 
 /** The light of a pass added to the light already in the target. */
 const ADD_BLEND: GPUBlendState = {
@@ -172,19 +181,10 @@ function makeSkyPipeline(
     label: name,
     code: wgslModule(hairSkyPassWgsl(cubed)),
   })
-  return preparedPipeline(device, {
-    label: name,
-    layout: device.createPipelineLayout({
-      bindGroupLayouts: [indirectLayout, hairLightLayout(device)],
-    }),
-    vertex: { module, entryPoint: 'hairLightVs' },
-    fragment: {
-      module,
-      entryPoint: 'hairSkyMain',
-      targets: [{ format: HAIR_LIGHT_FORMAT, blend: ADD_BLEND }],
-    },
-    primitive: { topology: 'triangle-list', cullMode: 'none' },
+  const layout = device.createPipelineLayout({
+    bindGroupLayouts: [indirectLayout, hairLightLayout(device)],
   })
+  return lightPipeline(device, name, layout, module, 'hairSkyMain', ADD_BLEND)
 }
 
 /** What the pass reads in its group 1. */
