@@ -51,3 +51,15 @@ export function lcgWord(seed: number) {
   const random = lcgRandom(seed)
   return () => random() * WORD_RANGE
 }
+
+/** `list` shuffled in place by `random` (Fisher–Yates, from the end: each place `i` swapped with a
+ *  draw of `0 … i`), and given back. */
+export function shuffleInPlace<T>(list: T[], random: () => number) {
+  for (let i = list.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1))
+    const kept = list[i]!
+    list[i] = list[j]!
+    list[j] = kept
+  }
+  return list
+}
