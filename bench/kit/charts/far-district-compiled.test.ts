@@ -3,7 +3,7 @@
 // cells' grid; the compiled district handed over by the engine at every change of load, paired with
 // the load its export read, written once while the load stands; and nothing of its source held.
 import '../../../packages/sdk-browser/src/wasm/sdkWasm.fixture.ts'
-import test from 'node:test'
+import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { collectUntil } from '../../../packages/sdk-core/src/runtime/collect.fixture.ts'
 import { pressControl } from '../controls.ts'
@@ -81,22 +81,28 @@ test('as the compiled district joins, one district stands in the scene, and a ch
   assert.deepEqual(shown(world, code, compiled), ['compiled'], 'its load again: compiled')
 })
 
+/** A `district` hook keeping each export of the scene in `written`, `load` laid as the first one
+ *  settles. */
+function layAtFirstExport(t: TestContext, written: Uint8Array[], load: number) {
+  return (world: Parameters<NonNullable<Parameters<typeof district>[2]>>[0]) => {
+    const exportGlb = world.scene.exportGlb.bind(world.scene)
+    t.mock.method(world.scene, 'exportGlb', async (...args: Parameters<typeof exportGlb>) => {
+      const out = await exportGlb(...args)
+      written.push(out.glb)
+      if (written.length === 1) pressControl('load', load)
+      return out
+    })
+  }
+}
+
 // Mutant: the load read once the export settled, red: a load laid while the district was written
 // pairs the compiled world with a load its bytes are not of.
 test('the compiled district is paired with the load its export read, written again where one was laid meanwhile', async (t) => {
   const handed: Uint8Array[] = [],
     written: Uint8Array[] = []
   const engine = await figureCompile(t, (source) => handed.push(source.files.get(source.main)!))
-  const world = await district(t, engine, (world) => {
-    const exportGlb = world.scene.exportGlb.bind(world.scene)
-    t.mock.method(world.scene, 'exportGlb', async (...args: Parameters<typeof exportGlb>) => {
-      const out = await exportGlb(...args)
-      written.push(out.glb)
-      // A load laid as the first export settles: its bytes are of load 2, the scene of load 1.
-      if (written.length === 1) pressControl('load', 1)
-      return out
-    })
-  })
+  // A load laid as the first export settles: its bytes are of load 2, the scene of load 1.
+  const world = await district(t, engine, layAtFirstExport(t, written, 1))
   const code = madeByCode(world)
   const compiled = await compiledIn(world)
   assert.equal(written.length, 2, 'written again at the load laid meanwhile')
@@ -135,15 +141,7 @@ test('every change of load is the engine’s hand-over: the leaving district tak
 test('a lay of the same load while the district is written keeps what was written', async (t) => {
   const written: Uint8Array[] = []
   const engine = await figureCompile(t, () => {})
-  const world = await district(t, engine, (world) => {
-    const exportGlb = world.scene.exportGlb.bind(world.scene)
-    t.mock.method(world.scene, 'exportGlb', async (...args: Parameters<typeof exportGlb>) => {
-      const out = await exportGlb(...args)
-      written.push(out.glb)
-      if (written.length === 1) pressControl('load', 2)
-      return out
-    })
-  })
+  const world = await district(t, engine, layAtFirstExport(t, written, 2))
   assert.ok(await compiledIn(world), 'the compiled district loaded')
   assert.equal(written.length, 1, 'written once')
 })
