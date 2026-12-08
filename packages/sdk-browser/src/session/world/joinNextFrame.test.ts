@@ -16,6 +16,7 @@
 // (`engineWorld`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { setTimeout as pause } from 'node:timers/promises'
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
@@ -39,8 +40,6 @@ function seeing(t: Parameters<typeof engineWorld>[0]) {
   camera.position.set(11, 0, 30)
   return engineWorld(t, undefined, undefined, { camera })
 }
-
-const pause = (ms: number) => new Promise((settle) => setTimeout(settle, ms))
 
 /** Whether the image of the frame `metrics` describes is the one the display shows. */
 const shown = (metrics: FrameMetrics | null) =>
