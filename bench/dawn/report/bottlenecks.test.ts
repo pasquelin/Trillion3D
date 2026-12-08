@@ -4,20 +4,9 @@ import type { BenchPass } from '../passes/benchPasses.ts'
 import { floorsOf, rankBottlenecks, topGains } from './bottlenecks.ts'
 import { TEST_MACHINE } from '../machine/machine.fixture.ts'
 import { emptyWork } from '../passes/passWorkHooks.ts'
+import { benchPass as pass } from './report.fixture.ts'
 
 const machine = TEST_MACHINE
-const pass = (name: string, median: number, extra: Partial<BenchPass> & { work?: object } = {}) =>
-  ({
-    name,
-    stage: 'other',
-    kind: 'compute',
-    median,
-    mean: median,
-    waitMs: 0,
-    share: 0.1,
-    encoded: { ...emptyWork(), calls: 1, groups: 1000, invocations: 256_000, ...extra.work },
-    ...extra,
-  }) as BenchPass
 
 test('a floor is the larger of a pass’s fixed cost, its launch and its stores; the max moves every byte', () => {
   const f = floorsOf(
