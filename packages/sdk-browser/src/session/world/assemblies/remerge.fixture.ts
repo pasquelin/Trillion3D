@@ -28,10 +28,10 @@ import {
 } from '../../../frame/backend/runtime.ts'
 import { pause } from '../../../geometry/cluster/checked.ts'
 import { answeringLate, engineWorld, framesUntil, MOST_FRAMES } from '../engineWorld.fixture.ts'
+import { FRAME_MS } from '../restyle.fixture.ts'
 import { families } from '../../host/families.ts'
 
-/** A display frame's span, and the milliseconds each frame moves the world's clock. */
-const FRAME_MS = 16
+/** The milliseconds each frame moves the world's clock. */
 const STEP_MS = 100
 /** The meshes of the cell, and the heads of two lenses. */
 const MEMBERS = 6

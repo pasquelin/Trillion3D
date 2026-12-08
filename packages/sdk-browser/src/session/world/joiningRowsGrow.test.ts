@@ -14,10 +14,8 @@ import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { engineWorld } from './engineWorld.fixture.ts'
-import { running, type World } from './restyle.fixture.ts'
+import { FRAME_MS, running, type World } from './restyle.fixture.ts'
 
-/** A display frame's span. */
-const FRAME_MS = 16
 /** The frames the material is waited for. */
 const FRAMES = 6
 const WORN = '2a4a1a'
