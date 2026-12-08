@@ -168,3 +168,20 @@ test('a file no project lists, reached by an import, is checked by the project t
     for (const error of errors) assert.match(error, /^x\.ts\(\d+,\d+\): error TS\d+: /)
   })
 })
+
+test('a project that lists a changed file is read and checked by one tsc; only the others are listed apart', () => {
+  inWorkspace(...reachedOnly('export const x = 1\n'), (root) => {
+    const { tsc } = gate(root, ['a.ts', 'x.ts'])
+    assert.deepEqual(tsc, [
+      ['tsconfig.b.json', '--listFilesOnly'],
+      ['tsconfig.a.json', '--noEmit', '--listFiles'],
+    ])
+  })
+  inWorkspace(...reachedOnly('export const x = 1\n'), (root) =>
+    assert.deepEqual(gate(root, ['x.ts']).tsc, [
+      ['tsconfig.a.json', '--listFilesOnly'],
+      ['tsconfig.b.json', '--listFilesOnly'],
+      ['tsconfig.a.json', '--noEmit', '--listFiles'],
+    ]),
+  )
+})
