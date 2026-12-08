@@ -15,20 +15,14 @@ const RULE: &str = "The driver yields the file data and nothing else: no command
 #[test]
 fn the_ma_fixture_compiles_to_its_golden_expected_json() {
     let dir = golden_dir("ma");
-    let run = compile_golden_source(&fixture(&dir), "ma-tiny");
-    assert_eq!(
-        digest(&run),
-        golden_expected(&dir),
-        "fixture ma: compiled output diverges from expected.json"
-    );
+    assert_golden(&dir, compiled(&dir));
 }
 
 #[test]
 #[ignore = "writes into tests/fixtures/formats/; rerun by hand, and its diff is re-read"]
 fn regenerate_the_ma_fixture() {
     let dir = golden_dir("ma");
-    let run = compile_golden_source(&fixture(&dir), "ma-tiny");
-    write_expected(&dir, digest(&run), CASE, RULE);
+    write_expected(&dir, compiled(&dir), CASE, RULE);
 }
 
 // Behavior: truncated file before commands keeps header, yields surface-less document,
@@ -57,9 +51,12 @@ fn a_file_without_the_maya_header_is_refused_by_name() {
     let _ = fs::remove_dir_all(&root);
 }
 
-/// Minuscule fixture file.
-fn fixture(dir: &Path) -> PathBuf {
-    dir.join("tiny").join("scene.ma")
+/// What the golden fixes of the tiny fixture, compiled.
+fn compiled(dir: &Path) -> Value {
+    digest(&compile_golden_source(
+        &dir.join("tiny").join("scene.ma"),
+        "ma-tiny",
+    ))
 }
 
 /// Golden comparison: retained driver, written intermediate scene — nodes,

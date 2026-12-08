@@ -171,18 +171,24 @@ pub(super) fn scene_digest(run: &GoldenRun, plugin: &str) -> (Value, Value, Valu
     (digest, manifest, gltf)
 }
 
-/// Versioned expected of a fixture, without the two fields that are only prose.
-pub(super) fn golden_expected(dir: &Path) -> Value {
+/// Compares `digest`, what a golden fixes of its compiled fixture, to the versioned expected of
+/// `dir`, without the two fields that are only prose.
+pub(super) fn assert_golden(dir: &Path, digest: Value) {
     let mut expected: Value = read_json(&dir.join("expected.json"));
     if let Some(object) = expected.as_object_mut() {
         object.remove("case");
         object.remove("rule");
     }
-    expected
+    assert_eq!(
+        digest,
+        expected,
+        "fixture {}: compiled output diverges from expected.json",
+        dir.display()
+    );
 }
 
 /// Writes the expected of a fixture that regenerates: the digest the golden will
-/// compare, plus the two prose fields `golden_expected` then strips. Those are
+/// compare, plus the two prose fields `assert_golden` then strips. Those are
 /// kept as they were when the file existed; given values serve only first write.
 pub(super) fn write_expected(dir: &Path, mut expected: Value, case: &str, rule: &str) {
     let previous: Option<Value> = fs::read(dir.join("expected.json"))
