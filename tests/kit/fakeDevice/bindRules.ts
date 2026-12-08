@@ -7,6 +7,7 @@ import type { BufferInfo } from './bufferRules.ts'
 import type { ViewInfo } from './textureRules.ts'
 
 import { checkStageLimits, limitOf } from './limitRules.ts'
+import { textOf, type StageText } from './entryPointText.ts'
 import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 
 /**
@@ -158,15 +159,12 @@ export function checkPipelineLayout(
   }
 }
 
-type Stage = { module?: { code?: string }; entryPoint?: string }
-
-/** The stages of a pipeline whose text the kit holds: its code and entry point each. */
-const written = (stages: readonly (Stage | undefined)[]) =>
-  stages.flatMap((stage) =>
-    typeof stage?.module?.code === 'string' && stage.entryPoint
-      ? [{ code: stage.module.code, entryPoint: stage.entryPoint }]
-      : [],
-  )
+/** The stages of a pipeline whose text the kit holds: its code and entry point each (`textOf`). */
+const written = (stages: readonly (StageText | undefined)[]) =>
+  stages.flatMap((stage) => {
+    const text = textOf(stage)
+    return text ? [text] : []
+  })
 
 /**
  * What WebGPU refuses of a pipeline whose layout is its own: a binding its entry points read that the layout lacks, or holds of
@@ -178,9 +176,9 @@ export function checkPipelineShaders(
   descriptor: {
     label?: string
     layout?: unknown
-    vertex?: Stage
-    fragment?: Stage
-    compute?: Stage
+    vertex?: StageText
+    fragment?: StageText
+    compute?: StageText
   },
   limits?: Record<string, number>,
 ) {
