@@ -5,6 +5,8 @@ import assert from 'node:assert/strict'
 import type { TestContext } from 'node:test'
 import type { FrameMetrics, FrameVerdict } from '../../../../sdk-core/src/contracts/metrics.ts'
 import type { engineWorld } from './engineWorld.fixture.ts'
+import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
+import { heldCompiles } from '../../lighting/deferred/compileLedger.ts'
 
 /** A display frame's span. */
 const FRAME_MS = 16
@@ -150,6 +152,17 @@ export type Frame = {
 /** What `looks` reads of the world after each frame: whether the look worn before and the new one
  *  are drawn — their rows live, every page resident. */
 export type Looks = () => { before: boolean; after: boolean }
+
+/** The looks of a frame whose change brings `mesh` a look of its own, none worn before: whether it
+ *  is drawn; the compiles each frame waited on kept in `held`, a frame's at its index. */
+export function drawnLooks(world: World, mesh: Mesh) {
+  const held: string[][] = []
+  const looks: Looks = () => {
+    held.push(heldCompiles(world.gpu.device))
+    return { before: false, after: world.draws(mesh) }
+  }
+  return { looks, held }
+}
 
 /**
  * `frames` frames led as a page leads them, `change` made before the first; each read by `looks`

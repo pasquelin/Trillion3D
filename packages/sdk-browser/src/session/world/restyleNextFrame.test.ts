@@ -26,12 +26,12 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { isProgram, programOf } from '../../materials/graph/surfaceProgram.ts'
 import { maskOf } from '../../materials/graph/maskProgram.ts'
 import { wpoOf } from '../../materials/graph/wpoProgram.ts'
-import { heldCompiles } from '../../lighting/deferred/compileLedger.ts'
 import { engineWorld } from './engineWorld.fixture.ts'
 import type { Seat } from './seats.ts'
 import {
   COMPILE_FRAMES,
   compilingDevice,
+  drawnLooks,
   heldThroughout,
   ledFrames,
   rested,
@@ -164,11 +164,7 @@ test('a drawn mesh whose material is written in place into a class to compile is
     // The look of the image shown at rest, which a still frame keeps on the display.
     const atRest = world.inImage(mesh) ? 'after' : 'none'
     // The compiles each frame waits on, read once it ran: what a held frame names.
-    const waited: string[][] = []
-    const looks = () => {
-      waited.push(heldCompiles(world.gpu.device))
-      return { before: false, after: world.draws(mesh) }
-    }
+    const { looks, held: waited } = drawnLooks(world, mesh)
     // Its cutoff written in place (`repaint.ts`): the masked class, which the session never
     // compiled, compiles while its rows and its record keep the opaque one (`materialHold.ts`).
     const led = await ledFrames(world, () => void (worn.alphaTest = 0.5), looks, FRAMES, compiles)
