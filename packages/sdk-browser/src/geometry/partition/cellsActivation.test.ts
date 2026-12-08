@@ -19,7 +19,7 @@ import {
   world,
 } from './cells.fixture.ts'
 import { rowCell } from './rowCells.ts'
-import { sourceAlong as sourceAt } from './sourceSet.fixture.ts'
+import { sourceAlong } from './sourceSet.fixture.ts'
 import type { PartitionFeed } from './sourceFeed.ts'
 
 const ORIGIN = [0, 0, 0],
@@ -48,12 +48,12 @@ test('a cell a source only loads keeps its HLOD 0 actor drawn while a source act
     await rested(cells, ORIGIN, port)
     assert.deepEqual(farRow(partition), [1, true], `${cut}: the camera alone, its HLOD 0 actor`)
     // A source by it that only loads: its main cell loaded, its HLOD 0 actor still drawn.
-    feed.sources = [sourceAt(5000, 'loaded')]
+    feed.sources = [sourceAlong(5000, 'loaded')]
     feed.revision++
     await rested(cells, ORIGIN, port)
     assert.deepEqual(farRow(partition), [1, true], `${cut}: a source that only loads`)
     // One that activates it: its source meshes.
-    feed.sources = [sourceAt(5000, 'activated')]
+    feed.sources = [sourceAlong(5000, 'activated')]
     feed.revision++
     await rested(cells, ORIGIN, port)
     assert.deepEqual(farRow(partition), [1, false], `${cut}: a source that activates`)
@@ -73,7 +73,7 @@ test('a cell placed for an HLOD 0 cell sources only load rests without a world D
     const { port, held } = io(bytes)
     if (cut) port.world = cutStandIn()
     ;['near.json', 'far.json'].forEach((name) => held.add(cellUrl(name)))
-    port.partition = { revision: 0, sources: [sourceAt(4000, state)] }
+    port.partition = { revision: 0, sources: [sourceAlong(4000, state)] }
     await rested(cells, ORIGIN, port)
     assert.deepEqual(farRow(partition), [drawn, true], `${state} ${cut}`)
     if (cut || state !== 'loaded') continue
@@ -110,7 +110,7 @@ test('a row that rests is written once: no row is written again while nothing mo
   const { port, held, updates } = io(bytes)
   ;['near.json', 'far.json'].forEach((name) => held.add(cellUrl(name)))
   // A source that only loads the far cell, which no source activates: it rests.
-  port.partition = { revision: 0, sources: [sourceAt(5000, 'loaded')] }
+  port.partition = { revision: 0, sources: [sourceAlong(5000, 'loaded')] }
   await rested(cells, ORIGIN, port)
   assert.deepEqual(farRow(partition), [0, true], 'it rests')
   const written = updates.length
