@@ -60,49 +60,55 @@ export class RetryRow {
   }
 }
 
-/** Builds a render pipeline — the one its device made already, or the build in flight, whichever
- *  session asked it (`cachedBuild`), kept for `owner` where one is named —, asynchronously when
- *  the device offers it; else at the call, on a scope of its own (`madeChecked`), a refusal of the
- *  device rejecting the promise. */
-export const buildRenderPipeline = (
+/** Builds a pipeline of `descriptor` — the one its device made already, or the build in flight, whichever session asked it
+ *  (`cachedBuild`), kept for `owner` where one is named —, asynchronously by `later`, the device's method, when the device offers
+ *  it; else at the call by `now`, on a scope of its own (`madeChecked`), a refusal of the device rejecting the promise. */
+const buildPipeline = <D extends object, P>(
   device: GPUDevice,
-  descriptor: GPURenderPipelineDescriptor,
+  descriptor: D,
+  later: ((descriptor: D) => Promise<P>) | undefined,
+  now: (descriptor: D) => P,
   owner?: object,
 ) =>
   cachedBuild(
     sharedGpuDevice(device),
     descriptor,
     () =>
-      device.createRenderPipelineAsync
-        ? device.createRenderPipelineAsync(descriptor)
+      later
+        ? later.call(device, descriptor)
         : madeChecked(
             device,
-            () => device.createRenderPipeline(descriptor),
+            () => now.call(device, descriptor),
             (pipeline) => Promise.resolve(pipeline),
           ),
     owner,
   )
 
-/** Builds a compute pipeline — the one its device made already, or the build in flight, whichever
- *  session asked it (`cachedBuild`), kept for `owner` where one is named —, asynchronously when
- *  the device offers it; else at the call, on a scope of its own (`madeChecked`), a refusal of the
- *  device rejecting the promise. */
+/** Builds a render pipeline (`buildPipeline`). */
+export const buildRenderPipeline = (
+  device: GPUDevice,
+  descriptor: GPURenderPipelineDescriptor,
+  owner?: object,
+) =>
+  buildPipeline(
+    device,
+    descriptor,
+    device.createRenderPipelineAsync,
+    device.createRenderPipeline,
+    owner,
+  )
+
+/** Builds a compute pipeline (`buildPipeline`). */
 export const buildComputePipeline = (
   device: GPUDevice,
   descriptor: GPUComputePipelineDescriptor,
   owner?: object,
 ) =>
-  cachedBuild(
-    sharedGpuDevice(device),
+  buildPipeline(
+    device,
     descriptor,
-    () =>
-      device.createComputePipelineAsync
-        ? device.createComputePipelineAsync(descriptor)
-        : madeChecked(
-            device,
-            () => device.createComputePipeline(descriptor),
-            (pipeline) => Promise.resolve(pipeline),
-          ),
+    device.createComputePipelineAsync,
+    device.createComputePipeline,
     owner,
   )
 
