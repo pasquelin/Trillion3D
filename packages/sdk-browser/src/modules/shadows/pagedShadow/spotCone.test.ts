@@ -30,14 +30,18 @@ const view = pagedShadowLocalViewData(
   { view: VIEW, projection: PROJECTION, perspective: true, eye: [0, 0, 0] },
   { width: 512, height: 384 },
 )
-/** The scale of the map of a spot whose outer cone is `outerCone`. */
-function scale(outerCone: number) {
+/** The light view to clip of the map of a spot 20 m ahead looking down, of `outerCone` and `range`. */
+function spotProjection(outerCone: number, range = 6) {
   const spot = {
     ...{ id: 'spot', kind: 'spot' as const, position: [0, 3, -20], direction: [0, -1, 0] },
-    ...{ range: 6, outerCone },
+    ...{ range, outerCone },
   }
   const setup = addPagedShadowLocalLightShadow(new PagedShadowCacheManager(), spot, [view])
-  const m = setup.cacheEntry.mapCaches[0].projectionData.lightViewToClip
+  return setup.cacheEntry.mapCaches[0].projectionData.lightViewToClip
+}
+/** The scale of the map of a spot whose outer cone is `outerCone`. */
+function scale(outerCone: number) {
+  const m = spotProjection(outerCone)
   assert.equal(m[0], m[5])
   return m[0]
 }
@@ -105,12 +109,7 @@ test('a spot of no depth range (its range rounds to 0.001 m) takes a finite proj
   // Declared fix: the former builder divided by far − near = 0 there, entries 10 and 14 ±Infinity
   // and the map broken; the shared one projects every depth to near / z.
   assert.ok(!oldSpotProjection(1, Math.fround(0.001), Math.fround(0.001)).every(Number.isFinite))
-  const spot = {
-    ...{ id: 'spot', kind: 'spot' as const, position: [0, 3, -20], direction: [0, -1, 0] },
-    ...{ range: 0.001, outerCone: 0.601 },
-  }
-  const setup = addPagedShadowLocalLightShadow(new PagedShadowCacheManager(), spot, [view])
-  const m = setup.cacheEntry.mapCaches[0].projectionData.lightViewToClip
+  const m = spotProjection(0.601, 0.001)
   assert.equal(m[10], 0, 'the spot meets near === far')
   assert.ok(Array.from(m).every(Number.isFinite))
 })
