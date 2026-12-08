@@ -44,7 +44,8 @@ const LENS = Float64Array.from({ length: 16 }, (_, at) =>
 
 /** The chain on a kit device: its display finishing beside it, which a frame begins on the image
  *  (`frame`) before the chain draws — what the renderer shares between the local exposure and the
- *  bloom (`../../post/finish/finish.ts`), the local exposure `local` where a test wants its setup. */
+ *  bloom (`../../post/finish/finish.ts`), the local exposure `local` where a test wants its setup,
+ *  the grain's texture `grain` where it wants the finishing's every layer. */
 export async function loaded(options?: Parameters<typeof fakeDevice>[0]) {
   const gpu = fakeDevice(options)
   const effects = createWebgpuEffects(gpu.device, (error) => assert.fail(String(error)))
@@ -54,12 +55,13 @@ export async function loaded(options?: Parameters<typeof fakeDevice>[0]) {
     width: number,
     height: number,
     local = false,
+    grain = false,
   ): PostFrame => {
     finish.scene.begin(encoder, input, width, height)
     return {
       scene: finish.scene,
       bare: finish.bare,
-      layers: finish.groupFor(local),
+      layers: finish.groupFor(local, undefined, grain),
       local,
       uniform: finish.uniform,
     }
