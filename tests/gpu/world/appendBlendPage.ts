@@ -44,11 +44,11 @@ const glasses = (world: World) => row(world, ball, glass(0xd8e8ff), -3)
 
 /** A blended geometry the session does not hold, in a session that draws blended meshes. */
 export const runBlended = () =>
-  joined(held(veils, glasses), (world) => row(world, drum, veil(0x70b03a), -5))
+  joined(held(veils, glasses), (world) => void row(world, drum, veil(0x70b03a), -5))
 
 /** A transmissive geometry the session does not hold, in a session that draws one. */
 export const runTransmissive = () =>
-  joined(held(veils, glasses), (world) => row(world, ring, glass(0xffe8d8), -7))
+  joined(held(veils, glasses), (world) => void row(world, ring, glass(0xffe8d8), -7))
 
 /** A blended and a transmissive geometry, one after the other, then a second material on a held
  *  blended geometry. */
@@ -60,22 +60,25 @@ export const runBoth = () =>
   })
 
 /** A blended geometry in a session that draws none: the transparent pass is made for it. */
-export const runBlendedFirst = () => joined(held(), (world) => row(world, drum, veil(0x70b03a), -5))
+export const runBlendedFirst = () =>
+  joined(held(), (world) => void row(world, drum, veil(0x70b03a), -5))
 
 /** A transmissive geometry in a session opened without one: the water pass, its backdrop and its
  *  emission layer are made for it, as the open makes them. */
 export const runTransmissiveFirst = () =>
-  joined(held(veils), (world) => row(world, ring, glass(0xffe8d8), -7))
+  joined(held(veils), (world) => void row(world, ring, glass(0xffe8d8), -7))
 
 /** The same, in a session that draws nothing transparent. */
 export const runTransmissiveAlone = () =>
-  joined(held(), (world) => row(world, ring, glass(0xffe8d8), -7))
+  joined(held(), (world) => void row(world, ring, glass(0xffe8d8), -7))
 
 /** A geometry whose surface emits, in a session none of whose surfaces does: the emission layer
  *  is written from then on. */
 export const runEmissive = () =>
-  joined(held(), (world) =>
-    row(world, ring, material.meshStandard({ color: 0x202020, emissive: 0xff8030 }), -7),
+  joined(
+    held(),
+    (world) =>
+      void row(world, ring, material.meshStandard({ color: 0x202020, emissive: 0xff8030 }), -7),
   )
 
 /** A geometry wearing a texture, in a session that wears none: the feedback target is made. */

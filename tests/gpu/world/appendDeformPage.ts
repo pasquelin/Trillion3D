@@ -59,7 +59,7 @@ export const runWavedRows = () =>
 export const runWavedBlended = () => joined(held(), (world) => sea(world, -2, glass))
 
 /** Meshes whose vertices are read as floats, in a session that reads none. */
-export const runFloats = () => joined(held(), (world) => row(world, rewritten, cloth, -1))
+export const runFloats = () => joined(held(), (world) => void row(world, rewritten, cloth, -1))
 
 /** More translucent sheets the waves carry than the batch's rows hold: the blended copies and the
  *  records that name them by their world follow the larger buffer. */
@@ -74,17 +74,18 @@ export const runWavedBlendedRows = () =>
 export const runColours = () =>
   joined(
     held((world) => row(world, rewritten, cloth, -1)),
-    (world) => row(world, coloured, vividPaint, -3),
+    (world) => void row(world, coloured, vividPaint, -3),
   )
 
 /** The same in a session that reads no float geometry at all. */
-export const runColoursFirst = () => joined(held(), (world) => row(world, coloured, vividPaint, -3))
+export const runColoursFirst = () =>
+  joined(held(), (world) => void row(world, coloured, vividPaint, -3))
 
 /** Meshes whose vertices are read as floats and carry a second UV set. */
 export const runSecondUv = () =>
   joined(
     held((world) => row(world, rewritten, cloth, -1)),
-    (world) => row(world, twoSets, coatedPaint, -3),
+    (world) => void row(world, twoSets, coatedPaint, -3),
   )
 
 /** Both lists, one after the other, then more meshes of the first. */
@@ -120,7 +121,7 @@ export async function runPoses() {
   ]) {
     const result = await joined(
       held((world) => morphed(world, -1, weights.length, weights)),
-      (world) => row(world, ball, paint, -9, 1),
+      (world) => void row(world, ball, paint, -9, 1),
       (_, opened) => void fresh.push(opened),
     )
     results.push(result)

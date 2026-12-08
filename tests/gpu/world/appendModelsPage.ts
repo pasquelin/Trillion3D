@@ -19,7 +19,7 @@ import {
 import { coplanarModel, crowdModel } from './generatedModels.ts'
 
 /** The row of meshes every case starts from. */
-const meshes = (world: World) => row(world, ball, paint, -2)
+const meshes = (world: World) => void row(world, ball, paint, -2)
 
 /** The coplanar models, the first of them the one a session is based on. */
 const stack = () => coplanarModel('three-stack')
