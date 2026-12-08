@@ -12,14 +12,13 @@ import { CELL_DRAW } from '../dag/worlds/worldLinks.ts'
 import type { WorldCells } from '../dag/worlds/worldCells.ts'
 import type { HlodCellView } from './hlodCellView.ts'
 import { looseGrid } from '../partition/sourceSet.fixture.ts'
+import { flatChain } from './worldRootsPages.fixture.ts'
 
 /** Three HLOD 0 cells along x, each its HLOD 1 built, all lying in cell 3 — a cell of HLOD 1
  *  actors none is built of, always there —; the holds asked and let go of each cell's actor. */
 function chained() {
-  const bounds = Float64Array.from({ length: 24 }, (_, at) => {
-    const [cell, k] = [Math.floor(at / 6), at % 6]
-    return k === 0 ? cell : k === 3 ? cell + 1 : k < 3 ? -1 : 1
-  })
+  // Their bounds, and cell 3's beside them, those of a flat chain of four.
+  const { bounds } = flatChain(4)
   const chain = {
     parent: Int32Array.of(3, 3, 3, -1),
     level: Uint8Array.of(0, 0, 0, 1),
