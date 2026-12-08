@@ -257,6 +257,19 @@ export async function carriedInto(
     const name = k === 0 ? 'mat on it' : 'mat on the mat'
     laid.push(boxAt(world, [size[0], topped, size[2]], top, name).surface)
   }
+  return carriedOnto(world, ragdoll, arm, pose, way, laid)
+}
+
+/** `arm` of `laidArm`, laid in `pose`, set on its ground and carried `CARRIED` m along `way` over
+ *  half a second onto `laid` (`watchArm`'s reads). */
+export function carriedOnto(
+  world: World,
+  ragdoll: Ragdoll,
+  arm: Made,
+  pose: Float32Array,
+  way: { x: number; z: number },
+  laid: readonly Surface[],
+) {
   setOnGround(world, arm)
   const targets = pose.slice()
   const frames = Math.round(0.5 / STEP)
