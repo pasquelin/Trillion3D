@@ -125,10 +125,9 @@ pub(super) fn simplified_bytes(
     members: &[usize],
 ) -> usize {
     use crate::hlod::flatten::{simplified_atlas_bytes, simplified_bytes};
-    let maps = hlod.simplifying.maps;
-    let largest = |sizes: &HlodMapSides| Sides::of_baked(sizes, maps).0;
-    let side = (hlod.simplifying.sizing).baked_side(hlod.texture_size, largest);
-    let side = merge::bounded(side, |side| simplified_atlas_bytes(side, families));
+    let simplifying = (hlod.simplifying.sizing, hlod.simplifying.maps);
+    let bytes = |side| simplified_atlas_bytes(side, families);
+    let side = merge::bounded_side(simplifying, hlod.texture_size, bytes);
     simplified_bytes(triangles(instances, members), side, families)
 }
 
@@ -166,10 +165,11 @@ pub(super) fn merged_sides(
 /// automatically, the largest it may reach: that side is known once the merged mesh is —, lowered
 /// as its bytes lower it, its images cooked for `families` block families (`merged_sides`).
 pub(super) fn merged_side(hlod: &HlodLayer, families: usize) -> usize {
-    let maps = hlod.merging.maps;
-    let largest = |sizes: &HlodMapSides| Sides::of_baked(sizes, maps).0;
-    let side = hlod.merging.sizing.baked_side(hlod.texture_size, largest);
-    merge::bounded(side, merged_atlas_bytes(hlod, families))
+    let (merging, bytes) = (
+        (hlod.merging.sizing, hlod.merging.maps),
+        merged_atlas_bytes(hlod, families),
+    );
+    merge::bounded_side(merging, hlod.texture_size, bytes)
 }
 
 /// The actor of cell `cell` of the merged layer `hlod` wearing its own flattened material, its
