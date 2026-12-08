@@ -217,6 +217,13 @@ mod tests {
         assert!(include_str!("../../../build.rs").contains("cargo:rerun-if-changed=src\""));
     }
 
+    /// The files the build hashed, as it lists them (`implementation_inputs.txt`).
+    fn hashed_inputs() -> Vec<&'static str> {
+        include_str!(concat!(env!("OUT_DIR"), "/implementation_inputs.txt"))
+            .lines()
+            .collect()
+    }
+
     // Behaviour: the page codec and the maths are linked into the compiler: their sources are
     // hashed as the compiler's own, so a codec or maths edit moves the key. So does the cargo configuration, whose
     // C++ flags change what the simplifier simplifies to, and so does the physics cook: its source,
@@ -224,10 +231,7 @@ mod tests {
     // hashed, which is the list it watches and prints.
     #[test]
     fn the_build_hashes_its_path_dependencies_and_the_cpp_flags() {
-        let inputs: Vec<&str> =
-            include_str!(concat!(env!("OUT_DIR"), "/implementation_inputs.txt"))
-                .lines()
-                .collect();
+        let inputs = hashed_inputs();
         for input in [
             "../page-codec-wasm/src/lib.rs",
             "../page-codec-wasm/Cargo.toml",
@@ -247,10 +251,7 @@ mod tests {
     // the golden and unit tests, and a `#[cfg(test)]` module are left out, in every crate.
     #[test]
     fn the_build_leaves_test_code_out_of_the_hash() {
-        let inputs: Vec<&str> =
-            include_str!(concat!(env!("OUT_DIR"), "/implementation_inputs.txt"))
-                .lines()
-                .collect();
+        let inputs = hashed_inputs();
         for input in [
             "../math/rust/src/golden.rs",
             "../math/rust/src/golden/value.rs",
