@@ -1,10 +1,15 @@
 /** The TypeScript projects of the repository, and the type check `check:changed` runs on those that
- *  own a changed file: `tsc -p <project> --noEmit` through the compiler API, so a test can check
- *  a file that is not on disk. */
-import { dirname, resolve } from 'node:path'
+ *  own a changed file: `tsc -p <project> --noEmit`, in a process of its own; and a project's program
+ *  through the compiler API, so a test can check a file that is not on disk. */
+import { spawnSync } from 'node:child_process'
+import { createRequire } from 'node:module'
+import { dirname, relative, resolve } from 'node:path'
 import ts from 'typescript'
 import { outDir } from '../build/engine-dist.ts'
 import { appendAll } from '../../packages/math/src/sequence/lists.ts'
+
+/** The `tsc` of the repository's TypeScript. */
+const TSC = createRequire(import.meta.url).resolve('typescript/lib/tsc.js')
 
 /** Every tracked `tsconfig*.json` of `files`: the projects the gates type-check. */
 export function tsProjects(files: readonly string[]): string[] {
@@ -87,12 +92,50 @@ export function readsDist(project: ts.ParsedCommandLine): boolean {
   return !resolvedModule || resolvedModule.resolvedFileName.startsWith(`${outDir}/`)
 }
 
+/** `tsc` with `args` on `project` (absolute), run from `root` in a process of its own: its output
+ *  and whether it found nothing to say. */
+function tsc(root: string, project: string, args: readonly string[]) {
+  const { status, stdout, stderr } = spawnSync(
+    process.execPath,
+    [TSC, '-p', project, '--pretty', 'false', ...args],
+    { cwd: root, encoding: 'utf8', maxBuffer: 1 << 30 },
+  )
+  return { clean: status === 0, stdout, stderr, status }
+}
+
+/** The errors `tsc --noEmit` prints on `project`, one each — a message's further lines kept with
+ *  it —, or its failure itself when it printed none. */
+function projectErrors(root: string, project: string): string[] {
+  const { clean, stdout, stderr, status } = tsc(root, project, ['--noEmit'])
+  if (clean) return []
+  const errors = stdout
+    .split(/\r?\n(?=\S)/)
+    .map((error) => error.trim())
+    .filter(Boolean)
+  return errors.length ? errors : [`${relative(root, project)}: tsc failed (${status}): ${stderr}`]
+}
+
+/** The files `tsc` reads for `project`: its program's, read without a check. */
+function programFiles(root: string, project: string): Set<string> {
+  const { clean, stdout, stderr } = tsc(root, project, ['--listFilesOnly'])
+  if (!clean) throw new Error(`${relative(root, project)}: tsc --listFilesOnly failed: ${stderr}`)
+  return new Set(
+    stdout
+      .split(/\r?\n/)
+      .filter(Boolean)
+      .map((file) => resolve(root, file)),
+  )
+}
+
 /**
  * The type errors of every project that owns one of `sources`, the changed TypeScript files
  * (paths relative to `root`): a project owns a file it lists, or else one its program reaches (a
  * `*.fixture.ts` a test imports). A changed file no project reaches is itself an error, never a
  * silent skip, unless a `noEmit` project's `include` covers it and its `exclude` takes it back. When an
  * owner reads `trillion3d` from `dist/`, `build` runs first, so the check reads current declarations.
+ * Each project is read and checked by `tsc` in a process of its own, as `pnpm run check:tools-types`
+ * checks it: one program of the repository's takes most of a process's heap (the tools', near four
+ * gigabytes), so the gate's own process, which holds the sources it reads, builds none.
  */
 export function changedTypeErrors(
   root: string,
@@ -102,33 +145,29 @@ export function changedTypeErrors(
 ): string[] {
   if (!sources.length) return []
   const parsed = projects.map((project) => parseProject(resolve(root, project)))
-  const parses = new Map<string, ts.SourceFile>()
-  const programs = new Map<ts.ParsedCommandLine, ts.Program>()
-  const programOf = (project: ts.ParsedCommandLine) => {
-    const program = programs.get(project) ?? projectProgram(project, undefined, undefined, parses)
-    programs.set(project, program)
-    return program
-  }
-  const errors: string[] = []
   const owners = new Set<ts.ParsedCommandLine>()
+  const unlisted: string[] = []
   for (const source of sources) {
     const file = resolve(root, source)
     const listing = parsed.filter((project) => project.fileNames.includes(file))
-    const found = listing.length
-      ? listing
-      : parsed.filter((project) => programOf(project).getSourceFile(file))
-    if (!found.length && !parsed.some((project) => excludes(project, file)))
-      errors.push(`${source}: no tsconfig project type-checks it (${projects.join(', ')}).`)
-    for (const project of found) owners.add(project)
+    for (const project of listing) owners.add(project)
+    if (!listing.length) unlisted.push(source)
   }
-  const readers = [...owners].filter(readsDist)
-  if (readers.length) {
-    build()
-    for (const project of readers) programs.delete(project)
+  const reached = new Set<string>()
+  for (const project of unlisted.length ? parsed : []) {
+    const files = programFiles(root, String(project.options.configFilePath))
+    for (const source of unlisted)
+      if (files.has(resolve(root, source))) {
+        owners.add(project)
+        reached.add(source)
+      }
   }
-  for (const project of owners) {
-    appendAll(errors, typeErrors(programOf(project), root))
-    programs.delete(project)
-  }
+  const errors = unlisted
+    .filter((source) => !reached.has(source))
+    .filter((source) => !parsed.some((project) => excludes(project, resolve(root, source))))
+    .map((source) => `${source}: no tsconfig project type-checks it (${projects.join(', ')}).`)
+  if ([...owners].some(readsDist)) build()
+  for (const project of owners)
+    appendAll(errors, projectErrors(root, String(project.options.configFilePath)))
   return errors
 }
