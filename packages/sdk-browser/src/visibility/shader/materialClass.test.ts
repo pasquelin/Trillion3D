@@ -27,6 +27,7 @@ import { createExplorerDiagnosticApi } from '../../api/diagnosticApi.ts'
 import { createWebgpuShadePipelines } from '../passes/shadePipelines.ts'
 import { CLASS_FEATURE } from './classWords.ts'
 import { wgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
+import { wgslBindingNumbers } from '../../gpu/core/wgslBindings.fixture.ts'
 
 const noMaps = { rough: 0, metal: 0, ao: 0, emissive: 0, normal: 0 }
 const { HAS_UV, HAS_MAP, HAS_MASK, HAS_ROUGH, HAS_NORMAL_MAP, HAS_VERTEX_NORMAL } = CLASS_FEATURE
@@ -152,12 +153,6 @@ test('the materials view colours a pixel by the class that resolved it', () => {
   assert.deepEqual(modes, ['engine:materials', 'mode:materials'])
 })
 
-/** The bindings of group 0 a resolve text declares. */
-const declaredBindings = (code: string) =>
-  [...code.matchAll(/@group\(0\) @binding\((\d+)\)/g)]
-    .map((m) => Number(m[1]))
-    .sort((a, b) => a - b)
-
 test('a displaced class’s resolve is a module of its own over a group of its own; the others compile what they did', async () => {
   // The plain text holds none of it; the displaced one places the pixel by the prism's weights and
   // declares the two bindings its group adds.
@@ -171,7 +166,7 @@ test('a displaced class’s resolve is a module of its own over a group of its o
   assert.doesNotMatch(displaced, /\bsolved\.ok|\bs\.ok\b|PrismValue|1e-20|!\(depth>0\.0\)/)
   assert.match(displaced, /bary=s\.value;stepX=s\.dx;stepY=s\.dy;/)
   const added = Object.values(DISPLACED_SHADE_BINDINGS)
-  assert.deepEqual(declaredBindings(displaced), [...declaredBindings(SHADE_SHADER), ...added])
+  assert.deepEqual(wgslBindingNumbers(displaced), [...wgslBindingNumbers(SHADE_SHADER), ...added])
   // Their layout: the resolve's entries and those two — the depth, and the uniform.
   const { device, computePipelines, pipelineLayouts } = fakeDevice()
   const layout = displacedShadeLayout(device) as unknown as { entries: GPUBindGroupLayoutEntry[] }
