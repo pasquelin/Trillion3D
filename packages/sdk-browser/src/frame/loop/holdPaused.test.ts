@@ -18,9 +18,7 @@ import {
   worldTimeMoved,
 } from '../../materials/graph/clocks.ts'
 import { STANDING_ASKS } from '../../diagnostic/why/names.ts'
-import { compileGraph } from '../../materials/graph/compile.ts'
-import { material } from '../../../../sdk-core/src/world/material/index.ts'
-import { COLOR_SAMPLE_WGSL } from '../../materials/virtual/wgsl.ts'
+import { compiledEmission } from '../../materials/graph/graphBody.fixture.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { families } from '../../session/host/families.ts'
 
@@ -137,11 +135,8 @@ test('what reads a clock moves where that clock moved: the real one always, the 
 })
 
 test('a `time` node reads the world’s time, or the real one with `ignorePause`, each told apart', () => {
-  const read = (ignorePause: boolean) => {
-    const g = material.graph('surface')
-    g.output('emissive', g.sine(g.time(undefined, ignorePause), 2))
-    return compileGraph(g, { sample: COLOR_SAMPLE_WGSL, derivatives: 'neighbours' }).uses
-  }
+  const read = (ignorePause: boolean) =>
+    compiledEmission((g) => g.sine(g.time(undefined, ignorePause), 2)).uses
   assert.deepEqual([read(false).time, read(false).realTime], [true, false])
   assert.deepEqual([read(true).time, read(true).realTime], [false, true])
   assert.deepEqual([timeReadOf(read(false)), timeReadOf(read(true))], [WORLD_TIME, REAL_TIME])
