@@ -215,12 +215,15 @@ pub(super) fn write_scene(dir: &Path, name: &str, bin: &[u8], gltf: &Value) {
     fs::write(dir.join(format!("{name}.gltf")), &text).expect("scene");
 }
 
+/// The rank and the entry of `gltf`'s `list` (`nodes`, `materials`) named `name`, if any.
+pub(crate) fn named_in<'a>(gltf: &'a Value, list: &str, name: &str) -> Option<(usize, &'a Value)> {
+    (gltf[list].as_array().expect(list).iter().enumerate()).find(|(_, entry)| entry["name"] == name)
+}
+
 /// The glTF material of this name, in a compiled scene.
 pub(crate) fn material<'a>(gltf: &'a Value, name: &str) -> &'a Value {
-    gltf["materials"]
-        .as_array()
-        .expect("materials")
-        .iter()
-        .find(|material| material["name"] == json!(name))
+    let named = named_in(gltf, "materials", name);
+    named
         .unwrap_or_else(|| panic!("no material named {name}"))
+        .1
 }
