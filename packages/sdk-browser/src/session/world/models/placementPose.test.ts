@@ -3,7 +3,7 @@
 import '../../../wasm/sdkWasm.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { nearAll } from '../../../../../../tests/kit/assert/near.ts'
+import { near, nearly } from '../../../../../math/src/float/near.fixture.ts'
 import { HALF_PI } from '../../../../../math/src/constants.ts'
 import { MATRIX_VALUES } from '../../../../../math/src/batch/strides.ts'
 import { Group, Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
@@ -119,8 +119,6 @@ function reference(at: readonly number[], pose: (graph: ReturnType<typeof charac
   return { prop: [...graph.prop.matrixWorld.elements], palette: [...palette] }
 }
 
-const near = (a: ArrayLike<number>, b: ArrayLike<number>) => nearAll(a, b, 1e-6)
-
 /** Row `row` of a source's matrices. */
 const rowOf = (source: ModelMeshSource, row: number) =>
   source.rows.matrices.slice(row * MATRIX_VALUES, (row + 1) * MATRIX_VALUES)
@@ -145,8 +143,8 @@ test('two placements of one model pose their own bones, in their rows and joint 
   const [ra, rb] = [w.a, w.b].map(placementIndex)
   const refA = reference([-2, 0, 0], (g) => g.spine.rotation.set(0, 0, HALF_PI))
   const refB = reference([2, 0, 0], (g) => g.hand.position.set(0.3, 0.2, 0))
-  assert.ok(near(rowOf(w.prop, ra), refA.prop), 'A’s prop follows A’s turned spine')
-  assert.ok(near(rowOf(w.prop, rb), refB.prop), 'B’s prop follows B’s moved hand')
+  near(rowOf(w.prop, ra), refA.prop, 'A’s prop follows A’s turned spine', 1e-6)
+  near(rowOf(w.prop, rb), refB.prop, 'B’s prop follows B’s moved hand', 1e-6)
   // Each row's joint matrices, as the deformation writes them from the object its row draws.
   const capacities = new Map()
   const entry = (row: number): Deformed => ({
@@ -162,15 +160,19 @@ test('two placements of one model pose their own bones, in their rows and joint 
   const palettes = createSkinPalettes(entries, block)
   entries.forEach((at, i) => palettes.write(i, at, i * 2 * floats, floats, true, false))
   const paletteOf = (i: number) => block.slice(i * 2 * floats, i * 2 * floats + floats)
-  assert.ok(near(paletteOf(0), refA.palette), 'A’s joints bend by A’s pose')
-  assert.ok(near(paletteOf(1), refB.palette), 'B’s joints bend by B’s pose')
-  assert.ok(!near(paletteOf(0), paletteOf(1)), 'two poses, two palettes')
+  near(paletteOf(0), refA.palette, 'A’s joints bend by A’s pose', 1e-6)
+  near(paletteOf(1), refB.palette, 'B’s joints bend by B’s pose', 1e-6)
+  const [first, second] = [paletteOf(0), paletteOf(1)]
+  assert.ok(
+    first.some((value, i) => !nearly(value, second[i]!, 1e-6)),
+    'two poses, two palettes',
+  )
   // A turns again: its joints follow, B's are read unchanged.
   spine.rotation.set(0, 0, -HALF_PI)
   w.frame(spine)
   const moved = entries.map((at, i) => palettes.write(i, at, i * 2 * floats, floats, false, false))
   assert.deepEqual(moved, [true, false], 'A’s palette written again, B’s held')
-  assert.ok(near(paletteOf(1), refB.palette), 'B’s joints left as they were')
+  near(paletteOf(1), refB.palette, 'B’s joints left as they were', 1e-6)
   // B lifts its hips, above the hand it moved: both poses hold, the hand's under the hips'.
   const hips = w.b.bone('hips')!
   hips.position.y = 2
@@ -179,7 +181,7 @@ test('two placements of one model pose their own bones, in their rows and joint 
     g.hips.position.y = 2
     g.hand.position.set(0.3, 0.2, 0)
   })
-  assert.ok(near(rowOf(w.prop, rb), lifted.prop), 'B’s prop follows its hips and its hand')
+  near(rowOf(w.prop, rb), lifted.prop, 'B’s prop follows its hips and its hand', 1e-6)
   // The file's graph is never written: its rest is every placement's.
   assert.deepEqual(graphPose(), rest, 'the graph holds its file’s pose')
   assert.deepEqual([...w.hand.matrixWorld.elements], restWorld, 'and its file’s worlds')
