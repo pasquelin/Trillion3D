@@ -9,6 +9,7 @@ import {
   pointProgram,
   releasePassUniforms,
   writePoint,
+  drawPoint,
 } from './translucencyPoint.ts'
 import { frameRecord } from '../frame/frameRecord.ts'
 
@@ -81,11 +82,6 @@ export function downsampleTranslucencyDepth(
   writePoint(device, made, source[0] / width, source[1] / height, source[0] - 1, source[1] - 1)
   const group = pointGroup(device, made, scene, 'Trillion3D translucency depth')
   attachment.view = set.reduced!.depthView
-  const pass = encoder.beginRenderPass(DESCRIPTOR)
-  pass.setViewport(0, 0, width, height, 0, 1)
-  pass.setPipeline(made.pipeline.get()!)
-  pass.setBindGroup(0, group)
-  pass.draw(3)
-  pass.end()
+  drawPoint(encoder, DESCRIPTOR, made, group, width, height)
   return true
 }
