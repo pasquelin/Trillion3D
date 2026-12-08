@@ -76,6 +76,17 @@ type LooseView = {
   radiusOf: (range: number) => number
 }
 
+/** What ranks a cell: the bounds `bounds` at `at` it streams by, its grid's range `range`, the
+ *  record `out` it writes, and `grid`, what its grid says. Its arguments named, never a rest: each
+ *  cell ranked each frame makes no array. */
+export type CellRanked<G> = (
+  bounds: ArrayLike<number>,
+  at: number,
+  range: number,
+  out: LoadingCell,
+  grid: G,
+) => LoadingCell
+
 /** A loose cell's rank by distance as `v` sees it — the bounds `bounds` at `at` it streams by, its
  *  grid's range `range`, written in `out`, its grid wished on the `ground` or not —: the squared
  *  distance from the eye to its box — on the `ground` for a grid that lies flat, the distance its
@@ -125,15 +136,9 @@ export function createSourceRank(
     for (let k = 0; k < 3; k++) rankAxis[k] *= unit
   }
   const view: LooseView = { eye, rankAxis, gap, gapTo, radiusOf }
-  /** A loose cell's rank by distance (`looseRank`): its arguments named, not a rest, so that each
-   *  cell ranked each frame makes no array. */
-  const loose = (
-    bounds: ArrayLike<number>,
-    at: number,
-    range: number,
-    out: LoadingCell,
-    ground: boolean,
-  ) => looseRank(view, bounds, at, range, out, ground)
+  /** A loose cell's rank by distance (`looseRank`). */
+  const loose: CellRanked<boolean> = (bounds, at, range, out, ground) =>
+    looseRank(view, bounds, at, range, out, ground)
   /** A square cell's rank by distance: the squared distance from the eye to its centre times its
    *  angle factor squared — its smallest angle to the heading over π, its corners and centre
    *  tried, unless the heading's ray across the radius meets it, at least a degree's, raised to
