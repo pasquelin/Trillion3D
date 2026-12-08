@@ -15,11 +15,12 @@ import {
 import { passKey } from '../report/summary.ts'
 import * as K from './passConstants.ts'
 
-/** The work of one pass over the rays a frame traces, P·reflecting/TRACE_SHARE: `loads` texels read and `bytes` written a ray. */
+/** The work of one pass over the rays a frame traces, P·reflecting/TRACE_SHARE: `loads` texels read and `bytes` written a ray,
+ *  after a texel read a pixel where `classifies`. */
 const perRay =
-  (loads: number, bytes: number): K.PassModel['work'] =>
+  (loads: number, bytes: number, classifies = false): K.PassModel['work'] =>
   (f) => ({
-    texels: ((f.P * f.reflecting) / K.TRACE_SHARE) * loads,
+    texels: (classifies ? f.P : 0) + ((f.P * f.reflecting) / K.TRACE_SHARE) * loads,
     bytes: (bytes * f.P * f.reflecting) / K.TRACE_SHARE,
     passes: 1,
   })
@@ -39,14 +40,11 @@ export const REFLECTION_PASSES: K.PassModel[] = [
   {
     label: passKey(REFLECTION_TRACE_PASS),
     formula: `P flags classified, a reflecting pixel's roughness beside; P·reflecting/${K.TRACE_SHARE} lobe rays marched on the screen (a pixel of each block), each ${K.TRACE_LOADS} + ${K.MARCH_ITERATIONS} iterations × ${K.MARCH_FETCHES} + ${K.HIT_LOADS} loads, ${K.GRID_BYTES} + ${K.RAY_BYTES} B written — 16 iterations on average, 35 at p99`,
-    work: (f) => ({
-      texels:
-        f.P +
-        ((f.P * f.reflecting) / K.TRACE_SHARE) *
-          (K.TRACE_LOADS + K.MARCH_ITERATIONS * K.MARCH_FETCHES + K.HIT_LOADS),
-      bytes: ((K.GRID_BYTES + K.RAY_BYTES) * f.P * f.reflecting) / K.TRACE_SHARE,
-      passes: 1,
-    }),
+    work: perRay(
+      K.TRACE_LOADS + K.MARCH_ITERATIONS * K.MARCH_FETCHES + K.HIT_LOADS,
+      K.GRID_BYTES + K.RAY_BYTES,
+      true,
+    ),
     sources: [
       K.engine('modules/reflections/trace/traceEncode.ts', 'encodeReflectionTrace'),
       K.engine('modules/reflections/tiles.ts', 'REFLECTION_CLASSIFY_WGSL'),
