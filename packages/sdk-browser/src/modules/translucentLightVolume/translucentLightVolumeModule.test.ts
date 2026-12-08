@@ -29,6 +29,7 @@ import {
   turnedOnLater,
   wordTurnsGate,
 } from '../../session/world/slotWorld.fixture.ts'
+import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 
 /** The pane scene opened with `settings` under a world's gate on its volume (`slotWorld`), its
  *  compiles landing a task after they are asked where `later`, the family served by the test
@@ -141,11 +142,7 @@ const OWN_SAMPLES = { ...SAMPLED, sampledLightsVolumeUnified: false }
 /** The sampled volume's grids — samples, rays, trace lists, hashes — `session`'s device made and
  *  has not destroyed, by their labels. */
 const liveGrids = ({ gpu }: ReturnType<typeof volumeSession>) =>
-  [...gpu.buffers, ...gpu.textures].filter(
-    (resource) =>
-      /^Trillion3D sampled volume (samples|rays|trace|hash)/.test(resource.label ?? '') &&
-      !gpu.destroyed.includes(resource),
-  )
+  madeAlive(gpu, /^Trillion3D sampled volume (samples|rays|trace|hash)/)
 const sampledGrids = (session: ReturnType<typeof volumeSession>) => liveGrids(session).length
 
 /** A world of `OWN_SAMPLES` and its session, prepared and drawn until the volume's own cells are

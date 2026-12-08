@@ -78,6 +78,32 @@ export type FakeDispatch = {
 /** The entry points of `dispatches`, in order. */
 export const dispatchedEntries = (dispatches: readonly FakeDispatch[]) =>
   dispatches.map(({ entryPoint }) => entryPoint)
+/** What a resource carries that `madeAlive` reads: the label it was made with. */
+type Labelled = { label?: string }
+/** The resources a test asks after (`madeAlive`): by a label they equal, a pattern their label
+ *  matches, or its own test of the label and the resource. */
+type HeldLabels<Made extends Labelled = Labelled> =
+  string | RegExp | ((label: string | undefined, made: Made) => boolean)
+
+/** The resources of `made` — by default every buffer then every texture `gpu` made — that `held`
+ *  names and `gpu` has not destroyed, in the order they were made. */
+export function madeAlive<Made extends Labelled = Labelled>(
+  gpu: {
+    buffers: readonly Labelled[]
+    textures: readonly Labelled[]
+    destroyed: readonly object[]
+  },
+  held: HeldLabels<Made>,
+  made: readonly Made[] = [...gpu.buffers, ...gpu.textures] as Made[],
+): Made[] {
+  const names =
+    typeof held === 'string'
+      ? (label: string | undefined) => label === held
+      : held instanceof RegExp
+        ? (label: string | undefined) => held.test(label ?? '')
+        : held
+  return made.filter((one) => names(one.label, one) && !gpu.destroyed.includes(one))
+}
 /** One `copyBufferToBuffer` an encoder recorded, in the order it was encoded. */
 export type FakeCopy = {
   from: GPUBuffer

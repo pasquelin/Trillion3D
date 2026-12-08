@@ -24,6 +24,7 @@ import {
   wordFollowed,
   wordTurnsGate,
 } from '../../session/world/slotWorld.fixture.ts'
+import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 
 /** A spot that names the profile `lamp-profile`, as a cache's record names one. */
 const PROFILED: SceneLight = {
@@ -42,10 +43,7 @@ const PROFILED: SceneLight = {
 type Session = ReturnType<typeof litSession>
 
 /** The atlases `session`'s device made and has not destroyed. */
-const atlases = ({ gpu }: Session) =>
-  gpu.textures.filter(
-    (made) => made.label === 'light profile atlas' && !gpu.destroyed.includes(made),
-  ).length
+const atlases = ({ gpu }: Session) => madeAlive(gpu, 'light profile atlas', gpu.textures).length
 
 /** The slice the profiled spot of `session` holds in the atlas, −1 for none. */
 const sliceOf = ({ rt }: Session) => {

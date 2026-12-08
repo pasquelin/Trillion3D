@@ -22,6 +22,7 @@ import {
   turnedOnLater,
   wordTurnsGate,
 } from '../../session/world/slotWorld.fixture.ts'
+import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 
 /** Whether a resource the device made is one the water's passes hold in the session, by its label:
  *  its targets, the separated sun's stand-in, the sun's masks on the water; not the session's
@@ -43,10 +44,7 @@ const waterWorld = (t: TestContext, settings: Record<string, unknown> = {}) =>
   )
 
 /** The water's buffers and textures `session`'s device made and has not destroyed. */
-const alive = ({ gpu }: ReturnType<typeof waterSession>) =>
-  [...gpu.buffers, ...gpu.textures].filter(
-    (made) => heldLabel(made.label) && !gpu.destroyed.includes(made),
-  ).length
+const alive = ({ gpu }: ReturnType<typeof waterSession>) => madeAlive(gpu, heldLabel).length
 
 test('the water module is on by default, with no part', () => {
   assert.deepEqual(declared(WATER_MODULE), ['water', true, [], []])
@@ -89,10 +87,7 @@ test("where the programs keep no sun apart, the stop gives back the separated su
   await session.backend.prepare()
   await session.draw(3)
   const { gpu } = session
-  const standIns = () =>
-    gpu.textures.filter(
-      (made) => made.label === 'Trillion3D water stand-in' && !gpu.destroyed.includes(made),
-    ).length
+  const standIns = () => madeAlive(gpu, 'Trillion3D water stand-in', gpu.textures).length
   assert.ok(session.waterCommands() > 0, 'the water drawn')
   assert.equal(standIns(), 1, 'the composite read the stand-in')
   world.modules.page.set('water', false)

@@ -4,6 +4,7 @@ import type { TestContext } from 'node:test'
 import { draw, litSession, servedFamily, settleImages } from '../../frame/slots/passSlot.fixture.ts'
 import { slotWorld } from '../../session/world/slotWorld.fixture.ts'
 import { loadBounceCode } from './kit.fixture.ts'
+import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 
 export type Session = ReturnType<typeof litSession>
 
@@ -43,11 +44,7 @@ export const bouncedWorld = (
  *  bounce as its images read it. */
 export function held({ rt, gpu }: Session) {
   const alive = (made: readonly { label?: string }[]) =>
-    made.filter(
-      (resource) =>
-        LABELS.some((label) => resource.label?.startsWith(label)) &&
-        !gpu.destroyed.includes(resource),
-    ).length
+    madeAlive(gpu, (label) => LABELS.some((part) => label?.startsWith(part)), made).length
   return {
     resources: alive(gpu.buffers) + alive(gpu.textures),
     rigged: !!rt.bounce.probes,
