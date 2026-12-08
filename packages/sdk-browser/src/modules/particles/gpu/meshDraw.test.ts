@@ -10,7 +10,7 @@ import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../../materials/texture/shaderRunMatrix.fixture.ts'
 import { drawScope, rounded } from './drawScope.fixture.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { writtenBytes } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { writtenBytes, lastWrittenTo } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import {
   ParticleEmitter,
   type ParticleEmitterSpec,
@@ -110,7 +110,7 @@ test('a mesh is refused unless its triangles are whole and its facing named; a r
 
 /** The floats last written into a buffer labelled with `suffix`. */
 function lastFloats(gpu: ReturnType<typeof fakeDevice>, suffix: string) {
-  const write = gpu.writes.filter(({ buffer }) => buffer.label?.endsWith(suffix)).at(-1)!
+  const write = lastWrittenTo(gpu, suffix)!
   return [...new Float32Array(writtenBytes(write).slice().buffer)]
 }
 
@@ -150,14 +150,14 @@ test('on the device its corners take rows of its arena’s tables, its heads hol
   // Its mesh gone, a disc's four.
   pool.respawn(new ParticleEmitter({ capacity: 8, lifetime: 2 }).pool.spawn, true)
   frame()
-  const last = gpu.writes.filter(({ buffer }) => buffer.label?.endsWith(' state')).at(-1)!
+  const last = lastWrittenTo(gpu, ' state')!
   assert.equal(new Uint32Array(writtenBytes(last).slice().buffer)[0], 4)
   // Given a mesh of indices, its corners read through them, in the rows the last gave back; the
   // pool gone, its arena goes with it.
   const mesh = { positions: [0, 0, 0, 1, 0, 0, 0, 1, 0], indices: [2, 1, 0] }
   pool.respawn(new ParticleEmitter({ capacity: 8, lifetime: 2, mesh }).pool.spawn, true)
   for (let i = 0; i < 6 && !frame(); i++) await tick()
-  const corners = gpu.writes.filter(({ buffer }) => buffer.label?.endsWith(' arena tables')).at(-1)!
+  const corners = lastWrittenTo(gpu, ' arena tables')!
   assert.deepEqual(
     [corners.offset, lastFloats(gpu, ' arena tables')],
     [0, [0, 1, 0, 1, 1, 0, 0, 1, 0, 0, 0, 1]],
@@ -181,6 +181,6 @@ test("a sorted mesh's list and an emptied window hold its corners a particle", a
   assert.equal(listWords[0], 3, 'its list draws three corners a particle')
   pool.restart()
   step.run([pool], gpu.device.createCommandEncoder(), seen)
-  const last = gpu.writes.filter(({ buffer }) => buffer.label?.endsWith(' state')).at(-1)!
+  const last = lastWrittenTo(gpu, ' state')!
   assert.deepEqual([...new Uint32Array(writtenBytes(last).slice().buffer)].slice(0, 2), [3, 0])
 })
