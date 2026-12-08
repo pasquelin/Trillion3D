@@ -4,7 +4,7 @@
 // what it gives up (`modules/shadows/pagedShadow/throttle.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { HZ120, measured, refreshControl } from './scaleFit.fixture.ts'
+import { drawnImage, measured, refreshControl } from './scaleFit.fixture.ts'
 import { NO_TIMING } from './dynamicResolution.ts'
 
 /** An 'auto' control past its refresh measure, the shadow raster's budget 4 ms, and its images: each
@@ -14,9 +14,7 @@ function budgeted() {
   const clock = measured(control)
   control.pagedShadow.ask(4)
   const image = (pagedShadowMs: number, steered = true) => {
-    control.tick((clock.now += HZ120), true)
-    control.drew(control.wanted(), true)
-    control.observe(1, control.wanted(), steered, NO_TIMING, pagedShadowMs)
+    drawnImage(control, clock, 1, steered, NO_TIMING, pagedShadowMs)
     return control.pagedShadow.now
   }
   return { control, image }
