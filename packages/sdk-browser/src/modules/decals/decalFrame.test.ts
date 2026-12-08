@@ -17,13 +17,7 @@ import { viewProj } from '../../frame/backend/helpers.ts'
 import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { sessionHandle } from '../../gpu/core/sessionHandle.ts'
 import type { UniformBlock } from '../../gpu/core/uniformBlock.ts'
-import {
-  askDecalPrograms,
-  decalsWaiting,
-  encodeDecalEmission,
-  encodeDecals,
-  releaseDecals,
-} from './decalFrame.ts'
+import { askDecalPrograms, decalsWaiting, releaseDecals } from './decalFrame.ts'
 import {
   heldCompiles,
   noteFirstImage,
@@ -36,7 +30,7 @@ import { decalProgramOf, usableDecalProgram } from './kit.fixture.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { CAUSE, STANDING_ASKS } from '../../diagnostic/why/names.ts'
 import { clockedView } from '../../materials/graph/clocks.fixture.ts'
-import { decalRuntime, landed, placed } from './decalRuntime.fixture.ts'
+import { decalImage, decalRuntime, decalsLaid, landed, placed } from './decalRuntime.fixture.ts'
 
 test('the decals the view holds are faded then laid in their order, the emission added once lit', async () => {
   const store = createSceneDecalStore()
@@ -44,11 +38,7 @@ test('the decals the view holds are faded then laid in their order, the emission
   store.add({ id: 'early', matrix: placed(-1), sortOrder: 0, emissive: [2, 2, 2] })
   store.add({ id: 'away', matrix: placed(40) })
   const { device, rt, cam, draws, passes } = decalRuntime(store)
-  const encode = () => {
-    const encoder = device.createCommandEncoder()
-    const laid = encodeDecals(rt, device, encoder, cam)
-    return laid + encodeDecalEmission(rt, device, encoder)
-  }
+  const encode = () => decalImage({ device, rt, cam })
   assert.equal(encode(), 0, 'nothing drawn while the programs compile')
   assert.equal(pipelinesCompiling(device), true, 'the first image waits for them')
   assert.equal(decalsWaiting(rt), false, 'nothing beside the hold draws the view again')
@@ -85,7 +75,7 @@ test('a decal whose graph reads the world’s time draws the view again while it
   store.add({ id: 'pulse', matrix: placed(0), graph: g })
   const { device, rt, cam } = decalRuntime(store)
   const view = clockedView(rt, rt.run.graphClocks)
-  const image = () => view.image(() => encodeDecals(rt, device, device.createCommandEncoder(), cam))
+  const image = () => view.image(() => decalsLaid({ device, rt, cam }))
   image()
   await landed()
   assert.equal(image(), 2, 'faded then laid')
@@ -114,7 +104,7 @@ test('a decal whose graph is written in place wears the program of its new shape
   const store = createSceneDecalStore()
   store.add({ id: 'edited', matrix: placed(0), graph: g })
   const { device, rt, cam } = decalRuntime(store)
-  const encode = () => encodeDecals(rt, device, device.createCommandEncoder(), cam)
+  const encode = () => decalsLaid({ device, rt, cam })
   encode()
   await landed()
   assert.equal(encode(), 2, 'faded then laid')
@@ -138,7 +128,7 @@ test("a decal's program compiling after the session's first image holds no frame
   noteFirstImage(device)
   askDecalPrograms(rt, device)
   assert.equal(pipelinesCompiling(device), false, "the entry's ask holds no frame")
-  const encode = () => encodeDecals(rt, device, device.createCommandEncoder(), cam)
+  const encode = () => decalsLaid({ device, rt, cam })
   assert.equal(encode(), 0, 'compiling: the decal left out of the image')
   assert.equal(pipelinesCompiling(device), false, 'no frame waits for it')
   assert.equal(decalsWaiting(rt), false, 'nothing beside the gate draws the view again')
@@ -160,10 +150,7 @@ test('the decals module stopped lets go of what the last image named of the sess
   // The session's own: let go but for what the decals' records hold of it.
   const held = await (async () => {
     const { device, rt, cam } = decalRuntime(store)
-    const image = () => {
-      const encoder = device.createCommandEncoder()
-      return encodeDecals(rt, device, encoder, cam) + encodeDecalEmission(rt, device, encoder)
-    }
+    const image = () => decalImage({ device, rt, cam })
     image()
     await landed()
     assert.equal(image(), 3, 'faded, laid, then its emission added')
@@ -187,7 +174,7 @@ test('a decal the store lets go of is let go by the image after: no draw past th
     return new WeakRef(decalProgramOf({ graph: g, blend: 'normal' }) as object)
   })()
   const { device, rt, cam } = decalRuntime(store)
-  const encode = () => encodeDecals(rt, device, device.createCommandEncoder(), cam)
+  const encode = () => decalsLaid({ device, rt, cam })
   encode()
   await landed()
   assert.equal(encode(), 4, 'both faded then laid')
@@ -208,7 +195,7 @@ test('a program no decal wears any more is let go, here and on the device; one s
   const { device } = sessionHandle(made.device, '@t3d:decals')
   const { rt, cam, renderPipelines } = made
   const encode = async () => {
-    encodeDecals(rt, device, device.createCommandEncoder(), cam)
+    decalsLaid({ device, rt, cam })
     await landed()
   }
   await encode()

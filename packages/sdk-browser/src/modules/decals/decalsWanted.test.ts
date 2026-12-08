@@ -10,9 +10,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createSceneDecalStore } from '../../../../sdk-core/src/scene/decal/store.ts'
 import { heldCompiles } from '../../lighting/deferred/compileLedger.ts'
-import { askDecalPrograms, encodeDecalEmission, encodeDecals } from './decalFrame.ts'
+import { askDecalPrograms } from './decalFrame.ts'
 import { DECALS_SLOT } from './engine.ts'
-import { decalRuntime, landed, placed } from './decalRuntime.fixture.ts'
+import { decalImage, decalRuntime, landed, placed } from './decalRuntime.fixture.ts'
 
 const DECALS = ['no store', 'empty', 'one'] as const
 const WORDS = ['none', 'on', 'off'] as const
@@ -47,10 +47,7 @@ function frameOf({ decals, lit, word, targets }: Combination) {
 /** What today's code does in an image of a combination's frame (`frameOf`): the programs it asks,
  *  then, once they landed, the draws it encodes at both its points. */
 async function workOf({ device, rt, cam }: ReturnType<typeof frameOf>) {
-  const encode = () => {
-    const encoder = device.createCommandEncoder()
-    return encodeDecals(rt, device, encoder, cam) + encodeDecalEmission(rt, device, encoder)
-  }
+  const encode = () => decalImage({ device, rt, cam })
   askDecalPrograms(rt, device)
   const asked = heldCompiles(device).length
   encode()
