@@ -20,6 +20,18 @@ export function treeProgram(limit: number, shape: 'layers' | 'first' | 'second' 
   return program.compiled
 }
 
+/** The program of a red slab of green emission and a green one of blue emission, mixed a quarter
+ *  of the way: two closures each emitting. */
+export function emittingMix() {
+  const g = material.graph('surface')
+  const lit = g.slab({ baseColor: g.constant(1, 0, 0), emissive: g.constant(0, 2, 0) })
+  const dark = g.slab({ baseColor: g.constant(0, 1, 0), emissive: g.constant(0, 0, 3) })
+  g.closures(g.horizontalMix(lit, dark, 0.25))
+  const program = programOf({ graph: g }, undefined, 8)
+  assert.ok(isProgram(program))
+  return program.compiled
+}
+
 export function valid(code: string) {
   assert.deepEqual(unresolvedNames(code), [])
   assert.deepEqual(reservedNames(code), [])
