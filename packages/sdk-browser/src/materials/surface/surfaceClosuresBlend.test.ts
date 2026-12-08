@@ -7,6 +7,7 @@ import { isProgram, programOf } from '../graph/surfaceProgram.ts'
 import { shadeShader } from '../../visibility/shader/shadeWgsl.ts'
 import { emittingMix, valid } from './surfaceClosures.fixture.ts'
 import { minOf } from '../../../../math/src/sequence/lists.ts'
+import { near } from '../../../../math/src/float/near.fixture.ts'
 
 test('every operator blends: the weight scales the coverage, the mix and the add share by coverage, the layering weighs top and base', () => {
   const g = material.graph('surface')
@@ -70,15 +71,14 @@ function addSlabs(a: Slab, b: Slab): Slab {
 }
 
 test('the add of two slabs gives back the summed albedo and F0 where the three scalars can hold them', () => {
-  const near = (got: number[], want: number[]) =>
-    got.forEach((x, i) => assert.ok(Math.abs(x - want[i]!) < 1e-6, `${got} vs ${want}`))
+  const close = (got: number[], want: number[]) => near(got, want, 'the slab', 1e-6)
   // Two dielectrics: the albedos add, the greys add (up to the specular's most).
   const dielectric = addSlabs(
     { base: [0.2, 0.1, 0.05], metal: 0, spec: 0.25 },
     { base: [0.1, 0.3, 0.2], metal: 0, spec: 0.25 },
   )
   assert.ok(dielectric.metal < 1e-9)
-  near(dielectric.base, [0.3, 0.4, 0.25])
+  close(dielectric.base, [0.3, 0.4, 0.25])
   assert.ok(Math.abs(dielectric.spec - 0.5) < 1e-6)
   // Two metals: no albedo, the F0s add, the base colour is their sum.
   const metals = addSlabs(
@@ -86,16 +86,16 @@ test('the add of two slabs gives back the summed albedo and F0 where the three s
     { base: [0.3, 0.3, 0.1], metal: 1, spec: 0.5 },
   )
   assert.ok(Math.abs(metals.metal - 1) < 1e-6)
-  near(metals.base, [0.8, 0.5, 0.2])
+  close(metals.base, [0.8, 0.5, 0.2])
   // A metal and a dielectric of the same hue: the albedo and the F0 both come back.
   const a: Slab = { base: [0.4, 0.2, 0.1], metal: 1, spec: 0.5 },
     b: Slab = { base: [0.2, 0.1, 0.05], metal: 0, spec: 0 }
   const mixed = addSlabs(a, b)
-  near(
+  close(
     albedoOf(mixed),
     albedoOf(b).map((x, i) => Math.min(1, x + albedoOf(a)[i]!)),
   )
-  near(
+  close(
     f0Of(mixed),
     f0Of(a).map((x, i) => Math.min(1, x + f0Of(b)[i]!)),
   )
