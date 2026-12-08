@@ -11,33 +11,26 @@ import { wgslModule } from '../../../packages/math/src/wgsl/assemble.ts'
 import { assertProgramAssembles } from '../../../packages/sdk-browser/src/gpu/core/wgslNames.fixture.ts'
 import { integrateShader } from '../../../packages/sdk-browser/src/modules/bounce/kit.fixture.ts'
 import { SP_BENT_WGSL } from '../../../packages/sdk-browser/src/lighting/bounce/screen/historyWgsl.ts'
-import { readInstrument } from './vanPoseReport.ts'
 import { PICK_WGSL, historyWgsl } from './bouncePixelWgsl.ts'
 import { bentAmount, fastAmount, framesWord, occlusionVerdict } from './bouncePixelReport.ts'
+import { asksPixel, assemblesOnIntegration } from './instrument.fixture.ts'
 
 /** A frames word as the temporal pass writes it: the frames code, the amount, the occlusion's code, set aside. */
 const word = (frames: number, amount: number, occlusion: number, aside = false) =>
   (frames | (Math.ceil(amount * 15) << 4) | (occlusion << 8) | (aside ? 1 << 20 : 0)) >>> 0
 
 test('the bounce pixel is asked by its display pixel, at the segments named', () => {
-  assert.deepEqual(readInstrument('bounce-pixel:1300,1000', 'far 005'), {
-    kind: 'bounce-pixel',
-    pixel: [1300, 1000],
-    at: ['far 005'],
-  })
-  for (const kind of ['bounce-pixel', 'bounce-pixel:1', 'bounce-pixel:1,2:3'])
-    assert.throws(() => readInstrument(kind, 'a'), /BENCH_INSTRUMENT/, kind)
+  asksPixel(
+    'bounce-pixel',
+    [1300, 1000],
+    'far 005',
+    ['far 005'],
+    ['bounce-pixel', 'bounce-pixel:1', 'bounce-pixel:1,2:3'],
+  )
 })
 
 test('the pick’s entry assembles on the integration’s own program, and the history’s on its own, with and without the bent normal', () => {
-  for (const [integrate, classified] of [
-    [1, true],
-    [2, true],
-    [1, false],
-  ] as const) {
-    const code = integrateShader(1, integrate, 0, [4, 2], false, false, 1, classified)
-    assertProgramAssembles(`${code}\n${PICK_WGSL}`, 'bouncePick', `integrate ${integrate}`)
-  }
+  assemblesOnIntegration(PICK_WGSL, 'bouncePick')
   for (const bent of [false, true]) assertProgramAssembles(historyWgsl(bent), 'bounceHistory')
 })
 
