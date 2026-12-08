@@ -37,6 +37,12 @@ function plan(material: PageSurface | PageSurface[], { transmissive = false } = 
   return [...blendState.seeds]
 }
 
+/** The pipelines a lone translucent item's entries plan on, its basic surface with `fields`. */
+const pipelinesOf = (fields: object, transmissive = false) =>
+  plan(Object.assign(G.basicSurface({ transparent: true }), fields), { transmissive }).map(
+    planPipeline,
+  )
+
 test('an item that declares no material plans the host default side: one front entry, not a crash', () => {
   const front = plan(G.basicSurface({ side: G.FRONT_SIDE }))
   assert.equal(front.length, 1)
@@ -46,9 +52,7 @@ test('an item that declares no material plans the host default side: one front e
 // An entry picks the pipelines of its item's mode in the lighting program that lights it — three culls per variant, normal first.
 test('an item plans on the pipelines of its blend mode; a mode no path draws is refused', () => {
   const pipelineOf = (blending: Blending | undefined, transmissive = false) =>
-    plan(Object.assign(G.basicSurface({ transparent: true }), { blending }), { transmissive }).map(
-      planPipeline,
-    )
+    pipelinesOf({ blending }, transmissive)
   // The basic surface is unlit: the mode's pipelines in the unlit lighting program.
   const variants = (blending: Blending) => pipelineOf(blending).map(variantOf)
   assert.deepEqual(variants('normal'), [variantOfBlend('normal', 'unlit')])
@@ -63,32 +67,48 @@ test('an item plans on the pipelines of its blend mode; a mode no path draws is 
   assert.throws(() => pipelineOf('additive', true), /cannot use additive/)
 })
 
-test('a double-sided item plans one entry on the pipeline that culls nothing, as every two-sided surface draws', () => {
-  const entries = plan(G.basicSurface({ side: G.DOUBLE_SIDE }))
-  assert.deepEqual(entries.map(planCull), [0])
-  assert.deepEqual(entries.map(planPipeline), [pipelineBase('normal', 'unlit')])
-  assert.deepEqual(entries.map(planVertexCull), [0])
-})
-
-test('a double-sided item that asks two passes plans back then face on the pipeline that culls nothing', () => {
-  const entries = plan(G.basicSurface({ side: G.DOUBLE_SIDE, twoSidedPasses: true }))
-  // Back first: the pass culls the face (1), then the back (2); the vertex stage applies both.
-  assert.deepEqual(entries.map(planCull), [1, 2])
-  assert.deepEqual(entries.map(planPipeline), Array(2).fill(pipelineBase('normal', 'unlit')))
-  assert.deepEqual(entries.map(planVertexCull), [1, 2])
-})
-
-test('a double-sided transmissive item plans back then face as a blend does, on its own pipelines', () => {
-  const entries = plan(G.basicSurface({ side: G.DOUBLE_SIDE, twoSidedPasses: true }), {
-    transmissive: true,
+const TWO_PASSES = { side: G.DOUBLE_SIDE, twoSidedPasses: true }
+// A double-sided item's entries, their culls the vertex stage applies too: one that culls nothing, or back first — the pass culls the
+// face (1), then the back (2) — where it asks two passes; each on the one pipeline of its mode.
+for (const [name, surface, transmissive, culls, pipeline] of [
+  [
+    'a double-sided item plans one entry on the pipeline that culls nothing, as every two-sided surface draws',
+    { side: G.DOUBLE_SIDE },
+    false,
+    [0],
+    pipelineBase('normal', 'unlit'),
+  ],
+  [
+    'a double-sided item that asks two passes plans back then face on the pipeline that culls nothing',
+    TWO_PASSES,
+    false,
+    [1, 2],
+    pipelineBase('normal', 'unlit'),
+  ],
+  [
+    'a double-sided transmissive item plans back then face as a blend does, on its own pipelines',
+    TWO_PASSES,
+    true,
+    [1, 2],
+    transmitBase(false, false),
+  ],
+  [
+    "a double-sided item of another mode sets that mode's pipeline that culls nothing",
+    { ...TWO_PASSES, transparent: true, blending: 'additive' },
+    false,
+    [1, 2],
+    pipelineBase('additive', 'unlit'),
+  ],
+] as const)
+  test(name, () => {
+    const entries = plan(G.basicSurface(surface), { transmissive })
+    assert.deepEqual(entries.map(planCull), culls)
+    assert.deepEqual(
+      entries.map(planPipeline),
+      culls.map(() => pipeline),
+    )
+    assert.deepEqual(entries.map(planVertexCull), culls)
   })
-  assert.deepEqual(entries.map(planCull), [1, 2])
-  assert.deepEqual(entries.map(planPipeline), [
-    transmitBase(false, false),
-    transmitBase(false, false),
-  ])
-  assert.deepEqual(entries.map(planVertexCull), [1, 2])
-})
 
 test('a transmissive item plans by whether it refracts and whether its transmittance may differ by channel', () => {
   const kind = (patch: object) =>
@@ -124,20 +144,6 @@ test('a transmissive item plans by whether it refracts and whether its transmitt
   }
 })
 
-test("a double-sided item of another mode sets that mode's pipeline that culls nothing", () => {
-  const entries = plan(
-    G.basicSurface({
-      side: G.DOUBLE_SIDE,
-      twoSidedPasses: true,
-      transparent: true,
-      blending: 'additive',
-    }),
-  )
-  assert.deepEqual(entries.map(planCull), [1, 2])
-  assert.deepEqual(entries.map(planPipeline), Array(2).fill(pipelineBase('additive', 'unlit')))
-  assert.deepEqual(entries.map(planVertexCull), [1, 2])
-})
-
 test('a thin water plans on the pipelines past the refracting ones’, which no other pass takes for its own', () => {
   const entries = plan(
     Object.assign(G.basicSurface({ side: G.DOUBLE_SIDE, twoSidedPasses: true }), { water: true }),
@@ -163,11 +169,7 @@ test('a thin water plans on the pipelines past the refracting ones’, which no 
 // lights, by the volume, by nothing, or not at all never shares a draw with a layer of another lighting.
 test('an item plans on the pipelines of the lighting program that lights it', () => {
   const rankOf = (surface: object, transmissive = false) =>
-    variantOf(
-      plan(Object.assign(G.basicSurface({ transparent: true }), surface), { transmissive }).map(
-        planPipeline,
-      )[0],
-    )
+    variantOf(pipelinesOf(surface, transmissive)[0])
   const forward = { lit: true, litFrom: 'lights' }
   const volume = { lit: true, litFrom: 'volumeSurface', blending: 'normal' }
   assert.equal(rankOf(forward), variantOfBlend('normal', 'forward'))
