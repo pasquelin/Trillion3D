@@ -4,15 +4,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fixtureDrag, fixtureOrbit } from './controls.fixture.ts'
+import { facing } from './steering.fixture.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { rotateByQuaternion } from '../../../../math/src/quaternion/quaternion.ts'
 
 const xyz = (v: { x: number; y: number; z: number }) => [v.x, v.y, v.z]
 const distance = (a: number[], b: number[]) =>
   Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!)
-/** Where the camera looks, from its orientation. */
-const forward = (q: { x: number; y: number; z: number; w: number }) =>
-  Array.from(rotateByQuaternion(new Float64Array(3), [q.x, q.y, q.z, q.w], 0, 0, -1))
 
 test('a turn about a pivot turns eye and target rigidly about it, the target ahead on the line of sight', () => {
   const { camera, surface, controls } = fixtureOrbit(10)
@@ -40,7 +38,7 @@ test('a turn about a pivot turns eye and target rigidly about it, the target ahe
       Math.abs(distance(eye2, target2) - 10) < 1e-9,
       'and the eye its distance to the target',
     )
-    const look = forward(camera.quaternion)
+    const look = facing(camera)
     const toward = target2.map((c, i) => (c - eye2[i]!) / 10)
     assert.ok(
       look.every((c, i) => Math.abs(c - toward[i]!) < 1e-9),
@@ -91,7 +89,7 @@ test('a held flight turns the view about the eye and moves by its keys, which ar
   assert.equal(prevented, 1)
   assert.ok(changes() > emitted, 'a key pressed asks for a frame')
   const eye = xyz(camera.position),
-    look = forward(camera.quaternion)
+    look = facing(camera)
   controls.update(0.5)
   const moved = xyz(camera.position).map((c, i) => c - eye[i]!)
   assert.ok(

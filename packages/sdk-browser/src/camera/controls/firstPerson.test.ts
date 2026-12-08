@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createFirstPersonCameraControls } from './firstPersonControls.ts'
-import { at, round } from './controls.fixture.ts'
-import { facing, steered } from './steering.fixture.ts'
+import { at, round, steered } from './controls.fixture.ts'
+import { facing } from './steering.fixture.ts'
 
 test('first person locks the pointer on the gesture and walks on the yaw alone', () => {
   const { camera, surface, controls } = steered(createFirstPersonCameraControls)
