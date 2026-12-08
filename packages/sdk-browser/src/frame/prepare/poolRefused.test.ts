@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import { quadBackend } from '../backend/testScenes.fixture.ts'
+import { quadBackend, disposeQuadRun } from '../backend/testScenes.fixture.ts'
 import { setWebgpuMemoryBudgets } from '../io/memory.ts'
 import { texturePoolFor } from '../../geometry/residency/memoryBudgets.ts'
 import { laneCounts, poolEncoding } from '../../materials/texture/blockFormats.ts'
@@ -30,9 +30,7 @@ test('a texture pool refused even at its floor at prepare is refused by name, ne
       'every pool the device refused is released; none is made outside the scope',
     )
   } finally {
-    backend.dispose()
-    fixture.geometry.dispose()
-    fixture.material.dispose()
+    disposeQuadRun(backend, fixture)
   }
 })
 
@@ -43,9 +41,7 @@ test('a geometry pool refused even at its root cover at prepare is refused by na
   try {
     await assert.rejects(backend.prepare(), /WEBGPU_GEOMETRY_POOL_REFUSED/)
   } finally {
-    backend.dispose()
-    fixture.geometry.dispose()
-    fixture.material.dispose()
+    disposeQuadRun(backend, fixture)
   }
 })
 
@@ -74,9 +70,7 @@ test('a geometry concatenation that fails at prepare refuses the scene, said onc
       'no image path is declared ready',
     )
   } finally {
-    backend.dispose()
-    fixture.geometry.dispose()
-    fixture.material.dispose()
+    disposeQuadRun(backend, fixture)
   }
 })
 

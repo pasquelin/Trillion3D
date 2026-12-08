@@ -10,7 +10,13 @@ import { openPacked } from '../../geometry/dag/pack/pack.fixture.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { backendOf, quadScene, camera, quadBackend } from '../backend/testScenes.fixture.ts'
+import {
+  backendOf,
+  quadScene,
+  camera,
+  quadBackend,
+  disposeQuadRun,
+} from '../backend/testScenes.fixture.ts'
 import { graphDraws } from '../../geometry/selection/drawSource.ts'
 
 test('the GPU readback diagnostic distinguishes the requested clear color from the rendered pixels', () => {
@@ -58,9 +64,7 @@ test('WebGPU forwards its internal color diagnostics to the host report sink, ne
   await backend.prepare()
   backend.render(camera())
   assert.ok(events.some((event) => event.phase === 'first-render-path'))
-  backend.dispose()
-  fixture.geometry.dispose()
-  fixture.material.dispose()
+  disposeQuadRun(backend, fixture)
 })
 
 test('trace diagnostics retain one bounded snapshot for every rendered frame', async () => {
@@ -107,9 +111,7 @@ test('trace diagnostics retain one bounded snapshot for every rendered frame', a
       'gpu-selection-current-frame',
     )
   } finally {
-    backend.dispose()
-    fixture.geometry.dispose()
-    fixture.material.dispose()
+    disposeQuadRun(backend, fixture)
   }
 })
 
@@ -131,8 +133,6 @@ test('summary diagnostics keep frame traces disabled', async () => {
       false,
     )
   } finally {
-    backend.dispose()
-    fixture.geometry.dispose()
-    fixture.material.dispose()
+    disposeQuadRun(backend, fixture)
   }
 })
