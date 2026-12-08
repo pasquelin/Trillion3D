@@ -10,6 +10,7 @@ import { createWorldRanks } from './ranks.ts'
 import { createWorldModels } from './models/models.ts'
 import { createWorldPoses } from './poses/poses.ts'
 import type { Handed } from './poses/poseState.ts'
+import type { Batch } from './seats.ts'
 import { rootedUnder } from '../../scene/host/world/rooted.ts'
 import { createModelJoins, type ModelSession } from './models/modelJoin.ts'
 import { watchPlacement, type LoadedModel } from './models/loadedModel.ts'
@@ -473,8 +474,17 @@ function writeRow(state: ContentsState, mesh: Mesh, handed?: Handed) {
  */
 function growHeld(state: ContentsState, grow?: ModelSession) {
   const seated: Mesh[] = []
-  for (const batch of state.batches.growHeld((mesh) => seated.push(mesh), grow))
-    state.poses.touchRange(batch, 0, batch.rows!.capacity - 1)
+  writeSeated(
+    state,
+    state.batches.growHeld((mesh) => seated.push(mesh), grow),
+    seated,
+  )
+}
+
+/** Every row of each batch of `batches`, which joined or grew, sent again; then each mesh `seated`
+ *  on them writes its row. */
+function writeSeated(state: ContentsState, batches: readonly Batch[], seated: readonly Mesh[]) {
+  for (const batch of batches) state.poses.touchRange(batch, 0, batch.rows!.capacity - 1)
   seated.forEach((mesh) => writeRow(state, mesh))
 }
 
@@ -511,14 +521,14 @@ function seat(state: ContentsState, session?: ModelSession) {
 /** The batches the session was not opened with join it, their rows written first. */
 function joinNew(state: ContentsState, grow?: ModelSession) {
   const seated: Mesh[] = []
-  for (const batch of state.batches.join((mesh) => seated.push(mesh), grow)) {
-    state.poses.touchRange(batch, 0, batch.rows!.capacity - 1)
+  const joined = state.batches.join((mesh) => seated.push(mesh), grow)
+  for (const batch of joined) {
     // The session reads its resource from now on: its pages stay served, its rewritten vertices
     // are sent it (`Cut.held`).
     state.cuts.hold(batch.cut, true)
     state.held.add(batch.cut)
   }
-  seated.forEach((mesh) => writeRow(state, mesh))
+  writeSeated(state, joined, seated)
 }
 
 /**
