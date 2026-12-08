@@ -1,7 +1,6 @@
 // Frames in flight together (`BENCH_FED`) and `runFrames` writing the play's log (`frameLog.ts`, `frameLog.test.ts`).
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { createFrameLog } from './frameLog.ts'
@@ -11,6 +10,7 @@ import { frameWorld } from './frameWorld.fixture.ts'
 import { listSink, frameGpu, record } from './frameLog.fixture.ts'
 import type { FrameGpu } from './frameGpu.ts'
 import { envFor } from '../env.fixture.ts'
+import { plantedTree } from '../../../scripts/build/plantedPackage.fixture.ts'
 
 /** A world and a browser whose every `frame()` draws one frame, its metrics holding `extra`. */
 function drawingWorld(extra: Record<string, unknown>) {
@@ -27,8 +27,7 @@ function drawingWorld(extra: Record<string, unknown>) {
 }
 
 test('runFrames writes each frame to the file as it ends, the play still under way', async (t) => {
-  const dir = mkdtempSync(join(tmpdir(), 'frame-log-'))
-  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const dir = plantedTree(t, 'frame-log-', {})
   envFor(t, 'BENCH_FIXED_STEP_MS', undefined)
   const { world, browser } = drawingWorld({ renderWidth: 750, renderHeight: 400 })
   const gpu = { ...idleGpu(), timer: { open() {}, close: async () => frameGpu(['sky', 1.5]) } }
