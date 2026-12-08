@@ -1,13 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { existsSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
+import { plantedPackage } from './plantedPackage.fixture.ts'
 import { pruneDeclarations } from './prune-declarations.ts'
 
 /** A package at a new folder: its manifest's type entries, and `files` (path: text). */
 function packageWith(files: Record<string, string>) {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), 't3d-declarations-')))
   const manifest = {
     name: 'p',
     type: 'module',
@@ -21,12 +20,7 @@ function packageWith(files: Record<string, string>) {
       './package.json': './package.json',
     },
   }
-  writeFileSync(join(root, 'package.json'), JSON.stringify(manifest))
-  for (const [path, text] of Object.entries(files)) {
-    mkdirSync(dirname(join(root, path)), { recursive: true })
-    writeFileSync(join(root, path), text)
-  }
-  return root
+  return plantedPackage('t3d-declarations-', manifest, files)
 }
 
 // Behaviour: the package keeps the declarations its type entries reach — by a re-export, an import,
