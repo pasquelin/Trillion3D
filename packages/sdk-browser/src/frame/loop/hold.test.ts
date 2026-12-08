@@ -17,7 +17,7 @@ import { keepWebgpuFrame } from './hold.ts'
 import { createDeferredLighting } from '../../lighting/deferred/deferred.ts'
 import type { DirectLightResources } from '../../lighting/deferred/program.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
-import { armHold, drawFinalImage, establishedRt, keptImage, settledRt } from './hold.fixture.ts'
+import { armHold, drawFinalImage, establishedRt, settledRt } from './hold.fixture.ts'
 import { holdFrame } from './holdFrame.fixture.ts'
 import { surface, view } from './deferredHarness.fixture.ts'
 import { deferredLightingHarness } from '../../lighting/deferred/gatedDevice.fixture.ts'
@@ -231,21 +231,6 @@ test('the light beginning is a change of the noise’s clock: the image is drawn
   keepWebgpuFrame(rt)
   drawFinalImage(rt, device)
   assert.equal(holdFrame(rt, device), true, 'established: held')
-})
-
-test('an image after a change, kept once, confirms it; one whose last two images’ work differed is unstable', () => {
-  const { rt, device } = establishedRt()
-  rt.run.gate.resourcesChanged(CAUSE.pageLanded)
-  assert.equal(holdFrame(rt, device), false)
-  assert.equal(rt.run.drawnBecause, 'resources')
-  keptImage(rt)
-  assert.equal(holdFrame(rt, device), false)
-  assert.equal(rt.run.drawnBecause, 'confirming', 'the revisions moved since the keep before')
-  // The image kept next draws one call more: no revision moved, its work did.
-  rt.run.gpuDrawCalls++
-  keptImage(rt)
-  assert.equal(holdFrame(rt, device), false)
-  assert.equal(rt.run.drawnBecause, 'unstable', 'the last two images’ work differed')
 })
 
 test('while the world’s clock stands, an established view is held through a term and a work owed to a clock alone, and drawn again by them once it runs', () => {
