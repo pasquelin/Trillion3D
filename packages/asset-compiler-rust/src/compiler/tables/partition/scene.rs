@@ -56,10 +56,8 @@ fn folded_down<T: Copy>(
             known[node] = Some(above);
         }
     }
-    known
-        .into_iter()
-        .map(|held| held.unwrap_or(start))
-        .collect()
+    // Every node is known once climbed: none is left `None`.
+    known.into_iter().flatten().collect()
 }
 
 /// Per node of the graph `parent` gives, whether it and every node above it lies outside `moved`:
