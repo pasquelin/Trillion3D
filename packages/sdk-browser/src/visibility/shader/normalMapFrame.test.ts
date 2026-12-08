@@ -133,18 +133,8 @@ test('the clear coat map takes the second factor of the frame it is bent in, as 
       assert.ok(Math.hypot(x!, y!) > 0.5, 'the coat leans')
       const own = stored ? [1, 1, -1] : [1, -1, 1]
       const other = stored ? [1, -1, 1] : [1, 1, -1]
-      assertNear(
-        coatOf(stored, own),
-        [-x!, -y!, z!],
-        1e-9,
-        `stored ${stored}: its own factor turned`,
-      )
-      assertNear(
-        coatOf(stored, other),
-        [x!, y!, z!],
-        1e-9,
-        `stored ${stored}: the other frame's turned`,
-      )
+      near(coatOf(stored, own), [-x!, -y!, z!], `stored ${stored}: its own factor turned`)
+      near(coatOf(stored, other), [x!, y!, z!], `stored ${stored}: the other frame's turned`)
     }
   } finally {
     coatTexel = TOWARD_U
