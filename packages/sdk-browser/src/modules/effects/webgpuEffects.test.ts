@@ -9,11 +9,11 @@ import { BLUR_BYTES, BLUR_PARAMS } from '../../post/filters/gaussianWgsl.ts'
 import {
   DEFAULT_BLOOM,
   drawn,
+  floatsOf,
   input,
   loaded,
   recorder,
   viewOf,
-  wordsOf,
 } from './webgpuEffects.fixture.ts'
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
 import { chainSizes } from '../../post/filters/levelSizes.ts'
@@ -130,7 +130,7 @@ function sums(gpu: Awaited<ReturnType<typeof loaded>>['gpu']) {
   return gpu.buffers
     .filter(({ size }) => size === BLUR_BYTES)
     .map((buffer) => {
-      const words = wordsOf(buffer)
+      const words = floatsOf(buffer)
       let sum = 0
       for (let i = 0; i < words[BLUR_PARAMS.at.count]; i++)
         sum += words[BLUR_PARAMS.at.taps + 4 * i + 1]
