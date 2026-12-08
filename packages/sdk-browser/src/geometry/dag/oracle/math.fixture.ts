@@ -131,7 +131,7 @@ export const kernelRule = (
  */
 export type DagViewFrames = {
   planes: Float64Array[]
-  views: Float64Array[]
+  views: readonly ArrayLike<number>[]
   /** Each placement's largest axis scale (`largestAxisScale`, the kernel's `maxAxisScale`). */
   scales: number[]
   /** The view's pixels per unit at unit depth on its vertical axis (`viewPixels`). */
