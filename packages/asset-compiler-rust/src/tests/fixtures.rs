@@ -91,6 +91,12 @@ pub(crate) fn hlod_chain() -> crate::Hlod {
     crate::Hlod::read(Some(&chain)).expect("the chain reads")
 }
 
+/// The HLOD cells the compile `result` built and those it kept.
+pub(crate) fn hlod_cells(result: &Value) -> (u64, u64) {
+    let count = |name: &str| result["metrics"][name].as_u64().expect(name);
+    (count("hlodCellsBuilt"), count("hlodCellsKept"))
+}
+
 /// `options` for a source folder that holds its own cache, in `cache` beside the files.
 pub(crate) fn options_in(source: &Path) -> Options {
     options(source.to_path_buf(), source.join("cache"))
