@@ -9,7 +9,7 @@ import { objectShadowClocks } from '../../../blend/objectShadow/objectShadowCloc
 import { createWebgpuBlendPipelines } from '../../../blend/pipelines.ts'
 import type { BlendGpuItem } from '../../../blend/state.ts'
 import { WORLD_TIME } from '../../../materials/graph/clocks.ts'
-import { isProgram, programOf } from '../../../materials/graph/surfaceProgram.ts'
+import { compiledProgram } from '../../../materials/graph/compiledProgram.fixture.ts'
 import { surfaceOf } from '../../../geometry/pages/surface.ts'
 import { FULL_CONTRACT } from '../../../lighting/deferred/contractCuts.ts'
 import * as G from '../../../scene/host/graph/graph.fixture.ts'
@@ -59,9 +59,7 @@ test('an animated graph, a new pipeline, a moved water volume or any other input
 
 /** The program of a transparent surface wearing `graph`. */
 function programWearing(graph: MaterialGraph) {
-  const program = programOf({ graph, transparent: true })
-  assert.ok(isProgram(program))
-  return program
+  return compiledProgram({ graph, transparent: true })
 }
 
 /** A blended graph whose output `output` reads the world's time, the rest of it still: `opacity`, `worldPositionOffset`, `baseColor`
