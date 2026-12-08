@@ -8,6 +8,8 @@ import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
 import { gap, ragdollWorld } from './ragdoll.fixture.ts'
 import { centreOf as partCentre, lowestOf, tipOf } from './ragdollBehaviour.fixture.ts'
 import { partMasses } from './ragdollMeasures.ts'
+import { massOf } from './ragdollPerform.ts'
+import type { RagdollHandle } from './ragdoll.ts'
 import type { Ragdoll, RagdollReflexes } from './ragdollTypes.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
@@ -31,19 +33,9 @@ export { partMasses }
 
 /** `ragdoll`'s centre of mass now: its parts' capsule centres, weighed by `masses` — by default
  *  their masses as the module runs them (`partMasses`), its velocity times its mass then the
- *  body's momentum. */
-export function massCentre(
-  ragdoll: Ragdoll,
-  masses: readonly number[] = partMasses(ragdoll.asset),
-) {
-  const sum = new Vector3()
-  let mass = 0
-  masses.forEach((m, k) => {
-    sum.addScaledVector(partCentre(ragdoll, k), m)
-    mass += m
-  })
-  return sum.multiplyScalar(1 / mass)
-}
+ *  body's momentum —: the runtime's own (`massOf`). */
+export const massCentre = (ragdoll: Ragdoll, masses?: readonly number[]) =>
+  massOf(ragdoll as RagdollHandle, masses).centre
 
 /** Runs `frames` frames of `world`; returns the frame each part of `ragdoll` first came within
  *  `touch` metres of the ground (Infinity: never), and its lowest height at the frame the part of
