@@ -13,6 +13,7 @@ import { registerWorld } from '../../session/world/session.ts'
 import { createWorldModules } from '../../session/world/worldModules.ts'
 import type { WorldParts } from '../../session/world/worldParts.ts'
 import { readGlb } from './kit.fixture.ts'
+import { declared } from '../../session/world/slotWorld.fixture.ts'
 
 /** A world over `scene`, registered as a world is: its scene names it, and its word is its
  *  modules' (`world.modules`). */
@@ -26,8 +27,7 @@ function exportWorld(t: TestContext, scene: Scene) {
 }
 
 test('the glTF export module is on by default, with no part nor settings family', () => {
-  const { name, enabledByDefault, requires, parts } = GLTF_EXPORT_MODULE
-  assert.deepEqual([name, enabledByDefault, requires, parts], ['gltfExport', true, [], []])
+  assert.deepEqual(declared(GLTF_EXPORT_MODULE), ['gltfExport', true, [], []])
   const owned = Object.values(MODULE_SETTING_FAMILIES).filter((owner) => owner === 'gltfExport')
   assert.deepEqual(owned, [])
 })

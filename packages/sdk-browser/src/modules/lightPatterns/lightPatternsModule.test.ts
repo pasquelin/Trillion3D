@@ -12,9 +12,6 @@ import { lightPatternIdOf } from '../../../../sdk-core/src/world/material/lightP
 import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
-import { createWorldModules } from '../../session/world/worldModules.ts'
-import { createSlotLife } from '../../session/world/slotLife.ts'
-import { standInWorld } from '../../session/world/standInSession.fixture.ts'
 import {
   askLightPatternPrograms,
   encodeLightPatterns,
@@ -25,6 +22,12 @@ import {
   standaloneLightPatterns,
 } from './frame.ts'
 import { createLightPatternsGate } from './world/engine.ts'
+import {
+  declared,
+  openedOffFollowed,
+  wordFollowed,
+  wordTurnsGate,
+} from '../../session/world/slotWorld.fixture.ts'
 
 const id = lightPatternIdOf({ kind: 'lightPattern' } as unknown as Material)
 
@@ -45,30 +48,12 @@ const runtime = (gate: { drawn: boolean }) =>
   }) as unknown as WebgpuPagesRuntime
 
 test('the light patterns module is on by default, with no part; their settings are no module’s', () => {
-  const { name, enabledByDefault, requires, parts } = LIGHT_PATTERNS_MODULE
-  assert.deepEqual([name, enabledByDefault, requires, parts], ['lightPatterns', true, [], []])
+  assert.deepEqual(declared(LIGHT_PATTERNS_MODULE), ['lightPatterns', true, [], []])
   assert.equal(MODULE_SETTING_FAMILIES.lightPattern, undefined, 'the cache’s masks read its format')
 })
 
-test("the light patterns' word turns their world's gate and tells the world; a session opened while off is told too", (t) => {
-  const gate = createLightPatternsGate()
-  const told: boolean[] = []
-  const life = createSlotLife(gate, (drawn) => void told.push(drawn))
-  const modules = createWorldModules({
-    canvas: {} as never,
-    changed: () => {},
-    lives: { lightPatterns: life },
-  })
-  t.after(() => modules.dispose())
-  const { enabled, by } = modules.page.state('lightPatterns')
-  assert.deepEqual([enabled, by, gate.drawn, told], [true, 'default', true, []])
-  modules.opened()
-  modules.page.set('lightPatterns', false)
-  modules.opened()
-  assert.deepEqual([gate.drawn, told], [false, [false, false]])
-  modules.page.set('lightPatterns', true)
-  assert.deepEqual([gate.drawn, told], [true, [false, false, true]])
-})
+test("the light patterns' word turns their world's gate and tells the world; a session opened while off is told too", (t) =>
+  wordTurnsGate(t, 'lightPatterns'))
 
 test('off, no lamp wears its function: none evaluated apart from the atlas, no atlas made nor program asked', () => {
   const gate = createLightPatternsGate()
@@ -107,26 +92,8 @@ test('the stop drops the mark of a lamp apart from the atlas left waiting: a sti
   assert.equal(lightPatternsWaiting(rt), false, 'off: nothing waits')
 })
 
-test("a world's word on the light patterns has its open session follow it, no other module's release", (t) => {
-  const { world, told } = standInWorld(t)
-  t.after(() => world.dispose())
-  const said = told.said.length
-  world.modules.set('lightPatterns', false)
-  assert.deepEqual(told.said.slice(said), ['lightPatterns'], 'the stop followed, nothing else')
-  const frames = told.frames
-  world.modules.set('lightPatterns', true)
-  assert.deepEqual(told.said.slice(said), ['lightPatterns', 'lightPatterns'], 'the start too')
-  assert.equal(told.frames, frames + 1, 'an image asked')
-})
+test("a world's word on the light patterns has its open session follow it, no other module's release", (t) =>
+  wordFollowed(t, 'lightPatterns'))
 
-test('a session opened while the light patterns are off and held nothing is asked no image', (t) => {
-  const { world, told, opened } = standInWorld(t, { open: false })
-  t.after(() => world.dispose())
-  told.held = false
-  const said = told.said.length
-  world.modules.set('lightPatterns', false)
-  opened()
-  // The modules off by default (the path tracing, the sampled lighting) are told as it opens too.
-  const followed = told.said.slice(said).filter((name) => name === 'lightPatterns')
-  assert.deepEqual([followed.length, told.frames], [1, 0])
-})
+test('a session opened while the light patterns are off and held nothing is asked no image', (t) =>
+  openedOffFollowed(t, 'lightPatterns'))

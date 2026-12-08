@@ -8,13 +8,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  drawnUntil,
   preparationWaiting,
   readWaitsForCode,
   servedFamily,
 } from '../../frame/slots/passSlot.fixture.ts'
 import { TRANSPARENTS_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { loadTranslucentLightVolumeCode } from './kit.fixture.ts'
-import { VOLUME_COMMAND, drawnUntil, volumeSession } from './volumeSession.fixture.ts'
+import { VOLUME_COMMAND, volumeSession } from './volumeSession.fixture.ts'
 
 /** The round of its code on the compile ledger (`askPassSlots`). */
 const CODE = 'translucentLightVolume code'

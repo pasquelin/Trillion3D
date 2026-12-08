@@ -16,13 +16,13 @@ import { handTimers, noContext, startsOf, worldOf } from './audioModule.fixture.
 import { asContext, FakeContext, seconds } from './fakeAudio.fixture.ts'
 import { tailOf } from './reverbTail.ts'
 import { sequenceOf } from '../../../../sdk-core/src/world/sequence/kit.fixture.ts'
+import { declared } from '../../session/world/slotWorld.fixture.ts'
 
 const looped = () => object.sound(seconds(4), { loop: true })
 const played = () => object.sound(seconds(4), { loop: true, autoplay: false })
 
 test('the audio module is on by default, requires nothing and has no parts', () => {
-  const { name, enabledByDefault, requires, parts } = AUDIO_MODULE
-  assert.deepEqual([name, enabledByDefault, requires, parts], ['audio', true, [], []])
+  assert.deepEqual(declared(AUDIO_MODULE), ['audio', true, [], []])
 })
 
 test('no word: a sound plays as it always did, on the page’s one context', async (t) => {
