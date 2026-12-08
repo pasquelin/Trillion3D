@@ -114,7 +114,7 @@
     "check:dts": "node scripts/build/rewrite-dts-extensions.ts --check",
     "check:no-js": "node scripts/check/check-no-js.ts",
     "check:webgpu-only": "node scripts/check/check-webgpu-only.ts",
-    "check:tools-types": "tsc -p tsconfig.tools.json --noEmit",
+    "check:tools-types": "tsc -p tsconfig.tools.json --noEmit && tsc -p tsconfig.tests.browser.json --noEmit && tsc -p tsconfig.tests.browser-systems.json --noEmit",
     "check:joined": "node scripts/check/check-joined-spreads.ts",
     "check:held": "node scripts/check/check-held.ts",
     "proof:package": "node scripts/release/prove-installed-package.ts",
