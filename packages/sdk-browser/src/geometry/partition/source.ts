@@ -121,17 +121,7 @@ function createMeets(
  */
 export function createStreamingSource(streaming: WorldStreaming, { scheme, hlod }: Streamed) {
   const loose = scheme === 'hashSet'
-  /** Whether the cells of a loose grid that lies `flat` or not are wished in 3D, by a sphere: it
-   *  does not lie flat and the settings do not force the ground. */
-  const solid = (flat: boolean) => loose && !flat && !streaming.force2D
-  /** Whether the cells of `grid` — of every grid, none named — are wished and ranked on the ground.
-   *  A loop, not a callback: a turn and a rank ask it each frame, and make nothing. */
-  const ground = (grid?: Pick<PartitionGrid, 'flat'>) => {
-    if (grid) return !solid(grid.flat)
-    const { grids } = hlod
-    for (let at = 0; at < grids.length; at++) if (solid(grids[at].flat)) return false
-    return true
-  }
+  const { solid, ground } = createGround(streaming, loose, hlod)
   const pose = restingPose()
   const shape = createSourceShape(streaming, loose, pose)
   const radiusOf = (range: number) => radiusIn(streaming, range)
@@ -185,6 +175,21 @@ export function createStreamingSource(streaming: WorldStreaming, { scheme, hlod 
         ? rank.loose(bounds, at, range, out, ground(grid))
         : rank.square(bounds, at, range, out),
   }
+}
+
+/** How the cells of a partition (`hlod`'s grids, read at each ask) are wished: in 3D by a sphere
+ *  (`solid`: a loose grid that does not lie `flat`, the settings not forcing the ground), or on the
+ *  ground (`ground`, of `grid`, or of every grid, none named). A loop, not a callback: a turn and a
+ *  rank ask it each frame, and make nothing. */
+const createGround = (streaming: WorldStreaming, loose: boolean, hlod: Streamed['hlod']) => {
+  const solid = (flat: boolean) => loose && !flat && !streaming.force2D
+  const ground = (grid?: Pick<PartitionGrid, 'flat'>) => {
+    if (grid) return !solid(grid.flat)
+    const { grids } = hlod
+    for (let at = 0; at < grids.length; at++) if (solid(grids[at].flat)) return false
+    return true
+  }
+  return { solid, ground }
 }
 
 /** What the view streams (`createStreamingSource`): the partition's scheme, and its grids, each
