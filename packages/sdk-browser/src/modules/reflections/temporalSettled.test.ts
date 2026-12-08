@@ -14,8 +14,9 @@ import { taaJitter, upscalePhases } from '../../post/taa/jitter.ts'
 import { REFLECTION_TEMPORAL_WGSL } from './temporalWgsl.ts'
 import { REFLECTION_NOISE_TURNS } from '../../lighting/reflections/constants.ts'
 import { type Stored, temporalPixelOf } from './temporalPixel.fixture.ts'
-import { orthoView, runScope } from './temporalRun.fixture.ts'
-import { filtered, history, near } from './bilateralTop.fixture.ts'
+import { hitScope, orthoView, runScope, windowOf } from './temporalRun.fixture.ts'
+import { filtered, history } from './bilateralTop.fixture.ts'
+import { near } from '../../../../math/src/float/near.fixture.ts'
 
 const DEPTH = 10
 /** The two answers of the pixel's ray: the lit facade it meets, and the dark one it takes where the draw goes the other way. */
@@ -41,8 +42,6 @@ for (let k = 0; k < CYCLE; k++) MEAN += answer(k) / CYCLE
 
 type Motion = { known: boolean; shift: number[]; moves: boolean }
 const STILL: Motion = { known: true, shift: [0, 0, 0], moves: false }
-/** The layers' motion the last image drew (`frontMotion`), loaded as the run says it was drawn at the pixel. */
-const MOTION = {}
 
 /** How the images run: the lobe's roughness, the view `moved` half a texel since each last image, the hit's motion, the light every
  *  answer is scaled by at image `k`, the surface (`layer`, the opaque one by default), the view's stillness bits
@@ -66,29 +65,22 @@ function images(run: Run): Stored[] {
   const stored: Stored[] = []
   let held: Stored | null = null
   for (let k = 0; k < count; k++) {
-    const HISTORY = {}
     const last = held
     const texel = last
       ? [last.light[0], 1, last.moment, last.count, DEPTH, last.mover, last.settled]
       : [0, 0, 0, 0, 0, false, 0]
     const scale = light(k)
     const scope = {
-      ...runScope(HISTORY, orthoView(moved, DEPTH), run.word ?? 0),
-      frontMotion: MOTION,
+      ...runScope(texel, orthoView(moved, DEPTH), { word: run.word, drawn: run.drawn ?? [0, 0] }),
       temporalShare: () => [answer(k) * scale, 0, 0, 1],
-      textureLoad: (texture: object) => {
-        if (texture === MOTION) return [...(run.drawn ?? [0, 0]), 0, 1]
-        return texture === HISTORY ? texel : [0, 0, 0, 0]
-      },
-      historyMover: (t: unknown[]) => t[5],
-      freshHit: () => 20,
-      temporalHitMotion: () => motion,
-      temporalWindow: () => ({
-        centre: [((BRIGHT + DARK) / 2) * scale, 0, 0],
-        extent: [(BRIGHT - DARK) * scale, 0.1, 0.1],
-        low: [DARK * scale, -0.1, -0.1],
-        high: [BRIGHT * scale, 0.1, 0.1],
-      }),
+      ...hitScope(motion),
+      temporalWindow: windowOf(
+        ((BRIGHT + DARK) / 2) * scale,
+        (BRIGHT - DARK) * scale,
+        0.1,
+        DARK * scale,
+        BRIGHT * scale,
+      ),
     }
     held = temporalPixelOf(rough, scope, run.layer)
     stored.push(held)
@@ -172,5 +164,5 @@ test('a light quartered under a settled mirror is held by the clamp at once: its
 test('the last filter reads a history settled past the setting’s images by its mean’s noise: a spread of 0.8 of its light, noisy over twelve images, quiet over 96', () => {
   // A neighbour of 2, four taps round the pixel: a noisy pixel's filter pulls it up; a quiet, settled one keeps its own.
   assert.ok(filtered({ own: history(0.5, 0.4, 12), other: history(2, 0, 12) }) > 0.55)
-  near(filtered({ own: history(0.5, 0.4, 96), other: history(2, 0, 96) }), 0.5, 'settled')
+  near(filtered({ own: history(0.5, 0.4, 96), other: history(2, 0, 96) }), 0.5, 'settled', 1e-4)
 })
