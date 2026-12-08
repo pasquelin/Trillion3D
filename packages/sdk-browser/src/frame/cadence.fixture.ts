@@ -4,6 +4,7 @@ import type { createScaleControl } from './scale/scaleControl.ts'
 import { HZ120 } from './scale/scaleFit.fixture.ts'
 import { PAUSE_MS } from './refreshClock.ts'
 import { NO_TIMING } from './scale/dynamicResolution.ts'
+import { createFramePace, paceCost, paceFrame } from './framePace.ts'
 
 /** Images whose work the device runs at most: a frame is drawn once one of them is done, as the
  *  loop admits its frames (`loop/interactiveFrame.ts` `deviceSaturated`). */
@@ -179,3 +180,26 @@ export const delaysOf = ({ begun, shown }: { begun: number[]; shown: number[] },
 /** `low` and up to `width` more, spread evenly over the refreshes `k` (the golden ratio's
  *  turns). */
 export const spread = (k: number, low: number, width: number) => low + width * ((k * 0.618034) % 1)
+
+/** −1 to 1, spread evenly over the images `i`: the golden ratio's turns. */
+export const evenly = (i: number) => 2 * ((i * 0.618034) % 1) - 1
+
+/** A cost of `base` ms drifting `share` of it either way over `period` ms from `settle` ms on, at
+ *  the time `t`, ms. */
+export const drifting =
+  (base: number, settle: number, share = 0.2, period = 20000) =>
+  (t: number) =>
+    base * (1 + share * Math.sin((2 * Math.PI * Math.max(0, t - settle)) / period))
+
+/** The pace alone at 120 Hz, each frame's cost filed as it is begun: the pace, its clock, ms, and
+ *  a frame begun `gap` ms after the last that costs `cost` ms. */
+export function paceAlone() {
+  const pace = createFramePace(),
+    clock = { now: 0 }
+  const frame = (gap: number, cost: number) => {
+    clock.now += gap
+    paceCost(pace, clock.now, cost, 0)
+    paceFrame(pace, clock.now, gap, HZ120, pace.interval)
+  }
+  return { pace, clock, frame }
+}

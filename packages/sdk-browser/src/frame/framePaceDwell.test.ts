@@ -7,7 +7,15 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createScaleControl } from './scale/scaleControl.ts'
 import { HZ120 } from './scale/scaleFit.fixture.ts'
-import { delaysOf, intervals, run, turnsOf } from './cadence.fixture.ts'
+import {
+  delaysOf,
+  drifting,
+  evenly,
+  intervals,
+  paceAlone,
+  run,
+  turnsOf,
+} from './cadence.fixture.ts'
 import { createFramePace, paceCost, paceFrame, presentsAfter } from './framePace.ts'
 import { allowed, crossingsOf, SHARE_C, unreadRise } from './paceGridRule.fixture.ts'
 import { FALL_MS, FOLLOW_MS } from './paceGridTable.fixture.ts'
@@ -17,20 +25,15 @@ test('a better schedule at another delay is taken once the costlier costs left t
   // to the cost, then at its own interval. Fallen, the 30-ms costs leave the window two seconds on,
   // the last but one a frame before: the schedule at every refresh is taken then, never while two
   // of them are read.
-  const pace = createFramePace()
-  let now = 0
-  const frame = (cost: number, gap: number) => {
-    now += gap
-    paceCost(pace, now, cost, 0)
-    paceFrame(pace, now, gap, HZ120, pace.interval)
-  }
-  while (pace.spacing === 1 && now < 4000) frame(30, 4 * HZ120)
-  while (now < 6000) frame(30, pace.interval * HZ120)
+  const { pace, clock, frame } = paceAlone()
+  while (pace.spacing === 1 && clock.now < 4000) frame(4 * HZ120, 30)
+  while (clock.now < 6000) frame(pace.interval * HZ120, 30)
   assert.ok(pace.spacing > 3, `${pace.spacing} refreshes`)
   const delay = presentsAfter(pace),
-    fell = now
-  while (presentsAfter(pace) === delay && now < fell + 5000) frame(5, pace.interval * HZ120)
-  assert.ok(now - fell >= 1900 && now - fell <= 2500, `${now - fell} ms`)
+    fell = clock.now
+  while (presentsAfter(pace) === delay && clock.now < fell + 5000) frame(pace.interval * HZ120, 5)
+  const took = clock.now - fell
+  assert.ok(took >= 1900 && took <= 2500, `${took} ms`)
 })
 
 test('a cost and its margin of three refreshes to the bit hold them whatever the last bit of the measured refresh: 30-ms costs falling to 24 at 120 Hz turn to every third refresh within 2.7 s', () => {
@@ -94,16 +97,21 @@ function played(
   return { ran, delays: [...new Set(delaysOf(ran).slice(first))] }
 }
 
-test('a step of +30 % is followed within a second at one turn of the delay: 20 ms to 26 at 120 Hz, each image four on', () => {
+/** A step from `from` to `to` ms at 120 Hz played `seconds`: one turn of the delay at most, each
+ *  image begun `since` ms after it shown `delay` refreshes on. */
+function followedOnce(from: number, to: number, seconds: number, since: number, delay: number) {
   const { ran, delays } = played(
-    () => 20,
-    3,
-    () => 26,
-    1000,
+    () => from,
+    seconds,
+    () => to,
+    since,
   )
   assert.ok(turnsOf(ran.afters) <= 1, `${turnsOf(ran.afters)} turns`)
-  assert.deepEqual(delays, [4], delays.join(' '))
-})
+  assert.deepEqual(delays, [delay], delays.join(' '))
+}
+
+test('a step of +30 % is followed within a second at one turn of the delay: 20 ms to 26 at 120 Hz, each image four on', () =>
+  followedOnce(20, 26, 3, 1000, 4))
 
 test('a step that stays within its whole cadence turns nothing: 7 ms to 9.1 behind 2 ms of script at 144 Hz, one image in twelve timed, every second refresh, each image two on', () => {
   // Both with the margin pass a refresh (6.94 ms): 8 and 10.1 ms, two refreshes, 72 a second; each
@@ -124,19 +132,27 @@ test('a step that stays within its whole cadence turns nothing: 7 ms to 9.1 behi
 test('a step of −30 % is followed within 2.75 s at one turn of the delay: 30 ms to 21 at 120 Hz, each image three on', () => {
   // The costlier images leave the window two seconds on, their GPU times read two images late: 30
   // ms every fourth refresh, each image four on; 21 and the margin every third, each three on.
-  const { ran, delays } = played(
-    () => 30,
-    4,
-    () => 21,
-    2750,
-  )
-  assert.ok(turnsOf(ran.afters) <= 1, `${turnsOf(ran.afters)} turns`)
-  assert.deepEqual(delays, [3], delays.join(' '))
+  followedOnce(30, 21, 4, 2750, 3)
 })
 
-/** A cost of `base` ms drifting ±20 % over 20 s, by refresh, from the settling run's end. */
-const drift = (base: number) => (k: number) =>
-  base * (1 + 0.2 * Math.sin((2 * Math.PI * Math.max(0, k * HZ120 - SETTLE_MS)) / 20000))
+/** A cost of `base` ms drifting ±20 % over 20 s, by refresh of `period` ms, from the settling
+ *  run's end. */
+function drift(base: number, period = HZ120) {
+  const at = drifting(base, SETTLE_MS)
+  return (k: number) => at(k * period)
+}
+
+/** `base` ms behind `cpu` ms of script drifting ±20 % over 20 s at 60 Hz, one image in twelve
+ *  timed: its delay never turns. */
+function keepsItsDelay(base: number, cpu: number) {
+  const period = 1000 / 60,
+    page = { period, cpu: () => cpu, every: 12, present: PRESENT },
+    cost = drift(base, period),
+    control = createScaleControl(undefined),
+    { at } = run(control, SETTLE_MS / 1000, cost, undefined, page),
+    { afters } = run(control, 20, cost, at, page)
+  assert.equal(turnsOf(afters), 0, `${turnsOf(afters)} turns`)
+}
 
 /** The bounds `cost` crosses from image to image of those begun at `begun`, as the rule names them
  *  (`crossingsOf`), no script before them. */
@@ -160,50 +176,38 @@ test('a drift that stays within two refreshes keeps its delay: 25 ms behind 2 ms
   // 25 ms ± 20 % and its margin stay within two refreshes, with the script and the present too: no
   // bound is crossed. At the trough, 20 ms, one refresh still asks more than its 16.7 ms: every
   // second refresh throughout, each image two on.
-  const period = 1000 / 60,
-    page = { period, cpu: () => 2, every: 12, present: PRESENT },
-    turn = (k: number) => (2 * Math.PI * Math.max(0, k * period - SETTLE_MS)) / 20000,
-    cost = (k: number) => 25 * (1 + 0.2 * Math.sin(turn(k))),
-    control = createScaleControl(undefined),
-    { at } = run(control, SETTLE_MS / 1000, cost, undefined, page),
-    { afters } = run(control, 20, cost, at, page)
-  assert.equal(turnsOf(afters), 0, `${turnsOf(afters)} turns`)
+  keepsItsDelay(25, 2)
 })
 
 test('a drift that stays within two refreshes behind a long script keeps its delay: 20 ms behind 6 ms of script drifting ±20 % over 20 s at 60 Hz, one image in twelve timed', () => {
   // 20 ms ± 20 % and its margin stay within two refreshes, with the script and the present too: no
   // bound is crossed. At the trough, 16 ms and the margin still pass a refresh: every second
   // refresh throughout, each image two on.
-  const period = 1000 / 60,
-    page = { period, cpu: () => 6, every: 12, present: PRESENT },
-    turn = (k: number) => (2 * Math.PI * Math.max(0, k * period - SETTLE_MS)) / 20000,
-    cost = (k: number) => 20 * (1 + 0.2 * Math.sin(turn(k))),
-    control = createScaleControl(undefined),
-    { at } = run(control, SETTLE_MS / 1000, cost, undefined, page),
-    { afters } = run(control, 20, cost, at, page)
-  assert.equal(turnsOf(afters), 0, `${turnsOf(afters)} turns`)
+  keepsItsDelay(20, 6)
 })
+
+/** `from` played, then `gpu` for `seconds`: the delay never turns later. */
+function neverLater(from: (k: number) => number, seconds: number, gpu: (k: number) => number) {
+  const { ran } = played(from, seconds, gpu, 0),
+    later = ran.afters.slice(1).filter((after, i) => after > ran.afters[i]).length
+  assert.equal(later, 0, `${later} turns later of ${turnsOf(ran.afters)}`)
+}
 
 test('a cost that falls never turns the delay later: 24 ms falling to 16 over 8 s at 120 Hz', () => {
   // From 19 ms down to 17 the least spacing a refresh earlier climbs in steps the later delay's does
   // not: the later shows 3 % more images there, a band of the cost a fall crosses into.
   const fall = (k: number) => 24 - Math.min(8, Math.max(0, k * HZ120 - SETTLE_MS) / 1000)
-  const { ran } = played(fall, 9, fall, 0),
-    later = ran.afters.slice(1).filter((after, i) => after > ran.afters[i]).length
-  assert.equal(later, 0, `${later} turns later of ${turnsOf(ran.afters)}`)
+  neverLater(fall, 9, fall)
 })
 
 test('a cost that steps down never turns the delay later and back: 24 ms stepping to 16 at 120 Hz', () => {
   // Read as it leaves the window, the step mixes both levels: its reading passes through the band
   // where a later delay shows 3 % more (from 23.8 ms), a fall all the same (`upward`).
-  const { ran } = played(
-      () => 24,
-      6,
-      () => 16,
-      0,
-    ),
-    later = ran.afters.slice(1).filter((after, i) => after > ran.afters[i]).length
-  assert.equal(later, 0, `${later} turns later of ${turnsOf(ran.afters)}`)
+  neverLater(
+    () => 24,
+    6,
+    () => 16,
+  )
 })
 
 test('a drift of ±20 % over 20 s timed one image in twelve and the next, every image where the schedule has less room than the margin, shows its images late only at a turn of the delay but for the one to three begun before the pace read its rise: 37 ms at 120 Hz', () => {
@@ -265,7 +269,7 @@ test('a drift of ±20 % over 20 s timed one image in twelve and the next shows i
 test('a cost swaying 5 % about a bound from image to image never turns the delay: 24 ms at 120 Hz', () => {
   // 22.8 to 25.2 ms: with its margin, about three refreshes.
   let images = 0
-  const gpu = () => 24 * (1 + 0.05 * (2 * ((images++ * 0.618034) % 1) - 1))
+  const gpu = () => 24 * (1 + 0.05 * evenly(images++))
   const { ran, delays } = played(gpu, 10, gpu, 0)
   assert.equal(turnsOf(ran.afters), 0)
   assert.equal(delays.length, 1, delays.join(' '))

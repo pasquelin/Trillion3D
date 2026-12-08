@@ -7,7 +7,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createScaleControl } from './scale/scaleControl.ts'
 import { HZ120 } from './scale/scaleFit.fixture.ts'
-import { delaysOf, intervals, run, spread } from './cadence.fixture.ts'
+import { delaysOf, evenly, intervals, run, spread } from './cadence.fixture.ts'
 import { createFramePace, paceCost, paceFrame } from './framePace.ts'
 import { SAMPLE_MS } from './framePaceWindow.ts'
 
@@ -145,9 +145,6 @@ test('a schedule that fails for good is tried again at waits that double: 2, 4, 
     assert.ok(waited >= wait && waited < wait + 100, `try ${n / 2}: ${waited} ms, ${wait}`)
   }
 })
-
-/** −1 to 1, spread evenly over the frames: the golden ratio's turns. */
-const evenly = (i: number) => 2 * ((i * 0.618034) % 1) - 1
 
 /** The spacings `changes` took from `from` ms on, each with the time since the one before. */
 const cadenceChanges = (changes: { at: number; spacing: number }[], from: number) =>
