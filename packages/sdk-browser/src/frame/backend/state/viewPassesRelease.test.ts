@@ -16,14 +16,19 @@ import { EXPOSURE_BYTES } from '../../../post/exposure/meterLayout.ts'
 
 installGpuGlobals()
 
-/** A view's share of the GPU group holding the fog's volume and cubemap, its fog textures and its
- *  translucent light volume, each part a buffer of its own on `device` whose dispose names it on
- *  `disposed`; the cubemap a texture. */
-function viewHolding(device: GPUDevice, disposed: string[]) {
-  const part = (name: string, size: number) => {
+/** A maker of a view's parts, each a buffer of its own on `device` whose dispose names it on
+ *  `disposed`. */
+function partsOn(device: GPUDevice, disposed: string[]) {
+  return (name: string, size: number) => {
     const buffer = device.createBuffer({ size, usage: GPUBufferUsage.STORAGE })
     return { bytes: size, dispose: () => (disposed.push(name), buffer.destroy()) }
   }
+}
+
+/** A view's share of the GPU group holding the fog's volume and cubemap, its fog textures and its
+ *  translucent light volume, each part made by `partsOn`; the cubemap a texture. */
+function viewHolding(device: GPUDevice, disposed: string[]) {
+  const part = partsOn(device, disposed)
   const texture = device.createTexture({
     size: { width: 1, height: 1, depthOrArrayLayers: 6 },
     format: 'rgba16float',
@@ -74,10 +79,7 @@ test('a view let go retires its anti-aliaser, velocity, finishing, effects, post
   const { device } = fakeDevice()
   const ledger = installGpuDeviceLedger(device, { limit: () => 10_000 })
   const disposed: string[] = []
-  const part = (name: string, size: number) => {
-    const buffer = device.createBuffer({ size, usage: GPUBufferUsage.STORAGE })
-    return { bytes: size, dispose: () => (disposed.push(name), buffer.destroy()) }
-  }
+  const part = partsOn(device, disposed)
   const history = part('temporal', 100)
   // The view probes retire their own parts (`ViewProbeView.dispose`). Caught: the view retiring
   // them whole too, which runs their dispose only once the image settled: retired a second time
