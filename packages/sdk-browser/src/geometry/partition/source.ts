@@ -124,9 +124,14 @@ export function createStreamingSource(streaming: WorldStreaming, { scheme, hlod 
   /** Whether the cells of a loose grid that lies `flat` or not are wished in 3D, by a sphere: it
    *  does not lie flat and the settings do not force the ground. */
   const solid = (flat: boolean) => loose && !flat && !streaming.force2D
-  /** Whether the cells of `grid` — of every grid, none named — are wished and ranked on the ground. */
-  const ground = (grid?: Pick<PartitionGrid, 'flat'>) =>
-    grid ? !solid(grid.flat) : !hlod.grids.some(({ flat }) => solid(flat))
+  /** Whether the cells of `grid` — of every grid, none named — are wished and ranked on the ground.
+   *  A loop, not a callback: a turn and a rank ask it each frame, and make nothing. */
+  const ground = (grid?: Pick<PartitionGrid, 'flat'>) => {
+    if (grid) return !solid(grid.flat)
+    const { grids } = hlod
+    for (let at = 0; at < grids.length; at++) if (solid(grids[at].flat)) return false
+    return true
+  }
   const pose = restingPose()
   const shape = createSourceShape(streaming, loose, pose)
   const radiusOf = (range: number) => radiusIn(streaming, range)
@@ -168,8 +173,15 @@ export function createStreamingSource(streaming: WorldStreaming, { scheme, hlod 
     meets,
     /** What ranks the bounds `bounds` at `at` stream by, of a grid of loading range `range` —
      *  `grid`, if named —, by distance (`LoadingCell`), as the scheme says (`sourceRank.ts`): a
-     *  loose cell measured as it is wished (`ground`). */
-    ranked: (...[bounds, at, range, out, grid]: RankedArgs) =>
+     *  loose cell measured as it is wished (`ground`). Its arguments named, not a rest: each cell
+     *  ranked each frame makes no array. */
+    ranked: (
+      bounds: ArrayLike<number>,
+      at: number,
+      range: number,
+      out: LoadingCell,
+      grid?: Pick<PartitionGrid, 'flat'>,
+    ) =>
       loose
         ? rank.loose(bounds, at, range, out, ground(grid))
         : rank.square(bounds, at, range, out),
@@ -181,16 +193,6 @@ export function createStreamingSource(streaming: WorldStreaming, { scheme, hlod 
 type Streamed = Pick<TablePartition, 'scheme'> & {
   hlod: { grids: readonly (Reached & Pick<PartitionGrid, 'flat'>)[] }
 }
-
-/** What a cell is ranked by (`ranked`): the bounds `bounds` at `at` it streams by, its grid's
- *  loading range, the record ranked, and the grid, if named. */
-type RankedArgs = [
-  bounds: ArrayLike<number>,
-  at: number,
-  range: number,
-  out: LoadingCell,
-  grid?: Pick<PartitionGrid, 'flat'>,
-]
 
 /** A view standing nowhere yet, its eye and axis set at its first frame. */
 const restingPose = (): ViewPose => ({
