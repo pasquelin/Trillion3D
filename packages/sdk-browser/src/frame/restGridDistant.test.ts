@@ -11,7 +11,7 @@ import { imagesToRest } from './restGridHorizons.fixture.ts'
 import { assertGrid, gridRow, leftOut, observe, type GridRow } from './restGridRows.fixture.ts'
 import { gridTest } from './restGridRun.fixture.ts'
 import { judgeChange } from './restGridJudges.fixture.ts'
-import { changeRow, clockRow, openedRow, runningRow, stoodRow } from './restGridCases.fixture.ts'
+import { changeRow, clockRow, clockedRows, openedRow } from './restGridCases.fixture.ts'
 import {
   BACK_LAMP,
   FRONT_LAMP,
@@ -128,25 +128,18 @@ async function twoLampRows(rows: GridRow[]) {
 
 /** A member whose `output` reads the time, under a distant lamp: drawn at every tick while the
  *  clock runs; hidden while it runs, the view rests. */
-async function hiddenReaderRows(rows: GridRow[], output: ClockedOutput) {
-  const members = [MEMBERS.floor(), MEMBERS.caster(), MEMBERS.clocked(output)]
-  const grid = await openGrid(gridScene(members), { lights: [SUN, FRONT_LAMP], settings: DISTANT })
-  const name = `a member whose ${output} reads the time, a distant lamp`
-  try {
-    await openedRow(rows, grid, `${name}: opened, clock standing`, 1)
-    await runningRow(rows, grid, `${name}: clock running`)
-    const reader = memberOf(grid.scene, `clocked-${output}`)
-    await stoodRow(
-      rows,
-      grid,
-      `${name}: hidden while the clock runs`,
-      () => (reader.visible = false),
-      1,
-    )
-  } finally {
-    await grid.engine.dispose()
-  }
-}
+const hiddenReaderRows = (rows: GridRow[], output: ClockedOutput) =>
+  clockedRows(
+    rows,
+    output,
+    `a member whose ${output} reads the time, a distant lamp`,
+    { lights: [SUN, FRONT_LAMP], settings: DISTANT },
+    1,
+    [
+      'hidden while the clock runs',
+      (grid) => (memberOf(grid.scene, `clocked-${output}`).visible = false),
+    ],
+  )
 
 /** What the fake device cannot play here, and why. */
 const LEFT_OUT = [
