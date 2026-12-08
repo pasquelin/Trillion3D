@@ -11,7 +11,7 @@ import type { RuleDag } from './cutRule.fixture.ts'
 import type { ClusterRoot, PageRec } from '../selection/types.ts'
 
 /** The packed rank of each record: the DAG fixture's pages are unique per placement. */
-function ranksOf(roots: readonly ClusterRoot<PageRec>[], placement: PlacementIndex) {
+export function ranksOf(roots: readonly ClusterRoot<PageRec>[], placement: PlacementIndex) {
   const rank = new Map<PageRec, number>()
   for (let r = 0; r < roots.length; r++)
     for (let p = 0; p < roots[r].pages.length; p++)
