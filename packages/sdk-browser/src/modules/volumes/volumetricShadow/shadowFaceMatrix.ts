@@ -1,4 +1,5 @@
 import { hypot3 } from '../../../../../math/src/float/hypot.ts'
+import { transformPointRow } from '../../../../../math/src/vector/vector.ts'
 
 type Vec3 = readonly [number, number, number]
 
@@ -67,9 +68,12 @@ export function shadowPointToWorld(
   v: number,
   z: number,
 ): [number, number, number] {
-  const at = (r: number) => m[r] * u + m[4 + r] * v + m[8 + r] * z + m[12 + r]
-  const w = at(3)
-  return [at(0) / w, at(1) / w, at(2) / w]
+  const w = transformPointRow(m, 3, u, v, z)
+  return [
+    transformPointRow(m, 0, u, v, z) / w,
+    transformPointRow(m, 1, u, v, z) / w,
+    transformPointRow(m, 2, u, v, z) / w,
+  ]
 }
 
 /**
