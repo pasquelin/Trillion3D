@@ -47,10 +47,9 @@ interface Index {
   /** The distances the walk reads, written in place (`sourcesDistance`): a page's (`PAGE`), and a
    *  cell's bounds its grid cell and its HLOD 0 cell stream by (`SQUARE`, `LEAF`). */
   distances: Float64Array
-  /** The pages a walk has still to meet, `walking` of them, written over at each walk; a page
-   *  met is let go of in its slot. */
+  /** The pages a walk has still to meet, written over at each walk; a page met is let go of in
+   *  its slot. */
   stack: (IndexPage | undefined)[]
-  walking: number
   /** What the last walk tested (`CellIndex.near`), written over at each walk. */
   tested: { pages: number; cells: number }
 }
@@ -85,8 +84,11 @@ const measure = (
   met.square = boxes.around(squareBox)
   met.leaf = leafBox && boxes.around(leafBox)
   sourcesDistance(distances, SQUARE, met.square, eye, others)
-  if (met.leaf) sourcesDistance(distances, LEAF, met.leaf, eye, others)
-  met.reach = met.leaf ? Math.min(distances[SQUARE], distances[LEAF]) : distances[SQUARE]
+  met.reach = distances[SQUARE]
+  if (met.leaf) {
+    sourcesDistance(distances, LEAF, met.leaf, eye, others)
+    met.reach = Math.min(met.reach, distances[LEAF])
+  }
   return met
 }
 
@@ -171,11 +173,6 @@ type Held = { has(cell: number): boolean }
 type Visit = (cell: number, square: ArrayLike<number>, leaf: ArrayLike<number> | null) => void
 type Unread = (page: IndexPage, distance: number) => void
 
-/** The page `page` put on the walk's stack. */
-const push = (s: Index, page: IndexPage) => {
-  s.stack[s.walking++] = page
-}
-
 /** Walks the pages from the root, its arguments named, never a rest, its pages on the index's
  *  stack and counted in its record (`tested`): a walk each frame makes nothing. See
  *  `CellIndex.near`. */
@@ -191,11 +188,11 @@ const walkNear = (
 ) => {
   const { tested, stack, top } = s
   tested.pages = tested.cells = 0
-  s.walking = 0
-  for (let k = 0; k < top.length; k++) push(s, top[k])
-  while (s.walking > 0) {
-    const page = stack[--s.walking]!
-    stack[s.walking] = undefined
+  let walking = 0
+  for (let k = 0; k < top.length; k++) stack[walking++] = top[k]
+  while (walking > 0) {
+    const page = stack[--walking]!
+    stack[walking] = undefined
     tested.pages++
     sourcesDistance(s.distances, PAGE, s.boxes.around(page), eye, others)
     const away = s.distances[PAGE]
@@ -203,7 +200,8 @@ const walkNear = (
     if (away > radius) {
       if (away > keep && idle(page, held)) close(s, page)
     } else if (!body) unread(page, away)
-    else if ('pages' in body) for (let k = 0; k < body.pages.length; k++) push(s, body.pages[k])
+    else if ('pages' in body)
+      for (let k = 0; k < body.pages.length; k++) stack[walking++] = body.pages[k]
     else visitCells(s, body.cells, eye, radius, visit, others)
   }
   return tested
@@ -240,7 +238,6 @@ export function createCellIndex(slots: readonly TableSlot[], base: string, boxes
     met: { reach: 0, square: new Float64Array(0), leaf: null },
     distances: new Float64Array(3),
     stack: [],
-    walking: 0,
     tested: { pages: 0, cells: 0 },
   }
   return {
