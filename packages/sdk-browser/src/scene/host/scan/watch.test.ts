@@ -41,14 +41,29 @@ test('the first read announces a change, the next one announces nothing', () => 
   assert.equal(watch.take(), 0, 'and stay so')
 })
 
-test('a pose written directly by the host is seen, once only', () => {
-  const { source, mesh } = graphe()
-  const watch = veille(source, mesh)
-  watch.take()
-  mesh.position.x = 100
-  assert.equal(watch.take(), 'moved', 'the direct move must be seen')
-  assert.equal(watch.take(), 0, 'and must not be announced twice')
-})
+type Graph = ReturnType<typeof graphe>
+
+// Each case: a write of the host, and whether the watch is told of the mesh beside the source.
+for (const [name, write, withMesh] of [
+  [
+    'a pose written directly by the host is seen, once only',
+    ({ mesh }: Graph) => void (mesh.position.x = 100),
+    true,
+  ],
+  [
+    "a directional lamp's target, outside the source graph, is seen",
+    ({ sun }: Graph) => void sun.target.position.set(0, -5, 0),
+    false,
+  ],
+] as const)
+  test(name, () => {
+    const graph = graphe()
+    const watch = withMesh ? veille(graph.source, graph.mesh) : veille(graph.source)
+    watch.take()
+    write(graph)
+    assert.equal(watch.take(), 'moved', 'the write must be seen')
+    assert.equal(watch.take(), 0, 'and must not be announced twice')
+  })
 
 test('visibility written directly by the host is seen; a reparent reshapes', () => {
   const { source, mesh } = graphe()
@@ -97,15 +112,6 @@ test("a lamp's intensity, colour, range and pose are seen", () => {
     assert.equal(watch.take(), 'moved', `write not seen: ${ecriture}`)
     assert.equal(watch.take(), 0, 'announced twice')
   }
-})
-
-test("a directional lamp's target, outside the source graph, is seen", () => {
-  const { source, sun } = graphe()
-  const watch = veille(source)
-  watch.take()
-  sun.target.position.set(0, -5, 0)
-  assert.equal(watch.take(), 'moved', 'the sun direction has changed')
-  assert.equal(watch.take(), 0)
 })
 
 test('a write the engine made itself is settled with its revision, not announced twice', () => {
