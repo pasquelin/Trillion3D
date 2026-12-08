@@ -6,51 +6,21 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DEG2RAD } from '../../../../math/src/constants.ts'
 import { createSceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
-import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { rectLight } from './rectLight.fixture.ts'
 import { buildPathTracingLights, PT_LIGHT, PT_LIGHT_AT, PT_LIGHT_FLOATS } from './lightRecords.ts'
-import { PT_LIGHTS_WGSL, PT_T_MAX } from './lightsWgsl.ts'
+import { PT_T_MAX } from './lightsWgsl.ts'
+import { unit } from './materialWgsl.fixture.ts'
+import { lightRecord, lightsOf } from './ptLights.fixture.ts'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 
 type Vec3 = [number, number, number]
 
 /** A rect 2 by 1 at (0, 0, 10) facing −z, its width along x, doors of `doors` (cosine, length; none at 0). */
-const rect = (doors: [number, number]) => ({
-  position: [0, 0, 10, PT_LIGHT.rect],
-  axis: [0, 0, -1, 0],
-  colour: [1, 1, 1, 0],
-  tangent: [0, 1, 0, 0],
-  size: [2, 1, ...doors],
-  shares: [1, 1, 0, 1],
-  extra: [1, 0, 0, 0],
-})
-
-const lightsOf = (light: ReturnType<typeof rect>) =>
-  shaderRun<{
-    ptSampleLight: (
-      id: number,
-      e: number[],
-      point: Vec3,
-      normal: Vec3,
-    ) => { radianceOverPdf: Vec3; pdf: number; direction: Vec3; distance: number }
-    ptTraceLight: (
-      o: Vec3,
-      d: Vec3,
-      tMin: number,
-      tMax: number,
-      id: number,
-    ) => { radiance: Vec3; pdf: number; hitT: number }
-  }>(PT_LIGHTS_WGSL, ['ptSampleLight', 'ptTraceLight'], {
-    directLights: { lights: [light] },
-    ptSkyEval: () => [0, 0, 0, 0],
-    ptSkySample: () => ({ radiance: [0, 0, 0], pdf: 0, direction: [0, 0, 1] }),
-    ptSkyEstimate: () => 0,
+const rect = (doors: [number, number]) =>
+  lightRecord(PT_LIGHT.rect, [0, 0, 10], [0, 0, -1], [1, 1, 1], {
+    tangent: [0, 1, 0],
+    size: [2, 1, ...doors],
   })
-
-const unit = (v: number[]): Vec3 => {
-  const l = Math.hypot(...v)
-  return [v[0]! / l, v[1]! / l, v[2]! / l]
-}
 
 test('the record carries a rect’s door lanes, zero where its doors shade nothing', () => {
   const store = createSceneLightStore()
@@ -68,7 +38,7 @@ test('the record carries a rect’s door lanes, zero where its doors shade nothi
 
 test('a point beside the doors is drawn the part of the face they leave it, and a ray to the part behind a door meets nothing', () => {
   // Doors straight out (cosine 1), 2 m long: from (1.5, 0, 0), the face shows from x = −1 to x = (10 − 1.5 · 2) / 8 = 0.875.
-  const { ptSampleLight, ptTraceLight } = lightsOf(rect([1, 2]))
+  const { ptSampleLight, ptTraceLight } = lightsOf([rect([1, 2])])
   const P: Vec3 = [1.5, 0, 0]
   const xs: number[] = []
   for (const e of [
@@ -92,10 +62,10 @@ test('a point beside the doors is drawn the part of the face they leave it, and 
 
 test('a face the doors hide whole gives no sample and meets no ray; doors that shade nothing leave the face whole', () => {
   // Below the doors’ tips and outside them: the point at (3, 0, 9) sees none of the face.
-  const hidden = lightsOf(rect([1, 2]))
+  const hidden = lightsOf([rect([1, 2])])
   const s = hidden.ptSampleLight(0, [0.5, 0.5], [3, 0, 9], [0, 0, 1])
   assert.deepEqual([...s.radianceOverPdf, s.pdf], [0, 0, 0, 0], 'no sample: no light, no density')
   assert.equal(hidden.ptTraceLight([3, 0, 9], unit([-3, 0, 1]), 0, PT_T_MAX, 0).pdf, 0)
-  const flat = lightsOf(rect([0, 0]))
+  const flat = lightsOf([rect([0, 0])])
   assert.ok(flat.ptTraceLight([3, 0, 9], unit([-3, 0, 1]), 0, PT_T_MAX, 0).pdf > 0)
 })
