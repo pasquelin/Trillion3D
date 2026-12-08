@@ -1,0 +1,23 @@
+{
+  "//": "The browser SDK's tests but its systems' (`tsconfig.tests.browser-systems.json`), with the tools' options (`tsconfig.tools.json`): a test in a new folder of `packages/sdk-browser/src/` is checked here.",
+  "extends": "./tsconfig.tools.json",
+  "include": ["packages/sdk-browser/**/*.test.ts"],
+  "exclude": [
+    "**/node_modules/**",
+    "**/target/**",
+    "tests/fixtures/public",
+    "packages/sdk-browser/src/modules/**",
+    "packages/sdk-browser/src/physics/**",
+    "packages/sdk-browser/src/gpu/**",
+    "packages/sdk-browser/src/visibility/**",
+    "packages/sdk-browser/src/post/**",
+    "packages/sdk-browser/src/placement/**",
+    "packages/sdk-browser/src/diagnostic/**",
+    "packages/sdk-browser/src/scene/**",
+    "packages/sdk-browser/src/api/**",
+    "packages/sdk-browser/src/camera/**",
+    "packages/sdk-browser/src/compiler/**",
+    "packages/sdk-browser/src/wasm/**",
+    "packages/sdk-browser/src/measurement/**"
+  ]
+}
