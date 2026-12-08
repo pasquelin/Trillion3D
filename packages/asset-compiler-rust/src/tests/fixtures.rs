@@ -91,6 +91,23 @@ pub(crate) fn hlod_chain() -> crate::Hlod {
     crate::Hlod::read(Some(&chain)).expect("the chain reads")
 }
 
+/// Appends `bytes` to `gltf`'s binary `bin` as one view and one accessor of `component`, `kind`
+/// and `count`: the accessor's rank.
+pub(crate) fn push_accessor(
+    gltf: &mut Value,
+    bin: &mut Vec<u8>,
+    bytes: Vec<u8>,
+    (component, kind, count): (u32, &str, usize),
+) -> usize {
+    let views = gltf["bufferViews"].as_array_mut().expect("views");
+    views.push(json!({"buffer":0,"byteOffset":bin.len(),"byteLength":bytes.len()}));
+    let view = views.len() - 1;
+    bin.extend(bytes);
+    let accessors = gltf["accessors"].as_array_mut().expect("accessors");
+    accessors.push(json!({"bufferView":view,"componentType":component,"type":kind,"count":count}));
+    accessors.len() - 1
+}
+
 /// The HLOD cells the compile `result` built and those it kept.
 pub(crate) fn hlod_cells(result: &Value) -> (u64, u64) {
     let count = |name: &str| result["metrics"][name].as_u64().expect(name);
