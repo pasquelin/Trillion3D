@@ -8,7 +8,17 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolveWorldStreaming } from '../../../../sdk-core/src/contracts/worldStreamingOptions.ts'
 import type { PlacementRows } from '../../placement/rows/rows.ts'
-import { cellUrl, io, noBudget, opened, settled, sizedWhole, world } from './cells.fixture.ts'
+import {
+  cellUrl,
+  cutStandIn,
+  io,
+  noBudget,
+  opened,
+  rested,
+  settled,
+  sizedWhole,
+  world,
+} from './cells.fixture.ts'
 import type { PartitionFeed } from './sourceFeed.ts'
 import { sourceAt } from './sourceSet.fixture.ts'
 import { createStreamingSource } from './source.ts'
@@ -52,10 +62,7 @@ test('a still camera wishes again once a source moved past a quantum, or a grid 
   // The camera 20 m short of the near cell, which spans 0 to 10 m.
   const eye = [-20, 0, 0]
   /** Frames until the plan rests, then still ones: the update keeps its key, and is skipped. */
-  const rest = async () => {
-    await settled(cells, eye, port, noBudget)
-    for (let frame = 0; frame < 3; frame++) cells.frame(eye, port, noBudget)
-  }
+  const rest = () => rested(cells, eye, port)
   await rest()
   assert.deepEqual(drawn(cells), [true, true, false])
   // The source walks to 20 m short of the far cell; the camera stands: the plan follows the source.
@@ -230,10 +237,7 @@ test('a cell its sources only load holds no image back: the cells a source activ
   // The eye on the far cell, whose grid blocks; one cell loads at once at most, unless a load blocks.
   const { cells, bytes } = await sizedWhole(world(0, null, [], [6000, 6000, 12000], [0]))
   const { port, asked } = io(bytes)
-  port.world = {
-    ...{ activated() {}, hlodEnabled() {}, solo: () => false },
-    ...{ blockingLoad() {}, fileShown: () => false },
-  } as never
+  port.world = cutStandIn()
   // The camera only loads; a source activates, far from every cell.
   port.streaming = resolveWorldStreaming({
     worldStreamingMaxLoadingCells: 1,
