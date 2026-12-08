@@ -46,14 +46,22 @@ fn a_uri_with_percent_20_is_decoded_before_reading() {
     assert!(provenance == PreviewSource::Uri);
 }
 
-// Behavior 6 (b): URI attempting path traversal out of source (`..`) refused.
+// Behavior 6 (b): URI attempting path traversal out of source (`..`) refused; (d): `data:` URI
+// refused — preview never decodes embedded base64.
 #[test]
-fn a_uri_with_dot_dot_is_refused() {
-    let dir = scratch("texture-preview", "uri-dotdot");
-    let error = read_uri(&dir, "../secret.png")
-        .err()
-        .expect("expected error");
-    assert_eq!(error, "image-uri-outside-source");
+fn a_uri_with_dot_dot_or_a_data_uri_is_refused() {
+    for (tag, uri, reason) in [
+        ("uri-dotdot", "../secret.png", "image-uri-outside-source"),
+        (
+            "uri-data",
+            "data:image/png;base64,AAAA",
+            "image-uri-not-relative",
+        ),
+    ] {
+        let dir = scratch("texture-preview", tag);
+        let error = read_uri(&dir, uri).err().expect(tag);
+        assert_eq!(error, reason, "{tag}");
+    }
 }
 
 // Behavior 6 (c): embedded image names buffer view as `source.gltf`
@@ -75,16 +83,6 @@ fn an_embedded_image_names_its_remapped_buffer_view() {
     .expect("read");
     assert_eq!(bytes, vec![2, 3, 4, 5]);
     assert!(matches!(provenance, PreviewSource::BufferView(7)));
-}
-
-// Behavior 6 (d): `data:` URI refused — preview never decodes embedded base64.
-#[test]
-fn a_data_uri_is_refused() {
-    let dir = scratch("texture-preview", "uri-data");
-    let error = read_uri(&dir, "data:image/png;base64,AAAA")
-        .err()
-        .expect("expected error");
-    assert_eq!(error, "image-uri-not-relative");
 }
 
 // Behaviour: the bake chains a 16-bit PNG from its samples (`reduce::chain_wide`), not from the
