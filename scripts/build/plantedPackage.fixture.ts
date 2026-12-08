@@ -14,13 +14,13 @@ export function writeTree(root: string, files: Record<string, string | Uint8Arra
 }
 
 /** A new folder named from `prefix` holding `files` (path under the folder: content), removed after
- *  the test `t`: its path. */
+ *  the test `t`: its real path. */
 export function plantedTree(
   t: Pick<TestContext, 'after'>,
   prefix: string,
   files: Record<string, string | Uint8Array>,
 ) {
-  const root = mkdtempSync(join(tmpdir(), prefix))
+  const root = realpathSync(mkdtempSync(join(tmpdir(), prefix)))
   t.after(() => rmSync(root, { recursive: true, force: true }))
   writeTree(root, files)
   return root
@@ -33,9 +33,10 @@ export function moduleSpecifier(from: string, to: string) {
 }
 
 /** A new folder named from `prefix` holding `manifest` as its `package.json` and `files` (path
- *  under the folder: text): its real path. */
-export function plantedPackage(prefix: string, manifest: object, files: Record<string, string>) {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), prefix)))
-  writeTree(root, { 'package.json': JSON.stringify(manifest), ...files })
-  return root
-}
+ *  under the folder: text), removed after the test `t`: its real path. */
+export const plantedPackage = (
+  t: Pick<TestContext, 'after'>,
+  prefix: string,
+  manifest: object,
+  files: Record<string, string>,
+) => plantedTree(t, prefix, { 'package.json': JSON.stringify(manifest), ...files })
