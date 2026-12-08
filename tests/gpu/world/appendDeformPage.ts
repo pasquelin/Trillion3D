@@ -2,10 +2,8 @@
 // weights or waves move, and meshes whose vertices the host rewrites, are added to the scene while
 // its session runs (`append/webgpuAppend.ts`, `deformation/growth.ts`), and the image is the one of
 // a world opened on all of them at once. A generated scene: no file of the site.
-import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
-import { apartOfImages, joined, row, type Image, type World } from './appendProof.ts'
+import { apartOfImages, ball, held, joined, paint, row, type Image } from './appendProof.ts'
 import {
-  ball,
   cloth,
   coloured,
   glass,
@@ -13,21 +11,12 @@ import {
   vividPaint,
   coatedPaint,
   morphed,
-  paint,
   rewritten,
   sea,
   short,
   skinned,
-  swell,
   tall,
 } from './appendDeformScenes.ts'
-
-const held =
-  (...contents: Array<(world: World) => void>) =>
-  (world: World) => {
-    row(world, ball, paint, 2)
-    for (const content of contents) content(world)
-  }
 
 /** A skinned geometry in a session that moves nothing: the stage is made for it. */
 export const runSkinnedFirst = () => joined(held(), (world) => skinned(world, tall, -1))
@@ -117,15 +106,6 @@ export const runAll = () =>
     sea(world, -5)
     row(world, rewritten, cloth, -7)
   })
-/** Two meshes of one batch posed by `weights`, one morph weight each. */
-function posedMorphs(world: World, weights: number[]) {
-  weights.forEach((weight, i) => {
-    const mesh = object.mesh(swell, paint)
-    mesh.position.set((i - (weights.length - 1) / 2) * 1.6, 0.6, -1)
-    mesh.morphTargetInfluences![0] = weight
-    world.scene.add(mesh)
-  })
-}
 
 /** The images of two rows of one batch posed differently, in either order, and alike: each row
  *  draws its own pose, so the three differ, and each is stable (a fresh open and a grown world
@@ -139,7 +119,7 @@ export async function runPoses() {
     [0.2, 0.2],
   ]) {
     const result = await joined(
-      held((world) => posedMorphs(world, weights)),
+      held((world) => morphed(world, -1, weights.length, weights)),
       (world) => row(world, ball, paint, -9, 1),
       (_, opened) => void fresh.push(opened),
     )

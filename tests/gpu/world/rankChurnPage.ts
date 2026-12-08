@@ -18,10 +18,13 @@ import { sharedGpuDevice } from '../../../packages/sdk-browser/src/gpu/core/sess
 import { collectUntil } from '../../../packages/sdk-core/src/runtime/collect.fixture.ts'
 import {
   apartOfImages,
+  ball,
   changed,
   flatWorld,
   imageOf,
   open,
+  paint as ballPaint,
+  placed,
   row,
   settled,
   type Image,
@@ -88,18 +91,6 @@ export async function runGraphEdits() {
   }
 }
 
-/** The row of meshes the waves' worlds draw. */
-const ball = geometry.sphere(0.6, 16, 12)
-const ballPaint = material.meshStandard({ color: 0xb04a3a, roughness: 0.7 })
-
-/** The model of `url` spawned in `world`, before its row of meshes. */
-async function spawned(world: World, url: string) {
-  const model = await world.scene.load(url)
-  model.position.set(0, 0, 1)
-  model.scale.setScalar(0.4)
-  return model
-}
-
 /** A world on the proofs' canvas and lights, its row of meshes drawn, handed to `run` with the image
  *  it settled on, and closed after. */
 async function opened<T>(run: (world: World, image: string) => Promise<T>) {
@@ -120,13 +111,13 @@ export async function runModelWaves() {
   const url = crowdModel('rank-churn', 6, 4, [0.85, 0.7, 0.2, 1])
   /** `url`'s model spawned in `world` once it drew `image`, then its settled image. */
   const spawnedIn = async (world: World, image: string) => {
-    await spawned(world, url)
+    await placed(world, url, 0, 1, 0.4)
     await changed(world, image)
     return imageOf(world)
   }
   const grown = await opened(async (world, image) => {
     for (let wave = 0; wave < WAVES; wave++) {
-      const model = await spawned(world, url)
+      const model = await placed(world, url, 0, 1, 0.4)
       image = await changed(world, image)
       world.scene.remove(model)
       image = await changed(world, image)
