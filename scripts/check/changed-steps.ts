@@ -68,7 +68,10 @@ export function changedSteps(
   probed = false,
 ): ChangedStep[] {
   const code = isCodeChange(changed)
-  const steps: ChangedStep[] = code ? ['compile:caches', 'check:lines'] : []
+  // The scene caches the selected tests read, first: a missing compiler stops the gate before
+  // anything else runs (`check-changed.ts`), never after the tests have failed one by one.
+  const steps: ChangedStep[] = tests ? ['compile:caches'] : []
+  if (code) steps.push('check:lines')
   if (existing.some((file) => formatPattern.test(file))) steps.push('format')
   const sources = existing.some((file) => sourcePattern.test(file))
   if (sources) steps.push('lint')
