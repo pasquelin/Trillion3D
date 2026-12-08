@@ -17,6 +17,7 @@
 // some forty per cent fewer times an image — what a series spends most of its time on.
 import assert from 'node:assert/strict'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
+import { mean } from '../../../../math/src/scalar/quantile.ts'
 import { bilinearRead } from '../../materials/texture/bilinear.fixture.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { taaJitter, upscalePhases } from './jitter.ts'
@@ -55,7 +56,6 @@ const { linearToMeasure } = shaderRun<{ linearToMeasure: (c: number[]) => number
   {},
 )
 const measureOf = (v: number) => linearToMeasure([v, v, v])[0]
-const meanOf = (values: readonly number[]) => values.reduce((a, b) => a + b, 0) / values.length
 
 /** The jitter's phases of a run at the grid's step `step`: its render grid over a history `RATIO`
  *  times its side (`upscalePhases`), 37. */
@@ -164,8 +164,8 @@ export function lineSeries(run: LineRun) {
     const of = <T>(values: readonly T[], g: number) =>
       values.slice(g * run.step, (g + 1) * run.step)
     const grid = Array.from({ length: TILE }, (_, g) => g)
-    const input = grid.map((g) => measureOf(meanOf(of(samples, g).map(shade))))
-    const history = grid.map((g) => measureOf(meanOf(of(samples, g).map(past))))
+    const input = grid.map((g) => measureOf(mean(of(samples, g).map(shade))))
+    const history = grid.map((g) => measureOf(mean(of(samples, g).map(past))))
     const settled = grid.map((g) => run.witness && told.witnessed(maxOf(of(witnesses, g))))
     const columns = settledColumns(MEASURE, SIXTEEN, input, history, settled)
     const analysisAt = analysisReadOf(
