@@ -8,6 +8,7 @@ import { isProgram, programOf } from '../../materials/graph/surfaceProgram.ts'
 import { textured } from '../../materials/graph/texturedGraph.fixture.ts'
 import { PT_SHADE_ENTRY, shadeHitProgram } from './shadeHitWgsl.ts'
 import { PT_FINISH_ENTRY, ptFinishProgram } from './traceProgram.ts'
+import { storageNames } from './programText.fixture.ts'
 
 test('the shade of the hits of a class has its entry and declares every name it uses', () => {
   assertProgramAssembles(shadeHitProgram(), PT_SHADE_ENTRY, 'the hits shade')
@@ -19,7 +20,7 @@ test('the shade of the hits binds no page, bin nor surface target of the resolve
     text,
     /var vis:|var<storage, read> (indices|positions|uvs|pages)|coloursOut|wordsOut|lobesOutput/,
   )
-  const storage = [...text.matchAll(/var<storage[^>]*>\s*(\w+)/g)].map((m) => m[1])
+  const storage = storageNames(text)
   assert.ok(new Set(storage).size <= 8)
   assert.doesNotMatch(text, /Unreal|Epic|Lumen|Nanite|Substrate/)
 })
@@ -45,14 +46,21 @@ test('the shade of a blended surface’s graph lets light through by the opacity
   assert.doesNotMatch(shadeHitProgram(), /hitVolume\.w=saturate\(mgOpacity/)
 })
 
+/** The program of the surface graph `g` of several closures, as a material of eight closures at
+ *  most compiles it. */
+function closuresOf(g: ReturnType<typeof material.graph>) {
+  const program = programOf({ graph: g }, undefined, 8)
+  if (!isProgram(program)) throw new Error('the closure tree does not compile')
+  return program.compiled
+}
+
 test('the shade of the hits of a material of several closures assembles and shades its first closure, none of the resolve’s closure stores', () => {
   const g = material.graph('surface')
   const slab = (r: number) => g.slab({ baseColor: g.constant(r, 0, 0) })
   const mix = g.horizontalMix(slab(1), slab(2), 0.5, true)
   g.closures(g.verticalLayer(mix, slab(3)))
-  const program = programOf({ graph: g }, undefined, 8)
-  if (!isProgram(program)) throw new Error('the closure tree does not compile')
-  const text = shadeHitProgram(program.compiled)
+  const compiled = closuresOf(g)
+  const text = shadeHitProgram(compiled)
   assertProgramAssembles(text, PT_SHADE_ENTRY, 'the hits shade of closures')
   assert.doesNotMatch(text, /closureOuts|storeClosures/)
 })
@@ -62,9 +70,8 @@ test('the shade of the hits of a material of several closures adds the emission 
   const lit = g.slab({ baseColor: g.constant(1, 0, 0), emissive: g.constant(0, 2, 0) })
   const dark = g.slab({ baseColor: g.constant(0, 1, 0), emissive: g.constant(0, 0, 3) })
   g.closures(g.horizontalMix(lit, dark, 0.25))
-  const program = programOf({ graph: g }, undefined, 8)
-  if (!isProgram(program)) throw new Error('the closure tree does not compile')
-  const text = shadeHitProgram(program.compiled)
+  const compiled = closuresOf(g)
+  const text = shadeHitProgram(compiled)
   assertProgramAssembles(text, PT_SHADE_ENTRY, 'the hits shade of closures')
   assert.match(text, /emissive\+=max\(mgEmissive\w*\(mgPixel,mgGiven\),vec3f\(0\.0\)\)\*saturate\(/)
   assert.doesNotMatch(text, /closureOuts|storeClosures/)
@@ -75,9 +82,8 @@ test('the weighted shade of a material of several closures chooses one by resamp
   const slab = (r: number, rough: number) =>
     g.slab({ baseColor: g.constant(r, 0, 0), roughness: g.constant(rough) })
   g.closures(g.verticalLayer(g.horizontalMix(slab(1, 0.2), slab(2, 0.9), 0.25, true), slab(3, 0.5)))
-  const program = programOf({ graph: g }, undefined, 8)
-  if (!isProgram(program)) throw new Error('the closure tree does not compile')
-  const text = shadeHitProgram(program.compiled, true)
+  const compiled = closuresOf(g)
+  const text = shadeHitProgram(compiled, true)
   assertProgramAssembles(text, PT_SHADE_ENTRY, 'the weighted hits shade of closures')
   assert.match(text, /ptRisAccept\(&mgRis,/)
   assert.match(text, /hitSlabWeight=select\(1\.0,mgRis\.sum\*mgCover\/mgPick,mgPick>0\.0\);/)
@@ -89,7 +95,7 @@ test('the weighted shade of a material of several closures chooses one by resamp
   assert.match(text, /hitSlabView=-ptStates\[index\*8u\+3u\]\.xyz;/)
   assert.match(text, /ptMaterials\[index\*4u\+3u\]=vec4u\(bitcast<u32>\(hitSlabWeight\)/)
   assert.doesNotMatch(text, /closureOuts|storeClosures/)
-  const plain = shadeHitProgram(program.compiled)
+  const plain = shadeHitProgram(compiled)
   assert.doesNotMatch(plain, /hitSlab|ptRis|index\*4u|ptStates|directLights/)
   assert.doesNotMatch(shadeHitProgram(), /hitSlab|ptRis|index\*4u/)
 })
@@ -147,9 +153,8 @@ test('the hit that chooses a closure past the first takes its specular and its l
     subsurfaceColor: g.constant(1, 1, 1),
   })
   g.closures(g.horizontalMix(plain, fuzzy, 0.5))
-  const program = programOf({ graph: g }, undefined, 8)
-  if (!isProgram(program)) throw new Error('the closure tree does not compile')
-  const text = shadeHitProgram(program.compiled, true)
+  const compiled = closuresOf(g)
+  const text = shadeHitProgram(compiled, true)
   assertProgramAssembles(text, PT_SHADE_ENTRY, 'the weighted hits shade of closures with lobes')
   assert.match(text, /hitSlabAlbedo\(mgRgb,mgMetal,mgRough,Nk,saturate\(/)
   assert.match(text, /var mgKFlags=0u;/)
