@@ -19,6 +19,7 @@ import {
 } from '../../frame/slots/passSlot.fixture.ts'
 import { stillClock } from '../../frame/slots/censusHold.fixture.ts'
 import { isProgram, programOf } from './surfaceProgram.ts'
+import { preparedPastCompiler } from './compilerWait.fixture.ts'
 
 /** The code the test serves for the family: the engine's own. */
 const graphCode = () => import('./graphCode.ts')
@@ -37,13 +38,7 @@ test('a scene that wears a graph: its preparation waits for the compiler, and it
   const served = servedFamily('materialGraph', graphCode)
   const { session, surface, rows } = graphSession()
   try {
-    let prepared = false
-    const preparing = session.backend.prepare().then(() => void (prepared = true))
-    for (let waited = 0; waited < 50; waited++) await turn()
-    assert.equal(served.asked(), 1, 'its round started with the preparation')
-    assert.equal(prepared, false, 'the preparation waits for it')
-    served.open()
-    await preparing
+    await preparedPastCompiler(session, served)
     await draw(session.backend, 1)
     const program = programOf(surface())
     assert.ok(isProgram(program), 'compiled, never refused')
