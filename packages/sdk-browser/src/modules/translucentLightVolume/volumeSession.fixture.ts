@@ -52,12 +52,3 @@ export function volumeSession(
     writeSampledLights: rules.setSampledLights,
   }
 }
-
-/** Images of `session` drawn a millisecond apart, so what its code asks lands, until `done` or
- *  fifty of them. */
-export async function drawnUntil(session: ReturnType<typeof volumeSession>, done: () => boolean) {
-  for (let image = 0; image < 50 && !done(); image++) {
-    await session.draw(1)
-    await new Promise((land) => setTimeout(land, 1))
-  }
-}

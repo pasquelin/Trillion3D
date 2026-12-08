@@ -19,6 +19,7 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { anyGuideShown, createGuideSet, type GuideSet } from './guideSet.ts'
 import { modulesOver, segment, worldOf, type Gpu } from './guidesModule.fixture.ts'
 import * as guideCode from './guideCode.ts'
+import { declared } from '../../session/world/slotWorld.fixture.ts'
 
 // The packing a pass and a pick read is the guides' code, a family on demand: loaded as a frame
 // that shows a guide loads it. What each test counts is what is asked of it.
@@ -36,8 +37,7 @@ const runtimeOf = (guides: GuideSet, gpu: object = {}) =>
   ({ gpu, run: {}, context: { guides } }) as unknown as WebgpuPagesRuntime
 
 test('the guides module is on by default, the transform controls its one part', () => {
-  const { name, enabledByDefault, requires, parts } = GUIDES_MODULE
-  assert.deepEqual([name, enabledByDefault, requires, parts], ['guides', true, [], ['transform']])
+  assert.deepEqual(declared(GUIDES_MODULE), ['guides', true, [], ['transform']])
 })
 
 test('no word: the guides draw, ask their frames and their code as they always did', (t) => {

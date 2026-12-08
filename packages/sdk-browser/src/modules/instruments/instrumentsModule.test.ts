@@ -10,13 +10,12 @@ import assert from 'node:assert/strict'
 import { INSTRUMENTS_MODULE } from '../../../../sdk-core/src/modules/instruments/descriptor.ts'
 import { MODULE_SETTING_FAMILIES } from '../../../../sdk-core/src/modules/settingFamilies.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { draw, litSession, servedFamily, turn } from '../../frame/slots/passSlot.fixture.ts'
+import { drawnUntil, litSession, servedFamily, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { oitDebugAsked } from '../../blend/oit/oitDebug.ts'
-import { createWorldModules } from '../../session/world/worldModules.ts'
-import { createSlotLife } from '../../session/world/slotLife.ts'
 import { standInWorld } from '../../session/world/standInSession.fixture.ts'
 import { DEBUG_VIEWS_SLOT } from './engine.ts'
 import { createInstrumentsGate } from './world/engine.ts'
+import { declared, slotWorld } from '../../session/world/slotWorld.fixture.ts'
 
 /** The view the tests ask: its false colour paints the image the lit quad draws. */
 const VIEW = 'paged-shadow-map-shadow-casters'
@@ -36,51 +35,26 @@ const coloursHeld = ({ gpu }: Session) =>
   gpu.buffers.filter((made) => made.label === COLOURS && !gpu.destroyed.includes(made)).length
 
 /** Images drawn a turn apart until `done`, or twelve. Whether it came. */
-async function drawUntil(session: Session, done: () => boolean) {
-  for (let image = 0; image < 12 && !done(); image++) {
-    await draw(session.backend, 1)
-    await turn()
-  }
-  return done()
-}
+const drawUntil = (session: Session, done: () => boolean) => drawnUntil(session, done, 12, turn)
 
-/** The lit quad asking the shadow casters' view, opened under a world's gate on its instruments,
- *  its modules over the instruments' life (`createSlotLife`) told as a world tells its open session —
- *  on, its views drawn again; off, what the views hold given back —, the family served at once. */
+/** The lit quad asking the shadow casters' view, opened under a world's gate on its instruments
+ *  (`slotWorld`), the family served at once; `open` opens the session prepared and asking the
+ *  view. */
 function instrumentsWorld(t: TestContext) {
   const served = servedFamily('debugViews', loadCode)
   served.open()
-  const gate = createInstrumentsGate()
-  const released: boolean[] = []
-  let session: Session | undefined
-  const life = createSlotLife(gate, (drawn, opened) => {
-    if (drawn) session?.backend.passSlotStarted()
-    else if (session) released.push(session.backend.releasePassSlot('debugViews', !opened))
-  })
-  const modules = createWorldModules({
-    canvas: {} as never,
-    changed: () => {},
-    lives: { instruments: life },
-  })
-  t.after(async () => {
-    modules.dispose()
-    await session?.close()
-    served.restore()
-  })
-  /** The session the world opens now, prepared and asking the view. */
+  const world = slotWorld(t, 'instruments', served, (gate) => litSession({ instrumentsGate: gate }))
   const open = async () => {
-    session = litSession({ instrumentsGate: gate })
-    modules.opened()
+    const session = world.open()
     await session.backend.prepare()
     session.backend.setDiagnostic(VIEW)
     return session
   }
-  return { served, gate, released, modules, open }
+  return { ...world, open }
 }
 
 test('the instruments module is on by default, with no part; no settings family is its own', () => {
-  const { name, enabledByDefault, requires, parts } = INSTRUMENTS_MODULE
-  assert.deepEqual([name, enabledByDefault, requires, parts], ['instruments', true, [], []])
+  assert.deepEqual(declared(INSTRUMENTS_MODULE), ['instruments', true, [], []])
   assert.equal(Object.values(MODULE_SETTING_FAMILIES).includes('instruments'), false)
 })
 

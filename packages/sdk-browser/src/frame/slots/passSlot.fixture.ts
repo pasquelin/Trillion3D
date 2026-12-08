@@ -133,16 +133,40 @@ export async function draw(backend: ReturnType<typeof litSession>['backend'], co
   }
 }
 
-/** `count` images of `session` drawn, a turn of the event loop after each: what its reads and
- *  compiles under way settle in. */
+/** A session that draws its own images (`draw`, under its own camera: the rest grid's, the sorted
+ *  layers'), or one of the lit quad, whose images `draw` draws, the camera sliding. */
+export type Drawing =
+  { draw(count: number): Promise<unknown> } | Pick<ReturnType<typeof litSession>, 'backend'>
+
+/** `count` images of `session` drawn and flushed: by its own `draw` where it has one. */
+export const drawImages = (session: Drawing, count: number) =>
+  'draw' in session ? session.draw(count) : draw(session.backend, count)
+
+/** A millisecond: what the images asked of the device lands meanwhile. */
+export const aMillisecond = () => new Promise<void>((land) => setTimeout(land, 1))
+
+/** Images of `session` drawn one by one (`drawImages`), `pause` after each — a millisecond, so what
+ *  they asked lands —, until `done` or `most` of them: whether `done` holds. */
+export async function drawnUntil(
+  session: Drawing,
+  done: () => boolean,
+  most = 50,
+  pause: () => Promise<unknown> = aMillisecond,
+) {
+  for (let image = 0; image < most && !done(); image++) {
+    await drawImages(session, 1)
+    await pause()
+  }
+  return done()
+}
+
+/** `count` images of `session` drawn, the camera sliding, a turn of the event loop after each: what
+ *  its reads and compiles under way settle in. */
 export async function settleImages(
   session: Pick<ReturnType<typeof litSession>, 'backend'>,
   count = 4,
 ) {
-  for (let image = 0; image < count; image++) {
-    await draw(session.backend, 1)
-    await turn()
-  }
+  await drawnUntil({ backend: session.backend }, () => false, count, turn)
 }
 
 /** What a step below reads of a session: the lit quad's (`litSession`) or a slot module's own. */

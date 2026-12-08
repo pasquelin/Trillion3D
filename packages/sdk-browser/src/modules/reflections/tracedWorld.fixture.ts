@@ -2,10 +2,8 @@
 // the session holds of the trace: read by the module's tests (`reflectionsModule.test.ts`,
 // `reflectionsStop.test.ts`).
 import type { TestContext } from 'node:test'
-import { createWorldModules } from '../../session/world/worldModules.ts'
-import { createSlotLife } from '../../session/world/slotLife.ts'
-import { draw, litSession, servedFamily, turn } from '../../frame/slots/passSlot.fixture.ts'
-import { createReflectionsGate } from './world/engine.ts'
+import { drawnUntil, litSession, servedFamily, turn } from '../../frame/slots/passSlot.fixture.ts'
+import { slotWorld } from '../../session/world/slotWorld.fixture.ts'
 
 export type Session = ReturnType<typeof litSession>
 
@@ -15,37 +13,15 @@ export const GRID = 'Trillion3D reflection grid'
 /** The program of the trace's kernels, by its label (`reflectionStages.ts`). */
 export const TRACE = 'Trillion3D reflection trace (subgroups'
 
-/** The lit quad's session opened with `settings` under a world's gate on its reflections, its
- *  modules over the trace's life (`createSlotLife`) told as a world tells its open session —
- *  `session`, once opened: on, its views drawn again; off, what it holds given back —, the family
- *  served by the test behind its gate. */
-export function tracedWorld(t: TestContext, settings: Record<string, unknown> = {}) {
-  const served = servedFamily('reflections', () => import('./reflectionsCode.ts'))
-  const gate = createReflectionsGate()
-  const released: boolean[] = []
-  let session: Session | undefined
-  const life = createSlotLife(gate, (on) => {
-    if (on) session?.backend.passSlotStarted()
-    else if (session) released.push(session.backend.releasePassSlot('reflections'))
-  })
-  const modules = createWorldModules({
-    canvas: {} as never,
-    changed: () => {},
-    lives: { reflections: life },
-  })
-  t.after(() => {
-    modules.dispose()
-    session?.close()
-    served.restore()
-  })
-  /** The session the world opens now, told it opened (`WorldModules.opened`). */
-  const open = () => {
-    const opened = (session = litSession({ ...settings, reflectionsGate: gate }))
-    modules.opened()
-    return opened
-  }
-  return { served, gate, released, modules, open }
-}
+/** The lit quad's session opened with `settings` under a world's gate on its reflections
+ *  (`slotWorld`), the family served by the test behind its gate. */
+export const tracedWorld = (t: TestContext, settings: Record<string, unknown> = {}) =>
+  slotWorld(
+    t,
+    'reflections',
+    servedFamily('reflections', () => import('./reflectionsCode.ts')),
+    (gate) => litSession({ ...settings, reflectionsGate: gate }),
+  )
 
 /** What `session` holds of the trace: the grids of its view's opaque surface not destroyed, whether
  *  its kernels are made, and whether its reflections' settings trace. */
@@ -61,11 +37,10 @@ export function held({ rt, gpu }: Session) {
  *  `done` or fifty; the compiles its frames waited for meanwhile. */
 export async function until(session: Session, done: () => boolean) {
   const waited: string[] = []
-  for (let image = 0; image < 50 && !done(); image++) {
-    await draw(session.backend, 1)
+  await drawnUntil(session, done, 50, async () => {
     for (const label of session.waitedFor()) waited.push(label)
     await turn()
-  }
+  })
   return waited
 }
 

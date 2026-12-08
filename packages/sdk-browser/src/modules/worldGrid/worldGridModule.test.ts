@@ -13,6 +13,7 @@ import { families } from '../../session/host/families.ts'
 import { loadedModel } from '../../session/world/models/models.fixture.ts'
 import { mainGrid, node } from './partitionCode.fixture.ts'
 import { partitionWorld } from './worldGridModule.fixture.ts'
+import { declared } from '../../session/world/slotWorld.fixture.ts'
 
 /** A model whose partition holds one main grid of a compiled range of 192 m. */
 function gridModel() {
@@ -21,8 +22,7 @@ function gridModel() {
 }
 
 test('the world grid module is on by default, with its part hlod and no settings family', () => {
-  const { name, enabledByDefault, requires, parts } = WORLD_GRID_MODULE
-  assert.deepEqual([name, enabledByDefault, requires, parts], ['worldGrid', true, [], ['hlod']])
+  assert.deepEqual(declared(WORLD_GRID_MODULE), ['worldGrid', true, [], ['hlod']])
   const owned = Object.values(MODULE_SETTING_FAMILIES).filter((owner) => owner === 'worldGrid')
   assert.deepEqual(owned, [])
 })

@@ -2,36 +2,18 @@
 // retired whole (or disposed at once after a device loss) when the module stops.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { standInWorld } from '../../session/world/standInSession.fixture.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
 import { destroyRetired, openEncoder } from '../../gpu/core/frameRetire.ts'
 import { followBakedLight } from './frame.ts'
 import { visualizeStateOf } from './visualizeState.ts'
+import { openedOffFollowed, wordFollowed } from '../../session/world/slotWorld.fixture.ts'
 
-test("a world's word on the baked light has its open session follow it, no other module's release", (t) => {
-  const { world, told } = standInWorld(t)
-  t.after(() => world.dispose())
-  const said = told.said.length
-  world.modules.set('bakedLight', false)
-  assert.deepEqual(told.said.slice(said), ['bakedLight'], 'the stop followed, nothing else')
-  const frames = told.frames
-  world.modules.set('bakedLight', true)
-  assert.deepEqual(told.said.slice(said), ['bakedLight', 'bakedLight'], 'the start too')
-  assert.equal(told.frames, frames + 1, 'an image asked')
-})
+test("a world's word on the baked light has its open session follow it, no other module's release", (t) =>
+  wordFollowed(t, 'bakedLight'))
 
-test('a session opened while the baked light is off and held nothing is asked no image', (t) => {
-  const { world, told, opened } = standInWorld(t, { open: false })
-  t.after(() => world.dispose())
-  told.held = false
-  const said = told.said.length
-  world.modules.set('bakedLight', false)
-  opened()
-  // The modules off by default (the path tracing, the sampled lighting) are told as it opens too.
-  const followed = told.said.slice(said).filter((name) => name === 'bakedLight')
-  assert.deepEqual([followed.length, told.frames], [1, 0])
-})
+test('a session opened while the baked light is off and held nothing is asked no image', (t) =>
+  openedOffFollowed(t, 'bakedLight'))
 
 /** A runtime the baked light module was just stopped for, holding a lightmap of `bytes` on `device`
  *  whose dispose counts on `disposed` and runs `then`. */

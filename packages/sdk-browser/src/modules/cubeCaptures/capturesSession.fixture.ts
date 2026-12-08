@@ -46,12 +46,3 @@ export function capturesSession(
       ).length,
   }
 }
-
-/** Images of `session` drawn a millisecond apart, so what its captures draw aside lands, until
- *  `done` or fifty of them. */
-export async function drawnUntil(session: ReturnType<typeof capturesSession>, done: () => boolean) {
-  for (let image = 0; image < 50 && !done(); image++) {
-    await session.draw(1)
-    await new Promise((land) => setTimeout(land, 1))
-  }
-}

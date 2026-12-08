@@ -12,88 +12,52 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { TRANSLUCENT_LIGHT_VOLUME_MODULE } from '../../../../sdk-core/src/modules/translucentLightVolume/descriptor.ts'
-import { createWorldModules } from '../../session/world/worldModules.ts'
-import { createSlotLife } from '../../session/world/slotLife.ts'
-import { servedFamily } from '../../frame/slots/passSlot.fixture.ts'
+import { drawnUntil, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 import { pipelinesCompiling, swapsSettled } from '../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { camera } from '../../frame/backend/testScenes.fixture.ts'
 import { loadTranslucentLightVolumeCode } from './kit.fixture.ts'
-import { drawnUntil, volumeSession } from './volumeSession.fixture.ts'
-import { createTranslucentLightVolumeGate } from './world/engine.ts'
+import { volumeSession } from './volumeSession.fixture.ts'
+import {
+  declared,
+  drawnAskingNone,
+  openedAfterStop,
+  slotWorld,
+  turnedOnLater,
+  wordTurnsGate,
+} from '../../session/world/slotWorld.fixture.ts'
 
-/** The pane scene opened with `settings` under a world's gate on its volume, its modules over the
- *  volume's life (`createSlotLife`) told as a world tells its open session — `session`, once
- *  opened: on, its views drawn again; off, what it holds given back —, the family served by the
- *  test behind its gate. */
-function volumeWorld(t: TestContext, settings: Record<string, unknown> = {}, later = false) {
-  const served = servedFamily('translucentLightVolume', loadTranslucentLightVolumeCode)
-  const gate = createTranslucentLightVolumeGate()
-  const released: boolean[] = []
-  let session: ReturnType<typeof volumeSession> | undefined
-  const life = createSlotLife(gate, (on) => {
-    if (on) session?.backend.passSlotStarted()
-    else if (session) released.push(session.backend.releasePassSlot('translucentLightVolume'))
-  })
-  const modules = createWorldModules({
-    canvas: {} as never,
-    changed: () => {},
-    lives: { translucentLightVolume: life },
-  })
-  t.after(async () => {
-    modules.dispose()
-    await session?.close()
-    served.restore()
-  })
-  /** The session the world opens now, told it opened (`WorldModules.opened`). */
-  const open = () => {
-    const gated = { translucentLightVolumeGate: gate }
-    const opened = (session = volumeSession(settings, true, gated, later))
-    modules.opened()
-    return opened
-  }
-  return { served, gate, released, modules, open }
-}
+/** The pane scene opened with `settings` under a world's gate on its volume (`slotWorld`), its
+ *  compiles landing a task after they are asked where `later`, the family served by the test
+ *  behind its gate. */
+const volumeWorld = (t: TestContext, settings: Record<string, unknown> = {}, later = false) =>
+  slotWorld(
+    t,
+    'translucentLightVolume',
+    servedFamily('translucentLightVolume', loadTranslucentLightVolumeCode),
+    (gate) => volumeSession(settings, true, { translucentLightVolumeGate: gate }, later),
+  )
 
 type VolumeWorld = ReturnType<typeof volumeWorld>
 
 /** `session` of `world` prepared, its family served, and three images drawn: its family never
  *  asked, no volume built nor held. */
-async function drawnAskingNone(world: VolumeWorld, session: ReturnType<VolumeWorld['open']>) {
-  world.served.open()
-  await session.backend.prepare()
-  await session.draw(3)
-  assert.equal(world.served.asked(), 0, 'its family never asked')
+async function drawnBuildingNone(world: VolumeWorld, session: ReturnType<VolumeWorld['open']>) {
+  await drawnAskingNone(world, session)
   assert.deepEqual([session.volumeCommands(), session.alive()], [0, 0])
 }
 
 test('the translucent light volume module is on by default, with no part', () => {
-  const { name, enabledByDefault, requires, parts } = TRANSLUCENT_LIGHT_VOLUME_MODULE
-  assert.deepEqual(
-    [name, enabledByDefault, requires, parts],
-    ['translucentLightVolume', true, [], []],
-  )
+  assert.deepEqual(declared(TRANSLUCENT_LIGHT_VOLUME_MODULE), [
+    'translucentLightVolume',
+    true,
+    [],
+    [],
+  ])
 })
 
-test("the volume's word turns its world's gate and tells the world; a session opened while off is told too", (t) => {
-  const gate = createTranslucentLightVolumeGate()
-  const told: boolean[] = []
-  const life = createSlotLife(gate, (drawn) => void told.push(drawn))
-  const modules = createWorldModules({
-    canvas: {} as never,
-    changed: () => {},
-    lives: { translucentLightVolume: life },
-  })
-  t.after(() => modules.dispose())
-  const { enabled, by } = modules.page.state('translucentLightVolume')
-  assert.deepEqual([enabled, by, gate.drawn, told], [true, 'default', true, []])
-  modules.opened()
-  modules.page.set('translucentLightVolume', false)
-  modules.opened()
-  assert.deepEqual([gate.drawn, told], [false, [false, false]])
-  modules.page.set('translucentLightVolume', true)
-  assert.deepEqual([gate.drawn, told], [true, [false, false, true]])
-})
+test("the volume's word turns its world's gate and tells the world; a session opened while off is told too", (t) =>
+  wordTurnsGate(t, 'translucentLightVolume'))
 
 test('on: the volume built; off: all it holds given back, none built; on again: built', async (t) => {
   const world = volumeWorld(t)
@@ -118,10 +82,7 @@ test('on: the volume built; off: all it holds given back, none built; on again: 
 
 test('a session opened after the stop, its setting on, is told so, asks no code and makes no volume', async (t) => {
   const world = volumeWorld(t)
-  world.modules.page.set('translucentLightVolume', false)
-  const session = world.open()
-  assert.deepEqual(world.released, [false], 'told as it opened, holding nothing yet')
-  await drawnAskingNone(world, session)
+  await drawnBuildingNone(world, openedAfterStop(world, 'translucentLightVolume'))
 })
 
 test("the module on, the volume's setting off — as a saved scene, the page or the explorer wrote it: no volume asked nor made, as before the module", async (t) => {
@@ -129,7 +90,7 @@ test("the module on, the volume's setting off — as a saved scene, the page or 
   const world = volumeWorld(t, { translucentLightVolume: false })
   const session = world.open()
   assert.equal(world.gate.drawn, true, 'the module runs')
-  await drawnAskingNone(world, session)
+  await drawnBuildingNone(world, session)
 })
 
 test('opened with the module off, turned on after its first image: no frame held, the volume built once its programs landed', async (t) => {
@@ -137,16 +98,8 @@ test('opened with the module off, turned on after its first image: no frame held
   world.modules.page.set('translucentLightVolume', false)
   const session = world.open()
   world.served.open()
-  await session.backend.prepare()
-  await session.draw(2)
-  world.modules.page.set('translucentLightVolume', true)
-  const held: (string | undefined)[] = []
-  for (let image = 0; image < 50 && session.volumeCommands() === 0; image++) {
-    await session.draw(1)
-    for (const label of session.waitedFor()) held.push(label)
-    await new Promise((land) => setTimeout(land, 1))
-  }
-  assert.deepEqual(held, [], 'no frame waited for any compile')
+  const turn = () => world.modules.page.set('translucentLightVolume', true)
+  await turnedOnLater(session, turn, () => session.volumeCommands() > 0)
   assert.ok(session.volumeCommands() > 0, 'built once they landed')
 })
 
