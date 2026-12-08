@@ -6,6 +6,7 @@
  */
 import { WORD_RANGE } from '../constants.ts'
 import { lcgRandom } from './random.ts'
+import { lerp } from '../scalar/reals.ts'
 
 /** One step of the recurrence `x · 1103515245 + 12345` on `Math.imul`, wrapping: the state moved, as
  *  an unsigned word. */
@@ -62,4 +63,19 @@ export function shuffleInPlace<T>(list: T[], random: () => number) {
     list[j] = kept
   }
   return list
+}
+
+/**
+ * The two distributions the correctness campaigns draw from a generator: `between(a, b)` uniform on
+ * the interval, `log(a, b)` uniform on a log scale — the one that covers the decades of a distance,
+ * a radius or an error equally.
+ */
+export function draws(draw: () => number): {
+  between: (a: number, b: number) => number
+  log: (a: number, b: number) => number
+} {
+  return {
+    between: (a: number, b: number) => lerp(a, b, draw()),
+    log: (a: number, b: number) => a * (b / a) ** draw(),
+  }
 }
