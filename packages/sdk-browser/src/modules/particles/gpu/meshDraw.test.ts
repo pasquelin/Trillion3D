@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import { setImmediate as tick } from 'node:timers/promises'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../../materials/texture/shaderRunMatrix.fixture.ts'
-import { drawScope } from './drawScope.fixture.ts'
+import { drawScope, rounded } from './drawScope.fixture.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { writtenBytes } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import {
@@ -28,7 +28,6 @@ const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 /** A triangle in the xy plane, and its corners as the draw reads them. */
 const TRIANGLE = { positions: [1, 0, 0, 0, 1, 0, 0, 0, 0] }
 const CORNERS = [1, 0, 0, 1, 0, 1, 0, 1, 0, 0, 0, 1]
-const round = (x: number[]) => x.map((n) => Math.round(n * 1e5) / 1e5 + 0)
 
 type Program = {
   vs: (v: number, i: number) => { local: number[] }
@@ -59,13 +58,13 @@ function program(spec: Partial<ParticleEmitterSpec>, velocity: number[], rotatio
 
 test('a mesh stands at its particle, scaled by its size, its height by its aspect', () => {
   const p = program({}, [0, 0, 0])
-  assert.deepEqual(round(p.vs(0, 0).local), [5.5, 0, 0])
-  assert.deepEqual(round(p.vs(1, 0).local), [5, 1, 0])
+  assert.deepEqual(rounded(p.vs(0, 0).local), [5.5, 0, 0])
+  assert.deepEqual(rounded(p.vs(1, 0).local), [5, 1, 0])
 })
 
 test('it tumbles about an axis its birth draws, by its rotation', () => {
   const p = program({}, [0, 0, 0], Math.PI / 2)
-  const turns = [0, 1, 2, 3].map((slot) => round(p.meshTurn(slot, [0, 0, 0], Math.PI / 2)))
+  const turns = [0, 1, 2, 3].map((slot) => rounded(p.meshTurn(slot, [0, 0, 0], Math.PI / 2)))
   for (const q of turns) {
     assert.ok(Math.abs(Math.hypot(...q) - 1) < 1e-5, 'a unit turn')
     assert.ok(Math.abs(q[3] - Math.SQRT1_2) < 1e-5, 'a quarter turn')
@@ -74,17 +73,17 @@ test('it tumbles about an axis its birth draws, by its rotation', () => {
   // The corner's distance from the particle stays the scaled one.
   const offset = p.vs(0, 1).local.map((x, a) => x - [5, 0, 0][a])
   assert.ok(Math.abs(Math.hypot(...offset) - 0.5) < 1e-5)
-  assert.notDeepEqual(round(offset), [0.5, 0, 0], 'turned')
+  assert.notDeepEqual(rounded(offset), [0.5, 0, 0], 'turned')
 })
 
 test('along its velocity, its x axis heads where it goes', () => {
   const up = program({ mesh: { ...TRIANGLE, facing: 'velocity' } }, [0, 3, 0])
-  assert.deepEqual(round(up.vs(0, 0).local), [5, 0.5, 0])
+  assert.deepEqual(rounded(up.vs(0, 0).local), [5, 0.5, 0])
   const back = program({ mesh: { ...TRIANGLE, facing: 'velocity' } }, [-2, 0, 0])
-  assert.deepEqual(round(back.vs(0, 0).local), [4.5, 0, 0], 'heading back along x')
+  assert.deepEqual(rounded(back.vs(0, 0).local), [4.5, 0, 0], 'heading back along x')
   // Heading up, turned a quarter about it: its y, first laid along −x, then along +z.
   const turned = program({ mesh: { ...TRIANGLE, facing: 'velocity' } }, [0, 3, 0], Math.PI / 2)
-  assert.deepEqual(round(turned.vs(1, 0).local), [5, 0, 1])
+  assert.deepEqual(rounded(turned.vs(1, 0).local), [5, 0, 1])
 })
 
 test('a mesh is refused unless its triangles are whole and its facing named; a ribbon draws in its place', () => {
