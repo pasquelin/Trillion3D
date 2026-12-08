@@ -20,7 +20,7 @@ import { DFAO_PARAMS } from './layout.ts'
 import { dfaoPrograms, dfaoProgramsReady, type DfaoPrograms } from './pipelines.ts'
 import { writeDfaoParams, type DfaoHistory, type DfaoImage, type DfaoScene } from './params.ts'
 import { HISTORY_GROUP } from './historyWgsl.ts'
-import { encodeTileScatter, tileScatterTargets } from '../tileScatter.ts'
+import { encodeTileScatterPass, tileScatterTargets } from '../tileScatter.ts'
 import { ensureDfaoView, type DfaoShape, type DfaoView } from './view.ts'
 import { objectCapacity } from '../../rays/meshTrace/gridPasses.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
@@ -108,7 +108,17 @@ function encodeTileLists(
     ceilDiv(view.shape.objects, CULL_GROUP),
   )
   dispatchOn(first, programs.single.tileCones, groups.tileCones, tiles[0], tiles[1])
-  scatter(steps.apart(), programs, view, groups, tiles, 'count')
+  encodeTileScatterPass(
+    steps.apart(),
+    SCATTER,
+    'count',
+    programs,
+    view,
+    groups.scatter,
+    tiles[0],
+    tiles[1],
+    programs.sphere,
+  )
   const offsets = steps.pass(OFFSETS_PASS)
   dispatchOn(
     offsets,
@@ -117,27 +127,15 @@ function encodeTileLists(
     ceilDiv(view.shape.objects, CULL_GROUP),
   )
   steps.apart().clearBuffer(view.tileCounts)
-  scatter(steps.apart(), programs, view, groups, tiles, 'write')
-}
-
-/** The bounding spheres of the culled meshes drawn into the tile grid: the count pass or the write pass. */
-function scatter(
-  encoder: GPUCommandEncoder,
-  programs: DfaoPrograms,
-  view: DfaoView,
-  groups: Record<string, GPUBindGroup>,
-  tiles: readonly [number, number],
-  which: 'count' | 'write',
-) {
-  SCATTER.target.view = view.standIn.view
-  encodeTileScatter(
-    encoder,
-    SCATTER[which],
-    which === 'count' ? programs.countTiles : programs.writeTiles,
+  encodeTileScatterPass(
+    steps.apart(),
+    SCATTER,
+    'write',
+    programs,
+    view,
     groups.scatter,
     tiles[0],
     tiles[1],
-    view.objectArgs,
     programs.sphere,
   )
 }
