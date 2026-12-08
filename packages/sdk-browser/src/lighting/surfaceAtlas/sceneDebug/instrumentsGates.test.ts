@@ -32,29 +32,37 @@ function runtime(
   } as unknown as WebgpuPagesRuntime
 }
 
-test('the surface atlas draws again and keeps its atlases for its views only while the module runs', () => {
-  const gate = createInstrumentsGate()
-  const rt = runtime(gate, 'beauty', {}, { surfaceAtlasViewImprints: true })
-  assert.equal(surfaceAtlasBusy(rt), true, 'its imprints view asked')
-  gate.drawn = false
-  assert.equal(surfaceAtlasBusy(rt), false, 'off: no view, no redraw')
-})
-
-test("the eye's mark is asked for the scene view only while the module runs", () => {
-  const gate = createInstrumentsGate()
-  const rt = runtime(gate, 'scene-visualization', { visualizeSceneTraceProbeCache: true })
-  assert.equal(eyeMarkAsked(rt), true)
-  gate.drawn = false
-  assert.equal(eyeMarkAsked(rt), false)
-})
-
-test('the scene trace is kept for the scene view only while the module runs', () => {
-  const gate = createInstrumentsGate()
-  const rt = runtime(gate, 'scene-visualization', { visualizeHardwareRayTracing: true })
-  assert.equal(sceneVisualizeTraced(rt), true)
-  gate.drawn = false
-  assert.equal(sceneVisualizeTraced(rt), false)
-})
+// Each read side, on under its mode and its view's options while the module runs, off once the module is.
+for (const [name, read, diagnostic, values, cache] of [
+  [
+    'the surface atlas draws again and keeps its atlases for its views only while the module runs',
+    surfaceAtlasBusy,
+    'beauty',
+    {},
+    { surfaceAtlasViewImprints: true },
+  ],
+  [
+    "the eye's mark is asked for the scene view only while the module runs",
+    eyeMarkAsked,
+    'scene-visualization',
+    { visualizeSceneTraceProbeCache: true },
+    {},
+  ],
+  [
+    'the scene trace is kept for the scene view only while the module runs',
+    sceneVisualizeTraced,
+    'scene-visualization',
+    { visualizeHardwareRayTracing: true },
+    {},
+  ],
+] as const)
+  test(name, () => {
+    const gate = createInstrumentsGate()
+    const rt = runtime(gate, diagnostic, values, cache)
+    assert.equal(read(rt), true, 'its view asked')
+    gate.drawn = false
+    assert.equal(read(rt), false, 'off: none')
+  })
 
 test("the eye's mark lets its group go once the view no longer asks it, and makes it again at the next ask", async () => {
   installGpuGlobals()
