@@ -9,6 +9,7 @@ import { collisionProperty } from './bodyCollisionSchema.ts'
 import type { SettingUnit } from './fieldUnits.ts'
 import type { JsonSchemaProperty } from './types.ts'
 import { ragdollFormOption } from './ragdollOptionSchema.ts'
+import { vector } from './particleSchemaKit.ts'
 import { RAGDOLL_STAGING_DOCS, RAGDOLL_TUNING_DOCS } from './ragdollTuningDocs.ts'
 import { withUnits } from './schemaParts.ts'
 import {
@@ -43,15 +44,6 @@ import {
   type RagdollTuningSpec,
   type RagdollTuningUnit,
 } from '../physics/llm.ts'
-
-/** Three numbers meaning `description`. */
-const vector = (description: string): JsonSchemaProperty => ({
-  type: 'array',
-  items: { type: 'number', description: 'One component.' },
-  minItems: 3,
-  maxItems: 3,
-  description,
-})
 
 /** A number of the part's or joint's bounds `name` meaning `description`. */
 const bounded = (
