@@ -1,6 +1,11 @@
 // A device drawing on a display, for the render-scale controller's tests (`scaleFit.test.ts`).
 import { mulberry32 } from '../../../../math/src/sequence/random.ts'
 import { createScaleControl, type ScaleControl } from './scaleControl.ts'
+import { DYNAMIC_RESOLUTION_RULES } from '../../../../sdk-core/src/contracts/dynamicResolutionOptions.ts'
+import {
+  resolveSettings,
+  type SettingOptions,
+} from '../../../../sdk-core/src/contracts/settingRules.ts'
 
 export const HZ120 = 1000 / 120
 export const HZ60 = 1000 / 60
@@ -89,6 +94,39 @@ export function simulate(
  *  fits one `refresh`. */
 export const fitting = (g: number, other: number, min = 0.5, refresh = HZ120) =>
   Math.min(1, Math.max(min, Math.sqrt((refresh - other) / g)))
+
+/** The parts of the render scale the heuristic reads and writes (`recordFrame`, `refreshFraction`):
+ *  at 1 within [0.5, 1], no floor; the edge at 1, no budget, its least 0.3; the shadow raster at 1,
+ *  no budget; the settings `options` over the defaults; no CPU time — `parts` over all of them. */
+export function fractionParts(
+  options: SettingOptions<typeof DYNAMIC_RESOLUTION_RULES> = {},
+  parts: Partial<Omit<ReturnType<typeof fractionDefaults>, 'rules'>> = {},
+) {
+  return { ...fractionDefaults(options), ...parts }
+}
+
+const fractionDefaults = (options: SettingOptions<typeof DYNAMIC_RESOLUTION_RULES>) => ({
+  s: 1,
+  bounds: { min: 0.5, max: 1 },
+  floor: 0,
+  edge: 1,
+  edgeBudgetMs: 0,
+  edgeMin: 0.3,
+  pagedShadow: 1,
+  pagedShadowBudgetMs: 0,
+  rules: resolveSettings(DYNAMIC_RESOLUTION_RULES, options),
+  cpuMs: 0,
+})
+
+/** Ticks `control` at 120 Hz from `clock.now` through the eight frames it holds to measure the
+ *  refresh (`measuring`, `hold`). Returns the clock. */
+export function measured(control: ScaleControl, clock = { now: 0 }) {
+  for (let i = 0; i < 8; i++) {
+    control.tick((clock.now += HZ120), true)
+    control.hold()
+  }
+  return clock
+}
 
 /** Ticks `control` at 120 Hz from `clock.now`, each image costing `gpuMs` on the GPU at the
  *  controller's scale, until the controller lowers it, 64 frames at most: the frames held to

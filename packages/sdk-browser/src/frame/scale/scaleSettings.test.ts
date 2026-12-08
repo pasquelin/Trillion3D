@@ -4,19 +4,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createScaleControl } from './scaleControl.ts'
-import { HOLD_FRAMES, HZ120 } from './scaleFit.fixture.ts'
+import { fractionParts, HOLD_FRAMES, HZ120, measured } from './scaleFit.fixture.ts'
 import { createDynamicResolution, recordFrame, refreshFraction } from './dynamicResolution.ts'
 import { DYNAMIC_RESOLUTION_RULES } from '../../../../sdk-core/src/contracts/dynamicResolutionOptions.ts'
-import {
-  resolveSettings,
-  type SettingOptions,
-} from '../../../../sdk-core/src/contracts/settingRules.ts'
+import type { SettingOptions } from '../../../../sdk-core/src/contracts/settingRules.ts'
 
 // The heuristic's settings: the numbers are those the formulas give by hand, the render scale's budget
 // 10 ms and a fraction of 1.
-
-/** The shadow raster's budget, none named, at a fraction of 1: the heuristic moves it, so each fraction has its own. */
-const noPagedShadow = () => ({ pagedShadow: 1, pagedShadowBudgetMs: 0 })
 
 /** The heuristic after the GPU times `times` (ms, oldest first, at a fraction of 1 and the CPU time
  *  `cpu`), the settings `options` over the defaults, `since` refreshes after its last
@@ -27,12 +21,7 @@ function fitted(
   { cpu = 0, since = 8 } = {},
 ) {
   const h = createDynamicResolution(),
-    f = {
-      ...{ s: 1, bounds: { min: 0.5, max: 1 }, floor: 0, edge: 1, edgeBudgetMs: 0, edgeMin: 0.3 },
-      ...noPagedShadow(),
-      rules: resolveSettings(DYNAMIC_RESOLUTION_RULES, options),
-      cpuMs: cpu,
-    }
+    f = fractionParts(options, { cpuMs: cpu })
   Object.assign(h, { budgetMs: 10, ignore: 0, framesSinceChange: since })
   for (const ms of times) recordFrame(h, f, ms, f.s)
   refreshFraction(h, f)
@@ -88,19 +77,7 @@ test('the change period, the threshold and the amortization decide how a rise go
   // A page that settled at 0.6 whose frames now cost 6 ms: the target asks for 0.6 · √1.5.
   const rise = (options: SettingOptions<typeof DYNAMIC_RESOLUTION_RULES>, since = 8) => {
     const h = createDynamicResolution(),
-      f = {
-        ...{
-          s: 0.6,
-          bounds: { min: 0.5, max: 1 },
-          floor: 0,
-          edge: 1,
-          edgeBudgetMs: 0,
-          edgeMin: 0.3,
-        },
-        ...noPagedShadow(),
-        rules: resolveSettings(DYNAMIC_RESOLUTION_RULES, options),
-        cpuMs: 0,
-      }
+      f = fractionParts(options, { s: 0.6 })
     Object.assign(h, { budgetMs: 10, ignore: 0, framesSinceChange: since })
     recordFrame(h, f, 6, 0.6)
     refreshFraction(h, f)
@@ -132,16 +109,12 @@ test('the render scale never passes its throttling maximum, and a late CPU excus
 
 test('a frame time budget the page names replaces the frame cap’s interval; the over-budget headroom shortens it', () => {
   const run = (budget: number, late = 0, gpuMs = 20) => {
-    const control = createScaleControl('auto'),
-      clock = { now: 0 }
+    const control = createScaleControl('auto')
     Object.assign(control.rules, {
       dynamicResolutionFrameTimeBudgetMs: budget,
       dynamicResolutionOverBudgetHeadroomPercent: late,
     })
-    for (let i = 0; i < 8; i++) {
-      control.tick((clock.now += HZ120), true)
-      control.hold()
-    }
+    const clock = measured(control)
     // Past the start-up hold (`HOLD_FRAMES`, `dynamicResolution.ts` `learning`), `gpuMs` at full
     // scale shrinking with the pixels.
     for (let i = 0; i < 3 + HOLD_FRAMES; i++) {
@@ -160,19 +133,7 @@ test('a frame time budget the page names replaces the frame cap’s interval; th
 
 test('each GPU time pairs with the edge fraction in force when it is recorded', () => {
   const h = createDynamicResolution(),
-    f = {
-      ...{
-        s: 1,
-        bounds: { min: 0.5, max: 1 },
-        floor: 0,
-        edge: 0.7,
-        edgeBudgetMs: 10,
-        edgeMin: 0.3,
-      },
-      ...noPagedShadow(),
-      rules: resolveSettings(DYNAMIC_RESOLUTION_RULES, {}),
-      cpuMs: 3,
-    }
+    f = fractionParts({}, { edge: 0.7, edgeBudgetMs: 10, cpuMs: 3 })
   h.ignore = 0
   recordFrame(h, f, 5, 0.9, 4)
   assert.deepEqual([h.fractions[0], h.fractions[16], h.gpuMs[16], h.cpuMs[0]], [0.9, 0.7, 4, 3])
@@ -181,12 +142,7 @@ test('each GPU time pairs with the edge fraction in force when it is recorded', 
 test('a budget not asked for records 0 whatever time it is handed, so its history exists when it is turned on', () => {
   const record = (edgeBudgetMs: number, pagedShadowBudgetMs: number) => {
     const h = createDynamicResolution(),
-      f = {
-        ...{ s: 1, bounds: { min: 0.5, max: 1 }, floor: 0, edge: 1, edgeBudgetMs, edgeMin: 0.3 },
-        ...{ pagedShadow: 1, pagedShadowBudgetMs },
-        rules: resolveSettings(DYNAMIC_RESOLUTION_RULES, {}),
-        cpuMs: 0,
-      }
+      f = fractionParts({}, { edgeBudgetMs, pagedShadowBudgetMs })
     h.ignore = 0
     recordFrame(h, f, 5, 1, 4, 6)
     return [h.gpuMs[0], h.gpuMs[16], h.gpuMs[32]]

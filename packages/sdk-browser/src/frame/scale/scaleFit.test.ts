@@ -5,7 +5,14 @@
 // presented intervals and fits the scale to it by the area ratio (`createScaleControl`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { fitting, HOLD_FRAMES, HZ120, refreshControl, simulate } from './scaleFit.fixture.ts'
+import {
+  fitting,
+  HOLD_FRAMES,
+  HZ120,
+  measured,
+  refreshControl,
+  simulate,
+} from './scaleFit.fixture.ts'
 import { HISTORY } from './scaleTargets.ts'
 import { NO_TIMING } from './dynamicResolution.ts'
 
@@ -123,12 +130,8 @@ for (const [hz, g, holds] of [
 /** An 'auto' control past its refresh measure, the edge budget 10 ms, and its images: each takes
  *  `ms` on the GPU in all, `edgeMs` for the cut and its raster, drawn at the fractions in force. */
 function budgeted() {
-  const control = refreshControl('auto'),
-    clock = { now: 0 }
-  for (let i = 0; i < 8; i++) {
-    control.tick((clock.now += HZ120), true)
-    control.hold()
-  }
+  const control = refreshControl('auto')
+  const clock = measured(control)
   control.edge.ask(10, 30)
   const image = (edgeMs: number, ms = 1, steered = true) => {
     control.tick((clock.now += HZ120), true)
@@ -188,12 +191,8 @@ test('after a reset of the history, a frame over its budget keeps the scale for 
   counted.image(1, 40)
   assert.ok(counted.control.wanted() < 1, 'moved past the hold')
   // A GPU time every tenth image: a second of images, far fewer times, ends it.
-  const control = refreshControl('auto'),
-    clock = { now: 0 }
-  for (let i = 0; i < 8; i++) {
-    control.tick((clock.now += HZ120), true)
-    control.hold()
-  }
+  const control = refreshControl('auto')
+  const clock = measured(control)
   let images = 0
   while (control.wanted() === 1 && images < 400) {
     control.tick((clock.now += HZ120), true)
@@ -205,13 +204,9 @@ test('after a reset of the history, a frame over its budget keeps the scale for 
 })
 
 test('the start-up hold keeps the page’s top: a throttling maximum of 70 % is never passed while the scale is held', () => {
-  const control = refreshControl('auto'),
-    clock = { now: 0 }
+  const control = refreshControl('auto')
   control.rules.dynamicResolutionThrottlingMaxPercent = 70
-  for (let i = 0; i < 8; i++) {
-    control.tick((clock.now += HZ120), true)
-    control.hold()
-  }
+  const clock = measured(control)
   const drawn: number[] = []
   for (let i = 0; i < 2 * HOLD_FRAMES; i++) {
     control.tick((clock.now += HZ120), true)
