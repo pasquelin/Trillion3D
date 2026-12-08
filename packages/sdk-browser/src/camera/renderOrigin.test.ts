@@ -39,10 +39,11 @@ function sameNumbers(actual: ArrayLike<number>, expected: ArrayLike<number>, lab
 /** What a frame sends to the cut kernel for a scene offset by `offset`: the sixteen
  *  single-precision numbers of a world matrix brought back to the eye, and the camera uniforms. */
 function sentAt(offset: readonly [number, number, number]) {
-  const camera = G.perspectiveCamera(55, 16 / 9, 0.5, 1000)
-  camera.position.set(EYE[0] + offset[0], EYE[1] + offset[1], EYE[2] + offset[2])
-  camera.lookAt(TARGET[0] + offset[0], TARGET[1] + offset[1], TARGET[2] + offset[2])
-  camera.updateMatrixWorld(true)
+  const camera = G.aimed(
+    G.perspectiveCamera(55, 16 / 9, 0.5, 1000),
+    EYE.map((v, k) => v + offset[k]),
+    TARGET.map((v, k) => v + offset[k]),
+  )
   const cam = engineCamera(camera)
   const world = new Matrix4()
     .makeRotationY(0.7)
@@ -70,9 +71,7 @@ test('the published frame origin is the eye world position, not a zero', () => {
 })
 
 test('camera at the world origin: nothing changes by a bit', () => {
-  const camera = G.perspectiveCamera(55, 16 / 9, 0.5, 1000)
-  camera.lookAt(TARGET[0], TARGET[1], TARGET[2])
-  camera.updateMatrixWorld(true)
+  const camera = G.aimed(G.perspectiveCamera(55, 16 / 9, 0.5, 1000), [0, 0, 0], TARGET)
   const cam = engineCamera(camera)
   sameNumbers(cam.eye, [0, 0, 0], 'the eye is at world zero')
   sameNumbers(cam.viewRelative, cam.view, 'the relative view IS the view')
