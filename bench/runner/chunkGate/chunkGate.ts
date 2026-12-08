@@ -19,10 +19,10 @@
 // `--logs` is where each case's browser standard error and Chrome's crash dumps (`crash/`) go, a
 // folder of the system's temporary one by default.
 //
-// Chromium is the system Chrome of the bench (`launchChromeServer`), logging on its standard error
-// (`--enable-logging=stderr --v=1`) and writing crash dumps; Firefox and WebKit run too where
-// Playwright's own builds are installed (`npx playwright install firefox webkit`), else are skipped
-// with the reason printed. The browser runs under the machine's bench lock.
+// Chromium is the bench's headless Chrome, Chrome for Testing (`launchChromeServer`), logging on
+// its standard error (`--enable-logging=stderr --v=1`) and writing crash dumps; Firefox and WebKit
+// run too where Playwright's own builds are installed (`npx playwright install firefox webkit`),
+// else are skipped with the reason printed. The browser runs under the machine's bench lock.
 import { existsSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -55,8 +55,8 @@ const dir = resolve(options.logs ?? join(tmpdir(), 'trillion3d-chunk-gate'))
 const logs: Logs = { dir, crashes: join(dir, 'crash') }
 mkdirSync(logs.crashes, { recursive: true })
 
-/** The system Chrome, its logging on its standard error and its crash dumps under `logs.crashes`
- *  — Playwright turns them off by default (`--disable-breakpad`). */
+/** The bench's headless Chrome, its logging on its standard error and its crash dumps under
+ *  `logs.crashes` — Playwright turns them off by default (`--disable-breakpad`). */
 const CHROME: Launcher = {
   label: 'chrome',
   type: chromium,
@@ -67,7 +67,7 @@ const CHROME: Launcher = {
       ignoreDefaultArgs: ['--disable-breakpad'],
     }),
 }
-/** The browsers past the system Chrome: Playwright's own, where installed. */
+/** The browsers past Chrome: Playwright's own, where installed. */
 const OTHERS: Launcher[] = [firefox, webkit].map((type) => ({
   label: type.name(),
   type,
