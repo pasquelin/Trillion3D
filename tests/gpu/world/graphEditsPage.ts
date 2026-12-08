@@ -12,7 +12,6 @@ import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import { sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
-import { pipelinesSettled } from '../../../packages/sdk-browser/src/lighting/deferred/compileLedger.ts'
 import {
   pipelinesKept,
   programModulesLive,
@@ -21,7 +20,7 @@ import { sharedGpuDevice } from '../../../packages/sdk-browser/src/gpu/core/sess
 import { collectUntil } from '../../../packages/sdk-core/src/runtime/collect.fixture.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { HALF_PI } from '../../../packages/math/src/constants.ts'
-import { changed, flatWorld, type Look, type World } from './appendProof.ts'
+import { changed, flatWorld, HELD_LIGHT, settled, type Look, type World } from './appendProof.ts'
 
 /** The graphs of new shapes given in turn. */
 const ROUNDS = 10
@@ -65,16 +64,6 @@ function movedShaped(seed: number) {
   return g
 }
 
-/** A lit world that holds its image as the shadow proofs' do: its sequences frozen, its exposure
- *  fixed, no occlusion, reflection nor bounce gathering over the frames. */
-const HELD_LIGHT = {
-  freezeTemporalSequences: true,
-  exposureMethod: 'manual',
-  exposureApplyPhysicalCamera: false,
-  ambientOcclusionIntensity: 0,
-  reflectionQuality: 'off',
-} as Parameters<typeof flatWorld>[1]
-
 /** The pipelines `device` is asked to compile from now on, counted. */
 function countCompiles(device: GPUDevice) {
   const counted = { compiles: 0, labels: [] as string[] }
@@ -88,14 +77,6 @@ function countCompiles(device: GPUDevice) {
     )
   }
   return counted
-}
-
-/** `world` drawn until the compiles its device was asked landed and its image settled. */
-export async function settled(world: World, device: GPUDevice, image: string) {
-  image = await changed(world, image, LOOK)
-  for (let landing = pipelinesSettled(device); landing; landing = pipelinesSettled(device))
-    await landing
-  return changed(world, image, LOOK)
 }
 
 /** The sun of a lit proof. */
@@ -193,7 +174,7 @@ async function edited(parts: readonly Edited[], lit: boolean, bounce = false) {
     for (let round = 1; round <= ROUNDS; round++) {
       lastEdit = performance.now()
       give(round)
-      image = await settled(world, device, image)
+      image = await settled(world, device, image, LOOK)
       // The collector run till nothing grew past the warm edits — its twenty turns through them.
       const warm = kept[WARM - 1]
       await collectUntil(
@@ -210,7 +191,7 @@ async function edited(parts: readonly Edited[], lit: boolean, bounce = false) {
     const sinceLastEdit = performance.now() - lastEdit
     const counted = countCompiles(device)
     give(ROUNDS - 1)
-    await settled(world, device, image)
+    await settled(world, device, image, LOOK)
     return {
       kept,
       back: counted.compiles,
