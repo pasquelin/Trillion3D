@@ -2,8 +2,8 @@
 // helper each, whatever the package; the collector itself (`gcOf`) read in the maths, whose tests
 // import nothing outside the package, and handed on from here.
 import { PerformanceObserver } from 'node:perf_hooks'
-import { getHeapStatistics } from 'node:v8'
 import { allocatedBy, gcOf } from '../../../math/src/collector.fixture.ts'
+import { minOf } from '../../../math/src/sequence/lists.ts'
 
 export { allocatedBy, gcOf }
 
@@ -26,20 +26,28 @@ export async function collectUntil(gone: () => boolean, turns = 20, ms = 0) {
   return false
 }
 
-/** The least the heap grew over `rounds` rounds of `measured` calls of `run`, each after `warm`
- *  calls and a collection: what a path run each frame allocates, the noise of a collection that
- *  falls inside a round taken out by the least. */
+/** Rounds a measure goes on past its first ones until the last two read alike, and how far
+ *  apart two rounds that read alike lie, in bytes: the heap's own accounting noise. */
+const MOST_ROUNDS = 20,
+  ALIKE = 1024
+
+/** The least bytes a round of `measured` calls of `run` allocates (`allocatedBy`), each round after
+ *  `warm` calls and a collection: what a path run each frame allocates, every byte of a round
+ *  counted, a collection in it or not. A round counts once the optimiser settled: the rounds go
+ *  on past the first `rounds` until the last two read alike — within `ALIKE` bytes —,
+ *  `MOST_ROUNDS` at most; a round it was still compiling in only adds, and the least is read.
+ *  The stop reads the rounds alone, never the bound a test asserts. */
 export function leastHeapGrowth(run: () => void, measured = 10_000, warm = 20_000, rounds = 5) {
   collector ??= gcOf()
-  let least = Infinity
-  for (let round = 0; round < rounds; round++) {
+  const read: number[] = []
+  const settled = () =>
+    read.length >= rounds && Math.abs(read[read.length - 1] - read[read.length - 2]) <= ALIKE
+  while (read.length < MOST_ROUNDS && !settled()) {
     for (let at = 0; at < warm; at++) run()
     collector()
-    const before = getHeapStatistics().used_heap_size
-    for (let at = 0; at < measured; at++) run()
-    least = Math.min(least, getHeapStatistics().used_heap_size - before)
+    read.push(allocatedBy(run, measured))
   }
-  return least
+  return minOf(read)
 }
 
 /** The bytes the heap grew by over `frames` runs of `frame`, and the collections that started while
