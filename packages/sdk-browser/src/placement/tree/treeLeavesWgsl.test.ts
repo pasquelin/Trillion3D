@@ -25,6 +25,7 @@ import {
 } from '../../geometry/dag/placement/placementTree.ts'
 import { generated, pair } from '../compose/composeDoubles.fixture.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
+import { largestAxisScale } from '../../../../math/src/vector/vector.ts'
 import { fromF64Words } from '../../../../math/src/float/bits.ts'
 import { PLACEMENT_FADE_SHIFT } from '../../geometry/dag/info/placementInfoLayout.ts'
 
@@ -109,10 +110,10 @@ test('an instance’s leaf holds its group’s ball and error as its world carri
     // scale the cut's own test takes (`placedScale`).
     const m = roots[w].world.elements,
       [x, y, z, r] = parent!.sphere,
-      scale = [0, 4, 8].map((c) => Math.hypot(m[c], m[c + 1], m[c + 2]))
+      scale = largestAxisScale(m)
     const exact = [0, 1, 2].map((i) => m[i] * x + m[4 + i] * y + m[8 + i] * z + m[12 + i])
-    const radius = r * maxOf(scale),
-      error = parent!.error * maxOf(scale),
+    const radius = r * scale,
+      error = parent!.error * scale,
       far = maxOf(exact.map(Math.abs)) + radius
     const off = Math.hypot(...exact.map((v, i) => leaf.centre[i] - v))
     assert.ok(off + radius <= leaf.radius, `placement ${w}: the ball holds the group's`)
