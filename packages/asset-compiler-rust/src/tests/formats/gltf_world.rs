@@ -27,7 +27,7 @@ const EXPECTED: [Triangle; 3] = [
 const LAMP: [f64; 3] = [10.0, 2.0, -2.0];
 
 fn close(a: &[f64], b: &[f64]) -> bool {
-    a.len() == b.len() && a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1e-5)
+    crate::tests::base::close(a, b, 1e-5)
 }
 
 /// The committed fixture: its document and its binary.

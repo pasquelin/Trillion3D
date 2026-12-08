@@ -80,5 +80,5 @@ pub(in crate::tests) fn normals(run: &GoldenRun, gltf: &Value, part: &Value) -> 
 
 /// Do two normals look alike to the millionth?
 pub(in crate::tests) fn close(found: [f32; 3], wanted: [f32; 3]) -> bool {
-    (0..3).all(|axis| (found[axis] - wanted[axis]).abs() < 1e-6)
+    crate::tests::base::close(&found, &wanted, 1e-6)
 }

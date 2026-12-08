@@ -1,4 +1,14 @@
 use super::*;
+use trillion3d_math::scalar::real::Real;
+
+/// Whether `found` holds as many numbers as `wanted`, each nearer its own than `within`.
+pub(crate) fn close<T: Real + PartialOrd>(found: &[T], wanted: &[T], within: T) -> bool {
+    found.len() == wanted.len()
+        && found
+            .iter()
+            .zip(wanted)
+            .all(|(&a, &b)| (a - b).abs() < within)
+}
 pub(super) fn fixture() -> (PathBuf, Options) {
     fixture_named("mesh.gltf", "mesh.bin")
 }
