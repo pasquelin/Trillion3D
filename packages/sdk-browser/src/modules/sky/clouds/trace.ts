@@ -89,9 +89,9 @@ export const createCloudTracePass = (
       air: CLOUD_TRACE_AIR,
       cloud: cloudTraceLayoutEntries(key),
       extra: cloudTraceHasExtra(key) ? cloudTraceExtraLayoutEntries(key) : undefined,
-      code: cloudTraceProgram(key, shape),
-      entry: CLOUD_TRACE_ENTRY,
       label: key.faces ? FACES_TRACE_LABEL : TRACE_LABEL,
     },
     shape,
+    cloudTraceProgram(key, shape),
+    CLOUD_TRACE_ENTRY,
   )
