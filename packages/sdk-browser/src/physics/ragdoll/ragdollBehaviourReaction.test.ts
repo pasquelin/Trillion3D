@@ -9,9 +9,10 @@ import { FRONT, HUMANOID, STEP } from './ragdollBehaviour.fixture.ts'
 import { SETTLE } from './ragdollBehaviourBodies.fixture.ts'
 import { at, n, seconds, tuned } from './ragdollBehaviourBody.fixture.ts'
 import { standingBody } from './ragdollBehaviourShot.fixture.ts'
-import { massOf, solesHeight, stepsOf } from './ragdollBehaviourStand.fixture.ts'
+import { solesHeight, stepsOf } from './ragdollBehaviourStand.fixture.ts'
 import { shove, STEPS_ONCE } from './ragdollReflexes.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
+import { massOf } from './ragdollBehaviourObjects.fixture.ts'
 
 /** A shove whose first step, a reaction late, lands short of its capture point: a row of steps
  *  (`STEPS_ONCE`, the one that steps it once, puts its capture point some 0.2 m ahead, past its
