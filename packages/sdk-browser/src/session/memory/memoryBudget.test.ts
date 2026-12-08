@@ -4,9 +4,9 @@ import { DEFAULT_CACHED_BYTES } from '../../geometry/streaming/pageCache.ts'
 // they were.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { effect } from '../../../../sdk-core/src/world/effect/index.ts'
-import { createWebgpuEffects, frameOf } from '../../modules/effects/kit.fixture.ts'
+import { frameOf } from '../../modules/effects/kit.fixture.ts'
+import { input, loaded } from '../../modules/effects/webgpuEffects.fixture.ts'
 import { effectChainBytesAt } from '../../modules/effects/world/engine.ts'
 import { createKindSettings, type OverlayFrame } from '../../modules/effects/engine.ts'
 import {
@@ -18,7 +18,6 @@ import { BOUNCE_PROBE_BYTES, SHADOW_POOL_BYTES } from './shadowBudgetBytes.ts'
 import { DEFAULT_GPU_BUDGET, EFFECT_TARGET_BYTES } from './budget.fixture.ts'
 import { MIB } from '../../../../math/src/constants.ts'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
-import { createFinish } from '../../post/finish/finish.ts'
 import { createWorldEffects } from '../../../../sdk-core/src/world/effect/defaultChain.ts'
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
 
@@ -35,23 +34,10 @@ const chain = [
 test('the default reserve is the target rule on a 3840 × 2160 canvas, the most a chain holds', async () => {
   assert.deepEqual(DEFAULT_BUDGET_CANVAS, { width, height })
   assert.equal(EFFECT_TARGET_BYTES, effectChainBytesAt(width, height))
-  const gpu = fakeDevice()
-  const webgpu = createWebgpuEffects(gpu.device, (error) => assert.fail(String(error)))
-  const input = {} as GPUTextureView,
-    encoder = gpu.device.createCommandEncoder()
-  const finish = createFinish(gpu.device)
-  const framed = () => {
-    finish.scene.begin(encoder, input, width, height)
-    // The grain's texture too, which the finishing makes where the grain is drawn.
-    const layers = finish.groupFor(false, undefined, true)
-    return {
-      scene: finish.scene,
-      bare: finish.bare,
-      layers,
-      local: false,
-      uniform: finish.uniform,
-    }
-  }
+  const { gpu, effects: webgpu, finish, frame: framing } = await loaded()
+  const encoder = gpu.device.createCommandEncoder()
+  // The grain's texture too, which the finishing makes where the grain is drawn.
+  const framed = () => framing(encoder, width, height, false, true)
   webgpu.encode(encoder, chain, input, width, height, framed())
   await webgpu.settled()
   webgpu.encode(encoder, chain, input, width, height, framed())
@@ -142,21 +128,10 @@ test('a chain with no depth of field reads none of its settings, one with it rea
 })
 
 test('the pass targets a chain gives back are retired with the frame that may still name them', async () => {
-  const gpu = fakeDevice()
-  const webgpu = createWebgpuEffects(gpu.device, (error) => assert.fail(String(error)))
-  const [input, encoder] = [{} as GPUTextureView, gpu.device.createCommandEncoder()]
-  const finish = createFinish(gpu.device)
-  const draw = (passes: typeof chain) => {
-    finish.scene.begin(encoder, input, 64, 32)
-    const layers = finish.groupFor(false)
-    webgpu.encode(encoder, passes, input, 64, 32, {
-      scene: finish.scene,
-      bare: finish.bare,
-      layers,
-      local: false,
-      uniform: finish.uniform,
-    })
-  }
+  const { gpu, effects: webgpu, frame } = await loaded()
+  const encoder = gpu.device.createCommandEncoder()
+  const draw = (passes: typeof chain) =>
+    webgpu.encode(encoder, passes, input, 64, 32, frame(encoder, 64, 32))
   draw(chain.slice(0, 2))
   await webgpu.settled()
   draw(chain.slice(0, 2))
