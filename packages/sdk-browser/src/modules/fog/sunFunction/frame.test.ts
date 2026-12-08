@@ -50,8 +50,9 @@ function sunUnderFog() {
   const graph = material.graph('lightPattern')
   graph.output('emissive', graph.multiply(graph.constant(1, 1, 1), graph.time()))
   const pulse = material.lightPattern({ graph })
-  // The sun holds the material it wears, as a light does (`lightPatternSettings.ts`): its record
-  // names it by an id, held weakly (`lightPatternMaterialOf`), so a material nothing holds is let go.
+  // The sun holds the material it wears, as a Light holds the one it wears
+  // (`lightPatternSettings.ts`: the Light's state keeps `material`): its record names it by an id, held
+  // weakly (`lightPatternMaterialOf`), so a material nothing holds is let go.
   const sun = {
     kind: 'directional',
     direction: [0, -1, 0],
@@ -193,6 +194,9 @@ test("the function's program compiling after the session's first image holds no 
   const read = swapsSettled(gpu.device)
   assert.ok(read, "a page's read waits for it")
   await read
+  // A turn of its own past the landing, the collector run in it: a read settled by its promises
+  // alone ends in the job that drew the image, which still holds what the image read.
+  await landed()
   assert.deepEqual(told, [CAUSE.programLanded], 'its landing draws the view again, once')
   image()
   assert.equal(sunFogWaiting(rt), true, 'drawn: the volume takes it in')
