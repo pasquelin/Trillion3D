@@ -108,8 +108,9 @@ export function createFrameHold(values: number, seenAt: number) {
     /** The frame entry read this view's camera moved: its pose, its projection or the viewport it
      *  is drawn at (`CAUSE.viewMoved`), or another camera or a cut its host asked (`cameraCut`,
      *  `enterFrame`). Never a view setting — the depth range or the quality threshold alone
-     *  (`viewQuality`), a camera post-process, … — nor a break the engine asks itself
-     *  (`cutView`, `placeMainView`), which move the view revision alone. */
+     *  (`viewQuality`), a camera post-process, … — nor a break the engine asks itself (`cutView`,
+     *  a mirror drawn, targets made, the main view placed at its size, …), which move the view
+     *  revision alone; a place at a new size moves the viewport, read here. */
     cameraMoved() {
       cameraMoves++
     },
