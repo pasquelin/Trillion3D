@@ -29,10 +29,12 @@ const OFFERED = [
   'depth-clip-control',
 ]
 
-test('the device asks exactly the optional features the adapter offers, and publishes them', async () => {
-  const { adapter, asked } = adapterOffering(OFFERED)
-  const device = await requestExplorerDevice(adapter, [])
-  assert.deepEqual(asked, [
+// The features asked: every one the adapter offers, or those the URL does not force off
+// (`?trillion3dGpuFeaturesOff=subgroups,%20shader-f16`, as written: a name keeps its spaces).
+for (const [name, off, kept] of [
+  [
+    'the device asks exactly the optional features the adapter offers, and publishes them',
+    [],
     [
       'subgroups',
       'shader-f16',
@@ -40,20 +42,20 @@ test('the device asks exactly the optional features the adapter offers, and publ
       'float32-filterable',
       'texture-compression-bc',
     ],
-  ])
-  assert.deepEqual(grantedGpuFeatures(device), asked[0])
-})
+  ],
+  [
+    'a feature the URL forces off is neither asked for nor published',
+    ['subgroups', ' shader-f16'],
+    ['depth-clip-control', 'float32-filterable', 'texture-compression-bc'],
+  ],
+] as const)
+  test(name, async () => {
+    const { adapter, asked } = adapterOffering(OFFERED)
+    const device = await requestExplorerDevice(adapter, [...off])
+    assert.deepEqual(asked, [kept])
+    assert.deepEqual(grantedGpuFeatures(device), kept)
+  })
 
-test('a feature the URL forces off is neither asked for nor published', async () => {
-  const { adapter, asked } = adapterOffering(OFFERED)
-  // `?trillion3dGpuFeaturesOff=subgroups,%20shader-f16`, as written: a name keeps its spaces.
-  const device = await requestExplorerDevice(adapter, ['subgroups', ' shader-f16'])
-  const kept = ['depth-clip-control', 'float32-filterable', 'texture-compression-bc']
-  assert.deepEqual(asked, [kept])
-  assert.deepEqual(grantedGpuFeatures(device), kept)
-})
-
-// The device carries the adapter's own colour bytes, whatever the engine's widest pass.
 test("the device asks the adapter's own colour bytes per sample, above or at WebGPU's default", async () => {
   for (const offered of [128, 64, 32]) {
     const { adapter, limitsAsked } = adapterOffering([], {
