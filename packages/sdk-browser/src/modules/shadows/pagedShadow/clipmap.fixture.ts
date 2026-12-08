@@ -1,5 +1,10 @@
 // The sun's clipmap tests' camera and light-space helpers.
-import { createPagedShadowClipmap, type PagedShadowClipmap } from './clipmap.ts'
+import {
+  createPagedShadowClipmap,
+  type PagedShadowClipmap,
+  type PagedShadowDirectionalLightInput,
+  type PagedShadowViewport,
+} from './clipmap.ts'
 import {
   PAGED_SHADOW_DEFAULT_MAPS,
   PAGED_SHADOW_DEFAULT_SHADOWS,
@@ -27,17 +32,20 @@ export const mapsOf = (changes: Partial<typeof PAGED_SHADOW_DEFAULT_SHADOWS>, fr
     sceneFrame: frame,
   }) as PagedShadowMapSettings
 
+/** The clipmap of `light` (the tests' sun) under `maps`, seen from `eye` through the tests' camera
+ *  and `viewport` (a width alone: a square one). */
 export function frame(
   cache: PagedShadowCacheManager,
   eye: number[],
-  width = 1024,
+  viewport: number | PagedShadowViewport = 1024,
   maps: PagedShadowMapSettings = mapsOf({}),
+  light: PagedShadowDirectionalLightInput = SUN,
 ) {
   return createPagedShadowClipmap(
     cache,
-    SUN,
+    light,
     { view: VIEW, projection: PROJECTION, perspective: true, eye },
-    { width, height: width },
+    typeof viewport === 'number' ? { width: viewport, height: viewport } : viewport,
     maps,
   )
 }
@@ -92,14 +100,7 @@ export function firstPersonFrames(
   let own!: PagedShadowClipmap
   for (let n = 0; n < frames; n++) {
     cache.frameStamp = n
-    const camera = { view: VIEW, projection: PROJECTION, perspective: true, eye: [0, 0, 0] }
-    own = createPagedShadowClipmap(
-      cache,
-      { ...SUN, firstPerson: true },
-      camera,
-      { width: 1024, height: 1024 },
-      maps,
-    )
+    own = frame(cache, [0, 0, 0], 1024, maps, { ...SUN, firstPerson: true })
     own.cacheEntry.markRendered(n)
   }
   return own

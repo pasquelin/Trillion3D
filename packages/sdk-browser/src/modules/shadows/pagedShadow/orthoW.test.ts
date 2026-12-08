@@ -12,11 +12,11 @@ import { pagedShadowPixelPageMarkingWgsl } from '../../../lighting/shadows/paged
 import { projectionKit } from './projection/projectionKit.fixture.ts'
 import { orthographicProjection } from '../../../../../math/src/projection/camera.ts'
 import { pagedShadowLayout } from '../../../lighting/shadows/pagedShadow/layout.ts'
-import { mapsOf } from './clipmap.fixture.ts'
-import { PAGED_SHADOW_DEFAULT_SHADOWS } from '../../../lighting/shadows/pagedShadow/mapSettings.ts'
-
-const PROJECTION = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, 0, 0, -0.1, 0]
-const VIEW = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+import { frame, mapsOf, VIEW } from './clipmap.fixture.ts'
+import {
+  PAGED_SHADOW_DEFAULT_MAPS,
+  PAGED_SHADOW_DEFAULT_SHADOWS,
+} from '../../../lighting/shadows/pagedShadow/mapSettings.ts'
 
 test("every clipmap level's UV matrix has the w row (0, 0, 0, 1), exactly in f32", () => {
   let levels = 0
@@ -31,12 +31,10 @@ test("every clipmap level's UV matrix has the w row (0, 0, 0, 1), exactly in f32
       [1234.5, 87.25, -9876.125],
       [-3e4, 500, 2e4],
     ]) {
-      const clipmap = createPagedShadowClipmap(
-        new PagedShadowCacheManager(),
-        { id: 'sun', direction },
-        { view: VIEW, projection: PROJECTION, perspective: true, eye },
-        { width: 1024, height: 1024 },
-      )
+      const clipmap = frame(new PagedShadowCacheManager(), eye, 1024, PAGED_SHADOW_DEFAULT_MAPS, {
+        id: 'sun',
+        direction,
+      })
       for (const { projectionData } of clipmap.cacheEntry.mapCaches) {
         const m = Float32Array.from(projectionData.shiftedToMapUv)
         assert.deepEqual([m[3], m[7], m[11], m[15]].map(Math.abs), [0, 0, 0, 1])
