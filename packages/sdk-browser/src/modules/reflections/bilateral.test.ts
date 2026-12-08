@@ -7,7 +7,7 @@ import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { REFLECTION_BILATERAL_WGSL } from './bilateralWgsl.ts'
 import { wgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
-import { type Vec3, filtered, history } from './bilateralTop.fixture.ts'
+import { type Vec3, filtered, history, reflected } from './bilateralTop.fixture.ts'
 import { near } from '../../../../math/src/float/near.fixture.ts'
 
 test('a converged, quiet pixel keeps its own history, reading nothing more, and so does a mirror, whatever its spread', () => {
@@ -108,11 +108,7 @@ test('a neighbour is the pixel plus the tap’s offset and a half, cut to a whol
 })
 
 test('the neighbours read are the setting’s, twice as many over the images plus one while young, never fewer: eight at none, six at half an image, four from one on', () => {
-  const read = (count: number) => {
-    const taps: number[][] = []
-    filtered({ own: history(0.5, 0, count), other: history(2, 0, 12), read: taps })
-    return taps.length
-  }
+  const read = (count: number) => reflected(0.5, count).reads
   assert.deepEqual([read(0), read(0.5), read(1), read(3)], [8, 6, 4, 4])
 })
 

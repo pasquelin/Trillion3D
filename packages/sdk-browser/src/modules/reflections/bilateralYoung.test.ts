@@ -6,21 +6,8 @@ import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { REFLECTION_SURFACES_WGSL } from '../../lighting/reflections/surfacesWgsl.ts'
-import { filtered, history } from './bilateralTop.fixture.ts'
+import { reflected } from './bilateralTop.fixture.ts'
 
-/** A pixel whose history holds `count` images, its spread `spread` (none: quiet), its neighbours twice as bright: what it reflects
- *  and how many neighbours it read. */
-function reflected(rough: number, count: number, spread = 0, more: object = {}) {
-  const read: number[][] = []
-  const value = filtered({
-    own: history(0.5, spread, count),
-    other: history(2, 0, 12),
-    rough,
-    read,
-    ...more,
-  })
-  return { value, reads: read.length }
-}
 const OWN = { value: 0.5, reads: 0 }
 
 /** The material's 0.02 as the rays trace it under a bias of 0.1 (`reflectionSmoothed`, the shipped text). */
