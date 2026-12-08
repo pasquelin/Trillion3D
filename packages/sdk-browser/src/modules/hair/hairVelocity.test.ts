@@ -46,6 +46,18 @@ async function drawWithVelocity(session: ReturnType<typeof litSession>) {
   await draw(session.backend, 1)
 }
 
+/** The strands' velocity patch `groom`'s session made, prepared and drawn until the velocity stage
+ *  runs (`drawWithVelocity`), the session closed after. */
+async function groomVelocity(groom: ReturnType<typeof groomSession>) {
+  try {
+    await groom.session.backend.prepare()
+    await drawWithVelocity(groom.session)
+    return strandsVelocity(groom.session.gpu)
+  } finally {
+    groom.session.close()
+  }
+}
+
 test("a session whose cache carries no strands compiles nothing of their velocity's patch, their code arrived or not", async () => {
   await withHairCode(async (served) => {
     // Their code arrived, as another session of the page fetched it: its ask runs at every entry.
@@ -63,16 +75,9 @@ test("a session whose cache carries no strands compiles nothing of their velocit
 })
 
 test("a session whose strands are on has their velocity's patch asked by their code", async () => {
-  await withHairCode(async () => {
-    const groom = groomSession()
-    try {
-      await groom.session.backend.prepare()
-      await drawWithVelocity(groom.session)
-      assert.deepEqual(strandsVelocity(groom.session.gpu), { pipelines: 3, layouts: 1 })
-    } finally {
-      groom.session.close()
-    }
-  })
+  await withHairCode(async () =>
+    assert.deepEqual(await groomVelocity(groomSession()), { pipelines: 3, layouts: 1 }),
+  )
 })
 
 test("a session whose hair module is off asks nothing of their velocity's patch, their code arrived and the strands on", async () => {
@@ -80,13 +85,7 @@ test("a session whose hair module is off asks nothing of their velocity's patch,
     // Their code arrived, as another session of the page fetched it: its ask runs at every entry.
     await served.demand.load()
     const groom = groomSession(true, { hairGate: { drawn: false } })
-    try {
-      await groom.session.backend.prepare()
-      await drawWithVelocity(groom.session)
-      assert.deepEqual(strandsVelocity(groom.session.gpu), { pipelines: 0, layouts: 0 })
-      assert.equal(groom.reads(), 0, "the strands' file never read")
-    } finally {
-      groom.session.close()
-    }
+    assert.deepEqual(await groomVelocity(groom), { pipelines: 0, layouts: 0 })
+    assert.equal(groom.reads(), 0, "the strands' file never read")
   })
 })
