@@ -6,7 +6,6 @@
 // too; a stand-in session following the word. And a module's declaration as its tests read it.
 import type { TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import type { ModuleDescriptor } from '../../../../sdk-core/src/modules/descriptor.ts'
 import type { Engine } from '../engine/types.ts'
 import {
   createWorldModules,
@@ -23,15 +22,6 @@ import {
   drawnUntil,
   type Drawing,
 } from '../../frame/slots/passSlot.fixture.ts'
-
-/** A module's declaration as its tests read it: its name, whether it runs by default, the modules
- *  it requires and its parts. */
-export const declared = ({ name, enabledByDefault, requires, parts }: ModuleDescriptor) => [
-  name,
-  enabledByDefault,
-  requires,
-  parts,
-]
 
 /** The world's modules over the life of the slot module `name`, on its gate made at the module's
  *  default (`SLOT_MODULES`), each turn told to `turned`; disposed after the test. */
