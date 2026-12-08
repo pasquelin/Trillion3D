@@ -5,6 +5,7 @@
  * state words (`RAGDOLL_STATE_WORDS`). Lengths in metres, a frame one fixed step.
  */
 import { NO_INDEX } from '../../../../math/src/constants.ts'
+import { minOf } from '../../../../math/src/sequence/lists.ts'
 import { OP } from '../../../../sdk-core/src/physics/layout.ts'
 import {
   DEFAULT_PENETRATION_SLOP,
@@ -265,6 +266,10 @@ export function lowestOf(ragdoll: Ragdoll, k: number) {
   const part = ragdoll.asset.parts[k]
   return centreOf(ragdoll, k).y - Math.abs(lineOf(ragdoll, k).y) * part.halfHeight - part.radius
 }
+
+/** The ground under `ragdoll` now: the lowest of its parts' lowest points (`lowestOf`). */
+export const lowestPoint = (ragdoll: Ragdoll) =>
+  minOf(ragdoll.parts.map((_, k) => lowestOf(ragdoll, k)))
 
 /** Jolt's contacts as the module makes its world (`PhysicsSettings`): how far ahead of a body they
  *  are found, m (`mSpeculativeContactDistance`), and the share of a part's radius a step must carry
