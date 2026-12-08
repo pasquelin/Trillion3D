@@ -7,7 +7,17 @@ import assert from 'node:assert/strict'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { resolveWorldStreaming } from '../../../../sdk-core/src/contracts/worldStreamingOptions.ts'
-import { between, cellUrl, io, noBudget, settled, sizedWhole, world } from './cells.fixture.ts'
+import {
+  between,
+  cellUrl,
+  cutStandIn,
+  io,
+  noBudget,
+  rested,
+  settled,
+  sizedWhole,
+  world,
+} from './cells.fixture.ts'
 import { rowCell } from './rowCells.ts'
 import { sourceAlong as sourceAt } from './sourceSet.fixture.ts'
 import type { PartitionFeed } from './sourceFeed.ts'
@@ -15,23 +25,6 @@ import type { PartitionFeed } from './sourceFeed.ts'
 const ORIGIN = [0, 0, 0],
   AHEAD = [0, 0, -1]
 const refused = () => false
-
-/** Frames of `cells` till its plan rests: a cell placed after a frame's plan is drawn as the next
- *  plan says. */
-async function rested(
-  cells: ReturnType<typeof world>['cells'],
-  port: ReturnType<typeof io>['port'],
-) {
-  await settled(cells, ORIGIN, port, noBudget)
-  for (let frame = 0; frame < 3; frame++) cells.frame(ORIGIN, port, noBudget)
-}
-
-/** A world DAG's cells as a frame tells them, which draws nothing: the cut decides what draws. */
-const cutStandIn = () =>
-  ({
-    ...{ activated() {}, hlodEnabled() {}, solo: () => false },
-    ...{ blockingLoad() {}, fileShown: () => false },
-  }) as never
 
 /** Whether the far cell's row (cell 1) draws, and whether it draws as its HLOD 0 actor. */
 const farRow = ({ links }: ReturnType<typeof world>) => {
@@ -52,17 +45,17 @@ test('a cell a source only loads keeps its HLOD 0 actor drawn while a source act
     ;['near.json', 'far.json'].forEach((name) => held.add(cellUrl(name)))
     const feed: PartitionFeed = { revision: 0 }
     port.partition = feed
-    await rested(cells, port)
+    await rested(cells, ORIGIN, port)
     assert.deepEqual(farRow(partition), [1, true], `${cut}: the camera alone, its HLOD 0 actor`)
     // A source by it that only loads: its main cell loaded, its HLOD 0 actor still drawn.
     feed.sources = [sourceAt(5000, 'loaded')]
     feed.revision++
-    await rested(cells, port)
+    await rested(cells, ORIGIN, port)
     assert.deepEqual(farRow(partition), [1, true], `${cut}: a source that only loads`)
     // One that activates it: its source meshes.
     feed.sources = [sourceAt(5000, 'activated')]
     feed.revision++
-    await rested(cells, port)
+    await rested(cells, ORIGIN, port)
     assert.deepEqual(farRow(partition), [1, false], `${cut}: a source that activates`)
   }
 })
@@ -81,7 +74,7 @@ test('a cell placed for an HLOD 0 cell sources only load rests without a world D
     if (cut) port.world = cutStandIn()
     ;['near.json', 'far.json'].forEach((name) => held.add(cellUrl(name)))
     port.partition = { revision: 0, sources: [sourceAt(4000, state)] }
-    await rested(cells, port)
+    await rested(cells, ORIGIN, port)
     assert.deepEqual(farRow(partition), [drawn, true], `${state} ${cut}`)
     if (cut || state !== 'loaded') continue
     // Its world DAG packed later: from the next frame on, the cut decides; none rests.
@@ -118,7 +111,7 @@ test('a row that rests is written once: no row is written again while nothing mo
   ;['near.json', 'far.json'].forEach((name) => held.add(cellUrl(name)))
   // A source that only loads the far cell, which no source activates: it rests.
   port.partition = { revision: 0, sources: [sourceAt(5000, 'loaded')] }
-  await rested(cells, port)
+  await rested(cells, ORIGIN, port)
   assert.deepEqual(farRow(partition), [0, true], 'it rests')
   const written = updates.length
   for (let frame = 0; frame < 10; frame++) cells.frame(ORIGIN, port, noBudget)
@@ -132,10 +125,9 @@ test('a row that rests is written once: no row is written again while nothing mo
   // Let go while it rests, its row taken again — the last freed, the first taken — once the camera
   // reaches it and activates it: drawn.
   port.partition = { revision: 1, sources: [] }
-  await rested(cells, port)
+  await rested(cells, ORIGIN, port)
   assert.equal(farRow(partition), undefined, 'let go')
-  await settled(cells, between, port, noBudget)
-  for (let frame = 0; frame < 3; frame++) cells.frame(between, port, noBudget)
+  await rested(cells, between, port)
   assert.deepEqual(farRow(partition), [1, false], 'its row rests no more')
 })
 
