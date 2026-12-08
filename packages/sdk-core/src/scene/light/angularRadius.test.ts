@@ -5,7 +5,6 @@ import { writeLightFields, LIGHT_FIELD } from './fields.ts'
 import { lanesOf } from './lanes.fixture.ts'
 import { sameSceneLight } from './equal.ts'
 import { cloneSceneLight } from './clone.ts'
-import type { SceneLight } from './contracts.ts'
 import { HALF_PI } from '../../../../math/src/constants.ts'
 import { near } from '../../../../math/src/float/near.fixture.ts'
 import { temperatureFactor } from './blackBody.ts'
@@ -14,15 +13,18 @@ import { ATMOSPHERE_SLOT } from '../core/atmospherePack.ts'
 import { diskSolidAngle } from '../core/atmosphereOptics.ts'
 import { createSceneLightStore } from './store.ts'
 import { baseOf } from './fields.ts'
+import { sunLight } from './store.fixture.ts'
+import type { SceneLight } from './contracts.ts'
 
-const source: SceneLight = {
-  id: 'disk',
-  kind: 'directional',
-  color: [1, 1, 1],
-  intensity: 1,
-  direction: [0, -1, 0],
-  castsShadow: true,
-}
+const source = sunLight({ id: 'disk', castsShadow: true })
+/** The same light made a point 10 m in range at the origin, with `extra`: what only a sun may carry is refused on it. */
+const pointOf = (extra: Partial<SceneLight>): SceneLight => ({
+  ...source,
+  kind: 'point',
+  position: [0, 0, 0],
+  range: 10,
+  ...extra,
+})
 test('directional source angle is validated, copied and packed in radians', () => {
   const light = validateSceneLight({ ...source, angularRadius: 0.01 })
   const copy = cloneSceneLight(light)
@@ -34,17 +36,7 @@ test('directional source angle is validated, copied and packed in radians', () =
   assert.equal(validateSceneLight({ ...source, angularRadius: 0 }).angularRadius, 0)
   for (const angle of [-1, NaN, Infinity, HALF_PI])
     assert.throws(() => validateSceneLight({ ...source, angularRadius: angle }), /angularRadius/)
-  assert.throws(
-    () =>
-      validateSceneLight({
-        ...source,
-        kind: 'point',
-        angularRadius: 0.01,
-        position: [0, 0, 0],
-        range: 10,
-      }),
-    /angularRadius/,
-  )
+  assert.throws(() => validateSceneLight(pointOf({ angularRadius: 0.01 })), /angularRadius/)
 })
 
 test('the sun’s colour follows its temperature, its disk its tint, and the air reads both and the switches', () => {
@@ -103,17 +95,7 @@ test('the sun’s colour follows its temperature, its disk its tint, and the air
       () => validateSceneLight({ ...source, ...bad } as never),
       /sunDiskTint|temperatureKelvin|shadowsAir/,
     )
-  assert.throws(
-    () =>
-      validateSceneLight({
-        ...source,
-        kind: 'point',
-        position: [0, 0, 0],
-        range: 10,
-        shadowsAir: true,
-      }),
-    /shadowsAir/,
-  )
+  assert.throws(() => validateSceneLight(pointOf({ shadowsAir: true })), /shadowsAir/)
 })
 
 test('a sun whose disk is a point draws no disk: a radius of 0 is kept, a cosine of 1 and no luminance', () => {

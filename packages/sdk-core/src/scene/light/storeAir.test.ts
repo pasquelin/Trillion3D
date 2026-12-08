@@ -11,6 +11,7 @@ import { near } from '../../../../math/src/float/near.fixture.ts'
 import { validateSceneAtmosphere } from '../core/atmosphere.ts'
 import { ATMOSPHERE_SLOT } from '../core/atmospherePack.ts'
 import { FOG_SLOT } from '../core/fog.ts'
+import { sunLight } from './store.fixture.ts'
 
 test('the sun is held whatever the air: put out and on again, it is not forgotten', () => {
   const store = createSceneLightStore()
@@ -90,14 +91,7 @@ test('the air holds a light for each index, the brightest of its candidates; a l
 
 test('with no atmosphere the block holds the lights of the air as the clouds light a medium by them', () => {
   const store = createSceneLightStore()
-  const slot = store.add({
-    id: 'sun',
-    kind: 'directional',
-    direction: [0, -1, 0],
-    color: [1, 0.5, 0.25],
-    intensity: 4,
-    castsShadow: false,
-  })
+  const slot = store.add(sunLight({ color: [1, 0.5, 0.25], intensity: 4 }))
   const block = (at: number) => Array.from(store.atmospherePacked.subarray(at * 4, at * 4 + 4))
   assert.equal(block(ATMOSPHERE_SLOT.planet)[0], 0, 'no air')
   near(block(ATMOSPHERE_SLOT.sunDirection), [0, 0, 0, 0], 'no clouds ask: the block holds none')
@@ -115,14 +109,7 @@ test('with no atmosphere the block holds the lights of the air as the clouds lig
   store.remove('sun')
   near(block(ATMOSPHERE_SLOT.lightSlots), [-1, -1, 0, 0], 'removed: no slot, never the first')
   near(block(ATMOSPHERE_SLOT.sunIlluminance), [0, 0, 0, 0], 'and no illuminance')
-  store.add({
-    id: 'again',
-    kind: 'directional',
-    direction: [0, -1, 0],
-    color: [1, 1, 1],
-    intensity: 1,
-    castsShadow: false,
-  })
+  store.add(sunLight({ id: 'again' }))
   store.setAirlessSuns(false)
   near(
     block(ATMOSPHERE_SLOT.sunIlluminance),
