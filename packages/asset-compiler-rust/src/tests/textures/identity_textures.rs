@@ -24,10 +24,8 @@ pub(in crate::tests) fn png_sized(side: u32, colour: [u8; 4]) -> Vec<u8> {
 pub(in crate::tests) fn source_texturee() -> (PathBuf, Options, PathBuf) {
     let (root, options) = fixture();
     let mut gltf = read_gltf(&options);
-    gltf["images"] = json!([{"uri":"color.png"}]);
-    gltf["textures"] = json!([{"source":0}]);
-    gltf["materials"] = json!([{"pbrMetallicRoughness":{"baseColorTexture":{"index":0}}}]);
-    gltf["meshes"][0]["primitives"][0]["material"] = json!(0);
+    let material = json!({"pbrMetallicRoughness":{"baseColorTexture":{"index":0}}});
+    wear(&mut gltf, "color.png", material);
     write_gltf(&options, &gltf, None);
     let image = options.source.join("color.png");
     (root, options, image)
