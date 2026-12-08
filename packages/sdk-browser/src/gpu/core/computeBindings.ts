@@ -136,6 +136,14 @@ export const sequentialEntries = (
   first = 0,
 ): GPUBindGroupEntry[] => resources.map((resource, at) => ({ binding: first + at, resource }))
 
+/** The bind group of `layout` over `resources` in their order from binding 0
+ *  (`sequentialEntries`). */
+export const sequentialGroup = (
+  device: GPUDevice,
+  layout: GPUBindGroupLayout,
+  resources: readonly GPUBindingResource[],
+) => device.createBindGroup({ layout, entries: sequentialEntries(resources) })
+
 /** Layout entries of buffers of `types`, in their order from binding 0, seen by the compute stage:
  *  the layout of a kernel that binds buffers alone and numbers them as it lists them. */
 export const computeBufferEntries = (types: readonly GPUBufferBindingType[]) =>
