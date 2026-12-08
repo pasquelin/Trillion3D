@@ -28,12 +28,8 @@ fn corner(shaded: &[f32], rank: usize) -> [f32; 3] {
     [shaded[rank * 3], shaded[rank * 3 + 1], shaded[rank * 3 + 2]]
 }
 
-/// Do two normals look alike to a millionth?
-fn close(left: [f32; 3], right: [f32; 3]) -> bool {
-    crate::tests::base::close(&left, &right, 1e-6)
-}
-
 /// The slope of a roof side, of length one: it is the flat normal of each face of the roof.
+use crate::tests::base::alike_normals as close;
 use crate::tests::fixtures::{ROOF_LEFT, ROOF_RIGHT};
 
 // Behaviour: a sharp face keeps its own normal on each of its corners; two smooth faces that
