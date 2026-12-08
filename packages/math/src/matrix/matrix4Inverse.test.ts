@@ -2,11 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { invertMatrix4 } from './matrix4Inverse.ts'
 import { multiplyMatrix4 } from './matrix4.ts'
+import { translation } from './matrix4.fixture.ts'
 import { assertBits } from '../float/bits.fixture.ts'
 
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
-const translation = (x: number, y: number, z: number) =>
-  Float64Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1])
 
 test('invertMatrix4: inverts a translation, the product yields exactly the identity', () => {
   const m = translation(3, -5, 7)
