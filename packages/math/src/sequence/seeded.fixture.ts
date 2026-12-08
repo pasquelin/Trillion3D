@@ -5,6 +5,7 @@
  * generators are `random.ts`.
  */
 import { WORD_RANGE } from '../constants.ts'
+import { lcgRandom } from './random.ts'
 
 /** One step of the recurrence `x · 1103515245 + 12345` on `Math.imul`, wrapping: the state moved, as
  *  an unsigned word. */
@@ -42,4 +43,11 @@ export const lcgFloatRandom = (seed: number) => unit(lcgFloatWord(seed))
 export function lcgMaskedRandom(seed: number) {
   const word = run(lcgMaskedStep, seed)
   return () => word() / 0x7fffffff
+}
+
+/** The words of `lcgRandom` from `seed` (`x · 1664525 + 1013904223`, wrapping): each draw the stepped
+ *  state, read back whole from its fraction. */
+export function lcgWord(seed: number) {
+  const random = lcgRandom(seed)
+  return () => random() * WORD_RANGE
 }
