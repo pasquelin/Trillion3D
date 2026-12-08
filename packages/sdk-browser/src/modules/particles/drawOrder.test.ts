@@ -152,21 +152,22 @@ test("a world pool's clip is the view's from its anchor, and its inverse the vie
   assert.ok(first.unclip.every(Number.isNaN), `${first.unclip}`)
   const view = [1.2, 0.1, 0, 0, -0.2, 0.9, 0, 0, 0.05, 0.3, -1.001, -1, 3e3, -40, 5e3, 7e3]
   const local = new ParticleEmitter({ capacity: 1, space: 'local', origin: [2.5, 0, 0] }).pool
+  /** Each of `got` within a billionth of `want`'s, relative past 1. */
+  const near = (got: ArrayLike<number>, want: ArrayLike<number>, what: string) => {
+    for (let i = 0; i < want.length; i++)
+      assert.ok(Math.abs(got[i] - want[i]) <= 1e-9 * Math.max(1, Math.abs(want[i])), `${what} ${i}`)
+  }
   for (const viewProj of [view, view.map((x, i) => (i === 12 ? x + 1 : x))])
     for (const x of [0, 2.5, 1e4]) {
       // A local pool reads the image's matrix first: its clip is the view's from its place, and
       // the world pool's inverse is still the image's.
       const moved = matrixAtRenderOrigin(new Float64Array(16), viewProj, [2.5, 0, 0])
-      poolClip(local, viewProj).clip.forEach((c, i) =>
-        assert.ok(Math.abs(c - moved[i]) <= 1e-9 * Math.max(1, Math.abs(moved[i])), `local ${i}`),
-      )
+      near(poolClip(local, viewProj).clip, moved, 'local')
       const { clip, unclip } = poolClip(pool(x), viewProj)
       const at = matrixAtRenderOrigin(new Float64Array(16), viewProj, [x, 0, 0])
       assert.deepEqual([...clip], [...at])
       const direct = invertMatrix4(new Float64Array(16), at)
-      unclip.forEach((u, i) =>
-        assert.ok(Math.abs(u - direct[i]) <= 1e-9 * Math.max(1, Math.abs(direct[i])), `${x} ${i}`),
-      )
+      near(unclip, direct, `${x}`)
       const round = multiplyMatrix4(new Float64Array(16), unclip, clip)
       round.forEach((v, i) => assert.ok(Math.abs(v - (i % 5 === 0 ? 1 : 0)) < 1e-9))
     }
