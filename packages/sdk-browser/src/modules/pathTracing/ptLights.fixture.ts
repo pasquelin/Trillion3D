@@ -3,8 +3,7 @@
 // nothing.
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { PT_LIGHTS_WGSL } from './lightsWgsl.ts'
-
-type Vec3 = [number, number, number]
+import type { Vec3 } from '../../../../math/src/vector/vectorTuple.ts'
 
 /** What a sample of a light brings. */
 export interface LightSample {
