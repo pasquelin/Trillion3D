@@ -41,13 +41,13 @@ test('a surface whose graph is replaced in place keeps the record and the rows i
   assert.deepEqual(drawn(worn), { rows: tinted, record: tinted }, 'the rows and the record it wore')
   assert.equal(state.asked.length, 1, 'its move told once')
   assert.equal(table.follow(l), false, 'held: no row to write')
-  assert.equal(releasedOf(table), undefined, 'none released')
+  assert.deepEqual(releasedOf(table), [], 'none released')
   state.compiled = true
   assert.equal(table.follow(l), true, 'its rows are written again once its classes landed')
   const now = drawn(worn)
   assert.deepEqual(now, { rows: noisy, record: noisy }, 'the rows and the record it now wears')
   assert.deepEqual(releasedOf(table), [worn], 'released once')
-  assert.equal(releasedOf(table), undefined)
+  assert.deepEqual(releasedOf(table), [])
   // Held and released again, then the device dropped before a frame read it: no reader after it
   // hears it.
   state.compiled = false
@@ -57,7 +57,7 @@ test('a surface whose graph is replaced in place keeps the record and the rows i
   state.compiled = true
   table.follow(l)
   table.dispose()
-  assert.equal(releasedOf(table), undefined, 'the device dropped: none kept')
+  assert.deepEqual(releasedOf(table), [], 'the device dropped: none kept')
 })
 
 // A hold that ends on a program the device refused keeps the program its rows wore, and writes
@@ -125,7 +125,7 @@ test('a hold ended on a refused program waits for the classes the program worn m
   assert.equal(table.holding, true, 'held on: the two-sided class of the program worn')
   assert.ok(state.asked.length > told, 'its move onto the program worn told')
   assert.equal(twoSided(), false, 'its rows as worn')
-  assert.equal(releasedOf(table), undefined, 'none released')
+  assert.deepEqual(releasedOf(table), [], 'none released')
   state.compiled = true
   table.follow(l)
   assert.equal(table.holding, false, 'the hold ends once it landed')
