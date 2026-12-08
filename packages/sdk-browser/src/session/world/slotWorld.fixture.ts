@@ -8,7 +8,12 @@ import type { TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import type { ModuleDescriptor } from '../../../../sdk-core/src/modules/descriptor.ts'
 import type { Engine } from '../engine/types.ts'
-import { createWorldModules, type SlotGate, type SlotLife } from './worldModules.ts'
+import {
+  createWorldModules,
+  type ModuleName,
+  type SlotGate,
+  type SlotLife,
+} from './worldModules.ts'
 import { createSlotLife } from './slotLife.ts'
 import { SLOT_MODULES, type FilledModule, type SlotModule } from './slotModules.ts'
 import { standInWorld } from './standInSession.fixture.ts'
@@ -204,4 +209,17 @@ export function openedOffFollowed(t: TestContext, name: FilledModule) {
   // The modules off by default (the path tracing, the sampled lighting) are told as it opens too.
   const followed = told.said.slice(said).filter((one) => one === name)
   assert.deepEqual([followed.length, told.frames], [1, 0])
+}
+
+/** The stop of the module `name` has the world's open session (a stand-in, `standInWorld`) give
+ *  back what it holds of it, and asks it an image only where it held some. */
+export function stopAsksImageWhereHeld(t: TestContext, name: ModuleName) {
+  const { world, told } = standInWorld(t)
+  t.after(() => world.dispose())
+  world.modules.set(name, false)
+  assert.deepEqual([told.released, told.frames], [1, 1], 'given back, and an image asked')
+  world.modules.set(name, true)
+  told.held = false
+  world.modules.set(name, false)
+  assert.deepEqual([told.released, told.frames], [2, 1], 'none held: no image asked')
 }
