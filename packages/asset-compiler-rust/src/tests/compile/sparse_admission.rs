@@ -2,8 +2,9 @@ use super::*;
 
 /// A POSITION without `bufferView`, described only by a one-element sparse, but
 /// announcing `count` dense elements. Stored bytes fit in 28: three indices, one
-/// sparse index, one sparse value. The dense expansion is `count × 3` floats.
-fn sparse_position_fixture(count: u64) -> (PathBuf, Options) {
+/// sparse index, one sparse value. The dense expansion is `count × 3` floats. Compiled, it must be
+/// refused: the refusal.
+fn sparse_position_refusal(count: u64) -> crate::CompilerError {
     let (root, mut options) = fixture();
     let mut bin = Vec::new();
     for value in [0u32, 1, 2] {
@@ -21,7 +22,9 @@ fn sparse_position_fixture(count: u64) -> (PathBuf, Options) {
     write_gltf(&options, &gltf, Some(&bin));
     options.scope = "full".into();
     options.triangle_budget = 150000;
-    (root, options)
+    let error = compile(&options, |_| {}).expect_err("the sparse must be refused");
+    fs::remove_dir_all(root).expect("cleanup");
+    error
 }
 
 /// `count = 2^61` fits in a `usize`, so neither admission nor validation
@@ -29,23 +32,19 @@ fn sparse_position_fixture(count: u64) -> (PathBuf, Options) {
 /// by panicking.
 #[test]
 fn a01_a_sparse_position_of_2_pow_61_is_refused_without_panic() {
-    let (root, options) = sparse_position_fixture(1u64 << 61);
-    let error = compile(&options, |_| {}).expect_err("the hostile accessor must be refused");
+    let error = sparse_position_refusal(1u64 << 61);
     assert!(
         error.code == "INVALID_GLTF" || error.code == "RAM_ADMISSION_BUDGET_EXCEEDED",
         "{error}"
     );
-    fs::remove_dir_all(root).expect("cleanup");
 }
 
 /// A realistic sparse, whose dense expansion exceeds the 64 MiB budget
 /// without overflowing any integer, must be refused by admission and not allocated.
 #[test]
 fn a01_a_realistic_sparse_over_budget_is_refused_by_admission() {
-    let (root, options) = sparse_position_fixture(8_000_000);
-    let error = compile(&options, |_| {}).expect_err("the dense expansion exceeds the budget");
+    let error = sparse_position_refusal(8_000_000);
     assert_eq!(error.code, "RAM_ADMISSION_BUDGET_EXCEEDED", "{error}");
-    fs::remove_dir_all(root).expect("cleanup");
 }
 
 /// Two primitives of an 18,432-triangle grid, compiled with as many threads as 60 MiB of workers
