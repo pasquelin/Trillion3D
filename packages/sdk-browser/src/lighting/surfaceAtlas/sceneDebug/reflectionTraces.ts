@@ -142,7 +142,7 @@ function reflectionTraceText(
 
 /** What the reflection ray view keeps between images: the cursor's uniform, the kernel's result and its readback, made at the first image the view is shown. */
 export function createReflectionTraces(device: GPUDevice) {
-  const { query, found, words, table, reader, dispose } = createCursorProbe(
+  const { query, cursor, found, words, table, reader, submitted, dispose } = createCursorProbe(
     device,
     'reflection trace',
     FOUND_BYTES,
@@ -152,7 +152,7 @@ export function createReflectionTraces(device: GPUDevice) {
     query,
     found,
     reader,
-    cursor: new Float32Array(4),
+    cursor,
     surfaces: heldBindings(),
     views: heldBindings(),
   }
@@ -167,9 +167,8 @@ export function createReflectionTraces(device: GPUDevice) {
     ) => encodeReflectionTraces(device, kept, rt, encoder, sink, cursorAt, size),
     /** The text of the view, from the result as last read back (`reflectionTraceText`). */
     text: (): readonly string[] => reflectionTraceText(reader, words, table),
-    /** After the image's submit: the readback's copy maps. */
-    submitted: () => reader.submitted(),
-    /** Gives the query, the found words and the readback back (`createCursorProbe`). */
+    /** After the image's submit and at the view's end (`createCursorProbe`). */
+    submitted,
     dispose,
   }
 }
