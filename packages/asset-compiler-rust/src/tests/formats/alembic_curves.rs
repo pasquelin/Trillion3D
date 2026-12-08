@@ -90,12 +90,7 @@ fn translated(ogawa: &mut Ogawa, by: [f64; 3]) -> u64 {
 
 /// Compiles the archive `bytes` and answers the compiler's manifest.
 fn compile_archive(bytes: &[u8], tag: &str) -> Value {
-    let dir = scratch("alembic", tag);
-    let source = dir.join("hair.abc");
-    fs::write(&source, bytes).expect("archive");
-    let answer = compile_golden_answer(&source, tag);
-    fs::remove_dir_all(&dir).expect("cleanup");
-    answer
+    throwaway_source(tag, &[("hair.abc", bytes)], compile_golden_answer)
 }
 
 // Behaviour: an archive of curves and no mesh is a groom: it is

@@ -33,18 +33,16 @@ pub(in crate::tests) fn shaded(name: &str, shader: &str) -> String {
 
 /// Writes a throwaway scene under the format header and compiles it with the golden harness.
 pub(in crate::tests) fn compile_ma(tag: &str, body: &str) -> GoldenRun {
-    let dir = scratch("ma", tag);
-    let source = dir.join("scene.ma");
     // The driver does not decode the image: it asks the registry whether this
     // name is readable and whether the file is there. A PNG placed beside it
     // therefore suffices for a throwaway scene's textures to reach the output,
     // without these cases carrying one more image in the repository.
-    fs::create_dir_all(dir.join("textures")).expect("image folder");
-    fs::write(dir.join("textures/checker.png"), b"\x89PNG\r\n\x1a\n").expect("image");
-    fs::write(&source, format!("{HEAD}{body}")).expect("scene");
-    let run = compile_golden_source(&source, tag);
-    fs::remove_dir_all(&dir).ok();
-    run
+    let scene = format!("{HEAD}{body}");
+    let files = [
+        ("scene.ma", scene.as_bytes()),
+        ("textures/checker.png", PNG_SIGNATURE),
+    ];
+    throwaway_source(tag, &files, compile_golden_source)
 }
 
 /// Translation of each glTF node of this name, in the order the driver wrote them.
