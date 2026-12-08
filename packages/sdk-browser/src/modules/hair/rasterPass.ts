@@ -1,5 +1,6 @@
 import { autoKernel } from '../../gpu/core/computeStages.ts'
-import { bufferEntries, sequentialEntries } from '../../gpu/core/computeBindings.ts'
+import { screenPassGroup } from '../../diagnostic/see/screenPass.ts'
+import { bufferEntries } from '../../gpu/core/computeBindings.ts'
 import { preparedPipelines } from '../../gpu/core/preparedPipelines.ts'
 import { MODE_DEPTH, MODE_ID } from '../../visibility/raster/contract.ts'
 import { boundGroups } from '../../gpu/bind/boundGroups.ts'
@@ -166,16 +167,18 @@ export function rasterBinds() {
     frame: boundGroups<GPUBuffer, GPUTextureView, HairBandBuffers, GPUBuffer>(
       4,
       (device, pipeline, view, depth, band, large) =>
-        device.createBindGroup({
-          layout: pipeline.getBindGroupLayout(1),
-          entries: sequentialEntries([
+        screenPassGroup(
+          device,
+          pipeline,
+          [
             { buffer: view },
             depth,
             { buffer: band.samples },
             { buffer: band.window },
             { buffer: large },
-          ]),
-        }),
+          ],
+          1,
+        ),
     ),
     args: boundGroups<GPUBuffer, GPUBuffer, undefined>(1, (device, pipeline, large, args) =>
       device.createBindGroup({

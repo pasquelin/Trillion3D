@@ -1,5 +1,6 @@
 import { autoKernel } from '../../gpu/core/computeStages.ts'
-import { bufferEntries, sequentialEntries } from '../../gpu/core/computeBindings.ts'
+import { screenPassGroup } from '../../diagnostic/see/screenPass.ts'
+import { bufferEntries } from '../../gpu/core/computeBindings.ts'
 import { preparedPipelines } from '../../gpu/core/preparedPipelines.ts'
 import type { ResourceAllocator } from '../../gpu/core/resourceAllocator.ts'
 import { compactWgsl, NODE_ARGS_WGSL } from './compactionWgsl.ts'
@@ -55,23 +56,20 @@ export const compactionBinds = () =>
   boundGroups<HairCompactionFrame, HairBandBuffers, HairNodes, GPUTextureView>(
     1,
     (device, pipeline, frame, band, nodes, depthView) =>
-      device.createBindGroup({
-        layout: pipeline.getBindGroupLayout(0),
-        entries: sequentialEntries([
-          { buffer: frame.image },
-          depthView,
-          frame.transmittance,
-          { buffer: band.samples },
-          { buffer: frame.tiles.counts },
-          { buffer: frame.tiles.data },
-          { buffer: nodes.nodeCounter },
-          frame.nodeIndex,
-          frame.coverage,
-          { buffer: nodes.nodeVis },
-          { buffer: nodes.nodeCoord },
-          { buffer: band.window },
-        ]),
-      }),
+      screenPassGroup(device, pipeline, [
+        { buffer: frame.image },
+        depthView,
+        frame.transmittance,
+        { buffer: band.samples },
+        { buffer: frame.tiles.counts },
+        { buffer: frame.tiles.data },
+        { buffer: nodes.nodeCounter },
+        frame.nodeIndex,
+        frame.coverage,
+        { buffer: nodes.nodeVis },
+        { buffer: nodes.nodeCoord },
+        { buffer: band.window },
+      ]),
   )
 
 /**

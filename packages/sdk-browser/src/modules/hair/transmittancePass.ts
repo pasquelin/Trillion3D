@@ -1,10 +1,10 @@
 import { DEPTH_COMPARE_OR_EQUAL } from '../../camera/depthConvention.ts'
+import { screenPassGroup } from '../../diagnostic/see/screenPass.ts'
 import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
 import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import type { ResourceAllocator } from '../../gpu/core/resourceAllocator.ts'
-import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { coverageMapBinds } from './coverageMapPass.ts'
 import { hairMsaaPass, msaaBinds } from './msaaPass.ts'
 import { HAIR_MSAA_SAMPLES, HAIR_MSAA_VIS_FORMAT } from './msaaWgsl.ts'
@@ -115,20 +115,17 @@ function transmittanceBinds() {
     frame: boundGroups<GPUBuffer, GPUTextureView, GPUBuffer | undefined>(
       1,
       (device, pipeline, view, depth, bits) =>
-        device.createBindGroup({
-          layout: pipeline.getBindGroupLayout(1),
-          entries: sequentialEntries(
-            bits ? [{ buffer: view }, depth, { buffer: bits }] : [{ buffer: view }],
-          ),
-        }),
+        screenPassGroup(
+          device,
+          pipeline,
+          bits ? [{ buffer: view }, depth, { buffer: bits }] : [{ buffer: view }],
+          1,
+        ),
     ),
     resolve: boundGroups<GPUBuffer, GPUBuffer, GPUTextureView>(
       1,
       (device, pipeline, image, bits, transmittance) =>
-        device.createBindGroup({
-          layout: pipeline.getBindGroupLayout(0),
-          entries: sequentialEntries([{ buffer: image }, { buffer: bits }, transmittance]),
-        }),
+        screenPassGroup(device, pipeline, [{ buffer: image }, { buffer: bits }, transmittance]),
     ),
   }
 }

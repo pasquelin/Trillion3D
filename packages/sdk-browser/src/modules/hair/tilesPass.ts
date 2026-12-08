@@ -1,5 +1,6 @@
 import { autoKernel } from '../../gpu/core/computeStages.ts'
-import { bufferEntries, sequentialEntries } from '../../gpu/core/computeBindings.ts'
+import { screenPassGroup } from '../../diagnostic/see/screenPass.ts'
+import { bufferEntries } from '../../gpu/core/computeBindings.ts'
 import type { ResourceAllocator } from '../../gpu/core/resourceAllocator.ts'
 import { uniformSubgroupLanes } from '../../gpu/core/subgroups.ts'
 import { boundGroups } from '../../gpu/bind/boundGroups.ts'
@@ -36,15 +37,12 @@ function tileBinds() {
     classify: boundGroups<GPUBuffer, GPUTextureView, HairTiles>(
       1,
       (device, pipeline, image, transmittance, tiles) =>
-        device.createBindGroup({
-          layout: pipeline.getBindGroupLayout(0),
-          entries: sequentialEntries([
-            { buffer: image },
-            transmittance,
-            { buffer: tiles.counts },
-            { buffer: tiles.data },
-          ]),
-        }),
+        screenPassGroup(device, pipeline, [
+          { buffer: image },
+          transmittance,
+          { buffer: tiles.counts },
+          { buffer: tiles.data },
+        ]),
     ),
     args: boundGroups<HairTiles, undefined, undefined>(1, (device, pipeline, tiles) =>
       device.createBindGroup({

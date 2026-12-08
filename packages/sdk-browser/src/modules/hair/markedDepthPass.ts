@@ -1,8 +1,8 @@
 import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
+import { screenPassGroup } from '../../diagnostic/see/screenPass.ts'
 import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { retire, retireOrDestroy } from '../../gpu/core/frameRetire.ts'
-import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { uniformBlock, type UniformBlock } from '../../gpu/core/uniformBlock.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
 import type { HairNodes } from './compactionPass.ts'
@@ -146,17 +146,14 @@ const markedDepthBinds = (image: GPUBuffer) =>
   boundGroups<HairTiles, HairNodes, HairMarkedDepthTargets, GPUBuffer>(
     1,
     (made, layoutOf, tiles, nodes, targets, rule) =>
-      made.createBindGroup({
-        layout: layoutOf.getBindGroupLayout(0),
-        entries: sequentialEntries([
-          { buffer: image },
-          { buffer: tiles.data },
-          targets.nodeIndexView,
-          { buffer: nodes.nodeData },
-          targets.coverageView,
-          { buffer: rule },
-        ]),
-      }),
+      screenPassGroup(made, layoutOf, [
+        { buffer: image },
+        { buffer: tiles.data },
+        targets.nodeIndexView,
+        { buffer: nodes.nodeData },
+        targets.coverageView,
+        { buffer: rule },
+      ]),
   )
 
 /** A view's marked depth (`createHairMarkedDepth`). */
