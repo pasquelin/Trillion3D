@@ -13,7 +13,7 @@
  * as the approximation tends to the exact shadowing, so the two are not interchangeable. The environment lights read this one;
  * the water, which the environment BRDF weighs, the other.
  */
-import { unorm16Words } from './environmentBrdf.ts'
+import { unorm16Words } from '../../../math/src/color/color.ts'
 import { SHADING_ENERGY_TABLE } from './shadingEnergyTable.ts'
 
 /** Texels across (N·V) and down (roughness) of the table. */

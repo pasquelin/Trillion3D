@@ -7,7 +7,7 @@
  * The shading reads a texel at the roughness and anisotropy, bilinearly, and blends the four values by the view cosine's distance to each
  * (`GGX_MAX_VIEW_COSINES`, over `GGX_MAX_VIEW_STEP`), times π (`ggxMaxEnergy` of the fixture is the CPU twin of that read).
  */
-import { unorm16Words } from './environmentBrdf.ts'
+import { unorm16Words } from '../../../math/src/color/color.ts'
 import { GGX_MAX_SPEC_TABLE } from './ggxMaxSpecTable.ts'
 
 let words: Uint32Array<ArrayBuffer> | null = null
