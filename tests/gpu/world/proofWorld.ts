@@ -8,7 +8,8 @@ import { openDefaultWorld } from '../../kit/device/defaultWorld.ts'
 import type { MeasuredWorld } from '../../../packages/sdk-browser/src/session/explorer.ts'
 import type { CameraPose } from '../../../packages/sdk-core/src/contracts/base.ts'
 import type { SceneLight } from '../../../packages/sdk-core/src/scene/light/contracts.ts'
-import { compiledFrame, compilesFlushed } from '../../kit/device/frame.ts'
+import { animationFrame, compiledFrame, compilesFlushed } from '../../kit/device/frame.ts'
+import { sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { measurementSdk, proofCanvas } from '../../kit/device/renderHarness.ts'
 
 /** Frames a pose gets to be held before the proof gives up on it: the surface atlas's light
@@ -73,4 +74,24 @@ export async function defaultWorldImage(manifestUrl: string, lights: SceneLight[
     world.dispose()
     canvas.remove()
   }
+}
+
+/** The most frames a world is given to open its session: it opens once the levels of its first
+ *  image are written and its models are loaded, and a frame drawn before draws nothing. */
+const OPENING_FRAMES = 1200
+
+/** The device of the session drawing `world` (`createWorld`), once the frames drawn, each waited
+ *  for, opened it; `what` names the world where it never does. */
+export async function openedDevice(world: { render(): void }, what = 'the world') {
+  for (let i = 0; i < OPENING_FRAMES; i++) {
+    world.render()
+    await animationFrame()
+    try {
+      const device = sessionOf(world).gpuDevice
+      if (device) return device
+    } catch {
+      /* not drawing yet */
+    }
+  }
+  throw new Error(`${what} drew nothing after ${OPENING_FRAMES} frames`)
 }

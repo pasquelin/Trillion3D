@@ -8,9 +8,8 @@
 import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
-import { animationFrame } from '../../kit/device/frame.ts'
 import { boxOnFloor } from '../world/boxOnFloor.ts'
-import { settleBy } from '../world/proofWorld.ts'
+import { openedDevice, settleBy } from '../world/proofWorld.ts'
 import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
 import {
   beyondNoiseOf,
@@ -20,23 +19,6 @@ import {
   type Reading,
   type Timeline,
 } from './perLightShadowReading.ts'
-
-/** The most frames a world is given to open its session: it opens once the levels of its first image are written and the models are loaded, and a frame drawn before draws nothing. */
-const OPENING_FRAMES = 1200
-
-/** The device of the world's session, once the first frames have opened it. */
-export async function openedDevice(world: ReturnType<typeof createWorld>) {
-  for (let i = 0; i < OPENING_FRAMES; i++) {
-    world.render()
-    await animationFrame()
-    try {
-      return sessionOf(world).gpuDevice
-    } catch {
-      /* not drawing yet */
-    }
-  }
-  throw new Error(`the world drew nothing after ${OPENING_FRAMES} frames`)
-}
 
 /** The settings that keep a pixel's share 0 or 1. A frame that nothing averages over time (this page's: no temporal
  *  antialiasing, its sequences frozen) traces at least `PAGED_SHADOW_UNFILTERED_RAYS` rays, each started at its own point of
