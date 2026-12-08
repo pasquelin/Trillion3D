@@ -98,8 +98,9 @@ test('a motor drives a body round a bend to its speed, never past it', async () 
   assert.ok(fastest[0] <= fastest[1], `at most the straight's ${fastest[1]} m/s: ${fastest[0]}`)
 })
 
-test('a damped body on a bend slows as it does on a straight track', () =>
-  asStraight(10, 10, 4, 0.25))
+test('a damped body on a bend slows as it does on a straight track', async () => {
+  await asStraight(10, 10, 4, 0.25)
+})
 
 test('a body run into the end of an open bend stops there and stays', async () => {
   const rig = await jointRig([0, -G, 0])
