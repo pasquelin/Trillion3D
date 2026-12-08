@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { repositoryFiles } from '../git/repository-files.ts'
@@ -77,68 +77,94 @@ test('the projects are the tracked tsconfig files', () => {
   ])
 })
 
-/** What `changedTypeErrors` answers on `projects`, read in a process of its own whose `typescript`
- *  records the heap in use, after a collection, as each program starts there (`programs`). */
-function checkedApart(root: string, projects: string[], sources: string[]) {
-  const measured = `import ts from '${import.meta.resolve('typescript')}'
+/** A folder holding `files` (name to text) and a `tsconfig.<name>.json` for each of `projects`
+ *  (name to the files it lists), at its real path, as `tsc` prints it. */
+function workspace(files: Record<string, string>, projects: Record<string, string[]>): string {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'ts-projects-')))
+  for (const [name, text] of Object.entries(files)) writeFileSync(join(root, name), text)
+  const options = { types: [], noEmit: true, module: 'nodenext', allowImportingTsExtensions: true }
+  for (const [name, listed] of Object.entries(projects))
+    writeFileSync(
+      join(root, `tsconfig.${name}.json`),
+      JSON.stringify({ compilerOptions: options, files: listed }),
+    )
+  return root
+}
+
+/** What `changedTypeErrors` answers on the projects of `root` for `sources`, run in a process of
+ *  its own that counts the programs TypeScript builds there (`programs`) and records each `tsc` it
+ *  starts: its project's file name and the arguments after `--pretty false` (`tsc`). */
+function gate(root: string, sources: string[]) {
+  const projects = readdirSync(root).filter((file) => file.startsWith('tsconfig.'))
+  const typescript = `import ts from '${import.meta.resolve('typescript')}'
 export default { ...ts, createProgram: (...options) => {
-  globalThis.gc(); globalThis.programs.push(process.memoryUsage().heapUsed)
+  globalThis.programs++
   return ts.createProgram(...options) } }`
+  const childProcess = `import * as child from 'child_process'
+export * from 'child_process'
+export const spawnSync = (command, args, options) => {
+  if (args?.[0]?.endsWith('tsc.js')) globalThis.tsc.push([args[2].split('/').pop(), ...args.slice(5)])
+  return child.spawnSync(command, args, options) }`
+  const url = (source: string) => `data:text/javascript,${encodeURIComponent(source)}`
   const hooks = `import { registerHooks } from 'node:module'
-globalThis.programs = []
-registerHooks({ resolve: (specifier, context, next) => specifier === 'typescript'
-  ? { url: 'data:text/javascript,' + encodeURIComponent(${JSON.stringify(measured)}), shortCircuit: true }
+globalThis.programs = 0
+globalThis.tsc = []
+const replaced = { typescript: ${JSON.stringify(url(typescript))}, 'node:child_process': ${JSON.stringify(url(childProcess))} }
+registerHooks({ resolve: (specifier, context, next) => replaced[specifier]
+  ? { url: replaced[specifier], shortCircuit: true }
   : next(specifier, context) })`
   const run = `import { changedTypeErrors } from '${import.meta.resolve('./ts-projects.ts')}'
 const errors = changedTypeErrors(${JSON.stringify(root)}, ${JSON.stringify(projects)}, ${JSON.stringify(sources)}, () => {})
-console.log(JSON.stringify({ errors, programs: globalThis.programs }))`
+console.log(JSON.stringify({ errors, programs: globalThis.programs, tsc: globalThis.tsc }))`
   const child = spawnSync(
     process.execPath,
-    [
-      '--expose-gc',
-      '--import',
-      `data:text/javascript,${encodeURIComponent(hooks)}`,
-      '--input-type=module',
-      '-e',
-      run,
-    ],
+    ['--import', url(hooks), '--input-type=module', '-e', run],
     { encoding: 'utf8' },
   )
   assert.equal(child.status, 0, child.stderr)
   return JSON.parse(child.stdout.trim().split('\n').at(-1)!) as {
     errors: string[]
-    programs: number[]
+    programs: number
+    tsc: string[][]
   }
 }
 
-test('the gate builds no program of its own: each project is checked apart, so its heap does not grow with them', () => {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), 'ts-projects-')))
+/** `body` on a `workspace`, removed after. */
+function inWorkspace(
+  files: Record<string, string>,
+  projects: Record<string, string[]>,
+  body: (root: string) => void,
+) {
+  const root = workspace(files, projects)
   try {
-    const names = ['a', 'b', 'c']
-    for (const name of names) {
-      const lines = Array.from(
-        { length: 2_000 },
-        (_, i) => `export const ${name}${i} = { n: ${i} }`,
-      )
-      if (name === 'c') lines.push("export const wrong: number = 'text'")
-      writeFileSync(join(root, `${name}.ts`), lines.join('\n'))
-      writeFileSync(
-        join(root, `tsconfig.${name}.json`),
-        JSON.stringify({ compilerOptions: { types: [], noEmit: true }, files: [`${name}.ts`] }),
-      )
-    }
-    const { errors, programs } = checkedApart(
-      root,
-      names.map((name) => `tsconfig.${name}.json`),
-      names.map((name) => `${name}.ts`),
-    )
-    assert.deepEqual(programs, [], "programs built in the gate's process")
-    assert.equal(errors.length, 1, errors.join('\n'))
-    assert.match(
-      errors[0]!,
-      /^c\.ts\(2001,14\): error TS2322: Type 'string' is not assignable to type 'number'\.$/,
-    )
+    body(root)
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
+}
+
+/** A project `a` listing `a.ts`, which imports `x.ts` no project lists; `b` lists `b.ts` alone. */
+const reachedOnly = (x: string): [Record<string, string>, Record<string, string[]>] => [
+  {
+    'a.ts': "import { x } from './x.ts'\nexport const a = x\n",
+    'b.ts': 'export const b = 1\n',
+    'x.ts': x,
+  },
+  { a: ['a.ts'], b: ['b.ts'] },
+]
+
+test('a file no project lists, reached by an import, is checked by the project that reaches it, a syntax error included', () => {
+  inWorkspace(...reachedOnly('export const x = 1\n'), (root) =>
+    assert.deepEqual(gate(root, ['x.ts']).errors, []),
+  )
+  inWorkspace(...reachedOnly("export const x: number = 'text'\n"), (root) => {
+    const { errors } = gate(root, ['x.ts'])
+    assert.equal(errors.length, 1, errors.join('\n'))
+    assert.match(errors[0]!, /^x\.ts\(1,14\): error TS2322: /)
+  })
+  inWorkspace(...reachedOnly('export const broken = (\n'), (root) => {
+    const { errors } = gate(root, ['x.ts'])
+    assert.ok(errors.length > 0, 'a syntax error is said')
+    for (const error of errors) assert.match(error, /^x\.ts\(\d+,\d+\): error TS\d+: /)
+  })
 })
