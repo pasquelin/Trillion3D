@@ -13,7 +13,7 @@ import {
   type ParticleEmitterSpec,
 } from '../../../../../sdk-core/src/modules/particles/emitter.ts'
 import { createWebgpuParticles, type SeenView } from './webgpuParticles.ts'
-import { poolOf } from './particleDraw.fixture.ts'
+import { poolOf, IDENTITY } from './particleDraw.fixture.ts'
 import { SORT_STEP } from './depthSortWgsl.ts'
 import { rounded } from './drawScope.fixture.ts'
 import { POOL_SORT_STAGES } from '../../../gpu/sort/sort.ts'
@@ -30,7 +30,6 @@ import {
 } from '../../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../../diagnostic/why/names.ts'
 
-const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 const target = {} as GPUTextureView
 /** A camera at (1, 2, 3) looking down −x: its world matrix's third column is +x. */
 const WORLD = [0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 2, 3, 1]
