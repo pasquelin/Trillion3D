@@ -5,24 +5,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { near } from '../../../math/src/float/near.fixture.ts'
+import { rand3dPcg16 } from '../materials/graph/noiseHash.fixture.ts'
 import { subtract } from '../../../math/src/vector/vectorTuple.ts'
 import { sliceParams } from './fog/layout.ts'
 import { fogBlockOf } from './fog/readWgsl.ts'
 import { CAM, EYE, image, sliceAtDepth, viewBlockOf, type V3 } from './fogVolumeRun.fixture.ts'
 import { RGB, fogRun, wgslFogged } from './fogShaderRun.fixture.ts'
-
-/** The hash the read jitter draws from: three 16-bit words of a 3D integer point, in wrapping
- *  integer arithmetic (the run's vectors do not wrap). */
-function hash16(p: number[]) {
-  const step = (a: number, b: number, c: number) => (a + Math.imul(b, c)) >>> 0
-  const v = p.map((c) => (Math.imul(c, 1664525) + 1013904223) >>> 0)
-  for (let round = 0; round < 2; round++) {
-    v[0] = step(v[0], v[1], v[2])
-    v[1] = step(v[1], v[2], v[0])
-    v[2] = step(v[2], v[0], v[1])
-  }
-  return v.map((word) => word >>> 16)
-}
 
 /** A surface's read of the volume (`fogBlockOf`): the volume a fake texture answering `found`,
  *  the view block of the image over the camera, the samples kept, the points hashed. The read is the
@@ -44,7 +32,7 @@ function reading(
     scope: {
       fogVolume: {},
       fogSampler: {},
-      rand3dPcg16: (p: number[]) => (hashed.push(p), hash16(p)),
+      rand3dPcg16: (p: number[]) => (hashed.push(p), rand3dPcg16(p)),
       textureSampleLevel: (_t: unknown, _s: unknown, uvw: number[]) => (
         taps.push(uvw),
         sample?.(uvw) ?? found
@@ -131,7 +119,7 @@ test('the read jitter moves a pixel’s read by the hash of the pixel and of the
   assert.deepEqual(plain.hashed, [], 'no hash where the jitter is 0')
   // The offset is the hash in [−1, 1] times the cells asked (8 pixels each), over the extent of the
   // cells' pixels.
-  const words = hash16(jittered.hashed[0])
+  const words = rand3dPcg16(jittered.hashed[0])
   const extent = [160, 96]
   const want = [0, 1].map((k) => ((words[k] / 65535) * 2 - 1) * ((jitter * 8) / extent[k]))
   const moved = [0, 1].map((k) => jittered.taps[0][k] - plain.taps[0][k])
