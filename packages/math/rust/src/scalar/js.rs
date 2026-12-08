@@ -83,16 +83,10 @@ pub fn hypot<const N: usize>(values: [f64; N]) -> f64 {
 }
 
 /// The lower and the upper of a bound and a coordinate in the width `$float`, written once for
-/// both widths.
-///
-/// `$lower` is `min`, a NaN coordinate leaving the bound and a NaN bound taking the coordinate, but
-/// `−0.0` below `+0.0` whichever comes first, as JavaScript's `Math.min` and WebAssembly's `f64.min`
-/// order them. `min` leaves that pair unspecified: x86 returns its second operand, ARM `−0.0`, and
-/// a page minimum would change sign between hosts. Equal operands differ only by that sign, so the
-/// OR of their bits is the negative one. `$upper` is its twin: `max`, `+0.0` above `−0.0` (the AND
-/// of their bits).
+/// both widths. Each call carries the doc of its two functions.
 macro_rules! bounds {
-    ($lower:ident, $upper:ident, $float:ty) => {
+    ($(#[$lower_doc:meta])* $lower:ident, $(#[$upper_doc:meta])* $upper:ident, $float:ty) => {
+        $(#[$lower_doc])*
         #[inline]
         pub(crate) fn $lower(bound: $float, coordinate: $float) -> $float {
             if bound == coordinate {
@@ -102,6 +96,7 @@ macro_rules! bounds {
             }
         }
 
+        $(#[$upper_doc])*
         #[inline]
         pub(crate) fn $upper(bound: $float, coordinate: $float) -> $float {
             if bound == coordinate {
@@ -112,8 +107,25 @@ macro_rules! bounds {
         }
     };
 }
-bounds!(lower, upper, f64);
-bounds!(lower_f32, upper_f32, f32);
+bounds!(
+    /// The lower of a bound and a coordinate: `f64::min`, a NaN coordinate leaving the bound and a
+    /// NaN bound taking the coordinate, but `−0.0` below `+0.0` whichever comes first, as
+    /// JavaScript's `Math.min` and WebAssembly's `f64.min` order them. `f64::min` leaves that pair
+    /// unspecified: x86 returns its second operand, ARM `−0.0`, and a page minimum would change sign
+    /// between hosts. Equal operands differ only by that sign, so the OR of their bits is the
+    /// negative one.
+    lower,
+    /// `lower`'s twin: `f64::max`, `+0.0` above `−0.0` (the AND of their bits).
+    upper,
+    f64
+);
+bounds!(
+    /// `lower` in single precision.
+    lower_f32,
+    /// `upper` in single precision.
+    upper_f32,
+    f32
+);
 
 #[cfg(test)]
 mod tests;
