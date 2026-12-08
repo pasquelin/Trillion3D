@@ -1,5 +1,6 @@
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { holdWebgpuFrame, imageDrawn } from './hold.ts'
+import { holdWebgpuFrame, imageDrawn, keepWebgpuFrame } from './hold.ts'
+import { settledRt } from './hold.fixture.ts'
 import { WORLD_TIME } from '../../materials/graph/clocks.ts'
 
 /** The hold of a frame whose image, where it asks one, is submitted: recorded as the frame entry
@@ -18,4 +19,20 @@ export const CLOCKED = {
     rt.run.diagnostic = 'beauty'
     rt.gpu.exposure = { moving: true, changed: () => false } as never
   },
+}
+
+/** Two identical frames kept on `rt`, each its own: what arms the hold. */
+export function keptTwice(rt: WebgpuPagesRuntime) {
+  for (let i = 0; i < 2; i++) {
+    rt.run.frame++
+    keepWebgpuFrame(rt)
+  }
+  return rt
+}
+
+/** A settled runtime drawing the beauty image, its textures settled, the hold armed (`keptTwice`). */
+export function quietRt() {
+  const rt = settledRt()
+  Object.assign(rt.run, { diagnostic: 'beauty', textureConverging: false })
+  return keptTwice(rt)
 }
