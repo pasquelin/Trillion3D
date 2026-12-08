@@ -7,7 +7,8 @@ import type { ChainCase } from './pageMipsReference.ts'
 
 /** Each case's levels reduced in one batch with all the others, then alone, then alone again. */
 export async function run(cases: ChainCase[]) {
-  const { device, errors } = await mipDevice()
+  const gpu = await mipDevice()
+  const { device, errors } = gpu
   const make = (chain: ChainCase) => {
     const texture = chainTexture(device, chain, {
       ...materialMipTexture(chain.format),

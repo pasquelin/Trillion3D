@@ -80,7 +80,8 @@ export function chainTexture(
 
 /** Each case's levels, the engine's (through the pool format) then the reference's. */
 export async function run(cases: ChainCase[]) {
-  const { device, errors } = await mipDevice()
+  const gpu = await mipDevice()
+  const { device, errors } = gpu
   const results: Array<{ engine: Uint8Array[]; reference: Uint8Array[] }> = []
   for (const chain of cases) {
     const { width, height, format } = chain
