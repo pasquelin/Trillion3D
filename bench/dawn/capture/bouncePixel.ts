@@ -12,7 +12,7 @@ import type { CaptureGpu } from './captureGpu.ts'
 import { BOUNCE_WORDS, bounceLines, type BounceRead } from './bouncePixelReport.ts'
 import { PICK_WGSL, historyWgsl } from './bouncePixelWgsl.ts'
 import { instrumentImages, seenRuntime } from './instrumentSegments.ts'
-import { imageGroupsOf, integrationOf, pickLayouts } from './vanPick.ts'
+import { imageGroupsOf, integrationOf, pickOver } from './vanPick.ts'
 import { watched } from './vanPose.ts'
 import type { InstrumentRig } from './vanLock.ts'
 import { loadEngine, type Engine } from './vanPoseProbe.ts'
@@ -36,19 +36,23 @@ function pipelines(engine: Engine, device: GPUDevice, rt: WebgpuPagesRuntime): M
   if (typeof integration === 'string') return integration
   if (made?.of === integration.layout) return made
   const { code } = integration
-  const { own, layouts } = pickLayouts(engine, device, integration.layout, LABEL)
+  const { own, pipeline: pick } = pickOver(
+    engine,
+    device,
+    integration,
+    LABEL,
+    PICK_WGSL,
+    'bouncePick',
+  )
   // The occlusion the integration reads with the bent normal is a word (`spOcclusionLoad`).
   const bent = code.includes('var occlusionIn:texture_2d<u32>')
-  const module = (wgsl: string) => device.createShaderModule({ label: LABEL, code: wgsl })
-  const pick = device.createComputePipeline({
-    label: LABEL,
-    layout: device.createPipelineLayout({ bindGroupLayouts: layouts }),
-    compute: { module: module(`${code}\n${PICK_WGSL}`), entryPoint: 'bouncePick' },
-  })
   const history = device.createComputePipeline({
     label: LABEL,
     layout: 'auto',
-    compute: { module: module(historyWgsl(bent)), entryPoint: 'bounceHistory' },
+    compute: {
+      module: device.createShaderModule({ label: LABEL, code: historyWgsl(bent) }),
+      entryPoint: 'bounceHistory',
+    },
   })
   return (made = { of: integration.layout, pick, own, history })
 }
