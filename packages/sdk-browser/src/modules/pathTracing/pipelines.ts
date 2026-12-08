@@ -13,7 +13,7 @@ import {
 } from '../../gpu/core/computeBindings.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { dagReadLayoutEntries } from '../../geometry/dag/shader/bindings.ts'
-import { DEPTH_FORMAT, HDR_FORMAT } from '../../scene/targetFormats.ts'
+import { HDR_FORMAT, DEPTH_WRITTEN_WHOLE } from '../../scene/targetFormats.ts'
 import {
   fullscreenDescriptor,
   pipelineLayoutOf,
@@ -392,7 +392,7 @@ function displayStage(device: GPUDevice) {
     layout,
     stage: preparedPipeline(device, {
       ...fullscreenDescriptor(device, module, layout, 'ptDisplay', [{ format: HDR_FORMAT }]),
-      depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'always' },
+      depthStencil: DEPTH_WRITTEN_WHOLE,
     }),
   }
 }

@@ -20,7 +20,7 @@ import {
   RASTER_OCCLUDER_HIZ_PASS,
   RASTER_RESOLVE_PASS,
 } from '../../diagnostic/time/stage/passLabels.ts'
-import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
+import { DEPTH_WRITTEN_WHOLE } from '../../scene/targetFormats.ts'
 import {
   computeBufferEntry,
   computeStorageTextureEntry,
@@ -33,13 +33,6 @@ import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 
 /** The threads a side of the export's workgroup (`exportWgsl.ts`). */
 const EXPORT_SIDE = 8
-
-/** The scene's depth is written whole, no test: the export decided every pixel. */
-const EXPORT_DEPTH_STATE: GPUDepthStencilState = {
-  format: DEPTH_FORMAT,
-  depthWriteEnabled: true,
-  depthCompare: 'always',
-}
 
 /** The resources the export's group names, in the identity that tells when one moved. */
 function followExport(
@@ -266,7 +259,8 @@ function exportPipelinesOf(device: GPUDevice) {
       EXPORT_SCENE_DEPTH,
       [],
     ),
-    depthStencil: EXPORT_DEPTH_STATE,
+    // The export decided every pixel.
+    depthStencil: DEPTH_WRITTEN_WHOLE,
   }).ask()
   return {
     layout,

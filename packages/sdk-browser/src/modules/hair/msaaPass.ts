@@ -1,6 +1,6 @@
 import { DEPTH_COMPARE_OR_EQUAL } from '../../camera/depthConvention.ts'
 import { screenPassGroup } from '../../diagnostic/see/screenPass.ts'
-import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
+import { DEPTH_FORMAT, DEPTH_WRITTEN_WHOLE } from '../../scene/targetFormats.ts'
 import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
@@ -73,7 +73,7 @@ const fillPipeline = oncePerDevice((device) => {
     vertex: { module, entryPoint: 'hairTileQuadVs' },
     fragment: { module, entryPoint: 'hairFillFs', targets: [{ format: HAIR_MSAA_VIS_FORMAT }] },
     primitive: TRIANGLES,
-    depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'always' },
+    depthStencil: DEPTH_WRITTEN_WHOLE,
     multisample: MULTISAMPLE,
   })
 })

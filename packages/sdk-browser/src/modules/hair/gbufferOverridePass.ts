@@ -1,4 +1,4 @@
-import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
+import { DEPTH_WRITTEN_WHOLE } from '../../scene/targetFormats.ts'
 import { screenPassGroup } from '../../diagnostic/see/screenPass.ts'
 import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import { preparedPipelines } from '../../gpu/core/preparedPipelines.ts'
@@ -55,7 +55,7 @@ const depthPipeline = oncePerDevice((device) => {
     vertex: { module, entryPoint: 'hairTileQuadVs' },
     fragment: { module, entryPoint: 'hairDepthOverrideFs', targets: [] },
     primitive: { topology: 'triangle-list', cullMode: 'none' },
-    depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'always' },
+    depthStencil: DEPTH_WRITTEN_WHOLE,
   })
 })
 
