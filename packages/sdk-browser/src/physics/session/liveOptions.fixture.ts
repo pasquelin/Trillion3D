@@ -1,5 +1,9 @@
 import { EVENT_WORDS, POSE_WORDS } from '../../../../sdk-core/src/physics/layout.ts'
+import type { PhysicsOption } from '../../../../sdk-core/src/physics/options.ts'
+import { box } from '../../../../sdk-core/src/world/geometry/basic.ts'
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
+import { Material } from '../../../../sdk-core/src/world/material/material.ts'
+import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { eventsAt, resultWords, type ToPhysics } from '../protocol.ts'
 import { fakeWorkers, idleTick, loaded } from '../worker.fixture.ts'
@@ -12,7 +16,7 @@ import type { WorldPhysicsOptions } from '../worldPhysicsOptions.ts'
  *  `tick` a tick of the last worker, of no step: its pose `records`, then its contact `events`
  *  (an `EVENT` kind and two engine ids each), the world `resting` after every waking message the
  *  page sent it (its commands: no character here); `handed` the result buffers the page handed
- *  back to its workers. */
+ *  back to its workers; `sentTo` the messages of a type worker `to` was sent. */
 export async function liveOptions(options: WorldPhysicsOptions = {}) {
   const sent: { to: number; message: ToPhysics }[] = []
   const { workers, restore } = fakeWorkers((message) =>
@@ -24,15 +28,17 @@ export async function liveOptions(options: WorldPhysicsOptions = {}) {
   const ready = () => workers.at(-1)!.onmessage({ data: { type: 'ready' } })
   await loaded()
   ready()
+  const sentTo = <T extends ToPhysics['type']>(to: number, type: T) =>
+    sent.flatMap((one) =>
+      one.to === to && one.message.type === type
+        ? [one.message as Extract<ToPhysics, { type: T }>]
+        : [],
+    )
   return {
-    ...{ physics, scene, workers, sent, ready, restore },
+    ...{ physics, scene, workers, sent, sentTo, ready, restore },
     ended: () => workers.flatMap((worker, at) => (worker.ended ? [at] : [])),
     handed: () => sent.filter(({ message }) => message.type === 'buffer').length,
-    start: (to: number) =>
-      sent.find((one) => one.to === to && one.message.type === 'start')!.message as Extract<
-        ToPhysics,
-        { type: 'start' }
-      >,
+    start: (to: number) => sentTo(to, 'start')[0],
     frame: (seconds: number) => (physics.time(seconds), physics.frame()),
     tick(records: Uint32Array[], events: number[][] = [], resting = false) {
       const { budget } = physics
@@ -46,4 +52,18 @@ export async function liveOptions(options: WorldPhysicsOptions = {}) {
       workers[last].onmessage({ data: { ...idleTick, buffer: words.buffer, ...counts, ...rest } })
     },
   }
+}
+
+/** A crate of 1 m added to `world`'s scene `x` along x, made by its next frame: dynamic and
+ *  floating, of no gravity, unless `physics` says otherwise. */
+export function crate(
+  world: { scene: Group },
+  physics: PhysicsOption = { type: 'dynamic', gravityScale: 0 },
+  x = 0,
+) {
+  const mesh = new Mesh(box(1, 1, 1), new Material('meshStandard'))
+  mesh.physics = physics
+  mesh.position.x = x
+  world.scene.add(mesh)
+  return mesh
 }
