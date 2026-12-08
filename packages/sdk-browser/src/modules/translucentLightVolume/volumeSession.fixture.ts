@@ -12,7 +12,7 @@ import type { EngineContext } from '../../session/engine/types.ts'
 import { createExplorerRuleApi } from '../../api/ruleApi.ts'
 
 /** The volume's own compute pass as the kit's device records it (`TRANSLUCENT_LIGHT_VOLUME_PASS`). */
-const VOLUME_COMMAND = 'compute Trillion3D translucent light volume'
+export const VOLUME_COMMAND = 'compute Trillion3D translucent light volume'
 
 /** Whether a resource the device made is one the volume's code holds, by its label: its textures,
  *  its frame, its lights' ranks, its marks' stand-ins, its spheres' viewers. */
@@ -50,5 +50,14 @@ export function volumeSession(
     switchVolume: (on: boolean) => rules.setTranslucentLightVolume('translucentLightVolume', on),
     /** The page's writer of the sampled lighting's settings, as `world.image` writes them. */
     writeSampledLights: rules.setSampledLights,
+  }
+}
+
+/** Images of `session` drawn a millisecond apart, so what its code asks lands, until `done` or
+ *  fifty of them. */
+export async function drawnUntil(session: ReturnType<typeof volumeSession>, done: () => boolean) {
+  for (let image = 0; image < 50 && !done(); image++) {
+    await session.draw(1)
+    await new Promise((land) => setTimeout(land, 1))
   }
 }
