@@ -26,23 +26,35 @@ test('the kernel as written passes', () => {
   randomFrames(wgslBackend(dag, THRESHOLD))
 })
 
-test('a rule that forgets the missing finer group opens holes', () => {
-  assert.ok(DAG_SELECTION_SHADER.includes(CUT_RULE_WGSL.text), 'the kernel carries the rule')
-  const forgets = edited('(ownWithin||!childResident)', 'ownWithin')
-  assert.throws(() => randomFrames(wgslBackend(dag, THRESHOLD, forgets)), FAULT)
+test('the kernel carries the rule', () => {
+  assert.ok(DAG_SELECTION_SHADER.includes(CUT_RULE_WGSL.text))
 })
 
-test('a call site reading its own group for the finer one is caught', () => {
-  const own = edited(',childResident(n))', ',isResident(n))')
-  assert.throws(() => randomFrames(wgslBackend(dag, THRESHOLD, own)), FAULT)
-})
-
-test('a residency read one word off the uploaded bits is caught', () => {
-  const shifted = edited('coldAt(bitWord(n))', 'coldAt(bitWord(n)+1u)')
-  assert.throws(() => randomFrames(wgslBackend(dag, THRESHOLD, shifted)), FAULT)
-})
-
-test('a call site reading the wrong comparison of the cluster is caught', () => {
-  const swapped = edited('rule.x,rule.y,', 'rule.y,rule.x,')
-  assert.throws(() => randomFrames(wgslBackend(dag, THRESHOLD, swapped)), FAULT)
-})
+/** Each edit that breaks the rule, by what it breaks: the kernel's `from` written `to`. */
+const BREAKS: [string, string, string][] = [
+  [
+    'a rule that forgets the missing finer group opens holes',
+    '(ownWithin||!childResident)',
+    'ownWithin',
+  ],
+  [
+    'a call site reading its own group for the finer one is caught',
+    ',childResident(n))',
+    ',isResident(n))',
+  ],
+  [
+    'a residency read one word off the uploaded bits is caught',
+    'coldAt(bitWord(n))',
+    'coldAt(bitWord(n)+1u)',
+  ],
+  [
+    'a call site reading the wrong comparison of the cluster is caught',
+    'rule.x,rule.y,',
+    'rule.y,rule.x,',
+  ],
+]
+for (const [name, from, to] of BREAKS)
+  test(name, () => {
+    const broken = edited(from, to)
+    assert.throws(() => randomFrames(wgslBackend(dag, THRESHOLD, broken)), FAULT)
+  })
