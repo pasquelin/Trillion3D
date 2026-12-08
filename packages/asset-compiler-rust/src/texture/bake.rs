@@ -2,6 +2,7 @@
 mod entries;
 mod gated;
 mod half;
+pub(crate) mod kept;
 mod single;
 pub(crate) mod write;
 use super::blocks::{Layout, FAMILIES};
@@ -10,9 +11,10 @@ use super::gate::Gate;
 use super::reduce::AtlasKind;
 use super::setting::{Compression, Route, FLOAT_DATA};
 use super::*;
-use crate::plugins::image::DecodedImage;
+use crate::plugins::image::{DecodedImage, SourceBlocks};
 use entries::entries;
 use entries::stored_family;
+use kept::StoredBlocks;
 use std::borrow::Cow;
 
 /// What a decoded byte image brings to its cook: its pixels, the levels its file stores below
@@ -52,13 +54,22 @@ pub(super) fn one_image(
     let read = source::image_bytes(inputs, image, |bytes, provenance| {
         // Bytes that read were hashed by the table, from the same read (`source::ImageShas`).
         let sha256 = inputs.image_shas.get(image_index).ok_or("image-missing")?;
-        let source = {
+        // The blocks the file stores, read here alone and only for a job that cooks a family: a
+        // decode elsewhere copies none (#51).
+        let (source, blocks) = {
             let _t = crate::support::perf::Timer::new(crate::support::perf::Phase::TextureDecode);
-            crate::plugins::image::decode(bytes, PREVIEW_MAX_ALLOC)?
+            if inputs.o.texture_formats.is_empty() {
+                (
+                    crate::plugins::image::decode(bytes, PREVIEW_MAX_ALLOC)?,
+                    None,
+                )
+            } else {
+                crate::plugins::image::decode_with_blocks(bytes, PREVIEW_MAX_ALLOC)?
+            }
         };
-        Ok((source, provenance, sha256.to_owned()))
+        Ok((source, blocks, provenance, sha256.to_owned()))
     });
-    let (source, provenance, sha256) = read.map_err(fail)?;
+    let (source, blocks, provenance, sha256) = read.map_err(fail)?;
     // A floating image is no byte image: its chain stays in floating point, in the half-float
     // atlas (`hdr.rs`), its own cook (`half::cook`).
     let mut unknown = false;
@@ -82,6 +93,7 @@ pub(super) fn one_image(
                 &sha256,
                 provenance,
             ),
+            blocks.as_ref(),
             image_index,
             &routed,
         ),
@@ -124,7 +136,7 @@ pub(crate) fn cook_decoded(
         .iter()
         .map(|reader| (reader, Route::Gated(None)))
         .collect();
-    cook_routed(o, source, image_index, &routed)
+    cook_routed(o, source, None, image_index, &routed)
 }
 
 /// What every chain of one decoded image shares: the image, its fingerprint, where it was read
@@ -135,6 +147,8 @@ pub(super) struct Source<'a> {
     pub stored: &'a [Vec<u8>],
     pub wide: Option<&'a [u16]>,
     pub sha256: &'a str,
+    /// The blocks the file stores in a codec sampled as is, kept where they read back as a chain.
+    pub blocks: StoredBlocks<'a>,
     pub provenance: PreviewSource,
     pub image_index: usize,
     pub size: (u32, u32),
@@ -176,10 +190,12 @@ impl Source<'_> {
 }
 
 /// The chains of `readers`, each texture with the cook its setting asks for (`setting.rs`): one
-/// chain per atlas and cook, the textures that share both sharing the chain.
+/// chain per atlas and cook, the textures that share both sharing the chain. `blocks` are the ones
+/// the file stores in a codec sampled as is (`Source::kept_blocks`).
 fn cook_routed(
     o: &Options,
     (decoded, stored, wide, sha256, provenance): DecodedSource<'_>,
+    blocks: Option<&SourceBlocks>,
     image_index: usize,
     readers: &[(&AtlasTexture, Route)],
 ) -> std::result::Result<Baked, &'static str> {
@@ -190,6 +206,7 @@ fn cook_routed(
         stored,
         wide,
         sha256,
+        blocks: StoredBlocks::new(blocks),
         provenance,
         image_index,
         size,

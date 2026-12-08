@@ -17,6 +17,7 @@ mod gate_verdict;
 mod half_chain;
 mod image_source;
 mod levels;
+mod source_blocks;
 mod tile_records;
 
 /// Minimal `Options` a stage needs, its cache under `source`; only `cancelled`, `source` and
