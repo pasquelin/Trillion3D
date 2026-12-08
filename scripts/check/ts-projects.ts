@@ -11,9 +11,10 @@ import { appendAll } from '../../packages/math/src/sequence/lists.ts'
 /** The `tsc` of the repository's TypeScript. */
 const TSC = createRequire(import.meta.url).resolve('typescript/lib/tsc.js')
 
-/** Every tracked `tsconfig*.json` of `files`: the projects the gates type-check. */
+/** Every tracked `tsconfig*.json` of `files`, of any number of dotted parts
+ *  (`tsconfig.tests.browser.json`): the projects the gates type-check. */
 export function tsProjects(files: readonly string[]): string[] {
-  return files.filter((file) => /(?:^|\/)tsconfig(?:\.[\w-]+)?\.json$/.test(file))
+  return files.filter((file) => /(?:^|\/)tsconfig(?:\.[\w-]+)*\.json$/.test(file))
 }
 
 /** `config` read as `tsc -p` reads it; an unreadable one stops the run. */
