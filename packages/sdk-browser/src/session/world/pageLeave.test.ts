@@ -43,11 +43,22 @@ const sayingWorld = (said: string[], loading = drivenLoading(false), leases = se
   leases,
 })
 
-test('hidden a while, the world gives its session back; a glance away keeps it', (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] })
+/** A page `t` drives (`fakePage`), watched for a world whose leaving is said in `said`
+ *  (`sayingWorld`, its `loading` and `leases` as given): what stops the watch. */
+function watched(
+  t: Parameters<typeof fakePage>[0],
+  loading?: ReturnType<typeof drivenLoading>,
+  leases?: ReturnType<typeof sessionLeases>,
+) {
   const page = fakePage(t)
   const said: string[] = []
-  const stop = watchPageLeave(sayingWorld(said))
+  const stop = watchPageLeave(sayingWorld(said, loading, leases))
+  return { page, said, stop }
+}
+
+test('hidden a while, the world gives its session back; a glance away keeps it', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { page, said, stop } = watched(t)
   page.show('hidden')
   t.mock.timers.tick(HIDDEN_RELEASE_MS / 2)
   page.show('visible')
@@ -60,9 +71,7 @@ test('hidden a while, the world gives its session back; a glance away keeps it',
 })
 
 test('unloaded, the world is disposed; kept for a back navigation, released; stopped, deaf', (t) => {
-  const page = fakePage(t)
-  const said: string[] = []
-  const stop = watchPageLeave(sayingWorld(said))
+  const { page, said, stop } = watched(t)
   page.leave(true)
   page.leave(false)
   assert.deepEqual(said, ['release', 'dispose'])
@@ -74,10 +83,8 @@ test('unloaded, the world is disposed; kept for a back navigation, released; sto
 
 test('hidden the whole delay while its first image is awaited, the world keeps its session', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
-  const page = fakePage(t)
-  const said: string[] = []
   const loading = drivenLoading(true)
-  const stop = watchPageLeave(sayingWorld(said, loading))
+  const { page, said, stop } = watched(t, loading)
   page.show('hidden')
   t.mock.timers.tick(HIDDEN_RELEASE_MS * 3)
   assert.deepEqual(said, [], 'the opening a person waits for is not thrown away')
@@ -92,10 +99,8 @@ test('hidden the whole delay while its first image is awaited, the world keeps i
 
 test('an image shown while the page is hidden is released the whole delay after it', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
-  const page = fakePage(t)
-  const said: string[] = []
   const loading = drivenLoading(true)
-  const stop = watchPageLeave(sayingWorld(said, loading))
+  const { page, said, stop } = watched(t, loading)
   page.show('hidden')
   t.mock.timers.tick(HIDDEN_RELEASE_MS + 1)
   loading.set(false)
@@ -114,10 +119,8 @@ test('an image shown while the page is hidden is released the whole delay after 
 
 test('an operation in flight keeps a hidden world its session till it ends, then the whole delay', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
-  const page = fakePage(t)
-  const said: string[] = []
   const leases = sessionLeases()
-  const stop = watchPageLeave(sayingWorld(said, drivenLoading(false), leases))
+  const { page, said, stop } = watched(t, drivenLoading(false), leases)
   const end = leases.take()
   page.show('hidden')
   t.mock.timers.tick(HIDDEN_RELEASE_MS * 3)
@@ -141,10 +144,8 @@ test('an operation in flight keeps a hidden world its session till it ends, then
 
 test('a page hidden for good gives its session back past the lease bound, a lease held or not', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
-  const page = fakePage(t)
-  const said: string[] = []
   const leases = sessionLeases()
-  const stop = watchPageLeave(sayingWorld(said, drivenLoading(false), leases))
+  const { page, said, stop } = watched(t, drivenLoading(false), leases)
   leases.take() // an operation that never ends
   page.show('hidden')
   t.mock.timers.tick(HIDDEN_LEASE_MS - 1)
@@ -165,11 +166,9 @@ test('a page hidden for good gives its session back past the lease bound, a leas
 
 test('a person waiting on the world keeps it past the lease bound, as ever', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
-  const page = fakePage(t)
-  const said: string[] = []
   const loading = drivenLoading(true)
   const leases = sessionLeases()
-  const stop = watchPageLeave(sayingWorld(said, loading, leases))
+  const { page, said, stop } = watched(t, loading, leases)
   leases.take()
   page.show('hidden')
   t.mock.timers.tick(HIDDEN_LEASE_MS * 2)
@@ -181,9 +180,7 @@ test('a person waiting on the world keeps it past the lease bound, as ever', (t)
 })
 
 test('a page kept for a back navigation is released while its world is waited on', (t) => {
-  const page = fakePage(t)
-  const said: string[] = []
-  const stop = watchPageLeave(sayingWorld(said, drivenLoading(true)))
+  const { page, said, stop } = watched(t, drivenLoading(true))
   page.leave(true)
   page.leave(false)
   assert.deepEqual(said, ['release', 'dispose'])
