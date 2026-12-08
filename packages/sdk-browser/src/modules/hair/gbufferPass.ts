@@ -1,7 +1,7 @@
 import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
+import { screenPassGroup } from '../../diagnostic/see/screenPass.ts'
 import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
-import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
 import { HAIR_DEPTH_WGSL, hairGbufferWgsl } from './gbufferWgsl.ts'
@@ -72,28 +72,24 @@ export function gbufferBinds(image: GPUBuffer) {
     walk: boundGroups<HairTiles, HairNodes, HairGbufferTargets, HairSurfaceStores>(
       1,
       (device, pipeline, tiles, nodes, targets, stores) =>
-        device.createBindGroup({
-          layout: pipeline.getBindGroupLayout(0),
-          entries: sequentialEntries(
-            stores
-              ? [...walked(tiles, nodes, targets), targets.coverageView, stores[0], stores[1]]
-              : walked(tiles, nodes, targets),
-          ),
-        }),
+        screenPassGroup(
+          device,
+          pipeline,
+          stores
+            ? [...walked(tiles, nodes, targets), targets.coverageView, stores[0], stores[1]]
+            : walked(tiles, nodes, targets),
+        ),
     ),
     depth: boundGroups<HairTiles, HairNodes, HairGbufferTargets>(
       1,
       (device, pipeline, tiles, nodes, targets) =>
-        device.createBindGroup({
-          layout: pipeline.getBindGroupLayout(0),
-          entries: sequentialEntries([
-            { buffer: image },
-            { buffer: tiles.data },
-            targets.nodeIndexView,
-            { buffer: nodes.nodeData },
-            targets.coverageView,
-          ]),
-        }),
+        screenPassGroup(device, pipeline, [
+          { buffer: image },
+          { buffer: tiles.data },
+          targets.nodeIndexView,
+          { buffer: nodes.nodeData },
+          targets.coverageView,
+        ]),
     ),
   }
 }

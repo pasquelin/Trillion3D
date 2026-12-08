@@ -1,7 +1,7 @@
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
+import { screenPassGroup } from '../../diagnostic/see/screenPass.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
-import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
 import { HAIR_COMPOSE_GROUP, hairComposeWgsl } from './compositionWgsl.ts'
@@ -114,9 +114,10 @@ export const hairComposeBinds = () =>
   boundGroups<HairTiles, HairNodes, HairComposeSources>(
     1,
     (device, pipeline, tiles, nodes, sources) =>
-      device.createBindGroup({
-        layout: pipeline.getBindGroupLayout(1),
-        entries: sequentialEntries([
+      screenPassGroup(
+        device,
+        pipeline,
+        [
           { buffer: sources.image },
           { buffer: tiles.data },
           sources.nodeIndexView,
@@ -124,8 +125,9 @@ export const hairComposeBinds = () =>
           sources.light,
           { buffer: nodes.nodeCounter },
           sources.nearestDepth,
-        ]),
-      }),
+        ],
+        1,
+      ),
   )
 
 /** Lays the strands over `target`, the lit image, drawing the tiles with strands of an image of `size`; `fogGroup` is the

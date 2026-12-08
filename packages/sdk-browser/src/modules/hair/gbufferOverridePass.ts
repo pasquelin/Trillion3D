@@ -1,4 +1,5 @@
 import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
+import { screenPassGroup } from '../../diagnostic/see/screenPass.ts'
 import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import { preparedPipelines } from '../../gpu/core/preparedPipelines.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
@@ -104,19 +105,16 @@ function groupsOf(
   const image = { buffer: view.imageBlock.buffer }
   const made: OverrideGroups = {
     held,
-    compute: device.createBindGroup({
-      layout: pipeline.getBindGroupLayout(0),
-      entries: sequentialEntries([
-        image,
-        { buffer: tiles.counts },
-        { buffer: tiles.data },
-        targets.nodeIndexView,
-        { buffer: nodes.nodeData },
-        targets.hairOnlyDepthView,
-        inputs.surfaces![0],
-        inputs.surfaces![1],
-      ]),
-    }),
+    compute: screenPassGroup(device, pipeline, [
+      image,
+      { buffer: tiles.counts },
+      { buffer: tiles.data },
+      targets.nodeIndexView,
+      { buffer: nodes.nodeData },
+      targets.hairOnlyDepthView,
+      inputs.surfaces![0],
+      inputs.surfaces![1],
+    ]),
     depth: withDepth
       ? device.createBindGroup({
           layout: depthLayout(device),
