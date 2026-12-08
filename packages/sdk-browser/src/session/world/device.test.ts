@@ -1,20 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { probeWorldDevice } from '../../api/capability/worldReady.ts'
-import { REGRANT_WAITS_MS, STEADY_MS, holdWorldDevice, type DeviceClock } from './device.ts'
+import { REGRANT_WAITS_MS, STEADY_MS, holdWorldDevice } from './device.ts'
+import { instantClock, settle } from './device.fixture.ts'
 import { worldReopens } from './reopen.ts'
 import { createWorldNotices, worldNoticeListeners } from '../../diagnostic/world/worldNotices.ts'
 import { createPageCache } from '../../geometry/streaming/pageCache.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { WEBGPU_REQUIRED_WGSL_FEATURES } from '../engine/common.ts'
-
-/** A clock whose waits end at once, each recorded; `at.now` the time it reads. */
-function instantClock() {
-  const at = { now: 0 },
-    waits: number[] = []
-  const clock: DeviceClock = { now: () => at.now, wait: async (ms) => void waits.push(ms) }
-  return { clock, waits, at }
-}
 
 /** `n` devices granted in turn, and how many were asked. */
 function grants(n: number) {
@@ -22,12 +15,6 @@ function grants(n: number) {
   const asked = { count: 0 }
   const probe = async () => devices[asked.count++].device as unknown as GPUDevice
   return { devices, asked, probe }
-}
-
-/** Lets the promises and the timers a loss starts settle (the reopen waits a timer), until
- *  `until`. */
-async function settle(until: () => boolean) {
-  for (let turn = 0; turn < 50 && !until(); turn++) await new Promise((r) => setTimeout(r, 1))
 }
 
 test('an adapter that refuses its device refuses the world by name', async () => {
