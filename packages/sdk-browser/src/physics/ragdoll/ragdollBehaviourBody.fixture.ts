@@ -267,9 +267,9 @@ export function elbowTurn(ragdoll: Ragdoll) {
 /** An elbow turn's swing about its plane axis, forward, radians: 0 straight, below 0 bent back. */
 export const forward = (q: Quaternion) => 2 * Math.atan2(q.y, q.w)
 
-/** The angle, rad, a unit turn moved between `a` and `b`, each its four numbers (`x, y, z, w`). */
-export const turnBetween = (a: ArrayLike<number>, b: ArrayLike<number>) =>
-  2 * Math.acos(Math.min(1, Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3])))
+/** The angle, rad, a unit turn moved between `a` and `b`, each its four numbers (`x, y, z, w`):
+ *  the maths' own (`quaternionAngle`). */
+export { quaternionAngle as turnBetween } from '../../../../math/src/quaternion/quaternion.ts'
 
 /** The arms' bones (`ragdoll.fixture.ts` BONES) by side: upper arm, forearm. */
 const ARM_BONES = { [-1]: [4, 5], [1]: [7, 8] } as const
