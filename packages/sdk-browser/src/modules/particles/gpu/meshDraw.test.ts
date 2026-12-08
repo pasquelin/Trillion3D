@@ -20,6 +20,7 @@ import { particleDrawShader } from './particlesWgsl.ts'
 import { DRAW, DRAW_FLOATS, writeDrawWords } from '../drawWords.ts'
 import { structOf } from './stepRun.fixture.ts'
 import { createWebgpuParticles } from './webgpuParticles.ts'
+import { frame as drawn } from './particleDraw.fixture.ts'
 import { NO_GATE } from '../../../lighting/deferred/gatedDevice.fixture.ts'
 import { destroyRetired } from '../../../gpu/core/frameRetire.ts'
 
@@ -28,8 +29,6 @@ const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 const TRIANGLE = { positions: [1, 0, 0, 0, 1, 0, 0, 0, 0] }
 const CORNERS = [1, 0, 0, 1, 0, 1, 0, 1, 0, 0, 0, 1]
 const round = (x: number[]) => x.map((n) => Math.round(n * 1e5) / 1e5 + 0)
-/** The image's target and depth, the same at every image: a group is made again for its own causes. */
-const SCENE = {} as GPUTextureView
 
 type Program = {
   vs: (v: number, i: number) => { local: number[] }
@@ -125,15 +124,7 @@ test('on the device its corners take rows of its arena’s tables, its heads hol
     const encoder = gpu.device.createCommandEncoder()
     pool.advance(0.01)
     step.run([pool], encoder)
-    const view = { encoder, target: SCENE, depth: SCENE }
-    return step.draw([pool], {
-      ...view,
-      size: [8, 8],
-      viewProj: IDENTITY,
-      world: IDENTITY,
-      eye: [0, 0, 0],
-      gate: NO_GATE,
-    })
+    return step.draw([pool], drawn(encoder))
   }
   let draws = 0
   for (let i = 0; i < 8 && !draws; i++, await tick()) draws = frame()
