@@ -50,10 +50,13 @@ function sunUnderFog() {
   const graph = material.graph('lightPattern')
   graph.output('emissive', graph.multiply(graph.constant(1, 1, 1), graph.time()))
   const pulse = material.lightPattern({ graph })
+  // The sun holds the material it wears, as a light does (`lightPatternSettings.ts`): its record
+  // names it by an id, held weakly (`lightPatternMaterialOf`), so a material nothing holds is let go.
   const sun = {
     kind: 'directional',
     direction: [0, -1, 0],
     lightPattern: lightPatternIdOf(pulse),
+    wears: pulse,
   }
   const rt = {
     context: {},
