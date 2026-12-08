@@ -4,7 +4,8 @@ import { shaderRun } from './shaderRun.fixture.ts'
 import { dAdd, dDiv, dMul, dSub } from '../../../../math/src/wgsl/double.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { lcgRandom } from '../../../../math/src/sequence/random.ts'
-import { DOUBLE_HELPERS, type Pair } from '../../placement/compose/composeDoubles.fixture.ts'
+import { DOUBLE_HELPERS } from '../../placement/compose/composeDoubles.fixture.ts'
+import { expected, fromPair, randomBits, toPair, type Pair } from './doublePair.fixture.ts'
 
 type Run = {
   dAdd(a: Pair, b: Pair): Pair
@@ -14,14 +15,6 @@ type Run = {
 }
 
 const run = shaderRun<Run>(wgslModule(dAdd, dSub, dMul, dDiv), [...DOUBLE_HELPERS, 'dDiv'], {})
-
-const cell = new Float64Array(1),
-  bits = new Uint32Array(cell.buffer)
-/** A double's bits as the shader holds them: high word, low word. */
-const toPair = (x: number): Pair => ((cell[0] = x), [bits[1], bits[0]])
-const fromPair = ([high, low]: Pair) => ((bits[1] = high), (bits[0] = low), cell[0])
-/** What the CPU computes, as the GPU must answer it: a NaN as the one all-ones pattern. */
-const expected = (x: number): Pair => (x !== x ? [0xffffffff, 0xffffffff] : toPair(x))
 
 const EDGES = [
   0,
@@ -57,11 +50,8 @@ function values(seed: number, count: number) {
   const out: number[] = []
   for (let i = 0; i < count; i++) {
     const roll = next()
-    if (roll < 0.4) {
-      bits[1] = Math.floor(next() * 2 ** 32)
-      bits[0] = Math.floor(next() * 2 ** 32)
-      out.push(cell[0])
-    } else if (roll < 0.8) out.push((next() - 0.5) * 10 ** Math.floor(next() * 12 - 4))
+    if (roll < 0.4) out.push(randomBits(next))
+    else if (roll < 0.8) out.push((next() - 0.5) * 10 ** Math.floor(next() * 12 - 4))
     else out.push(Math.round((next() - 0.5) * 2000) / 8)
   }
   return out
