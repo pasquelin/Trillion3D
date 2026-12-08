@@ -12,11 +12,10 @@ import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { webgpuPagesEngine } from '../../frame/backend/pages.ts'
 import { createWebgpuPagesRuntime, type WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { pause } from '../../geometry/cluster/checked.ts'
-import { engineWorld } from './engineWorld.fixture.ts'
+import { engineWorld, framesUntil } from './engineWorld.fixture.ts'
 
-/** A display frame's span, and the most frames a wait gives what it waits for. */
+/** A display frame's span. */
 const FRAME_MS = 16
-const MOST_FRAMES = 300
 
 /** The engine's session over the mock device, its camera before a floor, once the floor draws: the
  *  world, its pages runtime (`rt`), and `until`, which leads frames till `done` holds — asserted,
@@ -42,10 +41,7 @@ export async function freshMeshSession(t: TestContext) {
     world.runtime.render()
     await pause(FRAME_MS)
   }
-  const until = async (done: () => boolean, what: string) => {
-    for (let k = 0; k < MOST_FRAMES && !done(); k++) await frame()
-    assert.ok(done(), `${what}, within ${MOST_FRAMES} frames`)
-  }
+  const until = framesUntil(frame)
   await until(() => world.draws(floor), 'the floor draws')
   return { world, rt: kept.rt!, until }
 }
