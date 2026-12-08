@@ -3,12 +3,12 @@ import { DEG2RAD } from '../../../../../math/src/constants.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { invertMatrix4 } from '../../../../../math/src/matrix/matrix4Inverse.ts'
 import { copyVector3, copyVector4 } from '../../../../../math/src/vector/vector.ts'
+import { wordsOf } from '../../../gpu/core/wordViews.ts'
 import {
   CAPSULE_PARAM_FLOATS,
   CAPSULE_PARAMS,
   CAPSULE_TILE,
   LIGHT_DIRECTION_GROUP,
-  LIGHT_DIRECTION_PARAM_FLOATS,
   LIGHT_DIRECTION_PARAMS,
   UPSAMPLE_PARAMS,
 } from './layout.ts'
@@ -209,18 +209,6 @@ export function writeLightDirectionParams(
   out[LIGHT_DIRECTION_PARAMS.angles + 1] = settings.bodySkyAngleScale
   out[LIGHT_DIRECTION_PARAMS.angles + 2] = settings.bodyMinSkyAngle
   return out
-}
-
-/** The words of each block of the light directions' parameters, viewed once (`writeLightDirectionParams`). */
-const blockWords = new WeakMap<Float32Array, Uint32Array>()
-function wordsOf(out: Float32Array) {
-  let words = blockWords.get(out)
-  if (!words)
-    blockWords.set(
-      out,
-      (words = new Uint32Array(out.buffer, out.byteOffset, LIGHT_DIRECTION_PARAM_FLOATS)),
-    )
-  return words
 }
 
 /** How a device depth turns into a distance in metres along the view's axis: for a perspective view the near plane and 1 (the depth is the near plane over the
