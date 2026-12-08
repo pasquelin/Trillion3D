@@ -3,7 +3,7 @@ import type { GlobalFieldRead } from '../../../lighting/distanceField/view.ts'
 import type { FrontLayer } from '../../../lighting/reflections/frontLayer.ts'
 import type { ReflectionCensus } from '../../../lighting/reflections/census.ts'
 import type { ReflectionGrids } from '../../../lighting/reflections/grids.ts'
-import type { ClosureSides } from '../../../lighting/reflections/closureSides.ts'
+import type { ClosureSide, ClosureSides } from '../../../lighting/reflections/closureSides.ts'
 import {
   surfaceHitImprintsEntries,
   surfaceHitEntries,
@@ -56,6 +56,13 @@ export type TraceInputs = {
   lightProfile: LightProfileResources
   /** The scene trace the image's lighting made for rays through the scene's triangles (`sceneRaysOf`), where the scene stage casts them: none otherwise. */
   rays?: SceneRays
+}
+
+/** The pixels the closure side `side` past the first is traced over: its flags, the normals the frame binds of it and its lobes; none
+ *  where the frame binds no normals of it. */
+export function closurePixelsOf(side: ClosureSide, inputs: TraceInputs) {
+  const normals = inputs.closureNormals?.[side.closure - 1]
+  return normals && { flags: side.flagsView, normals, lobes: side.lobesView }
 }
 
 /** The kernels a surface runs, in their order (`trace.ts`): the ray generation and the screen stage over its tracing tiles
@@ -435,14 +442,14 @@ export function traceGroups(
     // A closure past the first is traced as the opaque surface is, the kernels the same, over the textures of its own
     // and its two layers of the reflection target.
     closures: (reflection.closureSides?.sides ?? []).map((side) => {
-      const normals = inputs.closureNormals?.[side.closure - 1]
-      if (!normals) return undefined
-      return surfaceGroups(
-        share,
-        { flags: side.flagsView, normals, lobes: side.lobesView },
-        side.grids,
-        side.resolvedView,
-        { bilateral: layouts.bilateral, clear: layouts.clear, out: { target: side.targetView } },
+      const pixels = closurePixelsOf(side, inputs)
+      return (
+        pixels &&
+        surfaceGroups(share, pixels, side.grids, side.resolvedView, {
+          bilateral: layouts.bilateral,
+          clear: layouts.clear,
+          out: { target: side.targetView },
+        })
       )
     }),
   })
