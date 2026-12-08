@@ -4,29 +4,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createScaleControl } from './scaleControl.ts'
-import { fractionParts, HOLD_FRAMES, HZ120, measured } from './scaleFit.fixture.ts'
-import { createDynamicResolution, recordFrame, refreshFraction } from './dynamicResolution.ts'
+import { fitted, fractionParts, HOLD_FRAMES, HZ120, measured } from './scaleFit.fixture.ts'
+import { createDynamicResolution, recordFrame } from './dynamicResolution.ts'
 import { DYNAMIC_RESOLUTION_RULES } from '../../../../sdk-core/src/contracts/dynamicResolutionOptions.ts'
 import type { SettingOptions } from '../../../../sdk-core/src/contracts/settingRules.ts'
 
 // The heuristic's settings: the numbers are those the formulas give by hand, the render scale's budget
 // 10 ms and a fraction of 1.
-
-/** The heuristic after the GPU times `times` (ms, oldest first, at a fraction of 1 and the CPU time
- *  `cpu`), the settings `options` over the defaults, `since` refreshes after its last
- *  change — 8, one allowed now —: its state and the parts the render scale settled on. */
-function fitted(
-  options: SettingOptions<typeof DYNAMIC_RESOLUTION_RULES>,
-  times: number[],
-  { cpu = 0, since = 8 } = {},
-) {
-  const h = createDynamicResolution(),
-    f = fractionParts(options, { cpuMs: cpu })
-  Object.assign(h, { budgetMs: 10, ignore: 0, framesSinceChange: since })
-  for (const ms of times) recordFrame(h, f, ms, f.s)
-  refreshFraction(h, f)
-  return { h, f }
-}
 
 test('the headroom leaves the budget free: the target is the budget less it', () => {
   // One frame at 20 ms over a 10 ms budget: over it, the panic gives the ratio at once.
@@ -75,14 +59,8 @@ test('a history that changes size keeps the newest frames, in their order', () =
 
 test('the change period, the threshold and the amortization decide how a rise goes', () => {
   // A page that settled at 0.6 whose frames now cost 6 ms: the target asks for 0.6 · √1.5.
-  const rise = (options: SettingOptions<typeof DYNAMIC_RESOLUTION_RULES>, since = 8) => {
-    const h = createDynamicResolution(),
-      f = fractionParts(options, { s: 0.6 })
-    Object.assign(h, { budgetMs: 10, ignore: 0, framesSinceChange: since })
-    recordFrame(h, f, 6, 0.6)
-    refreshFraction(h, f)
-    return f.s
-  }
+  const rise = (options: SettingOptions<typeof DYNAMIC_RESOLUTION_RULES>, since = 8) =>
+    fitted(options, [6], { parts: { s: 0.6 }, since }).f.s
   const asked = 0.6 * Math.sqrt(9 / 6)
   assert.ok(Math.abs(rise({}) - (0.6 + (asked - 0.6) * 0.9)) < 1e-12, 'nine tenths of the way')
   assert.ok(
@@ -100,11 +78,11 @@ test('the render scale never passes its throttling maximum, and a late CPU excus
   const low = fitted({ dynamicResolutionThrottlingMaxPercent: 20 }, [1, 1])
   assert.equal(low.f.s, 0.5, 'within the page’s bounds')
   // Too early for a change: only a panic moves the scale at once.
-  const early = { since: 0 }
-  assert.ok(fitted({}, [20], early).f.s < 1, 'the GPU over its budget: at once')
+  const early = (cpuMs: number) => ({ since: 0, parts: { cpuMs } })
+  assert.ok(fitted({}, [20], early(0)).f.s < 1, 'the GPU over its budget: at once')
   const cpu = { dynamicResolutionUseCpuTimeLogic: true }
-  assert.equal(fitted(cpu, [20], { ...early, cpu: 20 }).f.s, 1, 'the CPU the cause: it waits')
-  assert.ok(fitted(cpu, [20], { ...early, cpu: 2 }).f.s < 1, 'the CPU free: at once')
+  assert.equal(fitted(cpu, [20], early(20)).f.s, 1, 'the CPU the cause: it waits')
+  assert.ok(fitted(cpu, [20], early(2)).f.s < 1, 'the CPU free: at once')
 })
 
 test('a frame time budget the page names replaces the frame cap’s interval; the over-budget headroom shortens it', () => {
@@ -131,20 +109,28 @@ test('a frame time budget the page names replaces the frame cap’s interval; th
   assert.ok(run(33.3, 20, 28) < 1, 'over the budget less its over-budget headroom')
 })
 
-test('each GPU time pairs with the edge fraction in force when it is recorded', () => {
-  const h = createDynamicResolution(),
-    f = fractionParts({}, { edge: 0.7, edgeBudgetMs: 10, cpuMs: 3 })
+/** A new heuristic, nothing ignored, after one GPU time of 5 ms at `fraction` on the parts
+ *  `parts`, the edge scale's time `edgeMs` and the shadow raster's `shadowMs`. */
+function oneFrame(
+  parts: Parameters<typeof fractionParts>[1],
+  fraction: number,
+  edgeMs: number,
+  shadowMs?: number,
+) {
+  const h = createDynamicResolution()
   h.ignore = 0
-  recordFrame(h, f, 5, 0.9, 4)
+  recordFrame(h, fractionParts({}, parts), 5, fraction, edgeMs, shadowMs)
+  return h
+}
+
+test('each GPU time pairs with the edge fraction in force when it is recorded', () => {
+  const h = oneFrame({ edge: 0.7, edgeBudgetMs: 10, cpuMs: 3 }, 0.9, 4)
   assert.deepEqual([h.fractions[0], h.fractions[16], h.gpuMs[16], h.cpuMs[0]], [0.9, 0.7, 4, 3])
 })
 
 test('a budget not asked for records 0 whatever time it is handed, so its history exists when it is turned on', () => {
   const record = (edgeBudgetMs: number, pagedShadowBudgetMs: number) => {
-    const h = createDynamicResolution(),
-      f = fractionParts({}, { edgeBudgetMs, pagedShadowBudgetMs })
-    h.ignore = 0
-    recordFrame(h, f, 5, 1, 4, 6)
+    const h = oneFrame({ edgeBudgetMs, pagedShadowBudgetMs }, 1, 4, 6)
     return [h.gpuMs[0], h.gpuMs[16], h.gpuMs[32]]
   }
   assert.deepEqual(record(0, 0), [5, 0, 0], 'neither asked for')

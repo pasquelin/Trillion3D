@@ -1,6 +1,7 @@
 // A device drawing on a display, for the render-scale controller's tests (`scaleFit.test.ts`).
 import { mulberry32 } from '../../../../math/src/sequence/random.ts'
 import { createScaleControl, type ScaleControl } from './scaleControl.ts'
+import { createDynamicResolution, recordFrame, refreshFraction } from './dynamicResolution.ts'
 import { DYNAMIC_RESOLUTION_RULES } from '../../../../sdk-core/src/contracts/dynamicResolutionOptions.ts'
 import {
   resolveSettings,
@@ -117,6 +118,24 @@ const fractionDefaults = (options: SettingOptions<typeof DYNAMIC_RESOLUTION_RULE
   rules: resolveSettings(DYNAMIC_RESOLUTION_RULES, options),
   cpuMs: 0,
 })
+
+/** The heuristic after the GPU times `times` (ms, oldest first, each at the fraction `parts`
+ *  start at), the settings `options` over the defaults, a budget of `budgetMs`, `since` refreshes
+ *  after its last change — 8, one allowed now —: its state and the parts the render scale settled
+ *  on. */
+export function fitted(
+  options: SettingOptions<typeof DYNAMIC_RESOLUTION_RULES>,
+  times: readonly number[],
+  { parts = {}, since = 8, budgetMs = 10 }: FitWay = {},
+) {
+  const h = createDynamicResolution(),
+    f = fractionParts(options, parts)
+  Object.assign(h, { budgetMs, ignore: 0, framesSinceChange: since })
+  for (const ms of times) recordFrame(h, f, ms, f.s)
+  refreshFraction(h, f)
+  return { h, f }
+}
+type FitWay = { parts?: Parameters<typeof fractionParts>[1]; since?: number; budgetMs?: number }
 
 /** Ticks `control` at 120 Hz from `clock.now` through the eight frames it holds to measure the
  *  refresh (`measuring`, `hold`). Returns the clock. */
