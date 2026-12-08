@@ -32,7 +32,6 @@ function wheelOn(body: Mesh, [x, z]: readonly number[]) {
 export function rig(at: readonly (readonly number[])[], body = new Mesh(box(2, 0.5, 4), stuff())) {
   return { body, wheels: at.map((place) => wheelOn(body, place)) }
 }
-/** A ground of `matter` a test's vehicle stands on — a box of side 1 —, its body `type`. */
 /** `rig` at `at` whose wheels stand as bare hubs: a group at each wheel's place, no geometry to
  *  size it. */
 export function bareRig(at: readonly (readonly number[])[]) {
@@ -45,7 +44,7 @@ export function bareRig(at: readonly (readonly number[])[]) {
   })
   return { body, hubs }
 }
-
+/** A ground of `matter` a test's vehicle stands on — a box of side 1 —, its body `type`. */
 export function ground(matter: PhysicsMaterialPreset, type: 'static' | 'dynamic' = 'static') {
   const mesh = new Mesh(box(1, 1, 1), new Material('meshStandard', { physics: matter }))
   mesh.physics = { type }
