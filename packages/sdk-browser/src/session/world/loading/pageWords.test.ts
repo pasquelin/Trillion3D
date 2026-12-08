@@ -3,21 +3,16 @@
 // its next change, and taken back by giving nothing. Each test names the mutant that turns it red.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { families } from '../../host/families.ts'
-import { mountLoading } from './indicator.ts'
 import { setLoadingWords } from './pageWords.ts'
 import { LOADING_WORDS } from './steps.ts'
-import { followed, page, textOf } from './indicator.fixture.ts'
+import { shownIndicator } from './indicator.fixture.ts'
 import type { LoadingIndicatorOptions } from './state.ts'
 
 /** A world's indicator on the page's canvas, its family come: its loading, and its step's words. */
 async function world(t: TestContext, option?: LoadingIndicatorOptions) {
-  const { canvas, boxes } = page(t)
-  t.mock.method(families.loadingIndicator, 'load', async () => ({ mountLoading }))
-  const loading = followed(canvas, option)
-  t.after(() => loading.close())
-  await new Promise((done) => setImmediate(done))
-  return { loading, said: () => textOf(boxes()[0], 't3l-words') }
+  const shown = await shownIndicator(t, option)
+  t.after(() => shown.loading.close())
+  return shown
 }
 
 test('the page’s words alone stand for every world’s, English for the rest', async (t) => {
