@@ -8,20 +8,22 @@ import type { WorldFieldSettings } from '../../../../../sdk-core/src/contracts/w
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { fieldBandOf } from '../../../lighting/reflections/frame.ts'
 import { lanesOf, reflections } from '../../../lighting/reflections/viewLanes.fixture.ts'
-import { BIAS, MESHES_PROGRAM as PROGRAM, MSDF, floatOf, meshRayRun } from './meshesRun.fixture.ts'
+import {
+  BAND,
+  BIAS,
+  MESHES_PROGRAM as PROGRAM,
+  MSDF,
+  NONE,
+  floatOf,
+  meshRayRun,
+  toward,
+} from './meshesRun.fixture.ts'
 
-const toward = (degrees: number) => {
-  const a = (degrees * Math.PI) / 180
-  return [Math.cos(a), 0, Math.sin(a)]
-}
 const UP = [0, 0, 1]
 /** The ray off the mirror (the plane z = 0 at the origin, facing +z), rising 5° along +x: the camera low, the mirror far. */
 const R = toward(5)
 /** The car's floor, 20 cm over the mirror: the centimetres from its start the ray meets it at, 2.28 m, past the 1.8 m of the trace. */
 const FLOOR = (100 * 0.2) / Math.sin((5 * Math.PI) / 180) - 100 * BIAS
-/** The field's band of the trace's default sizes: a half voxel of 2500 / 140 cm in the finest clipmap, of 2 / 140 per metre from the eye past it. */
-const BAND = { fieldVoxel: 25 / 140, fieldSlope: 2 / 140 }
-const NONE = { fieldVoxel: 0, fieldSlope: 0 }
 
 const near = (a: number, b: number, what: string) =>
   assert.ok(Math.abs(a - b) < 1e-4 * Math.max(1, Math.abs(b)), `${what}: ${a} against ${b}`)
