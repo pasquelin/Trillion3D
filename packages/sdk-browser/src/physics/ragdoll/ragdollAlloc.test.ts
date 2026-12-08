@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import v8 from 'node:v8'
 import { boundedShot } from '../../../../sdk-core/src/physics/ragdoll/ragdollSpec.ts'
-import { gcOf } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
+import { gcOf, leastHeapGrowth } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { Group, Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { ragdollPage } from './ragdoll.fixture.ts'
@@ -33,20 +33,11 @@ function bytesPerCall(run: () => void) {
   return read.sort((a, b) => a - b)[2]
 }
 
-/** The bytes a call that should make nothing makes, warmed ten times longer: the least of twenty
- *  such windows. What the VM compiles in a window only adds to it, and a call that makes nothing
- *  fills no young space: no collection cuts one. */
-function leastBytesPerCall(run: () => void) {
-  for (let i = 0; i < 200_000; i++) run()
-  let least = Infinity
-  for (let w = 0; w < 20; w++) {
-    gc()
-    const before = v8.getHeapStatistics().used_heap_size
-    for (let i = 0; i < 200; i++) run()
-    least = Math.min(least, (v8.getHeapStatistics().used_heap_size - before) / 200)
-  }
-  return least
-}
+/** The bytes a call that should make nothing makes, warmed ten times longer: the least growth of
+ *  twenty windows of 200 calls, each after 10 000 more calls and a collection (`leastHeapGrowth`).
+ *  What the VM compiles in a window only adds to it, and a call that makes nothing fills no young
+ *  space: no collection cuts one. */
+const leastBytesPerCall = (run: () => void) => leastHeapGrowth(run, 200, 10_000, 20) / 200
 
 test('a hit finds the part it strikes making no vector (no module)', () => {
   // Made: its parts framed where they stand.
