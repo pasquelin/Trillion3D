@@ -5,6 +5,7 @@
 // (`../../lighting/deferred/fullscreen.ts`).
 import assert from 'node:assert/strict'
 import type { TestContext } from 'node:test'
+import { setTimeout as pause } from 'node:timers/promises'
 import type { FrameMetrics, FrameVerdict } from '../../../../sdk-core/src/contracts/metrics.ts'
 import { pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
 import type { engineWorld } from './engineWorldCore.fixture.ts'
@@ -28,8 +29,6 @@ const FRAME_MS = 16
 const SHOWN: ReadonlySet<FrameVerdict> = new Set(['drawn', 'swapped', 'noiseFinal'])
 /** Room for every storage texture the engine's passes bind on a desktop GPU. */
 export const DESKTOP = { maxStorageTexturesPerShaderStage: 8 }
-
-const pause = (ms: number) => new Promise((settle) => setTimeout(settle, ms))
 
 /** How late each compile answers, as a slow compiler's would: what prepare holds is still in flight
  *  when the rest is asked, so the order is seen. */

@@ -8,6 +8,7 @@
 // the mock device (`engineWorld`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { setTimeout as pause } from 'node:timers/promises'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
@@ -20,8 +21,6 @@ const FRAME_MS = 16
 /** The frames the material is waited for. */
 const FRAMES = 6
 const WORN = '2a4a1a'
-
-const pause = (ms: number) => new Promise((settle) => setTimeout(settle, ms))
 
 /** The frame from which each of `meshes` draws from a row worn in `WORN` — live, every page
  *  resident —, -1 none within `FRAMES`. */

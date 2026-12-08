@@ -4,14 +4,13 @@
 // images, then is drawn and stepped once. A pose moved under the barrier would keep it drawing.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { setTimeout as pause } from 'node:timers/promises'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
 import { engineWorld } from './engineWorld.fixture.ts'
 import { awaitViewPages } from './session.ts'
-
-const pause = (ms: number) => new Promise((settle) => setTimeout(settle, ms))
 
 test('a frame a page asks while the world waits for its pages is stepped and drawn after the wait', async (t) => {
   const world = engineWorld(t)
