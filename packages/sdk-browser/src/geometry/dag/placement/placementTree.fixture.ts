@@ -1,8 +1,7 @@
 // A generated field of placements for the placement tree's proofs: one primitive (the DAG fixture's
 // four-leaf strip) laid `side`² times on a square grid `gap` metres apart, rows in rank order, so
 // consecutive ranks lie side by side as a partition's cell lays them. Cameras look over it.
-import * as G from '../../../scene/host/graph/graph.fixture.ts'
-import { dagFixture, collectFixture } from '../../selection/dag.fixture.ts'
+import { dagFixture, collectFixture, lookingAt } from '../../selection/dag.fixture.ts'
 import type { DagRoot } from '../types.ts'
 import { packDagSelection } from '../pack/pack.ts'
 import { kernelUniforms } from '../selection/selectionHelpers.fixture.ts'
@@ -32,13 +31,7 @@ export function placementField(side: number, gap: number, drawn?: number) {
 }
 
 /** A camera at `eye` looking at `at`; its `far` bounds nothing of the cut (`placementField`'s `drawn` does). */
-export function fieldCamera(eye: number[], at: number[], far = 400) {
-  const cam = G.perspectiveCamera(55, 16 / 9, 0.1, far)
-  cam.position.set(eye[0], eye[1], eye[2])
-  cam.lookAt(at[0], at[1], at[2])
-  cam.updateMatrixWorld()
-  return cam
-}
+export const fieldCamera = (eye: number[], at: number[], far = 400) => lookingAt(eye, at, far)
 
 const fitted = new WeakSet<object>()
 function fitOnce(dag: ReturnType<typeof packDagSelection>) {
