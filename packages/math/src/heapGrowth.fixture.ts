@@ -80,7 +80,11 @@ export function settled(bytes: readonly number[]) {
  *  heap's growth alone then reads what the last scavenge left, not what was made, and where that
  *  scavenge falls moves with the young space's size, which V8 sets by the allocation rate it
  *  times: a loaded machine reads another number for the same code. Read with the collections, a
- *  round counts every byte made, however many fell in it. */
+ *  round counts every byte made, however many fell in it. The profiler made and started, the
+ *  heap is read last, right before the runs: what the round's preparation left — its compiles,
+ *  its first calls, the profiler — is made before; a collection that falls in the runs frees it
+ *  too and counts it, so the measure is a bound above the runs' own bytes, never below, by that
+ *  little, which the empty run's measure carries as well. */
 function allocatedBy(body: (i: number) => void) {
   const profiler = new v8.GCProfiler()
   profiler.start()
