@@ -3,14 +3,13 @@
 // jitter of the reference's last sample in it; the depth written beside the image and read back.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { sampleOffsets } from '../../../packages/sdk-browser/src/frame/reference/referenceSamples.ts'
 import { cameraMatrices, cameraRecord, type CameraRecord } from '../capture/cameraRecord.ts'
 import { depthMetres, readDepthView, writeDepth } from './depthView.ts'
 import { near } from '../../../packages/math/src/float/near.fixture.ts'
 import { translationList } from '../../../packages/math/src/matrix/matrix4.fixture.ts'
+import { plantedTree } from '../../../scripts/build/plantedPackage.fixture.ts'
 
 /** A camera at `[x, 0, 0]` looking down −z, a field of 90° on a picture twice as wide as high. */
 const camera = (x = 0, jitter: [number, number] = [0, 0]): CameraRecord => ({
@@ -77,8 +76,7 @@ test('a record holds the camera as the engine draws it, and the jitter of the re
 })
 
 test('a depth written beside its image reads back with its camera; another size is refused', (t: TestContext) => {
-  const dir = mkdtempSync(join(tmpdir(), 'depth-'))
-  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const dir = plantedTree(t, 'depth-', {})
   const metres = new Float32Array([1, 2, Infinity, 4, 5, 6])
   const file = writeDepth(join(dir, 'walk-f00011'), metres)
   assert.match(file, /walk-f00011\.depth\.f32$/)

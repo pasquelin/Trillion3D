@@ -3,8 +3,7 @@
 // other; a plan overridden by the run; what would draw or judge in silence refused by name.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { benchOptions } from './options.ts'
 import { GHOST_STEP_MS, ghostScenario, stridePathRefusal } from './ghostOptions.ts'
@@ -13,13 +12,13 @@ import type { Scenario } from './scenario.ts'
 import { GHOST_SETTINGS, TRUTH_SETTINGS } from '../truth/settings.ts'
 import { capturedShots } from '../truth/record.ts'
 import { envFor } from '../env.fixture.ts'
+import { plantedTree } from '../../../scripts/build/plantedPackage.fixture.ts'
 
 const page = 'an-open-world-of-every-cost'
 
 /** A path's scenario file: a still view of 4 frames, then 40 frames captured by a plan. */
 function scenarioFile(t: TestContext, plan: object | null = { windows: [5], every: 10 }) {
-  const dir = mkdtempSync(join(tmpdir(), 'ghost-'))
-  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const dir = plantedTree(t, 'ghost-', {})
   const file = join(dir, 'walk.json')
   const walk = { name: 'walk', frames: 40, capture: true, ...(plan ? { shots: plan } : {}) }
   writeFileSync(
