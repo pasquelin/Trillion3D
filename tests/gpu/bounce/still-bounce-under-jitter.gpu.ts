@@ -14,7 +14,7 @@ import {
   type PageProofResult,
 } from '../../kit/device/enginePageProof.ts'
 import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
-import { assertJittered } from './underJitter.ts'
+import { assertJittered } from './underJitter.fixture.ts'
 import type { run } from './stillBounceUnderJitterPage.ts'
 
 test('a still view’s bounce keeps under the antialiasing’s jitter the grain it has in steady frames', async () => {
