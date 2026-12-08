@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { PT_LIGHT } from './lightRecords.ts'
 import { PT_VOLUME_LIGHT_WGSL } from './volumeLightWgsl.ts'
+import { DARK_SKY } from './ptLights.fixture.ts'
 
 type Vec3 = [number, number, number]
 interface Setup {
@@ -29,9 +30,7 @@ const run = (lights: ReturnType<typeof lamp>[]) =>
     ptVolumeDistance: (setup: Setup, e: number) => [number, number]
   }>(PT_VOLUME_LIGHT_WGSL, ['ptPrepareVolumeLight', 'ptVolumeDistance'], {
     directLights: { lights },
-    ptSkyEval: () => [0, 0, 0, 0],
-    ptSkySample: () => ({ radiance: [0, 0, 0], pdf: 0, direction: [0, 0, 1] }),
-    ptSkyEstimate: () => 0,
+    ...DARK_SKY,
   })
 
 test('a lamp keeps the part of the ray inside its range, and the density of the point drawn integrates to the length kept', () => {
