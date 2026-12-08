@@ -59,14 +59,14 @@ test('a geometry whose resource is still being cut when the window passes rests 
 
 test('on the wall clock a geometry rests with no frame drawn: its timer alone rests it', async (t) => {
   const world = dynamicOn(t, true)
-  const drawn = await strokedSheet(world, 8)
+  await strokedSheet(world, 8)
   await world.idle(2 * QUIET_MS)
   assert.deepEqual(world.rereads, ['sheet'], 'read again once quiet')
 })
 
 test('on a fixed time step a world that draws no frame keeps its clock, and its geometry, still', async (t) => {
   const world = dynamicOn(t)
-  const drawn = await strokedSheet(world, 8)
+  await strokedSheet(world, 8)
   await world.idle(4 * QUIET_MS)
   assert.deepEqual(world.rereads, [], 'no frame: no time passed on its clock')
   await world.rest(2 * QUIET_MS)
