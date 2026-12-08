@@ -6,6 +6,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  drawnImage,
   fitting,
   HOLD_FRAMES,
   HZ120,
@@ -134,9 +135,7 @@ function budgeted() {
   const clock = measured(control)
   control.edge.ask(10, 30)
   const image = (edgeMs: number, ms = 1, steered = true) => {
-    control.tick((clock.now += HZ120), true)
-    control.drew(control.wanted(), true)
-    control.observe(ms, control.wanted(), steered, edgeMs)
+    drawnImage(control, clock, ms, steered, edgeMs)
     return control.edge.now
   }
   return { control, image }

@@ -1,7 +1,12 @@
 // A device drawing on a display, for the render-scale controller's tests (`scaleFit.test.ts`).
 import { mulberry32 } from '../../../../math/src/sequence/random.ts'
 import { createScaleControl, type ScaleControl } from './scaleControl.ts'
-import { createDynamicResolution, recordFrame, refreshFraction } from './dynamicResolution.ts'
+import {
+  createDynamicResolution,
+  NO_TIMING,
+  recordFrame,
+  refreshFraction,
+} from './dynamicResolution.ts'
 import { DYNAMIC_RESOLUTION_RULES } from '../../../../sdk-core/src/contracts/dynamicResolutionOptions.ts'
 import {
   resolveSettings,
@@ -145,6 +150,22 @@ export function measured(control: ScaleControl, clock = { now: 0 }) {
     control.hold()
   }
   return clock
+}
+
+/** One image of `control` a 120 Hz refresh after `clock.now`: ticked, drawn at the scale it
+ *  wants, its GPU time `gpuMs` observed, `steered` or not, with its visibility passes' `edgeMs`
+ *  and its shadow raster's `pagedShadowMs`. */
+export function drawnImage(
+  control: ScaleControl,
+  clock: { now: number },
+  gpuMs: number,
+  steered = true,
+  edgeMs = NO_TIMING,
+  pagedShadowMs = NO_TIMING,
+) {
+  control.tick((clock.now += HZ120), true)
+  control.drew(control.wanted(), true)
+  control.observe(gpuMs, control.wanted(), steered, edgeMs, pagedShadowMs)
 }
 
 /** Ticks `control` at 120 Hz from `clock.now`, each image costing `gpuMs` on the GPU at the
