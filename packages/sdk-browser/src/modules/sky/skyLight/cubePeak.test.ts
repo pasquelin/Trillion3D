@@ -58,7 +58,7 @@ test('every texel of a mip is the largest of the texels it covers, so the last m
   for (const size of [1, 2, 8, 5, 12, 33]) {
     let mip = mipOf(size, random)
     const expected = maxOf(mip.texels.flatMap(([r, g, b]) => [r, g, b]))
-    for (let level = 1; level < cubemapMipCount(cube.size); level++)
+    for (let level = 1; level < cubemapMipCount(size); level++)
       mip = downsampled(mip, mipSize(size, level))
     assert.equal(mip.side, 1)
     const found = maxOf(mip.texels.flatMap(([r, g, b]) => [r, g, b]))
@@ -87,15 +87,15 @@ test('the kernels’ programs declare every name they use and name their entries
   assertProgramAssembles(cubeMaxLuminanceShader(), CUBE_MAX_LUMINANCE_ENTRY, 'the last mip')
 })
 
-/** Asks for the peak each image, the compile and the readback awaited between two, until it lands. */
-const OWNER = {}
-
 /** A cube of four texels a side, each channel of each texel `level`. */
 const cubeOfFour = (level = 0) => uniformCube(4, level)
 
 /** The float cube a peak is measured on, among the textures `gpu` made. */
 const measureOf = <T extends { label?: string }>(gpu: { textures: readonly T[] }) =>
   gpu.textures.find((texture) => texture.label === 'Trillion3D cube peak')
+
+const OWNER = {}
+/** Asks for the peak each image, the compile and the readback awaited between two, until it lands. */
 async function peakOf(
   device: GPUDevice,
   cube: { size: number; texels: Float32Array },
