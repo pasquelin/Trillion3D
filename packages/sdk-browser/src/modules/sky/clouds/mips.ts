@@ -5,6 +5,7 @@ import {
   sequentialEntries,
 } from '../../../gpu/core/computeBindings.ts'
 import { compileKernels } from './kernels.ts'
+import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import type { GeneratorPass } from './generation.ts'
 import { MIP_CODE, MIP_ENTRY_POINTS, MIP_GROUP, type MipFilter } from './mipsWgsl.ts'
 
@@ -14,8 +15,6 @@ import { MIP_CODE, MIP_ENTRY_POINTS, MIP_GROUP, type MipFilter } from './mipsWgs
  * `mipLevelCount` levels and `STORAGE_BINDING | TEXTURE_BINDING` is given its chain by running them
  * after the pass that writes its level 0, in the same submission.
  */
-
-const kernelsByDevice = new WeakMap<GPUDevice, ReturnType<typeof mipKernels>>()
 
 /** The one layout of both filters (the finer level read, the level written) and their pipelines. */
 const mipKernels = (device: GPUDevice) =>
@@ -28,11 +27,7 @@ const mipKernels = (device: GPUDevice) =>
   )
 
 /** The mip kernels of `device`, compiled once. */
-export function cloudMipKernels(device: GPUDevice) {
-  let kernels = kernelsByDevice.get(device)
-  if (!kernels) kernelsByDevice.set(device, (kernels = mipKernels(device)))
-  return kernels
-}
+export const cloudMipKernels = oncePerDevice(mipKernels)
 
 /** The levels of a square texture `side` texels a side, power of two, down to one texel. */
 export const mipLevelsOf = (side: number) => 1 + Math.log2(side)

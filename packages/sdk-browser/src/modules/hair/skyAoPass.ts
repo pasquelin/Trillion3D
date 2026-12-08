@@ -5,6 +5,7 @@ import { frameRecord } from '../../frame/frameRecord.ts'
 import type { ResourceAllocator } from '../../gpu/core/resourceAllocator.ts'
 import { wordViews } from '../../gpu/core/wordViews.ts'
 import { writeChanged } from '../../gpu/core/writeChanged.ts'
+import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
 import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
@@ -42,31 +43,17 @@ interface SkyAoExtra {
 /** The strands' occlusion pass of a view, kept with it (`HairViewGpu.skyAo`). */
 export type HairSkyAo = ReturnType<typeof allocateSkyAo> & SkyAoExtra & HeldSet
 
-const pipelineOf = (() => {
-  const made = new WeakMap<GPUDevice, ReturnType<typeof preparedPipeline>>()
-  return (device: GPUDevice) => {
-    let pipeline = made.get(device)
-    if (!pipeline) {
-      const name = `${HAIR_STRANDS_PASS_PREFIX}sky occlusion`
-      const module = device.createShaderModule({ label: name, code: hairSkyAoWgsl })
-      made.set(
-        device,
-        (pipeline = preparedPipeline(device, {
-          label: name,
-          layout: 'auto',
-          vertex: { module, entryPoint: 'fullscreen' },
-          fragment: {
-            module,
-            entryPoint: 'hairSkyAoMain',
-            targets: [{ format: AO_OCCLUSION_FORMAT }],
-          },
-          primitive: UNCULLED_TRIANGLES,
-        })),
-      )
-    }
-    return pipeline
-  }
-})()
+const pipelineOf = oncePerDevice((device) => {
+  const name = `${HAIR_STRANDS_PASS_PREFIX}sky occlusion`
+  const module = device.createShaderModule({ label: name, code: hairSkyAoWgsl })
+  return preparedPipeline(device, {
+    label: name,
+    layout: 'auto',
+    vertex: { module, entryPoint: 'fullscreen' },
+    fragment: { module, entryPoint: 'hairSkyAoMain', targets: [{ format: AO_OCCLUSION_FORMAT }] },
+    primitive: UNCULLED_TRIANGLES,
+  })
+})
 
 /** Whether the strands darken the occlusion this image: the setting is on, the image holds strands and their voxels. */
 const hairSkyAoWanted = (rt: WebgpuPagesRuntime) =>
