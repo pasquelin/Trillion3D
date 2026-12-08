@@ -49,22 +49,16 @@ function runtime(roots = 6) {
 test('a memory made anew only remembers; later the diff is asked by what changed alone', async () => {
   const { rt, device, selectionRoots } = runtime()
   const { lights } = rt
-  const encode = (ask: NonNullable<ReturnType<typeof followRoots>>) => {
-    const encoder = device.createCommandEncoder()
-    const steps = new ComputeRun().begin(encoder)
-    encodeCastDiff(rt, device, steps, ask, encoder)
-    steps.end()
-  }
   const first = followRoots(rt, device)
   assert.ok(first, 'the first frame asks')
   assert.equal(first.quiet, true, 'a memory made anew names no placement')
   assert.equal(lights.changes.count(), 1, 'and the pages every caster stands in go stale once')
   // The kernel compiling: nothing is remembered, the next frame asks again.
-  encode(first)
+  encodeFrame(rt, device, first)
   assert.equal(followRoots(rt, device)!.diff, true, 'not encoded: asked again')
   await compiledDiff(device)
   const again = followRoots(rt, device)!
-  encode(again)
+  encodeFrame(rt, device, again)
   assert.equal(followRoots(rt, device)!.diff, false, 'a still scene: no diff')
   // The roots pass wrote worlds: the placements it moved may have moved.
   rt.rootBoxes!.written = 1
@@ -74,7 +68,7 @@ test('a memory made anew only remembers; later the diff is asked by what changed
     'a world written: the diff, over every placement',
   )
   assert.ok(lights.casts!.appended && lights.casts!.pending >= 12, 'room for two boxes each')
-  encode(moved)
+  encodeFrame(rt, device, moved)
   assert.equal(followRoots(rt, device)!.diff, false)
   // A placement's word: it started moving, still at the same revision.
   lights.mobility.move(3, selectionRoots[3].world.elements, true)
@@ -105,11 +99,16 @@ function diffWords(buffers: ReturnType<typeof runtime>['buffers'], name: string)
   return [...new Uint32Array(data.buffer, data.byteOffset, data.byteLength / 4)]
 }
 
-/** A frame of `rt` followed and its diff encoded on a command buffer of its own, not settled. */
-function encodeFrame(rt: WebgpuPagesRuntime, device: GPUDevice) {
+/** A frame of `rt` followed (`ask`, the follow already made where one is given) and its diff encoded on a command buffer of its
+ *  own, not settled. */
+function encodeFrame(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  ask: NonNullable<ReturnType<typeof followRoots>> = followRoots(rt, device)!,
+) {
   const encoder = device.createCommandEncoder()
   const steps = new ComputeRun().begin(encoder)
-  encodeCastDiff(rt, device, steps, followRoots(rt, device)!, encoder)
+  encodeCastDiff(rt, device, steps, ask, encoder)
   steps.end()
   return encoder
 }
