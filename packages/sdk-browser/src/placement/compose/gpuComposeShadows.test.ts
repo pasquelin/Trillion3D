@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { composeWebgpuPlacements } from './gpuCompose.ts'
 import { composeRuntime } from './composeRuntime.fixture.ts'
 import { createPlacementRows } from '../rows/rows.ts'
-import { alongX as at } from '../roots/rootAt.fixture.ts'
+import { translationList as at } from '../../../../math/src/matrix/matrix4.fixture.ts'
 
 /** A parent's world: a translation to `x` along the first axis. */
 test("a linked parent's move declares no CPU box: its children turn moving, then static each on its own", () => {

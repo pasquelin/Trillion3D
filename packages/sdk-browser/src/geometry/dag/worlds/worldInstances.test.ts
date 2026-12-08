@@ -4,13 +4,14 @@
 // 1 000 units past it: the near instance's cells draw their placements, the far one's their HLOD 1,
 // each object of each drawn exactly once, and one instance's states never switch the other's. One
 // cell only loaded draws nothing of its own (`CELL_TOLD.dormant`).
+import { translation } from '../../../../../math/src/matrix/matrix4.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { worldDag } from '../../hlod/worldHlod.fixture.ts'
 import { packDagSelection } from '../pack/pack.ts'
 import { stripCamera } from '../../cut/cutRuleBackends.fixture.ts'
 import { packedWorldsToRenderOrigin } from '../pack/pack.fixture.ts'
-import { followedScene, objectPlacements, translated } from './worldScene.fixture.ts'
+import { followedScene, objectPlacements } from './worldScene.fixture.ts'
 import type { DagRoot } from '../types.ts'
 import { CELL_DRAW, setLink } from './worldLinks.ts'
 import { CELL_TOLD } from './worldFollow.ts'
@@ -29,7 +30,7 @@ function placedTwice(offsets: readonly number[]) {
     (offset, index) =>
       ({
         ...world,
-        world: { elements: translated(offset) },
+        world: { elements: translation(offset) },
         placement: { rows: pose, index },
       }) as unknown as DagRoot,
   )

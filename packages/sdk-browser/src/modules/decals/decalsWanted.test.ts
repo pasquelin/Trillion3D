@@ -6,13 +6,14 @@
 // emission (`encodeDecalEmission`), the row wants the image: a session waits for the code wherever
 // it would draw a decal. And it wants none where the module is off, the scene holds no decal or a
 // diagnostic paints the view: a page without a decal drawn never fetches the code.
+import { translationList } from '../../../../math/src/matrix/matrix4.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createSceneDecalStore } from '../../../../sdk-core/src/scene/decal/store.ts'
 import { heldCompiles } from '../../lighting/deferred/compileLedger.ts'
 import { askDecalPrograms } from './decalFrame.ts'
 import { DECALS_SLOT } from './engine.ts'
-import { decalImage, decalRuntime, landed, placed } from './decalRuntime.fixture.ts'
+import { decalImage, decalRuntime, landed } from './decalRuntime.fixture.ts'
 
 const DECALS = ['no store', 'empty', 'one'] as const
 const WORDS = ['none', 'on', 'off'] as const
@@ -39,7 +40,7 @@ const named = ({ decals, lit, word, targets }: Combination) =>
 /** A frame of `combination`, its one decal in view, laying and emitting. */
 function frameOf({ decals, lit, word, targets }: Combination) {
   const store = decals === 'no store' ? undefined : createSceneDecalStore()
-  if (decals === 'one') store!.add({ id: 'sign', matrix: placed(0), emissive: [1, 1, 1] })
+  if (decals === 'one') store!.add({ id: 'sign', matrix: translationList(0), emissive: [1, 1, 1] })
   const gate = word === 'none' ? undefined : { drawn: word === 'on' }
   return decalRuntime(store, { diagnostic: lit ? 'beauty' : 'xray', targets, gate })
 }
