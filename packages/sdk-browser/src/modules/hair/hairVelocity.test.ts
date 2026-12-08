@@ -23,6 +23,17 @@ function strandsVelocity(gpu: ReturnType<typeof litSession>['gpu']) {
   }
 }
 
+/** `run` with the strands' code served as a page serves it (`servedFamily`), restored after. */
+async function withHairCode(run: (served: ReturnType<typeof servedFamily>) => Promise<void>) {
+  const served = servedFamily('hair', loadHairCode)
+  try {
+    served.open()
+    await run(served)
+  } finally {
+    served.restore()
+  }
+}
+
 /** Images drawn a turn apart until the velocity stage runs — the temporal pass rigged off the
  *  frame, its program compiled —, or fifty, then one more: the frame's entry of that image asks
  *  the programs the stage reads (`askStrandsVelocity` under the stage's own condition). */
@@ -36,9 +47,7 @@ async function drawWithVelocity(session: ReturnType<typeof litSession>) {
 }
 
 test("a session whose cache carries no strands compiles nothing of their velocity's patch, their code arrived or not", async () => {
-  const served = servedFamily('hair', loadHairCode)
-  try {
-    served.open()
+  await withHairCode(async (served) => {
     // Their code arrived, as another session of the page fetched it: its ask runs at every entry.
     await served.demand.load()
     const session = litSession({ hairStrands: true })
@@ -50,15 +59,11 @@ test("a session whose cache carries no strands compiles nothing of their velocit
     } finally {
       session.close()
     }
-  } finally {
-    served.restore()
-  }
+  })
 })
 
 test("a session whose strands are on has their velocity's patch asked by their code", async () => {
-  const served = servedFamily('hair', loadHairCode)
-  try {
-    served.open()
+  await withHairCode(async () => {
     const groom = groomSession()
     try {
       await groom.session.backend.prepare()
@@ -67,15 +72,11 @@ test("a session whose strands are on has their velocity's patch asked by their c
     } finally {
       groom.session.close()
     }
-  } finally {
-    served.restore()
-  }
+  })
 })
 
 test("a session whose hair module is off asks nothing of their velocity's patch, their code arrived and the strands on", async () => {
-  const served = servedFamily('hair', loadHairCode)
-  try {
-    served.open()
+  await withHairCode(async (served) => {
     // Their code arrived, as another session of the page fetched it: its ask runs at every entry.
     await served.demand.load()
     const groom = groomSession(true, { hairGate: { drawn: false } })
@@ -87,7 +88,5 @@ test("a session whose hair module is off asks nothing of their velocity's patch,
     } finally {
       groom.session.close()
     }
-  } finally {
-    served.restore()
-  }
+  })
 })
