@@ -43,8 +43,7 @@ pub(super) fn grid_world_with(
     options.scope = "full".into();
     options.simplification = "qem-endpoints".into();
     options.hlod = Ok(hlod);
-    let result = compile(&options, |_| {}).expect("compile");
-    let directory = options.key_directory(result["key"].as_str().expect("key"));
+    let (result, directory) = compiled_folder(&options);
     (root, result, directory)
 }
 
