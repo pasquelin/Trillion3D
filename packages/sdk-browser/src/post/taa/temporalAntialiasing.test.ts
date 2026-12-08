@@ -15,6 +15,13 @@ import { TAA_BINDINGS } from './bindingsWgsl.ts'
 // validity, and the resolve wrote an output share) —: the update
 // dispatches over the history and stores both targets, and the bytes it declares count them with
 // the analysis's targets and render-resolution histories.
+/** The storage textures the first group of a made compute pipeline's layout binds. */
+const storedEntries = ({ layout }: GPUComputePipelineDescriptor) =>
+  [
+    ...(layout as unknown as { bindGroupLayouts: GPUBindGroupLayoutDescriptor[] })
+      .bindGroupLayouts[0].entries,
+  ].filter((entry) => entry.storageTexture)
+
 test('each history is a colour and its validity, stored together and counted', async () => {
   const { device, textures, renderPipelines, computePipelines } = fakeDevice()
   const temporal = await createTemporalAntialiasing(device, createVelocity(device))
@@ -22,13 +29,8 @@ test('each history is a colour and its validity, stored together and counted', a
   assert.deepEqual(
     computePipelines
       .filter(({ compute }) => compute.entryPoint === 'resolve')
-      .map(({ layout }) =>
-        [
-          ...(layout as unknown as { bindGroupLayouts: GPUBindGroupLayoutDescriptor[] })
-            .bindGroupLayouts[0].entries,
-        ]
-          .filter((entry) => entry.storageTexture)
-          .map((entry) => [entry.binding, entry.storageTexture!.format]),
+      .map((pipeline) =>
+        storedEntries(pipeline).map((entry) => [entry.binding, entry.storageTexture!.format]),
       ),
     [
       [
@@ -135,11 +137,7 @@ test('histories with layers store within the stage limit and release every histo
   // The updates: the layered one stores the colour, the validity and the two layers, at the
   // four storage textures WebGPU guarantees a stage; the one that stores the half-size image too
   // is made only where the device binds a fifth.
-  const stores = (pipeline: GPUComputePipelineDescriptor) =>
-    [
-      ...(pipeline.layout as unknown as { bindGroupLayouts: GPUBindGroupLayoutDescriptor[] })
-        .bindGroupLayouts[0].entries,
-    ].filter((entry) => entry.storageTexture).length
+  const stores = (pipeline: GPUComputePipelineDescriptor) => storedEntries(pipeline).length
   const updates = computePipelines.filter(({ compute }) => compute.entryPoint === 'resolve')
   for (const pipeline of updates) assert.ok(stores(pipeline) <= 4, pipeline.compute.module.label)
   assert.deepEqual(
