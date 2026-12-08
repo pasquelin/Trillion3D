@@ -16,9 +16,9 @@ import { lookAtNode } from './lookAt.ts'
 import { nodeWorldDirection } from './read.ts'
 import { updateNodeMatrixWorld } from './update.ts'
 import { frameAcross } from '../../../../math/src/vector/frame.ts'
+import { nearly } from '../../../../math/src/float/near.fixture.ts'
 
 const UP = [0, 1, 0]
-const close = (a: number, b: number, tol = 1e-9) => Math.abs(a - b) <= tol
 const direction = (tree: ReturnType<typeof createTransformTree>, node: number, viewer: boolean) => {
   updateNodeMatrixWorld(tree, node, true)
   const out = new Float64Array(3)
@@ -26,7 +26,7 @@ const direction = (tree: ReturnType<typeof createTransformTree>, node: number, v
   return [...out]
 }
 /** Whether `d` points along -z. */
-const alongMinusZ = (d: number[]) => close(d[0], 0) && close(d[1], 0) && close(d[2], -1)
+const alongMinusZ = (d: number[]) => nearly(d[0], 0) && nearly(d[1], 0) && nearly(d[2], -1)
 
 test('camera lookAt: the view direction (-z) points toward the target', () => {
   const tree = createTransformTree(4)
@@ -58,7 +58,7 @@ test('lookAt: aim collinear with up does not throw and yields a non-zero view ax
   lookAtNode(tree, node, 0, -10, 0, UP, true) // target straight under up (0,1,0)
   const d = direction(tree, node, true)
   const norm = Math.hypot(d[0], d[1], d[2])
-  assert.ok(close(norm, 1), `direction not normalised: ${d}`)
+  assert.ok(nearly(norm, 1), `direction not normalised: ${d}`)
 })
 
 test("lookAt under a rotated parent: the local rotation removes the parent's", () => {
@@ -99,7 +99,7 @@ function assertFrameAlongUp(
   for (const [column, axis] of [x, y, forward].entries())
     for (let i = 0; i < 3; i++)
       assert.ok(
-        close(world[column * 4 + i], axis[i], 1e-15),
+        nearly(world[column * 4 + i], axis[i], 1e-15),
         `column ${column}[${i}] : ${world[column * 4 + i]} !== ${axis[i]}`,
       )
 }
