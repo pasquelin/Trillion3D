@@ -80,7 +80,10 @@ export function followedScene(
   for (let u = 0; u < s.world.leaves; u++) follower.placeInCell(u, u, 0, u, true)
   follower.show(0, 0, CELL_TOLD.wished | CELL_TOLD.placed)
   follower.sync()
-  return { ...s, placed: world, follower }
+  const leaves = s.world.leaves
+  /** The cells' words, then the files' words. */
+  const drawn = () => [[...world.states.slice(0, leaves)], [...world.files.slice(0, leaves)]]
+  return { ...s, placed: world, follower, drawn }
 }
 
 /** Per object of `s`, how much of it the `drawn` pages cover: a placement all of it, a world page
