@@ -61,6 +61,20 @@ export function triangleDistance(p: Vec3, a: Vec3, b: Vec3, c: Vec3) {
   return length3(...sub(p, closest))
 }
 
+/** The least and the most of each axis over the corners of `triangles`, each corner scaled by
+ *  `scale`. */
+export function boundsOf(triangles: readonly (readonly number[][])[], scale = 1) {
+  const low = [Infinity, Infinity, Infinity],
+    high = [-Infinity, -Infinity, -Infinity]
+  for (const triangle of triangles)
+    for (const point of triangle)
+      point.forEach((c, a) => {
+        low[a] = Math.min(low[a], c * scale)
+        high[a] = Math.max(high[a], c * scale)
+      })
+  return { low, high }
+}
+
 /** The triangles of each of `faces`, in metres, as points. */
 export const meshesOf = (faces: readonly RigFace[]) =>
   faces.map(({ triangles: words }) =>
@@ -139,12 +153,7 @@ export function rigField(
 ): { field: GlobalFieldRead; dispose(): void; clipmap?: RigClipmap } {
   if (!faces.length) return { field: standIns.distanceField, dispose() {} }
   const meshes = meshesOf(faces)
-  const triangles = meshes.flat()
-  const low = [Infinity, Infinity, Infinity],
-    high = [-Infinity, -Infinity, -Infinity]
-  for (const triangle of triangles)
-    for (const point of triangle)
-      point.forEach((c, a) => ((low[a] = Math.min(low[a], c)), (high[a] = Math.max(high[a], c))))
+  const { low, high } = boundsOf(meshes.flat())
   const centre = low.map((l, a) => ((l + high[a]) / 2) * CENTIMETRES) as Vec3
   const extent = (maxOf(low.map((l, a) => high[a] - l)) / 2) * CENTIMETRES * MARGIN
   // The field of a closed face is signed, negative inside, as a mesh's volume is: the distance of a thick surface is linear across
