@@ -19,7 +19,7 @@ import {
   UNCULLED_TRIANGLES,
 } from '../../lighting/deferred/fullscreen.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
-import { DEPTH_FORMAT, DEPTH_WRITTEN_WHOLE } from '../../scene/targetFormats.ts'
+import { DEPTH_FORMAT, DEPTH_WRITTEN_WHOLE, sceneDepthState } from '../../scene/targetFormats.ts'
 import {
   BOX_VERTICES,
   MAX_QUERIES,
@@ -47,11 +47,7 @@ const boxPipeline = oncePerDevice((device: GPUDevice) =>
       entryPoint: OCCLUSION_BOX_ENTRY,
     },
     primitive: UNCULLED_TRIANGLES,
-    depthStencil: {
-      format: DEPTH_FORMAT,
-      depthWriteEnabled: false,
-      depthCompare: DEPTH_COMPARE_OR_EQUAL,
-    },
+    depthStencil: sceneDepthState(false, DEPTH_COMPARE_OR_EQUAL),
   }),
 )
 /** The image's depth reduced to its farthest square by square, into the smaller depth the boxes are tested against. */

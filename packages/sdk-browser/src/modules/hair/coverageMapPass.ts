@@ -1,6 +1,6 @@
 import { DEPTH_COMPARE_OR_EQUAL } from '../../camera/depthConvention.ts'
 import { screenPassGroup } from '../../diagnostic/see/screenPass.ts'
-import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
+import { sceneDepthState } from '../../scene/targetFormats.ts'
 import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
@@ -34,11 +34,7 @@ const countPipeline = oncePerDevice((device) => {
     fragment: { module, entryPoint: 'hairCoverageCount', targets: [] },
     primitive: UNCULLED_TRIANGLES,
     // The fragments behind the opaque depth are dropped by the depth unit and by the shader: a fragment that writes a buffer is not dropped before it runs.
-    depthStencil: {
-      format: DEPTH_FORMAT,
-      depthWriteEnabled: false,
-      depthCompare: DEPTH_COMPARE_OR_EQUAL,
-    },
+    depthStencil: sceneDepthState(false, DEPTH_COMPARE_OR_EQUAL),
   })
 })
 const mapKernel = autoKernel(

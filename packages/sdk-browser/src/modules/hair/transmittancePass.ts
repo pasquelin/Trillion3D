@@ -1,6 +1,6 @@
 import { DEPTH_COMPARE_OR_EQUAL } from '../../camera/depthConvention.ts'
 import { screenPassGroup } from '../../diagnostic/see/screenPass.ts'
-import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
+import { DEPTH_FORMAT, sceneDepthState } from '../../scene/targetFormats.ts'
 import {
   fullscreenDescriptor,
   preparedPipeline,
@@ -38,14 +38,6 @@ const clearModule = oncePerDevice((device) =>
   device.createShaderModule({ code: CLEAR_TARGETS_WGSL }),
 )
 
-/** The depth unit of the passes over the image: read only, the strands behind the opaque depth
- *  dropped where `compare` says. */
-const readOnlyDepth = (compare: GPUCompareFunction): GPUDepthStencilState => ({
-  format: DEPTH_FORMAT,
-  depthWriteEnabled: false,
-  depthCompare: compare,
-})
-
 const drawPipeline = (device: GPUDevice, blendable: boolean) => {
   const module = shaderModule(device)
   return preparedPipeline(device, {
@@ -71,7 +63,7 @@ const drawPipeline = (device: GPUDevice, blendable: boolean) => {
     },
     primitive: UNCULLED_TRIANGLES,
     // The depth unit drops what lies behind the opaque surface; the product's shader does.
-    depthStencil: readOnlyDepth(blendable ? DEPTH_COMPARE_OR_EQUAL : 'always'),
+    depthStencil: sceneDepthState(false, blendable ? DEPTH_COMPARE_OR_EQUAL : 'always'),
   })
 }
 const blendPipeline = oncePerDevice((device) => drawPipeline(device, true))
@@ -88,7 +80,7 @@ const clearPipeline = oncePerDevice((device) => {
       [{ format: HAIR_TRANSMITTANCE_FORMAT }, CLEARED_TARGET],
       `${HAIR_STRANDS_PASS_PREFIX}clear targets`,
     ),
-    depthStencil: readOnlyDepth('always'),
+    depthStencil: sceneDepthState(false, 'always'),
   })
 })
 const resolveKernel = autoKernel(
