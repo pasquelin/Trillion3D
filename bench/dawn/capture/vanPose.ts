@@ -23,8 +23,7 @@ import type * as CaptureState from '../../../packages/sdk-browser/src/frame/rend
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 import type { TrackedObject } from '../../../packages/sdk-browser/src/lighting/distanceField/objectTable.ts'
 import { hookAfter, type Proto } from '../page/hook.ts'
-import { imageNumber } from './imageNumbers.ts'
-import { segmentsOf } from './instrumentSegments.ts'
+import { instrumentImages, seenRuntime } from './instrumentSegments.ts'
 import { readPoseGpu } from './vanPoseGpu.ts'
 import { engineModule, loadEngine, openProbe } from './vanPoseProbe.ts'
 import { faceProbes, openScreenKernel } from './vanFace.ts'
@@ -154,8 +153,7 @@ function cpuPose(
  *  the engine's tree `root` (`armInstrument` before it): `segment` says the segment that plays,
  *  `null` between two; `done` waits for the reads still landing and stops. */
 export async function openInstrument(ask: InstrumentAsk, root: string, rig: InstrumentRig) {
-  const rt = watched.runtime
-  if (!rt) throw new Error('BENCH_INSTRUMENT: no runtime of the engine was seen; armed too late?')
+  const rt = seenRuntime(watched.runtime)
   const engine = await loadEngine(root)
   const probe = await openProbe(engine, rig.device, rt)
   const screen = await openScreenKernel(engine, rig.device, rt)
@@ -166,8 +164,6 @@ export async function openInstrument(ask: InstrumentAsk, root: string, rig: Inst
     if ('refused' in kernel)
       console.error(`[bench] van-pose: the ${name} refused: ${kernel.refused}`)
   const io = { gpu: rig.gpu, device: rig.device }
-  const segments = segmentsOf(ask.at)
-  const { playing } = segments
   let lock: Lock | null = null,
     before: { at: number[]; frame: number | null } | null = null
   const pending: Promise<void>[] = []
@@ -202,16 +198,7 @@ export async function openInstrument(ask: InstrumentAsk, root: string, rig: Inst
       ),
     )
   }
-  const stop = rig.world.onFrame(({ metrics }) => {
-    if (playing.label === null) return
-    const image = { label: playing.label, index: ++playing.index, frame: imageNumber(metrics) }
-    const head = `[bench] van-pose ${playing.label} image ${playing.index} (frame ${image.frame ?? 'held'})`
-    // An error of the instrument is said, never thrown into the engine's frame.
-    try {
-      readImage(image, head)
-    } catch (error) {
-      console.error(`${head}: the instrument failed: ${(error as Error).stack ?? error}`)
-    }
+  return instrumentImages(rig, 'van-pose', ask.at, pending, (head, frame, { label, index }) => {
+    if (label !== null) readImage({ label, index, frame }, head)
   })
-  return segments.handle(stop, pending)
 }
