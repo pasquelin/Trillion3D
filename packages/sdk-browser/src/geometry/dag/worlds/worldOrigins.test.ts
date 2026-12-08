@@ -86,11 +86,8 @@ test('a millimetre physical move updates only its origin texels, its exact doubl
 
 /** The first axis of placement `w`'s translation in the record table `table`, as the queue and the
  *  copies left it. */
-const translationX = (table: { texture: GPUTexture }, w: number) => {
-  const texture = table.texture as unknown as FakeTexture,
-    at = recordWordAt(WORLD_TABLE, texture, 'Matrix', w)
-  return new Float32Array(texture.words!.slice(at, at + 16).buffer)[12]
-}
+const translationX = (table: { texture: GPUTexture }, w: number) =>
+  new Float32Array(field({ worlds: table }, 'Matrix', w).buffer)[12]
 
 /** Camera frames of `count` placements, the translation of placement `w` at `first + w`. */
 function framesOf(fake: ReturnType<typeof fakeDevice>, count: number, first: number) {
