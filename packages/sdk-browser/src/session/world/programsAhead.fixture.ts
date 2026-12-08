@@ -6,9 +6,10 @@
 import assert from 'node:assert/strict'
 import type { TestContext } from 'node:test'
 import { setTimeout as pause } from 'node:timers/promises'
-import type { FrameMetrics, FrameVerdict } from '../../../../sdk-core/src/contracts/metrics.ts'
+import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
 import { pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
 import type { engineWorld } from './engineWorldCore.fixture.ts'
+import { FRAME_MS, shown } from './restyle.fixture.ts'
 
 /**
  * The one family still asked behind the first image, by name: the surface atlas's — its kernels, the
@@ -23,10 +24,6 @@ export const BEHIND = /^Trillion3D (surface atlas|imprint capture|reflection pro
  *  (`../../placement/compose/gpuComposeFrame.ts`, `composeKernels`). */
 export const COMPOSE = /^Trillion3D compose (roots|worlds) /
 
-/** A display frame's span. */
-const FRAME_MS = 16
-/** The verdicts of a frame whose image the display shows. */
-const SHOWN: ReadonlySet<FrameVerdict> = new Set(['drawn', 'swapped', 'noiseFinal'])
 /** Room for every storage texture the engine's passes bind on a desktop GPU. */
 export const DESKTOP = { maxStorageTexturesPerShaderStage: 8 }
 
@@ -102,7 +99,7 @@ export function ledFrames(world: World, at: { frame: number }, drawn: () => bool
     assert.ok(await world.runtime.drawable(), `a session runs: ${world.said.failed}`)
     at.frame++
     const metrics = world.runtime.render() as FrameMetrics | null
-    read.shown = !!metrics && SHOWN.has(metrics.frameVerdict ?? 'drawn')
+    read.shown = shown(metrics)
     if (read.first < 0 && read.shown && drawn()) read.first = at.frame
     else if (metrics?.frameVerdict === 'heldOnAnswer') read.held.push(at.frame)
     then()

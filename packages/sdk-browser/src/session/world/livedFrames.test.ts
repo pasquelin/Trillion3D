@@ -17,11 +17,10 @@ import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { createWhyRecord } from '../../diagnostic/why/record.ts'
 import { openWhy } from '../../diagnostic/why/window.ts'
 import { engineWorld } from './engineWorld.fixture.ts'
+import { FRAME_MS } from './restyle.fixture.ts'
 
 type World = ReturnType<typeof engineWorld>
 
-/** A display frame's span. */
-const FRAME_MS = 16
 /** The frames lived before the box's pages are in. */
 const SETTLE_LIVED = 8
 /** The frames a world drawn again is given to reach its settled image. */
