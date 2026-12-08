@@ -11,7 +11,13 @@ import {
   submitPart,
   withRenderEncoder,
 } from './encoder.ts'
-import { makerDevice, nothingOpen, stubEncoder, submitting } from './encoder.fixture.ts'
+import {
+  cancellingTimer,
+  makerDevice,
+  nothingOpen,
+  stubEncoder,
+  submitting,
+} from './encoder.fixture.ts'
 
 test('the frame encoder the queue refused or whose submit threw leaves the frame, and its selection settles as not submitted', () => {
   const refusing = { queue: { submits: 3, submit: () => undefined } } as unknown as GPUDevice
@@ -63,17 +69,13 @@ test('a throwing submit of a timed part beside the frame cancels its timer image
     },
   } as unknown as GPUDevice
   const timed = stubEncoder()
-  let cancelled = 0
   const rt = submitting(device)
-  ;(rt.timing as { gpuTiming?: unknown }).gpuTiming = {
+  const timer = cancellingTimer(rt, {
     isSampled: (encoder: GPUCommandEncoder) => encoder === timed,
-    cancelUnsubmitted: () => cancelled++,
-    markSubmitted: () => undefined,
-    hasSubmittedPart: () => false,
     submitted: () => undefined,
-  }
+  })
   assert.throws(() => submitColorCopy(rt, device, timed, 1, 1, true), /refused/)
-  assert.equal(cancelled, 1)
+  assert.equal(timer.cancelled, 1)
 })
 
 test('a throw at encode leaves no open encoder, whichever path made it', () => {
@@ -175,14 +177,7 @@ test('abandoning the frame encoder settles the selection and cancels the timer w
   const device = makerDevice('takes')
   const rt = submitting(device)
   const settled: boolean[] = []
-  let cancelled = 0
-  ;(rt.timing as { gpuTiming: unknown }).gpuTiming = {
-    cancelUnsubmitted: () => void cancelled++,
-    markSubmitted: () => undefined,
-    hasSubmittedPart: () => false,
-    isSampled: () => true,
-    createEncoder: () => device.createCommandEncoder(),
-  }
+  const timer = cancellingTimer(rt, { createEncoder: () => device.createCommandEncoder() })
   const frame = openFrameEncoder(rt, device)
   onSettled(frame, () => {
     throw new Error('first release')
@@ -190,24 +185,18 @@ test('abandoning the frame encoder settles the selection and cancels the timer w
   rt.timing.frameSelection = (submitted: boolean) => void settled.push(submitted)
   assert.throws(() => abandonFrameEncoder(rt), /first release/)
   assert.deepEqual(settled, [false])
-  assert.equal(cancelled, 1)
+  assert.equal(timer.cancelled, 1)
   assert.equal(isSettledEncoder(frame), true)
 })
 
 test('a part abandoned cancels its timer image though its release threw, and the release error is thrown', () => {
   const device = makerDevice('takes')
   const rt = submitting(device)
-  let cancelled = 0
   const part = createImagePart(rt, device)
-  ;(rt.timing as { gpuTiming: unknown }).gpuTiming = {
-    cancelUnsubmitted: () => void cancelled++,
-    markSubmitted: () => undefined,
-    hasSubmittedPart: () => false,
-    isSampled: () => true,
-  }
+  const timer = cancellingTimer(rt)
   onSettled(part, () => {
     throw new Error('release failed')
   })
   assert.throws(() => abandonPart(rt, part), /release failed/)
-  assert.equal(cancelled, 1)
+  assert.equal(timer.cancelled, 1)
 })
