@@ -1,5 +1,5 @@
 {
-  "//": "The scripts, tests and benches, and the packages' tests but the browser SDK's: those are checked by `tsconfig.tests.browser.json` and `tsconfig.tests.browser-systems.json`, with these options. One program of them all took 3.56 GiB of the 4.09 GiB heap a `tsc` process gets; each part takes under 2.5 GiB.",
+  "//": "The scripts, tests and benches, and the packages' tests but the browser SDK's: those are checked by `tsconfig.tests.browser.json` and `tsconfig.tests.browser-systems.json`, with these options. One program of them all took 3.56 GiB of the 4.09 GiB heap a `tsc` process gets; each part takes under 2.5 GiB, and `scripts/check/check-types.ts` holds every project under a ceiling.",
   "compilerOptions": {
     "target": "ES2022",
     "module": "NodeNext",
