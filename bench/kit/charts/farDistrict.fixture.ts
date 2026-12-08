@@ -17,7 +17,8 @@ import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
 import type { Object3D } from '../../../packages/sdk-core/src/world/object/object3d.ts'
 import { controls } from '../controls.ts'
 import type { ChartEngine } from './chart.ts'
-import { freshPanels, headlessWorld } from './charts.fixture.ts'
+import { freshPanels } from '../controls.fixture.ts'
+import { headlessWorld } from './charts.fixture.ts'
 import { farDistrict } from './far-district.ts'
 
 /** The families a page imports, vertex lists built by hand among them. */

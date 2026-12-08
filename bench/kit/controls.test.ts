@@ -1,17 +1,10 @@
 // The page's panel, headless: its settings at their declared start, and a control pressed by its
 // name as a person presses it in the site's panel — a button runs the page's function, a setting
 // takes its value and tells the page its key; what the panel cannot take is refused by name.
-import test, { type TestContext } from 'node:test'
+import test from 'node:test'
 import assert from 'node:assert/strict'
 import { controls, pressControl } from './controls.ts'
-
-/** A fresh registry of panels for one test. */
-function freshPanels(t: TestContext) {
-  const page = globalThis as { benchControls?: unknown }
-  const kept = page.benchControls
-  delete page.benchControls
-  t.after(() => (page.benchControls = kept))
-}
+import { freshPanels } from './controls.fixture.ts'
 
 test('the settings start at their declared value, and onChange runs once with no key', (t) => {
   freshPanels(t)

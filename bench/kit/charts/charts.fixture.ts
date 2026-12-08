@@ -1,7 +1,7 @@
 // What the charts' tests share (`charts.test.ts`, `isolation.test.ts`, `bounceWalks.test.ts`,
 // `drive.test.ts`): a headless world, its ticks standing for its frames, bare or dressed by a chart
-// with the families a page imports; the colour bounce's charts; the colour a mover shows its hue
-// in, and the hue it carries.
+// with the families a page imports, its panel told; the colour bounce's charts; the colour a mover
+// shows its hue in, and the hue it carries.
 import type { TestContext } from 'node:test'
 import { headless } from '../../../packages/sdk-browser/src/api/headlessFamily.ts'
 import { object } from '../../../packages/sdk-browser/src/api/objectFamily.ts'
@@ -13,6 +13,8 @@ import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
 import { dotVector3Xyz } from '../../../packages/math/src/vector/vector.ts'
 import type { Chart, ChartEngine, ChartMover, ChartPaint, Dressed, Vec3 } from './chart.ts'
 import { CHARTS } from './index.ts'
+import { controls } from '../controls.ts'
+import { freshPanels } from '../controls.fixture.ts'
 
 /** The families a headless world has: a page's five, and the vertex lists built by hand. Neither the
  *  pictures made by code nor the compiler run in a page (`ChartEngine`). */
@@ -21,14 +23,6 @@ const ENGINE: ChartEngine = { geometry, light, material, math, object, buffer }
 export const COLOUR_BOUNCES = CHARTS.filter(({ id }) => id.startsWith('colour-bounce-'))
 /** The step a headless world ticks by, ms: 12 images a second. */
 export const STEP_MS = 1000 / 12
-
-/** The page's panels (`benchControls`, `../controls.ts`) emptied for the test, given back after it. */
-export function freshPanels(t: TestContext) {
-  const page = globalThis as { benchControls?: unknown }
-  const kept = page.benchControls
-  delete page.benchControls
-  t.after(() => (page.benchControls = kept))
-}
 
 /** A headless world at its quality preset, nothing in it, let go after the test. */
 export async function headlessWorld(t: TestContext) {
@@ -44,6 +38,20 @@ export async function headlessWorld(t: TestContext) {
 export async function dressed<D extends Dressed>(t: TestContext, chart: Chart<D>) {
   const world = await headlessWorld(t)
   return { world, dressed: chart.dress(world, ENGINE) }
+}
+
+/** A headless world dressed by `chart` with `engine`'s families (a page's, by default), the page's
+ *  panels emptied for the test and told of the chart's settings, as a page's panel is. */
+export async function panelled<D extends Dressed>(
+  t: TestContext,
+  chart: Chart<D>,
+  engine: ChartEngine = ENGINE,
+) {
+  freshPanels(t)
+  const world = await headlessWorld(t)
+  const chartDressed = chart.dress(world, engine)
+  controls(chart.controls!, chartDressed.onChange)
+  return { world, dressed: chartDressed }
 }
 
 /** The colour `mover` shows its signature in (`GhostDressed.signature`): a light's own; a mesh's
