@@ -104,6 +104,25 @@ export function madeAlive<Made extends Labelled = Labelled>(
         : held
   return made.filter((one) => names(one.label, one) && !gpu.destroyed.includes(one))
 }
+/** The texels `writes` sent into the texture labelled `label`: each write's extent, its width by
+ *  its rows by its layers, summed. */
+export const texelsWritten = (writes: readonly FakeTextureWrite[], label: string) =>
+  writes
+    .filter(({ destination }) => (destination.texture as Labelled).label === label)
+    .reduce((sum, { size }) => {
+      const [w = 1, h = 1, d = 1] = size as number[]
+      return sum + w * h * d
+    }, 0)
+
+/** The last write the queue sent into a buffer whose label ends with `suffix`, if any. */
+export const lastWrittenTo = ({ writes }: { writes: readonly FakeWrite[] }, suffix: string) =>
+  writes.findLast(({ buffer }) => buffer.label?.endsWith(suffix))
+
+/** The entries a bind group layout the fake device made holds, as it was described. */
+export const layoutEntriesOf = (layout: GPUBindGroupLayout): GPUBindGroupLayoutEntry[] => [
+  ...(layout as unknown as { entries: Iterable<GPUBindGroupLayoutEntry> }).entries,
+]
+
 /** One `copyBufferToBuffer` an encoder recorded, in the order it was encoded. */
 export type FakeCopy = {
   from: GPUBuffer
