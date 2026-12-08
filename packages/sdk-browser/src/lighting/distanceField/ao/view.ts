@@ -1,6 +1,5 @@
 import { shapeView, type ShapeHolder, type ShapeMaker } from '../../../gpu/core/shapeView.ts'
-import { textureBytesOf } from '../../../gpu/core/textureBytes.ts'
-import { viewResources, type ViewTexture } from '../viewResources.ts'
+import { buffersBytes, planeBytes, viewResources, type ViewTexture } from '../viewResources.ts'
 import { occlusionBuffers, tileCounts, CONE_DIRECTIONS } from './cones.ts'
 import { CULLED_TILE_DATA_STRIDE } from './coneObjectsWgsl.ts'
 import { DFAO_READ_WORDS } from './readWgsl.ts'
@@ -95,14 +94,12 @@ function bufferSizes(shape: DfaoShape) {
 /** The bytes a view of `shape` holds: its textures and buffers. */
 function dfaoViewBytes(shape: DfaoShape) {
   const { grid, cones, tiles, sizes } = bufferSizes(shape)
-  const texture = (size: readonly number[], format: GPUTextureFormat) =>
-    textureBytesOf({ size: [size[0], size[1]], format }) ?? 0
   return (
-    Object.values(sizes).reduce((sum, bytes) => sum + bytes, 0) +
-    texture(grid, DFAO_NORMAL_FORMAT) +
-    texture(cones, DFAO_BENT_FORMAT) +
-    2 * texture(grid, DFAO_BENT_FORMAT) +
-    texture(tiles, DFAO_STAND_IN_FORMAT)
+    buffersBytes(sizes) +
+    planeBytes(grid, DFAO_NORMAL_FORMAT) +
+    planeBytes(cones, DFAO_BENT_FORMAT) +
+    2 * planeBytes(grid, DFAO_BENT_FORMAT) +
+    planeBytes(tiles, DFAO_STAND_IN_FORMAT)
   )
 }
 

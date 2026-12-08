@@ -1,4 +1,5 @@
 import { retire } from '../../gpu/core/frameRetire.ts'
+import { textureBytesOf } from '../../gpu/core/textureBytes.ts'
 
 /** A texture of a view and the view the passes bind it through. */
 export interface ViewTexture {
@@ -55,3 +56,11 @@ export function viewResources<Sizes extends Record<string, number> = Record<stri
     },
   }
 }
+
+/** The bytes of a view's 2D texture of `size` in `format`. */
+export const planeBytes = (size: readonly number[], format: GPUTextureFormat) =>
+  textureBytesOf({ size: [size[0], size[1]], format }) ?? 0
+
+/** The bytes of a view's buffers of `sizes`. */
+export const buffersBytes = (sizes: Record<string, number>) =>
+  Object.values(sizes).reduce((sum, bytes) => sum + bytes, 0)
