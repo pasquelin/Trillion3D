@@ -5,6 +5,7 @@ import type { VehicleOptions } from '../../../../sdk-core/src/physics/vehicle/ve
 import { VEHICLE_SPECS } from '../../../../sdk-core/src/physics/vehicle/vehicleSpec.ts'
 import { driveCar, UNAIDED, type VehicleRig, vehicleRig } from './vehicles.fixture.ts'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
+import { quaternionAngle } from '../../../../math/src/quaternion/quaternion.ts'
 
 // The chassis options of every vehicle — suspension, steering, brakes, driven wheels, tracks and
 // lean — set against its machine's own value on the committed module: each test fails if
@@ -23,11 +24,6 @@ function pitch(rig: VehicleRig) {
 function steerOf(rig: VehicleRig, wheel: number) {
   const [x, y, z, w] = rig.wheels[wheel].quaternion.toArray()
   return Math.abs(Math.atan2(2 * (y * z + w * x), -2 * (x * y - w * z)))
-}
-/** The angle between two quaternions, radians. */
-function between(p: number[], q: number[]) {
-  const dot = Math.abs(p[0] * q[0] + p[1] * q[1] + p[2] * q[2] + p[3] * q[3])
-  return 2 * Math.acos(Math.min(1, dot))
 }
 
 /** The car's greatest pitch and front wheel rise against its body in a second of full braking
@@ -105,7 +101,7 @@ test('drive: front, only the front wheels spin under throttle on a lift', async 
       const before = rig.wheels.map((wheel) => wheel.quaternion.toArray())
       rig.hold({ throttle: 1 }, 1 / 60)
       rig.wheels.forEach(
-        (wheel, i) => (turned[i] += between(before[i], wheel.quaternion.toArray())),
+        (wheel, i) => (turned[i] += quaternionAngle(before[i], wheel.quaternion.toArray())),
       )
     }
     return turned

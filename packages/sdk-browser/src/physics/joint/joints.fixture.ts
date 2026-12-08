@@ -114,9 +114,8 @@ export async function jointRig(
   }
 }
 
-/** The distance between two points. */
-export const gap = (p: ArrayLike<number>, q: ArrayLike<number>) =>
-  Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])
+/** The distance between two points: the maths' own (`distanceVector3`). */
+export { distanceVector3 as gap } from '../../../../math/src/vector/vector.ts'
 
 /** Twelve points round a 3 m circle about the y axis, at height `y`. */
 export const circle = (y = 0) =>
