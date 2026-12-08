@@ -59,3 +59,10 @@ export function framed(
   commitSubmitted(image)
   return post
 }
+
+/** The finishing's uniform among the buffers `buffers` of a fake device (`Trillion3D display
+ *  finish`), read as floats. */
+export function finishUniform(buffers: ReturnType<typeof fakeDevice>['buffers']) {
+  const { data } = buffers.find(({ label }) => label === 'Trillion3D display finish')!
+  return new Float32Array(data.buffer, data.byteOffset, data.byteLength / 4)
+}
