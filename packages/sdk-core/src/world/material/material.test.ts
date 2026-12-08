@@ -140,57 +140,42 @@ test('a clone is heard by its own wearers alone', () => {
   assert.equal(heard, 0)
 })
 
-test('the emission of a material’s graph may be negative only where the material allows it', () => {
-  const plain = new Material('meshStandard')
-  assert.equal(
-    plain.allowNegativeEmissive,
-    false,
+// A material's switches off by default: on where it is made with them, kept by a clone, a write heard.
+for (const [title, kind, flag, base, off] of [
+  [
+    'the emission of a material’s graph may be negative only where the material allows it',
+    'meshStandard',
+    'allowNegativeEmissive',
+    {},
     'held at zero, as every output is held to its range',
-  )
-  const allowing = new Material('meshStandard', { allowNegativeEmissive: true })
-  assert.equal(allowing.allowNegativeEmissive, true)
-  assert.equal(allowing.clone().allowNegativeEmissive, true, 'a clone keeps it')
-  let heard = 0
-  plain._listeners.subscribe(() => heard++)
-  plain.allowNegativeEmissive = true
-  assert.equal(heard, 1, 'a write is a change its wearers hear')
-})
-
-test('a material is a sky only where it asks', () => {
-  const plain = new Material('meshBasic')
-  assert.equal(plain.sky, false, 'off by default')
-  const dome = new Material('meshBasic', { sky: true })
-  assert.equal(dome.sky, true)
-  assert.equal(dome.clone().sky, true, 'a clone keeps it')
-  let heard = 0
-  plain._listeners.subscribe(() => heard++)
-  plain.sky = true
-  assert.equal(heard, 1, 'a write is a change its wearers hear')
-})
-
-test('a material receives the clouds in its fog only where it asks', () => {
-  const plain = new Material('meshStandard')
-  assert.equal(plain.cloudFog, false, 'off by default')
-  const asking = new Material('meshStandard', { cloudFog: true })
-  assert.equal(asking.cloudFog, true)
-  assert.equal(asking.clone().cloudFog, true, 'a clone keeps it')
-  let heard = 0
-  plain._listeners.subscribe(() => heard++)
-  plain.cloudFog = true
-  assert.equal(heard, 1, 'a write is a change its wearers hear')
-})
-
-test('a material has the lights cast contact shadows on it only where it asks', () => {
-  const plain = new Material('meshStandard', { transparent: true })
-  assert.equal(plain.contactShadows, false, 'off by default')
-  const asking = new Material('meshStandard', { transparent: true, contactShadows: true })
-  assert.equal(asking.contactShadows, true)
-  assert.equal(asking.clone().contactShadows, true, 'a clone keeps it')
-  let heard = 0
-  plain._listeners.subscribe(() => heard++)
-  plain.contactShadows = true
-  assert.equal(heard, 1, 'a write is a change its wearers hear')
-})
+  ],
+  ['a material is a sky only where it asks', 'meshBasic', 'sky', {}, 'off by default'],
+  [
+    'a material receives the clouds in its fog only where it asks',
+    'meshStandard',
+    'cloudFog',
+    {},
+    'off by default',
+  ],
+  [
+    'a material has the lights cast contact shadows on it only where it asks',
+    'meshStandard',
+    'contactShadows',
+    { transparent: true },
+    'off by default',
+  ],
+] as const)
+  test(title, () => {
+    const plain = new Material(kind, base)
+    assert.equal(plain[flag], false, off)
+    const asking = new Material(kind, { ...base, [flag]: true })
+    assert.equal(asking[flag], true)
+    assert.equal(asking.clone()[flag], true, 'a clone keeps it')
+    let heard = 0
+    plain._listeners.subscribe(() => heard++)
+    plain[flag] = true
+    assert.equal(heard, 1, 'a write is a change its wearers hear')
+  })
 
 test('a material reads the shadows of the lights as the project does, until it asks for more', () => {
   const plain = new Material('meshStandard')
