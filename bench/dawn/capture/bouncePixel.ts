@@ -11,8 +11,7 @@ import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame
 import type { CaptureGpu } from './captureGpu.ts'
 import { BOUNCE_WORDS, bounceLines, type BounceRead } from './bouncePixelReport.ts'
 import { PICK_WGSL, historyWgsl } from './bouncePixelWgsl.ts'
-import { imageNumber } from './imageNumbers.ts'
-import { segmentsOf } from './instrumentSegments.ts'
+import { instrumentImages, seenRuntime } from './instrumentSegments.ts'
 import { imageGroupsOf, integrationOf, pickLayouts } from './vanPick.ts'
 import { watched } from './vanPose.ts'
 import type { InstrumentRig } from './vanLock.ts'
@@ -153,34 +152,23 @@ function readBounce(
 /** The bounce pixel read at each image of the segments `ask` names (`armInstrument` before the page opened): `segment` says the segment
  *  that plays, `null` between two; `done` waits for the reads still landing and stops. */
 export async function openBouncePixel(ask: InstrumentAsk, root: string, rig: InstrumentRig) {
-  const rt = watched.runtime
-  if (!rt) throw new Error('BENCH_INSTRUMENT: no runtime of the engine was seen; armed too late?')
+  const rt = seenRuntime(watched.runtime)
   const engine = await loadEngine(root)
   const io = { gpu: rig.gpu, device: rig.device }
   const pending: Promise<void>[] = []
-  const segments = segmentsOf(ask.at)
-  const { playing } = segments
-  const stop = rig.world.onFrame(({ metrics }) => {
+  return instrumentImages(rig, 'bounce-pixel', ask.at, pending, (head, frame, playing) => {
     if (playing.label === null) return
-    const frame = imageNumber(metrics)
-    const head = `[bench] bounce-pixel ${playing.label} image ${++playing.index} (frame ${frame ?? 'held'})`
-    // An error of the instrument is said, never thrown into the engine's frame.
-    try {
-      if (frame === null) return void console.error(`${head}: held, nothing read`)
-      const canvas = rig.canvas()
-      if (!canvas) return void console.error(`${head}: no image drawn yet`)
-      engine.slot.releaseHeld(rt)
-      const read = readBounce(io, engine, rt, ask.pixel, [canvas.width, canvas.height])
-      if (typeof read === 'string') return void console.error(`${head}: ${read}`)
-      pending.push(
-        read.then(
-          (words) => console.error(bounceLines(head, ask.pixel, words).join('\n')),
-          (error) => console.error(`${head}: the read failed: ${error}`),
-        ),
-      )
-    } catch (error) {
-      console.error(`${head}: the instrument failed: ${(error as Error).stack ?? error}`)
-    }
+    if (frame === null) return void console.error(`${head}: held, nothing read`)
+    const canvas = rig.canvas()
+    if (!canvas) return void console.error(`${head}: no image drawn yet`)
+    engine.slot.releaseHeld(rt)
+    const read = readBounce(io, engine, rt, ask.pixel, [canvas.width, canvas.height])
+    if (typeof read === 'string') return void console.error(`${head}: ${read}`)
+    pending.push(
+      read.then(
+        (words) => console.error(bounceLines(head, ask.pixel, words).join('\n')),
+        (error) => console.error(`${head}: the read failed: ${error}`),
+      ),
+    )
   })
-  return segments.handle(stop, pending)
 }
