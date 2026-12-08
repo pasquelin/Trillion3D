@@ -12,21 +12,26 @@ const FOCALE = 640,
 
 const pixel = (p: number[]) => [(FOCALE * p[0]) / -p[2], (FOCALE * p[1]) / -p[2]]
 
+/** The Fibonacci spiral's `n` steps over the unit sphere: each its height `z`, the radius `r` of
+ *  its circle and its angle `a` round it. */
+function spiral(n: number) {
+  const or = Math.PI * (3 - Math.sqrt(5))
+  return Array.from({ length: n }, (_, i) => {
+    const z = 1 - (2 * i + 1) / n
+    return { z, r: Math.sqrt(Math.max(0, 1 - z * z)), a: or * i }
+  })
+}
+
 /** Points spread on the sphere (Fibonacci spiral), centre included. */
 function surface(centre: number[], radius: number, n = 240) {
-  const points = [centre.slice()],
-    or = Math.PI * (3 - Math.sqrt(5))
-  for (let i = 0; i < n; i++) {
-    const z = 1 - (2 * i + 1) / n,
-      r = Math.sqrt(Math.max(0, 1 - z * z)),
-      a = or * i
-    points.push([
+  return [
+    centre.slice(),
+    ...spiral(n).map(({ z, r, a }) => [
       centre[0] + radius * r * Math.cos(a),
       centre[1] + radius * r * Math.sin(a),
       centre[2] + radius * z,
-    ])
-  }
-  return points
+    ]),
+  ]
 }
 
 /** Unit directions: the six axes, the diagonals, and the spiral, for the worst displacement. */
@@ -38,13 +43,7 @@ function directions(n = 120) {
       v[axe] = signe
       list.push(v)
     }
-  const or = Math.PI * (3 - Math.sqrt(5))
-  for (let i = 0; i < n; i++) {
-    const z = 1 - (2 * i + 1) / n,
-      r = Math.sqrt(Math.max(0, 1 - z * z)),
-      a = or * i
-    list.push([r * Math.cos(a), r * Math.sin(a), z])
-  }
+  for (const { z, r, a } of spiral(n)) list.push([r * Math.cos(a), r * Math.sin(a), z])
   return list
 }
 
