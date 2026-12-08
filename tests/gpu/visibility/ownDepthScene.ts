@@ -105,6 +105,15 @@ export function place(
   return mesh
 }
 
+/** Stripes along the first texture axis of graph `g`, `count` of them: the fraction of `count` times
+ *  the axis, read by the rasters, which have no world position. */
+export const stripesOf = (g: ReturnType<typeof material.graph>, count: number) =>
+  g.frac(g.multiply(g.componentMask(g.texCoord(), 'r'), g.constant(count)))
+
+/** A sheet of `stripesOf`'s `count` stripes, a third of each cut away. */
+export const stripes = (count: number) =>
+  surface('#e0e040', (g) => g.output('opacityMask', stripesOf(g, count)))
+
 /** A sheet whose graph pushes its depth away by up to forty centimetres along its second texture axis: its depth is its graph's. */
 export const pushed = () =>
   surface('#4060e0', (g) =>
@@ -147,13 +156,7 @@ export function populate(world: ReturnType<typeof createWorld>, scene: OwnDepthS
     edges.rotation.copy(near.rotation)
     world.scene.add(edges)
     // Stripes: kept where the fraction of six times the first texture axis is at least the clip (a third).
-    const stripes = surface('#e0e040', (g) =>
-      g.output(
-        'opacityMask',
-        g.frac(g.multiply(g.componentMask(g.texCoord(), 'r'), g.constant(6))),
-      ),
-    )
-    place(world, geometry.plane(2.4, 1.6), stripes, [0.2, -0.2, 0.2], [0.15, -0.35, 0])
+    place(world, geometry.plane(2.4, 1.6), stripes(6), [0.2, -0.2, 0.2], [0.15, -0.35, 0])
     // Through the far box.
     if (scene === 'offset')
       place(world, geometry.plane(2.2, 2.2), pushed(), [-0.6, 0.1, -1.3], [-HALF_PI / 3, 0.2, 0])
