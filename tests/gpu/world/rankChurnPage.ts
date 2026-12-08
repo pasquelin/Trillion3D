@@ -23,12 +23,13 @@ import {
   imageOf,
   open,
   row,
+  settled,
   type Image,
   type Look,
   type World,
 } from './appendProof.ts'
 import { crowdModel } from './generatedModels.ts'
-import { settled, shaped } from './graphEditsPage.ts'
+import { shaped } from './graphEditsPage.ts'
 
 /** The graphs of new shapes the boxes' material is given in turn, and the waves of the model. */
 const EDITS = 40
@@ -38,7 +39,7 @@ const BOXES = 16
 /** The edit after which the device holds what it holds at most: what grew since is named. */
 const WARM_LAST = 16
 const WAVES = 30
-/** Before and above the box: where the graph edits' page looks from (`settled`). */
+/** Before and above the box: where the graph edits' page looks from. */
 const LOOK: Look = { eye: [0, 2, 4], at: [0, 0, 0] }
 
 /** What the device holds after an edit: the bytes it allocated, the pipelines it keeps and holds. */
@@ -68,7 +69,7 @@ export async function runGraphEdits() {
     let warm: Record<string, number> = {}
     for (let edit = 1; edit <= EDITS; edit++) {
       paint.graph = shaped(edit)
-      image = await settled(world, device, image)
+      image = await settled(world, device, image, LOOK)
       // What the edit let go collected — its finalizers run a task apart, a few turns.
       await collectUntil(() => false, 4, 30)
       reads.push({
