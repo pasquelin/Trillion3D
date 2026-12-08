@@ -1,6 +1,7 @@
 // A band of the shading rejection's tile, alike down it, as the band tests run the shipped text
-// (`staleLift.test.ts`, `restartDrop.test.ts`): a lane a column of the tile, the network's cells
-// read within the band's rows, and the 16-bit program's types run in double precision.
+// (`staleLift.test.ts`, `restartDrop.test.ts`, the resurrection's `resurrectGate.test.ts` and
+// `resurrectionStale.test.ts`): a lane a column of the tile, the network's cells read within the
+// band's rows, and the 16-bit program's types run in double precision.
 import assert from 'node:assert/strict'
 import { wgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
 import { builtins } from '../../materials/texture/shaderRunBuiltins.fixture.ts'
@@ -29,7 +30,7 @@ export const SIXTEEN = {
 }
 
 /** A place of the tile held within the band's rows and the tile's columns: its cell. */
-function bandCellOf(x: number, y: number, s: number) {
+export function bandCellOf(x: number, y: number, s: number) {
   const row = Math.min(Math.max(y, 0), ROWS - 1)
   const column = Math.min(Math.max(x, 0), TILE - 1)
   return s * TILE * TILE + row * TILE + column
