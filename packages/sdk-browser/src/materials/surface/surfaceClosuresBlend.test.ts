@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { isProgram, programOf } from '../graph/surfaceProgram.ts'
 import { shadeShader } from '../../visibility/shader/shadeWgsl.ts'
-import { valid } from './surfaceClosures.fixture.ts'
+import { emittingMix, valid } from './surfaceClosures.fixture.ts'
 import { minOf } from '../../../../math/src/sequence/lists.ts'
 
 test('every operator blends: the weight scales the coverage, the mix and the add share by coverage, the layering weighs top and base', () => {
@@ -40,13 +40,7 @@ test('every operator blends: the weight scales the coverage, the mix and the add
 })
 
 test('a closure past the first adds its emission to the pixel, weighed by its coverage', () => {
-  const g = material.graph('surface')
-  const lit = g.slab({ baseColor: g.constant(1, 0, 0), emissive: g.constant(0, 2, 0) })
-  const dark = g.slab({ baseColor: g.constant(0, 1, 0), emissive: g.constant(0, 0, 3) })
-  g.closures(g.horizontalMix(lit, dark, 0.25))
-  const program = programOf({ graph: g }, undefined, 8)
-  assert.ok(isProgram(program))
-  const text = shadeShader({ graph: program.compiled })
+  const text = shadeShader({ graph: emittingMix() })
   assert.match(text, /emissive\+=max\(mgEmissive\w*\(mgPixel,mgGiven\),vec3f\(0\.0\)\)\*saturate\(/)
   valid(text)
 })
