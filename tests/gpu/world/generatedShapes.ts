@@ -28,6 +28,8 @@ export function shapeSource(
     nodes?: object[]
     skins?: object[]
     scene?: number[]
+    /** The material's glTF fields beside its colour. */
+    surface?: Record<string, unknown>
   } = {},
 ) {
   const indexType = shape.indexType ?? 5123
@@ -68,7 +70,10 @@ export function shapeSource(
       },
     ],
     materials: [
-      { pbrMetallicRoughness: { baseColorFactor: color, metallicFactor: 0, roughnessFactor: 0.8 } },
+      {
+        pbrMetallicRoughness: { baseColorFactor: color, metallicFactor: 0, roughnessFactor: 0.8 },
+        ...extra.surface,
+      },
     ],
     buffers: [{ uri: 'shape.bin', byteLength: padded.length }],
     bufferViews,
@@ -115,30 +120,46 @@ function sphere(rings: number, segments: number) {
 
 /** The compiled manifest of a dense UV sphere cooked with simplification: its clusters have levels
  *  of detail, so the stretch of a placement decides how much of it is drawn. */
-export function sphereModel(name: string, color: number[]) {
-  const out = measureOutput('gpu-proofs', `append-models-${name}`)
-  const source = resolve(out, 'source')
-  shapeSource(source, sphere(160, 240), color)
-  return compileModel(out, source, 'qem-endpoints')
+export const sphereModel = (name: string, color: number[]) =>
+  generatedModel(
+    `append-models-${name}`,
+    (source) => shapeSource(source, sphere(160, 240), color),
+    {
+      simplification: 'qem-endpoints',
+    },
+  )
+
+/** How a model is compiled: its simplification, the HLOD it names, its meshes' build. */
+type CompileOptions = {
+  simplification?: 'none' | 'qem-endpoints'
+  hlod?: HlodOptions
+  meshBuild?: { distanceField: boolean }
 }
 
-/** Compiles `source` into `<out>/cache`, with the HLOD `hlod` when it names one, and gives the address of its manifest. */
-export function compileModel(
-  out: string,
-  source: string,
-  simplification?: 'none' | 'qem-endpoints',
-  hlod?: HlodOptions,
-) {
+/** Compiles `source` into `<out>/cache` as `options` say, and gives the address of its manifest. */
+export function compileModel(out: string, source: string, options: CompileOptions = {}) {
   compileFullCache({
     cwd: REPOSITORY_ROOT,
     source,
     cache: resolve(out, 'cache'),
     resourceBase: `${pathToFileURL(source).href}/`,
-    simplification,
-    hlod,
+    ...options,
     stdio: ['ignore', 'ignore', 'inherit'],
   })
   return pathToFileURL(resolve(out, 'cache/native/full/manifest.json')).href
+}
+
+/** The manifest of the scene `write` writes into the source of the proofs' area `name`, compiled
+ *  there as `options` say (`compileModel`). Compiled again at each call: the area is the proof's own. */
+export function generatedModel(
+  name: string,
+  write: (source: string) => void,
+  options: CompileOptions = {},
+) {
+  const out = measureOutput('gpu-proofs', name)
+  const source = resolve(out, 'source')
+  write(source)
+  return compileModel(out, source, options)
 }
 
 export type Vec = [number, number, number]
@@ -200,6 +221,43 @@ export function box(low: Vec, high: Vec) {
       quad(side > 0 ? corners : corners.reverse(), normal, shape)
     }
   return shape
+}
+
+/** The ground: a square `half` metres from the origin each way in the plane `y = 0`, facing up. */
+export const ground = (half: number) =>
+  quad(
+    [
+      [-half, 0, -half],
+      [-half, 0, half],
+      [half, 0, half],
+      [half, 0, -half],
+    ],
+    [0, 1, 0],
+  )
+
+/** The glTF of `shapes`, one mesh each wearing the material of its rank of `materials`, placed by
+ *  `nodes` all in the scene, and its binary beside it, written in `directory`. */
+export function sceneSource(
+  directory: string,
+  shapes: Shape[],
+  nodes: object[],
+  materials: object[],
+) {
+  const { views, accessors, chunks, byteLength, meshes } = packShapes(shapes)
+  const gltf = {
+    asset: { version: '2.0' },
+    scene: 0,
+    scenes: [{ nodes: nodes.map((_, i) => i) }],
+    nodes,
+    meshes,
+    materials,
+    buffers: [{ uri: 'scene.bin', byteLength: byteLength() }],
+    bufferViews: views,
+    accessors,
+  }
+  mkdirSync(directory, { recursive: true })
+  writeFileSync(resolve(directory, 'scene.bin'), Buffer.concat(chunks))
+  writeFileSync(resolve(directory, 'scene.gltf'), JSON.stringify(gltf))
 }
 
 /** A rough dielectric material of colour `rgb`, with the glTF fields `extra` adds. */
