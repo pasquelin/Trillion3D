@@ -3,7 +3,6 @@
 // (`fakeAudio.fixture.ts`). What the audio family's runtime tests drive.
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import { Group, type Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
-import type { SceneLink } from '../../../../sdk-core/src/world/object/sceneLink.ts'
 import { playSoundsThrough } from '../../../../sdk-core/src/modules/audio/sound.ts'
 import { NOT_DRAWN, type FrameInfo } from '../../session/world/frames/frames.ts'
 import { families } from '../../session/host/families.ts'
@@ -14,6 +13,7 @@ import { WorldListener } from './listener.ts'
 import { FakeContext, seconds } from './fakeAudio.fixture.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import type { Sound } from '../../../../sdk-core/src/modules/audio/sound.ts'
+import { linked } from '../../session/world/linkedNode.fixture.ts'
 
 /** Every context the page made, in the order made: the page's one is the last, while open. */
 export const contexts: FakeContext[] = []
@@ -32,20 +32,13 @@ export const pageContext = async () =>
 /** What a test may give the world: its physics or its engine, for the line-of-sight queries. */
 export type WorldGiven = { physics?: PhysicsSession; engine?: Engine }
 
-/** A scene of its own link, as a world's runtime links its scene. */
-function linkedScene() {
-  const scene = new Group()
-  scene._link = { pose() {}, posed() {}, structure() {}, content() {} } as SceneLink
-  return scene
-}
-
 /** A world's sound: its scene, camera, listener and clock, the frames it runs by hand. */
 export function audioWorld(given: WorldGiven = {}) {
   const camera = new Camera('perspective')
   const hooks: ((frame: FrameInfo) => void)[] = []
   let lived = 0
   const clock = new WorldClock(() => lived)
-  const scene = linkedScene()
+  const scene = linked(new Group())
   const listener = new WorldListener({
     scene,
     clock,
