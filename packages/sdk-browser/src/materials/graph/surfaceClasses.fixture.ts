@@ -3,7 +3,7 @@
 import './compilerHeld.fixture.ts'
 import assert from 'node:assert/strict'
 import { noiseGraph } from './tinted.fixture.ts'
-import { isProgram, programOf, type SurfaceProgram } from './surfaceProgram.ts'
+import { compiledProgram } from './compiledProgram.fixture.ts'
 import {
   classIdentity,
   classStands,
@@ -16,9 +16,8 @@ import {
  *  1, and a world of its own: `wear` takes a census of that world wearing it, `letGo` the censuses
  *  of it wearing none that let the class go, its key standing for it no more (`classStands`), `done` forgets the world. */
 export function letGoClass(scale: number) {
-  const program = programOf({ graph: noiseGraph(scale) })
-  assert.ok(isProgram(program))
-  const key = graphClassKey(program as SurfaceProgram, 1)!
+  const program = compiledProgram({ graph: noiseGraph(scale) })
+  const key = graphClassKey(program, 1)!
   const wearer = {}
   return {
     key,
