@@ -28,6 +28,7 @@ import { createWebgpuShadePipelines } from '../passes/shadePipelines.ts'
 import { CLASS_FEATURE } from './classWords.ts'
 import { wgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
 import { wgslBindingNumbers } from '../../gpu/core/wgslBindings.fixture.ts'
+import { layoutEntriesOf } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 
 const noMaps = { rough: 0, metal: 0, ao: 0, emissive: 0, normal: 0 }
 const { HAS_UV, HAS_MAP, HAS_MASK, HAS_ROUGH, HAS_NORMAL_MAP, HAS_VERTEX_NORMAL } = CLASS_FEATURE
@@ -169,12 +170,12 @@ test('a displaced class’s resolve is a module of its own over a group of its o
   assert.deepEqual(wgslBindingNumbers(displaced), [...wgslBindingNumbers(SHADE_SHADER), ...added])
   // Their layout: the resolve's entries and those two — the depth, and the uniform.
   const { device, computePipelines, pipelineLayouts } = fakeDevice()
-  const layout = displacedShadeLayout(device) as unknown as { entries: GPUBindGroupLayoutEntry[] }
+  const entries = layoutEntriesOf(displacedShadeLayout(device))
   assert.deepEqual(
-    layout.entries.map((e) => e.binding).sort((a, b) => a - b),
+    entries.map((e) => e.binding).sort((a, b) => a - b),
     [...shadeLayoutEntries().map((e) => e.binding), ...added].sort((a, b) => a - b),
   )
-  const [depth, uniform] = added.map((b) => layout.entries.find((e) => e.binding === b)!)
+  const [depth, uniform] = added.map((b) => entries.find((e) => e.binding === b)!)
   assert.equal(depth!.texture?.sampleType, 'depth')
   assert.equal(uniform!.buffer?.type, 'uniform')
   // A scene that tessellates nothing never makes the module or the layout.
