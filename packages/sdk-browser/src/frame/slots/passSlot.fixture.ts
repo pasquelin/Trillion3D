@@ -172,16 +172,26 @@ export async function settleImages(
 }
 
 /** `session` prepared and drawn three images (`drawImages`), its family `served` at once: its code
- *  never asked nor arrived, `absent` asserting what it drew without; the session closed and the
- *  family put back whatever happens. */
-export async function drawnNeverLoading<
-  S extends Drawing & { backend: { prepare(): Promise<unknown> }; close(): unknown },
->(served: ReturnType<typeof servedFamily>, session: S, absent: () => void = () => {}) {
+ *  never asked nor arrived. */
+export async function drawnAskingNone(
+  served: ReturnType<typeof servedFamily>,
+  session: Drawing & { backend: { prepare(): Promise<unknown> } },
+) {
+  served.open()
+  await session.backend.prepare()
+  await drawImages(session, 3)
+  assert.deepEqual([served.asked(), served.demand.arrived], [0, false], 'its family never loaded')
+}
+
+/** `session` drawn asking none of its family's code (`drawnAskingNone`), `absent` asserting what it
+ *  drew without; the session closed and the family put back whatever happens. */
+export async function drawnNeverLoading(
+  served: ReturnType<typeof servedFamily>,
+  session: Parameters<typeof drawnAskingNone>[1] & { close(): unknown },
+  absent: () => void = () => {},
+) {
   try {
-    served.open()
-    await session.backend.prepare()
-    await drawImages(session, 3)
-    assert.deepEqual([served.asked(), served.demand.arrived], [0, false], 'its family never loaded')
+    await drawnAskingNone(served, session)
     absent()
   } finally {
     await session.close()

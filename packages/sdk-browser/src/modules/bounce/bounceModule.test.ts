@@ -14,18 +14,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { BOUNCE_MODULE } from '../../../../sdk-core/src/modules/bounce/descriptor.ts'
 import { MODULE_SETTING_FAMILIES } from '../../../../sdk-core/src/modules/settingFamilies.ts'
-import { draw, settleImages } from '../../frame/slots/passSlot.fixture.ts'
+import { draw, drawnAskingNone, settleImages } from '../../frame/slots/passSlot.fixture.ts'
 import { runtime } from '../../frame/slots/passSlotRun.fixture.ts'
 import { createWebgpuBounceState } from '../../frame/backend/state/bounce.ts'
 import { BOUNCE_SLOT, bounceCode } from './engine.ts'
 import { bouncedWorld, held, holdCompile, untilRigged } from './bouncedWorld.fixture.ts'
 import { releaseResampledGather } from './resampledGather/frame.ts'
-import {
-  declared,
-  drawnAskingNone,
-  openedAfterStop,
-  wordTurnsGate,
-} from '../../session/world/slotWorld.fixture.ts'
+import { declared, openedAfterStop, wordTurnsGate } from '../../session/world/slotWorld.fixture.ts'
 
 test("the bounce module is on by default, with no part; the translucent light volume's settings are its own, the view probes' no module's", () => {
   assert.deepEqual(declared(BOUNCE_MODULE), ['bounce', true, [], []])
@@ -109,7 +104,7 @@ test('a stop while the probes are rigged keeps nothing of them once they land', 
 test('a session opened after the stop is told so, fetches no code and bounces nothing from its first image', async (t) => {
   const world = bouncedWorld(t)
   const session = openedAfterStop(world, 'bounce')
-  await drawnAskingNone(world, session)
+  await drawnAskingNone(world.served, session)
   assert.deepEqual(held(session), { resources: 0, rigged: false, screen: false, wanted: false })
 })
 
@@ -117,7 +112,7 @@ test('the module on, the bounce switched off by the host: no code fetched, nothi
   const world = bouncedWorld(t, { bounce: false })
   const session = world.open()
   assert.equal(world.gate.drawn, true, 'the module runs')
-  await drawnAskingNone(world, session)
+  await drawnAskingNone(world.served, session)
   assert.deepEqual([held(session).rigged, held(session).wanted], [false, false])
 })
 

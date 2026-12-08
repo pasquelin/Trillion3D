@@ -14,7 +14,7 @@ import assert from 'node:assert/strict'
 import { CUBE_CAPTURES_MODULE } from '../../../../sdk-core/src/modules/cubeCaptures/descriptor.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { drawnQuad } from '../../frame/backend/drawnQuad.fixture.ts'
-import { drawnUntil, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
+import { drawnAskingNone, drawnUntil, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 import { capturesSession, HALL } from './capturesSession.fixture.ts'
 import { createSceneCubeCaptureStore } from '../../../../sdk-core/src/scene/cubeCapture/store.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -29,7 +29,6 @@ import { loadCubeCapturesCode } from './kit.fixture.ts'
 import { createCubeCapturesGate } from './world/engine.ts'
 import {
   declared,
-  drawnAskingNone,
   openedAfterStop,
   slotWorld,
   turnedOnLater,
@@ -50,7 +49,7 @@ type CapturesWorld = ReturnType<typeof capturesWorld>
 /** `session` of `world` prepared, its family served, and three images drawn: its family never
  *  asked, no capture made nor held. */
 async function drawnMakingNone(world: CapturesWorld, session: ReturnType<CapturesWorld['open']>) {
-  await drawnAskingNone(world, session)
+  await drawnAskingNone(world.served, session)
   assert.deepEqual([session.made(), session.alive()], [0, 0])
 }
 

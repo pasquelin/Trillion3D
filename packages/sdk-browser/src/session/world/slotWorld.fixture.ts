@@ -112,10 +112,7 @@ export function slotWorld<F extends { restore(): void }, S extends Opened | { se
 }
 
 /** What a step below reads of a world over a row (`slotWorld`). */
-type RowWorld<S> = Pick<ReturnType<typeof slotWorld>, 'modules' | 'released'> & {
-  served: { open(): void; asked(): number }
-  open(): S
-}
+type RowWorld<S> = Pick<ReturnType<typeof slotWorld>, 'modules' | 'released'> & { open(): S }
 
 /** The session `world` opens after the stop of its module `name`, told so as it opens, holding
  *  nothing yet. */
@@ -124,18 +121,6 @@ export function openedAfterStop<S>(world: RowWorld<S>, name: RowModule) {
   const session = world.open()
   assert.deepEqual(world.released, [false], 'told as it opened, holding nothing yet')
   return session
-}
-
-/** `session`, opened by `world`, drawn three images once its family is served and its preparation
- *  ended (`drawImages`): its family never asked. */
-export async function drawnAskingNone(
-  world: Pick<RowWorld<unknown>, 'served'>,
-  session: Drawing & { backend: { prepare(): Promise<unknown> } },
-) {
-  world.served.open()
-  await session.backend.prepare()
-  await drawImages(session, 3)
-  assert.equal(world.served.asked(), 0, 'its family never asked')
 }
 
 /** `session`, prepared and drawn twice, then turned on by `turn` and drawn a millisecond apart until

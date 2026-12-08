@@ -12,14 +12,18 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { TRANSLUCENT_LIGHT_VOLUME_MODULE } from '../../../../sdk-core/src/modules/translucentLightVolume/descriptor.ts'
-import { drawnUntil, landingsTold, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
+import {
+  drawnAskingNone,
+  drawnUntil,
+  landingsTold,
+  servedFamily,
+} from '../../frame/slots/passSlot.fixture.ts'
 import { pipelinesCompiling, swapsSettled } from '../../lighting/deferred/compileLedger.ts'
 import { camera } from '../../frame/backend/testScenes.fixture.ts'
 import { loadTranslucentLightVolumeCode } from './kit.fixture.ts'
 import { volumeSession } from './volumeSession.fixture.ts'
 import {
   declared,
-  drawnAskingNone,
   openedAfterStop,
   slotWorld,
   turnedOnLater,
@@ -42,7 +46,7 @@ type VolumeWorld = ReturnType<typeof volumeWorld>
 /** `session` of `world` prepared, its family served, and three images drawn: its family never
  *  asked, no volume built nor held. */
 async function drawnBuildingNone(world: VolumeWorld, session: ReturnType<VolumeWorld['open']>) {
-  await drawnAskingNone(world, session)
+  await drawnAskingNone(world.served, session)
   assert.deepEqual([session.volumeCommands(), session.alive()], [0, 0])
 }
 

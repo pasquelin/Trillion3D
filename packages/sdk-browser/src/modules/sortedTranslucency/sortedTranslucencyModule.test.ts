@@ -11,14 +11,13 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { SORTED_TRANSLUCENCY_MODULE } from '../../../../sdk-core/src/modules/sortedTranslucency/descriptor.ts'
-import { drawnUntil, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
+import { drawnAskingNone, drawnUntil, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 import { releaseSlotViews } from '../../frame/slots/run.ts'
 import { destroyAllRetired } from '../../gpu/core/frameRetire.ts'
 import { loadSortedTranslucencyCode } from './kit.fixture.ts'
 import { sortedSession } from './sortedSession.fixture.ts'
 import {
   declared,
-  drawnAskingNone,
   openedAfterStop,
   slotWorld,
   turnedOnLater,
@@ -105,7 +104,7 @@ test('the module on, the switch off — its default, a world that says nothing: 
   const world = sortedWorld(t, { sortedTranslucentPixels: false })
   const session = world.open()
   assert.equal(world.gate.drawn, true, 'the module runs')
-  await drawnAskingNone(world, session)
+  await drawnAskingNone(world.served, session)
   assert.deepEqual([session.collects(), session.collected(), session.alive()], [false, 0, 0])
 })
 

@@ -9,14 +9,13 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { PLANAR_REFLECTIONS_MODULE } from '../../../../sdk-core/src/modules/planarReflections/descriptor.ts'
-import { draw, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
+import { draw, drawnAskingNone, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 import { planarSession } from './planarSession.fixture.ts'
 import { loadPlanarReflectionsCode } from './kit.fixture.ts'
 import { createPlanarReflectionsGate } from './world/engine.ts'
 import { planarMirrorInView } from './engine.ts'
 import {
   declared,
-  drawnAskingNone,
   openedAfterStop,
   slotWorld,
   wordTurnsGate,
@@ -70,7 +69,7 @@ test('on: the mirror drawn; off: all it holds given back, none drawn, the plane 
 test('a session opened after the stop is told so, asks no code and draws no mirror', async (t) => {
   const world = planarWorld(t)
   const session = openedAfterStop(world, 'planarReflections')
-  await drawnAskingNone(world, session)
+  await drawnAskingNone(world.served, session)
   assert.deepEqual([session.views(), session.alive(), session.prefiltered()], [0, 0, 0])
 })
 

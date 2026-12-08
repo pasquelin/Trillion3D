@@ -17,6 +17,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { EngineContext } from '../../session/engine/types.ts'
 import {
   draw,
+  drawnAskingNone,
   drawnUntil,
   litSession,
   servedFamily,
@@ -29,7 +30,6 @@ import { AMBIENT_OCCLUSION_SLOT, rayTracedAoTraced } from './engine.ts'
 import { createAmbientOcclusionGate } from './world/engine.ts'
 import {
   declared,
-  drawnAskingNone,
   openedAfterStop,
   slotWorld,
   wordTurnsGate,
@@ -181,7 +181,7 @@ test('a view parked or let go gives back its occlusion: its state, made again by
 test('a session opened after the stop is told so, asks no code and draws no occlusion', async (t) => {
   const world = occlusionWorld(t)
   const session = openedAfterStop(world, 'ambientOcclusion')
-  await drawnAskingNone(world, session)
+  await drawnAskingNone(world.served, session)
   assert.deepEqual([occlusionPasses(session), alive(session)], [0, 0])
 })
 
@@ -190,7 +190,7 @@ test('the module on, the occlusion switched off by its settings — as a scene o
   const world = occlusionWorld(t, { ambientOcclusion: false } as Partial<EngineContext>)
   const session = world.open()
   assert.equal(world.gate.drawn, true, 'the module runs')
-  await drawnAskingNone(world, session)
+  await drawnAskingNone(world.served, session)
   assert.deepEqual([occlusionPasses(session), alive(session)], [0, 0])
   // The setting written on, as the world's registry writes a session's context.
   Object.assign(session.rt.context, { ambientOcclusion: true })
