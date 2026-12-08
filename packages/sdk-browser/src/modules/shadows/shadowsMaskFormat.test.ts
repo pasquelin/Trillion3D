@@ -7,7 +7,7 @@
 // planned format moved at once: the frames planned over a projection whose pipelines compiled, and
 // drew no shadow until they landed; and red where the projection's landing alone swapped it: the
 // local lights' masks went undenoised until the denoise of the new format landed.
-import test from 'node:test'
+import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { turn } from '../../frame/slots/passSlot.fixture.ts'
@@ -51,14 +51,27 @@ function imagesOf(
   return { planned, image }
 }
 
-test('a mask format changed alone keeps every light shadowed on every image while its pipelines compile, and swaps once they landed', async (t) => {
-  const { session, held, hold, land } = await levelThree(t)
-  const { rt } = session
-  const device = rt.gpu.device!
+/** A session of three levels (`levelThree` of `settings` and `apart`) whose lights take a shadow,
+ *  their count, and the local lights' projection of the narrow mask format, never asked at 16 lights
+ *  a pixel. */
+async function narrowOf(
+  t: TestContext,
+  settings?: Record<string, unknown>,
+  apart?: (label: string) => boolean,
+) {
+  const three = await levelThree(t, settings, apart)
+  const { session, held } = three
   const lights = shadowedLights(session)
   assert.ok(lights > 0, 'lights shadowed before the change')
+  const device = session.rt.gpu.device!
   const narrow = localsPipeline(pipelinesFor(device, held.res.layout), 'r32uint').pipeline
-  assert.equal(narrow.ready, false, 'the narrow format, never asked at 16 lights a pixel')
+  assert.equal(narrow.ready, false, 'the narrow projection, never asked at 16 lights a pixel')
+  return { ...three, lights, narrow }
+}
+
+test('a mask format changed alone keeps every light shadowed on every image while its pipelines compile, and swaps once they landed', async (t) => {
+  const { session, held, hold, land, lights, narrow } = await narrowOf(t)
+  const { rt } = session
   hold()
   Object.assign(rt.context, { shadowOnePassProjectionMaxLightsPerPixel: 8 })
   const causes = heard(session)
@@ -85,17 +98,12 @@ const narrowDenoise = (label: string) =>
 test('a mask format changed alone waits for its denoise as well as its projection: every image planned in a format denoised', async (t) => {
   // The local lights' masks filtered (`shadowRayCountLocal`, the denoise on by default), the narrow
   // format's denoise held apart from the projection's compiles.
-  const { session, held, hold, land, landApart } = await levelThree(
+  const { session, held, hold, land, landApart, lights, narrow } = await narrowOf(
     t,
     { shadowRayCountLocal: 2 },
     narrowDenoise,
   )
   const { rt } = session
-  const device = rt.gpu.device!
-  const lights = shadowedLights(session)
-  assert.ok(lights > 0, 'lights shadowed before the change')
-  const narrow = localsPipeline(pipelinesFor(device, held.res.layout), 'r32uint').pipeline
-  assert.equal(narrow.ready, false, 'the narrow projection, never asked at 16 lights a pixel')
   assert.equal(denoiseReady(session, 'r32uint'), false, 'nor the narrow denoise')
   hold()
   Object.assign(rt.context, { shadowOnePassProjectionMaxLightsPerPixel: 8 })
