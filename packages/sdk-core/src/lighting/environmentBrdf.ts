@@ -9,7 +9,7 @@
  * 16-bit unsigned integers, one word a texel, `A` in the low half.
  */
 import { TAU } from '../../../math/src/constants.ts'
-import { clamp } from '../../../math/src/scalar/reals.ts'
+import { unorm16 } from '../../../math/src/color/color.ts'
 import { halton } from '../../../math/src/sequence/halton.ts'
 
 /** Texels across (N·V) and down (roughness). */
@@ -52,8 +52,6 @@ function integrate(noV: number, roughness: number): [number, number] {
   }
   return [a / SAMPLES, b / SAMPLES]
 }
-
-export const unorm16 = (v: number) => Math.trunc(clamp(v, 0, 1) * 65535 + 0.5)
 
 /** `a` and `b` as one word of two 16-bit unsigned integers, `a` in the low half. */
 const unorm16Pair = (a: number, b: number) => (unorm16(a) | (unorm16(b) << 16)) >>> 0
