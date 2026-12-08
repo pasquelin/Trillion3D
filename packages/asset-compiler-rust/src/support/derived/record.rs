@@ -36,7 +36,7 @@ impl Record {
         self.u64(value.to_bits());
     }
     /// `values` led by their count, each written by `write` (`Fields::list` reads them back).
-    fn list<T: Copy>(&mut self, values: &[T], write: fn(&mut Self, T)) {
+    fn list<T: Copy>(&mut self, values: &[T], write: impl Fn(&mut Self, T)) {
         self.size(values.len());
         values.iter().for_each(|&v| write(self, v));
     }
