@@ -6,7 +6,7 @@ import { chainWorld } from '../../../../../tests/kit/assert/chainWorld.ts'
 import type { PlacementRows } from '../../placement/rows/rows.ts'
 import { resolveWorldStreaming } from '../../../../sdk-core/src/contracts/worldStreamingOptions.ts'
 import { between, cellUrl, io, noBudget, opened, settled, world } from './cells.fixture.ts'
-import { beyondMainReach, sizedWhole } from './cells.fixture.ts'
+import { beyondMainReach, cutStandIn, sizedWhole } from './cells.fixture.ts'
 import { rowCell } from './rowCells.ts'
 
 const row = (rows: PlacementRows, at: number) => [...rows.matrices.subarray(at * 16, at * 16 + 16)]
@@ -174,13 +174,7 @@ test('a view that asks to load only tells the cut its cells are not activated, a
     const { cells, bytes } = await sizedWhole(world())
     const { port, held } = io(bytes)
     const told: boolean[] = []
-    port.world = {
-      activated: (on: boolean) => void told.push(on),
-      hlodEnabled() {},
-      solo: () => false,
-      blockingLoad() {},
-      fileShown: () => false,
-    } as never
+    port.world = cutStandIn({ activated: (on: boolean) => void told.push(on) })
     port.streaming = resolveWorldStreaming({ worldStreamingTargetState: state })
     ;['near.json', 'far.json'].forEach((name) => held.add(cellUrl(name)))
     await settled(cells, between, port, noBudget)
