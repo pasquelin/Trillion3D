@@ -4,10 +4,9 @@ import { commitSubmitted } from '../../gpu/core/frameRetire.ts'
 import { imageCounted } from '../../frame/loop/imageCount.fixture.ts'
 import { VIEW_LAYOUT } from '../../lighting/deferred/worldAtWgsl.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
-import { probesRuntime } from '../../lighting/deferred/viewProbesRuntime.fixture.ts'
+import { lastWordsAt, probesRuntime } from '../../lighting/deferred/viewProbesRuntime.fixture.ts'
 import { beginCamera } from '../../frame/backend/state/previousCamera.ts'
 import { encodeAmbientOcclusion } from './frame.ts'
-import { lastWordsAt } from '../../lighting/deferred/viewProbesRuntime.fixture.ts'
 
 /** The frames of a view with no global illumination on (the bounce off) unless `bounce` says so, drawn until the occlusion's
  *  programs have compiled. */
