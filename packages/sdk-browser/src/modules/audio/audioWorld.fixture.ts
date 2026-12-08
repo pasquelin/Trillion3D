@@ -11,7 +11,9 @@ import type { PhysicsSession } from '../../physics/session/engine.ts'
 import type { Engine } from '../../session/engine/types.ts'
 import { WorldClock } from '../../session/world/frames/worldClock.ts'
 import { WorldListener } from './listener.ts'
-import { FakeContext } from './fakeAudio.fixture.ts'
+import { FakeContext, seconds } from './fakeAudio.fixture.ts'
+import { object } from '../../../../sdk-core/src/world/object/index.ts'
+import type { Sound } from '../../../../sdk-core/src/modules/audio/sound.ts'
 
 /** Every context the page made, in the order made: the page's one is the last, while open. */
 export const contexts: FakeContext[] = []
@@ -94,4 +96,24 @@ export function audioWorld(given: WorldGiven = {}) {
       for (const node of nodes) scene.add(node)
     },
   }
+}
+
+/** A world playing `sounds`, its context and the audio time they started at. */
+export async function playing(...sounds: Sound[]) {
+  const world = audioWorld()
+  for (const sound of sounds) world.add(sound)
+  await world.settled()
+  const context = await pageContext()
+  return { world, context, start: context.currentTime }
+}
+
+/** A looping sound of `length` seconds (four by default) at `at`, of `options`. */
+export function loopingAt(
+  at: readonly [number, number, number],
+  options: Parameters<typeof object.sound>[1] = {},
+  length = 4,
+) {
+  const sound = object.sound(seconds(length), { loop: true, ...options })
+  sound.position.set(...at)
+  return sound
 }
