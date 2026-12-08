@@ -226,3 +226,27 @@ test('a tsc that ends without naming an error is a fault, never a clean project'
     ),
   )
 })
+
+test('the two projects of the browser SDK’s tests hold every one of them, each once', () => {
+  // `tsconfig.tests.browser-systems.json` includes thirteen folders, `tsconfig.tests.browser.json`
+  // excludes the same thirteen: a folder written on one side alone drops its tests or checks them
+  // twice.
+  const tests = (repositoryFiles(REPOSITORY_ROOT) ?? [])
+    .filter((file) => /^packages\/sdk-browser\/.*\.test\.ts$/.test(file))
+    .map((file) => resolve(REPOSITORY_ROOT, file))
+  const [rest, systems] = [
+    'tsconfig.tests.browser.json',
+    'tsconfig.tests.browser-systems.json',
+  ].map((name) => new Set(project(name).fileNames))
+  assert.deepEqual(
+    tests.filter((file) => !rest!.has(file) && !systems!.has(file)),
+    [],
+    'tests no project checks',
+  )
+  assert.deepEqual(
+    tests.filter((file) => rest!.has(file) && systems!.has(file)),
+    [],
+    'tests both projects check',
+  )
+  assert.equal(rest!.size + systems!.size, tests.length, 'files of theirs that are no test')
+})
