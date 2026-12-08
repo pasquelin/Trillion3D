@@ -5,6 +5,7 @@
 //! Provenance: the synthetic grid world of `partition.rs`, the fixture triangle placed 48 × 48
 //! times, which spans several grid cells.
 use super::partition::{cells, grid};
+use super::scene_tables::with_bounds;
 use super::*;
 use crate::hlod::chain::tests::decoded::table;
 use crate::hlod::chain::{WORLD_ROOTS_BIN, WORLD_ROOTS_FILE};
@@ -20,8 +21,7 @@ fn grid_world(side: usize, materials: Value) -> (PathBuf, Value, PathBuf) {
 /// placement a root of the scene.
 pub(super) fn grid_gltf(options: &Options, side: usize) -> Value {
     let mut gltf = read_gltf(options);
-    gltf["accessors"][0]["min"] = json!([0.0, 0.0, 0.0]);
-    gltf["accessors"][0]["max"] = json!([1.0, 1.0, 0.0]);
+    with_bounds(&mut gltf);
     gltf["nodes"] = json!(grid(side, 4.0, 2.0));
     gltf["scenes"] = json!([{"nodes": (0..side * side).collect::<Vec<_>>()}]);
     gltf
