@@ -40,8 +40,7 @@ fn compiled_with_options(
 /// A full-scope compilation with `options`: its options, its tables and its folder.
 pub(super) fn compiled_full(mut options: Options) -> (Options, Value, PathBuf) {
     options.scope = "full".into();
-    let result = compile(&options, |_| {}).expect("compile");
-    let directory = options.key_directory(result["key"].as_str().expect("key"));
+    let (_, directory) = compiled_folder(&options);
     let tables = read_json(&directory.join("scene-tables.json"));
     (options, tables, directory)
 }

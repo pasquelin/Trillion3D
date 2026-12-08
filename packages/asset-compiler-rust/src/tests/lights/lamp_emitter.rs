@@ -36,11 +36,7 @@ pub(super) fn scene(material: Value, light: Value, nodes: Value) -> (PathBuf, Op
 }
 /// The `lights.json` product of a compilation, as a host will read it.
 pub(super) fn lights_of(options: &Options) -> Value {
-    let result = compile(options, |_| {}).expect("compile");
-    let directory = options
-        .cache
-        .join("native/full")
-        .join(result["key"].as_str().expect("key"));
+    let (_, directory) = compiled_folder(options);
     read_json(&directory.join("lights.json"))
 }
 /// Radius written on the first light, and the codes the stage counted.

@@ -45,8 +45,7 @@ fn compiled_physics(body: &Humanoid) -> (Value, Value) {
     options.scope = "full".into();
     fs::write(options.source.join("mesh.bin"), &body.bin).expect("write bin");
     write_gltf(&options, &body.gltf, Some(&body.bin));
-    let result = compile(&options, |_| {}).expect("compile");
-    let directory = options.key_directory(result["key"].as_str().expect("key"));
+    let (_, directory) = compiled_folder(&options);
     let read = |file: &str| read_json(&directory.join(file));
     let published = (
         read("scene-tables.json"),

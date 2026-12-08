@@ -40,11 +40,7 @@ fn rewrite(options: &Options, gltf: &Value) {
 
 /// Kept nodes, kept triangles and the number of lights published by a compilation.
 fn compiled(options: &Options) -> (u64, u64, u64) {
-    let result = compile(options, |_| {}).expect("compile");
-    let directory = options
-        .cache
-        .join("native/full")
-        .join(result["key"].as_str().expect("key"));
+    let (result, directory) = compiled_folder(options);
     let lights = read_json(&directory.join("lights.json"));
     (
         result["selectedNodes"].as_u64().expect("nodes"),

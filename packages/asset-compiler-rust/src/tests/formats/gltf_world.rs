@@ -41,8 +41,7 @@ fn committed() -> (Value, Vec<u8>) {
 fn nested_and_instanced_nodes_cook_at_their_world_placement() {
     let (document, bin) = committed();
     let (_root, options) = gltf_fixture("world", &document, &bin);
-    let result = compile(&options, |_| {}).expect("compile");
-    let directory = options.key_directory(result["key"].as_str().expect("key"));
+    let (_, directory) = compiled_folder(&options);
 
     // Meshes: the node table the runtime reads, composed into world matrices.
     // The table writes an absent field as `null`, which a glTF node leaves out.
