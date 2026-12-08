@@ -6,9 +6,8 @@
 // measurements and proofs run on the browser used by end users.
 import { chromium } from 'playwright'
 import type { Browser, LaunchOptions, Page } from 'playwright'
-import { isUnitTest } from '../../../scripts/check/unit-tests.ts'
-import { entryPath, underNodeTest } from '../../core/entryPoint.ts'
-import { CHROME_SUFFIX, isProof } from '../../dawn/proofs.ts'
+import { underNodeTest } from '../../core/entryPoint.ts'
+import { CHROME_SUFFIX, isExplicitRun } from '../../dawn/proofs.ts'
 
 /** How every refusal starts, for the tests that count them. */
 export const CHROME_REFUSED = 'Chrome refused'
@@ -22,8 +21,7 @@ export const CHROME_REFUSED = 'Chrome refused'
  * the process runs under `node --test`; the guard's own tests set it.
  */
 export function assertBrowserEntryPoint(entry = process.argv[1], testRun = underNodeTest()) {
-  const path = entryPath(entry)
-  if (path && !isUnitTest(path) && (!testRun || isProof(path, CHROME_SUFFIX))) return
+  if (isExplicitRun(entry, testRun, CHROME_SUFFIX)) return
   throw new Error(
     `${CHROME_REFUSED}: the entry point ${entry || '(none)'} is no explicit run, is a unit test ` +
       'or runs under node --test and is no Chrome proof: no test opens a browser.',
