@@ -1,8 +1,9 @@
+import { pipelineGroup } from '../../gpu/core/computeBindings.ts'
 import { KEEP_ALPHA } from '../../materials/surface/materialBlending.ts'
 import { DISPLAY_FORMAT } from '../../scene/targetFormats.ts'
 import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
 import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
-import { screenPassGroup, screenPassReady } from '../../diagnostic/see/screenPass.ts'
+import { screenPassReady } from '../../diagnostic/see/screenPass.ts'
 import { swappedPipeline, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { boundGroups } from '../../gpu/bind/boundGroups.ts'
@@ -229,7 +230,7 @@ const lineGroups = () =>
     boundGroups<GPUBuffer, GPUBuffer, GPUTextureView | undefined>(
       1,
       (device, pipeline, uniform, lines, depth) =>
-        screenPassGroup(
+        pipelineGroup(
           device,
           pipeline,
           depth

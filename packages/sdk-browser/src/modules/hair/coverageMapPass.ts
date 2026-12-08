@@ -1,5 +1,5 @@
+import { pipelineGroup } from '../../gpu/core/computeBindings.ts'
 import { DEPTH_COMPARE_OR_EQUAL } from '../../camera/depthConvention.ts'
-import { screenPassGroup } from '../../diagnostic/see/screenPass.ts'
 import { sceneDepthState } from '../../scene/targetFormats.ts'
 import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
@@ -68,7 +68,7 @@ export function coverageMapBinds() {
     map: boundGroups<GPUBuffer, GPUBuffer, GPUTextureView, GPUBuffer>(
       1,
       (device, pipeline, image, counts, transmittance, table) =>
-        screenPassGroup(device, pipeline, [
+        pipelineGroup(device, pipeline, [
           { buffer: image },
           { buffer: counts },
           { buffer: table },

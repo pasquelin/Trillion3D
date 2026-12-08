@@ -1,5 +1,5 @@
+import { pipelineGroup } from '../../gpu/core/computeBindings.ts'
 import { DEPTH_FORMAT, sceneDepthState } from '../../scene/targetFormats.ts'
-import { screenPassGroup } from '../../diagnostic/see/screenPass.ts'
 import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { retire, retireOrDestroy } from '../../gpu/core/frameRetire.ts'
@@ -146,7 +146,7 @@ const markedDepthBinds = (image: GPUBuffer) =>
   boundGroups<HairTiles, HairNodes, HairMarkedDepthTargets, GPUBuffer>(
     1,
     (made, layoutOf, tiles, nodes, targets, rule) =>
-      screenPassGroup(made, layoutOf, [
+      pipelineGroup(made, layoutOf, [
         { buffer: image },
         { buffer: tiles.data },
         targets.nodeIndexView,

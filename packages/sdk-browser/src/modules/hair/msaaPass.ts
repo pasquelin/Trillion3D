@@ -1,5 +1,5 @@
+import { pipelineGroup } from '../../gpu/core/computeBindings.ts'
 import { DEPTH_COMPARE_OR_EQUAL } from '../../camera/depthConvention.ts'
-import { screenPassGroup } from '../../diagnostic/see/screenPass.ts'
 import { DEPTH_WRITTEN_WHOLE, sceneDepthState } from '../../scene/targetFormats.ts'
 import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
@@ -140,12 +140,12 @@ export const hairMsaaPass = (
 export function msaaBinds() {
   return {
     draw: boundGroups<GPUBuffer, undefined, undefined>(2, (device, pipeline, view) =>
-      screenPassGroup(device, pipeline, [{ buffer: view }], 1),
+      pipelineGroup(device, pipeline, [{ buffer: view }], 1),
     ),
     fill: boundGroups<GPUBuffer, HairTiles, GPUTextureView>(
       1,
       (device, pipeline, image, tiles, depth) =>
-        screenPassGroup(device, pipeline, [{ buffer: image }, { buffer: tiles.data }, depth]),
+        pipelineGroup(device, pipeline, [{ buffer: image }, { buffer: tiles.data }, depth]),
     ),
   }
 }
@@ -158,7 +158,7 @@ export function msaaResolveBinds() {
     Pick<HairMsaaTargets, 'msaaDepthView' | 'msaaVisView'>,
     GPUBuffer
   >(2, (device, pipeline, tiles, band, targets, image) =>
-    screenPassGroup(device, pipeline, [
+    pipelineGroup(device, pipeline, [
       { buffer: image },
       { buffer: tiles.counts },
       { buffer: tiles.data },

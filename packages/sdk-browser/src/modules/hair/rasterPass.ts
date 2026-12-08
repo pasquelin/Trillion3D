@@ -1,5 +1,5 @@
+import { pipelineGroup } from '../../gpu/core/computeBindings.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
-import { screenPassGroup } from '../../diagnostic/see/screenPass.ts'
 import { preparedPipelines } from '../../gpu/core/preparedPipelines.ts'
 import { MODE_DEPTH, MODE_ID } from '../../visibility/raster/contract.ts'
 import { boundGroups } from '../../gpu/bind/boundGroups.ts'
@@ -166,7 +166,7 @@ export function rasterBinds() {
     frame: boundGroups<GPUBuffer, GPUTextureView, HairBandBuffers, GPUBuffer>(
       4,
       (device, pipeline, view, depth, band, large) =>
-        screenPassGroup(
+        pipelineGroup(
           device,
           pipeline,
           [
@@ -191,7 +191,7 @@ export function rasterBinds() {
     clear: boundGroups<GPUBuffer, HairTiles, HairBandBuffers>(
       1,
       (device, pipeline, image, tiles, band) =>
-        screenPassGroup(device, pipeline, [
+        pipelineGroup(device, pipeline, [
           { buffer: image },
           { buffer: tiles.counts },
           { buffer: tiles.data },
