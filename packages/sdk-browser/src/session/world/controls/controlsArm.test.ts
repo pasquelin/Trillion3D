@@ -3,31 +3,22 @@ import './avatarFamily.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
-import type { CharacterBody } from '../../../../../sdk-core/src/collision/characterSettings.ts'
 import { yawPitchQuaternion } from '../../../../../math/src/quaternion/quaternion.ts'
 import { fixtureDrag } from '../../../camera/controls/controls.fixture.ts'
 import { controlledWorld } from './controlsOnFloor.fixture.ts'
-import { round } from './controlsStanding.fixture.ts'
 import { floorPhysics } from '../characterSource.fixture.ts'
+import { notedProbe, round, type Asked } from './controlsStanding.fixture.ts'
 
 /** The human's eye height over its feet, metres. */
 const EYE = 1.52
 
 /** A sweep the arm asked: its two ends, its radius, its channel, and how to answer it. */
-type Asked = {
-  from: number[]
-  to: number[]
-  radius: number
-  channel: string
-  answer(clear: number): void
-}
 
 /** A character standing on the floor fixture at the origin, looking down −z, its redraws and its
  *  arm's sweeps counted, and `live(seconds)` at 60 Hz. */
 function standing() {
   const asked: Asked[] = []
-  const probe: CharacterBody['probe'] = (from, to, radius, channel, answer) =>
-    void asked.push({ from: Array.from(from), to: Array.from(to), radius, channel, answer })
+  const probe = notedProbe(asked)
   const world = controlledWorld('character', [0, 3, 0], floorPhysics(true, probe))
   world.live(2)
   return { ...world, asked }
