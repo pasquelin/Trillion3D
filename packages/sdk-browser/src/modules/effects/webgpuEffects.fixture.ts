@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import type { FakePass } from '../../../../../tests/kit/fakeDevice/fakeRenderPass.ts'
 import type { FakeBuffer } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { floats, words } from '../../../../../tests/kit/fakeDevice/fakeBuffers.ts'
 import type { EffectPass } from '../../../../sdk-core/src/world/effect/chain.ts'
 import { createKindSettings } from './kindSettings.ts'
 import { createWebgpuEffects } from './webgpuEffects.ts'
@@ -24,8 +25,7 @@ export const drawn = (passes: readonly EffectPass[], context?: object) =>
 export const DEFAULT_BLOOM = resolveBloom()
 
 /** The words a buffer holds now, as floats. */
-export const floatsOf = ({ data }: { data: Uint8Array }) =>
-  new Float32Array(data.buffer, data.byteOffset, data.byteLength / 4)
+export const floatsOf = ({ data }: { data: Uint8Array }) => floats(data)
 
 /** The first target of `pass`: its view and its load. */
 export const viewOf = (pass: FakePass) => pass.colors[0]?.view
@@ -105,15 +105,10 @@ export function frameOf(
 }
 
 /** The words a uniform buffer holds, as the writes left them. */
-export const wordsOf = (buffer: GPUBuffer | FakeBuffer) => {
-  const { data } = buffer as unknown as { data: Uint8Array }
-  return new Float32Array(data.buffer, data.byteOffset, data.byteLength / 4)
-}
+export const wordsOf = (buffer: GPUBuffer | FakeBuffer) => floatsOf(buffer as unknown as FakeBuffer)
 /** The same words, as the unsigned numbers a shader reads them. */
-export const intsOf = (buffer: GPUBuffer | FakeBuffer) => {
-  const words = wordsOf(buffer)
-  return new Uint32Array(words.buffer, words.byteOffset, words.length)
-}
+export const intsOf = (buffer: GPUBuffer | FakeBuffer) =>
+  words((buffer as unknown as FakeBuffer).data)
 /** The filter's four dispatches, one a class, and the passes before them. */
 export const FILTERS = Array<string>(4).fill('filterTiles')
 export const HEAD = ['flattenMotion', 'dilateGather', 'classifyTiles']

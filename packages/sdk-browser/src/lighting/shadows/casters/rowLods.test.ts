@@ -9,6 +9,7 @@ import { commitSubmitted, dropSubmitted } from '../../../gpu/core/frameRetire.ts
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { words } from '../../../../../../tests/kit/fakeDevice/fakeBuffers.ts'
 import {
   SHADOW_CHANGE_BOXES,
   createShadowChanges,
@@ -95,8 +96,7 @@ test('the roots grown ask the diff, and the memory keeps the placements it held'
 
 /** The words of the diff's last buffer of `buffers` labelled `name`. */
 function diffWords(buffers: ReturnType<typeof runtime>['buffers'], name: string) {
-  const { data } = buffers.findLast(({ label }) => label?.endsWith(`castDiff.${name}`))!
-  return [...new Uint32Array(data.buffer, data.byteOffset, data.byteLength / 4)]
+  return [...words(buffers.findLast(({ label }) => label?.endsWith(`castDiff.${name}`))!.data)]
 }
 
 /** A frame of `rt` followed (`ask`, the follow already made where one is given) and its diff encoded on a command buffer of its
