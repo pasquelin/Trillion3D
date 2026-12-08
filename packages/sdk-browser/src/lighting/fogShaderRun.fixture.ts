@@ -32,7 +32,7 @@ import type { Vec3 as V3 } from '../../../math/src/vector/vectorTuple.ts'
 export { near }
 
 /** `count` `vec4f` slots, all zero. */
-const zeroSlots = (count: number) => Array.from({ length: count }, () => [0, 0, 0, 0])
+export const zeroSlots = (count: number) => Array.from({ length: count }, () => [0, 0, 0, 0])
 
 export type { V3 }
 export type OldFog = SceneLinearFog | SceneExponentialFog
@@ -72,14 +72,20 @@ export interface Scene {
   /** The words of the tiles' lists (`fogSphereTiles`, a binding of its own): none where the view is not tiled. */
   fogSphereTiles?: number[]
 }
+/** The fog block of the light buffer, `FOG_SLOTS` `vec4f` slots, as `packEnvironment` writes the
+ *  fog `fog` (none where it is undefined). */
+export function fogBlock(fog: SceneFog | undefined) {
+  const packed = packEnvironment({ exposure: 1, fog }, new Float32Array(SCENE_ENVIRONMENT_FLOATS))
+  const at = SCENE_ENVIRONMENT_FLOATS - FOG_SLOTS * 4
+  return Array.from({ length: FOG_SLOTS }, (_, k) =>
+    Array.from(packed.subarray(at + 4 * k, at + 4 * k + 4)),
+  )
+}
+
 /** The functions `names` of the shipped fog text run on the contract buffer's fog block, as
  *  `packEnvironment` writes it; without an `air` the atmosphere's blocks are all zero. */
 export function fogRun<T>(fog: SceneFog | undefined, names: string[], scene: Scene = {}) {
-  const packed = packEnvironment({ exposure: 1, fog }, new Float32Array(SCENE_ENVIRONMENT_FLOATS))
-  const at = SCENE_ENVIRONMENT_FLOATS - FOG_SLOTS * 4
-  const block = Array.from({ length: FOG_SLOTS }, (_, k) =>
-    Array.from(packed.subarray(at + 4 * k, at + 4 * k + 4)),
-  )
+  const block = fogBlock(fog)
   const {
     sun,
     air,
