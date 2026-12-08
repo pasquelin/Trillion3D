@@ -14,7 +14,7 @@ import { existsSync } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import type { CameraPose } from '../../../packages/sdk-core/src/contracts/base.ts'
-import { launchChrome } from '../harness/chrome.ts'
+import { chromeName, launchChrome } from '../harness/chrome.ts'
 import { ENGINES, resolveCache } from '../harness/sideOptions.ts'
 import { VIEWS, poseAt } from '../trajectory/poses.ts'
 import { parseArgs } from '../harness/flags.ts'
@@ -95,20 +95,20 @@ async function main() {
   const mounts = resolveMounts(REPOSITORY_ROOT, sides, resources ? resolve(resources) : null)
   const captures = new Map<string, Capture>()
   const { server, port } = await startServer({ mounts, captures })
-  const browser = await launchChrome({
-    headless: !visible,
-    args: ENGINES.webgpu.flags,
-  })
+  const launch = { headless: !visible, args: ENGINES.webgpu.flags }
+  const browser = await launchChrome(launch)
   const report: {
     startedAt: string
     command: string
     head: string
+    browser: string
     settings: typeof settings
     views: OracleView[]
   } = {
     startedAt: new Date().toISOString(),
     command: `node bench/runner/references/oracle.ts ${args.join(' ')}`,
     head: git(REPOSITORY_ROOT, 'rev-parse', 'HEAD'),
+    browser: chromeName(browser, launch),
     settings,
     views: [],
   }

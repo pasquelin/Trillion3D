@@ -21,7 +21,7 @@ import {
   UPSAMPLE_WGSL,
 } from './translucencyComposeWgsl.ts'
 import { nearestDepthUpsample } from './translucencyScale.ts'
-import { pointGroup } from './translucencyPoint.ts'
+import { pointGroup, releasePassUniforms } from './translucencyPoint.ts'
 import { wordsOf } from '../gpu/core/wordViews.ts'
 import { writeChanged } from '../gpu/core/writeChanged.ts'
 import { readSeparateTranslucencySetting } from '../../../sdk-core/src/contracts/separateTranslucencyOptions.ts'
@@ -366,6 +366,10 @@ const latePipeline = oncePerDevice((device: GPUDevice) => {
     floats: new Float32Array(8),
   }
 })
+
+/** The late composition made for `device` given back with its session (`releaseTranslucencyPasses`). */
+export const releaseLateComposition = (device: GPUDevice) =>
+  releasePassUniforms(latePipeline, device, (late) => [late.uniform])
 
 /** The late composition's pipelines; the reduced layers' too where the targets are smaller (`scaled`). */
 export const latePipelinesOf = (device: GPUDevice, scaled: boolean) => {

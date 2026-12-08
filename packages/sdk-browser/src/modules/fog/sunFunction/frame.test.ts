@@ -31,9 +31,17 @@ import { clockedView } from '../../../materials/graph/clocks.fixture.ts'
 import { historyHorizon } from '../../../lighting/fog/layout.ts'
 import { fogSettingsOf } from '../../../frame/render/fogSettings.ts'
 import { encodeSunFogFunction, sunFogWaiting } from './frame.ts'
+import { gcOf } from '../../../../../sdk-core/src/runtime/collect.fixture.ts'
 
-/** The compiles of the pipelines asked land. */
-const landed = () => new Promise((resolve) => setTimeout(resolve, 20))
+/** The collector, run where a busy machine's may run it. */
+const collect = gcOf()
+
+/** The compiles of the pipelines asked land, and the collector runs meanwhile, as it may on a busy
+ *  machine: what the view draws is held by what wears it, never by the test's own scope. */
+const landed = async () => {
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  collect()
+}
 
 /** A sun wearing a light pattern whose graph reads the world's time, the volume of a fog over a
  *  camera at the origin looking down -z, on the tests' device: `image` encodes the function in the
@@ -42,10 +50,14 @@ function sunUnderFog() {
   const graph = material.graph('lightPattern')
   graph.output('emissive', graph.multiply(graph.constant(1, 1, 1), graph.time()))
   const pulse = material.lightPattern({ graph })
+  // The sun holds the material it wears, as a Light holds the one it wears
+  // (`lightPatternSettings.ts`: the Light's state keeps `material`): its record names it by an id, held
+  // weakly (`lightPatternMaterialOf`), so a material nothing holds is let go.
   const sun = {
     kind: 'directional',
     direction: [0, -1, 0],
     lightPattern: lightPatternIdOf(pulse),
+    wears: pulse,
   }
   const rt = {
     context: {},
@@ -182,6 +194,9 @@ test("the function's program compiling after the session's first image holds no 
   const read = swapsSettled(gpu.device)
   assert.ok(read, "a page's read waits for it")
   await read
+  // A turn of its own past the landing, the collector run in it: a read settled by its promises
+  // alone ends in the job that drew the image, which still holds what the image read.
+  await landed()
   assert.deepEqual(told, [CAUSE.programLanded], 'its landing draws the view again, once')
   image()
   assert.equal(sunFogWaiting(rt), true, 'drawn: the volume takes it in')
