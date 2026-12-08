@@ -216,56 +216,33 @@ pub(crate) type Stats<const N: usize> = [Lane<N>; 15];
 /// A symmetric matrix's ten values, of `N` matrices.
 type Covariance<const N: usize> = [Lane<N>; 10];
 
+/// Lane by lane, written once: `$x` is lane `$lane` of `a`, and `$body` that lane's result.
 macro_rules! lanes {
-    ($($name:ident: $op:tt),*) => {$(
+    ($(
+        $vis:vis fn $name:ident($($arg:ident: $ty:ty),*) = |$x:ident, $lane:ident| $body:expr;
+    )*) => {$(
         #[inline(always)]
-        pub(crate) fn $name<const N: usize>(a: Lane<N>, b: Lane<N>) -> Lane<N> {
+        $vis fn $name<const N: usize>(a: Lane<N> $(, $arg: $ty)*) -> Lane<N> {
             let mut out = [0.0; N];
-            for lane in 0..N {
-                out[lane] = a[lane] $op b[lane];
+            for $lane in 0..N {
+                let $x = a[$lane];
+                out[$lane] = $body;
             }
             out
         }
     )*};
 }
-lanes!(add: +, sub: -, mul: *, div: /);
-
-// The next two take a value, not an array of it: on Darwin `[value; N]` is a call to
+// `add_value` and `mul_value` take a value, not an array of it: on Darwin `[value; N]` is a call to
 // `memset_pattern16`, far dearer than the sum it feeds.
-#[inline(always)]
-fn add_value<const N: usize>(a: Lane<N>, value: f32) -> Lane<N> {
-    let mut out = [0.0; N];
-    for lane in 0..N {
-        out[lane] = a[lane] + value;
-    }
-    out
-}
-
-#[inline(always)]
-fn mul_value<const N: usize>(a: Lane<N>, value: f32) -> Lane<N> {
-    let mut out = [0.0; N];
-    for lane in 0..N {
-        out[lane] = a[lane] * value;
-    }
-    out
-}
-
-#[inline(always)]
-fn root<const N: usize>(a: Lane<N>) -> Lane<N> {
-    let mut out = [0.0; N];
-    for lane in 0..N {
-        out[lane] = a[lane].sqrt();
-    }
-    out
-}
-
-#[inline(always)]
-fn inverse<const N: usize>(a: Lane<N>) -> Lane<N> {
-    let mut out = [0.0; N];
-    for lane in 0..N {
-        out[lane] = 1.0 / a[lane];
-    }
-    out
+lanes! {
+    pub(crate) fn add(b: Lane<N>) = |x, lane| x + b[lane];
+    pub(crate) fn sub(b: Lane<N>) = |x, lane| x - b[lane];
+    pub(crate) fn mul(b: Lane<N>) = |x, lane| x * b[lane];
+    pub(crate) fn div(b: Lane<N>) = |x, lane| x / b[lane];
+    fn add_value(value: f32) = |x, lane| x + value;
+    fn mul_value(value: f32) = |x, lane| x * value;
+    fn root() = |x, lane| x.sqrt();
+    fn inverse() = |x, lane| 1.0 / x;
 }
 
 /// All ones in the lanes of `a` that `holds`.
@@ -278,13 +255,18 @@ fn lanes_where<const N: usize>(a: Lane<N>, holds: impl Fn(usize, f32) -> bool) -
     take
 }
 
+/// `a`'s bits where `take` holds all ones, `b`'s where it holds none.
+#[inline(always)]
+fn select(take: u32, a: f32, b: f32) -> f32 {
+    f32::from_bits((a.to_bits() & take) | (b.to_bits() & !take))
+}
+
 /// `a` in the lanes `take` holds all ones, `b` in the others.
 #[inline(always)]
 fn pick<const N: usize>(take: [u32; N], a: Lane<N>, b: Lane<N>) -> Lane<N> {
     let mut out = [0.0; N];
     for lane in 0..N {
-        out[lane] =
-            f32::from_bits((a[lane].to_bits() & take[lane]) | (b[lane].to_bits() & !take[lane]));
+        out[lane] = select(take[lane], a[lane], b[lane]);
     }
     out
 }
@@ -294,7 +276,7 @@ fn pick<const N: usize>(take: [u32; N], a: Lane<N>, b: Lane<N>) -> Lane<N> {
 fn pick_value<const N: usize>(take: [u32; N], a: Lane<N>, value: f32) -> Lane<N> {
     let mut out = [0.0; N];
     for lane in 0..N {
-        out[lane] = f32::from_bits((a[lane].to_bits() & take[lane]) | (value.to_bits() & !take[lane]));
+        out[lane] = select(take[lane], a[lane], value);
     }
     out
 }
