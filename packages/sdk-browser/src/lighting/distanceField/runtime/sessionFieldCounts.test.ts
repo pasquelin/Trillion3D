@@ -14,12 +14,13 @@ import type { TrackedRoot } from '../objectTable.ts'
 import { createRuntimeFields } from './runtimeFields.ts'
 import { dropping, settle, tasksIn, treeOf } from './runtimeFields.fixture.ts'
 import { firstImageFieldWaits } from './sessionFields.ts'
+import { translation } from '../../../../../math/src/matrix/matrix4.fixture.ts'
 
 const placed = (tree: RayTracingTree, x: number, hidden = false): TrackedRoot => ({
   runtime: true,
   rayTracing: tree,
   hidden,
-  world: { elements: Float64Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1) },
+  world: { elements: translation(x) },
 })
 
 /** A session's fields whose builds land one at a time (`lands`), over `roots` placed, the eye at `eye`, its first image withheld. */

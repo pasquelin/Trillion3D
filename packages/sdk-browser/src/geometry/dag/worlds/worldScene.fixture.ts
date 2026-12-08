@@ -10,10 +10,10 @@ import { structureIndex } from '../../selection/structure.ts'
 import type { DagRoot } from '../types.ts'
 import { LINK_WORDS, setLink } from './worldLinks.ts'
 import { CELL_TOLD, createLinkFollower } from './worldFollow.ts'
+import { translation } from '../../../../../math/src/matrix/matrix4.fixture.ts'
 
 /** The placing of a model `x` units along the strip. */
-export const translated = (x: number) =>
-  Float64Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1)
+export { translation as translated }
 
 /** One placement per object of a world of `leaves` objects per instance at `offsets` along the
  *  strip: object `u` of instance `k`, one unit-wide page at `offsets[k] + u`. */

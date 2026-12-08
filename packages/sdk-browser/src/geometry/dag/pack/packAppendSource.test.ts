@@ -12,6 +12,7 @@ import { scenePages, sceneRoots } from '../cut/cutFrontierScene.fixture.ts'
 import { DAG_NODE_FLOATS, type DagRoot } from '../types.ts'
 import { createDagResidencyUpload } from '../residencyUpload.ts'
 import { childBase, residentWords } from '../layout.ts'
+import { translation } from '../../../../../math/src/matrix/matrix4.fixture.ts'
 
 /** `roots` drawn by another source of the same primitive: the page array a new surface makes, which
  *  the placements of that source share. */
@@ -83,9 +84,7 @@ test('a world DAG is never appended: its links reach every placement, a cut is p
 })
 
 /** A placement's world `k` metres along x. */
-const alongX = (k: number) => ({
-  elements: Float64Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, k, 0, 0, 1),
-})
+const alongX = (k: number) => ({ elements: translation(k) })
 
 test('a source appended writes what it adds — its pages and placements — whatever the placements held', () => {
   const written: Record<number, number[]> = {}

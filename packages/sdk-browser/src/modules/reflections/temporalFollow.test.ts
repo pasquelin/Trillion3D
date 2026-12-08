@@ -17,12 +17,13 @@ import { NO_LAYER_MOTION } from '../../blend/responsive.ts'
 import { near } from '../../../../math/src/float/near.fixture.ts'
 import { dotVector3 } from '../../../../math/src/vector/vector.ts'
 import { unit } from '../../../../math/src/vector/vectorTuple.ts'
+import { translationList } from '../../../../math/src/matrix/matrix4.fixture.ts'
 
 type Motion = { known: boolean; shift: number[]; moves: boolean }
 
 const SIZE = [64, 32]
 /** A view through the identity shifted by `x`, `y` and `z` in device position and depth. */
-const shifted = (x: number, y = 0, z = 0) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]
+const shifted = translationList
 const codec = shaderRun<{
   encodeOwnVector: (v: number[], own: boolean) => number
   withDepthStep: (word: number, step: number) => number

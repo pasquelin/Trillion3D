@@ -8,11 +8,11 @@ import { rootWorlds } from '../pack/packWorlds.ts'
 import { rootWorldsToRenderOrigin } from '../pack/pack.fixture.ts'
 import { WORLD_TABLE } from './worldTable.ts'
 import { recordWordAt } from '../../../gpu/core/recordTexture.fixture.ts'
+import { translation } from '../../../../../math/src/matrix/matrix4.fixture.ts'
 
-const world = (x: number) => Float64Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1])
 const roots = () =>
   [1e9 + 0.013, -1e9 + 0.002, 1e6 + 0.007].map((x) => ({
-    world: { elements: world(x) },
+    world: { elements: translation(x) },
     pages: [],
   }))
 /** Field `field` of record `w` of the worlds' table, as the queue wrote it. */
