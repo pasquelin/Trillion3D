@@ -11,9 +11,9 @@ import {
   releasePassUniforms,
   writePoint,
   type PointPass,
-  drawPoint,
 } from './translucencyPoint.ts'
 import { frameRecord } from '../frame/frameRecord.ts'
+import { drawFullscreenTriangle } from '../gpu/shader/fullscreenTriangle.ts'
 
 /**
  * THE MARKS OF THE SMALLER LAYERS. The responsiveness pass (`drawResponsive`) and the passes that post the virtual-texture requests
@@ -133,7 +133,7 @@ function lay(
   )
   const group = pointGroup(device, made, marks, 'Trillion3D translucency marks')
   overTarget[0] = target
-  drawPoint(encoder, DESCRIPTOR, made, group, size[0], size[1])
+  drawFullscreenTriangle(encoder, DESCRIPTOR, made.pipeline.get(), group, size[0], size[1])
   return 1
 }
 

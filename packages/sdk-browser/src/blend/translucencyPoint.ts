@@ -109,23 +109,6 @@ export function pointGroup(
   return group
 }
 
-/** Draws `made`'s pass once into the targets of `descriptor` over `width` × `height` pixels, its group `group`. */
-export function drawPoint(
-  encoder: GPUCommandEncoder,
-  descriptor: GPURenderPassDescriptor,
-  made: PointPass,
-  group: GPUBindGroup,
-  width: number,
-  height: number,
-) {
-  const pass = encoder.beginRenderPass(descriptor)
-  pass.setViewport(0, 0, width, height, 0, 1)
-  pass.setPipeline(made.pipeline.get()!)
-  pass.setBindGroup(0, group)
-  pass.draw(3)
-  pass.end()
-}
-
 /** Writes the four words of the pass's uniform. */
 export function writePoint(
   device: GPUDevice,
