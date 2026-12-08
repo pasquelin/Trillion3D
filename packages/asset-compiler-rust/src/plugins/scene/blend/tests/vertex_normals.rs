@@ -30,7 +30,7 @@ fn corner(shaded: &[f32], rank: usize) -> [f32; 3] {
 
 /// Do two normals look alike to a millionth?
 fn close(left: [f32; 3], right: [f32; 3]) -> bool {
-    (0..3).all(|axis| (left[axis] - right[axis]).abs() < 1e-6)
+    crate::tests::base::close(&left, &right, 1e-6)
 }
 
 /// The slope of a roof side, of length one: it is the flat normal of each face of the roof.
