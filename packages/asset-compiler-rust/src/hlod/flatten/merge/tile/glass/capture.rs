@@ -1,8 +1,9 @@
 //! The approximation's capture of the pane before its core, beside the merge's bake of them
 //! (`bake::seen`): the shell above the two, read through the approximation's views, holds the
 //! surface and the emission the merged texel holds, and a frosted pane's share alike.
+use super::super::square::INDICES;
 use super::super::Baked;
-use super::{assert_frosted, curtain_wall, frosted_pane, linear, merged, square, INDICES, SIZE};
+use super::{assert_frosted, curtain_wall, frosted_pane, linear, merged, square, SIZE};
 use crate::hlod::flatten::bake::sources::Library;
 use crate::hlod::flatten::bake::{Atlas, Maps};
 use crate::hlod::flatten::{layers, Object};
