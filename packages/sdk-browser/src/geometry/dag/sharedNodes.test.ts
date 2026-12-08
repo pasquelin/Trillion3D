@@ -21,6 +21,7 @@ import { DAG_NODE_FLOATS, type DagRoot, type PackedDag } from './types.ts'
 import { packed } from './selection/selectionHelpers.fixture.ts'
 import { dagFixture } from '../selection/dag.fixture.ts'
 import { ruleResidency } from './readiness.fixture.ts'
+import { gridPlaces } from './gridScene.fixture.ts'
 
 const pages = scenePages(1024, 6)
 
@@ -104,10 +105,7 @@ test('the cut over shared nodes is each placement cut alone, page for page, resi
 
 test('the placements of one page array, every page resident, cut as each alone', () => {
   const [root] = packed(dagFixture()).roots
-  const roots = Array.from({ length: 9 }, (_, w) => ({
-    ...root,
-    world: new Matrix4().setPosition((w % 3) * 5 - 5, 0, -Math.floor(w / 3) * 5),
-  }))
+  const roots = gridPlaces(9, 3, 5, 5).map((world) => ({ ...root, world }))
   // Every page resident: each leaf reads its share's bits, closed where its finer groups stand.
   const resident = new Uint8Array(roots.length * root.pages.length).fill(1)
   const camera = G.perspectiveCamera(55, 16 / 9, 0.1, 400)
