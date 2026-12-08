@@ -25,7 +25,7 @@ import { SCENE, word } from '../../frame/render/skyFollow.fixture.ts'
 import { DEFAULT_SKY_QUALITY } from '../../../../sdk-core/src/modules/sky/engine.ts'
 import { skyAtQuality } from '../../../../sdk-core/src/modules/sky/kit.fixture.ts'
 import { imagesSinceChange } from '../../frame/render/noiseFrame.ts'
-import { taaForgettingImages, taaHistoryImages } from '../../post/taa/landing.ts'
+import { converging, convergingProgress } from './converging.fixture.ts'
 import { stochasticPhase } from '../../post/taa/frameState.ts'
 import { families } from '../../session/host/families.ts'
 
@@ -202,26 +202,15 @@ test('an image a term asked and that was not drawn counts no term: none drew it'
 })
 
 test('the progress is what the hold compared, read before the image drawn moves the clock', () => {
-  const { rt, frame } = temporalRt()
-  const { device } = deferredLightingHarness()
-  Object.assign(frame, { hasHistory: true, accumulated: 5, sample: 5 % frame.phases })
-  const reader = openWhy(rt.run.gate.why!)
+  const { rt, frame, device, reader } = converging()
   assert.equal(imagesSinceChange(rt.run), Infinity, 'a view that never changed: read `null`')
   assert.equal(holdFrame(rt, device), false)
   assert.equal(rt.run.drawnBecause, 'taaConverging')
-  assert.deepEqual(reader.read()!.progress, {
-    sinceChange: null,
-    forgetting: taaForgettingImages(frame, 64, 64),
-    images: 5,
-    needed: taaHistoryImages(frame, 64, 64),
-  })
+  assert.deepEqual(reader.read()!.progress, convergingProgress(frame))
 })
 
 test('the progress is what the temporal pass compared: an image of a view that moved, which asks no term, has none', () => {
-  const { rt, frame } = temporalRt()
-  const { device } = deferredLightingHarness()
-  Object.assign(frame, { hasHistory: true, accumulated: 5, sample: 5 % frame.phases })
-  const reader = openWhy(rt.run.gate.why!)
+  const { rt, device, reader } = converging()
   rt.run.gate.movedInPlace(CAUSE.posesMoved)
   assert.equal(holdFrame(rt, device), false)
   assert.equal(rt.run.drawnBecause, 'scene')
