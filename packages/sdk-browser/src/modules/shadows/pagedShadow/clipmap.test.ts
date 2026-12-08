@@ -69,8 +69,11 @@ test("the sun's bias at rest and moving is -1.5, a local light's -1 and 1", () =
 
 test('the settings shape the sun clipmap: its levels, depth range and coarse pages', () => {
   const shaped = mapsOf({
-    ...{ shadowClipmapFirstLevel: 8, shadowClipmapLastLevel: 20, shadowClipmapZRangeScale: 500 },
-    ...{ shadowClipmapFirstCoarseLevel: 10, shadowClipmapLastCoarseLevel: 12 },
+    shadowClipmapFirstLevel: 8,
+    shadowClipmapLastLevel: 20,
+    shadowClipmapZRangeScale: 500,
+    shadowClipmapFirstCoarseLevel: 10,
+    shadowClipmapLastCoarseLevel: 12,
     shadowMarkCoarsePagesDirectional: 1,
   })
   const clipmap = frame(new PagedShadowCacheManager(), [0, 0, 0], 1024, shaped)
@@ -120,7 +123,8 @@ const movingBias = (
     1024,
     mapsOf(
       {
-        ...{ shadowResolutionLodBiasDirectional: 0, shadowResolutionLodBiasDirectionalMoving: 2 },
+        shadowResolutionLodBiasDirectional: 0,
+        shadowResolutionLodBiasDirectionalMoving: 2,
         ...changes,
       },
       frameNumber,
