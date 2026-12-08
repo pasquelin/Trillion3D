@@ -1,3 +1,5 @@
-/** Whether the probe weights `a` are `b`'s, each within a billionth. */
+import { nearly } from '../../../../math/src/float/near.fixture.ts'
+
+/** Whether the probe weights `a` are `b`'s, as many and each within a billionth. */
 export const weightsNear = (a: readonly number[], b: readonly number[]) =>
-  a.every((x, i) => Math.abs(x - b[i]!) < 1e-9)
+  a.length === b.length && a.every((x, i) => nearly(x, b[i]!))
