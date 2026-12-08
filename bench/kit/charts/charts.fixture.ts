@@ -27,7 +27,7 @@ import { freshPanels } from '../controls.fixture.ts'
 
 /** The families a headless world has: a page's five, and the vertex lists built by hand. Neither the
  *  pictures made by code nor the compiler run in a page (`ChartEngine`). */
-const ENGINE: ChartEngine = { geometry, light, material, math, object, buffer }
+export const ENGINE: ChartEngine = { geometry, light, material, math, object, buffer }
 /** The colour bounce's charts (`bounceChart.ts`), a situation each, in the index's order. */
 export const COLOUR_BOUNCES = CHARTS.filter(({ id }) => id.startsWith('colour-bounce-'))
 /** The step a headless world ticks by, ms: 12 images a second. */
@@ -50,14 +50,17 @@ export async function dressed<D extends Dressed>(t: TestContext, chart: Chart<D>
 }
 
 /** A headless world dressed by `chart` with `engine`'s families (a page's, by default), the page's
- *  panels emptied for the test and told of the chart's settings, as a page's panel is. */
+ *  panels emptied for the test and told of the chart's settings, as a page's panel is; `before` told
+ *  the world first, before the chart dresses it. */
 export async function panelled<D extends Dressed>(
   t: TestContext,
   chart: Chart<D>,
   engine: ChartEngine = ENGINE,
+  before?: (world: Awaited<ReturnType<typeof headlessWorld>>) => void,
 ) {
   freshPanels(t)
   const world = await headlessWorld(t)
+  before?.(world)
   const chartDressed = chart.dress(world, engine)
   controls(chart.controls!, chartDressed.onChange)
   return { world, dressed: chartDressed }

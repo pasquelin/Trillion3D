@@ -6,38 +6,20 @@ import type { TestContext } from 'node:test'
 import { readdir, readFile } from 'node:fs/promises'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { object } from '../../../packages/sdk-browser/src/api/objectFamily.ts'
 import type { BrowserSource } from '../../../packages/sdk-browser/src/compiler/index.ts'
 import { decodingImages } from '../../../packages/sdk-browser/src/scene/host/prepared/decodedImages.fixture.ts'
-import { buffer } from '../../../packages/sdk-core/src/world/buffer/index.ts'
-import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
-import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
-import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
-import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
 import type { Object3D } from '../../../packages/sdk-core/src/world/object/object3d.ts'
-import { controls } from '../controls.ts'
 import type { ChartEngine } from './chart.ts'
-import { freshPanels } from '../controls.fixture.ts'
-import { headlessWorld } from './charts.fixture.ts'
+import { ENGINE, headlessWorld, panelled } from './charts.fixture.ts'
 import { farDistrict } from './far-district.ts'
-
-/** The families a page imports, vertex lists built by hand among them. */
-export const ENGINE: ChartEngine = { geometry, light, material, math, object, buffer }
 
 /** A headless world dressed by the far district with `engine`, its panel declared; `before` told
  *  the world first, before the chart dresses it. */
-export async function district(
+export const district = async (
   t: TestContext,
   engine: ChartEngine = ENGINE,
   before?: (world: Awaited<ReturnType<typeof headlessWorld>>) => void,
-) {
-  freshPanels(t)
-  const world = await headlessWorld(t)
-  before?.(world)
-  const chart = farDistrict.dress(world, engine)
-  controls(farDistrict.controls!, chart.onChange)
-  return world
-}
+) => (await panelled(t, farDistrict, engine, before)).world
 
 /** Every mesh under `node`, itself included. */
 export function meshesUnder(node: Object3D): Object3D[] {
