@@ -164,6 +164,26 @@ function made(
   return 'made' as const
 }
 
+/** The faces `cameras` look at drawn aside at the run's supersampled side, the camera of rank `k`
+ *  copied into the face `first + k` of the scratch cube of `t`, none once the state is disposed. */
+function drawnAside(
+  s: CaptureState,
+  host: SceneCaptureHost,
+  run: CaptureRun,
+  t: CaptureTargets,
+  cameras: ReturnType<typeof faceViewCamera>[],
+  first: number,
+) {
+  return host.captureHdrViews({
+    size: cubeCaptureSide(run.settings) * run.settings.cubeCaptureSupersample,
+    cameras,
+    overrides: captureOverrides(run.settings),
+    copy: (encoder, lit, drawn, allocated, k, depth) => {
+      if (!s.disposed) copyFace(s, encoder, t, lit, depth, drawn, allocated, first + k, run)
+    },
+  })
+}
+
 /** Draws the capture `c` aside and makes its cube; how it ended (`RunEnd`). */
 export async function capture(
   s: CaptureState,
@@ -171,7 +191,6 @@ export async function capture(
   c: ResolvedCubeCapture,
   run: CaptureRun,
 ): Promise<RunEnd> {
-  const side = cubeCaptureSide(run.settings)
   const t = s.targets!
   const at = s.held.get(c.id)!
   const eye = captureEye(c)
@@ -182,14 +201,8 @@ export async function capture(
   s.redo = undefined
   const begun = beginDrawing(at, s.look)
   try {
-    await host.captureHdrViews({
-      size: side * run.settings.cubeCaptureSupersample,
-      cameras: Array.from({ length: CUBE_FACES }, (_, face) => faceViewCamera(face, eye, near)),
-      overrides: captureOverrides(run.settings),
-      copy: (encoder, lit, drawn, allocated, face, depth) => {
-        if (!s.disposed) copyFace(s, encoder, t, lit, depth, drawn, allocated, face, run)
-      },
-    })
+    const cameras = Array.from({ length: CUBE_FACES }, (_, face) => faceViewCamera(face, eye, near))
+    await drawnAside(s, host, run, t, cameras, 0)
     // The cube array was made again while the faces were drawn: this capture's layer is another's now.
     if (s.disposed || s.targets !== t || s.held.get(c.id) !== at) return 'moved'
     // Seen from another point, or with other faces: what it saw before says nothing of it.
@@ -231,14 +244,7 @@ export async function redoFace(
   const { at, targets: t, face } = redo
   const near = run.settings.cubeCaptureNearPlane
   try {
-    await host.captureHdrViews({
-      size: cubeCaptureSide(run.settings) * run.settings.cubeCaptureSupersample,
-      cameras: [faceViewCamera(face, captureEye(c), near)],
-      overrides: captureOverrides(run.settings),
-      copy: (encoder, lit, drawn, allocated, _camera, depth) => {
-        if (!s.disposed) copyFace(s, encoder, t, lit, depth, drawn, allocated, face, run)
-      },
-    })
+    await drawnAside(s, host, run, t, [faceViewCamera(face, captureEye(c), near)], face)
     // The cube array made again, the capture gone or drawn whole meanwhile: the faces drawn are no longer this redo's.
     if (s.disposed || s.redo !== redo || s.targets !== t || s.held.get(c.id) !== at) return 'moved'
     if (++redo.face < CUBE_FACES) return 'drawn'
