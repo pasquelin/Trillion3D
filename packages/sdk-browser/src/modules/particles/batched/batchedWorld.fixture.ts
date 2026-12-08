@@ -10,6 +10,7 @@ import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts
 import {
   writtenBytes,
   type FakeDeviceOptions,
+  lastWrittenTo,
 } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { particleKernel } from '../../../../../../tests/kit/fakeDevice/fakeParticleStep.ts'
 import {
@@ -143,7 +144,7 @@ export async function land(worlds: readonly World[], born = 0) {
 /** The words of the last image's steps on `gpu` past its first round's sets' heads: each pool's
  *  entry, `STEP.words` apart. */
 export function lastEntries(gpu: ReturnType<typeof fakeDevice>) {
-  const steps = gpu.writes.filter(({ buffer }) => buffer.label?.endsWith(' steps')).at(-1)!
+  const steps = lastWrittenTo(gpu, ' steps')!
   return new Uint32Array(writtenBytes(steps).slice().buffer).subarray(STEP.words)
 }
 

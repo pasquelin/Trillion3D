@@ -18,7 +18,7 @@ import {
   type ParticleEmitterSpec,
 } from '../../../../../sdk-core/src/modules/particles/emitter.ts'
 import { depthSortWgsl, SORT_STEP, SORTED_HEAD, SORTED_START } from './depthSortWgsl.ts'
-import { writtenBytes } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { writtenBytes, lastWrittenTo } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { drawModules } from './moduleSet.ts'
 import { particleDrawShader } from './particlesWgsl.ts'
 import { DRAW, DRAW_FLOATS, writeDrawWords } from '../drawWords.ts'
@@ -153,7 +153,7 @@ test('on the device a ribbon is ordered after the steps, by birth, and drawn fro
   const [drawIndirect] = gpu.passes.at(-1)!.commands.filter(([name]) => name === 'drawIndirect')
   assert.ok((drawIndirect[1][0] as GPUBuffer).label?.endsWith(' sorted'))
   // Its words name the ring's next slot: four born, the fifth.
-  const [steps] = gpu.writes.filter(({ buffer }) => buffer.label.endsWith(' steps')).slice(-1)
+  const steps = lastWrittenTo(gpu, ' steps')!
   const bytes = writtenBytes(steps)
   const words = new Uint32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4)
   assert.equal(words[words.length - 64 + SORT_STEP.at.cursor], 4)

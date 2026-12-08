@@ -7,7 +7,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setImmediate as tick } from 'node:timers/promises'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { writtenBytes } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { writtenBytes, lastWrittenTo } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import {
   ParticleEmitter,
   type ParticleEmitterSpec,
@@ -106,7 +106,7 @@ test('a sorted pool is sorted after the steps and drawn from its list; a plain o
   // The sorted pool's group binds its list.
   assert.ok(listsBound(gpu).some((label) => label.endsWith(' sorted')))
   // Its words: the eye from the pool's anchor, the view's axis, its capacity.
-  const [steps] = gpu.writes.filter(({ buffer }) => buffer.label.endsWith(' steps')).slice(-1)
+  const steps = lastWrittenTo(gpu, ' steps')!
   const bytes = writtenBytes(steps)
   const words = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4)
   const slot = (words.length / 64 - 1) * 64
@@ -184,7 +184,7 @@ test('a local pool sorts from the eye and the view turned into its frame', async
   })
   let draws = 0
   for (let i = 0; i < 8 && !draws; i++, await tick()) draws = frame(gpu, step, [local]).draws
-  const [steps] = gpu.writes.filter(({ buffer }) => buffer.label.endsWith(' steps')).slice(-1)
+  const steps = lastWrittenTo(gpu, ' steps')!
   const bytes = writtenBytes(steps)
   const words = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4)
   const slot = (words.length / 64 - 1) * 64,

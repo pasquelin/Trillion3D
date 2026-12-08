@@ -28,7 +28,7 @@ import {
 } from '../../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../../diagnostic/why/names.ts'
 import { askParticles } from './webgpuParticleFrame.ts'
-import { writtenBytes } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { writtenBytes, lastWrittenTo } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { DRAW } from '../drawWords.ts'
 
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
@@ -94,7 +94,7 @@ test('pools of one picture share its texture, its levels drawn before the draw; 
     .map((g) => viewTexture([...g.entries][4].resource))
   assert.deepEqual(bound, [pictures[0], pictures[0], pictures[1]])
   // Each pool's words carry its ring's next birth number, which gives a slot its particle's: four.
-  const words = gpu.writes.filter(({ buffer }) => buffer.label.endsWith(' draw')).at(-1)!
+  const words = lastWrittenTo(gpu, ' draw')!
   const bytes = writtenBytes(words)
   assert.equal(new Uint32Array(bytes.buffer, bytes.byteOffset)[DRAW.at.born], 4)
   // Retired with the image that may still name it, destroyed once it is submitted.
