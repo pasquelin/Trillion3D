@@ -13,12 +13,10 @@ import { QUALITY_GROUPS } from '../../../../sdk-core/src/runtime/renderSettings.
 import { OFF, keptLoad, settle, worldOf, type Made } from './benchmarkModule.fixture.ts'
 import { createPageStore } from './benchmarkSource.ts'
 import { fakePage } from '../../session/world/fakePage.fixture.ts'
+import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 test('the benchmark module is on by default and has no parts', () => {
-  assert.deepEqual(
-    [BENCHMARK_MODULE.name, BENCHMARK_MODULE.enabledByDefault, BENCHMARK_MODULE.parts],
-    ['benchmark', true, []],
-  )
+  assert.deepEqual(declared(BENCHMARK_MODULE), ['benchmark', true, [], []])
 })
 
 test('no word: auto with nothing kept measures once, after its first image', async (t) => {
