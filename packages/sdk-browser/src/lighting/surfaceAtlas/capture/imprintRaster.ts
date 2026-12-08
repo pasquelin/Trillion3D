@@ -290,20 +290,19 @@ const cutEntries = (named: Named): GPUBindGroupEntry[] => [
 /** The descent's arming over the work and the arguments `groupsOf` names. */
 const armEntries = (named: Named) => dagArmEntries(bufferAt(named, 0), bufferAt(named, 1))
 
-/** The clears over what `encodeClear` names, the views' table then the atlas's `targets` targets (the identifiers and the depth,
- *  or the surfaces' three); the export over what `encodeExport` names, its work, the table, the identifiers, the depth and the
- *  atlas's side. */
-const clearEntries =
-  (targets: number) =>
-  (named: Named): GPUBindGroupEntry[] => [
-    { binding: 1, resource: { buffer: bufferAt(named, 0) } },
-    ...Array.from({ length: targets }, (_, k) => ({
-      binding: 2 + k,
-      resource: viewAt(named, 1 + k),
-    })),
-  ]
-const clearIdsEntries = clearEntries(2)
-const clearSurfacesEntries = clearEntries(3)
+/** The clears over what `encodeClear` names, the views' table then the atlas's targets (the identifiers and the depth, or the
+ *  surfaces' three, the ids' entries and one more); the export over what `encodeExport` names, its work, the table, the
+ *  identifiers, the depth and the atlas's side. */
+const clearIdsEntries = (named: Named): GPUBindGroupEntry[] => [
+  { binding: 1, resource: { buffer: bufferAt(named, 0) } },
+  { binding: 2, resource: viewAt(named, 1) },
+  { binding: 3, resource: viewAt(named, 2) },
+]
+const clearSurfacesEntries = (named: Named) => {
+  const entries = clearIdsEntries(named)
+  entries.push({ binding: 4, resource: viewAt(named, 3) })
+  return entries
+}
 const exportEntries = (named: Named): GPUBindGroupEntry[] => [
   { binding: 0, resource: { buffer: bufferAt(named, 0) } },
   { binding: 1, resource: { buffer: bufferAt(named, 1) } },
