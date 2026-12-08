@@ -7,7 +7,7 @@
 // mesh that no longer draws is culled from the camera's cut alone, its shadow drawn all the same.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { session } from '../append/appendSession.fixture.ts'
+import { keepTextures, session } from '../append/appendSession.fixture.ts'
 import { seatDrawDistance, seatRootParent } from '../rows/rows.ts'
 import { updateWebgpuPlacements } from '../webgpuPlacements.ts'
 import { askNodeRoom } from './growthOf.ts'
@@ -34,14 +34,7 @@ type Texture = { label?: string; width: number; height: number; words: Uint32Arr
 test('a cut made beside the running one takes the groups and the distances its rows wrote while it was made', async () => {
   // The frame tables the device makes, the last one the adopted cut's.
   const frames: Texture[] = []
-  const world = await session(4, (device) => {
-    const make = device.createTexture.bind(device)
-    device.createTexture = (descriptor) => {
-      const texture = make(descriptor)
-      if (descriptor.label === FRAME_TABLE.label) frames.push(texture as unknown as Texture)
-      return texture
-    }
-  })
+  const world = await session(4, keepTextures({ [FRAME_TABLE.label]: frames }))
   try {
     const { rt } = world
     const ranked = rt.layout.selectionRoots.map((root, rank) => ({ root, rank }))
@@ -97,15 +90,10 @@ test('in any order a group is written on a row and a cut is made beside, the ado
     for (const order of orders) {
       const frames: Texture[] = [],
         nodes: Texture[] = []
-      const world = await session(4, (device) => {
-        const make = device.createTexture.bind(device)
-        device.createTexture = (descriptor) => {
-          const texture = make(descriptor)
-          if (descriptor.label === FRAME_TABLE.label) frames.push(texture as unknown as Texture)
-          if (descriptor.label === NODE_TABLE.label) nodes.push(texture as unknown as Texture)
-          return texture
-        }
-      })
+      const world = await session(
+        4,
+        keepTextures({ [FRAME_TABLE.label]: frames, [NODE_TABLE.label]: nodes }),
+      )
       try {
         const { rt } = world
         const root = rt.layout.selectionRoots[1],
