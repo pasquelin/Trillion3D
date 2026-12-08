@@ -17,9 +17,7 @@ import {
   skyBackdropPending,
 } from '../../modules/sky/kit.fixture.ts'
 import { backdropRuntime as runtime, loadingImage } from './skyBackdrop.fixture.ts'
-
-const floats = (width = 4, height = 2) =>
-  texture.data(new Float32Array(width * height * 4), width, height, 'rgba32f')
+import { floatPicture } from '../../modules/sky/backdrop/floatPicture.fixture.ts'
 
 test('a written picture or a turn shows at once, and the light reads what the image shows', async () => {
   const { rt, follow, land } = runtime()
