@@ -15,6 +15,7 @@
  * `referenceRequests` is the request table as it was before it was kept: rebuilt from the whole cut
  * each update, its priorities in a hash map, written anew from its rule (`./pageRequests.ts`).
  */
+import { shuffleInPlace } from '../../../../math/src/sequence/seeded.fixture.ts'
 import type { PageRec, ClusterRoot } from '../selection/types.ts'
 import type { GpuCut } from '../../gpu/core/selection.ts'
 import { ruleDag } from '../cut/cutRule.fixture.ts'
@@ -135,11 +136,7 @@ function stepAsks(world: RequestWorld, random: Random, asks: Ask[], size: number
   const kept = asks.filter(() => random() > 0.15)
   while (kept.length < size) kept.push(askOf(world, random))
   for (const ask of kept) if (random() < 0.3) ask.priority = priorityOf(random)
-  for (let i = kept.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1))
-    ;[kept[i], kept[j]] = [kept[j], kept[i]]
-  }
-  return kept
+  return shuffleInPlace(kept, random)
 }
 
 /** The readback of `asks`, a new object as each landing is: a view's names its pages, increasing
