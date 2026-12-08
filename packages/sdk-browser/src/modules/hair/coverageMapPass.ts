@@ -8,8 +8,7 @@ import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels
 import { hairCoverageLutBuffer } from './coverageLut.ts'
 import { HAIR_COVERAGE_COUNT_WGSL, HAIR_COVERAGE_MAP_WGSL } from './coverageMapWgsl.ts'
 import { boundGroups } from '../../gpu/bind/boundGroups.ts'
-import type { DrawnInstance } from './ribbonBinds.ts'
-import { SEGMENT_VERTICES } from './transmittanceWgsl.ts'
+import { drawRibbons, type DrawnInstance } from './ribbonBinds.ts'
 import { HAIR_TILE_EDGE } from './visibilityMath.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
 
@@ -122,10 +121,7 @@ export function encodeCoverageMapping(
     1,
     binds.frame(device, pipelines.count, frame.viewBuffer, frame.depthView, counts),
   )
-  for (const instance of drawn) {
-    pass.setBindGroup(0, instance.group(pipelines.count))
-    pass.draw(instance.pointCount * SEGMENT_VERTICES)
-  }
+  drawRibbons(pass, pipelines.count, drawn)
   pass.end()
   const map = encoder.beginComputePass(MAP_PASS)
   map.setPipeline(pipelines.map)
