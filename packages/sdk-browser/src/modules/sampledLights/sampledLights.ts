@@ -267,12 +267,7 @@ const resolvedTexture = (device: GPUDevice, label: string, size: readonly [numbe
 /** The temporal filter's history: the diffuse and specular light (the confidence in the alpha), the moments, and the frames with the depth; two sets, taking turns. */
 const historySet = (device: GPUDevice, size: readonly [number, number], at: number) => {
   const make = (label: string, format: GPUTextureFormat) =>
-    device.createTexture({
-      label: `Trillion3D sampled ${label} ${at}`,
-      size: [Math.max(1, size[0]), Math.max(1, size[1])],
-      format,
-      usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-    })
+    texture(device, `Trillion3D sampled ${label} ${at}`, size, format)
   const textures = {
     diffuse: make('filtered diffuse', 'rgba16float'),
     specular: make('filtered specular', 'rgba16float'),
@@ -1413,6 +1408,18 @@ function downSampleEntries(r: Resources): GPUBindGroupEntry[] {
   ]
 }
 
+/** The bindings of the uniform, the view's list of tiles and the resolved light written over them:
+ *  what the clear of the resolved light binds, and the shading among the rest. */
+function resolvedEntries(r: Resources): GPUBindGroupEntry[] {
+  return [
+    { binding: B.params, resource: { buffer: r.params } },
+    { binding: B.tileAllocator, resource: { buffer: r.allocator } },
+    { binding: B.tileData, resource: { buffer: r.data } },
+    { binding: B.resolvedDiffuse, resource: r.resolvedDiffuseView },
+    { binding: B.resolvedSpecular, resource: r.resolvedSpecularView },
+  ]
+}
+
 /** The bindings of the filtered light: what the temporal pass writes and the spatial pass reads. */
 function filteredEntries(views: {
   diffuse: GPUTextureView
@@ -1456,12 +1463,8 @@ function bindsOf(c: EncodeContext): Binds {
   const shadeEntries = (tileClass: TileClass) => (): GPUBindGroupEntry[] => [
     ...pixelEntries(c),
     ...lightGridEntries(c),
-    { binding: B.params, resource: { buffer: c.r.params } },
-    { binding: B.tileAllocator, resource: { buffer: c.r.allocator } },
-    { binding: B.tileData, resource: { buffer: c.r.data } },
+    ...resolvedEntries(c.r),
     { binding: B.samples, resource: c.r.samplesView },
-    { binding: B.resolvedDiffuse, resource: c.r.resolvedDiffuseView },
-    { binding: B.resolvedSpecular, resource: c.r.resolvedSpecularView },
     { binding: B.blue, resource: c.inputs.noise },
     ...classTargetEntries(c, tileClass),
   ]
@@ -1474,10 +1477,13 @@ function bindsOf(c: EncodeContext): Binds {
       { binding: B.tileAllocator, resource: { buffer: c.frontTiles.allocator } },
       { binding: B.tileData, resource: { buffer: c.frontTiles.data } },
     ]),
-    frontArgs: bound(2, () => [
-      { binding: B.tileAllocator, resource: { buffer: c.frontTiles.allocator } },
-      { binding: B.tileArgs, resource: { buffer: c.frontTiles.args } },
-    ]),
+    frontArgs: bound(
+      2,
+      argsEntries(
+        () => c.frontTiles.allocator,
+        () => c.frontTiles.args,
+      ),
+    ),
     bitmaskListed: bound(8, () => [
       ...bitmaskEntries(c),
       { binding: B.tileAllocator, resource: { buffer: c.frontTiles.allocator } },
@@ -1581,13 +1587,7 @@ function bindsOf(c: EncodeContext): Binds {
       { binding: B.hashRaw, resource: { buffer: c.r.hashRaw } },
       { binding: B.guideCurrent, resource: { buffer: c.current } },
     ]),
-    clearResolved: bound(5, () => [
-      { binding: B.params, resource: { buffer: c.r.params } },
-      { binding: B.tileAllocator, resource: { buffer: c.r.allocator } },
-      { binding: B.tileData, resource: { buffer: c.r.data } },
-      { binding: B.resolvedDiffuse, resource: c.r.resolvedDiffuseView },
-      { binding: B.resolvedSpecular, resource: c.r.resolvedSpecularView },
-    ]),
+    clearResolved: bound(5, () => resolvedEntries(c.r)),
     shade: Array.from({ length: 21 }),
     shadeBy: TILE_CLASSES.map(shadeEntries),
     temporal: bound(16, () => {
