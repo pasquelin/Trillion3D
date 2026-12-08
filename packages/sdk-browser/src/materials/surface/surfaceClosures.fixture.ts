@@ -2,7 +2,7 @@
 import '../graph/compilerHeld.fixture.ts'
 import assert from 'node:assert/strict'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
-import { isProgram, programOf } from '../graph/surfaceProgram.ts'
+import { compiledProgram } from '../graph/compiledProgram.fixture.ts'
 import { slabOf } from '../graph/tinted.fixture.ts'
 import { reservedNames, unbalanced, unresolvedNames } from '../../gpu/core/wgslNames.fixture.ts'
 
@@ -15,9 +15,7 @@ export function treeProgram(limit: number, shape: 'layers' | 'first' | 'second' 
     c = slabOf(g, 3)
   const mix = g.horizontalMix(a, b, g.scalarParameter('mix', 0.5), shape === 'first')
   g.closures(shape === 'second' ? g.verticalLayer(c, mix) : g.verticalLayer(mix, c))
-  const program = programOf({ graph: g }, undefined, limit)
-  assert.ok(isProgram(program))
-  return program.compiled
+  return compiledProgram({ graph: g }, undefined, limit).compiled
 }
 
 /** The program of a red slab of green emission and a green one of blue emission, mixed a quarter
@@ -27,9 +25,7 @@ export function emittingMix() {
   const lit = g.slab({ baseColor: g.constant(1, 0, 0), emissive: g.constant(0, 2, 0) })
   const dark = g.slab({ baseColor: g.constant(0, 1, 0), emissive: g.constant(0, 0, 3) })
   g.closures(g.horizontalMix(lit, dark, 0.25))
-  const program = programOf({ graph: g }, undefined, 8)
-  assert.ok(isProgram(program))
-  return program.compiled
+  return compiledProgram({ graph: g }, undefined, 8).compiled
 }
 
 export function valid(code: string) {
