@@ -4,7 +4,7 @@ import {
   computeTextureEntry,
   sequentialEntries,
 } from '../../../gpu/core/computeBindings.ts'
-import { buildComputeStages } from '../../../gpu/core/computeStages.ts'
+import { compileKernels } from './kernels.ts'
 import type { GeneratorPass } from './generation.ts'
 import { MIP_CODE, MIP_ENTRY_POINTS, MIP_GROUP, type MipFilter } from './mipsWgsl.ts'
 
@@ -18,18 +18,14 @@ import { MIP_CODE, MIP_ENTRY_POINTS, MIP_GROUP, type MipFilter } from './mipsWgs
 const kernelsByDevice = new WeakMap<GPUDevice, ReturnType<typeof mipKernels>>()
 
 /** The one layout of both filters (the finer level read, the level written) and their pipelines. */
-async function mipKernels(device: GPUDevice) {
-  const label = 'Trillion3D cloud mips'
-  const layout = device.createBindGroupLayout({
-    label,
-    entries: [
-      computeTextureEntry(0, 'unfilterable-float'),
-      computeStorageTextureEntry(1, 'rgba16float'),
-    ],
-  })
-  const module = device.createShaderModule({ label, code: MIP_CODE })
-  return { layout, pipelines: await buildComputeStages(device, [layout], module, MIP_ENTRY_POINTS) }
-}
+const mipKernels = (device: GPUDevice) =>
+  compileKernels(
+    device,
+    'Trillion3D cloud mips',
+    MIP_CODE,
+    [computeTextureEntry(0, 'unfilterable-float'), computeStorageTextureEntry(1, 'rgba16float')],
+    MIP_ENTRY_POINTS,
+  )
 
 /** The mip kernels of `device`, compiled once. */
 export function cloudMipKernels(device: GPUDevice) {
