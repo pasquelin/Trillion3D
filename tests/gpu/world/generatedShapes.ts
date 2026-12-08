@@ -164,7 +164,7 @@ export function generatedModel(
 
 export type Vec = [number, number, number]
 /** A mesh: its corners, their normals and its triangles' corner ranks. */
-export interface Shape {
+interface Shape {
   positions: number[]
   normals: number[]
   indices: number[]
