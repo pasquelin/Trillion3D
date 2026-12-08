@@ -1,13 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type {
-  PreparedSceneTables,
-  TableNode,
-} from '../../../../../sdk-core/src/scene/core/tableContracts.ts'
+import type { PreparedSceneTables } from '../../../../../sdk-core/src/scene/core/tableContracts.ts'
 import type { TableDocument } from '../../../../../sdk-core/src/scene/core/tableDocuments.ts'
 import { BufferAttribute } from '../../../../../sdk-core/src/world/buffer/attribute.ts'
 import { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
-import { standardSurface } from '../graph/graph.fixture.ts'
+import { standardSurface, tableNode, trianglePositions } from '../graph/graph.fixture.ts'
 import { preparedGraph } from './graph.ts'
 import { rootedUnder } from '../world/rooted.ts'
 import { Geometry } from '../../../../../sdk-core/src/world/geometry/geometry.ts'
@@ -17,19 +14,7 @@ import type { PageMesh } from '../../../geometry/pages/pageMesh.ts'
 
 /** A scene of one node drawing one mesh of two primitives, with the morph weights it declares. */
 function oneNode(name: string, weights: number[] | null, visible = true) {
-  const node: TableNode = {
-    name,
-    children: [],
-    mesh: 0,
-    camera: null,
-    skin: null,
-    weights,
-    matrix: null,
-    translation: null,
-    rotation: null,
-    scale: null,
-    visible,
-  }
+  const node = tableNode({ name, mesh: 0, weights, visible })
   const tables = {
     scene: { name: '', nodes: [0] },
     nodes: [node],
@@ -44,12 +29,7 @@ function oneNode(name: string, weights: number[] | null, visible = true) {
 
 test('weights a node declares reach every primitive of its mesh, the group holding them skipped', async () => {
   const { tables, meshes } = oneNode('morphed', [0.5])
-  const geometryOf = () => {
-    const geometry = new Geometry()
-    geometry.setAttribute('position', new BufferAttribute(new Float32Array(9), 3))
-    geometry.morphAttributes.position = [new BufferAttribute(new Float32Array(9), 3)]
-    return geometry
-  }
+  const geometryOf = () => trianglePositions(true)
   const materialOf = () => Promise.resolve(standardSurface())
   const { scene } = await preparedGraph({ tables, meshes, geometryOf, materialOf })
   const parts: PageMesh[] = []
@@ -59,11 +39,7 @@ test('weights a node declares reach every primitive of its mesh, the group holdi
 })
 
 test('the distances a node names are those every primitive of its mesh is drawn at', async () => {
-  const geometryOf = () => {
-    const geometry = new Geometry()
-    geometry.setAttribute('position', new BufferAttribute(new Float32Array(9), 3))
-    return geometry
-  }
+  const geometryOf = () => trianglePositions()
   const materialOf = () => Promise.resolve(standardSurface())
   const distances = [undefined, { min: 2, max: 80, perInstance: false }]
   for (const drawDistance of distances) {
@@ -79,11 +55,7 @@ test('the distances a node names are those every primitive of its mesh is drawn 
 })
 
 test('the host nodes are listed by the source rank they name, those a cell draws among them', async () => {
-  const geometryOf = () => {
-    const geometry = new Geometry()
-    geometry.setAttribute('position', new BufferAttribute(new Float32Array(9), 3))
-    return geometry
-  }
+  const geometryOf = () => trianglePositions()
   const materialOf = () => Promise.resolve(standardSurface())
   for (const streamed of [undefined, true] as const) {
     const { tables, meshes } = oneNode('cloth', null)
@@ -104,11 +76,7 @@ test('the host nodes are listed by the source rank they name, those a cell draws
 })
 
 test('the group above each primitive’s root an instance of an assembly names is read by the primitive’s rank', async () => {
-  const geometryOf = () => {
-    const geometry = new Geometry()
-    geometry.setAttribute('position', new BufferAttribute(new Float32Array(9), 3))
-    return geometry
-  }
+  const geometryOf = () => trianglePositions()
   const materialOf = () => Promise.resolve(standardSurface())
   const { tables, meshes } = oneNode('instance', null)
   tables.nodes[0].rootParents = [[6.5, 1.25, -2, 3, 40], null]
@@ -150,11 +118,7 @@ test('a primitive that carries COLOR_0 asks for the vertex-coloured variant of i
 // #519: a node declaring `KHR_node_visibility` `visible: false` is built hidden, so the pages it
 // draws are parked by the one hide/show path (`followHostVisibility`) until a page shows it.
 test('a node the table says hidden is built hidden, every primitive it draws with it', async () => {
-  const geometryOf = () => {
-    const geometry = new Geometry()
-    geometry.setAttribute('position', new BufferAttribute(new Float32Array(9), 3))
-    return geometry
-  }
+  const geometryOf = () => trianglePositions()
   const materialOf = () => Promise.resolve(standardSurface())
   for (const visible of [true, false]) {
     const { tables, meshes } = oneNode('piece', null, visible)
@@ -193,11 +157,7 @@ test('a mesh a hidden core node names is placed visible by the cells', async () 
       cells: 0,
     },
   }
-  const geometryOf = () => {
-    const geometry = new Geometry()
-    geometry.setAttribute('position', new BufferAttribute(new Float32Array(9), 3))
-    return geometry
-  }
+  const geometryOf = () => trianglePositions()
   const materialOf = () => Promise.resolve(standardSurface())
   const { scene } = await preparedGraph({
     // A node of a partitioned table names its source rank: its table rank would name another node.
