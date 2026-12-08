@@ -16,6 +16,7 @@ import {
   voxelListBytes,
 } from './sparseVoxelPlan.ts'
 import { SV_PARAMS_BYTES, SV_ROW_THREADS } from './voxelDataWgsl.ts'
+import { wgslComputeEntries } from '../../../gpu/core/wgslBindings.fixture.ts'
 
 test('the grid of a mip level is the volume shifted down, never under one voxel', () => {
   assert.deepEqual(mipVolumeResolution([64, 32, 3], 2), [16, 8, 1])
@@ -58,8 +59,6 @@ test('the parameters are laid out as the kernels read them', () => {
 })
 
 test('each kernel text declares its entry point over the bindings its layout lists', () => {
-  const entry = (text: string) =>
-    [...text.matchAll(/@compute @workgroup_size\([^)]*\)\s*fn (\w+)/g)].map((m) => m[1])
   const bindings = (text: string) =>
     [...text.matchAll(/@binding\((\d+)\)/g)].map((m) => Number(m[1]))
   const cases: [string, string, number[]][] = [
@@ -72,7 +71,7 @@ test('each kernel text declares its entry point over the bindings its layout lis
     [SV_BLAS_WGSL, 'createSparseCellBlas', [0, 1, 2, 3]],
   ]
   for (const [text, name, ids] of cases) {
-    assert.deepEqual(entry(text), [name])
+    assert.deepEqual(wgslComputeEntries(text), [name])
     assert.deepEqual(bindings(text), ids, name)
     assert.equal(text.includes('`'), false, name)
   }

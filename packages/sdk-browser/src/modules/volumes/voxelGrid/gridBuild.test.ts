@@ -11,6 +11,7 @@ import { VG_MARK_FRUSTUM_GRID_WGSL, VG_MARK_PARAMS_BYTES } from './markFrustumGr
 import { VG_TOP_LEVEL_VOXEL_SIZE_WGSL, VG_SIZE_PARAMS_BYTES } from './topLevelVoxelSizeWgsl.ts'
 import { VG_TYPES_WGSL } from './gridTypesWgsl.ts'
 import type { GridSettings, GridView } from './gridPlan.ts'
+import { wgslComputeEntries } from '../../../gpu/core/wgslBindings.fixture.ts'
 
 const SETTINGS = {
   minimumVoxelSizeInFrustum: 0.1,
@@ -113,13 +114,11 @@ test('the bitmask has the Morton extent of the 4-cell blocks, and the buffers ho
 })
 
 test('each kernel text declares its entry points over the bindings its layout lists', () => {
-  const entries = (text: string) =>
-    [...text.matchAll(/@compute @workgroup_size\([^)]*\)\s*fn (\w+)/g)].map((m) => m[1])
-  assert.deepEqual(entries(VG_CLEAR_TOP_LEVEL_WGSL), ['clearTopLevel'])
-  assert.deepEqual(entries(VG_TOP_LEVEL_VOXEL_SIZE_WGSL), ['highGridCellSize'])
-  assert.deepEqual(entries(VG_MARK_FRUSTUM_GRID_WGSL), ['markHighGridCellsForViewGrid'])
-  assert.deepEqual(entries(VG_TOP_LEVEL_BITMASK_WGSL), ['topLevelCreateBitmask'])
-  assert.deepEqual(entries(VG_MAJORANT_WGSL), [
+  assert.deepEqual(wgslComputeEntries(VG_CLEAR_TOP_LEVEL_WGSL), ['clearTopLevel'])
+  assert.deepEqual(wgslComputeEntries(VG_TOP_LEVEL_VOXEL_SIZE_WGSL), ['highGridCellSize'])
+  assert.deepEqual(wgslComputeEntries(VG_MARK_FRUSTUM_GRID_WGSL), ['markHighGridCellsForViewGrid'])
+  assert.deepEqual(wgslComputeEntries(VG_TOP_LEVEL_BITMASK_WGSL), ['topLevelCreateBitmask'])
+  assert.deepEqual(wgslComputeEntries(VG_MAJORANT_WGSL), [
     'buildMaxDensityGrid',
     'downsampleMajorantVoxelGrid',
     'copyMaximumIntoMajorantVoxelGrid',
