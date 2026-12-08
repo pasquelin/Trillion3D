@@ -150,11 +150,7 @@ export const collectFixture = (
 
 /** A view of `at` from `eye`, seeing as far as `far`. */
 export function lookingAt(eye: readonly number[], at: readonly number[], far = 1000) {
-  const cam = G.perspectiveCamera(55, 16 / 9, 0.1, far)
-  cam.position.set(eye[0], eye[1], eye[2])
-  cam.lookAt(at[0], at[1], at[2])
-  cam.updateMatrixWorld()
-  return cam
+  return G.aimed(G.perspectiveCamera(55, 16 / 9, 0.1, far), eye, at)
 }
 
 /** A view of the origin down -z from (0, 0, `z`). */
@@ -164,11 +160,7 @@ export const wideCamera = () => frontCamera(5)
 
 /** An oblique view of the origin from (3, 2, 9), as the zero-threshold cut tests decide under. */
 export function obliqueCamera() {
-  const cam = G.perspectiveCamera(55, 16 / 9, 0.25, 500)
-  cam.position.set(3, 2, 9)
-  cam.lookAt(0, 0, 0)
-  cam.updateMatrixWorld()
-  return cam
+  return G.aimed(G.perspectiveCamera(55, 16 / 9, 0.25, 500), [3, 2, 9])
 }
 
 const fixtureCam = createEngineCamera()
