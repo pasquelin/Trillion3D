@@ -273,19 +273,17 @@ fn a_displacement_that_does_not_read_is_refused_naming_the_material_and_the_fiel
         (json!({"fade":{"start":0.0}}), "fade.start"),
         (json!({"bump":1}), "bump"),
     ] {
-        let (root, options) = fixture();
-        let mut gltf = read_gltf(&options);
-        gltf["images"] = json!([{"uri":"albedo.png"}]);
-        gltf["textures"] = json!([{"source":0}]);
-        gltf["materials"] = json!([{"name":"bricks","extras":displaced(fields)}]);
-        gltf["meshes"][0]["primitives"][0]["material"] = json!(0);
-        write_gltf(&options, &gltf, None);
-        let error = compile(&options, |_| {}).expect_err("refused");
+        let compiled = compile_edited(|gltf| {
+            gltf["images"] = json!([{"uri":"albedo.png"}]);
+            gltf["textures"] = json!([{"source":0}]);
+            gltf["materials"] = json!([{"name":"bricks","extras":displaced(fields)}]);
+            gltf["meshes"][0]["primitives"][0]["material"] = json!(0);
+        });
+        let error = compiled.expect_err("refused");
         assert_eq!(error.code, "INVALID_OPTIONS");
         assert!(
             error.message.contains("bricks") && error.message.contains(name),
             "{error}"
         );
-        fs::remove_dir_all(root).expect("cleanup");
     }
 }
