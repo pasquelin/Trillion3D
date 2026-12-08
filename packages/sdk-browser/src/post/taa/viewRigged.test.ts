@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { families } from '../../session/host/families.ts'
 import { drawnQuad } from '../../frame/backend/drawnQuad.fixture.ts'
+import { heard } from '../../modules/shadows/shadowedWorld.fixture.ts'
 import { addWebgpuView, removeWebgpuView } from '../../frame/backend/state/persistentView.ts'
 import { viewGpu } from '../../frame/backend/state/view.ts'
 import { camera } from '../../frame/backend/testScenes.fixture.ts'
@@ -20,13 +21,7 @@ await families.effects.load()
 /** The quad drawn, every cause handed to its gate written down as well (`causes`). */
 async function quadNoted() {
   const { rt } = await drawnQuad()
-  const causes: number[] = []
-  const { gate } = rt.run
-  const changed = gate.resourcesChanged.bind(gate)
-  Object.assign(gate, {
-    resourcesChanged: (cause: number) => (causes.push(cause), changed(cause)),
-  })
-  return { rt, causes }
+  return { rt, causes: heard({ rt }) }
 }
 
 test('a page view added rigs its own temporal pass and moves no revision the main view reads', async () => {

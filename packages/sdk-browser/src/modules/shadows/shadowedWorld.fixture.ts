@@ -105,7 +105,7 @@ export function shadowedLights({ rt }: Session) {
 export const shadowed = (session: Session) => shadowedLights(session) > 0
 
 /** The causes `session`'s frame gate is told of its resources from now on. */
-export function heard({ rt }: Session) {
+export function heard({ rt }: Pick<Session, 'rt'>) {
   const causes: number[] = []
   const { gate } = rt.run
   const told = gate.resourcesChanged.bind(gate)
