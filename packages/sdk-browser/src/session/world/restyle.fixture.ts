@@ -10,7 +10,7 @@ import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { heldCompiles } from '../../lighting/deferred/compileLedger.ts'
 
 /** A display frame's span. */
-const FRAME_MS = 16
+export const FRAME_MS = 16
 /** The frames a pipeline the device is asked compiles over. */
 export const COMPILE_FRAMES = 4
 /** What the process holds for its own output — `node --test` reports through a pipe, a terminal
@@ -25,7 +25,7 @@ const SHOWN: ReadonlySet<FrameVerdict> = new Set(['drawn', 'swapped', 'noiseFina
 export type World = ReturnType<typeof engineWorld>
 
 /** Whether the image of the frame `metrics` describes is the one the display shows. */
-const shown = (metrics: FrameMetrics | null) =>
+export const shown = (metrics: FrameMetrics | null) =>
   !!metrics && SHOWN.has(metrics.frameVerdict ?? 'drawn')
 
 /** `world` opened on what its scene holds, its first image shown with `drawn` true, then settled: the
