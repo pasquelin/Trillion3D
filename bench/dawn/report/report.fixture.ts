@@ -30,6 +30,15 @@ export const benchPass = (
     ...extra,
   }) as BenchPass
 
+/** The timed compute pass `label`, the `k`-th of its frame (its stamps the `2k`-th and the next), of `calls` calls. */
+export const stampedPass = (label: string, k: number, calls = 1) => ({
+  label,
+  kind: 'compute' as const,
+  at: 2 * k,
+  ...emptyWork(),
+  calls,
+})
+
 /** The counts of a frame that submitted `submits` times, and did nothing else. */
 export const countsOf = (submits: number) =>
   ({ ...Object.fromEntries(COUNTS.map((key) => [key, 0])), submits }) as Counts
