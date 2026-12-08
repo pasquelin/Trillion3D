@@ -5,12 +5,18 @@ import type { Pin } from '../../../../sdk-core/src/world/material/graph/graph.ts
 import { compileGraph, type CompileOptions } from './compile.ts'
 import { COLOR_SAMPLE_WGSL } from '../virtual/wgsl.ts'
 export type Graph = ReturnType<typeof material.graph>
-export const body = (build: (g: Graph) => Pin, options: Partial<CompileOptions> = {}) => {
+/** A surface graph whose emission `build` makes, compiled with `options`. */
+export const compiledEmission = (
+  build: (g: Graph) => Pin,
+  options: Partial<CompileOptions> = {},
+) => {
   const g = material.graph('surface')
   g.output('emissive', build(g))
   return compileGraph(g, { sample: COLOR_SAMPLE_WGSL, derivatives: 'neighbours', ...options })
-    .outputs[0].body
 }
+/** The lines of that graph's function. */
+export const body = (build: (g: Graph) => Pin, options: Partial<CompileOptions> = {}) =>
+  compiledEmission(build, options).outputs[0].body
 /** The components of the constant a graph returns, repeated into the emission's three. */
 export const constant = (text: string) =>
   text
