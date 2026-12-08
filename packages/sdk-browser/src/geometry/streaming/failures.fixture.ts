@@ -1,7 +1,7 @@
 // A page streamer over a server refusing its reads, the clock and its timers in the test's hands:
 // what the failure policy's tests read (`failures.test.ts`, `failureLife.test.ts`, `cutOff.test.ts`).
 import type { TestContext } from 'node:test'
-import { createPageStreamer } from './pageStreamer.ts'
+import { createPageStreamer, type PageStreaming } from './pageStreamer.ts'
 import { createPageCache } from './pageCache.ts'
 import { eventually } from './eventually.fixture.ts'
 
@@ -36,6 +36,13 @@ export async function drift(
   }
 }
 
+/** Whether `streamer` reads nothing and queues nothing once the timers of 0 ms the test holds ran
+ *  out: its reads settled, landed, failed or waiting their turn. */
+export function idleAfterZero(t: TestContext, streamer: Pick<PageStreaming, 'stats'>) {
+  t.mock.timers.tick(0)
+  return streamer.stats().loading === 0 && streamer.stats().queued === 0
+}
+
 /** A streamer of the pages `urls` the server answers with `status`, the clock and its timers in
  *  the test's hands, `Math.random` at 0 — no quick wait between `checked`'s tries, each long wait
  *  three quarters of its step (`ladder`: 22.5 s, 45 s, 90 s, 90 s) —: the requests sent, when, and
@@ -65,11 +72,7 @@ export function refusing(
   })
   t.after(() => streamer.dispose())
   /** Its reads settled: landed, failed, or waiting their turn, the quick waits of 0 run out. */
-  const settle = () =>
-    eventually(() => {
-      t.mock.timers.tick(0)
-      return streamer.stats().loading === 0 && streamer.stats().queued === 0
-    })
+  const settle = () => eventually(() => idleAfterZero(t, streamer))
   /** The clock moved to `end` in steps of 250 ms, the timers with it, each step's reads settled
    *  before the next. */
   const until = async (end: number) => {
