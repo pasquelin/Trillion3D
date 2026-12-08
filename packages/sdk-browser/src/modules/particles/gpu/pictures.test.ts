@@ -11,7 +11,7 @@ import { ParticleEmitter } from '../../../../../sdk-core/src/modules/particles/e
 import type { HostImage } from '../../../../../sdk-core/src/contracts/hostImage.ts'
 import type { ParticlePool } from '../../../../../sdk-core/src/modules/particles/particles.ts'
 import { createWebgpuParticles } from './webgpuParticles.ts'
-import { poolOf } from './particleDraw.fixture.ts'
+import { frame as drawn, poolOf } from './particleDraw.fixture.ts'
 import { createParticlePictures, type PictureHold } from './pictures.ts'
 /** The format the pictures are held in: display colours read as linear light. */
 const PICTURE_FORMAT = 'rgba8unorm-srgb'
@@ -32,7 +32,6 @@ import { writtenBytes, lastWrittenTo } from '../../../../../../tests/kit/fakeDev
 import { DRAW } from '../drawWords.ts'
 
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
-const target = {} as GPUTextureView
 
 /** A pool of four particles whose flipbook shows `image`. */
 const pool = (image: HostImage) => poolOf(4, { flipbook: { image } })
@@ -46,17 +45,7 @@ function frame(
   const encoder = gpu.device.createCommandEncoder()
   for (const p of pools) p.advance(0.01)
   step.run(pools, encoder, { viewProj: IDENTITY, eye: [0, 0, 0], time: 0, gate: NO_GATE })
-  const size = [8, 8]
-  return step.draw(pools, {
-    encoder,
-    target,
-    depth: target,
-    size,
-    viewProj: IDENTITY,
-    world: IDENTITY,
-    eye: [0, 0, 0],
-    gate: NO_GATE,
-  })
+  return step.draw(pools, drawn(encoder))
 }
 
 test('pools of one picture share its texture, its levels drawn before the draw; given back with the last', async () => {
