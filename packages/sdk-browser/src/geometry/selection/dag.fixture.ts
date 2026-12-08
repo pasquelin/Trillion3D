@@ -137,7 +137,7 @@ export function dagFixture() {
 
 /** The pages the collector reads of `fixture`'s scene under `options`: its roots, its pages. */
 export const collectFixture = (
-  fixture: ReturnType<typeof dagFixture>,
+  fixture: Pick<ReturnType<typeof dagFixture>, 'source' | 'associations' | 'metadata' | 'indices'>,
   options?: Parameters<typeof collectClusterPages>[4],
 ) =>
   collectClusterPages(
