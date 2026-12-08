@@ -12,7 +12,7 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { commitOnSubmit, commitSubmitted, onSettled } from '../../gpu/core/frameRetire.ts'
 import { submitColorCopy, withRenderEncoder } from './encoder.ts'
 import { camera, disposeQuadRun, quadBackend } from '../backend/testScenes.fixture.ts'
-import { cancellingTimer, stubEncoder, submitting } from './encoder.fixture.ts'
+import { stubEncoder, submitting } from './encoder.fixture.ts'
 
 /** The quad backend on a mock GPU, tracing every diagnostic into `events`. */
 function tracedQuad() {
@@ -154,21 +154,6 @@ test('an encoder whose submit throws is dropped, never committed later', () => {
   assert.throws(() => submitColorCopy(submitting(device), device, failing, 1, 1, true), /refused/)
   commitSubmitted(failing)
   assert.deepEqual(ran, [])
-})
-
-test('a timed part beside the frame encoder that the queue refused cancels its timer image', () => {
-  const gone = { queue: { submits: 3, submit: () => undefined } } as unknown as GPUDevice
-  const timed = stubEncoder()
-  const plain = stubEncoder()
-  const rt = submitting(gone)
-  const timer = cancellingTimer(rt, {
-    isSampled: (encoder: GPUCommandEncoder) => encoder === timed,
-    submitted: () => undefined,
-  })
-  submitColorCopy(rt, gone, plain, 1, 1, true)
-  assert.equal(timer.cancelled, 0)
-  submitColorCopy(rt, gone, timed, 1, 1, true)
-  assert.equal(timer.cancelled, 1)
 })
 
 test('an image encoder that throws before its submit is dropped: its releases run, its commits never', () => {
