@@ -171,16 +171,24 @@ function visBuild(
     voxelModule: visVariantFragment(variant).fragmentless ? undefined : voxelModule,
   }
 }
-/** A pipeline's voxel twin over `build`'s layout and the states `primitive`: the voxel module's
- *  stages `module`. */
-const voxelDescriptor = (
+/** A pipeline over `build`'s layout, targets and depth and the states `primitive`: the stages
+ *  `vertex` and `fragment` of `module`, the fragment's overridable `constants` where it takes some. */
+const visDescriptor = (
   build: VisBuild,
   module: GPUShaderModule,
   primitive: GPUPrimitiveState,
+  vertex: string,
+  fragment: string,
+  constants?: Record<string, number>,
 ): GPURenderPipelineDescriptor => ({
   layout: build.layout,
-  vertex: { module, entryPoint: VIS_VOXEL_VERTEX },
-  fragment: { module, entryPoint: VIS_VOXEL_FRAGMENT, targets: build.targets },
+  vertex: { module, entryPoint: vertex },
+  fragment: {
+    module,
+    entryPoint: fragment,
+    targets: build.targets,
+    ...(constants && { constants }),
+  },
   primitive,
   depthStencil: build.depth,
 })
@@ -192,18 +200,12 @@ async function visPipeline(
   raster: VisRaster,
   shown: VisRaster | undefined,
 ) {
-  const { device, layout, module } = build
+  const { device, module } = build
   const primitive: GPUPrimitiveState = { topology: 'triangle-list', cullMode, frontFace }
   const descriptor = (
     constants = build.fragment.constants,
     entryPoint = build.fragment.entryPoint,
-  ): GPURenderPipelineDescriptor => ({
-    layout,
-    vertex: { module, entryPoint: 'vis_vs' },
-    fragment: { module, entryPoint, targets: build.targets, ...(constants && { constants }) },
-    primitive,
-    depthStencil: build.depth,
-  })
+  ) => visDescriptor(build, module, primitive, 'vis_vs', entryPoint, constants)
   const kindConstants = (kind: BinKind) => (kind === BIN_KIND.OPAQUE ? VIS_UNMASKED : undefined)
   const cull = `${cullMode} ${frontFace}`,
     voxelModule = cullMode === 'none' ? undefined : build.voxelModule
@@ -212,7 +214,7 @@ async function visPipeline(
     preparedLazyPipeline(
       device,
       VOXEL_TWIN_LABEL,
-      () => voxelDescriptor(build, voxelModule(), primitive),
+      () => visDescriptor(build, voxelModule(), primitive, VIS_VOXEL_VERTEX, VIS_VOXEL_FRAGMENT),
       raster,
     )
   // Drawn by the session's last preparation: made ahead, beside the face mode's own pipelines.
