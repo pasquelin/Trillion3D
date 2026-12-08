@@ -9,6 +9,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   draw,
+  drawnNeverLoading,
   preparationWaiting,
   readWaitsForCode,
   refusedRound,
@@ -100,16 +101,8 @@ test('a code refused keeps the view drawing without it, told once per round, no 
 test('a session that holds no volume runs its frames and never loads their code', async () => {
   const points: string[] = []
   const served = servedVolumes(points)
-  served.open()
   const session = volumesSession([])
-  try {
-    await session.backend.prepare()
-    await draw(session.backend, 3)
-    assert.equal(served.tries(), 0, 'its family never loaded')
-    assert.equal(served.demand.arrived, false)
-    assert.deepEqual([points.length, session.viewHeld(), session.file.reads()], [0, false, 0])
-  } finally {
-    session.close()
-    served.restore()
-  }
+  await drawnNeverLoading(served, session, () =>
+    assert.deepEqual([points.length, session.viewHeld(), session.file.reads()], [0, false, 0]),
+  )
 })

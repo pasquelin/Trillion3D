@@ -8,6 +8,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  drawnNeverLoading,
   preparationWaiting,
   readWaitsForCode,
   refusedRound,
@@ -84,16 +85,6 @@ test('a code refused keeps the world drawing without the water, the refusal told
 
 test("a scene without water runs its frames and never loads the water's code", async () => {
   const served = servedFamily('water', loadWaterCode)
-  served.open()
   const session = waterSession({}, false)
-  try {
-    await session.backend.prepare()
-    await session.draw(3)
-    assert.equal(served.tries(), 0, 'its family never loaded')
-    assert.equal(served.demand.arrived, false)
-    assert.equal(session.waterCommands(), 0)
-  } finally {
-    await session.close()
-    served.restore()
-  }
+  await drawnNeverLoading(served, session, () => assert.equal(session.waterCommands(), 0))
 })

@@ -8,6 +8,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  drawnNeverLoading,
   drawnUntil,
   preparationWaiting,
   readWaitsForCode,
@@ -87,17 +88,10 @@ test('the cells the surfaces read are marked through the call the code lends the
 
 test("a scene with no surface lit from the volume runs its frames and never loads the volume's code", async () => {
   const served = servedFamily('translucentLightVolume', loadTranslucentLightVolumeCode)
-  served.open()
   const session = volumeSession({}, false)
-  try {
-    await session.backend.prepare()
-    await session.draw(3)
-    assert.equal(served.tries(), 0, 'its family never loaded')
-    assert.deepEqual([session.volumeCommands(), session.alive()], [0, 0])
-  } finally {
-    await session.close()
-    served.restore()
-  }
+  await drawnNeverLoading(served, session, () =>
+    assert.deepEqual([session.volumeCommands(), session.alive()], [0, 0]),
+  )
 })
 
 test('the release gives back every view’s volume, destroyed at once outside a frame; nothing held, it answers so', async () => {

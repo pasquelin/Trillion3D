@@ -8,7 +8,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
-import { draw, litSession, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
+import {
+  draw,
+  drawnNeverLoading,
+  litSession,
+  servedFamily,
+} from '../../frame/slots/passSlot.fixture.ts'
 import { SAMPLED_LIGHTS_SLOT } from './engine.ts'
 import { loadSampledLightsCode } from './kit.fixture.ts'
 import { createSampledLightsGate } from './world/engine.ts'
@@ -90,16 +95,9 @@ test('the row wants every image the arrived code draws in', async () => {
 
 test('a view that wants none never asks the family: the gate shut over a setting that asks it', async () => {
   const served = servedFamily('sampledLights', loadSampledLightsCode)
-  served.open()
   const gate = createSampledLightsGate()
   const session = litSession({ sampledLights: true, sampledLightsGate: gate })
-  try {
-    await session.backend.prepare()
-    await draw(session.backend, 3)
-    assert.equal(SAMPLED_LIGHTS_SLOT.wanted(session.rt), false)
-    assert.equal(served.tries(), 0, 'its family never loaded')
-  } finally {
-    session.close()
-    served.restore()
-  }
+  await drawnNeverLoading(served, session, () =>
+    assert.equal(SAMPLED_LIGHTS_SLOT.wanted(session.rt), false),
+  )
 })
