@@ -15,42 +15,27 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { REFLECTIONS_MODULE } from '../../../../sdk-core/src/modules/reflections/descriptor.ts'
-import { createWorldModules } from '../../session/world/worldModules.ts'
-import { createSlotLife } from '../../session/world/slotLife.ts'
 import { draw, settleImages, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { createReflectionSettingsReader } from '../../lighting/reflections/settings.ts'
-import { createReflectionsGate } from './world/engine.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { runtime } from '../../frame/slots/passSlotRun.fixture.ts'
 import { REFLECTIONS_SLOT } from './engine.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
 import { held, refusingTrace, TRACE, tracedWorld, until } from './tracedWorld.fixture.ts'
+import {
+  declared,
+  drawnAskingNone,
+  openedAfterStop,
+  wordTurnsGate,
+} from '../../session/world/slotWorld.fixture.ts'
 
 test('the traced reflections module is on by default, with no part', () => {
-  const { name, enabledByDefault, requires, parts } = REFLECTIONS_MODULE
-  assert.deepEqual([name, enabledByDefault, requires, parts], ['reflections', true, [], []])
+  assert.deepEqual(declared(REFLECTIONS_MODULE), ['reflections', true, [], []])
 })
 
-test("the trace's word turns its world's gate and tells the world; a session opened while off is told too", (t) => {
-  const gate = createReflectionsGate()
-  const told: boolean[] = []
-  const life = createSlotLife(gate, (drawn) => void told.push(drawn))
-  const modules = createWorldModules({
-    canvas: {} as never,
-    changed: () => {},
-    lives: { reflections: life },
-  })
-  t.after(() => modules.dispose())
-  const { enabled, by } = modules.page.state('reflections')
-  assert.deepEqual([enabled, by, gate.drawn, told], [true, 'default', true, []])
-  modules.opened()
-  modules.page.set('reflections', false)
-  modules.opened()
-  assert.deepEqual([gate.drawn, told], [false, [false, false]])
-  modules.page.set('reflections', true)
-  assert.deepEqual([gate.drawn, told], [true, [false, false, true]])
-})
+test("the trace's word turns its world's gate and tells the world; a session opened while off is told too", (t) =>
+  wordTurnsGate(t, 'reflections'))
 
 test('an image wants the code only where it would trace: the module on, a lit view holding its reflection, the settings tracing; the kernels are asked for none other', async () => {
   /** The pass slots' stand-in runtime, its view lit or raw, holding a reflection, over `context`. */
@@ -113,13 +98,8 @@ test('on: the kernels made for the first image and the grids kept; off: all give
 
 test('a session opened after the stop is told so, asks no code and traces nothing from its first image', async (t) => {
   const world = tracedWorld(t)
-  world.modules.page.set('reflections', false)
-  const session = world.open()
-  assert.deepEqual(world.released, [false], 'told as it opened, holding nothing yet')
-  world.served.open()
-  await session.backend.prepare()
-  await draw(session.backend, 3)
-  assert.equal(world.served.asked(), 0, 'its family never asked')
+  const session = openedAfterStop(world, 'reflections')
+  await drawnAskingNone(world, session)
   assert.deepEqual(held(session), { grids: 0, kernels: false, traces: false })
 })
 

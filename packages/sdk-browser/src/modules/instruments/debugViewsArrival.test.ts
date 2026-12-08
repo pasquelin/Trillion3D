@@ -13,6 +13,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   draw,
+  drawnUntil as imagesUntil,
   litSession,
   preparationWaiting,
   readWaitsForCode,
@@ -45,14 +46,11 @@ function viewSession() {
 
 /** Draws `count` images, flushed, until `done`: the views' pipelines compile off the frame.
  *  Whether it came. */
-async function drawnUntil(
+const drawnUntil = (
   session: Pick<ReturnType<typeof litSession>, 'backend'>,
   done: () => boolean,
   count = 8,
-) {
-  for (let image = 0; image < count && !done(); image++) await draw(session.backend, 1)
-  return done()
-}
+) => imagesUntil(session, done, count, async () => {})
 
 /** The material view's own buffers `session` made (its readback's free buffers, which no image
  *  names, aside), drawn until both are made, and the proof that they go whole with the image that

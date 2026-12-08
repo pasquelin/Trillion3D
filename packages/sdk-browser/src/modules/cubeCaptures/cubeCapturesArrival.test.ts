@@ -8,11 +8,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  drawnUntil,
   preparationWaiting,
   readWaitsForCode,
   servedFamily,
 } from '../../frame/slots/passSlot.fixture.ts'
-import { capturesSession, drawnUntil, HALL } from './capturesSession.fixture.ts'
+import { capturesSession, HALL } from './capturesSession.fixture.ts'
 import { loadCubeCapturesCode } from './kit.fixture.ts'
 
 /** The round of its code on the compile ledger (`askPassSlots`). */

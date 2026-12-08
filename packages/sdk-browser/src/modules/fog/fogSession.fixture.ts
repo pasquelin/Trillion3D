@@ -4,7 +4,7 @@
 // (`fogArrival.test.ts`, `fogRelease.test.ts`, `fogModule.test.ts`).
 import { createSceneFogSphereStore } from '../../../../sdk-core/src/scene/fogSphere/store.ts'
 import type { SceneEnvironment } from '../../../../sdk-core/src/scene/core/environment.ts'
-import { draw, litSession } from '../../frame/slots/passSlot.fixture.ts'
+import { drawnUntil as sessionDrawnUntil, litSession } from '../../frame/slots/passSlot.fixture.ts'
 import { LIGHT_BUFFER_AT } from '../../frame/backend/state/lightBufferLayout.ts'
 import { FOG_SPHERE_SLOT } from '../../lighting/fog/localLayout.ts'
 import { HEIGHT_FOG_PASS } from '../../diagnostic/time/stage/passLabels.ts'
@@ -69,12 +69,7 @@ export function fogSession(
   }
 }
 
-/** Images of `fog`'s session drawn, apart enough for what the frame asked off it to land, until
- *  `done` or fifty of them: whether `done` holds. */
-export async function drawnUntil(fog: ReturnType<typeof fogSession>, done: () => boolean) {
-  for (let image = 0; image < 50 && !done(); image++) {
-    await draw(fog.session.backend, 1)
-    await later()
-  }
-  return done()
-}
+/** Images of `fog`'s session drawn, apart enough (`later`) for what the frame asked off it to land,
+ *  until `done` or fifty of them: whether `done` holds. */
+export const drawnUntil = (fog: ReturnType<typeof fogSession>, done: () => boolean) =>
+  sessionDrawnUntil(fog.session, done, 50, later)

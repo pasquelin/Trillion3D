@@ -4,11 +4,9 @@
 // by the module's stop and wake tests and the set's move's (`shadowsStop.test.ts`,
 // `shadowsWake.test.ts`, `shadowsSetMove.test.ts`).
 import type { TestContext } from 'node:test'
-import { createWorldModules } from '../../session/world/worldModules.ts'
-import { createSlotLife } from '../../session/world/slotLife.ts'
 import { litSession, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 import { rootSource } from '../../placement/hidden.ts'
-import { createShadowsGate } from './world/engine.ts'
+import { slotWorld } from '../../session/world/slotWorld.fixture.ts'
 
 export type Session = ReturnType<typeof litSession>
 
@@ -32,37 +30,15 @@ const SHADOW_LABELS = {
   factors: ['Trillion3D indirect body shadows'],
 }
 
-/** The lit quad's session opened with `settings` under a world's gate on its shadows, its modules
- *  over the shadows' life (`createSlotLife`) told as a world tells its open session — `session`,
- *  once opened: on, its views drawn again; off, what it holds given back —, the family served by
- *  the test behind its gate. */
-export function shadowedWorld(t: TestContext, settings: Record<string, unknown> = {}) {
-  const served = servedFamily('shadows', () => import('./shadowsCode.ts'))
-  const gate = createShadowsGate()
-  const released: boolean[] = []
-  let session: Session | undefined
-  const life = createSlotLife(gate, (on) => {
-    if (on) session?.backend.passSlotStarted()
-    else if (session) released.push(session.backend.releasePassSlot('shadows'))
-  })
-  const modules = createWorldModules({
-    canvas: {} as never,
-    changed: () => {},
-    lives: { shadows: life },
-  })
-  t.after(() => {
-    modules.dispose()
-    session?.close()
-    served.restore()
-  })
-  /** The session the world opens now, told it opened (`WorldModules.opened`). */
-  const open = () => {
-    const opened = (session = litSession({ ...settings, shadowsGate: gate }))
-    modules.opened()
-    return opened
-  }
-  return { served, gate, released, modules, open }
-}
+/** The lit quad's session opened with `settings` under a world's gate on its shadows
+ *  (`slotWorld`), the family served by the test behind its gate. */
+export const shadowedWorld = (t: TestContext, settings: Record<string, unknown> = {}) =>
+  slotWorld(
+    t,
+    'shadows',
+    servedFamily('shadows', () => import('./shadowsCode.ts')),
+    (gate) => litSession({ ...settings, shadowsGate: gate }),
+  )
 
 /** The buffers and textures of `session` the shadows' code made and not destroyed, by part
  *  (`SHADOW_LABELS`). */

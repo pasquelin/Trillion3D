@@ -14,54 +14,26 @@ import { MODULE_SETTING_FAMILIES } from '../../../../sdk-core/src/modules/settin
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { draw, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 import { destroyAllRetired } from '../../gpu/core/frameRetire.ts'
-import { createWorldModules } from '../../session/world/worldModules.ts'
-import { createSlotLife } from '../../session/world/slotLife.ts'
 import type { EngineContext } from '../../session/engine/types.ts'
 import { FOG_PASS_SLOT } from './engine.ts'
 import { createFogGate } from './world/engine.ts'
 import { loadFogCode } from './kit.fixture.ts'
 import { drawnUntil as drawUntil, fogSession } from './fogSession.fixture.ts'
+import { declared, openedAfterStop, slotWorld } from '../../session/world/slotWorld.fixture.ts'
 
 /** A height fog that builds a volume (`volumetric`). */
 const VOLUMETRIC = { baseDensity: 0.01, volumetric: true }
 
-type Fog = ReturnType<typeof fogSession>
-
 /** A session of a fog sphere under a volumetric height fog, `context` over its own (the fog's
- *  settings), opened under a world's gate on the fog, its modules over the fog's life
- *  (`createSlotLife`) told as a world tells its open session — on, its views drawn again; off, what
- *  it holds given back —, the family served by the test behind its gate. */
-function fogWorld(t: TestContext, context: Partial<EngineContext> = {}) {
-  const served = servedFamily('fog', loadFogCode)
-  const gate = createFogGate()
-  const released: boolean[] = []
-  let fog: Fog | undefined
-  const life = createSlotLife(gate, (drawn) => {
-    if (drawn) fog?.session.backend.passSlotStarted()
-    else if (fog) released.push(fog.session.backend.releasePassSlot('fog'))
-  })
-  const modules = createWorldModules({
-    canvas: {} as never,
-    changed: () => {},
-    lives: { fog: life },
-  })
-  t.after(async () => {
-    modules.dispose()
-    await fog?.session.close()
-    served.restore()
-  })
-  /** The session the world opens now, told it opened (`WorldModules.opened`). */
-  const open = () => {
-    const opened = (fog = fogSession(true, { ...context, fogGate: gate }, VOLUMETRIC))
-    modules.opened()
-    return opened
-  }
-  return { served, gate, released, modules, open }
-}
+ *  settings), opened under a world's gate on the fog (`slotWorld`), the family served by the test
+ *  behind its gate. */
+const fogWorld = (t: TestContext, context: Partial<EngineContext> = {}) =>
+  slotWorld(t, 'fog', servedFamily('fog', loadFogCode), (gate) =>
+    fogSession(true, { ...context, fogGate: gate }, VOLUMETRIC),
+  )
 
 test('the fog module is on by default, with no part; the fog’s settings family is no module’s', () => {
-  const { name, enabledByDefault, requires, parts } = FOG_MODULE
-  assert.deepEqual([name, enabledByDefault, requires, parts], ['fog', true, [], []])
+  assert.deepEqual(declared(FOG_MODULE), ['fog', true, [], []])
   assert.equal(MODULE_SETTING_FAMILIES.volumetricFog, undefined)
 })
 
@@ -118,9 +90,7 @@ test('on: the volume and the local volume drawn; off: all given back, the block 
 
 test('a session opened after the stop is told so, asks no code and draws no fog volume, the height fog drawn', async (t) => {
   const world = fogWorld(t)
-  world.modules.page.set('fog', false)
-  const fog = world.open()
-  assert.deepEqual(world.released, [false], 'told as it opened, holding nothing yet')
+  const fog = openedAfterStop(world, 'fog')
   world.served.open()
   await fog.session.backend.prepare()
   assert.ok(await drawUntil(fog, () => fog.heightFog() > 0), 'the height fog drawn')

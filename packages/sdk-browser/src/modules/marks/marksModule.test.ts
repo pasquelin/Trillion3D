@@ -12,14 +12,18 @@ import {
   MARK_NODE_WORDS,
   NO_PREVIOUS,
 } from '../../../../sdk-core/src/modules/marks/ring/markLayout.ts'
-import { createWorldModules } from '../../session/world/worldModules.ts'
-import { createSlotLife } from '../../session/world/slotLife.ts'
-import { draw, litSession, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
+import {
+  draw,
+  drawnUntil as imagesUntil,
+  litSession,
+  servedFamily,
+} from '../../frame/slots/passSlot.fixture.ts'
 import { PASS_SLOTS } from '../../frame/slots/table.ts'
 import { DECALS_SLOT } from '../decals/engine.ts'
 import { createMarksGate } from './world/gate.ts'
 import { MARKS_SLOT } from './engine.ts'
 import { loadMarkCode } from './kit.fixture.ts'
+import { wordTurnsGate } from '../../session/world/slotWorld.fixture.ts'
 
 /** The marks' buffers, by their label: the view's uniform, the nodes' and the heads' copies. */
 const BUFFER = /^Trillion3D tyre marks (view|nodes|heads)$/
@@ -38,12 +42,8 @@ function withStrip(store = createMarksGate()) {
 
 /** Images of `session` drawn until `seen` reads true, two hundred at most, a millisecond between
  *  two so the program compiled meanwhile lands. */
-async function drawnUntil(session: { backend: Parameters<typeof draw>[0] }, seen: () => boolean) {
-  for (let left = 200; left > 0 && !seen(); left--) {
-    await draw(session.backend, 1)
-    await new Promise((landed) => setTimeout(landed, 1))
-  }
-}
+const drawnUntil = (session: { backend: Parameters<typeof draw>[0] }, seen: () => boolean) =>
+  imagesUntil(session, seen, 200)
 
 /** The marks' passes `session`'s device recorded. */
 const markPasses = (session: { passes(label: string): number }) =>
@@ -66,24 +66,8 @@ test('the marks’ row stands after the decals’, where the surfaces are writte
   assert.deepEqual(MARKS_SLOT.points, ['writtenSurfaces'])
 })
 
-test("the marks' word turns their world's gate and tells the world; a session opened while off is told too", (t) => {
-  const gate = createMarksGate()
-  const told: boolean[] = []
-  const modules = createWorldModules({
-    canvas: {} as never,
-    changed: () => {},
-    lives: { marks: createSlotLife(gate, (drawn) => void told.push(drawn)) },
-  })
-  t.after(() => modules.dispose())
-  const { enabled, by } = modules.page.state('marks')
-  assert.deepEqual([enabled, by, gate.drawn, told], [true, 'default', true, []])
-  modules.opened()
-  modules.page.set('marks', false)
-  modules.opened()
-  assert.deepEqual([gate.drawn, told], [false, [false, false]])
-  modules.page.set('marks', true)
-  assert.deepEqual([gate.drawn, told], [true, [false, false, true]])
-})
+test("the marks' word turns their world's gate and tells the world; a session opened while off is told too", (t) =>
+  wordTurnsGate(t, 'marks'))
 
 test('no word: a strip is laid over the surfaces in one draw, its code fetched by the first image that holds a mark', async (t) => {
   const { session, served } = markSession(t, withStrip())
