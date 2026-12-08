@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { afterEach, test } from 'node:test'
+import { test } from 'node:test'
 import {
   familyCosts,
   familyOf,
@@ -12,6 +11,7 @@ import {
   timingFile,
   timingLevel,
 } from './timing.ts'
+import { scratchFolder } from './scratch.fixture.ts'
 
 test('a reference timing is kept a file a quality level, read back by its group and level only', () => {
   assert.deepEqual([timingLevel(3), timingLevel(4), timingLevel(undefined)], ['sg3', 'sg4', ''])
@@ -22,16 +22,9 @@ test('a reference timing is kept a file a quality level, read back by its group 
   assert.equal(levelOfFile('t1a', 't1a-sg4.json.tmp'), null)
 })
 
-const made: string[] = []
-afterEach(() => {
-  for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true })
-})
-
 /** `json` written in a fresh folder; its path. */
 function written(json: unknown) {
-  const dir = mkdtempSync(join(tmpdir(), 'parity-timing-'))
-  made.push(dir)
-  const file = join(dir, 'file.json')
+  const file = join(scratchFolder('parity-timing'), 'file.json')
   writeFileSync(file, JSON.stringify(json))
   return file
 }
