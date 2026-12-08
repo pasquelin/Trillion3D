@@ -6,12 +6,12 @@ import {
   changedTypeErrors,
   excludes,
   parseProject,
-  projectProgram,
   readsDist,
   tsProjects,
   typeErrors,
 } from './ts-projects.ts'
 import { REPOSITORY_ROOT } from '../git/repository-files.ts'
+import { plantedProgram } from './ts-projects.fixture.ts'
 
 const refuse = () => assert.fail('no owner reads dist/: nothing to build')
 const project = (name: string) => parseProject(resolve(REPOSITORY_ROOT, name))
@@ -25,9 +25,12 @@ export async function pair(page: Page, names: ${names}): Promise<string> {
 `
 
 function errorsOf(names: string): string[] {
-  const file = resolve(REPOSITORY_ROOT, 'tests/gpu/renders/pair.gpu.ts')
-  const tools = project('tsconfig.tools.json')
-  return typeErrors(projectProgram(tools, [file], new Map([[file, proof(names)]])), REPOSITORY_ROOT)
+  const program = plantedProgram(
+    'tsconfig.tools.json',
+    'tests/gpu/renders/pair.gpu.ts',
+    proof(names),
+  )
+  return typeErrors(program, REPOSITORY_ROOT)
 }
 
 test('the changed-files gate refuses a type error in a changed GPU proof', () => {
