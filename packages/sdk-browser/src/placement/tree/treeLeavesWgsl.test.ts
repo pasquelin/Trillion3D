@@ -25,7 +25,7 @@ import {
 } from '../../geometry/dag/placement/placementTree.ts'
 import { generated, pair } from '../compose/composeDoubles.fixture.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
-import { largestAxisScale } from '../../../../math/src/vector/vector.ts'
+import { largestAxisScale, transformAffinePoint } from '../../../../math/src/vector/vector.ts'
 import { fromF64Words } from '../../../../math/src/float/bits.ts'
 import { PLACEMENT_FADE_SHIFT } from '../../geometry/dag/info/placementInfoLayout.ts'
 
@@ -111,7 +111,7 @@ test('an instance’s leaf holds its group’s ball and error as its world carri
     const m = roots[w].world.elements,
       [x, y, z, r] = parent!.sphere,
       scale = largestAxisScale(m)
-    const exact = [0, 1, 2].map((i) => m[i] * x + m[4 + i] * y + m[8 + i] * z + m[12 + i])
+    const exact = transformAffinePoint([0, 0, 0], m, x, y, z)
     const radius = r * scale,
       error = parent!.error * scale,
       far = maxOf(exact.map(Math.abs)) + radius
@@ -138,10 +138,7 @@ test('in a session that draws copies that fade, such a copy’s leaf holds the p
     wpoCentre: w === 5 || w === 6 ? centre : [0, 0, 0],
   }))
   const world = roots[5].world.elements
-  const point = [0, 1, 2].map(
-    (r) =>
-      world[r] * centre[0] + world[4 + r] * centre[1] + world[8 + r] * centre[2] + world[12 + r],
-  )
+  const point = transformAffinePoint([0, 0, 0], world, centre[0], centre[1], centre[2])
   const doubles = (leaf: number[][]) => leaf.map(([high, low]) => fromF64Words(high, low))
   for (const parented of [true, false]) {
     const stride = leafStride(parented),
