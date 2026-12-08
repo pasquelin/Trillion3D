@@ -12,7 +12,7 @@ import {
   runPageProof,
   type PageProofResult,
 } from '../../kit/device/enginePageProof.ts'
-import { assertJittered } from './underJitter.ts'
+import { assertJittered } from './underJitter.fixture.ts'
 import type { run } from './bounceUnderJitterPage.ts'
 
 /** The most the jittered frames' mean light may lie from the steady frames', as a share of it. */
