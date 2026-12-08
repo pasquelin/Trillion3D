@@ -2,6 +2,7 @@ import { appendAll } from '../../../../math/src/sequence/lists.ts'
 import { xorshiftRandom } from '../../../../math/src/sequence/random.ts'
 import { flatFaces, type FlatFaces } from './flatFaces.ts'
 import { createCoplanarLayers, type CoplanarFlush } from './coplanarLayers.ts'
+import { translationList } from '../../../../math/src/matrix/matrix4.fixture.ts'
 
 /** A placement of the tests: its faces (none for a line), the side it shows, where it stands, its order, whether it is
  *  hidden, and whether it is drawn over the faces it lies on (a line, `CoplanarSource.drawnOver`). */
@@ -19,7 +20,7 @@ export type Placed = {
 export function placedWorld(placed: Placed[]) {
   const matrix = (p: Placed) => {
     const [x, y, z] = p.at ?? [0, 0, 0]
-    return [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]
+    return translationList(x, y, z)
   }
   const layers = createCoplanarLayers({
     faces: (r) => (placed[r].hidden ? undefined : placed[r].faces),

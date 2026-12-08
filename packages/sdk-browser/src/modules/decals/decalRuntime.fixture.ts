@@ -10,6 +10,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { SlotGate } from '../../session/world/worldModules.ts'
 import { encodeDecalEmission, encodeDecals } from './decalFrame.ts'
+import { translationList } from '../../../../math/src/matrix/matrix4.fixture.ts'
 
 /** What a frame of the decals is drawn under besides its decals. */
 type Under = { diagnostic?: string; targets?: boolean; gate?: SlotGate }
@@ -59,7 +60,7 @@ export function decalImage({ device, rt, cam }: Frame) {
 }
 
 /** A decal's place `x` metres along X. */
-export const placed = (x: number) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1]
+export { translationList as placed }
 
 /** The compiles of the pipelines asked land. */
 export const landed = () => new Promise((resolve) => setTimeout(resolve, 20))
