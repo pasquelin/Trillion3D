@@ -159,15 +159,24 @@ export function createRasterExport(
       })
     return group!
   }
+  /** The export's kernel `stage` over the image, in a pass of its own (`descriptor`). */
+  const exported = (
+    steps: ComputeRun,
+    descriptor: GPUComputePassDescriptor,
+    stage: { get(): GPUComputePipeline | undefined },
+    input: GpuRasterInput,
+  ) => {
+    const compute = steps.pass(descriptor)
+    compute.setBindGroup(0, grouped(input))
+    dispatchExport(compute, stage, width, height)
+  }
   return {
     /** The shading masks of the closed image (`packShadingMask`), the bins' kernels' input. */
     mask: maskView,
     dispose: () => maskTexture.destroy(),
     /** The depth of the buffer, into the level zero the pyramid reduces; no identifier. */
     encodeDepth(steps: ComputeRun, input: GpuRasterInput) {
-      const compute = steps.pass(DEPTH_PASS)
-      compute.setBindGroup(0, grouped(input))
-      dispatchExport(compute, z.depth, width, height)
+      exported(steps, DEPTH_PASS, z.depth, input)
     },
     /** The closed image: the identifiers, then the scene's depth over the viewport `[w, h]`. */
     encodeClose(
@@ -176,9 +185,7 @@ export function createRasterExport(
       viewportWidth: number,
       viewportHeight: number,
     ) {
-      const compute = steps.pass(RESOLVE_PASS)
-      compute.setBindGroup(0, grouped(input))
-      dispatchExport(compute, z.ids, width, height)
+      exported(steps, RESOLVE_PASS, z.ids, input)
       sceneDepth(steps, input, viewportWidth, viewportHeight)
     },
   }
