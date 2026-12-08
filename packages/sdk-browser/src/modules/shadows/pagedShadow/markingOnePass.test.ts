@@ -21,7 +21,7 @@ import {
   type PagedShadowClearTarget,
 } from '../../../lighting/shadows/pagedShadow/markingWgsl.ts'
 import { createPagedShadowResources } from '../../../lighting/shadows/pagedShadow/resources.ts'
-import { recordingMarking } from './markingRecorder.fixture.ts'
+import { oneBinFrame, recordingMarking } from './markingRecorder.fixture.ts'
 import { pagedShadowLayout } from '../../../lighting/shadows/pagedShadow/layout.ts'
 import { pipelinesSettled } from '../../../lighting/deferred/compileLedger.ts'
 
@@ -82,19 +82,7 @@ test('the clears in their order, by the maps they walk: every map’s requests, 
 test('the marking records into the pass it is given: its clears, rects and coarse pages in order, the raster marks and rects between the clears', async () => {
   const { device, res, marking, steps, passWith } = recordingMarking()
   const pass = passWith({ end: () => void steps.push('end') })
-  const bin = { offset: 0, count: 1 },
-    none = { offset: 0, count: 0 }
-  const frame = {
-    mapCount: 1,
-    claimed: 1,
-    singleMaps: 1,
-    perspective: true,
-    perPage: {
-      ids: new Uint32Array(2),
-      all: [bin, none, none, none],
-      directionalOnly: [bin, none, none, none],
-    },
-  }
+  const frame = oneBinFrame()
   marking.encode(pass, frame)
   await pipelinesSettled(device)
   steps.length = 0
