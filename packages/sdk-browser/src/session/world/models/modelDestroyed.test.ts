@@ -11,7 +11,7 @@ import {
   watchPlacement,
 } from './loadedModel.ts'
 import { loadedModel, meshLinks } from './models.fixture.ts'
-import { cells, joined } from './modelJoin.fixture.ts'
+import { cells, joined, joinedTwice } from './modelJoin.fixture.ts'
 import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import { createWorldModels } from './models.ts'
 import { createWorldPoses } from '../poses/poses.ts'
@@ -102,11 +102,7 @@ test('forgotten, its rows are sent the session before the next frame, its world 
 })
 
 test('destroyed while no session runs, or before any world drew it, its rank is given back', async () => {
-  const { models, joins, session, members, add, first } = await joined()
-  const second = placeModel(first)
-  add(second)
-  joins.reconcile(members, session)
-  await joins.flying
+  const { models, joins, session, members, first, second } = await joinedTwice()
   // The session is gone — a lost device, an option —: the world forgets it all the same.
   second.destroy()
   members.delete(second)
@@ -120,11 +116,7 @@ test('destroyed while no session runs, or before any world drew it, its rank is 
 })
 
 test('a session that opens forgets the models destroyed since the last reconcile first', async () => {
-  const { joins, session, members, add, first } = await joined()
-  const second = placeModel(first)
-  add(second)
-  joins.reconcile(members, session)
-  await joins.flying
+  const { joins, members, first, second } = await joinedTwice()
   second.destroy()
   members.delete(second)
   joins.opened(members)
@@ -147,11 +139,7 @@ test('a session that closes lets go of the cells it holds of a model destroyed, 
 })
 
 test('a placement destroyed while a session opens on it is handed to that session, never parked untold', async () => {
-  const { joins, session, members, add, first, calls } = await joined()
-  const second = placeModel(first)
-  add(second)
-  joins.reconcile(members, session)
-  await joins.flying
+  const { joins, session, members, first, calls, second } = await joinedTwice()
   // The plan of a session that opens on both; the placement is destroyed, and a frame runs
   // before the session opened.
   joins.opened(members)
@@ -198,11 +186,7 @@ test('a placement two worlds drew gives its rank back once both forgot it', () =
 })
 
 test('a placement that left the scene, its session opened again, then destroyed, is forgotten', async () => {
-  const { joins, session, members, add, first } = await joined()
-  const second = placeModel(first)
-  add(second)
-  joins.reconcile(members, session)
-  await joins.flying
+  const { joins, session, members, first, second } = await joinedTwice()
   members.delete(second)
   joins.reconcile(members, session)
   joins.opened(members)
@@ -230,11 +214,7 @@ test('a placement a session opened with tells that world of its destroy', async 
 })
 
 test('its rows are hidden at its destroy, before any reconcile', async () => {
-  const { models, joins, session, members, add, first } = await joined()
-  const second = placeModel(first)
-  add(second)
-  joins.reconcile(members, session)
-  await joins.flying
+  const { models, first, second } = await joinedTwice()
   const rows = models.drawsOf(first).rowed[0]!.rows
   assert.equal(rows.live[1], 1)
   second.destroy()
@@ -242,11 +222,7 @@ test('its rows are hidden at its destroy, before any reconcile', async () => {
 })
 
 test('a session refusing its cells now keeps its rank until it takes them, asked again', async () => {
-  const { joins, session, members, add, first, calls } = await joined()
-  const second = placeModel(first)
-  add(second)
-  joins.reconcile(members, session)
-  await joins.flying
+  const { joins, session, members, first, calls, second } = await joinedTwice()
   const leave = session.leavePartitions!
   session.leavePartitions = () => {
     throw new Error('a capture is under way')
@@ -262,11 +238,7 @@ test('a session refusing its cells now keeps its rank until it takes them, asked
 })
 
 test('the cells a session refused go with it when the world opens again: the rank comes back', async () => {
-  const { joins, session, members, add, first } = await joined()
-  const second = placeModel(first)
-  add(second)
-  joins.reconcile(members, session)
-  await joins.flying
+  const { joins, session, members, first, second } = await joinedTwice()
   session.leavePartitions = () => {
     throw new Error('a capture is under way')
   }
