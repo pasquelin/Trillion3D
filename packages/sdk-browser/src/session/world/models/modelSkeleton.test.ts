@@ -1,6 +1,7 @@
 import '../../../wasm/sdkWasm.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { nearAll } from '../../../../../../tests/kit/assert/near.ts'
 import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
 import { Geometry } from '../../../../../sdk-core/src/world/geometry/geometry.ts'
@@ -82,8 +83,7 @@ function poseFrame(model: LoadedModel, ...nodes: Object3D[]) {
   poses.apply(scene, new Map(), noModels(), () => {})
 }
 
-const near = (a: readonly number[], b: readonly number[]) =>
-  a.length === b.length && a.every((value, i) => Math.abs(value - b[i]) < 1e-12)
+const near = (a: readonly number[], b: readonly number[]) => nearAll(a, b, 1e-12)
 
 test('a compiled model gives every node of its file at rest, whatever moved its placement since', () => {
   const { model, spine } = character()

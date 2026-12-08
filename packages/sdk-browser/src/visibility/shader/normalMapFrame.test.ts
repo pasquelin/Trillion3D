@@ -4,6 +4,7 @@
 // coat's own map, on stored tangents as on a frame rebuilt from the triangle.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { assertNear } from '../../../../../tests/kit/assert/near.ts'
 import { SHADE_SHADER } from './shadeWgsl.ts'
 import { PHYSICAL_RESOLVE_WGSL } from './physicalWgsl.ts'
 import { shadeHitProgram } from '../../modules/pathTracing/kit.fixture.ts'
@@ -126,16 +127,24 @@ test('the clear coat map takes the second factor of the frame it is bent in, as 
     record.coatNormalScale = scales
     return physicalValues(up, up, [0, 1, 0], [1, 0, 0], -1, 1, floor, stored).coatN
   }
-  const near = (a: number[], b: number[], what: string) =>
-    a.forEach((x, i) => assert.ok(Math.abs(x - b[i]!) < 1e-9, `${what}: ${a} against ${b}`))
   try {
     for (const stored of [true, false]) {
       const [x, y, z] = coatOf(stored, [1, 1, 1])
       assert.ok(Math.hypot(x!, y!) > 0.5, 'the coat leans')
       const own = stored ? [1, 1, -1] : [1, -1, 1]
       const other = stored ? [1, -1, 1] : [1, 1, -1]
-      near(coatOf(stored, own), [-x!, -y!, z!], `stored ${stored}: its own factor turned`)
-      near(coatOf(stored, other), [x!, y!, z!], `stored ${stored}: the other frame's turned`)
+      assertNear(
+        coatOf(stored, own),
+        [-x!, -y!, z!],
+        1e-9,
+        `stored ${stored}: its own factor turned`,
+      )
+      assertNear(
+        coatOf(stored, other),
+        [x!, y!, z!],
+        1e-9,
+        `stored ${stored}: the other frame's turned`,
+      )
     }
   } finally {
     coatTexel = TOWARD_U
