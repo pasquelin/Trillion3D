@@ -196,9 +196,11 @@ them; nothing of it runs in `test:gpu`.
 
 ### Chrome Proofs
 
-System Chrome proves absence of WebGPU (`world/no-webgpu`) and per-material fixtures on screen
+Chrome proves absence of WebGPU (`world/no-webgpu`) and per-material fixtures on screen
 (`webgpu/material-pixels`). Each is `tests/gpu/<area>/<name>.chrome.ts`, found and excluded by the
 same rule; run in a fresh headless Chrome (`tests/kit/device/onChrome.ts`) under the bench lock.
+Headless, that is Playwright's Chrome for Testing (`pnpm exec playwright install chromium`), not
+the system Chrome (#1635, the reason in `bench/runner/harness/chrome.ts`).
 
 ```bash
 pnpm run test:chrome                                                       # run all

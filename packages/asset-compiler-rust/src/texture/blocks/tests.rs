@@ -6,6 +6,8 @@ mod bc7_bytes;
 #[cfg(test)]
 pub(crate) mod etc2;
 #[cfg(test)]
+mod stored;
+#[cfg(test)]
 pub(crate) mod two_channel;
 use super::*;
 
