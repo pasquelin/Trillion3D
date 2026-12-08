@@ -4,6 +4,7 @@ import { composeAffine2, normalMatrix3 } from './matrix3.ts'
 import { linearPartDeterminant } from './matrix4.ts'
 import { lcgRandom } from '../sequence/random.ts'
 import { dotVector3 } from '../vector/vector.ts'
+import { near } from '../float/near.fixture.ts'
 
 /** The column-major 3×3 `n` times the vector `(x, y, z)`. */
 const timesMatrix3 = (
@@ -158,10 +159,9 @@ test('composeAffine2 scaling first: a point is scaled, turned by -rotation, then
     true,
   )
   const at = (u: number, v: number) => affinePoint(m, u, v)
-  const near = (got: number[], want: number[]) => got.every((x, k) => Math.abs(x - want[k]) < 1e-12)
   // (1, 0) → (2, 0) → (0, −2) → (0.25, −2.5); (0, 1) → (0, 3) → (3, 0) → (3.25, −0.5).
-  assert.ok(near(at(1, 0), [0.25, -2.5]), `${at(1, 0)}`)
-  assert.ok(near(at(0, 1), [3.25, -0.5]), `${at(0, 1)}`)
+  near(at(1, 0), [0.25, -2.5], 'at (1, 0)', 1e-12)
+  near(at(0, 1), [3.25, -0.5], 'at (0, 1)', 1e-12)
   const plain = composeAffine2(new Float64Array(9), { x: 0, y: 0 }, { x: 1, y: 1 }, 0, true)
   assert.ok(Object.is(plain[1], -0), 'the same -0 term')
 })
