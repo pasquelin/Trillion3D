@@ -1,8 +1,7 @@
 import { DEPTH_WRITTEN_WHOLE } from '../../scene/targetFormats.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
-import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { fullscreenDescriptor, preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
-import { FULLSCREEN_ENTRY } from '../../gpu/shader/fullscreenTriangle.ts'
 import { MARKED_DEPTH_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { boundGroups } from '../../gpu/bind/boundGroups.ts'
 import type { MarkedDepthTargets } from './markedDepthTargets.ts'
@@ -17,11 +16,14 @@ const pipelines = oncePerDevice((device) => {
   const code = module(device)
   const make = (entryPoint: string, targets: GPUColorTargetState[]) =>
     preparedPipeline(device, {
-      label: `${MARKED_DEPTH_PASS} ${entryPoint}`,
-      layout: 'auto',
-      vertex: { module: code, entryPoint: FULLSCREEN_ENTRY },
-      fragment: { module: code, entryPoint, targets },
-      primitive: { topology: 'triangle-list' },
+      ...fullscreenDescriptor(
+        device,
+        code,
+        'auto',
+        entryPoint,
+        targets,
+        `${MARKED_DEPTH_PASS} ${entryPoint}`,
+      ),
       depthStencil: DEPTH_WRITTEN_WHOLE,
     })
   return {
