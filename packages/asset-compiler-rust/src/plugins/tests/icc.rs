@@ -51,8 +51,15 @@ fn a_jpeg_or_psd_icc_profile_is_counted_unless_it_names_srgb() {
         ("psd", fixture("psd", "rgb-raw.psd"), with_resource),
     ] {
         assert!(notes(path, &base).is_empty(), "{path}: no profile");
-        assert_eq!(notes(path, &with(&base, OTHER)), vec![IGNORED], "{path}");
-        assert!(notes(path, &with(&base, SRGB)).is_empty(), "{path}");
+        assert_eq!(
+            notes(path, &with(&base, OTHER)),
+            vec![IGNORED],
+            "{path}: other profile"
+        );
+        assert!(
+            notes(path, &with(&base, SRGB)).is_empty(),
+            "{path}: sRGB profile"
+        );
     }
 }
 
