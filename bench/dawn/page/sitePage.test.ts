@@ -3,12 +3,12 @@
 // sources import (`#engine/…`) the measured checkout's, never the site's pinned one.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { pageFile, pageModules } from './page.ts'
 import { engineImport, readSiteOnEngine, siteOf, siteRuntime } from './sitePage.ts'
+import { tree } from './tree.fixture.ts'
 
 /** The site's runtime build, as the site writes its list. */
 const BUILD = `import { build } from 'esbuild'
@@ -27,17 +27,6 @@ const COMMON = { bundle: true }
 
 /** The address of the file at `path`. */
 const href = (path: string) => pathToFileURL(path).href
-
-/** Writes `files` under a fresh folder, removed after the test; the folder. */
-function tree(t: TestContext, files: Record<string, string>) {
-  const root = mkdtempSync(join(tmpdir(), 'bench-site-'))
-  t.after(() => rmSync(root, { recursive: true, force: true }))
-  for (const [path, text] of Object.entries(files)) {
-    mkdirSync(dirname(join(root, path)), { recursive: true })
-    writeFileSync(join(root, path), text)
-  }
-  return root
-}
 
 /** A site's tree beside an engine's: its page, its build's list, its pinned engine. */
 function sites(t: TestContext) {

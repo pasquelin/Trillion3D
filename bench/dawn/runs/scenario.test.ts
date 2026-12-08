@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import { cameraAt, createPlayer, readScenario, type Segment } from './scenario.ts'
 import { controls } from '../../kit/controls.ts'
 import { onClick } from '../../kit/pointer.ts'
+import { near } from '../../../packages/math/src/float/near.fixture.ts'
 
 /** A fresh registry of the page's panels for one test. */
 function freshPanels(t: TestContext) {
@@ -96,20 +97,15 @@ const HOME: NonNullable<Segment['camera']>['from'] = {
 }
 
 /** `a` and `b` within a micrometre, number by number. */
-const near = (a: readonly number[], b: readonly number[]) =>
-  assert.ok(
-    a.every((v, k) => Math.abs(v - b[k]) < 1e-6),
-    `${a} is not ${b}`,
-  )
 
 test('a turn sweeps the sight about the eye, to the right, back where it began, its height kept', () => {
   const turn = { from: HOME, turns: 1 }
-  near(cameraAt(turn, 0).target, HOME.target)
-  near(cameraAt(turn, 0.25).target, [112, 1.7, 12])
-  near(cameraAt(turn, 0.5).target, [0, 1.7, 124])
-  near(cameraAt(turn, 1).target, HOME.target)
-  near(cameraAt(turn, 0.5).position, HOME.position)
-  near(cameraAt({ from: HOME }, 0.5).target, HOME.target)
+  near(cameraAt(turn, 0).target, HOME.target, 1e-6)
+  near(cameraAt(turn, 0.25).target, [112, 1.7, 12], 1e-6)
+  near(cameraAt(turn, 0.5).target, [0, 1.7, 124], 1e-6)
+  near(cameraAt(turn, 1).target, HOME.target, 1e-6)
+  near(cameraAt(turn, 0.5).position, HOME.position, 1e-6)
+  near(cameraAt({ from: HOME }, 0.5).target, HOME.target, 1e-6)
 })
 
 test('a whole turn over a segment of 121 frames is 3° a frame, from its first frame to its last', () => {
@@ -121,7 +117,7 @@ test('a whole turn over a segment of 121 frames is 3° a frame, from its first f
     const step = ((headings[i] - headings[i - 1] + 3 * Math.PI) % (2 * Math.PI)) - Math.PI
     assert.ok(Math.abs(step - Math.PI / 60) < 1e-9, `frame ${i}: ${step} rad`)
   }
-  near(looked.at(-1)!, HOME.target)
+  near(looked.at(-1)!, HOME.target, 1e-6)
 })
 
 /** The key a keyboard event names. */

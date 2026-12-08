@@ -1,24 +1,13 @@
 // What the bench's own code reads of the engine is found by its imports, every one reached; under
 // another commit, the run names what its tree holds otherwise and its own changes, and a ghost run
 // whose mask reads a module the commit holds otherwise is refused by name.
-import test, { type TestContext } from 'node:test'
+import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { differingFrom, instrumentLines, readsOf } from './instrumentReads.ts'
-
-/** A tree of `files` (repository path → text). */
-function tree(t: TestContext, files: Record<string, string>) {
-  const root = mkdtempSync(join(tmpdir(), 'instrument-'))
-  t.after(() => rmSync(root, { recursive: true, force: true }))
-  for (const [path, text] of Object.entries(files)) {
-    mkdirSync(join(root, dirname(path)), { recursive: true })
-    writeFileSync(join(root, path), text)
-  }
-  return root
-}
+import { tree } from './tree.fixture.ts'
 
 test('every engine and kit module the instrument reaches is found, through the engine’s own imports', (t) => {
   const root = tree(t, {
