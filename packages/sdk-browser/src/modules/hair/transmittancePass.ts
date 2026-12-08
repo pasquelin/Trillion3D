@@ -9,13 +9,8 @@ import { coverageMapBinds } from './coverageMapPass.ts'
 import { hairMsaaPass, msaaBinds } from './msaaPass.ts'
 import { HAIR_MSAA_SAMPLES, HAIR_MSAA_VIS_FORMAT } from './msaaWgsl.ts'
 import { boundGroups } from '../../gpu/bind/boundGroups.ts'
-import type { DrawnInstance } from './ribbonBinds.ts'
-import {
-  CLEAR_TARGETS_WGSL,
-  RESOLVE_WGSL,
-  SEGMENT_VERTICES,
-  TRANSMITTANCE_WGSL,
-} from './transmittanceWgsl.ts'
+import { drawRibbons, type DrawnInstance } from './ribbonBinds.ts'
+import { CLEAR_TARGETS_WGSL, RESOLVE_WGSL, TRANSMITTANCE_WGSL } from './transmittanceWgsl.ts'
 import {
   HAIR_COVERAGE_FORMAT,
   HAIR_NODE_INDEX_FORMAT,
@@ -295,10 +290,7 @@ export function encodeTransmittance(
     1,
     targets.binds.frame(device, pipelines.draw, frame.viewBuffer, frame.depthView, bits),
   )
-  for (const instance of drawn) {
-    pass.setBindGroup(0, instance.group(pipelines.draw))
-    pass.draw(instance.pointCount * SEGMENT_VERTICES)
-  }
+  drawRibbons(pass, pipelines.draw, drawn)
   pass.end()
   if (!bits || !pipelines.resolve) return
   const resolve = encoder.beginComputePass(RESOLVE_PASS)
