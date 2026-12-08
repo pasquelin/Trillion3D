@@ -13,7 +13,8 @@ import { material } from '../../../packages/sdk-core/src/world/material/index.ts
 import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
 import { object } from '../../../packages/sdk-browser/src/api/objectFamily.ts'
 import type { ChartEngine } from './chart.ts'
-import { dressed, freshPanels } from './charts.fixture.ts'
+import { freshPanels } from '../controls.fixture.ts'
+import { dressed, panelled } from './charts.fixture.ts'
 import { bounceRooms } from './bounce-rooms.ts'
 import { bounceRoomsPieces, type Hole } from './bounceRoomsShell.ts'
 import { AJAR } from './bounceRoomsSealed.ts'
@@ -140,9 +141,7 @@ test('the load lays the repeats up and down, every building moves, and the pause
 // Mutant: a late building's lamps cast whatever the switch, red on the repeat laid with the
 // shadows off.
 test('a building laid with the shadows off casts none', async (t) => {
-  freshPanels(t)
-  const { world, dressed: chart } = await dressed(t, bounceRooms)
-  controls(bounceRooms.controls!, chart.onChange)
+  const { world } = await panelled(t, bounceRooms)
   pressControl('shadows', false)
   pressControl('load', 6)
   const lamps: { castShadow?: boolean; isLight?: boolean }[] = []

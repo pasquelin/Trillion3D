@@ -6,8 +6,8 @@
 // lamp reaching into the glowing room; every lamp that moves `movable`.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { controls, pressControl } from '../controls.ts'
-import { dressed, freshPanels } from './charts.fixture.ts'
+import { pressControl } from '../controls.ts'
+import { panelled } from './charts.fixture.ts'
 import type { ChartWorld } from './chart.ts'
 import { MANY_LIGHTS_STATIONS, manyLights } from './many-lights.ts'
 import {
@@ -33,10 +33,8 @@ function lightsOf(world: ChartWorld) {
 }
 
 /** The hall dressed, its controls told, the tour off at its first station. */
-async function hall(t: Parameters<typeof dressed>[0]) {
-  freshPanels(t)
-  const { world, dressed: chart } = await dressed(t, manyLights)
-  controls(manyLights.controls!, chart.onChange)
+async function hall(t: Parameters<typeof panelled>[0]) {
+  const { world } = await panelled(t, manyLights)
   pressControl('tour', false)
   return world
 }
@@ -159,7 +157,7 @@ type Lit = ChartWorld['scene']['children'][number] & {
 const boxOf = (node: Lit) => worldBox(node.geometry!, node.matrixWorld)
 
 /** The hall's shapes and their boxes, its first station's load laid. */
-async function shapesOf(t: Parameters<typeof dressed>[0]) {
+async function shapesOf(t: Parameters<typeof panelled>[0]) {
   const world = await hall(t)
   world.render()
   world.scene.updateMatrixWorld(true)

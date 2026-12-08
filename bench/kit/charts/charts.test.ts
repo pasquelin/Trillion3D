@@ -17,7 +17,8 @@ import { car } from './car.ts'
 import { cube } from './cube.ts'
 import { atSpeed, ghostMotions, SPEEDS } from './ghost.ts'
 import { isGhost, type ChartPose } from './chart.ts'
-import { dressed, freshPanels, STEP_MS } from './charts.fixture.ts'
+import { freshPanels } from '../controls.fixture.ts'
+import { dressed, STEP_MS } from './charts.fixture.ts'
 
 const FOLDER = 'bench/kit/charts'
 /** Where a chart's proof stands: a GPU proof on Dawn, or the checker of a play of its page in a

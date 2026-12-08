@@ -4,9 +4,9 @@
 import type { TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { DEFAULT_NEAR } from '../../../packages/math/src/projection/camera.ts'
-import { controls, pressControl } from '../controls.ts'
+import { pressControl } from '../controls.ts'
 import type { Chart, ChartWorld, Vec3 } from './chart.ts'
-import { dressed, freshPanels } from './charts.fixture.ts'
+import { panelled } from './charts.fixture.ts'
 import type { Station } from './hard.ts'
 import { firstCrossing, solidsOf, within, type Matrix, type Node } from './tourSolids.fixture.ts'
 import { sweptBoxes } from './tourSweep.fixture.ts'
@@ -48,9 +48,7 @@ export function onScreen(
 
 /** `chart` dressed in a headless world, its panel told, at the load a page opens at. */
 async function opened(t: TestContext, chart: Chart) {
-  freshPanels(t)
-  const { world, dressed: chartDressed } = await dressed(t, chart)
-  controls(chart.controls!, chartDressed.onChange)
+  const { world } = await panelled(t, chart)
   const [least, most] = chart.controls!.load as readonly number[]
   return { world, least: least!, most: most! }
 }

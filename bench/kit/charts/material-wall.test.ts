@@ -4,8 +4,8 @@
 // without the pictures made by code and with them.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { controls, pressControl } from '../controls.ts'
-import { dressed, freshPanels, headlessWorld } from './charts.fixture.ts'
+import { pressControl } from '../controls.ts'
+import { panelled } from './charts.fixture.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
@@ -39,9 +39,7 @@ const materialsOf = (world: ChartWorld) =>
 
 /** The wall dressed in a headless world, its panel told, the clock run three images. */
 async function wall(t: TestContext) {
-  freshPanels(t)
-  const { world, dressed: chart } = await dressed(t, materialWall)
-  controls(materialWall.controls!, chart.onChange)
+  const { world } = await panelled(t, materialWall)
   for (let tick = 0; tick < 3; tick++) world.render()
   return world
 }
@@ -105,10 +103,14 @@ test('no lamp of the studio reaches the furnace', async (t) => {
 // Mutant: the textured shelf reading `texture` unguarded, red without it; its maps never worn, red
 // with it.
 test('the wall dresses without the pictures made by code and wears them where handed', async (t) => {
-  freshPanels(t)
-  const world = await headlessWorld(t)
-  const chart = materialWall.dress(world, { geometry, light, material, math, object, texture })
-  controls(materialWall.controls!, chart.onChange)
+  const { world } = await panelled(t, materialWall, {
+    geometry,
+    light,
+    material,
+    math,
+    object,
+    texture,
+  })
   world.render()
   const worn = (field: string) =>
     [...materialsOf(world)].filter((m) => (m as Record<string, unknown>)[field]).length
