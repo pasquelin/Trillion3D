@@ -3,11 +3,10 @@
 // step's contacts — so written live (`jolt_restitution`) it is the next step's, no body made again.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { BODY_INDEX, POSE_WORDS } from '../../../../sdk-core/src/physics/layout.ts'
 import { CommandWriter } from '../../../../sdk-core/src/physics/commands.ts'
 import { PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
-import { startModule, type Module } from '../module.fixture.ts'
+import { poseOf, startModule, type Module } from '../module.fixture.ts'
 import { body, id } from '../records.fixture.ts'
 
 /** m/s a box lands at: past the default threshold's speed (10 m/s² × 1/60 s), short of 2 m/s. */
@@ -30,14 +29,9 @@ function rig(jolt: Module) {
   return () => {
     writer.teleport(1, [0, 0.4995, 0], [0, 0, 0, 1])
     writer.velocity(1, [0, -SPEED, 0])
-    const count = jolt.step(writer.take(), PHYSICS_STEP)
-    const words = jolt.poses(count),
-      floats = new Float32Array(words.buffer, words.byteOffset, words.length)
-    const at = Array.from({ length: count }, (_, r) => r * POSE_WORDS).find(
-      (r) => (words[r] & BODY_INDEX) === 1,
-    )
-    assert.ok(at !== undefined, 'the box is posed')
-    return Math.round(floats[at + 9] * 100) / 100 + 0
+    const pose = poseOf(jolt, jolt.step(writer.take(), PHYSICS_STEP), 1)
+    assert.ok(pose, 'the box is posed')
+    return Math.round(pose[9] * 100) / 100 + 0
   }
 }
 
