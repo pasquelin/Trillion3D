@@ -77,8 +77,7 @@ pub(super) fn cells(directory: &Path) -> Vec<Value> {
     records.into_values().collect()
 }
 
-/// The nodes of the cell file `record` names in `directory`, as that file lists them: each one's
-/// core parent, its mesh and its pose.
+/// The nodes of the cell file `record` names in `directory`: core parent, mesh and pose of each.
 pub(super) fn record_nodes(directory: &Path, record: &Value) -> Vec<Value> {
     let file = read_json(&directory.join(record["url"].as_str().expect("url")));
     file["nodes"].as_array().expect("nodes").clone()
@@ -86,8 +85,10 @@ pub(super) fn record_nodes(directory: &Path, record: &Value) -> Vec<Value> {
 
 /// Every node the cells of the tables in `directory` place, cell after cell (`record_nodes`).
 pub(in crate::tests) fn cell_nodes(directory: &Path) -> Vec<Value> {
-    (cells(directory).iter())
-        .flat_map(|record| record_nodes(directory, record))
+    let records = cells(directory);
+    records
+        .iter()
+        .flat_map(|r| record_nodes(directory, r))
         .collect()
 }
 
