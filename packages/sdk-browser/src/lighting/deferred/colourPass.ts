@@ -81,10 +81,13 @@ export async function createSurfaceColourPass(device: GPUDevice, view: GPUBuffer
 /** The lit image's pass, its image `loadOp` (cleared, or kept as it is: the same image's pass begun again after a draw the pass could
  *  not hold), plain or with the toon data's two targets, which the lights add to, loaded as the image is. */
 function litPasses(loadOp: GPULoadOp) {
-  const plain = clearedColourTarget(SURFACE_COLOUR_PASS)
-  plain.target.loadOp = loadOp
-  const toon = clearedColourTarget(SURFACE_COLOUR_PASS)
-  toon.target.loadOp = loadOp
+  const begun = () => {
+    const made = clearedColourTarget(SURFACE_COLOUR_PASS)
+    made.target.loadOp = loadOp
+    return made
+  }
+  const plain = begun(),
+    toon = begun()
   const data = [0, 1].map(() => ({ ...toon.target }))
   toon.descriptor.colorAttachments = [toon.target, ...data]
   return { plain, toon: { ...toon, data } }
