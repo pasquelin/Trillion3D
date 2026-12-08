@@ -18,7 +18,7 @@ import { createWorld } from '../../../packages/sdk-browser/src/session/world/wor
 import { lastFrameOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
 import type { FrameMetrics } from '../../../packages/sdk-core/src/contracts/metrics.ts'
-import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
+import { autoKernel, computeReadback } from '../../kit/device/computeReadback.ts'
 import { FEATURE } from '../../../packages/sdk-browser/src/gpu/core/gpuCaps.ts'
 import {
   VIS_FRAGMENT,
@@ -97,11 +97,6 @@ async function readTargets(
   visibility: GPUTexture,
 ) {
   const [width, height] = [ids.width, ids.height]
-  const bytes = 3 * 4 * width * height
-  const out = device.createBuffer({
-    size: bytes,
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
-  })
   const module = device.createShaderModule({
     code: `@group(0) @binding(0) var ids:texture_2d<u32>;
 @group(0) @binding(1) var depth:texture_depth_2d;
@@ -116,29 +111,15 @@ async function readTargets(
  out[2u*n+i]=textureLoad(vis,p.xy,0).r;
 }`,
   })
-  const pipeline = await device.createComputePipelineAsync({
-    layout: 'auto',
-    compute: { module, entryPoint: 'main' },
-  })
-  const group = device.createBindGroup({
-    layout: pipeline.getBindGroupLayout(0),
-    entries: [
-      { binding: 0, resource: ids.createView() },
-      { binding: 1, resource: depth.createView() },
-      { binding: 2, resource: visibility.createView() },
-      { binding: 3, resource: { buffer: out } },
-    ],
-  })
-  const encoder = device.createCommandEncoder()
-  const pass = encoder.beginComputePass()
-  pass.setPipeline(pipeline)
-  pass.setBindGroup(0, group)
-  pass.dispatchWorkgroups(ceilDiv(width, 8), ceilDiv(height, 8))
-  pass.end()
-  device.queue.submit([encoder.finish()])
-  const words = await readGpuBuffer(device, out, bytes)
-  out.destroy()
-  if (!words) throw new Error('the targets were not read back')
+  const words = Uint32Array.from(
+    await computeReadback(
+      device,
+      await device.createComputePipelineAsync(autoKernel(module)),
+      3 * 4 * width * height,
+      [ceilDiv(width, 8), ceilDiv(height, 8)],
+      { inputs: [ids.createView(), depth.createView(), visibility.createView()], words: 'u32' },
+    ),
+  )
   const n = width * height
   return {
     ids: words.slice(0, n),
