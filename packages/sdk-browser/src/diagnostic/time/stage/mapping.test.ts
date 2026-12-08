@@ -19,54 +19,63 @@ function collect(s: GpuPassTimings | null | undefined) {
   return deposits
 }
 
-test('two passes of the same stage sum into one deposit', () => {
-  const deposits = collect(
-    sample([
+// Each case: the passes of a sample, then the deposits its stages take.
+for (const [name, passes, deposits] of [
+  [
+    'two passes of the same stage sum into one deposit',
+    [
       { name: 'Trillion3D visibility primary', gpuMs: 1 },
       { name: 'Trillion3D visibility secondary', gpuMs: 2 },
-    ]),
-  )
-  assert.deepEqual(deposits, [['geometry', 3]])
-})
-
-test('a pass with an unknown label joins no stage', () => {
-  const deposits = collect(
-    sample([
+    ],
+    [['geometry', 3]],
+  ],
+  [
+    'a pass with an unknown label joins no stage',
+    [
       { name: 'never-seen pass', gpuMs: 5 },
       { name: 'Trillion3D visibility primary', gpuMs: 1 },
-    ]),
-  )
-  assert.deepEqual(deposits, [['geometry', 1]])
-  assert.equal(gpuPassStageOf('never-seen pass'), undefined)
-})
-
-test('an unmeasured pass invalidates the whole stage, never a partial sum', () => {
-  const alreadyValid = collect(
-    sample([
+    ],
+    [['geometry', 1]],
+  ],
+  [
+    'an unmeasured pass after a measured one invalidates the whole stage, never a partial sum',
+    [
       { name: 'Trillion3D visibility primary', gpuMs: 1 },
       { name: 'Trillion3D visibility secondary', gpuMs: null },
-    ]),
-  )
-  assert.deepEqual(alreadyValid, [])
-
-  const alreadyInvalid = collect(
-    sample([
+    ],
+    [],
+  ],
+  [
+    'an unmeasured pass before a measured one invalidates the whole stage',
+    [
       { name: 'Trillion3D visibility secondary', gpuMs: null },
       { name: 'Trillion3D visibility primary', gpuMs: 1 },
-    ]),
-  )
-  assert.deepEqual(alreadyInvalid, [])
-})
-
-test('a pass the driver skipped counts 0 on its stage, never voiding it', () => {
-  // A tiled GPU skips an empty pass (`unwritten-timestamps`): it ran nothing.
-  const skipped = collect(
-    sample([
+    ],
+    [],
+  ],
+  [
+    // A tiled GPU skips an empty pass (`unwritten-timestamps`): it ran nothing.
+    'a pass the driver skipped counts 0 on its stage, never voiding it',
+    [
       { name: 'Trillion3D visibility primary', gpuMs: 1 },
       { name: 'Trillion3D visibility secondary', gpuMs: null, reason: 'unwritten-timestamps' },
-    ]),
-  )
-  assert.deepEqual(skipped, [['geometry', 1]])
+    ],
+    [['geometry', 1]],
+  ],
+  [
+    'the three transparent passes sum onto their stage, never onto geometry',
+    [
+      { name: 'Trillion3D transparents', gpuMs: 2 },
+      { name: 'Trillion3D blend responsiveness', gpuMs: 3 },
+      { name: 'Trillion3D transparent compaction', gpuMs: 1 },
+    ],
+    [['transparents', 6]],
+  ],
+] as [string, GpuPassTimings['passes'], [string, number][]][])
+  test(name, () => assert.deepEqual(collect(sample(passes)), deposits))
+
+test('an unknown label names no stage', () => {
+  assert.equal(gpuPassStageOf('never-seen pass'), undefined)
 })
 
 test('a missing sample deposits no stage', () => {
@@ -74,36 +83,29 @@ test('a missing sample deposits no stage', () => {
   assert.deepEqual(collect(undefined), [])
 })
 
-test('directLightTimings reads the three durations by label, null if the pass is absent', () => {
-  const timings = directLightTimings(
-    sample([
+// Each case: the passes of a sample, then the direct light's durations read of it.
+for (const [name, passes, timings] of [
+  [
+    'directLightTimings reads the three durations by label, null if the pass is absent',
+    [
       { name: PAGED_SHADOW_PASS, gpuMs: 2 },
       { name: LIGHT_TILES_PASS, gpuMs: 3 },
-    ]),
-  )
-  assert.deepEqual(timings, {
-    gpuLightListsMs: 3,
-    gpuShadowsMs: 2,
-    gpuLightingMs: null,
-  })
-})
-
-test('direct lighting keeps its values even when another stage is invalidated', () => {
-  const timings = directLightTimings(
-    sample([
+    ],
+    { gpuLightListsMs: 3, gpuShadowsMs: 2, gpuLightingMs: null },
+  ],
+  [
+    'direct lighting keeps its values even when another stage is invalidated',
+    [
       { name: PAGED_SHADOW_PASS, gpuMs: 2 },
       { name: LIGHT_TILES_PASS, gpuMs: 3 },
       { name: SURFACE_COLOUR_PASS, gpuMs: 4 },
       { name: 'Trillion3D visibility primary', gpuMs: null },
       { name: 'Trillion3D empty surfaces', gpuMs: 1 },
-    ]),
-  )
-  assert.deepEqual(timings, {
-    gpuLightListsMs: 3,
-    gpuShadowsMs: 2,
-    gpuLightingMs: 4,
-  })
-})
+    ],
+    { gpuLightListsMs: 3, gpuShadowsMs: 2, gpuLightingMs: 4 },
+  ],
+] as [string, GpuPassTimings['passes'], ReturnType<typeof directLightTimings>][])
+  test(name, () => assert.deepEqual(directLightTimings(sample(passes)), timings))
 
 test('the bench reference reads the same direct-light durations as the engine', () => {
   const s = sample([
@@ -114,17 +116,6 @@ test('the bench reference reads the same direct-light durations as the engine', 
   ])
   assert.deepEqual(referenceDirectLightTimings(s), directLightTimings(s))
   assert.equal(directLightTimings(s).gpuShadowsMs, 5)
-})
-
-test('the three transparent passes sum onto their stage, never onto geometry', () => {
-  const deposits = collect(
-    sample([
-      { name: 'Trillion3D transparents', gpuMs: 2 },
-      { name: 'Trillion3D blend responsiveness', gpuMs: 3 },
-      { name: 'Trillion3D transparent compaction', gpuMs: 1 },
-    ]),
-  )
-  assert.deepEqual(deposits, [['transparents', 6]])
 })
 
 // The Shadows stage spans the paged shadow maps' passes, by their prefix, and no other pass.
