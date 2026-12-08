@@ -28,10 +28,8 @@ on:
       - packages/sdk-node/src/messages/messages.json
       - tests/fixtures/formats/**
       - tests/fixtures/physics/**
-      - packages/physics-jolt-wasm/cook/**
-      - packages/physics-jolt-wasm/src/**
-      - packages/physics-jolt-wasm/CMakeLists.txt
-      - packages/physics-jolt-wasm/JoltPhysics
+      # The physics module's pin (Trillion3D-Physics, a submodule: a diff shows its pointer alone).
+      - packages/physics-jolt-wasm
       - packages/compiler/**
       - .cargo/**
       - scripts/native/compiler-*.ts
@@ -103,7 +101,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          submodules: true
+          submodules: recursive
       - uses: ./.github/actions/node
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -137,7 +135,7 @@ jobs:
         with:
           ref: ${{ github.base_ref }}
           path: base
-          submodules: true
+          submodules: recursive
       - uses: ./.github/actions/node
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2

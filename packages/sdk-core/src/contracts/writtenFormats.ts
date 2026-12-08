@@ -348,7 +348,7 @@ export const ANIMATION_BANK_LOOPING = 1
 
 /**
  * The Jolt commit the engine's physics module is built from: the pin of the submodule
- * `packages/physics-jolt-wasm/JoltPhysics`, read from the index as the compiler's cook reads
- * the submodule head (`build.rs`).
+ * `JoltPhysics` inside the physics module (`packages/physics-jolt-wasm`, itself a submodule),
+ * read from the module's index as the compiler's cook reads the submodule head (`build.rs`).
  */
 export const JOLT_COMMIT = '6a985659a781c5a196b8f34a8394b2ccf6a9e1cc'

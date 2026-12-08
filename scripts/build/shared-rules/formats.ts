@@ -4,8 +4,8 @@
 // section, the world roots' products and the animation banks, and
 // `packages/sdk-core/src/contracts/writtenFormats.ts` carries them to the readers, which re-export
 // the ones their module is the home of.
-import { posix } from 'node:path'
-import { REPOSITORY_ROOT } from '../../git/repository-files.ts'
+import { join, posix } from 'node:path'
+import { OWN_SUBMODULE, REPOSITORY_ROOT } from '../../git/repository-files.ts'
 import { comment, header } from './statements.ts'
 import { type RustConstant, rustConstants } from './rust.ts'
 import { git } from '../../git/git-paths.ts'
@@ -93,15 +93,15 @@ const TEST_ONLY = new Set(['CULLING_RECORD_FLOATS'])
 
 const joltDoc = [
   "The Jolt commit the engine's physics module is built from: the pin of the submodule",
-  "`packages/physics-jolt-wasm/JoltPhysics`, read from the index as the compiler's cook reads",
-  'the submodule head (`build.rs`).',
+  '`JoltPhysics` inside the physics module (`packages/physics-jolt-wasm`, itself a submodule),',
+  "read from the module's index as the compiler's cook reads the submodule head (`build.rs`).",
 ]
 
-/** The commit the index pins the Jolt submodule to. */
+/** The commit the physics module's index pins its Jolt submodule to. */
 function joltCommit() {
-  const entry = git(REPOSITORY_ROOT, 'ls-files', '-s', 'packages/physics-jolt-wasm/JoltPhysics')
-  const commit = entry.split(/\s+/)[1]
-  if (!/^[0-9a-f]{40}$/.test(commit ?? '')) throw new Error('the Jolt submodule has no pin')
+  const physics = join(REPOSITORY_ROOT, OWN_SUBMODULE)
+  const commit = git(physics, 'rev-parse', ':JoltPhysics')
+  if (!/^[0-9a-f]{40}$/.test(commit)) throw new Error('the Jolt submodule has no pin')
   return commit
 }
 

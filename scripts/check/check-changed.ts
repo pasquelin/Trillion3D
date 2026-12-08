@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs'
+import { basename } from 'node:path'
 import { reachesChanged, relatedTests } from './affected-tests.ts'
 import {
   changedSteps,
@@ -12,11 +13,17 @@ import {
 import { goldenChecks } from '../native/golden-checks.ts'
 import { heavyStep } from '../native/heavy-lock.ts'
 import { pnpmCommand } from '../lint/only-pnpm.ts'
-import { changedFiles, repositoryFiles } from '../git/repository-files.ts'
+import {
+  changedFiles,
+  OWN_SUBMODULE,
+  ownSubmoduleFiles,
+  repositoryFiles,
+  requireOwnSubmodule,
+} from '../git/repository-files.ts'
 import { run } from './run.ts'
 import { compileCaches } from '../native/scene-caches.ts'
 import { changedTypeErrors, tsProjects } from './ts-projects.ts'
-import { runUnitTests } from './unit-tests.ts'
+import { isUnitTest, runUnitTests } from './unit-tests.ts'
 
 // `pnpm run check:changed`, the one local gate: the gates of `validate` on the changed files, and
 // the unit tests the change can affect (`scripts/check/affected-tests.ts`), capped and run one heavy step
@@ -46,9 +53,23 @@ async function main(): Promise<void> {
   // A changed reference value runs the golden tests that read it, Rust and TypeScript: a reader
   // not yet added to the index (untracked, not ignored) is a candidate too.
   const golden = withTests ? goldenChecks(changed, paths) : { crates: [], tests: [] }
+  // A moved pin of the physics module runs its own tests, which git lists as none of the tree's,
+  // and the tree's tests that read its files by path or name it, which no import ties to it.
+  const pinMoved = withTests && changed.has(OWN_SUBMODULE)
+  if (pinMoved) requireOwnSubmodule()
+  const readsModule = (text: string) =>
+    text.includes(`${basename(OWN_SUBMODULE)}/`) || text.includes('OWN_SUBMODULE')
+  const physicsTests = pinMoved
+    ? [
+        ...ownSubmoduleFiles().filter(isUnitTest),
+        ...[...files]
+          .filter(([file, text]) => isUnitTest(file) && readsModule(text))
+          .map(([file]) => file),
+      ]
+    : []
   const testFiles = !withTests
     ? []
-    : [...new Set([...relatedTests(files, changed), ...golden.tests])]
+    : [...new Set([...relatedTests(files, changed), ...golden.tests, ...physicsTests])]
   console.log(`Changed files: ${existing.length}; related tests: ${testFiles.length}`)
   const linted = existing.filter((file) => sourcePattern.test(file))
   const probed =

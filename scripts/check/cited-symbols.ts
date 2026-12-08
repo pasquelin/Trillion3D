@@ -9,6 +9,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, posix } from 'node:path'
 import { gitPathsSync } from '../git/git-paths.ts'
+import { isOwnSubmoduleFile } from '../git/repository-files.ts'
 import { appendAll } from '../../packages/math/src/sequence/lists.ts'
 
 /** A half-open range of a text. */
@@ -142,12 +143,31 @@ function declarationFiles(folder: string) {
     .map((file) => join(folder, file))
 }
 
+/** A file of code, whose names the gates read: a Markdown or a JSON file declares nothing. */
+const CODE_FILE = /\.(?:[cm]?ts|wgsl|rs|cpp|cc|hpp|h)$/
+
+/** The folders whose content the own-names gate reads. */
+const CONTENT_ROOT = /^(?:packages|scripts|tests|bench|docs)\//
+/** Third-party sources, kept as their authors published them. */
+const VENDORED = /^packages\/asset-compiler-rust\/vendor\//
+/** Whether the own-names gate reads `file`'s content, its own files aside: code, Markdown or JSON
+ *  under the content roots, vendored sources left out. The rename's report counts as the gate does. */
+export const readsContent = (file: string) =>
+  CONTENT_ROOT.test(file) &&
+  (CODE_FILE.test(file) || /\.(?:md|json)$/.test(file)) &&
+  !VENDORED.test(file)
+
+/** Whether a submodule's `file` is our own code, read whole: the physics module's
+ *  (Trillion3D-Physics, `isOwnSubmoduleFile`), the Jolt nested in it aside, a library's, read by
+ *  its headers alone as any other submodule's. */
+const isOwnSubmoduleCode = (file: string) => CODE_FILE.test(file) && isOwnSubmoduleFile(file)
+
 /** The tree's own names: what the code of `texts` declares (a Markdown or a JSON file declares
- *  nothing), what its submodules' headers declare, and the names of its files and of its
- *  submodules' (a backticked `SpringPart.h` of the physics library is no citation). With
- *  `libraries`, the names the gate also takes for ours (`used`): every identifier and word the
- *  code of `texts` and of the submodules' headers holds, what the type libraries declare, and
- *  `libraries`, the names of the libraries and formats our docs cite. */
+ *  nothing), what its submodules' headers and its own physics module's code declare, and the
+ *  names of its files and of its submodules' (a backticked `SpringPart.h` of the physics library
+ *  is no citation). With `libraries`, the names the gate also takes for ours (`used`): every
+ *  identifier and word the code of `texts` and of those submodule files holds, what the type
+ *  libraries declare, and `libraries`, the names of the libraries and formats our docs cite. */
 export function knownNames(
   root: string,
   files: readonly string[],
@@ -169,7 +189,11 @@ export function knownNames(
   }
   const own = new Set(files)
   for (const file of nested) {
-    if (own.has(file) || !/\.(?:h|hpp)$/.test(file) || !existsSync(join(root, file))) continue
+    const read = isOwnSubmoduleCode(file) || /\.(?:h|hpp)$/.test(file)
+    // The tree's files are read from `texts`; the physics module's, which a caller lists among
+    // `files` but may leave out of `texts`, still declare names.
+    const listed = isOwnSubmoduleFile(file) ? texts.has(file) : own.has(file)
+    if (listed || !read || !existsSync(join(root, file))) continue
     const text = readFileSync(join(root, file), 'utf8')
     addDeclared(text, declared)
     if (used) addUsed(text, file, used)

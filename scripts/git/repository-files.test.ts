@@ -4,7 +4,13 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { git } from './git-paths.ts'
-import { addedLines, changedFiles } from './repository-files.ts'
+import {
+  addedLines,
+  changedFiles,
+  OWN_SUBMODULE,
+  OWN_SUBMODULE_LIBRARY,
+  ownSubmoduleFiles,
+} from './repository-files.ts'
 
 // Behaviour: every gate reads one list of the branch's files, a renamed file under both its names
 // and a new file not yet added: a gate never judges a rename the other gates miss.
@@ -61,4 +67,17 @@ test('the lines a diff adds are ranges of the file as it stands, a removal touch
       ],
     ]),
   )
+})
+
+// Behaviour: the physics module, a submodule git lists no file of, is still the tree's own code to
+// the gates and the unit suite, its nested library never; a tree without it checked out has none.
+test("the own submodule's files are listed under its path, its nested library left out", (t) => {
+  const files = ownSubmoduleFiles()
+  if (!files.length) return t.skip('the physics submodule is not checked out')
+  assert.ok(files.includes(`${OWN_SUBMODULE}/src/layout.h`))
+  assert.ok(files.every((file) => file.startsWith(OWN_SUBMODULE + '/')))
+  assert.ok(!files.some((file) => file.startsWith(OWN_SUBMODULE_LIBRARY)))
+  const bare = mkdtempSync(join(tmpdir(), 'own-submodule-'))
+  t.after(() => rmSync(bare, { recursive: true }))
+  assert.deepEqual(ownSubmoduleFiles(bare), [])
 })

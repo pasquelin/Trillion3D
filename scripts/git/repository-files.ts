@@ -44,6 +44,37 @@ export function repositoryFiles(directory = REPOSITORY_ROOT): string[] | null {
   ]
 }
 
+/** Our own submodule, the physics module (Trillion3D-Physics): its files are the tree's own code,
+ *  which `repositoryFiles` does not list, git listing no submodule's content. */
+export const OWN_SUBMODULE = 'packages/physics-jolt-wasm'
+/** The library nested in `OWN_SUBMODULE`, Jolt, a library's code and never ours. */
+export const OWN_SUBMODULE_LIBRARY = `${OWN_SUBMODULE}/JoltPhysics`
+
+/** Whether the tree's `file` is our own submodule's, not its nested library's. */
+export const isOwnSubmoduleFile = (file: string) =>
+  file.startsWith(OWN_SUBMODULE + '/') && !(file + '/').startsWith(OWN_SUBMODULE_LIBRARY + '/')
+
+/** Stops a tool that reads or writes `OWN_SUBMODULE` with the one command that checks it out, when
+ *  it is not: a clone without `--recurse-submodules` leaves its folder empty. */
+export function requireOwnSubmodule(directory = REPOSITORY_ROOT): void {
+  // Its nested library too: an init without `--recursive` leaves Jolt's folder empty.
+  if (
+    ![OWN_SUBMODULE, OWN_SUBMODULE_LIBRARY].every((path) =>
+      existsSync(resolve(directory, path, '.git')),
+    )
+  )
+    throw new Error(
+      `${OWN_SUBMODULE} (Trillion3D-Physics) is not checked out: run \`git submodule update --init --recursive\`.`,
+    )
+}
+
+/** The maintained files of `OWN_SUBMODULE`, tracked or new, as paths of the repository at
+ *  `directory`, its nested library left out; none while the submodule is not checked out. */
+export function ownSubmoduleFiles(directory = REPOSITORY_ROOT): string[] {
+  const inner = repositoryFiles(resolve(directory, OWN_SUBMODULE)) ?? []
+  return inner.map((file) => `${OWN_SUBMODULE}/${file}`).filter(isOwnSubmoduleFile)
+}
+
 /** The base a branch is compared with: the one the pre-push hook names, else `develop`. */
 const BASE_REF = process.env.TRILLION3D_BASE_REF ?? 'develop'
 

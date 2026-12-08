@@ -2,8 +2,8 @@
 
 `npm install trillion3d` brings the Node adapter and its machine's compiler. In a checkout,
 `pnpm run build:native` builds it into `packages/asset-compiler-rust/target/release/`; the physics
-cook links native Jolt from the pinned submodule, so the build needs CMake, a C++17 compiler and
-`git submodule update --init`.
+cook links native Jolt from the pinned submodules, so the build needs CMake, a C++17 compiler and
+`git submodule update --init --recursive`.
 
 ## Platform packages
 

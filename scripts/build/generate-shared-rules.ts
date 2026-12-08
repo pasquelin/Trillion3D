@@ -45,7 +45,7 @@ import { meshImprintsAbiRust } from './shared-rules/meshImprints.ts'
 import { objectDefaultsTs } from './shared-rules/objectDefaults.ts'
 import { physicsLayoutHeader } from './shared-rules/layout.ts'
 import { physicsCookRulesRust } from './shared-rules/physicsCook.ts'
-import { REPOSITORY_ROOT } from '../git/repository-files.ts'
+import { REPOSITORY_ROOT, requireOwnSubmodule } from '../git/repository-files.ts'
 import { pageEncoderAbiTs, pageFormatTs, runtimeCutAbiTs } from './shared-rules/pageFormat.ts'
 import { ragdollAbiRust } from './shared-rules/ragdoll.ts'
 import { ragdollTuningDocsTs } from './shared-rules/ragdollTuningDocs.ts'
@@ -101,6 +101,8 @@ const outputs: Record<string, () => string> = {
   'packages/sdk-core/src/world/fields/worldOptionTables.ts': worldOptionTablesTs,
 }
 
+// Three of the printed files are the physics submodule's: write none into an empty folder.
+requireOwnSubmodule()
 const stale: string[] = []
 for (const [path, print] of Object.entries(outputs)) {
   const text = await formatted(path, print())

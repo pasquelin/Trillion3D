@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { join } from 'node:path'
 import { foreignSymbolHits } from './own-names-hits.ts'
 import { knownNames } from './cited-symbols.ts'
 import { LIBRARY_NAMES } from './own-names-terms.ts'
@@ -52,4 +53,11 @@ test('a name the code uses, or its end from an inner capital, is ours; a word of
   for (const name of ['rayTracedShadowsPointLights', 'PointLights', 'WorldNormal', 'UsdLux'])
     assert.ok(used?.has(name), name)
   for (const name of ['GetFooBar', 'GetBarBaz']) assert.equal(used?.has(name), false, name)
+})
+
+test("the physics module's code declares names though a caller lists it without its text", () => {
+  const root = join(import.meta.dirname, '..', '..')
+  const layout = 'packages/physics-jolt-wasm/src/layout.h'
+  const { declared } = knownNames(root, [layout], new Map())
+  assert.ok(declared.has('ShapeKind'))
 })

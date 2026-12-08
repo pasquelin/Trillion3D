@@ -58,11 +58,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      # The physics' pinned Jolt: the names gate tells its files' names from foreign ones
-      # (`check-own-names.ts`).
+      # The physics module (Trillion3D-Physics) and the Jolt pinned inside it: the names gate tells
+      # their names from foreign ones (`check-own-names.ts`).
       - uses: actions/checkout@v7
         with:
-          submodules: true
+          submodules: recursive
       - uses: ./.github/actions/node
       # `format:check` covers the Rust sources too, and rustfmt alone needs no build cache.
       - uses: dtolnay/rust-toolchain@stable
@@ -78,10 +78,13 @@ jobs:
     timeout-minutes: 10
     steps:
       # The whole history: the bundle-size gate judges the files a change moved from its base
-      # (`check-bundle-size.ts`, `TRILLION3D_BASE_REF`), which a shallow checkout lacks.
+      # (`check-bundle-size.ts`, `TRILLION3D_BASE_REF`), which a shallow checkout lacks. The
+      # physics module's tests are the tools' too (`tsconfig.tools.json`, `check:tools-types`); the
+      # Jolt nested in it, which no gate of this job reads, stays out.
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          submodules: true
       - uses: ./.github/actions/node
       - run: pnpm run validate --group typescript
         env:
@@ -95,10 +98,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
-      # The compiler links native Jolt from the pinned submodule (`physics-cook`, `build.rs`).
+      # The compiler links native Jolt from the pinned submodules (`physics-cook`, `build.rs`).
       - uses: actions/checkout@v7
         with:
-          submodules: true
+          submodules: recursive
       - uses: dtolnay/rust-toolchain@stable
         id: rust
         with:
@@ -149,7 +152,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          submodules: true
+          submodules: recursive
       - uses: ./.github/actions/node
       - uses: dtolnay/rust-toolchain@stable
         id: rust

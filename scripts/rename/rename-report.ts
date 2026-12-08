@@ -5,6 +5,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join, posix } from 'node:path'
 import { appendAll } from '../../packages/math/src/sequence/lists.ts'
+import { readsContent } from '../check/cited-symbols.ts'
 import { renameText } from './rename-text.ts'
 import { exportedNames } from './rename-kept.ts'
 import { OUTPUT_ONLY, SDK_EXPORTS, TABLE_KINDS } from './rename-delta-names.ts'
@@ -145,17 +146,10 @@ type Gate = {
 }
 type Allowance = { allow: (hits: readonly Hit[], allowed?: readonly object[]) => { kept: Hit[] } }
 
-/** What the own-names gate reads, as it reads it. */
-const GATE_ROOT = /^(?:packages|scripts|tests|bench|docs)\//
-const GATE_TYPE = /\.(?:[cm]?ts|wgsl|rs|cpp|cc|hpp|h|md|json)$/
-const VENDORED = /^packages\/asset-compiler-rust\/vendor\//
 const OWN = 'scripts/rename/'
+/** What the own-names gate reads, by its own rule (`readsContent`). */
 const counted = (file: string) =>
-  GATE_ROOT.test(file) &&
-  GATE_TYPE.test(file) &&
-  !VENDORED.test(file) &&
-  !NEVER.includes(file) &&
-  !file.startsWith(OWN)
+  readsContent(file) && !NEVER.includes(file) && !file.startsWith(OWN)
 
 /** The gate's hits on the tree before and after the run (this script's own folder left out), or
  *  null where the tree has no gate. */
