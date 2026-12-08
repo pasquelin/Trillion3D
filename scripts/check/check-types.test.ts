@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { PROJECT_MEMORY_CEILING, projectFaults, readCheck } from './check-types.ts'
+import { inTscProcess } from './tsc-process.fixture.ts'
 
 /** What `tsc --noEmit --pretty false --extendedDiagnostics` prints: `errors`, then its figures. */
 const printed = (memoryKb: number, errors = '') => `${errors}Files:                        13335
@@ -28,4 +29,27 @@ test('errors are said before the figures, and a check that never says its memory
     projectFaults('p.json', "error TS5083: Cannot read file 'p.json'.\n", false).join('\n'),
     /error TS5083[\s\S]*p\.json: tsc said no memory used/,
   )
+})
+
+test('a project whose tsc is killed is a fault of its own, and the next projects are checked', () => {
+  const { result, tsc } = inTscProcess(
+    `import { checkTypes } from '${import.meta.resolve('./check-types.ts')}'
+globalThis.result = ['tsconfig.core.json', 'tsconfig.browser.json'].map(checkTypes)`,
+    {
+      status: null,
+      signal: 'SIGABRT',
+      stdout: '',
+      stderr: 'FATAL ERROR: JavaScript heap out of memory',
+    },
+  )
+  assert.deepEqual(
+    tsc.map(([project]) => project),
+    ['tsconfig.core.json', 'tsconfig.browser.json'],
+    'every project is checked',
+  )
+  for (const faults of result as string[][])
+    assert.match(
+      faults.join('\n'),
+      /tsc --noEmit --extendedDiagnostics failed \(SIGABRT\)[\s\S]*heap out of memory/,
+    )
 })
