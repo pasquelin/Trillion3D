@@ -8,6 +8,7 @@ import { onDemand } from './onDemand.ts'
 import { link } from '../../geometry/cluster/connectivity.ts'
 import { outcome, server } from '../../geometry/cluster/checked.fixture.ts'
 import { fetchFailed } from './onDemand.fixture.ts'
+import { hungAddress } from '../../geometry/cluster/hungAddress.fixture.ts'
 
 /** The family `name` loaded over an origin answering `answers`, its import throwing what `fails`
  *  gives its attempt, counted from 1 — its module where it gives nothing —, led `ms` till it is
@@ -140,13 +141,7 @@ test(
   { timeout: 10_000 },
   async (t) => {
     const url = 'https://silent.example/dist/trillion3d-markCode-X.js'
-    t.mock.method(globalThis, 'fetch', (asked: string, init: RequestInit = {}) =>
-      String(asked).startsWith(url)
-        ? new Promise((_, reject) =>
-            init.signal?.addEventListener('abort', () => reject(new TypeError('Failed to fetch'))),
-          )
-        : Promise.resolve(new Response(null)),
-    )
+    hungAddress(t, url)
     let imports = 0
     const code = onDemand(
       'tyre marks',

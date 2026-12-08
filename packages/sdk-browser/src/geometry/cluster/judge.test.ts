@@ -7,6 +7,7 @@ import { link } from './connectivity.ts'
 import { checked } from './checked.ts'
 import { outcome, platform, server, violation } from './checked.fixture.ts'
 import { forgetPolicy } from './policyRefusals.ts'
+import { hungAddress } from './hungAddress.fixture.ts'
 
 test(
   'a read’s address that answers its probe late, after its origin, is judged by it: CORS or refused, never a block',
@@ -68,13 +69,7 @@ test(
   { timeout: 10_000 },
   async (t) => {
     const url = 'https://dropped-address.example/data/a.bin'
-    t.mock.method(globalThis, 'fetch', (asked: string, init: RequestInit = {}) =>
-      String(asked).startsWith(url)
-        ? new Promise((_, reject) =>
-            init.signal?.addEventListener('abort', () => reject(new TypeError('Failed to fetch'))),
-          )
-        : Promise.resolve(new Response(null)),
-    )
+    hungAddress(t, url)
     const began = performance.now()
     assert.equal(await link.judge('https://dropped-address.example', url), 'origin')
     assert.ok(performance.now() - began < 5_000)
