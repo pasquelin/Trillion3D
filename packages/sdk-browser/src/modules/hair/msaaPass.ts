@@ -17,9 +17,8 @@ import {
 } from './msaaWgsl.ts'
 import { clearSamplesPipeline, type HairBandBuffers } from './rasterPass.ts'
 import { boundGroups } from '../../gpu/bind/boundGroups.ts'
-import type { DrawnInstance } from './ribbonBinds.ts'
+import { drawRibbons, type DrawnInstance } from './ribbonBinds.ts'
 import type { HairTiles } from './tilesPass.ts'
-import { SEGMENT_VERTICES } from './transmittanceWgsl.ts'
 import {
   HAIR_ALL_TILES_DISPATCH,
   HAIR_ALL_TILES_DRAW,
@@ -223,10 +222,7 @@ export function encodeHairMsaa(
       1,
       targets.msaaBinds.draw(device, draw, frame.viewBuffer, undefined, undefined),
     )
-    for (const instance of drawn) {
-      render.setBindGroup(0, instance.group(draw))
-      render.draw(instance.pointCount * SEGMENT_VERTICES)
-    }
+    drawRibbons(render, draw, drawn)
     render.end()
     const compute = encoder.beginComputePass(RESOLVE_PASS)
     compute.setPipeline(resolve)
