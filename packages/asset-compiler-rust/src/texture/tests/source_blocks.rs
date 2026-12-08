@@ -59,18 +59,23 @@ fn level_file(dir: &Path, sha: &str, kind: AtlasKind, level: u32, file: &str) ->
     fs::read(native.join(level_path(sha, kind, level, file))).expect("level file")
 }
 
-#[test]
-fn a_bc7_base_colour_keeps_its_blocks_in_its_level_file() {
-    let dir = scratch("texture-preview", "source-blocks-bc7");
-    let blocks = noise(32 * 32, 7, true);
-    fs::write(dir.join("leaf.dds"), dds(98, 128, 1, &blocks)).expect("write");
+/// The previews of a scene whose one material takes `leaf.dds` as its base colour.
+fn stage_leaf(dir: &Path) -> Vec<TexturePreview> {
     let g = json!({
         "materials": [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}],
         "meshes": [{"primitives": [{"attributes": {}, "material": 0}]}],
         "textures": [{"source": 0}],
         "images": [{"uri": "leaf.dds"}],
     });
-    let (previews, _) = stage_scene(&dir, &g);
+    stage_scene(dir, &g).0
+}
+
+#[test]
+fn a_bc7_base_colour_keeps_its_blocks_in_its_level_file() {
+    let dir = scratch("texture-preview", "source-blocks-bc7");
+    let blocks = noise(32 * 32, 7, true);
+    fs::write(dir.join("leaf.dds"), dds(98, 128, 1, &blocks)).expect("write");
+    let previews = stage_leaf(&dir);
     assert_eq!(previews[0].baked_levels, 1);
     let written = level_file(&dir, &previews[0].sha256, AtlasKind::Color, 0, "bc7");
     assert_eq!(written, tile_records(&blocks, 128, 128, BLOCK_CELL));
@@ -90,13 +95,7 @@ fn a_bc7_chain_keeps_every_whole_level_across_its_tiles_and_its_tail() {
         })
         .collect();
     fs::write(dir.join("leaf.dds"), dds(98, side, 10, &levels.concat())).expect("write");
-    let g = json!({
-        "materials": [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}],
-        "meshes": [{"primitives": [{"attributes": {}, "material": 0}]}],
-        "textures": [{"source": 0}],
-        "images": [{"uri": "leaf.dds"}],
-    });
-    let (previews, _) = stage_scene(&dir, &g);
+    let previews = stage_leaf(&dir);
     let preview = &previews[0];
     // 512, 256 and 128 in level files, 64 down to 1 in the tail.
     assert_eq!(preview.baked_levels, 3);
