@@ -3,7 +3,7 @@
 // or taken apart, the doors of a WebAssembly memory included; read in its home and in a test module.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { findings } from './lintText.fixture.ts'
+import { assertFound, findings } from './lintText.fixture.ts'
 import { MEMORY_DOORS } from './lint-buffers.ts'
 import { SUN_HOME } from './lint-lights.ts'
 
@@ -15,14 +15,13 @@ const APART =
   '  const { forwardDirectionalSlot } = store\n  return forwardDirectionalSlot\n}\n'
 
 test('the raw sun is refused in the browser engine, read as a member or taken apart', async () => {
-  for (const code of [MEMBER, APART])
-    for (const path of ['packages/sdk-browser/src/modules/fog/planted.ts', ...MEMORY_DOORS])
-      assert.equal((await findings(code, path, RULE)).length, 1, `${code} in ${path}`)
+  const paths = ['packages/sdk-browser/src/modules/fog/planted.ts', ...MEMORY_DOORS]
+  await assertFound({ member: MEMBER, apart: APART }, paths, true, RULE)
 })
 
 test('the raw sun is read in its home and in a test module', async () => {
-  for (const path of [SUN_HOME, 'packages/sdk-browser/src/modules/fog/planted.test.ts'])
-    assert.deepEqual(await findings(MEMBER, path, RULE), [], path)
+  const paths = [SUN_HOME, 'packages/sdk-browser/src/modules/fog/planted.test.ts']
+  await assertFound({ member: MEMBER }, paths, false, RULE)
 })
 
 test('the home of the raw sun still refuses a WebAssembly memory', async () => {
