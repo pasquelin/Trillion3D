@@ -19,44 +19,38 @@ import { usablePostProgram } from '../../post/materials/postProgram.ts'
 import { usableGraphSlot } from '../../lighting/lightPattern/graphSlot.ts'
 import { usableDecalProgram } from '../../modules/decals/kit.fixture.ts'
 import { preparedPastCompiler } from './compilerWait.fixture.ts'
+import { constantGraph } from './tinted.fixture.ts'
 
 /** The code the test serves for the family: the engine's own. */
 const graphCode = () => import('./graphCode.ts')
-
-/** A graph of `domain` that gives a constant colour on `output`. */
-function constant(domain: Parameters<typeof material.graph>[0], output: string) {
-  const graph = material.graph(domain)
-  graph.output(output as never, graph.constant(1, 0.5, 0.25) as never)
-  return graph
-}
 
 /** Each domain's scene: the context it is drawn with, and, where one reads it, whether its graph's
  *  program is usable once the preparation ended. */
 const DOMAINS: Record<string, () => { context: Partial<EngineContext>; usable?: () => boolean }> = {
   decal() {
     const sceneDecals = createSceneDecalStore()
-    sceneDecals.add({ id: 'decal', graph: constant('deferredDecal', 'baseColor') })
+    sceneDecals.add({ id: 'decal', graph: constantGraph('deferredDecal', 'baseColor') })
     const [decal] = sceneDecals.values
     return { context: { sceneDecals }, usable: () => !!usableDecalProgram(decal) }
   },
   fog() {
     const sceneVolumes = createSceneFogVolumeStore()
-    sceneVolumes.add({ id: 'smoke', graph: constant('volume', 'emissive') })
+    sceneVolumes.add({ id: 'smoke', graph: constantGraph('volume', 'emissive') })
     return { context: { sceneVolumes } }
   },
   volume() {
     const sceneDensityVolumes = createSceneDensityVolumeStore()
-    sceneDensityVolumes.add({ id: 'cloud', source: 0, graph: constant('volume', 'emissive') })
+    sceneDensityVolumes.add({ id: 'cloud', source: 0, graph: constantGraph('volume', 'emissive') })
     return { context: { sceneDensityVolumes } }
   },
   post() {
     const effects = new EffectChain()
-    const post = material.postProcess({ graph: constant('postProcess', 'emissive') })
+    const post = material.postProcess({ graph: constantGraph('postProcess', 'emissive') })
     effects.blendables.add(post)
     return { context: { effects }, usable: () => !!usablePostProgram(post) }
   },
   lamp() {
-    const lamp = material.lightPattern({ graph: constant('lightPattern', 'emissive') })
+    const lamp = material.lightPattern({ graph: constantGraph('lightPattern', 'emissive') })
     const sceneLights = sunAnd({
       ...SUN,
       id: 'lamp',
