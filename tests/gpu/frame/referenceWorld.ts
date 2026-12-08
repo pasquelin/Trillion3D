@@ -227,7 +227,9 @@ export function flat(world: ReturnType<typeof createWorld>, curve = false) {
   world.exposure = 1
   if (!curve) world.toneMapping = 'none'
   world.vignette = 0
+  // The local exposure pulls each pixel toward the light around it (a contrast of 1 is neutral).
   world.exposureSettings = { localExposureHighlightContrast: 1, localExposureShadowContrast: 1 }
+  // The bloom adds a share of every pixel's light to its neighbours', a flat background included.
   world.bloom = { bloomQuality: 'off' }
 }
 

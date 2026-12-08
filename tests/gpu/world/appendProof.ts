@@ -10,6 +10,7 @@ import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
 import { settleBy } from './proofWorld.ts'
+import { flat } from '../frame/referenceWorld.ts'
 
 export type World = ReturnType<typeof createWorld>
 
@@ -107,13 +108,7 @@ export function flatWorld(background: string, settings: Parameters<typeof create
     ...settings,
   })
   const ready = world.ready.then(() => {
-    world.exposure = 1
-    world.toneMapping = 'none'
-    world.vignette = 0
-    // The local exposure pulls each pixel toward the light around it (a contrast of 1 is neutral).
-    world.exposureSettings = { localExposureHighlightContrast: 1, localExposureShadowContrast: 1 }
-    // The bloom adds a share of every pixel's light to its neighbours', a flat background included.
-    world.bloom = { bloomQuality: 'off' }
+    flat(world)
     world.scene.background = math.color(background)
   })
   return { world, canvas, ready }
