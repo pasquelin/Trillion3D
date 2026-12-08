@@ -15,6 +15,7 @@ import {
 import { createWebgpuParticles, type SeenView } from './webgpuParticles.ts'
 import { poolOf } from './particleDraw.fixture.ts'
 import { SORT_STEP } from './depthSortWgsl.ts'
+import { rounded } from './drawScope.fixture.ts'
 import { POOL_SORT_STAGES } from '../../../gpu/sort/sort.ts'
 import { destroyRetired } from '../../../gpu/core/frameRetire.ts'
 import {
@@ -189,8 +190,7 @@ test('a local pool sorts from the eye and the view turned into its frame', async
   const words = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4)
   const slot = (words.length / 64 - 1) * 64,
     at = SORT_STEP.at
-  const read = (from: number) =>
-    [...words.subarray(slot + from, slot + from + 3)].map((x) => Math.round(x * 1e5) / 1e5 + 0)
+  const read = (from: number) => rounded([...words.subarray(slot + from, slot + from + 3)])
   // The eye (0, 2, 3) from the emitter, turned back: (−3, 2, 0); the view's −x, its −z.
   assert.deepEqual(
     [read(at.eye), read(at.forward)],
