@@ -55,6 +55,9 @@ function reading(
 }
 const READ_FOG = { baseDensity: 0.01, falloff: 0, volumetric: { reach: 20, startAt: 4 } }
 type Lookup = { fogVolumeLookup: (toward: number[]) => number[] }
+/** The volume's lookup over the reading `r` (`reading`), the shipped text run as shipped. */
+const runOf = (r: ReturnType<typeof reading>) =>
+  fogRun<Lookup>(READ_FOG, ['fogVolumeLookup'], { resources: r.resources, fogView: r.fogView })
 
 test('a surface reads the volume at its pixel and its depth, the fog before it left to the analytic law', () => {
   const { taps, found, resources, fogView } = reading(READ_FOG.volumetric)
@@ -94,10 +97,7 @@ test('a pass that draws the whole image reads the volume at its pixel, a translu
   const toward = [2, 1, -10]
   const read = (translucent: boolean) => {
     const r = reading(READ_FOG.volumetric, {}, undefined, translucent)
-    fogRun<Lookup>(READ_FOG, ['fogVolumeLookup'], {
-      resources: r.resources,
-      fogView: r.fogView,
-    }).fogVolumeLookup(toward)
+    runOf(r).fogVolumeLookup(toward)
     return r.taps[0]
   }
   const ndc = [toward[0] / (10 * CAM.half[0]), toward[1] / (10 * CAM.half[1])]
@@ -111,10 +111,7 @@ test('a pass that draws the whole image reads the volume at its pixel, a translu
   const textures = image(CAM).grid
   const smaller = { grid: { ...textures, x: 15, y: 9 }, resource: textures }
   const r = reading(READ_FOG.volumetric, {}, undefined, true, smaller)
-  fogRun<Lookup>(READ_FOG, ['fogVolumeLookup'], {
-    resources: r.resources,
-    fogView: r.fogView,
-  }).fogVolumeLookup(toward)
+  runOf(r).fogVolumeLookup(toward)
   near(r.taps[0].slice(0, 2), [uv[0] * 0.75, uv[1] * 0.75], 'the share of the textures', 1e-5)
 })
 
@@ -123,10 +120,7 @@ test('the read jitter moves a pixel’s read by the hash of the pixel and of the
   const jitter = 3
   const run = (settings: Parameters<typeof image>[2], translucent = false, more = {}) => {
     const r = reading(READ_FOG.volumetric, settings, undefined, translucent, more)
-    fogRun<Lookup>(READ_FOG, ['fogVolumeLookup'], {
-      resources: r.resources,
-      fogView: r.fogView,
-    }).fogVolumeLookup(toward)
+    runOf(r).fogVolumeLookup(toward)
     return r
   }
   const plain = run({})
@@ -212,11 +206,7 @@ test('the filter of the read: one trilinear tap, four and eight cubic ones throu
       undefined,
       trilinear,
     )
-    const run = fogRun<Lookup>(READ_FOG, ['fogVolumeLookup'], {
-      resources: r.resources,
-      fogView: r.fogView,
-    })
-    near(run.fogVolumeLookup([2, 1, -10]), r.found, `${filtering} of a flat volume`, 1e-6)
+    near(runOf(r).fogVolumeLookup([2, 1, -10]), r.found, `${filtering} of a flat volume`, 1e-6)
     return r.taps.length
   }
   assert.deepEqual([taps('trilinear'), taps('bicubic'), taps('tricubic')], [1, 4, 8])
@@ -229,11 +219,7 @@ test('the cubic read filters the depth through the second tap of its slice, the 
   const ramp = (uvw: number[]) => [uvw[2] * uvw[2], 0, 0, 1]
   const read = (filtering: 'bicubic' | 'tricubic') => {
     const r = reading(READ_FOG.volumetric, { volumetricFogReadFilter: filtering }, ramp)
-    const run = fogRun<Lookup>(READ_FOG, ['fogVolumeLookup'], {
-      resources: r.resources,
-      fogView: r.fogView,
-    })
-    return run.fogVolumeLookup([2, 1, -10])[0]
+    return runOf(r).fogVolumeLookup([2, 1, -10])[0]
   }
   const z = sliceAtDepth(10, sliceParams(4, 24, 32, 8)) / 8
   const at = z * 8 + 0.5
