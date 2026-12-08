@@ -11,15 +11,13 @@ import type { GltfDocument } from './document.ts'
 import { accessorValues, exported, pictureOf, readGlb } from './glb.fixture.ts'
 import { texture } from '../../materials/live/index.ts'
 import { textureRgba } from '../../materials/texture/rawTexels.ts'
+import { patternBytes } from '../../../../../tests/kit/device/patternImage.ts'
 
 /** The texel at column `x`, row `y` from the top of the pictures below: red, green, blue apart. */
 const texel = (x: number, y: number) => [10 * x + y, 100 + 10 * x + y, 200 - 10 * x - y, 255]
 /** A `width` × `height` picture in memory of `texel`s, sampled flipped or not. */
 function picture(width: number, height: number, flipY: boolean) {
-  const data = new Uint8Array(width * height * 4)
-  for (let y = 0; y < height; y++)
-    for (let x = 0; x < width; x++) data.set(texel(x, y), (y * width + x) * 4)
-  const t = new Texture({ data, width, height }, 'data', 'rgba')
+  const t = new Texture({ data: patternBytes(width, height, texel), width, height }, 'data', 'rgba')
   t.flipY = flipY
   return t
 }
