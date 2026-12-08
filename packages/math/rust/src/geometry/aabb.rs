@@ -22,13 +22,14 @@ pub fn merge_aabb<const N: usize>(
 }
 
 /// A box grown by points in the width `$float`, written once for both widths: a site accumulating
-/// `f32` does not go through `f64`.
-///
-/// `$extend` extends the box by a point, the box reduced to the point (`merge_aabb` of the point
-/// with itself, by `$lower` and `$upper`); `$of` is the box of `points`, low bounds at `+∞` and
-/// high at `−∞` when there is none, each point taken in order by `$extend`.
+/// `f32` does not go through `f64`. Each call carries the doc of its two functions.
 macro_rules! point_boxes {
-    ($extend:ident, $of:ident, $float:ty, $lower:ident, $upper:ident) => {
+    (
+        $(#[$extend_doc:meta])* $extend:ident,
+        $(#[$of_doc:meta])* $of:ident,
+        $float:ty, $lower:ident, $upper:ident
+    ) => {
+        $(#[$extend_doc])*
         #[inline]
         pub fn $extend<const N: usize>(
             low: &mut [$float; N],
@@ -41,6 +42,7 @@ macro_rules! point_boxes {
             }
         }
 
+        $(#[$of_doc])*
         #[inline]
         pub fn $of<const N: usize>(
             points: impl IntoIterator<Item = [$float; N]>,
@@ -53,8 +55,25 @@ macro_rules! point_boxes {
         }
     };
 }
-point_boxes!(extend_aabb, aabb_of, f64, lower, upper);
-point_boxes!(extend_aabb_f32, aabb_of_f32, f32, lower_f32, upper_f32);
+point_boxes!(
+    /// Extends bounding box by point: box reduced to point (`merge_aabb` of the point with itself).
+    extend_aabb,
+    /// The box of `points`: low bounds at `+∞` and high at `−∞` when there is none, each point taken
+    /// in order by `extend_aabb`.
+    aabb_of,
+    f64,
+    lower,
+    upper
+);
+point_boxes!(
+    /// `extend_aabb` in single precision: a site accumulating `f32` does not go through `f64`.
+    extend_aabb_f32,
+    /// `aabb_of` in single precision, by `extend_aabb_f32`.
+    aabb_of_f32,
+    f32,
+    lower_f32,
+    upper_f32
+);
 
 /// The box of `boxes`, each merged in order by `merge_aabb`: low bounds at `+∞` and high at `−∞`
 /// when there is none.

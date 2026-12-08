@@ -216,11 +216,14 @@ pub(crate) type Stats<const N: usize> = [Lane<N>; 15];
 /// A symmetric matrix's ten values, of `N` matrices.
 type Covariance<const N: usize> = [Lane<N>; 10];
 
-/// Lane by lane, written once: `$x` is lane `$lane` of `a`, and `$body` that lane's result.
+/// Lane by lane, written once: `$x` is lane `$lane` of `a`, and `$body` that lane's result. Each
+/// function carries its own doc.
 macro_rules! lanes {
     ($(
+        $(#[$doc:meta])*
         $vis:vis fn $name:ident($($arg:ident: $ty:ty),*) = |$x:ident, $lane:ident| $body:expr;
     )*) => {$(
+        $(#[$doc])*
         #[inline(always)]
         $vis fn $name<const N: usize>(a: Lane<N> $(, $arg: $ty)*) -> Lane<N> {
             let mut out = [0.0; N];
@@ -232,16 +235,23 @@ macro_rules! lanes {
         }
     )*};
 }
-// `add_value` and `mul_value` take a value, not an array of it: on Darwin `[value; N]` is a call to
-// `memset_pattern16`, far dearer than the sum it feeds.
 lanes! {
+    /// `a + b`, lane by lane.
     pub(crate) fn add(b: Lane<N>) = |x, lane| x + b[lane];
+    /// `a - b`, lane by lane.
     pub(crate) fn sub(b: Lane<N>) = |x, lane| x - b[lane];
+    /// `a * b`, lane by lane.
     pub(crate) fn mul(b: Lane<N>) = |x, lane| x * b[lane];
+    /// `a / b`, lane by lane.
     pub(crate) fn div(b: Lane<N>) = |x, lane| x / b[lane];
+    /// `a + value` in every lane: a value, not an array of it, since on Darwin `[value; N]` is a
+    /// call to `memset_pattern16`, far dearer than the sum it feeds.
     fn add_value(value: f32) = |x, lane| x + value;
+    /// `a * value` in every lane, a value for the reason `add_value` takes one.
     fn mul_value(value: f32) = |x, lane| x * value;
+    /// The square root of each lane.
     fn root() = |x, lane| x.sqrt();
+    /// The inverse of each lane, `1 / a`.
     fn inverse() = |x, lane| 1.0 / x;
 }
 
