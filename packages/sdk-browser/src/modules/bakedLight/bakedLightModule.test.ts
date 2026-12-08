@@ -24,7 +24,8 @@ import {
   lightmapHeld,
   lightmapRead,
 } from './bakedLightWorld.fixture.ts'
-import { declared, wordTurnsGate } from '../../session/world/slotWorld.fixture.ts'
+import { wordTurnsGate } from '../../session/world/slotWorld.fixture.ts'
+import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 test('the baked light module is on by default, with no part; the lightmap settings are its own', () => {
   assert.deepEqual(declared(BAKED_LIGHT_MODULE), ['bakedLight', true, [], []])

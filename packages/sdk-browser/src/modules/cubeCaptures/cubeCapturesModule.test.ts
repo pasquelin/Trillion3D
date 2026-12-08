@@ -28,12 +28,12 @@ import { recaptureReflections } from './engine.ts'
 import { loadCubeCapturesCode } from './kit.fixture.ts'
 import { createCubeCapturesGate } from './world/engine.ts'
 import {
-  declared,
   openedAfterStop,
   slotWorld,
   turnedOnLater,
   wordTurnsGate,
 } from '../../session/world/slotWorld.fixture.ts'
+import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 /** The scene holding one capture opened with `settings` under a world's gate on its captures, its
  *  modules over the captures' life (`createSlotLife`) told as a world tells its open session —

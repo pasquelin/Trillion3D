@@ -20,7 +20,8 @@ import { createWebgpuBounceState } from '../../frame/backend/state/bounce.ts'
 import { BOUNCE_SLOT, bounceCode } from './engine.ts'
 import { bouncedWorld, held, holdCompile, untilRigged } from './bouncedWorld.fixture.ts'
 import { releaseResampledGather } from './resampledGather/frame.ts'
-import { declared, openedAfterStop, wordTurnsGate } from '../../session/world/slotWorld.fixture.ts'
+import { openedAfterStop, wordTurnsGate } from '../../session/world/slotWorld.fixture.ts'
+import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 test("the bounce module is on by default, with no part; the translucent light volume's settings are its own, the view probes' no module's", () => {
   assert.deepEqual(declared(BOUNCE_MODULE), ['bounce', true, [], []])

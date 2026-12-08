@@ -14,12 +14,8 @@ import { planarSession } from './planarSession.fixture.ts'
 import { loadPlanarReflectionsCode } from './kit.fixture.ts'
 import { createPlanarReflectionsGate } from './world/engine.ts'
 import { planarMirrorInView } from './engine.ts'
-import {
-  declared,
-  openedAfterStop,
-  slotWorld,
-  wordTurnsGate,
-} from '../../session/world/slotWorld.fixture.ts'
+import { openedAfterStop, slotWorld, wordTurnsGate } from '../../session/world/slotWorld.fixture.ts'
+import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 /** The scene holding the floor mirror under a world's gate on its planar reflections
  *  (`slotWorld`), the family served by the test behind its gate. */

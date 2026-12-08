@@ -28,13 +28,9 @@ import { encodeAmbientOcclusion, occlusions } from './frame.ts'
 import { occlusionRuntime } from './occlusion.fixture.ts'
 import { AMBIENT_OCCLUSION_SLOT, rayTracedAoTraced } from './engine.ts'
 import { createAmbientOcclusionGate } from './world/engine.ts'
-import {
-  declared,
-  openedAfterStop,
-  slotWorld,
-  wordTurnsGate,
-} from '../../session/world/slotWorld.fixture.ts'
+import { openedAfterStop, slotWorld, wordTurnsGate } from '../../session/world/slotWorld.fixture.ts'
 import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 /** The occlusion's code, as its family loads it. */
 const loadCode = () => import('./aoCode.ts')
