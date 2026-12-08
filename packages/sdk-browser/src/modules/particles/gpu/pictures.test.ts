@@ -11,7 +11,7 @@ import { ParticleEmitter } from '../../../../../sdk-core/src/modules/particles/e
 import type { HostImage } from '../../../../../sdk-core/src/contracts/hostImage.ts'
 import type { ParticlePool } from '../../../../../sdk-core/src/modules/particles/particles.ts'
 import { createWebgpuParticles } from './webgpuParticles.ts'
-import { frame as drawn, poolOf } from './particleDraw.fixture.ts'
+import { frame as drawn, poolOf, IDENTITY } from './particleDraw.fixture.ts'
 import { createParticlePictures, type PictureHold } from './pictures.ts'
 /** The format the pictures are held in: display colours read as linear light. */
 const PICTURE_FORMAT = 'rgba8unorm-srgb'
@@ -30,8 +30,6 @@ import { CAUSE } from '../../../diagnostic/why/names.ts'
 import { askParticles } from './webgpuParticleFrame.ts'
 import { writtenBytes, lastWrittenTo } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { DRAW } from '../drawWords.ts'
-
-const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 
 /** A pool of four particles whose flipbook shows `image`. */
 const pool = (image: HostImage) => poolOf(4, { flipbook: { image } })
