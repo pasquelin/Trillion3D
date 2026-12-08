@@ -31,7 +31,9 @@ use super::*;
 use crate::compiler::tables::partition::HlodNode;
 use crate::dag::DagStrategy;
 use crate::dag::{build_dag, DagAttributes};
-use crate::hlod::flatten::{merge::Classes, Library};
+use crate::hlod::flatten::merge::{Classes, Taken};
+use crate::hlod::flatten::Library;
+use crate::simplify::SolveRules;
 use trillion3d_math::matrix::translation;
 
 const TILE: f64 = 1000.0;
@@ -117,18 +119,30 @@ pub(super) fn merged_cover_carrying(
     (positions, indices): (Vec<f32>, Vec<u32>),
     carried: &[&trillion3d_page_codec::encode::Attribute],
 ) -> SourceCover {
-    use crate::hlod::flatten::merge::Taken;
-    let attributes = DagAttributes { carried };
-    let strategy = DagStrategy::QemEndpoints;
-    let built = build_dag(&positions, attributes, &indices, strategy, &|| Ok(())).expect("dag");
-    let (dag, grown) = ((&built.clusters[..], &built.groups[..]), built.grown);
-    let (pos, carried) = crate::dag::Grown::arrays(&grown, &positions, attributes);
     let taken = Taken {
         calculate: Some(0.25),
         lowest: true,
     };
-    let asked = Some((taken, crate::simplify::SolveRules::default()));
-    SourceCover::of(dag, (pos, &carried), asked).expect("cover")
+    grown_cover(
+        (&positions[..], &indices[..]),
+        carried,
+        Some((taken, SolveRules::default())),
+    )
+}
+
+/// The source cover of the primitive DAG of the mesh `positions`, `indices` carrying the
+/// attributes `carried`, on the arrays its DAG grew, with the LODs `merged` takes (`SourceCover::of`).
+pub(super) fn grown_cover(
+    (positions, indices): (&[f32], &[u32]),
+    carried: &[&trillion3d_page_codec::encode::Attribute],
+    merged: Option<(Taken, SolveRules)>,
+) -> SourceCover {
+    let attributes = DagAttributes { carried };
+    let strategy = DagStrategy::QemEndpoints;
+    let built = build_dag(positions, attributes, indices, strategy, &|| Ok(())).expect("dag");
+    let (dag, grown) = ((&built.clusters[..], &built.groups[..]), built.grown);
+    let (pos, carried) = crate::dag::Grown::arrays(&grown, positions, attributes);
+    SourceCover::of(dag, (pos, &carried), merged).expect("cover")
 }
 
 /// `covers`, each with the LODs a merged layer takes of it (`merged_cover`).
