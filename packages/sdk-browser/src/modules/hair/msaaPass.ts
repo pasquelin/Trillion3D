@@ -151,14 +151,7 @@ export function msaaBinds() {
     fill: boundGroups<GPUBuffer, HairTiles, GPUTextureView>(
       1,
       (device, pipeline, image, tiles, depth) =>
-        device.createBindGroup({
-          layout: pipeline.getBindGroupLayout(0),
-          entries: [
-            { binding: 0, resource: { buffer: image } },
-            { binding: 1, resource: { buffer: tiles.data } },
-            { binding: 2, resource: depth },
-          ],
-        }),
+        screenPassGroup(device, pipeline, [{ buffer: image }, { buffer: tiles.data }, depth]),
     ),
   }
 }
