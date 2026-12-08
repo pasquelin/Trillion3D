@@ -6,6 +6,7 @@ import { FULL_CONTRACT } from '../lighting/deferred/contractCuts.ts'
 import { createWebgpuBlendPipelines } from './pipelines.ts'
 import type { BlendGpuItem } from './state.ts'
 import { BLEND_MODES } from '../materials/surface/materialBlending.ts'
+import { quadScene } from '../frame/backend/testScenes.fixture.ts'
 
 /** A blend item as prepare leaves it: a basic surface with `fields`, transmissive where `transmissive`. */
 export function blendItem(fields: object, transmissive = false) {
@@ -30,6 +31,15 @@ export const unusedEncoder = () =>
       },
     },
   ) as GPUCommandEncoder
+
+/** The blend-only quad: one translucent layer, which the sorting collects. */
+export function paneScene() {
+  const scene = quadScene()
+  scene.metadata.primitives[0].pass = 'clustered-blend'
+  scene.material.transparent = true
+  scene.material.opacity = 0.5
+  return scene
+}
 
 /** One item per blending mode and one that transmits, last, each surface with `fields` besides:
  *  every blend set, the routed ones and the transmissive stages. */
