@@ -18,10 +18,9 @@ import { createWebgpuGuidePass } from './guidePass.ts'
 import { GUIDE_CORNER_FLOATS } from './guidePack.ts'
 import { NO_GATE } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { encodeImage } from './guidePass.fixture.ts'
+import { translationList } from '../../../../math/src/matrix/matrix4.fixture.ts'
 
 await families.guides.load()
-
-const moved = (x: number) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1]
 
 test('a guide given a camera is packed for its views alone, and its changes move their revision alone', () => {
   const guides = createGuideSet()
@@ -39,7 +38,7 @@ test('a guide given a camera is packed for its views alone, and its changes move
   )
   const seenByA = guides.revisionFor(a),
     seenByB = guides.revisionFor(b)
-  mine.setTransform(moved(3))
+  mine.setTransform(translationList(3))
   assert.equal(guides.revisionFor(b), seenByB, 'a’s guide moved: b’s views stay held')
   assert.notEqual(guides.revisionFor(a), seenByA, 'a’s views draw it again')
   const before = [guides.revisionFor(a), guides.revisionFor(b)]
@@ -66,7 +65,7 @@ test('a view is drawn again for its camera’s guides, never for another camera�
   guides.lines({ positions: [0, 0, 0, 1, 0, 0], camera: a })
   const theirs = guides.lines({ positions: [0, 0, 0, 1, 0, 0], camera: b })
   assert.equal(guidesShown(rt), true, 'its own guide shown')
-  theirs.setTransform(moved(2))
+  theirs.setTransform(translationList(2))
   assert.equal(guidesMoved(rt), false, 'b’s guide moved: the view through a holds')
   guides.lines({ positions: [0, 0, 0, 0, 0, 1], camera: a })
   assert.equal(guidesMoved(rt), true, 'its own: drawn again')

@@ -10,10 +10,11 @@ import { sampleOffsets } from '../../../packages/sdk-browser/src/frame/reference
 import { cameraMatrices, cameraRecord, type CameraRecord } from '../capture/cameraRecord.ts'
 import { depthMetres, readDepthView, writeDepth } from './depthView.ts'
 import { near } from '../../../packages/math/src/float/near.fixture.ts'
+import { translationList } from '../../../packages/math/src/matrix/matrix4.fixture.ts'
 
 /** A camera at `[x, 0, 0]` looking down −z, a field of 90° on a picture twice as wide as high. */
 const camera = (x = 0, jitter: [number, number] = [0, 0]): CameraRecord => ({
-  matrixWorld: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1],
+  matrixWorld: translationList(x),
   fov: 90,
   near: 0.1,
   zoom: 1,
