@@ -5,8 +5,7 @@
 // sampling then climbing, per family of displacement.
 import { maxStretch } from '../../../math/src/projection/projectionOracles.ts'
 import { TAU } from '../../../math/src/constants.ts'
-import { lcgImulRandom } from '../../../math/src/sequence/seeded.fixture.ts'
-import { draws as randomDraws } from '../../../../tests/kit/device/randomDraw.ts'
+import { draws as randomDraws, lcgImulRandom } from '../../../math/src/sequence/seeded.fixture.ts'
 
 type Vec3 = number[]
 type Mat3 = number[][]
