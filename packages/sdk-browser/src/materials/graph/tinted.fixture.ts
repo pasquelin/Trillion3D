@@ -10,6 +10,13 @@ export function tinted() {
   return graph
 }
 
+/** A surface graph whose base colour is a noise of `scale`: a program of its own. */
+export function noiseGraph(scale: number) {
+  const graph = material.graph('surface')
+  graph.output('baseColor', graph.noise({ scale }))
+  return graph
+}
+
 /** A surface graph of its own text: a tint parameter times a noise of `seed`. */
 export function tintedNoise(seed: number) {
   const g = material.graph('surface')

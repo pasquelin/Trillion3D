@@ -2,7 +2,7 @@
 // own, worn by a world of the test's, then let go as a class no world wears is.
 import './compilerHeld.fixture.ts'
 import assert from 'node:assert/strict'
-import { material } from '../../../../sdk-core/src/world/material/index.ts'
+import { noiseGraph } from './tinted.fixture.ts'
 import { isProgram, programOf, type SurfaceProgram } from './surfaceProgram.ts'
 import {
   classIdentity,
@@ -16,9 +16,7 @@ import {
  *  1, and a world of its own: `wear` takes a census of that world wearing it, `letGo` the censuses
  *  of it wearing none that let the class go, its key standing for it no more (`classStands`), `done` forgets the world. */
 export function letGoClass(scale: number) {
-  const graph = material.graph('surface')
-  graph.output('baseColor', graph.noise({ scale }))
-  const program = programOf({ graph })
+  const program = programOf({ graph: noiseGraph(scale) })
   assert.ok(isProgram(program))
   const key = graphClassKey(program as SurfaceProgram, 1)!
   const wearer = {}

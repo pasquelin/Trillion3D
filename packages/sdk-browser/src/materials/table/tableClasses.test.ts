@@ -12,7 +12,7 @@ import { NO_RASTERS } from '../graph/graphRasters.ts'
 import type { MaterialSurface } from './materialRecord.ts'
 import { landWhenTold, layers, settledNow } from './materialTable.fixture.ts'
 import { programId } from './materialHeld.fixture.ts'
-import { material } from '../../../../sdk-core/src/world/material/index.ts'
+import { noiseGraph } from '../graph/tinted.fixture.ts'
 import { createShadeCensus } from '../../visibility/passes/shadeCensus.ts'
 import { rowFlags, surfaceRow, type SurfaceRow } from '../../geometry/rows/surfaceRow.ts'
 import { emptyGeometryBlock, type GeometryBlock } from '../../geometry/rows/page/pageRowMaterial.ts'
@@ -204,13 +204,6 @@ test('a surface whose graph’s program the rasters lack waits for them, no clas
   assert.equal(asked, 2, 'the set found holding it is not read again')
 })
 
-/** A graph whose base colour is a noise of `scale`: a program of its own. */
-function noise(scale: number) {
-  const graph = material.graph('surface')
-  graph.output('baseColor', graph.noise({ scale }))
-  return graph
-}
-
 // A graph written in place onto a program the device refused (`TableClasses.refused`) ends its
 // record's hold on the values it wore — the last graph, drawn whole —, a join waiting on it woken,
 // the hold never asked again. Before, it stayed held for the session's life: every program it ever
@@ -219,10 +212,10 @@ test('a hold waiting on a program the device refused ends on the values its reco
   const l = layers()
   const table = createMaterialTable()
   const told = landWhenTold(table)
-  const worn = surfaceOf(G.standardSurface({ graph: noise(2) }))
+  const worn = surfaceOf(G.standardSurface({ graph: noiseGraph(2) }))
   const before = programId(worn)
   assert.equal(table.surface(worn, l).row.graph?.id, before)
-  worn.graph = noise(3)
+  worn.graph = noiseGraph(3)
   worn.version++
   assert.equal(table.surface(worn, l).row.graph?.id, before, 'held: its rows wear the graph worn')
   assert.equal(table.holding, true)
