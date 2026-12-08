@@ -19,7 +19,7 @@ import {
   type PageProofResult,
 } from '../../kit/device/enginePageProof.ts'
 import type { DescentPagesProof } from './descentPagesPage.ts'
-import { assertSameSteps } from './descentSteps.ts'
+import { assertSameSteps } from './descentSteps.fixture.ts'
 
 test('the shadow pages hold the same depths whether a view visits every cell or those its pages need', async () => {
   const result = (await runPageProof(
