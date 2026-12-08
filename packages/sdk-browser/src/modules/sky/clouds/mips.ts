@@ -26,7 +26,9 @@ const mipKernels = (device: GPUDevice) =>
     MIP_ENTRY_POINTS,
   )
 
-/** The mip kernels of `device`, compiled once. */
+/** The mip kernels of `device`, compiled once (`oncePerDevice`): a refused compile is not kept as
+ *  the device's answer but made again at the next call, where the old map kept the rejection for
+ *  good — the engine's rule for every build of a device. */
 export const cloudMipKernels = oncePerDevice(mipKernels)
 
 /** The levels of a square texture `side` texels a side, power of two, down to one texel. */
