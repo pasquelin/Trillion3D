@@ -32,7 +32,7 @@ export function holding() {
 
 /** The surfaces `table` hands as released now (`followReleased`), none when it hands none. */
 export function releasedOf(table: ReturnType<typeof createMaterialTable>) {
-  let handed: object[] = []
+  let handed: object[] | undefined
   table.followReleased((_: undefined, surfaces) => void (handed = [...surfaces]), undefined)
   return handed
 }

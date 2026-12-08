@@ -38,7 +38,7 @@ function compilingTable() {
     const color = [...new Float32Array(words.buffer).slice(at, at + 3)]
     return { rows: seen.row.graph?.id, block: words[at + F.graph] > 0, color }
   }
-  const released = () => releasedOf(table)
+  const released = () => releasedOf(table) ?? []
   /** The compiler let through and arrived. */
   const arrived = async () => {
     served.open()
