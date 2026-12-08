@@ -98,7 +98,8 @@ export async function addWebgpuView(rt: WebgpuPagesRuntime, options: WebgpuViewO
  *  it, the views placed on it drawn over the rest — four views on one canvas, the main one a
  *  quarter (`world.viewport`) —; over the whole canvas without one. Its image is drawn at the size
  *  its host writes (`viewport`): the rectangle's. A move breaks its held frame for its place
- *  (`viewPlaced`), never a camera move: the canvas shows it there at once. */
+ *  (`viewPlaced`): the canvas shows it there at once. At a new size the viewport its host writes
+ *  moves too, which the next frame entry reads as a camera move (`viewMoved`). */
 export function placeMainView(rt: WebgpuPagesRuntime, rect: PresentRect | undefined) {
   const main = rt.views.main,
     next = rect && wholeRect(rect)
