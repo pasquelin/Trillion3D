@@ -1,12 +1,10 @@
 import {
-  COMPUTE,
   computeStorageTextureEntry,
   computeTextureEntry,
   computeUniformEntry,
 } from '../../../gpu/core/computeBindings.ts'
-import { stageOver } from '../../../gpu/core/computeStages.ts'
 import type { PreparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
-import { airLayoutEntries } from '../../../lighting/atmosphere/programs.ts'
+import { airCloudPass } from './airCloudPass.ts'
 import { DEFAULT_AIR_SHAPE, type AirShape } from '../../../lighting/atmosphere/shape.ts'
 import { CLOUD_FORMAT } from './reconstructLayout.ts'
 import {
@@ -32,23 +30,20 @@ const cloudHazeLayoutEntries = (): GPUBindGroupLayoutEntry[] => [
 /** The pass's layouts and pipeline for the air's `shape`, compiled now off the frame as `compiled`
  *  says (the view's programs: asked before the session's first image, started after it,
  *  `viewPrograms.ts`). */
-export function createCloudHazePass(
+export const createCloudHazePass = (
   device: GPUDevice,
   compiled: <P extends PreparedPipeline<unknown>>(pipeline: P) => P,
   shape: AirShape = DEFAULT_AIR_SHAPE,
-) {
-  const air = device.createBindGroupLayout({
-    entries: airLayoutEntries(cloudHazeAir(shape), COMPUTE, shape),
-  })
-  const cloud = device.createBindGroupLayout({ entries: cloudHazeLayoutEntries() })
-  const pipeline = compiled(
-    stageOver(
-      device,
-      [air, cloud],
-      cloudHazeProgram(shape).code,
-      CLOUD_HAZE_ENTRY,
-      'Trillion3D cloud haze',
-    ),
+) =>
+  airCloudPass(
+    device,
+    compiled,
+    {
+      air: cloudHazeAir(shape),
+      cloud: cloudHazeLayoutEntries(),
+      code: cloudHazeProgram(shape).code,
+      entry: CLOUD_HAZE_ENTRY,
+      label: 'Trillion3D cloud haze',
+    },
+    shape,
   )
-  return { air, cloud, pipeline }
-}
