@@ -9,6 +9,7 @@ import { textured } from '../../materials/graph/texturedGraph.fixture.ts'
 import { PT_SHADE_ENTRY, shadeHitProgram } from './shadeHitWgsl.ts'
 import { PT_FINISH_ENTRY, ptFinishProgram } from './traceProgram.ts'
 import { storageNames } from './programText.fixture.ts'
+import { emittingMix } from '../../materials/surface/surfaceClosures.fixture.ts'
 
 test('the shade of the hits of a class has its entry and declares every name it uses', () => {
   assertProgramAssembles(shadeHitProgram(), PT_SHADE_ENTRY, 'the hits shade')
@@ -66,11 +67,7 @@ test('the shade of the hits of a material of several closures assembles and shad
 })
 
 test('the shade of the hits of a material of several closures adds the emission of the closures past the first, weighed by their coverage', () => {
-  const g = material.graph('surface')
-  const lit = g.slab({ baseColor: g.constant(1, 0, 0), emissive: g.constant(0, 2, 0) })
-  const dark = g.slab({ baseColor: g.constant(0, 1, 0), emissive: g.constant(0, 0, 3) })
-  g.closures(g.horizontalMix(lit, dark, 0.25))
-  const compiled = closuresOf(g)
+  const compiled = emittingMix()
   const text = shadeHitProgram(compiled)
   assertProgramAssembles(text, PT_SHADE_ENTRY, 'the hits shade of closures')
   assert.match(text, /emissive\+=max\(mgEmissive\w*\(mgPixel,mgGiven\),vec3f\(0\.0\)\)\*saturate\(/)
