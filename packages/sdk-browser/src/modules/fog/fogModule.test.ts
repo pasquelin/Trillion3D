@@ -19,7 +19,8 @@ import { FOG_PASS_SLOT } from './engine.ts'
 import { createFogGate } from './world/engine.ts'
 import { loadFogCode } from './kit.fixture.ts'
 import { drawnUntil as drawUntil, fogSession } from './fogSession.fixture.ts'
-import { declared, openedAfterStop, slotWorld } from '../../session/world/slotWorld.fixture.ts'
+import { openedAfterStop, slotWorld } from '../../session/world/slotWorld.fixture.ts'
+import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 /** A height fog that builds a volume (`volumetric`). */
 const VOLUMETRIC = { baseDensity: 0.01, volumetric: true }

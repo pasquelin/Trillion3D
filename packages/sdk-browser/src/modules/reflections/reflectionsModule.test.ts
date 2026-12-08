@@ -23,7 +23,8 @@ import { REFLECTIONS_SLOT } from './engine.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
 import { held, refusingTrace, TRACE, tracedWorld, until } from './tracedWorld.fixture.ts'
-import { declared, openedAfterStop, wordTurnsGate } from '../../session/world/slotWorld.fixture.ts'
+import { openedAfterStop, wordTurnsGate } from '../../session/world/slotWorld.fixture.ts'
+import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 test('the traced reflections module is on by default, with no part', () => {
   assert.deepEqual(declared(REFLECTIONS_MODULE), ['reflections', true, [], []])

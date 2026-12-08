@@ -15,11 +15,11 @@ import { followVirtualTextures } from './follow/engine.ts'
 import { texturesStream } from './session/engine.ts'
 import { createVirtualTexturesGate } from './world/engine.ts'
 import {
-  declared,
   openedOffFollowed,
   wordFollowed,
   wordTurnsGate,
 } from '../../session/world/slotWorld.fixture.ts'
+import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 /** A runtime under the world's word `gate` whose scene wears one colour texture, its seat letting go
  *  of what it asked (`held`) and its programs writing the feedback or not (`writes`). */

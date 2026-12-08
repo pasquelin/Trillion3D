@@ -17,12 +17,12 @@ import { destroyAllRetired } from '../../gpu/core/frameRetire.ts'
 import { loadSortedTranslucencyCode } from './kit.fixture.ts'
 import { sortedSession } from './sortedSession.fixture.ts'
 import {
-  declared,
   openedAfterStop,
   slotWorld,
   turnedOnLater,
   wordTurnsGate,
 } from '../../session/world/slotWorld.fixture.ts'
+import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 /** The pane's session opened with `settings` under a world's gate on its sorting (`slotWorld`),
  *  the family served by the test behind its gate. */

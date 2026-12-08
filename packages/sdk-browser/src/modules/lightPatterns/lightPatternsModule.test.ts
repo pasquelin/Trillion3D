@@ -23,11 +23,11 @@ import {
 } from './frame.ts'
 import { createLightPatternsGate } from './world/engine.ts'
 import {
-  declared,
   openedOffFollowed,
   wordFollowed,
   wordTurnsGate,
 } from '../../session/world/slotWorld.fixture.ts'
+import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 const id = lightPatternIdOf({ kind: 'lightPattern' } as unknown as Material)
 

@@ -21,13 +21,13 @@ import { refreshLightPictures } from '../../frame/io/hostApi.ts'
 import { followRectLightPictures, picturedRectLights, rectAtlasResources } from './frame.ts'
 import { createRectLightPicturesGate } from './world/engine.ts'
 import {
-  declared,
   followedWorld,
   openedOffFollowed,
   wordFollowed,
   wordTurnsGate,
 } from '../../session/world/slotWorld.fixture.ts'
 import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 /** A rectangle that maps the picture `window` on its face. */
 const PICTURED: SceneLight = { ...RECT, id: 'panel', sourceTexture: 'window' }

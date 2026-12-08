@@ -13,7 +13,7 @@ import { registerWorld } from '../../session/world/session.ts'
 import { createWorldModules } from '../../session/world/worldModules.ts'
 import type { WorldParts } from '../../session/world/worldParts.ts'
 import { readGlb } from './kit.fixture.ts'
-import { declared } from '../../session/world/slotWorld.fixture.ts'
+import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 /** A world over `scene`, registered as a world is: its scene names it, and its word is its
  *  modules' (`world.modules`). */

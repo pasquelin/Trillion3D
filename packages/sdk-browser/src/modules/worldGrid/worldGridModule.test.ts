@@ -13,7 +13,7 @@ import { families } from '../../session/host/families.ts'
 import { loadedModel } from '../../session/world/models/models.fixture.ts'
 import { mainGrid, node } from './partitionCode.fixture.ts'
 import { partitionWorld } from './worldGridModule.fixture.ts'
-import { declared } from '../../session/world/slotWorld.fixture.ts'
+import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 /** A model whose partition holds one main grid of a compiled range of 192 m. */
 function gridModel() {
