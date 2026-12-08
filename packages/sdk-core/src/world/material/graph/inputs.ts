@@ -97,12 +97,8 @@ export class InputGraph extends MathGraph {
   textureSample(texture: Texture | undefined, options: TextureSampleOptions = {}) {
     const { uv, texture: object, mip, ...props } = options
     const held: Record<string, NodeProp> = given(props)
-    return this.addNode(
-      'textureSample',
-      held,
-      sampleInputs({ uv, texture: object }, mip, held),
-      texture,
-    )
+    const inputs = sampleInputs({ uv, texture: object }, mip, held)
+    return this.addNode('textureSample', held, inputs, texture)
   }
   /** A sparse volume texture as an object: the volume the node `source` of the scene cites, to wire
    *  into the `texture` input of samples. */
