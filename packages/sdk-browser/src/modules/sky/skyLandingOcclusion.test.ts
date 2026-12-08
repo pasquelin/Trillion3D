@@ -3,9 +3,8 @@
 // it — and the sky lands once it did, as it waits for the maps' own programs.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { skyLightReady, skyLightStateOf } from '../../frame/render/skyLightState.ts'
-import { draw, turn } from '../../frame/slots/passSlot.fixture.ts'
+import { draw, renderedUnheld } from '../../frame/slots/passSlot.fixture.ts'
 import { skyShown } from './shown.ts'
 import { programsHeld, skySession, start, untilShown } from './session/kit.fixture.ts'
 
@@ -18,14 +17,7 @@ test("the clouds' sky occlusion filter holds no frame and holds the sky hidden u
   const { hold, land } = programsHeld(session, FILTER)
   /** One image rendered, asserted drawn, not shown and not held on the filter. */
   const image = async (at: number) => {
-    const drawn = session.drawnImages()
-    session.backend.render(cameraAt(at, 5))
-    await turn()
-    assert.equal(session.drawnImages(), drawn + 1, 'drawn, never held on the filter')
-    assert.equal(
-      session.waitedFor().some((label) => FILTER.test(label)),
-      false,
-    )
+    await renderedUnheld(session, at, FILTER, 'the filter')
     assert.equal(skyShown(rt), false, 'hidden while the filter compiles')
   }
   try {

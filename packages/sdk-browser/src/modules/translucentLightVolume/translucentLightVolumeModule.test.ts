@@ -12,9 +12,8 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { TRANSLUCENT_LIGHT_VOLUME_MODULE } from '../../../../sdk-core/src/modules/translucentLightVolume/descriptor.ts'
-import { drawnUntil, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
+import { drawnUntil, landingsTold, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 import { pipelinesCompiling, swapsSettled } from '../../lighting/deferred/compileLedger.ts'
-import { CAUSE } from '../../diagnostic/why/names.ts'
 import { camera } from '../../frame/backend/testScenes.fixture.ts'
 import { loadTranslucentLightVolumeCode } from './kit.fixture.ts'
 import { volumeSession } from './volumeSession.fixture.ts'
@@ -219,9 +218,7 @@ test("turned on after the first image, its code here: no frame held, its program
   assert.ok(session.dispatched('cacheLimits') > 0, "the reflections' probe cache landed before")
   const { rt } = session
   const device = rt.gpu.device!
-  const landed = t.mock.method(rt.run.gate, 'resourcesChanged')
-  const landings = () =>
-    landed.mock.calls.filter(({ arguments: [cause] }) => cause === CAUSE.programLanded).length
+  const landings = landingsTold(t, rt)
   world.modules.page.set('translucentLightVolume', true)
   session.backend.render(camera())
   assert.equal(session.volumeCommands(), 0, 'none built while its programs compile')
