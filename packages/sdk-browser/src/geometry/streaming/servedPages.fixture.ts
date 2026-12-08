@@ -18,7 +18,7 @@ export async function servedPages(urls: readonly string[]) {
 
 /** `file` served by HTTP Range through `t`'s `fetch`, each answer once `gate` settles where one is
  *  given: the ranges asked, in order. */
-export function servedRanges(t: TestContext, file: Uint8Array, gate?: Promise<void>) {
+export function servedRanges(t: TestContext, file: Uint8Array<ArrayBuffer>, gate?: Promise<void>) {
   const asked: string[] = []
   t.mock.method(globalThis, 'fetch', async (_url: string, init?: RequestInit) => {
     const range = (init?.headers as Record<string, string>).Range
@@ -31,7 +31,7 @@ export function servedRanges(t: TestContext, file: Uint8Array, gate?: Promise<vo
 
 /** What a server that honours Range answers for `range` of `file`: its bytes, or the whole file
  *  where none is asked. */
-export function rangeAnswer(file: Uint8Array, range: string | null) {
+export function rangeAnswer(file: Uint8Array<ArrayBuffer>, range: string | null) {
   if (!range) return new Response(file)
   const [from, to] = range.slice('bytes='.length).split('-').map(Number)
   return new Response(file.slice(from, to + 1), { status: 206 })
