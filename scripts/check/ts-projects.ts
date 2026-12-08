@@ -83,50 +83,63 @@ export function readsDist(project: ts.ParsedCommandLine): boolean {
   return !resolvedModule || resolvedModule.resolvedFileName.startsWith(`${outDir}/`)
 }
 
-/** What `tsc` answers when it ran: 0 with nothing to say, 1 or 2 with errors on its output. */
-const ANSWERED = new Set([0, 1, 2])
-
-/** `tsc` with `args` on `project` (absolute), run from `root` in a process of its own: its output
- *  and whether it found nothing to say. A `tsc` that did not run, or did not answer, throws with
- *  what it printed. */
+/** `tsc` with `args` on `project` (absolute), run from `root` in a process of its own: its status,
+ *  what it printed, and whether it found nothing to say (status 0). A `tsc` that could not start, or
+ *  was killed, throws with what it printed. */
 function tsc(root: string, project: string, args: readonly string[]) {
   const { status, stdout, stderr, error } = spawnSync(
     process.execPath,
     [TSC, '-p', project, '--pretty', 'false', ...args],
     { cwd: root, encoding: 'utf8', maxBuffer: 1 << 30 },
   )
-  if (error || status === null || !ANSWERED.has(status))
+  if (error || status === null)
     throw new Error(
       `${relative(root, project)}: tsc ${args.join(' ')} failed (${status}): ${error?.message ?? ''}\n${stdout}${stderr}`,
     )
-  return { clean: status === 0, stdout }
+  return { status, clean: status === 0, stdout, stderr }
 }
+
+/** The fault of a `tsc` with `args` on `project` that did not pass and said nothing a reader takes:
+ *  no error, or no file — a crash, a `tsc` not found —, never a clean project. */
+const silentFault = (
+  root: string,
+  project: string,
+  args: readonly string[],
+  { status, stderr }: { status: number; stderr: string },
+) =>
+  `${relative(root, project)}: tsc ${args.join(' ')} ended with status ${status} and said nothing it reads: ${stderr.trim()}`
 
 /** Whether a line `tsc --listFiles` prints names a file it read: its absolute path, where an error
  *  names its file relative to the folder `tsc` runs from. */
 const isListedFile = (line: string) => isAbsolute(line)
 
 /** What `tsc --noEmit --listFiles` says of `project`: the files its program read, and its errors,
- *  one each — a message's further lines kept with it. */
+ *  one each — a message's further lines kept with it; a `tsc` that did not pass and named no error
+ *  is one (`silentFault`). */
 function checkedProject(root: string, project: string) {
-  const { clean, stdout } = tsc(root, project, ['--noEmit', '--listFiles'])
-  const lines = stdout.split(/\r?\n/)
+  const args = ['--noEmit', '--listFiles']
+  const answer = tsc(root, project, args)
+  const lines = answer.stdout.split(/\r?\n/)
   const files = new Set(lines.filter(isListedFile))
-  const errors = clean
-    ? []
-    : lines
-        .filter((line) => !isListedFile(line))
-        .join('\n')
-        .split(/\n(?=\S)/)
-        .map((error) => error.trim())
-        .filter(Boolean)
-  return { files, errors }
+  if (answer.clean) return { files, errors: [] }
+  const errors = lines
+    .filter((line) => !isListedFile(line))
+    .join('\n')
+    .split(/\n(?=\S)/)
+    .map((error) => error.trim())
+    .filter(Boolean)
+  return { files, errors: errors.length ? errors : [silentFault(root, project, args, answer)] }
 }
 
 /** The files `tsc` reads for `project`: its program's, read without a check. A project with errors
- *  still lists them, its errors among the lines — which its check says, not this. */
-function programFiles(root: string, project: string): Set<string> {
-  return new Set(tsc(root, project, ['--listFilesOnly']).stdout.split(/\r?\n/).filter(isListedFile))
+ *  still lists them, its errors among the lines — which its check says, not this; a `tsc` that did
+ *  not pass and listed nothing is a fault (`silentFault`). */
+function programFiles(root: string, project: string) {
+  const args = ['--listFilesOnly']
+  const answer = tsc(root, project, args)
+  const files = new Set(answer.stdout.split(/\r?\n/).filter(isListedFile))
+  const faults = answer.clean || files.size ? [] : [silentFault(root, project, args, answer)]
+  return { files, faults }
 }
 
 /**
@@ -161,9 +174,11 @@ export function changedTypeErrors(
   const reach = (read: Set<string>) => {
     for (const source of unlisted) if (read.has(resolve(root, source))) reached.add(source)
   }
+  const faults: string[] = []
   if (unlisted.length)
     for (const project of parsed.filter((project) => !owners.has(project))) {
-      const read = programFiles(root, path(project))
+      const { files: read, faults: unread } = programFiles(root, path(project))
+      appendAll(faults, unread)
       if (unlisted.some((source) => read.has(resolve(root, source)))) owners.add(project)
       reach(read)
     }
@@ -178,5 +193,5 @@ export function changedTypeErrors(
     .filter((source) => !reached.has(source))
     .filter((source) => !parsed.some((project) => excludes(project, resolve(root, source))))
     .map((source) => `${source}: no tsconfig project type-checks it (${projects.join(', ')}).`)
-  return [...unreached, ...errors]
+  return [...faults, ...unreached, ...errors]
 }
