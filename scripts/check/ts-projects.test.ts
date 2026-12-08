@@ -75,10 +75,14 @@ function workspace(files: Record<string, string>, projects: Record<string, strin
   return root
 }
 
+/** What a `tsc` answers instead of running: its status and what it printed. */
+type Answer = { status: number | null; stdout: string; stderr: string }
+
 /** What `changedTypeErrors` answers on the projects of `root` for `sources`, run in a process of
  *  its own that counts the programs TypeScript builds there (`programs`) and records each `tsc` it
- *  starts: its project's file name and the arguments after `--pretty false` (`tsc`). */
-function gate(root: string, sources: string[]) {
+ *  starts: its project's file name and the arguments after `--pretty false` (`tsc`). Given
+ *  `answer`, every `tsc` answers it instead of running. */
+function gate(root: string, sources: string[], answer?: Answer) {
   const projects = readdirSync(root).filter((file) => file.startsWith('tsconfig.'))
   const typescript = `import ts from '${import.meta.resolve('typescript')}'
 export default { ...ts, createProgram: (...options) => {
@@ -87,8 +91,9 @@ export default { ...ts, createProgram: (...options) => {
   const childProcess = `import * as child from 'child_process'
 export * from 'child_process'
 export const spawnSync = (command, args, options) => {
-  if (args?.[0]?.endsWith('tsc.js')) globalThis.tsc.push([args[2].split('/').pop(), ...args.slice(5)])
-  return child.spawnSync(command, args, options) }`
+  if (!args?.[0]?.endsWith('tsc.js')) return child.spawnSync(command, args, options)
+  globalThis.tsc.push([args[2].split('/').pop(), ...args.slice(5)])
+  return ${JSON.stringify(answer ?? null)} ?? child.spawnSync(command, args, options) }`
   const url = (source: string) => `data:text/javascript,${encodeURIComponent(source)}`
   const hooks = `import { registerHooks } from 'node:module'
 globalThis.programs = 0
@@ -202,4 +207,22 @@ test('no program is built in the gate’s process: tsc builds each project’s, 
     assert.equal(errors.length, 1, errors.join('\n'))
     assert.match(errors[0]!, /^b\.ts\(1,14\): error TS2322: /)
   })
+})
+
+test('a tsc that ends without naming an error is a fault, never a clean project', () => {
+  const silent = { status: 1, stdout: '', stderr: 'tsc.js: cannot find module' }
+  inWorkspace(...reachedOnly('export const x = 1\n'), (root) => {
+    const listed = gate(root, ['a.ts'], silent).errors.join('\n')
+    assert.match(listed, /tsconfig\.a\.json: tsc --noEmit --listFiles ended with status 1 /)
+    assert.match(listed, /cannot find module/)
+    const reached = gate(root, ['x.ts'], silent).errors.join('\n')
+    assert.match(reached, /tsconfig\.a\.json: tsc --listFilesOnly ended with status 1 /)
+    assert.match(reached, /tsconfig\.b\.json: tsc --listFilesOnly ended with status 1 /)
+  })
+  inWorkspace(...reachedOnly('export const x = 1\n'), (root) =>
+    assert.match(
+      gate(root, ['a.ts'], { status: 7, stdout: '', stderr: 'crashed' }).errors.join('\n'),
+      /tsconfig\.a\.json: tsc --noEmit --listFiles ended with status 7 [\s\S]*crashed/,
+    ),
+  )
 })
