@@ -3,6 +3,7 @@
 import '../../../wasm/sdkWasm.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { nearAll } from '../../../../../../tests/kit/assert/near.ts'
 import { HALF_PI } from '../../../../../math/src/constants.ts'
 import { MATRIX_VALUES } from '../../../../../math/src/batch/strides.ts'
 import { Group, Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
@@ -118,8 +119,7 @@ function reference(at: readonly number[], pose: (graph: ReturnType<typeof charac
   return { prop: [...graph.prop.matrixWorld.elements], palette: [...palette] }
 }
 
-const near = (a: ArrayLike<number>, b: ArrayLike<number>, eps = 1e-6) =>
-  a.length === b.length && Array.from(a).every((value, i) => Math.abs(value - b[i]) < eps)
+const near = (a: ArrayLike<number>, b: ArrayLike<number>) => nearAll(a, b, 1e-6)
 
 /** Row `row` of a source's matrices. */
 const rowOf = (source: ModelMeshSource, row: number) =>
