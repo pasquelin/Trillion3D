@@ -77,14 +77,15 @@ type LooseView = {
 }
 
 /** What ranks a cell: the bounds `bounds` at `at` it streams by, its grid's range `range`, the
- *  record `out` it writes, and `grid`, what its grid says. Its arguments named, never a rest: each
- *  cell ranked each frame makes no array. */
-export type CellRanked<G> = (
+ *  record `out` it writes, and `on`, what it is ranked on — its grid for a set of sources, whether
+ *  it is wished on the ground for a loose rank. Its arguments named, never a rest: each cell
+ *  ranked each frame makes no array. */
+export type CellRanked<On> = (
   bounds: ArrayLike<number>,
   at: number,
   range: number,
   out: LoadingCell,
-  grid: G,
+  on: On,
 ) => LoadingCell
 
 /** A loose cell's rank by distance as `v` sees it — the bounds `bounds` at `at` it streams by, its
