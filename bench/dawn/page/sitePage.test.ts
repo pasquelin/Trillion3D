@@ -9,6 +9,7 @@ import { pathToFileURL } from 'node:url'
 import { pageFile, pageModules } from './page.ts'
 import { engineImport, readSiteOnEngine, siteOf, siteRuntime } from './sitePage.ts'
 import { tree } from './tree.fixture.ts'
+import { envFor } from '../env.fixture.ts'
 
 /** The site's runtime build, as the site writes its list. */
 const BUILD = `import { build } from 'esbuild'
@@ -45,24 +46,14 @@ function sites(t: TestContext) {
   return { site: join(root, 'site'), engine: join(root, 'engine') }
 }
 
-/** `TRILLION3D_SITE` set to `site` for the test. */
-function siteEnv(t: TestContext, site: string | undefined) {
-  const kept = process.env.TRILLION3D_SITE
-  if (site === undefined) delete process.env.TRILLION3D_SITE
-  else process.env.TRILLION3D_SITE = site
-  t.after(() =>
-    kept === undefined ? delete process.env.TRILLION3D_SITE : (process.env.TRILLION3D_SITE = kept),
-  )
-}
-
 test("a site's page is found by its path, or by its name under TRILLION3D_SITE", (t) => {
   const { site, engine } = sites(t)
   const page = join(site, 'site', 'examples', 'a-chase.html')
-  siteEnv(t, undefined)
+  envFor(t, 'TRILLION3D_SITE', undefined)
   assert.equal(siteOf(page), site, 'the tree holding its site/examples/')
   assert.equal(siteOf(join(engine, 'bench', 'kit', 'scenes', 'a-scene.html')), null)
   assert.throws(() => pageFile('a-chase', engine), /BENCH_PAGE: no page a-chase/)
-  siteEnv(t, site)
+  envFor(t, 'TRILLION3D_SITE', site)
   assert.equal(pageFile('a-chase', engine), page)
   assert.equal(pageFile('a-chase.html', engine), page)
   assert.equal(siteOf(page), site)
@@ -75,7 +66,7 @@ test("a site's page is found by its path, or by its name under TRILLION3D_SITE",
 
 test("a site's page reads each runtime module its site builds, the engine's measured", (t) => {
   const { site, engine } = sites(t)
-  siteEnv(t, undefined)
+  envFor(t, 'TRILLION3D_SITE', undefined)
   const page = join(site, 'site', 'examples', 'a-chase.html')
   assert.deepEqual(pageModules(engine, 'bench-engine.mjs', page), {
     '../runtime/engine.js': 'bench-engine.mjs',
