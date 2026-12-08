@@ -32,7 +32,6 @@ import {
   type World,
 } from './ragdollBehaviour.fixture.ts'
 import { frames, rankOf, trunkOf } from './ragdollBehaviourBody.fixture.ts'
-import { massOf } from './ragdollBehaviourObjects.fixture.ts'
 import { centresOf, linesOf, noteOthers } from './ragdollBehaviourBodies.fixture.ts'
 import { contactsOf, tellContacts } from './ragdollContacts.fixture.ts'
 import { quadruped } from './ragdollCreature.fixture.ts'
@@ -141,8 +140,6 @@ export const tiltOf = (ragdoll: Ragdoll, k: number) =>
 
 /** The distance between `a` and `b` across up, metres. */
 export const flatGap = (a: XYZLike, b: XYZLike) => Math.hypot(a.x - b.x, a.z - b.z)
-
-export { massOf }
 
 /** Each test world's staging, the last (`staged`). */
 const stagings = new WeakMap<World, ReturnType<typeof stageBehaviour>>()

@@ -12,13 +12,13 @@ import assert from 'node:assert/strict'
 import { CONTACTS, HUMANOID } from './ragdollBehaviour.fixture.ts'
 import { frames, n } from './ragdollBehaviourBody.fixture.ts'
 import { shod, standingBody } from './ragdollBehaviourShot.fixture.ts'
-import { massOf } from './ragdollBehaviourStand.fixture.ts'
 import { capsuleEnds } from './ragdollEdgeBody.fixture.ts'
 import { segmentsDistance2 } from './ragdollMeasures.ts'
 import { shove } from './ragdollReflexes.fixture.ts'
 import { PUSH, SIDES } from './ragdollStumbleSteps.fixture.ts'
 import { ranks } from './ragdollEdgeBody.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
+import { massOf } from './ragdollBehaviourObjects.fixture.ts'
 
 /** Seconds it is watched after the shove: its steps, and the stance it closes after them. */
 const WATCH = 3
