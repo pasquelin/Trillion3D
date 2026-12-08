@@ -4,6 +4,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { HZ120 } from './scale/scaleFit.fixture.ts'
+import { drifting } from './cadence.fixture.ts'
 import { createFramePace, paceCost, paceFrame, presentsAfter, type FramePace } from './framePace.ts'
 import { choose, delayOf, FRAME_MARGIN_MS, holds, stay } from './framePaceLaw.ts'
 
@@ -82,8 +83,7 @@ function turnsAndCrossings(
 }
 
 /** A cost of `base` ms drifting ±20 % over 20 s from `SETTLE_MS`, as the pace grid's. */
-const gridDrift = (base: number) => (t: number) =>
-  base * (1 + 0.2 * Math.sin((2 * Math.PI * Math.max(0, t - SETTLE_MS)) / 20000))
+const gridDrift = (base: number) => drifting(base, SETTLE_MS)
 
 test('a drift of ±20 % over 20 s turns the delay once a crossing of the law’s bounds, timed one image in twelve and the next: 20 and 37 ms at 120 Hz', () => {
   for (const base of [20, 37]) {
