@@ -15,7 +15,7 @@
 // (`VIS_FRAGMENT`, the same constants): the slots draw as before the stage existed.
 import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
-import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
+import { lastFrameOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
 import type { FrameMetrics } from '../../../packages/sdk-core/src/contracts/metrics.ts'
 import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
@@ -25,14 +25,11 @@ import {
   VIS_OWN_DEPTH_FRAGMENT,
 } from '../../../packages/sdk-browser/src/visibility/shader/visWgsl.ts'
 import { hookAfter, type Proto } from '../../../bench/dawn/page/hook.ts'
-import { animationFrame } from '../../kit/device/frame.ts'
-import { settleBy } from '../world/proofWorld.ts'
+import { openedDevice, settleBy } from '../world/proofWorld.ts'
 import { populate, type OwnDepthScene } from './ownDepthScene.ts'
 
-/** The most frames a world is given to open its session, and the longest its cut is given to come to rest (`cutAtRest`), in
- *  milliseconds. */
-const OPENING_FRAMES = 1200,
-  REST_MS = 120_000
+/** The longest a world's cut is given to come to rest (`cutAtRest`), in milliseconds. */
+const REST_MS = 120_000
 
 /** A world's case: its scene, and the own-depth stages drawn or not (`kept`: their slots draw with the stage that writes its key). */
 export type OwnDepthCase = { scene: OwnDepthScene; kept: boolean }
@@ -232,20 +229,7 @@ async function cutAtRest(world: ReturnType<typeof createWorld>, device: GPUDevic
 /** `world` drawn until it opens and its cut is at rest (`cutAtRest`), its targets read, its device, and the cut its held image
  *  shows. */
 export async function heldTargets(world: ReturnType<typeof createWorld>) {
-  let opened = false
-  for (let i = 0; i < OPENING_FRAMES && !opened; i++) {
-    await animationFrame()
-    world.render()
-    try {
-      sessionOf(world)
-      opened = true
-    } catch {
-      /* not drawing yet */
-    }
-  }
-  if (!opened) throw new Error(`the world drew nothing after ${OPENING_FRAMES} frames`)
-  const device = sessionOf(world).gpuDevice
-  if (!device) throw new Error('the world holds no device')
+  const device = await openedDevice(world)
   const rest = await cutAtRest(world, device)
   await device.queue.onSubmittedWorkDone()
   const target = (label: string) => {
