@@ -23,6 +23,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 import { HZ120 } from '../../frame/scale/scaleFit.fixture.ts'
 import { SECOND_MS } from '../../frame/scale/scaleTargets.ts'
+import { documentFor } from '../../session/pageDocument.fixture.ts'
 
 const TIMED: FakeDeviceOptions = { ...BACKEND, features: ['timestamp-query'] }
 
@@ -44,15 +45,10 @@ let display: { currentTime: number } | undefined
  *  pace wants no cost while the images drawn since it is held span less than its sample window
  *  (`SAMPLE_MS`, `framePaceWindow.ts`), hence the short period `HZ120`. */
 function holdDisplay(t: TestContext) {
-  const previous = Object.getOwnPropertyDescriptor(globalThis, 'document'),
-    timeline = { currentTime: performance.now() + SECOND_MS }
-  Object.defineProperty(globalThis, 'document', { configurable: true, value: { timeline } })
+  const timeline = { currentTime: performance.now() + SECOND_MS }
+  documentFor(t, { timeline })
   display = timeline
-  t.after(() => {
-    display = undefined
-    if (previous) Object.defineProperty(globalThis, 'document', previous)
-    else Reflect.deleteProperty(globalThis, 'document')
-  })
+  t.after(() => void (display = undefined))
 }
 
 /** `count` frames of `rt`'s main view seen by `seen`, each drawn or held and flushed, a refresh of

@@ -5,6 +5,7 @@ import { openMeasuredWorld } from './explorer.ts'
 import { createMeasuredWorldJob } from '../measurement/measurement.ts'
 import { resolveExplorerTarget } from './target.ts'
 import { interactiveOptions, interactiveSize } from './interactiveOptions.ts'
+import { documentFor } from './pageDocument.fixture.ts'
 
 const canvas = () =>
   ({
@@ -14,14 +15,6 @@ const canvas = () =>
     clientHeight: 360,
     ownerDocument: { defaultView: { devicePixelRatio: 2 } },
   }) as unknown as HTMLCanvasElement
-function documentFor(t: TestContext, value: unknown) {
-  const previous = Object.getOwnPropertyDescriptor(globalThis, 'document')
-  Object.defineProperty(globalThis, 'document', { configurable: true, value })
-  t.after(() => {
-    if (previous) Object.defineProperty(globalThis, 'document', previous)
-    else Reflect.deleteProperty(globalThis, 'document')
-  })
-}
 const options = { manifestUrl: 'http://localhost/cache/manifest.json' }
 
 test('element targets need no global document; literal IDs resolve the same element', (t) => {
