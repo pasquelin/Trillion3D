@@ -1,5 +1,5 @@
+import { pipelineGroup } from '../../gpu/core/computeBindings.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
-import { screenPassGroup } from '../../diagnostic/see/screenPass.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
@@ -68,7 +68,7 @@ export function createHairTable(
     new Uint32Array([...size, Math.max(1, Math.round(settings.sampleScale))]),
   )
   const view = texture.createView()
-  const group = screenPassGroup(device, pipeline, [{ buffer: params }, view])
+  const group = pipelineGroup(device, pipeline, [{ buffer: params }, view])
   const pass = encoder.beginComputePass({ label: `${HAIR_STRANDS_PASS_PREFIX}scattering table` })
   pass.setPipeline(pipeline)
   pass.setBindGroup(0, group)

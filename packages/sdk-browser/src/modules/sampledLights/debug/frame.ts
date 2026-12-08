@@ -11,11 +11,14 @@ import {
   createWebgpuBindIdentity,
   type WebgpuBindIdentity,
 } from '../../../gpu/bind/bindIdentity.ts'
-import { computeTextureEntry, computeUniformEntry } from '../../../gpu/core/computeBindings.ts'
+import {
+  computeTextureEntry,
+  computeUniformEntry,
+  pipelineGroup,
+} from '../../../gpu/core/computeBindings.ts'
 import { createGpuPeriodicReadback } from '../../../gpu/core/periodicReadback.ts'
 import {
   drawScreenPass,
-  screenPassGroup,
   screenPassPipeline,
   screenPassReady,
 } from '../../../diagnostic/see/screenPass.ts'
@@ -285,7 +288,7 @@ function drawVisualize(
     next[0] = pipeline
     for (let k = 0; k < bound.length; k++) next[k + 1] = bound[k]
     next.length = bound.length + 1
-    if (held.identity.moved()) held.groups[0] = screenPassGroup(device, pipeline, bound)
+    if (held.identity.moved()) held.groups[0] = pipelineGroup(device, pipeline, bound)
     drawScreenPass(encoder, 'Trillion3D sampled visualize', pipeline, target, held.groups, rect)
     if (label)
       state.text.lines.text(label, rect[0] + 8, rect[1] + rect[3] - 20, DEBUG_COLORS.yellow)

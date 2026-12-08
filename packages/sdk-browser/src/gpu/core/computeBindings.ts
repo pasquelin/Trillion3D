@@ -144,6 +144,16 @@ export const sequentialGroup = (
   resources: readonly GPUBindingResource[],
 ) => device.createBindGroup({ layout, entries: sequentialEntries(resources) })
 
+/** The bind group of a pass whose layout the pipeline derives — a screen pass's, or any render or
+ *  compute pass's —: `resources` at the bindings 0, 1, 2... of `pipeline`'s group `index`
+ *  (`sequentialGroup`). */
+export const pipelineGroup = (
+  device: GPUDevice,
+  pipeline: GPUComputePipeline | GPURenderPipeline,
+  resources: readonly GPUBindingResource[],
+  index = 0,
+) => sequentialGroup(device, pipeline.getBindGroupLayout(index), resources)
+
 /** Layout entries of buffers of `types`, in their order from binding 0, seen by the compute stage:
  *  the layout of a kernel that binds buffers alone and numbers them as it lists them. */
 export const computeBufferEntries = (types: readonly GPUBufferBindingType[]) =>

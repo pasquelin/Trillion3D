@@ -1,5 +1,5 @@
+import { pipelineGroup } from '../../gpu/core/computeBindings.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
-import { screenPassGroup } from '../../diagnostic/see/screenPass.ts'
 import { DEPTH_COMPARE_OR_EQUAL } from '../../camera/depthConvention.ts'
 import { DEPTH_FORMAT, sceneDepthState } from '../../scene/targetFormats.ts'
 import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
@@ -407,7 +407,7 @@ function writeDeepSlots(
  *  where either is another buffer (`boundGroups`). */
 const allocateGroups = () =>
   boundGroups<GPUBuffer, GPUBuffer, DeepResources>(1, (device, pipeline, view, boxes, set) =>
-    screenPassGroup(device, pipeline, [
+    pipelineGroup(device, pipeline, [
       { buffer: set.params },
       { buffer: view },
       { buffer: set.lights },
@@ -556,7 +556,7 @@ export const deepShadowMaskBinds = () =>
   boundGroups<HairDeepShadowSet, HairNodes, DeepShadowMaskTarget>(
     8,
     (device, pipeline, set, nodes, target) =>
-      screenPassGroup(
+      pipelineGroup(
         device,
         pipeline,
         hairNodeResources(nodes).concat([

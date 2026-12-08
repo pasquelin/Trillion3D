@@ -1,5 +1,5 @@
+import { pipelineGroup } from '../../gpu/core/computeBindings.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
-import { screenPassGroup } from '../../diagnostic/see/screenPass.ts'
 import type { ResourceAllocator } from '../../gpu/core/resourceAllocator.ts'
 import { uniformSubgroupLanes } from '../../gpu/core/subgroups.ts'
 import { boundGroups } from '../../gpu/bind/boundGroups.ts'
@@ -36,7 +36,7 @@ function tileBinds() {
     classify: boundGroups<GPUBuffer, GPUTextureView, HairTiles>(
       1,
       (device, pipeline, image, transmittance, tiles) =>
-        screenPassGroup(device, pipeline, [
+        pipelineGroup(device, pipeline, [
           { buffer: image },
           transmittance,
           { buffer: tiles.counts },
@@ -44,7 +44,7 @@ function tileBinds() {
         ]),
     ),
     args: boundGroups<HairTiles, undefined, undefined>(1, (device, pipeline, tiles) =>
-      screenPassGroup(device, pipeline, [
+      pipelineGroup(device, pipeline, [
         { buffer: tiles.counts },
         { buffer: tiles.drawArgs },
         { buffer: tiles.dispatchArgs },

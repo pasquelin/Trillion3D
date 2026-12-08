@@ -1,6 +1,6 @@
+import { pipelineGroup } from '../../../gpu/core/computeBindings.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { autoKernel } from '../../../gpu/core/computeStages.ts'
-import { screenPassGroup } from '../../../diagnostic/see/screenPass.ts'
 import type { ResourceAllocator } from '../../../gpu/core/resourceAllocator.ts'
 import { writeChanged } from '../../../gpu/core/writeChanged.ts'
 import { wordViews } from '../../../gpu/core/wordViews.ts'
@@ -97,7 +97,7 @@ const gatheredRasterEntries = (f: ForwardMade, view: GPUBuffer): GPUBindingResou
 /** The cull's group over the curves `curves` (group 1), kept while the pipeline, the view block and the compacted samples stay. */
 const cullBinds = (f: ForwardMade, curves: GPUBuffer) =>
   boundGroups<GPUBuffer, HairNodes, undefined>(1, (device, pipeline, view, nodes) =>
-    screenPassGroup(
+    pipelineGroup(
       device,
       pipeline,
       [
@@ -123,7 +123,7 @@ function forwardBinds(f: ForwardMade) {
   return {
     cull: new WeakMap<GPUBuffer, ReturnType<typeof cullBinds>>(),
     clear: boundGroups<HairImageTargets, undefined, undefined>(1, (device, pipeline, targets) =>
-      screenPassGroup(device, pipeline, [
+      pipelineGroup(device, pipeline, [
         buf(f.params),
         targets.transmittanceView,
         targets.hairOnlyDepthView,
@@ -134,10 +134,10 @@ function forwardBinds(f: ForwardMade) {
     depthGrid: boundGroups<GPUTextureView, undefined, undefined>(
       1,
       (device, pipeline, sceneDepth) =>
-        screenPassGroup(device, pipeline, [buf(f.params), sceneDepth, buf(f.grid)]),
+        pipelineGroup(device, pipeline, [buf(f.params), sceneDepth, buf(f.grid)]),
     ),
     bin: boundGroups<GPUBuffer, HairNodes, undefined>(1, (device, pipeline, view, nodes) =>
-      screenPassGroup(device, pipeline, [
+      pipelineGroup(device, pipeline, [
         buf(f.params),
         buf(view),
         buf(f.points),
@@ -150,7 +150,7 @@ function forwardBinds(f: ForwardMade) {
       ]),
     ),
     gather: boundGroups<undefined, undefined, undefined>(1, (device, pipeline) =>
-      screenPassGroup(device, pipeline, [
+      pipelineGroup(device, pipeline, [
         buf(f.params),
         buf(f.tiles),
         buf(f.prims),
@@ -164,7 +164,7 @@ function forwardBinds(f: ForwardMade) {
     depth: boundGroups<GPUBuffer, GPUTextureView, HairImageTargets>(
       1,
       (device, pipeline, view, sceneDepth, targets) =>
-        screenPassGroup(device, pipeline, [
+        pipelineGroup(device, pipeline, [
           ...gatheredRasterEntries(f, view),
           sceneDepth,
           targets.transmittanceView,
@@ -175,7 +175,7 @@ function forwardBinds(f: ForwardMade) {
     color: boundGroups<GPUBuffer, GPUTextureView, GPUTextureView, HairNodes>(
       1,
       (device, pipeline, view, sceneDepth, light, nodes) =>
-        screenPassGroup(device, pipeline, [
+        pipelineGroup(device, pipeline, [
           ...gatheredRasterEntries(f, view),
           sceneDepth,
           light,

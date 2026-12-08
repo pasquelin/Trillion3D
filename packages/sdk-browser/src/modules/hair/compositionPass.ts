@@ -1,5 +1,5 @@
+import { pipelineGroup } from '../../gpu/core/computeBindings.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
-import { screenPassGroup } from '../../diagnostic/see/screenPass.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
@@ -114,7 +114,7 @@ export const hairComposeBinds = () =>
   boundGroups<HairTiles, HairNodes, HairComposeSources>(
     1,
     (device, pipeline, tiles, nodes, sources) =>
-      screenPassGroup(
+      pipelineGroup(
         device,
         pipeline,
         [

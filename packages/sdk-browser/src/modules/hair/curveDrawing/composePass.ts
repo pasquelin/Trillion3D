@@ -1,6 +1,6 @@
+import { pipelineGroup } from '../../../gpu/core/computeBindings.ts'
 import { OVER } from '../../../materials/surface/materialBlending.ts'
 import { HDR_FORMAT } from '../../../scene/targetFormats.ts'
-import { screenPassGroup } from '../../../diagnostic/see/screenPass.ts'
 import { preparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { boundGroups } from '../../../gpu/bind/boundGroups.ts'
@@ -37,7 +37,7 @@ const COMPOSE: GPURenderPassDescriptor = frameRecord({
  *  stays (`boundGroups`): held by the view's curve raster (`createCurveDrawing`). */
 export const composeBinds = () =>
   boundGroups<GPUTextureView, undefined, undefined>(1, (device, draw, curves) =>
-    screenPassGroup(device, draw, [curves]),
+    pipelineGroup(device, draw, [curves]),
   )
 
 /** Lays the image the curve raster drew (`curves`, its `output`) on the lit image `target`, bound

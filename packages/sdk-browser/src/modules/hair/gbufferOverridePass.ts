@@ -1,9 +1,8 @@
 import { DEPTH_WRITTEN_WHOLE } from '../../scene/targetFormats.ts'
-import { screenPassGroup } from '../../diagnostic/see/screenPass.ts'
 import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
 import { preparedPipelines } from '../../gpu/core/preparedPipelines.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
-import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
+import { sequentialEntries, pipelineGroup } from '../../gpu/core/computeBindings.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
 import {
@@ -105,7 +104,7 @@ function groupsOf(
   const image = { buffer: view.imageBlock.buffer }
   const made: OverrideGroups = {
     held,
-    compute: screenPassGroup(device, pipeline, [
+    compute: pipelineGroup(device, pipeline, [
       image,
       { buffer: tiles.counts },
       { buffer: tiles.data },

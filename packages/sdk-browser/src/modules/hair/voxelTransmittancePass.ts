@@ -1,5 +1,5 @@
+import { pipelineGroup } from '../../gpu/core/computeBindings.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
-import { screenPassGroup } from '../../diagnostic/see/screenPass.ts'
 import { preparedPipelines } from '../../gpu/core/preparedPipelines.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
 import type { HairNodes } from './compactionPass.ts'
@@ -48,7 +48,7 @@ export const voxelTransmittanceBinds = () =>
         { buffer: target.light },
         target.noise,
       )
-      return screenPassGroup(device, pipeline, resources)
+      return pipelineGroup(device, pipeline, resources)
     },
   )
 
