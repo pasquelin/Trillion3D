@@ -3,22 +3,20 @@
 // district compiled in the page — a compile the page answers with a compiled test scene, the
 // district made by code, the compiled one once the scene holds it, and which of them the scene shows.
 import type { TestContext } from 'node:test'
-import { readdir, readFile } from 'node:fs/promises'
-import { join, relative } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import type { BrowserSource } from '../../../packages/sdk-browser/src/compiler/index.ts'
 import { decodingImages } from '../../../packages/sdk-browser/src/scene/host/prepared/decodedImages.fixture.ts'
 import type { Object3D } from '../../../packages/sdk-core/src/world/object/object3d.ts'
 import type { ChartEngine } from './chart.ts'
 import { ENGINE, headlessWorld, panelled } from './charts.fixture.ts'
 import { farDistrict } from './far-district.ts'
+import { compiledInPage } from '../../../packages/sdk-browser/src/session/world/sceneCache.fixture.ts'
 
 /** A headless world dressed by the far district with `engine`, its panel declared; `before` told
  *  the world first, before the chart dresses it. */
 export const district = async (
   t: TestContext,
   engine: ChartEngine = ENGINE,
-  before?: (world: Awaited<ReturnType<typeof headlessWorld>>) => void,
+  before?: (world: World) => void,
 ) => (await panelled(t, farDistrict, engine, before)).world
 
 /** Every mesh under `node`, itself included. */
@@ -39,15 +37,7 @@ export const trianglesUnder = (node: Object3D) =>
  *  `skinned-figure` (which the unit run compiles first, `scripts/native/scene-caches.ts`): a model
  *  the world loads from its files as it loads the district's, told the source it was handed. */
 export async function figureCompile(t: TestContext, handed: (source: BrowserSource) => void) {
-  const root = fileURLToPath(
-    new URL('../../../tests/fixtures/scenes/skinned-figure/cache/', import.meta.url),
-  )
-  const files = new Map<string, Uint8Array>()
-  for (const entry of await readdir(root, { recursive: true, withFileTypes: true }))
-    if (entry.isFile()) {
-      const path = join(entry.parentPath, entry.name)
-      files.set(relative(root, path).split('\\').join('/'), new Uint8Array(await readFile(path)))
-    }
+  const compiled = await compiledInPage('skinned-figure')
   // The images decoded to stand-ins, and a page for the addresses read against it.
   decodingImages(t)
   Object.defineProperty(globalThis, 'location', {
@@ -59,7 +49,7 @@ export async function figureCompile(t: TestContext, handed: (source: BrowserSour
     ...ENGINE,
     prepareInBrowser: (async (source: BrowserSource) => (
       handed(source),
-      { files, scope: 'full' }
+      compiled
     )) as unknown as ChartEngine['prepareInBrowser'],
   }
 }
