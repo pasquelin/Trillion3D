@@ -7,10 +7,9 @@ import * as G from '../../scene/host/graph/graph.fixture.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { quadScene } from '../backend/testScenes.fixture.ts'
+import { quadScene, disposeRuntimeRun } from '../backend/testScenes.fixture.ts'
 import { createWebgpuPagesRuntime, type WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { prepareWebgpuBackend } from '../prepare/prepare.ts'
-import { disposeWebgpuPages } from './metrics.ts'
 import { appendWebgpuTexture, releaseWebgpuTexture, reseatWebgpuTexture } from './appendTexture.ts'
 import { followPictureMoved, followPictureSize } from './pictureSizes.ts'
 import { pictureFits } from '../../materials/virtual/live.ts'
@@ -44,11 +43,7 @@ async function session(maps: object) {
     const ensure = caches.ensureLevels.bind(caches)
     caches.ensureLevels = (...args) => (run(), ensure(...args))
   }
-  const close = async () => {
-    await disposeWebgpuPages(rt)
-    scene.geometry.dispose()
-    scene.material.dispose()
-  }
+  const close = () => disposeRuntimeRun(rt, scene)
   return { rt, refused, atFirstWait, close }
 }
 
