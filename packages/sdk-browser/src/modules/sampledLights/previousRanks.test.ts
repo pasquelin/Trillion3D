@@ -55,11 +55,16 @@ test('a view follows scene lights by name and simple lights by identity, across 
   assert.deepEqual(held().slice(0, 4), [2, 4, 3, 0])
 })
 
-test('an image that does not follow the one before has no history, and a repeated image writes nothing', () => {
+/** The ranks of a store of one light on the fake device, nothing encoded yet. */
+function oneLight() {
   const { device, writes, held } = fakeDevice()
   const store = createSceneLightStore()
   store.add({ ...LIGHT, id: 'a' })
-  const ranks = createPreviousRanks(device)
+  return { writes, held, store, ranks: createPreviousRanks(device) }
+}
+
+test('an image that does not follow the one before has no history, and a repeated image writes nothing', () => {
+  const { writes, held, store, ranks } = oneLight()
   ranks.encode(store, 1)
   const count = writes.length
   ranks.encode(store, 1)
@@ -71,14 +76,11 @@ test('an image that does not follow the one before has no history, and a repeate
 })
 
 test('an unchanged list does no work from one image to the next, and a changed one does', () => {
-  const { device, writes, held } = fakeDevice()
-  const store = createSceneLightStore()
-  store.add({ ...LIGHT, id: 'a' })
+  const { writes, held, store, ranks } = oneLight()
   store.setSimpleLights([entry(0)])
   let reads = 0
   const identityOf = store.simple.identityOf
   store.simple.identityOf = (slot: number) => (reads++, identityOf(slot))
-  const ranks = createPreviousRanks(device)
   ranks.encode(store, 1)
   ranks.encode(store, 2)
   assert.equal(held()[1], 2, 'the first image that follows writes the ranks')
@@ -104,10 +106,7 @@ test('an unchanged list does no work from one image to the next, and a changed o
 })
 
 function rankedOnce() {
-  const { device, writes, held } = fakeDevice()
-  const store = createSceneLightStore()
-  store.add({ ...LIGHT, id: 'a' })
-  const ranks = createPreviousRanks(device)
+  const { writes, held, store, ranks } = oneLight()
   ranks.encode(store, 1)
   ranks.encode(store, 2)
   assert.equal(held()[0], 1)
