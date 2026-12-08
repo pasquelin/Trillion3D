@@ -12,6 +12,7 @@ import { grantsRectPictures } from '../gpu/core/rectPictures.ts'
 import { blendGroupLayouts } from './groupLayouts.ts'
 import { blendShader } from './shader.ts'
 import { blendItem, builtBlends } from './blendItems.fixture.ts'
+import { layoutEntriesOf } from '../../../../tests/kit/fakeDevice/fakeRecords.ts'
 
 const atlasDeclaration = `@binding(${BLEND_RECT_BINDINGS.atlas}) var rectAtlas:texture_2d<f32>;`
 
@@ -92,10 +93,7 @@ test('the two layouts come from one builder: one layout where the device grants 
   const [small, large] = [layouts(16), layouts(17)]
   assert.equal(small.pictures, false)
   assert.notEqual(small.full, small.filtered)
-  const binds = (layout: GPUBindGroupLayout) =>
-    [...(layout as unknown as { entries: Iterable<GPUBindGroupLayoutEntry> }).entries].map(
-      (e) => e.binding,
-    )
+  const binds = (layout: GPUBindGroupLayout) => layoutEntriesOf(layout).map((e) => e.binding)
   assert.ok(binds(small.full).includes(BLEND_RECT_BINDINGS.atlas))
   assert.ok(!binds(small.filtered).includes(BLEND_RECT_BINDINGS.atlas))
   assert.equal(large.pictures, true)
