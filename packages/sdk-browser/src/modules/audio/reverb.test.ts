@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import type { SoundReverb } from '../../../../sdk-core/src/modules/audio/soundSettings.ts'
-import { audioWorld } from './audioWorld.fixture.ts'
+import { audioWorld, loopingAt } from './audioWorld.fixture.ts'
 import { FakeContext, asContext, seconds } from './fakeAudio.fixture.ts'
 import { ReverbUnit } from './reverb.ts'
 import { tailOf as drawnTail } from './reverbTail.ts'
@@ -112,8 +112,7 @@ test("a sound's low-pass lifts no frequency at its cutoff", async () => {
   const world = audioWorld()
   const room = object.audioVolume(null, { exteriorLPF: 800 })
   room.scale.set(10, 10, 10)
-  const outside = object.sound(seconds(4), { loop: true, attenuation: { attenuate: false } })
-  outside.position.set(0, 0, -50)
+  const outside = loopingAt([0, 0, -50], { attenuation: { attenuate: false } })
   world.add(room, outside)
   await world.settled()
   world.frame()
