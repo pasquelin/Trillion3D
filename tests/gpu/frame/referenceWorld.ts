@@ -101,9 +101,9 @@ const HOLD_FRAMES = 640
 /** Draws `world` until it holds its image, each frame's work — its reads back among it — landed
  *  before the next (`Engine.flush`), none drawn while a pipeline compiles: no read is left in flight
  *  to grow a readback ring past the one the frame takes, so worlds drawn alike hold alike rings.
- *  Whether it held. */
-export async function held(world: ReturnType<typeof createWorld>) {
-  for (let frame = 0; frame < HOLD_FRAMES; frame++) {
+ *  Whether it held within `frames`. */
+export async function held(world: ReturnType<typeof createWorld>, frames = HOLD_FRAMES) {
+  for (let frame = 0; frame < frames; frame++) {
     await compiledFrame(lastFrameOf(world) ? sessionOf(world).gpuDevice : undefined)
     world.render()
     await sessionOf(world).engine.flush({ image: false })
