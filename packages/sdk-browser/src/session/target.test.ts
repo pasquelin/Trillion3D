@@ -1,5 +1,5 @@
 import { MIB } from '../../../math/src/constants.ts'
-import test, { type TestContext } from 'node:test'
+import test from 'node:test'
 import assert from 'node:assert/strict'
 import { openMeasuredWorld } from './explorer.ts'
 import { createMeasuredWorldJob } from '../measurement/measurement.ts'
