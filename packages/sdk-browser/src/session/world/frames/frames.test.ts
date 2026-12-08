@@ -3,11 +3,7 @@ import assert from 'node:assert/strict'
 import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import { createWorldFrames, NOT_DRAWN } from './frames.ts'
 import { checkFixedTimeStep } from '../../interactiveOptions.ts'
-import { createExplorerMetrics } from '../../../diagnostic/world/metrics.ts'
-import type { ClusterManifest } from '../../../../../sdk-core/src/contracts/geometry.ts'
-import type { MeasuredWorldOptions } from '../../options.ts'
-import type { Engine } from '../../engine/types.ts'
-import type { PageStreaming } from '../../../geometry/streaming/pageStreamer.ts'
+import { metricsHarness } from '../../../diagnostic/world/metrics.fixture.ts'
 import { animation } from '../../../../../sdk-core/src/world/animation/engine.ts'
 import { Mixer } from '../../../../../sdk-core/src/world/animation/index.ts'
 import { installRich } from '../../../../../sdk-core/src/world/animation/kit.fixture.ts'
@@ -227,41 +223,12 @@ test('a camera on an arm is placed after the frame’s clips and physics drew wh
 test('the GPU frame time the engine measured reaches the page hook; an unmeasured one reads null', () => {
   // The host's own path, without a browser: the engine's `metrics()`, copied key by key through
   // `ENGINE_METRIC_KEYS` into the host sample, dispatched to the world's frame hook.
-  const streamer = {
-    stats: () => ({
-      evictions: 0,
-      loaded: 0,
-      bytesRead: 0,
-      requested: 0,
-      loading: 0,
-      hits: 0,
-      misses: 0,
-    }),
-  } as unknown as PageStreaming
-  let published: object = {}
-  const engine = { metrics: () => published } as unknown as Engine
-  const { metricsScratch, fillMetrics } = createExplorerMetrics(
-    engine,
-    {} as ClusterManifest,
-    {} as MeasuredWorldOptions,
-    streamer,
-    0,
-    0,
-    () => ({
-      loaded: 0,
-      pageBytesRead: 0,
-      streamingError: null,
-      renderSize: null,
-      effectBytes: 0,
-      gpu: { frameMs: null, passes: null },
-    }),
-  )
+  const { metricsScratch, fill } = metricsHarness()
   const frames = createWorldFrames()
   const seen: (number | null | undefined)[] = []
   frames.add((frame) => seen.push(frame.metrics.gpuFrameMs))
   for (const frame of [{ gpuFrameMs: 3.2 }, {}]) {
-    published = frame
-    fillMetrics()
+    fill(frame)
     frames.dispatch(metricsScratch)
   }
   assert.deepEqual(seen, [3.2, null])
