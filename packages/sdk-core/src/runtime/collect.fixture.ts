@@ -3,9 +3,9 @@
 // import nothing outside the package, and handed on from here.
 import { PerformanceObserver } from 'node:perf_hooks'
 import { getHeapStatistics } from 'node:v8'
-import { gcOf } from '../../../math/src/collector.fixture.ts'
+import { allocatedBy, gcOf } from '../../../math/src/collector.fixture.ts'
 
-export { gcOf }
+export { allocatedBy, gcOf }
 
 /** The collector `collectUntil` calls, read once. */
 let collector: (() => void) | undefined
