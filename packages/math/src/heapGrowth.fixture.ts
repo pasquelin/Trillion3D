@@ -84,10 +84,16 @@ export function settled(bytes: readonly number[]) {
 function allocatedBy(body: (i: number) => void) {
   const profiler = new v8.GCProfiler()
   profiler.start()
+  let collections: v8.GCProfilerResult['statistics'], bytes: number
   const before = v8.getHeapStatistics().used_heap_size
-  for (let i = 0; i < SAMPLES; i++) body(i)
-  let bytes = v8.getHeapStatistics().used_heap_size - before
-  for (const { beforeGC, afterGC } of profiler.stop().statistics)
+  try {
+    for (let i = 0; i < SAMPLES; i++) body(i)
+    bytes = v8.getHeapStatistics().used_heap_size - before
+  } finally {
+    // Stopped even when a run throws: a profiler left running records every later collection.
+    collections = profiler.stop().statistics
+  }
+  for (const { beforeGC, afterGC } of collections)
     bytes += beforeGC.heapStatistics.usedHeapSize - afterGC.heapStatistics.usedHeapSize
   return bytes
 }
