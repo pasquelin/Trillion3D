@@ -10,9 +10,7 @@ import { texture } from '../../../materials/live/index.ts'
 import { BACKEND } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { gatedDevice } from '../../../lighting/deferred/gatedDevice.fixture.ts'
 import { buildBackdropPicture, makeBackdropPicture, picturesFit } from './picture.ts'
-
-const floats = (width = 4, height = 2) =>
-  texture.data(new Float32Array(width * height * 4), width, height, 'rgba32f')
+import { floatPicture } from './floatPicture.fixture.ts'
 
 test('a picture is held by the colour map’s rule: floats in half floats, bytes decoded from sRGB', () => {
   const { device } = gatedDevice(BACKEND)
