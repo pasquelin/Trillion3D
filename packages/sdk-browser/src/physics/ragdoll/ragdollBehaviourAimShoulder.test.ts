@@ -9,7 +9,6 @@
 // side by the shoulder.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { RagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { saturate } from '../../../../math/src/scalar/reals.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
@@ -34,7 +33,9 @@ import {
   muzzleOff,
   PISTOL,
   settledAfter,
+  trunkTurning,
   twistOf,
+  withRightShoulder,
 } from './ragdollBehaviourAim.fixture.ts'
 import { standingBody } from './ragdollBehaviourShot.fixture.ts'
 import { AHEAD, AIM_KEPT, TURN_LEAST } from './ragdollBehaviourShotStance.fixture.ts'
@@ -66,26 +67,13 @@ type Shoulder = 'person' | 'far'
 type Holds = 'nothing' | 'pistol'
 
 /** `asset` with a person's joints, its right shoulder's twist range turned `SHIFT` further. */
-const farShoulder = (asset: RagdollAsset): RagdollAsset => ({
-  parts: personJoints(asset).parts.map((part) => {
-    if (part.role !== 'upperArm' || part.side < 0) return part
-    const [twistMin, twistMax] = [part.joint.twistMin + SHIFT, part.joint.twistMax + SHIFT]
-    return { ...part, joint: { ...part.joint, twistMin, twistMax } }
-  }),
-})
+const farShoulder = withRightShoulder((min, max) => [min + SHIFT, max + SHIFT])
 
 /** `ragdoll`'s trunk turned about up by `turn`, rad, its spine and its chest each a share of it,
  *  written on `model`'s bones as a clip writes them (`armsForward`): from the reader's frame
  *  `from` over `TURNING` s, held there after. */
-function twisting(model: LoadedModel, ragdoll: Ragdoll, turn: number, from: number) {
-  const bones = (['spine', 'chest'] as const).map((role) =>
-    model.bone(ragdoll.asset.parts[rankOf(ragdoll, role)].bone)!,
-  )
-  return (frame: number) => {
-    const share = saturate(((frame - from) * STEP) / TURNING)
-    for (const bone of bones) bone.quaternion.setFromAxisAngle(UP, (share * turn) / bones.length)
-  }
-}
+const twisting = (model: LoadedModel, ragdoll: Ragdoll, turn: number, from: number) =>
+  trunkTurning(model, ragdoll, (frame) => saturate(((frame - from) * STEP) / TURNING) * turn)
 
 /** A frame's reads: how far off the point its aim stands — the angle at its eyes from the point to
  *  its forearm's tip; a pistol its forearm holds, its line of fire's (`muzzleOff`) —, its chest's
