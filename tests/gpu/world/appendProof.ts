@@ -10,6 +10,7 @@ import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
 import { settleBy } from './proofWorld.ts'
+import { pipelinesSettled } from '../../../packages/sdk-browser/src/lighting/deferred/compileLedger.ts'
 import { flat } from '../frame/referenceWorld.ts'
 
 export type World = ReturnType<typeof createWorld>
@@ -90,6 +91,25 @@ export async function changed(world: World, before: string, look = LOOK_DOWN) {
   }
   return after
 }
+
+/** `world` drawn until the compiles its device was asked landed and its image settled, seen from
+ *  `look`. */
+export async function settled(world: World, device: GPUDevice, image: string, look: Look) {
+  image = await changed(world, image, look)
+  for (let landing = pipelinesSettled(device); landing; landing = pipelinesSettled(device))
+    await landing
+  return changed(world, image, look)
+}
+
+/** A lit world's settings that hold its image as the shadow proofs' do: its sequences frozen, its
+ *  exposure fixed, no occlusion, reflection nor bounce gathering over the frames. */
+export const HELD_LIGHT = {
+  freezeTemporalSequences: true,
+  exposureMethod: 'manual',
+  exposureApplyPhysicalCamera: false,
+  ambientOcclusionIntensity: 0,
+  reflectionQuality: 'off',
+} as Parameters<typeof flatWorld>[1]
 
 /** A world on a 320 × 240 canvas of its own whose image is read as it is drawn, over `background`:
  *  no temporal pass, at a scale of one, and nothing of the display chain that would change a flat

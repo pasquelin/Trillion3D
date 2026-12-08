@@ -11,7 +11,6 @@ import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
-import { pipelinesSettled } from '../../../packages/sdk-browser/src/lighting/deferred/compileLedger.ts'
 import {
   pipelinesKept,
   programModulesLive,
@@ -19,7 +18,7 @@ import {
 import { sharedGpuDevice } from '../../../packages/sdk-browser/src/gpu/core/sessionHandle.ts'
 import { gcOf } from '../../../packages/sdk-core/src/runtime/collect.fixture.ts'
 import { HALF_PI } from '../../../packages/math/src/constants.ts'
-import { changed, flatWorld, type Look, type World } from './appendProof.ts'
+import { changed, flatWorld, HELD_LIGHT, settled, type Look, type World } from './appendProof.ts'
 
 /** The rounds of content given and taken away. */
 const ROUNDS = 12
@@ -29,26 +28,8 @@ const WARM = 4
 /** Before and above the box. */
 const LOOK: Look = { eye: [0, 3, 5], at: [0, 0, 0] }
 
-/** A lit world that holds its image as the shadow proofs' do: its sequences frozen, its exposure
- *  fixed, no occlusion nor reflection gathering over the frames. */
-const HELD_LIGHT = {
-  freezeTemporalSequences: true,
-  exposureMethod: 'manual',
-  exposureApplyPhysicalCamera: false,
-  ambientOcclusionIntensity: 0,
-  reflectionQuality: 'off',
-} as Parameters<typeof flatWorld>[1]
-
 /** What a round reads once its content was taken away. */
 type Read = { gpu: number; kept: number; held: number; modules: number; heap: number }
-
-/** `world` drawn until the compiles its device was asked landed and its image settled. */
-async function settled(world: World, device: GPUDevice, image: string) {
-  image = await changed(world, image, LOOK)
-  for (let landing = pipelinesSettled(device); landing; landing = pipelinesSettled(device))
-    await landing
-  return changed(world, image, LOOK)
-}
 
 /** One round's content: a light of each kind that shines on the box, a sprite, a fog sphere,
  *  a cube capture and another box worn as the first. */
@@ -93,9 +74,9 @@ export async function churned() {
     for (let round = 1; round <= ROUNDS; round++) {
       const given = content(shape, paint)
       for (const node of given) world.scene.add(node)
-      image = await settled(world, device, image)
+      image = await settled(world, device, image, LOOK)
       for (const node of given) world.scene.remove(node)
-      image = await settled(world, device, image)
+      image = await settled(world, device, image, LOOK)
       for (let turn = 0; turn < 4; turn++) {
         await new Promise((done) => setTimeout(done, 30))
         gcOf()()
