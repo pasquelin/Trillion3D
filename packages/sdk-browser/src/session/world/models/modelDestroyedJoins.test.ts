@@ -3,11 +3,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { modelPartitions, placeModel, placementIndex, type LoadedModel } from './loadedModel.ts'
-import { cells, joined, joinedTwice, joinWorld, openedOn } from './modelJoin.fixture.ts'
+import { cells, joined, joinedTwice, joinSecond, joinWorld, openedOn } from './modelJoin.fixture.ts'
 import { loadedModel, meshLinks } from './models.fixture.ts'
 
 test('a placement destroyed while it joins writes nothing, and is forgotten by the next reconcile', async () => {
-  const { models, joins, session, members, first, said, second } = await joinedTwice(false)
+  const world = await joined()
+  const second = joinSecond(world)
+  const { models, joins, session, members, first, said } = world
   // Its record's join awaited first: it is destroyed before its rows are written.
   second.destroy()
   members.delete(second)
@@ -21,7 +23,9 @@ test('a placement destroyed while it joins writes nothing, and is forgotten by t
 })
 
 test('a join forgotten before it resumes places nothing of the model', async () => {
-  const { models, joins, session, members, first, calls, second } = await joinedTwice(false)
+  const world = await joined()
+  const second = joinSecond(world)
+  const { models, joins, session, members, first, calls } = world
   // Destroyed and forgotten while its join awaits its record's.
   second.destroy()
   members.delete(second)
