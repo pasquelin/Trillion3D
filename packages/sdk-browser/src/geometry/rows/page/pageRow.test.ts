@@ -25,6 +25,7 @@ import {
 import { SAMPLE_MAG_NEAREST } from '../../../materials/texture/sampling.ts'
 import { CLASS_FEATURE } from '../../../visibility/shader/classWords.ts'
 import { surfaceOf } from '../../pages/surface.ts'
+import { trianglePage } from './trianglePage.fixture.ts'
 
 /** A row's flags and class: what its surface brings to it, on `geo`. */
 const rowMaterial = (
@@ -139,17 +140,7 @@ test('a row multiplies by its vertex colours only when the material asks and the
     rowGeometry(
       {
         attributes: {} as never,
-        geometryPage: {
-          url: 'g',
-          sha256: 'g',
-          bytes: 64,
-          residentBytes: 64,
-          residentOffset: 0,
-          vertexCount: 3,
-          indexCount: 3,
-          flags,
-          uncompressedBytes: 128,
-        },
+        geometryPage: trianglePage('g', flags),
       },
       new Map(),
       block,
