@@ -244,9 +244,8 @@ export function pacedFrame(
 /** The local place and turn of `node`, as numbers. */
 export const localOf = (node: Object3D) => [...node.position.elements, ...node.quaternion.elements]
 
-/** The distance between two points. */
-export const gap = (a: ArrayLike<number>, b: ArrayLike<number>) =>
-  Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+/** The distance between two points: the maths' own (`distanceVector3`). */
+export { distanceVector3 as gap } from '../../../../math/src/vector/vector.ts'
 
 /** Whether every part of `ragdoll` stands at finite numbers. */
 export const finite = (ragdoll: Ragdoll) =>

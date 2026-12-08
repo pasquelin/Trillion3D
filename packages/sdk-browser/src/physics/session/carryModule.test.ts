@@ -36,6 +36,7 @@ import { flatRig, placeVehicle, RELEASED } from '../vehicle/vehicles.fixture.ts'
 import type { ToPhysics } from '../protocol.ts'
 import { carryIn, carryOut } from './sessionCarry.ts'
 import type { SessionParts } from './sessionParts.ts'
+import { quaternionAngle } from '../../../../math/src/quaternion/quaternion.ts'
 
 const HARD = { throttle: 1, brake: 0, steer: 0.6, handbrake: false }
 /** The car's rear left wheel: never steered, its turn its spin alone. */
@@ -104,10 +105,6 @@ function drivesAlike(b: Carried, a: Carried, step: string) {
   assert.equal(b.vehicle.gear, a.vehicle.gear, `${step}: gear`)
 }
 
-/** The angle between two turns, radians. */
-const between = (p: number[], q: number[]) =>
-  2 * Math.acos(Math.min(1, Math.abs(p[0] * q[0] + p[1] * q[1] + p[2] * q[2] + p[3] * q[3])))
-
 /** The soft words' floats, past their record's head. */
 const vertices = (words: ArrayLike<number>) =>
   new Float32Array(Uint32Array.from(words).buffer).subarray(SOFT_STATE_WORDS)
@@ -150,16 +147,18 @@ test('a car driven hard and a cloth mid-swing, carried into a fresh module, step
       // carry's: one spinning past twice its peak's slip is handed less): a spin the body's speed
       // does not give back, the carry alone hands it on. Read as a turn under a quarter of one,
       // which the angle between two turns never folds.
-      const spun = between(turns[REAR], then[REAR])
+      const spun = quaternionAngle(turns[REAR], then[REAR])
       assert.ok(spun > 0.1 && spun < Math.PI / 2, `the module never replaced spins: ${spun} rad`)
       const slip = (turn: number[], speed: number) =>
-        ((between(turns[REAR], turn) / PHYSICS_STEP) * a.radius - speed) / speed
+        ((quaternionAngle(turns[REAR], turn) / PHYSICS_STEP) * a.radius - speed) / speed
       const kept = slip(then[REAR], a.vehicle.speed)
       assert.ok(Math.abs(slip(now[REAR], b.vehicle.speed) - kept) < 0.02, 'no slip at the carry')
     }
     const step = `step ${s}`
     drivesAlike(b, a, step)
-    now.forEach((turn, i) => assert.ok(between(turn, then[i]) < 0.01, `${step}: wheel ${i}`))
+    now.forEach((turn, i) =>
+      assert.ok(quaternionAngle(turn, then[i]) < 0.01, `${step}: wheel ${i}`),
+    )
     const [cloth, kept] = [Array.from(b.rig.jolt.soft()), Array.from(a.rig.jolt.soft())]
     assert.deepEqual(cloth.slice(0, SOFT_STATE_WORDS), kept.slice(0, SOFT_STATE_WORDS))
     const [moved, swung] = [vertices(cloth), vertices(kept)]
