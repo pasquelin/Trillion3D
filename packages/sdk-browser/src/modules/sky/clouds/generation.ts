@@ -1,6 +1,6 @@
 import { wgslF32 } from '../../../../../math/src/wgsl/number.ts'
 import { computeStorageTextureEntry, sequentialEntries } from '../../../gpu/core/computeBindings.ts'
-import { buildComputeStages } from '../../../gpu/core/computeStages.ts'
+import { compileKernels } from './kernels.ts'
 import { cloudMipKernels, mipLevelsOf, mipPasses } from './mips.ts'
 import type { MipFilter } from './mipsWgsl.ts'
 import { levelView } from '../../../gpu/core/textureViews.ts'
@@ -16,21 +16,6 @@ export interface GeneratorPass {
   readonly pipeline: GPUComputePipeline
   readonly group: GPUBindGroup
   readonly workgroups: readonly [number, number, number]
-}
-
-/** The kernels `entryPoints` of `code`, compiled together over the one layout of `entries`, which
- *  every kernel of the module shares (one it does not use is left unbound by its shader). */
-export async function compileKernels<E extends string>(
-  device: GPUDevice,
-  label: string,
-  code: string,
-  entries: readonly GPUBindGroupLayoutEntry[],
-  entryPoints: readonly E[],
-) {
-  const layout = device.createBindGroupLayout({ label, entries: [...entries] })
-  const module = device.createShaderModule({ label, code })
-  const pipelines = await buildComputeStages(device, [layout], module, entryPoints)
-  return { layout, pipelines }
 }
 
 /** `passes`, each a compute pass of its own so that the next reads what the last wrote, in one
