@@ -1,7 +1,11 @@
 import { DEPTH_COMPARE_OR_EQUAL } from '../../camera/depthConvention.ts'
 import { screenPassGroup } from '../../diagnostic/see/screenPass.ts'
 import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
-import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
+import {
+  fullscreenDescriptor,
+  preparedPipeline,
+  UNCULLED_TRIANGLES,
+} from '../../lighting/deferred/fullscreen.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import type { ResourceAllocator } from '../../gpu/core/resourceAllocator.ts'
@@ -19,7 +23,6 @@ import {
   HAIR_TRANSMITTANCE_FORMAT,
 } from './visibilityMath.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
-import { FULLSCREEN_ENTRY } from '../../gpu/shader/fullscreenTriangle.ts'
 
 /** The target of an image the pass writes nothing to but clears: the depth of the nearest strand. */
 const CLEARED_TARGET: GPUColorTargetState = { format: HAIR_ONLY_DEPTH_FORMAT, writeMask: 0 }
@@ -77,15 +80,14 @@ const productPipeline = oncePerDevice((device) => drawPipeline(device, false))
 const clearPipeline = oncePerDevice((device) => {
   const module = clearModule(device)
   return preparedPipeline(device, {
-    label: `${HAIR_STRANDS_PASS_PREFIX}clear targets`,
-    layout: 'auto',
-    vertex: { module, entryPoint: FULLSCREEN_ENTRY },
-    fragment: {
+    ...fullscreenDescriptor(
+      device,
       module,
-      entryPoint: 'hairClearTargetsFs',
-      targets: [{ format: HAIR_TRANSMITTANCE_FORMAT }, CLEARED_TARGET],
-    },
-    primitive: UNCULLED_TRIANGLES,
+      'auto',
+      'hairClearTargetsFs',
+      [{ format: HAIR_TRANSMITTANCE_FORMAT }, CLEARED_TARGET],
+      `${HAIR_STRANDS_PASS_PREFIX}clear targets`,
+    ),
     depthStencil: readOnlyDepth('always'),
   })
 })

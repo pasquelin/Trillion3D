@@ -1,11 +1,11 @@
 import { postSamplers } from '../../../gpu/core/postSamplers.ts'
 import { KEEP_ALPHA, LIGHT_THROUGH } from '../../../materials/surface/materialBlending.ts'
-import { preparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
+import { fullscreenDescriptor, preparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
 import { askedWhileLoading } from '../../../lighting/deferred/compileLedger.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
 import { resetHistory, stampRecord, type StampKind } from '../../../gpu/core/stampOnSubmit.ts'
 import { createCachedGroup } from '../../../gpu/bind/cachedGroup.ts'
-import { drawFullscreenTriangle, FULLSCREEN_ENTRY } from '../../../gpu/shader/fullscreenTriangle.ts'
+import { drawFullscreenTriangle } from '../../../gpu/shader/fullscreenTriangle.ts'
 import { CUBE_FACES, SKY_LIGHT_CUBE_FORMAT } from './layout.ts'
 import { cubeFaceTargets } from './cubeViews.ts'
 import {
@@ -81,12 +81,17 @@ function copyStage(
   target: GPUColorTargetState,
   groups: number,
 ) {
-  const prepared = preparedPipeline(device, {
-    label: `Trillion3D sky meshes ${entryPoint}`,
-    layout: 'auto',
-    vertex: { module, entryPoint: FULLSCREEN_ENTRY },
-    fragment: { module, entryPoint, targets: [target] },
-  })
+  const prepared = preparedPipeline(
+    device,
+    fullscreenDescriptor(
+      device,
+      module,
+      'auto',
+      entryPoint,
+      [target],
+      `Trillion3D sky meshes ${entryPoint}`,
+    ),
+  )
   askedWhileLoading(device, prepared)
   return {
     prepared,
