@@ -29,6 +29,8 @@ export function allocatedBy(run: (i: number) => void, runs: number) {
   const profiler = new GCProfiler()
   profiler.start()
   let collections: GCProfilerResult['statistics'], bytes: number
+  // The read made once first, its own work done before the one the calls are counted from.
+  getHeapStatistics()
   const before = getHeapStatistics().used_heap_size
   try {
     for (let i = 0; i < runs; i++) run(i)
