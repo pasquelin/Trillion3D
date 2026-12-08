@@ -11,6 +11,7 @@
 //! solution.
 use super::mesh::NONE;
 use crate::hlod::flatten::lists::sum_into_entry;
+use trillion3d_math::vector::vecn::dot_slice;
 
 /// The relative residual the conjugate gradient stops at.
 const THRESHOLD: f64 = 1e-6;
@@ -156,37 +157,32 @@ impl LeastSquares {
             }
         };
         let (mut r, mut d, mut h) = (vec![0.0; n], vec![0.0; n], vec![0.0; n]);
-        let b_square = dot(&self.b, &self.b);
+        let b_square = dot_slice(&self.b, &self.b);
         let bound = THRESHOLD * THRESHOLD * b_square;
         self.multiply(&self.x, &mut r);
         axpy(-1.0, &self.b, &mut r);
         precondition(&r, &mut d);
         h.copy_from_slice(&d);
-        let mut rh = dot(&r, &h);
-        let mut error = dot(&r, &r);
+        let mut rh = dot_slice(&r, &h);
+        let mut error = dot_slice(&r, &r);
         let mut iterations = 0;
         while error > bound && iterations < self.max_iterations {
             self.multiply(&d, &mut h);
-            let alpha = rh / dot(&d, &h);
+            let alpha = rh / dot_slice(&d, &h);
             axpy(-alpha, &d, &mut self.x);
             axpy(-alpha, &h, &mut r);
             precondition(&r, &mut h);
             let mut beta = 1.0 / rh;
-            rh = dot(&r, &h);
+            rh = dot_slice(&r, &h);
             beta *= rh;
             for value in d.iter_mut() {
                 *value *= beta;
             }
             axpy(1.0, &h, &mut d);
             iterations += 1;
-            error = dot(&r, &r);
+            error = dot_slice(&r, &r);
         }
     }
-}
-
-/// `Σ xᵢ yᵢ` in index order from zero.
-fn dot(x: &[f64], y: &[f64]) -> f64 {
-    x.iter().zip(y).fold(0.0, |sum, (a, b)| sum + a * b)
 }
 
 /// `y ← a x + y`.
