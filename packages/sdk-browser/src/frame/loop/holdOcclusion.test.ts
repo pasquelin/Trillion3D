@@ -3,11 +3,12 @@
 // nothing.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { holdWebgpuFrame, keepWebgpuFrame } from './hold.ts'
+import { holdWebgpuFrame } from './hold.ts'
 import { unsettledMask, unsettledReasons } from './unsettled.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
-import { drawFinalImage, settledRt } from './hold.fixture.ts'
+import { drawFinalImage } from './hold.fixture.ts'
+import { quietRt } from './holdFrame.fixture.ts'
 import { occlusions, settlingImages } from '../../modules/ambientOcclusion/kit.fixture.ts'
 import { families } from '../../session/host/families.ts'
 
@@ -18,12 +19,7 @@ await families.ambientOcclusion.load()
 /** A settled runtime without the temporal anti-aliasing (its `gpu.temporal` absent, the view's own history none), the hold armed
  *  by two identical frames, holding the occlusion of an image that drew the horizon method. */
 function occludedRuntime(horizon = { temporal: true, blend: 0.1 }) {
-  const rt = settledRt()
-  Object.assign(rt.run, { diagnostic: 'beauty', textureConverging: false })
-  for (let i = 0; i < 2; i++) {
-    rt.run.frame++
-    keepWebgpuFrame(rt)
-  }
+  const rt = quietRt()
   const state = {
     output: {},
     settings: { method: 'horizon', horizon },
