@@ -20,7 +20,9 @@ async function smoke() {
   const draw = (size: number[], holdout?: GPUTextureView) =>
     particles.draw([pool], {
       ...frame(gpu.device.createCommandEncoder()),
-      ...{ size, eye: [0, 0, 1], holdout },
+      size,
+      eye: [0, 0, 1],
+      holdout,
     })
   for (let i = 0; i < 4; i++, await tick()) {
     pool.advance(1 / 60)

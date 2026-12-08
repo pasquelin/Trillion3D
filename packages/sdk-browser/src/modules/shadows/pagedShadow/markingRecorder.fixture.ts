@@ -52,10 +52,9 @@ export const markingView = (size: number, buffer: (name: string) => GPUBuffer) =
   viewToClip: new Float32Array(16),
   viewToShifted: new Float32Array(16),
   originShift: [0, 0, 0],
-  ...{
-    directLights: buffer('lights'),
-    tileLights: buffer('tileLights'),
-    lightGrid: buffer('grid'),
-  },
-  ...{ lightPagedShadowIds: buffer('ids'), sunMapIds: buffer('suns') },
+  directLights: buffer('lights'),
+  tileLights: buffer('tileLights'),
+  lightGrid: buffer('grid'),
+  lightPagedShadowIds: buffer('ids'),
+  sunMapIds: buffer('suns'),
 })
