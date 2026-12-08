@@ -49,17 +49,7 @@ test('a row over a quantized page takes its attributes from the page, never a ta
   const attributes = {} as never
   const blocks = new Map([[attributes, source]])
   assert.equal(rowGeometry({ attributes }, blocks, block), source)
-  const geometryPage = {
-    url: 'g',
-    sha256: 'g',
-    bytes: 64,
-    residentBytes: 64,
-    residentOffset: 0,
-    vertexCount: 3,
-    indexCount: 3,
-    flags: FLAG_UV,
-    uncompressedBytes: 128,
-  }
+  const geometryPage = trianglePage('g', FLAG_UV)
   const paged = rowGeometry({ attributes, geometryPage }, blocks, block)!
   assert.deepEqual(
     { ...paged },
