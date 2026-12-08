@@ -50,8 +50,13 @@ fn levels_above_the_tail_are_written_once_per_atlas_in_the_stored_blocks() {
         let chain = crate::texture::reduce::chain(&source, &[], kind);
         let sizes: Vec<(u32, u32)> = preview_level_sizes(256, 256).collect();
         let codec = (BlockFormat::Bc7, Layout::Rgba);
-        let (encoded, _) =
-            crate::texture::blocks::quality::encode_chain(&chain, &sizes, codec, channels, &[]);
+        let (encoded, _) = crate::texture::blocks::quality::encode_chain(
+            &chain,
+            &sizes,
+            codec,
+            (channels, &[]),
+            &[],
+        );
         for level in 0..2u32 {
             let (w, h) = preview_level_size(256, 256, level);
             let encoded = &encoded[level as usize];
