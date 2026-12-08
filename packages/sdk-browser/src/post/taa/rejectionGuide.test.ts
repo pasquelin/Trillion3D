@@ -17,7 +17,7 @@ import {
 } from './guide.fixture.ts'
 import { LANE_ROWS_GUARANTEED, REJECT_SHADING_OVERSCAN } from './rejectionNetworkWgsl.ts'
 import { FILTERING_WEIGHT } from './rejectionShared.ts'
-import { type HeldMeasure, measureProgramOf, NONE } from './rejectionField.fixture.ts'
+import { eachInner, type HeldMeasure, measureProgramOf, NONE } from './rejectionField.fixture.ts'
 import {
   columnOf,
   inLockstep,
@@ -49,16 +49,10 @@ test('a history its store rounds is never rejected: the rejection keeps it whole
         return run.heldMeasured(own(inputs), own(histories), NONE, NONE, false).blend
       },
     )
-    const inner = (i: number) => i >= REJECT_SHADING_OVERSCAN && i < TILE - REJECT_SHADING_OVERSCAN
     let checked = 0
-    blends.forEach((column, lane) => {
-      const x = lane % TILE,
-        row = Math.floor(lane / TILE) * LANE_ROWS_GUARANTEED
-      column.forEach((blend, r) => {
-        if (!inner(x) || !inner(row + r)) return
-        assert.equal(blend, 1, `${format}: texel (${x}, ${row + r}) is rejected to ${blend}`)
-        checked++
-      })
+    eachInner(blends, (x, y, blend) => {
+      assert.equal(blend, 1, `${format}: texel (${x}, ${y}) is rejected to ${blend}`)
+      checked++
     })
     assert.equal(checked, (TILE - 2 * REJECT_SHADING_OVERSCAN) ** 2)
   }
