@@ -5,17 +5,11 @@ import { tailId } from './ids.ts'
 import { tileLayout, TILES_PER_LAYER } from '../texture/tiles.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { poolEncoding } from '../texture/blockFormats.ts'
-import { textureDevice } from './textureDevice.fixture.ts'
+import { bytesTexture, textureDevice } from './textureDevice.fixture.ts'
 
 installGpuGlobals()
 
-const empty = { levels: [], blocks: { bc7: [], astc: [], etc2: [] } }
-const raw = () => ({
-  layout: tileLayout(4096, 4096),
-  lane: 'lossless' as const,
-  tap: 0,
-  source: { kind: 'bytes' as const, tail: empty },
-})
+const raw = () => bytesTexture(tileLayout(4096, 4096))
 
 test('a tail pinned late into a pool its streamed tiles fill takes the place one gives up', () => {
   const { gpu } = textureDevice()
