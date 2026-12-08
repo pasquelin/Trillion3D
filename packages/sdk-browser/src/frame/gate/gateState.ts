@@ -112,18 +112,9 @@ export function cutView(core: GateState) {
   breakView(core, CAUSE.cameraCut)
 }
 
-/** The drawn view's camera moved, read at frame entry: its hold counts the move (`cameraMoved`) and
- *  breaks for `cause`, its pose, projection or viewport (`viewMoved`) or a cut of its own
- *  (`cameraCut`). */
-function cameraMoved(core: GateState, cause: number) {
-  core.own.hold.cameraMoved()
-  breakView(core, cause)
-}
-
-/** Rereads this frame's view: the engine camera, the viewport when known, the quality threshold;
- *  returns true if any of its numbers moved, breaking its hold with what moved (`viewMoved`, which
- *  its hold also counts as the camera's move, `cameraMoved`, or `viewQuality`). */
-export function viewChanged(
+/** Rereads this frame's view — the engine camera, the viewport when known, the quality threshold —
+ *  and breaks its hold with what moved (`viewMoved`, `viewQuality`); returns that cause, -1 none. */
+function readView(
   core: GateState,
   view: EngineCamera,
   viewport: readonly [number, number] | undefined,
@@ -135,10 +126,21 @@ export function viewChanged(
     viewport ? viewport[1] : -1,
     error,
   )
-  if (cause < 0) return false
-  if (cause === CAUSE.viewMoved) cameraMoved(core, cause)
-  else breakView(core, cause)
-  return true
+  if (cause >= 0) breakView(core, cause)
+  return cause
+}
+
+/** Rereads this frame's view (`readView`); returns true if any of its numbers moved, its hold
+ *  counting a pose, projection or viewport moved as the camera's move (`cameraMoved`). */
+export function viewChanged(
+  core: GateState,
+  view: EngineCamera,
+  viewport: readonly [number, number] | undefined,
+  error: number,
+) {
+  const cause = readView(core, view, viewport, error)
+  if (cause === CAUSE.viewMoved) core.own.hold.cameraMoved()
+  return cause >= 0
 }
 
 export const held = ({ own, revisions }: GateState) => own.hold.stable && own.hold.same(revisions)
@@ -169,10 +171,13 @@ export function enterFrame(
   aspect?: number,
 ) {
   readCameraWorld(cam, camera, aspect, context, viewport)
-  if (trackViewCamera(core.own, camera, cam, viewport?.[0] ?? -1, viewport?.[1] ?? -1))
-    cameraMoved(core, CAUSE.cameraCut)
+  const cut = trackViewCamera(core.own, camera, cam, viewport?.[0] ?? -1, viewport?.[1] ?? -1)
+  if (cut) breakView(core, CAUSE.cameraCut)
   core.pixelError = context.pixelError ?? DEFAULT_PIXEL_ERROR
-  viewChanged(core, cam, viewport, core.pixelError)
+  // One camera move an entry, whether the host cut its camera, moved it, or both: a cut to another
+  // camera elsewhere is read twice, by its cut and by its fingerprint.
+  if (readView(core, cam, viewport, core.pixelError) === CAUSE.viewMoved || cut)
+    core.own.hold.cameraMoved()
   readScene(core, source, drawn)
   followSettings(core, context)
   return held(core)
