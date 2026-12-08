@@ -6,7 +6,7 @@ import { DEFAULT_SKY_QUALITY } from '../../../../../sdk-core/src/modules/sky/qua
 import { airlessAirOf } from '../../../lighting/atmosphere/airless.ts'
 import { DEFAULT_AIR_SHAPE } from '../../../lighting/atmosphere/shape.ts'
 import { createFogStandIns } from '../../../lighting/fog/read.ts'
-import { materialEntries } from '../clouds/materialEntries.fixture.ts'
+import { halfView, materialEntries } from '../clouds/materialEntries.fixture.ts'
 import { createSkyLightCapture } from './capture.ts'
 import type { SkyLightBackdrop, SkyLightInputs } from './captureInputs.ts'
 import { skyLightInput } from './skyLightInput.fixture.ts'
@@ -16,10 +16,15 @@ import { CUBE_FACES, TIME_SLICE_COUNT } from './layout.ts'
 const settle = () => new Promise((done) => setImmediate(done))
 
 /** A capture of a light of `light` over the backdrop, sliced a face a frame (or whole at each,
- *  `sliced` false), on a recording device; `landed` hears the cubes it tells. */
+ *  `sliced` false; `quality`'s settings over these), on a recording device; `landed` hears the
+ *  cubes it tells. */
 export function capturing(
   light: Record<string, unknown>,
-  { sliced = true, landed = () => {} } = {},
+  {
+    sliced = true,
+    landed = () => {},
+    quality = {},
+  }: { sliced?: boolean; landed?: () => void; quality?: Record<string, unknown> } = {},
 ) {
   const kit = fakeDevice()
   const { device } = kit
@@ -35,15 +40,10 @@ export function capturing(
       skyLightFacesPerFrame: 1,
       skyLightCloudDivider: 2,
       skyLightCaptureSupersample: 1,
+      ...quality,
     },
   }
-  const view = device
-    .createTexture({
-      size: { width: 8, height: 4 },
-      format: 'rgba16float',
-      usage: GPUTextureUsage.TEXTURE_BINDING,
-    })
-    .createView()
+  const view = halfView(device, { width: 8 })
   const shown: SkyLightBackdrop = { view, version: 1, turn: [0, 1], scale: 1 }
   /** One frame of `backdrop` and of what lies over it (`over`), a new object each as a frame makes. */
   const frame = async (backdrop = shown, over: Partial<SkyLightInputs> = {}) => {
