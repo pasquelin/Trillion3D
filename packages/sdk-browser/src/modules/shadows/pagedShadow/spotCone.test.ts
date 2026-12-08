@@ -26,6 +26,7 @@ import {
   edgeValues,
   haltonSpan,
 } from '../../../../../math/src/sequence/sweep.fixture.ts'
+import { dotVector3 } from '../../../../../math/src/vector/vector.ts'
 const view = pagedShadowLocalViewData(
   { view: VIEW, projection: PROJECTION, perspective: true, eye: [0, 0, 0] },
   { width: 512, height: 384 },
@@ -142,7 +143,6 @@ const onWindow = (box: object, world: Mat, raw: object, record: number[]) =>
     tessView.pagedShadowPatchBox(box, world, tessView.pagedShadowPatchRecordOf(raw, record)),
     tessView.pagedShadowPatchRecordOf(raw, record),
   )
-const dot3 = (a: number[], b: number[]) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!
 
 /** The record of a spot's map the shader reads, from the host's projection data. */
 function spotRecord() {
@@ -174,7 +174,7 @@ test('a map’s view measures depth from its light along its axis, from its near
   assert.deepEqual(unsignedZeros(v.eye.map(Math.fround)), [0, 3, -20])
   // The depth of a point two metres along the cone's axis is two, and one metre off it too.
   const depth = (p: number[]) =>
-    dot3(
+    dotVector3(
       v.forward,
       p.map((x, i) => x - v.eye[i]!),
     )
