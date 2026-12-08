@@ -33,11 +33,11 @@ pub(crate) enum Owner {
 }
 
 impl Owner {
-    /// The record's first word and its flag bit, `cell` for an HLOD cell's record.
-    pub(crate) fn word_and_flag(self, cell: u32) -> (u32, u32) {
+    /// The record's first word and its flag bit, `cell_flag` for an HLOD cell's record.
+    pub(crate) fn word_and_flag(self, cell_flag: u32) -> (u32, u32) {
         match self {
             Self::Mesh(mesh) => (mesh, 0),
-            Self::HlodCell(at) => (at, cell),
+            Self::HlodCell(cell) => (cell, cell_flag),
         }
     }
 }
