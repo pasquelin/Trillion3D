@@ -96,16 +96,14 @@ const HOME: NonNullable<Segment['camera']>['from'] = {
   target: [0, 1.7, -100],
 }
 
-/** `a` and `b` within a micrometre, number by number. */
-
 test('a turn sweeps the sight about the eye, to the right, back where it began, its height kept', () => {
   const turn = { from: HOME, turns: 1 }
-  near(cameraAt(turn, 0).target, HOME.target, 1e-6)
-  near(cameraAt(turn, 0.25).target, [112, 1.7, 12], 1e-6)
-  near(cameraAt(turn, 0.5).target, [0, 1.7, 124], 1e-6)
-  near(cameraAt(turn, 1).target, HOME.target, 1e-6)
-  near(cameraAt(turn, 0.5).position, HOME.position, 1e-6)
-  near(cameraAt({ from: HOME }, 0.5).target, HOME.target, 1e-6)
+  near(cameraAt(turn, 0).target, HOME.target, 'turn 0', 1e-6)
+  near(cameraAt(turn, 0.25).target, [112, 1.7, 12], 'turn 0.25', 1e-6)
+  near(cameraAt(turn, 0.5).target, [0, 1.7, 124], 'turn 0.5', 1e-6)
+  near(cameraAt(turn, 1).target, HOME.target, 'turn 1', 1e-6)
+  near(cameraAt(turn, 0.5).position, HOME.position, 'eye kept', 1e-6)
+  near(cameraAt({ from: HOME }, 0.5).target, HOME.target, 'no turn', 1e-6)
 })
 
 test('a whole turn over a segment of 121 frames is 3° a frame, from its first frame to its last', () => {
@@ -117,7 +115,7 @@ test('a whole turn over a segment of 121 frames is 3° a frame, from its first f
     const step = ((headings[i] - headings[i - 1] + 3 * Math.PI) % (2 * Math.PI)) - Math.PI
     assert.ok(Math.abs(step - Math.PI / 60) < 1e-9, `frame ${i}: ${step} rad`)
   }
-  near(looked.at(-1)!, HOME.target, 1e-6)
+  near(looked.at(-1)!, HOME.target, 'last frame', 1e-6)
 })
 
 /** The key a keyboard event names. */
