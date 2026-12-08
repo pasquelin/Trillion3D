@@ -175,36 +175,48 @@ const ONE_HELD = [
 ] as const
 
 for (const { module, opening, holds, holding, back, none } of ONE_HELD) {
-  test(`the ${module} switched off while a session opens: once open, it holds ${holds}`, async (t) => {
-    const { world, told } = opening(t)
-    await openedWith(world, () => world.modules.page.set(module, false))
-    assert.deepEqual(
-      [told.held, told.reached],
-      [false, ['1 held']],
-      'given back once, as it opened',
-    )
-  })
-
-  test(`a world that says nothing of its ${module}: its session opens holding ${holding}`, async (t) => {
-    const { world, told } = opening(t)
-    await openedWith(world, () => {})
-    assert.deepEqual([told.held, told.reached], [true, []])
-  })
-
-  test(`the ${module} switched off while a session opens again: that session ${back}, once`, async (t) => {
-    const { world, told } = opening(t)
-    await reopenedWith(world, () => world.modules.page.set(module, false))
-    assert.deepEqual(
-      [told.held, told.reached],
-      [false, ['2 held']],
-      'the first session never reached',
-    )
-  })
-
-  test(`the ${module} switched off before a session opens: its preparation ${none}, none given back`, async (t) => {
-    const { world, told } = opening(t)
-    world.modules.page.set(module, false)
-    await openedWith(world, () => {})
-    assert.deepEqual([told.held, told.reached], [false, ['1 empty']])
-  })
+  const off = (world: World) => world.modules.page.set(module, false)
+  const cases: {
+    name: string
+    before?: (world: World) => void
+    open: Open
+    during: (world: World) => void
+    told: [boolean, string[]]
+    what?: string
+  }[] = [
+    {
+      name: `the ${module} switched off while a session opens: once open, it holds ${holds}`,
+      open: openedWith,
+      during: off,
+      told: [false, ['1 held']],
+      what: 'given back once, as it opened',
+    },
+    {
+      name: `a world that says nothing of its ${module}: its session opens holding ${holding}`,
+      open: openedWith,
+      during: () => {},
+      told: [true, []],
+    },
+    {
+      name: `the ${module} switched off while a session opens again: that session ${back}, once`,
+      open: reopenedWith,
+      during: off,
+      told: [false, ['2 held']],
+      what: 'the first session never reached',
+    },
+    {
+      name: `the ${module} switched off before a session opens: its preparation ${none}, none given back`,
+      before: off,
+      open: openedWith,
+      during: () => {},
+      told: [false, ['1 empty']],
+    },
+  ]
+  for (const { name, before, open, during, told: expected, what } of cases)
+    test(name, async (t) => {
+      const { world, told } = opening(t)
+      before?.(world)
+      await open(world, () => during(world))
+      assert.deepEqual([told.held, told.reached], expected, what)
+    })
 }
