@@ -12,12 +12,12 @@ import { CELL } from './farDistrictStreet.ts'
 import {
   compiledIn,
   district,
-  ENGINE,
   figureCompile,
   madeByCode,
   meshesUnder,
   shown,
 } from './farDistrict.fixture.ts'
+import { ENGINE } from './charts.fixture.ts'
 
 // Mutants: a refusal thrown out of the compile, red on the warning; the district made by code taken
 // out before the compiled world is drawn, red on the scene.
