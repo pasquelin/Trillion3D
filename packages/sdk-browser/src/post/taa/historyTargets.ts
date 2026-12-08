@@ -1,6 +1,6 @@
 import { loadOnlyUsage } from '../../gpu/core/loadOnlyTarget.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
-import { keptTexture } from './keptTexture.ts'
+import { keptView } from './keptTexture.ts'
 import { slotsOf } from './historyFrames.ts'
 import {
   halfImageBytes,
@@ -39,14 +39,8 @@ export const taaTargetBytes = (
  *  in `textures`. */
 function makeHistoryFrames(device: GPUDevice, textures: GPUTexture[], shape: HistoryShape) {
   const usage = loadOnlyUsage()
-  const target = (label: string, format: GPUTextureFormat, width: number, height: number) => {
-    return keptTexture(device, textures, {
-      label,
-      size: { width, height },
-      format,
-      usage,
-    }).createView()
-  }
+  const target = (label: string, format: GPUTextureFormat, width: number, height: number) =>
+    keptView(device, textures, label, format, width, height, usage)
   const frames: HistoryFrame[] = []
   for (let i = 0; i < slotsOf(shape.sequence); i++)
     frames.push({

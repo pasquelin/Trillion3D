@@ -23,7 +23,7 @@ import {
   resolveHistoryShader,
   resolveLayersShader,
 } from './historyResolveWgsl.ts'
-import { keptTexture } from './keptTexture.ts'
+import { keptView } from './keptTexture.ts'
 import type { HistoryFrame } from './historyTargets.ts'
 import type { DisplayLayers } from './layers.ts'
 import type { AccumulatedImage } from '../../lighting/deferred/program.ts'
@@ -63,12 +63,8 @@ export const resolveTarget = (
   width: number,
   height: number,
 ) => {
-  return keptTexture(device, kept, {
-    label,
-    size: { width, height },
-    format,
-    usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-  }).createView()
+  const usage = GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING
+  return keptView(device, kept, label, format, width, height, usage)
 }
 
 /** The colour's bind group layout for a colour format. */
