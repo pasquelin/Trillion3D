@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Material } from './material.ts'
+import type { MaterialParameters } from './materialParameters.ts'
 import { Color } from '../math/color.ts'
 import { Texture } from '../texture/texture.ts'
 import { side, blending } from '../constants/index.ts'
@@ -168,7 +169,7 @@ for (const [title, kind, flag, base, off] of [
   test(title, () => {
     const plain = new Material(kind, base)
     assert.equal(plain[flag], false, off)
-    const asking = new Material(kind, { ...base, [flag]: true })
+    const asking = new Material(kind, { ...base, [flag]: true } as MaterialParameters)
     assert.equal(asking[flag], true)
     assert.equal(asking.clone()[flag], true, 'a clone keeps it')
     let heard = 0
