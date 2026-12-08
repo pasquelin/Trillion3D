@@ -1,5 +1,6 @@
 // The allocation measure first, alone in its process: it sets the optimiser's flags before any code here is compiled.
 import { grown, SAMPLES } from '../../../../../math/src/heapGrowth.fixture.ts'
+import { IDENTITY_MATRIX4 } from '../../../../../math/src/matrix/matrix4.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -23,8 +24,6 @@ import type { DfaoImage } from './params.ts'
 // key made, its groups found by an identity written in place, its passes handed their numbers —
 // where each image made the passes' records, a closure, lists, an iterator, the sources spread and
 // the pack group's name.
-
-const identity = () => new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
 
 /** The inputs of an image of 64 × 48 pixels on `device`: its targets, the global field of none, one
  *  mesh's field, every resource made by the kit in the kinds the groups' layouts name. */
@@ -58,10 +57,10 @@ function inputsOf(device: GPUDevice): DfaoInputs {
   const image: DfaoImage = {
     view: [64, 48],
     extent: [64, 48],
-    viewProjection: identity(),
-    previousViewProjection: identity(),
-    world: identity(),
-    projection: identity(),
+    viewProjection: IDENTITY_MATRIX4.slice(),
+    previousViewProjection: IDENTITY_MATRIX4.slice(),
+    world: IDENTITY_MATRIX4.slice(),
+    projection: IDENTITY_MATRIX4.slice(),
     near: 0.1,
     far: 100,
     perspective: true,
