@@ -22,6 +22,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { invertMatrix4 } from '../../../../../math/src/matrix/matrix4Inverse.ts'
+import { clipPixelX, clipPixelY } from '../../../../../math/src/projection/clip.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../../materials/texture/shaderRunMatrix.fixture.ts'
 import { BEND_WAVE, bendDispatchList } from '../../../lighting/contactShadow/bendDispatches.ts'
@@ -195,7 +196,7 @@ test('a ray reaches as far along its line as the light’s own ray projects', ()
   const viewProjection = [f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, 0, -1, 0, 0, near, 0]
   const inverse = invertMatrix4(new Float64Array(16), viewProjection)
   const clip = (p: Vec, w: number) => [(f / aspect) * p[0]!, f * p[1]!, near * w, -p[2]!]
-  const pixel = (c: Vec) => [((c[0]! / c[3]! + 1) / 2) * width, ((1 - c[1]! / c[3]!) / 2) * height]
+  const pixel = (c: Vec) => [clipPixelX(c[0]!, c[3]!, width), clipPixelY(c[1]!, c[3]!, height)]
   const P = [0.3, -0.2, -4]
   const cP = clip(P, 1)
   const xy = pixel(cP)
