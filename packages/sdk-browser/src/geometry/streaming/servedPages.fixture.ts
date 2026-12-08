@@ -1,3 +1,4 @@
+import type { TestContext } from 'node:test'
 import { sha256Hex } from './sha256Hex.ts'
 import type { StreamPage } from './types.ts'
 
@@ -13,4 +14,18 @@ export async function servedPages(urls: readonly string[]) {
   }
   const pages: StreamPage[] = urls.map((url) => ({ url, bytes: bytes.byteLength, sha256: sha }))
   return { pages, fetched }
+}
+
+/** `file` served by HTTP Range through `t`'s `fetch`, each answer once `gate` settles where one is
+ *  given: the ranges asked, in order. */
+export function servedRanges(t: TestContext, file: Uint8Array, gate?: Promise<void>) {
+  const asked: string[] = []
+  t.mock.method(globalThis, 'fetch', async (_url: string, init?: RequestInit) => {
+    const range = (init?.headers as Record<string, string>).Range
+    asked.push(range)
+    if (gate) await gate
+    const [from, to] = range.slice('bytes='.length).split('-').map(Number)
+    return new Response(file.slice(from, to + 1), { status: 206 })
+  })
+  return asked
 }
