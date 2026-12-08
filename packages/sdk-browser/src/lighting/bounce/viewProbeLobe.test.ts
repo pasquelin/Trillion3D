@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { screenDataShader } from '../../modules/bounce/kit.fixture.ts'
+import { unit } from '../../../../math/src/vector/vectorTuple.ts'
 
 type Vector = [number, number, number]
 
@@ -28,10 +29,6 @@ const { spPdfLobe, spBasis } = shaderRun<{
   spBasis: (d: Vector) => number[]
 }>(screenDataShader([4, 2]), ['spPdfLobe', 'spBasis'], {})
 
-const unit = (v: Vector): Vector => {
-  const length = Math.hypot(...v)
-  return [v[0] / length, v[1] / length, v[2] / length]
-}
 const dot = (a: number[], b: number[]) => a.reduce((sum, value, k) => sum + value * b[k], 0)
 
 test('a pixel facing a normal asks the diffuse transfer of it: each coefficient up to the sign of its harmonic, and the same density in every direction', () => {
