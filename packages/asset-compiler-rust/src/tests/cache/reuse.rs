@@ -1,7 +1,6 @@
 //! Fast path: a job whose product is already in the cache proves the folder
 //! and keeps it, instead of rebuilding the DAG to write the same bytes again.
 use super::*;
-use crate::plugins::scene::convert::f32_bytes;
 use crate::tests::textures::identity_textures::{png_sized, source_texturee};
 
 /// A textured fixture whose image is wide enough to bake one level file, so the
@@ -172,18 +171,13 @@ fn repeated_grid(n: usize) -> (PathBuf, Options) {
         }
     }
     let indices = grid_indices(n, n, |x, y| (y * (n + 1) + x) as u32);
-    let mut bin = f32_bytes(&positions);
-    bin.extend(indices.iter().flat_map(|v| v.to_le_bytes()));
-    let (positions_bytes, index_bytes) = (positions.len() * 4, indices.len() * 4);
+    let (mut gltf, bin) = one_mesh("rolling", &positions, &indices);
     let nodes: Vec<Value> = (0..SIDE * SIDE)
         .map(|k| json!({"mesh":0,"translation":[(k % SIDE) as f32 * GAP, 0.0, (k / SIDE) as f32 * GAP]}))
         .collect();
-    let gltf = json!({"asset":{"version":"2.0"},"buffers":[{"uri":"rolling.bin","byteLength":bin.len()}],
-        "bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":positions_bytes},
-            {"buffer":0,"byteOffset":positions_bytes,"byteLength":index_bytes}],
-        "accessors":[{"bufferView":0,"componentType":5126,"type":"VEC3","count":positions.len()/3},
-            {"bufferView":1,"componentType":5125,"type":"SCALAR","count":indices.len()}],
-        "meshes":[{"name":"rolling","primitives":[{"attributes":{"POSITION":0},"indices":1}]}],
-        "nodes":nodes,"scenes":[{"nodes":(0..SIDE * SIDE).collect::<Vec<_>>()}],"scene":0});
+    gltf["meshes"][0]["name"] = json!("rolling");
+    gltf["nodes"] = json!(nodes);
+    gltf["scenes"] = json!([{"nodes": (0..SIDE * SIDE).collect::<Vec<_>>()}]);
+    gltf["scene"] = json!(0);
     gltf_fixture("rolling", &gltf, &bin)
 }

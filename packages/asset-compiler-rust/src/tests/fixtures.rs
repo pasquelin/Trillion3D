@@ -1,4 +1,4 @@
-pub(super) use super::fixture_shapes::{cube_fixture, grid_fixture_displaced};
+pub(super) use super::fixture_shapes::{cube_fixture, grid_fixture_displaced, one_mesh};
 pub(crate) use super::fixture_shapes::{grid_indices, portable_sin, triangle_bin, triangle_gltf};
 use super::*;
 
