@@ -6,6 +6,7 @@
 // side, plus A/A capture. `null` = not measured, never inferred; a black capture is an error.
 // Everything it launches it stops, including on error. NO SERIOUS TIMING IS PROMISED HERE: it
 // records machine load at each series boundary. Caller judges if the machine was quiet.
+import { runMain } from './runMain.ts'
 import { mkdir } from 'node:fs/promises'
 import type { Page } from 'playwright'
 import { onFreshPage } from './harness/chrome.ts'
@@ -174,7 +175,4 @@ async function main() {
   await publish(report, sides, captures, OUT)
 }
 
-await main().catch((error) => {
-  process.stderr.write(String((error && error.stack) || error) + '\n')
-  process.exitCode = 1
-})
+await runMain(main)
