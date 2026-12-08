@@ -34,7 +34,7 @@ import type {
   TablePartition,
 } from '../../../../sdk-core/src/scene/core/tablePartition.ts'
 import type { LoadingCell } from './loadOrder.ts'
-import { createSourceRank } from './sourceRank.ts'
+import { createSourceRank, type CellRanked } from './sourceRank.ts'
 import { createSourceShape, NO_HEADING, type ViewPose } from './sourceShape.ts'
 import { watchSourceSettings } from './sourceSettings.ts'
 
@@ -173,8 +173,7 @@ export function createStreamingSource(streaming: WorldStreaming, { scheme, hlod 
     meets,
     /** What ranks the bounds `bounds` at `at` stream by, of a grid of loading range `range` —
      *  `grid`, if named —, by distance (`LoadingCell`), as the scheme says (`sourceRank.ts`): a
-     *  loose cell measured as it is wished (`ground`). Its arguments named, not a rest: each cell
-     *  ranked each frame makes no array. */
+     *  loose cell measured as it is wished (`ground`); its arguments named (`CellRanked`). */
     ranked: (
       bounds: ArrayLike<number>,
       at: number,
@@ -243,13 +242,7 @@ export type SourceEyes = { view: boolean; eyes: Float64Array; count: number }
  *  whether some ask the cells activated and some only loaded (`splits`) — each cell then activated
  *  by those that meet it (`activates`); none, every cell is in the one state they ask. */
 export type StreamingSource = Omit<ReturnType<typeof createStreamingSource>, 'ranked'> & {
-  ranked(
-    bounds: ArrayLike<number>,
-    at: number,
-    range: number,
-    out: LoadingCell,
-    grid: Reached & Pick<PartitionGrid, 'flat' | 'name'>,
-  ): LoadingCell
+  ranked: CellRanked<Reached & Pick<PartitionGrid, 'flat' | 'name'>>
   readonly others?: SourceEyes
   readonly splits?: boolean
   activates?: ReturnType<typeof createStreamingSource>['meets']
