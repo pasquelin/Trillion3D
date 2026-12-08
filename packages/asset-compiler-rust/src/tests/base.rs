@@ -215,6 +215,13 @@ pub(super) fn write_gltf(options: &Options, gltf: &Value, bin: Option<&[u8]>) ->
     fs::write(&manifest_path, &manifest_bytes).expect("write");
     manifest_bytes
 }
+/// `gltf` wearing `material` on its one primitive, its texture 0 the image file `image`.
+pub(super) fn wear(gltf: &mut Value, image: &str, material: Value) {
+    gltf["images"] = json!([{ "uri": image }]);
+    gltf["textures"] = json!([{"source":0}]);
+    gltf["materials"] = json!([material]);
+    gltf["meshes"][0]["primitives"][0]["material"] = json!(0);
+}
 /// The fixture, its glTF changed by `edit`, compiled: the answer, or the refusal. Its throwaway root
 /// is erased.
 pub(super) fn compile_edited(edit: impl FnOnce(&mut Value)) -> crate::Result<Value> {

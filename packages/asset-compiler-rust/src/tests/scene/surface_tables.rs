@@ -9,17 +9,9 @@ use super::*;
 
 use super::scene_tables::published;
 
-/// `gltf` wearing `material` on its one primitive, its texture 0 the image `albedo.png`.
-fn wear(gltf: &mut Value, material: Value) {
-    gltf["images"] = json!([{"uri":"albedo.png"}]);
-    gltf["textures"] = json!([{"source":0}]);
-    gltf["materials"] = json!([material]);
-    gltf["meshes"][0]["primitives"][0]["material"] = json!(0);
-}
-
-/// The tables published of the fixture wearing `material` (`wear`).
+/// The tables published of the fixture wearing `material`, its texture 0 the image `albedo.png`.
 fn published_wearing(material: Value) -> Value {
-    published(|gltf| wear(gltf, material)).1
+    published(|gltf| wear(gltf, "albedo.png", material)).1
 }
 
 #[test]
@@ -271,7 +263,7 @@ fn a_displacement_that_does_not_read_is_refused_naming_the_material_and_the_fiel
         (json!({"bump":1}), "bump"),
     ] {
         let material = json!({"name":"bricks","extras":displaced(fields)});
-        let compiled = compile_edited(|gltf| wear(gltf, material));
+        let compiled = compile_edited(|gltf| wear(gltf, "albedo.png", material));
         let error = compiled.expect_err("refused");
         assert_eq!(error.code, "INVALID_OPTIONS");
         assert!(
