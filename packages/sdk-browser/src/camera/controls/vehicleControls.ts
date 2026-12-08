@@ -31,6 +31,15 @@ export interface VehicleCameraControls extends CameraControlBase {
 
 const HANDBRAKE = 'Space'
 
+/** The pedals and the wheel the keys held (`KeyboardEvent.code`) ask for: W or the up arrow the
+ *  accelerator, S or the down arrow the brake, the side keys the wheel, Space the handbrake. */
+export function readPedals(input: VehicleInput, keys: Set<string>) {
+  input.throttle = heldAny(keys, ADVANCE_ARROW_KEYS[0]) ? 1 : 0
+  input.brake = heldAny(keys, ADVANCE_ARROW_KEYS[1]) ? 1 : 0
+  input.steer = axisOf(keys, STRAFE_ARROW_KEYS[0], STRAFE_ARROW_KEYS[1])
+  input.handbrake = keys.has(HANDBRAKE)
+}
+
 /** Every key let go. */
 const RELEASED: Readonly<VehicleInput> = { throttle: 0, brake: 0, steer: 0, handbrake: false }
 
@@ -83,11 +92,7 @@ export function createVehicleCameraControls(
     surface,
     base,
     () => {
-      // The pedals and the wheel the keys (`KeyboardEvent.code`) ask for.
-      input.throttle = heldAny(keys, ADVANCE_ARROW_KEYS[0]) ? 1 : 0
-      input.brake = heldAny(keys, ADVANCE_ARROW_KEYS[1]) ? 1 : 0
-      input.steer = axisOf(keys, ...STRAFE_ARROW_KEYS)
-      input.handbrake = keys.has(HANDBRAKE)
+      readPedals(input, keys)
       driving.vehicle?.drive(input)
     },
     [STRAFE_ARROW_KEYS, ADVANCE_ARROW_KEYS, [HANDBRAKE]],
