@@ -37,6 +37,14 @@ export function proofCanvas(id: string) {
   return canvas
 }
 
+/** The page shown or hidden, as a browser tells it: the document's `hidden` and
+ *  `visibilityState`, then its `visibilitychange`. */
+export function showPage(visible: boolean) {
+  const page = globalThis.document as unknown as Record<string, unknown> & EventTarget
+  Object.assign(page, { hidden: !visible, visibilityState: visible ? 'visible' : 'hidden' })
+  page.dispatchEvent(new Event('visibilitychange'))
+}
+
 /** Compiles the `three-stack` coplanar golden into `<out>/cache` with the native compiler, and
  *  returns the addresses of its full manifest and of its objects folder. */
 export const threeStackCache = (out: string) => coplanarCache(out, 'three-stack')
