@@ -157,7 +157,8 @@ test('the stage binds what it reads of the blend group alone: its two layouts ke
   const recording = {
     createBindGroupLayout: (descriptor: object) => descriptor,
   } as unknown as GPUDevice
-  const items = layoutEntriesOf(radianceMarkBlendLayout(recording))
+  const blendLayout = radianceMarkBlendLayout(recording)
+  const items = layoutEntriesOf(blendLayout)
   const read = new Set(items.map((entry) => entry.binding))
   assert.ok(
     !read.has(BLEND_BINDINGS.directLights) && !read.has(BLEND_BINDINGS.tileLights),
@@ -165,7 +166,7 @@ test('the stage binds what it reads of the blend group alone: its two layouts ke
   )
   assert.ok(read.has(BLEND_BINDINGS.material) && read.has(BLEND_BINDINGS.color.pages), 'the maps')
   assert.equal(items.length, blendLayoutEntries(BLEND_VIEW_SIZE).filter(readByRadianceMark).length)
-  checkStageLimits('the radiance mark stage', [items, radianceMarkLayout(recording)])
+  checkStageLimits('the radiance mark stage', [blendLayout, radianceMarkLayout(recording)])
   // Every group-0 variable the stage's text declares is one its layout holds.
   const declared = [...blendRadianceMarkShader().matchAll(/@group\(0\) @binding\((\d+)\)/g)].map(
     (m) => Number(m[1]),
