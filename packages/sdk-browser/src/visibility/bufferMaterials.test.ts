@@ -54,8 +54,14 @@ test('FrontSide visbuffer culls a back-facing triangle', () => {
 })
 
 /** Two white metals told apart by one map in `slot`, of the texels `low` and `high`: whether their
- *  quads shade apart, and the first surface (dispose it once read). */
-function mapsShadeApart(slot: 'metalnessMap' | 'roughnessMap', low: number[], high: number[]) {
+ *  quads shade apart, the first surface given to `held` while its map still lives, then all
+ *  released. */
+function mapsShadeApart(
+  slot: 'metalnessMap' | 'roughnessMap',
+  low: number[],
+  high: number[],
+  held: (a: ReturnType<typeof G.standardSurface>) => void = () => {},
+) {
   const lowMap = G.dataTexture(new Uint8Array(low), 1, 1, 'rgba')
   const highMap = G.dataTexture(new Uint8Array(high), 1, 1, 'rgba')
   const surface = (map: typeof lowMap) =>
@@ -77,25 +83,26 @@ function mapsShadeApart(slot: 'metalnessMap' | 'roughnessMap', low: number[], hi
       shadeVisibility(ids, pages, identityRoots(), engineCamera(cam), size),
       shadeVisibility(ids, other, identityRoots(), engineCamera(cam), size),
     ).maxChannelError > 0
+  held(a)
   geometry.dispose()
+  a.dispose()
   b.dispose()
   lowMap.dispose()
   highMap.dispose()
-  return { apart, a }
+  return apart
 }
 
 test('a metalness map B=0 keeps a dielectric; B=1 is a metal', () => {
-  const { apart, a } = mapsShadeApart('metalnessMap', [0, 255, 0, 255], [0, 255, 255, 255])
-  assert.ok(apart)
-  assert.equal(surfaceOf(a).metalness, 1)
-  assert.ok(surfaceOf(a).metalnessMap)
-  a.dispose()
+  assert.ok(
+    mapsShadeApart('metalnessMap', [0, 255, 0, 255], [0, 255, 255, 255], (a) => {
+      assert.equal(surfaceOf(a).metalness, 1)
+      assert.ok(surfaceOf(a).metalnessMap)
+    }),
+  )
 })
 
 test('a roughness map G channel changes the GGX highlight', () => {
-  const { apart, a } = mapsShadeApart('roughnessMap', [0, 0, 0, 255], [0, 255, 0, 255])
-  assert.ok(apart)
-  a.dispose()
+  assert.ok(mapsShadeApart('roughnessMap', [0, 0, 0, 255], [0, 255, 0, 255]))
 })
 
 test('transmissive MeshPhysicalMaterial is not packed for the visbuffer', () => {
