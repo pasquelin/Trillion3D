@@ -2,6 +2,7 @@ import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { DEG2RAD } from '../../../../../math/src/constants.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { invertMatrix4 } from '../../../../../math/src/matrix/matrix4Inverse.ts'
+import { copyVector3, copyVector4 } from '../../../../../math/src/vector/vector.ts'
 import {
   CAPSULE_PARAM_FLOATS,
   CAPSULE_PARAMS,
@@ -134,21 +135,6 @@ export interface CapsulePass {
   readonly light?: CapsuleLight
 }
 
-/** Writes the three numbers of `three` at `at` of `out`; the fourth word is the caller's. */
-function copyThree(out: Float32Array, at: number, three: ArrayLike<number>) {
-  out[at] = three[0]
-  out[at + 1] = three[1]
-  out[at + 2] = three[2]
-}
-
-/** Writes the four numbers of `four` at `at` of `out`. */
-function copyFour(out: Float32Array, at: number, four: ArrayLike<number>) {
-  out[at] = four[0]
-  out[at + 1] = four[1]
-  out[at + 2] = four[2]
-  out[at + 3] = four[3]
-}
-
 /** Writes the uniform of `pass` into `out` (`CAPSULE_PARAM_FLOATS` floats), word by word: nothing
  *  made, and no number handed to a call that might box it. */
 export function writeCapsuleParams(out: Float32Array, pass: CapsulePass) {
@@ -166,13 +152,13 @@ export function writeCapsuleParams(out: Float32Array, pass: CapsulePass) {
     out[at + 1] = light.position[1] + pre[1]
     out[at + 2] = light.position[2] + pre[2]
     out[at + 3] = light.invRadius
-    copyThree(out, aim, light.direction)
+    copyVector3(out, light.direction, aim)
     out[aim + 3] = capsuleSourceAngle(light.sourceAngle)
   } else {
     out.fill(0, at, at + 8)
   }
-  copyFour(out, CAPSULE_PARAMS.viewport, pass.viewport)
-  copyFour(out, CAPSULE_PARAMS.scissor, pass.scissor)
+  copyVector4(out, pass.viewport, CAPSULE_PARAMS.viewport)
+  copyVector4(out, pass.scissor, CAPSULE_PARAMS.scissor)
   const shape = CAPSULE_PARAMS.shape
   out[shape] = light ? capsuleSourceRadius(light.sourceRadius, light.invRadius) : 0
   out[shape + 1] = pass.maxOcclusionDistance
@@ -184,9 +170,9 @@ export function writeCapsuleParams(out: Float32Array, pass: CapsulePass) {
   out[fade + 1] = fadeSlope(cos)
   out[fade + 2] = pass.casterCount
   out[fade + 3] = 0
-  copyThree(out, CAPSULE_PARAMS.depth, depth)
+  copyVector3(out, depth, CAPSULE_PARAMS.depth)
   out[CAPSULE_PARAMS.depth + 3] = 0
-  copyThree(out, CAPSULE_PARAMS.translation, pre)
+  copyVector3(out, pre, CAPSULE_PARAMS.translation)
   out[CAPSULE_PARAMS.translation + 3] = 0
   const extra = CAPSULE_PARAMS.extra
   out[extra] = pass.tilesAcross
@@ -282,7 +268,7 @@ export function writeUpsampleParams(out: Float32Array, upsample: CapsuleUpsample
   const width = upsample.extent[0],
     height = upsample.extent[1]
   const low = capsuleFactorsSize(upsample.extent, upsample.downsample, factors)
-  copyFour(out, UPSAMPLE_PARAMS.scissor, upsample.scissor)
+  copyVector4(out, upsample.scissor, UPSAMPLE_PARAMS.scissor)
   const buffer = UPSAMPLE_PARAMS.buffer
   out[buffer] = width
   out[buffer + 1] = height
@@ -298,13 +284,13 @@ export function writeUpsampleParams(out: Float32Array, upsample: CapsuleUpsample
   out[tile + 1] = upsample.grid.tilesDown
   out[tile + 2] = CAPSULE_TILE * upsample.downsample
   out[tile + 3] = upsample.attenuation ? 1 : 0
-  copyFour(out, UPSAMPLE_PARAMS.viewport, upsample.viewport)
+  copyVector4(out, upsample.viewport, UPSAMPLE_PARAMS.viewport)
   const shading = UPSAMPLE_PARAMS.shading
   out[shading] = upsample.selfShadowIntensity
   out[shading + 1] = upsample.downsample
   out[shading + 2] = upsample.layer ?? 0
   out[shading + 3] = 0
-  copyThree(out, UPSAMPLE_PARAMS.depth, upsample.depth)
+  copyVector3(out, upsample.depth, UPSAMPLE_PARAMS.depth)
   out[UPSAMPLE_PARAMS.depth + 3] = 0
   return out
 }
