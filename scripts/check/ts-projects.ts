@@ -3,7 +3,7 @@
  *  through the compiler API, so a test can check a file that is not on disk. */
 import { spawnSync } from 'node:child_process'
 import { createRequire } from 'node:module'
-import { dirname, relative, resolve } from 'node:path'
+import { dirname, isAbsolute, relative, resolve } from 'node:path'
 import ts from 'typescript'
 import { outDir } from '../build/engine-dist.ts'
 import { appendAll } from '../../packages/math/src/sequence/lists.ts'
@@ -92,38 +92,43 @@ export function readsDist(project: ts.ParsedCommandLine): boolean {
   return !resolvedModule || resolvedModule.resolvedFileName.startsWith(`${outDir}/`)
 }
 
+/** What `tsc` answers when it ran: 0 with nothing to say, 1 or 2 with errors on its output. */
+const ANSWERED = new Set([0, 1, 2])
+
 /** `tsc` with `args` on `project` (absolute), run from `root` in a process of its own: its output
- *  and whether it found nothing to say. */
+ *  and whether it found nothing to say. A `tsc` that did not run, or did not answer, throws with
+ *  what it printed. */
 function tsc(root: string, project: string, args: readonly string[]) {
-  const { status, stdout, stderr } = spawnSync(
+  const { status, stdout, stderr, error } = spawnSync(
     process.execPath,
     [TSC, '-p', project, '--pretty', 'false', ...args],
     { cwd: root, encoding: 'utf8', maxBuffer: 1 << 30 },
   )
-  return { clean: status === 0, stdout, stderr, status }
+  if (error || status === null || !ANSWERED.has(status))
+    throw new Error(
+      `${relative(root, project)}: tsc ${args.join(' ')} failed (${status}): ${error?.message ?? ''}\n${stdout}${stderr}`,
+    )
+  return { clean: status === 0, stdout }
 }
 
 /** The errors `tsc --noEmit` prints on `project`, one each — a message's further lines kept with
- *  it —, or its failure itself when it printed none. */
+ *  it. */
 function projectErrors(root: string, project: string): string[] {
-  const { clean, stdout, stderr, status } = tsc(root, project, ['--noEmit'])
+  const { clean, stdout } = tsc(root, project, ['--noEmit'])
   if (clean) return []
-  const errors = stdout
+  return stdout
     .split(/\r?\n(?=\S)/)
     .map((error) => error.trim())
     .filter(Boolean)
-  return errors.length ? errors : [`${relative(root, project)}: tsc failed (${status}): ${stderr}`]
 }
 
-/** The files `tsc` reads for `project`: its program's, read without a check. */
+/** The files `tsc` reads for `project`: its program's, read without a check. A project with errors
+ *  still lists them, its errors among the lines — which `--noEmit` says, not this. */
 function programFiles(root: string, project: string): Set<string> {
-  const { clean, stdout, stderr } = tsc(root, project, ['--listFilesOnly'])
-  if (!clean) throw new Error(`${relative(root, project)}: tsc --listFilesOnly failed: ${stderr}`)
   return new Set(
-    stdout
-      .split(/\r?\n/)
-      .filter(Boolean)
-      .map((file) => resolve(root, file)),
+    tsc(root, project, ['--listFilesOnly'])
+      .stdout.split(/\r?\n/)
+      .filter((line) => isAbsolute(line)),
   )
 }
 
