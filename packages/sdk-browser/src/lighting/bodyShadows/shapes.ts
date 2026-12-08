@@ -1,7 +1,9 @@
 import { saturate } from '../../../../math/src/scalar/reals.ts'
 import {
+  copyVector3,
   length3,
   lengthVector3,
+  transformAffinePoint,
   transformDirectionRow,
   transformPointRow,
 } from '../../../../math/src/vector/vector.ts'
@@ -36,15 +38,9 @@ export interface RestBody {
   readonly length: number
 }
 
-/** The point `p` carried by the column-major affine matrix `m` (`transformPointRow`). */
-const point = (
-  m: ArrayLike<number>,
-  [x, y, z]: readonly [number, number, number],
-): [number, number, number] => [
-  transformPointRow(m, 0, x, y, z),
-  transformPointRow(m, 1, x, y, z),
-  transformPointRow(m, 2, x, y, z),
-]
+/** The point `p` carried by the column-major affine matrix `m`, in a fresh tuple. */
+const point = (m: ArrayLike<number>, [x, y, z]: readonly [number, number, number]) =>
+  transformAffinePoint<[number, number, number]>([0, 0, 0], m, x, y, z)
 
 /** The vector `v` carried by the linear part of `m` (`transformDirectionRow`). */
 const vector = (
@@ -154,9 +150,7 @@ export function writeLightDirection(
   angleHalf: number,
   minVisibilityHalf: number,
 ) {
-  floats[at] = direction[0]
-  floats[at + 1] = direction[1]
-  floats[at + 2] = direction[2]
+  copyVector3(floats, direction, at)
   words[at + 3] = (angleHalf | (minVisibilityHalf << 16)) >>> 0
 }
 
