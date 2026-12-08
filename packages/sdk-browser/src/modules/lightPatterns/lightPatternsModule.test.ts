@@ -25,6 +25,7 @@ import {
   standaloneLightPatterns,
 } from './frame.ts'
 import { createLightPatternsGate } from './world/engine.ts'
+import { gcOf } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 
 const id = lightPatternIdOf({ kind: 'lightPattern' } as unknown as Material)
 
@@ -70,9 +71,13 @@ test("the light patterns' word turns their world's gate and tells the world; a s
   assert.deepEqual([gate.drawn, told], [true, [false, false, true]])
 })
 
-test('off, no lamp wears its function: none evaluated apart from the atlas, no atlas made nor program asked', () => {
+test('off, no lamp wears its function: none evaluated apart from the atlas, no atlas made nor program asked', async () => {
   const gate = createLightPatternsGate()
   const rt = runtime(gate)
+  // A turn of its own, the collector run in it, as a busy machine's may: the lamp finds its
+  // material while what wears it holds it, never for the test's own scope.
+  await new Promise((resolve) => setImmediate(resolve))
+  gcOf()()
   assert.equal(lightPatternsDrawn(rt), true)
   assert.equal(standaloneLightPatterns(rt).length, 1, 'on: the lamp evaluated apart')
   gate.drawn = false
