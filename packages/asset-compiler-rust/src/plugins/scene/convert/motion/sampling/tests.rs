@@ -36,16 +36,7 @@ fn rotating_and_scaling_bones_retain_source_motion_at_unwritten_times() {
                 "two full turns cannot collapse to identity"
             );
         }
-        let mut worst = 0.0_f64;
-        for step in 1..1000 {
-            let time = step as f64 / 1000.0;
-            let pair = output
-                .windows(2)
-                .find(|pair| time >= pair[0].time && time <= pair[1].time)
-                .unwrap();
-            let actual = evaluate(&scene, stack, &written, time).unwrap();
-            worst = worst.max(error(&pair[0], &pair[1], &actual));
-        }
+        let worst = worst_error(&scene, &written, &output, 1000);
         assert!(worst <= ERROR, "{property}: {worst} exceeds {ERROR}");
     }
 }
@@ -61,15 +52,24 @@ fn cubic_rotation_is_refined_instead_of_refused() {
     let written = moving_bone(&scene);
     let stack = &scene.anim_stacks[0];
     let output = sample(&scene, stack, &written, || Ok(())).unwrap();
-    for step in 1..300 {
-        let time = step as f64 / 300.0;
+    assert!(worst_error(&scene, &written, &output, 300) <= ERROR);
+}
+
+/// The largest error between the samples `output` and the motion of `written` the source
+/// evaluates in the first stack, read at the times `step / steps` strictly between 0 and 1.
+fn worst_error(scene: &ufbx::Scene, written: &[Written<'_>], output: &[Sample], steps: u32) -> f64 {
+    let stack = &scene.anim_stacks[0];
+    let mut worst = 0.0_f64;
+    for step in 1..steps {
+        let time = f64::from(step) / f64::from(steps);
         let pair = output
             .windows(2)
             .find(|pair| time >= pair[0].time && time <= pair[1].time)
             .unwrap();
-        let actual = evaluate(&scene, stack, &written, time).unwrap();
-        assert!(error(&pair[0], &pair[1], &actual) <= ERROR);
+        let actual = evaluate(scene, stack, written, time).unwrap();
+        worst = worst.max(error(&pair[0], &pair[1], &actual));
     }
+    worst
 }
 
 fn moving_bone(scene: &ufbx::Scene) -> [Written<'_>; 1] {
