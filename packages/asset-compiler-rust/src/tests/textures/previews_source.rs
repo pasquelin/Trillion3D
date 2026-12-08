@@ -34,8 +34,7 @@ fn regenerate_the_previews_fixture() {
     fs::write(dir.join("colour-atlas.bin"), &bin).expect("binary");
     let gltf = serde_json::to_vec_pretty(&scene(bin.len(), mask.len())).expect("glTF");
     fs::write(dir.join("colour-atlas.gltf"), &gltf).expect("scene");
-    let run = compile_golden(&dir, "colour-atlas");
-    write_expected(&dir, previews_digest(&run), CASE, RULE);
+    write_expected(&dir, previews_digest(&dir, "colour-atlas"), CASE, RULE);
 }
 
 /// Opaque 40×24 gradient: neither square nor a multiple of sixteen, so the
