@@ -15,11 +15,11 @@ import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import { heldCompiles } from '../../lighting/deferred/compileLedger.ts'
 import { engineWorld } from './engineWorld.fixture.ts'
 import {
   COMPILE_FRAMES,
   compilingDevice,
+  drawnLooks,
   ledFrames,
   running,
   type World,
@@ -36,11 +36,7 @@ async function firstMeshDrawn(t: TestContext, paint: Material) {
   const compiles = compilingDevice(t, world)
   const mesh = object.mesh(geometry.box(1, 1, 1), paint)
   // The compiles each frame is held on, read once it ran.
-  const held: string[][] = []
-  const looks = () => {
-    held.push(heldCompiles(world.gpu.device))
-    return { before: false, after: world.draws(mesh) }
-  }
+  const { looks, held } = drawnLooks(world, mesh)
   const led = await ledFrames(world, () => world.scene.add(mesh), looks, FRAMES, compiles)
   assert.deepEqual([world.said.refused, world.said.failed], [[], []], 'nothing refused')
   const first = led.findIndex(({ shown, look }) => shown && look === 'after')
