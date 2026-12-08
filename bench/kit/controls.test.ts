@@ -86,3 +86,17 @@ test('a control no panel declares, or a value the control cannot take, is refuse
   refused('tint', 'red', /tint is a colour/)
   refused('help', 'x', /help is a line of help/)
 })
+
+test('panels emptied twice by one test are given back as the test found them', async (t) => {
+  const page = globalThis as { benchControls?: unknown }
+  const found = page.benchControls
+  const mark = {}
+  page.benchControls = mark
+  t.after(() => (page.benchControls = found))
+  await t.test('empties them twice', (inner) => {
+    freshPanels(inner)
+    freshPanels(inner)
+    assert.equal(page.benchControls, undefined)
+  })
+  assert.equal(page.benchControls, mark)
+})
