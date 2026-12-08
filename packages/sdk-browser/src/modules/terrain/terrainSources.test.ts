@@ -6,23 +6,21 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
-import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
-import { Group, Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
-import { registerWorld } from '../../session/world/session.ts'
-import type { World } from '../../session/world/world.ts'
+import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { WorldParts } from '../../session/world/worldParts.ts'
 import type { SourceRecord } from '../../geometry/partition/sourceFeed.ts'
 import { bareTerrain } from './terrainFrame.fixture.ts'
 import { createTerrain } from './terrainCode.ts'
 import { stateOf } from './terrain.ts'
 import { hills } from './terrain.fixture.ts'
+import { hookedWorld } from './terrainModule.fixture.ts'
 
 const side = 4 * 32 + 1
 const heights = Float32Array.from({ length: side * side }, (_, k) =>
   hills(k % side, Math.floor(k / side)),
 )
 const options = { components: [4, 4] as [number, number], grain: 32, heights }
-const heldRanks = (state: ReturnType<typeof bareTerrain>['state']) =>
+const heldRanks = (state: Pick<ReturnType<typeof bareTerrain>['state'], 'held'>) =>
   state.held.flatMap((held, rank) => (held ? [rank] : []))
 
 test('a streaming source moving under a still eye loads what it nears and lets go what it left', () => {
@@ -59,26 +57,12 @@ test('a streaming source moving under a still eye loads what it nears and lets g
 /** A world stand-in of camera eye `(16, 3, 16)`, whose partition holds `sources` and whose camera
  *  streams while `camera` says so: `frame` runs its hooks as the world does before each frame. */
 function sourcedWorld(sources: SourceRecord[], camera: () => boolean) {
-  const hooks: ((info: { delta: number; time: number }) => void)[] = []
   const main = new Camera('perspective')
   main.position.set(16, 3, 16)
-  const canvas = { width: 800, height: 600, clientWidth: 800, clientHeight: 600 }
-  const world = {
-    ...{ camera: main, canvas, pixelError: 16, scene: new Group() },
-    beforeFrame: (hook: (typeof hooks)[number]) => (hooks.push(hook), () => {}),
-    invalidate() {},
-  }
   const families = { worldStreaming: { get: () => camera() } }
   const parts = { partition: { revision: 0, sources }, switches: { families } }
-  registerWorld(world, {
-    ...{ session: () => null, last: () => null as FrameMetrics | null },
-    ...{ awaitPages: async () => {}, views: () => [], mainRect: () => undefined },
-    parts: parts as unknown as WorldParts,
-  })
-  return {
-    world: world as unknown as World,
-    frame: () => hooks.forEach((hook) => hook({ delta: 0, time: 0 })),
-  }
+  const { world, frame } = hookedWorld(main, { parts: parts as unknown as WorldParts })
+  return { world, frame }
 }
 
 test("a world's terrain streams by the world's sources: its page's nodes, its views while the camera is one", () => {
@@ -93,7 +77,7 @@ test("a world's terrain streams by the world's sources: its page's nodes, its vi
   let camera = true
   const { world, frame } = sourcedWorld([record], () => camera)
   const terrain = createTerrain(world, { ...options, loadingRange: 10 })
-  const held = () => stateOf(terrain).held.flatMap((h, rank) => (h ? [rank] : []))
+  const held = () => heldRanks(stateOf(terrain))
   frame()
   assert.deepEqual(held(), [0, 15], "the eye's and the player's")
   // The camera no source: the player alone.
@@ -121,7 +105,7 @@ test("a source's shapes stream a terrain where they stand, as far as they reach;
   const record = { object: player, enabled: true, targetState: 'activated', shapes: [shape] }
   const { world, frame } = sourcedWorld([record as unknown as SourceRecord], () => false)
   const terrain = createTerrain(world, { ...options, loadingRange: 10 })
-  const held = () => stateOf(terrain).held.flatMap((h, rank) => (h ? [rank] : []))
+  const held = () => heldRanks(stateOf(terrain))
   frame()
   assert.deepEqual(held(), [15], 'at the shape, not at the node')
   // Its own radius: twenty metres reach the component beside it too.
