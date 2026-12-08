@@ -1,20 +1,13 @@
 // What a scenario's segment does to the page, frame by frame: a control of the page's panel pressed
 // by its name ahead of its frame, a press replayed on the canvas read as a click by the page's own
 // kit, the camera turned about the eye; a game's car driven through its city (`chase`).
-import test, { type TestContext } from 'node:test'
+import test from 'node:test'
 import assert from 'node:assert/strict'
 import { cameraAt, createPlayer, readScenario, type Segment } from './scenario.ts'
 import { controls } from '../../kit/controls.ts'
 import { onClick } from '../../kit/pointer.ts'
+import { freshPanels } from '../../kit/controls.fixture.ts'
 import { near } from '../../../packages/math/src/float/near.fixture.ts'
-
-/** A fresh registry of the page's panels for one test. */
-function freshPanels(t: TestContext) {
-  const page = globalThis as { benchControls?: unknown }
-  const kept = page.benchControls
-  delete page.benchControls
-  t.after(() => (page.benchControls = kept))
-}
 
 /** An input event of the bench's browser: its fields those it was made with. */
 class InputEvent extends Event {
