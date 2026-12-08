@@ -19,6 +19,7 @@ import { setPlacement } from './placements.ts'
 import { planRequests } from './requests.ts'
 import { createSurfaceAtlas, type SurfaceAtlas } from './state.ts'
 import { updateSurfaceAtlas } from './update.ts'
+import { bytesPerCall } from '../../../../../tests/kit/assert/bytesPerCall.ts'
 
 const settings = {} as SettingValues<typeof SURFACE_ATLAS_RULES>
 resolveSettingsInto(SURFACE_ATLAS_RULES, { surfaceAtlasSize: 1024 }, settings)
@@ -136,16 +137,7 @@ function finerPages(cache: SurfaceAtlas): Feedback {
 
 /** The bytes the heap grows by, at the median of nine runs of twenty, an image of `walks` makes, the code as hot as a
  *  running engine's — its numbers in registers, not boxed. */
-function madeAnImage(walks: () => void) {
-  for (let i = 0; i < 2000; i++) walks()
-  const bytes: number[] = []
-  for (let run = 0; run < 9; run++) {
-    const before = process.memoryUsage().heapUsed
-    for (let i = 0; i < 20; i++) walks()
-    bytes.push((process.memoryUsage().heapUsed - before) / 20)
-  }
-  return bytes.sort((a, b) => a - b)[4]
-}
+const madeAnImage = (walks: () => void) => bytesPerCall(walks, 20, 2000)
 
 test('a still image makes nothing, though imprints and placements wait for room and the rays ask for finer pages', () => {
   const cache = world(400)
