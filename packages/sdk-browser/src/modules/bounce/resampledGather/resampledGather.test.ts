@@ -10,11 +10,11 @@ import { PARAM_SLOT, PARAM_SLOT_BYTES, RESERVOIR_PARAMS } from './params.ts'
 import { RESAMPLE_ENTRIES, resampleEntries, resampleProgram } from './resampleWgsl.ts'
 import { RESERVOIR_TRACE_ENTRY, reservoirTraceProgram } from './traceWgsl.ts'
 import { RESERVOIR_BINDINGS, RESERVOIR_PAST_WGSL } from './commonWgsl.ts'
+import { near } from '../../../../../math/src/float/near.fixture.ts'
 
 type Vec2 = [number, number]
 const SIZE: Vec2 = [64, 32]
-const near = (a: readonly number[], b: readonly number[], what: string) =>
-  a.forEach((v, k) => assert.ok(Math.abs(v - b[k]) < 5e-3, `${what}: ${a} against ${b}`))
+const close = (a: readonly number[], b: readonly number[], what: string) => near(a, b, what, 5e-3)
 
 /** Where `rsPast` puts the surface at the world point (1, 0.5, 2), seen at the pixel `S`, over the vector texel `texel`, under the
  *  jitters `jitter` (this image's, then the last's, which the last view-projection carries: looking down +z, a point's clip `w` its depth). */
@@ -108,7 +108,7 @@ test('a reservoir’s surface is read in the last image at the pixel it is seen 
   // (0.53, 0.29); this one, with (0.02, -0.01), at (0.52, 0.24), the pixel it is seen at.
   const jitter = [0.02, -0.01, 0.03, 0.04]
   const seen: Vec2 = [(0.52 * 0.5 + 0.5) * SIZE[0], (0.5 - 0.24 * 0.5) * SIZE[1]]
-  near(stood([0, 0, 0, 0], jitter, seen), seen, 'still')
+  close(stood([0, 0, 0, 0], jitter, seen), seen, 'still')
   // A surface that moves by itself, at that pixel less its vector.
   const moving: Vec2 = [0.125, -0.0625]
   const { encodeOwnVector } = shaderRun<{ encodeOwnVector: (v: Vec2, own: boolean) => number }>(
@@ -116,7 +116,7 @@ test('a reservoir’s surface is read in the last image at the pixel it is seen 
     ['encodeOwnVector'],
     {},
   )
-  near(
+  close(
     stood([encodeOwnVector(moving, true), 0, 0, 0], jitter, seen),
     [seen[0] - moving[0] * 0.5 * SIZE[0], seen[1] + moving[1] * 0.5 * SIZE[1]],
     'moving',

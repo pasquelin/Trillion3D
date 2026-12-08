@@ -10,6 +10,7 @@ import {
   PT_MATERIAL_FLAG,
   ptHitMaterialSlotBytes,
 } from './hitMaterialWgsl.ts'
+import { near } from '../../../../math/src/float/near.fixture.ts'
 
 type V3 = [number, number, number]
 interface Material {
@@ -91,18 +92,17 @@ test('a hit material survives the record', () => {
   }
   const [a, b, c] = run().ptPackHitMaterial(m)
   const back = run().ptUnpackHitMaterial(a, b, c)
-  const near = (x: number[], y: number[], eps: number) =>
-    x.forEach((v, k) => assert.ok(Math.abs(v - y[k]) <= eps, `${v} ${y[k]}`))
-  near(back.base, m.base, 1e-3)
-  near(back.emission, m.emission, 1e-3)
-  near(back.normal, m.normal, 1e-3)
-  near([back.roughness, back.specular, back.metallic, back.opacity], [0.4, 0.5, 0.5, 0.75], 1e-3)
-  near([back.ior, back.fuzz], [1.5, 0.2], 0.01)
-  near(back.subsurface, m.subsurface, 0.003)
+  const close = (x: number[], y: number[], eps: number) => near(x, y, 'the unpacked material', eps)
+  close(back.base, m.base, 1e-3)
+  close(back.emission, m.emission, 1e-3)
+  close(back.normal, m.normal, 1e-3)
+  close([back.roughness, back.specular, back.metallic, back.opacity], [0.4, 0.5, 0.5, 0.75], 1e-3)
+  close([back.ior, back.fuzz], [1.5, 0.2], 0.01)
+  close(back.subsurface, m.subsurface, 0.003)
   assert.deepEqual([back.model, back.flags], [3, 3])
-  near(back.fuzzColor, m.fuzzColor, 1e-3)
-  near(back.attenuation, m.attenuation, 1e-3)
-  near([back.transmission, back.thickness], [0.75, 0.25], 1e-3)
+  close(back.fuzzColor, m.fuzzColor, 1e-3)
+  close(back.attenuation, m.attenuation, 1e-3)
+  close([back.transmission, back.thickness], [0.75, 0.25], 1e-3)
 })
 
 test('a black medium’s law is held within what a half float stores, so it still takes all the light', () => {

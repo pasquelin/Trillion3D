@@ -6,6 +6,7 @@ import { wgslModule } from '../../../math/src/wgsl/assemble.ts'
 import { TONE_MAPPING_RANK } from '../../../sdk-core/src/scene/core/environment.ts'
 import { DISPLAY_VALUE_WGSL } from '../lighting/toneMappingWgsl.ts'
 import { shaderRun } from '../materials/texture/shaderRun.fixture.ts'
+import { near } from '../../../math/src/float/near.fixture.ts'
 
 export type Rgba = readonly [number, number, number, number]
 
@@ -75,4 +76,4 @@ export const close = (
   expected: readonly number[],
   mode: string,
   within = 1e-6,
-) => actual.forEach((value, c) => assert.ok(Math.abs(value - expected[c]) < within, `${mode} ${c}`))
+) => near(actual, expected.slice(0, actual.length), mode, within)
