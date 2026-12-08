@@ -9,6 +9,7 @@ import { floorPhysics } from '../characterSource.fixture.ts'
 import { controlsLoop, worldControlsHandle } from './controlsHandle.ts'
 import type { CharacterSource } from './controlTargets.ts'
 import type { Avatar } from '../../../modules/avatar/engine.ts'
+import { told } from './avatarTold.fixture.ts'
 
 /** `world.controls` of `kind` over the camera `view.camera` names and a floor's physics — `extra`
  *  joined to it —, each character body it makes and each frame it asks counted (`made`), what an
@@ -50,16 +51,6 @@ export function linked() {
   const scene = new Object3D()
   scene._link = { pose() {}, structure() {}, content() {}, posed() {} } as never
   return scene
-}
-
-/** An avatar named `name` whose possession and release are written to `heard`; `unpossessed` runs
- *  after its release is written. */
-export function told(heard: string[], name: string, unpossessed?: () => void): Avatar {
-  return {
-    body: new Object3D(),
-    onPossessed: () => void heard.push(`${name}+`),
-    onUnpossessed: () => (heard.push(`${name}-`), unpossessed?.()),
-  }
 }
 
 /** Avatars in `scene`, numbered from 1 as they are made (`made`), each 10 m along x from the one
