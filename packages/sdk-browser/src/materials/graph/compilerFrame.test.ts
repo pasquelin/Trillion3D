@@ -8,20 +8,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
-import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { litSession, servedFamily, settleImages, turn } from '../../frame/slots/passSlot.fixture.ts'
-import { heard } from '../../frame/slots/passSlotRun.fixture.ts'
+import { heardRuntime } from '../../frame/slots/heardRuntime.fixture.ts'
 import { askGraphCompiler, compilerAbsent } from './graphCompiler.ts'
 import { inFrame } from './graphFrame.fixture.ts'
 
 /** The code the test serves for the family: the engine's own. */
 const graphCode = () => import('./graphCode.ts')
-
-/** A runtime that keeps the causes it was drawn again for. */
-function heardRuntime() {
-  const causes: number[] = []
-  return { causes, rt: heard(causes) as unknown as WebgpuPagesRuntime }
-}
 
 test('an ask outside every frame marks no session: a session whose frame ended is not drawn again for another’s graph', async () => {
   const served = servedFamily('materialGraph', graphCode)
