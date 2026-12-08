@@ -9,6 +9,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { type Stored, temporalPixelOf } from './temporalPixel.fixture.ts'
 import { hitScope, orthoView, runScope } from './temporalRun.fixture.ts'
+import { near } from '../../../../math/src/float/near.fixture.ts'
 
 const DEPTH = 10
 /** The rough metal's lobe of the rough chart (`bench/kit/charts/rough-reflection.ts`). */
@@ -17,17 +18,11 @@ const ROUGH = 0.3
 /** What a lobe of `ROUGH` stores, its resolved light 0.5 in red, from a history of 0.45 counting `count` images, its hit still: read at
  *  rest, a still view's one texel, or between texels where the view `moved` half a texel. */
 function next(count: number, moved: boolean): Stored {
-  const HISTORY = {}
   return temporalPixelOf(ROUGH, {
-    ...runScope(HISTORY, orthoView(moved, DEPTH)),
-    textureLoad: (texture: object) =>
-      texture === HISTORY ? [0.45, 1, 0.45 ** 2, count, DEPTH, false] : [0, 0, 0, 0],
+    ...runScope([0.45, 1, 0.45 ** 2, count, DEPTH, false], orthoView(moved, DEPTH)),
     ...hitScope(),
   })
 }
-
-const near = (a: number, b: number, what: string) =>
-  assert.ok(Math.abs(a - b) < 1e-9, `${what}: ${a} against ${b}`)
 
 test('the history a restart wrote, counting none, is one image of the next: the fresh light blended in at a half, at rest and in motion', () => {
   for (const moved of [false, true]) {
