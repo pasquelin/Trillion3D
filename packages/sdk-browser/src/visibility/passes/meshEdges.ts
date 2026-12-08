@@ -1,3 +1,4 @@
+import { KEEP_ALPHA } from '../../materials/surface/materialBlending.ts'
 import {
   preparedPipeline,
   type PreparedPipeline,
@@ -93,7 +94,7 @@ function programOf(device: GPUDevice, held: Held, vis: GPUBindGroupLayout, clipp
             format: 'rgba8unorm',
             blend: {
               color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha', operation: 'add' },
-              alpha: { srcFactor: 'zero', dstFactor: 'one', operation: 'add' },
+              alpha: KEEP_ALPHA,
             },
           },
         ],

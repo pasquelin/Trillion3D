@@ -1,3 +1,4 @@
+import { KEEP_ALPHA } from '../../materials/surface/materialBlending.ts'
 import { LIGHT_SHAFT_BLUR_SAMPLES } from '../../../../sdk-core/src/scene/light/lightShaftRules.ts'
 import type { LightShaftLight } from '../../../../sdk-core/src/scene/light/lightShaftRules.ts'
 import type { SkyQualityValues } from '../../../../sdk-core/src/modules/sky/engine.ts'
@@ -64,7 +65,7 @@ const LIGHT_SHAFT_BLOOM_TARGET: GPUColorTargetState = {
   format: HDR_FORMAT,
   blend: {
     color: { srcFactor: 'one', dstFactor: 'one', operation: 'add' },
-    alpha: { srcFactor: 'zero', dstFactor: 'one', operation: 'add' },
+    alpha: KEEP_ALPHA,
   },
   writeMask: RED | GREEN | BLUE,
 }

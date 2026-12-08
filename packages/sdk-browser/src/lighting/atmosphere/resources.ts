@@ -1,3 +1,4 @@
+import { OVER, TRANSMIT } from '../../materials/surface/materialBlending.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import { startedFullscreenPipeline } from '../deferred/fullscreen.ts'
 import { startedComputeStage } from '../../gpu/core/computeStages.ts'
@@ -10,13 +11,6 @@ import { volumesBytes } from './separatedWgsl.ts'
 import { AIR_PROGRAM_MAKERS, type AirProgramName } from './shaders.ts'
 import { HAZE_VOLUME_FORMAT, type AirShape } from './shape.ts'
 import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
-
-/** The sky is composited over the lit image: premultiplied, an alpha of one where it draws. */
-const OVER: GPUBlendComponent = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' }
-/** The image's alpha, the share of the background left visible, is multiplied by what the sky lets through: nothing, where it draws. */
-const ALPHA_THROUGH: GPUBlendComponent = { srcFactor: 'zero', dstFactor: 'one-minus-src-alpha' }
-/** An atmosphere that holds its light out lays its coverage on the alpha instead, a hole in it. */
-const ALPHA_HOLDOUT: GPUBlendComponent = OVER
 
 /** The tables the air's passes build, each a storage texture with its view, and the sampler they
  *  are read through. The transmittance table is four bytes a texel where the shape asks for the
@@ -98,6 +92,10 @@ function createSkyPipeline(device: GPUDevice, shape: AirShape, failed: (error: u
     entries: airLayoutEntries(program.bindings, GPUShaderStage.FRAGMENT, shape),
   })
   const skyModule = device.createShaderModule({ label: 'Trillion3D sky', code: program.code })
+  // The sky is composited over the lit image: premultiplied, an alpha of one where it draws. The
+  // image's alpha, the share of the background left visible, is multiplied by what the sky lets
+  // through (`TRANSMIT`: nothing, where it draws); an atmosphere that holds its light out lays its
+  // coverage on the alpha instead (`OVER`), a hole in it.
   const pipelineOf = (alpha: GPUBlendComponent) =>
     startedFullscreenPipeline(
       device,
@@ -108,14 +106,14 @@ function createSkyPipeline(device: GPUDevice, shape: AirShape, failed: (error: u
       'Trillion3D sky',
       failed,
     )
-  const skyPipeline = pipelineOf(ALPHA_THROUGH)
+  const skyPipeline = pipelineOf(TRANSMIT)
   // The holdout's pipeline is made at the first image that holds the sky out.
   let holdout: ReturnType<typeof pipelineOf> | undefined
   return {
     skyProgram: program,
     skyLayout,
     skyPipeline,
-    skyHoldoutPipeline: () => (holdout ??= pipelineOf(ALPHA_HOLDOUT)),
+    skyHoldoutPipeline: () => (holdout ??= pipelineOf(OVER)),
   }
 }
 

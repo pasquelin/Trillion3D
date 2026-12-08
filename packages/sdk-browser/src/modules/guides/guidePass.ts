@@ -1,3 +1,4 @@
+import { OVER } from '../../materials/surface/materialBlending.ts'
 import type { GuideSet } from './guideSet.ts'
 import {
   GUIDE_CORNER_FLOATS,
@@ -55,7 +56,7 @@ const CORNERS: GPUVertexBufferLayout = {
 /** Over what is drawn, by its alpha: a translucent face. */
 const OVER: GPUBlendState = {
   color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha', operation: 'add' },
-  alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' },
+  alpha: OVER,
 }
 
 /** A way a guide is drawn: segments or `faces`, in the scene or in the `front`, opaque or

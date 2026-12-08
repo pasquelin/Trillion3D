@@ -3,6 +3,7 @@
  * colour of its type — simple green, single yellow, complex red, empty none —, a rectangle light's or a textured one's tile pushed a fifth toward red, with a white outline;
  * and a table of the count of tiles of each type, in the colour of the type. The view's tiles (odd values 1, 3, 5) or the downsampled view's (even values).
  */
+import { KEEP_ALPHA } from '../../../materials/surface/materialBlending.ts'
 import { DISPLAY_FORMAT } from '../../../scene/targetFormats.ts'
 import { retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
 import { preparedPipeline, UNCULLED_TRIANGLES } from '../../../lighting/deferred/fullscreen.ts'
@@ -120,7 +121,7 @@ export function createTileOverlay(device: GPUDevice) {
           format: DISPLAY_FORMAT,
           blend: {
             color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha', operation: 'add' },
-            alpha: { srcFactor: 'zero', dstFactor: 'one', operation: 'add' },
+            alpha: KEEP_ALPHA,
           },
         },
       ],
