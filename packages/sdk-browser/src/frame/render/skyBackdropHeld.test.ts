@@ -55,12 +55,12 @@ test('its pass’s program landing between two images of a still view, the image
   noteFirstImage(kit.device)
   const map = picture()
   // The programs that build its picture landed already: the pass's program alone compiles.
-  const picture = makeBackdropPicture(kit.device, map)
-  for (let tries = 0; tries < 8 && !picture.built; tries++) {
-    buildBackdropPicture(picture)
+  const built = makeBackdropPicture(kit.device, map)
+  for (let tries = 0; tries < 8 && !built.built; tries++) {
+    buildBackdropPicture(built)
     await kit.land()
   }
-  releaseBackdropPicture(kit.device, picture)
+  releaseBackdropPicture(kit.device, built)
   assert.equal(kit.follow({ map }), undefined, 'its pass’s program compiling')
   await kit.land()
   assert.equal(skyBackdropPending(kit.rt), true, 'landed since the last image: the next one drawn')
