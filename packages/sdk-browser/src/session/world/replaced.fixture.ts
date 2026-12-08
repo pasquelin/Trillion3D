@@ -267,3 +267,12 @@ export function slowRead(
   }
   return { held, begun }
 }
+
+/** A page replacing `model` by `copy` one change a resolution: the copy added — as `scene.load`
+ *  adds the model it read —, the old one removed once that resolved, each read apart. */
+export async function eachReadApart(world: World, model: Object3D, copy: Object3D) {
+  world.scene.add(copy)
+  await task()
+  world.scene.remove(model)
+  await task()
+}
