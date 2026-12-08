@@ -28,15 +28,19 @@ export type World = ReturnType<typeof engineWorld>
 export const shown = (metrics: FrameMetrics | null) =>
   !!metrics && SHOWN.has(metrics.frameVerdict ?? 'drawn')
 
+/** One frame of `world` led as a display leads it, its session running: drawn, then a frame's span
+ *  and its work settled; its metrics. */
+export async function ledFrame(world: World) {
+  assert.ok(await world.runtime.drawable(), `a session runs: ${world.said.failed}`)
+  const metrics = world.runtime.render() as FrameMetrics | null
+  await Promise.all([pause(FRAME_MS), world.runtime.settled()])
+  return metrics
+}
+
 /** `world` opened on what its scene holds, its first image shown with `drawn` true, then settled: the
  *  frame that follows owes nothing to its opening. */
 export async function running(world: World, drawn: () => boolean) {
-  for (let frame = 0; frame < 80; frame++) {
-    assert.ok(await world.runtime.drawable(), `a session runs: ${world.said.failed}`)
-    const metrics = world.runtime.render() as FrameMetrics | null
-    await Promise.all([pause(FRAME_MS), world.runtime.settled()])
-    if (shown(metrics) && drawn()) return
-  }
+  for (let frame = 0; frame < 80; frame++) if (shown(await ledFrame(world)) && drawn()) return
   assert.fail('what it opened on is shown')
 }
 
