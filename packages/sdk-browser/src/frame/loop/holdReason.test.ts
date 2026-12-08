@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { establishedRt, keptImage } from './hold.fixture.ts'
 import { holdFrame } from './holdFrame.fixture.ts'
-import { CUT_MOVING } from './unsettled.ts'
+import { unsettledReasons } from './unsettled.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
@@ -42,7 +42,10 @@ test('a camera that moves draws its image for the view, the cut it moves owed by
   rt.run.cutPosesHeld = false
   assert.equal(holdFrame(rt, device), false)
   assert.equal(rt.run.drawnBecause, 'view', 'the view moved: the cause, before the cut it moves')
-  assert.equal(rt.run.imageAsked.unsettled & CUT_MOVING, CUT_MOVING, 'its cut owed all the same')
+  assert.ok(
+    unsettledReasons(rt.run.imageAsked.unsettled).includes('cutMoving'),
+    'its cut owed all the same',
+  )
   // The camera stands again: the cut still read under the last pose is the work drawn for.
   keptImage(rt)
   assert.equal(holdFrame(rt, device), false)

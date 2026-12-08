@@ -24,8 +24,6 @@ const BIT = Object.fromEntries(
 ) as Record<UnsettledReason, number>
 export const TEXTURES_PENDING = BIT.texturesPending,
   SHADOWS_PENDING = BIT.shadowsPending,
-  /** A cut taken under other poses or another camera (`cutMoving`). */
-  CUT_MOVING = BIT.cutMoving,
   /** The work a camera's move leaves owed by itself, which the move names before (`drawnBecause`,
    *  `hold.ts`): the cut taken under the pose before (`cutMoving`), its readback not adopted yet
    *  (`metricsPending`: every new cut's, and every residency change's, `gpuCutStream.ts`), the pages
