@@ -22,6 +22,8 @@ import { prove } from './ragdollBehaviourProof.fixture.ts'
 import { WALL_PROOFS } from './ragdollBehaviourProofsFallsWall.fixture.ts'
 import { needOf, staged, uprightOf, wallFace } from './ragdollBehaviourStand.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
+import { finite } from './ragdoll.fixture.ts'
+import { kickedOff } from './ragdollBehaviourActsMediaTear.fixture.ts'
 
 prove(WALL_PROOFS)
 
@@ -113,24 +115,13 @@ test('shoved back against a wall, it slides down it to sit: its back on the wall
   )
 })
 
-/** A kick across its right shin, N·s, and the flesh it is asked to stand, MPa: its knee tears
- *  (`ragdollBehaviourActsMediaTear.test.ts`, which measured it). */
-const KICK = 90
-const FLESH = 0.05
-
 test('sat against the wall, a calf torn off, it sits on by the leg it has, every part where a body can be', async () => {
   const { world, ragdoll } = await byWall('wallSlide', 1)
-  const calf = ragdoll.part('calf', 1)
-  ragdoll.tuning = { tear: { strength: FLESH } }
-  ragdoll.hit(centreOf(ragdoll, calf.index), { x: -KICK, y: 0, z: 0 }, calf)
-  for (let f = 0; f < frames(1) && !calf.torn; f++) world.run(1)
-  ragdoll.tuning = { tear: { strength: 0 } }
-  assert.ok(calf.torn, 'its calf torn off')
+  kickedOff(world, ragdoll)
   world.run(frames(1))
   const pelvis = centreOf(ragdoll, 0).y
   assert.ok(ragdoll.is('fallen') && pelvis < SEATED, `it sits on, its pelvis ${n(pelvis)} m up`)
-  const finite = ragdoll.parts.every(({ position: p }) => [p.x, p.y, p.z].every(Number.isFinite))
-  assert.ok(finite, 'every part where a body can be')
+  assert.ok(finite(ragdoll), 'every part where a body can be')
 })
 
 /** A shove that staggers it into the wall a step and an arm off, legs a second: harder than its
