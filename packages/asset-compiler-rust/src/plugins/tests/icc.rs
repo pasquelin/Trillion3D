@@ -36,27 +36,24 @@ fn a_png_icc_profile_is_counted_unless_it_names_srgb() {
     assert!(declared("png", "rgb8.png", MAX_ALLOC).1.is_empty());
 }
 
-// JPEG path: the ICC specification carries the profile in APP2
-// segments that open on “ICC_PROFILE\0”. The driver must not skip them.
+// JPEG path: the ICC specification carries the profile in APP2 segments that open on
+// “ICC_PROFILE\0”. PSD path: image resource 1039 carries the document's ICC profile, in the
+// resources section the driver skipped by its length, without anything being read in it. The
+// driver must skip neither.
 #[test]
-fn a_jpeg_icc_profile_is_counted_unless_it_names_srgb() {
-    let base = jpeg_without_profile();
-    assert!(notes("jpeg nu", &base).is_empty(), "no APP2 segment");
-    assert_eq!(notes("jpeg autre", &with_app2(&base, OTHER)), vec![IGNORED]);
-    assert!(notes("jpeg sRGB", &with_app2(&base, SRGB)).is_empty());
-}
-
-// PSD path: image resource 1039 carries the document's ICC
-// profile. The resources section was skipped by its length, without anything being read in it.
-#[test]
-fn a_psd_icc_profile_is_counted_unless_it_names_srgb() {
-    let base = fixture("psd", "rgb-raw.psd");
-    assert!(notes("psd nu", &base).is_empty(), "no resource");
-    assert_eq!(
-        notes("psd autre", &with_resource(&base, OTHER)),
-        vec![IGNORED]
-    );
-    assert!(notes("psd sRGB", &with_resource(&base, SRGB)).is_empty());
+fn a_jpeg_or_psd_icc_profile_is_counted_unless_it_names_srgb() {
+    for (path, base, with) in [
+        (
+            "jpeg",
+            jpeg_without_profile(),
+            with_app2 as fn(&[u8], &str) -> Vec<u8>,
+        ),
+        ("psd", fixture("psd", "rgb-raw.psd"), with_resource),
+    ] {
+        assert!(notes(path, &base).is_empty(), "{path}: no profile");
+        assert_eq!(notes(path, &with(&base, OTHER)), vec![IGNORED], "{path}");
+        assert!(notes(path, &with(&base, SRGB)).is_empty(), "{path}");
+    }
 }
 
 /// Bytes of a profile, reduced to what the driver reads there: its description. A real profile
