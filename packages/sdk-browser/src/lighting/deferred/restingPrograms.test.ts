@@ -5,6 +5,7 @@ import { createDeferredLighting } from './deferred.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import type { SurfaceBuffer } from '../../materials/surface/surfaceBuffer.ts'
+import { recorder, surfaceOf } from './recorder.fixture.ts'
 
 /** A program that counts its releases. */
 const program = () => ({
@@ -39,29 +40,12 @@ test('a program no longer lent gives its groups back once it rested, never while
   assert.equal(b.released, 1, 'an unlit view rests the program it left too')
 })
 
-/** A frame's surfaces, of nothing but their identity. */
-function surfaceOf() {
-  const views = [0, 1, 2, 3].map(() => ({}) as GPUTextureView)
-  return {
-    views: () => views,
-    stores: () => [views[0], views[3]],
-    subsurfaceView: {} as GPUTextureView,
-    lobesView: {} as GPUTextureView,
-  } as unknown as SurfaceBuffer
-}
-
 test('a lit program the lighting stopped lending lets go of the surfaces it was last bound to', async () => {
   const gpu = fakeDevice(),
     { device } = gpu
   const lighting = await createDeferredLighting(device)
-  const encoder = device.createCommandEncoder()
-  const view = {} as GPUTextureView,
-    lights = {} as GPUBuffer
-  const frame = (surface: SurfaceBuffer, narrow: boolean) => {
-    lighting.bind(surface, view, view, true, { lights, narrow })
-    if (lighting.usesContract) lighting.light(encoder, view)
-    return lighting.usesContract
-  }
+  const { draw } = recorder(gpu, lighting)
+  const frame = (surface: SurfaceBuffer, narrow: boolean) => draw({ narrow }, surface)
   frame(surfaceOf(), true)
   await lighting.settle()
   // A narrow scene's frame, on the surfaces of the size before a resize.
