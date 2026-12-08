@@ -38,11 +38,11 @@ export function quietWorld(t: TestContext, options: PageWorldOptions = {}) {
 /** A world that draws: `createWorld` on a mock device, its page leading it, disposed after `t`. */
 export const drawingWorld = (t: TestContext) => quietWorld(t, { fixedTimeStep: STEP_MS })
 
-/** One frame asked of `world`, waited for until its hooks heard it — `what` said where they never
- *  did: a world that draws may draw it once its session can. */
-export async function framed(world: World, log: readonly unknown[], what = 'the frame was lived') {
+/** One frame asked of `world`, waited for until its hooks heard it: a world that draws may draw it
+ *  once its session can. */
+export async function framed(world: World, log: readonly unknown[]) {
   const heard = log.length
   world.render()
   for (let turn = 0; log.length === heard && turn < 500; turn++) await new Promise(setImmediate)
-  assert.ok(log.length > heard, what)
+  assert.ok(log.length > heard, 'the frame was lived')
 }
