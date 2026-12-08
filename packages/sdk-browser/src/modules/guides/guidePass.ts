@@ -54,7 +54,7 @@ const CORNERS: GPUVertexBufferLayout = {
   ],
 }
 /** Over what is drawn, by its alpha: a translucent face. */
-const OVER: GPUBlendState = {
+const FACE_OVER: GPUBlendState = {
   color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha', operation: 'add' },
   alpha: OVER,
 }
@@ -90,7 +90,7 @@ function guidePipeline(
     fragment: {
       module,
       entryPoint: front ? 'foregroundMain' : 'fragmentMain',
-      targets: [{ format: 'rgba8unorm', ...(blend ? { blend: OVER } : {}) }],
+      targets: [{ format: 'rgba8unorm', ...(blend ? { blend: FACE_OVER } : {}) }],
     },
     primitive: UNCULLED_TRIANGLES,
     // The foreground's own depth: its guides hide one another, nothing of the scene does; a
