@@ -10,6 +10,15 @@ import {
 
 const noModel = () => new Scene(() => Promise.reject(new Error('no model here')))
 
+/** A water exclusion volume added to a linked scene that holds no model: a world it entered. */
+function enteredVolume() {
+  const scene = noModel()
+  scene._link = { pose() {}, structure() {}, content() {}, posed() {} }
+  const v = object.waterExclusion()
+  scene.add(v)
+  return { scene, v }
+}
+
 test('a water exclusion volume is a box of its scale: faces in, beyond out, turned with its node', () => {
   const v = object.waterExclusion()
   v.scale.set(4, 2, 6)
@@ -22,10 +31,7 @@ test('a water exclusion volume is a box of its scale: faces in, beyond out, turn
 })
 
 test('a volume is known to the world it enters and forgotten when it leaves', () => {
-  const scene = noModel()
-  scene._link = { pose() {}, structure() {}, content() {}, posed() {} }
-  const v = object.waterExclusion()
-  scene.add(v)
+  const { scene, v } = enteredVolume()
   assert.ok(waterExclusionVolumesOf(v)?.has(v))
   scene.remove(v)
   assert.equal(waterExclusionVolumesOf(v)?.has(v) ?? false, false)
@@ -69,10 +75,7 @@ test('a copy of a subtree names the copies of the bodies it holds, and the origi
 })
 
 test("a volume tests a point against the pose it has now, not the last image's", () => {
-  const scene = noModel()
-  scene._link = { pose() {}, structure() {}, content() {}, posed() {} }
-  const v = object.waterExclusion()
-  scene.add(v)
+  const { v } = enteredVolume()
   assert.equal(v.encompasses(10, 0, 0), false)
   v.position.set(10, 0, 0)
   assert.equal(v.encompasses(10, 0, 0), true)
