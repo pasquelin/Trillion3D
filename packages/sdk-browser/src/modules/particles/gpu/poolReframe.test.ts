@@ -19,6 +19,10 @@ import { REFRAME, reframeWgsl } from './reframeWgsl.ts'
 import { PARTICLES_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import { near } from '../../../../../math/src/float/near.fixture.ts'
 import { worldOf } from '../../../../../sdk-core/src/modules/particles/poolFrame.fixture.ts'
+import {
+  readParticle,
+  writeParticle,
+} from '../../../../../../tests/kit/fakeDevice/fakeParticleStep.ts'
 
 type Bound = { entries: { resource: { buffer: { data: Uint8Array } } }[] }
 const floatsOf = ({ data }: { data: Uint8Array }) =>
@@ -37,11 +41,9 @@ function reframeKernel(bind: Bound, [offset]: readonly number[]) {
     floats = floatsOf(state),
     head = new Uint32Array(state.data.buffer, state.data.byteOffset, HEAD),
     windowAt = member * WINDOW_WORDS
-  const vec = (at: number) => Array.from(floats.subarray(at, at + 4))
-  const particles = Array.from({ length: (floats.length - HEAD) / PARTICLE_FLOATS }, (_, slot) => {
-    const at = HEAD + slot * PARTICLE_FLOATS
-    return { position: vec(at), velocity: vec(at + 4), shape: vec(at + 8), color: vec(at + 12) }
-  })
+  const particles = Array.from({ length: (floats.length - HEAD) / PARTICLE_FLOATS }, (_, slot) =>
+    readParticle(floats, HEAD + slot * PARTICLE_FLOATS),
+  )
   const rows = [0, 1, 2].map((row) => Array.from(framed.subarray(row * 4, row * 4 + 4)))
   const scope = {
     framing: { rows, member, base: placed[REFRAME.at.base] },
@@ -59,10 +61,7 @@ function reframeKernel(bind: Bound, [offset]: readonly number[]) {
   )
   for (let k = 0; k < particles.length; k++) run.reframe([k, 0, 0], [particles.length, 1, 1])
   scope.state.particles.forEach((p, slot) =>
-    floats.set(
-      [...p.position, ...p.velocity, ...p.shape, ...p.color],
-      HEAD + slot * PARTICLE_FLOATS,
-    ),
+    writeParticle(floats, HEAD + slot * PARTICLE_FLOATS, p),
   )
 }
 
