@@ -92,9 +92,7 @@ const translationX = (table: { texture: GPUTexture }, w: number) =>
 /** Camera frames of `count` placements, the translation of placement `w` at `first + w`. */
 function framesOf(fake: ReturnType<typeof fakeDevice>, count: number, first: number) {
   const sources = Array.from({ length: count }, (_, w) => ({
-    world: {
-      elements: Float64Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, first + w, 0, 0, 1]),
-    },
+    world: { elements: translation(first + w) },
   }))
   const worlds = new Float32Array(count * 16)
   sources.forEach((source, w) => worlds.set(source.world.elements, w * 16))
