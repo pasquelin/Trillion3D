@@ -182,7 +182,7 @@ export function quad(c: Vec[], n: Vec, shape: Shape = { positions: [], normals: 
 }
 
 /** The glTF buffer views and accessors of `shapes`, and one mesh of one primitive for each, wearing the material of its rank. */
-export function packShapes(shapes: Shape[]) {
+function packShapes(shapes: Shape[]) {
   const { views, accessors, chunks, accessor, byteLength } = bufferPacker(0)
   const meshes = shapes.map((shape, material) => ({
     primitives: [
