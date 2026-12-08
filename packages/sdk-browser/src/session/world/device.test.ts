@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { probeWorldDevice } from '../../api/capability/worldReady.ts'
-import { REGRANT_WAITS_MS, STEADY_MS, holdWorldDevice } from './device.ts'
+import { REGRANT_WAITS_MS, STEADY_MS, holdWorldDevice, type DeviceClock } from './device.ts'
 import { instantClock, settle } from './device.fixture.ts'
 import { worldReopens } from './reopen.ts'
 import { createWorldNotices, worldNoticeListeners } from '../../diagnostic/world/worldNotices.ts'
