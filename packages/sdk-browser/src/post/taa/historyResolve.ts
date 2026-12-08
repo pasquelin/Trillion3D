@@ -10,7 +10,7 @@ import {
   computeUniformEntry,
   namedEntries,
 } from '../../gpu/core/computeBindings.ts'
-import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
+import { stageOver } from '../../gpu/core/computeStages.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import type { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import { texelBytesOf } from '../../gpu/core/textureBytes.ts'
@@ -43,15 +43,7 @@ const resolveStage = (
   code: string,
   entry: string,
   constants?: Record<string, number>,
-) =>
-  preparedComputeStage(
-    device,
-    device.createPipelineLayout({ bindGroupLayouts: [bind] }),
-    device.createShaderModule({ label: `TAA_${entry}`, code }),
-    entry,
-    constants,
-    `TAA_${entry}`,
-  )
+) => stageOver(device, [bind], code, entry, `TAA_${entry}`, constants)
 
 /** A target of the resolve, kept in `kept` until it is retired, stored to and read by the passes
  *  after (the view's target too, `historyTargets.ts`); returns its view. */
