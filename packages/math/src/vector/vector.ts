@@ -118,6 +118,25 @@ export function transformHomogeneousPoint<T extends NumberSink>(
   return out
 }
 
+/**
+ * `out[outOffset..outOffset + 2] = M · (x, y, z, 1)` divided by its fourth component, each row
+ * (`transformPointRow`) divided once: a point carried back through an inverse projection.
+ */
+export function transformProjectivePoint<T extends NumberSink>(
+  out: T,
+  m: ArrayLike<number>,
+  x: number,
+  y: number,
+  z: number,
+  outOffset = 0,
+) {
+  const w = transformPointRow(m, 3, x, y, z)
+  out[outOffset] = transformPointRow(m, 0, x, y, z) / w
+  out[outOffset + 1] = transformPointRow(m, 1, x, y, z) / w
+  out[outOffset + 2] = transformPointRow(m, 2, x, y, z) / w
+  return out
+}
+
 /** The least sum of squares the length rule roots unscaled: from 2^-969 on, the sum is a normal
  *  double whose half ulp is at least 2^-1022, above every square that underflowed, so the plain
  *  root holds the length the squares define. */
