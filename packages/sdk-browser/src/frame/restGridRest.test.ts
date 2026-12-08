@@ -8,12 +8,10 @@
 // The engine's frame entry on the fake device (`restGrid.fixture.ts`); every row from the rule
 // (`restGridRows.fixture.ts`), the whole table asserted once.
 import test from 'node:test'
-import { MAIN_KEY, openGrid, type GridOptions } from './restGrid.fixture.ts'
-import { imagesToRest } from './restGridHorizons.fixture.ts'
-import { assertGrid, gridRow, observe, type GridRow } from './restGridRows.fixture.ts'
+import { openGrid, type GridOptions } from './restGrid.fixture.ts'
+import { assertGrid, type GridRow } from './restGridRows.fixture.ts'
 import { gridTest } from './restGridRun.fixture.ts'
-import { judgeMoving, judgeStood } from './restGridJudges.fixture.ts'
-import { clockRow, openedRow } from './restGridCases.fixture.ts'
+import { clockRow, openedRow, runningRow, stoodRow } from './restGridCases.fixture.ts'
 import {
   FRONT_LAMP,
   LAMP_SHADOWS,
@@ -23,9 +21,6 @@ import {
   type ClockedOutput,
   type GridMember,
 } from './restGridScenes.fixture.ts'
-
-/** The ticks a moving image is watched drawn at every tick. */
-const MOVING_TICKS = 20
 
 /** The still scenes: their members, how they open, and the distant lamps among their lights. */
 const STILL_SCENES: Record<
@@ -88,23 +83,8 @@ async function clockedScene(rows: GridRow[], output: ClockedOutput) {
   const grid = await openGrid(gridScene(members), { lights: [SUN] })
   try {
     await openedRow(rows, grid, `${name}: opened, clock standing`)
-    const running = `${name}: clock running`
-    await gridRow(
-      rows,
-      running,
-      async () =>
-        judgeMoving(
-          running,
-          await observe(grid, () => (grid.clock.runs = true), MOVING_TICKS, MOVING_TICKS),
-          [MAIN_KEY],
-        ),
-      grid,
-    )
-    const stood = `${name}: clock stood again`
-    await gridRow(rows, stood, async () => {
-      const seen = await observe(grid, () => (grid.clock.runs = false))
-      return judgeStood(stood, seen, imagesToRest(grid))
-    })
+    await runningRow(rows, grid, `${name}: clock running`)
+    await stoodRow(rows, grid, `${name}: clock stood again`, () => (grid.clock.runs = false))
   } finally {
     await grid.engine.dispose()
   }
