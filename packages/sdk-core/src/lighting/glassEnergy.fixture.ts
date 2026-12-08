@@ -3,7 +3,7 @@
 import { writeFileSync } from 'node:fs'
 import { TAU } from '../../../math/src/constants.ts'
 import { owenSobolPoint } from '../../../math/src/sequence/owenSobol.fixture.ts'
-import { unorm16 } from './environmentBrdf.ts'
+import { unorm16 } from '../../../math/src/color/color.ts'
 import { GLASS_ENERGY_SIZE, glassEnergyEta } from './glassEnergy.ts'
 
 /** Points of the sequence a texel is the mean of. */
