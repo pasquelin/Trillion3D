@@ -11,10 +11,8 @@ fn occlusion_row(reds: [u8; 2]) -> Value {
         .save(options.source.join("occlusion.png"))
         .expect("image");
     let mut gltf = read_gltf(&options);
-    gltf["images"] = json!([{"uri":"occlusion.png"}]);
-    gltf["textures"] = json!([{"source":0}]);
-    gltf["materials"] = json!([{"occlusionTexture":{"index":0,"strength":0.25}}]);
-    gltf["meshes"][0]["primitives"][0]["material"] = json!(0);
+    let material = json!({"occlusionTexture":{"index":0,"strength":0.25}});
+    wear(&mut gltf, "occlusion.png", material);
     write_gltf(&options, &gltf, None);
     options.scope = "full".into();
     tables_of(&options)["materials"][0].clone()
