@@ -85,11 +85,8 @@ pub(super) fn record_nodes(directory: &Path, record: &Value) -> Vec<Value> {
 
 /// Every node the cells of the tables in `directory` place, cell after cell (`record_nodes`).
 pub(in crate::tests) fn cell_nodes(directory: &Path) -> Vec<Value> {
-    let records = cells(directory);
-    records
-        .iter()
-        .flat_map(|r| record_nodes(directory, r))
-        .collect()
+    let nodes = |record: &Value| record_nodes(directory, record);
+    cells(directory).iter().flat_map(nodes).collect()
 }
 
 #[test]
