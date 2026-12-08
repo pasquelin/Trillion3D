@@ -17,8 +17,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { wgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
 import { LANE_ROWS_GUARANTEED as ROWS } from './rejectionNetworkWgsl.ts'
-import { inLockstep, TILE } from './rejectionNetwork.fixture.ts'
+import { inLockstep } from './rejectionNetwork.fixture.ts'
 import { rejectShadingShader } from './rejectionWgsl.ts'
+import { BAND_LANES, bandCellOf } from './rejectionBand.fixture.ts'
 
 const PROGRAM = wgslSource(rejectShadingShader('rgba8unorm'))
 /** The shipped text of a stage, its comments taken out. */
@@ -67,15 +68,12 @@ function blendsOf(image: Field, last: Field, frame: Field) {
   const grey = (v: number) => [v, v, v]
   const column = (value: (x: number) => number[], x: number) =>
     Array.from({ length: ROWS }, () => value(x))
-  const held = (v: number, top: number) => Math.min(Math.max(v, 0), top)
-  const lanes = Array.from({ length: TILE }, (_, x) => ({ x, row: 0 }))
   return inLockstep<Measures, Both>(
     MEASURED,
     ['bothMeasured'],
     {
       view: { params: [0, 0, 0, 0], quality: [0, 0, 0, 0] },
-      networkAt: (x: number, y: number, s: number) =>
-        s * TILE * TILE + held(y, ROWS - 1) * TILE + held(x, TILE - 1),
+      networkAt: bandCellOf,
     },
     (run, x) =>
       run.bothMeasured(
@@ -84,7 +82,7 @@ function blendsOf(image: Field, last: Field, frame: Field) {
         // The frame's shading history, kept perceptual: the measurement space's square root.
         column((at) => [...grey(Math.sqrt(frame(at))), 1], x),
       ),
-    lanes,
+    BAND_LANES,
   ).map(({ last: l, other: o }) => ({ last: l[0], other: o[0] }))
 }
 
