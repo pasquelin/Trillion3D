@@ -26,8 +26,6 @@ export function worldOf(t: TestContext) {
 export const startsOf = (context: FakeContext, sound: Sound) =>
   context.sources.filter((source) => source.buffer === sound.buffer).map((s) => s.started?.[1])
 
-export { handTimers } from '../../lighting/deferred/fullscreen.fixture.ts'
-
 /** The page left with no context open: whatever it held closed, as a stop closes it. */
 export async function noContext() {
   const { heldPageContext } = await families.pageAudio.load()

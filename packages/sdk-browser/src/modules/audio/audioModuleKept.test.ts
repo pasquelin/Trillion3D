@@ -8,7 +8,8 @@ import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { families } from '../../session/host/families.ts'
 import type { Sound } from '../../../../sdk-core/src/modules/audio/sound.ts'
 import { pageContext } from './audioWorld.fixture.ts'
-import { handTimers, noContext, startsOf, worldOf } from './audioModule.fixture.ts'
+import { noContext, startsOf, worldOf } from './audioModule.fixture.ts'
+import { handTimers } from '../../lighting/deferred/fullscreen.fixture.ts'
 import { seconds } from './fakeAudio.fixture.ts'
 
 test('a grouped sound playing at a stop plays again at the start, on the new context’s clock', async (t) => {
