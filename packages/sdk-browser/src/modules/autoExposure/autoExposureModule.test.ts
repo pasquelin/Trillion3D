@@ -35,6 +35,7 @@ import {
   slotWorld,
   wordTurnsGate,
 } from '../../session/world/slotWorld.fixture.ts'
+import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 
 type Session = ReturnType<typeof litSession>
 /** A buffer or a texture the device made, as its label and size tell it. */
@@ -44,21 +45,15 @@ type Made = { label?: string; size?: unknown }
  *  buffers and the readback's staging buffers (`Trillion3D exposure …`), the basic method's image
  *  and the mask's texture (`Trillion3D exposure`); not the meter's exposure buffer, which a held
  *  exposure writes and the composition copies from. */
-const measureHeld = ({ label, size }: Made) =>
+const measureHeld = (label: string | undefined, { size }: Made) =>
   !!label?.startsWith('Trillion3D exposure') && !(label === METER_LABEL && size === EXPOSURE_BYTES)
 
-/** The resources of `gpu`, made and not destroyed, that `kept` says. */
-const aliveOf = (
-  gpu: { buffers: readonly Made[]; textures: readonly Made[]; destroyed: readonly object[] },
-  kept: (made: Made) => boolean,
-) => [...gpu.buffers, ...gpu.textures].filter((made) => kept(made) && !gpu.destroyed.includes(made))
-
 /** The measure's resources `session`'s device holds. */
-const alive = ({ gpu }: Session) => aliveOf(gpu, measureHeld).length
+const alive = ({ gpu }: Session) => madeAlive(gpu, measureHeld).length
 
 /** The meter's exposure buffers `session`'s device holds. */
 const exposureBuffers = ({ gpu }: Session) =>
-  aliveOf(gpu, ({ label, size }) => label === METER_LABEL && size === EXPOSURE_BYTES).length
+  madeAlive(gpu, (label, { size }: Made) => label === METER_LABEL && size === EXPOSURE_BYTES).length
 
 /** The measure's compute passes `session` recorded: one a measured image. */
 const measures = ({ gpu }: Session) =>
@@ -117,7 +112,7 @@ test('off, an automatic exposure is held as the manual method holds it, to the w
     return new Float32Array(view.data.buffer, view.data.byteOffset + EXPOSURE_AT, 1)[0]
   }
   assert.equal(scaleOf(turned), scaleOf(manual), 'the composition shows the same scale')
-  assert.equal(aliveOf(turned, measureHeld).length, 0, 'no measure made')
+  assert.equal(madeAlive(turned, measureHeld).length, 0, 'no measure made')
 })
 
 test('the row wants the measure of a view that may meter it: none of a raw view, nor of the unlit view a host asks', async () => {

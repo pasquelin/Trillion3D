@@ -11,6 +11,7 @@ import { HEIGHT_FOG_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import type { EngineContext } from '../../session/engine/types.ts'
 import type { FakeBuffer } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { at, later } from './fogSphereView.fixture.ts'
+import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 
 /** The label of the buffer of the local volumes' lists over each tile (`useFogSphereTiles`), written
  *  here: an export of the renderer's that a fixture alone reads is dead (`check:unused`). */
@@ -47,14 +48,9 @@ export function fogSession(
      *  fog's code made the view's state, which only it makes. */
     published: () => session.rt.gpu.fogSphere?.plan.count,
     /** The buffers of the lists the device made and has not destroyed. */
-    liveTiles: () =>
-      gpu.buffers.filter((buffer) => buffer.label === TILES && !gpu.destroyed.includes(buffer))
-        .length,
+    liveTiles: () => madeAlive(gpu, TILES, gpu.buffers).length,
     /** The buffers and textures of the fog's code the device made and has not destroyed. */
-    held: () =>
-      [...gpu.buffers, ...gpu.textures].filter(
-        (made) => heldLabel(made.label) && !gpu.destroyed.includes(made),
-      ).length,
+    held: () => madeAlive(gpu, heldLabel).length,
     /** How many local volumes the light buffer's block holds (`FOG_SPHERE_SLOT.header`'s count),
      *  what the fog-laying programs walk; none before a buffer is made. */
     inBlock: () => {

@@ -16,6 +16,7 @@ import { standInWorld } from '../../session/world/standInSession.fixture.ts'
 import { DEBUG_VIEWS_SLOT } from './engine.ts'
 import { createInstrumentsGate } from './world/engine.ts'
 import { declared, slotWorld } from '../../session/world/slotWorld.fixture.ts'
+import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 
 /** The view the tests ask: its false colour paints the image the lit quad draws. */
 const VIEW = 'paged-shadow-map-shadow-casters'
@@ -31,8 +32,7 @@ type Session = ReturnType<typeof litSession>
 const views = (session: Session) => session.passes(`render ${COLOURS}`)
 
 /** The false colour's uniforms `session`'s device made and has not destroyed. */
-const coloursHeld = ({ gpu }: Session) =>
-  gpu.buffers.filter((made) => made.label === COLOURS && !gpu.destroyed.includes(made)).length
+const coloursHeld = ({ gpu }: Session) => madeAlive(gpu, COLOURS, gpu.buffers).length
 
 /** Images drawn a turn apart until `done`, or twelve. Whether it came. */
 const drawUntil = (session: Session, done: () => boolean) => drawnUntil(session, done, 12, turn)

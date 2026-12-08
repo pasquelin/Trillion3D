@@ -7,6 +7,7 @@ import type { TestContext } from 'node:test'
 import { litSession, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 import { rootSource } from '../../placement/hidden.ts'
 import { slotWorld } from '../../session/world/slotWorld.fixture.ts'
+import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 
 export type Session = ReturnType<typeof litSession>
 
@@ -44,10 +45,7 @@ export const shadowedWorld = (t: TestContext, settings: Record<string, unknown> 
  *  (`SHADOW_LABELS`). */
 export function shadowsHeld({ gpu }: Session) {
   const alive = (labels: readonly string[]) =>
-    [...gpu.buffers, ...gpu.textures].filter(
-      (made: { label?: string }) =>
-        labels.some((label) => made.label?.startsWith(label)) && !gpu.destroyed.includes(made),
-    ).length
+    madeAlive(gpu, (name) => labels.some((label) => name?.startsWith(label))).length
   return {
     maps: alive(SHADOW_LABELS.maps),
     denoise: alive(SHADOW_LABELS.denoise),

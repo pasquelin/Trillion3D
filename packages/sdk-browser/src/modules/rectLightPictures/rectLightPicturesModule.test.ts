@@ -27,6 +27,7 @@ import {
   wordFollowed,
   wordTurnsGate,
 } from '../../session/world/slotWorld.fixture.ts'
+import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 
 /** A rectangle that maps the picture `window` on its face. */
 const PICTURED: SceneLight = { ...RECT, id: 'panel', sourceTexture: 'window' }
@@ -34,8 +35,7 @@ const PICTURED: SceneLight = { ...RECT, id: 'panel', sourceTexture: 'window' }
 type Session = ReturnType<typeof litSession>
 
 /** The textures labelled `label` `session`'s device made and has not destroyed. */
-const alive = ({ gpu }: Session, label: string) =>
-  gpu.textures.filter((made) => made.label === label && !gpu.destroyed.includes(made)).length
+const alive = ({ gpu }: Session, label: string) => madeAlive(gpu, label, gpu.textures).length
 
 /** The atlases and the pictures' mip chains `session` holds. */
 const held = (session: Session) => [

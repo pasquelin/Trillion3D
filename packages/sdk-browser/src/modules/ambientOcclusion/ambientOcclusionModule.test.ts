@@ -34,6 +34,7 @@ import {
   slotWorld,
   wordTurnsGate,
 } from '../../session/world/slotWorld.fixture.ts'
+import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 
 /** The occlusion's code, as its family loads it. */
 const loadCode = () => import('./aoCode.ts')
@@ -55,10 +56,7 @@ const heldLabel = (label: string | undefined) =>
 type Session = ReturnType<typeof litSession>
 
 /** The occlusion's buffers and textures `session`'s device made and has not destroyed. */
-const alive = ({ gpu }: Session) =>
-  [...gpu.buffers, ...gpu.textures].filter(
-    (made) => heldLabel(made.label) && !gpu.destroyed.includes(made),
-  ).length
+const alive = ({ gpu }: Session) => madeAlive(gpu, heldLabel).length
 
 /** The commands of the occlusion's passes `session` recorded. */
 const occlusionPasses = (session: Session) => session.passes('ambient occlusion')

@@ -32,6 +32,7 @@ import {
   slotWorld,
   wordTurnsGate,
 } from '../../session/world/slotWorld.fixture.ts'
+import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 
 /** One group of one strand of three points along y, about the lit quad's middle. */
 const STRANDS = parseHairStrands(
@@ -56,10 +57,7 @@ const heldLabel = (label: string | undefined) =>
   !/coverage table|no sampled draws|debug lines/.test(label)
 
 /** The strands' buffers and textures `groom`'s device made and has not destroyed. */
-const alive = ({ session: { gpu } }: Groom) =>
-  [...gpu.buffers, ...gpu.textures].filter(
-    (made) => heldLabel(made.label) && !gpu.destroyed.includes(made),
-  ).length
+const alive = ({ session: { gpu } }: Groom) => madeAlive(gpu, heldLabel).length
 
 /** The commands of the strands' passes `groom` recorded. */
 const strandPasses = ({ session }: Groom) => session.passes('Trillion3D hair strands')
