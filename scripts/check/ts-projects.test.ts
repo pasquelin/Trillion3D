@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
 import { mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { repositoryFiles } from '../git/repository-files.ts'
 import { changedTypeErrors, excludes, parseProject, readsDist, tsProjects } from './ts-projects.ts'
 import { REPOSITORY_ROOT } from '../git/repository-files.ts'
+import { inTscProcess, type Answer } from './tsc-process.fixture.ts'
 
 const refuse = () => assert.fail('no owner reads dist/: nothing to build')
 const project = (name: string) => parseProject(resolve(REPOSITORY_ROOT, name))
@@ -75,47 +75,16 @@ function workspace(files: Record<string, string>, projects: Record<string, strin
   return root
 }
 
-/** What a `tsc` answers instead of running: its status and what it printed. */
-type Answer = { status: number | null; stdout: string; stderr: string }
-
-/** What `changedTypeErrors` answers on the projects of `root` for `sources`, run in a process of
- *  its own that counts the programs TypeScript builds there (`programs`) and records each `tsc` it
- *  starts: its project's file name and the arguments after `--pretty false` (`tsc`). Given
- *  `answer`, every `tsc` answers it instead of running. */
+/** What `changedTypeErrors` answers on the projects of `root` for `sources`, in a process of its
+ *  own (`inTscProcess`): with the programs built there and each `tsc` started. */
 function gate(root: string, sources: string[], answer?: Answer) {
   const projects = readdirSync(root).filter((file) => file.startsWith('tsconfig.'))
-  const typescript = `import ts from '${import.meta.resolve('typescript')}'
-export default { ...ts, createProgram: (...options) => {
-  globalThis.programs++
-  return ts.createProgram(...options) } }`
-  const childProcess = `import * as child from 'child_process'
-export * from 'child_process'
-export const spawnSync = (command, args, options) => {
-  if (!args?.[0]?.endsWith('tsc.js')) return child.spawnSync(command, args, options)
-  globalThis.tsc.push([args[2].split('/').pop(), ...args.slice(5)])
-  return ${JSON.stringify(answer ?? null)} ?? child.spawnSync(command, args, options) }`
-  const url = (source: string) => `data:text/javascript,${encodeURIComponent(source)}`
-  const hooks = `import { registerHooks } from 'node:module'
-globalThis.programs = 0
-globalThis.tsc = []
-const replaced = { typescript: ${JSON.stringify(url(typescript))}, 'node:child_process': ${JSON.stringify(url(childProcess))} }
-registerHooks({ resolve: (specifier, context, next) => replaced[specifier]
-  ? { url: replaced[specifier], shortCircuit: true }
-  : next(specifier, context) })`
-  const run = `import { changedTypeErrors } from '${import.meta.resolve('./ts-projects.ts')}'
-const errors = changedTypeErrors(${JSON.stringify(root)}, ${JSON.stringify(projects)}, ${JSON.stringify(sources)}, () => {})
-console.log(JSON.stringify({ errors, programs: globalThis.programs, tsc: globalThis.tsc }))`
-  const child = spawnSync(
-    process.execPath,
-    ['--import', url(hooks), '--input-type=module', '-e', run],
-    { encoding: 'utf8' },
+  const { result, programs, tsc } = inTscProcess(
+    `import { changedTypeErrors } from '${import.meta.resolve('./ts-projects.ts')}'
+globalThis.result = changedTypeErrors(${JSON.stringify(root)}, ${JSON.stringify(projects)}, ${JSON.stringify(sources)}, () => {})`,
+    answer,
   )
-  assert.equal(child.status, 0, child.stderr)
-  return JSON.parse(child.stdout.trim().split('\n').at(-1)!) as {
-    errors: string[]
-    programs: number
-    tsc: string[][]
-  }
+  return { errors: result as string[], programs, tsc }
 }
 
 /** `body` on a `workspace`, removed after. */
@@ -249,4 +218,23 @@ test('the two projects of the browser SDK’s tests hold every one of them, each
     'tests both projects check',
   )
   assert.equal(rest!.size + systems!.size, tests.length, 'files of theirs that are no test')
+})
+
+/** A `tsc` killed out of memory: no status, the signal that ended it. */
+const killed = {
+  status: null,
+  signal: 'SIGABRT',
+  stdout: '',
+  stderr: 'FATAL ERROR: JavaScript heap out of memory',
+} as const
+
+test('a tsc killed by a signal throws naming it, with what it printed', () => {
+  const { result } = inTscProcess(
+    `import { tsc } from '${import.meta.resolve('./ts-projects.ts')}'
+try { tsc(${JSON.stringify(REPOSITORY_ROOT)}, ${JSON.stringify(resolve(REPOSITORY_ROOT, 'tsconfig.core.json'))}, ['--noEmit']) }
+catch (error) { globalThis.result = error.message }`,
+    killed,
+  )
+  assert.match(String(result), /^tsconfig\.core\.json: tsc --noEmit failed \(SIGABRT\)/)
+  assert.match(String(result), /heap out of memory/)
 })
