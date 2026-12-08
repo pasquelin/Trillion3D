@@ -257,14 +257,11 @@ const PART_FIELDS: Record<string, JsonSchemaProperty> = {
     description: "-1 on the body's left, 1 on its right, 0 on its middle.",
   },
   center: vector("The capsule's centre in its bone's frame at rest, metres."),
-  rotation: {
-    type: 'array',
-    items: { type: 'number', description: 'One component.' },
-    minItems: 4,
-    maxItems: 4,
-    description:
-      "The capsule's turn in its bone's frame at rest, a unit quaternion (x, y, z, w): its axis is the turned y.",
-  },
+  rotation: vector(
+    "The capsule's turn in its bone's frame at rest, a unit quaternion (x, y, z, w): its axis is the turned y.",
+    undefined,
+    4,
+  ),
   radius: bounded('radius', "The capsule's radius, metres."),
   halfHeight: bounded(
     'halfHeight',
