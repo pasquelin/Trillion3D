@@ -12,12 +12,11 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { WATER_MODULE } from '../../../../sdk-core/src/modules/water/descriptor.ts'
-import { drawnUntil, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
+import { drawnAskingNone, drawnUntil, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 import { loadWaterCode } from './kit.fixture.ts'
 import { waterSession } from './waterSession.fixture.ts'
 import {
   declared,
-  drawnAskingNone,
   openedAfterStop,
   slotWorld,
   turnedOnLater,
@@ -103,7 +102,7 @@ test("where the programs keep no sun apart, the stop gives back the separated su
 test('a session opened after the stop, its setting on, is told so, asks no code and draws no water', async (t) => {
   const world = waterWorld(t)
   const session = openedAfterStop(world, 'water')
-  await drawnAskingNone(world, session)
+  await drawnAskingNone(world.served, session)
   assert.deepEqual([session.waterCommands(), alive(session)], [0, 0])
 })
 
@@ -112,7 +111,7 @@ test("the module on, the water's setting off — as a saved scene, the page or t
   const world = waterWorld(t, { thinWater: false })
   const session = world.open()
   assert.equal(world.gate.drawn, true, 'the module runs')
-  await drawnAskingNone(world, session)
+  await drawnAskingNone(world.served, session)
   assert.deepEqual([session.waterCommands(), alive(session)], [0, 0])
   session.switchWater(true)
   // Images a millisecond apart, so the code the setting now asks lands, until the water is drawn.
