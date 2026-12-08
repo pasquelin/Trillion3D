@@ -108,6 +108,13 @@ pub(crate) fn push_accessor(
     accessors.len() - 1
 }
 
+/// Compiles with `options`: the answer, and the key folder it wrote.
+pub(crate) fn compiled_folder(options: &Options) -> (Value, PathBuf) {
+    let result = compile(options, |_| {}).expect("compile");
+    let directory = options.key_directory(result["key"].as_str().expect("key"));
+    (result, directory)
+}
+
 /// The HLOD cells the compile `result` built and those it kept.
 pub(crate) fn hlod_cells(result: &Value) -> (u64, u64) {
     let count = |name: &str| result["metrics"][name].as_u64().expect(name);
