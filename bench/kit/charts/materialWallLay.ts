@@ -2,7 +2,7 @@
 // grid of `side` by `side` cells before what stands behind it, the whole section repeated along the
 // wall. Every node is made the first time a load asks for it and kept: a lower load takes it out of
 // its parent, a higher one puts it back and paints it for its new cell.
-import type { ChartEngine, Vec3 } from './chart.ts'
+import type { ChartEngine, ChartNode, Vec3 } from './chart.ts'
 import {
   materialWallBumps,
   materialWallCutPlane,
@@ -157,7 +157,7 @@ function bayCells(
   bay: MaterialWallBay,
   at: Vec3,
 ) {
-  const cells = shownNodes(section, (k) => bay.make(kit, k))
+  const cells = shownNodes<ChartNode>(section, (k) => bay.make(kit, k))
   const ledges = shownNodes(section, () => panel(kit, ledge, [GRID + 0.1, 0.03, 0.3], at))
   return (side: number) => {
     const step = GRID / side
