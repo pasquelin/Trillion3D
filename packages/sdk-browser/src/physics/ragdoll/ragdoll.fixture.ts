@@ -1,4 +1,5 @@
 import '../../wasm/sdkWasm.fixture.ts'
+import assert from 'node:assert/strict'
 import { CommandWriter } from '../../../../sdk-core/src/physics/commands.ts'
 import {
   DEFAULT_PHYSICS_BUDGET,
@@ -243,6 +244,17 @@ export function pacedFrame(
 
 /** The local place and turn of `node`, as numbers. */
 export const localOf = (node: Object3D) => [...node.position.elements, ...node.quaternion.elements]
+
+/** Asserts each of `ragdoll`'s bones on `model` stands where the animation set it: as `animated`,
+ *  part by part (`localOf`). */
+export const assertAnimated = (
+  model: LoadedModel,
+  ragdoll: Ragdoll,
+  animated: readonly (readonly number[])[],
+) =>
+  ragdoll.parts.forEach(({ bone }, k) =>
+    assert.deepEqual(localOf(model.bone(bone)!), animated[k], `bone ${bone} is the animation's`),
+  )
 
 /** The distance between two points: the maths' own (`distanceVector3`). */
 export { distanceVector3 as gap } from '../../../../math/src/vector/vector.ts'
