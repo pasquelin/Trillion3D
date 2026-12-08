@@ -31,9 +31,17 @@ import { clockedView } from '../../../materials/graph/clocks.fixture.ts'
 import { historyHorizon } from '../../../lighting/fog/layout.ts'
 import { fogSettingsOf } from '../../../frame/render/fogSettings.ts'
 import { encodeSunFogFunction, sunFogWaiting } from './frame.ts'
+import { gcOf } from '../../../../../sdk-core/src/runtime/collect.fixture.ts'
 
-/** The compiles of the pipelines asked land. */
-const landed = () => new Promise((resolve) => setTimeout(resolve, 20))
+/** The collector, run where a busy machine's may run it. */
+const collect = gcOf()
+
+/** The compiles of the pipelines asked land, and the collector runs meanwhile, as it may on a busy
+ *  machine: what the view draws is held by what wears it, never by the test's own scope. */
+const landed = async () => {
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  collect()
+}
 
 /** A sun wearing a light pattern whose graph reads the world's time, the volume of a fog over a
  *  camera at the origin looking down -z, on the tests' device: `image` encodes the function in the
