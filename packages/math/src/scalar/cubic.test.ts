@@ -9,17 +9,17 @@ const solve = (c0: number, c1: number, c2: number, c3: number) => {
   const count = solveCubic(new Float64Array([c0, c1, c2, c3]), roots)
   return [...roots.subarray(0, count)].sort((a, b) => a - b)
 }
-const roots = (actual: number[], expected: number[]) => near(actual, expected, 'the roots')
+const rootsNear = (actual: number[], expected: number[]) => near(actual, expected, 'the roots')
 
 test('solveCubic: three, one, a double and a triple root', () => {
   // (x − 0.2)(x − 0.5)(x − 0.9)
-  roots(solve(-0.09, 0.73, -1.6, 1), [0.2, 0.5, 0.9])
+  rootsNear(solve(-0.09, 0.73, -1.6, 1), [0.2, 0.5, 0.9])
   // x³ + x + 2 = (x + 1)(x² − x + 2)
-  roots(solve(2, 1, 0, 1), [-1])
+  rootsNear(solve(2, 1, 0, 1), [-1])
   // (x − 1)²(x + 2)
-  roots(solve(2, -3, 0, 1), [-2, 1])
+  rootsNear(solve(2, -3, 0, 1), [-2, 1])
   // (x − 0.5)³
-  roots(solve(-0.125, 0.75, -1.5, 1), [0.5])
+  rootsNear(solve(-0.125, 0.75, -1.5, 1), [0.5])
 })
 
 test('unitRoot: the only root as it is, else the greatest in [0, 1] to the tolerance, else 0', () => {
