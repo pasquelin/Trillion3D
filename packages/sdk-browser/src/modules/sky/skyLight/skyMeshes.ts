@@ -7,6 +7,7 @@ import { resetHistory, stampRecord, type StampKind } from '../../../gpu/core/sta
 import { createCachedGroup } from '../../../gpu/bind/cachedGroup.ts'
 import { drawFullscreenTriangle, FULLSCREEN_ENTRY } from '../../../gpu/shader/fullscreenTriangle.ts'
 import { CUBE_FACES, SKY_LIGHT_CUBE_FORMAT } from './layout.ts'
+import { cubeFaceTargets } from './cubeViews.ts'
 import {
   SKY_MESH_CODE,
   SKY_MESH_DEPTH_ENTRY,
@@ -105,10 +106,6 @@ function cubeOf(device: GPUDevice, width: number, depthBuffer: boolean) {
       format,
       usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
     })
-  const layersOf = (texture: GPUTexture) =>
-    Array.from({ length: CUBE_FACES }, (_, face) =>
-      texture.createView({ dimension: '2d', baseArrayLayer: face, arrayLayerCount: 1 }),
-    )
   const texture = cube('Trillion3D sky meshes', SKY_LIGHT_CUBE_FORMAT)
   const depthTexture = depthBuffer
     ? cube('Trillion3D sky meshes depth', SKY_MESH_DEPTH_FORMAT)
@@ -120,9 +117,9 @@ function cubeOf(device: GPUDevice, width: number, depthBuffer: boolean) {
     device,
     width,
     texture,
-    layers: layersOf(texture),
+    layers: cubeFaceTargets(texture),
     depthTexture,
-    depthLayers: depthTexture && layersOf(depthTexture),
+    depthLayers: depthTexture && cubeFaceTargets(depthTexture),
     colour: copyStage(device, module, SKY_MESH_ENTRY, COLOUR_TARGET, CUBE_FACES),
     over: copyStage(device, module, SKY_MESH_ENTRY, OVER_TARGET, CUBE_FACES),
     depth: depthBuffer
