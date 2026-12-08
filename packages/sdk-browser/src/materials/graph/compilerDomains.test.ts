@@ -14,10 +14,11 @@ import { createSceneDensityVolumeStore } from '../../../../sdk-core/src/scene/de
 import { EffectChain } from '../../../../sdk-core/src/world/effect/chain.ts'
 import { SUN } from '../../../../sdk-core/src/scene/light/shadow/lightShadow.fixture.ts'
 import type { EngineContext } from '../../session/engine/types.ts'
-import { litSession, servedFamily, sunAnd, turn } from '../../frame/slots/passSlot.fixture.ts'
+import { litSession, servedFamily, sunAnd } from '../../frame/slots/passSlot.fixture.ts'
 import { usablePostProgram } from '../../post/materials/postProgram.ts'
 import { usableGraphSlot } from '../../lighting/lightPattern/graphSlot.ts'
 import { usableDecalProgram } from '../../modules/decals/kit.fixture.ts'
+import { preparedPastCompiler } from './compilerWait.fixture.ts'
 
 /** The code the test serves for the family: the engine's own. */
 const graphCode = () => import('./graphCode.ts')
@@ -72,13 +73,7 @@ for (const [domain, scene] of Object.entries(DOMAINS))
     const { context, usable } = scene()
     const session = litSession(context)
     try {
-      let prepared = false
-      const preparing = session.backend.prepare().then(() => void (prepared = true))
-      for (let waited = 0; waited < 50; waited++) await turn()
-      assert.equal(served.asked(), 1, 'its round started by the preparation')
-      assert.equal(prepared, false, 'the preparation waits for it')
-      served.open()
-      await preparing
+      await preparedPastCompiler(session, served)
       assert.equal(served.demand.arrived, true, 'arrived before the first image')
       if (usable) assert.equal(usable(), true, 'its program compiled for the first image')
     } finally {
