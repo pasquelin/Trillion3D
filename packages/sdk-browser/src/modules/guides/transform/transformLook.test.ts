@@ -150,8 +150,10 @@ test('each axis ring drawn as its half facing the eye, whole while the view look
   assert.equal(buildTransformHandles({}).turning.length, 0, 'whole rings by default')
 })
 
-test('the handles’ new flags are refused when they are no boolean, the tolerance when no distance', () => {
+test('a flag of the handles is refused by name when it is no boolean, the tolerance when no distance', () => {
   for (const style of [
+    { bothSides: 'true' },
+    { scalePlanes: 1 },
     { screenRings: 1 },
     { halfRings: 'yes' },
     { centerMove: 0 },
