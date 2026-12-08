@@ -5,7 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resetYoungTiles } from '../../modules/bounce/kit.fixture.ts'
 import { SP_ASIDE } from './screen/historyWgsl.ts'
-import { written, AT, texture, fieldOf, filterOf, copyOver } from './viewProbeYoung.fixture.ts'
+import { AT, texture, fieldOf, filterOf, copyOver } from './viewProbeYoung.fixture.ts'
 
 test('the copy lays the words of the pixels set aside alone, over the listed tiles alone, within the texture', () => {
   // Set aside: two pixels of the listed tile (2, 2), one of the tile (3, 2) not listed, two of the listed tile (7, 7) and one past the
@@ -37,7 +37,7 @@ test('the lighting reads the filtered words where the bit is up and the historyâ
   const other = (t: number[]) =>
     t[0] === beside[0] && t[1] === beside[1] ? settled : { light: 0.5, occlusion: 0.5, frames: 0 }
   const field = fieldOf(own, other)
-  const before = (t: number[]) => written(t[0] === AT[0] && t[1] === AT[1] ? own : other(t)).word
+  const before = (t: number[]) => field.writtenAt(t).word
   // The history's other turn, which this image's temporal pass read: what the last image kept.
   const last = texture(() => [1, 2, 3, 4])
   const youngWords = texture()
