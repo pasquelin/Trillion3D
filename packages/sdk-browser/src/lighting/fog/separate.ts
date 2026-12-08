@@ -18,9 +18,8 @@ import { KEEP_ALPHA, LIGHT_THROUGH } from '../../materials/surface/materialBlend
 import { primedExtent as mipSide } from '../../frame/render/primedExtent.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import {
-  fullscreenDescriptor,
   listSwapped,
-  preparedPipeline,
+  startedFullscreenPipeline,
   type PreparedPipeline,
 } from '../deferred/fullscreen.ts'
 import { programSwapped, type LandingGate } from '../deferred/compileLedger.ts'
@@ -107,35 +106,31 @@ export function createFogSeparateGpu(
       computeUniformEntry(UPSAMPLE.look, {}, fragment),
     ],
   })
-  const upsample = preparedPipeline(
+  const upsample = startedFullscreenPipeline(
     device,
-    fullscreenDescriptor(
-      device,
-      device.createShaderModule({ label: FOG_UPSAMPLE_PASS, code: separateUpsampleWgsl }),
-      upsampleLayout,
-      SEPARATE_UPSAMPLE_ENTRY,
-      [{ format: HDR_FORMAT, blend: { color: LIGHT_THROUGH, alpha: KEEP_ALPHA } }],
-      FOG_UPSAMPLE_PASS,
-    ),
-  ).ask()
-  upsample.prepare().catch(failed)
+    device.createShaderModule({ label: FOG_UPSAMPLE_PASS, code: separateUpsampleWgsl }),
+    upsampleLayout,
+    SEPARATE_UPSAMPLE_ENTRY,
+    [{ format: HDR_FORMAT, blend: { color: LIGHT_THROUGH, alpha: KEEP_ALPHA } }],
+    FOG_UPSAMPLE_PASS,
+    failed,
+    true,
+  )
   // The composition's pipeline is on the fog pass's layout, made when that is.
   const composes = new WeakMap<GPUBindGroupLayout, PreparedPipeline<GPURenderPipeline>>()
   const composeFor = (fogLayout: GPUBindGroupLayout) => {
     let made = composes.get(fogLayout)
     if (!made) {
-      made = preparedPipeline(
+      made = startedFullscreenPipeline(
         device,
-        fullscreenDescriptor(
-          device,
-          composeModule,
-          [fogLayout, composeLayout],
-          SEPARATE_COMPOSE_ENTRY,
-          [{ format: HDR_FORMAT }, { format: SEPARATE_SIDE_FORMAT }],
-          FOG_SEPARATE_PASS,
-        ),
-      ).ask()
-      made.prepare().catch(failed)
+        composeModule,
+        [fogLayout, composeLayout],
+        SEPARATE_COMPOSE_ENTRY,
+        [{ format: HDR_FORMAT }, { format: SEPARATE_SIDE_FORMAT }],
+        FOG_SEPARATE_PASS,
+        failed,
+        true,
+      )
       composes.set(fogLayout, made)
     }
     return made

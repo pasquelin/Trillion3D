@@ -1,5 +1,5 @@
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
-import { fullscreenDescriptor, preparedPipeline } from '../deferred/fullscreen.ts'
+import { startedFullscreenPipeline } from '../deferred/fullscreen.ts'
 import { startedComputeStage } from '../../gpu/core/computeStages.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import type { AirBindingName } from './binding.ts'
@@ -98,21 +98,16 @@ function createSkyPipeline(device: GPUDevice, shape: AirShape, failed: (error: u
     entries: airLayoutEntries(program.bindings, GPUShaderStage.FRAGMENT, shape),
   })
   const skyModule = device.createShaderModule({ label: 'Trillion3D sky', code: program.code })
-  const pipelineOf = (alpha: GPUBlendComponent) => {
-    const made = preparedPipeline(
+  const pipelineOf = (alpha: GPUBlendComponent) =>
+    startedFullscreenPipeline(
       device,
-      fullscreenDescriptor(
-        device,
-        skyModule,
-        skyLayout,
-        'skyMain',
-        [{ format: HDR_FORMAT, blend: { color: OVER, alpha } }],
-        'Trillion3D sky',
-      ),
+      skyModule,
+      skyLayout,
+      'skyMain',
+      [{ format: HDR_FORMAT, blend: { color: OVER, alpha } }],
+      'Trillion3D sky',
+      failed,
     )
-    made.prepare().catch(failed)
-    return made
-  }
   const skyPipeline = pipelineOf(ALPHA_THROUGH)
   // The holdout's pipeline is made at the first image that holds the sky out.
   let holdout: ReturnType<typeof pipelineOf> | undefined

@@ -1,5 +1,5 @@
 import { drawFullscreenTriangle } from '../../gpu/shader/fullscreenTriangle.ts'
-import { fullscreenDescriptor, preparedPipeline } from '../deferred/fullscreen.ts'
+import { startedFullscreenPipeline } from '../deferred/fullscreen.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import {
   cloudShadeResources,
@@ -52,19 +52,15 @@ function opaqueHazePipeline(
   failed: (error: unknown) => void,
 ) {
   const module = device.createShaderModule({ label: 'Trillion3D opaque haze', code })
-  const pipeline = preparedPipeline(
+  return startedFullscreenPipeline(
     device,
-    fullscreenDescriptor(
-      device,
-      module,
-      layout,
-      'opaqueHazeMain',
-      [{ format: HDR_FORMAT, blend: { color: OVER, alpha: ALPHA_THROUGH } }],
-      'Trillion3D opaque haze',
-    ),
+    module,
+    layout,
+    'opaqueHazeMain',
+    [{ format: HDR_FORMAT, blend: { color: OVER, alpha: ALPHA_THROUGH } }],
+    'Trillion3D opaque haze',
+    failed,
   )
-  pipeline.prepare().catch(failed)
-  return pipeline
 }
 
 /** What the haze's group names. */
