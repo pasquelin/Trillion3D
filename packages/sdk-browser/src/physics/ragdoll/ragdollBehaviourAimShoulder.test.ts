@@ -166,14 +166,16 @@ function keptOver({ trunk, aim, twist, half, told }: Awaited<ReturnType<typeof p
   )
 }
 
-test('aimed with no hand: the tip of its forearm on its eye line within 3°', async () => {
-  const { reads } = await aimedTwisting(0, 'person', 'nothing')
+/** Asserts the arm aimed with no hand, `holds` in its forearm, stays on its point: what it aims
+ *  by — `line` — within `ON_AIM` of it at every frame. */
+async function onAim(holds: Holds, line: string) {
+  const { reads } = await aimedTwisting(0, 'person', holds)
   const off = maxOf(reads.map((r) => r.off))
-  assert.ok(
-    off <= ON_AIM,
-    `its eye line through its forearm's tip ${deg(off)} off the point, ${deg(ON_AIM)} at most`,
-  )
-})
+  assert.ok(off <= ON_AIM, `${line} ${deg(off)} off the point, ${deg(ON_AIM)} at most`)
+}
+
+test('aimed with no hand: the tip of its forearm on its eye line within 3°', () =>
+  onAim('nothing', "its eye line through its forearm's tip"))
 
 test('turning its trunk as it aims: the aim kept, its shoulder never twisted over', async () => {
   keptOver(await pastTwin(TURN, 'person', 'nothing'))
@@ -185,11 +187,8 @@ test("turning its trunk as far as it twists as it aims, its posed twist past the
   keptOver(await pastTwin(TURN_FAR, 'far', 'nothing'))
 })
 
-test('aimed with no hand, a pistol its forearm holds: its line of fire within 3° of the point', async () => {
-  const { reads } = await aimedTwisting(0, 'person', 'pistol')
-  const off = maxOf(reads.map((r) => r.off))
-  assert.ok(off <= ON_AIM, `its line of fire ${deg(off)} off the point, ${deg(ON_AIM)} at most`)
-})
+test('aimed with no hand, a pistol its forearm holds: its line of fire within 3° of the point', () =>
+  onAim('pistol', 'its line of fire'))
 
 // The same turn, a pistol its forearm holds: its arm swung about the aim (`withinShoulder`), the
 // end its shoulder holds is still the one it took, the line of fire on its point as the twin's.

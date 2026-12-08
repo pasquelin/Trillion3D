@@ -221,20 +221,20 @@ async function upTheLadder() {
   return climb
 }
 
-test('let go of, it lets go of the rungs at once, not once the act has eased out', async () => {
-  const { world, ragdoll } = await upTheLadder()
-  ragdoll.act('ladder', null)
-  // The act eases out over `body.ease`, a quarter of a second.
-  world.run(2)
-  assert.ok(!ragdoll.is('gripping'), 'it let go of the rungs')
-})
-
-test('asked about another ladder as it climbs, it leaves this one: the rungs it found are this one’s', async () => {
-  const { world, ragdoll, foot } = await upTheLadder()
-  ragdoll.act('ladder', { at: foot.clone().add(new Vector3(3, 0, 0)) })
-  world.run(2)
-  assert.ok(!ragdoll.is('gripping'), 'it let go of these rungs')
-})
+// The act eases out over `body.ease`, a quarter of a second: two frames are well short of it.
+for (const [title, asked] of [
+  ['let go of, it lets go of the rungs at once, not once the act has eased out', () => null],
+  [
+    'asked about another ladder as it climbs, it leaves this one: the rungs it found are this one’s',
+    (foot: Vector3) => ({ at: foot.clone().add(new Vector3(3, 0, 0)) }),
+  ],
+] as const)
+  test(title, async () => {
+    const { world, ragdoll, foot } = await upTheLadder()
+    ragdoll.act('ladder', asked(foot))
+    world.run(2)
+    assert.ok(!ragdoll.is('gripping'), 'it let go of the rungs it was on')
+  })
 
 /** A page's grab strength, N: far under what a hand bears on the ladder. */
 const WEAK = 50
