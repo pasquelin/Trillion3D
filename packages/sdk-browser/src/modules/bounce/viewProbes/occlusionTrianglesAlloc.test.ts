@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import { VIEW_PROBE_RULES } from '../../../../../sdk-core/src/bounce/viewProbeOptions.ts'
 import { resolveViewProbes } from '../../../../../sdk-core/src/bounce/viewProbeResolve.ts'
 import { resolveSettings } from '../../../../../sdk-core/src/contracts/settingRules.ts'
-import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import { tracedRuntime } from '../gatherRuntime.fixture.ts'
 import { occlusionTrianglesStageOf } from './occlusionTriangles.ts'
 
 test('an image of the occlusion through the triangles, the overflow tiles with it, creates nothing', () => {
@@ -17,12 +17,7 @@ test('an image of the occlusion through the triangles, the overflow tiles with i
   const pipeline = {}
   const kernel = { ready: true, pipeline: () => pipeline, layouts: [] }
   const used = { kernel }
-  const rt = {
-    run: { frame: 3 },
-    surfaceAtlas: {
-      lighting: { rays: { frame: 3, sceneTrace: { maskHold: { use: () => used } } } },
-    },
-  } as unknown as WebgpuPagesRuntime
+  const rt = tracedRuntime(3, { use: () => used })
   const settings = resolveViewProbes(
     resolveSettings(VIEW_PROBE_RULES, { viewProbeNearOcclusionHardwareRayTracing: true }),
   )
