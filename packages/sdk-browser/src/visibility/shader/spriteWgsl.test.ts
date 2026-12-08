@@ -26,11 +26,7 @@ import { wgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
 
 /** The engine camera at `eye`, looking at the origin: 55° of field on a square image. */
 function camera(eye: number[]) {
-  const cam = G.perspectiveCamera(55, 1, 0.1, 1000)
-  cam.position.set(eye[0], eye[1], eye[2])
-  cam.lookAt(0, 0, 0)
-  cam.updateMatrixWorld()
-  return engineCamera(cam)
+  return engineCamera(G.aimed(G.perspectiveCamera(55, 1, 0.1, 1000), eye))
 }
 const columns = (m: ArrayLike<number>) =>
   [0, 1, 2, 3].map((c) => Array.from(m).slice(c * 4, c * 4 + 4))

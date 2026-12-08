@@ -7,9 +7,5 @@ export const VIEW: [number, number] = [96, 96]
 
 /** The engine's camera of a 60° view, square, from (0, 0, 5) toward the origin. */
 export function camera() {
-  const cam = G.perspectiveCamera(60, 1, 0.1, 100)
-  cam.position.set(0, 0, 5)
-  cam.lookAt(0, 0, 0)
-  cam.updateMatrixWorld(true)
-  return engineCamera(cam)
+  return engineCamera(G.aimed(G.perspectiveCamera(60, 1, 0.1, 100), [0, 0, 5]))
 }
