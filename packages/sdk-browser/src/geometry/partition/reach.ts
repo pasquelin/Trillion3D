@@ -5,7 +5,7 @@
  * page of the index is closed (`keepRadius`), and the eye, reach and view axis in the scene root's
  * frame, the one the cells' boxes are written in (`inCellFrame`, a page's source's point
  * `pointInCellFrame`), and how far the eye — or the nearest of the sources' eyes
- * (`sourcesDistance`) — lies from the boxes the walk reads (`boxDistance`).
+ * (`sourcesDistance`) — lies from the boxes the walk reads.
  */
 import { boxGroundDistance } from '../../../../math/src/geometry/boxDistance.ts'
 import { BOX_VALUES } from '../../../../math/src/geometry/box.ts'
@@ -22,31 +22,28 @@ import { stretchOf } from './boxes.ts'
 import type { CoarserPull } from './coarser.ts'
 import type { SourceEyes, StreamingSource } from './source.ts'
 
-/** 2D distance from `eye` to the nearest box `[minX, minY, minZ, maxX, maxY, maxZ]` of `bounds`,
- *  six values each, the up axis dropped as a 2D grid drops it; 0 over one. */
-function boxDistance(bounds: ArrayLike<number>, eye: ArrayLike<number>) {
-  let nearest = Infinity
-  for (let at = 0; at < bounds.length; at += BOX_VALUES) {
-    nearest = Math.min(nearest, boxGroundDistance(bounds, at, eye[0], eye[2]))
-  }
-  return nearest
-}
-
-/** 2D distance from the nearest of the sources' eyes to the nearest box of `bounds`
- *  (`boxDistance`): `eye`, the camera's, unless `others` says it does not count, and each of
- *  `others`' eyes; the camera's alone without `others`. */
+/** Writes into `out[at]` the 2D distance from the nearest of the sources' eyes to the nearest box
+ *  `[minX, minY, minZ, maxX, maxY, maxZ]` of `bounds`, six values each, the up axis dropped as a
+ *  2D grid drops it, 0 over one: `eye`, the camera's, unless `others` says it does not count, and
+ *  each of `others`' eyes; the camera's alone without `others`. Written, not returned: a walk asks
+ *  it of each page and cell it meets, each frame, and a number a call the optimiser left out of
+ *  the walk's code returns is boxed — one it writes into a record is not. */
 export function sourcesDistance(
+  out: Float64Array,
+  at: number,
   bounds: ArrayLike<number>,
   eye: ArrayLike<number>,
   others?: SourceEyes,
 ) {
-  if (!others) return boxDistance(bounds, eye)
-  const { eyes, count } = others
-  let nearest = others.view ? boxDistance(bounds, eye) : Infinity
-  for (let k = 0; k < count; k++)
-    for (let at = 0; at < bounds.length; at += BOX_VALUES)
-      nearest = Math.min(nearest, boxGroundDistance(bounds, at, eyes[3 * k], eyes[3 * k + 2]))
-  return nearest
+  const count = others ? others.count : 0
+  let nearest = Infinity
+  for (let k = !others || others.view ? -1 : 0; k < count; k++) {
+    const x = k < 0 ? eye[0] : others!.eyes[3 * k],
+      z = k < 0 ? eye[2] : others!.eyes[3 * k + 2]
+    for (let o = 0; o < bounds.length; o += BOX_VALUES)
+      nearest = Math.min(nearest, boxGroundDistance(bounds, o, x, z))
+  }
+  out[at] = nearest
 }
 
 /** The root's world the inverse and least stretch were last made from: made again only once it
