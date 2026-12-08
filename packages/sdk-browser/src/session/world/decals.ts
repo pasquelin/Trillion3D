@@ -4,7 +4,7 @@ import type { Material } from '../../../../sdk-core/src/world/material/material.
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { SceneDecal } from '../../../../sdk-core/src/scene/decal/contracts.ts'
 import { decalBlendOf } from '../../../../sdk-core/src/world/material/decalMaterial.ts'
-import { isDecalNode, isInstancedNode } from '../../scene/host/graph/kinds.ts'
+import { isDecalNode } from '../../scene/host/graph/kinds.ts'
 import {
   cornerOf,
   createMeshRecords,
@@ -40,10 +40,9 @@ function recordsOf(mesh: Mesh, ids: string[], drawn: readonly number[]) {
   const box = geometryBox(mesh)
   if (!box) return []
   const fields = decalFields(firstMaterial(mesh.material) as Material)
-  const instanced = isInstancedNode(mesh) ? mesh : null
   return ids.map((id, at) => ({
     id,
-    matrix: placementMatrix(mesh, instanced, drawn[at]),
+    matrix: placementMatrix(mesh, drawn[at]),
     boundsMin: cornerOf(box.min),
     boundsMax: cornerOf(box.max),
     sortOrder: mesh.renderOrder,
