@@ -21,43 +21,40 @@ pub fn merge_aabb<const N: usize>(
     }
 }
 
-/// Extends bounding box by point: box reduced to point.
-#[inline]
-pub fn extend_aabb<const N: usize>(low: &mut [f64; N], high: &mut [f64; N], point: [f64; N]) {
-    merge_aabb(low, high, point, point);
-}
+/// A box grown by points in the width `$float`, written once for both widths: a site accumulating
+/// `f32` does not go through `f64`.
+///
+/// `$extend` extends the box by a point, the box reduced to the point (`merge_aabb` of the point
+/// with itself, by `$lower` and `$upper`); `$of` is the box of `points`, low bounds at `+∞` and
+/// high at `−∞` when there is none, each point taken in order by `$extend`.
+macro_rules! point_boxes {
+    ($extend:ident, $of:ident, $float:ty, $lower:ident, $upper:ident) => {
+        #[inline]
+        pub fn $extend<const N: usize>(
+            low: &mut [$float; N],
+            high: &mut [$float; N],
+            point: [$float; N],
+        ) {
+            for axis in 0..N {
+                low[axis] = $lower(low[axis], point[axis]);
+                high[axis] = $upper(high[axis], point[axis]);
+            }
+        }
 
-/// Same box in single precision: site accumulating `f32` does not go through `f64`.
-#[inline]
-pub fn extend_aabb_f32<const N: usize>(low: &mut [f32; N], high: &mut [f32; N], point: [f32; N]) {
-    for axis in 0..N {
-        low[axis] = lower_f32(low[axis], point[axis]);
-        high[axis] = upper_f32(high[axis], point[axis]);
-    }
+        #[inline]
+        pub fn $of<const N: usize>(
+            points: impl IntoIterator<Item = [$float; N]>,
+        ) -> ([$float; N], [$float; N]) {
+            let (mut low, mut high) = ([<$float>::INFINITY; N], [<$float>::NEG_INFINITY; N]);
+            for point in points {
+                $extend(&mut low, &mut high, point);
+            }
+            (low, high)
+        }
+    };
 }
-
-/// The box of `points`: low bounds at `+∞` and high at `−∞` when there is none, each point taken
-/// in order by `extend_aabb`.
-#[inline]
-pub fn aabb_of<const N: usize>(points: impl IntoIterator<Item = [f64; N]>) -> ([f64; N], [f64; N]) {
-    let (mut low, mut high) = ([f64::INFINITY; N], [f64::NEG_INFINITY; N]);
-    for point in points {
-        extend_aabb(&mut low, &mut high, point);
-    }
-    (low, high)
-}
-
-/// `aabb_of` in single precision, by `extend_aabb_f32`.
-#[inline]
-pub fn aabb_of_f32<const N: usize>(
-    points: impl IntoIterator<Item = [f32; N]>,
-) -> ([f32; N], [f32; N]) {
-    let (mut low, mut high) = ([f32::INFINITY; N], [f32::NEG_INFINITY; N]);
-    for point in points {
-        extend_aabb_f32(&mut low, &mut high, point);
-    }
-    (low, high)
-}
+point_boxes!(extend_aabb, aabb_of, f64, lower, upper);
+point_boxes!(extend_aabb_f32, aabb_of_f32, f32, lower_f32, upper_f32);
 
 /// The box of `boxes`, each merged in order by `merge_aabb`: low bounds at `+∞` and high at `−∞`
 /// when there is none.

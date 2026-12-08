@@ -82,49 +82,38 @@ pub fn hypot<const N: usize>(values: [f64; N]) -> f64 {
     compensated_squares(magnitudes.map(|v| v / max)).sqrt() * max
 }
 
-/// The lower of a bound and a coordinate: `f64::min`, a NaN coordinate leaving the bound and a NaN
-/// bound taking the coordinate, but `−0.0` below `+0.0` whichever comes first, as JavaScript's
-/// `Math.min` and WebAssembly's `f64.min` order them. `f64::min` leaves that pair unspecified: x86
-/// returns its second operand, ARM `−0.0`, and a page minimum would change sign between hosts.
-/// Equal operands differ only by that sign, so the OR of their bits is the negative one.
-#[inline]
-pub(crate) fn lower(bound: f64, coordinate: f64) -> f64 {
-    if bound == coordinate {
-        f64::from_bits(bound.to_bits() | coordinate.to_bits())
-    } else {
-        bound.min(coordinate)
-    }
-}
+/// The lower and the upper of a bound and a coordinate in the width `$float`, written once for
+/// both widths.
+///
+/// `$lower` is `min`, a NaN coordinate leaving the bound and a NaN bound taking the coordinate, but
+/// `−0.0` below `+0.0` whichever comes first, as JavaScript's `Math.min` and WebAssembly's `f64.min`
+/// order them. `min` leaves that pair unspecified: x86 returns its second operand, ARM `−0.0`, and
+/// a page minimum would change sign between hosts. Equal operands differ only by that sign, so the
+/// OR of their bits is the negative one. `$upper` is its twin: `max`, `+0.0` above `−0.0` (the AND
+/// of their bits).
+macro_rules! bounds {
+    ($lower:ident, $upper:ident, $float:ty) => {
+        #[inline]
+        pub(crate) fn $lower(bound: $float, coordinate: $float) -> $float {
+            if bound == coordinate {
+                <$float>::from_bits(bound.to_bits() | coordinate.to_bits())
+            } else {
+                bound.min(coordinate)
+            }
+        }
 
-/// `lower`'s twin: `f64::max`, `+0.0` above `−0.0` (the AND of their bits).
-#[inline]
-pub(crate) fn upper(bound: f64, coordinate: f64) -> f64 {
-    if bound == coordinate {
-        f64::from_bits(bound.to_bits() & coordinate.to_bits())
-    } else {
-        bound.max(coordinate)
-    }
+        #[inline]
+        pub(crate) fn $upper(bound: $float, coordinate: $float) -> $float {
+            if bound == coordinate {
+                <$float>::from_bits(bound.to_bits() & coordinate.to_bits())
+            } else {
+                bound.max(coordinate)
+            }
+        }
+    };
 }
-
-/// `lower` in single precision.
-#[inline]
-pub(crate) fn lower_f32(bound: f32, coordinate: f32) -> f32 {
-    if bound == coordinate {
-        f32::from_bits(bound.to_bits() | coordinate.to_bits())
-    } else {
-        bound.min(coordinate)
-    }
-}
-
-/// `upper` in single precision.
-#[inline]
-pub(crate) fn upper_f32(bound: f32, coordinate: f32) -> f32 {
-    if bound == coordinate {
-        f32::from_bits(bound.to_bits() & coordinate.to_bits())
-    } else {
-        bound.max(coordinate)
-    }
-}
+bounds!(lower, upper, f64);
+bounds!(lower_f32, upper_f32, f32);
 
 #[cfg(test)]
 mod tests;
