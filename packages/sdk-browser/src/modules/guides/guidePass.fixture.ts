@@ -3,15 +3,14 @@
 // ratio of one, drawn with no jitter at the display's size.
 import type { GuideViewer, WebgpuGuidePass } from './guidePass.ts'
 import type { GuideSet } from './guideSet.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
-/** The identity view-projection: a camera with no jitter. */
-export const IDENTITY = Float64Array.from({ length: 16 }, (_, i) => (i % 5 === 0 ? 1 : 0))
 /** The display's colour a pass draws over. */
 export const COLOR = { color: true } as unknown as GPUTextureView
 /** The opaque depth a pass tests against. */
 export const DEPTH = { depth: true } as unknown as GPUTextureView
 
-/** One image of `pass` over `guides` encoded on `encoder` over `COLOR` through `IDENTITY`: tested
+/** One image of `pass` over `guides` encoded on `encoder` over `COLOR` through the identity: tested
  *  against `depth` (`DEPTH` unless given), at `size` (8 × 4 unless given), for `viewer` (every view
  *  unless given). What `encode` answers: whether it drew. */
 export const encodeImage = (
@@ -29,7 +28,7 @@ export const encodeImage = (
     guides,
     COLOR,
     depth,
-    { viewProjection: IDENTITY },
+    { viewProjection: IDENTITY_MATRIX4 },
     size,
     1,
     [0, 0],
