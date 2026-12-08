@@ -45,13 +45,19 @@ export function projectFaults(
   return faults
 }
 
-/** `tsc --noEmit` on `project`, from the repository root, read (`projectFaults`). */
+/** `tsc --noEmit` on `project`, from the repository root, read (`projectFaults`). A `tsc` that
+ *  could not start or was killed — out of memory, the fault this check stands against — is a fault
+ *  of this project, and the next ones are checked all the same. */
 export function checkTypes(project: string): string[] {
-  const { clean, stdout, stderr } = tsc(REPOSITORY_ROOT, resolve(REPOSITORY_ROOT, project), [
-    '--noEmit',
-    '--extendedDiagnostics',
-  ])
-  return projectFaults(project, `${stdout}${stderr}`, clean)
+  try {
+    const { clean, stdout, stderr } = tsc(REPOSITORY_ROOT, resolve(REPOSITORY_ROOT, project), [
+      '--noEmit',
+      '--extendedDiagnostics',
+    ])
+    return projectFaults(project, `${stdout}${stderr}`, clean)
+  } catch (error) {
+    return projectFaults(project, (error as Error).message, false)
+  }
 }
 
 if (import.meta.main) {
