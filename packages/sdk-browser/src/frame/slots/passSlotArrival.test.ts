@@ -8,7 +8,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { cameraAt } from '../backend/twoPlaces.fixture.ts'
-import { draw, litSession, preparationWaiting, servedOcclusion, turn } from './passSlot.fixture.ts'
+import {
+  draw,
+  drawnNeverLoading,
+  litSession,
+  preparationWaiting,
+  servedOcclusion,
+  turn,
+} from './passSlot.fixture.ts'
 import { loadOcclusionCode } from '../../modules/ambientOcclusion/kit.fixture.ts'
 import { stillClock } from './censusHold.fixture.ts'
 
@@ -91,19 +98,9 @@ test('a code refused keeps the view drawing without it, the refusal told once pe
 
 test('a view that never wants the occlusion runs its frames and never loads its code', async () => {
   const served = servedOcclusion(loadOcclusionCode)
-  served.open()
   const session = litSession()
-  try {
-    session.backend.setDiagnostic('clusters')
-    await session.backend.prepare()
-    await draw(session.backend, 3)
-    assert.equal(served.tries(), 0, 'its family never loaded')
-    assert.equal(served.demand.arrived, false)
-    assert.equal(occlusionPasses(session), 0)
-  } finally {
-    session.close()
-    served.restore()
-  }
+  session.backend.setDiagnostic('clusters')
+  await drawnNeverLoading(served, session, () => assert.equal(occlusionPasses(session), 0))
 })
 
 test('a capture of a view that wants the occlusion waits for its code, and its images are drawn with it', async () => {

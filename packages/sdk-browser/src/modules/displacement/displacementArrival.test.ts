@@ -9,6 +9,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   draw,
+  drawnNeverLoading,
   preparationWaiting,
   readWaitsForCode,
   servedFamily,
@@ -24,16 +25,10 @@ const CODE = 'displacement code'
 test("a session whose scene displaces nothing asks none of the displacement's code", async () => {
   const served = servedFamily('displacement', code)
   const { session, held, live } = displacedSession(false)
-  try {
-    await session.backend.prepare()
-    await draw(session.backend, 2)
-    assert.equal(served.asked(), 0, 'its family never fetched')
+  await drawnNeverLoading(served, session, () => {
     assert.equal(held(), undefined, 'no instance')
     assert.equal(live(), 0, 'no buffer of it')
-  } finally {
-    session.close()
-    served.restore()
-  }
+  })
 })
 
 test('a view that comes to hold a displaced surface draws it flat while the code is on its way, then tessellates', async () => {

@@ -8,6 +8,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  drawnNeverLoading,
   drawnUntil,
   preparationWaiting,
   readWaitsForCode,
@@ -55,18 +56,12 @@ test('a scene that comes to hold a capture draws on without the code, and a read
 })
 
 test("a scene with no capture, or the setting off, runs its frames and never loads the captures' code", async () => {
-  const served = servedFamily('cubeCaptures', loadCubeCapturesCode)
-  served.open()
-  for (const session of [capturesSession({}, false), capturesSession({ cubeCaptures: false })])
-    try {
-      await session.backend.prepare()
-      await session.draw(3)
-      assert.equal(served.tries(), 0, 'its family never loaded')
-      assert.deepEqual([session.made(), session.alive()], [0, 0])
-    } finally {
-      await session.close()
-    }
-  served.restore()
+  for (const session of [capturesSession({}, false), capturesSession({ cubeCaptures: false })]) {
+    const served = servedFamily('cubeCaptures', loadCubeCapturesCode)
+    await drawnNeverLoading(served, session, () =>
+      assert.deepEqual([session.made(), session.alive()], [0, 0]),
+    )
+  }
 })
 
 test("the code's release gives back all the captures hold, destroyed at once outside a frame; the close too", async () => {
