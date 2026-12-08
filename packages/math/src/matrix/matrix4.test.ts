@@ -9,7 +9,7 @@ import {
 } from './matrix4.ts'
 import { translation } from './matrix4.fixture.ts'
 
-const IDENTITY = Float64Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+const IDENTITY = translation()
 
 test('multiplyMatrix4: identity is neutral on the left and on the right', () => {
   const m = Float64Array.from([2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53])
