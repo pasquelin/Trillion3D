@@ -111,25 +111,31 @@ function tsc(root: string, project: string, args: readonly string[]) {
   return { clean: status === 0, stdout }
 }
 
-/** The errors `tsc --noEmit` prints on `project`, one each — a message's further lines kept with
- *  it. */
-function projectErrors(root: string, project: string): string[] {
-  const { clean, stdout } = tsc(root, project, ['--noEmit'])
-  if (clean) return []
-  return stdout
-    .split(/\r?\n(?=\S)/)
-    .map((error) => error.trim())
-    .filter(Boolean)
+/** Whether a line `tsc --listFiles` prints names a file it read: its absolute path, where an error
+ *  names its file relative to the folder `tsc` runs from. */
+const isListedFile = (line: string) => isAbsolute(line)
+
+/** What `tsc --noEmit --listFiles` says of `project`: the files its program read, and its errors,
+ *  one each — a message's further lines kept with it. */
+function checkedProject(root: string, project: string) {
+  const { clean, stdout } = tsc(root, project, ['--noEmit', '--listFiles'])
+  const lines = stdout.split(/\r?\n/)
+  const files = new Set(lines.filter(isListedFile))
+  const errors = clean
+    ? []
+    : lines
+        .filter((line) => !isListedFile(line))
+        .join('\n')
+        .split(/\n(?=\S)/)
+        .map((error) => error.trim())
+        .filter(Boolean)
+  return { files, errors }
 }
 
 /** The files `tsc` reads for `project`: its program's, read without a check. A project with errors
- *  still lists them, its errors among the lines — which `--noEmit` says, not this. */
+ *  still lists them, its errors among the lines — which its check says, not this. */
 function programFiles(root: string, project: string): Set<string> {
-  return new Set(
-    tsc(root, project, ['--listFilesOnly'])
-      .stdout.split(/\r?\n/)
-      .filter((line) => isAbsolute(line)),
-  )
+  return new Set(tsc(root, project, ['--listFilesOnly']).stdout.split(/\r?\n/).filter(isListedFile))
 }
 
 /**
@@ -140,7 +146,9 @@ function programFiles(root: string, project: string): Set<string> {
  * owner reads `trillion3d` from `dist/`, `build` runs first, so the check reads current declarations.
  * Each project is read and checked by `tsc` in a process of its own, as `pnpm run check:tools-types`
  * checks it: one program of the repository's takes most of a process's heap (the tools', near four
- * gigabytes), so the gate's own process, which holds the sources it reads, builds none.
+ * gigabytes), so the gate's own process, which holds the sources it reads, builds none. A project
+ * that lists a changed file is read and checked by one `tsc` (`checkedProject`); only the others are
+ * read apart, for a changed file no project lists (`programFiles`).
  */
 export function changedTypeErrors(
   root: string,
@@ -150,29 +158,34 @@ export function changedTypeErrors(
 ): string[] {
   if (!sources.length) return []
   const parsed = projects.map((project) => parseProject(resolve(root, project)))
-  const owners = new Set<ts.ParsedCommandLine>()
-  const unlisted: string[] = []
-  for (const source of sources) {
-    const file = resolve(root, source)
-    const listing = parsed.filter((project) => project.fileNames.includes(file))
-    for (const project of listing) owners.add(project)
-    if (!listing.length) unlisted.push(source)
-  }
+  const path = (project: ts.ParsedCommandLine) => String(project.options.configFilePath)
+  const files = sources.map((source) => resolve(root, source))
+  const owners = new Set(
+    parsed.filter((project) => files.some((file) => project.fileNames.includes(file))),
+  )
+  const unlisted = sources.filter(
+    (_, i) => !parsed.some((project) => project.fileNames.includes(files[i]!)),
+  )
   const reached = new Set<string>()
-  for (const project of unlisted.length ? parsed : []) {
-    const files = programFiles(root, String(project.options.configFilePath))
-    for (const source of unlisted)
-      if (files.has(resolve(root, source))) {
-        owners.add(project)
-        reached.add(source)
-      }
+  const reach = (read: Set<string>) => {
+    for (const source of unlisted) if (read.has(resolve(root, source))) reached.add(source)
   }
-  const errors = unlisted
+  if (unlisted.length)
+    for (const project of parsed.filter((project) => !owners.has(project))) {
+      const read = programFiles(root, path(project))
+      if (unlisted.some((source) => read.has(resolve(root, source)))) owners.add(project)
+      reach(read)
+    }
+  if ([...owners].some(readsDist)) build()
+  const errors: string[] = []
+  for (const project of owners) {
+    const checked = checkedProject(root, path(project))
+    reach(checked.files)
+    appendAll(errors, checked.errors)
+  }
+  const unreached = unlisted
     .filter((source) => !reached.has(source))
     .filter((source) => !parsed.some((project) => excludes(project, resolve(root, source))))
     .map((source) => `${source}: no tsconfig project type-checks it (${projects.join(', ')}).`)
-  if ([...owners].some(readsDist)) build()
-  for (const project of owners)
-    appendAll(errors, projectErrors(root, String(project.options.configFilePath)))
-  return errors
+  return [...unreached, ...errors]
 }
