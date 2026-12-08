@@ -8,7 +8,7 @@ import { computeBufferEntry, computeTextureEntry } from '../../../gpu/core/compu
 import { uniformBlock } from '../../../gpu/core/uniformBlock.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { dispatchRows, groupWidth, WORKGROUP_THREADS } from '../../../gpu/dispatch/grid.ts'
-import { DISPLAY_FORMAT } from '../../../scene/targetFormats.ts'
+import { DISPLAY_FORMAT, sceneDepthState } from '../../../scene/targetFormats.ts'
 import { storedLightExposureOf } from '../../../post/exposure/frame.ts'
 import { preparedPipeline, UNCULLED_TRIANGLES } from '../../deferred/fullscreen.ts'
 import { programSwapped } from '../../deferred/compileLedger.ts'
@@ -78,11 +78,7 @@ const drawOf = oncePerDevice((device: GPUDevice) => {
       vertex: { module, entryPoint: 'radiosityProbeVs' },
       fragment: { module, entryPoint: 'radiosityProbeFs', targets: [{ format: DISPLAY_FORMAT }] },
       primitive: UNCULLED_TRIANGLES,
-      depthStencil: {
-        format: DEPTH_FORMAT,
-        depthWriteEnabled: true,
-        depthCompare: DEPTH_COMPARE_OR_EQUAL,
-      },
+      depthStencil: sceneDepthState(true, DEPTH_COMPARE_OR_EQUAL),
     }),
   }
 })

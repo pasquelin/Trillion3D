@@ -11,7 +11,7 @@ import { NO_WPO, type WpoSet } from '../../materials/graph/wpoProgram.ts'
 import { VIS_VOXEL_FRAGMENT, VIS_VOXEL_VERTEX, visVoxelShader } from '../shader/visVoxelWgsl.ts'
 import { BIN_KIND, BIN_KINDS, type BinKind } from '../bins/contract.ts'
 import type { DiagnosticGpuVariant } from '../../diagnostic/experiments/gpuVariant.ts'
-import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
+import { sceneDepthState } from '../../scene/targetFormats.ts'
 import { hardwareWorkLayout } from '../raster/bindings.ts'
 import { hasWideAtomics } from '../../gpu/core/wideAtomics.ts'
 import { DEPTH_COMPARE_OR_EQUAL } from '../../camera/depthConvention.ts'
@@ -35,20 +35,12 @@ export async function scoped<T>(device: GPUDevice, run: () => Promise<T>): Promi
  *  read-only: no fragment is tested against it, the visibility write decides every pixel
  *  (`visWriteWgsl`), and the export writes the scene's depth (`../raster/export.ts`). A render pass
  *  needs one attachment; the raster writes none. */
-const VIS_DEPTH: GPUDepthStencilState = {
-  format: DEPTH_FORMAT,
-  depthWriteEnabled: false,
-  depthCompare: 'always',
-}
+const VIS_DEPTH: GPUDepthStencilState = sceneDepthState(false, 'always')
 /** The same, on a device without it: the hardware raster draws each triangle once, into the scene's
  *  depth attachment, the nearer fragment kept by the hardware depth test — the engine's depth is
  *  reversed, the greater winning, a tie going to the later draw (`../../camera/depthConvention.ts`)
  *  — and its identifier into a colour attachment (`VIS_ID_TARGET`). */
-const VIS_DEPTH_TESTED: GPUDepthStencilState = {
-  format: DEPTH_FORMAT,
-  depthWriteEnabled: true,
-  depthCompare: DEPTH_COMPARE_OR_EQUAL,
-}
+const VIS_DEPTH_TESTED: GPUDepthStencilState = sceneDepthState(true, DEPTH_COMPARE_OR_EQUAL)
 /** The identifiers' colour target of the hardware raster on a device without the 64-bit word. */
 export const VIS_ID_TARGET: GPUColorTargetState = { format: 'r32uint' }
 

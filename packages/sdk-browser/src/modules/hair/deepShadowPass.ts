@@ -1,7 +1,7 @@
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { screenPassGroup } from '../../diagnostic/see/screenPass.ts'
 import { DEPTH_COMPARE_OR_EQUAL } from '../../camera/depthConvention.ts'
-import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
+import { DEPTH_FORMAT, sceneDepthState } from '../../scene/targetFormats.ts'
 import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { askedKey, ensureSet, heldFor, keyCopy, type HeldSet } from '../../gpu/core/heldTextures.ts'
@@ -55,11 +55,7 @@ const frontPipeline = oncePerDevice((device) => {
     vertex: { module, entryPoint: 'hairDeepShadowVs' },
     fragment: { module, entryPoint: 'hairDeepShadowFrontFs', targets: [] },
     primitive: UNCULLED_TRIANGLES,
-    depthStencil: {
-      format: DEPTH_FORMAT,
-      depthWriteEnabled: true,
-      depthCompare: DEPTH_COMPARE_OR_EQUAL,
-    },
+    depthStencil: sceneDepthState(true, DEPTH_COMPARE_OR_EQUAL),
   })
 })
 
