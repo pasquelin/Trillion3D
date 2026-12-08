@@ -3,18 +3,8 @@ import assert from 'node:assert/strict'
 import { composeAffine2, normalMatrix3 } from './matrix3.ts'
 import { linearPartDeterminant } from './matrix4.ts'
 import { lcgRandom } from '../sequence/random.ts'
-import { dotVector3 } from '../vector/vector.ts'
+import { applyMatrix3Vector3, dotVector3 } from '../vector/vector.ts'
 import { near } from '../float/near.fixture.ts'
-
-/** The column-major 3×3 `n` times the vector `(x, y, z)`. */
-const timesMatrix3 = (
-  n: ArrayLike<number>,
-  [x, y, z]: readonly number[],
-): [number, number, number] => [
-  n[0] * x + n[3] * y + n[6] * z,
-  n[1] * x + n[4] * y + n[7] * z,
-  n[2] * x + n[5] * y + n[8] * z,
-]
 
 /** The point `(u, v)` through the column-major 2D affine `m`. */
 const affinePoint = (m: ArrayLike<number>, u: number, v: number) => [
@@ -78,7 +68,7 @@ test('normalMatrix3: rank 2, several distinct vertex normals all land on the fac
     [-0.2, 0.9, 0.4],
   ]
   for (const [x, y, z] of normalsLocal) {
-    const rendered = timesMatrix3(n, [x, y, z])
+    const rendered = applyMatrix3Vector3([0, 0, 0], n, x, y, z)
     const norm = Math.hypot(rendered[0], rendered[1], rendered[2])
     assert.ok(norm > 0, `vertex normal (${x},${y},${z}): yielded zero, ${rendered}`)
     assert.deepEqual(
@@ -131,7 +121,7 @@ test('normalMatrix3: preserves normal/tangent perpendicularity under shear', () 
   const tangentObject: [number, number, number] = [1, 0, 0]
   assert.equal(dotVector3(normalObject, tangentObject), 0)
   const n = normalMatrix3(new Float64Array(9), m)
-  const normalWorld = timesMatrix3(n, normalObject)
+  const normalWorld = applyMatrix3Vector3([0, 0, 0], n, ...normalObject)
   const tangentWorld: [number, number, number] = [
     m[0] * tangentObject[0] + m[4] * tangentObject[1] + m[8] * tangentObject[2],
     m[1] * tangentObject[0] + m[5] * tangentObject[1] + m[9] * tangentObject[2],
