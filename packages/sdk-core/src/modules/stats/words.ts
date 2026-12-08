@@ -2777,7 +2777,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'because.scene': word('scene changed', 'Something of the scene moved since the image kept.'),
   'because.view': word(
     'view changed',
-    "The camera moved since the view's last image, or a view setting changed since the image kept.",
+    "The camera moved since the view's last image, or since the image kept a view setting changed or the engine redrew the view itself.",
   ),
   'because.resources': word(
     'resources changed',

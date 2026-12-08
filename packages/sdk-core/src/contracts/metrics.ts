@@ -324,12 +324,14 @@ export interface FrameMetrics
   /** Why the main view's image was drawn, the one name the hold decided by, `null` when it was
    *  held: the term that draws a quiet view every image (`clouds`, `taaConverging`,
    *  `frameDifference`, …), else `view` when the camera moved since the view's last image drawn
-   *  (its pose, projection or viewport, or a cut of it) and nothing is unsettled but the work its
+   *  (its pose, projection or viewport, or a cut the page asked of it, never one the engine asks
+   *  itself) and nothing is unsettled but the work its
    *  move owes itself (`cutMoving`, `metricsPending`, `cutPending`, `residencyBusy`, named after
    *  it), else the first work still unsettled (`texturesPending`, `noisePhase`, …), else the view's
    *  `firstImage`, the first revision that moved since the kept image (`scene`, `view` — a view
-   *  setting such as the depth range or the quality threshold alone, or a camera's move its last
-   *  image already drew —, `resources`), `confirming` (the image after a change, which proves it settled) or
+   *  setting such as the depth range or the quality threshold alone, a held image the engine broke
+   *  itself (a mirror drawn, targets made, a sky face waiting, the simple lights, the view placed,
+   *  its own cut), or a camera's move its last image already drew —, `resources`), `confirming` (the image after a change, which proves it settled) or
    *  `unstable` (the last two images differed in their work), else `noiseClock` (the noise's clock
    *  changed); `swapped` a quiet image drawn into targets swapped in, `forced` an image a
    *  measurement draws whatever the hold says. The whole story, every reason and every cause, is
