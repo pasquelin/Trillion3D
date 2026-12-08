@@ -5,7 +5,7 @@
  */
 import { DISPLAY_FORMAT } from '../../../scene/targetFormats.ts'
 import { retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
-import { preparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
+import { preparedPipeline, UNCULLED_TRIANGLES } from '../../../lighting/deferred/fullscreen.ts'
 import {
   SAMPLED_TILE,
   SAMPLED_TILE_MODES,
@@ -125,7 +125,7 @@ export function createTileOverlay(device: GPUDevice) {
         },
       ],
     },
-    primitive: { topology: 'triangle-list', cullMode: 'none' },
+    primitive: UNCULLED_TRIANGLES,
   }).ask()
   const block = device.createBuffer({
     label: 'Trillion3D sampled tile overlay block',

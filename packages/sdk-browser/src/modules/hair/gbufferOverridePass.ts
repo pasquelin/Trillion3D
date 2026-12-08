@@ -1,6 +1,6 @@
 import { DEPTH_WRITTEN_WHOLE } from '../../scene/targetFormats.ts'
 import { screenPassGroup } from '../../diagnostic/see/screenPass.ts'
-import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
 import { preparedPipelines } from '../../gpu/core/preparedPipelines.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
@@ -54,7 +54,7 @@ const depthPipeline = oncePerDevice((device) => {
     layout: device.createPipelineLayout({ bindGroupLayouts: [depthLayout(device)] }),
     vertex: { module, entryPoint: 'hairTileQuadVs' },
     fragment: { module, entryPoint: 'hairDepthOverrideFs', targets: [] },
-    primitive: { topology: 'triangle-list', cullMode: 'none' },
+    primitive: UNCULLED_TRIANGLES,
     depthStencil: DEPTH_WRITTEN_WHOLE,
   })
 })

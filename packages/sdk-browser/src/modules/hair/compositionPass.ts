@@ -1,7 +1,7 @@
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { screenPassGroup } from '../../diagnostic/see/screenPass.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
-import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
 import { HAIR_COMPOSE_GROUP, hairComposeWgsl } from './compositionWgsl.ts'
@@ -93,7 +93,7 @@ function makePipeline(
         },
       ],
     },
-    primitive: { topology: 'triangle-list', cullMode: 'none' },
+    primitive: UNCULLED_TRIANGLES,
   })
 }
 
