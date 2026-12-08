@@ -44,6 +44,15 @@ interface Index {
    *  stream by), and the distance to the nearest of both (`reach`) — a cell is met while either
    *  grid could stream it. */
   met: { reach: number; square: ArrayLike<number>; leaf: ArrayLike<number> | null }
+  /** The distances the walk reads, written in place (`sourcesDistance`): a page's (`PAGE`), and a
+   *  cell's bounds its grid cell and its HLOD 0 cell stream by (`SQUARE`, `LEAF`). */
+  distances: Float64Array
+  /** The pages a walk has still to meet, `walking` of them, written over at each walk; a page
+   *  met is let go of in its slot. */
+  stack: (IndexPage | undefined)[]
+  walking: number
+  /** What the last walk tested (`CellIndex.near`), written over at each walk. */
+  tested: { pages: number; cells: number }
 }
 
 const pageOf = (base: string, { page, bounds, parents }: TableSlot): IndexPage => ({
@@ -61,26 +70,36 @@ const fileOf = (s: Index, cell: number): StreamPage => {
   return { url, bytes, sha256 }
 }
 
+/** Where a walk writes the distance of a page, and of a cell's two bounds (`Index.distances`). */
+const PAGE = 0,
+  SQUARE = 1,
+  LEAF = 2
+
 const measure = (
   s: Index,
   { squareBox, leafBox }: Cell,
   eye: ArrayLike<number>,
   others: SourceEyes | undefined,
 ) => {
-  const { met, boxes } = s
+  const { met, boxes, distances } = s
   met.square = boxes.around(squareBox)
   met.leaf = leafBox && boxes.around(leafBox)
-  const own = sourcesDistance(met.square, eye, others)
-  met.reach = met.leaf ? Math.min(own, sourcesDistance(met.leaf, eye, others)) : own
+  sourcesDistance(distances, SQUARE, met.square, eye, others)
+  if (met.leaf) sourcesDistance(distances, LEAF, met.leaf, eye, others)
+  met.reach = met.leaf ? Math.min(distances[SQUARE], distances[LEAF]) : distances[SQUARE]
   return met
 }
 
-/** Whether `page` holds no cell of `held`. */
-const idle = (page: IndexPage, held: { has(cell: number): boolean }): boolean =>
-  !page.body ||
-  ('pages' in page.body
-    ? page.body.pages.every((below) => idle(below, held))
-    : !page.body.cells.some((cell) => held.has(cell)))
+/** Whether `page` holds no cell of `held`: loops, not callbacks, as a walk asks it of each page it
+ *  keeps past its reach, each frame. */
+const idle = (page: IndexPage, held: Held): boolean => {
+  const body = page.body
+  if (!body) return true
+  if ('pages' in body) {
+    for (let k = 0; k < body.pages.length; k++) if (!idle(body.pages[k], held)) return false
+  } else for (let k = 0; k < body.cells.length; k++) if (held.has(body.cells[k])) return false
+  return true
+}
 
 const close = (s: Index, page: IndexPage) => {
   const body = page.body
@@ -146,36 +165,67 @@ const openPage = (s: Index, page: IndexPage, body: PageBody): StreamPage[] => {
   return ids.map((id) => fileOf(s, id))
 }
 
-/** What `CellIndex.near` takes. */
-type NearArgs = [
+/** What a walk asks whether it holds a cell, visits a cell with, and tells a page not yet opened
+ *  to (`CellIndex.near`). */
+type Held = { has(cell: number): boolean }
+type Visit = (cell: number, square: ArrayLike<number>, leaf: ArrayLike<number> | null) => void
+type Unread = (page: IndexPage, distance: number) => void
+
+/** The page `page` put on the walk's stack. */
+const push = (s: Index, page: IndexPage) => {
+  s.stack[s.walking++] = page
+}
+
+/** Walks the pages from the root, its arguments named, never a rest, its pages on the index's
+ *  stack and counted in its record (`tested`): a walk each frame makes nothing. See
+ *  `CellIndex.near`. */
+const walkNear = (
+  s: Index,
   eye: ArrayLike<number>,
   radius: number,
   keep: number,
-  held: { has(cell: number): boolean },
-  visit: (cell: number, square: ArrayLike<number>, leaf: ArrayLike<number> | null) => void,
-  unread: (page: IndexPage, distance: number) => void,
+  held: Held,
+  visit: Visit,
+  unread: Unread,
   others?: SourceEyes,
-]
-
-/** Walks the pages from the root: see `CellIndex.near`. */
-const walkNear = (s: Index, ...[eye, radius, keep, held, visit, unread, others]: NearArgs) => {
-  const tested = { pages: 0, cells: 0 },
-    open = [...s.top]
-  for (let page = open.pop(); page; page = open.pop()) {
+) => {
+  const { tested, stack, top } = s
+  tested.pages = tested.cells = 0
+  s.walking = 0
+  for (let k = 0; k < top.length; k++) push(s, top[k])
+  while (s.walking > 0) {
+    const page = stack[--s.walking]!
+    stack[s.walking] = undefined
     tested.pages++
-    const away = sourcesDistance(s.boxes.around(page), eye, others)
+    sourcesDistance(s.distances, PAGE, s.boxes.around(page), eye, others)
+    const away = s.distances[PAGE]
+    const body = page.body
     if (away > radius) {
       if (away > keep && idle(page, held)) close(s, page)
-    } else if (!page.body) unread(page, away)
-    else if ('pages' in page.body) appendAll(open, page.body.pages)
-    else
-      for (const cell of page.body.cells) {
-        tested.cells++
-        const { reach, square, leaf } = measure(s, s.cells.get(cell)!, eye, others)
-        if (reach <= radius) visit(cell, square, leaf)
-      }
+    } else if (!body) unread(page, away)
+    else if ('pages' in body) for (let k = 0; k < body.pages.length; k++) push(s, body.pages[k])
+    else visitCells(s, body.cells, eye, radius, visit, others)
   }
   return tested
+}
+
+/** Visits each of `cells`, a region page's, within `radius` of `eye` (`CellIndex.near`), counted
+ *  in the walk's record. A function of its own: the walk's pages and its cells, each compiled
+ *  whole, call no distance the optimiser left out — a number such a call returns is boxed. */
+const visitCells = (
+  s: Index,
+  cells: readonly number[],
+  eye: ArrayLike<number>,
+  radius: number,
+  visit: Visit,
+  others?: SourceEyes,
+) => {
+  for (let k = 0; k < cells.length; k++) {
+    const cell = cells[k]
+    s.tested.cells++
+    const { reach, square, leaf } = measure(s, s.cells.get(cell)!, eye, others)
+    if (reach <= radius) visit(cell, square, leaf)
+  }
 }
 
 /** The index under the root's `slots`, whose files lie beside `base`, boxed through `boxes`. */
@@ -188,6 +238,10 @@ export function createCellIndex(slots: readonly TableSlot[], base: string, boxes
     opened: 0,
     forgotten: [],
     met: { reach: 0, square: new Float64Array(0), leaf: null },
+    distances: new Float64Array(3),
+    stack: [],
+    walking: 0,
+    tested: { pages: 0, cells: 0 },
   }
   return {
     named: () => named(s),
@@ -216,11 +270,20 @@ export function createCellIndex(slots: readonly TableSlot[], base: string, boxes
      * grid cell or its HLOD 0 cell streams by, which its page's box holds too (`partition.rs`) —,
      * with how far the first lies, and both bounds where its parents stand (none for objects in
      * no layer), and each page within it not yet opened (`unread`); closes each opened page past
-     * `keep` whose cells `held` holds none. Distances are 2D (`boxDistance`), from the nearest
-     * eye of the sources when the page's own are given (`others`, `sourcesDistance`). Returns
-     * the boxes it tested: the pages it met, and the cells of the region pages it walked.
+     * `keep` whose cells `held` holds none. Distances are 2D (`boxGroundDistance`), from the
+     * nearest eye of the sources when the page's own are given (`others`, `sourcesDistance`).
+     * Returns the boxes it tested: the pages it met, and the cells of the region pages it walked —
+     * a record the index writes over at the next walk.
      */
-    near: (...args: NearArgs) => walkNear(s, ...args),
+    near: (
+      eye: ArrayLike<number>,
+      radius: number,
+      keep: number,
+      held: Held,
+      visit: Visit,
+      unread: Unread,
+      others?: SourceEyes,
+    ) => walkNear(s, eye, radius, keep, held, visit, unread, others),
     /** The files the pages closed since the last call named: the catalogue lets them go. */
     forgotten() {
       const out = s.forgotten
