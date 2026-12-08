@@ -9,6 +9,7 @@ import { packLight, unpackLight } from '../../gpu/core/smallFloatWgsl.ts'
 import { SP_ASIDE, SP_BENT_WGSL, spHistory } from './screen/historyWgsl.ts'
 import { youngCopyShader, youngShader } from '../../modules/bounce/kit.fixture.ts'
 import { LONGEST } from './temporalPixel.fixture.ts'
+import { ringTap } from '../../modules/reflections/bilateralTop.fixture.ts'
 
 /** A pixel of the field: its light, its occlusion's amount (the open sky straight up), its counts (the light's, the occlusion's), the
  *  mean of its occlusion's neighbourhood this image (`hood`, its own amount unless named) and its deviation, its depth (its point stands at
@@ -184,12 +185,7 @@ export function filterOf(
     blueNoiseScalar: () => 0.5,
     blueNoiseVec2: () => [0, 0],
     // The disc's taps on a ring at 0.9 of the radius, unless the test places them.
-    reflectionReuseTap:
-      tap ??
-      ((k: number, taps: number) => [
-        0.9 * Math.cos((2 * Math.PI * k) / taps),
-        0.9 * Math.sin((2 * Math.PI * k) / taps),
-      ]),
+    reflectionReuseTap: tap ?? ringTap,
     ...texels,
   })
   const locals = whole
