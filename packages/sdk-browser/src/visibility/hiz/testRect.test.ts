@@ -70,18 +70,19 @@ test('hizTestRect chooses finest mip whose footprint fits kernel', () => {
   assert.equal(mipHeight, 16)
 })
 
-/** A red quad filling the view and a small green one 2 m behind it, their pages' index words
- *  `words` where given, counted on a 32 x 32 view against the pyramid of the front one alone: the
+/** A red quad filling the view and a small green one 2 m behind it, counted on a 32 x 32 view
+ *  against the pyramid of the front one alone, their pages' index words `words` where given: the
  *  pages kept and the counts (`countUnoccluded`). */
 function countedFrontAndBack(words?: [number, number]) {
   const frontMat = G.basicSurface({ color: 0xff0000 })
   const backMat = G.basicSurface({ color: 0x00ff00 })
   const front = quad(frontMat, [-1, -1, 0], [1, 1, 0], 'front')
   const back = quad(backMat, [-0.2, -0.2, -2], [0.2, 0.2, -2], 'back')
-  if (words) [front.page.array, back.page.array] = words.map((n) => new Uint32Array(n))
   const cam = cameraAt(),
     size: [number, number] = [32, 32]
   const pyramid = occluderPyramid([front.page], engineCamera(cam), size)
+  // The words are set once the front is drawn into the pyramid: an index list of zeros draws nothing.
+  if (words) [front.page.array, back.page.array] = words.map((n) => new Uint32Array(n))
   const counts = createHizCounts()
   const pages = [front.page, back.page]
   const kept = countUnoccluded(pages, identityRoots(), pyramid, engineCamera(cam), size, counts)
@@ -101,7 +102,10 @@ test('counters: triangle counts reflect cluster rejection', () => {
   // The back quad, hidden behind the front one, is the one rejected: its 4 triangles, the front's 6 kept.
   assert.equal(counts.rejected, 1)
   assert.equal(counts.rejectedTriangles, 4)
-  assert.equal(kept.length, 1)
+  assert.deepEqual(
+    kept.map((page) => page.clusterId),
+    ['front'],
+  )
 })
 
 test('counters: oversized pages are counted separately', () => {
