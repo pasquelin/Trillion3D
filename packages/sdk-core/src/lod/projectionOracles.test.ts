@@ -6,30 +6,21 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { clusterErrorPixels, clusterErrorAtDepth, screenErrorBound } from './screenErrorBound.ts'
+import { goldenSpiral } from '../../../math/src/vector/goldenSpiral.fixture.ts'
 
 const FOCALE = 640,
   NEAR = 0.25
 
 const pixel = (p: number[]) => [(FOCALE * p[0]) / -p[2], (FOCALE * p[1]) / -p[2]]
 
-/** The Fibonacci spiral's `n` steps over the unit sphere: each its height `z`, the radius `r` of
- *  its circle and its angle `a` round it. */
-function spiral(n: number) {
-  const or = Math.PI * (3 - Math.sqrt(5))
-  return Array.from({ length: n }, (_, i) => {
-    const z = 1 - (2 * i + 1) / n
-    return { z, r: Math.sqrt(Math.max(0, 1 - z * z)), a: or * i }
-  })
-}
-
 /** Points spread on the sphere (Fibonacci spiral), centre included. */
 function surface(centre: number[], radius: number, n = 240) {
   return [
     centre.slice(),
-    ...spiral(n).map(({ z, r, a }) => [
-      centre[0] + radius * r * Math.cos(a),
-      centre[1] + radius * r * Math.sin(a),
-      centre[2] + radius * z,
+    ...goldenSpiral(n).map((d) => [
+      centre[0] + radius * d[0],
+      centre[1] + radius * d[1],
+      centre[2] + radius * d[2],
     ]),
   ]
 }
@@ -43,7 +34,7 @@ function directions(n = 120) {
       v[axe] = signe
       list.push(v)
     }
-  for (const { z, r, a } of spiral(n)) list.push([r * Math.cos(a), r * Math.sin(a), z])
+  for (const d of goldenSpiral(n)) list.push(d)
   return list
 }
 
