@@ -6,12 +6,11 @@ import type { ChartEngine } from './chart.ts'
 import {
   glassStackBlended,
   glassStackPlinth,
-  glassStackPut,
   glassStackTransmissive,
   type GlassStackKit,
   type GlassStackPart,
 } from './glassStackGallery.ts'
-import { shownNodes } from './room.ts'
+import { placed, shownNodes } from './room.ts'
 
 /** A bottle's profile, radius and height in metres, from the middle of its foot round to the
  *  middle of its stopper: 0.32 m tall. */
@@ -60,8 +59,8 @@ export function glassStackNested(kit: GlassStackKit, x: number): GlassStackPart 
     reach: 0.15,
   })
   for (const at of [-1.3, 0, 1.3]) glassStackPlinth(kit, x + at, 0.3)
-  glassStackPut(scene, object.mesh(geometry.lathe(TUMBLER, 64), glass), [x - 1.3, 0.5, 0.3])
-  glassStackPut(scene, object.mesh(geometry.cylinder(0.142, 0.134, 0.26, 48), liquid), [
+  placed(scene, object.mesh(geometry.lathe(TUMBLER, 64), glass), [x - 1.3, 0.5, 0.3])
+  placed(scene, object.mesh(geometry.cylinder(0.142, 0.134, 0.26, 48), liquid), [
     x - 1.3,
     0.67,
     0.3,
@@ -73,17 +72,17 @@ export function glassStackNested(kit: GlassStackKit, x: number): GlassStackPart 
     inside: '#e08a00',
     reach: 0.2,
   })
-  glassStackPut(scene, object.mesh(geometry.sphere(0.3, 64, 32), outer), [x, 0.8, 0.3])
-  glassStackPut(scene, object.mesh(geometry.sphere(0.13, 48, 24), inner), [x, 0.8, 0.3])
+  placed(scene, object.mesh(geometry.sphere(0.3, 64, 32), outer), [x, 0.8, 0.3])
+  placed(scene, object.mesh(geometry.sphere(0.13, 48, 24), inner), [x, 0.8, 0.3])
   const green = glassStackTransmissive(material, {
     tint: '#b8f0c0',
     thickness: 0.3,
     inside: '#2f9a48',
     reach: 0.4,
   })
-  glassStackPut(scene, object.mesh(glassStackBottle(geometry, 2), green), [x + 1.3, 0.5, 0.3])
+  placed(scene, object.mesh(glassStackBottle(geometry, 2), green), [x + 1.3, 0.5, 0.3])
   const block = material.meshStandard({ color: '#e8261e', roughness: 0.4 })
-  glassStackPut(
+  placed(
     scene,
     object.mesh(geometry.box(0.09, 0.09, 0.09), block),
     [x + 1.3, 0.64, 0.3],
@@ -114,12 +113,7 @@ export function glassStackShadows(kit: GlassStackKit, x: number): GlassStackPart
     const node = object.mesh(pane, glasses[k >> 1]![k % 2]!)
     node.name = 'glassStack.shadowPane'
     node.castShadow = true
-    glassStackPut(
-      kit.world.scene,
-      node,
-      [x + (k - 3.5) * 0.55, 0.42, -0.4],
-      [0, 0.25 * (k - 3.5), 0],
-    )
+    placed(kit.world.scene, node, [x + (k - 3.5) * 0.55, 0.42, -0.4], [0, 0.25 * (k - 3.5), 0])
   }
   const shape = glassStackBottle(geometry, 1)
   // Eight bottles a row, the rows coming forward; the hue and the kind turn with the rank.

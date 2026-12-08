@@ -155,6 +155,26 @@ export function isolation(world: ChartWorld, { passes, nodes }: Kept) {
   }
 }
 
+/** A node a chart places: its place and its turn, written where it stands. */
+interface Placeable {
+  position: { set(x: number, y: number, z: number): unknown }
+  rotation: { set(x: number, y: number, z: number): unknown }
+}
+
+/** `node` placed at `at`, turned by `turn` (radians about x, y, z) where one is given, added to
+ *  `parent` where there is one; handed back. */
+export function placed<N extends Placeable>(
+  parent: { add(node: NoInfer<N>): unknown } | undefined,
+  node: N,
+  at: Vec3,
+  turn?: Vec3,
+) {
+  node.position.set(...at)
+  if (turn) node.rotation.set(...turn)
+  parent?.add(node)
+  return node
+}
+
 /** What holds a chart's shown nodes: a world's scene, or a group. */
 export interface NodeParent<T> {
   add(node: T): unknown
