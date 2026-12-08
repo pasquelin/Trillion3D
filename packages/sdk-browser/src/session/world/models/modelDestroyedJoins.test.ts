@@ -3,14 +3,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { modelPartitions, placeModel, placementIndex } from './loadedModel.ts'
-import { cells, joined, joinWorld } from './modelJoin.fixture.ts'
+import { cells, joined, joinedTwice, joinWorld } from './modelJoin.fixture.ts'
 import { loadedModel, meshLinks } from './models.fixture.ts'
 
 test('a placement destroyed while it joins writes nothing, and is forgotten by the next reconcile', async () => {
-  const { models, joins, session, members, add, first, said } = await joined()
-  const second = placeModel(first)
-  add(second)
-  joins.reconcile(members, session)
+  const { models, joins, session, members, first, said, second } = await joinedTwice(false)
   // Its record's join awaited first: it is destroyed before its rows are written.
   second.destroy()
   members.delete(second)
@@ -24,10 +21,7 @@ test('a placement destroyed while it joins writes nothing, and is forgotten by t
 })
 
 test('a join forgotten before it resumes places nothing of the model', async () => {
-  const { models, joins, session, members, add, first, calls } = await joined()
-  const second = placeModel(first)
-  add(second)
-  joins.reconcile(members, session)
+  const { models, joins, session, members, first, calls, second } = await joinedTwice(false)
   // Destroyed and forgotten while its join awaits its record's.
   second.destroy()
   members.delete(second)
@@ -254,11 +248,7 @@ test('a model destroyed and forgotten while its session primes it, then refused,
 })
 
 test('a close that throws as a session closes is said, cuts nothing short, and is asked again', async () => {
-  const { joins, session, members, add, first, said, calls } = await joined()
-  const second = placeModel(first)
-  add(second)
-  joins.reconcile(members, session)
-  await joins.flying
+  const { joins, session, members, said, calls, second } = await joinedTwice()
   second.destroy()
   members.delete(second)
   const [own] = modelPartitions(second) as unknown as ReturnType<typeof cells>[]

@@ -3,7 +3,7 @@
 import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import type { Primitive } from '../../../../../sdk-core/src/contracts/geometry.ts'
 import type { DrawSource } from '../../../geometry/selection/drawSource.ts'
-import { watchPlacement, type LoadedModel } from './loadedModel.ts'
+import { placeModel, watchPlacement, type LoadedModel } from './loadedModel.ts'
 import { loadedModel, meshLinks } from './models.fixture.ts'
 import { createModelJoins, type ModelSession } from './modelJoin.ts'
 import { createWorldModels } from './models.ts'
@@ -81,4 +81,15 @@ export async function joined() {
   await world.joins.flying
   world.calls.length = 0
   return { ...world, first }
+}
+
+/** A world `joined` holds, then a second placement of its model added and reconciled: its join
+ *  awaited where it `landed`, still in flight otherwise. */
+export async function joinedTwice(landed = true) {
+  const world = await joined()
+  const second = placeModel(world.first)
+  world.add(second)
+  world.joins.reconcile(world.members, world.session)
+  if (landed) await world.joins.flying
+  return { ...world, second }
 }
