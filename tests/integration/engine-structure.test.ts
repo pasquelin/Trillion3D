@@ -60,16 +60,9 @@ const POSE_LOCALE: Record<string, string> = {
   'camera/controls/pose.ts': 'the camera-controller boundary: a controller writes a local pose',
   'api/cameraApi.ts': 'host round-trip: `homePose` returns what `setCameraPose` rewrites',
   'frame/schedule/sessionState.ts': 'the session sets the local pose it is handed (`setPose`)',
-  'geometry/dag/oracle/predicates.fixture.ts':
-    'the oracle POSES a parentless camera from a world position',
-  'geometry/selection/dag.fixture.ts': 'test scene builder: it poses the camera',
-  'geometry/selection/blend.fixture.ts': 'test scene builder: it poses the camera',
-  'visibility/buffer.fixture.ts': 'test scene builder: it poses the camera',
-  'geometry/cut/adoption/resume.fixture.ts': 'test scene builder: it poses the camera',
-  'session/engine/pagesEngineScenes.fixture.ts': 'test scene builder: it poses the camera',
+  'scene/host/graph/graph.fixture.ts':
+    'the test cameras are posed once, by `aimed`: an eye turned to a target',
   'frame/backend/testScenes.fixture.ts': 'test scene builder: it poses the camera',
-  'frame/backend/twoPlaces.fixture.ts': 'test scene builder: it poses the camera',
-  'geometry/dag/placement/placementTree.fixture.ts': 'test scene builder: it poses the camera',
   'modules/terrain/terrainModule.fixture.ts': 'test scene builder: it poses the camera',
 }
 
