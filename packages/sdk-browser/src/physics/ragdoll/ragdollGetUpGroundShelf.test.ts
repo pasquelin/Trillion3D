@@ -6,7 +6,6 @@
 // room: it stays where it stands. On the committed module.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { PART_POSE_WORDS } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import { STEP } from './ragdollBehaviour.fixture.ts'
 import {
   alongArm,
@@ -14,7 +13,7 @@ import {
   boxAt,
   GAP,
   laidArm,
-  sendPose,
+  sendCarried,
   setOnGround,
   watchArm,
 } from './ragdollGetUpGroundArm.fixture.ts'
@@ -54,14 +53,9 @@ async function intoWallUnderShelf() {
   setOnGround(world, arm)
   const targets = pose.slice()
   const frames = Math.round(OVER / STEP)
-  return watchArm(world, ragdoll, targets, [shelf.surface], frames, (f) => {
-    const by = way.clone().multiplyScalar((CARRIED * f) / frames)
-    for (let o = 0; o < pose.length; o += PART_POSE_WORDS) {
-      targets[o] = pose[o] + by.x
-      targets[o + 2] = pose[o + 2] + by.z
-    }
-    sendPose(world, arm, targets)
-  })
+  return watchArm(world, ragdoll, targets, [shelf.surface], frames, (f) =>
+    sendCarried(world, arm, targets, pose, way, (CARRIED * f) / frames),
+  )
 }
 
 test('carried along the ground into the side of a wall under a shelf over its hand — its underside within the forearm’s own height over the forearm’s top, a body of its own —, the arm is never raised onto the shelf: it stays where the wall leaves it, under the shelf, at every frame', async () => {

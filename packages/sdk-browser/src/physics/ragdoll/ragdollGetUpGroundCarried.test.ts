@@ -13,7 +13,7 @@ import {
   HAND,
   KERB,
   laidArm,
-  raisePose,
+  letDownAtThird,
   setOnGround,
   watchArm,
 } from './ragdollGetUpGroundArm.fixture.ts'
@@ -83,9 +83,8 @@ test('laid on a thin rug of triangles, its targets let down in one step past the
   setOnGround(world, arm)
   const targets = pose.slice()
   // Set on its ground two steps first, then let down in one.
-  const { written, deepest, bears } = watchArm(world, ragdoll, targets, [surface], 10, (f) => {
-    if (f === 3) raisePose(world, arm, targets, pose, -DROP)
-  })
+  const letDown = letDownAtThird(world, arm, targets, pose, DROP)
+  const { written, deepest, bears } = watchArm(world, ragdoll, targets, [surface], 10, letDown)
   assert.ok(written, 'its bodies are written, set on its ground')
   assert.ok(
     deepest < SINK,
