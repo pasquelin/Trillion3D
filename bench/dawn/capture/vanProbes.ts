@@ -14,6 +14,7 @@ import {
   type Engine,
   type Kernel,
   type LightFormat,
+  outWord,
 } from './vanPoseProbe.ts'
 import {
   BEYOND,
@@ -42,7 +43,6 @@ const hitBindings = (engine: Engine) => engine.hit.surfaceHitBindingsFrom(0, HIT
 function screenWgsl(engine: Engine, light: LightFormat, filterableMip: boolean) {
   const { at, words } = engine.screen.VIEW_PROBE_PARAMS
   const vectors = words / 4
-  const f = (word: string, value: string) => `vanOut[${word}]=bitcast<u32>(${value});`
   return engine.assemble.wgslProgram(
     `struct VanWindow{tiles:vec4u,sizes:vec4u,pixel:vec4u,bounds:vec4u}
 @group(0) @binding(0) var<uniform> vanWindow:VanWindow;
@@ -107,7 +107,7 @@ fn vanBlock()->u32{
  let index=atlas.y*gx+atlas.x;
  vanOut[o+4u]=word;
  vanOut[o+5u]=vanPixels[index];
- ${f('o+6u', 'vanMoving[index]')}
+ ${outWord('o+6u', 'vanMoving[index]')}
  vanOut[o+7u]=index;
  for(var t=0u;t<T*T;t++){
   let texel=vec2i(atlas*T+vec2u(t%T,t/T));
@@ -125,22 +125,22 @@ fn vanBlock()->u32{
  let begin=bitcast<f32>(vanParam(${at.motion + 3}u));
  for(var k=0u;k<VAN_DIRECTIONS;k++){
   let m=marches+4u*k;
-  ${f('m', 'f32(-2.0)')}
+  ${outWord('m', 'f32(-2.0)')}
   vanOut[m+1u]=${NONE}u;
-  ${f('m+2u', 'f32(-1.0)')}
-  ${f('m+3u', 'f32(-1.0)')}
+  ${outWord('m+2u', 'f32(-1.0)')}
+  ${outWord('m+3u', 'f32(-1.0)')}
   if(!(info.w>0.0)){continue;}
   let d=vanDirection(N,k);
   let origin=(info.xyz+(N+d)*bias)*100.0;
   let marched=gdfTraceRay(origin,d,begin*100.0,${REACH}.0,1.0,true,false,vec2u(0u),0.0);
-  ${f('m', 'marched.hitTime')}
+  ${outWord('m', 'marched.hitTime')}
   if(marched.hitTime<0.0){continue;}
   let taken=scGlobalTaken(origin,d,marched,0.01,false,-1.0,false);
   let lit=scEvaluate(taken.taken,vec2u(0u),false);
   let voxel=gdfView.centerExtent[marched.clipmap].w*gdfView.texel;
   vanOut[m+1u]=taken.instance;
-  ${f('m+2u', 'select(-1.0,dot(lit.radiance,vec3f(0.2126,0.7152,0.0722)),lit.valid)')}
-  ${f('m+3u', 'smoothstep(1.5*voxel,2.0*voxel,marched.hitTime)')}
+  ${outWord('m+2u', 'select(-1.0,dot(lit.radiance,vec3f(0.2126,0.7152,0.0722)),lit.valid)')}
+  ${outWord('m+3u', 'smoothstep(1.5*voxel,2.0*voxel,marched.hitTime)')}
  }
  if(p!=0u){return;}
  let tail=grid*(1u+S)*vanBlock();
