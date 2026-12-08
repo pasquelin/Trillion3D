@@ -6,6 +6,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
+import { weightsNear } from './probeWeights.fixture.ts'
 import { PICK_CODE as code, type Picked } from './probePick.fixture.ts'
 import { pointAt } from './screenPoint.fixture.ts'
 
@@ -52,9 +53,6 @@ function pick(depthAt: (x: number) => number, weights: Weights, foliage = false)
   return run.spPickProbes(PIXEL_AT, s, depthAt(PIXEL_AT[0]!))
 }
 
-const close = (a: readonly number[], b: readonly number[]) =>
-  a.every((x, i) => Math.abs(x - b[i]!) < 1e-9)
-
 /** The face at 10 m to pixel 19, the wheel 0.5 m behind it from pixel 20 on: a step. */
 const step = (x: number) => (x < 20 ? 10 : 10.5)
 /** The face alone: the probe on it. */
@@ -73,11 +71,11 @@ test('the one probe a face pixel rests on, behind a step, is no reading of it: a
   const picked = pick(step, WHEEL)
   assert.deepEqual([picked.valid, picked.estimated], [true, true], 'an estimate')
   // The road's nearest plane by the gentler test, the wheel left out.
-  assert.ok(close(picked.weights, [1, 0, 0, 0]), `${picked.weights}`)
+  assert.ok(weightsNear(picked.weights, [1, 0, 0, 0]), `${picked.weights}`)
   // The gentler plane holding the wheel alone: the others by their place, the wheel left out.
   const placed = pick(step, { ...WHEEL, fallback: [0, 0.33, 0, 0] })
   const byPlace = [0.25 / 0.64, 0, 0.2 / 0.64, 0.19 / 0.64]
-  assert.ok(close(placed.weights, byPlace) && placed.estimated, `${placed.weights}`)
+  assert.ok(weightsNear(placed.weights, byPlace) && placed.estimated, `${placed.weights}`)
   // A way across the sky: no surface of the pixel's.
   const hole = pick((x) => (x >= 15 && x < 17 ? 0 : 10), WHEEL)
   assert.ok(hole.estimated, 'the sky between them')
@@ -90,20 +88,23 @@ test('a probe on the pixel’s surface, flat or turning, stays its whole light, 
   ] as const) {
     const picked = pick(screen, WHEEL)
     assert.deepEqual([picked.valid, picked.estimated], [true, false], name)
-    assert.ok(close(picked.weights, [0, 1, 0, 0]), `${name}: ${picked.weights}`)
+    assert.ok(weightsNear(picked.weights, [0, 1, 0, 0]), `${name}: ${picked.weights}`)
   }
 })
 
 test('any other pixel reads its probes as before: several weigh, a sheet, no other lit', () => {
   // Two corners hold the weights: normalised as before, the step aside.
   const two = pick(step, { ...WHEEL, w: [0.1, 0.18, 0, 0] })
-  assert.ok(close(two.weights, [0.1 / 0.28, 0.18 / 0.28, 0, 0]) && !two.estimated, `${two.weights}`)
+  assert.ok(
+    weightsNear(two.weights, [0.1 / 0.28, 0.18 / 0.28, 0, 0]) && !two.estimated,
+    `${two.weights}`,
+  )
   // The pixel of a sheet lit from its back weighs its probes by its own scale: untouched.
   const sheet = pick(step, WHEEL, true)
-  assert.ok(close(sheet.weights, [0, 1, 0, 0]) && !sheet.estimated, `${sheet.weights}`)
+  assert.ok(weightsNear(sheet.weights, [0, 1, 0, 0]) && !sheet.estimated, `${sheet.weights}`)
   // No other probe round it on a lit surface: the one it rests on, as before.
   const alone = pick(step, { ...WHEEL, near: [0, 0.36, 0, 0] })
-  assert.ok(close(alone.weights, [0, 1, 0, 0]) && !alone.estimated, `${alone.weights}`)
+  assert.ok(weightsNear(alone.weights, [0, 1, 0, 0]) && !alone.estimated, `${alone.weights}`)
   // A corner under a 256th of the sum beside it: still one probe the weights rest on.
   const trace = pick(step, { ...WHEEL, w: [0.0006, 0.18, 0, 0] })
   assert.ok(trace.estimated, `${trace.weights}`)
