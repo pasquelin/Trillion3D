@@ -14,6 +14,23 @@ export function blendItem(fields: object, transmissive = false) {
   return { surface: surfaceOf(surface), transmissive } as unknown as BlendGpuItem
 }
 
+/** Stages that note in `started`, in order, their name when started and `<name> asked` when asked. */
+export const loggedStages = (started: string[]) => (name: string) => ({
+  start: () => void started.push(name),
+  ask: () => void started.push(`${name} asked`),
+})
+
+/** An encoder no call may touch: any of its members throws. */
+export const unusedEncoder = () =>
+  new Proxy(
+    {},
+    {
+      get: () => {
+        throw new Error('the encoder is used')
+      },
+    },
+  ) as GPUCommandEncoder
+
 /** One item per blending mode and one that transmits, last, each surface with `fields` besides:
  *  every blend set, the routed ones and the transmissive stages. */
 export const everyBlending = (fields: object = {}) =>

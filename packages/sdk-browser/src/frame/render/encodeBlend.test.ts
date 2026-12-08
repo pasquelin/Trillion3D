@@ -24,6 +24,7 @@ import { encodeFrontPass } from '../../blend/frontPass.ts'
 import { frontStamp } from '../../lighting/reflections/frontLayer.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { translucencyPassBit as bit } from '../../blend/translucencyPasses.ts'
+import { unusedEncoder } from '../../blend/blendItems.fixture.ts'
 
 /** A runtime drawing a pool of each of `passes`, 20 m ahead of the camera, whose draw records the pass
  *  it was asked. */
@@ -195,17 +196,6 @@ test('the lists of the lights are made before the surface atlas is updated, and 
     'the unlit view skips the lists and the shadows, follows its lights, and does not leave before the cache',
   )
 })
-
-/** An encoder any use of which throws. */
-const unusedEncoder = () =>
-  new Proxy(
-    {},
-    {
-      get: () => {
-        throw new Error('the encoder is used')
-      },
-    },
-  ) as GPUCommandEncoder
 
 test('the front pass drawn for this image is not drawn again', () => {
   const rt = {
