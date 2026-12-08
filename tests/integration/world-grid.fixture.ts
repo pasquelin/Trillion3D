@@ -18,17 +18,36 @@ export const compiler = fileURLToPath(
 const execFileAsync = promisify(execFile)
 
 /** Runs the native compiler with `args` in `root`, off the event loop so a test timeout can fire. */
-export async function runCompiler(root: string, args: string[]) {
+async function runCompiler(root: string, args: string[]) {
   await execFileAsync(compiler, args, { cwd: root, maxBuffer: Infinity })
 }
 
-/** Compiles `gltf` under `root` with this checkout's native compiler; returns its pointer file. */
-export async function compiled(root: string, { gltf, bin }: { gltf: object; bin: Buffer }) {
+/** How a source is cooked: its files' `name`, the job's memory budget in MB and its
+ *  simplification. */
+type Cook = { name?: string; ramBudgetMb?: number; simplification?: string }
+
+/** Compiles `gltf` under `root` with this checkout's native compiler, as `cook` says; returns its
+ *  pointer file. */
+export async function compiled(
+  root: string,
+  { gltf, bin }: { gltf: object; bin: Uint8Array },
+  { name = 'world', ramBudgetMb = 256, simplification = 'none' }: Cook = {},
+) {
   const source = join(root, 'source')
   await mkdir(source, { recursive: true })
-  await writeFile(join(source, 'world.gltf'), JSON.stringify(gltf))
-  await writeFile(join(source, 'world.bin'), bin)
-  const args = ['source', 'cache', 'full', '150000', '2', '256', '../../../../source/', 'none']
+  await writeFile(join(source, `${name}.gltf`), JSON.stringify(gltf))
+  await writeFile(join(source, `${name}.bin`), bin)
+  const budget = String(ramBudgetMb)
+  const args = [
+    'source',
+    'cache',
+    'full',
+    '150000',
+    '2',
+    budget,
+    '../../../../source/',
+    simplification,
+  ]
   await runCompiler(root, args)
   return pathToFileURL(join(root, 'cache/native/full/manifest.json'))
 }
