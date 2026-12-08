@@ -278,6 +278,27 @@ export const preparedPipeline = (
   owner?: object,
 ) => prepared(device, descriptor, (d) => buildRenderPipeline(device, d, owner))
 
+/** A fullscreen pipeline (`fullscreenDescriptor`) prepared off the frame, asked first where `asked` says so (the frames wait for it),
+ *  its compile started now and a refusal told to `failed`. */
+export function startedFullscreenPipeline(
+  device: GPUDevice,
+  module: GPUShaderModule,
+  bind: GPUBindGroupLayout | readonly GPUBindGroupLayout[],
+  entryPoint: string,
+  targets: GPUColorTargetState[],
+  label: string,
+  failed: (error: unknown) => void,
+  asked = false,
+) {
+  const made = preparedPipeline(
+    device,
+    fullscreenDescriptor(device, module, bind, entryPoint, targets, label),
+  )
+  if (asked) made.ask()
+  made.prepare().catch(failed)
+  return made
+}
+
 /** A render pipeline prepared off the frame (`prepared`) whose descriptor is made at its first
  *  compile (`make`) — a module nothing draws with yet is never made —, named `label` meanwhile,
  *  kept by its device for `owner` where one is named (`releasePipelines`). */
