@@ -3,8 +3,7 @@
 //! compression and new compression are three ways of writing the same line — the golden proves
 //! it by comparing their pixels to the same reference.
 use super::super::image as registry;
-use super::{f32_pixels, fixture};
-use std::path::PathBuf;
+use super::{assert_ceiling, assert_claims, assert_refusals, f32_pixels};
 
 const MAX_ALLOC: u64 = 4 * 1024 * 1024;
 
@@ -47,29 +46,16 @@ fn the_three_writings_of_a_line_yield_the_reference_values() {
 // lets the engine fall back on its white; it interrupts no compilation.
 #[test]
 fn what_leaves_the_subset_comes_out_as_a_report_reason_never_as_a_panic() {
-    for extension in ["hdr", "rgbe", "pic", "HDR"] {
-        let path = PathBuf::from(format!("environnement.{extension}"));
-        let claimed = registry::by_extension(&path).expect("claimed");
-        assert_eq!(claimed.name(), "hdr", "{extension}");
-        assert_eq!(claimed.mime(), "image/vnd.radiance");
-    }
-    for (name, reason) in [
-        ("xyze.hdr", "hdr-format-unsupported"),
-        ("bottom-up.hdr", "hdr-orientation-unsupported"),
-        ("truncated.hdr", "hdr-data-truncated"),
-    ] {
-        let bytes = fixture("hdr", name);
-        assert_eq!(
-            registry::by_head(&bytes).map(|d| d.name()),
-            Some("hdr"),
-            "{name}: the signature remains that of a Radiance"
-        );
-        assert_eq!(
-            registry::decode(&bytes, MAX_ALLOC).err(),
-            Some(reason),
-            "{name}"
-        );
-    }
+    assert_claims("hdr", "image/vnd.radiance", &["hdr", "rgbe", "pic", "HDR"]);
+    assert_refusals(
+        "hdr",
+        MAX_ALLOC,
+        &[
+            ("xyze.hdr", "hdr-format-unsupported"),
+            ("bottom-up.hdr", "hdr-orientation-unsupported"),
+            ("truncated.hdr", "hdr-data-truncated"),
+        ],
+    );
     // Without a signature, the driver claims nothing: better an unknown format than bytes
     // stolen from a neighbour.
     assert!(registry::by_head(b"#?AUTRECHOSE\n").is_none());
@@ -79,11 +65,6 @@ fn what_leaves_the_subset_comes_out_as_a_report_reason_never_as_a_panic() {
 // variant. An image that does not fit is a named refusal, never an allocation attempted.
 #[test]
 fn the_allocation_ceiling_counts_sixteen_bytes_per_pixel() {
-    let bytes = fixture("hdr", "flat.hdr");
-    assert_eq!(
-        registry::decode(&bytes, 127).err(),
-        Some("hdr-image-too-large"),
-        "eight float pixels weigh one hundred and twenty-eight bytes"
-    );
-    assert!(registry::decode(&bytes, 128).is_ok(), "just enough room");
+    // Eight float pixels weigh one hundred and twenty-eight bytes.
+    assert_ceiling("hdr", "flat.hdr", 128, "hdr-image-too-large");
 }
