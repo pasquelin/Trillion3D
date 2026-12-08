@@ -86,31 +86,31 @@ function endedFrame(
 
 // Each case: the frame end's arguments (whether its encode throws, its view, the stamp its raster
 // drew), whether the queue takes it or its image is dropped unsubmitted, and what it leaves.
-type Ended = [throws: boolean, active: string, drawn: number]
+type Ended = readonly [throws: boolean, active: string, drawn: number]
 const KEPT = { previous: { mapCount: 4, sunBase: 0 }, kept: true, held: true, swaps: 1 }
 for (const { name, ended, submitted, left, why } of [
   {
     name: 'a frame end the queue takes is kept: its frame is the previous one, its pages and mask held',
-    ended: [false, '', 2] satisfies Ended,
+    ended: [false, '', 2] as const satisfies Ended,
     submitted: true,
     left: { ...KEPT, uncached: false },
   },
   {
     name: "a frame end reads the plan drawn by its stamp: a stamp a frame before left, its end never run, is not its own, though every frame's plan is the same record — its raster skipped, its lights start uncached",
-    ended: [false, '', 1] satisfies Ended,
+    ended: [false, '', 1] as const satisfies Ended,
     submitted: true,
     left: { ...KEPT, uncached: true },
   },
   {
     name: 'a frame end whose image is dropped unsubmitted leaves no frame the GPU never ran: its pages are forgotten',
-    ended: [false, '', 2] satisfies Ended,
+    ended: [false, '', 2] as const satisfies Ended,
     submitted: false,
     left: { previous: null, uncached: true, kept: false, held: false, swaps: 1 },
     why: 'no previous frame, every light uncached, no buffer read as the previous frame, the mask projected again',
   },
   {
     name: 'a frame end whose own encode throws, its image then dropped, is forgotten: it stands on the queue from its first step',
-    ended: [true, '', 2] satisfies Ended,
+    ended: [true, '', 2] as const satisfies Ended,
     submitted: false,
     left: { previous: null, uncached: true, kept: false, held: false, swaps: 0 },
     why: 'its hooks were set before the encode that threw: the pages are forgotten, nothing swapped',
