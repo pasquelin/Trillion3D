@@ -79,8 +79,8 @@ export function settled(bytes: readonly number[]) {
  *  runs met freed (`GCProfiler`). A run that allocates fills the young space within a round; the
  *  heap's growth alone then reads what the last scavenge left, not what was made, and where that
  *  scavenge falls moves with the young space's size, which V8 sets by the allocation rate it
- *  times: a loaded machine reads another number for the same code. Read with the collections, a round counts every byte made,
- *  however many fell in it. */
+ *  times: a loaded machine reads another number for the same code. Read with the collections, a
+ *  round counts every byte made, however many fell in it. */
 function allocatedBy(body: (i: number) => void) {
   const profiler = new v8.GCProfiler()
   profiler.start()
