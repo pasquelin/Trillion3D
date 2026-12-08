@@ -98,3 +98,17 @@ export const history = (radiance: number, spread: number, count: number): Texel 
   radiance * radiance + spread * spread,
   count,
 ]
+
+/** A pixel whose history holds `count` images, its spread `spread` (none: quiet), its neighbours twice as bright: what it reflects
+ *  and how many neighbours it read. */
+export function reflected(rough: number, count: number, spread = 0, more: object = {}) {
+  const read: number[][] = []
+  const value = filtered({
+    own: history(0.5, spread, count),
+    other: history(2, 0, 12),
+    rough,
+    read,
+    ...more,
+  })
+  return { value, reads: read.length }
+}

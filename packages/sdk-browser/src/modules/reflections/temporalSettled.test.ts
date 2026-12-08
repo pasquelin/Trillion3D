@@ -55,7 +55,7 @@ interface Run {
   light?: (k: number) => number
   layer?: number
   word?: number
-  drawn?: number[]
+  drawn?: readonly number[]
 }
 
 /** What the pixel stores image after image, its history the one it stored the image before; its window, the pixels round it whose rays
@@ -125,25 +125,28 @@ test('at rest, a hit whose motion is not known settles as a still one; a hit fol
   assert.ok(images({ rough: 0, images: 60, motion: followed }).every((one) => one.count <= 2))
 })
 
-test('the front surface settles where no see-through surface moves by itself, though something else in the image does; where one may, it keeps its law (#1598)', () => {
-  // The view's third bit (`reflectionFrontStill`): a car drives below the glass, whose panes stand.
-  assert.equal(images({ rough: 0, images: 200, layer: 1, word: 4 }).at(-1)!.count, 96)
-  const unsaid = images({ rough: 0, images: 60, layer: 1 })
-  assert.ok(
-    unsaid.every((one) => one.count <= 2),
-    `${unsaid.map((one) => one.count)}`,
-  )
-})
-
-test('the front surface settles where its layer drew no motion of its own, though a car’s window beside it drives; a pane that moves keeps its law (#1598)', () => {
+for (const [name, word, moving] of [
+  // The view's third bit (`reflectionFrontStill`): a car drives below the glass, whose panes stand; unsaid, a see-through surface may move.
+  [
+    'the front surface settles where no see-through surface moves by itself, though something else in the image does; where one may, it keeps its law (#1598)',
+    4,
+    {},
+  ],
   // The view's fourth bit alone (`frontStillAt`): the layers' motion the last image drew is their own, a see-through surface moves.
-  assert.equal(images({ rough: 0, images: 200, layer: 1, word: 8 }).at(-1)!.count, 96)
-  const moving = images({ rough: 0, images: 60, layer: 1, word: 8, drawn: [0.5, 0] })
-  assert.ok(
-    moving.every((one) => one.count <= 2),
-    `${moving.map((one) => one.count)}`,
-  )
-})
+  [
+    'the front surface settles where its layer drew no motion of its own, though a car’s window beside it drives; a pane that moves keeps its law (#1598)',
+    8,
+    { word: 8, drawn: [0.5, 0] },
+  ],
+] as const)
+  test(name, () => {
+    assert.equal(images({ rough: 0, images: 200, layer: 1, word }).at(-1)!.count, 96)
+    const kept = images({ rough: 0, images: 60, layer: 1, ...moving })
+    assert.ok(
+      kept.every((one) => one.count <= 2),
+      `${kept.map((one) => one.count)}`,
+    )
+  })
 
 test('a light quartered under a settled mirror is held by the clamp at once: its count cut to the setting’s before its trust, then to its law, its light gone down', () => {
   const quartered = (rough: number) =>

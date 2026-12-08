@@ -24,19 +24,25 @@ function next(count: number, moved: boolean): Stored {
   })
 }
 
-test('the history a restart wrote, counting none, is one image of the next: the fresh light blended in at a half, at rest and in motion', () => {
-  for (const moved of [false, true]) {
-    const what = moved ? 'in motion' : 'at rest'
-    const pixel = next(0, moved)
-    assert.equal(pixel.count, 2, what)
-    near(pixel.light[0]!, (0.45 + 0.5) / 2, what)
-  }
-})
-
-test('a history of more images counts as it did: eleven and this one', () => {
-  for (const moved of [false, true]) {
-    const pixel = next(11, moved)
-    assert.equal(pixel.count, 12, moved ? 'in motion' : 'at rest')
-    near(pixel.light[0]!, 0.45 + (0.5 - 0.45) / 12, moved ? 'in motion' : 'at rest')
-  }
-})
+for (const [name, count, counts, light] of [
+  [
+    'the history a restart wrote, counting none, is one image of the next: the fresh light blended in at a half, at rest and in motion',
+    0,
+    2,
+    (0.45 + 0.5) / 2,
+  ],
+  [
+    'a history of more images counts as it did: eleven and this one',
+    11,
+    12,
+    0.45 + (0.5 - 0.45) / 12,
+  ],
+] as const)
+  test(name, () => {
+    for (const moved of [false, true]) {
+      const what = moved ? 'in motion' : 'at rest'
+      const pixel = next(count, moved)
+      assert.equal(pixel.count, counts, what)
+      near(pixel.light[0]!, light, what)
+    }
+  })

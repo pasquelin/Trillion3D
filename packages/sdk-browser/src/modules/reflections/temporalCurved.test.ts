@@ -93,6 +93,9 @@ test('a curved mirror’s read holds the images that keep it within half a pixel
   assert.equal(read(camera, image, [-2, -2], 0.3).images, 1)
 })
 
+/** The point of a flat panel 2 m down at the pixel `at`, its pixels 1 cm apart round (32, 16). */
+const panelAt = (at: number[]) => [(at[0]! - 32) * 0.01, (at[1]! - 16) * 0.01, 2]
+
 /** The mirror's neighbours as the tests write them: its point `P0` at the pixel (32, 16) seen from `V0`, and, for each neighbour,
  *  its point and its lobe's normal (`side`), the base normal `base` beside it. */
 function mirrorOf(
@@ -128,7 +131,7 @@ test('a mirror’s power along each axis is 2 · its curvature · the hit, its l
   near(mirrorOf(half).bend[0]!, 0, 'the side nearer flat')
   // A coated flat panel whose base normal lies 3e-4 rad off its coat's: its coats agree, flat, though the base would read a power.
   const coated = (at: number[]) => ({
-    point: [(at[0]! - 32) * 0.01, (at[1]! - 16) * 0.01, 2],
+    point: panelAt(at),
     normal: [0, 0, 1],
   })
   assert.deepEqual(mirrorOf(coated, 20, unit([3e-4, 0, 1])).bend.map(Math.abs), [0, 0])
@@ -138,7 +141,7 @@ test('the plane a mirror’s hit’s texels are held to is its geometry’s, the
   // A floor's points, its lobe's normal 10° off by a ripple: the plane's normal is the floor's.
   const tilt = unit([Math.sin(0.17), 0, Math.cos(0.17)])
   const rippled = (at: number[]) => ({
-    point: [(at[0]! - 32) * 0.01, (at[1]! - 16) * 0.01, 2],
+    point: panelAt(at),
     normal: tilt,
   })
   const { normal } = mirrorOf(rippled)
