@@ -3,6 +3,7 @@
 import { box, cylinder } from '../../world/geometry/basic.ts'
 import { Material } from '../../world/material/material.ts'
 import { Mesh } from '../../world/object/mesh.ts'
+import { Group } from '../../world/object/object3d.ts'
 import type { PhysicsMaterialPreset } from '../index.ts'
 import { CommandWriter } from '../commands.ts'
 import type { Vehicle } from './vehicle.ts'
@@ -32,6 +33,19 @@ export function rig(at: readonly (readonly number[])[], body = new Mesh(box(2, 0
   return { body, wheels: at.map((place) => wheelOn(body, place)) }
 }
 /** A ground of `matter` a test's vehicle stands on — a box of side 1 —, its body `type`. */
+/** `rig` at `at` whose wheels stand as bare hubs: a group at each wheel's place, no geometry to
+ *  size it. */
+export function bareRig(at: readonly (readonly number[])[]) {
+  const { body, wheels } = rig(at)
+  const hubs = wheels.map((wheel) => {
+    const hub = new Group()
+    hub.position.copy(wheel.position)
+    body.add(hub)
+    return hub
+  })
+  return { body, hubs }
+}
+
 export function ground(matter: PhysicsMaterialPreset, type: 'static' | 'dynamic' = 'static') {
   const mesh = new Mesh(box(1, 1, 1), new Material('meshStandard', { physics: matter }))
   mesh.physics = { type }
