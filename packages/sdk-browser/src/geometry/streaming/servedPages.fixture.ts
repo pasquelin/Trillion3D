@@ -24,8 +24,15 @@ export function servedRanges(t: TestContext, file: Uint8Array, gate?: Promise<vo
     const range = (init?.headers as Record<string, string>).Range
     asked.push(range)
     if (gate) await gate
-    const [from, to] = range.slice('bytes='.length).split('-').map(Number)
-    return new Response(file.slice(from, to + 1), { status: 206 })
+    return rangeAnswer(file, range)
   })
   return asked
+}
+
+/** What a server that honours Range answers for `range` of `file`: its bytes, or the whole file
+ *  where none is asked. */
+export function rangeAnswer(file: Uint8Array, range: string | null) {
+  if (!range) return new Response(file)
+  const [from, to] = range.slice('bytes='.length).split('-').map(Number)
+  return new Response(file.slice(from, to + 1), { status: 206 })
 }
