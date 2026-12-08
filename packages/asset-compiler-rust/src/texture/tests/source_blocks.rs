@@ -76,6 +76,45 @@ fn a_bc7_base_colour_keeps_its_blocks_in_its_level_file() {
     assert_eq!(written, tile_records(&blocks, 128, 128, BLOCK_CELL));
 }
 
+// Behaviour: a DDS that stores its whole chain keeps every level of whole blocks as the file holds
+// them: the level files of a level wider than a tile — its records cut with their gutters — and
+// every level of the tail, end to end; the levels under a block's side are not whole blocks.
+#[test]
+fn a_bc7_chain_keeps_every_whole_level_across_its_tiles_and_its_tail() {
+    let dir = scratch("texture-preview", "source-blocks-bc7-chain");
+    let side = 512u32;
+    let levels: Vec<Vec<u8>> = (0..10u32)
+        .map(|level| {
+            let blocks = (side >> level).max(1).div_ceil(4);
+            noise((blocks * blocks) as usize, 37 + level, true)
+        })
+        .collect();
+    fs::write(dir.join("leaf.dds"), dds(98, side, 10, &levels.concat())).expect("write");
+    let g = json!({
+        "materials": [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}],
+        "meshes": [{"primitives": [{"attributes": {}, "material": 0}]}],
+        "textures": [{"source": 0}],
+        "images": [{"uri": "leaf.dds"}],
+    });
+    let (previews, _) = stage_scene(&dir, &g);
+    let preview = &previews[0];
+    // 512, 256 and 128 in level files, 64 down to 1 in the tail.
+    assert_eq!(preview.baked_levels, 3);
+    for (level, blocks) in levels.iter().enumerate().take(3) {
+        let texels = side >> level;
+        let written = level_file(&dir, &preview.sha256, AtlasKind::Color, level as u32, "bc7");
+        assert_eq!(
+            written,
+            tile_records(blocks, texels, texels, BLOCK_CELL),
+            "level {level}"
+        );
+    }
+    // 64 × 64 down to 4 × 4: the tail's whole levels, the file's own blocks end to end.
+    let whole = levels[3..8].concat();
+    assert_eq!(preview.blocks[0].len(), whole.len() + 2 * 16);
+    assert_eq!(&preview.blocks[0][..whole.len()], &whole[..]);
+}
+
 #[test]
 fn a_bc5_normal_map_keeps_its_stored_levels_down_to_the_tail() {
     let dir = scratch("texture-preview", "source-blocks-bc5");
