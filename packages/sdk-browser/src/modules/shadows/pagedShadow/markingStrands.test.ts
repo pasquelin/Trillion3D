@@ -6,6 +6,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { storageBufferCount } from '../../../gpu/core/stageLimits.fixture.ts'
 import { pipelinesSettled } from '../../../lighting/deferred/compileLedger.ts'
 import { PAGED_SHADOW_DEFAULT_SHADOWS } from '../../../lighting/shadows/pagedShadow/mapSettings.ts'
 import { pagedShadowMarkingPipes, type PagedShadowMarkingFrame } from './markingPass.ts'
@@ -61,18 +62,14 @@ test('past the pixel, the strands’ kernel is the surfaces’ but for the back-
   assert.equal(pastPixel(strands), pastPixel(surfaces))
 })
 
-/** The storage buffers a pipe's groups bind, of every stage. */
-const storageBuffers = (groups: readonly GPUBindGroupLayout[]) =>
-  groups
-    .flatMap((g) => [...(g as unknown as GPUBindGroupLayoutDescriptor).entries])
-    .filter((e) => e.buffer && e.buffer.type !== 'uniform').length
-
 test('the strands’ pass holds the eight storage buffers a stage is given at least, the counts bound as a uniform', () => {
   const { device } = fakeDevice({ limits: { maxStorageBufferBindingSize: 1 << 27 } })
   const pipes = pagedShadowMarkingPipes(device, layout)
-  assert.equal(storageBuffers(pipes.pixels(false, false, false, 'strands').groups), 8)
-  assert.equal(storageBuffers(pipes.pixels(false, false, true, 'strands').groups), 8)
-  assert.equal(storageBuffers(pipes.pixels().groups), 7, 'the surfaces’')
+  const storage = ({ groups }: { groups: readonly GPUBindGroupLayout[] }) =>
+    storageBufferCount({ bindGroupLayouts: groups })
+  assert.equal(storage(pipes.pixels(false, false, false, 'strands')), 8)
+  assert.equal(storage(pipes.pixels(false, false, true, 'strands')), 8)
+  assert.equal(storage(pipes.pixels()), 7, 'the surfaces’')
 })
 
 test('the strands are marked after the surfaces, from the pixels or the froxels: one indirect dispatch at the list of all the tiles', async () => {
