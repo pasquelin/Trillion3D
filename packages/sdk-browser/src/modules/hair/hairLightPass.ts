@@ -3,6 +3,7 @@ import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { oncePerSharedDevice } from '../../gpu/core/deviceTenure.ts'
 import { standInBuffer } from '../../gpu/core/standIns.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
+import type { WgslDecl } from '../../../../math/src/wgsl/decl.ts'
 import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
 import type { ContractKey } from '../../lighting/deferred/contractCuts.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
@@ -115,16 +116,28 @@ function makeLightPipeline(
   sampled: boolean,
 ) {
   const name = `${HAIR_STRANDS_PASS_PREFIX}light ${label}${sampled ? ' sampled' : ''}`
-  const module = device.createShaderModule({
-    label: name,
-    code: wgslModule(hairLightPassWgsl(key, sampled)),
-  })
-  const layout = device.createPipelineLayout({
-    bindGroupLayouts: [localLayout, hairLightLayout(device)],
-  })
+  const { module, layout } = lightProgram(
+    device,
+    name,
+    hairLightPassWgsl(key, sampled),
+    localLayout,
+  )
   return {
     first: lightPipeline(device, name, layout, module, 'hairLightMain'),
     next: lightPipeline(device, name, layout, module, 'hairLightMain', ADD_BLEND),
+  }
+}
+
+/** The module of a lighting program and its layout: `group0`, then the hair's group 1. */
+function lightProgram(
+  device: GPUDevice,
+  name: string,
+  program: WgslDecl,
+  group0: GPUBindGroupLayout,
+) {
+  return {
+    module: device.createShaderModule({ label: name, code: wgslModule(program) }),
+    layout: device.createPipelineLayout({ bindGroupLayouts: [group0, hairLightLayout(device)] }),
   }
 }
 
@@ -177,13 +190,7 @@ function makeSkyPipeline(
   label: string,
 ) {
   const name = `${HAIR_STRANDS_PASS_PREFIX}sky ${label}`
-  const module = device.createShaderModule({
-    label: name,
-    code: wgslModule(hairSkyPassWgsl(cubed)),
-  })
-  const layout = device.createPipelineLayout({
-    bindGroupLayouts: [indirectLayout, hairLightLayout(device)],
-  })
+  const { module, layout } = lightProgram(device, name, hairSkyPassWgsl(cubed), indirectLayout)
   return lightPipeline(device, name, layout, module, 'hairSkyMain', ADD_BLEND)
 }
 
