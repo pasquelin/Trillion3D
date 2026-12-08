@@ -16,7 +16,7 @@ function normalizeAxis(angle: number) {
   return clamped > 180 ? clamped - 360 : clamped
 }
 
-/**, its scalar path. */
+/** A z-up rotator in degrees as a quaternion, by the scalar path. */
 function zUpQuaternion([pitch, yaw, roll]: Rotator): Quat {
   const half = DEG_TO_RAD / 2
   const [sp, cp] = [Math.sin((pitch % 360) * half), Math.cos((pitch % 360) * half)]
