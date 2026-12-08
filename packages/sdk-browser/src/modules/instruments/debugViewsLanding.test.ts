@@ -14,7 +14,7 @@ import assert from 'node:assert/strict'
 import { draw, litSession, servedFamily, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
-import { heard } from '../shadows/shadowedWorld.fixture.ts'
+import { heard } from '../shadows/kit.fixture.ts'
 
 /** The view the test shows: its false colour paints the image the lit quad draws. */
 const VIEW = 'paged-shadow-map-shadow-casters'

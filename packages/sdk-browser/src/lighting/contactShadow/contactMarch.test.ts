@@ -22,7 +22,7 @@ import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { contactScope } from './contactScope.fixture.ts'
 import { LIGHT_SHADOWED } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import { contactShadowWgsl } from './contactShadowWgsl.ts'
-import { span } from '../../modules/shadows/contactShadow/bendKernel.fixture.ts'
+import { span } from '../../modules/shadows/kit.fixture.ts'
 
 /** The march's reads as `contactMarchWgsl.ts` ships them: eight steps, six halvings and two crossings weighed at most. */
 const STEPS = 8
