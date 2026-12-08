@@ -14,14 +14,19 @@ pub(in crate::tests) fn textured() -> (PathBuf, Options) {
 
 /// Compiles and returns the result with the `reuse` progress events it announced.
 pub(in crate::tests) fn compile_with_events(options: &Options) -> (Value, Vec<Value>) {
-    let events = std::sync::Mutex::new(Vec::new());
-    let result = compile(options, |event| {
-        if event["phase"] == "reuse" {
-            events.lock().expect("events").push(event);
-        }
-    })
-    .expect("compile");
-    (result, events.into_inner().expect("events"))
+    let (result, events) = announced(options);
+    let reuse = events.into_iter().filter(|event| event["phase"] == "reuse");
+    (result, reuse.collect())
+}
+
+/// Asserts the compile `second`, announcing `events`, is another product than `first`: another
+/// key, nothing reused.
+fn assert_another_product(first: &Value, (second, events): &(Value, Vec<Value>)) {
+    assert_ne!(second["key"], first["key"]);
+    assert!(
+        second["reused"].is_null() && events.is_empty(),
+        "{events:?}"
+    );
 }
 
 // Behaviour: the same inputs and options a second time reuse the folder — the
@@ -78,13 +83,9 @@ fn changed_source_recompiles() {
     let mut gltf = read_gltf(&options);
     gltf["nodes"] = json!([{"mesh":0}]);
     write_gltf(&options, &gltf, None);
-    let (second, events) = compile_with_events(&options);
-    assert_ne!(second["key"], first["key"]);
-    assert!(
-        second["reused"].is_null() && events.is_empty(),
-        "{events:?}"
-    );
-    assert!(second["metrics"]["clusterHierarchyPagesMs"].is_number());
+    let second = compile_with_events(&options);
+    assert_another_product(&first, &second);
+    assert!(second.0["metrics"]["clusterHierarchyPagesMs"].is_number());
     fs::remove_dir_all(root).expect("cleanup");
 }
 
@@ -98,12 +99,7 @@ fn changed_threshold_recompiles() {
         triangle_budget: 2,
         ..options.clone()
     };
-    let (second, events) = compile_with_events(&wider);
-    assert_ne!(second["key"], first["key"]);
-    assert!(
-        second["reused"].is_null() && events.is_empty(),
-        "{events:?}"
-    );
+    assert_another_product(&first, &compile_with_events(&wider));
     fs::remove_dir_all(root).expect("cleanup");
 }
 
