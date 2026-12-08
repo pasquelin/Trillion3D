@@ -41,9 +41,9 @@ export const createCloudHazePass = (
     {
       air: cloudHazeAir(shape),
       cloud: cloudHazeLayoutEntries(),
-      code: cloudHazeProgram(shape).code,
-      entry: CLOUD_HAZE_ENTRY,
       label: 'Trillion3D cloud haze',
     },
     shape,
+    cloudHazeProgram(shape).code,
+    CLOUD_HAZE_ENTRY,
   )

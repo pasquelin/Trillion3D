@@ -55,11 +55,11 @@ export const createCloudEmptySpacePass = (
     {
       air: CLOUD_TRACE_AIR,
       cloud: cloudEmptySpaceLayoutEntries(),
-      code: emptySpaceProgram(corners, shape).code,
-      entry: CLOUD_EMPTY_SPACE_ENTRY,
       label: 'Trillion3D cloud empty space',
     },
     shape,
+    emptySpaceProgram(corners, shape).code,
+    CLOUD_EMPTY_SPACE_ENTRY,
   )
 
 /** `GPUTextureUsage`'s flags, written in the clear. */
