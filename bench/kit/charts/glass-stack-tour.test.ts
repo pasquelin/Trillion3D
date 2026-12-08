@@ -5,13 +5,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { Object3D } from '../../../packages/sdk-core/src/world/object/object3d.ts'
 import type { Vec3 } from './chart.ts'
-import { GLASS_STACK_STATIONS } from './glass-stack.ts'
+import { GLASS_STACK_STATIONS, glassStack } from './glass-stack.ts'
 import { glassStackBayX } from './glassStackGallery.ts'
 import { GLASS_STACK_ROLL, GLASS_STACK_SLIDE } from './glassStackMotion.ts'
 import { GLIDE_SECONDS, STAND_SECONDS, tourAt } from './hard.ts'
 import { norm, onScreen, sub } from './tourCheck.fixture.ts'
 import { sweptBoxes } from './tourSweep.fixture.ts'
-import { dressedGlass } from './glassStack.fixture.ts'
+import { panelled } from './charts.fixture.ts'
 
 /** The station of the tour whose aim is nearest `point`. */
 const stationAt = (point: Vec3) =>
@@ -65,7 +65,7 @@ test('the tour cuts from the frosted panes to above the coloured shadows, then g
 // Mutant: the station's eye left at the pane's height, 0.7 m over the ball and 0.5 m before it, red
 // on the ball under the frame.
 test('behind the sliding pane, the ball’s whole roll is in the frame and the pane at its middle', async (t) => {
-  const world = await dressedGlass(t)
+  const { world } = await panelled(t, glassStack)
   const slider = world.scene.getObjectByName('glassStack.slider')!
   const ball = world.scene.getObjectByName('glassStack.ball')!
   const view = stationAt(at(slider))
@@ -106,7 +106,7 @@ test('behind the sliding pane, the ball’s whole roll is in the frame and the p
 // Mutant: the station aimed across the bay at the wall, some 24° from the mirror's normal, red on
 // the angle.
 test('the mirror’s station looks at the wall’s mirror at a grazing angle, the mirror in frame', async (t) => {
-  const world = await dressedGlass(t)
+  const { world } = await panelled(t, glassStack)
   const mirror = world.scene.getObjectByName('glassStack.mirror')!
   const [halfX, halfY, halfZ] = halfOf(mirror)
   const face: Vec3 = [mirror.position.x, mirror.position.y, mirror.position.z + halfZ]
@@ -126,7 +126,7 @@ test('the mirror’s station looks at the wall’s mirror at a grazing angle, th
 
 /** The mirror bay's wall mirror and the glass before it, as laid: the face's middle and half sizes,
  *  and the middle of each glass whose kind lets light through — the ball, the pane, the bottle. */
-function mirrorBay(world: Awaited<ReturnType<typeof dressedGlass>>) {
+function mirrorBay(world: Awaited<ReturnType<typeof panelled>>['world']) {
   const mirror = world.scene.getObjectByName('glassStack.mirror')!
   const half = halfOf(mirror)
   const face: Vec3 = [mirror.position.x, mirror.position.y, mirror.position.z + half[2]]
@@ -145,7 +145,7 @@ function mirrorBay(world: Awaited<ReturnType<typeof dressedGlass>>) {
 // Mutant: the facing station dropped, the grazing one alone in the bay, red on the glass that the
 // station before it never shows in the mirror.
 test('the mirror bay faced shows each glass in the mirror, and some directly, before the grazing view', async (t) => {
-  const world = await dressedGlass(t)
+  const { world } = await panelled(t, glassStack)
   const { face, half, glass } = mirrorBay(world)
   assert.equal(glass.length, 3, 'the ball, the pane and the bottle')
   const grazing = aimedAt(face)
@@ -180,7 +180,7 @@ const outside = (point: Vec3, { min, max }: { min: Vec3; max: Vec3 }) =>
 // whose sweep the glide from the facing view passes 7 cm from and the glide on to the whole
 // gallery goes through.
 test('the glides into, through and out of the mirror bay keep half a metre from all it lays', async (t) => {
-  const world = await dressedGlass(t)
+  const { world } = await panelled(t, glassStack)
   const { face } = mirrorBay(world)
   const grazing = aimedAt(face)
   const k = GLASS_STACK_STATIONS.indexOf(grazing)
