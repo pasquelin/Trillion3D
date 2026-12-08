@@ -1,6 +1,5 @@
 import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { screenPassGroup } from '../../diagnostic/see/screenPass.ts'
-import { bufferEntries } from '../../gpu/core/computeBindings.ts'
 import { preparedPipelines } from '../../gpu/core/preparedPipelines.ts'
 import type { ResourceAllocator } from '../../gpu/core/resourceAllocator.ts'
 import { compactWgsl, NODE_ARGS_WGSL } from './compactionWgsl.ts'
@@ -92,10 +91,7 @@ export interface HairNodes {
 /** The bind group of the dispatch over the stored samples. */
 const argsBinds = () =>
   boundGroups<HairNodes, undefined, undefined>(1, (device, pipeline, nodes) =>
-    device.createBindGroup({
-      layout: pipeline.getBindGroupLayout(0),
-      entries: bufferEntries([nodes.nodeCounter, nodes.nodeArgs]),
-    }),
+    screenPassGroup(device, pipeline, [{ buffer: nodes.nodeCounter }, { buffer: nodes.nodeArgs }]),
   )
 
 /** The buffers of compacted samples with room for `capacity`, named to `allocator`; `readback` is the
