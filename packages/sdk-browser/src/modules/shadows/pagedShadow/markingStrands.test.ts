@@ -11,7 +11,7 @@ import { pipelinesSettled } from '../../../lighting/deferred/compileLedger.ts'
 import { PAGED_SHADOW_DEFAULT_SHADOWS } from '../../../lighting/shadows/pagedShadow/mapSettings.ts'
 import { pagedShadowMarkingPipes, type PagedShadowMarkingFrame } from './markingPass.ts'
 import { pagedShadowPixelPageMarkingWgsl } from '../../../lighting/shadows/pagedShadow/markingWgsl.ts'
-import { recordingMarking } from './markingRecorder.fixture.ts'
+import { markingView, oneBinFrame, recordingMarking } from './markingRecorder.fixture.ts'
 import { pagedShadowLayout } from '../../../lighting/shadows/pagedShadow/layout.ts'
 import { FROXEL_MARK_ENTRY } from './froxel/froxelMarkWgsl.ts'
 
@@ -91,42 +91,20 @@ test('the strands are marked after the surfaces, from the pixels or the froxels:
     tiles: storage('tiles'),
     dispatchArgs: buffer('dispatch', GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT),
   }
-  const bin = { offset: 0, count: 1 },
-    none = { offset: 0, count: 0 }
   const frame = (froxels: boolean) =>
     ({
-      mapCount: 1,
-      claimed: 1,
-      singleMaps: 1,
-      perspective: true,
-      perPage: {
-        ids: new Uint32Array(2),
-        all: [bin, none, none, none],
-        directionalOnly: [bin, none, none, none],
-      },
+      ...oneBinFrame(),
       settings: {
         ...PAGED_SHADOW_DEFAULT_SHADOWS,
         shadowMarkPixelPages: true,
         shadowMarkPagesUseFroxels: froxels,
       },
       view: {
+        ...markingView(16, storage),
         depth: view('depth32float'),
         normalRough: view('rgba16float'),
         flags: view('r32uint'),
         view: buffer('view', GPUBufferUsage.UNIFORM),
-        gridCells: 0,
-        viewRectMin: [0, 0],
-        viewSize: [16, 16],
-        sunMapCount: 1,
-        viewToClip: new Float32Array(16),
-        viewToShifted: new Float32Array(16),
-        originShift: [0, 0, 0],
-        ...{
-          directLights: storage('lights'),
-          tileLights: storage('tileLights'),
-          lightGrid: storage('grid'),
-        },
-        ...{ lightPagedShadowIds: storage('ids'), sunMapIds: storage('suns') },
         hair,
       },
     }) as unknown as PagedShadowMarkingFrame
