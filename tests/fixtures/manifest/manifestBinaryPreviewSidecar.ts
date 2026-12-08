@@ -1,5 +1,5 @@
-// The preview tests' sidecar bench: a manifest of previews encoded, its preview words reachable on
-// the finished buffer, and the refusal a lying sidecar must meet.
+// The sidecar tests' bench: a manifest encoded — one of previews for the preview tests —, its
+// preview words reachable on the finished buffer, and the refusal a lying sidecar must meet.
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { BINARY, sha } from './manifestBinary.ts'
@@ -27,14 +27,14 @@ function manifestWith(previews: TexturePreview[]): ClusterManifest {
     texturePreviews: previews,
   } as ClusterManifest
 }
-/** `previews` encoded into a slim manifest, its sidecar buffer and the pixel column's own file
- *  where `pixelsUrl` names one, at `version` when given. */
-function encoded(previews: TexturePreview[], version?: number, pixelsUrl?: string) {
+/** `manifest` encoded into a slim manifest (its sidecar's fingerprint filled), its sidecar buffer
+ *  and the pixel column's own file where `pixelsUrl` names one, at `version` when given. */
+export function encodedManifest(manifest: ClusterManifest, version?: number, pixelsUrl?: string) {
   const {
     manifest: slim,
     binary,
     pixels,
-  } = encodeManifestBinary(manifestWith(previews), {
+  } = encodeManifestBinary(manifest, {
     ...BINARY,
     version,
     ...(pixelsUrl === undefined ? {} : { pixelsUrl }),
@@ -50,13 +50,17 @@ function encoded(previews: TexturePreview[], version?: number, pixelsUrl?: strin
 }
 /** `previews` encoded into a slim manifest and its sidecar buffer, at `version` when given. */
 export function encode(previews: TexturePreview[], version?: number) {
-  const { slim, buffer } = encoded(previews, version)
+  const { slim, buffer } = encodedManifest(manifestWith(previews), version)
   return { slim, buffer }
 }
 /** `previews` encoded with the pixel column in its own file: the slim manifest naming it (its
  *  fingerprint filled), the sidecar buffer with an empty column, and the file's bytes. */
 export function encodeExternal(previews: TexturePreview[], version?: number) {
-  const { slim, buffer, pixels } = encoded(previews, version, 'preview-pixels.bin')
+  const { slim, buffer, pixels } = encodedManifest(
+    manifestWith(previews),
+    version,
+    'preview-pixels.bin',
+  )
   const file = slim.binary.texturePreviewPixels
   if (file) file.sha256 = createHash('sha256').update(pixels!).digest('hex')
   return { slim, buffer, pixels: pixels! }
