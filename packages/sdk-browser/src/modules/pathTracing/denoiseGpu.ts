@@ -1,4 +1,5 @@
 import { DN_FINGERPRINT_BYTES } from './denoiseResolveWgsl.ts'
+import { destroyAll } from '../../gpu/core/errorScope.ts'
 import { DN_MIPS, DN_SLICES, denoiseMips } from './denoiseParams.ts'
 import {
   arrayLevelView,
@@ -273,7 +274,7 @@ export class DenoiseGpu {
   }
 
   destroy() {
-    for (const resource of this.made) resource.destroy()
+    destroyAll(this.made)
     this.made.length = 0
   }
 }
