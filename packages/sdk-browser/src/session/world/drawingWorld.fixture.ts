@@ -28,12 +28,15 @@ export type PageWorldOptions = Omit<WorldOptions, 'interactive' | 'device'>
 export const pageWorld = (gpu: ReturnType<typeof fakeDevice>, options: PageWorldOptions = {}) =>
   createWorld(canvasOf(gpu.device), { ...options, interactive: false, device: gpu.device })
 
-/** A world that draws: `createWorld` on a mock device, its page leading it, disposed after `t`. */
-export function drawingWorld(t: TestContext) {
-  const world = pageWorld(quietPage(t), { fixedTimeStep: STEP_MS })
+/** A world `pageWorld` makes with `options` on the quiet page of `t` (`quietPage`), disposed after it. */
+export function quietWorld(t: TestContext, options: PageWorldOptions = {}) {
+  const world = pageWorld(quietPage(t), options)
   t.after(() => world.dispose())
   return world
 }
+
+/** A world that draws: `createWorld` on a mock device, its page leading it, disposed after `t`. */
+export const drawingWorld = (t: TestContext) => quietWorld(t, { fixedTimeStep: STEP_MS })
 
 /** One frame asked of `world`, waited for until its hooks heard it — `what` said where they never
  *  did: a world that draws may draw it once its session can. */
