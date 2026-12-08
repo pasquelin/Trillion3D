@@ -5,43 +5,11 @@ import { mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { repositoryFiles } from '../git/repository-files.ts'
-import {
-  changedTypeErrors,
-  excludes,
-  parseProject,
-  projectProgram,
-  readsDist,
-  tsProjects,
-  typeErrors,
-} from './ts-projects.ts'
+import { changedTypeErrors, excludes, parseProject, readsDist, tsProjects } from './ts-projects.ts'
 import { REPOSITORY_ROOT } from '../git/repository-files.ts'
 
 const refuse = () => assert.fail('no owner reads dist/: nothing to build')
 const project = (name: string) => parseProject(resolve(REPOSITORY_ROOT, name))
-
-// A browser proof handed `page.evaluate` a `string[]` where its callback takes a
-// `[string, string]`; `check:changed` let it through, and CI's `check:tools-types` refused it.
-const proof = (names: string) => `import type { Page } from 'playwright';
-export async function pair(page: Page, names: ${names}): Promise<string> {
-  return page.evaluate(([a, b]: [string, string]) => a + b, names);
-}
-`
-
-function errorsOf(names: string): string[] {
-  const file = resolve(REPOSITORY_ROOT, 'tests/gpu/renders/pair.gpu.ts')
-  const tools = project('tsconfig.tools.json')
-  return typeErrors(projectProgram(tools, [file], new Map([[file, proof(names)]])), REPOSITORY_ROOT)
-}
-
-test('the changed-files gate refuses a type error in a changed GPU proof', () => {
-  const errors = errorsOf('string[]')
-  assert.equal(errors.length, 1, errors.join('\n'))
-  assert.match(
-    errors[0]!,
-    /^tests\/gpu\/renders\/pair\.gpu\.ts\(3,.*'string\[\]' is not assignable to type '\[string, string\]'/s,
-  )
-  assert.deepEqual(errorsOf('[string, string]'), [], 'the same proof, typed right, passes')
-})
 
 test('a changed TypeScript file no project type-checks is an error, not a skip', () => {
   assert.deepEqual(changedTypeErrors(REPOSITORY_ROOT, [], [], refuse), [])
@@ -82,7 +50,13 @@ test('the projects are the tracked tsconfig files', () => {
 function workspace(files: Record<string, string>, projects: Record<string, string[]>): string {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'ts-projects-')))
   for (const [name, text] of Object.entries(files)) writeFileSync(join(root, name), text)
-  const options = { types: [], noEmit: true, module: 'nodenext', allowImportingTsExtensions: true }
+  const options = {
+    strict: true,
+    types: [],
+    noEmit: true,
+    module: 'nodenext',
+    allowImportingTsExtensions: true,
+  }
   for (const [name, listed] of Object.entries(projects))
     writeFileSync(
       join(root, `tsconfig.${name}.json`),
@@ -183,5 +157,29 @@ test('a project that lists a changed file is read and checked by one tsc; only t
       ['tsconfig.b.json', '--listFilesOnly'],
       ['tsconfig.a.json', '--noEmit', '--listFiles'],
     ]),
+  )
+})
+
+// A browser proof handed `page.evaluate` a `string[]` where its callback takes a
+// `[string, string]`; `check:changed` let it through, and CI's `check:tools-types` refused it.
+const proof = (names: string) => `type Page = {
+  evaluate<A>(callback: (argument: A) => string, argument: A): Promise<string>
+}
+export async function pair(page: Page, names: ${names}): Promise<string> {
+  return page.evaluate(([a, b]: [string, string]) => a + b, names)
+}
+`
+
+test('the changed-files gate refuses a type error in a changed GPU proof, its message whole', () => {
+  inWorkspace({ 'pair.ts': proof('string[]') }, { tools: ['pair.ts'] }, (root) => {
+    const { errors } = gate(root, ['pair.ts'])
+    assert.equal(errors.length, 1, errors.join('\n---\n'))
+    assert.match(
+      errors[0]!,
+      /^pair\.ts\(5,\d+\): error TS2345: .*'string\[\]'.*'\[string, string\]'.*\n\s+\S/s,
+    )
+  })
+  inWorkspace({ 'pair.ts': proof('[string, string]') }, { tools: ['pair.ts'] }, (root) =>
+    assert.deepEqual(gate(root, ['pair.ts']).errors, [], 'the same proof, typed right, passes'),
   )
 })
