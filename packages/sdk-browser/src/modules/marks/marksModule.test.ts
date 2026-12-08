@@ -12,12 +12,7 @@ import {
   MARK_NODE_WORDS,
   NO_PREVIOUS,
 } from '../../../../sdk-core/src/modules/marks/ring/markLayout.ts'
-import {
-  draw,
-  drawnUntil as imagesUntil,
-  litSession,
-  servedFamily,
-} from '../../frame/slots/passSlot.fixture.ts'
+import { draw, drawnUntil, litSession, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 import { PASS_SLOTS } from '../../frame/slots/table.ts'
 import { DECALS_SLOT } from '../decals/engine.ts'
 import { createMarksGate } from './world/gate.ts'
@@ -40,10 +35,8 @@ function withStrip(store = createMarksGate()) {
   return store
 }
 
-/** Images of `session` drawn until `seen` reads true, two hundred at most, a millisecond between
- *  two so the program compiled meanwhile lands. */
-const drawnUntil = (session: { backend: Parameters<typeof draw>[0] }, seen: () => boolean) =>
-  imagesUntil(session, seen, 200)
+/** The images a test draws at most while the marks' program compiles. */
+const MOST_IMAGES = 200
 
 /** The marks' passes `session`'s device recorded. */
 const markPasses = (session: { passes(label: string): number }) =>
@@ -73,7 +66,7 @@ test('no word: a strip is laid over the surfaces in one draw, its code fetched b
   const { session, served } = markSession(t, withStrip())
   await session.backend.prepare()
   assert.ok(served.asked() > 0, 'its code asked')
-  await drawnUntil(session, () => markPasses(session) > 0)
+  await drawnUntil(session, () => markPasses(session) > 0, MOST_IMAGES)
   assert.ok(markPasses(session) > 0, 'laid over the surfaces')
 })
 
@@ -91,7 +84,7 @@ test('a world whose vehicles laid no mark asks nothing of them and holds nothing
 test('off: no mark drawn, all they held given back at once — the world’s ring too —; on again, drawn once a mark is laid', async (t) => {
   const { session, marks } = markSession(t, withStrip())
   await session.backend.prepare()
-  await drawnUntil(session, () => markPasses(session) > 0)
+  await drawnUntil(session, () => markPasses(session) > 0, MOST_IMAGES)
   const buffers = session.gpu.buffers.filter((buffer) => BUFFER.test(buffer.label ?? ''))
   assert.equal(buffers.length, 3, 'the view’s uniform, the nodes’ and the heads’ copies')
   // The module's stop, as its life writes it: the gate off, then what the session holds given back.
@@ -107,7 +100,7 @@ test('off: no mark drawn, all they held given back at once — the world’s rin
   assert.equal(markPasses(session), before, 'none drawn while off')
   marks.drawn = true
   withStrip(marks)
-  await drawnUntil(session, () => markPasses(session) > before)
+  await drawnUntil(session, () => markPasses(session) > before, MOST_IMAGES)
   assert.ok(markPasses(session) > before, 'laid again')
 })
 
@@ -118,14 +111,14 @@ test('a session closed keeps the world’s ring: the next one’s first image se
   t.after(() => served.restore())
   const first = litSession({ marksGate: marks })
   await first.backend.prepare()
-  await drawnUntil(first, () => markPasses(first) > 0)
+  await drawnUntil(first, () => markPasses(first) > 0, MOST_IMAGES)
   // The close a device's loss runs (`disposeSession`): every row's code gives back what it holds.
   first.close()
   assert.deepEqual([marks.count, marks.laid], [2, 2], 'the ring the world’s, whole')
   const session = litSession({ marksGate: marks })
   t.after(() => session.close())
   await session.backend.prepare()
-  await drawnUntil(session, () => markPasses(session) > 0)
+  await drawnUntil(session, () => markPasses(session) > 0, MOST_IMAGES)
   assert.ok(markPasses(session) > 0, 'laid again by the next session')
   const copy = session.gpu.buffers.find((made) => made.label === 'Trillion3D tyre marks nodes')!
   const sent = new Float32Array((copy as unknown as { data: Uint8Array }).data.slice().buffer)
