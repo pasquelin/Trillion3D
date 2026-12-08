@@ -52,6 +52,22 @@ export function recorder(
   return { labels, draw }
 }
 
+/** The labels of a new lighting's frames of the narrower case `twin` (no rectangle, no shadow slot): the first while its program
+ *  compiles, then, settled, the case, the plain one and the case again — its plain twin compiled beside it lights the plain at once. */
+export async function twinLabels(twin: 'rectless' | 'unshadowed') {
+  const gpu = fakeDevice()
+  const lighting = await createDeferredLighting(gpu.device)
+  const { labels, draw } = recorder(gpu, lighting)
+  const frame = (on: boolean) => draw({ [twin]: on })
+  frame(true)
+  await lighting.settle()
+  frame(true)
+  frame(false)
+  frame(true)
+  lighting.dispose()
+  return labels()
+}
+
 /** A lighting on a kit device whose image wears no lobe: lit by the lobeless program, drawn twice
  *  — before and after its programs settled, the fog pass the lit frame asked included. */
 export async function lobelessLighting() {
