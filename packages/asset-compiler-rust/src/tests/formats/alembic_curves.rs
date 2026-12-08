@@ -9,20 +9,9 @@ use super::*;
 const CURVES: &str = "schema=AbcGeom_Curve_v2";
 const XFORM: &str = "schema=AbcGeom_Xform_v3";
 
-/// The little-endian bytes of single-precision `values`.
-fn floats(values: &[f32]) -> Vec<u8> {
-    values
-        .iter()
-        .flat_map(|value| value.to_le_bytes())
-        .collect()
-}
-
-/// The little-endian bytes of `values`, thirty-two bits each.
-fn integers(values: &[i32]) -> Vec<u8> {
-    values
-        .iter()
-        .flat_map(|value| value.to_le_bytes())
-        .collect()
+/// The bytes of `values`, one after the other, each as `bytes` writes it.
+fn le_bytes<T: Copy, const N: usize>(values: &[T], bytes: fn(T) -> [u8; N]) -> Vec<u8> {
+    values.iter().flat_map(|&value| bytes(value)).collect()
 }
 
 /// The properties of a curves object of two curves, of three and two points, each with a width of
@@ -41,21 +30,21 @@ fn curves(ogawa: &mut Ogawa, ids: Option<&[i32]>) -> u64 {
             pod: POD_F32,
             extent: 3,
             meta: "",
-            values: floats(&points.concat()),
+            values: le_bytes(&points.concat(), f32::to_le_bytes),
         },
         Prop::Array {
             name: "nVertices",
             pod: POD_I32,
             extent: 1,
             meta: "",
-            values: integers(&[3, 2]),
+            values: le_bytes(&[3, 2], i32::to_le_bytes),
         },
         Prop::Array {
             name: "width",
             pod: POD_F32,
             extent: 1,
             meta: "geoScope=con",
-            values: floats(&[0.02]),
+            values: le_bytes(&[0.02], f32::to_le_bytes),
         },
     ];
     if let Some(ids) = ids {
@@ -66,7 +55,7 @@ fn curves(ogawa: &mut Ogawa, ids: Option<&[i32]>) -> u64 {
                 pod: POD_I32,
                 extent: 1,
                 meta: "geoScope=uni",
-                values: integers(ids),
+                values: le_bytes(ids, i32::to_le_bytes),
             }],
         });
     }
@@ -93,7 +82,7 @@ fn translated(ogawa: &mut Ogawa, by: [f64; 3]) -> u64 {
                 pod: POD_F64,
                 extent: 1,
                 meta: "",
-                values: by.iter().flat_map(|value| value.to_le_bytes()).collect(),
+                values: le_bytes(&by, f64::to_le_bytes),
             },
         ],
     }])
