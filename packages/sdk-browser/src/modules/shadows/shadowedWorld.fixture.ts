@@ -117,12 +117,16 @@ export function compilesHeld({ gpu }: Session, apart: (label: string) => boolean
   return { hold: () => void (holding = true), land, refuse, landApart }
 }
 
-/** Whether a light of `session` takes a shadow this image: a slice of the maps. */
-export const shadowed = ({ rt }: Session) => {
+/** How many lights of `session` take a shadow this image: a slice of the maps each. */
+export function shadowedLights({ rt }: Session) {
   const { store } = rt.lights
-  for (let slot = 0; slot < store.count; slot++) if (store.sliceOf(slot) !== -1) return true
-  return false
+  let shadowed = 0
+  for (let slot = 0; slot < store.count; slot++) if (store.sliceOf(slot) !== -1) shadowed++
+  return shadowed
 }
+
+/** Whether a light of `session` takes a shadow this image. */
+export const shadowed = (session: Session) => shadowedLights(session) > 0
 
 /** The causes `session`'s frame gate is told of its resources from now on. */
 export function heard({ rt }: Session) {

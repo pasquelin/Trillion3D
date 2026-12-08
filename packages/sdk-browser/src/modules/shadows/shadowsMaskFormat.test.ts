@@ -17,18 +17,10 @@ import {
   PAGED_SHADOW_DENOISE_TILES_PASS,
 } from '../../diagnostic/time/stage/passLabels.ts'
 import { onePassMaskFormat } from '../../lighting/shadows/pagedShadow/projection/maskFormat.ts'
-import { heard, type Session } from './shadowedWorld.fixture.ts'
+import { heard, shadowedLights, type Session } from './shadowedWorld.fixture.ts'
 import { levelThree } from './shadowsSetMove.fixture.ts'
 import { localsPipeline, pipelinesFor } from './pagedShadow/projection/projectionPipelines.ts'
 import { denoiseStages } from './pagedShadow/denoise/denoisePass.ts'
-
-/** How many lights of `session` take a shadow this image: a slice of the maps each. */
-function shadowedLights({ rt }: Session) {
-  const { store } = rt.lights
-  let shadowed = 0
-  for (let slot = 0; slot < store.count; slot++) if (store.sliceOf(slot) !== -1) shadowed++
-  return shadowed
-}
 
 /** Whether the denoise's kernels over the mask `format` of `session` are compiled. */
 const denoiseReady = ({ rt }: Session, format: Parameters<typeof denoiseStages>[1]) =>
