@@ -22,6 +22,8 @@ import { graphDraws, type DrawAssociations } from '../../geometry/selection/draw
 import type { PageSurface } from '../../geometry/pages/surface.ts'
 import { createTextureCaches } from '../../materials/texture/textureCaches.ts'
 import { createPageCache } from '../../geometry/streaming/pageCache.ts'
+import { disposeWebgpuPages } from '../io/metrics.ts'
+import type { WebgpuPagesRuntime } from './runtime.ts'
 
 /** The red quad with its two root clusters, as the WebGPU tests hand it to the backend. */
 /** `scene` with the sources of its graph's drawn nodes, as a session is handed them. */
@@ -172,6 +174,18 @@ export function disposeQuadRun(
   backend.dispose()
   fixture.geometry.dispose()
   fixture.material.dispose()
+}
+
+/** Closes a runtime and the quad it was made of: its close begun, the quad released meanwhile, the
+ *  close awaited. */
+export async function disposeRuntimeRun(
+  rt: WebgpuPagesRuntime,
+  scene: { geometry: Geometry; material: PageSurface },
+) {
+  const closing = disposeWebgpuPages(rt)
+  scene.geometry.dispose()
+  scene.material.dispose()
+  await closing
 }
 
 export function mixedBinScene() {
