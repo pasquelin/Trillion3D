@@ -19,7 +19,7 @@ import { skyLightTracedViewOf } from './skyLightTraced/skyLightTracedState.ts'
 import {
   NO_LABEL,
   backdropDrawn,
-  picture,
+  floatPicture,
   programsHeld,
   shownParts,
   skySession,
@@ -160,7 +160,7 @@ test("hidden, the sky's readers show nothing of a part already ready: the sky li
     await session.backend.prepare()
     await draw(session.backend, 2)
     hold()
-    start(session, gate, { skyLight: true, clouds: true, backdrop: { map: picture() } })
+    start(session, gate, { skyLight: true, clouds: true, backdrop: { map: floatPicture() } })
     for (let image = 0; image < 200 && !ready(); image++) {
       session.backend.render(cameraAt(0.2 + image * 0.01, 5))
       await turn()
@@ -192,7 +192,7 @@ test("a barrier over clouds that drift across a backdrop ends: the sky light's c
   try {
     await session.backend.prepare()
     await draw(session.backend, 2)
-    start(session, gate, { skyLight: true, clouds: true, backdrop: { map: picture() } })
+    start(session, gate, { skyLight: true, clouds: true, backdrop: { map: floatPicture() } })
     await untilShown(session)
     assert.equal(skyShown(rt), true, 'landed')
     // More images than two cubes take: what the capture was started without landed and its cubes
