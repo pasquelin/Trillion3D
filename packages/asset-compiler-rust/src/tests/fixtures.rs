@@ -115,6 +115,16 @@ pub(crate) fn compiled_folder(options: &Options) -> (Value, PathBuf) {
     (result, directory)
 }
 
+/// The compile of `options`: its result and every event it announced.
+pub(crate) fn announced(options: &Options) -> (Value, Vec<Value>) {
+    let events = std::sync::Mutex::new(Vec::new());
+    let result = compile(options, |event| events.lock().expect("events").push(event));
+    (
+        result.expect("compile"),
+        events.into_inner().expect("events"),
+    )
+}
+
 /// The HLOD cells the compile `result` built and those it kept.
 pub(crate) fn hlod_cells(result: &Value) -> (u64, u64) {
     let count = |name: &str| result["metrics"][name].as_u64().expect(name);
