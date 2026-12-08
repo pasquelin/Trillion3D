@@ -18,7 +18,9 @@ test('lamps apart found again at each image the store moved create nothing', asy
   await new Promise((resolve) => setImmediate(resolve))
   gcOf()()
   const ids = ['light0', 'light1', 'light2']
-  const lights = ids.map((name) => ({ id: name, lightPattern: id }))
+  // Each lamp holds the material it wears, as a light does (`lightPatternSettings.ts`): its record
+  // names it by an id, held weakly (`lightPatternMaterialOf`).
+  const lights = ids.map((name) => ({ id: name, lightPattern: id, wears: material }))
   const store = {
     count: ids.length,
     ids,
