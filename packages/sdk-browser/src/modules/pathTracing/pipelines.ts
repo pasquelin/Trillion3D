@@ -285,90 +285,92 @@ function accumulateStages(device: GPUDevice) {
   }
 }
 
+/** A stage of one group: its layout of `entries` and its module of `code`, both labelled `label`,
+ *  run at `entryPoint`. */
+function oneGroupStage(
+  device: GPUDevice,
+  label: string,
+  entries: GPUBindGroupLayoutEntry[],
+  code: string,
+  entryPoint: string,
+) {
+  const layout = device.createBindGroupLayout({ label, entries })
+  const module = device.createShaderModule({ label, code })
+  return { layout, stage: compute(device, module, [layout], entryPoint) }
+}
+
+/** The entries of a pass over an image: its uniform, the image it reads and the one it writes in
+ *  `format`. */
+const imageToImage = (format: GPUTextureFormat) => [
+  computeUniformEntry(0),
+  computeTextureEntry(1, 'unfilterable-float'),
+  computeStorageTextureEntry(2, format),
+]
+
 function gridStage(device: GPUDevice) {
   const B = PT_GRID_BUILD_BINDINGS
-  const layout = device.createBindGroupLayout({
-    label: 'Trillion3D path tracer light grid',
-    entries: [
+  return oneGroupStage(
+    device,
+    'Trillion3D path tracer light grid',
+    [
       computeUniformEntry(B.params),
       computeBufferEntry(B.lights, 'read-only-storage'),
       computeStorageTextureEntry(B.grid, PT_GRID_FORMAT, 'write-only', '2d-array'),
       computeStorageTextureEntry(B.gridData, PT_GRID_FORMAT),
     ],
-  })
-  const module = device.createShaderModule({
-    label: 'Trillion3D path tracer light grid',
-    code: PT_GRID_BUILD_WGSL,
-  })
-  return { layout, stage: compute(device, module, [layout], PT_LIGHT_GRID_ENTRY) }
+    PT_GRID_BUILD_WGSL,
+    PT_LIGHT_GRID_ENTRY,
+  )
 }
 
-function errorStage(device: GPUDevice) {
-  const layout = device.createBindGroupLayout({
-    label: 'Trillion3D path tracer error chain',
-    entries: [
-      computeUniformEntry(0),
-      computeTextureEntry(1, 'unfilterable-float'),
-      computeStorageTextureEntry(2, PT_VARIANCE_FORMAT),
-    ],
-  })
-  const module = device.createShaderModule({
-    label: 'Trillion3D path tracer error chain',
-    code: wgslModule(PT_ADAPTIVE_ERROR_KERNEL_WGSL),
-  })
-  return { layout, stage: compute(device, module, [layout], PT_ADAPTIVE_ERROR_ENTRY) }
-}
+const errorStage = (device: GPUDevice) =>
+  oneGroupStage(
+    device,
+    'Trillion3D path tracer error chain',
+    imageToImage(PT_VARIANCE_FORMAT),
+    wgslModule(PT_ADAPTIVE_ERROR_KERNEL_WGSL),
+    PT_ADAPTIVE_ERROR_ENTRY,
+  )
 
 function airDepthStage(device: GPUDevice) {
   const B = PT_AIR_DEPTH_BINDINGS
-  const layout = device.createBindGroupLayout({
-    label: 'Trillion3D path tracer air optical depth',
-    entries: [
+  return oneGroupStage(
+    device,
+    'Trillion3D path tracer air optical depth',
+    [
       computeUniformEntry(B.atmosphere),
       computeStorageTextureEntry(B.table, PT_AIR_DEPTH_FORMAT),
       computeUniformEntry(B.params, { hasDynamicOffset: true }),
     ],
-  })
-  const module = device.createShaderModule({
-    label: 'Trillion3D path tracer air optical depth',
-    code: PT_AIR_DEPTH_WGSL,
-  })
-  return { layout, stage: compute(device, module, [layout], PT_AIR_DEPTH_ENTRY) }
+    PT_AIR_DEPTH_WGSL,
+    PT_AIR_DEPTH_ENTRY,
+  )
 }
 
 function cloudMapStage(device: GPUDevice) {
   const B = PT_CLOUD_MAP_BINDINGS
-  const layout = device.createBindGroupLayout({
-    label: 'Trillion3D path tracer cloud acceleration map',
-    entries: [
+  return oneGroupStage(
+    device,
+    'Trillion3D path tracer cloud acceleration map',
+    [
       computeUniformEntry(B.params),
       computeTextureEntry(B.previous, 'unfilterable-float'),
       computeStorageTextureEntry(B.map, PT_CLOUD_MAP_FORMAT),
       ...cloudMaterialLayoutEntries(B.material),
     ],
-  })
-  const module = device.createShaderModule({
-    label: 'Trillion3D path tracer cloud acceleration map',
-    code: PT_CLOUD_MAP_WGSL,
-  })
-  return { layout, stage: compute(device, module, [layout], PT_CLOUD_MAP_ENTRY) }
+    PT_CLOUD_MAP_WGSL,
+    PT_CLOUD_MAP_ENTRY,
+  )
 }
 
-function normalStage(device: GPUDevice) {
-  const layout = device.createBindGroupLayout({
-    label: 'Trillion3D path tracer normal space',
-    entries: [
-      computeUniformEntry(0),
-      computeTextureEntry(1, 'unfilterable-float'),
-      computeStorageTextureEntry(2, PT_AOV_FORMAT),
-    ],
-  })
-  const module = device.createShaderModule({
-    label: 'Trillion3D path tracer normal space',
-    code: wgslModule(PT_NORMAL_SPACE_WGSL),
-  })
-  return { layout, stage: compute(device, module, [layout], PT_NORMAL_SPACE_ENTRY) }
-}
+const normalStage = (device: GPUDevice) =>
+  oneGroupStage(
+    device,
+    'Trillion3D path tracer normal space',
+    imageToImage(PT_AOV_FORMAT),
+    wgslModule(PT_NORMAL_SPACE_WGSL),
+    PT_NORMAL_SPACE_ENTRY,
+  )
 
 function displayStage(device: GPUDevice) {
   const FRAGMENT = GPUShaderStage.FRAGMENT
