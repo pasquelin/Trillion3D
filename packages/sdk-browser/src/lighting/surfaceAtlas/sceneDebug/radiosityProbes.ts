@@ -8,7 +8,7 @@ import { computeBufferEntry, computeTextureEntry } from '../../../gpu/core/compu
 import { uniformBlock } from '../../../gpu/core/uniformBlock.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { dispatchRows, groupWidth, WORKGROUP_THREADS } from '../../../gpu/dispatch/grid.ts'
-import { DISPLAY_FORMAT, sceneDepthState } from '../../../scene/targetFormats.ts'
+import { DEPTH_FORMAT, DISPLAY_FORMAT, sceneDepthState } from '../../../scene/targetFormats.ts'
 import { storedLightExposureOf } from '../../../post/exposure/frame.ts'
 import { preparedPipeline, UNCULLED_TRIANGLES } from '../../deferred/fullscreen.ts'
 import { programSwapped } from '../../deferred/compileLedger.ts'
@@ -34,7 +34,6 @@ import { retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
  */
 
 const LABEL = 'Trillion3D debug radiosity probes'
-const DEPTH_FORMAT = 'depth32float'
 const ro = 'read-only-storage' as const
 
 /** The listing's kernel for a device. */
