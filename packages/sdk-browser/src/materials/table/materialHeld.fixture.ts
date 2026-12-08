@@ -10,17 +10,11 @@ import { surfaceWritten } from '../../geometry/pages/surfaceWrites.ts'
 import { surfaceVariant } from '../../geometry/pages/surfaceVariant.ts'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { material } from '../../../../sdk-core/src/world/material/index.ts'
+import { noiseGraph, tinted } from '../graph/tinted.fixture.ts'
 import { isProgram, programOf, type GraphSurface } from '../graph/surfaceProgram.ts'
 
 /** A graph whose base colour is a parameter, or a noise of `scale`: two programs. */
-export function paint(noise?: number) {
-  const graph = material.graph('surface')
-  if (noise === undefined)
-    graph.output('baseColor', graph.vectorParameter('tint', [1, 0.5, 0.25, 1]) as never)
-  else graph.output('baseColor', graph.noise({ scale: noise }))
-  return graph
-}
+export const paint = (noise?: number) => (noise === undefined ? tinted() : noiseGraph(noise))
 
 /** A lit surface wearing `graph`, declared as a page's material is (`declareSurface`). */
 export const wearing = (graph: ReturnType<typeof paint>) => surfaceOf(G.standardSurface({ graph }))
