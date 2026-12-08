@@ -1,7 +1,7 @@
 import { DEPTH_COMPARE_OR_EQUAL } from '../../camera/depthConvention.ts'
 import { screenPassGroup } from '../../diagnostic/see/screenPass.ts'
 import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
-import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import type { ResourceAllocator } from '../../gpu/core/resourceAllocator.ts'
@@ -66,7 +66,7 @@ const drawPipeline = (device: GPUDevice, blendable: boolean) => {
         CLEARED_TARGET,
       ],
     },
-    primitive: { topology: 'triangle-list', cullMode: 'none' },
+    primitive: UNCULLED_TRIANGLES,
     // The depth unit drops what lies behind the opaque surface; the product's shader does.
     depthStencil: readOnlyDepth(blendable ? DEPTH_COMPARE_OR_EQUAL : 'always'),
   })
@@ -85,7 +85,7 @@ const clearPipeline = oncePerDevice((device) => {
       entryPoint: 'hairClearTargetsFs',
       targets: [{ format: HAIR_TRANSMITTANCE_FORMAT }, CLEARED_TARGET],
     },
-    primitive: { topology: 'triangle-list', cullMode: 'none' },
+    primitive: UNCULLED_TRIANGLES,
     depthStencil: readOnlyDepth('always'),
   })
 })

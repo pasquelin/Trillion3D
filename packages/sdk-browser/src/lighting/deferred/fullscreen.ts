@@ -438,6 +438,9 @@ export function pipelineLayoutOf(
   }))
 }
 
+/** Triangles drawn whichever way they face: a pass whose quads or ribbons face either way. */
+export const UNCULLED_TRIANGLES: GPUPrimitiveState = { topology: 'triangle-list', cullMode: 'none' }
+
 /** The descriptor of a fullscreen-triangle pipeline on one bind group layout or one per group, at
  *  the targets given, named `label` when it is, its fragment program's override `constants` set
  *  when they are: the one every fullscreen pass is described by. */

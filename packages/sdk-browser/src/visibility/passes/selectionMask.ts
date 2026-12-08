@@ -2,6 +2,7 @@ import {
   preparedComputePipeline,
   preparedPipeline,
   type PreparedPipeline,
+  UNCULLED_TRIANGLES,
 } from '../../lighting/deferred/fullscreen.ts'
 import { OUTLINE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
@@ -194,7 +195,7 @@ function drawProgram(device: GPUDevice, held: Held, vis: GPUBindGroupLayout, cli
         entryPoint: VIS_SELECTION_FRAGMENT,
         targets: [{ format: SELECTION_MASK_FORMAT }],
       },
-      primitive: { topology: 'triangle-list', cullMode: 'none' },
+      primitive: UNCULLED_TRIANGLES,
       depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
     })
     held.drawFor = vis

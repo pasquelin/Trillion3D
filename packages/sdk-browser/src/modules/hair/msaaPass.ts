@@ -1,7 +1,7 @@
 import { DEPTH_COMPARE_OR_EQUAL } from '../../camera/depthConvention.ts'
 import { screenPassGroup } from '../../diagnostic/see/screenPass.ts'
 import { DEPTH_FORMAT, DEPTH_WRITTEN_WHOLE } from '../../scene/targetFormats.ts'
-import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { preparedPipelines } from '../../gpu/core/preparedPipelines.ts'
@@ -28,7 +28,6 @@ import {
 const shaderModule = oncePerDevice((device) => device.createShaderModule({ code: MSAA_WGSL }))
 const fillModule = oncePerDevice((device) => device.createShaderModule({ code: MSAA_FILL_WGSL }))
 
-const TRIANGLES: GPUPrimitiveState = { topology: 'triangle-list', cullMode: 'none' }
 /** The pass that resolves the samples of each band. */
 const RESOLVE_PASS: GPUComputePassDescriptor = {
   label: `${HAIR_STRANDS_PASS_PREFIX}visibility resolve`,
@@ -53,7 +52,7 @@ const drawPipelines = oncePerDevice((device) =>
         entryPoint: 'hairVisibilityFs',
         targets: [{ format: HAIR_MSAA_VIS_FORMAT }],
       },
-      primitive: TRIANGLES,
+      primitive: UNCULLED_TRIANGLES,
       depthStencil: {
         format: DEPTH_FORMAT,
         depthWriteEnabled: true,
@@ -72,7 +71,7 @@ const fillPipeline = oncePerDevice((device) => {
     layout: 'auto',
     vertex: { module, entryPoint: 'hairTileQuadVs' },
     fragment: { module, entryPoint: 'hairFillFs', targets: [{ format: HAIR_MSAA_VIS_FORMAT }] },
-    primitive: TRIANGLES,
+    primitive: UNCULLED_TRIANGLES,
     depthStencil: DEPTH_WRITTEN_WHOLE,
     multisample: MULTISAMPLE,
   })

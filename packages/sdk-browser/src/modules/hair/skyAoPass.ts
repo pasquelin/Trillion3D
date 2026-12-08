@@ -7,7 +7,7 @@ import { wordViews } from '../../gpu/core/wordViews.ts'
 import { writeChanged } from '../../gpu/core/writeChanged.ts'
 import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
-import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
 import { lightingPhase } from '../../lighting/surfaceAtlas/lighting/phase.ts'
@@ -60,7 +60,7 @@ const pipelineOf = (() => {
             entryPoint: 'hairSkyAoMain',
             targets: [{ format: AO_OCCLUSION_FORMAT }],
           },
-          primitive: { topology: 'triangle-list', cullMode: 'none' },
+          primitive: UNCULLED_TRIANGLES,
         })),
       )
     }
