@@ -183,3 +183,13 @@ test('the changed-files gate refuses a type error in a changed GPU proof, its me
     assert.deepEqual(gate(root, ['pair.ts']).errors, [], 'the same proof, typed right, passes'),
   )
 })
+
+test('no program is built in the gate’s process: tsc builds each project’s, in its own', () => {
+  const files = { 'a.ts': 'export const a = 1\n', 'b.ts': "export const b: number = 'text'\n" }
+  inWorkspace(files, { a: ['a.ts'], b: ['b.ts'] }, (root) => {
+    const { errors, programs } = gate(root, ['a.ts', 'b.ts'])
+    assert.equal(programs, 0, 'programs built in the gate’s process')
+    assert.equal(errors.length, 1, errors.join('\n'))
+    assert.match(errors[0]!, /^b\.ts\(1,14\): error TS2322: /)
+  })
+})
