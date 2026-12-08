@@ -2,7 +2,7 @@ import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { screenPassGroup } from '../../diagnostic/see/screenPass.ts'
 import { DEPTH_COMPARE_OR_EQUAL } from '../../camera/depthConvention.ts'
 import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
-import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { askedKey, ensureSet, heldFor, keyCopy, type HeldSet } from '../../gpu/core/heldTextures.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
@@ -45,7 +45,6 @@ const strideOf = (limits: GPUSupportedLimits) =>
 const shaderModule = oncePerDevice((device) =>
   device.createShaderModule({ code: DEEP_SHADOW_RASTER_WGSL }),
 )
-const TRIANGLES: GPUPrimitiveState = { topology: 'triangle-list', cullMode: 'none' }
 
 /** The pipeline that writes the nearest depth of the strands into the atlas. */
 const frontPipeline = oncePerDevice((device) => {
@@ -55,7 +54,7 @@ const frontPipeline = oncePerDevice((device) => {
     layout: 'auto',
     vertex: { module, entryPoint: 'hairDeepShadowVs' },
     fragment: { module, entryPoint: 'hairDeepShadowFrontFs', targets: [] },
-    primitive: TRIANGLES,
+    primitive: UNCULLED_TRIANGLES,
     depthStencil: {
       format: DEPTH_FORMAT,
       depthWriteEnabled: true,
@@ -77,7 +76,7 @@ const layersPipeline = oncePerDevice((device) => {
       entryPoint: 'hairDeepShadowLayersFs',
       targets: [{ format: LAYERS_FORMAT, blend: { color: add, alpha: add } }],
     },
-    primitive: TRIANGLES,
+    primitive: UNCULLED_TRIANGLES,
   })
 })
 

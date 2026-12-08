@@ -1,6 +1,6 @@
 import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
 import { screenPassGroup } from '../../diagnostic/see/screenPass.ts'
-import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { retire, retireOrDestroy } from '../../gpu/core/frameRetire.ts'
 import { uniformBlock, type UniformBlock } from '../../gpu/core/uniformBlock.ts'
@@ -23,7 +23,7 @@ const pipeline = oncePerDevice((device) => {
     layout: 'auto',
     vertex: { module: code, entryPoint: 'hairTileQuadVs' },
     fragment: { module: code, entryPoint: 'hairMarkedDepthFs', targets: [] },
-    primitive: { topology: 'triangle-list', cullMode: 'none' },
+    primitive: UNCULLED_TRIANGLES,
     // Reverse-Z: the nearer of two strands' samples a pixel's first holds is the greater.
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater-equal' },
   })

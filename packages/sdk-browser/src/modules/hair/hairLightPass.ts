@@ -3,7 +3,7 @@ import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { oncePerSharedDevice } from '../../gpu/core/deviceTenure.ts'
 import { standInBuffer } from '../../gpu/core/standIns.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
-import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
 import type { ContractKey } from '../../lighting/deferred/contractCuts.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
 import type { HairNodes } from './compactionPass.ts'
@@ -143,7 +143,7 @@ const lightPipeline = (
     layout,
     vertex: { module, entryPoint: 'hairLightVs' },
     fragment: { module, entryPoint, targets: [{ format: HAIR_LIGHT_FORMAT, blend }] },
-    primitive: { topology: 'triangle-list', cullMode: 'none' },
+    primitive: UNCULLED_TRIANGLES,
   })
 
 /** The light of a pass added to the light already in the target. */

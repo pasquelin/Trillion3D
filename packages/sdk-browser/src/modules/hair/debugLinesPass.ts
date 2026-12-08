@@ -1,6 +1,6 @@
 import { DISPLAY_FORMAT } from '../../scene/targetFormats.ts'
 import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
-import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
 import { screenPassGroup, screenPassReady } from '../../diagnostic/see/screenPass.ts'
 import { swappedPipeline, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
@@ -214,7 +214,7 @@ function linePipelines(device: GPUDevice) {
           },
         ],
       },
-      primitive: { topology: 'triangle-list', cullMode: 'none' },
+      primitive: UNCULLED_TRIANGLES,
     }).start()
   return { pipeline: pipelineOf('debugLineFs'), depthPipeline: pipelineOf('debugLineDepthFs') }
 }

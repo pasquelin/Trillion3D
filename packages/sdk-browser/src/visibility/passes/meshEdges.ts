@@ -1,4 +1,8 @@
-import { preparedPipeline, type PreparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import {
+  preparedPipeline,
+  type PreparedPipeline,
+  UNCULLED_TRIANGLES,
+} from '../../lighting/deferred/fullscreen.ts'
 import { MESH_EDGES_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { uniformBlock, type UniformBlock } from '../../gpu/core/uniformBlock.ts'
@@ -94,7 +98,7 @@ function programOf(device: GPUDevice, held: Held, vis: GPUBindGroupLayout, clipp
           },
         ],
       },
-      primitive: { topology: 'triangle-list', cullMode: 'none' },
+      primitive: UNCULLED_TRIANGLES,
     })
     held.programFor = vis
     held.programClipping = clipping

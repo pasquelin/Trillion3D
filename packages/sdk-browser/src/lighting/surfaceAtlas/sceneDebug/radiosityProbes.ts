@@ -10,7 +10,7 @@ import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { dispatchRows, groupWidth, WORKGROUP_THREADS } from '../../../gpu/dispatch/grid.ts'
 import { DISPLAY_FORMAT } from '../../../scene/targetFormats.ts'
 import { storedLightExposureOf } from '../../../post/exposure/frame.ts'
-import { preparedPipeline } from '../../deferred/fullscreen.ts'
+import { preparedPipeline, UNCULLED_TRIANGLES } from '../../deferred/fullscreen.ts'
 import { programSwapped } from '../../deferred/compileLedger.ts'
 import { toneReadEntries } from '../../toneLutRead.ts'
 import { createKernel } from '../kernel.ts'
@@ -77,7 +77,7 @@ const drawOf = oncePerDevice((device: GPUDevice) => {
       layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
       vertex: { module, entryPoint: 'radiosityProbeVs' },
       fragment: { module, entryPoint: 'radiosityProbeFs', targets: [{ format: DISPLAY_FORMAT }] },
-      primitive: { topology: 'triangle-list', cullMode: 'none' },
+      primitive: UNCULLED_TRIANGLES,
       depthStencil: {
         format: DEPTH_FORMAT,
         depthWriteEnabled: true,

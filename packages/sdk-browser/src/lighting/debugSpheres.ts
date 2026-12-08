@@ -1,7 +1,7 @@
 // What the two debug sphere draws share (the lightmap's samples, the translucent light volume's cells): the pipeline's descriptor, a uniform block rewritten only where it changed (`uniformBlock`), and the pass.
 import { DEPTH_COMPARE_OR_EQUAL } from '../camera/depthConvention.ts'
 import { DEPTH_FORMAT } from '../scene/targetFormats.ts'
-import { preparedPipeline } from './deferred/fullscreen.ts'
+import { preparedPipeline, UNCULLED_TRIANGLES } from './deferred/fullscreen.ts'
 
 /** What differs from one sphere draw to the other: its program, its layout and the targets it writes. */
 export interface SpheresProgram {
@@ -21,7 +21,7 @@ export function askSpheresPipeline(device: GPUDevice, program: SpheresProgram) {
     layout: program.layout,
     vertex: { module, entryPoint: program.vertex },
     fragment: { module, entryPoint: program.fragment, targets: program.targets },
-    primitive: { topology: 'triangle-list', cullMode: 'none' },
+    primitive: UNCULLED_TRIANGLES,
     depthStencil: {
       format: DEPTH_FORMAT,
       depthWriteEnabled: true,

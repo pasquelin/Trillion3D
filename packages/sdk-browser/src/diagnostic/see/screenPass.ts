@@ -1,5 +1,9 @@
 import { DISPLAY_FORMAT } from '../../scene/targetFormats.ts'
-import { preparedPipeline, type PreparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import {
+  preparedPipeline,
+  type PreparedPipeline,
+  UNCULLED_TRIANGLES,
+} from '../../lighting/deferred/fullscreen.ts'
 import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
 import { followLanding, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
@@ -24,7 +28,7 @@ export function screenPassPipeline(
     layout,
     vertex: { module, entryPoint: FULLSCREEN_ENTRY },
     fragment: { module, entryPoint: entry, targets: [{ format: DISPLAY_FORMAT }] },
-    primitive: { topology: 'triangle-list', cullMode: 'none' },
+    primitive: UNCULLED_TRIANGLES,
   }).start()
 }
 

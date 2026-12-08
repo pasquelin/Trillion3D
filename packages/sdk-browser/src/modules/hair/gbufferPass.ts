@@ -1,6 +1,6 @@
 import { DEPTH_WRITTEN_WHOLE } from '../../scene/targetFormats.ts'
 import { screenPassGroup } from '../../diagnostic/see/screenPass.ts'
-import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
@@ -28,7 +28,7 @@ const depthPipeline = oncePerDevice((device) => {
     layout: 'auto',
     vertex: { module, entryPoint: 'hairTileQuadVs' },
     fragment: { module, entryPoint: 'hairDepthFs', targets: [] },
-    primitive: { topology: 'triangle-list', cullMode: 'none' },
+    primitive: UNCULLED_TRIANGLES,
     // The depth is written wherever the fragment is kept: the strands' is the surface's there.
     depthStencil: DEPTH_WRITTEN_WHOLE,
   })
