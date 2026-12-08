@@ -4,7 +4,7 @@ import * as G from '../../scene/host/graph/graph.fixture.ts'
 import { installGpuGlobals, transparentDraws } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { backendOf, quadScene, camera, quadBackend } from './testScenes.fixture.ts'
+import { backendOf, quadScene, camera, quadBackend, disposeQuadRun } from './testScenes.fixture.ts'
 import type { PageMesh } from '../../geometry/pages/pageMesh.ts'
 import type { Engine } from '../../session/engine/types.ts'
 import { settledImage } from './settledImage.fixture.ts'
@@ -24,9 +24,7 @@ test('a host diagnostic exception cannot break GPU initialization or rendering',
     backend.render(camera())
     assert.equal(backend.metrics().submittedTriangles, 2)
   } finally {
-    backend.dispose()
-    fixture.geometry.dispose()
-    fixture.material.dispose()
+    disposeQuadRun(backend, fixture)
   }
 })
 
@@ -90,9 +88,7 @@ test('transparent frustum selection preserves intersections and transformed boun
         item.name + ' triangles actually drawn',
       )
     } finally {
-      backend.dispose()
-      fixture.geometry.dispose()
-      fixture.material.dispose()
+      disposeQuadRun(backend, fixture)
     }
   }
 })
@@ -136,8 +132,6 @@ test('transparent selection follows each camera without retaining an old rejecte
     assert.equal(backend.metrics().transparentFrustumRejected, 0, 'no leftover reject list')
     assert.equal(dessines(), 2, 'the item comes back having lost nothing')
   } finally {
-    backend.dispose()
-    fixture.geometry.dispose()
-    fixture.material.dispose()
+    disposeQuadRun(backend, fixture)
   }
 })
