@@ -70,62 +70,38 @@ test('hizTestRect chooses finest mip whose footprint fits kernel', () => {
   assert.equal(mipHeight, 16)
 })
 
-/** A red quad filling the view and a small green one 2 m behind it, and what disposes both. */
-function frontAndBack() {
+/** A red quad filling the view and a small green one 2 m behind it, their pages' index words
+ *  `words` where given, counted on a 32 x 32 view against the pyramid of the front one alone: the
+ *  pages kept and the counts (`countUnoccluded`). */
+function countedFrontAndBack(words?: [number, number]) {
   const frontMat = G.basicSurface({ color: 0xff0000 })
   const backMat = G.basicSurface({ color: 0x00ff00 })
   const front = quad(frontMat, [-1, -1, 0], [1, 1, 0], 'front')
   const back = quad(backMat, [-0.2, -0.2, -2], [0.2, 0.2, -2], 'back')
-  const dispose = () => {
-    front.geometry.dispose()
-    back.geometry.dispose()
-    frontMat.dispose()
-    backMat.dispose()
-  }
-  return { front, back, dispose }
+  if (words) [front.page.array, back.page.array] = words.map((n) => new Uint32Array(n))
+  const cam = cameraAt(),
+    size: [number, number] = [32, 32]
+  const pyramid = occluderPyramid([front.page], engineCamera(cam), size)
+  const counts = createHizCounts()
+  const pages = [front.page, back.page]
+  const kept = countUnoccluded(pages, identityRoots(), pyramid, engineCamera(cam), size, counts)
+  for (const made of [front.geometry, back.geometry, frontMat, backMat]) made.dispose()
+  return { kept, counts }
 }
 
 test('counters: tested and kept account for all pages', () => {
-  const { front, back, dispose } = frontAndBack()
-  const cam = cameraAt(),
-    size: [number, number] = [32, 32]
-  const pyramid = occluderPyramid([front.page], engineCamera(cam), size)
-  const counts = createHizCounts()
-  const kept = countUnoccluded(
-    [front.page, back.page],
-    identityRoots(),
-    pyramid,
-    engineCamera(cam),
-    size,
-    counts,
-  )
+  const { kept, counts } = countedFrontAndBack()
   assert.equal(counts.tested, 2)
   assert.equal(counts.rejected + kept.length, counts.tested)
-  dispose()
 })
 
 test('counters: triangle counts reflect cluster rejection', () => {
-  const { front, back, dispose } = frontAndBack()
-  front.page.array = new Uint32Array(18)
-  back.page.array = new Uint32Array(12)
-  const cam = cameraAt(),
-    size: [number, number] = [32, 32]
-  const pyramid = occluderPyramid([front.page], engineCamera(cam), size)
-  const counts = createHizCounts()
-  countUnoccluded(
-    [front.page, back.page],
-    identityRoots(),
-    pyramid,
-    engineCamera(cam),
-    size,
-    counts,
-  )
+  const { counts } = countedFrontAndBack([18, 12])
   assert.equal(counts.testedTriangles, 6 + 4)
   assert.equal(
     counts.rejectedTriangles + (counts.testedTriangles - counts.rejectedTriangles),
     counts.testedTriangles,
   )
-  dispose()
 })
 
 test('counters: oversized pages are counted separately', () => {
