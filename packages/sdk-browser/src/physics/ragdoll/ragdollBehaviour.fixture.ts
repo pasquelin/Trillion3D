@@ -1,8 +1,9 @@
 /**
  * A ragdoll's behaviours driven at the module's own level (`ragdollReflexes.h`, laws 7 to 11): the
- * humanoid of `ragdoll.fixture.ts` made through the page, its targets, shots and tuning written as
- * raw commands (`ragdollCommands.ts`) into the frame's words, its status read from the module's
- * state words (`RAGDOLL_STATE_WORDS`). Lengths in metres, a frame one fixed step.
+ * humanoid of `ragdoll.fixture.ts` made through the page, its targets and tuning written as raw
+ * commands (`ragdollCommands.ts`) into the frame's words — its shots, `ragdollBehaviourShot.fixture.ts`
+ * —, its status read from the module's state words (`RAGDOLL_STATE_WORDS`). Lengths in metres, a
+ * frame one fixed step.
  */
 import { NO_INDEX } from '../../../../math/src/constants.ts'
 import { minOf } from '../../../../math/src/sequence/lists.ts'
@@ -14,13 +15,11 @@ import {
 } from '../../../../sdk-core/src/physics/options.ts'
 import type { RagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
 import {
-  writeRagdollShot,
   writeRagdollTarget,
   writeRagdollTune,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollCommands.ts'
 import {
   PART_POSE_WORDS,
-  RAGDOLL_SHOT_ARMS,
   RAGDOLL_STATE_WORDS,
   RAGDOLL_TARGET,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
@@ -156,32 +155,6 @@ export function target(
     at,
     strength,
     pull,
-  )
-}
-
-/** Every shot reaction off. */
-export const NO_REACTIONS = { snap: 0, spin: 0, guts: 0, knees: 0, look: 0 }
-
-/** RAGDOLL_SHOT on part `part` of ragdoll `id`: `impulse` (N·s) at `point`, `reactions` over none,
- *  the arms' `arms`. */
-export function shoot(
-  world: World,
-  id: number,
-  part: number,
-  hit: { point: XYZLike; impulse: readonly number[] },
-  reactions: Partial<typeof NO_REACTIONS>,
-  arms: keyof typeof RAGDOLL_SHOT_ARMS = 'none',
-) {
-  const r = { ...NO_REACTIONS, ...reactions }
-  const point = [hit.point.x, hit.point.y, hit.point.z]
-  const strengths = [r.snap, r.spin, r.guts, r.knees, r.look]
-  writeRagdollShot(
-    world.writer,
-    id,
-    part,
-    { point, impulse: hit.impulse },
-    strengths,
-    RAGDOLL_SHOT_ARMS[arms],
   )
 }
 
