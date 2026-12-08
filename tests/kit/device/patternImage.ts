@@ -1,7 +1,7 @@
 // What the proofs that carry an image through the GPU share: a pattern no flip, transposition,
 // offset or channel swap leaves looking the same, written into a texture texel by texel; the rows
 // turned between WebGPU's top-first order and the SDK's bottom-first one; how far a read lies from
-// what was written; and a canvas's image read back as RGBA.
+// what was written; the texels that pass a test; and a canvas's image read back as RGBA.
 import { readGpuImage } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
 
 /** The RGBA bytes of texel (`x`, `y`), the top row first. */
@@ -29,6 +29,13 @@ export function writePattern(
     height,
   ])
   return bytes
+}
+
+/** How many RGBA texels of `bytes` bytes pass `test`, given each texel's first byte. */
+export function texelsWhere(bytes: number, test: (at: number) => boolean) {
+  let n = 0
+  for (let at = 0; at < bytes; at += 4) if (test(at)) n++
+  return n
 }
 
 /** RGBA `rows` of `width` texels the other way up: the top first becomes the bottom first. */
