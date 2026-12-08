@@ -11,7 +11,8 @@ import { WORLD_TIME, timeReadOf } from '../materials/graph/clocks.ts'
 import { blendShader } from './shader.ts'
 import { transmitWgsl } from './transmission/transmitWgsl.ts'
 import { FACING_SHIFT } from './facing.ts'
-import { isProgram, programOf, type GraphSurface } from '../materials/graph/surfaceProgram.ts'
+import type { GraphSurface } from '../materials/graph/surfaceProgram.ts'
+import { compiledProgram } from '../materials/graph/compiledProgram.fixture.ts'
 import { material } from '../../../sdk-core/src/world/material/index.ts'
 import type { MaterialGraph } from '../../../sdk-core/src/world/material/graph/api.ts'
 import type { Blending } from '../../../sdk-core/src/world/constants/index.ts'
@@ -98,8 +99,7 @@ function blendText(
 ) {
   const graph = material.graph('surface')
   wire(graph)
-  const program = programOf({ graph, transparent: true, ...surface })
-  assert.ok(isProgram(program), 'the graph compiles')
+  const program = compiledProgram({ graph, transparent: true, ...surface })
   const stage = transmits ? transmitWgsl({ lobeless }, false, [program]) : undefined
   return blendShader({ lobeless }, { graphs: [program], stage })
 }
@@ -219,11 +219,7 @@ test('the transparent pass names the clocks its programs’ graphs read: the ima
   }
   const still = constantGraph('surface', 'opacity', [0.5])
   const programs = (...graphs: MaterialGraph[]) =>
-    graphs.map((graph) => {
-      const program = programOf({ graph, transparent: true })
-      assert.ok(isProgram(program))
-      return program
-    })
+    graphs.map((graph) => compiledProgram({ graph, transparent: true }))
   const real = timeReadOf({ time: false, realTime: true })
   assert.equal(blendGraphsAnimated(programs(pulse(false))), WORLD_TIME)
   assert.equal(
