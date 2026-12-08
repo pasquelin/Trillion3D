@@ -18,15 +18,13 @@ import { createDeferredLighting } from '../../lighting/deferred/deferred.ts'
 import type { DirectLightResources } from '../../lighting/deferred/program.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { armHold, drawFinalImage, establishedRt, settledRt } from './hold.fixture.ts'
-import { holdFrame } from './holdFrame.fixture.ts'
+import { CLOCKED, holdFrame } from './holdFrame.fixture.ts'
 import { surface, view } from './deferredHarness.fixture.ts'
 import { deferredLightingHarness } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { directLightResources } from '../prepare/contractLight.ts'
 import { heldCompiles, track } from '../../lighting/deferred/compileLedger.ts'
 import { advanceImageNumber } from './imageNumber.ts'
 import { ALL_ASKS, CAUSE, STANDING_ASKS } from '../../diagnostic/why/names.ts'
-import { WORLD_TIME } from '../../materials/graph/clocks.ts'
-import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
 installGpuGlobals()
 
@@ -234,16 +232,7 @@ test('the light beginning is a change of the noise’s clock: the image is drawn
 })
 
 test('while the world’s clock stands, an established view is held through a term and a work owed to a clock alone, and drawn again by them once it runs', () => {
-  // A material graph that animates (a term), the beauty image's exposure still adapting on the
-  // world's seconds (a work).
-  const clocked = {
-    graphsAnimated: (rt: WebgpuPagesRuntime) => void (rt.vis.graphsAnimated = WORLD_TIME),
-    exposure: (rt: WebgpuPagesRuntime) => {
-      rt.run.diagnostic = 'beauty'
-      rt.gpu.exposure = { moving: true, changed: () => false } as never
-    },
-  }
-  for (const [name, start] of Object.entries(clocked)) {
+  for (const [name, start] of Object.entries(CLOCKED)) {
     // Established while the clock stands, as a reference's hold is.
     const { rt, device } = establishedRt((made) => {
       start(made)

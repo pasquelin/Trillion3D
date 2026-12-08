@@ -7,7 +7,7 @@ import '../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { establishedRt, keptImage } from './hold.fixture.ts'
-import { holdFrame } from './holdFrame.fixture.ts'
+import { CLOCKED, holdFrame } from './holdFrame.fixture.ts'
 import { states as volumeStates } from '../../modules/volumes/kit.fixture.ts'
 import { viewKey } from '../backend/state/viewKey.ts'
 import {
@@ -33,15 +33,12 @@ const REAL_TIME = timeReadOf({ time: false, realTime: true })
 
 /** What moves by the world's time, each set on a runtime, and the reason it draws by. */
 const WORLD_TIMED = {
-  graphsAnimated: (rt: WebgpuPagesRuntime) => void (rt.vis.graphsAnimated = WORLD_TIME),
+  graphsAnimated: CLOCKED.graphsAnimated,
   fogVolumeAnimated: (rt: WebgpuPagesRuntime) =>
     void (rt.gpu.fogVolume = { gpu: { animated: WORLD_TIME } } as never),
   densityVolumesPlaying: (rt: WebgpuPagesRuntime) =>
     void volumeStates.set(viewKey(rt.gpu), { animated: WORLD_TIME } as never),
-  exposure: (rt: WebgpuPagesRuntime) => {
-    rt.run.diagnostic = 'beauty'
-    rt.gpu.exposure = { moving: true, changed: () => false } as never
-  },
+  exposure: CLOCKED.exposure,
 }
 
 /** A view of a world paused at 2 s, established with its images drawn at that time (`keptImage`);
