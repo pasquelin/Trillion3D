@@ -12,7 +12,8 @@ import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 import type * as Slot from '../../../packages/sdk-browser/src/frame/loop/slot.ts'
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 import { STILL_SLIDE } from '../../../packages/sdk-browser/src/post/taa/historyWgsl.ts'
-import { instrumentImages, seenRuntime } from './instrumentSegments.ts'
+import { seenRuntime } from './instrumentSegments.ts'
+import { pixelImages } from './pixelImages.ts'
 import { watched } from './vanPose.ts'
 import type { InstrumentRig } from './vanLock.ts'
 import { engineModule } from './vanPoseProbe.ts'
@@ -53,22 +54,19 @@ export async function openTaaPixel(ask: InstrumentAsk, root: string, rig: Instru
   const rt = seenRuntime(watched.runtime)
   const slot = await engineModule<typeof Slot>(root, 'packages/sdk-browser/src/frame/loop/slot.ts')
   const io = { gpu: rig.gpu, device: rig.device }
-  const pending: Promise<void>[] = []
-  return instrumentImages(rig, 'taa-pixel', ask.at, pending, (head, frame, playing) => {
+  return pixelImages(
+    rig,
+    'taa-pixel',
+    ask.at,
+    () => slot.releaseHeld(rt),
+    (head, canvas) => {
+      const where = `${head}: display (${ask.pixel.join(', ')}) of ${canvas.join('×')}`
+      const cpu = cpuLine(rt)
+      return readTaa(io, ask.pixel, canvas).then((read) =>
+        [where, cpu, ...readLines(head, read)].join('\n'),
+      )
+    },
     // The programs are made off the frame from the first image they are dispatched in.
-    prepareTaa(rig.device)
-    if (playing.label === null) return
-    if (frame === null) return void console.error(`${head}: held, nothing read`)
-    const canvas = rig.canvas()
-    if (!canvas) return void console.error(`${head}: no image drawn yet`)
-    slot.releaseHeld(rt)
-    const where = `${head}: display (${ask.pixel.join(', ')}) of ${canvas.width}×${canvas.height}`
-    const cpu = cpuLine(rt)
-    pending.push(
-      readTaa(io, ask.pixel, [canvas.width, canvas.height]).then(
-        (read) => console.error([where, cpu, ...readLines(head, read)].join('\n')),
-        (error) => console.error(`${head}: the read failed: ${error}`),
-      ),
-    )
-  })
+    () => prepareTaa(rig.device),
+  )
 }
