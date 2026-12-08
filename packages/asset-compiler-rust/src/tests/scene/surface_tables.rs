@@ -9,6 +9,19 @@ use super::*;
 
 use super::scene_tables::published;
 
+/// `gltf` wearing `material` on its one primitive, its texture 0 the image `albedo.png`.
+fn wear(gltf: &mut Value, material: Value) {
+    gltf["images"] = json!([{"uri":"albedo.png"}]);
+    gltf["textures"] = json!([{"source":0}]);
+    gltf["materials"] = json!([material]);
+    gltf["meshes"][0]["primitives"][0]["material"] = json!(0);
+}
+
+/// The tables published of the fixture wearing `material` (`wear`).
+fn published_wearing(material: Value) -> Value {
+    published(|gltf| wear(gltf, material)).1
+}
+
 #[test]
 fn the_material_table_carries_every_field_the_engine_reads() {
     let (_root, tables) = published(|gltf| {
@@ -131,17 +144,12 @@ fn a_volume_without_a_distance_attenuates_over_one_metre() {
 
 #[test]
 fn an_unlit_material_answers_no_light() {
-    let (_root, tables) = published(|gltf| {
-        gltf["textures"] = json!([{"source":0}]);
-        gltf["images"] = json!([{"uri":"albedo.png"}]);
-        gltf["materials"] = json!([{
-            "pbrMetallicRoughness":{"metallicFactor":1.0,"baseColorTexture":{"index":0}},
-            "normalTexture":{"index":0},
-            "emissiveFactor":[1.0,1.0,1.0],
-            "extensions":{"KHR_materials_unlit":{}},
-        }]);
-        gltf["meshes"][0]["primitives"][0]["material"] = json!(0);
-    });
+    let tables = published_wearing(json!({
+        "pbrMetallicRoughness":{"metallicFactor":1.0,"baseColorTexture":{"index":0}},
+        "normalTexture":{"index":0},
+        "emissiveFactor":[1.0,1.0,1.0],
+        "extensions":{"KHR_materials_unlit":{}},
+    }));
     let m = &tables["materials"][0];
     assert_eq!(m["lit"], json!(false));
     assert_eq!(
@@ -163,14 +171,11 @@ fn an_unlit_material_answers_no_light() {
 
 #[test]
 fn a_texture_transform_is_carried_as_declared() {
-    let (_root, tables) = published(|gltf| {
-        gltf["textures"] = json!([{"source":0}]);
-        gltf["images"] = json!([{"uri":"albedo.png"}]);
-        gltf["materials"] = json!([{"pbrMetallicRoughness":{"baseColorTexture":{"index":0,
-            "extensions":{"KHR_texture_transform":{"offset":[0.25,0.5],"rotation":0.5,
-                "texCoord":1}}}}}]);
-        gltf["meshes"][0]["primitives"][0]["material"] = json!(0);
-    });
+    let tables = published_wearing(
+        json!({"pbrMetallicRoughness":{"baseColorTexture":{"index":0,
+        "extensions":{"KHR_texture_transform":{"offset":[0.25,0.5],"rotation":0.5,
+            "texCoord":1}}}}}),
+    );
     assert_eq!(
         tables["materials"][0]["map"],
         json!({"texture":0,"texCoord":1,"slotTexCoord":0,
@@ -181,14 +186,11 @@ fn a_texture_transform_is_carried_as_declared() {
 
 #[test]
 fn a_slot_keeps_its_own_coordinate_set_beside_the_one_its_transform_names() {
-    let (_root, tables) = published(|gltf| {
-        gltf["textures"] = json!([{"source":0}]);
-        gltf["images"] = json!([{"uri":"albedo.png"}]);
-        gltf["materials"] = json!([{"pbrMetallicRoughness":{"baseColorTexture":{"index":0,
-            "texCoord":1,"extensions":{"KHR_texture_transform":{"texCoord":0}}}},
-            "emissiveTexture":{"index":0,"texCoord":1,"extensions":{"KHR_texture_transform":{}}}}]);
-        gltf["meshes"][0]["primitives"][0]["material"] = json!(0);
-    });
+    let tables = published_wearing(
+        json!({"pbrMetallicRoughness":{"baseColorTexture":{"index":0,
+        "texCoord":1,"extensions":{"KHR_texture_transform":{"texCoord":0}}}},
+        "emissiveTexture":{"index":0,"texCoord":1,"extensions":{"KHR_texture_transform":{}}}}),
+    );
     let m = &tables["materials"][0];
     assert_eq!(
         m["map"],
@@ -208,12 +210,7 @@ fn a_slot_keeps_its_own_coordinate_set_beside_the_one_its_transform_names() {
 /// The entry of the one material the fixture wears, whose glTF `extras` are `extras`: a height map
 /// is no glTF slot, so the displacement is read from them (`DISPLACEMENT_EXTRA`).
 fn entry_with(extras: Value) -> Value {
-    let (_root, tables) = published(|gltf| {
-        gltf["images"] = json!([{"uri":"albedo.png"}]);
-        gltf["textures"] = json!([{"source":0}]);
-        gltf["materials"] = json!([{"name":"bricks","extras":extras}]);
-        gltf["meshes"][0]["primitives"][0]["material"] = json!(0);
-    });
+    let tables = published_wearing(json!({"name":"bricks","extras":extras}));
     tables["materials"][0].clone()
 }
 
@@ -273,12 +270,8 @@ fn a_displacement_that_does_not_read_is_refused_naming_the_material_and_the_fiel
         (json!({"fade":{"start":0.0}}), "fade.start"),
         (json!({"bump":1}), "bump"),
     ] {
-        let compiled = compile_edited(|gltf| {
-            gltf["images"] = json!([{"uri":"albedo.png"}]);
-            gltf["textures"] = json!([{"source":0}]);
-            gltf["materials"] = json!([{"name":"bricks","extras":displaced(fields)}]);
-            gltf["meshes"][0]["primitives"][0]["material"] = json!(0);
-        });
+        let material = json!({"name":"bricks","extras":displaced(fields)});
+        let compiled = compile_edited(|gltf| wear(gltf, material));
         let error = compiled.expect_err("refused");
         assert_eq!(error.code, "INVALID_OPTIONS");
         assert!(
