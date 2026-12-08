@@ -12,7 +12,8 @@ import {
   createCharacterCameraControls,
   createAvatarCameraControls,
 } from '../../../modules/avatar/kit.fixture.ts'
-import { handWorld, linked, respawning, told } from './controlsHand.fixture.ts'
+import { handWorld, linked, respawning } from './controlsHand.fixture.ts'
+import { told } from './avatarTold.fixture.ts'
 
 type HandWorld = ReturnType<typeof handWorld>
 
