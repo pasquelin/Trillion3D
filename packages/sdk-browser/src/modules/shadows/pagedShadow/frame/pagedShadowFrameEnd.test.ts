@@ -118,7 +118,8 @@ for (const { name, ended, submitted, left, why } of [
 ])
   test(name, () => {
     const encoder = {} as GPUCommandEncoder
-    const found = endedFrame(encoder, ...ended)
+    const [throws, active, drawn] = ended
+    const found = endedFrame(encoder, throws, active, drawn)
     if (submitted) commitSubmitted(encoder)
     else dropSubmitted(encoder)
     assert.deepEqual(found(), left, why)
