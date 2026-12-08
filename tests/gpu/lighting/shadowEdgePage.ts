@@ -17,7 +17,7 @@ import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
 import { TAU } from '../../../packages/math/src/constants.ts'
-import { openedDevice, settleBy } from '../world/proofWorld.ts'
+import { openedSession, settleBy } from '../world/proofWorld.ts'
 import { MASK_CHANNELS, maskWords } from '../shadows/shadowMasks.ts'
 
 // The runtime of each world, read for its masks.
@@ -159,7 +159,7 @@ async function masksOf(mode: EdgeProof) {
     )
     for (const { casters } of Object.values(SCENES))
       for (const caster of casters()) world.scene.add(caster)
-    const opened = await openedDevice(world)
+    const opened = (await openedSession(world)).gpuDevice
     if (!opened) throw new Error(`${mode}: no device`)
     const masks = {} as Record<SceneName, Masks>
     for (const [scene, { camera }] of Object.entries(SCENES) as [
