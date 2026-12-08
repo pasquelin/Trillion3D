@@ -2,6 +2,8 @@ import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { shownPlacements } from '../../../../sdk-core/src/world/object/instancedMesh.ts'
 import { isInstancedNode } from '../../scene/host/graph/kinds.ts'
+import { instanceWorld } from './poses/poseSeat.ts'
+import type { PageInstancedMesh } from '../../geometry/pages/pageMesh.ts'
 
 /** Whether `node` and every node above it is visible: an object of a hidden branch is not in the
  *  volume, nor projected as a decal. */
@@ -19,6 +21,36 @@ const OWN: readonly number[] = [0]
  *  among its first `count` that are shown (`getVisibleAt`). */
 const drawnPlacements = (mesh: Mesh): readonly number[] =>
   isInstancedNode(mesh) ? shownPlacements(mesh) : OWN
+
+/** The world matrix of each placement of an instanced mesh, held between them
+ *  (`placementMatrix`). */
+const composed = new Float64Array(16)
+
+/** The box of `mesh`'s geometry, its world matrix brought up to date, or null while its geometry
+ *  holds no vertex: a mesh that is no record. */
+export function geometryBox(mesh: Mesh) {
+  const geometry = mesh.geometry
+  const box = geometry.boundingBox ?? geometry.computeBoundingBox()
+  if (box.min.x > box.max.x) return null
+  mesh.updateWorldMatrix(true, false)
+  return box
+}
+
+/** The world matrix of `mesh`'s record drawing `placement`, a list of its own: the placement's of
+ *  `instanced`, the mesh when it is an instanced one (`instanceWorld`), else the mesh's. */
+export function placementMatrix(
+  mesh: Mesh,
+  instanced: PageInstancedMesh | null,
+  placement: number,
+) {
+  return [
+    ...(instanced ? instanceWorld(composed, instanced, placement) : mesh.matrixWorld.elements),
+  ]
+}
+
+/** A corner of a record's box, as the store takes it. */
+export const cornerOf = (v: { readonly x: number; readonly y: number; readonly z: number }) =>
+  [v.x, v.y, v.z] as const
 
 /** Says a mesh refused, once (`createMeshRecords`). */
 export type MeshRefusal = (mesh: Mesh, error: unknown) => void
