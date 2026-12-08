@@ -9,7 +9,9 @@ import { grid } from './cellGrid.fixture.ts'
 import { paged } from './paged.fixture.ts'
 import { placedMesh } from './rows.ts'
 
-test('pages the view left are closed, their files let go; those holding a placed cell stay', async () => {
+/** A partition of 16 × 16 cells on pages of four, every page's files within 12 m, and an io that
+ *  serves its pages and cell files and holds every cell file. */
+function catalogued() {
   const { cells, files: bodies } = grid(16)
   const { partition, files } = paged(cells, 4, undefined, undefined, [12, 12, 12])
   const partitioned = createPartitionCells({
@@ -19,8 +21,14 @@ test('pages the view left are closed, their files let go; those holding a placed
     parents: [],
     meshes: new Map([[0, placedMesh([{ meshes: 0, primitives: 0 }])]]),
   })
-  const port = io((url) => files.get(url.split('/').at(-1)!) ?? bodies.get(url.split('/').at(-1)!)!)
+  const named = (url: string) => url.split('/').at(-1)!
+  const port = io((url) => files.get(named(url)) ?? bodies.get(named(url))!)
   cells.forEach(({ url }) => port.held.add(`https://cache.test/key/${url}`))
+  return { partitioned, port }
+}
+
+test('pages the view left are closed, their files let go; those holding a placed cell stay', async () => {
+  const { partitioned, port } = catalogued()
   await opened(partitioned, () => new Uint8Array(), false, [1e9, 0, 0])
   await settled(partitioned, [5, 0.5, 5], port.port, noBudget)
   const near = partitioned.stats()
@@ -32,18 +40,8 @@ test('pages the view left are closed, their files let go; those holding a placed
 })
 
 test('a file two placements name leaves the catalogue once neither names it', async () => {
-  const { cells, files: bodies } = grid(16)
-  const { partition, files } = paged(cells, 4, undefined, undefined, [12, 12, 12])
-  const first = createPartitionCells({
-    partition,
-    base: 'https://cache.test/key/',
-    root: new Group(),
-    parents: [],
-    meshes: new Map([[0, placedMesh([{ meshes: 0, primitives: 0 }])]]),
-  })
+  const { partitioned: first, port } = catalogued()
   const second = first.placement()
-  const port = io((url) => files.get(url.split('/').at(-1)!) ?? bodies.get(url.split('/').at(-1)!)!)
-  cells.forEach(({ url }) => port.held.add(`https://cache.test/key/${url}`))
   await opened(first, () => new Uint8Array(), false, [1e9, 0, 0])
   await opened(second, () => new Uint8Array(), false, [1e9, 0, 0])
   await settled(first, [5, 0.5, 5], port.port, noBudget)
