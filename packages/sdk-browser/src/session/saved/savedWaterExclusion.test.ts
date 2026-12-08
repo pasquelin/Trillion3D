@@ -7,13 +7,13 @@ import {
   WaterExclusionVolume,
   waterExclusionVolumesOf,
 } from '../../../../sdk-core/src/world/object/waterExclusionVolume.ts'
+import { linked } from '../world/linkedNode.fixture.ts'
 
 const noModel = () => new Scene(() => Promise.reject(new Error('no model here')))
 
 /** A water exclusion volume added to a linked scene that holds no model: a world it entered. */
 function enteredVolume() {
-  const scene = noModel()
-  scene._link = { pose() {}, structure() {}, content() {}, posed() {} }
+  const scene = linked(noModel())
   const v = object.waterExclusion()
   scene.add(v)
   return { scene, v }
