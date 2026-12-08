@@ -2,11 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { invertMatrix4 } from './matrix4Inverse.ts'
 import { multiplyMatrix4 } from './matrix4.ts'
-import { translation } from './matrix4.fixture.ts'
+import { translation, translationList } from './matrix4.fixture.ts'
 import { assertBits } from '../float/bits.fixture.ts'
 import { lcgRandom } from '../sequence/random.ts'
 
-const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+const IDENTITY = translationList()
 
 test('invertMatrix4: inverts a translation, the product yields exactly the identity', () => {
   const m = translation(3, -5, 7)
