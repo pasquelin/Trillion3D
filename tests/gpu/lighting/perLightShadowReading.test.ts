@@ -4,9 +4,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { darkenedApartOf } from './perLightShadowReading.ts'
+import { opaque } from '../rgba.fixture.ts'
 
 /** One row of pixels, each an RGB colour (alpha one). */
-const row = (...pixels: number[][]) => Uint8Array.from(pixels.flatMap((rgb) => [...rgb, 255]))
+const row = opaque
 
 /** A pixel of the spot's lit cone, as the open image draws it (luminance 220.8). */
 const OPEN = [238, 219, 188]
