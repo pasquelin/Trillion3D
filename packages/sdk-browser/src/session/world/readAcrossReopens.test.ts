@@ -15,6 +15,7 @@ import { readAcrossReopens, worldPartsOf } from './session.ts'
 import type { MeasuredWorld } from '../explorer.ts'
 import { capture } from '../../api/capture/index.ts'
 import { diagnostic } from '../../diagnostic/world/index.ts'
+import { until } from './worldOpening.fixture.ts'
 
 /** A world on a box, drawn. */
 async function boxWorld(t: TestContext) {
@@ -24,12 +25,6 @@ async function boxWorld(t: TestContext) {
   return { world, parts: worldPartsOf(world)! }
 }
 
-/** Settles once `session` is no longer the one `world` draws through. */
-async function closed(parts: { runtime: { explorer: unknown } }, session: MeasuredWorld) {
-  for (let turn = 0; parts.runtime.explorer === session && turn < 5000; turn++)
-    await new Promise(setImmediate)
-}
-
 /** The device lost while `session` draws: the world renews, `session` closed, then drawn on — its
  *  guard throws, the session disposed. */
 async function lostWhileDrawing(
@@ -37,7 +32,7 @@ async function lostWhileDrawing(
   session: MeasuredWorld,
 ) {
   parts.runtime.renew('device-lost')
-  await closed(parts, session)
+  await until(() => parts.runtime.explorer !== session)
   session.render()
 }
 
