@@ -2,7 +2,7 @@ import { firstMaterial } from '../../../../sdk-core/src/contracts/material.ts'
 import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { SceneFogVolume } from '../../../../sdk-core/src/scene/volume/contracts.ts'
-import { isInstancedNode, isVolumeNode } from '../../scene/host/graph/kinds.ts'
+import { isVolumeNode } from '../../scene/host/graph/kinds.ts'
 import {
   cornerOf,
   createMeshRecords,
@@ -27,11 +27,10 @@ function recordsOf(mesh: Mesh, ids: string[], drawn: readonly number[], refused:
   try {
     const worn = firstMaterial(mesh.material) as Material
     const material = worn.volumeOutputs()
-    const instanced = isInstancedNode(mesh) ? mesh : null
     return ids.map((id, at) => ({
       id,
       shape: 'box' as const,
-      matrix: placementMatrix(mesh, instanced, drawn[at]),
+      matrix: placementMatrix(mesh, drawn[at]),
       boundsMin: cornerOf(box.min),
       boundsMax: cornerOf(box.max),
       material,
