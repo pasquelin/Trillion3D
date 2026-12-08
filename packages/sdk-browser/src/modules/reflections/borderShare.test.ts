@@ -15,12 +15,7 @@ import { reflectionStagesWgsl } from '../../lighting/reflections/wgsl.ts'
 import { reflectionSceneTraceWgsl } from './sceneTrace.ts'
 import { sceneStage } from './sceneTrace.fixture.ts'
 import { origin, ahead } from '../../lighting/reflections/rayPoints.fixture.ts'
-
-const near = (a: number[], b: number[], what: string) =>
-  assert.ok(
-    a.every((v, k) => Math.abs(v - b[k]!) < 1e-6),
-    `${what}: ${a} against ${b}`,
-  )
+import { near } from '../../../../math/src/float/near.fixture.ts'
 
 test('a scene hit’s light is the cache’s, fogged along the ray, and the lit image, as the screen fogged it, blended by the lit image’s share', () => {
   const run = shaderRun<{
@@ -33,10 +28,10 @@ test('a scene hit’s light is the cache’s, fogged along the ray, and the lit 
     reflectionClampRay: (c: Vec3) => c,
   })
   const seen = (s: number) => run.reflectionSeenFrom([1, 1, 1], [3, 3, 3, s], [1, 0, 0], [0, 1, 0])
-  near(seen(0), [0.5, 0.5, 0.5], 'the cache’s alone')
-  near(seen(1), [3, 3, 3], 'the lit image’s alone')
-  near(seen(0.25), [1.125, 1.125, 1.125], 'a quarter of the lit image')
-  near(seen(0.75), [2.375, 2.375, 2.375], 'three quarters')
+  near(seen(0), [0.5, 0.5, 0.5], 'the cache’s alone', 1e-6)
+  near(seen(1), [3, 3, 3], 'the lit image’s alone', 1e-6)
+  near(seen(0.25), [1.125, 1.125, 1.125], 'a quarter of the lit image', 1e-6)
+  near(seen(0.75), [2.375, 2.375, 2.375], 'three quarters', 1e-6)
 })
 
 test('a ray the screen met near its border keeps the screen’s share for the stage’s end, the march’s answer standing meanwhile; one it holds whole is the screen’s', () => {
@@ -63,10 +58,10 @@ test('the stage’s end blends in the screen’s share: its light by it, a hit, 
   const sky: End = { radiance: [0, 0, 2], hit: false, distance: 200 }
   assert.deepEqual(reflectionMetBlend(wall, 0, [3, 3, 3], 10), wall, 'no share: the end as it is')
   const quarter = reflectionMetBlend(wall, 0.25, [3, 3, 3], 10)
-  near(quarter.radiance, [1.5, 1.5, 1.5], 'a quarter of the screen’s')
+  near(quarter.radiance, [1.5, 1.5, 1.5], 'a quarter of the screen’s', 1e-6)
   assert.deepEqual([quarter.hit, quarter.distance], [true, 60], 'the wall answers the more of it')
   assert.deepEqual(reflectionMetBlend(wall, 0.75, [3, 3, 3], 10).distance, 10)
   const open = reflectionMetBlend(sky, 0.25, [3, 3, 3], 10)
-  near(open.radiance, [0.75, 0.75, 2.25], 'the sky beside the screen’s')
+  near(open.radiance, [0.75, 0.75, 2.25], 'the sky beside the screen’s', 1e-6)
   assert.deepEqual([open.hit, open.distance], [true, 10])
 })

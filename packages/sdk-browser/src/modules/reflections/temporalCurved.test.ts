@@ -12,6 +12,8 @@ import {
   lastViewAt,
   viewProjectionAt,
 } from '../../lighting/reflections/lastView.fixture.ts'
+import { near } from '../../../../math/src/float/near.fixture.ts'
+import { subtract, unit } from '../../../../math/src/vector/vectorTuple.ts'
 
 type Curved = { past: number[]; valid: boolean; images: number }
 type Mirror = { bend: number[]; normal: number[] }
@@ -20,8 +22,6 @@ type Mirror = { bend: number[]; normal: number[] }
 const SIZE = [1920, 960]
 const LAST = viewProjectionAt([0, 0, 0])
 const along = (a: number[], b: number[], t: number) => a.map((x, k) => x + t * b[k]!)
-const minus = (a: number[], b: number[]) => a.map((x, k) => x - b[k]!)
-const unit = (a: number[]) => a.map((x) => x / Math.hypot(...a))
 
 const read = (camera: number[], image: number[], bend: number[], facing: number) =>
   shaderRun<{ temporalCurvedRead: (...args: unknown[]) => Curved }>(
@@ -35,17 +35,15 @@ const read = (camera: number[], image: number[], bend: number[], facing: number)
 /** A mirror's point 8 m down the last view, seen now from an eye 23 mm right of the last one (a walking image at 60 Hz), its hit 30 m
  *  on: the flat image across its plane, and both clip positions through the last view. */
 const P = [0.3, -0.2, -8]
-const V = unit(minus([0.023, 0, 0], P))
+const V = unit(subtract([0.023, 0, 0], P))
 const F = along(P, V, -30)
 const camera = clipOf(LAST, P)
 const image = clipOf(LAST, F)
 /** The device position of the image a mirror of power `g` shows: 1 / (1 + g) of the way from the point to the flat image. */
 const deviceOf = (g: number) => {
-  const c = clipOf(LAST, along(P, minus(F, P), 1 / (1 + g)))
+  const c = clipOf(LAST, along(P, subtract(F, P), 1 / (1 + g)))
   return [c[0]! / c[3]!, c[1]! / c[3]!]
 }
-const near = (a: number, b: number, what: string, tolerance = 1e-9) =>
-  assert.ok(Math.abs(a - b) < tolerance, `${what}: ${a} against ${b}`)
 
 test('a flat mirror is read at its flat image, bit for bit, its count unbound; a curved one at the image of its own power along each axis', () => {
   const flat = read(camera, image, [0, 0], 0.342)
