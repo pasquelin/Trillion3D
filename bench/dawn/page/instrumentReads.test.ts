@@ -7,10 +7,11 @@ import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { differingFrom, instrumentLines, readsOf } from './instrumentReads.ts'
-import { tree } from './tree.fixture.ts'
+import { plantedTree } from '../../../scripts/build/plantedPackage.fixture.ts'
+import { envFor } from '../env.fixture.ts'
 
 test('every engine and kit module the instrument reaches is found, through the engine’s own imports', (t) => {
-  const root = tree(t, {
+  const root = plantedTree(t, 'bench-tree-', {
     'bench/dawn/truth/mask.ts': [
       "import { a } from '../../../packages/x/a.ts'",
       "import type { T } from '../../../packages/x/types.ts'",
@@ -84,15 +85,11 @@ test("under another commit, the run names what its tree holds otherwise; a mask 
 
 test('a file the commit and the tree share reads as the same through an index that lacks it', (t) => {
   // The temporary repository alone: a git directory the run was given never reaches it.
-  const given = ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE'].map((name) => [
-    name,
-    process.env[name],
-  ])
-  for (const [name] of given) delete process.env[name!]
-  t.after(() => {
-    for (const [name, value] of given) if (value !== undefined) process.env[name!] = value
+  for (const name of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE']) envFor(t, name, undefined)
+  const root = plantedTree(t, 'bench-tree-', {
+    'packages/x/a.ts': 'export const a = 1\n',
+    'packages/x/b.ts': 'b\n',
   })
-  const root = tree(t, { 'packages/x/a.ts': 'export const a = 1\n', 'packages/x/b.ts': 'b\n' })
   const git = (...args: string[]) =>
     execFileSync('git', ['-C', root, ...args], { encoding: 'utf8' })
   git('init', '-q')
