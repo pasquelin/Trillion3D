@@ -91,7 +91,7 @@ test('transparent frustum selection preserves intersections and transformed boun
       const actual = transparentDraws(draws)
       assert.equal(actual.length, 1, item.name + ' actual GPU commands, encoded as in view')
       assert.equal(
-        actual.reduce((sum, draw) => sum + ((draw.instanceCount ?? 0) * draw.vertexCount) / 3, 0),
+        transparentTriangles(draws),
         item.visible ? 4 : 0,
         item.name + ' triangles actually drawn',
       )
