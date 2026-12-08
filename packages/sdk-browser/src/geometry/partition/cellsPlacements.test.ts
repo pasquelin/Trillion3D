@@ -10,6 +10,8 @@ import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 
+/** A placement's pose where the model stands. */
+const IDENTITY = Float64Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
 /** The rows of `links` placed now. */
 const live = (links: ReturnType<typeof world>['links']) =>
   links.map((link) => link.placements!.live.reduce((sum, flag) => sum + flag, 0))
@@ -31,7 +33,7 @@ test('two placements of a partition share its rows and catalogue, counted per pl
   assert.equal(first.stats().held, 2)
   assert.deepEqual(live(links), [3, 3], 'the first places its three nodes on each primitive')
   // The second, posed where the eye stands, places its own: the same files, admitted once.
-  second.pose(() => Float64Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1), 1)
+  second.pose(() => IDENTITY, 1)
   await settled(second, between, port, noBudget)
   assert.equal(second.stats().held, 2)
   assert.deepEqual(
@@ -52,7 +54,7 @@ test('two placements of a partition share its rows and catalogue, counted per pl
   await settled(second, [0, 0, 0], port, noBudget)
   assert.deepEqual(live(links), [0, 0])
   // A placement let go gives back its rows alone: the first, placed again, then let go.
-  first.pose(() => Float64Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1), 0)
+  first.pose(() => IDENTITY, 0)
   await settled(first, between, port, noBudget)
   assert.deepEqual(live(links), [3, 3])
   first.close(port)
@@ -67,7 +69,7 @@ test('a placement joining a running session grows the rows it shares under its g
   await opened(first, bytes, false)
   const before = links.map((link) => link.placements!)
   const second = first.placement()
-  second.pose(() => Float64Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1), 1)
+  second.pose(() => IDENTITY, 1)
   const grown: [PlacementRows, PlacementRows][] = [],
     updates: [PlacementRows, number, number][] = []
   const grow = {
@@ -177,8 +179,7 @@ test('a placement’s rows drawn from a streamed core node’s mesh read that pl
   const own = new Map(meshes.map((mesh) => [mesh, object.mesh(geometry.box(1, 1, 1))]))
   const back = new Map([...own].map(([mesh, made]) => [made, mesh]))
   const objects = { object: (mesh: Mesh) => own.get(mesh)!, mesh: (made: Mesh) => back.get(made)! }
-  const identity = Float64Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
-  second.pose(() => identity, 1, undefined, objects)
+  second.pose(() => IDENTITY, 1, undefined, objects)
   await opened(first, bytes, false)
   await opened(second, bytes, false)
   const { port, held } = io(bytes)
