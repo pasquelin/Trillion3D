@@ -13,7 +13,6 @@ import {
   refuseVerdict,
 } from '../../materials/graph/graphRasters.ts'
 import { GRAPHS_REFUSED } from '../../frame/prepare/lateGraphs.ts'
-import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { surfaceOf } from '../../geometry/pages/surface.ts'
 import { surfaceWritten } from '../../geometry/pages/surfaceWrites.ts'
 import { surfaceVariant } from '../../geometry/pages/surfaceVariant.ts'
@@ -21,6 +20,7 @@ import { emptyGeometryBlock } from '../../geometry/rows/page/pageRowMaterial.ts'
 import type { PageRec } from '../../geometry/selection/types.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
+import { maskedSurface } from '../../lighting/rays/sceneTrace/sceneMaskGraph.fixture.ts'
 
 /** A class pipeline whose compile the test lands or refuses. */
 function pending() {
@@ -200,13 +200,10 @@ test('a source wearing a graph the device refused is refused its entry at once, 
   landWhenTold(table)
   const maps = layers()
   // A graph cut in `stripes` stripes: a program of its own.
-  const cutting = (stripes: number) => {
-    const graph = material.graph('surface')
-    graph.output('baseColor', graph.constant(1, 0, 0))
-    const along = graph.componentMask(graph.texCoord(0), 'r')
-    graph.output('opacityMask', graph.frac(graph.multiply(along, graph.constant(stripes))))
-    return graph
-  }
+  const cutting = (stripes: number) =>
+    maskedSurface((g) =>
+      g.frac(g.multiply(g.componentMask(g.texCoord(0), 'r'), g.constant(stripes))),
+    ).graph
   const cut = surfaceOf(G.standardSurface({ graph: cutting(2) }))
   table.surface(cut, maps)
   table.follow(maps)
