@@ -10,7 +10,7 @@
 // cycle is told from a growth once. A mutant
 // (`TRILLION3D_SOAK_MUTANT`) adds a leak or a slowdown to every frame of the play, for the proof
 // to catch; a folder (`TRILLION3D_SOAK_SNAPSHOTS`) takes each phase's snapshots.
-import { showPage } from '../../kit/device/renderHarness.ts'
+import { showPage } from '../../../bench/dawn/page/dom.ts'
 import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { HIDDEN_RELEASE_MS } from '../../../packages/sdk-browser/src/session/world/pageLeave.ts'
 import { openEncoder } from '../../../packages/sdk-browser/src/gpu/core/frameRetire.ts'
