@@ -8,6 +8,7 @@ import { collectClusterPages } from '../../geometry/selection/collect.ts'
 import { openPacked } from '../../geometry/dag/pack/pack.fixture.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { transparentDraws } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import type { EngineContext, Engine } from '../../session/engine/types.ts'
 import type { ClusterManifest } from '../../../../sdk-core/src/contracts/geometry.ts'
 import {
@@ -156,6 +157,26 @@ export async function flushedImage(backend: Pick<Engine, 'render' | 'flush'>, ca
   backend.render(cam)
   await backend.flush()
 }
+
+/** One pose under the GPU cut (#1483): drawn and flushed — its readback, cut under the poses in
+ *  place, adopted —, then drawn again, `draws` holding that image's draws alone. */
+export async function imageAfterReadback(
+  backend: Pick<Engine, 'render' | 'flush'>,
+  cam: ReturnType<typeof camera>,
+  draws: unknown[],
+) {
+  await flushedImage(backend, cam)
+  draws.length = 0
+  backend.render(cam)
+}
+
+/** The triangles the transparent draws among `draws` drew, `draws` emptied: the instance count the
+ *  cut writes, the encode plan the same from one image to the next. */
+export const transparentTriangles = (draws: Parameters<typeof transparentDraws>[0][number][]) =>
+  transparentDraws(draws.splice(0, draws.length)).reduce(
+    (sum, draw) => sum + (draw.vertexCount * (draw.instanceCount ?? 0)) / 3,
+    0,
+  )
 
 /** Renders the front view: both quad clusters are drawn, two triangles in all. */
 export function assertBothQuadPagesDrawn(
