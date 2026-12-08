@@ -1,6 +1,6 @@
 import { DEPTH_COMPARE_OR_EQUAL } from '../../camera/depthConvention.ts'
 import { screenPassGroup } from '../../diagnostic/see/screenPass.ts'
-import { DEPTH_FORMAT, DEPTH_WRITTEN_WHOLE } from '../../scene/targetFormats.ts'
+import { DEPTH_WRITTEN_WHOLE, sceneDepthState } from '../../scene/targetFormats.ts'
 import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
@@ -53,11 +53,7 @@ const drawPipelines = oncePerDevice((device) =>
         targets: [{ format: HAIR_MSAA_VIS_FORMAT }],
       },
       primitive: UNCULLED_TRIANGLES,
-      depthStencil: {
-        format: DEPTH_FORMAT,
-        depthWriteEnabled: true,
-        depthCompare: DEPTH_COMPARE_OR_EQUAL,
-      },
+      depthStencil: sceneDepthState(true, DEPTH_COMPARE_OR_EQUAL),
       multisample: MULTISAMPLE,
     })
   }),
