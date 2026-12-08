@@ -28,6 +28,7 @@ import {
 import { TESSELLATION_RULES } from './tessellationOptions.ts'
 import { collectUntil } from '../runtime/collect.fixture.ts'
 import { VOLUMETRIC_FOG_RULES } from './volumetricFogOptions.ts'
+import { near } from '../../../math/src/float/near.fixture.ts'
 
 test('a count takes whole numbers from its least up and refuses the rest in words', () => {
   const frames = countSetting('frames', 5, 0),
@@ -123,13 +124,13 @@ test('a vector takes finite numbers of its default length, and two readings comp
 })
 
 test('the temperature colour is white off, and a black body clamped to 1000..15000 K on', () => {
-  const near = (got: readonly number[], want: readonly number[]) =>
-    got.forEach((x, i) => assert.ok(Math.abs(x - want[i]!) < 1e-4, `${got} vs ${want}`))
+  const close = (got: readonly number[], want: readonly number[]) =>
+    near(got, want, 'the temperature colour', 1e-4)
   const off = { useTemperature: false, temperatureKelvin: 6500 }
   assert.deepEqual(temperatureColour([0.5, 0.6, 0.7], off), [0.5, 0.6, 0.7])
-  near(temperatureFactor(1000), [4.60024713, 0.0397531, 0])
-  near(temperatureFactor(6500), [1.04415519, 0.98326854, 1.03569215])
-  near(temperatureFactor(15000), [0.78461866, 0.99252683, 1.70842794])
+  close(temperatureFactor(1000), [4.60024713, 0.0397531, 0])
+  close(temperatureFactor(6500), [1.04415519, 0.98326854, 1.03569215])
+  close(temperatureFactor(15000), [0.78461866, 0.99252683, 1.70842794])
   assert.deepEqual(temperatureFactor(10), temperatureFactor(1000))
   assert.deepEqual(temperatureFactor(1e6), temperatureFactor(15000))
   const on = { useTemperature: true, temperatureKelvin: 6500 }
