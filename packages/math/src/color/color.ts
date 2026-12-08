@@ -84,6 +84,16 @@ export const fromUnorm8 = (b: number) => b / 255
  *  encoding. */
 export const unorm16 = (v: number) => Math.trunc(saturate(v) * 65535 + 0.5)
 
+/** `a` and `b` as one word of two 16-bit unsigned integers (`unorm16`), `a` in the low half. */
+export const unorm16Pair = (a: number, b: number) => (unorm16(a) | (unorm16(b) << 16)) >>> 0
+
+/** The values of `table` packed two a word (`unorm16Pair`), the first in the low half. */
+export function unorm16Words(table: ArrayLike<number>) {
+  const words = new Uint32Array(table.length / 2)
+  for (let i = 0; i < words.length; i++) words[i] = unorm16Pair(table[i * 2], table[i * 2 + 1])
+  return words
+}
+
 /** Linear value to its encoded sRGB byte: `unorm8` of `linearToSrgb`. */
 export function linearToSrgb8(c: number) {
   return unorm8(linearToSrgb(c))
