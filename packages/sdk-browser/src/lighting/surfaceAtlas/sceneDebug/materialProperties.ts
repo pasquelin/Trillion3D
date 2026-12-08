@@ -123,7 +123,7 @@ function encodeMaterialProperties(
 
 /** What the material properties view keeps between images: the cursor's uniform, the kernel's result and its readback, made at the first image the view is shown. */
 export function createMaterialProperties(device: GPUDevice) {
-  const { query, found, words, table, reader, dispose } = createCursorProbe(
+  const { query, cursor, found, words, table, reader, submitted, dispose } = createCursorProbe(
     device,
     'material properties',
     FOUND_BYTES,
@@ -132,7 +132,7 @@ export function createMaterialProperties(device: GPUDevice) {
   const bound: (GPUBindingResource | undefined)[] = []
   bound[AT.query] = { buffer: query }
   bound[AT.found] = { buffer: found }
-  const kept: MaterialKept = { query, found, reader, cursor: new Float32Array(4), bound }
+  const kept: MaterialKept = { query, found, reader, cursor, bound }
   return {
     /** Reads the pixel under `cursorAt` (`encodeMaterialProperties`). */
     encode: (
@@ -148,9 +148,8 @@ export function createMaterialProperties(device: GPUDevice) {
       if (tableMoved(table, words)) table.lines = materialPropertiesLines(words)
       return table.lines
     },
-    /** After the image's submit: the readback's copy maps. */
-    submitted: () => reader.submitted(),
-    /** Gives the query, the found words and the readback back (`createCursorProbe`). */
+    /** After the image's submit and at the view's end (`createCursorProbe`). */
+    submitted,
     dispose,
   }
 }
