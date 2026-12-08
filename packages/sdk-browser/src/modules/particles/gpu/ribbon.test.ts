@@ -24,7 +24,7 @@ import { particleDrawShader } from './particlesWgsl.ts'
 import { DRAW, DRAW_FLOATS, writeDrawWords } from '../drawWords.ts'
 import { structOf } from './stepRun.fixture.ts'
 import { createWebgpuParticles } from './webgpuParticles.ts'
-import { frame as drawn } from './particleDraw.fixture.ts'
+import { frame as drawFrame } from './particleDraw.fixture.ts'
 import { NO_GATE } from '../../../lighting/deferred/gatedDevice.fixture.ts'
 
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
@@ -134,7 +134,7 @@ test('on the device a ribbon is ordered after the steps, by birth, and drawn fro
     const encoder = gpu.device.createCommandEncoder()
     pool.advance(0.01)
     const dispatches = step.run([pool], encoder, seen)
-    const draws = step.draw([pool], drawn(encoder))
+    const draws = step.draw([pool], drawFrame(encoder))
     return { dispatches, draws }
   }
   let drawn = { dispatches: 0, draws: 0 }
