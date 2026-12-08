@@ -3,6 +3,7 @@
 // frames led from a change on, each read for the look the display shows.
 import assert from 'node:assert/strict'
 import type { TestContext } from 'node:test'
+import { setTimeout as pause } from 'node:timers/promises'
 import type { FrameMetrics, FrameVerdict } from '../../../../sdk-core/src/contracts/metrics.ts'
 import type { engineWorld } from './engineWorld.fixture.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
@@ -22,8 +23,6 @@ const GAP_FAILS_MS = 30_000
 const SHOWN: ReadonlySet<FrameVerdict> = new Set(['drawn', 'swapped', 'noiseFinal'])
 
 export type World = ReturnType<typeof engineWorld>
-
-const pause = (ms: number) => new Promise((settle) => setTimeout(settle, ms))
 
 /** Whether the image of the frame `metrics` describes is the one the display shows. */
 const shown = (metrics: FrameMetrics | null) =>

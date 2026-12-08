@@ -8,7 +8,7 @@
 // compiles of the repository's test scenes (`models/compiledModel.fixture.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { setImmediate as task } from 'node:timers/promises'
+import { setImmediate as task, setTimeout as pause } from 'node:timers/promises'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { families } from '../host/families.ts'
 import { placeModel, type LoadedModel } from './models/loadedModel.ts'
@@ -23,8 +23,6 @@ import {
   pageFrames,
   SLOWLY,
 } from './replaced.fixture.ts'
-
-const pause = (ms: number) => new Promise((settle) => setTimeout(settle, ms))
 
 test('a copy whose pages never land is swapped in coarse `WARMUP_FRAMES` frames after it joined, what it replaces let go in that write', async (t) => {
   const { world, model, sources, draws } = await drawingModel(t, () =>

@@ -7,6 +7,7 @@
 // mock device (`engineWorld`).
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
+import { setTimeout as pause } from 'node:timers/promises'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
@@ -26,7 +27,6 @@ const SETTLE_LIVED = 8
 /** The frames a world drawn again is given to reach its settled image. */
 const SETTLE_DRAWN = 240
 
-const pause = (ms: number) => new Promise((settle) => setTimeout(settle, ms))
 const box = (color: string) => object.mesh(geometry.box(1, 1, 1), material.meshStandard({ color }))
 
 /** A world its page leads, on a box, its session open and not drawing. */
