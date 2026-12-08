@@ -40,10 +40,11 @@ export function validateLightShadow(light: SceneLight, validated: SceneLight) {
   resolveInto(light, validated, given, resolveLightShadow)
 }
 
+// Arrow functions, not `group.of`: a property read is not dropped from a bundle that never reads these.
 /** The shadow settings of a held record, each its default where the record names none. The record is
  *  the store's own, replaced at every change: the answer is made once for it. */
-export const shadowOfLight: (light: SceneLight) => LightShadow = group.of
+export const shadowOfLight = (light: SceneLight): LightShadow => group.of(light)
 
 /** Whether two lights ask the same shadows: a light whose any differs is another, its shadow pages
  *  restart. */
-export const sameLightShadow = group.same
+export const sameLightShadow = (a: SceneLight, b: SceneLight) => group.same(a, b)
