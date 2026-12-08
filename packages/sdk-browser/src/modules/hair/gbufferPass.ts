@@ -1,5 +1,5 @@
+import { pipelineGroup } from '../../gpu/core/computeBindings.ts'
 import { DEPTH_WRITTEN_WHOLE } from '../../scene/targetFormats.ts'
-import { screenPassGroup } from '../../diagnostic/see/screenPass.ts'
 import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
@@ -72,7 +72,7 @@ export function gbufferBinds(image: GPUBuffer) {
     walk: boundGroups<HairTiles, HairNodes, HairGbufferTargets, HairSurfaceStores>(
       1,
       (device, pipeline, tiles, nodes, targets, stores) =>
-        screenPassGroup(
+        pipelineGroup(
           device,
           pipeline,
           stores
@@ -83,7 +83,7 @@ export function gbufferBinds(image: GPUBuffer) {
     depth: boundGroups<HairTiles, HairNodes, HairGbufferTargets>(
       1,
       (device, pipeline, tiles, nodes, targets) =>
-        screenPassGroup(device, pipeline, [
+        pipelineGroup(device, pipeline, [
           { buffer: image },
           { buffer: tiles.data },
           targets.nodeIndexView,

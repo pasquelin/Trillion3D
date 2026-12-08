@@ -1,5 +1,5 @@
+import { pipelineGroup } from '../../gpu/core/computeBindings.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
-import { screenPassGroup } from '../../diagnostic/see/screenPass.ts'
 import { preparedPipelines } from '../../gpu/core/preparedPipelines.ts'
 import type { ResourceAllocator } from '../../gpu/core/resourceAllocator.ts'
 import { compactWgsl, NODE_ARGS_WGSL } from './compactionWgsl.ts'
@@ -55,7 +55,7 @@ export const compactionBinds = () =>
   boundGroups<HairCompactionFrame, HairBandBuffers, HairNodes, GPUTextureView>(
     1,
     (device, pipeline, frame, band, nodes, depthView) =>
-      screenPassGroup(device, pipeline, [
+      pipelineGroup(device, pipeline, [
         { buffer: frame.image },
         depthView,
         frame.transmittance,
@@ -91,7 +91,7 @@ export interface HairNodes {
 /** The bind group of the dispatch over the stored samples. */
 const argsBinds = () =>
   boundGroups<HairNodes, undefined, undefined>(1, (device, pipeline, nodes) =>
-    screenPassGroup(device, pipeline, [{ buffer: nodes.nodeCounter }, { buffer: nodes.nodeArgs }]),
+    pipelineGroup(device, pipeline, [{ buffer: nodes.nodeCounter }, { buffer: nodes.nodeArgs }]),
   )
 
 /** The buffers of compacted samples with room for `capacity`, named to `allocator`; `readback` is the
