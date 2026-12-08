@@ -11,7 +11,8 @@ import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame
 import type { CaptureGpu } from './captureGpu.ts'
 import { BOUNCE_WORDS, bounceLines, type BounceRead } from './bouncePixelReport.ts'
 import { PICK_WGSL, historyWgsl } from './bouncePixelWgsl.ts'
-import { instrumentImages, seenRuntime } from './instrumentSegments.ts'
+import { seenRuntime } from './instrumentSegments.ts'
+import { pixelImages } from './pixelImages.ts'
 import { imageGroupsOf, integrationOf, pickOver } from './vanPick.ts'
 import { watched } from './vanPose.ts'
 import type { InstrumentRig } from './vanLock.ts'
@@ -159,20 +160,16 @@ export async function openBouncePixel(ask: InstrumentAsk, root: string, rig: Ins
   const rt = seenRuntime(watched.runtime)
   const engine = await loadEngine(root)
   const io = { gpu: rig.gpu, device: rig.device }
-  const pending: Promise<void>[] = []
-  return instrumentImages(rig, 'bounce-pixel', ask.at, pending, (head, frame, playing) => {
-    if (playing.label === null) return
-    if (frame === null) return void console.error(`${head}: held, nothing read`)
-    const canvas = rig.canvas()
-    if (!canvas) return void console.error(`${head}: no image drawn yet`)
-    engine.slot.releaseHeld(rt)
-    const read = readBounce(io, engine, rt, ask.pixel, [canvas.width, canvas.height])
-    if (typeof read === 'string') return void console.error(`${head}: ${read}`)
-    pending.push(
-      read.then(
-        (words) => console.error(bounceLines(head, ask.pixel, words).join('\n')),
-        (error) => console.error(`${head}: the read failed: ${error}`),
-      ),
-    )
-  })
+  return pixelImages(
+    rig,
+    'bounce-pixel',
+    ask.at,
+    () => engine.slot.releaseHeld(rt),
+    (head, canvas) => {
+      const read = readBounce(io, engine, rt, ask.pixel, canvas)
+      return typeof read === 'string'
+        ? read
+        : read.then((words) => bounceLines(head, ask.pixel, words).join('\n'))
+    },
+  )
 }
