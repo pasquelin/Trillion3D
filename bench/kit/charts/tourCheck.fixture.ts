@@ -29,6 +29,10 @@ export const norm = (a: Vec3): Vec3 => {
   return [a[0] / length, a[1] / length, a[2] / length]
 }
 
+/** The station of `stations` that looks straight down: its eye over its aim. */
+export const straightDownAt = (stations: readonly Station[]) =>
+  stations.findIndex(({ eye, target }) => Math.hypot(eye[0] - target[0], eye[2] - target[2]) < 0.1)
+
 /** The screen point of `point` seen from `station` through an image `aspect` wide for its height,
  *  in the frame's units: −1 to 1 across and up, the world's up the camera's. */
 export function onScreen(
