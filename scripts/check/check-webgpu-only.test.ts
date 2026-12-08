@@ -1,11 +1,10 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 import { glHits } from './check-webgpu-only.ts'
 import { git } from '../git/git-paths.ts'
+import { plantedTree } from '../build/plantedPackage.fixture.ts'
 
 const script = new URL('./check-webgpu-only.ts', import.meta.url).pathname
 const GL = ['g', 'l'].join('')
@@ -33,13 +32,8 @@ const SAMPLES = [
 
 /** A throwaway repository holding `files` (path -> content), staged, removed when test `t` ends. */
 function repository(t: TestContext, files: Record<string, string | Buffer>): string {
-  const root = mkdtempSync(join(tmpdir(), 'webgpu-only-'))
-  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const root = plantedTree(t, 'webgpu-only-', files)
   git(root, 'init', '-q')
-  for (const [path, content] of Object.entries(files)) {
-    mkdirSync(dirname(join(root, path)), { recursive: true })
-    writeFileSync(join(root, path), content)
-  }
   git(root, 'add', '-A')
   return root
 }

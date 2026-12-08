@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
+import { moduleSpecifier, writeTree } from './plantedPackage.fixture.ts'
 import { tmpdir } from 'node:os'
-import { basename, dirname, join, relative } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { build } from 'esbuild'
 import {
   BUNDLE_ENTRY,
@@ -85,19 +86,10 @@ test("every shader the engine compiles keeps its code, word for word, once the b
   assert.ok(after < before * 0.95, `the comments are stripped: ${before} to ${after} characters`)
 })
 
-/** The specifier of the module `to` from the module `from`, both under one root. */
-function specifier(from: string, to: string) {
-  const path = relative(dirname(from), to)
-  return path.startsWith('.') ? path : `./${path}`
-}
-
 /** The modules `files` (path under `root`: source) written and bundled as the CDN's are, into
  *  `root` beside them as the build bundles its own `dist/`: the bundle's metafile. */
 async function bundled(root: string, files: Record<string, string>) {
-  for (const [path, source] of Object.entries(files)) {
-    mkdirSync(dirname(join(root, path)), { recursive: true })
-    writeFileSync(join(root, path), source)
-  }
+  writeTree(root, files)
   const { metafile } = await build({
     ...bundleOptions(root),
     entryPoints: { [BUNDLE_ENTRY.replace(/\.js$/, '')]: join(root, CORE_ENTRY) },
@@ -172,14 +164,16 @@ test('the bundle lists the chunks, workers and resources only modules ask, each 
     [physics] = FAMILY_MODULES.physics,
     [panel] = FAMILY_MODULES.statsPanel
   const uses = (from: string, names: string[]) =>
-    names.map((name) => `import { ${name} } from '${specifier(from, `sdk/${name}.js`)}';`).join('')
+    names
+      .map((name) => `import { ${name} } from '${moduleSpecifier(from, `sdk/${name}.js`)}';`)
+      .join('')
   try {
     // `a` is the core's and the physics'; `c` the physics' and the panel's alone.
     const metafile = await bundled(root, {
       'sdk/package.json': '{ "sideEffects": false }',
       [CORE_ENTRY]: `${uses(CORE_ENTRY, ['a'])}export const open = () => [a(),
-import('${specifier(CORE_ENTRY, webgpu)}'), import('${specifier(CORE_ENTRY, physics)}'),
-import('${specifier(CORE_ENTRY, panel)}')];`,
+import('${moduleSpecifier(CORE_ENTRY, webgpu)}'), import('${moduleSpecifier(CORE_ENTRY, physics)}'),
+import('${moduleSpecifier(CORE_ENTRY, panel)}')];`,
       'sdk/a.js': 'export const a = () => "a";',
       'sdk/c.js': 'export const c = () => "c";',
       [webgpu]: `${uses(webgpu, ['a'])}export const draw = () => a();`,
@@ -233,8 +227,8 @@ test('two families whose modules share a base name each find their own chunk', a
   const root = realpathSync(mkdtempSync(join(tmpdir(), 't3d-graphs-')))
   try {
     const metafile = await bundled(root, {
-      [CORE_ENTRY]: `export const open = () => [import('${specifier(CORE_ENTRY, animation)}'),
-import('${specifier(CORE_ENTRY, material)}')];`,
+      [CORE_ENTRY]: `export const open = () => [import('${moduleSpecifier(CORE_ENTRY, animation)}'),
+import('${moduleSpecifier(CORE_ENTRY, material)}')];`,
       [animation]: 'export const graph = () => "the animation graph";',
       [material]: 'export const graph = () => "the material graph";',
     })
