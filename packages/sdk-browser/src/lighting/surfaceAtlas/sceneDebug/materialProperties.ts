@@ -1,7 +1,7 @@
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { autoKernel } from '../../../gpu/core/computeStages.ts'
-import { retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
-import { heldTable, tableMoved } from './heldTable.ts'
+import { tableMoved } from './heldTable.ts'
+import { createCursorProbe } from './cursorProbe.ts'
 import { createGpuPeriodicReadback } from '../../../gpu/core/periodicReadback.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { PHYSICAL_SURFACE_FLAG } from '../../../materials/surface/physicalLobes.ts'
@@ -15,7 +15,6 @@ import {
   MATERIAL_WORDS,
   materialPropertiesLines,
 } from './materialPropertiesText.ts'
-import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
 /**
  * THE MATERIAL OF THE PIXEL UNDER THE CURSOR printed over the image (`material-properties`). One thread reads the pixel the cursor (`debugPixelX`, `debugPixelY`; the middle of the
@@ -124,18 +123,11 @@ function encodeMaterialProperties(
 
 /** What the material properties view keeps between images: the cursor's uniform, the kernel's result and its readback, made at the first image the view is shown. */
 export function createMaterialProperties(device: GPUDevice) {
-  const query = uniformBuffer(device, 'Trillion3D debug material properties query', 16)
-  const found = device.createBuffer({
-    label: 'Trillion3D debug material properties result',
-    size: FOUND_BYTES,
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
-  })
-  const words = new Float32Array(MATERIAL_WORDS)
-  const table = heldTable()
-  const reader = createGpuPeriodicReadback(
+  const { query, found, words, table, reader, dispose } = createCursorProbe(
     device,
-    { label: 'Trillion3D debug material properties readback', bytes: FOUND_BYTES, eager: true },
-    (mapped) => words.set(new Float32Array(mapped, 0, words.length)),
+    'material properties',
+    FOUND_BYTES,
+    MATERIAL_WORDS,
   )
   const bound: (GPUBindingResource | undefined)[] = []
   bound[AT.query] = { buffer: query }
@@ -158,14 +150,8 @@ export function createMaterialProperties(device: GPUDevice) {
     },
     /** After the image's submit: the readback's copy maps. */
     submitted: () => reader.submitted(),
-    /** Gives the query and the found words back, each retired on `on` — the device the owner holds
-     *  now — with the image that may still name it, destroyed at once where it holds none —, and the
-     *  readback. */
-    dispose(on: GPUDevice | undefined) {
-      retireOrDestroy(on, query)
-      retireOrDestroy(on, found)
-      reader.dispose()
-    },
+    /** Gives the query, the found words and the readback back (`createCursorProbe`). */
+    dispose,
   }
 }
 
