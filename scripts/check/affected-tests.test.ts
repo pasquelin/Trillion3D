@@ -2,37 +2,68 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { AGGREGATOR_IMPORTS, domainOf, reachesChanged, relatedTests } from './affected-tests.ts'
 
-test('selects tests through transitive imports and does not select unrelated suites', () => {
-  const files = new Map([
-    ['packages/sdk-core/src/leaf.ts', 'export const leaf = 1;'],
-    ['packages/sdk-core/src/index.ts', "export {leaf} from './leaf.ts';"],
-    ['packages/sdk-core/src/leaf.test.ts', "import {leaf} from './index.ts';"],
-    ['packages/sdk-browser/src/view.test.ts', "import {view} from './view.ts';"],
-    ['packages/sdk-browser/src/view.ts', 'export const view = 2;'],
-  ])
-  assert.deepEqual(relatedTests(files, new Set(['packages/sdk-core/src/leaf.ts'])), [
-    'packages/sdk-core/src/leaf.test.ts',
-  ])
-})
-
-test('includes a changed test even when it has no source imports', () => {
-  const files = new Map([
+/** The tests a change selects, case by case: the files and their text, the file changed, the
+ *  tests it runs (`relatedTests`). */
+const SELECTIONS: [string, [string, string][], string, string[]][] = [
+  [
+    'selects tests through transitive imports and does not select unrelated suites',
     [
-      'tests/integration/public-contract.test.ts',
-      "import test from 'node:test'; test('ok',()=>{});",
+      ['packages/sdk-core/src/leaf.ts', 'export const leaf = 1;'],
+      ['packages/sdk-core/src/index.ts', "export {leaf} from './leaf.ts';"],
+      ['packages/sdk-core/src/leaf.test.ts', "import {leaf} from './index.ts';"],
+      ['packages/sdk-browser/src/view.test.ts', "import {view} from './view.ts';"],
+      ['packages/sdk-browser/src/view.ts', 'export const view = 2;'],
     ],
-  ])
-  assert.deepEqual(relatedTests(files, new Set(['tests/integration/public-contract.test.ts'])), [
+    'packages/sdk-core/src/leaf.ts',
+    ['packages/sdk-core/src/leaf.test.ts'],
+  ],
+  [
+    'includes a changed test even when it has no source imports',
+    [
+      [
+        'tests/integration/public-contract.test.ts',
+        "import test from 'node:test'; test('ok',()=>{});",
+      ],
+    ],
     'tests/integration/public-contract.test.ts',
-  ])
-})
+    ['tests/integration/public-contract.test.ts'],
+  ],
+  [
+    'selects a test when an imported source file was deleted',
+    [['packages/sdk-core/src/index.test.ts', "import {old} from './old.ts';"]],
+    'packages/sdk-core/src/old.ts',
+    ['packages/sdk-core/src/index.test.ts'],
+  ],
+  [
+    'a type-only import runs no code and selects nothing',
+    [
+      ['scripts/shape.ts', 'export interface Shape { size: number }\nexport const unit = 1;'],
+      ['scripts/a.test.ts', "import type { Shape } from './shape.ts';"],
+      ['scripts/b.test.ts', "import { type Shape } from './shape.ts';"],
+      ['scripts/c.test.ts', "export type { Shape } from './shape.ts';"],
+      ['scripts/d.test.ts', "const s: import('./shape.ts').Shape = { size: 1 };"],
+      ['scripts/e.test.ts', "import { unit, type Shape } from './shape.ts';"],
+    ],
+    'scripts/shape.ts',
+    ['scripts/e.test.ts'],
+  ],
+  [
+    'a barrel that defines names from what it imports passes a change on to its importers',
+    [
+      [
+        'packages/a/src/x/y/index.ts',
+        "import { M } from './m.ts';\nexport const make = () => new M();",
+      ],
+      ['packages/a/src/x/y/m.ts', 'export class M {}'],
+      ['packages/b/src/make.test.ts', "import { make } from '../../a/src/x/y/index.ts';"],
+    ],
+    'packages/a/src/x/y/m.ts',
+    ['packages/b/src/make.test.ts'],
+  ],
+]
 
-test('selects a test when an imported source file was deleted', () => {
-  const files = new Map([['packages/sdk-core/src/index.test.ts', "import {old} from './old.ts';"]])
-  assert.deepEqual(relatedTests(files, new Set(['packages/sdk-core/src/old.ts'])), [
-    'packages/sdk-core/src/index.test.ts',
-  ])
-})
+for (const [name, files, changed, selected] of SELECTIONS)
+  test(name, () => assert.deepEqual(relatedTests(new Map(files), new Set([changed])), selected))
 
 test('the public facade conservatively follows common, browser, and Node changes', () => {
   const files = new Map([
@@ -92,18 +123,6 @@ test('a named import through a barrel reaches the file that defines the name, no
   ])
 })
 
-test('a type-only import runs no code and selects nothing', () => {
-  const files = new Map([
-    ['scripts/shape.ts', 'export interface Shape { size: number }\nexport const unit = 1;'],
-    ['scripts/a.test.ts', "import type { Shape } from './shape.ts';"],
-    ['scripts/b.test.ts', "import { type Shape } from './shape.ts';"],
-    ['scripts/c.test.ts', "export type { Shape } from './shape.ts';"],
-    ['scripts/d.test.ts', "const s: import('./shape.ts').Shape = { size: 1 };"],
-    ['scripts/e.test.ts', "import { unit, type Shape } from './shape.ts';"],
-  ])
-  assert.deepEqual(relatedTests(files, new Set(['scripts/shape.ts'])), ['scripts/e.test.ts'])
-})
-
 test('a chain passes an aggregator only from a file it imports itself', () => {
   const parts = Array.from({ length: AGGREGATOR_IMPORTS }, (_, i) => `scripts/part${i}.ts`)
   const files = new Map<string, string>([
@@ -141,20 +160,6 @@ test('the tests of the domain folder of a changed file run, whatever they import
     relatedTests(files, new Set(['packages/sdk-browser/src/lighting/shadows/pass.ts'])),
     ['packages/sdk-browser/src/lighting/shadows/atlas/atlas.test.ts'],
   )
-})
-
-test('a barrel that defines names from what it imports passes a change on to its importers', () => {
-  const files = new Map([
-    [
-      'packages/a/src/x/y/index.ts',
-      "import { M } from './m.ts';\nexport const make = () => new M();",
-    ],
-    ['packages/a/src/x/y/m.ts', 'export class M {}'],
-    ['packages/b/src/make.test.ts', "import { make } from '../../a/src/x/y/index.ts';"],
-  ])
-  assert.deepEqual(relatedTests(files, new Set(['packages/a/src/x/y/m.ts'])), [
-    'packages/b/src/make.test.ts',
-  ])
 })
 
 test('an entry reaches a change through every module it imports, a barrel included', () => {
