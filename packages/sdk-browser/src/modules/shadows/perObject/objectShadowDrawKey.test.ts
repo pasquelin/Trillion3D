@@ -97,15 +97,26 @@ test('a blended graph whose opacity reads the world’s time moves the atlases w
   assert.equal(atlasGraphsMove(viewOf([], now)), false, 'no blended graph reads a clock')
 })
 
-test('each output the depth stage reads moves the atlases with its clock: the opacity (and the alpha test it cuts by), the vertex offset', () => {
-  for (const output of ['opacity', 'worldPositionOffset'] as const)
-    assert.equal(atlasGraphsMove(viewOf([clocked(output)], Float64Array.of(2.016))), true, output)
-})
-
-test('a clock a blended graph’s colour alone reads moves nothing in the atlases', () => {
-  for (const output of ['baseColor', 'emissive'] as const)
-    assert.equal(atlasGraphsMove(viewOf([clocked(output)], Float64Array.of(2.016))), false, output)
-})
+for (const { name, outputs, moves } of [
+  {
+    name: 'each output the depth stage reads moves the atlases with its clock: the opacity (and the alpha test it cuts by), the vertex offset',
+    outputs: ['opacity', 'worldPositionOffset'] as const,
+    moves: true,
+  },
+  {
+    name: 'a clock a blended graph’s colour alone reads moves nothing in the atlases',
+    outputs: ['baseColor', 'emissive'] as const,
+    moves: false,
+  },
+])
+  test(name, () => {
+    for (const output of outputs)
+      assert.equal(
+        atlasGraphsMove(viewOf([clocked(output)], Float64Array.of(2.016))),
+        moves,
+        output,
+      )
+  })
 
 test('the opaque classes’ clock moves nothing in the atlases, which hold the translucent casters alone', () => {
   const still = viewOf([clocked('baseColor')], Float64Array.of(2.016), WORLD_TIME)
