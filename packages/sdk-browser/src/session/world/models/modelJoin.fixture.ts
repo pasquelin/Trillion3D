@@ -71,16 +71,22 @@ export function cells() {
   return one
 }
 
-/** A world holding one model of one mesh with a partition, joined (`joinWorld`). */
-export async function joined() {
-  const world = joinWorld()
-  const first = model(1, [cells()])
+/** A world (`joinWorld`) on a session whose joins `refusal` refuses — none without one —, `first`
+ *  joining it as it opened, its join in flight. */
+export function openedOn(first: LoadedModel, refusal?: string) {
+  const world = joinWorld(refusal)
   world.add(first)
   world.joins.opened([])
   world.joins.reconcile(world.members, world.session)
+  return { ...world, first }
+}
+
+/** A world holding one model of one mesh with a partition, joined (`joinWorld`). */
+export async function joined() {
+  const world = openedOn(model(1, [cells()]))
   await world.joins.flying
   world.calls.length = 0
-  return { ...world, first }
+  return world
 }
 
 /** A world `joined` holds, then a second placement of its model added and reconciled: its join
