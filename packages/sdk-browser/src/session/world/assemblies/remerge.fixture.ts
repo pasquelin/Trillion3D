@@ -27,7 +27,7 @@ import {
   type WebgpuPagesRuntime,
 } from '../../../frame/backend/runtime.ts'
 import { pause } from '../../../geometry/cluster/checked.ts'
-import { answeringLate, engineWorld } from '../engineWorld.fixture.ts'
+import { answeringLate, engineWorld, framesUntil, MOST_FRAMES } from '../engineWorld.fixture.ts'
 import { families } from '../../host/families.ts'
 
 /** A display frame's span, and the milliseconds each frame moves the world's clock. */
@@ -36,8 +36,7 @@ const STEP_MS = 100
 /** The meshes of the cell, and the heads of two lenses. */
 const MEMBERS = 6
 export const HEADS = 12
-/** The frames a wait gives what it waits for, and those a settled world draws with nothing new. */
-const MOST_FRAMES = 300
+/** The frames a settled world draws with nothing new. */
 const QUIET_FRAMES = 10
 /** The labels of the geometry pool's buffer (`createPageBuffer`) and of its probe (`poolGrants.ts`). */
 const CACHE = 'Trillion3D geometry page cache'
@@ -183,10 +182,7 @@ function cellFrames(
     probesAlive = Math.max(probesAlive, alive(PROBE).length)
     await pause(FRAME_MS)
   }
-  const until = async (done: () => boolean, what: string) => {
-    for (let k = 0; k < MOST_FRAMES && !done(); k++) await frame()
-    assert.ok(done(), `${what}, within ${MOST_FRAMES} frames`)
-  }
+  const until = framesUntil(frame)
   /** Frames until `QUIET_FRAMES` in a row join nothing, make no pool and leave no probe alive. */
   const settled = async (what: string) => {
     let quiet = 0
