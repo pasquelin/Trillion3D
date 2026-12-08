@@ -1,20 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { readFileSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
+import { plantedPackage } from './plantedPackage.fixture.ts'
 import { stampVersion } from './stamp-version.ts'
 
 /** A repository at a new folder: its manifest, and `files` (path under `dist/`: text). */
 function repository(files: Record<string, string>) {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), 't3d-version-')))
   const manifest = { name: 'p', version: '7.8.9', scripts: { build: 'never shipped' } }
-  writeFileSync(join(root, 'package.json'), JSON.stringify(manifest))
-  for (const [path, text] of Object.entries(files)) {
-    mkdirSync(dirname(join(root, 'dist', path)), { recursive: true })
-    writeFileSync(join(root, 'dist', path), text)
-  }
-  return root
+  const under = Object.entries(files).map(([path, text]) => [join('dist', path), text])
+  return plantedPackage('t3d-version-', manifest, Object.fromEntries(under))
 }
 
 // Behaviour: a module the build emitted reads the version from the package's manifest, the one
