@@ -10,13 +10,16 @@ import {
 import {
   orthographicShadowToWorld,
   perspectiveShadowToWorld,
-  shadowPointToWorld,
   type FaceBasis,
 } from './shadowFaceMatrix.ts'
 import { packRenderParams } from './volumetricShadowEncode.ts'
+import { transformProjectivePoint } from '../../../../../math/src/vector/vector.ts'
+import { near } from '../../../../../math/src/float/near.fixture.ts'
 
-const close = (a: readonly number[], b: readonly number[], eps = 1e-9) =>
-  a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) < eps, `${a} vs ${b}`))
+/** The world point the face matrix `m` gives `(u, v, z, 1)`, divided through. */
+const shadowPointToWorld = (m: ArrayLike<number>, u: number, v: number, z: number) =>
+  transformProjectivePoint([0, 0, 0], m, u, v, z)
+const close = (a: readonly number[], b: readonly number[]) => near(a, b, 'the world point')
 
 const BASIS: FaceBasis = { origin: [1, 2, 3], forward: [0, 0, 1], right: [1, 0, 0], up: [0, 1, 0] }
 
