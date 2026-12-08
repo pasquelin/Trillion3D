@@ -79,27 +79,27 @@ async function twins(speed: number, seconds: number, damping: number, motor?: Jo
   return { travelled, fastest }
 }
 
-// Two runs of one motion differ by at most a step's travel, v·dt: the tolerance below.
+/** `twins(...run)`, the bent run asserted to travel as the straight one: two runs of one motion
+ *  differ by at most a step's travel at their `top` speed, v·dt. */
+async function asStraight(top: number, ...run: Parameters<typeof twins>) {
+  const twin = await twins(...run)
+  const { travelled } = twin
+  assert.ok(Math.abs(travelled[0] - travelled[1]) < top / 60, `ran ${travelled}`)
+  return twin
+}
+
 test('a braked body on a bend stops where it stops on a straight track', async () => {
   // 1 m/s² of brake from 10 m/s: 50 m (5.5 m short of it without the bends turning the body).
-  const { travelled } = await twins(10, 15, 0, { mode: 'velocity', target: 0, maxForce: 100 })
-  assert.ok(Math.abs(travelled[0] - travelled[1]) < 10 / 60, `stopped after ${travelled}`)
+  await asStraight(10, 10, 15, 0, { mode: 'velocity', target: 0, maxForce: 100 })
 })
 
 test('a motor drives a body round a bend to its speed, never past it', async () => {
-  const { travelled, fastest } = await twins(0, 12, 0, {
-    mode: 'velocity',
-    target: 8,
-    maxForce: 100,
-  })
+  const { fastest } = await asStraight(8, 0, 12, 0, { mode: 'velocity', target: 8, maxForce: 100 })
   assert.ok(fastest[0] <= fastest[1], `at most the straight's ${fastest[1]} m/s: ${fastest[0]}`)
-  assert.ok(Math.abs(travelled[0] - travelled[1]) < 8 / 60, `ran ${travelled}`)
 })
 
-test('a damped body on a bend slows as it does on a straight track', async () => {
-  const { travelled } = await twins(10, 4, 0.25)
-  assert.ok(Math.abs(travelled[0] - travelled[1]) < 10 / 60, `ran ${travelled}`)
-})
+test('a damped body on a bend slows as it does on a straight track', () =>
+  asStraight(10, 10, 4, 0.25))
 
 test('a body run into the end of an open bend stops there and stays', async () => {
   const rig = await jointRig([0, -G, 0])
