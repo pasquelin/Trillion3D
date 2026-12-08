@@ -478,6 +478,20 @@ function blendModeSet(
   }
 }
 
+/** The fragment of a pass of the blends that draws no light and asks no feedback: `entryPoint` of `module` into `target` alone,
+ *  `constants` beside the feedback's. */
+const unlitFragment = (
+  module: GPUShaderModule,
+  entryPoint: string,
+  target: GPUColorTargetState,
+  constants: Record<string, number> = {},
+): GPUFragmentState => ({
+  module,
+  entryPoint,
+  constants: { ...feedbackConstants(false), ...constants },
+  targets: [target],
+})
+
 /** The responsiveness pass of the blends: one target, no light, no feedback, the three culls. */
 function responsivePipelines(
   device: GPUDevice,
@@ -488,12 +502,7 @@ function responsivePipelines(
     device,
     module,
     layout,
-    {
-      module,
-      entryPoint: 'fsBlendResponsive',
-      constants: feedbackConstants(false),
-      targets: [RESPONSIVE_TARGET],
-    },
+    unlitFragment(module, 'fsBlendResponsive', RESPONSIVE_TARGET),
     [],
   )
 }
@@ -506,12 +515,7 @@ const movedPipelines = (device: GPUDevice, module: GPUShaderModule, layout: GPUB
       device,
       module,
       layout,
-      {
-        module,
-        entryPoint: 'fsBlendMoved',
-        constants: feedbackConstants(false),
-        targets: [LAYER_MOTION_TARGET],
-      },
+      unlitFragment(module, 'fsBlendMoved', LAYER_MOTION_TARGET),
       [layerMotionLayout(device)],
       BLEND_LAYER_MOTION_PASS,
       LAYER_MOTION_VERTEX,
@@ -526,12 +530,12 @@ function holdoutPipelines(device: GPUDevice, module: GPUShaderModule, layout: GP
       device,
       module,
       layout,
-      {
+      unlitFragment(
         module,
-        entryPoint: 'fsBlendHoldout',
-        constants: { ...feedbackConstants(false), ...blendModeConstant(variantBlending(variant)!) },
-        targets: [HOLDOUT_TARGET],
-      },
+        'fsBlendHoldout',
+        HOLDOUT_TARGET,
+        blendModeConstant(variantBlending(variant)!),
+      ),
       false,
       [],
     ),
