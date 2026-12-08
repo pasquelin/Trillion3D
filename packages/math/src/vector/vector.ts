@@ -514,6 +514,20 @@ export function copyVector3<T extends NumberSink>(
   return out
 }
 
+/** `copyVector3` on four values. */
+export function copyVector4<T extends NumberSink>(
+  out: T,
+  a: ArrayLike<number>,
+  outAt = 0,
+  aAt = 0,
+) {
+  out[outAt] = a[aAt]
+  out[outAt + 1] = a[aAt + 1]
+  out[outAt + 2] = a[aAt + 2]
+  out[outAt + 3] = a[aAt + 3]
+  return out
+}
+
 /** The three components of `out` multiplied by `s`, in place. */
 export function scaleVector3<T extends NumberSink>(out: T, s: number) {
   out[0] *= s
