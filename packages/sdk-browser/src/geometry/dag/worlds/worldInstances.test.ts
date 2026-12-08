@@ -106,9 +106,7 @@ test("one instance's states switch none of the other's: past its range, an insta
 test('a world only loaded stays placed and switched as ever: its cells and files draw nothing, the actors always loaded draw over them', () => {
   // The first cell wished and placed; the others not wished, the second one's actor held by no
   // cell (always loaded), the last one's held by the first.
-  const { placed: world, follower, ...s } = followedScene()
-  const leaves = s.world.leaves
-  const drawn = () => [[...world.states.slice(0, leaves)], [...world.files.slice(0, leaves)]]
+  const { follower, drawn } = followedScene()
   const { placements, hlod } = CELL_DRAW
   assert.deepEqual(drawn(), [
     [placements, hlod, hlod],
@@ -154,9 +152,7 @@ test('a world only loaded stays placed and switched as ever: its cells and files
 
 test('one cell only loaded while others are activated: it switches as ever, draws nothing of its own, nor the actors in it', () => {
   // The first cell wished and placed, its actor always loaded; the last one's actor held by it.
-  const { placed: world, follower, ...s } = followedScene()
-  const leaves = s.world.leaves
-  const drawn = () => [[...world.states.slice(0, leaves)], [...world.files.slice(0, leaves)]]
+  const { follower, drawn } = followedScene()
   const { placements, hlod } = CELL_DRAW
   const word = CELL_TOLD.wished | CELL_TOLD.placed
   follower.show(0, 0, word | CELL_TOLD.dormant)
