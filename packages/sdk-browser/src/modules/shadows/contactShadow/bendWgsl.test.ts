@@ -145,33 +145,38 @@ test('a caster’s edge the line crosses along its major axis is met by the dept
   assert.deepEqual(expected, span(34, 43))
 })
 
-test('a caster as thin as the thickness, gone through, is met by every ray that goes through it', () => {
-  // A caster over columns 40 to 45, entered over its edge 1.8 % in front of the ray of lane 0 and left behind it at its far side:
-  // every ray is behind it by less than 1 % for a step at least.
-  const scene = (x: number) =>
-    (ALONG + x) * (x >= 40 && x < 46 ? 1.018 * G - 0.004 * G * (x - 40) : G * (1 - 1e-4 * x))
-  const lanes = span(0, 38)
-  const steps = meets(kernel(scene), [0.5, 20.5], [1, 0], true, lanes)
-  assert.deepEqual(metOf(lanes, steps), lanes)
-})
-
-test('a ray that goes through a surface met steeply meets it, though behind it by more than the thickness a step on', () => {
-  // The ground rising from column 40 by 1.85 % of its constant a column, one surface (under 2 % a step): every ray goes from in front
-  // of it to behind it by 1.3 % to 1.8 % in one step.
-  const scene = (x: number) =>
-    (ALONG + x) * (x < 40 ? G * (1 - 1e-4 * x) : 0.995 * G + 0.0185 * G * (x - 40))
-  const lanes = span(0, 38)
-  const steps = meets(kernel(scene), [0.5, 20.5], [1, 0], true, lanes)
-  assert.deepEqual(metOf(lanes, steps), lanes)
-})
-
-test('a ray that passes far behind a caster meets nothing', () => {
-  // A caster from column 40 on, 3 % and more in front of every ray.
-  const scene = (x: number) =>
-    (ALONG + x) * (x < 40 ? G * (1 - 1e-4 * x) : 1.03 * G + 1e-3 * G * (x - 40))
-  const lanes = span(0, 38)
-  assert.deepEqual(metOf(lanes, meets(kernel(scene), [0.5, 20.5], [1, 0], true, lanes)), [])
-})
+// Rays of lanes 0 to 38 along a row from (0.5, 20.5), over a ground falling 0.01 % of its constant a column up to column 40, where
+// each case's surface stands: every ray meets it (`all`) or none does.
+for (const { name, scene, all } of [
+  {
+    // A caster over columns 40 to 45, entered over its edge 1.8 % in front of the ray of lane 0 and left behind it at its far side:
+    // every ray is behind it by less than 1 % for a step at least.
+    name: 'a caster as thin as the thickness, gone through, is met by every ray that goes through it',
+    scene: (x: number) =>
+      (ALONG + x) * (x >= 40 && x < 46 ? 1.018 * G - 0.004 * G * (x - 40) : G * (1 - 1e-4 * x)),
+    all: true,
+  },
+  {
+    // The ground rising from column 40 by 1.85 % of its constant a column, one surface (under 2 % a step): every ray goes from in front
+    // of it to behind it by 1.3 % to 1.8 % in one step.
+    name: 'a ray that goes through a surface met steeply meets it, though behind it by more than the thickness a step on',
+    scene: (x: number) =>
+      (ALONG + x) * (x < 40 ? G * (1 - 1e-4 * x) : 0.995 * G + 0.0185 * G * (x - 40)),
+    all: true,
+  },
+  {
+    // A caster from column 40 on, 3 % and more in front of every ray.
+    name: 'a ray that passes far behind a caster meets nothing',
+    scene: (x: number) =>
+      (ALONG + x) * (x < 40 ? G * (1 - 1e-4 * x) : 1.03 * G + 1e-3 * G * (x - 40)),
+    all: false,
+  },
+])
+  test(name, () => {
+    const lanes = span(0, 38)
+    const steps = meets(kernel(scene), [0.5, 20.5], [1, 0], true, lanes)
+    assert.deepEqual(metOf(lanes, steps), all ? lanes : [])
+  })
 
 test('a ray meets nothing past its reach', () => {
   // A surface rising from column 50 on, within the thickness of lane 0's ray: met 50 steps on, not by a ray that reaches 40.
