@@ -36,24 +36,24 @@ export interface RestBody {
   readonly length: number
 }
 
-/** The point `p` carried by the column-major affine matrix `m`. */
+/** The point `p` carried by the column-major affine matrix `m` (`transformPointRow`). */
 const point = (
   m: ArrayLike<number>,
-  p: readonly [number, number, number],
+  [x, y, z]: readonly [number, number, number],
 ): [number, number, number] => [
-  m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12],
-  m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13],
-  m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14],
+  transformPointRow(m, 0, x, y, z),
+  transformPointRow(m, 1, x, y, z),
+  transformPointRow(m, 2, x, y, z),
 ]
 
-/** The vector `v` carried by the linear part of `m`. */
+/** The vector `v` carried by the linear part of `m` (`transformDirectionRow`). */
 const vector = (
   m: ArrayLike<number>,
-  v: readonly [number, number, number],
+  [x, y, z]: readonly [number, number, number],
 ): [number, number, number] => [
-  m[0] * v[0] + m[4] * v[1] + m[8] * v[2],
-  m[1] * v[0] + m[5] * v[1] + m[9] * v[2],
-  m[2] * v[0] + m[6] * v[1] + m[10] * v[2],
+  transformDirectionRow(m, 0, x, y, z),
+  transformDirectionRow(m, 1, x, y, z),
+  transformDirectionRow(m, 2, x, y, z),
 ]
 
 /** The body of a sphere of `radius` at `center` in the space of its bone, in the mesh's rest pose: `restBone`, the
