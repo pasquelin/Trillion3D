@@ -189,27 +189,11 @@ function encodeHistory(
   stability: boolean,
 ) {
   const pass = steps.pass(HISTORY_PASS)
-  historyStep(pass, programs, view, groups, read ? 'updateHistory' : 'upsampleOnly')
+  const step = read ? 'updateHistory' : 'upsampleOnly'
+  overGrid(pass, programs.single[step], view, groups[step])
   const stable = read && stability
-  if (stable) historyStep(pass, programs, view, groups, 'filterHistory')
+  if (stable) overGrid(pass, programs.single.filterHistory, view, groups.filterHistory)
   return stable ? view.historyAt : ((1 - view.historyAt) as 0 | 1)
-}
-
-/** One step of the history (`encodeHistory`) over the grid. */
-function historyStep(
-  pass: GPUComputePassEncoder,
-  programs: DfaoPrograms,
-  view: DfaoView,
-  groups: Record<string, GPUBindGroup>,
-  program: 'upsampleOnly' | 'updateHistory' | 'filterHistory',
-) {
-  overGrid(pass, programs.single[program], view, groups[program])
-}
-
-/** The image the history ended in, in the texture `at` of the history (`encodeHistory`), packed into the buffer the lit pass
- *  reads (`packWgsl.ts`). */
-function encodePack(programs: DfaoPrograms, view: DfaoView, group: GPUBindGroup) {
-  overGrid(steps.pass(PACK_PASS), programs.single.pack, view, group)
 }
 
 /** `stage` dispatched on `pass` with `group` over the view's grid of occlusion texels, a workgroup a square of `HISTORY_GROUP`. */
@@ -310,7 +294,13 @@ function encodeDfaoChain(
     view.history[at].view,
     occlusionBuffers(view.shape.extent, sized).grid,
   )
-  encodePack(programs, view, lit ? dfaoPackFrom(device, programs, view, lit) : groups[PACKS[at]])
+  // The image the history ended in, in the texture `at` of the history, packed into the buffer the lit pass reads (`packWgsl.ts`).
+  overGrid(
+    steps.pass(PACK_PASS),
+    programs.single.pack,
+    view,
+    lit ? dfaoPackFrom(device, programs, view, lit) : groups[PACKS[at]],
+  )
   steps.end()
   // The next image's history once this one is submitted (`stampFor`): a dropped image leaves it.
   const next = stampFor(encoder, view)
