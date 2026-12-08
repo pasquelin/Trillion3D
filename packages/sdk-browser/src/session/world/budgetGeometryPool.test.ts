@@ -9,7 +9,7 @@ import {
   DEFAULT_GEOMETRY_POOL_BUDGET,
 } from '../../../../sdk-core/src/contracts/poolBudgets.ts'
 import { BOUNCE_PROBE_BYTES } from '../memory/shadowBudgetBytes.ts'
-import { NOTHING_HELD } from '../memory/memoryBudget.ts'
+import { NOTHING_HELD } from '../memory/budget.fixture.ts'
 import { budget, FIXED, GIB } from './budget.fixture.ts'
 
 test('the geometry pool asked is funded past the default, and held to what a set total leaves', () => {
