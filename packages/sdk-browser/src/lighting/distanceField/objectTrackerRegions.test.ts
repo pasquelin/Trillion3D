@@ -7,7 +7,7 @@ import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldF
 import type { AtlasState } from './atlasState.ts'
 import { measure } from './objectTable.ts'
 import { CACHE_FULL, CACHE_STATIC, createObjectTracker } from './objectTracker.ts'
-import { atlas, field, IDENTITY, rootAt, type Root } from './objectTracker.fixture.ts'
+import { atlas, elementsOf, field, IDENTITY, rootAt, type Root } from './objectTracker.fixture.ts'
 
 /** A root of mesh `mesh` at `x`, `hidden` or shown. */
 const at = (x: number, mesh = 0, hidden = false) => ({
@@ -19,6 +19,7 @@ const at = (x: number, mesh = 0, hidden = false) => ({
 /** A root at `x` metres, its box 2 metres wide, and the tracker that placed it, nothing left to take. */
 function placed(x = 0) {
   const root = rootAt(x) as Root & { worldAt: number }
+  const elements = elementsOf(root)
   const tracker = createObjectTracker(new Map([[0, [field]]]), atlas)
   const moving = { now: false }
   const roots = [root]
