@@ -112,6 +112,18 @@ export const floatAttribute = (values: ArrayLike<number>, itemSize: number, norm
 export const perspectiveCamera = (fov = 50, aspect = 1, near = 0.1, far = 2000) =>
   new Camera('perspective', { fov, aspect, near, far })
 
+/** `camera` placed at `eye`, turned to look at `target`, its world matrix composed. */
+export function aimed<T extends Object3D>(
+  camera: T,
+  eye: readonly number[],
+  target: readonly number[] = [0, 0, 0],
+) {
+  camera.position.set(eye[0], eye[1], eye[2])
+  camera.lookAt(target[0], target[1], target[2])
+  camera.updateMatrixWorld(true)
+  return camera
+}
+
 /** An orthographic eye by the box it sees. */
 export const orthographicCamera = (
   left = -1,
