@@ -1,5 +1,5 @@
 // A z-up rotator's arithmetic, in its own frame and units (X forward, Y right, Z up; degrees), double precision:
-// the scalar path and the rotation lag. The engine's own arithmetic on our axes is
+// the scalar path, the rotation lag and the sub-steps of every arm lag. The engine's own arithmetic on our axes is
 // checked against it; float times are taken as doubles.
 
 /** A rotator `[pitch, yaw, roll]` in degrees; a quaternion `[X, Y, Z, W]`. */
@@ -72,6 +72,28 @@ function zUpTurnToward(current: Quat, target: Quat, delta: number, speed: number
   return zUpSlerp(current, target, Math.min(1, Math.max(0, speed * delta)))
 }
 
+/** An arm's lag: `previous` brought toward `desired` over `delta` by `ease`. Past `maxStep` seconds
+ *  with `substep` and a speed, in steps of `maxStep` at most, each toward a target moving on a
+ *  straight line from `previous`, `gap` of each component's difference a second (its angle
+ *  normalised for a rotator). */
+export function zUpSubstepped<T extends number[]>(
+  [previous, desired]: [T, T],
+  [delta, speed, substep, maxStep]: [number, number, boolean, number],
+  gap: (difference: number) => number,
+  ease: (from: T, to: T, seconds: number) => T,
+): T {
+  if (!(substep && delta > maxStep && speed > 0)) return ease(previous, desired, delta)
+  const step = desired.map((value, k) => gap(value - previous[k]) * (1 / delta))
+  const target = [...previous] as T
+  for (let left = delta; left > 1e-4;) {
+    const amount = Math.min(maxStep, left)
+    for (let k = 0; k < 3; k++) target[k] += step[k] * amount
+    left -= amount
+    previous = ease(previous, target, amount)
+  }
+  return previous
+}
+
 /** The arm's rotation lag: `previous` toward `desired` over `delta`. */
 export function zUpRotationLag(
   previous: Rotator,
@@ -83,16 +105,7 @@ export function zUpRotationLag(
 ): Rotator {
   const turn = (from: Rotator, to: Rotator, seconds: number) =>
     rotatorOfZUp(zUpTurnToward(zUpQuaternion(from), zUpQuaternion(to), seconds, speed))
-  if (!(substep && delta > maxStep && speed > 0)) return turn(previous, desired, delta)
-  const step = desired.map((value, k) => normalizeAxis(value - previous[k]) * (1 / delta))
-  const target = [...previous] as Rotator
-  for (let left = delta; left > 1e-4;) {
-    const amount = Math.min(maxStep, left)
-    for (let k = 0; k < 3; k++) target[k] += step[k] * amount
-    left -= amount
-    previous = turn(previous, target, amount)
-  }
-  return previous
+  return zUpSubstepped([previous, desired], [delta, speed, substep, maxStep], normalizeAxis, turn)
 }
 
 /** Our rotator (`[pitch, yaw, roll]` radians, `armRotation.ts`), and back. */
