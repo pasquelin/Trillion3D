@@ -4,6 +4,7 @@
  * Lengths in metres, its front -z.
  */
 import type { RagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
+import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { humanoid } from './ragdollHumanoid.fixture.ts'
@@ -11,7 +12,7 @@ import { block, tipOf, withPerson } from './ragdollBehaviour.fixture.ts'
 import { AHEAD, armsForward, DOWN, frames, rankOf } from './ragdollBehaviourBody.fixture.ts'
 import { standingBody } from './ragdollBehaviourShot.fixture.ts'
 import { FOOTED, withFeet } from './ragdollFeet.fixture.ts'
-import type { Ragdoll } from './ragdollTypes.ts'
+import type { Ragdoll, RagdollPartControl } from './ragdollTypes.ts'
 
 /** The total of the masses of the parts of `ragdoll`'s asset, kg. */
 export const massOf = (ragdoll: { readonly asset: RagdollAsset }) =>
@@ -86,3 +87,7 @@ export async function crateBetweenHands(
   run.run(frames(0.6), undefined, animate)
   return { ...held, side, unstand }
 }
+
+/** `point` in `part`'s frame as it stands: where a thing held stands in a hand. */
+export const inFrameOf = (part: RagdollPartControl, point: Vector3) =>
+  point.clone().sub(part.position).applyQuaternion(new Quaternion().copy(part.quaternion).invert())
