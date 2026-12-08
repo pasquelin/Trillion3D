@@ -39,10 +39,20 @@ test('the projects are the tracked tsconfig files', () => {
   const projects = tsProjects(repositoryFiles(REPOSITORY_ROOT) ?? [])
   assert.ok(projects.includes('tsconfig.tools.json'), projects.join())
   assert.ok(projects.includes('tsconfig.browser.json'), projects.join())
-  assert.deepEqual(tsProjects(['a/tsconfig.json', 'tsconfig.core.json', 'x.json']), [
-    'a/tsconfig.json',
-    'tsconfig.core.json',
-  ])
+  // The browser SDK's tests are checked by projects of two dotted parts: missed, every changed
+  // test of the engine went unchecked by `check:changed`.
+  assert.ok(projects.includes('tsconfig.tests.browser.json'), projects.join())
+  assert.ok(projects.includes('tsconfig.tests.browser-systems.json'), projects.join())
+  assert.deepEqual(
+    tsProjects([
+      'a/tsconfig.json',
+      'tsconfig.core.json',
+      'tsconfig.tests.browser-systems.json',
+      'x.json',
+      'tsconfig.json.bak',
+    ]),
+    ['a/tsconfig.json', 'tsconfig.core.json', 'tsconfig.tests.browser-systems.json'],
+  )
 })
 
 /** A folder holding `files` (name to text) and a `tsconfig.<name>.json` for each of `projects`
