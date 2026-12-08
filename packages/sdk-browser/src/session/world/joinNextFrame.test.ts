@@ -24,7 +24,7 @@ import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
 import { engineWorld } from './engineWorld.fixture.ts'
-import { FRAME_MS, running as shownOnce, shown, type World } from './restyle.fixture.ts'
+import { FRAME_MS, running, shown, type World } from './restyle.fixture.ts'
 
 /** Frames each join is led over: its every image after the join is checked. */
 const FRAMES = 10
@@ -38,8 +38,8 @@ function seeing(t: Parameters<typeof engineWorld>[0]) {
 
 /** `world` opened on what its scene holds — nothing included —, its first image shown — its
  *  initial load over (`../../frame/loop/firstImage.ts`) — with every mesh of it drawn. */
-const running = (world: World) =>
-  shownOnce(world, () => (world.scene.children as Mesh[]).every(world.inImage))
+const opened = (world: World) =>
+  running(world, () => (world.scene.children as Mesh[]).every(world.inImage))
 
 /** A mesh at `x` of `shape`, its geometry declared dynamic when `dynamic`. */
 function meshOf(shape: ReturnType<typeof geometry.box>, x: number, dynamic = false) {
@@ -98,12 +98,12 @@ async function joinsNextFrame(world: World) {
 test('a mesh added to a world holding one is in the image of the next frame: copied, static or dynamic, one or a burst', async (t) => {
   const world = seeing(t)
   world.scene.add(object.mesh(geometry.box(1, 1, 1), material.meshStandard()))
-  await running(world)
+  await opened(world)
   await joinsNextFrame(world)
 })
 
 test('a mesh added to a world opened on nothing is in the image of the next frame: static or dynamic, one or a burst', async (t) => {
   const world = seeing(t)
-  await running(world)
+  await opened(world)
   await joinsNextFrame(world)
 })
