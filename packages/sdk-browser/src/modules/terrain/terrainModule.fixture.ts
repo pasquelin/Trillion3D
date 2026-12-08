@@ -58,13 +58,19 @@ export function hookedWorld(main: Camera, access: Partial<Parameters<typeof regi
   const hooks: ((info: { delta: number; time: number }) => void)[] = []
   const canvas = { width: 800, height: 600, clientWidth: 800, clientHeight: 600 }
   const world = {
-    ...{ camera: main, canvas, pixelError: 16, scene: new Group() },
+    camera: main,
+    canvas,
+    pixelError: 16,
+    scene: new Group(),
     beforeFrame: (hook: (typeof hooks)[number]) => (hooks.push(hook), () => {}),
     invalidate() {},
   }
   registerWorld(world, {
-    ...{ session: () => null, last: () => null, awaitPages: async () => {} },
-    ...{ views: () => [], mainRect: () => undefined },
+    session: () => null,
+    last: () => null,
+    awaitPages: async () => {},
+    views: () => [],
+    mainRect: () => undefined,
     ...access,
   })
   const frame = () => hooks.forEach((hook) => hook({ delta: 0, time: 0 }))
