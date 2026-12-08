@@ -1,13 +1,13 @@
 // A live world's scene for the carry across a budget write (`sessionCarry.ts`): a crate, a cloth
 // and two cars, and what the page posts to its fake workers.
-import { HALF_PI } from '../../../../math/src/constants.ts'
 import { BODY_INDEX } from '../../../../sdk-core/src/physics/layout.ts'
 import type { SoftBodyOptions } from '../../../../sdk-core/src/physics/soft/soft.ts'
 import { vehicle } from '../../../../sdk-core/src/physics/vehicle/vehicle.ts'
 import { VEHICLE_MASSES } from '../../../../sdk-core/src/physics/vehicle/vehicleSpec.ts'
-import { box, cylinder, plane } from '../../../../sdk-core/src/world/geometry/basic.ts'
+import { box, plane } from '../../../../sdk-core/src/world/geometry/basic.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
+import { wheelOn } from '../vehicle/vehicles.fixture.ts'
 import { crate, type liveOptions } from './liveOptions.fixture.ts'
 
 export type World = Awaited<ReturnType<typeof liveOptions>>
@@ -32,13 +32,7 @@ function car(world: World, x: number) {
   body.physics = { mass: VEHICLE_MASSES.car }
   body.position.set(x, 0.63, 0)
   const wheels = [-1, 1].flatMap((z) =>
-    [-0.8, 0.8].map((side) => {
-      const wheel = new Mesh(cylinder(0.33, 0.33, 0.25), new Material('meshStandard'))
-      wheel.position.set(side, -0.3, z * 1.33)
-      wheel.rotation.z = HALF_PI
-      body.add(wheel)
-      return wheel
-    }),
+    [-0.8, 0.8].map((side) => wheelOn(body, [side, -0.3, z * 1.33], 0.33, 0.25)),
   )
   world.scene.add(body)
   const driven = vehicle.car(body, { wheels })
