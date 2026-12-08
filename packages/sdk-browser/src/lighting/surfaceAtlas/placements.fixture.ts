@@ -21,7 +21,6 @@ export const disposeMade = () => {
 /** An empty cache under the default settings. */
 export const cacheOf = () => createSurfaceAtlas(resolveSettings(SURFACE_ATLAS_RULES, {}))
 
-export { translationList as identity }
 /** A box of two metres a side, shared by every placement of a primitive. */
 const BOX = Float64Array.of(-1, -1, -1, 1, 1, 1)
 /** A root at `x` metres along, of mesh 0, cut at run time where `runtime` says so. */
