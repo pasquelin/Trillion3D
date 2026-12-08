@@ -29,24 +29,26 @@ function visibleHalf(e0: number, e1: number, alpha: number, v: Vec3): Vec3 {
 
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 
+/** The weight of the light leaving to `l` of cosine `noL` seen from `v` of cosine `noV`, both
+ *  past 0, at roughness `alpha`, without Fresnel: the masking of the light over that of the view. */
+function lobeWeight(l: Vec3, v: Vec3, noL: number, noV: number, alpha: number) {
+  const lenL = Math.hypot(l[0] * alpha, l[1] * alpha, noL)
+  const lenV = Math.hypot(v[0] * alpha, v[1] * alpha, noV)
+  return (noL * (lenV + noV)) / (noV * lenL + noL * lenV)
+}
+
 /** The weight and density of the light reflected to `l`, without Fresnel. */
 function reflection(l: Vec3, v: Vec3, alpha: number): number {
   const noL = Math.min(Math.max(l[2], 0), 1)
   const noV = Math.min(Math.max(v[2], 0), 1)
-  if (!(noL > 0 && noV > 0)) return 0
-  const lenL = Math.hypot(l[0] * alpha, l[1] * alpha, noL)
-  const lenV = Math.hypot(v[0] * alpha, v[1] * alpha, noV)
-  return (noL * (lenV + noV)) / (noV * lenL + noL * lenV)
+  return noL > 0 && noV > 0 ? lobeWeight(l, v, noL, noV, alpha) : 0
 }
 
 /** The weight of the light refracted to `l` through `h`, without Fresnel. */
 function refraction(l: Vec3, v: Vec3, h: Vec3, alpha: number): number {
   const noV = Math.min(Math.max(v[2], 0), 1)
   const noL = Math.min(Math.max(-l[2], 0), 1)
-  if (!(noL > 0 && noV > 0 && h[2] > 0)) return 0
-  const lenL = Math.hypot(l[0] * alpha, l[1] * alpha, noL)
-  const lenV = Math.hypot(v[0] * alpha, v[1] * alpha, noV)
-  return (noL * (lenV + noV)) / (noV * lenL + noL * lenV)
+  return noL > 0 && noV > 0 && h[2] > 0 ? lobeWeight(l, v, noL, noV, alpha) : 0
 }
 
 /**
