@@ -1,8 +1,8 @@
 import { MIB } from '../../../../math/src/constants.ts'
-import { runtime, native } from './targets.fixture.ts'
+import { madeAt, native, runtime, scaledAt } from './targets.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { makeTargets, targetsFit } from './targets.ts'
+import { targetsFit } from './targets.ts'
 import { frameTargetAllocation } from './targetAllocation.ts'
 import { requestFrameTargets } from './targetGrant.ts'
 import { frameSizeOf, type FrameSize } from '../backend/state/renderScale.ts'
@@ -119,14 +119,7 @@ test('targets that fit ask nothing of the device: the steady frame is free', () 
 // no water, no render-size display colour (`displayColor.test.ts`).
 test('a frame drawn below the display costs its render targets and the display colour', () => {
   const { rt } = runtime()
-  const scaled = {
-    width: 64,
-    height: 32,
-    renderWidth: 32,
-    renderHeight: 16,
-    scale: 0.5,
-    apart: true,
-  }
+  const scaled = scaledAt(32)
   assert.equal(
     frameTargetAllocation(rt, scaled),
     frameTargetAllocation(rt, native(32, 16)) - 32 * 16 * 4 + 64 * 32 * 4,
@@ -153,17 +146,7 @@ test('a new render size at the same display keeps the temporal history, a new di
   rt.gpu.temporalLevel = 'max'
   let released = 0
   temporal.release = () => void released++
-  const make = (renderWidth: number, width = 64) => {
-    const at = {
-      width,
-      height: 32,
-      renderWidth,
-      renderHeight: 16,
-      scale: renderWidth / width,
-      apart: true,
-    }
-    makeTargets(rt, rt.gpu.device!, at, frameTargetAllocation(rt, at))
-  }
+  const make = (renderWidth: number, width = 64) => madeAt(rt, scaledAt(renderWidth, width))
   make(48)
   assert.equal(released, 1, 'the first targets start a history')
   // #1576: the most an image is drawn at in them (`renderedSize`), whatever the controller asks.
