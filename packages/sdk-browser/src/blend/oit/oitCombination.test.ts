@@ -1,4 +1,5 @@
 // The combination's walk of a pixel's fragments, whatever order they arrived in.
+import { shuffleInPlace } from '../../../../math/src/sequence/seeded.fixture.ts'
 import { lcgRandom } from '../../../../math/src/sequence/random.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -50,14 +51,7 @@ test("the combination inserts a pixel's fragments in key order, whatever order t
   }
   const pack = shaderRun<Walk>(walkProgram, ['packWord'], { ...view }).packWord
   const random = lcgRandom(12345)
-  const shuffled = (list: readonly KeyedFrag[]) => {
-    const arrival = list.slice()
-    for (let i = arrival.length - 1; i > 0; i--) {
-      const j = Math.floor(random() * (i + 1))
-      ;[arrival[i], arrival[j]] = [arrival[j]!, arrival[i]!]
-    }
-    return arrival
-  }
+  const shuffled = (list: readonly KeyedFrag[]) => shuffleInPlace(list.slice(), random)
   const same = (got: Frag[], expected: Frag[], label: string, tolerance = 1e-5) => {
     assert.equal(got.length, expected.length, label)
     got.forEach((f, i) => {
