@@ -13,13 +13,10 @@ import { releaseSlotViews } from '../../frame/slots/run.ts'
 import { VOLUMES_SLOT } from './engine.ts'
 import { servedVolumes, volumesSession } from './session.fixture.ts'
 import { toldWorld } from '../../session/world/slotWorld.fixture.ts'
+import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 test('the volumes module is on by default, with no part', () => {
-  assert.deepEqual(
-    [VOLUMES_MODULE.name, VOLUMES_MODULE.enabledByDefault, VOLUMES_MODULE.requires],
-    ['volumes', true, []],
-  )
-  assert.deepEqual(VOLUMES_MODULE.parts, [])
+  assert.deepEqual(declared(VOLUMES_MODULE), ['volumes', true, [], []])
 })
 
 test('no word: the volumes are drawn as they always were, nothing told', (t) => {
