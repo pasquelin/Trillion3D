@@ -1,5 +1,6 @@
 // The shared capture of the parked-capture tests: a real-time sky light capture over the backdrop on a
 // recording device, the clouds a frame hands it, and the images two cubes take.
+import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { resolveCloudPart, type CloudPart } from '../../../../../sdk-core/src/modules/sky/clouds.ts'
 import { DEFAULT_SKY_QUALITY } from '../../../../../sdk-core/src/modules/sky/quality.ts'
@@ -85,6 +86,23 @@ export function cloudsOver(device: GPUDevice, base: SkyLightInputs) {
   const told = { airPresent: true, lightScales: [WHITE, WHITE] }
   return (part: CloudPart, time: number) =>
     ({ air, fog, clouds: { part, material, blueNoise, time, air: told } }) as never
+}
+
+/** A real-time capture over the backdrop under drifting clouds, the world's clock moved an image at
+ *  each image (`image`, of `backdrop`, the sun at `lit`), drawn until ready and 120 images on: the
+ *  drift owes the view at rest at each image, and alone draws no barrier image. */
+export async function drifting() {
+  const { kit, capture, shown, frame, base } = capturing({ realTimeCapture: true })
+  const over = cloudsOver(kit.device, base),
+    clouds = cloudsOf({})
+  let time = 0
+  const image = (backdrop = shown, lit = 1) =>
+    frame(backdrop, { ...(over(clouds, (time += 1 / 60)) as object), lit })
+  for (let tries = 0; tries < 40 && !capture.ready; tries++) await image()
+  for (let at = 0; at < 120; at++) await image()
+  assert.equal(capture.owed, true, 'the drift owes the view at rest at each image')
+  assert.equal(capture.awaited(new Map()), false, 'the drift alone: no barrier image')
+  return { capture, shown, image }
 }
 
 /** The images two cubes take at a face a frame: the most a barrier draws for one read. */
