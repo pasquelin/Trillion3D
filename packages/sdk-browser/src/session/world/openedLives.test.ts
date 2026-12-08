@@ -87,97 +87,124 @@ function guidesOpening(t: TestContext) {
   return { world, told }
 }
 
-test('the effects switched off while a session opens: once open, it holds none of their kinds', async (t) => {
-  const { world, held, releases } = effectsOpening(t)
-  await openedWith(world, () => world.modules.page.set('effects', false))
-  assert.deepEqual([...held], [])
-  // No session at the switch; every kind given back as it opened.
-  assert.deepEqual(releases, ['none 4', '1 4'])
-})
+type World = ReturnType<typeof effectsOpening>['world']
 
-test('a part switched off while a session opens: once open, it holds none of that kind', async (t) => {
-  const { world, held, releases } = effectsOpening(t)
-  await openedWith(world, () => world.modules.page.set('effects', { motionBlur: false }))
-  assert.deepEqual([...held], ['bloom', 'depthOfField', 'outline'], 'the other kinds kept')
-  assert.deepEqual(releases, ['none 1', '1 1'])
-})
+/** How a case opens a world's session: once, or twice, `during` written while the last opened. */
+type Open = (world: World, during: () => void) => Promise<void>
 
-test('a world that says nothing of its effects: its session opens holding what it asked, nothing given back', async (t) => {
-  const { world, held, releases } = effectsOpening(t)
-  await openedWith(world, () => {})
-  assert.deepEqual([...held], [...KINDS])
-  assert.equal(releases.length, 0)
-})
+/** The effects' cases: what is written before the opening and while it opens (none, the module or
+ *  one part switched off), the kinds the open session holds, and each release (`effectsOpening`). */
+const EFFECT_CASES: {
+  name: string
+  before?: (world: World) => void
+  open: Open
+  during: (world: World) => void
+  held: readonly EffectKind[]
+  releases: readonly string[]
+  what?: string
+}[] = [
+  {
+    // No session at the switch; every kind given back as it opened.
+    name: 'the effects switched off while a session opens: once open, it holds none of their kinds',
+    open: openedWith,
+    during: (world) => world.modules.page.set('effects', false),
+    held: [],
+    releases: ['none 4', '1 4'],
+  },
+  {
+    name: 'a part switched off while a session opens: once open, it holds none of that kind',
+    open: openedWith,
+    during: (world) => world.modules.page.set('effects', { motionBlur: false }),
+    held: ['bloom', 'depthOfField', 'outline'],
+    releases: ['none 1', '1 1'],
+  },
+  {
+    name: 'a world that says nothing of its effects: its session opens holding what it asked, nothing given back',
+    open: openedWith,
+    during: () => {},
+    held: KINDS,
+    releases: [],
+  },
+  {
+    name: 'the effects switched off while a session opens again: that session gives them back, once',
+    open: reopenedWith,
+    during: (world) => world.modules.page.set('effects', false),
+    held: [],
+    releases: ['none 4', '2 4'],
+    what: 'the first session never reached',
+  },
+  {
+    name: 'the effects switched off before a session opens: its preparation asks none, none given back',
+    before: (world) => world.modules.page.set('effects', false),
+    open: openedWith,
+    during: () => {},
+    held: [],
+    releases: ['none 0', '1 0'],
+    what: 'nothing held to give back',
+  },
+]
 
-test('the effects switched off while a session opens again: that session gives them back, once', async (t) => {
-  const { world, held, releases } = effectsOpening(t)
-  await reopenedWith(world, () => world.modules.page.set('effects', false))
-  assert.deepEqual([...held], [])
-  assert.deepEqual(releases, ['none 4', '2 4'], 'the first session never reached')
-})
+for (const { name, before, open, during, held: kept, releases: said, what } of EFFECT_CASES)
+  test(name, async (t) => {
+    const { world, held, releases } = effectsOpening(t)
+    before?.(world)
+    await open(world, () => during(world))
+    assert.deepEqual([...held], [...kept])
+    assert.deepEqual(releases, [...said], what)
+  })
 
-test('the effects switched off before a session opens: its preparation asks none, none given back', async (t) => {
-  const { world, held, releases } = effectsOpening(t)
-  world.modules.page.set('effects', false)
-  await openedWith(world, () => {})
-  assert.deepEqual([...held], [])
-  assert.deepEqual(releases, ['none 0', '1 0'], 'nothing held to give back')
-})
+/** The modules whose open session holds one thing of theirs — the particles' step, the guides'
+ *  pass —, how a world of each opens, and the words each case of theirs is named with. */
+const ONE_HELD = [
+  {
+    module: 'particles',
+    opening: particlesOpening,
+    holds: 'none of them',
+    holding: 'their step',
+    back: 'gives them back',
+    none: 'makes none',
+  },
+  {
+    module: 'guides',
+    opening: guidesOpening,
+    holds: 'no guide pass',
+    holding: 'its guide pass',
+    back: 'gives its pass back',
+    none: 'makes no pass',
+  },
+] as const
 
-test('the particles switched off while a session opens: once open, it holds none of them', async (t) => {
-  const { world, told } = particlesOpening(t)
-  await openedWith(world, () => world.modules.page.set('particles', false))
-  assert.deepEqual([told.held, told.reached], [false, ['1 held']], 'given back once, as it opened')
-})
+for (const { module, opening, holds, holding, back, none } of ONE_HELD) {
+  test(`the ${module} switched off while a session opens: once open, it holds ${holds}`, async (t) => {
+    const { world, told } = opening(t)
+    await openedWith(world, () => world.modules.page.set(module, false))
+    assert.deepEqual(
+      [told.held, told.reached],
+      [false, ['1 held']],
+      'given back once, as it opened',
+    )
+  })
 
-test('a world that says nothing of its particles: its session opens holding their step', async (t) => {
-  const { world, told } = particlesOpening(t)
-  await openedWith(world, () => {})
-  assert.deepEqual([told.held, told.reached], [true, []])
-})
+  test(`a world that says nothing of its ${module}: its session opens holding ${holding}`, async (t) => {
+    const { world, told } = opening(t)
+    await openedWith(world, () => {})
+    assert.deepEqual([told.held, told.reached], [true, []])
+  })
 
-test('the particles switched off while a session opens again: that session gives them back, once', async (t) => {
-  const { world, told } = particlesOpening(t)
-  await reopenedWith(world, () => world.modules.page.set('particles', false))
-  assert.deepEqual(
-    [told.held, told.reached],
-    [false, ['2 held']],
-    'the first session never reached',
-  )
-})
+  test(`the ${module} switched off while a session opens again: that session ${back}, once`, async (t) => {
+    const { world, told } = opening(t)
+    await reopenedWith(world, () => world.modules.page.set(module, false))
+    assert.deepEqual(
+      [told.held, told.reached],
+      [false, ['2 held']],
+      'the first session never reached',
+    )
+  })
 
-test('the particles switched off before a session opens: its preparation makes none, none given back', async (t) => {
-  const { world, told } = particlesOpening(t)
-  world.modules.page.set('particles', false)
-  await openedWith(world, () => {})
-  assert.deepEqual([told.held, told.reached], [false, ['1 empty']])
-})
-
-test('the guides switched off while a session opens: once open, it holds no guide pass', async (t) => {
-  const { world, told } = guidesOpening(t)
-  await openedWith(world, () => world.modules.page.set('guides', false))
-  assert.deepEqual([told.held, told.reached], [false, ['1 held']], 'given back once, as it opened')
-})
-
-test('a world that says nothing of its guides: its session opens holding its guide pass', async (t) => {
-  const { world, told } = guidesOpening(t)
-  await openedWith(world, () => {})
-  assert.deepEqual([told.held, told.reached], [true, []])
-})
-
-test('the guides switched off while a session opens again: that session gives its pass back, once', async (t) => {
-  const { world, told } = guidesOpening(t)
-  await reopenedWith(world, () => world.modules.page.set('guides', false))
-  assert.deepEqual(
-    [told.held, told.reached],
-    [false, ['2 held']],
-    'the first session never reached',
-  )
-})
-
-test('the guides switched off before a session opens: its preparation makes no pass, none given back', async (t) => {
-  const { world, told } = guidesOpening(t)
-  world.modules.page.set('guides', false)
-  await openedWith(world, () => {})
-  assert.deepEqual([told.held, told.reached], [false, ['1 empty']])
-})
+  test(`the ${module} switched off before a session opens: its preparation ${none}, none given back`, async (t) => {
+    const { world, told } = opening(t)
+    world.modules.page.set(module, false)
+    await openedWith(world, () => {})
+    assert.deepEqual([told.held, told.reached], [false, ['1 empty']])
+  })
+}
