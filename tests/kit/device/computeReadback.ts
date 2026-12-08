@@ -67,7 +67,8 @@ export async function computeReadback(
     pass.dispatchWorkgroups(x, y)
     pass.end()
     device.queue.submit([encoder.finish()])
-    const read = (await readGpuBuffer(device, output, bytes))!
+    const read = await readGpuBuffer(device, output, bytes)
+    if (!read) throw new Error('the output was not read back')
     return Array.from(words === 'u32' ? read : new Float32Array(read.buffer))
   } finally {
     for (const created of made) created.destroy()
