@@ -11,23 +11,15 @@ import { near } from '../../../../math/src/float/near.fixture.ts'
 import { validateSceneAtmosphere } from '../core/atmosphere.ts'
 import { ATMOSPHERE_SLOT } from '../core/atmospherePack.ts'
 import { FOG_SLOT } from '../core/fog.ts'
-import { atmosphereBlock, sunLight } from './store.fixture.ts'
+import { atmosphereBlock, pointLight, sunLight } from './store.fixture.ts'
 
 test('the sun is held whatever the air: put out and on again, it is not forgotten', () => {
   const store = createSceneLightStore()
   const light = (id: string, kind: 'directional' | 'point', direction: [number, number, number]) =>
     store.add(
       kind === 'point'
-        ? {
-            id,
-            kind,
-            position: direction,
-            range: 10,
-            color: [1, 1, 1],
-            intensity: 3,
-            castsShadow: false,
-          }
-        : { id, kind, direction, color: [1, 1, 1], intensity: 3, castsShadow: false },
+        ? pointLight({ id, position: direction, intensity: 3 })
+        : sunLight({ id, direction, intensity: 3 }),
     )
   const toward = (block: Float32Array, at: number) => block.subarray(at, at + 3)
   const air = () => toward(store.atmospherePacked, ATMOSPHERE_SLOT.sunDirection * 4)
