@@ -8,6 +8,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
+import { mean } from '../../../../math/src/scalar/quantile.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { taaJitter, upscalePhases } from '../../post/taa/jitter.ts'
@@ -90,7 +91,6 @@ function images(run: Run): Stored[] {
 
 const shown = (s: Stored[]) => s.map((one) => one.light[0]!)
 const swing = (values: number[]) => maxOf(values) - minOf(values)
-const mean = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.length
 
 test('a still mirror whose ray turns between two answers settles: the setting’s images for each turn of the noise, a swing over twelve images under an eighth of the two apart, its mean the answers’ own', () => {
   assert.equal(CYCLE, 296)
