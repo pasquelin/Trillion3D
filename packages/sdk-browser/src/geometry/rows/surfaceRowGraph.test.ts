@@ -23,7 +23,6 @@ import {
   PLACEMENT_FIRST_PERSON,
   PLACEMENT_NO_CONTACT_SHADOW,
 } from '../dag/info/placementInfoLayout.ts'
-import type { Texture } from '../../../../sdk-core/src/texture/contract.ts'
 import { emptySurfaceRow, rowFlags, surfaceRow } from './surfaceRow.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { Texture as WorldTexture } from '../../../../sdk-core/src/world/texture/texture.ts'
@@ -31,20 +30,17 @@ import { graphRastersOf, NO_RASTERS } from '../../materials/graph/graphRasters.t
 import { takeGraphRefusals } from '../../materials/graph/kept.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { maskUvWgsl } from '../../visibility/shader/pageUvSetWgsl.ts'
+import { layers } from '../../materials/table/materialTable.fixture.ts'
 
 type Graph = ReturnType<typeof material.graph>
 type Wire = (g: Graph) => void
-const layersOf = () => ({
-  mapLayer: new Map<Texture, number>(),
-  dataLayer: new Map<Texture, number>(),
-})
 /** The row of a standard surface wearing a graph of a red base colour that `wire` wires further,
  *  its other settings `over`. */
 const graphRow = (wire: Wire, over: Record<string, unknown> = {}) => {
   const graph = material.graph('surface')
   graph.output('baseColor', graph.constant(1, 0, 0))
   wire(graph)
-  return surfaceRow({ ...surfaceOf(G.standardSurface()), graph, ...over }, layersOf())
+  return surfaceRow({ ...surfaceOf(G.standardSurface()), graph, ...over }, layers())
 }
 /** The bits of the row of a graph whose cutout reads texture set `set`. */
 const maskedBits = (set: number) =>
@@ -52,7 +48,7 @@ const maskedBits = (set: number) =>
 
 test('a graph that wires an opacityMask is a masked surface, cut at the one texture set the mask names; a mask the rasters cannot read is refused', () => {
   const bits = (row: { bits: number }) => [row.bits & FLAG_MASK, row.bits & FLAG_MAP_UV_LOW]
-  const plain = surfaceRow({ ...surfaceOf(G.standardSurface()) }, layersOf())
+  const plain = surfaceRow({ ...surfaceOf(G.standardSurface()) }, layers())
   assert.deepEqual(bits(plain), [0, 0], 'a surface with no graph and no alpha test is not masked')
   assert.deepEqual(
     bits(graphRow((g) => g.output('opacityMask', g.componentMask(g.texCoord(0), 'r')))),
@@ -93,12 +89,10 @@ test('the texture set a cutout reads is one of the eight a page carries, in thre
 })
 
 test('a graph that reads the vertex colour has its rows carry the geometry’s colour, and no other graph does', () => {
-  const layers = layersOf()
-  const row = (colour: boolean) => {
-    const graph = material.graph('surface')
-    graph.output('baseColor', colour ? graph.vertexColor() : graph.constant(1, 0, 0))
-    return surfaceRow({ ...surfaceOf(G.standardSurface()), graph }, layers)
-  }
+  const row = (colour: boolean) =>
+    graphRow((g) => {
+      if (colour) g.output('baseColor', g.vertexColor())
+    })
   const carried = (colour: boolean, geometry: boolean) =>
     (rowFlags(row(colour), { hasColor: geometry } as never, undefined).flags & FLAG_HAS_COLOR) !== 0
   assert.deepEqual(
@@ -110,7 +104,7 @@ test('a graph that reads the vertex colour has its rows carry the geometry’s c
 test('a graph that wires a worldPositionOffset moves its rows’ vertices unless its kind says no; an offset a vertex stage cannot read is refused', () => {
   const swaying = (g: Graph) =>
     g.output('worldPositionOffset', g.multiply(g.time(), g.constant(1, 0, 0)))
-  assert.equal(surfaceRow({ ...surfaceOf(G.standardSurface()) }, layersOf()).wpo, 0, 'no graph')
+  assert.equal(surfaceRow({ ...surfaceOf(G.standardSurface()) }, layers()).wpo, 0, 'no graph')
   assert.equal(graphRow((g) => g.output('emissive', g.constant(1, 0, 0))).wpo, 0, 'no offset wired')
   // The surface says it moves its vertices; whether the object evaluates it, and whether it is a
   // motion, are the object’s (`writeOffsetWords`).
