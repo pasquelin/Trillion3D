@@ -18,7 +18,7 @@ import {
 import { sharedGpuDevice } from '../../../packages/sdk-browser/src/gpu/core/sessionHandle.ts'
 import { gcOf } from '../../../packages/sdk-core/src/runtime/collect.fixture.ts'
 import { HALF_PI } from '../../../packages/math/src/constants.ts'
-import { changed, flatWorld, HELD_LIGHT, settled, type Look, type World } from './appendProof.ts'
+import { changed, flatWorld, HELD_LIGHT, settled, type Look } from './appendProof.ts'
 
 /** The rounds of content given and taken away. */
 const ROUNDS = 12

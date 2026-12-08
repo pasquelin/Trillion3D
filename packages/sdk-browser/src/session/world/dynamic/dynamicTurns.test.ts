@@ -9,7 +9,7 @@ import { object } from '../../../../../sdk-core/src/world/object/index.ts'
 import { material } from '../../../../../sdk-core/src/world/material/index.ts'
 import { createWorldDynamic } from './dynamic.ts'
 import { QUIET_MS } from '../quietWindow.ts'
-import { dynamicOn, sheet, stroke, strokedSheet } from './dynamicSettle.fixture.ts'
+import { dynamicOn, sheet, strokedSheet } from './dynamicSettle.fixture.ts'
 
 // Where the turn was written in `usage`, the other world took it as declared, and never rested it.
 test('a geometry turned dynamic in one world is not declared in another, nor written on', async (t) => {

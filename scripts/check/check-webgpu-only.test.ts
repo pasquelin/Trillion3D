@@ -1,7 +1,6 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { join } from 'node:path'
 import { glHits } from './check-webgpu-only.ts'
 import { git } from '../git/git-paths.ts'
 import { plantedTree } from '../build/plantedPackage.fixture.ts'
