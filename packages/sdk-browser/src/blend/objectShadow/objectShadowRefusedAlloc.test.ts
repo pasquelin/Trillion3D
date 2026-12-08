@@ -1,5 +1,5 @@
 // The allocation measure first, alone in its process: it sets the optimiser's flags before any code here is compiled.
-import { grown, SAMPLES } from '../../../../math/src/heapGrowth.fixture.ts'
+import { steadyImages } from './objectShadowAlloc.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
@@ -31,15 +31,9 @@ test('a table the images need, refused and asked at every image, is said once an
     await settle()
     assert.equal(s.diagnostics.length, 1, 'the refusal said')
     const made = s.created.length
-    let other = 0
-    const bytes = grown(() => {
-      nextFrame(s)
-      if (objectShadowReadResources(s.rt, s.device) !== standIn) other++
-    }, [objectShadowReadResources])
-    assert.equal(other, 0, 'the stand-ins bound each image: the records go without')
+    steadyImages(s, standIn, 'the stand-ins bound each image: the records go without')
     assert.equal(s.created.length, made, 'not asked again')
     assert.equal(s.diagnostics.length, 1, 'said once')
-    assert.ok(bytes < SAMPLES, `${bytes} bytes over ${SAMPLES} images`)
   } finally {
     releaseObjectShadowRead(rt.gpu)
   }
