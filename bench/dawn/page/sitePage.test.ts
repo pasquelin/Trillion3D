@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { pageFile, pageModules } from './page.ts'
 import { engineImport, readSiteOnEngine, siteOf, siteRuntime } from './sitePage.ts'
-import { tree } from './tree.fixture.ts'
+import { plantedTree } from '../../../scripts/build/plantedPackage.fixture.ts'
 import { envFor } from '../env.fixture.ts'
 
 /** The site's runtime build, as the site writes its list. */
@@ -31,7 +31,7 @@ const href = (path: string) => pathToFileURL(path).href
 
 /** A site's tree beside an engine's: its page, its build's list, its pinned engine. */
 function sites(t: TestContext) {
-  const root = tree(t, {
+  const root = plantedTree(t, 'bench-tree-', {
     'site/scripts/docs/build-runtime.ts': BUILD,
     'site/site/examples/a-chase.html': '<script type="module"></script>',
     'site/site/examples/kit/index.ts': "export { made } from '#engine/packages/probe.ts'\n",
