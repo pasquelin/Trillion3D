@@ -16,6 +16,7 @@ import { surfaceVariant } from '../../geometry/pages/surfaceVariant.ts'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { tinted } from '../graph/tinted.fixture.ts'
+import { releasedOf } from './materialHeld.fixture.ts'
 import { servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 
 /** What a surface with no graph shows: no program on its rows, no block of values on its record. */
@@ -37,11 +38,7 @@ function compilingTable() {
     const color = [...new Float32Array(words.buffer).slice(at, at + 3)]
     return { rows: seen.row.graph?.id, block: words[at + F.graph] > 0, color }
   }
-  const released = () => {
-    let handed: object[] = []
-    table.followReleased((_: undefined, surfaces) => void (handed = [...surfaces]), undefined)
-    return handed
-  }
+  const released = () => releasedOf(table)
   /** The compiler let through and arrived. */
   const arrived = async () => {
     served.open()
