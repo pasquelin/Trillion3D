@@ -1,5 +1,5 @@
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
-import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
+import { wgslBlock, type WgslDecl } from '../../../../../math/src/wgsl/decl.ts'
 import { blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
 import { computeStorageTextureEntry } from '../../../gpu/core/computeBindings.ts'
 import {
@@ -259,18 +259,32 @@ export const traceGiProgram = (
   format: GPUTextureFormat,
   light: LightAtlasFormat = WORD_LIGHT_FORMAT,
   filterableMip: boolean,
+) => giConesProgram(C, TRACE_GI_PROBES, light, giTraceEntry(format, light, filterableMip))
+
+/** A cones' trace program over the bindings `at`: the view probes' parameters (`spBase`, copied to `sp`), this volume's frame, the cascades' uniform with
+ *  their atlas at `cells`, the probe cache's maps read in `light` and the blue noise, ahead of the trace's `entry` (`traceGiProgram`, `traceGiTrianglesProgram`). */
+export const giConesProgram = (
+  at: Readonly<
+    Record<
+      'params' | 'frame' | 'bounceGrid' | 'blue' | 'cacheFinal' | 'cacheRaw' | 'cacheSky',
+      number
+    >
+  >,
+  cells: number,
+  light: LightAtlasFormat,
+  entry: WgslDecl,
 ) =>
   wgslProgram(
-    `@group(0) @binding(${C.params}) var<uniform> spBase:ViewProbeParams;
+    `@group(0) @binding(${at.params}) var<uniform> spBase:ViewProbeParams;
 var<private> sp:ViewProbeParams;
-@group(0) @binding(${C.frame}) var<uniform> gi:TranslucentBounceFrame;`,
+@group(0) @binding(${at.frame}) var<uniform> gi:TranslucentBounceFrame;`,
     [
       spCommon([1, 1]),
-      bounceBindingsWgsl(0, C.bounceGrid, TRACE_GI_PROBES),
+      bounceBindingsWgsl(0, at.bounceGrid, cells),
       spReach,
-      spCacheRead(C.cacheFinal, C.cacheRaw, C.cacheSky, 'private', light),
-      blueNoiseWgsl(0, C.blue),
+      spCacheRead(at.cacheFinal, at.cacheRaw, at.cacheSky, 'private', light),
+      blueNoiseWgsl(0, at.blue),
       GI_VISIBLE_WGSL,
-      giTraceEntry(format, light, filterableMip),
+      entry,
     ],
   )
