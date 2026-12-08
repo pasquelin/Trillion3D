@@ -181,8 +181,8 @@ export const delaysOf = ({ begun, shown }: { begun: number[]; shown: number[] },
  *  turns). */
 export const spread = (k: number, low: number, width: number) => low + width * ((k * 0.618034) % 1)
 
-/** −1 to 1, spread evenly over the images `i`: the golden ratio's turns. */
-export const evenly = (i: number) => 2 * ((i * 0.618034) % 1) - 1
+/** −1 to 1, spread evenly over the images `i` (`spread`). */
+export const evenly = (i: number) => spread(i, -1, 2)
 
 /** A cost of `base` ms drifting `share` of it either way over `period` ms from `settle` ms on, at
  *  the time `t`, ms. */
