@@ -11,6 +11,7 @@ import {
   writeCrossVector3,
 } from '../../../packages/math/src/vector/vector.ts'
 import { clamp } from '../../../packages/math/src/scalar/reals.ts'
+import { subVector3 } from '../../../packages/math/src/vector/vector.ts'
 
 /** A world triangle of the oracle: its three corners, and the mesh and rank it comes from. */
 export type OracleTriangle = { corners: number[][]; mesh: Mesh; rank: number }
@@ -106,4 +107,4 @@ function drawnCorner(mesh: Mesh, v: number) {
 
 /** `to − from`, three numbers. */
 const edge = (to: number[], from: number[]) =>
-  [to[0] - from[0], to[1] - from[1], to[2] - from[2]] as const
+  subVector3([0, 0, 0] as [number, number, number], to, from)
