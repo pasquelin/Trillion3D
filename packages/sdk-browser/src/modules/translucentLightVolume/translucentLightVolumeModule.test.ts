@@ -19,7 +19,7 @@ import { pipelinesCompiling, swapsSettled } from '../../lighting/deferred/compil
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { camera } from '../../frame/backend/testScenes.fixture.ts'
 import { loadTranslucentLightVolumeCode } from './kit.fixture.ts'
-import { volumeSession } from './volumeSession.fixture.ts'
+import { drawnUntil, volumeSession } from './volumeSession.fixture.ts'
 import { createTranslucentLightVolumeGate } from './world/engine.ts'
 
 /** The pane scene opened with `settings` under a world's gate on its volume, its modules over the
@@ -67,14 +67,6 @@ async function drawnAskingNone(world: VolumeWorld, session: ReturnType<VolumeWor
   assert.deepEqual([session.volumeCommands(), session.alive()], [0, 0])
 }
 
-/** Images of `session` drawn a millisecond apart, so what it asks lands, until `done` or fifty. */
-async function until(session: ReturnType<typeof volumeSession>, done: () => boolean) {
-  for (let image = 0; image < 50 && !done(); image++) {
-    await session.draw(1)
-    await new Promise((land) => setTimeout(land, 1))
-  }
-}
-
 test('the translucent light volume module is on by default, with no part', () => {
   const { name, enabledByDefault, requires, parts } = TRANSLUCENT_LIGHT_VOLUME_MODULE
   assert.deepEqual(
@@ -120,7 +112,7 @@ test('on: the volume built; off: all it holds given back, none built; on again: 
   assert.equal(session.volumeCommands(), built, 'off: none built')
   assert.deepEqual([session.alive(), session.rt.gpu.translucentLightVolume], [0, undefined])
   world.modules.page.set('translucentLightVolume', true)
-  await until(session, () => session.volumeCommands() > built)
+  await drawnUntil(session, () => session.volumeCommands() > built)
   assert.ok(session.volumeCommands() > built, 'back on: built again')
 })
 
@@ -172,7 +164,7 @@ test('on, the sampled lighting shares its samples with the volume', async (t) =>
   const session = world.open()
   world.served.open()
   await session.backend.prepare()
-  await until(session, () => sampledVolumes(session) > 0)
+  await drawnUntil(session, () => sampledVolumes(session) > 0)
   assert.ok(sampledVolumes(session) > 0, 'its samples drawn for it')
 })
 
@@ -182,7 +174,7 @@ test('off, the sampled lighting samples nothing for the volume, as with its sett
   const session = world.open()
   world.served.open()
   await session.backend.prepare()
-  await until(session, () => sampledVolumes(session) > 0)
+  await drawnUntil(session, () => sampledVolumes(session) > 0)
   assert.equal(sampledVolumes(session), 0, 'no sample drawn for it')
 })
 
@@ -207,7 +199,7 @@ async function ownCellsSampled(t: TestContext) {
   const session = world.open()
   world.served.open()
   await session.backend.prepare()
-  await until(session, () => sampledGrids(session) > 0)
+  await drawnUntil(session, () => sampledGrids(session) > 0)
   const own = liveGrids(session)
   assert.ok(own.length > 0, "the volume's own cells sampled")
   return { world, session, own }
@@ -219,7 +211,7 @@ test("its setting off, then the module off, the sampled lighting gives back the 
   await session.draw(3)
   assert.equal(sampledGrids(session), 0, 'its setting off: given back')
   session.switchVolume(true)
-  await until(session, () => sampledGrids(session) > 0)
+  await drawnUntil(session, () => sampledGrids(session) > 0)
   assert.ok(sampledGrids(session) > 0, 'sampled again')
   world.modules.page.set('translucentLightVolume', false)
   await session.draw(3)
@@ -246,7 +238,7 @@ test("a fog's sampled volume drawn, which the volume's injection reads in place 
     exposure: 1,
     fog: { baseDensity: 0.01, volumetric: true },
   })
-  await until(session, () => sampledVolumes(session) > 0)
+  await drawnUntil(session, () => sampledVolumes(session) > 0)
   assert.ok(sampledVolumes(session) > 0, "the fog's sampled volume drawn")
   await session.draw(3)
   const { destroyed } = session.gpu
@@ -270,7 +262,7 @@ test("turned on after the first image, its code here: no frame held, its program
   // cache made, the view's probes cast, and only then the reflections' probe cache swapped in
   // (`probeCacheStage`), its landing told as a program's. Drawn until it lands and is read, so the
   // session holds nothing of its own pending and the landing counted below is the volume's alone.
-  await until(session, () => session.dispatched('cacheLimits') > 0)
+  await drawnUntil(session, () => session.dispatched('cacheLimits') > 0)
   assert.ok(session.dispatched('cacheLimits') > 0, "the reflections' probe cache landed before")
   const { rt } = session
   const device = rt.gpu.device!
