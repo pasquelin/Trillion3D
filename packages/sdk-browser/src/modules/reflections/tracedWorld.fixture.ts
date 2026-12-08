@@ -4,6 +4,7 @@
 import type { TestContext } from 'node:test'
 import { drawnUntil, litSession, servedFamily, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { slotWorld } from '../../session/world/slotWorld.fixture.ts'
+import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 
 export type Session = ReturnType<typeof litSession>
 
@@ -26,9 +27,7 @@ export const tracedWorld = (t: TestContext, settings: Record<string, unknown> = 
 /** What `session` holds of the trace: the grids of its view's opaque surface not destroyed, whether
  *  its kernels are made, and whether its reflections' settings trace. */
 export function held({ rt, gpu }: Session) {
-  const grids = gpu.textures.filter(
-    (texture) => texture.label === GRID && !gpu.destroyed.includes(texture),
-  ).length
+  const grids = madeAlive(gpu, GRID, gpu.textures).length
   const traces = !!rt.gpu.reflection?.settings(rt.context).enabled
   return { grids, kernels: !!rt.vis.reflectionPipelines, traces }
 }

@@ -10,6 +10,7 @@ import { gridModuleSession } from '../../frame/restGridModuleSession.fixture.ts'
 import { MEMBERS } from '../../frame/restGridScenes.fixture.ts'
 import { heldCubeCaptures } from '../../frame/render/cubeCaptureState.ts'
 import type { EngineContext } from '../../session/engine/types.ts'
+import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 
 /** The capture the scene holds: a sphere of 5 m around the origin. */
 export const HALL = { id: 'hall', influenceRadius: 5 }
@@ -40,9 +41,6 @@ export function capturesSession(
     /** How many captures the runtime made and the lighting reads. */
     made: () => heldCubeCaptures.get(rt)?.made ?? 0,
     /** The captures' buffers and textures the device made and has not destroyed. */
-    alive: () =>
-      [...gpu.buffers, ...gpu.textures].filter(
-        (resource) => heldLabel(resource.label) && !gpu.destroyed.includes(resource),
-      ).length,
+    alive: () => madeAlive(gpu, heldLabel).length,
   }
 }

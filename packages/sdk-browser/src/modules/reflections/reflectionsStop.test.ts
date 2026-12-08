@@ -14,15 +14,13 @@ import { createViewProbeStore } from '../../lighting/bounce/screen/store.ts'
 import { surfaceHitReads } from '../../lighting/surfaceAtlas/frame.ts'
 import { releaseReflections } from './release.ts'
 import { GRID, held, type Session, tracedWorld, until } from './tracedWorld.fixture.ts'
+import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 
 /** The reflections' resources by their labels: the view's, the trace's, the see-through surfaces'. */
 const REFLECTIONS = /^Trillion3D (reflection|traced translucency)/
 
 /** The textures and buffers of the reflections `session`'s device made and has not destroyed. */
-const alive = ({ gpu }: Session) =>
-  [...gpu.textures, ...gpu.buffers].filter(
-    (made) => REFLECTIONS.test(made.label ?? '') && !gpu.destroyed.includes(made),
-  )
+const alive = ({ gpu }: Session) => madeAlive(gpu, REFLECTIONS, [...gpu.textures, ...gpu.buffers])
 
 test('the stop gives back every resource the trace made, whatever its label: none left once destroyed', async (t) => {
   // What a session holds of the reflections that never traced: its view staged, traced by none.
