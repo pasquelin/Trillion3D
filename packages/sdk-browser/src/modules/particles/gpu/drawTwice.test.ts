@@ -9,10 +9,8 @@ import { leastHeapGrowth } from '../../../../../sdk-core/src/runtime/collect.fix
 import { writtenBytes } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { ParticleEmitter } from '../../../../../sdk-core/src/modules/particles/emitter.ts'
 import { createWebgpuParticles } from './webgpuParticles.ts'
-import { frame, view } from './particleDraw.fixture.ts'
+import { frame, view, IDENTITY } from './particleDraw.fixture.ts'
 import { DRAW, poolClip } from '../drawWords.ts'
-
-const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 
 /** Smoke stepped on the fake device, its draw's and its holdout's programs landed. */
 async function smoke() {

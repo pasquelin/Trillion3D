@@ -24,10 +24,9 @@ import { particleDrawShader } from './particlesWgsl.ts'
 import { DRAW, DRAW_FLOATS, writeDrawWords } from '../drawWords.ts'
 import { structOf } from './stepRun.fixture.ts'
 import { createWebgpuParticles } from './webgpuParticles.ts'
-import { frame as drawFrame } from './particleDraw.fixture.ts'
+import { frame as drawFrame, IDENTITY } from './particleDraw.fixture.ts'
 import { NO_GATE } from '../../../lighting/deferred/gatedDevice.fixture.ts'
 
-const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 const HOST = [
   'poolSlotCount',
   'poolSlotRank',
