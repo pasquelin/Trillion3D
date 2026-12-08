@@ -35,7 +35,14 @@ export const lightRecord = (
   position: Vec3,
   axis: Vec3,
   colour: Vec3,
-  { range = 0, tangent = [0, 0, 0] as Vec3, radius = 0, size = [0, 0, 0, 0], exponent = 0 } = {},
+  {
+    range = 0,
+    tangent = [0, 0, 0] as Vec3,
+    radius = 0,
+    size = [0, 0, 0, 0],
+    exponent = 0,
+    extra = [1, 0, 0, 0],
+  } = {},
 ) => ({
   position: [...position, kind],
   axis: [...axis, 0],
@@ -43,7 +50,7 @@ export const lightRecord = (
   tangent: [...tangent, radius],
   size,
   shares: [1, 1, exponent, 1],
-  extra: [1, 0, 0, 0],
+  extra,
 })
 
 /** The lights' program run over the records `lights`. */
