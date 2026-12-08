@@ -27,13 +27,14 @@ import {
 import { createLightPatternsGate } from './world/engine.ts'
 import { gcOf } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 
-const lamp = { kind: 'lightPattern' } as unknown as Material
-const id = lightPatternIdOf(lamp)
-
 /** A runtime whose one lamp wears a light pattern, its view drawing them, under the world's word
- *  `gate`; its atlas never made. */
-const runtime = (gate: { drawn: boolean }) =>
-  ({
+ *  `gate`; its atlas never made. The material is the runtime's own, held by the lamp alone, as a
+ *  Light holds the one it wears (`lightPatternSettings.ts`: the Light's state keeps `material`): its record
+ *  names it by an id, held weakly (`lightPatternMaterialOf`). */
+function runtime(gate: { drawn: boolean }) {
+  const lamp = { kind: 'lightPattern' } as unknown as Material
+  const record = { id: 'lamp', lightPattern: lightPatternIdOf(lamp), wears: lamp }
+  return {
     context: { lightPatternsGate: gate },
     views: { active: { overrides: { lightPatterns: true } } },
     lights: {
@@ -41,12 +42,11 @@ const runtime = (gate: { drawn: boolean }) =>
         count: 1,
         ids: ['lamp'],
         lightPatternCount: 1,
-        // The lamp holds the material it wears, as a light does (`lightPatternSettings.ts`): its
-        // record names it by an id, held weakly (`lightPatternMaterialOf`).
-        light: () => ({ id: 'lamp', lightPattern: id, wears: lamp }),
+        light: () => record,
       },
     },
-  }) as unknown as WebgpuPagesRuntime
+  } as unknown as WebgpuPagesRuntime
+}
 
 test('the light patterns module is on by default, with no part; their settings are no module’s', () => {
   const { name, enabledByDefault, requires, parts } = LIGHT_PATTERNS_MODULE
