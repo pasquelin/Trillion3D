@@ -1,7 +1,7 @@
 // Generated glTF shapes the proofs compile: the writer of one mesh and its compile, and a dense
 // sphere cooked with simplification — its clusters have levels of detail, so the stretch of a
 // placement decides how much of it is drawn. Nothing here names a site example.
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { compileModel, type CompileOptions } from '../../kit/device/renderHarness.ts'
 import { measureOutput } from '../../../bench/core/paths.ts'
@@ -130,7 +130,9 @@ export const sphereModel = (name: string, color: number[]) =>
 export { compileModel }
 
 /** The manifest of the scene `write` writes into the source of the proofs' area `name`, compiled
- *  there as `options` say (`compileModel`). Compiled again at each call: the area is the proof's own. */
+ *  there as `options` say (`compileModel`). Compiled again at each call: the area is the proof's own.
+ *  The source is emptied first: the area is kept between runs and the compiler takes every file of
+ *  it, so a file an older writer left would add its geometry to the model. */
 export function generatedModel(
   name: string,
   write: (source: string) => void,
@@ -138,6 +140,7 @@ export function generatedModel(
 ) {
   const out = measureOutput('gpu-proofs', name)
   const source = resolve(out, 'source')
+  rmSync(source, { recursive: true, force: true })
   write(source)
   return compileModel(out, source, options)
 }
