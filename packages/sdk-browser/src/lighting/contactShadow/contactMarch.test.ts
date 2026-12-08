@@ -22,6 +22,7 @@ import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { contactScope } from './contactScope.fixture.ts'
 import { LIGHT_SHADOWED } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import { contactShadowWgsl } from './contactShadowWgsl.ts'
+import { span } from '../../modules/shadows/contactShadow/bendKernel.fixture.ts'
 
 /** The march's reads as `contactMarchWgsl.ts` ships them: eight steps, six halvings and two crossings weighed at most. */
 const STEPS = 8
@@ -67,8 +68,6 @@ function march(scene: Scene, px: number, frame = 0, rise = 0, x = px + 0.5) {
 function answers(scene: Scene, pixels: number[]) {
   return pixels.flatMap((px) => Array.from({ length: 8 }, (_, f) => march(scene, px, f).light))
 }
-/** The columns from `a` to `b`. */
-const span = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, k) => a + k)
 
 /** A thick block from column `edge` on: its face 0.02 in front of the ray at its edge, and nearer by 0.15 a pixel past it, so that a
  *  ray going behind it is within the margin for less than a step — the ground behind a block's silhouette, within the ray's reach. */
