@@ -6,7 +6,7 @@ import type { SurfaceBuffer } from '../../materials/surface/surfaceBuffer.ts'
 import { HEIGHT_FOG_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import { DEFERRED_BINDINGS } from '../deferred/bindings.ts'
-import { fullscreenDescriptor, preparedPipeline } from '../deferred/fullscreen.ts'
+import { startedFullscreenPipeline } from '../deferred/fullscreen.ts'
 import { fogBehindWaterLayoutEntries, heightFogLayoutEntries } from '../deferred/layoutEntries.ts'
 import { createPassGroup } from '../deferred/passGroup.ts'
 import { fogReadBindEntries, type FogRead } from './read.ts'
@@ -55,21 +55,17 @@ function fogPipelineOf(
     label: HEIGHT_FOG_PASS,
     code: wgslModule(behindWater ? fogBehindWaterWgsl(fogSphere) : heightFogWgsl(fogSphere)),
   })
-  return (blend: GPUBlendState) => {
-    const made = preparedPipeline(
+  return (blend: GPUBlendState) =>
+    startedFullscreenPipeline(
       device,
-      fullscreenDescriptor(
-        device,
-        module,
-        layout,
-        behindWater ? FOG_BEHIND_WATER_ENTRY : HEIGHT_FOG_ENTRY,
-        [{ format: HDR_FORMAT, blend }],
-        HEIGHT_FOG_PASS,
-      ),
-    ).ask()
-    made.prepare().catch(failed)
-    return made
-  }
+      module,
+      layout,
+      behindWater ? FOG_BEHIND_WATER_ENTRY : HEIGHT_FOG_ENTRY,
+      [{ format: HDR_FORMAT, blend }],
+      HEIGHT_FOG_PASS,
+      failed,
+      true,
+    )
 }
 
 /** The entries of the pass's group over the resources of an image. */
