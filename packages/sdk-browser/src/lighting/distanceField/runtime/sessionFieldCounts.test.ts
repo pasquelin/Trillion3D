@@ -22,11 +22,22 @@ const placed = (tree: RayTracingTree, x: number, hidden = false): TrackedRoot =>
   world: { elements: Float64Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1) },
 })
 
-test('the fields the first image waits for', async () => {
+/** A session's fields whose builds land one at a time (`lands`), over `roots` placed, the eye at `eye`, its first image withheld. */
+function session(roots: TrackedRoot[], eye = new Float64Array(3)) {
   const lands: (() => void)[] = []
   const kernel: VoxelKernel = (job, land) =>
     new Promise((done) => lands.push(() => done(dropping(job, land))))
   const fields = createRuntimeFields(() => kernel, tasksIn(), assert.ifError, nothing)
+  const rt = {
+    runtimeFields: { fields },
+    layout: { selectionRoots: roots },
+    distanceFields: { settings: resolveSettings(WORLD_FIELD_RULES, {}) },
+    run: { initialLoad: true, gate: { cam: { eye } } },
+  } as unknown as WebgpuPagesRuntime
+  return { lands, kernel, fields, rt }
+}
+
+test('the fields the first image waits for', async () => {
   const near = treeOf(1)
   const roots = [
     placed(near, 0),
@@ -34,12 +45,7 @@ test('the fields the first image waits for', async () => {
     placed(treeOf(2), 10_000),
     placed(treeOf(3), 0, true),
   ]
-  const rt = {
-    runtimeFields: { fields },
-    layout: { selectionRoots: roots },
-    distanceFields: { settings: resolveSettings(WORLD_FIELD_RULES, {}) },
-    run: { initialLoad: true, gate: { cam: { eye: new Float64Array(3) } } },
-  } as unknown as WebgpuPagesRuntime
+  const { lands, fields, rt } = session(roots)
   assert.deepEqual(firstImageFieldWaits(rt), { built: 0, waited: 0 })
   for (const root of roots) fields.fieldOf(root)
   await settle()
@@ -60,18 +66,9 @@ test('the fields the first image waits for', async () => {
 // not asked again. Mutant, red: the count read as the fields waited for now (`waited` a fresh set each read) — the tree left
 // behind counts nothing, then one more as the camera returns, its count down and up with no build ending.
 test('a field the camera leaves and comes back to counts once, built only when it is', async () => {
-  const lands: (() => void)[] = []
-  const kernel: VoxelKernel = (job, land) =>
-    new Promise((done) => lands.push(() => done(dropping(job, land))))
-  const fields = createRuntimeFields(() => kernel, tasksIn(), assert.ifError, nothing)
   const roots = [placed(treeOf(1), 0)]
   const eye = new Float64Array(3)
-  const rt = {
-    runtimeFields: { fields },
-    layout: { selectionRoots: roots },
-    distanceFields: { settings: resolveSettings(WORLD_FIELD_RULES, {}) },
-    run: { initialLoad: true, gate: { cam: { eye } } },
-  } as unknown as WebgpuPagesRuntime
+  const { lands, kernel, fields, rt } = session(roots, eye)
   for (const root of roots) fields.fieldOf(root)
   await settle()
   assert.deepEqual(firstImageFieldWaits(rt), { built: 0, waited: 1 })
