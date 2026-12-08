@@ -19,6 +19,7 @@ import {
 } from './cubePeakWgsl.ts'
 import { maxOf } from '../../../../../math/src/sequence/lists.ts'
 import { NO_GATE } from '../../../lighting/deferred/gatedDevice.fixture.ts'
+import { uniformCube } from '../../../../../sdk-core/src/contracts/ambientCubemapOptions.fixture.ts'
 
 /** A mip of `side` texels a face: four channels a texel, six faces, row by row. */
 type Mip = { side: number; texels: number[][] }
@@ -57,7 +58,7 @@ test('every texel of a mip is the largest of the texels it covers, so the last m
   for (const size of [1, 2, 8, 5, 12, 33]) {
     let mip = mipOf(size, random)
     const expected = maxOf(mip.texels.flatMap(([r, g, b]) => [r, g, b]))
-    for (let level = 1; level < cubemapMipCount(size); level++)
+    for (let level = 1; level < cubemapMipCount(cube.size); level++)
       mip = downsampled(mip, mipSize(size, level))
     assert.equal(mip.side, 1)
     const found = maxOf(mip.texels.flatMap(([r, g, b]) => [r, g, b]))
@@ -90,7 +91,7 @@ test('the kernels’ programs declare every name they use and name their entries
 const OWNER = {}
 
 /** A cube of four texels a side, each channel of each texel `level`. */
-const cubeOfFour = (level = 0) => ({ size: 4, texels: new Float32Array(6 * 4 * 4 * 3).fill(level) })
+const cubeOfFour = (level = 0) => uniformCube(4, level)
 
 /** The float cube a peak is measured on, among the textures `gpu` made. */
 const measureOf = <T extends { label?: string }>(gpu: { textures: readonly T[] }) =>
@@ -114,10 +115,8 @@ test('the peak is reduced on the GPU once for a cube’s texels: every mip, then
     ...BACKEND,
     kernel: cubePeakKernel(() => gpu.textureWrites),
   })
-  const size = 8
-  const texels = new Float32Array(6 * size * size * 3).fill(0.5)
-  texels[100] = 40
-  const cube = { size, texels }
+  const cube = uniformCube(8)
+  cube.texels[100] = 40
   assert.equal(
     cubePeak(gpu.device, NO_GATE, cube, OWNER),
     undefined,
@@ -127,17 +126,20 @@ test('the peak is reduced on the GPU once for a cube’s texels: every mip, then
   // The cube's mips: three downsamplings (4, 2, 1 texels), one dispatch a mip, the six faces along z, and the last mip's kernel.
   assert.deepEqual(
     gpu.dispatches.map((d) => d.entryPoint),
-    [...Array(cubemapMipCount(size) - 1).fill(CUBE_DOWNSAMPLE_MAX_ENTRY), CUBE_MAX_LUMINANCE_ENTRY],
+    [
+      ...Array(cubemapMipCount(cube.size) - 1).fill(CUBE_DOWNSAMPLE_MAX_ENTRY),
+      CUBE_MAX_LUMINANCE_ENTRY,
+    ],
   )
   assert.equal(gpu.copies.length, 1)
   assert.equal(gpu.copies[0].size, 4)
   assert.equal(gpu.textureWrites.length, 6, 'the six faces went up as floats')
   const peak = measureOf(gpu)!
   assert.equal(peak.format, 'rgba32float')
-  assert.equal(peak.mipLevelCount, cubemapMipCount(size))
+  assert.equal(peak.mipLevelCount, cubemapMipCount(cube.size))
   // Found once: asked again, it reduces nothing more.
   assert.equal(cubePeak(gpu.device, NO_GATE, cube, OWNER), 40)
-  assert.equal(gpu.dispatches.length, cubemapMipCount(size))
+  assert.equal(gpu.dispatches.length, cubemapMipCount(cube.size))
   assert.equal(gpu.textures.length, 1)
 })
 
