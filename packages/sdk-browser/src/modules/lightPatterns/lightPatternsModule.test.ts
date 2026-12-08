@@ -27,7 +27,8 @@ import {
 import { createLightPatternsGate } from './world/engine.ts'
 import { gcOf } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 
-const id = lightPatternIdOf({ kind: 'lightPattern' } as unknown as Material)
+const lamp = { kind: 'lightPattern' } as unknown as Material
+const id = lightPatternIdOf(lamp)
 
 /** A runtime whose one lamp wears a light pattern, its view drawing them, under the world's word
  *  `gate`; its atlas never made. */
@@ -40,7 +41,9 @@ const runtime = (gate: { drawn: boolean }) =>
         count: 1,
         ids: ['lamp'],
         lightPatternCount: 1,
-        light: () => ({ id: 'lamp', lightPattern: id }),
+        // The lamp holds the material it wears, as a light does (`lightPatternSettings.ts`): its
+        // record names it by an id, held weakly (`lightPatternMaterialOf`).
+        light: () => ({ id: 'lamp', lightPattern: id, wears: lamp }),
       },
     },
   }) as unknown as WebgpuPagesRuntime
