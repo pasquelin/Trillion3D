@@ -3,7 +3,6 @@ import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts
 import { shownPlacements } from '../../../../sdk-core/src/world/object/instancedMesh.ts'
 import { isInstancedNode } from '../../scene/host/graph/kinds.ts'
 import { instanceWorld } from './poses/poseSeat.ts'
-import type { PageInstancedMesh } from '../../geometry/pages/pageMesh.ts'
 
 /** Whether `node` and every node above it is visible: an object of a hidden branch is not in the
  *  volume, nor projected as a decal. */
@@ -36,15 +35,13 @@ export function geometryBox(mesh: Mesh) {
   return box
 }
 
-/** The world matrix of `mesh`'s record drawing `placement`, a list of its own: the placement's of
- *  `instanced`, the mesh when it is an instanced one (`instanceWorld`), else the mesh's. */
-export function placementMatrix(
-  mesh: Mesh,
-  instanced: PageInstancedMesh | null,
-  placement: number,
-) {
+/** The world matrix of `mesh`'s record drawing `placement`, a list of its own: the placement's
+ *  when `mesh` is an instanced one (`instanceWorld`), else the mesh's. */
+export function placementMatrix(mesh: Mesh, placement: number) {
   return [
-    ...(instanced ? instanceWorld(composed, instanced, placement) : mesh.matrixWorld.elements),
+    ...(isInstancedNode(mesh)
+      ? instanceWorld(composed, mesh, placement)
+      : mesh.matrixWorld.elements),
   ]
 }
 
