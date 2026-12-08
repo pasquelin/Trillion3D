@@ -4,10 +4,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { computeReadback } from './computeReadback.ts'
+import { installGpuGlobals } from '../fakeDevice/globals.ts'
+
+installGpuGlobals()
 
 test('an output not read back fails naming it', async () => {
-  const usage = globalThis as { GPUBufferUsage?: unknown }
-  usage.GPUBufferUsage ??= { STORAGE: 0x80, COPY_SRC: 0x4, COPY_DST: 0x8 }
   const pass = { setPipeline() {}, setBindGroup() {}, dispatchWorkgroups() {}, end() {} }
   const device = {
     createBuffer: () => ({ destroy() {} }),
