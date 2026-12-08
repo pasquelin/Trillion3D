@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { destroyRetired, openEncoder } from '../../gpu/core/frameRetire.ts'
 import { disposeViewPasses } from '../../frame/backend/state/viewSwitch.ts'
 import { retiredBytesGivenBack } from '../../gpu/core/frameRetire.fixture.ts'
-import { HeldAllocation } from '../../gpu/core/deviceLedger.ts'
+import type { HeldAllocation } from '../../gpu/core/deviceLedger.ts'
 
 /** A view's share of the GPU group holding the volume `resources`. */
 const holdingVolume = (resources: HeldAllocation) => ({ translucentBounce: { resources } })
