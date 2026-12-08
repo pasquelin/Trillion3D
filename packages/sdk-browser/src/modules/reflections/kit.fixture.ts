@@ -21,6 +21,7 @@ export {
 } from './translucency/denoiseWgsl.ts'
 export { TRACED_TRANSLUCENCY_COMPOSE_WGSL } from './translucency/composeWgsl.ts'
 export { tracedTranslucencyProgram } from './translucency/traceWgsl.ts'
+export { ringTap } from './bilateralTop.fixture.ts'
 export { reflectionRunner, sceneFromDepth } from './scene.fixture.ts'
 export { fogLights, sceneStage, UNCARDED } from './sceneTrace.fixture.ts'
 export { MESHES_PROGRAM, meshRayRun } from './trace/meshesRun.fixture.ts'

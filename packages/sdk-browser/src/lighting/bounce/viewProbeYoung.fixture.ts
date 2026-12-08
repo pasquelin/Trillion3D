@@ -9,7 +9,7 @@ import { packLight, unpackLight } from '../../gpu/core/smallFloatWgsl.ts'
 import { SP_ASIDE, SP_BENT_WGSL, spHistory } from './screen/historyWgsl.ts'
 import { youngCopyShader, youngShader } from '../../modules/bounce/kit.fixture.ts'
 import { LONGEST } from './temporalPixel.fixture.ts'
-import { ringTap } from '../../modules/reflections/bilateralTop.fixture.ts'
+import { ringTap } from '../../modules/reflections/kit.fixture.ts'
 
 /** A pixel of the field: its light, its occlusion's amount (the open sky straight up), its counts (the light's, the occlusion's), the
  *  mean of its occlusion's neighbourhood this image (`hood`, its own amount unless named) and its deviation, its depth (its point stands at
