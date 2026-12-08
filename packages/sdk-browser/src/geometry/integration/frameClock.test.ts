@@ -124,6 +124,8 @@ test("a standing session's frame gate counts a wait as a frame at once; a visibl
   page.document = { visibilityState: 'visible' }
   page.requestAnimationFrame = () => 0
   t.after(() => Object.assign(page, { document, requestAnimationFrame }))
+  // The wall clock is the test's: a loaded machine's turns must not reach its 100 ms.
+  t.mock.timers.enable({ apis: ['setTimeout'] })
   const turns = async (count: number) => {
     for (let i = 0; i < count; i++) await new Promise((done) => setImmediate(done))
   }
