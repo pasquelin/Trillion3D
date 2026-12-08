@@ -3,18 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { lightInputsReady } from './lightInputsReady.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
-
-const world = (pending = 0, converging = false) =>
-  ({
-    lights: {
-      store: { count: 0, unlit: false, shadowedSuns: 0, shadowedLocals: 0 },
-      pagedShadow: undefined,
-    },
-    vis: { textures: { counters: { pending, pendingCoarse: pending } } },
-    run: { textureConverging: converging },
-    context: {},
-    gpu: {},
-  }) as unknown as WebgpuPagesRuntime
+import { inputsWorld } from './lightInputs.fixture.ts'
 
 test('tiles pending at a finer level than the imprints read hold nothing back: a moving camera over a streamed world has some all the time', () => {
   const rt = world() as unknown as { vis: { textures: { counters: { pending: number } } } }
