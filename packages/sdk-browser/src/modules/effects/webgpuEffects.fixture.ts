@@ -24,9 +24,6 @@ export const drawn = (passes: readonly EffectPass[], context?: object) =>
 /** The bloom with every field at its default. */
 export const DEFAULT_BLOOM = resolveBloom()
 
-/** The words a buffer holds now, as floats. */
-export const floatsOf = ({ data }: { data: Uint8Array }) => floats(data)
-
 /** The first target of `pass`: its view and its load. */
 export const viewOf = (pass: FakePass) => pass.colors[0]?.view
 
@@ -107,7 +104,8 @@ export function frameOf(
 }
 
 /** The words a uniform buffer holds, as the writes left them. */
-export const wordsOf = (buffer: GPUBuffer | FakeBuffer) => floatsOf(buffer as unknown as FakeBuffer)
+export const wordsOf = (buffer: GPUBuffer | FakeBuffer) =>
+  floats((buffer as unknown as FakeBuffer).data)
 /** The same words, as the unsigned numbers a shader reads them. */
 export const intsOf = (buffer: GPUBuffer | FakeBuffer) =>
   words((buffer as unknown as FakeBuffer).data)
