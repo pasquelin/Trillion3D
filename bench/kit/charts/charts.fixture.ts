@@ -3,6 +3,7 @@
 // with the families a page imports, its panel told; the colour bounce's charts; the colour a mover
 // shows its hue in, and the hue it carries.
 import type { TestContext } from 'node:test'
+import assert from 'node:assert/strict'
 import { headless } from '../../../packages/sdk-browser/src/api/headlessFamily.ts'
 import { object } from '../../../packages/sdk-browser/src/api/objectFamily.ts'
 import { buffer } from '../../../packages/sdk-core/src/world/buffer/index.ts'
@@ -11,9 +12,17 @@ import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
 import { dotVector3Xyz } from '../../../packages/math/src/vector/vector.ts'
-import type { Chart, ChartEngine, ChartMover, ChartPaint, Dressed, Vec3 } from './chart.ts'
+import type {
+  Chart,
+  ChartEngine,
+  ChartMover,
+  ChartPaint,
+  ChartWorld,
+  Dressed,
+  Vec3,
+} from './chart.ts'
 import { CHARTS } from './index.ts'
-import { controls } from '../controls.ts'
+import { controls, pressControl } from '../controls.ts'
 import { freshPanels } from '../controls.fixture.ts'
 
 /** The families a headless world has: a page's five, and the vertex lists built by hand. Neither the
@@ -52,6 +61,25 @@ export async function panelled<D extends Dressed>(
   const chartDressed = chart.dress(world, engine)
   controls(chart.controls!, chartDressed.onChange)
   return { world, dressed: chartDressed }
+}
+
+/** `look` read on `world` before and after six images, every value of it moved, then on a paused
+ *  clock: six images more move none. The first reading. */
+export function movesOnItsClock<T>(world: Pick<ChartWorld, 'render'>, look: () => readonly T[]) {
+  world.render()
+  const first = look()
+  for (let tick = 0; tick < 6; tick++) world.render()
+  const moved = look()
+  assert.ok(
+    moved.every((value, k) => value !== first[k]),
+    'every mover moved',
+  )
+  pressControl('pause', true)
+  world.render()
+  const paused = look()
+  for (let tick = 0; tick < 6; tick++) world.render()
+  assert.deepEqual(look(), paused, 'paused, nothing moves')
+  return first
 }
 
 /** The colour `mover` shows its signature in (`GhostDressed.signature`): a light's own; a mesh's
