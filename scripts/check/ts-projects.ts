@@ -100,19 +100,24 @@ export function tsc(root: string, project: string, args: readonly string[]) {
   return { status, clean: status === 0, stdout, stderr }
 }
 
-/** The fault of a `tsc` with `args` on `project` that did not pass and said nothing a reader takes:
- *  no error, or no file — a crash, a `tsc` not found —, never a clean project. */
-const silentFault = (
-  root: string,
-  project: string,
-  args: readonly string[],
-  { status, stderr }: { status: number; stderr: string },
-) =>
-  `${relative(root, project)}: tsc ${args.join(' ')} ended with status ${status} and said nothing it reads: ${stderr.trim()}`
-
 /** Whether a line `tsc --listFiles` prints names a file it read: its absolute path, where an error
  *  names its file relative to the folder `tsc` runs from. */
 const isListedFile = (line: string) => isAbsolute(line)
+
+/** The fault of a `tsc` with `args` on `project` that did not pass and said nothing a reader takes:
+ *  no error, or no file — a crash, a `tsc` not found, an `include` that matches nothing —, never a
+ *  clean project. It carries what `tsc` printed but files: its diagnostics go to its output. */
+function silentFault(
+  root: string,
+  project: string,
+  args: readonly string[],
+  { status, stdout, stderr }: { status: number; stdout: string; stderr: string },
+) {
+  const said = [...stdout.split(/\r?\n/).filter((line) => !isListedFile(line)), stderr]
+    .join('\n')
+    .trim()
+  return `${relative(root, project)}: tsc ${args.join(' ')} ended with status ${status} and named no error or file: ${said}`
+}
 
 /** What `tsc --noEmit --listFiles` says of `project`: the files its program read, and its errors,
  *  one each — a message's further lines kept with it; a `tsc` that did not pass and named no error

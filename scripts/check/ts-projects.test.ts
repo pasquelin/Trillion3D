@@ -238,3 +238,18 @@ catch (error) { globalThis.result = error.message }`,
   assert.match(String(result), /^tsconfig\.core\.json: tsc --noEmit failed \(SIGABRT\)/)
   assert.match(String(result), /heap out of memory/)
 })
+
+test('a tsc that lists no file says why: its own words on its output, not only its errors', () => {
+  // `tsc` writes its diagnostics on its output: an `include` that matches nothing is said there.
+  const empty = {
+    status: 1,
+    stdout: "error TS18003: No inputs were found in config file 'tsconfig.b.json'.\n",
+    stderr: '',
+  }
+  inWorkspace(...reachedOnly('export const x = 1\n'), (root) =>
+    assert.match(
+      gate(root, ['x.ts'], empty).errors.join('\n'),
+      /tsconfig\.b\.json: tsc --listFilesOnly ended with status 1 [^\n]*\n?.*No inputs were found/,
+    ),
+  )
+})
