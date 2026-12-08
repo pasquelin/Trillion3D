@@ -17,9 +17,8 @@ import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
 import { TAU } from '../../../packages/math/src/constants.ts'
-import { settleBy } from '../world/proofWorld.ts'
+import { openedDevice, settleBy } from '../world/proofWorld.ts'
 import { MASK_CHANNELS, maskWords } from '../shadows/shadowMasks.ts'
-import { openedDevice } from './perLightShadowPage.ts'
 
 // The runtime of each world, read for its masks.
 const runtime = keepWorldRuntime()

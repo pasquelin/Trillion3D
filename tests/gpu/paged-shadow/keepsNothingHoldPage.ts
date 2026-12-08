@@ -16,12 +16,8 @@ import { material } from '../../../packages/sdk-core/src/world/material/index.ts
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
-import { animationFrame } from '../../kit/device/frame.ts'
 import { boxOnFloor } from '../world/boxOnFloor.ts'
-import { settleBy } from '../world/proofWorld.ts'
-
-/** The most frames a world is given to open its session: a frame drawn before draws nothing. */
-const OPENING_FRAMES = 1200
+import { openedDevice, settleBy } from '../world/proofWorld.ts'
 
 /** The settings of the distant spot's worlds: its map one page, its shadow hard — one ray from one
  *  point, its mask not denoised — and nothing that keeps a history of its own beside the shadow (the
@@ -61,21 +57,6 @@ export interface HoldReading {
   lastBecause: string | null
   maps: number | null
   sideImages?: number
-}
-
-/** The device of the world's session, once the first frames have opened it. */
-async function openedDevice(world: World) {
-  for (let i = 0; i < OPENING_FRAMES; i++) {
-    world.render()
-    await animationFrame()
-    try {
-      const device = sessionOf(world).gpuDevice
-      if (device) return device
-    } catch {
-      /* not drawing yet */
-    }
-  }
-  throw new Error(`the world drew nothing after ${OPENING_FRAMES} frames`)
 }
 
 /** The scene: a floor, a box on it at `x` and, with `standIn`, a second box standing for a

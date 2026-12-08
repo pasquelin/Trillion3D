@@ -22,7 +22,7 @@ import { animation } from '../../../packages/sdk-core/src/world/animation/engine
 import type { Object3D } from '../../../packages/sdk-core/src/world/object/object3d.ts'
 import { furnish, lamp, hopClip, poseOf, writePose, type Pose } from './animatedCasterLamp.ts'
 import { animationFrame } from '../../kit/device/frame.ts'
-import { settleBy } from '../world/proofWorld.ts'
+import { openedDevice, settleBy } from '../world/proofWorld.ts'
 import { drawnPixels } from '../../kit/device/sceneImageProof.ts'
 import {
   WAYS,
@@ -102,23 +102,9 @@ async function openScene(canvas: HTMLCanvasElement, cut: SceneCut, pose?: Pose) 
   world.camera.updateMatrixWorld(true)
   // `world.ready` is the device: the first session opens after the levels of its first image are written (an `auto` world's benchmark measures beside its frames) and the models are loaded, and a frame drawn before draws nothing and
   // steps no clip. The motion starts once the session stands, so that its frames are the ones that move the lamp.
-  for (let opened = false, i = 0; !opened; i++) {
-    if (i >= OPENING_FRAMES)
-      throw new Error(`the world drew nothing after ${OPENING_FRAMES} frames`)
-    world.render()
-    await animationFrame()
-    try {
-      sessionOf(world)
-      opened = true
-    } catch {
-      /* not drawing yet */
-    }
-  }
+  await openedDevice(world)
   return { world, hero, opening }
 }
-
-/** The most frames a world is given to open its session. */
-const OPENING_FRAMES = 1200
 
 const frame = async (world: World) => {
   await animationFrame()
