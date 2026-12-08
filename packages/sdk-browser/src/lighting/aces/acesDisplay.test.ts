@@ -9,7 +9,7 @@ import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { TONE_MAPPING_RANK } from '../../../../sdk-core/src/scene/core/environment.ts'
 import { linearToSrgb } from '../../../../math/src/color/color.ts'
 import { mix } from '../../../../math/src/scalar/reals.ts'
-import { near } from '../../../../math/src/float/near.fixture.ts'
+import { near, nearRelative } from '../../../../math/src/float/near.fixture.ts'
 import type { ColorGradingSettings } from '../../../../sdk-core/src/contracts/colorGradingOptions.ts'
 import { bakeRun, tableFor } from '../toneBake.fixture.ts'
 import { acesDisplay, cuspAt, reachAt } from './acesGamutModel.fixture.ts'
@@ -51,9 +51,7 @@ test('the standard output transform’s shader is its CPU twin, and its hue tabl
   near(acesDisplay([100, 100, 100], 1.5), [1, 1, 1], 'white', 1e-9)
   const made = tablesFor(100)
   const close = (got: readonly number[], want: readonly number[], what: string) =>
-    got.forEach((x, i) =>
-      assert.ok(Math.abs(x - want[i]) <= 2e-6 * Math.max(1, Math.abs(want[i])), `${what} ${i}`),
-    )
+    got.forEach((x, i) => nearRelative(x, want[i], `${what} ${i}`, 2e-6))
   close(SDR_TABLES.reach, made.reach, 'reach')
   close(SDR_TABLES.cusp.flat(), made.cusp.flat(), 'cusp')
   close(SDR_TABLES.gamma, made.gamma, 'gamma')

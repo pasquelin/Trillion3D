@@ -10,6 +10,7 @@ import {
 } from '../../../../sdk-core/src/modules/particles/emitter.ts'
 import type { ParticlePool } from '../../../../sdk-core/src/modules/particles/particles.ts'
 import { mulberry32 } from '../../../../math/src/sequence/random.ts'
+import { nearRelative } from '../../../../math/src/float/near.fixture.ts'
 import { multiplyMatrix4 } from '../../../../math/src/matrix/matrix4.ts'
 import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
 import { matrixAtRenderOrigin } from '../../../../math/src/projection/renderOrigin.ts'
@@ -154,8 +155,7 @@ test("a world pool's clip is the view's from its anchor, and its inverse the vie
   const local = new ParticleEmitter({ capacity: 1, space: 'local', origin: [2.5, 0, 0] }).pool
   /** Each of `got` within a billionth of `want`'s, relative past 1. */
   const near = (got: ArrayLike<number>, want: ArrayLike<number>, what: string) => {
-    for (let i = 0; i < want.length; i++)
-      assert.ok(Math.abs(got[i] - want[i]) <= 1e-9 * Math.max(1, Math.abs(want[i])), `${what} ${i}`)
+    for (let i = 0; i < want.length; i++) nearRelative(got[i], want[i], `${what} ${i}`)
   }
   for (const viewProj of [view, view.map((x, i) => (i === 12 ? x + 1 : x))])
     for (const x of [0, 2.5, 1e4]) {
