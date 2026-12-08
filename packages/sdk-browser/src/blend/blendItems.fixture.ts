@@ -5,6 +5,7 @@ import { surfaceOf } from '../geometry/pages/surface.ts'
 import { FULL_CONTRACT } from '../lighting/deferred/contractCuts.ts'
 import { createWebgpuBlendPipelines } from './pipelines.ts'
 import type { BlendGpuItem } from './state.ts'
+import { BLEND_MODES } from '../materials/surface/materialBlending.ts'
 
 /** A blend item as prepare leaves it: a basic surface with `fields`, transmissive where `transmissive`. */
 export function blendItem(fields: object, transmissive = false) {
@@ -12,6 +13,13 @@ export function blendItem(fields: object, transmissive = false) {
   Object.assign(surface, fields)
   return { surface: surfaceOf(surface), transmissive } as unknown as BlendGpuItem
 }
+
+/** One item per blending mode and one that transmits, last, each surface with `fields` besides:
+ *  every blend set, the routed ones and the transmissive stages. */
+export const everyBlending = (fields: object = {}) =>
+  [...BLEND_MODES, 'normal' as const].map((blending, index, all) =>
+    blendItem({ blending, ...fields }, index === all.length - 1),
+  )
 
 /** The blend programs of `items` built on `device`, precompiled over the full contract, `options` beside the lighting's. */
 export const builtBlends = (
