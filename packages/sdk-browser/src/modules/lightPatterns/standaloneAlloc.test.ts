@@ -7,20 +7,21 @@ import assert from 'node:assert/strict'
 import { lightPatternIdOf } from '../../../../sdk-core/src/world/material/lightPatternMaterial.ts'
 import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { standaloneLightPatterns } from './frame.ts'
-import { gcOf } from '../../../../math/src/collector.fixture.ts'
+import { gcOf } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 
-const material = { kind: 'lightPattern' } as unknown as Material
-const id = lightPatternIdOf(material)
+/** The collector, made once: the measure below counts bytes. */
+const collect = gcOf()
 
 test('lamps apart found again at each image the store moved create nothing', async () => {
-  // A turn of its own, the collector run in it, as a busy machine's may: the lamps find their
-  // material while what wears it holds it, never for the test's own scope.
-  await new Promise((resolve) => setImmediate(resolve))
-  gcOf()()
   const ids = ['light0', 'light1', 'light2']
-  // Each lamp holds the material it wears, as a light does (`lightPatternSettings.ts`): its record
-  // names it by an id, held weakly (`lightPatternMaterialOf`).
-  const lights = ids.map((name) => ({ id: name, lightPattern: id, wears: material }))
+  // The lamps hold the material they wear, they alone, as a Light holds the one it wears
+  // (`lightPatternSettings.ts`: the Light's state keeps `material`): a record names it by an id, held weakly
+  // (`lightPatternMaterialOf`).
+  const lights = (() => {
+    const material = { kind: 'lightPattern' } as unknown as Material
+    const id = lightPatternIdOf(material)
+    return ids.map((name) => ({ id: name, lightPattern: id, wears: material }))
+  })()
   const store = {
     count: ids.length,
     ids,
@@ -33,6 +34,10 @@ test('lamps apart found again at each image the store moved create nothing', asy
     views: { active: { overrides: { lightPatterns: true } } },
     lights: { store },
   } as unknown as Parameters<typeof standaloneLightPatterns>[0]
+  // A turn of its own, the collector run in it, as a busy machine's may: the lamps find their
+  // material while what wears it holds it, never for the test's own scope.
+  await new Promise((resolve) => setImmediate(resolve))
+  collect()
   const image = () => {
     store.epoch++
     standaloneLightPatterns(rt)
