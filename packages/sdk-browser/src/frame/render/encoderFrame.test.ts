@@ -19,16 +19,18 @@ import {
   submitting,
 } from './encoder.fixture.ts'
 
-test('the frame encoder the queue refused or whose submit threw leaves the frame, and its selection settles as not submitted', () => {
-  const refusing = { queue: { submits: 3, submit: () => undefined } } as unknown as GPUDevice
-  const throwing = {
-    queue: {
-      submits: 0,
-      submit: () => {
-        throw new Error('refused')
-      },
+/** A queue that refuses what it is given, and one whose submit throws. */
+const refusing = { queue: { submits: 3, submit: () => undefined } } as unknown as GPUDevice
+const throwing = {
+  queue: {
+    submits: 0,
+    submit: () => {
+      throw new Error('refused')
     },
-  } as unknown as GPUDevice
+  },
+} as unknown as GPUDevice
+
+test('the frame encoder the queue refused or whose submit threw leaves the frame, and its selection settles as not submitted', () => {
   for (const device of [refusing, throwing]) {
     const frame = stubEncoder()
     const rt = submitting(device)
@@ -59,23 +61,29 @@ test('the frame encoder the queue took leaves the frame and its selection settle
   assert.deepEqual(settled, [true])
 })
 
-test('a throwing submit of a timed part beside the frame cancels its timer image', () => {
-  const device = {
-    queue: {
-      submits: 0,
-      submit: () => {
-        throw new Error('refused')
-      },
-    },
-  } as unknown as GPUDevice
-  const timed = stubEncoder()
-  const rt = submitting(device)
-  const timer = cancellingTimer(rt, {
-    isSampled: (encoder: GPUCommandEncoder) => encoder === timed,
-    submitted: () => undefined,
-  })
-  assert.throws(() => submitColorCopy(rt, device, timed, 1, 1, true), /refused/)
-  assert.equal(timer.cancelled, 1)
+test('a timed part beside the frame that the queue refused or whose submit threw cancels its timer image; an untimed one cancels nothing', () => {
+  for (const device of [refusing, throwing]) {
+    const timed = stubEncoder()
+    const plain = stubEncoder()
+    const rt = submitting(device)
+    const timer = cancellingTimer(rt, {
+      isSampled: (encoder: GPUCommandEncoder) => encoder === timed,
+      submitted: () => undefined,
+    })
+    const submit = (encoder: GPUCommandEncoder) => {
+      try {
+        submitColorCopy(rt, device, encoder, 1, 1, true)
+        return 'returned'
+      } catch (error) {
+        return (error as Error).message
+      }
+    }
+    const failed = device === throwing ? 'refused' : 'returned'
+    assert.equal(submit(plain), failed)
+    assert.equal(timer.cancelled, 0)
+    assert.equal(submit(timed), failed)
+    assert.equal(timer.cancelled, 1)
+  }
 })
 
 test('a throw at encode leaves no open encoder, whichever path made it', () => {
