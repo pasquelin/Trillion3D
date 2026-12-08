@@ -115,7 +115,7 @@ const texels = {
 }
 
 /** What the temporal pass wrote of a field whose pixel `AT` is `own` and every other `other` (or `other` of the texel): the history of this
- *  turn, the shading and the depths. */
+ *  turn, the shading and the depths, and what it wrote at a texel (`writtenAt`). */
 export function fieldOf(own: Pixel, other: Pixel | ((t: number[]) => Pixel)) {
   const at = (t: number[]) =>
     written(t[0] === AT[0] && t[1] === AT[1] ? own : typeof other === 'function' ? other(t) : other)
@@ -123,6 +123,7 @@ export function fieldOf(own: Pixel, other: Pixel | ((t: number[]) => Pixel)) {
     words: texture((t) => at(t).word),
     shading: texture((t) => [...at(t).shading, 0, 0]),
     depth: texture((t) => [at(t).z, 0, 0, 0]),
+    writtenAt: at,
   }
 }
 
