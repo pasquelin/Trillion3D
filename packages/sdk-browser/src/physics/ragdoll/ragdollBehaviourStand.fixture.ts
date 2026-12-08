@@ -159,6 +159,13 @@ export function wallFace(world: World) {
   return { face: wall.position.z + (side * s.values.ground.wallThick * s.body.leg) / 2, side }
 }
 
+/** A reader of how far part `k`'s surface stands off the wall staged in `world` (`wallFace`) now,
+ *  m: below 0 into it. */
+export function offWall(world: World, ragdoll: Ragdoll) {
+  const { face, side } = wallFace(world)
+  return (k: number) => (centreOf(ragdoll, k).z - face) * side - ragdoll.asset.parts[k].radius
+}
+
 /** How upright its trunk stands now (`trunkOf`): the cosine of its tilt from up, which the
  *  engine's `uprightOf` reads and `tuning.balance.upright` bounds. */
 export function uprightOf(ragdoll: Ragdoll) {
