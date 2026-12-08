@@ -4,6 +4,7 @@
 // repeats placed along the street and across the yard, the lamps of a late building following the
 // shadows' switch; all of it dressed by the families of a headless world, which hands no pictures
 // made by code and no compiler.
+import { cross2 } from '../../../packages/math/src/vector/vector.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { controls, pressControl } from '../controls.ts'
@@ -193,7 +194,7 @@ function toSegment([px, pz]: Flat, [ax, az]: Flat, [bx, bz]: Flat) {
 const inside = (p: Flat, poly: readonly Flat[]) => {
   const sides = poly.map((a, k) => {
     const b = poly[(k + 1) % poly.length]!
-    return Math.sign((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]))
+    return Math.sign(cross2(b[0] - a[0], b[1] - a[1], p[0] - a[0], p[1] - a[1]))
   })
   return sides.every((s) => s >= 0) || sides.every((s) => s <= 0)
 }
