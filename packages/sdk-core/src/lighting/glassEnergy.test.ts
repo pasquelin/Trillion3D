@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { GLASS_ENERGY_SIZE, glassEnergyEta, glassEnergyWords } from './glassEnergy.ts'
 import { GLASS_ENERGY_SAMPLES, glassEnergyTexel } from './glassEnergy.fixture.ts'
-import { unorm16 } from './environmentBrdf.ts'
+import { unorm16 } from '../../../math/src/color/color.ts'
 
 const N = GLASS_ENERGY_SIZE
 const texels = [

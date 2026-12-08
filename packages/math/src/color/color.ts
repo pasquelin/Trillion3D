@@ -80,6 +80,10 @@ export const unorm8 = (x: number) => {
 /** A unorm8 byte to its unit value, `b / 255`: exact at 0 and 255, and `unorm8` takes it back. */
 export const fromUnorm8 = (b: number) => b / 255
 
+/** A unit value to its 16-bit unsigned integer, held in `[0, 1]` and rounded half up: the unorm16
+ *  encoding. */
+export const unorm16 = (v: number) => Math.trunc(saturate(v) * 65535 + 0.5)
+
 /** Linear value to its encoded sRGB byte: `unorm8` of `linearToSrgb`. */
 export function linearToSrgb8(c: number) {
   return unorm8(linearToSrgb(c))
