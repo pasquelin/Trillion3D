@@ -5,7 +5,7 @@
 //! masks. All three paths arrive here and return `None` for anything not on the list: it is
 //! the caller that turns that into a named refusal.
 use crate::plugins::image::blocks::{Layout, Order};
-use crate::plugins::image::Transfer;
+use crate::plugins::image::{BlockCodec, Transfer};
 use texture2ddecoder::{decode_bc1a, decode_bc2, decode_bc3, decode_bc4, decode_bc5, decode_bc7};
 
 /// Declared codecs. Nothing here is "guessed": each variant was registered on purpose, with
@@ -47,6 +47,17 @@ impl Codec {
             Codec::Bgra8 => Layout::Pixels(Order::Bgra),
             Codec::Bgrx8 => Layout::Pixels(Order::Bgrx),
         }
+    }
+
+    /// The codec an atlas pool samples as the file stores it, when this is one: the driver then
+    /// hands its blocks beside the pixels (`SourceBlocks`).
+    pub(super) fn sampled_as_is(self) -> Option<BlockCodec> {
+        Some(match self {
+            Codec::Bc4 => BlockCodec::Bc4,
+            Codec::Bc5 => BlockCodec::Bc5,
+            Codec::Bc7 => BlockCodec::Bc7,
+            _ => return None,
+        })
     }
 
     /// An uncompressed surface is read line by line, four bytes per pixel.

@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { AGGREGATOR_IMPORTS, domainOf, reachesChanged, relatedTests } from './affected-tests.ts'
+import { CHROME_PAGE_CHECK, chromePagesOf } from './chrome-pages.ts'
 
 /** The tests a change selects, case by case: the files and their text, the file changed, the
  *  tests it runs (`relatedTests`). */
@@ -174,4 +175,69 @@ test('an entry reaches a change through every module it imports, a barrel includ
   assert.ok(reaches('packages/sdk-core/src/deep.ts'))
   assert.ok(reaches('scripts/build/print.ts'))
   assert.ok(!reaches('packages/sdk-core/src/apart.ts'))
+})
+
+test('a change a Chrome page reaches, or to its proof, selects the check of the pages’ imports', () => {
+  const proof = 'tests/gpu/world/frame.chrome.ts'
+  const files = new Map([
+    [
+      proof,
+      "import { resolve } from 'node:path'; import { inChrome } from '../../kit/device/onChrome.ts';" +
+        "import type { run } from './framePage.ts'; const PAGE = resolve(import.meta.dirname, 'framePage.ts');" +
+        "const DATA = resolve(import.meta.dirname, 'data.json'); inChrome(PAGE, 'run');",
+    ],
+    [
+      'tests/gpu/world/framePage.ts',
+      "export const run = async () => (await import('./later.ts')).x",
+    ],
+    [
+      'tests/gpu/world/later.ts',
+      "import { leaf } from '../../../packages/sdk-core/src/x/leaf.ts'; export const x = leaf",
+    ],
+    ['packages/sdk-core/src/x/leaf.ts', 'export const leaf = 1'],
+    ['packages/sdk-core/src/y/apart.ts', 'export const apart = 1'],
+    ['tests/kit/device/onChrome.ts', 'export const inChrome = () => {}'],
+    [CHROME_PAGE_CHECK, "import test from 'node:test'"],
+  ])
+  const chosen = (file: string) => relatedTests(files, new Set([file])).includes(CHROME_PAGE_CHECK)
+  assert.equal(
+    chosen('packages/sdk-core/src/x/leaf.ts'),
+    true,
+    'a module the page imports dynamically',
+  )
+  assert.equal(chosen('tests/gpu/world/framePage.ts'), true, 'the page')
+  assert.equal(chosen(proof), true, 'the proof')
+  assert.equal(chosen('packages/sdk-core/src/y/apart.ts'), false, 'a module no page reaches')
+  assert.deepEqual(chromePagesOf(proof, files.get(proof)!), ['tests/gpu/world/framePage.ts'])
+})
+
+test('a module a Chrome page loads through a re-export no one reads selects the page check', () => {
+  const files = new Map([
+    [
+      'tests/gpu/world/frame.chrome.ts',
+      "import { resolve } from 'node:path'; import { inChrome } from '../../kit/device/onChrome.ts';" +
+        "const PAGE = resolve(import.meta.dirname, 'framePage.ts'); inChrome(PAGE, 'run');",
+    ],
+    [
+      'tests/gpu/world/framePage.ts',
+      "import { world } from './world.ts'; export const run = world",
+    ],
+    ['tests/gpu/world/world.ts', "export { quiet } from './quiet.ts'; export const world = 1"],
+    ['tests/gpu/world/quiet.ts', "export * from './starred.ts'; export { b } from './b.ts'"],
+    ['tests/gpu/world/starred.ts', 'export const s = 1'],
+    ['tests/gpu/world/b.ts', 'export const b = 1'],
+    ['tests/kit/device/onChrome.ts', 'export const inChrome = () => {}'],
+    [CHROME_PAGE_CHECK, "import test from 'node:test'"],
+  ])
+  for (const file of ['tests/gpu/world/b.ts', 'tests/gpu/world/starred.ts'])
+    assert.ok(relatedTests(files, new Set([file])).includes(CHROME_PAGE_CHECK), file)
+  files.set('tests/gpu/world/apart.ts', 'export const apart = 1')
+  assert.ok(
+    !relatedTests(files, new Set(['tests/gpu/world/apart.ts'])).includes(CHROME_PAGE_CHECK),
+    'a module no page loads',
+  )
+  assert.ok(
+    !reachesChanged(files, new Set(['tests/gpu/world/b.ts']), 'tests/gpu/world/framePage.ts'),
+    'the tests keep stopping at a re-export no one reads',
+  )
 })
