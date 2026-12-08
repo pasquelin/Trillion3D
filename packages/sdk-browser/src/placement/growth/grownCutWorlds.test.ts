@@ -6,7 +6,7 @@
 // placements give way to it. Before its adoption, no row write reaches it; at it, every one does.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { session } from '../append/appendSession.fixture.ts'
+import { keepTextures, session } from '../append/appendSession.fixture.ts'
 import { createSelectionUniforms, type GpuSelection } from '../../gpu/core/selection.ts'
 import { recordWordAt } from '../../gpu/core/recordTexture.fixture.ts'
 import { WORLD_TABLE } from '../../geometry/dag/worlds/worldTable.ts'
@@ -24,14 +24,7 @@ type Texture = { label?: string; width: number; height: number; words: Uint32Arr
 test('a cut made beside the running one holds the worlds of the placements it brought', async () => {
   // The worlds' tables the device makes, the last one the adopted cut's.
   const tables: Texture[] = []
-  const world = await session(4, (device) => {
-    const make = device.createTexture.bind(device)
-    device.createTexture = (descriptor) => {
-      const texture = make(descriptor)
-      if (descriptor.label === WORLD_TABLE.label) tables.push(texture as unknown as Texture)
-      return texture
-    }
-  })
+  const world = await session(4, keepTextures({ [WORLD_TABLE.label]: tables }))
   try {
     const { rt } = world
     const held = rt.layout.selectionRoots.length
@@ -39,10 +32,7 @@ test('a cut made beside the running one holds the worlds of the placements it br
     assert.equal(joined.same, false, 'the roots joined a cut made beside the running one')
     rt.run.gpuSelection!.dispatch(createSelectionUniforms())
     const table = tables.at(-1)!
-    const matrix = (w: number) => {
-      const at = recordWordAt(WORLD_TABLE, table, 'Matrix', w)
-      return Array.from(new Float32Array(table.words.buffer, table.words.byteOffset + at * 4, 16))
-    }
+    const matrix = (w: number) => worldAt(table, w)
     const roots = rt.layout.selectionRoots
     assert.equal(roots.length, held + 5_000)
     const wrong = roots.flatMap((root, w) => {
@@ -57,7 +47,11 @@ test('a cut made beside the running one holds the worlds of the placements it br
 
 /** Placement `w`'s world as `cut`'s worlds' table holds it on the device. */
 function heldWorld(cut: GpuSelection, w: number) {
-  const table = (cut.cutTables()!.views.worlds as unknown as { texture: Texture }).texture
+  return worldAt((cut.cutTables()!.views.worlds as unknown as { texture: Texture }).texture, w)
+}
+
+/** World `w`'s matrix as `table` holds it, its sixteen numbers. */
+function worldAt(table: Texture, w: number) {
   const at = recordWordAt(WORLD_TABLE, table, 'Matrix', w)
   return Array.from(new Float32Array(table.words.buffer, table.words.byteOffset + at * 4, 16))
 }
