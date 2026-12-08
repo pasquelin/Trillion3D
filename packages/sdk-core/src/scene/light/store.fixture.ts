@@ -21,6 +21,19 @@ export const sunLight = (extra: Partial<SceneLight> = {}): SceneLight => ({
   ...extra,
 })
 
+/** A white lamp at the origin, of intensity 1 and range 10, casting no shadow, its id `lamp`: `extra`
+ *  names what a test changes. */
+export const pointLight = (extra: Partial<SceneLight> = {}): SceneLight => ({
+  id: 'lamp',
+  kind: 'point',
+  position: [0, 0, 0],
+  color: [1, 1, 1],
+  intensity: 1,
+  range: 10,
+  castsShadow: false,
+  ...extra,
+})
+
 /** The four words of the atmosphere's block `at` as the store packs them (`ATMOSPHERE_SLOT`). */
 export const atmosphereBlock = (store: SceneLightStore, at: number) =>
   Array.from(store.atmospherePacked.subarray(at * 4, at * 4 + 4))

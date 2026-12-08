@@ -12,18 +12,12 @@ import { LIGHT_BUFFER_AT } from '../../frame/backend/state/lightBufferLayout.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { encodeFogSphere, prepareFogSphere } from './encodeFogSphere.ts'
 import { translationList } from '../../../../math/src/matrix/matrix4.fixture.ts'
+import { sunLight } from '../../../../sdk-core/src/scene/light/store.fixture.ts'
 
 /** A store holding a sun of colour `[1, 0.5, 0.25]`, intensity 4, going down and a little toward +x. */
 export function sunStore() {
   const store = createSceneLightStore()
-  store.add({
-    id: 'sun',
-    kind: 'directional',
-    direction: [0.6, -0.8, 0],
-    color: [1, 0.5, 0.25],
-    intensity: 4,
-    castsShadow: false,
-  })
+  store.add(sunLight({ direction: [0.6, -0.8, 0], color: [1, 0.5, 0.25], intensity: 4 }))
   return store
 }
 

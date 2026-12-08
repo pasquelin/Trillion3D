@@ -14,6 +14,7 @@ import {
 import type { SceneLight } from '../../../../../sdk-core/src/scene/light/contracts.ts'
 import { perspectiveProjection } from '../../../../../math/src/projection/camera.ts'
 import { pagedShadowSeenPlanes } from '../../../lighting/shadows/pagedShadow/seenLights.ts'
+import { pointLight } from '../../../../../sdk-core/src/scene/light/store.fixture.ts'
 
 const WIDTH = 1000,
   HEIGHT = 1000
@@ -22,15 +23,8 @@ const WIDTH = 1000,
 const view = IDENTITY_MATRIX4.slice()
 export const projection = perspectiveProjection(new Float64Array(16), 90, 1, 0.1, 1)
 export const planes = pagedShadowSeenPlanes(new Float64Array(24), view, projection, WIDTH, HEIGHT)
-export const lamp = (position: [number, number, number], range: number): SceneLight => ({
-  id: 'lamp',
-  kind: 'point',
-  position,
-  range,
-  color: [1, 1, 1],
-  intensity: 1,
-  castsShadow: true,
-})
+export const lamp = (position: [number, number, number], range: number) =>
+  pointLight({ position, range, castsShadow: true })
 export const lampAt = (
   kind: 'point' | 'rect' | 'spot',
   distance: number,
