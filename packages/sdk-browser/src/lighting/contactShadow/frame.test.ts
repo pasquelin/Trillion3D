@@ -3,9 +3,7 @@
 // switch says; the view's settings are folded into the lights; the camera hands over its forward axis.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import * as G from '../../scene/host/graph/graph.fixture.ts'
-import { surfaceOf } from '../../geometry/pages/surface.ts'
-import { createResidentSurfaces } from '../../geometry/cluster/surfaces.ts'
+import { clustersOfOne } from '../../geometry/cluster/oneSurface.fixture.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { createSceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
@@ -25,11 +23,7 @@ const LAMP: SceneLight = {
 }
 
 /** A resident surface of this shading model, none for a plain one. */
-const clustersOf = (shadingModel?: string) => {
-  const surfaces = createResidentSurfaces()
-  surfaces.set(0, surfaceOf(G.physicalSurface((shadingModel ? { shadingModel } : {}) as never)))
-  return { surfaces }
-}
+const clustersOf = (shadingModel?: string) => clustersOfOne(shadingModel ? { shadingModel } : {})
 
 const runtime = (context: object, store = createSceneLightStore(), model?: string) =>
   ({
