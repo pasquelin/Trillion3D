@@ -106,8 +106,14 @@ const REVISIONS = ['scene', 'view', 'resources'] as const
 
 /** Why the hold drew an image, the one name it decided by (`FrameMetrics.drawnBecause`): a term
  *  that draws a quiet view (`EVERY_IMAGE_TERMS`: they open the table, so a term's reason is its
- *  index), else the first work unsettled (`UNSETTLED_REASONS`), else the view's first image
- *  (`firstImage`), the first revision moved since its kept image (`REVISIONS`), the image that
+ *  index), else the camera moved since the view's last image drawn — its pose, projection or
+ *  viewport, or a cut its host asked — with nothing unsettled but the work its move owes itself (`view`,
+ *  named before `cutMoving`, `metricsPending`, `cutPending`, `residencyBusy`), else the first work
+ *  unsettled (`UNSETTLED_REASONS`), else the view's first image (`firstImage`), the first revision
+ *  moved since its kept image (`REVISIONS`: `view` there a view setting, such as the depth range or
+ *  the quality threshold alone, a held image the engine broke itself (a mirror drawn, targets
+ *  made, a sky face waiting, the simple lights, the view placed, its own cut), or a camera's move
+ *  its last image already drew), the image that
  *  follows a change, kept once, to confirm it (`confirming`), or the last two images' work
  *  differing (`unstable`), else the noise's clock changed (`noiseClock`); a quiet image drawn into
  *  targets swapped in (`swapped`), or one a measurement forces (`forced`). */
@@ -265,13 +271,15 @@ export const WHY_CAUSES = [
   'placementsGrown',
   'placementsComposed',
   // The view revision: another camera or a cut of its history (`trackViewCamera`); its pose,
-  // projection or viewport; its depth range or quality; and what breaks a view's held image —
+  // projection or viewport; its depth range or quality; the main view placed elsewhere on its
+  // canvas (`placeMainView`); and what breaks a view's held image —
   // the simple lights, a sky face waiting, a mirror drawn, a mirror's settings, the marked depth's
   // jitter, the shadow settings or origin, a capture's accumulation, targets made, the camera's
   // post-process, the cube captures the page asked again.
   'cameraCut',
   'viewMoved',
   'viewQuality',
+  'viewPlaced',
   'simpleLights',
   'skyFaceWaiting',
   'reflectionDrawn',

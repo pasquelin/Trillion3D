@@ -103,14 +103,24 @@ function dynamicBuffers(group: unknown) {
   return entries && entries.filter((e) => e.buffer?.hasDynamicOffset).length
 }
 
+/** Each layout's text (`entriesKey`), made once: a layout's entries never change once it is made,
+ *  and every dispatch compares its groups' layouts with its pipeline's. */
+const keys = new WeakMap<Layout, string | undefined>()
+
 /** A layout's entries as one comparable text: two layouts with equal entries are one group. */
-const entriesKey = (layout: Layout | undefined) =>
-  layout?.entries &&
-  JSON.stringify(
-    [...layout.entries]
-      .sort((a, b) => a.binding - b.binding)
-      .map((e) => JSON.stringify(e, Object.keys(e).sort())),
-  )
+function entriesKey(layout: Layout | undefined) {
+  if (!layout) return undefined
+  if (keys.has(layout)) return keys.get(layout)
+  const key =
+    layout.entries &&
+    JSON.stringify(
+      [...layout.entries]
+        .sort((a, b) => a.binding - b.binding)
+        .map((e) => JSON.stringify(e, Object.keys(e).sort())),
+    )
+  keys.set(layout, key)
+  return key
+}
 
 /** The scope of a compute pass's dispatches (`compute`) or of a render pass, fed as the pass is
  *  encoded: `setBindGroup`, `indirect`, `dispatch` and `end` throw what the device would refuse,
@@ -148,6 +158,8 @@ export function createUsageScope(kind: 'compute' | 'render') {
       layouts.forEach((layout, k) => {
         const group = set[k] as Group | undefined
         if (!group) throw new Error(`${what}: bind group ${k} is not set`)
+        // One layout is one group; two are compared by their entries.
+        if (group.layout === layout) return
         const want = entriesKey(layout),
           have = entriesKey(group.layout)
         if (want && have && want !== have)
