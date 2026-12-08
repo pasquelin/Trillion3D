@@ -95,7 +95,7 @@ export const cadence: Chart<GhostDressed> = {
       transparent: true,
       opacity: PANE_OPACITY,
     })
-    const panes = shownNodes(world, (k) => {
+    const panes = shownNodes(world.scene, (k) => {
       const made = object.mesh(pane, frosted)
       const depth = ALCOVE.from + (k / (MOST_PANES - 1)) * (ALCOVE.to - ALCOVE.from)
       made.position.set(ALCOVE.x, ALCOVE.height / 2, depth)

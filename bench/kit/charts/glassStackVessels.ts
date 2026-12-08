@@ -123,7 +123,7 @@ export function glassStackShadows(kit: GlassStackKit, x: number): GlassStackPart
   }
   const shape = glassStackBottle(geometry, 1)
   // Eight bottles a row, the rows coming forward; the hue and the kind turn with the rank.
-  const bottles = shownNodes(kit.world, (k) => {
+  const bottles = shownNodes(kit.world.scene, (k) => {
     const bottle = object.mesh(shape, glasses[k % HUES.length]![Math.floor(k / HUES.length) % 2]!)
     bottle.name = 'glassStack.bottle'
     bottle.castShadow = true

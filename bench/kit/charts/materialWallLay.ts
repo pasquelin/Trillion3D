@@ -17,15 +17,13 @@ import {
 } from './materialWallLobes.ts'
 import { FURNACE_GROUPS, MATERIAL_WALL_MATTER } from './materialWallMatter.ts'
 import { HALF_PI } from '../../../packages/math/src/constants.ts'
+import { shownNodes, type NodeParent } from './room.ts'
 
 /** A node a section holds — a mesh, a lamp, a group —, and what holds it: the scene or a group. */
 type Group = ReturnType<ChartEngine['object']['group']>
 type MaterialWallObject = Parameters<Group['add']>[0]
 /** What holds a bay's nodes: a group, or the scene. */
-interface Parent {
-  add(node: MaterialWallObject): unknown
-  remove(node: MaterialWallObject): unknown
-}
+type Parent = NodeParent<MaterialWallObject>
 
 /** Every bay, in the wall's order: the lobes on the lower tier, matter on the upper. */
 export const MATERIAL_WALL_BAYS: readonly MaterialWallBay[] = [
@@ -60,23 +58,6 @@ const CELL_RADIUS = 0.42
 const BOARD_FRONT = -((CELL_RADIUS * GRID) / materialWallSide(1) + 0.03)
 const BOARD_DEPTH = 0.05
 const STRIPES_Z = BOARD_FRONT + 0.005
-
-/** The nodes `make` makes, the first `count` of which stand in `parent`: each made the first time a
- *  count asks for it, taken out when a lower count leaves it — `shownNodes` of `room.ts` for any
- *  parent, a group's too. */
-function materialWallShown<T extends MaterialWallObject>(parent: Parent, make: (k: number) => T) {
-  const nodes: T[] = []
-  const shown = {
-    nodes: nodes as readonly T[],
-    count: 0,
-    show(count: number) {
-      while (nodes.length < count) nodes.push(make(nodes.length))
-      for (; shown.count < count; shown.count++) parent.add(nodes[shown.count]!)
-      for (; shown.count > count; shown.count--) parent.remove(nodes[shown.count - 1]!)
-    },
-  }
-  return shown
-}
 
 /** The shapes the bays wear (`MaterialWallKit`), made once; the pictures where `texture` is handed. */
 export function materialWallKit(engine: ChartEngine): MaterialWallKit {
@@ -176,8 +157,8 @@ function bayCells(
   bay: MaterialWallBay,
   at: Vec3,
 ) {
-  const cells = materialWallShown(section, (k) => bay.make(kit, k))
-  const ledges = materialWallShown(section, () => panel(kit, ledge, [GRID + 0.1, 0.03, 0.3], at))
+  const cells = shownNodes(section, (k) => bay.make(kit, k))
+  const ledges = shownNodes(section, () => panel(kit, ledge, [GRID + 0.1, 0.03, 0.3], at))
   return (side: number) => {
     const step = GRID / side
     const across = (i: number) => (i - (side - 1) / 2) * step
@@ -206,7 +187,7 @@ export function materialWallLaid(
 ) {
   const matter = backMatter(kit.engine)
   const lays: ((side: number) => void)[] = []
-  const sections = materialWallShown(scene, (s) => {
+  const sections = shownNodes(scene, (s) => {
     const section = kit.engine.object.group()
     section.position.x = s * SECTION_STEP
     const bays = MATERIAL_WALL_BAYS.map((bay, b) => {

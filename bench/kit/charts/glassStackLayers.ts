@@ -39,7 +39,7 @@ export function glassStackStack(kit: GlassStackKit, x: number): GlassStackPart {
   const blends = TINTS.map((tint, k) => glassStackBlended(material, tint, k === 0 ? 0.18 : 0.32))
   const clear = glassStackTransmissive(material, { tint: '#e8f4ff', side: 'double' })
   const shape = geometry.box(1.4, 1.6, 0.012)
-  const panes = shownNodes(kit.world, (k) => {
+  const panes = shownNodes(kit.world.scene, (k) => {
     const pane = object.mesh(shape, k % 4 === 3 ? clear : blends[k % TINTS.length]!)
     pane.name = 'glassStack.pane'
     return pane
@@ -90,7 +90,7 @@ export function glassStackCrossing(kit: GlassStackKit, x: number): GlassStackPar
   })
   // Each sphere's swing, four numbers made with it: where it hangs (x, y), its pace and its phase.
   const swings: number[] = []
-  const spheres = shownNodes(kit.world, (k) => {
+  const spheres = shownNodes(kit.world.scene, (k) => {
     const sphere = object.mesh(ball, skins[k % skins.length]!)
     sphere.name = 'glassStack.sphere'
     swings.push(
