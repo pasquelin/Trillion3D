@@ -168,6 +168,10 @@ export function gpuAllocator(device: GPUDevice, label: string) {
   } satisfies ResourceAllocator & { bytes(): number; destroy(): void; retiredBytes: number }
 }
 
+/** The view the counting allocator hands back: none. */
+const NONE_VIEW = undefined as unknown as GPUTextureView
+const noneViews = (count: number) => Array.from({ length: count }, () => NONE_VIEW)
+
 /** The allocator that makes nothing and counts what it is asked. */
 export function countingAllocator() {
   let bytes = 0
@@ -191,8 +195,7 @@ export function countingAllocator() {
     },
     mipped(_name: string, size: readonly number[], format: GPUTextureFormat, levels: number) {
       count(size, format, {}, levels)
-      const none = undefined as unknown as GPUTextureView
-      return { all: none, levels: Array.from({ length: levels }, () => none) }
+      return { all: NONE_VIEW, levels: noneViews(levels) }
     },
     layered(
       _name: string,
@@ -201,8 +204,7 @@ export function countingAllocator() {
       layers: number,
     ) {
       count([...size, layers], format, {})
-      const none = undefined as unknown as GPUTextureView
-      return { all: none, layers: Array.from({ length: layers }, () => none) }
+      return { all: NONE_VIEW, layers: noneViews(layers) }
     },
     image(
       _name: string,
