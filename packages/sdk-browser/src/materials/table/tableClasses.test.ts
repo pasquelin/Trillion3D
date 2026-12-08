@@ -9,9 +9,9 @@ import assert from 'node:assert/strict'
 import { sessionClasses, type TableRasters } from './tableClasses.ts'
 import { createMaterialTable } from './materialTable.ts'
 import { NO_RASTERS } from '../graph/graphRasters.ts'
-import { isProgram, programOf, type GraphSurface } from '../graph/surfaceProgram.ts'
 import type { MaterialSurface } from './materialRecord.ts'
 import { landWhenTold, layers, settledNow } from './materialTable.fixture.ts'
+import { programId } from './materialHeld.fixture.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { createShadeCensus } from '../../visibility/passes/shadeCensus.ts'
 import { rowFlags, surfaceRow, type SurfaceRow } from '../../geometry/rows/surfaceRow.ts'
@@ -209,13 +209,6 @@ function noise(scale: number) {
   const graph = material.graph('surface')
   graph.output('baseColor', graph.noise({ scale }))
   return graph
-}
-
-/** The id of the program `surface` wears. */
-function programId(surface: GraphSurface) {
-  const program = programOf(surface)
-  assert.ok(isProgram(program))
-  return program.id
 }
 
 // A graph written in place onto a program the device refused (`TableClasses.refused`) ends its
