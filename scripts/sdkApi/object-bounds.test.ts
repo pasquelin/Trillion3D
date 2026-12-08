@@ -97,15 +97,12 @@ test('a mesh’s published bounds are the ones its switches hold it to', () => {
   )
 })
 
-/** Whether a fresh volume material takes `value` for `field`, written through its member: the
- *  material's own check. */
-const materialTakes = (field: string) => (value: number) =>
-  passes(() => void ((material.volume() as unknown as Record<string, unknown>)[field] = value))
-
 test('a material’s published bounds are the ones its members and a volume’s outputs hold it to', () => {
   const ruled = bounded('Material')
   assert.ok(ruled.some(([field]) => field === 'translucentShadowDensityScale'))
-  assert.deepEqual(wrongProbes('Material', materialTakes), [])
+  // Written through a fresh volume material's member: the material's own check.
+  const takes = (field: string) => switchTakes(() => material.volume(), field)
+  assert.deepEqual(wrongProbes('Material', takes), [])
   // A volume's extinction, as what it draws resolves it (`volumeOutputs`) from any source.
   const [, extinction] = ruled.find(([field]) => field === 'extinction')!
   for (const [value, takes] of probes(extinction))
