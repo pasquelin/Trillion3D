@@ -292,3 +292,7 @@ export function referenceRequests(
     priorityOf: (unit: number) => priority.get(unit) ?? 0,
   }
 }
+
+/** The streaming pages a table requests, in increasing order. */
+export const requestedOf = (table: { keys: ArrayLike<number>; count: number }) =>
+  Array.from({ length: table.count }, (_, at) => table.keys[at]).sort((a, b) => a - b)
