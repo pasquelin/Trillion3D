@@ -3,6 +3,7 @@
 // refused or failed with, and whether a mesh draws. The SDK module is the caller's to load
 // (`./engineWorld.fixture.ts` loads it on the main thread first).
 import type { TestContext } from 'node:test'
+import assert from 'node:assert/strict'
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
@@ -166,3 +167,13 @@ export function answeringLate({ gpu }: Pick<ReturnType<typeof engineWorld>, 'gpu
     return pause(ms).then(() => answer)
   }
 }
+
+/** The most frames a wait gives what it waits for (`framesUntil`). */
+export const MOST_FRAMES = 300
+
+/** A wait that leads `frame` till `done` holds — asserted, `what` named, within `MOST_FRAMES`. */
+export const framesUntil =
+  (frame: () => Promise<void>) => async (done: () => boolean, what: string) => {
+    for (let k = 0; k < MOST_FRAMES && !done(); k++) await frame()
+    assert.ok(done(), `${what}, within ${MOST_FRAMES} frames`)
+  }
