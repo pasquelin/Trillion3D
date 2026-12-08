@@ -93,7 +93,7 @@ const OWNER = {}
 const cubeOfFour = (level = 0) => ({ size: 4, texels: new Float32Array(6 * 4 * 4 * 3).fill(level) })
 
 /** The float cube a peak is measured on, among the textures `gpu` made. */
-const measureOf = (gpu: { textures: readonly GPUTexture[] }) =>
+const measureOf = <T extends { label?: string }>(gpu: { textures: readonly T[] }) =>
   gpu.textures.find((texture) => texture.label === 'Trillion3D cube peak')
 async function peakOf(
   device: GPUDevice,
