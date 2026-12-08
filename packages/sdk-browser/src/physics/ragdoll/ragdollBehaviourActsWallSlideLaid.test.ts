@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import { ragdollBehaviour } from '../../../../sdk-core/src/physics/ragdoll/ragdollBehaviours.ts'
 import { centreOf, STEP } from './ragdollBehaviour.fixture.ts'
 import { frames, n, rankOf, tuned } from './ragdollBehaviourBody.fixture.ts'
-import { legBends, staged, uprightOf, wallFace } from './ragdollBehaviourStand.fixture.ts'
+import { legBends, offWall, staged, uprightOf } from './ragdollBehaviourStand.fixture.ts'
 
 /** The shove across its chest that lays it over, N·s: near 2 m/s on what stands over its hips. */
 const OVER = 60
@@ -25,8 +25,7 @@ const PRESSED = 0.1
 test("laid down off its wall, the slide still asked, its legs lie still, its knees folded to its seat's, within what it lies under", async () => {
   const row = ragdollBehaviour('wallSlide')
   const { world, ragdoll } = await staged(row)
-  const { face, side } = wallFace(world)
-  const off = (k: number) => (centreOf(ragdoll, k).z - face) * side - ragdoll.asset.parts[k].radius
+  const off = offWall(world, ragdoll)
   const touch = ragdoll.tuning.body.touchGap * ragdoll.measures.leg
   const [pelvis, chest] = [rankOf(ragdoll, 'pelvis'), rankOf(ragdoll, 'chest')]
   const upright = tuned('balance.upright')
