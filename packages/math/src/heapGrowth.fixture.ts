@@ -1,5 +1,5 @@
 import v8 from 'node:v8'
-import { gcOf } from './collector.fixture.ts'
+import { allocatedBy, gcOf } from './collector.fixture.ts'
 import { summaryOf } from './scalar/quantile.ts'
 import { maxOf, minOf } from './sequence/lists.ts'
 
@@ -75,33 +75,6 @@ export function settled(bytes: readonly number[]) {
   return maxOf(last) - minOf(last) <= SETTLE_BYTES
 }
 
-/** Bytes `body` allocates over `SAMPLES` runs: what the heap grew by, and what each collection the
- *  runs met freed (`GCProfiler`). A run that allocates fills the young space within a round; the
- *  heap's growth alone then reads what the last scavenge left, not what was made, and where that
- *  scavenge falls moves with the young space's size, which V8 sets by the allocation rate it
- *  times: a loaded machine reads another number for the same code. Read with the collections, a
- *  round counts every byte made, however many fell in it. The profiler made and started, the
- *  heap is read last, right before the runs: what the round's preparation left — its compiles,
- *  its first calls, the profiler — is made before; a collection that falls in the runs frees it
- *  too and counts it, so the measure is a bound above the runs' own bytes, never below, by that
- *  little, which the empty run's measure carries as well. */
-function allocatedBy(body: (i: number) => void) {
-  const profiler = new v8.GCProfiler()
-  profiler.start()
-  let collections: v8.GCProfilerResult['statistics'], bytes: number
-  const before = v8.getHeapStatistics().used_heap_size
-  try {
-    for (let i = 0; i < SAMPLES; i++) body(i)
-    bytes = v8.getHeapStatistics().used_heap_size - before
-  } finally {
-    // Stopped even when a run throws: a profiler left running records every later collection.
-    collections = profiler.stop().statistics
-  }
-  for (const { beforeGC, afterGC } of collections)
-    bytes += beforeGC.heapStatistics.usedHeapSize - afterGC.heapStatistics.usedHeapSize
-  return bytes
-}
-
 /** Bytes `run` allocates over `SAMPLES` runs (`allocatedBy`), less an empty run's, each compiled
  *  by the optimiser after a collection — a collection after it would drop code that holds
  *  objects the warm-up left —, with `hot`, the functions it calls, as an engine that ran for a
@@ -122,7 +95,7 @@ export function grown(
       gc()
       for (const f of hot) prepare(f)
       optimize(body)
-      bytes.push(allocatedBy(body))
+      bytes.push(allocatedBy(body, SAMPLES))
     }
     return pick(bytes.slice(-ROUNDS))
   }
