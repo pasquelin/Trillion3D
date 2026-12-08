@@ -65,18 +65,27 @@ pub fn half_diagonal(width: f64, height: f64) -> f64 {
     width.hypot(height) / 2.0
 }
 
-/// A value of the unit interval in the width `$float` on a byte, written once for both widths:
-/// clamped to `[0, 1]`, times 255 in that width, rounded half away from zero; NaN gives `0`.
+/// `unit_to_byte` in the width `$float`, written once for both widths; each call carries its doc.
 macro_rules! unit_to_byte {
-    ($name:ident, $float:ty) => {
+    ($(#[$doc:meta])* $name:ident, $float:ty) => {
+        $(#[$doc])*
         #[inline]
         pub fn $name(value: $float) -> u8 {
             (value.clamp(0.0, 1.0) * 255.0).round() as u8
         }
     };
 }
-unit_to_byte!(unit_to_byte, f64);
-unit_to_byte!(unit_to_byte_f32, f32);
+unit_to_byte!(
+    /// A value of the unit interval on a byte: clamped to `[0, 1]`, times 255, rounded half away
+    /// from zero; NaN gives `0`.
+    unit_to_byte,
+    f64
+);
+unit_to_byte!(
+    /// `unit_to_byte` in single precision, times 255 in that width.
+    unit_to_byte_f32,
+    f32
+);
 
 /// A byte on the unit interval, `b / 255`.
 #[inline]
@@ -147,10 +156,10 @@ pub fn hermite([a, b, c, d]: [f64; 4], span: f64, [p0, m0, p1, m1]: [f64; 4]) ->
     a * p0 + b * span * m0 + c * p1 + d * span * m1
 }
 
-/// The mean of `values` in the width `$float`, written once for both widths: their sum in order
-/// from `−0.0`, as an iterator's `sum` runs, divided by their count. No value gives NaN.
+/// `mean` in the width `$float`, written once for both widths; each call carries its doc.
 macro_rules! mean {
-    ($name:ident, $float:ty) => {
+    ($(#[$doc:meta])* $name:ident, $float:ty) => {
+        $(#[$doc])*
         #[inline]
         pub fn $name(values: impl IntoIterator<Item = $float>) -> $float {
             let (sum, count) = values
@@ -160,8 +169,17 @@ macro_rules! mean {
         }
     };
 }
-mean!(mean, f64);
-mean!(mean_f32, f32);
+mean!(
+    /// The mean of `values`: their sum in order from `−0.0`, as an iterator's `sum` runs, divided by
+    /// their count. No value gives NaN.
+    mean,
+    f64
+);
+mean!(
+    /// `mean` in single precision.
+    mean_f32,
+    f32
+);
 
 /// The rank of the median of `len` values, the nearest rank at 0.5, `ceil(len / 2) − 1`: the lower
 /// one of an even count, as `quantileOf(values, 0.5)` of `packages/math/src/scalar/quantile.ts`.
