@@ -11,6 +11,7 @@ import assert from 'node:assert/strict'
 import { createSceneDecalStore } from '../../../../sdk-core/src/scene/decal/store.ts'
 import {
   draw,
+  drawnNeverLoading,
   litSession,
   preparationWaiting,
   readWaitsForCode,
@@ -71,18 +72,11 @@ test('a decal added once the frames run is drawn without its code, never held, a
 
 test('a session whose scene never holds a decal runs its frames and never loads their code', async () => {
   const served = servedFamily('decals', loadDecalCode)
-  served.open()
   const session = litSession({ sceneDecals: createSceneDecalStore() })
-  try {
-    await session.backend.prepare()
-    await draw(session.backend, 3)
-    assert.deepEqual([served.asked(), served.demand.arrived], [0, false])
+  await drawnNeverLoading(served, session, () => {
     assert.ok(session.drawnImages() > 0)
     assert.equal(decalPasses(session).laid, 0)
-  } finally {
-    session.close()
-    served.restore()
-  }
+  })
 })
 
 test("a decal out of view, added once the code arrived after the preparation, has its programs asked by the frame's entry", async () => {
