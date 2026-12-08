@@ -24,3 +24,10 @@ export const constant = (text: string) =>
     .split(',')
     .map((x) => Math.fround(Number(x)))
 export const uv = (g: Graph, channel: string) => g.componentMask(g.texCoord(0), channel)
+/** A graph of `domain` whose `output` adds a vector of two to a vector of three, node 2: a width
+ *  no output takes, which the compile refuses (float2 and float3). */
+export function mismatchedGraph(domain: Parameters<typeof material.graph>[0], output: string) {
+  const g = material.graph(domain)
+  g.output(output, g.add(g.constant(1, 2), g.constant(1, 2, 3)))
+  return g
+}
