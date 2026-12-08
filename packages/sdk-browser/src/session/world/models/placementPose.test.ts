@@ -127,10 +127,13 @@ const rowOf = (source: ModelMeshSource, row: number) =>
 
 test('two placements of one model pose their own bones, in their rows and joint matrices', () => {
   const w = world()
-  const rest = [w.hips, w.spine, w.hand].map((node) => [
-    ...node.position.toArray(),
-    ...node.quaternion.toArray(),
-  ])
+  /** The pose the file's graph holds: each bone's place and turn. */
+  const graphPose = () =>
+    [w.hips, w.spine, w.hand].map((node) => [
+      ...node.position.toArray(),
+      ...node.quaternion.toArray(),
+    ])
+  const rest = graphPose()
   const restWorld = [...w.hand.matrixWorld.elements]
   w.frame()
   // A clip turns A's spine; a page moves B's hand.
@@ -178,11 +181,7 @@ test('two placements of one model pose their own bones, in their rows and joint 
   })
   assert.ok(near(rowOf(w.prop, rb), lifted.prop), 'B’s prop follows its hips and its hand')
   // The file's graph is never written: its rest is every placement's.
-  const now = [w.hips, w.spine, w.hand].map((node) => [
-    ...node.position.toArray(),
-    ...node.quaternion.toArray(),
-  ])
-  assert.deepEqual(now, rest, 'the graph holds its file’s pose')
+  assert.deepEqual(graphPose(), rest, 'the graph holds its file’s pose')
   assert.deepEqual([...w.hand.matrixWorld.elements], restWorld, 'and its file’s worlds')
   assert.deepEqual(w.a.skeleton.bones[1].quaternion, [0, 0, 0, 1], 'the rest is the file’s')
   const fresh = placeModel(w.a)
