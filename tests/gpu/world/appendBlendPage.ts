@@ -6,13 +6,11 @@ import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import { Texture } from '../../../packages/sdk-core/src/world/texture/texture.ts'
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
-import { joined, row, type World } from './appendProof.ts'
+import { ball, held, joined, row, type World } from './appendProof.ts'
 
-const ball = geometry.sphere(0.6, 16, 12)
 const crate = geometry.box(0.9, 0.9, 0.9)
 const drum = geometry.cylinder(0.5, 0.5, 1, 16)
 const ring = geometry.torus(0.5, 0.2, 12, 16)
-const opaque = material.meshStandard({ color: 0xb04a3a, roughness: 0.7 })
 /** Blended: half its light passes, the opaque row shows through. */
 const veil = (color: number) =>
   material.meshStandard({ color, roughness: 0.5, transparent: true, opacity: 0.5 })
@@ -20,7 +18,6 @@ const veil = (color: number) =>
 const glass = (color: number) =>
   material.meshPhysical({ color, roughness: 0.1, transmission: 1, thickness: 0.5, ior: 1.5 })
 
-/** What a world draws before a case adds to it: the opaque row at the front, then `contents`. */
 /** Meshes of one batch — one geometry, one surface — on a grid of `columns` along x from depth
  *  `z` back, `count` of them: more than a batch of few holds, so its rows grow. */
 function grid(
@@ -42,12 +39,6 @@ function grid(
   }
 }
 
-const held =
-  (...contents: Array<(world: World) => void>) =>
-  (world: World) => {
-    row(world, ball, opaque, 2)
-    for (const content of contents) content(world)
-  }
 const veils = (world: World) => row(world, crate, veil(0x3a7ab0), -1)
 const glasses = (world: World) => row(world, ball, glass(0xd8e8ff), -3)
 
