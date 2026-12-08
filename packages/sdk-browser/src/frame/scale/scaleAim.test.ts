@@ -4,13 +4,11 @@
 // judged on the costs measured after it, a failed step not tried again while its cost holds.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { DYNAMIC_RESOLUTION_RULES } from '../../../../sdk-core/src/contracts/dynamicResolutionOptions.ts'
-import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { createFramePace, paceCost, paceFrame } from '../framePace.ts'
 import { SAMPLE_MS } from '../framePaceWindow.ts'
 import { createDynamicResolution, recordFrame, refreshFraction } from './dynamicResolution.ts'
 import { aimOf, aimScale, boundOf, createScaleAim, unpaced } from './scaleAim.ts'
-import { HZ120, HZ60 } from './scaleFit.fixture.ts'
+import { fractionParts, HZ120, HZ60 } from './scaleFit.fixture.ts'
 
 const AUTO = { auto: true, min: 0.5, max: 1 }
 
@@ -188,11 +186,7 @@ test('a step’s floor holds the dynamic resolution: the scale goes no lower tha
   // Two images of 20 ms at full scale over a refresh's budget: the heuristic would go to √(7.5 / 20),
   // 0.61; the step allows a quarter of the pixels, √0.75.
   const h = createDynamicResolution(),
-    f = {
-      ...{ s: 1, bounds: { min: 0.5, max: 1 }, floor: Math.sqrt(0.75), edge: 1, edgeMin: 0.3 },
-      ...{ edgeBudgetMs: 0, pagedShadow: 1, pagedShadowBudgetMs: 0, cpuMs: 0 },
-      rules: resolveSettings(DYNAMIC_RESOLUTION_RULES, {}),
-    }
+    f = fractionParts({}, { floor: Math.sqrt(0.75) })
   Object.assign(h, { budgetMs: HZ120, ignore: 0, framesSinceChange: 8 })
   for (const ms of [20, 20]) recordFrame(h, f, ms, 1)
   refreshFraction(h, f)
