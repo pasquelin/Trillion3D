@@ -11,6 +11,10 @@ const INTEGRATIONS = [
   [1, false],
 ] as const
 
+/** The integration's own program, `integrate` integrations, classified or not, as an instrument reads on it. */
+export const integrationProgram = (integrate: number, classified: boolean) =>
+  integrateShader(1, integrate, 0, [4, 2], false, false, 1, classified)
+
 /** Asserts the entry `entry` of `wgsl` assembles after the integration's own program of each of `integrations` (its count, classified). */
 export function assemblesOnIntegration(
   wgsl: string,
@@ -18,8 +22,11 @@ export function assemblesOnIntegration(
   integrations: readonly (readonly [number, boolean])[] = INTEGRATIONS,
 ) {
   for (const [integrate, classified] of integrations) {
-    const code = integrateShader(1, integrate, 0, [4, 2], false, false, 1, classified)
-    assertProgramAssembles(`${code}\n${wgsl}`, entry, `integrate ${integrate}`)
+    assertProgramAssembles(
+      `${integrationProgram(integrate, classified)}\n${wgsl}`,
+      entry,
+      `integrate ${integrate}`,
+    )
   }
 }
 

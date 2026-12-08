@@ -9,11 +9,10 @@ import assert from 'node:assert/strict'
 import { shaderRun } from '../../../packages/sdk-browser/src/materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../packages/math/src/wgsl/assemble.ts'
 import { assertProgramAssembles } from '../../../packages/sdk-browser/src/gpu/core/wgslNames.fixture.ts'
-import { integrateShader } from '../../../packages/sdk-browser/src/modules/bounce/kit.fixture.ts'
 import { SP_BENT_WGSL } from '../../../packages/sdk-browser/src/lighting/bounce/screen/historyWgsl.ts'
 import { PICK_WGSL, historyWgsl } from './bouncePixelWgsl.ts'
 import { bentAmount, fastAmount, framesWord, occlusionVerdict } from './bouncePixelReport.ts'
-import { asksPixel, assemblesOnIntegration } from './instrument.fixture.ts'
+import { asksPixel, assemblesOnIntegration, integrationProgram } from './instrument.fixture.ts'
 
 /** A frames word as the temporal pass writes it: the frames code, the amount, the occlusion's code, set aside. */
 const word = (frames: number, amount: number, occlusion: number, aside = false) =>
@@ -51,7 +50,7 @@ test('the frames word reads as the temporal pass packs it: the fifteenth code th
 
 test('the share that moves is the engine’s', () => {
   const { spFastAmount } = shaderRun<{ spFastAmount: (moving: number) => number }>(
-    integrateShader(1, 1, 0, [4, 2], false, false, 1, true),
+    integrationProgram(1, true),
     ['spFastAmount'],
     { sp: { motion: [0.005, 10, 0.9, 0] } },
   )
