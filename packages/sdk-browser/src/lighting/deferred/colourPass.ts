@@ -44,55 +44,14 @@ export async function createSurfaceColourPass(device: GPUDevice, view: GPUBuffer
     ),
   )
   const group = createPassGroup(device, layout)
-  const { target, descriptor } = clearedColourTarget(SURFACE_COLOUR_PASS)
-  // The same image's pass begun again, the image kept as it is: after a draw the pass could not hold.
-  const resumed = clearedColourTarget(SURFACE_COLOUR_PASS)
-  resumed.target.loadOp = 'load'
-  // The passes with the toon data's two targets, which the lights add to: cleared with the image, or kept as they are.
-  const withToon = (loadOp: GPULoadOp) => {
-    const own = clearedColourTarget(SURFACE_COLOUR_PASS)
-    own.target.loadOp = loadOp
-    const data = [0, 1].map(() => ({ ...own.target }))
-    own.descriptor.colorAttachments = [own.target, ...data]
-    return { ...own, data }
-  }
-  const plainBegun = { target, descriptor }
-  const toonBegun = withToon('clear'),
-    toonResumed = withToon('load')
   return {
     /** Begins the lit image's render pass on `hdr` again, loaded and stored, its viewport the `width` × `height`
      *  pixels drawn: the lights' draws that follow work the pass could not hold between them (the per-light
      *  draws of `shadowOnePassProjection` false, which a projection separates). With `toon`, the toon data's targets are kept as they are too. */
-    resume(
-      encoder: GPUCommandEncoder,
-      hdr: GPUTextureView,
-      width: number,
-      height: number,
-      toon?: ToonDataViews,
-    ) {
-      const own = toon ? toonResumed : resumed
-      own.target.view = hdr
-      if (toon) toonViews(toonResumed.data, toon)
-      const pass = encoder.beginRenderPass(own.descriptor)
-      pass.setViewport(0, 0, width, height, 0, 1)
-      return pass
-    },
+    resume: opening(litPasses('load')),
     /** Begins the lit image's render pass on `hdr`, cleared, its viewport the `width` × `height`
      *  pixels drawn; the caller records the draws into it and ends it. */
-    begin(
-      encoder: GPUCommandEncoder,
-      hdr: GPUTextureView,
-      width: number,
-      height: number,
-      toon?: ToonDataViews,
-    ) {
-      const own = toon ? toonBegun : plainBegun
-      own.target.view = hdr
-      if (toon) toonViews(toonBegun.data, toon)
-      const pass = encoder.beginRenderPass(own.descriptor)
-      pass.setViewport(0, 0, width, height, 0, 1)
-      return pass
-    },
+    begin: opening(litPasses('clear')),
     /** Draws the pixels of `pass`'s viewport from `surface`, the emission under the ambient
      *  occlusion `occlusion` (`ambientOcclusionApplied`). */
     record(
@@ -116,6 +75,37 @@ export async function createSurfaceColourPass(device: GPUDevice, view: GPUBuffer
       pass.draw(3)
     },
     release: () => group.release(),
+  }
+}
+
+/** The lit image's pass, its image `loadOp` (cleared, or kept as it is: the same image's pass begun again after a draw the pass could
+ *  not hold), plain or with the toon data's two targets, which the lights add to, loaded as the image is. */
+function litPasses(loadOp: GPULoadOp) {
+  const plain = clearedColourTarget(SURFACE_COLOUR_PASS)
+  plain.target.loadOp = loadOp
+  const toon = clearedColourTarget(SURFACE_COLOUR_PASS)
+  toon.target.loadOp = loadOp
+  const data = [0, 1].map(() => ({ ...toon.target }))
+  toon.descriptor.colorAttachments = [toon.target, ...data]
+  return { plain, toon: { ...toon, data } }
+}
+
+/** The lit image's render pass begun on `hdr` by the plain one of the passes given, or by the one with the toon data's views `toon`, its
+ *  viewport the `width` × `height` pixels drawn. */
+function opening({ plain, toon: withData }: ReturnType<typeof litPasses>) {
+  return (
+    encoder: GPUCommandEncoder,
+    hdr: GPUTextureView,
+    width: number,
+    height: number,
+    toon?: ToonDataViews,
+  ) => {
+    const own = toon ? withData : plain
+    own.target.view = hdr
+    if (toon) toonViews(withData.data, toon)
+    const pass = encoder.beginRenderPass(own.descriptor)
+    pass.setViewport(0, 0, width, height, 0, 1)
+    return pass
   }
 }
 
