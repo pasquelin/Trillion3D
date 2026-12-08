@@ -10,6 +10,7 @@ import { PARAM_SLOT, PARAM_SLOT_BYTES, RESERVOIR_PARAMS } from './params.ts'
 import { RESAMPLE_ENTRIES, resampleEntries, resampleProgram } from './resampleWgsl.ts'
 import { RESERVOIR_TRACE_ENTRY, reservoirTraceProgram } from './traceWgsl.ts'
 import { RESERVOIR_BINDINGS, RESERVOIR_PAST_WGSL } from './commonWgsl.ts'
+import { GOLDEN_ANGLE } from '../../../../../math/src/wgsl/constants.ts'
 import { near } from '../../../../../math/src/float/near.fixture.ts'
 
 type Vec2 = [number, number]
@@ -56,7 +57,9 @@ test('the resampling kernels merge the nine temporal neighbours once and the spi
   for (const entry of Object.values(RESAMPLE_ENTRIES))
     assertProgramAssembles(code, undefined, entry)
   assert.match(code, /h\.m=min\(h\.m,20\.0\);/)
-  assert.match(code, /let angle=\(f32\(i\)\+noise\+0\.3\*rs\.spatial\.w\)\*2\.3999632;/)
+  // The spiral turns by the golden angle the math library declares (`wgsl/constants.ts`).
+  assert.match(code, /let angle=\(f32\(i\)\+noise\+0\.3\*rs\.spatial\.w\)\*GOLDEN_ANGLE;/)
+  assert.ok(code.includes(GOLDEN_ANGLE.text), 'the golden angle is declared')
   assert.match(code, /if\(j>10\.0\|\|j<0\.1\)\{j=0\.0;\}/)
   assert.deepEqual(
     resampleEntries().map((e) => e.binding),
