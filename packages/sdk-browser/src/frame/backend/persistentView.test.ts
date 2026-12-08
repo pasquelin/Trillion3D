@@ -226,7 +226,7 @@ test('the main view placed elsewhere at its size names its place alone; at a new
   rt.setup.viewport = [16, 32]
   const [resized, moved] = await next()
   assert.ok(resized.includes('viewMoved'), 'its viewport moved')
-  assert.ok(moved > 0, 'a camera move: `view` names it before the work its move owes itself')
+  assert.equal(moved, 1, 'one camera move: `view` names it before the work its move owes itself')
 })
 
 test('a view whose camera keeps its own shape is drawn at its picture, inside its frame or its own canvas', async () => {
