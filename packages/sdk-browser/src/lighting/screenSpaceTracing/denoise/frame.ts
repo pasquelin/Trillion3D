@@ -157,6 +157,10 @@ const holdsPrevious = (meta: DenoiseMeta, frame: number) =>
 export const previousSlot = (meta: DenoiseMeta, frame: number) =>
   meta.keptFrame === frame ? 1 - meta.slot : meta.slot
 
+/** The depth the image before `frame` showed, as the screen traces kept it (`encodeDenoiseKeep`): none where they kept no surface of it. */
+export const keptDepthBefore = (meta: DenoiseMeta, frame: number) =>
+  holdsPrevious(meta, frame) ? meta.depthViews[previousSlot(meta, frame)] : undefined
+
 /** What the passes of a signal's denoiser share: the device and encoder, the signal's state, the trace's inputs, the image they bind and the run. */
 interface DenoisePassContext {
   device: GPUDevice
@@ -309,8 +313,9 @@ export function encodeDenoise(
 }
 
 /**
- * THE SURFACE OF THIS IMAGE KEPT for the next image's accumulation, once an image: the first signal to ask writes it, the others find it done. It is written in the slot the last
- * kept surface is not in, and counts as kept once the encoder that wrote it is submitted (`stampRecord`): an image encoded then dropped keeps the surface it found.
+ * THE SURFACE OF THIS IMAGE KEPT for the next image's accumulation and the next image's reduction of the lit image (`keptDepthBefore`), once an image: the first pass to ask writes it,
+ * the others find it done. It is written in the slot the last kept surface is not in, and counts as kept once the encoder that wrote it is submitted (`stampRecord`): an image
+ * encoded then dropped keeps the surface it found. Returns the depth this image keeps.
  */
 export function encodeDenoiseKeep(
   device: GPUDevice,
@@ -324,11 +329,11 @@ export function encodeDenoiseKeep(
 ) {
   // The keep of this encoder (`stampRecord`), staged once an image: it becomes the kept surface once
   // its image is submitted, and an image dropped leaves the kept one as it was.
-  if (meta.keptFrame === frame) return
+  if (meta.keptFrame === frame) return meta.depthViews[meta.slot]
   // Its record empty as it is taken (`frame` -2, its last encoder settled): set once this encoder
   // kept this image.
   const staged = stampRecord(encoder, meta, KEEP)
-  if (staged.frame === frame) return
+  if (staged.frame === frame) return meta.depthViews[staged.slot]
   const slot = 1 - meta.slot
   const group = groupFor(
     device,
@@ -353,6 +358,7 @@ export function encodeDenoiseKeep(
   pass.end()
   staged.frame = frame
   staged.slot = slot
+  return meta.depthViews[slot]
 }
 
 /** A keep staged (`encodeDenoiseKeep`): the image and the slot, none staged (`frame` -2). */
