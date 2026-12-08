@@ -13,7 +13,13 @@ installGpuGlobals()
 const SPHERE = /sphere (vertices|indices)/
 
 test("a session that made the meshes' trace's programs and closed without a teardown forgets nothing; the tenure's end destroys the sphere", () => {
-  // Its preparation makes the trace's programs, which draw the sphere.
-  const made = (device: GPUDevice) => (startMeshGridPrograms(device), boundingSphere(device))
+  // The first session's preparation makes the trace's programs, which draw the sphere; the next one
+  // only asks for the sphere.
+  let prepared = false
+  const made = (device: GPUDevice) => {
+    if (!prepared) startMeshGridPrograms(device)
+    prepared = true
+    return boundingSphere(device)
+  }
   tenureStandIns(made, SPHERE, 2)
 })
