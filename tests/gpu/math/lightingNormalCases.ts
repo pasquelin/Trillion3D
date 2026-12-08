@@ -117,14 +117,21 @@ const LIGHTS = [
   [-0.7, 0.2, 0.6, 2],
 ]
 
-/** The full campaign: every scale crossed with orientations, normals and lights. */
-export function campaign(): CampaignCase[] {
-  return SCALES.flatMap((s) =>
+/** The cases of every scale of `scales`, both kinds of scale, every axis of `axes`, angle of `angles`,
+ *  normal of `normals` and light of `lights` (the lit material's alone by default), crossed. */
+export const crossedCases = (
+  scales: readonly number[],
+  axes: readonly Vec3[],
+  angles: readonly number[],
+  normals: readonly Vec3[],
+  lights: readonly number[][] = [LIT_MATERIAL.light],
+): CampaignCase[] =>
+  scales.flatMap((s) =>
     (['uniform', 'anisotropic'] as const).flatMap((kind) =>
-      AXES.flatMap((axis) =>
-        ANGLES.flatMap((angleDeg) =>
-          NORMALS.flatMap((normal) =>
-            LIGHTS.map((light) =>
+      axes.flatMap((axis) =>
+        angles.flatMap((angleDeg) =>
+          normals.flatMap((normal) =>
+            lights.map((light) =>
               lightingCase({ s, kind, axis, angleDeg, normal, ...LIT_MATERIAL, light }),
             ),
           ),
@@ -132,4 +139,6 @@ export function campaign(): CampaignCase[] {
       ),
     ),
   )
-}
+
+/** The full campaign: every scale crossed with orientations, normals and lights. */
+export const campaign = () => crossedCases(SCALES, AXES, ANGLES, NORMALS, LIGHTS)
