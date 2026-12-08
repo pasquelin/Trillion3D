@@ -148,14 +148,17 @@ export const collectFixture = (
     options,
   )
 
-/** A view of the origin down -z from (0, 0, `z`). */
-export function frontCamera(z: number, far = 1000) {
+/** A view of `at` from `eye`, seeing as far as `far`. */
+export function lookingAt(eye: readonly number[], at: readonly number[], far = 1000) {
   const cam = G.perspectiveCamera(55, 16 / 9, 0.1, far)
-  cam.position.set(0, 0, z)
-  cam.lookAt(0, 0, 0)
+  cam.position.set(eye[0], eye[1], eye[2])
+  cam.lookAt(at[0], at[1], at[2])
   cam.updateMatrixWorld()
   return cam
 }
+
+/** A view of the origin down -z from (0, 0, `z`). */
+export const frontCamera = (z: number, far = 1000) => lookingAt([0, 0, z], [0, 0, 0], far)
 
 export const wideCamera = () => frontCamera(5)
 
