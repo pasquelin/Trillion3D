@@ -173,7 +173,7 @@ export function createStreamingSource(streaming: WorldStreaming, { scheme, hlod 
     meets,
     /** What ranks the bounds `bounds` at `at` stream by, of a grid of loading range `range` —
      *  `grid`, if named —, by distance (`LoadingCell`), as the scheme says (`sourceRank.ts`): a
-     *  loose cell measured as it is wished (`ground`); its arguments named (`CellRanked`). */
+     *  loose cell measured as it is wished (`ground`); its arguments named, never a rest. */
     ranked: (
       bounds: ArrayLike<number>,
       at: number,
