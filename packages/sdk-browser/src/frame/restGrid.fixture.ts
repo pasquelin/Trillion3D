@@ -38,7 +38,9 @@ const STEP_S = 1 / TICK_RATE
 /** The ticks every grid of the process has drawn (`tick`): what a file spent, counted. */
 export const ticked = { count: 0 }
 /** The turns of the event loop a tick leaves the device's answers after its images: what a display
- *  frame's gap holds. */
+ *  frame's gap holds. A turn is the loop's own (`setImmediate`): the kit's device answers by
+ *  promises, which land within it, and a timer's turn would wait a millisecond more each time — a
+ *  third of a grid's run spent idle. */
 const ANSWER_TURNS = 3
 /** The main view's size, and a page view's rectangle of the main canvas: another size. */
 const MAIN_SIZE: [number, number] = [32, 32]
@@ -203,7 +205,7 @@ export async function tick(grid: Grid) {
   ticked.count++
   drawFrame(grid)
   for (const other of grid.beside) other.draw()
-  for (let turn = 0; turn < ANSWER_TURNS; turn++) await new Promise((next) => setTimeout(next, 0))
+  for (let turn = 0; turn < ANSWER_TURNS; turn++) await new Promise((next) => setImmediate(next))
   forgetLogs(grid.device.gpu)
   return grid.why.read()?.images ?? []
 }
