@@ -15,25 +15,37 @@ async function world(t: TestContext, option?: LoadingIndicatorOptions) {
   return shown
 }
 
-test('the page’s words alone stand for every world’s, English for the rest', async (t) => {
-  // Mutant: `followLoading` reads the world's own words alone — the page's never reach it.
-  t.after(() => setLoadingWords())
-  setLoadingWords({ device: 'Page device' })
-  const { loading, said } = await world(t)
-  assert.equal(said(), 'Page device')
-  loading.granted()
-  assert.equal(said(), LOADING_WORDS.opening)
-})
+/** The words of the page and of a world, and what the world's indicator says at its device step and
+ *  once granted, each case with the mutant that turns it red. */
+const GIVEN = [
+  {
+    // Mutant: `followLoading` reads the world's own words alone — the page's never reach it.
+    name: 'the page’s words alone stand for every world’s, English for the rest',
+    page: { device: 'Page device' },
+    option: undefined,
+    device: 'Page device',
+    opening: LOADING_WORDS.opening,
+  },
+  {
+    // Mutant: the page's words read first (`page?.[key] ?? own?.[key]`); the opening, a key the
+    // world does not give, the page's.
+    name: 'a world’s own words win over the page’s key by key',
+    page: { device: 'Page device', opening: 'Page opening' },
+    option: { words: { device: 'World device' } },
+    device: 'World device',
+    opening: 'Page opening',
+  },
+]
 
-test('a world’s own words win over the page’s key by key', async (t) => {
-  // Mutant: the page's words read first (`page?.[key] ?? own?.[key]`).
-  t.after(() => setLoadingWords())
-  setLoadingWords({ device: 'Page device', opening: 'Page opening' })
-  const { loading, said } = await world(t, { words: { device: 'World device' } })
-  assert.equal(said(), 'World device')
-  loading.granted()
-  assert.equal(said(), 'Page opening', 'a key the world does not give: the page’s')
-})
+for (const { name, page, option, device, opening } of GIVEN)
+  test(name, async (t) => {
+    t.after(() => setLoadingWords())
+    setLoadingWords(page)
+    const { loading, said } = await world(t, option)
+    assert.equal(said(), device)
+    loading.granted()
+    assert.equal(said(), opening)
+  })
 
 test('words given after the indicator stands are taken at its next change; nothing takes them back', async (t) => {
   // Mutant: the words read once, as the indicator is mounted — the page's given late never shown.
