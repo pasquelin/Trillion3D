@@ -82,15 +82,19 @@ test('a world DAG is never appended: its links reach every placement, a cut is p
   assert.equal(grown.live!.worlds, 3, 'nothing moved')
 })
 
+/** A placement's world `k` metres along x. */
+const alongX = (k: number) => ({
+  elements: Float64Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, k, 0, 0, 1),
+})
+
 test('a source appended writes what it adds — its pages and placements — whatever the placements held', () => {
   const written: Record<number, number[]> = {}
   for (const side of [16, 32, 64]) {
     const [root] = scene().roots,
-      field = Array.from({ length: side * side }, (_, k) => {
-        const world = new Float64Array(16)
-        world.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, k, 0, 0, 1])
-        return { ...root, world: { elements: world } } as DagRoot
-      }),
+      field = Array.from(
+        { length: side * side },
+        (_, k) => ({ ...root, world: alongX(k) }) as DagRoot,
+      ),
       held = field.length,
       per = field[0].pages.length
     for (const added of [1, 100]) {
@@ -197,13 +201,8 @@ test('the placements of one source bring its records once, however many they are
   const [only] = roots
   // A thousand placements of one source whose surface is not the held one's: its records are
   // written once for all of them, and the room counts them once.
-  const world = (k: number) => {
-    const elements = new Float64Array(16)
-    elements.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, k, 0, 0, 1])
-    return { elements }
-  }
   const pages = only.pages.map((rec) => ({ ...rec, transparent: true }))
-  const source = Array.from({ length: 1000 }, (_, k) => ({ ...only, pages, world: world(k) }))
+  const source = Array.from({ length: 1000 }, (_, k) => ({ ...only, pages, world: alongX(k) }))
   const counts = dagRootCounts([only, ...source])
   const packed = packDagSelection([only], {
     pages: 2 * counts.pages,
