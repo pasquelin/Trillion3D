@@ -31,15 +31,21 @@ const view = pagedShadowLocalViewData(
   { view: VIEW, projection: PROJECTION, perspective: true, eye: [0, 0, 0] },
   { width: 512, height: 384 },
 )
-/** The light view to clip of the map of a spot 20 m ahead looking down, of `outerCone` and `range`. */
-function spotProjection(outerCone: number, range = 6) {
+/** The projection data of the map of a spot 20 m ahead looking down, of `outerCone` and `range`. */
+function spotMap(outerCone: number, range = 6) {
   const spot = {
-    ...{ id: 'spot', kind: 'spot' as const, position: [0, 3, -20], direction: [0, -1, 0] },
-    ...{ range, outerCone },
+    id: 'spot',
+    kind: 'spot' as const,
+    position: [0, 3, -20],
+    direction: [0, -1, 0],
+    range,
+    outerCone,
   }
   const setup = addPagedShadowLocalLightShadow(new PagedShadowCacheManager(), spot, [view])
-  return setup.cacheEntry.mapCaches[0].projectionData.lightViewToClip
+  return setup.cacheEntry.mapCaches[0].projectionData
 }
+/** The light view to clip of that map. */
+const spotProjection = (outerCone: number, range = 6) => spotMap(outerCone, range).lightViewToClip
 /** The scale of the map of a spot whose outer cone is `outerCone`. */
 function scale(outerCone: number) {
   const m = spotProjection(outerCone)
@@ -146,12 +152,7 @@ const onWindow = (box: object, world: Mat, raw: object, record: number[]) =>
 
 /** The record of a spot's map the shader reads, from the host's projection data. */
 function spotRecord() {
-  const spot = {
-    ...{ id: 'spot', kind: 'spot' as const, position: [0, 3, -20], direction: [0, -1, 0] },
-    ...{ range: 6, outerCone: 0.601 },
-  }
-  const d = addPagedShadowLocalLightShadow(new PagedShadowCacheManager(), spot, [view]).cacheEntry
-    .mapCaches[0].projectionData
+  const d = spotMap(0.601)
   return {
     lightViewToClip: new Mat(Array.from(Float32Array.from(d.lightViewToClip))),
     shiftedToMapUv: new Mat(Array.from(Float32Array.from(d.shiftedToMapUv))),
