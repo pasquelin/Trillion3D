@@ -87,7 +87,7 @@ export const surface = (diffuse: number, f0: number, roughness: number): Surface
 })
 
 /** The integral over the upper hemisphere of `f(direction)`, by midpoints of the cosine-uniform grid of `n` by `n`. */
-export function hemisphere(f: (l: Vec3) => number, n = 96) {
+function hemisphere(f: (l: Vec3) => number, n = 96) {
   let sum = 0
   for (let i = 0; i < n; i++)
     for (let j = 0; j < n; j++) {

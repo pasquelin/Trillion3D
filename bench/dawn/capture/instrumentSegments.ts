@@ -7,7 +7,7 @@ import type { InstrumentRig } from './vanLock.ts'
 /** The segment that plays (`label`, `null` between two) and the images read in it (`index`), and `handle`, which
  *  gives the instrument's `segment` — the segment that plays now, by its label and its name — and its `done`,
  *  which stops the frame hook and waits for the reads still landing. `at` is the segments `--instrument-at` names. */
-export function segmentsOf(at: readonly string[]) {
+function segmentsOf(at: readonly string[]) {
   const playing: { label: string | null; index: number } = { label: null, index: 0 }
   return {
     playing,

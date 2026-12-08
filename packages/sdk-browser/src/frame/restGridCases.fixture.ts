@@ -36,7 +36,7 @@ const absentCodes = () =>
   PASS_SLOTS.map(({ family }) => family).filter((family) => !families[family].arrived)
 
 /** The ticks a moving image is watched drawn at every tick. */
-export const MOVING_TICKS = 20
+const MOVING_TICKS = 20
 
 /** The opening of `grid`, nothing drawn yet, judged by R1 (`judgeOpening`, K read once it rests,
  *  `distant` lamps among its lights), then still `REST_TICKS` ticks. */
@@ -52,7 +52,7 @@ export function openedRow(rows: GridRow[], grid: Grid, id: string, distant = 0) 
 
 /** R1's exception: the world's clock set running with a member in view that reads it, the main
  *  view drawn at each of `MOVING_TICKS` ticks (`judgeMoving`). */
-export function runningRow(rows: GridRow[], grid: Grid, id: string) {
+function runningRow(rows: GridRow[], grid: Grid, id: string) {
   return gridRow(
     rows,
     id,
@@ -68,13 +68,7 @@ export function runningRow(rows: GridRow[], grid: Grid, id: string) {
 
 /** `apply` at rest, every view resting again within K images (`judgeStood`, K read after it,
  *  `distant` lamps among the lights). */
-export function stoodRow(
-  rows: GridRow[],
-  grid: Grid,
-  id: string,
-  apply: () => unknown,
-  distant = 0,
-) {
+function stoodRow(rows: GridRow[], grid: Grid, id: string, apply: () => unknown, distant = 0) {
   return gridRow(rows, id, async () =>
     judgeStood(id, await observe(grid, apply), imagesToRest(grid, distant)),
   )
