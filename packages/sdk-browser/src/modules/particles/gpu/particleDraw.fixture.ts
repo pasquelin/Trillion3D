@@ -12,15 +12,19 @@ const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 /** The device the pools' step states are made on. */
 const { device: states } = fakeDevice()
 
-/** Smoke 2 m ahead with three stepped particles, fire 20 m ahead with two, an empty pool at 50 m. */
-export function scene(fire: Partial<ParticleEmitterSpec> = {}) {
-  const pool = (z: number, n: number, spec: Partial<ParticleEmitterSpec> = {}) => {
-    const made = new ParticleEmitter({ capacity: 8, origin: [0, 0, z], lifetime: 2, ...spec }).pool
-    made.birth(n)
-    return made
-  }
-  return [pool(-2, 3, { blend: 'premultiplied' }), pool(-20, 2, fire), pool(-50, 0)]
+/** A pool of eight particles at most, living two seconds, of `spec`, `born` of them born. */
+export function poolOf(born: number, spec: Partial<ParticleEmitterSpec> = {}) {
+  const made = new ParticleEmitter({ capacity: 8, lifetime: 2, ...spec }).pool
+  made.birth(born)
+  return made
 }
+
+/** Smoke 2 m ahead with three stepped particles, fire 20 m ahead with two, an empty pool at 50 m. */
+export const scene = (fire: Partial<ParticleEmitterSpec> = {}) => [
+  poolOf(3, { origin: [0, 0, -2], blend: 'premultiplied' }),
+  poolOf(2, { origin: [0, 0, -20], ...fire }),
+  poolOf(0, { origin: [0, 0, -50] }),
+]
 
 /** One of the kit's encoders, and what its render passes took: each pass's label, then each
  *  indirect draw as `pipeline buffer offset` (`log`); the views each pass attaches. */

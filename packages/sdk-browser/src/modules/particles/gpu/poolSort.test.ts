@@ -13,6 +13,7 @@ import {
   type ParticleEmitterSpec,
 } from '../../../../../sdk-core/src/modules/particles/emitter.ts'
 import { createWebgpuParticles, type SeenView } from './webgpuParticles.ts'
+import { poolOf } from './particleDraw.fixture.ts'
 import { SORT_STEP } from './depthSortWgsl.ts'
 import { POOL_SORT_STAGES } from '../../../gpu/sort/sort.ts'
 import { destroyRetired } from '../../../gpu/core/frameRetire.ts'
@@ -37,11 +38,7 @@ const SEEN: SeenView = { viewProj: IDENTITY, eye: [1, 2, 3], time: 0, world: WOR
 const unseen: SeenView = { ...SEEN, world: undefined }
 
 /** A pool of four particles of `spec`. */
-function pool(spec: Partial<ParticleEmitterSpec> = {}) {
-  const made = new ParticleEmitter({ capacity: 8, lifetime: 2, ...spec }).pool
-  made.birth(4)
-  return made
-}
+const pool = (spec: Partial<ParticleEmitterSpec> = {}) => poolOf(4, spec)
 
 type Pool = ReturnType<typeof pool>
 /** An image of `pools` on `gpu`: their steps, seen by `seen`, then their draw. */

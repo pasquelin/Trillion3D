@@ -11,6 +11,7 @@ import { ParticleEmitter } from '../../../../../sdk-core/src/modules/particles/e
 import type { HostImage } from '../../../../../sdk-core/src/contracts/hostImage.ts'
 import type { ParticlePool } from '../../../../../sdk-core/src/modules/particles/particles.ts'
 import { createWebgpuParticles } from './webgpuParticles.ts'
+import { poolOf } from './particleDraw.fixture.ts'
 import { createParticlePictures, type PictureHold } from './pictures.ts'
 /** The format the pictures are held in: display colours read as linear light. */
 const PICTURE_FORMAT = 'rgba8unorm-srgb'
@@ -34,11 +35,7 @@ const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 const target = {} as GPUTextureView
 
 /** A pool of four particles whose flipbook shows `image`. */
-function pool(image: HostImage) {
-  const made = new ParticleEmitter({ capacity: 8, lifetime: 2, flipbook: { image } }).pool
-  made.birth(4)
-  return made
-}
+const pool = (image: HostImage) => poolOf(4, { flipbook: { image } })
 
 /** `pools` stepped and drawn on `gpu` for an image; the draws encoded. */
 function frame(
