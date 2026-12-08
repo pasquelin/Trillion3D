@@ -7,10 +7,19 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { encodePng } from '../../../packages/sdk-node/src/image/png.mts'
 import { sha256 } from '../../../packages/sdk-node/src/compiler/provenance.mts'
-import { againstReference, referenceLines, sceneReference } from './referenceProof.ts'
+import {
+  againstReference,
+  referenceLines,
+  refuseOtherBrowser,
+  sceneReference,
+} from './referenceProof.ts'
+import { chromeName } from '../harness/chrome.ts'
 import { imageSettings, referenceImage, type ReferenceRecord } from './referenceStore.ts'
 import { rapport } from '../summary/summaryTestFixtures.ts'
 import type { BenchSettings } from '../harness/benchSettings.ts'
+
+/** A Chrome numbered 131, of either kind. */
+const chrome131 = { version: () => '131.0.6778.33' }
 
 /** A 2 × 2 reference of `scene-test`, drawn bottom row red and top row green, written in `dir`. */
 function stored(settings: BenchSettings, pose: unknown) {
@@ -30,6 +39,7 @@ function stored(settings: BenchSettings, pose: unknown) {
     scene: 'scene-test',
     commit: 'abcdef0123456789',
     dirty: false,
+    browser: chromeName(chrome131),
     pathVersion: 1,
     settings: imageSettings(settings),
     views: { salon: view },
@@ -69,6 +79,8 @@ test('a run the reference cannot judge is refused by name, never scored', () => 
   const report = rapport({})
   const { dir } = stored(report.settings, report.series[0].pose)
   assert.throws(() => sceneReference({ ...report, scene: 'other' }, dir), /no reference image/)
+  const visible = { ...report, scene: 'other', settings: { ...report.settings, visible: true } }
+  assert.throws(() => sceneReference(visible, dir), /draw it: .*--scene other --visible$/)
   const wider = { ...report, settings: { ...report.settings, width: 1280 } }
   assert.throws(() => sceneReference(wider, dir), /width differ/)
   const moving = { ...report, settings: { ...report.settings, movingCamera: true } }
@@ -97,4 +109,30 @@ test('an image off git that is not the one its record names is refused, before a
     () => sceneReference(report, dir, ['salon'], empty),
     /no reference image .*abcdef012345/,
   )
+})
+
+test("a run on another browser than the reference image's is refused, both named", () => {
+  const report = rapport({})
+  const { record } = stored(report.settings, report.series[0].pose)
+  assert.doesNotThrow(() => refuseOtherBrowser(record, chromeName(chrome131), false))
+  const newer = chromeName({ version: () => '140.0.7339.16' })
+  assert.throws(
+    () => refuseOtherBrowser(record, newer, false),
+    /drawn on Chrome for Testing 131\.0\.6778\.33, this run opens Chrome for Testing 140\.0\.7339\.16/,
+  )
+  // The system Chrome, opened visible, at Chrome for Testing's very number: redrawn visible, the
+  // reference image is drawn on the run's own Chrome, and the next run is not refused again.
+  assert.throws(
+    () => refuseOtherBrowser(record, chromeName(chrome131, { headless: false }), true),
+    /drawn on Chrome for Testing 131\.0\.6778\.33, this run opens Chrome 131\.0\.6778\.33; redraw it: .*--scene scene-test --visible$/,
+  )
+  assert.throws(() => refuseOtherBrowser(record, newer, false), /--scene scene-test$/)
+})
+
+test('a reference that names no browser is refused before any browser opens', () => {
+  const report = rapport({})
+  const { dir, record } = stored(report.settings, report.series[0].pose)
+  const unnamed = { ...record, browser: '' }
+  writeFileSync(join(dir, 'scene-test', 'reference.json'), JSON.stringify(unnamed))
+  assert.throws(() => sceneReference(report, dir), /names no browser/)
 })

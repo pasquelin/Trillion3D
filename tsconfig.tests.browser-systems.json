@@ -1,0 +1,20 @@
+{
+  "//": "The browser SDK's tests of its systems, with the tools' options (`tsconfig.tools.json`); `tsconfig.tests.browser.json` checks the others, so a new folder is never left out.",
+  "extends": "./tsconfig.tools.json",
+  "include": [
+    "packages/sdk-browser/src/modules/**/*.test.ts",
+    "packages/sdk-browser/src/physics/**/*.test.ts",
+    "packages/sdk-browser/src/gpu/**/*.test.ts",
+    "packages/sdk-browser/src/visibility/**/*.test.ts",
+    "packages/sdk-browser/src/post/**/*.test.ts",
+    "packages/sdk-browser/src/placement/**/*.test.ts",
+    "packages/sdk-browser/src/diagnostic/**/*.test.ts",
+    "packages/sdk-browser/src/scene/**/*.test.ts",
+    "packages/sdk-browser/src/api/**/*.test.ts",
+    "packages/sdk-browser/src/camera/**/*.test.ts",
+    "packages/sdk-browser/src/compiler/**/*.test.ts",
+    "packages/sdk-browser/src/wasm/**/*.test.ts",
+    "packages/sdk-browser/src/measurement/**/*.test.ts"
+  ],
+  "exclude": ["**/node_modules/**", "**/target/**", "tests/fixtures/public"]
+}

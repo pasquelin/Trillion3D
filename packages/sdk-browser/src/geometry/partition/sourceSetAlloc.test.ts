@@ -5,7 +5,9 @@
 // makes none either, and what the set alone asks against nothing: a whole frame is past the
 // optimiser's inlining budget, and a call it then leaves out of one frame and not of the other
 // boxes the number it returns — bytes of the compiler, not of the code, that would read on one
-// side alone. An ask on its own is inlined whole, on both sides alike.
+// side alone. An ask on its own stays within that budget; the two sides' asks share their call
+// sites (`asksOf`), which the set's then make polymorphic — two shapes, which the optimiser still
+// inlines — measured red with a real 16 bytes and green 10/10 under load.
 import { grown, SAMPLES } from '../../../../math/src/heapGrowth.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
