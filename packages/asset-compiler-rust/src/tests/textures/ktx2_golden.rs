@@ -47,9 +47,7 @@ fn ktx2_texture_previews_match_their_golden_expected_json() {
 fn regenerate_the_ktx2_fixture() {
     let dir = golden_dir("ktx2");
     let bin = scene_bytes();
-    fs::write(dir.join("scene.bin"), &bin).expect("binary");
-    let gltf = serde_json::to_vec_pretty(&scene(bin.len())).expect("glTF");
-    fs::write(dir.join("scene.gltf"), &gltf).expect("scene");
+    write_scene(&dir, "scene", &bin, &scene(bin.len()));
     write_expected(&dir, previews_digest(&dir, "scene"), CASE, RULE);
 }
 

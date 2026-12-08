@@ -208,6 +208,13 @@ pub(super) fn write_expected(dir: &Path, mut expected: Value, case: &str, rule: 
     println!("fixture written to {}", dir.display());
 }
 
+/// Writes the glTF scene `name` of a fixture that regenerates into `dir`: its binary, then its JSON.
+pub(super) fn write_scene(dir: &Path, name: &str, bin: &[u8], gltf: &Value) {
+    fs::write(dir.join(format!("{name}.bin")), bin).expect("binary");
+    let text = serde_json::to_vec_pretty(gltf).expect("glTF");
+    fs::write(dir.join(format!("{name}.gltf")), &text).expect("scene");
+}
+
 /// The glTF material of this name, in a compiled scene.
 pub(crate) fn material<'a>(gltf: &'a Value, name: &str) -> &'a Value {
     gltf["materials"]
