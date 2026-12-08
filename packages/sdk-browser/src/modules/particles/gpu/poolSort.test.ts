@@ -55,6 +55,12 @@ function frame(
   return { dispatches, draws: step.draw(pools, { ...view, world: WORLD, eye: [1, 2, 3] }) }
 }
 
+/** The labels of the lists the draw groups `gpu` made bind, a sorted pool's: in the order made. */
+const listsBound = (gpu: ReturnType<typeof fakeDevice>) =>
+  gpu.bindGroups
+    .filter((g) => [...g.entries].length === 7)
+    .map((g) => ([...g.entries][6].resource as { buffer: GPUBuffer }).buffer.label)
+
 /** The entry points set and the dispatches of `gpu`'s last compute pass. */
 const lastPass = (gpu: ReturnType<typeof fakeDevice>) =>
   gpu.computePasses
@@ -98,11 +104,7 @@ test('a sorted pool is sorted after the steps and drawn from its list; a plain o
     'far to near: the sorted pool is the farther',
   )
   // The sorted pool's group binds its list.
-  const groups = gpu.bindGroups.filter((g) => [...g.entries].length === 7)
-  const lists = groups.map(
-    (g) => ([...g.entries][6].resource as { buffer: GPUBuffer }).buffer.label,
-  )
-  assert.ok(lists.some((label) => label.endsWith(' sorted')))
+  assert.ok(listsBound(gpu).some((label) => label.endsWith(' sorted')))
   // Its words: the eye from the pool's anchor, the view's axis, its capacity.
   const [steps] = gpu.writes.filter(({ buffer }) => buffer.label.endsWith(' steps')).slice(-1)
   const bytes = writtenBytes(steps)
@@ -160,11 +162,7 @@ test('a pool sorted once drawn binds its list; many pools grow the slots, its gr
   )
   for (let i = 0, listed = 0; i < 8 && !listed; i++, await tick())
     listed = frame(gpu, step, [late]).draws
-  const bound = () =>
-    gpu.bindGroups
-      .filter((g) => [...g.entries].length === 7)
-      .map((g) => ([...g.entries][6].resource as { buffer: GPUBuffer }).buffer.label)
-  assert.ok(bound().at(-1)!.endsWith(' sorted'), 'its draw group made again on its list')
+  assert.ok(listsBound(gpu).at(-1)!.endsWith(' sorted'), 'its draw group made again on its list')
   // Twenty pools stepping: the slots' buffer grows, every group over it made again.
   const crowd = Array.from({ length: 20 }, () => pool())
   const sorts = () => gpu.bindGroups.filter((g) => g.label?.endsWith(' sort')).length
