@@ -25,6 +25,8 @@ const direction = (tree: ReturnType<typeof createTransformTree>, node: number, v
   nodeWorldDirection(out, tree, node, viewer)
   return [...out]
 }
+/** Whether `d` points along -z. */
+const alongMinusZ = (d: number[]) => close(d[0], 0) && close(d[1], 0) && close(d[2], -1)
 
 test('camera lookAt: the view direction (-z) points toward the target', () => {
   const tree = createTransformTree(4)
@@ -32,7 +34,7 @@ test('camera lookAt: the view direction (-z) points toward the target', () => {
   updateNodeMatrixWorld(tree, camera, true) // pose the camera at the origin first
   lookAtNode(tree, camera, 0, 0, -10, UP, true)
   const d = direction(tree, camera, true)
-  assert.ok(close(d[0], 0) && close(d[1], 0) && close(d[2], -1))
+  assert.ok(alongMinusZ(d))
 })
 
 test('object lookAt: the presented direction (+z) points toward the target, opposite the camera for the same aim', () => {
@@ -40,7 +42,7 @@ test('object lookAt: the presented direction (+z) points toward the target, oppo
   const target = addTransformNode(tree)
   lookAtNode(tree, target, 0, 0, -10, UP, false)
   const d = direction(tree, target, false)
-  assert.ok(close(d[0], 0) && close(d[1], 0) && close(d[2], -1))
+  assert.ok(alongMinusZ(d))
 })
 
 test('lookAt: the eye already on the target does not throw, the z axis falls back to (0,0,1)', () => {
@@ -67,7 +69,7 @@ test("lookAt under a rotated parent: the local rotation removes the parent's", (
   lookAtNode(tree, child, 0, 0, -10, UP, true)
   const d = direction(tree, child, true)
   // Despite the parent's half-turn, the camera world direction still aims at -z.
-  assert.ok(close(d[0], 0) && close(d[1], 0) && close(d[2], -1), `direction: ${d}`)
+  assert.ok(alongMinusZ(d), `direction: ${d}`)
 })
 
 test('lookAt under a zero-scale parent: does not throw (writeColumnRotation divides by a column length, not by scale)', () => {
