@@ -7,13 +7,18 @@ import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldF
 import type { AtlasState } from './atlasState.ts'
 import { measure } from './objectTable.ts'
 import { CACHE_FULL, CACHE_STATIC, createObjectTracker } from './objectTracker.ts'
-import { atlas, field, IDENTITY, type Root } from './objectTracker.fixture.ts'
+import { atlas, field, IDENTITY, rootAt, type Root } from './objectTracker.fixture.ts'
+
+/** A root of mesh `mesh` at `x`, `hidden` or shown. */
+const at = (x: number, mesh = 0, hidden = false) => ({
+  mesh,
+  hidden,
+  world: { elements: Float64Array.from(IDENTITY, (v, k) => (k === 12 ? x : v)) },
+})
 
 /** A root at `x` metres, its box 2 metres wide, and the tracker that placed it, nothing left to take. */
 function placed(x = 0) {
-  const elements = new Float64Array(IDENTITY)
-  elements[12] = x
-  const root = { mesh: 0, world: { elements }, worldAt: 0 } as Root & { worldAt: number }
+  const root = rootAt(x) as Root & { worldAt: number }
   const tracker = createObjectTracker(new Map([[0, [field]]]), atlas)
   const moving = { now: false }
   const roots = [root]
@@ -104,12 +109,7 @@ test('the regions taken stay as they are while the placement moves on', () => {
 })
 
 test('placements moved in one frame each keep their own box', () => {
-  const at = (x: number) => {
-    const elements = new Float64Array(IDENTITY)
-    elements[12] = x
-    return { mesh: 0, world: { elements }, worldAt: 0 } as Root & { worldAt: number }
-  }
-  const roots = [at(0), at(10), at(20)]
+  const roots = [0, 10, 20].map((x) => rootAt(x) as Root & { worldAt: number })
   const tracker = createObjectTracker(new Map([[0, [field]]]), atlas)
   tracker.sync(roots, () => false, 0, 1e9)
   for (const root of roots) {
@@ -129,10 +129,6 @@ test('placements moved in one frame each keep their own box', () => {
 })
 
 test('a placement whose rank changes names its box, where the object grid named it by the old one', () => {
-  const at = (x: number) => ({
-    mesh: 0,
-    world: { elements: Float64Array.from(IDENTITY, (v, k) => (k === 12 ? x : v)) },
-  })
   const tracker = createObjectTracker(new Map([[0, [field]]]), atlas)
   const kept = at(0)
   tracker.sync([kept], () => false, 0, 1e9)
@@ -164,12 +160,7 @@ test('a mesh that took a mip names the regions of its shown placements, and none
     } as unknown as AtlasState,
   )
   // Mesh 0 placed at 1 m, 100 m and, hidden, at 300 m; mesh 1 at 500 m.
-  const at = (mesh: number, x: number, hidden = false) => ({
-    mesh,
-    hidden,
-    world: { elements: Float64Array.from(IDENTITY, (v, k) => (k === 12 ? x : v)) },
-  })
-  tracker.sync([at(0, 1), at(0, 100), at(0, 300, true), at(1, 500)], () => false, 0, 1e9)
+  tracker.sync([at(1), at(100), at(300, 0, true), at(500, 1)], () => false, 0, 1e9)
   tracker.takeModified()
   tracker.noteRefined(new Set([0]))
   const boxes = tracker.takeModified()[CACHE_STATIC]
