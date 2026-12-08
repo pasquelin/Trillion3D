@@ -222,7 +222,7 @@ test('its rows are hidden at its destroy, before any reconcile', async () => {
 })
 
 test('a session refusing its cells now keeps its rank until it takes them, asked again', async () => {
-  const { joins, session, members, calls, second } = await joinedTwice()
+  const { joins, session, members, first, calls, second } = await joinedTwice()
   const leave = session.leavePartitions!
   session.leavePartitions = () => {
     throw new Error('a capture is under way')
