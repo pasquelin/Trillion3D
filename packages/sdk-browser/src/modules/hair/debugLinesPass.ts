@@ -1,3 +1,4 @@
+import { KEEP_ALPHA } from '../../materials/surface/materialBlending.ts'
 import { DISPLAY_FORMAT } from '../../scene/targetFormats.ts'
 import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
 import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
@@ -209,7 +210,7 @@ function linePipelines(device: GPUDevice) {
             format: DISPLAY_FORMAT,
             blend: {
               color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' },
-              alpha: { srcFactor: 'zero', dstFactor: 'one' },
+              alpha: KEEP_ALPHA,
             },
           },
         ],
