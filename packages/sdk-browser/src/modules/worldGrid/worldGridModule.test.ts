@@ -11,17 +11,12 @@ import type { PartitionGrid } from '../../../../sdk-core/src/scene/core/tablePar
 import { worldGrid } from '../../api/partitionFamily.ts'
 import { families } from '../../session/host/families.ts'
 import { loadedModel } from '../../session/world/models/models.fixture.ts'
-import { node } from './partitionCode.fixture.ts'
+import { mainGrid, node } from './partitionCode.fixture.ts'
 import { partitionWorld } from './worldGridModule.fixture.ts'
 
 /** A model whose partition holds one main grid of a compiled range of 192 m. */
 function gridModel() {
-  const grids: PartitionGrid[] = [
-    {
-      ...{ cell: 64, range: 192, priority: 0, level: 0, blocks: false, files: true },
-      ...{ main: true, flat: true, name: 'MainPartition' },
-    },
-  ]
+  const grids: PartitionGrid[] = [{ ...mainGrid(), name: 'MainPartition' }]
   return { grids, model: loadedModel([], { partitions: [{ grids }] }).loaded }
 }
 
