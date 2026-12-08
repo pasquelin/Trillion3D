@@ -8,7 +8,6 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { NO_INDEX } from '../../../../math/src/constants.ts'
 import { EVENT } from '../../../../sdk-core/src/physics/layout.ts'
-import { eventsAt, resultWords } from '../protocol.ts'
 import { idleTick } from '../worker.fixture.ts'
 import { cloth, heard, scene, typesOf, type World } from './budgetCarry.fixture.ts'
 import { crate, liveOptions } from './liveOptions.fixture.ts'
@@ -72,9 +71,7 @@ test('a leave a session’s end tells that writes the envelopes opens no second 
     a.physics!.on('leave', () => void (physics.handle.budget.bodies = 64))
     world.frame(1 / 60)
     const session = physics.session()!
-    const words = new Uint32Array(resultWords(physics.budget))
-    words.set([EVENT.begin, session.engineIdOf(a), session.engineIdOf(b)], eventsAt(physics.budget))
-    workers[0].onmessage({ data: { ...idleTick, buffer: words.buffer, events: 1 } })
+    world.tick([], [[EVENT.begin, session.engineIdOf(a), session.engineIdOf(b)]], false, 0)
     physics.handle.budget.bodies = 16
     assert.equal(workers.length, 2, 'one session opened')
     assert.deepEqual(world.ended(), [0])
@@ -158,9 +155,7 @@ test('turned off by a leave a session’s end tells, the physics lets the ended 
     a.physics!.on('leave', () => void (physics.handle.enabled = false))
     world.frame(1 / 60)
     const session = physics.session()!
-    const words = new Uint32Array(resultWords(physics.budget))
-    words.set([EVENT.begin, session.engineIdOf(a), session.engineIdOf(b)], eventsAt(physics.budget))
-    workers[0].onmessage({ data: { ...idleTick, buffer: words.buffer, events: 1 } })
+    world.tick([], [[EVENT.begin, session.engineIdOf(a), session.engineIdOf(b)]], false, 0)
     physics.handle.budget.bodies = 16
     assert.equal(physics.handle.enabled, false)
     assert.equal(workers.length, 1, 'none opened')
