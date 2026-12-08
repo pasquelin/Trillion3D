@@ -9,6 +9,12 @@ pub(crate) fn close<T: Real + PartialOrd>(found: &[T], wanted: &[T], within: T) 
             .zip(wanted)
             .all(|(&a, &b)| (a - b).abs() < within)
 }
+
+/// Do two normals look alike to the millionth?
+pub(crate) fn alike_normals(found: [f32; 3], wanted: [f32; 3]) -> bool {
+    close(&found, &wanted, 1e-6)
+}
+
 pub(super) fn fixture() -> (PathBuf, Options) {
     fixture_named("mesh.gltf", "mesh.bin")
 }
