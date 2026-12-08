@@ -1,9 +1,9 @@
 //! A hit shades with the texture coordinate, the shading normal and the colour of the corners it
 //! lies between: the cut's triangles keep them, the file closes with them.
-use super::cluster;
+use super::triangle_tree;
 use crate::ray_tracing::abi::*;
 use crate::ray_tracing::encode::encode;
-use crate::ray_tracing::tree::{primitive_tree, PrimitiveTree, Traced};
+use crate::ray_tracing::tree::{PrimitiveTree, Traced};
 use crate::support::le::u32_at;
 use trillion3d_page_codec::encode::Attribute;
 use trillion3d_page_codec::{FLAG_COLOR, FLAG_NORMAL, FLAG_UV, FLAG_UV1, FLAG_UV6};
@@ -14,16 +14,6 @@ fn attribute(flag: u32, width: usize, values: Vec<f32>) -> Attribute {
         width,
         values,
     }
-}
-
-/// The tree of one unit right triangle of the z = 0 plane, one cluster, carrying `carried`, traced
-/// as `traced`.
-fn triangle_tree(carried: &[&Attribute], traced: Traced) -> PrimitiveTree {
-    let positions = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
-    let dag = [cluster(vec![0, 1, 2], (0.0, f64::INFINITY), false)];
-    primitive_tree(&positions, carried, &dag, traced)
-        .expect("a tree")
-        .expect("a triangle")
 }
 
 /// The flags of the first record of the file `bytes`.
