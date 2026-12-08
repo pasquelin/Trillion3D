@@ -59,6 +59,12 @@ function joiningOf(
   return { rt, pages }
 }
 
+/** Rasters that prepare at once, each key asked of them kept in `asked`. */
+const preparedAsking = (asked: number[]) => ({
+  of: (key: number) => (asked.push(key), { prepare: () => Promise.resolve() }),
+  displaced: () => ({ prepare: () => Promise.resolve() }),
+})
+
 test("an object whose class compiles has not entered: it does, with its imprints, once the image's and the imprints' class landed", async () => {
   const image = new Map<number, ReturnType<typeof pending>>(),
     imprints = new Map<number, ReturnType<typeof pending>>()
@@ -171,10 +177,7 @@ test('a source wearing a record a value written in place holds reads its classes
     ...{ vertexColors: true, flatShading: false, twoSided: false },
   })
   const asked: number[] = []
-  const { rt, pages } = joiningOf(table, maps, coloured, {
-    of: (key: number) => (asked.push(key), { prepare: () => Promise.resolve() }),
-    displaced: () => ({ prepare: () => Promise.resolve() }),
-  })
+  const { rt, pages } = joiningOf(table, maps, coloured, preparedAsking(asked))
   const gate = objectClassesCompiled(rt, pages)
   assert.equal(await settledNow(gate), false, 'it waits on the hold')
   assert.deepEqual(
@@ -213,10 +216,7 @@ test('a source wearing a graph the device refused is refused its entry at once, 
   table.surface(cut, maps)
   assert.equal(table.holding, true)
   const asked: number[] = []
-  const { rt, pages } = joiningOf(table, maps, cut, {
-    of: (key: number) => (asked.push(key), { prepare: () => Promise.resolve() }),
-    displaced: () => ({ prepare: () => Promise.resolve() }),
-  })
+  const { rt, pages } = joiningOf(table, maps, cut, preparedAsking(asked))
   // Its program refused alone, for good, as a rebuild's verdict marks it (`refusedFor`).
   const program = graphRastersOf([cut])
   assert.ok(program.pixelPrograms.length, 'its graph cuts')
