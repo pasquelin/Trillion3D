@@ -1,7 +1,7 @@
 import { DEPTH_WRITTEN_WHOLE } from '../../scene/targetFormats.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { fullscreenDescriptor, preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
-import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
+import { sequentialGroup } from '../../gpu/core/computeBindings.ts'
 import { MARKED_DEPTH_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { boundGroups } from '../../gpu/bind/boundGroups.ts'
 import type { MarkedDepthTargets } from './markedDepthTargets.ts'
@@ -45,15 +45,12 @@ const groups = (withPlacements: boolean) =>
   boundGroups<GPUTextureView, GPUTextureView, GPUBuffer, GPUBuffer>(
     1,
     (device, pipeline, ids, drawn, pages, placements) =>
-      device.createBindGroup({
-        layout: pipeline.getBindGroupLayout(0),
-        entries: sequentialEntries([
-          ids,
-          drawn,
-          { buffer: pages },
-          ...(withPlacements ? [{ buffer: placements }] : []),
-        ]),
-      }),
+      sequentialGroup(device, pipeline.getBindGroupLayout(0), [
+        ids,
+        drawn,
+        { buffer: pages },
+        ...(withPlacements ? [{ buffer: placements }] : []),
+      ]),
   )
 
 /** The groups of the two pipelines over one session's inputs. */

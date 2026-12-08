@@ -4,7 +4,7 @@ import {
   type PreparedPipeline,
   UNCULLED_TRIANGLES,
 } from '../../lighting/deferred/fullscreen.ts'
-import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
+import { sequentialGroup } from '../../gpu/core/computeBindings.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
 import { followLanding, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../why/names.ts'
@@ -55,11 +55,7 @@ export const screenPassGroup = (
   pipeline: GPUComputePipeline | GPURenderPipeline,
   resources: readonly GPUBindingResource[],
   index = 0,
-) =>
-  device.createBindGroup({
-    layout: pipeline.getBindGroupLayout(index),
-    entries: sequentialEntries(resources),
-  })
+) => sequentialGroup(device, pipeline.getBindGroupLayout(index), resources)
 
 /** The display image a screen pass draws over, and its descriptor: written in place by each pass,
  *  the image let go once the pass is encoded — the record outlives the session. */
