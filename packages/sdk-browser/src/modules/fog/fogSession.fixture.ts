@@ -10,7 +10,8 @@ import { FOG_SPHERE_SLOT } from '../../lighting/fog/localLayout.ts'
 import { HEIGHT_FOG_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import type { EngineContext } from '../../session/engine/types.ts'
 import type { FakeBuffer } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import { at, later } from './fogSphereView.fixture.ts'
+import { later } from './fogSphereView.fixture.ts'
+import { translationList } from '../../../../math/src/matrix/matrix4.fixture.ts'
 import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 
 /** The label of the buffer of the local volumes' lists over each tile (`useFogSphereTiles`), written
@@ -38,7 +39,7 @@ export function fogSession(
   const volumes = createSceneFogSphereStore()
   const session = litSession({ ...context, sceneFogSphere: volumes })
   if (fog) session.rt.context.sceneLights!.setEnvironment({ exposure: 1, fog })
-  const add = () => void volumes.add({ id: 'a', matrix: at(0, 2, -12) })
+  const add = () => void volumes.add({ id: 'a', matrix: translationList(0, 2, -12) })
   if (volume) add()
   const { gpu } = session
   return {

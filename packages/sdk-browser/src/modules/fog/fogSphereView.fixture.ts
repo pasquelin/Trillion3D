@@ -11,7 +11,6 @@ import { viewProj } from '../../frame/backend/helpers.ts'
 import { LIGHT_BUFFER_AT } from '../../frame/backend/state/lightBufferLayout.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { encodeFogSphere, prepareFogSphere } from './encodeFogSphere.ts'
-import { translationList } from '../../../../math/src/matrix/matrix4.fixture.ts'
 import { sunLight } from '../../../../sdk-core/src/scene/light/store.fixture.ts'
 
 /** A store holding a sun of colour `[1, 0.5, 0.25]`, intensity 4, going down and a little toward +x. */
@@ -21,8 +20,6 @@ export function sunStore() {
   return store
 }
 
-/** The matrix of a volume at `(x, y, z)`. */
-export { translationList as at }
 /** Lets the passes asked off the frame settle. */
 export const later = () => new Promise((resolve) => setTimeout(resolve, 20))
 
