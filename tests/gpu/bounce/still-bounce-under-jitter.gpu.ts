@@ -14,6 +14,7 @@ import {
   type PageProofResult,
 } from '../../kit/device/enginePageProof.ts'
 import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
+import { assertJittered } from './underJitter.ts'
 import type { run } from './stillBounceUnderJitterPage.ts'
 
 test('a still view’s bounce keeps under the antialiasing’s jitter the grain it has in steady frames', async () => {
@@ -24,10 +25,7 @@ test('a still view’s bounce keeps under the antialiasing’s jitter the grain 
   assertSoundProof(result)
   const { held, frames, steady, jittered } = result
   console.log(JSON.stringify({ steady, jittered }))
-  assert.equal(held, true)
-  assert.deepEqual([steady.frames, jittered.frames], [frames, frames])
-  assert.equal(steady.jitters, 0, 'the steady frames are drawn without a jitter')
-  assert.ok(jittered.jitters >= 8, `the antialiasing's own jitter: ${jittered.jitters} offsets`)
+  assertJittered(held, steady, jittered, frames)
   assert.ok(steady.grain > 0, 'the bounce has a grain')
   const [least, greatest] = [minOf(steady.batches), maxOf(steady.batches)]
   assert.ok(
