@@ -182,15 +182,17 @@ test('the pool clears the indirection, marks the cells, puts the probes back, th
   )
 })
 
+/** A view of a texture of `side` × `side` texels of `format` on `device`, bound as a texture. */
+const textureView = (device: GPUDevice, side: number, format: GPUTextureFormat) =>
+  device
+    .createTexture({ size: [side, side, 1], format, usage: GPUTextureUsage.TEXTURE_BINDING })
+    .createView()
+
 test('every image marks the cells it reads in a pass of its own, their probes counted on the GPU', async () => {
   const floor = await floorProbes(false)
   const { gpu, probes, encoder } = floor
-  const texture = (format: GPUTextureFormat) =>
-    gpu.device
-      .createTexture({ size: [64, 64, 1], format, usage: GPUTextureUsage.TEXTURE_BINDING })
-      .createView()
   const surface = createMarkSurface()
-  surface.depth = texture('depth32float')
+  surface.depth = textureView(gpu.device, 64, 'depth32float')
   surface.view = gpu.device.createBuffer({ size: 256, usage: GPUBufferUsage.UNIFORM })
   surface.size = [64, 64]
   // Nothing is counted yet: the pool holds no probe.
@@ -222,16 +224,12 @@ test('every image marks the cells it reads in a pass of its own, their probes co
 test('an image that cast view probes marks the cells from their points, not from the pixels it drew', async () => {
   const floor = await floorProbes(false)
   const { gpu, probes, encoder } = floor
-  const view = (format: GPUTextureFormat) =>
-    gpu.device
-      .createTexture({ size: [8, 8, 1], format, usage: GPUTextureUsage.TEXTURE_BINDING })
-      .createView()
   const surface = createMarkSurface()
-  surface.depth = view('depth32float')
+  surface.depth = textureView(gpu.device, 8, 'depth32float')
   surface.view = gpu.device.createBuffer({ size: 256, usage: GPUBufferUsage.UNIFORM })
   surface.size = [64, 64]
   surface.probes = {
-    info: view('rgba32float'),
+    info: textureView(gpu.device, 8, 'rgba32float'),
     counts: gpu.device.createBuffer({ size: 4, usage: GPUBufferUsage.STORAGE }),
     uniform: 16,
     maxAdaptive: 4,
