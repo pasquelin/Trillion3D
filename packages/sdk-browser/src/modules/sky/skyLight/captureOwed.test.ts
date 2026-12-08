@@ -154,7 +154,7 @@ test('a program landing while a barrier waits is awaited too: the barrier ends o
   oweCubes(state, 'change')
   assert.equal(cubesAwaited(state, true, BARRIER), true, 'the read begins on the change')
   // Its images step the capture until the cube that holds the change is the ready one…
-  const frames = framesTillPaid(state)
+  framesTillPaid(state)
   // … and a program lands in the last of them, before the barrier's next answer.
   restartCube(state)
   const landed = state.changes

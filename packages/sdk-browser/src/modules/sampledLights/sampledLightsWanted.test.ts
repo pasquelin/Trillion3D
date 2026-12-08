@@ -8,12 +8,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
-import {
-  draw,
-  drawnNeverLoading,
-  litSession,
-  servedFamily,
-} from '../../frame/slots/passSlot.fixture.ts'
+import { drawnNeverLoading, litSession, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 import { SAMPLED_LIGHTS_SLOT } from './engine.ts'
 import { loadSampledLightsCode } from './kit.fixture.ts'
 import { createSampledLightsGate } from './world/engine.ts'

@@ -5,7 +5,7 @@
 // that bears it touching it, never held over it. On the committed module.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { block, lowestOf, STEP, type World } from './ragdollBehaviour.fixture.ts'
+import { block, lowestOf, STEP } from './ragdollBehaviour.fixture.ts'
 import {
   boxAt,
   boxUnder,

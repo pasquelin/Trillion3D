@@ -102,7 +102,7 @@ test('forgotten, its rows are sent the session before the next frame, its world 
 })
 
 test('destroyed while no session runs, or before any world drew it, its rank is given back', async () => {
-  const { models, joins, session, members, first, second } = await joinedTwice()
+  const { models, joins, members, first, second } = await joinedTwice()
   // The session is gone — a lost device, an option —: the world forgets it all the same.
   second.destroy()
   members.delete(second)
@@ -139,7 +139,7 @@ test('a session that closes lets go of the cells it holds of a model destroyed, 
 })
 
 test('a placement destroyed while a session opens on it is handed to that session, never parked untold', async () => {
-  const { joins, session, members, first, calls, second } = await joinedTwice()
+  const { joins, session, members, calls, second } = await joinedTwice()
   // The plan of a session that opens on both; the placement is destroyed, and a frame runs
   // before the session opened.
   joins.opened(members)
@@ -222,7 +222,7 @@ test('its rows are hidden at its destroy, before any reconcile', async () => {
 })
 
 test('a session refusing its cells now keeps its rank until it takes them, asked again', async () => {
-  const { joins, session, members, first, calls, second } = await joinedTwice()
+  const { joins, session, members, calls, second } = await joinedTwice()
   const leave = session.leavePartitions!
   session.leavePartitions = () => {
     throw new Error('a capture is under way')

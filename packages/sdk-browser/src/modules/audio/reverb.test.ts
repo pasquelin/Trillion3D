@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import type { SoundReverb } from '../../../../sdk-core/src/modules/audio/soundSettings.ts'
 import { audioWorld, loopingAt } from './audioWorld.fixture.ts'
-import { FakeContext, asContext, seconds } from './fakeAudio.fixture.ts'
+import { FakeContext, asContext } from './fakeAudio.fixture.ts'
 import { ReverbUnit } from './reverb.ts'
 import { tailOf as drawnTail } from './reverbTail.ts'
 
