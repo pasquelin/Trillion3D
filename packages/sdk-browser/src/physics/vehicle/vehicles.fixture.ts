@@ -118,6 +118,18 @@ export interface Machine {
   wheels: readonly (readonly [number, number, number, number, number])[]
 }
 
+/** An axle of a machine's at `z`, a metre to either side, `height` from its body's centre, its
+ *  tyres of `radius` and `width` (`Machine.wheels`). */
+export const axle = (z: number, height: number, radius: number, width: number) =>
+  [-1, 1].map((x) => [x, height, z, radius, width] as const)
+/** A 4×2 rigid truck of 18 t laden, on 315/80 R22.5 tyres, 0.52 m rolling (the size's standard
+ *  dimensions), its wheelbase 4.8 m, singles in front and twin tyres at the driven rear. */
+export const TRUCK: Machine = {
+  size: [2.5, 1.2, 7],
+  mass: 18000,
+  wheels: [...axle(-2.4, -0.9, 0.52, 0.32), ...axle(2.4, -0.9, 0.52, 0.62)],
+}
+
 /**
  * A car of `machine` on `rig`, facing −z, its body placed at `x, z` resting on its first wheel's
  * radius on flat ground at `y`. `options` goes over its spec.
