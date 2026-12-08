@@ -39,7 +39,7 @@ import {
   resolveFogScreenSpaceScattering,
 } from '../scene/core/fogScreenSpace.ts'
 import { mergeModuleParts, resolveModuleOption } from '../modules/descriptor.ts'
-import type { JsonSchemaProperty } from './types.ts'
+import { everyField } from './schemaFields.fixture.ts'
 
 const RULED = {
   sun: [SUN_LIGHT_RULES, LIGHT_SHAFT_LIGHT_RULES, CLOUD_SHADOW_LIGHT_RULES],
@@ -50,16 +50,6 @@ const RULED = {
 
 /** The atmosphere of a scene that names none of its fields: every default. */
 const ATMOSPHERE_DEFAULTS = validateSceneAtmosphere(true)
-
-/** Every property of `fields`, nested ones by their path. */
-const everyField = (
-  fields: Record<string, JsonSchemaProperty>,
-  at = '',
-): [string, JsonSchemaProperty][] =>
-  Object.entries(fields).flatMap(([name, field]) => [
-    [`${at}${name}`, field] as [string, JsonSchemaProperty],
-    ...everyField(field.properties ?? {}, `${at}${name}.`),
-  ])
 
 test('every field of every sky part has a meaning, its kind and the part’s default', () => {
   for (const [part, fields] of Object.entries(SKY_SCHEMA))
