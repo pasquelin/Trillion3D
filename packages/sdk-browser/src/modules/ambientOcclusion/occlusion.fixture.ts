@@ -7,6 +7,7 @@ import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { probesRuntime } from '../../lighting/deferred/viewProbesRuntime.fixture.ts'
 import { beginCamera } from '../../frame/backend/state/previousCamera.ts'
 import { encodeAmbientOcclusion } from './frame.ts'
+import { lastWordsAt } from '../../lighting/deferred/viewProbesRuntime.fixture.ts'
 
 /** The frames of a view with no global illumination on (the bounce off) unless `bounce` says so, drawn until the occlusion's
  *  programs have compiled. */
@@ -44,10 +45,7 @@ export async function occlusionRuntime(options: Record<string, unknown> = {}, bo
     throw new Error('the occlusion never drew')
   }
   /** The mode and the share the lighting was last told: the two words of the view uniform's `views`. */
-  const applied = () => {
-    const last = made.h.writes.filter((w) => w.offset === (VIEW_LAYOUT.at.views + 1) * 4).at(-1)
-    return last ? [...new Float32Array(last.data as ArrayLike<number>)] : []
-  }
+  const applied = () => lastWordsAt(made.h, VIEW_LAYOUT.at.views + 1)
   const labels = () => made.h.draws.map((d) => String(d.pipeline.label).split(' ').at(-1))
   return { ...made, camera, encode, applied, labels }
 }
