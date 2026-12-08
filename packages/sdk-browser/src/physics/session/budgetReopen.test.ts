@@ -7,21 +7,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { MIB } from '../../../../math/src/constants.ts'
 import { CAST_WORDS, EVENT } from '../../../../sdk-core/src/physics/layout.ts'
-import { box } from '../../../../sdk-core/src/world/geometry/basic.ts'
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
-import { Material } from '../../../../sdk-core/src/world/material/material.ts'
-import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { eventsAt, resultWords } from '../protocol.ts'
 import { idleTick } from '../worker.fixture.ts'
-import { liveOptions } from './liveOptions.fixture.ts'
-
-/** A dynamic crate added to `world`'s scene, made by its next frame. */
-function crate(world: Awaited<ReturnType<typeof liveOptions>>) {
-  const mesh = new Mesh(box(1, 1, 1), new Material('meshStandard'))
-  mesh.physics = { type: 'dynamic', gravityScale: 0 }
-  world.scene.add(mesh)
-  return mesh
-}
+import { crate, liveOptions } from './liveOptions.fixture.ts'
 
 /** Two crates made by a frame of `world`, `a` listening to its pairs with `b`, what it hears
  *  written down (`heard`); `meet()` a tick in which `a`'s body, as it stands, begins to touch
