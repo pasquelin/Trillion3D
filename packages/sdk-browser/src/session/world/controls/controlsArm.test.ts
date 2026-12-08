@@ -5,8 +5,9 @@ import assert from 'node:assert/strict'
 import { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
 import type { CharacterBody } from '../../../../../sdk-core/src/collision/characterSettings.ts'
 import { yawPitchQuaternion } from '../../../../../math/src/quaternion/quaternion.ts'
-import { fixtureDrag, fixtureSurface } from '../../../camera/controls/controls.fixture.ts'
-import { worldControlsHandle } from './controlsHandle.ts'
+import { fixtureDrag } from '../../../camera/controls/controls.fixture.ts'
+import { controlledWorld } from './controlsOnFloor.fixture.ts'
+import { round } from './controlsStanding.fixture.ts'
 import { floorPhysics } from '../characterSource.fixture.ts'
 
 /** The human's eye height over its feet, metres. */
@@ -24,30 +25,14 @@ type Asked = {
 /** A character standing on the floor fixture at the origin, looking down −z, its redraws and its
  *  arm's sweeps counted, and `live(seconds)` at 60 Hz. */
 function standing() {
-  const camera = new Camera('perspective')
-  camera.position.set(0, 3, 0)
-  const surface = fixtureSurface(400)
   const asked: Asked[] = []
   const probe: CharacterBody['probe'] = (from, to, radius, channel, answer) =>
     void asked.push({ from: Array.from(from), to: Array.from(to), radius, channel, answer })
-  let redraws = 0
-  const controls = worldControlsHandle(
-    'character',
-    () => camera,
-    surface.element,
-    () => redraws++,
-    floorPhysics(true, probe),
-  )
-  const live = (seconds: number) => {
-    for (let t = 0; t < seconds - 1e-9; t += 1 / 60) controls.update(1 / 60)
-  }
-  live(2)
-  return { camera, surface, controls, live, asked, redraws: () => redraws }
+  const world = controlledWorld('character', [0, 3, 0], floorPhysics(true, probe))
+  world.live(2)
+  return { ...world, asked }
 }
 
-/** Numbers rounded to the micrometre. */
-const round = (values: ArrayLike<number>) =>
-  Array.from(values, (v) => Math.round(v * 1e6) / 1e6 + 0)
 const at = (camera: Camera) => round(camera.position.toArray())
 
 test('the arm stands the camera `armLength` behind the eye along the view; the head turns it round', () => {
