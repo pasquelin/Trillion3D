@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import { setImmediate as tick } from 'node:timers/promises'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../../materials/texture/shaderRunMatrix.fixture.ts'
-import { drawScope } from './drawScope.fixture.ts'
+import { drawScope, rounded } from './drawScope.fixture.ts'
 import { runPoolSort } from '../../../gpu/sort/sortRun.fixture.ts'
 import { POOL_SORT_WORDS, poolScratchWords } from '../../../gpu/sort/sortWords.ts'
 import { mulberry32 } from '../../../../../math/src/sequence/random.ts'
@@ -82,8 +82,7 @@ function vertex(spec: Partial<ParticleEmitterSpec>, particles: ReturnType<typeof
     }),
   )
   const out = vs(v, 0)
-  const round = (x: number[]) => x.map((n) => Math.round(n * 1e5) / 1e5 + 0)
-  return { local: round(out.local), at: round(out.at), uv: round(out.frames ?? []) }
+  return { local: rounded(out.local), at: rounded(out.at), uv: rounded(out.frames ?? []) }
 }
 
 test('each particle stands across its way and the view, its half width its size', () => {
