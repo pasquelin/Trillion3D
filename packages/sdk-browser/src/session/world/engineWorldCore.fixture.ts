@@ -20,21 +20,21 @@ import { createWorldModules } from './worldModules.ts'
 import { Scene } from './scene.ts'
 import { pause } from '../../geometry/cluster/checked.ts'
 
-/** A canvas whose WebGPU context presents into a mock texture of `device`, in a document of no
+/** A canvas of `width` × `height` pixels shown at `css`, whose WebGPU context presents into a mock texture of `device`, in a document of no
  *  window that hears listeners as a page's does — a controller of the character or an avatar listens
  *  on it for the keys and the pointer lock —, nothing sending it any. Its textures are made as a
  *  page's are, by the device's own `createTexture` as the device was made (`ownTextureMakers`),
  *  however late the canvas is: never through the one the session's ledger follows, which counted
  *  each frame's as made and never destroyed. */
-export function canvasOf(device: GPUDevice) {
+export function canvasOf(device: GPUDevice, [width, height] = [64, 64], css = [width, height]) {
   const make = ownTextureMakers.get(device) ?? device.createTexture.bind(device)
   const context = {
     configure() {},
     unconfigure() {},
-    getCurrentTexture: () => make({ size: [64, 64], format: 'bgra8unorm', usage: 16 }),
+    getCurrentTexture: () => make({ size: [width, height], format: 'bgra8unorm', usage: 16 }),
   }
   return {
-    ...{ nodeName: 'CANVAS', width: 64, height: 64, clientWidth: 64, clientHeight: 64 },
+    ...{ nodeName: 'CANVAS', width, height, clientWidth: css[0], clientHeight: css[1] },
     style: {},
     addEventListener() {},
     removeEventListener() {},
