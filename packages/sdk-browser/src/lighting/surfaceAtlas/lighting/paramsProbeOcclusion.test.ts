@@ -3,8 +3,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { LIGHTING_FLAG, LIGHTING_PARAMS } from './layout.ts'
-import { shapeOf, sizesOf, writeLightingParams } from './params.ts'
-import { lightingImage, lightingSettings as settings } from './params.fixture.ts'
+import { shapeOf, sizesOf } from './params.ts'
+import { lightingImage, lightingSettings as settings, writtenWords } from './params.fixture.ts'
 import { WORD_LIGHT_FORMAT } from '../../../gpu/core/lightAtlasFormat.ts'
 
 // The occlusion reads the radiosity's rays through the triangles, which a project asks for: off by
@@ -40,13 +40,7 @@ test('the image’s flag is on only where the shape asks for the occlusion and t
     values: typeof settings,
     tracedRadiosity: boolean,
   ): { flag: number; strength: number } => {
-    const words = new Uint32Array(LIGHTING_PARAMS.words)
-    writeLightingParams(
-      words,
-      shapeOf(values, 1024, false, WORD_LIGHT_FORMAT),
-      values,
-      lightingImage({ tracedRadiosity }),
-    )
+    const words = writtenWords(values, lightingImage({ tracedRadiosity }))
     return {
       flag: words[LIGHTING_PARAMS.at.flags] & LIGHTING_FLAG.probeOcclusion,
       strength: new Float32Array(words.buffer)[LIGHTING_PARAMS.at.probeOcclusionStrength],

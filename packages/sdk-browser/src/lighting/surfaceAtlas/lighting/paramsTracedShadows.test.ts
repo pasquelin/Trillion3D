@@ -2,9 +2,9 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { LIGHTING_FLAG, LIGHTING_PARAMS, tracedShadowWords } from './layout.ts'
-import { sameShape, shapeOf, tracedRaysFit, writeLightingParams } from './params.ts'
-import { lightingImage, lightingSettings as settings } from './params.fixture.ts'
+import { LIGHTING_FLAG, tracedShadowWords } from './layout.ts'
+import { sameShape, shapeOf, tracedRaysFit } from './params.ts'
+import { flagWritten, lightingImage, lightingSettings as settings } from './params.fixture.ts'
 import { WORD_LIGHT_FORMAT } from '../../../gpu/core/lightAtlasFormat.ts'
 import { maxOf } from '../../../../../math/src/sequence/lists.ts'
 
@@ -97,16 +97,12 @@ test('the coloured atlas doubles the masks, two bytes a texel: 32 words a light 
 })
 
 test('the adaptive tracing, which lets a trace answer a quad of texels, is the scene’s triangles’: the shadows traced through the distance fields never have it', () => {
-  const flagOf = (fieldShadows: boolean) => {
-    const words = new Uint32Array(LIGHTING_PARAMS.words)
-    writeLightingParams(
-      words,
-      shapeOf(settings, 1024, false, WORD_LIGHT_FORMAT),
-      { ...settings, surfaceAtlasDirectLightingHardwareRayTracingAdaptiveShadowTracing: true },
+  const flagOf = (fieldShadows: boolean) =>
+    flagWritten(
+      LIGHTING_FLAG.adaptiveShadowTracing,
+      { surfaceAtlasDirectLightingHardwareRayTracingAdaptiveShadowTracing: true },
       lightingImage({ fieldShadows }),
     )
-    return words[LIGHTING_PARAMS.at.flags] & LIGHTING_FLAG.adaptiveShadowTracing
-  }
   assert.notEqual(flagOf(false), 0)
   assert.equal(flagOf(true), 0)
 })
