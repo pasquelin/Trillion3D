@@ -6,6 +6,9 @@
 use super::*;
 use crate::compiler::args::MaterialOptions;
 
+/// The actors a test world wears: each one's material name and its colour.
+type Worn<'a> = &'a [(&'a str, [f64; 4])];
+
 /// The material the actor's model wears, named as the editor names a graph's file.
 const MATERIAL: &str = "Materials/Rust.mtlx";
 
@@ -51,11 +54,7 @@ fn with_code(name: &str, extra: &str) -> Value {
 }
 
 /// `compiled_in` the layer `far` of `layers`.
-fn compiled(
-    tag: &str,
-    worn: &[(&str, [f64; 4])],
-    materials: Option<Value>,
-) -> (BTreeSet<String>, Value) {
+fn compiled(tag: &str, worn: Worn, materials: Option<Value>) -> (BTreeSet<String>, Value) {
     compiled_in(tag, worn, materials, (layers(), "far"))
 }
 
@@ -64,7 +63,7 @@ fn compiled(
 /// HLOD's atlas alone, the models holding none — and its result.
 fn compiled_in(
     tag: &str,
-    worn: &[(&str, [f64; 4])],
+    worn: Worn,
     materials: Option<Value>,
     (layers, layer): (Value, &str),
 ) -> (BTreeSet<String>, Value) {
@@ -77,7 +76,7 @@ fn compiled_in(
 /// materials: the images the cache holds after each compile, and its result.
 fn compiled_runs(
     tag: &str,
-    (worn, placement): (&[(&str, [f64; 4])], (u32, &str)),
+    (worn, placement): (Worn, (u32, &str)),
     layers: &Value,
     jobs: Vec<Option<Value>>,
 ) -> Vec<(BTreeSet<String>, Value)> {
@@ -95,7 +94,7 @@ fn compiled_runs(
 /// `layer` of `layers`, the job naming the materials `first`, then `second`.
 fn compiled_twice(
     tag: &str,
-    worn: &[(&str, [f64; 4])],
+    worn: Worn,
     layer: &str,
     (first, second): (Value, Value),
 ) -> (Value, Value) {
@@ -109,7 +108,7 @@ fn compiled_twice(
 /// The world of one actor per item of `worn` in `dir` — the first one `rusty`, in the HLOD layer
 /// `layer`, the next ones `apart` units after each other along `x`, in the default —, each placing
 /// its own model of one triangle wearing the material of that name and base colour.
-fn placed(dir: &Path, worn: &[(&str, [f64; 4])], (apart, layer): (u32, &str)) -> PathBuf {
+fn placed(dir: &Path, worn: Worn, (apart, layer): (u32, &str)) -> PathBuf {
     let mut actors = Vec::new();
     for (at, (name, colour)) in worn.iter().enumerate() {
         let more = json!({
