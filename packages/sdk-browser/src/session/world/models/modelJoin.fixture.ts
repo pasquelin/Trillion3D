@@ -89,13 +89,20 @@ export async function joined() {
   return world
 }
 
-/** A world `joined` holds, then a second placement of its model added and reconciled: its join
- *  awaited where it `landed`, still in flight otherwise. */
-export async function joinedTwice(landed = true) {
-  const world = await joined()
+/** A second placement of `world`'s first model added and reconciled, in the same turn: its join
+ *  still in flight, nothing of it awaited yet. */
+export function joinSecond(world: Awaited<ReturnType<typeof joined>>) {
   const second = placeModel(world.first)
   world.add(second)
   world.joins.reconcile(world.members, world.session)
-  if (landed) await world.joins.flying
+  return second
+}
+
+/** A world `joined` holds, then a second placement of its model joined (`joinSecond`) and its
+ *  join awaited. */
+export async function joinedTwice() {
+  const world = await joined()
+  const second = joinSecond(world)
+  await world.joins.flying
   return { ...world, second }
 }
