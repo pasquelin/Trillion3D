@@ -10,6 +10,7 @@
 //! side's squared norm or the iteration bound is reached; the free variables then take the
 //! solution.
 use super::mesh::NONE;
+use crate::hlod::flatten::lists::sum_into_entry;
 
 /// The relative residual the conjugate gradient stops at.
 const THRESHOLD: f64 = 1e-6;
@@ -108,11 +109,7 @@ impl LeastSquares {
     }
 
     fn add(&mut self, row: usize, column: usize, value: f64) {
-        let entries = &mut self.rows[row];
-        match entries.iter_mut().find(|(at, _)| *at == column) {
-            Some((_, sum)) => *sum += value,
-            None => entries.push((column, value)),
-        }
+        sum_into_entry(&mut self.rows[row], column, value);
     }
 
     pub(super) fn solve(&mut self) {

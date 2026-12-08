@@ -9,6 +9,8 @@
 //! starting value or the iterations run out; every tenth iteration recomputes the residual from
 //! the system instead of updating it.
 
+use crate::hlod::flatten::lists::sum_into_entry;
+
 /// A sparse matrix of `columns` columns, row by row.
 pub(super) struct Sparse {
     rows: Vec<Vec<(usize, f64)>>,
@@ -34,11 +36,7 @@ impl Sparse {
 
     /// `delta` added to entry (`row`, `column`).
     fn add(&mut self, row: usize, column: usize, delta: f64) {
-        let entries = &mut self.rows[row];
-        match entries.iter_mut().find(|(c, _)| *c == column) {
-            Some(entry) => entry.1 += delta,
-            None => entries.push((column, delta)),
-        }
+        sum_into_entry(&mut self.rows[row], column, delta);
     }
 
     /// `AᵀA`.
