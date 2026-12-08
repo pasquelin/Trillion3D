@@ -14,7 +14,7 @@ export interface LightSample {
 }
 
 /** What a ray that meets a light sees. */
-export interface LightHit {
+interface LightHit {
   radiance: Vec3
   pdf: number
   hitT: number
