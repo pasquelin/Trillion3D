@@ -1,4 +1,4 @@
-import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
+import { DEPTH_WRITTEN_WHOLE } from '../../scene/targetFormats.ts'
 import { screenPassGroup } from '../../diagnostic/see/screenPass.ts'
 import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
@@ -30,7 +30,7 @@ const depthPipeline = oncePerDevice((device) => {
     fragment: { module, entryPoint: 'hairDepthFs', targets: [] },
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     // The depth is written wherever the fragment is kept: the strands' is the surface's there.
-    depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'always' },
+    depthStencil: DEPTH_WRITTEN_WHOLE,
   })
 })
 

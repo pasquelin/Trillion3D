@@ -1,4 +1,4 @@
-import { DEPTH_FORMAT } from '../scene/targetFormats.ts'
+import { DEPTH_WRITTEN_WHOLE } from '../scene/targetFormats.ts'
 import { DEPTH_CLEAR } from '../camera/depthConvention.ts'
 import { oncePerDevice } from '../gpu/core/oncePerDevice.ts'
 import { programSwapped, type LandingGate } from '../lighting/deferred/compileLedger.ts'
@@ -39,7 +39,7 @@ const downsample = oncePerDevice((device: GPUDevice) =>
     'downsampleDepth',
     'depth',
     [],
-    { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'always' },
+    DEPTH_WRITTEN_WHOLE,
   ),
 )
 
