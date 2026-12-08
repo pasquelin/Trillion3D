@@ -271,16 +271,6 @@ fn pick<const N: usize>(take: [u32; N], a: Lane<N>, b: Lane<N>) -> Lane<N> {
     out
 }
 
-/// `a` in the lanes `take` holds all ones, `value` in the others.
-#[inline(always)]
-fn pick_value<const N: usize>(take: [u32; N], a: Lane<N>, value: f32) -> Lane<N> {
-    let mut out = [0.0; N];
-    for lane in 0..N {
-        out[lane] = select(take[lane], a[lane], value);
-    }
-    out
-}
-
 const DIAGONAL: [usize; 4] = [0, 4, 7, 9];
 const ROWS: [[usize; 4]; 4] = [[0, 1, 2, 3], [1, 4, 5, 6], [2, 5, 7, 8], [3, 6, 8, 9]];
 const INV_VAR: f32 = 1.0 / (256.0 * 256.0);
@@ -334,7 +324,7 @@ fn compute_axes<const CHANNELS: usize, const N: usize>(
     let starts = lanes_where(largest, |_, diagonal| diagonal.is_finite() && diagonal > 0.0);
     let mut a_vec = [[0.0; N]; 4];
     for p in 0..CHANNELS {
-        a_vec[p] = pick_value(starts, div(row[p], largest), 1.0);
+        a_vec[p] = pick(starts, div(row[p], largest), [1.0; N]);
     }
 
     for i in 0..power_iterations {
