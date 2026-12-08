@@ -4,16 +4,16 @@
 // back to the budget at once; with no device, none can name them, and they go at once.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
 import { destroyRetired, openEncoder } from '../../gpu/core/frameRetire.ts'
 import { disposeViewPasses } from '../../frame/backend/state/viewSwitch.ts'
+import { retiredBytesGivenBack } from '../../gpu/core/frameRetire.fixture.ts'
+import { HeldAllocation } from '../../gpu/core/deviceLedger.ts'
 
-/** A view's share of the GPU group holding a volume of `bytes` whose dispose counts on `disposed`
- *  and runs `then`. */
-const holding = (disposed: { count: number }, bytes = 64, then = () => {}) => ({
-  translucentBounce: { resources: { bytes, dispose: () => (disposed.count++, then()) } },
-})
+/** A view's share of the GPU group holding the volume `resources`. */
+const holdingVolume = (resources: HeldAllocation) => ({ translucentBounce: { resources } })
+/** A view's share of the GPU group holding a volume whose dispose counts on `disposed`. */
+const holding = (disposed: { count: number }) =>
+  holdingVolume({ bytes: 64, dispose: () => void disposed.count++ })
 
 test('a view let go retires its translucent light volume, destroyed once the image that may name it settled', () => {
   const device = {} as GPUDevice
@@ -33,14 +33,7 @@ test('with no device, a view let go destroys its translucent light volume at onc
   assert.equal(disposed.count, 1)
 })
 
-test("a translucent light volume retired gives its bytes back to the budget at once, though live till the image's submit", () => {
-  const { device } = fakeDevice()
-  const ledger = installGpuDeviceLedger(device, { limit: () => 128 })
-  const made = device.createBuffer({ size: 100, usage: GPUBufferUsage.STORAGE })
-  const disposed = { count: 0 }
-  const image = openEncoder(device, () => device.createCommandEncoder())
-  disposeViewPasses(holding(disposed, 100, () => made.destroy()) as never, device)
-  assert.deepEqual([ledger.bytes, ledger.room], [100, 128], 'live, its bytes given back')
-  destroyRetired(device, image)
-  assert.deepEqual([ledger.bytes, ledger.room, disposed.count], [0, 128, 1], 'given back once')
-})
+test("a translucent light volume retired gives its bytes back to the budget at once, though live till the image's submit", () =>
+  retiredBytesGivenBack((device, volume) =>
+    disposeViewPasses(holdingVolume(volume) as never, device),
+  ))
