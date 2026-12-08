@@ -1,9 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { resolve } from 'node:path'
-import { REPOSITORY_ROOT } from '../git/repository-files.ts'
 import { heldVerdict, heldWritesIn } from './check-held.ts'
-import { parseProject, projectProgram } from './ts-projects.ts'
+import { plantedProgram } from './ts-projects.fixture.ts'
 
 // Each module state a line names ending `// held` must be reported, with its kind, and no other:
 // a binding, a record and a list a function writes an object to, a table it fills with one; never
@@ -39,10 +37,7 @@ const FILE = 'packages/sdk-browser/src/planted-held.ts'
 
 /** What the check reports of `source`, planted among the engine's sources: `name kind`. */
 function reported(source: string) {
-  const file = resolve(REPOSITORY_ROOT, FILE)
-  const browser = parseProject(resolve(REPOSITORY_ROOT, 'tsconfig.browser.json'))
-  const program = projectProgram(browser, [file], new Map([[file, source]]))
-  return [...heldWritesIn(program).values()]
+  return [...heldWritesIn(plantedProgram('tsconfig.browser.json', FILE, source)).values()]
     .filter((write) => write.key.startsWith(`${FILE}:`))
     .map((write) => `${write.key.slice(FILE.length + 1)} ${write.kind}`)
     .sort()
