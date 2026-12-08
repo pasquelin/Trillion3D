@@ -15,7 +15,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { REFLECTIONS_MODULE } from '../../../../sdk-core/src/modules/reflections/descriptor.ts'
-import { draw, settleImages, turn } from '../../frame/slots/passSlot.fixture.ts'
+import { draw, drawnAskingNone, settleImages, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { createReflectionSettingsReader } from '../../lighting/reflections/settings.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { runtime } from '../../frame/slots/passSlotRun.fixture.ts'
@@ -23,12 +23,7 @@ import { REFLECTIONS_SLOT } from './engine.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
 import { held, refusingTrace, TRACE, tracedWorld, until } from './tracedWorld.fixture.ts'
-import {
-  declared,
-  drawnAskingNone,
-  openedAfterStop,
-  wordTurnsGate,
-} from '../../session/world/slotWorld.fixture.ts'
+import { declared, openedAfterStop, wordTurnsGate } from '../../session/world/slotWorld.fixture.ts'
 
 test('the traced reflections module is on by default, with no part', () => {
   assert.deepEqual(declared(REFLECTIONS_MODULE), ['reflections', true, [], []])
@@ -99,7 +94,7 @@ test('on: the kernels made for the first image and the grids kept; off: all give
 test('a session opened after the stop is told so, asks no code and traces nothing from its first image', async (t) => {
   const world = tracedWorld(t)
   const session = openedAfterStop(world, 'reflections')
-  await drawnAskingNone(world, session)
+  await drawnAskingNone(world.served, session)
   assert.deepEqual(held(session), { grids: 0, kernels: false, traces: false })
 })
 

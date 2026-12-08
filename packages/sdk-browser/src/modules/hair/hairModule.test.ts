@@ -14,7 +14,13 @@ import { HAIR_MODULE } from '../../../../sdk-core/src/modules/hair/descriptor.ts
 import { MODULE_SETTING_FAMILIES } from '../../../../sdk-core/src/modules/settingFamilies.ts'
 import { hairStrandsFixture, parseHairStrands } from '../../../../sdk-core/src/hair/kit.fixture.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { draw, drawnUntil, servedFamily, turn } from '../../frame/slots/passSlot.fixture.ts'
+import {
+  draw,
+  drawnAskingNone,
+  drawnUntil,
+  servedFamily,
+  turn,
+} from '../../frame/slots/passSlot.fixture.ts'
 import type { EngineContext } from '../../session/engine/types.ts'
 import { HAIR_SLOT } from './engine.ts'
 import { createHairGate } from './world/engine.ts'
@@ -22,7 +28,6 @@ import { loadHairCode } from './kit.fixture.ts'
 import { groomSession } from './hairSession.fixture.ts'
 import {
   declared,
-  drawnAskingNone,
   openedAfterStop,
   slotWorld,
   wordTurnsGate,
@@ -91,7 +96,7 @@ async function preparedGroom(world: HairWorld) {
 /** `groom`, opened by `world` and drawn three images once its family is served and its
  *  preparation ended, asks no code of the strands, reads no file of them and draws none. */
 async function drawsNoStrand(world: HairWorld, groom: Groom) {
-  await drawnAskingNone(world, groom.session)
+  await drawnAskingNone(world.served, groom.session)
   assert.equal(groom.reads(), 0, 'their file never read')
   assert.deepEqual([strandPasses(groom), alive(groom)], [0, 0])
 }

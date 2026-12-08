@@ -15,6 +15,7 @@ import { settingsWritten } from '../../../../sdk-core/src/contracts/settingRules
 import type { EngineContext } from '../../session/engine/types.ts'
 import {
   draw,
+  drawnAskingNone,
   litSession,
   preparationWaiting,
   servedFamily,
@@ -30,7 +31,6 @@ import { loadAutoExposureCode } from './kit.fixture.ts'
 import { createAutoExposureGate } from './world/engine.ts'
 import {
   declared,
-  drawnAskingNone,
   openedAfterStop,
   slotWorld,
   wordTurnsGate,
@@ -173,7 +173,7 @@ test('on: measured; off: all its views hold given back, none measured, the expos
 test('a session opened after the stop is told so, asks no code and measures nothing from its first image', async (t) => {
   const world = exposureWorld(t)
   const session = openedAfterStop(world, 'autoExposure')
-  await drawnAskingNone(world, session)
+  await drawnAskingNone(world.served, session)
   assert.deepEqual([measures(session), alive(session)], [0, 0])
   assert.ok(preExposureOf(session.rt).held, 'its exposure held from the first image')
 })
@@ -183,7 +183,7 @@ test('the module on, the manual method set: nothing asked nor measured; the sett
   const world = exposureWorld(t, { exposureMethod: 'manual' } as Partial<EngineContext>)
   const session = world.open()
   assert.equal(world.gate.drawn, true, 'the module runs')
-  await drawnAskingNone(world, session)
+  await drawnAskingNone(world.served, session)
   assert.deepEqual([measures(session), alive(session)], [0, 0])
   // The setting written back to the histogram, as the world's registry writes a session's context.
   Object.assign(session.rt.context, { exposureMethod: 'histogram' })
