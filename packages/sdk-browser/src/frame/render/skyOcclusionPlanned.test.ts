@@ -4,25 +4,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { skyOcclusionPlanned } from './encodeSkyOcclusion.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { gateHolds } from './skyOcclusion.fixture.ts'
 
-/** A runtime whose gate holds: the main view lit, a movable sky light that casts over a scene with distance-field objects, no bounce; the frame has its depth pyramid and normals. */
-function runtime() {
-  const main = { overrides: { lighting: true, skyLighting: true } }
-  return {
-    bounce: { wanted: false },
-    views: { active: main, main },
-    run: { diagnostic: 'beauty', depthDrawn: false },
-    context: {},
-    lights: { store: { unlit: false } },
-    distanceFields: {
-      scene: { meshes: { count: 1, generation: 0 } },
-      skyLight: { light: { mobility: 'movable', castShadows: true } },
-      occlusion: { read: undefined as unknown },
-    },
-    vis: { gpuHiz: { depth: () => ({}) } },
-    gpu: { device: {}, surfaces: { views: () => [{}, {}] } },
-  }
-}
+/** A runtime whose gate holds, the frame with its depth pyramid and normals (`gateHolds`). */
+const runtime = () => gateHolds()
 const planned = (rt: ReturnType<typeof runtime>) =>
   skyOcclusionPlanned(rt as unknown as WebgpuPagesRuntime)
 
