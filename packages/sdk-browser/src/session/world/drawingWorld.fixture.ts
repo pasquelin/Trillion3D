@@ -39,10 +39,14 @@ export function quietWorld(t: TestContext, options: PageWorldOptions = {}) {
 export const drawingWorld = (t: TestContext) => quietWorld(t, { fixedTimeStep: STEP_MS })
 
 /** One frame asked of `world`, waited for until its hooks heard it: a world that draws may draw it
- *  once its session can. */
-export async function framed(world: World, log: readonly unknown[]) {
+ *  once its session can. `message` says what a frame never heard breaks. */
+export async function framed(
+  world: World,
+  log: readonly unknown[],
+  message = 'the frame was lived',
+) {
   const heard = log.length
   world.render()
   for (let turn = 0; log.length === heard && turn < 500; turn++) await new Promise(setImmediate)
-  assert.ok(log.length > heard, 'the frame was lived')
+  assert.ok(log.length > heard, message)
 }
