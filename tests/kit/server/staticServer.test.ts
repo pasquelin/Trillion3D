@@ -63,3 +63,21 @@ test('a TypeScript page module is served as JavaScript, its types stripped', asy
   assert.match(text, /export \{[^}]*\bstartServer\b/)
   assert.doesNotMatch(text, /: Mount\[\]/)
 })
+
+// The engine reads its version from the package's manifest, a JSON module
+// (`packages/sdk-core/src/contracts/base.ts`): without its `type: 'json'` attribute, the browser
+// refuses the manifest as a script and every page module that reaches it fails to import.
+test('a page module keeps its import attributes once its types are stripped', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'trillion3d-attributes-'))
+  try {
+    writeFileSync(
+      join(dir, 'page.ts'),
+      "import manifest from './package.json' with { type: 'json' }\nexport const v: string = manifest.version\n",
+    )
+    const { text } = await served('/pages/page.ts', { mounts: [{ prefix: '/pages/', dir }] })
+    assert.match(text, /from "\.\/package\.json" with \{ type: "json" \}/)
+    assert.doesNotMatch(text, /: string/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

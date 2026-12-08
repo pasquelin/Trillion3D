@@ -14,6 +14,12 @@ import {
 } from './referenceStore.ts'
 import type { BenchReport } from '../report/types.ts'
 
+/** A run refused by name, on its scene, with the command that draws its reference again, on the
+ *  run's own Chrome: `--visible` opens the system Chrome, its absence Chrome for Testing. */
+const refusedOn = (scene: string, why: string) => new Error(`--reference on ${scene}: ${why}`)
+const drawIt = (scene: string, visible: boolean) =>
+  `node bench/runner/references/reference.ts --scene ${scene}${visible ? ' --visible' : ''}`
+
 /** The scene's reference, once the run is known comparable: drawn from a commit, at the same
  *  image settings and pose path, on a still camera, with a reference for each of `views` —
  *  refused before any series runs rather than after it. */
@@ -25,11 +31,10 @@ export function sceneReference(
 ): ReferenceRecord {
   const { scene, settings } = report
   const record = readReference(scene, dir)
-  const refused = (why: string) => new Error(`--reference on ${scene}: ${why}`)
-  if (!record)
-    throw refused(
-      `no reference image; draw it: node bench/runner/references/reference.ts --scene ${scene}`,
-    )
+  const refused = (why: string) => refusedOn(scene, why)
+  const draw = drawIt(scene, settings.visible)
+  if (!record) throw refused(`no reference image; draw it: ${draw}`)
+  if (!record.browser) throw refused(`its record names no browser; redraw it: ${draw}`)
   if (record.dirty)
     throw refused(`the reference was drawn from uncommitted changes on ${record.commit}`)
   const mismatch = settingsMismatch(record, settings)
@@ -46,6 +51,18 @@ export function sceneReference(
   // Each image there and the one the record names, before any series runs.
   for (const view of views) referenceImage(record, view, images)
   return record
+}
+
+/** Refuses by name a run on another Chrome than the reference image's: two browsers rasterize the
+ *  same frame differently, and the score would mix them. Called once the run's browser is open,
+ *  named by `chromeName`; `visible` is the run's. */
+export function refuseOtherBrowser(record: ReferenceRecord, browser: string, visible: boolean) {
+  if (record.browser === browser) return
+  throw refusedOn(
+    record.scene,
+    `the reference image was drawn on ${record.browser}, this run opens ${browser}; ` +
+      `redraw it: ${drawIt(record.scene, visible)}`,
+  )
 }
 
 /** Same pose to a millionth of the scene's own coordinates: both are read off the same model. */
