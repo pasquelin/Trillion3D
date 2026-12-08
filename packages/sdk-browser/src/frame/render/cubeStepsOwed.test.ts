@@ -50,7 +50,7 @@ function shownDevice(async = false) {
 }
 
 /** A runtime of the parts the ambient chain and the barrier read, lit by `data`. */
-function ambientRuntime(device: GPUDevice, data: ReturnType<typeof cubeOf>) {
+function ambientRuntime(device: GPUDevice, data: ReturnType<typeof uniformCube>) {
   return {
     context: { ...resolveSettings(AMBIENT_CUBEMAP_RULES, {}), ambientCubemap: data },
     lights: {},
