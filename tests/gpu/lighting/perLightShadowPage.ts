@@ -9,7 +9,7 @@ import { createWorld } from '../../../packages/sdk-browser/src/session/world/wor
 import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { boxOnFloor } from '../world/boxOnFloor.ts'
-import { openedDevice, settleBy } from '../world/proofWorld.ts'
+import { openedSession, settleBy } from '../world/proofWorld.ts'
 import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
 import {
   beyondNoiseOf,
@@ -83,7 +83,7 @@ async function image({ castShadow, shadowOnePassProjection, without }: Case, lab
       lastDrawn = -1,
       call = 0
     const held: number[] = []
-    const holding = await settleBy(await openedDevice(world), () => {
+    const holding = await settleBy((await openedSession(world)).gpuDevice, () => {
       world.render()
       const metrics = lastFrameOf(world)
       if (metrics?.frameHeld) held.push(call)

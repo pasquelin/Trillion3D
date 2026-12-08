@@ -16,7 +16,7 @@ import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
 import { animationFrame } from '../../kit/device/frame.ts'
-import { openedDevice, settleBy } from '../world/proofWorld.ts'
+import { openedSession, settleBy } from '../world/proofWorld.ts'
 import { CAMERA, SHEET, SPOT, heightAt } from './tessShadowScene.ts'
 import { compiling, landingWatch, programs, restOf, whyRuns, type Rest } from './tessShadowRest.ts'
 
@@ -168,7 +168,12 @@ export async function shot(kind: Kind, source: Source, name: string = kind) {
   const why = await whyRuns(world)
   try {
     stage(world, kind, source)
-    const handed = await openedDevice(world, `${kind} under the ${source}`)
+    const handed = (
+      await openedSession(world, {
+        what: `${kind} under the ${source}: the world`,
+        waitFirst: true,
+      })
+    ).gpuDevice
     const opened = programs()
     await world.awaitPages()
     why.drain()

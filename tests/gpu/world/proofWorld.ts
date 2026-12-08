@@ -80,18 +80,37 @@ export async function defaultWorldImage(manifestUrl: string, lights: SceneLight[
  *  image are written and its models are loaded, and a frame drawn before draws nothing. */
 const OPENING_FRAMES = 1200
 
-/** The device of the session drawing `world` (`createWorld`), once the frames drawn, each waited
- *  for, opened it; `what` names the world where it never does. */
-export async function openedDevice(world: { render(): void }, what = 'the world') {
+/** What `found` finds in the session drawing `world` (`createWorld`), once the frames drawn opened
+ *  it: each frame drawn then waited for, or waited for then drawn where `waitFirst`; `what` names the
+ *  world where it never finds it. */
+async function drawnUntil<T>(
+  world: { render(): void },
+  found: (session: ReturnType<typeof sessionOf>) => T | undefined,
+  what: string,
+  waitFirst: boolean,
+) {
   for (let i = 0; i < OPENING_FRAMES; i++) {
+    if (waitFirst) await animationFrame()
     world.render()
-    await animationFrame()
+    if (!waitFirst) await animationFrame()
     try {
-      const device = sessionOf(world).gpuDevice
-      if (device) return device
+      const value = found(sessionOf(world))
+      if (value !== undefined) return value
     } catch {
       /* not drawing yet */
     }
   }
   throw new Error(`${what} drew nothing after ${OPENING_FRAMES} frames`)
 }
+
+/** The session drawing `world`, from the first frame it opens on, its device there or not
+ *  (`drawnUntil`). */
+export const openedSession = (
+  world: { render(): void },
+  { what = 'the world', waitFirst = false } = {},
+) => drawnUntil(world, (session) => session, what, waitFirst)
+
+/** The device of the session drawing `world`, from the first frame that holds one
+ *  (`drawnUntil`). */
+export const openedDevice = (world: { render(): void }, what = 'the world') =>
+  drawnUntil(world, (session) => session.gpuDevice, what, false)
