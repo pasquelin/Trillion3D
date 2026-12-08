@@ -6,6 +6,8 @@
 // (`passSlotRun.test.ts`, `passSlotArrival.test.ts`), each slot module's and the material graph's
 // compiler's (`../../materials/graph/compilerSession.test.ts`).
 import assert from 'node:assert/strict'
+import type { TestContext } from 'node:test'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 import { createSceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
 import { SUN } from '../../../../sdk-core/src/scene/light/shadow/lightShadow.fixture.ts'
 import type { SceneLight } from '../../../../sdk-core/src/scene/light/contracts.ts'
@@ -18,7 +20,7 @@ import type { EngineContext } from '../../session/engine/types.ts'
 import { heldCompiles } from '../../lighting/deferred/compileLedger.ts'
 import { createTextureCaches } from '../../materials/texture/textureCaches.ts'
 import { createPageCache } from '../../geometry/streaming/pageCache.ts'
-import { SHADOW_LIMITS, disposeQuadRun, quadScene } from '../backend/testScenes.fixture.ts'
+import { SHADOW_LIMITS, camera, disposeQuadRun, quadScene } from '../backend/testScenes.fixture.ts'
 import { cameraAt } from '../backend/twoPlaces.fixture.ts'
 import { createWebgpuPagesRuntime } from '../backend/runtime.ts'
 import { webgpuPagesEngine } from '../backend/pages.ts'
@@ -185,6 +187,40 @@ export async function drawnNeverLoading<
     await session.close()
     served.restore()
   }
+}
+
+/** `count` images of `backend` drawn and flushed under the still main camera (`camera`). */
+export async function drawStill(
+  backend: Pick<ReturnType<typeof litSession>['backend'], 'render' | 'flush'>,
+  count: number,
+) {
+  for (let image = 0; image < count; image++) {
+    backend.render(camera())
+    await backend.flush()
+  }
+}
+
+/** One image of `session` rendered at `at` along X, never flushed — a flush waits for what is
+ *  swapped in —, a turn after it: asserted drawn, no frame held on a program whose label `held`
+ *  matches (`what`). */
+export async function renderedUnheld(session: SlotSession, at: number, held: RegExp, what: string) {
+  const drawn = session.drawnImages()
+  session.backend.render(cameraAt(at, 5))
+  await turn()
+  assert.equal(session.drawnImages(), drawn + 1, `drawn, never held on ${what}`)
+  assert.equal(
+    session.waitedFor().some((label) => held.test(label)),
+    false,
+    'no frame waits for its programs',
+  )
+}
+
+/** The programs landed that the frame gate of `rt` is told of from the call on (`CAUSE.programLanded`),
+ *  its gate's word mocked for the test `t`. */
+export function landingsTold(t: TestContext, rt: ReturnType<typeof litSession>['rt']) {
+  const landed = t.mock.method(rt.run.gate, 'resourcesChanged')
+  return () =>
+    landed.mock.calls.filter(({ arguments: [cause] }) => cause === CAUSE.programLanded).length
 }
 
 /** What a step below reads of a session: the lit quad's (`litSession`) or a slot module's own. */

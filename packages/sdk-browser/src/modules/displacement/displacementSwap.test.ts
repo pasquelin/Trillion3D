@@ -10,10 +10,9 @@
 // (`../../post/taa/velocityFrame.ts`, `askVelocity`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { draw, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
+import { draw, landingsTold, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { pipelinesCompiling, swapsSettled } from '../../lighting/deferred/compileLedger.ts'
-import { CAUSE } from '../../diagnostic/why/names.ts'
 import { tessellationWanted } from '../../visibility/tessellation/wanted.ts'
 import { displacedSession } from './displacedSession.fixture.ts'
 import { loadDisplacementCode } from './kit.fixture.ts'
@@ -32,9 +31,7 @@ test("a surface displaced after the first image is drawn flat, no frame held, un
     await draw(session.backend, 2)
     const { rt } = session
     const device = rt.gpu.device!
-    const landed = t.mock.method(rt.run.gate, 'resourcesChanged')
-    const landings = () =>
-      landed.mock.calls.filter(({ arguments: [cause] }) => cause === CAUSE.programLanded).length
+    const landings = landingsTold(t, rt)
     displace()
     session.backend.render(cameraAt(0.3, 5))
     assert.equal(pipelinesCompiling(device), false, 'no frame held on its programs')
