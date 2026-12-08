@@ -20,6 +20,7 @@ import { createTextureCaches } from '../../materials/texture/textureCaches.ts'
 import { createPageCache } from '../../geometry/streaming/pageCache.ts'
 import type { PageSurface } from '../../geometry/pages/surface.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
+import { beforeEnsureLevels, turnsRun } from './textureCaches.fixture.ts'
 
 /** A prepared session of the quad wearing `maps`, what it refused, and how to run something at the first wait of the next append. */
 async function session(maps: object) {
@@ -38,11 +39,7 @@ async function session(maps: object) {
     onContentRefused: (what) => refused.push(what),
   })
   await prepareWebgpuBackend(rt, device)
-  const atFirstWait = (run: () => void) => {
-    const caches = rt.context.textureCaches
-    const ensure = caches.ensureLevels.bind(caches)
-    caches.ensureLevels = (...args) => (run(), ensure(...args))
-  }
+  const atFirstWait = (run: () => void) => beforeEnsureLevels(rt.context.textureCaches, run)
   const close = () => disposeRuntimeRun(rt, scene)
   return { rt, refused, atFirstWait, close }
 }
@@ -52,14 +49,6 @@ const twoByTwo = () => ({ data: new Uint8Array(16), width: 2, height: 2 })
 /** Whether `map`'s slot fits its picture now. */
 const fits = (rt: WebgpuPagesRuntime, map: Texture) =>
   pictureFits(rt.vis.textures!.color.textures[rt.vis.mapLayer.get(map)!])
-
-/** The turns asked so far have run, each to its end, a turn asked at the end of one included. */
-async function turnsRun(rt: WebgpuPagesRuntime) {
-  for (let turn = 0; turn < 4; turn++) {
-    await rt.layout.growing?.catch(() => {})
-    await new Promise((settle) => setImmediate(settle))
-  }
-}
 
 test('a picture that moved during its turn is followed at the end; one whose turn ended short, unmoved, waits for its record to move', async () => {
   const map = G.dataTexture(new Uint8Array(4), 1, 1)
