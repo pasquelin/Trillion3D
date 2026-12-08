@@ -3,7 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { modelPartitions, placeModel, placementIndex, type LoadedModel } from './loadedModel.ts'
-import { cells, joined, joinedTwice, joinWorld } from './modelJoin.fixture.ts'
+import { cells, joined, joinedTwice, joinWorld, openedOn } from './modelJoin.fixture.ts'
 import { loadedModel, meshLinks } from './models.fixture.ts'
 
 test('a placement destroyed while it joins writes nothing, and is forgotten by the next reconcile', async () => {
@@ -128,19 +128,13 @@ test('two joins of a placement across an opening hold its rank until both end', 
   assert.equal(placementIndex(placeModel(first)), 1)
 })
 
-/** A world on a session whose joins `refusal` refuses — none refused without one —, a model of no
- *  partition joining it as it opened. */
-function openedOnOne(refusal?: string) {
-  const world = joinWorld(refusal)
-  const first = loadedModel(meshLinks(1)).loaded
-  world.add(first)
-  world.joins.opened([])
-  world.joins.reconcile(world.members, world.session)
-  return { world, first }
-}
+/** A world on a session whose joins `refusal` refuses, a model of no partition joining it as it
+ *  opened (`openedOn`). */
+const openedOnOne = (refusal?: string) => openedOn(loadedModel(meshLinks(1)).loaded, refusal)
 
 test('a placement destroyed while it waits for its record’s refused join is said nothing of', async () => {
-  const { world, first } = openedOnOne('no room')
+  const world = openedOnOne('no room'),
+    { first } = world
   const second = placeModel(first)
   world.add(second)
   world.joins.reconcile(world.members, world.session)
@@ -154,14 +148,16 @@ test('a placement destroyed while it waits for its record’s refused join is sa
 })
 
 test('the placement carrying its record’s join, destroyed, still has the record’s refusal said', async () => {
-  const { world, first } = openedOnOne('no room')
+  const world = openedOnOne('no room'),
+    { first } = world
   first.destroy()
   await world.joins.flying
   assert.deepEqual(world.said, [[`the model ${first.record.manifestUrl}`, 'no room']])
 })
 
 test('a placement of no partition, destroyed while it joins, gives no cell back', async () => {
-  const { world, first } = openedOnOne()
+  const world = openedOnOne(),
+    { first } = world
   await world.joins.flying
   const second = placeModel(first)
   world.add(second)
