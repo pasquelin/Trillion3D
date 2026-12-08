@@ -27,6 +27,8 @@ import { maxOf } from '../../../math/src/sequence/lists.ts'
 /** The view of the tests: a camera at the origin's height 2, looking down −z. */
 export const VIEW = camera([0, 2, 0])
 export const EYE = VIEW.eye as V3
+/** The ray from the eye to the point `to`. */
+export const toward = (to: V3): V3 => [to[0] - EYE[0], to[1] - EYE[1], to[2] - EYE[2]]
 const LOOKING: FogSphereView = {
   eye: VIEW.eye,
   viewProj: VIEW.viewProj,
