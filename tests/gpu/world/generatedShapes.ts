@@ -3,14 +3,11 @@
 // placement decides how much of it is drawn. Nothing here names a site example.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
-import { compileFullCache } from '../../../scripts/native/native-compiler.ts'
+import { compileModel, type CompileOptions } from '../../kit/device/renderHarness.ts'
 import { measureOutput } from '../../../bench/core/paths.ts'
-import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
 import { bufferPacker } from '../../../scripts/dev/fixtures/gltf.ts'
 import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 import { PI, TAU } from '../../../packages/math/src/constants.ts'
-import type { HlodOptions } from '../../../packages/sdk-core/src/contracts/hlodOptions.ts'
 import { appendAll, maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
 
 /** The glTF of one mesh, `positions` and `normals` of `count` vertices and its `indices`, painted
@@ -129,25 +126,8 @@ export const sphereModel = (name: string, color: number[]) =>
     },
   )
 
-/** How a model is compiled: its simplification, the HLOD it names, its meshes' build. */
-type CompileOptions = {
-  simplification?: 'none' | 'qem-endpoints'
-  hlod?: HlodOptions
-  meshBuild?: { distanceField: boolean }
-}
-
-/** Compiles `source` into `<out>/cache` as `options` say, and gives the address of its manifest. */
-export function compileModel(out: string, source: string, options: CompileOptions = {}) {
-  compileFullCache({
-    cwd: REPOSITORY_ROOT,
-    source,
-    cache: resolve(out, 'cache'),
-    resourceBase: `${pathToFileURL(source).href}/`,
-    ...options,
-    stdio: ['ignore', 'ignore', 'inherit'],
-  })
-  return pathToFileURL(resolve(out, 'cache/native/full/manifest.json')).href
-}
+// The proofs that compile a model of their own read it here, beside the shapes they write.
+export { compileModel }
 
 /** The manifest of the scene `write` writes into the source of the proofs' area `name`, compiled
  *  there as `options` say (`compileModel`). Compiled again at each call: the area is the proof's own. */
