@@ -441,13 +441,13 @@ export function pipelineLayoutOf(
 /** Triangles drawn whichever way they face: a pass whose quads or ribbons face either way. */
 export const UNCULLED_TRIANGLES: GPUPrimitiveState = { topology: 'triangle-list', cullMode: 'none' }
 
-/** The descriptor of a fullscreen-triangle pipeline on one bind group layout or one per group, at
- *  the targets given, named `label` when it is, its fragment program's override `constants` set
- *  when they are: the one every fullscreen pass is described by. */
+/** The descriptor of a fullscreen-triangle pipeline on one bind group layout, one per group, or the
+ *  layout its program declares (`'auto'`), at the targets given, named `label` when it is, its fragment
+ *  program's override `constants` set when they are: the one every fullscreen pass is described by. */
 export function fullscreenDescriptor(
   device: GPUDevice,
   module: GPUShaderModule,
-  bind: GPUBindGroupLayout | readonly GPUBindGroupLayout[],
+  bind: GPUBindGroupLayout | readonly GPUBindGroupLayout[] | 'auto',
   entryPoint: string,
   targets: GPUColorTargetState[],
   label?: string,
@@ -455,7 +455,7 @@ export function fullscreenDescriptor(
 ): GPURenderPipelineDescriptor {
   return {
     ...(label !== undefined && { label }),
-    layout: pipelineLayoutOf(device, [bind].flat()),
+    layout: bind === 'auto' ? bind : pipelineLayoutOf(device, [bind].flat()),
     vertex: { module, entryPoint: FULLSCREEN_ENTRY },
     fragment: { module, entryPoint, targets, ...(constants && { constants }) },
     primitive: { topology: 'triangle-list' },

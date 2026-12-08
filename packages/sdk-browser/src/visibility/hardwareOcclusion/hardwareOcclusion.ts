@@ -12,8 +12,12 @@ import { liveBuffer } from '../../gpu/bind/liveEntries.ts'
 import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { dispatchRows, WORKGROUP_THREADS } from '../../gpu/dispatch/grid.ts'
-import { drawFullscreenTriangle, FULLSCREEN_ENTRY } from '../../gpu/shader/fullscreenTriangle.ts'
-import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
+import { drawFullscreenTriangle } from '../../gpu/shader/fullscreenTriangle.ts'
+import {
+  fullscreenDescriptor,
+  preparedPipeline,
+  UNCULLED_TRIANGLES,
+} from '../../lighting/deferred/fullscreen.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { DEPTH_FORMAT, DEPTH_WRITTEN_WHOLE } from '../../scene/targetFormats.ts'
 import {
@@ -57,11 +61,14 @@ const smallDepthPipeline = oncePerDevice((device: GPUDevice) => {
     code: SMALL_DEPTH_WGSL,
   })
   return preparedPipeline(device, {
-    label: HARDWARE_OCCLUSION_SMALL_DEPTH_PASS,
-    layout: 'auto',
-    vertex: { module, entryPoint: FULLSCREEN_ENTRY },
-    fragment: { module, entryPoint: SMALL_DEPTH_ENTRY, targets: [] },
-    primitive: { topology: 'triangle-list' },
+    ...fullscreenDescriptor(
+      device,
+      module,
+      'auto',
+      SMALL_DEPTH_ENTRY,
+      [],
+      HARDWARE_OCCLUSION_SMALL_DEPTH_PASS,
+    ),
     depthStencil: DEPTH_WRITTEN_WHOLE,
   })
 })
