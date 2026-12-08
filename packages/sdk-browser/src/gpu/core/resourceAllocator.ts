@@ -191,7 +191,7 @@ export function countingAllocator() {
       options: TextureOptions = {},
     ) {
       count(size, format, options)
-      return undefined as unknown as GPUTextureView
+      return NONE_VIEW
     },
     mipped(_name: string, size: readonly number[], format: GPUTextureFormat, levels: number) {
       count(size, format, {}, levels)
