@@ -15,6 +15,7 @@ import {
   type ObjectSource,
 } from './objectRecords.ts'
 import { maxOf, spliceAll } from '../../../../math/src/sequence/lists.ts'
+import { lcgRandom } from '../../../../math/src/sequence/random.ts'
 
 const CM = 100
 const BOUNDS = OBJECT_BOUNDS_STRIDE * 4
@@ -157,8 +158,7 @@ const SPECIAL = [0, -0, 1, -1, NaN, Infinity, -Infinity, 5e-324, 1e-45, 1e39, 3.
 
 /** A seeded stream of placements of every kind: turned, sheared, singular, far, with specials. */
 function placements(count: number) {
-  let seed = 11
-  const rnd = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+  const rnd = lcgRandom(11)
   const pick = <T>(list: readonly T[]) => list[Math.floor(rnd() * list.length)]
   return Array.from({ length: count }, (_, n) => {
     const world = new Float64Array(16)
