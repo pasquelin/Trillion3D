@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import ts from 'typescript'
 import { REPOSITORY_ROOT } from '../git/repository-files.ts'
+import { declaredName } from './declared-names.ts'
 import { PARTICLE_EMITTER_SCHEMA } from '../../packages/sdk-core/src/llm/particleEmitterSchema.ts'
 import type { JsonSchemaProperty } from '../../packages/sdk-core/src/llm/types.ts'
 
@@ -26,15 +27,9 @@ const checker = program.getTypeChecker()
 
 /** The interface `name` of the particles' declarations. */
 function declared(name: string) {
-  let found: ts.InterfaceDeclaration | undefined
-  for (const file of FILES) {
-    const visit = (node: ts.Node) => {
-      if (ts.isInterfaceDeclaration(node) && node.name.text === name) found = node
-      else ts.forEachChild(node, visit)
-    }
-    visit(program.getSourceFile(file)!)
-  }
-  return checker.getTypeAtLocation(found!.name)
+  let found: ts.Identifier | undefined
+  for (const file of FILES) found = declaredName(program.getSourceFile(file)!, name) ?? found
+  return checker.getTypeAtLocation(found!)
 }
 
 /** Each field of `type` and its `@defaultValue` text, '' where it has none. */
