@@ -2,7 +2,7 @@
 // join primed given back once primed, its rank held until the join ends — across an opening too.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { modelPartitions, placeModel, placementIndex } from './loadedModel.ts'
+import { modelPartitions, placeModel, placementIndex, type LoadedModel } from './loadedModel.ts'
 import { cells, joined, joinedTwice, joinWorld } from './modelJoin.fixture.ts'
 import { loadedModel, meshLinks } from './models.fixture.ts'
 
@@ -33,17 +33,21 @@ test('a join forgotten before it resumes places nothing of the model', async () 
   assert.equal(placementIndex(placeModel(first)), 2)
 })
 
+/** `model` joining `world`'s session, its cells primed till the function it gives is called. */
+async function primingJoin(world: ReturnType<typeof joinWorld>, model: LoadedModel) {
+  const prime = { done: () => {} }
+  world.session.preparePartitions = () => new Promise<void>((done) => (prime.done = done))
+  world.add(model)
+  world.joins.reconcile(world.members, world.session)
+  await new Promise((done) => setImmediate(done))
+  return () => prime.done()
+}
+
 /** A world whose second placement joins, its cells primed till `primed` is called. */
 async function priming() {
   const world = await joined()
-  const { joins, session, members, add, first } = world
-  const prime = { done: () => {} }
-  session.preparePartitions = () => new Promise<void>((done) => (prime.done = done))
-  const second = placeModel(first)
-  add(second)
-  joins.reconcile(members, session)
-  await new Promise((done) => setImmediate(done))
-  return { ...world, second, primed: () => prime.done() }
+  const second = placeModel(world.first)
+  return { ...world, second, primed: await primingJoin(world, second) }
 }
 
 test('destroyed while its cells are primed, they are given back once primed, the model forgotten', async () => {
@@ -124,12 +128,19 @@ test('two joins of a placement across an opening hold its rank until both end', 
   assert.equal(placementIndex(placeModel(first)), 1)
 })
 
-test('a placement destroyed while it waits for its record’s refused join is said nothing of', async () => {
-  const world = joinWorld('no room')
+/** A world on a session whose joins `refusal` refuses — none refused without one —, a model of no
+ *  partition joining it as it opened. */
+function openedOnOne(refusal?: string) {
+  const world = joinWorld(refusal)
   const first = loadedModel(meshLinks(1)).loaded
   world.add(first)
   world.joins.opened([])
   world.joins.reconcile(world.members, world.session)
+  return { world, first }
+}
+
+test('a placement destroyed while it waits for its record’s refused join is said nothing of', async () => {
+  const { world, first } = openedOnOne('no room')
   const second = placeModel(first)
   world.add(second)
   world.joins.reconcile(world.members, world.session)
@@ -143,22 +154,14 @@ test('a placement destroyed while it waits for its record’s refused join is sa
 })
 
 test('the placement carrying its record’s join, destroyed, still has the record’s refusal said', async () => {
-  const world = joinWorld('no room')
-  const first = loadedModel(meshLinks(1)).loaded
-  world.add(first)
-  world.joins.opened([])
-  world.joins.reconcile(world.members, world.session)
+  const { world, first } = openedOnOne('no room')
   first.destroy()
   await world.joins.flying
   assert.deepEqual(world.said, [[`the model ${first.record.manifestUrl}`, 'no room']])
 })
 
 test('a placement of no partition, destroyed while it joins, gives no cell back', async () => {
-  const world = joinWorld()
-  const first = loadedModel(meshLinks(1)).loaded
-  world.add(first)
-  world.joins.opened([])
-  world.joins.reconcile(world.members, world.session)
+  const { world, first } = openedOnOne()
   await world.joins.flying
   const second = placeModel(first)
   world.add(second)
@@ -185,14 +188,8 @@ test('a session closing parks no cell given back already', async () => {
 
 /** A model of a record of its own joining `world`'s session, its cells primed till `primed`. */
 async function alonePriming(world: ReturnType<typeof joinWorld>) {
-  const { joins, session, members, add } = world
-  const prime = { done: () => {} }
-  session.preparePartitions = () => new Promise<void>((done) => (prime.done = done))
   const lone = loadedModel(meshLinks(1), { partitions: [cells()] }).loaded
-  add(lone)
-  joins.reconcile(members, session)
-  await new Promise((done) => setImmediate(done))
-  return { lone, primed: () => prime.done() }
+  return { lone, primed: await primingJoin(world, lone) }
 }
 
 test('the cells of a record the next session does not hold are parked untold, never handed to it', async () => {
