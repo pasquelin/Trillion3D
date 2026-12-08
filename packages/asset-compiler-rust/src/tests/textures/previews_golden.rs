@@ -33,18 +33,15 @@ const MASK_CUTOFF_BYTE: u8 = 64;
 // pixels and coverage.
 #[test]
 fn texture_previews_match_their_golden_expected_json() {
-    let fixture_dir = golden_dir("previews/colour-atlas");
-    let run = compile_golden(&fixture_dir, "colour-atlas");
-    assert_eq!(
-        previews_digest(&run),
-        golden_expected(&fixture_dir),
-        "fixture colour-atlas: texture previews diverge from expected.json"
-    );
+    let dir = golden_dir("previews/colour-atlas");
+    assert_golden(&dir, previews_digest(&dir, "colour-atlas"));
 }
 
-/// Digest the golden compares: the stage report, the slim-manifest counters, then
-/// for each sidecar entry its provenance and each of its levels byte by byte.
-pub(in crate::tests) fn previews_digest(run: &GoldenRun) -> Value {
+/// Digest the golden compares of the scene `name` in `dir`, compiled: the stage report, the
+/// slim-manifest counters, then for each sidecar entry its provenance and each of its levels byte
+/// by byte.
+pub(in crate::tests) fn previews_digest(dir: &Path, name: &str) -> Value {
+    let run = &compile_golden(dir, name);
     let bytes = &run.previews;
     let word = |at: usize| u32::from_le_bytes(bytes[at..at + 4].try_into().expect("word"));
     let column = |index: usize| {
