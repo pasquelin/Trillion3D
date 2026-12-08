@@ -1,16 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs'
+import { mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync } from 'node:fs'
+import { moduleSpecifier, writeTree } from './plantedPackage.fixture.ts'
 import { tmpdir } from 'node:os'
-import { dirname, join, relative } from 'node:path'
+import { join } from 'node:path'
 import { build } from 'esbuild'
 import {
   CORE_ENTRY,
@@ -57,33 +50,21 @@ test('a module linked to the core keeps every line in its place', () => {
   assert.deepEqual(linkedToCore(source).split('\n').slice(0, 2), source.split('\n'))
 })
 
-/** Writes the modules `files` (path under `root`: source). */
-function writeModules(root: string, files: Record<string, string>) {
-  for (const [path, source] of Object.entries(files)) {
-    mkdirSync(dirname(join(root, path)), { recursive: true })
-    writeFileSync(join(root, path), source)
-  }
-}
-
-/** The specifier of the module `to` from the module `from`, both under one root. */
-function specifier(from: string, to: string) {
-  const path = relative(dirname(from), to)
-  return path.startsWith('.') ? path : `./${path}`
-}
-
 test('the core is one chunk whichever families share its modules, and nothing warns', async () => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 't3d-fold-')))
   const [webgpu] = FAMILY_MODULES.webgpu,
     [physics] = FAMILY_MODULES.physics
   // The core holds `a` and `b`, each shared with one family; `c` is the two families' alone.
   const uses = (from: string, names: string[]) =>
-    names.map((name) => `import { ${name} } from '${specifier(from, `sdk/${name}.js`)}';`).join('')
+    names
+      .map((name) => `import { ${name} } from '${moduleSpecifier(from, `sdk/${name}.js`)}';`)
+      .join('')
   try {
-    writeModules(root, {
+    writeTree(root, {
       // The package declares no effects, as the engine's does.
       'sdk/package.json': '{ "sideEffects": false }',
       [CORE_ENTRY]: `${uses(CORE_ENTRY, ['a', 'b'])}export const open = () => [a(), b(),
-import('${specifier(CORE_ENTRY, webgpu)}'), import('${specifier(CORE_ENTRY, physics)}')];`,
+import('${moduleSpecifier(CORE_ENTRY, webgpu)}'), import('${moduleSpecifier(CORE_ENTRY, physics)}')];`,
       'sdk/a.js': 'export const a = () => "a";',
       'sdk/b.js': 'export const b = () => "b";',
       'sdk/c.js': 'export const c = () => "c";',
