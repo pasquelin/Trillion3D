@@ -150,8 +150,9 @@ impl Properties<'_> {
             .unwrap_or(default)
     }
     fn color(&self, names: &[&str], default: [f64; 4]) -> [f64; 4] {
-        self.first(self.colors, names)
-            .map_or(default, |value| vec4(value, ["r", "g", "b", "a"], default))
+        self.first(self.colors, names).map_or(default, |value| {
+            named_numbers(value, ["r", "g", "b", "a"], default)
+        })
     }
     /// Named texture entry and the texture it names, if it names one.
     fn named(&self, names: &[&str]) -> Option<(&Yaml, Ref)> {
