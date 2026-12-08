@@ -99,6 +99,28 @@ pub(super) fn refused_golden_source(source: &Path, name: &str) -> String {
     refusal.code.to_string()
 }
 
+/// The eight bytes a PNG opens with: what a driver that only asks whether an image is there reads.
+pub(super) const PNG_SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
+
+/// What `read` makes, with the golden options, of the source `files[0]` written in a throwaway
+/// folder with the files beside it, each a path under that folder and its bytes; the folder is
+/// erased once read.
+pub(super) fn throwaway_source<T>(
+    tag: &str,
+    files: &[(&str, &[u8])],
+    read: fn(&Path, &str) -> T,
+) -> T {
+    let dir = scratch("source", tag);
+    for (path, bytes) in files {
+        let file = dir.join(path);
+        fs::create_dir_all(file.parent().expect("a folder")).expect("folder");
+        fs::write(&file, bytes).expect("file");
+    }
+    let answer = read(&dir.join(files[0].0), tag);
+    fs::remove_dir_all(&dir).ok();
+    answer
+}
+
 /// Common options, and the throwaway root that carries them; the compute bench compiles
 /// its fixtures with them too.
 pub(crate) fn golden_options(source: &Path, name: &str) -> (Options, PathBuf) {
