@@ -3,8 +3,6 @@
 import '../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import * as G from '../scene/host/graph/graph.fixture.ts'
-import { surfaceOf } from '../geometry/pages/surface.ts'
 import { BLEND_MODES } from '../materials/surface/materialBlending.ts'
 import { declaredBlendVariants, pipelinesByVariant } from './stagePipelines.ts'
 import { variantOfBlend } from './plan/planCull.ts'
@@ -16,16 +14,12 @@ import { FACING_SHIFT } from './facing.ts'
 import { isProgram, programOf, type GraphSurface } from '../materials/graph/surfaceProgram.ts'
 import { material } from '../../../sdk-core/src/world/material/index.ts'
 import type { MaterialGraph } from '../../../sdk-core/src/world/material/graph/api.ts'
-import type { BlendGpuItem } from './state.ts'
 import type { Blending } from '../../../sdk-core/src/world/constants/index.ts'
+import { blendItem } from './blendItems.fixture.ts'
 
 /** Blend items as prepare leaves them, one per blending mode. */
 function items(blendings: Blending[], transmissive: boolean[] = []) {
-  return blendings.map((blending, index) => {
-    const surface = G.basicSurface()
-    Object.assign(surface, { blending })
-    return { surface: surfaceOf(surface), transmissive: !!transmissive[index] }
-  }) as unknown as BlendGpuItem[]
+  return blendings.map((blending, index) => blendItem({ blending }, !!transmissive[index]))
 }
 
 test('the declared variants are the modes the non-transmissive items name in their lighting, and normal forward for a transmissive one', () => {
@@ -73,11 +67,7 @@ test('a precompiled variant is drawn without a compile; a variant a draw asked f
 })
 
 test('the blend modules hold the programs of the graphs the translucent items wear, once each', () => {
-  const wearing = (graph: MaterialGraph, transparent: boolean) => {
-    const surface = G.basicSurface()
-    Object.assign(surface, { transparent, graph })
-    return { surface: surfaceOf(surface) }
-  }
+  const wearing = (graph: MaterialGraph, transparent: boolean) => blendItem({ transparent, graph })
   const tinted = (r: number) => {
     const graph = material.graph('surface')
     graph.output('emissive', graph.constant(r, 0, 0))
@@ -91,7 +81,7 @@ test('the blend modules hold the programs of the graphs the translucent items we
     wearing(tinted(1), true),
     wearing(tinted(0.5), true),
     wearing(tinted(0.25), false),
-    { surface: surfaceOf(G.basicSurface()) },
+    blendItem({}),
   ])
   assert.equal(found.length, 2)
   assert.ok(found.every((program) => program.kind === 'blend'))

@@ -11,6 +11,10 @@ interface Written {
   words: Uint32Array
 }
 
+/** The packed tables the device of `s` (`setup`) was asked to make. */
+export const tablesMade = (s: { created: unknown[] }) =>
+  (s.created as { label?: string }[]).filter(({ label }) => label?.endsWith('packed table'))
+
 export function setup(
   read: ObjectShadowAtlasRead,
   subjects: number,
