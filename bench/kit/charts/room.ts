@@ -155,17 +155,23 @@ export function isolation(world: ChartWorld, { passes, nodes }: Kept) {
   }
 }
 
-/** The nodes `make` makes, the first `count` of which stand in `world`'s scene (`show`): each made
- *  as a count first asks it, kept out of the scene when a lower count takes it away. */
-export function shownNodes(world: Pick<ChartWorld, 'scene'>, make: (k: number) => ChartNode) {
-  const nodes: ChartNode[] = []
+/** What holds a chart's shown nodes: a world's scene, or a group. */
+export interface NodeParent<T> {
+  add(node: T): unknown
+  remove(node: T): unknown
+}
+
+/** The nodes `make` makes, the first `count` of which stand in `parent` (`show`): each made as a
+ *  count first asks it, taken out of `parent` when a lower count takes it away. */
+export function shownNodes<T>(parent: NodeParent<T>, make: (k: number) => T) {
+  const nodes: T[] = []
   const shown = {
-    nodes: nodes as readonly ChartNode[],
+    nodes: nodes as readonly T[],
     count: 0,
     show(count: number) {
       while (nodes.length < count) nodes.push(make(nodes.length))
-      for (; shown.count < count; shown.count++) world.scene.add(nodes[shown.count]!)
-      for (; shown.count > count; shown.count--) world.scene.remove(nodes[shown.count - 1]!)
+      for (; shown.count < count; shown.count++) parent.add(nodes[shown.count]!)
+      for (; shown.count > count; shown.count--) parent.remove(nodes[shown.count - 1]!)
     },
   }
   return shown
