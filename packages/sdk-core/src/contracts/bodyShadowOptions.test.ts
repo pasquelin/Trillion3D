@@ -9,6 +9,7 @@ import {
   capsuleDirectOn,
   capsuleIndirectOn,
 } from './bodyShadowOptions.ts'
+import { assertMeanings } from './shadowOptions.fixture.ts'
 
 test('the body shadows are on at half resolution, with their default reach', () => {
   const defaults = resolveSettings(BODY_SHADOW_RULES, {})
@@ -63,11 +64,10 @@ test('the master switch gates both kinds', () => {
 })
 
 test('each says what it means, and none cites a source', () => {
-  for (const { field } of Object.values(BODY_SHADOW_RULES)) {
-    const text = BODY_SHADOW_MEANINGS[field]
-    assert.ok(text.length > 20, field)
-    assert.doesNotMatch(text, /reference/i, field)
-  }
+  assertMeanings(
+    BODY_SHADOW_MEANINGS,
+    Object.values(BODY_SHADOW_RULES).map(({ field }) => field),
+  )
 })
 
 test('an object casts none until it asks, and leaves a tenth of the indirect light under its shadow', () => {
