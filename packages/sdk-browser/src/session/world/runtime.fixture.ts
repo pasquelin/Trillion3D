@@ -135,3 +135,17 @@ export function sessionStandIn() {
   }
   return { session, written }
 }
+
+/** A runtime on `scene` whose sessions are one stand-in (`sessionStandIn`): each opening counted
+ *  (`opens`), each refresh of its materials kept (`refreshed`, whether it wrote values). */
+export function refreshedRuntime(scene: Scene) {
+  const { session } = sessionStandIn()
+  const opens = { count: 0 }
+  const refreshed: (boolean | undefined)[] = []
+  Object.assign(session, {
+    refreshMaterials: (values?: boolean) => (refreshed.push(values), true),
+  })
+  const open = (async () => (opens.count++, session)) as unknown as Open
+  const runtime = runtimeOf(scene, Promise.resolve(), (error) => assert.fail(String(error)), open)
+  return { runtime, opens, refreshed }
+}
