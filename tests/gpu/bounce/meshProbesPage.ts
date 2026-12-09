@@ -10,7 +10,7 @@ import { listenToWorldDevices } from '../../kit/device/worldErrors.ts'
 import { CAUSE } from '../../../packages/sdk-browser/src/diagnostic/why/names.ts'
 import { settle } from '../world/proofWorld.ts'
 import { meshProbesManifest } from './meshProbesScene.ts'
-import { inTurn } from '../../../packages/math/src/sequence/lists.fixture.ts'
+import { inTurn } from '../../kit/turns.ts'
 
 /** The size of the image, as the scene-trace proof's. */
 export const SIZE: [number, number] = [320, 240]
