@@ -40,22 +40,23 @@ fn compile_keeps_buffer_view_images_without_uri() {
     assert_eq!(written["images"][0]["mimeType"], "image/png");
     fs::remove_dir_all(root).expect("cleanup");
 }
+/// The triangles the fixture keeps without its manifest, its source what `source` makes of its
+/// folder: the folder itself, or a file in it.
+fn without_manifest(source: impl FnOnce(&Path) -> PathBuf) -> Value {
+    let (root, mut options) = fixture();
+    fs::remove_file(options.source.join("manifest.json")).expect("manifest");
+    options.source = source(&options.source);
+    let result = compile(&options, |_| {}).expect("compile");
+    fs::remove_dir_all(root).expect("cleanup");
+    result["selectedTriangles"].clone()
+}
 #[test]
 fn compile_without_manifest_discovers_the_gltf() {
-    let (root, options) = fixture();
-    fs::remove_file(options.source.join("manifest.json")).expect("manifest");
-    let result = compile(&options, |_| {}).expect("compile");
-    assert_eq!(result["selectedTriangles"], 1);
-    fs::remove_dir_all(root).expect("cleanup");
+    assert_eq!(without_manifest(Path::to_path_buf), 1);
 }
 #[test]
 fn compile_accepts_a_gltf_file_path() {
-    let (root, mut options) = fixture();
-    fs::remove_file(options.source.join("manifest.json")).expect("manifest");
-    options.source = options.source.join("mesh.gltf");
-    let result = compile(&options, |_| {}).expect("compile");
-    assert_eq!(result["selectedTriangles"], 1);
-    fs::remove_dir_all(root).expect("cleanup");
+    assert_eq!(without_manifest(|folder| folder.join("mesh.gltf")), 1);
 }
 #[test]
 fn compile_accepts_glb_without_manifest() {
@@ -75,22 +76,23 @@ fn compile_accepts_glb_without_manifest() {
     assert_eq!(result["selectedTriangles"], 1);
     fs::remove_dir_all(root).expect("cleanup");
 }
+/// The pass the fixture's primitive is drawn by under `material`, and whether it is paged.
+fn ranked(material: &Value) -> (Value, bool) {
+    let result = compile_edited(|gltf| {
+        gltf["materials"] = json!([material]);
+        gltf["meshes"][0]["primitives"][0]["material"] = json!(0);
+    })
+    .expect("compile");
+    let pages = result["primitives"][0]["pages"].as_array().expect("pages");
+    (result["primitives"][0]["pass"].clone(), !pages.is_empty())
+}
+
 /// A transmission is paged as any blend: clusters, a DAG and quantized pages, its draw order kept
 /// by the source rank its pages record.
 #[test]
 fn compile_pages_transmission_as_a_blend() {
-    let (root, options) = fixture();
-    let mut gltf = read_gltf(&options);
-    gltf["materials"] = json!([{"alphaMode":"BLEND","extensions":{"KHR_materials_transmission":{"transmissionFactor":1.0},"KHR_materials_volume":{"thicknessFactor":0.02}}}]);
-    gltf["meshes"][0]["primitives"][0]["material"] = json!(0);
-    write_gltf(&options, &gltf, None);
-    let result = compile(&options, |_| {}).expect("compile");
-    assert_eq!(result["primitives"][0]["pass"], "clustered-blend");
-    assert!(!result["primitives"][0]["pages"]
-        .as_array()
-        .expect("pages")
-        .is_empty());
-    fs::remove_dir_all(root).expect("cleanup");
+    let material = json!({"alphaMode":"BLEND","extensions":{"KHR_materials_transmission":{"transmissionFactor":1.0},"KHR_materials_volume":{"thicknessFactor":0.02}}});
+    assert_eq!(ranked(&material), (json!("clustered-blend"), true));
 }
 /// The four material classes and how each is ranked. A transmission, whatever its alpha mode, is
 /// drawn blended, so it is paged as a blend, and its arrival displaces none of the other three:
@@ -112,35 +114,18 @@ fn compile_ranks_every_material_class_by_its_own_property() {
             true,
         ),
     ] {
-        let (root, options) = fixture();
-        let mut gltf = read_gltf(&options);
-        gltf["materials"] = json!([material]);
-        gltf["meshes"][0]["primitives"][0]["material"] = json!(0);
-        write_gltf(&options, &gltf, None);
-        let result = compile(&options, |_| {}).expect("compile");
-        assert_eq!(result["primitives"][0]["pass"], pass, "classe {material}");
         assert_eq!(
-            !result["primitives"][0]["pages"]
-                .as_array()
-                .expect("pages")
-                .is_empty(),
-            paged,
-            "pages of class {material}"
+            ranked(&material),
+            (json!(pass), paged),
+            "pass and pages of class {material}"
         );
-        fs::remove_dir_all(root).expect("cleanup");
     }
 }
 /// A zero transmission is not a transmission: the material falls back to its alphaMode class.
 #[test]
 fn compile_ranks_a_zero_transmission_by_its_alpha_mode() {
-    let (root, options) = fixture();
-    let mut gltf = read_gltf(&options);
-    gltf["materials"] = json!([{"alphaMode":"BLEND","extensions":{"KHR_materials_transmission":{"transmissionFactor":0.0}}}]);
-    gltf["meshes"][0]["primitives"][0]["material"] = json!(0);
-    write_gltf(&options, &gltf, None);
-    let result = compile(&options, |_| {}).expect("compile");
-    assert_eq!(result["primitives"][0]["pass"], "clustered-blend");
-    fs::remove_dir_all(root).expect("cleanup");
+    let material = json!({"alphaMode":"BLEND","extensions":{"KHR_materials_transmission":{"transmissionFactor":0.0}}});
+    assert_eq!(ranked(&material).0, "clustered-blend");
 }
 #[test]
 fn compile_opaque_source_emits_the_base_cache_and_blend_the_next_format() {

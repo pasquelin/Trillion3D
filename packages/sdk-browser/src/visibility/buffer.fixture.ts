@@ -14,11 +14,7 @@ import { identityRoots } from '../geometry/selection/placements.fixture.ts'
 import { unpackVisibilityId } from '../../../../bench/oracles/browser/cpu-image/ids.ts'
 
 export function camera() {
-  const cam = G.perspectiveCamera(55, 1, 0.1, 100)
-  cam.position.z = 5
-  cam.lookAt(0, 0, 0)
-  cam.updateMatrixWorld()
-  return cam
+  return G.aimed(G.perspectiveCamera(55, 1, 0.1, 100), [0, 0, 5])
 }
 
 export function quadPages(

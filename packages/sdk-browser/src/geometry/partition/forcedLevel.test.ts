@@ -8,22 +8,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { resolveWorldStreaming } from '../../../../sdk-core/src/contracts/worldStreamingOptions.ts'
-import { cellUrl, io, noBudget, settled, sizedWhole, world } from './cells.fixture.ts'
+import { cellUrl, cutStandIn, io, noBudget, settled, sizedWhole, world } from './cells.fixture.ts'
 import { createStreamingSource } from './source.ts'
 import { createCellBoxes } from './boxes.ts'
 import { createCellIndex } from './cellIndex.ts'
 import { openAll, paged } from './paged.fixture.ts'
 import { createCellPlan } from './plan.ts'
-
-/** The cut's world cells as a drawn chain lends them to its partition's frames. */
-const drawnChain = () =>
-  ({
-    activated() {},
-    hlodEnabled() {},
-    solo: () => false,
-    blockingLoad() {},
-    fileShown: () => false,
-  }) as never
 
 /** The cells placed at x = `x` (2 000 by default) with HLOD level `forced` forced, the chain drawn
  *  or not, the HLOD actors on unless `hlod` says: the main grid reaches 1 000, the HLOD 0 grid
@@ -32,7 +22,7 @@ const drawnChain = () =>
 async function placedAt(forced: number, drawn: boolean, hlod = true, x = 2000) {
   const { cells, bytes } = await sizedWhole(world(0, null, [], [1000, 3500, 7000]))
   const { port, held } = io(bytes)
-  if (drawn) port.world = drawnChain()
+  if (drawn) port.world = cutStandIn()
   port.streaming = resolveWorldStreaming({ hlodForcedLevel: forced, hlodEnabled: hlod })
   ;['near.json', 'far.json'].forEach((name) => held.add(cellUrl(name)))
   const at = [x, 0, 0],

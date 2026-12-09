@@ -96,34 +96,39 @@ const laidIndex = (source: Geometry) =>
   new SplineMesh(new Mesh(source, material.meshBasic()), { points: road(2, 1) }).segments[0]!
     .geometry.index!.array
 
-test('a source triangle naming a vertex past its positions is refused by name, nothing laid', () => {
-  assert.throws(() => laidIndex(quad([0, 2, 1, 1, 3, 4, 1, 2, 3, 1, 4, 0])), {
-    name: 'TypeError',
-    message: /names no vertex of its 4 positions in 2 of its 4 triangles/,
+// A source is laid from its whole triangles, and with material runs from the corners its runs cover:
+// a corner past them is never read and refuses nothing; one they cover is read and refuses the source.
+for (const [title, source, message] of [
+  [
+    'a source triangle naming a vertex past its positions is refused by name, nothing laid',
+    () => quad([0, 2, 1, 1, 3, 4, 1, 2, 3, 1, 4, 0]),
+    /names no vertex of its 4 positions in 2 of its 4 triangles/,
+  ],
+  [
+    'a source corner naming a missing vertex in a material run is refused by name, nothing laid',
+    () => quad([0, 2, 1, 1, 2, 7]).addGroup(3, 3, 0),
+    /names no vertex of its 4 positions in 1 of its 3 corners/,
+  ],
+] as const)
+  test(title, () => {
+    assert.throws(() => laidIndex(source()), { name: 'TypeError', message })
   })
-})
 
-// A source is laid from its whole triangles: a corner past the last of them is never read, and
-// refuses nothing.
-test('a source corner naming a missing vertex past its last whole triangle is laid without it', () => {
-  assert.deepEqual(laidIndex(quad([0, 2, 1, 1, 2, 3, 4])), laidIndex(quad([0, 2, 1, 1, 2, 3])))
-})
-
-// A source with material runs is laid from the corners its runs cover: a corner no run covers is
-// never read, and refuses nothing; one a run covers is read, and refuses the source.
-test('a source corner naming a missing vertex outside every material run is laid without it', () => {
-  assert.deepEqual(
-    laidIndex(quad([0, 2, 1, 1, 2, 7]).addGroup(0, 3, 0)),
-    laidIndex(quad([0, 2, 1, 1, 2, 3]).addGroup(0, 3, 0)),
-  )
-})
-
-test('a source corner naming a missing vertex in a material run is refused by name, nothing laid', () => {
-  assert.throws(() => laidIndex(quad([0, 2, 1, 1, 2, 7]).addGroup(3, 3, 0)), {
-    name: 'TypeError',
-    message: /names no vertex of its 4 positions in 1 of its 3 corners/,
+for (const [title, source, whole] of [
+  [
+    'a source corner naming a missing vertex past its last whole triangle is laid without it',
+    () => quad([0, 2, 1, 1, 2, 3, 4]),
+    () => quad([0, 2, 1, 1, 2, 3]),
+  ],
+  [
+    'a source corner naming a missing vertex outside every material run is laid without it',
+    () => quad([0, 2, 1, 1, 2, 7]).addGroup(0, 3, 0),
+    () => quad([0, 2, 1, 1, 2, 3]).addGroup(0, 3, 0),
+  ],
+] as const)
+  test(title, () => {
+    assert.deepEqual(laidIndex(source()), laidIndex(whole()))
   })
-})
 
 // A material run covers the corners the drawing reads of its range (`cornerSpan`): one starting
 // before the first corner reads from the first, never a corner that is not there.

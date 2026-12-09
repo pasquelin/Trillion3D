@@ -5,7 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createScaleControl } from './scale/scaleControl.ts'
-import { delaysOf, imagesPerSecond, intervals, run } from './cadence.fixture.ts'
+import { delaysOf, evenly, imagesPerSecond, intervals, run } from './cadence.fixture.ts'
 
 /** A present's own GPU time, ms: the display colour copied onto the canvas. */
 const PRESENT = 0.25
@@ -42,7 +42,7 @@ test('a cost of 60 ms swaying 5 % from image to image at 60 Hz shows every image
   // 57 to 63 ms, the images' turns of the golden ratio: 61 ms with the margin passes three
   // refreshes, every fourth.
   let images = 0
-  const gpu = () => 60 * (1 + 0.05 * (2 * ((images++ * 0.618034) % 1) - 1))
+  const gpu = () => 60 * (1 + 0.05 * evenly(images++))
   const shown = played(60, gpu, () => 0)
   assert.equal(shown.delays.length, 1, shown.delays.join(' '))
   assert.ok(Math.abs(shown.rate - 15) < 0.5, `${shown.rate} a second`)

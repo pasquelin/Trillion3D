@@ -6,7 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { gap } from '../joint/joints.fixture.ts'
 import { engineIdOf } from '../simulatedIds.ts'
-import { flatRig, placeVehicle, RELEASED } from './vehicles.fixture.ts'
+import { flatRig, placeVehicle, RELEASED, rollOf } from './vehicles.fixture.ts'
 
 /** A motorcycle whose lean controller sums its error, on flat stone, its commands written, none
  *  run. */
@@ -17,11 +17,8 @@ async function scene() {
   return { rig, ...placed, bodies: Uint32Array.of(engineIdOf(rig.bodies, placed.body)) }
 }
 
-/** The body's roll about its forward axis after the last step, radians. */
-function roll({ rig, body }: Awaited<ReturnType<typeof scene>>) {
-  const [x, y, z, w] = rig.turn(body)
-  return Math.asin(2 * (x * y + w * z))
-}
+/** The body's roll about its forward axis after the last step, radians (`rollOf`). */
+const roll = ({ rig, body }: Awaited<ReturnType<typeof scene>>) => rollOf(rig, body)
 
 test('a motorcycle carried into a fresh module as it leans into a turn leans on as in the module never replaced', async () => {
   // From rest at full throttle for two seconds, as the motorcycle's own turns are set

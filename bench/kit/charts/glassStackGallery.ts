@@ -6,9 +6,8 @@
  * plinths, and the three glasses — blended, transmissive, and the cut of a picture.
  */
 import { mulberry32 } from '../../../packages/math/src/sequence/random.ts'
-import type { Object3D } from '../../../packages/sdk-core/src/world/object/object3d.ts'
 import type { ChartEngine, ChartWorld, Vec3 } from './chart.ts'
-import { stage } from './room.ts'
+import { placed, stage } from './room.ts'
 
 /** What a bay builds with: the families handed and the world it builds in. */
 export interface GlassStackKit {
@@ -42,19 +41,6 @@ const WHITE = '#f3f3f1',
 /** The band of squares low on the wall: a tint seen through glass reads against these. */
 const BAND = ['#e8261e', '#1fa83a', '#1d4fd8', '#f2c40c', '#14b8c8', '#c42ab8']
 
-/** `node` placed at `at`, turned by `turn` (radians about x, y, z), added to `parent`. */
-export function glassStackPut<N extends Object3D>(
-  parent: Object3D,
-  node: N,
-  at: Vec3,
-  turn?: Vec3,
-) {
-  node.position.set(...at)
-  if (turn) node.rotation.set(...turn)
-  parent.add(node)
-  return node
-}
-
 /** A number in [0, 1) drawn from `seed` and `salt`, the same at every call: the scatter of a
  *  node that a load adds, never `Math.random`. */
 export const glassStackHash = (seed: number, salt: number) => mulberry32(seed * 7919 + salt)()
@@ -70,14 +56,14 @@ export function glassStackBoard(
 ) {
   const { geometry, material, object } = engine
   const [width, height] = size
-  const board = glassStackPut(world.scene, object.group(), at, turn)
+  const board = placed(world.scene, object.group(), at, turn)
   const white = material.meshStandard({ color: WHITE, roughness: 0.8 })
   const black = material.meshStandard({ color: BLACK, roughness: 0.6 })
-  glassStackPut(board, object.mesh(geometry.box(width, height, 0.04), white), [0, 0, 0])
+  placed(board, object.mesh(geometry.box(width, height, 0.04), white), [0, 0, 0])
   const stripe = geometry.box(bar, height, 0.006)
   const count = Math.floor(width / period)
   for (let k = 0; k < count; k++)
-    glassStackPut(board, object.mesh(stripe, black), [(k + 0.5 - count / 2) * period, 0, 0.023])
+    placed(board, object.mesh(stripe, black), [(k + 0.5 - count / 2) * period, 0, 0.023])
   return board
 }
 
@@ -85,7 +71,7 @@ export function glassStackBoard(
 export function glassStackPlinth({ engine, world }: GlassStackKit, x: number, z: number) {
   const { geometry, material, object } = engine
   const stone = material.meshStandard({ color: WHITE, roughness: 0.7 })
-  return glassStackPut(world.scene, object.mesh(geometry.box(0.5, 0.5, 0.5), stone), [x, 0.25, z])
+  return placed(world.scene, object.mesh(geometry.box(0.5, 0.5, 0.5), stone), [x, 0.25, z])
 }
 
 /** The floor, the wall and its pattern — black bars over the wall's height, three black rails
@@ -96,7 +82,7 @@ export function glassStackGallery(kit: GlassStackKit) {
   const { geometry, light, material, math, object } = engine
   const { scene } = world
   const floor = material.meshStandard({ color: WHITE, roughness: 0.85 })
-  glassStackPut(scene, object.mesh(geometry.box(WIDTH, 0.2, DEPTH), floor), [
+  placed(scene, object.mesh(geometry.box(WIDTH, 0.2, DEPTH), floor), [
     0,
     -0.1,
     GLASS_STACK_WALL_Z + DEPTH / 2,
@@ -105,12 +91,12 @@ export function glassStackGallery(kit: GlassStackKit) {
   const black = material.meshStandard({ color: BLACK, roughness: 0.6 })
   const rail = geometry.box(WIDTH, 0.06, 0.02)
   for (const y of [1.6, 2.4, 3.2])
-    glassStackPut(scene, object.mesh(rail, black), [0, y, GLASS_STACK_WALL_Z + 0.02])
+    placed(scene, object.mesh(rail, black), [0, y, GLASS_STACK_WALL_Z + 0.02])
   const square = geometry.box(0.3, 0.3, 0.02)
   const paints = BAND.map((color) => material.meshStandard({ color, roughness: 0.6 }))
   for (let k = 0; k < WIDTH / 0.3 - 1; k++) {
     const x = -WIDTH / 2 + 0.3 * (k + 1)
-    glassStackPut(scene, object.mesh(square, paints[k % BAND.length]!), [
+    placed(scene, object.mesh(square, paints[k % BAND.length]!), [
       x,
       0.45,
       GLASS_STACK_WALL_Z + 0.03,

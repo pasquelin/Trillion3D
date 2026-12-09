@@ -150,7 +150,7 @@ function setupLines(setup: PlaySetup, result: PlayResult) {
     `- engine: ${engine.kind} ${engine.commit ?? '(no commit read)'} (${engine.subject ?? '—'})` +
       `${changed}, from ${engine.root}${compilers}`,
     `- site: ${site.dir} at ${site.commit ?? '(no commit read)'}`,
-    `- Chrome ${result.chrome ?? '—'}, ${width} × ${height} CSS px at ratio ${dpr}, ` +
+    `- ${result.chrome ?? 'Chrome —'}, ${width} × ${height} CSS px at ratio ${dpr}, ` +
       `words ${options.lang}, cross-origin isolation ${options.isolation ? 'on' : 'off'}`,
     machineLine(setup.machine),
     `- warm-up ${options.warmSeconds} s, ${options.passes} passes ${loads}, the Details window ${options.details ? 'open: the GPU timed on every image' : 'closed: the GPU timed one image in twelve'}`,

@@ -16,6 +16,7 @@ import {
   betweenHands,
   crateBetweenHands,
   holding,
+  inFrameOf,
   SETTLE,
 } from './ragdollBehaviourObjects.fixture.ts'
 import { partMasses, shove } from './ragdollReflexes.fixture.ts'
@@ -174,11 +175,7 @@ async function crateHeld(
   const held = await crateBetweenHands(mass, { hands, strength })
   const { ragdoll, run, animate, side, unstand } = held
   const hand = ragdoll.parts[held.hands[1]]
-  const inHand = () =>
-    run.poses[0].position
-      .clone()
-      .sub(hand.position)
-      .applyQuaternion(new Quaternion().copy(hand.quaternion).invert())
+  const inHand = () => inFrameOf(hand, run.poses[0].position)
   const start = inHand()
   const samples: { off: number; y: number }[] = []
   let frame = 0

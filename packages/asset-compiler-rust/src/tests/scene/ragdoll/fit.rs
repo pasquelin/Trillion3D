@@ -2,7 +2,7 @@
 //! ragdoll exactly, read from the same source with the same settings; a bone it is asked to make a
 //! part (`forced`) made one, whatever its name or its size, the other parts as the compile makes
 //! them.
-use super::compiled::{compiled, same};
+use super::compiled::{compiled, humanoid_source, same};
 use super::fitted::TALL;
 use super::*;
 use crate::compiler::tables::ragdoll::fitted_table;
@@ -10,12 +10,7 @@ use std::collections::BTreeSet;
 
 /// The fit of the humanoid `rig` names, written as a source, its job's `ragdoll` `job`.
 fn fit(rig: Rig, job: Option<Value>) -> Value {
-    let (root, mut options) = fixture();
-    options.scope = "full".into();
-    options.ragdoll = crate::RagdollOptions::read(job.as_ref());
-    let body = humanoid(rig);
-    fs::write(options.source.join("mesh.bin"), &body.bin).expect("write bin");
-    write_gltf(&options, &body.gltf, Some(&body.bin));
+    let (root, options) = humanoid_source(rig, job);
     let answer = crate::fit_ragdoll(&options, &[], |_| {}).expect("a fit");
     fs::remove_dir_all(root).expect("cleanup");
     assert_eq!(answer["status"], json!("ready"));

@@ -5,49 +5,29 @@ import assert from 'node:assert/strict'
 import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
 import { test } from 'node:test'
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
-import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { overscannedZoom, perspectiveSlope } from '../../../../math/src/projection/camera.ts'
-import { registerWorld } from '../../session/world/session.ts'
-import type { World } from '../../session/world/world.ts'
 import type { ViewSight } from '../../session/world/views.ts'
 import { createTerrain } from './terrainCode.ts'
 import { stateOf, type TerrainOptions } from './terrain.ts'
 import { lodScale } from './lod.ts'
-import { hills } from './terrain.fixture.ts'
+import { HILLS_TERRAIN, hills } from './terrain.fixture.ts'
+import { hookedWorld } from './terrainModule.fixture.ts'
 
-const side = 4 * 32 + 1
-const heights = Float32Array.from({ length: side * side }, (_, k) =>
-  hills(k % side, Math.floor(k / side)),
-)
-const options: TerrainOptions = { components: [4, 4], grain: 32, heights }
+const options = HILLS_TERRAIN
 
 /** A world stand-in drawing its main camera over its canvas and `views` beside it; `frame` runs
  *  its frame hooks as the world does before each frame. */
 function viewedWorld(main: Camera, views: { camera: Camera; viewport?: object }[]) {
-  const hooks: ((info: { delta: number; time: number }) => void)[] = []
-  const canvas = { width: 800, height: 600, clientWidth: 800, clientHeight: 600 }
-  const world = {
-    camera: main,
-    canvas,
-    pixelError: 16,
-    scene: new Group(),
-    beforeFrame: (hook: (typeof hooks)[number]) => (hooks.push(hook), () => {}),
-    invalidate() {},
-  }
-  const sights = views.map((view) => ({ canvas, viewport: undefined, ...view }))
   let drawn = false
-  const access = {
-    session: () => null,
+  let sights: readonly ViewSight[] = []
+  const { world, canvas, frame } = hookedWorld(main, {
     last: () => (drawn ? ({} as FrameMetrics) : null),
-    awaitPages: async () => {},
-    views: () => sights as unknown as readonly ViewSight[],
-    mainRect: () => undefined,
-  }
-  registerWorld(world, access)
-  const frame = () => hooks.forEach((hook) => hook({ delta: 0, time: 0 }))
+    views: () => sights,
+  })
+  sights = views.map((view) => ({ canvas, viewport: undefined, ...view })) as unknown as ViewSight[]
   /** The world's first image drawn: no frame of it is drawn before. */
   const show = () => void (drawn = true)
-  return { world: world as unknown as World, frame, show }
+  return { world, frame, show }
 }
 
 const cameraAt = (x: number, y: number, z: number) => {

@@ -3,7 +3,8 @@ import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { oncePerSharedDevice } from '../../gpu/core/deviceTenure.ts'
 import { standInBuffer } from '../../gpu/core/standIns.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
-import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import type { WgslDecl } from '../../../../math/src/wgsl/decl.ts'
+import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
 import type { ContractKey } from '../../lighting/deferred/contractCuts.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
 import type { HairNodes } from './compactionPass.ts'
@@ -115,27 +116,48 @@ function makeLightPipeline(
   sampled: boolean,
 ) {
   const name = `${HAIR_STRANDS_PASS_PREFIX}light ${label}${sampled ? ' sampled' : ''}`
-  const module = device.createShaderModule({
-    label: name,
-    code: wgslModule(hairLightPassWgsl(key, sampled)),
-  })
-  const layout = device.createPipelineLayout({
-    bindGroupLayouts: [localLayout, hairLightLayout(device)],
-  })
-  const variant = (blend?: GPUBlendState) =>
-    preparedPipeline(device, {
-      label: name,
-      layout,
-      vertex: { module, entryPoint: 'hairLightVs' },
-      fragment: {
-        module,
-        entryPoint: 'hairLightMain',
-        targets: [{ format: HAIR_LIGHT_FORMAT, blend }],
-      },
-      primitive: { topology: 'triangle-list', cullMode: 'none' },
-    })
-  return { first: variant(), next: variant(ADD_BLEND) }
+  const { module, layout } = lightProgram(
+    device,
+    name,
+    hairLightPassWgsl(key, sampled),
+    localLayout,
+  )
+  return {
+    first: lightPipeline(device, name, layout, module, 'hairLightMain'),
+    next: lightPipeline(device, name, layout, module, 'hairLightMain', ADD_BLEND),
+  }
 }
+
+/** The module of a lighting program and its layout: `group0`, then the hair's group 1. */
+function lightProgram(
+  device: GPUDevice,
+  name: string,
+  program: WgslDecl,
+  group0: GPUBindGroupLayout,
+) {
+  return {
+    module: device.createShaderModule({ label: name, code: wgslModule(program) }),
+    layout: device.createPipelineLayout({ bindGroupLayouts: [group0, hairLightLayout(device)] }),
+  }
+}
+
+/** A pipeline that lights the strands' samples into the light target (`HAIR_LIGHT_FORMAT`) over
+ *  `layout`: `module`'s `entryPoint` after its `hairLightVs`, `blend` blending. */
+const lightPipeline = (
+  device: GPUDevice,
+  label: string,
+  layout: GPUPipelineLayout,
+  module: GPUShaderModule,
+  entryPoint: string,
+  blend?: GPUBlendState,
+) =>
+  preparedPipeline(device, {
+    label,
+    layout,
+    vertex: { module, entryPoint: 'hairLightVs' },
+    fragment: { module, entryPoint, targets: [{ format: HAIR_LIGHT_FORMAT, blend }] },
+    primitive: UNCULLED_TRIANGLES,
+  })
 
 /** The light of a pass added to the light already in the target. */
 const ADD_BLEND: GPUBlendState = {
@@ -168,23 +190,8 @@ function makeSkyPipeline(
   label: string,
 ) {
   const name = `${HAIR_STRANDS_PASS_PREFIX}sky ${label}`
-  const module = device.createShaderModule({
-    label: name,
-    code: wgslModule(hairSkyPassWgsl(cubed)),
-  })
-  return preparedPipeline(device, {
-    label: name,
-    layout: device.createPipelineLayout({
-      bindGroupLayouts: [indirectLayout, hairLightLayout(device)],
-    }),
-    vertex: { module, entryPoint: 'hairLightVs' },
-    fragment: {
-      module,
-      entryPoint: 'hairSkyMain',
-      targets: [{ format: HAIR_LIGHT_FORMAT, blend: ADD_BLEND }],
-    },
-    primitive: { topology: 'triangle-list', cullMode: 'none' },
-  })
+  const { module, layout } = lightProgram(device, name, hairSkyPassWgsl(cubed), indirectLayout)
+  return lightPipeline(device, name, layout, module, 'hairSkyMain', ADD_BLEND)
 }
 
 /** What the pass reads in its group 1. */

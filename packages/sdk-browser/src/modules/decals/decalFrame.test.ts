@@ -9,6 +9,7 @@
 // in place drawn with the program of its new shape; the module stopped letting go of what the last
 // image named of the session, and the image after a decal left the store naming nothing of it; a
 // program no decal wears let go, and a uniform made again let go with its group.
+import { translationList } from '../../../../math/src/matrix/matrix4.fixture.ts'
 import '../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -17,13 +18,7 @@ import { viewProj } from '../../frame/backend/helpers.ts'
 import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { sessionHandle } from '../../gpu/core/sessionHandle.ts'
 import type { UniformBlock } from '../../gpu/core/uniformBlock.ts'
-import {
-  askDecalPrograms,
-  decalsWaiting,
-  encodeDecalEmission,
-  encodeDecals,
-  releaseDecals,
-} from './decalFrame.ts'
+import { askDecalPrograms, decalsWaiting, releaseDecals } from './decalFrame.ts'
 import {
   heldCompiles,
   noteFirstImage,
@@ -36,19 +31,15 @@ import { decalProgramOf, usableDecalProgram } from './kit.fixture.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { CAUSE, STANDING_ASKS } from '../../diagnostic/why/names.ts'
 import { clockedView } from '../../materials/graph/clocks.fixture.ts'
-import { decalRuntime, landed, placed } from './decalRuntime.fixture.ts'
+import { decalImage, decalRuntime, decalsLaid, landed } from './decalRuntime.fixture.ts'
 
 test('the decals the view holds are faded then laid in their order, the emission added once lit', async () => {
   const store = createSceneDecalStore()
-  store.add({ id: 'late', matrix: placed(1), sortOrder: 1, color: [1, 0, 0] })
-  store.add({ id: 'early', matrix: placed(-1), sortOrder: 0, emissive: [2, 2, 2] })
-  store.add({ id: 'away', matrix: placed(40) })
+  store.add({ id: 'late', matrix: translationList(1), sortOrder: 1, color: [1, 0, 0] })
+  store.add({ id: 'early', matrix: translationList(-1), sortOrder: 0, emissive: [2, 2, 2] })
+  store.add({ id: 'away', matrix: translationList(40) })
   const { device, rt, cam, draws, passes } = decalRuntime(store)
-  const encode = () => {
-    const encoder = device.createCommandEncoder()
-    const laid = encodeDecals(rt, device, encoder, cam)
-    return laid + encodeDecalEmission(rt, device, encoder)
-  }
+  const encode = () => decalImage({ device, rt, cam })
   assert.equal(encode(), 0, 'nothing drawn while the programs compile')
   assert.equal(pipelinesCompiling(device), true, 'the first image waits for them')
   assert.equal(decalsWaiting(rt), false, 'nothing beside the hold draws the view again')
@@ -82,10 +73,10 @@ test('a decal whose graph reads the world’s time draws the view again while it
   const g = material.graph('deferredDecal')
   g.output('baseColor', g.multiply(g.constant(1, 0, 0), g.time()))
   const store = createSceneDecalStore()
-  store.add({ id: 'pulse', matrix: placed(0), graph: g })
+  store.add({ id: 'pulse', matrix: translationList(0), graph: g })
   const { device, rt, cam } = decalRuntime(store)
   const view = clockedView(rt, rt.run.graphClocks)
-  const image = () => view.image(() => encodeDecals(rt, device, device.createCommandEncoder(), cam))
+  const image = () => view.image(() => decalsLaid({ device, rt, cam }))
   image()
   await landed()
   assert.equal(image(), 2, 'faded then laid')
@@ -112,9 +103,9 @@ test('a decal whose graph is written in place wears the program of its new shape
   const g = material.graph('deferredDecal')
   g.output('baseColor', g.constant(1, 0, 0))
   const store = createSceneDecalStore()
-  store.add({ id: 'edited', matrix: placed(0), graph: g })
+  store.add({ id: 'edited', matrix: translationList(0), graph: g })
   const { device, rt, cam } = decalRuntime(store)
-  const encode = () => encodeDecals(rt, device, device.createCommandEncoder(), cam)
+  const encode = () => decalsLaid({ device, rt, cam })
   encode()
   await landed()
   assert.equal(encode(), 2, 'faded then laid')
@@ -131,14 +122,14 @@ test('a decal whose graph is written in place wears the program of its new shape
 
 test("a decal's program compiling after the session's first image holds no frame: the decal is left out, a page's read waits for it, and its landing draws the view again", async () => {
   const store = createSceneDecalStore()
-  store.add({ id: 'laid', matrix: placed(0), color: [1, 0, 0] })
+  store.add({ id: 'laid', matrix: translationList(0), color: [1, 0, 0] })
   const { device, rt, cam } = decalRuntime(store)
   const told: number[] = []
   Object.assign(rt.run, { gate: { resourcesChanged: (cause: number) => void told.push(cause) } })
   noteFirstImage(device)
   askDecalPrograms(rt, device)
   assert.equal(pipelinesCompiling(device), false, "the entry's ask holds no frame")
-  const encode = () => encodeDecals(rt, device, device.createCommandEncoder(), cam)
+  const encode = () => decalsLaid({ device, rt, cam })
   assert.equal(encode(), 0, 'compiling: the decal left out of the image')
   assert.equal(pipelinesCompiling(device), false, 'no frame waits for it')
   assert.equal(decalsWaiting(rt), false, 'nothing beside the gate draws the view again')
@@ -156,14 +147,11 @@ test("a decal's program compiling after the session's first image holds no frame
 
 test('the decals module stopped lets go of what the last image named of the session', async () => {
   const store = createSceneDecalStore()
-  store.add({ id: 'lit', matrix: placed(0), emissive: [2, 2, 2] })
+  store.add({ id: 'lit', matrix: translationList(0), emissive: [2, 2, 2] })
   // The session's own: let go but for what the decals' records hold of it.
   const held = await (async () => {
     const { device, rt, cam } = decalRuntime(store)
-    const image = () => {
-      const encoder = device.createCommandEncoder()
-      return encodeDecals(rt, device, encoder, cam) + encodeDecalEmission(rt, device, encoder)
-    }
+    const image = () => decalImage({ device, rt, cam })
     image()
     await landed()
     assert.equal(image(), 3, 'faded, laid, then its emission added')
@@ -178,16 +166,16 @@ test('the decals module stopped lets go of what the last image named of the sess
 
 test('a decal the store lets go of is let go by the image after: no draw past the decals names it', async () => {
   const store = createSceneDecalStore()
-  store.add({ id: 'kept', matrix: placed(-1) })
+  store.add({ id: 'kept', matrix: translationList(-1) })
   // The store's hold of the graph alone: its program goes with it.
   const program = (() => {
     const g = material.graph('deferredDecal')
     g.output('baseColor', g.constant(0, 1, 0))
-    store.add({ id: 'gone', matrix: placed(1), sortOrder: 1, graph: g })
+    store.add({ id: 'gone', matrix: translationList(1), sortOrder: 1, graph: g })
     return new WeakRef(decalProgramOf({ graph: g, blend: 'normal' }) as object)
   })()
   const { device, rt, cam } = decalRuntime(store)
-  const encode = () => encodeDecals(rt, device, device.createCommandEncoder(), cam)
+  const encode = () => decalsLaid({ device, rt, cam })
   encode()
   await landed()
   assert.equal(encode(), 4, 'both faded then laid')
@@ -200,15 +188,15 @@ test('a decal the store lets go of is let go by the image after: no draw past th
 
 test('a program no decal wears any more is let go, here and on the device; one still worn is kept', async () => {
   const store = createSceneDecalStore()
-  store.add({ id: 'plain', matrix: placed(-1) })
-  store.add({ id: 'twin', matrix: placed(1) })
-  store.add({ id: 'over', matrix: placed(3), blend: 'alphaComposite' })
+  store.add({ id: 'plain', matrix: translationList(-1) })
+  store.add({ id: 'twin', matrix: translationList(1) })
+  store.add({ id: 'over', matrix: translationList(3), blend: 'alphaComposite' })
   const made = decalRuntime(store)
   // Through a session's handle, as the engine draws: the device keeps the pipelines it compiled.
   const { device } = sessionHandle(made.device, '@t3d:decals')
   const { rt, cam, renderPipelines } = made
   const encode = async () => {
-    encodeDecals(rt, device, device.createCommandEncoder(), cam)
+    decalsLaid({ device, rt, cam })
     await landed()
   }
   await encode()
@@ -216,13 +204,13 @@ test('a program no decal wears any more is let go, here and on the device; one s
   assert.equal(compiled, 4, 'two programs, each faded then laid')
   store.remove('twin')
   await encode()
-  store.add({ id: 'twin', matrix: placed(1) })
+  store.add({ id: 'twin', matrix: translationList(1) })
   await encode()
   assert.equal(renderPipelines.length, compiled, 'the program another decal wears is kept')
   // Was: every program a decal ever wore stayed, its module and pipelines, on the device too.
   store.remove('over')
   await encode()
-  store.add({ id: 'over', matrix: placed(3), blend: 'alphaComposite' })
+  store.add({ id: 'over', matrix: translationList(3), blend: 'alphaComposite' })
   await encode()
   assert.equal(renderPipelines.length, compiled + 2, 'the one none wore was let go: compiled again')
 })
@@ -257,7 +245,7 @@ test('a decal whose uniform changes size lets go of the old uniform and of its g
 
 test('the programs of every decal of the scene are asked at prepare, the one out of view too: the image it comes into view in holds none', async () => {
   const store = createSceneDecalStore()
-  store.add({ id: 'away', matrix: placed(40), emissive: [2, 2, 2] })
+  store.add({ id: 'away', matrix: translationList(40), emissive: [2, 2, 2] })
   const { device, rt } = decalRuntime(store)
   const before = heldCompiles(device).length
   askDecalPrograms(rt, device)
@@ -266,7 +254,7 @@ test('the programs of every decal of the scene are asked at prepare, the one out
   askDecalPrograms(rt, device)
   assert.equal(heldCompiles(device).length, before, 'landed, nothing more asked')
   // A decal of another program the scene gains later: asked at the entry after.
-  store.add({ id: 'over', matrix: placed(41), blend: 'alphaComposite' })
+  store.add({ id: 'over', matrix: translationList(41), blend: 'alphaComposite' })
   askDecalPrograms(rt, device)
   assert.equal(heldCompiles(device).length, before + 2, 'its fade and lay, the store moved')
 })

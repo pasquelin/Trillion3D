@@ -2,8 +2,7 @@
 // repository's own configuration: refused in every file, the maths and their oracles included;
 // the walks that replace it, and a spread into a call of fixed arguments, pass.
 import test from 'node:test'
-import assert from 'node:assert/strict'
-import { findings } from './lintText.fixture.ts'
+import { assertFound } from './lintText.fixture.ts'
 
 /** One planted module per spread, each a declaration the lint has nothing else to say about. */
 const SPREADS: Record<string, string> = {
@@ -30,8 +29,9 @@ const SPREADS: Record<string, string> = {
 }
 
 test('each spread is refused in a package, the maths, an oracle, the bench, a test and a tool', async () => {
-  for (const [spread, code] of Object.entries(SPREADS))
-    for (const path of [
+  await assertFound(
+    SPREADS,
+    [
       'packages/sdk-browser/src/planted.ts',
       'packages/sdk-core/src/scene/light/shadow/planted.ts',
       'packages/math/src/sequence/planted.ts',
@@ -40,8 +40,9 @@ test('each spread is refused in a package, the maths, an oracle, the bench, a te
       'bench/runner/planted.ts',
       'scripts/planted.ts',
       'tests/gpu/planted.gpu.ts',
-    ])
-      assert.equal((await findings(code, path)).length, 1, `${spread} in ${path}`)
+    ],
+    true,
+  )
 })
 
 test('the walks, a spread into an array and a tuple into a call of fixed arguments pass', async () => {
@@ -54,6 +55,9 @@ test('the walks, a spread into an array and a tuple into a call of fixed argumen
     'export const e = (v: number[]) => Math.max(v[0], v[1])',
     '',
   ].join('\n')
-  for (const path of ['packages/sdk-browser/src/planted.ts', 'packages/math/src/planted.ts'])
-    assert.deepEqual(await findings(code, path), [], path)
+  await assertFound(
+    { passing: code },
+    ['packages/sdk-browser/src/planted.ts', 'packages/math/src/planted.ts'],
+    false,
+  )
 })

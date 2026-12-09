@@ -4,14 +4,24 @@
 use super::*;
 use crate::tests::scene::scene_tables::tables_of;
 
+/// The text of the fixture `bend.fbx`.
+fn bend() -> String {
+    fs::read_to_string(golden_dir("import-fbx").join("bend.fbx")).expect("fixture")
+}
+
+/// `bend.fbx`, each `(from, to)` of `edits` replaced in turn, written as `name` in a throwaway
+/// root: that root, and options reading it.
+fn bent(name: &str, edits: &[(&str, &str)]) -> (PathBuf, Options) {
+    let (root, mut options) = fixture();
+    let text = (edits.iter()).fold(bend(), |text, &(from, to)| text.replace(from, to));
+    options.source = root.join(name);
+    fs::write(&options.source, text).expect("fbx");
+    (root, options)
+}
+
 #[test]
 fn an_fbx_skin_blend_shape_and_stack_reach_the_scene_tables() {
-    let (root, mut options) = fixture();
-    let source = root.join("fbx");
-    fs::create_dir_all(&source).expect("fbx dir");
-    let fbx = fs::read(golden_dir("import-fbx").join("bend.fbx")).expect("fixture");
-    fs::write(source.join("bend.fbx"), &fbx).expect("fbx");
-    options.source = source.join("bend.fbx");
+    let (root, mut options) = bent("bend.fbx", &[]);
     options.scope = "full".into();
     let result = compile(&options, |_| {}).expect("compile fbx");
     let flags = result["primitives"][0]["pages"][0]["geometry"]["flags"].as_u64();
@@ -53,14 +63,12 @@ fn an_fbx_skin_blend_shape_and_stack_reach_the_scene_tables() {
 
 #[test]
 fn fbx_long_clip_preserves_end_and_nonunit_blend_weight() {
-    let (root, mut options) = fixture();
-    let text = fs::read_to_string(golden_dir("import-fbx").join("bend.fbx"))
-        .unwrap()
-        .replace("46186158000", "110846779200000")
-        .replace("DeformPercent: 0", "DeformPercent: 25")
-        .replace("a: 100\n", "a: 50\n");
-    options.source = root.join("long.fbx");
-    fs::write(&options.source, text).unwrap();
+    let edits = [
+        ("46186158000", "110846779200000"),
+        ("DeformPercent: 0", "DeformPercent: 25"),
+        ("a: 100\n", "a: 50\n"),
+    ];
+    let (root, mut options) = bent("long.fbx", &edits);
     options.scope = "full".into();
     compile(&options, |_| {}).expect("long FBX with two source keys");
     let tables = tables_of(&options);
@@ -77,12 +85,7 @@ fn fbx_long_clip_preserves_end_and_nonunit_blend_weight() {
 
 #[test]
 fn discontinuous_fbx_curves_are_refused_instead_of_smoothed() {
-    let (root, mut options) = fixture();
-    let text = fs::read_to_string(golden_dir("import-fbx").join("bend.fbx"))
-        .unwrap()
-        .replace("24836", "24834");
-    options.source = root.join("step.fbx");
-    fs::write(&options.source, text).unwrap();
+    let (root, options) = bent("step.fbx", &[("24836", "24834")]);
     let error = compile(&options, |_| {}).expect_err("discontinuous motion must not be smoothed");
     assert!(format!("{error:?}").contains("IMPORT_UNSUPPORTED_ANIMATION"));
     fs::remove_dir_all(root).unwrap();
@@ -90,19 +93,17 @@ fn discontinuous_fbx_curves_are_refused_instead_of_smoothed() {
 
 #[test]
 fn unbound_fbx_skin_vertices_are_not_attached_to_the_first_bone() {
-    let (root, mut options) = fixture();
-    let text = fs::read_to_string(golden_dir("import-fbx").join("bend.fbx"))
-        .unwrap()
-        .replace(
+    let edits = [
+        (
             "Indexes: *3 {\n\t\t\ta: 0,1,2",
             "Indexes: *2 {\n\t\t\ta: 0,1",
-        )
-        .replace(
+        ),
+        (
             "Weights: *3 {\n\t\t\ta: 1,1,1",
             "Weights: *2 {\n\t\t\ta: 1,1",
-        );
-    options.source = root.join("unbound.fbx");
-    fs::write(&options.source, text).unwrap();
+        ),
+    ];
+    let (root, options) = bent("unbound.fbx", &edits);
     let error = compile(&options, |_| {}).expect_err("unbound vertex must not inherit bone zero");
     assert!(format!("{error:?}").contains("unbound vertices"));
     fs::remove_dir_all(root).unwrap();
@@ -110,13 +111,11 @@ fn unbound_fbx_skin_vertices_are_not_attached_to_the_first_bone() {
 
 #[test]
 fn rotating_fbx_skin_emits_quaternion_tracks_in_compiled_tables() {
-    let (root, mut options) = fixture();
-    let text = fs::read_to_string(golden_dir("import-fbx").join("bend.fbx"))
-        .unwrap()
-        .replace("Lcl Translation", "Lcl Rotation")
-        .replace("a: 0,2\n", "a: 0,720\n");
-    options.source = root.join("rotation.fbx");
-    fs::write(&options.source, text).unwrap();
+    let edits = [
+        ("Lcl Translation", "Lcl Rotation"),
+        ("a: 0,2\n", "a: 0,720\n"),
+    ];
+    let (root, mut options) = bent("rotation.fbx", &edits);
     options.scope = "full".into();
     compile(&options, |_| {}).expect("ordinary rotating skeletal clip");
     let tables = tables_of(&options);
@@ -150,7 +149,7 @@ fn layered(sets: usize) -> String {
         )
     };
     let uv: String = (0..sets).map(layer).collect();
-    let text = fs::read_to_string(golden_dir("import-fbx").join("bend.fbx")).unwrap();
+    let text = bend();
     // The first geometry, the leaf, takes the layers after its polygons.
     text.replacen(
         "\t\tGeometryVersion: 124\n",

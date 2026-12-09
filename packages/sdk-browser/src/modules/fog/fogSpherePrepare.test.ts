@@ -1,13 +1,14 @@
 // What the frame keeps for the fog spheres between images (`./encodeFogSphere.ts`, `../../frame/render/fogSphereGpu.ts`),
 // on the kit's device: the lists' buffer kept while it holds the grid, let go with the last volume even in the
 // image the light buffer is remade, the passes' refusals to compile said to the diagnostics last given.
+import { translationList } from '../../../../math/src/matrix/matrix4.fixture.ts'
 import { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { dispatchedEntries } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { encodeFogSphereSky } from './encodeFogSphere.ts'
 import { fogReadOf } from '../../frame/render/fogSphereGpu.ts'
-import { at, harness, later, lightBufferOf, sunStore } from './fogSphereView.fixture.ts'
+import { harness, later, lightBufferOf, sunStore } from './fogSphereView.fixture.ts'
 
 /** A list of the phases a runtime's diagnostics heard, and the diagnostics that hear them. */
 function listener() {
@@ -18,7 +19,7 @@ function listener() {
 test('the lists’ buffer is kept while it holds the grid and is not more than twice what it needs: a finer tile side and back does not make it, nor the groups that name it, again', async () => {
   const { gpu, rt, volumes, image } = harness(sunStore())
   const tilesOf = () => rt.gpu.fogSphere!.tiles!
-  volumes.add({ id: 'a', matrix: at(0, 2, -12) })
+  volumes.add({ id: 'a', matrix: translationList(0, 2, -12) })
   image([0, 2, 0])
   await later()
   // 160 × 90 pixels in tiles of 128: two across, one down, nine words a tile; 32 volumes' flags.
@@ -53,7 +54,7 @@ test('the lists’ buffer is kept while it holds the grid and is not more than t
 
 test('the last volume taken away in the image the light buffer is remade: the lists are let go and the culling does not run', async () => {
   const { gpu, rt, volumes, image } = harness(sunStore())
-  volumes.add({ id: 'a', matrix: at(0, 2, -12) })
+  volumes.add({ id: 'a', matrix: translationList(0, 2, -12) })
   image([0, 2, 0])
   await later()
   image([0, 2, 0])
@@ -78,7 +79,7 @@ test('a refusal to compile a pass is said, to the diagnostics of the runtime tha
   })
   const [first, last] = [listener(), listener()]
   Object.assign(rt, { diag: first.diag })
-  volumes.add({ id: 'a', matrix: at(0, 2, -12) })
+  volumes.add({ id: 'a', matrix: translationList(0, 2, -12) })
   image([0, 2, 0])
   // Another runtime of the device asks next: it is the one to hear.
   Object.assign(rt, { diag: last.diag })

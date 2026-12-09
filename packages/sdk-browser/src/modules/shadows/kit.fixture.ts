@@ -32,6 +32,7 @@ export {
   encodeBendContactShadow,
   type BendIntensityMode,
 } from './contactShadow/bendPass.ts'
+export { span } from './contactShadow/bendKernel.fixture.ts'
 export { releaseShadowsView } from './life.ts'
 export { heard } from './shadowedWorld.fixture.ts'
 export {

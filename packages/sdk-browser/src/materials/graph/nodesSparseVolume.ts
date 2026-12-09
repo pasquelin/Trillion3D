@@ -3,8 +3,7 @@ import {
   SPARSE_ADDRESS_MODES,
   type NodeKind,
 } from '../../../../sdk-core/src/world/material/graph/nodeSpecs.ts'
-import { graphError } from '../../../../sdk-core/src/world/material/graph/valueType.ts'
-import { footprint, slotWord } from './nodesTexture.ts'
+import { footprint, slotWord, wiredOr } from './nodesTexture.ts'
 import type { State } from './state.ts'
 import { coerce, constantOf, type Value } from './value.ts'
 
@@ -38,15 +37,8 @@ function volumeValue(s: State, n: GraphNode): Value {
 }
 
 /** The volume a sample reads: the one wired to it, else its own. */
-function sampled(s: State, n: GraphNode): Value {
-  const wired = s.input(n, 'texture')
-  if (wired) {
-    if (wired.type !== 'sparseVolume')
-      throw graphError('Texture input requires a sparse volume texture value', { node: n.id })
-    return wired
-  }
-  return volumeValue(s, n)
-}
+const sampled = (s: State, n: GraphNode) =>
+  wiredOr(s, n, 'sparseVolume', 'Texture input requires a sparse volume texture value', volumeValue)
 
 /** The coordinate a sample reads at the point `s` stands at: the one wired to it, else the point's
  *  place in the object's bounds. */

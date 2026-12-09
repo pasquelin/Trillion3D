@@ -8,9 +8,8 @@
 // `ragdollBehaviourActsRiseBalance.test.ts`.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { minOf } from '../../../../math/src/sequence/lists.ts'
 import { ragdollBehaviour } from '../../../../sdk-core/src/physics/ragdoll/ragdollBehaviours.ts'
-import { centreOf, HUMANOID, lowestOf } from './ragdollBehaviour.fixture.ts'
+import { centreOf, HUMANOID, lowestOf, lowestPoint } from './ragdollBehaviour.fixture.ts'
 import { frames, n, rankOf, seconds, tuned } from './ragdollBehaviourBody.fixture.ts'
 import { staged } from './ragdollBehaviourStand.fixture.ts'
 
@@ -30,7 +29,7 @@ test('knocked down onto its face, its arms push it up and its knees come under i
     if (fell < 0 && ragdoll.is('fallen')) fell = f
     // A second after it fell it lies: what lifts it from then on is its own.
     if (fell < 0 || f < fell + frames(1)) continue
-    const ground = minOf(ragdoll.parts.map((_, k) => lowestOf(ragdoll, k)))
+    const ground = lowestPoint(ragdoll)
     highest = Math.max(highest, centreOf(ragdoll, 0).y - ground)
   }
   const hips = tuned('rise.hips') * HUMANOID.leg
@@ -56,7 +55,7 @@ test('knocked down hard onto its face, its head unguarded, with no feet it never
   const touch = ragdoll.tuning.body.touchGap * ragdoll.measures.leg
   const hips = tuned('rise.hips') * ragdoll.measures.leg
   const calves = [rankOf(ragdoll, 'calf', -1), rankOf(ragdoll, 'calf', 1)]
-  const lowest = () => minOf(ragdoll.parts.map((_, k) => lowestOf(ragdoll, k)))
+  const lowest = () => lowestPoint(ragdoll)
   let [fell, floor, stand, highest, aloft, aloftAt, kneels] = [-1, 0, 0, 0, 0, -1, -1]
   let stood = false
   // Its pelvis over its lowest part at each frame from its coming onto all fours.

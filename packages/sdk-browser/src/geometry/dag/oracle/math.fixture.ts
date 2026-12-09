@@ -30,7 +30,6 @@ export function frustumPlanesToLocal(
 export const dagScratch = {
   view: new Float64Array(16),
   world: new Float64Array(16),
-  viewMatrix: new Float64Array(16),
   min: [0, 0, 0] as number[],
   max: [0, 0, 0] as number[],
 }
@@ -132,7 +131,7 @@ export const kernelRule = (
  */
 export type DagViewFrames = {
   planes: Float64Array[]
-  views: number[][]
+  views: readonly ArrayLike<number>[]
   /** Each placement's largest axis scale (`largestAxisScale`, the kernel's `maxAxisScale`). */
   scales: number[]
   /** The view's pixels per unit at unit depth on its vertical axis (`viewPixels`). */
@@ -150,20 +149,26 @@ export type DagViewFrames = {
 type OraclePack = Pick<PackedDag, 'worlds' | 'worldCount'> & Partial<PackedDag>
 
 export function dagViewFrames(packed: OraclePack, uniforms: SelectionUniforms): DagViewFrames {
-  const perspective = uniforms.perspective ?? 1
+  const perspective = uniforms.perspective ?? 1,
+    count = packed.worldCount
   const planes: Float64Array[] = [],
-    views: number[][] = [],
+    views: Float64Array[] = [],
     scales: number[] = []
-  const { view, world, viewMatrix } = dagScratch
+  // Every placement's planes and view·world in one block each, a view of it per placement: one
+  // allocation a frame, however many placements its table holds.
+  const planeBlock = new Float64Array(count * 24),
+    viewBlock = new Float64Array(count * 16)
+  const { view, world } = dagScratch
   copyMatrix4(view, uniforms.view)
-  for (let w = 0; w < packed.worldCount; w++) {
+  for (let w = 0; w < count; w++) {
     copyMatrix4(world, packed.worlds, 0, w * 16)
-    const object = new Float64Array(24)
+    const object = planeBlock.subarray(w * 24, w * 24 + 24)
     frustumPlanesToLocal(object, uniforms.planes, world)
     if (openMark(packed.mark?.[w])) object.set(OPEN_PLANES)
     planes.push(object)
-    multiplyMatrix4(viewMatrix, view, world)
-    views.push(Array.from(viewMatrix))
+    const viewWorld = viewBlock.subarray(w * 16, w * 16 + 16)
+    multiplyMatrix4(viewWorld, view, world)
+    views.push(viewWorld)
     scales.push(largestAxisScale(world))
   }
   return {

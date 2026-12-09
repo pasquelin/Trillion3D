@@ -5,24 +5,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { near } from '../../../math/src/float/near.fixture.ts'
+import { rand3dPcg16 } from '../materials/graph/noiseHash.fixture.ts'
 import { subtract } from '../../../math/src/vector/vectorTuple.ts'
 import { sliceParams } from './fog/layout.ts'
 import { fogBlockOf } from './fog/readWgsl.ts'
 import { CAM, EYE, image, sliceAtDepth, viewBlockOf, type V3 } from './fogVolumeRun.fixture.ts'
 import { RGB, fogRun, wgslFogged } from './fogShaderRun.fixture.ts'
-
-/** The hash the read jitter draws from: three 16-bit words of a 3D integer point, in wrapping
- *  integer arithmetic (the run's vectors do not wrap). */
-function hash16(p: number[]) {
-  const step = (a: number, b: number, c: number) => (a + Math.imul(b, c)) >>> 0
-  const v = p.map((c) => (Math.imul(c, 1664525) + 1013904223) >>> 0)
-  for (let round = 0; round < 2; round++) {
-    v[0] = step(v[0], v[1], v[2])
-    v[1] = step(v[1], v[2], v[0])
-    v[2] = step(v[2], v[0], v[1])
-  }
-  return v.map((word) => word >>> 16)
-}
 
 /** A surface's read of the volume (`fogBlockOf`): the volume a fake texture answering `found`,
  *  the view block of the image over the camera, the samples kept, the points hashed. The read is the
@@ -44,7 +32,7 @@ function reading(
     scope: {
       fogVolume: {},
       fogSampler: {},
-      rand3dPcg16: (p: number[]) => (hashed.push(p), hash16(p)),
+      rand3dPcg16: (p: number[]) => (hashed.push(p), rand3dPcg16(p)),
       textureSampleLevel: (_t: unknown, _s: unknown, uvw: number[]) => (
         taps.push(uvw),
         sample?.(uvw) ?? found
@@ -55,6 +43,9 @@ function reading(
 }
 const READ_FOG = { baseDensity: 0.01, falloff: 0, volumetric: { reach: 20, startAt: 4 } }
 type Lookup = { fogVolumeLookup: (toward: number[]) => number[] }
+/** The volume's lookup over the reading `r` (`reading`), the shipped text run as shipped. */
+const runOf = (r: ReturnType<typeof reading>) =>
+  fogRun<Lookup>(READ_FOG, ['fogVolumeLookup'], { resources: r.resources, fogView: r.fogView })
 
 test('a surface reads the volume at its pixel and its depth, the fog before it left to the analytic law', () => {
   const { taps, found, resources, fogView } = reading(READ_FOG.volumetric)
@@ -94,10 +85,7 @@ test('a pass that draws the whole image reads the volume at its pixel, a translu
   const toward = [2, 1, -10]
   const read = (translucent: boolean) => {
     const r = reading(READ_FOG.volumetric, {}, undefined, translucent)
-    fogRun<Lookup>(READ_FOG, ['fogVolumeLookup'], {
-      resources: r.resources,
-      fogView: r.fogView,
-    }).fogVolumeLookup(toward)
+    runOf(r).fogVolumeLookup(toward)
     return r.taps[0]
   }
   const ndc = [toward[0] / (10 * CAM.half[0]), toward[1] / (10 * CAM.half[1])]
@@ -111,10 +99,7 @@ test('a pass that draws the whole image reads the volume at its pixel, a translu
   const textures = image(CAM).grid
   const smaller = { grid: { ...textures, x: 15, y: 9 }, resource: textures }
   const r = reading(READ_FOG.volumetric, {}, undefined, true, smaller)
-  fogRun<Lookup>(READ_FOG, ['fogVolumeLookup'], {
-    resources: r.resources,
-    fogView: r.fogView,
-  }).fogVolumeLookup(toward)
+  runOf(r).fogVolumeLookup(toward)
   near(r.taps[0].slice(0, 2), [uv[0] * 0.75, uv[1] * 0.75], 'the share of the textures', 1e-5)
 })
 
@@ -123,10 +108,7 @@ test('the read jitter moves a pixel’s read by the hash of the pixel and of the
   const jitter = 3
   const run = (settings: Parameters<typeof image>[2], translucent = false, more = {}) => {
     const r = reading(READ_FOG.volumetric, settings, undefined, translucent, more)
-    fogRun<Lookup>(READ_FOG, ['fogVolumeLookup'], {
-      resources: r.resources,
-      fogView: r.fogView,
-    }).fogVolumeLookup(toward)
+    runOf(r).fogVolumeLookup(toward)
     return r
   }
   const plain = run({})
@@ -137,7 +119,7 @@ test('the read jitter moves a pixel’s read by the hash of the pixel and of the
   assert.deepEqual(plain.hashed, [], 'no hash where the jitter is 0')
   // The offset is the hash in [−1, 1] times the cells asked (8 pixels each), over the extent of the
   // cells' pixels.
-  const words = hash16(jittered.hashed[0])
+  const words = rand3dPcg16(jittered.hashed[0])
   const extent = [160, 96]
   const want = [0, 1].map((k) => ((words[k] / 65535) * 2 - 1) * ((jitter * 8) / extent[k]))
   const moved = [0, 1].map((k) => jittered.taps[0][k] - plain.taps[0][k])
@@ -212,11 +194,7 @@ test('the filter of the read: one trilinear tap, four and eight cubic ones throu
       undefined,
       trilinear,
     )
-    const run = fogRun<Lookup>(READ_FOG, ['fogVolumeLookup'], {
-      resources: r.resources,
-      fogView: r.fogView,
-    })
-    near(run.fogVolumeLookup([2, 1, -10]), r.found, `${filtering} of a flat volume`, 1e-6)
+    near(runOf(r).fogVolumeLookup([2, 1, -10]), r.found, `${filtering} of a flat volume`, 1e-6)
     return r.taps.length
   }
   assert.deepEqual([taps('trilinear'), taps('bicubic'), taps('tricubic')], [1, 4, 8])
@@ -229,11 +207,7 @@ test('the cubic read filters the depth through the second tap of its slice, the 
   const ramp = (uvw: number[]) => [uvw[2] * uvw[2], 0, 0, 1]
   const read = (filtering: 'bicubic' | 'tricubic') => {
     const r = reading(READ_FOG.volumetric, { volumetricFogReadFilter: filtering }, ramp)
-    const run = fogRun<Lookup>(READ_FOG, ['fogVolumeLookup'], {
-      resources: r.resources,
-      fogView: r.fogView,
-    })
-    return run.fogVolumeLookup([2, 1, -10])[0]
+    return runOf(r).fogVolumeLookup([2, 1, -10])[0]
   }
   const z = sliceAtDepth(10, sliceParams(4, 24, 32, 8)) / 8
   const at = z * 8 + 0.5

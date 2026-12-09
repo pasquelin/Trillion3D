@@ -19,6 +19,7 @@
 // workgroups, past every workgroup `main` runs, so its live particles neither age nor move from
 // the second image on.
 import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
+import { sequentialEntries } from '../../../packages/sdk-browser/src/gpu/core/computeBindings.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -135,7 +136,7 @@ async function step({ programs, capacity, images }: Steps) {
     const groupOf = (on: GPUBindGroupLayout, resources: GPUBufferBinding[]) =>
       device.createBindGroup({
         layout: on,
-        entries: resources.map((resource, binding) => ({ binding, resource })),
+        entries: sequentialEntries(resources),
       })
     const own = (...made: GPUBuffer[]) => made.map((held) => ({ buffer: held }))
     const group = groupOf(layout, [

@@ -139,29 +139,11 @@ fn glb(nodes: Value) -> Vec<u8> {
 
 /// The node of this name in the intermediate scene.
 pub(in crate::tests) fn node_named<'a>(gltf: &'a Value, name: &str) -> Option<&'a Value> {
-    gltf["nodes"]
-        .as_array()
-        .expect("nodes")
-        .iter()
-        .find(|node| node["name"] == name)
+    named_in(gltf, "nodes", name).map(|(_, node)| node)
 }
 
-/// Rank of the material of this name, as a mesh cites it.
-pub(in crate::tests) fn material_index(gltf: &Value, name: &str) -> Value {
-    let rank = gltf["materials"]
-        .as_array()
-        .expect("materials")
-        .iter()
-        .position(|material| material["name"] == name);
-    json!(rank.unwrap_or_else(|| panic!("the material {name}")))
-}
-
-/// The material of this name, as the driver wrote it.
-pub(in crate::tests) fn material_named<'a>(gltf: &'a Value, name: &str) -> &'a Value {
-    gltf["materials"]
-        .as_array()
-        .expect("materials")
-        .iter()
-        .find(|material| material["name"] == name)
-        .unwrap_or_else(|| panic!("the material {name}"))
+/// Rank of the entry of `list` of this name, as the scene cites it.
+pub(in crate::tests) fn rank_named(gltf: &Value, list: &str, name: &str) -> Value {
+    let named = named_in(gltf, list, name);
+    json!(named.unwrap_or_else(|| panic!("the {list} entry {name}")).0)
 }

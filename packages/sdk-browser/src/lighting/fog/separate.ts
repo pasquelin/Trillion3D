@@ -18,9 +18,8 @@ import { KEEP_ALPHA, LIGHT_THROUGH } from '../../materials/surface/materialBlend
 import { primedExtent as mipSide } from '../../frame/render/primedExtent.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import {
-  fullscreenDescriptor,
   listSwapped,
-  preparedPipeline,
+  startedFullscreenPipeline,
   type PreparedPipeline,
 } from '../deferred/fullscreen.ts'
 import { programSwapped, type LandingGate } from '../deferred/compileLedger.ts'
@@ -73,19 +72,18 @@ export interface SeparateLook {
   readonly amountPower: number
 }
 
-/** The fog textures of a device: pipelines asked now, off the frame; the textures of the size the image's
- *  targets are allocated at, made again when it changes (the image draws a rect of their corner). */
-export function createFogSeparateGpu(
-  device: GPUDevice,
-  failed: (error: unknown) => void,
-  fogSphere: boolean,
-) {
-  const sampler = device.createSampler({
+/** The sampler the blur and the upsample read the colour texture's levels through. */
+const blurSampler = (device: GPUDevice) =>
+  device.createSampler({
     label: FOG_BLUR_PASS,
     magFilter: 'linear',
     minFilter: 'linear',
     mipmapFilter: 'linear',
   })
+
+/** The composition's layout and its pipeline on a fog pass's layout, asked when that is first met and
+ *  held with it. */
+function composePipelines(device: GPUDevice, failed: (error: unknown) => void, fogSphere: boolean) {
   const fragment = GPUShaderStage.FRAGMENT
   const composeModule = device.createShaderModule({
     label: FOG_SEPARATE_PASS,
@@ -98,6 +96,31 @@ export function createFogSeparateGpu(
       computeUniformEntry(COMPOSE.scatter, {}, fragment),
     ],
   })
+  // The composition's pipeline is on the fog pass's layout, made when that is.
+  const composes = new WeakMap<GPUBindGroupLayout, PreparedPipeline<GPURenderPipeline>>()
+  const composeFor = (fogLayout: GPUBindGroupLayout) => {
+    let made = composes.get(fogLayout)
+    if (!made) {
+      made = startedFullscreenPipeline(
+        device,
+        composeModule,
+        [fogLayout, composeLayout],
+        SEPARATE_COMPOSE_ENTRY,
+        [{ format: HDR_FORMAT }, { format: SEPARATE_SIDE_FORMAT }],
+        FOG_SEPARATE_PASS,
+        failed,
+        true,
+      )
+      composes.set(fogLayout, made)
+    }
+    return made
+  }
+  return { composeLayout, composeFor }
+}
+
+/** The upsample's layout and pipeline, asked now: the colour texture laid over the image. */
+function upsamplePipeline(device: GPUDevice, failed: (error: unknown) => void) {
+  const fragment = GPUShaderStage.FRAGMENT
   const upsampleLayout = device.createBindGroupLayout({
     label: FOG_UPSAMPLE_PASS,
     entries: [
@@ -107,39 +130,21 @@ export function createFogSeparateGpu(
       computeUniformEntry(UPSAMPLE.look, {}, fragment),
     ],
   })
-  const upsample = preparedPipeline(
+  const upsample = startedFullscreenPipeline(
     device,
-    fullscreenDescriptor(
-      device,
-      device.createShaderModule({ label: FOG_UPSAMPLE_PASS, code: separateUpsampleWgsl }),
-      upsampleLayout,
-      SEPARATE_UPSAMPLE_ENTRY,
-      [{ format: HDR_FORMAT, blend: { color: LIGHT_THROUGH, alpha: KEEP_ALPHA } }],
-      FOG_UPSAMPLE_PASS,
-    ),
-  ).ask()
-  upsample.prepare().catch(failed)
-  // The composition's pipeline is on the fog pass's layout, made when that is.
-  const composes = new WeakMap<GPUBindGroupLayout, PreparedPipeline<GPURenderPipeline>>()
-  const composeFor = (fogLayout: GPUBindGroupLayout) => {
-    let made = composes.get(fogLayout)
-    if (!made) {
-      made = preparedPipeline(
-        device,
-        fullscreenDescriptor(
-          device,
-          composeModule,
-          [fogLayout, composeLayout],
-          SEPARATE_COMPOSE_ENTRY,
-          [{ format: HDR_FORMAT }, { format: SEPARATE_SIDE_FORMAT }],
-          FOG_SEPARATE_PASS,
-        ),
-      ).ask()
-      made.prepare().catch(failed)
-      composes.set(fogLayout, made)
-    }
-    return made
-  }
+    device.createShaderModule({ label: FOG_UPSAMPLE_PASS, code: separateUpsampleWgsl }),
+    upsampleLayout,
+    SEPARATE_UPSAMPLE_ENTRY,
+    [{ format: HDR_FORMAT, blend: { color: LIGHT_THROUGH, alpha: KEEP_ALPHA } }],
+    FOG_UPSAMPLE_PASS,
+    failed,
+    true,
+  )
+  return { upsampleLayout, upsample }
+}
+
+/** The blur chain's three stages on one layout, their pipelines asked now. */
+function blurStages(device: GPUDevice, failed: (error: unknown) => void) {
   const blurModule = device.createShaderModule({ label: FOG_BLUR_PASS, code: SEPARATE_BLUR_CODE })
   const blurEntries = [
     computeUniformEntry(BLUR.look),
@@ -147,7 +152,6 @@ export function createFogSeparateGpu(
     computeSamplerEntry(BLUR.sampler, 'filtering'),
     computeStorageTextureEntry(BLUR.level, HDR_FORMAT),
   ]
-  const temporal = createFogTemporalGpu(device, failed)
   const makeStage = layoutStagesOf(device, FOG_BLUR_PASS)
   const [downsampleEntry, filterEntry, blendEntry] = SEPARATE_BLUR_ENTRIES
   const stages = {
@@ -156,15 +160,12 @@ export function createFogSeparateGpu(
     blend: makeStage('blend', blurModule, blendEntry, blurEntries),
   }
   for (const { pipeline } of Object.values(stages)) pipeline.prepare().catch(failed)
-  // The pipelines an image's swap walks (`ready`) beside the composition's, the same on every fog
-  // layout: held once.
-  const chain = [
-    upsample,
-    stages.downsample.pipeline,
-    stages.filter.pipeline,
-    stages.blend.pipeline,
-  ]
+  return stages
+}
 
+/** The composition's pass: the colour texture's first level cleared to no fog (nothing added, the
+ *  image kept whole) and the side texture, their views set at each image. */
+function composePassOf() {
   const composeAttachments: GPURenderPassColorAttachment[] = [
     {
       view: undefined as unknown as GPUTextureView,
@@ -183,6 +184,11 @@ export function createFogSeparateGpu(
     label: FOG_SEPARATE_PASS,
     colorAttachments: composeAttachments,
   }
+  return { composeAttachments, composePass }
+}
+
+/** The upsample's pass over the lit image it loads and keeps, its view set at each image. */
+function upsamplePassOf() {
   const upsampleAttachment: GPURenderPassColorAttachment = {
     view: undefined as unknown as GPUTextureView,
     loadOp: 'load',
@@ -192,6 +198,75 @@ export function createFogSeparateGpu(
     label: FOG_UPSAMPLE_PASS,
     colorAttachments: [upsampleAttachment],
   }
+  return { upsampleAttachment, upsamplePass }
+}
+
+/** The composition's group over the lit image `hdr` and the scattering's block `scatter`. */
+const composeGroupOf = (
+  device: GPUDevice,
+  layout: GPUBindGroupLayout,
+  hdr: GPUTextureView,
+  scatter: GPUBuffer,
+) =>
+  device.createBindGroup({
+    label: FOG_SEPARATE_PASS,
+    layout,
+    entries: [
+      { binding: COMPOSE.sceneColor, resource: hdr },
+      { binding: COMPOSE.scatter, resource: { buffer: scatter } },
+    ],
+  })
+
+/** Writes the values the blur's steps of `t` and the upsample read for `look`. */
+function writeBlurValues(device: GPUDevice, t: Targets, look: SeparateLook) {
+  const bytes = new Float32Array((t.steps.length * STEP_STRIDE) / 4 || 4)
+  t.steps.forEach(({ step, offset }) => {
+    // The level the step reads beside the one it writes: the one above, the same, the one below.
+    const beside = step.level + (step.kind === 'downsample' ? -1 : step.kind === 'blend' ? 1 : 0)
+    bytes.set(
+      [
+        look.blurScale,
+        look.blurControl,
+        look.maxLuminance,
+        step.kind === 'blend' ? step.level : 0,
+        mipSide(look.width, step.level),
+        mipSide(look.height, step.level),
+        mipSide(look.width, beside),
+        mipSide(look.height, beside),
+      ],
+      offset / 4,
+    )
+  })
+  device.queue.writeBuffer(t.stepBuffer, 0, bytes)
+  device.queue.writeBuffer(
+    t.upsampleLook,
+    0,
+    new Float32Array([look.spread, t.mips - 1, look.width / t.width, look.height / t.height]),
+  )
+}
+
+/** The fog textures of a device: pipelines asked now, off the frame; the textures of the size the image's
+ *  targets are allocated at, made again when it changes (the image draws a rect of their corner). */
+export function createFogSeparateGpu(
+  device: GPUDevice,
+  failed: (error: unknown) => void,
+  fogSphere: boolean,
+) {
+  const sampler = blurSampler(device)
+  const { composeLayout, composeFor } = composePipelines(device, failed, fogSphere)
+  const { upsampleLayout, upsample } = upsamplePipeline(device, failed)
+  const temporal = createFogTemporalGpu(device, failed)
+  const stages = blurStages(device, failed)
+  // The pipelines an image's swap walks (`ready`) beside the composition's, the same on every fog
+  // layout: held once.
+  const chain = [
+    upsample,
+    stages.downsample.pipeline,
+    stages.filter.pipeline,
+    stages.blend.pipeline,
+  ]
+  const { composeAttachments, composePass } = composePassOf()
+  const { upsampleAttachment, upsamplePass } = upsamplePassOf()
   const scatter = uniformBlock(device, FOG_SEPARATE_PASS, 16)
   let targets: Targets | undefined
   let composeGroup: { hdr: GPUTextureView; group: GPUBindGroup } | undefined
@@ -251,17 +326,7 @@ export function createFogSeparateGpu(
       scatter.words.f[1] = look.amountPower
       scatter.send()
       if (composeGroup?.hdr !== hdr)
-        composeGroup = {
-          hdr,
-          group: device.createBindGroup({
-            label: FOG_SEPARATE_PASS,
-            layout: composeLayout,
-            entries: [
-              { binding: COMPOSE.sceneColor, resource: hdr },
-              { binding: COMPOSE.scatter, resource: { buffer: scatter.buffer } },
-            ],
-          }),
-        }
+        composeGroup = { hdr, group: composeGroupOf(device, composeLayout, hdr, scatter.buffer) }
       composeAttachments[0].view = t.colourFirst
       composeAttachments[1].view = t.sideView
       drawFullscreenTriangle(
@@ -290,31 +355,7 @@ export function createFogSeparateGpu(
         written.maxLuminance !== look.maxLuminance ||
         written.spread !== look.spread
       ) {
-        const bytes = new Float32Array((t.steps.length * STEP_STRIDE) / 4 || 4)
-        t.steps.forEach(({ step, offset }) => {
-          // The level the step reads beside the one it writes: the one above, the same, the one below.
-          const beside =
-            step.level + (step.kind === 'downsample' ? -1 : step.kind === 'blend' ? 1 : 0)
-          bytes.set(
-            [
-              look.blurScale,
-              look.blurControl,
-              look.maxLuminance,
-              step.kind === 'blend' ? step.level : 0,
-              mipSide(look.width, step.level),
-              mipSide(look.height, step.level),
-              mipSide(look.width, beside),
-              mipSide(look.height, beside),
-            ],
-            offset / 4,
-          )
-        })
-        device.queue.writeBuffer(t.stepBuffer, 0, bytes)
-        device.queue.writeBuffer(
-          t.upsampleLook,
-          0,
-          new Float32Array([look.spread, t.mips - 1, look.width / t.width, look.height / t.height]),
-        )
+        writeBlurValues(device, t, look)
         written = { ...look, mips: t.mips }
       }
       if (!t.steps.length) return secondDone

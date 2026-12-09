@@ -14,10 +14,7 @@ import { presetMatterOf } from '../../../physics/kit.fixture.ts'
 import { PHYSICS_MATERIALS } from '../../../physics/index.ts'
 import { TRACK, TRACK_SAMPLE, TRACK_WORDS } from './markStore.ts'
 import { WHEEL_GROUND, WHEEL_GROUND_WORDS } from './wheelGrounds.ts'
-
-/** The distance between two points. */
-const distance = (a: readonly number[], b: readonly number[]) =>
-  Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+import { distanceVector3 } from '../../../../../math/src/vector/vector.ts'
 
 /** The strips' first nodes among `nodes`: none before them. */
 const starts = (nodes: ReturnType<typeof heldNodes>) => nodes.filter((n) => n.previous < 0).length
@@ -29,7 +26,7 @@ function gaps(nodes: ReturnType<typeof heldNodes>) {
     .filter((node) => node.previous >= 0)
     .map((node) => {
       const before = byIndex.get(node.previous)!
-      return distance(node.point, before.point)
+      return distanceVector3(node.point, before.point)
     })
 }
 
@@ -169,7 +166,7 @@ test('soft ground takes a print without a slide, its tread’s phase along the s
   const byIndex = new Map(nodes.map((node) => [node.index, node]))
   for (const node of nodes.filter((n) => n.previous >= 0)) {
     const before = byIndex.get(node.previous)!
-    const reach = distance(node.point, before.point)
+    const reach = distanceVector3(node.point, before.point)
     assert.ok(Math.abs(node.tread - before.tread - reach / 0.04) < 1e-2, 'one phase a 0.04 m pitch')
   }
   const tracked = markRig('tracked')

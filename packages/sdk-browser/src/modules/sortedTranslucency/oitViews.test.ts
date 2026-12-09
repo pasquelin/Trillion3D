@@ -3,9 +3,8 @@
 // grant and their demand, both sort and both rest, and the release of one view's targets gives back its own alone.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { dropSubmitted } from '../../gpu/core/frameRetire.ts'
-import { disposeOit, oitBuffersOf } from './oitResources.ts'
-import { PIXELS, SAMPLES, session, settle } from './oitResources.fixture.ts'
+import { disposeOit } from './oitResources.ts'
+import { PIXELS, imageAt, session } from './oitResources.fixture.ts'
 
 test('two views of two sizes drawn in turn keep each its own sorted buffers: both sort, both rest, and the release of one gives back its own alone', async () => {
   const s = session(Infinity)
@@ -15,11 +14,7 @@ test('two views of two sizes drawn in turn keep each its own sorted buffers: bot
     side = {}
   const image = async (key: object, pixels: number) => {
     gpu.viewKey = key
-    const encoder = s.encode()
-    const buffers = oitBuffersOf(s.gpu.device, gpu, encoder, pixels, SAMPLES, s.host)
-    await settle()
-    dropSubmitted(encoder)
-    return buffers
+    return (await imageAt(s, pixels, gpu)).buffers
   }
   try {
     let mainBuffers, sideBuffers

@@ -36,6 +36,7 @@ import {
   traceSceneEntries,
 } from '../../../modules/bounce/kit.fixture.ts'
 import { maxOf } from '../../../../../math/src/sequence/lists.ts'
+import { layoutEntriesOf } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 
 const LIMITS = {
   limits: { maxStorageBuffersPerShaderStage: REFLECTION_MESH_TRACE_STORAGE_BUFFERS },
@@ -45,8 +46,6 @@ const widest = (layouts: GPUPipelineLayoutDescriptor[]) =>
   maxOf(layouts.map((layout) => storageBufferCount(layout) ?? 0))
 
 /** The entries a layout the device made holds. */
-const entriesOf = (layout: GPUBindGroupLayout) =>
-  (layout as unknown as { entries: GPUBindGroupLayoutEntry[] }).entries
 
 for (const heightFog of [false, true])
   test(`the view probes' trace of the meshes fits a device's storage buffers and holds what its text reaches, ${heightFog ? 'with' : 'without'} the fog`, () => {
@@ -64,7 +63,7 @@ for (const heightFog of [false, true])
     assert.equal(widest(layouts), SCREEN_MESH_TRACE_STORAGE_BUFFERS)
     const groups = [
       traceMeshSceneEntries(heightFog, light),
-      entriesOf(reflectionSceneLayout(device)),
+      layoutEntriesOf(reflectionSceneLayout(device)),
       traceMeshEntries(),
     ]
     groups[TRACE_MESH_LIST] = traceMeshListEntries(false)
@@ -82,8 +81,8 @@ test("the reflections' trace of the meshes fits a device's storage buffers and h
   reflectionMeshKernel(device, made, WORD_LIGHT_FORMAT)
   assert.equal(widest(layouts), REFLECTION_MESH_TRACE_STORAGE_BUFFERS)
   const groups = [
-    entriesOf(made.meshTrace),
-    entriesOf(reflectionLayout(device)),
+    layoutEntriesOf(made.meshTrace),
+    layoutEntriesOf(reflectionLayout(device)),
     traceMeshEntries(),
   ]
   groups[TRACE_MESH_LIST] = traceMeshListEntries(false)

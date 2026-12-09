@@ -9,6 +9,7 @@ import { packDagSelection } from '../pack/pack.ts'
 import { dagRootCounts } from '../pack/packCapacity.ts'
 import { appendDagRoots } from '../pack/packAppend.ts'
 import { NO_INDEX } from '../../../../../math/src/constants.ts'
+import { translation } from '../../../../../math/src/matrix/matrix4.fixture.ts'
 
 test('a packing of the world DAG keeps room: placements append in place, linked as the others', () => {
   const { roots } = worldScene()
@@ -18,7 +19,7 @@ test('a packing of the world DAG keeps room: placements append in place, linked 
     placements = roots.slice(0, -1),
     later = [5, 6].map((x) => ({
       ...placements[0],
-      world: { elements: Float64Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 1, 0, 1) },
+      world: { elements: translation(x, 1) },
     })),
     before = [...placements, world],
     after = [...before, ...later]

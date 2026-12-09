@@ -1,3 +1,4 @@
+import { entryOf } from '../../../../../math/src/sequence/counts.ts'
 import type { RayTracing } from '../../../../../sdk-core/src/lighting/rayTracingFile.ts'
 import { packDoubles } from '../../../../../math/src/float/splitDouble.ts'
 import { DEG2RAD, FLOAT32_MAX, NO_INDEX } from '../../../../../math/src/constants.ts'
@@ -748,11 +749,8 @@ const TRACE_KEY = frameRecord(askedKey(5))
 const heldTraces = new WeakMap<SceneTrace, { readonly sceneTrace: SceneTrace }>()
 
 /** The answer for `held`, found for what is asked (`heldTraces`). */
-function heldTrace(held: SceneTrace) {
-  let answer = heldTraces.get(held)
-  if (!answer) heldTraces.set(held, (answer = { sceneTrace: held }))
-  return answer
-}
+const heldTrace = (held: SceneTrace) => entryOf(heldTraces, held, traceAnswer)
+const traceAnswer = (sceneTrace: SceneTrace) => ({ sceneTrace })
 
 /** The trace `ensureSceneTrace` makes for `shape`, or why it is refused, the trace held given back. A function of its own: the
  *  closures that make it read the arguments, which would put them in a context every call made, the call that finds its trace

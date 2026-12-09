@@ -2,7 +2,6 @@
 // compiler the passes run; and the compile's own refusals, each naming its node.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import type { GraphNode } from '../../../../sdk-core/src/world/material/graph/graph.ts'
 import { graphError } from '../../../../sdk-core/src/world/material/graph/valueType.ts'
@@ -14,14 +13,10 @@ import { checkGraph } from './graphCode.ts'
 import { Slots } from './layout.ts'
 import { State } from './state.ts'
 import { constantOf, type Value } from './value.ts'
+import { graphRefusal } from '../../../../sdk-core/src/world/material/graph/graphRefusal.fixture.ts'
 
 const compile = (g: ReturnType<typeof material.graph>) =>
   compileGraph(g, { sample: COLOR_SAMPLE_WGSL, derivatives: 'neighbours' })
-const refusal = (node: number, message: RegExp) => (error: unknown) =>
-  error instanceof EngineError &&
-  error.code === 'INVALID_MATERIAL' &&
-  error.details.node === node &&
-  message.test(error.message)
 
 /** A graph of two type errors side by side (nodes 2 and 5), read by a multiply (6) into the base
  *  colour and by an add (7) into the emission, and of a third (10) in the metalness, compiled
@@ -56,10 +51,10 @@ test('a check names every node the compile refuses, each once, and no node that 
 })
 
 test("the compile's refusal names its node: the one whose own compile fails, or the one wired to an output it cannot be cast to", () => {
-  assert.throws(() => compile(twoErrors()), refusal(2, /float3 and float2/))
+  assert.throws(() => compile(twoErrors()), graphRefusal(2, /float3 and float2/))
   const g = material.graph('surface')
   g.output('baseColor', g.textureObject(new Texture()))
-  assert.throws(() => compile(g), refusal(0, /cannot cast texture to float3/))
+  assert.throws(() => compile(g), graphRefusal(0, /cannot cast texture to float3/))
   assert.deepEqual(checkGraph(g, {}), [
     { node: 0, output: 'baseColor', message: 'Material graph: cannot cast texture to float3' },
   ])
@@ -92,7 +87,7 @@ test('a closure tree with an output wired beside its slabs is refused, naming th
   g.output('baseColor', red)
   const message =
     'Material graph: the baseColor output of a graph with closures is wired on its slabs'
-  assert.throws(() => compile(g), refusal(0, /wired on its slabs/))
+  assert.throws(() => compile(g), graphRefusal(0, /wired on its slabs/))
   assert.deepEqual(checkGraph(g, {}), [{ node: 0, message }])
 })
 

@@ -7,13 +7,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { spatialFilterShader } from '../../modules/bounce/kit.fixture.ts'
+import { pointAt } from './screenPoint.fixture.ts'
 
 const program = spatialFilterShader(4, [4, 2])
-
-/** The point of the screen at pixel `at` and device depth `z` (the inverse of the depth, metres): its pixel times a 200th of the
- *  depth, at minus the depth — a pixel's footprint 5 cm at 10 m. */
-const PIXEL = 0.005
-const pointAt = (at: number[], z: number) => [(at[0]! * PIXEL) / z, (at[1]! * PIXEL) / z, -1 / z]
 
 type Screen = (x: number) => number
 /** The face at 10 m to pixel 19, a surface 15 cm behind it from pixel 20 on: a step of 1.5 % of the depth. */

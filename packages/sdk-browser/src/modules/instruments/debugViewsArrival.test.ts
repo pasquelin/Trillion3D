@@ -13,6 +13,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   draw,
+  drawnNeverLoading,
+  drawnUntil as imagesUntil,
   litSession,
   preparationWaiting,
   readWaitsForCode,
@@ -45,14 +47,11 @@ function viewSession() {
 
 /** Draws `count` images, flushed, until `done`: the views' pipelines compile off the frame.
  *  Whether it came. */
-async function drawnUntil(
+const drawnUntil = (
   session: Pick<ReturnType<typeof litSession>, 'backend'>,
   done: () => boolean,
   count = 8,
-) {
-  for (let image = 0; image < count && !done(); image++) await draw(session.backend, 1)
-  return done()
-}
+) => imagesUntil(session, done, count, async () => {})
 
 /** The material view's own buffers `session` made (its readback's free buffers, which no image
  *  names, aside), drawn until both are made, and the proof that they go whole with the image that
@@ -83,19 +82,11 @@ const drawnUntilViews = (session: ReturnType<typeof viewSession>) =>
 
 test('a session that asks no debug view runs its frames and never loads their code', async () => {
   const served = servedFamily('debugViews', loadCode)
-  served.open()
   const session = viewSession()
-  try {
-    await session.backend.prepare()
-    await draw(session.backend, 3)
-    assert.equal(served.tries(), 0, 'its family never loaded')
-    assert.equal(served.demand.arrived, false)
+  await drawnNeverLoading(served, session, () => {
     assert.equal(session.views(), 0)
     assert.ok(session.drawnImages() > 0, 'the view is drawn')
-  } finally {
-    session.close()
-    served.restore()
-  }
+  })
 })
 
 test('a session opened asking a debug view ends its preparation once their code arrived, and draws it', async () => {

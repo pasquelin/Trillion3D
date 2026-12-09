@@ -7,8 +7,8 @@ import { dIsFinite } from '../../../../math/src/wgsl/doubleRound.ts'
 import { dMathMax, dMathMin } from '../../../../math/src/wgsl/doubleOrder.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { lcgRandom } from '../../../../math/src/sequence/random.ts'
+import { expected, fromPair, randomBits, toPair, type Pair } from './doublePair.fixture.ts'
 
-type Pair = number[]
 type Run = {
   dIsFinite(a: Pair): boolean
   dMathMin(a: Pair, b: Pair): Pair
@@ -17,12 +17,6 @@ type Run = {
 const NAMES = ['dIsFinite', 'dMathMin', 'dMathMax']
 const run = shaderRun<Run>(wgslModule(dIsFinite, dMathMin, dMathMax), NAMES, {})
 
-const cell = new Float64Array(1),
-  bits = new Uint32Array(cell.buffer)
-const toPair = (x: number): Pair => ((cell[0] = x), [bits[1], bits[0]])
-const fromPair = ([high, low]: Pair) => ((bits[1] = high >>> 0), (bits[0] = low >>> 0), cell[0])
-/** A NaN as the one all-ones pattern the GPU gives. */
-const expected = (x: number): Pair => (x !== x ? [0xffffffff, 0xffffffff] : toPair(x))
 const words = (pair: Pair) => pair.map((word) => word >>> 0)
 
 const EDGES = [
@@ -61,11 +55,8 @@ function values(seed: number, count: number) {
   const out: number[] = []
   for (let i = 0; i < count; i++) {
     const roll = next()
-    if (roll < 0.3) {
-      bits[1] = Math.floor(next() * 2 ** 32)
-      bits[0] = Math.floor(next() * 2 ** 32)
-      out.push(cell[0])
-    } else if (roll < 0.7) out.push((next() - 0.5) * 2 ** Math.floor(next() * 60 - 4))
+    if (roll < 0.3) out.push(randomBits(next))
+    else if (roll < 0.7) out.push((next() - 0.5) * 2 ** Math.floor(next() * 60 - 4))
     else out.push(Math.round((next() - 0.5) * 4000) / 8)
   }
   return out

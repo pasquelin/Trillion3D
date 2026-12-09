@@ -179,15 +179,21 @@ export function simulateComputeDispatch(
   // World matrices are read IN THE BOUND TABLE, where the shader reads them, each translation at
   // the eye of the same uniform block as the kernel reads it (`fakeWorldPose.ts`): the view and
   // planes are of that frame. A copy made at packing would put absolute worlds under a view with no
-  // translation — two frames in one formula, and not a single page kept.
-  const worlds = worldsAtEye(
-    viewTexture(boundWorlds),
-    byBinding.get(DAG_SLOT.cutView)!.data,
-    dag.worlds.length,
-  )
+  // translation — two frames in one formula, and not a single page kept. A DAG read back from the
+  // bindings (`packedFromBindings`) holds them so already, and its roots as the frame rows give
+  // them: read once.
+  const worlds = packed
+    ? worldsAtEye(
+        viewTexture(boundWorlds),
+        byBinding.get(DAG_SLOT.cutView)!.data,
+        dag.worlds.length,
+      )
+    : dag.worlds
   // So is each primitive's root, its frame row's root word: a parked one is NONE (`parkWorld`),
   // and the cut skips it as the shader does.
-  const rootNodes = dag.rootNodes.map((_, w) => frameWord(boundFrames, w, ROOT_WORD))
+  const rootNodes = packed
+    ? dag.rootNodes.map((_, w) => frameWord(boundFrames, w, ROOT_WORD))
+    : dag.rootNodes
   const result = evaluateDagSelectionKernel(
     { ...dag, worlds, rootNodes },
     uniforms,

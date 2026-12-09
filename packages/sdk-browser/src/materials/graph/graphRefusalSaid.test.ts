@@ -20,6 +20,7 @@ import { isProgram, programOf } from './surfaceProgram.ts'
 import { maskOf } from './maskProgram.ts'
 import { isRefusal, takeGraphRefusals } from './kept.ts'
 import { hearGraphs, sayRefusal, type GraphSaid } from './graphSaid.ts'
+import { mismatchedGraph } from './graphBody.fixture.ts'
 
 const turn = () => new Promise((wake) => setTimeout(wake, 10))
 
@@ -39,11 +40,7 @@ function masked(spare = false) {
 }
 
 /** A graph whose two vectors have no width in common. */
-function unlike() {
-  const g = material.graph('surface')
-  g.output('baseColor', g.add(g.constant(1, 2), g.constant(1, 2, 3)))
-  return g
-}
+const unlike = () => mismatchedGraph('surface', 'baseColor')
 
 /** A graph whose cutout reads the world position, which no raster evaluates: its cutout alone is
  *  dropped. */

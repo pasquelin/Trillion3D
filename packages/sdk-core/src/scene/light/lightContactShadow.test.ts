@@ -12,6 +12,7 @@ import { NO_CONTACT_SHADOW_VIEW, type ContactShadowView } from './contactShadowV
 import { NO_LIGHT_SHADOW_VIEW } from './shadowedBits.ts'
 import { contactShadowOfLight } from './lightContactShadow.ts'
 import { cloneSceneLight } from './clone.ts'
+import { sunLight } from './store.fixture.ts'
 
 const LAMP: SceneLight = {
   id: 'lamp',
@@ -183,15 +184,7 @@ test('a change of any of the five publishes the lanes, and stales no shadow page
 
 test('every kind may name them, and a rule’s refusal names the light', () => {
   const store = createSceneLightStore()
-  store.add({
-    id: 'sun',
-    kind: 'directional',
-    direction: [0, -1, 0],
-    color: [1, 1, 1],
-    intensity: 1,
-    castsShadow: true,
-    contactShadowLength: 0.02,
-  })
+  store.add(sunLight({ castsShadow: true, contactShadowLength: 0.02 }))
   assert.deepEqual(lanes(store, 'sun'), [Math.fround(0.04), 1, 0, 1])
   assert.equal(store.contacts, 1)
   const refuses = (patch: Partial<SceneLight>, words: RegExp) =>

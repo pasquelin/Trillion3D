@@ -31,6 +31,13 @@ function vehicleIds(jolt: Module) {
   return ids
 }
 
+/** A pair of bodies `a` and `b` as one key, the lower first. */
+const pairOf = (a: number, b: number) => [a, b].sort((p, q) => p - q).join('-')
+
+/** The pairs the step's `records` tell left (`EVENT` 2). */
+const leftOf = (records: number[][]) =>
+  records.filter(([type]) => type === 2).map(([, a, b]) => pairOf(a, b))
+
 test('REMOVE takes out the vehicle on the body and leaves every pair it was in, and only those', async () => {
   const jolt = await startModule()
   const writer = new CommandWriter()
@@ -50,7 +57,7 @@ test('REMOVE takes out the vehicle on the body and leaves every pair it was in, 
     jolt.step(writer.take(), 1 / 60)
     const heard = events(jolt)
     for (const [type, a, b] of heard) {
-      const key = [a, b].sort((p, q) => p - q).join('-')
+      const key = pairOf(a, b)
       if (type === 1) open.add(key)
       if (type === 2) open.delete(key)
     }
@@ -61,9 +68,7 @@ test('REMOVE takes out the vehicle on the body and leaves every pair it was in, 
   const ofFirst = [...open].filter((key) => key.split('-').includes('1'))
   assert.deepEqual(ofFirst.sort(), ['0-1', '1-3'], 'the first car touches the floor and its cube')
   writer.remove(1)
-  const left = step()
-    .filter(([type]) => type === 2)
-    .map(([, a, b]) => [a, b].sort((p, q) => p - q).join('-'))
+  const left = leftOf(step())
   assert.deepEqual(left.sort(), ofFirst, 'its pairs, and only its pairs, left')
   assert.deepEqual(vehicleIds(jolt), [1], 'its vehicle gone, the other kept')
   assert.ok(open.has('0-2') && open.has('2-4'), 'the other car still touches')
@@ -78,10 +83,7 @@ test("a floor's pairs, some ended in the middle of its list, all leave with the 
   writer.add({ ...body(0, 0, -50, 50, FLAG.events), position: [0, -50, 0] })
   for (let n = 1; n <= 6; n++)
     writer.add({ ...body(n, 2, 0, 0.5, FLAG.events), position: [3 * n, 0.5, 0] })
-  const left = () =>
-    events(jolt)
-      .filter(([type]) => type === 2)
-      .map(([, a, b]) => [a, b].sort((p, q) => p - q).join('-'))
+  const left = () => leftOf(events(jolt))
   // Before the cubes fall asleep (half a second), which ends their pairs.
   for (let s = 0; s < 10; s++) jolt.step(writer.take(), 1 / 60)
   // Cubes 2 and 4 leave: their pairs with the floor end before its list's last entry.

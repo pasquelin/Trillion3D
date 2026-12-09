@@ -1,3 +1,4 @@
+import { OVER, TRANSMIT } from '../../materials/surface/materialBlending.ts'
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { drawFullscreenTriangle } from '../../gpu/shader/fullscreenTriangle.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
@@ -6,7 +7,7 @@ import type { SurfaceBuffer } from '../../materials/surface/surfaceBuffer.ts'
 import { HEIGHT_FOG_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import { DEFERRED_BINDINGS } from '../deferred/bindings.ts'
-import { fullscreenDescriptor, preparedPipeline } from '../deferred/fullscreen.ts'
+import { startedFullscreenPipeline } from '../deferred/fullscreen.ts'
 import { fogBehindWaterLayoutEntries, heightFogLayoutEntries } from '../deferred/layoutEntries.ts'
 import { createPassGroup } from '../deferred/passGroup.ts'
 import { fogReadBindEntries, type FogRead } from './read.ts'
@@ -23,12 +24,12 @@ import {
  *  the share of the background left visible, kept the same way. A fog that holds its light out
  *  (`SceneHeightFog.holdout`) adds its coverage to that alpha instead, punching a hole in it. */
 const FOG_OVER: GPUBlendState = {
-  color: { operation: 'add', srcFactor: 'one', dstFactor: 'one-minus-src-alpha' },
-  alpha: { operation: 'add', srcFactor: 'zero', dstFactor: 'one-minus-src-alpha' },
+  color: OVER,
+  alpha: TRANSMIT,
 }
 const FOG_HOLDOUT: GPUBlendState = {
   color: FOG_OVER.color,
-  alpha: { operation: 'add', srcFactor: 'one', dstFactor: 'one-minus-src-alpha' },
+  alpha: OVER,
 }
 
 /** What the fog pass is bound to: the frame's resources, each by its stand-in where the image has none. */
@@ -55,21 +56,17 @@ function fogPipelineOf(
     label: HEIGHT_FOG_PASS,
     code: wgslModule(behindWater ? fogBehindWaterWgsl(fogSphere) : heightFogWgsl(fogSphere)),
   })
-  return (blend: GPUBlendState) => {
-    const made = preparedPipeline(
+  return (blend: GPUBlendState) =>
+    startedFullscreenPipeline(
       device,
-      fullscreenDescriptor(
-        device,
-        module,
-        layout,
-        behindWater ? FOG_BEHIND_WATER_ENTRY : HEIGHT_FOG_ENTRY,
-        [{ format: HDR_FORMAT, blend }],
-        HEIGHT_FOG_PASS,
-      ),
-    ).ask()
-    made.prepare().catch(failed)
-    return made
-  }
+      module,
+      layout,
+      behindWater ? FOG_BEHIND_WATER_ENTRY : HEIGHT_FOG_ENTRY,
+      [{ format: HDR_FORMAT, blend }],
+      HEIGHT_FOG_PASS,
+      failed,
+      true,
+    )
 }
 
 /** The entries of the pass's group over the resources of an image. */

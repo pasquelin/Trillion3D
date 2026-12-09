@@ -4,27 +4,17 @@
 // source joins has the join answer so, one value, never a throw (`closed`, `SESSION_CLOSED`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import * as G from '../../scene/host/graph/graph.fixture.ts'
 import { camera } from '../../frame/backend/testScenes.fixture.ts'
-import { triangleGeometry } from '../../session/engine/pagesEngineScenes.fixture.ts'
 import { renderWebgpuPages } from '../../frame/render/render.ts'
 import { flushWebgpuPages } from '../../frame/render/flush.ts'
-import { createPlacementRows } from '../rows/rows.ts'
-import { drawSourceOf } from '../../geometry/selection/drawSource.ts'
 import { addWebgpuPlacements } from './webgpuAppend.ts'
 import { primitive } from './appendSession.fixture.ts'
-import { emptySession } from './classMove.fixture.ts'
+import { emptySession, rowSource, surfaceOf } from './classMove.fixture.ts'
 import { SESSION_CLOSED } from '../engineSceneUpdates.ts'
 import { backendSetters } from '../../frame/backend/backendApi.ts'
 
-/** A source of one green triangle drawn by one row, at rank 7. */
-function triangleSource() {
-  const rows = createPlacementRows(1)
-  rows.matrices.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
-  rows.live[0] = 1
-  const mesh = G.mesh(triangleGeometry(), G.basicSurface({ color: 0x00ff00, side: G.DOUBLE_SIDE }))
-  return drawSourceOf(mesh, { meshes: 7, primitives: 0, placements: rows })
-}
+/** A source of one green triangle drawn by one row, at rank 7 (`rowSource`). */
+const triangleSource = () => rowSource(surfaceOf())
 
 test('a source joins a session opened on nothing: the cut made over it is its first, and draws it', async () => {
   const { rt } = await emptySession()

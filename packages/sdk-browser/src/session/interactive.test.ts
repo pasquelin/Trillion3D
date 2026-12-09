@@ -39,7 +39,9 @@ test('a canvas whose box grows after start is resized and scheduled a frame', (t
   assert.equal(frames.size, 1, 'the grown box schedules a frame')
 })
 
-test('a box the page moved between frames is read at the next frame, before it draws', () => {
+/** An interactive session over a box of 100 x 50 on queued frames, each render and resize written
+ *  to `log`, `beforeFrame` the host's prologue where it has one. */
+function loggedBox(beforeFrame?: () => void) {
   const frames = frameQueue()
   const log: string[] = []
   const { canvas } = start(
@@ -48,8 +50,13 @@ test('a box the page moved between frames is read at the next frame, before it d
       resize: (w: number, h: number) => log.push(`resize ${w}x${h}`),
     },
     queued(frames),
-    { width: 100, height: 50, config: { interactive: true } },
+    { width: 100, height: 50, config: { interactive: true, ...(beforeFrame && { beforeFrame }) } },
   )
+  return { frames, log, canvas }
+}
+
+test('a box the page moved between frames is read at the next frame, before it draws', () => {
+  const { frames, log, canvas } = loggedBox()
   assert.ok(frames.run())
   log.length = 0
   // A panel dragged: the box moved, and no listener heard it yet — `ResizeObserver` answers after
@@ -60,22 +67,9 @@ test('a box the page moved between frames is read at the next frame, before it d
 })
 
 test('a box the host’s prologue moves is read before the frame draws', () => {
-  const frames = frameQueue()
-  const log: string[] = []
   // A splitter that follows the pointer, laid out in the host's own prologue.
   const box = { width: 100, moved: 100 }
-  const { canvas } = start(
-    {
-      render: () => (log.push('render'), {}),
-      resize: (w: number, h: number) => log.push(`resize ${w}x${h}`),
-    },
-    queued(frames),
-    {
-      width: 100,
-      height: 50,
-      config: { interactive: true, beforeFrame: () => void (box.width = box.moved) },
-    },
-  )
+  const { frames, log, canvas } = loggedBox(() => void (box.width = box.moved))
   Object.defineProperty(canvas, 'clientWidth', { get: () => box.width })
   assert.ok(frames.run())
   log.length = 0

@@ -22,6 +22,7 @@ import {
   walkSubmitted,
 } from './castDiffList.ts'
 import { CAST_HEADER_WORDS, CAST_RECORD_WORDS } from './castChanges.ts'
+import { lcgRandom } from '../../../../../math/src/sequence/random.ts'
 
 /** What a frame asks of a kernel (`castDiffKernel.fixture.ts`, `frame`): `walk` the listed placements, none for every one. */
 export type WalkAsk = {
@@ -72,8 +73,7 @@ const WORDS = [
 
 /** `frames` frames over `capacity` placements, drawn from `seed`. */
 export function walkFrames(seed: number, capacity: number, frames: number) {
-  let s = seed >>> 0
-  const next = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 2 ** 32
+  const next = lcgRandom(seed)
   const pick = <T>(list: readonly T[]) => list[Math.floor(next() * list.length)]!
   let roots = Math.ceil(capacity / 2),
     count = roots,

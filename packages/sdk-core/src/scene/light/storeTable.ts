@@ -183,8 +183,12 @@ export function publish(table: LightTable, sky: boolean) {
   if (!sky) table.notSky++
 }
 
-/** Whether a capture of the sky reads the light of `slot` (`SunBlocks.reads`). */
-const skyReadsSlot = (table: LightTable, slot: number) => table.suns.reads(table.ids[slot])
+/** Publishes lanes of the light of `slot` written in place, which move no light's transport: the store's revision, and the sky's
+ *  where a capture of it reads that light (`SunBlocks.reads`). */
+function publishInPlace(table: LightTable, slot: number) {
+  publish(table, table.suns.reads(table.ids[slot]))
+  table.notTransport++
+}
 
 export function createLightTable(): LightTable {
   const contactView = { ...NO_CONTACT_SHADOW_VIEW }
@@ -426,8 +430,7 @@ export function setTableRangeView(table: LightTable, view: LightRangeView) {
 export function assignLightPattern(table: LightTable, slot: number, index: number) {
   if (lightPatternOf(table, slot) === index) return
   writeKind(table, slot, table.records.get(table.ids[slot])!, index)
-  publish(table, skyReadsSlot(table, slot))
-  table.notTransport++
+  publishInPlace(table, slot)
 }
 
 /** Records the atlas slice of the profile a light names, −1 for none, in its kind word, as `assignLightPattern` does the
@@ -435,8 +438,7 @@ export function assignLightPattern(table: LightTable, slot: number, index: numbe
 export function assignLightProfile(table: LightTable, slot: number, slice: number) {
   if (lightProfileSliceOf(table, slot) === slice) return
   writeKind(table, slot, table.records.get(table.ids[slot])!, undefined, profileLaneOf(slice))
-  publish(table, skyReadsSlot(table, slot))
-  table.notTransport++
+  publishInPlace(table, slot)
 }
 
 /** Records the atlas slice a light occupies, without touching the rest of its fields. The store
@@ -446,8 +448,7 @@ export function assignLightProfile(table: LightTable, slot: number, slice: numbe
 export function assignSlice(table: LightTable, slot: number, slice: number) {
   if (sliceOf(table, slot) === slice) return
   writeSlice(table, slot, slice)
-  publish(table, skyReadsSlot(table, slot))
-  table.notTransport++
+  publishInPlace(table, slot)
 }
 
 /** Records the slot of the picture a rect names in the atlas (`NO_RECT_ATLAS_SLOT` for none) in its lanes, as `assignLightProfile` does
@@ -462,6 +463,5 @@ export function assignRectAtlasSlot(table: LightTable, slot: number, atlas: Rect
   )
     return
   writeRectAtlasSlot(table.packed, baseOf(slot), atlas)
-  publish(table, skyReadsSlot(table, slot))
-  table.notTransport++
+  publishInPlace(table, slot)
 }

@@ -31,12 +31,7 @@ fn fixture() -> PathBuf {
 // compared exactly to expected.json.
 #[test]
 fn the_blend_scene_matches_its_golden_expected_json() {
-    let run = compile_golden_source(&fixture().join("scene.blend"), "blend");
-    assert_eq!(
-        blend_digest(&run),
-        golden_expected(&fixture()),
-        "fixture blend: the intermediate scene diverges from expected.json"
-    );
+    assert_golden(&fixture(), compiled());
 }
 
 // Behaviour 28: what the driver refuses is named. A file truncated mid-block, and
@@ -114,6 +109,13 @@ pub(in crate::tests) fn blend_digest(run: &GoldenRun) -> Value {
 #[test]
 #[ignore = "writes into tests/fixtures/formats/; rerun by hand, and its diff is re-read"]
 fn regenerate_the_blend_fixture() {
-    let run = compile_golden_source(&fixture().join("scene.blend"), "blend");
-    write_expected(&fixture(), blend_digest(&run), CASE, RULE);
+    write_expected(&fixture(), compiled(), CASE, RULE);
+}
+
+/// What the golden fixes of the fixture's scene, compiled.
+fn compiled() -> Value {
+    blend_digest(&compile_golden_source(
+        &fixture().join("scene.blend"),
+        "blend",
+    ))
 }

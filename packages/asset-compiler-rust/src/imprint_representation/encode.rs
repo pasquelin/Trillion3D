@@ -55,14 +55,6 @@ fn metres(values: impl IntoIterator<Item = f64>) -> Vec<f32> {
     values.into_iter().map(to_metres).collect()
 }
 
-/// The record's first word and its flag bit.
-fn word_and_flag(owner: Owner) -> (u32, u32) {
-    match owner {
-        Owner::Mesh(mesh) => (mesh, 0),
-        Owner::HlodCell(cell) => (cell, MESH_IMPRINTS_FLAG_HLOD_CELL),
-    }
-}
-
 /// The file holding `placed`.
 pub(super) fn encode(placed: &[PlacedImprints]) -> Vec<u8> {
     let total: usize = placed.iter().map(|p| p.imprints.imprints.len()).sum();
@@ -77,7 +69,7 @@ pub(super) fn encode(placed: &[PlacedImprints]) -> Vec<u8> {
     let mut table = Vec::with_capacity(total * MESH_IMPRINTS_IMPRINT_BYTES);
     for one in placed {
         let imprints = &one.imprints;
-        let (word, owner_flag) = word_and_flag(one.owner);
+        let (word, owner_flag) = one.owner.word_and_flag(MESH_IMPRINTS_FLAG_HLOD_CELL);
         let sided = u32::from(imprints.mostly_two_sided) * MESH_IMPRINTS_FLAG_TWO_SIDED;
         let first = table.len() / MESH_IMPRINTS_IMPRINT_BYTES;
         head.extend(u32_bytes(&[word, sided | owner_flag]));
@@ -102,7 +94,7 @@ pub(super) fn encode(placed: &[PlacedImprints]) -> Vec<u8> {
 /// The manifest's `meshImprints` section: the file's layout and totals, and every mesh's imprints.
 pub(super) fn report(placed: &[PlacedImprints], bytes: usize) -> Value {
     let mesh = |one: &PlacedImprints| {
-        let (word, _) = word_and_flag(one.owner);
+        let (word, _) = one.owner.word_and_flag(MESH_IMPRINTS_FLAG_HLOD_CELL);
         let mut entry = json!({"mesh": word, "twoSided": one.imprints.mostly_two_sided,
             "imprints": one.imprints.imprints.len()});
         // The imprints of an HLOD cell's actors name their cell (`mesh`) and say so.

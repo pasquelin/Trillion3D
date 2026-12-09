@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import { createSceneLightStore } from './store.ts'
 import { maxDrawDistanceOf } from './fields.ts'
 import type { SceneLight } from './contracts.ts'
+import { sunLight } from './store.fixture.ts'
 
 const LAMP: SceneLight = {
   id: 'l0',
@@ -35,16 +36,7 @@ test('a negative or non-numeric draw distance, and a sun with one, are refused',
   for (const bad of [-1, NaN, Infinity, '5'])
     assert.throws(() => store.set('l0', { maxDrawDistance: bad as never }), /maxDrawDistance/)
   assert.throws(
-    () =>
-      store.add({
-        id: 'sun',
-        kind: 'directional',
-        direction: [0, -1, 0],
-        color: [1, 1, 1],
-        intensity: 1,
-        castsShadow: false,
-        maxDrawDistance: 10,
-      }),
+    () => store.add(sunLight({ maxDrawDistance: 10 })),
     /maxDrawDistance exists only for a point, a spot or a rect/,
   )
 })
