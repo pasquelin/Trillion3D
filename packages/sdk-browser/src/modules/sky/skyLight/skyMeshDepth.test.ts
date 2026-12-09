@@ -10,6 +10,7 @@ import { commitSubmitted, dropSubmitted } from '../../../gpu/core/frameRetire.ts
 import { CUBE_FACES } from './layout.ts'
 import { gatedDevice } from '../../../lighting/deferred/gatedDevice.fixture.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { turns } from '../../../../../../tests/kit/turns.ts'
 import { createFogStandIns } from '../../../lighting/fog/read.ts'
 import { createSkyLightPipelines } from './pipelines.ts'
 import { createSkyLightTargets } from './targets.ts'
@@ -95,7 +96,7 @@ async function fogged(depthBuffer: boolean, atmosphere = true) {
   const encoder = device.createCommandEncoder()
   for (let face = 0; face < CUBE_FACES; face++)
     meshes.copyIn(encoder, face, lit, [8, 8], [8, 8], depthBuffer ? depthImage : undefined)
-  await Promise.all([...Array(3)].map(() => new Promise((done) => setImmediate(done))))
+  await turns(3)
   for (let face = 0; face < CUBE_FACES; face++)
     meshes.copyIn(encoder, face, lit, [8, 8], [8, 8], depthBuffer ? depthImage : undefined)
   commitSubmitted(encoder)
