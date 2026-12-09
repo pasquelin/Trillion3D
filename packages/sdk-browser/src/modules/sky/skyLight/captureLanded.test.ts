@@ -12,6 +12,7 @@ import { surfaceRewritePipeline } from '../../../lighting/deferred/surfaceOverri
 import { createSkyLightCapture } from './capture.ts'
 import { skyLightInput } from './skyLightInput.fixture.ts'
 import type { SkyLightBackdrop } from './captureInputs.ts'
+import { turns } from '../../../../../../tests/kit/turns.ts'
 
 function capturing(sourceType: string, gpu = fakeDevice()) {
   const { device } = gpu
@@ -138,7 +139,7 @@ test('a captured scene is captured again for another backdrop picture alone, nev
   // A frame: the look, the capture where one is due, and a turn of the loop the programs compile in.
   const frame = async (seen: ReturnType<typeof at>) => {
     if (capture.sceneDue(seen)) await capture.captureScene(host as never, seen)
-    await new Promise((done) => setImmediate(done))
+    await turns(1)
   }
   for (let tries = 0; !drawn && tries < 20; tries++) await frame(at(0))
   assert.equal(drawn, 1, 'the first look captures, once its programs are compiled')
@@ -164,7 +165,7 @@ test('a specified cubemap given no cube takes the backdrop’s picture: copied o
   const copies = () => gpu.draws.filter((draw) => draw.fragment === 'copyPanoramaFaceMain').length
   const frame = async (backdrop?: SkyLightBackdrop) => {
     capture.encode(device.createCommandEncoder(), { ...input, backdrop })
-    await new Promise((done) => setImmediate(done))
+    await turns(1)
   }
   for (let tries = 0; !landings() && tries < 20; tries++) await frame(shown)
   assert.equal(landings(), 1, 'its cube made once its copy is compiled')
@@ -205,7 +206,7 @@ test('a picture taken back in the image its cube is begun again for another side
   const backdrop: SkyLightBackdrop = { view, version: 1, turn: [0, 1], scale: 1 }
   const frame = async (seen: typeof input) => {
     capture.encode(device.createCommandEncoder(), seen)
-    await new Promise((done) => setImmediate(done))
+    await turns(1)
   }
   for (let tries = 0; !landings() && tries < 20; tries++) await frame({ ...input, backdrop })
   assert.equal(landings(), 1, 'its cube made once its copy is compiled')
