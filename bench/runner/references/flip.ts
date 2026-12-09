@@ -53,29 +53,18 @@ const PCCMAX = 0.4 * CMAX
 const clampedIndices = (n: number, r: number) =>
   Int32Array.from({ length: n + 2 * r }, (_, i) => clamp(i - r, 0, n - 1))
 
-/** Convolves each row of a plane by `k`, edges clamped. */
-function horizontal(src: Float32Array, w: number, h: number, k: number[]) {
+/** Convolves each row (`axis` x) or each column (`axis` y) of a plane by `k`, edges clamped. */
+function convolved(src: Float32Array, w: number, h: number, k: number[], axis: 'x' | 'y') {
   const r = (k.length - 1) / 2,
-    at = clampedIndices(w, r),
+    at = clampedIndices(axis === 'x' ? w : h, r),
+    stride = axis === 'x' ? 1 : w,
     out = new Float32Array(w * h)
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
+      const base = axis === 'x' ? y * w : x,
+        i = axis === 'x' ? x : y
       let s = 0
-      for (let j = -r; j <= r; j++) s += k[j + r] * src[y * w + at[x - j + r]]
-      out[y * w + x] = s
-    }
-  return out
-}
-
-/** Convolves each column of a plane by `k`, edges clamped. */
-function vertical(src: Float32Array, w: number, h: number, k: number[]) {
-  const r = (k.length - 1) / 2,
-    at = clampedIndices(h, r),
-    out = new Float32Array(w * h)
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) {
-      let s = 0
-      for (let j = -r; j <= r; j++) s += k[j + r] * src[at[y - j + r] * w + x]
+      for (let j = -r; j <= r; j++) s += k[j + r] * src[base + at[i - j + r] * stride]
       out[y * w + x] = s
     }
   return out
@@ -102,7 +91,7 @@ function csf(plane: Float32Array, w: number, h: number, terms: [number, number][
   const total = gaussians.reduce((s, { amplitude, sum }) => s + amplitude * sum * sum, 0)
   const out = new Float32Array(w * h)
   for (const { amplitude, g } of gaussians) {
-    const filtered = vertical(horizontal(plane, w, h, g), w, h, g),
+    const filtered = convolved(convolved(plane, w, h, g, 'x'), w, h, g, 'y'),
       weight = amplitude / total
     for (let i = 0; i < out.length; i++) out[i] += weight * filtered[i]
   }
@@ -131,10 +120,10 @@ const DETECTORS = detectors()
  *  derivative-of-Gaussian responses along x and y. */
 function features(y: Float32Array, w: number, h: number) {
   const { g, edge, point } = DETECTORS,
-    smoothX = horizontal(y, w, h, g)
+    smoothX = convolved(y, w, h, g, 'x')
   const norm = (k: number[]) => {
-    const kx = vertical(horizontal(y, w, h, k), w, h, g),
-      ky = vertical(smoothX, w, h, k)
+    const kx = convolved(convolved(y, w, h, k, 'x'), w, h, g, 'y'),
+      ky = convolved(smoothX, w, h, k, 'y')
     for (let i = 0; i < kx.length; i++) kx[i] = Math.hypot(kx[i], ky[i])
     return kx
   }

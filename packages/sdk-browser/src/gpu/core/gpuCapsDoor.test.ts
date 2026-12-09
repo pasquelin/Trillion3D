@@ -3,10 +3,11 @@
 // is moved onto the record; a new site is refused.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readdirSync, readFileSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { BLOCK_FEATURES, FEATURE } from './gpuCaps.ts'
+import { engineSources } from './engineSources.fixture.ts'
 
 const SOURCE = fileURLToPath(new URL('../../', import.meta.url))
 
@@ -24,16 +25,6 @@ const PENDING = new Set([
 /** The label a timing sample names its method by is no feature read. */
 const LABELS = new Set(['timestamp-query'])
 
-const isTest = (path: string) => /\.(test|fixture)\.ts$/.test(path)
-
-function sources(directory: string): string[] {
-  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(directory, entry.name)
-    if (entry.isDirectory()) return sources(path)
-    return entry.name.endsWith('.ts') && !isTest(entry.name) ? [path] : []
-  })
-}
-
 test('no module but the record and the session’s request asks a device’s features', () => {
   const names = [...Object.values(FEATURE), ...Object.values(BLOCK_FEATURES)]
     .filter((name) => name !== 'subgroups' && !LABELS.has(name))
@@ -41,10 +32,8 @@ test('no module but the record and the session’s request asks a device’s fea
   const quoted = new RegExp(`['"](?:${names.join('|')})['"]`)
   const asks = /\bfeatures\??\.has\(/
   const found: string[] = []
-  for (const path of sources(SOURCE)) {
-    const name = relative(SOURCE, path).split('\\').join('/')
+  for (const [name, text] of engineSources()) {
     if (DOORS.has(name) || PENDING.has(name)) continue
-    const text = readFileSync(path, 'utf8')
     if (asks.test(text) || quoted.test(text)) found.push(name)
   }
   assert.deepEqual(

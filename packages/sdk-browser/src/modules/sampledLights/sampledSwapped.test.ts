@@ -44,21 +44,58 @@ test("the kit's kernels made after the session's first image hold no frame: no s
   assert.equal(swapsSettled(device), undefined, 'nothing left for a read to wait for')
 })
 
-test("the light power's pass made after the session's first image holds no frame: no ratios until it lands, its landing drawing the view again", async () => {
-  const { device, land } = gatedDevice()
-  const gate = tellingGate()
-  const { told } = gate
+/** A program made on `device`, its landing told `gate`: the ask an image makes of it. */
+type Asked = (device: GPUDevice, gate: LandingGate) => () => unknown
+
+/** The light power's pass, asked for an image's ratios. */
+const lightPower: Asked = (device, gate) => {
   const power = createLightPower(device, () => {})
-  noteFirstImage(device)
-  const input = { image: 1, gate: gate as LandingGate } as LightPowerImage
-  // Was: asked at its making and read by `get`, the frames held on it.
-  assert.equal(power.encode(device.createCommandEncoder(), input), undefined, 'compiling: none')
-  assert.equal(pipelinesCompiling(device), false, 'no frame waits for it')
-  assert.ok(swapsSettled(device), "a page's read waits for it")
-  await land()
-  assert.deepEqual(told, [CAUSE.programLanded], 'its landing draws the view again, once')
-  assert.equal(swapsSettled(device), undefined, 'nothing left for a read to wait for')
-})
+  const input = { image: 1, gate } as LightPowerImage
+  return () => power.encode(device.createCommandEncoder(), input)
+}
+
+/** The volume's programs, asked whether the pass runs. */
+const volumePass: Asked = (device, gate) => {
+  const programs = createVolumePrograms(device, () => {})
+  return () => volumePassReady(device, programs, {} as VolumePassInputs, gate)
+}
+
+/** The kit's pack of the nearest translucent layer's light on `device`, through a view's state,
+ *  its landing told `gate`: whether it packed. */
+function frontPack(device: GPUDevice, gate: LandingGate) {
+  const kit = createSampledLights(device, () => {})
+  const state = kit.newState()
+  const view = {} as GPUTextureView
+  const encoder = device.createCommandEncoder()
+  return () => kit.packFrontLight(state, encoder, view, view, view, [8, 8], gate)
+}
+
+// Each case: a program made after the session's first image, and what its ask gives compiling.
+for (const [name, asked, compiling] of [
+  [
+    "the light power's pass made after the session's first image holds no frame: no ratios until it lands, its landing drawing the view again",
+    lightPower,
+    undefined,
+  ],
+  [
+    "the front light's pack made after the session's first image holds no frame: the layer's lights walked by the blend until it lands, its landing drawing the view again",
+    frontPack,
+    false,
+  ],
+] as const)
+  test(name, async () => {
+    const { device, land } = gatedDevice()
+    const gate = tellingGate()
+    const ask = asked(device, gate)
+    noteFirstImage(device)
+    // Was: asked by `get` at every image, the frames held on it.
+    assert.equal(ask(), compiling, 'compiling: none')
+    assert.equal(pipelinesCompiling(device), false, 'no frame waits for it')
+    assert.ok(swapsSettled(device), "a page's read waits for it")
+    await land()
+    assert.deepEqual(gate.told, [CAUSE.programLanded], 'its landing draws the view again, once')
+    assert.equal(swapsSettled(device), undefined, 'nothing left for a read to wait for')
+  })
 
 test("the volume's programs made after the session's first image hold no frame: the readers walk the lights until they land", async () => {
   const { device, land } = gatedDevice()
@@ -80,51 +117,17 @@ test("the volume's programs made after the session's first image hold no frame: 
   )
 })
 
-test("the session's first image waits for the volume's programs", async () => {
-  const { device, land } = gatedDevice()
-  const gate = tellingGate()
-  const { told } = gate
-  const programs = createVolumePrograms(device, () => {})
-  assert.equal(volumePassReady(device, programs, {} as VolumePassInputs, gate), false)
-  assert.equal(pipelinesCompiling(device), true, 'the first image is built with the volume')
-  await land()
-  assert.equal(pipelinesCompiling(device), false)
-  assert.equal(told.length, 0, 'no image drew without them: nothing to draw again')
-})
-
-/** The kit's pack of the nearest translucent layer's light on `device`, through a view's state,
- *  its landing told `gate`: whether it packed. */
-function frontPack(device: GPUDevice, gate: LandingGate) {
-  const kit = createSampledLights(device, () => {})
-  const state = kit.newState()
-  const view = {} as GPUTextureView
-  const encoder = device.createCommandEncoder()
-  return () => kit.packFrontLight(state, encoder, view, view, view, [8, 8], gate)
-}
-
-test("the front light's pack made after the session's first image holds no frame: the layer's lights walked by the blend until it lands, its landing drawing the view again", async () => {
-  const { device, land } = gatedDevice()
-  const gate = tellingGate()
-  const { told } = gate
-  const pack = frontPack(device, gate)
-  noteFirstImage(device)
-  // Was: its kernel read by `get` at every image, the frames held on it.
-  assert.equal(pack(), false, 'compiling: nothing packed, the image says so to the blend')
-  assert.equal(pipelinesCompiling(device), false, 'no frame waits for it')
-  assert.ok(swapsSettled(device), "a page's read waits for it")
-  await land()
-  assert.deepEqual(told, [CAUSE.programLanded], 'its landing draws the view again, once')
-  assert.equal(swapsSettled(device), undefined, 'nothing left for a read to wait for')
-})
-
-test("the session's first image waits for the front light's pack", async () => {
-  const { device, land } = gatedDevice()
-  const gate = tellingGate()
-  const { told } = gate
-  const pack = frontPack(device, gate)
-  assert.equal(pack(), false)
-  assert.equal(pipelinesCompiling(device), true, 'the first image is built with it')
-  await land()
-  assert.equal(pipelinesCompiling(device), false)
-  assert.equal(told.length, 0, 'no image drew without it: nothing to draw again')
-})
+// Each case: a program the session's first image waits for.
+for (const [name, asked] of [
+  ["the session's first image waits for the volume's programs", volumePass],
+  ["the session's first image waits for the front light's pack", frontPack],
+] as const)
+  test(name, async () => {
+    const { device, land } = gatedDevice()
+    const gate = tellingGate()
+    assert.equal(asked(device, gate)(), false)
+    assert.equal(pipelinesCompiling(device), true, 'the first image is built with it')
+    await land()
+    assert.equal(pipelinesCompiling(device), false)
+    assert.equal(gate.told.length, 0, 'no image drew without it: nothing to draw again')
+  })

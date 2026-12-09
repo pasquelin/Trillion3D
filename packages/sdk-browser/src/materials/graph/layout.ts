@@ -48,14 +48,18 @@ export class Slots {
 
   /** The index of the texture word of `key`, added the first time it is asked. */
   texture(key: string, texture: Texture, name?: string) {
-    const at = this.textures.findIndex((slot) => slot.key === key)
-    return at < 0 ? this.textures.push({ key, name, texture: new WeakRef(texture) }) - 1 : at
+    return this.slotOf(key, () => ({ key, name, texture: new WeakRef(texture) }))
   }
 
   /** The index of the word of the sparse volume of `key`, added the first time it is asked. */
   sparseVolume(key: string, source: number, name?: string) {
+    return this.slotOf(key, () => ({ key, name, source }))
+  }
+
+  /** The index of the slot of `key`, `made` the first time it is asked. */
+  private slotOf(key: string, made: () => TextureSlot) {
     const at = this.textures.findIndex((slot) => slot.key === key)
-    return at < 0 ? this.textures.push({ key, name, source }) - 1 : at
+    return at < 0 ? this.textures.push(made()) - 1 : at
   }
 
   /** The node a sparse volume slot names now: the one written by its parameter's name, else its own. */

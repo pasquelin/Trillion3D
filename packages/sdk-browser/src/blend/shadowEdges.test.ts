@@ -15,15 +15,14 @@ import { waterTableLayout } from '../modules/water/engine.ts'
 import { waterGroupLayout } from '../modules/water/kit.fixture.ts'
 import { emptyLayout } from './transmission/distortionGroups.ts'
 import { oitLayouts } from './oit/oitDevice.ts'
+import { layoutEntriesOf } from '../../../../tests/kit/fakeDevice/fakeRecords.ts'
 
 /** A device granting `storage` storage buffers a shader stage. */
 const deviceOf = (storage: number) =>
   fakeDevice({ limits: { maxStorageBuffersPerShaderStage: storage } }).device as GPUDevice
 /** The edge bounds' entry of `layout`, if it holds one. */
 const edgesOf = (layout: GPUBindGroupLayout) =>
-  [...(layout as unknown as { entries: Iterable<GPUBindGroupLayoutEntry> }).entries].find(
-    (entry) => entry.binding === BLEND_SHADOW_EDGES_BINDING,
-  )
+  layoutEntriesOf(layout).find((entry) => entry.binding === BLEND_SHADOW_EDGES_BINDING)
 
 test('the layouts hold the edge bounds where the device grants a storage buffer past those the pipelines bind', () => {
   const grantedTo = (n: number) =>

@@ -15,6 +15,7 @@ import { drawsTranslucency } from '../../frame/prepare/targetAllocation.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { createParticleSet } from './emitterSet.ts'
 import { releaseParticles } from './gpu/webgpuParticleFrame.ts'
+import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 /** A world's particles under its modules: the held pools, the set, the modules, and what they
  *  asked — the particles' code (`families.particles.get`, never loaded), a frame, a release. */
@@ -47,10 +48,7 @@ const translucent = (pools: readonly ParticlePool[]) =>
   } as unknown as WebgpuPagesRuntime)
 
 test('the particles module is on by default and has no parts', () => {
-  assert.deepEqual(
-    [PARTICLES_MODULE.name, PARTICLES_MODULE.enabledByDefault, PARTICLES_MODULE.parts],
-    ['particles', true, []],
-  )
+  assert.deepEqual(declared(PARTICLES_MODULE), ['particles', true, [], []])
 })
 
 test('no word: an emitter is attached as it always was, its code asked, a frame asked', (t) => {

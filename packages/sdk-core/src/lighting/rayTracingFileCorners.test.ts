@@ -21,20 +21,37 @@ import {
 } from './rayTracingFile.ts'
 import { fileOf, indexedOf } from './rayTracingFile.fixture.ts'
 
-/** The indexed file of two triangles closed by a table of `corners` corners, the head naming their count, the record flagged. */
-function withCorners(corners: number, flagged = true) {
-  const base = indexedOf(fileOf())
-  const bytes = new Uint8Array(base.length + corners * RAY_TRACING_CORNER_BYTES)
+/** `base` closed by a table of `count` corners of `bytesEach` bytes, their words numbered from
+ *  `first`, the head's word at `countAt` naming the count, the record's flags given `flags`. */
+function closedBy(
+  base: Uint8Array,
+  countAt: number,
+  count: number,
+  bytesEach: number,
+  first: number,
+  flags: number,
+) {
+  const bytes = new Uint8Array(base.length + count * bytesEach)
   bytes.set(base)
   const view = new DataView(bytes.buffer)
-  view.setUint32(24, corners, true)
-  const flags = RAY_TRACING_HEAD_BYTES + RAY_TRACING_RECORD_AT.flags * 4
-  if (flagged)
-    view.setUint32(flags, view.getUint32(flags, true) | RAY_TRACING_FLAG_ATTRIBUTES, true)
-  for (let k = 0; k < corners * RAY_TRACING_CORNER_WORDS; k++)
-    view.setUint32(base.length + 4 * k, k + 1, true)
+  view.setUint32(countAt, count, true)
+  const at = RAY_TRACING_HEAD_BYTES + RAY_TRACING_RECORD_AT.flags * 4
+  view.setUint32(at, view.getUint32(at, true) | flags, true)
+  for (let k = 0; k < (count * bytesEach) / 4; k++)
+    view.setUint32(base.length + 4 * k, first + k, true)
   return bytes
 }
+
+/** The indexed file of two triangles closed by a table of `corners` corners, the head naming their count, the record flagged. */
+const withCorners = (corners: number, flagged = true) =>
+  closedBy(
+    indexedOf(fileOf()),
+    24,
+    corners,
+    RAY_TRACING_CORNER_BYTES,
+    1,
+    flagged ? RAY_TRACING_FLAG_ATTRIBUTES : 0,
+  )
 
 test('the corner table is read word for word, three corners a triangle', () => {
   const read = parseRayTracing(withCorners(6))
@@ -62,20 +79,19 @@ test('a file of the version before the cutout table is read as it is, with no cu
 
 /** The file of two triangles with six corners and `masked` cutout corners closing it, the record naming the mask set `set`. */
 function withMask(masked: number, set: number, first = 0) {
-  const base = withCorners(6)
-  const bytes = new Uint8Array(base.length + masked * RAY_TRACING_MASK_CORNER_BYTES)
-  bytes.set(base)
-  const view = new DataView(bytes.buffer)
-  view.setUint32(28, masked, true)
-  const flags = RAY_TRACING_HEAD_BYTES + RAY_TRACING_RECORD_AT.flags * 4
-  view.setUint32(
-    flags,
-    view.getUint32(flags, true) | (set << RAY_TRACING_FLAG_MASK_SET_SHIFT),
+  const bytes = closedBy(
+    withCorners(6),
+    28,
+    masked,
+    RAY_TRACING_MASK_CORNER_BYTES,
+    100,
+    set << RAY_TRACING_FLAG_MASK_SET_SHIFT,
+  )
+  new DataView(bytes.buffer).setUint32(
+    RAY_TRACING_HEAD_BYTES + RAY_TRACING_RECORD_AT.maskTriangle * 4,
+    first,
     true,
   )
-  view.setUint32(RAY_TRACING_HEAD_BYTES + RAY_TRACING_RECORD_AT.maskTriangle * 4, first, true)
-  for (let k = 0; k < masked * RAY_TRACING_MASK_CORNER_WORDS; k++)
-    view.setUint32(base.length + 4 * k, 100 + k, true)
   return bytes
 }
 
@@ -107,20 +123,15 @@ test('a cutout table that does not match the records, or a set on a record witho
 })
 
 test('a file of the version with the second set in every corner keeps the attributes and promotes no record to a later mask set: the data cannot say which set its mask reads', () => {
-  const base = indexedOf(fileOf())
-  const bytes = new Uint8Array(base.length + 6 * RAY_TRACING_SECOND_SET_CORNER_BYTES)
-  bytes.set(base)
-  const view = new DataView(bytes.buffer)
-  view.setUint32(4, RAY_TRACING_SECOND_SET_VERSION, true)
-  view.setUint32(24, 6, true)
-  const flags = RAY_TRACING_HEAD_BYTES + RAY_TRACING_RECORD_AT.flags * 4
-  view.setUint32(
-    flags,
-    view.getUint32(flags, true) | RAY_TRACING_FLAG_ATTRIBUTES | RAY_TRACING_FLAG_MASKED,
-    true,
+  const bytes = closedBy(
+    indexedOf(fileOf()),
+    24,
+    6,
+    RAY_TRACING_SECOND_SET_CORNER_BYTES,
+    1,
+    RAY_TRACING_FLAG_ATTRIBUTES | RAY_TRACING_FLAG_MASKED,
   )
-  for (let k = 0; k < (6 * RAY_TRACING_SECOND_SET_CORNER_BYTES) / 4; k++)
-    view.setUint32(base.length + 4 * k, k + 1, true)
+  new DataView(bytes.buffer).setUint32(4, RAY_TRACING_SECOND_SET_VERSION, true)
   const read = parseRayTracing(bytes, RAY_TRACING_SECOND_SET_VERSION)
   assert.equal(read.corners.length, 6 * RAY_TRACING_CORNER_WORDS)
   assert.deepEqual([...read.corners.slice(0, 4)], [1, 2, 3, 4])

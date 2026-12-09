@@ -63,7 +63,7 @@ export function fogShaftsLamps(
   )
   // Each lamp's sway, five numbers made with it: its rest (x, y, z), its pace and its phase.
   const sways: number[] = []
-  const crowd = shownNodes(world, (k) => {
+  const crowd = shownNodes(world.scene, (k) => {
     const hue = Math.floor(fogShaftsHash(k, 23) * HUES)
     const node = object.mesh(bulb, paints[hue]!)
     const at = restOf(k)

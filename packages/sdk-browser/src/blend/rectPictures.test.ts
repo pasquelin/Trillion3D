@@ -3,10 +3,7 @@
 // either way, and no pipeline layout passes the limits its device holds.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import * as G from '../scene/host/graph/graph.fixture.ts'
-import { surfaceOf } from '../geometry/pages/surface.ts'
 import { BLEND_MODES } from '../materials/surface/materialBlending.ts'
-import { FULL_CONTRACT } from '../lighting/deferred/contractCuts.ts'
 import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { limitOf, stageBindingCounts } from '../../../../tests/kit/fakeDevice/limitRules.ts'
 import { BLEND_RECT_BINDINGS } from '../gpu/bind/bindLayout.ts'
@@ -14,8 +11,8 @@ import { blendBindEntries, blendLayoutEntries } from '../gpu/bind/blendBindEntri
 import { grantsRectPictures } from '../gpu/core/rectPictures.ts'
 import { blendGroupLayouts } from './groupLayouts.ts'
 import { blendShader } from './shader.ts'
-import { createWebgpuBlendPipelines } from './pipelines.ts'
-import type { BlendGpuItem } from './state.ts'
+import { blendItem, builtBlends } from './blendItems.fixture.ts'
+import { layoutEntriesOf } from '../../../../tests/kit/fakeDevice/fakeRecords.ts'
 
 const atlasDeclaration = `@binding(${BLEND_RECT_BINDINGS.atlas}) var rectAtlas:texture_2d<f32>;`
 
@@ -63,13 +60,10 @@ async function build(sampled: number) {
   const { device, pipelineLayouts: layouts } = fakeDevice({
     limits: { maxSampledTexturesPerShaderStage: sampled },
   })
-  const items = [...BLEND_MODES, 'normal' as const].map((blending) => {
-    const surface = G.basicSurface()
-    Object.assign(surface, { blending, contactShadows: true })
-    return { surface: surfaceOf(surface), transmissive: false }
-  }) as unknown as BlendGpuItem[]
-  const lit = { precompile: true, key: FULL_CONTRACT, onFailure: assert.ifError }
-  await createWebgpuBlendPipelines(device, items, undefined, true, undefined, false, { lit })
+  const items = [...BLEND_MODES, 'normal' as const].map((blending) =>
+    blendItem({ blending, contactShadows: true }),
+  )
+  await builtBlends(device, items)
   const widest = { masked: 0, others: 0 }
   for (const layout of layouts) {
     const groups = (layout as unknown as { bindGroupLayouts: unknown[] }).bindGroupLayouts.length
@@ -99,10 +93,7 @@ test('the two layouts come from one builder: one layout where the device grants 
   const [small, large] = [layouts(16), layouts(17)]
   assert.equal(small.pictures, false)
   assert.notEqual(small.full, small.filtered)
-  const binds = (layout: GPUBindGroupLayout) =>
-    [...(layout as unknown as { entries: Iterable<GPUBindGroupLayoutEntry> }).entries].map(
-      (e) => e.binding,
-    )
+  const binds = (layout: GPUBindGroupLayout) => layoutEntriesOf(layout).map((e) => e.binding)
   assert.ok(binds(small.full).includes(BLEND_RECT_BINDINGS.atlas))
   assert.ok(!binds(small.filtered).includes(BLEND_RECT_BINDINGS.atlas))
   assert.equal(large.pictures, true)

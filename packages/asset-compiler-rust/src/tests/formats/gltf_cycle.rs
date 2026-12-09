@@ -8,18 +8,13 @@ use super::*;
 /// Compiles the fixture whose nodes are those of the case, and returns the
 /// refusal code, or `None` when compilation succeeds.
 fn refusal(tag: &str, gltf_nodes: Value, scenes: Option<Value>) -> Option<String> {
-    let (root, options) = fixture();
-    let mut gltf = read_gltf(&options);
-    gltf["nodes"] = gltf_nodes;
-    if let Some(scenes) = scenes {
-        gltf["scenes"] = scenes;
-    }
-    write_gltf(&options, &gltf, None);
-    let outcome = compile(&options, |_| {})
-        .err()
-        .map(|error| format!("{tag}:{}", error.code));
-    let _ = fs::remove_dir_all(&root);
-    outcome
+    let compiled = compile_edited(|gltf| {
+        gltf["nodes"] = gltf_nodes;
+        if let Some(scenes) = scenes {
+            gltf["scenes"] = scenes;
+        }
+    });
+    compiled.err().map(|error| format!("{tag}:{}", error.code))
 }
 
 // A node that declares itself its own child, and two nodes that

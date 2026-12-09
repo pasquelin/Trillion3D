@@ -7,13 +7,18 @@ import { createHash } from 'node:crypto'
 import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
+import type { Object3D } from '../../../packages/sdk-core/src/world/object/object3d.ts'
+import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
+import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
 import { settleBy } from './proofWorld.ts'
+import { pipelinesSettled } from '../../../packages/sdk-browser/src/lighting/deferred/compileLedger.ts'
+import { flat } from '../frame/referenceWorld.ts'
 
 export type World = ReturnType<typeof createWorld>
 
-/** `count` meshes of `shape` worn with `paint`, along x at depth `z`. */
+/** `count` meshes of `shape` worn with `paint`, along x at depth `z`: the meshes. */
 export function row(
   world: World,
   shape: Parameters<typeof object.mesh>[0],
@@ -21,11 +26,47 @@ export function row(
   z: number,
   count = 3,
 ) {
-  for (let i = 0; i < count; i++) {
+  return Array.from({ length: count }, (_, i) => {
     const mesh = object.mesh(shape, paint)
     mesh.position.set((i - (count - 1) / 2) * 1.6, 0.6, z)
     world.scene.add(mesh)
+    return mesh
+  })
+}
+
+/** The still meshes the proofs' worlds draw: a ball, worn rough red. */
+export const ball = geometry.sphere(0.6, 16, 12)
+export const paint = material.meshStandard({ color: 0xb04a3a, roughness: 0.7 })
+
+/** What a world draws before a case adds to it: a row of balls at the front, then `contents`. */
+export const held =
+  (...contents: Array<(world: World) => void>) =>
+  (world: World) => {
+    row(world, ball, paint, 2)
+    for (const content of contents) content(world)
   }
+
+/** The model of `url` loaded in `world`, at `(x, y, z)` and scaled by `scale`. */
+export async function placed(world: World, url: string, x: number, z: number, scale = 0.15, y = 0) {
+  const model = await world.scene.load(url)
+  model.position.set(x, y, z)
+  model.scale.setScalar(scale)
+  return model
+}
+
+/** Where an object stands: its position, its turn, its scale, the same on each axis or not. */
+export type Pose = {
+  position: [number, number, number]
+  rotation: [number, number, number]
+  scale: number | [number, number, number]
+}
+
+/** Writes `p` on `node`. */
+export function pose(node: Pick<Object3D, 'position' | 'rotation' | 'scale'>, p: Pose) {
+  node.position.set(...p.position)
+  node.rotation.set(...p.rotation)
+  if (typeof p.scale === 'number') node.scale.setScalar(p.scale)
+  else node.scale.set(...p.scale)
 }
 
 /** Where a proof's camera stands and what it looks at: above and before the origin by default. */
@@ -90,6 +131,25 @@ export async function changed(world: World, before: string, look = LOOK_DOWN) {
   return after
 }
 
+/** `world` drawn until the compiles its device was asked landed and its image settled, seen from
+ *  `look`. */
+export async function settled(world: World, device: GPUDevice, image: string, look: Look) {
+  image = await changed(world, image, look)
+  for (let landing = pipelinesSettled(device); landing; landing = pipelinesSettled(device))
+    await landing
+  return changed(world, image, look)
+}
+
+/** A lit world's settings that hold its image as the shadow proofs' do: its sequences frozen, its
+ *  exposure fixed, no occlusion, reflection nor bounce gathering over the frames. */
+export const HELD_LIGHT = {
+  freezeTemporalSequences: true,
+  exposureMethod: 'manual',
+  exposureApplyPhysicalCamera: false,
+  ambientOcclusionIntensity: 0,
+  reflectionQuality: 'off',
+} as Parameters<typeof flatWorld>[1]
+
 /** A world on a 320 × 240 canvas of its own whose image is read as it is drawn, over `background`:
  *  no temporal pass, at a scale of one, and nothing of the display chain that would change a flat
  *  colour — exposure of one, no film curve, vignette, local exposure nor bloom —, set once `ready`
@@ -107,13 +167,7 @@ export function flatWorld(background: string, settings: Parameters<typeof create
     ...settings,
   })
   const ready = world.ready.then(() => {
-    world.exposure = 1
-    world.toneMapping = 'none'
-    world.vignette = 0
-    // The local exposure pulls each pixel toward the light around it (a contrast of 1 is neutral).
-    world.exposureSettings = { localExposureHighlightContrast: 1, localExposureShadowContrast: 1 }
-    // The bloom adds a share of every pixel's light to its neighbours', a flat background included.
-    world.bloom = { bloomQuality: 'off' }
+    flat(world)
     world.scene.background = math.color(background)
   })
   return { world, canvas, ready }

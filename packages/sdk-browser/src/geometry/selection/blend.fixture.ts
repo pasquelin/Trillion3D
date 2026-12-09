@@ -87,9 +87,5 @@ export function blendFixture(
 }
 
 export function camera() {
-  const camera = G.perspectiveCamera(55, 1, 0.1, 1000)
-  camera.position.z = 5
-  camera.lookAt(0, 0, 0)
-  camera.updateMatrixWorld()
-  return camera
+  return G.aimed(G.perspectiveCamera(55, 1, 0.1, 1000), [0, 0, 5])
 }

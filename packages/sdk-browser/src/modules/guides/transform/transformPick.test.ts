@@ -2,20 +2,19 @@
 // The handle under the pointer, and within a few pixels of it: a thin shaft is taken a few pixels off, the nearest handle winning.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { object } from '../../../../../sdk-core/src/world/object/index.ts'
-import { geometry } from '../../../../../sdk-core/src/world/geometry/index.ts'
 import { fixtureDrag } from '../../../camera/controls/controls.fixture.ts'
-import { near, rig, unit } from './transform.fixture.ts'
+import { near, riggedBox, unit } from './transform.fixture.ts'
 
-/** The x shaft dragged 40 px right from `y`, CSS pixels down the 400 px canvas: whether it moved
- *  the box, the orbit resting. */
-function pressedBeside(y: number, pickTolerance?: number) {
-  const { surface, camera, gizmo } = rig({ x: 0, y: 0, z: 0 }, { pickTolerance })
-  const box = object.mesh(geometry.box(1, 1, 1))
-  gizmo.attach(box)
+/** The x shaft of `rigged` dragged 40 px right from `y`, CSS pixels down the 400 px canvas:
+ *  whether it moved the box, the orbit resting. */
+function draggedFrom({ surface, camera, box }: ReturnType<typeof riggedBox>, y: number) {
   fixtureDrag(surface, 40, 0, { clientX: 243, clientY: y })
   return near(box.position.x, 40 * unit) && camera.position.x === 0
 }
+
+/** `draggedFrom` a control picking `pickTolerance` pixels off its handles. */
+const pressedBeside = (y: number, pickTolerance?: number) =>
+  draggedFrom(riggedBox({ pickTolerance }), y)
 
 test('a press a few pixels beside a shaft takes it', () => {
   // The x shaft is about 4 px thick each side of its axis, at y = 200.
@@ -26,25 +25,18 @@ test('a press a few pixels beside a shaft takes it', () => {
 })
 
 test('the control picks its own guides alone: a guide of the page over a shaft leaves it the press', () => {
-  const { surface, camera, guides, gizmo } = rig({ x: 0, y: 0, z: 0 })
-  const box = object.mesh(geometry.box(1, 1, 1))
-  gizmo.attach(box)
+  const rigged = riggedBox()
   // A line of the page's, in the foreground, across the x shaft halfway to the eye: nearer.
-  guides.lines({ positions: [0.5, -1, 5, 0.5, 1, 5], width: 8, foreground: true })
-  fixtureDrag(surface, 40, 0, { clientX: 243, clientY: 200 })
-  assert.ok(near(box.position.x, 40 * unit), `${box.position.x}: the shaft dragged`)
-  assert.equal(camera.position.x, 0, 'the orbit never heard the press')
+  rigged.guides.lines({ positions: [0.5, -1, 5, 0.5, 1, 5], width: 8, foreground: true })
+  assert.ok(draggedFrom(rigged, 200), 'the shaft dragged, the orbit never heard the press')
 })
 
 test('a page clearing its guides leaves the control its handles: drawn, and pressed', () => {
-  const { surface, camera, guides, gizmo } = rig({ x: 0, y: 0, z: 0 })
-  const box = object.mesh(geometry.box(1, 1, 1))
-  gizmo.attach(box)
+  const rigged = riggedBox()
+  const { guides } = rigged
   const handles = guides.vertexCount
   guides.lines({ positions: [0, 0, 0, 1, 1, 1] })
   guides.clear()
   assert.equal(guides.vertexCount, handles, 'the page’s line gone, the handles held')
-  fixtureDrag(surface, 40, 0, { clientX: 243, clientY: 200 })
-  assert.ok(near(box.position.x, 40 * unit), `${box.position.x}: the shaft dragged`)
-  assert.equal(camera.position.x, 0, 'the orbit never heard the press')
+  assert.ok(draggedFrom(rigged, 200), 'the shaft dragged, the orbit never heard the press')
 })

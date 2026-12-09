@@ -6,9 +6,10 @@
 // the view the cube that shows it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { halfView } from '../clouds/materialEntries.fixture.ts'
+import { capturing } from './captureParked.fixture.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { DEFAULT_AIR_SHAPE } from '../../../lighting/atmosphere/shape.ts'
-import { createSkyLightCapture } from './capture.ts'
 import { createFaceDrawer, skyCompiled } from './captureFaces.ts'
 import { groupsFor, type FaceHolds } from './captureGroups.ts'
 import type { SkyLightBackdrop, SkyLightInputs } from './captureInputs.ts'
@@ -29,9 +30,7 @@ function setUp() {
   const { device } = kit
   const made = createSkyLightPipelines(device, () => {}, DEFAULT_AIR_SHAPE)
   const view = (usage = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT) =>
-    device
-      .createTexture({ size: { width: 8, height: 4 }, format: 'rgba16float', usage })
-      .createView()
+    halfView(device, { width: 8, usage })
   const UNIFORM = GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
   const face = device.createBuffer({ size: BLOCK_STRIDE * CUBE_FACES, usage: UNIFORM })
   const t = {
@@ -162,38 +161,10 @@ test('a world that shows no backdrop compiles no program of it', () => {
 })
 
 test('a backdrop handed or moved owes the view the cube that shows it, its intensity carried meanwhile; at rest nothing is owed', async () => {
-  const { device } = fakeDevice()
-  const capture = createSkyLightCapture(
-    device,
-    () => {},
-    DEFAULT_AIR_SHAPE,
-    () => {},
+  const { capture, shown, frame } = capturing(
+    { realTimeCapture: true },
+    { quality: { skyLightFacesPerFrame: 6 } },
   )
-  const base = skyLightInput(device, {})
-  const part = {
-    ...base.part,
-    light: { ...base.part.light, realTimeCapture: true, mobility: 'movable' },
-    quality: {
-      ...base.part.quality,
-      skyLightRealTimeCapture: true,
-      skyLightTimeSlicing: true,
-      skyLightFacesPerFrame: 6,
-      skyLightCloudDivider: 2,
-    },
-  }
-  const picture = device
-    .createTexture({
-      size: { width: 8, height: 4 },
-      format: 'rgba16float',
-      usage: GPUTextureUsage.TEXTURE_BINDING,
-    })
-    .createView()
-  const shown: SkyLightBackdrop = { view: picture, version: 1, turn: [0, 1], scale: 1 }
-  const frame = async (backdrop: SkyLightBackdrop) => {
-    const input = { ...base, width: 16, position: [0, 0, 0], atmosphere: true, part, backdrop }
-    capture.encode(device.createCommandEncoder(), input as unknown as SkyLightInputs)
-    await settle()
-  }
   /** `count` frames of `backdrop`, or fewer once `until` holds. */
   const frames = async (backdrop: SkyLightBackdrop, count: number, until = () => false) => {
     for (let at = 0; at < count && !until(); at++) await frame(backdrop)

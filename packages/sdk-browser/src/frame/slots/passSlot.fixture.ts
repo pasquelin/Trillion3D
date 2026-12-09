@@ -6,6 +6,8 @@
 // (`passSlotRun.test.ts`, `passSlotArrival.test.ts`), each slot module's and the material graph's
 // compiler's (`../../materials/graph/compilerSession.test.ts`).
 import assert from 'node:assert/strict'
+import type { TestContext } from 'node:test'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 import { createSceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
 import { SUN } from '../../../../sdk-core/src/scene/light/shadow/lightShadow.fixture.ts'
 import type { SceneLight } from '../../../../sdk-core/src/scene/light/contracts.ts'
@@ -18,7 +20,7 @@ import type { EngineContext } from '../../session/engine/types.ts'
 import { heldCompiles } from '../../lighting/deferred/compileLedger.ts'
 import { createTextureCaches } from '../../materials/texture/textureCaches.ts'
 import { createPageCache } from '../../geometry/streaming/pageCache.ts'
-import { SHADOW_LIMITS, disposeQuadRun, quadScene } from '../backend/testScenes.fixture.ts'
+import { SHADOW_LIMITS, camera, disposeQuadRun, quadScene } from '../backend/testScenes.fixture.ts'
 import { cameraAt } from '../backend/twoPlaces.fixture.ts'
 import { createWebgpuPagesRuntime } from '../backend/runtime.ts'
 import { webgpuPagesEngine } from '../backend/pages.ts'
@@ -133,16 +135,102 @@ export async function draw(backend: ReturnType<typeof litSession>['backend'], co
   }
 }
 
-/** `count` images of `session` drawn, a turn of the event loop after each: what its reads and
- *  compiles under way settle in. */
+/** A session that draws its own images (`draw`, under its own camera: the rest grid's, the sorted
+ *  layers'), or one of the lit quad, whose images `draw` draws, the camera sliding. */
+export type Drawing =
+  { draw(count: number): Promise<unknown> } | Pick<ReturnType<typeof litSession>, 'backend'>
+
+/** `count` images of `session` drawn and flushed: by its own `draw` where it has one. */
+export const drawImages = (session: Drawing, count: number) =>
+  'draw' in session ? session.draw(count) : draw(session.backend, count)
+
+/** A millisecond: what the images asked of the device lands meanwhile. */
+export const aMillisecond = () => new Promise<void>((land) => setTimeout(land, 1))
+
+/** Images of `session` drawn one by one (`drawImages`), `pause` after each — a millisecond, so what
+ *  they asked lands —, until `done` or `most` of them: whether `done` holds. */
+export async function drawnUntil(
+  session: Drawing,
+  done: () => boolean,
+  most = 50,
+  pause: () => Promise<unknown> = aMillisecond,
+) {
+  for (let image = 0; image < most && !done(); image++) {
+    await drawImages(session, 1)
+    await pause()
+  }
+  return done()
+}
+
+/** `count` images of `session` drawn, the camera sliding, a turn of the event loop after each: what
+ *  its reads and compiles under way settle in. */
 export async function settleImages(
   session: Pick<ReturnType<typeof litSession>, 'backend'>,
   count = 4,
 ) {
-  for (let image = 0; image < count; image++) {
-    await draw(session.backend, 1)
-    await turn()
+  await drawnUntil({ backend: session.backend }, () => false, count, turn)
+}
+
+/** `session` prepared and drawn three images (`drawImages`), its family `served` at once: its code
+ *  never asked nor arrived. */
+export async function drawnAskingNone(
+  served: ReturnType<typeof servedFamily>,
+  session: Drawing & { backend: { prepare(): Promise<unknown> } },
+) {
+  served.open()
+  await session.backend.prepare()
+  await drawImages(session, 3)
+  assert.deepEqual([served.asked(), served.demand.arrived], [0, false], 'its family never loaded')
+}
+
+/** `session` drawn asking none of its family's code (`drawnAskingNone`), `absent` asserting what it
+ *  drew without; the session closed and the family put back whatever happens. */
+export async function drawnNeverLoading(
+  served: ReturnType<typeof servedFamily>,
+  session: Parameters<typeof drawnAskingNone>[1] & { close(): unknown },
+  absent: () => void = () => {},
+) {
+  try {
+    await drawnAskingNone(served, session)
+    absent()
+  } finally {
+    await session.close()
+    served.restore()
   }
+}
+
+/** `count` images of `backend` drawn and flushed under the still main camera (`camera`). */
+export async function drawStill(
+  backend: Pick<ReturnType<typeof litSession>['backend'], 'render' | 'flush'>,
+  count: number,
+) {
+  for (let image = 0; image < count; image++) {
+    backend.render(camera())
+    await backend.flush()
+  }
+}
+
+/** One image of `session` rendered at `at` along X, never flushed — a flush waits for what is
+ *  swapped in —, a turn after it: asserted drawn, no frame held on a program whose label `held`
+ *  matches (`what`). */
+export async function renderedUnheld(session: SlotSession, at: number, held: RegExp, what: string) {
+  const drawn = session.drawnImages()
+  session.backend.render(cameraAt(at, 5))
+  await turn()
+  assert.equal(session.drawnImages(), drawn + 1, `drawn, never held on ${what}`)
+  assert.equal(
+    session.waitedFor().some((label) => held.test(label)),
+    false,
+    'no frame waits for its programs',
+  )
+}
+
+/** The programs landed that the frame gate of `rt` is told of from the call on (`CAUSE.programLanded`),
+ *  its gate's word mocked for the test `t`. */
+export function landingsTold(t: TestContext, rt: ReturnType<typeof litSession>['rt']) {
+  const landed = t.mock.method(rt.run.gate, 'resourcesChanged')
+  return () =>
+    landed.mock.calls.filter(({ arguments: [cause] }) => cause === CAUSE.programLanded).length
 }
 
 /** What a step below reads of a session: the lit quad's (`litSession`) or a slot module's own. */

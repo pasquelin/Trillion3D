@@ -4,36 +4,17 @@ import assert from 'node:assert/strict'
 import { SURFACE_ATLAS_RULES } from '../../contracts/surfaceAtlasOptions.ts'
 import { INT32_MAX, resolveSettingsInto, type SettingValues } from '../../contracts/settingRules.ts'
 import { imprintLimits, imprintResLevel } from './imprintResolution.ts'
-import type { MeshImprints } from './imprintTypes.ts'
 import { writeRow } from './placementTable.ts'
 import { maxCapturesPerFrame, maxTileCapturesPerFrame } from './requests.ts'
-import { createSurfaceAtlas, type Placement } from './state.ts'
+import { placementOf } from './placement.fixture.ts'
+import { createSurfaceAtlas } from './state.ts'
 import { updateSurfaceAtlas } from './update.ts'
 
 const defaults = {} as SettingValues<typeof SURFACE_ATLAS_RULES>
 resolveSettingsInto(SURFACE_ATLAS_RULES, {}, defaults)
 
 /** A placement of 20 metres, in range of the eye at the origin, that wants mesh imprints. */
-const placementWanting = (): Placement => ({
-  id: 0,
-  order: 0,
-  world: new Float64Array(16),
-  mesh: {
-    imprints: [],
-    min: [0, 0, 0],
-    max: [0, 0, 0],
-    mostlyTwoSided: false,
-  } as unknown as MeshImprints,
-  shareId: -1,
-  emissive: false,
-  opaqueOrMasked: true,
-  lightGroups: 1,
-  bounds: new Float64Array([-1000, -1000, -1000, 1000, 1000, 1000]),
-  extentMax: 1000,
-  visible: false,
-  validMeshImprints: true,
-  meshImprints: -1,
-})
+const placementWanting = () => placementOf([-1000, -1000, -1000, 1000, 1000, 1000], 1000)
 
 /** The image of an eye at the origin over a cache with that placement, under `changes` of the defaults. */
 function updated(changes: Partial<typeof defaults>) {

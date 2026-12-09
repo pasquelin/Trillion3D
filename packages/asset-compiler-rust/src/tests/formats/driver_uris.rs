@@ -8,13 +8,10 @@ const AWKWARD: &str = "co%lor #1 rouge.png";
 /// The same thing once escaped, as the intermediate scene must carry it.
 const ESCAPED: &str = "co%25lor%20%231%20rouge.png";
 
-/// A throwaway folder carrying the awkwardly named image, and the source the case writes there.
-fn source(tag: &str, name: &str, body: &str) -> (PathBuf, PathBuf) {
-    let dir = scratch("uri", tag);
-    fs::write(dir.join(AWKWARD), b"\x89PNG\r\n\x1a\n").expect("image");
-    let file = dir.join(name);
-    fs::write(&file, body).expect("source");
-    (dir, file)
+/// The source `name` of `body` compiled in a throwaway folder beside the awkwardly named image.
+fn compiled_beside_image(tag: &str, name: &str, body: &str) -> GoldenRun {
+    let files = [(name, body.as_bytes()), (AWKWARD, PNG_SIGNATURE)];
+    throwaway_source(tag, &files, compile_golden_source)
 }
 
 /// URI of the only image of the intermediate scene a driver wrote.
@@ -51,10 +48,8 @@ fn the_maya_driver_writes_an_escaped_image_uri() {
         super::ma::driver::quad("TShape", "T"),
     );
     let head = "//Maya ASCII 2024 scene\nrequires maya \"2024\";\ncurrentUnit -l centimeter -a degree -t film;\n";
-    let (dir, file) = source("ma", "scene.ma", &format!("{head}{body}"));
-    let run = compile_golden_source(&file, "uri-ma");
+    let run = compiled_beside_image("uri-ma", "scene.ma", &format!("{head}{body}"));
     assert_round_trip(&only_image_uri(&run, "ma"));
-    fs::remove_dir_all(&dir).expect("cleanup");
 }
 
 // Behaviour 2: the `usd` driver names its texture by a URI, by the same helper and the same rule.
@@ -79,8 +74,6 @@ fn the_usd_driver_writes_an_escaped_image_uri() {
          \x20           asset inputs:file = @{AWKWARD}@\n\
          \x20           float3 outputs:rgb\n        }}\n    }}\n}}\n"
     );
-    let (dir, file) = source("usd", "scene.usda", &body);
-    let run = compile_golden_source(&file, "uri-usd");
+    let run = compiled_beside_image("uri-usd", "scene.usda", &body);
     assert_round_trip(&only_image_uri(&run, "usd"));
-    fs::remove_dir_all(&dir).expect("cleanup");
 }

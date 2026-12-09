@@ -5,18 +5,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fixtureSelection } from './selection/selectionHelpers.fixture.ts'
-import { recordWordAt } from '../../gpu/core/recordTexture.fixture.ts'
-import { WORLD_TABLE } from './worlds/worldTable.ts'
-import type { FakeTexture } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { keptMatrix } from './keptMatrix.fixture.ts'
 
 test('a placement new to its slot takes the pose its drawn frame sent as the cut syncs, before it cuts', async () => {
   const { dag, uniforms, selection } = await fixtureSelection()
   /** Word 0 of placement 0's kept matrix: its scale along x, a word the cut reads. */
-  const kept = () => {
-    const texture = selection.poses.table.texture as unknown as FakeTexture
-    const at = recordWordAt(WORLD_TABLE, texture, 'Matrix', 0)
-    return new Float32Array(texture.words!.slice(at, at + 1).buffer)[0]
-  }
+  const kept = () => keptMatrix(selection.poses.table, 0)[0]
   const drawn = dag.worlds[0]
   // The page wrote a new instance into placement 0's slot; the frame opens, is drawn, sends it.
   selection.followPoses(Int32Array.of(0, -1), 1)

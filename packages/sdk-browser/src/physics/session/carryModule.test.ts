@@ -36,6 +36,7 @@ import { flatRig, placeVehicle, RELEASED } from '../vehicle/vehicles.fixture.ts'
 import type { ToPhysics } from '../protocol.ts'
 import { carryIn, carryOut } from './sessionCarry.ts'
 import type { SessionParts } from './sessionParts.ts'
+import { quaternionAngle } from '../../../../math/src/quaternion/quaternion.ts'
 
 const HARD = { throttle: 1, brake: 0, steer: 0.6, handbrake: false }
 /** The car's rear left wheel: never steered, its turn its spin alone. */
@@ -74,15 +75,18 @@ async function paintedScene() {
   return { rig, body, vehicle, bodies: Uint32Array.of(engineIdOf(rig.bodies, body)) }
 }
 
-/** Each wheel's turn in the body's frame after the last step. */
-function wheelTurns(rig: Awaited<ReturnType<typeof scene>>['rig']) {
-  const words = rig.jolt.vehicles()
+/** `width` floats of each of the `words[1]` rows of `stride` words a state block's head leaves,
+ *  from word `at` of the first: what the module wrote of each wheel or part after the last step. */
+function rows(words: Uint32Array, at: number, stride: number, width: number) {
   const floats = new Float32Array(words.buffer, words.byteOffset, words.length)
-  return Array.from({ length: words[1] }, (_, i) => {
-    const at = VEHICLE_STATE_WORDS + i * WHEEL_POSE_WORDS + 3
-    return Array.from(floats.subarray(at, at + 4))
-  })
+  return Array.from({ length: words[1] }, (_, i) =>
+    Array.from(floats.subarray(at + i * stride, at + i * stride + width)),
+  )
 }
+
+/** Each wheel's turn in the body's frame after the last step. */
+const wheelTurns = (rig: Awaited<ReturnType<typeof scene>>['rig']) =>
+  rows(rig.jolt.vehicles(), VEHICLE_STATE_WORDS + 3, WHEEL_POSE_WORDS, 4)
 
 /** Each tyre's load after the last step, N (`WHEEL_TYRE_AT` load). */
 function tyreLoads(rig: Awaited<ReturnType<typeof scene>>['rig']) {
@@ -103,10 +107,6 @@ function drivesAlike(b: Carried, a: Carried, step: string) {
   assert.ok(Math.abs(b.vehicle.rpm - a.vehicle.rpm) < 20, `${step}: rpm`)
   assert.equal(b.vehicle.gear, a.vehicle.gear, `${step}: gear`)
 }
-
-/** The angle between two turns, radians. */
-const between = (p: number[], q: number[]) =>
-  2 * Math.acos(Math.min(1, Math.abs(p[0] * q[0] + p[1] * q[1] + p[2] * q[2] + p[3] * q[3])))
 
 /** The soft words' floats, past their record's head. */
 const vertices = (words: ArrayLike<number>) =>
@@ -150,16 +150,18 @@ test('a car driven hard and a cloth mid-swing, carried into a fresh module, step
       // carry's: one spinning past twice its peak's slip is handed less): a spin the body's speed
       // does not give back, the carry alone hands it on. Read as a turn under a quarter of one,
       // which the angle between two turns never folds.
-      const spun = between(turns[REAR], then[REAR])
+      const spun = quaternionAngle(turns[REAR], then[REAR])
       assert.ok(spun > 0.1 && spun < Math.PI / 2, `the module never replaced spins: ${spun} rad`)
       const slip = (turn: number[], speed: number) =>
-        ((between(turns[REAR], turn) / PHYSICS_STEP) * a.radius - speed) / speed
+        ((quaternionAngle(turns[REAR], turn) / PHYSICS_STEP) * a.radius - speed) / speed
       const kept = slip(then[REAR], a.vehicle.speed)
       assert.ok(Math.abs(slip(now[REAR], b.vehicle.speed) - kept) < 0.02, 'no slip at the carry')
     }
     const step = `step ${s}`
     drivesAlike(b, a, step)
-    now.forEach((turn, i) => assert.ok(between(turn, then[i]) < 0.01, `${step}: wheel ${i}`))
+    now.forEach((turn, i) =>
+      assert.ok(quaternionAngle(turn, then[i]) < 0.01, `${step}: wheel ${i}`),
+    )
     const [cloth, kept] = [Array.from(b.rig.jolt.soft()), Array.from(a.rig.jolt.soft())]
     assert.deepEqual(cloth.slice(0, SOFT_STATE_WORDS), kept.slice(0, SOFT_STATE_WORDS))
     const [moved, swung] = [vertices(cloth), vertices(kept)]
@@ -195,14 +197,8 @@ test('a car carried into a fresh module on a painted height field drives on as i
 })
 
 /** Each part's place after the last step of `world`'s one ragdoll. */
-function partsOf(world: Awaited<ReturnType<typeof ragdollWorld>>) {
-  const words = world.jolt.ragdolls()
-  const floats = new Float32Array(words.buffer, words.byteOffset, words.length)
-  return Array.from({ length: words[1] }, (_, k) => {
-    const at = RAGDOLL_STATE_WORDS + k * PART_POSE_WORDS
-    return Array.from(floats.subarray(at, at + 3))
-  })
-}
+const partsOf = (world: Awaited<ReturnType<typeof ragdollWorld>>) =>
+  rows(world.jolt.ragdolls(), RAGDOLL_STATE_WORDS, PART_POSE_WORDS, 3)
 
 /** A world of one humanoid let fall limp from 2 m up, made by its first frame: its fall's reflexes
  *  off, their state being the module's own, which no carry hands on (docs/PHYSICS.md, "Not

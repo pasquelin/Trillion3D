@@ -6,23 +6,24 @@
 // own.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { resolveWorldStreaming } from '../../../../sdk-core/src/contracts/worldStreamingOptions.ts'
 import type { PlacementRows } from '../../placement/rows/rows.ts'
-import { cellUrl, io, noBudget, opened, settled, sizedWhole, world } from './cells.fixture.ts'
-import type { PartitionFeed, SourceRecord } from './sourceFeed.ts'
+import {
+  cellUrl,
+  cutStandIn,
+  io,
+  noBudget,
+  opened,
+  rested,
+  settled,
+  sizedWhole,
+  world,
+} from './cells.fixture.ts'
+import type { PartitionFeed } from './sourceFeed.ts'
+import { sourceAt } from './sourceSet.fixture.ts'
 import { createStreamingSource } from './source.ts'
 import { createSlowStreaming } from './slowStreaming.ts'
 
-/** A page's source at `(x, 0, 0)`, streaming every grid by their ranges. */
-function sourceAt(x: number): SourceRecord {
-  const object = new Object3D()
-  object.position.set(x, 0, 0)
-  return {
-    ...{ object, enabled: true, priority: 128, targetState: 'activated' },
-    ...{ targetGrids: [], targetBehavior: 'include', shapes: [] },
-  }
-}
 const ORIGIN = [0, 0, 0]
 /** The source nodes the placed cells draw: the near cell's two, the far cell's one. */
 const drawn = (cells: ReturnType<typeof world>['cells']) => [1, 3, 5000].map(cells.draws.drawn)
@@ -36,7 +37,7 @@ test("a page's source places the cells around its node beside the camera's, alon
   await settled(cells, ORIGIN, port, noBudget)
   assert.deepEqual(drawn(cells), [true, true, false], "the camera's near cell")
   // A source 5 km off, by the far cell: both.
-  feed.sources = [sourceAt(5000)]
+  feed.sources = [sourceAt(5000, 0, 0)]
   feed.revision++
   await settled(cells, ORIGIN, port, noBudget)
   assert.deepEqual(drawn(cells), [true, true, true])
@@ -55,16 +56,13 @@ test('a still camera wishes again once a source moved past a quantum, or a grid 
   const { cells, bytes } = await sizedWhole(world())
   const { port, held } = io(bytes)
   ;['near.json', 'far.json'].forEach((name) => held.add(cellUrl(name)))
-  const source = sourceAt(-5000)
+  const source = sourceAt(-5000, 0, 0)
   const feed: PartitionFeed = { revision: 0, sources: [source] }
   port.partition = feed
   // The camera 20 m short of the near cell, which spans 0 to 10 m.
   const eye = [-20, 0, 0]
   /** Frames until the plan rests, then still ones: the update keeps its key, and is skipped. */
-  const rest = async () => {
-    await settled(cells, eye, port, noBudget)
-    for (let frame = 0; frame < 3; frame++) cells.frame(eye, port, noBudget)
-  }
+  const rest = () => rested(cells, eye, port)
   await rest()
   assert.deepEqual(drawn(cells), [true, true, false])
   // The source walks to 20 m short of the far cell; the camera stands: the plan follows the source.
@@ -96,7 +94,7 @@ test("rows grow for each source's eye, not the camera's alone", async () => {
   ;['near.json', 'far.json'].forEach((name) => held.add(cellUrl(name)))
   await opened(cells, bytes)
   assert.deepEqual([cells.stats().held, cells.stats().rows], [1, 2])
-  port.partition = { revision: 1, sources: [sourceAt(5000)] }
+  port.partition = { revision: 1, sources: [sourceAt(5000, 0, 0)] }
   await settled(cells, ORIGIN, port, noBudget)
   assert.deepEqual([cells.stats().held, cells.stats().waiting, outgrown.count], [2, 0, 0])
   assert.ok(cells.stats().rows >= 3, 'two cubes of two rows: every node, three')
@@ -152,7 +150,7 @@ test("the streaming is complete once every source's cells are in place, a page's
   const { cells, bytes } = await sizedWhole(world())
   const { port, held } = io(bytes)
   held.add(cellUrl('near.json'))
-  const source = sourceAt(5000)
+  const source = sourceAt(5000, 0, 0)
   const feed: PartitionFeed = { revision: 0, sources: [source] }
   port.partition = feed
   const refused = () => false
@@ -161,7 +159,7 @@ test("the streaming is complete once every source's cells are in place, a page's
   // The far cell's file is not read: the source's cells wait, the camera's are in place.
   assert.equal(cells.streamed(feed.revision, undefined, refused), false)
   assert.equal(cells.streamed(feed.revision, [source], refused), false)
-  const camera = { ...sourceAt(0) }
+  const camera = { ...sourceAt(0, 0, 0) }
   assert.equal(
     cells.streamed(feed.revision, [camera], refused),
     true,
@@ -200,7 +198,7 @@ test('a cell its sources only load is placed and draws nothing; one a source act
   ;['near.json', 'far.json'].forEach((name) => held.add(cellUrl(name)))
   // The near cell's two rows, then the far cell's one.
   const live = () => [...links[0].placements!.live.subarray(0, 3)].toSorted()
-  const source = { ...sourceAt(5000), targetState: 'loaded' as const }
+  const source = { ...sourceAt(5000, 0, 0), targetState: 'loaded' as const }
   const feed: PartitionFeed = { revision: 0, sources: [source] }
   port.partition = feed
   const told: string[] = []
@@ -239,16 +237,13 @@ test('a cell its sources only load holds no image back: the cells a source activ
   // The eye on the far cell, whose grid blocks; one cell loads at once at most, unless a load blocks.
   const { cells, bytes } = await sizedWhole(world(0, null, [], [6000, 6000, 12000], [0]))
   const { port, asked } = io(bytes)
-  port.world = {
-    ...{ activated() {}, hlodEnabled() {}, solo: () => false },
-    ...{ blockingLoad() {}, fileShown: () => false },
-  } as never
+  port.world = cutStandIn()
   // The camera only loads; a source activates, far from every cell.
   port.streaming = resolveWorldStreaming({
     worldStreamingMaxLoadingCells: 1,
     worldStreamingTargetState: 'loaded',
   })
-  port.partition = { revision: 0, sources: [sourceAt(-1e6)] }
+  port.partition = { revision: 0, sources: [sourceAt(-1e6, 0, 0)] }
   await settled(cells, [5000, 0, 0], port, noBudget)
   const files = [...new Set(asked.map((url) => url.split('/').at(-1)))]
   assert.deepEqual(files, ['far.json'], 'no load blocks: the cap holds')

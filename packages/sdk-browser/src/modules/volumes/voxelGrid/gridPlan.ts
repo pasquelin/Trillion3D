@@ -2,6 +2,7 @@ import { hypot3 } from '../../../../../math/src/float/hypot.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { frustumExcludesBox } from '../../../../../math/src/geometry/frustum/box.ts'
+import { transformProjectivePoint } from '../../../../../math/src/vector/vector.ts'
 
 /**
  * THE PLAN OF THE VOXEL GRIDS, on the CPU: the bounds the volumes of a
@@ -275,14 +276,8 @@ export function viewFrustumCorners(
   farDepth = 1e-6,
 ): Vec3[] {
   const m = inverseViewProjection
-  const at = (x: number, y: number, z: number): Vec3 => {
-    const w = m[3] * x + m[7] * y + m[11] * z + m[15]
-    return [
-      (m[0] * x + m[4] * y + m[8] * z + m[12]) / w,
-      (m[1] * x + m[5] * y + m[9] * z + m[13]) / w,
-      (m[2] * x + m[6] * y + m[10] * z + m[14]) / w,
-    ]
-  }
+  const at = (x: number, y: number, z: number) =>
+    transformProjectivePoint<[number, number, number]>([0, 0, 0], m, x, y, z)
   const ring = (z: number) => [at(-1, -1, z), at(1, -1, z), at(-1, 1, z), at(1, 1, z)]
   return [...ring(1), ...ring(farDepth)]
 }

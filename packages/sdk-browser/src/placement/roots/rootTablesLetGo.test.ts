@@ -35,10 +35,7 @@ import { createRootList, rootListEntries, type RootList } from './rootListPass.t
 import { createComposeGpu } from '../compose/gpuComposeGpu.ts'
 import { rootEntries, worldEntries } from '../compose/gpuComposeEntries.ts'
 import { renumberHeld, renumberingOf } from '../ranks/rankMap.ts'
-
-const at = (x: number) => ({
-  world: { elements: Float64Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1) },
-})
+import { rootAt as at } from './rootAt.fixture.ts'
 
 /** A device that holds nothing it made, nor what it was handed. */
 const keepingNothing = () =>

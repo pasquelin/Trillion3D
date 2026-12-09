@@ -121,17 +121,23 @@ fn packed_png(plain: &[u8]) -> (usize, usize) {
     (start, end)
 }
 
+/// The refusal of the fixture `plain` converted under a budget of `budget` bytes, its throwaway
+/// directory removed: the scene is refused as too large, by name.
+fn refused_past(plain: &[u8], tag: &str, budget: usize) -> crate::CompilerError {
+    let (root, converted) = output::converted(plain, tag, budget);
+    fs::remove_dir_all(root).expect("cleanup");
+    let refusal = converted.expect_err("past the budget");
+    assert_eq!(refusal.code, "blend-too-large", "{tag}");
+    refusal
+}
+
 // Behaviour: a packed image the scene binary cannot take in under the budget refuses the scene
 // by name, with the image and the bytes it needs; it is never dropped in silence.
 #[test]
 fn a_packed_image_past_the_budget_is_refused_by_name() {
     let plain = surgery::fixture();
     let (start, end) = packed_png(&plain);
-    let budget = indexed(&plain) + end - start - 1;
-    let (root, converted) = output::converted(&plain, "image-budget", budget);
-    fs::remove_dir_all(root).expect("cleanup");
-    let refusal = converted.expect_err("the image goes past the budget");
-    assert_eq!(refusal.code, "blend-too-large");
+    let refusal = refused_past(&plain, "image-budget", indexed(&plain) + end - start - 1);
     let needs = format!("needs {} bytes", end - start);
     assert!(
         refusal.message.contains("packed image") && refusal.message.contains(&needs),
@@ -146,11 +152,7 @@ fn a_packed_image_past_the_budget_is_refused_by_name() {
 fn a_mesh_past_the_budget_is_refused_by_name() {
     let plain = surgery::fixture();
     let (start, end) = packed_png(&plain);
-    let budget = indexed(&plain) + end - start;
-    let (root, converted) = output::converted(&plain, "mesh-budget", budget);
-    fs::remove_dir_all(root).expect("cleanup");
-    let refusal = converted.expect_err("the geometry goes past the budget");
-    assert_eq!(refusal.code, "blend-too-large");
+    let refusal = refused_past(&plain, "mesh-budget", indexed(&plain) + end - start);
     assert!(
         refusal.message.contains("blend: mesh "),
         "{}",

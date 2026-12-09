@@ -1,16 +1,10 @@
+import { translationList } from '../../../../math/src/matrix/matrix4.fixture.ts'
 import '../../materials/graph/compilerHeld.fixture.ts'
 import test, { afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import type { MeshImprints } from '../../../../sdk-core/src/lighting/meshImprintsFile.ts'
 import type { ImprintRoot } from './placements.ts'
-import {
-  MESH_SEVEN,
-  cacheOf,
-  disposeMade,
-  identity,
-  placementsOf,
-  root,
-} from './placements.fixture.ts'
+import { MESH_SEVEN, cacheOf, disposeMade, placementsOf, root } from './placements.fixture.ts'
 import { worldMoved } from '../../geometry/selection/rootWorld.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
@@ -165,13 +159,13 @@ test('a setting turned off takes the imprints back, and on gives them again', ()
 test('a placement that moves keeps its number and the version; one that comes moves the version', () => {
   const cache = cacheOf()
   const placements = placementsOf([])
-  const world = { elements: identity() }
+  const world = { elements: translationList() }
   const moved: ImprintRoot & { worldAt?: number } = { ...root(0, true), world }
   const roots: ImprintRoot[] = [moved]
   placements.sync(cache, roots, 0, () => 1, true, 0)
   const [id] = cache.placements.keys()
   const { version } = placements
-  world.elements = identity(3)
+  world.elements = translationList(3)
   worldMoved(moved)
   placements.sync(cache, roots, 0, () => 1, true, 0)
   assert.equal(placements.version, version, 'a move changes no placement held')

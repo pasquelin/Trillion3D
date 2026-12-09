@@ -9,6 +9,7 @@ import { reflectionRayLightWgsl } from './rayLightWgsl.ts'
 import { FOG_VIEW_SLOT } from '../fog/viewSlots.ts'
 import { FOG_SLOT } from '../../../../sdk-core/src/scene/core/fog.ts'
 import { fogLights } from '../../modules/reflections/kit.fixture.ts'
+import { near } from '../../../../math/src/float/near.fixture.ts'
 
 test('what a ray brings back is fogged along its length where the settings and the scene say so', () => {
   const fogged = (fog: object | undefined, on = true) =>
@@ -90,8 +91,7 @@ test('the sky light that lights the height fog fogs a ray too: read on the sky l
 })
 
 // The sky light that leaks onto what a ray hits is the sky's diffuse light at the HIT'S NORMAL.
-const same = (a: number[], b: number[], what: string) =>
-  a.forEach((c, k) => assert.ok(Math.abs(c - b[k]) < 1e-6, `${what}: ${a} against ${b}`))
+const same = (a: number[], b: number[], what: string) => near(a, b, what, 1e-6)
 
 test('the sky light leaking onto a hit is read at the hit’s normal, never at the ray’s direction', () => {
   // A sky brightest overhead: the diffuse light at a unit direction `n` is 0.5 + 0.5 n.z, whatever the channel.

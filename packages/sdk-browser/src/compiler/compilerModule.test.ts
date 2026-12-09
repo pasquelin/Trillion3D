@@ -14,6 +14,7 @@ import { families } from '../session/host/families.ts'
 import { listNodesInBrowser, prepareInBrowser } from './browserCompile.ts'
 import { compilerForFit } from './fitGate.ts'
 import { compilerWorld } from './kit.fixture.ts'
+import { declared } from '../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 /** A model's sources a fit or a compilation is handed: never read, the compiler stood in for. */
 const source = { files: new Map([['body.gltf', new Uint8Array(1)]]), main: 'body.gltf' }
@@ -44,8 +45,7 @@ function under(scene: Group) {
 }
 
 test('the compiler is a module of the table, on by default, with no part', () => {
-  const { name, enabledByDefault, requires, parts } = COMPILER_MODULE
-  assert.deepEqual([name, enabledByDefault, requires, parts], ['compiler', true, [], []])
+  assert.deepEqual(declared(COMPILER_MODULE), ['compiler', true, [], []])
   assert.ok(ENGINE_MODULES.includes(COMPILER_MODULE), 'in the table')
   const { modules } = compilerWorld()
   assert.deepEqual(modules.state('compiler'), { enabled: true, by: 'default', parts: {} })

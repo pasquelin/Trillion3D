@@ -1,13 +1,11 @@
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
-import { SHADOW_COLOR_SAMPLE_WGSL, tileDeclarations } from '../../../materials/virtual/wgsl.ts'
 import { FULLSCREEN_VERTEX } from '../../../gpu/shader/fullscreenTriangle.ts'
-import { MAP_BINDINGS, MAP_SAMPLER_BINDING } from '../../../lighting/lightPattern/mapBindings.ts'
 import { LIGHT_PATTERN_KINDS_WGSL } from '../../../lighting/lightPattern/readWgsl.ts'
 import {
   LIGHT_PATTERN_UV,
   materialText,
   standaloneDeclarations,
-  standaloneMaskMapped,
+  standaloneLibraries,
   type StandaloneMaskProgram,
 } from '../../../lighting/surfaceAtlas/lighting/standaloneMaskWgsl.ts'
 import { SUN_FOG_VIEW_BINDING, SUN_FOG_VIEW_WGSL } from './viewWgsl.ts'
@@ -25,14 +23,8 @@ import { SUN_FOG_VIEW_BINDING, SUN_FOG_VIEW_WGSL } from './viewWgsl.ts'
  */
 export const sunFogRenderWgsl = (p: StandaloneMaskProgram) => {
   const material = materialText(p)
-  const mapped = standaloneMaskMapped(p)
-  const maps = mapped
-    ? `${tileDeclarations(MAP_BINDINGS, 'color', 0)}
-@group(0) @binding(${MAP_SAMPLER_BINDING}) var mapsSampler:sampler;
-`
-    : ''
   return wgslProgram(
-    `${standaloneDeclarations(maps, material.given, 0)}
+    `${standaloneDeclarations(p, material.given, 0)}
 @group(0) @binding(${SUN_FOG_VIEW_BINDING}) var<uniform> lp:SunFogView;
 ${LIGHT_PATTERN_UV}
 ${material.colour}
@@ -48,11 +40,6 @@ fn sunTexelPoint(at:vec2f)->vec3f{
  let grey=dot(select(vec3f(0.0),given_colour,given_colour==given_colour),vec3f(0.3333));
  return vec4f(saturate(grey),0.0,0.0,1.0);
 }`,
-    [
-      FULLSCREEN_VERTEX,
-      LIGHT_PATTERN_KINDS_WGSL,
-      SUN_FOG_VIEW_WGSL,
-      ...(p.graph ? [p.graph.compiled.wgsl] : mapped ? [SHADOW_COLOR_SAMPLE_WGSL] : []),
-    ],
+    [FULLSCREEN_VERTEX, LIGHT_PATTERN_KINDS_WGSL, SUN_FOG_VIEW_WGSL, ...standaloneLibraries(p)],
   )
 }

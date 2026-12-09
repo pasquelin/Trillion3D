@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import { MOBILITY_CACHE_STATIC, MOBILITY_MOVING, MOBILITY_SHADOWLESS } from '../mobilityBits.ts'
 import { createShadowMobility } from './mobility.ts'
 import { MOVE_MOVING, MOVE_NONE, MOVE_PROMOTED } from '../../../placement/update.ts'
+import { rootRuns } from './rootWords.fixture.ts'
 
 /** Placements that say nothing of how they cast: the words hold their mobility alone. */
 const none = () => 0
@@ -131,9 +132,7 @@ test('the room past the placements is none of them until the roots grow into it'
   mobility.ensure(3, () => at(0))
   mobility.ensure(4, (rank) => at(rank))
   assert.deepEqual([3, 4, 5].map(mobility.sized), [true, false, false])
-  const pushed: number[][] = []
-  const write = () =>
-    mobility.writeRoots((first, count) => pushed.push([first, count]), { castFlags: () => 1 << 8 })
+  const { pushed, write } = rootRuns(mobility, () => 1 << 8)
   write()
   assert.deepEqual(pushed.splice(0), [[0, 4]], 'the four placements alone')
   assert.equal(mobility.move(5, at(1), true), MOVE_PROMOTED, 'unsized: weighed as a move')

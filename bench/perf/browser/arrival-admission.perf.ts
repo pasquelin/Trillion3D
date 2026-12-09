@@ -1,8 +1,5 @@
 // transfer admission and draining arrivals.
-import {
-  createJobHeap,
-  takeAdmissible,
-} from '../../../packages/sdk-browser/src/geometry/streaming/queueOrder.ts'
+import { heapAdmission } from '../../../packages/sdk-browser/src/geometry/streaming/admission.fixture.ts'
 import { MIB } from '../../../packages/math/src/constants.ts'
 import { createArrivalQueue } from '../../../packages/sdk-browser/src/geometry/integration/arrivalQueue.ts'
 import { createFrameBudget } from '../../../packages/sdk-browser/src/geometry/integration/frameBudget.ts'
@@ -36,23 +33,8 @@ const ACTIVE_LIMIT = 6,
  * heap as it arrives, the first admissible taken out. The pump itself needs a live transfer
  * context; this is its loop, on the engine's functions.
  */
-function engineAdmission(jobs: readonly AdmissionJob[]) {
-  const heap = createJobHeap<AdmissionJob>()
-  for (const job of jobs) heap.push(job)
-  const admitted: string[] = []
-  let active = 0,
-    activeBytes = 0
-  for (
-    let job;
-    active < ACTIVE_LIMIT && (job = takeAdmissible(heap, active, activeBytes, TRANSFER_BUDGET));
-  ) {
-    if (job.consumers === 0) continue
-    active++
-    activeBytes += job.bytes
-    admitted.push(job.url)
-  }
-  return admitted
-}
+const engineAdmission = (jobs: readonly AdmissionJob[]) =>
+  heapAdmission(jobs, ACTIVE_LIMIT, TRANSFER_BUDGET)
 
 const random = xorshiftRandom(71)
 const catalogue = new Map<string, number>()

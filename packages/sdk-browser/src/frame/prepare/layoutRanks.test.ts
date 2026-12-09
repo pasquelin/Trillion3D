@@ -4,8 +4,7 @@
 // views may not draw keep their facts at their new ranks, those of a root let go dropped.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createWebgpuPagesLayout } from './layout.ts'
-import type { WebgpuPagesSetup } from './setup.ts'
+import { layoutOver } from './layout.fixture.ts'
 import type { PlacementInfoSource } from '../../geometry/cluster/placementInfo.ts'
 import { PLACEMENT_INFO_BYTES } from '../../geometry/dag/info/placementInfoLayout.ts'
 import { INSTANCE_DATA_STRIDE, type PlacementOf } from '../../placement/rows/rows.ts'
@@ -13,11 +12,7 @@ import { compactList, renumberHeld, renumberingOf } from '../../placement/ranks/
 import { HIDDEN_SHADOW_ROOT, WORLD_SPACE_ROOT } from '../../visibility/shader/castingMark.ts'
 
 /** A layout of no root: its tables by root are the test's. */
-const emptyLayout = () =>
-  createWebgpuPagesLayout(
-    { roots: [], bootstrap: [], cap: 64, census: { unitPages: 1 } } as unknown as WebgpuPagesSetup,
-    () => -1,
-  )
+const emptyLayout = () => layoutOver([])
 
 /** No packed page, no item: a compaction of the roots alone. */
 const none = renumberingOf(0, () => true)

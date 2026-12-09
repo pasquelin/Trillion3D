@@ -227,21 +227,30 @@ async function turned(aloft: boolean, role: 'upperArm' | 'chest', local: readonl
 }
 
 const SPIN_TIME = tuned('shot.spinTime')
-/** The most a spin in the air turns it past the bare shot over 0.6 s, rad: the bullet's own push
- *  turns both alike. */
+/** The most a spin turns it past the bare shot, rad, in the air over 0.6 s or its feet on the
+ *  ground: the bullet's own push turns both alike. */
 const AIR_TURN = 0.05
 
-test('spin, falling: in the air no foot lends a turn — a hit on a shoulder turns it under 0.05 rad past the bare shot', async () => {
-  const { yaws } = await turned(true, 'upperArm', ARM_FRONT)
-  const most = yaws.reduce((m, yaw) => Math.max(m, Math.abs(yaw)), 0)
-  assert.ok(most < AIR_TURN, `turned ${n(most)} rad past the bare shot in 0.6 s`)
-})
-
-test('spin: feet on the ground, the same bullet through its middle turns it under 0.05 rad', async () => {
-  const { yaws } = await turned(false, 'chest', CHEST_FRONT)
-  const most = yaws.reduce((m, yaw) => Math.max(m, Math.abs(yaw)), 0)
-  assert.ok(most < 0.05, `turned ${n(most)} rad past the bare shot`)
-})
+for (const { title, falling, role, front } of [
+  {
+    title:
+      'spin, falling: in the air no foot lends a turn — a hit on a shoulder turns it under 0.05 rad past the bare shot',
+    falling: true,
+    role: 'upperArm',
+    front: ARM_FRONT,
+  },
+  {
+    title: 'spin: feet on the ground, the same bullet through its middle turns it under 0.05 rad',
+    falling: false,
+    role: 'chest',
+    front: CHEST_FRONT,
+  },
+] as const)
+  test(title, async () => {
+    const { yaws } = await turned(falling, role, front)
+    const most = yaws.reduce((m, yaw) => Math.max(m, Math.abs(yaw)), 0)
+    assert.ok(most < AIR_TURN, `turned ${n(most)} rad past the bare shot`)
+  })
 
 const SPIN_GAIN = tuned('shot.spinGain')
 /** The share of the law's turn a foot on the ground shows by twice shot.spinTime: the law

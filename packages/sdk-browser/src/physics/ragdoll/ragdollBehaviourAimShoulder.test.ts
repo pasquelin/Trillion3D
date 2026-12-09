@@ -9,7 +9,6 @@
 // side by the shoulder.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { RagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { saturate } from '../../../../math/src/scalar/reals.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
@@ -34,7 +33,9 @@ import {
   muzzleOff,
   PISTOL,
   settledAfter,
+  trunkTurning,
   twistOf,
+  withRightShoulder,
 } from './ragdollBehaviourAim.fixture.ts'
 import { standingBody } from './ragdollBehaviourShot.fixture.ts'
 import { AHEAD, AIM_KEPT, TURN_LEAST } from './ragdollBehaviourShotStance.fixture.ts'
@@ -66,26 +67,13 @@ type Shoulder = 'person' | 'far'
 type Holds = 'nothing' | 'pistol'
 
 /** `asset` with a person's joints, its right shoulder's twist range turned `SHIFT` further. */
-const farShoulder = (asset: RagdollAsset): RagdollAsset => ({
-  parts: personJoints(asset).parts.map((part) => {
-    if (part.role !== 'upperArm' || part.side < 0) return part
-    const [twistMin, twistMax] = [part.joint.twistMin + SHIFT, part.joint.twistMax + SHIFT]
-    return { ...part, joint: { ...part.joint, twistMin, twistMax } }
-  }),
-})
+const farShoulder = withRightShoulder((min, max) => [min + SHIFT, max + SHIFT])
 
 /** `ragdoll`'s trunk turned about up by `turn`, rad, its spine and its chest each a share of it,
  *  written on `model`'s bones as a clip writes them (`armsForward`): from the reader's frame
  *  `from` over `TURNING` s, held there after. */
-function twisting(model: LoadedModel, ragdoll: Ragdoll, turn: number, from: number) {
-  const bones = (['spine', 'chest'] as const).map((role) =>
-    model.bone(ragdoll.asset.parts[rankOf(ragdoll, role)].bone)!,
-  )
-  return (frame: number) => {
-    const share = saturate(((frame - from) * STEP) / TURNING)
-    for (const bone of bones) bone.quaternion.setFromAxisAngle(UP, (share * turn) / bones.length)
-  }
-}
+const twisting = (model: LoadedModel, ragdoll: Ragdoll, turn: number, from: number) =>
+  trunkTurning(model, ragdoll, (frame) => saturate(((frame - from) * STEP) / TURNING) * turn)
 
 /** A frame's reads: how far off the point its aim stands — the angle at its eyes from the point to
  *  its forearm's tip; a pistol its forearm holds, its line of fire's (`muzzleOff`) —, its chest's
@@ -166,14 +154,16 @@ function keptOver({ trunk, aim, twist, half, told }: Awaited<ReturnType<typeof p
   )
 }
 
-test('aimed with no hand: the tip of its forearm on its eye line within 3°', async () => {
-  const { reads } = await aimedTwisting(0, 'person', 'nothing')
+/** Asserts the arm aimed with no hand, `holds` in its forearm, stays on its point: what it aims
+ *  by — `line` — within `ON_AIM` of it at every frame. */
+async function onAim(holds: Holds, line: string) {
+  const { reads } = await aimedTwisting(0, 'person', holds)
   const off = maxOf(reads.map((r) => r.off))
-  assert.ok(
-    off <= ON_AIM,
-    `its eye line through its forearm's tip ${deg(off)} off the point, ${deg(ON_AIM)} at most`,
-  )
-})
+  assert.ok(off <= ON_AIM, `${line} ${deg(off)} off the point, ${deg(ON_AIM)} at most`)
+}
+
+test('aimed with no hand: the tip of its forearm on its eye line within 3°', () =>
+  onAim('nothing', "its eye line through its forearm's tip"))
 
 test('turning its trunk as it aims: the aim kept, its shoulder never twisted over', async () => {
   keptOver(await pastTwin(TURN, 'person', 'nothing'))
@@ -185,11 +175,8 @@ test("turning its trunk as far as it twists as it aims, its posed twist past the
   keptOver(await pastTwin(TURN_FAR, 'far', 'nothing'))
 })
 
-test('aimed with no hand, a pistol its forearm holds: its line of fire within 3° of the point', async () => {
-  const { reads } = await aimedTwisting(0, 'person', 'pistol')
-  const off = maxOf(reads.map((r) => r.off))
-  assert.ok(off <= ON_AIM, `its line of fire ${deg(off)} off the point, ${deg(ON_AIM)} at most`)
-})
+test('aimed with no hand, a pistol its forearm holds: its line of fire within 3° of the point', () =>
+  onAim('pistol', 'its line of fire'))
 
 // The same turn, a pistol its forearm holds: its arm swung about the aim (`withinShoulder`), the
 // end its shoulder holds is still the one it took, the line of fire on its point as the twin's.

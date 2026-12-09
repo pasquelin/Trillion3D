@@ -83,8 +83,15 @@ export const DAWN_REFUSED = 'Dawn refused'
 
 /** Whether `path` is a proof the bench runs, ending in `suffix`, a declared exclusion included,
  *  so it can still be run on its own. */
-export const isProof = (path: string, suffix = PROOF_SUFFIX) =>
+const isProof = (path: string, suffix = PROOF_SUFFIX) =>
   path.startsWith(`${PROOFS}/`) && !path.startsWith(`${PROOFS}/kit/`) && path.endsWith(suffix)
+
+/** Whether the process's `entry` is an explicit run: an entry file, no unit test, and under
+ *  `node --test` (`testRun`) only a proof ending in `suffix`. */
+export function isExplicitRun(entry: string | undefined, testRun: boolean, suffix = PROOF_SUFFIX) {
+  const path = entryPath(entry)
+  return !!path && !isUnitTest(path) && (!testRun || isProof(path, suffix))
+}
 
 /**
  * Throws when the GPU would open from an import instead of a run: with no entry file (`node -e`,
@@ -93,8 +100,7 @@ export const isProof = (path: string, suffix = PROOF_SUFFIX) =>
  * whether the process runs under `node --test`; the guard's own tests set it.
  */
 export function assertProofEntryPoint(entry = process.argv[1], testRun = underNodeTest()) {
-  const path = entryPath(entry)
-  if (path && !isUnitTest(path) && (!testRun || isProof(path))) return
+  if (isExplicitRun(entry, testRun)) return
   throw new Error(
     `${DAWN_REFUSED}: the entry point ${entry || '(none)'} is no explicit run, or is a unit ` +
       'test. Importing a proof never opens the GPU; run it on its own ' +

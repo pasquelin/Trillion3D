@@ -31,6 +31,7 @@ import { applySkyToRuntime } from '../../modules/sky/kit.fixture.ts'
 import { word } from '../render/skyFollow.fixture.ts'
 import type { EngineContext } from '../../session/engine/types.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { clearGlass } from '../../../../../tests/kit/device/backdropScene.ts'
 
 installGpuGlobals()
 
@@ -181,18 +182,11 @@ test('a session drawn through a bloom then torn down leaves nothing its teardown
   assert.deepEqual(await litTeardown(['Trillion3D bloom'], { context: { effects } }), CLEAN)
 })
 
-/** A clear glass: fully transmissive, index 1.5, half a unit thick (the dispose proof's). */
-const glass = () =>
-  G.physicalSurface({
-    ...{ color: 0xffffff, metalness: 0, roughness: 0, transmission: 1, ior: 1.5 },
-    ...{ thickness: 0.5, transparent: true, side: G.DOUBLE_SIDE },
-  })
-
 // A glass is a blended item, drawn through the transmission's stages: its records and its view's
 // uniform go with the session.
 test('a session drawn through a glass then torn down leaves nothing its teardown forgot', async () => {
   const kinds = ['Trillion3D blend item records', 'Trillion3D blend view uniform']
-  assert.deepEqual(await litTeardown(kinds, { scene: quadScene(glass()) }), CLEAN)
+  assert.deepEqual(await litTeardown(kinds, { scene: quadScene(clearGlass()) }), CLEAN)
 })
 
 // A sky: the scene's air — its tables — and the sky module's clouds — their material —, given as
@@ -239,7 +233,7 @@ test('a session under clouds with no atmosphere then torn down leaves nothing it
 test('a session drawn through a smaller glass then torn down leaves nothing its teardown forgot', async () => {
   const kinds = ['Trillion3D translucency depth span', 'Trillion3D translucency responsive span']
   const context = { translucencyScreenPercentage: 50 }
-  assert.deepEqual(await litTeardown(kinds, { context, scene: quadScene(glass()) }), CLEAN)
+  assert.deepEqual(await litTeardown(kinds, { context, scene: quadScene(clearGlass()) }), CLEAN)
 })
 
 // A glass drawn after the motion blur: the late composition's view uniform goes with the session.
@@ -265,7 +259,7 @@ test('a translucency pass whose release throws leaves the others given back', as
       return retiring(resource, declared)
     }
   }
-  const scene = quadScene(glass())
+  const scene = quadScene(clearGlass())
   const left = await litTeardown(['Trillion3D translucency responsive span'], {
     ...{ context: { translucencyScreenPercentage: 50 }, scene, rigged },
   })
@@ -286,6 +280,6 @@ test('a radiance mark whose first release throws gives back the rest', async () 
     }
   }
   const kinds = ['Trillion3D translucent radiance mark parameters']
-  const left = await litTeardown(kinds, { scene: quadScene(glass()), rigged })
+  const left = await litTeardown(kinds, { scene: quadScene(clearGlass()), rigged })
   assert.deepEqual(left, { never: [], forgotten: [], refused: FAILED, retired: 0 })
 })

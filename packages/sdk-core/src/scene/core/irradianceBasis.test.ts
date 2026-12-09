@@ -6,6 +6,7 @@ import { cosineLobeShader, harmonicsShader, irradianceShader } from './irradianc
 import { IRRADIANCE_TERMS } from './irradianceTerms.ts'
 import { IRRADIANCE_BAND } from './environment.ts'
 import { unit } from '../../../../math/src/vector/vectorTuple.ts'
+import { goldenSpiral } from '../../../../math/src/vector/goldenSpiral.fixture.ts'
 
 type Vector = { x: number; y: number; z: number }
 
@@ -35,13 +36,7 @@ const irradiance = (sh: number[], n: Vector) =>
   )
 
 /** A Fibonacci sphere of `count` directions, each weighing `4π / count`. */
-const sphere = (count: number) =>
-  Array.from({ length: count }, (_, i) => {
-    const z = 1 - (2 * (i + 0.5)) / count,
-      radius = Math.sqrt(1 - z * z),
-      angle = i * 2.39996323
-    return { x: radius * Math.cos(angle), y: radius * Math.sin(angle), z }
-  })
+const sphere = (count: number) => goldenSpiral(count).map(([x, y, z]) => ({ x, y, z }))
 
 /** The unit vector along `(x, y, z)`, as a point. */
 const along = (x: number, y: number, z: number) => {

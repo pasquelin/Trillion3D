@@ -8,7 +8,10 @@ import { test } from 'node:test'
 import { TAU } from '../../../../math/src/constants.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 import { PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
-import type { VehicleOptions } from '../../../../sdk-core/src/physics/vehicle/vehicle.ts'
+import type {
+  VehicleInput,
+  VehicleOptions,
+} from '../../../../sdk-core/src/physics/vehicle/vehicle.ts'
 import { VEHICLE_SPECS } from '../../../../sdk-core/src/physics/vehicle/vehicleSpec.ts'
 import {
   clutchSlip,
@@ -24,6 +27,17 @@ const CAR = VEHICLE_SPECS.car
 /** The steps the car's gearbox takes through a shift and its clutch to grip after it
  *  (`switchTime`, `clutchReleaseTime`). */
 const SHIFT = Math.ceil((CAR.switchTime + CAR.clutchReleaseTime) / PHYSICS_STEP)
+
+/** How far apart `rig`'s engine and wheels turned at the clutch at each of `steps` fixed steps
+ *  driven with `input`, rpm, and the most. */
+function slipsOver(rig: VehicleRig, input: Partial<VehicleInput>, steps: number) {
+  const slips: number[] = []
+  for (let s = 0; s < steps; s++) {
+    rig.hold(input, PHYSICS_STEP)
+    slips.push(Math.abs(clutchSlip(rig)))
+  }
+  return { slips, slip: maxOf(slips) }
+}
 
 /** Full throttle until the car runs at `speed` m/s in a gear held a whole shift long, its clutch
  *  gripping fully, within `seconds`: what follows reads it in gear whenever its shifts fall. */
@@ -72,12 +86,7 @@ test('in gear past a shift, the clutch holds the engine to its wheels; let go, t
   // 2 rpm. Let go, the car speeds up only while the pedal lifts, in half of `pedalTime`.
   const rig = await vehicleRig('car')
   reachInGear(rig, kmh(90), 20)
-  const slips: number[] = []
-  for (let s = 0; s < 15; s++) {
-    rig.hold({ throttle: 1 }, PHYSICS_STEP)
-    slips.push(Math.abs(clutchSlip(rig)))
-  }
-  const slip = maxOf(slips)
+  const { slip } = slipsOver(rig, { throttle: 1 }, 15)
   assert.ok(slip < 10, `the engine turns with its wheels at the clutch: ${slip} rpm apart at most`)
   const speeds: number[] = []
   for (let s = 0; s < 60; s++) {
@@ -100,6 +109,14 @@ async function inFirst(options: Partial<VehicleOptions>, coast: number) {
   return rig
 }
 
+/** Asserts `rig`, driven with `input` for `steps` fixed steps, stays in first, its engine turning
+ *  with its wheels: under 10 rpm apart at every step. */
+function heldInFirst(rig: VehicleRig, input: Partial<VehicleInput>, steps: number) {
+  const { slip, slips } = slipsOver(rig, input, steps)
+  assert.equal(rig.vehicle.gear, 1)
+  assert.ok(slip < 10, `the engine turns with its wheels: ${slip} rpm apart at most (${slips})`)
+}
+
 for (const [limit, options] of [
   ['held to its tyres', {}],
   ['free of its tyres', UNLIMITED],
@@ -112,15 +129,7 @@ for (const [limit, options] of [
     // some 250 rpm ahead of its wheels and the traction limit cut its throttle, a jolt; free of
     // the limit it ran away for some 12 steps. Engaged, it slips the torque over its stiffness,
     // some 2 rpm, and a step's rolling and air the clutch reads at the next.
-    const rig = await inFirst(options, 0.3)
-    const slips: number[] = []
-    for (let s = 0; s < 30; s++) {
-      rig.hold({ throttle: 1 }, PHYSICS_STEP)
-      slips.push(Math.abs(clutchSlip(rig)))
-    }
-    assert.equal(rig.vehicle.gear, 1)
-    const slip = maxOf(slips)
-    assert.ok(slip < 10, `the engine turns with its wheels: ${slip} rpm apart at most (${slips})`)
+    heldInFirst(await inFirst(options, 0.3), { throttle: 1 }, 30)
   })
 
 test('let go in first, the clutch holds the engine to its wheels as the pedal comes up', async () => {
@@ -128,15 +137,7 @@ test('let go in first, the clutch holds the engine to its wheels as the pedal co
   // The module's clutch, its strength lowered to the torque meant, read the gap with the wrong sign
   // and opened for a step: the engine fell some 100 rpm below its wheels, then was pulled back at
   // the car's cost.
-  const rig = await inFirst({}, 0)
-  const slips: number[] = []
-  for (let s = 0; s < 20; s++) {
-    rig.hold({}, PHYSICS_STEP)
-    slips.push(Math.abs(clutchSlip(rig)))
-  }
-  assert.equal(rig.vehicle.gear, 1)
-  const slip = maxOf(slips)
-  assert.ok(slip < 10, `the engine turns with its wheels: ${slip} rpm apart at most (${slips})`)
+  heldInFirst(await inFirst({}, 0), {}, 20)
 })
 
 test('let go a second into a launch, the car is never shoved on: its engine falls back by its own braking', async () => {

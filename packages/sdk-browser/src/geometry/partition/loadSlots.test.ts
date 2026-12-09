@@ -4,7 +4,7 @@ import { loadsBefore, type LoadingCell } from './loadOrder.ts'
 import { createLoadSlots } from './loadSlots.ts'
 import { cellPriority, PRIORITY_VISIBLE } from '../streaming/priority.ts'
 import { resolveWorldStreaming } from '../../../../sdk-core/src/contracts/worldStreamingOptions.ts'
-import { io, noBudget, settled, sizedWhole, world } from './cells.fixture.ts'
+import { cutStandIn, io, noBudget, settled, sizedWhole, world } from './cells.fixture.ts'
 
 /** A cell wished at `distance`, as the order ranks it: one level, one grid priority. */
 const at = (key: number, distance: number, always = false): LoadingCell => ({
@@ -116,13 +116,7 @@ test('a load that blocks on slow streaming lifts the cap: every wished cell star
     const { cells, bytes } = await sizedWhole(world(0, null, [], [6000, 6000, 12000], blocking))
     const { port, asked } = io(bytes)
     port.streaming = resolveWorldStreaming({ worldStreamingMaxLoadingCells: 1 })
-    port.world = {
-      activated() {},
-      hlodEnabled() {},
-      solo: () => false,
-      blockingLoad() {},
-      fileShown: () => false,
-    } as never
+    port.world = cutStandIn()
     await settled(cells, eye, port, noBudget)
     return [...new Set(asked.map((url) => url.split('/').at(-1)))].sort()
   }

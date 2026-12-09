@@ -3,18 +3,11 @@
 // image asked right after is drawn again once it lands (`barrierAnswer`, `swapsSettled`), never read with the layers lit as before.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { camera, quadScene } from '../backend/testScenes.fixture.ts'
-import { createWebgpuPagesRuntime } from '../backend/runtime.ts'
-import { prepareWebgpuBackend } from '../prepare/prepare.ts'
+import { drawnQuad } from '../backend/drawnQuad.fixture.ts'
 import { directLightResources } from '../prepare/contractLight.ts'
-import { renderWebgpuPages } from './render.ts'
-import { flushWebgpuPages } from './flush.ts'
 import { captureColorView } from '../io/colorCapture.ts'
-import { createTextureCaches } from '../../materials/texture/textureCaches.ts'
-import { createPageCache } from '../../geometry/streaming/pageCache.ts'
 import type { SceneLight } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import { barrierAnswer, skyCubeOwed } from './barrierAnswer.ts'
 import { NEXT_IMAGE } from '../../lighting/deferred/compileLedger.ts'
@@ -50,26 +43,13 @@ const PANEL: SceneLight = {
 /** The blend-only quad, one translucent layer, opened lit by `LAMP` on a device with the async compiles a browser's has, its first
  *  image shown. */
 async function litPane() {
-  installGpuGlobals()
-  const gpu = fakeDevice({ ...BACKEND, asyncPipelines: true })
   const scene = quadScene()
   scene.metadata.primitives[0].pass = 'clustered-blend'
   scene.material.transparent = true
   scene.material.opacity = 0.5
-  const rt = createWebgpuPagesRuntime({
-    textureCaches: createTextureCaches(createPageCache()),
-    ...scene,
-    gpuDevice: gpu.device,
-    maxResidentPages: 2,
-    viewport: [32, 32],
-  })
-  rt.lights.store.add(LAMP)
-  await prepareWebgpuBackend(rt, gpu.device)
-  for (let i = 0; i < 2; i++) {
-    renderWebgpuPages(rt, camera())
-    await flushWebgpuPages(rt)
-  }
-  return { rt, gpu }
+  return drawnQuad({}, scene, { ...BACKEND, asyncPipelines: true }, (rt) =>
+    rt.lights.store.add(LAMP),
+  )
 }
 
 test('a capture of one image right after a rectangle light is added reads the layers lit by the program that shades it', async () => {

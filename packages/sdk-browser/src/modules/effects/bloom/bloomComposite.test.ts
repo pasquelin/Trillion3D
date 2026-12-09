@@ -12,6 +12,7 @@ import type { FusedBlend } from '../webgpuKinds.ts'
 import { createBloomComposite } from './bloomComposite.ts'
 import { createBloomPrograms } from './bloomPrograms.ts'
 import { BLOOM_LOOK_BYTES, COMPOSITE_BINDINGS } from './bloomWgsl.ts'
+import { wordsOf } from '../webgpuEffects.fixture.ts'
 
 /** The look buffer a composite's group binds (`COMPOSITE_BINDINGS.look`). */
 function lookOf(group: unknown) {
@@ -20,11 +21,9 @@ function lookOf(group: unknown) {
   return (entry.resource as GPUBufferBinding).buffer
 }
 
-/** The words `buffer` holds now, as floats. */
-function wordsOf(buffer: GPUBuffer) {
-  const { data } = buffer as unknown as { data: Uint8Array }
-  return Array.from(new Float32Array(data.buffer, data.byteOffset, BLOOM_LOOK_BYTES / 4))
-}
+/** The look's words `buffer` holds now, as floats. */
+const lookWords = (buffer: GPUBuffer) =>
+  Array.from(wordsOf(buffer).subarray(0, BLOOM_LOOK_BYTES / 4))
 
 /** Two blooms composited one after the other into one encoder: the first's glow kept by a tint,
  *  the second's with a dirt mask; the looks the two draws bind, in order. */
@@ -66,11 +65,11 @@ test('two blooms composited into one image each blend by their own keep and dirt
   const [first, second] = looks
   assert.notEqual(first, second, 'a look each')
   assert.deepEqual(
-    wordsOf(first),
+    lookWords(first),
     [0.5, 0.25, 0.125, 1, 0, 0, 0, 0],
     'the first: its tint, no dirt',
   )
-  assert.deepEqual(wordsOf(second), [0, 0, 0, 0, 2, 3, 4, 1], 'the second: its dirt, all kept')
+  assert.deepEqual(lookWords(second), [0, 0, 0, 0, 2, 3, 4, 1], 'the second: its dirt, all kept')
 })
 
 test('a chain that holds fewer blooms retires the looks of those it dropped; the release, all', async () => {

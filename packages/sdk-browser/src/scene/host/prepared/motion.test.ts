@@ -1,32 +1,21 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type {
-  PreparedSceneTables,
-  TableNode,
-} from '../../../../../sdk-core/src/scene/core/tableContracts.ts'
+import type { PreparedSceneTables } from '../../../../../sdk-core/src/scene/core/tableContracts.ts'
 import type { TableDocument } from '../../../../../sdk-core/src/scene/core/tableDocuments.ts'
-import { BufferAttribute } from '../../../../../sdk-core/src/world/buffer/attribute.ts'
 import { Geometry } from '../../../../../sdk-core/src/world/geometry/geometry.ts'
 import { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
 import { animation } from '../../../../../sdk-core/src/world/animation/engine.ts'
 import { installRich } from '../../../../../sdk-core/src/world/animation/kit.fixture.ts'
-import { standardSurface } from '../graph/graph.fixture.ts'
+import { standardSurface, tableNode, trianglePositions } from '../graph/graph.fixture.ts'
 import { preparedGraph } from './graph.ts'
-
-const node = (fields: Partial<TableNode>): TableNode => ({
-  ...{ name: '', children: [], mesh: null, camera: null, skin: null },
-  ...{ weights: null, matrix: null, translation: null, rotation: null, scale: null },
-  visible: true,
-  ...fields,
-})
 
 test('a skinned node bends by its skin, and a clip moves a joint the file left unnamed', async () => {
   const tables = {
     scene: { name: '', nodes: [0, 1] },
     nodes: [
-      node({ name: 'body', mesh: 0, skin: 0 }),
-      node({ name: 'hip', children: [2] }),
-      node({}),
+      tableNode({ name: 'body', mesh: 0, skin: 0 }),
+      tableNode({ name: 'hip', children: [2] }),
+      tableNode({}),
     ],
     skins: [{ name: '', joints: [1, 2], skeleton: 1, inverseBindMatrices: null }],
     animations: [
@@ -45,11 +34,7 @@ test('a skinned node bends by its skin, and a clip moves a joint the file left u
     ],
   } as unknown as PreparedSceneTables
   const meshes = [{ name: 'body', weights: null, primitives: [{ material: 0 }] }]
-  const geometryOf = () => {
-    const geometry = new Geometry()
-    geometry.setAttribute('position', new BufferAttribute(new Float32Array(9), 3))
-    return geometry
-  }
+  const geometryOf = () => trianglePositions()
   const { scene, nodes, clips } = await preparedGraph({
     tables,
     meshes: meshes as unknown as TableDocument['meshes'],
@@ -81,7 +66,7 @@ const hipGraph = (animations: readonly object[]) =>
   preparedGraph({
     tables: {
       scene: { name: '', nodes: [0] },
-      nodes: [node({ name: 'hip' })],
+      nodes: [tableNode({ name: 'hip' })],
       skins: [],
       animations,
     } as unknown as PreparedSceneTables,

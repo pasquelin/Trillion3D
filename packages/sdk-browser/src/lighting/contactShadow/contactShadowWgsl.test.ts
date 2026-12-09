@@ -14,7 +14,7 @@ import { MATERIAL_FLAG } from '../../materials/table/materialLayout.ts'
 import { transmitWgsl } from '../../blend/transmission/transmitWgsl.ts'
 import { waterWgsl } from '../../modules/water/stage/engine.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
+import { contactScope } from './contactScope.fixture.ts'
 import { PIXEL_MODEL, PIXEL_MODEL_SHIFT } from '../../materials/surface/pixelModel.ts'
 import { MODEL_FLAG } from '../../materials/surface/surfaceModelWord.ts'
 import { NO_CONTACT_SHADOW_SURFACE_FLAG } from '../../materials/surface/surfaceModel.ts'
@@ -64,27 +64,13 @@ function shadowOf(
     attenuation?: number
   },
 ) {
-  const scope = {
-    view: {
-      viewProjection: new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
-      viewport: [100, 100, 0, 0],
-      jitter: [0, 0, 0, 0],
-      contact: [0, 0, -1, 1],
-      camera: [0, 0, 0, 0],
-    },
+  const scope = contactScope({
+    depth: (pixel) => (flat || pixel[0]! >= from ? 0.53 : 0.5),
+    flags: () => flags,
     pixelModel,
-    contactSceneDepth: (pixel: number[]) => (flat || pixel[0]! >= from ? 0.53 : 0.5),
-    contactSceneFlags: () => flags,
-    contactAsked: asked,
-    contactAttenuation: (occlusion: number) => occlusion * attenuation,
-    contactPoint: [0, 0, 0],
-    contactStart: [0, 0, 0, 0],
-    contactOrigin: [0, 0, 0],
-    contactOwn: [0, 0],
-    contactDepth: 0,
-    contactScale: 0,
-    contactAskedTolerance: 0,
-  }
+    asked,
+    attenuation,
+  })
   const { contactShadow } = shaderRun<{
     contactShadow: (light: object, P: number[], L: number[], bits: number) => number
   }>(

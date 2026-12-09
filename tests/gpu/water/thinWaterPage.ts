@@ -14,6 +14,7 @@ import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import { lastFrameOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { watchDevices, type Heard } from '../../kit/device/deviceWatch.ts'
 import { flatWorld, frame, imageOf, type World } from '../world/appendProof.ts'
+import { rgbAt } from '../rgba.fixture.ts'
 import { BACKGROUND, CASES, FLOOR, PANE, VOLUME, WATER, type WaterCase } from './thinWaterCases.ts'
 
 /** Straight down from 8 m: the image's right is the world's +x, its middle row the line z = 0. */
@@ -129,10 +130,7 @@ async function drawCase(
       await frame(world, LOOK)
       ms.held = since()
       const { body, w, h } = await imageOf(world)
-      const at = (across: number) => {
-        const i = ((h >> 1) * w + Math.round(across * (w - 1))) * 4
-        return [body[i], body[i + 1], body[i + 2]]
-      }
+      const at = (across: number) => rgbAt(body, w, Math.round(across * (w - 1)), h >> 1)
       return { left: at(0.25), centre: at(0.5), right: at(0.75) }
     })
     return { name: kase.name, ...read, said, ms, ...watch.take() }

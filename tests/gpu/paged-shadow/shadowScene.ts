@@ -5,6 +5,7 @@ import type { MeasuredWorldOptions } from '../../../packages/sdk-browser/src/ses
 import { luminance } from '../../../packages/math/src/color/luminance.fixture.ts'
 import { quantileOf } from '../../../packages/math/src/scalar/quantile.ts'
 import { openEngineWorld, proofCanvas } from '../../kit/device/renderHarness.ts'
+import { anyWithin } from '../../kit/device/imageShift.ts'
 import { benchManifest } from '../world/proofWorld.ts'
 import { FIXED_EXPOSURE } from '../frame/facingWorld.ts'
 
@@ -76,14 +77,14 @@ export function shadingGap(
     const x = i % width,
       y = (i - x) / width,
       own = pixelLuminance(settled, i)
-    for (let dy = -radius; dy <= radius; dy++)
-      for (let dx = -radius; dx <= radius; dx++) {
-        const nx = x + dx,
-          ny = y + dy
-        if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue
-        if (Math.abs(pixelLuminance(settled, ny * width + nx) - own) > step) return true
-      }
-    return false
+    return anyWithin(
+      x,
+      y,
+      width,
+      height,
+      radius,
+      (near) => Math.abs(pixelLuminance(settled, near) - own) > step,
+    )
   }
   let differing = 0,
     offEdge = 0,

@@ -4,7 +4,7 @@
 // (`packages/sdk-browser/src/gpu/shader/normalTransform.test.ts`) and the shipped shader on Dawn
 // (`tests/gpu/math/normal-transform.gpu.ts`): the f32 model and the real shader answer on the SAME
 // inputs, or their agreement would mean nothing.
-import { LIT_MATERIAL, lightingCase } from './lightingNormalCases.ts'
+import { crossedCases, LIT_MATERIAL } from './lightingNormalCases.ts'
 
 const AXES = [
   [1, 0, 0],
@@ -18,15 +18,7 @@ const NORMALS = [
 /** From 1e3 to 1e-16, on both sides of the threshold: the cases bracket it instead of avoiding it. */
 const SCALES = [1e3, 1, 1e-3, 1e-6, 2.16e-7, 2.154e-7, 1e-7, 1e-8, 1e-12, 1e-16]
 
-export const CASES = SCALES.flatMap((s) =>
-  (['uniform', 'anisotropic'] as const).flatMap((kind) =>
-    AXES.flatMap((axis) =>
-      [37, 90, 180].flatMap((angleDeg) =>
-        NORMALS.map((normal) => lightingCase({ s, kind, axis, angleDeg, normal, ...LIT_MATERIAL })),
-      ),
-    ),
-  ),
-)
+export const CASES = crossedCases(SCALES, AXES, [37, 90, 180], NORMALS)
 
 /** A column-major 4×4 from three 3D columns and no translation. */
 const pose = (columns: number[][]): number[] => [

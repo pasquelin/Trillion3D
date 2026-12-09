@@ -3,17 +3,11 @@ import { validateSceneAtmosphere } from '../core/atmosphere.ts'
 import type { SceneEnvironment } from '../core/environment.ts'
 import type { SceneLight } from './contracts.ts'
 import { createSceneLightStore, type SceneLightStore } from './store.ts'
+import { pointLight } from './store.fixture.ts'
 
 /** A lamp of the scene, its id `id`. */
-export const lamp = (id: string): SceneLight => ({
-  id,
-  kind: 'point',
-  position: [1, 2, 3],
-  color: [1, 0.5, 0.25],
-  intensity: 4,
-  range: 10,
-  castsShadow: false,
-})
+export const lamp = (id: string) =>
+  pointLight({ id, position: [1, 2, 3], color: [1, 0.5, 0.25], intensity: 4 })
 
 /** The sun: a directional light, the air's first light where there is air. */
 export const SUN: SceneLight = {

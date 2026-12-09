@@ -46,14 +46,10 @@ test('the detail asks each step of a sampled frame a pass of its own, with its l
 })
 
 test('on a sampled frame a step of another stage of the profile is a pass of its own, so that a stage’s time stays its own; an unsampled frame keeps its single pass', () => {
-  const steps = [RASTER_OCCLUDER_DEPTH_PASS, RASTER_DEPTH_EXPORT_PASS, HIZ_PASS]
-  const run = (timed: boolean) => {
-    const { encoder, passes } = encoderOf(timed, false)
-    const r = new ComputeRun().begin(encoder)
-    for (const label of steps) r.pass({ label })
-    r.end()
-    return passes
-  }
+  const steps = [RASTER_OCCLUDER_DEPTH_PASS, RASTER_DEPTH_EXPORT_PASS, HIZ_PASS].map((label) => ({
+    label,
+  }))
+  const run = (timed: boolean) => passesOf(timed, false, steps)
   assert.deepEqual(run(false), [RASTER_OCCLUDER_DEPTH_PASS])
   assert.deepEqual(
     run(true),

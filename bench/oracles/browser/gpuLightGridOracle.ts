@@ -37,14 +37,17 @@ export const scale = (a: Vec3, s: number) => map((i) => Math.fround(a[i] * s))
 export const toTileFrame = (view: TileView, point: Vec3) =>
   map((i) => Math.fround(Math.fround(point[i]) - Math.fround(view.origin[i])))
 
+/** A matrix row's affine image of `(x, y, z)` in f32 steps, as the shader sums it: its terms at
+ *  `m[at]`, `m[at + step]`, `m[at + 2·step]`, and its translation at `m[at + 3·step]`. */
+function rowOf(m: ArrayLike<number>, at: number, step: number, x: number, y: number, z: number) {
+  const term = (k: number, v: number) => Math.fround(Math.fround(m[at + k * step]) * v)
+  return Math.fround(
+    Math.fround(Math.fround(term(0, x) + term(1, y)) + term(2, z)) + Math.fround(m[at + 3 * step]),
+  )
+}
+
 function unproject(m: ArrayLike<number>, x: number, y: number, z: number): Vec3 {
-  const row = (r: number) =>
-    Math.fround(
-      Math.fround(
-        Math.fround(Math.fround(Math.fround(m[r]) * x) + Math.fround(Math.fround(m[r + 4]) * y)) +
-          Math.fround(Math.fround(m[r + 8]) * z),
-      ) + Math.fround(m[r + 12]),
-    )
+  const row = (r: number) => rowOf(m, r, 4, x, y, z)
   const w = row(3)
   return map((r) => Math.fround(row(r) / w))
 }
@@ -107,14 +110,6 @@ export const sphereInColumn = (column: Plane[], centre: Vec3, radius: number) =>
 
 /** `depthOf`: the depth the render matrix gives a point of the pass's frame, `w` its divisor. */
 export function depthOf(view: TileView, p: Vec3) {
-  const r = view.depthRows
-  const row = (o: number) =>
-    Math.fround(
-      Math.fround(
-        Math.fround(
-          Math.fround(Math.fround(r[o]) * p[0]) + Math.fround(Math.fround(r[o + 1]) * p[1]),
-        ) + Math.fround(Math.fround(r[o + 2]) * p[2]),
-      ) + Math.fround(r[o + 3]),
-    )
+  const row = (o: number) => rowOf(view.depthRows, o, 1, p[0], p[1], p[2])
   return { z: row(0), w: row(4) }
 }

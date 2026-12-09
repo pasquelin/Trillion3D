@@ -79,24 +79,31 @@ test('a frozen node reads each flag once, and the matrix is what it compares', (
   assert.deepEqual(second.reads, { parent: 1, visible: 1, castShadow: 1, matrixAutoUpdate: 1 })
 })
 
-test('a reparented node is read once and still reshapes the watch', () => {
-  const node = mesh().node
-  const { verdict, reads } = scanCounts(node, () => void new Group().add(node))
-  assert.equal(verdict, 'reshaped', 'the ancestor chain moved')
-  assert.equal(reads.parent, 1, 'the parent read once, and it is what the verdict came from')
-})
-
-test('a hidden node is read once and still reports the write', () => {
-  const node = mesh().node
-  const { verdict, reads } = scanCounts(node, () => void ((node as Object3D).visible = false))
-  assert.equal(verdict, 'moved', 'the host hid it')
-  assert.equal(reads.visible, 1, 'and the read that saw it was the only one')
-})
-
-test('a shadow flag written alone is read once and still reports the write', () => {
-  const node = mesh().node
-  const { verdict, reads } = scanCounts(node, () => void ((node as Object3D).castShadow = false))
-  assert.equal(verdict, 'moved', 'the host changed it')
-  assert.equal(reads.castShadow, 1, 'read once')
-  assert.equal(reads.visible, 1, 'and the flag beside it once')
-})
+// Each case: a write of the host to a node, the verdict its scan gives, and the reads it makes of
+// the flags named, once each.
+for (const [name, write, verdict, read] of [
+  [
+    'a reparented node is read once and still reshapes the watch',
+    (node: Object3D) => void new Group().add(node),
+    'reshaped',
+    ['parent'],
+  ],
+  [
+    'a hidden node is read once and still reports the write',
+    (node: Object3D) => void (node.visible = false),
+    'moved',
+    ['visible'],
+  ],
+  [
+    'a shadow flag written alone is read once and still reports the write',
+    (node: Object3D) => void (node.castShadow = false),
+    'moved',
+    ['castShadow', 'visible'],
+  ],
+] as const)
+  test(name, () => {
+    const node = mesh().node as Object3D
+    const seen = scanCounts(node, () => write(node))
+    assert.equal(seen.verdict, verdict)
+    for (const flag of read) assert.equal(seen.reads[flag], 1, `${flag} read once`)
+  })

@@ -59,12 +59,15 @@ function readOf(
 
 /** A flat wall facing the eye: a pixel's point, and a probe's at its tile's corner. */
 const wall = (pixel: number[]): Surface => ({ P: [pixel[0]!, pixel[1]!, 0], N: [0, 0, 1] })
-const wallProbe = (tile: number[]): Probe => ({
-  P: [16 * tile[0]!, 16 * tile[1]!, 0],
-  depth: 10,
-  N: [0, 0, 1],
-  speed: 0,
-})
+/** The probe at the corner of `tile` on `surface`, 10 away, still. */
+const probeOn =
+  (surface: (pixel: number[]) => Surface) =>
+  (tile: number[]): Probe => ({
+    ...surface([16 * tile[0]!, 16 * tile[1]!]),
+    depth: 10,
+    speed: 0,
+  })
+const wallProbe = probeOn(wall)
 /** A smooth gradient of the probes' light along the wall. */
 const gradient = (at: number[]) => 0.2 + 0.05 * at[0]! + 0.03 * at[1]!
 
@@ -97,11 +100,7 @@ test('at a wall’s foot on the floor each side reads its own probes, continuous
     pixel[1]! >= 24
       ? { P: [pixel[0]!, 0, pixel[1]!], N: [0, 1, 0] }
       : { P: [pixel[0]!, 24 - pixel[1]!, 24], N: [0, 0, -1] }
-  const probe = (tile: number[]): Probe => ({
-    ...surface([16 * tile[0]!, 16 * tile[1]!]),
-    depth: 10,
-    speed: 0,
-  })
+  const probe = probeOn(surface)
   const onWall = (at: number[]) => at[1]! < 2
   const light = (at: number[]) => (onWall(at) ? 1 : 0.3) + 0.02 * at[0]!
   const read = readOf(picker(probe), surface, light)

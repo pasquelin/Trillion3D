@@ -9,6 +9,7 @@ import type { AtlasState } from './atlasState.ts'
 import { createObjectTracker, type EndedFields, type TrackedRoot } from './objectTracker.ts'
 import { field, IDENTITY, type Root } from './objectTracker.fixture.ts'
 import { readTo, type Fields } from './runtime/fieldLine.ts'
+import { lcgRandom } from '../../../../math/src/sequence/random.ts'
 
 const NONE: readonly never[] = []
 
@@ -17,15 +18,6 @@ const NONE: readonly never[] = []
 export function noneEnding(): EndedFields {
   const line = { closed: [], closedFrom: 0 } as unknown as Fields
   return { version: 0, endedSince: () => NONE, readTo: (read) => readTo(line, read) }
-}
-
-/** Numbers from `seed`, the same each run. */
-function numbers(seed: number) {
-  let state = seed >>> 0
-  return () => {
-    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
-    return state / 2 ** 32
-  }
 }
 
 /** An atlas that numbers each field the first time it is referenced, as the scene's does. */
@@ -95,7 +87,7 @@ type World = ReturnType<typeof world>
  *  their tree, some retired, some too large to keep, and compiled roots among them; one field a tree,
  *  some failing. */
 export function world(seed: number, trees: number, each: number) {
-  const random = numbers(seed)
+  const random = lcgRandom(seed)
   const kinds = Array.from({ length: trees }, (_, k) => ({ id: k }) as unknown as RayTracingTree)
   const fields = kinds.map(
     (_, k) => (k % 7 === 6 ? undefined : { ...field, mesh: -1 - k }) as MeshField | undefined,

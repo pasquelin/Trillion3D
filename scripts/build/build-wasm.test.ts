@@ -39,40 +39,34 @@ function custom([name, text]: string[]): number[] {
   return [0x00, ...leb128(body.length), ...body]
 }
 
-function fakeFile(dir: string, features: string): string {
-  const path = join(dir, 'fake.wasm')
-  writeFileSync(path, fakeModule(features))
-  return path
-}
-
-test('a module with simd128 and without relaxed feature is accepted', () => {
+/** `run` over a directory of its own, removed after: its answer. */
+function inScratch<T>(run: (dir: string) => T): T {
   const dir = mkdtempSync(join(tmpdir(), 'trillion3d-build-wasm-'))
   try {
-    assert.doesNotThrow(() => checkInstructionSet(fakeFile(dir, '+simd128')))
+    return run(dir)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+}
+
+/** The check of a module declaring `features`, written in a directory of its own. */
+const checked = (features: string) =>
+  inScratch((dir) => {
+    const path = join(dir, 'fake.wasm')
+    writeFileSync(path, fakeModule(features))
+    checkInstructionSet(path)
+  })
+
+test('a module with simd128 and without relaxed feature is accepted', () => {
+  assert.doesNotThrow(() => checked('+simd128'))
 })
 
 test('a module without simd128 is rejected', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'trillion3d-build-wasm-'))
-  try {
-    assert.throws(() => checkInstructionSet(fakeFile(dir, '+multivalue')), /simd128 missing/)
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
+  assert.throws(() => checked('+multivalue'), /simd128 missing/)
 })
 
 test('a module carrying relaxed-simd is rejected even with simd128', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'trillion3d-build-wasm-'))
-  try {
-    assert.throws(
-      () => checkInstructionSet(fakeFile(dir, '+simd128+relaxed-simd')),
-      /"relaxed" capability present/,
-    )
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
+  assert.throws(() => checked('+simd128+relaxed-simd'), /"relaxed" capability present/)
 })
 
 /** A module without a `target_features` section, as emscripten leaves it: its code is read. */
@@ -82,9 +76,8 @@ function bareFile(dir: string): string {
   return path
 }
 
-test('a module without the section is read from its code, by the same rule', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'trillion3d-build-wasm-'))
-  try {
+test('a module without the section is read from its code, by the same rule', () =>
+  inScratch((dir) => {
     const path = bareFile(dir)
     assert.throws(() => checkInstructionSet(path), /"target_features" section missing/)
     assert.doesNotThrow(() => checkInstructionSet(path, () => 'f32x4.add\nf64.mul'))
@@ -93,10 +86,7 @@ test('a module without the section is read from its code, by the same rule', () 
       () => checkInstructionSet(path, () => 'f32x4.add\nf32x4.relaxed_madd'),
       /"relaxed" capability present/,
     )
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
-})
+  }))
 
 test('importing the script does not run compilation', () => {
   // If `main()` ran on import, this test would fail long before reaching here: `cargo`

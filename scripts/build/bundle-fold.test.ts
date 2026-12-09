@@ -1,16 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs'
-import { tmpdir } from 'node:os'
-import { dirname, join, relative } from 'node:path'
+import { readFileSync, readdirSync } from 'node:fs'
+import { moduleSpecifier, writeTree, plantedTree } from './plantedPackage.fixture.ts'
+import { join } from 'node:path'
 import { build } from 'esbuild'
 import {
   CORE_ENTRY,
@@ -57,59 +49,43 @@ test('a module linked to the core keeps every line in its place', () => {
   assert.deepEqual(linkedToCore(source).split('\n').slice(0, 2), source.split('\n'))
 })
 
-/** Writes the modules `files` (path under `root`: source). */
-function writeModules(root: string, files: Record<string, string>) {
-  for (const [path, source] of Object.entries(files)) {
-    mkdirSync(dirname(join(root, path)), { recursive: true })
-    writeFileSync(join(root, path), source)
-  }
-}
-
-/** The specifier of the module `to` from the module `from`, both under one root. */
-function specifier(from: string, to: string) {
-  const path = relative(dirname(from), to)
-  return path.startsWith('.') ? path : `./${path}`
-}
-
-test('the core is one chunk whichever families share its modules, and nothing warns', async () => {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), 't3d-fold-')))
+test('the core is one chunk whichever families share its modules, and nothing warns', async (t) => {
+  const root = plantedTree(t, 't3d-fold-', {})
   const [webgpu] = FAMILY_MODULES.webgpu,
     [physics] = FAMILY_MODULES.physics
   // The core holds `a` and `b`, each shared with one family; `c` is the two families' alone.
   const uses = (from: string, names: string[]) =>
-    names.map((name) => `import { ${name} } from '${specifier(from, `sdk/${name}.js`)}';`).join('')
-  try {
-    writeModules(root, {
-      // The package declares no effects, as the engine's does.
-      'sdk/package.json': '{ "sideEffects": false }',
-      [CORE_ENTRY]: `${uses(CORE_ENTRY, ['a', 'b'])}export const open = () => [a(), b(),
-import('${specifier(CORE_ENTRY, webgpu)}'), import('${specifier(CORE_ENTRY, physics)}')];`,
-      'sdk/a.js': 'export const a = () => "a";',
-      'sdk/b.js': 'export const b = () => "b";',
-      'sdk/c.js': 'export const c = () => "c";',
-      [webgpu]: `${uses(webgpu, ['a', 'c'])}export const draw = () => a() + c();`,
-      [physics]: `${uses(physics, ['b', 'c'])}export const step = () => b() + c();`,
-    })
-    const out = join(root, 'out')
-    const { warnings } = await build({
-      entryPoints: { core: join(root, CORE_ENTRY) },
-      bundle: true,
-      format: 'esm',
-      splitting: true,
-      outdir: out,
-      logLevel: 'silent',
-      plugins: [foldPlugin(root)],
-    })
-    assert.deepEqual(warnings, [])
-    // Unlinked, `a` and `b` would each be a chunk of its own the core's entry imports.
-    const core = readFileSync(join(out, 'core.js'), 'utf8')
-    const imported = [...core.matchAll(/(?:\bfrom\s*|\bimport\s*)"\.\/[^"]+"/g)]
-    assert.ok(imported.length <= 1, `the core's entry imports one chunk at most: ${core}`)
-    // The core's entry and what it imports, the families' shared module, each family.
-    assert.equal(readdirSync(out).length, 4 + imported.length, readdirSync(out).join(', '))
-  } finally {
-    rmSync(root, { recursive: true, force: true })
-  }
+    names
+      .map((name) => `import { ${name} } from '${moduleSpecifier(from, `sdk/${name}.js`)}';`)
+      .join('')
+  writeTree(root, {
+    // The package declares no effects, as the engine's does.
+    'sdk/package.json': '{ "sideEffects": false }',
+    [CORE_ENTRY]: `${uses(CORE_ENTRY, ['a', 'b'])}export const open = () => [a(), b(),
+import('${moduleSpecifier(CORE_ENTRY, webgpu)}'), import('${moduleSpecifier(CORE_ENTRY, physics)}')];`,
+    'sdk/a.js': 'export const a = () => "a";',
+    'sdk/b.js': 'export const b = () => "b";',
+    'sdk/c.js': 'export const c = () => "c";',
+    [webgpu]: `${uses(webgpu, ['a', 'c'])}export const draw = () => a() + c();`,
+    [physics]: `${uses(physics, ['b', 'c'])}export const step = () => b() + c();`,
+  })
+  const out = join(root, 'out')
+  const { warnings } = await build({
+    entryPoints: { core: join(root, CORE_ENTRY) },
+    bundle: true,
+    format: 'esm',
+    splitting: true,
+    outdir: out,
+    logLevel: 'silent',
+    plugins: [foldPlugin(root)],
+  })
+  assert.deepEqual(warnings, [])
+  // Unlinked, `a` and `b` would each be a chunk of its own the core's entry imports.
+  const core = readFileSync(join(out, 'core.js'), 'utf8')
+  const imported = [...core.matchAll(/(?:\bfrom\s*|\bimport\s*)"\.\/[^"]+"/g)]
+  assert.ok(imported.length <= 1, `the core's entry imports one chunk at most: ${core}`)
+  // The core's entry and what it imports, the families' shared module, each family.
+  assert.equal(readdirSync(out).length, 4 + imported.length, readdirSync(out).join(', '))
 })
 
 // Another repository's build imports the build's lists alone, from a checkout of `packages/` and

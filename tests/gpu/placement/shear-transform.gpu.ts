@@ -36,10 +36,7 @@ function recomposed(source: Matrix4) {
 
 /** The selection uniforms of a view along -z centred on `x`, of vertical field `fov`. */
 function view(x: number, fov: number) {
-  const camera = G.perspectiveCamera(fov, 1, 0.1, 100)
-  camera.position.set(x, 0, 10)
-  camera.lookAt(x, 0, 0)
-  camera.updateMatrixWorld(true)
+  const camera = G.aimed(G.perspectiveCamera(fov, 1, 0.1, 100), [x, 0, 10], [x, 0, 0])
   return cameraSelectionUniforms(engineCamera(camera), 0, VIEWPORT)
 }
 

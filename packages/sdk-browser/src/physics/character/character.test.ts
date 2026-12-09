@@ -100,17 +100,16 @@ test('the module character rides a moving platform and jumps to the same apex', 
   const scene = await world([deck], [0, 0.2, 0])
   live(scene, 0.5, STILL)
   const writer = new CommandWriter()
-  const ride = live(scene, 1, STILL, (_, t) => {
-    writer.moveKinematic(1, [t + PHYSICS_STEP, 0.1, 0], [0, 0, 0, 1])
+  /** The deck driven along x at 1 m/s from `from`, a step ahead of each frame. */
+  const driven = (from: number) => (_: unknown, t: number) => {
+    writer.moveKinematic(1, [from + t + PHYSICS_STEP, 0.1, 0], [0, 0, 0, 1])
     return writer.take()
-  })
+  }
+  const ride = live(scene, 1, STILL, driven(0))
   assert.ok(Math.abs(ride.x - 1) < 0.1, `carried 1 m by the platform: ${ride.x}`)
   const ground = ride.y
   scene.driver.press(STILL, 1)
-  const { top } = live(scene, 1, STILL, (_, t) => {
-    writer.moveKinematic(1, [1 + t + PHYSICS_STEP, 0.1, 0], [0, 0, 0, 1])
-    return writer.take()
-  })
+  const { top } = live(scene, 1, STILL, driven(1))
   const apex = HUMAN_BODY.jumpSpeed ** 2 / (2 * GRAVITY_PRESETS.earth)
   assert.ok(Math.abs(top - ground - apex) < 0.05, `apex ${top - ground} for ${apex}`)
 })

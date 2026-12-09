@@ -153,12 +153,17 @@ test('the rows an instanced mesh moves to follow its world under its composition
   assert.ok(links(drawn, 1) && links(next, 1), 'and linked again in both')
 })
 
-test('a parent whose child moves to another row composes that row with the child’s: a move of it sends its world alone', () => {
+/** A child under a parent, the row it is drawn from (`drawn`) and the one it moves to (`next`), each
+ *  a row of its own batch. */
+function parented() {
   const parent = object.group(),
     child = object.mesh(geometry.box(1, 1, 1))
   parent.add(child)
-  const drawn = seatOn(1),
-    next = seatOn(1)
+  return { parent, child, drawn: seatOn(1), next: seatOn(1) }
+}
+
+test('a parent whose child moves to another row composes that row with the child’s: a move of it sends its world alone', () => {
+  const { parent, child, drawn, next } = parented()
   const { poses, frame, sends, links, linked } = moving(child, drawn, [next], true, parent)
   poses.moved(parent)
   frame()
@@ -171,11 +176,7 @@ test('a parent whose child moves to another row composes that row with the child
 })
 
 test('a parent composed before its child moves to another row is written whole and linked again with that row at the next seat epoch: the row follows it', () => {
-  const parent = object.group(),
-    child = object.mesh(geometry.box(1, 1, 1))
-  parent.add(child)
-  const drawn = seatOn(1),
-    next = seatOn(1)
+  const { parent, child, drawn, next } = parented()
   const moves: Seat[] = []
   const { poses, frame, links, linked, composer } = moving(child, drawn, moves, true, parent)
   poses.moved(parent)

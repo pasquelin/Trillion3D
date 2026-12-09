@@ -7,7 +7,8 @@
 // preparation's own.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { holdWorldDevice, REGRANT_WAITS_MS, STEADY_MS, type DeviceClock } from './device.ts'
+import { holdWorldDevice, REGRANT_WAITS_MS, STEADY_MS } from './device.ts'
+import { instantClock, settle } from './device.fixture.ts'
 import {
   DEVICE_REST_MS,
   heldUntilOpened,
@@ -24,9 +25,7 @@ import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.t
 function engineDevices(n: number) {
   const devices = Array.from({ length: n }, () => fakeDevice())
   const asked = { count: 0 },
-    at = { now: 0 },
-    waits: number[] = []
-  const clock: DeviceClock = { now: () => at.now, wait: async (ms) => void waits.push(ms) }
+    { clock, waits, at } = instantClock()
   const probe = async () => {
     const granted = devices[asked.count++]
     if (!granted) throw new Error('WEBGPU_UNAVAILABLE: none granted again')
@@ -34,11 +33,6 @@ function engineDevices(n: number) {
   }
   const hold = (told: (lostAt: number) => void) => holdWorldDevice(told, probe, clock)
   return { devices, asked, at, waits, hold }
-}
-
-/** Lets the timers and promises a loss starts settle, until `until`. */
-async function settle(until: () => boolean) {
-  for (let turn = 0; turn < 50 && !until(); turn++) await new Promise((r) => setTimeout(r, 1))
 }
 
 /** Whether the `index`-th device of `devices` was given back. */

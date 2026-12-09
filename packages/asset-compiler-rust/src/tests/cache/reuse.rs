@@ -1,7 +1,6 @@
 //! Fast path: a job whose product is already in the cache proves the folder
 //! and keeps it, instead of rebuilding the DAG to write the same bytes again.
 use super::*;
-use crate::plugins::scene::convert::f32_bytes;
 use crate::tests::textures::identity_textures::{png_sized, source_texturee};
 
 /// A textured fixture whose image is wide enough to bake one level file, so the
@@ -14,14 +13,19 @@ pub(in crate::tests) fn textured() -> (PathBuf, Options) {
 
 /// Compiles and returns the result with the `reuse` progress events it announced.
 pub(in crate::tests) fn compile_with_events(options: &Options) -> (Value, Vec<Value>) {
-    let events = std::sync::Mutex::new(Vec::new());
-    let result = compile(options, |event| {
-        if event["phase"] == "reuse" {
-            events.lock().expect("events").push(event);
-        }
-    })
-    .expect("compile");
-    (result, events.into_inner().expect("events"))
+    let (result, events) = announced(options);
+    let reuse = events.into_iter().filter(|event| event["phase"] == "reuse");
+    (result, reuse.collect())
+}
+
+/// Asserts the compile `second`, announcing `events`, is another product than `first`: another
+/// key, nothing reused.
+fn assert_another_product(first: &Value, (second, events): &(Value, Vec<Value>)) {
+    assert_ne!(second["key"], first["key"]);
+    assert!(
+        second["reused"].is_null() && events.is_empty(),
+        "{events:?}"
+    );
 }
 
 // Behaviour: the same inputs and options a second time reuse the folder — the
@@ -78,13 +82,9 @@ fn changed_source_recompiles() {
     let mut gltf = read_gltf(&options);
     gltf["nodes"] = json!([{"mesh":0}]);
     write_gltf(&options, &gltf, None);
-    let (second, events) = compile_with_events(&options);
-    assert_ne!(second["key"], first["key"]);
-    assert!(
-        second["reused"].is_null() && events.is_empty(),
-        "{events:?}"
-    );
-    assert!(second["metrics"]["clusterHierarchyPagesMs"].is_number());
+    let second = compile_with_events(&options);
+    assert_another_product(&first, &second);
+    assert!(second.0["metrics"]["clusterHierarchyPagesMs"].is_number());
     fs::remove_dir_all(root).expect("cleanup");
 }
 
@@ -98,12 +98,7 @@ fn changed_threshold_recompiles() {
         triangle_budget: 2,
         ..options.clone()
     };
-    let (second, events) = compile_with_events(&wider);
-    assert_ne!(second["key"], first["key"]);
-    assert!(
-        second["reused"].is_null() && events.is_empty(),
-        "{events:?}"
-    );
+    assert_another_product(&first, &compile_with_events(&wider));
     fs::remove_dir_all(root).expect("cleanup");
 }
 
@@ -176,18 +171,13 @@ fn repeated_grid(n: usize) -> (PathBuf, Options) {
         }
     }
     let indices = grid_indices(n, n, |x, y| (y * (n + 1) + x) as u32);
-    let mut bin = f32_bytes(&positions);
-    bin.extend(indices.iter().flat_map(|v| v.to_le_bytes()));
-    let (positions_bytes, index_bytes) = (positions.len() * 4, indices.len() * 4);
+    let (mut gltf, bin) = one_mesh("rolling", &positions, &indices);
     let nodes: Vec<Value> = (0..SIDE * SIDE)
         .map(|k| json!({"mesh":0,"translation":[(k % SIDE) as f32 * GAP, 0.0, (k / SIDE) as f32 * GAP]}))
         .collect();
-    let gltf = json!({"asset":{"version":"2.0"},"buffers":[{"uri":"rolling.bin","byteLength":bin.len()}],
-        "bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":positions_bytes},
-            {"buffer":0,"byteOffset":positions_bytes,"byteLength":index_bytes}],
-        "accessors":[{"bufferView":0,"componentType":5126,"type":"VEC3","count":positions.len()/3},
-            {"bufferView":1,"componentType":5125,"type":"SCALAR","count":indices.len()}],
-        "meshes":[{"name":"rolling","primitives":[{"attributes":{"POSITION":0},"indices":1}]}],
-        "nodes":nodes,"scenes":[{"nodes":(0..SIDE * SIDE).collect::<Vec<_>>()}],"scene":0});
+    gltf["meshes"][0]["name"] = json!("rolling");
+    gltf["nodes"] = json!(nodes);
+    gltf["scenes"] = json!([{"nodes": (0..SIDE * SIDE).collect::<Vec<_>>()}]);
+    gltf["scene"] = json!(0);
     gltf_fixture("rolling", &gltf, &bin)
 }

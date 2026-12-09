@@ -24,10 +24,10 @@ import {
 } from './markStore.ts'
 import { carAt, heldNodes, markRig } from './marks.fixture.ts'
 import { vehicleMarksFault } from './vehicleMarks.ts'
+import { declared } from '../../descriptor.fixture.ts'
 
 test('the marks module is on by default, with no part nor requirement', () => {
-  const { name, enabledByDefault, requires, parts } = MARKS_MODULE
-  assert.deepEqual([name, enabledByDefault, requires, parts], ['marks', true, [], []])
+  assert.deepEqual(declared(MARKS_MODULE), ['marks', true, [], []])
 })
 
 test('a full ring writes its oldest node over; a strip whose last node went begins anew', () => {

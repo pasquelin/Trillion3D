@@ -1,6 +1,7 @@
 // What the terrain module's tests share (`terrainModule*.test.ts`): a world of its own modules,
 // a terrain's options and writes, what a terrain built, the families' loads counted and a saved
-// scene of one terrain. A fixture: no test of its own.
+// scene of one terrain; and the world stand-in the views' and the sources' tests hook a terrain to
+// (`hookedWorld`). A fixture: no test of its own.
 import type { TestContext } from 'node:test'
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
@@ -48,6 +49,32 @@ export function moduleWorld() {
     for (let k = 0; k < times; k++) for (const step of [...steps]) step()
   }
   return { world, scene, modules, steps, frame }
+}
+
+/** A world stand-in seen by `main` over an 800 × 600 canvas and a scene of its own, registered with
+ *  `access` over no session, no frame drawn and no view beside the main one; `frame` runs its frame
+ *  hooks as the world does before each frame. */
+export function hookedWorld(main: Camera, access: Partial<Parameters<typeof registerWorld>[1]>) {
+  const hooks: ((info: { delta: number; time: number }) => void)[] = []
+  const canvas = { width: 800, height: 600, clientWidth: 800, clientHeight: 600 }
+  const world = {
+    camera: main,
+    canvas,
+    pixelError: 16,
+    scene: new Group(),
+    beforeFrame: (hook: (typeof hooks)[number]) => (hooks.push(hook), () => {}),
+    invalidate() {},
+  }
+  registerWorld(world, {
+    session: () => null,
+    last: () => null,
+    awaitPages: async () => {},
+    views: () => [],
+    mainRect: () => undefined,
+    ...access,
+  })
+  const frame = () => hooks.forEach((hook) => hook({ delta: 0, time: 0 }))
+  return { world: world as unknown as World, canvas, frame }
 }
 
 /** A terrain of 2 × 2 components of 16 quads, its hills painted with one layer, half a metre a

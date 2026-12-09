@@ -1,7 +1,16 @@
 // The rest grid's row makers on an open grid: each applies one case at rest — the opening, the
 // world's clock set running, a change, a write of what is held, a change made in motion — observes
 // the ticks after it and judges them by the rule (`restGridJudges.fixture.ts`), K read after it.
-import { MAIN_KEY, lastChanges, sideKey, tick, type Grid } from './restGrid.fixture.ts'
+import {
+  MAIN_KEY,
+  lastChanges,
+  openGrid,
+  sideKey,
+  tick,
+  type Grid,
+  type GridOptions,
+} from './restGrid.fixture.ts'
+import { MEMBERS, gridScene, type ClockedOutput } from './restGridScenes.fixture.ts'
 import { imagesToRest } from './restGridHorizons.fixture.ts'
 import {
   AFTER_TICKS,
@@ -11,7 +20,14 @@ import {
   observe,
   type GridRow,
 } from './restGridRows.fixture.ts'
-import { judgeAnimated, judgeChange, judgeNoOp, judgeOpening } from './restGridJudges.fixture.ts'
+import {
+  judgeAnimated,
+  judgeChange,
+  judgeMoving,
+  judgeNoOp,
+  judgeOpening,
+  judgeStood,
+} from './restGridJudges.fixture.ts'
 import { families } from '../session/host/families.ts'
 import { PASS_SLOTS } from './slots/table.ts'
 
@@ -19,25 +35,74 @@ import { PASS_SLOTS } from './slots/table.ts'
 const absentCodes = () =>
   PASS_SLOTS.map(({ family }) => family).filter((family) => !families[family].arrived)
 
-/** R1 at the opening of `grid`, nothing drawn yet (`judgeOpening`, K read once it rests,
+/** The ticks a moving image is watched drawn at every tick. */
+const MOVING_TICKS = 20
+
+/** The opening of `grid`, nothing drawn yet, judged by R1 (`judgeOpening`, K read once it rests,
  *  `distant` lamps among its lights), then still `REST_TICKS` ticks. */
+export async function openingJudged(grid: Grid, id: string, distant = 0) {
+  const seen = await observe(grid, () => {}, REST_TICKS)
+  return judgeOpening(id, seen, imagesToRest(grid, distant), lastChanges(grid))
+}
+
+/** R1 at the opening of `grid` (`openingJudged`). */
 export function openedRow(rows: GridRow[], grid: Grid, id: string, distant = 0) {
-  return gridRow(rows, id, async () => {
-    const seen = await observe(grid, () => {}, REST_TICKS)
-    return judgeOpening(id, seen, imagesToRest(grid, distant), lastChanges(grid))
-  })
+  return gridRow(rows, id, () => openingJudged(grid, id, distant))
+}
+
+/** R1's exception: the world's clock set running with a member in view that reads it, the main
+ *  view drawn at each of `MOVING_TICKS` ticks (`judgeMoving`). */
+function runningRow(rows: GridRow[], grid: Grid, id: string) {
+  return gridRow(
+    rows,
+    id,
+    async () =>
+      judgeMoving(
+        id,
+        await observe(grid, () => (grid.clock.runs = true), MOVING_TICKS, MOVING_TICKS),
+        [MAIN_KEY],
+      ),
+    grid,
+  )
+}
+
+/** `apply` at rest, every view resting again within K images (`judgeStood`, K read after it,
+ *  `distant` lamps among the lights). */
+function stoodRow(rows: GridRow[], grid: Grid, id: string, apply: () => unknown, distant = 0) {
+  return gridRow(rows, id, async () =>
+    judgeStood(id, await observe(grid, apply), imagesToRest(grid, distant)),
+  )
+}
+
+/** The rows of a member whose graph drives `output` by the world's time, named `name`, on a grid
+ *  of `options`, `distant` lamps among its lights: at rest while the clock stands, drawn at every
+ *  tick while it runs, then `last` (its id and its change) resting every view again within K. */
+export async function clockedRows(
+  rows: GridRow[],
+  output: ClockedOutput,
+  name: string,
+  options: GridOptions,
+  distant: number,
+  [last, apply]: readonly [string, (grid: Grid) => unknown],
+) {
+  const members = [MEMBERS.floor(), MEMBERS.caster(), MEMBERS.clocked(output)]
+  const grid = await openGrid(gridScene(members), options)
+  try {
+    await openedRow(rows, grid, `${name}: opened, clock standing`, distant)
+    await runningRow(rows, grid, `${name}: clock running`)
+    await stoodRow(rows, grid, `${name}: ${last}`, () => apply(grid), distant)
+  } finally {
+    await grid.engine.dispose()
+  }
 }
 
 /** R1 with the world's clock set running at rest, nothing in view reading it: no image for
  *  `REST_TICKS` ticks. */
-export async function clockRow(rows: GridRow[], grid: Grid, id: string) {
-  await gridRow(
-    rows,
-    id,
-    async () =>
-      judgeNoOp(id, await observe(grid, () => (grid.clock.runs = true), REST_TICKS), 'R1'),
-    grid,
-  )
+export function clockRow(rows: GridRow[], grid: Grid, id: string) {
+  return noOpRow(rows, grid, id, () => (grid.clock.runs = true), {
+    rule: 'R1',
+    window: REST_TICKS,
+  })
 }
 
 /** R2 for `apply` (`judgeChange`): the views of `shows` draw it, each resting within K

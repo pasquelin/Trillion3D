@@ -1,7 +1,7 @@
 //! What a prefab instance places, removes and replaces on its source prefab. Shared
 //! meshes are in `meshes.rs`, properties in `properties.rs`.
 use super::project::{
-    cube, game_object, material_entry, node_named, white_mat, UnityProject, BUILTIN,
+    cube, game_object, material_entry, node_named, rank_named, white_mat, UnityProject, BUILTIN,
 };
 use super::*;
 
@@ -92,7 +92,7 @@ fn a_prefab_instance_removes_and_adds_objects_of_its_source() {
     );
     assert_eq!(
         node_named(&gltf, "Gardee").expect("the kept object")["children"],
-        json!([rank_of(&gltf, "Ajoutee")]),
+        json!([rank_named(&gltf, "nodes", "Ajoutee")]),
         "the added object comes out under the object the instance aims at"
     );
     assert_eq!(
@@ -125,13 +125,4 @@ fn a_null_material_override_leaves_its_slot_without_a_material() {
         Value::Null,
         "the emptied slot comes out without a material"
     );
-}
-
-/// Rank of the node of this name in the intermediate scene.
-fn rank_of(gltf: &Value, name: &str) -> Value {
-    let nodes = gltf["nodes"].as_array().expect("nodes");
-    json!(nodes
-        .iter()
-        .position(|node| node["name"] == name)
-        .unwrap_or_else(|| panic!("the node {name}")))
 }

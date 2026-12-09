@@ -12,6 +12,7 @@ import { surfaceOf, type PageSurface } from '../../geometry/pages/surface.ts'
 import { surfaceWritten } from '../../geometry/pages/surfaceWrites.ts'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
+import { noiseGraph } from '../graph/tinted.fixture.ts'
 import { Texture as WorldTexture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import type { Texture } from '../../../../sdk-core/src/texture/contract.ts'
 import type { SurfaceDisplacement } from '../../visibility/materialType.ts'
@@ -71,9 +72,7 @@ const sampling = (tex: WorldTexture) => (l: Layers) => {
 
 /** Another graph written in place, a noise that samples no texture. */
 function noise(worn: PageSurface) {
-  const graph = material.graph('surface')
-  graph.output('baseColor', graph.noise({ scale: 3 }))
-  worn.graph = graph
+  worn.graph = noiseGraph(3)
 }
 
 test('a slot the rows of a held record name stays resident until the hold ended, then is given back; the device dropped, none is', () => {

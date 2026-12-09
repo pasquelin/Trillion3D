@@ -17,21 +17,7 @@ import {
   swapsSettled,
 } from '../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
-import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
-import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import type { PageSurface } from '../../geometry/pages/surface.ts'
-
-/** What a join reads of a session, on a device of its own whose compiles land a turn later, with
- *  the session's `context`. */
-function session(context: Record<string, unknown> = {}) {
-  installGpuGlobals()
-  const { device } = fakeDevice({ asyncPipelines: true })
-  return { device, rt: { gpu: { device }, context } as unknown as WebgpuPagesRuntime }
-}
-
-/** The blended layers about to join, one wearing `surface`. */
-const layers = (surface: PageSurface) => [{ surface }] as never
+import { layers, session } from './joinSession.fixture.ts'
 
 /** A refusal, which none of these compiles meets. */
 const refused = (error: unknown) => assert.fail(`refused: ${String(error)}`)

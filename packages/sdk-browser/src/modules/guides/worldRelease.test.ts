@@ -6,19 +6,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { standInWorld } from '../../session/world/standInSession.fixture.ts'
+import { stopAsksImageWhereHeld } from '../../session/world/slotWorld.fixture.ts'
 import { anyGuideShown } from './guideSet.ts'
 import { segment } from './guidesModule.fixture.ts'
 
-test('the stop asks the next image where the session held a pass, the set holding no guide', (t) => {
-  const { world, told } = standInWorld(t)
-  t.after(() => world.dispose())
-  world.modules.set('guides', false)
-  assert.deepEqual([told.released, told.frames], [1, 1], 'given back, and an image asked')
-  world.modules.set('guides', true)
-  told.held = false
-  world.modules.set('guides', false)
-  assert.deepEqual([told.released, told.frames], [2, 1], 'none held: no image asked')
-})
+test('the stop asks the next image where the session held a pass, the set holding no guide', (t) =>
+  stopAsksImageWhereHeld(t, 'guides'))
 
 test('a world being disposed leaves the release to its session’s close', (t) => {
   const { world, told } = standInWorld(t)

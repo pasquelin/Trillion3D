@@ -37,6 +37,7 @@ import { FLAG_HOLDOUT, WPO_ROW_ALWAYS, WPO_ROW_VELOCITY } from '../types.ts'
 import { VIS_TRIANGLE_BITS } from '../visWords.ts'
 import { DEFORM } from './contract.ts'
 import { DECODE_ARGS_WORDS, RANGE, RANGE_WORDS } from './contract.fixture.ts'
+import { fromF64Words } from '../../../../math/src/float/bits.ts'
 
 /** The unsigned and the float words of `bytes`, over the same memory. */
 function viewOf(bytes: Uint8Array) {
@@ -46,14 +47,8 @@ function viewOf(bytes: Uint8Array) {
   }
 }
 
-const bits = new Float64Array(1),
-  halves = new Uint32Array(bits.buffer)
-/** The double a root's world holds at `at`: its high word, then its low one. */
-function double(held: Uint32Array, at: number) {
-  halves[1] = held[at]
-  halves[0] = held[at + 1]
-  return bits[0]
-}
+/** The double whose words, high then low, are `held[at]`, `held[at + 1]`. */
+const double = (held: Uint32Array, at: number) => fromF64Words(held[at], held[at + 1])
 
 /** The buffers the decode binds (`DecodeInputs`), as the bytes they hold. */
 export type DecodeBytes = {

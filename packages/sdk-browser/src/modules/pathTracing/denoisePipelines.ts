@@ -5,11 +5,10 @@ import {
   computeUniformEntry,
 } from '../../gpu/core/computeBindings.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
+import { layoutStagesOf } from '../../gpu/core/computeStages.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import {
   fullscreenDescriptor,
-  pipelineLayoutOf,
-  preparedComputePipeline,
   preparedPipeline,
   type PreparedPipeline,
 } from '../../lighting/deferred/fullscreen.ts'
@@ -59,17 +58,10 @@ function kernel(
   entryPoint: string,
   entries: readonly Entry[],
 ): DenoiseKernel {
-  const layout = device.createBindGroupLayout({
-    label: `Trillion3D path tracer denoiser ${label}`,
-    entries: [computeUniformEntry(0), ...entries],
-  })
-  return {
-    layout,
-    pipeline: preparedComputePipeline(device, {
-      layout: pipelineLayoutOf(device, [layout]),
-      compute: { module, entryPoint },
-    }),
-  }
+  return layoutStagesOf(device, 'Trillion3D path tracer denoiser')(label, module, entryPoint, [
+    computeUniformEntry(0),
+    ...entries,
+  ])
 }
 
 /** The denoiser's pipelines on `device`: made once, each prepared off the frame. */

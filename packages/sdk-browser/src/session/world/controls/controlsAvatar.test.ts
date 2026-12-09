@@ -3,38 +3,19 @@
 import './avatarFamily.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
 import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import type { VehicleInput } from '../../../../../sdk-core/src/physics/index.ts'
-import { fixtureDrag, fixtureSurface } from '../../../camera/controls/controls.fixture.ts'
-import { floorPhysics } from '../characterSource.fixture.ts'
-import { controlsLoop, worldControlsHandle } from './controlsHandle.ts'
+import { fixtureDrag } from '../../../camera/controls/controls.fixture.ts'
+import { controlledWorld } from './controlsOnFloor.fixture.ts'
+import { round } from './controlsStanding.fixture.ts'
+import { controlsLoop } from './controlsHandle.ts'
 import type { Avatar, AvatarInput } from '../../../modules/avatar/index.ts'
-
-/** Numbers rounded to the micrometre. */
-const round = (values: ArrayLike<number>) =>
-  Array.from(values, (v) => Math.round(v * 1e6) / 1e6 + 0)
 
 /** `world.controls` of `kind` over a camera, its redraws counted, and a body at `(0, 0, -10)`. */
 function world(kind: 'orbit' | 'character' = 'orbit') {
-  const camera = new Camera('perspective')
-  camera.position.set(0, 2, 5)
-  const surface = fixtureSurface(400)
-  let redraws = 0
-  const physics = floorPhysics()
-  const controls = worldControlsHandle(
-    kind,
-    () => camera,
-    surface.element,
-    () => redraws++,
-    physics,
-  )
   const body = new Object3D()
   body.position.set(0, 0, -10)
-  const live = (seconds: number) => {
-    for (let t = 0; t < seconds - 1e-9; t += 1 / 60) controls.update(1 / 60)
-  }
-  return { camera, surface, controls, body, live, redraws: () => redraws }
+  return { ...controlledWorld(kind, [0, 2, 5]), body }
 }
 
 test('a possessed avatar’s camera stands on its own arm by default, and follows its body', () => {

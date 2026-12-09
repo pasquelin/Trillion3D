@@ -4,11 +4,9 @@ import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import { quadBackend } from '../backend/testScenes.fixture.ts'
+import { quadBackend, disposeQuadRun } from '../backend/testScenes.fixture.ts'
 import { setWebgpuMemoryBudgets } from '../io/memory.ts'
-import { texturePoolFor } from '../../geometry/residency/memoryBudgets.ts'
-import { laneCounts, poolEncoding } from '../../materials/texture/blockFormats.ts'
-import { noTails } from '../../materials/texture/noTails.fixture.ts'
+import { lanedTexturePools, refusingDevice } from '../../geometry/residency/texturePools.fixture.ts'
 import type { EngineDiagnostic } from '../../diagnostic/events/types.ts'
 import { refusing } from './refusing.fixture.ts'
 
@@ -30,9 +28,7 @@ test('a texture pool refused even at its floor at prepare is refused by name, ne
       'every pool the device refused is released; none is made outside the scope',
     )
   } finally {
-    backend.dispose()
-    fixture.geometry.dispose()
-    fixture.material.dispose()
+    disposeQuadRun(backend, fixture)
   }
 })
 
@@ -43,9 +39,7 @@ test('a geometry pool refused even at its root cover at prepare is refused by na
   try {
     await assert.rejects(backend.prepare(), /WEBGPU_GEOMETRY_POOL_REFUSED/)
   } finally {
-    backend.dispose()
-    fixture.geometry.dispose()
-    fixture.material.dispose()
+    disposeQuadRun(backend, fixture)
   }
 })
 
@@ -74,28 +68,17 @@ test('a geometry concatenation that fails at prepare refuses the scene, said onc
       'no image path is declared ready',
     )
   } finally {
-    backend.dispose()
-    fixture.geometry.dispose()
-    fixture.material.dispose()
+    disposeQuadRun(backend, fixture)
   }
 })
 
 test('the texture budget recorded mid-session is the one the device granted, not the one asked', async () => {
-  const encoding = poolEncoding(undefined)
-  const lanes = { ...laneCounts(), lossless: 20_000 }
-  const poolFor = (bytes: number) =>
-    texturePoolFor(bytes, undefined, { color: lanes, data: lanes }, encoding.texelBytes, noTails)
+  const { encoding, poolFor } = lanedTexturePools()
   const asked = 512 * MIB,
     wanted = poolFor(asked)
   const layerBytes = wanted.allocatedBytes / (2 * wanted.layers.color.lossless)
   // Room for two layers per atlas, not for what the budget asks.
-  const gpu = fakeDevice({
-    limits: {},
-    refuse: ({ size }) => {
-      const { width, height = 1, depthOrArrayLayers = 1 } = size as GPUExtent3DDict
-      return width * height * depthOrArrayLayers * 4 > 2 * layerBytes ? 'oom' : undefined
-    },
-  })
+  const gpu = refusingDevice(2 * layerBytes)
   const setup = {
     texturePoolBudget: 1,
     texturePools: { encoding, poolFor, pool: poolFor(1) },
