@@ -27,7 +27,7 @@ function drawingWorld(extra: Record<string, unknown>) {
 }
 
 test('runFrames writes each frame to the file as it ends, the play still under way', async (t) => {
-  const dir = plantedTree(t, 'frame-log-', {})
+  const dir = plantedTree(t, 'frame-log-')
   envFor(t, 'BENCH_FIXED_STEP_MS', undefined)
   const { world, browser } = drawingWorld({ renderWidth: 750, renderHeight: 400 })
   const gpu = { ...idleGpu(), timer: { open() {}, close: async () => frameGpu(['sky', 1.5]) } }

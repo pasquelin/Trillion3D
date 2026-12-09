@@ -76,7 +76,7 @@ test('a record holds the camera as the engine draws it, and the jitter of the re
 })
 
 test('a depth written beside its image reads back with its camera; another size is refused', (t: TestContext) => {
-  const dir = plantedTree(t, 'depth-', {})
+  const dir = plantedTree(t, 'depth-')
   const metres = new Float32Array([1, 2, Infinity, 4, 5, 6])
   const file = writeDepth(join(dir, 'walk-f00011'), metres)
   assert.match(file, /walk-f00011\.depth\.f32$/)
