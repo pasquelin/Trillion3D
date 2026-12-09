@@ -9,7 +9,7 @@ import { destroyRetired } from '../../gpu/core/frameRetire.ts'
 import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { TAA_BINDINGS } from './bindingsWgsl.ts'
-import { turns } from '../../../../../tests/kit/turns.ts'
+import { eventually } from '../../geometry/streaming/eventually.fixture.ts'
 
 // Each history carries its colour and, beside it, its metadata — the history's validity alone,
 // since the as-is pixels are composed after the temporal pass (it held the as-is share beside the
@@ -134,7 +134,7 @@ test('histories with layers store within the stage limit and release every histo
   temporal.encode(encoder, { ...frame, filter: [view(), view()] }, [8, 4], taaSlices())
   const layered = () =>
     computePipelines.filter(({ compute }) => / true (true|false) /.test(compute.module.label ?? ''))
-  while (!layered().length) await turns(1)
+  await eventually(() => layered().length > 0)
   // The updates: the layered one stores the colour, the validity and the two layers, at the
   // four storage textures WebGPU guarantees a stage; the one that stores the half-size image too
   // is made only where the device binds a fifth.
