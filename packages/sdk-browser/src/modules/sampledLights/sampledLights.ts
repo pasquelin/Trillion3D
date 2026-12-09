@@ -16,14 +16,14 @@ import {
   COMPUTE,
 } from '../../gpu/core/computeBindings.ts'
 import { startedComputeStage } from '../../gpu/core/computeStages.ts'
-import { stageMakerOf, type StageMaker } from './stageMaker.ts'
+import { stageMakerOf, type Stage, type StageMaker } from './stageMaker.ts'
 import { storageBuffer } from '../../gpu/core/storageBuffer.ts'
 import { swappedPipeline, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { hasFloat32Filterable } from '../../gpu/core/float32Filterable.ts'
 import { PHYSICAL_LOBES_TARGET } from '../../materials/surface/physicalLobes.ts'
 import { SUBSURFACE_TARGET } from '../../materials/surface/subsurface.ts'
-import { stageSwapped, type PreparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { stageSwapped } from '../../lighting/deferred/fullscreen.ts'
 import { DEFERRED_BINDINGS } from '../../lighting/deferred/bindings.ts'
 import { cutsIn, variantLabel, type ContractKey } from '../../lighting/deferred/contractCuts.ts'
 import { createPassGroup } from '../../lighting/deferred/passGroup.ts'
@@ -682,8 +682,6 @@ const SAMPLING_MODES: readonly { mode: number; tileClass: TileClass; rect: boole
   { mode: SAMPLED_TILE.complexRect, tileClass: TILE_CLASS.complex, rect: true },
   { mode: SAMPLED_TILE.complexRectTextured, tileClass: TILE_CLASS.complex, rect: true },
 ]
-
-type Stage = PreparedPipeline<GPUComputePipeline>
 
 /** The pipelines of the tiles' classification, of the compaction of the rays and of the clearing of the samples. */
 function createTileStages(device: GPUDevice, layouts: Layouts, stage: StageMaker, front: boolean) {
