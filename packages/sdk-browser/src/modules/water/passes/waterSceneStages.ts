@@ -1,7 +1,7 @@
 import { HDR_FORMAT } from '../../../scene/targetFormats.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { hasSubgroups } from '../../../gpu/core/subgroups.ts'
-import { preparedComputeStage } from '../../../gpu/core/computeStages.ts'
+import { moduleStageOver } from '../../../gpu/core/computeStages.ts'
 import { preparedPipeline, type PreparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
 import {
   STAGE,
@@ -198,15 +198,7 @@ const kernelStage = (
   module: GPUShaderModule,
   name: string,
   layout: GPUBindGroupLayout,
-) =>
-  preparedComputeStage(
-    device,
-    device.createPipelineLayout({ bindGroupLayouts: [layout] }),
-    module,
-    name,
-    undefined,
-    'Trillion3D water tiles',
-  )
+) => moduleStageOver(device, [layout], module, name, 'Trillion3D water tiles')
 
 /**
  * The water pass's own programs, one set a device (`waterScenePipelines`): the copies of the scene without
