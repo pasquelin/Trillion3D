@@ -46,12 +46,8 @@ interface Hit {
   fadeOut: number
 }
 
-const snorm = (x: number) => Math.round(Math.max(-1, Math.min(1, x)) * 32767) & 0xffff
-const unsnorm = (h: number) => Math.max(((h << 16) >> 16) / 32767, -1)
-/** The built-ins the record packs its normals and colour by. */
+/** The built-ins the record packs its colour and coordinates by that the shader run's own (`builtins`) lack. */
 const PACKING = {
-  pack2x16snorm: ([a, b]: V) => (snorm(a!) | (snorm(b!) << 16)) >>> 0,
-  unpack2x16snorm: (w: number) => [unsnorm(w & 0xffff), unsnorm(w >>> 16)],
   pack2x16unorm: ([a, b]: V) => (Math.round(a! * 65535) | (Math.round(b! * 65535) << 16)) >>> 0,
   unpack2x16unorm: (w: number) => [(w & 0xffff) / 65535, (w >>> 16) / 65535],
   pack4x8unorm: (v: V) => v.reduce((w, x, k) => (w | (Math.round(x * 255) << (8 * k))) >>> 0, 0),
