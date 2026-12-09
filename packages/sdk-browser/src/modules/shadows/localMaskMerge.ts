@@ -6,7 +6,11 @@ import { oncePerDevice, oncePerDeviceKey } from '../../gpu/core/oncePerDevice.ts
 import { arrayView, layerView } from '../../gpu/core/textureViews.ts'
 import { CAPSULE_BLENDS } from './bodyShadows/frame.ts'
 import type { SelfShadowRect } from './firstPerson/selfShadowWindow.ts'
-import { fullscreenDescriptor, preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import {
+  fullscreenDescriptor,
+  loadedColourTarget,
+  preparedPipeline,
+} from '../../lighting/deferred/fullscreen.ts'
 import { viewKey } from '../../frame/backend/state/viewKey.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
 
@@ -73,16 +77,10 @@ export function localMaskMerge(spec: LocalMaskMergeSpec) {
   })
   /** The merge's bind group of each layer view (it goes with the layer), kept while the flags view it reads is the same. */
   const groups = new WeakMap<GPUTextureView, { flags?: GPUTextureView; bind: GPUBindGroup }>()
-  const attachment: GPURenderPassColorAttachment = {
-    view: undefined as never,
-    loadOp: 'load',
-    storeOp: 'store',
-  }
   // Its target is the last session's between two merges: put back at every close.
-  const passDescriptor: GPURenderPassDescriptor = frameRecord({
-    label: spec.passLabel,
-    colorAttachments: [attachment],
-  })
+  const { target: attachment, descriptor: passDescriptor } = frameRecord(
+    loadedColourTarget(spec.passLabel),
+  )
 
   const layersOf = (
     device: GPUDevice,

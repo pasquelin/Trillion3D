@@ -3,6 +3,11 @@ import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { attachmentTexture } from '../../gpu/core/attachmentTexture.ts'
 import { OUTLINE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
+import {
+  clearedColourTarget,
+  loadedAttachment,
+  loadedColourTarget,
+} from '../../lighting/deferred/fullscreen.ts'
 import { OUTLINE_FORMAT, outlineBytes } from './outline/outlineTarget.ts'
 import {
   boundRect,
@@ -44,19 +49,20 @@ type Attachments = {
 /** The attachments and the descriptors of the scan pass and of the two ways the line is laid. */
 function createAttachments(): Attachments {
   // Cleared to past every reach: a pixel the scan's rectangle leaves out meets no selection.
-  const target = {
-    loadOp: 'clear',
-    storeOp: 'store',
-    clearValue: { r: 1, g: 0, b: 0, a: 0 },
-  } as GPURenderPassColorAttachment
-  const display = { loadOp: 'load', storeOp: 'store' } as GPURenderPassColorAttachment
-  const canvas = { loadOp: 'load', storeOp: 'store' } as GPURenderPassColorAttachment
+  const { target, descriptor: scanned } = clearedColourTarget(OUTLINE_PASS, {
+    r: 1,
+    g: 0,
+    b: 0,
+    a: 0,
+  })
+  const { target: display, descriptor: lined } = loadedColourTarget(OUTLINE_PASS)
+  const canvas = loadedAttachment()
   return {
     target,
     display,
     canvas,
-    scanned: { label: OUTLINE_PASS, colorAttachments: [target] },
-    lined: { label: OUTLINE_PASS, colorAttachments: [display] },
+    scanned,
+    lined,
     presented: { label: OUTLINE_PASS, colorAttachments: [display, canvas] },
   }
 }

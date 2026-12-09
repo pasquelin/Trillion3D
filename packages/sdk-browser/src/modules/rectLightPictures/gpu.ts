@@ -9,6 +9,7 @@ import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import type { LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import {
   listSwapped,
+  loadedColourTarget,
   preparedPipeline,
   UNCULLED_TRIANGLES,
 } from '../../lighting/deferred/fullscreen.ts'
@@ -401,12 +402,7 @@ function sourceGroupOf(
 
 /** The pass over one level of the atlas, loading what it holds: its attachment and descriptor,
  *  written in place by each pass. */
-const attachment = frameRecord({
-  view: undefined as unknown as GPUTextureView,
-  loadOp: 'load' as GPULoadOp,
-  storeOp: 'store' as GPUStoreOp,
-})
-const levelPass = frameRecord({ label: '', colorAttachments: [attachment] })
+const { target: attachment, descriptor: levelPass } = frameRecord(loadedColourTarget(''))
 
 /** A render pass over the atlas's level `view`, loading what it holds, with `pipeline` and the
  *  figures' group `figures` set. */

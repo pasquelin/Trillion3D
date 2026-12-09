@@ -7,7 +7,11 @@ import {
   type GuidePacking,
 } from './guidePack.ts'
 import { GUIDE_UNIFORM_FLOATS, GUIDE_WGSL, writeGuideView } from './guideShaders.ts'
-import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
+import {
+  loadedColourTarget,
+  preparedPipeline,
+  UNCULLED_TRIANGLES,
+} from '../../lighting/deferred/fullscreen.ts'
 import {
   askedWhileLoading,
   swappedPipeline,
@@ -127,8 +131,7 @@ function createGuidePrograms(device: GPUDevice, gate: LandingGate) {
   return { layout, program, segments }
 }
 
-const guideTarget = { loadOp: 'load', storeOp: 'store' } as GPURenderPassColorAttachment
-const GUIDE: GPURenderPassDescriptor = { label: GUIDE_PASS, colorAttachments: [guideTarget] }
+const { target: guideTarget, descriptor: GUIDE } = loadedColourTarget(GUIDE_PASS)
 const frontDepth: GPURenderPassDepthStencilAttachment = {
   view: undefined as never,
   depthLoadOp: 'clear',

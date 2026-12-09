@@ -1,7 +1,11 @@
 import { pipelineGroup } from '../../gpu/core/computeBindings.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
-import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
+import {
+  loadedColourTarget,
+  preparedPipeline,
+  UNCULLED_TRIANGLES,
+} from '../../lighting/deferred/fullscreen.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
 import { HAIR_COMPOSE_GROUP, hairComposeWgsl } from './compositionWgsl.ts'
@@ -13,11 +17,9 @@ import { OVER_ALPHA_KEPT } from '../../materials/surface/materialBlending.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
 
 /** The lit image the strands are laid on, and the composition's pass: written in place by each image. */
-const compositionTarget = { loadOp: 'load', storeOp: 'store' } as GPURenderPassColorAttachment
-const COMPOSITION: GPURenderPassDescriptor = frameRecord({
-  label: `${HAIR_STRANDS_PASS_PREFIX}composition`,
-  colorAttachments: [compositionTarget],
-})
+const { target: compositionTarget, descriptor: COMPOSITION } = frameRecord(
+  loadedColourTarget(`${HAIR_STRANDS_PASS_PREFIX}composition`),
+)
 
 /** The strands' own group of the composition: the image block, the tiles, the descriptors, the coverage, the light, the
  *  count of samples and the nearest strand's depth. */

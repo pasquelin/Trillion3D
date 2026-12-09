@@ -1,7 +1,11 @@
 import { pipelineGroup } from '../../../gpu/core/computeBindings.ts'
 import { OVER } from '../../../materials/surface/materialBlending.ts'
 import { HDR_FORMAT } from '../../../scene/targetFormats.ts'
-import { fullscreenDescriptor, preparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
+import {
+  fullscreenDescriptor,
+  loadedColourTarget,
+  preparedPipeline,
+} from '../../../lighting/deferred/fullscreen.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { boundGroups } from '../../../gpu/bind/boundGroups.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
@@ -27,11 +31,7 @@ const pipeline = oncePerDevice((device) => {
 
 /** The lit image the pass lays the curves on, written in place by each image and let go once its
  *  pass is encoded: the record outlives the session. */
-const composeTarget = { loadOp: 'load', storeOp: 'store' } as GPURenderPassColorAttachment
-const COMPOSE: GPURenderPassDescriptor = frameRecord({
-  label: LABEL,
-  colorAttachments: [composeTarget],
-})
+const { target: composeTarget, descriptor: COMPOSE } = frameRecord(loadedColourTarget(LABEL))
 
 /** The bind group of the compose over the image the curve raster drew, kept while that image
  *  stays (`boundGroups`): held by the view's curve raster (`createCurveDrawing`). */
