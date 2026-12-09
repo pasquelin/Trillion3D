@@ -349,6 +349,21 @@ function createGridLists(
   }
 }
 
+/** A surface's textures: the fresh grid and the rays at the grid's `size`, the history's two at `pixels`. */
+function createGridTextures(
+  device: GPUDevice,
+  label: string,
+  size: ReturnType<typeof gridExtent>,
+  pixels: [number, number],
+) {
+  return [
+    storageTexture(device, label, size, REFLECTION_GRID_FORMAT),
+    storageTexture(device, label, [...size, REFLECTION_RAY_LAYERS], REFLECTION_RAY_FORMAT),
+    storageTexture(device, label, pixels, REFLECTION_HISTORY_FORMAT),
+    storageTexture(device, label, pixels, REFLECTION_HISTORY_FORMAT),
+  ]
+}
+
 /** A surface's textures and lists over targets of `pixels`, each written by one kernel and read by the
  *  next. `meshes` for a surface the meshes' fields stage traces (the opaque one, a closure past the first): the lists of its rays and of its mirror rays are made for it alone, a list of one standing for the second on the front surface. */
 export function createReflectionGrids(
@@ -358,12 +373,7 @@ export function createReflectionGrids(
   meshes = false,
 ) {
   const size = gridExtent(pixels[0], pixels[1])
-  const textures = [
-    storageTexture(device, label, size, REFLECTION_GRID_FORMAT),
-    storageTexture(device, label, [...size, REFLECTION_RAY_LAYERS], REFLECTION_RAY_FORMAT),
-    storageTexture(device, label, pixels, REFLECTION_HISTORY_FORMAT),
-    storageTexture(device, label, pixels, REFLECTION_HISTORY_FORMAT),
-  ]
+  const textures = createGridTextures(device, label, size, pixels)
   const views = textures.map((texture) => texture.createView())
   const lists = createGridLists(device, size, pixels, meshes)
   const keeping = new HitKeeping(device, label)
