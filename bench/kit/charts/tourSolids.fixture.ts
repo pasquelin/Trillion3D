@@ -8,10 +8,9 @@
 import { DEFAULT_NEAR } from '../../../packages/math/src/projection/camera.ts'
 import { boxTransform } from '../../../packages/math/src/geometry/box.ts'
 import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
-import type { ChartWorld, Vec3 } from './chart.ts'
+import { between, type ChartWorld, type Vec3 } from './chart.ts'
 import type { Station } from './hard.ts'
 import { dotVector3 } from '../../../packages/math/src/vector/vector.ts'
-import { lerp } from '../../../packages/math/src/scalar/reals.ts'
 
 export type Matrix = ReturnType<typeof math.matrix4>
 export type Node = ChartWorld['scene']['children'][number]
@@ -199,7 +198,6 @@ function crossingsOf(stations: readonly Station[], k: number, solids: readonly S
   const a = station.eye,
     b = stations[(k + 1) % stations.length]!.eye
   const length = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])
-  const along = (t: number): Vec3 => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)]
   const met: { t: number; name: string; at: string }[] = []
   for (const solid of solids) {
     const span = within(a, b, solid.min, solid.max, DEFAULT_NEAR)
@@ -208,7 +206,7 @@ function crossingsOf(stations: readonly Station[], k: number, solids: readonly S
     const steps = Math.max(1, Math.ceil(((span[1] - span[0]) * length) / STEP))
     for (let s = 0; s <= steps; s++) {
       const t = span[0] + ((span[1] - span[0]) * s) / steps
-      const p = along(t)
+      const p = between(a, b, t)
       let nearest = Infinity
       for (let o = 0; o < triangles.length && nearest >= DEFAULT_NEAR; o += 9)
         nearest = Math.min(nearest, toTriangle(p, triangles, o))
