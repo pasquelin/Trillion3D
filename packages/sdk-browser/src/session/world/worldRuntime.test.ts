@@ -8,7 +8,8 @@ import assert from 'node:assert/strict'
 import { families } from '../host/families.ts'
 import type { MeasuredWorldOptions } from '../options.ts'
 import { worldSwitches } from './switches.ts'
-import { FRAMES, regrantedDevice, turns, until, worldOn } from './worldOpening.fixture.ts'
+import { until } from '../../geometry/streaming/eventually.fixture.ts'
+import { FRAMES, regrantedDevice, turns, worldOn } from './worldOpening.fixture.ts'
 
 /** No session of `world` opens until its device, lost, is granted again (`held`), and one opens on
  *  it then; the world disposed after. */
