@@ -17,7 +17,8 @@ import {
   fitSparseVoxelBias,
 } from './boxHierarchyPlan.ts'
 import { SV_VOXEL_DATA_WGSL } from './voxelDataWgsl.ts'
-import { wgslBindingNumbers, wgslComputeEntries } from '../../../gpu/core/wgslBindings.fixture.ts'
+import { wgslComputeEntries } from '../../../gpu/core/wgslBindings.fixture.ts'
+import { declaredBindings } from '../kernelBindings.fixture.ts'
 
 test('a level is the volume cut in halves, held up to the cell that covers its edge', () => {
   assert.deepEqual(boxLevelResolution([5, 4, 1], 0), [5, 4, 1])
@@ -71,9 +72,9 @@ test('the bias is raised until the voxels and the boxes fit the largest binding'
 
 test('the kernels declare their entry points over the bindings they list, and no backtick', () => {
   assert.deepEqual(wgslComputeEntries(SV_MIN_LEVEL_WGSL), ['buildMinLevel'])
-  assert.deepEqual(wgslBindingNumbers(SV_MIN_LEVEL_WGSL), [0, 1, 2])
+  assert.deepEqual(declaredBindings(SV_MIN_LEVEL_WGSL), [0, 1, 2])
   assert.deepEqual(wgslComputeEntries(SV_BOX_HIERARCHY_WGSL), ['buildBoxHierarchy'])
-  assert.deepEqual(wgslBindingNumbers(SV_BOX_HIERARCHY_WGSL), [0, 1, 2, 3])
+  assert.deepEqual(declaredBindings(SV_BOX_HIERARCHY_WGSL), [0, 1, 2, 3])
   for (const text of [
     SV_MIN_LEVEL_WGSL,
     SV_BOX_HIERARCHY_WGSL,
