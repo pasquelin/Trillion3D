@@ -48,7 +48,7 @@ export function allocatedBy(run: (i: number) => void, runs: number) {
  *  accounting, read at the granularity of its allocation buffers, a few kilobytes either way on a
  *  loaded machine. It only stops the rounds, never sets a bound: a measure of few calls, where one
  *  object a call stays under it, is held by its test's own bound. */
-export const NOISE = 4096
+const NOISE = 4096
 
 /** When the rounds of a measure settled (`settled`): `first` rounds read at least, and the last
  *  `last` of them within `within` bytes of one another (`NOISE` by default). */
