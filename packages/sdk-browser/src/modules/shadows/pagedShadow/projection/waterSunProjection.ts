@@ -6,6 +6,7 @@
  * bias and the same noise shade the water as the surfaces under it; the water pass multiplies its separated sun
  * by the layer of the forward sun (`modules/water/passes/waterSunShadow.ts`).
  */
+import { storageTexture } from '../../../../gpu/core/storageTexture.ts'
 import { compiledOrSwapped, type LandingGate } from '../../../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../../../diagnostic/why/names.ts'
 import type { ComputeRun } from '../../../../gpu/core/lazyComputePass.ts'
@@ -63,12 +64,12 @@ function ensureMask(
   if (mask && mask.width === width && mask.height === height && mask.depthOrArrayLayers === layers)
     return held.view!
   if (mask) retire(device, mask)
-  held.mask = device.createTexture({
-    label: 'pagedShadow.projection.water.mask',
-    size: [width, height, layers],
-    format: PAGED_SHADOW_SUN_MASK_FORMAT,
-    usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-  })
+  held.mask = storageTexture(
+    device,
+    'pagedShadow.projection.water.mask',
+    [width, height, layers],
+    PAGED_SHADOW_SUN_MASK_FORMAT,
+  )
   return (held.view = arrayView(held.mask))
 }
 
