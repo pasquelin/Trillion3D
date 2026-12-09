@@ -167,8 +167,8 @@ test('a copy on a quad’s diagonal leans as the triangle its height is read on'
     piece(16),
     variety({ placementJitter: 0, randomRotation: false }),
   )
-  assert.ok(near(column(matrices, 0, 3), [0.5, 0.5, 0.5]), 'its height on the first row’s triangle')
-  assert.ok(near(column(matrices, 0, 1), [0, Math.SQRT1_2, -Math.SQRT1_2]), 'and its normal')
+  near(column(matrices, 0, 3), [0.5, 0.5, 0.5], 'its height on the first row’s triangle', NEAR)
+  near(column(matrices, 0, 1), [0, Math.SQRT1_2, -Math.SQRT1_2], 'and its normal', NEAR)
 })
 
 test('a copy is kept where its bilinear weight lies in the range and is not below a number drawn', () => {
