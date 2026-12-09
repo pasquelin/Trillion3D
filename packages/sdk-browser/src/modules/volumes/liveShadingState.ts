@@ -469,20 +469,21 @@ export function landedInto<P>(
   scene: Pick<SceneState, 'closed'> | undefined,
   stage: PreparedPipeline<P>,
   into: (pipeline: P) => void,
-  told = false,
 ) {
-  stage.prepare().then(
-    () => {
-      if (scene?.closed) return
-      into(stage.get()!)
-      rt.run.gate.resourcesChanged(CAUSE.volumePrograms)
-    },
-    (error: unknown) => {
-      if (!told) rt.diag.diagnosticFailure('density-volume-program-failed', error)
-      // Within the wait of a refusal that may pass, `prepare` holds the retry the stage scheduled.
-      if (!stage.unavailable) landedInto(rt, scene, stage, into, true)
-    },
-  )
+  const attempt = (told: boolean): void =>
+    void stage.prepare().then(
+      () => {
+        if (scene?.closed) return
+        into(stage.get()!)
+        rt.run.gate.resourcesChanged(CAUSE.volumePrograms)
+      },
+      (error: unknown) => {
+        if (!told) rt.diag.diagnosticFailure('density-volume-program-failed', error)
+        // Within the wait of a refusal that may pass, `prepare` holds the retry the stage scheduled.
+        if (!stage.unavailable) attempt(true)
+      },
+    )
+  attempt(false)
 }
 
 /** Asks the compute pipelines of `made`'s kernels, of `module`, off the frame, each written into
