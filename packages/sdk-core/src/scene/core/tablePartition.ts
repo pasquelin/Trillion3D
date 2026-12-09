@@ -16,7 +16,6 @@ import { PARTITION_SCHEMES, type PartitionScheme } from '../../contracts/partiti
 import {
   eights,
   boxOfWords,
-  float64,
   hexes,
   isSlot,
   named,
@@ -27,6 +26,7 @@ import {
   type TableSlot,
 } from './tablePages.ts'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
+import { fromF64Hex } from '../../../../math/src/float/bits.ts'
 
 /** The version of the partition and of its pages this runtime reads: 17, whose objects that move
  *  take their HLOD layer, and 18, which adds several main grids (`PartitionGrid.main`); 15 and 16
@@ -262,15 +262,15 @@ export function tablePartition(root: TablePartitionRoot): TablePartition {
   const totals = new Map(listed.map(([mesh, total]) => [mesh, total]))
   const rows = new Map(listed.map(([mesh, , ...rungs]) => [mesh, rungs]))
   const parents = [...new Set(pages.flatMap((slot) => slot.parents))].sort((a, b) => a - b)
-  const cube = float64(root.cube)
+  const cube = fromF64Hex(root.cube)
   const mains = root.hlod.mains ?? 1
   const names = root.hlod.names
   const grids: PartitionGrid[] = root.hlod.grids.map((grid, at) => {
     const [priority, level, flags] = eights(grid.slice(32))
     return {
       ...(names && { name: names[at] }),
-      cell: float64(grid.slice(0, 16)),
-      range: float64(grid.slice(16, 32)),
+      cell: fromF64Hex(grid.slice(0, 16)),
+      range: fromF64Hex(grid.slice(16, 32)),
       priority,
       level,
       blocks: (flags & GRID_BLOCKS) !== 0,
@@ -283,8 +283,8 @@ export function tablePartition(root: TablePartitionRoot): TablePartition {
     grid === null
       ? null
       : {
-          x: float64(grid.slice(0, 16)),
-          z: float64(grid.slice(16, 32)),
+          x: fromF64Hex(grid.slice(0, 16)),
+          z: fromF64Hex(grid.slice(16, 32)),
           cells: eights(grid.slice(32))[0],
         },
   )
