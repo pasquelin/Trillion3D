@@ -5,6 +5,7 @@
 // `../../session/host/onDemandPolicy.test.ts`, `../../session/host/onDemandOwnAddress.test.ts`,
 // `../../session/host/onDemandKept.test.ts`).
 import type { TestContext } from 'node:test'
+import { forgetPolicy } from './policyRefusals.ts'
 
 /** An answer: a status, the network's failure, or a whole answer made from the request. */
 export type Answer = number | 'network' | ((url: string, init: RequestInit) => Response)
@@ -137,4 +138,23 @@ export function violation(blockedURI: string, disposition = 'enforce', directive
     violatedDirective: directive,
     disposition,
   })
+}
+
+/** A down network — every request fails — whose page policy, forgotten first, refuses the probes
+ *  `refused` names (every probe unless said), each violation fired a task later as the browser
+ *  fires it: the server's clock (`run`, `Math.random` at `random`) and the platform's hands. */
+export function refusedProbes(
+  t: TestContext,
+  refused: (probe: URL) => boolean = () => true,
+  random?: number,
+) {
+  forgetPolicy()
+  const { fire, state, back } = platform(t)
+  const { run, fetched } = server(t, ['network'], random)
+  fetched.mock.mockImplementation(async (url: string, init: RequestInit = {}) => {
+    if (init.cache === 'no-store' && refused(new URL(String(url))))
+      setTimeout(() => fire(violation(String(url))), 0)
+    throw new TypeError('Failed to fetch')
+  })
+  return { run, fire, state, back }
 }
