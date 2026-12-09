@@ -10,10 +10,7 @@ import {
   type WebgpuBindIdentity,
 } from '../../../../gpu/bind/bindIdentity.ts'
 import { retireOrDestroy } from '../../../../gpu/core/frameRetire.ts'
-import {
-  startedComputeKernel,
-  startedComputeStagesOver,
-} from '../../../../gpu/core/computeStages.ts'
+import { startedComputeKernel } from '../../../../gpu/core/computeStages.ts'
 import { oncePerDevice, oncePerDeviceKey } from '../../../../gpu/core/oncePerDevice.ts'
 import type { LightAtlasFormat } from '../../../../gpu/core/lightAtlasFormat.ts'
 import { skyLightReadBindEntries } from '../../../../modules/sky/read/engine.ts'
@@ -86,16 +83,14 @@ const listStages = oncePerDevice((device: GPUDevice) =>
 /** The trace's kernel over the graph masks `programs` its rays cut the surfaces by. */
 const traceStages = oncePerDeviceOverPrograms((device: GPUDevice, _key: 'trace', programs) => {
   const label = `${LABEL} trace ${sceneMaskKey(programs)}`
-  const layouts = [
-    device.createBindGroupLayout({ label, entries: hardwareTraceEntries() }),
-    device.createBindGroupLayout({ label, entries: hardwareTraceSceneEntries() }),
-  ]
-  return {
-    layouts,
-    stages: startedComputeStagesOver(device, label, layouts, hardwareTraceWgsl(programs), [
-      HARDWARE_TRACE_ENTRY,
-    ]),
-  }
+  return startedComputeKernel(
+    device,
+    label,
+    hardwareTraceEntries(),
+    hardwareTraceWgsl(programs),
+    [HARDWARE_TRACE_ENTRY],
+    [device.createBindGroupLayout({ label, entries: hardwareTraceSceneEntries() })],
+  )
 })
 
 /** The maker of the trace's kernel for a device, as the mask hold takes it (`maskHold.use`): one function a device, not one an image. */
