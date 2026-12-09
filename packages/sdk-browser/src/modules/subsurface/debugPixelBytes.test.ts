@@ -6,7 +6,8 @@ import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
-import { destroyRetired, openEncoder, retireDisposable } from '../../gpu/core/frameRetire.ts'
+import { retireDisposable } from '../../gpu/core/frameRetire.ts'
+import { givenBackWhole } from '../../gpu/core/givenBack.fixture.ts'
 import { createSubsurfaceDebugPixel } from './debugPixel.ts'
 
 test("the pixel reading's bytes are those the device made for it, given back at its retire", () => {
@@ -16,10 +17,5 @@ test("the pixel reading's bytes are those the device made for it, given back at 
   const pixel = createSubsurfaceDebugPixel(device)
   assert.ok(pixel.bytes > 0)
   assert.equal(pixel.bytes, ledger.bytes, 'its buffer and its staging, counted as made')
-  const room = ledger.room
-  const encoder = openEncoder(device, () => device.createCommandEncoder())
-  retireDisposable(device, pixel)
-  assert.equal(ledger.room - room, ledger.bytes, 'every byte given back to the room at once')
-  destroyRetired(device, encoder)
-  assert.equal(ledger.bytes, 0)
+  givenBackWhole(device, ledger, () => retireDisposable(device, pixel))
 })

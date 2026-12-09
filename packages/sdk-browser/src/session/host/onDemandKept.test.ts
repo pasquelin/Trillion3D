@@ -12,13 +12,17 @@ import { fetchFailed } from './onDemand.fixture.ts'
 
 const CHUNK = 'https://kept.example/dist/trillion3d-effectCode-X.js'
 
-/** The refusal of the effects family, every import failing, its chunk `at` the CDN bundle's where
- *  `bundled`; and the requests sent past the imports. */
-async function refused(t: Parameters<typeof server>[0], bundled: boolean) {
+/** The refusal of the effects family, every import failing as `failed` says of its address, its
+ *  chunk `at` the CDN bundle's where `bundled`; and the requests sent past the imports. */
+async function refused(
+  t: Parameters<typeof server>[0],
+  failed: (address?: string) => Error,
+  bundled: boolean,
+) {
   const { run, fetched } = server(t, [200])
   const code = onDemand(
     'effects',
-    (address?: string) => Promise.reject(fetchFailed(address ?? CHUNK)),
+    (address?: string) => Promise.reject(failed(address)),
     () => {},
   )
   if (bundled) code.at(CHUNK)
@@ -28,7 +32,7 @@ async function refused(t: Parameters<typeof server>[0], bundled: boolean) {
 }
 
 test('failing again at an address of its own, a module is absent or kept failed till a reload: said so, nothing more asked', async (t) => {
-  const { error, requests } = await refused(t, true)
+  const { error, requests } = await refused(t, (address) => fetchFailed(address ?? CHUNK), true)
   assert.match(
     error.message,
     /the effects family did not load: a module of this family failed to load: it is absent from the server, or the browser keeps its failed fetch until the page reloads/,
@@ -40,15 +44,8 @@ test('failing again at an address of its own, a module is absent or kept failed 
 })
 
 test('failing again with no address of its own, its chunk is at fault', async (t) => {
-  const { run } = server(t, [200])
-  const code = onDemand(
-    'effects',
-    () => Promise.reject(new TypeError('Importing a module script failed.')),
-    () => {},
-  )
-  const loaded = outcome(code.load())
-  await run(2_000, () => loaded.done)
-  const error = loaded.error as EngineError
+  const failed = () => new TypeError('Importing a module script failed.')
+  const { error } = await refused(t, failed, false)
   assert.doesNotMatch(error.message, /absent from the server, or the browser keeps/)
   assert.equal(error.details.maybeKept, undefined)
 })

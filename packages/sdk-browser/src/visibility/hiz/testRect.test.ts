@@ -42,32 +42,28 @@ for (const [name, [x0, y0, x1, y1], crosses, clipped] of RECTS)
     })
   })
 
-test('hizTestRect selects coarser mip for large footprint', () => {
+/** The whole of a `width` x `height` viewport of 6 levels tested: the level read and the texels its
+ *  footprint spans there, across and down. */
+function wholeViewport(width: number, height: number) {
   const into = new Int32Array(HIZ_TEST_VALUES)
-  const width = 33,
-    height = 19
-  const result = hizTestRect(0, 0, width - 1, height - 1, false, width, height, 6, into)
-  assert.equal(result, true)
-  assert.ok(into[0] > 0)
-  const mipScale = 2 ** into[0]
-  const mipWidth = Math.floor((width - 1) / mipScale) - Math.floor(0 / mipScale)
-  const mipHeight = Math.floor((height - 1) / mipScale) - Math.floor(0 / mipScale)
-  assert.ok(mipWidth < HIZ_KERNEL_TEXELS)
-  assert.ok(mipHeight < HIZ_KERNEL_TEXELS)
+  assert.equal(hizTestRect(0, 0, width - 1, height - 1, false, width, height, 6, into), true)
+  const scale = 2 ** into[0]
+  return {
+    level: into[0],
+    texels: [width, height].map((side) => Math.floor((side - 1) / scale) + 1),
+  }
+}
+
+test('hizTestRect selects coarser mip for large footprint', () => {
+  const { level, texels } = wholeViewport(33, 19)
+  assert.ok(level > 0)
+  assert.ok(texels.every((side) => side <= HIZ_KERNEL_TEXELS))
 })
 
 test('hizTestRect chooses finest mip whose footprint fits kernel', () => {
-  const into = new Int32Array(HIZ_TEST_VALUES)
-  const width = 64,
-    height = 64
-  const result = hizTestRect(0, 0, width - 1, height - 1, false, width, height, 6, into)
-  assert.equal(result, true)
-  assert.equal(into[0], 2)
-  const mipScale = 2 ** into[0]
-  const mipWidth = Math.floor((width - 1) / mipScale) - Math.floor(0 / mipScale) + 1
-  const mipHeight = Math.floor((height - 1) / mipScale) - Math.floor(0 / mipScale) + 1
-  assert.equal(mipWidth, 16)
-  assert.equal(mipHeight, 16)
+  const { level, texels } = wholeViewport(64, 64)
+  assert.equal(level, 2)
+  assert.deepEqual(texels, [16, 16])
 })
 
 /** A red quad filling the view and a small green one 2 m behind it, counted on a 32 x 32 view

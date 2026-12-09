@@ -1,6 +1,7 @@
 import type { Outline } from '../../../../sdk-core/src/world/effect/outline.ts'
 import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
+import { attachmentTexture } from '../../gpu/core/attachmentTexture.ts'
 import { OUTLINE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { OUTLINE_FORMAT, outlineBytes } from './outline/outlineTarget.ts'
 import {
@@ -76,13 +77,9 @@ function resizeScan(device: GPUDevice, programs: Programs, scan: Scan, w: number
   if (scan.texture) retire(device, scan.texture)
   scan.width = w
   scan.height = h
-  scan.texture = device.createTexture({
-    label: `${OUTLINE_PASS} scan`,
-    size: { width: w, height: h },
-    format: OUTLINE_FORMAT,
-    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-  })
-  scan.view = scan.texture.createView()
+  const made = attachmentTexture(device, `${OUTLINE_PASS} scan`, OUTLINE_FORMAT, w, h)
+  scan.texture = made.texture
+  scan.view = made.view
   scan.group = device.createBindGroup({
     layout: programs.scan,
     entries: sequentialEntries([scan.view]),

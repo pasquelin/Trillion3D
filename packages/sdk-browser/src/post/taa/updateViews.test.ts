@@ -2,6 +2,7 @@
 // shipped text.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { near } from '../../../../math/src/float/near.fixture.ts'
 import { wgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { taaResolveShader } from './resolveWgsl.ts'
@@ -11,12 +12,9 @@ const { rejectionShown } = shaderRun<{
   rejectionShown: (kept: number, magnified: number, offScreen: boolean) => number[]
 }>(UPDATE, ['rejectionShown'], {})
 
+/** Asserts `actual` is `expected` to 6 decimals (`near`). */
 const close = (actual: number[], expected: number[], what: string) =>
-  assert.deepEqual(
-    actual.map((v) => +v.toFixed(6)),
-    expected.map((v) => +v.toFixed(6)),
-    what,
-  )
+  near(actual, expected, what, 1e-6)
 
 test('the rejection view shows the shading rejection in red and the magnification in green, the share the blend applies in blue', () => {
   close(rejectionShown(1, 1, false), [1, 1, 1], 'kept whole: white')
@@ -41,7 +39,7 @@ test('its blue is the share the blend applies, as the view showed it in grey; it
   ] as const) {
     const minRejection = offScreen ? 1 : 1 - Math.min(kept, magnified)
     const applied = rejectionShown(kept, magnified, offScreen)[2]
-    assert.equal(+applied.toFixed(6), +(1 - minRejection).toFixed(6))
+    near(applied, 1 - minRejection, 'applied', 1e-6)
   }
   // Called in the view's branch alone: the beauty and every other view are the text they were.
   assert.match(

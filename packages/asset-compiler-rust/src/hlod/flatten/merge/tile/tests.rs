@@ -6,6 +6,7 @@ use super::square::{laid, piece, square_at, CORNERS};
 use super::{baked, Read};
 use crate::hlod::flatten::bake::sources::{Library, Sources};
 use crate::hlod::flatten::bake::Maps;
+use crate::tests::textures::previews_source::encode;
 use crate::trace::surface::material::NORMAL_SLOT;
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
@@ -16,11 +17,11 @@ const SIZE: usize = 8;
 
 /// A normal map whose every texel leans toward its own `+u`, (0.6, 0, 0.8), as its bytes hold it.
 fn leaning() -> Vec<u8> {
-    let mut png = Vec::new();
-    image::RgbaImage::from_pixel(4, 4, image::Rgba([204, 128, 229, 255]))
-        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
-        .expect("the map encodes");
-    png
+    encode(image::RgbaImage::from_pixel(
+        4,
+        4,
+        image::Rgba([204, 128, 229, 255]),
+    ))
 }
 
 /// The library of two materials wearing the map `png`: the first through the transform

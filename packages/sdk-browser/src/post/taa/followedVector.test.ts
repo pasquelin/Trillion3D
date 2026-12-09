@@ -5,6 +5,7 @@
 // scene's, the scene's else, the layer then told astray.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { near } from '../../../../math/src/float/near.fixture.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { reprojectShader } from './reprojectWgsl.ts'
 import { rejectShadingShader } from './rejectionWgsl.ts'
@@ -101,12 +102,9 @@ const HOLDING = { layersAt: () => [0.64, 0.64, 0.64, 1], composedAt: () => [0.68
 
 /** A render texel's motion in pixels as a device vector, `y` up (`screenVelocity`). */
 const device = ([x, y]: number[]) => [(2 * x) / W, (-2 * y) / W]
+/** Asserts `actual` is `expected` to 7 decimals (`near`). */
 const close = (actual: number[], expected: number[], what: string) =>
-  assert.deepEqual(
-    actual.map((v) => +v.toFixed(7)),
-    expected.map((v) => +v.toFixed(7)),
-    what,
-  )
+  near(actual, expected, what, 1e-7)
 
 /** The scene behind: still but for an opaque car moving 12 pixels an image right, three texels right
  *  of the pane's texel (7, 7). */
@@ -224,7 +222,7 @@ test('the motion view shows how far the vector the history follows moves a pixel
       wgslSource(rejectShadingShader('rgba8unorm')),
       ['analysisView'],
     ).analysisView(FIRST_ANALYSIS_VIEW + 3, [7, 7], 0, 0, 0, 0, 0, 0)[0]
-  assert.equal(+motion([1, 0, 0, 0]).toFixed(6), 0.5, "the cabin's 8 pixels of 16")
+  near(motion([1, 0, 0, 0]), 0.5, "the cabin's 8 pixels of 16", 1e-6)
   assert.ok(motion([0, 0, 0, 0]) < 0.01, 'where nothing moves, the still background')
   // On a grid of 2×2 the view's texel is a quad: the vector is its closest render texel's, the one
   // the rejection brings the quad's histories along (`quadClosest`).

@@ -17,10 +17,10 @@ import {
   draw,
   drawnAskingNone,
   litSession,
-  preparationWaiting,
   servedFamily,
   turn,
 } from '../../frame/slots/passSlot.fixture.ts'
+import { preparationWaiting } from '../../frame/slots/slotArrival.fixture.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { EXPOSURE_AT } from '../../post/exposure/frame.ts'
 import { EXPOSURE_BYTES, METER_LABEL } from '../../post/exposure/meterLayout.ts'
@@ -29,7 +29,12 @@ import { image, metersOf, readyDevice, viewOf } from '../../post/exposure/exposu
 import { AUTO_EXPOSURE_SLOT } from './engine.ts'
 import { loadAutoExposureCode } from './kit.fixture.ts'
 import { createAutoExposureGate } from './world/engine.ts'
-import { openedAfterStop, slotWorld, wordTurnsGate } from '../../session/world/slotWorld.fixture.ts'
+import {
+  openedAfterStop,
+  openedRunning,
+  slotWorld,
+  wordTurnsGate,
+} from '../../session/world/slotWorld.fixture.ts'
 import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
@@ -172,8 +177,7 @@ test('a session opened after the stop is told so, asks no code and measures noth
 test('the module on, the manual method set: nothing asked nor measured; the setting turned back, measured with no frame held', async (t) => {
   // The session's settings are what the world's registry resolved from every layer.
   const world = exposureWorld(t, { exposureMethod: 'manual' } as Partial<EngineContext>)
-  const session = world.open()
-  assert.equal(world.gate.drawn, true, 'the module runs')
+  const session = openedRunning(world)
   await drawnAskingNone(world.served, session)
   assert.deepEqual([measures(session), alive(session)], [0, 0])
   // The setting written back to the histogram, as the world's registry writes a session's context.

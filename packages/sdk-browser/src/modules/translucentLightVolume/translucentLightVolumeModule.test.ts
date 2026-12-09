@@ -24,8 +24,10 @@ import { loadTranslucentLightVolumeCode } from './kit.fixture.ts'
 import { volumeSession } from './volumeSession.fixture.ts'
 import {
   openedAfterStop,
+  openedRunning,
+  prepared,
   slotWorld,
-  turnedOnLater,
+  turnedOnAfterStop,
   wordTurnsGate,
 } from '../../session/world/slotWorld.fixture.ts'
 import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
@@ -65,9 +67,7 @@ test("the volume's word turns its world's gate and tells the world; a session op
 
 test('on: the volume built; off: all it holds given back, none built; on again: built', async (t) => {
   const world = volumeWorld(t)
-  const session = world.open()
-  world.served.open()
-  await session.backend.prepare()
+  const session = await prepared(world, world.open())
   await session.draw(3)
   assert.ok(session.volumeCommands() > 0, 'the volume built')
   assert.ok(session.alive() > 0, 'its textures held')
@@ -92,19 +92,13 @@ test('a session opened after the stop, its setting on, is told so, asks no code 
 test("the module on, the volume's setting off — as a saved scene, the page or the explorer wrote it: no volume asked nor made, as before the module", async (t) => {
   // The session's setting is what the world's registry resolved from every layer.
   const world = volumeWorld(t, { translucentLightVolume: false })
-  const session = world.open()
-  assert.equal(world.gate.drawn, true, 'the module runs')
+  const session = openedRunning(world)
   await drawnBuildingNone(world, session)
 })
 
 test('opened with the module off, turned on after its first image: no frame held, the volume built once its programs landed', async (t) => {
   const world = volumeWorld(t)
-  world.modules.page.set('translucentLightVolume', false)
-  const session = world.open()
-  world.served.open()
-  const turn = () => world.modules.page.set('translucentLightVolume', true)
-  await turnedOnLater(session, turn, () => session.volumeCommands() > 0)
-  assert.ok(session.volumeCommands() > 0, 'built once they landed')
+  await turnedOnAfterStop(world, 'translucentLightVolume', (opened) => opened.volumeCommands() > 0)
 })
 
 /** The sampled lighting on, the sun sampled too (with a sun alone and the directional lights left
@@ -118,19 +112,14 @@ const sampledVolumes = (session: ReturnType<typeof volumeSession>) =>
 
 test('on, the sampled lighting shares its samples with the volume', async (t) => {
   const world = volumeWorld(t, SAMPLED)
-  const session = world.open()
-  world.served.open()
-  await session.backend.prepare()
+  const session = await prepared(world, world.open())
   await drawnUntil(session, () => sampledVolumes(session) > 0)
   assert.ok(sampledVolumes(session) > 0, 'its samples drawn for it')
 })
 
 test('off, the sampled lighting samples nothing for the volume, as with its setting off', async (t) => {
   const world = volumeWorld(t, SAMPLED)
-  world.modules.page.set('translucentLightVolume', false)
-  const session = world.open()
-  world.served.open()
-  await session.backend.prepare()
+  const session = await prepared(world, openedAfterStop(world, 'translucentLightVolume'))
   await drawnUntil(session, () => sampledVolumes(session) > 0)
   assert.equal(sampledVolumes(session), 0, 'no sample drawn for it')
 })
@@ -149,9 +138,7 @@ const sampledGrids = (session: ReturnType<typeof volumeSession>) => liveGrids(se
  *  sampled: the world, the session and the grids sampled then. */
 async function ownCellsSampled(t: TestContext) {
   const world = volumeWorld(t, OWN_SAMPLES)
-  const session = world.open()
-  world.served.open()
-  await session.backend.prepare()
+  const session = await prepared(world, world.open())
   await drawnUntil(session, () => sampledGrids(session) > 0)
   const own = liveGrids(session)
   assert.ok(own.length > 0, "the volume's own cells sampled")
@@ -207,8 +194,7 @@ test("turned on after the first image, its code here: no frame held, its program
   world.served.open()
   // The code here before: its arrival tells nothing, so what draws the view again is the landing.
   await world.served.demand.load()
-  world.modules.page.set('translucentLightVolume', false)
-  const session = world.open()
+  const session = openedAfterStop(world, 'translucentLightVolume')
   await session.backend.prepare()
   await session.draw(2)
   // The view probes' own ramp, which reads nothing of the volume: the world's probes rigged, their

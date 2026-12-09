@@ -10,7 +10,6 @@ import { resolveWorldStreaming } from '../../../../sdk-core/src/contracts/worldS
 import type { PlacementRows } from '../../placement/rows/rows.ts'
 import {
   cellUrl,
-  cutStandIn,
   io,
   noBudget,
   opened,
@@ -21,6 +20,7 @@ import {
 } from './cells.fixture.ts'
 import type { PartitionFeed } from './sourceFeed.ts'
 import { sourceAt } from './sourceSet.fixture.ts'
+import { farCell } from './farCell.fixture.ts'
 import { createStreamingSource } from './source.ts'
 import { createSlowStreaming } from './slowStreaming.ts'
 
@@ -235,17 +235,9 @@ test('a cell its sources only load is placed and draws nothing; one a source act
 
 test('a cell its sources only load holds no image back: the cells a source activates block alone', async () => {
   // The eye on the far cell, whose grid blocks; one cell loads at once at most, unless a load blocks.
-  const { cells, bytes } = await sizedWhole(world(0, null, [], [6000, 6000, 12000], [0]))
-  const { port, asked } = io(bytes)
-  port.world = cutStandIn()
   // The camera only loads; a source activates, far from every cell.
-  port.streaming = resolveWorldStreaming({
-    worldStreamingMaxLoadingCells: 1,
-    worldStreamingTargetState: 'loaded',
-  })
-  port.partition = { revision: 0, sources: [sourceAt(-1e6, 0, 0)] }
-  await settled(cells, [5000, 0, 0], port, noBudget)
-  const files = [...new Set(asked.map((url) => url.split('/').at(-1)))]
+  const far = { revision: 0, sources: [sourceAt(-1e6, 0, 0)] }
+  const { cells, files } = await farCell([0], { worldStreamingTargetState: 'loaded' }, far)
   assert.deepEqual(files, ['far.json'], 'no load blocks: the cap holds')
   assert.equal(cells.blocking, false)
 })

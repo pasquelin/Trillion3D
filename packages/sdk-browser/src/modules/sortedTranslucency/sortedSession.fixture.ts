@@ -11,6 +11,7 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { BLEND_SAMPLED_TEXTURES_ALL } from '../../gpu/core/stageLimits.fixture.ts'
 import { disposeQuadRun, quadScene } from '../../frame/backend/testScenes.fixture.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
+import { drawnUnder } from '../../frame/slots/passSlot.fixture.ts'
 import { createWebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { webgpuPagesEngine } from '../../frame/backend/pages.ts'
 import type { EngineContext } from '../../session/engine/types.ts'
@@ -79,12 +80,7 @@ export function sortedSession(context: Partial<EngineContext> = {}) {
     /** The compiles the frames wait for, by label, on the session's own handle of the device. */
     waitedFor: () => heldCompiles(rt.gpu.device),
     /** `count` images drawn and flushed, the camera a step further along X at each. */
-    async draw(count: number) {
-      for (let image = 0; image < count; image++) {
-        backend.render(cameraAt(++shown * 0.01, 5))
-        await backend.flush()
-      }
-    },
+    draw: (count: number) => drawnUnder(backend, count, () => cameraAt(++shown * 0.01, 5)),
     close: () => disposeQuadRun(backend, fixture),
   }
 }

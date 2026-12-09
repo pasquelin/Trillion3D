@@ -7,6 +7,12 @@ import { LIGHT_CHANNELS_SHIFT, type SceneLight } from './contracts.ts'
  *  words of the same buffer. */
 export const kindWord = (store: SceneLightStore, id: string) =>
   new Uint32Array(store.packed.buffer)[baseOf(store.slotOf(id)) + LIGHT_FIELD.kind]!
+/** The four contact lanes of light `id` as the store packs them (`LIGHT_FIELD.contactGi`): the
+ *  length, the casting and non-casting intensities, the indirect factor. */
+export const contactLanes = (store: SceneLightStore, id: string) => {
+  const at = baseOf(store.slotOf(id)) + LIGHT_FIELD.contactGi
+  return [...store.packed.slice(at, at + 4)]
+}
 /** The rank and the flags of a kind word: the bits under the channels. */
 export const rankAndFlags = (word: number) => word % 2 ** LIGHT_CHANNELS_SHIFT
 
