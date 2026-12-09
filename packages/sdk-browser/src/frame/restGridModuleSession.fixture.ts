@@ -81,7 +81,7 @@ export function memberSession(
   context: Partial<EngineContext>,
   later = false,
 ) {
-  const members = [MEMBERS.floor(), MEMBERS.caster()]
+  const members: GridMember[] = [MEMBERS.floor(), MEMBERS.caster()]
   if (present) members.push(member())
   const session = gridModuleSession(members, settings, context, later)
   const { backend, context: opened } = session
