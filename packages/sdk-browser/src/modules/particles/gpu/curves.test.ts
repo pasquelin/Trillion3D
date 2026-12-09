@@ -14,6 +14,7 @@ import {
   ParticleEmitter,
   type ParticleSpawn,
 } from '../../../../../sdk-core/src/modules/particles/emitter.ts'
+import { quadsOf } from '../../../../../math/src/sequence/lists.fixture.ts'
 
 const near = (a: number, b: number, tolerance = 1e-5) => Math.abs(a - b) <= tolerance
 const baked = (spawn: ParticleSpawn) =>
@@ -78,9 +79,7 @@ function drawn(spawn: ParticleSpawn, life: number, corner = 3) {
     },
     [particle],
     {
-      tables: Array.from({ length: CURVE_FLOATS / 4 }, (_, i) => [
-        ...table.subarray(i * 4, i * 4 + 4),
-      ]),
+      tables: quadsOf(table),
     },
   )
   const { vs } = shaderRun<{ vs: (v: number, i: number) => { local: number[]; color: number[] } }>(
