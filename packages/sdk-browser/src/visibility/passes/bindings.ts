@@ -1,7 +1,7 @@
 import { uniformStride } from '../../session/memory/pools.ts'
 import { visBindEntries, type VisBindResources } from '../../gpu/bind/bindEntries.ts'
 import { liveResources } from '../../gpu/bind/liveEntries.ts'
-import { liveGraphFrame } from '../../gpu/bind/shadeBindings.ts'
+import { liveGraphFrame } from '../../frame/render/graphFrame.ts'
 import { noiseViewOn } from '../../gpu/noise/blueNoiseTextures.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 
