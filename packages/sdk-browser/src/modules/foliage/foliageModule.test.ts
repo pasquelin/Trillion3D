@@ -13,10 +13,9 @@ import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { families } from '../../session/host/families.ts'
 import { createWorldSettings } from '../../session/world/settings.ts'
-import { registerWorld } from '../../session/world/session.ts'
+import { registeredWorld } from '../../session/world/registeredWorld.fixture.ts'
 import { createWorldModules } from '../../session/world/worldModules.ts'
 import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
-import type { WorldParts } from '../../session/world/worldParts.ts'
 import { keptCopies } from '../../session/world/models/copyData.ts'
 import { placedCopies } from '../../session/world/models/modelCopies.fixture.ts'
 import { loadedModel, meshLinks } from '../../session/world/models/models.fixture.ts'
@@ -29,9 +28,8 @@ import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts
 
 await families.modelCopies.load()
 
-/** A world over the scene `scene` — its settings, its modules over the foliage's life, the models
- *  its scene holds (`held`) —, registered as a world is: its scene names it, and its word is its
- *  modules' (`world.modules`). */
+/** A world over the scene `scene` (`registeredWorld`): its settings, its modules over the foliage's
+ *  life, the models its scene holds (`held`). */
 function foliageWorld(t: TestContext, scene: object) {
   const settings = createWorldSettings()
   const held = new Set<LoadedModel>()
@@ -42,15 +40,8 @@ function foliageWorld(t: TestContext, scene: object) {
     () => false,
     offBy,
   )
-  const modules = createWorldModules({
-    canvas: {} as never,
-    changed: () => {},
-    lives: { foliage: life },
-  })
-  t.after(() => modules.dispose())
-  const parts = { switches: { settings } } as unknown as WorldParts
-  const access = { session: () => null, last: () => null, awaitPages: async () => {}, parts }
-  registerWorld({ scene, modules: modules.page }, access)
+  const parts = { switches: { settings } }
+  const modules = registeredWorld(t, scene, { lives: { foliage: life }, parts })
   return { settings, held, modules }
 }
 
@@ -62,15 +53,10 @@ test('the foliage module is on by default, with no part; the foliage’s setting
 test('a call that needs the foliage is refused while it is off, naming how to switch it on', () => {
   assert.doesNotThrow(() => refuseModuleOff('model.surface()', 'foliage', undefined), 'no world')
   const off = { state: () => ({ enabled: false, by: 'page' as const, parts: {} }) }
-  assert.throws(
-    () => refuseModuleOff('model.surface()', 'foliage', off),
-    (error: unknown) => {
-      const { code, message } = error as { code: string; message: string }
-      assert.equal(code, 'MODULE_OFF')
-      assert.match(message, /world\.modules\.set\('foliage', true\)/)
-      return true
-    },
-  )
+  assert.throws(() => refuseModuleOff('model.surface()', 'foliage', off), {
+    code: 'MODULE_OFF',
+    message: /model\.surface\(\).*world\.modules\.set\('foliage', true\)/,
+  })
 })
 
 test('off, the copies that scale with the density are drawn none and written again; on, drawn at the density; the others whatever it says', (t) => {

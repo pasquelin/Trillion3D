@@ -10,6 +10,7 @@ import { shiningSunSlot } from '../../../frame/backend/state/lights.ts'
 import { forgetGroup, heldGroup, type HeldGroup } from '../../../gpu/bind/bindIdentity.ts'
 import { computeUniformEntry } from '../../../gpu/core/computeBindings.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
+import { attachmentTexture } from '../../../gpu/core/attachmentTexture.ts'
 import { oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
 import { oncePerSharedDevice } from '../../../gpu/core/deviceTenure.ts'
 import { standInTexture } from '../../../gpu/core/standIns.ts'
@@ -298,14 +299,16 @@ function volumeCells(rt: WebgpuPagesRuntime, cell: number, slices: number): Vec3
 function fitTexture(state: SunFog, side: number) {
   if (state.texture && state.side === side) return state.view!
   if (state.texture) retire(state.device, state.texture)
-  state.texture = state.device.createTexture({
-    label: 'Trillion3D fog sun light pattern',
-    size: [side, side],
-    format: SUN_FOG_FORMAT,
-    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-  })
+  const made = attachmentTexture(
+    state.device,
+    'Trillion3D fog sun light pattern',
+    SUN_FOG_FORMAT,
+    side,
+    side,
+  )
+  state.texture = made.texture
   state.side = side
-  return (state.view = state.texture.createView())
+  return (state.view = made.view)
 }
 
 /** The buffer for a sun's block and its material's of `bytes`, made again when it grows. */

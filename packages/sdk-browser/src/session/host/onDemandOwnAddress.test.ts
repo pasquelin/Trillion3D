@@ -2,7 +2,7 @@
 // (#1635): a family whose chunk the CDN bundle names (`at`) is asked again at an address of that
 // chunk's own, by a fragment the server never sees; one the bundle does not name is asked again as
 // it is, its import left to the bundler that made it.
-import test from 'node:test'
+import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import type { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { onDemand } from './onDemand.ts'
@@ -39,15 +39,16 @@ test('a bundle chunk whose failure the browser keeps lands once the network is b
   assert.notEqual(again.hash, '', 'by a fragment the server never sees')
 })
 
-test('an unbundled chunk whose error names its URL is asked at an address of its own', async (t) => {
-  const url = 'https://vite.example/assets/catalogueCode-abc.js'
+/** The catalogue's code whose first import throws `error` and the next lands, loaded: asserted
+ *  landed; the addresses its imports were asked at. */
+async function failedOnce(t: TestContext, error: () => Error) {
   const { run } = server(t, [200])
   const asked: (string | undefined)[] = []
   const code = onDemand(
     'ragdoll catalogue',
     async (address?: string) => {
       asked.push(address)
-      if (asked.length === 1) throw fetchFailed(url)
+      if (asked.length === 1) throw error()
       return { name: 'ragdoll catalogue' }
     },
     () => {},
@@ -55,25 +56,18 @@ test('an unbundled chunk whose error names its URL is asked at an address of its
   const loaded = outcome(code.load())
   await run(1_000, () => loaded.done)
   assert.deepEqual(loaded.value, { name: 'ragdoll catalogue' })
+  return asked
+}
+
+test('an unbundled chunk whose error names its URL is asked at an address of its own', async (t) => {
+  const url = 'https://vite.example/assets/catalogueCode-abc.js'
+  const asked = await failedOnce(t, () => fetchFailed(url))
   assert.equal(asked[0], undefined)
   assert.ok(asked[1]?.startsWith(`${url}#`), `the URL its error named, of its own: ${asked[1]}`)
 })
 
 test('an unbundled chunk whose error names no URL is asked again as it is', async (t) => {
-  const { run } = server(t, [200])
-  const asked: (string | undefined)[] = []
-  const code = onDemand(
-    'ragdoll catalogue',
-    async (address?: string) => {
-      asked.push(address)
-      if (asked.length === 1) throw SAFARI()
-      return { name: 'ragdoll catalogue' }
-    },
-    () => {},
-  )
-  const loaded = outcome(code.load())
-  await run(1_000, () => loaded.done)
-  assert.deepEqual([loaded.value, asked], [{ name: 'ragdoll catalogue' }, [undefined, undefined]])
+  assert.deepEqual(await failedOnce(t, SAFARI), [undefined, undefined])
 })
 
 test('an address of its own is kept from round to round, a new one made only after it failed', async (t) => {

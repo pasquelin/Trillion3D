@@ -28,19 +28,15 @@ import {
 import { combineOf, type Scene, type Settings } from './reference.fixture.ts'
 import { horizonCombineShader, horizonShapeOf } from './searchWgsl.ts'
 import { readOr0, spatialOf, temporalOf, upsampleOf, type Texels } from './filters.fixture.ts'
+import { fieldsByName } from '../../../gpu/core/fieldLayout.fixture.ts'
 
 /** The uniform of a pass as the shader reads it: each `vec4f` an array by name, the matrix a `Mat`. */
 function uniformOf(pass: HorizonPass, s: Settings, rank: number, frame: HorizonFrame) {
   const words = new Float32Array(HORIZON_PARAMS.words)
   writeHorizonParams(words, pass, s, { ...imageOf(rank), frame: rank }, frame, createDepthTerms())
-  return Object.fromEntries(
-    Object.entries(HORIZON_PARAMS.at).map(([name, word]) => [
-      name,
-      name === 'clip'
-        ? new Mat(Array.from(words.slice(word, word + 16)))
-        : Array.from(words.slice(word, word + 4)),
-    ]),
-  )
+  return fieldsByName(HORIZON_PARAMS.at, words, {
+    clip: (word) => new Mat(Array.from(words.slice(word, word + 16))),
+  })
 }
 
 /** What a run of the chain is given: the image's rank, the history (a texture of this pass's size, or none) and the camera's motion. */

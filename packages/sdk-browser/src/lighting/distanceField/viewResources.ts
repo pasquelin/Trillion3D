@@ -40,12 +40,14 @@ export function viewResources<Sizes extends Record<string, number> = Record<stri
       size: readonly number[],
       format: GPUTextureFormat,
       usage: number,
+      mipLevelCount = 1,
     ): ViewTexture {
       const gpu = device.createTexture({
         label: `${label} ${name}`,
         size: [Math.max(size[0], 1), Math.max(size[1], 1)],
         format,
         usage,
+        mipLevelCount,
       })
       made.push(gpu)
       return { texture: gpu, view: gpu.createView() }

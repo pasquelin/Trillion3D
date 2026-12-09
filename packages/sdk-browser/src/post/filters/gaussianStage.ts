@@ -1,5 +1,5 @@
 import type { GaussianBlurValues } from '../../../../sdk-core/src/contracts/gaussianBlurRules.ts'
-import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
+import { sequentialGroup } from '../../gpu/core/computeBindings.ts'
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
 import { filterPrograms } from './filterPrograms.ts'
 import { createBlurUniforms, NO_CROSS, WHITE } from './blurUniforms.ts'
@@ -67,15 +67,12 @@ function createBlurPasses(device: GPUDevice, targets: GaussianTargets) {
   const identity = createWebgpuBindIdentity(1)
   let groups: GPUBindGroup[] = []
   const group = (view: GPUTextureView, uniform: GPUBuffer, added: GPUTextureView) =>
-    device.createBindGroup({
-      layout: programs.layouts.blur,
-      entries: sequentialEntries([
-        view,
-        programs.clamped,
-        { buffer: uniform, size: BLUR_BYTES },
-        added,
-      ]),
-    })
+    sequentialGroup(device, programs.layouts.blur, [
+      view,
+      programs.clamped,
+      { buffer: uniform, size: BLUR_BYTES },
+      added,
+    ])
   return {
     /** Draws both passes over `filter` with the passes' `uniforms`, the first over `corner` of its
      *  target, adding `extra` to the second's sum. */

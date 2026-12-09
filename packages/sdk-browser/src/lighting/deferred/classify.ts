@@ -1,7 +1,11 @@
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { dispatchOn, stageOver } from '../../gpu/core/computeStages.ts'
-import { computeBufferEntry, computeTextureEntry } from '../../gpu/core/computeBindings.ts'
+import {
+  computeBufferEntry,
+  computeTextureEntry,
+  sequentialEntries,
+} from '../../gpu/core/computeBindings.ts'
 import { TILE_CLASSIFICATION_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { createPassGroup } from './passGroup.ts'
 import { TILE_ARGS_BYTES, tileListBytes, tilesAcross } from './tileClass.ts'
@@ -79,12 +83,9 @@ export function createTileClassification(device: GPUDevice, failed: (error: unkn
     ) {
       const held = listed()
       encoder.clearBuffer(draws)
-      const bound = group.get([words, view, draws, held], () => [
-        { binding: 0, resource: words },
-        { binding: 1, resource: { buffer: view } },
-        { binding: 2, resource: { buffer: draws } },
-        { binding: 3, resource: { buffer: held } },
-      ])
+      const bound = group.get([words, view, draws, held], () =>
+        sequentialEntries([words, { buffer: view }, { buffer: draws }, { buffer: held }]),
+      )
       // Asked where the deferred lighting is made, before any frame: a skip leaves the draws cleared, so
       // the lit passes draw nothing (no state moves on).
       const pass = encoder.beginComputePass(descriptor)
