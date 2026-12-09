@@ -8,7 +8,7 @@ import { assertProgramAssembles } from '../../../gpu/core/wgslNames.fixture.ts'
 import { withinDefaults } from '../../../gpu/core/stageLimits.fixture.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import type { Vec3 } from '../../../../../math/src/vector/vectorTuple.ts'
-import { SELF_INTERSECTION } from '../../../lighting/surfaceAtlas/lighting/layout.ts'
+import { sceneTraceAvoidWgsl } from '../../../lighting/rays/sceneTrace/avoidWgsl.ts'
 import { IMAGE_READS } from './imageReads.fixture.ts'
 import { viewProbeFlags } from './modeFlags.ts'
 import { VIEW_PROBE_FLAGS } from '../../../lighting/bounce/screen/viewProbeLayout.ts'
@@ -160,23 +160,7 @@ test('the ray starts off the surface along its normal by the normal bias, the no
   )
 })
 
-test('the self-intersection modes: 0 culls the back faces, 1 traces again once, 2 passes the near hits', () => {
-  assert.deepEqual(SELF_INTERSECTION, { cull: 0, retrace: 1, skip: 2 })
-  for (const [name, value] of [
-    ['ST_AVOID_CULL', 0],
-    ['ST_AVOID_RETRACE', 1],
-    ['ST_AVOID_SKIP', 2],
-  ] as const)
-    assert.match(PROGRAM, new RegExp(`const ${name}:u32=${value}u;`))
-  assert.match(PROGRAM, /if\(avoid==ST_AVOID_CULL\)\{flags\|=ST_CULL_BACK;\}/)
-  assert.match(PROGRAM, /if\(avoid>=ST_AVOID_SKIP\)\{flags\|=ST_SKIP_NEAR;\}/)
-  assert.match(PROGRAM, /if\(avoid!=ST_AVOID_RETRACE\|\|!hit\.hit\|\|trace==1u\)\{break;\}/)
-  assert.match(
-    PROGRAM,
-    /hit\.distance<stParams\.skipTwoSidedDistance\)\{past=hit\.distance\+0\.01\/100\.0;\}/,
-  )
-  assert.match(
-    PROGRAM,
-    /!hit\.frontFace&&hit\.distance<stParams\.skipBackFaceDistance\)\{past=stParams\.skipBackFaceDistance;\}/,
-  )
+test('the self-intersection modes are the shared avoiding ray’s (`sceneTraceAvoidWgsl`), over the scene’s group', () => {
+  const { group, first } = TRACE_TRACED_SCENE
+  assert.ok(PROGRAM.includes(sceneTraceAvoidWgsl(group, first).text))
 })
