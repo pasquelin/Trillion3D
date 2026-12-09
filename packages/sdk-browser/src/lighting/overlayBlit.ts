@@ -1,5 +1,6 @@
 import { postSamplers } from '../gpu/core/postSamplers.ts'
 import { oncePerDevice } from '../gpu/core/oncePerDevice.ts'
+import { pipelineGroup } from '../gpu/core/computeBindings.ts'
 import { fullscreenDescriptor, preparedPipeline } from './deferred/fullscreen.ts'
 import { DISPLAY_FORMAT } from '../scene/targetFormats.ts'
 import { BLIT_WGSL } from './overlayWgsl.ts'
@@ -34,13 +35,7 @@ export interface OverlayRect {
 
 /** The bindings of `overlay`, a texture of the size of the rectangle it is laid over, made again only when the texture is. */
 export const overlayGroup = (device: GPUDevice, overlay: GPUTextureView) =>
-  device.createBindGroup({
-    layout: overlayBlit(device).get()!.getBindGroupLayout(0),
-    entries: [
-      { binding: 0, resource: overlay },
-      { binding: 1, resource: postSamplers(device).clamped },
-    ],
-  })
+  pipelineGroup(device, overlayBlit(device).get()!, [overlay, postSamplers(device).clamped])
 
 /** The part of `rect` the display of `size` holds, none where it holds nothing: the rectangle itself where it fits whole. A picture drawn for the
  *  rectangle is drawn for this part alone, so a texel falls on a pixel. */
