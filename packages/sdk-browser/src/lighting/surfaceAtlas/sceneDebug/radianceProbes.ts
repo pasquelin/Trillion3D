@@ -7,7 +7,11 @@ import {
 import { preparedComputeStage } from '../../../gpu/core/computeStages.ts'
 import { lightAtlasSampleType, type LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import { oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
-import { preparedPipeline, UNCULLED_TRIANGLES } from '../../deferred/fullscreen.ts'
+import {
+  loadedColourTarget,
+  preparedPipeline,
+  UNCULLED_TRIANGLES,
+} from '../../deferred/fullscreen.ts'
 import { toneReadEntries } from '../../toneLutRead.ts'
 import { DISPLAY_FORMAT } from '../../../scene/targetFormats.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
@@ -323,12 +327,7 @@ const levelShown = (view: ProbeDebug, level: number) =>
 
 /** The passes of the spheres: their descriptors, the draw's one attachment rewritten at each image. */
 const LIST_PASS: GPUComputePassDescriptor = { label: `${LABEL} list` }
-const drawAttachment: GPURenderPassColorAttachment = {
-  view: undefined as unknown as GPUTextureView,
-  loadOp: 'load',
-  storeOp: 'store',
-}
-const DRAW_PASS: GPURenderPassDescriptor = { label: LABEL, colorAttachments: [drawAttachment] }
+const { target: drawAttachment, descriptor: DRAW_PASS } = loadedColourTarget(LABEL)
 
 /** Draws the spheres of `view` over `target` (`size` display pixels) seen through `viewProjection`; whether it did. Each shown level's
  *  probes listed, then drawn, in one pass each: nothing made at an image whose levels and resources stand. */
