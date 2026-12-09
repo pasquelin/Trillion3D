@@ -15,6 +15,7 @@ import {
   type AmbientOcclusionOptions,
 } from '../../../../sdk-core/src/contracts/ambientOcclusionOptions.ts'
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
+import { fieldsByName } from '../../gpu/core/fieldLayout.fixture.ts'
 
 export const WIDTH = 64
 export const HEIGHT = 36
@@ -129,12 +130,7 @@ export function uniformOf(
 ) {
   const words = new Float32Array(AO_PARAMS.words)
   writeAoParams(words, aoPasses(levels, smooth)[at], settings, image, createDepthTerms())
-  return Object.fromEntries(
-    Object.entries(AO_PARAMS.at).map(([name, word]) => [
-      name,
-      Array.from(words.slice(word, word + 4)),
-    ]),
-  )
+  return fieldsByName(AO_PARAMS.at, words)
 }
 
 /** What the textures a pass reads hold, besides the surfaces and the pyramid: the setup texture's texels (rgba,
