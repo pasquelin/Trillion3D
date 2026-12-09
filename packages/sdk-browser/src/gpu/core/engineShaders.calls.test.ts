@@ -43,9 +43,8 @@ const pathOf = (href: string) => href.slice(SOURCE.href.length)
  *  layout, and every generator they import must be. The page's compiler compiles the WGSL its
  *  module hands it, the native compiler's, which naga validates in the compiler's own tests
  *  (`asset-compiler-rust`). A graph's preview compiles the program `previewProgram` builds for its
- *  node (`engineShaders.preview.fixture.ts`). The sampled lights hand their stages' texts to the
- *  maker `stageMakerOf` returns for a device, a value the reader does not follow to its calls:
- *  every generator they import must be on the list. A function that compiles a text it is handed
+ *  node (`engineShaders.preview.fixture.ts`). The sampled lights' stage maker (`stageMaker.ts`)
+ *  compiles the texts its returned maker is handed. A function that compiles a text it is handed
  *  as a parameter needs no place here: it is a way, read at its calls. */
 const HANDED_IN = new Set([
   'gpu/core/shaderModule.ts',
@@ -88,8 +87,11 @@ const HANDED_IN = new Set([
   'modules/shadows/pagedShadow/render/renderPipes.ts',
   'modules/displacement/shadows/shadowPrograms.ts',
   'modules/particles/gpu/particleStep.ts',
-  'modules/sampledLights/sampledLights.ts',
+  'modules/sampledLights/stageMaker.ts',
 ])
+/** The files that hand texts to a maker value (`stageMakerOf`'s), which the reader does not follow
+ *  to its calls: every generator they import must be on the list, their other calls read as any. */
+const FEEDS_A_MAKER = new Set(['modules/sampledLights/sampledLights.ts'])
 
 test('the list holds the text of every call that compiles a module', () => {
   // A pass added without its text on the list would escape the sweep without a word. What a call
@@ -99,12 +101,13 @@ test('the list holds the text of every call that compiles a module', () => {
   for (const file of FILES) {
     const path = pathOf(file),
       text = read(file)
-    if (HANDED_IN.has(path)) {
+    const handedIn = HANDED_IN.has(path)
+    if (handedIn || FEEDS_A_MAKER.has(path)) {
       // Its texts come from generators: each one it imports from a WGSL module is on the list.
       for (const [, list] of text.matchAll(/import\s*\{([^}]*)\}\s*from\s*'[^']*Wgsl\.ts'/g))
         for (const name of list.match(/\w+(?:Wgsl|_WGSL|Kernels)\b/g) ?? [])
           if (!LISTED.has(reader.bindingOf(file, name))) unlisted.push(`${path}: ${name}`)
-      continue
+      if (handedIn) continue
     }
     for (const call of reader.callsOf(file, WAYS)) {
       const handed = textOf(call)
