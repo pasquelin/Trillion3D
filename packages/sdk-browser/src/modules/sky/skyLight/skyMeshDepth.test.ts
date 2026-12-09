@@ -96,7 +96,7 @@ async function fogged(depthBuffer: boolean, atmosphere = true) {
   const encoder = device.createCommandEncoder()
   for (let face = 0; face < CUBE_FACES; face++)
     meshes.copyIn(encoder, face, lit, [8, 8], [8, 8], depthBuffer ? depthImage : undefined)
-  await turns(3)
+  await turns(1)
   for (let face = 0; face < CUBE_FACES; face++)
     meshes.copyIn(encoder, face, lit, [8, 8], [8, 8], depthBuffer ? depthImage : undefined)
   commitSubmitted(encoder)
