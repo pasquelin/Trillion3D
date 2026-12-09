@@ -15,7 +15,8 @@ import {
   computeTextureEntry,
   COMPUTE,
 } from '../../gpu/core/computeBindings.ts'
-import { moduleStageOver, stageOver, startedComputeStage } from '../../gpu/core/computeStages.ts'
+import { startedComputeStage } from '../../gpu/core/computeStages.ts'
+import { stageMakerOf, type StageMaker } from './stageMaker.ts'
 import { storageBuffer } from '../../gpu/core/storageBuffer.ts'
 import { swappedPipeline, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
@@ -1065,15 +1066,6 @@ function createSamplingCache(device: GPUDevice, stage: StageMaker, front: boolea
 }
 
 type Layouts = ReturnType<typeof makeLayouts>
-/** A stage's shader: a module shared between stages, or the code of its own, labelled as the stage. */
-type StageMaker = (
-  layout: GPUBindGroupLayout,
-  source: GPUShaderModule | string,
-  entry: string,
-  label: string,
-  constants?: Record<string, number>,
-) => Stage
-
 /** Everything a kit holds for a device: its pipelines, its groups, the sampling's family and what the last image left. */
 interface Kit {
   device: GPUDevice
@@ -2409,19 +2401,6 @@ function encodeImage(
   letGoContext(c)
   return samplesOf(state, g, r, current)
 }
-
-/** The maker of a device's stages over one group each: started at once, prepared off the frame and
- *  swapped in by the images that bind them (`imageReady`), `failed` hearing a compile that failed. */
-const stageMakerOf =
-  (device: GPUDevice, failed: (error: unknown) => void): StageMaker =>
-  (layout, source, entry, label, constants) => {
-    const made =
-      typeof source === 'string'
-        ? stageOver(device, [layout], source, entry, label, constants)
-        : moduleStageOver(device, [layout], source, entry, label, constants)
-    made.prepare().catch(failed)
-    return made
-  }
 
 /** The kit's stages made at their first ask (`Kit.spatialDebug`, `spatialClosures`, `complexity`),
  *  and `release`, which gives the light complexity's resources back, retired. */
