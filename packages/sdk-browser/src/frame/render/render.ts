@@ -59,7 +59,7 @@ export function renderWebgpuPages(rt: WebgpuPagesRuntime, camera: ViewCamera, as
  *  capture held it. */
 function heldByCapture(rt: WebgpuPagesRuntime) {
   const { run, capture } = rt
-  if (!capture.capturing || capture.surfaceRenderAllowed || run.lost || rt.context.signal?.aborted)
+  if (!capture.capturing || capture.surfaceRenderAllowed || run.lost || rt.signal.aborted)
     return false
   if (rt.views.active === rt.views.main) tellOwedShown(run)
   captureDrawing(capture)
@@ -131,7 +131,7 @@ function enterImage(rt: WebgpuPagesRuntime, camera: ViewCamera, aspect: number |
   const { run, gpu, context } = rt,
     { source } = rt.setup,
     gpuDevice = gpu.device
-  if (context.signal?.aborted) context.signal.throwIfAborted()
+  rt.signal.throwIfAborted()
   if (run.lost) throw new Error('WEBGPU_LOST')
   if (!gpuDevice || !gpu.cache) throw new Error('WEBGPU_UNAVAILABLE')
   rt.timing.marks.preStart = cpuNow()
