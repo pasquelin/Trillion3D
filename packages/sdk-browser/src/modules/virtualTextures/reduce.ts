@@ -17,7 +17,7 @@ import type { WebgpuTileAtlas } from '../../materials/virtual/atlas/atlasTypes.t
 import { GATHER_WGSL, REDUCE_WGSL, REDUCE_WORKGROUP } from './reduceWgsl.ts'
 import { listSwapped, started } from '../../lighting/deferred/fullscreen.ts'
 import type { LandingGate } from '../../lighting/deferred/compileLedger.ts'
-import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
+import { moduleStageOver } from '../../gpu/core/computeStages.ts'
 import { TEXTURE_FEEDBACK_REDUCE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
 import {
@@ -91,17 +91,7 @@ const reduceStageOf = (
   module: GPUShaderModule,
   entry: string,
   label: string,
-) =>
-  started(
-    preparedComputeStage(
-      device,
-      device.createPipelineLayout({ bindGroupLayouts: [bound] }),
-      module,
-      entry,
-      undefined,
-      label,
-    ),
-  )
+) => started(moduleStageOver(device, [bound], module, entry, label))
 
 /** The reduction's layouts, pipelines, buffers and the groups that follow the target. */
 function createReduceState(device: GPUDevice) {
