@@ -29,6 +29,8 @@ export function allocatedBy(run: (i: number) => void, runs: number) {
   const profiler = new GCProfiler()
   profiler.start()
   let collections: GCProfilerResult['statistics'], bytes: number
+  // The read made once first, its own work done before the one the calls are counted from.
+  getHeapStatistics()
   const before = getHeapStatistics().used_heap_size
   try {
     for (let i = 0; i < runs; i++) run(i)
@@ -40,4 +42,34 @@ export function allocatedBy(run: (i: number) => void, runs: number) {
   for (const { beforeGC, afterGC } of collections)
     bytes += beforeGC.heapStatistics.usedHeapSize - afterGC.heapStatistics.usedHeapSize
   return bytes
+}
+
+/** How far apart, in bytes, two rounds of a measure that read alike may lie: the heap's own
+ *  accounting, read at the granularity of its allocation buffers, a few kilobytes either way on a
+ *  loaded machine. It only stops the rounds, never sets a bound: a measure of few calls, where one
+ *  object a call stays under it, is held by its test's own bound. */
+const NOISE = 4096
+
+/** When the rounds of a measure settled (`settled`): `first` rounds read at least, and the last
+ *  `last` of them within `within` bytes of one another (`NOISE` by default). */
+export type Settling = { first: number; last: number; within?: number }
+
+/** When the rounds of the per-run measure (`heapGrowth.fixture.ts`) settled: five read at least,
+ *  the last three alike within the heap's noise. Kept here, where loading sets no flag. */
+export const RUN_SETTLING = { first: 5, last: 3, within: NOISE } as const satisfies Settling
+
+/** Whether the rounds `bytes` of a measure settled as `rule` says: the optimiser done compiling
+ *  what the rounds run — a round it still compiled in reads its work, never a run's garbage, and
+ *  noise alone never reads two rounds exactly alike. The stop reads the rounds alone, never the
+ *  bound a test asserts: a measure is never taken again until it passes. */
+export function settled(bytes: ArrayLike<number>, { first, last, within = NOISE }: Settling) {
+  const n = bytes.length
+  if (n < first || n < last) return false
+  let low = Infinity,
+    high = -Infinity
+  for (let k = n - last; k < n; k++) {
+    low = Math.min(low, bytes[k])
+    high = Math.max(high, bytes[k])
+  }
+  return high - low <= within
 }
