@@ -13,6 +13,9 @@ const PASS = 'Trillion3D shadow caster colours'
 
 const pipelines = new WeakMap<GPUDevice, ReturnType<typeof screenPassPipeline>>()
 const params = new WeakMap<GPUDevice, GPUBuffer>()
+/** The uniform's words as written each image: the display's size, then two of padding. The queue
+ *  copies them at the write, so one list serves every device. */
+const words = new Float32Array(4)
 
 /** Gives back what the false colour holds on the device of `rt` — its uniform, retired with the
  *  image that may still name it, and its pipeline —, made again at its next image; whether it held
@@ -54,7 +57,9 @@ export function encodeShadowCasterColor(
   if (!made) return
   let block = params.get(device)
   if (!block) params.set(device, (block = uniformBuffer(device, PASS, 16)))
-  device.queue.writeBuffer(block, 0, new Float32Array([...gpu.displaySize, 0, 0]))
+  words[0] = gpu.displaySize[0]
+  words[1] = gpu.displaySize[1]
+  device.queue.writeBuffer(block, 0, words)
   drawScreenPass(encoder, PASS, made, gpu.displayView, [
     pipelineGroup(device, made, [
       { buffer: block },
