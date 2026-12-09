@@ -1,6 +1,6 @@
 import { postSamplers } from '../../../gpu/core/postSamplers.ts'
 import { KEEP_ALPHA, LIGHT_THROUGH } from '../../../materials/surface/materialBlending.ts'
-import { fullscreenDescriptor, preparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
+import { preparedFullscreen } from '../../../lighting/deferred/fullscreen.ts'
 import { clearedView } from '../../../gpu/core/passTargets.ts'
 import { askedWhileLoading } from '../../../lighting/deferred/compileLedger.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
@@ -83,16 +83,13 @@ function copyStage(
   target: GPUColorTargetState,
   groups: number,
 ) {
-  const prepared = preparedPipeline(
+  const prepared = preparedFullscreen(
     device,
-    fullscreenDescriptor(
-      device,
-      module,
-      'auto',
-      entryPoint,
-      [target],
-      `Trillion3D sky meshes ${entryPoint}`,
-    ),
+    `Trillion3D sky meshes ${entryPoint}`,
+    module,
+    'auto',
+    entryPoint,
+    [target],
   )
   askedWhileLoading(device, prepared)
   return {
