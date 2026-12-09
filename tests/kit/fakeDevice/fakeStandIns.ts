@@ -81,8 +81,4 @@ export function pipelinesSetIn<Made = MadePipeline>(encoder: GPUCommandEncoder) 
  *  indirect dispatch reads (`STORAGE | INDIRECT`): what a test binds where a kernel's lists or
  *  dispatch arguments go. */
 export const storageIndirect = (device: GPUDevice, label?: string) =>
-  device.createBuffer({
-    ...(label !== undefined && { label }),
-    size: 256,
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT,
-  })
+  device.createBuffer({ label, size: 256, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT })
