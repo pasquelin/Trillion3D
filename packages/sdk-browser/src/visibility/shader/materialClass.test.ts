@@ -173,7 +173,7 @@ test('a displaced class’s resolve is a module of its own over a group of its o
   const entries = layoutEntriesOf(displacedShadeLayout(device))
   assert.deepEqual(
     entryBindingNumbers(entries),
-    entryBindingNumbers([...shadeLayoutEntries(), ...added.map((binding) => ({ binding }))]),
+    [...entryBindingNumbers(shadeLayoutEntries()), ...added].sort((a, b) => a - b),
   )
   const [depth, uniform] = added.map((b) => entries.find((e) => e.binding === b)!)
   assert.equal(depth!.texture?.sampleType, 'depth')
