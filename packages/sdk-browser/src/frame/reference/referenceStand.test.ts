@@ -6,7 +6,7 @@
 // render scale and temporal antialiasing: `referenceSettings.test.ts`.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createCadence, NEVER } from '../../diagnostic/time/gpu/cadence.ts'
+import { NEVER } from '../../diagnostic/time/gpu/cadence.ts'
 import {
   ALL_ASKS,
   CAUSE,
