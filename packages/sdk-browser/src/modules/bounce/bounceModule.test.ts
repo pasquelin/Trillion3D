@@ -94,8 +94,7 @@ test('a stop while the probes are rigged keeps nothing of them once they land', 
   const world = bouncedWorld(t)
   const session = world.open()
   const land = holdCompile(session, 'clearWork')
-  world.served.open()
-  await session.backend.prepare()
+  await prepared(world, session)
   await draw(session.backend, 1)
   const { bounce } = session.rt
   assert.ok(bounce.pending && !bounce.probes, `the rig under way: ${bounce.reason}`)
