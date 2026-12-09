@@ -39,7 +39,7 @@ test('its blue is the share the blend applies, as the view showed it in grey; it
   ] as const) {
     const minRejection = offScreen ? 1 : 1 - Math.min(kept, magnified)
     const applied = rejectionShown(kept, magnified, offScreen)[2]
-    assert.equal(+applied.toFixed(6), +(1 - minRejection).toFixed(6))
+    near(applied, 1 - minRejection, 'applied', 1e-6)
   }
   // Called in the view's branch alone: the beauty and every other view are the text they were.
   assert.match(
