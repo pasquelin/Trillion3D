@@ -7,6 +7,7 @@ import {
   WATER_SPECULAR_FORMAT,
   WATER_SUN_FORMAT,
 } from './waterLayout.ts'
+import { attachmentUsage } from '../../gpu/core/attachmentTexture.ts'
 
 /** The textures of the water pass at the size of the render targets: the copy of the scene at `1 / factor`,
  *  the water's depth at the size `depth`, the mask, the water's surface, and the separated sun when `separate`. */
@@ -18,7 +19,7 @@ export function waterTextures(
   depth: { width: number; height: number },
   separate: boolean,
 ) {
-  const render = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING
+  const render = attachmentUsage()
   const copy = { width: ceilDiv(width, factor), height: ceilDiv(height, factor) },
     full = { width, height }
   const texture = (label: string, format: GPUTextureFormat, usage: number, size = full) =>
