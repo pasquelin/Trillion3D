@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { checked, retriableError } from './checked.ts'
 import { platform, server, violation } from './checked.fixture.ts'
 import { listenPolicy } from './policyRefusals.ts'
-import { shippedBytes, sourceBytes } from './shippedBytes.ts'
+import { shippedBytes, shippedFile, sourceBytes } from './shippedBytes.ts'
 import type { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { codeCopy } from '../../../../../scripts/build/code-copies.ts'
 import { BLUE_NOISE_BYTES, blueNoiseBytes } from '../../gpu/noise/blueNoiseSource.ts'
@@ -108,4 +108,20 @@ test('a fetch refused for another cause never reads the copy', async (t) => {
     }),
     (error: EngineError) => error.code === 'RESOURCE_HTTP_ERROR' && error.details.status === 404,
   )
+})
+
+test('a shipped file is read once, refused at another size, and read again after a failure', async () => {
+  let reads = 0
+  const read = shippedFile(
+    'test table',
+    4,
+    async () => new Uint8Array(++reads),
+    (bytes) => bytes,
+  )
+  await assert.rejects(read(), /^RangeError: the test table holds 1 bytes, not 4$/)
+  await assert.rejects(read(), /holds 2 bytes/, 'the failed read asked again')
+  const host = new Uint8Array([1, 2, 3, 4])
+  assert.deepEqual(await read(host), host, 'the bytes the host supplies')
+  assert.equal(await read(), await read(host), 'read once: the same answer after')
+  assert.equal(reads, 2)
 })
