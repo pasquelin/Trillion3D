@@ -33,11 +33,7 @@ fn lattice(rows: usize, columns: usize, at: impl Fn(usize, usize) -> Point) -> V
 
 /// The box `low, high` closed, its twelve triangles wound outward.
 fn cuboid(low: Point, high: Point) -> Vec<[Point; 3]> {
-    let corner = |c: usize| [0, 1, 2].map(|k| if (c >> k) & 1 == 1 { high[k] } else { low[k] });
-    (crate::distance_field::BOX_FACES.iter())
-        .flat_map(|&[a, b, c, d]| [[a, b, c], [a, c, d]])
-        .map(|t| t.map(corner))
-        .collect()
+    crate::distance_field::box_triangles(low, high).collect()
 }
 
 /// A sphere of radius `radius` metres about the origin.
