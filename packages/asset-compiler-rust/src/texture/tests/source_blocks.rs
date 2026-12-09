@@ -74,15 +74,45 @@ fn stage_leaf(dir: &Path) -> Vec<TexturePreview> {
     stage_scene(dir, &leaf_scene()).0
 }
 
+// Behaviour: a DDS of one level its family stores as they are keeps them in its level file: a BC7
+// base colour, and a BC4 texture set to alpha.
 #[test]
-fn a_bc7_base_colour_keeps_its_blocks_in_its_level_file() {
-    let dir = scratch("texture-preview", "source-blocks-bc7");
-    let blocks = noise(32 * 32, 7, true);
-    fs::write(dir.join("leaf.dds"), dds(98, 128, 1, &blocks)).expect("write");
-    let previews = stage_leaf(&dir);
-    assert_eq!(previews[0].baked_levels, 1);
-    let written = level_file(&dir, &previews[0].sha256, AtlasKind::Color, 0, "bc7");
-    assert_eq!(written, tile_records(&blocks, 128, 128, BLOCK_CELL));
+fn a_stored_level_keeps_its_blocks_in_its_level_file() {
+    // Per case: its file of 128 × 128 texels (its codec, its blocks), the scene that takes it, its
+    // level file's atlas, family and records' cell, and what else its preview says.
+    let cases = [
+        (
+            "bc7",
+            "leaf.dds",
+            98,
+            noise(32 * 32, 7, true),
+            leaf_scene(),
+            (AtlasKind::Color, "bc7", BLOCK_CELL),
+            (|preview: &TexturePreview| assert_eq!(preview.baked_levels, 1)) as fn(&TexturePreview),
+        ),
+        (
+            "bc4",
+            "mask.dds",
+            80,
+            // 32 × 32 blocks of eight bytes: two to each sixteen bytes of noise.
+            noise(32 * 32 / 2, 17, false),
+            with_setting(
+                scene_of(json!({"occlusionTexture": {"index": 0}}), "mask.dds"),
+                "alpha",
+            ),
+            (AtlasKind::Data, "bc4", ONE_CHANNEL_CELL),
+            (|preview: &TexturePreview| assert_eq!(preview.layouts[0], Some(Layout::OneChannel)))
+                as fn(&TexturePreview),
+        ),
+    ];
+    for (case, file, dxgi, blocks, scene, (kind, family, cell), says) in cases {
+        let dir = scratch("texture-preview", &format!("source-blocks-{case}"));
+        fs::write(dir.join(file), dds(dxgi, 128, 1, &blocks)).expect("write");
+        let (previews, _) = stage_scene(&dir, &scene);
+        says(&previews[0]);
+        let written = level_file(&dir, &previews[0].sha256, kind, 0, family);
+        assert_eq!(written, tile_records(&blocks, 128, 128, cell), "{case}");
+    }
 }
 
 // Behaviour: a DDS that stores its whole chain keeps every level of whole blocks as the file holds
@@ -132,22 +162,6 @@ fn a_bc5_normal_map_keeps_its_stored_levels_down_to_the_tail() {
     assert_eq!(written, tile_records(&level0, 128, 128, BLOCK_CELL));
     // Level 1, 64 × 64, is the tail's first: the file's own blocks lead it.
     assert_eq!(&preview.blocks[0][..level1.len()], &level1[..]);
-}
-
-#[test]
-fn a_bc4_texture_set_to_alpha_keeps_its_blocks_in_its_level_file() {
-    let dir = scratch("texture-preview", "source-blocks-bc4");
-    // 32 × 32 blocks of eight bytes: two to each sixteen bytes of noise.
-    let blocks = noise(32 * 32 / 2, 17, false);
-    fs::write(dir.join("mask.dds"), dds(80, 128, 1, &blocks)).expect("write");
-    let g = with_setting(
-        scene_of(json!({"occlusionTexture": {"index": 0}}), "mask.dds"),
-        "alpha",
-    );
-    let (previews, _) = stage_scene(&dir, &g);
-    assert_eq!(previews[0].layouts[0], Some(Layout::OneChannel));
-    let written = level_file(&dir, &previews[0].sha256, AtlasKind::Data, 0, "bc4");
-    assert_eq!(written, tile_records(&blocks, 128, 128, ONE_CHANNEL_CELL));
 }
 
 // Behaviour: a chain that keeps its file's blocks lives under the key every family of the chain
