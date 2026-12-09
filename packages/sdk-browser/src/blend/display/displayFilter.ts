@@ -99,7 +99,7 @@ export function createDisplayFilter(device: GPUDevice, width: number, height: nu
   const views = [tint, add] as const
   // The layers' attachments, held: the first pass of an image clears them, the others load.
   const clearing = [clearedView(tint, [1, 1, 1, 1]), clearedView(add)]
-  const loading = views.map((view) => loadedView(view))
+  const loading = views.map(loadedView)
   const masking = clearedView(mask)
   const program = programOf(device)
   // The share of the layers the image covers: a frame drawn below its targets fills their top-left.
