@@ -5,12 +5,12 @@
 import assert from 'node:assert/strict'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { pipelinesCompiling, swapsSettled } from './compileLedger.ts'
-import { until } from '../../../../../tests/kit/turns.ts'
+import { stepUntil } from '../../../../../tests/kit/turns.ts'
 
 /** Lands the compiles asked so far (`land`, a gated device's) until `done` holds, at most `tries`
  *  times: a program compiled in several rounds lands in as many. */
 export const landUntil = (land: () => Promise<unknown>, done: () => unknown, tries = 5) =>
-  until(land, done, tries)
+  stepUntil(land, done, tries)
 
 /** A program still compiling asked again by the next image: drawn without it again (`drawn` what
  *  that image's ask gave, `without` what an image without it gives), and still no frame waits. */

@@ -6,7 +6,7 @@ export async function turns(count: number) {
 
 /** `step` awaited until `done` holds, `tries` times at most: `done` read before each step, never
  *  after the last try. */
-export async function until(step: () => unknown, done: () => unknown, tries: number) {
+export async function stepUntil(step: () => unknown, done: () => unknown, tries: number) {
   for (let at = 0; at < tries && !done(); at++) await step()
 }
 
