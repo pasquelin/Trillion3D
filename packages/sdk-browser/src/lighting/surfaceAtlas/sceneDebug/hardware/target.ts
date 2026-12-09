@@ -1,5 +1,6 @@
 import { computeTextureEntry, computeUniformEntry } from '../../../../gpu/core/computeBindings.ts'
 import { oncePerDevice } from '../../../../gpu/core/oncePerDevice.ts'
+import { storageTexture } from '../../../../gpu/core/storageTexture.ts'
 import { uniformBuffer } from '../../../../gpu/core/uniformBlock.ts'
 import { writeChanged } from '../../../../gpu/core/writeChanged.ts'
 import { DISPLAY_FORMAT } from '../../../../scene/targetFormats.ts'
@@ -45,13 +46,7 @@ const targetTexture = (
   label: string,
   format: GPUTextureFormat,
   [width, height]: readonly [number, number],
-) =>
-  device.createTexture({
-    label: `${LABEL} ${label}`,
-    size: [width, height],
-    format,
-    usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-  })
+) => storageTexture(device, `${LABEL} ${label}`, [width, height], format)
 
 /** The blit's render pass, its one attachment rewritten at each blit: no descriptor made at a draw. */
 const blitAttachment: GPURenderPassColorAttachment = {
