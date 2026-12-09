@@ -29,6 +29,7 @@ import { groomSession } from './hairSession.fixture.ts'
 import {
   openedAfterStop,
   openedRunning,
+  prepared,
   slotWorld,
   wordTurnsGate,
 } from '../../session/world/slotWorld.fixture.ts'
@@ -84,11 +85,10 @@ const hairWorld = (
 
 type HairWorld = ReturnType<typeof hairWorld>
 
-/** The session `world` opens now, its family served and its preparation ended. */
+/** The session `world` opens now, its family served and its preparation ended (`prepared`). */
 async function preparedGroom(world: HairWorld) {
   const groom = world.open()
-  world.served.open()
-  await groom.session.backend.prepare()
+  await prepared(world, groom.session)
   return groom
 }
 
