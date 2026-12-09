@@ -11,7 +11,15 @@ import { families } from '../../host/families.ts'
 import { mountLoading } from './indicator.ts'
 import { LOADING_STYLE } from './indicatorStyle.ts'
 import { LOADING_WORDS } from './steps.ts'
-import { IDLE, followed, page, state, textOf, wordsOf } from './indicator.fixture.ts'
+import {
+  IDLE,
+  followed,
+  page,
+  shownIndicator,
+  state,
+  textOf,
+  wordsOf,
+} from './indicator.fixture.ts'
 
 test('the veil over the canvas says the step, slides with no count, fills to its count said in figures, holds no timer, and is gone once nothing is waited for', (t) => {
   // Mutants: `show` keeps the elements when nothing is waited for; a timer of seconds waited.
@@ -79,13 +87,10 @@ test('the page’s words stand for the steps and the fault it names, English for
 
 test('the world’s indicator is fetched and shown while it waits, and leaves nothing once closed', async (t) => {
   // Mutant: `followLoading` hears no change after its first — the closed world's veil stays.
-  const { canvas, timers, boxes } = page(t)
-  t.mock.method(families.loadingIndicator, 'load', async () => ({ mountLoading }))
-  const loading = followed(canvas)
-  await new Promise((done) => setImmediate(done))
-  assert.equal(textOf(boxes()[0], 't3l-words'), LOADING_WORDS.device)
+  const { timers, boxes, loading, said } = await shownIndicator(t)
+  assert.equal(said(), LOADING_WORDS.device)
   loading.granted()
-  assert.equal(textOf(boxes()[0], 't3l-words'), LOADING_WORDS.opening)
+  assert.equal(said(), LOADING_WORDS.opening)
   loading.close()
   assert.deepEqual([boxes().length, timers.size], [0, 0])
 })
@@ -237,11 +242,8 @@ test('it follows the canvas’ size while it stands, in every mode, and lets the
 
 test('a page in JavaScript that gives `null` for the indicator gets the default one', async (t) => {
   // Mutant: `typeof null === 'object'` read as words — a TypeError out of `createWorld`.
-  const { canvas, boxes } = page(t)
-  t.mock.method(families.loadingIndicator, 'load', async () => ({ mountLoading }))
-  const loading = followed(canvas, null as never)
-  await new Promise((done) => setImmediate(done))
-  assert.equal(textOf(boxes()[0], 't3l-words'), LOADING_WORDS.device)
+  const { loading, said } = await shownIndicator(t, null as never)
+  assert.equal(said(), LOADING_WORDS.device)
   loading.close()
 })
 

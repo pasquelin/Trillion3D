@@ -9,6 +9,7 @@ import { collisionProperty } from './bodyCollisionSchema.ts'
 import type { SettingUnit } from './fieldUnits.ts'
 import type { JsonSchemaProperty } from './types.ts'
 import { ragdollFormOption } from './ragdollOptionSchema.ts'
+import { vector } from './particleSchemaKit.ts'
 import { RAGDOLL_STAGING_DOCS, RAGDOLL_TUNING_DOCS } from './ragdollTuningDocs.ts'
 import { withUnits } from './schemaParts.ts'
 import {
@@ -43,15 +44,6 @@ import {
   type RagdollTuningSpec,
   type RagdollTuningUnit,
 } from '../physics/llm.ts'
-
-/** Three numbers meaning `description`. */
-const vector = (description: string): JsonSchemaProperty => ({
-  type: 'array',
-  items: { type: 'number', description: 'One component.' },
-  minItems: 3,
-  maxItems: 3,
-  description,
-})
 
 /** A number of the part's or joint's bounds `name` meaning `description`. */
 const bounded = (
@@ -265,14 +257,11 @@ const PART_FIELDS: Record<string, JsonSchemaProperty> = {
     description: "-1 on the body's left, 1 on its right, 0 on its middle.",
   },
   center: vector("The capsule's centre in its bone's frame at rest, metres."),
-  rotation: {
-    type: 'array',
-    items: { type: 'number', description: 'One component.' },
-    minItems: 4,
-    maxItems: 4,
-    description:
-      "The capsule's turn in its bone's frame at rest, a unit quaternion (x, y, z, w): its axis is the turned y.",
-  },
+  rotation: vector(
+    "The capsule's turn in its bone's frame at rest, a unit quaternion (x, y, z, w): its axis is the turned y.",
+    undefined,
+    4,
+  ),
   radius: bounded('radius', "The capsule's radius, metres."),
   halfHeight: bounded(
     'halfHeight',

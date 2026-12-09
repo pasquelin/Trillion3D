@@ -79,18 +79,16 @@ async function hanging(weaken: (ragdoll: Ragdoll) => void) {
 }
 
 // As made (`grip.load` 0) the page's strength is the hand's whole, whatever is left of the body:
-// what it holds there it holds hurt too.
-test('hanging by two grips of 500 N, its health gone: they hold its 670 N on, as made', async () => {
-  const run = await hanging((ragdoll) => ragdoll.act('health', { value: 0 }))
-  assert.ok(!run.fell.has(S.gripping), `hurt, it let go at ${at(run.fell.get(S.gripping))}`)
-})
-
-// A limp body's grips are felt only by a hand that feels its load (`grip.load`): as made, knocked
-// out, it hangs on as it hung.
-test('hanging by two grips of 500 N, knocked out at once: limp, it goes on hanging, as made', async () => {
-  const run = await hanging((ragdoll) => ragdoll.act('giveWay', { value: 0 }))
-  assert.ok(!run.fell.has(S.gripping), `knocked out, it let go at ${at(run.fell.get(S.gripping))}`)
-})
+// what it holds there it holds hurt too. A limp body's grips are felt only by a hand that feels its
+// load (`grip.load`): as made, knocked out, it hangs on as it hung.
+for (const [title, how, act] of [
+  ['its health gone: they hold its 670 N on, as made', 'hurt', 'health'],
+  ['knocked out at once: limp, it goes on hanging, as made', 'knocked out', 'giveWay'],
+] as const)
+  test(`hanging by two grips of 500 N, ${title}`, async () => {
+    const run = await hanging((ragdoll) => ragdoll.act(act, { value: 0 }))
+    assert.ok(!run.fell.has(S.gripping), `${how}, it let go at ${at(run.fell.get(S.gripping))}`)
+  })
 
 /** How far the middle of what it holds may come nearer its chest's surface than half its side,
  *  metres: a face resting on it, pressed in by the contacts' own give. */

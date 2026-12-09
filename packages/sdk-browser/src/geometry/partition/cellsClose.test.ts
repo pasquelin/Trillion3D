@@ -6,6 +6,7 @@ import {
   between,
   cellUrl,
   io,
+  lentTo,
   noBudget,
   opened,
   settled,
@@ -37,19 +38,6 @@ test('a partition let go gives every row back, parked, and places again once fol
   cells.close(port)
   assert.equal(cells.stats().held, 0, 'closed again')
 })
-
-/** A frame's io lent to `cells` and given back by `giveBack`, held by the test through a weak
- *  reference alone: what the cells keep of it is all that could keep it. */
-async function lentTo(
-  { cells, bytes }: Awaited<ReturnType<typeof sizedWhole>>,
-  giveBack: (port: ReturnType<typeof io>['port']) => void,
-) {
-  const { port, held } = io(bytes)
-  held.add(cellUrl('near.json'))
-  await settled(cells, between, port, noBudget)
-  giveBack(port)
-  return new WeakRef(port)
-}
 
 test('a partition let go keeps nothing of the frame that stepped it: its io is collected', async () => {
   const closed = await sizedWhole(world())

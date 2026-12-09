@@ -50,8 +50,7 @@ fn each_hlod_cell_names_the_objects_and_actors_it_stands_for() {
         {"name": "mid", "builder": "merge", "parent": "far"},
         {"name": "far", "builder": "merge"},
     ], "default": "near"})));
-    let result = compile(&options, |_| {}).expect("the world compiles");
-    let directory = options.key_directory(result["key"].as_str().expect("key"));
+    let (result, directory) = compiled_folder(&options);
     let bytes = fs::read(directory.join(WORLD_ROOTS_FILE));
     let table = table(&bytes.unwrap_or_else(|e| panic!("{e}: {}", result["worldRoots"])));
     let listed = crate::list_nodes(&options, |_| {}).expect("the nodes list");

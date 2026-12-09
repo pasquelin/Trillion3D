@@ -73,6 +73,11 @@ export const checkerMap = () =>
     { colorSpace: 'srgb', ...NEAREST },
   )
 
+/** A map repeated four times each way under the host's mip chain and trilinear filters, read with
+ *  `anisotropy`. */
+const repeated = (anisotropy: number) =>
+  ({ colorSpace: 'srgb', wrapS: 'repeat', wrapT: 'repeat', repeat: 4, anisotropy }) as const
+
 /** Black and white stripes one texel wide, running along V, repeated four times each way, with
  *  the host's mip chain and trilinear filters: across the stripes only U varies, so a footprint
  *  squeezed along V blurs them at the isotropic level and keeps them at the anisotropic one. */
@@ -85,13 +90,7 @@ export const stripeMap = (anisotropy: number) =>
         ctx.fillRect(x, 0, 1, 8)
       }
     },
-    {
-      colorSpace: 'srgb',
-      wrapS: 'repeat',
-      wrapT: 'repeat',
-      repeat: 4,
-      anisotropy,
-    },
+    repeated(anisotropy),
   )
 
 /** Foliage: green leaves two texels wide, opaque, between gaps two texels wide, transparent,
@@ -104,13 +103,7 @@ const foliageMap = (anisotropy: number) =>
       ctx.fillStyle = '#2e8b3a'
       for (let x = 0; x < 8; x += 4) ctx.fillRect(x, 0, 2, 8)
     },
-    {
-      colorSpace: 'srgb',
-      wrapS: 'repeat',
-      wrapT: 'repeat',
-      repeat: 4,
-      anisotropy,
-    },
+    repeated(anisotropy),
   )
 
 /** Red, green, blue and yellow texels, one per quadrant of a map. */

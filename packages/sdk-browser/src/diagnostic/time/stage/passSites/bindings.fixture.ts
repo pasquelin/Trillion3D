@@ -148,11 +148,16 @@ function walked(tree: Tree, expr: ts.Expression, depth: number): Value[] {
   return yielded.flatMap((one) => valueOf(tree, one, depth))
 }
 
+/** What the `for…of` that declares `decl` walks, if one does. */
+function forOfWalk(decl: ts.Node): ts.Expression | undefined {
+  const loop = ts.isVariableDeclaration(decl) ? decl.parent.parent : undefined
+  return loop && ts.isForOfStatement(loop) ? loop.expression : undefined
+}
+
 /** The object `X` of a `for (const [key, value] of Object.entries(X))` that declares `decl`, if it
  *  is one. */
 function objectEntriesOf(decl: ts.Node): ts.Expression | undefined {
-  const loop = ts.isVariableDeclaration(decl) ? decl.parent.parent : undefined
-  const walk = loop && ts.isForOfStatement(loop) ? loop.expression : undefined
+  const walk = forOfWalk(decl)
   return walk &&
     ts.isCallExpression(walk) &&
     walk.arguments.length === 1 &&
@@ -163,8 +168,7 @@ function objectEntriesOf(decl: ts.Node): ts.Expression | undefined {
 
 /** The array `X` of a `for (const [at, one] of X.entries())` that declares `decl`, if it is one. */
 function entriesOf(decl: ts.Node): ts.Expression | undefined {
-  const loop = ts.isVariableDeclaration(decl) ? decl.parent.parent : undefined
-  const walk = loop && ts.isForOfStatement(loop) ? loop.expression : undefined
+  const walk = forOfWalk(decl)
   const entries =
     walk &&
     ts.isCallExpression(walk) &&

@@ -94,39 +94,41 @@ test("a cube slides on the ice layer's quads, stops on the grass", async () => {
   assert.ok(grassed < 1.2, `on grass it slid ${grassed} m`)
 })
 
-test('heights lowered under a resting cube wake it: it falls to the new ground', async () => {
+/** A cube resting on the ground of a joint rig, then `write` written under it by the session: its
+ *  height at rest before, and where it rests after. */
+async function restingCubeUnder(write: (terrain: ReturnType<typeof groundIn>) => void) {
   const rig = await jointRig()
   const terrain = groundIn(rig)
   const cube = rig.cube(24, 4, 24)
   rig.run(200)
-  assert.ok(Math.abs(height(rig, cube) - 2) < 0.05)
+  const before = height(rig, cube)
   sessionWrites(rig, terrain)
-  terrain.writeHeights({ x: 20, z: 20, width: 9, depth: 9 }, new Array(81).fill(0.5))
+  write(terrain)
   rig.run(120)
-  assert.ok(Math.abs(height(rig, cube) - 1) < 0.05, `rests at ${height(rig, cube)}`)
+  return { before, after: height(rig, cube) }
+}
+
+test('heights lowered under a resting cube wake it: it falls to the new ground', async () => {
+  const { before, after } = await restingCubeUnder((terrain) =>
+    terrain.writeHeights({ x: 20, z: 20, width: 9, depth: 9 }, new Array(81).fill(0.5)),
+  )
+  assert.ok(Math.abs(before - 2) < 0.05)
+  assert.ok(Math.abs(after - 1) < 0.05, `rests at ${after}`)
 })
 
 test('heights raised under a resting cube lift it: it rests on the new ground', async () => {
-  const rig = await jointRig()
-  const terrain = groundIn(rig)
-  const cube = rig.cube(24, 4, 24)
-  rig.run(200)
-  sessionWrites(rig, terrain)
   // A metre and a half up: the cube, half a metre high, would lie wholly under it.
-  terrain.writeHeights({ x: 20, z: 20, width: 9, depth: 9 }, new Array(81).fill(3))
-  rig.run(120)
-  assert.ok(Math.abs(height(rig, cube) - 3.5) < 0.05, `rests at ${height(rig, cube)}`)
+  const { after } = await restingCubeUnder((terrain) =>
+    terrain.writeHeights({ x: 20, z: 20, width: 9, depth: 9 }, new Array(81).fill(3)),
+  )
+  assert.ok(Math.abs(after - 3.5) < 0.05, `rests at ${after}`)
 })
 
 test('a hole written under a resting cube lets it fall', async () => {
-  const rig = await jointRig()
-  const terrain = groundIn(rig)
-  const cube = rig.cube(24, 4, 24)
-  rig.run(200)
-  sessionWrites(rig, terrain)
-  terrain.writeHoles({ x: 21, z: 21, width: 6, depth: 6 }, new Array(36).fill(1))
-  rig.run(120)
-  assert.ok(height(rig, cube) < 0, `fell to ${height(rig, cube)}`)
+  const { after } = await restingCubeUnder((terrain) =>
+    terrain.writeHoles({ x: 21, z: 21, width: 6, depth: 6 }, new Array(36).fill(1)),
+  )
+  assert.ok(after < 0, `fell to ${after}`)
 })
 
 test("heights written past a flat field's range land where written, by its scale", async () => {

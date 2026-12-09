@@ -1,13 +1,11 @@
 import { workgroupCount } from '../../../../../math/src/scalar/integers.ts'
 import {
-  COMPUTE,
   computeStorageTextureEntry,
   computeTextureEntry,
   computeUniformEntry,
 } from '../../../gpu/core/computeBindings.ts'
-import { stageOver } from '../../../gpu/core/computeStages.ts'
 import type { PreparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
-import { airLayoutEntries } from '../../../lighting/atmosphere/programs.ts'
+import { airCloudPass } from './airCloudPass.ts'
 import { DEFAULT_AIR_SHAPE, type AirShape } from '../../../lighting/atmosphere/shape.ts'
 import { cloudMaterialLayoutEntries } from './materialWgsl.ts'
 import { CLOUD_FORMAT, type ImageSize } from './reconstructLayout.ts'
@@ -78,22 +76,22 @@ const FACES_TRACE_LABEL = 'Trillion3D cloud capture tracing'
  *  `compiled` says: asked before the session's first image, started after it, where its caller swaps it in (a view's clouds, a sky
  *  light's capture: `askedPipelines`). The caller releases nothing: a pipeline and its layouts are the device's.
  *  `extra` is group 2, where the options bind inputs. */
-export function createCloudTracePass(
+export const createCloudTracePass = (
   device: GPUDevice,
   compiled: <P extends PreparedPipeline<unknown>>(pipeline: P) => P,
   key: CloudTraceKey,
   shape: AirShape = DEFAULT_AIR_SHAPE,
-) {
-  const air = device.createBindGroupLayout({
-    entries: airLayoutEntries(CLOUD_TRACE_AIR, COMPUTE, shape),
-  })
-  const cloud = device.createBindGroupLayout({ entries: cloudTraceLayoutEntries(key) })
-  const extra = cloudTraceHasExtra(key)
-    ? device.createBindGroupLayout({ entries: cloudTraceExtraLayoutEntries(key) })
-    : undefined
-  const layouts = extra ? [air, cloud, extra] : [air, cloud],
-    code = cloudTraceProgram(key, shape),
-    label = key.faces ? FACES_TRACE_LABEL : TRACE_LABEL
-  const pipeline = compiled(stageOver(device, layouts, code, CLOUD_TRACE_ENTRY, label))
-  return { air, cloud, extra, pipeline }
-}
+) =>
+  airCloudPass(
+    device,
+    compiled,
+    {
+      air: CLOUD_TRACE_AIR,
+      cloud: cloudTraceLayoutEntries(key),
+      extra: cloudTraceHasExtra(key) ? cloudTraceExtraLayoutEntries(key) : undefined,
+      label: key.faces ? FACES_TRACE_LABEL : TRACE_LABEL,
+    },
+    shape,
+    cloudTraceProgram(key, shape),
+    CLOUD_TRACE_ENTRY,
+  )

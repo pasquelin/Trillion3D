@@ -26,6 +26,22 @@ const primitiveOf = (look: DrawModules): GPUPrimitiveState =>
     ? { topology: DISC_TOPOLOGY }
     : { topology: 'triangle-list', cullMode: 'back' }
 
+/** A draw pipeline `label` on `layout`: `module`'s vertex stage over `primitive`, its fragment
+ *  stage the rest of `fragment` in `module`. */
+const drawDescriptor = (
+  label: string,
+  layout: GPUPipelineLayout,
+  module: GPUShaderModule,
+  primitive: GPUPrimitiveState,
+  fragment: Omit<GPUFragmentState, 'module'>,
+): GPURenderPipelineDescriptor => ({
+  label,
+  layout,
+  vertex: { module, entryPoint: 'vs' },
+  primitive,
+  fragment: { module, ...fragment },
+})
+
 /** The routed pipeline of each blend of `module`'s look on `layout`, its layout made by the first
  *  one asked. */
 function routedPipelines(
@@ -36,20 +52,22 @@ function routedPipelines(
 ) {
   let routedLayout: GPUPipelineLayout | undefined
   return preparedPipelines((blend: ParticleBlend) =>
-    preparedPipeline(device, {
-      label: `${PARTICLE_DRAW_PASS} ${blend} routed`,
-      layout: (routedLayout ??= device.createPipelineLayout({
-        bindGroupLayouts: [layout, displayMaskLayout(device)],
-      })),
-      vertex: { module, entryPoint: 'vs' },
-      primitive,
-      fragment: {
+    preparedPipeline(
+      device,
+      drawDescriptor(
+        `${PARTICLE_DRAW_PASS} ${blend} routed`,
+        (routedLayout ??= device.createPipelineLayout({
+          bindGroupLayouts: [layout, displayMaskLayout(device)],
+        })),
         module,
-        entryPoint: 'fsRouted',
-        constants: { DISPLAY_ROUTE: 1 },
-        targets: particleTargets(blend, true),
-      },
-    }),
+        primitive,
+        {
+          entryPoint: 'fsRouted',
+          constants: { DISPLAY_ROUTE: 1 },
+          targets: particleTargets(blend, true),
+        },
+      ),
+    ),
   )
 }
 
@@ -73,29 +91,30 @@ export function buildPipelines(
       code: particleDrawShader(look, clipping),
     }),
     plainLayout = device.createPipelineLayout({ bindGroupLayouts: [layout] })
-  const routed = routedPipelines(device, layout, module, primitiveOf(look))
+  const primitive = primitiveOf(look)
+  const routed = routedPipelines(device, layout, module, primitive)
   // The alpha holdout's accumulation, made at the first image that draws it.
   let holdoutPipeline: PreparedPipeline<GPURenderPipeline> | undefined
   const holdout = () =>
-    (holdoutPipeline ??= preparedPipeline(device, {
-      label: `${PARTICLE_DRAW_PASS} alpha holdout`,
-      layout: plainLayout,
-      vertex: { module, entryPoint: 'vs' },
-      primitive: primitiveOf(look),
-      fragment: { module, entryPoint: 'fsHoldout', targets: [HOLDOUT_TARGET] },
-    }))
+    (holdoutPipeline ??= preparedPipeline(
+      device,
+      drawDescriptor(`${PARTICLE_DRAW_PASS} alpha holdout`, plainLayout, module, primitive, {
+        entryPoint: 'fsHoldout',
+        targets: [HOLDOUT_TARGET],
+      }),
+    ))
   const made = { plain, routed, holdout, failed: false }
   checkShaderModule(module, 'PARTICLE_DRAW')
     .then(() =>
       Promise.all(
         PARTICLE_BLENDS.map(async (blend) => {
-          plain[blend] = await buildRenderPipeline(device, {
-            label: `${PARTICLE_DRAW_PASS} ${blend}`,
-            layout: plainLayout,
-            vertex: { module, entryPoint: 'vs' },
-            primitive: primitiveOf(look),
-            fragment: { module, entryPoint: 'fs', targets: particleTargets(blend) },
-          })
+          plain[blend] = await buildRenderPipeline(
+            device,
+            drawDescriptor(`${PARTICLE_DRAW_PASS} ${blend}`, plainLayout, module, primitive, {
+              entryPoint: 'fs',
+              targets: particleTargets(blend),
+            }),
+          )
         }),
       ),
     )

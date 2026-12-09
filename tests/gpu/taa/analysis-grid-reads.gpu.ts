@@ -27,6 +27,7 @@ import {
   sequentialEntries,
 } from '../../../packages/sdk-browser/src/gpu/core/computeBindings.ts'
 import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
+import { mean } from '../../../packages/math/src/scalar/quantile.ts'
 
 /** The drawn image, odd on both axes, inside textures larger than it whose extra texels hold
  *  values no read may take. */
@@ -70,7 +71,6 @@ function expected(p: ReturnType<typeof pattern>, gx: number, gy: number, step: 1
     .slice(0, step * step)
     .map(([dx, dy]) => [Math.min(gx * step + dx, W - 1), Math.min(gy * step + dy, H - 1)])
   const at = quad.map(([x, y]) => p.texel(x, y))
-  const mean = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.length
   let closest = 0
   for (let k = 1; k < at.length; k++) if (p.depth[at[k]] > p.depth[at[closest]]) closest = k
   return {

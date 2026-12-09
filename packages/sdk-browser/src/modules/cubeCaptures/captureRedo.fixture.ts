@@ -76,3 +76,10 @@ export async function madeCaptures() {
 export const isFace = (camera: unknown, face: number, eye: readonly number[]) =>
   [...(camera as ReturnType<typeof faceViewCamera>).matrix.elements].join() ===
   [...faceViewCamera(face, eye, near).matrix.elements].join()
+
+/** Each run's one camera of `asked` a face of the hall's capture, then of the porch's: the six
+ *  faces of one, in their order, before the other's. */
+export const assertFacesInTurn = (asked: readonly (readonly unknown[])[]) =>
+  asked.forEach(([camera], at) =>
+    assert.ok(isFace(camera, at % 6, at < 6 ? [0, 0, 0] : [10, 0, 0]), `run ${at}`),
+  )

@@ -14,31 +14,33 @@ import { VECTOR_CODEC_WGSL } from '../../post/taa/velocityWgsl.ts'
 import { REFLECTION_TEMPORAL_WGSL } from './temporalWgsl.ts'
 import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
 import { NO_LAYER_MOTION } from '../../blend/responsive.ts'
+import { near } from '../../../../math/src/float/near.fixture.ts'
+import { dotVector3 } from '../../../../math/src/vector/vector.ts'
+import { unit } from '../../../../math/src/vector/vectorTuple.ts'
+import { translationList } from '../../../../math/src/matrix/matrix4.fixture.ts'
 
 type Motion = { known: boolean; shift: number[]; moves: boolean }
 
 const SIZE = [64, 32]
 /** A view through the identity shifted by `x`, `y` and `z` in device position and depth. */
-const shifted = (x: number, y = 0, z = 0) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]
+const shifted = translationList
 const codec = shaderRun<{
   encodeOwnVector: (v: number[], own: boolean) => number
   withDepthStep: (word: number, step: number) => number
 }>(VECTOR_CODEC_WGSL, ['encodeOwnVector', 'withDepthStep'], {})
 const STILL = codec.encodeOwnVector([0, 0], false)
 
-const dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 const along = (a: number[], b: number[], t: number) => a.map((x, k) => x + t * b[k])
-const unit = (a: number[]) => a.map((x) => x / Math.sqrt(dot(a, a)))
 
 // An orthographic view through the identity: a world point (x, y, z) at the device position (x, y), at the depth z. A pane at P,
 // at the pixel (32, 16), seen from the eye along −z, tilted toward it; its mirror direction meets the scene `hit` metres on.
 const P = [0, 0, 0.5]
 const V = [0, 0, -1]
 const N = unit([-0.6, 0, -0.8])
-const mirrored = along([0, 0, 1], N, -2 * dot([0, 0, 1], N))
+const mirrored = along([0, 0, 1], N, -2 * dotVector3([0, 0, 1], N))
 const hitAt = (hit: number) => along(P, mirrored, hit)
 /** A point's image across the pane's plane. */
-const image = (X: number[]) => along(X, N, -2 * dot(along(X, P, -1), N))
+const image = (X: number[]) => along(X, N, -2 * dotVector3(along(X, P, -1), N))
 
 interface Scene {
   /** The words at the pane's pixel (still by default) and at the hit's (still), the depth seen at the hit's pixel (the hit's own;
@@ -115,14 +117,11 @@ const motion = (hit: number, scene: Scene = {}) => {
   }).temporalHitMotion(scene.at ?? [32, 16], P, V, N, hit)
 }
 
-const near = (a: number[], b: number[], what: string) =>
-  a.forEach((v, k) => assert.ok(Math.abs(v - b[k]) < 1e-4, `${what}: ${a} against ${b}`))
-
 test('a still hit is known under a moving camera, its image unshifted; so is a ray that met nothing', () => {
   for (const last of [shifted(0), shifted(0.1, 0, 0.25)]) {
     const still = motion(0.25, { last })
     assert.deepEqual([still.known, still.moves], [true, false])
-    near(still.shift, [0, 0, 0], 'still')
+    near(still.shift, [0, 0, 0], 'still', 1e-4)
   }
   // 655 m, the longest a texel holds: the environment, though its point lies off the screen.
   assert.equal(motion(655).known, true)
@@ -145,7 +144,7 @@ test('a hit the screen shows moving is followed: its image moved by its motion m
       words: [vector, codec.withDepthStep(0, delta[2] - 2.5 * camera), 0, 0],
     })
     assert.deepEqual([followed.known, followed.moves], [true, true])
-    near(followed.shift, expected, `the camera moved ${camera}, the jitters ${jitter}`)
+    near(followed.shift, expected, `the camera moved ${camera}, the jitters ${jitter}`, 1e-4)
   }
 })
 
@@ -170,7 +169,7 @@ test('on a still image every hit is known still — off the screen, behind somet
   ] as const) {
     const still = motion(hit, { ...scene, still: true })
     assert.equal(still.known, true, `${hit} ${JSON.stringify(scene)}`)
-    near(still.shift, [0, 0, 0], 'unshifted')
+    near(still.shift, [0, 0, 0], 'unshifted', 1e-4)
   }
 })
 
@@ -178,7 +177,7 @@ test('on the front surface, where no see-through surface moves by itself though 
   const front = { layer: 1, layersStill: true }
   const still = motion(0.25, front)
   assert.deepEqual([still.known, still.moves], [true, false], 'still')
-  near(still.shift, [0, 0, 0], 'unshifted')
+  near(still.shift, [0, 0, 0], 'unshifted', 1e-4)
   const moving = { words: [codec.encodeOwnVector([0.02, 0.01], true), 0, 0, 0] }
   const followed = motion(0.25, { ...front, ...moving })
   assert.deepEqual([followed.known, followed.moves], [true, true], 'followed')
@@ -200,7 +199,7 @@ test('on an image where nothing moves by itself every hit moved by the camera al
   )
   const alone = motion(0.25, { ...moving, noMovers: true })
   assert.deepEqual([alone.known, alone.moves], [true, false])
-  near(alone.shift, [0, 0, 0], 'unshifted')
+  near(alone.shift, [0, 0, 0], 'unshifted', 1e-4)
   assert.equal(motion(3, { noMovers: true }).known, true, 'off the screen too')
 })
 
@@ -210,7 +209,7 @@ test('on the front surface, where the layers’ motion the last image drew is th
   const front = { layer: 1, layersOwn: true, drawn: driving }
   const pane = motion(0.25, front)
   assert.deepEqual([pane.known, pane.moves], [true, false], 'the still pane')
-  near(pane.shift, [0, 0, 0], 'unshifted')
+  near(pane.shift, [0, 0, 0], 'unshifted', 1e-4)
   assert.equal(motion(0.25, { ...front, at: [33, 16] }).known, false, 'the car’s window')
   const unknown = [NO_LAYER_MOTION, NO_LAYER_MOTION]
   const drew = (drawn: number[], layer = 1) => motion(0.25, { ...front, layer, drawn: () => drawn })

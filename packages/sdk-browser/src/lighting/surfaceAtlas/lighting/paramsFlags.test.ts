@@ -5,12 +5,14 @@ import assert from 'node:assert/strict'
 import { LIGHTING_FLAG, LIGHTING_PARAMS } from './layout.ts'
 import { shapeOf, writeLightingParams } from './params.ts'
 import {
+  flagWritten,
   lightingImage,
   lightingSettings as settings,
   near,
   outside,
   planesOf,
   viewProjection,
+  writtenWords,
 } from './params.fixture.ts'
 import { WORD_LIGHT_FORMAT } from '../../../gpu/core/lightAtlasFormat.ts'
 
@@ -99,10 +101,7 @@ test("an image's parameters carry the settings: the flags, the pre-exposed ray l
 })
 
 test('the frozen update frame and the two-sided shadow rays are flags of the settings, the adaptive tracing one off', () => {
-  const words = new Uint32Array(LIGHTING_PARAMS.words)
-  writeLightingParams(
-    words,
-    shapeOf(settings, 1024, false, WORD_LIGHT_FORMAT),
+  const flags = writtenWords(
     {
       ...settings,
       surfaceAtlasFreezeUpdateFrame: 1,
@@ -110,40 +109,31 @@ test('the frozen update frame and the two-sided shadow rays are flags of the set
       surfaceAtlasDirectLightingHardwareRayTracingAdaptiveShadowTracing: false,
     },
     atOrigin(),
-  )
-  const flags = words[LIGHTING_PARAMS.at.flags]
+  )[LIGHTING_PARAMS.at.flags]
   assert.ok(flags & LIGHTING_FLAG.freezeUpdateFrame)
   assert.ok(flags & LIGHTING_FLAG.forceTwoSided)
   assert.equal(flags & LIGHTING_FLAG.adaptiveShadowTracing, 0)
 })
 
 test('the lights are culled to the depth range of the tile unless the setting is off', () => {
-  const flagOf = (cull: boolean) => {
-    const words = new Uint32Array(LIGHTING_PARAMS.words)
-    writeLightingParams(
-      words,
-      shapeOf(settings, 1024, false, WORD_LIGHT_FORMAT),
-      { ...settings, surfaceAtlasDirectLightingCullToTileDepthRange: cull },
+  const flagOf = (cull: boolean) =>
+    flagWritten(
+      LIGHTING_FLAG.cullToTileDepthRange,
+      { surfaceAtlasDirectLightingCullToTileDepthRange: cull },
       atOrigin(),
     )
-    return words[LIGHTING_PARAMS.at.flags] & LIGHTING_FLAG.cullToTileDepthRange
-  }
   assert.equal(settings.surfaceAtlasDirectLightingCullToTileDepthRange, true)
   assert.equal(flagOf(true), LIGHTING_FLAG.cullToTileDepthRange)
   assert.equal(flagOf(false), 0)
 })
 
 test('the light tiles of the point lights, the spots and the rectangles are gathered by their type at the default of the batching, 2, and each light by itself at 0 and 1', () => {
-  const flagOf = (batch: number) => {
-    const words = new Uint32Array(LIGHTING_PARAMS.words)
-    writeLightingParams(
-      words,
-      shapeOf(settings, 1024, false, WORD_LIGHT_FORMAT),
-      { ...settings, surfaceAtlasDirectLightingBatchShadows: batch },
+  const flagOf = (batch: number) =>
+    flagWritten(
+      LIGHTING_FLAG.lightTilesPerType,
+      { surfaceAtlasDirectLightingBatchShadows: batch },
       atOrigin(),
     )
-    return words[LIGHTING_PARAMS.at.flags] & LIGHTING_FLAG.lightTilesPerType
-  }
   assert.equal(settings.surfaceAtlasDirectLightingBatchShadows, 2)
   assert.equal(flagOf(2), LIGHTING_FLAG.lightTilesPerType)
   assert.equal(flagOf(1), 0)

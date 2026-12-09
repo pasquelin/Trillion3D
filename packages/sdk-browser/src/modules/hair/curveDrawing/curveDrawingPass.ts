@@ -1,6 +1,6 @@
+import { pipelineGroup } from '../../../gpu/core/computeBindings.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { autoKernel } from '../../../gpu/core/computeStages.ts'
-import { screenPassGroup } from '../../../diagnostic/see/screenPass.ts'
 import { boundGroups } from '../../../gpu/bind/boundGroups.ts'
 import { retire, retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
 import { uniformBlock, type UniformBlock, uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
@@ -387,7 +387,7 @@ function depthGroups(device: GPUDevice) {
     hzb: boundGroups<SizedTargets, GPUTextureView, GPUBuffer, GPUBuffer>(
       curveDrawingHzbLevels(widest, widest),
       (device, pipeline, sized, sceneDepth, shared, level) =>
-        screenPassGroup(device, pipeline, [
+        pipelineGroup(device, pipeline, [
           { buffer: shared },
           { buffer: level },
           sceneDepth,
@@ -397,7 +397,7 @@ function depthGroups(device: GPUDevice) {
     tileDepth: boundGroups<SizedTargets, GPUTextureView, GPUBuffer>(
       1,
       (device, pipeline, sized, sceneDepth, shared) =>
-        screenPassGroup(device, pipeline, [{ buffer: shared }, sceneDepth, sized.tileDepthView]),
+        pipelineGroup(device, pipeline, [{ buffer: shared }, sceneDepth, sized.tileDepthView]),
     ),
   }
 }
@@ -420,7 +420,7 @@ function cullGroups() {
     instanceCull: boundGroups<SizedTargets, CurveDrawingSceneGpu, GPUBuffer>(
       1,
       (device, pipeline, { buffers }, scene, shared) =>
-        screenPassGroup(device, pipeline, [
+        pipelineGroup(device, pipeline, [
           ...cullOpening(shared, scene, buffers),
           { buffer: buffers.counters },
           { buffer: buffers.hzb },
@@ -429,7 +429,7 @@ function cullGroups() {
     clusterCull: boundGroups<SizedTargets, CurveDrawingSceneGpu, GPUBuffer>(
       1,
       (device, pipeline, { buffers }, scene, shared) =>
-        screenPassGroup(device, pipeline, [
+        pipelineGroup(device, pipeline, [
           ...cullOpening(shared, scene, buffers),
           { buffer: buffers.visibleClusters },
           { buffer: buffers.counters },
@@ -440,7 +440,7 @@ function cullGroups() {
     indirectArgs: boundGroups<SizedTargets, GPUBuffer, undefined>(
       1,
       (device, pipeline, { buffers }, shared) =>
-        screenPassGroup(device, pipeline, [{ buffer: shared }, { buffer: buffers.counters }]),
+        pipelineGroup(device, pipeline, [{ buffer: shared }, { buffer: buffers.counters }]),
     ),
   }
 }
@@ -451,7 +451,7 @@ function rasterGroups() {
     binning: boundGroups<SizedTargets, CurveDrawingSceneGpu, GPUBuffer>(
       1,
       (device, pipeline, sized, scene, shared) =>
-        screenPassGroup(device, pipeline, [
+        pipelineGroup(device, pipeline, [
           { buffer: shared },
           { buffer: scene.instances },
           { buffer: scene.clusters },
@@ -466,7 +466,7 @@ function rasterGroups() {
     compaction: boundGroups<SizedTargets, GPUBuffer, undefined>(
       1,
       (device, pipeline, sized, shared) =>
-        screenPassGroup(device, pipeline, [
+        pipelineGroup(device, pipeline, [
           { buffer: shared },
           { buffer: sized.buffers.counters },
           { buffer: sized.buffers.tileData },
@@ -480,7 +480,7 @@ function rasterGroups() {
     raster: boundGroups<SizedTargets, GPUTextureView, GPUBuffer>(
       1,
       (device, pipeline, { buffers, outputView }, sceneDepth, shared) =>
-        screenPassGroup(device, pipeline, [
+        pipelineGroup(device, pipeline, [
           { buffer: shared },
           { buffer: buffers.counters },
           { buffer: buffers.zBinData },

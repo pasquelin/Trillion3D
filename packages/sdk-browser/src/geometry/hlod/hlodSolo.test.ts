@@ -11,20 +11,14 @@ import { createStreamingSource } from '../partition/source.ts'
 import { CELL_DRAW } from '../dag/worlds/worldLinks.ts'
 import type { WorldCells } from '../dag/worlds/worldCells.ts'
 import type { HlodCellView } from './hlodCellView.ts'
-
-/** A grid of loading range `range` at HLOD level `level`. */
-const grid = (range: number, level: number) => ({
-  ...{ cell: 1, range, priority: 0, level, blocks: false },
-  ...{ files: level < 0, main: level < 0, flat: true },
-})
+import { looseGrid } from '../partition/sourceSet.fixture.ts'
+import { flatChain } from './worldRootsPages.fixture.ts'
 
 /** Three HLOD 0 cells along x, each its HLOD 1 built, all lying in cell 3 — a cell of HLOD 1
  *  actors none is built of, always there —; the holds asked and let go of each cell's actor. */
 function chained() {
-  const bounds = Float64Array.from({ length: 24 }, (_, at) => {
-    const [cell, k] = [Math.floor(at / 6), at % 6]
-    return k === 0 ? cell : k === 3 ? cell + 1 : k < 3 ? -1 : 1
-  })
+  // Their bounds, and cell 3's beside them, those of a flat chain of four.
+  const { bounds } = flatChain(4)
   const chain = {
     parent: Int32Array.of(3, 3, 3, -1),
     level: Uint8Array.of(0, 0, 0, 1),
@@ -42,7 +36,7 @@ function chained() {
     hold: async (cell: number) => void held.push(cell),
     release: (cell: number) => void released.push(cell),
   }
-  const grids = [grid(1, -1), grid(2, 0), grid(4, 1)]
+  const grids = [looseGrid(1, 1, -1), looseGrid(1, 2, 0), looseGrid(1, 4, 1)]
   const streaming = resolveWorldStreaming()
   const source = createStreamingSource(streaming, { scheme: 'hashSet', hlod: { grids } })
   const slots = createLoadSlots(streaming, 'hashSet')

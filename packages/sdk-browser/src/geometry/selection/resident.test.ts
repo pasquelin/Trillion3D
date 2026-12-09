@@ -2,21 +2,15 @@
 // a page is resident when it holds its index array; held with one, the host's answer decides.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { collectClusterPages } from './collect.ts'
 import { selectVisiblePages } from '../cut/cut.fixture.ts'
 import { blendFixture, camera } from './blend.fixture.ts'
 import { engineCamera } from '../../camera/camera.fixture.ts'
 import { createHeldResidency } from '../cut/held.fixture.ts'
-import { graphDraws } from './drawSource.ts'
+import { collectFixture } from './dag.fixture.ts'
 
 test('the cut follows its residency rule: without an index array, the page is requested but not shown', () => {
   const fixture = blendFixture()
-  const { roots, allPages } = collectClusterPages(
-    fixture.source,
-    graphDraws(fixture.source, fixture.associations),
-    fixture.metadata,
-    fixture.indices,
-  )
+  const { roots, allPages } = collectFixture(fixture)
   for (const page of allPages) page.array = undefined
   const cam = camera()
   // Nothing is held: residency is not a question, everything chosen is shown.

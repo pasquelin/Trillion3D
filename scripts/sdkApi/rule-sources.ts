@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import ts from 'typescript'
 import { REPOSITORY_ROOT } from '../git/repository-files.ts'
 import { unpublishedOf } from './rule-comments.ts'
+import { declaredName } from './declared-names.ts'
 import {
   bare,
   checker,
@@ -107,16 +108,7 @@ for (const table of tables) {
  *  it, as a member a table's entry gives (the mirror, never a source). */
 export function declarationOf(type: string, path: readonly string[]): string | null {
   const source = program.getSourceFile(join(REPOSITORY_ROOT, DECLARED[type]!))!
-  let named: ts.Node | undefined
-  const visit = (node: ts.Node) => {
-    const declares =
-      ts.isClassDeclaration(node) ||
-      ts.isInterfaceDeclaration(node) ||
-      ts.isTypeAliasDeclaration(node)
-    if (declares && node.name?.text === type) named = node.name
-    else if (!named) ts.forEachChild(node, visit)
-  }
-  visit(source)
+  const named = declaredName(source, type)
   let held = named && checker.getTypeAtLocation(named)
   let symbol: ts.Symbol | undefined
   for (const key of path) {

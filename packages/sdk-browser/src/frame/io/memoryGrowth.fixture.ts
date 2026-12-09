@@ -8,8 +8,7 @@ import { createWebgpuPagesRuntime } from '../backend/runtime.ts'
 import { prepareWebgpuBackend } from '../prepare/prepare.ts'
 import { renderWebgpuPages } from '../render/render.ts'
 import { flushWebgpuPages } from '../render/flush.ts'
-import { disposeWebgpuPages } from './metrics.ts'
-import { SHADOW_LIMITS } from '../backend/testScenes.fixture.ts'
+import { SHADOW_LIMITS, disposeRuntimeRun } from '../backend/testScenes.fixture.ts'
 import { createTextureCaches } from '../../materials/texture/textureCaches.ts'
 import { createPageCache } from '../../geometry/streaming/pageCache.ts'
 
@@ -47,12 +46,7 @@ export async function coarseSession() {
       await flushWebgpuPages(rt)
     }
   }
-  const dispose = async () => {
-    const closing = disposeWebgpuPages(rt)
-    scene.geometry.dispose()
-    scene.material.dispose()
-    await closing
-  }
+  const dispose = () => disposeRuntimeRun(rt, scene)
   try {
     await prepareWebgpuBackend(rt, device)
     await draw(3)

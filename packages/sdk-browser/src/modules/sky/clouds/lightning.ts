@@ -5,7 +5,8 @@ import {
   sequentialEntries,
 } from '../../../gpu/core/computeBindings.ts'
 import { levelView } from '../../../gpu/core/textureViews.ts'
-import { compileKernels, runGenerator } from './generation.ts'
+import { runGenerator } from './generation.ts'
+import { compileKernels } from './kernels.ts'
 import {
   LIGHTNING_CODE,
   LIGHTNING_ENTRY_POINTS,

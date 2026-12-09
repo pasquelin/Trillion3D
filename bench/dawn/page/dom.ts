@@ -8,6 +8,14 @@ import { BenchImage, BenchOffscreenCanvas, createImageBitmap } from '../capture/
 import { installFileFetch } from '../../kit/fileFetch.ts'
 import { installWorker } from '../../kit/worker.ts'
 
+/** The page shown or hidden, as a browser tells it: the document's `hidden` and
+ *  `visibilityState`, then its `visibilitychange`. */
+export function showPage(visible: boolean) {
+  const page = globalThis.document as unknown as Record<string, unknown> & EventTarget
+  Object.assign(page, { hidden: !visible, visibilityState: visible ? 'visible' : 'hidden' })
+  page.dispatchEvent(new Event('visibilitychange'))
+}
+
 /** The display a bench draws for: image pixels and their density. */
 export type BenchDisplay = { width: number; height: number; ratio: number }
 

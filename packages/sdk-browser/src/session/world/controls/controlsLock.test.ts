@@ -4,7 +4,8 @@
 // the viewer with Escape.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { handWorld, told } from './controlsHand.fixture.ts'
+import { handWorld } from './controlsHand.fixture.ts'
+import { told } from './avatarTold.fixture.ts'
 
 /** `world.controls` of the character over a canvas whose lock is let go through its document
  *  alone, each release counted (`exits`); `press()` is a press on the canvas, which asks a head

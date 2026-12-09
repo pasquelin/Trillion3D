@@ -78,12 +78,17 @@ impl Ogawa {
         Self { bytes }
     }
 
+    /// Writes a block of `count` items, `payload` their bytes, and returns its position.
+    fn block(&mut self, count: usize, payload: impl IntoIterator<Item = u8>) -> u64 {
+        let at = self.bytes.len() as u64;
+        self.bytes.extend((count as u64).to_le_bytes());
+        self.bytes.extend(payload);
+        at
+    }
+
     /// Writes a data block and returns its pointer.
     fn data(&mut self, payload: &[u8]) -> u64 {
-        let at = self.bytes.len() as u64;
-        self.bytes.extend((payload.len() as u64).to_le_bytes());
-        self.bytes.extend(payload);
-        at | DATA_BIT
+        self.block(payload.len(), payload.iter().copied()) | DATA_BIT
     }
 
     /// Writes a group and returns its pointer; an empty group is position zero.
@@ -91,12 +96,8 @@ impl Ogawa {
         if children.is_empty() {
             return 0;
         }
-        let at = self.bytes.len() as u64;
-        self.bytes.extend((children.len() as u64).to_le_bytes());
-        for child in children {
-            self.bytes.extend(child.to_le_bytes());
-        }
-        at
+        let words = children.iter().flat_map(|child| child.to_le_bytes());
+        self.block(children.len(), words)
     }
 
     /// Writes the group of `list`: one group for each property, and the block of their headers last.

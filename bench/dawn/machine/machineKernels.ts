@@ -1,6 +1,6 @@
 // The kernels that measure a machine: each runs alone on the engine's device, timed by two GPU
 // timestamps, and says how long its fixed work took. `machine.ts` turns the times into rates.
-import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
+import { stampedMs } from './calibration.ts'
 import type { BenchGpu } from './device.ts'
 import { CHAINED, FILL, READ, TEXTURE_READ, TEXTURE_WRITE, TRIVIAL, WRITE } from './machineWgsl.ts'
 import { MIB } from '../../../packages/math/src/constants.ts'
@@ -30,18 +30,8 @@ export function createKernels(gpu: Pick<BenchGpu, 'quiet'>, device: GPUDevice) {
   const apart = Array.from({ length: CHAIN }, () => buffer(256))
   const stamps = { querySet: set, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1 }
   /** Runs `encode` on a fresh encoder, timestamps resolved after it: the ms between the stamps. */
-  const run = async (encode: (encoder: GPUCommandEncoder) => void) => {
-    await device.queue.onSubmittedWorkDone()
-    const out = await gpu.quiet(() => {
-      const encoder = device.createCommandEncoder({ label: 'bench kernel' })
-      encode(encoder)
-      encoder.resolveQuerySet(set, 0, 2, resolved, 0)
-      device.queue.submit([encoder.finish()])
-      return readGpuBuffer(device, resolved, 16)
-    })
-    const [begin, end] = new BigInt64Array(out!.buffer)
-    return Number(end - begin) / 1e6
-  }
+  const run = (encode: (encoder: GPUCommandEncoder) => void) =>
+    stampedMs(gpu, device, set, resolved, 'bench kernel', encode)
   const parts = machineParts(device, { run, stamps }),
     { compute, bind, raster } = parts
   const texture = (use: number) => parts.texture(TEXTURE_SIDE, 'rgba16float', use)

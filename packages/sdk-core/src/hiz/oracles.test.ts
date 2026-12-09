@@ -12,6 +12,18 @@ import {
   hizReduceNearestCeil,
 } from './oracles.fixture.ts'
 
+/** A depth of odd sides, its last column a background hole at the top, and the farthest of each
+ *  of its quads, its last odd column and row kept. */
+const ODD = [
+  [0.8, 0.7, 0],
+  [0.6, 0.5, 0.4],
+  [0.3, 0.2, 0.1],
+]
+const ODD_REDUCED = [
+  [0.5, 0],
+  [0.2, 0.1],
+]
+
 test('a background hole prevents any rejection: reduction keeps the farthest', () => {
   assert.deepEqual(
     hizReduceCeil([
@@ -23,30 +35,16 @@ test('a background hole prevents any rejection: reduction keeps the farthest', (
 })
 
 test('hiz odd dimension keeps last column', () => {
-  const level = hizReduceCeil([
-    [0.8, 0.7, 0],
-    [0.6, 0.5, 0.4],
-    [0.3, 0.2, 0.1],
-  ])
-  assert.deepEqual(level, [
-    [0.5, 0],
-    [0.2, 0.1],
-  ])
+  const level = hizReduceCeil(ODD)
+  assert.deepEqual(level, ODD_REDUCED)
   assert.deepEqual(hizReduceCeil(level), [[0]])
 })
 
 test('hiz pyramid reduces by ceil 2x2 min until a single texel', () => {
-  const depth = [
-    [0.8, 0.7, 0],
-    [0.6, 0.5, 0.4],
-    [0.3, 0.2, 0.1],
-  ]
+  const depth = ODD
   const pyramid = hizBuildPyramid(depth)
   assert.deepEqual(pyramid[0], depth)
-  assert.deepEqual(pyramid[1], [
-    [0.5, 0],
-    [0.2, 0.1],
-  ])
+  assert.deepEqual(pyramid[1], ODD_REDUCED)
   assert.deepEqual(pyramid[2], [[0]])
 })
 
@@ -83,11 +81,7 @@ test('hiz empty or out of range footprint does not occlude', () => {
 })
 
 test('the nearest layer keeps the nearest of a quad, its last odd column too, up to one texel', () => {
-  const depth = [
-    [0.8, 0.7, 0],
-    [0.6, 0.5, 0.4],
-    [0.3, 0.2, 0.1],
-  ]
+  const depth = ODD
   assert.deepEqual(hizReduceNearestCeil(depth), [
     [0.8, 0.4],
     [0.3, 0.1],

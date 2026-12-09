@@ -1,11 +1,10 @@
-import { HALF_PI } from '../../../../math/src/constants.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { vehicle } from '../../../../sdk-core/src/physics/vehicle/vehicle.ts'
-import { box, cylinder } from '../../../../sdk-core/src/world/geometry/basic.ts'
+import { box } from '../../../../sdk-core/src/world/geometry/basic.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
-import { flatRig } from './vehicles.fixture.ts'
+import { flatRig, wheelOn } from './vehicles.fixture.ts'
 
 const RADIUS = 0.33,
   WHEEL_Y = -0.5
@@ -20,13 +19,7 @@ async function restingGaps(axles: [number, number]) {
   body.physics = { mass: 1200 }
   body.position.set(0, RADIUS - WHEEL_Y, 0)
   const placed = axles.flatMap((z) => [-0.8, 0.8].map((x) => [x, WHEEL_Y, z]))
-  const wheels = placed.map(([x, y, z]) => {
-    const wheel = new Mesh(cylinder(RADIUS, RADIUS, 0.25), new Material('meshStandard'))
-    wheel.position.set(x, y, z)
-    wheel.rotation.z = HALF_PI
-    body.add(wheel)
-    return wheel
-  })
+  const wheels = placed.map((at) => wheelOn(body, at, RADIUS, 0.25))
   rig.scene.add(body)
   rig.driven.add(vehicle.car(body, { wheels }))
   rig.run(300)

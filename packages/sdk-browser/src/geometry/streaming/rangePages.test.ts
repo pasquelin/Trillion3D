@@ -8,6 +8,7 @@ import { sha256Hex } from './sha256Hex.ts'
 import { createPageStreamer } from './pageStreamer.ts'
 import { createPageCache } from './pageCache.ts'
 import type { StreamPage } from './types.ts'
+import { servedRanges } from './servedPages.fixture.ts'
 
 /** A file of `count` parts of four bytes (part i holds 4i + 1 … 4i + 4), served by Range, each
  *  answer held until `release` when `held`: a page per part, `gap` bytes between parts, a
@@ -18,17 +19,10 @@ async function served(t: TestContext, count: number, { gap = 0, wrong = -1, held
   )
   const file = new Uint8Array(count * (4 + gap))
   parts.forEach((part, i) => file.set(part, i * (4 + gap)))
-  const asked: string[] = []
   let release = () => {}
   const gate = held ? new Promise<void>((resolve) => (release = resolve)) : Promise.resolve()
   t.after(release)
-  t.mock.method(globalThis, 'fetch', async (_url: string, init?: RequestInit) => {
-    const range = (init?.headers as Record<string, string>).Range
-    asked.push(range)
-    await gate
-    const [from, to] = range.slice('bytes='.length).split('-').map(Number)
-    return new Response(file.slice(from, to + 1), { status: 206 })
-  })
+  const asked = servedRanges(t, file, gate)
   const pages: StreamPage[] = await Promise.all(
     parts.map(async (part, i) => ({
       ...{ url: `part${i}`, bytes: 4, kept: false },

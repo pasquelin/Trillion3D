@@ -3,18 +3,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { IRRADIANCE_TERMS } from '../../../../sdk-core/src/scene/core/irradianceTerms.ts'
+import { goldenSpiral } from '../../../../math/src/vector/goldenSpiral.fixture.ts'
+import { dotVector3 } from '../../../../math/src/vector/vector.ts'
 
 type V3 = readonly [number, number, number]
 /** A radiance with a constant, a linear and a quadratic part: within the nine terms. */
 const radiance = (d: V3) => 1 + 0.5 * d[2] + 0.3 * d[0] + 0.2 * (3 * d[2] * d[2] - 1)
-const sphere = (count: number) =>
-  Array.from({ length: count }, (_, i) => {
-    const z = 1 - (2 * (i + 0.5)) / count
-    const r = Math.sqrt(1 - z * z)
-    const phi = i * Math.PI * (3 - Math.sqrt(5))
-    return [r * Math.cos(phi), r * Math.sin(phi), z] as V3
-  })
-const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 
 /** The basis at the unit `d`: the engine's nine terms (the contract's constants times the polynomials of `irradianceTerms`). */
 function basis(d: V3) {
@@ -23,7 +17,7 @@ function basis(d: V3) {
   return IRRADIANCE_TERMS.map((term, k) => term.contract * polynomials[k])
 }
 
-const points = sphere(20000)
+const points = goldenSpiral(20000)
 const weight = (4 * Math.PI) / points.length
 /** The nine coefficients of the radiance: its integral against each term. */
 const coefficients = Array.from({ length: 9 }, (_, k) =>
@@ -58,7 +52,7 @@ function evaluatePacked(d: V3) {
 
 /** The cosine-weighted mean radiance about `n`: what the exhaustive path converges to. */
 const cosineMean = (n: V3) =>
-  points.reduce((sum, d) => sum + radiance(d) * Math.max(dot(n, d), 0) * weight, 0) / Math.PI
+  points.reduce((sum, d) => sum + radiance(d) * Math.max(dotVector3(n, d), 0) * weight, 0) / Math.PI
 
 test('the packed harmonics give the cosine-weighted mean radiance, the harmonics alone do not', () => {
   let differs = false

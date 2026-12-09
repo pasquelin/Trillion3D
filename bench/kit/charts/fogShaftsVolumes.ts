@@ -60,7 +60,7 @@ export function fogShaftsVolumes(world: ChartWorld, engine: ChartEngine) {
   const cube = geometry.box(SMALL, SMALL, SMALL)
   const smallBox = material.volume({ albedo: [1, 0.95, 0.9], extinction: 1.2 })
   const smallBall = ballOf(engine, SMALL / 2, 3, [0.9, 1, 0.9])
-  const small = shownNodes(world, (k) => {
+  const small = shownNodes(world.scene, (k) => {
     const node = object.mesh(cube, k % 2 === 0 ? smallBox : smallBall)
     const column = k % ROWS.across
     const row = Math.floor(k / ROWS.across)

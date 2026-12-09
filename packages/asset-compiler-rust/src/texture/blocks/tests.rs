@@ -15,6 +15,19 @@ pub(super) fn decode(bytes: &[u8], width: u32, height: u32, format: BlockFormat)
     decode::decode_level(bytes, width, height, format, Layout::Rgba).expect("decodable")
 }
 
+/// A level encoded in `format` and `layout`, its blocks the bytes a level of its size takes, then
+/// read back by the independent decoder.
+pub(super) fn round_trip(
+    rgba: &[u8],
+    (width, height): (u32, u32),
+    format: BlockFormat,
+    layout: Layout,
+) -> Vec<u8> {
+    let level = encode_level(rgba, width, height, format, layout);
+    assert_eq!(level.len(), level_block_bytes(width, height));
+    decode::decode_level(&level, width, height, format, layout).expect("decodable")
+}
+
 /// The RGBA layout of a level in one family.
 fn encoded(rgba: &[u8], width: u32, height: u32, format: BlockFormat) -> Vec<u8> {
     encode_level(rgba, width, height, format, Layout::Rgba)

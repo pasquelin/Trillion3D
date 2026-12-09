@@ -29,6 +29,10 @@ import {
 } from '../../diagnostic/time/stage/passLabels.ts'
 import { tellingGate } from '../../lighting/deferred/gatedDevice.fixture.ts'
 
+/** The roots pass of `f`'s runtime, run on a view that is none. */
+const rootsPassOf = (f: { rt: Parameters<typeof rootsOnGpu>[0] }) => () =>
+  rootsOnGpu(f.rt).roots({ view: {} as GPUTextureView } as never)
+
 /** A runtime whose roots' pass opens on the part `make` returns and ends as `end` does. */
 function rootsRuntime(end: (opened: GPUCommandEncoder) => void) {
   const fake = fakeDevice(),
@@ -72,7 +76,7 @@ test('a roots pass whose end throws is dropped: the encoder settles and the end 
     throw new Error('end failed')
   })
   retire(f.device, held)
-  assert.throws(() => rootsOnGpu(f.rt).roots({ view: {} as GPUTextureView } as never), /end failed/)
+  assert.throws(rootsPassOf(f), /end failed/)
   destroyRetired(f.device)
   assert.equal(held.destroyed, true)
   assert.deepEqual(f.failures, ['roots-pass-end-failed'])
@@ -85,7 +89,7 @@ test('a roots pass whose encoder cannot be dropped reports the release and keeps
     })
     throw new Error('end failed')
   })
-  assert.throws(() => rootsOnGpu(f.rt).roots({ view: {} as GPUTextureView } as never), /end failed/)
+  assert.throws(rootsPassOf(f), /end failed/)
   assert.deepEqual(f.failures, ['roots-pass-end-failed', 'roots-pass-abandon-failed'])
 })
 

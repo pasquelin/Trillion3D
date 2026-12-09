@@ -8,14 +8,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
+import { mean } from '../../../../math/src/scalar/quantile.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { taaJitter, upscalePhases } from '../../post/taa/jitter.ts'
 import { REFLECTION_TEMPORAL_WGSL } from './temporalWgsl.ts'
 import { REFLECTION_NOISE_TURNS } from '../../lighting/reflections/constants.ts'
 import { type Stored, temporalPixelOf } from './temporalPixel.fixture.ts'
-import { orthoView, runScope } from './temporalRun.fixture.ts'
-import { filtered, history, near } from './bilateralTop.fixture.ts'
+import { hitScope, orthoView, runScope, windowOf } from './temporalRun.fixture.ts'
+import { filtered, history } from './bilateralTop.fixture.ts'
+import { near } from '../../../../math/src/float/near.fixture.ts'
 
 const DEPTH = 10
 /** The two answers of the pixel's ray: the lit facade it meets, and the dark one it takes where the draw goes the other way. */
@@ -41,8 +43,6 @@ for (let k = 0; k < CYCLE; k++) MEAN += answer(k) / CYCLE
 
 type Motion = { known: boolean; shift: number[]; moves: boolean }
 const STILL: Motion = { known: true, shift: [0, 0, 0], moves: false }
-/** The layers' motion the last image drew (`frontMotion`), loaded as the run says it was drawn at the pixel. */
-const MOTION = {}
 
 /** How the images run: the lobe's roughness, the view `moved` half a texel since each last image, the hit's motion, the light every
  *  answer is scaled by at image `k`, the surface (`layer`, the opaque one by default), the view's stillness bits
@@ -56,7 +56,7 @@ interface Run {
   light?: (k: number) => number
   layer?: number
   word?: number
-  drawn?: number[]
+  drawn?: readonly number[]
 }
 
 /** What the pixel stores image after image, its history the one it stored the image before; its window, the pixels round it whose rays
@@ -66,29 +66,22 @@ function images(run: Run): Stored[] {
   const stored: Stored[] = []
   let held: Stored | null = null
   for (let k = 0; k < count; k++) {
-    const HISTORY = {}
     const last = held
     const texel = last
       ? [last.light[0], 1, last.moment, last.count, DEPTH, last.mover, last.settled]
       : [0, 0, 0, 0, 0, false, 0]
     const scale = light(k)
     const scope = {
-      ...runScope(HISTORY, orthoView(moved, DEPTH), run.word ?? 0),
-      frontMotion: MOTION,
+      ...runScope(texel, orthoView(moved, DEPTH), { word: run.word, drawn: run.drawn ?? [0, 0] }),
       temporalShare: () => [answer(k) * scale, 0, 0, 1],
-      textureLoad: (texture: object) => {
-        if (texture === MOTION) return [...(run.drawn ?? [0, 0]), 0, 1]
-        return texture === HISTORY ? texel : [0, 0, 0, 0]
-      },
-      historyMover: (t: unknown[]) => t[5],
-      freshHit: () => 20,
-      temporalHitMotion: () => motion,
-      temporalWindow: () => ({
-        centre: [((BRIGHT + DARK) / 2) * scale, 0, 0],
-        extent: [(BRIGHT - DARK) * scale, 0.1, 0.1],
-        low: [DARK * scale, -0.1, -0.1],
-        high: [BRIGHT * scale, 0.1, 0.1],
-      }),
+      ...hitScope(motion),
+      temporalWindow: windowOf(
+        ((BRIGHT + DARK) / 2) * scale,
+        (BRIGHT - DARK) * scale,
+        0.1,
+        DARK * scale,
+        BRIGHT * scale,
+      ),
     }
     held = temporalPixelOf(rough, scope, run.layer)
     stored.push(held)
@@ -98,7 +91,6 @@ function images(run: Run): Stored[] {
 
 const shown = (s: Stored[]) => s.map((one) => one.light[0]!)
 const swing = (values: number[]) => maxOf(values) - minOf(values)
-const mean = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.length
 
 test('a still mirror whose ray turns between two answers settles: the setting’s images for each turn of the noise, a swing over twelve images under an eighth of the two apart, its mean the answers’ own', () => {
   assert.equal(CYCLE, 296)
@@ -133,25 +125,28 @@ test('at rest, a hit whose motion is not known settles as a still one; a hit fol
   assert.ok(images({ rough: 0, images: 60, motion: followed }).every((one) => one.count <= 2))
 })
 
-test('the front surface settles where no see-through surface moves by itself, though something else in the image does; where one may, it keeps its law (#1598)', () => {
-  // The view's third bit (`reflectionFrontStill`): a car drives below the glass, whose panes stand.
-  assert.equal(images({ rough: 0, images: 200, layer: 1, word: 4 }).at(-1)!.count, 96)
-  const unsaid = images({ rough: 0, images: 60, layer: 1 })
-  assert.ok(
-    unsaid.every((one) => one.count <= 2),
-    `${unsaid.map((one) => one.count)}`,
-  )
-})
-
-test('the front surface settles where its layer drew no motion of its own, though a car’s window beside it drives; a pane that moves keeps its law (#1598)', () => {
+for (const [name, word, moving] of [
+  // The view's third bit (`reflectionFrontStill`): a car drives below the glass, whose panes stand; unsaid, a see-through surface may move.
+  [
+    'the front surface settles where no see-through surface moves by itself, though something else in the image does; where one may, it keeps its law (#1598)',
+    4,
+    {},
+  ],
   // The view's fourth bit alone (`frontStillAt`): the layers' motion the last image drew is their own, a see-through surface moves.
-  assert.equal(images({ rough: 0, images: 200, layer: 1, word: 8 }).at(-1)!.count, 96)
-  const moving = images({ rough: 0, images: 60, layer: 1, word: 8, drawn: [0.5, 0] })
-  assert.ok(
-    moving.every((one) => one.count <= 2),
-    `${moving.map((one) => one.count)}`,
-  )
-})
+  [
+    'the front surface settles where its layer drew no motion of its own, though a car’s window beside it drives; a pane that moves keeps its law (#1598)',
+    8,
+    { word: 8, drawn: [0.5, 0] },
+  ],
+] as const)
+  test(name, () => {
+    assert.equal(images({ rough: 0, images: 200, layer: 1, word }).at(-1)!.count, 96)
+    const kept = images({ rough: 0, images: 60, layer: 1, ...moving })
+    assert.ok(
+      kept.every((one) => one.count <= 2),
+      `${kept.map((one) => one.count)}`,
+    )
+  })
 
 test('a light quartered under a settled mirror is held by the clamp at once: its count cut to the setting’s before its trust, then to its law, its light gone down', () => {
   const quartered = (rough: number) =>
@@ -172,5 +167,5 @@ test('a light quartered under a settled mirror is held by the clamp at once: its
 test('the last filter reads a history settled past the setting’s images by its mean’s noise: a spread of 0.8 of its light, noisy over twelve images, quiet over 96', () => {
   // A neighbour of 2, four taps round the pixel: a noisy pixel's filter pulls it up; a quiet, settled one keeps its own.
   assert.ok(filtered({ own: history(0.5, 0.4, 12), other: history(2, 0, 12) }) > 0.55)
-  near(filtered({ own: history(0.5, 0.4, 96), other: history(2, 0, 96) }), 0.5, 'settled')
+  near(filtered({ own: history(0.5, 0.4, 96), other: history(2, 0, 96) }), 0.5, 'settled', 1e-4)
 })

@@ -8,6 +8,7 @@ import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.t
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { failures, openWorld, pages, picture, world } from './sharedPages.fixture.ts'
+import { beforeEnsureLevels } from '../io/textureCaches.fixture.ts'
 
 test('a world closed while it takes its textures on shared pages leaves no seat behind', async () => {
   installGpuGlobals()
@@ -18,14 +19,9 @@ test('a world closed while it takes its textures on shared pages leaves no seat 
   const residency = a.rt.vis.textures!.residency
   let closing: Promise<void> | undefined
   // The second world wears a texture of its own beside the shared one: closed at its first wait.
-  const b = openWorld(gpu, G.basicSurface({ color: 0xffffff, map, emissiveMap: other }), (rt) => {
-    const caches = rt.context.textureCaches
-    const ensure = caches.ensureLevels.bind(caches)
-    caches.ensureLevels = (...args) => {
-      closing ??= b.close()
-      return ensure(...args)
-    }
-  })
+  const b = openWorld(gpu, G.basicSurface({ color: 0xffffff, map, emissiveMap: other }), (rt) =>
+    beforeEnsureLevels(rt.context.textureCaches, () => void (closing ??= b.close())),
+  )
   await assert.rejects(b.backend.prepare(), { name: 'AbortError' })
   await closing
   assert.equal(residency.seats, 1, 'its seat left the pages')

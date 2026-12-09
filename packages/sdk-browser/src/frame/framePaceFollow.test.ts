@@ -5,8 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createScaleControl } from './scale/scaleControl.ts'
 import { HZ120 } from './scale/scaleFit.fixture.ts'
-import { cadence, delaysOf, intervals, run } from './cadence.fixture.ts'
-import { createFramePace, paceCost, paceFrame } from './framePace.ts'
+import { cadence, delaysOf, intervals, paceAlone, run } from './cadence.fixture.ts'
 import { PAUSE_MS } from './refreshClock.ts'
 
 test('the pace slows as the cost rises and comes back as it falls', () => {
@@ -32,18 +31,12 @@ test('a burst of heavy costs spaces the frames under a pause apart, and the pace
   // On the pace alone: 2.2 s of light frames on time at every refresh, then late frames 50 ms apart
   // whose costs are 150 ms — they ask 18 refreshes, a gap of 150 ms, which a pause (`PAUSE_MS`)
   // would hide from the pace for good —, then 5 s of 5-ms costs at the gaps the pace allows.
-  const pace = createFramePace()
-  let now = 0
-  const frame = (gap: number, cost: number) => {
-    now += gap
-    paceCost(pace, now, cost, 0)
-    paceFrame(pace, now, gap, HZ120, pace.interval)
-  }
-  while (now < 2200) frame(HZ120, 5)
+  const { pace, clock, frame } = paceAlone()
+  while (clock.now < 2200) frame(HZ120, 5)
   for (let i = 0; i < 20; i++) frame(50, 150)
   const longest = Math.ceil(pace.spacing) * HZ120
   assert.ok(pace.spacing > 1 && longest < PAUSE_MS, `slowed to ${pace.spacing}`)
-  for (const end = now + 5000; now < end;) {
+  for (const end = clock.now + 5000; clock.now < end;) {
     assert.ok(pace.interval * HZ120 < PAUSE_MS, 'no frame it spaces is a pause')
     frame(pace.interval * HZ120, 5)
   }

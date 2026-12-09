@@ -14,10 +14,17 @@ import { composeProgram, cloudTraceProgram } from '../modules/sky/kit.fixture.ts
 import { FOG_PROGRAMS, fogProgramsWithoutLocal } from '../modules/fog/kit.fixture.ts'
 import { resolveSettings } from '../../../sdk-core/src/contracts/settingRules.ts'
 import { SKY_QUALITY_RULES } from '../../../sdk-core/src/modules/sky/engine.ts'
-import { EYE, localSlots, overOf, placed, planSettings, volumeStub } from './fogLocalRun.fixture.ts'
+import {
+  EYE,
+  localSlots,
+  overOf,
+  placed,
+  planSettings,
+  toward,
+  volumeStub,
+} from './fogLocalRun.fixture.ts'
 import type { Vec3 as V3 } from '../../../math/src/vector/vectorTuple.ts'
 
-const toward = (to: V3): V3 => [to[0] - EYE[0], to[1] - EYE[1], to[2] - EYE[2]]
 /** `near` over `behind`. */
 const stack = (near: number[], behind: number[]) => [
   near[0] + behind[0] * near[3],

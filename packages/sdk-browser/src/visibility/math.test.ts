@@ -71,9 +71,14 @@ test('a texture without an image yields white on both sides, even with non-finit
   }
 })
 
+/** Two real 4 x 4 images, one repeated (`map`) and one clamped to its edge (`bordee`). */
+const wrapped = () => ({
+  map: texture(4, 4, (i) => (i * 17) & 255, 'repeat'),
+  bordee: texture(4, 4, (i) => (i * 53) & 255, 'clamp'),
+})
+
 test('extreme or signed uvs on a real image stay identical to the explicit formula', () => {
-  const map = texture(4, 4, (i) => (i * 17) & 255, 'repeat')
-  const bordee = texture(4, 4, (i) => (i * 53) & 255, 'clamp')
+  const { map, bordee } = wrapped()
   // -0 wraps onto itself (Repeat) and Infinity clamps to the edge (ClampToEdge): two ways of
   // keeping a finite texel index.
   for (const [texture_, u, v] of [
@@ -86,8 +91,7 @@ test('extreme or signed uvs on a real image stay identical to the explicit formu
 })
 
 test('a non-finite uv that yields a NaN texel index yields NaN on both sides, never undefined', () => {
-  const map = texture(4, 4, (i) => (i * 17) & 255, 'repeat')
-  const bordee = texture(4, 4, (i) => (i * 53) & 255, 'clamp')
+  const { map, bordee } = wrapped()
   // NaN breaks the index under any wrap; Infinity/-Infinity only break it under Repeat
   // (`t - Math.floor(t)` on an infinity is NaN), not under ClampToEdge (Math.max/Math.min absorb
   // them). Both sides must yield NaN, never `undefined`.

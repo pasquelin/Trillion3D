@@ -1,5 +1,5 @@
+import { pipelineGroup } from '../../gpu/core/computeBindings.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
-import { bufferEntries, sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { preparedPipelines } from '../../gpu/core/preparedPipelines.ts'
 import { MODE_DEPTH, MODE_ID } from '../../visibility/raster/contract.ts'
 import { boundGroups } from '../../gpu/bind/boundGroups.ts'
@@ -166,16 +166,18 @@ export function rasterBinds() {
     frame: boundGroups<GPUBuffer, GPUTextureView, HairBandBuffers, GPUBuffer>(
       4,
       (device, pipeline, view, depth, band, large) =>
-        device.createBindGroup({
-          layout: pipeline.getBindGroupLayout(1),
-          entries: sequentialEntries([
+        pipelineGroup(
+          device,
+          pipeline,
+          [
             { buffer: view },
             depth,
             { buffer: band.samples },
             { buffer: band.window },
             { buffer: large },
-          ]),
-        }),
+          ],
+          1,
+        ),
     ),
     args: boundGroups<GPUBuffer, GPUBuffer, undefined>(1, (device, pipeline, large, args) =>
       device.createBindGroup({
@@ -189,10 +191,13 @@ export function rasterBinds() {
     clear: boundGroups<GPUBuffer, HairTiles, HairBandBuffers>(
       1,
       (device, pipeline, image, tiles, band) =>
-        device.createBindGroup({
-          layout: pipeline.getBindGroupLayout(0),
-          entries: bufferEntries([image, tiles.counts, tiles.data, band.samples, band.window]),
-        }),
+        pipelineGroup(device, pipeline, [
+          { buffer: image },
+          { buffer: tiles.counts },
+          { buffer: tiles.data },
+          { buffer: band.samples },
+          { buffer: band.window },
+        ]),
     ),
   }
 }

@@ -7,13 +7,15 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setImmediate as tick } from 'node:timers/promises'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { writtenBytes } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { writtenBytes, lastWrittenTo } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import {
   ParticleEmitter,
   type ParticleEmitterSpec,
 } from '../../../../../sdk-core/src/modules/particles/emitter.ts'
 import { createWebgpuParticles, type SeenView } from './webgpuParticles.ts'
+import { poolOf, IDENTITY } from './particleDraw.fixture.ts'
 import { SORT_STEP } from './depthSortWgsl.ts'
+import { rounded } from './drawScope.fixture.ts'
 import { POOL_SORT_STAGES } from '../../../gpu/sort/sort.ts'
 import { destroyRetired } from '../../../gpu/core/frameRetire.ts'
 import {
@@ -28,7 +30,6 @@ import {
 } from '../../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../../diagnostic/why/names.ts'
 
-const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 const target = {} as GPUTextureView
 /** A camera at (1, 2, 3) looking down −x: its world matrix's third column is +x. */
 const WORLD = [0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 2, 3, 1]
@@ -37,11 +38,7 @@ const SEEN: SeenView = { viewProj: IDENTITY, eye: [1, 2, 3], time: 0, world: WOR
 const unseen: SeenView = { ...SEEN, world: undefined }
 
 /** A pool of four particles of `spec`. */
-function pool(spec: Partial<ParticleEmitterSpec> = {}) {
-  const made = new ParticleEmitter({ capacity: 8, lifetime: 2, ...spec }).pool
-  made.birth(4)
-  return made
-}
+const pool = (spec: Partial<ParticleEmitterSpec> = {}) => poolOf(4, spec)
 
 type Pool = ReturnType<typeof pool>
 /** An image of `pools` on `gpu`: their steps, seen by `seen`, then their draw. */
@@ -57,6 +54,12 @@ function frame(
   const view = { encoder, target, depth: target, size: [8, 8], viewProj: IDENTITY, gate: NO_GATE }
   return { dispatches, draws: step.draw(pools, { ...view, world: WORLD, eye: [1, 2, 3] }) }
 }
+
+/** The labels of the lists the draw groups `gpu` made bind, a sorted pool's: in the order made. */
+const listsBound = (gpu: ReturnType<typeof fakeDevice>) =>
+  gpu.bindGroups
+    .filter((g) => [...g.entries].length === 7)
+    .map((g) => ([...g.entries][6].resource as { buffer: GPUBuffer }).buffer.label)
 
 /** The entry points set and the dispatches of `gpu`'s last compute pass. */
 const lastPass = (gpu: ReturnType<typeof fakeDevice>) =>
@@ -101,13 +104,9 @@ test('a sorted pool is sorted after the steps and drawn from its list; a plain o
     'far to near: the sorted pool is the farther',
   )
   // The sorted pool's group binds its list.
-  const groups = gpu.bindGroups.filter((g) => [...g.entries].length === 7)
-  const lists = groups.map(
-    (g) => ([...g.entries][6].resource as { buffer: GPUBuffer }).buffer.label,
-  )
-  assert.ok(lists.some((label) => label.endsWith(' sorted')))
+  assert.ok(listsBound(gpu).some((label) => label.endsWith(' sorted')))
   // Its words: the eye from the pool's anchor, the view's axis, its capacity.
-  const [steps] = gpu.writes.filter(({ buffer }) => buffer.label.endsWith(' steps')).slice(-1)
+  const steps = lastWrittenTo(gpu, ' steps')!
   const bytes = writtenBytes(steps)
   const words = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4)
   const slot = (words.length / 64 - 1) * 64
@@ -163,11 +162,7 @@ test('a pool sorted once drawn binds its list; many pools grow the slots, its gr
   )
   for (let i = 0, listed = 0; i < 8 && !listed; i++, await tick())
     listed = frame(gpu, step, [late]).draws
-  const bound = () =>
-    gpu.bindGroups
-      .filter((g) => [...g.entries].length === 7)
-      .map((g) => ([...g.entries][6].resource as { buffer: GPUBuffer }).buffer.label)
-  assert.ok(bound().at(-1)!.endsWith(' sorted'), 'its draw group made again on its list')
+  assert.ok(listsBound(gpu).at(-1)!.endsWith(' sorted'), 'its draw group made again on its list')
   // Twenty pools stepping: the slots' buffer grows, every group over it made again.
   const crowd = Array.from({ length: 20 }, () => pool())
   const sorts = () => gpu.bindGroups.filter((g) => g.label?.endsWith(' sort')).length
@@ -189,13 +184,12 @@ test('a local pool sorts from the eye and the view turned into its frame', async
   })
   let draws = 0
   for (let i = 0; i < 8 && !draws; i++, await tick()) draws = frame(gpu, step, [local]).draws
-  const [steps] = gpu.writes.filter(({ buffer }) => buffer.label.endsWith(' steps')).slice(-1)
+  const steps = lastWrittenTo(gpu, ' steps')!
   const bytes = writtenBytes(steps)
   const words = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4)
   const slot = (words.length / 64 - 1) * 64,
     at = SORT_STEP.at
-  const read = (from: number) =>
-    [...words.subarray(slot + from, slot + from + 3)].map((x) => Math.round(x * 1e5) / 1e5 + 0)
+  const read = (from: number) => rounded([...words.subarray(slot + from, slot + from + 3)])
   // The eye (0, 2, 3) from the emitter, turned back: (−3, 2, 0); the view's −x, its −z.
   assert.deepEqual(
     [read(at.eye), read(at.forward)],
