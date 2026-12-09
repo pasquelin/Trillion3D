@@ -1,14 +1,12 @@
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { createLentJitter, type ViewOverrides } from '../backend/state/viewOverrides.ts'
-import { scalesTargets, setMainRenderScale } from '../backend/state/renderScale.ts'
+import { scalesTargets, setMainRenderScale, taaDraws } from '../backend/state/renderScale.ts'
 import { setWebgpuTemporalAntialiasing } from '../../post/taa/prepare.ts'
 import { CAUSE, STANDING_ASKS } from '../../diagnostic/why/names.ts'
 import { breakHeldFrame, viewGpu } from '../backend/state/view.ts'
-import { taaWanted } from '../backend/state/gpu.ts'
 import { createReferenceMean } from './referenceMean.ts'
 import { planarMirrorInView } from '../../modules/planarReflections/engine.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
-import { drawsLit } from '../../visibility/shader/shadeMode.ts'
 import { watchRingGrowth } from '../../gpu/core/readbackRing.ts'
 import { mainWrites } from '../backend/state/mainWrites.ts'
 
@@ -67,14 +65,8 @@ function refuseMirror(rt: WebgpuPagesRuntime, mirrorInView: typeof planarMirrorI
 /** Whether render-scale bounds draw the view at 1, as the stand asks. */
 const atScaleOne = ({ min, max }: { min: number; max: number }) => min === 1 && max === 1
 
-/** Whether the main view's temporal pass draws its next image: asked, in a lit view that does not bypass it
- *  (`no-temporal-aa`) — what the pass does, never the level alone. */
-const temporalDrawn = (rt: WebgpuPagesRuntime) => {
-  const { diagnostic } = rt.run
-  return (
-    taaWanted(viewGpu(rt, rt.views.main)) && drawsLit(diagnostic) && diagnostic !== 'no-temporal-aa'
-  )
-}
+/** Whether the main view's temporal pass draws its next image (`taaDraws`). */
+const temporalDrawn = (rt: WebgpuPagesRuntime) => taaDraws(rt, viewGpu(rt, rt.views.main))
 
 /** A sample drawn below render scale 1 while the view asks 1: its targets at 1 not granted yet (#1576), the view
  *  not held at the reference's scale. */
@@ -85,25 +77,21 @@ const drawnBelowOne = (drawn: number) =>
     { reason: 'targetsAwaited', drawn, verdict: null },
   )
 
-/** Refuses the samples where the main view draws as the stand does not: the temporal antialiasing on — a level the page
- *  turned on again draws a sample through its history, the mean no longer the samples' alone — or a render scale other
- *  than 1, `atOne` read by the caller: the bounds the next image is drawn at, or the scale the last one was
- *  (`ScaleControl.drawn`). Read on the state, never on the page's writes: a write of the stand's own value draws the
+/** A sample the main view draws as the stand does not (`REFERENCE_SETTINGS_CHANGED`): the temporal antialiasing on — a
+ *  level the page turned on again draws a sample through its history, the mean no longer the samples' alone — or a
+ *  render scale other than 1. Read on the state, never on the page's writes: a write of the stand's own value draws the
  *  same image. */
-function refuseSettings(rt: WebgpuPagesRuntime, atOne: boolean) {
-  const setting = temporalDrawn(rt) ? 'temporalAntialiasing' : atOne ? undefined : 'renderScale'
-  if (!setting) return
-  throw new EngineError(
+const settingsChanged = (setting: 'temporalAntialiasing' | 'renderScale', words: string) =>
+  new EngineError(
     'REFERENCE_SETTINGS_CHANGED',
-    `The ${SETTING_WORDS[setting]} drawn is not the reference's: no reference is drawn`,
+    `The ${words} drawn is not the reference's: no reference is drawn`,
     { setting },
   )
-}
 
-const SETTING_WORDS = {
-  temporalAntialiasing: 'temporal antialiasing',
-  renderScale: 'render scale',
-} as const
+/** Refuses the samples where the temporal antialiasing draws (`settingsChanged`). */
+function refuseTemporal(rt: WebgpuPagesRuntime) {
+  if (temporalDrawn(rt)) throw settingsChanged('temporalAntialiasing', 'temporal antialiasing')
+}
 
 /** Stands the main view at render scale 1 — asked wherever the page has not asked 1 itself: bounds at 1 now may fall
  *  below it as the canvas grows — with no temporal antialiasing. Returns what gives each back where the page wrote
@@ -138,12 +126,11 @@ function withoutLent(
 
 /**
  * Stands the main view for a reference capture: drawn at render scale 1 — set wherever the page has not asked 1
- * itself, so a view the page asked at 1 keeps its hold — with no temporal antialiasing, the hold asking its standing terms
- * (`ReferenceStand`). Refused by name, before anything is stood, while a planar mirror is in view, and so are the
- * samples where one came into view during the hold or is in a sample's own image (`REFERENCE_PLANAR_MIRROR`), and an image
- * sample drawn with the temporal antialiasing on or a render scale other than 1 (`REFERENCE_SETTINGS_CHANGED`). What it changed is given back
- * at its release, the render scale and the temporal antialiasing among it, each given back unless the page wrote it
- * since (`mainWrites`).
+ * itself, so a view the page asked at 1 keeps its hold — with no temporal antialiasing, the hold asking its standing
+ * terms (`ReferenceStand`). Refused by name, before anything is stood, while a planar mirror is in view, and so are the
+ * samples where one came into view during the hold or is in a sample's own image (`REFERENCE_PLANAR_MIRROR`), or drawn
+ * as the stand does not (`REFERENCE_SETTINGS_CHANGED`). What it changed is given back at its release, the render scale
+ * and the temporal antialiasing among it, each unless the page wrote it since (`mainWrites`).
  */
 export function standReference(
   rt: WebgpuPagesRuntime,
@@ -166,8 +153,10 @@ export function standReference(
     settleExposure: () => rt.gpu.exposure?.jumpNext(true, undefined),
     async beginSamples() {
       refuseMirror(rt, mirrorInView)
+      refuseTemporal(rt)
       // Bounds below 1 draw below 1 only where they scale the targets (`scalesTargets`).
-      refuseSettings(rt, atScaleOne(main.scale.bounds) || !scalesTargets(rt))
+      if (!atScaleOne(main.scale.bounds) && scalesTargets(rt))
+        throw settingsChanged('renderScale', 'render scale')
       rt.gpu.exposure?.jumpNext(false, rt.run.gate.temporalRevision)
       mean = await meanOf(rt)
       main.overrides = { ...main.overrides, mean }
@@ -181,10 +170,13 @@ export function standReference(
     },
     sampleDrawn() {
       refuseMirror(rt, mirrorInView)
+      refuseTemporal(rt)
       // Drawn below 1: the page's scale where it asked one, else targets at 1 not granted yet.
       const { drawn, bounds } = main.scale
-      refuseSettings(rt, drawn === 1 || atScaleOne(bounds))
-      if (drawn !== 1) throw drawnBelowOne(drawn)
+      if (drawn !== 1)
+        throw atScaleOne(bounds)
+          ? drawnBelowOne(drawn)
+          : settingsChanged('renderScale', 'render scale')
     },
     release() {
       hold.asks = asks
