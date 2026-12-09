@@ -188,11 +188,12 @@ function hairParams(
   f[13] = voxels?.settings.depthBiasScaleTransmittance ?? 0
   f[14] = voxels?.settings.steppingScaleTransmittance ?? 0
   f[15] = preExposureOf(rt).now
-  return paramWords.f.buffer
+  return PARAM_WORDS
 }
 
 /** The sampling's uniform words, written again at each image (`hairParams`): one image's draws are written before the next. */
-const paramWords = wordViews(new ArrayBuffer(HAIR_PARAMS_WORDS * 4))
+const PARAM_WORDS = new ArrayBuffer(HAIR_PARAMS_WORDS * 4),
+  paramWords = wordViews(PARAM_WORDS)
 
 /** What a runtime keeps of its strands' draws: the groups of the sampling and of the masks, kept
  *  while what they bind holds, and the answer of its last draw, written in place. The runtime's own,

@@ -15,7 +15,8 @@ export interface PathTracingDisplay {
 }
 
 /** The display's block, written in place by each image: its floats, its words and its one signed word. */
-const DISPLAY = wordViews(new ArrayBuffer(48))
+const DISPLAY_WORDS = new ArrayBuffer(48),
+  DISPLAY = wordViews(DISPLAY_WORDS)
 
 /** The display's pass, its target and depth set by each image. */
 const DISPLAY_PASS = (() => {
@@ -105,7 +106,7 @@ export function drawPathTracingDisplay(
     settings.pathTracingUnstableFeatures && settings.pathTracingNoiseDrivenSampling
       ? settings.pathTracingNoiseDrivenSamplingView
       : 0
-  device.queue.writeBuffer(gpu.display, 0, DISPLAY.f.buffer)
+  device.queue.writeBuffer(gpu.display, 0, DISPLAY_WORDS)
   const group = displayGroup(device, pipelines, gpu, display)
   const wiper = settings.pathTracingSweepMode
   const { attachment, depthAttachment } = DISPLAY_PASS
