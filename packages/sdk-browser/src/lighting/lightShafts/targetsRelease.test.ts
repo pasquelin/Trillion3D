@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
-import { destroyRetired, openEncoder } from '../../gpu/core/frameRetire.ts'
+import { givenBackWhole } from '../../gpu/core/givenBack.fixture.ts'
 import { createLightShaftTargets } from './targets.ts'
 
 installGpuGlobals()
@@ -18,9 +18,5 @@ test("the light shafts' images let go give their bytes back to the budget at onc
   targets.imagesFor({ shaft: { texture: { width: 8, height: 8 } } } as never)
   const live = ledger.bytes
   assert.ok(live > 0, 'the images counted live')
-  const image = openEncoder(device, () => device.createCommandEncoder())
-  targets.dispose()
-  assert.deepEqual([ledger.bytes, ledger.room], [live, 1_000_000], 'live, their bytes given back')
-  destroyRetired(device, image)
-  assert.deepEqual([ledger.bytes, ledger.room], [0, 1_000_000], 'given back once')
+  givenBackWhole(device, ledger, () => targets.dispose())
 })

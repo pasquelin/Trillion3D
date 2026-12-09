@@ -6,7 +6,7 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { toHalf } from '../../../../math/src/float/half.ts'
 import { resolveFogCubemap } from '../../../../sdk-core/src/scene/core/fogCubemap.ts'
 import { installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
-import { destroyRetired, openEncoder } from '../../gpu/core/frameRetire.ts'
+import { givenBackWhole } from '../../gpu/core/givenBack.fixture.ts'
 import { createFogCubemap, fogCubemapView } from './cubemapGpu.ts'
 
 /** The half floats a write of the queue holds. */
@@ -66,9 +66,5 @@ test("a cubemap the fog no longer holds is retired with its texture's bytes, giv
   fogCubemapView(device, held, resolveFogCubemap({ size: 1, texels }))
   const live = ledger.bytes
   assert.ok(live > 0, 'its texture counted live')
-  const image = openEncoder(device, () => device.createCommandEncoder())
-  fogCubemapView(device, held, undefined)
-  assert.deepEqual([ledger.bytes, ledger.room], [live, 10_000], 'live, its bytes given back')
-  destroyRetired(device, image)
-  assert.deepEqual([ledger.bytes, ledger.room], [0, 10_000], 'given back once')
+  givenBackWhole(device, ledger, () => fogCubemapView(device, held, undefined))
 })
