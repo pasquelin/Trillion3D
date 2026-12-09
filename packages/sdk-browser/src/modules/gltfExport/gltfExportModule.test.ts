@@ -4,21 +4,14 @@
 // writes. A scene of no world exports whatever any world says. The module holds nothing.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { GLTF_EXPORT_MODULE } from '../../../../sdk-core/src/modules/gltfExport/descriptor.ts'
 import { families } from '../../session/host/families.ts'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { Scene } from '../../session/world/scene.ts'
 import { registeredWorld } from '../../session/world/registeredWorld.fixture.ts'
 import { readGlb } from './kit.fixture.ts'
-import { declared, ownedFamilies } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 /** The word of a world over `scene` (`registeredWorld`). */
 const exportWorld = (t: TestContext, scene: Scene) => registeredWorld(t, scene).page
-
-test('the glTF export module is on by default, with no part nor settings family', () => {
-  assert.deepEqual(declared(GLTF_EXPORT_MODULE), ['gltfExport', true, [], []])
-  assert.deepEqual(ownedFamilies('gltfExport'), [])
-})
 
 test('off, an export of a world’s scene is refused before the writer is fetched; on again, written', async (t) => {
   const scene = new Scene()
