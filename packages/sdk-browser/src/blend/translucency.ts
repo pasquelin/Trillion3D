@@ -1,5 +1,6 @@
 import { DEPTH_FORMAT, FEEDBACK_FORMAT, HDR_FORMAT } from '../scene/targetFormats.ts'
 import { texelBytesOf } from '../gpu/core/textureBytes.ts'
+import { attachmentTexture, type AttachmentTexture } from '../gpu/core/attachmentTexture.ts'
 import { layersGroup, noModulationView } from './translucencyLayers.ts'
 import { RESPONSIVE_FORMAT } from './responsive.ts'
 import type { TranslucencyExtent } from './translucencyScale.ts'
@@ -63,7 +64,7 @@ export interface TranslucencyTargets {
   holdout?: { texture: GPUTexture; view: GPUTextureView; pending: boolean }
   /** The image the late layers are composed into, at the display's size or the render's, the
    *  larger: the late set's. */
-  lateImage?: { texture: GPUTexture; view: GPUTextureView }
+  lateImage?: AttachmentTexture
 }
 
 /** What a set of textures smaller than the image holds beside them (`TranslucencyTargets.reduced`). */
@@ -172,16 +173,9 @@ function createTargets(
   if (active && extent?.scaled) [width, height] = [extent.width, extent.height]
   const size = { width: active ? width : 1, height: active ? height : 1 }
   const made = (label: string) =>
-    device.createTexture({
-      label,
-      size,
-      format: HDR_FORMAT,
-      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-    })
-  const color = made('Trillion3D translucency'),
-    modulation = made('Trillion3D translucency modulation')
-  const colorView = color.createView(),
-    modulationView = modulation.createView()
+    attachmentTexture(device, label, HDR_FORMAT, size.width, size.height)
+  const { texture: color, view: colorView } = made('Trillion3D translucency'),
+    { texture: modulation, view: modulationView } = made('Trillion3D translucency modulation')
   return {
     color,
     colorView,
@@ -221,13 +215,13 @@ export function createTranslucency(
   if (active && lateImage) {
     targets.late = createTargets(device, width, height, true, extent)
     if (smaller) targets.late.reduced = createReduced(device, targets.late, targets.reduced)
-    const texture = device.createTexture({
-      label: 'Trillion3D translucency late image',
-      size: lateImage,
-      format: HDR_FORMAT,
-      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-    })
-    targets.lateImage = { texture, view: texture.createView() }
+    targets.lateImage = attachmentTexture(
+      device,
+      'Trillion3D translucency late image',
+      HDR_FORMAT,
+      lateImage[0],
+      lateImage[1],
+    )
   }
   return targets
 }
@@ -239,28 +233,30 @@ function createReduced(
   set: TranslucencyTargets,
   main?: ReducedLayers,
 ): ReducedLayers {
-  const size = [set.extent[0], set.extent[1]]
-  const feedbackTexture = device.createTexture({
-    label: 'Trillion3D translucency feedback',
-    size,
-    format: FEEDBACK_FORMAT,
-    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-  })
+  const [width, height] = set.extent
+  const feedback = attachmentTexture(
+    device,
+    'Trillion3D translucency feedback',
+    FEEDBACK_FORMAT,
+    width,
+    height,
+  )
   const own = {
     apart: false,
     depthReady: false,
-    feedbackTexture,
-    feedbackView: feedbackTexture.createView(),
+    feedbackTexture: feedback.texture,
+    feedbackView: feedback.view,
     feedbackPosted: false,
   }
   if (main) return { ...own, depthView: main.depthView, main }
-  const depthTexture = device.createTexture({
-    label: 'Trillion3D translucency depth',
-    size,
-    format: DEPTH_FORMAT,
-    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-  })
-  return { ...own, depthTexture, depthView: depthTexture.createView() }
+  const depth = attachmentTexture(
+    device,
+    'Trillion3D translucency depth',
+    DEPTH_FORMAT,
+    width,
+    height,
+  )
+  return { ...own, depthTexture: depth.texture, depthView: depth.view }
 }
 
 /** Gives back what `createReduced` made and the marks and the place's uniform made later. */
