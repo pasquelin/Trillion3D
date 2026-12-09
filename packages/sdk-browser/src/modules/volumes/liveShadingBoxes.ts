@@ -1,3 +1,4 @@
+import { storageTexture } from '../../gpu/core/storageTexture.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { type FrameContext } from './liveShadingContext.ts'
 import { bufferOf } from './liveShadingState.ts'
@@ -55,13 +56,9 @@ export function boxHierarchyOf(
         retire(device, old)
         held.caches.delete(other)
       }
-    minTexture = device.createTexture({
-      label: `${id} min levels`,
+    minTexture = storageTexture(device, `${id} min levels`, [...resolution], 'rgba16float', {
       dimension: '3d',
-      size: [...resolution],
-      mipLevelCount: levels,
-      format: 'rgba16float',
-      usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
+      mips: levels,
     })
     held.caches.set(minKey, minTexture)
   }
