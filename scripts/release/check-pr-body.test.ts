@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
+import { runScript } from '../git/scriptRun.fixture.ts'
 import { bodyProblem, proofLines, proofProblem } from './check-pr-body.ts'
 
 const template = readFileSync(
@@ -30,11 +30,7 @@ const issue = [
 
 test('check-pr-body: the script reads stdin, PR_DRAFT and ISSUE_BODY, and exits 1 on a refusal', () => {
   const run = (body: string, env: Record<string, string>) =>
-    spawnSync(process.execPath, [new URL('check-pr-body.ts', import.meta.url).pathname], {
-      input: body,
-      encoding: 'utf8',
-      env: { PATH: process.env.PATH, ...env },
-    })
+    runScript(new URL('check-pr-body.ts', import.meta.url), env, body)
   assert.equal(run(review(linked), { PR_DRAFT: 'true' }).status, 0)
   const refused = run(review(linked), { PR_DRAFT: 'false', ISSUE_BODY: '' })
   assert.equal(refused.status, 1)

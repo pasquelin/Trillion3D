@@ -1,4 +1,4 @@
-import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
+import { moduleStageOver } from '../../gpu/core/computeStages.ts'
 import { fullscreenDescriptor, preparedPipeline, type PreparedPipeline } from './fullscreen.ts'
 import { askedWhileLoading, followCompile, trackSwapped } from './compileLedger.ts'
 import { madeOnce } from '../../gpu/core/madeOnce.ts'
@@ -60,16 +60,7 @@ export function askedPipelines(
       )
     },
     compute(module: GPUShaderModule, group: GPUBindGroupLayout, entry: string, label: string) {
-      return compiled(
-        preparedComputeStage(
-          device,
-          device.createPipelineLayout({ bindGroupLayouts: [group] }),
-          module,
-          entry,
-          undefined,
-          label,
-        ),
-      )
+      return compiled(moduleStageOver(device, [group], module, entry, label))
     },
     compiled,
     ...landings(started),

@@ -1,10 +1,10 @@
 // A code family swapped for a test's own (`families[name]`, which the pass slots read by name,
 // `./run.ts`, as the material graph's door does its compiler): its code given at once, behind a gate
 // the test opens, refused a number of times first, or never; the session of the lit quad the slots'
-// tests draw it in; and the steps a slot module's arrival tests share — a preparation held by the
-// code, a round refused, a read that waits for a code a view came to want. For the pass slots' tests
-// (`passSlotRun.test.ts`, `passSlotArrival.test.ts`), each slot module's and the material graph's
-// compiler's (`../../materials/graph/compilerSession.test.ts`).
+// tests draw it in, and the images it draws (the steps a slot module's arrival tests share are
+// `./slotArrival.fixture.ts`'s). For the pass slots' tests (`passSlotRun.test.ts`,
+// `passSlotArrival.test.ts`), each slot module's and the material graph's compiler's
+// (`../../materials/graph/compilerSession.test.ts`).
 import assert from 'node:assert/strict'
 import type { TestContext } from 'node:test'
 import { CAUSE } from '../../diagnostic/why/names.ts'
@@ -20,7 +20,13 @@ import type { EngineContext } from '../../session/engine/types.ts'
 import { heldCompiles } from '../../lighting/deferred/compileLedger.ts'
 import { createTextureCaches } from '../../materials/texture/textureCaches.ts'
 import { createPageCache } from '../../geometry/streaming/pageCache.ts'
-import { SHADOW_LIMITS, camera, disposeQuadRun, quadScene } from '../backend/testScenes.fixture.ts'
+import {
+  SHADOW_LIMITS,
+  camera,
+  disposeQuadRun,
+  flushedImage,
+  quadScene,
+} from '../backend/testScenes.fixture.ts'
 import { cameraAt } from '../backend/twoPlaces.fixture.ts'
 import { createWebgpuPagesRuntime } from '../backend/runtime.ts'
 import { webgpuPagesEngine } from '../backend/pages.ts'
@@ -127,13 +133,21 @@ export function litSession(
   }
 }
 
-/** `count` images drawn and flushed, the camera sliding along X: none of them a still view's. */
-export async function draw(backend: ReturnType<typeof litSession>['backend'], count: number) {
-  for (let image = 0; image < count; image++) {
-    backend.render(cameraAt(image * 0.02, 5))
-    await backend.flush()
-  }
+/** What of a session's backend draws an image: its `render` and its `flush` (`flushedImage`). */
+type Drawer = Parameters<typeof flushedImage>[0]
+
+/** `count` images of `backend` drawn and flushed, the `image`-th under the camera `eye(image)`. */
+export async function drawnUnder(
+  backend: Drawer,
+  count: number,
+  eye: (image: number) => Parameters<Drawer['render']>[0],
+) {
+  for (let image = 0; image < count; image++) await flushedImage(backend, eye(image))
 }
+
+/** `count` images drawn and flushed, the camera sliding along X: none of them a still view's. */
+export const draw = (backend: Drawer, count: number) =>
+  drawnUnder(backend, count, (image) => cameraAt(image * 0.02, 5))
 
 /** A session that draws its own images (`draw`, under its own camera: the rest grid's, the sorted
  *  layers'), or one of the lit quad, whose images `draw` draws, the camera sliding. */
@@ -200,15 +214,7 @@ export async function drawnNeverLoading(
 }
 
 /** `count` images of `backend` drawn and flushed under the still main camera (`camera`). */
-export async function drawStill(
-  backend: Pick<ReturnType<typeof litSession>['backend'], 'render' | 'flush'>,
-  count: number,
-) {
-  for (let image = 0; image < count; image++) {
-    backend.render(camera())
-    await backend.flush()
-  }
-}
+export const drawStill = (backend: Drawer, count: number) => drawnUnder(backend, count, camera)
 
 /** One image of `session` rendered at `at` along X, never flushed — a flush waits for what is
  *  swapped in —, a turn after it: asserted drawn, no frame held on a program whose label `held`
@@ -233,60 +239,9 @@ export function landingsTold(t: TestContext, rt: ReturnType<typeof litSession>['
     landed.mock.calls.filter(({ arguments: [cause] }) => cause === CAUSE.programLanded).length
 }
 
-/** What a step below reads of a session: the lit quad's (`litSession`) or a slot module's own. */
-type SlotSession = Pick<ReturnType<typeof litSession>, 'backend' | 'waitedFor' | 'drawnImages'>
-
-/** The session's preparation begun while its family is behind the gate, asserted held by the code:
- *  its frames wait for the round `code` on the compile ledger (`askPassSlots`), and the preparation
- *  has not ended some turns after. The preparation, which the test awaits once it opened the gate. */
-export async function preparationWaiting(session: SlotSession, code: string) {
-  let prepared = false
-  const preparing = session.backend.prepare().then(() => void (prepared = true))
-  const asked = () => session.waitedFor().includes(code)
-  for (let waited = 0; waited < 2000 && !asked(); waited++) await turn()
-  assert.ok(asked(), 'the frames wait for the code')
-  for (let waited = 0; waited < 50; waited++) await turn()
-  assert.equal(prepared, false, 'the preparation waits for the code')
-  return { preparing }
-}
-
-/** The session prepared, its row then wanted (`want`, a gate opened or a setting written) and an
- *  image drawn, the family's whole round refused, asserted told once. The images drawn before the
- *  test draws on. */
-export async function refusedRound(
-  session: SlotSession,
-  served: ReturnType<typeof servedFamily>,
-  want: () => void,
-) {
-  await session.backend.prepare()
-  want()
-  session.backend.render(cameraAt(0.1, 5))
-  await served.demand.settled()
-  assert.equal(served.refusals(), 1)
-  return session.drawnImages()
-}
-
-/** A view that came to want the row after the preparation, its family behind the gate: `images`
- *  images rendered and never flushed — a page's read waits for the code a view wants, a flush would
- *  not return —, `absent` asserting after each that nothing of the row is drawn, and no frame
- *  waiting for the round `code`; then a read begun (a flush, as before a capture of the canvas),
- *  asserted waiting for the code, the gate opened and the read awaited, its image drawn with it. */
-export async function readWaitsForCode(
-  session: SlotSession,
-  served: ReturnType<typeof servedFamily>,
-  code: string,
-  absent: () => void,
-  images = 2,
-) {
-  for (let image = 0; image < images; image++) {
-    session.backend.render(cameraAt(0.1 + image * 0.02, 5))
-    absent()
-  }
-  assert.equal(session.waitedFor().includes(code), false, 'no frame waits')
-  let read = false
-  const reading = session.backend.flush().then(() => void (read = true))
-  for (let waited = 0; waited < 50; waited++) await turn()
-  assert.equal(read, false, 'the read waits for the code')
-  served.open()
-  await reading
-}
+/** What a step reads of a session (`renderedUnheld`, `./slotArrival.fixture.ts`'s): the lit quad's
+ *  (`litSession`) or a slot module's own. */
+export type SlotSession = Pick<
+  ReturnType<typeof litSession>,
+  'backend' | 'waitedFor' | 'drawnImages'
+>

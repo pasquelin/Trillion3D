@@ -3,12 +3,11 @@
 // bit-for-bit equality of `packages/page-codec-wasm/src/wasm/math.rs` kernels. Each case is a minimal dummy
 // WebAssembly module (header + custom `target_features` section), without going through
 // `cargo build`: importing this script never triggers it (`main()` only runs via CLI).
-import test from 'node:test'
+import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { checkInstructionSet, withoutNames } from './build-wasm.ts'
+import { plantedTree } from './plantedPackage.fixture.ts'
 
 /** An unsigned integer in LEB128, as required by WebAssembly binary format lengths. */
 function leb128(n: number): number[] {
@@ -39,54 +38,39 @@ function custom([name, text]: string[]): number[] {
   return [0x00, ...leb128(body.length), ...body]
 }
 
-/** `run` over a directory of its own, removed after: its answer. */
-function inScratch<T>(run: (dir: string) => T): T {
-  const dir = mkdtempSync(join(tmpdir(), 'trillion3d-build-wasm-'))
-  try {
-    return run(dir)
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
-}
+/** The path of `bytes` written as the module `name` in a directory of its own, removed after the
+ *  test `t`. */
+const plantedModule = (t: TestContext, name: string, bytes: Uint8Array) =>
+  join(plantedTree(t, 'trillion3d-build-wasm-', { [name]: bytes }), name)
 
 /** The check of a module declaring `features`, written in a directory of its own. */
-const checked = (features: string) =>
-  inScratch((dir) => {
-    const path = join(dir, 'fake.wasm')
-    writeFileSync(path, fakeModule(features))
-    checkInstructionSet(path)
-  })
+const checked = (t: TestContext, features: string) =>
+  checkInstructionSet(plantedModule(t, 'fake.wasm', fakeModule(features)))
 
-test('a module with simd128 and without relaxed feature is accepted', () => {
-  assert.doesNotThrow(() => checked('+simd128'))
+test('a module with simd128 and without relaxed feature is accepted', (t) => {
+  assert.doesNotThrow(() => checked(t, '+simd128'))
 })
 
-test('a module without simd128 is rejected', () => {
-  assert.throws(() => checked('+multivalue'), /simd128 missing/)
+test('a module without simd128 is rejected', (t) => {
+  assert.throws(() => checked(t, '+multivalue'), /simd128 missing/)
 })
 
-test('a module carrying relaxed-simd is rejected even with simd128', () => {
-  assert.throws(() => checked('+simd128+relaxed-simd'), /"relaxed" capability present/)
+test('a module carrying relaxed-simd is rejected even with simd128', (t) => {
+  assert.throws(() => checked(t, '+simd128+relaxed-simd'), /"relaxed" capability present/)
 })
 
-/** A module without a `target_features` section, as emscripten leaves it: its code is read. */
-function bareFile(dir: string): string {
-  const path = join(dir, 'bare.wasm')
-  writeFileSync(path, Buffer.from([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]))
-  return path
-}
-
-test('a module without the section is read from its code, by the same rule', () =>
-  inScratch((dir) => {
-    const path = bareFile(dir)
-    assert.throws(() => checkInstructionSet(path), /"target_features" section missing/)
-    assert.doesNotThrow(() => checkInstructionSet(path, () => 'f32x4.add\nf64.mul'))
-    assert.throws(() => checkInstructionSet(path, () => 'f64.mul'), /simd128 missing/)
-    assert.throws(
-      () => checkInstructionSet(path, () => 'f32x4.add\nf32x4.relaxed_madd'),
-      /"relaxed" capability present/,
-    )
-  }))
+test('a module without the section is read from its code, by the same rule', (t) => {
+  // A module without a `target_features` section, as emscripten leaves it: its code is read.
+  const header = Buffer.from([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00])
+  const path = plantedModule(t, 'bare.wasm', header)
+  assert.throws(() => checkInstructionSet(path), /"target_features" section missing/)
+  assert.doesNotThrow(() => checkInstructionSet(path, () => 'f32x4.add\nf64.mul'))
+  assert.throws(() => checkInstructionSet(path, () => 'f64.mul'), /simd128 missing/)
+  assert.throws(
+    () => checkInstructionSet(path, () => 'f32x4.add\nf32x4.relaxed_madd'),
+    /"relaxed" capability present/,
+  )
+})
 
 test('importing the script does not run compilation', () => {
   // If `main()` ran on import, this test would fail long before reaching here: `cargo`

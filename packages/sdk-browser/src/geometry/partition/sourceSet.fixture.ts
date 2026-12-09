@@ -10,6 +10,7 @@ import { createStreamingSource } from './source.ts'
 import { createSourceSet } from './sourceSet.ts'
 import type { LoadingCell } from './loadOrder.ts'
 import type { PartitionFeed, SourceRecord } from './sourceFeed.ts'
+import { flatMainGrid } from './flatGrid.fixture.ts'
 
 /** A main grid loading within 100 m and an HLOD grid within 50 m, both flat, named as the compile
  *  names them; and a grid of a root compiled before grids were named. */
@@ -21,8 +22,8 @@ export const unnamed = { range: 100, level: 0, main: true, flat: true }
 /** A flat loose grid of `cell` metres at HLOD level `level` (-1: the main grid) streamed within
  *  `range` metres. */
 export const looseGrid = (cell: number, range: number, level: number) => ({
-  ...{ cell, range, priority: 0, level, blocks: false },
-  ...{ files: level < 0, main: level < 0, flat: true },
+  ...flatMainGrid(cell, range),
+  ...{ level, files: level < 0, main: level < 0 },
 })
 const IDENTITY = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
 /** A box 1 m wide at `(x, z)` on the ground. */

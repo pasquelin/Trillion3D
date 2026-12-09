@@ -28,13 +28,18 @@ export type World = ReturnType<typeof engineWorld>
 export const shown = (metrics: FrameMetrics | null) =>
   !!metrics && SHOWN.has(metrics.frameVerdict ?? 'drawn')
 
-/** One frame of `world` led as a display leads it, its session running: drawn, then a frame's span
- *  and its work settled; its metrics. */
-export async function ledFrame(world: World) {
-  assert.ok(await world.runtime.drawable(), `a session runs: ${world.said.failed}`)
+/** One image of `world` led as a display leads it: drawn, then a frame's span and its work
+ *  settled; its metrics. */
+export async function ledImage(world: World) {
   const metrics = world.runtime.render() as FrameMetrics | null
   await Promise.all([pause(FRAME_MS), world.runtime.settled()])
   return metrics
+}
+
+/** One frame of `world` led as a display leads it, its session running (`ledImage`); its metrics. */
+export async function ledFrame(world: World) {
+  assert.ok(await world.runtime.drawable(), `a session runs: ${world.said.failed}`)
+  return ledImage(world)
 }
 
 /** `world` opened on what its scene holds, its first image shown with `drawn` true, then settled: the
