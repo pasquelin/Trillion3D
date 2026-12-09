@@ -5,11 +5,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import { createHairBounds } from './boundsPass.ts'
 import { createHairVoxelState, encodeHairVoxels, type HairVoxelFrame } from './voxelPass.ts'
 import { macroGroups, settings } from './voxelFrame.fixture.ts'
-import { turns } from '../../../../../tests/kit/turns.ts'
+import { compiledThen } from './boundGroup.fixture.ts'
 
 test('an image whose kernels compile leaves its light no volume of an image before', async () => {
   const gpu = fakeDevice()
@@ -32,13 +31,8 @@ test('an image whose kernels compile leaves its light no volume of an image befo
   }
   const image = (asked: HairVoxelFrame) =>
     encodeHairVoxels(device, device.createCommandEncoder(), state, asked)
-  let set = image(frame)
-  for (let round = 0; !set && round < 8; round++) {
-    await pipelinesSettled(device)
-    await turns(1)
-    set = image(frame)
-  }
-  assert.ok(set, 'voxelized once its kernels compiled')
+  // Voxelized once its kernels compiled.
+  const set = await compiledThen(device, 'the voxelization', 9, () => image(frame))
   assert.equal(state.encoded, set, "the image's volume, traced by its light")
   // The opaque depth injected: a kernel of its own, compiling, so this image voxelizes nothing.
   const injected = { ...frame, settings: { ...settings, injectOpaqueDepth: true } }

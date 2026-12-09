@@ -5,12 +5,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { destroyAllRetired } from '../../gpu/core/frameRetire.ts'
-import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import type { HairNodes } from './compactionPass.ts'
 import { createHairMarkedDepth } from './markedDepthPass.ts'
 import type { HairTiles } from './tilesPass.ts'
 import { HAIR_ALL_TILES_DRAW } from './visibilityMath.ts'
-import { turns } from '../../../../../tests/kit/turns.ts'
+import { compiledThen } from './boundGroup.fixture.ts'
 
 test('after a dispose, the marked depth binds the rule made again, not the one given back', async () => {
   const gpu = fakeDevice()
@@ -31,20 +30,15 @@ test('after a dispose, the marked depth binds the rule made again, not the one g
   const targets = { nodeIndexView: texture.createView(), coverageView: texture.createView() }
   const depth = createHairMarkedDepth(device, image)
   /** The rule the group of the next image's draw binds, once the pipeline compiled. */
-  async function boundRule() {
-    for (let round = 0; round < 8; round++) {
+  const boundRule = () =>
+    compiledThen(device, 'the marked depth', 8, () => {
       const drawn = gpu.draws.length
       depth.encode(device, device.createCommandEncoder(), tiles, nodes, targets, [4, 4], 0.5)
-      if (gpu.draws.length > drawn) {
-        const group = gpu.draws.at(-1)!.groups[0] as GPUBindGroupDescriptor
-        const rule = [...group.entries].find((entry) => entry.binding === 5)
-        return (rule!.resource as GPUBufferBinding).buffer
-      }
-      await pipelinesSettled(device)
-      await turns(1)
-    }
-    return assert.fail('the marked depth never drew')
-  }
+      if (gpu.draws.length === drawn) return undefined
+      const group = gpu.draws.at(-1)!.groups[0] as GPUBindGroupDescriptor
+      const rule = [...group.entries].find((entry) => entry.binding === 5)
+      return (rule!.resource as GPUBufferBinding).buffer
+    })
   const first = await boundRule()
   depth.dispose()
   // Retired with the image that may name it, then gone once none may.
