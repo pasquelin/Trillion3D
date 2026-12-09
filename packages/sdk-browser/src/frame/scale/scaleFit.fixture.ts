@@ -156,7 +156,7 @@ export function measured(control: ScaleControl, clock = { now: 0 }) {
 /** One image of `control` a 120 Hz refresh after `clock.now`: ticked, drawn at the scale it
  *  wants, its GPU time `gpuMs` observed, `steered` or not, with its visibility passes' `edgeMs`
  *  and its shadow raster's `pagedShadowMs`. */
-export function drawnImage(
+function drawnImage(
   control: ScaleControl,
   clock: { now: number },
   gpuMs: number,
