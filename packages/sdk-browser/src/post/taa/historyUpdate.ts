@@ -1,4 +1,3 @@
-import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { TAA_UPDATE_HISTORY_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
 import { namedEntries } from '../../gpu/core/computeBindings.ts'
@@ -65,14 +64,16 @@ function dispatchUpdate(
   history: { width: number; height: number },
 ) {
   const pipeline = update.stage.get()
-  if (!pipeline) return
-  const compute = steps.pass(pass)
-  compute.setPipeline(pipeline)
-  compute.setBindGroup(0, group)
-  compute.dispatchWorkgroups(
-    ceilDiv(history.width, update.tile[0]),
-    ceilDiv(history.height, update.tile[1]),
-  )
+  if (pipeline)
+    steps.tiled(
+      pass,
+      pipeline,
+      group,
+      history.width,
+      history.height,
+      update.tile[0],
+      update.tile[1],
+    )
 }
 
 /** The group of the update `update` over the frames of `slices` and, where the image resolves

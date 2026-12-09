@@ -147,11 +147,7 @@ function measurePass(
   group: GPUBindGroup,
   render: readonly number[],
 ) {
-  if (!pipeline) return
-  const compute = measureRun.pass(descriptor)
-  compute.setPipeline(pipeline)
-  compute.setBindGroup(0, group)
-  compute.dispatchWorkgroups(ceilDiv(render[0], MEASURE_TILE), ceilDiv(render[1], MEASURE_TILE))
+  if (pipeline) measureRun.tiled(descriptor, pipeline, group, render[0], render[1], MEASURE_TILE)
 }
 
 /** What the thin coverage measure reads of the frame: the visibility buffer and its pages, the

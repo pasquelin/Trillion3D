@@ -15,7 +15,6 @@ import { retire } from '../../gpu/core/frameRetire.ts'
 import type { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import { texelBytesOf } from '../../gpu/core/textureBytes.ts'
 import { entryOf } from '../../../../math/src/sequence/counts.ts'
-import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import {
   RESOLVE_BINDINGS,
   RESOLVE_LAYER_BINDINGS,
@@ -80,11 +79,7 @@ const dispatchResolve = (
   group: GPUBindGroup,
   size: DisplaySize,
 ) => {
-  if (!pipeline) return
-  const compute = steps.pass(pass)
-  compute.setPipeline(pipeline)
-  compute.setBindGroup(0, group)
-  compute.dispatchWorkgroups(ceilDiv(size.width, RESOLVE_TILE), ceilDiv(size.height, RESOLVE_TILE))
+  if (pipeline) steps.tiled(pass, pipeline, group, size.width, size.height, RESOLVE_TILE)
 }
 
 /**
