@@ -46,17 +46,9 @@ export const layoutStagesOf =
   (device: GPUDevice, label: string) =>
   (name: string, module: GPUShaderModule, entry: string, entries: GPUBindGroupLayoutEntry[]) => {
     const layout = device.createBindGroupLayout({ label: `${label} ${name}`, entries })
-    const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [layout] })
     return {
       layout,
-      pipeline: preparedComputeStage(
-        device,
-        pipelineLayout,
-        module,
-        entry,
-        undefined,
-        `${label} ${name}`,
-      ),
+      pipeline: moduleStageOver(device, [layout], module, entry, `${label} ${name}`),
     }
   }
 
