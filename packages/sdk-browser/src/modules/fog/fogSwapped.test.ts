@@ -18,7 +18,7 @@ import { createFogStandIns } from '../../lighting/fog/read.ts'
 import { createFogVolumeGpu } from './gpu.ts'
 import { localCullOf } from './localCull.ts'
 import { localSkyOf } from './localSky.ts'
-import { turns } from '../../../../../tests/kit/turns.ts'
+import { turns, stepUntil } from '../../../../../tests/kit/turns.ts'
 
 /** Diagnostics that keep the refusals said. */
 const said = () => {
@@ -95,10 +95,10 @@ test("the fog spheres' kernels over the depth pyramid are followed together: a p
   noteFirstImage(device)
   const cull = localCullOf(device, diag)
   // Started in turn at the making: the plain kernel, then the pyramid's tiles' and volumes'.
-  for (let tries = 0; tries < 20 && held.length < 3; tries++) await turns(1)
+  await stepUntil(() => held.length >= 3, 20, turns, 1)
   assert.equal(held.length, 3, 'the three kernels started')
   held[0]!()
-  for (let tries = 0; tries < 20 && !cull.ready(gate); tries++) await turns(1)
+  await stepUntil(() => cull.ready(gate), 20, turns, 1)
   assert.equal(cull.ready(gate), true, 'the plain kernel landed')
   const buffer = () => device.createBuffer({ size: 256, usage: GPUBufferUsage.STORAGE })
   const steps = new ComputeRun().begin(device.createCommandEncoder())

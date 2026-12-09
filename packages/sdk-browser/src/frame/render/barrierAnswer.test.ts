@@ -19,7 +19,7 @@ import {
   type CubeBarrier,
 } from '../../modules/sky/kit.fixture.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { turns } from '../../../../../tests/kit/turns.ts'
+import { turns, stepUntil } from '../../../../../tests/kit/turns.ts'
 
 /** A lamp the scene opens lit by: the layers' first program leaves the rectangle code out. */
 const LAMP: SceneLight = {
@@ -81,7 +81,7 @@ test('a capture of one image right after a rectangle light is added reads the la
   const capturing = captureColorView(rt, camera(), { width: 16, height: 16 }).then(
     () => void (ended = true),
   )
-  for (let turn = 0; turn < 100 && !ended; turn++) await turns(1)
+  await stepUntil(() => ended, 100, turns, 1)
   assert.equal(ended, false, 'the read waits for the program the rectangle asks')
   release()
   await capturing

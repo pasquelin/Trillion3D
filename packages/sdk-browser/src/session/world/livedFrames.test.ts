@@ -17,6 +17,7 @@ import { createWhyRecord } from '../../diagnostic/why/record.ts'
 import { openWhy } from '../../diagnostic/why/window.ts'
 import { engineWorld } from './engineWorld.fixture.ts'
 import { ledImage } from './restyle.fixture.ts'
+import { stepUntil } from '../../../../../tests/kit/turns.ts'
 
 /** The frames lived before the box's pages are in. */
 const SETTLE_LIVED = 8
@@ -55,7 +56,7 @@ test('a session that does not draw lives the frames its page asks: each stepped,
   const added = box('#808080')
   added.position.set(3, 0, 0)
   world.scene.add(added)
-  for (let at = 0; at < 30 && !world.seatOf(added); at++) await lived()
+  await stepUntil(() => world.seatOf(added), 30, lived)
   assert.ok(world.seatOf(added), 'a mesh added meanwhile is seated in the session')
   assert.equal(stepped, asked, 'every frame stepped')
   assert.equal(pages.mock.callCount(), asked, 'the pages its engine lacks asked at every frame')
@@ -71,7 +72,7 @@ test('a session that does not draw lives the frames its page asks: each stepped,
   session.setDrawing(true)
   const metrics = runtime.render() as FrameMetrics | null
   assert.ok(metrics?.frameVerdict, 'the next frame is drawn, its image the engine’s')
-  for (let at = 0; at < 10 && gpu.images.length === images; at++) await ledImage(world)
+  await stepUntil(() => gpu.images.length !== images, 10, ledImage, world)
   assert.ok(gpu.images.length > images, 'an image cut')
   assert.deepEqual([world.said.refused, world.said.failed], [[], []], 'nothing refused')
 })

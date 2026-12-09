@@ -21,7 +21,7 @@ import { commitSubmitted } from '../../../gpu/core/frameRetire.ts'
 import { KEEP_ALPHA, LIGHT_THROUGH } from '../../../materials/surface/materialBlending.ts'
 import { skyLightInput } from './skyLightInput.fixture.ts'
 import type { SkyLightTargets } from './targets.ts'
-import { turns } from '../../../../../../tests/kit/turns.ts'
+import { turns, stepUntil } from '../../../../../../tests/kit/turns.ts'
 
 function setUp() {
   const kit = fakeDevice()
@@ -65,7 +65,7 @@ test('a backdrop handed is the sky of every face, its turn and intensity in the 
   const shown = picture(3)
   const encoder = () => kit.device.createCommandEncoder()
   assert.equal(skyCompiled(made, input(shown)), false, 'its program asked: the capture waits')
-  for (let tries = 0; tries < 20 && !skyCompiled(made, input(shown)); tries++) await turns(1)
+  await stepUntil(() => skyCompiled(made, input(shown)), 20, turns, 1)
   assert.equal(skyCompiled(made, input(shown)), true)
   kit.draws.length = 0
   faces.draw(encoder(), t, 0, CUBE_FACES, true, true, input(shown))
@@ -101,7 +101,7 @@ test('the sky meshes are laid over the backdrop in each face, letting through wh
   const shown = picture(3)
   const meshed = (backdrop?: SkyLightBackdrop) =>
     ({ ...input(backdrop), skyMeshes: meshes }) as unknown as SkyLightInputs
-  for (let tries = 0; tries < 20 && !skyCompiled(made, meshed(shown)); tries++) await turns(1)
+  await stepUntil(() => skyCompiled(made, meshed(shown)), 20, turns, 1)
   /** Each face's pass: its load and the programs it draws, in order. */
   const facePasses = (backdrop?: SkyLightBackdrop) => {
     kit.draws.length = 0
@@ -165,7 +165,7 @@ test('a backdrop handed or moved owes the view the cube that shows it, its inten
   )
   /** `count` frames of `backdrop`, or fewer once `until` holds. */
   const frames = async (backdrop: SkyLightBackdrop, count: number, until = () => false) => {
-    for (let at = 0; at < count && !until(); at++) await frame(backdrop)
+    await stepUntil(until, count, frame, backdrop)
   }
   await frames(shown, 40, () => capture.ready)
   // Two whole cubes, then sliced ones of twelve steps: the first owed cubes made long since.

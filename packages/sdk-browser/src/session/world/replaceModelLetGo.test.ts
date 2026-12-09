@@ -15,6 +15,7 @@ import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { families } from '../host/families.ts'
 import { compiledModel, modelOfSources } from './models/compiledModel.fixture.ts'
 import { drawingModel, handedOn, joinedIn, pageFrames } from './replaced.fixture.ts'
+import { stepUntil } from '../../../../../tests/kit/turns.ts'
 
 test('a model of cells replaced lets its cells go in the write that draws its copy', async (t) => {
   const { world, model, draws } = await drawingModel(t, () => compiledModel(t, 'kinetic-garden'))
@@ -48,7 +49,7 @@ test('a model brought and destroyed before a frame, joined meanwhile, draws in n
   }
   // A mesh brought with it, which draws a frame or more after: what the frame brought.
   world.scene.add(brief, object.mesh(geometry.sphere(1, 16, 8), material.meshStandard()))
-  for (let k = 0; k < 400 && (flying || !joinedIn(sources, brief)); k++) await pause(5)
+  await stepUntil(() => !flying && joinedIn(sources, brief), 400, pause, 5)
   await pause(5)
   assert.ok(joinedIn(sources, brief), 'joined between two frames')
   assert.equal(draws(brief), false, 'held hidden till the prologue applies its change set')

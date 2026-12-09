@@ -13,6 +13,7 @@ import {
   cloudsOver,
   drifting,
 } from './captureParked.fixture.ts'
+import { stepUntil } from '../../../../../../tests/kit/turns.ts'
 
 // The clouds' time moves the faces only where the capture draws the clouds and they drift or storm
 // (`capturedClouds`, `cloudMaterialReadsTime`): clouds that stand, or that the capture keeps out,
@@ -36,7 +37,11 @@ test('over the backdrop, clouds that stand or that the capture keeps out are cap
       ['no wind axis', cloudsOf({ wind: [0, 0, 0, 0.333333] })],
       ['kept out of the capture', cloudsOf({ inSkyCapture: false })],
     ] as const
-    for (let tries = 0; tries < 40 && !capture.ready; tries++) await image(stills[0][1], true)
+    await stepUntil(
+      () => capture.ready,
+      40,
+      () => image(stills[0][1], true),
+    )
     for (const [name, part] of stills) {
       for (let at = 0; at < 60; at++) await image(part)
       assert.equal(capture.owed, false, `${name}: its cubes made whole as the clock runs`)
@@ -102,7 +107,7 @@ test('over drifting clouds, a page read after a drag waits for the cube that hol
 test('a barrier under a sun moved or a film written at each image ends on the cube of its first answer', async () => {
   for (const moving of ['sun', 'film'] as const) {
     const { capture, shown, frame } = capturing({ realTimeCapture: true })
-    for (let tries = 0; tries < 40 && !capture.ready; tries++) await frame()
+    await stepUntil(() => capture.ready, 40, frame)
     for (let at = 0; at < 60; at++) await frame()
     assert.equal(capture.owed, false, `${moving}: its cubes made whole`)
     let at = 1
@@ -147,13 +152,13 @@ test('a picture written again while the cubes of a write are made is awaited who
     skyDistanceThreshold: 150000,
     sourceCubemapAngle: 0,
   })
-  for (let tries = 0; tries < 40 && !capture.read(); tries++) await frame()
+  await stepUntil(() => capture.read(), 40, frame)
   for (let at = 0; at < 3; at++) await frame()
   const first = { ...shown, version: 2 }
   let layer = capture.read()!.layer
   await frame(first)
   // The cube under way at the first write swapped in: the one begun after it is under way.
-  for (let at = 0; at < 60 && capture.read()!.layer === layer; at++) await frame(first)
+  await stepUntil(() => capture.read()!.layer !== layer, 60, frame, first)
   assert.notEqual(capture.read()!.layer, layer, 'the cube under way at the first write ready')
   assert.equal(capture.owed, true, 'the cube begun after it still owed')
   const second = { ...shown, version: 3 }

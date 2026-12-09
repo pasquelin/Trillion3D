@@ -3,6 +3,7 @@
 // cells' grid; the compiled district handed over by the engine at every change of load, paired with
 // the load its export read, written once while the load stands; and nothing of its source held.
 import '../../../packages/sdk-browser/src/wasm/sdkWasm.fixture.ts'
+import { setTimeout as pause } from 'node:timers/promises'
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { collectUntil } from '../../../packages/sdk-core/src/runtime/collect.fixture.ts'
@@ -19,6 +20,7 @@ import {
 } from './farDistrict.fixture.ts'
 import { ENGINE } from './charts.fixture.ts'
 import { warningsAbout } from '../../../tests/kit/assert/warnings.ts'
+import { stepUntil } from '../../../tests/kit/turns.ts'
 
 // Mutants: a refusal thrown out of the compile, red on the warning; the district made by code taken
 // out before the compiled world is drawn, red on the scene.
@@ -30,8 +32,7 @@ test('a compile refused leaves the district made by code standing, told once wit
     prepareInBrowser: async () => Promise.reject(refused),
   })
   const standing = meshesUnder(world.scene).length
-  for (let wait = 0; wait < 200 && !warned().length; wait++)
-    await new Promise((done) => setTimeout(done, 25))
+  await stepUntil(() => warned().length, 200, pause, 25)
   assert.equal(warned().length, 1, 'told once')
   assert.match(warned()[0]!, /^far-district: .*\(COMPILER_MEMORY\): the memory is spent$/)
   assert.equal(meshesUnder(world.scene).length, standing, 'the district made by code stands whole')
