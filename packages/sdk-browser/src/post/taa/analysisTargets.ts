@@ -1,6 +1,7 @@
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { standInView } from '../../gpu/core/standIns.ts'
+import { storageTextureDescriptor } from '../../gpu/core/storageTexture.ts'
 import { texelBytesOf } from '../../gpu/core/textureBytes.ts'
 import { arrayView, layerView } from '../../gpu/core/textureViews.ts'
 import { keptTexture } from './keptTexture.ts'
@@ -165,12 +166,11 @@ function createTextureMaker(
 ) {
   /** A target of `format` at the size, `layers` of them. */
   const texture = (label: string, format: GPUTextureFormat, layers = 1) => {
-    return keptTexture(device, textures, {
-      label,
-      size: { ...size, depthOrArrayLayers: layers },
-      format,
-      usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-    })
+    return keptTexture(
+      device,
+      textures,
+      storageTextureDescriptor(label, { ...size, depthOrArrayLayers: layers }, format),
+    )
   }
   return {
     target: (label: string, format: GPUTextureFormat) => texture(label, format).createView(),
