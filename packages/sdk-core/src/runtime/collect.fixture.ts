@@ -26,18 +26,20 @@ export async function collectUntil(gone: () => boolean, turns = 20, ms = 0) {
   return false
 }
 
-/** Rounds a measure goes on to at most. */
+/** Rounds a measure goes on to at most, unless asked more. */
 const MOST_ROUNDS = 20
 
 /** The least bytes a round of `measured` calls of `run` allocates (`allocatedBy`), each round after
  *  `warm` calls and a collection: what a path run each frame allocates, every byte of a round
  *  counted, a collection in it or not. A round counts once the optimiser settled: the rounds go
- *  on past the first `rounds` until the last two read alike (`settled`), `MOST_ROUNDS` at most; a
- *  round it was still compiling in only adds, and the least is read. */
+ *  on past the first `rounds` until the last two read alike (`settled`), `MOST_ROUNDS` at most —
+ *  or `rounds`, when more are asked —; a round it was still compiling in only adds, and the
+ *  least is read. */
 export function leastHeapGrowth(run: () => void, measured = 10_000, warm = 20_000, rounds = 5) {
   collector ??= gcOf()
-  const bytes: number[] = []
-  while (bytes.length < MOST_ROUNDS && !settled(bytes, { first: rounds, last: 2 })) {
+  const most = Math.max(rounds, MOST_ROUNDS),
+    bytes: number[] = []
+  while (bytes.length < most && !settled(bytes, { first: rounds, last: 2 })) {
     for (let at = 0; at < warm; at++) run()
     collector()
     bytes.push(allocatedBy(run, measured))
