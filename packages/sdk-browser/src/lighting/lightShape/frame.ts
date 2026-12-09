@@ -21,7 +21,7 @@ import { retire } from '../../gpu/core/frameRetire.ts'
 import { uniformBlock, type UniformBlock } from '../../gpu/core/uniformBlock.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
-import { listSwapped, preparedPipeline } from '../deferred/fullscreen.ts'
+import { listSwapped, loadedView, preparedPipeline } from '../deferred/fullscreen.ts'
 import { pagedShadowMapSettings } from '../shadows/pagedShadow/frame/pagedShadowMapSettings.ts'
 import { lightDrawViewOf, lightDrawn } from '../lightDrawRange.ts'
 import { edgeIndices, pointMesh, rectMesh, spotMesh, type LightShapeMesh } from './meshes.ts'
@@ -360,7 +360,7 @@ export function encodeLightShapes(
   const geometry = meshes(device)
   const pass = encoder.beginRenderPass({
     label: LIGHT_SHAPE_PASS,
-    colorAttachments: [{ view: gpu.hdrView, loadOp: 'load', storeOp: 'store' }],
+    colorAttachments: [loadedView(gpu.hdrView)],
   })
   pass.setBindGroup(0, group.bound)
   pass.setVertexBuffer(1, instances)

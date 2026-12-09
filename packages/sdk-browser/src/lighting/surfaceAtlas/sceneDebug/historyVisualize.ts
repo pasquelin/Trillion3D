@@ -6,7 +6,7 @@ import { uniformBlock } from '../../../gpu/core/uniformBlock.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { DISPLAY_FORMAT } from '../../../scene/targetFormats.ts'
-import { preparedFullscreen } from '../../deferred/fullscreen.ts'
+import { loadedView, preparedFullscreen } from '../../deferred/fullscreen.ts'
 import { VISUALIZE_MODE } from '../visualizeModes.ts'
 import { retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
 
@@ -115,7 +115,7 @@ function encodeHistoryVisualize(
   const shading = screen.resources.shading[side]
   const pass = encoder.beginRenderPass({
     label: LABEL,
-    colorAttachments: [{ view: target, loadOp: 'load', storeOp: 'store' }],
+    colorAttachments: [loadedView(target)],
   })
   pass.setPipeline(draw)
   const { layout } = pipelineOf(device)

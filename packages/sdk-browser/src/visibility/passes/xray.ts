@@ -1,6 +1,7 @@
 import {
-  preparedPipeline,
+  loadedView,
   type PreparedPipeline,
+  preparedPipeline,
   UNCULLED_TRIANGLES,
 } from '../../lighting/deferred/fullscreen.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
@@ -90,7 +91,7 @@ export function encodeXray(rt: WebgpuPagesRuntime, device: GPUDevice, encoder: G
   if (!program) return
   const pass = encoder.beginRenderPass({
     label: XRAY_PASS,
-    colorAttachments: [{ view: gpu.hdrView, loadOp: 'load', storeOp: 'store' }],
+    colorAttachments: [loadedView(gpu.hdrView)],
   })
   pass.setViewport(0, 0, gpu.targetSize[0], gpu.targetSize[1], 0, 1)
   pass.setPipeline(program)
