@@ -3,7 +3,8 @@
 // `#engine/` — what a `.inline.ts` module computes at build time included — read in the engine
 // played; an engine older than the site refused by name, in a build or in a module computed under
 // Node; the compiler served only where its implementation hash is that of the engine's sources
-// (`compiler.ts`), the engine's own or the built site's, refused where none is.
+// (`compiler.ts`), the engine's own or the built site's; where none is, none served, the reason
+// said, and the rest of the runtime built.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -155,28 +156,40 @@ test('the engine’s own compiler is served where it is the build of its sources
   assert.deepEqual(readFileSync(join(out, WASM)), COMPILER)
 })
 
-test('a compiler whose hash is not that of the engine’s sources is refused, the engine’s own as the site’s', async (t) => {
+/** The runtime built with no compiler served, its pages built: the one answer, whose reason
+ *  matches `why`. */
+async function withheld(built: ReturnType<typeof fixture>, why: RegExp) {
+  const [answer, ...more] = await buildRuntime(built.site, built.engine, built.out, built.given)
+  assert.deepEqual(more, [])
+  assert.equal(answer?.name, WASM)
+  assert.ok(answer && 'withheld' in answer, `none served: ${JSON.stringify(answer)}`)
+  assert.match(
+    answer.withheld,
+    new RegExp(
+      `^no ${WASM} built from the engine at .*${why.source}.*pnpm run build:compiler-wasm`,
+    ),
+  )
+  assert.equal(existsSync(join(built.out, WASM)), false, 'no foreign compiler served')
+  assert.ok(existsSync(join(built.out, 'engine.js')), 'the pages built')
+}
+
+test('a compiler whose hash is not that of the engine’s sources is not served, the reason said', async (t) => {
   const changed = 'engine/packages/asset-compiler-rust/src/lib.rs'
   for (const compilers of [[`built/${WASM}`], [ENGINE_WASM]]) {
-    const { site, engine, out, given } = fixture(t, { compilers })
-    writeFileSync(join(engine, '..', changed), 'pub fn compile() { changed() }\n')
-    await assert.rejects(
-      buildRuntime(site, engine, out, given),
-      new RegExp(
-        `SITE_PLAY_RUNTIME: no ${WASM} built from the engine at .*\\(${HASH}\\): the sources hash to [0-9a-f]{64}`,
-      ),
-    )
-    assert.equal(existsSync(join(out, WASM)), false, 'and nothing built')
+    const built = fixture(t, { compilers })
+    writeFileSync(join(built.engine, '..', changed), 'pub fn compile() { changed() }\n')
+    await withheld(built, new RegExp(`\\(${HASH}\\): the sources hash to [0-9a-f]{64}`))
   }
-  const { site, engine, out, given } = fixture(t, { without: ['engine/.cargo/config.toml'] })
-  await assert.rejects(buildRuntime(site, engine, out, given), /has no \.cargo\/config\.toml/)
+  await withheld(
+    fixture(t, { without: ['engine/.cargo/config.toml'] }),
+    /has no \.cargo\/config\.toml/,
+  )
 })
 
-test('a runtime with no compiler anywhere is refused by name, never served without one', async (t) => {
-  const { site, engine, out, given } = fixture(t, { compilers: [] })
-  await assert.rejects(
-    buildRuntime(site, engine, out, given),
-    /SITE_PLAY_RUNTIME: no trillion3d-compiler\.wasm .*: neither the engine played nor the built site's runtime holds one/,
+test('a runtime with no compiler anywhere serves none, and says so', async (t) => {
+  await withheld(
+    fixture(t, { compilers: [] }),
+    /neither the engine played nor the built site's runtime holds one/,
   )
 })
 
@@ -201,10 +214,7 @@ test('a compiler module that cannot be read is passed over for the next, by its 
   assert.deepEqual(compilers, [{ name: WASM, from: "the built site's runtime", hash: HASH }])
   const alone = fixture(t, { compilers: [ENGINE_WASM] })
   writeFileSync(join(alone.engine, '..', ENGINE_WASM), COMPILER.subarray(0, 100))
-  await assert.rejects(
-    buildRuntime(alone.site, alone.engine, alone.out, alone.given),
-    /SITE_PLAY_RUNTIME: no trillion3d-compiler\.wasm .*the engine played's: it cannot be read as a compiler/,
-  )
+  await withheld(alone, /the engine played's: it cannot be read as a compiler/)
 })
 
 test('a compiler module that names no implementation hash is never served, whatever the sources say', async (t) => {
@@ -212,9 +222,9 @@ test('a compiler module that names no implementation hash is never served, whate
     COMPILER.toString('latin1').replace('implementationHash', 'implementationHasX'),
     'latin1',
   )
-  const { site, engine, out, given } = fixture(t, { without: ['engine/.cargo/config.toml'] })
-  writeFileSync(join(given.siteRuntime, WASM), nameless)
-  await assert.rejects(buildRuntime(site, engine, out, given), /cannot be read as a compiler/)
+  const built = fixture(t, { without: ['engine/.cargo/config.toml'] })
+  writeFileSync(join(built.given.siteRuntime, WASM), nameless)
+  await withheld(built, /cannot be read as a compiler/)
 })
 
 test('the compiler served is the module checked, whatever its file becomes during the builds', async (t) => {

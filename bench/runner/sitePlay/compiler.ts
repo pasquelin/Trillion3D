@@ -4,7 +4,9 @@
 // engine played: the implementation hash it embeds (`implementationHash`, `--version`) is that of
 // the engine's sources, hashed as the compiler's build hashes them (`build.rs`) over the inputs
 // the module itself lists (`--build-inputs`). A source the list misses cannot have changed alone:
-// a module, a crate or an embedded file comes in through a listed file that names it.
+// a module, a crate or an embedded file comes in through a listed file that names it. Where none
+// is, none is served, as the site's own build serves none it does not hold: never one of another
+// engine. The page that compiles then gets the engine's own named refusal; the others play.
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import {
@@ -31,8 +33,6 @@ import { gitSays } from '../../dawn/page/engineRoot.ts'
  *  enters its hash, both from an engine's root. */
 const CRATE = 'packages/asset-compiler-rust'
 const JOLT = 'packages/physics-jolt-wasm/JoltPhysics'
-/** What a refusal of the play's runtime is named. */
-export const REFUSED = 'SITE_PLAY_RUNTIME'
 
 /** An engine's sources as the compiler's build reads them: each file by its path from the engine's
  *  root (null where it has none), the physics engine's commit, and where they are read. */
@@ -187,17 +187,27 @@ export interface ServedCompiler {
   hash: string
 }
 
+/** A compiler module not served: its name, and why — each candidate's reason, or none held —,
+ *  with the command that builds it. */
+export interface WithheldCompiler {
+  name: string
+  withheld: string
+}
+
+/** What a runtime says of one compiler module: served, or withheld. */
+export type CompilerAnswer = ServedCompiler | WithheldCompiler
+
 /**
  * Of `candidates` (each a module's file and where it lies), the first that is the build of
- * `sources`, with the bytes checked; refused, by each candidate's reason — one that cannot be
- * read as a compiler, a build cut short, passed over for the next —, where none is, or none lies
- * anywhere.
+ * `sources`, with the bytes checked; none where none is (`WithheldCompiler`), by each candidate's
+ * reason — one that cannot be read as a compiler, a build cut short, passed over for the next —,
+ * or because none lies anywhere.
  */
 export async function compilerOf(
   name: string,
   candidates: readonly { from: string; file: string }[],
   sources: EngineSources,
-): Promise<ServedCompiler & { bytes: Buffer }> {
+): Promise<(ServedCompiler & { bytes: Buffer }) | WithheldCompiler> {
   const reasons: string[] = []
   for (const { from, file } of candidates.filter(({ file }) => existsSync(file))) {
     const identity = await moduleIdentity(file).catch((error: unknown) => {
@@ -213,8 +223,10 @@ export async function compilerOf(
   const why = reasons.length
     ? reasons.join('; ')
     : `neither ${candidates.map(({ from }) => from).join(' nor ')} holds one`
-  throw new Error(
-    `${REFUSED}: no ${name} built from the engine at ${sources.where}: ${why}; ` +
+  return {
+    name,
+    withheld:
+      `no ${name} built from the engine at ${sources.where}: ${why}; ` +
       'build it in the engine played (pnpm run build:compiler-wasm)',
-  )
+  }
 }

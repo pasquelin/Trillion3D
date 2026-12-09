@@ -16,7 +16,7 @@ import { pathToFileURL } from 'node:url'
 import { build, type BuildOptions, type Plugin } from 'esbuild'
 import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
 import { olderThanSite, readSiteOnEngine } from '../../dawn/page/sitePage.ts'
-import { compilerOf, REFUSED, type EngineSources, type ServedCompiler } from './compiler.ts'
+import { compilerOf, type CompilerAnswer, type EngineSources } from './compiler.ts'
 
 /** The site's runtime and portal builds, its plugin of the modules computed at build time, and
  *  that of the engine's import its portal leaves external with the loader of its program texts. */
@@ -26,6 +26,8 @@ const SITE_INLINE = 'scripts/docs/inline-modules.ts'
 const SITE_EXTERNAL = 'scripts/docs/external-engine.ts'
 /** Where the site reads its engine: an entry under it is read in the chosen engine. */
 const SITE_ENGINE = '.engine/'
+/** What a refusal of the play's runtime is named. */
+const REFUSED = 'SITE_PLAY_RUNTIME'
 
 /** The engine's lists of what its bundle holds beside a page's module, each the name a file of its
  *  build exports: the workers, built standalone; the resources a page reads beside the bundle; and
@@ -161,7 +163,7 @@ async function buildPortal(site: string, engine: string, outdir: string, inline:
 
 /** The compiler modules `built` (the engine's own files, held or not) served beside the runtime:
  *  each the engine's own, else the built site's runtime's (`siteRuntime`), the first that is the
- *  build of the engine's `sources` (`compilerOf`). */
+ *  build of the engine's `sources`, none where neither is (`compilerOf`). */
 function servedCompilers(built: readonly string[], siteRuntime: string, sources: EngineSources) {
   return Promise.all(
     built.map((file) =>
@@ -183,16 +185,17 @@ function servedCompilers(built: readonly string[], siteRuntime: string, sources:
  * (`engineLists`) each standalone as `<name>.js` beside them, and the site's portal
  * (`buildPortal`) — three builds into one flat folder —, then its resources and the third parties'
  * notices copied beside, and the compiler built from the engine's `sources`, its own or the built
- * site's runtime's (`servedCompilers`), checked before any build. Every build ends before a
- * failure goes on: the tree is removed then, with nothing writing in it. Returns the compilers
- * served: their names, where each was taken, and their implementation hashes.
+ * site's runtime's (`servedCompilers`), checked before any build — none where neither is: the
+ * pages that do not compile play. Every build ends before a failure goes on: the tree is removed
+ * then, with nothing writing in it. Returns what it says of each compiler: served, where it was
+ * taken and its implementation hash; or withheld, and why.
  */
 export async function buildRuntime(
   site: string,
   engine: string,
   outdir: string,
   { siteRuntime, sources }: { siteRuntime: string; sources: EngineSources },
-): Promise<ServedCompiler[]> {
+): Promise<CompilerAnswer[]> {
   const pages = siteEntries(site, SITE_BUILD, engine)
   const [{ workers, resources, built }, { inlineModules }] = await Promise.all([
     engineLists(engine),
@@ -216,8 +219,13 @@ export async function buildRuntime(
   if (failed) throw failed.reason
   for (const resource of resources) copyFileSync(resource, join(outdir, basename(resource)))
   // The compilers' bytes as checked, never their files read again after the builds.
-  for (const { name, bytes } of compilers) writeFileSync(join(outdir, name), bytes)
+  for (const compiler of compilers)
+    if ('bytes' in compiler) writeFileSync(join(outdir, compiler.name), compiler.bytes)
   const notices = join(engine, 'THIRD_PARTY_NOTICES.md')
   if (existsSync(notices)) copyFileSync(notices, join(outdir, basename(notices)))
-  return compilers.map(({ name, from, hash }) => ({ name, from, hash }))
+  return compilers.map((compiler) =>
+    'bytes' in compiler
+      ? { name: compiler.name, from: compiler.from, hash: compiler.hash }
+      : compiler,
+  )
 }

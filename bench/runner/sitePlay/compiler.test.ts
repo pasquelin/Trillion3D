@@ -2,7 +2,8 @@
 // test's own, two commits deep, git kept from the folders above it (`GIT_CEILING_DIRECTORIES`): a
 // repository's root read as its files stand, its physics engine's commit the one its tree pins; a
 // folder inside a repository, or out of any, read in the repository at the engine's commit; with no
-// commit, nothing read. A compiler module that does not answer a flag it is asked is refused by it.
+// commit, nothing read. A compiler module that does not answer a flag it is asked is not served, by
+// that flag.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
@@ -115,7 +116,7 @@ const WITHOUT_INPUTS = Buffer.from(
   'base64',
 )
 
-test('a compiler module that does not answer a flag is refused by that flag and its exit code', async (t) => {
+test('a compiler module that does not answer a flag is not served, by that flag and its exit code', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'site-play-compiler-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const file = join(dir, 'old.wasm')
@@ -125,8 +126,10 @@ test('a compiler module that does not answer a flag is refused by that flag and 
     read: (paths: readonly string[]) => paths.map(() => null),
     jolt: JOLT,
   }
-  await assert.rejects(
-    compilerOf('old.wasm', [{ from: 'an old build', file }], sources),
+  const answer = await compilerOf('old.wasm', [{ from: 'an old build', file }], sources)
+  assert.ok('withheld' in answer, 'never served')
+  assert.match(
+    answer.withheld,
     /an old build's: it cannot be read as a compiler \(it does not answer --build-inputs \(exit 2\)\)/,
   )
 })

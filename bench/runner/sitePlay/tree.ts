@@ -12,7 +12,7 @@ import { commitEngine, engineRoot, gitSays } from '../../dawn/page/engineRoot.ts
 import { CHART_FOLDER, type EngineChoice } from './options.ts'
 import { buildRuntime, ENGINE_SCRIPTS } from './runtime.ts'
 import { buildChartPage } from './chartPage.ts'
-import { engineSources, type ServedCompiler } from './compiler.ts'
+import { engineSources, type CompilerAnswer } from './compiler.ts'
 
 /** The built site's runtime: the one entry a scratch tree builds instead of linking. */
 const RUNTIME = 'runtime'
@@ -40,15 +40,16 @@ export function linkPlan(built: string, names: readonly string[], tree: string) 
 }
 
 /** The engine a tree runs: whose, read where, its commit and subject (`null` where git cannot
- *  say), its files changed from that commit, and the compilers its runtime serves: where each was
- *  taken, and its implementation hash (`buildRuntime`, none for the site's own tree). */
+ *  say), its files changed from that commit, and what its runtime says of each compiler: where
+ *  one served was taken and its implementation hash, or why it serves none (`buildRuntime`;
+ *  nothing for the site's own tree). */
 export interface EngineIdentity {
   kind: EngineChoice['kind']
   root: string
   commit: string | null
   subject: string | null
   dirty: string[]
-  compilers: ServedCompiler[]
+  compilers: CompilerAnswer[]
 }
 
 /** The engine the site's own runtime was built from: its `.engine` checkout, as git says it. */
