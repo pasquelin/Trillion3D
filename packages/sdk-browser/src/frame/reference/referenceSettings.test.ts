@@ -19,6 +19,9 @@ test('the render scale is set to 1 wherever the page has not asked it already, w
     [{ auto: false, min: 0.5, max: 0.5 }, 0.5],
     // Bounds whose least is the engine's floor: at 1 on this canvas only.
     [{ auto: true, min: 1, max: 1 }, { max: 1 }],
+    [{ auto: true, min: 0.5, max: 1 }, { min: 1 }],
+    // A page that wrote `world.renderScale = null`: the engine's own scale, as none is.
+    [{ auto: true, min: 1, max: 1 }, null],
   ] as const) {
     const { rt, asked } = runtime(bounds, scale)
     standReference(rt, meanOf)

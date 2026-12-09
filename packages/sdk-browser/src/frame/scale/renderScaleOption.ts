@@ -70,11 +70,12 @@ export function renderScaleBounds(
 
 /** Whether `option` asks render scale 1 whatever the display (`renderScaleBounds`): a number from 1 up, or bounds whose
  *  least and most are both named from 1 up — above 1 kept at 1. Bounds that leave either unnamed take the display's
- *  default or the controller's floor, at 1 on some displays only. */
+ *  default or the controller's floor, at 1 on some displays only; none (`undefined`, or the `null` a page may write) is
+ *  the engine's own scale, as in `renderScaleBounds`. */
 export const asksScaleOne = (option: RenderScale | undefined) =>
   typeof option === 'number'
     ? option >= 1
-    : typeof option === 'object' && (option.min ?? 0) >= 1 && (option.max ?? 0) >= 1
+    : !!option && typeof option === 'object' && (option.min ?? 0) >= 1 && (option.max ?? 0) >= 1
 
 /** The multiple the render targets' sides are made at, the one a feature that reads whole tiles of
  *  its image assumes. */
