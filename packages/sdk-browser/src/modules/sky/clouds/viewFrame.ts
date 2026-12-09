@@ -40,7 +40,7 @@ export function cloudPass(
   const attachments = held.colorAttachments
   attachments.length = targets.length
   for (let at = 0; at < targets.length; at++) {
-    const attachment = (attachments[at] ??= clearedAttachment({ r: 0, g: 0, b: 0, a: 0 }))
+    const attachment = (attachments[at] ??= clearedAttachment())
     attachment.view = targets[at]
     attachment.loadOp = load ? 'load' : 'clear'
   }

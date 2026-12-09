@@ -49,12 +49,7 @@ type Attachments = {
 /** The attachments and the descriptors of the scan pass and of the two ways the line is laid. */
 function createAttachments(): Attachments {
   // Cleared to past every reach: a pixel the scan's rectangle leaves out meets no selection.
-  const { target, descriptor: scanned } = clearedColourTarget(OUTLINE_PASS, {
-    r: 1,
-    g: 0,
-    b: 0,
-    a: 0,
-  })
+  const { target, descriptor: scanned } = clearedColourTarget(OUTLINE_PASS, [1, 0, 0, 0])
   const { target: display, descriptor: lined } = loadedColourTarget(OUTLINE_PASS)
   const canvas = loadedAttachment()
   return {
