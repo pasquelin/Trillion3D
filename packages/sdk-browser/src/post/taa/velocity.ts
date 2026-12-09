@@ -3,6 +3,7 @@ import type { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { computeStorageTextureEntry, namedEntries } from '../../gpu/core/computeBindings.ts'
 import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
+import { storageTextureDescriptor } from '../../gpu/core/storageTexture.ts'
 import { NO_WPO, type WpoSet } from '../../materials/graph/wpoProgram.ts'
 import { oncePerDeviceKey } from '../../gpu/core/oncePerDevice.ts'
 import { velocityWpo } from './velocityWpo.ts'
@@ -152,12 +153,9 @@ const viewUniform = (device: GPUDevice) =>
 
 /** The vectors target: a word a render texel, written by the stage and read by the passes. */
 const vectorTarget = (device: GPUDevice) =>
-  createLayer(device, (width, height) => ({
-    label: 'Trillion3D velocity',
-    size: { width, height },
-    format: VECTOR_FORMAT,
-    usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-  }))
+  createLayer(device, (width, height) =>
+    storageTextureDescriptor('Trillion3D velocity', { width, height }, VECTOR_FORMAT),
+  )
 
 /** Writes into `next` what the stage's group names: the inputs' resources and the vectors `view`. */
 function nameVelocityInputs(next: unknown[], inputs: VelocityInputs, view: unknown) {

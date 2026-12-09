@@ -4,6 +4,7 @@ import {
 } from '../../../../sdk-core/src/contracts/densityVolumeOptions.ts'
 import type { ResolvedDensityVolume } from '../../../../sdk-core/src/scene/densityVolume/contracts.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
+import { storageTexture } from '../../gpu/core/storageTexture.ts'
 import { packVolume } from './liveShadingPack.ts'
 import { DENSITY_VOLUME_ALL_LIGHTS } from './liveShadingPack.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
@@ -67,14 +68,7 @@ function createLightingCache(
   label: string,
   mips: number,
 ) {
-  return device.createTexture({
-    label,
-    dimension: '3d',
-    mipLevelCount: mips,
-    size: [...resolution],
-    format: 'rgba16float',
-    usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-  })
+  return storageTexture(device, label, [...resolution], 'rgba16float', { dimension: '3d', mips })
 }
 
 /** The lighting cache of `size` and `mips` levels held under the role `key`, made again where its
@@ -108,13 +102,7 @@ export function createVolumeImage(
   label: string,
   format: GPUTextureFormat = 'rgba16float',
 ) {
-  return device.createTexture({
-    label,
-    size: [...size],
-    format,
-    usage:
-      GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC,
-  })
+  return storageTexture(device, label, [...size], format, { also: GPUTextureUsage.COPY_SRC })
 }
 
 /** What the words of a volume's uniform are made of, apart from the pass: the settings, the volume and where it is. */

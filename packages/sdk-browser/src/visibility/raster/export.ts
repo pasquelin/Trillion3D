@@ -14,6 +14,7 @@ import { VIS_UNIFORM_BYTES } from '../../gpu/bind/bindLayout.ts'
 import { fullscreenDescriptor, preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
+import { storageTexture } from '../../gpu/core/storageTexture.ts'
 import { hasWideAtomics } from '../../gpu/core/wideAtomics.ts'
 import {
   RASTER_DEPTH_EXPORT_PASS,
@@ -105,12 +106,7 @@ const dispatchExport = (
 
 /** The shading masks, written with the identifiers at the image's allocated size. */
 const createShadingMasks = (device: GPUDevice, width: number, height: number) =>
-  device.createTexture({
-    label: 'Trillion3D shading masks',
-    size: [width, height],
-    format: 'r32uint',
-    usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-  })
+  storageTexture(device, 'Trillion3D shading masks', [width, height], 'r32uint')
 
 const DEPTH_PASS: GPUComputePassDescriptor = { label: RASTER_OCCLUDER_HIZ_PASS }
 const RESOLVE_PASS: GPUComputePassDescriptor = { label: RASTER_RESOLVE_PASS }
