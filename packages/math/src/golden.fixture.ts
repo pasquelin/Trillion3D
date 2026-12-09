@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { ulpBetween } from './float/ulp.fixture.ts'
+import { fromF64Hex } from './float/bits.ts'
+import { f64Hex } from './float/bits.fixture.ts'
 
 /**
  * The TypeScript reader of the reference values in `packages/math/golden/<file>.json`, which the
@@ -24,8 +26,7 @@ const view = new DataView(new ArrayBuffer(8))
 function parseValue(token: string): Value {
   const [kind, text] = token.split(':') as [Kind, string]
   if (kind === 'f64') {
-    view.setBigUint64(0, BigInt(`0x${text}`))
-    return { kind, value: view.getFloat64(0) }
+    return { kind, value: fromF64Hex(text) }
   }
   if (kind === 'f32') {
     view.setUint32(0, Number.parseInt(text, 16))
@@ -48,8 +49,7 @@ function holds(kind: Kind, value: number) {
 function token(kind: Kind, value: number): string {
   if (!holds(kind, value)) return `${kind}?${value}`
   if (kind === 'f64') {
-    view.setFloat64(0, Number.isNaN(value) ? NaN : value)
-    return `f64:${view.getBigUint64(0).toString(16).padStart(16, '0')}`
+    return `f64:${f64Hex(Number.isNaN(value) ? NaN : value)}`
   }
   if (kind === 'f32') {
     view.setFloat32(0, Number.isNaN(value) ? NaN : value)
