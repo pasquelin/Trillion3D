@@ -9,7 +9,7 @@ import {
   computeUniformEntry,
   sequentialGroup,
 } from '../../gpu/core/computeBindings.ts'
-import { fullscreenDescriptor, preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { preparedFullscreen } from '../../lighting/deferred/fullscreen.ts'
 import {
   askedWhileLoading,
   programSwapped,
@@ -53,22 +53,18 @@ const localPrograms = oncePerDevice((device: GPUDevice) => {
     label: lightLabel,
     entries: [computeTextureEntry(0, 'unfilterable-float', '2d', fragment)],
   })
-  const lightModule = device.createShaderModule({ label: lightLabel, code: LOG_LIGHT_WGSL })
   return {
     gridFormat,
     gridLayout,
     lightLayout,
     grid: stageOver(device, [gridLayout], gridWgsl(gridFormat), 'grid', gridLabel),
-    light: preparedPipeline(
+    light: preparedFullscreen(
       device,
-      fullscreenDescriptor(
-        device,
-        lightModule,
-        [lightLayout, finishLayout(device)],
-        'logLight',
-        [{ format: 'r16float' }],
-        lightLabel,
-      ),
+      lightLabel,
+      LOG_LIGHT_WGSL,
+      [lightLayout, finishLayout(device)],
+      'logLight',
+      [{ format: 'r16float' }],
     ),
   }
 })
