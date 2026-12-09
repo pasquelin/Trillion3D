@@ -1,7 +1,7 @@
 //! What `usd` driver does not render but counts by name. None of these cases is a compilation
 //! failure as long as a surface remains: scene carrying `PointInstancer` and a wall must
 //! render wall and count instancer. Hard refusals in `refusal.rs`.
-use super::driver::{compile_layer, wrap, QUAD};
+use super::driver::{compile_layer, refused_layer, wrap, QUAD};
 use super::*;
 
 /// Layer report: named reasons and count.
@@ -156,14 +156,10 @@ fn a_layer_of_hidden_curves_alone_is_refused_as_empty() {
         int[] curveVertexCounts = [2]
         point3f[] points = [(0, 0, 0), (0, 1, 0)]
     }"#;
-    let dir = scratch("usd", "cheveux-caches");
-    let source = dir.join("scene.usda");
-    fs::write(&source, wrap("", hair)).expect("couche");
     assert_eq!(
-        refused_golden_source(&source, "cheveux-caches"),
+        refused_layer("cheveux-caches", &wrap("", hair)),
         "IMPORT_EMPTY"
     );
-    fs::remove_dir_all(&dir).ok();
 }
 
 // Behavior 35: variant set read only at default selection, states so.

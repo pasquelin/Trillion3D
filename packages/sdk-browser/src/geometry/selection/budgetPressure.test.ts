@@ -1,25 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
-import { collectClusterPages } from './collect.ts'
 import { rootCoverage } from './selection.ts'
 import type { PageRec } from './types.ts'
 import { selectVisiblePages } from '../cut/cut.fixture.ts'
-import { dagFixture, wideCamera } from './dag.fixture.ts'
+import { dagFixture, wideCamera, collectFixture } from './dag.fixture.ts'
 import { engineCamera } from '../../camera/camera.fixture.ts'
 import { createHeldResidency } from '../cut/held.fixture.ts'
-import { graphDraws } from './drawSource.ts'
 
 test('budget pressure down to the pinned roots still draws the surface once, by the root', () => {
   const cam = wideCamera(),
     viewport: [number, number] = [1280, 720]
   const fixture = dagFixture()
-  const { roots } = collectClusterPages(
-    fixture.source,
-    graphDraws(fixture.source, fixture.associations),
-    fixture.metadata,
-    fixture.indices,
-  )
+  const { roots } = collectFixture(fixture)
   // Budget pressure evicted every intermediate level: only the pinned roots are resident. The cut
   // rule draws the nearest resident ancestor of what is missing: the root, once.
   const pinned = new Set(rootCoverage(roots).map((page) => page.url))
@@ -49,13 +42,7 @@ test('a primitive whose clusters carry no DAG error band is refused by name, not
   for (const page of fixture.metadata.primitives[0].pages)
     delete (page as { lodError?: number }).lodError
   assert.throws(
-    () =>
-      collectClusterPages(
-        fixture.source,
-        graphDraws(fixture.source, fixture.associations),
-        fixture.metadata,
-        fixture.indices,
-      ),
+    () => collectFixture(fixture),
     (error: unknown) =>
       error instanceof EngineError &&
       error.code === 'STALE_CACHE' &&

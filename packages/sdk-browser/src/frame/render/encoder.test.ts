@@ -6,28 +6,14 @@ import assert from 'node:assert/strict'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
-import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
-import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { commitOnSubmit, commitSubmitted, onSettled } from '../../gpu/core/frameRetire.ts'
 import { submitColorCopy, withRenderEncoder } from './encoder.ts'
-import { camera, disposeQuadRun, quadBackend } from '../backend/testScenes.fixture.ts'
+import { camera, disposeQuadRun } from '../backend/testScenes.fixture.ts'
+import { diagnosedQuad } from './diagnosedQuad.fixture.ts'
 import { stubEncoder, submitting } from './encoder.fixture.ts'
 
-/** The quad backend on a mock GPU, tracing every diagnostic into `events`. */
-function tracedQuad() {
-  installGpuGlobals()
-  const events: Array<{ phase: string; context: Record<string, unknown> }> = []
-  const { device } = fakeDevice(BACKEND)
-  const { fixture, backend } = quadBackend(device, {
-    diagnosticDetail: 'trace' as never,
-    onDiagnostic: (event) => events.push(event),
-  })
-  return { events, fixture, backend }
-}
-
 test("encoding-submit: the traced pose is the engine camera's, not the host camera's local pose", async () => {
-  const { events, fixture, backend } = tracedQuad()
+  const { events, fixture, backend } = diagnosedQuad('trace')
   try {
     await backend.prepare()
     // Rig nobody else walks: the local host camera stays at the origin, only the rig carries the
@@ -59,7 +45,7 @@ test("encoding-submit: the traced pose is the engine camera's, not the host came
 // `pending` guard that hid `submittedTriangles`: a number once an image has been submitted, never
 // `null`.
 test("encoding-submit: drawnTriangles is the metrics' count, never null once the image is submitted", async () => {
-  const { events, fixture, backend } = tracedQuad()
+  const { events, fixture, backend } = diagnosedQuad('trace')
   try {
     await backend.prepare()
     const cam = camera()
@@ -99,13 +85,7 @@ test("encoding-submit: drawnTriangles is the metrics' count, never null once the
 // The timer's sample carries what the controller pairs the image's time with: the render scale it
 // was drawn at (`../prepare/timing.ts`).
 test('a timed image’s sample carries the render scale it was drawn at', async () => {
-  installGpuGlobals()
-  const events: Array<{ phase: string; context: Record<string, unknown> }> = []
-  const { device } = fakeDevice({ ...BACKEND, features: ['timestamp-query'] })
-  const { fixture, backend } = quadBackend(device, {
-    diagnosticDetail: 'trace' as never,
-    onDiagnostic: (event) => events.push(event),
-  })
+  const { events, fixture, backend } = diagnosedQuad('trace', ['timestamp-query'])
   try {
     await backend.prepare()
     backend.render(camera())
@@ -154,25 +134,6 @@ test('an encoder whose submit throws is dropped, never committed later', () => {
   assert.throws(() => submitColorCopy(submitting(device), device, failing, 1, 1, true), /refused/)
   commitSubmitted(failing)
   assert.deepEqual(ran, [])
-})
-
-test('a timed part beside the frame encoder that the queue refused cancels its timer image', () => {
-  const gone = { queue: { submits: 3, submit: () => undefined } } as unknown as GPUDevice
-  const timed = stubEncoder()
-  const plain = stubEncoder()
-  let cancelled = 0
-  const rt = submitting(gone)
-  ;(rt.timing as { gpuTiming?: unknown }).gpuTiming = {
-    isSampled: (encoder: GPUCommandEncoder) => encoder === timed,
-    cancelUnsubmitted: () => cancelled++,
-    markSubmitted: () => undefined,
-    hasSubmittedPart: () => false,
-    submitted: () => undefined,
-  }
-  submitColorCopy(rt, gone, plain, 1, 1, true)
-  assert.equal(cancelled, 0)
-  submitColorCopy(rt, gone, timed, 1, 1, true)
-  assert.equal(cancelled, 1)
 })
 
 test('an image encoder that throws before its submit is dropped: its releases run, its commits never', () => {

@@ -26,6 +26,7 @@ import {
 import { frustumExcludesBox } from '../../../../../math/src/geometry/frustum/box.ts'
 import { multiplyMatrix4 } from '../../../../../math/src/matrix/matrix4.ts'
 import { MATRIX_VALUES } from '../../../../../math/src/batch/strides.ts'
+import { sameRange } from '../../../../../math/src/matrix/matrixElements.ts'
 import {
   BOX_VALUES,
   boxEmpty,
@@ -48,10 +49,7 @@ const REWALK_SHARE = 1 / 16
 const POSE_VALUES = FRUSTUM_PLANE_VALUES + 3
 
 /** Whether the poses `a` and `b` hold the same numbers — never where either holds a NaN. */
-function samePose(a: Float64Array, b: Float64Array) {
-  for (let k = 0; k < POSE_VALUES; k++) if (a[k] !== b[k]) return false
-  return true
-}
+const samePose = (a: Float64Array, b: Float64Array) => sameRange(a, b, POSE_VALUES)
 
 /** The view a world's cells merge ahead of: its camera, whose world and projection are read at
  *  each step. */

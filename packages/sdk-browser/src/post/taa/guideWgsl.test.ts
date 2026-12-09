@@ -21,14 +21,7 @@ import {
 } from './guide.fixture.ts'
 import { REJECT_SHADING_STRIDE } from './rejectionNetworkWgsl.ts'
 import { rejectShadingShader } from './rejectionWgsl.ts'
-
-/** A draw in [0, 1) of an integer point: its words mixed, then an integer hash's finish. */
-const drawOf = (x: number, y: number, slot: number) => {
-  let h = (Math.imul(x, 0x8da6b343) ^ Math.imul(y, 0xd8163841) ^ Math.imul(slot, 0xcb1ab31f)) >>> 0
-  h = Math.imul(h ^ (h >>> 16), 0x7feb352d)
-  h = Math.imul(h ^ (h >>> 15), 0x846ca68b)
-  return ((h ^ (h >>> 16)) >>> 0) / 2 ** 32
-}
+import { hashOf } from './rejectionField.fixture.ts'
 
 /** What the target keeps of a value written to it: a normalised channel the nearest code, a half
  *  float the value cut toward zero to ten bits of mantissa — the roundings its dither is made for
@@ -56,8 +49,8 @@ const keptOf = (format: GuideFormat, frozen = false) => {
   }>(rejectShadingShader(format), ['keptGuide'], {
     view,
     frameRandom: (p: number[], slot: number) => [
-      drawOf(p[0], p[1], slot),
-      drawOf(p[1], p[0], slot),
+      hashOf(p[0], p[1], slot),
+      hashOf(p[1], p[0], slot),
     ],
   })
   return (input: number[], history: number[], taken: number, g: number[], image: number) => {

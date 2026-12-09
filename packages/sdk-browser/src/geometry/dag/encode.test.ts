@@ -96,6 +96,14 @@ test('with a tree, level 1 walks the members drawn whatever the view beside the 
   assert.deepEqual(level1[0], { kernel: 'dagLevel1', groups: 'indirect', list: QUEUE + 1 })
 })
 
+/** The groups each kernel `cut`'s encoding dispatches is given, by its name. */
+function groupsOf(cut: ReturnType<typeof cutResources>) {
+  const witness = witnessEncoder()
+  encodeDagKernels(witness.encoder, cut)
+  const { dispatches } = witness.read()
+  return (kernel: string) => dispatches.filter((l) => l.kernel === kernel).map((l) => l.groups)
+}
+
 test('with a placement tree, prepare and pass 0 run over its top and the world DAG, not the world', () => {
   // 100,000 placements, the world DAG among them: the tree's one top node and that root, never a
   // thread per placement, in one dispatch each whatever the world's size.
@@ -105,10 +113,7 @@ test('with a placement tree, prepare and pass 0 run over its top and the world D
     world: { root: 70_000 },
   }
   const cut = { ...base, blockCount: 1, worldCount: 100_000, packed } as unknown as typeof base
-  const witness = witnessEncoder()
-  encodeDagKernels(witness.encoder, cut)
-  const { dispatches } = witness.read()
-  const of = (kernel: string) => dispatches.filter((l) => l.kernel === kernel).map((l) => l.groups)
+  const of = groupsOf(cut)
   assert.deepEqual(of('dagPrepare'), [1], 'its top node and the world DAG root')
   assert.deepEqual(of('dagLevel0'), [1], 'pass 0 reads those two entries')
 })
@@ -120,10 +125,7 @@ test('the room past what the roots fill seeds no thread: prepare and pass 0 run 
   const live = { pages: 6_400, worlds: 100, nodes: 0, entries: 0, infos: 0 }
   const packed = { worldCount: 1_000, pageCount: 262_144, live }
   const cut = { ...base, blockCount: 4_096, packed } as unknown as typeof base
-  const witness = witnessEncoder()
-  encodeDagKernels(witness.encoder, cut)
-  const { dispatches } = witness.read()
-  const of = (kernel: string) => dispatches.filter((l) => l.kernel === kernel).map((l) => l.groups)
+  const of = groupsOf(cut)
   assert.deepEqual(of('dagPrepare'), [2], '100 blocks and 100 roots, not 4,096 blocks')
   assert.deepEqual(of('dagLevel0'), [7], 'four lanes a live placement, not a slot of the room')
 })

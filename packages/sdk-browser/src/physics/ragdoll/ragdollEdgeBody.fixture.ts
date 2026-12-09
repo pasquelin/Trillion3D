@@ -57,7 +57,7 @@ function turnedInertia(ragdoll: Ragdoll, ks: readonly number[], pivot: Vector3, 
 }
 
 /** The ranks of `ragdoll`'s parts whose role passes `keep`. */
-const ranks = (ragdoll: Ragdoll, keep: (role: string, side: number) => boolean) =>
+export const ranks = (ragdoll: Ragdoll, keep: (role: string, side: number) => boolean) =>
   ragdoll.asset.parts.flatMap((part, k) => (keep(part.role, part.side) ? [k] : []))
 
 /** `way` made square to the unit `line` — its part along it taken off —, a unit vector (none:

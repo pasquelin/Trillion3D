@@ -1,8 +1,8 @@
 // The forward sun's field shadow the water reads is one record a view, written again at each image
 // (`forwardFieldSun`): its sun found by a loop over the run, no closure made — where each image made
 // the record, a closure to find its sun and two for the stages' refusals; and no context is made for
-// those refusals, started apart (`startWaterStages`), which read the runtime: 40 bytes an image. Measured
-// as the optimiser compiles it, escape analysis off, on a process of its own
+// those refusals, started apart (`startStages(kit, device, rt, 'water')`), which read the runtime: 40
+// bytes an image. Measured as the optimiser compiles it, escape analysis off, on a process of its own
 // (`heapGrowth.fixture.ts`, imported first): an object made an image weighs sixteen bytes at least.
 import { grown, SAMPLES } from '../../../../../../math/src/heapGrowth.fixture.ts'
 import test from 'node:test'

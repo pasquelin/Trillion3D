@@ -50,6 +50,32 @@ function waitingGroup(state: ReturnType<typeof newAssemblyState>, xs: number[], 
   return group
 }
 
+/** A state of no parts whose view stands at the origin looking down −z, every page worker busy —
+ *  a cell found ready stays among those waiting on a step —, and `step()`, a world's step
+ *  (`assemblies.ts`, `stepAll`) once its placements are placed. */
+function viewed() {
+  const camera = new Camera('perspective')
+  camera.lookAt(0, 0, -1)
+  const state = newAssemblyState({ camera: () => camera } as Parts)
+  state.building = Infinity
+  const step = () => {
+    setView(state)
+    for (const cell of state.pending) stepCell(state, cell, () => false, 0, 16)
+    mergeReady(state)
+  }
+  return { camera, state, step }
+}
+
+/** A quiet cell `key` of two placements, at x 0 and 1, `z` along the view's axis. */
+function cellAt(key: string, z: number): Cell {
+  const at = (x: number) => {
+    const mesh = fakeMesh(x)
+    mesh.matrixWorld.elements[14] = z
+    return mesh
+  }
+  return { key, members: new Set([at(0), at(1)]), changed: -QUIET_MS, version: 1 }
+}
+
 test('a cell merges its placements by their worlds, whatever order they joined in', () => {
   const turned = (x: number, cos: number) => {
     const mesh = fakeMesh(x)
@@ -106,29 +132,12 @@ test("a world on a fixed time step reads the world's clock, not the wall clock",
 test('a still view tests no quiet cell it does not reach again, and finds those it moves or turns to', () => {
   // At the origin, looking down -z: cells of two placements every 100 m behind it from 150 m on,
   // each out of view and past the view's reach of 100 m.
-  const camera = new Camera('perspective')
-  camera.lookAt(0, 0, -1)
-  const state = newAssemblyState({ camera: () => camera } as Parts)
-  const cells: Cell[] = Array.from({ length: 8 }, (_, k) => {
-    const at = (x: number) => {
-      const mesh = fakeMesh(x)
-      mesh.matrixWorld.elements[14] = 150 + 100 * k
-      return mesh
-    }
-    return { key: `${k}`, members: new Set([at(0), at(1)]), changed: -QUIET_MS, version: 1 }
-  })
+  const { camera, state, step } = viewed()
+  const cells = Array.from({ length: 8 }, (_, k) => cellAt(`${k}`, 150 + 100 * k))
   cells.forEach((cell) => state.pending.add(cell))
   const view = state.view!
   let tests = 0
   state.view = { ...view, reaches: (cell) => (tests++, view.reaches(cell)) }
-  // Every page worker busy: a cell found ready stays among those waiting on a step.
-  state.building = Infinity
-  // A world's step (`assemblies.ts`, `stepAll`) once its placements are placed.
-  const step = () => {
-    setView(state)
-    for (const cell of state.pending) stepCell(state, cell, () => false, 0, 16)
-    mergeReady(state)
-  }
   step()
   assert.deepEqual(
     [tests, state.pending.size, state.far.size],
@@ -164,24 +173,7 @@ test('a still view tests no quiet cell it does not reach again, and finds those 
 // Mutant: no note of a cell set aside elsewhere, the cell never tested again, red.
 test('a cell set aside where the view passed is tested again where it rests, back where the others were', () => {
   // At the origin, looking down -z.
-  const camera = new Camera('perspective')
-  camera.lookAt(0, 0, -1)
-  const state = newAssemblyState({ camera: () => camera } as Parts)
-  const cellAt = (key: string, z: number): Cell => {
-    const at = (x: number) => {
-      const mesh = fakeMesh(x)
-      mesh.matrixWorld.elements[14] = z
-      return mesh
-    }
-    return { key, members: new Set([at(0), at(1)]), changed: -QUIET_MS, version: 1 }
-  }
-  // Every page worker busy: a cell found ready stays among those waiting on a step.
-  state.building = Infinity
-  const step = () => {
-    setView(state)
-    for (const cell of state.pending) stepCell(state, cell, () => false, 0, 16)
-    mergeReady(state)
-  }
+  const { camera, state, step } = viewed()
   // 150 m behind, past the view's reach of 100 m: set aside where the view stands.
   const far = cellAt('far', 150)
   state.pending.add(far)

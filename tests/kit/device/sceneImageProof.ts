@@ -14,6 +14,7 @@ import {
 import { createSceneLightStore } from '../../../packages/sdk-core/src/scene/light/store.ts'
 import { SUN } from '../../../bench/runner/lighting/lamps.ts'
 import { project } from './cameraRig.ts'
+import { texelsWhere } from './patternImage.ts'
 import type {
   Engine,
   EngineContext,
@@ -90,11 +91,8 @@ export const isRed = (pixels: Uint8Array | number[], i: number): boolean =>
   pixels[i] > 110 && pixels[i] > pixels[i + 2] + 40
 
 /** The number of pixels that carry the tile's red rather than the background's blue. */
-export function redCount(pixels: Uint8Array | number[]): number {
-  let n = 0
-  for (let i = 0; i < pixels.length; i += 4) if (isRed(pixels, i)) n++
-  return n
-}
+export const redCount = (pixels: Uint8Array | number[]) =>
+  texelsWhere(pixels.length, (i) => isRed(pixels, i))
 
 const point = new Vector3()
 

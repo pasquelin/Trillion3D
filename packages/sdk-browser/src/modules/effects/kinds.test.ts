@@ -131,13 +131,13 @@ test('a streak is the mean of the samples it is asked for; of one motion and one
   }
 })
 
+/** The image of an edge at the 32nd column: red before it, blue from it. */
+const redThenBlue = (x: number) => (x < 32 ? [1, 0, 0, 1] : [0, 0, 1, 1])
+
 test('a still foreground is not smeared over the moving background, nor the background onto it', () => {
   // The pixel is a still surface 2 m away; along its streak, a background 10 m away moving 32
   // pixels. The streak's samples are at least a pixel from the pixel's own texel.
-  const foreground = filterRun(
-    (x) => (x < 32 ? [1, 0, 0, 1] : [0, 0, 1, 1]),
-    (x) => (x === 32 ? [0, 0.5, 2, 0] : [32, 0.5, 10, 0]),
-  )
+  const foreground = filterRun(redThenBlue, (x) => (x === 32 ? [0, 0.5, 2, 0] : [32, 0.5, 10, 0]))
   const kept = foreground.weighStreak([32.5 / 64, 0.5], [32, 0], 0.3, 16, 0)
   assert.equal(kept.weight, 0, 'the nearer, still centre takes none of what is behind it')
   // The reverse: a moving background pixel with a still foreground along its streak.
@@ -153,10 +153,7 @@ test('a still foreground is not smeared over the moving background, nor the back
 })
 
 test('a moving surface in front blurs over the still one behind its edge', () => {
-  const { weighStreak } = filterRun(
-    (x) => (x < 32 ? [1, 0, 0, 1] : [0, 0, 1, 1]),
-    (x) => (x < 32 ? [8, 0.5, 2, 0] : [0, 0.5, 10, 0]),
-  )
+  const { weighStreak } = filterRun(redThenBlue, (x) => (x < 32 ? [8, 0.5, 2, 0] : [0, 0.5, 10, 0]))
   // A still, farther pixel just past the edge: the nearer, moving samples reach it.
   const { color, weight } = weighStreak([34.5 / 64, 0.5], [8, 0], 0.3, 16, 0)
   assert.ok(weight > 0.2 && weight < 1, `weight ${weight}`)

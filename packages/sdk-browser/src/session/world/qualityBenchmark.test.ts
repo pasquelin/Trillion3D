@@ -8,21 +8,14 @@ import { test } from 'node:test'
 import { QUALITY_GROUPS } from '../../../../sdk-core/src/runtime/renderSettings.ts'
 import { asRead, quality } from './quality.fixture.ts'
 import type { HardwareBenchmarkResult } from '../../../../sdk-core/src/modules/benchmark/engine.ts'
+import { benchmarkResult } from '../../modules/benchmark/kit.fixture.ts'
 import type { QualityBenchmark } from '../../modules/benchmark/engine.ts'
 import { qualityHardware } from './qualityHardware.ts'
 import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 import { fakePage } from './fakePage.fixture.ts'
 
 /** A result of graphics index `gpu`. */
-const result = (gpu: number | null): HardwareBenchmarkResult => ({
-  cpuIndex: 50,
-  gpuIndex: gpu,
-  cpuSteps: [50, 50],
-  gpuSteps: [],
-  workScale: 10,
-  gpuWorkScale: 10,
-  gpuMultiplier: 1,
-})
+const result = (gpu: number | null) => benchmarkResult(50, gpu, [50, 50])
 
 /** A benchmark that keeps `kept` and answers `ran` when a run is asked — once `answer` is called
  *  where it `holds`, never otherwise —, counting its runs. */

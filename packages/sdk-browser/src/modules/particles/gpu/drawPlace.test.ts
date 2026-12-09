@@ -19,7 +19,7 @@ import { DRAW, DRAW_FLOATS, writeDrawWords } from '../drawWords.ts'
 import { drawModules } from './moduleSet.ts'
 import { particleDrawShader } from './particlesWgsl.ts'
 import { structOf } from './stepRun.fixture.ts'
-import { drawScope } from './drawScope.fixture.ts'
+import { drawScope, rounded } from './drawScope.fixture.ts'
 import { headAt } from './arena.ts'
 import { SORT_STEP, SORTED_HEAD } from './depthSortWgsl.ts'
 import {
@@ -135,8 +135,6 @@ function placedVertex(spec: Partial<ParticleEmitterSpec>, own: unknown[], slots?
   ).vs
 }
 
-const round = (x: number[]) => x.map((n) => Math.round(n * 1e5) / 1e5 + 0)
-
 test('the vertex stages read the pool’s own window, slots and corners, at member 1 from slot 64', () => {
   const own = [at(-9), at(-9), at(5), at(6)]
   // A disc's corner: within its half width of the particle of its window's slot.
@@ -147,7 +145,7 @@ test('the vertex stages read the pool’s own window, slots and corners, at memb
   ])
     assert.ok(Math.abs(sprite(0, instance).local[0] - x) <= 0.5, `instance ${instance} at ${x}`)
   // A mesh's corner 0, (1, 0, 0) scaled by the half width, at its particle.
-  assert.deepEqual(round(placedVertex({ mesh: TRIANGLE }, own)(0, 0).local), [5.5, 0, 0])
+  assert.deepEqual(rounded(placedVertex({ mesh: TRIANGLE }, own)(0, 0).local), [5.5, 0, 0])
   // A ribbon over its list's slots 2 and 3: its first vertex across its way at slot 2's particle.
-  assert.deepEqual(round(placedVertex({ ribbon: {} }, own, [2, 3])(0, 0).local), [5, -0.5, 0])
+  assert.deepEqual(rounded(placedVertex({ ribbon: {} }, own, [2, 3])(0, 0).local), [5, -0.5, 0])
 })

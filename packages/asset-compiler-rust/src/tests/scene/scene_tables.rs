@@ -16,8 +16,7 @@ pub(in crate::tests) fn with_bounds(gltf: &mut Value) {
 }
 /// The tables a compilation published, as the runtime will read them.
 pub(in crate::tests) fn tables_of(options: &Options) -> Value {
-    let result = compile(options, |_| {}).expect("compile");
-    let directory = options.key_directory(result["key"].as_str().expect("key"));
+    let (_, directory) = compiled_folder(options);
     read_json(&directory.join("scene-tables.json"))
 }
 /// A full-scope compilation of the fixture, altered by the case before it is written back.
@@ -33,11 +32,7 @@ pub(in crate::tests) fn published_folder(alter: impl FnOnce(&mut Value)) -> (Pat
     alter(&mut gltf);
     write_gltf(&options, &gltf, None);
     options.scope = "full".into();
-    let result = compile(&options, |_| {}).expect("compile");
-    (
-        root,
-        options.key_directory(result["key"].as_str().expect("key")),
-    )
+    (root, compiled_folder(&options).1)
 }
 
 #[test]
@@ -127,8 +122,7 @@ fn the_tables_describe_the_published_scene_and_not_the_input() {
     gltf["nodes"] = json!([{"mesh":1},{"mesh":1}]);
     write_gltf(&options, &gltf, None);
     options.triangle_budget = 1;
-    let result = compile(&options, |_| {}).expect("compile");
-    let directory = options.key_directory(result["key"].as_str().expect("key"));
+    let (_, directory) = compiled_folder(&options);
     let tables = read_json(&directory.join("scene-tables.json"));
     // The node left out keeps its place in the graph and draws nothing; the one kept is placed, in
     // a cell.

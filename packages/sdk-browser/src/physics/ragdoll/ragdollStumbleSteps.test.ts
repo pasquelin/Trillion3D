@@ -16,9 +16,10 @@ import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { G, HUMANOID, once, STEP, WAYS } from './ragdollBehaviour.fixture.ts'
 import { at, frames, n, reader, tuned } from './ragdollBehaviourBody.fixture.ts'
 import { shod } from './ragdollBehaviourShot.fixture.ts'
-import { massOf, motionOf, needOf, solesHeight, staged } from './ragdollBehaviourStand.fixture.ts'
+import { motionOf, needOf, solesHeight, staged } from './ragdollBehaviourStand.fixture.ts'
 import { FELT, PUSH, roundingOf, SIDES, shoved } from './ragdollStumbleSteps.fixture.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
+import { massOf } from './ragdollBehaviourObjects.fixture.ts'
 
 /** The humanoid on its calves' ends shoved along `way` at `PUSH` (`shoved`): run once a process
  *  for each way, what it tells read by every test of it. */

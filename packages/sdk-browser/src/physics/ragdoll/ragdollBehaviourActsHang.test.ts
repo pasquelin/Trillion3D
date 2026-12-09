@@ -29,10 +29,11 @@ import { frames, n, rankOf, tuned } from './ragdollBehaviourBody.fixture.ts'
 import { barHolds, hang, lowerGround } from './ragdollBehaviourHang.fixture.ts'
 import { prove } from './ragdollBehaviourProof.fixture.ts'
 import { HANG_PROOFS } from './ragdollBehaviourProofsHang.fixture.ts'
-import { massOf, staged } from './ragdollBehaviourStand.fixture.ts'
+import { staged } from './ragdollBehaviourStand.fixture.ts'
 import { offBar } from './ragdollGrip.fixture.ts'
 import { massCentre, partMasses } from './ragdollReflexes.fixture.ts'
 import type { Ragdoll, RagdollGrabOptions } from './ragdollTypes.ts'
+import { massOf } from './ragdollBehaviourObjects.fixture.ts'
 
 prove(HANG_PROOFS)
 

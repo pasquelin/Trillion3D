@@ -12,6 +12,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   draw,
+  drawnNeverLoading,
   readWaitsForCode,
   refusedRound,
   servedFamily,
@@ -94,17 +95,9 @@ test('a code refused keeps the view drawing without it, the refusal told once fo
 
 test('a world whose subsurface module is off runs its frames and never loads its code', async () => {
   const served = servedFamily('subsurface', loadSubsurfaceCode)
-  served.open()
   const { session } = sheetSessionOff()
-  try {
-    await session.backend.prepare()
-    await draw(session.backend, 3)
-    assert.equal(served.tries(), 0, 'its family never loaded')
-    assert.equal(served.demand.arrived, false)
+  await drawnNeverLoading(served, session, () => {
     assert.equal(scatterings(session), 0)
     assert.ok(session.drawnImages() > 0, 'the view is drawn')
-  } finally {
-    session.close()
-    served.restore()
-  }
+  })
 })

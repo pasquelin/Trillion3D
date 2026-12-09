@@ -8,6 +8,7 @@ import { bodyShadowShader, type CapsuleMode } from './bodyShadowWgsl.ts'
 import { capsuleHooks } from './hooks.ts'
 import { capsuleComposeShader, capsuleUpsampleShader } from './upsampleWgsl.ts'
 import { lightDirectionShader } from './lightDirectionWgsl.ts'
+import { wgslBindingNumbers } from '../../../gpu/core/wgslBindings.fixture.ts'
 
 const MODES: readonly CapsuleMode[] = ['directional', 'point', 'indirect', 'skylight']
 
@@ -15,12 +16,6 @@ const HOOKS = capsuleHooks('capsuleParams.depth')
 const UPSAMPLE_HOOKS = capsuleHooks('upsampleParams.depth')
 
 const shader = (mode: CapsuleMode, casters = false) => bodyShadowShader(mode, HOOKS, casters)
-
-/** The binding numbers a program declares in group 0. */
-const bound = (code: string) =>
-  [...code.matchAll(/@group\(0\) @binding\((\d+)\)/g)]
-    .map((match) => Number(match[1]))
-    .sort((a, b) => a - b)
 
 /** What a mode binds in group 0, by the names of `CAPSULE_BINDINGS`. */
 const BINDS: Record<CapsuleMode, readonly (keyof typeof CAPSULE_BINDINGS)[]> = {
@@ -39,7 +34,7 @@ test('each mode binds what it reads, at the layoutâ€™s numbers', () => {
       CAPSULE_BINDINGS.depth + 2,
     ]
     assert.deepEqual(
-      bound(shader(mode)),
+      wgslBindingNumbers(shader(mode)),
       wanted.sort((a, b) => a - b),
       mode,
     )
@@ -56,7 +51,7 @@ test('the distance-field casters join the indirect shadow only, over the fieldsâ
   const code = shader('indirect', true)
   assert.ok(code.includes('fn capsuleTraceCasters(') && code.includes('fn capsuleCullCasters('))
   assert.ok(code.includes('@group(1) @binding(0)') && code.includes('capsuleCasterIndices'))
-  assert.ok(bound(code).includes(CAPSULE_BINDINGS.casterIndices))
+  assert.ok(wgslBindingNumbers(code).includes(CAPSULE_BINDINGS.casterIndices))
   assert.ok(!shader('indirect').includes('capsuleTraceCasters'))
   assert.throws(() => shader('point', true), RangeError)
   assert.ok((code.match(/var<storage/g) ?? []).length <= 8)

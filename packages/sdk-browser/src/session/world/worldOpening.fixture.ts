@@ -15,6 +15,7 @@ import type { WorldDevice } from './sharedDevice.ts'
 import { createWorldModules } from './worldModules.ts'
 import { worldRuntimeOf } from './worldRuntime.ts'
 import { worldSwitches } from './switches.ts'
+import { worldPools } from './budget.ts'
 
 /** How long a wait for what must come holds before it fails: the opening's work takes more turns of
  *  the event loop on a busy machine, never this long. */
@@ -113,7 +114,8 @@ export function worldOn(
     state: { camera: new Camera('perspective'), animating: false, disposed: false },
     frames: FRAMES,
     switches,
-    pools: { geometryPool: 0, texturePool: 0 },
+    // The world's pools: none asked, its page cache the one every session reads through.
+    pools: worldPools(),
     diagnostic: { notices: createWorldNotices(), failed, opening() {}, apply() {} },
     views: { list: [], attach() {}, drawnIn() {}, dispatch() {} },
     modules,

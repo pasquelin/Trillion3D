@@ -24,6 +24,7 @@ import {
 } from '../../session/world/drawingWorld.fixture.ts'
 import { openWorld, type World } from '../../session/world/world.ts'
 import { worldPartsOf } from '../../session/world/session.ts'
+import { until } from '../../session/world/worldOpening.fixture.ts'
 import { KEPT } from './benchmark.fixture.ts'
 import type { runHardwareBenchmark } from './hardwareBenchmark.ts'
 
@@ -47,10 +48,7 @@ function standIn(t: TestContext, found = FOUND) {
     runHardwareBenchmark: run,
   }))
   /** Turns of the event loop until a run asked its code. */
-  const loaded = async () => {
-    for (let turn = 0; loads.mock.callCount() === 0 && turn < 500; turn++)
-      await new Promise(setImmediate)
-  }
+  const loaded = () => until(() => loads.mock.callCount() > 0)
   return { ended, loads, loaded }
 }
 

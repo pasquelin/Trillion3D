@@ -35,7 +35,7 @@ export const cube: Chart = {
     room(world, engine, { wallZ: -40, width: 80, depth: 80 })
     const shape = geometry.box(SIDE, SIDE, SIDE)
     const paint = material.meshStandard({ color: '#c4c4c4', roughness: 0.5 })
-    const cubes = shownNodes(world, () => object.mesh(shape, paint))
+    const cubes = shownNodes(world.scene, () => object.mesh(shape, paint))
     // The world's time the cubes were last turned to: none at first and once the count changes, so
     // the cubes it adds turn too. A paused clock writes no turn: the engine may hold the image.
     let turnedAt = NaN

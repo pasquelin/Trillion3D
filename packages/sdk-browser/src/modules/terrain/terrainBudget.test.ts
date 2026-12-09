@@ -5,15 +5,10 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createFrameBudget } from '../../geometry/integration/frameBudget.ts'
 import { assertFresh, bareTerrain } from './terrainFrame.fixture.ts'
-import { hills } from './terrain.fixture.ts'
-import type { TerrainOptions } from './terrain.ts'
+import { HILLS_TERRAIN } from './terrain.fixture.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
-const side = 4 * 32 + 1
-const heights = Float32Array.from({ length: side * side }, (_, k) =>
-  hills(k % side, Math.floor(k / side)),
-)
-const options: TerrainOptions = { components: [4, 4], grain: 32, heights }
+const options = HILLS_TERRAIN
 const FAR = [400, 300, 400] as [number, number, number],
   NEAR = [0, 5, 0] as [number, number, number]
 

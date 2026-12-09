@@ -6,6 +6,7 @@
 //! Provenance: synthetic worlds built here on the fixture triangle (`tests/base.rs`), one node per
 //! placement laid on a grid, as the open world lays its instances (flat scene roots, one mesh and a
 //! translation each).
+use super::scene_tables::with_bounds;
 use super::*;
 
 /// A full-scope compilation of the fixture with `nodes` as the scene, `roots` its roots and `edit`
@@ -27,8 +28,7 @@ fn compiled_with_options(
 ) -> (Options, Value, PathBuf) {
     let (_root, mut options) = fixture();
     let mut gltf = read_gltf(&options);
-    gltf["accessors"][0]["min"] = json!([0.0, 0.0, 0.0]);
-    gltf["accessors"][0]["max"] = json!([1.0, 1.0, 0.0]);
+    with_bounds(&mut gltf);
     gltf["nodes"] = json!(nodes);
     gltf["scenes"] = json!([{"nodes": roots}]);
     edit(&mut gltf);
@@ -40,8 +40,7 @@ fn compiled_with_options(
 /// A full-scope compilation with `options`: its options, its tables and its folder.
 pub(super) fn compiled_full(mut options: Options) -> (Options, Value, PathBuf) {
     options.scope = "full".into();
-    let result = compile(&options, |_| {}).expect("compile");
-    let directory = options.key_directory(result["key"].as_str().expect("key"));
+    let (_, directory) = compiled_folder(&options);
     let tables = read_json(&directory.join("scene-tables.json"));
     (options, tables, directory)
 }
@@ -78,13 +77,16 @@ pub(super) fn cells(directory: &Path) -> Vec<Value> {
     records.into_values().collect()
 }
 
-/// Every node the cells of the tables in `directory` place, cell after cell: its core parent, its
-/// mesh and its pose, as a cell writes it.
+/// The nodes of the cell file `record` names in `directory`: core parent, mesh and pose of each.
+pub(super) fn record_nodes(directory: &Path, record: &Value) -> Vec<Value> {
+    let file = read_json(&directory.join(record["url"].as_str().expect("url")));
+    file["nodes"].as_array().expect("nodes").clone()
+}
+
+/// Every node the cells of the tables in `directory` place, cell after cell (`record_nodes`).
 pub(in crate::tests) fn cell_nodes(directory: &Path) -> Vec<Value> {
-    let cell = |record: Value| read_json(&directory.join(record["url"].as_str().expect("url")));
-    (cells(directory).into_iter().map(cell))
-        .flat_map(|body| body["nodes"].as_array().expect("nodes").clone())
-        .collect()
+    let nodes = |record: &Value| record_nodes(directory, record);
+    cells(directory).iter().flat_map(nodes).collect()
 }
 
 #[test]

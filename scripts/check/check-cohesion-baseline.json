@@ -394,5 +394,17 @@
     "lines": 215,
     "complexity": 4,
     "reason": "A shader assembled in one piece: the shadow maps' casters' candidates in one block text (the records it binds, a caster's object, instance and edge, and `pagedShadowRenderCaster`, which judges a page and keeps a skin's cluster's tight box beside it), its functions sharing the bindings it declares; a session that draws copies changes one expression of it, the copy's centre a block of its own as a skin's tight box is (`pagedShadowTightBox`, its test the one line `tightText` writes), and a piece apart would only cut one program's text in two."
+  },
+  {
+    "function": "packages/sdk-browser/src/lighting/fog/separate.ts::createFogSeparateGpu",
+    "lines": 146,
+    "complexity": 24,
+    "reason": "The fog textures' methods an image runs (`allocate`, `ready`, `compose`, `blur`, `upsample`), closing over the textures, the composition's group and what the blur last wrote, which they share; the pipelines, the passes, the group and the blur's values are named apart (`composePipelines`, `upsamplePipeline`, `blurStages`, `composePassOf`, `upsamplePassOf`, `composeGroupOf`, `writeBlurValues`), and a method moved out would add a call and a holder's load to every image."
+  },
+  {
+    "function": "packages/sdk-browser/src/modules/sampledLights/debug/frame.ts::drawVisualize",
+    "lines": 83,
+    "complexity": 23,
+    "reason": "The numbered views' draw an image runs while one is asked: each tile's block written and its group bound in place, in the order the program declares its bindings, in one loop over the tiles; the state it keeps is made apart (`createVisualize`), and a piece of the loop moved out would add a call to every tile of every image."
   }
 ]

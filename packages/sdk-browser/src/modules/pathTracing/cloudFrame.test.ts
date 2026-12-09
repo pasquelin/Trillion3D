@@ -23,6 +23,7 @@ import {
   type PathTracingClouds,
 } from './cloudFrame.ts'
 import { finishLayoutEntries } from './pipelines.ts'
+import { dotVector3 } from '../../../../math/src/vector/vector.ts'
 
 const settings: PathTracingCloudSettings = {
   pathTracingExactClouds: true,
@@ -59,9 +60,12 @@ test('the clip frame is orthonormal with its up from the planet’s centre to th
   const { floats } = uniform()
   const axis = (at: number) => [floats[at]!, floats[at + 1]!, floats[at + 2]!]
   const [x, y, z] = [axis(0), axis(4), axis(8)]
-  const dot = (a: number[], b: number[]) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!
-  for (const a of [x, y, z]) assert.ok(Math.abs(dot(a, a) - 1) < 1e-6)
-  assert.ok(Math.abs(dot(x, y)) < 1e-6 && Math.abs(dot(x, z)) < 1e-6 && Math.abs(dot(y, z)) < 1e-6)
+  for (const a of [x, y, z]) assert.ok(Math.abs(dotVector3(a, a) - 1) < 1e-6)
+  assert.ok(
+    Math.abs(dotVector3(x, y)) < 1e-6 &&
+      Math.abs(dotVector3(x, z)) < 1e-6 &&
+      Math.abs(dotVector3(y, z)) < 1e-6,
+  )
   assert.ok(Math.abs(z[1]! - 1) < 1e-6, 'the eye stands above the planet’s top')
   assert.deepEqual([floats[3], floats[7], floats[11]], [100, 1003, 200])
 })

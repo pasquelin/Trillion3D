@@ -38,7 +38,7 @@ import {
 } from '../../geometry/dag/oracle/nodeVerdict.fixture.ts'
 import type { StandInCut } from '../../geometry/dag/oracle/predicates.fixture.ts'
 import { fromF32Bits } from '../../../../math/src/float/bits.ts'
-import { maxOf } from '../../../../math/src/sequence/lists.ts'
+import { largestAxisScale } from '../../../../math/src/vector/vector.ts'
 import { frustumExcludesBox } from '../../../../math/src/geometry/frustum/box.ts'
 import { NO_INDEX } from '../../../../math/src/constants.ts'
 
@@ -137,10 +137,7 @@ export function judgeCut(
   const standInCut: StandInCut = {
     worldCount: roots.length,
     rootOf: (s) => words.frame(s, ROOT_WORD),
-    scaleOf: (s) => {
-      const m = gpuWorlds[s]
-      return maxOf([0, 4, 8].map((c) => Math.hypot(m[c], m[c + 1], m[c + 2])))
-    },
+    scaleOf: (s) => largestAxisScale(gpuWorlds[s]),
     filtered: () => false,
     outsideDistance: (s) => {
       const mark = words.frame(s, MARK_WORD)

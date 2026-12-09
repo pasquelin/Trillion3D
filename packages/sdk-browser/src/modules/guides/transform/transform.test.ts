@@ -9,7 +9,7 @@ import { object } from '../../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../../sdk-core/src/world/geometry/index.ts'
 import { fixtureDrag, fixtureSurface } from '../../../camera/controls/controls.fixture.ts'
 import { createTransformControls } from './transform.ts'
-import { colourOf, extent, hover, near, radius, rig, unit } from './transform.fixture.ts'
+import { colourOf, extent, hover, near, radius, rig, riggedBox, unit } from './transform.fixture.ts'
 import { families } from '../../../session/host/families.ts'
 // The packing a pass uploads is the guides' code, a family on demand (`packGroup`): loaded as a
 // frame that shows a guide loads it.
@@ -222,9 +222,7 @@ test('the handle lit goes out once the handles leave their object', () => {
 test('a size written mid-drag scales by the handles as they show: twice as long, half the scale', () => {
   // The centre cube dragged 40 px up, the handles' size doubled after the press or not.
   const scaled = (resize: boolean) => {
-    const { surface, gizmo, frame } = rig({ x: 0, y: 0, z: 0 })
-    const box = object.mesh(geometry.box(1, 1, 1))
-    gizmo.setMode('scale').attach(box)
+    const { surface, gizmo, frame, box } = riggedBox(undefined, 'scale')
     frame()
     // On the centre cube, beside the z shaft the view looks down.
     const press = { pointerId: 1, button: 0, clientX: 215, clientY: 185 }

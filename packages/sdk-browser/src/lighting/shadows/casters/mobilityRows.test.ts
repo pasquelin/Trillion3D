@@ -19,6 +19,7 @@ import { CACHE_STATIC_ROOT, nodeCasting } from '../../../visibility/shader/casti
 import { PLACEMENT_NO_CONTACT_SHADOW } from '../../../geometry/dag/info/placementInfoLayout.ts'
 import { rootWordsTwin } from './rootWords.fixture.ts'
 import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
+import { rootRuns } from './rootWords.fixture.ts'
 
 /** A node holding `values`, each written as a page writes it. */
 const nodeWith = (values: Partial<Object3D>) => Object.assign(new Object3D(), values)
@@ -27,11 +28,9 @@ test('a placement that casts no shadow has the shadowless bit, written again whe
   const mobility = createShadowMobility()
   mobility.ensure(4, () => new Float64Array(16))
   let shadowless = new Set([1, 3])
-  const pushed: number[][] = []
-  const write = () =>
-    mobility.writeRoots((first, count) => pushed.push([first, count]), {
-      castFlags: (rank) => (shadowless.has(rank) ? MOBILITY_SHADOWLESS : 0),
-    })
+  const { pushed, write } = rootRuns(mobility, (rank) =>
+    shadowless.has(rank) ? MOBILITY_SHADOWLESS : 0,
+  )
   write()
   assert.deepEqual([...mobility.words], [0, MOBILITY_SHADOWLESS, 0, MOBILITY_SHADOWLESS])
   shadowless = new Set()

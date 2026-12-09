@@ -66,8 +66,9 @@ const READ = (sample: 'u32' | 'f32') => `@group(0) @binding(0) var source:textur
  words[id.y*size.x+id.x]=${sample === 'u32' ? 'textureLoad(source,id.xy,0)' : 'bitcast<vec4u>(textureLoad(source,id.xy,0))'};
 }`
 
-/** Layer `layer` of `texture`, every texel's four words, the top row first. */
-async function layerOf(
+/** Layer `layer` of `texture`, every texel's four words (a narrower format's last ones zero), the top
+ *  row first. */
+export async function layerOf(
   device: GPUDevice,
   texture: GPUTexture,
   layer: number,

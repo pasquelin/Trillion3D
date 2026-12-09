@@ -1,3 +1,4 @@
+import { KEEP_ALPHA } from '../../../materials/surface/materialBlending.ts'
 import { wgslModule } from '../../../../../math/src/wgsl/assemble.ts'
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { preparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
@@ -47,7 +48,7 @@ export function sunShadowStage(
             format,
             blend: {
               color: { srcFactor: 'zero', dstFactor: 'src', operation: 'add' },
-              alpha: { srcFactor: 'zero', dstFactor: 'one', operation: 'add' },
+              alpha: KEEP_ALPHA,
             },
           },
         ],

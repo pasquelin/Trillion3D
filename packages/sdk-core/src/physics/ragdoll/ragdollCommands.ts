@@ -1,3 +1,4 @@
+import { copyVector3 } from '../../../../math/src/vector/vector.ts'
 import type { CommandWriter } from '../commands.ts'
 import { OP } from '../layout.ts'
 import {
@@ -50,13 +51,6 @@ function headOf(op: number, id: number, a: number, b: number) {
   head[2] = a
   head[3] = b
   return head
-}
-
-/** The three numbers of `v` into `floats` from `at`. */
-function three(floats: Float32Array, at: number, v: ArrayLike<number>) {
-  floats[at] = v[0]
-  floats[at + 1] = v[1]
-  floats[at + 2] = v[2]
 }
 
 /**
@@ -129,7 +123,7 @@ export function writeRagdollTarget(
   target[2] = kind
   target[3] = hands
   target[4] = body
-  three(targetFloats, 5, at)
+  copyVector3(targetFloats, at, 5)
   targetFloats[8] = strength
   targetFloats[9] = pull
   writer.put(target)
@@ -150,9 +144,9 @@ export function writeRagdollWeapon(
   weapon[1] = id
   weapon[2] = side
   weapon[3] = body
-  three(weaponFloats, 4, line.muzzle)
-  three(weaponFloats, 7, line.direction)
-  three(weaponFloats, 10, support ?? NO_SUPPORT)
+  copyVector3(weaponFloats, line.muzzle, 4)
+  copyVector3(weaponFloats, line.direction, 7)
+  copyVector3(weaponFloats, support ?? NO_SUPPORT, 10)
   weapon[13] = support ? 1 : 0
   writer.put(weapon)
 }
@@ -171,8 +165,8 @@ export function writeRagdollShot(
   shot[0] = OP.ragdollShot
   shot[1] = id
   shot[2] = part
-  three(shotFloats, 3, point)
-  three(shotFloats, 6, impulse)
+  copyVector3(shotFloats, point, 3)
+  copyVector3(shotFloats, impulse, 6)
   for (let i = 0; i < REACTIONS; i++) shotFloats[9 + i] = i < reactions.length ? reactions[i] : 0
   shot[RAGDOLL_SHOT_WORDS - 1] = arms
   writer.put(shot)
@@ -208,7 +202,7 @@ export function writeRagdollAct(
   act[3] = flags
   act[4] = body
   act[5] = part
-  three(actFloats, 6, at)
+  copyVector3(actFloats, at, 6)
   actFloats[9] = weight
   actFloats[10] = value
   writer.put(act)

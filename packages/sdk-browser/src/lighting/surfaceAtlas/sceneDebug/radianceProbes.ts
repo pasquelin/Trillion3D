@@ -7,7 +7,7 @@ import {
 import { preparedComputeStage } from '../../../gpu/core/computeStages.ts'
 import { lightAtlasSampleType, type LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import { oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
-import { preparedPipeline } from '../../deferred/fullscreen.ts'
+import { preparedPipeline, UNCULLED_TRIANGLES } from '../../deferred/fullscreen.ts'
 import { toneReadEntries } from '../../toneLutRead.ts'
 import { DISPLAY_FORMAT } from '../../../scene/targetFormats.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
@@ -161,7 +161,7 @@ const kernels = oncePerDeviceKey((device: GPUDevice, light: LightAtlasFormat) =>
         entryPoint: 'radianceProbeFs',
         targets: [{ format: DISPLAY_FORMAT }],
       },
-      primitive: { topology: 'triangle-list', cullMode: 'none' },
+      primitive: UNCULLED_TRIANGLES,
     }).ask(),
   }
 })

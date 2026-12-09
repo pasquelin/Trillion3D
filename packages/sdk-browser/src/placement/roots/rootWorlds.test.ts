@@ -18,10 +18,7 @@ import { appendAll } from '../../../../math/src/sequence/lists.ts'
 import { renumberHeld, renumberingOf } from '../ranks/rankMap.ts'
 import { createEntryCorners } from '../../blend/transparent/entryCorners.ts'
 import { liveBuffer } from '../../gpu/bind/liveEntries.ts'
-
-const at = (x: number) => ({
-  world: { elements: Float64Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1) },
-})
+import { rootAt as at } from './rootAt.fixture.ts'
 
 test('a composed world survives the root tables growing', () => {
   const fake = fakeDevice(),

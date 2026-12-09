@@ -8,17 +8,18 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { SURFACE_ATLAS_RULES } from '../../contracts/surfaceAtlasOptions.ts'
 import { resolveSettingsInto, type SettingValues } from '../../contracts/settingRules.ts'
-import { lcgRandom } from '../../../../math/src/sequence/random.ts'
 import { meshImprintsFromBounds } from './boundsImprints.ts'
 import { imprintLimits } from './imprintResolution.ts'
 import type { Vec3 } from './imprintTypes.ts'
 import { followEyes } from './eyeTravel.ts'
 import type { Feedback } from './feedback.ts'
 import { cullPlacements } from './placementCull.ts'
+import { scatterBoxes } from './placement.fixture.ts'
 import { setPlacement } from './placements.ts'
 import { planRequests } from './requests.ts'
 import { createSurfaceAtlas, type SurfaceAtlas } from './state.ts'
 import { updateSurfaceAtlas } from './update.ts'
+import { bytesPerCall } from '../../../../../tests/kit/assert/bytesPerCall.ts'
 
 const settings = {} as SettingValues<typeof SURFACE_ATLAS_RULES>
 resolveSettingsInto(SURFACE_ATLAS_RULES, { surfaceAtlasSize: 1024 }, settings)
@@ -26,24 +27,14 @@ const BOX = meshImprintsFromBounds(0, [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5])
 const PLATE = meshImprintsFromBounds(1, [-2, -0.05, -2, 2, 0.05, 2])
 
 /** 6 000 boxes and plates of 1 to 12 metres over `across` metres, a lamp now and then. */
-function world(across = 1600) {
-  const random = lcgRandom(7)
-  const cache = createSurfaceAtlas(settings)
-  for (let id = 0; id < 6000; id++) {
-    const [k, x, y, z] = [
-      1 + random() * 11,
-      (random() - 0.5) * across,
-      random() * 6,
-      (random() - 0.5) * across,
-    ]
-    setPlacement(cache, id, {
-      world: [k, 0, 0, 0, 0, k, 0, 0, 0, 0, k, 0, x, y, z, 1],
-      imprints: id % 5 === 0 ? PLATE : BOX,
-      emissive: id % 41 === 0,
-    })
-  }
-  return cache
-}
+const world = (across = 1600) =>
+  scatterBoxes(
+    createSurfaceAtlas(settings),
+    6000,
+    7,
+    { least: 1, spread: 11, across, rise: 6 },
+    (id) => ({ imprints: id % 5 === 0 ? PLATE : BOX, emissive: id % 41 === 0 }),
+  )
 
 /** The imprints of the mesh imprints `cache` holds: what a walk of them all asks. */
 function imprintsHeld(cache: SurfaceAtlas) {
@@ -146,16 +137,7 @@ function finerPages(cache: SurfaceAtlas): Feedback {
 
 /** The bytes the heap grows by, at the median of nine runs of twenty, an image of `walks` makes, the code as hot as a
  *  running engine's — its numbers in registers, not boxed. */
-function madeAnImage(walks: () => void) {
-  for (let i = 0; i < 2000; i++) walks()
-  const bytes: number[] = []
-  for (let run = 0; run < 9; run++) {
-    const before = process.memoryUsage().heapUsed
-    for (let i = 0; i < 20; i++) walks()
-    bytes.push((process.memoryUsage().heapUsed - before) / 20)
-  }
-  return bytes.sort((a, b) => a - b)[4]
-}
+const madeAnImage = (walks: () => void) => bytesPerCall(walks, 20, 2000)
 
 test('a still image makes nothing, though imprints and placements wait for room and the rays ask for finer pages', () => {
   const cache = world(400)

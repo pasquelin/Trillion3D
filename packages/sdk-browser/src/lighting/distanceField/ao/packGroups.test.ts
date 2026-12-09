@@ -10,24 +10,21 @@ import { DFAO_BINDING as B } from './layout.ts'
 import { dfaoPrograms } from './pipelines.ts'
 import { DFAO_READ_WORDS } from './readWgsl.ts'
 import { ensureDfaoView } from './view.ts'
+import { textureView } from './textureView.fixture.ts'
 
 /** The frame's sources, as texture views and a uniform of the kinds the groups' layouts name. */
 function sources(device: GPUDevice) {
-  const view = (format: GPUTextureFormat, layers = 1) =>
-    device
-      .createTexture({
-        size: [4, 4, layers],
-        format,
-        usage: GPUTextureUsage.TEXTURE_BINDING,
-      })
-      .createView(layers > 1 ? { dimension: '2d-array' } : {})
   const uniform = device.createBuffer({ size: 256, usage: GPUBufferUsage.UNIFORM })
   return {
     depth: {
-      resources: [view('r32float', 2), view('r32uint', 2), { buffer: uniform }],
+      resources: [
+        textureView(device, 'r32float', 2),
+        textureView(device, 'r32uint', 2),
+        { buffer: uniform },
+      ],
     } as unknown as HizDepth,
-    surfaceNormals: view('rgba16float'),
-    vectors: view('r32uint'),
+    surfaceNormals: textureView(device, 'rgba16float'),
+    vectors: textureView(device, 'r32uint'),
     field: undefined,
     objects: undefined,
   }

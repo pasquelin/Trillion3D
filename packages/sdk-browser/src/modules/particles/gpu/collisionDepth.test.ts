@@ -7,7 +7,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setImmediate as tick } from 'node:timers/promises'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { writtenBytes } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { writtenBytes, lastWrittenTo } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { ParticleEmitter } from '../../../../../sdk-core/src/modules/particles/emitter.ts'
 import { createWebgpuParticles, type SeenView } from './webgpuParticles.ts'
 import { SIGHT, STEP } from './stepLayout.ts'
@@ -96,7 +96,7 @@ test('WebGPU: the depth’s group is made once a view; its steps carry the clip 
   assert.notEqual(next, first, 'another view, another group')
   // The round's sets' heads, the free pool's entry — its set seen first —, the colliding one's, then
   // the colliding set's sights.
-  const steps = gpu.writes.filter(({ buffer }) => buffer.label.endsWith(' steps')).at(-1)!
+  const steps = lastWrittenTo(gpu, ' steps')!
   const words = new Float32Array(writtenBytes(steps).slice().buffer)
   const sight = words.subarray(3 * STEP.words),
     entry = words.subarray(2 * STEP.words)

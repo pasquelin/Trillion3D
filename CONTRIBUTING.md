@@ -121,7 +121,8 @@ The rules of #483, for every change to geometry, streaming, memory or shadows:
   apart from `compilerVersion`; unknown formats and incompatible caches refused.
 - Build outputs are untracked, except the WebAssembly modules: a change under
   `packages/page-codec-wasm` or `packages/physics-jolt-wasm` rebuilds and commits them.
-- Every browser is the system Chrome through `launchChrome`, never `chromium.launch`.
+- Every browser opens through `launchChrome`, never `chromium.launch`: Chrome for Testing headless,
+  the system Chrome visible.
 - Personal tools, prompts, indexes and settings stay untracked (`pnpm run check:local`); nothing in
   the workflow requires an assistant.
 

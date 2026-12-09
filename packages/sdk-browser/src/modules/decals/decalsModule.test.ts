@@ -10,31 +10,16 @@ import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { DECALS_MODULE } from '../../../../sdk-core/src/modules/decals/descriptor.ts'
 import { createSceneDecalStore } from '../../../../sdk-core/src/scene/decal/store.ts'
-import { createWorldModules } from '../../session/world/worldModules.ts'
 import { draw, litSession, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 import { createDecalsGate } from './world/gate.ts'
-import { createSlotLife } from '../../session/world/slotLife.ts'
 import { DECALS_SLOT } from './engine.ts'
 import { decalPasses, drawnUntil, withSign } from './decalSession.fixture.ts'
 import { loadDecalCode } from './kit.fixture.ts'
+import { wordTurnsGate } from '../../session/world/slotWorld.fixture.ts'
+import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 /** The decals' uniforms, by their buffers' label: the view's and each decal's. */
 const UNIFORM = /^Trillion3D decals (view|given)$/
-
-/** A world's modules over its decals' life (`createSlotLife`): the turns it told the world, each with
- *  the word it took. */
-function worldOf(t: TestContext) {
-  const gate = createDecalsGate()
-  const told: boolean[] = []
-  const life = createSlotLife(gate, (drawn) => void told.push(drawn))
-  const modules = createWorldModules({
-    canvas: {} as never,
-    changed: () => {},
-    lives: { decals: life },
-  })
-  t.after(() => modules.dispose())
-  return { gate, modules, told }
-}
 
 /** A session of the lit quad over `decals` under a world's gate, the decals' code served at once. */
 function decalSession(t: TestContext, decals = createSceneDecalStore()) {
@@ -50,21 +35,11 @@ function decalSession(t: TestContext, decals = createSceneDecalStore()) {
 }
 
 test('the decals module is on by default, with no part', () => {
-  const { name, enabledByDefault, requires, parts } = DECALS_MODULE
-  assert.deepEqual([name, enabledByDefault, requires, parts], ['decals', true, [], []])
+  assert.deepEqual(declared(DECALS_MODULE), ['decals', true, [], []])
 })
 
-test("the decals' word turns their world's gate and tells the world; a session opened while off is told too", (t) => {
-  const world = worldOf(t)
-  const { enabled, by } = world.modules.page.state('decals')
-  assert.deepEqual([enabled, by, world.gate.drawn, world.told], [true, 'default', true, []])
-  world.modules.opened()
-  world.modules.page.set('decals', false)
-  world.modules.opened()
-  assert.deepEqual([world.gate.drawn, world.told], [false, [false, false]])
-  world.modules.page.set('decals', true)
-  assert.deepEqual([world.gate.drawn, world.told], [true, [false, false, true]])
-})
+test("the decals' word turns their world's gate and tells the world; a session opened while off is told too", (t) =>
+  wordTurnsGate(t, 'decals'))
 
 test('no word: a decal is drawn at both its points, its code fetched by the first image that holds it', async (t) => {
   const { session, served } = decalSession(t, withSign())

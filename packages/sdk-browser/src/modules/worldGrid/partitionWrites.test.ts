@@ -4,10 +4,9 @@
 // model stands: one destroyed holds none of the page's writes.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { PartitionGrid } from '../../../../sdk-core/src/scene/core/tablePartition.ts'
 import { fields } from '../../api/fieldsCode.ts'
 import { loadedModel } from '../../session/world/models/models.fixture.ts'
-import { node, refusalOf, worldOf } from './partitionCode.fixture.ts'
+import { mainGrid, node, refusalOf, worldOf } from './partitionCode.fixture.ts'
 import { releasePartition } from './partitionCode.ts'
 
 test('a write that changes nothing moves nothing: no revision, no frame asked', () => {
@@ -67,10 +66,7 @@ test("a source's settings by name: through its members, by their rules, refused 
 test("a grid's range written is let go with its model destroyed: the module's stop gives back the standing models' alone", () => {
   /** A model of one grid of a compiled range of 192 metres, its cells hidden as a destroy asks. */
   const modelOf = () => {
-    const grid: PartitionGrid = {
-      ...{ cell: 64, range: 192, priority: 0, level: 0 },
-      ...{ blocks: false, files: true, main: true, flat: true },
-    }
+    const grid = mainGrid()
     const partitions = [{ grids: [grid], show: () => {} }]
     return { grid, model: loadedModel([], { partitions }).loaded }
   }

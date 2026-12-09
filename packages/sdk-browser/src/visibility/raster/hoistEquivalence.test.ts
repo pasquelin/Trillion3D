@@ -45,35 +45,46 @@ test('the cluster raster computes vp/det once per group and each vertex once int
   assert.match(shader, /subpixelOf\(vp\*vec4f\(pagePosition\(page,h,k\.x\),1\.0\)\)/)
 })
 
-function assertSameVertices(viewProj: Mat4, world: Mat4, vertices: readonly Point[]) {
-  const a = hoisted(viewProj, world, vertices)
-  const b = perVertex(viewProj, world, vertices)
-  for (let i = 0; i < vertices.length; i++) assert.deepEqual(a[i], b[i], `vertex ${i}`)
-}
-
-const TRIANGLE: readonly Point[] = [
-  [0.2, 0.4, 0.6],
-  [-1, 0, 0.9],
-  [3, -2, 0.1],
+/** Triangles projected both ways: each vertex must come out the same, bit for bit. */
+const TRIANGLES: readonly (readonly Point[])[] = [
+  [
+    [0.2, 0.4, 0.6],
+    [-1, 0, 0.9],
+    [3, -2, 0.1],
+  ],
+  [
+    [0.1, -0.2, 0.3],
+    [1, 1, 0.5],
+    [-2, 0.4, 0.9],
+  ],
 ]
 
-test('product hoisted once == product recomputed per vertex, identity matrix', () => {
-  assertSameVertices(IDENTITY, IDENTITY, TRIANGLE)
-})
-
-test('product hoisted once == product recomputed per vertex, mirror matrix', () => {
-  assertSameVertices(IDENTITY, MIRROR_X, TRIANGLE)
-  assertSameVertices(MIRROR_X, MIRROR_X, TRIANGLE)
-})
-
-test('product hoisted once == product recomputed per vertex, near-singular matrix', () => {
-  assertSameVertices(IDENTITY, NEAR_SINGULAR, TRIANGLE)
-})
-
-test('product hoisted once == product recomputed per vertex, large scale', () => {
-  assertSameVertices(LARGE_SCALE, IDENTITY, TRIANGLE)
-  assertSameVertices(LARGE_SCALE, MIRROR_X, TRIANGLE)
-})
+for (const [name, pairs] of [
+  ['identity matrix', [[IDENTITY, IDENTITY]]],
+  [
+    'mirror matrix (imported negative scale)',
+    [
+      [IDENTITY, MIRROR_X],
+      [MIRROR_X, MIRROR_X],
+    ],
+  ],
+  ['near-singular matrix', [[IDENTITY, NEAR_SINGULAR]]],
+  [
+    'large scale (world imported in millimetres)',
+    [
+      [LARGE_SCALE, IDENTITY],
+      [LARGE_SCALE, MIRROR_X],
+    ],
+  ],
+] as [string, [Mat4, Mat4][]][])
+  test(`product hoisted once == product recomputed per vertex, ${name}`, () => {
+    for (const [viewProj, world] of pairs)
+      for (const vertices of TRIANGLES) {
+        const a = hoisted(viewProj, world, vertices)
+        const b = perVertex(viewProj, world, vertices)
+        for (let i = 0; i < vertices.length; i++) assert.deepEqual(a[i], b[i], `vertex ${i}`)
+      }
+  })
 
 test('determinant hoisted once per page equals the linear part determinant, including mirror', () => {
   // Each linear part is triangular: its determinant is its diagonal's product, taken by hand.

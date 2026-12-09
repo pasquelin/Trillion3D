@@ -90,11 +90,13 @@ const ENTRY = 'vanPoseProbe'
 /** The format the cache stores its light in (`surfaceAtlasLightOf`). */
 export type LightFormat = Parameters<Engine['hit']['surfaceHitWgsl']>[1]
 
+/** The WGSL that writes the bits of `value` to the word `word` of `vanOut`, the instruments' output. */
+export const outWord = (word: string, value: string) => `vanOut[${word}]=bitcast<u32>(${value});`
+
 /** The probe's program: its line in group 0 at 0 to 2, the hit's reads from `HIT_FIRST`. */
 function probeWgsl(engine: Engine, light: LightFormat, filterableMip: boolean) {
   const { hit } = engine
   const b = hit.surfaceHitBindingsFrom(0, HIT_FIRST)
-  const f = (word: string, value: string) => `vanOut[${word}]=bitcast<u32>(${value});`
   return engine.assemble.wgslProgram(
     `struct VanProbe{origin:vec4f,normal:vec4f,counts:vec4u}
 @group(0) @binding(0) var<storage,read> vanProbe:VanProbe;
@@ -106,24 +108,24 @@ function probeWgsl(engine: Engine, light: LightFormat, filterableMip: boolean) {
   let p=vanProbe.origin.xyz+n*vanOffsets[i];
   let t=gdfTranslated(p);
   let o=i*${SAMPLE_WORDS}u;
-  ${f('o', 'gdfDistanceToNearestSurface(t)')}
+  ${outWord('o', 'gdfDistanceToNearestSurface(t)')}
   let clipmap=gdfClipmapAt(t);
   vanOut[o+1u]=clipmap;
   let cell=gdfObjectGridCellOf(t,clipmap);
   for(var k=0u;k<4u;k++){vanOut[o+2u+k]=cell[k];}
   let toward=gdfTraceRay(p,-n,0.01,${REACH}.0,1.0,false,false,vec2u(0u),0.0);
-  ${f('o+6u', 'toward.hitTime')}
-  ${f('o+7u', 'f32(-1.0)')}
+  ${outWord('o+6u', 'toward.hitTime')}
+  ${outWord('o+7u', 'f32(-1.0)')}
   vanOut[o+8u]=${NONE}u;
   vanOut[o+9u]=${NONE}u;
   if(toward.hitTime>=0.0){
    let taken=scGlobalTaken(p,-n,toward,0.01,false,-1.0,false);
-   ${f('o+7u', 'taken.taken.weightSum')}
+   ${outWord('o+7u', 'taken.taken.weightSum')}
    vanOut[o+8u]=taken.instance;
    vanOut[o+9u]=select(${NONE}u,taken.taken.best.imprint,taken.taken.best.valid);
   }
   let away=gdfTraceRay(p,n,0.01,${REACH}.0,1.0,false,false,vec2u(0u),0.0);
-  ${f('o+10u', 'away.hitTime')}
+  ${outWord('o+10u', 'away.hitTime')}
  }
  let c=vanProbe.counts.x*${SAMPLE_WORDS}u;
  for(var k=0u;k<${IMPRINTS_WORDS}u;k++){vanOut[c+k]=0u;}
@@ -133,12 +135,12 @@ function probeWgsl(engine: Engine, light: LightFormat, filterableMip: boolean) {
  vanOut[c+1u]=meshImprints;
  if(meshImprints==SC_NONE){return;}
  let m=scMeshImprints(meshImprints);
- ${f('c+2u', 'm.origin.x')}${f('c+3u', 'm.origin.y')}${f('c+4u', 'm.origin.z')}
+ ${outWord('c+2u', 'm.origin.x')}${outWord('c+3u', 'm.origin.y')}${outWord('c+4u', 'm.origin.z')}
  vanOut[c+5u]=m.first;
  vanOut[c+6u]=m.count;
  if(m.count==0u){return;}
  let centre=scImprintWorld(scImprint(m.first),vec2f(0.5),0.0);
- ${f('c+7u', 'centre.x')}${f('c+8u', 'centre.y')}${f('c+9u', 'centre.z')}
+ ${outWord('c+7u', 'centre.x')}${outWord('c+8u', 'centre.y')}${outWord('c+9u', 'centre.z')}
 }`,
     [hit.surfaceHitWgsl(b, light, filterableMip)],
   )

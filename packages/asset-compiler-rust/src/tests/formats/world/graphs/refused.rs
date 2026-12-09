@@ -6,14 +6,6 @@
 //! one kept: a rerun builds them again.
 use super::*;
 
-/// The test graph `name`, `extra` added to the code of the compile an opaque surface is read by.
-fn with_code(name: &str, extra: &str) -> Value {
-    let mut wire = crate::tests::graphs::wire(name);
-    let code = wire["drawn"]["code"].as_str().expect("its code").to_owned();
-    wire["drawn"]["code"] = json!(format!("{code}\n{extra}"));
-    wire
-}
-
 /// Checks that `told` is the refusal of the graph drawing `material` on the actor `actor` for code
 /// the device does not compile — in the program of every graph of the job where `program` —, its
 /// message holding the device's reason.
@@ -57,7 +49,7 @@ fn a_graph_that_does_not_compile_is_refused_and_its_job_ends() {
     let frozen = json!({"code": "graph-node-frozen", "material": TWIN, "actor": "twin1",
         "message": message});
     let broken = [
-        ("broken", "fn broken()->f32{return nope;}"),
+        ("broken", NOT_COMPILING),
         (
             "redeclared",
             "fn graph_slot(at: u32)->vec4u{return vec4u(at);}",
@@ -92,7 +84,7 @@ fn clashing(extra: &str) -> Value {
 #[test]
 fn a_program_of_graphs_that_does_not_compile_leaves_every_graph_out() {
     let worn = &[(MATERIAL, WHITE), (TWIN, WHITE)];
-    let broken = clashing("fn broken()->f32{return nope;}");
+    let broken = clashing(NOT_COMPILING);
     let (alone, _) = compiled("left-alone", worn, Some(broken));
     let together = clashing("fn clash()->f32{return 1.0;}");
     let (baked, result) = compiled("left-together", worn, Some(together));
@@ -113,18 +105,14 @@ fn a_program_of_graphs_that_does_not_compile_leaves_every_graph_out() {
 // each known to compile alone, their program refused again.
 #[test]
 fn the_cells_of_a_program_of_graphs_that_does_not_compile_are_built_again() {
-    let dir = scratch("world", "graph-program-again");
-    let cache = scratch("world", "graph-program-again-cache");
     let worn = [(MATERIAL, WHITE), (TWIN, WHITE), (PLAIN, RED)];
-    let source = placed(&dir, &worn, (300, "far"));
     let graphs = clashing("fn clash()->f32{return 1.0;}");
-    let layers = layers();
-    let (_, result) = run(&source, &cache, (&layers, Some(graphs.clone())));
-    let (all, none) = cells(&result);
+    let jobs = (graphs.clone(), graphs);
+    let (first, result) = compiled_twice("program-again", &worn, "far", jobs);
+    let (all, none) = hlod_cells(&first);
     assert!(all >= 3 && none == 0, "every cell built: {:?}", (all, none));
-    let (_, result) = run(&source, &cache, (&layers, Some(graphs)));
     assert_eq!(
-        cells(&result),
+        hlod_cells(&result),
         (2, all - 2),
         "the graphs' cells built again"
     );
@@ -137,5 +125,4 @@ fn the_cells_of_a_program_of_graphs_that_does_not_compile_are_built_again() {
         result["worldRoots"]["graphsLeftOut"],
         json!([MATERIAL, TWIN])
     );
-    clean([dir, cache]);
 }

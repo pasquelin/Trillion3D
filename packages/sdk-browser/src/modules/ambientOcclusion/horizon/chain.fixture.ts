@@ -4,7 +4,15 @@
 import type { AmbientOcclusionOptions } from '../../../../../sdk-core/src/contracts/ambientOcclusionOptions.ts'
 import { Mat } from '../../../materials/texture/shaderRunMatrix.fixture.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
-import { createScene, HEIGHT, imageOf, sceneScope, settingsOf, WIDTH } from '../scene.fixture.ts'
+import {
+  createScene,
+  filled,
+  HEIGHT,
+  imageOf,
+  sceneScope,
+  settingsOf,
+  WIDTH,
+} from '../scene.fixture.ts'
 import { HORIZON_SPATIAL_WGSL, HORIZON_TEMPORAL_WGSL, HORIZON_UPSAMPLE_WGSL } from './filterWgsl.ts'
 import { HORIZON_BORDER, HORIZON_GROUP, HORIZON_TILE_TEXELS } from './tables.ts'
 import { HORIZON_PARAMS } from './layout.ts'
@@ -44,10 +52,6 @@ interface HorizonRun {
   /** The word of motion the velocity stage measured at a pixel (`encodeMotion`), where it measured the image. */
   vectors?: (x: number, y: number) => number
 }
-
-/** A texture `texel` fills, `[w, h]` big. */
-const filled = ([w, h]: readonly number[], texel: (x: number, y: number) => number): Texels =>
-  Array.from({ length: h }, (_, y) => Array.from({ length: w }, (_, x) => texel(x, y)))
 
 /** What one pass is run over: the settings, the scene, the textures the pass before left, the uniform and the history. */
 interface PassContext {

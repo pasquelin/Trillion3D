@@ -16,6 +16,7 @@ import {
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import {
   draw,
+  drawnNeverLoading,
   litSession,
   preparationWaiting,
   readWaitsForCode,
@@ -214,17 +215,8 @@ test('a code refused keeps the view drawing with its lights walked, the refusal 
 
 test('a view that never wants it runs its frames and never loads its code', async () => {
   const served = servedFamily('sampledLights', loadSampledLightsCode)
-  served.open()
   const session = sampledSession()
-  try {
-    await session.backend.prepare()
-    await draw(session.backend, 3)
-    assert.equal(served.tries(), 0, 'its family never loaded')
-    assert.equal(session.sampled(), 0)
-  } finally {
-    session.close()
-    served.restore()
-  }
+  await drawnNeverLoading(served, session, () => assert.equal(session.sampled(), 0))
 })
 
 test('a stop gives back every history it holds, and the first image after a start reads none of before', async () => {

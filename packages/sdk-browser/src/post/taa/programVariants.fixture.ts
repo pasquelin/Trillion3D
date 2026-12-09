@@ -1,7 +1,20 @@
+import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import {
   commandArgs,
   type PassCommands,
 } from '../../../../../tests/kit/fakeDevice/fakeRenderPass.ts'
+import { createShapeMemo } from './historyShape.ts'
+import { TAA_LEVEL_KNOBS } from './levels.ts'
+
+/** The history of an 8 × 4 display at the finest level, two frames 31 apart, packed or not, on a
+ *  kit's device of `options`. */
+export const shapeFor = (options: Parameters<typeof fakeDevice>[0], packed = true) =>
+  createShapeMemo(fakeDevice(options).device)(
+    TAA_LEVEL_KNOBS.max,
+    { frames: 2, interval: 31, packed },
+    8,
+    4,
+  )
 
 /** The subgroups of 32 lanes the adapter of the kit's device states. */
 export const grantSubgroups = (device: GPUDevice) =>

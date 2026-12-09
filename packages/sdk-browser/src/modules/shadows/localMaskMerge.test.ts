@@ -6,15 +6,21 @@ Object.assign(globalThis, { GPUTextureUsage: { STORAGE_BINDING: 8, TEXTURE_BINDI
 
 type Gpu = Parameters<ReturnType<typeof localMaskMerge>['layersFor']>[0]
 
-const idleDevice = () =>
-  ({
-    createTexture: ({ label }: { label: string }) => ({
-      label,
-      createView: () => ({}),
-      destroy: () => {},
-    }),
+/** A device whose textures, named `prefix` then their label, are listed in `made` and, once
+ *  destroyed, in `destroyed`. */
+const deviceOf = (prefix = '') => {
+  const made: string[] = [],
+    destroyed: string[] = []
+  const device = {
+    createTexture: ({ label }: { label: string }) => {
+      const name = `${prefix}${label}`
+      made.push(name)
+      return { label: name, createView: () => ({}), destroy: () => destroyed.push(name) }
+    },
     queue: {},
-  }) as unknown as GPUDevice
+  } as unknown as GPUDevice
+  return { device, made, destroyed }
+}
 
 const mergeOfNothing = () =>
   localMaskMerge({
@@ -25,19 +31,7 @@ const mergeOfNothing = () =>
   })
 
 test('the layers are kept a view: one view asking or letting go leaves the other’s textures', () => {
-  let made = 0
-  const destroyed: string[] = []
-  const device = {
-    createTexture: ({ label }: { label: string }) => {
-      made++
-      return {
-        label,
-        createView: () => ({}),
-        destroy: () => destroyed.push(label),
-      }
-    },
-    queue: {},
-  } as unknown as GPUDevice
+  const { device, made } = deviceOf()
   const merger = mergeOfNothing()
   const a = {} as Gpu
   const b = {} as Gpu
@@ -45,14 +39,14 @@ test('the layers are kept a view: one view asking or letting go leaves the other
   const other = merger.layersFor(b, device, [4, 4], 2)
   assert.notEqual(first, other)
   assert.equal(merger.layersFor(a, device, [4, 4], 2), first)
-  assert.equal(made, 2)
+  assert.equal(made.length, 2)
   merger.release(b)
   assert.equal(merger.layersFor(a, device, [4, 4], 1), first)
   assert.equal(merger.layersFor(b, device, [4, 4], 2) === other, false)
 })
 
 test('the layers shrink to the most lights asked once a keeping window passes', () => {
-  const device = idleDevice()
+  const { device } = deviceOf()
   const merger = mergeOfNothing()
   const view = {} as Gpu
   const big = merger.layersFor(view, device, [4, 4], 8, false, 0)
@@ -66,26 +60,18 @@ test('the layers shrink to the most lights asked once a keeping window passes', 
 })
 
 test('layers made on another device are destroyed at once and made again on the new one', () => {
-  const destroyed: string[] = []
-  const deviceOf = (name: string) =>
-    ({
-      createTexture: ({ label }: { label: string }) => ({
-        label: `${name} ${label}`,
-        createView: () => ({}),
-        destroy: () => destroyed.push(`${name} ${label}`),
-      }),
-      queue: {},
-    }) as unknown as GPUDevice
+  const old = deviceOf('old '),
+    renewed = deviceOf('new ')
   const merger = mergeOfNothing()
   const view = {} as Gpu
-  const first = merger.layersFor(view, deviceOf('old'), [4, 4], 2)
-  const moved = merger.layersFor(view, deviceOf('new'), [4, 4], 2)
+  const first = merger.layersFor(view, old.device, [4, 4], 2)
+  const moved = merger.layersFor(view, renewed.device, [4, 4], 2)
   assert.notEqual(moved, first)
-  assert.deepEqual(destroyed, ['old merge'])
+  assert.deepEqual([old.destroyed, renewed.destroyed], [['old merge'], []])
 })
 
 test('the blockers’ distances stay while a window asks them and go when one ends without', () => {
-  const device = idleDevice()
+  const { device } = deviceOf()
   const merger = mergeOfNothing()
   const view = {} as Gpu
   const withHits = merger.layersFor(view, device, [4, 4], 2, true, 0)

@@ -6,16 +6,22 @@
 import assert from 'node:assert/strict'
 import type { Engine } from '../../session/engine/types.ts'
 import { camera, flushedImage } from './testScenes.fixture.ts'
+import type { HostRetentionDelta } from '../../geometry/streaming/types.ts'
 
 type Settling = Pick<Engine, 'render' | 'flush' | 'metrics' | 'pendingUrls' | 'retainedRanks'>
 
 /** What an image leaves the host: the pages it pins — the cut it asks and what it draws — and
  *  the pages resident. Not `landings`, which counts the tiles served too. */
-const hostState = (backend: Settling) => {
-  const { urls, held, heldCount } = backend.retainedRanks()
-  const pinned = Array.from(held.subarray(0, heldCount), (rank) => urls[rank])
-  return `${pinned.sort().join()}|${backend.metrics().residentPages}`
-}
+const hostState = (backend: Settling) =>
+  `${pinnedUrls(backend.retainedRanks()).sort().join()}|${backend.metrics().residentPages}`
+
+/** The addresses the host pins (`retainedRanks`), in the order the ranks were met. */
+export const pinnedUrls = ({
+  urls,
+  held,
+  heldCount,
+}: Pick<HostRetentionDelta, 'urls' | 'held' | 'heldCount'>) =>
+  Array.from(held.subarray(0, heldCount), (rank) => urls[rank])
 
 /**
  * Images drawn at `cam`, each drained then drawn again, until one counts its cut on the residency
