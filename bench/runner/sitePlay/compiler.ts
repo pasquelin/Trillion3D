@@ -31,6 +31,8 @@ import { gitSays } from '../../dawn/page/engineRoot.ts'
  *  enters its hash, both from an engine's root. */
 const CRATE = 'packages/asset-compiler-rust'
 const JOLT = 'packages/physics-jolt-wasm/JoltPhysics'
+/** What a refusal of the play's runtime is named. */
+export const REFUSED = 'SITE_PLAY_RUNTIME'
 
 /** An engine's sources as the compiler's build reads them: each file by its path from the engine's
  *  root (null where it has none), the physics engine's commit, and where they are read. */
@@ -42,8 +44,9 @@ export interface EngineSources {
 
 /** Whether `dir` is the root of its own git repository, not a folder inside another. */
 function repositoryRoot(dir: string) {
+  if (!existsSync(dir)) return false
   const top = gitSays(dir, 'rev-parse', '--show-toplevel')
-  return top !== null && existsSync(dir) && realpathSync(top) === realpathSync(dir)
+  return top !== null && realpathSync(top) === realpathSync(dir)
 }
 
 /** The blobs of `paths` at `commit` in `repository`, in one `git cat-file --batch`: null for a
@@ -112,35 +115,33 @@ export function engineSources(
 /** What the compiler module `module`, its shared memory of `limits`, writes out for `flag`: run
  *  under Node's WASI on one thread, every import it does not call a stub. */
 function ask(module: WebAssembly.Module, limits: MemoryPages, flag: string) {
-  let dir: string | undefined
-  let fd: number | undefined
+  const dir = mkdtempSync(join(tmpdir(), 'site-play-compiler-'))
+  const out = join(dir, 'out')
   try {
-    dir = mkdtempSync(join(tmpdir(), 'site-play-compiler-'))
-    fd = openSync(join(dir, 'out'), 'w')
-    const wasi = new WASI({
-      version: 'preview1',
-      args: ['compiler', flag],
-      stdout: fd,
-      returnOnExit: true,
-    })
-    const memory = new WebAssembly.Memory({
-      ...limits,
-      shared: true,
-    })
-    const imports: Record<string, Record<string, unknown>> = {
-      ...(wasi.getImportObject() as Record<string, Record<string, unknown>>),
-      env: { memory },
+    const fd = openSync(out, 'w')
+    try {
+      const wasi = new WASI({
+        version: 'preview1',
+        args: ['compiler', flag],
+        stdout: fd,
+        returnOnExit: true,
+      })
+      const imports: Record<string, Record<string, unknown>> = {
+        ...(wasi.getImportObject() as Record<string, Record<string, unknown>>),
+        env: { memory: new WebAssembly.Memory({ ...limits, shared: true }) },
+      }
+      for (const { module: from, name, kind } of WebAssembly.Module.imports(module))
+        if (kind === 'function')
+          (imports[from] ??= {})[name] ??= () => {
+            throw new Error(`the compiler called ${from}.${name}`)
+          }
+      wasi.start(new WebAssembly.Instance(module, imports as WebAssembly.Imports))
+    } finally {
+      closeSync(fd)
     }
-    for (const { module: from, name, kind } of WebAssembly.Module.imports(module))
-      if (kind === 'function')
-        (imports[from] ??= {})[name] ??= () => {
-          throw new Error(`the compiler called ${from}.${name}`)
-        }
-    wasi.start(new WebAssembly.Instance(module, imports as WebAssembly.Imports))
-    return readFileSync(join(dir, 'out'), 'utf8')
+    return readFileSync(out, 'utf8')
   } finally {
-    if (fd !== undefined) closeSync(fd)
-    if (dir !== undefined) rmSync(dir, { recursive: true, force: true })
+    rmSync(dir, { recursive: true, force: true })
   }
 }
 
@@ -196,28 +197,22 @@ export async function compilerOf(
   sources: EngineSources,
 ): Promise<ServedCompiler & { bytes: Buffer }> {
   const reasons: string[] = []
-  // The sources hashed once per list of inputs: two modules of one build list the same.
-  const hashed = new Map<string, ReturnType<typeof sourcesHash>>()
   for (const { from, file } of candidates.filter(({ file }) => existsSync(file))) {
-    let identity: Awaited<ReturnType<typeof moduleIdentity>>
-    try {
-      identity = await moduleIdentity(file)
-    } catch (error) {
+    const identity = await moduleIdentity(file).catch((error: unknown) => {
       reasons.push(`${from}'s: it cannot be read as a compiler (${errorText(error)})`)
-      continue
-    }
+      return null
+    })
+    if (!identity) continue
     const { hash, inputs, bytes } = identity
-    const key = inputs.join('\n')
-    const ours = hashed.get(key) ?? sourcesHash(inputs, sources)
-    hashed.set(key, ours)
-    if (ours.hash !== undefined && ours.hash === hash) return { name, from, hash, bytes }
+    const ours = sourcesHash(inputs, sources)
+    if (ours.hash === hash) return { name, from, hash, bytes }
     reasons.push(`${from}'s (${hash}): ${ours.why ?? `the sources hash to ${ours.hash}`}`)
   }
   const why = reasons.length
     ? reasons.join('; ')
     : `neither ${candidates.map(({ from }) => from).join(' nor ')} holds one`
   throw new Error(
-    `SITE_PLAY_RUNTIME: no ${name} built from the engine at ${sources.where}: ${why}; ` +
+    `${REFUSED}: no ${name} built from the engine at ${sources.where}: ${why}; ` +
       'build it in the engine played (pnpm run build:compiler-wasm)',
   )
 }
