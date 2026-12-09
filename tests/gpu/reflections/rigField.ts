@@ -21,6 +21,7 @@ import type { DeferredPlaceholders } from '../../../packages/sdk-browser/src/lig
 import type { RigFace } from './rigRuntime.ts'
 import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
 import { subtract } from '../../../packages/math/src/vector/vectorTuple.ts'
+import { writtenStorage } from '../../../packages/sdk-browser/src/gpu/core/storageBuffer.ts'
 
 export const CENTIMETRES = 100
 /** The pages along the rig's clipmap: 56 voxels across the faces' box, widened by a third. */
@@ -199,11 +200,7 @@ export function rigField(
   }
   const read = volume(table, 'r32uint', pages)
   const mips = volume(mip, 'r32float', mipSide)
-  const pagesBuffer = device.createBuffer({
-    size: atlas.byteLength,
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-  })
-  device.queue.writeBuffer(pagesBuffer, 0, atlas)
+  const pagesBuffer = writtenStorage(device, 'page atlas', atlas)
   // The page atlas is the buffer here (the coverage atlas past its pages), its texture and sampler stand-ins of one texel.
   const atlasTexture = device.createTexture({
     size: [1, 1, 1],
