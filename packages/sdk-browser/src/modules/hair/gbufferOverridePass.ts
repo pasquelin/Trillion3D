@@ -1,5 +1,9 @@
 import { DEPTH_WRITTEN_WHOLE } from '../../scene/targetFormats.ts'
-import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
+import {
+  depthOnlyPass,
+  preparedPipeline,
+  UNCULLED_TRIANGLES,
+} from '../../lighting/deferred/fullscreen.ts'
 import { preparedPipelines } from '../../gpu/core/preparedPipelines.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { sequentialEntries, pipelineGroup } from '../../gpu/core/computeBindings.ts'
@@ -68,13 +72,7 @@ const groups = new WeakMap<HairViewGpu, OverrideGroups>()
 
 /** The pass that writes the depth, its descriptor refilled in place for each image: its view is the
  *  session's until its close puts it back (`frameRecord`). */
-const depthPass = frameRecord<
-  GPURenderPassDescriptor & { depthStencilAttachment: GPURenderPassDepthStencilAttachment }
->({
-  label: `${LABEL} depth`,
-  colorAttachments: [],
-  depthStencilAttachment: { view: undefined as never, depthLoadOp: 'load', depthStoreOp: 'store' },
-})
+const depthPass = frameRecord(depthOnlyPass(`${LABEL} depth`))
 
 /** The groups of the override over the resources of `view`, made again when one moved. */
 function groupsOf(

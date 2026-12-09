@@ -1,35 +1,22 @@
 import { DISPLAY_FORMAT } from '../../scene/targetFormats.ts'
-import {
-  preparedPipeline,
-  type PreparedPipeline,
-  UNCULLED_TRIANGLES,
-} from '../../lighting/deferred/fullscreen.ts'
+import { preparedFullscreen, type PreparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
 import { followLanding, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../why/names.ts'
-import { FULLSCREEN_ENTRY } from '../../gpu/shader/fullscreenTriangle.ts'
 
 /**
  * THE ONE SCREEN PASS OF THE DIAGNOSTIC VIEWS: a fragment stage `entry` of `code` (which lists `FULLSCREEN_VERTEX`) over the display image, painting only the
- * pixels it does not discard. Compiled off the frame, no image waiting for it: the view shows from the image its program landed
+ * pixels it does not discard, on the bind group layouts `bind`, group by group, or the layout its program declares (`'auto'`)
+ * (`preparedFullscreen`). Compiled off the frame, no image waiting for it: the view shows from the image its program landed
  * (`screenPassReady`), which its landing draws, the image drawn on without it meanwhile.
  */
-export function screenPassPipeline(
+export const screenPassPipeline = (
   device: GPUDevice,
   label: string,
   code: string,
   entry: string,
-  layout: GPUPipelineLayout | 'auto' = 'auto',
-) {
-  const module = device.createShaderModule({ label, code })
-  return preparedPipeline(device, {
-    label,
-    layout,
-    vertex: { module, entryPoint: FULLSCREEN_ENTRY },
-    fragment: { module, entryPoint: entry, targets: [{ format: DISPLAY_FORMAT }] },
-    primitive: UNCULLED_TRIANGLES,
-  }).start()
-}
+  bind: readonly GPUBindGroupLayout[] | 'auto' = 'auto',
+) => preparedFullscreen(device, label, code, bind, entry, [{ format: DISPLAY_FORMAT }]).start()
 
 /**
  * The compiled program of a diagnostic view's pass, none while it compiles: started when it was made (`screenPassPipeline`), never
