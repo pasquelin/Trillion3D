@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { setImmediate as tick } from 'node:timers/promises'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { leastHeapGrowth } from '../../../../../sdk-core/src/runtime/collect.fixture.ts'
-import { writtenBytes } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { passCommands, writtenBytes } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { ParticleEmitter } from '../../../../../sdk-core/src/modules/particles/emitter.ts'
 import { createWebgpuParticles } from './webgpuParticles.ts'
 import { frame, view, IDENTITY } from './particleDraw.fixture.ts'
@@ -50,13 +50,9 @@ test('WebGPU: a pool drawn twice in one image reads each draw’s own words', as
     [8, 16],
   )
   // Each draw binds its own slot.
-  const offsets = gpu.passes
-    .slice(-2)
-    .flatMap(({ commands }) =>
-      commands.flatMap(([name, args]) =>
-        name === 'setBindGroup' && args[0] === 0 ? [(args[2] as number[])[0]] : [],
-      ),
-    )
+  const offsets = passCommands(gpu.passes.slice(-2), (name, args) =>
+    name === 'setBindGroup' && args[0] === 0 ? [(args[2] as number[])[0]] : [],
+  )
   assert.deepEqual(
     offsets,
     drawn.map(([offset]) => offset),

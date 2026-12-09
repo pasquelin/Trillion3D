@@ -6,7 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setImmediate as tick } from 'node:timers/promises'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { written } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { passCommands, written } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
 import { holdWebgpuFrame, keepWebgpuFrame } from '../../frame/loop/hold.ts'
 import { drawFinalImage, settledRt } from '../../frame/loop/hold.fixture.ts'
@@ -23,9 +23,9 @@ import { PARTICLE_BYTES } from './gpu/arena.ts'
 
 /** Each compute pass `gpu` began: its label and its dispatches, `window` for one the GPU sizes. */
 const computePassesOf = (gpu: ReturnType<typeof fakeDevice>) =>
-  gpu.computePasses.map(({ label, commands }) => ({
-    label,
-    dispatches: commands.flatMap(([name, [x]]) =>
+  gpu.computePasses.map((pass) => ({
+    label: pass.label,
+    dispatches: passCommands([pass], (name, [x]) =>
       name === 'dispatchWorkgroups' ? [x] : name === 'dispatchWorkgroupsIndirect' ? ['window'] : [],
     ),
   }))
