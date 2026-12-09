@@ -7,11 +7,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import {
-  assertSoundProof,
-  runPageProof,
-  type PageProofResult,
-} from '../../kit/device/enginePageProof.ts'
+import { type PageProofResult, soundPageProof } from '../../kit/device/enginePageProof.ts'
 import { SIZE, type Captured } from './worldReadyPage.ts'
 import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
 import { rgbAt } from '../rgba.fixture.ts'
@@ -28,8 +24,7 @@ const BOX = [SIZE.width >> 1, SIZE.height >> 1] as const,
 
 test('a world captured as it changes shows what it holds, its background or what joined it', async () => {
   const page = resolve(import.meta.dirname, 'worldReadyPage.ts')
-  const result = (await runPageProof(page, 'worldReady')) as PageProofResult & { images: Images }
-  assertSoundProof(result)
+  const result = (await soundPageProof(page, 'worldReady')) as PageProofResult & { images: Images }
   const { images } = result
   const ground = at(images.empty, 2, 2)
   console.log(
