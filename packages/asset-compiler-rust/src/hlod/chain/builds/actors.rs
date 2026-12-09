@@ -166,11 +166,8 @@ pub(super) fn merged_sides(
 /// as its bytes lower it, its images cooked for `families` block families (`merged_sides`).
 pub(super) fn merged_side(hlod: &HlodLayer, families: usize) -> usize {
     let merging = (hlod.merging.sizing, hlod.merging.maps);
-    merge::bounded_side(
-        merging,
-        hlod.texture_size,
-        merged_atlas_bytes(hlod, families),
-    )
+    let bytes = merged_atlas_bytes(hlod, families);
+    merge::bounded_side(merging, hlod.texture_size, bytes)
 }
 
 /// The actor of cell `cell` of the merged layer `hlod` wearing its own flattened material, its
