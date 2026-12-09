@@ -10,14 +10,10 @@ import type { ViewSight } from '../../session/world/views.ts'
 import { createTerrain } from './terrainCode.ts'
 import { stateOf, type TerrainOptions } from './terrain.ts'
 import { lodScale } from './lod.ts'
-import { hills } from './terrain.fixture.ts'
+import { HILLS_TERRAIN, hills } from './terrain.fixture.ts'
 import { hookedWorld } from './terrainModule.fixture.ts'
 
-const side = 4 * 32 + 1
-const heights = Float32Array.from({ length: side * side }, (_, k) =>
-  hills(k % side, Math.floor(k / side)),
-)
-const options: TerrainOptions = { components: [4, 4], grain: 32, heights }
+const options = HILLS_TERRAIN
 
 /** A world stand-in drawing its main camera over its canvas and `views` beside it; `frame` runs
  *  its frame hooks as the world does before each frame. */
