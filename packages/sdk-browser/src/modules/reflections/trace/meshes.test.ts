@@ -4,7 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { WORD_LIGHT_FORMAT } from '../../../gpu/core/lightAtlasFormat.ts'
-import { reservedNames, unbalanced, unresolvedNames } from '../../../gpu/core/wgslNames.fixture.ts'
+import { valid } from '../../../gpu/core/wgslNames.fixture.ts'
 import { reflectionMeshKernel } from './meshes.ts'
 import { REFLECTION_MESH_ANSWERED } from './meshesWgsl.ts'
 import { reflectionTraceShader } from './trace.ts'
@@ -20,9 +20,7 @@ for (const compaction of ['native', 'polyfill'] as const) {
     const code = reflectionTraceShader(false, false, 'none', WORD_LIGHT_FORMAT, compaction)
     assert.match(code, /fn compactReflectionMeshes\(/)
     assert.match(code, /fn traceReflectionMeshes\(/)
-    assert.deepEqual(unresolvedNames(code), [])
-    assert.deepEqual(reservedNames(code), [])
-    assert.equal(unbalanced(code), '')
+    valid(code)
   })
 }
 
