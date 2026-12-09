@@ -23,7 +23,7 @@ interface FakeWorker {
 }
 
 /** Replaces `Worker` with fakes, each listed in `workers` and handing what it is sent to `post`;
- *  `restore` puts the real one back. */
+ *  `ready` has the last one say it is ready; `restore` puts the real one back. */
 export function fakeWorkers(post: (message: unknown) => void = () => {}) {
   const workers: FakeWorker[] = []
   const saved = globalThis.Worker
@@ -43,7 +43,11 @@ export function fakeWorkers(post: (message: unknown) => void = () => {}) {
       this.ended = true
     }
   } as unknown as typeof Worker
-  return { workers, restore: () => void (globalThis.Worker = saved) }
+  return {
+    workers,
+    ready: () => workers.at(-1)!.onmessage({ data: { type: 'ready' } }),
+    restore: () => void (globalThis.Worker = saved),
+  }
 }
 
 /** The session's code, fetched on the first use (`worldPhysics.ts`), has been loaded. */
@@ -69,13 +73,13 @@ export function poseRecord(id: number, pose: number[]) {
  *  the page sends it handed to `post`; `workers` lists it and each worker a session opened again
  *  starts; `restore` puts the real `Worker` back. */
 export async function fakePhysicsWorld(post?: (message: unknown) => void) {
-  const { workers, restore } = fakeWorkers(post)
+  const { workers, ready, restore } = fakeWorkers(post)
   const scene = new Group()
   const runtime = { invalidate() {}, explorer: null }
   const physics = worldPhysicsAlone(runtime, scene, () => new Camera('perspective'), true)
   await loaded()
+  ready()
   const [worker] = workers
-  worker.onmessage({ data: { type: 'ready' } })
   return { scene, physics, worker, workers, restore }
 }
 
