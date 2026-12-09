@@ -16,6 +16,7 @@ import {
 import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import { presentationOf } from './surfaceLighting.ts'
 import { presentedRt } from './presentedRt.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 const LIMITS = { maxBufferSize: 1 << 24, maxStorageBufferBindingSize: 1 << 24 }
 
@@ -45,7 +46,7 @@ async function quadFrames(set: (backend: Backend) => void) {
   console.info = (message: string) => void swept.push(message)
   try {
     disposeQuadRun(backend, fixture)
-    await new Promise((settled) => setImmediate(settled))
+    await turns(1)
   } finally {
     console.info = info
   }

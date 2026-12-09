@@ -23,9 +23,7 @@ import { CUBE_FACES } from './layout.ts'
 import { createSkyLightPipelines } from './pipelines.ts'
 import { skyLightInput } from './skyLightInput.fixture.ts'
 import { createSkyLightTargets } from './targets.ts'
-
-/** A turn of the loop the programs compile in. */
-const settle = () => new Promise((done) => setImmediate(done))
+import { turns } from '../../../../../../tests/kit/turns.ts'
 
 /** The labels of the pass that traces the faces' clouds and of a face's (`captureFaces.ts`). */
 const TRACED = 'Trillion3D sky light clouds'
@@ -69,7 +67,7 @@ async function setUp() {
     },
   } as unknown as SkyLightInputs
   const ready = () => cloudsCompiled(made, input) && made.pipelines.compose.ready
-  for (let tries = 0; tries < 40 && !ready(); tries++) await settle()
+  for (let tries = 0; tries < 40 && !ready(); tries++) await turns(1)
   assert.ok(ready(), 'the trace and the composition compiled')
   return { kit, t, input, faces: createFaceDrawer(device, made) }
 }

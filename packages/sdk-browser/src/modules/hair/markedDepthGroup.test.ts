@@ -10,6 +10,7 @@ import type { HairNodes } from './compactionPass.ts'
 import { createHairMarkedDepth } from './markedDepthPass.ts'
 import type { HairTiles } from './tilesPass.ts'
 import { HAIR_ALL_TILES_DRAW } from './visibilityMath.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 test('after a dispose, the marked depth binds the rule made again, not the one given back', async () => {
   const gpu = fakeDevice()
@@ -40,7 +41,7 @@ test('after a dispose, the marked depth binds the rule made again, not the one g
         return (rule!.resource as GPUBufferBinding).buffer
       }
       await pipelinesSettled(device)
-      await new Promise((resolve) => setImmediate(resolve))
+      await turns(1)
     }
     return assert.fail('the marked depth never drew')
   }

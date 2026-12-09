@@ -15,6 +15,7 @@ import {
 } from './voxelPass.ts'
 import { macroGroups, settings } from './voxelFrame.fixture.ts'
 import { boundFor } from './boundGroup.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 const fail = (error: unknown) => {
   throw error
@@ -52,7 +53,7 @@ test("after the instances' count changed, the pass that marks their pages valid 
       if (encodeHairVoxels(device, device.createCommandEncoder(), voxels, frame))
         return gpu.computePasses.at(-1)!.commands
       await pipelinesSettled(device)
-      await new Promise((resolve) => setImmediate(resolve))
+      await turns(1)
     }
     return assert.fail('the voxelization never compiled')
   }

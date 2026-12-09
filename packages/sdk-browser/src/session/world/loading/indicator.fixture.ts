@@ -8,6 +8,7 @@ import type { LoadingIndicatorOptions, LoadingWords, WorldLoading } from './stat
 import { LOADING_WORDS } from './steps.ts'
 import { families } from '../../host/families.ts'
 import { mountLoading } from './indicator.ts'
+import { turns } from '../../../../../../tests/kit/turns.ts'
 
 /** The page: its body, a canvas in it laid out at 10, 20, 640 × 360, and the intervals running —
  *  none, ever: the indicator counts no time of its own. */
@@ -61,7 +62,7 @@ export async function shownIndicator(t: TestContext, option?: LoadingIndicatorOp
   const shown = page(t)
   t.mock.method(families.loadingIndicator, 'load', async () => ({ mountLoading }))
   const loading = followed(shown.canvas, option)
-  await new Promise((done) => setImmediate(done))
+  await turns(1)
   return { ...shown, loading, said: () => textOf(shown.boxes()[0], 't3l-words') }
 }
 

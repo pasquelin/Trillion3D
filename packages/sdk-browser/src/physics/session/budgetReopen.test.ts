@@ -9,6 +9,7 @@ import { MIB } from '../../../../math/src/constants.ts'
 import { CAST_WORDS, EVENT } from '../../../../sdk-core/src/physics/layout.ts'
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import { crate, liveOptions } from './liveOptions.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** Two crates made by a frame of `world`, `a` listening to its pairs with `b`, what it hears
  *  written down (`heard`); `meet()` a tick in which `a`'s body, as it stands, begins to touch
@@ -138,7 +139,7 @@ test('the session is opened again at once: a query asked right after the write w
     assert.equal(physics.handle.enabled, true)
     const asked = physics.session()!.cast(new Uint32Array(CAST_WORDS))
     world.ready()
-    await new Promise((done) => setImmediate(done))
+    await turns(1)
     const { to, message } = world.sent.find((one) => one.message.type === 'cast')!
     assert.equal(to, 1, 'asked of the session opened again')
     const hits = new Uint32Array(CAST_WORDS)
