@@ -1,12 +1,17 @@
 // A capture of a view aside (`captureColorView`) wider or taller than a texture the device makes,
 // or read back through a buffer larger than one it makes, is refused by name (`INVALID_CAPTURE`),
 // before a view is made or anything drawn: never a raw validation error of the device, nor an
-// allocation of the size asked.
+// allocation of the size asked. A session closed while it reads back ends it as it ends a read of
+// the image (`captureImage`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { camera } from '../backend/testScenes.fixture.ts'
 import { captureColorView } from './colorCapture.ts'
+import { captureImage } from './hostApi.ts'
+import { drawnQuad } from '../backend/drawnQuad.fixture.ts'
+import { disposeSession } from '../backend/backendApi.ts'
+import { renderWebgpuPages } from '../render/render.ts'
 
 /** A runtime ready to capture — its main view drew an image, no capture under way — on a device
  *  whose textures are at most 8192 a side and whose buffers at most `maxBufferSize` bytes:
@@ -42,4 +47,43 @@ test('a capture read back through a buffer larger than the device makes is refus
   // 1000 pixels a row are 4000 bytes, padded to 4096: 256 rows fill a buffer of 1 MiB, 257 are
   // past it, though at 4000 bytes a row they would not be.
   await refused(ready(1 << 20), { width: 1000, height: 257 })
+})
+
+/** What `read` of a drawn quad's runtime ends with when its session is closed as its read back
+ *  maps: the mapping lands as the close lets the capture ring go, nothing read. */
+async function closedWhileRead(read: (rt: WebgpuPagesRuntime) => Promise<unknown>) {
+  const { rt, gpu } = await drawnQuad()
+  let closed = false
+  // The ring's buffers its flushes made already, and any it makes for the read.
+  const closing = (buffer: GPUBuffer) => {
+    if (buffer.label !== 'Trillion3D explicit capture') return buffer
+    const map = buffer.mapAsync.bind(buffer)
+    return Object.assign(buffer, {
+      mapAsync: async (...args: Parameters<GPUBuffer['mapAsync']>) => {
+        await map(...args)
+        closed = true
+        await disposeSession(rt, {}).catch(() => undefined)
+      },
+    })
+  }
+  gpu.buffers.forEach(closing)
+  const make = gpu.device.createBuffer.bind(gpu.device)
+  gpu.device.createBuffer = (descriptor) => closing(make(descriptor))
+  // No image read back for the revision drawn: the read draws on the device.
+  rt.capture.capturedRevision = -1
+  const ended = await read(rt).then(
+    () => undefined,
+    (error: unknown) => error,
+  )
+  assert.ok(closed, 'closed as it read back')
+  return ended
+}
+
+test('a capture of a view closed with its session as it reads back ends as a read of the image does', async () => {
+  const image = await closedWhileRead((rt) => captureImage(rt, (at) => renderWebgpuPages(rt, at)))
+  const view = await closedWhileRead((rt) =>
+    captureColorView(rt, camera(), { width: 16, height: 16 }),
+  )
+  assert.ok(image, 'the read of the image is refused')
+  assert.equal(view, image, 'the same refusal')
 })
