@@ -279,9 +279,9 @@ export function cross2(ax: number, ay: number, bx: number, by: number) {
   return ax * by - ay * bx
 }
 
-/** Twice the signed area of the triangle `a`, `b`, `(x, y)` in the plane: `cross2(b − a, (x, y) − a)`,
- *  positive when `(x, y)` lies left of `a → b` (y up). The third point comes as two numbers, so a
- *  caller walking cells or a polygon's points builds none. */
+/** Twice the signed area of the triangle `a`, `b`, `(x, y)` in the plane,
+ *  `cross2(b − a, (x, y) − a)`: positive when `(x, y)` lies left of `a → b` (y up). The third
+ *  point comes as two numbers, so a caller walking cells or a polygon's points builds none. */
 export function orient2(a: ArrayLike<number>, b: ArrayLike<number>, x: number, y: number) {
   return cross2(b[0] - a[0], b[1] - a[1], x - a[0], y - a[1])
 }
