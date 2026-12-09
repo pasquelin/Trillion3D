@@ -8,17 +8,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { cameraAt } from '../backend/twoPlaces.fixture.ts'
+import { draw, drawnNeverLoading, litSession, servedOcclusion, turn } from './passSlot.fixture.ts'
 import {
-  draw,
-  drawnNeverLoading,
   drawsOnRefused,
-  litSession,
   preparationWaiting,
   readWaitsForCode,
   refusedRound,
-  servedOcclusion,
-  turn,
-} from './passSlot.fixture.ts'
+} from './slotArrival.fixture.ts'
 import { loadOcclusionCode } from '../../modules/ambientOcclusion/kit.fixture.ts'
 import { stillClock } from './censusHold.fixture.ts'
 

@@ -7,14 +7,13 @@
 // compile ledger of the session's own handle of the device, the one its frame gate reads.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { drawnNeverLoading, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 import {
-  drawnNeverLoading,
   drawsOnRefused,
   preparationWaiting,
   readWaitsForCode,
   refusedRound,
-  servedFamily,
-} from '../../frame/slots/passSlot.fixture.ts'
+} from '../../frame/slots/slotArrival.fixture.ts'
 import { stillClock } from '../../frame/slots/censusHold.fixture.ts'
 import { loadWaterCode } from './kit.fixture.ts'
 import { waterSession } from './waterSession.fixture.ts'

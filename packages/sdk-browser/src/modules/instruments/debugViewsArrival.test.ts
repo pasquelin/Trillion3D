@@ -15,13 +15,15 @@ import {
   draw,
   drawnNeverLoading,
   drawnUntil as imagesUntil,
-  drawsOnRefused,
   litSession,
+  servedFamily,
+} from '../../frame/slots/passSlot.fixture.ts'
+import {
+  drawsOnRefused,
   preparationWaiting,
   readWaitsForCode,
   refusedRound,
-  servedFamily,
-} from '../../frame/slots/passSlot.fixture.ts'
+} from '../../frame/slots/slotArrival.fixture.ts'
 import { stillClock } from '../../frame/slots/censusHold.fixture.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { settingsWritten } from '../../../../sdk-core/src/contracts/settingRules.ts'
