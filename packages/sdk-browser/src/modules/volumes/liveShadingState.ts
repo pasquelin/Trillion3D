@@ -45,7 +45,13 @@ import { publishDensityVolumeCamera } from './cameraMap.ts'
 import { publishDensityVolumeShadowBuffer } from './volumeShadowRead.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { WORLD_TIME, clockMoves } from '../../materials/graph/clocks.ts'
-import { fullscreenDescriptor, pipelineLayoutOf } from '../../lighting/deferred/fullscreen.ts'
+import {
+  fullscreenDescriptor,
+  pipelineLayoutOf,
+  preparedPipeline,
+  type PreparedPipeline,
+} from '../../lighting/deferred/fullscreen.ts'
+import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
 
 /** The pipelines of a program, by the slot they fill. */
 type PipelineSlot =
@@ -451,9 +457,36 @@ const kernelsOf = (variant: DensityVolumeVariant): readonly (readonly [PipelineS
         ['bake', 'dvBakeMain'],
       ]
 
-/** Asks the compute pipelines of `made`'s kernels, of `module`, off the frame: each that lands
- *  draws the image again, a held one included — none landing once `scene`, the part that holds the
- *  program, was dropped (a stop, a device replaced): written nowhere, it draws nothing. */
+/**
+ * A volume pipeline `stage`, compiled off the frame by the engine's one way (`PreparedPipeline.prepare`: the compile ledger, its
+ * refusals said and those that may pass tried again), no frame waiting for it: handed to `into` once it lands — on the retry that
+ * lands a refusal that may pass too — and the image drawn again, a held one included; none handed once `scene`, the part that holds
+ * it, was dropped (a stop, a device replaced): written nowhere, it draws nothing. Its first refusal is said as the volumes'
+ * (`density-volume-program-failed`); a retry refused again is the same refusal.
+ */
+export function landedInto<P>(
+  rt: WebgpuPagesRuntime,
+  scene: Pick<SceneState, 'closed'> | undefined,
+  stage: PreparedPipeline<P>,
+  into: (pipeline: P) => void,
+  told = false,
+) {
+  stage.prepare().then(
+    () => {
+      if (scene?.closed) return
+      into(stage.get()!)
+      rt.run.gate.resourcesChanged(CAUSE.volumePrograms)
+    },
+    (error: unknown) => {
+      if (!told) rt.diag.diagnosticFailure('density-volume-program-failed', error)
+      // Within the wait of a refusal that may pass, `prepare` holds the retry the stage scheduled.
+      if (!stage.unavailable) landedInto(rt, scene, stage, into, true)
+    },
+  )
+}
+
+/** Asks the compute pipelines of `made`'s kernels, of `module`, off the frame, each written into
+ *  its slot as it lands (`landedInto`). */
 function askKernels(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -462,20 +495,20 @@ function askKernels(
   module: GPUShaderModule,
 ) {
   const pipelineLayout = pipelineLayoutOf(device, [made.layout])
-  const failed = (error: unknown) =>
-    rt.diag.diagnosticFailure('density-volume-program-failed', error)
   for (const [slot, entryPoint] of kernelsOf(made.variant))
-    device
-      .createComputePipelineAsync({
-        label: `Trillion3D density volume ${slot}`,
-        layout: pipelineLayout,
-        compute: { module, entryPoint },
-      })
-      .then((pipeline) => {
-        if (scene.closed) return
-        made[slot] = pipeline
-        rt.run.gate.resourcesChanged(CAUSE.volumePrograms)
-      }, failed)
+    landedInto(
+      rt,
+      scene,
+      preparedComputeStage(
+        device,
+        pipelineLayout,
+        module,
+        entryPoint,
+        undefined,
+        `Trillion3D density volume ${slot}`,
+      ),
+      (pipeline) => (made[slot] = pipeline),
+    )
 }
 
 /** The volumes laid over the image: their radiance added, the image times their transmittance. */
@@ -526,8 +559,8 @@ const composePipelines = (format: GPUTextureFormat) =>
     },
   ] as const
 
-/** The composition's pipelines over one module (`composePipelines`), asked off the frame; one that
- *  lands once the scene's part was dropped is written nowhere and draws nothing. */
+/** The composition's pipelines over one module (`composePipelines`), asked off the frame, each
+ *  written into its slot as it lands (`landedInto`). */
 export function composeOf(
   held: State,
   rt: WebgpuPagesRuntime,
@@ -547,11 +580,12 @@ export function composeOf(
     label: 'Trillion3D density volume compose',
     code: compositeProgram(),
   })
-  const failed = (error: unknown) =>
-    rt.diag.diagnosticFailure('density-volume-program-failed', error)
   for (const { slot, label, layout, fragment, target } of composePipelines(format))
-    device
-      .createRenderPipelineAsync(
+    landedInto(
+      rt,
+      scene,
+      preparedPipeline(
+        device,
         fullscreenDescriptor(
           device,
           module,
@@ -560,12 +594,9 @@ export function composeOf(
           [target],
           `Trillion3D density volume ${label}`,
         ),
-      )
-      .then((pipeline) => {
-        if (scene.closed) return
-        compose[slot] = pipeline
-        rt.run.gate.resourcesChanged(CAUSE.volumePrograms)
-      }, failed)
+      ),
+      (pipeline) => (compose[slot] = pipeline),
+    )
   return compose
 }
 
