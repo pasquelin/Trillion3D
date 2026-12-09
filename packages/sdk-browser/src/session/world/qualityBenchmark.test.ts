@@ -8,7 +8,7 @@ import { test } from 'node:test'
 import { QUALITY_GROUPS } from '../../../../sdk-core/src/runtime/renderSettings.ts'
 import { asRead, quality } from './quality.fixture.ts'
 import type { HardwareBenchmarkResult } from '../../../../sdk-core/src/modules/benchmark/engine.ts'
-import { benchmarkResult } from '../../modules/benchmark/kit.fixture.ts'
+import { benchmarkResult, levelsOf } from '../../modules/benchmark/kit.fixture.ts'
 import type { QualityBenchmark } from '../../modules/benchmark/engine.ts'
 import { qualityHardware } from './qualityHardware.ts'
 import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
@@ -34,9 +34,6 @@ const benchmark = (kept: HardwareBenchmarkResult | null, ran = result(30), holds
   return source
 }
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
-/** The level of every group of `q`, the distinct ones. */
-const levelsOf = (q: { get(group: (typeof QUALITY_GROUPS)[number]): string }) =>
-  new Set(QUALITY_GROUPS.map((group) => q.get(group)))
 
 test('a named preset runs nothing; auto, the default, with nothing kept opens at once at balanced, its run beside, never waited for', async () => {
   for (const options of [{ preset: 'fine' as const }, undefined, { preset: 'auto' as const }]) {
