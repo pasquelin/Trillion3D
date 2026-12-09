@@ -1,12 +1,12 @@
+use super::gate::scene_of;
 use super::*;
 
+/// A scene whose one material takes `broken.png` as its base colour.
 fn scene_with_one_texture() -> Value {
-    json!({
-        "materials": [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}],
-        "meshes": [{"primitives": [{"attributes": {}, "material": 0}]}],
-        "textures": [{"source": 0}],
-        "images": [{"uri": "broken.png"}],
-    })
+    scene_of(
+        json!({"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}),
+        "broken.png",
+    )
 }
 
 /// Step run on folder with single image, that of `scene_with_one_texture`.
