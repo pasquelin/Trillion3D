@@ -7,6 +7,7 @@ import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { camera, quadBackend } from '../backend/testScenes.fixture.ts'
 import { tagsIn } from '../../gpu/core/sessionHandle.ts'
+import { warningsAbout } from '../../../../../tests/kit/assert/warnings.ts'
 
 test('a lost WebGPU device fails the backend without throwing from dispose', async () => {
   installGpuGlobals()
@@ -71,7 +72,7 @@ test('the lost promise unpublishes the composed canvas and names WEBGPU_LOST', a
 })
 
 test("an error of the session closed on the device is never the next one's loss", async (t) => {
-  const warned = t.mock.method(console, 'warn', () => {})
+  const closedSession = warningsAbout(t, 'closed session')
   installGpuGlobals()
   const gpu = fakeDevice(BACKEND),
     { device } = gpu
@@ -95,8 +96,7 @@ test("an error of the session closed on the device is never the next one's loss"
   uncaptured(old)
   second.backend.render(camera())
   // Each said as a warning: on the console, and on the diagnostics of the session that heard it.
-  const lines = warned.mock.calls.map((call) => String(call.arguments[0]))
-  assert.equal(lines.filter((line) => line.includes('closed session')).length, 2)
+  assert.equal(closedSession().length, 2)
   assert.deepEqual(
     said.map(({ kind, message }) => [kind, message]),
     Array(2).fill(['warning', `[Buffer "${old}"] is destroyed.`]),
