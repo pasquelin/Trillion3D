@@ -12,14 +12,10 @@ import type { SourceRecord } from '../../geometry/partition/sourceFeed.ts'
 import { bareTerrain } from './terrainFrame.fixture.ts'
 import { createTerrain } from './terrainCode.ts'
 import { stateOf } from './terrain.ts'
-import { hills } from './terrain.fixture.ts'
+import { HILLS_TERRAIN } from './terrain.fixture.ts'
 import { hookedWorld } from './terrainModule.fixture.ts'
 
-const side = 4 * 32 + 1
-const heights = Float32Array.from({ length: side * side }, (_, k) =>
-  hills(k % side, Math.floor(k / side)),
-)
-const options = { components: [4, 4] as [number, number], grain: 32, heights }
+const options = HILLS_TERRAIN
 const heldRanks = (state: Pick<ReturnType<typeof bareTerrain>['state'], 'held'>) =>
   state.held.flatMap((held, rank) => (held ? [rank] : []))
 
