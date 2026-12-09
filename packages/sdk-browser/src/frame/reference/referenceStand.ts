@@ -35,15 +35,19 @@ export interface ReferenceStand {
    *  meet the noise's indices 1 to N whatever the frames the view was held for before —, and the mean of their light
    *  lent to the main view (`ViewOverrides.mean`, `createReferenceMean`), which the display reads: the image the last
    *  sample shows is the reference. Refused by name where the device cannot make the mean (`REFERENCE_TOO_LARGE`),
-   *  while a planar mirror is in view (`REFERENCE_PLANAR_MIRROR`), and where the view would draw its samples with the
-   *  temporal antialiasing on or a render scale other than 1 (`REFERENCE_SETTINGS_CHANGED`). */
+   *  while a planar mirror is in view (`REFERENCE_PLANAR_MIRROR`), where the view would draw its samples with the
+   *  temporal antialiasing on or a render scale other than 1 (`REFERENCE_SETTINGS_CHANGED`), and where the hold ended on
+   *  an image drawn below 1 though 1 is asked, its targets at 1 not granted yet (`REFERENCE_NOT_HELD`, `targetsAwaited`),
+   *  before any mean is made. */
   beginSamples(): Promise<void>
   /** Before a sample's frame: the main view's image is drawn shifted by `offset` pixels, a jitter lent to its render
    *  matrices (`ViewOverrides.jitter`, `taaRenderMatrix`) as the temporal pass's own is; the engine camera, the view's
    *  fingerprint, the cut and the motion stay those of the still view. */
   sample(offset: SampleOffset): void
   /** After a sample's frame: refused by name where a planar mirror is in the image it drew (`REFERENCE_PLANAR_MIRROR`),
-   *  and where it was drawn with the temporal antialiasing on or a render scale other than 1 (`REFERENCE_SETTINGS_CHANGED`). */
+   *  where it was drawn with the temporal antialiasing on or a render scale other than 1 the page asked
+   *  (`REFERENCE_SETTINGS_CHANGED`), and where it was drawn below 1 though 1 is asked, its targets at 1 not granted yet
+   *  (`REFERENCE_NOT_HELD`, `targetsAwaited`). */
   sampleDrawn(): void
   /** The main view as it was: the render scale, the temporal antialiasing and the terms asked given back, no jitter nor
    *  mean lent — the mean's targets destroyed —, no draw forced, the readback rings back to what they held at the stand
@@ -137,10 +141,11 @@ function withoutLent(
 
 /**
  * Stands the main view for a reference capture: drawn at render scale 1 — set wherever the page has not asked 1
- * itself, so a view the page asked at 1 keeps its hold — with no temporal antialiasing, the hold asking its standing
+ * itself (`asksScaleOne`), so a view the page asked at 1 keeps its hold — with no temporal antialiasing, the hold asking its standing
  * terms (`ReferenceStand`). Refused by name, before anything is stood, while a planar mirror is in view, and so are the
- * samples where one came into view during the hold or is in a sample's own image (`REFERENCE_PLANAR_MIRROR`), or drawn
- * as the stand does not (`REFERENCE_SETTINGS_CHANGED`). What it changed is given back at its release, the render scale
+ * samples where one came into view during the hold or is in a sample's own image (`REFERENCE_PLANAR_MIRROR`), drawn as
+ * the stand does not (`REFERENCE_SETTINGS_CHANGED`), or drawn below 1 though 1 is asked, its targets at 1 not granted
+ * yet (`REFERENCE_NOT_HELD`, `targetsAwaited`). What it changed is given back at its release, the render scale
  * and the temporal antialiasing among it, each unless the page wrote it since (`mainWrites`).
  */
 export function standReference(
