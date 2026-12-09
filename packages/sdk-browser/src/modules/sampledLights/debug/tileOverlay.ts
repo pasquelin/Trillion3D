@@ -167,6 +167,9 @@ const tileOverlayBlocks = (device: GPUDevice) => ({
   }),
 })
 
+/** The overlay's render pass over the image it loads and keeps, its target set at each draw. */
+const OVERLAY_PASS = 'Trillion3D sampled tile overlay'
+
 /** The overlay's pipeline and block, made when the view first shows. */
 export function createTileOverlay(device: GPUDevice) {
   const pipeline = tileOverlayPipeline(device)
@@ -176,10 +179,7 @@ export function createTileOverlay(device: GPUDevice) {
   const floats = new Float32Array(BLOCK_WORDS)
   const uints = new Uint32Array(floats.buffer)
   const displayWords = new Float32Array(DISPLAY_WORDS)
-  // The overlay's render pass over the image it loads and keeps, its target set at each draw.
-  const { target: attachment, descriptor: passDescriptor } = loadedColourTarget(
-    'Trillion3D sampled tile overlay',
-  )
+  const { target: attachment, descriptor: passDescriptor } = loadedColourTarget(OVERLAY_PASS)
   let held: TileOverlayGroup | undefined
   return {
     /**
