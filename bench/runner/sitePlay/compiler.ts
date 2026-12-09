@@ -6,7 +6,8 @@
 // the module itself lists (`--build-inputs`). A source the list misses cannot have changed alone:
 // a module, a crate or an embedded file comes in through a listed file that names it. Where none
 // is, none is served, as the site's own build serves none it does not hold: never one of another
-// engine. The page that compiles then gets the engine's own named refusal; the others play.
+// engine. The page that compiles then gets the engine's named refusal, kept with its console;
+// every page plays.
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import {
