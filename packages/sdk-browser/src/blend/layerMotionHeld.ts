@@ -43,14 +43,8 @@ export function createLayerMotionTarget(
   width: number,
   height: number,
 ): LayerMotionTarget {
-  const { texture, view } = attachmentTexture(
-    device,
-    'Trillion3D layers motion',
-    LAYER_MOTION_FORMAT,
-    width,
-    height,
-  )
-  return { texture, view, drawnAt: -1 }
+  const label = 'Trillion3D layers motion'
+  return { ...attachmentTexture(device, label, LAYER_MOTION_FORMAT, width, height), drawnAt: -1 }
 }
 
 /** The render sizes, per view (`viewKey`), whose plan of the frame's targets the budget refused for the
