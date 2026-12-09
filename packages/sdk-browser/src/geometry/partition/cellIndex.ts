@@ -226,20 +226,23 @@ const visitCells = (
   }
 }
 
+/** What an index under the root's `slots` holds before its first walk: no page opened, no cell. */
+const indexOf = (slots: readonly TableSlot[], base: string, boxes: CellBoxes): Index => ({
+  base,
+  boxes,
+  cells: new Map<number, Cell>(),
+  top: slots.map((slot) => pageOf(base, slot)),
+  opened: 0,
+  forgotten: [],
+  met: { reach: 0, square: new Float64Array(0), leaf: null },
+  distances: new Float64Array(3),
+  stack: [],
+  tested: { pages: 0, cells: 0 },
+})
+
 /** The index under the root's `slots`, whose files lie beside `base`, boxed through `boxes`. */
 export function createCellIndex(slots: readonly TableSlot[], base: string, boxes: CellBoxes) {
-  const s: Index = {
-    base,
-    boxes,
-    cells: new Map<number, Cell>(),
-    top: slots.map((slot) => pageOf(base, slot)),
-    opened: 0,
-    forgotten: [],
-    met: { reach: 0, square: new Float64Array(0), leaf: null },
-    distances: new Float64Array(3),
-    stack: [],
-    tested: { pages: 0, cells: 0 },
-  }
+  const s = indexOf(slots, base, boxes)
   return {
     named: () => named(s),
     /** The files its opened pages list — what it handed the catalogue as it opened them (`open`). */
