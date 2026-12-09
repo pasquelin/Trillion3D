@@ -9,7 +9,6 @@ import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import type { LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import {
   listSwapped,
-  preparedComputePipeline,
   preparedPipeline,
   UNCULLED_TRIANGLES,
 } from '../../lighting/deferred/fullscreen.ts'
@@ -40,6 +39,7 @@ import {
   type Figures,
 } from './slotData.ts'
 import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
+import { stageOver } from '../../gpu/core/computeStages.ts'
 
 /** The pictures drawn into the atlas in one pass at most: eight bound textures. */
 const SLOTS_PER_ADD_PASS = 8
@@ -143,14 +143,9 @@ const clearProgram = oncePerDevice((device: GPUDevice) => {
   const layout = device.createBindGroupLayout({
     entries: [computeUniformEntry(0), computeStorageTextureEntry(1, 'rgba16float')],
   })
-  const module = device.createShaderModule({ label: RECT_ATLAS_CLEAR_PASS, code: CLEAR_WGSL })
   return {
     layout,
-    pipeline: preparedComputePipeline(device, {
-      label: RECT_ATLAS_CLEAR_PASS,
-      layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
-      compute: { module, entryPoint: 'mainCs' },
-    }),
+    pipeline: stageOver(device, [layout], CLEAR_WGSL, 'mainCs', RECT_ATLAS_CLEAR_PASS),
   }
 })
 

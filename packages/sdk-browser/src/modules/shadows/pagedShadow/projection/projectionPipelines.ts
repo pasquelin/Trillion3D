@@ -14,10 +14,7 @@ import {
 } from '../../../../gpu/core/computeBindings.ts'
 import { oncePerDevice } from '../../../../gpu/core/oncePerDevice.ts'
 import { hizDepthEntries } from '../../../../visibility/hiz/gpu/pyramidTexture.ts'
-import {
-  preparedComputePipeline,
-  type PreparedPipeline,
-} from '../../../../lighting/deferred/fullscreen.ts'
+import type { PreparedPipeline } from '../../../../lighting/deferred/fullscreen.ts'
 import { preparedPipelines } from '../../../../gpu/core/preparedPipelines.ts'
 import {
   PAGED_SHADOW_PROJECTION_BINDING,
@@ -40,6 +37,7 @@ import type { PagedShadowLayout } from '../../../../lighting/shadows/pagedShadow
 import type { PagedShadowInputType } from '../../../../lighting/shadows/pagedShadow/inputType.ts'
 import type { PerLightPipelines } from './perLightPipelines.ts'
 import { PAGED_SHADOW_PROJECTION_PASS } from '../../../../diagnostic/time/stage/passLabels.ts'
+import { preparedComputeStage } from '../../../../gpu/core/computeStages.ts'
 
 type MaskFormat = ReturnType<typeof onePassMaskFormat>
 
@@ -249,19 +247,17 @@ export function sunsHairPass(p: Pipelines, input: PagedShadowInputType = 'gbuffe
   const label = `${inputLabel('pagedShadow.projection.suns.hair', input)}`
   return (passes.sunsHair = {
     groupLayout,
-    pipeline: preparedComputePipeline(p.device, {
-      label: PAGED_SHADOW_PROJECTION_PASS,
-      layout: p.device.createPipelineLayout({
-        bindGroupLayouts: [p.pagedShadowLayout, groupLayout],
+    pipeline: preparedComputeStage(
+      p.device,
+      p.device.createPipelineLayout({ bindGroupLayouts: [p.pagedShadowLayout, groupLayout] }),
+      p.device.createShaderModule({
+        label,
+        code: pagedShadowSunsProjectionWgsl(p.layout, input, true),
       }),
-      compute: {
-        module: p.device.createShaderModule({
-          label,
-          code: pagedShadowSunsProjectionWgsl(p.layout, input, true),
-        }),
-        entryPoint: 'pagedShadowProjectSuns',
-      },
-    }),
+      'pagedShadowProjectSuns',
+      undefined,
+      PAGED_SHADOW_PROJECTION_PASS,
+    ),
   })
 }
 
@@ -269,17 +265,14 @@ export function sunsHairPass(p: Pipelines, input: PagedShadowInputType = 'gbuffe
 export function sunsPipeline(p: Pipelines, input: PagedShadowInputType = 'gbuffer') {
   const passes = passesOf(p, input)
   const label = `${inputLabel('pagedShadow.projection.suns', input)}`
-  return (passes.suns ??= preparedComputePipeline(p.device, {
-    label: PAGED_SHADOW_PROJECTION_PASS,
-    layout: passes.sunsPipelineLayout,
-    compute: {
-      module: p.device.createShaderModule({
-        label,
-        code: pagedShadowSunsProjectionWgsl(p.layout, input),
-      }),
-      entryPoint: 'pagedShadowProjectSuns',
-    },
-  }))
+  return (passes.suns ??= preparedComputeStage(
+    p.device,
+    passes.sunsPipelineLayout,
+    p.device.createShaderModule({ label, code: pagedShadowSunsProjectionWgsl(p.layout, input) }),
+    'pagedShadowProjectSuns',
+    undefined,
+    PAGED_SHADOW_PROJECTION_PASS,
+  ))
 }
 
 /** The local lights' pipeline of `p` over the pixels of `input` writing a mask of `format`, made at its
@@ -306,11 +299,14 @@ export function localsPipeline(
     })
     pass = {
       groupLayout,
-      pipeline: preparedComputePipeline(p.device, {
-        label: PAGED_SHADOW_PROJECTION_PASS,
+      pipeline: preparedComputeStage(
+        p.device,
         layout,
-        compute: { module, entryPoint: 'pagedShadowProjectLocals' },
-      }),
+        module,
+        'pagedShadowProjectLocals',
+        undefined,
+        PAGED_SHADOW_PROJECTION_PASS,
+      ),
     }
     locals.set(key, pass)
   }
