@@ -1,5 +1,6 @@
 import { STRAIGHT_OVER_ALPHA_KEPT } from '../../materials/surface/materialBlending.ts'
 import {
+  loadedColourTarget,
   preparedPipeline,
   type PreparedPipeline,
   UNCULLED_TRIANGLES,
@@ -139,11 +140,7 @@ export function disposeMeshEdges(rt: WebgpuPagesRuntime) {
 /** Both halves, the main pass's first. */
 const HALVES = [false, true] as const
 
-const edgesTarget = frameRecord({
-  loadOp: 'load',
-  storeOp: 'store',
-} as GPURenderPassColorAttachment)
-const EDGES: GPURenderPassDescriptor = { label: MESH_EDGES_PASS, colorAttachments: [edgesTarget] }
+const { target: edgesTarget, descriptor: EDGES } = frameRecord(loadedColourTarget(MESH_EDGES_PASS))
 
 /**
  * THE MESH EDGES over the display colour (`meshEdgesWgsl.ts`), after the composition and before the

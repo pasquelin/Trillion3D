@@ -1,5 +1,9 @@
 import { DISPLAY_FORMAT } from '../../scene/targetFormats.ts'
-import { preparedFullscreen, type PreparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import {
+  loadedColourTarget,
+  preparedFullscreen,
+  type PreparedPipeline,
+} from '../../lighting/deferred/fullscreen.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
 import { followLanding, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../why/names.ts'
@@ -36,8 +40,7 @@ export function screenPassReady<P>(
 
 /** The display image a screen pass draws over, and its descriptor: written in place by each pass,
  *  the image let go once the pass is encoded — the record outlives the session. */
-const screenTarget = { loadOp: 'load', storeOp: 'store' } as GPURenderPassColorAttachment
-const SCREEN_PASS = frameRecord({ label: '', colorAttachments: [screenTarget] })
+const { target: screenTarget, descriptor: SCREEN_PASS } = frameRecord(loadedColourTarget(''))
 
 /** Draws `pipeline` over `target` with `groups` at the groups 0, 1... , inside `rect` (x, y, width, height in pixels) or the whole image. */
 export function drawScreenPass(
