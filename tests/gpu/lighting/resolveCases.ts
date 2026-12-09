@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { lcgRandom } from '../../../packages/math/src/sequence/random.ts'
 import { draws } from '../../../packages/math/src/sequence/seeded.fixture.ts'
-import { loadPage, runOnDawn } from '../../kit/device/onDawn.ts'
+import { runPageOnDawn } from '../../kit/device/onDawn.ts'
 import type { ResolveScene } from './resolvePage.ts'
 import { unit } from '../../../packages/math/src/vector/vectorTuple.ts'
 
@@ -46,14 +46,12 @@ export const cellRecord = (list: number[], shadowed: number[] = [], room = true)
 /** The sums of each record of each scene, as f32 bits, under the record's name. Nothing may go
  *  wrong on the way: no compilation or uncaptured error, no error a frame callback threw. */
 export async function runResolves(scenes: ResolveScene[]) {
-  const page = (await loadPage(
+  const result = await runPageOnDawn(
     resolve(import.meta.dirname, 'resolvePage.ts'),
     'resolvePage',
-  )) as typeof import('./resolvePage.ts')
-  const pageErrors: string[] = []
-  const result = await runOnDawn(page.run, scenes, pageErrors)
-  assert.ok(!('unavailable' in result), 'WebGPU must be available')
-  assert.deepEqual([...result.errors, ...pageErrors], [])
+    (page: typeof import('./resolvePage.ts'), given) => page.run(given),
+    scenes,
+  )
   return result.runs
 }
 

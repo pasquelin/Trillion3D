@@ -2,6 +2,7 @@
 // the machine's own GPU and with no browser — the bench's globals (`bench/dawn/machine/device.ts`) and its
 // page browser (`bench/dawn/page/dom.ts`). A proof loads its page module from the sources, as the bench
 // loads the engine, then calls it: what the page answers is the proof's reading.
+import assert from 'node:assert/strict'
 import { pathToFileURL } from 'node:url'
 import { installDawn } from '../../../bench/dawn/machine/device.ts'
 import { takeBenchLock } from '../../../bench/dawn/runs/lock.ts'
@@ -79,4 +80,32 @@ export async function runOnDawn<A, R>(
     process.off('uncaughtException', caught)
     process.off('unhandledRejection', caught)
   }
+}
+
+/** What a proof's run may tell beside its reading: WebGPU missing, an error that stopped it, the
+ *  GPU's errors. */
+type RunTold = { unavailable?: unknown; error?: unknown; errors?: readonly string[] }
+
+/** `result`, asserted run: WebGPU available, no error stopped it, no GPU error nor any of
+ *  `pageErrors` (`runOnDawn`'s); its type the run's own. */
+export function assertRan<R extends object>(result: R, pageErrors: readonly string[] = []) {
+  const told = result as RunTold
+  assert.ok(!('unavailable' in result), 'WebGPU must be available')
+  assert.equal(told.error, undefined, String(told.error))
+  assert.deepEqual([...(told.errors ?? []), ...pageErrors], [], 'no GPU error')
+  return result as Exclude<R, { unavailable: unknown }>
+}
+
+/** The page module `file` loaded on Dawn as `globalThis[name]` (`loadPage`), `run` called with it
+ *  and `input` (`runOnDawn`), its answer asserted run (`assertRan`), the errors nothing caught
+ *  while it ran included. */
+export async function runPageOnDawn<P, I, R extends object>(
+  file: string,
+  name: string,
+  run: (page: P, input: I) => R | Promise<R>,
+  input: I,
+) {
+  const page = (await loadPage(file, name)) as P
+  const pageErrors: string[] = []
+  return assertRan(await runOnDawn((given: I) => run(page, given), input, pageErrors), pageErrors)
 }
