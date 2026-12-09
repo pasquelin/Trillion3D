@@ -19,6 +19,7 @@ import { clipmapSizes } from './clipmapUniforms.ts'
 import { OBJECT_COUNTS } from './cullWgsl.ts'
 import { MIP_BLOCK_BYTES } from './mipWgsl.ts'
 import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
+import { storageBuffer } from '../../gpu/core/storageBuffer.ts'
 
 /**
  * THE WORLD FIELD'S RESOURCES: the page tables of the static meshes and of all, the table
@@ -75,12 +76,9 @@ const volume = (
     usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
   })
 
+/** A storage buffer of the field (`storageBuffer`), copied from as well. */
 const storage = (device: GPUDevice, label: string, bytes: number, extra = 0) =>
-  device.createBuffer({
-    label,
-    size: Math.max(16, bytes),
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC | extra,
-  })
+  storageBuffer(device, label, bytes, GPUBufferUsage.COPY_SRC | extra)
 
 /** Records a resource of the field to be destroyed with it. */
 type Keep = <T extends GPUTexture | GPUBuffer>(resource: T) => T
