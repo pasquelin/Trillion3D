@@ -8,6 +8,7 @@ import { checked } from './checked.ts'
 import { outcome, platform, server, violation } from './checked.fixture.ts'
 import { forgetPolicy } from './policyRefusals.ts'
 import { hungAddress } from './hungAddress.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 test(
   'a read’s address that answers its probe late, after its origin, is judged by it: CORS or refused, never a block',
@@ -27,7 +28,7 @@ test('a judgement decided lets go of the probe it no longer needs: no request le
   const url = 'https://losing.example/dist/a.js'
   const held = hungAddress(t, url)
   assert.equal(await link.judge('https://losing.example', url, undefined, true), 'origin')
-  await new Promise(setImmediate)
+  await turns(1)
   assert.deepEqual(
     held.map((signal) => signal.aborted),
     [true],

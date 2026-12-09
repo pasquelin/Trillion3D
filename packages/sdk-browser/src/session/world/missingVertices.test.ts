@@ -13,6 +13,7 @@ import { createWorldNotices } from '../../diagnostic/world/worldNotices.ts'
 import { heardOn } from '../../diagnostic/world/worldNotices.fixture.ts'
 import { createWorldCuts } from './cuts.ts'
 import '../../wasm/sdkWasm.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 type Cuts = ReturnType<typeof createWorldCuts>
 
@@ -30,7 +31,7 @@ async function told(read: (cuts: Cuts) => Promise<unknown>) {
     cuts = createWorldCuts(notices),
     { heard, stop } = heardOn('geometry-missing-vertices')
   await read(cuts)
-  await new Promise(setImmediate)
+  await turns(1)
   stop()
   cuts.dispose()
   notices.close()
