@@ -17,6 +17,7 @@ import type { PlayResult } from './driver.ts'
 import type { PathRead } from './path.ts'
 import { levelsAcross, pathLevelLines, playLevelLines, playLevels } from './quality.ts'
 import type { EngineIdentity } from './tree.ts'
+import { compilerWords } from './compiler.ts'
 
 /** What the report says beside the reads: where and how the play ran. */
 interface PlaySetup {
@@ -141,11 +142,12 @@ function setupLines(setup: PlaySetup, result: PlayResult) {
   const { options, engine, site } = setup
   const { width, height, dpr } = options.display
   const changed = engine.dirty.length ? `, ${engine.dirty.length} files changed` : ''
+  const compilers = engine.compilers.map((compiler) => `; ${compilerWords(compiler)}`).join('')
   const loads = options.reload ? 'each in a fresh load' : 'in one load'
   return [
     `- page: ${result.url}, played ${setup.startedAt} in ${setup.seconds.toFixed(0)} s`,
     `- engine: ${engine.kind} ${engine.commit ?? '(no commit read)'} (${engine.subject ?? '—'})` +
-      `${changed}, from ${engine.root}`,
+      `${changed}, from ${engine.root}${compilers}`,
     `- site: ${site.dir} at ${site.commit ?? '(no commit read)'}`,
     `- ${result.chrome ?? 'Chrome —'}, ${width} × ${height} CSS px at ratio ${dpr}, ` +
       `words ${options.lang}, cross-origin isolation ${options.isolation ? 'on' : 'off'}`,

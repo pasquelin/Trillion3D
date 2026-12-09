@@ -1,20 +1,25 @@
 // The scratch page tree's plan (`tree.ts`, `runtime.ts`): every entry of the built site linked but
-// its runtime, a built site without its pages refused; the runtime's pages read off the site's own
-// build, an entry under its `.engine/` read in the chosen engine, a build whose shape changed
-// refused; its workers and resources the engine's own lists, an engine older than them refused.
+// its runtime, a built site without its pages refused; the entries of the runtime's pages and of
+// the portal read off the site's own builds, an entry under its `.engine/` read in the chosen
+// engine, a build whose shape changed refused; its workers, resources and built ones the engine's
+// own lists, an engine older than them refused. The builds themselves:
+// `runtime.test.ts`.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { linkPlan } from './tree.ts'
-import { engineLists, runtimePages } from './runtime.ts'
+import { buildEntries, engineLists } from './runtime.ts'
 import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
 import { WORKERS } from '../../../scripts/build/workers.ts'
 import { RESOURCES } from '../../../scripts/build/build-bundle.ts'
 import { BUILT_RESOURCES } from '../../../scripts/build/built-resources.ts'
 
 const BUILT = '/site/dist/site'
+/** The site's runtime and portal builds, as `runtime.ts` names them in a refusal. */
+const RUNTIME_FILE = 'scripts/docs/build-runtime.ts'
+const PORTAL_FILE = 'scripts/docs/build-portal.ts'
 const TREE = '/engine/.mesure/site-play/now/pages'
 const NAMES = ['runtime', 'examples', 'assets', 'css', 'data', 'flags', 'favicon.ico', 'index.html']
 
@@ -35,7 +40,7 @@ test('a built site without its pages or their assets is refused: the site is bui
 
 /** The site's runtime build as it reads (`scripts/docs/build-runtime.ts` of the site), its
  *  comments cut. */
-const SITE_BUILD = `const RUNTIME_ENTRIES = {
+const RUNTIME_SOURCE = `const RUNTIME_ENTRIES = {
   engine: 'site/examples/engine.ts',
   kit: 'site/examples/kit/index.ts',
   chase: 'site/examples/chase/index.ts',
@@ -52,7 +57,7 @@ export async function buildRuntime(root: string, outdir: string) {
 }`
 
 test('the runtime’s pages are the ones the site’s build names, one under its engine read in the chosen engine', () => {
-  assert.deepEqual(runtimePages(SITE_BUILD, '/engine'), [
+  assert.deepEqual(buildEntries(RUNTIME_SOURCE, '/engine', RUNTIME_FILE), [
     ['engine', 'site/examples/engine.ts'],
     ['kit', 'site/examples/kit/index.ts'],
     ['chase', 'site/examples/chase/index.ts'],
@@ -62,20 +67,35 @@ test('the runtime’s pages are the ones the site’s build names, one under its
 })
 
 test('a site build that names no page is refused: its shape changed', () => {
-  const noPages = SITE_BUILD.replace(/^\s*\w+: '(?:site|\.engine)\/[^']+',\n/gm, '')
-  assert.throws(() => runtimePages(noPages, '/engine'), /names no pages: its shape changed/)
+  const noPages = RUNTIME_SOURCE.replace(/^\s*\w+: '(?:site|\.engine)\/[^']+',\n/gm, '')
+  assert.throws(
+    () => buildEntries(noPages, '/engine', RUNTIME_FILE),
+    /build-runtime\.ts names no entries: its shape changed/,
+  )
+})
+
+/** The site's portal build as it reads (`scripts/docs/build-portal.ts` of the site), cut. */
+const PORTAL_SOURCE = `export async function buildPortal(root: string, outdir: string) {
+  await build({
+    absWorkingDir: root,
+    entryPoints: { portal: 'site/app/main.tsx' },
+    outdir,
+    chunkNames: 'portal-[hash]',
+  })
+}`
+
+test('the portal’s entry is the one the site’s portal build names, written on one line', () => {
+  assert.deepEqual(buildEntries(PORTAL_SOURCE, '/engine', PORTAL_FILE), [
+    ['portal', 'site/app/main.tsx'],
+  ])
 })
 
 test('the runtime’s workers and resources are the engine’s own lists, read under its packages', async () => {
-  const { workers, resources } = await engineLists(REPOSITORY_ROOT)
+  const { workers, resources, built } = await engineLists(REPOSITORY_ROOT)
   const under = (built: string) => join(REPOSITORY_ROOT, 'packages', built.replace(/\.js$/, '.ts'))
   assert.deepEqual(workers, WORKERS.map(under), 'each worker’s source module')
-  assert.deepEqual(resources.slice(0, RESOURCES.length), RESOURCES.map(under))
-  assert.deepEqual(
-    resources.slice(RESOURCES.length),
-    BUILT_RESOURCES.map(under).filter((source) => existsSync(source)),
-    'a built resource where the checkout holds it',
-  )
+  assert.deepEqual(resources, RESOURCES.map(under))
+  assert.deepEqual(built, BUILT_RESOURCES.map(under), 'a built one, held or not (`compiler.ts`)')
   for (const source of [...workers, ...resources]) assert.ok(existsSync(source), source)
 })
 
