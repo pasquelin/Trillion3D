@@ -3,7 +3,7 @@
 import { writeFileSync } from 'node:fs'
 import { TAU } from '../../../math/src/constants.ts'
 import { owenSobolPoint } from '../../../math/src/sequence/owenSobol.fixture.ts'
-import { unorm16 } from '../../../math/src/color/color.ts'
+import { unorm16Pair } from '../../../math/src/color/color.ts'
 import { GLASS_ENERGY_SIZE, glassEnergyEta } from './glassEnergy.ts'
 
 /** Points of the sequence a texel is the mean of. */
@@ -143,7 +143,8 @@ function glassEnergyTable(samples = GLASS_ENERGY_SAMPLES) {
           layer,
           samples,
         )
-        table.set([unorm16(a), unorm16(b)], ((layer * n + row) * n + column) * 2)
+        const word = unorm16Pair(a, b)
+        table.set([word & 0xffff, word >>> 16], ((layer * n + row) * n + column) * 2)
       }
   return table
 }

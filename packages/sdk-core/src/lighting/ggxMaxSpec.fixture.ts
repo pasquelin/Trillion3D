@@ -4,7 +4,7 @@ import { writeFileSync } from 'node:fs'
 import { PI, TAU } from '../../../math/src/constants.ts'
 import { clamp } from '../../../math/src/scalar/reals.ts'
 import { owenSobolPoint } from '../../../math/src/sequence/owenSobol.fixture.ts'
-import { unorm16 } from '../../../math/src/color/color.ts'
+import { unorm16Pair } from '../../../math/src/color/color.ts'
 import { GGX_MAX_SIZE, GGX_MAX_VIEW_COSINES, GGX_MAX_VIEW_STEP } from './ggxMaxSpecLayout.ts'
 import { GGX_MAX_SPEC_TABLE } from './ggxMaxSpecTable.ts'
 import { float32TableSource } from './tableSource.fixture.ts'
@@ -75,7 +75,7 @@ function ggxMaxSpecTable(samples = GGX_MAX_SAMPLES) {
 }
 
 /** The value of one texel held in 16 bits, as the buffer holds it. */
-const held = (v: number) => unorm16(v) / 65535
+const held = (v: number) => unorm16Pair(v, 0) / 65535
 
 /**
  * The factor the toon specular is multiplied by: the table read at the texel of `roughness` and `|anisotropy|`

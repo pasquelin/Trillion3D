@@ -82,7 +82,7 @@ export const fromUnorm8 = (b: number) => b / 255
 
 /** A unit value to its 16-bit unsigned integer, held in `[0, 1]` and rounded half up: the unorm16
  *  encoding. */
-export const unorm16 = (v: number) => Math.trunc(saturate(v) * 65535 + 0.5)
+const unorm16 = (v: number) => Math.trunc(saturate(v) * 65535 + 0.5)
 
 /** `a` and `b` as one word of two 16-bit unsigned integers (`unorm16`), `a` in the low half. */
 export const unorm16Pair = (a: number, b: number) => (unorm16(a) | (unorm16(b) << 16)) >>> 0
