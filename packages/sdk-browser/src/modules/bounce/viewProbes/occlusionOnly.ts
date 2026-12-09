@@ -65,7 +65,10 @@ export interface FieldOcclusion {
   readonly write: ReturnType<typeof createViewProbeParams>
   readonly previousInverse: Float64Array
   readonly view: GPUTextureView
+  /** The geometry of the last image, and the settings it was made at: the run outlives settings the geometry reads and the
+   *  resources do not (the adaptive probes and their share of the rows, the tracing and gather sides). */
   geometry: ViewProbeGeometry | undefined
+  geometrySettings: ViewProbeSettings | undefined
   /** The pass's bind group and the identity of what it names (the surfaces' normals and flags, the noise, the layout). */
   group: GPUBindGroup | undefined
   readonly identity: ReturnType<typeof createWebgpuBindIdentity>
@@ -132,6 +135,7 @@ function newFieldOcclusion(
     previousInverse: new Float64Array(16),
     view,
     geometry: undefined,
+    geometrySettings: undefined,
     group: undefined,
     identity: createWebgpuBindIdentity(),
     answer: { view, reduction: settings.occlusionDownsample, bent: settings.bentNormal },
@@ -143,9 +147,16 @@ function newFieldOcclusion(
   return run
 }
 
-/** The geometry of an image of `size` at `settings`, held. */
-export const fieldOcclusionGeometry = (
+/** The geometry of an image of `size` at `settings`, held while the size and the settings object stand: settings resolved again
+ *  where a value moved (`createSettingsReader`) make it again. */
+export function fieldOcclusionGeometry(
   run: FieldOcclusion,
   size: readonly [number, number],
   settings: ViewProbeSettings,
-) => (run.geometry = geometryAt(run.geometry, size, settings.downsampleFactor, settings))
+) {
+  if (run.geometrySettings !== settings) {
+    run.geometry = undefined
+    run.geometrySettings = settings
+  }
+  return (run.geometry = geometryAt(run.geometry, size, settings.downsampleFactor, settings))
+}
