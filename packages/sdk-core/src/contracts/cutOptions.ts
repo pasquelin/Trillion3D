@@ -112,13 +112,13 @@ export const CUT_RULES = /* @__PURE__ */ (() =>
     // text (`../../../sdk-browser/src/gpu/core/clipDistances.ts`, `clippingFor`).
     /** The project switch of the clip plane, decided when the world opens (a write after it is
      *  refused by name, the value left as it was): a camera's clipPlane — a point of the plane and
-     *  the normal toward the side that is drawn — clips what its view draws; the cut culls what
-     *  lies wholly behind it, every pass that draws the scene's geometry cuts what straddles it,
-     *  and the fog starts at it. @defaultValue false */
+     *  the normal toward the side that is drawn — clips what its view draws: every pass that draws
+     *  the scene's geometry cuts what straddles it, and the fog starts at it; off, what straddles
+     *  it is drawn whole, the cut culling what lies behind it in any case. @defaultValue false */
     cutClipPlane: atOpen(flag('cutClipPlane', false)),
     /** Whether the cut culls an object, a node or a cluster that lies wholly behind a view's clip
-     *  plane, and flags the ones that straddle it for the raster's cut; false, the cut tests
-     *  nothing against the plane. @defaultValue true */
+     *  plane, and flags the ones that straddle it for the raster's cut while cutClipPlane is on;
+     *  false, the cut tests nothing against the plane. @defaultValue true */
     cutClipPlaneCulling: flag('cutClipPlaneCulling', true),
     /** Whether a view's lists apply: the objects a camera hides (hidden) are not drawn by its view,
      *  with everything under them, and, when it names showOnly, only the objects that list names,

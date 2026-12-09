@@ -157,9 +157,12 @@ Fields:
 - `hidden`: objects the mirrored view does not draw, each with everything under it.
 
 Drawn only while the viewer is on the side the normal points to, the box meets the frustum, and the
-camera is perspective. Clipped to the plane only when the world has `cutClipPlane` on
+camera is perspective. What lies wholly under the plane, or rests on it within a millimetre (the
+floor or the water body whose top is the mirror), is always left out of the mirrored image. What
+crosses the plane is cut at it only when the world has `cutClipPlane` on
 (`createWorld({ cutClipPlane: true })`: decided when the world opens, a later write refused by name);
-otherwise the image shows what lies under the plane too. Read
+otherwise it is drawn whole, and the image shows its part under the plane too: a pillar standing in
+the water shows its submerged part in the reflection. Read
 by the main view's opaque surfaces alone (not translucent surfaces, strands, water's own reflection or
 `world.addView` views); wins over screen, scene and environment reflection where its fade is whole.
 Lit by lights and sky light, no traced reflection, light shaft or effect. Drawn before the main view.
