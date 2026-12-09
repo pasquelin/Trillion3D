@@ -2,7 +2,11 @@
  * THE SAMPLED LIGHTING OF THE HAIR STRANDS IN THE FRAME (`hairWgsl.ts`): the draws of the lights of each strand sample and the transmittance of the strands toward them, made before the strands are lit
  * (`modules/hair/lighting.ts`), which reads them in place of the walk of the cell's lights.
  */
-import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
+import {
+  computeBufferEntry,
+  computeUniformEntry,
+  sequentialEntries,
+} from '../../gpu/core/computeBindings.ts'
 import { startedComputeProgram } from '../../gpu/core/computeStages.ts'
 import { programSwapped } from '../../lighting/deferred/compileLedger.ts'
 import {
@@ -24,7 +28,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { noiseFrame } from '../../frame/render/noiseFrame.ts'
 import { directTiles } from '../../frame/render/directTiles.ts'
 import { preExposureOf } from '../../post/exposure/pre.ts'
-import { computeBufferEntry, computeUniformEntry } from '../../gpu/core/computeBindings.ts'
+import { wordViews } from '../../gpu/core/wordViews.ts'
 import { followSampledLights } from './sampledRead.ts'
 import type { SampledHair } from './sampledOutputs.ts'
 import {
@@ -166,7 +170,7 @@ function hairParams(
   voxels: { settings: HairVoxelSettings } | undefined,
   components: number,
 ) {
-  const { floats: f, uints: u } = paramWords
+  const { f, u } = paramWords
   f[0] = eye[0]!
   f[1] = eye[1]!
   f[2] = eye[2]!
@@ -184,14 +188,11 @@ function hairParams(
   f[13] = voxels?.settings.depthBiasScaleTransmittance ?? 0
   f[14] = voxels?.settings.steppingScaleTransmittance ?? 0
   f[15] = preExposureOf(rt).now
-  return paramWords.words
+  return paramWords.f.buffer
 }
 
 /** The sampling's uniform words, written again at each image (`hairParams`): one image's draws are written before the next. */
-const paramWords = (() => {
-  const words = new ArrayBuffer(HAIR_PARAMS_WORDS * 4)
-  return { words, floats: new Float32Array(words), uints: new Uint32Array(words) }
-})()
+const paramWords = wordViews(new ArrayBuffer(HAIR_PARAMS_WORDS * 4))
 
 /** What a runtime keeps of its strands' draws: the groups of the sampling and of the masks, kept
  *  while what they bind holds, and the answer of its last draw, written in place. The runtime's own,

@@ -1,3 +1,4 @@
+import { wordViews } from '../../gpu/core/wordViews.ts'
 import type { PathTracingGpu } from './gpuState.ts'
 import type { PathTracingSettings } from './framePlan.ts'
 import type { PathTracingPipelines } from './pipelines.ts'
@@ -13,15 +14,7 @@ export interface PathTracingDisplay {
 }
 
 /** The display's block, written in place by each image: its floats, its words and its one signed word. */
-const DISPLAY = (() => {
-  const words = new ArrayBuffer(48)
-  return {
-    words,
-    floats: new Float32Array(words),
-    ints: new Uint32Array(words),
-    signed: new Int32Array(words),
-  }
-})()
+const DISPLAY = wordViews(new ArrayBuffer(48))
 
 /** The display's pass, its target and depth set by each image. */
 const DISPLAY_PASS = (() => {
@@ -103,7 +96,7 @@ export function drawPathTracingDisplay(
   if (!pipeline) return
   const width = gpu.size[0],
     height = gpu.size[1]
-  const { floats, ints, signed } = DISPLAY
+  const { f: floats, u: ints, i: signed } = DISPLAY
   floats[0] = floats[4] = width
   floats[1] = floats[5] = height
   floats[2] = floats[3] = 0
@@ -116,7 +109,7 @@ export function drawPathTracingDisplay(
     settings.pathTracingUnstableFeatures && settings.pathTracingNoiseDrivenSampling
       ? settings.pathTracingNoiseDrivenSamplingView
       : 0
-  device.queue.writeBuffer(gpu.display, 0, DISPLAY.words)
+  device.queue.writeBuffer(gpu.display, 0, DISPLAY.f.buffer)
   const group = displayGroup(device, pipelines, gpu, display)
   const wiper = settings.pathTracingSweepMode
   const { attachment, depthAttachment } = DISPLAY_PASS
