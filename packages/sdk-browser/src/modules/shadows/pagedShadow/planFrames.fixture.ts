@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto'
 import type { SceneLight } from '../../../../../sdk-core/src/scene/light/contracts.ts'
 import { perspectiveProjection } from '../../../../../math/src/projection/camera.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { replayWrites } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { replayIntoCopies } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { createPagedShadowResources } from '../../../lighting/shadows/pagedShadow/resources.ts'
 import { createPagedShadowFrameState } from './frameState.ts'
 import { PAGED_SHADOW_DEFAULT_MAPS } from '../../../lighting/shadows/pagedShadow/mapSettings.ts'
@@ -102,7 +102,7 @@ export function planFrames() {
     pageGroup = {} as GPUBindGroup
   const projection = perspectiveProjection(new Float64Array(16), 60, 4 / 3, 0.1, 1)
   /** Each buffer's bytes as the writes so far left them. */
-  const contents = new Map<GPUBuffer, Uint8Array<ArrayBuffer>>()
+  const contents = new Map<GPUBuffer, ArrayBuffer>()
   /** The scene frame the next plan counts lights' moves in. */
   let scene = 0
 
@@ -178,12 +178,7 @@ export function planFrames() {
     markPagedShadowMapsRendered(plan, plan.lights)
     finishPagedShadowMaps(state, plan)
     res.swapFrames()
-    const writes = fake.writes.splice(0)
-    for (const write of writes) {
-      let bytes = contents.get(write.buffer)
-      if (!bytes) contents.set(write.buffer, (bytes = new Uint8Array(write.buffer.size)))
-      replayWrites(bytes.buffer, [write])
-    }
+    const writes = replayIntoCopies(contents, fake.writes)
     return { plan, writes, groups: fake.bindGroups.slice(groupsBefore) }
   }
 
@@ -194,7 +189,8 @@ export function planFrames() {
     const order = [...contents.keys()].sort(
       (a, b) => (a.label ?? '').localeCompare(b.label ?? '') || made.indexOf(a) - made.indexOf(b),
     )
-    for (const buffer of order) hash.update(`${buffer.label}:`).update(contents.get(buffer)!)
+    for (const buffer of order)
+      hash.update(`${buffer.label}:`).update(new Uint8Array(contents.get(buffer)!))
     return hash.digest('hex')
   }
   return { fake, res, state, frame, digest }

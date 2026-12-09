@@ -2,6 +2,7 @@ import { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import test, { mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { passCommands } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { createDeformationCompute } from './compute.ts'
 import { deformationStages, deformationStagesAhead } from './stages.ts'
 
@@ -28,7 +29,7 @@ test('float-pool and cluster deformation are passes of their own and reuse stabl
   steps.end()
   assert.equal(gpu.computePasses.length, 2)
   const names = (pass: (typeof gpu.computePasses)[number]) =>
-    pass.commands.flatMap(([name, [x, y]]) =>
+    passCommands([pass], (name, [x, y]) =>
       name === 'dispatchWorkgroups'
         ? [`${x}:${y}`]
         : name === 'dispatchWorkgroupsIndirect'
