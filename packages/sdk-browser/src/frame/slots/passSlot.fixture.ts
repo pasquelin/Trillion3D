@@ -46,7 +46,7 @@ export function sunAnd(...lights: SceneLight[]) {
 }
 
 /** The module the family `N` loads (`families[N].load`). */
-type FamilyModule<N extends FamilyName> = Awaited<ReturnType<(typeof families)[N]['load']>>
+export type FamilyModule<N extends FamilyName> = Awaited<ReturnType<(typeof families)[N]['load']>>
 
 /** The family `name` as the test serves it: what `load` resolves to once the gate is open — `code`'s
  *  module, the part of the family's own the test reads (a pass slot's `passSlot`) or the whole —,

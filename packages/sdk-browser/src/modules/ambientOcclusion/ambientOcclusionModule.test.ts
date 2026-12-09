@@ -17,8 +17,7 @@ import {
   draw,
   drawnAskingNone,
   drawnUntil,
-  litSession,
-  servedFamily,
+  type litSession,
   turn,
 } from '../../frame/slots/passSlot.fixture.ts'
 import { releaseSlotViews } from '../../frame/slots/run.ts'
@@ -27,10 +26,10 @@ import { occlusionRuntime } from './occlusion.fixture.ts'
 import { AMBIENT_OCCLUSION_SLOT, rayTracedAoTraced } from './engine.ts'
 import { createAmbientOcclusionGate } from './world/engine.ts'
 import {
+  litSlotWorld,
   openedAfterStop,
   openedRunning,
   prepared,
-  slotWorld,
   wordTurnsGate,
 } from '../../session/world/slotWorld.fixture.ts'
 import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
@@ -74,12 +73,10 @@ function toldOf({ rt }: { rt: WebgpuPagesRuntime }) {
   return told
 }
 
-/** The lit quad opened with `context` under a world's gate on its occlusion (`slotWorld`), the
+/** The lit quad opened with `context` under a world's gate on its occlusion (`litSlotWorld`), the
  *  family served by the test behind its gate. */
 const occlusionWorld = (t: TestContext, context: Partial<EngineContext> = {}) =>
-  slotWorld(t, 'ambientOcclusion', servedFamily('ambientOcclusion', loadCode), (gate) =>
-    litSession({ ...context, ambientOcclusionGate: gate }),
-  )
+  litSlotWorld(t, 'ambientOcclusion', loadCode, context)
 
 /** A runtime as the row reads it — the settings `context`, the bounce off, a lit store and view —
  *  under the world's word `gate`. */

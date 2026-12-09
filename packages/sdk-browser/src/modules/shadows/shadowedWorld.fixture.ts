@@ -4,9 +4,9 @@
 // by the module's stop and wake tests and the set's move's (`shadowsStop.test.ts`,
 // `shadowsWake.test.ts`, `shadowsSetMove.test.ts`).
 import type { TestContext } from 'node:test'
-import { litSession, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
+import type { litSession } from '../../frame/slots/passSlot.fixture.ts'
 import { rootSource } from '../../placement/hidden.ts'
-import { slotWorld } from '../../session/world/slotWorld.fixture.ts'
+import { litSlotWorld } from '../../session/world/slotWorld.fixture.ts'
 import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 
 export type Session = ReturnType<typeof litSession>
@@ -32,14 +32,9 @@ const SHADOW_LABELS = {
 }
 
 /** The lit quad's session opened with `settings` under a world's gate on its shadows
- *  (`slotWorld`), the family served by the test behind its gate. */
+ *  (`litSlotWorld`), the family served by the test behind its gate. */
 export const shadowedWorld = (t: TestContext, settings: Record<string, unknown> = {}) =>
-  slotWorld(
-    t,
-    'shadows',
-    servedFamily('shadows', () => import('./shadowsCode.ts')),
-    (gate) => litSession({ ...settings, shadowsGate: gate }),
-  )
+  litSlotWorld(t, 'shadows', () => import('./shadowsCode.ts'), settings)
 
 /** The buffers and textures of `session` the shadows' code made and not destroyed, by part
  *  (`SHADOW_LABELS`). */
