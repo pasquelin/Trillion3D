@@ -300,6 +300,23 @@ function waterPatch(device: GPUDevice, { water, waterLayout }: ReturnType<typeof
   }
 }
 
+/** The stage's group over `inputs` and the vectors target `target`, made where what it names moved. */
+function velocityGroup(
+  device: GPUDevice,
+  layout: GPUBindGroupLayout,
+  inputs: VelocityInputs,
+  uniform: GPUBuffer,
+  target: ReturnType<typeof vectorTarget>,
+) {
+  return device.createBindGroup({
+    layout,
+    entries: namedEntries(SURFACE_VELOCITY_BINDINGS, {
+      ...velocityInputResources(inputs, uniform),
+      vectors: target.view!,
+    }),
+  })
+}
+
 /** The stage's pass over the vectors target `target`: its group, made again where what it names
  *  moved, and the dispatch over a `render` grid by the program the image asks where it landed. An
  *  image drawn flat while the flat program is swapped in (`programSwapped`, no frame waiting for it)
@@ -328,14 +345,7 @@ function velocityPass(
     ) {
       const { next } = identity
       nameVelocityInputs(next, inputs, target.view)
-      if (identity.moved() || !group)
-        group = device.createBindGroup({
-          layout,
-          entries: namedEntries(SURFACE_VELOCITY_BINDINGS, {
-            ...velocityInputResources(inputs, uniform),
-            vectors: target.view!,
-          }),
-        })
+      if (identity.moved() || !group) group = velocityGroup(device, layout, inputs, uniform, target)
       const pipeline = tessellated ? landedStage(displaced) : (landedStage(flat) ?? drew)
       last = pipeline ? render : undefined
       if (!pipeline) return false
