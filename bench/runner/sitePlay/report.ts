@@ -142,7 +142,11 @@ function setupLines(setup: PlaySetup, result: PlayResult) {
   const { width, height, dpr } = options.display
   const changed = engine.dirty.length ? `, ${engine.dirty.length} files changed` : ''
   const compilers = engine.compilers
-    .map(({ name, from, hash }) => `; ${name} ${hash} from ${from}`)
+    .map((compiler) =>
+      'withheld' in compiler
+        ? `; ${compiler.name} not served: ${compiler.withheld}`
+        : `; ${compiler.name} ${compiler.hash} from ${compiler.from}`,
+    )
     .join('')
   const loads = options.reload ? 'each in a fresh load' : 'in one load'
   return [
