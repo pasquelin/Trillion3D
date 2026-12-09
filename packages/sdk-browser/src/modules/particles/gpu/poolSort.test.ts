@@ -28,12 +28,8 @@ import {
   NO_GATE,
   tellingGate,
 } from '../../../lighting/deferred/gatedDevice.fixture.ts'
-import {
-  noteFirstImage,
-  pipelinesCompiling,
-  swapsSettled,
-} from '../../../lighting/deferred/compileLedger.ts'
-import { CAUSE } from '../../../diagnostic/why/names.ts'
+import { noteFirstImage } from '../../../lighting/deferred/compileLedger.ts'
+import { swappedAfterFirstImage } from '../../../lighting/deferred/swapIn.fixture.ts'
 
 const target = {} as GPUTextureView
 /** A camera at (1, 2, 3) looking down −x: its world matrix's third column is +x. */
