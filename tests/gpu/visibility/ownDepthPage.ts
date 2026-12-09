@@ -27,7 +27,7 @@ import {
 import { hookAfter, type Proto } from '../../../bench/dawn/page/hook.ts'
 import { openedSession, settleBy } from '../world/proofWorld.ts'
 import { populate, type OwnDepthScene } from './ownDepthScene.ts'
-import { inTurn } from '../../../packages/math/src/sequence/lists.fixture.ts'
+import { inTurn } from '../../kit/turns.ts'
 
 /** The longest a world's cut is given to come to rest (`cutAtRest`), in milliseconds. */
 const REST_MS = 120_000
