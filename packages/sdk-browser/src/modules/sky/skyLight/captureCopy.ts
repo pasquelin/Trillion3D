@@ -6,6 +6,7 @@ import { BLOCK_STRIDE } from './layout.ts'
 import type { SkyLightTargets } from './targets.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
 import { wordViews } from '../../../gpu/core/wordViews.ts'
+import { clearedColourTarget } from '../../../lighting/deferred/fullscreen.ts'
 
 /** The words of the copy's block, read as floats and as unsigned integers (`wordViews`). */
 export const createCopyWords = () => wordViews(new ArrayBuffer(COPY_LAYOUT.words * 4))
@@ -35,16 +36,9 @@ export interface FaceCopy {
 /** The pass a face is copied in, its target set at each copy, and the groups and the dynamic offset
  *  it binds: one of each a module — a pass reads them as it is begun and set —, so a cube copied
  *  again (a backdrop's picture written, `captureCubemap.ts`) allocates none. */
-const target: GPURenderPassColorAttachment = frameRecord({
-  view: undefined as unknown as GPUTextureView,
-  loadOp: 'clear',
-  clearValue: { r: 0, g: 0, b: 0, a: 1 },
-  storeOp: 'store',
-})
-const descriptor: GPURenderPassDescriptor = {
-  label: 'Trillion3D sky light copy',
-  colorAttachments: [target],
-}
+const { target, descriptor } = frameRecord(
+  clearedColourTarget('Trillion3D sky light copy', { r: 0, g: 0, b: 0, a: 1 }),
+)
 const groups: GPUBindGroup[] = frameRecord([])
 const offsets = [0]
 

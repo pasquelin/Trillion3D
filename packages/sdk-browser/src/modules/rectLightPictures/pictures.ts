@@ -1,7 +1,11 @@
 import { mipCount } from '../../../../math/src/scalar/integers.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
-import { fullscreenDescriptor, preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import {
+  clearedView,
+  fullscreenDescriptor,
+  preparedPipeline,
+} from '../../lighting/deferred/fullscreen.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import { RECT_ATLAS_ADD_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import type { HostImage } from '../../../../sdk-core/src/contracts/hostImage.ts'
@@ -93,7 +97,7 @@ function makePicture(device: GPUDevice, image: HostImage): HeldPicture {
     levels.push({
       pass: {
         label: RECT_ATLAS_ADD_PASS,
-        colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store' }],
+        colorAttachments: [clearedView(view)],
       },
       group: device.createBindGroup({
         layout,

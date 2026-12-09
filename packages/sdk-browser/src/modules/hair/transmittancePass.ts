@@ -2,6 +2,7 @@ import { pipelineGroup } from '../../gpu/core/computeBindings.ts'
 import { DEPTH_COMPARE_OR_EQUAL } from '../../camera/depthConvention.ts'
 import { DEPTH_FORMAT, sceneDepthState } from '../../scene/targetFormats.ts'
 import {
+  clearedView,
   fullscreenDescriptor,
   preparedPipeline,
   UNCULLED_TRIANGLES,
@@ -189,7 +190,7 @@ export function extendHairImageTargets(targets: ReturnType<typeof allocateHairIm
       loadOp: 'load',
       storeOp: bits ? 'discard' : 'store',
     },
-    { view: hairOnlyDepthView, clearValue: ZERO, loadOp: 'clear', storeOp: 'store' },
+    clearedView(hairOnlyDepthView, ZERO),
   ]
   const depthStencilAttachment: GPURenderPassDepthStencilAttachment = {
     view: undefined as never,

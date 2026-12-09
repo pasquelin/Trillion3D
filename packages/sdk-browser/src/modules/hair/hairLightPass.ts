@@ -4,7 +4,11 @@ import { oncePerSharedDevice } from '../../gpu/core/deviceTenure.ts'
 import { standInBuffer } from '../../gpu/core/standIns.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import type { WgslDecl } from '../../../../math/src/wgsl/decl.ts'
-import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
+import {
+  clearedColourTarget,
+  preparedPipeline,
+  UNCULLED_TRIANGLES,
+} from '../../lighting/deferred/fullscreen.ts'
 import type { ContractKey } from '../../lighting/deferred/contractCuts.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
 import type { HairNodes } from './compactionPass.ts'
@@ -12,15 +16,9 @@ import { hairLightPassWgsl, hairSkyPassWgsl, HAIR_LIGHT_GROUP } from './hairLigh
 import { frameRecord } from '../../frame/frameRecord.ts'
 
 /** The grid the light is drawn into, cleared or added to, and the light's pass: written in place by each draw. */
-const lightTarget = {
-  clearValue: { r: 0, g: 0, b: 0, a: 0 },
-  loadOp: 'clear',
-  storeOp: 'store',
-} as GPURenderPassColorAttachment
-const LIGHT_PASS: GPURenderPassDescriptor = frameRecord({
-  label: `${HAIR_STRANDS_PASS_PREFIX}light`,
-  colorAttachments: [lightTarget],
-})
+const { target: lightTarget, descriptor: LIGHT_PASS } = frameRecord(
+  clearedColourTarget(`${HAIR_STRANDS_PASS_PREFIX}light`, { r: 0, g: 0, b: 0, a: 0 }),
+)
 
 /** The format of the strands' light: the rgb of each sample, multiplied by its coverage, and the coverage. */
 export const HAIR_LIGHT_FORMAT: GPUTextureFormat = 'rgba16float'

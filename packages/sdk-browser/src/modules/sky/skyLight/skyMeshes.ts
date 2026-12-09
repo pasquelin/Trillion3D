@@ -1,6 +1,10 @@
 import { postSamplers } from '../../../gpu/core/postSamplers.ts'
 import { KEEP_ALPHA, LIGHT_THROUGH } from '../../../materials/surface/materialBlending.ts'
-import { fullscreenDescriptor, preparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
+import {
+  clearedView,
+  fullscreenDescriptor,
+  preparedPipeline,
+} from '../../../lighting/deferred/fullscreen.ts'
 import { askedWhileLoading } from '../../../lighting/deferred/compileLedger.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
 import { resetHistory, stampRecord, type StampKind } from '../../../gpu/core/stampOnSubmit.ts'
@@ -181,14 +185,7 @@ function copy(
     encoder,
     {
       label: 'Trillion3D sky meshes copy',
-      colorAttachments: [
-        {
-          view: target,
-          loadOp: 'clear',
-          clearValue: { r: 0, g: 0, b: 0, a: 1 },
-          storeOp: 'store',
-        },
-      ],
+      colorAttachments: [clearedView(target, { r: 0, g: 0, b: 0, a: 1 })],
     },
     made.pipeline,
     made.group,

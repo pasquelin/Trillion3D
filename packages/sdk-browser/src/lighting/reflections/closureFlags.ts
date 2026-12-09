@@ -25,6 +25,7 @@ import {
   overflowTilesBlock,
 } from '../../visibility/closureTiles/closureTilesWgsl.ts'
 import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
+import { clearView } from '../deferred/fullscreen.ts'
 
 /**
  * @internal THE SURFACE FLAGS OF A CLOSURE PAST THE FIRST, the pixel data the reflections read of it: a kernel over the overflow
@@ -167,14 +168,7 @@ export function encodeClosureFlags(
     }
     bound.set(flags, held)
   }
-  encoder
-    .beginRenderPass({
-      label: LABEL,
-      colorAttachments: [
-        { view: flagsView, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] },
-      ],
-    })
-    .end()
+  clearView(encoder, LABEL, flagsView)
   const pass = encoder.beginComputePass({ label: LABEL })
   pass.setPipeline(kernel)
   pass.setBindGroup(0, held.group)
