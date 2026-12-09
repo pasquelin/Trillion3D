@@ -126,8 +126,7 @@ test('the code is fetched as the preparation starts, and the kernels compile in 
     if (descriptor.label?.includes(TRACE)) madeIn ??= steps.at(-1)
     return make(descriptor)
   }
-  world.served.open()
-  await session.backend.prepare()
+  await prepared(world, session)
   assert.equal(askedAtStart, 1, 'the code asked before the first step of the preparation')
   assert.equal(madeIn, 'visibility programs', 'the kernels compiled with the depth pyramid')
   assert.equal(held(session).kernels, true)
@@ -148,8 +147,7 @@ test("refused after the first image: the trace's program made once and told once
   const made = refusingTrace(session)
   const told: string[] = []
   Object.assign(session.rt.diag, { diagnosticFailure: (code: string) => void told.push(code) })
-  world.served.open()
-  await session.backend.prepare()
+  await prepared(world, session)
   await draw(session.backend, 2)
   world.modules.page.set('reflections', true)
   await settleImages(session, 8)
