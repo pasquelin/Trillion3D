@@ -67,14 +67,19 @@ pub(crate) fn words<'a, const N: usize, T: 'a>(
     bytes.as_chunks::<N>().0.iter().copied().map(from)
 }
 
+/// The bytes of `values`, each written by `to` (`f32::to_le_bytes`, …): `words` the other way.
+fn bytes_of<const N: usize, T: Copy>(values: &[T], to: fn(T) -> [u8; N]) -> Vec<u8> {
+    values.iter().flat_map(|&v| to(v)).collect()
+}
+
 /// The little-endian bytes of `values`, four each: what a glTF float accessor holds, written.
 pub(crate) fn f32_bytes(values: &[f32]) -> Vec<u8> {
-    values.iter().flat_map(|v| v.to_le_bytes()).collect()
+    bytes_of(values, f32::to_le_bytes)
 }
 
 /// The little-endian bytes of `values`, four each: what a glTF 32-bit index accessor holds.
 pub(crate) fn u32_bytes(values: &[u32]) -> Vec<u8> {
-    values.iter().flat_map(|v| v.to_le_bytes()).collect()
+    bytes_of(values, u32::to_le_bytes)
 }
 
 /// `bytes` up to their first null byte, all of them when there is none: a C string's text.
