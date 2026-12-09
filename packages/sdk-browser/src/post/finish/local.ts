@@ -1,7 +1,7 @@
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import type { GaussianBlurValues } from '../../../../sdk-core/src/contracts/gaussianBlurRules.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
-import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
+import { stageOver } from '../../gpu/core/computeStages.ts'
 import {
   computeStorageTextureEntry,
   computeTextureEntry,
@@ -57,14 +57,7 @@ const localPrograms = oncePerDevice((device: GPUDevice) => {
     gridFormat,
     gridLayout,
     lightLayout,
-    grid: preparedComputeStage(
-      device,
-      device.createPipelineLayout({ bindGroupLayouts: [gridLayout] }),
-      device.createShaderModule({ label: gridLabel, code: gridWgsl(gridFormat) }),
-      'grid',
-      undefined,
-      gridLabel,
-    ),
+    grid: stageOver(device, [gridLayout], gridWgsl(gridFormat), 'grid', gridLabel),
     light: preparedPipeline(
       device,
       fullscreenDescriptor(
