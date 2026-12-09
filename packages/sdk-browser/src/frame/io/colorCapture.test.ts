@@ -66,7 +66,7 @@ async function closedWhileRead(read: (rt: WebgpuPagesRuntime) => Promise<unknown
       },
     })
   }
-  gpu.buffers.forEach(closing)
+  for (const buffer of gpu.buffers) closing(buffer as unknown as GPUBuffer)
   const make = gpu.device.createBuffer.bind(gpu.device)
   gpu.device.createBuffer = (descriptor) => closing(make(descriptor))
   // No image read back for the revision drawn: the read draws on the device.
