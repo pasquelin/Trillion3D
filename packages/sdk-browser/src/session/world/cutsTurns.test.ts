@@ -14,14 +14,13 @@ import { MAIN_THREAD_FRAME_MS } from '../engine/common.ts'
 import { served } from '../../geometry/streaming/served.ts'
 import { createWorldCuts } from './cuts.ts'
 import '../../wasm/sdkWasm.fixture.ts'
+import { microtaskTurns } from '../../../../../tests/kit/turns.ts'
 
 /** Ms each content read takes on the mocked clock: past a slice, so a slice admits one. */
 const READ_MS = MAIN_THREAD_FRAME_MS + 1
 
 /** Microtasks only, none of the event loop's tasks: what a burst read in one task reaches. */
-const microtasks = async (count = 200) => {
-  for (let turn = 0; turn < count; turn++) await Promise.resolve()
-}
+const BURST_TURNS = 200
 
 // Mutants: the reads out of the served turns — all three in the task that asked them —, or each
 // awaiting its own turn at once, none chained behind the read before — all three admitted by the
@@ -49,7 +48,7 @@ test('a burst of fresh contents is read a slice of the main thread at a time', a
   const paint = material.meshStandard()
   const meshes = [1, 2, 3].map((size) => object.mesh(geometry.box(size, size, size), paint))
   const burst = Promise.all(meshes.map((mesh) => cuts.of(mesh)))
-  await microtasks()
+  await microtaskTurns(BURST_TURNS)
   assert.equal(reads, 1, 'the first read in the slice that asked it, the next not begun')
   const worn = await burst
   assert.equal(reads, 3, 'each read at its turn')
