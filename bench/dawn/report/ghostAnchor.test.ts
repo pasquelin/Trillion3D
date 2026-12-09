@@ -28,7 +28,7 @@ const images: Record<string, ReturnType<typeof flat>> = { ref: flat(120), half: 
 images.half.rgba.fill(50, 0, 48 * 16 * 4)
 const decode = (image: string) => images[image]
 
-const dir = (t: TestContext) => plantedTree(t, 'anchor-', {})
+const dir = (t: TestContext) => plantedTree(t, 'anchor-')
 const census = { nodes: 12, refused: 0, clusters: 9000 }
 const seen = (image: string, drawn = census, refusals: string[] = []) =>
   ['p-f0', 'p-f1', 'p-f2', 'p-f3'].map((shot) => ({ shot, image, census: drawn, refusals }))
