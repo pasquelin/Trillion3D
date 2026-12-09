@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { runScript } from './scriptRun.fixture.ts'
 import { commitProblem, type Commit, type Person } from './check-commit-identity.ts'
 
 const maintainer = { name: 'Alban Pasquelin', email: 'alban@example.org' }
@@ -68,12 +68,8 @@ test('check-commit-identity: a plain maintainer commit passes, every offender is
 })
 
 test('check-commit-identity: the CLI reads PR_NUMBER, and throws without a token in the CI', () => {
-  const script = new URL('check-commit-identity.ts', import.meta.url).pathname
   const run = (env: Record<string, string>) =>
-    spawnSync(process.execPath, [script], {
-      encoding: 'utf8',
-      env: { PATH: process.env.PATH, ...env },
-    })
+    runScript(new URL('check-commit-identity.ts', import.meta.url), env)
   // A push event names no pull request: nothing to refuse, exit 0.
   const push = run({})
   assert.equal(push.status, 0)

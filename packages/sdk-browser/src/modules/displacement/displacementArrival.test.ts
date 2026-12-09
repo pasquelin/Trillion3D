@@ -7,13 +7,8 @@
 // that need it absent come first.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {
-  draw,
-  drawnNeverLoading,
-  preparationWaiting,
-  readWaitsForCode,
-  servedFamily,
-} from '../../frame/slots/passSlot.fixture.ts'
+import { draw, drawnNeverLoading, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
+import { preparationWaiting, readWaitsForCode } from '../../frame/slots/slotArrival.fixture.ts'
 import { tessellationWanted } from '../../visibility/tessellation/wanted.ts'
 import { swapsSettled } from '../../lighting/deferred/compileLedger.ts'
 import { displacedSession } from './displacedSession.fixture.ts'

@@ -13,9 +13,8 @@ import { locationOf, type PageLocations } from '../geometry/selection/placements
 import { identityRoots } from '../geometry/selection/placements.fixture.ts'
 import { unpackVisibilityId } from '../../../../bench/oracles/browser/cpu-image/ids.ts'
 
-export function camera() {
-  return G.aimed(G.perspectiveCamera(55, 1, 0.1, 100), [0, 0, 5])
-}
+/** The camera the visibility tests look at the quad through: the page tests' one. */
+export { frontCamera as camera } from '../session/engine/pagesEngineScenes.fixture.ts'
 
 export function quadPages(
   material: PageSurface,

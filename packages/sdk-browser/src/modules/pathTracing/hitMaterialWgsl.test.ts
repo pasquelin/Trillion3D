@@ -61,12 +61,9 @@ const run = () =>
   }>(PT_HIT_MATERIAL_WGSL, ['ptPackHitMaterial', 'ptUnpackHitMaterial'], {
     directLights: { energy: shadingEnergyWords() },
     unpack2x16unorm: (w: number) => [(w & 0xffff) / 65535, (w >>> 16) / 65535],
-    unpack2x16snorm: (w: number) => [((w << 16) >> 16) / 32767, (w >> 16) / 32767],
     unpack2x16float: (w: number) => [fromF16(w & 0xffff), fromF16(w >>> 16)],
     pack2x16unorm: ([a, b]: number[]) =>
       (Math.round(a * 65535) | (Math.round(b * 65535) << 16)) >>> 0,
-    pack2x16snorm: ([a, b]: number[]) =>
-      ((Math.round(a * 32767) & 0xffff) | (Math.round(b * 32767) << 16)) >>> 0,
     pack2x16float: ([a, b]: number[]) => (f16(a) | (f16(b) << 16)) >>> 0,
   })
 

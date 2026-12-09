@@ -14,6 +14,7 @@ import {
   type WithViews,
 } from './capture.fixture.ts'
 import { series } from './series.ts'
+import { pageTurns } from './pageTurns.fixture.ts'
 
 test("a series' picture is the image its record names, taken where that image goes on the canvas — a paced image at its slot", async (t) => {
   pictureStandIns(t)
@@ -188,14 +189,11 @@ test('a series whose images stop coming ends, cut by the stall, and says so', as
   pictureStandIns(t)
   const { world, draw } = drawnWorld()
   t.mock.timers.enable({ apis: ['setInterval'] })
-  const turn = async () => {
-    for (let k = 0; k < 10; k++) await new Promise((done) => setImmediate(done))
-  }
   const running = series(world, { definition: 720, everyMs: 100, forMs: null }, () => null)
-  await turn()
+  await pageTurns()
   for (let k = 0; k < 3; k++) {
     draw(k, k * 100)
-    await turn()
+    await pageTurns()
   }
   t.mock.timers.tick(5000)
   const { index } = await running

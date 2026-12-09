@@ -18,8 +18,10 @@ import { loadSortedTranslucencyCode } from './kit.fixture.ts'
 import { sortedSession } from './sortedSession.fixture.ts'
 import {
   openedAfterStop,
+  openedRunning,
+  prepared,
   slotWorld,
-  turnedOnLater,
+  turnedOnAfterStop,
   wordTurnsGate,
 } from '../../session/world/slotWorld.fixture.ts'
 import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
@@ -43,9 +45,7 @@ test("the sorting's word turns its world's gate and tells the world; a session o
 
 test('on: the layers sorted; off: all it holds given back, none sorted, the programs built without the stage; on again: sorted', async (t) => {
   const world = sortedWorld(t)
-  const session = world.open()
-  world.served.open()
-  await session.backend.prepare()
+  const session = await prepared(world, world.open())
   await drawnUntil(session, () => session.collected() > 0)
   assert.ok(session.collected() > 0, 'the layers collected')
   assert.ok(session.alive() > 0, 'its buffers held')
@@ -68,18 +68,14 @@ test('on: the layers sorted; off: all it holds given back, none sorted, the prog
 
 test('a session opened with the switch on draws its first image sorted: its code asks the combination and the first buffers at the preparation, which that image waits for', async (t) => {
   const world = sortedWorld(t)
-  const session = world.open()
-  world.served.open()
-  await session.backend.prepare()
+  const session = await prepared(world, world.open())
   await session.draw(1)
   assert.equal(session.firstImageSorted(), true, 'the first image composed sorted')
 })
 
 test('a view parked or let go gives back its sorted buffers, retired, the module running', async (t) => {
   const world = sortedWorld(t)
-  const session = world.open()
-  world.served.open()
-  await session.backend.prepare()
+  const session = await prepared(world, world.open())
   await drawnUntil(session, () => session.collected() > 0)
   assert.ok(session.alive() > 0, 'its buffers held')
   // What a parked view's passes give back (`disposeViewPasses`), the pass slots' share among them.
@@ -91,9 +87,7 @@ test('a view parked or let go gives back its sorted buffers, retired, the module
 
 test('a session opened after the stop, its switch on, is told so, asks no code and sorts nothing from its first image', async (t) => {
   const world = sortedWorld(t)
-  const session = openedAfterStop(world, 'sortedTranslucency')
-  world.served.open()
-  await session.backend.prepare()
+  const session = await prepared(world, openedAfterStop(world, 'sortedTranslucency'))
   assert.equal(session.collects(), false, 'opened without the stage that collects')
   await session.draw(3)
   assert.equal(world.served.asked(), 0, 'its family never asked')
@@ -102,18 +96,12 @@ test('a session opened after the stop, its switch on, is told so, asks no code a
 
 test('the module on, the switch off — its default, a world that says nothing: no code asked, nothing sorted nor held, as before the module', async (t) => {
   const world = sortedWorld(t, { sortedTranslucentPixels: false })
-  const session = world.open()
-  assert.equal(world.gate.drawn, true, 'the module runs')
+  const session = openedRunning(world)
   await drawnAskingNone(world.served, session)
   assert.deepEqual([session.collects(), session.collected(), session.alive()], [false, 0, 0])
 })
 
 test('opened with the module off, turned on after its first image: no frame held, the layers sorted once all landed', async (t) => {
   const world = sortedWorld(t)
-  world.modules.page.set('sortedTranslucency', false)
-  const session = world.open()
-  world.served.open()
-  const turn = () => world.modules.page.set('sortedTranslucency', true)
-  await turnedOnLater(session, turn, () => session.collected() > 0)
-  assert.ok(session.collected() > 0, 'sorted once they landed')
+  await turnedOnAfterStop(world, 'sortedTranslucency', (opened) => opened.collected() > 0)
 })

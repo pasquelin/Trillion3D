@@ -3,6 +3,7 @@ import { taaWanted } from '../frame/backend/state/gpu.ts'
 import { viewKey } from '../frame/backend/state/viewKey.ts'
 import { viewState } from '../frame/backend/state/viewState.ts'
 import { retire } from '../gpu/core/frameRetire.ts'
+import { attachmentTexture } from '../gpu/core/attachmentTexture.ts'
 import { refusalNow } from '../gpu/core/refusal.ts'
 import { oncePerSharedDevice } from '../gpu/core/deviceTenure.ts'
 import { standInTexture } from '../gpu/core/standIns.ts'
@@ -42,13 +43,8 @@ export function createLayerMotionTarget(
   width: number,
   height: number,
 ): LayerMotionTarget {
-  const texture = device.createTexture({
-    label: 'Trillion3D layers motion',
-    size: { width, height },
-    format: LAYER_MOTION_FORMAT,
-    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-  })
-  return { texture, view: texture.createView(), drawnAt: -1 }
+  const label = 'Trillion3D layers motion'
+  return { ...attachmentTexture(device, label, LAYER_MOTION_FORMAT, width, height), drawnAt: -1 }
 }
 
 /** The render sizes, per view (`viewKey`), whose plan of the frame's targets the budget refused for the

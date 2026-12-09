@@ -28,7 +28,13 @@ import { encodeAmbientOcclusion, occlusions } from './frame.ts'
 import { occlusionRuntime } from './occlusion.fixture.ts'
 import { AMBIENT_OCCLUSION_SLOT, rayTracedAoTraced } from './engine.ts'
 import { createAmbientOcclusionGate } from './world/engine.ts'
-import { openedAfterStop, slotWorld, wordTurnsGate } from '../../session/world/slotWorld.fixture.ts'
+import {
+  openedAfterStop,
+  openedRunning,
+  prepared,
+  slotWorld,
+  wordTurnsGate,
+} from '../../session/world/slotWorld.fixture.ts'
 import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
@@ -136,9 +142,7 @@ test("off, the code asks nothing of the ray-traced method's stage and tells the 
 
 test('on: the occlusion drawn; off: all its views held given back, none drawn nor applied; on again: drawn', async (t) => {
   const world = occlusionWorld(t)
-  const session = world.open()
-  world.served.open()
-  await session.backend.prepare()
+  const session = await prepared(world, world.open())
   const told = toldOf(session)
   await draw(session.backend, 3)
   assert.ok(occlusionPasses(session) > 0, 'the occlusion drawn')
@@ -161,9 +165,7 @@ test('on: the occlusion drawn; off: all its views held given back, none drawn no
 
 test('a view parked or let go gives back its occlusion: its state, made again by its next image', async (t) => {
   const world = occlusionWorld(t)
-  const session = world.open()
-  world.served.open()
-  await session.backend.prepare()
+  const session = await prepared(world, world.open())
   await draw(session.backend, 3)
   assert.ok(occlusions.get(session.rt.gpu)?.view, 'the view holds its textures')
   releaseSlotViews(session.rt.gpu)
@@ -182,8 +184,7 @@ test('a session opened after the stop is told so, asks no code and draws no occl
 test('the module on, the occlusion switched off by its settings — as a scene or a quality level writes them: none asked nor drawn, as before the module', async (t) => {
   // The session's settings are what the world's registry resolved from every layer.
   const world = occlusionWorld(t, { ambientOcclusion: false } as Partial<EngineContext>)
-  const session = world.open()
-  assert.equal(world.gate.drawn, true, 'the module runs')
+  const session = openedRunning(world)
   await drawnAskingNone(world.served, session)
   assert.deepEqual([occlusionPasses(session), alive(session)], [0, 0])
   // The setting written on, as the world's registry writes a session's context.

@@ -204,7 +204,7 @@ mod tests {
     const SPAN: (V3, V3) = ([0.0; 3], [1.0, 1.0, 1.0]);
 
     fn near(a: V3, b: V3) -> bool {
-        (0..3).all(|c| (a[c] - b[c]).abs() < 1e-5)
+        crate::tests::base::close(&a, &b, 1e-5)
     }
 
     // Behaviour: the default curve, a straight line along the forward axis with up along z, leaves

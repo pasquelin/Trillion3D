@@ -13,7 +13,7 @@
  * for it: no message, no word.
  */
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
-import { sameValues } from '../../../../math/src/matrix/matrixElements.ts'
+import { sameOptionalValues } from '../../../../math/src/matrix/optionalValues.ts'
 import { engineId } from '../../../../sdk-core/src/physics/layout.ts'
 import { isSoftType } from '../../../../sdk-core/src/physics/soft/soft.ts'
 import type { Vehicle } from '../../../../sdk-core/src/physics/vehicle/vehicle.ts'
@@ -103,10 +103,6 @@ function carryKeys(c: Carried) {
   return { bodies, vehicles, ids: Uint32Array.from(ids) }
 }
 
-/** Whether two scales are one. */
-const sameScale = (a: readonly number[] | null, b: readonly number[] | null) =>
-  a === b || (!!a && !!b && sameValues(a, b))
-
 /** The ids `c` gives the things `carry` names, in its order: `0xFFFFFFFF` (-1 written into a
  *  word) for one not made here, or made here at another scale — another shape and centre of mass,
  *  a soft body's other rest, which the carried state is not of. */
@@ -114,7 +110,7 @@ function carryIds(c: Carried, { bodies }: Pick<Carry, 'bodies'>) {
   const owners = ownersOf(c)
   return Uint32Array.from(bodies, ({ owner, rank, scale }) => {
     const here = owners.get(owner)
-    return here && sameScale(here.scale, scale) ? (here.ids[rank] ?? -1) : -1
+    return here && sameOptionalValues(here.scale, scale) ? (here.ids[rank] ?? -1) : -1
   })
 }
 

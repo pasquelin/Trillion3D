@@ -4,7 +4,7 @@ use super::gate::{noise, normal_map, scene};
 use super::*;
 
 /// `g` with the compression setting `name` on its texture.
-fn with_setting(mut g: Value, name: &str) -> Value {
+pub(super) fn with_setting(mut g: Value, name: &str) -> Value {
     g["textures"][0]["extras"] = json!({"compression": name});
     g
 }

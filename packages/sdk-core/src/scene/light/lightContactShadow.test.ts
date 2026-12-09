@@ -5,30 +5,15 @@
 // counts the lights that cast a ray of their own.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { LIGHT_FIELD, baseOf } from './fields.ts'
 import { createSceneLightStore } from './store.ts'
 import { LIGHT_KIND, type SceneLight } from './contracts.ts'
 import { NO_CONTACT_SHADOW_VIEW, type ContactShadowView } from './contactShadowView.ts'
 import { NO_LIGHT_SHADOW_VIEW } from './shadowedBits.ts'
 import { contactShadowOfLight } from './lightContactShadow.ts'
 import { cloneSceneLight } from './clone.ts'
-import { sunLight } from './store.fixture.ts'
+import { contactLanes as lanes, pointLight, sunLight } from './store.fixture.ts'
 
-const LAMP: SceneLight = {
-  id: 'lamp',
-  kind: 'point',
-  position: [0, 2, 0],
-  color: [1, 1, 1],
-  intensity: 5,
-  range: 10,
-  castsShadow: true,
-}
-
-type Store = ReturnType<typeof createSceneLightStore>
-const lanes = (store: Store, id: string) => {
-  const at = baseOf(store.slotOf(id)) + LIGHT_FIELD.contactGi
-  return [...store.packed.slice(at, at + 4)]
-}
+const LAMP: SceneLight = pointLight({ position: [0, 2, 0], intensity: 5, castsShadow: true })
 const view = (changes: Partial<ContactShadowView>): ContactShadowView => ({
   ...NO_CONTACT_SHADOW_VIEW,
   ...changes,

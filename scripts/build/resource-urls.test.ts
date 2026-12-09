@@ -6,7 +6,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { REPOSITORY_ROOT, filesUnder, isTestModule, underFolder } from '../git/repository-files.ts'
+import { REPOSITORY_ROOT, underFolder } from '../git/repository-files.ts'
+import { engineModules } from '../git/engineModules.fixture.ts'
 import { moduleReferences } from '../check/import-facts.ts'
 
 /** Each `new URL(<first>, import.meta.url)` of `source` whose first argument is no string
@@ -27,13 +28,11 @@ test('a URL named beside its module is a string literal', () => {
 
 test("the engine's modules name every file beside them by a literal a bundler follows", () => {
   const packages = join(REPOSITORY_ROOT, 'packages')
-  const sources = filesUnder(
+  const sources = engineModules(
     packages,
     (_path, name) => name === 'node_modules' || name === 'target',
+  ).flatMap((path) =>
+    unfollowedUrls(underFolder(REPOSITORY_ROOT, path), readFileSync(path, 'utf8')),
   )
-    .filter((path) => /\.m?ts$/.test(path) && !path.endsWith('.d.ts') && !isTestModule(path))
-    .flatMap((path) =>
-      unfollowedUrls(underFolder(REPOSITORY_ROOT, path), readFileSync(path, 'utf8')),
-    )
   assert.deepEqual(sources, [])
 })
