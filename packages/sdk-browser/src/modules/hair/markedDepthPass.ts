@@ -1,10 +1,7 @@
 import { pipelineGroup } from '../../gpu/core/computeBindings.ts'
 import { DEPTH_FORMAT, sceneDepthState } from '../../scene/targetFormats.ts'
-import {
-  depthOnlyPass,
-  preparedPipeline,
-  UNCULLED_TRIANGLES,
-} from '../../lighting/deferred/fullscreen.ts'
+import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
+import { depthOnlyPass } from '../../gpu/core/passTargets.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { retire, retireOrDestroy } from '../../gpu/core/frameRetire.ts'
 import { attachmentTexture } from '../../gpu/core/attachmentTexture.ts'

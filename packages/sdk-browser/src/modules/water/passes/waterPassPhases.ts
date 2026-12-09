@@ -24,7 +24,7 @@ import type { WaterFrame } from './waterFrame.ts'
 import { waterViewOf } from '../waterView.ts'
 import { waterCompositeGroup, waterIdsGroup, waterSunShadowGroup } from './waterGroups.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
-import { depthOnlyPass } from '../../../lighting/deferred/fullscreen.ts'
+import { depthOnlyPass } from '../../../gpu/core/passTargets.ts'
 
 const WATER_VELOCITY_PASS_DESCRIPTOR: GPUComputePassDescriptor = { label: WATER_VELOCITY_PASS }
 const WATER_TILES_PASS_DESCRIPTOR: GPUComputePassDescriptor = { label: WATER_TILES_PASS }

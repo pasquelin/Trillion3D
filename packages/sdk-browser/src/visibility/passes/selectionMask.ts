@@ -1,9 +1,9 @@
 import {
-  clearedAttachment,
   preparedPipeline,
   type PreparedPipeline,
   UNCULLED_TRIANGLES,
 } from '../../lighting/deferred/fullscreen.ts'
+import { clearedAttachment } from '../../gpu/core/passTargets.ts'
 import { OUTLINE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'

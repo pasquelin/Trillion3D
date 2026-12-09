@@ -1,7 +1,7 @@
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { computeStorageTextureEntry } from '../../gpu/core/computeBindings.ts'
-import { clearedView } from '../deferred/fullscreen.ts'
+import { clearedView } from '../../gpu/core/passTargets.ts'
 
 /** The pixels along a tile of the front layer's mask: the tiles of the sampled lighting's classification are the same eight. */
 export const FRONT_TILE_SIZE = 8

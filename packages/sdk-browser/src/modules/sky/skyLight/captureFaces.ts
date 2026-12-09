@@ -22,7 +22,7 @@ import type { SkyLightPipelines } from './pipelines.ts'
 import type { SkyLightTargets } from './targets.ts'
 import { SKY_MESH_NEAR } from './skyMeshWgsl.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
-import { clearedColourTarget } from '../../../lighting/deferred/fullscreen.ts'
+import { clearedColourTarget } from '../../../gpu/core/passTargets.ts'
 
 const PASS: GPUComputePassDescriptor = { label: 'Trillion3D sky light clouds' }
 const SKY_TABLE_PASS: GPUComputePassDescriptor = { label: 'Trillion3D sky light sky table' }

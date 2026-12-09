@@ -1,10 +1,6 @@
 import { PRESENT_AT_SHADER } from './presentWgsl.ts'
-import {
-  clearedColourTarget,
-  loadedColourTarget,
-  preparedPipeline,
-  started,
-} from '../../lighting/deferred/fullscreen.ts'
+import { preparedPipeline, started } from '../../lighting/deferred/fullscreen.ts'
+import { clearedColourTarget, loadedColourTarget } from './passTargets.ts'
 import { DIRECT_PRESENT_PASS, VIEW_PRESENT_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { computeTextureEntry, sequentialEntries } from './computeBindings.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'

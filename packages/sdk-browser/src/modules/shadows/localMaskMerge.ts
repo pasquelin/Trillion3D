@@ -6,11 +6,8 @@ import { oncePerDevice, oncePerDeviceKey } from '../../gpu/core/oncePerDevice.ts
 import { arrayView, layerView } from '../../gpu/core/textureViews.ts'
 import { CAPSULE_BLENDS } from './bodyShadows/frame.ts'
 import type { SelfShadowRect } from './firstPerson/selfShadowWindow.ts'
-import {
-  fullscreenDescriptor,
-  loadedColourTarget,
-  preparedPipeline,
-} from '../../lighting/deferred/fullscreen.ts'
+import { fullscreenDescriptor, preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { loadedColourTarget } from '../../gpu/core/passTargets.ts'
 import { viewKey } from '../../frame/backend/state/viewKey.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
 

@@ -2,12 +2,8 @@ import { pipelineGroup } from '../../gpu/core/computeBindings.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { DEPTH_COMPARE_OR_EQUAL } from '../../camera/depthConvention.ts'
 import { DEPTH_FORMAT, sceneDepthState } from '../../scene/targetFormats.ts'
-import {
-  clearedView,
-  depthOnlyPass,
-  preparedPipeline,
-  UNCULLED_TRIANGLES,
-} from '../../lighting/deferred/fullscreen.ts'
+import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
+import { clearedView, depthOnlyPass } from '../../gpu/core/passTargets.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { askedKey, ensureSet, heldFor, keyCopy, type HeldSet } from '../../gpu/core/heldTextures.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'

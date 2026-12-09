@@ -1,7 +1,7 @@
 import { layerView } from '../../gpu/core/textureViews.ts'
 import type { SurfaceBuffer } from './surfaceBuffer.ts'
 import { SURFACE_WORD_LAYERS, closureWordLayers } from './surfaceOutputs.ts'
-import { clearedView } from '../../lighting/deferred/fullscreen.ts'
+import { clearedView } from '../../gpu/core/passTargets.ts'
 
 /** The most bytes of colour attachments one render pass holds a sample (the default limit of every device). */
 const ATTACHMENT_BYTES = 32

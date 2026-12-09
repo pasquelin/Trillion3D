@@ -8,12 +8,11 @@ import { gpuCapsOf } from '../../gpu/core/gpuCaps.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import type { LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import {
-  clearView,
   listSwapped,
-  loadedColourTarget,
   preparedPipeline,
   UNCULLED_TRIANGLES,
 } from '../../lighting/deferred/fullscreen.ts'
+import { clearView, loadedColourTarget } from '../../gpu/core/passTargets.ts'
 import {
   RECT_ATLAS_ADD_PASS,
   RECT_ATLAS_CLEAR_PASS,

@@ -1,5 +1,5 @@
 import { drawFullscreenTriangle } from '../../gpu/shader/fullscreenTriangle.ts'
-import { clearedColourTarget } from '../../lighting/deferred/fullscreen.ts'
+import { clearedColourTarget } from '../../gpu/core/passTargets.ts'
 
 /**
  * A fullscreen draw over one colour target, as the post chain's passes make it: the one

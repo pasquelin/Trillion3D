@@ -1,9 +1,6 @@
 import { drawFullscreenTriangle } from '../../gpu/shader/fullscreenTriangle.ts'
-import {
-  clearedAttachment,
-  fullscreenDescriptor,
-  preparedPipeline,
-} from '../../lighting/deferred/fullscreen.ts'
+import { fullscreenDescriptor, preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { clearedAttachment } from '../../gpu/core/passTargets.ts'
 import { computeTextureEntry } from '../../gpu/core/computeBindings.ts'
 import { FRAME_DIFFERENCE_PASS } from '../time/stage/passLabels.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'

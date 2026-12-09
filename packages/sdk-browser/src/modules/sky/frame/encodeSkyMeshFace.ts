@@ -13,7 +13,7 @@ import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import type { EngineCamera } from '../../../camera/engineCamera.ts'
 import { CAUSE } from '../../../diagnostic/why/names.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
-import { clearedAttachment } from '../../../lighting/deferred/fullscreen.ts'
+import { clearedAttachment } from '../../../gpu/core/passTargets.ts'
 
 /**
  * A FACE OF THE SKY MESHES' CAPTURE (`ViewOverrides.skyMeshCapture`, `encodeSkyMeshes.ts`) as the light draw it is: the scene's sky surfaces,

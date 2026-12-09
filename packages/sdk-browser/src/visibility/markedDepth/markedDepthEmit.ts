@@ -1,11 +1,7 @@
 import { DEPTH_WRITTEN_WHOLE } from '../../scene/targetFormats.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
-import {
-  clearedAttachment,
-  depthOnlyPass,
-  fullscreenDescriptor,
-  preparedPipeline,
-} from '../../lighting/deferred/fullscreen.ts'
+import { fullscreenDescriptor, preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { clearedAttachment, depthOnlyPass } from '../../gpu/core/passTargets.ts'
 import { pipelineGroup } from '../../gpu/core/computeBindings.ts'
 import { MARKED_DEPTH_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { boundGroups } from '../../gpu/bind/boundGroups.ts'

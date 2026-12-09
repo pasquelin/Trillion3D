@@ -4,13 +4,13 @@ import { TONE_CHAIN_WGSL } from '../../lighting/toneBakeWgsl.ts'
 import type { Blending } from '../../../../sdk-core/src/world/constants/index.ts'
 import { ADD_EQUATIONS, TINT_EQUATIONS } from '../equations.ts'
 import { programOf } from './displayFilterProgram.ts'
+import { listSwapped } from '../../lighting/deferred/fullscreen.ts'
 import {
   clearedView,
-  listSwapped,
   loadedAttachment,
   loadedColourTarget,
   loadedView,
-} from '../../lighting/deferred/fullscreen.ts'
+} from '../../gpu/core/passTargets.ts'
 import type { LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { texelBytesOf } from '../../gpu/core/textureBytes.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'

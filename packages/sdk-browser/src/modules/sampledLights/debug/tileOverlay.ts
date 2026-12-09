@@ -7,11 +7,8 @@ import { STRAIGHT_OVER_ALPHA_KEPT } from '../../../materials/surface/materialBle
 import { DISPLAY_FORMAT } from '../../../scene/targetFormats.ts'
 import { retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
 import { pipelineGroup } from '../../../gpu/core/computeBindings.ts'
-import {
-  loadedColourTarget,
-  preparedPipeline,
-  UNCULLED_TRIANGLES,
-} from '../../../lighting/deferred/fullscreen.ts'
+import { preparedPipeline, UNCULLED_TRIANGLES } from '../../../lighting/deferred/fullscreen.ts'
+import { loadedColourTarget } from '../../../gpu/core/passTargets.ts'
 import {
   SAMPLED_TILE,
   SAMPLED_TILE_MODES,

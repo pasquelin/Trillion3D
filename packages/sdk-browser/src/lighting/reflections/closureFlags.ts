@@ -25,7 +25,7 @@ import {
   overflowTilesBlock,
 } from '../../visibility/closureTiles/closureTilesWgsl.ts'
 import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
-import { clearView } from '../deferred/fullscreen.ts'
+import { clearView } from '../../gpu/core/passTargets.ts'
 
 /**
  * @internal THE SURFACE FLAGS OF A CLOSURE PAST THE FIRST, the pixel data the reflections read of it: a kernel over the overflow

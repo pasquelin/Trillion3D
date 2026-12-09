@@ -2,11 +2,8 @@ import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
 import { computeTextureEntry, sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { drawFullscreenTriangle, FULLSCREEN_VERTEX } from '../../gpu/shader/fullscreenTriangle.ts'
-import {
-  fullscreenDescriptor,
-  loadedView,
-  preparedPipeline,
-} from '../../lighting/deferred/fullscreen.ts'
+import { fullscreenDescriptor, preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { loadedView } from '../../gpu/core/passTargets.ts'
 import { POST_MATERIAL_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { POST_COPY_WGSL } from './postMaterials.ts'

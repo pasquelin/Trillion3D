@@ -30,7 +30,7 @@ import {
   VISIBILITY_SECONDARY_PASS,
 } from '../../diagnostic/time/stage/passLabels.ts'
 import { frameRecord } from '../frameRecord.ts'
-import { depthOnlyPass } from '../../lighting/deferred/fullscreen.ts'
+import { depthOnlyPass } from '../../gpu/core/passTargets.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 
 /** The clear of an image with no opaque page, held: its attachments are the image's. */

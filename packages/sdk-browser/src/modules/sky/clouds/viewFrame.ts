@@ -1,4 +1,4 @@
-import { clearedAttachment } from '../../../lighting/deferred/fullscreen.ts'
+import { clearedAttachment } from '../../../gpu/core/passTargets.ts'
 import { ComputeRun } from '../../../gpu/core/lazyComputePass.ts'
 import { drawFullscreenTriangle } from '../../../gpu/shader/fullscreenTriangle.ts'
 import { DEPTH_RANGE_VIEW, type DepthRangePass } from './depthRangeWgsl.ts'

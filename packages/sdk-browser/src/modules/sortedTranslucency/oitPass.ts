@@ -10,7 +10,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { NEXT_IMAGE } from '../../lighting/deferred/compileLedger.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { drawFullscreenTriangle } from '../../gpu/shader/fullscreenTriangle.ts'
-import { loadedColourTarget } from '../../lighting/deferred/fullscreen.ts'
+import { loadedColourTarget } from '../../gpu/core/passTargets.ts'
 import {
   oitSampleCount,
   readOrderIndependentTranslucencySetting as read,

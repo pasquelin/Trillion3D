@@ -1,6 +1,7 @@
 import { OVER, TRANSMIT } from '../../materials/surface/materialBlending.ts'
 import { drawFullscreenTriangle } from '../../gpu/shader/fullscreenTriangle.ts'
-import { loadedColourTarget, startedFullscreenPipeline } from '../deferred/fullscreen.ts'
+import { startedFullscreenPipeline } from '../deferred/fullscreen.ts'
+import { loadedColourTarget } from '../../gpu/core/passTargets.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import {
   cloudShadeResources,
