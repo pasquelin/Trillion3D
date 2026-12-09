@@ -24,9 +24,9 @@ export type Listed = { entered: number[]; exited: number[]; held: number[] }
 export type PackedLists = { shown: readonly number[]; cut: readonly number[] }
 
 /** `records`' bundles read from now on through a getter that counts each read: a moved frame closes
- *  a tabled rank over integers, and reads none (#1569). */
+ *  a tabled rank over integers, and reads none (#1569). Read-only: a step that writes them throws. */
 export const countBundleReads = (records: readonly Ranked[]) =>
-  countedProperty(records, 'dependencies')
+  countedProperty(records, 'dependencies', { readOnly: true })
 
 const TYPED = ['Int32Array', 'Uint32Array', 'Uint8Array'] as const
 
