@@ -1,8 +1,8 @@
-import { heldColour } from '../gpu/core/heldAttachment.ts'
 import { drawFullscreenTriangle } from '../gpu/shader/fullscreenTriangle.ts'
 import { oncePerDevice } from '../gpu/core/oncePerDevice.ts'
 import { computeTextureEntry } from '../gpu/core/computeBindings.ts'
 import {
+  clearedAttachment,
   fullscreenDescriptor,
   listSwapped,
   preparedPipeline,
@@ -60,7 +60,7 @@ export function askHoldoutPasses(device: GPUDevice) {
 export const holdoutPassesReady = (device: GPUDevice, gate: LandingGate) =>
   listSwapped(device, passes(device).chain, gate)
 
-const copyTarget = frameRecord(heldColour({ loadOp: 'clear', storeOp: 'store' }))
+const copyTarget = frameRecord(clearedAttachment())
 /** The full-screen passes' descriptor, held: its label, target and load are those of the pass. */
 const COPY: GPURenderPassDescriptor = { colorAttachments: [copyTarget] }
 

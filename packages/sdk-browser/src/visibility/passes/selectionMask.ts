@@ -1,4 +1,5 @@
 import {
+  clearedAttachment,
   preparedPipeline,
   type PreparedPipeline,
   UNCULLED_TRIANGLES,
@@ -8,7 +9,6 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { uniformBlock, type UniformBlock } from '../../gpu/core/uniformBlock.ts'
 import { sizedBuffer } from '../../gpu/core/sizedBuffer.ts'
-import { heldColour } from '../../gpu/core/heldAttachment.ts'
 import { createCachedGroup } from '../../gpu/bind/cachedGroup.ts'
 import {
   bufferEntries,
@@ -272,11 +272,7 @@ function writeUniform(
   block.send()
 }
 
-const maskTarget = heldColour({
-  loadOp: 'clear',
-  clearValue: { r: 0, g: 0, b: 0, a: 0 },
-  storeOp: 'store',
-})
+const maskTarget = clearedAttachment({ r: 0, g: 0, b: 0, a: 0 })
 const maskDepth: GPURenderPassDepthStencilAttachment = {
   view: undefined as never,
   depthLoadOp: 'clear',

@@ -1,14 +1,10 @@
-import { heldColour } from '../../gpu/core/heldAttachment.ts'
+import { clearedAttachment } from '../../lighting/deferred/fullscreen.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { DEPTH_CLEAR } from '../../camera/depthConvention.ts'
 import { drawVis } from './drawVis.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
 
-const idsTarget = heldColour({
-  loadOp: 'clear',
-  storeOp: 'store',
-  clearValue: { r: 0, g: 0, b: 0, a: 0 },
-})
+const idsTarget = clearedAttachment({ r: 0, g: 0, b: 0, a: 0 })
 const idsTargets = frameRecord([idsTarget])
 const NO_TARGETS: GPURenderPassColorAttachment[] = []
 const drawnDepth: GPURenderPassDepthStencilAttachment = frameRecord({
