@@ -16,7 +16,7 @@ import { pathToFileURL } from 'node:url'
 import { build, type BuildOptions, type Plugin } from 'esbuild'
 import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
 import { olderThanSite, readSiteOnEngine } from '../../dawn/page/sitePage.ts'
-import { compilerOf, type CompilerAnswer, type EngineSources } from './compiler.ts'
+import { compilerOf, compilerWords, type CompilerAnswer, type EngineSources } from './compiler.ts'
 
 /** The site's runtime and portal builds, its plugin of the modules computed at build time, and
  *  that of the engine's import its portal leaves external with the loader of its program texts. */
@@ -185,11 +185,12 @@ function servedCompilers(built: readonly string[], siteRuntime: string, sources:
  * (`engineLists`) each standalone as `<name>.js` beside them, and the site's portal
  * (`buildPortal`) — three builds into one flat folder —, then its resources and the third parties'
  * notices copied beside, and the compiler built from the engine's `sources`, its own or the built
- * site's runtime's (`servedCompilers`), checked before any build — none where neither is: the
- * page that compiles gets the engine's named refusal, kept with its console; every page plays.
- * Every build ends before a failure goes on: the tree is removed
- * then, with nothing writing in it. Returns what it says of each compiler: served, where it was
- * taken and its implementation hash; or withheld, and why.
+ * site's runtime's (`servedCompilers`), checked before any build — none where neither is, its
+ * reason written on the error console at once, before a build can fail: the page that compiles
+ * gets the engine's named refusal, kept with its console; every page plays. Every build ends
+ * before a failure goes on: the tree is removed then, with nothing writing in it. Returns what it
+ * says of each compiler: served, where it was taken and its implementation hash; or withheld, and
+ * why.
  */
 export async function buildRuntime(
   site: string,
@@ -203,6 +204,8 @@ export async function buildRuntime(
     siteModule<{ inlineModules: Plugin }>(site, SITE_INLINE),
   ])
   const compilers = await servedCompilers(built, siteRuntime, sources)
+  for (const compiler of compilers)
+    if ('withheld' in compiler) console.error(`site play: ${compilerWords(compiler)}`)
   readSiteOnEngine(site, engine, REFUSED)
   const builds = await Promise.allSettled([
     build({

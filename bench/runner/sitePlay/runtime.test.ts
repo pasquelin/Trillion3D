@@ -194,6 +194,19 @@ test('a runtime with no compiler anywhere serves none, and says so', async (t) =
   )
 })
 
+test('a withheld compiler’s reason is on the error console before a build that fails', async (t) => {
+  const errors = t.mock.method(console, 'error', () => {})
+  const built = fixture(t, { compilers: [], without: ['engine/later.ts'] })
+  await assert.rejects(
+    buildRuntime(built.site, built.engine, built.out, built.given),
+    /is older than the site/,
+  )
+  assert.match(
+    String(errors.mock.calls[0]?.arguments[0]),
+    /^site play: trillion3d-compiler\.wasm not served \(no trillion3d-compiler\.wasm built from /,
+  )
+})
+
 test('an engine older than the site is refused by name, in a build as in a module computed under Node', async (t) => {
   const missing = { without: ['engine/packages/math/src/reals.ts'] }
   const { site, engine, out, given } = fixture(t, missing)
