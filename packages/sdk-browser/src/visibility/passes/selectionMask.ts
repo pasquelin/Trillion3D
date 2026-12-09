@@ -1,5 +1,4 @@
 import {
-  preparedComputePipeline,
   preparedPipeline,
   type PreparedPipeline,
   UNCULLED_TRIANGLES,
@@ -37,6 +36,7 @@ import {
   visSelectionShader,
 } from './selectionMaskWgsl.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
+import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
 
 /** The selection mask's format: nothing, hidden by the scene or shown (`SELECTION_HIDDEN`). */
 const SELECTION_MASK_FORMAT: GPUTextureFormat = 'r8unorm'
@@ -133,7 +133,7 @@ function kernelOf(device: GPUDevice, module: GPUShaderModule, types: GPUBufferBi
   const group = device.createBindGroupLayout({ label: LABEL, entries: computeBufferEntries(types) })
   const layout = device.createPipelineLayout({ bindGroupLayouts: [group] })
   const kernel = (entryPoint: string) =>
-    preparedComputePipeline(device, { label: LABEL, layout, compute: { module, entryPoint } })
+    preparedComputeStage(device, layout, module, entryPoint, undefined, LABEL)
   return { group, kernel }
 }
 
