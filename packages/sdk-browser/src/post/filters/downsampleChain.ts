@@ -1,6 +1,7 @@
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
-import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
+import { sequentialGroup } from '../../gpu/core/computeBindings.ts'
+import { attachmentTexture } from '../../gpu/core/attachmentTexture.ts'
 import { madeTextureBytes } from '../../gpu/core/textureBytes.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import { DOWNSAMPLE_BYTES, DOWNSAMPLE_PARAMS } from './downsampleWgsl.ts'
@@ -45,14 +46,9 @@ export function downsampleLevel(
   size: readonly number[],
   above: readonly number[],
 ): DownsampleLevel {
-  const texture = device.createTexture({
-    label,
-    size: { width: size[0], height: size[1] },
-    format: HDR_FORMAT,
-    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-  })
+  const { texture, view } = attachmentTexture(device, label, HDR_FORMAT, size[0], size[1])
   const uniform = downsampleUniform(device, label, size, above)
-  return { texture, view: texture.createView(), uniform }
+  return { texture, view, uniform }
 }
 
 /** The group of a downsample pass reading `above` through `uniform`. */
@@ -62,14 +58,11 @@ export const downsampleGroup = (
   above: GPUTextureView,
   uniform: GPUBuffer,
 ) =>
-  device.createBindGroup({
-    layout: programs.layouts.down,
-    entries: sequentialEntries([
-      above,
-      programs.clamped,
-      { buffer: uniform, size: DOWNSAMPLE_BYTES },
-    ]),
-  })
+  sequentialGroup(device, programs.layouts.down, [
+    above,
+    programs.clamped,
+    { buffer: uniform, size: DOWNSAMPLE_BYTES },
+  ])
 
 /** Gives a level's image and uniform back, retired with the frame that may still name them. */
 export function retireLevel(device: GPUDevice, { texture, uniform }: DownsampleLevel) {

@@ -28,6 +28,7 @@ import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
 import type { Tessellation } from '../../modules/displacement/engine.ts'
 import { hasWideAtomics } from '../../gpu/core/wideAtomics.ts'
 import { oncePerDeviceKey } from '../../gpu/core/oncePerDevice.ts'
+import { attachmentTexture, type AttachmentTexture } from '../../gpu/core/attachmentTexture.ts'
 import { gpuCapsOf, nativeOrPolyfill } from '../../gpu/core/gpuCaps.ts'
 import {
   RASTER_BINNING_PASS,
@@ -92,7 +93,7 @@ type RasterShape = {
   height: number
   rasters: GraphRasters
   clipping: boolean
-  hardware: ReturnType<typeof hardwareTarget> | undefined
+  hardware: AttachmentTexture | undefined
 }
 
 /** What the binning of a pass runs, in order (`encodeBinning`): its counters cleared, the decode of
@@ -254,15 +255,8 @@ function rasterBuffers(device: GPUDevice, width: number, height: number, capacit
 
 /** The identifiers the hardware raster draws on a device without the 64-bit word, with the scene's
  *  depth as its depth target: what the export merges with the software raster's buffer. */
-function hardwareTarget(device: GPUDevice, width: number, height: number) {
-  const texture = device.createTexture({
-    label: 'Trillion3D hardware raster identifiers',
-    size: { width, height },
-    format: 'r32uint',
-    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-  })
-  return { texture, view: texture.createView() }
-}
+const hardwareTarget = (device: GPUDevice, width: number, height: number) =>
+  attachmentTexture(device, 'Trillion3D hardware raster identifiers', 'r32uint', width, height)
 
 /** The software raster's group, its entries in binding order: the geometry, the page rows, the pass's
  *  lists, the uniform, the colour atlas and the maps' records, the visibility buffer, then, with
