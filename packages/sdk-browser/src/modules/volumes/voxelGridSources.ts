@@ -2,9 +2,9 @@ import type { FrameContext } from './liveShadingContext.ts'
 import { gridSampleLayoutOf, newSource, writeSource, type HeldSource } from './voxelGridSource.ts'
 import { volumeBinds } from './liveShadingVolume.ts'
 import { storageBuffersOf, volumeResourcesOf } from './liveShadingResources.ts'
-import type { Program } from './liveShadingState.ts'
+import { landedInto, type Program } from './liveShadingState.ts'
 import type { GridSource } from './voxelGrid/gridRasterize.ts'
-import { CAUSE } from '../../diagnostic/why/names.ts'
+import { moduleStageOver } from '../../gpu/core/computeStages.ts'
 
 const asked = new WeakSet<Program>()
 
@@ -13,21 +13,18 @@ function samplePipelineOf(c: FrameContext, program: Program) {
   const { device, rt } = c
   if (!program.raster && program.module && !asked.has(program)) {
     asked.add(program)
-    device
-      .createComputePipelineAsync({
-        label: 'Trillion3D density volume grid sample',
-        layout: device.createPipelineLayout({
-          bindGroupLayouts: [program.layout, gridSampleLayoutOf(device)],
-        }),
-        compute: { module: program.module, entryPoint: 'dvGridSampleMain' },
-      })
-      .then(
-        (pipeline) => {
-          program.raster = pipeline
-          rt.run.gate.resourcesChanged(CAUSE.volumePrograms)
-        },
-        (error: unknown) => rt.diag.diagnosticFailure('density-volume-program-failed', error),
-      )
+    landedInto(
+      rt,
+      undefined,
+      moduleStageOver(
+        device,
+        [program.layout, gridSampleLayoutOf(device)],
+        program.module,
+        'dvGridSampleMain',
+        'Trillion3D density volume grid sample',
+      ),
+      (pipeline) => (program.raster = pipeline),
+    )
   }
   return program.raster
 }
