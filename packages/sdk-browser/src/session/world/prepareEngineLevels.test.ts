@@ -7,8 +7,7 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { adapterKey } from '../../../../sdk-core/src/modules/benchmark/engine.ts'
-import { keptRecord } from '../../modules/benchmark/kit.fixture.ts'
-import { benchmarkStandIn, levelsOf } from '../../modules/benchmark/benchmarkStandIn.fixture.ts'
+import { benchmarkStandIn, keptRecord, levelsOf } from '../../modules/benchmark/kit.fixture.ts'
 import { boxWorld, compiled, preparedPage, programsOf } from './prepareEngine.fixture.ts'
 import { prepareEngine } from './prepareEngine.ts'
 
