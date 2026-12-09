@@ -18,14 +18,14 @@ import { VIEW_ROLE } from '../../diagnostic/why/names.ts'
 import { createSceneDecalStore } from '../../../../sdk-core/src/scene/decal/store.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { stepUntil } from '../../../../../tests/kit/turns.ts'
+import { aMillisecond, stepUntil } from '../../../../../tests/kit/turns.ts'
 
 /** One frame of `rt`'s main view, drawn or held and flushed, the compiles it asked given time to
  *  land: its verdict (`FrameMetrics.frameVerdict`). */
 async function frame(rt: WebgpuPagesRuntime) {
   renderWebgpuPages(rt, camera())
   await flushWebgpuPages(rt)
-  await new Promise((land) => setTimeout(land, 1))
+  await aMillisecond()
   return rt.run.frameVerdict
 }
 

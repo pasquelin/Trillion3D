@@ -4,6 +4,9 @@ export async function turns(count: number) {
   for (let turn = 0; turn < count; turn++) await new Promise<void>((next) => setImmediate(next))
 }
 
+/** A millisecond of the event loop's timers: what a step asked of the device lands meanwhile. */
+export const aMillisecond = () => new Promise<void>((land) => setTimeout(land, 1))
+
 /** `step` of `args` awaited until `done` holds, `tries` times at most: `done` read before each
  *  step, never after the last try; `args` read once, before the first. */
 export async function stepUntil<A extends unknown[]>(

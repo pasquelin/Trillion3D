@@ -21,6 +21,7 @@ import { convertCubeHalf } from './cubeHalf.ts'
 import { cubePeak } from './cubePeak.ts'
 import { cubePeakKernel } from './cubePeak.fixture.ts'
 import { CUBE_FACES } from './layout.ts'
+import { aMillisecond } from '../../../../../../tests/kit/turns.ts'
 
 installGpuGlobals()
 
@@ -51,7 +52,7 @@ test("the cube peak's kernels, compiling after the first image, hold no frame: a
   let peak: number | undefined
   for (let image = 0; image < 100 && peak === undefined; image++) {
     peak = cubePeak(device, gate, cube, OWNER)
-    await new Promise((resolve) => setTimeout(resolve))
+    await aMillisecond()
   }
   assert.equal(peak, 7, 'landed: the cube reduced')
   assert.equal(told.length, 2, 'a compiled kernel tells nothing more')
@@ -69,7 +70,7 @@ test("the peak's readback holds no frame, and a page's read and a flush wait for
   // The images that put the faces up and reduce them, until the float is copied back: none waits.
   for (let image = 0; image < 100 && gpu.copies.length === 0; image++) {
     assert.equal(cubePeak(device, gate, cube, OWNER), undefined, 'no peak the image it is reduced')
-    if (gpu.copies.length === 0) await new Promise((resolve) => setTimeout(resolve))
+    if (gpu.copies.length === 0) await aMillisecond()
   }
   assert.equal(gpu.copies.length, 1, 'the reduction submitted, its float copied back')
   assert.equal(pipelinesCompiling(device), false, 'no frame waits for it')
