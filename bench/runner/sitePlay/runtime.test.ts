@@ -4,7 +4,8 @@
 // played; an engine older than the site refused by name, in a build or in a module computed under
 // Node; the compiler served only where its implementation hash is that of the engine's sources
 // (`compiler.ts`), the engine's own or the built site's; where none is, none served, the reason
-// said, and the rest of the runtime built.
+// said, and the rest of the runtime built: the page that compiles gets the engine's named
+// refusal, kept with its console; every page plays.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
