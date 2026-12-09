@@ -2,9 +2,9 @@
 // groom: the tangents the pass writes once, and the integer bounds and voxel sizes of the macro groups
 // it reduces, read back and set against the same values computed here in doubles from the packed
 // points.
+import { readWords } from '../../kit/device/computeReadback.ts'
 import { DEG2RAD } from '../../../packages/math/src/constants.ts'
 import { hypot3 } from '../../../packages/math/src/float/hypot.ts'
-import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
 import { destroyRetired } from '../../../packages/sdk-browser/src/gpu/core/frameRetire.ts'
 import { pipelinesSettled } from '../../../packages/sdk-browser/src/lighting/deferred/compileLedger.ts'
 import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
@@ -131,11 +131,7 @@ export async function runHairStrands(strands: HairStrands) {
   let tangentGap = 0,
     tangentsCompared = 0
   for (const [k, { group }] of scene.instances.entries()) {
-    const words = (await readGpuBuffer(
-      device,
-      group.tangents,
-      group.pointCount * HAIR_TANGENT_BYTES,
-    ))!
+    const words = await readWords(device, group.tangents, group.pointCount * HAIR_TANGENT_BYTES)
     expectedTangents(strands.groups[k]!.points).forEach((expected, i) => {
       if (!expected) return
       const read = [snorm(words[i * 2]!), snorm(words[i * 2 + 1]!)]
@@ -154,13 +150,13 @@ export async function runHairStrands(strands: HairStrands) {
   const { bounds } = view
   const { update } = bounds
   const macroAabb = new Int32Array(
-    (await readGpuBuffer(device, bounds.macroAabb, MAX_MACRO_GROUPS * 6 * 4))!.buffer,
+    (await readWords(device, bounds.macroAabb, MAX_MACRO_GROUPS * 6 * 4)).buffer,
   )
   const voxelSizes = new Float32Array(
-    (await readGpuBuffer(device, bounds.macroVoxelSize, MAX_MACRO_GROUPS * 4))!.buffer,
+    (await readWords(device, bounds.macroVoxelSize, MAX_MACRO_GROUPS * 4)).buffer,
   )
   const instanceAabb = new Int32Array(
-    (await readGpuBuffer(device, bounds.groupAabb, scene.instances.length * 6 * 4))!.buffer,
+    (await readWords(device, bounds.groupAabb, scene.instances.length * 6 * 4)).buffer,
   )
   const boxes = update.bounds.f
   let boundGap = 0,
