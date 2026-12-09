@@ -241,9 +241,8 @@ function fillDrawnJitter(rt: WebgpuPagesRuntime, out: { [axis: number]: number }
   return true
 }
 
-/** The jitter this image's scene is drawn with into `out` (`fillDrawnJitter`), 0 where it is steady. Every pass that
- *  places a pixel of the jittered raster reads it here: the reflections, the subsurface, the guides, the selection; the
- *  lighting through `taaDrawnJitter`. */
+/** `fillDrawnJitter` into `out`, 0 where steady: what every pass that places a pixel of the jittered raster reads (the
+ *  reflections, the subsurface, the guides, the selection; the lighting through `taaDrawnJitter`). */
 export function taaRenderJitter<Out extends { [axis: number]: number }>(
   rt: WebgpuPagesRuntime,
   out: Out,
@@ -252,8 +251,7 @@ export function taaRenderJitter<Out extends { [axis: number]: number }>(
   return out
 }
 
-/** The jitter this image's scene is drawn with into `out`, none (`null`) where it is drawn steady — no jitter lent, no
- *  accumulation —: what the lighting's view words are handed, a steady image's words then +0 as none is. */
+/** `fillDrawnJitter` into `out`, `null` where steady: what the lighting's view words are handed, then +0. */
 export const taaDrawnJitter = (rt: WebgpuPagesRuntime, out: [number, number] | Float64Array) =>
   fillDrawnJitter(rt, out) ? out : null
 
