@@ -8,6 +8,7 @@ import { runOnDawn } from '../../kit/device/onDawn.ts'
 import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
 import { wgslProgram } from '../../../packages/math/src/wgsl/assemble.ts'
 import { bilinear4 } from '../../../packages/math/src/wgsl/sampling.ts'
+import { writtenStorage } from '../../../packages/sdk-browser/src/gpu/core/storageBuffer.ts'
 
 /** One texture, its RGBA8 bytes, read as a `texture_2d_array` by every batch. */
 interface TapTexture {
@@ -102,11 +103,7 @@ async function sample({ code, textures, batches }: Input) {
       floats.set([batch.uv[i * 2], batch.uv[i * 2 + 1]], i * 4)
       words[i * 4 + 2] = batch.flags[i]
     }
-    const taps = device.createBuffer({
-      size: n * 16,
-      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-    })
-    device.queue.writeBuffer(taps, 0, data)
+    const taps = writtenStorage(device, 'taps', data)
     const sampler = (addressModeU: GPUAddressMode, addressModeV: GPUAddressMode) =>
       device.createSampler({
         addressModeU,

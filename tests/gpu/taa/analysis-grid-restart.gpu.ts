@@ -35,6 +35,7 @@ import { runOnDawn } from '../../kit/device/onDawn.ts'
 import { runOnDevice } from '../../kit/device/deviceProof.ts'
 import { readTexture } from '../../kit/device/computeReadback.ts'
 import { dispatchOnce, filledTexture } from './analysisGridKit.ts'
+import { writtenStorage } from '../../../packages/sdk-browser/src/gpu/core/storageBuffer.ts'
 
 /** The render grid, the history at twice it, and the texel disoccluded: not its quad's first. */
 const RENDER = 4,
@@ -125,11 +126,7 @@ async function update(
   const scene = new Uint32Array(RENDER * RENDER * SCENE_TEXEL_WORDS)
   for (let i = 0; i < RENDER * RENDER; i++)
     scene.set([...halves(0x3400, 0x3800, 0x3a00, 0x3c00), words[i]], i * SCENE_TEXEL_WORDS)
-  const sceneColor = device.createBuffer({
-    size: scene.byteLength,
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-  })
-  device.queue.writeBuffer(sceneColor, 0, scene)
+  const sceneColor = writtenStorage(device, 'scene colour', scene)
   const history = filledTexture(
     device,
     'rgba16float',
