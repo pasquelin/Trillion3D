@@ -2,8 +2,9 @@
 // (`<site>/dist/site`) as it stands, read only. Another engine — a checkout, a commit —: a scratch
 // tree under this checkout's `.mesure/site-play/`, every entry of the built site linked (the
 // examples and their words, assets, css, data, flags), never copied nor changed, beside a runtime
-// built from that engine (`runtime.ts`) and, for a chart, its page (`chartPage.ts`); removed when
-// the play ends. The site's repository is never written, its `.engine` never pointed elsewhere.
+// built from that engine, the site's portal included (`runtime.ts`), and, for a chart, its page
+// (`chartPage.ts`); removed when the play ends. The site's repository is never written, its
+// `.engine` never pointed elsewhere.
 import { lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
@@ -11,6 +12,7 @@ import { commitEngine, engineRoot, gitSays } from '../../dawn/page/engineRoot.ts
 import { CHART_FOLDER, type EngineChoice } from './options.ts'
 import { buildRuntime, ENGINE_SCRIPTS } from './runtime.ts'
 import { buildChartPage } from './chartPage.ts'
+import { engineSources, type CompilerAnswer } from './compiler.ts'
 
 /** The built site's runtime: the one entry a scratch tree builds instead of linking. */
 const RUNTIME = 'runtime'
@@ -38,13 +40,16 @@ export function linkPlan(built: string, names: readonly string[], tree: string) 
 }
 
 /** The engine a tree runs: whose, read where, its commit and subject (`null` where git cannot
- *  say), and its files changed from that commit. */
+ *  say), its files changed from that commit, and what its runtime says of each compiler: where
+ *  one served was taken and its implementation hash, or why it serves none (`buildRuntime`;
+ *  nothing for the site's own tree). */
 export interface EngineIdentity {
   kind: EngineChoice['kind']
   root: string
   commit: string | null
   subject: string | null
   dirty: string[]
+  compilers: CompilerAnswer[]
 }
 
 /** The engine the site's own runtime was built from: its `.engine` checkout, as git says it. */
@@ -52,7 +57,7 @@ function siteEngine(site: string): EngineIdentity {
   const root = join(site, '.engine')
   const commit = gitSays(root, 'rev-parse', 'HEAD')
   const subject = commit && gitSays(root, 'log', '-1', '--format=%s')
-  return { kind: 'site', root, commit, subject, dirty: [] }
+  return { kind: 'site', root, commit, subject, dirty: [], compilers: [] }
 }
 
 /** A tree served to the page: its root, the engine it runs, and what removes it. */
@@ -104,8 +109,11 @@ export async function pageTree(
     if (chart) await buildChartPage(source.root, chart, join(tree, CHART_FOLDER))
     mkdirSync(tree, { recursive: true })
     for (const { link, target } of plan) symlinkSync(target, link)
-    await buildRuntime(site, source.root, join(tree, RUNTIME))
-    return { root: tree, engine: { kind: engine.kind, ...source }, remove }
+    const compilers = await buildRuntime(site, source.root, join(tree, RUNTIME), {
+      siteRuntime: join(built, RUNTIME),
+      sources: engineSources(source.root, source.commit),
+    })
+    return { root: tree, engine: { kind: engine.kind, ...source, compilers }, remove }
   } catch (error) {
     remove()
     throw error
