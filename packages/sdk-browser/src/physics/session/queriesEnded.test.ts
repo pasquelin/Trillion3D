@@ -15,11 +15,10 @@ import { worldPhysicsAlone } from '../worldPhysics.fixture.ts'
  *  says the last worker is, `answer` has it answer its last query. */
 async function physicsOn() {
   const sent: { type: string; id?: number }[] = []
-  const { workers, restore } = fakeWorkers((message) => sent.push(message as never))
+  const { workers, ready, restore } = fakeWorkers((message) => sent.push(message as never))
   const runtime = { invalidate() {}, explorer: null }
   const physics = worldPhysicsAlone(runtime, new Group(), () => new Camera('perspective'), true)
   await loaded()
-  const ready = () => workers.at(-1)!.onmessage({ data: { type: 'ready' } })
   const answer = (hits: Uint32Array) => {
     const { type, id } = sent.at(-1)!
     workers.at(-1)!.onmessage({ data: { type, id, hits } })
