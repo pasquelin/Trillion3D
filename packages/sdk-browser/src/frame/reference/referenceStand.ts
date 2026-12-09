@@ -107,10 +107,10 @@ function refuseStartScale(rt: WebgpuPagesRuntime) {
   if (drawn !== 1 && atScaleOne(bounds)) throw drawnBelowOne(drawn)
 }
 
-/** Stands the main view at render scale 1 — asked wherever the page has not asked 1 itself, in any form (`asksScaleOne`):
- *  bounds at 1 now may fall below it as the canvas grows — with no temporal antialiasing. Returns what gives each back
- *  where the page wrote nothing since (`mainWrites`): a scale or a level it wrote meanwhile stays, the very value the
- *  stand set included. */
+/** Stands the main view at render scale 1 — asked wherever the page has not asked 1 whatever the canvas, a number from
+ *  1 up or `{ min, max }` both named from 1 up (`asksScaleOne`): bounds at 1 now may fall below it as the canvas
+ *  grows — with no temporal antialiasing. Returns what gives each back where the page wrote nothing since
+ *  (`mainWrites`): a scale or a level it wrote meanwhile stays, the very value the stand set included. */
 function standSettings(rt: WebgpuPagesRuntime) {
   const { main } = rt.views
   const scale = main.scale.asked
@@ -140,13 +140,15 @@ function withoutLent(
 }
 
 /**
- * Stands the main view for a reference capture: drawn at render scale 1 — set wherever the page has not asked 1
- * itself (`asksScaleOne`), so a view the page asked at 1 keeps its hold — with no temporal antialiasing, the hold asking its standing
- * terms (`ReferenceStand`). Refused by name, before anything is stood, while a planar mirror is in view, and so are the
- * samples where one came into view during the hold or is in a sample's own image (`REFERENCE_PLANAR_MIRROR`), drawn as
- * the stand does not (`REFERENCE_SETTINGS_CHANGED`), or drawn below 1 though 1 is asked, its targets at 1 not granted
- * yet (`REFERENCE_NOT_HELD`, `targetsAwaited`). What it changed is given back at its release, the render scale
- * and the temporal antialiasing among it, each unless the page wrote it since (`mainWrites`).
+ * Stands the main view for a reference capture: drawn at render scale 1 — set wherever the page
+ * has not asked 1 itself (`asksScaleOne`), so a view the page asked at 1 keeps its hold — with no
+ * temporal antialiasing, the hold asking its standing terms (`ReferenceStand`). Refused by name,
+ * before anything is stood, while a planar mirror is in view, and so are the samples where one
+ * came into view during the hold or is in a sample's own image (`REFERENCE_PLANAR_MIRROR`), drawn
+ * as the stand does not (`REFERENCE_SETTINGS_CHANGED`), or drawn below 1 though 1 is asked, its
+ * targets at 1 not granted yet (`REFERENCE_NOT_HELD`, `targetsAwaited`). What it changed is given
+ * back at its release, the render scale and the temporal antialiasing among it, each unless the
+ * page wrote it since (`mainWrites`).
  */
 export function standReference(
   rt: WebgpuPagesRuntime,
