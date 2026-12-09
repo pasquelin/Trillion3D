@@ -16,32 +16,9 @@ import {
   qualitySaid,
   qualityWords,
 } from './quality.ts'
+import { drawn, LEVELS, type Levels } from './quality.fixture.ts'
 
-type Levels = NonNullable<DrawnQuality['groups']>
-
-/** The levels a benchmark of graphics index 60 and processor index 30 gives. */
-const LEVELS: Levels = {
-  viewDistance: 'balanced',
-  edgeSmoothing: 'fine',
-  imageEffects: 'fine',
-  shadows: 'balanced',
-  textures: 'fine',
-  effects: 'balanced',
-  indirectLight: 'fine',
-  foliage: 'fine',
-}
 const SHADOWS_MAX: Levels = { ...LEVELS, shadows: 'max' }
-
-/** A quality as the panel's report says it: under `auto`, at `groups`, the engine's own
- *  resolution, its last image at half the display; `more` over it. */
-const drawn = (groups: Levels = LEVELS, more: Partial<DrawnQuality> = {}): DrawnQuality => ({
-  preset: 'auto',
-  groups,
-  hardware: null,
-  resolution: { mode: 'native', scale: null, dynamic: false, standard: true },
-  render: { width: 1317, height: 886, scale: 0.5 },
-  ...more,
-})
 
 const said = (quality: DrawnQuality | null, schema = 'trillion3d-stats/3') => ({ schema, quality })
 
