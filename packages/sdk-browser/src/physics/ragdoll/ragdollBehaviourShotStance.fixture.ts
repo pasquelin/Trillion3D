@@ -12,7 +12,6 @@ import {
   centreOf,
   FRONT,
   minus,
-  shoot,
   STEP,
   tipOf,
   tune,
@@ -21,7 +20,7 @@ import {
   wayOf,
 } from './ragdollBehaviour.fixture.ts'
 import { rankOf, yawOf } from './ragdollBehaviourBody.fixture.ts'
-import { after, BULLET, shotBody } from './ragdollBehaviourShot.fixture.ts'
+import { after, BULLET, shotBody, shoot } from './ragdollBehaviourShot.fixture.ts'
 import { solesOf } from './ragdollBehaviourStand.fixture.ts'
 
 /** Its front, the way it aims. */

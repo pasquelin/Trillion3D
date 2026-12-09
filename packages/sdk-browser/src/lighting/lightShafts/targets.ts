@@ -6,6 +6,7 @@ import { createLightShaftHistory, type LightShaftHistory } from './temporalHisto
 import { LIGHT_SHAFT_VIEW } from './wgsl.ts'
 import { LIGHT_SHAFT_TEMPORAL_VIEW } from './temporalWgsl.ts'
 import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
+import { attachmentTexture } from '../../gpu/core/attachmentTexture.ts'
 
 /** The uniform of a draw takes a slot of this many bytes: the offsets of a uniform binding are
  *  multiples of the device's alignment, 256 at most on a default device. */
@@ -27,27 +28,27 @@ export interface LightShaftImages {
 }
 
 function makeImages(device: GPUDevice, texture: Size): LightShaftImages {
-  const usage = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING
   const formats = [LIGHT_SHAFT_FORMAT, LIGHT_SHAFT_FORMAT, LIGHT_SHAFT_MASK_FORMAT]
   const made = formats.map((format, at) =>
-    device.createTexture({
-      label: `Trillion3D light shafts image ${at}`,
-      size: texture,
+    attachmentTexture(
+      device,
+      `Trillion3D light shafts image ${at}`,
       format,
-      usage,
-    }),
+      texture.width,
+      texture.height,
+    ),
   )
   return {
     // Copied: the image's sizes are written over by the next (`lightShaftPassSizes`).
     texture: { width: texture.width, height: texture.height },
-    scratch: [made[0].createView(), made[1].createView()],
-    mask: made[2].createView(),
+    scratch: [made[0].view, made[1].view],
+    mask: made[2].view,
     bytes: formats.reduce(
       (sum, format) => sum + (textureBytesOf({ size: texture, format }) ?? 0),
       0,
     ),
     dispose() {
-      for (const texture of made) retire(device, texture)
+      for (const { texture } of made) retire(device, texture)
     },
   }
 }

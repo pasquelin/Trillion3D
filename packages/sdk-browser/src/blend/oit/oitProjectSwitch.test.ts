@@ -6,13 +6,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { drawnQuad } from '../../frame/backend/drawnQuad.fixture.ts'
-import { quadScene } from '../../frame/backend/testScenes.fixture.ts'
 import { BLEND_SAMPLED_TEXTURES_ALL } from '../../gpu/core/stageLimits.fixture.ts'
 import { flushWebgpuPages } from '../../frame/render/flush.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { blendWorldLanding } from '../growth.ts'
 import { buildBlendPipelines } from '../../frame/prepare/visibilitySteps.ts'
 import { gateCompiles } from '../../lighting/deferred/gatedDevice.fixture.ts'
+import { paneScene } from '../blendItems.fixture.ts'
 
 /** The kit's device binding the ten storage buffers a fragment stage the collect asks, and WebGPU's sixteen sampled textures: the blends'
  *  group holds sixteen, the collect's depth would be a seventeenth (`grantsOit`). */
@@ -25,14 +25,6 @@ const GRANTS = {
 }
 /** The device the barrier's row draws a translucent layer on: `GRANTS` with the async compiles a browser's device has. */
 const SORTING_DEVICE = { ...GRANTS, asyncPipelines: true }
-/** The blend-only quad: one translucent layer, which the sorting collects (as `persistentView.test.ts` makes it). */
-function paneScene() {
-  const scene = quadScene()
-  scene.metadata.primitives[0].pass = 'clustered-blend'
-  scene.material.transparent = true
-  scene.material.opacity = 0.5
-  return scene
-}
 
 test('the project switch written while the session runs builds the programs again with the stage that collects, those in place drawing meanwhile, and draws the view again once they land; turned off, without it', async () => {
   const { rt } = await drawnQuad({}, undefined, GRANTS)

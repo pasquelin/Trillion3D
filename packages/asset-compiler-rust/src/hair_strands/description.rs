@@ -118,6 +118,12 @@ impl Description {
         given(scope, values, width, self.shape()).map_or_else(Vec::new, Given::strands)
     }
 
+    /// The values `values`, `width` numbers each, that are given for the points; none if they are
+    /// given for the strands or not at all (`given`).
+    fn point_values(&self, scope: Scope, values: Vec<f32>, width: usize) -> Vec<f32> {
+        given(scope, values, width, self.shape()).map_or_else(Vec::new, Given::points)
+    }
+
     /// Sets the root coordinates, two numbers for each strand.
     pub(crate) fn set_root_uvs(&mut self, scope: Scope, values: Vec<f32>) {
         self.root_uvs = self.strand_values(scope, values, 2);
@@ -130,12 +136,12 @@ impl Description {
 
     /// Sets the colour of each point, three numbers each.
     pub(crate) fn set_colors(&mut self, scope: Scope, values: Vec<f32>) {
-        self.colors = given(scope, values, 3, self.shape()).map_or_else(Vec::new, Given::points);
+        self.colors = self.point_values(scope, values, 3);
     }
 
     /// Sets the roughness of each point.
     pub(crate) fn set_roughness(&mut self, scope: Scope, values: Vec<f32>) {
-        self.roughness = given(scope, values, 1, self.shape()).map_or_else(Vec::new, Given::points);
+        self.roughness = self.point_values(scope, values, 1);
     }
 
     /// Sets the group name of each strand from `names`, which the scope spreads over the strands: the

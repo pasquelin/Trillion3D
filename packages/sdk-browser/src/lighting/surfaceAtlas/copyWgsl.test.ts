@@ -17,6 +17,19 @@ import { WORD_LIGHT_FORMAT } from '../../gpu/core/lightAtlasFormat.ts'
 
 const RESAMPLE_LIGHTING_WGSL = resampleLightingProgramOf(false, WORD_LIGHT_FORMAT)
 
+/** Asserts that `body` holds each of `statements`, in their order. */
+function inOrder(body: string, statements: string[]) {
+  const at = statements.map((statement) => body.indexOf(statement))
+  assert.ok(
+    at.every((found) => found >= 0),
+    'each statement is there',
+  )
+  assert.deepEqual(
+    at,
+    [...at].sort((a, b) => a - b),
+  )
+}
+
 test('the resolve assembles and reads the surfaces’ words beside their colours', () => {
   assertProgramAssembles(RESOLVE_WGSL, 'resolvePages', 'the capture resolve')
   assert.match(RESOLVE_WGSL, /@group\(0\) @binding\(9\) var capWords:texture_2d_array<u32>;/)
@@ -123,17 +136,12 @@ test('a cloth’s fuzz sends back the albedo of its lobe along the normal at hal
 
 test('the fuzz scales the whole of the diffuse colour — the lobes, the haze and the subsurface colour included — then adds its own', () => {
   const body = RESOLVE_WGSL.slice(RESOLVE_WGSL.indexOf('fn resolvePages'))
-  const statements = [
+  inOrder(body, [
     'var diffuse=(color-color*metal)*emission.w*layers+lobe*layers+haze;',
     'diffuse+=select(transmitted*INVERSE_PI',
     'diffuse=diffuse*fuzzKeep+fuzzAdded;',
     'textureStore(outAlbedo,p,vec4f(sqrt(max(diffuse,vec3f(0.0))),1.0));',
-  ].map((statement) => body.indexOf(statement))
-  assert.ok(statements.every((at) => at >= 0))
-  assert.deepEqual(
-    statements,
-    [...statements].sort((a, b) => a - b),
-  )
+  ])
   // A surface with no fuzz keeps all it has and adds nothing.
   assert.match(body, /var fuzzKeep=1\.0;var fuzzAdded=vec3f\(0\.0\);/)
 })
@@ -168,15 +176,10 @@ test('the light-carrying resample stores the direct and indirect light as soon a
   const body = RESAMPLE_LIGHTING_WGSL.slice(
     RESAMPLE_LIGHTING_WGSL.indexOf('for(var i=0u;i<FACTOR_TILE_WORDS;i++){factors[i]'),
   )
-  const statements = [
+  inOrder(body, [
     'textureStore(outDirect,at,vec4u(packLight(direct)',
     'textureStore(outIndirect,at,vec4u(packLight(indirect)',
     'atomicAnd(&keptFactors[i],factors[i])',
     'framesSum[lane]=frames;',
-  ].map((statement) => body.indexOf(statement))
-  assert.ok(statements.every((at) => at >= 0))
-  assert.deepEqual(
-    statements,
-    [...statements].sort((a, b) => a - b),
-  )
+  ])
 })

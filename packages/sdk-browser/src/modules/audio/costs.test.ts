@@ -5,8 +5,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import type { Sound } from '../../../../sdk-core/src/modules/audio/sound.ts'
-import { audioWorld } from './audioWorld.fixture.ts'
-import { seconds } from './fakeAudio.fixture.ts'
+import { audioWorld, loopingAt } from './audioWorld.fixture.ts'
 
 /** The world's sound, its methods counted where `names` says. */
 function counted(world: ReturnType<typeof audioWorld>, ...names: string[]) {
@@ -21,11 +20,7 @@ function counted(world: ReturnType<typeof audioWorld>, ...names: string[]) {
 
 /** `count` looping sounds in a row ahead of the camera. */
 function row(count: number) {
-  return Array.from({ length: count }, (_, k) => {
-    const sound = object.sound(seconds(4), { loop: true })
-    sound.position.set(k, 0, -5)
-    return sound
-  })
+  return Array.from({ length: count }, (_, k) => loopingAt([k, 0, -5]))
 }
 
 test("a frame reads each audio volume's place once, however many sounds it hears", async () => {
@@ -78,8 +73,7 @@ test("the listener's level is written to its master alone, no voice heard again 
 
 test('a Doppler shift lasting many frames arms one timer to bring the pitch back', async () => {
   const world = audioWorld()
-  const sound = object.sound(seconds(4), { loop: true, doppler: 1 })
-  sound.position.set(0, 0, -30)
+  const sound = loopingAt([0, 0, -30], { doppler: 1 })
   world.add(sound)
   await world.settled()
   world.frame()

@@ -53,6 +53,10 @@ export const mipSize = (size: number, level: number) => Math.max(1, size >>> Mat
 /** The exponent of the greatest power of two not over the integer `v`; 0 gives -1. */
 export const floorLog2 = (v: number) => bitLength(v) - 1
 
+/** The levels of a full mip chain whose base side is `side`, 1 to 2³² − 1: down to one texel,
+ *  `1 + floor(log2(side))`. */
+export const mipCount = (side: number) => floorLog2(side) + 1
+
 /** Whether `width` × `height` is an image size: two safe integers of one or more. */
 export const isImageSize = (width: number, height: number) =>
   Number.isSafeInteger(width) && Number.isSafeInteger(height) && width >= 1 && height >= 1

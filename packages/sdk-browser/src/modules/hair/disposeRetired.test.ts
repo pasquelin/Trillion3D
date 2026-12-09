@@ -113,11 +113,17 @@ test('the curve raster given back holds none of what its groups named', async ()
   assert.equal(curves.output, undefined, 'the raster still held, drawing nothing')
 })
 
-test('the debug lines pass every instrument draws its text with is retired with the image that may name it', () => {
+/** The debug lines' pass made on a fake device. */
+function debugLines() {
   installGpuGlobals()
   const gpu = fakeDevice()
   const device = gpu.device as unknown as GPUDevice
   const lines = createDebugLinesGpu(device, NO_GATE)
+  return { gpu, device, lines }
+}
+
+test('the debug lines pass every instrument draws its text with is retired with the image that may name it', () => {
+  const { gpu, device, lines } = debugLines()
   const made = gpu.buffers.length
   assert.ok(made > 0, 'its buffers made with it')
   openEncoder(device, () => device.createCommandEncoder())
@@ -128,10 +134,7 @@ test('the debug lines pass every instrument draws its text with is retired with 
 })
 
 test('the debug lines and panels given back where the owner holds no device go at once', () => {
-  installGpuGlobals()
-  const gpu = fakeDevice()
-  const device = gpu.device as unknown as GPUDevice
-  const lines = createDebugLinesGpu(device, NO_GATE)
+  const { gpu, device, lines } = debugLines()
   const panels = createDebugPanelsGpu(device, NO_GATE)
   const made = gpu.buffers.length
   openEncoder(device, () => device.createCommandEncoder())

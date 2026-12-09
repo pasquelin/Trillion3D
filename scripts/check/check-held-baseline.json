@@ -141,6 +141,7 @@
   "packages/sdk-browser/src/physics/physicsWorker.ts:water": "The physics worker's water: the one declared water spec, replaced or removed by the next `set`, in the worker's heap.",
   "packages/sdk-browser/src/placement/tree/treeLeaves.ts:copiesKernels": "The copies' leaves kernels, made once for the page: each kernel is held per device weakly (`oncePerDevice`), naming no session.",
   "packages/sdk-browser/src/post/finish/grain.ts:cached": "The grain's texels and decode, computed once from constants.",
+  "packages/sdk-browser/src/post/taa/historyShape.ts:FORMATS": "The history's texture format names, one record for each of the few choices (packed or core, then the luma's form), held so `sameShape` compares them by identity: strings only, no device or session object.",
   "packages/sdk-browser/src/post/taa/frame.ts:historyTerms": "Numbers, flags and the module's own settings record (`settings`), resolved in place.",
   "packages/sdk-browser/src/session/host/debugMode.ts:debugCadence": "The debug mode's cadence (`createCadence`): each session's cadence follows it and is taken off at `disposeTiming` (`detach`).",
   "packages/sdk-browser/src/session/host/debugMode.ts:releaseDebug": "The page's debug ask on the page's own cadence (`debugCadence`), let go when debug turns off.",
@@ -172,5 +173,6 @@
   "packages/sdk-core/src/world/light/lightProfile.ts:read": "A `weakValues` table: its keys are the profiles' ids (strings), its values WeakRefs taken out as they are collected.",
   "packages/sdk-core/src/world/material/graph/collections.ts:channels": "Parameter collections are page-wide by name, each the page's until disposed; the graphs that read one are held through WeakRefs, each reader taken out as its graph is collected (`gone`).",
   "packages/sdk-core/src/world/material/lightPatternMaterial.ts:ALIVE": "A `weakValues` table: its keys are the materials' ids (strings), its values WeakRefs taken out as they are collected.",
-  "packages/sdk-core/src/world/object/instances.ts:modelInstancing": "place is an arrow set by answerModelInstances that closes over nothing but the ModelInstances class: it names no world."
+  "packages/sdk-core/src/world/object/instances.ts:modelInstancing": "place is an arrow set by answerModelInstances that closes over nothing but the ModelInstances class: it names no world.",
+  "packages/sdk-browser/src/modules/planarReflections/held.ts:imageSpec": "The planar reflection image's texture description, made at the first image: a label, a format and usage bits, constants that name no device nor session."
 }

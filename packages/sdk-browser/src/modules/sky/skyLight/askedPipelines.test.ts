@@ -94,15 +94,21 @@ function compile() {
 
 const settled = () => new Promise((resolve) => setImmediate(resolve))
 
-test('the programs started after the first image are told once they all settled, landed or refused; those asked before it never', async () => {
+/** Programs asked on a gated device by a caller told of their settling, the times it was told. */
+function telling() {
   const { device } = gatedDevice()
-  let told = 0
+  const told = { count: 0 }
   const made = askedPipelines(
     device,
     () => {},
     true,
-    () => told++,
+    () => told.count++,
   )
+  return { device, made, told }
+}
+
+test('the programs started after the first image are told once they all settled, landed or refused; those asked before it never', async () => {
+  const { device, made, told } = telling()
   const asked = compile()
   made.compiled(asked.pipeline)
   noteFirstImage(device)
@@ -112,26 +118,19 @@ test('the programs started after the first image are told once they all settled,
   asked.land()
   first.land()
   await settled()
-  assert.equal(told, 0, 'one still compiles: no view drawn for them yet')
+  assert.equal(told.count, 0, 'one still compiles: no view drawn for them yet')
   second.refuse()
   await settled()
-  assert.equal(told, 1, 'all settled: told once, every view drawn again')
+  assert.equal(told.count, 1, 'all settled: told once, every view drawn again')
   const later = compile()
   made.compiled(later.pipeline)
   later.land()
   await settled()
-  assert.equal(told, 2, 'one started later: told as it lands')
+  assert.equal(told.count, 2, 'one started later: told as it lands')
 })
 
 test('a group of programs wholly refused tells nothing — its passes draw on as they drew while it compiled —; one that lands later is told', async () => {
-  const { device } = gatedDevice()
-  let told = 0
-  const made = askedPipelines(
-    device,
-    () => {},
-    true,
-    () => told++,
-  )
+  const { device, made, told } = telling()
   noteFirstImage(device)
   const [first, second] = [compile(), compile()]
   made.compiled(first.pipeline)
@@ -139,12 +138,12 @@ test('a group of programs wholly refused tells nothing — its passes draw on as
   first.refuse()
   second.refuse()
   await settled()
-  assert.equal(told, 0, 'refused, all: no view drawn for nothing')
+  assert.equal(told.count, 0, 'refused, all: no view drawn for nothing')
   const later = compile()
   made.compiled(later.pipeline)
   later.land()
   await settled()
-  assert.equal(told, 1, 'a landing is told')
+  assert.equal(told.count, 1, 'a landing is told')
 })
 
 test("a program started after the first image holds no frame, and a page's read waits for it: a flush ends on the image drawn with it", async () => {

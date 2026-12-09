@@ -9,14 +9,8 @@ import {
   axisAngleQuaternion,
   rotateByQuaternion,
 } from '../../../../math/src/quaternion/quaternion.ts'
-
-/** Where a point `p` of `pool`'s frame stands in the world: from its anchor in world space, in its
- *  emitter's frame in local space. */
-function worldOf(pool: ParticlePool, p: readonly number[]) {
-  if (pool.space === 'world') return p.map((x, axis) => x + pool.anchor[axis])
-  const turned = rotateByQuaternion(new Float64Array(3), pool.orientation, p[0], p[1], p[2])
-  return [...turned].map((x, axis) => x + pool.origin[axis])
-}
+import { near } from '../../../../math/src/float/near.fixture.ts'
+import { worldOf } from './poolFrame.fixture.ts'
 
 /** `p` moved by the pool's move still owed to the renderer (`ParticlePool.reframe`): `turn` alone
  *  for a velocity. */
@@ -25,9 +19,6 @@ function moved(pool: ParticlePool, p: readonly number[], velocity = false) {
   const turned = rotateByQuaternion(new Float64Array(3), turn, p[0], p[1], p[2])
   return [...turned].map((x, axis) => x + (velocity ? 0 : shift[axis]))
 }
-
-const near = (a: readonly number[], b: readonly number[], what: string) =>
-  a.forEach((x, axis) => assert.ok(Math.abs(x - b[axis]) < 1e-9, `${what}: ${a} against ${b}`))
 
 test('a space switched leaves every particle where it stands, however many switches are owed', () => {
   const axis = [0.3, 1, -0.2].map((x) => x / Math.hypot(0.3, 1, -0.2))

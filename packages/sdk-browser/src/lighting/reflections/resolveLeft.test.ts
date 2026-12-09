@@ -11,7 +11,7 @@ import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { REFLECTION_MOVERS_WGSL } from './moversWgsl.ts'
 import { REFLECTION_RESOLVE_WGSL } from './resolveWgsl.ts'
 import { REFLECTION_TEXEL_WGSL } from './texelWgsl.ts'
-import { reconstruction, RESOLVE_SCOPE } from './resolveRun.fixture.ts'
+import { CHECKER, reconstruction, RESOLVE_SCOPE } from './resolveRun.fixture.ts'
 
 type Words = number[]
 const texels = shaderRun<{
@@ -114,19 +114,7 @@ function resolvedOver(coord: number[], went: number[][], scope: object, listed =
 /** The pixel `coord` of a checkerboard (blocks two pixels across, one down, each block's jitter pixel its left one), a true mirror's,
  *  which reconstructs nothing; `over`, what an image says otherwise. */
 const checker = (coord: number[], went: number[][], listed = true, over: object = {}) =>
-  resolvedOver(
-    coord,
-    went,
-    {
-      surfaceTopAt: () => [0, 0, 1, 0],
-      lobeAlpha: () => 0,
-      reflectionBlock: () => [2, 1],
-      reflectionPickedPixel: (g: number[]) => [g[0]! * 2, g[1]!],
-      reflectionDone: () => false,
-      ...over,
-    },
-    listed,
-  )
+  resolvedOver(coord, went, { ...CHECKER, ...over }, listed)
 
 test('a pixel is told so where its own ray went through a place a mover left, or a neighbour’s ray it borrows; the jitter pixel by its own alone; its light as it was', () => {
   // The jitter pixel (4, 3) weighs its block's texel (2, 3) alone.

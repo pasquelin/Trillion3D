@@ -1,7 +1,7 @@
 //! Properties a Unity project declares and that the driver must read as-is: a
 //! material's alpha mode, a texture's import settings, and the report of the driver
 //! that read a model. Instance and mesh cases are in `instances.rs`.
-use super::project::{cube, instance_of, mat, material_named, white_mat, UnityProject};
+use super::project::{cube, instance_of, mat, white_mat, UnityProject};
 use super::*;
 
 /// GUID of the model of each case.
@@ -35,7 +35,7 @@ fn an_opaque_material_stays_opaque_whatever_the_alpha_of_its_colour() {
     );
     project.scene(&cube(100, "Boite", guid));
     let (_, gltf) = project.compile("unity-opaque").prepared("unity");
-    let plein = material_named(&gltf, "Plein");
+    let plein = material(&gltf, "Plein");
     assert_eq!(
         plein["alphaMode"],
         Value::Null,
@@ -85,11 +85,11 @@ fn the_surface_type_of_an_hdrp_material_declares_its_alpha_mode() {
         cube(300, "Mur", plein)
     ));
     let (_, gltf) = project.compile("unity-surface-type").prepared("unity");
-    assert_eq!(material_named(&gltf, "Fondu")["alphaMode"], "BLEND");
-    assert_eq!(material_named(&gltf, "Masque")["alphaMode"], "MASK");
-    assert_eq!(material_named(&gltf, "Masque")["alphaCutoff"], json!(0.3));
+    assert_eq!(material(&gltf, "Fondu")["alphaMode"], "BLEND");
+    assert_eq!(material(&gltf, "Masque")["alphaMode"], "MASK");
+    assert_eq!(material(&gltf, "Masque")["alphaCutoff"], json!(0.3));
     assert_eq!(
-        material_named(&gltf, "Plein")["alphaMode"],
+        material(&gltf, "Plein")["alphaMode"],
         Value::Null,
         "neither `_Mode` nor `_SurfaceType`: the material is opaque"
     );

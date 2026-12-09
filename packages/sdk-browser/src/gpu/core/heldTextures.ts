@@ -1,3 +1,4 @@
+import { entryOf } from '../../../../math/src/sequence/counts.ts'
 import { ledgerAdmitted } from './deviceLedger.ts'
 import { retire } from './frameRetire.ts'
 import { countingAllocator, gpuAllocator, type ResourceAllocator } from './resourceAllocator.ts'
@@ -49,10 +50,9 @@ const answers = new WeakMap<HeldSet, { readonly resources: HeldSet }>()
  *  the parts of its key with `held.key` in place hands back where they are the same, its ask — the key, the options, the
  *  closures that would make the set — not made. */
 export function heldAnswer<T extends HeldSet>(held: T): { resources?: T; why?: string } {
-  let answer = answers.get(held)
-  if (!answer) answers.set(held, (answer = { resources: held }))
-  return answer as { resources: T }
+  return entryOf(answers, held, answerOf) as { resources: T }
 }
+const answerOf = (resources: HeldSet) => ({ resources })
 
 /** Whether the key `held` was made for is `key`, part by part, compared in place. */
 function sameKey(held: readonly unknown[], key: readonly unknown[]) {

@@ -18,9 +18,9 @@
 // returning `far`: the background next to it loses its box); one taken by its vector alone
 // (`otherSurface` returning `differs`: the far texel's own pixels lose theirs).
 import test from 'node:test'
+import { FIELD_OFF, passView } from './passView.fixture.ts'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { historySampleLaws } from './historyWgsl.ts'
 import { taaResolveShader } from './resolveWgsl.ts'
 import { SIDE, gridTexture } from './gridTexture.fixture.ts'
 
@@ -71,41 +71,11 @@ const ALIKE: Motion = { vector: () => LEFT, edge: () => 1 }
 /** Nothing moves. */
 const NONE: Motion = { vector: () => STILL, edge: () => 1 }
 
-const LAWS = historySampleLaws(1)
-/** What the reprojection field reads, never called: the field is off (`view.fraction.w`). */
-const FIELD_OFF = Object.fromEntries(
-  [
-    'decodeReprojectionOffset',
-    'decodeReprojectionBoundary',
-    'historyWithinBoundary',
-    'decodeReprojectionJacobian',
-    'reprojectionUpscale',
-    'screenVelocity',
-  ].map((name) => [
-    name,
-    () => {
-      throw new Error(`${name}: the field is off`)
-    },
-  ]),
-)
-
 /** The pass's uniform: the grid's sizes, the history's laws, the shading grid of step 1, the jitter
  *  `jitter` across (render pixels the pixels lie past their texels' samples), whether surfaces may
  *  move apart (`layers.z`); every other field none. */
 const viewOf = (apart: number, jitter: number) =>
-  new Proxy<Record<string, number[]>>(
-    {
-      viewport: [SIDE, SIDE, 1 / SIDE, 1 / SIDE],
-      render: [SIDE, SIDE, 1 / SIDE, 1 / SIDE],
-      jitter: [jitter, 0, 0, 0],
-      history: [LAWS.samples, LAWS.hysteresis, LAWS.rejectedDrop, LAWS.movingDrop],
-      fraction: [LAWS.speedInverse, 1, 0, 0],
-      shadingStep: [1, 1, SIDE, SIDE],
-      preExposure: [1, 1, 0, 0],
-      layers: [0, 0, apart, 0],
-    },
-    { get: (fields, name: string) => fields[name] ?? [0, 0, 0, 0] },
-  )
+  passView([SIDE, SIDE], [SIDE, SIDE], { jitter: [jitter, 0, 0, 0], layers: [0, 0, apart, 0] })
 
 type Update = {
   resolve: (wg: number[], lane: number) => void

@@ -8,6 +8,7 @@ import { collectClusterPages } from '../../geometry/selection/collect.ts'
 import { openPacked } from '../../geometry/dag/pack/pack.fixture.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { transparentDraws } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import type { EngineContext, Engine } from '../../session/engine/types.ts'
 import type { ClusterManifest } from '../../../../sdk-core/src/contracts/geometry.ts'
 import {
@@ -22,6 +23,9 @@ import { graphDraws, type DrawAssociations } from '../../geometry/selection/draw
 import type { PageSurface } from '../../geometry/pages/surface.ts'
 import { createTextureCaches } from '../../materials/texture/textureCaches.ts'
 import { createPageCache } from '../../geometry/streaming/pageCache.ts'
+import { disposeWebgpuPages } from '../io/metrics.ts'
+import type { WebgpuPagesRuntime } from './runtime.ts'
+import { translationList } from '../../../../math/src/matrix/matrix4.fixture.ts'
 
 /** The red quad with its two root clusters, as the WebGPU tests hand it to the backend. */
 /** `scene` with the sources of its graph's drawn nodes, as a session is handed them. */
@@ -140,7 +144,7 @@ export const SHADOW_LIMITS = {
   minUniformBufferOffsetAlignment: 256,
 }
 /** A pose `x` metres along the X axis. */
-export const along = (x: number) => Float32Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1)
+export const along = (x: number) => Float32Array.from(translationList(x))
 
 export function camera() {
   const cam = frontCamera()
@@ -154,6 +158,26 @@ export async function flushedImage(backend: Pick<Engine, 'render' | 'flush'>, ca
   backend.render(cam)
   await backend.flush()
 }
+
+/** One pose under the GPU cut (#1483): drawn and flushed — its readback, cut under the poses in
+ *  place, adopted —, then drawn again, `draws` holding that image's draws alone. */
+export async function imageAfterReadback(
+  backend: Pick<Engine, 'render' | 'flush'>,
+  cam: ReturnType<typeof camera>,
+  draws: unknown[],
+) {
+  await flushedImage(backend, cam)
+  draws.length = 0
+  backend.render(cam)
+}
+
+/** The triangles the transparent draws among `draws` drew, `draws` emptied: the instance count the
+ *  cut writes, the encode plan the same from one image to the next. */
+export const transparentTriangles = (draws: Parameters<typeof transparentDraws>[0][number][]) =>
+  transparentDraws(draws.splice(0, draws.length)).reduce(
+    (sum, draw) => sum + (draw.vertexCount * (draw.instanceCount ?? 0)) / 3,
+    0,
+  )
 
 /** Renders the front view: both quad clusters are drawn, two triangles in all. */
 export function assertBothQuadPagesDrawn(
@@ -172,6 +196,18 @@ export function disposeQuadRun(
   backend.dispose()
   fixture.geometry.dispose()
   fixture.material.dispose()
+}
+
+/** Closes a runtime and the quad it was made of: its close begun, the quad released meanwhile, the
+ *  close awaited. */
+export async function disposeRuntimeRun(
+  rt: WebgpuPagesRuntime,
+  scene: { geometry: Geometry; material: PageSurface },
+) {
+  const closing = disposeWebgpuPages(rt)
+  scene.geometry.dispose()
+  scene.material.dispose()
+  await closing
 }
 
 export function mixedBinScene() {

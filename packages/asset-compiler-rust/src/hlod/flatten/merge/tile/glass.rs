@@ -2,48 +2,20 @@
 //! before the opaque core it wraps bakes each channel at the share the pane covers, the core's at
 //! the rest — a frosted pane at the share its roughness covers —; and the approximation's capture
 //! bakes them alike (`capture`).
+use super::square::{laid, piece, square_at, Square, CORNERS};
 use super::{baked, Behind, Read};
-use crate::hlod::flatten::bake::sources::{Library, Piece};
+use crate::hlod::flatten::bake::sources::Library;
 use crate::hlod::flatten::bake::Maps;
 use serde_json::{json, Value};
 use std::fs;
-use trillion3d_page_codec::encode::Attribute;
-use trillion3d_page_codec::{FLAG_NORMAL, FLAG_UV};
 
 mod capture;
 
 /// The side of the entry's tile, in texels.
 const SIZE: usize = 8;
-/// A square a metre wide, `x` along `u` and `y` along `v`: its corners and triangles.
-const CORNERS: [[f32; 2]; 4] = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
-const INDICES: [u32; 6] = [0, 1, 2, 0, 2, 3];
-
-/// The square at height `z`, its normal up: its positions and what it carries.
-fn square(z: f32) -> (Vec<f32>, [Attribute; 2]) {
-    let positions = CORNERS.iter().flat_map(|&[x, y]| [x, y, z]).collect();
-    let carried = [
-        Attribute {
-            flag: FLAG_UV,
-            width: 2,
-            values: CORNERS.concat(),
-        },
-        Attribute {
-            flag: FLAG_NORMAL,
-            width: 3,
-            values: [0.0, 0.0, 1.0].repeat(4),
-        },
-    ];
-    (positions, carried)
-}
-
-/// The square `square` wearing `material`.
-fn piece(material: u64, (positions, carried): &(Vec<f32>, [Attribute; 2])) -> Piece<'_> {
-    Piece {
-        material: Some(material),
-        positions,
-        carried,
-        indices: &INDICES,
-    }
+/// The square at height `z`, its coordinates its own corners: its positions and what it carries.
+fn square(z: f32) -> Square {
+    square_at([0.0, 0.0, z], CORNERS.concat())
 }
 
 /// The materials of a pane, `pane`, and of the tower's core behind it — (0.08, 0.09, 0.10),
@@ -82,11 +54,8 @@ fn frosted_pane(glow: [f64; 3]) -> Value {
 fn merged(library: &Library, maps: Maps) -> super::Baked {
     let (pane, core) = (square(0.5), square(0.0));
     let behind = Behind::of([piece(0, &pane), piece(1, &core)], library);
-    let laid: Vec<[[f64; 2]; 3]> = (INDICES.as_chunks::<3>().0.iter())
-        .map(|t| t.map(|v| CORNERS[v as usize].map(f64::from)))
-        .collect();
     let read = Read::Behind(&behind, behind.slots([0]));
-    baked(read, &laid, (SIZE, maps), library).expect("the merge's bake")
+    baked(read, &laid(), (SIZE, maps), library).expect("the merge's bake")
 }
 
 /// A byte of an sRGB colour, linear.

@@ -110,6 +110,30 @@ test('the scene colour packs each channel as its format rounds toward zero, and 
   ])
 })
 
+/** `value` cut toward zero to a float of `m` mantissa bits. */
+const cutTo = (value: number, m: number) => {
+  const step = 2 ** (Math.floor(Math.log2(value)) - m)
+  return Math.floor(value / step) * step
+}
+
+/** That each channel's mean over `draws` draws, `means`, is the channel of `colour` to one share of
+ *  a step of a float of `bits` mantissa bits; `what` opens the messages. */
+function averages(
+  means: readonly number[],
+  colour: readonly number[],
+  bits: readonly number[],
+  draws: number,
+  what: string,
+) {
+  colour.forEach((value, c) => {
+    const step = 2 ** (Math.floor(Math.log2(value)) - bits[c])
+    assert.ok(
+      Math.abs(means[c] - value) <= (step / draws) * 1.001,
+      `${what}channel ${c} of ${colour}: ${means[c]} against ${value}`,
+    )
+  })
+}
+
 // A float target rounds toward zero: the dither adds a draw of its step, so the rounding averages to
 // the value. The draws here are the 1024 equal shares of [0, 1), the target's rounding is made in
 // the test, and the mean of the rounded values must be the value to one share of a step.
@@ -120,11 +144,6 @@ test('the dither of a float target makes its rounding toward zero average to the
   // The mantissa bits of an 11-11-10 float, red and green six, blue five: `2^-bits` each.
   const bits = [6, 6, 5]
   const errors = bits.map((b) => 2 ** -b)
-  /** `value` rounded toward zero to a float of `m` mantissa bits. */
-  const truncated = (value: number, m: number) => {
-    const step = 2 ** (Math.floor(Math.log2(value)) - m)
-    return Math.floor(value / step) * step
-  }
   const draws = 1024
   for (const colour of [
     [0.3, 17.25, 3],
@@ -134,15 +153,9 @@ test('the dither of a float target makes its rounding toward zero average to the
     const means = [0, 0, 0]
     for (let i = 0; i < draws; i++)
       ditherFloat(colour, (i + 0.5) / draws, errors).forEach((value, c) => {
-        means[c] += truncated(value, bits[c]) / draws
+        means[c] += cutTo(value, bits[c]) / draws
       })
-    colour.forEach((value, c) => {
-      const step = 2 ** (Math.floor(Math.log2(value)) - bits[c])
-      assert.ok(
-        Math.abs(means[c] - value) <= (step / draws) * 1.001,
-        `channel ${c} of ${colour}: ${means[c]} against ${value}`,
-      )
-    })
+    averages(means, colour, bits, draws, '')
   }
 })
 
@@ -178,12 +191,6 @@ test('the dither of a normalised target makes its rounding to the nearest code a
   }
 })
 
-/** `value` cut toward zero to a float of `m` mantissa bits. */
-const cutTo = (value: number, m: number) => {
-  const step = 2 ** (Math.floor(Math.log2(value)) - m)
-  return Math.floor(value / step) * step
-}
-
 // WGSL leaves the rounding of a conversion to a narrower float to the device: a colour rounded into
 // a float target is cut to the target's bits before its store, so every device stores the value it
 // is handed. The cut is the rounding toward zero the dither is made for: it still averages to the
@@ -212,13 +219,7 @@ test('a colour rounded into a float target is handed to it with the target’s b
           )
           means[c] += value / draws
         })
-      colour.forEach((value, c) => {
-        const step = 2 ** (Math.floor(Math.log2(value)) - bits[c])
-        assert.ok(
-          Math.abs(means[c] - value) <= (step / draws) * 1.001,
-          `${format}, channel ${c} of ${colour}: ${means[c]} against ${value}`,
-        )
-      })
+      averages(means, colour, bits, draws, `${format}, `)
     }
   }
 })

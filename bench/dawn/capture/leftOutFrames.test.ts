@@ -6,7 +6,7 @@
 // pause of display frames.
 // Mutants, each red here: `drawFrame` giving one display frame alone (its `tickClock` loop taken
 // out: fifty segments draw 13 images); giving more at a standing clock (`clock.frozen` unread).
-import test, { type TestContext } from 'node:test'
+import test from 'node:test'
 import assert from 'node:assert/strict'
 import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 import {
@@ -20,6 +20,7 @@ import {
 import { imagesPlayed } from '../runs/shots.ts'
 import { idleGpu } from './idleGpu.fixture.ts'
 import { frameWorld } from './frameWorld.fixture.ts'
+import { envFor } from '../env.fixture.ts'
 
 /** The pace at its slowest on a 120 Hz display: 11 refreshes, a frame begun half a refresh
  *  sooner left out (`framePace.ts` `slowest`, `capRule.ts` `tooSoon`). */
@@ -43,18 +44,6 @@ function pacedRig(spacing: number) {
   return { rig: { browser, gpu, world } as unknown as FrameRig, drawn, given }
 }
 
-/** The run's step for the test (`BENCH_FIXED_STEP_MS`, a deterministic play; none a timed one),
- *  given back after it. */
-function onStep(t: TestContext, ms: number | null) {
-  const kept = process.env.BENCH_FIXED_STEP_MS
-  if (ms === null) delete process.env.BENCH_FIXED_STEP_MS
-  else process.env.BENCH_FIXED_STEP_MS = String(ms)
-  t.after(() => {
-    if (kept === undefined) delete process.env.BENCH_FIXED_STEP_MS
-    else process.env.BENCH_FIXED_STEP_MS = kept
-  })
-}
-
 /** Fifty capture segments of 3 display frames at 25 ms, each played as `play.ts` plays it: their
  *  frames' records, and the rig. */
 async function fiftySegments() {
@@ -68,7 +57,7 @@ async function fiftySegments() {
 }
 
 test('a deterministic segment of 3 display frames at 25 ms is one image, whatever its loop leaves out', async (t) => {
-  onStep(t, REFRESH_MS * 3)
+  envFor(t, 'BENCH_FIXED_STEP_MS', String(REFRESH_MS * 3))
   const { records, drawn, given } = await fiftySegments()
   assert.equal(records.length, 50, 'one frame a segment')
   assert.equal(records.filter((record) => record.drawn).length, 50, 'each drew its image')
@@ -79,7 +68,7 @@ test('a deterministic segment of 3 display frames at 25 ms is one image, whateve
 })
 
 test('a timed play keeps the display frames its loop leaves out: they are what it measures', async (t) => {
-  onStep(t, null)
+  envFor(t, 'BENCH_FIXED_STEP_MS', undefined)
   const { records, drawn, given } = await fiftySegments()
   assert.equal(given.frames, 50)
   assert.equal(drawn.length, 13, 'every fourth frame drawn')
@@ -87,7 +76,7 @@ test('a timed play keeps the display frames its loop leaves out: they are what i
 })
 
 test('a standing clock gives no frame more; a loop that never draws is given a pause of them', async (t) => {
-  onStep(t, REFRESH_MS)
+  envFor(t, 'BENCH_FIXED_STEP_MS', String(REFRESH_MS))
   const standing = pacedRig(PACE_MS)
   const clock = createClock()
   clock.frozen = true

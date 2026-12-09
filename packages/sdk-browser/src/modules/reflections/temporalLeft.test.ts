@@ -12,6 +12,7 @@ import { type Stored, temporalPixelOf } from './temporalPixel.fixture.ts'
 import { hitScope, orthoView, runScope } from './temporalRun.fixture.ts'
 import { REFLECTION_TEMPORAL_WINDOW_WGSL } from './temporalWindowWgsl.ts'
 import { REFLECTION_TEXEL_WGSL } from '../../lighting/reflections/texelWgsl.ts'
+import { near } from '../../../../math/src/float/near.fixture.ts'
 
 /** The depth of the mirror, a plane z = 0 facing +z, in the last view. */
 const DEPTH = 10
@@ -39,20 +40,15 @@ function stored({
   mover = true,
   motion = STILL,
 }: Run): Stored & { asked: number } {
-  const HISTORY = {}
   let asked = 0
   const pixel = temporalPixelOf(rough, {
-    ...runScope(HISTORY, orthoView(false, DEPTH), word),
-    textureLoad: (texture: object) =>
-      texture === HISTORY ? [0.45, 1, 0, 11, DEPTH, mover] : [0, 0, 0, 0],
+    ...runScope([0.45, 1, 0, 11, DEPTH, mover], orthoView(false, DEPTH), { word }),
     ...hitScope(motion),
     temporalLeftAround: () => (asked++, left),
   })
   return { ...pixel, asked }
 }
 
-const near = (a: number, b: number, what: string) =>
-  assert.ok(Math.abs(a - b) < 1e-9, `${what}: ${a} against ${b}`)
 /** The history kept, its eleven images and this one, its mark with it where it had one. */
 const kept = (pixel: Stored, mover: boolean, what: string) => {
   assert.deepEqual([pixel.count, pixel.mover], [12, mover], what)

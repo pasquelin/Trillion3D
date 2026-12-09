@@ -12,6 +12,7 @@ import { onView } from '../backend/state/viewSwitch.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { VIEW_ROLE } from '../../diagnostic/why/names.ts'
 import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
+import { attachmentTexture } from '../../gpu/core/attachmentTexture.ts'
 
 /**
  * THE PRIMED PYRAMID'S OWN: a view that holds nothing but what a small depth-only draw needs — a
@@ -100,22 +101,20 @@ function makePrime(
   rasters: GraphRasters,
 ): Prime {
   const view = createWebgpuView(width, height, { role: VIEW_ROLE.aside })
-  const usage = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING
-  const depth = device.createTexture({
-    label: 'Trillion3D primed depth',
-    size: { width, height },
-    format: DEPTH_FORMAT,
-    usage,
-  })
+  const primed = attachmentTexture(device, 'Trillion3D primed depth', DEPTH_FORMAT, width, height)
+  const depth = primed.texture
   // The identifiers are written by the export of the visibility buffer, a compute pass.
   const ids = device.createTexture({
     label: 'Trillion3D primed visibility',
     size: { width, height },
     format: 'r32uint',
-    usage: usage | GPUTextureUsage.STORAGE_BINDING,
+    usage:
+      GPUTextureUsage.RENDER_ATTACHMENT |
+      GPUTextureUsage.TEXTURE_BINDING |
+      GPUTextureUsage.STORAGE_BINDING,
   })
   view.gpu.depthTexture = depth
-  view.gpu.depthView = depth.createView()
+  view.gpu.depthView = primed.view
   view.gpu.allocatedSize = [width, height]
   view.gpu.targetSize = [width, height]
   // Drawn as the image it stands for, no render scale between them (`renderPixelRatio`).

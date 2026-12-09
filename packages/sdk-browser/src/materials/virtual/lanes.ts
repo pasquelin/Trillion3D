@@ -23,7 +23,7 @@ type TileLanesOptions = {
 }
 
 /** The shape of the pool of `lane` at `layers` layers. */
-const poolShape = (
+export const poolShape = (
   kind: 'color' | 'data',
   encoding: PoolEncoding,
   lane: PoolLane,

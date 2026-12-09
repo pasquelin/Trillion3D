@@ -1,7 +1,9 @@
 import { saturate } from '../../../../math/src/scalar/reals.ts'
 import {
+  copyVector3,
   length3,
   lengthVector3,
+  transformAffinePoint,
   transformDirectionRow,
   transformPointRow,
 } from '../../../../math/src/vector/vector.ts'
@@ -36,24 +38,18 @@ export interface RestBody {
   readonly length: number
 }
 
-/** The point `p` carried by the column-major affine matrix `m`. */
-const point = (
-  m: ArrayLike<number>,
-  p: readonly [number, number, number],
-): [number, number, number] => [
-  m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12],
-  m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13],
-  m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14],
-]
+/** The point `p` carried by the column-major affine matrix `m`, in a fresh tuple. */
+const point = (m: ArrayLike<number>, [x, y, z]: readonly [number, number, number]) =>
+  transformAffinePoint<[number, number, number]>([0, 0, 0], m, x, y, z)
 
-/** The vector `v` carried by the linear part of `m`. */
+/** The vector `v` carried by the linear part of `m` (`transformDirectionRow`). */
 const vector = (
   m: ArrayLike<number>,
-  v: readonly [number, number, number],
+  [x, y, z]: readonly [number, number, number],
 ): [number, number, number] => [
-  m[0] * v[0] + m[4] * v[1] + m[8] * v[2],
-  m[1] * v[0] + m[5] * v[1] + m[9] * v[2],
-  m[2] * v[0] + m[6] * v[1] + m[10] * v[2],
+  transformDirectionRow(m, 0, x, y, z),
+  transformDirectionRow(m, 1, x, y, z),
+  transformDirectionRow(m, 2, x, y, z),
 ]
 
 /** The body of a sphere of `radius` at `center` in the space of its bone, in the mesh's rest pose: `restBone`, the
@@ -154,9 +150,7 @@ export function writeLightDirection(
   angleHalf: number,
   minVisibilityHalf: number,
 ) {
-  floats[at] = direction[0]
-  floats[at + 1] = direction[1]
-  floats[at + 2] = direction[2]
+  copyVector3(floats, direction, at)
   words[at + 3] = (angleHalf | (minVisibilityHalf << 16)) >>> 0
 }
 

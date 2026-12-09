@@ -79,21 +79,22 @@ test('every typed write of every owner’s field is refused as a write by name r
   assert.ok(tried >= 500, `${tried} values tried`)
 })
 
-test('a value is checked once a write: typed, by name or given to its maker', () => {
+/** The reads of `key` a write makes of a value `made` makes afresh for it. */
+const readsOf = (made: () => object, key: string) => (write: (value: never) => void) => {
   let reads = 0
+  const value = new Proxy(made(), {
+    get(target, read, receiver) {
+      if (read === key) reads++
+      return Reflect.get(target, read, receiver) as unknown
+    },
+  })
+  write(value as never)
+  return reads
+}
+
+test('a value is checked once a write: typed, by name or given to its maker', () => {
   // A linear colour whose first channel only a check reads (`Color.set`), each read counted.
-  const counted = () =>
-    new Proxy([0.1, 0.2, 0.3], {
-      get(target, key, receiver) {
-        if (key === '0') reads++
-        return Reflect.get(target, key, receiver) as unknown
-      },
-    })
-  const count = (write: (value: never) => void) => {
-    reads = 0
-    write(counted() as never)
-    return reads
-  }
+  const count = readsOf(() => [0.1, 0.2, 0.3], '0')
   const typed = count((value) => (material.meshStandard().emissive = value))
   const named = count((value) => byName.set(material.meshStandard(), 'emissive', value))
   const made = count((value) => material.meshStandard({ emissive: value }))
@@ -102,23 +103,8 @@ test('a value is checked once a write: typed, by name or given to its maker', ()
 })
 
 test('a light’s channels given to its maker are checked once, then held through their store', () => {
-  let reads = 0
   // A set of channels whose first switch each check and each hold read (`isSwitchSet`, the mask).
-  const counted = () =>
-    new Proxy(
-      { channel0: false, channel1: true, channel2: false },
-      {
-        get(target, key, receiver) {
-          if (key === 'channel0') reads++
-          return Reflect.get(target, key, receiver) as unknown
-        },
-      },
-    )
-  const count = (write: (value: never) => void) => {
-    reads = 0
-    write(counted() as never)
-    return reads
-  }
+  const count = readsOf(() => ({ channel0: false, channel1: true, channel2: false }), 'channel0')
   const typed = count((value) => (light.point().lightGroups = value))
   const named = count((value) => byName.set(light.point(), 'lightGroups', value))
   const made = count((value) => light.point({ lightGroups: value }))

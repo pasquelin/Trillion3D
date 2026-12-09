@@ -9,12 +9,9 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { ABANDONED } from '../../../../sdk-core/src/runtime/abandoned.ts'
-import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
-import { QUALITY_GROUPS } from '../../../../sdk-core/src/runtime/renderSettings.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
-import { families } from '../../session/host/families.ts'
 import { canvasOf } from '../../session/world/engineWorld.fixture.ts'
 import {
   STEP_MS,
@@ -24,8 +21,9 @@ import {
 } from '../../session/world/drawingWorld.fixture.ts'
 import { openWorld, type World } from '../../session/world/world.ts'
 import { worldPartsOf } from '../../session/world/session.ts'
+import { until } from '../../session/world/worldOpening.fixture.ts'
 import { KEPT } from './benchmark.fixture.ts'
-import type { runHardwareBenchmark } from './hardwareBenchmark.ts'
+import { benchmarkStandIn, levelsOf } from './benchmarkStandIn.fixture.ts'
 
 /** What the stand-in's run answers by default: a result on an adapter the device does not state,
  *  kept for none. */
@@ -36,21 +34,9 @@ const FOUND = { result: KEPT, adapter: undefined }
  *  other, a stopped one until it ends (`measureOf`), so a run held past its test would hold every
  *  measure of the tests after it. */
 function standIn(t: TestContext, found = FOUND) {
-  const ended = createDeferred<void>()
-  t.after(() => ended.resolve())
-  const run: typeof runHardwareBenchmark = async (_options, signal) => {
-    await ended.promise
-    signal?.throwIfAborted()
-    return found
-  }
-  const loads = t.mock.method(families.benchmark, 'load', async () => ({
-    runHardwareBenchmark: run,
-  }))
+  const { ended, loads } = benchmarkStandIn(t, found, true)
   /** Turns of the event loop until a run asked its code. */
-  const loaded = async () => {
-    for (let turn = 0; loads.mock.callCount() === 0 && turn < 500; turn++)
-      await new Promise(setImmediate)
-  }
+  const loaded = () => until(() => loads.mock.callCount() > 0)
   return { ended, loads, loaded }
 }
 
@@ -81,9 +67,6 @@ test('a world disposed refuses its run with its own end, never its module’s wo
   await assert.rejects(asked, (error) => error === ABANDONED)
   await assert.rejects(world.quality.benchmark(), (error) => error === ABANDONED)
 })
-
-/** The level of every group of `world`, the distinct ones. */
-const levelsOf = (world: World) => new Set(QUALITY_GROUPS.map((group) => world.quality.get(group)))
 
 /** `world` with a box, its drawn frames heard. */
 function heard(world: World) {

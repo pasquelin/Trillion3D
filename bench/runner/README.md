@@ -6,9 +6,11 @@ Two benches, one per question:
   machine's GPU through Dawn, the WebGPU implementation Chrome runs, with no browser, playing a
   scenario identical frame for frame. It is the one bench that times, and its `--ab` the one that
   compares two checkouts' times, or one setting's two values inside one play.
-- **Images: the Chrome harness** (`bench/runner/`, this folder). Playwright drives the system Chrome:
-  the engine's image proofs, the screen error of what is drawn, and the published reports. It reads no
-  time.
+- **Images: the Chrome harness** (`bench/runner/`, this folder). Playwright drives Chrome: the
+  engine's image proofs, the screen error of what is drawn, and the published reports. It reads no
+  time. A headless run opens Playwright's Chrome for Testing, installed by
+  `pnpm exec playwright install chromium`, and a visible one the system Chrome; the channel, and
+  the reason (#1635), are in `harness/chrome.ts` alone.
 - **Cadence: a site page in Chrome** (`bench/runner/sitePlay/`). An example page of the site played
   in the system's Chrome on the real display, its numbers read off the engine's own stats panel: the
   frame interval a viewer sees, which the bench's virtual clock cannot give

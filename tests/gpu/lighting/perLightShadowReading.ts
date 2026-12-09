@@ -1,6 +1,7 @@
 // What the per-light shadow page reads out of its images (`perLightShadowPage.ts`): the reading's shape, the timeline of each world, and the counts of pixels that differ.
 import { luminance } from '../../../packages/math/src/color/luminance.fixture.ts'
 import { locateDiffering } from '../../kit/device/differingPixels.ts'
+import { texelsWhere } from '../../kit/device/patternImage.ts'
 
 /** How a world's timeline ran before its capture: the images it drew (a held frame draws none) and the image the GPU timings last described. */
 export type Timeline = {
@@ -105,11 +106,8 @@ const sampleAt = (
   open: rgb(open, i),
 })
 
-export const darkenedBy = (shadowed: Uint8Array, open: Uint8Array) => {
-  let n = 0
-  for (let i = 0; i < open.length; i += 4) if (darkenedAt(shadowed, open, i)) n++
-  return n
-}
+export const darkenedBy = (shadowed: Uint8Array, open: Uint8Array) =>
+  texelsWhere(open.length, (i) => darkenedAt(shadowed, open, i))
 
 /** The pixels one of `onePass` and `perLight` darkens (`darkenedAt`) and the other leaves lit (`litAt`), `width` pixels to a row: a
  *  pixel both darken, by amounts on either side of `DARKENED_LEVELS`, is in neither path's shadow alone. */

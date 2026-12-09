@@ -44,17 +44,8 @@ pub(crate) fn wrist(tag: &str) -> (Value, Vec<u8>) {
         .map(|k| f32::from(u8::from(k % 16 % 5 == 0)))
         .collect();
     let binds = push(&mut gltf, &mut bin, &identity, "MAT4", 2);
-    let offset = bin.len();
-    bin.extend(INDICES.iter().flat_map(|i| i.to_le_bytes()));
-    let views = gltf["bufferViews"].as_array_mut().expect("views");
-    views.push(json!({"buffer": 0, "byteOffset": offset, "byteLength": INDICES.len() * 4}));
-    let view = views.len() - 1;
-    let accessors = gltf["accessors"].as_array_mut().expect("accessors");
-    accessors.push(
-        json!({"bufferView": view, "componentType": 5125, "type": "SCALAR",
-        "count": INDICES.len()}),
-    );
-    let indices = accessors.len() - 1;
+    let bytes = INDICES.iter().flat_map(|i| i.to_le_bytes()).collect();
+    let indices = push_accessor(&mut gltf, &mut bin, bytes, (5125, "SCALAR", INDICES.len()));
     let attributes = json!({"POSITION": position, "JOINTS_0": joints, "WEIGHTS_0": weights});
     let primitive = json!({"attributes": attributes, "indices": indices});
     gltf["meshes"] = json!([{"name": "Wrist", "primitives": [primitive]}]);

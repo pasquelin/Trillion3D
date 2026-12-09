@@ -148,13 +148,17 @@ export function outside(session: Session, begin: number, end: number) {
   return work.timed
 }
 
-/** The main image under way, its one pass at `[begin, end]` ms when sampled, submitted. */
-export function sampledImage({ f, rt }: Session, begin: number, end: number) {
+/** The main image under way, its passes timed at `timestamps` (ns) when sampled, submitted. */
+export function timedImage({ f, rt }: Pick<Session, 'f' | 'rt'>, timestamps: bigint[]) {
   const timer = rt.timing.gpuTiming!
   const encoder = timer.createEncoder(rt.run.frame)
-  finishTimed(f, encoder, ns(begin, end))
+  finishTimed(f, encoder, timestamps)
   timer.submitted(encoder, {})
 }
+
+/** The main image under way, its one pass at `[begin, end]` ms when sampled, submitted. */
+export const sampledImage = (session: Session, begin: number, end: number) =>
+  timedImage(session, ns(begin, end))
 
 /** One frame of `rt`: its entry (`beginTimingFrame`), `draw` encoding its work, then its close as
  *  the host's (`endCpuFrame`) and its row (`fileFrameTimeOf`, `cpuMs` its main-thread time), the

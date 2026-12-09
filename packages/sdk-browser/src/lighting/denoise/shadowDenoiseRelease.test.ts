@@ -7,13 +7,9 @@ import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
-import {
-  commitSubmitted,
-  destroyRetired,
-  dropSubmitted,
-  openEncoder,
-} from '../../gpu/core/frameRetire.ts'
+import { commitSubmitted, dropSubmitted, openEncoder } from '../../gpu/core/frameRetire.ts'
 import { stampRecord } from '../../gpu/core/stampOnSubmit.ts'
+import { givenBackWhole } from '../../gpu/core/givenBack.fixture.ts'
 import { releaseShadowDenoise, STAGED, stateFor } from './shadowDenoiseFrame.ts'
 
 test("the shadow denoiser's view state is given back whole to the ledger at its release", () => {
@@ -25,13 +21,7 @@ test("the shadow denoiser's view state is given back whole to the ledger at its 
   assert.ok(ledger.bytes > 0, 'its textures and kept surfaces made')
   gpu.allocatedSize = [64, 32]
   assert.equal(stateFor(gpu, device), state, 'the same size, another array: kept')
-  const held = ledger.bytes
-  const room = ledger.room
-  const encoder = openEncoder(device, () => device.createCommandEncoder())
-  releaseShadowDenoise(gpu)
-  assert.equal(ledger.room - room, held, 'every byte given back to the room at once')
-  destroyRetired(device, encoder)
-  assert.equal(ledger.bytes, 0, 'all destroyed once no image may name them')
+  givenBackWhole(device, ledger, () => releaseShadowDenoise(gpu))
 })
 
 // A staged record emptied (`STAGED.clear`, as its encoder settles) holds none of the histories it

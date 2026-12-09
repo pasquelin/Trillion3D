@@ -12,8 +12,6 @@ import assert from 'node:assert/strict'
 import { DISPLACEMENT_MODULE } from '../../../../sdk-core/src/modules/displacement/descriptor.ts'
 import { MODULE_SETTING_FAMILIES } from '../../../../sdk-core/src/modules/settingFamilies.ts'
 import { settingsWritten } from '../../../../sdk-core/src/contracts/settingRules.ts'
-import { createWorldModules } from '../../session/world/worldModules.ts'
-import { createSlotLife } from '../../session/world/slotLife.ts'
 import type { EngineContext } from '../../session/engine/types.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { draw, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
@@ -22,40 +20,24 @@ import { DISPLACEMENT_SLOT, displacementOn } from './engine.ts'
 import { loadDisplacementCode } from './kit.fixture.ts'
 import { createDisplacementGate } from './world/engine.ts'
 import { displacedSession } from './displacedSession.fixture.ts'
+import {
+  openedAfterStop,
+  openedRunning,
+  slotWorld,
+  wordTurnsGate,
+} from '../../session/world/slotWorld.fixture.ts'
+import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 type Session = ReturnType<typeof displacedSession>
 
-/** The displaced quad opened with `context` under a world's gate on its displaced surfaces, its
- *  modules over the displacement's life (`createSlotLife`) told as a world tells its open session —
- *  on, its views drawn again; off, what it holds given back —, the family served by the test. */
+/** The displaced quad opened with `context` under a world's gate on its displaced surfaces
+ *  (`slotWorld`), the family served at once. */
 function displacementWorld(t: TestContext, context: Partial<EngineContext> = {}) {
   const served = servedFamily('displacement', loadDisplacementCode)
   served.open()
-  const gate = createDisplacementGate()
-  const released: boolean[] = []
-  let opened: Session | undefined
-  const life = createSlotLife(gate, (on) => {
-    const backend = opened?.session.backend
-    if (on) backend?.passSlotStarted()
-    else if (backend) released.push(backend.releasePassSlot('displacement'))
-  })
-  const modules = createWorldModules({
-    canvas: {} as never,
-    changed: () => {},
-    lives: { displacement: life },
-  })
-  t.after(async () => {
-    modules.dispose()
-    await opened?.session.close()
-    served.restore()
-  })
-  /** The session the world opens now, told it opened (`WorldModules.opened`). */
-  const open = () => {
-    opened = displacedSession(true, { ...context, displacementGate: gate })
-    modules.opened()
-    return opened
-  }
-  return { served, gate, released, modules, open }
+  return slotWorld(t, 'displacement', served, (gate) =>
+    displacedSession(true, { ...context, displacementGate: gate }),
+  )
 }
 
 /** Whether the image of `session` tessellates, as every reader of it reads it. */
@@ -72,30 +54,12 @@ async function drawnFlat(world: ReturnType<typeof displacementWorld>, opened: Se
 }
 
 test('the displacement module is on by default, with no part, and the tessellation family is its own', () => {
-  const { name, enabledByDefault, requires, parts } = DISPLACEMENT_MODULE
-  assert.deepEqual([name, enabledByDefault, requires, parts], ['displacement', true, [], []])
+  assert.deepEqual(declared(DISPLACEMENT_MODULE), ['displacement', true, [], []])
   assert.equal(MODULE_SETTING_FAMILIES.tessellation, 'displacement')
 })
 
-test('its word turns its world’s gate and tells the world; a session opened while off is told too', (t) => {
-  const gate = createDisplacementGate()
-  const told: boolean[] = []
-  const life = createSlotLife(gate, (drawn) => void told.push(drawn))
-  const modules = createWorldModules({
-    canvas: {} as never,
-    changed: () => {},
-    lives: { displacement: life },
-  })
-  t.after(() => modules.dispose())
-  const { enabled, by } = modules.page.state('displacement')
-  assert.deepEqual([enabled, by, gate.drawn, told], [true, 'default', true, []])
-  modules.opened()
-  modules.page.set('displacement', false)
-  modules.opened()
-  assert.deepEqual([gate.drawn, told], [false, [false, false]])
-  modules.page.set('displacement', true)
-  assert.deepEqual([gate.drawn, told], [true, [false, false, true]])
-})
+test('its word turns its world’s gate and tells the world; a session opened while off is told too', (t) =>
+  wordTurnsGate(t, 'displacement'))
 
 test('off, the session tessellates nothing and its row wants no image, whatever the setting says', () => {
   const gate = createDisplacementGate()
@@ -134,16 +98,12 @@ test('on: tessellated; off: all its views hold given back, nothing tessellated; 
 
 test('a session opened after the stop is told so, asks no code and tessellates nothing from its first image', async (t) => {
   const world = displacementWorld(t)
-  world.modules.page.set('displacement', false)
-  const opened = world.open()
-  assert.deepEqual(world.released, [false], 'told as it opened, holding nothing yet')
-  await drawnFlat(world, opened)
+  await drawnFlat(world, openedAfterStop(world, 'displacement'))
 })
 
 test('the module on, the setting off: nothing asked nor tessellated', async (t) => {
   // The session's settings are what the world's registry resolved from every layer.
   const world = displacementWorld(t, { tessellation: false } as Partial<EngineContext>)
-  const opened = world.open()
-  assert.equal(world.gate.drawn, true, 'the module runs')
+  const opened = openedRunning(world)
   await drawnFlat(world, opened)
 })

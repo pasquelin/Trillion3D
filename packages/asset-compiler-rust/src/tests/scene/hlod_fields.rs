@@ -67,6 +67,15 @@ fn compiled(lower: Value, upper: Value) -> (Value, Vec<(u64, u64)>) {
     (result, cells)
 }
 
+/// Asserts the cells of `result` holding a field, `cells`, are all the level-1 actors: HLOD 0 is
+/// the instanced layer, so the layer under test builds the level-1 actors.
+fn assert_level_one_fields(result: &Value, cells: &[(u64, u64)], what: &str) {
+    let actors = result["worldRoots"]["actors"].as_array().expect("actors");
+    assert!(!cells.is_empty(), "the {what} actors have a field");
+    assert!(cells.iter().all(|&(_, level)| level == 1), "{cells:?}");
+    assert_eq!(cells.len() as u64, actors[1].as_u64().expect("count"));
+}
+
 #[test]
 fn an_approximated_layer_gets_a_field_for_its_actors_by_default_and_a_merged_one_none() {
     // HLOD 1 approximated, HLOD 2 merged: the shells have one, the merged cells none.
@@ -74,11 +83,7 @@ fn an_approximated_layer_gets_a_field_for_its_actors_by_default_and_a_merged_one
         json!({"builder": "approximate"}),
         json!({"builder": "merge"}),
     );
-    let actors = result["worldRoots"]["actors"].as_array().expect("actors");
-    assert!(!cells.is_empty(), "the approximated actors have a field");
-    // HLOD 0 is the instanced layer: the layer under test builds the level-1 actors.
-    assert!(cells.iter().all(|&(_, level)| level == 1), "{cells:?}");
-    assert_eq!(cells.len() as u64, actors[1].as_u64().expect("count"));
+    assert_level_one_fields(&result, &cells, "approximated");
 }
 
 #[test]
@@ -88,11 +93,7 @@ fn a_merged_layer_gets_a_field_only_when_it_asks_and_an_approximated_one_none_wh
         json!({"builder": "merge", "allowDistanceField": true}),
         json!({"builder": "approximate", "allowDistanceField": false}),
     );
-    let actors = result["worldRoots"]["actors"].as_array().expect("actors");
-    assert!(!cells.is_empty(), "the merged actors have a field");
-    // HLOD 0 is the instanced layer: the layer under test builds the level-1 actors.
-    assert!(cells.iter().all(|&(_, level)| level == 1), "{cells:?}");
-    assert_eq!(cells.len() as u64, actors[1].as_u64().expect("count"));
+    assert_level_one_fields(&result, &cells, "merged");
     // Both layers refusing or defaulting off leave the source meshes' fields alone.
     let (_, none) = compiled(
         json!({"builder": "merge"}),

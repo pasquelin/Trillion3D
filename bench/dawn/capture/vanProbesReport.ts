@@ -77,6 +77,13 @@ const scratch = new Uint32Array(1)
 const floats = new Float32Array(scratch.buffer)
 /** The float of the bits `word`. */
 export const f32 = (word: number) => ((scratch[0] = word), floats[0])
+/** The text of a number with `digits` decimals where its caller names none, as it is where it is not finite. */
+export const numberText =
+  (digits: number) =>
+  (v: number, places = digits) =>
+    Number.isFinite(v) ? v.toFixed(places) : String(v)
+/** `said` where `on`, `not` where not. */
+export const yes = (on: boolean, said: string, not: string) => (on ? said : not)
 export const luminance = (c: readonly number[]) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
 
 /** The unit normal of a probe's word (`spProbeWord`): its two octahedral bytes unfolded. */

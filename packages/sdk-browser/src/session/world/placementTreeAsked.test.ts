@@ -15,17 +15,14 @@ import assert from 'node:assert/strict'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
-import type { FrameMetrics, FrameVerdict } from '../../../../sdk-core/src/contracts/metrics.ts'
 import { viewWord } from '../../geometry/dag/viewLayout.ts'
 import { TREE_SPAN, treeLevelCapacity } from '../../geometry/dag/placement/placementTree.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { grownLength } from '../../../../math/src/sequence/resized.ts'
-import { pause } from '../../geometry/cluster/checked.ts'
 import { answeringLate, engineWorld } from './engineWorld.fixture.ts'
+import { FRAME_MS, ledImage, shown, type World } from './restyle.fixture.ts'
 import { families } from '../host/families.ts'
 
-/** A display frame's span. */
-const FRAME_MS = 16
 /** The meshes joined, each a placement: past half a group's span (`TREE_SPAN`), a growth would
  *  lay out twice as many slots, more than a group holds. */
 const MESHES = 64
@@ -39,22 +36,16 @@ const BURSTS = treeLevelCapacity(0) / TREE_SPAN + TREE_SPAN / 4 + 8
 const QUIET = new Float64Array(1)
 /** The label of a cut's uniform block (`../../geometry/dag/dagTables.ts`): one a cut made. */
 const CUT_UNIFORMS = 'Trillion3D DAG uniforms'
-/** The verdicts of a frame whose image the display shows (`FrameMetrics.frameVerdict`). */
-const SHOWN: ReadonlySet<FrameVerdict> = new Set(['drawn', 'swapped', 'noiseFinal'])
 
 /** The rule a growth lays a tree out by, from `held` placements to `live`: more members than one
  *  group in the slots it lays out for them, twice those held at least. */
 const asksTree = (held: number, live: number) => grownLength(held, live) > TREE_SPAN
 
-type World = ReturnType<typeof engineWorld>
-
 /** One frame led as a page leads it, its cut asked whatever moved (`invalidate`): whether the
  *  display shows the image it drew. */
 async function frame(world: World) {
   world.runtime.invalidate()
-  const metrics = world.runtime.render() as FrameMetrics | null
-  await Promise.all([pause(FRAME_MS), world.runtime.settled()])
-  return !!metrics && SHOWN.has(metrics.frameVerdict ?? 'drawn')
+  return shown(await ledImage(world))
 }
 
 /** The cuts made so far: their uniform blocks. */

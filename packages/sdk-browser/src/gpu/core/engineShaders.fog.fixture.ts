@@ -16,6 +16,7 @@ import { NO_SCENE_MASKS } from '../../lighting/rays/sceneTrace/sceneMaskPrograms
 import { fogTemporalWgsl } from '../../lighting/fog/separateTemporalWgsl.ts'
 import { composeProgram, cloudTraceProgram } from '../../modules/sky/kit.fixture.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
+import { lightPatternGraph } from './engineShaders.lighting.fixture.ts'
 import { resolveFogVolume } from '../../../../sdk-core/src/scene/volume/contracts.ts'
 import {
   FOG_PROGRAMS,
@@ -49,14 +50,9 @@ function fogGraphShader(textured: boolean) {
   return fogGraphProgram(set)
 }
 
-/** The sun's light pattern drawn for the fog from a graph: a panned texture, or the sine of the time on a colour. */
+/** The sun's light pattern drawn for the fog from a graph (`lightPatternGraph`). */
 function sunFogGraphShader(textured: boolean) {
-  const g = material.graph('lightPattern')
-  const colour = textured
-    ? g.channel(g.textureSample(new Texture(), { uv: g.panner({ speed: [0.05, 0] }) }), 'rgb')
-    : g.constant(1, 0.5, 0.25)
-  g.output('emissive', g.multiply(colour, g.sine(g.time(), 2)))
-  const graph = usableGraphStandalone(material.lightPattern({ graph: g }))
+  const graph = usableGraphStandalone(lightPatternGraph(textured))
   if (!graph) throw new Error('the sun light pattern fixture does not compile')
   return sunFogRenderWgsl({ graph, mapped: false })
 }

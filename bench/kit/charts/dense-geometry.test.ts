@@ -10,9 +10,9 @@ import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
-import { controls, pressControl } from '../controls.ts'
+import { pressControl } from '../controls.ts'
 import type { ChartEngine, ChartWorld } from './chart.ts'
-import { dressed, freshPanels, headlessWorld } from './charts.fixture.ts'
+import { headlessWorld, panelled } from './charts.fixture.ts'
 import { denseGeometry } from './dense-geometry.ts'
 import { BOULDERS_A_LOAD, MOST_LOAD, ROCKS_A_LOAD } from './denseGeometryAvenue.ts'
 import { denseGeometryBuilt, type DenseShape } from './denseGeometryMake.ts'
@@ -39,9 +39,7 @@ function laid(world: ChartWorld) {
 
 /** A headless world dressed by the chart, its settings declared, laid at its least load. */
 async function dressedAtLeast(t: TestContext) {
-  freshPanels(t)
-  const { world, dressed: chart } = await dressed(t, denseGeometry)
-  controls(denseGeometry.controls!, chart.onChange)
+  const { world } = await panelled(t, denseGeometry)
   pressControl('load', 1)
   return world
 }
@@ -97,10 +95,8 @@ test('the turntable turns on the world’s clock and stands on a paused one', as
 // Mutants: the view's option written as the mode, red on `screenError`; the threshold written at
 // the start, red on the preset's; the freeze not told, red on the frozen cut.
 test('the view, the threshold and the frozen cut are told to the world', async (t) => {
-  freshPanels(t)
   const preset = (await headlessWorld(t)).pixelError
-  const { world, dressed: chart } = await dressed(t, denseGeometry)
-  controls(denseGeometry.controls!, chart.onChange)
+  const { world } = await panelled(t, denseGeometry)
   assert.equal(world.diagnostic.mode, 'beauty', 'the image as drawn first')
   assert.equal(world.pixelError, preset, 'the preset’s threshold till the slider moves')
   pressControl('view', 'screenError')
@@ -154,10 +150,7 @@ test('a content is a pure function of its indices, wound outward, the same lists
 
 // Mutant: a content made with `buffer` unguarded, red: a page without vertex lists throws.
 test('it dresses at its least load with no vertex lists, pictures nor compiler handed', async (t) => {
-  freshPanels(t)
-  const world = await headlessWorld(t)
-  const chart = denseGeometry.dress(world, BARE)
-  controls(denseGeometry.controls!, chart.onChange)
+  const { world } = await panelled(t, denseGeometry, BARE)
   pressControl('load', 1)
   world.render()
   assert.equal(laid(world).contents, 4)

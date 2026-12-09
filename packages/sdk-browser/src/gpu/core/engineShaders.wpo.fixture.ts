@@ -81,29 +81,50 @@ function colouredGraph() {
   return g
 }
 
+/** The shadow maps' layout every offset's modules are made for. */
+const shadowLayout = () =>
+  pagedShadowLayout({ coverMode: 'suns', fullMapCapacity: 127, sunMapCapacity: 35 })
+
+/** The programs of `g`, opaque and transparent, and the rasters of surfaces that wear both: the
+ *  modules hold the offsets of both. `name` says which fixture failed to compile. */
+function bothPrograms(g: ReturnType<typeof swayGraph>, name: string) {
+  const resolve = programOf({ graph: g })
+  const blend = programOf({ graph: g, transparent: true })
+  if (!isProgram(resolve) || !isProgram(blend))
+    throw new Error(`the ${name} graph fixture does not compile`)
+  const rasters = graphRastersOf([{ graph: g }, { graph: g, transparent: true }])
+  return { resolve, blend, rasters }
+}
+
+/** The modules every offset reaches, named with `suffix`: the visibility's, the raster's and the
+ *  shadow maps' raster. */
+function placingShaders(
+  rasters: GraphRasters,
+  layout: ReturnType<typeof pagedShadowLayout>,
+  suffix: string,
+) {
+  return {
+    [`VIS_WPO${suffix}`]: visShader({ wpo: visibilityWpo(rasters) }),
+    [`RASTER_WPO${suffix}`]: rasterSource(undefined, visibilityWpo(rasters)),
+    [`PAGED_SHADOW_RENDER_RASTER_WPO${suffix}`]: pagedShadowRenderRasterWgsl(
+      layout,
+      undefined,
+      shadowWpo(rasters),
+    ),
+  }
+}
+
 /** The modules that place a vertex, over the offset of a surface that sways (`swayGraph`), then, under
  *  a `_TEXTURED` name, those that bind the colour atlas for a vertex stage to read over the offset of
  *  `texturedGraph`: each holds the offsets known when it is made, as the engine's make them
  *  (`../../visibility/shader/wpoSets.ts`). */
 export function wpoShaders(): Record<string, string> {
-  const g = swayGraph()
-  const resolve = programOf({ graph: g })
-  const blend = programOf({ graph: g, transparent: true })
-  if (!isProgram(resolve) || !isProgram(blend))
-    throw new Error('the offset graph fixture does not compile')
-  const layout = pagedShadowLayout({ coverMode: 'suns', fullMapCapacity: 127, sunMapCapacity: 35 })
-  // The session's surfaces wear both programs: the modules hold the offsets of both.
-  const rasters = graphRastersOf([{ graph: g }, { graph: g, transparent: true }])
-  const offsets = blendWpo(rasters, [blend])
+  const { resolve, blend, rasters } = bothPrograms(swayGraph(), 'offset'),
+    layout = shadowLayout(),
+    offsets = blendWpo(rasters, [blend])
   return {
-    VIS_WPO: visShader({ wpo: visibilityWpo(rasters) }),
-    RASTER_WPO: rasterSource(undefined, visibilityWpo(rasters)),
+    ...placingShaders(rasters, layout, ''),
     SHADE_GRAPH_WPO: shadeShader({ graph: resolve.compiled, wpo: shadeWpo(rasters, resolve) }),
-    PAGED_SHADOW_RENDER_RASTER_WPO: pagedShadowRenderRasterWgsl(
-      layout,
-      undefined,
-      shadowWpo(rasters),
-    ),
     VIS_VOXEL_WPO: visVoxelShader(undefined, voxelWpo(rasters)),
     VIS_VOXEL_CLIP_WPO: visVoxelShader('distance', voxelWpo(rasters)),
     PAGED_SHADOW_RENDER_VOXEL_WPO: pagedShadowRenderVoxelWgsl(layout, voxelWpo(rasters)),
@@ -124,41 +145,23 @@ function colouredWpoShaders(): Record<string, string> {
   const g = colouredGraph()
   const resolve = programOf({ graph: g })
   if (!isProgram(resolve)) throw new Error('the coloured offset graph fixture does not compile')
-  const layout = pagedShadowLayout({ coverMode: 'suns', fullMapCapacity: 127, sunMapCapacity: 35 })
   const rasters = graphRastersOf([{ graph: g }])
   return {
-    VIS_WPO_COLOURED: visShader({ wpo: visibilityWpo(rasters) }),
-    RASTER_WPO_COLOURED: rasterSource(undefined, visibilityWpo(rasters)),
+    ...placingShaders(rasters, shadowLayout(), '_COLOURED'),
     SHADE_GRAPH_WPO_COLOURED: shadeShader({
       graph: resolve.compiled,
       wpo: shadeWpo(rasters, resolve),
     }),
-    PAGED_SHADOW_RENDER_RASTER_WPO_COLOURED: pagedShadowRenderRasterWgsl(
-      layout,
-      undefined,
-      shadowWpo(rasters),
-    ),
   }
 }
 
 /** The modules of `wpoShaders` over an offset that reads a texture, which a vertex stage reads where
  *  the device grants the room (`grantsVertexTextures`). */
 function texturedWpoShaders(): Record<string, string> {
-  const g = texturedGraph()
-  const resolve = programOf({ graph: g })
-  const blend = programOf({ graph: g, transparent: true })
-  if (!isProgram(resolve) || !isProgram(blend))
-    throw new Error('the textured offset graph fixture does not compile')
-  const layout = pagedShadowLayout({ coverMode: 'suns', fullMapCapacity: 127, sunMapCapacity: 35 })
-  const rasters = graphRastersOf([{ graph: g }, { graph: g, transparent: true }])
+  const { blend, rasters } = bothPrograms(texturedGraph(), 'textured offset'),
+    layout = shadowLayout()
   return {
-    VIS_WPO_TEXTURED: visShader({ wpo: visibilityWpo(rasters) }),
-    RASTER_WPO_TEXTURED: rasterSource(undefined, visibilityWpo(rasters)),
-    PAGED_SHADOW_RENDER_RASTER_WPO_TEXTURED: pagedShadowRenderRasterWgsl(
-      layout,
-      undefined,
-      shadowWpo(rasters),
-    ),
+    ...placingShaders(rasters, layout, '_TEXTURED'),
     VIS_VOXEL_WPO_TEXTURED: visVoxelShader(undefined, voxelWpo(rasters)),
     PAGED_SHADOW_RENDER_VOXEL_WPO_TEXTURED: pagedShadowRenderVoxelWgsl(layout, voxelWpo(rasters)),
     BLEND_WPO_TEXTURED: blendShader({}, { graphs: [blend], offsets: blendWpo(rasters, [blend]) }),

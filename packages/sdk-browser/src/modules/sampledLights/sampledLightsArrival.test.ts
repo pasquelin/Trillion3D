@@ -16,12 +16,17 @@ import {
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import {
   draw,
+  drawnNeverLoading,
+  drawnUntil,
   litSession,
+  servedFamily,
+} from '../../frame/slots/passSlot.fixture.ts'
+import {
+  drawsOnRefused,
   preparationWaiting,
   readWaitsForCode,
   refusedRound,
-  servedFamily,
-} from '../../frame/slots/passSlot.fixture.ts'
+} from '../../frame/slots/slotArrival.fixture.ts'
 import { stillClock } from '../../frame/slots/censusHold.fixture.ts'
 import { pipelineLabel } from '../../lighting/deferred/compileLedger.ts'
 import { loadSampledLightsCode } from './kit.fixture.ts'
@@ -199,12 +204,10 @@ test('a code refused keeps the view drawing with its lights walked, the refusal 
   const before = stillClock(1000)
   try {
     const drawn = await refusedRound(session, served, () => void (session.gate.drawn = true))
-    await draw(session.backend, 3)
-    assert.equal(served.tries(), 1, 'no round asked while its pause runs')
-    assert.equal(served.refusals(), 1, 'told once for its round, not at each frame')
-    assert.equal(session.sampled(), 0)
-    assert.equal(heldDirectLightResources().sampled, false, 'the lights walked')
-    assert.ok(session.drawnImages() > drawn, 'the view draws on after the refusal')
+    await drawsOnRefused(session, served, CODE, drawn, () => {
+      assert.equal(session.sampled(), 0)
+      assert.equal(heldDirectLightResources().sampled, false, 'the lights walked')
+    })
   } finally {
     before()
     session.close()
@@ -214,17 +217,8 @@ test('a code refused keeps the view drawing with its lights walked, the refusal 
 
 test('a view that never wants it runs its frames and never loads its code', async () => {
   const served = servedFamily('sampledLights', loadSampledLightsCode)
-  served.open()
   const session = sampledSession()
-  try {
-    await session.backend.prepare()
-    await draw(session.backend, 3)
-    assert.equal(served.tries(), 0, 'its family never loaded')
-    assert.equal(session.sampled(), 0)
-  } finally {
-    session.close()
-    served.restore()
-  }
+  await drawnNeverLoading(served, session, () => assert.equal(session.sampled(), 0))
 })
 
 test('a stop gives back every history it holds, and the first image after a start reads none of before', async () => {
@@ -275,10 +269,7 @@ test('a stop gives back every history it holds, and the first image after a star
       const again = stateOf()
       return !!again && again !== lit && made().length > held.length
     }
-    for (let at = 0; at < 50 && !remade(); at++) {
-      await draw(backend, 1)
-      await new Promise((land) => setTimeout(land, 1))
-    }
+    await drawnUntil({ backend }, remade)
     const again = stateOf()
     assert.ok(again && again !== lit, 'the view lit by a state made at the start')
     assert.ok(made().length > held.length, 'its histories made again')

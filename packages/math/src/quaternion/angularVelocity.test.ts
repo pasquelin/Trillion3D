@@ -10,13 +10,7 @@ import {
   turnByAngularVelocity,
 } from './quaternion.ts'
 import { HALTON_SWEEP, haltonSpan } from '../sequence/sweep.fixture.ts'
-
-/** A unit quaternion of the sweep's sample `i`, from the bases `p`. */
-function unit(i: number, p: number[]) {
-  const q = new Float64Array(4)
-  for (let k = 0; k < 4; k++) q[k] = haltonSpan(i, p[k], -1, 1)
-  return normalizeQuaternion(q)
-}
+import { haltonQuaternion } from './quaternion.fixture.ts'
 
 test('under the small half-angle the turn is the explicit step, bit for bit, at offsets', () => {
   // A body pose: position then quaternion, seven numbers; a velocity: linear then angular, six.
@@ -25,7 +19,7 @@ test('under the small half-angle the turn is the explicit step, bit for bit, at 
     out = new Float64Array(8),
     old = new Float64Array(8)
   for (let i = 1; i <= HALTON_SWEEP; i++) {
-    target.set(unit(i, [2, 3, 5, 7]), 3)
+    target.set(haltonQuaternion(i), 3)
     for (let k = 0; k < 3; k++) velocity[3 + k] = haltonSpan(i, [11, 13, 17][k], -20, 20)
     // |ω| · h under 2⁻²⁷: |ω| < 35, h < 2⁻³³.
     const h = haltonSpan(i, 19, 0, 2 ** -33)
@@ -63,7 +57,7 @@ test('turnByAngularVelocity is the axis-angle turn, and many steps are the one',
     one = new Float64Array(4),
     many = new Float64Array(4)
   for (let i = 1; i <= HALTON_SWEEP; i++) {
-    const q = unit(i, [2, 3, 5, 7])
+    const q = haltonQuaternion(i)
     for (let k = 0; k < 3; k++) axis[k] = haltonSpan(i, [11, 13, 17][k], -1, 1)
     const length = Math.sqrt(axis[0] ** 2 + axis[1] ** 2 + axis[2] ** 2)
     for (let k = 0; k < 3; k++) axis[k] /= length

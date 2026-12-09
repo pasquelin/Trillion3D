@@ -14,6 +14,7 @@ import {
   type InstancedShot,
   type OwnerGrid,
 } from './viewMask.ts'
+import { translationList } from '../../../packages/math/src/matrix/matrix4.fixture.ts'
 
 /** An eye at the origin looking down −z: clip (x, y, 0, −z), column-major. */
 const EYE = Float64Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, -1, 0, 0, 0, 0])
@@ -22,9 +23,7 @@ const IDENTITY = Float64Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0,
 /** A mesh of boxes of half side `half`, one at each of `centres`. */
 const boxes = (half: number, centres: [number, number, number][]): InstancedShot => ({
   world: IDENTITY,
-  matrices: Float32Array.from(
-    centres.flatMap(([x, y, z]) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]),
-  ),
+  matrices: Float32Array.from(centres.flatMap(([x, y, z]) => translationList(x, y, z))),
   count: centres.length,
   min: [-half, -half, -half],
   max: [half, half, half],

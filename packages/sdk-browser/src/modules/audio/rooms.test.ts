@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import type { Sound } from '../../../../sdk-core/src/modules/audio/sound.ts'
-import { audioWorld, pageContext } from './audioWorld.fixture.ts'
+import { audioWorld, loopingAt, pageContext } from './audioWorld.fixture.ts'
 import { FakeNode, seconds } from './fakeAudio.fixture.ts'
 
 const close = (actual: number, expected: number, what: string, within = 1e-9) =>
@@ -13,11 +13,7 @@ const close = (actual: number, expected: number, what: string, within = 1e-9) =>
 type Nodes = { level: { gain: { value: number } }; filter: { frequency: { value: number } } }
 const nodesOf = (sound: Sound) => sound._voice as unknown as Nodes
 /** A sound with no falloff of its own, at `(x, 0, z)`. */
-function placed(x: number, z: number) {
-  const sound = object.sound(seconds(4), { loop: true, attenuation: { attenuate: false } })
-  sound.position.set(x, 0, z)
-  return sound
-}
+const placed = (x: number, z: number) => loopingAt([x, 0, z], { attenuation: { attenuate: false } })
 
 test('the walls of the volume the listener stands in muffle the sounds outside; those of another, the sounds inside', async () => {
   const world = audioWorld()
@@ -235,8 +231,7 @@ test('a sound not placed round the listener stands in its zone: no wall muffles 
   const room = object.audioVolume(null, { exteriorVolume: 0.5, exteriorLPF: 800 })
   room.scale.set(10, 10, 10)
   const unplaced = { spatialize: false, attenuate: false }
-  const flat = object.sound(seconds(4), { loop: true, attenuation: unplaced })
-  flat.position.set(0, 0, -50)
+  const flat = loopingAt([0, 0, -50], { attenuation: unplaced })
   world.add(room, flat)
   await world.settled()
   world.frame()

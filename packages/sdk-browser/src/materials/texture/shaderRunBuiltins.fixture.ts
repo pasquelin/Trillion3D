@@ -122,7 +122,13 @@ export const $cp = <T>(value: T): T => {
   // A scalar is its own copy: most of what a kernel assigns.
   if (typeof value !== 'object' || value === null) return value
   if (Array.isArray(value)) {
-    return value.map($cp) as T
+    // A vector's components are scalars, their own copies: no call for each.
+    const out = new Array(value.length)
+    for (let i = 0; i < value.length; i++) {
+      const part = value[i]
+      out[i] = typeof part !== 'object' || part === null ? part : $cp(part)
+    }
+    return out as T
   }
   if (value instanceof Mat) return new Mat(value.m) as T
   if (value instanceof Mat3) return new Mat3(value.columns) as T

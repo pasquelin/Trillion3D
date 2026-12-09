@@ -18,11 +18,8 @@ import {
   probeWindow,
   slotCount,
 } from './vanProbesReport.ts'
+import { near } from '../../../packages/math/src/float/near.fixture.ts'
 
-const close = (actual: readonly number[], expected: readonly number[], within: number) =>
-  expected.forEach((v, k) =>
-    assert.ok(Math.abs(actual[k] - v) <= within, `${actual} and ${expected} at ${k}`),
-  )
 const bits = (value: number) => new Uint32Array(Float32Array.of(value).buffer)[0]
 /** The 11-11-10 word of white, one in each channel (an exponent field of fifteen, no fraction). */
 const WHITE = 960 | (960 << 11) | (480 << 22)
@@ -67,7 +64,7 @@ test('the face pixel in the image drawn, and five by three tiles about it held i
 
 test("a probe's normal word unfolds to its normal, on either half of the octahedron", () => {
   for (const n of [[0, 0, 1], [0.6, 0, 0.8], [0, -1, 0], [1, 2, -3].map((v) => v / Math.sqrt(14))])
-    close(probeNormal(probeWord(n, 0)), n, 0.02)
+    near(probeNormal(probeWord(n, 0)), n, `normal ${n}`, 0.02)
 })
 
 /** The words of a window of two probes, two rays and two gather texels a side, a sample a tile: the
@@ -114,12 +111,12 @@ test("a probe's block reads back where the kernel writes it: record, rays, gathe
   const [, probe] = probeBlocks(words, window)
   assert.deepEqual(probe.tile, [1, 0])
   assert.equal(probe.index, 1)
-  close(probe.P, [3.187, 0.86, -31.7], 1e-5)
-  close([probe.depth, probe.speed, probe.moving], [43.7, 0.5, 0.25], 1e-5)
-  close(probe.N, [0, 0, 1], 0.01)
+  near(probe.P, [3.187, 0.86, -31.7], 'P', 1e-5)
+  near([probe.depth, probe.speed, probe.moving], [43.7, 0.5, 0.25], 'depth, speed, moving', 1e-5)
+  near(probe.N, [0, 0, 1], 'N', 0.01)
   assert.deepEqual(probe.pixel, [18, 4])
   assert.deepEqual(probe.rays, { light: [0.5, 0.5, 0.5], black: 0.5, moving: 0.5, end: 2 })
-  close([...probe.gather.light, probe.gather.code], [0.2, 0.4, 0.6, 10], 1e-6)
+  near([...probe.gather.light, probe.gather.code], [0.2, 0.4, 0.6, 10], 'gather', 1e-6)
   assert.deepEqual(probe.marches[0], { hit: 12.5, instance: 2100, light: 1, fade: 0 })
   assert.deepEqual(probe.marches[1], { hit: -2, instance: NONE, light: -1, fade: -1 })
 })
@@ -134,7 +131,12 @@ test('the adaptive probes the tiles list: one numbered past the atlas, one read 
     [adaptive.tile, adaptive.rank, adaptive.index, adaptive.pixel],
     [[1, 0], 0, 9, [20, 6]],
   )
-  close([...adaptive.P, adaptive.depth, adaptive.speed], [3.2, 0.9, -31.75, 43.7, 0.5], 1e-5)
+  near(
+    [...adaptive.P, adaptive.depth, adaptive.speed],
+    [3.2, 0.9, -31.75, 43.7, 0.5],
+    'adaptive',
+    1e-5,
+  )
 })
 
 test("the face pixel's texels: an estimate of the integration, the history, the parameters", () => {

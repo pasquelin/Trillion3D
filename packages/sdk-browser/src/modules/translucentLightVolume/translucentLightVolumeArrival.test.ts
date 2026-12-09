@@ -7,29 +7,18 @@
 // a frame. What waits is read on the compile ledger of the session's own handle of the device.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {
-  preparationWaiting,
-  readWaitsForCode,
-  servedFamily,
-} from '../../frame/slots/passSlot.fixture.ts'
+import { drawnNeverLoading, drawnUntil, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
+import { preparationWaiting, readWaitsForCode } from '../../frame/slots/slotArrival.fixture.ts'
 import { TRANSPARENTS_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { loadTranslucentLightVolumeCode } from './kit.fixture.ts'
-import { volumeSession } from './volumeSession.fixture.ts'
+import { VOLUME_COMMAND, volumeSession } from './volumeSession.fixture.ts'
 
 /** The round of its code on the compile ledger (`askPassSlots`). */
 const CODE = 'translucentLightVolume code'
 
-/** The volume's own compute pass as the kit's device records it (`TRANSLUCENT_LIGHT_VOLUME_PASS`). */
-const VOLUME = 'compute Trillion3D translucent light volume'
-
-/** Images of `session` drawn a millisecond apart, so what its code asks lands, until the volume is
- *  built or fifty of them. */
-async function untilBuilt(session: ReturnType<typeof volumeSession>) {
-  for (let image = 0; image < 50 && session.volumeCommands() === 0; image++) {
-    await session.draw(1)
-    await new Promise((land) => setTimeout(land, 1))
-  }
-}
+/** Images of `session` drawn until the volume is built or fifty of them. */
+const untilBuilt = (session: ReturnType<typeof volumeSession>) =>
+  drawnUntil(session, () => session.volumeCommands() > 0)
 
 test('a session whose pane is lit from the volume ends its preparation once the code arrived, and builds the volume', async () => {
   const served = servedFamily('translucentLightVolume', loadTranslucentLightVolumeCode)
@@ -45,7 +34,7 @@ test('a session whose pane is lit from the volume ends its preparation once the 
     // last image, before the transparents lit from it.
     const { commands } = session.gpu
     assert.ok(
-      commands.lastIndexOf(VOLUME) < commands.lastIndexOf(`render ${TRANSPARENTS_PASS}`),
+      commands.lastIndexOf(VOLUME_COMMAND) < commands.lastIndexOf(`render ${TRANSPARENTS_PASS}`),
       'built before the transparents',
     )
   } finally {
@@ -81,10 +70,7 @@ test('the cells the surfaces read are marked through the call the code lends the
   try {
     await session.backend.prepare()
     await untilBuilt(session)
-    for (let image = 0; image < 50 && session.dispatched('clearMain') === 0; image++) {
-      await session.draw(1)
-      await new Promise((land) => setTimeout(land, 1))
-    }
+    await drawnUntil(session, () => session.dispatched('clearMain') > 0)
     assert.ok(
       session.dispatched('clearMain') > 0,
       'the marks prepared (`translucentLightVolumeMarks`)',
@@ -97,17 +83,10 @@ test('the cells the surfaces read are marked through the call the code lends the
 
 test("a scene with no surface lit from the volume runs its frames and never loads the volume's code", async () => {
   const served = servedFamily('translucentLightVolume', loadTranslucentLightVolumeCode)
-  served.open()
   const session = volumeSession({}, false)
-  try {
-    await session.backend.prepare()
-    await session.draw(3)
-    assert.equal(served.tries(), 0, 'its family never loaded')
-    assert.deepEqual([session.volumeCommands(), session.alive()], [0, 0])
-  } finally {
-    await session.close()
-    served.restore()
-  }
+  await drawnNeverLoading(served, session, () =>
+    assert.deepEqual([session.volumeCommands(), session.alive()], [0, 0]),
+  )
 })
 
 test('the release gives back every view’s volume, destroyed at once outside a frame; nothing held, it answers so', async () => {

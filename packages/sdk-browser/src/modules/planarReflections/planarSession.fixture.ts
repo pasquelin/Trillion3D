@@ -9,6 +9,7 @@ import { litSession, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { VIEW_ROLE } from '../../diagnostic/why/names.ts'
 import { destroyAllRetired } from '../../gpu/core/frameRetire.ts'
 import type { EngineContext } from '../../session/engine/types.ts'
+import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 
 /** The mirror the scene holds: the plane y = -1, facing up, under the camera at y = 0. */
 export const FLOOR_MIRROR = {
@@ -35,10 +36,7 @@ export function planarSession(mirror = true, context: Partial<EngineContext> = {
     views: () =>
       rt.views.persistent.filter((view) => view.role === VIEW_ROLE.planarReflection).length,
     /** The planar reflections' buffers and textures the device made and has not destroyed. */
-    alive: () =>
-      [...gpu.buffers, ...gpu.textures].filter(
-        (resource) => heldLabel(resource.label) && !gpu.destroyed.includes(resource),
-      ).length,
+    alive: () => madeAlive(gpu, heldLabel).length,
     /** The reflection images prefiltered so far: one a mirrored view's lit image handed over. */
     prefiltered: () => session.passes('planar reflection prefilter'),
     /** The views a stop gave up let go once the device answered them, and what they retired
