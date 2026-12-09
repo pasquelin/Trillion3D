@@ -160,7 +160,6 @@ test('the start asks an image only where a rectangle names a picture', () => {
 
 test("a world's turn whose follow says nothing changed asks no image: a stop that held nothing, a start with nothing to wear", (t) => {
   const { world, told } = standInWorld(t)
-  t.after(() => world.dispose())
   told.held = false
   const frames = told.frames
   world.modules.set('rectLightPictures', false)
