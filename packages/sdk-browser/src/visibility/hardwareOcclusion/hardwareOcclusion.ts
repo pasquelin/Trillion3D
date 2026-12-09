@@ -14,10 +14,12 @@ import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { dispatchRows, WORKGROUP_THREADS } from '../../gpu/dispatch/grid.ts'
 import { drawFullscreenTriangle } from '../../gpu/shader/fullscreenTriangle.ts'
 import {
+  depthOnlyPass,
   fullscreenDescriptor,
   preparedPipeline,
   UNCULLED_TRIANGLES,
 } from '../../lighting/deferred/fullscreen.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { DEPTH_FORMAT, DEPTH_WRITTEN_WHOLE, sceneDepthState } from '../../scene/targetFormats.ts'
 import {
@@ -165,6 +167,9 @@ export type HardwareBuffers = {
   verdict: () => GPUBuffer | undefined
 }
 
+/** The small depth's pass, held: it clears the reduced depth to the far depth and stores it; its view the image's. */
+const SMALL_DEPTH = frameRecord(depthOnlyPass(HARDWARE_OCCLUSION_SMALL_DEPTH_PASS, DEPTH_CLEAR))
+
 /**
  * THE ROOTS' BOXES UNDER HARDWARE OCCLUSION QUERIES, encoded after the corners pass: sixteen roots' boxes to a query, each group drawn depth tested against the image's depth
  * with the samples it lets through counted, the counts resolved, and a verdict a root from them — hidden where its group let none through. Nothing till the two pipelines compile;
@@ -188,24 +193,10 @@ export function encodeHardwareQueries(
   const small = reduce && smallDepthFor(device, queries, sceneDepth, targetSize, reduce)
   const depth = small?.view ?? sceneDepth
   const size = small ? smallDepthSize(targetSize) : targetSize
-  if (small)
-    drawFullscreenTriangle(
-      encoder,
-      {
-        label: HARDWARE_OCCLUSION_SMALL_DEPTH_PASS,
-        colorAttachments: [],
-        depthStencilAttachment: {
-          view: small.view,
-          depthLoadOp: 'clear',
-          depthClearValue: DEPTH_CLEAR,
-          depthStoreOp: 'store',
-        },
-      },
-      reduce,
-      small.group,
-      size[0],
-      size[1],
-    )
+  if (small) {
+    SMALL_DEPTH.depthStencilAttachment.view = small.view
+    drawFullscreenTriangle(encoder, SMALL_DEPTH, reduce, small.group, size[0], size[1])
+  }
   const { buffers } = queries
   const groups = Math.min(MAX_QUERIES, ceilDiv(roots, QUERY_BATCH))
   queries.boxGroup.identity.entries[0] ??= sequentialEntries([
