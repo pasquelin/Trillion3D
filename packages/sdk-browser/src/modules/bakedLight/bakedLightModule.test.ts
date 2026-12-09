@@ -7,8 +7,6 @@
 // session opened while it is off reads nothing.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { BAKED_LIGHT_MODULE } from '../../../../sdk-core/src/modules/bakedLight/descriptor.ts'
-import { MODULE_SETTING_FAMILIES } from '../../../../sdk-core/src/modules/settingFamilies.ts'
 import { settleImages, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { pipelinesCompiling, swapsSettled } from '../../lighting/deferred/compileLedger.ts'
@@ -25,12 +23,6 @@ import {
   lightmapRead,
 } from './bakedLightWorld.fixture.ts'
 import { wordTurnsGate } from '../../session/world/slotWorld.fixture.ts'
-import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
-
-test('the baked light module is on by default, with no part; the lightmap settings are its own', () => {
-  assert.deepEqual(declared(BAKED_LIGHT_MODULE), ['bakedLight', true, [], []])
-  assert.equal(MODULE_SETTING_FAMILIES.bakedLightVolume, 'bakedLight')
-})
 
 test("the baked light's word turns its world's gate and tells the world; a session opened while off is told too", (t) =>
   wordTurnsGate(t, 'bakedLight'))

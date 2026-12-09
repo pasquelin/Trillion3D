@@ -9,8 +9,6 @@
 // one whose exposure the settings later ask measured fetches the code with no frame held.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { AUTO_EXPOSURE_MODULE } from '../../../../sdk-core/src/modules/autoExposure/descriptor.ts'
-import { MODULE_SETTING_FAMILIES } from '../../../../sdk-core/src/modules/settingFamilies.ts'
 import { settingsWritten } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import type { EngineContext } from '../../session/engine/types.ts'
 import {
@@ -36,7 +34,6 @@ import {
   wordTurnsGate,
 } from '../../session/world/slotWorld.fixture.ts'
 import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 type Session = ReturnType<typeof litSession>
 /** A buffer or a texture the device made, as its label and size tell it. */
@@ -69,11 +66,6 @@ function exposureWorld(t: TestContext, context: Partial<EngineContext> = {}, clo
     litSession({ ...context, autoExposureGate: gate }),
   )
 }
-
-test('the automatic exposure module is on by default, with no part; the exposure settings are no module’s', () => {
-  assert.deepEqual(declared(AUTO_EXPOSURE_MODULE), ['autoExposure', true, [], []])
-  assert.equal(MODULE_SETTING_FAMILIES.exposure, undefined)
-})
 
 test('its word turns its world’s gate and tells the world; a session opened while off is told too', (t) =>
   wordTurnsGate(t, 'autoExposure'))

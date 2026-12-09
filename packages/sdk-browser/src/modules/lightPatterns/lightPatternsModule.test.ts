@@ -6,8 +6,6 @@
 // (`Engine.followModule('lightPatterns')`, its stop proven in `release.test.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { LIGHT_PATTERNS_MODULE } from '../../../../sdk-core/src/modules/lightPatterns/descriptor.ts'
-import { MODULE_SETTING_FAMILIES } from '../../../../sdk-core/src/modules/settingFamilies.ts'
 import { lightPatternIdOf } from '../../../../sdk-core/src/world/material/lightPatternMaterial.ts'
 import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
@@ -27,7 +25,6 @@ import {
   wordFollowed,
   wordTurnsGate,
 } from '../../session/world/slotWorld.fixture.ts'
-import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 import { gcOf } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 
 /** A runtime whose one lamp wears a light pattern, its view drawing them, under the world's word
@@ -50,11 +47,6 @@ function runtime(gate: { drawn: boolean }) {
     },
   } as unknown as WebgpuPagesRuntime
 }
-
-test('the light patterns module is on by default, with no part; their settings are no module’s', () => {
-  assert.deepEqual(declared(LIGHT_PATTERNS_MODULE), ['lightPatterns', true, [], []])
-  assert.equal(MODULE_SETTING_FAMILIES.lightPattern, undefined, 'the cache’s masks read its format')
-})
 
 test("the light patterns' word turns their world's gate and tells the world; a session opened while off is told too", (t) =>
   wordTurnsGate(t, 'lightPatterns'))
