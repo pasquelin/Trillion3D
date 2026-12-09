@@ -1,6 +1,5 @@
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
-import type { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
-import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
+import { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import { computeStorageTextureEntry, namedEntries } from '../../gpu/core/computeBindings.ts'
 import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
 import { storageTextureDescriptor } from '../../gpu/core/storageTexture.ts'
@@ -229,12 +228,8 @@ function dispatchPatch(
   depthGroup: GPUBindGroup,
   last: readonly number[],
 ) {
-  if (!pipeline) return
-  const compute = steps.pass(PASS)
-  compute.setPipeline(pipeline)
-  compute.setBindGroup(0, group)
-  compute.setBindGroup(1, depthGroup)
-  compute.dispatchWorkgroups(ceilDiv(last[0], TEXEL_TILE), ceilDiv(last[1], TEXEL_TILE))
+  if (pipeline)
+    steps.tiled(PASS, pipeline, group, last[0], last[1], TEXEL_TILE, TEXEL_TILE, depthGroup)
 }
 
 /** The hair strands' patch of the vectors (`encodeHair`): their rule, made by the first image
@@ -255,7 +250,7 @@ function hairPatch(device: GPUDevice, { hair: programsOf }: ReturnType<typeof ve
       const programs = programsOf()
       rule ??= uniformBlock(device, 'Trillion3D hair velocity rule', 16)
       rule.words.f[0] = hair.coverageThreshold
-      rule.words.f[1] = hair.threshold / (2 * Math.max(last[0]!, last[1]!))
+      rule.words.f[1] = hair.threshold / (2 * Math.max(last[0], last[1]))
       rule.send()
       if (!samples || hairMoved(over, hair)) {
         samples = device.createBindGroup({
@@ -278,20 +273,6 @@ function hairPatch(device: GPUDevice, { hair: programsOf }: ReturnType<typeof ve
     },
     destroy: () => rule?.buffer.destroy(),
   }
-}
-
-/** The surfaces' own vectors over the `render` texels, by `pipeline`. */
-function dispatchSurfaces(
-  encoder: GPUCommandEncoder,
-  pipeline: GPUComputePipeline,
-  group: GPUBindGroup,
-  render: readonly number[],
-) {
-  const compute = encoder.beginComputePass(PASS)
-  compute.setPipeline(pipeline)
-  compute.setBindGroup(0, group)
-  compute.dispatchWorkgroups(ceilDiv(render[0], TEXEL_TILE), ceilDiv(render[1], TEXEL_TILE))
-  compute.end()
 }
 
 /** The thin water's patch of the vectors (`encodeWater`): the group of its depth, kept for
@@ -336,6 +317,7 @@ function velocityPass(
   const identity = createWebgpuBindIdentity()
   let group: GPUBindGroup | undefined, last: readonly number[] | undefined
   let drew: GPUComputePipeline | undefined
+  const run = new ComputeRun()
   const waters = waterPatch(device, programs),
     hairs = hairPatch(device, programs)
   return {
@@ -359,7 +341,9 @@ function velocityPass(
       last = pipeline ? render : undefined
       if (!pipeline) return false
       drew = pipeline
-      dispatchSurfaces(encoder, pipeline, group, render)
+      // The surfaces' own vectors over the `render` texels: a pass of their own.
+      run.begin(encoder).tiled(PASS, pipeline, group, render[0], render[1], TEXEL_TILE)
+      run.end()
       return true
     },
     /** The vectors of the texels the thin water covers (its depth `waterDepth` nearer than the

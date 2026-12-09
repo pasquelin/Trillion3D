@@ -58,7 +58,7 @@ test('on a sampled frame a step of another stage of the profile is a pass of its
   )
 })
 
-test('a tiled step binds its pipeline and group 0 in the run’s pass and dispatches a workgroup per tile, a partial tile counted whole', () => {
+test('a tiled step binds its pipeline, group 0 and the group 1 given in the run’s pass and dispatches a workgroup per tile, a partial tile counted whole', () => {
   const calls: unknown[][] = []
   const compute = {
     setPipeline: (pipeline: unknown) => calls.push(['pipeline', pipeline]),
@@ -68,9 +68,11 @@ test('a tiled step binds its pipeline and group 0 in the run’s pass and dispat
   const encoder = { beginComputePass: () => compute } as unknown as GPUCommandEncoder
   const run = new ComputeRun().begin(encoder)
   const pipeline = {} as GPUComputePipeline,
-    group = {} as GPUBindGroup
+    group = {} as GPUBindGroup,
+    second = {} as GPUBindGroup
   run.tiled({ label: 'a' }, pipeline, group, 17, 8, 8)
   run.tiled({ label: 'a' }, pipeline, group, 17, 9, 16, 4)
+  run.tiled({ label: 'a' }, pipeline, group, 8, 8, 8, 8, second)
   assert.deepEqual(calls, [
     ['pipeline', pipeline],
     ['group', 0, group],
@@ -78,5 +80,9 @@ test('a tiled step binds its pipeline and group 0 in the run’s pass and dispat
     ['pipeline', pipeline],
     ['group', 0, group],
     ['dispatch', 2, 3],
+    ['pipeline', pipeline],
+    ['group', 0, group],
+    ['group', 1, second],
+    ['dispatch', 1, 1],
   ])
 })
