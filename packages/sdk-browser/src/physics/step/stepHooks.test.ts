@@ -15,7 +15,7 @@ import { fakePhysicsWorld, idleTick, loaded } from '../worker.fixture.ts'
  *  advances the page sent since the last call. */
 async function world() {
   const sent: { type: string; to?: number; steps?: number; apart?: boolean }[] = []
-  const { scene, physics, worker, workers, ready, restore } = await fakePhysicsWorld((message) =>
+  const { scene, physics, worker, ready, restore } = await fakePhysicsWorld((message) =>
     sent.push(message as never),
   )
   const crate = new Mesh(box(), new Material('meshStandard'))
@@ -40,7 +40,7 @@ async function world() {
   }
   /** A frame `count` fixed steps after the last: its time set, then run (`frames/frames.ts`). */
   const frame = (count: number) => (physics.time(count * PHYSICS_STEP), physics.frame())
-  return { physics, worker, workers, ready, told, steps, pushed, hook, frame, restore }
+  return { physics, worker, ready, told, steps, pushed, hook, frame, restore }
 }
 
 test('with no hook a frame sends its steps in one advance; with one, each step apart after the hooks told it, their writes with it', async () => {
