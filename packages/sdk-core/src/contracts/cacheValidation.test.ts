@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { assertCacheIdentity, assertCachePointer, assertCacheReady, EngineError } from './cache.ts'
+import { coded } from './cache.fixture.ts'
 import { CLUSTERED_BLEND_FORMAT_VERSION, DAG_ERROR_MODEL, FORMAT_VERSION } from './base.ts'
 import { pageCarriesClusterError, primitiveUsesClusterErrors } from './geometry.ts'
 import { MANIFEST_BINARY_VERSION } from './writtenFormats.ts'
@@ -49,13 +50,10 @@ test('a cache whose pages carry their own cluster errors requires the DAG error 
       },
     ],
   }
-  assert.throws(
-    () => assertCacheIdentity(metadata),
-    (error: unknown) => error instanceof EngineError && error.code === 'STALE_CACHE',
-  )
+  assert.throws(() => assertCacheIdentity(metadata), coded('STALE_CACHE'))
   assert.throws(
     () => assertCacheIdentity({ ...metadata, errorModel: 'bounds-diagonal-boundary-v1' }),
-    (error: unknown) => error instanceof EngineError && error.code === 'STALE_CACHE',
+    coded('STALE_CACHE'),
   )
   assertCacheIdentity({ ...metadata, errorModel: DAG_ERROR_MODEL })
   assert.equal(primitiveUsesClusterErrors(metadata.primitives[0]), true)
@@ -89,10 +87,7 @@ test('a host checks a pointer and a cache through the SDK, without naming a sing
     [{ status: 'ready', scope: 'slice', url: 'a' }, 'SCOPE_MISMATCH'],
     [{ status: 'ready', url: 'a', formatVersion: 1 }, 'UNSUPPORTED_FORMAT'],
   ] as [unknown, string][])
-    assert.throws(
-      () => assertCachePointer(pointer, 'full'),
-      (error: unknown) => error instanceof EngineError && error.code === code,
-    )
+    assert.throws(() => assertCachePointer(pointer, 'full'), coded(code))
   // A slim manifest carries no page: an availability probe never downloads the columns, so the
   // checks it can run are exactly these, and `assertCacheIdentity` stays on the decoded manifest.
   const slim = {
@@ -134,10 +129,7 @@ test('a host checks a pointer and a cache through the SDK, without naming a sing
       (errorModel) => [{ ...slim, errorModel }, 'STALE_CACHE'],
     ),
   ] as [unknown, string][])
-    assert.throws(
-      () => assertCacheReady(metadata, 'full'),
-      (error: unknown) => error instanceof EngineError && error.code === code,
-    )
+    assert.throws(() => assertCacheReady(metadata, 'full'), coded(code))
 })
 test('a primitive left outside the DAG, no cluster and so no band, is refused by name', () => {
   // A compiler that kept a whole mesh outside the DAG — a transmission, once — left it no page: the
