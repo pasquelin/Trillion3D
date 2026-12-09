@@ -103,6 +103,15 @@ const dispatchExport = (
   compute.dispatchWorkgroups(ceilDiv(width, EXPORT_SIDE), ceilDiv(height, EXPORT_SIDE))
 }
 
+/** The shading masks, written with the identifiers at the image's allocated size. */
+const createShadingMasks = (device: GPUDevice, width: number, height: number) =>
+  device.createTexture({
+    label: 'Trillion3D shading masks',
+    size: [width, height],
+    format: 'r32uint',
+    usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
+  })
+
 const DEPTH_PASS: GPUComputePassDescriptor = { label: RASTER_OCCLUDER_HIZ_PASS }
 const RESOLVE_PASS: GPUComputePassDescriptor = { label: RASTER_RESOLVE_PASS }
 
@@ -131,13 +140,7 @@ export function createRasterExport(
 ) {
   const z = exportPipelines(device),
     wide = hasWideAtomics(device)
-  // The shading masks, written with the identifiers at the image's allocated size.
-  const maskTexture = device.createTexture({
-    label: 'Trillion3D shading masks',
-    size: [width, height],
-    format: 'r32uint',
-    usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-  })
+  const maskTexture = createShadingMasks(device, width, height)
   const maskView = maskTexture.createView()
   const identity = createWebgpuBindIdentity(),
     sceneDepth = sceneDepthOf(device, z, work, wide)
