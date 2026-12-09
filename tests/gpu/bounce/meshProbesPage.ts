@@ -10,6 +10,7 @@ import { listenToWorldDevices } from '../../kit/device/worldErrors.ts'
 import { CAUSE } from '../../../packages/sdk-browser/src/diagnostic/why/names.ts'
 import { settle } from '../world/proofWorld.ts'
 import { meshProbesManifest } from './meshProbesScene.ts'
+import { inTurn } from '../../../packages/math/src/sequence/lists.fixture.ts'
 
 /** The size of the image, as the scene-trace proof's. */
 export const SIZE: [number, number] = [320, 240]
@@ -126,8 +127,4 @@ export async function drawCase({
 }
 
 /** Every case of `cases`, one world after the other. */
-export async function run(cases: MeshProbesCase[]) {
-  const readings: MeshProbesReading[] = []
-  for (const kind of cases) readings.push(await drawCase(kind))
-  return readings
-}
+export const run = (cases: MeshProbesCase[]) => inTurn(cases, drawCase)

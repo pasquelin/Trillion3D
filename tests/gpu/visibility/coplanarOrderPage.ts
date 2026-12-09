@@ -13,6 +13,7 @@ import { createWorld } from '../../../packages/sdk-browser/src/session/world/wor
 import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { FEATURE } from '../../../packages/sdk-browser/src/gpu/core/gpuCaps.ts'
 import { settleBy } from '../world/proofWorld.ts'
+import { inTurn } from '../../../packages/math/src/sequence/lists.fixture.ts'
 
 /** A world's case: its path, its sheets' cut, their orders (earlier, later), their tilt (radians about x, then y), and whether
  *  the later sheet takes the row of a mesh removed after the earlier was placed — a rank under the earlier's, a serial after. */
@@ -190,11 +191,7 @@ export async function coplanar(c: CoplanarCase): Promise<CoplanarReading> {
 }
 
 /** Every case, one world after the other. */
-export async function run(cases: CoplanarCase[]) {
-  const out: CoplanarReading[] = []
-  for (const c of cases) out.push(await coplanar(c))
-  return out
-}
+export const run = (cases: CoplanarCase[]) => inTurn(cases, coplanar)
 
 /** A sheet slid along a wall it shares a plane with, from off the wall's left edge, across it, past its right one, square-on:
  *  at each step, in every frame drawn till the image holds, the mover's pixels (green) and the wall's (blue-dominant) inside

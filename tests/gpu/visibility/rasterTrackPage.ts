@@ -24,6 +24,7 @@ import { mosaic, place, pushed, strip, stripes, surface } from './ownDepthScene.
 import type { TargetReading } from './readings.ts'
 import { restTerms, type RestTerms } from './restTerms.ts'
 import { SEAM_AT, seamBox, seamCounts, seamSheet, type SeamCounts } from './seamSheet.ts'
+import { inTurn } from '../../../packages/math/src/sequence/lists.fixture.ts'
 
 /** A world's variant: drawn as the lots draw (`lot`), or without one of their steps: the cutout
  *  clusters unordered (`unordered`), an opaque row's depth read before its write (`readsOpaque`),
@@ -171,8 +172,4 @@ export async function shot(variant: RasterVariant): Promise<RasterReading> {
 }
 
 /** Every variant of `variants`, one world after the other. */
-export async function run(variants: RasterVariant[]) {
-  const readings: RasterReading[] = []
-  for (const variant of variants) readings.push(await shot(variant))
-  return readings
-}
+export const run = (variants: RasterVariant[]) => inTurn(variants, shot)

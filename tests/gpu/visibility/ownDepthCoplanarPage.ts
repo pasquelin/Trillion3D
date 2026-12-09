@@ -6,6 +6,7 @@ import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { VIS_TRIANGLE_BITS } from '../../../packages/sdk-browser/src/visibility/visWords.ts'
 import { heldTargets, inWorld } from './ownDepthPage.ts'
 import { place, surface } from './ownDepthScene.ts'
+import { inTurn } from '../../../packages/math/src/sequence/lists.fixture.ts'
 
 /** A coplanar measure's case: two crossed sheets of one plane, in two slots, tilted by `tilt` (radians about x, then y), drawn as
  *  before the stage (`kept`) or with it. */
@@ -73,8 +74,4 @@ export function coplanar({ tilt, kept }: CoplanarCase) {
 }
 
 /** Every case of `cases`, one world after the other. */
-export async function coplanarRun(cases: CoplanarCase[]) {
-  const out: Uint8Array[][] = []
-  for (const c of cases) out.push(await coplanar(c))
-  return out
-}
+export const coplanarRun = (cases: CoplanarCase[]) => inTurn(cases, coplanar)
