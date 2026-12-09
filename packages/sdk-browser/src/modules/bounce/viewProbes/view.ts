@@ -106,7 +106,9 @@ function settingsKeyOf(settings: ViewProbeSettings) {
   return key
 }
 
-/** `held` where it is the geometry of an image of `size`, else that geometry, of a tile of `tile` pixels at `settings`. */
+/** `held` where it is the geometry of an image of `size`, else that geometry, of a tile of `tile` pixels at `settings`: `held` must
+ *  have been made at `tile` and these settings (a view is remade where they move; the field's occlusion drops its own,
+ *  `fieldOcclusionGeometry`). */
 export const geometryAt = (
   held: ViewProbeGeometry | undefined,
   size: readonly [number, number],
