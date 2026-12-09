@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { assertCacheIdentity, assertCachePointer, assertCacheReady, EngineError } from './cache.ts'
+import { assertCacheIdentity, assertCachePointer, assertCacheReady } from './cache.ts'
 import { coded } from './cache.fixture.ts'
+import { refusedAs } from '../../../../tests/kit/assert/refused.ts'
 import { CLUSTERED_BLEND_FORMAT_VERSION, DAG_ERROR_MODEL, FORMAT_VERSION } from './base.ts'
 import { pageCarriesClusterError, primitiveUsesClusterErrors } from './geometry.ts'
 import { MANIFEST_BINARY_VERSION } from './writtenFormats.ts'
@@ -149,7 +150,6 @@ test('a primitive left outside the DAG, no cluster and so no band, is refused by
   assert.equal(primitiveUsesClusterErrors(metadata.primitives[0]), false)
   assert.throws(
     () => assertCacheIdentity(metadata),
-    (error: unknown) =>
-      error instanceof EngineError && error.code === 'STALE_CACHE' && error.details.mesh === 0,
+    refusedAs('STALE_CACHE', undefined, (details) => assert.equal(details.mesh, 0)),
   )
 })
