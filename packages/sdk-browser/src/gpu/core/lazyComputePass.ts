@@ -1,3 +1,4 @@
+import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { isTimed, TIMED_APART } from '../../diagnostic/time/gpu/timedEncoder.ts'
 import { gpuPassBlockOf, gpuPassStageOf } from '../../diagnostic/time/stage/mapping.ts'
 
@@ -91,6 +92,23 @@ export class ComputeRun {
       this.openLabel = descriptor.label
     }
     return this.open
+  }
+
+  /** The step `descriptor` names over a `width` × `height` image: `pipeline` on its group 0 `group`, a workgroup a tile of
+   *  `tileX` × `tileY` texels. */
+  tiled(
+    descriptor: GPUComputePassDescriptor,
+    pipeline: GPUComputePipeline,
+    group: GPUBindGroup,
+    width: number,
+    height: number,
+    tileX: number,
+    tileY = tileX,
+  ) {
+    const compute = this.pass(descriptor)
+    compute.setPipeline(pipeline)
+    compute.setBindGroup(0, group)
+    compute.dispatchWorkgroups(ceilDiv(width, tileX), ceilDiv(height, tileY))
   }
 
   /** The encoder, for a command that is not a dispatch (a copy, a clear, a render pass): the open
