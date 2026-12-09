@@ -18,7 +18,7 @@ import { HIDDEN_LEASE_MS, HIDDEN_RELEASE_MS } from '../session/world/pageLeave.t
 import { worldPartsOf } from '../session/world/session.ts'
 import { pose } from './poseFamily.ts'
 import type { PathRun } from '../camera/path.ts'
-import { turns } from '../../../../tests/kit/turns.ts'
+import { stepUntil, turns } from '../../../../tests/kit/turns.ts'
 
 /** Display frames the test hands out one at a time (`pump`), 16 ms apart, given back after `t`. */
 function pumpedFrames(t: TestContext) {
@@ -162,7 +162,7 @@ test('a world with nothing to draw is refused by name; one whose session is open
   opening.scene.add(object.mesh(geometry.box(1, 1, 1), material.meshStandard()))
   opening.render() // asks its first opening
   const { runtime } = worldPartsOf(opening)!
-  for (let turn = 0; !runtime.holdsSession && turn < 5000; turn++) await turns(1)
+  await stepUntil(() => runtime.holdsSession, 5000, turns, 1)
   assert.ok(runtime.holdsSession && !runtime.explorer, 'its session opening')
   const done = await settled(pose.runPath(opening, VIEWS, { images: 4 }), pump)
   assert.deepEqual([done.outcome, done.frames.length], ['complete', 4])

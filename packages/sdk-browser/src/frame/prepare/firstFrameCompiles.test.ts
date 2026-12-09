@@ -12,7 +12,7 @@ import {
   quadBackend,
 } from '../backend/testScenes.fixture.ts'
 import { pipelineLabel } from '../../lighting/deferred/compileLedger.ts'
-import { turns } from '../../../../../tests/kit/turns.ts'
+import { stepUntil, turns } from '../../../../../tests/kit/turns.ts'
 
 const COMPILES = ['createRenderPipelineAsync', 'createComputePipelineAsync'] as const
 /** The candidates kept compiling: the eviction queue's sort stages (`startedComputeStages`). */
@@ -41,7 +41,7 @@ test('prepare ends, and the first frame draws, while candidates still compile', 
   let prepared = false
   const preparing = backend.prepare().then(() => void (prepared = true))
   try {
-    for (let round = 0; !prepared && round < 2_000; round++) await turns(1)
+    await stepUntil(() => prepared, 2_000, turns, 1)
     assert.ok(prepared, 'prepare ended with candidates in flight')
     assert.ok(waiting.length > 0, 'the candidates still compile')
     await flushedImage(backend)
