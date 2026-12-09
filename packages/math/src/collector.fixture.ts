@@ -43,3 +43,28 @@ export function allocatedBy(run: (i: number) => void, runs: number) {
     bytes += beforeGC.heapStatistics.usedHeapSize - afterGC.heapStatistics.usedHeapSize
   return bytes
 }
+
+/** How far apart, in bytes, two rounds of a measure that read alike may lie: the heap's own
+ *  accounting, read at the granularity of its allocation buffers, a few kilobytes either way on a
+ *  loaded machine — while one object a call over a round's calls weighs far more. */
+export const NOISE = 4096
+
+/** When the rounds of a measure settled (`settled`): `first` rounds read at least, and the last
+ *  `last` of them within `within` bytes of one another (`NOISE` by default). */
+export type Settling = { first: number; last: number; within?: number }
+
+/** Whether the rounds `bytes` of a measure settled as `rule` says: the optimiser done compiling
+ *  what the rounds run — a round it still compiled in reads its work, never a run's garbage, and
+ *  noise alone never reads two rounds exactly alike. The stop reads the rounds alone, never the
+ *  bound a test asserts: a measure is never taken again until it passes. */
+export function settled(bytes: ArrayLike<number>, { first, last, within = NOISE }: Settling) {
+  const n = bytes.length
+  if (n < first || n < last) return false
+  let low = Infinity,
+    high = -Infinity
+  for (let k = n - last; k < n; k++) {
+    low = Math.min(low, bytes[k])
+    high = Math.max(high, bytes[k])
+  }
+  return high - low <= within
+}
