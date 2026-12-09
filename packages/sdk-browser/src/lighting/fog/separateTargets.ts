@@ -69,7 +69,7 @@ export function createSeparateTargets(
   height: number,
   mips: number,
 ): Targets {
-  const { stages, upsampleLayout, sampler } = kit
+  const { upsampleLayout, sampler } = kit
   const size = [width, height] as const
   const colour = storageTexture(device, FOG_SEPARATE_PASS, size, HDR_FORMAT, {
     also: GPUTextureUsage.RENDER_ATTACHMENT,
@@ -82,8 +82,6 @@ export function createSeparateTargets(
     usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT,
   })
   const textures = [colour, side]
-  const level = (texture: GPUTexture, at: number) =>
-    texture.createView({ dimension: '2d', baseMipLevel: at, mipLevelCount: 1 })
   const steps = blurSteps(mips)
   const stepBuffer = uniformBuffer(device, FOG_BLUR_PASS, Math.max(1, steps.length) * STEP_STRIDE)
   const blurred =
@@ -92,15 +90,63 @@ export function createSeparateTargets(
   const wholeBlurred = blurred?.createView({ dimension: '2d' })
   const upsampleLook = uniformBuffer(device, FOG_UPSAMPLE_PASS, 16)
   const sideView = side.createView()
-  const stepGroups = steps.map((step, at) => {
+  const stepGroups = blurStepGroups(device, kit, steps, stepBuffer, colour, blurred, wholeBlurred)
+  const colourWhole = colour.createView({ dimension: '2d' })
+  return {
+    width,
+    height,
+    mips,
+    textures,
+    bytes: targetBytes(width, height, mips, !!blurred),
+    colourFirst: levelOf(colour, 0),
+    colourSecond: mips > 1 ? levelOf(colour, 1) : undefined,
+    sideView,
+    stepBuffer,
+    upsampleLook,
+    steps: stepGroups,
+    upsampleGroup: device.createBindGroup({
+      label: FOG_UPSAMPLE_PASS,
+      layout: upsampleLayout,
+      entries: [
+        ...sequentialEntries([colourWhole, sideView, sampler]),
+        { binding: UPSAMPLE.look, resource: { buffer: upsampleLook } },
+      ],
+    }),
+  }
+}
+
+/** Level `at` of `texture`, alone. */
+const levelOf = (texture: GPUTexture, at: number) =>
+  texture.createView({ dimension: '2d', baseMipLevel: at, mipLevelCount: 1 })
+
+/** The bytes the textures hold: the colour texture with its levels, the filtered chain where there is one, the side texture. */
+const targetBytes = (width: number, height: number, mips: number, blurred: boolean) =>
+  Math.ceil(
+    width *
+      height *
+      (BYTES_PER_TEXEL.colour * (blurred ? 2 : 1) * (mips > 1 ? 4 / 3 : 1) + BYTES_PER_TEXEL.side),
+  )
+
+/** The blur steps' groups, each with its stage and its uniform's offset in `stepBuffer`. */
+function blurStepGroups(
+  device: GPUDevice,
+  { stages, sampler }: TargetKit,
+  steps: readonly BlurStep[],
+  stepBuffer: GPUBuffer,
+  colour: GPUTexture,
+  blurred: GPUTexture | undefined,
+  wholeBlurred: GPUTextureView | undefined,
+) {
+  return steps.map((step, at) => {
     const stage = stages[step.kind]
     // Down: the level above it into the level; filter: the level into the filtered texture;
     // blend: the filtered chain into the level.
     const read =
       step.kind === 'blend'
         ? wholeBlurred!
-        : level(colour, step.level - (step.kind === 'downsample' ? 1 : 0))
-    const write = step.kind === 'filter' ? level(blurred!, step.level) : level(colour, step.level)
+        : levelOf(colour, step.level - (step.kind === 'downsample' ? 1 : 0))
+    const write =
+      step.kind === 'filter' ? levelOf(blurred!, step.level) : levelOf(colour, step.level)
     return {
       step,
       stage: stage.pipeline,
@@ -120,33 +166,6 @@ export function createSeparateTargets(
       }),
     }
   })
-  const colourWhole = colour.createView({ dimension: '2d' })
-  return {
-    width,
-    height,
-    mips,
-    textures,
-    bytes: Math.ceil(
-      width *
-        height *
-        (BYTES_PER_TEXEL.colour * (blurred ? 2 : 1) * (mips > 1 ? 4 / 3 : 1) +
-          BYTES_PER_TEXEL.side),
-    ),
-    colourFirst: level(colour, 0),
-    colourSecond: mips > 1 ? level(colour, 1) : undefined,
-    sideView,
-    stepBuffer,
-    upsampleLook,
-    steps: stepGroups,
-    upsampleGroup: device.createBindGroup({
-      label: FOG_UPSAMPLE_PASS,
-      layout: upsampleLayout,
-      entries: [
-        ...sequentialEntries([colourWhole, sideView, sampler]),
-        { binding: UPSAMPLE.look, resource: { buffer: upsampleLook } },
-      ],
-    }),
-  }
 }
 
 /** Lets go of the textures and buffers of `targets`. */
