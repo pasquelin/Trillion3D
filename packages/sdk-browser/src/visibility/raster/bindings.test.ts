@@ -21,13 +21,8 @@ import { stageBindingCounts } from '../../../../../tests/kit/fakeDevice/limitRul
 import { shadowLodScale } from '../../modules/shadows/kit.fixture.ts'
 import { SUNS_LAYOUT } from '../../lighting/shadows/pagedShadow/layout.fixture.ts'
 import { shadowTessellationRig } from './shadowTessellation.fixture.ts'
-import {
-  noteFirstImage,
-  pipelinesCompiling,
-  pipelinesSettled,
-  swapsSettled,
-} from '../../lighting/deferred/compileLedger.ts'
-import { CAUSE } from '../../diagnostic/why/names.ts'
+import { noteFirstImage, pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
+import { swappedAfterFirstImage } from '../../lighting/deferred/swapIn.fixture.ts'
 import { NO_GATE } from '../../lighting/deferred/gatedDevice.fixture.ts'
 
 /** What the tessellation's programs are made of: each one's text, plain and over the offsets of a
@@ -188,9 +183,7 @@ test('after the session’s first image the chain’s programs are swapped in: n
   noteFirstImage(device)
   assert.equal(ask({}), undefined, 'flat while they compile')
   assert.equal(pagedShadow.renderedStamp, 0, 'the pages not kept as cached')
-  assert.equal(pipelinesCompiling(device), false, 'no frame waits for them')
-  await swapsSettled(device)
-  assert.deepEqual(landings, [CAUSE.programLanded], 'their landing told once')
+  await swappedAfterFirstImage(device, landings, (read) => read, 1)
   assert.equal(ask({})?.kinds, 3, 'then tessellated')
 })
 

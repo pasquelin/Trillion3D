@@ -12,13 +12,8 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { settingsWritten, trackSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { commitSubmitted, dropSubmitted } from '../../gpu/core/frameRetire.ts'
-import {
-  noteFirstImage,
-  pipelinesCompiling,
-  pipelinesSettled,
-  swapsSettled,
-} from '../../lighting/deferred/compileLedger.ts'
-import { CAUSE } from '../../diagnostic/why/names.ts'
+import { noteFirstImage, pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
+import { firstImageWaits, swappedAfterFirstImage } from '../../lighting/deferred/swapIn.fixture.ts'
 import { askToneBake, createToneLut } from '../../lighting/toneLut.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { WebgpuView } from '../../frame/backend/state/view.ts'
@@ -78,17 +73,12 @@ test("the tone table's baking is known ahead once the lighting is made, the host
   const opening = fakeDevice().device
   askToneTable(rt, opening)
   // Was: the unlit view asked nothing, and the image lit after it held its frames for the bake.
-  assert.equal(pipelinesCompiling(opening), true, 'the first image waits for it, the view unlit')
-  await pipelinesSettled(opening)
-  assert.deepEqual(told, [], 'made for the first image: no landing told')
+  // The view unlit, the first image waits for it: made for it, no landing told.
+  await firstImageWaits(opening, told, async () => void (await pipelinesSettled(opening)))
   const later = fakeDevice().device
   noteFirstImage(later)
   askToneTable(rt, later)
-  assert.equal(pipelinesCompiling(later), false, 'asked after the first image: no frame held')
-  const read = swapsSettled(later)
-  assert.ok(read, "a page's read waits for it")
-  await read
-  assert.deepEqual(told, [CAUSE.programLanded], 'its landing draws the view again, once')
+  await swappedAfterFirstImage(later, told, (read) => read, 1)
   askToneTable(rt, later)
   assert.equal(told.length, 1, 'a compiled program is only read')
 })
