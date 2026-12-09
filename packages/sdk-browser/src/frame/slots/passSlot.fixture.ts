@@ -2,9 +2,9 @@
 // `./run.ts`, as the material graph's door does its compiler): its code given at once, behind a gate
 // the test opens, refused a number of times first, or never; the session of the lit quad the slots'
 // tests draw it in, and the images it draws (the steps a slot module's arrival tests share are
-// `./slotArrival.fixture.ts`'s). For the pass slots' tests
-// (`passSlotRun.test.ts`, `passSlotArrival.test.ts`), each slot module's and the material graph's
-// compiler's (`../../materials/graph/compilerSession.test.ts`).
+// `./slotArrival.fixture.ts`'s). For the pass slots' tests (`passSlotRun.test.ts`,
+// `passSlotArrival.test.ts`), each slot module's and the material graph's compiler's
+// (`../../materials/graph/compilerSession.test.ts`).
 import assert from 'node:assert/strict'
 import type { TestContext } from 'node:test'
 import { CAUSE } from '../../diagnostic/why/names.ts'
@@ -20,7 +20,13 @@ import type { EngineContext } from '../../session/engine/types.ts'
 import { heldCompiles } from '../../lighting/deferred/compileLedger.ts'
 import { createTextureCaches } from '../../materials/texture/textureCaches.ts'
 import { createPageCache } from '../../geometry/streaming/pageCache.ts'
-import { SHADOW_LIMITS, camera, disposeQuadRun, quadScene } from '../backend/testScenes.fixture.ts'
+import {
+  SHADOW_LIMITS,
+  camera,
+  disposeQuadRun,
+  flushedImage,
+  quadScene,
+} from '../backend/testScenes.fixture.ts'
 import { cameraAt } from '../backend/twoPlaces.fixture.ts'
 import { createWebgpuPagesRuntime } from '../backend/runtime.ts'
 import { webgpuPagesEngine } from '../backend/pages.ts'
@@ -127,8 +133,8 @@ export function litSession(
   }
 }
 
-/** What of a session's backend draws an image: its `render` and its `flush`. */
-type Drawer = Pick<ReturnType<typeof webgpuPagesEngine>, 'render' | 'flush'>
+/** What of a session's backend draws an image: its `render` and its `flush` (`flushedImage`). */
+type Drawer = Parameters<typeof flushedImage>[0]
 
 /** `count` images of `backend` drawn and flushed, the `image`-th under the camera `eye(image)`. */
 export async function drawnUnder(
@@ -136,10 +142,7 @@ export async function drawnUnder(
   count: number,
   eye: (image: number) => Parameters<Drawer['render']>[0],
 ) {
-  for (let image = 0; image < count; image++) {
-    backend.render(eye(image))
-    await backend.flush()
-  }
+  for (let image = 0; image < count; image++) await flushedImage(backend, eye(image))
 }
 
 /** `count` images drawn and flushed, the camera sliding along X: none of them a still view's. */
@@ -211,8 +214,7 @@ export async function drawnNeverLoading(
 }
 
 /** `count` images of `backend` drawn and flushed under the still main camera (`camera`). */
-export const drawStill = (backend: Drawer, count: number) =>
-  drawnUnder(backend, count, () => camera())
+export const drawStill = (backend: Drawer, count: number) => drawnUnder(backend, count, camera)
 
 /** One image of `session` rendered at `at` along X, never flushed — a flush waits for what is
  *  swapped in —, a turn after it: asserted drawn, no frame held on a program whose label `held`
