@@ -11,7 +11,8 @@ import { encodeMeshEdges, writeMeshEdgesView } from './meshEdges.ts'
 import { MESH_EDGES_UNIFORM_FLOATS, VIS_EDGES_FRAGMENT, visEdgesShader } from './meshEdgesWgsl.ts'
 import { meshEdgesOf, seeThrough, setWebgpuMeshEdges, writeBinOptions } from './binning.ts'
 import { drawFinalImage, settledRt } from '../../frame/loop/hold.fixture.ts'
-import { holdWebgpuFrame, keepWebgpuFrame } from '../../frame/loop/hold.ts'
+import { holdWebgpuFrame } from '../../frame/loop/hold.ts'
+import { heldImage } from '../../frame/loop/holdFrame.fixture.ts'
 import { selectionClip } from './selectionMask.ts'
 import { uniformBlock } from '../../gpu/core/uniformBlock.ts'
 import { resolveMeshEdges } from '../../session/world/meshEdgesOption.ts'
@@ -154,12 +155,8 @@ test('off, the pass makes, compiles and encodes nothing; on, one pass over the d
 test('the page’s edges written on a held image draw it again, its history kept', () => {
   const rt = settledRt()
   Object.assign(rt.run, { meshEdges: null })
-  for (let i = 0; i < 2; i++) {
-    rt.run.frame++
-    keepWebgpuFrame(rt)
-  }
   const device = {} as GPUDevice
-  drawFinalImage(rt, device)
+  heldImage(rt, device)
   assert.equal(holdWebgpuFrame(rt, device), true, 'none asked: held')
   const edges = resolveMeshEdges(true)
   setWebgpuMeshEdges(rt, edges)
@@ -173,12 +170,8 @@ test('the page’s edges written on a held image draw it again, its history kept
 test('edges written again with the same colour and opacity hold the image; another value moves the scene in place, never reshapes it', (t) => {
   const rt = settledRt()
   Object.assign(rt.run, { meshEdges: null })
-  for (let i = 0; i < 2; i++) {
-    rt.run.frame++
-    keepWebgpuFrame(rt)
-  }
   const device = {} as GPUDevice
-  drawFinalImage(rt, device)
+  heldImage(rt, device)
   const reshaped = t.mock.method(rt.run.gate, 'sceneChanged'),
     moved = t.mock.method(rt.run.gate, 'movedInPlace')
   const write = (edges: Parameters<typeof resolveMeshEdges>[0]) => {
