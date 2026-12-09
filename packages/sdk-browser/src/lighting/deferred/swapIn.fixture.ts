@@ -10,7 +10,7 @@ import { stepUntil } from '../../../../../tests/kit/turns.ts'
 /** Lands the compiles asked so far (`land`, a gated device's) until `done` holds, at most `tries`
  *  times: a program compiled in several rounds lands in as many. */
 export const landUntil = (land: () => Promise<unknown>, done: () => unknown, tries = 5) =>
-  stepUntil(land, done, tries)
+  stepUntil(done, tries, land)
 
 /** A program still compiling asked again by the next image: drawn without it again (`drawn` what
  *  that image's ask gave, `without` what an image without it gives), and still no frame waits. */

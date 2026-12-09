@@ -4,10 +4,15 @@ export async function turns(count: number) {
   for (let turn = 0; turn < count; turn++) await new Promise<void>((next) => setImmediate(next))
 }
 
-/** `step` awaited until `done` holds, `tries` times at most: `done` read before each step, never
- *  after the last try. */
-export async function stepUntil(step: () => unknown, done: () => unknown, tries: number) {
-  for (let at = 0; at < tries && !done(); at++) await step()
+/** `step` of `args` awaited until `done` holds, `tries` times at most: `done` read before each
+ *  step, never after the last try; `args` read once, before the first. */
+export async function stepUntil<A extends unknown[]>(
+  done: () => unknown,
+  tries: number,
+  step: (...args: A) => unknown,
+  ...args: A
+) {
+  for (let at = 0; at < tries && !done(); at++) await step(...args)
 }
 
 /** `count` microtask turns, none of the event loop's tasks: what a chain of promises a step started
