@@ -1,6 +1,10 @@
 import { pipelineGroup } from '../../gpu/core/computeBindings.ts'
 import { DEPTH_FORMAT, sceneDepthState } from '../../scene/targetFormats.ts'
-import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
+import {
+  depthOnlyPass,
+  preparedPipeline,
+  UNCULLED_TRIANGLES,
+} from '../../lighting/deferred/fullscreen.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { retire, retireOrDestroy } from '../../gpu/core/frameRetire.ts'
 import { attachmentTexture } from '../../gpu/core/attachmentTexture.ts'
@@ -48,17 +52,8 @@ export function createHairMarkedDepth(device: GPUDevice, image: GPUBuffer) {
   const depth = createDepthTarget(device)
   const binds = markedDepthBinds(image)
   // The pass's depth, the target of the image's size, written in place by each image.
-  const target: GPURenderPassDepthStencilAttachment = {
-    view: undefined as unknown as GPUTextureView,
-    depthLoadOp: 'clear',
-    depthClearValue: 0,
-    depthStoreOp: 'store',
-  }
-  const passDescriptor: GPURenderPassDescriptor = {
-    label: LABEL,
-    colorAttachments: [],
-    depthStencilAttachment: target,
-  }
+  const passDescriptor = depthOnlyPass(LABEL, 0)
+  const target = passDescriptor.depthStencilAttachment
   /** Gives the texture back, which no pass reads: the pass's depth and its group, which named it and the image's targets, go
    *  with it, where they kept the retired view reached while the view lived. */
   const release = () => {
