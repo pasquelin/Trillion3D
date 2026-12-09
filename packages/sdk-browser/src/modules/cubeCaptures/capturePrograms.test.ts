@@ -13,8 +13,9 @@ import { surfaceRewritePipeline } from '../../lighting/deferred/surfaceOverride.
 import { createCubeCaptures } from './capture.ts'
 import { oneHall as run } from './captureRedo.fixture.ts'
 
-/** Captures on `device`, what they told the view as their programs landed (its cause, as the module
- *  tells it), and their failures. */
+/** Captures on `device`, what they told the view as their programs landed (written as the cause
+ *  their frame passes the gate with that word, `encodeCubeCapture.ts`; the captures name none), and
+ *  their failures. */
 function telling(device: GPUDevice) {
   const said = { told: [] as number[], failures: [] as unknown[] }
   const captures = createCubeCaptures(device, {
