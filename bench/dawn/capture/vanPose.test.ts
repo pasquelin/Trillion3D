@@ -27,12 +27,10 @@ import {
   type CpuPose,
 } from './vanPoseReport.ts'
 import { near } from '../../../packages/math/src/float/near.fixture.ts'
+import { yawPose } from '../../../packages/math/src/matrix/matrix4.fixture.ts'
 
 /** A world matrix, by column: a turn of `yaw` quarter turns about the vertical, then `t`. */
-const worldOf = (t: readonly number[], yaw = 0) => {
-  const [c, s] = [Math.cos, Math.sin].map((f) => Math.round(f((yaw * Math.PI) / 2)))
-  return [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, t[0], t[1], t[2], 1]
-}
+const worldOf = (t: readonly number[], yaw = 0) => yawPose((yaw * Math.PI) / 2, t)
 const camera = (t: readonly number[], yaw = 0) => ({
   matrixWorld: { elements: worldOf(t, yaw) },
   fov: 90,
