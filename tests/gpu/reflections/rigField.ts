@@ -22,6 +22,7 @@ import type { RigFace } from './rigRuntime.ts'
 import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
 import { subtract } from '../../../packages/math/src/vector/vectorTuple.ts'
 import { filledTexture } from '../../kit/device/computeReadback.ts'
+import { uniformBuffer } from '../../../packages/sdk-browser/src/gpu/core/uniformBlock.ts'
 import { writtenStorage } from '../../../packages/sdk-browser/src/gpu/core/storageBuffer.ts'
 
 export const CENTIMETRES = 100
@@ -198,10 +199,7 @@ export function rigField(
   })
   const atlasSampler = device.createSampler()
   const block = gdfViewWords(view)
-  const viewBuffer = device.createBuffer({
-    size: block.byteLength,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const viewBuffer = uniformBuffer(device, 'rig field view', block.byteLength)
   device.queue.writeBuffer(viewBuffer, 0, block)
   return {
     clipmap: { centre, extent, pages: PAGES },
