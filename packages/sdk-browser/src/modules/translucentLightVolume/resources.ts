@@ -1,5 +1,6 @@
 import { sizedBuffer } from '../../gpu/core/sizedBuffer.ts'
-import { allocatedTextures, createHeldTextures, listedBytes } from '../../gpu/core/heldTextures.ts'
+import { createHeldTextures } from '../../gpu/core/heldTextures.ts'
+import { textureRequest } from '../../gpu/core/textureRequest.ts'
 import type { ResourceAllocator } from '../../gpu/core/resourceAllocator.ts'
 import { clearVolumeView, standInBuffer, standInTexture } from '../../gpu/core/standIns.ts'
 import { uniformBlock } from '../../gpu/core/uniformBlock.ts'
@@ -154,7 +155,7 @@ export function createTranslucencyResources(device: GPUDevice, failed: (error: u
     texturesOf(dim: number, temporal: boolean, blur: boolean, marking: boolean) {
       return held.texturesOf(
         (textures) => texturesMatch(textures, dim, temporal, blur, marking),
-        () => textureRequest(device, dim, temporal, blur, marking),
+        () => volumeRequest(device, dim, temporal, blur, marking),
       )
     },
     /** Destroys all of it at once: given back whole after the image that may name it
@@ -193,18 +194,16 @@ function createRanks(device: GPUDevice) {
 }
 
 /** What the held textures ask to make the volume's textures: their bytes, their name, and how. */
-function textureRequest(
+const volumeRequest = (
   device: GPUDevice,
   dim: number,
   temporal: boolean,
   blur: boolean,
   marking: boolean,
-) {
-  const list = (allocator: ResourceAllocator) =>
-    volumeTextures(allocator, dim, temporal, blur, marking)
-  return {
-    asked: listedBytes(list),
-    what: 'the translucent light volume',
-    make: () => allocatedTextures(device, 'Trillion3D translucent light volume', list),
-  }
-}
+) =>
+  textureRequest(
+    device,
+    'Trillion3D translucent light volume',
+    'the translucent light volume',
+    (allocator) => volumeTextures(allocator, dim, temporal, blur, marking),
+  )
