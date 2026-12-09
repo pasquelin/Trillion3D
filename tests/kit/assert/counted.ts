@@ -10,3 +10,20 @@ export function counted<T extends object>(numbers: T) {
   })
   return { view, reads }
 }
+
+/** The reads of `key` on each of `objects` counted from now on (`count`), through a getter put on
+ *  each: what proves a step reads a field once, or never. A write keeps its value, read as ever. */
+export function countedProperty<T extends object>(objects: Iterable<T>, key: keyof T & string) {
+  const reads = { count: 0 }
+  for (const object of objects) {
+    let value = object[key]
+    const { enumerable = true } = Object.getOwnPropertyDescriptor(object, key) ?? {}
+    Object.defineProperty(object, key, {
+      get: () => (reads.count++, value),
+      set: (next: T[typeof key]) => void (value = next),
+      configurable: true,
+      enumerable,
+    })
+  }
+  return reads
+}
