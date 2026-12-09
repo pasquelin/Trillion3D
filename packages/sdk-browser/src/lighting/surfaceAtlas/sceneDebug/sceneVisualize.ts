@@ -10,7 +10,7 @@ import { standInBuffer, standInTexture } from '../../../gpu/core/standIns.ts'
 import { computeBufferEntry, computeTextureEntry } from '../../../gpu/core/computeBindings.ts'
 import { lightAtlasSampleType, type LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import { oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
-import { preparedPipeline } from '../../deferred/fullscreen.ts'
+import { loadedColourTarget, preparedPipeline } from '../../deferred/fullscreen.ts'
 import { toneReadEntries } from '../../toneLutRead.ts'
 import { DISPLAY_FORMAT } from '../../../scene/targetFormats.ts'
 import { skyLightReadOf } from '../../../frame/render/skyLightState.ts'
@@ -217,12 +217,7 @@ interface SceneKept {
 }
 
 /** The render pass the raster draws share, its one attachment rewritten at each image. */
-const sharedAttachment: GPURenderPassColorAttachment = {
-  view: undefined as unknown as GPUTextureView,
-  loadOp: 'load',
-  storeOp: 'store',
-}
-const sharedPass: GPURenderPassDescriptor = { label: LABEL, colorAttachments: [sharedAttachment] }
+const { target: sharedAttachment, descriptor: sharedPass } = loadedColourTarget(LABEL)
 
 /** The uniform of draw number `draw`. */
 const paramsBufferOf = (device: GPUDevice, kept: SceneKept, draw: number) =>

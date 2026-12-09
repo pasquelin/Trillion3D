@@ -4,7 +4,11 @@ import { storageTexture } from '../../../../gpu/core/storageTexture.ts'
 import { uniformBuffer } from '../../../../gpu/core/uniformBlock.ts'
 import { writeChanged } from '../../../../gpu/core/writeChanged.ts'
 import { DISPLAY_FORMAT } from '../../../../scene/targetFormats.ts'
-import { fullscreenDescriptor, preparedPipeline } from '../../../deferred/fullscreen.ts'
+import {
+  fullscreenDescriptor,
+  loadedColourTarget,
+  preparedPipeline,
+} from '../../../deferred/fullscreen.ts'
 import type { TileRect } from '../../visualizeModes.ts'
 import { HARDWARE_RADIANCE_FORMAT } from './answerWgsl.ts'
 import { HARDWARE_PARAMS } from './layout.ts'
@@ -49,12 +53,7 @@ const targetTexture = (
 ) => storageTexture(device, `${LABEL} ${label}`, [width, height], format)
 
 /** The blit's render pass, its one attachment rewritten at each blit: no descriptor made at a draw. */
-const blitAttachment: GPURenderPassColorAttachment = {
-  view: undefined as unknown as GPUTextureView,
-  loadOp: 'load',
-  storeOp: 'store',
-}
-const blitPass: GPURenderPassDescriptor = { label: LABEL, colorAttachments: [blitAttachment] }
+const { target: blitAttachment, descriptor: blitPass } = loadedColourTarget(LABEL)
 
 /** Lays the radiance `group` binds over `rect` of `target`, in a pass of its own: nothing while the
  *  blit compiles. */
