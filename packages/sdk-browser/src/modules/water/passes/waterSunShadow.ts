@@ -1,4 +1,4 @@
-import { KEEP_ALPHA } from '../../../materials/surface/materialBlending.ts'
+import { BLEND_EQUATIONS } from '../../../materials/surface/materialBlending.ts'
 import { wgslModule } from '../../../../../math/src/wgsl/assemble.ts'
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { preparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
@@ -43,15 +43,7 @@ export function sunShadowStage(
       fragment: {
         module,
         entryPoint: 'fsWaterSunShadow',
-        targets: [
-          {
-            format,
-            blend: {
-              color: { srcFactor: 'zero', dstFactor: 'src', operation: 'add' },
-              alpha: KEEP_ALPHA,
-            },
-          },
-        ],
+        targets: [{ format, blend: BLEND_EQUATIONS.multiply }],
       },
       primitive: { topology: 'triangle-list' },
     }),
