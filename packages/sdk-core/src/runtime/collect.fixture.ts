@@ -5,7 +5,7 @@ import { PerformanceObserver } from 'node:perf_hooks'
 import { minOf } from '../../../math/src/sequence/lists.ts'
 import { allocatedBy, gcOf, settled } from '../../../math/src/collector.fixture.ts'
 
-export { allocatedBy, gcOf }
+export { gcOf }
 
 /** The collector `collectUntil` calls, read once. */
 let collector: (() => void) | undefined
