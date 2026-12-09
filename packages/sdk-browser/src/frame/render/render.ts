@@ -131,7 +131,9 @@ function enterImage(rt: WebgpuPagesRuntime, camera: ViewCamera, aspect: number |
   const { run, gpu, context } = rt,
     { source } = rt.setup,
     gpuDevice = gpu.device
-  rt.signal.throwIfAborted()
+  // A closed session refuses its image as aborted; an engine disposed under a live session says
+  // its device is lost (`WEBGPU_LOST`), the contract a host reads.
+  context.signal?.throwIfAborted()
   if (run.lost) throw new Error('WEBGPU_LOST')
   if (!gpuDevice || !gpu.cache) throw new Error('WEBGPU_UNAVAILABLE')
   rt.timing.marks.preStart = cpuNow()
