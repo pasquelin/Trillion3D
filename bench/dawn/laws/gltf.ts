@@ -2,7 +2,7 @@
 // place a mesh once, and nodes that place it many times through `EXT_mesh_gpu_instancing` — the
 // compiler expands every instance into a placement its partition cuts into cells. One binary
 // buffer, every view on a four-byte boundary. Pure: the JSON and the bytes, written by `cook.ts`.
-import { bufferPacker } from '../../../scripts/dev/fixtures/gltf.ts'
+import { bufferPacker, shapeMeshes } from '../../../scripts/dev/fixtures/gltf.ts'
 import type { MeshData } from './meshes.ts'
 import type { Placements } from './scatter.ts'
 
@@ -19,16 +19,10 @@ export type SceneNode = {
  *  packer (`bufferPacker`). */
 export function sceneGltf(meshes: readonly SceneMesh[], nodes: readonly SceneNode[], bin: string) {
   const { views, accessors, chunks, accessor, byteLength } = bufferPacker(0)
-  const gltfMeshes = meshes.map(({ name, data }, k) => ({
-    name,
-    primitives: [
-      {
-        attributes: { POSITION: accessor(data.positions, 3), NORMAL: accessor(data.normals, 3) },
-        indices: accessor(data.indices, 1),
-        material: k,
-      },
-    ],
-  }))
+  const gltfMeshes = shapeMeshes(
+    accessor,
+    meshes.map(({ name, data }, material) => ({ name, material, shape: data })),
+  )
   const gltfNodes = nodes.map(({ mesh, translation, instances }) => {
     if (!instances) return { mesh, translation: translation ?? [0, 0, 0] }
     const attributes = {
