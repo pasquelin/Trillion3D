@@ -5,21 +5,13 @@
 // first image waits for them.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
-import { CUBE_CAPTURE_RULES } from '../../../../sdk-core/src/contracts/cubeCaptureOptions.ts'
-import { resolveCubeCapture } from '../../../../sdk-core/src/scene/cubeCapture/contracts.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { gatedDevice, holdApart } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { firstImageWaits, landUntil } from '../../lighting/deferred/swapIn.fixture.ts'
 import { noteFirstImage, pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
 import { surfaceRewritePipeline } from '../../lighting/deferred/surfaceOverride.ts'
 import { createCubeCaptures } from './capture.ts'
-
-const run = {
-  revision: 1,
-  captures: [resolveCubeCapture({ id: 'hall' })],
-  settings: resolveSettings(CUBE_CAPTURE_RULES, {}),
-}
+import { oneHall as run } from './captureRedo.fixture.ts'
 
 /** Captures on `device`, what they told the view as their programs landed (its cause, as the module
  *  tells it), and their failures. */
