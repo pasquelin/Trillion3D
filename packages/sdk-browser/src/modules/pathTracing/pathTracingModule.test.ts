@@ -93,7 +93,7 @@ test("a world's start asks its open session an image; its stop has the session g
 })
 
 test('a session opened while the path tracing is off, holding nothing, is asked no image', (t) => {
-  const { world, told, opened } = standInWorld(t, { open: false })
+  const { told, opened } = standInWorld(t, { open: false })
   told.held = false
   opened()
   assert.ok(told.marks.includes('pathTracing false'), 'told as it opened, with no mark')
