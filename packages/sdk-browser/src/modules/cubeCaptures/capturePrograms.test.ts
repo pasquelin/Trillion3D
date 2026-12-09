@@ -48,11 +48,11 @@ async function landedOnce(
 test('a capture added after the first image holds no frame: none drawn while its programs compile, the view told once they landed', async () => {
   const { device, land } = gatedDevice()
   noteFirstImage(device)
-  const told = telling(device)
-  const { captures, said } = told
+  const made = telling(device)
+  const { captures, said } = made
   assert.equal(pipelinesCompiling(device), false, 'started: no frame waits')
   assert.equal(captures.due(run), false, 'none drawn while they compile')
-  await landedOnce(told, land, 'told once, all landed')
+  await landedOnce(made, land, 'told once, all landed')
   assert.deepEqual(said.failures, [])
   captures.dispose((held) => held.destroy())
 })
@@ -72,14 +72,14 @@ test('the surface rewrite a capture draws with is one of its programs: started w
   const { device, land } = gatedDevice()
   const release = holdApart(device, 'Trillion3D surface rewrite')
   noteFirstImage(device)
-  const told = telling(device)
-  const { captures, said } = told
+  const made = telling(device)
+  const { captures, said } = made
   assert.equal(surfaceRewritePipeline(device).pending, true, 'its compile started with theirs')
   assert.equal(pipelinesCompiling(device), false, 'no frame waits')
   for (let tries = 0; tries < 5; tries++) await land()
   assert.equal(captures.due(run), false, 'its own landed, the rewrite not: not due')
   assert.equal(said.told.length, 0, 'nothing told before all landed')
   release()
-  await landedOnce(told, land, 'told once, the rewrite landed')
+  await landedOnce(made, land, 'told once, the rewrite landed')
   captures.dispose((held) => held.destroy())
 })
