@@ -46,9 +46,10 @@ export function downsampleLevel(
   size: readonly number[],
   above: readonly number[],
 ): DownsampleLevel {
-  const { texture, view } = attachmentTexture(device, label, HDR_FORMAT, size[0], size[1])
-  const uniform = downsampleUniform(device, label, size, above)
-  return { texture, view, uniform }
+  return {
+    ...attachmentTexture(device, label, HDR_FORMAT, size[0], size[1]),
+    uniform: downsampleUniform(device, label, size, above),
+  }
 }
 
 /** The group of a downsample pass reading `above` through `uniform`. */
