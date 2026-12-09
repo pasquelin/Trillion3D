@@ -1,6 +1,6 @@
 import { wgslBlock } from '../../../math/src/wgsl/decl.ts'
 import { sizedImage } from './filters/sizedImage.ts'
-import { clearView } from '../lighting/deferred/fullscreen.ts'
+import { clearView } from '../gpu/core/passTargets.ts'
 import { holdoutOn } from '../frame/prepare/alphaHoldout.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { viewState } from '../frame/backend/state/viewState.ts'

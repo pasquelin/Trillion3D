@@ -1,5 +1,5 @@
 import { drawFullscreenTriangle } from '../../gpu/shader/fullscreenTriangle.ts'
-import { loadedColourTarget } from '../deferred/fullscreen.ts'
+import { loadedColourTarget } from '../../gpu/core/passTargets.ts'
 import {
   cloudShadeResources,
   sameCloudShadow,

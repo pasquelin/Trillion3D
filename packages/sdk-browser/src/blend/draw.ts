@@ -1,4 +1,4 @@
-import { clearedAttachment } from '../lighting/deferred/fullscreen.ts'
+import { clearedAttachment } from '../gpu/core/passTargets.ts'
 import { skyLightReadOf } from '../frame/render/skyLightState.ts'
 import { bindForwardReflection } from '../lighting/reflections/group.ts'
 import { blendEntries, blendGroupsOf, keptBlendGroup } from './identity.ts'

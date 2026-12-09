@@ -37,7 +37,7 @@ import {
 } from '../../../lighting/bodyShadows/shapes.ts'
 import { arrayView, eachLayerView } from '../../../gpu/core/textureViews.ts'
 import { frameRecord, type Written } from '../../../frame/frameRecord.ts'
-import { clearedColourTarget, loadedAttachment } from '../../../lighting/deferred/fullscreen.ts'
+import { clearedColourTarget, loadedAttachment } from '../../../gpu/core/passTargets.ts'
 import { drawn } from '../../../lighting/bodyShadows/indirectRead.ts'
 import {
   capsuleCasts,

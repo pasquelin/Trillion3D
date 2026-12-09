@@ -1,4 +1,4 @@
-import { clearedAttachment } from '../../lighting/deferred/fullscreen.ts'
+import { clearedAttachment } from '../../gpu/core/passTargets.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { DEPTH_CLEAR } from '../../camera/depthConvention.ts'
 import { drawVis } from './drawVis.ts'

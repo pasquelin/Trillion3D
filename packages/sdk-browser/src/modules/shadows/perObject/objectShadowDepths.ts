@@ -15,7 +15,7 @@ import {
 } from '../../../lighting/shadows/perObject/translucentCasters.ts'
 import { volumetricShadowsOn } from '../../../lighting/shadows/pagedShadow/frame/pagedShadowGates.ts'
 import { asksTransparentShadow } from '../../../materials/surface/transparentShadow.ts'
-import { clearedView } from '../../../lighting/deferred/fullscreen.ts'
+import { clearedView } from '../../../gpu/core/passTargets.ts'
 import {
   objectShadowHeldDrawn,
   objectShadowHoldKey,

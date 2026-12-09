@@ -1,6 +1,6 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { VG_PARAMS_STRIDE } from '../voxelGrid/gridPasses.ts'
-import { clearView } from '../../../lighting/deferred/fullscreen.ts'
+import { clearView } from '../../../gpu/core/passTargets.ts'
 import { ADAPTIVE_VOLUME_SHADOW_PARAMS_BYTES } from './adaptiveVolumeShadowParamsWgsl.ts'
 import { ADAPTIVE_VOLUME_SHADOW_RENDER_PARAMS_BYTES } from './renderVolumetricShadowMapWgsl.ts'
 import type { VolumetricShadowPasses } from './volumetricShadowPasses.ts'

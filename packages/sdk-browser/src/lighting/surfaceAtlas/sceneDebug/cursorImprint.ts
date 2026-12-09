@@ -10,7 +10,8 @@ import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import { retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { DISPLAY_FORMAT } from '../../../scene/targetFormats.ts'
-import { loadedColourTarget, preparedPipeline } from '../../deferred/fullscreen.ts'
+import { preparedPipeline } from '../../deferred/fullscreen.ts'
+import { loadedColourTarget } from '../../../gpu/core/passTargets.ts'
 import {
   surfaceHitImprintsEntries,
   surfaceHitImprintsLayoutEntries,

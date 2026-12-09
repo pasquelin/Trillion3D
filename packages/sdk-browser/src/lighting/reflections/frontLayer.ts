@@ -56,7 +56,7 @@ import { REFLECTION_GRID_FORMAT, createReflectionGrids, gridBytes, resolvedBytes
 import { storageTextureLayout } from '../../gpu/core/computeBindings.ts'
 import { arrayView, layerView } from '../../gpu/core/textureViews.ts'
 import { createFrontTiles, frontTileBytes, type FrontTiles } from './frontTiles.ts'
-import { clearedAttachment } from '../deferred/fullscreen.ts'
+import { clearedAttachment } from '../../gpu/core/passTargets.ts'
 
 /** The format of the front's traced radiance: the base's and the coat's words, then the bits of the front pass's depth at the pixel (`z`, written by
  *  the last pass, which the forward programs match a fragment's depth against: the front depth needs no texture of its own in their group), a word spare. */

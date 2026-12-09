@@ -1,10 +1,9 @@
 import {
-  clearView,
-  loadedView,
   type PreparedPipeline,
   preparedPipeline,
   UNCULLED_TRIANGLES,
 } from '../../lighting/deferred/fullscreen.ts'
+import { clearView, loadedView } from '../../gpu/core/passTargets.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import { SEE_THROUGH_BACKGROUND_PASS, XRAY_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { VIS_XRAY_FRAGMENT, VIS_XRAY_VERTEX, visXrayShader } from '../shader/visWgsl.ts'

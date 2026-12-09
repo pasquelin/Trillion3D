@@ -12,7 +12,7 @@ import {
 } from './translucencyPoint.ts'
 import { frameRecord } from '../frame/frameRecord.ts'
 import { drawFullscreenTriangle } from '../gpu/shader/fullscreenTriangle.ts'
-import { depthOnlyPass } from '../lighting/deferred/fullscreen.ts'
+import { depthOnlyPass } from '../gpu/core/passTargets.ts'
 
 /**
  * @internal THE DEPTH THE SMALLER LAYERS ARE TESTED AGAINST. Layers drawn into targets smaller than the image are tested against the scene's depth taken at

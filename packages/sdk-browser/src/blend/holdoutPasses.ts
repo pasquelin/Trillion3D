@@ -2,13 +2,13 @@ import { drawFullscreenTriangle } from '../gpu/shader/fullscreenTriangle.ts'
 import { oncePerDevice } from '../gpu/core/oncePerDevice.ts'
 import { computeTextureEntry } from '../gpu/core/computeBindings.ts'
 import {
-  clearedAttachment,
   fullscreenDescriptor,
   listSwapped,
   preparedFullscreen,
   preparedPipeline,
   type PreparedPipeline,
 } from '../lighting/deferred/fullscreen.ts'
+import { clearedAttachment } from '../gpu/core/passTargets.ts'
 import type { LandingGate } from '../lighting/deferred/compileLedger.ts'
 import { HOLDOUT_APPLY_PASS, HOLDOUT_START_PASS } from '../diagnostic/time/stage/passLabels.ts'
 import { HDR_FORMAT } from '../scene/targetFormats.ts'

@@ -1,6 +1,6 @@
 import { ledgerAdmitted } from '../../gpu/core/deviceLedger.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
-import { clearView } from '../deferred/fullscreen.ts'
+import { clearView } from '../../gpu/core/passTargets.ts'
 import { countingAllocator, gpuAllocator } from '../../gpu/core/resourceAllocator.ts'
 import { SURFACE_ATLAS_LABEL } from '../../diagnostic/time/stage/passLabels.ts'
 import type { LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'

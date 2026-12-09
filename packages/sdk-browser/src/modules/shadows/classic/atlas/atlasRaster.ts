@@ -15,10 +15,10 @@ import { NO_RASTERS, type GraphRasters } from '../../../../materials/graph/graph
 import { shadowMasks } from '../../../../visibility/shader/maskSets.ts'
 import { shadowWpo } from '../../../../visibility/shader/wpoSets.ts'
 import {
-  depthOnlyPass,
   preparedPipeline,
   type PreparedPipeline,
 } from '../../../../lighting/deferred/fullscreen.ts'
+import { depthOnlyPass } from '../../../../gpu/core/passTargets.ts'
 import {
   pagedShadowComputePipe,
   type PagedShadowComputePipe,

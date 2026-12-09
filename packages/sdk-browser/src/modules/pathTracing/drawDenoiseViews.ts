@@ -2,7 +2,7 @@ import type { DenoiseGpu } from './denoiseGpu.ts'
 import type { DenoiseViews } from './encodeDenoise.ts'
 import type { DenoisePipelines } from './denoisePipelines.ts'
 import type { PathTracingSettings } from './framePlan.ts'
-import { loadedView } from '../../lighting/deferred/fullscreen.ts'
+import { loadedView } from '../../gpu/core/passTargets.ts'
 
 /**
  * THE DENOISER'S VIEWS drawn over the lit image `target` after the display (a full-screen triangle each, loaded and replaced): the motion the temporal stage found
