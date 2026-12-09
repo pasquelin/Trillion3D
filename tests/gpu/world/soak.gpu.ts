@@ -22,11 +22,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import {
-  assertSoundProof,
-  runPageProof,
-  type PageProofResult,
-} from '../../kit/device/enginePageProof.ts'
+import { type PageProofResult, soundPageProof } from '../../kit/device/enginePageProof.ts'
 import type { Phase, Reading, Soak } from './soakPage.ts'
 import type { CycleRead } from './soakReading.ts'
 import { grownByCycle, heapBound, holdJitStill } from '../../kit/device/objectHeap.ts'
@@ -136,11 +132,10 @@ test(
   'a world played long, resized and hidden in turn ends every phase as it began it',
   { timeout: WITHIN_MS },
   async () => {
-    const result = (await runPageProof(
+    const result = (await soundPageProof(
       resolve(import.meta.dirname, 'soakPage.ts'),
       'soak',
     )) as PageProofResult & Soak
-    assertSoundProof(result)
     console.log(JSON.stringify(told(result)))
     const { phases, p95, hidden, widths, sizes } = result
     assert.deepEqual(
