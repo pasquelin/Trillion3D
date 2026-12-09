@@ -1,6 +1,11 @@
 import { DEPTH_WRITTEN_WHOLE } from '../../scene/targetFormats.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
-import { fullscreenDescriptor, preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import {
+  clearedAttachment,
+  depthOnlyPass,
+  fullscreenDescriptor,
+  preparedPipeline,
+} from '../../lighting/deferred/fullscreen.ts'
 import { pipelineGroup } from '../../gpu/core/computeBindings.ts'
 import { MARKED_DEPTH_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { boundGroups } from '../../gpu/bind/boundGroups.ts'
@@ -59,23 +64,9 @@ const sessionGroups = () => ({ depth: groups(false), depthStencil: groups(true) 
 /** The emission's pass descriptors, the depth alone and with the stencil target: kept, their views
  *  written in place at each image and let go once the pass begun, so an image makes none and they
  *  hold no target. */
-const depthAttachment: GPURenderPassDepthStencilAttachment = {
-  view: undefined!,
-  depthLoadOp: 'clear',
-  depthClearValue: 0,
-  depthStoreOp: 'store',
-}
-const stencilAttachment: GPURenderPassColorAttachment = {
-  view: undefined!,
-  loadOp: 'clear',
-  clearValue: [0, 0, 0, 0],
-  storeOp: 'store',
-}
-const depthPass: GPURenderPassDescriptor = {
-  label: MARKED_DEPTH_PASS,
-  colorAttachments: [],
-  depthStencilAttachment: depthAttachment,
-}
+const depthPass = depthOnlyPass(MARKED_DEPTH_PASS, 0)
+const depthAttachment = depthPass.depthStencilAttachment
+const stencilAttachment = clearedAttachment()
 const stencilPass: GPURenderPassDescriptor = {
   label: MARKED_DEPTH_PASS,
   colorAttachments: [stencilAttachment],
