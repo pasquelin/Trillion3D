@@ -1,4 +1,4 @@
-import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
+import { moduleStageOver, type preparedComputeStage } from '../../gpu/core/computeStages.ts'
 import { programSwapped, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { heldBuffers } from '../../gpu/core/heldBuffers.ts'
 import { writeChanged } from '../../gpu/core/writeChanged.ts'
@@ -107,15 +107,7 @@ function makeProgram(
   entryPoint: string,
 ): FogProgram {
   const layout = device.createBindGroupLayout({ entries })
-  const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [layout] })
-  const pipeline = preparedComputeStage(
-    device,
-    pipelineLayout,
-    module,
-    entryPoint,
-    undefined,
-    label,
-  )
+  const pipeline = moduleStageOver(device, [layout], module, entryPoint, label)
   programSwapped(device, pipeline, gate)
   pipeline.prepare().catch(failed)
   return { layout, pipeline }
