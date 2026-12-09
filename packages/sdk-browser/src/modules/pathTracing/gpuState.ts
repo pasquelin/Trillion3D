@@ -1,4 +1,5 @@
 import { storageTexture } from '../../gpu/core/storageTexture.ts'
+import { bindableBuffer } from '../../gpu/core/storageBuffer.ts'
 import { clamp, clampLowWins } from '../../../../math/src/scalar/reals.ts'
 import { ceilDiv, nextPow2 } from '../../../../math/src/scalar/integers.ts'
 import { createCachedGroup } from '../../gpu/bind/cachedGroup.ts'
@@ -97,13 +98,7 @@ export function pathTracingMakers(
     return resource
   }
   const buffer = (label: string, bytes: number, usage: GPUBufferUsageFlags) =>
-    kept(
-      device.createBuffer({
-        label: `${owner} ${label}`,
-        size: Math.max(16, bytes),
-        usage,
-      }),
-    )
+    kept(bindableBuffer(device, `${owner} ${label}`, bytes, usage))
   return {
     kept,
     texture: (
