@@ -27,7 +27,7 @@ import { createExplorerDiagnosticApi } from '../../api/diagnosticApi.ts'
 import { createWebgpuShadePipelines } from '../passes/shadePipelines.ts'
 import { CLASS_FEATURE } from './classWords.ts'
 import { wgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
-import { wgslBindingNumbers } from '../../gpu/core/wgslBindings.fixture.ts'
+import { entryBindingNumbers, wgslBindingNumbers } from '../../gpu/core/wgslBindings.fixture.ts'
 import { layoutEntriesOf } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 
 const noMaps = { rough: 0, metal: 0, ao: 0, emissive: 0, normal: 0 }
@@ -172,8 +172,8 @@ test('a displaced class’s resolve is a module of its own over a group of its o
   const { device, computePipelines, pipelineLayouts } = fakeDevice()
   const entries = layoutEntriesOf(displacedShadeLayout(device))
   assert.deepEqual(
-    entries.map((e) => e.binding).sort((a, b) => a - b),
-    [...shadeLayoutEntries().map((e) => e.binding), ...added].sort((a, b) => a - b),
+    entryBindingNumbers(entries),
+    entryBindingNumbers([...shadeLayoutEntries(), ...added.map((binding) => ({ binding }))]),
   )
   const [depth, uniform] = added.map((b) => entries.find((e) => e.binding === b)!)
   assert.equal(depth!.texture?.sampleType, 'depth')
