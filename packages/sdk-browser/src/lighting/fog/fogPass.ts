@@ -143,6 +143,40 @@ function fogGroup(
   return group.get(fogDependencies(r), () => fogEntries(bindings, view, r))
 }
 
+/** The fog behind the water of a pass over `bindings` and `view`: its own layout, program and group, made at the first image that asks. */
+function behindWaterDrawing(
+  device: GPUDevice,
+  fogSphere: boolean,
+  failed: (error: unknown) => void,
+  bindings: ReturnType<typeof FOG_PASS_BINDINGS>,
+  view: GPUBuffer,
+) {
+  let behind: ReturnType<typeof behindWaterPass> | undefined
+  return {
+    draw(
+      encoder: GPUCommandEncoder,
+      target: GPUTextureView,
+      r: FogPassResources,
+      waterDepth: GPUTextureView,
+      width: number,
+      height: number,
+    ) {
+      behind ??= behindWaterPass(device, fogSphere, failed)
+      drawBehindWater(
+        encoder,
+        behind,
+        () => fogEntries(bindings, view, r),
+        r,
+        target,
+        waterDepth,
+        width,
+        height,
+      )
+    },
+    release: () => behind?.group.release(),
+  }
+}
+
 /**
  * The fog pass of a device (`HEIGHT_FOG_ENTRY`): its pipeline asked now, off the frame, and the
  * frames waiting for it (`preparedPipeline`); its group made again when a resource it names is
@@ -162,8 +196,7 @@ export function createHeightFogPass(
   // The holdout's blend, made at the first image that holds the fog out.
   let holdoutPipeline: ReturnType<typeof pipelineOf> | undefined
   const group = createPassGroup(device, layout)
-  // The fog behind the water: its own layout, program and group, made at the first image that asks.
-  let behind: ReturnType<typeof behindWaterPass> | undefined
+  const behind = behindWaterDrawing(device, fogSphere, failed, bindings, view)
   const { target: attachment, descriptor } = loadedColourTarget(HEIGHT_FOG_PASS)
   const groupOf = (r: FogPassResources) => fogGroup(group, bindings, view, r)
   return joined({
@@ -194,29 +227,10 @@ export function createHeightFogPass(
     },
     /** Lays the fog over the scene without the water (`target`, the water pass's colour copy) at the surface depths its linear depth
      *  (`waterDepth`) holds, `width` × `height` texels; nothing while the program is not compiled. */
-    drawBehindWater(
-      encoder: GPUCommandEncoder,
-      target: GPUTextureView,
-      r: FogPassResources,
-      waterDepth: GPUTextureView,
-      width: number,
-      height: number,
-    ) {
-      behind ??= behindWaterPass(device, fogSphere, failed)
-      drawBehindWater(
-        encoder,
-        behind,
-        () => fogEntries(bindings, view, r),
-        r,
-        target,
-        waterDepth,
-        width,
-        height,
-      )
-    },
+    drawBehindWater: behind.draw,
     release: () => {
       group.release()
-      behind?.group.release()
+      behind.release()
     },
   })
 }
