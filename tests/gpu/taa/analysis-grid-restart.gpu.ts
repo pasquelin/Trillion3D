@@ -35,6 +35,7 @@ import { runOnDawn } from '../../kit/device/onDawn.ts'
 import { runOnDevice } from '../../kit/device/deviceProof.ts'
 import { filledTexture, readTexture } from '../../kit/device/computeReadback.ts'
 import { dispatchOnce } from './analysisGridKit.ts'
+import { uniformBuffer } from '../../../packages/sdk-browser/src/gpu/core/uniformBlock.ts'
 import { writtenStorage } from '../../../packages/sdk-browser/src/gpu/core/storageBuffer.ts'
 
 /** The render grid, the history at twice it, and the texel disoccluded: not its quad's first. */
@@ -55,10 +56,7 @@ const filled = (count: number, value: number) => new Uint32Array(count).fill(val
 /** The pass uniform of a still view with a history, at the lowest level (no anti-aliaser), the
  *  reprojection field where `field` asks it, the analysis on a grid of `step`. */
 function uniformOf(device: GPUDevice, step: AnalysisStep, field: boolean) {
-  const uniform = device.createBuffer({
-    size: TAA_VIEW_BYTES,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const uniform = uniformBuffer(device, 'analysis grid view', TAA_VIEW_BYTES)
   const state = createTaaFrameState()
   state.hasHistory = true
   state.before = {
