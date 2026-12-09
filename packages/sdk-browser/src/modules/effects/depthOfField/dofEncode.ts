@@ -1,7 +1,7 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { dispatchOn } from '../../../gpu/core/computeStages.ts'
 import { DEPTH_OF_FIELD_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
-import type { PreparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
+import { loadedColourTarget, type PreparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
 import { BOKEH_LUT_SIZE, DRAW_ARGUMENT_WORDS, GROUP } from './dofLayout.ts'
 import { gathersLayer, scattersOver } from './dofConvolutions.ts'
 import { GATHER_LAYERS } from './dofLayerWgsl.ts'
@@ -209,11 +209,9 @@ const run = (pass: GPUComputePassEncoder, { pipeline, group, across, down }: Ste
 
 const PASS: GPUComputePassDescriptor = { label: DEPTH_OF_FIELD_PASS }
 /** The sprites' render pass, its one attachment's view rewritten in place for each layer. */
-const spriteTarget = { loadOp: 'load', storeOp: 'store' } as GPURenderPassColorAttachment
-const SPRITE_PASS: GPURenderPassDescriptor = frameRecord({
-  label: DEPTH_OF_FIELD_PASS,
-  colorAttachments: [spriteTarget],
-})
+const { target: spriteTarget, descriptor: SPRITE_PASS } = frameRecord(
+  loadedColourTarget(DEPTH_OF_FIELD_PASS),
+)
 
 /**
  * Encodes one image's depth of field: the draw's arguments cleared; the compute pass of the setup, the
