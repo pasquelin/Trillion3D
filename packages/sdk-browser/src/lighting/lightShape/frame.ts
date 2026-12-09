@@ -1,4 +1,4 @@
-import { STRAIGHT_OVER, TRANSMIT } from '../../materials/surface/materialBlending.ts'
+import { STRAIGHT_OVER_TRANSMIT } from '../../materials/surface/materialBlending.ts'
 import {
   lightShapeValues,
   readLightShapeSetting,
@@ -154,7 +154,7 @@ const pipelines = oncePerDevice((device: GPUDevice) => {
         targets: [
           {
             format: HDR_FORMAT,
-            blend: { color: STRAIGHT_OVER, alpha: TRANSMIT },
+            blend: STRAIGHT_OVER_TRANSMIT,
           },
         ],
       },
