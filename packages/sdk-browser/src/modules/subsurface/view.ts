@@ -1,5 +1,5 @@
 import { shapeView, type ShapeHolder, type ShapeMaker } from '../../gpu/core/shapeView.ts'
-import { retire } from '../../gpu/core/frameRetire.ts'
+import { viewResources } from '../../lighting/distanceField/viewResources.ts'
 import { textureBytesOf } from '../../gpu/core/textureBytes.ts'
 import { loadOnlyUsage } from '../../gpu/core/loadOnlyTarget.ts'
 import { createWebgpuBindIdentity, type WebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
@@ -107,38 +107,19 @@ const buffersWords = (spec: SubsurfaceViewSpec) => ({
 const buffersBytes = (spec: SubsurfaceViewSpec) =>
   Object.values(buffersWords(spec)).reduce((sum, words) => sum + Math.max(16, words * 4), 0)
 
-/** The view of `spec`, made on `device`. */
+/** The view of `spec`, made on `device`: its textures and buffers named after the pass, each given
+ *  back with its own bytes (`viewResources`). */
 function makeView(device: GPUDevice, spec: SubsurfaceViewSpec, bytes: number): SubsurfaceView {
-  const made: { destroy(): void }[] = []
-  const texture = (
-    name: string,
-    size: readonly number[],
-    format: GPUTextureFormat,
-    usage: number,
-    mipLevelCount = 1,
-  ) => {
-    const created = device.createTexture({
-      label: `${SUBSURFACE_PASS} ${name}`,
-      size: [...size],
-      format,
-      usage,
-      mipLevelCount,
-    })
-    made.push(created)
-    return created
-  }
   const words = buffersWords(spec)
+  const sizes = Object.fromEntries(
+    Object.entries(words).map(([name, count]) => [name, count * 4]),
+  ) as Record<keyof typeof words, number>
+  const { sized: buffer, texture, dispose } = viewResources(device, SUBSURFACE_PASS, sizes)
   const { STORAGE, COPY_DST, INDIRECT, UNIFORM } = GPUBufferUsage
-  const buffer = (name: keyof typeof words, usage: number) => {
-    const created = device.createBuffer({
-      label: `${SUBSURFACE_PASS} ${name}`,
-      size: Math.max(16, words[name] * 4),
-      usage,
-    })
-    made.push(created)
-    return created
-  }
-  const textures = texturesOf(spec, texture)
+  const textures = texturesOf(
+    spec,
+    (name, size, format, usage, mips) => texture(name, size, format, usage, mips).texture,
+  )
   const buffers: SubsurfaceBuffers = {
     counts: buffer('counts', STORAGE | COPY_DST),
     lists: buffer('lists', STORAGE),
@@ -154,10 +135,7 @@ function makeView(device: GPUDevice, spec: SubsurfaceViewSpec, bytes: number): S
     identity: createWebgpuBindIdentity(4),
     groups: [],
     bytes,
-    // Each retired with its bytes: the image being encoded may still name it.
-    dispose: () => {
-      for (const resource of made) retire(device, resource)
-    },
+    dispose: () => dispose(),
   }
 }
 
