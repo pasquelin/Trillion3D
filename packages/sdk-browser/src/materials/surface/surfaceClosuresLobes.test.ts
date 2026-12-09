@@ -7,7 +7,8 @@ import { isProgram, programOf } from '../graph/surfaceProgram.ts'
 import { shadeShader } from '../../visibility/shader/shadeWgsl.ts'
 import { closureWriter } from '../../visibility/shader/shadeClosuresWgsl.ts'
 import { closureCountOf, closureSlotsOf } from '../closures/viewClosures.ts'
-import { emittingMix, treeProgram, valid } from './surfaceClosures.fixture.ts'
+import { emittingMix, treeProgram } from './surfaceClosures.fixture.ts'
+import { valid } from '../../gpu/core/wgslNames.fixture.ts'
 
 test("the pixel's occlusion is its first closure's alone: one material occlusion is kept for the pixel, no closure past the first stores its own", () => {
   const g = material.graph('surface')
