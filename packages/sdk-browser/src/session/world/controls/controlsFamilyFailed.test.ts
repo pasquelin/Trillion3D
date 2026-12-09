@@ -15,6 +15,7 @@ import { onDemand } from '../../host/onDemand.ts'
 import { frameFamilies } from '../../frameFamilies.ts'
 import type { MeasuredWorldOptions } from '../../options.ts'
 import { controlsLoop, worldControlsHandle } from './controlsHandle.ts'
+import { turns } from '../../../../../../tests/kit/turns.ts'
 
 /** The avatar family on the engine's loader (`onDemand`), its chunk refused while `chunk.fails`, then
  *  the real one: the families' table's for the test, the loader's wait on a mocked timer, each
@@ -84,7 +85,7 @@ test('an avatar family that fails to load keeps the possession, holds no frame, 
   controls.kind = 'none'
   assert.deepEqual([controls.kind, loop.waiting], ['none', false])
   controls.dispose()
-  await new Promise(setImmediate)
+  await turns(1)
   assert.deepEqual(unhandled, [])
 })
 

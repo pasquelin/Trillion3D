@@ -11,6 +11,7 @@ import { EVENT } from '../../../../sdk-core/src/physics/layout.ts'
 import { idleTick } from '../worker.fixture.ts'
 import { cloth, heard, scene, typesOf, type World } from './budgetCarry.fixture.ts'
 import { crate, liveOptions } from './liveOptions.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 test('written again before its first step answered, a session hands on the carry it took in, whole', async () => {
   const world = await liveOptions({ budget: { bodies: 8 } })
@@ -94,7 +95,7 @@ test('the ended worker is let go when the world turns off before it answers, and
     physics.handle.enabled = false
     assert.deepEqual(world.ended(), [0, 1], 'let go with the session waiting for it')
     physics.handle.enabled = true
-    await new Promise((done) => setImmediate(done))
+    await turns(1)
     world.ready()
     world.frame(1 / 60)
     physics.handle.budget.bodies = 32

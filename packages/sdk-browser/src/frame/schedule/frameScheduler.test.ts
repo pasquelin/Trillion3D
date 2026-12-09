@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { createExplorerFrameScheduler } from './frameScheduler.ts'
 import { frameQueue } from './frameQueue.fixture.ts'
 import { reportsIn } from '../../session/thrown.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** The loop on a frame queue the test runs: `pending` its feedback; `over.render`, what its `n`th
  *  render does besides being counted; `over.error`, the watcher in place of the list it fills. */
@@ -32,7 +33,7 @@ function fixture(
     },
     async frame() {
       assert.ok(frames.run())
-      await new Promise(setImmediate)
+      await turns(1)
     },
   }
 }
@@ -67,7 +68,7 @@ test('a slow asynchronous wait does not prevent the next frames from drawing', a
   assert.equal(run.frames.size, 1)
   run.dispose()
   finish(true)
-  await new Promise(setImmediate)
+  await turns(1)
   assert.equal(run.frames.size, 0)
 })
 

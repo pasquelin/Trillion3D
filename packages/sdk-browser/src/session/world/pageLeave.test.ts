@@ -15,6 +15,7 @@ import {
 } from './pageLeave.ts'
 import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { fakePage } from './fakePage.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** A world's loading as a test drives it: whether a person waits on it, told to its listeners. */
 function drivenLoading(waiting: boolean) {
@@ -193,7 +194,7 @@ test('a hidden page opens no session until it is shown', async (t) => {
   page.show('hidden')
   let shown = false
   const opening = pageShown().then(() => (shown = true))
-  await new Promise(setImmediate)
+  await turns(1)
   assert.equal(shown, false)
   page.show('visible')
   await opening
@@ -215,7 +216,7 @@ test('a world disposed while its hidden page waits is let go then, not once the 
   })()
   const reason = new DOMException('disposed', 'AbortError')
   ending.abort(reason)
-  await new Promise(setImmediate)
+  await turns(1)
   assert.equal(world.waited.refused, reason, 'refused at once, with the reason')
   assert.ok(await collectUntil(() => !world.held.deref()), 'nothing of it waits on the page')
   page.show('visible')

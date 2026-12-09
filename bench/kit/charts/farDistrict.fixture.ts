@@ -11,6 +11,7 @@ import { ENGINE, headlessWorld, panelled } from './charts.fixture.ts'
 import { farDistrict } from './far-district.ts'
 import { pageLocation } from '../../../tests/kit/pageLocation.ts'
 import { compiledInPage } from '../../../packages/sdk-browser/src/session/world/sceneCache.fixture.ts'
+import { turns } from '../../../tests/kit/turns.ts'
 
 /** A headless world dressed by the far district with `engine`, its panel declared; `before` told
  *  the world first, before the chart dresses it. */
@@ -65,7 +66,7 @@ export async function compiledIn(world: World) {
   for (let wait = 0; wait < 400 && !loaded(); wait++)
     await new Promise((done) => setTimeout(done, 25))
   // The chart's own turn after the load, before any frame.
-  await new Promise(setImmediate)
+  await turns(1)
   return loaded() as Object3D
 }
 

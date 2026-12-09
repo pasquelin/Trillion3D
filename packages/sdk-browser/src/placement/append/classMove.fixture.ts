@@ -27,6 +27,7 @@ import {
   refreshWebgpuMaterials,
   webgpuMaterialClassRefusal,
 } from '../../frame/io/refreshMaterials.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** A source of one triangle wearing `surface`, drawn by `count` live rows, at mesh rank `mesh`. */
 export function rowSource(surface: PageSurface, count = 1, mesh = 7) {
@@ -62,8 +63,7 @@ export async function within<T>(pending: Promise<T> | undefined, what: string) {
   let settled = false
   const watched = pending.finally(() => void (settled = true))
   watched.catch(() => undefined)
-  for (let turn = 0; turn < WAIT_TURNS && !settled; turn++)
-    await new Promise((next) => setImmediate(next))
+  for (let turn = 0; turn < WAIT_TURNS && !settled; turn++) await turns(1)
   assert.ok(settled, `${what} never settled: what it waits for never landed`)
   return watched
 }

@@ -8,6 +8,7 @@ import { test } from 'node:test'
 import { getHeapStatistics } from 'node:v8'
 import { gcOf } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { worldReopens } from './reopen.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 const track = () =>
   worldReopens(
@@ -40,7 +41,7 @@ test('a wait over leaves the session it waited on; its close ends one still wait
   let ended = false
   void reopens.untilEnded(session, new Promise(() => {})).then(() => (ended = true))
   reopens.closing(session)
-  await new Promise(setImmediate)
+  await turns(1)
   assert.ok(ended, 'its close ends a wait still waiting')
   await assert.rejects(reopens.untilEnded({}, Promise.reject(new Error('refused'))), /refused/)
 })
