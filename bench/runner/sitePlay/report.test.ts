@@ -179,14 +179,29 @@ test('the compiler served is said on the engine’s line: where it was taken, an
     /^- engine: .*; trillion3d-compiler\.wasm d94e46e0 from the built site's runtime$/m,
   )
   assert.doesNotMatch(reportOf(t, reads).text, /trillion3d-compiler/)
-  // A reason of several candidates, `; ` between them: held in parentheses, the line's own `; `
-  // separating compilers alone.
-  const why = 'no trillion3d-compiler.wasm built from the engine at /engine: a; b; build it'
+  // A reason as `compilerOf` writes it — two candidates, each with its hash in parentheses, `; `
+  // between them, then the command in parentheses —: held in parentheses of its own, the line's
+  // `; ` outside every parenthesis separating the compilers alone.
+  const [a, b, c, d] = ['a', 'b', 'c', 'd'].map((digit) => digit.repeat(64))
+  const why =
+    'no trillion3d-compiler.wasm built from the engine at /engine: ' +
+    `the engine played's (${a}): the sources hash to ${b}; ` +
+    `the built site's runtime's (${c}): the sources hash to ${d}; ` +
+    'build it in the engine played (pnpm run build:compiler-wasm)'
   const none = { ...SETUP.engine, compilers: [{ name: compiler.name, withheld: why }] }
   const line = reportOf(t, reads, { ...SETUP, engine: none }).text.match(/^- engine: .*$/m)![0]
-  assert.match(
-    line,
-    /, from \/engine; trillion3d-compiler\.wasm not served \(no .*: a; b; build it\)$/,
-  )
-  assert.equal(line.split(/; (?![^(]*\))/).length, 2, 'one `; ` outside the parentheses')
+  assert.equal(outsideParentheses(line, '; '), 1, 'one `; ` outside every parenthesis')
+  assert.ok(line.endsWith(`, from /engine; trillion3d-compiler.wasm not served (${why})`), line)
 })
+
+/** How many times `text` holds `separator` outside every parenthesis, followed by depth. */
+function outsideParentheses(text: string, separator: string) {
+  let depth = 0,
+    count = 0
+  for (let at = 0; at < text.length; at++) {
+    if (text[at] === '(') depth++
+    else if (text[at] === ')') depth--
+    else if (depth === 0 && text.startsWith(separator, at)) count++
+  }
+  return count
+}
