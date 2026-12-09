@@ -197,8 +197,27 @@ export function encodeHardwareQueries(
     SMALL_DEPTH.depthStencilAttachment.view = small.view
     drawFullscreenTriangle(encoder, SMALL_DEPTH, reduce, small.group, size[0], size[1])
   }
-  const { buffers } = queries
   const groups = Math.min(MAX_QUERIES, ceilDiv(roots, QUERY_BATCH))
+  composeQueryGroups(device, queries, box, verdict)
+  encodeBoxQueries(encoder, queries, box, depth, size, groups)
+  encoder.resolveQuerySet(queries.set, 0, groups, queries.samples, 0)
+  const compute = encoder.beginComputePass({ label: HARDWARE_OCCLUSION_VERDICT_PASS })
+  compute.setPipeline(verdict)
+  compute.setBindGroup(0, queries.verdictGroup.group!)
+  dispatchRows(compute, ceilDiv(roots, WORKGROUP_THREADS))
+  compute.end()
+  rt.run.gpuComputeDispatches++
+  return true
+}
+
+/** The two passes' groups: their entries named with the first image, then composed for this one. */
+function composeQueryGroups(
+  device: GPUDevice,
+  queries: HardwareQueries,
+  box: GPURenderPipeline,
+  verdict: GPUComputePipeline,
+) {
+  const { buffers } = queries
   queries.boxGroup.identity.entries[0] ??= sequentialEntries([
     liveBuffer(buffers.params),
     liveBuffer(buffers.corners),
@@ -212,6 +231,17 @@ export function encodeHardwareQueries(
   ])
   composeGroup(device, queries.boxGroup, box)
   composeGroup(device, queries.verdictGroup, verdict)
+}
+
+/** The boxes' pass: `groups` queries of `QUERY_BATCH` boxes each, drawn at `size` against `depth`. */
+function encodeBoxQueries(
+  encoder: GPUCommandEncoder,
+  queries: HardwareQueries,
+  box: GPURenderPipeline,
+  depth: GPUTextureView,
+  size: readonly [number, number],
+  groups: number,
+) {
   const pass = encoder.beginRenderPass({
     label: HARDWARE_OCCLUSION_BOX_PASS,
     colorAttachments: [],
@@ -227,12 +257,4 @@ export function encodeHardwareQueries(
     pass.endOcclusionQuery()
   }
   pass.end()
-  encoder.resolveQuerySet(queries.set, 0, groups, queries.samples, 0)
-  const compute = encoder.beginComputePass({ label: HARDWARE_OCCLUSION_VERDICT_PASS })
-  compute.setPipeline(verdict)
-  compute.setBindGroup(0, queries.verdictGroup.group!)
-  dispatchRows(compute, ceilDiv(roots, WORKGROUP_THREADS))
-  compute.end()
-  rt.run.gpuComputeDispatches++
-  return true
 }
