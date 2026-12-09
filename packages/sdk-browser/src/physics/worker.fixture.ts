@@ -71,7 +71,7 @@ export function poseRecord(id: number, pose: number[]) {
 
 /** A scene and its world physics on a fake worker, the session loaded and the worker ready, what
  *  the page sends it handed to `post`; `workers` lists it and each worker a session opened again
- *  starts; `restore` puts the real `Worker` back. */
+ *  starts, `ready` has the last one say it is ready; `restore` puts the real `Worker` back. */
 export async function fakePhysicsWorld(post?: (message: unknown) => void) {
   const { workers, ready, restore } = fakeWorkers(post)
   const scene = new Group()
@@ -80,7 +80,7 @@ export async function fakePhysicsWorld(post?: (message: unknown) => void) {
   await loaded()
   ready()
   const [worker] = workers
-  return { scene, physics, worker, workers, restore }
+  return { scene, physics, worker, workers, ready, restore }
 }
 
 /**
