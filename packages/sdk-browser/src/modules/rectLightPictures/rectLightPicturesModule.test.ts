@@ -13,8 +13,6 @@ import { MODULE_SETTING_FAMILIES } from '../../../../sdk-core/src/modules/settin
 import type { SceneLight } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import { RECT } from '../../../../sdk-core/src/scene/light/store.fixture.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { createWorldModules } from '../../session/world/worldModules.ts'
-import { createSlotLife } from '../../session/world/slotLife.ts'
 import { litSession, settleImages, sunAnd } from '../../frame/slots/passSlot.fixture.ts'
 import { standInWorld } from '../../session/world/standInSession.fixture.ts'
 import { pickKeyOf } from '../../frame/prepare/contractLight.ts'
@@ -22,6 +20,14 @@ import { createRectLightImages } from '../../lighting/rectLightAtlas/images.ts'
 import { refreshLightPictures } from '../../frame/io/hostApi.ts'
 import { followRectLightPictures, picturedRectLights, rectAtlasResources } from './frame.ts'
 import { createRectLightPicturesGate } from './world/engine.ts'
+import {
+  followedWorld,
+  openedOffFollowed,
+  wordFollowed,
+  wordTurnsGate,
+} from '../../session/world/slotWorld.fixture.ts'
+import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 /** A rectangle that maps the picture `window` on its face. */
 const PICTURED: SceneLight = { ...RECT, id: 'panel', sourceTexture: 'window' }
@@ -29,8 +35,7 @@ const PICTURED: SceneLight = { ...RECT, id: 'panel', sourceTexture: 'window' }
 type Session = ReturnType<typeof litSession>
 
 /** The textures labelled `label` `session`'s device made and has not destroyed. */
-const alive = ({ gpu }: Session, label: string) =>
-  gpu.textures.filter((made) => made.label === label && !gpu.destroyed.includes(made)).length
+const alive = ({ gpu }: Session, label: string) => madeAlive(gpu, label, gpu.textures).length
 
 /** The atlases and the pictures' mip chains `session` holds. */
 const held = (session: Session) => [
@@ -44,41 +49,21 @@ const placeOf = ({ rt }: Session) => {
   return store.rectAtlasSlotOf(store.ids.indexOf(PICTURED.id)).width
 }
 
-/** The lit quad under the sun with the pictured rectangle, its picture registered as the page's
- *  `world.setRectLightTexture` does, its world's modules over the pictures' life
- *  (`createSlotLife`), told as a world tells its open session — `session`, once opened — to follow
- *  the word. */
-function picturedWorld(t: TestContext) {
-  const gate = createRectLightPicturesGate()
-  const followed: boolean[] = []
-  let session: Session | undefined
-  const life = createSlotLife(gate, () => {
-    if (session) followed.push(session.backend.followModule('rectLightPictures'))
-  })
-  const modules = createWorldModules({
-    canvas: {} as never,
-    changed: () => {},
-    lives: { rectLightPictures: life },
-  })
-  t.after(async () => {
-    modules.dispose()
-    await session?.close()
-  })
-  /** The session the world opens now, told it opened (`WorldModules.opened`). */
-  const open = () => {
-    const sceneLights = sunAnd(PICTURED)
+/** The lit quad's session over a pictured rectangle whose picture the scene holds, opened under a
+ *  world's gate on the rect light pictures (`followedWorld`). */
+const picturedWorld = (t: TestContext) =>
+  followedWorld(t, 'rectLightPictures', (gate) => {
     const rectLightImages = createRectLightImages()
     rectLightImages.set('window', { width: 8, height: 8 })
-    session = litSession({ sceneLights, rectLightImages, rectLightPicturesGate: gate })
-    modules.opened()
-    return session
-  }
-  return { gate, followed, modules, open }
-}
+    return litSession({
+      sceneLights: sunAnd(PICTURED),
+      rectLightImages,
+      rectLightPicturesGate: gate,
+    })
+  })
 
 test('the rect light pictures module is on by default, with no part; their settings are no module’s', () => {
-  const { name, enabledByDefault, requires, parts } = RECT_LIGHT_PICTURES_MODULE
-  assert.deepEqual([name, enabledByDefault, requires, parts], ['rectLightPictures', true, [], []])
+  assert.deepEqual(declared(RECT_LIGHT_PICTURES_MODULE), ['rectLightPictures', true, [], []])
   assert.equal(
     MODULE_SETTING_FAMILIES.rectLightAtlas,
     undefined,
@@ -86,25 +71,8 @@ test('the rect light pictures module is on by default, with no part; their setti
   )
 })
 
-test("the pictures' word turns their world's gate and tells the world; a session opened while off is told too", (t) => {
-  const gate = createRectLightPicturesGate()
-  const told: boolean[] = []
-  const life = createSlotLife(gate, (drawn) => void told.push(drawn))
-  const modules = createWorldModules({
-    canvas: {} as never,
-    changed: () => {},
-    lives: { rectLightPictures: life },
-  })
-  t.after(() => modules.dispose())
-  const { enabled, by } = modules.page.state('rectLightPictures')
-  assert.deepEqual([enabled, by, gate.drawn, told], [true, 'default', true, []])
-  modules.opened()
-  modules.page.set('rectLightPictures', false)
-  modules.opened()
-  assert.deepEqual([gate.drawn, told], [false, [false, false]])
-  modules.page.set('rectLightPictures', true)
-  assert.deepEqual([gate.drawn, told], [true, [false, false, true]])
-})
+test("the pictures' word turns their world's gate and tells the world; a session opened while off is told too", (t) =>
+  wordTurnsGate(t, 'rectLightPictures'))
 
 test('off, the lit programs count no pictured rectangle and bind no atlas', () => {
   const gate = createRectLightPicturesGate()
@@ -177,21 +145,8 @@ test('a session opened after the stop honours it from its first image: nothing a
   assert.equal(pickKeyOf(session.rt).profileless, true)
 })
 
-test("a world's word on the rect light pictures has its open session follow it, no other module's release", (t) => {
-  const { world, told } = standInWorld(t)
-  t.after(() => world.dispose())
-  const said = told.said.length
-  world.modules.set('rectLightPictures', false)
-  assert.deepEqual(told.said.slice(said), ['rectLightPictures'], 'the stop followed, nothing else')
-  const frames = told.frames
-  world.modules.set('rectLightPictures', true)
-  assert.deepEqual(
-    told.said.slice(said),
-    ['rectLightPictures', 'rectLightPictures'],
-    'the start too',
-  )
-  assert.equal(told.frames, frames + 1, 'an image asked')
-})
+test("a world's word on the rect light pictures has its open session follow it, no other module's release", (t) =>
+  wordFollowed(t, 'rectLightPictures'))
 
 test('the start asks an image only where a rectangle names a picture', () => {
   const rt = {
@@ -213,17 +168,8 @@ test("a world's turn whose follow says nothing changed asks no image: a stop tha
   assert.equal(told.frames, frames, 'no image asked')
 })
 
-test('a session opened while the rect light pictures are off and held nothing is asked no image', (t) => {
-  const { world, told, opened } = standInWorld(t, { open: false })
-  t.after(() => world.dispose())
-  told.held = false
-  const said = told.said.length
-  world.modules.set('rectLightPictures', false)
-  opened()
-  // The modules off by default (the path tracing, the sampled lighting) are told as it opens too.
-  const followed = told.said.slice(said).filter((name) => name === 'rectLightPictures')
-  assert.deepEqual([followed.length, told.frames], [1, 0])
-})
+test('a session opened while the rect light pictures are off and held nothing is asked no image', (t) =>
+  openedOffFollowed(t, 'rectLightPictures'))
 
 /** What `session`'s device made of the rectangles' pictures so far: their textures, buffers and
  *  groups, by their labels and their layouts'. */

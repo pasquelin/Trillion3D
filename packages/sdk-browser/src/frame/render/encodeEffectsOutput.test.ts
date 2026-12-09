@@ -7,7 +7,15 @@ import { effect } from '../../../../sdk-core/src/world/effect/index.ts'
 import { encodeEffects, encodeOverlayEffects } from './encodeEffects.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
-import { computePasses, drawing, encoder, framed, input, passes } from './encodeEffects.fixture.ts'
+import {
+  computePasses,
+  drawing,
+  encoder,
+  finishUniform,
+  framed,
+  input,
+  passes,
+} from './encodeEffects.fixture.ts'
 import { askLocalPrograms } from '../../post/finish/local.ts'
 import {
   noteFirstImage,
@@ -127,10 +135,7 @@ test('the finishing’s group is made for an image that shows a film effect, wit
   const { device, buffers, textures } = fakeDevice()
   const rt = drawing(new EffectChain())
   let post = framed(rt, device)
-  const uniform = () => {
-    const { data } = buffers.find(({ label }) => label === 'Trillion3D display finish')!
-    return new Float32Array(data.buffer, data.byteOffset, data.byteLength / 4)
-  }
+  const uniform = () => finishUniform(buffers)
   const grains = () => textures.filter(({ label }) => label?.endsWith('finish grain')).length
   /** The group of the image the settings now written draw: the finishing reads them once, at its
    *  encode (`encodeFinish`). */

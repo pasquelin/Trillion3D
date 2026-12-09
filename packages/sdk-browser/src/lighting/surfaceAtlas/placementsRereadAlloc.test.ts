@@ -11,16 +11,16 @@ import test, { afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import type { ImprintRoot } from './placements.ts'
 import { cacheOf, disposeMade, MESH_SEVEN, placementsOf } from './placements.fixture.ts'
+import { translation } from '../../../../math/src/matrix/matrix4.fixture.ts'
 
 afterEach(disposeMade)
 
 /** The world `x` metres along. */
-const at = (x: number) => Float64Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1)
 
 test('a whole read of the roots as they stood allocates nothing, the poll after it too', () => {
   // Two primitives of mesh 7 at each place: one placement of two roots.
   const roots: ImprintRoot[] = Array.from({ length: 64 }, (_, k) => ({
-    world: { elements: at(10 * (k >> 1)) },
+    world: { elements: translation(10 * (k >> 1)) },
     mesh: 7,
   }))
   const cache = cacheOf()

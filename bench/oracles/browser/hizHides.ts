@@ -45,16 +45,27 @@ function hides(
   nearest: number,
   bias: number,
 ) {
-  for (let y = y0 >> level; y <= y1 >> level; y++)
-    for (let x = x0 >> level, row = p.offsets[level] + y * p.widths[level]; x <= x1 >> level; x++)
-      if (!(nearest < p.data[row + x] - bias)) return false
-  return true
+  return !someTexel(p, level, x0, y0, x1, y1, (t) => !(nearest < t - bias))
 }
 
 /** Whether a texel of `level` over the level-0 rectangle is not `+∞`. */
 function finite(p: FlatHizPyramid, level: number, x0: number, y0: number, x1: number, y1: number) {
+  return someTexel(p, level, x0, y0, x1, y1, (t) => t !== Infinity)
+}
+
+/** Whether a texel of `level` over the level-0 rectangle passes `test`, the walk ending at the
+ *  first that does. */
+function someTexel(
+  p: FlatHizPyramid,
+  level: number,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  test: (texel: number) => boolean,
+) {
   for (let y = y0 >> level; y <= y1 >> level; y++)
     for (let x = x0 >> level, row = p.offsets[level] + y * p.widths[level]; x <= x1 >> level; x++)
-      if (p.data[row + x] !== Infinity) return true
+      if (test(p.data[row + x])) return true
   return false
 }

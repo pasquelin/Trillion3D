@@ -2,7 +2,6 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Scene } from '../../session/world/scene.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
-import { Geometry } from '../../../../sdk-core/src/world/geometry/geometry.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
@@ -14,18 +13,15 @@ import { entry } from '../../api/materialApi.fixture.ts'
 import { frameCoatNormalScaleY, frameNormalScaleY } from '../../visibility/frameNormal.ts'
 import { hostSurface } from '../../session/world/materials/surface.ts'
 import type { GltfDocument } from './document.ts'
-import { accessorValues, asFloats, readGlb } from './glb.fixture.ts'
+import { accessorValues, asFloats, readGlb, restQuad } from './glb.fixture.ts'
 
 const list = (values: ArrayLike<number>, width: number, normalized = false) =>
   new BufferAttribute(values as Float32Array, width, normalized)
 /** A quad of two triangles with UVs, and the tangents `tangent` where given. */
 function quad(tangent?: number[]) {
-  const g = new Geometry()
-  g.setAttribute('position', list(new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]), 3))
-  g.setAttribute('normal', list(new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]), 3))
+  const g = restQuad()
   g.setAttribute('uv', list(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), 2))
   if (tangent) g.setAttribute('tangent', list(new Float32Array(tangent), tangent.length / 4))
-  g.setIndex([0, 1, 2, 0, 2, 3])
   return g
 }
 

@@ -1,8 +1,8 @@
 //! What a model mesh keeps of its own for each instance that cites it, and what
 //! a `LODGroup` sets aside. Instance overrides are in `instances.rs`.
 use super::project::{
-    game_object, material_entry, material_index, node_named, white_mat, with_children,
-    UnityProject, BUILTIN,
+    game_object, material_entry, node_named, rank_named, white_mat, with_children, UnityProject,
+    BUILTIN,
 };
 use super::*;
 
@@ -49,11 +49,11 @@ fn two_renderers_that_share_a_mesh_keep_their_own_materials() {
     );
     assert_eq!(
         material_of_child(&gltf, "Rouge"),
-        material_index(&gltf, "Rouge")
+        rank_named(&gltf, "materials", "Rouge")
     );
     assert_eq!(
         material_of_child(&gltf, "Verte"),
-        material_index(&gltf, "Verte")
+        rank_named(&gltf, "materials", "Verte")
     );
 }
 

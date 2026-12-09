@@ -20,6 +20,7 @@ import {
 import { BLEND_LAYER_MOTION_PASS, TRANSPARENTS_PASS } from '../diagnostic/time/stage/passLabels.ts'
 import type { DrawViews } from './expand/expansionViews.ts'
 import type { RankedPipelines } from './stagePipelines.ts'
+import { translation } from '../../../math/src/matrix/matrix4.fixture.ts'
 
 /** The pipeline the stood-in motion stage draws every rank with. */
 const MOVED = 'moved' as unknown as GPURenderPipeline
@@ -35,8 +36,6 @@ export const layerAt = (x: number) => {
 
 /** The views of the draw: the colour's every layer, the responsiveness's none (no layer marks one). */
 export const COLOUR_ONLY: DrawViews = { colour: 0, responsive: -1 }
-
-const identity = () => Float64Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
 
 /** A view of `items` whose motion pipelines `movedOn` makes on the device, its images drawn one by one
  *  (`image`). */
@@ -58,7 +57,7 @@ export function layerMotionScene(
     })
     .createView({ dimension: '2d-array' })
   const temporal = Object.assign(createTaaFrameState(), { hasHistory: true, seen: 0 })
-  temporal.before = { viewProjection: identity(), eye: new Float64Array(3), image: 0 }
+  temporal.before = { viewProjection: translation(), eye: new Float64Array(3), image: 0 }
   const velocity = { measured: true, still: false }
   const rt = blendPassRuntime(kit.device, blendState, {
     setup: { viewport: [8, 8] },
@@ -77,7 +76,7 @@ export function layerMotionScene(
     view: { scale: { bounds: { min: 1, max: 1 } } },
     run: {
       frame: 0,
-      gate: { cam: { viewProjection: identity(), eye: [0, 0, 0] } },
+      gate: { cam: { viewProjection: translation(), eye: [0, 0, 0] } },
       gpuSelection: { worlds: poses, previous: poses },
     },
   })

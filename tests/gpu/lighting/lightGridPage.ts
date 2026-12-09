@@ -26,6 +26,23 @@ import { wgslProgram } from '../../../packages/math/src/wgsl/assemble.ts'
 import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
 
 export type GridLamp = { position: [number, number, number]; range: number; slot: boolean }
+
+/** The lamps of `set` declared as the page declares them: white points of intensity one, no shadow. */
+export function storeOf(set: readonly GridLamp[]) {
+  const store = createSceneLightStore()
+  set.forEach(({ position, range }, k) =>
+    store.add({
+      id: `l${k}`,
+      kind: 'point',
+      position,
+      color: [1, 1, 1],
+      intensity: 1,
+      range,
+      castsShadow: false,
+    }),
+  )
+  return store
+}
 const SHADOWED = 0x80000000
 /** The walk of every light of a pixel with no list (`cellSlice` of `TILE_NO_SLICE`), the ranks it takes in `walked`, after their count. */
 const WALK_EVERY_LIGHT = wgslProgram(
@@ -108,18 +125,7 @@ export async function run({
   const tiles = await createGpuLightTiles(device)
   const runs = []
   for (const [s, set] of sets.entries()) {
-    const store = createSceneLightStore()
-    set.forEach(({ position, range }, k) =>
-      store.add({
-        id: `l${k}`,
-        kind: 'point',
-        position,
-        color: [1, 1, 1],
-        intensity: 1,
-        range,
-        castsShadow: false,
-      }),
-    )
+    const store = storeOf(set)
     set.forEach(({ slot }, k) => slot && store.assignSlice(k, 0))
     set.forEach((_, k) => store.assignDrawn(k, drawn[s][k]))
     const lights = createWebgpuLightState(store)

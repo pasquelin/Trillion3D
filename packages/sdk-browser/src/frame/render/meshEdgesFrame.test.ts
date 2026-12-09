@@ -15,7 +15,7 @@ import {
 } from '../../diagnostic/time/stage/passLabels.ts'
 import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import { presentationOf } from './surfaceLighting.ts'
-import { standInPresenter } from '../../gpu/core/presenter.fixture.ts'
+import { presentedRt } from './presentedRt.fixture.ts'
 
 const LIMITS = { maxBufferSize: 1 << 24, maxStorageBufferBindingSize: 1 << 24 }
 
@@ -82,13 +82,7 @@ test('the wireframe view draws its edges over its background, and never the x-ra
 test('an image with edges over it composes offscreen: they are drawn before it is shown', () => {
   const swapChain = { canvas: true } as unknown as GPUTextureView
   const rt = (diagnostic: string, meshEdges: ReturnType<typeof resolveMeshEdges>) =>
-    ({
-      gpu: { presenter: standInPresenter({ targetView: () => swapChain }), displaySize: [8, 4] },
-      run: { diagnostic, meshEdges, imageWithheld: false },
-      capture: { capturing: false },
-      views: { active: {} },
-      context: {},
-    }) as unknown as Parameters<typeof presentationOf>[0]
+    presentedRt(swapChain, diagnostic, meshEdges)
   assert.equal(presentationOf(rt('beauty', null), false), swapChain, 'nothing over it: the canvas')
   assert.equal(presentationOf(rt('beauty', resolveMeshEdges(true)), false), undefined)
   assert.equal(presentationOf(rt('wireframe', null), false), undefined)

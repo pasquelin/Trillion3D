@@ -1,6 +1,7 @@
 // A generated scene of many meshes as the engine's world upload sees it (`worldUpload.ts`): every
 // mesh a selection root under one holder group, a GPU cut that records what each send compares
 // and copies, and `image`: the scene read, then its worlds uploaded.
+import assert from 'node:assert/strict'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
 import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { runtime, selectionRoot } from '../../gpu/core/transformShear.fixture.ts'
@@ -56,7 +57,7 @@ export function hostScene(count: number, blend = false) {
 }
 
 /** Every read the scene watch's scan makes of a node's matrix mode on `meshes`, counted. */
-export function countScans(meshes: readonly object[]) {
+function countScans(meshes: readonly object[]) {
   let reads = 0
   for (const mesh of meshes) {
     let proto = Object.getPrototypeOf(mesh)
@@ -80,4 +81,29 @@ export function withLightStore(rt: object) {
     diag: { engineDiagnostic() {} },
     lights: { ...held.lights, store: { count: 1, lightingView: 0, unlit: false } },
   })
+}
+
+/** The nodes read over `frames` images of a scene of each of `sizes` meshes, 10³ and 10⁵ by
+ *  default, asserted the same: `ready` readies each scene, naming the nodes to count (its meshes by default) and the
+ *  `write` each image follows, of its frame. */
+export function scansAlike(
+  frames: number,
+  ready: (scene: ReturnType<typeof hostScene>) => {
+    nodes?: readonly object[]
+    write: (frame: number) => void
+  },
+  sizes = [1e3, 1e5],
+) {
+  const scans = sizes.map((count) => {
+    const scene = hostScene(count),
+      { nodes = scene.meshes, write } = ready(scene)
+    const reads = countScans(nodes)
+    const before = reads()
+    for (let frame = 0; frame < frames; frame++) {
+      write(frame)
+      scene.image()
+    }
+    return reads() - before
+  })
+  assert.equal(scans[0], scans[1], `${scans[0]} reads against ${scans[1]}`)
 }

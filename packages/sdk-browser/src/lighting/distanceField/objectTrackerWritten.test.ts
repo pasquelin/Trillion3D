@@ -131,21 +131,20 @@ test('a list read as a whole leaves each placement at its new rank, where a writ
   assert.equal(tracker.objects.find((entry) => entry.root === root)!.world[12], 9)
 })
 
-test('a root replaced at its rank is read again as a whole, a write naming no rank saying so', () => {
-  const { roots, tracker, sync } = placed(16)
-  roots[2] = rootAt(4242)
-  rootWritten()
-  sync()
-  assert.equal(tracker.objects.filter((entry) => entry.root === roots[2]).length, 1)
-})
-
-test('a root replaced at a rank a write names is read again as a whole', () => {
-  const { roots, tracker, sync } = placed(16)
-  roots[2] = rootAt(4242)
-  rootWritten(2)
-  sync()
-  assert.equal(tracker.objects.filter((entry) => entry.root === roots[2]).length, 1)
-})
+for (const [name, rank] of [
+  [
+    'a root replaced at its rank is read again as a whole, a write naming no rank saying so',
+    undefined,
+  ],
+  ['a root replaced at a rank a write names is read again as a whole', 2],
+] as const)
+  test(name, () => {
+    const { roots, tracker, sync } = placed(16)
+    roots[2] = rootAt(4242)
+    rootWritten(rank)
+    sync()
+    assert.equal(tracker.objects.filter((entry) => entry.root === roots[2]).length, 1)
+  })
 
 test('a number earlier than the last read names nothing: every placement is asked', () => {
   const { roots, tracker, moving, asked } = placed(16)

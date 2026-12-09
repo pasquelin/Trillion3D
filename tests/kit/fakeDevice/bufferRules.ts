@@ -64,19 +64,20 @@ export function checkCopyBuffers(
   if (from && from === to) throw new Error(`${where}: a buffer copied onto itself`)
 }
 
-export function checkClear(info: BufferInfo | undefined, offset: number, size?: number) {
-  const where = `[ClearBuffer ${name(info)}]`
+/** What the device checks of a call `call` that writes `[offset, offset + size)` of `info`. */
+function checkWritten(call: string, info: BufferInfo | undefined, offset: number, size: number) {
+  const where = `[${call} ${name(info)}]`
   needs(where, info, BUFFER.COPY_DST, 'CopyDst')
-  const length = size ?? (info ? info.size - offset : 0)
-  words(where, { offset, size: length })
-  within(where, info, offset, length)
+  words(where, { offset, size })
+  within(where, info, offset, size)
+}
+
+export function checkClear(info: BufferInfo | undefined, offset: number, size?: number) {
+  checkWritten('ClearBuffer', info, offset, size ?? (info ? info.size - offset : 0))
 }
 
 export function checkWriteBuffer(info: BufferInfo | undefined, offset: number, bytes: number) {
-  const where = `[WriteBuffer ${name(info)}]`
-  needs(where, info, BUFFER.COPY_DST, 'CopyDst')
-  words(where, { offset, size: bytes })
-  within(where, info, offset, bytes)
+  checkWritten('WriteBuffer', info, offset, bytes)
 }
 
 /** A texture written by the queue (`writeTexture`), or by an image (`copyExternalImageToTexture`,

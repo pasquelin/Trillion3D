@@ -20,22 +20,32 @@ function opened(filed: number) {
 /** A term's index: the reason it drew an image by. */
 const CLOUDS = EVERY_IMAGE_TERMS.indexOf('clouds')
 
-test('an image shown at its slot counts its verdict and its term, its row written over or not', () => {
-  const { run, reader } = opened(1 << 20)
-  settleImage(run, { filed: 0, role: VIEW_ROLE.main, because: CLOUDS }, VERDICT.noiseFinal, -1)
-  const counts = reader.read()?.counts.main
-  assert.deepEqual(counts?.verdicts, { noiseFinal: 1 })
-  assert.deepEqual(counts?.terms, { clouds: 1 })
-})
-
-test('an image dropped before its slot counts as not drawn, by no term', () => {
-  const { run, reader } = opened(1)
-  const drawn = { filed: 0, role: VIEW_ROLE.main, because: CLOUDS }
-  settleImage(run, drawn, VERDICT.notDrawn, NOT_DRAWN.owedDropped)
-  const counts = reader.read()?.counts.main
-  assert.deepEqual(counts?.verdicts, { notDrawn: 1 })
-  assert.deepEqual(counts?.terms, {})
-})
+// Each case: the rows filed, the verdict the image settles under and why not drawn, then its counts.
+for (const [name, filed, verdict, notDrawn, verdicts, terms] of [
+  [
+    'an image shown at its slot counts its verdict and its term, its row written over or not',
+    1 << 20,
+    VERDICT.noiseFinal,
+    -1,
+    { noiseFinal: 1 },
+    { clouds: 1 },
+  ],
+  [
+    'an image dropped before its slot counts as not drawn, by no term',
+    1,
+    VERDICT.notDrawn,
+    NOT_DRAWN.owedDropped,
+    { notDrawn: 1 },
+    {},
+  ],
+] as const)
+  test(name, () => {
+    const { run, reader } = opened(filed)
+    settleImage(run, { filed: 0, role: VIEW_ROLE.main, because: CLOUDS }, verdict, notDrawn)
+    const counts = reader.read()?.counts.main
+    assert.deepEqual(counts?.verdicts, verdicts)
+    assert.deepEqual(counts?.terms, terms)
+  })
 
 test('an image noted while no reader was open is counted by none', () => {
   const { run, reader } = opened(1)

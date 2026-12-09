@@ -13,16 +13,11 @@ pub(in crate::tests) fn push(
     kind: &str,
     count: usize,
 ) -> usize {
-    let offset = bin.len();
-    for value in values {
-        bin.extend_from_slice(&value.to_le_bytes());
-    }
-    let views = gltf["bufferViews"].as_array_mut().expect("views");
-    views.push(json!({"buffer":0,"byteOffset":offset,"byteLength":values.len() * 4}));
-    let view = views.len() - 1;
-    let accessors = gltf["accessors"].as_array_mut().expect("accessors");
-    accessors.push(json!({"bufferView":view,"componentType":5126,"type":kind,"count":count}));
-    accessors.len() - 1
+    let bytes = values
+        .iter()
+        .flat_map(|value| value.to_le_bytes())
+        .collect();
+    push_accessor(gltf, bin, bytes, (5126, kind, count))
 }
 
 #[test]

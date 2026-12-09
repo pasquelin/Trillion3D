@@ -218,6 +218,21 @@ export const choiceOrFlag = (
   ],
 })
 
+/** A switch, or an object of the `properties` it changes: `flagged` says the first, `named` the
+ *  second. */
+export const flagOrObject = (
+  description: string,
+  flagged: string,
+  properties: Record<string, JsonSchemaProperty>,
+  named = 'The settings.',
+): JsonSchemaProperty => ({
+  description,
+  anyOf: [
+    { type: 'boolean', description: flagged },
+    { type: 'object', description: named, properties },
+  ],
+})
+
 /** The fields of an option set for the whole scene and by object: its `settings`, and under
  *  `objects` the rules, in order, each `{ match, …settings }` setting them for `what` of the objects
  *  its match names (`meshBuild`, `objectSettings`). */

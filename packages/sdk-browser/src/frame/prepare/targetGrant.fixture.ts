@@ -8,6 +8,7 @@ import { refusing } from './refusing.fixture.ts'
 import type { EngineDiagnostic } from '../../diagnostic/events/types.ts'
 import { graphDraws } from '../../geometry/selection/drawSource.ts'
 import type { AdmitGpuMemory } from '../../session/memory/activeMemory.ts'
+import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 
 /** The label of the Hi-Z pyramid's level 0 (`visibility/hiz/gpu/pyramid.ts`). */
 export const HI_Z_LEVEL_0 = 'Trillion3D Hi-Z level 0'
@@ -28,9 +29,7 @@ export async function resized(
     'createTexture',
     label,
     (raise, { size }) => {
-      const hizAlive = gpu.textures.some(
-        (texture) => texture.label === HI_Z_LEVEL_0 && !gpu.destroyed.includes(texture),
-      )
+      const hizAlive = madeAlive(gpu, HI_Z_LEVEL_0, gpu.textures).length > 0
       if (size?.width === to) answer(raise, hizAlive)
     },
     {
@@ -61,10 +60,7 @@ export async function resized(
   await backend.flush()
   viewport[0] = viewport[1] = to
   const said = (phase: string) => events.filter((event) => event.phase === phase)
-  const widths = (label: string) =>
-    gpu.textures
-      .filter((made) => made.label === label && !gpu.destroyed.includes(made))
-      .map((made) => made.width)
+  const widths = (label: string) => madeAlive(gpu, label, gpu.textures).map((made) => made.width)
   const dispose = () => {
     assert.equal(said('gpu-device-lost').length, 0, 'never reported as a lost device')
     disposeQuadRun(backend, scene)

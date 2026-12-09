@@ -49,3 +49,20 @@ export function windowShifts(a: ArrayLike<number>, b: ArrayLike<number>, width: 
       }
   return { shift, error }
 }
+
+/** Whether `test` holds at a pixel of the `width × height` image within `reach` pixels of `(x, y)`
+ *  along each axis, `(x, y)` among them, the pixels past the image's edges left out: `test` is
+ *  handed the pixel's index, row after row. */
+export function anyWithin(
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  reach: number,
+  test: (index: number) => boolean,
+) {
+  for (let py = Math.max(0, y - reach); py <= Math.min(height - 1, y + reach); py++)
+    for (let px = Math.max(0, x - reach); px <= Math.min(width - 1, x + reach); px++)
+      if (test(py * width + px)) return true
+  return false
+}

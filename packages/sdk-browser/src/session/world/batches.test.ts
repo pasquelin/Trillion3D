@@ -125,12 +125,19 @@ test('a batch the session was not opened with is handed to it, seated, and waits
   await Promise.resolve()
 })
 
-test('a batch the session refuses is said by name, once, and no opening is asked', async () => {
+/** Two batches seated, the session opened between them, so the second joins it late through
+ *  `addPlacements` (`stopped` saying whether the session stopped, where given) and the frame's
+ *  task passes: each refusal said in `said`. */
+async function joinedLate(
+  addPlacements: () => Promise<string | undefined>,
+  stopped?: () => boolean,
+) {
   const said: string[][] = []
   const grow = {
     growsInPlace: () => true,
     growPlacements() {},
-    addPlacements: () => Promise.resolve('an address of two pages'),
+    addPlacements,
+    ...(stopped && { stopped }),
   }
   const batches = createWorldBatches(
     () => {},
@@ -143,6 +150,11 @@ test('a batch the session refuses is said by name, once, and no opening is asked
   batches.seat(mesh(), cutOf('b'), entry)
   batches.join(() => {}, grow)
   await new Promise((resolve) => setTimeout(resolve))
+  return { said, batches, grow }
+}
+
+test('a batch the session refuses is said by name, once, and no opening is asked', async () => {
+  const { said, batches, grow } = await joinedLate(() => Promise.resolve('an address of two pages'))
   assert.deepEqual(said, [['the batch of b/0/0/0/0', 'an address of two pages']])
   batches.join(() => {}, grow)
   assert.equal(said.length, 1, 'said once')
@@ -168,24 +180,7 @@ const ENDS: [string, () => Promise<string | undefined>, boolean, boolean][] = [
 
 test('a batch whose join a closing session ended is said by no one, the next opening taking it; a throw under a live session is a refusal', async () => {
   for (const [what, ends, stopped, refused] of ENDS) {
-    const said: string[][] = []
-    const grow = {
-      growsInPlace: () => true,
-      growPlacements() {},
-      addPlacements: ends,
-      stopped: () => stopped,
-    }
-    const batches = createWorldBatches(
-      () => {},
-      wear,
-      createWorldRanks(),
-      (where, reason) => said.push([where, reason]),
-    )
-    batches.seat(mesh(), cutOf('a'), entry)
-    batches.reopen()
-    batches.seat(mesh(), cutOf('b'), entry)
-    batches.join(() => {}, grow)
-    await new Promise((resolve) => setTimeout(resolve))
+    const { said } = await joinedLate(ends, () => stopped)
     assert.equal(said.length, refused ? 1 : 0, what)
   }
 })

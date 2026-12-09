@@ -1,6 +1,17 @@
 // A device drawing on a display, for the render-scale controller's tests (`scaleFit.test.ts`).
 import { mulberry32 } from '../../../../math/src/sequence/random.ts'
 import { createScaleControl, type ScaleControl } from './scaleControl.ts'
+import {
+  createDynamicResolution,
+  NO_TIMING,
+  recordFrame,
+  refreshFraction,
+} from './dynamicResolution.ts'
+import { DYNAMIC_RESOLUTION_RULES } from '../../../../sdk-core/src/contracts/dynamicResolutionOptions.ts'
+import {
+  resolveSettings,
+  type SettingOptions,
+} from '../../../../sdk-core/src/contracts/settingRules.ts'
 
 export const HZ120 = 1000 / 120
 export const HZ60 = 1000 / 60
@@ -89,6 +100,73 @@ export function simulate(
  *  fits one `refresh`. */
 export const fitting = (g: number, other: number, min = 0.5, refresh = HZ120) =>
   Math.min(1, Math.max(min, Math.sqrt((refresh - other) / g)))
+
+/** The parts of the render scale the heuristic reads and writes (`recordFrame`, `refreshFraction`):
+ *  at 1 within [0.5, 1], no floor; the edge at 1, no budget, its least 0.3; the shadow raster at 1,
+ *  no budget; the settings `options` over the defaults; no CPU time — `parts` over all of them. */
+export function fractionParts(
+  options: SettingOptions<typeof DYNAMIC_RESOLUTION_RULES> = {},
+  parts: Partial<Omit<ReturnType<typeof fractionDefaults>, 'rules'>> = {},
+) {
+  return { ...fractionDefaults(options), ...parts }
+}
+
+const fractionDefaults = (options: SettingOptions<typeof DYNAMIC_RESOLUTION_RULES>) => ({
+  s: 1,
+  bounds: { min: 0.5, max: 1 },
+  floor: 0,
+  edge: 1,
+  edgeBudgetMs: 0,
+  edgeMin: 0.3,
+  pagedShadow: 1,
+  pagedShadowBudgetMs: 0,
+  rules: resolveSettings(DYNAMIC_RESOLUTION_RULES, options),
+  cpuMs: 0,
+})
+
+/** The heuristic after the GPU times `times` (ms, oldest first, each at the fraction `parts`
+ *  start at), the settings `options` over the defaults, a budget of `budgetMs`, `since` refreshes
+ *  after its last change — 8, one allowed now —: its state and the parts the render scale settled
+ *  on. */
+export function fitted(
+  options: SettingOptions<typeof DYNAMIC_RESOLUTION_RULES>,
+  times: readonly number[],
+  { parts = {}, since = 8, budgetMs = 10 }: FitWay = {},
+) {
+  const h = createDynamicResolution(),
+    f = fractionParts(options, parts)
+  Object.assign(h, { budgetMs, ignore: 0, framesSinceChange: since })
+  for (const ms of times) recordFrame(h, f, ms, f.s)
+  refreshFraction(h, f)
+  return { h, f }
+}
+type FitWay = { parts?: Parameters<typeof fractionParts>[1]; since?: number; budgetMs?: number }
+
+/** Ticks `control` at 120 Hz from `clock.now` through the eight frames it holds to measure the
+ *  refresh (`measuring`, `hold`). Returns the clock. */
+export function measured(control: ScaleControl, clock = { now: 0 }) {
+  for (let i = 0; i < 8; i++) {
+    control.tick((clock.now += HZ120), true)
+    control.hold()
+  }
+  return clock
+}
+
+/** One image of `control` a 120 Hz refresh after `clock.now`: ticked, drawn at the scale it
+ *  wants, its GPU time `gpuMs` observed, `steered` or not, with its visibility passes' `edgeMs`
+ *  and its shadow raster's `pagedShadowMs`. */
+export function drawnImage(
+  control: ScaleControl,
+  clock: { now: number },
+  gpuMs: number,
+  steered = true,
+  edgeMs = NO_TIMING,
+  pagedShadowMs = NO_TIMING,
+) {
+  control.tick((clock.now += HZ120), true)
+  control.drew(control.wanted(), true)
+  control.observe(gpuMs, control.wanted(), steered, edgeMs, pagedShadowMs)
+}
 
 /** Ticks `control` at 120 Hz from `clock.now`, each image costing `gpuMs` on the GPU at the
  *  controller's scale, until the controller lowers it, 64 frames at most: the frames held to

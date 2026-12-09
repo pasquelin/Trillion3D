@@ -2,6 +2,7 @@ import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { readCutSetting as cutSetting } from '../../../../sdk-core/src/contracts/cutOptions.ts'
 import { hasClipPlane, NO_CLIP_PLANE } from '../../../../sdk-core/src/contracts/viewOptions.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { copyVector3, copyVector4 } from '../../../../math/src/vector/vector.ts'
 
 /**
  * WHETHER THE DRAWN VIEW CLIPS, for every pass that draws geometry beside the cut: the project
@@ -36,9 +37,7 @@ export function writeViewClipPlane(
 ) {
   const clips = viewClips(rt, cam),
     plane = clips ? cam.viewSet.clipPlane : NO_CLIP_PLANE
-  out[at] = plane[0]
-  out[at + 1] = plane[1]
-  out[at + 2] = plane[2]
+  copyVector3(out, plane, at)
   out[at + 3] = 0 - plane[3]
   return clips
 }
@@ -66,6 +65,6 @@ export function writeViewClipPlaneAtEye(
   const clips = writeViewClipPlane(rt, cam, scratch, 0),
     { eye } = cam
   scratch[3] += scratch[0] * eye[0] + scratch[1] * eye[1] + scratch[2] * eye[2]
-  for (let k = 0; k < 4; k++) out[at + k] = scratch[k]
+  copyVector4(out, scratch, at)
   return clips
 }

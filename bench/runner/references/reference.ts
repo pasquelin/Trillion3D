@@ -5,6 +5,7 @@
 // `--references <dir>` writes both there.
 // Each scene's bench poses (`trajectory/poses.ts`), at the reference case (`REFERENCE_ARGS`, any bench flag after
 // them wins), drawn by the engine's reference mode and written with the commit that drew them.
+import { runMain } from '../runMain.ts'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Page } from 'playwright'
@@ -139,7 +140,4 @@ async function main() {
   for (const scene of scenes) await referenceScene(rest, scene, dir, images)
 }
 
-await main().catch((error) => {
-  process.stderr.write(String((error && error.stack) || error) + '\n')
-  process.exitCode = 1
-})
+await runMain(main)

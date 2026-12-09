@@ -12,6 +12,8 @@ import {
   RTT_TEMPORAL_ENTRY,
   tracedTranslucencyDenoiseProgram,
 } from './denoiseWgsl.ts'
+import { near } from '../../../../../math/src/float/near.fixture.ts'
+import { ringTap } from '../bilateralTop.fixture.ts'
 
 const passes = [RTT_RESOLVE_ENTRY, RTT_TEMPORAL_ENTRY, RTT_SPATIAL_ENTRY] as const
 const code = (entry: (typeof passes)[number]) => tracedTranslucencyDenoiseProgram(entry)
@@ -82,16 +84,10 @@ function shipped(
     worldAt: () => [0, 0, 10],
     reflectionFrontDepth: () => 0.5,
     reflectionLinearOfDevice: () => 10,
-    // Four taps at 0.9 of the radius, round the pixel.
     reflectionReuseSeed: () => [0, 0],
-    reflectionReuseTap: (k: number, taps: number) => [
-      0.9 * Math.cos((2 * Math.PI * k) / taps),
-      0.9 * Math.sin((2 * Math.PI * k) / taps),
-    ],
+    reflectionReuseTap: ringTap,
   })
 }
-const near = (a: number, b: number, what: string) =>
-  assert.ok(Math.abs(a - b) < 1e-6, `${what}: ${a} against ${b}`)
 
 test('the spatial pass weighs a quiet young pixel’s neighbours by the cube of its share — its square, and the luminance weight gone to the share —, in the tonemap of the share; a settled one keeps its own; a smooth front its path', () => {
   // Roughness 0.3, twelve images its law, one held: share 11 / 12, four taps at the setting's 8 pixels.
@@ -103,6 +99,7 @@ test('the spatial pass weighs a quiet young pixel’s neighbours by the cube of 
     shipped(0.3, [2, 12]).rttSpatial([32, 16], [0.5, 0.5, 0.5, 1], [10, 0.25])[0]!,
     mean / (1 - share * mean),
     'young',
+    1e-6,
   )
   // Settled, quiet: its own, no neighbour read.
   const read: number[][] = []

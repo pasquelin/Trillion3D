@@ -30,14 +30,18 @@ const TOLERANCE = toleranceOf(RESIDUE, 0, BITS)
 /** One step of the store a channel at the surface's level: 2, 2 and 4 levels. */
 const STEP = BITS.map((bits) => storeSteps(bits)[LEVEL]!)
 
-/** A grey image of `level`, `width` × `height`, and its pixels' writer: `add(x, y, rgb)` moves the
- *  pixel at column `x`, row `y` by `rgb` levels. */
+/** A grey image of `level`, `width` × `height`, and its pixels' writers: `add(x, y, rgb)` moves the
+ *  pixel at column `x`, row `y` by `rgb` levels, `addOver(x0, y0, x1, y1, rgb)` each of the
+ *  rectangle from (`x0`, `y0`) to before (`x1`, `y1`). */
 function surface(width: number, height: number, level = LEVEL) {
   const image = new Uint8Array(4 * width * height).fill(level)
   const add = (x: number, y: number, rgb: readonly number[]) => {
     for (let c = 0; c < 3; c++) image[4 * (y * width + x) + c]! += rgb[c]!
   }
-  return { image, add, width, height }
+  const addOver = (x0: number, y0: number, x1: number, y1: number, rgb: readonly number[]) => {
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) add(x, y, rgb)
+  }
+  return { image, add, addOver, width, height }
 }
 
 /** One store step on every channel of every pixel of `of`, its sign alternating pixel by pixel. */
@@ -120,7 +124,7 @@ test('the same noise and a veil of the residue and one level over a block fails 
   const live = surface(48, 40)
   storeNoise(live)
   const veil = RESIDUE + 1
-  for (let y = 10; y < 30; y++) for (let x = 10; x < 30; x++) live.add(x, y, [veil, veil, veil])
+  live.addOver(10, 10, 30, 30, [veil, veil, veil])
   const { left, apart } = read(live)
   assert.ok(left.blocks.over > 0, 'the veil’s blocks')
   assert.ok(apart.blocks.over.room > 0, 'at rest too')
@@ -129,7 +133,7 @@ test('the same noise and a veil of the residue and one level over a block fails 
 
 test('a veil under each pixel’s bound is caught by its blocks alone', () => {
   const live = surface(48, 40)
-  for (let y = 10; y < 30; y++) for (let x = 10; x < 30; x++) live.add(x, y, [3, 3, 3])
+  live.addOver(10, 10, 30, 30, [3, 3, 3])
   const { left } = read(live)
   assert.equal(left.over, 0, 'no pixel past its bound')
   assert.ok(left.blocks.over > 0, 'its blocks past the residue')
@@ -137,7 +141,7 @@ test('a veil under each pixel’s bound is caught by its blocks alone', () => {
 
 test('a blob of 8 × 8 block means of 11 levels over 6 × 5 such blocks fails by its blocks', () => {
   const live = surface(80, 64)
-  for (let y = 12; y < 52; y++) for (let x = 16; x < 64; x++) live.add(x, y, [11, 11, 11])
+  live.addOver(16, 12, 64, 52, [11, 11, 11])
   assert.ok(read(live).left.blocks.over > 0)
 })
 

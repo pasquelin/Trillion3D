@@ -1,7 +1,7 @@
 //! The world's trees cut every actor at its own error into a record of its own, naming its cell
 //! and wearing its flags and material rank; the directory has an entry for each, standing where a triangle does;
 //! a cluster no gate names holds none; an actor whose tree is refused is named.
-use super::cluster;
+use super::{cluster, triangle_cluster, TRIANGLE};
 use crate::ray_tracing::abi::*;
 use crate::ray_tracing::encode::encode;
 use crate::ray_tracing::world::{world_trees, WorldGate};
@@ -112,7 +112,7 @@ fn every_actor_is_cut_at_its_own_error_into_a_record_naming_its_cell() {
 #[test]
 fn a_world_of_voxel_pages_alone_has_no_trees() {
     let positions = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 0.0];
-    let dag = [cluster(vec![0, 1, 2], (0.0, f64::INFINITY), false)];
+    let dag = triangle_cluster();
     assert!(world_trees((&positions, &[]), &dag, &[None], |_| 1)
         .unwrap()
         .is_none());
@@ -120,8 +120,7 @@ fn a_world_of_voxel_pages_alone_has_no_trees() {
 
 #[test]
 fn an_actor_whose_mask_reads_a_later_set_keeps_the_corners_attributes_and_that_sets_coordinates() {
-    let positions = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
-    let dag = [cluster(vec![0, 1, 2], (0.0, f64::INFINITY), false)];
+    let (positions, dag) = (TRIANGLE, triangle_cluster());
     let uvs = Attribute {
         flag: FLAG_UV,
         width: 2,
@@ -173,8 +172,7 @@ fn an_actor_whose_mask_reads_a_later_set_keeps_the_corners_attributes_and_that_s
 #[cfg(target_pointer_width = "64")]
 #[test]
 fn an_actor_whose_tree_is_refused_is_named_by_its_rank_its_cell_and_its_level() {
-    let positions = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
-    let dag = [cluster(vec![0, 1, 2], (0.0, f64::INFINITY), false)];
+    let (positions, dag) = (TRIANGLE, triangle_cluster());
     // A cell past the file's 32-bit words, which its record cannot name.
     let cell = u32::MAX as usize + 1;
     let gate = WorldGate {

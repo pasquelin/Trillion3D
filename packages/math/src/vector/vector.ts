@@ -118,6 +118,25 @@ export function transformHomogeneousPoint<T extends NumberSink>(
   return out
 }
 
+/**
+ * `out[outOffset..outOffset + 2] = M · (x, y, z, 1)` divided by its fourth component, each row
+ * (`transformPointRow`) divided once: a point carried back through an inverse projection.
+ */
+export function transformProjectivePoint<T extends NumberSink>(
+  out: T,
+  m: ArrayLike<number>,
+  x: number,
+  y: number,
+  z: number,
+  outOffset = 0,
+) {
+  const w = transformPointRow(m, 3, x, y, z)
+  out[outOffset] = transformPointRow(m, 0, x, y, z) / w
+  out[outOffset + 1] = transformPointRow(m, 1, x, y, z) / w
+  out[outOffset + 2] = transformPointRow(m, 2, x, y, z) / w
+  return out
+}
+
 /** The least sum of squares the length rule roots unscaled: from 2^-969 on, the sum is a normal
  *  double whose half ulp is at least 2^-1022, above every square that underflowed, so the plain
  *  root holds the length the squares define. */
@@ -478,6 +497,34 @@ export function subVector3<T extends NumberSink>(
   out[0] = a[0] - b[0]
   out[1] = a[1] - b[1]
   out[2] = a[2] - b[2]
+  return out
+}
+
+/** `out[outAt..outAt + 2] = a[aAt..aAt + 2]`, each value read just before its own write, in
+ *  ascending order (`copyMatrix4`'s rule). */
+export function copyVector3<T extends NumberSink>(
+  out: T,
+  a: ArrayLike<number>,
+  outAt = 0,
+  aAt = 0,
+) {
+  out[outAt] = a[aAt]
+  out[outAt + 1] = a[aAt + 1]
+  out[outAt + 2] = a[aAt + 2]
+  return out
+}
+
+/** `copyVector3` on four values. */
+export function copyVector4<T extends NumberSink>(
+  out: T,
+  a: ArrayLike<number>,
+  outAt = 0,
+  aAt = 0,
+) {
+  out[outAt] = a[aAt]
+  out[outAt + 1] = a[aAt + 1]
+  out[outAt + 2] = a[aAt + 2]
+  out[outAt + 3] = a[aAt + 3]
   return out
 }
 

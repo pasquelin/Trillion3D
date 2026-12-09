@@ -2,7 +2,7 @@
 //! bones posed so their worlds stand where the humanoid's joints do, inverse bind matrices that
 //! bind the mesh where it stands, and the tubes as rings of twelve vertices.
 use super::body::{bones, segments, Bone, Rig, Tube};
-use super::mesh::{floats, push, tube, Mesh};
+use super::mesh::{floats, tube, Mesh};
 use super::*;
 use crate::compiler::source::node_transform::world_matrices;
 use trillion3d_math::quaternion::multiply as mul;
@@ -187,7 +187,7 @@ pub(super) fn humanoid_wearing(rig: Rig, worn: &[Tube]) -> Humanoid {
     gltf["meshes"] = json!([{ "primitives": [primitive] }]);
     let worlds = world_matrices(&gltf).expect("worlds");
     let binds = (order.iter()).flat_map(|(node, _)| inverse_similarity(&worlds[*node]));
-    let binds = push(
+    let binds = push_accessor(
         &mut gltf,
         &mut bin,
         floats(binds),

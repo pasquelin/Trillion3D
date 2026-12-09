@@ -5,7 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setImmediate as tick } from 'node:timers/promises'
 import { slotsOf } from './arenas.ts'
-import { BATCHED, instancesOf, placeOf, world } from '../batched/batchedWorld.fixture.ts'
+import { BATCHED, land, placeOf, samePlace, world } from '../batched/batchedWorld.fixture.ts'
 
 test('pools stepped together in one dispatch a set end as each stepped alone, bit for bit', async () => {
   const together = world(BATCHED)
@@ -13,7 +13,7 @@ test('pools stepped together in one dispatch a set end as each stepped alone, bi
   const all = [together, ...alone]
   // The programs land, every pool moving from the first image — so placed in their order —, then
   // images: bursts now and then, warm-ups taken, some pools dying out.
-  for (let i = 0; i < 4; i++, await tick()) for (const made of all) made.frame(i ? 0 : 40)
+  await land(all, 40)
   for (let image = 0; image < 30; image++)
     for (const made of all) made.frame(image % 7 === 0 ? 40 : 0)
   const bytes = together.state()
@@ -22,9 +22,7 @@ test('pools stepped together in one dispatch a set end as each stepped alone, bi
     const { capacity } = together.pools[member]
     const got = placeOf(bytes, capacity, member, base),
       want = placeOf(alone[member].state(), alone[member].pools[0].capacity, 0, 0)
-    assert.deepEqual(got.window, want.window, `pool ${member}'s window`)
-    assert.ok(instancesOf(got.window) > 0 || member === 3, `pool ${member} lives`)
-    assert.deepEqual(got.slots, want.slots, `pool ${member}'s slots`)
+    samePlace(got, want, `pool ${member}`, member === 3)
     base += slotsOf(capacity)
   })
 })

@@ -6,11 +6,11 @@ import { LIGHT_FIELD, baseOf, brightnessOf, defaultIntensityOf } from './fields.
 import { LIGHT_UNITS, lightUnitsFactor } from './lightUnits.ts'
 import { createSceneLightStore } from './store.ts'
 import type { SceneLight } from './contracts.ts'
+import { nearRelative } from '../../../../math/src/float/near.fixture.ts'
 
 test('the unit conversion is fixed, and a lamp naming no intensity is the light of 8 candelas in its unit', () => {
   // Unitless 16 per 100² candelas; a lumen over 2π (1 − cos); a nit 1; EV the candela's scale.
-  const near = (a: number, b: number, why: string) =>
-    assert.ok(Math.abs(a - b) <= 1e-12 * Math.max(1, Math.abs(b)), `${why}: ${a} against ${b}`)
+  const near = (a: number, b: number, why: string) => nearRelative(a, b, why, 1e-12)
   near(5000 * lightUnitsFactor('unitless', 'candelas', -1), 8, 'unitless to candelas')
   near(lightUnitsFactor('unitless', 'lumens', -1), (16 * 4 * Math.PI) / 1e4, 'a point lumen')
   near(lightUnitsFactor('unitless', 'lumens', 0.5), (16 * Math.PI) / 1e4, 'a rect lumen')

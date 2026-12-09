@@ -96,7 +96,7 @@ function boulders(world: ChartWorld, kit: DenseKit, shapes: Shapes) {
  *  a grid of 32 columns 90 cm apart east of the bays, made the first time a load shows it. */
 function rocks(world: ChartWorld, kit: DenseKit) {
   const look = kit.paint('#9a8f80', 0.8)
-  const field = shownNodes(world, (k) => {
+  const field = shownNodes(world.scene, (k) => {
     const push = { seed: 1000 + k, radius: 0.15, amplitude: 0.25, frequency: 2.5 }
     // Made out of the scene, which `field` enters it into once, when it shows it.
     const node = kit.engine.object.mesh(denseGeometrySphere(kit.engine, push, 18, 12), look)

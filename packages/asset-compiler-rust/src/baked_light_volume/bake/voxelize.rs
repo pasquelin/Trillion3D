@@ -9,6 +9,7 @@ use super::layout::{ALLOCATED, IN_IMPORTANCE};
 use super::sampling::{positive, Vec3};
 use rayon::prelude::*;
 use std::sync::atomic::{AtomicU8, Ordering};
+use trillion3d_math::vector::vec2::double_area;
 use trillion3d_math::vector::vec3::cross;
 use trillion3d_math::vector::vecn::{length, sub};
 
@@ -145,7 +146,7 @@ fn grow(c: [Vec3; 3], diagonal: f64, sign: f64) -> Option<[Vec3; 3]> {
 
 /// The edge function of the point `(x, y)` against the edge `from` to `to`.
 fn side(from: Vec3, to: Vec3, x: f64, y: f64) -> f64 {
-    (to[0] - from[0]) * (y - from[1]) - (to[1] - from[1]) * (x - from[0])
+    double_area([from[0], from[1]], [to[0], to[1]], [x, y])
 }
 
 impl Projected {

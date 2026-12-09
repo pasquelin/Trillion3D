@@ -19,9 +19,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
+import { contactScope } from './contactScope.fixture.ts'
 import { LIGHT_SHADOWED } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import { contactShadowWgsl } from './contactShadowWgsl.ts'
+import { span } from '../../modules/shadows/kit.fixture.ts'
 
 /** The march's reads as `contactMarchWgsl.ts` ships them: eight steps, six halvings and two crossings weighed at most. */
 const STEPS = 8
@@ -42,33 +43,17 @@ type Run = { contactShadow: (light: object, P: number[], L: number[], bits: numb
 function march(scene: Scene, px: number, frame = 0, rise = 0, x = px + 0.5) {
   let depths = 0
   let flags = 0
-  const scope = {
-    view: {
-      viewProjection: new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
-      viewport: [100, 100, 0, 0],
-      jitter: [0, 0, 0, frame],
-      contact: [0, 0, -1, 1],
-      camera: [0, 0, 0, 0],
-    },
-    pixelModel: 0,
-    contactSceneDepth: (pixel: number[]) => {
+  const scope = contactScope({
+    depth: (pixel) => {
       depths++
       return scene(pixel[0]!)
     },
-    contactSceneFlags: () => {
+    flags: () => {
       flags++
       return 0
     },
-    contactAsked: false,
-    contactAttenuation: (occlusion: number) => occlusion,
-    contactPoint: [0, 0, 0],
-    contactStart: [0, 0, 0, 0],
-    contactOrigin: [0, 0, 0],
-    contactOwn: [0, 0],
-    contactDepth: 0,
-    contactScale: 0,
-    contactAskedTolerance: 0,
-  }
+    frame,
+  })
   const { contactShadow } = shaderRun<Run>(PROGRAM, ['contactShadow'], scope)
   const light = contactShadow(
     { contactGi: [0.8, 0.7, 0.2, 1] },
@@ -83,8 +68,6 @@ function march(scene: Scene, px: number, frame = 0, rise = 0, x = px + 0.5) {
 function answers(scene: Scene, pixels: number[]) {
   return pixels.flatMap((px) => Array.from({ length: 8 }, (_, f) => march(scene, px, f).light))
 }
-/** The columns from `a` to `b`. */
-const span = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, k) => a + k)
 
 /** A thick block from column `edge` on: its face 0.02 in front of the ray at its edge, and nearer by 0.15 a pixel past it, so that a
  *  ray going behind it is within the margin for less than a step — the ground behind a block's silhouette, within the ray's reach. */

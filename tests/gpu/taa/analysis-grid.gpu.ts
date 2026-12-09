@@ -19,6 +19,7 @@ import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { runPageProof, assertSoundProof } from '../../kit/device/enginePageProof.ts'
 import { VIEWPORT } from '../../kit/device/sharedSceneProof.ts'
+import { anyWithin } from '../../kit/device/imageShift.ts'
 
 type Sequence = { digests: string[]; held: boolean; heldPasses: string[] }
 type Result = Awaited<ReturnType<typeof runPageProof>> & {
@@ -39,16 +40,8 @@ const keptAt = (pixels: number[], i: number) =>
 const REACH = 8
 
 /** Whether the rejection view `pixels` shows a pixel not kept within `REACH` of `(x, y)`. */
-function nearRejected(pixels: number[], x: number, y: number, width: number, height: number) {
-  for (let dy = -REACH; dy <= REACH; dy++)
-    for (let dx = -REACH; dx <= REACH; dx++) {
-      const px = x + dx,
-        py = y + dy
-      if (px < 0 || py < 0 || px >= width || py >= height) continue
-      if (keptAt(pixels, py * width + px) < KEPT) return true
-    }
-  return false
-}
+const nearRejected = (pixels: number[], x: number, y: number, width: number, height: number) =>
+  anyWithin(x, y, width, height, REACH, (near) => keptAt(pixels, near) < KEPT)
 
 test('the analysis on its grid: the step 1 to the bit, the history kept under a pan, a held view idle', async () => {
   const result = (await runPageProof(

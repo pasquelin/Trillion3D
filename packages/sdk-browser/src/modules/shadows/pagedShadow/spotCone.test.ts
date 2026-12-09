@@ -26,18 +26,29 @@ import {
   edgeValues,
   haltonSpan,
 } from '../../../../../math/src/sequence/sweep.fixture.ts'
+import { dotVector3 } from '../../../../../math/src/vector/vector.ts'
 const view = pagedShadowLocalViewData(
   { view: VIEW, projection: PROJECTION, perspective: true, eye: [0, 0, 0] },
   { width: 512, height: 384 },
 )
-/** The scale of the map of a spot whose outer cone is `outerCone`. */
-function scale(outerCone: number) {
+/** The projection data of the map of a spot 20 m ahead looking down, of `outerCone` and `range`. */
+function spotMap(outerCone: number, range = 6) {
   const spot = {
-    ...{ id: 'spot', kind: 'spot' as const, position: [0, 3, -20], direction: [0, -1, 0] },
-    ...{ range: 6, outerCone },
+    id: 'spot',
+    kind: 'spot' as const,
+    position: [0, 3, -20],
+    direction: [0, -1, 0],
+    range,
+    outerCone,
   }
   const setup = addPagedShadowLocalLightShadow(new PagedShadowCacheManager(), spot, [view])
-  const m = setup.cacheEntry.mapCaches[0].projectionData.lightViewToClip
+  return setup.cacheEntry.mapCaches[0].projectionData
+}
+/** The light view to clip of that map. */
+const spotProjection = (outerCone: number, range = 6) => spotMap(outerCone, range).lightViewToClip
+/** The scale of the map of a spot whose outer cone is `outerCone`. */
+function scale(outerCone: number) {
+  const m = spotProjection(outerCone)
   assert.equal(m[0], m[5])
   return m[0]
 }
@@ -105,12 +116,7 @@ test('a spot of no depth range (its range rounds to 0.001 m) takes a finite proj
   // Declared fix: the former builder divided by far − near = 0 there, entries 10 and 14 ±Infinity
   // and the map broken; the shared one projects every depth to near / z.
   assert.ok(!oldSpotProjection(1, Math.fround(0.001), Math.fround(0.001)).every(Number.isFinite))
-  const spot = {
-    ...{ id: 'spot', kind: 'spot' as const, position: [0, 3, -20], direction: [0, -1, 0] },
-    ...{ range: 0.001, outerCone: 0.601 },
-  }
-  const setup = addPagedShadowLocalLightShadow(new PagedShadowCacheManager(), spot, [view])
-  const m = setup.cacheEntry.mapCaches[0].projectionData.lightViewToClip
+  const m = spotProjection(0.601, 0.001)
   assert.equal(m[10], 0, 'the spot meets near === far')
   assert.ok(Array.from(m).every(Number.isFinite))
 })
@@ -143,16 +149,10 @@ const onWindow = (box: object, world: Mat, raw: object, record: number[]) =>
     tessView.pagedShadowPatchBox(box, world, tessView.pagedShadowPatchRecordOf(raw, record)),
     tessView.pagedShadowPatchRecordOf(raw, record),
   )
-const dot3 = (a: number[], b: number[]) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!
 
 /** The record of a spot's map the shader reads, from the host's projection data. */
 function spotRecord() {
-  const spot = {
-    ...{ id: 'spot', kind: 'spot' as const, position: [0, 3, -20], direction: [0, -1, 0] },
-    ...{ range: 6, outerCone: 0.601 },
-  }
-  const d = addPagedShadowLocalLightShadow(new PagedShadowCacheManager(), spot, [view]).cacheEntry
-    .mapCaches[0].projectionData
+  const d = spotMap(0.601)
   return {
     lightViewToClip: new Mat(Array.from(Float32Array.from(d.lightViewToClip))),
     shiftedToMapUv: new Mat(Array.from(Float32Array.from(d.shiftedToMapUv))),
@@ -175,7 +175,7 @@ test('a map’s view measures depth from its light along its axis, from its near
   assert.deepEqual(unsignedZeros(v.eye.map(Math.fround)), [0, 3, -20])
   // The depth of a point two metres along the cone's axis is two, and one metre off it too.
   const depth = (p: number[]) =>
-    dot3(
+    dotVector3(
       v.forward,
       p.map((x, i) => x - v.eye[i]!),
     )

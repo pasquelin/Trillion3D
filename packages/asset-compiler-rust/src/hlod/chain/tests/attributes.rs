@@ -2,8 +2,8 @@
 //! texture coordinates of its covers and its shell's tangents, mirrored faces turned to the front.
 //! On generated plates.
 use super::decoded::{decoded, WorldPages};
-use super::{cooked, plate};
-use crate::dag::{build_dag, DagAttributes, DagStrategy, Grown, DAG_CLUSTER_TRIANGLES};
+use super::{cooked, grown_cover, plate};
+use crate::dag::DAG_CLUSTER_TRIANGLES;
 use crate::hlod::chain::*;
 use trillion3d_math::matrix::{multiply_matrix4_from_zero, scaling, translation};
 use trillion3d_math::vector::vec3::cross;
@@ -51,12 +51,7 @@ fn textured(n: usize, size: f32) -> SourceCover {
     let (positions, indices) = plate(n, size, false);
     let carried = plate_attributes(&positions, &indices, size);
     let refs: Vec<&Attribute> = carried.iter().collect();
-    let attributes = DagAttributes { carried: &refs };
-    let strategy = DagStrategy::QemEndpoints;
-    let built = build_dag(&positions, attributes, &indices, strategy, &|| Ok(())).expect("dag");
-    let (dag, grown) = ((&built.clusters[..], &built.groups[..]), built.grown);
-    let (pos, carried) = Grown::arrays(&grown, &positions, attributes);
-    SourceCover::of(dag, (pos, &carried), None).expect("cover")
+    grown_cover((&positions[..], &indices[..]), &refs, None)
 }
 
 /// `side` × `side` plates 40 m apart in one cell, every other one mirrored on x.

@@ -31,6 +31,7 @@ import { clockedView } from '../../../materials/graph/clocks.fixture.ts'
 import { historyHorizon } from '../../../lighting/fog/layout.ts'
 import { fogSettingsOf } from '../../../frame/render/fogSettings.ts'
 import { encodeSunFogFunction, sunFogWaiting } from './frame.ts'
+import { madeAlive } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { gcOf } from '../../../../../sdk-core/src/runtime/collect.fixture.ts'
 
 /** The collector, run where a busy machine's may run it. */
@@ -137,10 +138,7 @@ test('a sun whose light pattern reads the world’s time keeps the image waiting
 
 test('an image whose sun wears none any more gives its texture and its material’s block back at once, the view drawn while the volume takes the stand-in in, then the view block', async () => {
   const { rt, gpu, image } = sunUnderFog()
-  const alive = (label: string) =>
-    [...gpu.buffers, ...gpu.textures].filter(
-      (made) => made.label === label && !gpu.destroyed.includes(made),
-    ).length
+  const alive = (label: string) => madeAlive(gpu, label).length
   const held = () => [
     alive('Trillion3D fog sun light pattern'),
     alive('Trillion3D fog sun light pattern view'),

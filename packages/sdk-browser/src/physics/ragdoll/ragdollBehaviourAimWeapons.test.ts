@@ -31,6 +31,7 @@ import {
   settledAfter,
   xyz,
 } from './ragdollBehaviourAim.fixture.ts'
+import type { Ragdoll } from './ragdollTypes.ts'
 
 /** How far the centre of mass of the body and its weapon may move across the ground as it aims,
  *  metres: its stance moves its hips to keep it over its feet as the arm and the weapon come
@@ -108,15 +109,18 @@ test('a rifle shouldered while the left hand carries a bag jointed to it: that h
 /** Two points 30° either side of straight ahead, `FAR` from its eyes. */
 const SPREAD = Math.PI / 6
 
+/** The two points `SPREAD` either side of straight ahead, `FAR` from `ragdoll`'s eyes now. */
+function spread(ragdoll: Ragdoll) {
+  const eye = centreOf(ragdoll, rankOf(ragdoll, 'head'))
+  return [-SPREAD, SPREAD].map((aside) => eye.clone().add(wayTo(aside, 0).multiplyScalar(FAR)))
+}
+
 test('two pistols, aim(P1, -1) then aim(P2, 1) in one frame: each muzzle line within 2° of its own point', async () => {
   const body = await aimBody()
   const { ragdoll, run } = body
   const guns = [LEFT_PISTOL, PISTOL]
   const held = [armed(body, -1, guns[0]), armed(body, 1, guns[1])]
-  const eye = centreOf(ragdoll, rankOf(ragdoll, 'head'))
-  const points = [-SPREAD, SPREAD].map((aside) =>
-    eye.clone().add(wayTo(aside, 0).multiplyScalar(FAR)),
-  )
+  const points = spread(ragdoll)
   ragdoll.aim(points[0], -1)
   ragdoll.aim(points[1], 1)
   const [from, off] = [settledAfter(Math.PI / 2), [0, 0]]
@@ -141,10 +145,7 @@ test('one pistol named for both hands, aim(P1, -1) then aim(P2, 1): held once, b
   const held = armed(body, 1, PISTOL)
   const line = { muzzle: { x: PISTOL.muzzle, y: 0, z: 0 }, direction: { x: 1, y: 0, z: 0 } }
   ragdoll.weapon(-1, { object: meshes[held], ...line })
-  const eye = centreOf(ragdoll, rankOf(ragdoll, 'head'))
-  const points = [-SPREAD, SPREAD].map((aside) =>
-    eye.clone().add(wayTo(aside, 0).multiplyScalar(FAR)),
-  )
+  const points = spread(ragdoll)
   ragdoll.aim(points[0], -1)
   ragdoll.aim(points[1], 1)
   let [off, frame] = [0, 0]

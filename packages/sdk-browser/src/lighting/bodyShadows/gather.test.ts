@@ -5,8 +5,8 @@ import { Skeleton } from '../../../../sdk-core/src/world/animation/engine.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { CAPSULE_SHAPE_FLOATS } from './shapes.ts'
 import { restBodiesOf, writeObjectShapes, type CapsuleObject } from './gather.ts'
+import { translation } from '../../../../math/src/matrix/matrix4.fixture.ts'
 
-const world = (x: number) => new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1])
 const sphere = { bone: 'none', kind: 'sphere', center: [1, 0, 0], radius: 0.5 } as const
 
 test('a body with no skeleton is carried by the object’s matrix alone', () => {
@@ -17,7 +17,7 @@ test('a body with no skeleton is carried by the object’s matrix alone', () => 
   const rigid: CapsuleObject = {
     bodies,
     skeleton: undefined,
-    world: world(10),
+    world: translation(10),
     direct: true,
     indirect: false,
     minVisibilityHalf: 0,
@@ -42,7 +42,16 @@ test('a body on a bone follows the bone from its bind pose', () => {
   const out = new Float32Array(CAPSULE_SHAPE_FLOATS)
   writeObjectShapes(
     out,
-    [{ bodies, skeleton, world: world(0), direct: true, indirect: false, minVisibilityHalf: 0 }],
+    [
+      {
+        bodies,
+        skeleton,
+        world: translation(0),
+        direct: true,
+        indirect: false,
+        minVisibilityHalf: 0,
+      },
+    ],
     [0, 0, 0],
     [],
   )
@@ -59,7 +68,7 @@ test('the shapes stop where the room ends', () => {
         {
           bodies,
           skeleton: undefined,
-          world: world(0),
+          world: translation(0),
           direct: true,
           indirect: true,
           minVisibilityHalf: 0,

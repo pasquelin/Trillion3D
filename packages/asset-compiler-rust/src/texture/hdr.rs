@@ -93,12 +93,17 @@ pub(crate) fn pack_f32(level: &[f32]) -> Vec<u8> {
 
 /// The red channel of a level's texels as 32-bit floats, little-endian (`singleFloat`).
 pub(crate) fn pack_red_f32(level: &[f32]) -> Vec<u8> {
-    pack_f32(&level.iter().step_by(4).copied().collect::<Vec<_>>())
+    pack_f32(&red(level))
 }
 
 /// The red channel of a level's texels as half-floats, little-endian (`halfFloat`).
 pub(crate) fn pack_red_half(level: &[f32]) -> Vec<u8> {
-    pack(&level.iter().step_by(4).copied().collect::<Vec<_>>())
+    pack(&red(level))
+}
+
+/// The red channel of a level's RGBA texels.
+fn red(level: &[f32]) -> Vec<f32> {
+    level.iter().step_by(4).copied().collect()
 }
 
 /// The red channel of a level's texels as the eight-bit texels RGBA8 holds, the value held between

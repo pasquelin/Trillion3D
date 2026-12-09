@@ -2,7 +2,8 @@
 
 use crate::*;
 
-fn octets(words: &[u32]) -> Vec<u8> {
+/// The little-endian bytes of `words`, as a page stores them.
+pub(crate) fn word_bytes(words: &[u32]) -> Vec<u8> {
     words.iter().flat_map(|w| w.to_le_bytes()).collect()
 }
 
@@ -30,14 +31,14 @@ fn short_header_then_magic_then_bounds_are_refused_in_that_order() {
         decode_resident(&[0u8; 8], 1 << 24).unwrap_err(),
         PageError::Header
     );
-    let mut wrong = octets(&page().words(RESIDENT_VERSION));
+    let mut wrong = word_bytes(&page().words(RESIDENT_VERSION));
     wrong[0] ^= 1;
     assert_eq!(
         decode_resident(&wrong, 1 << 24).unwrap_err(),
         PageError::Version
     );
-    let index_stream = octets(&[0]);
-    let mut expected = octets(&page().words(RESIDENT_VERSION));
+    let index_stream = word_bytes(&[0]);
+    let mut expected = word_bytes(&page().words(RESIDENT_VERSION));
     expected.extend(&index_stream);
     assert!(decode_resident(&expected, 1 << 24).is_ok());
     for alter in [
@@ -55,7 +56,7 @@ fn short_header_then_magic_then_bounds_are_refused_in_that_order() {
     ] {
         let mut header = page();
         alter(&mut header);
-        let mut bytes = octets(&header.words(RESIDENT_VERSION));
+        let mut bytes = word_bytes(&header.words(RESIDENT_VERSION));
         bytes.extend(&index_stream);
         assert_eq!(
             decode_resident(&bytes, 1 << 24).unwrap_err(),
@@ -63,7 +64,7 @@ fn short_header_then_magic_then_bounds_are_refused_in_that_order() {
         );
     }
     assert_eq!(
-        decode_resident(&octets(&page().words(RESIDENT_VERSION)), 1 << 24).unwrap_err(),
+        decode_resident(&word_bytes(&page().words(RESIDENT_VERSION)), 1 << 24).unwrap_err(),
         PageError::Bounds
     );
     let mut reserved = expected.clone();
@@ -76,8 +77,8 @@ fn short_header_then_magic_then_bounds_are_refused_in_that_order() {
 
 #[test]
 fn the_decoded_budget_is_refused_before_any_stream_is_read() {
-    let mut bytes = octets(&page().words(RESIDENT_VERSION));
-    bytes.extend(octets(&[0]));
+    let mut bytes = word_bytes(&page().words(RESIDENT_VERSION));
+    bytes.extend(word_bytes(&[0]));
     assert_eq!(decode_resident(&bytes, 8).unwrap_err(), PageError::Bounds);
 }
 
@@ -90,7 +91,7 @@ fn a_forged_index_count_is_refused_by_the_budget_before_any_allocation() {
     header.position_count = 1;
     header.index_count = 3 << 30;
     assert_eq!(
-        decode_resident(&octets(&header.words(RESIDENT_VERSION)), 1 << 24).unwrap_err(),
+        decode_resident(&word_bytes(&header.words(RESIDENT_VERSION)), 1 << 24).unwrap_err(),
         PageError::Bounds
     );
     assert_eq!(
@@ -123,7 +124,7 @@ fn the_texture_sets_past_the_fourth_cost_words_only_where_a_page_carries_them() 
         HEADER_WORDS + 2 * UV_EXTENSION_WORDS + RESIDENT_TABLE_WORDS
     );
     assert_eq!(header.body_at(), words.len() * 4);
-    let bytes = octets(&words);
+    let bytes = word_bytes(&words);
     assert_eq!(
         Header::read_words(&bytes, RESIDENT_VERSION).unwrap(),
         header

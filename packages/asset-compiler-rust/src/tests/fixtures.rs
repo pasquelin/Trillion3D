@@ -1,4 +1,4 @@
-pub(super) use super::fixture_shapes::{cube_fixture, grid_fixture_displaced};
+pub(super) use super::fixture_shapes::{cube_fixture, grid_fixture_displaced, one_mesh};
 pub(crate) use super::fixture_shapes::{grid_indices, portable_sin, triangle_bin, triangle_gltf};
 use super::*;
 
@@ -89,6 +89,46 @@ pub(crate) fn hlod_chain() -> crate::Hlod {
         "default": "hlod0"
     });
     crate::Hlod::read(Some(&chain)).expect("the chain reads")
+}
+
+/// Appends `bytes` to `gltf`'s binary `bin` as one view and one accessor of `component`, `kind`
+/// and `count`: the accessor's rank.
+pub(crate) fn push_accessor(
+    gltf: &mut Value,
+    bin: &mut Vec<u8>,
+    bytes: Vec<u8>,
+    (component, kind, count): (u32, &str, usize),
+) -> usize {
+    let views = gltf["bufferViews"].as_array_mut().expect("views");
+    views.push(json!({"buffer":0,"byteOffset":bin.len(),"byteLength":bytes.len()}));
+    let view = views.len() - 1;
+    bin.extend(bytes);
+    let accessors = gltf["accessors"].as_array_mut().expect("accessors");
+    accessors.push(json!({"bufferView":view,"componentType":component,"type":kind,"count":count}));
+    accessors.len() - 1
+}
+
+/// Compiles with `options`: the answer, and the key folder it wrote.
+pub(crate) fn compiled_folder(options: &Options) -> (Value, PathBuf) {
+    let result = compile(options, |_| {}).expect("compile");
+    let directory = options.key_directory(result["key"].as_str().expect("key"));
+    (result, directory)
+}
+
+/// The compile of `options`: its result and every event it announced.
+pub(crate) fn announced(options: &Options) -> (Value, Vec<Value>) {
+    let events = std::sync::Mutex::new(Vec::new());
+    let result = compile(options, |event| events.lock().expect("events").push(event));
+    (
+        result.expect("compile"),
+        events.into_inner().expect("events"),
+    )
+}
+
+/// The HLOD cells the compile `result` built and those it kept.
+pub(crate) fn hlod_cells(result: &Value) -> (u64, u64) {
+    let count = |name: &str| result["metrics"][name].as_u64().expect(name);
+    (count("hlodCellsBuilt"), count("hlodCellsKept"))
 }
 
 /// `options` for a source folder that holds its own cache, in `cache` beside the files.

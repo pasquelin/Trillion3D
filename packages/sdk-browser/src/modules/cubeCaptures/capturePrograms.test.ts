@@ -19,38 +19,37 @@ const run = {
   settings: resolveSettings(CUBE_CAPTURE_RULES, {}),
 }
 
-test('a capture added after the first image holds no frame: none drawn while its programs compile, the view told once they landed', async () => {
-  const { device, land } = gatedDevice()
-  noteFirstImage(device)
-  let told = 0
-  const failures: unknown[] = []
+/** Captures on `device`, the times they told the view their programs landed, and their failures. */
+function telling(device: GPUDevice) {
+  const said = { told: 0, failures: [] as unknown[] }
   const captures = createCubeCaptures(device, {
-    failed: (error) => failures.push(error),
-    landed: () => told++,
+    failed: (error) => void said.failures.push(error),
+    landed: () => void said.told++,
     captured: () => {},
     due: () => {},
   })
+  return { captures, said }
+}
+
+test('a capture added after the first image holds no frame: none drawn while its programs compile, the view told once they landed', async () => {
+  const { device, land } = gatedDevice()
+  noteFirstImage(device)
+  const { captures, said } = telling(device)
   assert.equal(pipelinesCompiling(device), false, 'started: no frame waits')
   assert.equal(captures.due(run), false, 'none drawn while they compile')
-  for (let tries = 0; tries < 5 && told === 0; tries++) await land()
-  assert.equal(told, 1, 'told once, all landed')
+  for (let tries = 0; tries < 5 && said.told === 0; tries++) await land()
+  assert.equal(said.told, 1, 'told once, all landed')
   assert.equal(captures.due(run), true, 'due once they landed')
-  assert.deepEqual(failures, [])
+  assert.deepEqual(said.failures, [])
   captures.dispose((held) => held.destroy())
 })
 
 test('made while the session loads, a capture’s programs are asked: the first image waits for them', async () => {
   const { device, land } = gatedDevice()
-  let told = 0
-  const captures = createCubeCaptures(device, {
-    failed: () => {},
-    landed: () => told++,
-    captured: () => {},
-    due: () => {},
-  })
+  const { captures, said } = telling(device)
   assert.equal(pipelinesCompiling(device), true, 'the frames wait')
   for (let tries = 0; tries < 5 && pipelinesCompiling(device); tries++) await land()
-  assert.equal(told, 0, 'the first image is drawn with them: nothing to tell')
+  assert.equal(said.told, 0, 'the first image is drawn with them: nothing to tell')
   captures.dispose((held) => held.destroy())
 })
 
@@ -60,21 +59,15 @@ test('the surface rewrite a capture draws with is one of its programs: started w
   const { device, land } = gatedDevice()
   const release = holdApart(device, 'Trillion3D surface rewrite')
   noteFirstImage(device)
-  let told = 0
-  const captures = createCubeCaptures(device, {
-    failed: () => {},
-    landed: () => told++,
-    captured: () => {},
-    due: () => {},
-  })
+  const { captures, said } = telling(device)
   assert.equal(surfaceRewritePipeline(device).pending, true, 'its compile started with theirs')
   assert.equal(pipelinesCompiling(device), false, 'no frame waits')
   for (let tries = 0; tries < 5; tries++) await land()
   assert.equal(captures.due(run), false, 'its own landed, the rewrite not: not due')
-  assert.equal(told, 0, 'nothing told before all landed')
+  assert.equal(said.told, 0, 'nothing told before all landed')
   release()
-  for (let tries = 0; tries < 5 && told === 0; tries++) await land()
-  assert.equal(told, 1, 'told once, the rewrite landed')
+  for (let tries = 0; tries < 5 && said.told === 0; tries++) await land()
+  assert.equal(said.told, 1, 'told once, the rewrite landed')
   assert.equal(captures.due(run), true, 'due once it landed')
   captures.dispose((held) => held.destroy())
 })

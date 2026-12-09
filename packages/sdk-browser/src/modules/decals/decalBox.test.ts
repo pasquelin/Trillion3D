@@ -6,12 +6,13 @@ import assert from 'node:assert/strict'
 import { decalScreenExtent, decalToWorld } from './decalBox.ts'
 import { decalsWaiting, encodeDecals } from './decalFrame.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { transformAffinePoint } from '../../../../math/src/vector/vector.ts'
 
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 
 /** The point `p` of the unit cube under the column-major `m`. */
 const apply = (m: ArrayLike<number>, p: number[]) =>
-  [0, 1, 2].map((row) => m[row] * p[0] + m[4 + row] * p[1] + m[8 + row] * p[2] + m[12 + row])
+  transformAffinePoint([0, 0, 0], m, p[0], p[1], p[2])
 
 test('the unit cube is placed on the box of the decal’s own space, then by its matrix', () => {
   const moved = [...IDENTITY]

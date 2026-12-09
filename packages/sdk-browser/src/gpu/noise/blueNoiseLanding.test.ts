@@ -20,9 +20,9 @@ import { lightInputsReady } from '../../lighting/lightInputsReady.ts'
 import { askDeviceNoise } from '../../frame/prepare/blueNoiseAsk.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { phasesOf, session } from '../../frame/render/noiseFrame.fixture.ts'
-import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 import { holdDeviceTenure } from '../core/deviceTenure.ts'
+import { inputsWorld } from '../../lighting/lightInputs.fixture.ts'
 
 const FILE = readFileSync(join(import.meta.dirname, 'blueNoise.bin'))
 
@@ -89,19 +89,6 @@ function noiseTexels({ writes, copies }: ReturnType<typeof recordingDevice>, noi
   return out
 }
 
-/** A runtime whose inputs of the light are all ready but, maybe, the noise of `device`. */
-const litWorld = (device: GPUDevice) =>
-  ({
-    lights: {
-      store: { count: 0, unlit: false, shadowedSuns: 0, shadowedLocals: 0 },
-      pagedShadow: undefined,
-    },
-    vis: { textures: { counters: { pending: 0, pendingCoarse: 0 } } },
-    run: { textureConverging: false },
-    context: {},
-    gpu: { device },
-  }) as unknown as WebgpuPagesRuntime
-
 /** The texel the file gives the pixel `pixel`: the scalar mask, the vector mask's pair, opaque. */
 const fileTexel = (pixel: number) => [
   FILE[pixel],
@@ -128,7 +115,7 @@ test('a refused file leaves the white noise: the device is refused, nothing wait
   assert.equal(blueNoiseLanded(gpu.device), false, 'the cutouts do not dither by the white noise')
   assert.equal(gpu.writes.length, 1, 'the white noise stays')
   assert.equal(blueNoiseNow(gpu.device), noise, 'not asked again')
-  assert.equal(lightInputsReady(litWorld(gpu.device)), true)
+  assert.equal(lightInputsReady(inputsWorld(0, false, gpu.device)), true)
 })
 
 // The read the next two tests share, which the last one lands.
@@ -150,7 +137,11 @@ test('before the file lands, a device binds its one texture, holding a seeded wh
   )
   assert.equal(noiseViewOn(gpu.device), noise.view, 'what every pass binds, from the first ask')
   assert.deepEqual([blueNoisePending(gpu.device), blueNoiseLanded(gpu.device)], [true, false])
-  assert.equal(lightInputsReady(litWorld(gpu.device)), false, 'the light waits for the file')
+  assert.equal(
+    lightInputsReady(inputsWorld(0, false, gpu.device)),
+    false,
+    'the light waits for the file',
+  )
   const [frame] = gpu.writes
   assert.equal(frame.data.length, 128 * 128 * 4 * 2, 'one frame written, 128 KiB')
   assert.equal(gpu.copies.length, 64, 'copied into each frame on the device')
@@ -207,7 +198,7 @@ test('the landing writes the file over the white noise, moves the resources once
   for (const pixel of [0, 1, 777, BLUE_NOISE_PIXELS - 1])
     assert.deepEqual(texels(file.data, pixel), fileTexel(pixel))
   assert.deepEqual([blueNoisePending(gpu.device), blueNoiseLanded(gpu.device)], [false, true])
-  assert.equal(lightInputsReady(litWorld(gpu.device)), true)
+  assert.equal(lightInputsReady(inputsWorld(0, false, gpu.device)), true)
   assert.deepEqual(phasesOf(world, 13, 15), [0, 1, 2], 'the clock counts from the landing')
   assert.equal(taa.hasHistory, false, "the stand-in's history is dropped")
 

@@ -10,7 +10,13 @@ import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { fieldOf } from '../heightField.fixture.ts'
 import { centreOf } from './ragdollBehaviour.fixture.ts'
-import { HAND, laidArm, raisePose, setOnGround, watchArm } from './ragdollGetUpGroundArm.fixture.ts'
+import {
+  HAND,
+  laidArm,
+  letDownAtThird,
+  setOnGround,
+  watchArm,
+} from './ragdollGetUpGroundArm.fixture.ts'
 import { assertSetOn, mm, SINK, surfaceOf } from './ragdollGetUpGround.fixture.ts'
 
 /** The field's samples along a side, a metre apart: 4 m a side, its middle quads, 2 m a side, about
@@ -43,9 +49,14 @@ async function onTerrain(holed: boolean) {
   const surface = surfaceOf('terrain', [side, 1, side], [middle[0], -0.5, middle[1]], 0)
   setOnGround(world, arm)
   const targets = pose.slice()
-  return watchArm(world, ragdoll, targets, [surface], 10, (f) => {
-    if (f === 3) raisePose(world, arm, targets, pose, -DROP)
-  })
+  return watchArm(
+    world,
+    ragdoll,
+    targets,
+    [surface],
+    10,
+    letDownAtThird(world, arm, targets, pose, DROP),
+  )
 }
 
 test('on a height field, its targets let down into it in one step: the arm is set on the field, no part of it in it', async () => {

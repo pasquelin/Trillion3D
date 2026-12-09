@@ -4,10 +4,11 @@
 // a hundred placed by cells.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createPlacementRows, growPlacementRows, placementWorld } from './rows.ts'
+import { createPlacementRows, growPlacementRows } from './rows.ts'
 import { setRowCell, takeCellsMoved } from '../../geometry/partition/rowCells.ts'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
-import { runtime, selectionRoot } from '../../gpu/core/transformShear.fixture.ts'
+import { runtime } from '../../gpu/core/transformShear.fixture.ts'
+import { rowRoot } from './twoRows.fixture.ts'
 import { updateWebgpuPlacements } from '../webgpuPlacements.ts'
 
 test('the rows whose cell moved are taken once; a row no root reads stays noted', () => {
@@ -44,13 +45,7 @@ test('a buffer the blend pass draws keeps no note: no root ever reads its rows',
 
 test('a row both a root and the blend pass read is linked: a mesh opaque and transparent at once', () => {
   const rows = { ...createPlacementRows(4), cells: [] }
-  const roots = [0, 1].map((index) => {
-    rows.live[index] = 1
-    const root = selectionRoot(new Object3D(), [-1, -1, -1, 1, 1, 1], {
-      of: () => placementWorld(rows, index),
-    } as never)
-    return Object.assign(root, { placement: { rows, index } })
-  })
+  const roots = [0, 1].map((index) => rowRoot(rows, index))
   const { rt } = runtime(new Object3D(), roots)
   rt.lights.mobility.ensure(2, (rank) => roots[rank].world.elements)
   Object.assign(rt.blendState, { blendGpu: [{ placement: { rows, index: 1 } }] })
