@@ -4,7 +4,7 @@ import { storageTexture } from '../../../../gpu/core/storageTexture.ts'
 import { uniformBuffer } from '../../../../gpu/core/uniformBlock.ts'
 import { writeChanged } from '../../../../gpu/core/writeChanged.ts'
 import { DISPLAY_FORMAT } from '../../../../scene/targetFormats.ts'
-import { fullscreenDescriptor, preparedPipeline } from '../../../deferred/fullscreen.ts'
+import { preparedFullscreen } from '../../../deferred/fullscreen.ts'
 import { loadedColourTarget } from '../../../../gpu/core/passTargets.ts'
 import type { TileRect } from '../../visualizeModes.ts'
 import { HARDWARE_RADIANCE_FORMAT } from './answerWgsl.ts'
@@ -24,20 +24,11 @@ const blitOf = oncePerDevice((device: GPUDevice) => {
       computeTextureEntry(1, 'float', '2d', FRAGMENT),
     ],
   })
-  const module = device.createShaderModule({ label: LABEL, code: TARGET_BLIT_WGSL })
   return {
     layout,
-    draw: preparedPipeline(
-      device,
-      fullscreenDescriptor(
-        device,
-        module,
-        layout,
-        'hardwareBlit',
-        [{ format: DISPLAY_FORMAT }],
-        LABEL,
-      ),
-    ).ask(),
+    draw: preparedFullscreen(device, LABEL, TARGET_BLIT_WGSL, layout, 'hardwareBlit', [
+      { format: DISPLAY_FORMAT },
+    ]).ask(),
   }
 })
 
