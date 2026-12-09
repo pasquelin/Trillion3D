@@ -10,7 +10,11 @@ import { retire } from '../../gpu/core/frameRetire.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { releasePipelines } from '../../gpu/core/pipelineCache.ts'
 import { uniformBlock } from '../../gpu/core/uniformBlock.ts'
-import { pipelineLayoutOf, preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import {
+  loadedAttachment,
+  pipelineLayoutOf,
+  preparedPipeline,
+} from '../../lighting/deferred/fullscreen.ts'
 import {
   askedWhileLoading,
   swappedPipeline,
@@ -18,7 +22,6 @@ import {
 } from '../../lighting/deferred/compileLedger.ts'
 import { SURFACE_COLOURS_FORMAT } from '../../materials/surface/surfaceOutputs.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
-import { loaded } from '../../blend/drawColour.ts'
 import { MARK_BINDINGS, MARK_BOX_VERTICES, MARK_VIEW, markWgsl } from './markWgsl.ts'
 import { copyHeads, nodeCopy, sendNodes, type NodeCopy } from './markCopy.ts'
 
@@ -65,7 +68,10 @@ export const markTargets = (): GPUColorTargetState[] => [
 ]
 
 /** The pass's record, its views refilled in place for each image (`frameRecord`). */
-const layPass = frameRecord({ label: LABEL, colorAttachments: [loaded(), loaded()] })
+const layPass = frameRecord({
+  label: LABEL,
+  colorAttachments: [loadedAttachment(), loadedAttachment()],
+})
 /** The blend constant, written in place for each image: the rubber's grey, its roughness. */
 const rubber = frameRecord({ r: 0, g: 0, b: 0, a: 0 })
 /** The view of a pass's target no image named yet, or let go. */

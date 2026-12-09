@@ -1,4 +1,4 @@
-import { clearedAttachment } from '../lighting/deferred/fullscreen.ts'
+import { clearedAttachment, loadedAttachment } from '../lighting/deferred/fullscreen.ts'
 import { feedbackAttachment } from '../frame/prepare/attachments.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import type { BlendRuns } from './draw.ts'
@@ -30,17 +30,10 @@ const dualColour: GPURenderPassColorAttachment[] = [translucencyColour]
 const modulationOnly: GPURenderPassColorAttachment[] = [modulationColour]
 const modulationMarked: GPURenderPassColorAttachment[] = [modulationColour, modulationColour]
 
-/** A colour attachment a pass loads and stores, its view set each image: the blend's, the
- *  decals', the translucency composition's. */
-export const loaded = (): GPURenderPassColorAttachment => ({
-  view: undefined as unknown as GPUTextureView,
-  loadOp: 'load',
-  storeOp: 'store',
-})
 /** The alpha holdout's target (`drawHoldout`), loaded after its start. */
-export const holdoutColour = frameRecord(loaded())
+export const holdoutColour = frameRecord(loadedAttachment())
 /** The responsiveness the responsiveness pass lays its marks in (`drawResponsive`), loaded. */
-export const responsiveColour = frameRecord(loaded())
+export const responsiveColour = frameRecord(loadedAttachment())
 /** The texture feedback of the smaller layers: a target of their size, cleared by the first pass of the layers that writes it and loaded by
  *  the others; the requests are laid over the image's feedback target once the layers are drawn (`layFeedback`). */
 const reducedFeedback = frameRecord(clearedAttachment())
