@@ -60,8 +60,8 @@ test('a view that comes to want the occlusion draws on without it, never held, a
 test('a code refused keeps the view drawing without it, the refusal told once per round, no round asked in its pause', async () => {
   const served = refusedFamily('ambientOcclusion')
   const session = litSession()
-  session.backend.setDiagnostic('clusters')
-  // The first frame that wants the code asks its first round, refused whole.
+  // Raw once the clock is held; the first frame that wants the code asks its first round, refused
+  // whole.
   await servedRun(served, session, () =>
     refusedDrawingOn(
       session,
@@ -69,6 +69,7 @@ test('a code refused keeps the view drawing without it, the refusal told once pe
       CODE,
       () => session.backend.setDiagnostic('beauty'),
       () => assert.equal(occlusionPasses(session), 0),
+      () => session.backend.setDiagnostic('clusters'),
     ),
   )
 })

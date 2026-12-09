@@ -100,16 +100,19 @@ export async function readWaitsForCode(
 /** A round of the row's code refused whole once the session wanted it (`refusedRound`, `want`; its
  *  family served by `refusedFamily`), and the session drawing on after it (`drawsOnRefused`,
  *  `absent`): the clock held within the family's pause (`RETRY_AFTER_CAP_MS`) meanwhile, so the
- *  frames ask no new round and nothing waits for one. */
+ *  frames ask no new round and nothing waits for one; `held`, what the session is set to once the
+ *  clock is held, before anything is drawn. */
 export async function refusedDrawingOn(
   session: SlotSession & Drawing,
   served: ReturnType<typeof servedFamily>,
   code: string,
   want: () => void,
   absent: () => void,
+  held: () => void = () => {},
 ) {
   const before = stillClock(1000)
   try {
+    held()
     const drawn = await refusedRound(session, served, want)
     await drawsOnRefused(session, served, code, drawn, absent)
   } finally {
