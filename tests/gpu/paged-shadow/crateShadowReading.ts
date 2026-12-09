@@ -34,10 +34,8 @@ const shaded = (view: ViewImages, i: number) => {
 /** Whether a pixel within `EDGE` of pixel `i` of `view` shades otherwise than it. */
 function nearEdge(view: ViewImages, i: number) {
   const [width, height] = SIZE,
-    x = i % width,
-    y = (i - x) / width,
     own = shaded(view, i)
-  return anyWithin(x, y, width, height, EDGE, (near) => shaded(view, near) !== own)
+  return anyWithin(i, width, height, EDGE, (near) => shaded(view, near) !== own)
 }
 
 /** The points of the crate `camera` shows at every `STRIDE`th pixel. */

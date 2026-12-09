@@ -74,12 +74,9 @@ export function shadingGap(
   // With nothing darkened the step is 0 and `shadowedOffEdge` stays 0: the proof fails, as it should.
   const step = (quantileOf(darkening, 0.5) ?? 0) / 2
   const edge = (i: number) => {
-    const x = i % width,
-      y = (i - x) / width,
-      own = pixelLuminance(settled, i)
+    const own = pixelLuminance(settled, i)
     return anyWithin(
-      x,
-      y,
+      i,
       width,
       height,
       radius,
