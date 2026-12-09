@@ -1,4 +1,5 @@
 import { drawFullscreenTriangle } from '../../gpu/shader/fullscreenTriangle.ts'
+import { loadedColourTarget } from '../deferred/fullscreen.ts'
 import {
   cloudShadeResources,
   sameCloudShadow,
@@ -40,15 +41,7 @@ export function createSkyDraw(resources: AirResources, groups: () => AirGroups |
     resources
   const { group } = resources
   let bound: SkyBound | undefined, skyGroup: GPUBindGroup | undefined
-  const compose: GPURenderPassColorAttachment = {
-    view: undefined as unknown as GPUTextureView,
-    loadOp: 'load',
-    storeOp: 'store',
-  }
-  const composeDescriptor: GPURenderPassDescriptor = {
-    label: 'Trillion3D sky',
-    colorAttachments: [compose],
-  }
+  const { target: compose, descriptor: composeDescriptor } = loadedColourTarget('Trillion3D sky')
   /** The sky over `hdr`, `width × height` pixels, reading `flags`, the sky marched with `noise`,
    *  holding its light out where `holdout` says; nothing before the first image. */
   return (
