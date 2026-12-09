@@ -47,6 +47,34 @@ export function leastHeapGrowth(run: () => void, measured = 10_000, warm = 20_00
   return minOf(bytes)
 }
 
+/** How `leastBytesPerCall` reads a call: `warm` calls first, then windows of `calls` calls, each
+ *  after a collection, `windows` at most — fewer once one reads under `below` —, the bytes a call
+ *  of each read by `pick` (the least by default). */
+export interface PerCallWindows {
+  warm: number
+  calls: number
+  windows: number
+  below?: number
+  pick?: (bytes: number[]) => number
+}
+
+/** The bytes `run` makes a call, warmed once, read over windows each counting every byte made, a
+ *  collection in it or not (`allocatedBy`): what the VM compiles in a window only adds to it, so
+ *  the least is read. Its reading, and the windows it ran. */
+export function leastBytesPerCall(
+  run: () => unknown,
+  { warm, calls, windows, below = -Infinity, pick = minOf }: PerCallWindows,
+) {
+  collector ??= gcOf()
+  for (let i = 0; i < warm; i++) run()
+  const bytes: number[] = []
+  while (bytes.length < windows && !(minOf(bytes) < below)) {
+    collector()
+    bytes.push(allocatedBy(run, calls) / calls)
+  }
+  return { bytes: pick(bytes), windows: bytes.length }
+}
+
 /** The bytes the heap grew by over `frames` runs of `frame`, and the collections that started while
  *  they ran. The garbage before is collected first: a collection left due, or one the heap's own
  *  idle work starts while the observer waits, is no allocation of the frames. */
