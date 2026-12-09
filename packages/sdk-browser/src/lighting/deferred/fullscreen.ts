@@ -534,8 +534,10 @@ function oneTargetPass(label: string, target: GPURenderPassColorAttachment) {
   return { target, descriptor }
 }
 
-/** A fullscreen pass's colour target named `label`, cleared before the first draw writes every pixel of it; its view is set at each draw. */
-export const clearedColourTarget = (label: string) => oneTargetPass(label, clearedAttachment())
+/** A pass's colour target named `label`, cleared to `clearValue` (else to zero) before the first draw — a fullscreen pass's writes every
+ *  pixel of it; its view is set at each draw. */
+export const clearedColourTarget = (label: string, clearValue?: GPUColor) =>
+  oneTargetPass(label, clearedAttachment(clearValue))
 
 /** A pass's colour target named `label`, loaded and stored: what it draws is laid over the image; its view is set at each draw. */
 export const loadedColourTarget = (label: string) => oneTargetPass(label, loadedAttachment())
