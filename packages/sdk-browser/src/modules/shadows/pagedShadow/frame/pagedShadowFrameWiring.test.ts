@@ -9,7 +9,7 @@
 // projection binds those layers (`fillTarget`), let go at the frame's end (`endFrameScratch`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { addSide, openGrid, tick, type Grid } from '../../../../frame/restGrid.fixture.ts'
+import { addSide, onGrid, tick, type Grid } from '../../../../frame/restGrid.fixture.ts'
 import { observe } from '../../../../frame/restGridRows.fixture.ts'
 import * as G from '../../../../scene/host/graph/graph.fixture.ts'
 import {
@@ -25,15 +25,8 @@ import {
 const LANDING_TICKS = 30
 
 /** The floor and the caster under the sun, the session opened with `settings`, `play` given it; closed after. */
-async function played(settings: Record<string, unknown>, play: (grid: Grid) => Promise<void>) {
-  const scene = gridScene([MEMBERS.floor(), MEMBERS.caster()])
-  const grid = await openGrid(scene, { lights: [SUN], settings })
-  try {
-    await play(grid)
-  } finally {
-    await grid.engine.dispose()
-  }
-}
+const played = (settings: Record<string, unknown>, play: (grid: Grid) => Promise<void>) =>
+  onGrid(gridScene([MEMBERS.floor(), MEMBERS.caster()]), { lights: [SUN], settings }, play)
 
 test('masks of their own, a shadowed lamp added after the first image: its frame projects in one pass and the lighting reads that mask, until the per-light path landed', async (t) => {
   t.mock.method(console, 'warn', () => {})
@@ -107,8 +100,7 @@ test('the one pass under a shadowed lamp, a translucent object casting its shado
   const scene = gridScene([MEMBERS.floor(), MEMBERS.caster(), GLASS])
   // The lamp's shadow taken at the grid's size (`LAMP_SHADOWS`): under the fade's least the local lights' gate gives it no map, and the
   // one pass projects the sun alone.
-  const grid = await openGrid(scene, { lights: [SUN, FRONT_LAMP], settings: LAMP_SHADOWS })
-  try {
+  await onGrid(scene, { lights: [SUN, FRONT_LAMP], settings: LAMP_SHADOWS }, async (grid) => {
     // What the projection's target named at each image, read as the lighting is bound, after the projection: the frame's end
     // lets the target go. An image whose projection stood names none: its masks are the last projection's.
     const deferred = grid.rt.gpu.deferred!
@@ -125,7 +117,5 @@ test('the one pass under a shadowed lamp, a translucent object casting its shado
     const projected = targets.filter((target) => target.suns)
     assert.ok(projected.at(-1)?.capsule, 'the projection binds the layers its shadow is laid into')
     assert.equal(scratch?.target.capsule, undefined, 'let go at the frame’s end')
-  } finally {
-    await grid.engine.dispose()
-  }
+  })
 })
