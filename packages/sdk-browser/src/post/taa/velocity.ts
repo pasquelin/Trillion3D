@@ -1,5 +1,5 @@
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
-import { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
+import { ComputeRun, dispatchTiled } from '../../gpu/core/lazyComputePass.ts'
 import { computeStorageTextureEntry, namedEntries } from '../../gpu/core/computeBindings.ts'
 import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
 import { storageTextureDescriptor } from '../../gpu/core/storageTexture.ts'
@@ -317,7 +317,6 @@ function velocityPass(
   const identity = createWebgpuBindIdentity()
   let group: GPUBindGroup | undefined, last: readonly number[] | undefined
   let drew: GPUComputePipeline | undefined
-  const run = new ComputeRun()
   const waters = waterPatch(device, programs),
     hairs = hairPatch(device, programs)
   return {
@@ -342,8 +341,9 @@ function velocityPass(
       if (!pipeline) return false
       drew = pipeline
       // The surfaces' own vectors over the `render` texels: a pass of their own.
-      run.begin(encoder).tiled(PASS, pipeline, group, render[0], render[1], TEXEL_TILE)
-      run.end()
+      const compute = encoder.beginComputePass(PASS)
+      dispatchTiled(compute, pipeline, group, render[0], render[1], TEXEL_TILE)
+      compute.end()
       return true
     },
     /** The vectors of the texels the thin water covers (its depth `waterDepth` nearer than the
