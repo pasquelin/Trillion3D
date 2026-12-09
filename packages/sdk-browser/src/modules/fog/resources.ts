@@ -3,12 +3,8 @@ import { programSwapped, type LandingGate } from '../../lighting/deferred/compil
 import { heldBuffers } from '../../gpu/core/heldBuffers.ts'
 import { writeChanged } from '../../gpu/core/writeChanged.ts'
 import { uniformBlock } from '../../gpu/core/uniformBlock.ts'
-import {
-  allocatedTextures,
-  createHeldTextures,
-  listedBytes,
-  type AllocatedTextures,
-} from '../../gpu/core/heldTextures.ts'
+import { createHeldTextures, type AllocatedTextures } from '../../gpu/core/heldTextures.ts'
+import { textureRequest } from '../../gpu/core/textureRequest.ts'
 import type { ResourceAllocator } from '../../gpu/core/resourceAllocator.ts'
 import { standInTexture } from '../../gpu/core/standIns.ts'
 import { madeTextureBytes } from '../../gpu/core/textureBytes.ts'
@@ -216,13 +212,9 @@ function createFogTextures(device: GPUDevice) {
       (textures) => {
         const keptVoxels = voxels || !!textures?.voxel
         const keptBaked = baked || !!textures?.baked
-        const list = (allocator: ResourceAllocator) =>
-          volumeTextures(allocator, grid, keptVoxels, keptBaked)
-        return {
-          asked: listedBytes(list),
-          what: 'the fog volume',
-          make: () => allocatedTextures(device, 'Trillion3D fog', list),
-        }
+        return textureRequest(device, 'Trillion3D fog', 'the fog volume', (allocator) =>
+          volumeTextures(allocator, grid, keptVoxels, keptBaked),
+        )
       },
     )
   const tracedHeld = createHeldTextures<ReturnType<typeof tracedTextures>>(device)
@@ -230,14 +222,10 @@ function createFogTextures(device: GPUDevice) {
   const tracedOf = (grid: FogGrid, words: number) =>
     tracedHeld.texturesOf(
       (textures) => textures.grid === grid && textures.words >= words,
-      () => {
-        const list = (allocator: ResourceAllocator) => tracedTextures(allocator, grid, words)
-        return {
-          asked: listedBytes(list),
-          what: 'the fog traced shadows',
-          make: () => allocatedTextures(device, 'Trillion3D fog traced', list),
-        }
-      },
+      () =>
+        textureRequest(device, 'Trillion3D fog traced', 'the fog traced shadows', (allocator) =>
+          tracedTextures(allocator, grid, words),
+        ),
     )
   return { held, texturesOf, tracedHeld, tracedOf }
 }
