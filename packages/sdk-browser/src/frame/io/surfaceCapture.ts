@@ -24,6 +24,7 @@ import { captureSlotFreed, waitForSlot } from './captureSlot.ts'
 import { BEAUTY_OVERRIDES } from '../backend/state/viewOverrides.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { CAPTURE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
+import { clearView } from '../../lighting/deferred/fullscreen.ts'
 
 type CaptureOptions = { width: number; height: number; signal?: AbortSignal }
 
@@ -71,20 +72,7 @@ function copyIntoOwned(
   // A view without the emission-and-occlusion layer holds `(0, 0, 0, 1)` in every texel of it
   // (`SurfaceBuffer.hasEmissiveAo`): the owned layer is cleared to that, never copied from the 1×1.
   if (surfaces.hasEmissiveAo) copyLayer('colours', surfaces.layers & 255, owned.layers & 255)
-  else
-    encoder
-      .beginRenderPass({
-        label: CAPTURE_PASS,
-        colorAttachments: [
-          {
-            view: owned.views()[2],
-            loadOp: 'clear',
-            clearValue: [0, 0, 0, 1],
-            storeOp: 'store',
-          },
-        ],
-      })
-      .end()
+  else clearView(encoder, CAPTURE_PASS, owned.views()[2], [0, 0, 0, 1])
   if (surfaces.hasSubsurface)
     copyLayer('colours', (surfaces.layers >> 8) & 255, (owned.layers >> 8) & 255)
   gpuDevice.queue.submit([encoder.finish()])

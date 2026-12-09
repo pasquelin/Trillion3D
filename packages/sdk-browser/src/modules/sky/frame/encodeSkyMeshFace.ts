@@ -13,6 +13,7 @@ import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import type { EngineCamera } from '../../../camera/engineCamera.ts'
 import { CAUSE } from '../../../diagnostic/why/names.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
+import { clearedAttachment } from '../../../lighting/deferred/fullscreen.ts'
 
 /**
  * A FACE OF THE SKY MESHES' CAPTURE (`ViewOverrides.skyMeshCapture`, `encodeSkyMeshes.ts`) as the light draw it is: the scene's sky surfaces,
@@ -34,12 +35,7 @@ import { frameRecord } from '../../../frame/frameRecord.ts'
  * long as it takes: the compile is the device's to refuse and say.
  */
 
-const colour: GPURenderPassColorAttachment = frameRecord({
-  view: undefined as unknown as GPUTextureView,
-  loadOp: 'clear',
-  clearValue: { r: 0, g: 0, b: 0, a: 1 },
-  storeOp: 'store',
-})
+const colour = frameRecord(clearedAttachment({ r: 0, g: 0, b: 0, a: 1 }))
 const depth: GPURenderPassDepthStencilAttachment = frameRecord({
   view: undefined as unknown as GPUTextureView,
   depthLoadOp: 'clear',

@@ -2,6 +2,7 @@ import { wordViews } from '../../gpu/core/wordViews.ts'
 import type { PathTracingGpu } from './gpuState.ts'
 import type { PathTracingSettings } from './framePlan.ts'
 import type { PathTracingPipelines } from './pipelines.ts'
+import { clearedAttachment } from '../../lighting/deferred/fullscreen.ts'
 
 /** What the display of an image reads: the sample it is at, the pre-exposure of the run and of the image, the image of the ping-pong that holds the accumulation. */
 export interface PathTracingDisplay {
@@ -18,12 +19,7 @@ const DISPLAY = wordViews(new ArrayBuffer(48))
 
 /** The display's pass, its target and depth set by each image. */
 const DISPLAY_PASS = (() => {
-  const attachment: GPURenderPassColorAttachment = {
-    view: undefined as never,
-    loadOp: 'clear',
-    storeOp: 'store',
-    clearValue: [0, 0, 0, 0],
-  }
+  const attachment = clearedAttachment()
   const depthAttachment: GPURenderPassDepthStencilAttachment = {
     view: undefined as never,
     depthLoadOp: 'load',

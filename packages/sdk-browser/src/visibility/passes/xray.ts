@@ -1,4 +1,5 @@
 import {
+  clearView,
   loadedView,
   type PreparedPipeline,
   preparedPipeline,
@@ -60,14 +61,7 @@ export function encodeSeeThroughBackground(
 ) {
   const { gpu } = rt
   if (!seeThrough(rt) || !gpu.hdrView) return
-  encoder
-    .beginRenderPass({
-      label: SEE_THROUGH_BACKGROUND_PASS,
-      colorAttachments: [
-        { view: gpu.hdrView, loadOp: 'clear', clearValue: clear, storeOp: 'store' },
-      ],
-    })
-    .end()
+  clearView(encoder, SEE_THROUGH_BACKGROUND_PASS, gpu.hdrView, clear)
 }
 
 /** Both halves, the main pass's first. */
