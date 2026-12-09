@@ -4,7 +4,11 @@ import { uniformBlock } from '../../gpu/core/uniformBlock.ts'
 import { groupFor } from '../../gpu/bind/cachedGroup.ts'
 import { namedGroups } from '../../gpu/core/encoderUniforms.ts'
 import { commitOnSubmit, retire } from '../../gpu/core/frameRetire.ts'
-import { attachmentTexture } from '../../gpu/core/attachmentTexture.ts'
+import {
+  sizedTexture,
+  type SizedTexture,
+  type SizedTextureSpec,
+} from '../../gpu/core/sizedTexture.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import type { ResolvedPlanarReflection } from '../../../../sdk-core/src/scene/planarReflection/contracts.ts'
 import {
@@ -27,16 +31,10 @@ import {
  * WHAT A PLANAR REFLECTION HOLDS ON THE GPU: the reflection image its mirrored view's lit image is prefiltered into, the blocks of the prefilter and of the
  * composite, and the bind groups over them. The image is `drawn` once the mirrored view has drawn an image and the prefilter has made it from it.
  */
-interface PlanarImage {
-  readonly texture: GPUTexture
-  readonly view: GPUTextureView
-  readonly size: readonly [number, number]
-}
-
 export function createPlanarGpu(device: GPUDevice) {
   const gpu = {
     device,
-    image: undefined as PlanarImage | undefined,
+    image: undefined as SizedTexture | undefined,
     prefilterBlock: uniformBlock(
       device,
       'Trillion3D planar reflection prefilter block',
@@ -113,19 +111,21 @@ export type PlanarGpu = ReturnType<typeof createPlanarGpu>
  *  mirror added after the first image holds no frame (`createPlanarPipelines`). */
 const landedOf = <P>(pipeline: PreparedPipeline<P>) => (pipeline.ready ? pipeline.get() : undefined)
 
-/** The reflection image of `gpu` at `size` pixels, made again where it is not that size; a new image holds nothing yet. */
-function imageOf(device: GPUDevice, gpu: PlanarGpu, width: number, height: number) {
-  if (gpu.image?.size[0] === width && gpu.image.size[1] === height) return gpu.image
-  if (gpu.image) retire(device, gpu.image.texture)
-  const { texture, view } = attachmentTexture(
-    device,
-    'Trillion3D planar reflection image',
-    HDR_FORMAT,
-    width,
-    height,
-  )
-  gpu.drawn = false
-  return (gpu.image = { texture, view, size: [width, height] })
+/** What the reflection image is made of, built at its first use: `GPUTextureUsage` is the page's. */
+let imageSpec: SizedTextureSpec | undefined
+const planarImageSpec = () =>
+  (imageSpec ??= {
+    label: 'Trillion3D planar reflection image',
+    format: HDR_FORMAT,
+    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+  })
+
+/** The reflection image of `gpu` at `size` pixels, made again where it is not that size (`sizedTexture`); a new image holds nothing
+ *  yet. None past the device's texture edge. */
+function imageOf(device: GPUDevice, gpu: PlanarGpu, size: readonly [number, number]) {
+  const image = sizedTexture(device, gpu.image, size, planarImageSpec())
+  if (image !== gpu.image) gpu.drawn = false
+  return (gpu.image = image)
 }
 
 /**
@@ -148,7 +148,8 @@ export function encodePlanarPrefilter(
 ) {
   const pipeline = landedOf(pipelines.prefilter)
   if (!pipeline || !depth) return
-  const image = imageOf(device, gpu, drawn[0], drawn[1])
+  const image = imageOf(device, gpu, drawn as readonly [number, number])
+  if (!image) return
   writePrefilterBlock(gpu.prefilterBlock.words.f, reflection, plane, view, drawn, allocated)
   gpu.prefilterBlock.send()
   // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
