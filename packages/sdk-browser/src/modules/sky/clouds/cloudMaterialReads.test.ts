@@ -9,6 +9,7 @@ import assert from 'node:assert/strict'
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { wgslSource } from '../../../../../math/src/wgsl/source.fixture.ts'
+import { near } from '../../../../../math/src/float/near.fixture.ts'
 import { CLOUD_MATERIAL_WGSL, cloudMaterialBindings } from './materialWgsl.ts'
 
 const SOURCE = wgslSource(wgslProgram(cloudMaterialBindings(0, 0), [CLOUD_MATERIAL_WGSL]))
@@ -166,12 +167,10 @@ test('the site reads the distortion with the pattern, and the material reads the
   }>(SOURCE, ['cloudMaterialStart', 'cloudSiteAt', 'cloudMaterialAt'], scope)
   cloudMaterialStart(3)
   const site = cloudSiteAt([1234, 5678, 90])
-  const near = (a: number[], b: number[]) =>
-    a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < 1e-12)
   // The site: one read of the noise volume, at the distortion's coordinates, kept biased and scaled.
   const distortionAt = site.place.map((p, i) => m.distortionNoise[i] * p)
   assert.equal(noise.length, 1, 'the site reads the distortion')
-  assert.ok(near(noise[0], distortionAt), `at ${noise[0]}, not ${distortionAt}`)
+  near(noise[0], distortionAt, 'the site reads it at the distortion', 1e-12)
   const strength =
     m.noiseStrength[1] + (m.noiseStrength[1] * m.noiseStrength[3] - m.noiseStrength[1]) * 0.6
   assert.ok(
@@ -188,7 +187,7 @@ test('the site reads the distortion with the pattern, and the material reads the
     noise.length = 0
     cloudMaterialAt(0.4, [20000, 10000, 5000], 3, { ...site, distortion })
     assert.equal(noise.length, 1, 'the material reads the erosion alone')
-    assert.ok(near(noise[0], erosionAt(distortion)), 'where the site’s distortion bends it')
+    near(noise[0], erosionAt(distortion), 'where the site’s distortion bends it', 1e-12)
   }
 })
 
