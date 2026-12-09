@@ -3,6 +3,7 @@ import { DEPTH_FORMAT, sceneDepthState } from '../../scene/targetFormats.ts'
 import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { retire, retireOrDestroy } from '../../gpu/core/frameRetire.ts'
+import { attachmentTexture } from '../../gpu/core/attachmentTexture.ts'
 import { uniformBlock, type UniformBlock } from '../../gpu/core/uniformBlock.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
 import type { HairNodes } from './compactionPass.ts'
@@ -126,13 +127,9 @@ function createDepthTarget(device: GPUDevice) {
     sizedTo(made: GPUDevice, size: readonly [number, number]) {
       if (!texture || texture.width !== size[0] || texture.height !== size[1]) {
         drop()
-        texture = made.createTexture({
-          label: LABEL,
-          size: { width: size[0], height: size[1] },
-          format: DEPTH_FORMAT,
-          usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-        })
-        view = texture.createView()
+        const target = attachmentTexture(made, LABEL, DEPTH_FORMAT, size[0], size[1])
+        texture = target.texture
+        view = target.view
       }
       return view!
     },

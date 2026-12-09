@@ -25,23 +25,30 @@ test('a page is what inChrome is given, a TypeScript module beside the proof', (
   assert.deepEqual(chromePagesOf(proof, source), ['tests/gpu/a/bPage.ts', 'tests/gpu/c/cPage.ts'])
 })
 
-test('a module the engine imports dynamically is followed to its static imports', () => {
-  const graph = metafile({
-    'page.ts': [{ path: 'family.ts', kind: 'dynamic-import' }],
-    'family.ts': [{ path: 'node:fs', kind: 'import-statement', external: true }],
-  })
-  assert.deepEqual(unresolvedFrom('page.ts', graph), ['family.ts imports node:fs'])
-})
+/** Bundles of the page `page.ts`, each named, and the imports of it the page cannot resolve. */
+const UNRESOLVED: [name: string, graph: Record<string, Import[]>, unresolved: string[]][] = [
+  [
+    'a module the engine imports dynamically is followed to its static imports',
+    {
+      'page.ts': [{ path: 'family.ts', kind: 'dynamic-import' }],
+      'family.ts': [{ path: 'node:fs', kind: 'import-statement', external: true }],
+    },
+    ['family.ts imports node:fs'],
+  ],
+  [
+    'a dynamic import of a builtin, and an import esbuild dropped, ask nothing of the page',
+    {
+      'page.ts': [
+        { path: 'node:fs/promises', kind: 'dynamic-import', external: true },
+        { path: './types.ts', kind: 'import-statement', external: true },
+      ],
+    },
+    [],
+  ],
+]
 
-test('a dynamic import of a builtin, and an import esbuild dropped, ask nothing of the page', () => {
-  const graph = metafile({
-    'page.ts': [
-      { path: 'node:fs/promises', kind: 'dynamic-import', external: true },
-      { path: './types.ts', kind: 'import-statement', external: true },
-    ],
-  })
-  assert.deepEqual(unresolvedFrom('page.ts', graph), [])
-})
+for (const [name, graph, unresolved] of UNRESOLVED)
+  test(name, () => assert.deepEqual(unresolvedFrom('page.ts', metafile(graph)), unresolved))
 
 test('a page the bundle did not read is refused, never found clean', () => {
   assert.throws(() => unresolvedFrom('missing.ts', metafile({})), /missing\.ts/)

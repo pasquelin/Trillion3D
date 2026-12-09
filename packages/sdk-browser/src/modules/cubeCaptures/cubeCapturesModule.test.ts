@@ -29,8 +29,10 @@ import { loadCubeCapturesCode } from './kit.fixture.ts'
 import { createCubeCapturesGate } from './world/engine.ts'
 import {
   openedAfterStop,
+  openedRunning,
+  prepared,
   slotWorld,
-  turnedOnLater,
+  turnedOnAfterStop,
   wordTurnsGate,
 } from '../../session/world/slotWorld.fixture.ts'
 import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
@@ -62,9 +64,7 @@ test("the captures' word turns its world's gate and tells the world; a session o
 
 test('on: the capture made; off: all it holds given back, none made; on again: made', async (t) => {
   const world = capturesWorld(t)
-  const session = world.open()
-  world.served.open()
-  await session.backend.prepare()
+  const session = await prepared(world, world.open())
   await drawnUntil(session, () => session.made() > 0)
   assert.equal(session.made(), 1, 'the capture made and read')
   assert.ok(session.alive() > 0, 'its cubes held')
@@ -87,8 +87,7 @@ test('a session opened after the stop, its setting on, is told so, asks no code 
 test("the module on, the captures' setting off — as a saved scene, the page or the explorer wrote it: no capture asked nor made, as before the module", async (t) => {
   // The session's setting is what the world's registry resolved from every layer.
   const world = capturesWorld(t, { cubeCaptures: false })
-  const session = world.open()
-  assert.equal(world.gate.drawn, true, 'the module runs')
+  const session = openedRunning(world)
   await drawnMakingNone(world, session)
 })
 
@@ -97,21 +96,14 @@ test('the code arrived, the module off: its look at an image makes none', async 
   // The code is here before the session opens: what keeps the captures from being made is the
   // look's own reading of the module's word, not the code's absence.
   await loadCubeCapturesCode()
-  world.modules.page.set('cubeCaptures', false)
-  const session = world.open()
-  world.served.open()
-  await session.backend.prepare()
+  const session = await prepared(world, openedAfterStop(world, 'cubeCaptures'))
   await session.draw(3)
   assert.deepEqual([session.made(), session.alive()], [0, 0])
 })
 
 test('opened with the module off, turned on after its first image: no frame held, the capture made once its programs landed', async (t) => {
   const world = capturesWorld(t)
-  world.modules.page.set('cubeCaptures', false)
-  const session = world.open()
-  world.served.open()
-  const turn = () => world.modules.page.set('cubeCaptures', true)
-  await turnedOnLater(session, turn, () => session.made() > 0)
+  const session = await turnedOnAfterStop(world, 'cubeCaptures', (opened) => opened.made() > 0)
   assert.equal(session.made(), 1, 'made once they landed')
 })
 

@@ -106,16 +106,37 @@ function settingsKeyOf(settings: ViewProbeSettings) {
   return key
 }
 
+/** The settings key each geometry `geometryAt` made was made at (`settingsKeyOf`). */
+const madeAt = new WeakMap<ViewProbeGeometry, string>()
+
+/** `held` where it is the geometry of an image of `size`, of a tile of `tile` pixels at settings of the key of `settings`, else
+ *  that geometry, made again: a holder that outlives the settings (the field's occlusion) gets the geometry of the new ones. */
+export function geometryAt(
+  held: ViewProbeGeometry | undefined,
+  size: readonly [number, number],
+  tile: number,
+  settings: ViewProbeSettings,
+) {
+  const key = settingsKeyOf(settings)
+  if (
+    held &&
+    held.width === size[0] &&
+    held.height === size[1] &&
+    held.tile === tile &&
+    madeAt.get(held) === key
+  )
+    return held
+  const geometry = geometryOfTile(size[0], size[1], tile, settings)
+  madeAt.set(geometry, key)
+  return geometry
+}
+
 /** The geometry of an image drawn at `size` in the targets of `view`: the capacity's tile, remade where the size moved. */
-export function imageGeometry(
+export const imageGeometry = (
   view: ViewProbeView,
   size: readonly [number, number],
   settings: ViewProbeSettings,
-) {
-  const held = view.image
-  if (held && held.width === size[0] && held.height === size[1]) return held
-  return (view.image = geometryOfTile(size[0], size[1], view.resources.geometry.tile, settings))
-}
+) => (view.image = geometryAt(view.image, size, view.resources.geometry.tile, settings))
 
 /** The probes the records of the turn `turn` of `resources` hold, their counts written at each ask (`probesOf`, `frame.ts`). */
 const marksOf = (resources: ViewProbeResources, turn: 0 | 1): MarkProbes => ({

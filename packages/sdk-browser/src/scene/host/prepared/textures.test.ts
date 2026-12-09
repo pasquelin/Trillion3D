@@ -5,6 +5,7 @@ import type { Texture } from '../../../../../sdk-core/src/world/texture/texture.
 import type { PreparedSceneTables } from '../../../../../sdk-core/src/scene/core/tableContracts.ts'
 import type { TableDocument } from '../../../../../sdk-core/src/scene/core/tableDocuments.ts'
 import { near } from '../../../../../math/src/float/near.fixture.ts'
+import { affinePoint } from '../../../../../math/src/matrix/matrix3.fixture.ts'
 
 /** One texture table row on the image of `image` rank, repeating and trilinear. */
 const tableOf = (image: number) =>
@@ -104,7 +105,7 @@ test('a slot placed by its KHR_texture_transform composes it as glTF does: stret
   )
   const transform = { offset: [0.5, 0.25], rotation: 0.25, scale: [2, 3] } as const
   const m = (await slot({ texture: 0, texCoord: 0, slotTexCoord: 0, transform }, false))!.transform
-  const at = (u: number, v: number) => [m[0] * u + m[3] * v + m[6], m[1] * u + m[4] * v + m[7]]
+  const at = (u: number, v: number) => affinePoint(m, u, v)
   // The rotation glTF's [[c, s], [−s, c]]: (1, 0) → (2, 0) → (2c, −2s); (0, 1) → (0, 3) → (3s, 3c).
   const [c, s] = [Math.cos(0.25), Math.sin(0.25)]
   near(at(1, 0), [2 * c + 0.5, -2 * s + 0.25], 'at (1, 0)', 1e-12)

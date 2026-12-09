@@ -7,13 +7,8 @@
 // a frame. What waits is read on the compile ledger of the session's own handle of the device.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {
-  drawnNeverLoading,
-  drawnUntil,
-  preparationWaiting,
-  readWaitsForCode,
-  servedFamily,
-} from '../../frame/slots/passSlot.fixture.ts'
+import { drawnNeverLoading, drawnUntil, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
+import { preparationWaiting, readWaitsForCode } from '../../frame/slots/slotArrival.fixture.ts'
 import { TRANSPARENTS_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { loadTranslucentLightVolumeCode } from './kit.fixture.ts'
 import { VOLUME_COMMAND, volumeSession } from './volumeSession.fixture.ts'

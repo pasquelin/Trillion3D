@@ -1,4 +1,5 @@
 import { oncePerDevice } from '../gpu/core/oncePerDevice.ts'
+import { attachmentTexture } from '../gpu/core/attachmentTexture.ts'
 import { programSwapped, type LandingGate } from '../lighting/deferred/compileLedger.ts'
 import { RESPONSIVE_FORMAT, RESPONSIVE_TARGET } from './responsive.ts'
 import { FEEDBACK_FORMAT } from '../scene/targetFormats.ts'
@@ -85,13 +86,8 @@ export function reducedResponsiveOf(
   extent: readonly [number, number],
 ) {
   if (!reduced.responsive) {
-    const texture = device.createTexture({
-      label: 'Trillion3D translucency responsiveness',
-      size: { width: extent[0], height: extent[1] },
-      format: RESPONSIVE_FORMAT,
-      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-    })
-    reduced.responsive = { texture, view: texture.createView() }
+    const label = 'Trillion3D translucency responsiveness'
+    reduced.responsive = attachmentTexture(device, label, RESPONSIVE_FORMAT, extent[0], extent[1])
   }
   return reduced.responsive.view
 }

@@ -13,6 +13,7 @@ import { DISPLAY_FILTER_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
 import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
+import { attachmentTexture } from '../../gpu/core/attachmentTexture.ts'
 
 /**
  * The display layers: multiplies and subtracts act on a canvas of display values, after the tone curve,
@@ -86,16 +87,16 @@ const clear = (view: GPUTextureView, white = false): GPURenderPassColorAttachmen
 /** The display layers of one image size: the tint, the added value and the mask, cleared by the
  *  first pass of the image that writes each, and what composes them. */
 export function createDisplayFilter(device: GPUDevice, width: number, height: number) {
-  const usage = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING
-  const textures = [FILTER_FORMAT, FILTER_FORMAT, MASK_FORMAT].map((format, i) =>
-    device.createTexture({
-      label: `Trillion3D display ${['tint', 'added value', 'mask'][i]}`,
-      size: { width, height },
+  const made = [FILTER_FORMAT, FILTER_FORMAT, MASK_FORMAT].map((format, i) =>
+    attachmentTexture(
+      device,
+      `Trillion3D display ${['tint', 'added value', 'mask'][i]}`,
       format,
-      usage,
-    }),
+      width,
+      height,
+    ),
   )
-  const [tint, add, mask] = textures.map((texture) => texture.createView())
+  const [tint, add, mask] = made.map(({ view }) => view)
   const views = [tint, add] as const
   // The layers' attachments, held: the first pass of an image clears them, the others load.
   const clearing = [clear(tint, true), clear(add)]
@@ -140,7 +141,7 @@ export function createDisplayFilter(device: GPUDevice, width: number, height: nu
     apply: displayApply(device, program, drawn, share),
     dispose() {
       // This image's commands may still name them: retired, destroyed after the frame's submit.
-      for (const texture of textures) retire(device, texture)
+      for (const { texture } of made) retire(device, texture)
       retire(device, drawn)
     },
   }
