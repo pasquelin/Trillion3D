@@ -14,6 +14,7 @@ import {
   type PointPass,
 } from './translucencyPoint.ts'
 import { frameRecord } from '../frame/frameRecord.ts'
+import { loadedColourTarget } from '../lighting/deferred/fullscreen.ts'
 import { drawFullscreenTriangle } from '../gpu/shader/fullscreenTriangle.ts'
 
 /**
@@ -92,19 +93,13 @@ export function reducedResponsiveOf(
   return reduced.responsive.view
 }
 
-/** The responsiveness target the marks are laid over, loaded. */
-const responsiveOver: GPURenderPassColorAttachment = frameRecord({
-  view: undefined as unknown as GPUTextureView,
-  loadOp: 'load',
-  storeOp: 'store',
-})
-/** The marks' pass's one attachment, rewritten in place: a frame record, its first slot back at
- *  every session's close (`frameRecord`). */
-const overTarget = frameRecord<GPURenderPassColorAttachment[]>([responsiveOver])
-const DESCRIPTOR: GPURenderPassDescriptor = {
-  label: TRANSPARENTS_PASS,
-  colorAttachments: overTarget,
-}
+/** The marks' pass, and the responsiveness target they are laid over, loaded: its one attachment
+ *  rewritten in place, a frame record, its first slot back at every session's close
+ *  (`frameRecord`). */
+const { target: responsiveOver, descriptor: DESCRIPTOR } = frameRecord(
+  loadedColourTarget(TRANSPARENTS_PASS),
+)
+const overTarget = DESCRIPTOR.colorAttachments
 
 /** Lays the marks of `set` in `marks` over `target`, the attachment of the image's target of `size` pixels, with `made`'s pass. Nothing while the pipeline
  *  compiles (the marks are then lost for this image): swapped in, no frame held, its landing told `gate` (`programSwapped`). Returns the draws. */

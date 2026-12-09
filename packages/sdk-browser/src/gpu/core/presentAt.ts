@@ -1,6 +1,10 @@
 import { PRESENT_AT_SHADER } from './presentWgsl.ts'
-import { heldColour } from './heldAttachment.ts'
-import { preparedPipeline, started } from '../../lighting/deferred/fullscreen.ts'
+import {
+  clearedColourTarget,
+  loadedColourTarget,
+  preparedPipeline,
+  started,
+} from '../../lighting/deferred/fullscreen.ts'
 import { DIRECT_PRESENT_PASS, VIEW_PRESENT_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { computeTextureEntry, sequentialEntries } from './computeBindings.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
@@ -66,23 +70,17 @@ function imageGroups(device: GPUDevice, layout: GPUBindGroupLayout) {
  * first instance (`PRESENT_AT_SHADER`), so one pipeline serves both, compiled off the frame as the
  * presenter is made (`presentation.ts`).
  */
-const wholeTarget = heldColour({ loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] })
-const WHOLE: GPURenderPassDescriptor = frameRecord({
-  label: DIRECT_PRESENT_PASS,
-  colorAttachments: [wholeTarget],
-})
-const placedTarget = { loadOp: 'load', storeOp: 'store' } as GPURenderPassColorAttachment
-const PLACED: GPURenderPassDescriptor = frameRecord({
-  label: VIEW_PRESENT_PASS,
-  colorAttachments: [placedTarget],
-})
+const { target: wholeTarget, descriptor: WHOLE } = frameRecord(
+  clearedColourTarget(DIRECT_PRESENT_PASS, [0, 0, 0, 1]),
+)
+const { target: placedTarget, descriptor: PLACED } = frameRecord(
+  loadedColourTarget(VIEW_PRESENT_PASS),
+)
 /** The main view at a rectangle of its canvas (`world.viewport`): the canvas cleared first, as
  *  the whole image clears it, then the image placed. */
-const clearedTarget = heldColour({ loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] })
-const CLEARED: GPURenderPassDescriptor = frameRecord({
-  label: VIEW_PRESENT_PASS,
-  colorAttachments: [clearedTarget],
-})
+const { target: clearedTarget, descriptor: CLEARED } = frameRecord(
+  clearedColourTarget(VIEW_PRESENT_PASS, [0, 0, 0, 1]),
+)
 
 const shown: PresentRect = { x: 0, y: 0, width: 0, height: 0 },
   barred: PresentRect = { x: 0, y: 0, width: 0, height: 0 }
