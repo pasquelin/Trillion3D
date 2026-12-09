@@ -11,15 +11,15 @@ import {
   draw,
   drawnAskingNone,
   litSession,
+  refusedFamily,
   servedFamily,
+  servedRun,
 } from '../../frame/slots/passSlot.fixture.ts'
 import {
-  drawsOnRefused,
-  preparationWaiting,
-  readWaitsForCode,
-  refusedRound,
+  preparedOnArrival,
+  refusedDrawingOn,
+  wantedLater,
 } from '../../frame/slots/slotArrival.fixture.ts'
-import { stillClock } from '../../frame/slots/censusHold.fixture.ts'
 import { slotDrawsAgain } from '../../frame/slots/run.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { loadFogCode, sunFogWaiting } from './kit.fixture.ts'
@@ -31,32 +31,24 @@ const CODE = 'fog code'
 test('a session whose scene holds a fog sphere ends its preparation once the fog’s code arrived, and draws the volume with it', async () => {
   const served = servedFamily('fog', loadFogCode)
   const fog = fogSession()
-  try {
-    const { preparing } = await preparationWaiting(fog.session, CODE)
-    assert.equal(
-      fog.published(),
-      undefined,
-      'nothing of the volume drawn while the code is on its way',
+  await servedRun(served, fog.session, async () => {
+    await preparedOnArrival(fog.session, served, CODE, () =>
+      assert.equal(
+        fog.published(),
+        undefined,
+        'nothing of the volume drawn while the code is on its way',
+      ),
     )
-    served.open()
-    await preparing
     await draw(fog.session.backend, 2)
     assert.equal(fog.published(), 1, 'the volume drawn by the code')
-  } finally {
-    fog.session.close()
-    served.restore()
-  }
+  })
 })
 
 test('a fog volume added once the frames run is drawn without the code, never held, and a read waits for the code and reads it drawn', async () => {
   const served = servedFamily('fog', loadFogCode)
   const fog = fogSession(false)
-  try {
-    await fog.session.backend.prepare()
-    await draw(fog.session.backend, 2)
-    assert.equal(served.asked(), 0, 'no volume: the code never asked')
-    fog.add()
-    await readWaitsForCode(fog.session, served, CODE, () =>
+  await servedRun(served, fog.session, async () => {
+    await wantedLater(fog.session, served, CODE, fog.add, () =>
       assert.equal(
         fog.published(),
         undefined,
@@ -65,31 +57,17 @@ test('a fog volume added once the frames run is drawn without the code, never he
     )
     await draw(fog.session.backend, 2)
     assert.equal(fog.published(), 1, 'the volume drawn once the code arrived')
-  } finally {
-    fog.session.close()
-    served.restore()
-  }
+  })
 })
 
 test('a code refused keeps the session drawing without the fog’s passes, the refusal told once per round', async () => {
-  // Every load of the first round refused (its one import); the clock held within the family's
-  // pause: the frames below ask no new round, and nothing waits for one.
-  const served = servedFamily('fog', () => new Promise(() => {}), 1)
-  let before: (() => void) | undefined
-  let fog: ReturnType<typeof fogSession> | undefined
-  try {
-    served.open()
-    const made = (fog = fogSession(false))
-    before = stillClock(1000)
-    const drawn = await refusedRound(made.session, served, made.add)
-    await drawsOnRefused(made.session, served, CODE, drawn, () =>
-      assert.equal(made.published(), undefined),
-    )
-  } finally {
-    before?.()
-    fog?.session.close()
-    served.restore()
-  }
+  const served = refusedFamily('fog')
+  const fog = fogSession(false)
+  await servedRun(served, fog.session, () =>
+    refusedDrawingOn(fog.session, served, CODE, fog.add, () =>
+      assert.equal(fog.published(), undefined),
+    ),
+  )
 })
 
 test('a session whose scene holds no fog never loads the fog’s code', async () => {
