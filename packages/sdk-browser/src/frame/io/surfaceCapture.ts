@@ -155,10 +155,10 @@ export async function captureSurfaceView(
   camera: ViewCamera,
   options: CaptureOptions,
 ) {
-  const { run, capture, context, diag } = rt
+  const { run, capture, signal, diag } = rt
   const throwIfAborted = () => {
     options.signal?.throwIfAborted()
-    context.signal?.throwIfAborted()
+    signal.throwIfAborted()
   }
   throwIfAborted()
   for (let waited = 0; capture.drawing;) waited = await waitForSlot(capture, waited)
