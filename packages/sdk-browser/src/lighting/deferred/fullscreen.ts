@@ -462,6 +462,28 @@ export function fullscreenDescriptor(
   }
 }
 
+/** The fullscreen pipeline (`fullscreenDescriptor`) of the fragment stage `entryPoint` of `code`, its module and pipeline named `label`,
+ *  prepared off the frame (`preparedPipeline`): the pass's owner asks or starts it. */
+export const preparedFullscreen = (
+  device: GPUDevice,
+  label: string,
+  code: string,
+  bind: GPUBindGroupLayout | readonly GPUBindGroupLayout[] | 'auto',
+  entryPoint: string,
+  targets: GPUColorTargetState[],
+) =>
+  preparedPipeline(
+    device,
+    fullscreenDescriptor(
+      device,
+      device.createShaderModule({ label, code }),
+      bind,
+      entryPoint,
+      targets,
+      label,
+    ),
+  )
+
 /** A fullscreen-triangle pipeline on one bind group layout or one per group, at the targets given. */
 export function makeFullscreenPipeline(
   device: GPUDevice,
@@ -476,19 +498,54 @@ export function makeFullscreenPipeline(
   )
 }
 
-/** A colour attachment cleared to `clearValue`, its view set at each draw. */
-export const clearedAttachment = (
+/** The colour attachment of `view` cleared to `clearValue` and stored. */
+export const clearedView = (
+  view: GPUTextureView,
   clearValue: GPUColor = [0, 0, 0, 0],
-): GPURenderPassColorAttachment => ({
-  view: undefined as unknown as GPUTextureView,
-  loadOp: 'clear',
-  storeOp: 'store',
-  clearValue,
-})
+): GPURenderPassColorAttachment => ({ view, loadOp: 'clear', storeOp: 'store', clearValue })
 
-/** A fullscreen pass's colour target named `label`, cleared before the first draw writes every pixel of it; its view is set at each draw. */
-export function clearedColourTarget(label: string) {
-  const target = clearedAttachment()
+/** A colour attachment cleared to `clearValue`, its view set at each draw. */
+export const clearedAttachment = (clearValue?: GPUColor) =>
+  clearedView(undefined as unknown as GPUTextureView, clearValue)
+
+/** `view` cleared to `clearValue` by an empty render pass named `label`. */
+export function clearView(
+  encoder: GPUCommandEncoder,
+  label: string,
+  view: GPUTextureView,
+  clearValue?: GPUColor,
+) {
+  encoder.beginRenderPass({ label, colorAttachments: [clearedView(view, clearValue)] }).end()
+}
+
+/** A pass named `label` over the one colour attachment `target`. */
+function oneTargetPass(label: string, target: GPURenderPassColorAttachment) {
   const descriptor: GPURenderPassDescriptor = { label, colorAttachments: [target] }
   return { target, descriptor }
+}
+
+/** A fullscreen pass's colour target named `label`, cleared before the first draw writes every pixel of it; its view is set at each draw. */
+export const clearedColourTarget = (label: string) => oneTargetPass(label, clearedAttachment())
+
+/** A pass's colour target named `label`, loaded and stored: what it draws is laid over the image; its view is set at each draw. */
+export const loadedColourTarget = (label: string) =>
+  oneTargetPass(label, {
+    view: undefined as unknown as GPUTextureView,
+    loadOp: 'load',
+    storeOp: 'store',
+  })
+
+/** A depth-only render pass named `label`: no colour target, its depth view set at each draw, cleared to `clearValue` where one is
+ *  given, else loaded, and stored. */
+export function depthOnlyPass(label: string, clearValue?: number) {
+  const depthStencilAttachment: GPURenderPassDepthStencilAttachment =
+    clearValue === undefined
+      ? { view: undefined as never, depthLoadOp: 'load', depthStoreOp: 'store' }
+      : {
+          view: undefined as never,
+          depthClearValue: clearValue,
+          depthLoadOp: 'clear',
+          depthStoreOp: 'store',
+        }
+  return { label, colorAttachments: [], depthStencilAttachment } satisfies GPURenderPassDescriptor
 }

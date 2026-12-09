@@ -15,6 +15,7 @@ import {
 } from '../../../lighting/shadows/perObject/translucentCasters.ts'
 import { volumetricShadowsOn } from '../../../lighting/shadows/pagedShadow/frame/pagedShadowGates.ts'
 import { asksTransparentShadow } from '../../../materials/surface/transparentShadow.ts'
+import { clearedView } from '../../../lighting/deferred/fullscreen.ts'
 import {
   objectShadowHeldDrawn,
   objectShadowHoldKey,
@@ -516,12 +517,7 @@ function passOf(views: readonly GPUTextureView[]) {
       views,
       (held = {
         label: 'Trillion3D translucent object shadow depth',
-        colorAttachments: views.map((view) => ({
-          view,
-          loadOp: 'clear' as const,
-          clearValue: { r: 0, g: 0, b: 0, a: 0 },
-          storeOp: 'store' as const,
-        })),
+        colorAttachments: views.map((view) => clearedView(view)),
       }),
     )
   return held

@@ -6,7 +6,7 @@ import { uniformBlock } from '../../../gpu/core/uniformBlock.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { DISPLAY_FORMAT } from '../../../scene/targetFormats.ts'
-import { fullscreenDescriptor, preparedPipeline } from '../../deferred/fullscreen.ts'
+import { preparedFullscreen } from '../../deferred/fullscreen.ts'
 import { VISUALIZE_MODE } from '../visualizeModes.ts'
 import { retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
 
@@ -53,20 +53,11 @@ const pipelineOf = oncePerDevice((device: GPUDevice) => {
       computeTextureEntry(2, 'unfilterable-float', '2d', FRAGMENT),
     ],
   })
-  const module = device.createShaderModule({ label: LABEL, code: HISTORY_VISUALIZE_WGSL })
   return {
     layout,
-    draw: preparedPipeline(
-      device,
-      fullscreenDescriptor(
-        device,
-        module,
-        layout,
-        'historyVisualizeFs',
-        [{ format: DISPLAY_FORMAT }],
-        LABEL,
-      ),
-    ).ask(),
+    draw: preparedFullscreen(device, LABEL, HISTORY_VISUALIZE_WGSL, layout, 'historyVisualizeFs', [
+      { format: DISPLAY_FORMAT },
+    ]).ask(),
   }
 })
 

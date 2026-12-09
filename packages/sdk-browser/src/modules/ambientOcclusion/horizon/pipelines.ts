@@ -12,7 +12,7 @@ import { standInTexture } from '../../../gpu/core/standIns.ts'
 import { hizDepthEntries } from '../../../visibility/hiz/gpu/pyramidTexture.ts'
 import { VECTOR_FORMAT } from '../../../post/taa/velocityWgsl.ts'
 import { AMBIENT_OCCLUSION_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
-import { fullscreenDescriptor, preparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
+import { preparedFullscreen } from '../../../lighting/deferred/fullscreen.ts'
 import {
   HORIZON_BINDINGS as B,
   HORIZON_FORMAT,
@@ -71,13 +71,8 @@ export const horizonPrograms = oncePerDevice((device: GPUDevice) => {
     label: labelOf('layout'),
     entries: horizonLayoutEntries(),
   })
-  const make = (code: string, entry: string, label: string) => {
-    const module = device.createShaderModule({ label, code })
-    return preparedPipeline(
-      device,
-      fullscreenDescriptor(device, module, layout, entry, [{ format: HORIZON_FORMAT }], label),
-    )
-  }
+  const make = (code: string, entry: string, label: string) =>
+    preparedFullscreen(device, label, code, layout, entry, [{ format: HORIZON_FORMAT }])
   const searches = preparedPipelines(
     (shape: HorizonShape) =>
       make(

@@ -1,5 +1,6 @@
 import { ledgerAdmitted } from '../../gpu/core/deviceLedger.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
+import { clearView } from '../deferred/fullscreen.ts'
 import { countingAllocator, gpuAllocator } from '../../gpu/core/resourceAllocator.ts'
 import { SURFACE_ATLAS_LABEL } from '../../diagnostic/time/stage/passLabels.ts'
 import type { LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
@@ -241,12 +242,7 @@ function clearLayer(
   view: GPUTextureView,
   value = 0,
 ): void {
-  encoder
-    .beginRenderPass({
-      label: `${SURFACE_ATLAS_LABEL} clear ${name}`,
-      colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store', clearValue: [value, 0, 0, 0] }],
-    })
-    .end()
+  clearView(encoder, `${SURFACE_ATLAS_LABEL} clear ${name}`, view, [value, 0, 0, 0])
 }
 
 /** Clears the layers of the physical atlas that a render pass can — the depth to a texel with no
