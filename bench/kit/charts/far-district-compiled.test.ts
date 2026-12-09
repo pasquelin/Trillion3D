@@ -18,22 +18,22 @@ import {
   shown,
 } from './farDistrict.fixture.ts'
 import { ENGINE } from './charts.fixture.ts'
+import { warningsAbout } from '../../../tests/kit/assert/warnings.ts'
 
 // Mutants: a refusal thrown out of the compile, red on the warning; the district made by code taken
 // out before the compiled world is drawn, red on the scene.
 test('a compile refused leaves the district made by code standing, told once with its code', async (t) => {
-  const warned: string[] = []
-  t.mock.method(console, 'warn', (line: string) => warned.push(line))
+  const warned = warningsAbout(t)
   const refused = Object.assign(new Error('the memory is spent'), { code: 'COMPILER_MEMORY' })
   const world = await district(t, {
     ...ENGINE,
     prepareInBrowser: async () => Promise.reject(refused),
   })
   const standing = meshesUnder(world.scene).length
-  for (let wait = 0; wait < 200 && !warned.length; wait++)
+  for (let wait = 0; wait < 200 && !warned().length; wait++)
     await new Promise((done) => setTimeout(done, 25))
-  assert.equal(warned.length, 1, 'told once')
-  assert.match(warned[0]!, /^far-district: .*\(COMPILER_MEMORY\): the memory is spent$/)
+  assert.equal(warned().length, 1, 'told once')
+  assert.match(warned()[0]!, /^far-district: .*\(COMPILER_MEMORY\): the memory is spent$/)
   assert.equal(meshesUnder(world.scene).length, standing, 'the district made by code stands whole')
 })
 
