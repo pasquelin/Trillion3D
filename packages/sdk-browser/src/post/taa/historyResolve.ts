@@ -11,6 +11,7 @@ import {
   namedEntries,
 } from '../../gpu/core/computeBindings.ts'
 import { stageOver } from '../../gpu/core/computeStages.ts'
+import { loadOnlyUsage } from '../../gpu/core/loadOnlyTarget.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import type { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import { texelBytesOf } from '../../gpu/core/textureBytes.ts'
@@ -53,10 +54,7 @@ export const resolveTarget = (
   format: GPUTextureFormat,
   width: number,
   height: number,
-) => {
-  const usage = GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING
-  return keptView(device, kept, label, format, width, height, usage)
-}
+) => keptView(device, kept, label, format, width, height, loadOnlyUsage())
 
 /** The colour's bind group layout for a colour format. */
 const colourLayoutOf = (device: GPUDevice, colorFormat: GPUTextureFormat) =>
