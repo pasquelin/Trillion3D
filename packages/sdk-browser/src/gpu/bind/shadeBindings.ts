@@ -2,11 +2,7 @@ import { shadeBindEntries, type ShadeBindResources } from './bindEntries.ts'
 import { entriesReady } from './bindIdentity.ts'
 import { liveResources } from './liveEntries.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-
-/** The graph frame's buffer on the runtime's device, read live (`liveResources`): none while it has
- *  no device. Every group that binds the graph frame reads it so. */
-export const liveGraphFrame = (rt: WebgpuPagesRuntime) => () =>
-  rt.gpu.device && rt.vis.graphFrame.bufferOn(rt.gpu.device)
+import { liveGraphFrame } from '../../frame/render/graphFrame.ts'
 
 /** The resolve's resources, each read live from its owner when the group is made or compared. */
 export const shadeResources = (rt: WebgpuPagesRuntime) =>

@@ -6,7 +6,7 @@ import {
 import { createWebgpuBindIdentity, type WebgpuBindIdentity } from '../gpu/bind/bindIdentity.ts'
 import { viewKey } from '../frame/backend/state/viewKey.ts'
 import { liveResources } from '../gpu/bind/liveEntries.ts'
-import { liveGraphFrame } from '../gpu/bind/shadeBindings.ts'
+import { liveGraphFrame } from '../frame/render/graphFrame.ts'
 import { BLEND_VIEW_SIZE } from './viewLayout.ts'
 import type { ObjectShadowAtlasRead } from '../gpu/core/objectShadowRead.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
