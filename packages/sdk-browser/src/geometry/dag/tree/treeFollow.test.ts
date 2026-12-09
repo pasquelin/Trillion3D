@@ -25,6 +25,7 @@ import { startProgramsAhead } from '../../../frame/loop/framePipelines.ts'
 import { cutRecordsBound } from '../shader/copyCull.fixture.ts'
 import { OCCLUSION_TREE_STALE } from '../shader/occlusionWgsl.ts'
 import { viewWord } from '../viewLayout.ts'
+import { turns } from '../../../../../../tests/kit/turns.ts'
 
 /** A field of `side`² placements cut on a mock device, its tree followed by the run itself
  *  (`createDagRuntime`) over a writer of leaves that records what each fit names — `ready` once
@@ -259,7 +260,7 @@ test('a tree has its refit compiled once `startProgramsAhead` ran, never at its 
 async function askedCopies({ selection, gpu }: Awaited<ReturnType<typeof followed>>) {
   const records = { label: 'records' } as unknown as GPUBuffer
   selection.drawCopies(records)
-  for (let k = 0; k < 50; k++) await new Promise((resolve) => setImmediate(resolve))
+  await turns(50)
   const ran = () =>
     cutRecordsBound(
       gpu.computePasses.flatMap(({ commands }) =>
