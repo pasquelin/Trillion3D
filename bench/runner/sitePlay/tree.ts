@@ -12,7 +12,7 @@ import { commitEngine, engineRoot, gitSays } from '../../dawn/page/engineRoot.ts
 import { CHART_FOLDER, type EngineChoice } from './options.ts'
 import { buildRuntime, ENGINE_SCRIPTS } from './runtime.ts'
 import { buildChartPage } from './chartPage.ts'
-import { engineSources, type CompilerAnswer } from './compiler.ts'
+import { compilerWords, engineSources, type CompilerAnswer } from './compiler.ts'
 
 /** The built site's runtime: the one entry a scratch tree builds instead of linking. */
 const RUNTIME = 'runtime'
@@ -113,6 +113,9 @@ export async function pageTree(
       siteRuntime: join(built, RUNTIME),
       sources: engineSources(source.root, source.commit),
     })
+    // Said at once: a play that throws before its report still leaves why its pages compile not.
+    for (const compiler of compilers)
+      if ('withheld' in compiler) console.error(`site play: ${compilerWords(compiler)}`)
     return { root: tree, engine: { kind: engine.kind, ...source, compilers }, remove }
   } catch (error) {
     remove()
