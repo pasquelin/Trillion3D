@@ -12,7 +12,7 @@ import { Ray } from '../../../packages/sdk-core/src/world/math/volumes.ts'
 import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { FEATURE } from '../../../packages/sdk-browser/src/gpu/core/gpuCaps.ts'
-import { settleBy } from '../world/proofWorld.ts'
+import { proofWorld, settleBy } from '../world/proofWorld.ts'
 import { inTurn } from '../../../packages/math/src/sequence/lists.fixture.ts'
 
 /** A world's case: its path, its sheets' cut, their orders (earlier, later), their tilt (radians about x, then y), and whether
@@ -80,26 +80,11 @@ async function framesTillHeld(world: ReturnType<typeof createWorld>) {
   throw new Error('the world did not hold')
 }
 
-/** A world on a canvas of its own, 320 × 240, one pixel a CSS pixel, no temporal pass, at a scale
- *  of one: what each reading draws in, the reader disposing of it and removing its canvas. */
-function canvasWorld() {
-  const canvas = document.createElement('canvas')
-  canvas.style.cssText = 'width:320px;height:240px;display:block'
-  document.body.append(canvas)
-  const world = createWorld(canvas, {
-    interactive: false,
-    pixelRatio: 1,
-    temporalAntialiasing: false,
-    renderScale: 1,
-  })
-  return { canvas, world }
-}
-
 /** One world of `c`, read. */
 export async function coplanar(c: CoplanarCase): Promise<CoplanarReading> {
   const address = location.search
   if (!c.wide) location.search = `?trillion3dGpuFeaturesOff=${FEATURE.wideAtomics}`
-  const { canvas, world } = canvasWorld()
+  const { world, close } = proofWorld()
   try {
     await world.ready
     world.exposure = 1
@@ -185,8 +170,7 @@ export async function coplanar(c: CoplanarCase): Promise<CoplanarReading> {
     }
   } finally {
     location.search = address
-    world.dispose()
-    canvas.remove()
+    close()
   }
 }
 
@@ -198,7 +182,7 @@ export const run = (cases: CoplanarCase[]) => inTurn(cases, coplanar)
  *  the box the mover's pixels span, less its edge — what shows of the wall through the mover: the fewest mover pixels and the
  *  most shown through of the step's frames, and how many frames it drew. */
 export async function mover(steps: number) {
-  const { canvas, world } = canvasWorld()
+  const { canvas, world, close } = proofWorld()
   try {
     await world.ready
     world.exposure = 1
@@ -232,7 +216,6 @@ export async function mover(steps: number) {
     }
     return out
   } finally {
-    world.dispose()
-    canvas.remove()
+    close()
   }
 }

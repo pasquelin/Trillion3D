@@ -5,11 +5,10 @@
 // (`per-light-shadow.gpu.ts` derives the bound for the rest): the source is a point (no `radius`), so
 // every ray of a pixel takes one path once nothing dithers its start (`HARD_SHARES`), and no mask
 // denoise averages an edge into a share between.
-import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { boxOnFloor } from '../world/boxOnFloor.ts'
-import { openedSession, settleBy } from '../world/proofWorld.ts'
+import { openedSession, proofWorld, settleBy, type WorldSettings } from '../world/proofWorld.ts'
 import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
 import {
   beyondNoiseOf,
@@ -39,26 +38,22 @@ type Case = {
 
 /** One image of the scene in a fresh world (the floor, a box, a point spot above it) and the timeline that led to it. */
 async function image({ castShadow, shadowOnePassProjection, without }: Case, label: string) {
-  const canvas = document.createElement('canvas')
-  canvas.style.cssText = 'width:320px;height:180px;display:block'
-  document.body.append(canvas)
-  const world = createWorld(canvas, {
-    interactive: false,
-    pixelRatio: 1,
-    temporalAntialiasing: false,
-    renderScale: 1,
-    exposureMethod: 'manual',
-    exposureApplyPhysicalCamera: false,
-    shadowOnePassProjection,
-    shadowRayCountLocal: 1,
-    // The masks as the projections write them, 0 or 1 (no denoise, no dithered start): the denoise turns an edge into shares
-    // between, each path's in its own format — the packed lanes rounded to sixteenths after every pass, the per-light layer's
-    // root kept in eight bits.
-    ...HARD_SHARES,
-    // Four fresh worlds are read before any holds: their images are compared on one phase of the noise.
-    freezeTemporalSequences: true,
-    ...without,
-  } as Parameters<typeof createWorld>[1])
+  const { canvas, world, close } = proofWorld(
+    {
+      exposureMethod: 'manual',
+      exposureApplyPhysicalCamera: false,
+      shadowOnePassProjection,
+      shadowRayCountLocal: 1,
+      // The masks as the projections write them, 0 or 1 (no denoise, no dithered start): the denoise turns an edge into shares
+      // between, each path's in its own format — the packed lanes rounded to sixteenths after every pass, the per-light layer's
+      // root kept in eight bits.
+      ...HARD_SHARES,
+      // Four fresh worlds are read before any holds: their images are compared on one phase of the noise.
+      freezeTemporalSequences: true,
+      ...without,
+    } as WorldSettings,
+    [320, 180],
+  )
   try {
     await world.ready
     boxOnFloor(world, 0)
@@ -108,8 +103,7 @@ async function image({ castShadow, shadowOnePassProjection, without }: Case, lab
     }
     return { pixels: Uint8Array.from(await sessionOf(world).capture()), timeline }
   } finally {
-    world.dispose()
-    canvas.remove()
+    close()
   }
 }
 
