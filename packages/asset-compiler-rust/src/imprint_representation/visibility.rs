@@ -129,10 +129,9 @@ mod tests {
 
     /// The twelve triangles of a box about the origin, half side `half`, wound outwards.
     fn cube(half: f32) -> Vec<f32> {
-        let corner = |i: usize| [0, 1, 2].map(|k| if i >> k & 1 == 1 { half } else { -half });
-        (crate::distance_field::BOX_FACES.iter())
-            .flat_map(|&[a, b, c, d]| [a, b, c, a, c, d])
-            .flat_map(corner)
+        (crate::distance_field::box_triangles([-half; 3], [half; 3]))
+            .flatten()
+            .flatten()
             .collect()
     }
 

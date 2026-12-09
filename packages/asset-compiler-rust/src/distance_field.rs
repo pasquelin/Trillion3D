@@ -43,7 +43,7 @@ mod stored;
 /// A box's six faces, four corners each wound outward, corner bit `k` set at its high end on axis
 /// `k`: the closed boxes the tests measure.
 #[cfg(test)]
-pub(crate) const BOX_FACES: [[usize; 4]; 6] = [
+const BOX_FACES: [[usize; 4]; 6] = [
     [0, 4, 6, 2],
     [1, 3, 7, 5],
     [0, 1, 5, 4],
@@ -51,6 +51,25 @@ pub(crate) const BOX_FACES: [[usize; 4]; 6] = [
     [0, 2, 3, 1],
     [4, 5, 7, 6],
 ];
+
+/// The twelve triangles of a closed box wound outward, as corners of `BOX_FACES` (each face's fan
+/// `a b c`, `a c d`).
+#[cfg(test)]
+pub(crate) fn box_triangle_corners() -> impl Iterator<Item = [usize; 3]> {
+    (BOX_FACES.iter()).flat_map(|&[a, b, c, d]| [[a, b, c], [a, c, d]])
+}
+
+/// The corner `c` of the box `low, high`: bit `k` of `c` set takes `high` on axis `k`.
+#[cfg(test)]
+pub(crate) fn box_corner(low: [f32; 3], high: [f32; 3], c: usize) -> [f32; 3] {
+    [0, 1, 2].map(|k| if (c >> k) & 1 == 1 { high[k] } else { low[k] })
+}
+
+/// The box `low, high` closed, its twelve triangles wound outward.
+#[cfg(test)]
+pub(crate) fn box_triangles(low: [f32; 3], high: [f32; 3]) -> impl Iterator<Item = [[f32; 3]; 3]> {
+    box_triangle_corners().map(move |t| t.map(|c| box_corner(low, high, c)))
+}
 
 pub(crate) use actors::{actors_field, actors_scene, field_bytes, scene_bytes, ActorTriangles};
 pub(crate) use encode::{Owner, Placed};
