@@ -197,6 +197,13 @@ export interface WithheldCompiler {
 /** What a runtime says of one compiler module: served, or withheld. */
 export type CompilerAnswer = ServedCompiler | WithheldCompiler
 
+/** `answer` in words: where the module served was taken and its hash, or why none is — in
+ *  parentheses, its reasons' own `; ` kept inside them. */
+export const compilerWords = (answer: CompilerAnswer) =>
+  'withheld' in answer
+    ? `${answer.name} not served (${answer.withheld})`
+    : `${answer.name} ${answer.hash} from ${answer.from}`
+
 /**
  * Of `candidates` (each a module's file and where it lies), the first that is the build of
  * `sources`, with the bytes checked; none where none is (`WithheldCompiler`), by each candidate's

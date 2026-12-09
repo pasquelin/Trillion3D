@@ -179,10 +179,14 @@ test('the compiler served is said on the engine’s line: where it was taken, an
     /^- engine: .*; trillion3d-compiler\.wasm d94e46e0 from the built site's runtime$/m,
   )
   assert.doesNotMatch(reportOf(t, reads).text, /trillion3d-compiler/)
-  const why = 'no trillion3d-compiler.wasm built from the engine at /engine: …'
+  // A reason of several candidates, `; ` between them: held in parentheses, the line's own `; `
+  // separating compilers alone.
+  const why = 'no trillion3d-compiler.wasm built from the engine at /engine: a; b; build it'
   const none = { ...SETUP.engine, compilers: [{ name: compiler.name, withheld: why }] }
+  const line = reportOf(t, reads, { ...SETUP, engine: none }).text.match(/^- engine: .*$/m)![0]
   assert.match(
-    reportOf(t, reads, { ...SETUP, engine: none }).text,
-    /^- engine: .*; trillion3d-compiler\.wasm not served: no trillion3d-compiler\.wasm built from the engine at \/engine: …$/m,
+    line,
+    /, from \/engine; trillion3d-compiler\.wasm not served \(no .*: a; b; build it\)$/,
   )
+  assert.equal(line.split(/; (?![^(]*\))/).length, 2, 'one `; ` outside the parentheses')
 })
