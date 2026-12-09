@@ -19,7 +19,7 @@ import { FOG_PASS_SLOT } from './engine.ts'
 import { createFogGate } from './world/engine.ts'
 import { loadFogCode } from './kit.fixture.ts'
 import { drawnUntil as drawUntil, fogSession } from './fogSession.fixture.ts'
-import { openedAfterStop, slotWorld } from '../../session/world/slotWorld.fixture.ts'
+import { openedAfterStop, openedRunning, slotWorld } from '../../session/world/slotWorld.fixture.ts'
 import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 /** A height fog that builds a volume (`volumetric`). */
@@ -102,8 +102,7 @@ test('a session opened after the stop is told so, asks no code and draws no fog 
 
 test('the module on, the volume and the local volumes switched off by their settings — as a saved scene or a quality level writes them: none drawn, as before the module', async (t) => {
   const world = fogWorld(t, { volumetricFogQuality: 'off', fogSpheres: false })
-  const fog = world.open()
-  assert.equal(world.gate.drawn, true, 'the module runs')
+  const fog = openedRunning(world)
   world.served.open()
   await fog.session.backend.prepare()
   assert.ok(await drawUntil(fog, () => fog.heightFog() > 0), 'the height fog drawn')

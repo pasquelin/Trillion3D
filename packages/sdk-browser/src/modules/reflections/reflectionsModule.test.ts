@@ -23,7 +23,12 @@ import { REFLECTIONS_SLOT } from './engine.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
 import { held, refusingTrace, TRACE, tracedWorld, until } from './tracedWorld.fixture.ts'
-import { openedAfterStop, wordTurnsGate } from '../../session/world/slotWorld.fixture.ts'
+import {
+  openedAfterStop,
+  openedRunning,
+  prepared,
+  wordTurnsGate,
+} from '../../session/world/slotWorld.fixture.ts'
 import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 test('the traced reflections module is on by default, with no part', () => {
@@ -70,9 +75,7 @@ test("the module off resolves the reflections' settings as `reflectionQuality: '
 
 test('on: the kernels made for the first image and the grids kept; off: all given back, nothing traced; on again: kept again', async (t) => {
   const world = tracedWorld(t)
-  const session = world.open()
-  world.served.open()
-  await session.backend.prepare()
+  const session = await prepared(world, world.open())
   assert.equal(held(session).kernels, true, 'the kernels asked at the preparation, awaited')
   await until(session, () => held(session).grids > 0)
   const on = held(session)
@@ -101,10 +104,7 @@ test('a session opened after the stop is told so, asks no code and traces nothin
 
 test("the module on, the setting off: nothing traced, as `reflectionQuality: 'off'` always drew", async (t) => {
   const world = tracedWorld(t, { reflectionQuality: 'off' })
-  const session = world.open()
-  assert.equal(world.gate.drawn, true, 'the module runs')
-  world.served.open()
-  await session.backend.prepare()
+  const session = await prepared(world, openedRunning(world))
   await draw(session.backend, 3)
   assert.equal(held(session).traces, false)
 })
@@ -163,10 +163,7 @@ test("refused after the first image: the trace's program made once and told once
 
 test('opened with the module off, turned on after its first image: no frame held, the kernels swapped in once landed', async (t) => {
   const world = tracedWorld(t)
-  world.modules.page.set('reflections', false)
-  const session = world.open()
-  world.served.open()
-  await session.backend.prepare()
+  const session = await prepared(world, openedAfterStop(world, 'reflections'))
   await draw(session.backend, 2)
   world.modules.page.set('reflections', true)
   const waited = await until(session, () => held(session).kernels && held(session).grids > 0)
