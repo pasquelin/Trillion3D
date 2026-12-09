@@ -7,7 +7,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { viewProbeSettings } from '../../../../../sdk-core/src/bounce/viewProbeOptions.fixture.ts'
 import { encodeFieldPixels } from './cache.ts'
-import { silentEncoder, tileRuntime, turn } from '../viewProbes/tileRuntime.fixture.ts'
+import { tileRuntime, turn } from '../viewProbes/tileRuntime.fixture.ts'
+import { idleEncoder } from '../../../../../../tests/kit/fakeDevice/fakeStandIns.ts'
 
 test('an image of the field’s gather of the pixels creates nothing', async () => {
   const options = { viewProbes: 'ultra', finalGatherAlgorithm: 'diffuseGrid' } as const
@@ -23,7 +24,7 @@ test('an image of the field’s gather of the pixels creates nothing', async () 
   }
   const maps = { views: { irradiance: view, occlusion: view, valid: buffer } }
   Object.assign(rt.bounce, { diffuseGrid: { probes, maps, settings } })
-  const encoder = silentEncoder()
+  const encoder = idleEncoder()
   // The gather's and the words' kernels, and the occlusion's, land; each image made what it makes once.
   for (let wait = 0; wait < 50; wait++) {
     encodeFieldPixels(rt, device, encoder)
