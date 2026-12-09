@@ -18,8 +18,7 @@ import {
 } from './renderRasterWgsl.ts'
 import type { PagedShadowLayout } from '../../../../lighting/shadows/pagedShadow/layout.ts'
 import { NO_WPO, type WpoSet } from '../../../../materials/graph/wpoProgram.ts'
-import { materialTableWgsl } from '../../../../materials/table/materialWgsl.ts'
-import { wpoGraphWgsl } from '../../../../visibility/shader/wpoGraphWgsl.ts'
+import { wpoDecls } from '../../../../visibility/shader/wpoGraphWgsl.ts'
 
 const voxelVertex = (wpo: WpoSet) => /* wgsl */ `${PAGE_BINDING.indices}
 ${PAGE_BINDING.positions}
@@ -119,6 +118,6 @@ ${voxelVertex(wpo)}${voxelFragment()}
       pagedShadowBindingsWgsl(1, pagedShadowRenderFragmentSpecs(layout), layout),
       pagedShadowBindingsWgsl(1, PAGED_SHADOW_RENDER_RASTER_SHARED_SPECS, layout),
       VOXEL_HIT_WGSL,
-      ...(wpo.programs.length ? [materialTableWgsl(VIS_BINDINGS.material), wpoGraphWgsl(wpo)] : []),
+      ...wpoDecls(wpo, VIS_BINDINGS.material),
     ],
   )
