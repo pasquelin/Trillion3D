@@ -1,5 +1,6 @@
 import {
   fullscreenDescriptor,
+  preparedFullscreen,
   preparedPipeline,
   type PreparedPipeline,
 } from '../../../lighting/deferred/fullscreen.ts'
@@ -86,16 +87,13 @@ function drawnPass(
     air,
     layout,
     pipeline: compiled(
-      preparedPipeline(
+      preparedFullscreen(
         device,
-        fullscreenDescriptor(
-          device,
-          module,
-          air ? [air, layout] : layout,
-          d.fragmentEntry,
-          d.targets,
-          label,
-        ),
+        label,
+        module,
+        air ? [air, layout] : layout,
+        d.fragmentEntry,
+        d.targets,
       ),
     ),
   }

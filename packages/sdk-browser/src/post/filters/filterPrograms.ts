@@ -2,7 +2,7 @@ import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { zeroImage } from '../../gpu/core/standIns.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import { preparedPipelines } from '../../gpu/core/preparedPipelines.ts'
-import { fullscreenDescriptor, preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { preparedFullscreen } from '../../lighting/deferred/fullscreen.ts'
 import {
   askedWhileLoading,
   programSwapped,
@@ -69,10 +69,7 @@ export const filterPrograms = oncePerDevice((device: GPUDevice) => {
     return preparedPipelines((format: GPUTextureFormat) => {
       const label = `${DOWNSAMPLE_PASS} ${entry} ${format}`
       const targets = [{ format }]
-      return preparedPipeline(
-        device,
-        fullscreenDescriptor(device, module, layout, entry, targets, label),
-      )
+      return preparedFullscreen(device, label, module, layout, entry, targets)
     })
   }
   const tables = {

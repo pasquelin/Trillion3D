@@ -2,11 +2,7 @@ import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { HDR_FORMAT } from '../scene/targetFormats.ts'
 import { oncePerDevice } from '../gpu/core/oncePerDevice.ts'
 import { computeTextureEntry, computeUniformEntry } from '../gpu/core/computeBindings.ts'
-import {
-  fullscreenDescriptor,
-  preparedPipeline,
-  stageSwapped,
-} from '../lighting/deferred/fullscreen.ts'
+import { preparedFullscreen, stageSwapped } from '../lighting/deferred/fullscreen.ts'
 import { clearedColourTarget, loadedAttachment } from '../gpu/core/passTargets.ts'
 import { programSwapped } from '../lighting/deferred/compileLedger.ts'
 import { TRANSLUCENCY_COMPOSE_PASS } from '../diagnostic/time/stage/passLabels.ts'
@@ -84,36 +80,30 @@ const composePrograms = (
         ['add', ADD_BLEND],
       ] as const
     ).map(([entryPoint, blend]) =>
-      preparedPipeline(
+      preparedFullscreen(
         device,
-        fullscreenDescriptor(
-          device,
-          module,
-          bind,
-          entryPoint,
-          Array.from({ length: count }, () => ({
-            format: HDR_FORMAT,
-            blend,
-            ...(entryPoint === 'add' && { writeMask: COLOUR_ONLY }),
-          })),
-          'Trillion3D translucency compose',
-        ),
+        'Trillion3D translucency compose',
+        module,
+        bind,
+        entryPoint,
+        Array.from({ length: count }, () => ({
+          format: HDR_FORMAT,
+          blend,
+          ...(entryPoint === 'add' && { writeMask: COLOUR_ONLY }),
+        })),
       ),
     ),
   )
   if (!dualSource(device)) return pairs
   return [
     ...pairs,
-    preparedPipeline(
+    preparedFullscreen(
       device,
-      fullscreenDescriptor(
-        device,
-        dualModule(),
-        bind,
-        'composeDual',
-        [{ format: HDR_FORMAT, blend: COMPOSE_DUAL_BLEND }],
-        'Trillion3D translucency compose',
-      ),
+      'Trillion3D translucency compose',
+      dualModule(),
+      bind,
+      'composeDual',
+      [{ format: HDR_FORMAT, blend: COMPOSE_DUAL_BLEND }],
     ),
   ]
 }
@@ -340,10 +330,7 @@ const lateLayout = oncePerDevice((device: GPUDevice) =>
  *  the groups binding it to each image it has read (the image of the temporal pass and the motion blur take turns). */
 const latePipeline = oncePerDevice((device: GPUDevice) => {
   const pipelineOf = (module: GPUShaderModule, bind: GPUBindGroupLayout[], label: string) =>
-    preparedPipeline(
-      device,
-      fullscreenDescriptor(device, module, bind, 'composeLate', [{ format: HDR_FORMAT }], label),
-    )
+    preparedFullscreen(device, label, module, bind, 'composeLate', [{ format: HDR_FORMAT }])
   return {
     pipeline: pipelineOf(
       device.createShaderModule({ label: 'Trillion3D translucency late', code: LATE_WGSL }),

@@ -2,10 +2,8 @@ import { drawFullscreenTriangle } from '../gpu/shader/fullscreenTriangle.ts'
 import { oncePerDevice } from '../gpu/core/oncePerDevice.ts'
 import { computeTextureEntry } from '../gpu/core/computeBindings.ts'
 import {
-  fullscreenDescriptor,
   listSwapped,
   preparedFullscreen,
-  preparedPipeline,
   type PreparedPipeline,
 } from '../lighting/deferred/fullscreen.ts'
 import { clearedAttachment } from '../gpu/core/passTargets.ts'
@@ -37,7 +35,7 @@ const passes = oncePerDevice((device: GPUDevice) => {
     entry: string,
     label: string,
     targets: GPUColorTargetState[],
-  ) => preparedPipeline(device, fullscreenDescriptor(device, module, layout, entry, targets, label))
+  ) => preparedFullscreen(device, label, module, layout, entry, targets)
   const start = preparedFullscreen(
     device,
     HOLDOUT_START_PASS,

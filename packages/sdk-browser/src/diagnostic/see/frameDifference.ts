@@ -1,5 +1,5 @@
 import { drawFullscreenTriangle } from '../../gpu/shader/fullscreenTriangle.ts'
-import { fullscreenDescriptor, preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { preparedFullscreen } from '../../lighting/deferred/fullscreen.ts'
 import { clearedAttachment } from '../../gpu/core/passTargets.ts'
 import { computeTextureEntry } from '../../gpu/core/computeBindings.ts'
 import { FRAME_DIFFERENCE_PASS } from '../time/stage/passLabels.ts'
@@ -86,16 +86,13 @@ export function createFrameDifference(device: GPUDevice) {
     code: FRAME_DIFFERENCE_WGSL,
   })
   // Asked now, off the frame: the frames wait for it rather than compile it.
-  const pipeline = preparedPipeline(
+  const pipeline = preparedFullscreen(
     device,
-    fullscreenDescriptor(
-      device,
-      module,
-      layout,
-      'difference',
-      [{ format: CANVAS_FORMAT }],
-      'Trillion3D frame difference',
-    ),
+    'Trillion3D frame difference',
+    module,
+    layout,
+    'difference',
+    [{ format: CANVAS_FORMAT }],
   ).ask()
   const held = createKeptDisplay(device, layout)
   const target = clearedAttachment([0, 0, 0, 1])
