@@ -5,11 +5,11 @@
 // written beside each table, and the properties of the renamed tables.
 import { join } from 'node:path'
 import ts from 'typescript'
+import { skipCasts } from '../lib/tsNodes.ts'
 import { REPOSITORY_ROOT } from '../git/repository-files.ts'
 import { unpublishedOf } from './rule-comments.ts'
 import { declaredName } from './declared-names.ts'
 import {
-  bare,
   checker,
   DECLARED,
   entries,
@@ -43,8 +43,8 @@ function renamed(): Map<ts.PropertyAssignment, string> {
   const found = new Map<ts.PropertyAssignment, string>()
   const names = (property: ts.ObjectLiteralElementLike) =>
     ts.isPropertyAssignment(property) &&
-    ts.isPropertyAccessExpression(bare(property.initializer)) &&
-    namesConstant((bare(property.initializer) as ts.PropertyAccessExpression).expression)
+    ts.isPropertyAccessExpression(skipCasts(property.initializer)) &&
+    namesConstant((skipCasts(property.initializer) as ts.PropertyAccessExpression).expression)
       ? namedEntry(property.initializer)
       : null
   for (const file of new Set(tables.map((table) => table.file))) {
