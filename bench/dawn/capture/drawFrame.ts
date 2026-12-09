@@ -6,6 +6,7 @@ import { settleDevice } from './settleDevice.ts'
 import { fixedStep, settleBefore } from './stand.ts'
 import { REFRESH_MS, tickClock, type BenchClock } from './clock.ts'
 import type { FrameRig } from './frames.ts'
+import { turns } from '../../../tests/kit/turns.ts'
 
 /** The page's answers as a frame waits for them (`settleBefore`). */
 export const PAGE = {
@@ -13,7 +14,7 @@ export const PAGE = {
   activity: answerActivity,
 }
 
-export const turn = () => new Promise((done) => setImmediate(done))
+export const turn = () => turns(1)
 
 /** The display frames a deterministic play gives one image at most (`drawFrame`, `PAUSE_MS`). */
 export const LEFT_OUT_MOST = ceilDiv(PAUSE_MS, REFRESH_MS) + 1
