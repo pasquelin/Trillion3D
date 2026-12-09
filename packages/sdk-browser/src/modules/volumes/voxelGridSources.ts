@@ -8,14 +8,14 @@ import { moduleStageOver } from '../../gpu/core/computeStages.ts'
 
 const asked = new WeakSet<Program>()
 
-/** The pass that samples the volume's material, asked off the frame the first time and kept with the program; none until it is compiled. */
+/** The pass that samples the volume's material, asked off the frame the first time and kept with the program; none until it is compiled, nor written once the view's scene part was dropped. */
 function samplePipelineOf(c: FrameContext, program: Program) {
   const { device, rt } = c
   if (!program.raster && program.module && !asked.has(program)) {
     asked.add(program)
     landedInto(
       rt,
-      undefined,
+      c.held.scene,
       moduleStageOver(
         device,
         [program.layout, gridSampleLayoutOf(device)],
