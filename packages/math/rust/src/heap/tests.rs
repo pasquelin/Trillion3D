@@ -1,8 +1,10 @@
 use super::*;
 
+type Heap = IndexedHeap<GreatestWeighingLeft, u32>;
+
 /// One run of inserts, updates and removals with tied keys on a `GreatestWeighingLeft` heap of
 /// `u32` keys, left to be emptied.
-fn weighing_left_run() -> IndexedHeap<GreatestWeighingLeft, u32> {
+fn weighing_left_run() -> Heap {
     let mut heap = IndexedHeap::new(8);
     for (id, key) in [5, 3, 5, 7, 3, 5, 1, 7].into_iter().enumerate() {
         heap.insert(id as u32, key);
@@ -17,10 +19,7 @@ fn weighing_left_run() -> IndexedHeap<GreatestWeighingLeft, u32> {
 }
 
 /// The ids in the order they leave, each taken by `take`.
-fn drain(
-    mut heap: IndexedHeap<GreatestWeighingLeft, u32>,
-    take: impl Fn(&mut IndexedHeap<GreatestWeighingLeft, u32>) -> Option<u32>,
-) -> Vec<(u32, u32)> {
+fn drain(mut heap: Heap, take: impl Fn(&mut Heap) -> Option<u32>) -> Vec<(u32, u32)> {
     std::iter::from_fn(|| take(&mut heap).map(|id| (id, heap.key(id)))).collect()
 }
 
