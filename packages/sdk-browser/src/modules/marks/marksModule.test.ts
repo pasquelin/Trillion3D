@@ -12,7 +12,12 @@ import {
   MARK_NODE_WORDS,
   NO_PREVIOUS,
 } from '../../../../sdk-core/src/modules/marks/ring/markLayout.ts'
-import { draw, drawnUntil, litSession, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
+import { drawnUntil, litSession, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
+import {
+  emptyAsksNothing,
+  moduleSession,
+  stopGivesBack,
+} from '../../frame/slots/slotModule.fixture.ts'
 import { PASS_SLOTS } from '../../frame/slots/table.ts'
 import { DECALS_SLOT } from '../decals/engine.ts'
 import { createMarksGate } from './world/gate.ts'
@@ -44,14 +49,7 @@ const markPasses = (session: { passes(label: string): number }) =>
 
 /** A session of the lit quad over the world's marks `marks`, their code served at once. */
 function markSession(t: TestContext, marks = createMarksGate()) {
-  const served = servedFamily('marks', loadMarkCode)
-  served.open()
-  const session = litSession({ marksGate: marks })
-  t.after(() => {
-    session.close()
-    served.restore()
-  })
-  return { served, session, marks }
+  return { ...moduleSession(t, 'marks', loadMarkCode, { marksGate: marks }), marks }
 }
 
 test('the marks’ row stands after the decals’, where the surfaces are written', () => {
@@ -72,13 +70,7 @@ test('no word: a strip is laid over the surfaces in one draw, its code fetched b
 
 test('a world whose vehicles laid no mark asks nothing of them and holds nothing, the module on or off', async (t) => {
   const { session, served, marks } = markSession(t)
-  await session.backend.prepare()
-  await draw(session.backend, 2)
-  marks.drawn = false
-  assert.equal(session.backend.releasePassSlot('marks'), false, 'nothing held to give back')
-  marks.drawn = true
-  await draw(session.backend, 2)
-  assert.deepEqual([served.asked(), markPasses(session)], [0, 0])
+  await emptyAsksNothing(session, served, marks, MARKS_SLOT, () => markPasses(session))
 })
 
 test('off: no mark drawn, all they held given back at once — the world’s ring too —; on again, drawn once a mark is laid', async (t) => {
@@ -87,17 +79,8 @@ test('off: no mark drawn, all they held given back at once — the world’s rin
   await drawnUntil(session, () => markPasses(session) > 0, MOST_IMAGES)
   const buffers = session.gpu.buffers.filter((buffer) => BUFFER.test(buffer.label ?? ''))
   assert.equal(buffers.length, 3, 'the view’s uniform, the nodes’ and the heads’ copies')
-  // The module's stop, as its life writes it: the gate off, then what the session holds given back.
-  marks.drawn = false
-  assert.equal(MARKS_SLOT.wanted(session.rt), false, 'its code is asked no more')
-  assert.equal(session.backend.releasePassSlot('marks'), true, 'what it held given back')
-  assert.equal(session.backend.releasePassSlot('marks'), false, 'nothing left')
-  const destroyed = buffers.filter((made) => session.gpu.destroyed.includes(made)).length
-  assert.equal(destroyed, buffers.length, 'gone at once, no image naming them')
+  const before = await stopGivesBack(session, marks, MARKS_SLOT, buffers, () => markPasses(session))
   assert.deepEqual([marks.count, marks.nodes], [0, undefined], 'the world’s ring let go')
-  const before = markPasses(session)
-  await draw(session.backend, 3)
-  assert.equal(markPasses(session), before, 'none drawn while off')
   marks.drawn = true
   withStrip(marks)
   await drawnUntil(session, () => markPasses(session) > before, MOST_IMAGES)
