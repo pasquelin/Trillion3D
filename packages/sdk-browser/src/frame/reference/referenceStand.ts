@@ -69,12 +69,12 @@ const atScaleOne = ({ min, max }: { min: number; max: number }) => min === 1 && 
 /** Whether the main view's temporal pass draws its next image (`taaDraws`). */
 const temporalDrawn = (rt: WebgpuPagesRuntime) => taaDraws(rt, viewGpu(rt, rt.views.main))
 
-/** A sample drawn below render scale 1 while the view asks 1: its targets at 1 not granted yet (#1576), the view
- *  not held at the reference's scale. */
+/** An image drawn below render scale 1 while the view asks 1 — the hold's last, or a sample —: its targets at 1 not
+ *  granted yet (#1576), the view not held at the reference's scale. */
 const drawnBelowOne = (drawn: number) =>
   new EngineError(
     'REFERENCE_NOT_HELD',
-    `A sample was drawn at render scale ${drawn}, its targets at scale 1 not granted yet: no reference is drawn`,
+    `The view was drawn at render scale ${drawn}, its targets at scale 1 not granted yet: no reference is drawn`,
     { reason: 'targetsAwaited', drawn, verdict: null },
   )
 
@@ -92,6 +92,15 @@ const settingsChanged = (setting: 'temporalAntialiasing' | 'renderScale', words:
 /** Refuses the samples where the temporal antialiasing draws (`settingsChanged`). */
 function refuseTemporal(rt: WebgpuPagesRuntime) {
   if (temporalDrawn(rt)) throw settingsChanged('temporalAntialiasing', 'temporal antialiasing')
+}
+
+/** Refuses the samples' start where the main view would not draw them at render scale 1: bounds below 1 where they
+ *  scale the targets (`scalesTargets`, `REFERENCE_SETTINGS_CHANGED`), or the hold ended on an image drawn below 1
+ *  though 1 is asked (`drawnBelowOne`) — before any mean is made. */
+function refuseStartScale(rt: WebgpuPagesRuntime) {
+  const { drawn, bounds } = rt.views.main.scale
+  if (!atScaleOne(bounds) && scalesTargets(rt)) throw settingsChanged('renderScale', 'render scale')
+  if (drawn !== 1 && atScaleOne(bounds)) throw drawnBelowOne(drawn)
 }
 
 /** Stands the main view at render scale 1 — asked wherever the page has not asked 1 itself, in any form (`asksScaleOne`):
@@ -156,9 +165,7 @@ export function standReference(
     async beginSamples() {
       refuseMirror(rt, mirrorInView)
       refuseTemporal(rt)
-      // Bounds below 1 draw below 1 only where they scale the targets (`scalesTargets`).
-      if (!atScaleOne(main.scale.bounds) && scalesTargets(rt))
-        throw settingsChanged('renderScale', 'render scale')
+      refuseStartScale(rt)
       rt.gpu.exposure?.jumpNext(false, rt.run.gate.temporalRevision)
       mean = await meanOf(rt)
       main.overrides = { ...main.overrides, mean }

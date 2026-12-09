@@ -142,6 +142,19 @@ test('a sample drawn below 1 while the scale asked is 1 is a view not held yet, 
   stand.release()
 })
 
+test('a hold ended before its targets at 1 are granted is a view not held, refused at the samples’ start before any mean is made', async () => {
+  const { rt, main } = runtime(undefined, 1, 'off')
+  const stand = standReference(rt, meanOf)
+  // The hold's last image drawn at 0.75 though the scale asked is 1 (#1576).
+  main.scale.drawn = 0.75
+  await assert.rejects(stand.beginSamples(), {
+    code: 'REFERENCE_NOT_HELD',
+    details: { reason: 'targetsAwaited', drawn: 0.75, verdict: null },
+  })
+  assert.equal(main.overrides.mean, undefined, 'no mean made')
+  stand.release()
+})
+
 test('bounds below 1 that scale no targets, a capture drawn aside, do not refuse the samples’ start', async () => {
   const { rt, main } = runtime(undefined, 1, 'off')
   const stand = standReference(rt, meanOf)
