@@ -20,7 +20,7 @@ import {
 } from './prepareEngine.fixture.ts'
 import { DEVICE_REST_MS, heldUntilOpened } from './sharedDevice.ts'
 import { prepareEngine } from './prepareEngine.ts'
-import { turns } from '../../../../../tests/kit/turns.ts'
+import { stepUntil, turns } from '../../../../../tests/kit/turns.ts'
 
 for (const [when, waitMs] of [
   ['once the engine is prepared', 0],
@@ -132,10 +132,14 @@ test('a preparation in flight holds the device: the last world disposed meanwhil
   t.mock.timers.tick(DEVICE_REST_MS)
   assert.ok(!given(), 'kept past the rest while the preparation runs')
   assert.ok(!settled, 'the preparation still runs')
-  for (let turn = 0; !settled && turn < 10_000; turn++) {
-    t.mock.timers.tick(ANSWER_MS)
-    await turns(1)
-  }
+  await stepUntil(
+    () => settled,
+    10_000,
+    () => {
+      t.mock.timers.tick(ANSWER_MS)
+      return turns(1)
+    },
+  )
   assert.ok(settled, 'the preparation ended')
   t.mock.timers.tick(DEVICE_REST_MS * 6)
   assert.ok(!given(), 'then kept until a world takes it')
