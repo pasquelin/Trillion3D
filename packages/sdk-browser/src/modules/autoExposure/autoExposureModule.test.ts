@@ -17,10 +17,10 @@ import {
   draw,
   drawnAskingNone,
   litSession,
-  preparationWaiting,
   servedFamily,
   turn,
 } from '../../frame/slots/passSlot.fixture.ts'
+import { preparationWaiting } from '../../frame/slots/slotArrival.fixture.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { EXPOSURE_AT } from '../../post/exposure/frame.ts'
 import { EXPOSURE_BYTES, METER_LABEL } from '../../post/exposure/meterLayout.ts'

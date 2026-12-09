@@ -10,14 +10,12 @@
 // the session's own handle of the device, the one its frame gate reads.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { draw, drawnNeverLoading, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 import {
-  draw,
-  drawnNeverLoading,
   drawsOnRefused,
   readWaitsForCode,
   refusedRound,
-  servedFamily,
-} from '../../frame/slots/passSlot.fixture.ts'
+} from '../../frame/slots/slotArrival.fixture.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { stillClock } from '../../frame/slots/censusHold.fixture.ts'
 import {

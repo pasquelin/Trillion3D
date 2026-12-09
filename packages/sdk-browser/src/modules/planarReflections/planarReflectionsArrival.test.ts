@@ -7,13 +7,8 @@
 // the compile ledger of the session's own handle of the device.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {
-  draw,
-  drawnNeverLoading,
-  preparationWaiting,
-  readWaitsForCode,
-  servedFamily,
-} from '../../frame/slots/passSlot.fixture.ts'
+import { draw, drawnNeverLoading, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
+import { preparationWaiting, readWaitsForCode } from '../../frame/slots/slotArrival.fixture.ts'
 import { FLOOR_MIRROR, planarSession } from './planarSession.fixture.ts'
 import { loadPlanarReflectionsCode } from './kit.fixture.ts'
 

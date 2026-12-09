@@ -13,10 +13,9 @@ import {
   draw,
   drawnNeverLoading,
   litSession,
-  preparationWaiting,
-  readWaitsForCode,
   servedFamily,
 } from '../../frame/slots/passSlot.fixture.ts'
+import { preparationWaiting, readWaitsForCode } from '../../frame/slots/slotArrival.fixture.ts'
 import { decalPasses, drawnUntil, firstImage, withSign } from './decalSession.fixture.ts'
 import { loadDecalCode } from './kit.fixture.ts'
 import { translationList } from '../../../../math/src/matrix/matrix4.fixture.ts'
