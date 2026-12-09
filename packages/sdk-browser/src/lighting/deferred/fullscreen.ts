@@ -530,7 +530,10 @@ export function clearView(
 
 /** A pass named `label` over the one colour attachment `target`. */
 function oneTargetPass(label: string, target: GPURenderPassColorAttachment) {
-  const descriptor: GPURenderPassDescriptor = { label, colorAttachments: [target] }
+  const descriptor = {
+    label,
+    colorAttachments: [target] as (GPURenderPassColorAttachment | null | undefined)[],
+  } satisfies GPURenderPassDescriptor
   return { target, descriptor }
 }
 
