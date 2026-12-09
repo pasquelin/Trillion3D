@@ -13,7 +13,7 @@ import { Group } from '../../../sdk-core/src/world/object/object3d.ts'
 import { families } from '../session/host/families.ts'
 import { compilerForFit } from './fitGate.ts'
 import { compilerWorld } from './kit.fixture.ts'
-import { turns } from '../../../../tests/kit/turns.ts'
+import { stepUntil, turns } from '../../../../tests/kit/turns.ts'
 
 /** A model's sources the fit is handed, the file to compile among them. */
 const source = { files: new Map([['body.gltf', new Uint8Array(1)]]), main: 'body.gltf' }
@@ -95,7 +95,7 @@ test('switched off while the host runs, the host is told to stop, let go, and th
   const { fitRagdollInPage } = await compilerForFit(root)
   const fit = fitRagdollInPage(source, job, [])
   // The module fetched and compiled, the host starts: a few turns of the event loop.
-  for (let turn = 0; !HostWorker.started.length && turn < 1000; turn++) await turns(1)
+  await stepUntil(() => HostWorker.started.length, 1000, turns, 1)
   const [host] = HostWorker.started
   assert.ok(host, 'the host started')
   modules.set('compiler', false)
