@@ -1,4 +1,4 @@
-import { KEEP_ALPHA } from '../../materials/surface/materialBlending.ts'
+import { STRAIGHT_OVER_ALPHA_KEPT } from '../../materials/surface/materialBlending.ts'
 import {
   preparedPipeline,
   type PreparedPipeline,
@@ -89,15 +89,7 @@ function programOf(device: GPUDevice, held: Held, vis: GPUBindGroupLayout, clipp
       fragment: {
         module,
         entryPoint: VIS_EDGES_FRAGMENT,
-        targets: [
-          {
-            format: 'rgba8unorm',
-            blend: {
-              color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha', operation: 'add' },
-              alpha: KEEP_ALPHA,
-            },
-          },
-        ],
+        targets: [{ format: 'rgba8unorm', blend: STRAIGHT_OVER_ALPHA_KEPT }],
       },
       primitive: UNCULLED_TRIANGLES,
     })

@@ -1,5 +1,5 @@
 import { pipelineGroup } from '../../gpu/core/computeBindings.ts'
-import { KEEP_ALPHA } from '../../materials/surface/materialBlending.ts'
+import { STRAIGHT_OVER_ALPHA_KEPT } from '../../materials/surface/materialBlending.ts'
 import { DISPLAY_FORMAT } from '../../scene/targetFormats.ts'
 import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
 import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
@@ -206,15 +206,7 @@ function linePipelines(device: GPUDevice) {
         module,
         entryPoint: fragment,
         // A colour of less than full alpha is laid over the image (the tiles' fill).
-        targets: [
-          {
-            format: DISPLAY_FORMAT,
-            blend: {
-              color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' },
-              alpha: KEEP_ALPHA,
-            },
-          },
-        ],
+        targets: [{ format: DISPLAY_FORMAT, blend: STRAIGHT_OVER_ALPHA_KEPT }],
       },
       primitive: UNCULLED_TRIANGLES,
     }).start()

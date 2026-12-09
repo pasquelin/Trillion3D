@@ -81,6 +81,17 @@ export const OVER_ALPHA_KEPT: GPUBlendState = {
   color: OVER,
   alpha: KEEP_ALPHA,
 }
+/** Source over destination, straight: the source weighed by its alpha over `1 − a` of what is behind it. */
+export const STRAIGHT_OVER: GPUBlendComponent = {
+  srcFactor: 'src-alpha',
+  dstFactor: 'one-minus-src-alpha',
+  operation: 'add',
+}
+/** A straight-alpha layer over the image, the image's alpha kept. */
+export const STRAIGHT_OVER_ALPHA_KEPT: GPUBlendState = {
+  color: STRAIGHT_OVER,
+  alpha: KEEP_ALPHA,
+}
 /** `GPUColorWrite.ALPHA`: the write mask of the passes that lay the image's alpha alone. */
 export const ALPHA_ONLY = 0x8
 /** `GPUColorWrite.RED | GREEN | BLUE`: the write mask of the passes that leave the image's alpha alone. */
@@ -101,10 +112,7 @@ export const SCALED_BY_ALPHA: GPUBlendComponent = {
 }
 /** The equation of each mode, colour and alpha, on its target (see the header). */
 export const BLEND_EQUATIONS = {
-  normal: {
-    color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha', operation: 'add' },
-    alpha: TRANSMIT,
-  },
+  normal: { color: STRAIGHT_OVER, alpha: TRANSMIT },
   additive: { color: ADD, alpha: KEEP_ALPHA },
   subtractive: {
     color: { srcFactor: 'zero', dstFactor: 'one-minus-src', operation: 'add' },
