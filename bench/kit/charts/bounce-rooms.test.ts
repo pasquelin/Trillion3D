@@ -4,6 +4,7 @@
 // repeats placed along the street and across the yard, the lamps of a late building following the
 // shadows' switch; all of it dressed by the families of a headless world, which hands no pictures
 // made by code and no compiler.
+import { cross2 } from '../../../packages/math/src/vector/vector.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { controls, pressControl } from '../controls.ts'
@@ -13,7 +14,8 @@ import { material } from '../../../packages/sdk-core/src/world/material/index.ts
 import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
 import { object } from '../../../packages/sdk-browser/src/api/objectFamily.ts'
 import type { ChartEngine } from './chart.ts'
-import { dressed, freshPanels } from './charts.fixture.ts'
+import { freshPanels } from '../controls.fixture.ts'
+import { dressed, panelled } from './charts.fixture.ts'
 import { bounceRooms } from './bounce-rooms.ts'
 import { bounceRoomsPieces, type Hole } from './bounceRoomsShell.ts'
 import { AJAR } from './bounceRoomsSealed.ts'
@@ -140,9 +142,7 @@ test('the load lays the repeats up and down, every building moves, and the pause
 // Mutant: a late building's lamps cast whatever the switch, red on the repeat laid with the
 // shadows off.
 test('a building laid with the shadows off casts none', async (t) => {
-  freshPanels(t)
-  const { world, dressed: chart } = await dressed(t, bounceRooms)
-  controls(bounceRooms.controls!, chart.onChange)
+  const { world } = await panelled(t, bounceRooms)
   pressControl('shadows', false)
   pressControl('load', 6)
   const lamps: { castShadow?: boolean; isLight?: boolean }[] = []
@@ -194,7 +194,7 @@ function toSegment([px, pz]: Flat, [ax, az]: Flat, [bx, bz]: Flat) {
 const inside = (p: Flat, poly: readonly Flat[]) => {
   const sides = poly.map((a, k) => {
     const b = poly[(k + 1) % poly.length]!
-    return Math.sign((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]))
+    return Math.sign(cross2(b[0] - a[0], b[1] - a[1], p[0] - a[0], p[1] - a[1]))
   })
   return sides.every((s) => s >= 0) || sides.every((s) => s <= 0)
 }

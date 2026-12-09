@@ -1,3 +1,4 @@
+import { TRANSMIT } from '../../materials/surface/materialBlending.ts'
 import type { MarkStore } from '../../../../sdk-core/src/modules/marks/ring/markStore.ts'
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
 import {
@@ -49,7 +50,7 @@ const layouts = oncePerDevice((device: GPUDevice) =>
  *  its layers alike from one image to the next and never flickers. */
 const BASE: GPUBlendState = {
   color: { srcFactor: 'constant', dstFactor: 'one-minus-src-alpha', operation: 'add' },
-  alpha: { srcFactor: 'zero', dstFactor: 'one-minus-src-alpha', operation: 'add' },
+  alpha: TRANSMIT,
 }
 const ROUGH: GPUBlendState = {
   color: { srcFactor: 'zero', dstFactor: 'one', operation: 'add' },

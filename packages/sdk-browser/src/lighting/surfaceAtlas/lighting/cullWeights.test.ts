@@ -10,17 +10,12 @@ import { LIGHTS, recordOf, type LightRecord } from '../../direct/lightReach.fixt
 import { CULL_ENTRY, cullWgsl } from './cullWgsl.ts'
 import { add, scale } from '../../../../../math/src/vector/vectorTuple.fixture.ts'
 import { atmosphere, cull, tileBox, type V } from './cullWgsl.fixture.ts'
+import { dotVector3 } from '../../../../../math/src/vector/vector.ts'
+import { cross, subtract, unit } from '../../../../../math/src/vector/vectorTuple.ts'
+import { saturate } from '../../../../../math/src/scalar/reals.ts'
 
-const sub = (a: V, b: V) => a.map((x, i) => x - b[i])
-const dot = (a: readonly number[], b: readonly number[]) =>
-  a.reduce((sum, x, i) => sum + x * b[i], 0)
-const cross = (a: V, b: V) => [
-  a[1] * b[2] - a[2] * b[1],
-  a[2] * b[0] - a[0] * b[2],
-  a[0] * b[1] - a[1] * b[0],
-]
-const unit = (a: V) => scale(a, 1 / Math.hypot(...a))
-const saturate = (x: number) => Math.min(Math.max(x, 0), 1)
+/** `a` made a unit vector, in a fresh tuple. */
+const unitOf = (a: V) => unit([a[0], a[1], a[2]])
 const square = (x: number) => x * x
 
 /** The test twin of the weight of a light for a tile, written from its steps on the light's record: the luminance of the
@@ -33,10 +28,10 @@ function referenceWeight(light: SceneLight, r: LightRecord, P: V, sunTransmittan
   if (light.kind === 'directional') {
     // The colour times the transmittance toward the sun.
     if (sunTransmittance) colour = colour.map((c, i) => c * sunTransmittance[i])
-    return dot(colour, SRGB_LUMINANCE)
+    return dotVector3(colour, SRGB_LUMINANCE)
   }
-  const toLight = sub(r.positionRange.slice(0, 3), P)
-  const distanceSquared = dot(toLight, toLight)
+  const toLight = subtract(r.positionRange.slice(0, 3), P)
+  const distanceSquared = dotVector3(toLight, toLight)
   const L = scale(toLight, 1 / Math.sqrt(distanceSquared))
   const invRadius = 1 / r.positionRange[3]
   const emit = r.directionCone.slice(0, 3)
@@ -48,18 +43,22 @@ function referenceWeight(light: SceneLight, r: LightRecord, P: V, sunTransmittan
       : Math.pow(1 - saturate(distanceSquared * square(invRadius)), exponent)
   if (light.kind === 'spot') {
     const [cosOuter, cosInner] = [r.directionCone[3], r.params[3]]
-    mask *= square(saturate((dot(L, scale(emit, -1)) - cosOuter) / (cosInner - cosOuter)))
+    mask *= square(saturate((dotVector3(L, scale(emit, -1)) - cosOuter) / (cosInner - cosOuter)))
   }
   let integral: number
   if (light.kind === 'rect') {
     // The rectangle's normal points away from a point behind it.
-    if (dot(emit, L) > 0) mask = 0
-    const axis0 = unit(r.shape.slice(0, 3)),
+    if (dotVector3(emit, L) > 0) mask = 0
+    const axis0 = unitOf(r.shape.slice(0, 3)),
       axis2 = scale(emit, -1)
     const axis1 = cross(axis2, axis0)
     const extent = [Math.hypot(...r.shape.slice(0, 3)), r.shape[3]]
     if (extent[0] === 0 || extent[1] === 0) return 0
-    const [x, y, z0] = [dot(axis0, toLight), dot(axis1, toLight), dot(axis2, toLight)]
+    const [x, y, z0] = [
+      dotVector3(axis0, toLight),
+      dotVector3(axis1, toLight),
+      dotVector3(axis2, toLight),
+    ]
     const corner = (cx: number, cy: number) => scale([cx, cy, z0], 1 / Math.hypot(cx, cy, z0))
     const [L0, L1, L2, L3] = [
       corner(x - extent[0], y - extent[1]),
@@ -68,7 +67,7 @@ function referenceWeight(light: SceneLight, r: LightRecord, P: V, sunTransmittan
       corner(x - extent[0], y + extent[1]),
     ]
     const edge = (a: V, b: V) => {
-      const c = dot(a, b)
+      const c = dotVector3(a, b)
       return (1.5708 - 0.175 * c) / Math.sqrt(Math.max(c + 1, 1.0e-4))
     }
     const [w01, w12, w23, w30] = [edge(L0, L1), edge(L1, L2), edge(L2, L3), edge(L3, L0)]
@@ -85,14 +84,14 @@ function referenceWeight(light: SceneLight, r: LightRecord, P: V, sunTransmittan
     const half = scale(r.capsule.slice(0, 3), r.traits[1]) // unit axis times half length
     let falloff: number
     if (half.some((c) => c !== 0)) {
-      const [line0, line1] = [sub(toLight, half), add(toLight, half)]
+      const [line0, line1] = [subtract(toLight, half), add(toLight, half)]
       const [inv0, inv1] = [1 / Math.hypot(...line0), 1 / Math.hypot(...line1)]
-      const cosSubtended = dot(line0, line1) * inv0 * inv1
+      const cosSubtended = dotVector3(line0, line1) * inv0 * inv1
       falloff = (inv0 * inv1) / (cosSubtended * 0.5 + 0.5)
     } else falloff = 1 / distanceSquared
     integral = exponent === 0 ? falloff : 1
   }
-  return dot(colour, SRGB_LUMINANCE) * mask * integral
+  return dotVector3(colour, SRGB_LUMINANCE) * mask * integral
 }
 
 const EXTRA: SceneLight[] = [
@@ -120,7 +119,7 @@ test('a light weighs its colour times its indirect factor times what reaches the
   for (const [rank, light] of [...LIGHTS, ...EXTRA].entries()) {
     const r = recordOf(light)
     for (let i = 0; i < 8; i++) {
-      const dir = unit([random() - 0.5, random() - 0.5, random() - 0.5])
+      const dir = unitOf([random() - 0.5, random() - 0.5, random() - 0.5])
       const P = add(
         r.positionRange.slice(0, 3),
         scale(dir, r.positionRange[3] * (0.05 + 1.05 * random())),
@@ -130,7 +129,7 @@ test('a light weighs its colour times its indirect factor times what reaches the
       if (got < 0) {
         // Not a candidate: past its range, outside its cone, behind its face.
         assert.ok(
-          expected < 1e-6 * (1 + dot(r.colorIntensity.slice(0, 3), SRGB_LUMINANCE)),
+          expected < 1e-6 * (1 + dotVector3(r.colorIntensity.slice(0, 3), SRGB_LUMINANCE)),
           `${light.id} ${expected}`,
         )
         continue
@@ -150,7 +149,7 @@ test('a rectangle behind its face is a candidate of weight 0 where its tile box 
   const r = recordOf(LIGHTS[rect])
   const { tileLightWeight } = cull(atmosphere(-1, false))
   const emit = r.directionCone.slice(0, 3)
-  const behind = sub(r.positionRange.slice(0, 3), scale(emit, 0.1))
+  const behind = subtract(r.positionRange.slice(0, 3), scale(emit, 0.1))
   const front = add(r.positionRange.slice(0, 3), scale(emit, 0.5))
   assert.equal(tileLightWeight(rect, r, tileBox(behind, 100)), 0)
   const lit = tileLightWeight(rect, r, tileBox(front, 1e-3))
@@ -252,7 +251,7 @@ test('a light whose factor on the indirect lighting is not above 0 is no candida
     const r = recordOf(light)
     const P = add(
       r.positionRange.slice(0, 3),
-      scale(unit([0.3, 0.5, 0.8]), 0.2 * r.positionRange[3]),
+      scale(unitOf([0.3, 0.5, 0.8]), 0.2 * r.positionRange[3]),
     )
     const box = tileBox(P, 1e-3)
     const none = recordOf({ ...light, indirectLightingIntensity: 0 })

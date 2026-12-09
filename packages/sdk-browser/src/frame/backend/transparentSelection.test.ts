@@ -4,7 +4,15 @@ import * as G from '../../scene/host/graph/graph.fixture.ts'
 import { installGpuGlobals, transparentDraws } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { backendOf, quadScene, camera, quadBackend } from './testScenes.fixture.ts'
+import {
+  backendOf,
+  quadScene,
+  camera,
+  quadBackend,
+  disposeQuadRun,
+  imageAfterReadback,
+  transparentTriangles,
+} from './testScenes.fixture.ts'
 import type { PageMesh } from '../../geometry/pages/pageMesh.ts'
 import type { Engine } from '../../session/engine/types.ts'
 import { settledImage } from './settledImage.fixture.ts'
@@ -24,9 +32,7 @@ test('a host diagnostic exception cannot break GPU initialization or rendering',
     backend.render(camera())
     assert.equal(backend.metrics().submittedTriangles, 2)
   } finally {
-    backend.dispose()
-    fixture.geometry.dispose()
-    fixture.material.dispose()
+    disposeQuadRun(backend, fixture)
   }
 })
 
@@ -85,14 +91,12 @@ test('transparent frustum selection preserves intersections and transformed boun
       const actual = transparentDraws(draws)
       assert.equal(actual.length, 1, item.name + ' actual GPU commands, encoded as in view')
       assert.equal(
-        actual.reduce((sum, draw) => sum + ((draw.instanceCount ?? 0) * draw.vertexCount) / 3, 0),
+        transparentTriangles(draws),
         item.visible ? 4 : 0,
         item.name + ' triangles actually drawn',
       )
     } finally {
-      backend.dispose()
-      fixture.geometry.dispose()
-      fixture.material.dispose()
+      disposeQuadRun(backend, fixture)
     }
   }
 })
@@ -106,22 +110,13 @@ test('transparent selection follows each camera without retaining an old rejecte
     ...fixture,
     gpuDevice: device,
   })
-  // Triangles the last image actually drew: the plan is the same from one image to the next,
-  // only the instance count the cut writes changes.
-  const dessines = () => {
-    const image = transparentDraws(draws.splice(0, draws.length))
-    return image.reduce((sum, draw) => sum + ((draw.instanceCount ?? 0) * draw.vertexCount) / 3, 0)
-  }
+  // Triangles the last image actually drew.
+  const dessines = () => transparentTriangles(draws)
   try {
     await backend.prepare()
     const cam = camera()
     // Each view's image after its cut's readback: the counts are the GPU's.
-    const image = async () => {
-      backend.render(cam)
-      await backend.flush()
-      draws.length = 0
-      backend.render(cam)
-    }
+    const image = () => imageAfterReadback(backend, cam, draws)
     await image()
     assert.equal(backend.metrics().submittedTriangles, 2)
     assert.equal(dessines(), 2)
@@ -136,8 +131,6 @@ test('transparent selection follows each camera without retaining an old rejecte
     assert.equal(backend.metrics().transparentFrustumRejected, 0, 'no leftover reject list')
     assert.equal(dessines(), 2, 'the item comes back having lost nothing')
   } finally {
-    backend.dispose()
-    fixture.geometry.dispose()
-    fixture.material.dispose()
+    disposeQuadRun(backend, fixture)
   }
 })

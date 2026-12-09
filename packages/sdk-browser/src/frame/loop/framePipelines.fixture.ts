@@ -1,5 +1,5 @@
 // The runtime, census, class and graph-raster helpers the frame-pipeline tests share.
-import { keepWebgpuFrame } from './hold.ts'
+import { keptTwice } from './holdFrame.fixture.ts'
 import { startProgramsAhead } from './framePipelines.ts'
 import { settledRt } from './hold.fixture.ts'
 import { gatedDevice } from '../../lighting/deferred/gatedDevice.fixture.ts'
@@ -20,10 +20,7 @@ export function armed() {
   Object.assign(rt.gpu, { device: gpu.device })
   // The coplanar layers the session draws (`WebgpuVisState.drawLayerSlots`).
   Object.assign(rt.vis, { drawLayerSlots: 1 })
-  for (let i = 0; i < 2; i++) {
-    rt.run.frame++
-    keepWebgpuFrame(rt)
-  }
+  keptTwice(rt)
   return { ...gpu, rt }
 }
 

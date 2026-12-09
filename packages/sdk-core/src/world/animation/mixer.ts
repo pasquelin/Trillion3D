@@ -262,6 +262,11 @@ export class Action {
     this.#blendMode = mode
     this.mixer._wake()
   }
+  /** A setting of the rich update changed: asked where it is `on`, the mixer woken either way. */
+  #asked(on: unknown) {
+    if (on) askRich(this.mixer)
+    this.mixer._wake()
+  }
   /** The nodes it moves, each by name with every node under it: the upper body from `'spine'`;
    *  `null`, all of them. Its tracks on any
    *  other node count 0. Read again when another array is set, not when one is written in place. */
@@ -271,8 +276,7 @@ export class Action {
   set bones(bones: readonly string[] | null) {
     if (bones === this.#bones) return
     this.#bones = bones
-    if (bones) askRich(this.mixer)
-    this.mixer._wake()
+    this.#asked(bones)
   }
   /** A weight per track of its clip, in the clip's order, taking its weight on that track — a
    *  blend mask; `null`, 1 each. Read again when another array is set, as `bones`. */
@@ -282,8 +286,7 @@ export class Action {
   set trackWeights(weights: ArrayLike<number> | null) {
     if (weights === this.#trackWeights) return
     this.#trackWeights = weights
-    if (weights) askRich(this.mixer)
-    this.mixer._wake()
+    this.#asked(weights)
   }
   /** Whether the motion of its mixer's root bone (`Mixer.rootBone`) is taken out of its pose —
    *  the bone held at its clip's first key — and given to the mixer (`Mixer.rootMotion`). A normal
@@ -294,8 +297,7 @@ export class Action {
   set rootMotion(taken: boolean) {
     if (taken === this.#rootMotion) return
     this.#rootMotion = taken
-    if (taken) askRich(this.mixer)
-    this.mixer._wake()
+    this.#asked(taken)
   }
   /** How much this action counts, 0 to 1. A write that changes it asks its mixer a frame. */
   get weight() {

@@ -1,3 +1,4 @@
+import { OVER } from '../../materials/surface/materialBlending.ts'
 import type { GuideSet } from './guideSet.ts'
 import {
   GUIDE_CORNER_FLOATS,
@@ -6,7 +7,7 @@ import {
   type GuidePacking,
 } from './guidePack.ts'
 import { GUIDE_UNIFORM_FLOATS, GUIDE_WGSL, writeGuideView } from './guideShaders.ts'
-import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
 import {
   askedWhileLoading,
   swappedPipeline,
@@ -53,9 +54,9 @@ const CORNERS: GPUVertexBufferLayout = {
   ],
 }
 /** Over what is drawn, by its alpha: a translucent face. */
-const OVER: GPUBlendState = {
+const FACE_OVER: GPUBlendState = {
   color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha', operation: 'add' },
-  alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' },
+  alpha: OVER,
 }
 
 /** A way a guide is drawn: segments or `faces`, in the scene or in the `front`, opaque or
@@ -89,9 +90,9 @@ function guidePipeline(
     fragment: {
       module,
       entryPoint: front ? 'foregroundMain' : 'fragmentMain',
-      targets: [{ format: 'rgba8unorm', ...(blend ? { blend: OVER } : {}) }],
+      targets: [{ format: 'rgba8unorm', ...(blend ? { blend: FACE_OVER } : {}) }],
     },
-    primitive: { topology: 'triangle-list', cullMode: 'none' },
+    primitive: UNCULLED_TRIANGLES,
     // The foreground's own depth: its guides hide one another, nothing of the scene does; a
     // translucent face is hidden by the opaque ones in front of it, and hides none.
     depthStencil: front

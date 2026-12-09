@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/globals.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuDeviceLedger } from '../../../gpu/core/deviceLedger.ts'
-import { destroyRetired, openEncoder } from '../../../gpu/core/frameRetire.ts'
+import { givenBackWhole } from '../../../gpu/core/givenBack.fixture.ts'
 import { createCursorImprint } from './cursorImprint.ts'
 import { createRadianceProbes } from './radianceProbes.ts'
 import { createRadiosityProbes } from './radiosityProbes.ts'
@@ -23,15 +23,10 @@ test("a debug view's parts given back are retired, their bytes given back to the
     createRadiosityProbes(device),
     createCursorImprint(device),
   ]
-  const held = ledger.bytes
-  assert.ok(held > 0, 'the parts hold buffers and textures')
-  const room = ledger.room
-  const encoder = openEncoder(device, () => device.createCommandEncoder())
-  for (const part of parts) part.dispose(device)
-  assert.equal(ledger.room - room, held, 'every byte given back to the room at once')
-  assert.equal(ledger.bytes, held, 'still live while the image may name them')
-  destroyRetired(device, encoder)
-  assert.equal(ledger.bytes, 0, 'destroyed once no image may')
+  assert.ok(ledger.bytes > 0, 'the parts hold buffers and textures')
+  givenBackWhole(device, ledger, () => {
+    for (const part of parts) part.dispose(device)
+  })
 })
 
 test('a part given back where the session holds no device is destroyed at once', () => {

@@ -6,11 +6,12 @@
 // images drawn and flushed under a camera that slides, so none is a still view's. For the sorted
 // translucency module's tests.
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
-import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { BACKEND, madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { BLEND_SAMPLED_TEXTURES_ALL } from '../../gpu/core/stageLimits.fixture.ts'
 import { disposeQuadRun, quadScene } from '../../frame/backend/testScenes.fixture.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
+import { drawnUnder } from '../../frame/slots/passSlot.fixture.ts'
 import { createWebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { webgpuPagesEngine } from '../../frame/backend/pages.ts'
 import type { EngineContext } from '../../session/engine/types.ts'
@@ -73,20 +74,13 @@ export function sortedSession(context: Partial<EngineContext> = {}) {
     /** The collect passes the device recorded so far: one an image that sorted. */
     collected: () => gpu.commands.filter((command) => command === COLLECT_COMMAND).length,
     /** The sorting's buffers the device made and has not destroyed. */
-    alive: () =>
-      gpu.buffers.filter((buffer) => heldLabel(buffer.label) && !gpu.destroyed.includes(buffer))
-        .length,
+    alive: () => madeAlive(gpu, heldLabel, gpu.buffers).length,
     /** Whether the session's blend programs hold the stage that collects. */
     collects: () => !!rt.vis.blendPipelines?.oit,
     /** The compiles the frames wait for, by label, on the session's own handle of the device. */
     waitedFor: () => heldCompiles(rt.gpu.device),
     /** `count` images drawn and flushed, the camera a step further along X at each. */
-    async draw(count: number) {
-      for (let image = 0; image < count; image++) {
-        backend.render(cameraAt(++shown * 0.01, 5))
-        await backend.flush()
-      }
-    },
+    draw: (count: number) => drawnUnder(backend, count, () => cameraAt(++shown * 0.01, 5)),
     close: () => disposeQuadRun(backend, fixture),
   }
 }

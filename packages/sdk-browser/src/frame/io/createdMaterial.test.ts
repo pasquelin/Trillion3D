@@ -13,7 +13,7 @@ import {
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { backendOf, quadScene, camera } from '../backend/testScenes.fixture.ts'
+import { backendOf, quadScene, camera, disposeQuadRun } from '../backend/testScenes.fixture.ts'
 import { createExplorerMaterialApi } from '../../api/materialApi.ts'
 import { PAGE_INFO } from '../../visibility/pageInfo.ts'
 import { materialRecordsSent } from '../../materials/table/materialRecordsSent.fixture.ts'
@@ -57,11 +57,7 @@ function openQuad(edit: (fixture: ReturnType<typeof quadScene>) => void = () => 
       coloured: drawn.every((base) => (ints[base + PAGE_INFO.at.flags] & FLAG_HAS_COLOR) !== 0),
     }
   }
-  const close = () => {
-    backend.dispose()
-    fixture.geometry.dispose()
-    fixture.material.dispose()
-  }
+  const close = () => disposeQuadRun(backend, fixture)
   return { api, backend, rows, close }
 }
 

@@ -19,6 +19,7 @@ import {
   settle,
   setup,
   type Setup,
+  tablesMade,
 } from './objectShadowPublish.fixture.ts'
 
 installGpuGlobals()
@@ -245,15 +246,13 @@ test('a table grown ahead and refused is said, and the table the records then ne
 test('the first table is made ahead once the scene holds a caster: the first image with records waits for nothing', async () => {
   const s = setup('texture', 1)
   try {
-    const tables = () =>
-      (s.created as { label?: string }[]).filter(({ label }) => label?.endsWith('packed table'))
     castingScene(s, false)
     assert.ok(objectShadowReadResources(s.rt, s.device), 'the stand-ins, no caster yet')
-    assert.equal(tables().length, 0, 'no caster, no table')
+    assert.equal(tablesMade(s).length, 0, 'no caster, no table')
     castingScene(s, true)
     nextFrame(s)
     objectShadowReadResources(s.rt, s.device)
-    assert.equal(tables().length, 1, 'asked ahead')
+    assert.equal(tablesMade(s).length, 1, 'asked ahead')
     assert.equal(objectShadowTableAwaited(s.rt), undefined, 'no image waits for it')
     await settle()
     nextFrame(s)

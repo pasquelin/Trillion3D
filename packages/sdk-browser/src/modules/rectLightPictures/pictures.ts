@@ -1,3 +1,4 @@
+import { mipCount } from '../../../../math/src/scalar/integers.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { fullscreenDescriptor, preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
@@ -40,10 +41,6 @@ export const pictureProgram = oncePerDevice((device: GPUDevice) => {
   )
 })
 
-/** The mip levels of a picture of `width` by `height`: down to one texel. */
-const pictureMipCount = (width: number, height: number) =>
-  Math.floor(Math.log2(Math.max(width, height))) + 1
-
 /** A host picture as the device holds it from image to image: a texture of its size with its whole
  *  mip chain, the copy of the picture into its first level, the passes and groups that draw each
  *  level from the one above, and the group the add pass reads it through. */
@@ -76,7 +73,7 @@ export const heldPictures = (): Pictures => ({ held: new Map(), update: 0 })
 /** The texture of `image`, its mip chain's passes and groups and its copy's records. */
 function makePicture(device: GPUDevice, image: HostImage): HeldPicture {
   const { width, height } = image
-  const count = pictureMipCount(width, height)
+  const count = mipCount(Math.max(width, height))
   const texture = device.createTexture({
     label: 'Trillion3D rect light picture',
     size: { width, height },

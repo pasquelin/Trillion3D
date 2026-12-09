@@ -20,11 +20,7 @@ import { rasterVisibilityIds } from '../../bench/oracles/browser/cpu-image/raste
 import { boxCenter } from '../../packages/math/src/geometry/box.ts'
 
 export function cameraAt(z = 5, near = 0.1) {
-  const cam = G.perspectiveCamera(55, 1, near, 100)
-  cam.position.z = z
-  cam.lookAt(0, 0, 0)
-  cam.updateMatrixWorld()
-  return cam
+  return G.aimed(G.perspectiveCamera(55, 1, near, 100), [0, 0, z])
 }
 
 export function quad(

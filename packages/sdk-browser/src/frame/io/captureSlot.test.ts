@@ -5,17 +5,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { CAUSE } from '../../diagnostic/why/names.ts'
+import { tellingGate } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { createWebgpuCaptureState } from '../backend/state/capture.ts'
 import { captureSlotFree, captureSlotFreed } from './captureSlot.ts'
 
 /** A runtime's capture state and a gate that writes down the causes it is asked. */
 function slot() {
-  const asked: number[] = []
-  const rt = {
-    capture: createWebgpuCaptureState(),
-    run: { gate: { resourcesChanged: (cause: number) => void asked.push(cause) } },
-  }
-  return { rt, asked }
+  const gate = tellingGate()
+  const rt = { capture: createWebgpuCaptureState(), run: { gate } }
+  return { rt, asked: gate.told }
 }
 
 test('a capture due while a surface capture is kept waits; its release draws the views once, then nothing', () => {

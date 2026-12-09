@@ -1,6 +1,5 @@
 // The reflections' last filter of one pixel (`bilateralTop`, run in JavaScript by `shaderRun`) on a field of neighbours the test
 // writes. The texels are told by the functions that read them (`texelRadiance`, …), the surface by the targets' readers.
-import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { REFLECTION_BILATERAL_WGSL } from './bilateralWgsl.ts'
@@ -37,6 +36,12 @@ export interface Field {
 const COORD = [32, 16]
 /** The resolved pixels, the texels a hit's distance is read from. */
 const RESOLVED = {}
+/** The tap `k` of `taps` round the pixel (`reflectionReuseTap`), unturned by any seed: at 0.9 of the radius, `k / taps` of a turn on. */
+export const ringTap = (k: number, taps: number) => [
+  0.9 * Math.cos((2 * Math.PI * k) / taps),
+  0.9 * Math.sin((2 * Math.PI * k) / taps),
+]
+
 /** What the pixel (32, 16), 10 m deep, facing the eye, reflects of the field `f` (its red). */
 export const filtered = (f: Field) => {
   const run = shaderRun<{
@@ -73,10 +78,8 @@ export const filtered = (f: Field) => {
     historyCount: (t: number[]) => t[3],
     reflectionDenoised: (c: number[]) => c,
     reflectionLinear: (c: number[]) => c,
-    // Eight taps at 0.9 of the radius, round the pixel.
     reflectionReuseSeed: () => [0, 0],
-    reflectionReuseTap: (k: number, taps: number) =>
-      f.tap ?? [0.9 * Math.cos((2 * Math.PI * k) / taps), 0.9 * Math.sin((2 * Math.PI * k) / taps)],
+    reflectionReuseTap: (k: number, taps: number) => f.tap ?? ringTap(k, taps),
   })
   const own = {
     P: [0, 0, 10],
@@ -87,8 +90,6 @@ export const filtered = (f: Field) => {
   }
   return run.bilateralTop(COORD, own, f.own, 0)[0]!
 }
-export const near = (a: number, b: number, what: string, tolerance = 1e-4) =>
-  assert.ok(Math.abs(a - b) < tolerance, `${what}: ${a} against ${b}`)
 
 /** A history of radiance `radiance`, its spread `spread`, `count` images held. */
 export const history = (radiance: number, spread: number, count: number): Texel => [
@@ -97,3 +98,17 @@ export const history = (radiance: number, spread: number, count: number): Texel 
   radiance * radiance + spread * spread,
   count,
 ]
+
+/** A pixel whose history holds `count` images, its spread `spread` (none: quiet), its neighbours twice as bright: what it reflects
+ *  and how many neighbours it read. */
+export function reflected(rough: number, count: number, spread = 0, more: object = {}) {
+  const read: number[][] = []
+  const value = filtered({
+    own: history(0.5, spread, count),
+    other: history(2, 0, 12),
+    rough,
+    read,
+    ...more,
+  })
+  return { value, reads: read.length }
+}

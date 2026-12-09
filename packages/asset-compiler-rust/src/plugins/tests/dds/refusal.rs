@@ -3,7 +3,7 @@
 //! back on its white, and the manifest counts the reason. Each refusal is checked by its reason
 //! code.
 use super::super::super::image as registry;
-use super::super::fixture;
+use super::super::{fixture, patched};
 use super::{bytes, MAX_ALLOC, ORDER, SIDE};
 
 /// Absolute offsets of the fields these cases later modify, magic number included.
@@ -11,11 +11,6 @@ const DEPTH: usize = 24;
 const CAPS2: usize = 112;
 const ARRAY_SIZE: usize = 140;
 const MISC_FLAGS_2: usize = 144;
-
-fn patched(mut file: Vec<u8>, at: usize, value: u32) -> Vec<u8> {
-    file[at..at + 4].copy_from_slice(&value.to_le_bytes());
-    file
-}
 
 fn dxt1(payload: &[u8], levels: u32) -> Vec<u8> {
     bytes::container(bytes::fourcc_format(b"DXT1"), SIDE, SIDE, levels, payload)

@@ -36,6 +36,18 @@ test('a receiver with no subsurface, or a trace that was not shadowed, is left a
   assert.deepEqual(pagedShadowSubsurfaceShadow(none, info(0.5)), none)
 })
 
+/** That four rays, `missed` of them missing, the occluder `distance` away, leave `receiver` the light a
+ *  material of `density` (per centimetre) lets through, plus the share missed, squared. */
+function letsThrough(receiver: Info, density: number, distance: number, missed: number) {
+  const r = pagedShadowSubsurfaceShadow(
+    { shadowFactor: missed, rayCount: 4, occluderDistance: distance },
+    receiver,
+  )
+  const transmission = Math.min(1, Math.exp(-distance * PAGED_SHADOW_CM_PER_UNIT * density))
+  const through = transmission + (1 - transmission) * missed
+  return Math.abs(r.shadowFactor - through * through) < 1e-5
+}
+
 test('the light through the material follows the distance, the opacity and the share missed', () => {
   for (const [opacity, distance, missed] of [
     [0.5, 0.01, 0],
@@ -43,14 +55,8 @@ test('the light through the material follows the distance, the opacity and the s
     [0.99, 0.05, 0.5],
     [0.1, 1, 0],
   ]) {
-    const r = pagedShadowSubsurfaceShadow(
-      { shadowFactor: missed, rayCount: 4, occluderDistance: distance },
-      info(opacity),
-    )
     const density = -0.05 * Math.log(1 - opacity)
-    const transmission = Math.min(1, Math.exp(-distance * PAGED_SHADOW_CM_PER_UNIT * density))
-    const through = transmission + (1 - transmission) * missed
-    assert.ok(Math.abs(r.shadowFactor - through * through) < 1e-5, `${opacity} ${distance}`)
+    assert.ok(letsThrough(info(opacity), density, distance, missed), `${opacity} ${distance}`)
   }
 })
 
@@ -61,12 +67,7 @@ test('a toon receiver lets through the light its profile’s extinction leaves o
     [0.5, 0.05, 0.5],
     [0, 1, 0],
   ]) {
-    const r = pagedShadowSubsurfaceShadow(
-      { shadowFactor: missed, rayCount: 4, occluderDistance: distance },
-      { ...info(0), toon: true, extinction },
-    )
-    const transmission = Math.min(1, Math.exp(-distance * PAGED_SHADOW_CM_PER_UNIT * extinction))
-    const through = transmission + (1 - transmission) * missed
-    assert.ok(Math.abs(r.shadowFactor - through * through) < 1e-5, `${extinction} ${distance}`)
+    const toon = { ...info(0), toon: true, extinction }
+    assert.ok(letsThrough(toon, extinction, distance, missed), `${extinction} ${distance}`)
   }
 })

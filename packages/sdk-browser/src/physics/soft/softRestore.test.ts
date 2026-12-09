@@ -12,7 +12,7 @@ import { softBodyOf } from '../../../../sdk-core/src/physics/soft/softBody.ts'
 
 import { softSettings } from '../../../../sdk-core/src/physics/soft/softSettings.ts'
 import { events } from '../module.fixture.ts'
-import { addSoft, at, BOX, CLOTH, softWorld, stepped } from './soft.fixture.ts'
+import { addSoft, at, BOX, CLOTH, clothRow, softWorld, stepped } from './soft.fixture.ts'
 import { FLAT, body } from '../records.fixture.ts'
 
 /** A 0.3 m ball whose gas is asked `pressure` Pa (no page gives it so much: its skin cannot hold
@@ -73,8 +73,7 @@ test('a soft body passes through the static body its pins hang inside; laid on o
   const writer = new CommandWriter()
   writer.add({ ...body(BOX, 0, 3, 0.25, FLAG.events) })
   jolt.step(writer.take(), 0)
-  const row = (r: number) => Array.from({ length: 11 }, (_, i) => r * 11 + i)
-  const hung = addSoft(jolt, plane(1, 1, 10, 10), { type: 'cloth', pins: row(5) }, [0, 3, 0], {
+  const hung = addSoft(jolt, plane(1, 1, 10, 10), { type: 'cloth', pins: clothRow(5) }, [0, 3, 0], {
     ...{ quaternion: FLAT, linearDamping: SOFT_DAMPING },
   })
   writer.flags(CLOTH & BODY_INDEX, FLAG.events)
@@ -97,9 +96,15 @@ test('a soft body passes through the static body its pins hang inside; laid on o
   const table = await softWorld()
   writer.add({ ...body(BOX, 0, 0.5, 0.5), size: [1, 0.5, 1] })
   table.step(writer.take(), 0)
-  const laid = addSoft(table, plane(1, 1, 10, 10), { type: 'cloth', pins: row(5) }, [0, 1, 0], {
-    ...{ quaternion: FLAT, linearDamping: SOFT_DAMPING },
-  })
+  const laid = addSoft(
+    table,
+    plane(1, 1, 10, 10),
+    { type: 'cloth', pins: clothRow(5) },
+    [0, 1, 0],
+    {
+      ...{ quaternion: FLAT, linearDamping: SOFT_DAMPING },
+    },
+  )
   for (const { vertices } of stepped(table, laid, 2))
     if (vertices)
       for (let v = 2; v < vertices.length; v += 3)

@@ -9,6 +9,7 @@ import { preparedComputeStage } from '../../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { createReadbackRing, type ReadbackRing } from '../../../gpu/core/readbackRing.ts'
 import { retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
+import { disposeStatsHeld, statsHeldSubmitted } from '../../shadows/pagedShadow/debug/statsHeld.ts'
 import { globalFieldStatsAsked } from '../../../modules/instruments/engine.ts'
 import { globalReadLayoutEntries } from '../view.ts'
 import {
@@ -107,15 +108,12 @@ function stateOf(rt: Pick<WebgpuPagesRuntime, 'run'>, device: GPUDevice) {
  *  image that may still name it; whether it held them. */
 export function disposePageStats(rt: Pick<WebgpuPagesRuntime, 'gpu'>) {
   const state = states.get(rt)
-  if (!state) return false
-  state.overlay.dispose(rt.gpu.device)
-  state.ring.destroy()
-  retireOrDestroy(rt.gpu.device, state.stats)
-  return states.delete(rt)
+  if (state) retireOrDestroy(rt.gpu.device, state.stats)
+  return disposeStatsHeld(states, rt)
 }
 
 /** After the frame's submit: the copy of the words, which lands a few frames late. */
-export const pageStatsSubmitted = (rt: object) => states.get(rt)?.ring.submitted()
+export const pageStatsSubmitted = (rt: object) => statsHeldSubmitted(states, rt)
 
 /**
  * THE GLOBAL FIELD'S PAGE STATISTICS (`worldFieldDebugShowStats`), written over the display image once the field is updated: the pages of the clipmaps in use

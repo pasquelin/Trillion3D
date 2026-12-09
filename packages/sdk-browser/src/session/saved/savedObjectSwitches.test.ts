@@ -55,47 +55,42 @@ test('a light’s temperature, fall-off and shares, and a sun’s disk tint and 
   assert.deepEqual(again.toJSON(), saved)
 })
 
-test('an object that lets the contact shadow rays through is saved with the world, one that stops them saves nothing of it', async () => {
-  const scene = sceneWithLoads([])
-  const ghost = object.mesh(geometry.box(1, 1, 1))
-  ghost.name = 'ghost'
-  ghost.castContactShadow = false
-  const floor = object.mesh(geometry.box(1, 1, 1))
-  floor.name = 'floor'
-  scene.add(ghost, floor)
-  const saved = JSON.parse(JSON.stringify(scene.toJSON()))
-  const [savedGhost, savedFloor] = saved.children
-  assert.equal(savedGhost.castContactShadow, false)
-  assert.equal('castContactShadow' in savedFloor, false, 'the default is not written')
-  const again = sceneWithLoads([])
-  await again.fromJSON(saved)
-  assert.deepEqual(
-    again.children.map((child: { castContactShadow: boolean }) => child.castContactShadow),
-    [false, true],
-  )
-})
+/** The object switches saved alone, each where an object leaves its default: its name, its key,
+ *  and the value the first object is given — the second keeps the default, the other one. */
+const ONE_SWITCH = [
+  {
+    name: 'an object that lets the contact shadow rays through is saved with the world, one that stops them saves nothing of it',
+    key: 'castContactShadow',
+    given: false,
+  },
+  {
+    name: 'an object that leaves the distance fields’ scene is saved with the world, one that is in it saves nothing of it',
+    key: 'affectDistanceFieldLighting',
+    given: false,
+  },
+  {
+    name: 'an object held out of the image’s alpha is saved with the world, one that is not saves nothing of it',
+    key: 'holdout',
+    given: true,
+  },
+] as const
 
-test('an object that leaves the distance fields’ scene is saved with the world, one that is in it saves nothing of it', async () => {
-  const scene = sceneWithLoads([])
-  const out = object.mesh(geometry.box(1, 1, 1))
-  out.affectDistanceFieldLighting = false
-  scene.add(out, object.mesh(geometry.box(1, 1, 1)))
-  const saved = JSON.parse(JSON.stringify(scene.toJSON()))
-  assert.equal(saved.children[0].affectDistanceFieldLighting, false)
-  assert.equal(
-    'affectDistanceFieldLighting' in saved.children[1],
-    false,
-    'the default is not written',
-  )
-  const again = sceneWithLoads([])
-  await again.fromJSON(saved)
-  assert.deepEqual(
-    again.children.map(
-      (child: { affectDistanceFieldLighting: boolean }) => child.affectDistanceFieldLighting,
-    ),
-    [false, true],
-  )
-})
+for (const { name, key, given } of ONE_SWITCH)
+  test(name, async () => {
+    const scene = sceneWithLoads([])
+    const set = object.mesh(geometry.box(1, 1, 1))
+    ;(set as unknown as Record<string, boolean>)[key] = given
+    scene.add(set, object.mesh(geometry.box(1, 1, 1)))
+    const saved = JSON.parse(JSON.stringify(scene.toJSON()))
+    assert.equal(saved.children[0][key], given)
+    assert.equal(key in saved.children[1], false, 'the default is not written')
+    const again = sceneWithLoads([])
+    await again.fromJSON(saved)
+    assert.deepEqual(
+      again.children.map((child) => (child as unknown as Record<string, boolean>)[key]),
+      [given, !given],
+    )
+  })
 
 test('an object’s light groups and owner switches, and a light’s channels, are saved with the world, the defaults not written', async () => {
   const scene = sceneWithLoads([])
@@ -148,24 +143,4 @@ test('a node given a saved switch it refuses keeps every switch it had, the firs
       RangeError,
     )
   assert.deepEqual(offsetSwitchesSet(node), before, 'a refused set writes none of its switches')
-})
-
-test('an object held out of the image’s alpha is saved with the world, one that is not saves nothing of it', async () => {
-  const scene = sceneWithLoads([])
-  const wall = object.mesh(geometry.box(1, 1, 1))
-  wall.name = 'wall'
-  wall.holdout = true
-  const floor = object.mesh(geometry.box(1, 1, 1))
-  floor.name = 'floor'
-  scene.add(wall, floor)
-  const saved = JSON.parse(JSON.stringify(scene.toJSON()))
-  const [savedWall, savedFloor] = saved.children
-  assert.equal(savedWall.holdout, true)
-  assert.equal('holdout' in savedFloor, false)
-  const again = sceneWithLoads([])
-  await again.fromJSON(saved)
-  assert.deepEqual(
-    again.children.map((child: { holdout: boolean }) => child.holdout),
-    [true, false],
-  )
 })

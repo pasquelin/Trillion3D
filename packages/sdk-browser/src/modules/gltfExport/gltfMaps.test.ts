@@ -2,26 +2,21 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Scene } from '../../session/world/scene.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
-import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { Geometry } from '../../../../sdk-core/src/world/geometry/geometry.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
-import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import { BufferAttribute } from '../../../../sdk-core/src/world/buffer/attribute.ts'
-import { decodePng } from '../../../../sdk-node/src/image/png.mts'
 import type { GltfDocument } from './document.ts'
-import { accessorValues, readGlb } from './glb.fixture.ts'
+import { accessorValues, exported, pictureOf, readGlb } from './glb.fixture.ts'
 import { texture } from '../../materials/live/index.ts'
 import { textureRgba } from '../../materials/texture/rawTexels.ts'
+import { patternBytes } from '../../../../../tests/kit/device/patternImage.ts'
 
 /** The texel at column `x`, row `y` from the top of the pictures below: red, green, blue apart. */
 const texel = (x: number, y: number) => [10 * x + y, 100 + 10 * x + y, 200 - 10 * x - y, 255]
 /** A `width` × `height` picture in memory of `texel`s, sampled flipped or not. */
 function picture(width: number, height: number, flipY: boolean) {
-  const data = new Uint8Array(width * height * 4)
-  for (let y = 0; y < height; y++)
-    for (let x = 0; x < width; x++) data.set(texel(x, y), (y * width + x) * 4)
-  const t = new Texture({ data, width, height }, 'data', 'rgba')
+  const t = new Texture({ data: patternBytes(width, height, texel), width, height }, 'data', 'rgba')
   t.flipY = flipY
   return t
 }
@@ -31,18 +26,8 @@ const sampled = (t: Texture, x: number, y: number, c: number) =>
   texel(x, t.flipY ? t.height - 1 - y : y)[c]
 
 /** The decoded picture of texture `rank` of `json`. */
-function pictureOf(json: GltfDocument, bin: Uint8Array, rank: number) {
-  const view = json.bufferViews![json.images![json.textures![rank].source].bufferView!]
-  return decodePng(bin.subarray(view.byteOffset, view.byteOffset + view.byteLength))
-}
-
-/** The document of one box per material of `worn`, and what the export skipped. */
-async function exported(...worn: Material[]) {
-  const scene = new Scene()
-  for (const m of worn) scene.add(object.mesh(geometry.box(1, 1, 1), m))
-  const { glb, skipped } = await scene.exportGlb()
-  return { ...readGlb(glb), skipped }
-}
+const textureOf = (json: GltfDocument, bin: Uint8Array, rank: number) =>
+  pictureOf(json, bin, json.textures![rank].source)
 
 test('a metalness or a roughness map alone, or two pictures, are packed: green roughness, blue metalness, white where none', async () => {
   const rough = picture(3, 2, true),
@@ -66,7 +51,7 @@ test('a metalness or a roughness map alone, or two pictures, are packed: green r
   ] as const
   cases.forEach(([r, m], i) => {
     const { pbrMetallicRoughness } = json.materials![i] as Record<string, any>
-    const { rgba, width, height } = pictureOf(
+    const { rgba, width, height } = textureOf(
       json,
       bin,
       pbrMetallicRoughness.metallicRoughnessTexture.index,
@@ -103,7 +88,7 @@ test('two maps of other sizes or read otherwise cannot share a picture: the roug
   )
   cases.forEach(([r], i) => {
     const { pbrMetallicRoughness } = json.materials![i] as Record<string, any>
-    const { rgba } = pictureOf(json, bin, pbrMetallicRoughness.metallicRoughnessTexture.index)
+    const { rgba } = textureOf(json, bin, pbrMetallicRoughness.metallicRoughnessTexture.index)
     const blue = Array.from({ length: 4 }, (_, p) => rgba[p * 4 + 2])
     const green = Array.from({ length: 4 }, (_, p) => rgba[p * 4 + 1])
     assert.deepEqual(blue, [255, 255, 255, 255], 'the metalness its factor alone')
@@ -164,7 +149,7 @@ test('grey and colour texels are written as grey and RGB PNGs, read back as the 
     const view = json.bufferViews![json.images![json.textures![rank].source].bufferView!]
     // The PNG's colour type, byte 25 of the file: 0 grey, 2 RGB.
     assert.equal(bin[view.byteOffset + 25], [0, 2][i], `map ${i}`)
-    assert.deepEqual([...pictureOf(json, bin, rank).rgba], [...textureRgba(map)!.data])
+    assert.deepEqual([...textureOf(json, bin, rank).rgba], [...textureRgba(map)!.data])
   })
 })
 

@@ -5,6 +5,7 @@
 // scene's, the scene's else, the layer then told astray.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { near } from '../../../../math/src/float/near.fixture.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { reprojectShader } from './reprojectWgsl.ts'
 import { rejectShadingShader } from './rejectionWgsl.ts'
@@ -95,14 +96,15 @@ function runIn<T extends Pick<Run, 'encodeVector'>>(
   return state.run
 }
 
+/** A layer's light holding a share of 0.8 of the pixel's perceptual luma: one that lets all through
+ *  (transmittance 1) over a scene of luma 0.04, adding 0.64. */
+const HOLDING = { layersAt: () => [0.64, 0.64, 0.64, 1], composedAt: () => [0.68, 0.68, 0.68] }
+
 /** A render texel's motion in pixels as a device vector, `y` up (`screenVelocity`). */
 const device = ([x, y]: number[]) => [(2 * x) / W, (-2 * y) / W]
+/** Asserts `actual` is `expected` to 7 decimals (`near`). */
 const close = (actual: number[], expected: number[], what: string) =>
-  assert.deepEqual(
-    actual.map((v) => +v.toFixed(7)),
-    expected.map((v) => +v.toFixed(7)),
-    what,
-  )
+  near(actual, expected, what, 1e-7)
 
 /** The scene behind: still but for an opaque car moving 12 pixels an image right, three texels right
  *  of the pane's texel (7, 7). */
@@ -114,8 +116,7 @@ test('in an image where nothing moves the history follows the dilated vector at 
     vectorAt: behind,
     offsetAt: () => [(3 * DISTORTION_SCALE) / W, 0, 0, 0],
     motionAt: () => [8, 0, 0, 0],
-    layersAt: () => [0.64, 0.64, 0.64, 1],
-    composedAt: () => [0.68, 0.68, 0.68],
+    ...HOLDING,
   })
   for (const n of [
     [7, 7],
@@ -150,14 +151,13 @@ test('through a refracting layer the history follows the scene the distortion mo
 test("a cabin moving 8 pixels an image over a still background is followed where its light holds the pixel, the background's motion where it does not", () => {
   // The layer's light holding a share of 0.8 of the pixel's perceptual luma, or of 0.2: a layer that
   // lets all through (transmittance 1) over a scene of luma 0.04, adding 0.64, or the reverse.
-  const holding = { layersAt: () => [0.64, 0.64, 0.64, 1], composedAt: () => [0.68, 0.68, 0.68] }
   const faint = { layersAt: () => [0.04, 0.04, 0.04, 1], composedAt: () => [0.68, 0.68, 0.68] }
   const cabin = (x: number, y: number) => (x === 7 && y === 7 ? [8, 0, 0, 0] : NONE())
   const held = followedIn({
     layers: [1, 0, 0, 0],
     vectorAt: () => [0, 0],
     motionAt: cabin,
-    ...holding,
+    ...HOLDING,
   })
   const followed = held.followedVector([7, 7])
   close(followed.vector, device([8, 0]), "the cabin's own motion")
@@ -183,8 +183,7 @@ test('where no layer drew a motion, a layer adding light there, the history keep
   // word on (a moving image) or off (a still one, or one that drew no motion).
   const smoke = {
     vectorAt: () => device([3, 0]),
-    layersAt: () => [0.64, 0.64, 0.64, 1],
-    composedAt: () => [0.68, 0.68, 0.68],
+    ...HOLDING,
   }
   const moving = followedIn({ layers: [1, 0, 0, 0], ...smoke }).followedVector([7, 7])
   const still = followedIn({ layers: [0, 0, 0, 0], ...smoke }).followedVector([7, 7])
@@ -201,8 +200,7 @@ test('a layer moving with the scene behind it is neither followed apart nor astr
     layers: [1, 0, 0, 0],
     vectorAt: () => device([8, 0]),
     motionAt: () => [8 + 1 / 128, 0, 0, 0],
-    layersAt: () => [0.64, 0.64, 0.64, 1],
-    composedAt: () => [0.68, 0.68, 0.68],
+    ...HOLDING,
   })
   const followed = run.followedVector([7, 7])
   close(followed.vector, run.decodeVector(run.encodeVector(device([8, 0]))), "the scene's")
@@ -219,13 +217,12 @@ test('the motion view shows how far the vector the history follows moves a pixel
         layers,
         vectorAt: () => [0, 0],
         motionAt: () => [8, 0, 0, 0],
-        layersAt: () => [0.64, 0.64, 0.64, 1],
-        composedAt: () => [0.68, 0.68, 0.68],
+        ...HOLDING,
       },
       wgslSource(rejectShadingShader('rgba8unorm')),
       ['analysisView'],
     ).analysisView(FIRST_ANALYSIS_VIEW + 3, [7, 7], 0, 0, 0, 0, 0, 0)[0]
-  assert.equal(+motion([1, 0, 0, 0]).toFixed(6), 0.5, "the cabin's 8 pixels of 16")
+  near(motion([1, 0, 0, 0]), 0.5, "the cabin's 8 pixels of 16", 1e-6)
   assert.ok(motion([0, 0, 0, 0]) < 0.01, 'where nothing moves, the still background')
   // On a grid of 2×2 the view's texel is a quad: the vector is its closest render texel's, the one
   // the rejection brings the quad's histories along (`quadClosest`).
@@ -269,14 +266,13 @@ test('a layer moving with the scene behind it at speed is not told apart by the 
   const probe = followedIn({ grid: GRID, layers: [0, 0, 0, 0], vectorAt: () => scene })
   const behind = (probe.decodeVector(probe.encodeVector(scene))[0] * GRID) / 2
   assert.ok(Math.abs(behind - 40) < 0.01, `the codec holds 40 pixels: ${behind}`)
-  const holding = { layersAt: () => [0.64, 0.64, 0.64, 1], composedAt: () => [0.68, 0.68, 0.68] }
   const at = (pixels: number) =>
     followedIn({
       grid: GRID,
       layers: [1, 0, 0, 0],
       vectorAt: () => scene,
       motionAt: () => [pixels, 0, 0, 0],
-      ...holding,
+      ...HOLDING,
     }).followedVector([7, 7])
   const rounded = at(behind + 1 / 32)
   assert.deepEqual([rounded.layered, rounded.astray], [false, false], "the store's step")

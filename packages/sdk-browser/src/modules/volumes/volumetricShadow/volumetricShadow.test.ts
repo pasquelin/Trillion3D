@@ -14,9 +14,8 @@ import {
   paddedTexels,
   volumetricShadowBytes,
 } from './volumetricShadowEncode.ts'
+import { wgslComputeEntries } from '../../../gpu/core/wgslBindings.fixture.ts'
 
-const entries = (text: string) =>
-  [...text.matchAll(/@compute @workgroup_size\([^)]*\)\s*fn (\w+)/g)].map((m) => m[1])
 const bindings = (text: string) => [...text.matchAll(/@binding\((\d+)\)/g)].map((m) => Number(m[1]))
 
 test('the parameters are laid out as the kernels read them', () => {
@@ -60,7 +59,7 @@ test('each kernel text declares its entry point over the bindings its layout lis
     [ADAPTIVE_VOLUME_SHADOW_COMBINE_WGSL, 'combineVolumetricShadowMaps', [0, 1, 2, 3]],
   ]
   for (const [text, name, ids] of cases) {
-    assert.deepEqual(entries(text), [name])
+    assert.deepEqual(wgslComputeEntries(text), [name])
     assert.deepEqual(bindings(text), ids, name)
     assert.equal(text.includes('`'), false, name)
   }

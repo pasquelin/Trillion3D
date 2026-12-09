@@ -3,7 +3,9 @@ import assert from 'node:assert/strict'
 import { composeAffine2, normalMatrix3 } from './matrix3.ts'
 import { linearPartDeterminant } from './matrix4.ts'
 import { lcgRandom } from '../sequence/random.ts'
-import { dotVector3 } from '../vector/vector.ts'
+import { applyMatrix3Vector3, dotVector3 } from '../vector/vector.ts'
+import { near } from '../float/near.fixture.ts'
+import { affinePoint } from './matrix3.fixture.ts'
 
 test('normalMatrix3: affine identity block yields the 3×3 identity', () => {
   const m = Float64Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 5, 6, 7, 1])
@@ -61,12 +63,8 @@ test('normalMatrix3: rank 2, several distinct vertex normals all land on the fac
     [-0.2, 0.9, 0.4],
   ]
   for (const [x, y, z] of normalsLocal) {
-    const rendered: [number, number, number] = [
-      n[0] * x + n[3] * y + n[6] * z,
-      n[1] * x + n[4] * y + n[7] * z,
-      n[2] * x + n[5] * y + n[8] * z,
-    ]
-    const norm = Math.hypot(...rendered)
+    const rendered = applyMatrix3Vector3([0, 0, 0], n, x, y, z)
+    const norm = Math.hypot(rendered[0], rendered[1], rendered[2])
     assert.ok(norm > 0, `vertex normal (${x},${y},${z}): yielded zero, ${rendered}`)
     assert.deepEqual(
       [rendered[0] / norm, rendered[1] / norm, rendered[2] / norm],
@@ -118,11 +116,7 @@ test('normalMatrix3: preserves normal/tangent perpendicularity under shear', () 
   const tangentObject: [number, number, number] = [1, 0, 0]
   assert.equal(dotVector3(normalObject, tangentObject), 0)
   const n = normalMatrix3(new Float64Array(9), m)
-  const normalWorld: [number, number, number] = [
-    n[0] * normalObject[0] + n[3] * normalObject[1] + n[6] * normalObject[2],
-    n[1] * normalObject[0] + n[4] * normalObject[1] + n[7] * normalObject[2],
-    n[2] * normalObject[0] + n[5] * normalObject[1] + n[8] * normalObject[2],
-  ]
+  const normalWorld = applyMatrix3Vector3([0, 0, 0], n, ...normalObject)
   const tangentWorld: [number, number, number] = [
     m[0] * tangentObject[0] + m[4] * tangentObject[1] + m[8] * tangentObject[2],
     m[1] * tangentObject[0] + m[5] * tangentObject[1] + m[9] * tangentObject[2],
@@ -133,7 +127,7 @@ test('normalMatrix3: preserves normal/tangent perpendicularity under shear', () 
 
 test('composeAffine2: a point is turned by -rotation, scaled, then slid; zero rotation keeps -0 terms', () => {
   const m = composeAffine2(new Float64Array(9), { x: 0.25, y: -0.5 }, { x: 2, y: 3 }, Math.PI / 2)
-  const at = (u: number, v: number) => [m[0] * u + m[3] * v + m[6], m[1] * u + m[4] * v + m[7]]
+  const at = (u: number, v: number) => affinePoint(m, u, v)
   const [x, y] = at(1, 0)
   assert.ok(Math.abs(x - 0.25) < 1e-12 && Math.abs(y - -3.5) < 1e-12)
   assert.deepEqual([m[2], m[5], m[8]], [0, 0, 1])
@@ -149,11 +143,10 @@ test('composeAffine2 scaling first: a point is scaled, turned by -rotation, then
     Math.PI / 2,
     true,
   )
-  const at = (u: number, v: number) => [m[0] * u + m[3] * v + m[6], m[1] * u + m[4] * v + m[7]]
-  const near = (got: number[], want: number[]) => got.every((x, k) => Math.abs(x - want[k]) < 1e-12)
+  const at = (u: number, v: number) => affinePoint(m, u, v)
   // (1, 0) → (2, 0) → (0, −2) → (0.25, −2.5); (0, 1) → (0, 3) → (3, 0) → (3.25, −0.5).
-  assert.ok(near(at(1, 0), [0.25, -2.5]), `${at(1, 0)}`)
-  assert.ok(near(at(0, 1), [3.25, -0.5]), `${at(0, 1)}`)
+  near(at(1, 0), [0.25, -2.5], 'at (1, 0)', 1e-12)
+  near(at(0, 1), [3.25, -0.5], 'at (0, 1)', 1e-12)
   const plain = composeAffine2(new Float64Array(9), { x: 0, y: 0 }, { x: 1, y: 1 }, 0, true)
   assert.ok(Object.is(plain[1], -0), 'the same -0 term')
 })

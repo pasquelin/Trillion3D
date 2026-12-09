@@ -8,14 +8,13 @@
 // The walk that tells a copy whole goes on from frame to frame in the set that awaits it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { setTimeout as pause } from 'node:timers/promises'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { families } from '../host/families.ts'
 import { compiledModel, modelOfSources } from './models/compiledModel.fixture.ts'
 import { drawingModel, handedOn, joinedIn, pageFrames } from './replaced.fixture.ts'
-
-const pause = (ms: number) => new Promise((settle) => setTimeout(settle, ms))
 
 test('a model of cells replaced lets its cells go in the write that draws its copy', async (t) => {
   const { world, model, draws } = await drawingModel(t, () => compiledModel(t, 'kinetic-garden'))

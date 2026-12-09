@@ -5,15 +5,11 @@ import assert from 'node:assert/strict'
 import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import { OBJECT_FLAGS as F } from './layout.ts'
 import { createObjectTracker, type TrackedRoot } from './objectTracker.ts'
-import { atlas, field, IDENTITY, tracked, type Root } from './objectTracker.fixture.ts'
+import { atlas, field, IDENTITY, rootAt, tracked, type Root } from './objectTracker.fixture.ts'
 
 /** Roots at `count` places, the tracker that placed them, how many times it asked whether one moves. */
 function placedMany(count: number) {
-  const roots: Root[] = Array.from({ length: count }, (_, k) => {
-    const elements = new Float64Array(IDENTITY)
-    elements[12] = k * 10
-    return { mesh: 0, world: { elements }, worldAt: 0 }
-  })
+  const roots: Root[] = Array.from({ length: count }, (_, k) => rootAt(k * 10))
   const tracker = createObjectTracker(new Map([[0, [field]]]), atlas)
   const asked = { now: 0, moving: false }
   const moving = () => (asked.now++, asked.moving)

@@ -37,6 +37,20 @@ function galaxy(count = N) {
   return { scene, parent, rows, seats }
 }
 
+/** A galaxy of `count` composed by a session whose composer links as `link` says, and `apply()`,
+ *  its poses applied through that composer, each run written sent through `send`. */
+function composing(
+  count: number,
+  link: PoseComposer['link'],
+  send: Parameters<ReturnType<typeof createWorldPoses>['apply']>[3] = () => {},
+) {
+  const held = galaxy(count),
+    poses = createWorldPoses()
+  const composer: PoseComposer = { key: held.scene, epoch: 0, link }
+  const apply = () => poses.apply(held.scene, held.seats, noModels(), send, composer)
+  return { ...held, poses, composer, apply }
+}
+
 test('turning a parent of 12 000 composed rows sends one matrix and writes no row', () => {
   const { scene, parent, rows, seats } = galaxy()
   const poses = createWorldPoses(),
@@ -83,15 +97,11 @@ test('without a composer, turning the parent writes every row', () => {
 })
 
 test('a composed parent destroyed is unlinked once its seats move on, its world never read', () => {
-  const { scene, parent, seats } = galaxy(4)
-  const poses = createWorldPoses(),
-    unlinked: object[] = []
-  const composer: PoseComposer = {
-    key: scene,
-    epoch: 0,
-    link: (node, _, links, whole) => (whole && !links.length && unlinked.push(node), true),
-  }
-  const apply = () => poses.apply(scene, seats, noModels(), () => {}, composer)
+  const unlinked: object[] = []
+  const { parent, seats, poses, composer, apply } = composing(
+    4,
+    (node, _, links, whole) => (whole && !links.length && unlinked.push(node), true),
+  )
   poses.moved(parent)
   apply()
   parent.destroy()
@@ -106,12 +116,9 @@ test('a composed parent destroyed is unlinked once its seats move on, its world 
 test('a composed parent out of the scene that a seating unlinks has its rows written back as they stood', () => {
   // Its meshes leave with it, drawn as they were till their world lets them go (`../leaving.ts`):
   // from the rows the CPU holds now.
-  const { scene, parent, rows, seats } = galaxy(4)
-  const poses = createWorldPoses(),
-    sent: number[][] = []
-  const composer: PoseComposer = { key: scene, epoch: 0, link: () => true }
+  const sent: number[][] = []
   const send = eachRun((_, from, to) => void sent.push([from, to]))
-  const apply = () => poses.apply(scene, seats, noModels(), send, composer)
+  const { scene, parent, rows, poses, composer, apply } = composing(4, () => true, send)
   poses.moved(parent)
   apply()
   parent.position.set(5, 0, 0)
@@ -126,11 +133,8 @@ test('a composed parent out of the scene that a seating unlinks has its rows wri
 })
 
 test('the children a session composes are not walked by the transform pass, and read as eager ones do', () => {
-  const { scene, parent, seats } = galaxy(2000)
+  const { scene, parent, poses, apply } = composing(2000, () => true)
   const tree = Object3D._treeOf(scene)
-  const poses = createWorldPoses()
-  const composer: PoseComposer = { key: scene, epoch: 0, link: () => true }
-  const apply = () => poses.apply(scene, seats, noModels(), () => {}, composer)
   poses.moved(parent)
   apply()
   const children = [...parent.children]
@@ -156,11 +160,8 @@ test('the children a session composes are not walked by the transform pass, and 
 })
 
 test('children a session composes no more are the transform pass’s again, their world as it was read', () => {
-  const { scene, parent, seats } = galaxy(8)
+  const { scene, parent, seats, poses, apply } = composing(8, () => {})
   const tree = Object3D._treeOf(scene)
-  const poses = createWorldPoses()
-  const composer: PoseComposer = { key: scene, epoch: 0, link: () => {} }
-  const apply = () => poses.apply(scene, seats, noModels(), () => {}, composer)
   poses.moved(parent)
   apply()
   const child = parent.children[3]

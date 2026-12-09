@@ -15,6 +15,7 @@ import { wgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
 import { LANE_ROWS_GUARANTEED as ROWS, REJECT_SHADING_OVERSCAN } from './rejectionNetworkWgsl.ts'
 import { inLockstep, TILE } from './rejectionNetwork.fixture.ts'
 import { rejectShadingShader } from './rejectionWgsl.ts'
+import { BAND_LANES, bandCellOf } from './rejectionBand.fixture.ts'
 
 const PROGRAM = wgslSource(rejectShadingShader('rgba8unorm'))
 const GATE = /var rejectedSome=false;[\s\S]*?(?=var worth=false;)/
@@ -47,16 +48,13 @@ const SHADED = 0.04,
  *  guide was read, the texel `rejected` (or none) rejected below `NOT_GOOD_ENOUGH`. */
 function gated(rejected?: number) {
   let reads = 0
-  const lanes = Array.from({ length: TILE }, (_, x) => ({ x, row: 0 }))
-  const held = (v: number, top: number) => Math.min(Math.max(v, 0), top)
   const rows = <T>(v: T) => Array<T>(ROWS).fill(v)
   const closer = inLockstep<Gated, boolean>(
     GATED,
     ['gatedCloser'],
     {
       view: { params: [0, 0, 0, 0], quality: [0, 0, 0, 0] },
-      networkAt: (x: number, y: number, s: number) =>
-        s * TILE * TILE + held(y, ROWS - 1) * TILE + held(x, TILE - 1),
+      networkAt: bandCellOf,
       resurrectedGuideAt: () => {
         reads++
         return [Math.sqrt(SHADED), Math.sqrt(SHADED), Math.sqrt(SHADED), 1]
@@ -71,7 +69,7 @@ function gated(rejected?: number) {
         rows([CAR, CAR, CAR]),
       )[0]
     },
-    lanes,
+    BAND_LANES,
   )
   return { closer, reads }
 }

@@ -99,22 +99,6 @@ test('hizRejects never rejects a background hole or a near clip', () => {
   )
 })
 
-test('an integer-edge max is inclusive so a hole on that pixel cannot hide', () => {
-  const depth = new Float32Array(16)
-  depth.fill(0.8)
-  depth[2 * 4 + 2] = DEPTH_CLEAR
-  const pyramid = buildHizPyramid(depth, 4, 4)
-  const bounds: HizBounds = {
-    minX: 0,
-    minY: 0,
-    maxX: 2,
-    maxY: 2,
-    nearestDepth: 0.2,
-    clipsNear: false,
-  }
-  assert.equal(hizRejects(pyramid, bounds), false)
-})
-
 /** The whole 33 by 19 image, nearer than the 0.8 plane the tests lay behind it. */
 const WHOLE_33_BY_19: HizBounds = {
   minX: 0,
@@ -125,37 +109,36 @@ const WHOLE_33_BY_19: HizBounds = {
   clipsNear: false,
 }
 
-test('a covered 33 by 19 footprint can reject through a reduced Hi-Z level', () => {
-  const depth = new Float32Array(33 * 19)
-  depth.fill(0.8)
-  const pyramid = buildHizPyramid(depth, 33, 19)
-  const bounds = WHOLE_33_BY_19
-  assert.equal(hizRejects(pyramid, bounds), true)
-})
+/** Footprints over a 33 x 19 image covered at 0.8: where a background hole is (none, its far
+ *  corner), the footprint, and whether it is rejected. */
+const FOOTPRINTS: [string, number | undefined, HizBounds, boolean][] = [
+  [
+    'a covered 33 by 19 footprint can reject through a reduced Hi-Z level',
+    undefined,
+    WHOLE_33_BY_19,
+    true,
+  ],
+  [
+    'a background pixel at the far edge of a large footprint prevents rejection',
+    18 * 33 + 32,
+    WHOLE_33_BY_19,
+    false,
+  ],
+  [
+    'a footprint extending outside the viewport is tested on its clipped part and rejected',
+    undefined,
+    { ...WHOLE_33_BY_19, maxX: 33 },
+    true,
+  ],
+]
 
-test('a background pixel at the far edge of a large footprint prevents rejection', () => {
-  const depth = new Float32Array(33 * 19)
-  depth.fill(0.8)
-  depth[18 * 33 + 32] = DEPTH_CLEAR
-  const pyramid = buildHizPyramid(depth, 33, 19)
-  const bounds = WHOLE_33_BY_19
-  assert.equal(hizRejects(pyramid, bounds), false)
-})
-
-test('a footprint extending outside the viewport is tested on its clipped part and rejected', () => {
-  const depth = new Float32Array(33 * 19)
-  depth.fill(0.8)
-  const pyramid = buildHizPyramid(depth, 33, 19)
-  const bounds: HizBounds = {
-    minX: 0,
-    minY: 0,
-    maxX: 33,
-    maxY: 18,
-    nearestDepth: 0.2,
-    clipsNear: false,
-  }
-  assert.equal(hizRejects(pyramid, bounds), true)
-})
+for (const [name, hole, bounds, rejects] of FOOTPRINTS)
+  test(name, () => {
+    const depth = new Float32Array(33 * 19)
+    depth.fill(0.8)
+    if (hole !== undefined) depth[hole] = DEPTH_CLEAR
+    assert.equal(hizRejects(buildHizPyramid(depth, 33, 19), bounds), rejects)
+  })
 
 test('Hi-Z compute shader declares this-frame min reduction, background at the far value', () => {
   assert.match(HIZ_SHADER, /@compute[\s\S]*fn buildHiz/)

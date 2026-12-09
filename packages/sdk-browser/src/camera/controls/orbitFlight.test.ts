@@ -4,15 +4,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fixtureDrag, fixtureOrbit } from './controls.fixture.ts'
+import { facing } from './steering.fixture.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { rotateByQuaternion } from '../../../../math/src/quaternion/quaternion.ts'
+import { distanceVector3 } from '../../../../math/src/vector/vector.ts'
 
 const xyz = (v: { x: number; y: number; z: number }) => [v.x, v.y, v.z]
-const distance = (a: number[], b: number[]) =>
-  Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!)
-/** Where the camera looks, from its orientation. */
-const forward = (q: { x: number; y: number; z: number; w: number }) =>
-  Array.from(rotateByQuaternion(new Float64Array(3), [q.x, q.y, q.z, q.w], 0, 0, -1))
 
 test('a turn about a pivot turns eye and target rigidly about it, the target ahead on the line of sight', () => {
   const { camera, surface, controls } = fixtureOrbit(10)
@@ -29,18 +26,18 @@ test('a turn about a pivot turns eye and target rigidly about it, the target ahe
     const eye2 = xyz(camera.position),
       target2 = xyz(controls.target)
     assert.ok(
-      Math.abs(distance(eye2, xyz(pivot)) - distance(eye, xyz(pivot))) < 1e-9,
+      Math.abs(distanceVector3(eye2, xyz(pivot)) - distanceVector3(eye, xyz(pivot))) < 1e-9,
       'the eye keeps its distance to the pivot',
     )
     assert.ok(
-      Math.abs(distance(target2, xyz(pivot)) - distance(target, xyz(pivot))) < 1e-9,
+      Math.abs(distanceVector3(target2, xyz(pivot)) - distanceVector3(target, xyz(pivot))) < 1e-9,
       'so does the target',
     )
     assert.ok(
-      Math.abs(distance(eye2, target2) - 10) < 1e-9,
+      Math.abs(distanceVector3(eye2, target2) - 10) < 1e-9,
       'and the eye its distance to the target',
     )
-    const look = forward(camera.quaternion)
+    const look = facing(camera)
     const toward = target2.map((c, i) => (c - eye2[i]!) / 10)
     assert.ok(
       look.every((c, i) => Math.abs(c - toward[i]!) < 1e-9),
@@ -62,12 +59,12 @@ test('a pivot at the target turns as no pivot does; the limits hold eye and targ
   // Ahead of the target on the line of sight: a turn up would swing the target about it.
   const pivot = new Vector3(0, 0, 4)
   controls.pivot = pivot
-  const before = distance(xyz(camera.position), xyz(pivot))
+  const before = distanceVector3(xyz(camera.position), xyz(pivot))
   // A quarter turn up from the horizon, which the limit holds at the horizon.
   fixtureDrag(surface, 0, -100)
-  assert.ok(Math.abs(distance(xyz(camera.position), xyz(controls.target)) - 10) < 1e-9)
+  assert.ok(Math.abs(distanceVector3(xyz(camera.position), xyz(controls.target)) - 10) < 1e-9)
   assert.ok(
-    Math.abs(distance(xyz(camera.position), xyz(pivot)) - before) < 1e-9,
+    Math.abs(distanceVector3(xyz(camera.position), xyz(pivot)) - before) < 1e-9,
     'held at the horizon, still rigid',
   )
   assert.ok(camera.position.y >= controls.target.y - 1e-9, 'above the target: the polar limit held')
@@ -82,7 +79,7 @@ test('a held flight turns the view about the eye and moves by its keys, which ar
   surface.fire('pointermove', { ...press, clientX: 140 })
   assert.deepEqual(xyz(camera.position), [0, 0, 10], 'the eye stays')
   assert.ok(controls.target.x > 0, 'the view turned right')
-  assert.ok(Math.abs(distance(xyz(camera.position), xyz(controls.target)) - 10) < 1e-9)
+  assert.ok(Math.abs(distanceVector3(xyz(camera.position), xyz(controls.target)) - 10) < 1e-9)
   let prevented = 0
   const key = (type: string, code: string) =>
     surface.key(type, { code, target: null, preventDefault: () => void prevented++ })
@@ -91,7 +88,7 @@ test('a held flight turns the view about the eye and moves by its keys, which ar
   assert.equal(prevented, 1)
   assert.ok(changes() > emitted, 'a key pressed asks for a frame')
   const eye = xyz(camera.position),
-    look = forward(camera.quaternion)
+    look = facing(camera)
   controls.update(0.5)
   const moved = xyz(camera.position).map((c, i) => c - eye[i]!)
   assert.ok(

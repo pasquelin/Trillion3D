@@ -19,6 +19,14 @@ const TOWARD = (() => {
   return [-1 / length, 1 / length, 0.5 / length]
 })()
 
+/** The one sun of the air, toward `TOWARD`, its disk `luminance` in each channel. */
+const sunOf = (luminance: number) => ({
+  count: 1,
+  list: [
+    { toward: TOWARD, cosRadius: Math.cos(0.00467), disk: [luminance, luminance, luminance, 1] },
+  ],
+})
+
 /** The radius of the top of the air the runs stand under, kilometres. */
 const TOP_RADIUS = 6420
 
@@ -53,16 +61,7 @@ function skyRun(
     flags: { load: () => [0, 0, 0, 0] },
     skyViewTable: {},
     tableSampler: {},
-    airSuns: () => ({
-      count: 1,
-      list: [
-        {
-          toward: TOWARD,
-          cosRadius: Math.cos(0.00467),
-          disk: [luminance, luminance, luminance, 1],
-        },
-      ],
-    }),
+    airSuns: () => sunOf(luminance),
     transmittanceToward: () => [1, 1, 1],
     // The table answers one colour; the planet is never hit; the fog lets everything through.
     eyeToTable: (dir: number[]) => dir,
@@ -109,10 +108,7 @@ test('seen from above the air, a disk is seen through the chord of the air from 
       ['lightDisks'],
       {
         frame: { preExposure: [1, 0, 0, 0] },
-        airSuns: () => ({
-          count: 1,
-          list: [{ toward: TOWARD, cosRadius: Math.cos(0.00467), disk: [1000, 1000, 1000, 1] }],
-        }),
+        airSuns: () => sunOf(1000),
         moveToTopAtmosphere: () => entry,
         transmittanceToward: (at: number[]) =>
           at[1] === 6419.999 ? [kept, kept, kept] : [0, 0, 0],
@@ -127,15 +123,15 @@ test('an exposed disk is held to 64000 per channel, the cap applied after the ex
   assert.deepEqual(disks, [64000, 64000, 64000])
 })
 
-test('an eye inside the air reads the sky table, up to a hair over its top', () => {
-  assert.equal(skyRun(1, 0, 5, TOP_RADIUS - 1, 3).skyMain([0, 0, 0, 0])[0], 5)
-  assert.equal(skyRun(1, 0, 5, TOP_RADIUS + 0.005, 3).skyMain([0, 0, 0, 0])[0], 5)
-})
-
-test('an eye above the air marches the sky, the table does not describe that view', () => {
-  assert.equal(skyRun(1, 0, 5, TOP_RADIUS + 1, 3).skyMain([0, 0, 0, 0])[0], 3)
-  assert.equal(skyRun(1, 0, 5, TOP_RADIUS + 500, 3).skyMain([0, 0, 0, 0])[0], 3)
-})
+// The table answers 5, the march 3.
+for (const [name, heights, seen] of [
+  ['an eye inside the air reads the sky table, up to a hair over its top', [-1, 0.005], 5],
+  ['an eye above the air marches the sky, the table does not describe that view', [1, 500], 3],
+] as const)
+  test(name, () => {
+    for (const over of heights)
+      assert.equal(skyRun(1, 0, 5, TOP_RADIUS + over, 3).skyMain([0, 0, 0, 0])[0], seen)
+  })
 
 test('the march is reachable under the default (table) shape: its resources are bound', () => {
   const { bindings } = skyProgram(DEFAULT_AIR_SHAPE)

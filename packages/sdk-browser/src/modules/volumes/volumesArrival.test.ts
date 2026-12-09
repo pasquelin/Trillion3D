@@ -7,13 +7,13 @@
 // session's own handle of the device (`claimGpuDevice`), the one its frame gate reads.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { draw, drawnNeverLoading, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 import {
-  draw,
+  drawsOnRefused,
   preparationWaiting,
   readWaitsForCode,
   refusedRound,
-  servedFamily,
-} from '../../frame/slots/passSlot.fixture.ts'
+} from '../../frame/slots/slotArrival.fixture.ts'
 import { stillClock } from '../../frame/slots/censusHold.fixture.ts'
 import { IMAGE_POINTS, SMOKE, servedVolumes, volumesSession } from './session.fixture.ts'
 
@@ -83,13 +83,9 @@ test('a code refused keeps the view drawing without it, told once per round, no 
   try {
     // The first frame that wants the code asks its first round, refused whole.
     const drawn = await refusedRound(session, served, () => session.store.add(SMOKE))
-    await draw(session.backend, 3)
-    assert.equal(served.demand.arrived, false)
-    assert.equal(served.tries(), 1, 'no round asked while its pause runs')
-    assert.equal(served.refusals(), 1, 'told once for its round, not at each frame')
-    assert.equal(session.waitedFor().includes(CODE), false, 'no frame waits')
-    assert.deepEqual([session.viewHeld(), session.file.reads()], [false, 0])
-    assert.ok(session.drawnImages() > drawn, 'the view draws on after the refusal')
+    await drawsOnRefused(session, served, CODE, drawn, () =>
+      assert.deepEqual([session.viewHeld(), session.file.reads()], [false, 0]),
+    )
   } finally {
     before()
     session.close()
@@ -100,16 +96,8 @@ test('a code refused keeps the view drawing without it, told once per round, no 
 test('a session that holds no volume runs its frames and never loads their code', async () => {
   const points: string[] = []
   const served = servedVolumes(points)
-  served.open()
   const session = volumesSession([])
-  try {
-    await session.backend.prepare()
-    await draw(session.backend, 3)
-    assert.equal(served.tries(), 0, 'its family never loaded')
-    assert.equal(served.demand.arrived, false)
-    assert.deepEqual([points.length, session.viewHeld(), session.file.reads()], [0, false, 0])
-  } finally {
-    session.close()
-    served.restore()
-  }
+  await drawnNeverLoading(served, session, () =>
+    assert.deepEqual([points.length, session.viewHeld(), session.file.reads()], [0, false, 0]),
+  )
 })

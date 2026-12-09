@@ -30,6 +30,8 @@ import { frames, jointOf, n, rankOf } from './ragdollBehaviourBody.fixture.ts'
 import { RUNG, rungsOf } from './ragdollBehaviourHang.fixture.ts'
 import { needOf, solesHeight, solesOf, staged } from './ragdollBehaviourStand.fixture.ts'
 import { heard } from './ragdollReflexes.fixture.ts'
+import { finite } from './ragdoll.fixture.ts'
+import { kickedOff } from './ragdollBehaviourActsMediaTear.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 
 /** The row `ledgeHang`'s body hanging from its platform's edge, and the height of that edge: its
@@ -221,20 +223,20 @@ async function upTheLadder() {
   return climb
 }
 
-test('let go of, it lets go of the rungs at once, not once the act has eased out', async () => {
-  const { world, ragdoll } = await upTheLadder()
-  ragdoll.act('ladder', null)
-  // The act eases out over `body.ease`, a quarter of a second.
-  world.run(2)
-  assert.ok(!ragdoll.is('gripping'), 'it let go of the rungs')
-})
-
-test('asked about another ladder as it climbs, it leaves this one: the rungs it found are this one’s', async () => {
-  const { world, ragdoll, foot } = await upTheLadder()
-  ragdoll.act('ladder', { at: foot.clone().add(new Vector3(3, 0, 0)) })
-  world.run(2)
-  assert.ok(!ragdoll.is('gripping'), 'it let go of these rungs')
-})
+// The act eases out over `body.ease`, a quarter of a second: two frames are well short of it.
+for (const [title, asked] of [
+  ['let go of, it lets go of the rungs at once, not once the act has eased out', () => null],
+  [
+    'asked about another ladder as it climbs, it leaves this one: the rungs it found are this one’s',
+    (foot: Vector3) => ({ at: foot.clone().add(new Vector3(3, 0, 0)) }),
+  ],
+] as const)
+  test(title, async () => {
+    const { world, ragdoll, foot } = await upTheLadder()
+    ragdoll.act('ladder', asked(foot))
+    world.run(2)
+    assert.ok(!ragdoll.is('gripping'), 'it let go of the rungs it was on')
+  })
 
 /** A page's grab strength, N: far under what a hand bears on the ladder. */
 const WEAK = 50
@@ -252,22 +254,10 @@ test('a page’s weak grab let go of before it, the ladder’s grips are its own
   assert.ok(ragdoll.is('gripping') && ragdoll.is('hanging'), 'up the ladder, its rungs held')
 })
 
-/** A kick across its right shin, N·s, and the flesh it is asked to stand, MPa: its knee tears
- *  (`ragdollBehaviourActsMediaTear.test.ts`'s, measured there: 45 N·s tears nothing). */
-const KICK = 90
-const FLESH = 0.05
-
 test('a calf torn off on the ladder, it has no two legs to climb by: it lets go of the rungs, every part where a body can be', async () => {
   const { world, ragdoll } = await upTheLadder()
-  const calf = ragdoll.part('calf', 1)
-  ragdoll.tuning = { tear: { strength: FLESH } }
-  ragdoll.hit(centreOf(ragdoll, calf.index), { x: -KICK, y: 0, z: 0 }, calf)
-  for (let f = 0; f < frames(1) && !calf.torn; f++) world.run(1)
-  // Torn, no more: its hands hold what they did.
-  ragdoll.tuning = { tear: { strength: 0 } }
-  assert.ok(calf.torn, 'its calf torn off')
+  kickedOff(world, ragdoll)
   world.run(frames(0.5))
   assert.ok(!ragdoll.is('gripping'), 'it let go of the rungs')
-  const finite = ragdoll.parts.every(({ position: p }) => [p.x, p.y, p.z].every(Number.isFinite))
-  assert.ok(finite, 'every part where a body can be')
+  assert.ok(finite(ragdoll), 'every part where a body can be')
 })

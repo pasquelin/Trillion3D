@@ -1,21 +1,20 @@
+import { pipelineGroup } from '../../gpu/core/computeBindings.ts'
 import { DEPTH_COMPARE_OR_EQUAL } from '../../camera/depthConvention.ts'
-import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
-import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { DEPTH_FORMAT, sceneDepthState } from '../../scene/targetFormats.ts'
+import {
+  fullscreenDescriptor,
+  preparedPipeline,
+  UNCULLED_TRIANGLES,
+} from '../../lighting/deferred/fullscreen.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import type { ResourceAllocator } from '../../gpu/core/resourceAllocator.ts'
-import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { coverageMapBinds } from './coverageMapPass.ts'
 import { hairMsaaPass, msaaBinds } from './msaaPass.ts'
 import { HAIR_MSAA_SAMPLES, HAIR_MSAA_VIS_FORMAT } from './msaaWgsl.ts'
 import { boundGroups } from '../../gpu/bind/boundGroups.ts'
-import type { DrawnInstance } from './ribbonBinds.ts'
-import {
-  CLEAR_TARGETS_WGSL,
-  RESOLVE_WGSL,
-  SEGMENT_VERTICES,
-  TRANSMITTANCE_WGSL,
-} from './transmittanceWgsl.ts'
+import { drawRibbons, type DrawnInstance } from './ribbonBinds.ts'
+import { CLEAR_TARGETS_WGSL, RESOLVE_WGSL, TRANSMITTANCE_WGSL } from './transmittanceWgsl.ts'
 import {
   HAIR_COVERAGE_FORMAT,
   HAIR_NODE_INDEX_FORMAT,
@@ -24,7 +23,6 @@ import {
   HAIR_TRANSMITTANCE_FORMAT,
 } from './visibilityMath.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
-import { FULLSCREEN_ENTRY } from '../../gpu/shader/fullscreenTriangle.ts'
 
 /** The target of an image the pass writes nothing to but clears: the depth of the nearest strand. */
 const CLEARED_TARGET: GPUColorTargetState = { format: HAIR_ONLY_DEPTH_FORMAT, writeMask: 0 }
@@ -39,14 +37,6 @@ const shaderModule = oncePerDevice((device) =>
 const clearModule = oncePerDevice((device) =>
   device.createShaderModule({ code: CLEAR_TARGETS_WGSL }),
 )
-
-/** The depth unit of the passes over the image: read only, the strands behind the opaque depth
- *  dropped where `compare` says. */
-const readOnlyDepth = (compare: GPUCompareFunction): GPUDepthStencilState => ({
-  format: DEPTH_FORMAT,
-  depthWriteEnabled: false,
-  depthCompare: compare,
-})
 
 const drawPipeline = (device: GPUDevice, blendable: boolean) => {
   const module = shaderModule(device)
@@ -71,9 +61,9 @@ const drawPipeline = (device: GPUDevice, blendable: boolean) => {
         CLEARED_TARGET,
       ],
     },
-    primitive: { topology: 'triangle-list', cullMode: 'none' },
+    primitive: UNCULLED_TRIANGLES,
     // The depth unit drops what lies behind the opaque surface; the product's shader does.
-    depthStencil: readOnlyDepth(blendable ? DEPTH_COMPARE_OR_EQUAL : 'always'),
+    depthStencil: sceneDepthState(false, blendable ? DEPTH_COMPARE_OR_EQUAL : 'always'),
   })
 }
 const blendPipeline = oncePerDevice((device) => drawPipeline(device, true))
@@ -82,16 +72,15 @@ const productPipeline = oncePerDevice((device) => drawPipeline(device, false))
 const clearPipeline = oncePerDevice((device) => {
   const module = clearModule(device)
   return preparedPipeline(device, {
-    label: `${HAIR_STRANDS_PASS_PREFIX}clear targets`,
-    layout: 'auto',
-    vertex: { module, entryPoint: FULLSCREEN_ENTRY },
-    fragment: {
+    ...fullscreenDescriptor(
+      device,
       module,
-      entryPoint: 'hairClearTargetsFs',
-      targets: [{ format: HAIR_TRANSMITTANCE_FORMAT }, CLEARED_TARGET],
-    },
-    primitive: { topology: 'triangle-list', cullMode: 'none' },
-    depthStencil: readOnlyDepth('always'),
+      'auto',
+      'hairClearTargetsFs',
+      [{ format: HAIR_TRANSMITTANCE_FORMAT }, CLEARED_TARGET],
+      `${HAIR_STRANDS_PASS_PREFIX}clear targets`,
+    ),
+    depthStencil: sceneDepthState(false, 'always'),
   })
 })
 const resolveKernel = autoKernel(
@@ -115,20 +104,17 @@ function transmittanceBinds() {
     frame: boundGroups<GPUBuffer, GPUTextureView, GPUBuffer | undefined>(
       1,
       (device, pipeline, view, depth, bits) =>
-        device.createBindGroup({
-          layout: pipeline.getBindGroupLayout(1),
-          entries: sequentialEntries(
-            bits ? [{ buffer: view }, depth, { buffer: bits }] : [{ buffer: view }],
-          ),
-        }),
+        pipelineGroup(
+          device,
+          pipeline,
+          bits ? [{ buffer: view }, depth, { buffer: bits }] : [{ buffer: view }],
+          1,
+        ),
     ),
     resolve: boundGroups<GPUBuffer, GPUBuffer, GPUTextureView>(
       1,
       (device, pipeline, image, bits, transmittance) =>
-        device.createBindGroup({
-          layout: pipeline.getBindGroupLayout(0),
-          entries: sequentialEntries([{ buffer: image }, { buffer: bits }, transmittance]),
-        }),
+        pipelineGroup(device, pipeline, [{ buffer: image }, { buffer: bits }, transmittance]),
     ),
   }
 }
@@ -298,10 +284,7 @@ export function encodeTransmittance(
     1,
     targets.binds.frame(device, pipelines.draw, frame.viewBuffer, frame.depthView, bits),
   )
-  for (const instance of drawn) {
-    pass.setBindGroup(0, instance.group(pipelines.draw))
-    pass.draw(instance.pointCount * SEGMENT_VERTICES)
-  }
+  drawRibbons(pass, pipelines.draw, drawn)
   pass.end()
   if (!bits || !pipelines.resolve) return
   const resolve = encoder.beginComputePass(RESOLVE_PASS)

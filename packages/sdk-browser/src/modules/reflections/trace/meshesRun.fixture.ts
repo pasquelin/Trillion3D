@@ -69,6 +69,16 @@ function listed(boxes: readonly MeshBox[]) {
 export const BIAS = 0.01
 export const THICKNESS = 0.005
 
+/** The direction of a ray off the surface (the plane z = 0, facing +z) rising `degrees` along +x. */
+export const toward = (degrees: number) => {
+  const a = (degrees * Math.PI) / 180
+  return [Math.cos(a), 0, Math.sin(a)]
+}
+/** The field's band of the trace's default sizes: a half voxel of 2500 / 140 cm in the finest clipmap, of 2 / 140 per metre from the eye past it. */
+export const BAND = { fieldVoxel: 25 / 140, fieldSlope: 2 / 140 }
+/** No band: the field is not traced under the meshes. */
+export const NONE = { fieldVoxel: 0, fieldSlope: 0 }
+
 /** What the stage does with the ray `ray`: the reach it is traced to and where its trace begins (centimetres from its start), the cell its
  *  meshes are read from, what it writes in the fresh grid, and its entry in the list of the rays missed after it. */
 export function meshRayRun(ray: MeshRay) {

@@ -3,7 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { eventually } from '../geometry/streaming/eventually.fixture.ts'
-import { handClock } from '../geometry/streaming/failures.fixture.ts'
+import { handClock, idleAfterZero } from '../geometry/streaming/failures.fixture.ts'
 import type { PageQueue, StreamPage } from '../geometry/streaming/types.ts'
 import { openExplorerPageSources, openingKeeps, sceneThrough } from './pageSources.ts'
 import { streamFailed } from '../scene/drive/streaming.ts'
@@ -70,10 +70,7 @@ test('a page read that keeps failing by a cause that may pass reaches the host o
   void streamer.request(['a.bin'], { signal: streamer.signal }).catch(() => {})
   // Each step's read settled before the clock moves on — its quick waits of 0 run out —: failed and
   // waiting, however slow the machine.
-  const idle = () => (
-    t.mock.timers.tick(0),
-    streamer.stats().loading === 0 && streamer.stats().queued === 0
-  )
+  const idle = () => idleAfterZero(t, streamer)
   for (await eventually(idle); clock.now <= 2_000; clock.now += 250) {
     t.mock.timers.tick(250)
     await eventually(idle)

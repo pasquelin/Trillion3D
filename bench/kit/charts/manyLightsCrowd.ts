@@ -152,7 +152,7 @@ export function manyLightsCrowd(kit: ManyLightsKit) {
     beads.push(kit.glow(hues[h]!, 8))
   }
   const bead = engine.geometry.sphere(0.03, 12, 6)
-  const lamps = shownNodes(world, (k) => {
+  const lamps = shownNodes(world.scene, (k) => {
     const hue = Math.floor(manyLightsScatter(k, 10) * HUES)
     const node = engine.object.mesh(bead, beads[hue]!)
     node.castShadow = false

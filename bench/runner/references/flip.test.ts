@@ -5,6 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mean, quantileOf } from '../../../packages/math/src/scalar/quantile.ts'
 import { flipMap, flipMean, mapMeanIn, mapQuantile, mapWorst } from './flip.ts'
+import { lcgRandom } from '../../../packages/math/src/sequence/random.ts'
 
 /** A `w × h` RGBA8 picture whose pixel `(x, y)` is the grey `level(x, y)`. */
 function picture(w: number, h: number, level: (x: number, y: number) => number) {
@@ -47,10 +48,10 @@ test('the map holds the error where the pictures differ, and none far from it', 
  *  zero and a one: every 16-bit bin of the high half holds several, so the low half decides. */
 function values(n: number) {
   const out = new Float32Array(n)
-  let s = 12345
+  const random = lcgRandom(12345)
   for (let i = 0; i < n; i++) {
-    s = (Math.imul(s, 1664525) + 1013904223) >>> 0
-    out[i] = i % 17 === 0 ? 0.6180339887 : s / 4294967296
+    const drawn = random()
+    out[i] = i % 17 === 0 ? 0.6180339887 : drawn
   }
   out[3] = 0
   out[n - 2] = 1

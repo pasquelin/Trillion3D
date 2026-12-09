@@ -2,6 +2,7 @@
 // code, small, opened by `createWorld` on Dawn with the engine's runtime kept, and what each frame
 // left in it — the noise's index, the view's revision and camera, the jitter lent, the motion — read
 // after the frame, so the proof sees every sample the capture draws.
+import { cross2 } from '../../../packages/math/src/vector/vector.ts'
 import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import type { WorldOptions } from '../../../packages/sdk-browser/src/session/world/options.ts'
 import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
@@ -101,9 +102,9 @@ const HOLD_FRAMES = 640
 /** Draws `world` until it holds its image, each frame's work — its reads back among it — landed
  *  before the next (`Engine.flush`), none drawn while a pipeline compiles: no read is left in flight
  *  to grow a readback ring past the one the frame takes, so worlds drawn alike hold alike rings.
- *  Whether it held. */
-export async function held(world: ReturnType<typeof createWorld>) {
-  for (let frame = 0; frame < HOLD_FRAMES; frame++) {
+ *  Whether it held within `frames`. */
+export async function held(world: ReturnType<typeof createWorld>, frames = HOLD_FRAMES) {
+  for (let frame = 0; frame < frames; frame++) {
     await compiledFrame(lastFrameOf(world) ? sessionOf(world).gpuDevice : undefined)
     world.render()
     await sessionOf(world).engine.flush({ image: false })
@@ -227,7 +228,9 @@ export function flat(world: ReturnType<typeof createWorld>, curve = false) {
   world.exposure = 1
   if (!curve) world.toneMapping = 'none'
   world.vignette = 0
+  // The local exposure pulls each pixel toward the light around it (a contrast of 1 is neutral).
   world.exposureSettings = { localExposureHighlightContrast: 1, localExposureShadowContrast: 1 }
+  // The bloom adds a share of every pixel's light to its neighbours', a flat background included.
   world.bloom = { bloomQuality: 'off' }
 }
 
@@ -250,7 +253,7 @@ export function covered(corners: (readonly [number, number])[], px: number, py: 
   ]
   for (let i = 0; i < corners.length; i++) {
     const [a, b] = [corners[i]!, corners[(i + 1) % corners.length]!]
-    const side = (p: number[]) => (b[0] - a[0]) * (p[1]! - a[1]) - (b[1] - a[1]) * (p[0]! - a[0])
+    const side = (p: number[]) => cross2(b[0] - a[0], b[1] - a[1], p[0]! - a[0], p[1]! - a[1])
     const sign = Math.sign(side(corners[(i + 2) % corners.length]! as unknown as number[]))
     const next: number[][] = []
     for (let k = 0; k < poly.length; k++) {

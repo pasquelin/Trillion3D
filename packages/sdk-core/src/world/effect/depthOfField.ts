@@ -1,4 +1,4 @@
-import { definePassStores, EffectPass } from './chain.ts'
+import { definePassStores, EffectPass, mergedByRank } from './chain.ts'
 import { FIELD_KINDS } from '../fields/fieldTables.ts'
 import {
   depthOfFieldIdle,
@@ -183,7 +183,7 @@ export class DepthOfField extends EffectPass {
   }
   set matteBox(value: readonly MatteBoxFlag[]) {
     this.put({
-      matteBox: resolveMatteBox(this.held.matteBox.map((flag, at) => ({ ...flag, ...value[at] }))),
+      matteBox: resolveMatteBox(mergedByRank(this.held.matteBox, value)),
     })
   }
   /** Nothing to draw while it is switched off or has neither a focus distance nor a depth blur

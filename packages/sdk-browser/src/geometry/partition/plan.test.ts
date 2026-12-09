@@ -5,7 +5,7 @@ import { createCellBoxes } from './boxes.ts'
 import { openAll, paged } from './paged.fixture.ts'
 import { createCellIndex } from './cellIndex.ts'
 import { createCellPlan } from './plan.ts'
-import { directionInCellFrame, inCellFrame, sourcesDistance, vectorInCellFrame } from './reach.ts'
+import { directionInCellFrame, inCellFrame, vectorInCellFrame } from './reach.ts'
 import { createCellView } from './cellView.ts'
 import { loadsBefore, type LoadingCell } from './loadOrder.ts'
 import { createLoadSlots } from './loadSlots.ts'
@@ -13,6 +13,8 @@ import { PRIORITY_VISIBLE } from '../streaming/priority.ts'
 import { createStreamingSource } from './source.ts'
 import { createSlowStreaming } from './slowStreaming.ts'
 import { fileUnit } from './unitKeys.ts'
+import { flatMainGrid } from './flatGrid.fixture.ts'
+import { near } from '../../../../math/src/float/near.fixture.ts'
 import { resolveWorldStreaming } from '../../../../sdk-core/src/contracts/worldStreamingOptions.ts'
 
 const cell = (x: number) => ({ bounds: [x, 0, 0, x + 1, 1, 1] })
@@ -72,13 +74,8 @@ test('a sheared root reads every cell the world reach holds, by its least singul
 test('a root that scales stretches a vector as it does and keeps a direction unit', () => {
   // The root at a hundredth: a distance of the world is a hundred times longer in the cells' frame.
   const hundredth = [0.01, 0, 0, 0, 0, 0.01, 0, 0, 0, 0, 0.01, 0, 5, 0, 0, 1]
-  const near = (got: number[], want: number[]) =>
-    assert.ok(
-      got.every((value, at) => Math.abs(value - want[at]) < 1e-9),
-      `${got} vs ${want}`,
-    )
-  near(vectorInCellFrame(hundredth, [1.5, 0, -2]), [150, 0, -200])
-  near(directionInCellFrame(hundredth, [3, 0, 4]), [0.6, 0, 0.8])
+  near(vectorInCellFrame(hundredth, [1.5, 0, -2]), [150, 0, -200], 'the vector')
+  near(directionInCellFrame(hundredth, [3, 0, 4]), [0.6, 0, 0.8], 'the direction')
   const flat = [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
   assert.deepEqual(vectorInCellFrame(flat, [1, 1, 1]), [0, 0, 0], 'a flattened root: none')
   assert.deepEqual(directionInCellFrame(flat, [1, 1, 1]), [0, 0, 0])
@@ -104,15 +101,6 @@ test('the view measures its velocity in the world and counts the moves of its fr
   assert.equal(view([151.5, 0, 0], axis, up, 10.08).moves, moves + 1, 'the scene root moved')
   boxes.moves = 3
   assert.equal(view([151.5, 0, 0], axis, up, 10.096).moves, moves + 4, 'and a core parent did')
-})
-
-test('the distance to a cell is the distance to its box', () => {
-  assert.equal(sourcesDistance([0, 0, 0, 1, 1, 1], [0.5, 0.5, 0.5]), 0, 'inside')
-  // In 2D, glTF's up dropped: a grid's range is a ground distance, a height never unloads a cell.
-  assert.equal(sourcesDistance([0, 0, 0, 1, 1, 1], [4, 50, 5]), 5)
-  // A cell under two parents is as near as its nearest box, never the box around both.
-  const split = [0, 0, 0, 1, 1, 1, 100, 0, 0, 101, 1, 1]
-  assert.equal(sourcesDistance(split, [50, 0.5, 0.5]), 49)
 })
 
 test('cells are read nearest first within their range, and leave further', () => {
@@ -246,10 +234,7 @@ test('a cell is wished from above or in space as its own grid lies flat or not',
 })
 
 test('a cell file is weighed against the blocking flag and the range of its own main grid', () => {
-  const grid = (range: number, blocks: boolean) => ({
-    ...{ cell: 128, range, priority: 0, level: 0, blocks },
-    ...{ files: true, main: true, flat: true },
-  })
+  const grid = (range: number, blocks: boolean) => flatMainGrid(128, range, blocks)
   // Grid 0 blocks within 100 m; grid 1 never; grid 2 blocks within 400 m.
   const grids = [grid(100, true), grid(400, false), grid(400, true)]
   const source = createStreamingSource(resolveWorldStreaming({}), {

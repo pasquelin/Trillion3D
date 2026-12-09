@@ -14,42 +14,28 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { BOUNCE_MODULE } from '../../../../sdk-core/src/modules/bounce/descriptor.ts'
 import { MODULE_SETTING_FAMILIES } from '../../../../sdk-core/src/modules/settingFamilies.ts'
-import { createWorldModules } from '../../session/world/worldModules.ts'
-import { createSlotLife } from '../../session/world/slotLife.ts'
-import { draw, settleImages } from '../../frame/slots/passSlot.fixture.ts'
+import { draw, drawnAskingNone, settleImages } from '../../frame/slots/passSlot.fixture.ts'
 import { runtime } from '../../frame/slots/passSlotRun.fixture.ts'
 import { createWebgpuBounceState } from '../../frame/backend/state/bounce.ts'
-import { createBounceGate } from './world/engine.ts'
 import { BOUNCE_SLOT, bounceCode } from './engine.ts'
 import { bouncedWorld, held, holdCompile, untilRigged } from './bouncedWorld.fixture.ts'
 import { releaseResampledGather } from './resampledGather/frame.ts'
+import {
+  openedAfterStop,
+  openedRunning,
+  prepared,
+  wordTurnsGate,
+} from '../../session/world/slotWorld.fixture.ts'
+import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 test("the bounce module is on by default, with no part; the translucent light volume's settings are its own, the view probes' no module's", () => {
-  const { name, enabledByDefault, requires, parts } = BOUNCE_MODULE
-  assert.deepEqual([name, enabledByDefault, requires, parts], ['bounce', true, [], []])
+  assert.deepEqual(declared(BOUNCE_MODULE), ['bounce', true, [], []])
   const { translucentBounce, indirectLight } = MODULE_SETTING_FAMILIES
   assert.deepEqual([translucentBounce, indirectLight], ['bounce', undefined])
 })
 
-test("the bounce's word turns its world's gate and tells the world; a session opened while off is told too", (t) => {
-  const gate = createBounceGate()
-  const told: boolean[] = []
-  const life = createSlotLife(gate, (drawn) => void told.push(drawn))
-  const modules = createWorldModules({
-    canvas: {} as never,
-    changed: () => {},
-    lives: { bounce: life },
-  })
-  t.after(() => modules.dispose())
-  const { enabled, by } = modules.page.state('bounce')
-  assert.deepEqual([enabled, by, gate.drawn, told], [true, 'default', true, []])
-  modules.opened()
-  modules.page.set('bounce', false)
-  modules.opened()
-  assert.deepEqual([gate.drawn, told], [false, [false, false]])
-  modules.page.set('bounce', true)
-  assert.deepEqual([gate.drawn, told], [true, [false, false, true]])
-})
+test("the bounce's word turns its world's gate and tells the world; a session opened while off is told too", (t) =>
+  wordTurnsGate(t, 'bounce'))
 
 test("the session's word reads the module's live, over the host's; one opened while off wakes for its code", () => {
   const gate = { drawn: true }
@@ -87,9 +73,7 @@ test("the row wants the code on the host's word while the module runs; the code 
 
 test('on: the probes rigged; off: all given back, nothing rigged; on again: drawn as off until the probes stand, then bounced', async (t) => {
   const world = bouncedWorld(t)
-  const session = world.open()
-  world.served.open()
-  await session.backend.prepare()
+  const session = await prepared(world, world.open())
   await untilRigged(session)
   const on = held(session)
   assert.deepEqual([on.rigged, on.resources > 0], [true, true], 'the probes rigged')
@@ -110,8 +94,7 @@ test('a stop while the probes are rigged keeps nothing of them once they land', 
   const world = bouncedWorld(t)
   const session = world.open()
   const land = holdCompile(session, 'clearWork')
-  world.served.open()
-  await session.backend.prepare()
+  await prepared(world, session)
   await draw(session.backend, 1)
   const { bounce } = session.rt
   assert.ok(bounce.pending && !bounce.probes, `the rig under way: ${bounce.reason}`)
@@ -123,33 +106,21 @@ test('a stop while the probes are rigged keeps nothing of them once they land', 
 
 test('a session opened after the stop is told so, fetches no code and bounces nothing from its first image', async (t) => {
   const world = bouncedWorld(t)
-  world.modules.page.set('bounce', false)
-  const session = world.open()
-  assert.deepEqual(world.released, [false], 'told as it opened, holding nothing yet')
-  world.served.open()
-  await session.backend.prepare()
-  await draw(session.backend, 3)
-  assert.equal(world.served.asked(), 0, 'its family never asked')
+  const session = openedAfterStop(world, 'bounce')
+  await drawnAskingNone(world.served, session)
   assert.deepEqual(held(session), { resources: 0, rigged: false, screen: false, wanted: false })
 })
 
 test('the module on, the bounce switched off by the host: no code fetched, nothing rigged, as `bounce: false` always drew', async (t) => {
   const world = bouncedWorld(t, { bounce: false })
-  const session = world.open()
-  assert.equal(world.gate.drawn, true, 'the module runs')
-  world.served.open()
-  await session.backend.prepare()
-  await draw(session.backend, 3)
-  assert.equal(world.served.asked(), 0, 'its family never asked')
+  const session = openedRunning(world)
+  await drawnAskingNone(world.served, session)
   assert.deepEqual([held(session).rigged, held(session).wanted], [false, false])
 })
 
 test('opened with the module off, turned on after its first image: the code fetched, no frame held, drawn as off until the probes stand, then bounced', async (t) => {
   const world = bouncedWorld(t)
-  world.modules.page.set('bounce', false)
-  const session = world.open()
-  world.served.open()
-  await session.backend.prepare()
+  const session = await prepared(world, openedAfterStop(world, 'bounce'))
   await draw(session.backend, 2)
   world.modules.page.set('bounce', true)
   const { bouncedBare, waited } = await untilRigged(session)
@@ -161,9 +132,7 @@ test('opened with the module off, turned on after its first image: the code fetc
 
 test("the session's close gives back the probes and their caches through the bounce's release, each once", async (t) => {
   const world = bouncedWorld(t)
-  const session = world.open()
-  world.served.open()
-  await session.backend.prepare()
+  const session = await prepared(world, world.open())
   await untilRigged(session)
   assert.ok(held(session).resources > 0, 'the probes rigged')
   // Its disposal never throws: the world's own close after the test finds nothing left.
@@ -181,9 +150,7 @@ test("the stop gives back the reservoirs' gather of a view they gather", async (
     viewProbeSceneTraces: true,
     viewProbeHardwareRayTracing: true,
   })
-  const session = world.open()
-  world.served.open()
-  await session.backend.prepare()
+  const session = await prepared(world, world.open())
   await untilRigged(session)
   await settleImages(session, 2)
   const gathering = held(session)

@@ -4,6 +4,7 @@
 // asked, an image that patches the strands dispatches the pipeline their type names after the
 // surfaces' own vectors, as it did when every page made it.
 import test from 'node:test'
+import { pipelinesSetIn } from './device.fixture.ts'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
@@ -27,22 +28,6 @@ const strands = (type: HairVelocityInputs['type']): HairVelocityInputs => ({
   nodeIndex: {} as GPUTextureView,
   nodes: {} as GPUBuffer,
 })
-
-/** The entry points of the compute pipelines `encoder`'s passes set, in order. */
-function entriesSet(encoder: GPUCommandEncoder) {
-  const seen: string[] = []
-  const begin = encoder.beginComputePass.bind(encoder)
-  encoder.beginComputePass = (descriptor) => {
-    const pass = begin(descriptor)
-    const set = pass.setPipeline.bind(pass)
-    pass.setPipeline = (pipeline) => {
-      seen.push((pipeline as unknown as { entryPoint: string }).entryPoint)
-      set(pipeline)
-    }
-    return pass
-  }
-  return seen
-}
 
 test("the stage's program makes nothing of the strands' patch until it is asked, and makes it once", async () => {
   const { device, computePipelines, bindGroupLayouts } = fakeDevice()
@@ -73,13 +58,16 @@ test("an image patches the strands' vectors by the pipeline their type names, it
   askHairVelocityProgram(device)
   await pipelinesSettled(device)
   const encoder = device.createCommandEncoder()
-  const set = entriesSet(encoder)
+  const set = pipelinesSetIn(encoder)
   velocity.encode(encoder, taaInputs(), [8, 4], false)
   const steps = new ComputeRun().begin(encoder)
   velocity.encodeHair(steps, strands('closest'))
   velocity.encodeHair(steps, strands('max'))
   steps.end()
-  assert.deepEqual(set, ['surfaceVelocity', 'hairVelocity', 'hairVelocityOfSamples'])
+  assert.deepEqual(
+    set.map((pipeline) => pipeline.entryPoint),
+    ['surfaceVelocity', 'hairVelocity', 'hairVelocityOfSamples'],
+  )
   assert.equal(rules(), 1, 'one rule, made by the first patch')
   velocity.dispose()
   assert.ok(

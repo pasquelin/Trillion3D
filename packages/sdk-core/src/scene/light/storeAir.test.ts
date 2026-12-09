@@ -11,22 +11,15 @@ import { near } from '../../../../math/src/float/near.fixture.ts'
 import { validateSceneAtmosphere } from '../core/atmosphere.ts'
 import { ATMOSPHERE_SLOT } from '../core/atmospherePack.ts'
 import { FOG_SLOT } from '../core/fog.ts'
+import { atmosphereBlock, pointLight, sunLight } from './store.fixture.ts'
 
 test('the sun is held whatever the air: put out and on again, it is not forgotten', () => {
   const store = createSceneLightStore()
   const light = (id: string, kind: 'directional' | 'point', direction: [number, number, number]) =>
     store.add(
       kind === 'point'
-        ? {
-            id,
-            kind,
-            position: direction,
-            range: 10,
-            color: [1, 1, 1],
-            intensity: 3,
-            castsShadow: false,
-          }
-        : { id, kind, direction, color: [1, 1, 1], intensity: 3, castsShadow: false },
+        ? pointLight({ id, position: direction, intensity: 3 })
+        : sunLight({ id, direction, intensity: 3 }),
     )
   const toward = (block: Float32Array, at: number) => block.subarray(at, at + 3)
   const air = () => toward(store.atmospherePacked, ATMOSPHERE_SLOT.sunDirection * 4)
@@ -90,42 +83,63 @@ test('the air holds a light for each index, the brightest of its candidates; a l
 
 test('with no atmosphere the block holds the lights of the air as the clouds light a medium by them', () => {
   const store = createSceneLightStore()
-  const slot = store.add({
-    id: 'sun',
-    kind: 'directional',
-    direction: [0, -1, 0],
-    color: [1, 0.5, 0.25],
-    intensity: 4,
-    castsShadow: false,
-  })
-  const block = (at: number) => Array.from(store.atmospherePacked.subarray(at * 4, at * 4 + 4))
-  assert.equal(block(ATMOSPHERE_SLOT.planet)[0], 0, 'no air')
-  near(block(ATMOSPHERE_SLOT.sunDirection), [0, 0, 0, 0], 'no clouds ask: the block holds none')
-  near(block(ATMOSPHERE_SLOT.lightSlots), [-1, -1, 0, 0], 'no light is named by a slot')
+  const slot = store.add(sunLight({ color: [1, 0.5, 0.25], intensity: 4 }))
+  assert.equal(atmosphereBlock(store, ATMOSPHERE_SLOT.planet)[0], 0, 'no air')
+  near(
+    atmosphereBlock(store, ATMOSPHERE_SLOT.sunDirection),
+    [0, 0, 0, 0],
+    'no clouds ask: the block holds none',
+  )
+  near(
+    atmosphereBlock(store, ATMOSPHERE_SLOT.lightSlots),
+    [-1, -1, 0, 0],
+    'no light is named by a slot',
+  )
   store.setAirlessSuns(true)
-  near(block(ATMOSPHERE_SLOT.sunDirection), [0, 1, 0, 1], 'toward the light, with no disk')
-  near(block(ATMOSPHERE_SLOT.sunIlluminance), [4, 2, 1, 0], 'its illuminance, whole')
-  near(block(ATMOSPHERE_SLOT.sunDisk), [0, 0, 0, 1], 'no luminance of a disk, and a light')
-  near(block(ATMOSPHERE_SLOT.sunTransmittance), [1, 1, 1, 0], 'no air toward it, none for the fog')
-  near(block(ATMOSPHERE_SLOT.secondDisk), [0, 0, 0, 0], 'no second light')
-  near(block(ATMOSPHERE_SLOT.lightSlots), [slot, -1, 0, 0], 'its place in the light buffer')
-  near(block(ATMOSPHERE_SLOT.lightFlags), [0, 0, 0, 0], 'it shades no air')
+  near(
+    atmosphereBlock(store, ATMOSPHERE_SLOT.sunDirection),
+    [0, 1, 0, 1],
+    'toward the light, with no disk',
+  )
+  near(
+    atmosphereBlock(store, ATMOSPHERE_SLOT.sunIlluminance),
+    [4, 2, 1, 0],
+    'its illuminance, whole',
+  )
+  near(
+    atmosphereBlock(store, ATMOSPHERE_SLOT.sunDisk),
+    [0, 0, 0, 1],
+    'no luminance of a disk, and a light',
+  )
+  near(
+    atmosphereBlock(store, ATMOSPHERE_SLOT.sunTransmittance),
+    [1, 1, 1, 0],
+    'no air toward it, none for the fog',
+  )
+  near(atmosphereBlock(store, ATMOSPHERE_SLOT.secondDisk), [0, 0, 0, 0], 'no second light')
+  near(
+    atmosphereBlock(store, ATMOSPHERE_SLOT.lightSlots),
+    [slot, -1, 0, 0],
+    'its place in the light buffer',
+  )
+  near(atmosphereBlock(store, ATMOSPHERE_SLOT.lightFlags), [0, 0, 0, 0], 'it shades no air')
   store.set('sun', { intensity: 2 })
-  near(block(ATMOSPHERE_SLOT.sunIlluminance), [2, 1, 0.5, 0], 'it follows the light')
+  near(
+    atmosphereBlock(store, ATMOSPHERE_SLOT.sunIlluminance),
+    [2, 1, 0.5, 0],
+    'it follows the light',
+  )
   store.remove('sun')
-  near(block(ATMOSPHERE_SLOT.lightSlots), [-1, -1, 0, 0], 'removed: no slot, never the first')
-  near(block(ATMOSPHERE_SLOT.sunIlluminance), [0, 0, 0, 0], 'and no illuminance')
-  store.add({
-    id: 'again',
-    kind: 'directional',
-    direction: [0, -1, 0],
-    color: [1, 1, 1],
-    intensity: 1,
-    castsShadow: false,
-  })
+  near(
+    atmosphereBlock(store, ATMOSPHERE_SLOT.lightSlots),
+    [-1, -1, 0, 0],
+    'removed: no slot, never the first',
+  )
+  near(atmosphereBlock(store, ATMOSPHERE_SLOT.sunIlluminance), [0, 0, 0, 0], 'and no illuminance')
+  store.add(sunLight({ id: 'again' }))
   store.setAirlessSuns(false)
   near(
-    block(ATMOSPHERE_SLOT.sunIlluminance),
+    atmosphereBlock(store, ATMOSPHERE_SLOT.sunIlluminance),
     [0, 0, 0, 0],
     'the clouds gone, the light is not packed',
   )

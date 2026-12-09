@@ -7,7 +7,7 @@ import {
   RAGDOLL_PART_WORDS,
   RAGDOLL_WORDS,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
-import { block, centreOf, pointOf, type World } from './ragdollBehaviour.fixture.ts'
+import { block, centreOf, pointOf, STEP, type World } from './ragdollBehaviour.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 import type { Written } from './ragdollWords.fixture.ts'
 
@@ -53,4 +53,17 @@ export function holdHands(world: World, ragdoll: Ragdoll, sides: readonly (-1 | 
     world.wanted.add(joint.point(hand, grip, { anchor: at, collide: false }))
   }
   world.touch()
+}
+
+/** A reader of how fast each part of `ragdoll` moved since it last read — at first, since now —:
+ *  its capsule centre's travel over a fixed step, m/s. */
+export function partSpeeds(ragdoll: Ragdoll) {
+  const was = ragdoll.parts.map((_, k) => centreOf(ragdoll, k))
+  return () =>
+    ragdoll.parts.map((_, k) => {
+      const now = centreOf(ragdoll, k)
+      const speed = now.distanceTo(was[k]) / STEP
+      was[k] = now
+      return speed
+    })
 }

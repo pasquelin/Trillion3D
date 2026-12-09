@@ -12,21 +12,17 @@ import type { SceneLight } from '../../../../../../sdk-core/src/scene/light/cont
 import type { EngineCamera } from '../../../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { PagedShadowCacheManager } from '../cacheManager.ts'
-import { createPagedShadowClipmap } from '../clipmap.ts'
-import { mapsOf, PROJECTION, SUN, VIEW } from '../clipmap.fixture.ts'
+import { frame, mapsOf, PROJECTION, SUN, VIEW } from '../clipmap.fixture.ts'
 import type { PagedShadowFramePlan } from '../frameSetup.ts'
 import { applyCascades } from './pagedShadowCascadeCache.ts'
 
 /** A sun's classic cascades over its clipmap, `caching` its caches, and a camera whose eye the frames move. */
 function cascades(caching: boolean) {
   const maps = mapsOf({ shadowVirtualEnable: false, shadowCascadeCaching: caching })
-  const clipmap = createPagedShadowClipmap(
-    new PagedShadowCacheManager(),
-    { ...SUN, cascadeMaps: 4 },
-    { view: VIEW, projection: PROJECTION, perspective: true, eye: [0, 0, 0] },
-    { width: 1024, height: 1024 },
-    maps,
-  )
+  const clipmap = frame(new PagedShadowCacheManager(), [0, 0, 0], 1024, maps, {
+    ...SUN,
+    cascadeMaps: 4,
+  })
   const light = { id: 'sun', kind: 'directional', direction: SUN.direction } as SceneLight
   const rt = {
     lights: { store: { light: () => light }, mobility: { count: 0, words: new Uint32Array(0) } },

@@ -6,6 +6,7 @@ import {
 } from '../../lighting/shadows/pagedShadow/frame/pagedShadowFunding.ts'
 import { shadowHeldBytes } from '../../lighting/shadows/pagedShadow/frame/pagedShadowStats.ts'
 import { setWebgpuMemoryBudgets } from '../io/memory.ts'
+import { geometryBudgetCeiling, type GeometryPool } from '../../session/memory/pools.ts'
 import { textureBytesBeside } from '../io/besidePools.ts'
 import { vertexBytesOf } from '../io/metrics.ts'
 import { taaTargetBytes } from '../../post/taa/historyTargets.ts'
@@ -97,7 +98,8 @@ function applyPools(
   pools: ReturnType<NonNullable<WebgpuPagesRuntime['context']['admitGpuMemory']>>,
 ) {
   // This call may run inside prepare itself: the host report's wait would await
-  // this very target grant. Admission only redistributes the existing tables.
+  // this very target grant. Admission redistributes the grant; a pool it raises grows live
+  // (`setWebgpuMemoryBudgets`).
   const { setup, gpu } = rt
   const record = () => {
     rt.run.funding.ledgerBytes = gpuDeviceLedgerOf(gpu.device)?.bytes ?? 0
@@ -108,6 +110,12 @@ function applyPools(
   )
     return setWebgpuMemoryBudgets(rt, pools, 'prepare-targets').then(record)
   record()
+}
+
+/** The device's ceiling on the geometry budget (`geometryBudgetCeiling`), where its limits name one. */
+function geometryCeilingOf(pool: GeometryPool, limits: GPUSupportedLimits | undefined) {
+  const geometryCeiling = geometryBudgetCeiling(pool, limits)
+  return Number.isFinite(geometryCeiling) ? { geometryCeiling } : {}
 }
 
 export function fundFrameTargets(
@@ -161,6 +169,7 @@ export function fundFrameTargets(
     geometryMinimum,
     textureMinimum,
     cutTables: cutHeld + rt.run.funding.cutAsked,
+    ...geometryCeilingOf(setup.geometryPool, gpu.device?.limits),
   })
   return applyPools(rt, pools)
 }

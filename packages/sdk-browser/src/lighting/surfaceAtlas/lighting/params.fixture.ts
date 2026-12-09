@@ -59,12 +59,23 @@ export function viewProjection(eye: readonly number[], near = 0.1) {
 export const outside = (planes: Float32Array, k: number, q: readonly number[]) =>
   planes[4 * k] * q[0] + planes[4 * k + 1] * q[1] + planes[4 * k + 2] * q[2] + planes[4 * k + 3]
 
+/** The parameter words written for the settings `values` and `image`, at their shape over 1024 pages of the plain atlas. */
+export function writtenWords(values = lightingSettings, image = lightingImage()) {
+  const words = new Uint32Array(LIGHTING_PARAMS.words)
+  writeLightingParams(words, shapeOf(values, 1024, false, WORD_LIGHT_FORMAT), values, image)
+  return words
+}
+
+/** The bits of `flag` the words raise, written for the default settings but `over` and for `image`. */
+export const flagWritten = (
+  flag: number,
+  over: Partial<typeof lightingSettings>,
+  image = lightingImage(),
+) => writtenWords({ ...lightingSettings, ...over }, image)[LIGHTING_PARAMS.at.flags] & flag
+
 /** The five planes of the frustum of a camera at `eye` as the parameters hold them. */
 export function planesOf(eye: readonly number[]) {
-  const words = new Uint32Array(LIGHTING_PARAMS.words)
-  writeLightingParams(
-    words,
-    shapeOf(lightingSettings, 1024, false, WORD_LIGHT_FORMAT),
+  const words = writtenWords(
     lightingSettings,
     lightingImage({ eye, viewProjection: viewProjection(eye) }),
   )

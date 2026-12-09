@@ -11,6 +11,7 @@ import { light } from '../../../../sdk-core/src/world/light/light.ts'
 import type { SceneLink } from '../../../../sdk-core/src/world/object/sceneLink.ts'
 import { createPlacementRows, growPlacementRows } from '../../placement/rows/rows.ts'
 import { createWorldPoses } from './poses/poses.ts'
+import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { writeModelNode } from './models/modelNodes.ts'
 import { twoPlacements } from './models/models.fixture.ts'
 import {
@@ -25,6 +26,20 @@ import { flagsOf } from '../../lighting/distanceField/objectCasting.ts'
 import { OBJECT_FLAGS } from '../../lighting/distanceField/layout.ts'
 import type { Seat } from './batches.ts'
 import { Scene } from './scene.ts'
+
+/** `mesh` written into the second of two rows: its row carries `mark`, kept as the rows grow; once
+ *  `cleared`, written again, it carries none. */
+function carried(mesh: Mesh, mark: number, cleared: () => void) {
+  const rows = createPlacementRows(2),
+    poses = createWorldPoses(),
+    seat = { batch: { rows }, row: 1 } as unknown as Seat
+  poses.writeSeat(mesh, seat, true)
+  assert.deepEqual([...rows.casting], [0, mark])
+  assert.deepEqual([...growPlacementRows(rows, 3).casting], [0, mark, 0, 0], 'kept')
+  cleared()
+  poses.writeSeat(mesh, seat, true)
+  assert.deepEqual([...rows.casting], [0, 0])
+}
 
 test('a mesh and a light cast by default, a group does not, and a clone keeps the flag', () => {
   const mesh = object.mesh(geometry.box(1, 1, 1))
@@ -43,15 +58,7 @@ test("a mesh's castShadow reaches its world once per change, and its row carries
   mesh.castShadow = false
   mesh.castShadow = false
   assert.deepEqual(posed, [mesh], 'a write that changes nothing tells nothing')
-  const rows = createPlacementRows(2),
-    poses = createWorldPoses(),
-    seat = { batch: { rows }, row: 1 } as unknown as Seat
-  poses.writeSeat(mesh, seat, true)
-  assert.deepEqual([...rows.casting], [0, SHADOWLESS_ROOT])
-  assert.deepEqual([...growPlacementRows(rows, 3).casting], [0, SHADOWLESS_ROOT, 0, 0], 'kept')
-  mesh.castShadow = true
-  poses.writeSeat(mesh, seat, true)
-  assert.deepEqual([...rows.casting], [0, 0])
+  carried(mesh, SHADOWLESS_ROOT, () => (mesh.castShadow = true))
 })
 
 test("a model node's flags reach its placement's rows of the mesh, the graph and others left", () => {
@@ -117,15 +124,7 @@ test("a primitive's castsShadowMaps is a mark bit apart from castShadow's, carri
   mesh.castShadow = false
   assert.equal(nodeCasting(mesh), SHADOW_MAPLESS_ROOT | SHADOWLESS_ROOT, 'the two are apart')
   mesh.castShadow = true
-  const rows = createPlacementRows(2),
-    poses = createWorldPoses(),
-    seat = { batch: { rows }, row: 1 } as unknown as Seat
-  poses.writeSeat(mesh, seat, true)
-  assert.deepEqual([...rows.casting], [0, SHADOW_MAPLESS_ROOT])
-  assert.deepEqual([...growPlacementRows(rows, 3).casting], [0, SHADOW_MAPLESS_ROOT, 0, 0], 'kept')
-  mesh.castsShadowMaps = true
-  poses.writeSeat(mesh, seat, true)
-  assert.deepEqual([...rows.casting], [0, 0])
+  carried(mesh, SHADOW_MAPLESS_ROOT, () => (mesh.castsShadowMaps = true))
 })
 
 test('a mesh of one primitive that leaves the shadow maps casts none at all, the distance fields included', () => {

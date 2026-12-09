@@ -15,24 +15,21 @@
 // (`VIS_FRAGMENT`, the same constants): the slots draw as before the stage existed.
 import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
-import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
+import { lastFrameOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
 import type { FrameMetrics } from '../../../packages/sdk-core/src/contracts/metrics.ts'
-import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
+import { autoKernel, computeReadback } from '../../kit/device/computeReadback.ts'
 import { FEATURE } from '../../../packages/sdk-browser/src/gpu/core/gpuCaps.ts'
 import {
   VIS_FRAGMENT,
   VIS_OWN_DEPTH_FRAGMENT,
 } from '../../../packages/sdk-browser/src/visibility/shader/visWgsl.ts'
 import { hookAfter, type Proto } from '../../../bench/dawn/page/hook.ts'
-import { animationFrame } from '../../kit/device/frame.ts'
-import { settleBy } from '../world/proofWorld.ts'
+import { openedSession, settleBy } from '../world/proofWorld.ts'
 import { populate, type OwnDepthScene } from './ownDepthScene.ts'
 
-/** The most frames a world is given to open its session, and the longest its cut is given to come to rest (`cutAtRest`), in
- *  milliseconds. */
-const OPENING_FRAMES = 1200,
-  REST_MS = 120_000
+/** The longest a world's cut is given to come to rest (`cutAtRest`), in milliseconds. */
+const REST_MS = 120_000
 
 /** A world's case: its scene, and the own-depth stages drawn or not (`kept`: their slots draw with the stage that writes its key). */
 export type OwnDepthCase = { scene: OwnDepthScene; kept: boolean }
@@ -100,11 +97,6 @@ async function readTargets(
   visibility: GPUTexture,
 ) {
   const [width, height] = [ids.width, ids.height]
-  const bytes = 3 * 4 * width * height
-  const out = device.createBuffer({
-    size: bytes,
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
-  })
   const module = device.createShaderModule({
     code: `@group(0) @binding(0) var ids:texture_2d<u32>;
 @group(0) @binding(1) var depth:texture_depth_2d;
@@ -119,29 +111,15 @@ async function readTargets(
  out[2u*n+i]=textureLoad(vis,p.xy,0).r;
 }`,
   })
-  const pipeline = await device.createComputePipelineAsync({
-    layout: 'auto',
-    compute: { module, entryPoint: 'main' },
-  })
-  const group = device.createBindGroup({
-    layout: pipeline.getBindGroupLayout(0),
-    entries: [
-      { binding: 0, resource: ids.createView() },
-      { binding: 1, resource: depth.createView() },
-      { binding: 2, resource: visibility.createView() },
-      { binding: 3, resource: { buffer: out } },
-    ],
-  })
-  const encoder = device.createCommandEncoder()
-  const pass = encoder.beginComputePass()
-  pass.setPipeline(pipeline)
-  pass.setBindGroup(0, group)
-  pass.dispatchWorkgroups(ceilDiv(width, 8), ceilDiv(height, 8))
-  pass.end()
-  device.queue.submit([encoder.finish()])
-  const words = await readGpuBuffer(device, out, bytes)
-  out.destroy()
-  if (!words) throw new Error('the targets were not read back')
+  const words = Uint32Array.from(
+    await computeReadback(
+      device,
+      await device.createComputePipelineAsync(autoKernel(module)),
+      3 * 4 * width * height,
+      [ceilDiv(width, 8), ceilDiv(height, 8)],
+      { inputs: [ids.createView(), depth.createView(), visibility.createView()], words: 'u32' },
+    ),
+  )
   const n = width * height
   return {
     ids: words.slice(0, n),
@@ -232,19 +210,7 @@ async function cutAtRest(world: ReturnType<typeof createWorld>, device: GPUDevic
 /** `world` drawn until it opens and its cut is at rest (`cutAtRest`), its targets read, its device, and the cut its held image
  *  shows. */
 export async function heldTargets(world: ReturnType<typeof createWorld>) {
-  let opened = false
-  for (let i = 0; i < OPENING_FRAMES && !opened; i++) {
-    await animationFrame()
-    world.render()
-    try {
-      sessionOf(world)
-      opened = true
-    } catch {
-      /* not drawing yet */
-    }
-  }
-  if (!opened) throw new Error(`the world drew nothing after ${OPENING_FRAMES} frames`)
-  const device = sessionOf(world).gpuDevice
+  const device = (await openedSession(world, { waitFirst: true })).gpuDevice
   if (!device) throw new Error('the world holds no device')
   const rest = await cutAtRest(world, device)
   await device.queue.onSubmittedWorkDone()

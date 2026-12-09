@@ -21,14 +21,10 @@ import { graphCompiles, internedDeclarations } from './compileOnce.ts'
 import { compileKept, isRefusal } from './kept.ts'
 import { graphClassKey } from './surfaceClasses.ts'
 import { isProgram, programOf, type SurfaceProgram } from './surfaceProgram.ts'
+import { tintedNoise } from './tinted.fixture.ts'
 
 /** A surface whose base colour is a tint parameter times a noise: a program of its own. */
-function parentMaterial(seed: number) {
-  const g = material.graph('surface')
-  const tint = g.channel(g.vectorParameter('tint', [1, 1, 1, 1]), 'rgb')
-  g.output('baseColor', g.multiply(tint, g.noise({ scale: seed })))
-  return material.meshStandard({ graph: g })
-}
+const parentMaterial = (seed: number) => material.meshStandard({ graph: tintedNoise(seed) })
 
 const program = (graph: MaterialGraph | undefined) => {
   const made = programOf({ graph })

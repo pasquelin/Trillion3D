@@ -15,10 +15,9 @@ import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.t
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { previewLevels } from '../../../../../tests/fixtures/manifest/manifestBinaryLevels.ts'
-import { quadScene } from '../backend/testScenes.fixture.ts'
+import { quadScene, disposeRuntimeRun } from '../backend/testScenes.fixture.ts'
 import { createWebgpuPagesRuntime, type WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { prepareWebgpuBackend } from '../prepare/prepare.ts'
-import { disposeWebgpuPages } from './metrics.ts'
 import { MANIFEST_IDENTITY } from '../../session/engine/pagesEngine.fixture.ts'
 import { createTextureCaches } from '../../materials/texture/textureCaches.ts'
 import { liveImages, writtenImages } from '../../materials/texture/liveImages.ts'
@@ -27,6 +26,7 @@ import type { PageSurface } from '../../geometry/pages/surface.ts'
 import type { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import type { TexturePreview } from '../../../../sdk-core/src/texture/previewContracts.ts'
 import { loadedModel } from '../../session/world/models/models.fixture.ts'
+import { beforeEnsureLevels, turnsRun } from './textureCaches.fixture.ts'
 
 /** The chain the cook baked for the quad's map: 4 × 4, whole in the sidecar. */
 const chain: TexturePreview = {
@@ -44,13 +44,11 @@ async function session(map: Texture, during?: () => void) {
   const scene = quadScene()
   Object.assign(scene.material as PageSurface, { map })
   const textureCaches = createTextureCaches(createPageCache())
-  const { ensureLevels } = textureCaches
-  textureCaches.ensureLevels = (...args) => {
+  beforeEnsureLevels(textureCaches, () => {
     const once = during
     during = undefined
     once?.()
-    return ensureLevels(...args)
-  }
+  })
   const metadata = { key: 'k', texturePreviews: [chain] }
   textureCaches.add([{ ranks: new Map([[map, 0]]), metadata, base: 'file:///cache/' }])
   const refused: string[] = []
@@ -64,21 +62,14 @@ async function session(map: Texture, during?: () => void) {
     onContentRefused: (what, reason) => refused.push(`${what}: ${reason}`),
   })
   await prepareWebgpuBackend(rt, device)
-  const close = async () => {
-    await disposeWebgpuPages(rt)
-    scene.geometry.dispose()
-    scene.material.dispose()
-  }
+  const close = () => disposeRuntimeRun(rt, scene)
   return { rt, refused, close, imageCopies, lose }
 }
 
 /** The frame's follow of the texture records, and every slot it asked taken or refused. */
 async function follow(rt: WebgpuPagesRuntime) {
   rt.vis.textures!.followSampling()
-  for (let turn = 0; turn < 4; turn++) {
-    await rt.layout.growing?.catch(() => {})
-    await new Promise((settle) => setImmediate(settle))
-  }
+  await turnsRun(rt)
 }
 
 /** The quad's map as the session holds it: its slot, the source of its tiles, and the scene's

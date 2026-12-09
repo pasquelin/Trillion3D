@@ -1,8 +1,9 @@
-import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
-import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { pipelineGroup } from '../../gpu/core/computeBindings.ts'
+import { DEPTH_FORMAT, sceneDepthState } from '../../scene/targetFormats.ts'
+import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { retire, retireOrDestroy } from '../../gpu/core/frameRetire.ts'
-import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
+import { attachmentTexture } from '../../gpu/core/attachmentTexture.ts'
 import { uniformBlock, type UniformBlock } from '../../gpu/core/uniformBlock.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
 import type { HairNodes } from './compactionPass.ts'
@@ -23,9 +24,9 @@ const pipeline = oncePerDevice((device) => {
     layout: 'auto',
     vertex: { module: code, entryPoint: 'hairTileQuadVs' },
     fragment: { module: code, entryPoint: 'hairMarkedDepthFs', targets: [] },
-    primitive: { topology: 'triangle-list', cullMode: 'none' },
+    primitive: UNCULLED_TRIANGLES,
     // Reverse-Z: the nearer of two strands' samples a pixel's first holds is the greater.
-    depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater-equal' },
+    depthStencil: sceneDepthState(true, 'greater-equal'),
   })
 })
 
@@ -126,13 +127,9 @@ function createDepthTarget(device: GPUDevice) {
     sizedTo(made: GPUDevice, size: readonly [number, number]) {
       if (!texture || texture.width !== size[0] || texture.height !== size[1]) {
         drop()
-        texture = made.createTexture({
-          label: LABEL,
-          size: { width: size[0], height: size[1] },
-          format: DEPTH_FORMAT,
-          usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-        })
-        view = texture.createView()
+        const target = attachmentTexture(made, LABEL, DEPTH_FORMAT, size[0], size[1])
+        texture = target.texture
+        view = target.view
       }
       return view!
     },
@@ -146,17 +143,14 @@ const markedDepthBinds = (image: GPUBuffer) =>
   boundGroups<HairTiles, HairNodes, HairMarkedDepthTargets, GPUBuffer>(
     1,
     (made, layoutOf, tiles, nodes, targets, rule) =>
-      made.createBindGroup({
-        layout: layoutOf.getBindGroupLayout(0),
-        entries: sequentialEntries([
-          { buffer: image },
-          { buffer: tiles.data },
-          targets.nodeIndexView,
-          { buffer: nodes.nodeData },
-          targets.coverageView,
-          { buffer: rule },
-        ]),
-      }),
+      pipelineGroup(made, layoutOf, [
+        { buffer: image },
+        { buffer: tiles.data },
+        targets.nodeIndexView,
+        { buffer: nodes.nodeData },
+        targets.coverageView,
+        { buffer: rule },
+      ]),
   )
 
 /** A view's marked depth (`createHairMarkedDepth`). */

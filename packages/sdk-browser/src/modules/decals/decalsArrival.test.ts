@@ -11,14 +11,14 @@ import assert from 'node:assert/strict'
 import { createSceneDecalStore } from '../../../../sdk-core/src/scene/decal/store.ts'
 import {
   draw,
+  drawnNeverLoading,
   litSession,
-  preparationWaiting,
-  readWaitsForCode,
   servedFamily,
 } from '../../frame/slots/passSlot.fixture.ts'
+import { preparationWaiting, readWaitsForCode } from '../../frame/slots/slotArrival.fixture.ts'
 import { decalPasses, drawnUntil, firstImage, withSign } from './decalSession.fixture.ts'
 import { loadDecalCode } from './kit.fixture.ts'
-import { placed } from './decalRuntime.fixture.ts'
+import { translationList } from '../../../../math/src/matrix/matrix4.fixture.ts'
 
 /** The name the decals' code is tracked under on the compile ledger (`run.ts`, `CODE_LABELS`). */
 const CODE = 'decals code'
@@ -71,18 +71,11 @@ test('a decal added once the frames run is drawn without its code, never held, a
 
 test('a session whose scene never holds a decal runs its frames and never loads their code', async () => {
   const served = servedFamily('decals', loadDecalCode)
-  served.open()
   const session = litSession({ sceneDecals: createSceneDecalStore() })
-  try {
-    await session.backend.prepare()
-    await draw(session.backend, 3)
-    assert.deepEqual([served.asked(), served.demand.arrived], [0, false])
+  await drawnNeverLoading(served, session, () => {
     assert.ok(session.drawnImages() > 0)
     assert.equal(decalPasses(session).laid, 0)
-  } finally {
-    session.close()
-    served.restore()
-  }
+  })
 })
 
 test("a decal out of view, added once the code arrived after the preparation, has its programs asked by the frame's entry", async () => {
@@ -97,7 +90,7 @@ test("a decal out of view, added once the code arrived after the preparation, ha
     await session.backend.prepare()
     await draw(session.backend, 2)
     // Far beside the view: no image lays it, so no encode asks its programs (`drawOf`).
-    decals.add({ id: 'away', matrix: placed(1000), emissive: [1, 1, 1] })
+    decals.add({ id: 'away', matrix: translationList(1000), emissive: [1, 1, 1] })
     session.backend.refreshFogVolumes()
     await drawnUntil(session, () => programs() >= 3)
     assert.ok(served.demand.arrived, 'its code arrived after the preparation')

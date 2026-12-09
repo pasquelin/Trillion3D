@@ -124,17 +124,22 @@ export const emptySession = (
 ) =>
   drawnQuad(
     { maxResidentPages: 64, ...options },
-    {
-      ...quadScene(),
-      source: new Group(),
-      pages: [],
-      metadata: { ...QUAD_MANIFEST, primitives: [] },
-      indices: new Map([['held', new Uint32Array([0, 1, 2])], ...Object.entries(pages)]),
-      associations: new Map(),
-      draws: [],
-    } as unknown as ReturnType<typeof quadScene>,
+    emptiedQuad(new Map([['held', new Uint32Array([0, 1, 2])], ...Object.entries(pages)])),
     device,
   )
+
+/** The quad's scene emptied — no node, no primitive, no draw, as a world of nothing opens —, its
+ *  page index `indices`. */
+export const emptiedQuad = (indices = new Map<string, Uint32Array>()) =>
+  ({
+    ...quadScene(),
+    source: new Group(),
+    pages: [],
+    metadata: { ...QUAD_MANIFEST, primitives: [] },
+    indices,
+    associations: new Map(),
+    draws: [],
+  }) as unknown as ReturnType<typeof quadScene>
 
 /** A session opened on nothing that `sources` joined, each drawn by its rows, a root a row. One
  *  primitive for them all, as one resource's batches share one. `options`, the session's;

@@ -117,7 +117,7 @@ export const bounceRooms = hardChart({
     const lights: Castable[] = [sun, ...first.lights]
     const repeats: BounceRoomsKit[] = []
     // A building is a group: the kit's `shownNodes` adds and removes it as it would a mesh.
-    const shown = shownNodes(world, (k) => {
+    const shown = shownNodes(world.scene, (k) => {
       const kit = bounceRoomsBuilding(engine, bounceRoomsVariant(k), casting)
       const { x, z, turn } = streetPlace(k)
       kit.group.position.set(x, 0, z)

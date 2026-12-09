@@ -35,12 +35,19 @@ fn a_modified_mtl_gives_another_key_and_another_colour() {
     fs::remove_dir_all(root).expect("cleanup");
 }
 
+/// The import manifest of an OBJ whose library holds `mtl`; none when `mtl` is empty.
+fn imported_with_library(mtl: &str) -> Value {
+    let (root, mut options) = fixture();
+    options.source = obj_source(&root, "obj", mtl);
+    let (_, _, manifest) = import_key(&options);
+    fs::remove_dir_all(root).expect("cleanup");
+    manifest
+}
+
 // Behaviour: a cited but missing library is counted by name, not left in a free-text note.
 #[test]
 fn a_missing_library_is_counted_by_its_name() {
-    let (root, mut options) = fixture();
-    options.source = obj_source(&root, "obj", "");
-    let (_, _, manifest) = import_key(&options);
+    let manifest = imported_with_library("");
     assert_eq!(
         manifest["unsupported"]["material-library-missing"],
         json!(1),
@@ -48,23 +55,19 @@ fn a_missing_library_is_counted_by_its_name() {
         manifest["unsupported"]
     );
     assert_eq!(manifest["notes"], json!([]), "{}", manifest["notes"]);
-    fs::remove_dir_all(root).expect("cleanup");
 }
 
 // Behaviour: a library cut in the middle of a declaration is still read — the
 // reader keeps an incomplete value — and that is what is counted by its name.
 #[test]
 fn a_truncated_library_is_counted_by_its_name() {
-    let (root, mut options) = fixture();
-    options.source = obj_source(&root, "obj", "newmtl Uni\nKd 0.");
-    let (_, _, manifest) = import_key(&options);
+    let manifest = imported_with_library("newmtl Uni\nKd 0.");
     assert_eq!(
         manifest["unsupported"]["material-library-truncated"],
         json!(1),
         "{}",
         manifest["unsupported"]
     );
-    fs::remove_dir_all(root).expect("cleanup");
 }
 
 // Behaviour: a filename that carries a reserved URI character comes out escaped,

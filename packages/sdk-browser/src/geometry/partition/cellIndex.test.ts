@@ -95,6 +95,7 @@ test('the index finds every cell a whole walk finds, under a parent moved and tu
     () => core.scale.set(0.5, 2, 1),
   ]
   const none = { has: () => false }
+  const nearest = new Float64Array(1)
   for (const pose of poses) {
     pose()
     boxes.refresh()
@@ -129,8 +130,12 @@ test('the index finds every cell a whole walk finds, under a parent moved and tu
               box: new Float64Array(6),
               written: -1,
             })
-          const leaf = hlod ? sourcesDistance(around(hlod[1]), eye) : Infinity
-          return Math.min(sourcesDistance(around(bounds), eye), leaf) <= radius
+          const distance = (declared: ArrayLike<number>) => (
+            sourcesDistance(nearest, 0, around(declared), eye),
+            nearest[0]
+          )
+          const leaf = hlod ? distance(hlod[1]) : Infinity
+          return Math.min(distance(bounds), leaf) <= radius
         })
         .map((cell) => whole.cell(cell).url)
       const urls = found.map((cell) => index.cell(cell).url)

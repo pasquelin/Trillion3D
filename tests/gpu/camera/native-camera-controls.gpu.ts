@@ -22,34 +22,30 @@ function hold(probe: Probe, code: string) {
   key('keyup', code)
 }
 
+/** A move of a gesture: a drag by `(dx, dy)` with `button`, or a wheel turn. */
+type Move = { dx: number; dy: number; button?: number } | { wheel: number }
+
+/** `move` made from the centre, the other way where `sign` is -1. */
+const make = (probe: Probe, move: Move, sign: number) =>
+  'wheel' in move
+    ? wheel(probe.canvas, CENTRE, sign * move.wheel)
+    : drag(probe.canvas, CENTRE, sign * move.dx, sign * move.dy, move.button)
+
+/** The gesture of `moves`: made in turn, the pose they reached read, then each undone, last first. */
+const thereAndBack =
+  (...moves: Move[]) =>
+  (probe: Probe) => {
+    for (const move of moves) make(probe, move, 1)
+    const moved = probe.step(0)
+    for (const move of [...moves].reverse()) make(probe, move, -1)
+    return moved
+  }
+
 /** Each gesture moves the camera and answers the pose it reached, then undoes itself. */
 const GESTURES: Record<Kind, (probe: Probe) => number[]> = {
-  orbit: (probe) => {
-    drag(probe.canvas, CENTRE, 120, 0)
-    wheel(probe.canvas, CENTRE, 300)
-    drag(probe.canvas, CENTRE, 60, 0, 2)
-    const moved = probe.step(0)
-    drag(probe.canvas, CENTRE, -60, 0, 2)
-    wheel(probe.canvas, CENTRE, -300)
-    drag(probe.canvas, CENTRE, -120, 0)
-    return moved
-  },
-  trackball: (probe) => {
-    drag(probe.canvas, CENTRE, 90, 0)
-    wheel(probe.canvas, CENTRE, 200)
-    const moved = probe.step(0)
-    wheel(probe.canvas, CENTRE, -200)
-    drag(probe.canvas, CENTRE, -90, 0)
-    return moved
-  },
-  panZoom: (probe) => {
-    drag(probe.canvas, CENTRE, 70, 30)
-    wheel(probe.canvas, CENTRE, -200)
-    const moved = probe.step(0)
-    wheel(probe.canvas, CENTRE, 200)
-    drag(probe.canvas, CENTRE, -70, -30)
-    return moved
-  },
+  orbit: thereAndBack({ dx: 120, dy: 0 }, { wheel: 300 }, { dx: 60, dy: 0, button: 2 }),
+  trackball: thereAndBack({ dx: 90, dy: 0 }, { wheel: 200 }),
+  panZoom: thereAndBack({ dx: 70, dy: 30 }, { wheel: -200 }),
   fly: (probe) => {
     hold(probe, 'KeyW')
     const moved = probe.step(0)

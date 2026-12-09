@@ -1,16 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { lcgRandom } from '../../../../../math/src/sequence/random.ts'
 import type { PageRec } from '../../selection/types.ts'
 import { createCutDelta } from './delta.ts'
 import { createHeadUnion } from './headUnion.ts'
 
 const IDS = 300
-
-/** A tiny deterministic generator. */
-function randomOf(seed: number) {
-  let s = seed >>> 0
-  return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 2 ** 32
-}
 
 /** A layout of `IDS` ranks of which every seventh has no record. A new layout hands out new
  *  records and a new `bases` table, as `postPackedBases` does. `named` false is a catalogue that
@@ -90,7 +85,7 @@ function sortedList(random: () => number, share: number) {
 }
 
 test('a merged difference equals the hashed one on random sorted lists: repeats, ids without a record', () => {
-  const random = randomOf(7),
+  const random = lcgRandom(7),
     p = pair()
   let list = sortedList(random, 0.5)
   for (let frame = 0; frame < 300; frame++) {
@@ -108,7 +103,7 @@ test('a merged difference equals the hashed one on random sorted lists: repeats,
 })
 
 test('a list that is not sorted as a whole is hashed: a head then what the cut held (a truncated readout)', () => {
-  const random = randomOf(11),
+  const random = lcgRandom(11),
     p = pair(),
     union = createHeadUnion()
   applyBoth(p, sortedList(random, 0.6))
@@ -123,7 +118,7 @@ test('a list that is not sorted as a whole is hashed: a head then what the cut h
 })
 
 test('a layout change rereads the records of the ids that stay', () => {
-  const random = randomOf(5),
+  const random = lcgRandom(5),
     p = pair(),
     list = sortedList(random, 0.7)
   applyBoth(p, list)
@@ -142,7 +137,7 @@ test('a layout change rereads the records of the ids that stay', () => {
 })
 
 test('a merge asks the catalogue for the ids that entered, not for the whole cut', () => {
-  const random = randomOf(3),
+  const random = lcgRandom(3),
     p = pair(),
     list = sortedList(random, 0.9)
   applyBoth(p, list)

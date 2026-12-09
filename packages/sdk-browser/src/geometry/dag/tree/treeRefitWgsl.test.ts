@@ -26,6 +26,7 @@ import { NO_INDEX } from '../../../../../math/src/constants.ts'
 import { STAND_IN_FREE, STAND_IN_MIXED } from '../frameTable.ts'
 import { TREE_STAND_IN } from '../nodeLayout.ts'
 import { maxOf } from '../../../../../math/src/sequence/lists.ts'
+import { wordsOf } from '../../../gpu/core/wordViews.ts'
 
 test('the groups a change touched, and the nodes above them, are fitted as a fit of every group does', () => {
   const roots = placementField(100, 5),
@@ -33,7 +34,7 @@ test('the groups a change touched, and the nodes above them, are fitted as a fit
     tree = dag.placementTree!
   assert.equal(tree.levels.length, 3, 'a tree of three levels')
   const nodes = Array.from(dag.nodes)
-  const words = () => new Uint32Array(tree.nodes.buffer, tree.nodes.byteOffset, tree.nodes.length)
+  const words = () => wordsOf(tree.nodes)
   const first = 0,
     last = treeNodeCount(tree) * DAG_NODE_FLOATS
   // The first fit: every node, from the open tree the pack leaves.
