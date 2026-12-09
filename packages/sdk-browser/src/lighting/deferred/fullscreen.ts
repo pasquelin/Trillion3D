@@ -508,6 +508,16 @@ export const clearedView = (
 export const clearedAttachment = (clearValue?: GPUColor) =>
   clearedView(undefined as unknown as GPUTextureView, clearValue)
 
+/** The colour attachment of `view` loaded and stored: what a pass draws is laid over it. */
+export const loadedView = (view: GPUTextureView): GPURenderPassColorAttachment => ({
+  view,
+  loadOp: 'load',
+  storeOp: 'store',
+})
+
+/** A colour attachment loaded and stored, its view set at each draw. */
+export const loadedAttachment = () => loadedView(undefined as unknown as GPUTextureView)
+
 /** `view` cleared to `clearValue` by an empty render pass named `label`. */
 export function clearView(
   encoder: GPUCommandEncoder,
@@ -528,12 +538,7 @@ function oneTargetPass(label: string, target: GPURenderPassColorAttachment) {
 export const clearedColourTarget = (label: string) => oneTargetPass(label, clearedAttachment())
 
 /** A pass's colour target named `label`, loaded and stored: what it draws is laid over the image; its view is set at each draw. */
-export const loadedColourTarget = (label: string) =>
-  oneTargetPass(label, {
-    view: undefined as unknown as GPUTextureView,
-    loadOp: 'load',
-    storeOp: 'store',
-  })
+export const loadedColourTarget = (label: string) => oneTargetPass(label, loadedAttachment())
 
 /** A depth-only render pass named `label`: no colour target, its depth view set at each draw, cleared to `clearValue` where one is
  *  given, else loaded, and stored. */
