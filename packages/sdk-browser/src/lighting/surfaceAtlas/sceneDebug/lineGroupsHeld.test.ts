@@ -6,6 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/globals.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { storageIndirect } from '../../../../../../tests/kit/fakeDevice/fakeStandIns.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import type { ViewProbeResources } from '../../../modules/bounce/engine.ts'
 import type { ViewProbeGeometry } from '../../bounce/screen/viewProbeLayout.ts'
@@ -18,11 +19,7 @@ import { createMaterialProperties } from './materialProperties.ts'
 function kit() {
   installGpuGlobals()
   const gpu = fakeDevice()
-  const buffer = () =>
-    gpu.device.createBuffer({
-      size: 256,
-      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT,
-    })
+  const buffer = () => storageIndirect(gpu.device)
   const view = () =>
     gpu.device
       .createTexture({
