@@ -79,7 +79,6 @@ export function createSeparateTargets(
     label: FOG_SEPARATE_PASS,
     size,
     format: SEPARATE_SIDE_FORMAT,
-    mipLevelCount: 1,
     usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT,
   })
   const textures = [colour, side]
