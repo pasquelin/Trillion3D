@@ -4,16 +4,10 @@ use super::*;
 
 /// A PNG of 3 × 3 texels whose height, the first channel, is 1 at the centre and 0 elsewhere.
 fn bump_png() -> Vec<u8> {
-    let image = image::RgbaImage::from_fn(3, 3, |x, y| {
+    crate::tests::textures::previews_source::encode(image::RgbaImage::from_fn(3, 3, |x, y| {
         let height = if (x, y) == (1, 1) { 255 } else { 0 };
         image::Rgba([height, height, height, 255])
-    });
-    let mut bytes = Vec::new();
-    let mut out = std::io::Cursor::new(&mut bytes);
-    image
-        .write_to(&mut out, image::ImageFormat::Png)
-        .expect("png");
-    bytes
+    }))
 }
 
 /// `quads` primitives of one mesh, each a quad of two triangles 1 m on a side facing up, 5 m from
