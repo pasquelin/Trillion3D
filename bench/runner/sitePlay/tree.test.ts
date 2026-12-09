@@ -10,18 +10,16 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { linkPlan } from './tree.ts'
-import {
-  buildEntries,
-  engineLists,
-  SITE_BUILD as RUNTIME_FILE,
-  SITE_PORTAL as PORTAL_FILE,
-} from './runtime.ts'
+import { buildEntries, engineLists } from './runtime.ts'
 import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
 import { WORKERS } from '../../../scripts/build/workers.ts'
 import { RESOURCES } from '../../../scripts/build/build-bundle.ts'
 import { BUILT_RESOURCES } from '../../../scripts/build/built-resources.ts'
 
 const BUILT = '/site/dist/site'
+/** The site's runtime and portal builds, as `runtime.ts` names them in a refusal. */
+const RUNTIME_FILE = 'scripts/docs/build-runtime.ts'
+const PORTAL_FILE = 'scripts/docs/build-portal.ts'
 const TREE = '/engine/.mesure/site-play/now/pages'
 const NAMES = ['runtime', 'examples', 'assets', 'css', 'data', 'flags', 'favicon.ico', 'index.html']
 
@@ -42,7 +40,7 @@ test('a built site without its pages or their assets is refused: the site is bui
 
 /** The site's runtime build as it reads (`scripts/docs/build-runtime.ts` of the site), its
  *  comments cut. */
-const SITE_BUILD = `const RUNTIME_ENTRIES = {
+const RUNTIME_SOURCE = `const RUNTIME_ENTRIES = {
   engine: 'site/examples/engine.ts',
   kit: 'site/examples/kit/index.ts',
   chase: 'site/examples/chase/index.ts',
@@ -59,7 +57,7 @@ export async function buildRuntime(root: string, outdir: string) {
 }`
 
 test('the runtime’s pages are the ones the site’s build names, one under its engine read in the chosen engine', () => {
-  assert.deepEqual(buildEntries(SITE_BUILD, '/engine', RUNTIME_FILE), [
+  assert.deepEqual(buildEntries(RUNTIME_SOURCE, '/engine', RUNTIME_FILE), [
     ['engine', 'site/examples/engine.ts'],
     ['kit', 'site/examples/kit/index.ts'],
     ['chase', 'site/examples/chase/index.ts'],
@@ -69,7 +67,7 @@ test('the runtime’s pages are the ones the site’s build names, one under its
 })
 
 test('a site build that names no page is refused: its shape changed', () => {
-  const noPages = SITE_BUILD.replace(/^\s*\w+: '(?:site|\.engine)\/[^']+',\n/gm, '')
+  const noPages = RUNTIME_SOURCE.replace(/^\s*\w+: '(?:site|\.engine)\/[^']+',\n/gm, '')
   assert.throws(
     () => buildEntries(noPages, '/engine', RUNTIME_FILE),
     /build-runtime\.ts names no entries: its shape changed/,
@@ -77,7 +75,7 @@ test('a site build that names no page is refused: its shape changed', () => {
 })
 
 /** The site's portal build as it reads (`scripts/docs/build-portal.ts` of the site), cut. */
-const SITE_PORTAL = `export async function buildPortal(root: string, outdir: string) {
+const PORTAL_SOURCE = `export async function buildPortal(root: string, outdir: string) {
   await build({
     absWorkingDir: root,
     entryPoints: { portal: 'site/app/main.tsx' },
@@ -87,7 +85,7 @@ const SITE_PORTAL = `export async function buildPortal(root: string, outdir: str
 }`
 
 test('the portal’s entry is the one the site’s portal build names, written on one line', () => {
-  assert.deepEqual(buildEntries(SITE_PORTAL, '/engine', PORTAL_FILE), [
+  assert.deepEqual(buildEntries(PORTAL_SOURCE, '/engine', PORTAL_FILE), [
     ['portal', 'site/app/main.tsx'],
   ])
 })

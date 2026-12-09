@@ -16,16 +16,14 @@ import { pathToFileURL } from 'node:url'
 import { build, type BuildOptions, type Plugin } from 'esbuild'
 import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
 import { olderThanSite, readSiteOnEngine } from '../../dawn/page/sitePage.ts'
-import { compilerOf, type EngineSources, type ServedCompiler } from './compiler.ts'
+import { compilerOf, REFUSED, type EngineSources, type ServedCompiler } from './compiler.ts'
 
 /** The site's runtime and portal builds, its plugin of the modules computed at build time, and
  *  that of the engine's import its portal leaves external with the loader of its program texts. */
-export const SITE_BUILD = 'scripts/docs/build-runtime.ts'
-export const SITE_PORTAL = 'scripts/docs/build-portal.ts'
+const SITE_BUILD = 'scripts/docs/build-runtime.ts'
+const SITE_PORTAL = 'scripts/docs/build-portal.ts'
 const SITE_INLINE = 'scripts/docs/inline-modules.ts'
 const SITE_EXTERNAL = 'scripts/docs/external-engine.ts'
-/** What a refusal of the runtime is named. */
-const REFUSED = 'SITE_PLAY_RUNTIME'
 /** Where the site reads its engine: an entry under it is read in the chosen engine. */
 const SITE_ENGINE = '.engine/'
 
@@ -59,7 +57,7 @@ export function buildEntries(text: string, engine: string, file: string) {
   )
   if (!entries.length)
     throw new Error(
-      `SITE_PLAY_RUNTIME: the site's ${file} names no entries: its shape changed, read it ` +
+      `${REFUSED}: the site's ${file} names no entries: its shape changed, read it ` +
         'again (bench/runner/sitePlay/runtime.ts)',
     )
   return entries
@@ -80,7 +78,7 @@ export async function engineLists(engine: string) {
       : undefined
     if (!Array.isArray(list))
       throw new Error(
-        `SITE_PLAY_RUNTIME: the engine at ${engine} has no ${name} in ${file}: it is older ` +
+        `${REFUSED}: the engine at ${engine} has no ${name} in ${file}: it is older ` +
           "than the lists of its workers and resources the site's runtime is built from; play a " +
           'later one',
       )
