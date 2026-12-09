@@ -36,12 +36,11 @@ export function createMarkedDepthTargets() {
         return false
       drop(device)
       size = [width, height]
-      const label = MARKED_DEPTH_PASS
-      depth = attachmentTexture(device, `${label} depth`, DEPTH_FORMAT, width, height)
+      depth = attachmentTexture(device, `${MARKED_DEPTH_PASS} depth`, DEPTH_FORMAT, width, height)
       if (withStencil)
         stencil = attachmentTexture(
           device,
-          `${label} stencil`,
+          `${MARKED_DEPTH_PASS} stencil`,
           CUSTOM_STENCIL_FORMAT,
           width,
           height,
