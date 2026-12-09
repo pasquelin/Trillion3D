@@ -3,7 +3,13 @@
 // for a code a view came to want.
 import assert from 'node:assert/strict'
 import { cameraAt } from '../backend/twoPlaces.fixture.ts'
-import { draw, turn, type servedFamily, type SlotSession } from './passSlot.fixture.ts'
+import {
+  drawImages,
+  turn,
+  type Drawing,
+  type servedFamily,
+  type SlotSession,
+} from './passSlot.fixture.ts'
 
 /** The session's preparation begun while its family is behind the gate, asserted held by the code:
  *  its frames wait for the round `code` on the compile ledger (`askPassSlots`), and the preparation
@@ -36,18 +42,19 @@ export async function refusedRound(
 }
 
 /** After its round refused (`refusedRound`, which returned `drawn`), the session drawing on:
- *  `images` more drawn (`draw`), no round asked while the family's pause runs, the refusal told
- *  once for its round, no frame waiting for the round `code`, `absent` asserting nothing of the row
- *  drawn, and more images composed than `drawn`. */
+ *  `images` more drawn (`drawImages`: by its own `draw`, under its own camera, where it has one),
+ *  no round asked while the family's pause runs, the refusal told once for its round, no frame
+ *  waiting for the round `code`, `absent` asserting nothing of the row drawn, and more images
+ *  composed than `drawn`. */
 export async function drawsOnRefused(
-  session: SlotSession,
+  session: SlotSession & Drawing,
   served: ReturnType<typeof servedFamily>,
   code: string,
   drawn: number,
   absent: () => void,
   images = 3,
 ) {
-  await draw(session.backend, images)
+  await drawImages(session, images)
   assert.equal(served.demand.arrived, false)
   assert.equal(served.tries(), 1, 'no round asked while its pause runs')
   assert.equal(served.refusals(), 1, 'told once for its round, not at each frame')
