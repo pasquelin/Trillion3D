@@ -239,14 +239,15 @@ export function startedComputeStages<E extends string>(
   return new StartedStages(device, label, stages)
 }
 
-/** `startedComputeStages` of `code` on the bind-group layouts `layouts`, group by group: the
- *  pipeline layout and the shader module, labelled `label`, made here. */
+/** `startedComputeStages` of `code` on the bind-group layouts `layouts`, group by group, its
+ *  overrides `constants`: the pipeline layout and the shader module, labelled `label`, made here. */
 export const startedComputeStagesOver = <E extends string>(
   device: GPUDevice,
   label: string,
   layouts: readonly GPUBindGroupLayout[],
   code: string,
   entryPoints: readonly E[],
+  constants?: Record<string, number>,
 ) =>
   startedComputeStages(
     device,
@@ -254,7 +255,21 @@ export const startedComputeStagesOver = <E extends string>(
     device.createPipelineLayout({ bindGroupLayouts: layouts }),
     device.createShaderModule({ label, code }),
     entryPoints,
+    constants,
   )
+
+/** `startedComputeStagesOver` on one bind-group layout made from `entries`, labelled `label`; the
+ *  layout comes with the stages, for the groups they run over. */
+export function startedComputeKernel<E extends string>(
+  device: GPUDevice,
+  label: string,
+  entries: GPUBindGroupLayoutEntry[],
+  code: string,
+  entryPoints: readonly E[],
+) {
+  const layout = device.createBindGroupLayout({ label, entries })
+  return { layout, stages: startedComputeStagesOver(device, label, [layout], code, entryPoints) }
+}
 
 /** Compute stages started together (`startedComputeStages`). */
 export interface ComputeStages<E extends string> {
