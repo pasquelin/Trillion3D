@@ -30,9 +30,8 @@ const VIEWPORT: [number, number] = [1920, 1080],
 /** A camera walking and turning along a street, far from the world origin, `frames` poses. */
 function street(frames: number) {
   return Array.from({ length: frames }, (_, i) => {
-    const cam = createEngineCamera(),
-      yaw = i * 0.01
-    cam.world.set(yawPose(yaw, [5e4 + i * 0.07, 1.7, -3e4 + i * 0.05]))
+    const cam = createEngineCamera()
+    cam.world.set(yawPose(i * 0.01, [5e4 + i * 0.07, 1.7, -3e4 + i * 0.05]))
     return writeEngineCamera(cam, { fov: 60, aspect: 16 / 9, near: 0.1, far: 5000, zoom: 1 })
   })
 }
