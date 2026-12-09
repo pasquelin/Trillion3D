@@ -5,6 +5,7 @@
 // image's layers are those every pair of placed faces gives, and a crowd placed or moved at once
 // gives them once its last flush is in. Faces lying on the edges of the plane map's cells, or a
 // hair either side, meet as any pair does.
+import { shuffleInPlace } from '../../../../math/src/sequence/seeded.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createPlacedFaces } from './placedFaces.ts'
@@ -65,11 +66,10 @@ const layersOf = (layers: CoplanarLayers, bodies: Body[]) => ({
  *  digest of them all. */
 function play(seed: number, images: number, seats: boolean, far = 0, edges = false) {
   const w = drawnWorld(seed, 36, far, edges)
-  const waiting = w.bodies.map((_, r) => r)
-  for (let i = waiting.length - 1; i > 0; i--) {
-    const j = Math.floor(w.random() * (i + 1))
-    ;[waiting[i], waiting[j]] = [waiting[j], waiting[i]]
-  }
+  const waiting = shuffleInPlace(
+    w.bodies.map((_, r) => r),
+    w.random,
+  )
   const acts = seats ? ['move', 'move', 'hide', 'order', 'seat'] : ['move', 'move', 'hide', 'order']
   let digest = 0
   for (let image = 0; image < images; image++) {

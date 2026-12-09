@@ -9,6 +9,7 @@ import {
   REFLECTION_MESH_TRACE_STORAGE_BUFFERS,
   meshStageOf,
   meshTraceSettingsOf,
+  rayListGroups,
   type MeshStageKernel,
   type MeshStageRun,
 } from '../../../lighting/bounce/screen/meshStage.ts'
@@ -152,12 +153,7 @@ export function reflectionMeshLists(layouts: TraceLayouts, device: GPUDevice, ra
   if (!kernel) return undefined
   let held = listGroups.get(rays)
   if (!held) {
-    held = [kernel.compact, kernel.trace].map(({ list }) =>
-      device.createBindGroup({
-        layout: list,
-        entries: [{ binding: 0, resource: { buffer: rays } }],
-      }),
-    ) as [GPUBindGroup, GPUBindGroup]
+    held = rayListGroups(device, kernel, rays)
     listGroups.set(rays, held)
   }
   return held

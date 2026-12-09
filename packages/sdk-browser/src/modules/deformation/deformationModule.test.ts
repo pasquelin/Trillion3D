@@ -18,6 +18,7 @@ import { createWorldAnimation } from '../animation/engine.ts'
 import { createDeformationGate, createDeformationLife } from './world/engine.ts'
 import { createDeformationFrame } from './frame.ts'
 import { deformedOf } from './source.ts'
+import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 /** A world's modules over its deformation's life and its animation: the words the life told the
  *  world, a session open to hear them while `open.now`. */
@@ -39,8 +40,7 @@ function worldOf(t: TestContext) {
 }
 
 test('the deformation module is on by default, with no part; the animation settings are its own', () => {
-  const { name, enabledByDefault, requires, parts } = DEFORMATION_MODULE
-  assert.deepEqual([name, enabledByDefault, requires, parts], ['deformation', true, [], []])
+  assert.deepEqual(declared(DEFORMATION_MODULE), ['deformation', true, [], []])
   assert.equal(MODULE_SETTING_FAMILIES.animation, 'deformation', 'the banks read them alone')
 })
 

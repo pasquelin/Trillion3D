@@ -3,15 +3,22 @@
 use super::*;
 use crate::tests::scene::scene_tables::{published, tables_of};
 
-/// A full-scope compile of the humanoid `rig` names, its job's `ragdoll` `job`: the tables it
-/// publishes.
-pub(super) fn compiled(rig: Rig, job: Option<Value>) -> Value {
+/// The humanoid `rig` names, written as a source in a throwaway root, and the options of a
+/// full-scope job reading it, its `ragdoll` `job`.
+pub(super) fn humanoid_source(rig: Rig, job: Option<Value>) -> (PathBuf, Options) {
     let (root, mut options) = fixture();
     options.scope = "full".into();
     options.ragdoll = crate::RagdollOptions::read(job.as_ref());
     let body = humanoid(rig);
     fs::write(options.source.join("mesh.bin"), &body.bin).expect("write bin");
     write_gltf(&options, &body.gltf, Some(&body.bin));
+    (root, options)
+}
+
+/// A full-scope compile of the humanoid `rig` names, its job's `ragdoll` `job`: the tables it
+/// publishes.
+pub(super) fn compiled(rig: Rig, job: Option<Value>) -> Value {
+    let (root, options) = humanoid_source(rig, job);
     let tables = tables_of(&options);
     fs::remove_dir_all(root).expect("cleanup");
     tables

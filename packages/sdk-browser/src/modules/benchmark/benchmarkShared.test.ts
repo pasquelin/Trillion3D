@@ -6,7 +6,7 @@ import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 import { KEPT } from './benchmark.fixture.ts'
-import { ADAPTER, INFO, OFF, settle, worldOf } from './benchmarkModule.fixture.ts'
+import { ADAPTER, INFO, OFF, keptLoad, settle, worldOf } from './benchmarkModule.fixture.ts'
 import { createPageStore } from './benchmarkSource.ts'
 
 test('a run its stop ended is asked again: a measure of its own, started once the stopped one ended', async (t) => {
@@ -80,8 +80,7 @@ test('a world on another device of the adapter joins no measure: its own runs th
 
 test('a measure stopped while the one before it runs never empties its device’s queue', async (t) => {
   const round = createDeferred<void>()
-  const load = async () => async () => (await round.promise, { result: KEPT, adapter: ADAPTER })
-  const first = worldOf(t, 'max', { load })
+  const first = worldOf(t, 'max', { load: keptLoad(round.promise) })
   let flushed = 0
   const queue = { onSubmittedWorkDone: async () => void flushed++ }
   const second = worldOf(t, 'max', { device: { features: new Set(), adapterInfo: INFO, queue } })

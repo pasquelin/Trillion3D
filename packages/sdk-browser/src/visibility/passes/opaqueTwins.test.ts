@@ -29,6 +29,15 @@ import { voxelWpo } from '../shader/wpoSets.ts'
 import { FEATURE } from '../../gpu/core/gpuCaps.ts'
 
 type Made = GPURenderPipelineDescriptor & GPURenderPipeline
+/** A fake device that keeps the code of every module it makes, in order. */
+function recordingCodes() {
+  const kit = fakeDevice(),
+    codes: string[] = []
+  const make = kit.device.createShaderModule.bind(kit.device)
+  kit.device.createShaderModule = (d) => (codes.push(d.code), make(d))
+  return { kit, codes }
+}
+
 const build = async (variant?: 'geometry-flat', wide = false, depthMoves = false) => {
   const { device } = fakeDevice({ features: wide ? [FEATURE.wideAtomics] : [] })
   const [module, layout] = [{} as GPUShaderModule, {} as GPUBindGroupLayout]
@@ -175,10 +184,7 @@ test('each half draws its opaque slots with the twin, then its cutout slots with
 
 test('the project switch picks the raster’s modules once: the voxel twins’ text and the surface’s alike', async () => {
   const modules = async (clipping?: 'pixel' | 'distance') => {
-    const kit = fakeDevice(),
-      codes: string[] = []
-    const make = kit.device.createShaderModule.bind(kit.device)
-    kit.device.createShaderModule = (d) => (codes.push(d.code), make(d))
+    const { kit, codes } = recordingCodes()
     const shaders = await createWebgpuVisibilityShaders(kit.device, 7, undefined, clipping)
     const raster = await createWebgpuVisibilityRasterPipelines(
       kit.device,
@@ -211,10 +217,7 @@ test('the x-ray view’s module follows the project switch the way the raster’
   // The kit's globals hold no colour-write masks, which the x-ray's target names.
   Object.assign(globalThis, { GPUColorWrite: { RED: 1, GREEN: 2, BLUE: 4, ALPHA: 8, ALL: 15 } })
   const xray = (clipping?: 'pixel' | 'distance') => {
-    const kit = fakeDevice(),
-      codes: string[] = []
-    const make = kit.device.createShaderModule.bind(kit.device)
-    kit.device.createShaderModule = (d) => (codes.push(d.code), make(d))
+    const { kit, codes } = recordingCodes()
     const rt = {
       run: { diagnostic: 'xray', depthDrawn: true },
       gpu: { hdrView: {} },
@@ -236,10 +239,7 @@ test('the voxel twins’ module holds the offsets of the session’s surfaces, a
   g.output('baseColor', g.constant(1, 0, 0))
   g.output('worldPositionOffset', g.multiply(g.time(), g.constant(1, 0, 0)))
   const voxelModule = async (wpo?: ReturnType<typeof voxelWpo>) => {
-    const kit = fakeDevice(),
-      codes: string[] = []
-    const make = kit.device.createShaderModule.bind(kit.device)
-    kit.device.createShaderModule = (d) => (codes.push(d.code), make(d))
+    const { kit, codes } = recordingCodes()
     const raster = await createWebgpuVisibilityRasterPipelines(
       kit.device,
       {} as GPUShaderModule,

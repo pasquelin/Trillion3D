@@ -6,17 +6,13 @@
 // room: it stays where it stands. On the committed module.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { PART_POSE_WORDS } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
-import { STEP } from './ragdollBehaviour.fixture.ts'
 import {
   alongArm,
   armTop,
   boxAt,
+  carriedOnto,
   GAP,
   laidArm,
-  sendPose,
-  setOnGround,
-  watchArm,
 } from './ragdollGetUpGroundArm.fixture.ts'
 import { mm, SINK } from './ragdollGetUpGround.fixture.ts'
 
@@ -31,10 +27,6 @@ const WALL = [0.4, 0.5, 0.4] as const
  *  forearm's top, under its own height. Its top 14.5 cm up, between where the sweep onto a side's
  *  top starts and ends (18.5 cm, 10.5 cm): that sweep comes down on it. */
 const SHELF = { out: 0.2, thick: 0.03, clear: 0.01 } as const
-/** How far the arm is carried along its length, m, and over how long, s: as into the Wall test's
- *  wall, its hand's end, `GAP` short of the wall, goes 27 cm into it. */
-const CARRIED = 0.3
-const OVER = 0.5
 
 /** The arm of `laidArm`, a wall `GAP` past its hand's end and the shelf (`SHELF`) out of the
  *  wall's side over its hand — each static, a body of its own —, set on its ground and carried
@@ -51,17 +43,8 @@ async function intoWallUnderShelf() {
   const middle = face.clone().addScaledVector(way, -out / 2)
   const at = [middle.x, armTop(ragdoll) + clear + thick / 2, middle.z]
   const shelf = boxAt(world, [out, thick, WALL[2]], at, 'shelf')
-  setOnGround(world, arm)
-  const targets = pose.slice()
-  const frames = Math.round(OVER / STEP)
-  return watchArm(world, ragdoll, targets, [shelf.surface], frames, (f) => {
-    const by = way.clone().multiplyScalar((CARRIED * f) / frames)
-    for (let o = 0; o < pose.length; o += PART_POSE_WORDS) {
-      targets[o] = pose[o] + by.x
-      targets[o + 2] = pose[o + 2] + by.z
-    }
-    sendPose(world, arm, targets)
-  })
+  // Carried as into the Wall test's wall: its hand's end, `GAP` short of the wall, goes 27 cm into it.
+  return carriedOnto(world, ragdoll, arm, pose, way, [shelf.surface])
 }
 
 test('carried along the ground into the side of a wall under a shelf over its hand — its underside within the forearm’s own height over the forearm’s top, a body of its own —, the arm is never raised onto the shelf: it stays where the wall leaves it, under the shelf, at every frame', async () => {

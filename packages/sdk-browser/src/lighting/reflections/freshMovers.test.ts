@@ -11,7 +11,7 @@ import { reflectionSeenWgsl } from './seen.ts'
 import { REFLECTION_MOVERS_WGSL } from './moversWgsl.ts'
 import { REFLECTION_RESOLVE_WGSL } from './resolveWgsl.ts'
 import { REFLECTION_TEXEL_WGSL } from './texelWgsl.ts'
-import { reconstruction, RESOLVE_SCOPE } from './resolveRun.fixture.ts'
+import { CHECKER, reconstruction, RESOLVE_SCOPE } from './resolveRun.fixture.ts'
 
 type Words = number[]
 interface Texels {
@@ -107,14 +107,7 @@ function resolvedOver(coord: number[], moving: number[][], scope: object) {
 
 /** What the resolve writes for the pixel `coord` of a checkerboard (blocks two pixels across, one down, each block's jitter pixel its
  *  left one), a true mirror's, which reconstructs nothing. */
-const resolved = (coord: number[], moving: number[][]) =>
-  resolvedOver(coord, moving, {
-    surfaceTopAt: () => [0, 0, 1, 0],
-    lobeAlpha: () => 0,
-    reflectionBlock: () => [2, 1],
-    reflectionPickedPixel: (g: number[]) => [g[0]! * 2, g[1]!],
-    reflectionDone: () => false,
-  })
+const resolved = (coord: number[], moving: number[][]) => resolvedOver(coord, moving, CHECKER)
 
 test('a pixel that borrows a mover’s light from a neighbour’s ray is told its light is a mover’s, its hit its own block’s still one', () => {
   // Pixel (5, 3) borrows: its block's texel (2, 3), the one beside it (3, 3), above (2, 2) and below (2, 4), a quarter each.

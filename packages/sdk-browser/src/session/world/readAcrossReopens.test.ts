@@ -15,6 +15,7 @@ import { readAcrossReopens, worldPartsOf } from './session.ts'
 import type { MeasuredWorld } from '../explorer.ts'
 import { capture } from '../../api/capture/index.ts'
 import { diagnostic } from '../../diagnostic/world/index.ts'
+import { until } from './worldOpening.fixture.ts'
 
 /** A world on a box, drawn. */
 async function boxWorld(t: TestContext) {
@@ -24,10 +25,15 @@ async function boxWorld(t: TestContext) {
   return { world, parts: worldPartsOf(world)! }
 }
 
-/** Settles once `session` is no longer the one `world` draws through. */
-async function closed(parts: { runtime: { explorer: unknown } }, session: MeasuredWorld) {
-  for (let turn = 0; parts.runtime.explorer === session && turn < 5000; turn++)
-    await new Promise(setImmediate)
+/** The device lost while `session` draws: the world renews, `session` closed, then drawn on — its
+ *  guard throws, the session disposed. */
+async function lostWhileDrawing(
+  parts: NonNullable<ReturnType<typeof worldPartsOf>>,
+  session: MeasuredWorld,
+) {
+  parts.runtime.renew('device-lost')
+  await until(() => parts.runtime.explorer !== session)
+  session.render()
 }
 
 test('a read whose session the world replaces is read again from the next one, under a lease', async (t) => {
@@ -37,9 +43,7 @@ test('a read whose session the world replaces is read again from the next one, u
     read.push(session)
     assert.equal(parts.leases.held, true, 'the read holds a lease')
     if (read.length > 1) return 'drawn'
-    parts.runtime.renew('device-lost')
-    await closed(parts, session)
-    return void session.render() // its guard throws: the session is disposed
+    return lostWhileDrawing(parts, session)
   })
   assert.equal(value, 'drawn')
   assert.equal(read.length, 2)
@@ -52,9 +56,7 @@ test('a capture whose session the world replaces while it draws is taken from th
   const first = parts.runtime.explorer!
   // The device lost while the first session draws the capture: its guard throws as it goes on.
   first.captureView = async () => {
-    parts.runtime.renew('device-lost')
-    await closed(parts, first)
-    first.render()
+    await lostWhileDrawing(parts, first)
     return new Uint8Array()
   }
   const { data } = await capture.buffer(world, { width: 2, height: 2 })
@@ -84,9 +86,7 @@ test('a presentation check whose session the world replaces while it draws is ta
   const { world, parts } = await boxWorld(t)
   const first = parts.runtime.explorer!
   first.capture = async () => {
-    parts.runtime.renew('device-lost')
-    await closed(parts, first)
-    first.render()
+    await lostWhileDrawing(parts, first)
     return new Uint8Array()
   }
   const checked = await diagnostic.presentationColor(world)
@@ -100,9 +100,7 @@ test('a read that loses its session at every try ends after three, with its last
   await assert.rejects(
     readAcrossReopens(world, async (session) => {
       if (++tries > 5) throw new Error('read without end')
-      parts.runtime.renew('device-lost')
-      await closed(parts, session)
-      return void session.render()
+      return lostWhileDrawing(parts, session)
     }),
     /MeasuredWorld disposed/,
   )

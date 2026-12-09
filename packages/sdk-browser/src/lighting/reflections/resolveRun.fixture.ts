@@ -1,6 +1,6 @@
 // The stand-ins a run of the resolve (`resolveWgsl.ts`, `resolvePixel`) in JavaScript by `shaderRun` takes, read by the tests of what a
-// resolved pixel is told of the movers (`freshMovers.test.ts`, `resolveLeft.test.ts`): the surface and the grid every run reads, and the
-// scope of a rough lobe's reconstruction.
+// resolved pixel is told of the movers (`freshMovers.test.ts`, `resolveLeft.test.ts`): the surface and the grid every run reads, the
+// scope of a checkerboard and the one of a rough lobe's reconstruction.
 import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
 import { REFLECTION_COUNTS } from './constants.ts'
 
@@ -17,6 +17,16 @@ export const RESOLVE_SCOPE = {
   reflectionDenoised: (c: number[]) => c,
   reflectionLinear: (c: number[]) => c,
   freshIn: {},
+}
+
+/** The scope of a checkerboard (blocks two pixels across, one down, each block's jitter pixel its left one), a true mirror's, which
+ *  reconstructs nothing. */
+export const CHECKER = {
+  surfaceTopAt: () => [0, 0, 1, 0],
+  lobeAlpha: () => 0,
+  reflectionBlock: () => [2, 1],
+  reflectionPickedPixel: (g: number[]) => [g[0]! * 2, g[1]!],
+  reflectionDone: () => false,
 }
 
 /** The scope of the pixel (5, 5) of a lobe of roughness 0.3 traced a ray a pixel: its reconstruction reads two neighbours, (7, 5) and

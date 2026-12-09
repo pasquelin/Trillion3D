@@ -16,7 +16,9 @@ fn key(sha256: &str, kind: AtlasKind, codec: &str) -> String {
 
 /// The chain of `readers` in the atlas of `kind` as BC4 blocks of its first channel, the family
 /// `BlockFormat::STORED` holds: its tail in the sidecar, its levels above it as files. A job that
-/// cooks no family keeps the chain lossless.
+/// cooks no family keeps the chain lossless. A level the file stores in BC4 keeps its blocks where
+/// they read back as the level's first channel, the one the BC4 lane samples
+/// (`Source::kept_blocks`), never encoded a second time (#51).
 pub(super) fn cook_one_channel(
     source: &Source<'_>,
     kind: AtlasKind,
@@ -30,7 +32,7 @@ pub(super) fn cook_one_channel(
         Layout::OneChannel,
         pixels,
         ONE_CHANNEL_CELL,
-        encode_one_channel,
+        |kept, pixels, w, h| kept.map_or_else(|| encode_one_channel(pixels, w, h), <[u8]>::to_vec),
     )
 }
 
@@ -63,12 +65,15 @@ pub(super) fn cook_channel(
         layout,
         pixels,
         BLOCK_CELL,
-        move |level, w, h| encode_channel(level, w, h, channel),
+        move |_, level, w, h| encode_channel(level, w, h, channel),
     )
 }
 
 /// The chain of `readers` in the atlas of `kind` in `layout`'s blocks, `encode` giving a level's
-/// blocks from its RGBA8 texels and `cell` cutting its files; `pixels` the tail's RGBA8 texels.
+/// blocks from the file's own ones kept for it in `layout`'s codec (`Source::kept_blocks`), if
+/// any, and its RGBA8 texels, and `cell` cutting its files; `pixels` the tail's RGBA8 texels. A
+/// chain that keeps a file's blocks lives under a key of its own (`Source::chain_seed`); a job
+/// that cooks no family writes no file, and its chain keeps the image's key.
 fn cook_blocks(
     source: &Source<'_>,
     kind: AtlasKind,
@@ -76,17 +81,28 @@ fn cook_blocks(
     layout: Layout,
     pixels: Vec<u8>,
     cell: Cell,
-    encode: impl Fn(&[u8], u32, u32) -> Vec<u8> + Sync,
+    encode: impl Fn(Option<&[u8]>, &[u8], u32, u32) -> Vec<u8> + Sync,
 ) -> std::result::Result<Baked, &'static str> {
     let file = BlockFormat::STORED.file_name(layout);
-    let key = key(source.sha256, kind, file);
     if source.o.texture_formats.is_empty() {
-        return lossless_pixels(source, kind, readers, &key, &pixels);
+        return lossless_pixels(
+            source,
+            kind,
+            readers,
+            &key(source.sha256, kind, file),
+            &pixels,
+        );
     }
+    let kept = source.kept_blocks(layout);
+    let key = key(
+        &source.chain_seed(kept.iter().any(Option::is_some)),
+        kind,
+        file,
+    );
     let (levels, size, first) = (source.chain(kind), source.size, source.first_level);
     let blocks_of = |level: usize| {
         let (w, h) = preview_level_size(size.0, size.1, level as u32);
-        encode(&levels[level], w, h)
+        encode(kept.get(level).copied().flatten(), &levels[level], w, h)
     };
     let tail: Vec<u8> = (first as usize..levels.len()).flat_map(blocks_of).collect();
     let written = {

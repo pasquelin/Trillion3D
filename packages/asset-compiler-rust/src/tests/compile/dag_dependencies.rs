@@ -57,36 +57,34 @@ fn a_page_whose_parent_bundle_is_not_listed_is_refused_with_the_page_named() {
 fn a_refusal_in_the_second_primitive_of_a_cook_names_its_mesh_and_primitive() {
     // Page ids restart at 0 in every primitive, so a refusal names its primitive; a float index
     // accessor makes the second primitive of the cook fail.
-    let (root, options) = fixture();
-    let mut gltf = read_gltf(&options);
-    let accessors = gltf["accessors"].as_array_mut().expect("accessors");
-    let float_indices = accessors.len();
-    accessors.push(json!({"bufferView":1,"componentType":5126,"type":"SCALAR","count":3}));
-    gltf["meshes"][0]["primitives"]
-        .as_array_mut()
-        .expect("primitives")
-        .push(json!({"attributes":{"POSITION":0},"indices":float_indices}));
-    write_gltf(&options, &gltf, None);
-    let error = compile(&options, |_| {}).expect_err("refused");
+    let error = second_primitive(|gltf| {
+        let accessors = gltf["accessors"].as_array_mut().expect("accessors");
+        let float_indices = accessors.len();
+        accessors.push(json!({"bufferView":1,"componentType":5126,"type":"SCALAR","count":3}));
+        json!({"attributes":{"POSITION":0},"indices":float_indices})
+    });
     assert_eq!(error.code, "INVALID_GLTF");
     assert!(error.message.starts_with("Mesh 0 primitive 1: "), "{error}");
-    fs::remove_dir_all(root).expect("cleanup");
 }
 
 // Behaviour: a primitive the buffer plan refuses is named, like one the cook refuses.
 #[test]
 fn a_primitive_the_buffer_plan_refuses_names_its_mesh_and_primitive() {
-    let (root, options) = fixture();
-    let mut gltf = read_gltf(&options);
-    gltf["meshes"][0]["primitives"]
-        .as_array_mut()
-        .expect("primitives")
-        .push(json!({"attributes":{"POSITION":0},"targets":[{"POSITION":"zero"}]}));
-    write_gltf(&options, &gltf, None);
-    let error = compile(&options, |_| {}).expect_err("refused");
+    let error =
+        second_primitive(|_| json!({"attributes":{"POSITION":0},"targets":[{"POSITION":"zero"}]}));
     let expected = "Mesh 0 primitive 1: primitive target attribute must be an unsigned integer";
     assert_eq!(error.message, expected);
-    fs::remove_dir_all(root).expect("cleanup");
+}
+
+/// The refusal of the fixture whose mesh gets a second primitive, the one `primitive` adds to
+/// the document and answers.
+fn second_primitive(primitive: impl FnOnce(&mut Value) -> Value) -> crate::CompilerError {
+    let compiled = compile_edited(|gltf| {
+        let added = primitive(gltf);
+        let primitives = gltf["meshes"][0]["primitives"].as_array_mut();
+        primitives.expect("primitives").push(added);
+    });
+    compiled.expect_err("refused")
 }
 
 #[test]

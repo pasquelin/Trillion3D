@@ -1,9 +1,10 @@
-import { PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
+import { PHYSICS_STEP, type PhysicsBodyOptions } from '../../../../sdk-core/src/physics/options.ts'
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import { box } from '../../../../sdk-core/src/world/geometry/basic.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
+import { rounded } from '../bodyPushes.fixture.ts'
 import type { ToPhysics } from '../protocol.ts'
 import { fakeWorkers, loaded, workerInThread } from '../worker.fixture.ts'
 import { worldPhysicsAlone } from '../worldPhysics.fixture.ts'
@@ -78,4 +79,31 @@ export async function liveWorld(camera = new Camera('perspective')) {
       for (let n = 0; n < count; n++) this.frame(seconds, before)
     },
   }
+}
+
+/** A crate of 10 kg, undamped, of no friction, bouncing whole on a floor that bounces whole
+ *  (`ground`), both added to `world`'s scene and made by a frame, the crate `y` up and 20 m ahead,
+ *  `options` over its own. `land()` puts it 0.5 mm into the floor falling at 1 m/s and draws one
+ *  frame: its speed up after. */
+export function bouncing(
+  world: Awaited<ReturnType<typeof liveWorld>>,
+  y: number,
+  options: PhysicsBodyOptions = {},
+) {
+  const floor = ground()
+  floor.physics!.restitution = 1
+  const crate = new Mesh(box(1, 1, 1), new Material('meshStandard'))
+  crate.position.set(0, y, -20)
+  const still = { linear: 0, angular: 0 }
+  crate.physics = { type: 'dynamic', mass: 10, damping: still, ...options }
+  Object.assign(crate.physics!, { restitution: 1, friction: 0 })
+  world.scene.add(floor, crate)
+  world.frame()
+  const land = () => {
+    crate.position.y = 0.4995
+    crate.physics!.velocity.set(0, -1, 0)
+    world.frame()
+    return rounded(crate.physics!.velocity)[1]
+  }
+  return { crate, land }
 }

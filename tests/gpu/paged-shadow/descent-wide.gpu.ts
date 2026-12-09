@@ -19,6 +19,7 @@ import {
   type PageProofResult,
 } from '../../kit/device/enginePageProof.ts'
 import type { DescentWideProof } from './descentWidePage.ts'
+import { assertSameSteps } from './descentSteps.fixture.ts'
 
 test('the shadow pages hold the same depths whether a view sees a wide box or tests its pages', async () => {
   const result = (await runPageProof(
@@ -30,20 +31,8 @@ test('the shadow pages hold the same depths whether a view sees a wide box or te
   const { wide: shipped, pages: before } = result
   assert.ok(shipped && before, 'both plays ran')
   assert.ok(shipped.patched > 0 && before.patched > 0, 'both descents were rewritten')
-  assert.deepEqual(Object.keys(shipped.steps), Object.keys(before.steps))
-  let seen = 0
-  for (const [step, { pages, image, cells }] of Object.entries(shipped.steps)) {
-    assert.ok(!pages.startsWith('0:') && pages !== 'none', `${step}: pages are mapped`)
-    assert.equal(pages, before.steps[step]!.pages, `${step}: the pages`)
-    assert.equal(image, before.steps[step]!.image, `${step}: the image`)
-    assert.equal(before.steps[step]!.cells, 0, `${step}: the page-by-page descent counts none`)
-    assert.ok(cells >= 0, `${step}: the wide boxes are counted`)
-    seen += cells
-  }
+  const { shipped: seen, other: counted } = assertSameSteps(shipped, before)
+  assert.equal(counted, 0, 'the page-by-page descent counts none')
   // The test is not idle: the engine as it ships saw boxes too wide, which the other tested page by page.
   assert.ok(seen > 0, `${seen} boxes seen too wide`)
-  // The mover's shadow moves: its frames draw other pages and other images.
-  const moved = Object.entries(shipped.steps).filter(([step]) => step.startsWith('moved'))
-  assert.ok(new Set(moved.map(([, { pages }]) => pages)).size > 1, 'the moving pages change')
-  assert.ok(new Set(moved.map(([, { image }]) => image)).size > 1, 'the moving images change')
 })

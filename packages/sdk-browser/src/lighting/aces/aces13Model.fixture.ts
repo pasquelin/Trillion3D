@@ -64,23 +64,14 @@ const quadratic = (cf: number[]) =>
 /** `value` in the table of two points `[x0, y0], [x1, y1]`, between them. */
 const interpolate = (table: number[][], value: number) =>
   mix(table[0][1], table[1][1], clamp((value - table[0][0]) / (table[1][0] - table[0][0]), 0, 1))
-const lookupMin = (nits: number) =>
+/** The scene value grey reaches `nits` at, by its stops between the luminances `[low, high]` and their stops `[lowStop, highStop]`. */
+const lookup = (low: number, lowStop: number, high: number, highStop: number, nits: number) =>
   0.18 *
   2 **
     interpolate(
       [
-        [Math.log10(MIN_LUM_RRT), MIN_STOP_RRT],
-        [Math.log10(MIN_LUM_SDR), MIN_STOP_SDR],
-      ],
-      Math.log10(nits),
-    )
-const lookupMax = (nits: number) =>
-  0.18 *
-  2 **
-    interpolate(
-      [
-        [Math.log10(MAX_LUM_SDR), MAX_STOP_SDR],
-        [Math.log10(MAX_LUM_RRT), MAX_STOP_RRT],
+        [Math.log10(low), lowStop],
+        [Math.log10(high), highStop],
       ],
       Math.log10(nits),
     )
@@ -95,9 +86,17 @@ const ends = (point: Point, half: number) => [
  *  `midNits` and `maxNits`, its exposure shifted by `shiftStops`. */
 function paramsOf(minNits: number, maxNits: number, shiftStops = 0): Scale {
   const [lo, mid, hi] = [
-    { x: lookupMin(minNits), y: minNits, slope: 0 },
+    {
+      x: lookup(MIN_LUM_RRT, MIN_STOP_RRT, MIN_LUM_SDR, MIN_STOP_SDR, minNits),
+      y: minNits,
+      slope: 0,
+    },
     { x: 0.18, y: 4.8, slope: 1.55 },
-    { x: lookupMax(maxNits), y: maxNits, slope: 0 },
+    {
+      x: lookup(MAX_LUM_SDR, MAX_STOP_SDR, MAX_LUM_RRT, MAX_STOP_RRT, maxNits),
+      y: maxNits,
+      slope: 0,
+    },
   ]
   const lowStep = (Math.log10(mid.x) - Math.log10(lo.x)) / 3
   const highStep = (Math.log10(hi.x) - Math.log10(mid.x)) / 3

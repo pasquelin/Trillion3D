@@ -12,96 +12,56 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { TRANSLUCENT_LIGHT_VOLUME_MODULE } from '../../../../sdk-core/src/modules/translucentLightVolume/descriptor.ts'
-import { createWorldModules } from '../../session/world/worldModules.ts'
-import { createSlotLife } from '../../session/world/slotLife.ts'
-import { servedFamily } from '../../frame/slots/passSlot.fixture.ts'
+import {
+  drawnAskingNone,
+  drawnUntil,
+  landingsTold,
+  servedFamily,
+} from '../../frame/slots/passSlot.fixture.ts'
 import { pipelinesCompiling, swapsSettled } from '../../lighting/deferred/compileLedger.ts'
-import { CAUSE } from '../../diagnostic/why/names.ts'
 import { camera } from '../../frame/backend/testScenes.fixture.ts'
 import { loadTranslucentLightVolumeCode } from './kit.fixture.ts'
 import { volumeSession } from './volumeSession.fixture.ts'
-import { createTranslucentLightVolumeGate } from './world/engine.ts'
+import {
+  openedAfterStop,
+  slotWorld,
+  turnedOnLater,
+  wordTurnsGate,
+} from '../../session/world/slotWorld.fixture.ts'
+import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
-/** The pane scene opened with `settings` under a world's gate on its volume, its modules over the
- *  volume's life (`createSlotLife`) told as a world tells its open session — `session`, once
- *  opened: on, its views drawn again; off, what it holds given back —, the family served by the
- *  test behind its gate. */
-function volumeWorld(t: TestContext, settings: Record<string, unknown> = {}, later = false) {
-  const served = servedFamily('translucentLightVolume', loadTranslucentLightVolumeCode)
-  const gate = createTranslucentLightVolumeGate()
-  const released: boolean[] = []
-  let session: ReturnType<typeof volumeSession> | undefined
-  const life = createSlotLife(gate, (on) => {
-    if (on) session?.backend.passSlotStarted()
-    else if (session) released.push(session.backend.releasePassSlot('translucentLightVolume'))
-  })
-  const modules = createWorldModules({
-    canvas: {} as never,
-    changed: () => {},
-    lives: { translucentLightVolume: life },
-  })
-  t.after(async () => {
-    modules.dispose()
-    await session?.close()
-    served.restore()
-  })
-  /** The session the world opens now, told it opened (`WorldModules.opened`). */
-  const open = () => {
-    const gated = { translucentLightVolumeGate: gate }
-    const opened = (session = volumeSession(settings, true, gated, later))
-    modules.opened()
-    return opened
-  }
-  return { served, gate, released, modules, open }
-}
+/** The pane scene opened with `settings` under a world's gate on its volume (`slotWorld`), its
+ *  compiles landing a task after they are asked where `later`, the family served by the test
+ *  behind its gate. */
+const volumeWorld = (t: TestContext, settings: Record<string, unknown> = {}, later = false) =>
+  slotWorld(
+    t,
+    'translucentLightVolume',
+    servedFamily('translucentLightVolume', loadTranslucentLightVolumeCode),
+    (gate) => volumeSession(settings, true, { translucentLightVolumeGate: gate }, later),
+  )
 
 type VolumeWorld = ReturnType<typeof volumeWorld>
 
 /** `session` of `world` prepared, its family served, and three images drawn: its family never
  *  asked, no volume built nor held. */
-async function drawnAskingNone(world: VolumeWorld, session: ReturnType<VolumeWorld['open']>) {
-  world.served.open()
-  await session.backend.prepare()
-  await session.draw(3)
-  assert.equal(world.served.asked(), 0, 'its family never asked')
+async function drawnBuildingNone(world: VolumeWorld, session: ReturnType<VolumeWorld['open']>) {
+  await drawnAskingNone(world.served, session)
   assert.deepEqual([session.volumeCommands(), session.alive()], [0, 0])
 }
 
-/** Images of `session` drawn a millisecond apart, so what it asks lands, until `done` or fifty. */
-async function until(session: ReturnType<typeof volumeSession>, done: () => boolean) {
-  for (let image = 0; image < 50 && !done(); image++) {
-    await session.draw(1)
-    await new Promise((land) => setTimeout(land, 1))
-  }
-}
-
 test('the translucent light volume module is on by default, with no part', () => {
-  const { name, enabledByDefault, requires, parts } = TRANSLUCENT_LIGHT_VOLUME_MODULE
-  assert.deepEqual(
-    [name, enabledByDefault, requires, parts],
-    ['translucentLightVolume', true, [], []],
-  )
+  assert.deepEqual(declared(TRANSLUCENT_LIGHT_VOLUME_MODULE), [
+    'translucentLightVolume',
+    true,
+    [],
+    [],
+  ])
 })
 
-test("the volume's word turns its world's gate and tells the world; a session opened while off is told too", (t) => {
-  const gate = createTranslucentLightVolumeGate()
-  const told: boolean[] = []
-  const life = createSlotLife(gate, (drawn) => void told.push(drawn))
-  const modules = createWorldModules({
-    canvas: {} as never,
-    changed: () => {},
-    lives: { translucentLightVolume: life },
-  })
-  t.after(() => modules.dispose())
-  const { enabled, by } = modules.page.state('translucentLightVolume')
-  assert.deepEqual([enabled, by, gate.drawn, told], [true, 'default', true, []])
-  modules.opened()
-  modules.page.set('translucentLightVolume', false)
-  modules.opened()
-  assert.deepEqual([gate.drawn, told], [false, [false, false]])
-  modules.page.set('translucentLightVolume', true)
-  assert.deepEqual([gate.drawn, told], [true, [false, false, true]])
-})
+test("the volume's word turns its world's gate and tells the world; a session opened while off is told too", (t) =>
+  wordTurnsGate(t, 'translucentLightVolume'))
 
 test('on: the volume built; off: all it holds given back, none built; on again: built', async (t) => {
   const world = volumeWorld(t)
@@ -120,16 +80,13 @@ test('on: the volume built; off: all it holds given back, none built; on again: 
   assert.equal(session.volumeCommands(), built, 'off: none built')
   assert.deepEqual([session.alive(), session.rt.gpu.translucentLightVolume], [0, undefined])
   world.modules.page.set('translucentLightVolume', true)
-  await until(session, () => session.volumeCommands() > built)
+  await drawnUntil(session, () => session.volumeCommands() > built)
   assert.ok(session.volumeCommands() > built, 'back on: built again')
 })
 
 test('a session opened after the stop, its setting on, is told so, asks no code and makes no volume', async (t) => {
   const world = volumeWorld(t)
-  world.modules.page.set('translucentLightVolume', false)
-  const session = world.open()
-  assert.deepEqual(world.released, [false], 'told as it opened, holding nothing yet')
-  await drawnAskingNone(world, session)
+  await drawnBuildingNone(world, openedAfterStop(world, 'translucentLightVolume'))
 })
 
 test("the module on, the volume's setting off — as a saved scene, the page or the explorer wrote it: no volume asked nor made, as before the module", async (t) => {
@@ -137,7 +94,7 @@ test("the module on, the volume's setting off — as a saved scene, the page or 
   const world = volumeWorld(t, { translucentLightVolume: false })
   const session = world.open()
   assert.equal(world.gate.drawn, true, 'the module runs')
-  await drawnAskingNone(world, session)
+  await drawnBuildingNone(world, session)
 })
 
 test('opened with the module off, turned on after its first image: no frame held, the volume built once its programs landed', async (t) => {
@@ -145,16 +102,8 @@ test('opened with the module off, turned on after its first image: no frame held
   world.modules.page.set('translucentLightVolume', false)
   const session = world.open()
   world.served.open()
-  await session.backend.prepare()
-  await session.draw(2)
-  world.modules.page.set('translucentLightVolume', true)
-  const held: (string | undefined)[] = []
-  for (let image = 0; image < 50 && session.volumeCommands() === 0; image++) {
-    await session.draw(1)
-    for (const label of session.waitedFor()) held.push(label)
-    await new Promise((land) => setTimeout(land, 1))
-  }
-  assert.deepEqual(held, [], 'no frame waited for any compile')
+  const turn = () => world.modules.page.set('translucentLightVolume', true)
+  await turnedOnLater(session, turn, () => session.volumeCommands() > 0)
   assert.ok(session.volumeCommands() > 0, 'built once they landed')
 })
 
@@ -172,7 +121,7 @@ test('on, the sampled lighting shares its samples with the volume', async (t) =>
   const session = world.open()
   world.served.open()
   await session.backend.prepare()
-  await until(session, () => sampledVolumes(session) > 0)
+  await drawnUntil(session, () => sampledVolumes(session) > 0)
   assert.ok(sampledVolumes(session) > 0, 'its samples drawn for it')
 })
 
@@ -182,7 +131,7 @@ test('off, the sampled lighting samples nothing for the volume, as with its sett
   const session = world.open()
   world.served.open()
   await session.backend.prepare()
-  await until(session, () => sampledVolumes(session) > 0)
+  await drawnUntil(session, () => sampledVolumes(session) > 0)
   assert.equal(sampledVolumes(session), 0, 'no sample drawn for it')
 })
 
@@ -193,11 +142,7 @@ const OWN_SAMPLES = { ...SAMPLED, sampledLightsVolumeUnified: false }
 /** The sampled volume's grids — samples, rays, trace lists, hashes — `session`'s device made and
  *  has not destroyed, by their labels. */
 const liveGrids = ({ gpu }: ReturnType<typeof volumeSession>) =>
-  [...gpu.buffers, ...gpu.textures].filter(
-    (resource) =>
-      /^Trillion3D sampled volume (samples|rays|trace|hash)/.test(resource.label ?? '') &&
-      !gpu.destroyed.includes(resource),
-  )
+  madeAlive(gpu, /^Trillion3D sampled volume (samples|rays|trace|hash)/)
 const sampledGrids = (session: ReturnType<typeof volumeSession>) => liveGrids(session).length
 
 /** A world of `OWN_SAMPLES` and its session, prepared and drawn until the volume's own cells are
@@ -207,7 +152,7 @@ async function ownCellsSampled(t: TestContext) {
   const session = world.open()
   world.served.open()
   await session.backend.prepare()
-  await until(session, () => sampledGrids(session) > 0)
+  await drawnUntil(session, () => sampledGrids(session) > 0)
   const own = liveGrids(session)
   assert.ok(own.length > 0, "the volume's own cells sampled")
   return { world, session, own }
@@ -219,7 +164,7 @@ test("its setting off, then the module off, the sampled lighting gives back the 
   await session.draw(3)
   assert.equal(sampledGrids(session), 0, 'its setting off: given back')
   session.switchVolume(true)
-  await until(session, () => sampledGrids(session) > 0)
+  await drawnUntil(session, () => sampledGrids(session) > 0)
   assert.ok(sampledGrids(session) > 0, 'sampled again')
   world.modules.page.set('translucentLightVolume', false)
   await session.draw(3)
@@ -246,7 +191,7 @@ test("a fog's sampled volume drawn, which the volume's injection reads in place 
     exposure: 1,
     fog: { baseDensity: 0.01, volumetric: true },
   })
-  await until(session, () => sampledVolumes(session) > 0)
+  await drawnUntil(session, () => sampledVolumes(session) > 0)
   assert.ok(sampledVolumes(session) > 0, "the fog's sampled volume drawn")
   await session.draw(3)
   const { destroyed } = session.gpu
@@ -270,13 +215,11 @@ test("turned on after the first image, its code here: no frame held, its program
   // cache made, the view's probes cast, and only then the reflections' probe cache swapped in
   // (`probeCacheStage`), its landing told as a program's. Drawn until it lands and is read, so the
   // session holds nothing of its own pending and the landing counted below is the volume's alone.
-  await until(session, () => session.dispatched('cacheLimits') > 0)
+  await drawnUntil(session, () => session.dispatched('cacheLimits') > 0)
   assert.ok(session.dispatched('cacheLimits') > 0, "the reflections' probe cache landed before")
   const { rt } = session
   const device = rt.gpu.device!
-  const landed = t.mock.method(rt.run.gate, 'resourcesChanged')
-  const landings = () =>
-    landed.mock.calls.filter(({ arguments: [cause] }) => cause === CAUSE.programLanded).length
+  const landings = landingsTold(t, rt)
   world.modules.page.set('translucentLightVolume', true)
   session.backend.render(camera())
   assert.equal(session.volumeCommands(), 0, 'none built while its programs compile')

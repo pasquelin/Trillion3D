@@ -5,6 +5,7 @@ import { validateSceneLight } from './validate.ts'
 import { createSceneLightStore } from './store.ts'
 import { baseOf, brightnessOf, LIGHT_FIELD } from './fields.ts'
 import { spotAnglesOf } from './spotAngles.ts'
+import { sunLight } from './store.fixture.ts'
 
 const lanterne = (emitterRadius?: number): SceneLight => ({
   id: 'lanterne',
@@ -26,16 +27,7 @@ test('the emitter radius passes validation, and is accepted only in (0, range)',
 
 test('a directional light has no source radius, and the contract refuses to lend it one', () => {
   assert.throws(
-    () =>
-      validateSceneLight({
-        id: 'sun',
-        kind: 'directional',
-        direction: [0, -1, 0],
-        color: [1, 1, 1],
-        intensity: 3,
-        castsShadow: true,
-        emitterRadius: 0.2,
-      }),
+    () => validateSceneLight(sunLight({ intensity: 3, castsShadow: true, emitterRadius: 0.2 })),
     /emitterRadius/,
   )
 })

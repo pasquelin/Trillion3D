@@ -4,17 +4,15 @@ use trillion3d_page_codec::culling::CULLING_STRIDE;
 
 #[test]
 fn compile_indexes_unindexed_triangles() {
-    let (root, options) = fixture();
-    let mut gltf = read_gltf(&options);
-    gltf["meshes"][0]["primitives"][0]
-        .as_object_mut()
-        .expect("primitive")
-        .remove("indices");
-    write_gltf(&options, &gltf, None);
-    let result = compile(&options, |_| {}).expect("compile");
+    let result = compile_edited(|gltf| {
+        gltf["meshes"][0]["primitives"][0]
+            .as_object_mut()
+            .expect("primitive")
+            .remove("indices");
+    })
+    .expect("compile");
     assert_eq!(result["selectedTriangles"], 1);
     assert_eq!(result["primitives"][0]["pages"][0]["count"], 3);
-    fs::remove_dir_all(root).expect("cleanup");
 }
 #[test]
 fn compile_reads_named_runtime_file() {

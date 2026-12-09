@@ -8,10 +8,12 @@ import {
   pointGroup,
   pointPass,
   pointProgram,
+  releasePassUniforms,
   writePoint,
   type PointPass,
 } from './translucencyPoint.ts'
 import { frameRecord } from '../frame/frameRecord.ts'
+import { drawFullscreenTriangle } from '../gpu/shader/fullscreenTriangle.ts'
 
 /**
  * THE MARKS OF THE SMALLER LAYERS. The responsiveness pass (`drawResponsive`) and the passes that post the virtual-texture requests
@@ -61,6 +63,13 @@ const laying = oncePerDevice((device: GPUDevice) => ({
     [{ format: FEEDBACK_FORMAT }],
   ),
 }))
+
+/** The passes made for `device` given back with its session (`releaseTranslucencyPasses`). */
+export const releaseTranslucencyMarks = (device: GPUDevice) =>
+  releasePassUniforms(laying, device, ({ responsive, feedback }) => [
+    responsive.uniform,
+    feedback.uniform,
+  ])
 
 /** The passes' pipelines, which the targets of the smaller layers are asked to compile. */
 export function upsampleResponsivePipelines(device: GPUDevice) {
@@ -124,12 +133,7 @@ function lay(
   )
   const group = pointGroup(device, made, marks, 'Trillion3D translucency marks')
   overTarget[0] = target
-  const pass = encoder.beginRenderPass(DESCRIPTOR)
-  pass.setViewport(0, 0, size[0], size[1], 0, 1)
-  pass.setPipeline(made.pipeline.get()!)
-  pass.setBindGroup(0, group)
-  pass.draw(3)
-  pass.end()
+  drawFullscreenTriangle(encoder, DESCRIPTOR, made.pipeline.get(), group, size[0], size[1])
   return 1
 }
 

@@ -12,12 +12,17 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { WATER_MODULE } from '../../../../sdk-core/src/modules/water/descriptor.ts'
-import { createWorldModules } from '../../session/world/worldModules.ts'
-import { createSlotLife } from '../../session/world/slotLife.ts'
-import { servedFamily } from '../../frame/slots/passSlot.fixture.ts'
+import { drawnAskingNone, drawnUntil, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 import { loadWaterCode } from './kit.fixture.ts'
 import { waterSession } from './waterSession.fixture.ts'
-import { createWaterGate } from './world/engine.ts'
+import {
+  openedAfterStop,
+  slotWorld,
+  turnedOnLater,
+  wordTurnsGate,
+} from '../../session/world/slotWorld.fixture.ts'
+import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 /** Whether a resource the device made is one the water's passes hold in the session, by its label:
  *  its targets, the separated sun's stand-in, the sun's masks on the water; not the session's
@@ -33,64 +38,20 @@ const heldLabel = (label: string | undefined) =>
  *  over the water's life (`createSlotLife`) told as a world tells its open session — `session`,
  *  once opened: on, its views drawn again; off, what it holds given back —, the family served by
  *  the test behind its gate. */
-function waterWorld(t: TestContext, settings: Record<string, unknown> = {}) {
-  const served = servedFamily('water', loadWaterCode)
-  const gate = createWaterGate()
-  const released: boolean[] = []
-  let session: ReturnType<typeof waterSession> | undefined
-  const life = createSlotLife(gate, (on) => {
-    if (on) session?.backend.passSlotStarted()
-    else if (session) released.push(session.backend.releasePassSlot('water'))
-  })
-  const modules = createWorldModules({
-    canvas: {} as never,
-    changed: () => {},
-    lives: { water: life },
-  })
-  t.after(async () => {
-    modules.dispose()
-    await session?.close()
-    served.restore()
-  })
-  /** The session the world opens now, told it opened (`WorldModules.opened`). */
-  const open = () => {
-    const opened = (session = waterSession(settings, true, gate))
-    modules.opened()
-    return opened
-  }
-  return { served, gate, released, modules, open }
-}
+const waterWorld = (t: TestContext, settings: Record<string, unknown> = {}) =>
+  slotWorld(t, 'water', servedFamily('water', loadWaterCode), (gate) =>
+    waterSession(settings, true, gate),
+  )
 
 /** The water's buffers and textures `session`'s device made and has not destroyed. */
-const alive = ({ gpu }: ReturnType<typeof waterSession>) =>
-  [...gpu.buffers, ...gpu.textures].filter(
-    (made) => heldLabel(made.label) && !gpu.destroyed.includes(made),
-  ).length
+const alive = ({ gpu }: ReturnType<typeof waterSession>) => madeAlive(gpu, heldLabel).length
 
 test('the water module is on by default, with no part', () => {
-  const { name, enabledByDefault, requires, parts } = WATER_MODULE
-  assert.deepEqual([name, enabledByDefault, requires, parts], ['water', true, [], []])
+  assert.deepEqual(declared(WATER_MODULE), ['water', true, [], []])
 })
 
-test("the water's word turns its world's gate and tells the world; a session opened while off is told too", (t) => {
-  const gate = createWaterGate()
-  const told: boolean[] = []
-  const life = createSlotLife(gate, (drawn) => void told.push(drawn))
-  const modules = createWorldModules({
-    canvas: {} as never,
-    changed: () => {},
-    lives: { water: life },
-  })
-  t.after(() => modules.dispose())
-  const { enabled, by } = modules.page.state('water')
-  assert.deepEqual([enabled, by, gate.drawn, told], [true, 'default', true, []])
-  modules.opened()
-  modules.page.set('water', false)
-  modules.opened()
-  assert.deepEqual([gate.drawn, told], [false, [false, false]])
-  modules.page.set('water', true)
-  assert.deepEqual([gate.drawn, told], [true, [false, false, true]])
-})
+test("the water's word turns its world's gate and tells the world; a session opened while off is told too", (t) =>
+  wordTurnsGate(t, 'water'))
 
 test('on: the water drawn; off: all its passes held given back, nothing drawn; on again: drawn', async (t) => {
   const world = waterWorld(t)
@@ -126,10 +87,7 @@ test("where the programs keep no sun apart, the stop gives back the separated su
   await session.backend.prepare()
   await session.draw(3)
   const { gpu } = session
-  const standIns = () =>
-    gpu.textures.filter(
-      (made) => made.label === 'Trillion3D water stand-in' && !gpu.destroyed.includes(made),
-    ).length
+  const standIns = () => madeAlive(gpu, 'Trillion3D water stand-in', gpu.textures).length
   assert.ok(session.waterCommands() > 0, 'the water drawn')
   assert.equal(standIns(), 1, 'the composite read the stand-in')
   world.modules.page.set('water', false)
@@ -138,13 +96,8 @@ test("where the programs keep no sun apart, the stop gives back the separated su
 
 test('a session opened after the stop, its setting on, is told so, asks no code and draws no water', async (t) => {
   const world = waterWorld(t)
-  world.modules.page.set('water', false)
-  const session = world.open()
-  assert.deepEqual(world.released, [false], 'told as it opened, holding nothing yet')
-  world.served.open()
-  await session.backend.prepare()
-  await session.draw(3)
-  assert.equal(world.served.asked(), 0, 'its family never asked')
+  const session = openedAfterStop(world, 'water')
+  await drawnAskingNone(world.served, session)
   assert.deepEqual([session.waterCommands(), alive(session)], [0, 0])
 })
 
@@ -153,35 +106,16 @@ test("the module on, the water's setting off — as a saved scene, the page or t
   const world = waterWorld(t, { thinWater: false })
   const session = world.open()
   assert.equal(world.gate.drawn, true, 'the module runs')
-  world.served.open()
-  await session.backend.prepare()
-  await session.draw(3)
-  assert.equal(world.served.asked(), 0, 'its family never asked')
+  await drawnAskingNone(world.served, session)
   assert.deepEqual([session.waterCommands(), alive(session)], [0, 0])
   session.switchWater(true)
   // Images a millisecond apart, so the code the setting now asks lands, until the water is drawn.
-  for (let image = 0; image < 50 && session.waterCommands() === 0; image++) {
-    await session.draw(1)
-    await new Promise((land) => setTimeout(land, 1))
-  }
+  await drawnUntil(session, () => session.waterCommands() > 0)
   assert.ok(session.waterCommands() > 0, 'the setting on: its code asked, the water drawn')
 })
 
-/** Images of `session`, prepared and drawn twice with the water off, then turned on by `turn` and
- *  drawn a millisecond apart until the water is drawn or fifty of them: the compiles any frame waited
- *  for meanwhile, by their label, and whether the water was drawn. */
-async function turnedOnLater(session: ReturnType<typeof waterSession>, turn: () => void) {
-  await session.backend.prepare()
-  await session.draw(2)
-  turn()
-  const held: (string | undefined)[] = []
-  for (let image = 0; image < 50 && session.waterCommands() === 0; image++) {
-    await session.draw(1)
-    for (const label of session.waitedFor()) held.push(label)
-    await new Promise((land) => setTimeout(land, 1))
-  }
-  return { held, drawn: session.waterCommands() > 0 }
-}
+/** Whether `session` drew its water. */
+const watered = (session: ReturnType<typeof waterSession>) => () => session.waterCommands() > 0
 
 test('opened with the water setting off, turned on after its first image: no frame held, the water drawn once its programs landed', async (t) => {
   const served = servedFamily('water', loadWaterCode)
@@ -189,9 +123,8 @@ test('opened with the water setting off, turned on after its first image: no fra
   served.open()
   const session = waterSession({ thinWater: false })
   t.after(() => session.close())
-  const { held, drawn } = await turnedOnLater(session, () => session.switchWater(true))
-  assert.deepEqual(held, [], 'no frame waited for any compile')
-  assert.equal(drawn, true, 'drawn once they landed')
+  const turn = () => session.switchWater(true)
+  assert.equal(await turnedOnLater(session, turn, watered(session)), true, 'drawn once they landed')
 })
 
 test('opened with the water module off, turned on after its first image: no frame held, the water drawn once its programs landed', async (t) => {
@@ -200,7 +133,5 @@ test('opened with the water module off, turned on after its first image: no fram
   const session = world.open()
   world.served.open()
   const turn = () => world.modules.page.set('water', true)
-  const { held, drawn } = await turnedOnLater(session, turn)
-  assert.deepEqual(held, [], 'no frame waited for any compile')
-  assert.equal(drawn, true, 'drawn once they landed')
+  assert.equal(await turnedOnLater(session, turn, watered(session)), true, 'drawn once they landed')
 })

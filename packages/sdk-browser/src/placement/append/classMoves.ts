@@ -14,6 +14,7 @@ import type { PlacementRows } from '../rows/rows.ts'
 import { sourceSurface, type PageSurface } from '../../geometry/pages/surface.ts'
 import { pagesBlend, rootBlends } from '../../geometry/selection/collectBlend.ts'
 import { rootRankOfRow } from '../update.ts'
+import { entryOf } from '../../../../math/src/sequence/counts.ts'
 
 /** The class a source asks: drawn blended or not, and the surface it wears — what a blended
  *  generation's copies are made with. */
@@ -37,13 +38,10 @@ export type ClassMove = {
 }
 
 const moves = new WeakMap<WebgpuPagesRuntime, Map<DrawSource, ClassMove>>()
+const newMoves = () => new Map<DrawSource, ClassMove>()
 
 /** The moves `rt` has in flight, the table made at the first. */
-export function classMovesOf(rt: WebgpuPagesRuntime) {
-  let held = moves.get(rt)
-  if (!held) moves.set(rt, (held = new Map()))
-  return held
-}
+export const classMovesOf = (rt: WebgpuPagesRuntime) => entryOf(moves, rt, newMoves)
 
 /** The moves `rt` has in flight, none for a session no material moved. */
 export const pendingClassMoves = (rt: WebgpuPagesRuntime) => moves.get(rt)
@@ -92,13 +90,10 @@ export function followBlendedRows(rt: WebgpuPagesRuntime, source: DrawSource) {
 /** The sources whose first join is on its way (`addWebgpuPlacements`): a write reaches them as it
  *  reaches those the session draws. Made at a session's first join. */
 const joining = new WeakMap<WebgpuPagesRuntime, Set<DrawSource>>()
+const newJoining = () => new Set<DrawSource>()
 
 /** The sources of `rt` whose first join is on its way, the set made at the first. */
-export function joiningOf(rt: WebgpuPagesRuntime) {
-  let held = joining.get(rt)
-  if (!held) joining.set(rt, (held = new Set()))
-  return held
-}
+export const joiningOf = (rt: WebgpuPagesRuntime) => entryOf(joining, rt, newJoining)
 
 /** The sources of `rt` whose first join is on its way, none for a session no source joined. */
 export const sourcesJoining = (rt: WebgpuPagesRuntime): Iterable<DrawSource> =>
@@ -107,12 +102,11 @@ export const sourcesJoining = (rt: WebgpuPagesRuntime): Iterable<DrawSource> =>
 /** The sources a write reached before their roots joined — their records may be collected in the
  *  class they wore before it —, each with the ask that moves it once they did. */
 const asks = new WeakMap<WebgpuPagesRuntime, Map<DrawSource, () => void>>()
+const newAsks = () => new Map<DrawSource, () => void>()
 
 /** `source` is asked again (`ask`) in the step its roots join (`askLanded`). */
 export function askAtLanding(rt: WebgpuPagesRuntime, source: DrawSource, ask: () => void) {
-  let held = asks.get(rt)
-  if (!held) asks.set(rt, (held = new Map()))
-  held.set(source, ask)
+  entryOf(asks, rt, newAsks).set(source, ask)
 }
 
 /** `source` left, or its join was refused: no ask of it waits any more. */

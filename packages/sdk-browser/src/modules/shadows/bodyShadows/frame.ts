@@ -1,3 +1,4 @@
+import { KEEP_ALPHA } from '../../../materials/surface/materialBlending.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import {
   capsuleDirectOn,
@@ -83,7 +84,7 @@ export const CAPSULE_BLENDS = {
   },
   modulate: {
     color: { operation: 'add', srcFactor: 'dst', dstFactor: 'zero' },
-    alpha: { operation: 'add', srcFactor: 'zero', dstFactor: 'one' },
+    alpha: KEEP_ALPHA,
   },
 } as const satisfies Record<string, GPUBlendState>
 

@@ -60,3 +60,11 @@ export function bakeRun(settings: ColorGradingSettings, rank: number) {
     bake,
   }
 }
+
+/** The table's colour for the light `light` under the curve `rank`, through its code and back, so
+ *  that no interpolation is in it, scaled back by the table's scale: the display value the table
+ *  holds for that light. */
+export const tableFor = (settings: ColorGradingSettings, rank: number, light: number[]) => {
+  const table = bakeRun(settings, rank)
+  return table.tableColor(table.shaperCode(light, 0)).map((v) => v * table.bake.device[3])
+}

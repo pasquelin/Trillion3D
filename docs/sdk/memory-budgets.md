@@ -12,9 +12,10 @@ What a host sets and reads; pool mechanics: [RESIDENCY.md](../RESIDENCY.md).
 | `world.budget.physics`      | `DEFAULT_PHYSICS_BUDGET` | [PHYSICS.md](../PHYSICS.md#budgets)                                                           |
 
 - **GPU split.** Shadow pool, bounce probes, effect targets reserved first, then geometry and
-  texture pools up to their ceilings. Root coverage and texture tails are mandatory. The geometry
-  pool's share counts its root region and vertex storage once, beside the streaming slots its
-  budget pays for: the budget is the share less them, never raised to them.
+  texture pools up to their ceilings: the texture pool at its default, the geometry pool at the
+  size the page asks (its default when none). Root coverage and texture tails are mandatory. The
+  geometry pool's share counts its root region and vertex storage once, beside the streaming slots
+  its budget pays for: the budget is the share less them, never raised to them.
 - **GPU total.** Unset, it only divides the pools and refuses nothing. Set, it is also the
   allocation ceiling (`GPU_BUDGET_EXCEEDED`).
 - **CPU split.** The page cache takes the CPU total (`split.pageCache`) minus manifest tables,
@@ -25,9 +26,19 @@ What a host sets and reads; pool mechanics: [RESIDENCY.md](../RESIDENCY.md).
 - **Live textures.** A video or per-frame canvas takes `textureLiveBytes` from the texture pool.
 - **Canvas.** Declared larger, it grows the default total, or takes pool room under a page-set
   total. A canvas drawn past it is not shrunk; diagnostic `effect targets over budget` with the bytes past.
-- **Pools.** A write is clamped to `geometryPoolCeiling` / `texturePoolCeiling` and to what `gpu`
-  leaves, never under the floors. On WebGPU `geometryAllocationBytes` counts slots and vertex
-  buffers. Two writes before the next frame settle in one rebalance; a budget set during prepare waits for prepare (`durationMs`).
+- **Pools.** A write must be whole bytes above zero (`INVALID_GEOMETRY_POOL_BUDGET`,
+  `INVALID_TEXTURE_POOL_BUDGET`), at the world's creation too; it is kept as asked, under a `gpu`
+  the page set held to what that total leaves beside the other pool as drawn — a byte at least —,
+  and a texture pool to `texturePoolCeiling`.
+  Unset, `gpu` funds the geometry pool asked. What a session draws of it is the share the split
+  gives, at most what was asked; a floor the scene needs (root cover, texture tails) is held beside
+  it whatever the budget, said by the pool's clamp. `geometryPoolCeiling` is the device's: what one
+  storage buffer holds (`maxBufferSize`, `maxStorageBufferBindingSize`) past the pool's root region,
+  as the session says it, a byte at least; `Infinity` before. A pool asked past it, or the default
+  one, is drawn at it, the ask kept whole: the next session, on another scene or device, says its
+  own. On WebGPU
+  `geometryAllocationBytes` counts slots and vertex buffers. Two writes before the next frame settle
+  in one rebalance; a budget set during prepare waits for prepare (`durationMs`).
   - Texture pool floor `minimum`: every tail (one tile per texture, 900 a layer) plus one tile to
     stream into, a layer more when tails fill whole layers.
   - It grows one layer at a time (`texture-pool-grown`); `texturePoolBytes` is what is held; a refused growth is retried after a wait.

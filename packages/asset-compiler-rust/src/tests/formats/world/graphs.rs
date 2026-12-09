@@ -6,6 +6,9 @@
 use super::*;
 use crate::compiler::args::MaterialOptions;
 
+/// The actors a test world wears: each one's material name and its colour.
+type Worn<'a> = &'a [(&'a str, [f64; 4])];
+
 /// The material the actor's model wears, named as the editor names a graph's file.
 const MATERIAL: &str = "Materials/Rust.mtlx";
 
@@ -38,12 +41,20 @@ fn layers() -> Value {
     ])
 }
 
+/// What a graph's code is given not to compile on the device: a function naming what it does not
+/// declare.
+const NOT_COMPILING: &str = "fn broken()->f32{return nope;}";
+
+/// The test graph `name`, `extra` added to the code of the compile an opaque surface is read by.
+fn with_code(name: &str, extra: &str) -> Value {
+    let mut wire = crate::tests::graphs::wire(name);
+    let code = wire["drawn"]["code"].as_str().expect("its code").to_owned();
+    wire["drawn"]["code"] = json!(format!("{code}\n{extra}"));
+    wire
+}
+
 /// `compiled_in` the layer `far` of `layers`.
-fn compiled(
-    tag: &str,
-    worn: &[(&str, [f64; 4])],
-    materials: Option<Value>,
-) -> (BTreeSet<String>, Value) {
+fn compiled(tag: &str, worn: Worn, materials: Option<Value>) -> (BTreeSet<String>, Value) {
     compiled_in(tag, worn, materials, (layers(), "far"))
 }
 
@@ -52,22 +63,52 @@ fn compiled(
 /// HLOD's atlas alone, the models holding none — and its result.
 fn compiled_in(
     tag: &str,
-    worn: &[(&str, [f64; 4])],
+    worn: Worn,
     materials: Option<Value>,
     (layers, layer): (Value, &str),
 ) -> (BTreeSet<String>, Value) {
+    let mut runs = compiled_runs(tag, (worn, (2, layer)), &layers, vec![materials]);
+    runs.pop().expect("its compile")
+}
+
+/// The world `placed` lays out in a folder of its own, its actors placed `placement`, compiled
+/// into one cache under the HLOD layers `layers` once per item of `jobs`, the job naming its
+/// materials: the images the cache holds after each compile, and its result.
+fn compiled_runs(
+    tag: &str,
+    (worn, placement): (Worn, (u32, &str)),
+    layers: &Value,
+    jobs: Vec<Option<Value>>,
+) -> Vec<(BTreeSet<String>, Value)> {
     let dir = scratch("world", &format!("graph-{tag}"));
-    let source = placed(&dir, worn, (2, layer));
+    let source = placed(&dir, worn, placement);
     let cache = scratch("world", &format!("graph-{tag}-cache"));
-    let made = run(&source, &cache, (&layers, materials));
+    let made = (jobs.into_iter())
+        .map(|materials| run(&source, &cache, (layers, materials)))
+        .collect();
     clean([dir, cache]);
     made
+}
+
+/// The results of `compiled_runs` of the actors `worn`, 300 units apart, the first in the layer
+/// `layer` of `layers`, the job naming the materials `first`, then `second`.
+fn compiled_twice(
+    tag: &str,
+    worn: Worn,
+    layer: &str,
+    (first, second): (Value, Value),
+) -> (Value, Value) {
+    let jobs = vec![Some(first), Some(second)];
+    let mut runs = compiled_runs(tag, (worn, (300, layer)), &layers(), jobs);
+    let (_, after) = runs.pop().expect("the second compile");
+    let (_, before) = runs.pop().expect("the first compile");
+    (before, after)
 }
 
 /// The world of one actor per item of `worn` in `dir` — the first one `rusty`, in the HLOD layer
 /// `layer`, the next ones `apart` units after each other along `x`, in the default —, each placing
 /// its own model of one triangle wearing the material of that name and base colour.
-fn placed(dir: &Path, worn: &[(&str, [f64; 4])], (apart, layer): (u32, &str)) -> PathBuf {
+fn placed(dir: &Path, worn: Worn, (apart, layer): (u32, &str)) -> PathBuf {
     let mut actors = Vec::new();
     for (at, (name, colour)) in worn.iter().enumerate() {
         let more = json!({
@@ -94,12 +135,6 @@ fn placed(dir: &Path, worn: &[(&str, [f64; 4])], (apart, layer): (u32, &str)) ->
         actors.push(actor);
     }
     world(dir, Value::Array(actors))
-}
-
-/// The cells `result` built and those it kept.
-fn cells(result: &Value) -> (u64, u64) {
-    let count = |name: &str| result["metrics"][name].as_u64().expect(name);
-    (count("hlodCellsBuilt"), count("hlodCellsKept"))
 }
 
 /// The world `source` compiled into `cache` under the HLOD layers `layers`, the first the default,

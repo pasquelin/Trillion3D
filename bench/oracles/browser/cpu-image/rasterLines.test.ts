@@ -8,13 +8,11 @@ import { Geometry } from '../../../../packages/sdk-core/src/world/geometry/geome
 import { Matrix4 } from '../../../../packages/sdk-core/src/world/math/matrix4.ts'
 import { triangleAt } from './projection.ts'
 import type { VisPage } from '../../../../packages/sdk-browser/src/visibility/types.ts'
-import { engineCamera } from '../../../../packages/sdk-browser/src/camera/camera.fixture.ts'
 import { surfaceOf } from '../../../../packages/sdk-browser/src/geometry/pages/surface.ts'
 import { lineDash } from './line.ts'
 import { identityRoots } from '../../../../packages/sdk-browser/src/geometry/selection/placements.fixture.ts'
 import { rasterVisibility } from './raster.ts'
-
-const VIEW: [number, number] = [96, 96]
+import { VIEW, camera } from './raster.fixture.ts'
 
 /** One segment from (−1, 0, 0) to (1, 0, 0) as `drawn.ts` quads it: every corner on an endpoint,
  *  its normal the signed direction; `dash`, a dashed line's, its distance along the line in `uv`. */
@@ -28,14 +26,6 @@ function segment(lineWidth: number, dash?: { dashSize: number; gapSize: number }
     attributes: geometry.attributes,
     material: surfaceOf(G.basicSurface({ side: G.DOUBLE_SIDE, lineWidth, ...dash })),
   }
-}
-
-function camera() {
-  const cam = G.perspectiveCamera(60, 1, 0.1, 100)
-  cam.position.set(0, 0, 5)
-  cam.lookAt(0, 0, 0)
-  cam.updateMatrixWorld(true)
-  return engineCamera(cam)
 }
 
 test('the CPU raster widens a line corner by the CSS width times the pixel ratio', () => {

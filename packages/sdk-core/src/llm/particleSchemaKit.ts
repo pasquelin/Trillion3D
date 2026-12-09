@@ -1,6 +1,6 @@
 // The pieces the particle emitter's schema is written with (`particleEmitterSchema.ts`): a number,
 // a flag, a vector, a colour, a range, an object and a curve over the life, each with its default and
-// its meaning.
+// its meaning. Its vector is the ragdoll's too (`ragdollSchema.ts`).
 import type { JsonSchemaProperty } from './types.ts'
 import { PARTICLE_FLOORS, PARTICLE_TOPS, type ParticleFloor } from '../modules/particles/llm.ts'
 

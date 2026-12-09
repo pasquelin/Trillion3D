@@ -1,6 +1,6 @@
 //! Hard refusals of `usd` driver: leaves nothing to compile, compiler
 //! refuses to guess. Reported items in `report.rs`.
-use super::driver::{plugin, wrap, QUAD};
+use super::driver::{plugin, refused_layer, wrap, QUAD};
 use super::*;
 use crate::plugins::scene::SceneRequest;
 
@@ -17,14 +17,10 @@ fn a_mesh_whose_counts_contradict_its_indices_is_refused_by_name() {
         uniform token subdivisionScheme = "none"
     }
 "#;
-    let dir = scratch("usd", "invalide");
-    let source = dir.join("scene.usda");
-    fs::write(&source, wrap("", mesh)).expect("couche");
     assert_eq!(
-        refused_golden_source(&source, "usd-invalide"),
+        refused_layer("usd-invalide", &wrap("", mesh)),
         "IMPORT_EMPTY"
     );
-    fs::remove_dir_all(&dir).ok();
 }
 
 // Behavior 40: folder carrying two USD layers ambiguous — compiler does

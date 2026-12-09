@@ -63,25 +63,24 @@ test('a frame another record moved leaves a sea that stands alone', () => {
   assert.deepEqual(boxOf(rec), box)
 })
 
-test('the sea’s last placement alone written anew bounds the group again', () => {
-  const { rec, worlds, draw } = scene()
-  draw()
-  draw()
-  const box = boxOf(rec)
-  worlds[2].elements[12] = 100
-  assert.equal(draw(), true)
-  assert.notDeepEqual(boxOf(rec), box)
-})
+type Scene = ReturnType<typeof scene>
 
-test('waves that move rewrite the boxes they bound', () => {
-  const { sea, rec, draw } = scene()
-  draw()
-  draw()
-  const box = boxOf(rec)
-  sea.setTime(1.3)
-  assert.equal(draw(), true)
-  assert.notDeepEqual(boxOf(rec), box)
-})
+for (const [name, move] of [
+  [
+    'the sea’s last placement alone written anew bounds the group again',
+    ({ worlds }: Scene) => void (worlds[2].elements[12] = 100),
+  ],
+  ['waves that move rewrite the boxes they bound', ({ sea }: Scene) => void sea.setTime(1.3)],
+] as const)
+  test(name, () => {
+    const held = scene()
+    held.draw()
+    held.draw()
+    const box = boxOf(held.rec)
+    move(held)
+    assert.equal(held.draw(), true)
+    assert.notDeepEqual(boxOf(held.rec), box)
+  })
 
 test('a compaction of the ranks has the groups found again, the roots’ count the same', () => {
   const { rec, sea, roots, rt, draw } = scene()
@@ -97,22 +96,28 @@ test('a compaction of the ranks has the groups found again, the roots’ count t
   assert.notDeepEqual(boxOf(rec), box, 'the pages the two others share bounded where they are now')
 })
 
-test('a sea’s pages that no longer qualify as the groups are found again give their boxes back', () => {
-  const { rec, rt, draw } = scene()
-  draw()
-  assert.ok(rec.moved, 'the waves bound them')
-  // A coarser level now: no frame bounds the set, found again as a compaction moved the ranks.
-  Object.assign(rec, { level: 1 })
-  rt.layout.ranksEpoch++
-  draw()
-  assert.equal(rec.moved, undefined)
-})
-
-test('the deformation stopped, the sea’s pages are bounded by their rest box again', () => {
-  const { rec, rt, draw } = scene()
-  draw()
-  assert.ok(rec.moved, 'the waves bound them')
-  Object.assign(rt.setup, { deformationBlocks: [] })
-  restDeformation(rt)
-  assert.equal(rec.moved, undefined, 'no frame bounds them while it is off')
-})
+for (const [name, release] of [
+  [
+    'a sea’s pages that no longer qualify as the groups are found again give their boxes back',
+    // A coarser level now: no frame bounds the set, found again as a compaction moved the ranks.
+    ({ rec, rt, draw }: Scene) => {
+      Object.assign(rec, { level: 1 })
+      rt.layout.ranksEpoch++
+      draw()
+    },
+  ],
+  [
+    'the deformation stopped, the sea’s pages are bounded by their rest box again',
+    ({ rt }: Scene) => {
+      Object.assign(rt.setup, { deformationBlocks: [] })
+      restDeformation(rt)
+    },
+  ],
+] as const)
+  test(name, () => {
+    const held = scene()
+    held.draw()
+    assert.ok(held.rec.moved, 'the waves bound them')
+    release(held)
+    assert.equal(held.rec.moved, undefined, 'no frame bounds them')
+  })

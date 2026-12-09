@@ -56,9 +56,5 @@ export function penumbraScene(receiver: Receiver, { open = false, half = 2 } = {
 
 /** The camera looking straight down at the receiver from `CAMERA_Z`. */
 export function penumbraCamera(aspect = 1) {
-  const camera = G.perspectiveCamera(55, aspect, 0.05, 50)
-  camera.position.set(0, 0, CAMERA_Z)
-  camera.lookAt(0, 0, 0)
-  camera.updateMatrixWorld(true)
-  return camera
+  return G.aimed(G.perspectiveCamera(55, aspect, 0.05, 50), [0, 0, CAMERA_Z])
 }

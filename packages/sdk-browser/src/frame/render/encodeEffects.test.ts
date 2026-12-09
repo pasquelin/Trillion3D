@@ -208,8 +208,7 @@ test('an idle loop waits for the programs, then draws the image with the chain o
     // `renderWebgpuPages` reduced to its two outcomes: the frame held, or encoded and kept.
     render() {
       if (holdWebgpuFrame(rt, device)) return
-      rt.run.gpuDrawCalls = 2
-      encodeEffects(rt, device, encoder, input, framed(rt, device), rt.gpu.displaySize)
+      drawImage(rt, device)
       rt.run.frame++
       keepWebgpuFrame(rt)
     },

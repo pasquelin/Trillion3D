@@ -13,7 +13,7 @@ import {
   HAND,
   KERB,
   laidArm,
-  raisePose,
+  letDownAtThird,
   setOnGround,
   watchArm,
 } from './ragdollGetUpGroundArm.fixture.ts'
@@ -40,34 +40,28 @@ test('carried over a box lighter than the body, a hand pushes it aside: the body
 /** The kerb the arm is carried into, m: 40 cm square, `KERB` tall. */
 const KERB_BOX = [0.4, KERB, 0.4] as const
 
-test('carried along the ground into the side of a kerb taller than its hand lies, the arm is set on the kerb at its first touch: no part of it goes into the kerb’s side, the part that bears it on the kerb’s top', async () => {
-  const { most, deepest, bears } = await carriedInto(KERB_BOX)
-  assert.ok(most > KERB / 2, `it rose onto the kerb (${mm(most)} mm)`)
-  assert.ok(deepest < SINK, `a part of it went ${mm(deepest)} mm into the kerb`)
-  assertSetOn(bears, 'kerb')
-})
+/** Asserts the arm carried into `KERB_BOX` — `laid` on it as `carriedInto` lays them — rose past
+ *  `over`, m, onto its `top`: no part of it went into anything, the part that bears it on `top`. */
+async function setOnTop(over: number, top: string, laid?: Parameters<typeof carriedInto>[1]) {
+  const { most, deepest, into, bears } = await carriedInto(KERB_BOX, laid)
+  assert.ok(most > over, `it rose onto the ${top} (${mm(most)} mm)`)
+  assert.ok(deepest < SINK, `a part of it went ${mm(deepest)} mm into the ${into}`)
+  assertSetOn(bears, top)
+}
+
+test('carried along the ground into the side of a kerb taller than its hand lies, the arm is set on the kerb at its first touch: no part of it goes into the kerb’s side, the part that bears it on the kerb’s top', () =>
+  setOnTop(KERB / 2, 'kerb'))
 
 /** A mat laid on the kerb as a body of its own, m thick — a tread on a stair's riser, a plank on a
  *  step —: its top within the forearm's height over where its sweep starts, the kerb's own top a
  *  mat's thickness under it. */
 const KERB_MAT = 0.02
 
-test('carried along the ground into the side of a kerb a mat lies on — a body of its own —, the arm is set on the mat: no part of it goes into the kerb nor into the mat, the part that bears it on the mat', async () => {
-  const { most, deepest, into, bears } = await carriedInto(KERB_BOX, { topped: KERB_MAT })
-  assert.ok(most > KERB / 2, `it rose onto the kerb (${mm(most)} mm)`)
-  assert.ok(deepest < SINK, `a part of it went ${mm(deepest)} mm into the ${into}`)
-  assertSetOn(bears, 'mat on the kerb')
-})
+test('carried along the ground into the side of a kerb a mat lies on — a body of its own —, the arm is set on the mat: no part of it goes into the kerb nor into the mat, the part that bears it on the mat', () =>
+  setOnTop(KERB / 2, 'mat on the kerb', { topped: KERB_MAT }))
 
-test('carried along the ground into the side of a kerb two mats lie on, one on the other — each a body of its own —, the arm is set on the upper mat: no part of it goes into the kerb nor into either mat, the part that bears it on the upper mat', async () => {
-  const { most, deepest, into, bears } = await carriedInto(KERB_BOX, {
-    topped: KERB_MAT,
-    mats: 2,
-  })
-  assert.ok(most > KERB + KERB_MAT, `it rose onto the upper mat (${mm(most)} mm)`)
-  assert.ok(deepest < SINK, `a part of it went ${mm(deepest)} mm into the ${into}`)
-  assertSetOn(bears, 'upper mat')
-})
+test('carried along the ground into the side of a kerb two mats lie on, one on the other — each a body of its own —, the arm is set on the upper mat: no part of it goes into the kerb nor into either mat, the part that bears it on the upper mat', () =>
+  setOnTop(KERB + KERB_MAT, 'upper mat', { topped: KERB_MAT, mats: 2 }))
 
 /** A thin rug of triangles laid on the ground under the arm, m thick: 4 mm, under its upper arm's
  *  lowest point, laid `LAID` over the ground. */
@@ -89,9 +83,8 @@ test('laid on a thin rug of triangles, its targets let down in one step past the
   setOnGround(world, arm)
   const targets = pose.slice()
   // Set on its ground two steps first, then let down in one.
-  const { written, deepest, bears } = watchArm(world, ragdoll, targets, [surface], 10, (f) => {
-    if (f === 3) raisePose(world, arm, targets, pose, -DROP)
-  })
+  const letDown = letDownAtThird(world, arm, targets, pose, DROP)
+  const { written, deepest, bears } = watchArm(world, ragdoll, targets, [surface], 10, letDown)
   assert.ok(written, 'its bodies are written, set on its ground')
   assert.ok(
     deepest < SINK,

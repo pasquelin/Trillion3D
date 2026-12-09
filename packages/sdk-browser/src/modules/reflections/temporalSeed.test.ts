@@ -13,8 +13,9 @@ import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { REFLECTION_TEMPORAL_WGSL } from './temporalWgsl.ts'
 import { type Stored, temporalPixelOf } from './temporalPixel.fixture.ts'
-import { hitScope, orthoView, runScope } from './temporalRun.fixture.ts'
+import { hitScope, orthoView, runScope, windowOf } from './temporalRun.fixture.ts'
 import { filtered, history } from './bilateralTop.fixture.ts'
+import { near } from '../../../../math/src/float/near.fixture.ts'
 
 type Vec2 = [number, number]
 /** A ray of one of the 3 × 3 blocks round the pixel: its light (its red, the luminance), whether its block traced, how far its picked
@@ -54,8 +55,6 @@ const variance = (lights: number[]) => {
   const mean = lights.reduce((a, b) => a + b, 0) / lights.length
   return lights.reduce((a, b) => a + b * b, 0) / lights.length - mean * mean
 }
-const near = (a: number, b: number, what: string) =>
-  assert.ok(Math.abs(a - b) < 1e-9, `${what}: ${a} against ${b}`)
 
 /** Nine rays of a rough plate, a light of 0.5 ± 0.3 round the pixel's own of 0.5. */
 const PLATE = [0.2, 0.8, 0.2, 0.8, 0.5, 0.8, 0.2, 0.8, 0.2]
@@ -92,19 +91,12 @@ const ROUGH = 0.3
  *  that asked it; or, given `texel` (`runScope`'s order), the history it then keeps, its resolved light `fresh` in a window centred on
  *  it whose extent is 0.05 — the resolved pixels share their rays. */
 function written(rough: number, spread: number, texel?: unknown[], fresh = 0.5) {
-  const HISTORY = {}
   const asked: unknown[] = []
   const stored = temporalPixelOf(rough, {
-    ...runScope(HISTORY, orthoView(false, DEPTH)),
-    textureLoad: (texture: object) => (texture === HISTORY && texel ? texel : [0, 0, 0, 0]),
+    ...runScope(texel ?? [0, 0, 0, 0], orthoView(false, DEPTH)),
     ...hitScope(),
     temporalShare: () => [fresh, 0, 0, 1],
-    temporalWindow: () => ({
-      centre: [fresh, 0, 0],
-      extent: [0.05, 0.05, 0.05],
-      low: [fresh - 0.05, -0.05, -0.05],
-      high: [fresh + 0.05, 0.05, 0.05],
-    }),
+    temporalWindow: windowOf(fresh, 0.05),
     temporalRaysSpread: (...args: unknown[]) => (asked.push(args), spread),
   })
   return { stored, asked: asked.length }

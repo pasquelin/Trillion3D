@@ -1,5 +1,5 @@
 import { DEPTH_COMPARE_OR_EQUAL } from '../../../camera/depthConvention.ts'
-import { DEPTH_FORMAT, FEEDBACK_FORMAT, HDR_FORMAT } from '../../../scene/targetFormats.ts'
+import { FEEDBACK_FORMAT, HDR_FORMAT, sceneDepthState } from '../../../scene/targetFormats.ts'
 import {
   computeSamplerEntry,
   computeTextureEntry,
@@ -41,11 +41,7 @@ const backdropPipeline = oncePerDeviceKey((device: GPUDevice, feedback: boolean)
   if (feedback) colour.push({ format: FEEDBACK_FORMAT, writeMask: 0 })
   return preparedPipeline(device, {
     ...fullscreenDescriptor(device, module, layout, BACKDROP_ENTRY, colour, 'Trillion3D backdrop'),
-    depthStencil: {
-      format: DEPTH_FORMAT,
-      depthWriteEnabled: false,
-      depthCompare: DEPTH_COMPARE_OR_EQUAL,
-    },
+    depthStencil: sceneDepthState(false, DEPTH_COMPARE_OR_EQUAL),
   })
 })
 

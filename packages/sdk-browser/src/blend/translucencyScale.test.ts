@@ -120,18 +120,29 @@ test('the depth of the smaller layers is the scene’s texel under each of their
   assert.deepEqual(loaded.pop(), [7, 5])
 })
 
-test('the marks of the smaller layers are laid where they mark, at the texel under the pixel', () => {
-  const { upsampleResponsive } = shaderRun<{ upsampleResponsive: (pixel: number[]) => number }>(
+// The texel (1, 1) of a smaller layer holds `held`, read by the pixel (2.5, 2.5) of the image: laid there.
+for (const [name, code, entry, held] of [
+  [
+    'the marks of the smaller layers are laid where they mark, at the texel under the pixel',
     UPSAMPLE_RESPONSIVE_WGSL,
-    ['upsampleResponsive'],
-    {
+    'upsampleResponsive',
+    0.25,
+  ],
+  [
+    'the virtual-texture requests of the smaller layers are laid where a texel holds one',
+    LAY_FEEDBACK_WGSL,
+    'layFeedback',
+    7,
+  ],
+] as const)
+  test(name, () => {
+    const lay = shaderRun<Record<string, (pixel: number[]) => number>>(code, [entry], {
       span: [0.5, 0.5, 3, 2],
-      source: { load: (at: number[]) => [at[0] === 1 && at[1] === 1 ? 0.25 : 0, 0, 0, 0] },
+      source: { load: (at: number[]) => [at[0] === 1 && at[1] === 1 ? held : 0, 0, 0, 0] },
       discard: () => undefined,
-    },
-  )
-  assert.equal(upsampleResponsive([2.5, 2.5, 0, 1]), 0.25)
-})
+    })[entry]!
+    assert.equal(lay([2.5, 2.5, 0, 1]), held)
+  })
 
 test('the smaller layers’ composition binds 64 bytes: the place, the extent and the projection’s depth terms', () => {
   for (const code of [UPSAMPLE_WGSL, UPSAMPLE_DUAL_WGSL, LATE_UPSAMPLE_WGSL])
@@ -170,19 +181,6 @@ test('the view ratio scales the fragment’s pixel back to the image’s, and le
     ).sceneVsOut({ position: [5.5, 3.5, 0.25, 1] }).position
   assert.deepEqual(run([1, 1]), [5.5, 3.5, 0.25, 1])
   assert.deepEqual(run([0.5, 0.5]), [11, 7, 0.25, 1])
-})
-
-test('the virtual-texture requests of the smaller layers are laid where a texel holds one', () => {
-  const { layFeedback } = shaderRun<{ layFeedback: (pixel: number[]) => number }>(
-    LAY_FEEDBACK_WGSL,
-    ['layFeedback'],
-    {
-      span: [0.5, 0.5, 3, 2],
-      source: { load: (at: number[]) => [at[0] === 1 && at[1] === 1 ? 7 : 0, 0, 0, 0] },
-      discard: () => undefined,
-    },
-  )
-  assert.equal(layFeedback([2.5, 2.5, 0, 1]), 7)
 })
 
 test('the smaller targets add the depth, the feedback and the marks of each set, and nothing at the image’s size', () => {

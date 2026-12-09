@@ -2,6 +2,7 @@ import {
   preparedComputePipeline,
   preparedPipeline,
   type PreparedPipeline,
+  UNCULLED_TRIANGLES,
 } from '../../lighting/deferred/fullscreen.ts'
 import { OUTLINE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
@@ -19,7 +20,7 @@ import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { clampLowWins } from '../../../../math/src/scalar/reals.ts'
 import { taaRenderJitter } from '../../post/taa/frame.ts'
 import type { Clipping } from '../../gpu/core/clipDistances.ts'
-import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
+import { DEPTH_FORMAT, sceneDepthState } from '../../scene/targetFormats.ts'
 import { DEPTH_CLEAR } from '../../camera/depthConvention.ts'
 import { visGroupFor } from './visGroup.ts'
 import {
@@ -194,8 +195,8 @@ function drawProgram(device: GPUDevice, held: Held, vis: GPUBindGroupLayout, cli
         entryPoint: VIS_SELECTION_FRAGMENT,
         targets: [{ format: SELECTION_MASK_FORMAT }],
       },
-      primitive: { topology: 'triangle-list', cullMode: 'none' },
-      depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
+      primitive: UNCULLED_TRIANGLES,
+      depthStencil: sceneDepthState(true, 'greater'),
     })
     held.drawFor = vis
     held.drawClipping = clipping

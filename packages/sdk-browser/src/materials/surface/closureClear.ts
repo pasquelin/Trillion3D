@@ -12,6 +12,14 @@ const COLOUR_BYTES = 8
 const NONE: readonly GPURenderPassDescriptor[] = []
 const held = new WeakMap<SurfaceBuffer, readonly GPURenderPassDescriptor[]>()
 
+/** The attachment of a surface view cleared to zero, then stored. */
+export const clearedSurface = (view: GPUTextureView): GPURenderPassColorAttachment => ({
+  view,
+  loadOp: 'clear',
+  storeOp: 'store',
+  clearValue: [0, 0, 0, 0],
+})
+
 /** The clear of `views`, every attachment cleared to zero, in passes of the attachments one pass holds. */
 function clears(views: readonly GPUTextureView[], bytes: number, label: string) {
   const each = Math.floor(ATTACHMENT_BYTES / bytes)
@@ -19,12 +27,7 @@ function clears(views: readonly GPUTextureView[], bytes: number, label: string) 
   for (let at = 0; at < views.length; at += each)
     passes.push({
       label,
-      colorAttachments: views.slice(at, at + each).map((view) => ({
-        view,
-        loadOp: 'clear' as const,
-        storeOp: 'store' as const,
-        clearValue: [0, 0, 0, 0],
-      })),
+      colorAttachments: views.slice(at, at + each).map(clearedSurface),
     })
   return passes
 }

@@ -66,6 +66,21 @@ function rowsOf(count: number) {
   return rows
 }
 
+/** A `before` for `session`: each texture its device makes labelled as one of `kept`'s keys pushed
+ *  on that key's list, as made. */
+export const keepTextures =
+  <T>(kept: Readonly<Record<string, T[]>>) =>
+  (device: GPUDevice) => {
+    const make = device.createTexture.bind(device)
+    device.createTexture = (descriptor) => {
+      const texture = make(descriptor)
+      const label = descriptor.label
+      if (label !== undefined && Object.hasOwn(kept, label))
+        kept[label].push(texture as unknown as T)
+      return texture
+    }
+  }
+
 /** A session over a world of `placements` of one primitive worn with `surface` on a mocked device,
  *  and what one source of `count` placements costs it to join: the bytes written. `before` sets its
  *  device up ahead of the open. */

@@ -8,20 +8,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { NO_INDEX } from '../../../../math/src/constants.ts'
 import { EVENT } from '../../../../sdk-core/src/physics/layout.ts'
-import type { SoftBodyOptions } from '../../../../sdk-core/src/physics/soft/soft.ts'
-import { box, plane } from '../../../../sdk-core/src/world/geometry/basic.ts'
-import { Material } from '../../../../sdk-core/src/world/material/material.ts'
-import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
-import { eventsAt, resultWords, type ToPhysics } from '../protocol.ts'
 import { idleTick } from '../worker.fixture.ts'
-import { heard, scene, typesOf, type World } from './budgetCarry.fixture.ts'
-import { liveOptions } from './liveOptions.fixture.ts'
-
-/** The carry messages worker `to` was sent. */
-const carriesTo = (world: World, to: number) =>
-  world.sent
-    .filter((one) => one.to === to && one.message.type === 'carry')
-    .map(({ message }) => message as Extract<ToPhysics, { type: 'carry' }>)
+import { cloth, heard, scene, typesOf, type World } from './budgetCarry.fixture.ts'
+import { crate, liveOptions } from './liveOptions.fixture.ts'
 
 test('written again before its first step answered, a session hands on the carry it took in, whole', async () => {
   const world = await liveOptions({ budget: { bodies: 8 } })
@@ -36,7 +25,7 @@ test('written again before its first step answered, a session hands on the carry
     world.ready()
     // Frames that owe no step: the carry goes in, no step is sent, none answers.
     for (let n = 0; n < 3; n++) world.frame(0.001)
-    assert.equal(carriesTo(world, 1).length, 1, 'taken in')
+    assert.equal(world.sentTo(1, 'carry').length, 1, 'taken in')
     assert.ok(!typesOf(sent.filter(({ to }) => to === 1)).includes('advance'), 'no step')
     physics.handle.budget.bodies = 32
     const asked = sent.filter(({ to, message }) => to === 1 && message.type === 'carryOut')
@@ -45,7 +34,7 @@ test('written again before its first step answered, a session hands on the carry
     world.ready()
     world.frame(1 / 60)
     assert.deepEqual(
-      carriesTo(world, 2).map((carry) => carry.words),
+      world.sentTo(2, 'carry').map((carry) => carry.words),
       [words],
     )
   } finally {
@@ -77,20 +66,12 @@ test('a leave a session’s end tells that writes the envelopes opens no second 
   const world = await liveOptions({ budget: { bodies: 8, contactEvents: 4 } })
   try {
     const { physics, workers } = world
-    const [a, b] = [0, 2].map((x) => {
-      const crate = new Mesh(box(1, 1, 1), new Material('meshStandard'))
-      crate.physics = { type: 'static' }
-      crate.position.set(x, 0, 0)
-      world.scene.add(crate)
-      return crate
-    })
+    const [a, b] = [0, 2].map((x) => crate(world, { type: 'static' }, x))
     a.physics!.on('enter', () => {})
     a.physics!.on('leave', () => void (physics.handle.budget.bodies = 64))
     world.frame(1 / 60)
     const session = physics.session()!
-    const words = new Uint32Array(resultWords(physics.budget))
-    words.set([EVENT.begin, session.engineIdOf(a), session.engineIdOf(b)], eventsAt(physics.budget))
-    workers[0].onmessage({ data: { ...idleTick, buffer: words.buffer, events: 1 } })
+    world.tick([], [[EVENT.begin, session.engineIdOf(a), session.engineIdOf(b)]], false, 0)
     physics.handle.budget.bodies = 16
     assert.equal(workers.length, 2, 'one session opened')
     assert.deepEqual(world.ended(), [0])
@@ -132,75 +113,49 @@ test('the ended worker is let go when the world turns off before it answers, and
   }
 })
 
-test('a soft body made at another scale since is not carried: it starts in its new rest shape', async () => {
-  const world = await liveOptions({ budget: { bodies: 8 } })
-  try {
-    const { physics, workers } = world
-    const cloth = new Mesh(plane(1, 1, 3, 3), new Material('meshStandard'))
-    cloth.physics = { type: 'cloth', pins: [0, 3] } as SoftBodyOptions
-    world.scene.add(cloth)
-    world.frame(1 / 60)
-    // Scaled in the frame the envelopes are written, after: made at the new scale by the session
-    // opened, from the scene; the ended one listed it at the old.
-    physics.handle.budget.bodies = 16
-    cloth.scale.setScalar(2)
-    heard(world, 0)
-    workers[0].onmessage({ data: { type: 'carried', words: Uint32Array.of(1), character: null } })
-    world.ready()
-    world.frame(1 / 60)
-    assert.notEqual(physics.session()!.engineIdOf(cloth), -1, 'made here')
-    assert.deepEqual(
-      carriesTo(world, 1).map((carry) => carry.bodies),
-      [Uint32Array.of(NO_INDEX)],
-    )
-  } finally {
-    world.restore()
-  }
-})
-
-test('a rigid body made at another scale since is not carried: it starts where the page has it', async () => {
-  const world = await liveOptions({ budget: { bodies: 8 } })
-  try {
-    const { physics, workers } = world
-    const crate = new Mesh(box(1, 1, 1), new Material('meshStandard'))
-    crate.physics = { type: 'dynamic', gravityScale: 0 }
-    world.scene.add(crate)
-    world.frame(1 / 60)
-    // Its shape and centre of mass are another's at the new scale: the carried state is not theirs.
-    physics.handle.budget.bodies = 16
-    crate.scale.setScalar(2)
-    heard(world, 0)
-    workers[0].onmessage({ data: { type: 'carried', words: Uint32Array.of(1), character: null } })
-    world.ready()
-    world.frame(1 / 60)
-    assert.notEqual(physics.session()!.engineIdOf(crate), -1, 'made here')
-    assert.deepEqual(
-      carriesTo(world, 1).map((carry) => carry.bodies),
-      [Uint32Array.of(NO_INDEX)],
-    )
-  } finally {
-    world.restore()
-  }
-})
+// Scaled in the frame the envelopes are written, after: made at the new scale by the session
+// opened, from the scene; the ended one listed it at the old. A cloth's rest shape, a rigid body's
+// shape and centre of mass are another's at the new scale: the carried state is not theirs.
+for (const { kind, starts, made } of [
+  {
+    kind: 'soft',
+    starts: 'in its new rest shape',
+    made: cloth,
+  },
+  { kind: 'rigid', starts: 'where the page has it', made: (world: World) => crate(world) },
+])
+  test(`a ${kind} body made at another scale since is not carried: it starts ${starts}`, async () => {
+    const world = await liveOptions({ budget: { bodies: 8 } })
+    try {
+      const { physics, workers } = world
+      const body = made(world)
+      world.frame(1 / 60)
+      physics.handle.budget.bodies = 16
+      body.scale.setScalar(2)
+      heard(world, 0)
+      workers[0].onmessage({ data: { type: 'carried', words: Uint32Array.of(1), character: null } })
+      world.ready()
+      world.frame(1 / 60)
+      assert.notEqual(physics.session()!.engineIdOf(body), -1, 'made here')
+      assert.deepEqual(
+        world.sentTo(1, 'carry').map((carry) => carry.bodies),
+        [Uint32Array.of(NO_INDEX)],
+      )
+    } finally {
+      world.restore()
+    }
+  })
 
 test('turned off by a leave a session’s end tells, the physics lets the ended worker go at once', async () => {
   const world = await liveOptions({ budget: { bodies: 8, contactEvents: 4 } })
   try {
     const { physics, workers } = world
-    const [a, b] = [0, 2].map((x) => {
-      const crate = new Mesh(box(1, 1, 1), new Material('meshStandard'))
-      crate.physics = { type: 'dynamic', gravityScale: 0 }
-      crate.position.set(x, 0, 0)
-      world.scene.add(crate)
-      return crate
-    })
+    const [a, b] = [0, 2].map((x) => crate(world, undefined, x))
     a.physics!.on('enter', () => {})
     a.physics!.on('leave', () => void (physics.handle.enabled = false))
     world.frame(1 / 60)
     const session = physics.session()!
-    const words = new Uint32Array(resultWords(physics.budget))
-    words.set([EVENT.begin, session.engineIdOf(a), session.engineIdOf(b)], eventsAt(physics.budget))
-    workers[0].onmessage({ data: { ...idleTick, buffer: words.buffer, events: 1 } })
+    world.tick([], [[EVENT.begin, session.engineIdOf(a), session.engineIdOf(b)]], false, 0)
     physics.handle.budget.bodies = 16
     assert.equal(physics.handle.enabled, false)
     assert.equal(workers.length, 1, 'none opened')
@@ -242,7 +197,7 @@ test(
       world.ready()
       world.frame(1 / 60)
       assert.deepEqual(
-        carriesTo(world, 1).map((carry) => carry.words),
+        world.sentTo(1, 'carry').map((carry) => carry.words),
         [words],
       )
     } finally {

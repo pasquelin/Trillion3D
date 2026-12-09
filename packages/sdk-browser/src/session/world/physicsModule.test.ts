@@ -8,37 +8,26 @@ import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { ENGINE_MODULES } from '../../../../sdk-core/src/modules/table.ts'
-import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
-import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { families } from '../host/families.ts'
-import { canvasOf } from './engineWorld.fixture.ts'
-import type { WorldOptions } from './options.ts'
-import { createWorld } from './world.ts'
+import { quietWorld, type PageWorldOptions } from './drawingWorld.fixture.ts'
+import type { World } from './world.ts'
 import { createWorldModules } from './worldModules.ts'
 
 const turn = () => new Promise((wake) => setImmediate(wake))
 
 /** A world on a mock device, its physics' code a load that never ends (`load`, counted): no worker
  *  and no module are made, and a simulation switched on stays on its way. */
-function worldOf(t: TestContext, options: WorldOptions = {}, load = () => new Promise(() => {})) {
-  t.mock.method(console, 'warn', () => {})
-  t.mock.method(console, 'error', () => {})
-  installGpuGlobals()
-  t.mock.method(globalThis, 'fetch', async () => new Response('', { status: 404 }))
+function worldOf(
+  t: TestContext,
+  options: PageWorldOptions = {},
+  load = () => new Promise(() => {}),
+) {
   const loads = t.mock.method(families.physics, 'load', load as never)
-  const gpu = fakeDevice(BACKEND)
-  const world = createWorld(canvasOf(gpu.device), {
-    interactive: false,
-    device: gpu.device,
-    ...options,
-  })
-  t.after(() => world.dispose())
-  return { world, loads }
+  return { world: quietWorld(t, options), loads }
 }
 
 /** What `world.modules.state('physics')` says, its parts left out (it has none). */
-const said = (world: ReturnType<typeof createWorld>) => {
+const said = (world: World) => {
   const { enabled, by } = world.modules.state('physics')
   return { enabled, by }
 }
@@ -143,8 +132,8 @@ const REFUSED = new EngineError('FAMILY_LOAD_FAILED', 'the physics family did no
 
 /** The word that switches the physics on, by who says it: the page's, or the editor's over it. */
 const SWITCHED_ON = {
-  page: (world: ReturnType<typeof createWorld>) => void (world.physics.enabled = true),
-  editor: (world: ReturnType<typeof createWorld>) => world.modules.editor.set('physics', true),
+  page: (world: World) => void (world.physics.enabled = true),
+  editor: (world: World) => world.modules.editor.set('physics', true),
 } as const
 
 for (const [by, switchOn] of Object.entries(SWITCHED_ON))

@@ -16,6 +16,7 @@ import {
   ptFinishProgram,
   ptTraceProgram,
 } from './traceProgram.ts'
+import { storageNames } from './programText.fixture.ts'
 
 const sampledTextures = (text: string) =>
   new Set([...text.matchAll(/var (\w+)\s*:\s*texture_(?!storage)\w+</g)].map((match) => match[1]))
@@ -70,7 +71,7 @@ test('the clouds add bindings at their own places, and the trace stays within th
       text,
       new RegExp(`@binding\\(${PT_CLOUD_BINDINGS.material}\\) var<uniform> cloudMaterial`),
     )
-    assert.ok(new Set([...text.matchAll(/var<storage[^>]*>\s*(\w+)/g)].map((m) => m[1])).size <= 8)
+    assert.ok(new Set(storageNames(text)).size <= 8)
   }
   assert.equal(
     sampledTextures(ptTraceProgram(undefined, true)),

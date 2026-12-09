@@ -129,6 +129,12 @@ function surfaceQueries(
   foliageRuns: () => boolean,
 ) {
   let walk: SurfaceWalk | undefined
+  /** The surfaces' code for the query `call`, refused while the world's foliage module is off;
+   *  `null` before any surface was read. */
+  const arrivedCode = (call: string) => {
+    refuseModuleOff(call, 'foliage', words, foliageRuns())
+    return surfaces.arrived ? surfaces.get()! : null
+  }
   return {
     /**
      * The nearest triangle a world ray meets of the surfaces the scene's models hold, at once —
@@ -151,10 +157,8 @@ function surfaceQueries(
      */
     raycastNow(ray: Ray, options?: SurfaceQueryOptions): SurfaceHit | null {
       const query = rayQuery(ray, options)
-      refuseModuleOff('world.raycastNow', 'foliage', words, foliageRuns())
-      if (!surfaces.arrived) return null
-      const code = surfaces.get()!
-      return code.raycastNow(runtime.models, query, (walk ??= code.surfaceWalk()))
+      const code = arrivedCode('world.raycastNow')
+      return code && code.raycastNow(runtime.models, query, (walk ??= code.surfaceWalk()))
     },
     /**
      * The first triangle a world box meets of the surfaces the scene's models hold, at once —
@@ -169,10 +173,8 @@ function surfaceQueries(
      */
     overlapNow(box: OverlapBox, options?: SurfaceQueryOptions): SurfaceOverlap | null {
       const query = boxQuery(box, options)
-      refuseModuleOff('world.overlapNow', 'foliage', words, foliageRuns())
-      if (!surfaces.arrived) return null
-      const code = surfaces.get()!
-      return code.overlapNow(runtime.models, query, (walk ??= code.surfaceWalk()))
+      const code = arrivedCode('world.overlapNow')
+      return code && code.overlapNow(runtime.models, query, (walk ??= code.surfaceWalk()))
     },
   }
 }

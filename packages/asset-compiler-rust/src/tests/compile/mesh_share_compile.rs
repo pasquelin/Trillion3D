@@ -49,8 +49,7 @@ fn compiled(tag: &str, copies: &[(Vec<u8>, Vec<u8>)], nodes: &[usize]) -> (Value
         "bufferViews":bin.views,"accessors":accessors,"meshes":meshes,"nodes":nodes,
         "scenes":[{"nodes":(0..nodes.len()).collect::<Vec<_>>()}],"materials":[],"images":[]});
     let (root, options) = gltf_fixture(tag, &gltf, &bin.bytes);
-    let result = compile(&options, |_| {}).expect("compile");
-    let directory = options.key_directory(result["key"].as_str().expect("key"));
+    let (result, directory) = compiled_folder(&options);
     let source = read_json(&directory.join("source.gltf"));
     fs::remove_dir_all(root).expect("cleanup");
     (result, source)

@@ -65,6 +65,13 @@ export abstract class EffectPass {
   }
 }
 
+/** The entries a pass holds, each taking the fields the entry of its rank in `written` names: a
+ *  write of a list setting (bloom's levels, the matte box's flags), resolved after. */
+export const mergedByRank = <T extends object, W extends object>(
+  held: readonly T[],
+  written: readonly W[],
+) => held.map((entry, at) => ({ ...entry, ...written[at] }))
+
 /** Holds each of `fields` of a pass's prototype `proto` as its unchecked store (`defineStore`):
  *  `put` given it alone, as its setter gives it once checked — what an animation whose keys were
  *  checked when it was bound writes. */

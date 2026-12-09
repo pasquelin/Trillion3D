@@ -21,10 +21,14 @@ fn centres(seed: u64, n: usize, cells: u64, nan: usize) -> Vec<[f64; 3]> {
         .collect()
 }
 
-/// The median split with each centre as its own box: what the cost weighs is the halves' spread.
-fn bisect_points(slice: &mut [usize], centres: &[[f64; 3]]) -> usize {
+/// The median split with each centre as its own box (what the cost weighs is the halves' spread),
+/// each half then sorted along the axis it chose, which it returns.
+fn split_sorted(slice: &mut [usize], centres: &[[f64; 3]]) -> usize {
     let at = slice.len() / 2;
-    bisect_least_cost(slice, centres, |id| (centres[id], centres[id]), at)
+    let axis = bisect_least_cost(slice, centres, |id| (centres[id], centres[id]), at);
+    sort_along(&mut slice[..at], centres, axis);
+    sort_along(&mut slice[at..], centres, axis);
+    axis
 }
 
 #[test]
@@ -36,10 +40,7 @@ fn the_split_sorts_an_even_group_and_splits_it_in_half() {
         [20.0, 0.0, 0.0],
     ];
     let mut slice = [3usize, 1, 0, 2];
-    let axis = bisect_points(&mut slice, &centres);
-    let middle = slice.len() / 2;
-    sort_along(&mut slice[..middle], &centres, axis);
-    sort_along(&mut slice[middle..], &centres, axis);
+    split_sorted(&mut slice, &centres);
     assert_eq!(slice, [2, 0, 1, 3]);
 }
 
@@ -53,10 +54,7 @@ fn the_split_splits_an_odd_group_with_the_larger_half_last() {
         [5.0, 0.0, 0.0],
     ];
     let mut slice = [0usize, 1, 2, 3, 4];
-    let axis = bisect_points(&mut slice, &centres);
-    let middle = slice.len() / 2;
-    sort_along(&mut slice[..middle], &centres, axis);
-    sort_along(&mut slice[middle..], &centres, axis);
+    split_sorted(&mut slice, &centres);
     assert_eq!(slice, [3, 4, 1, 2, 0]);
 }
 
@@ -74,11 +72,8 @@ fn a_selection_with_sorted_halves_is_the_full_sort() {
             slice.swap(k, (state % (k as u64 + 1)) as usize);
         }
         let mut sorted = slice.clone();
-        let axis = bisect_points(&mut slice, &centres);
+        let axis = split_sorted(&mut slice, &centres);
         sort_along(&mut sorted, &centres, axis);
-        let middle = n / 2;
-        sort_along(&mut slice[..middle], &centres, axis);
-        sort_along(&mut slice[middle..], &centres, axis);
         assert_eq!(slice, sorted, "seed {seed}");
     }
 }

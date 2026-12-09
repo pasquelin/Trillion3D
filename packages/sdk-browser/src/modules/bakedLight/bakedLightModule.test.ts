@@ -9,8 +9,6 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { BAKED_LIGHT_MODULE } from '../../../../sdk-core/src/modules/bakedLight/descriptor.ts'
 import { MODULE_SETTING_FAMILIES } from '../../../../sdk-core/src/modules/settingFamilies.ts'
-import { createWorldModules } from '../../session/world/worldModules.ts'
-import { createSlotLife } from '../../session/world/slotLife.ts'
 import { settleImages, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { pipelinesCompiling, swapsSettled } from '../../lighting/deferred/compileLedger.ts'
@@ -26,32 +24,16 @@ import {
   lightmapHeld,
   lightmapRead,
 } from './bakedLightWorld.fixture.ts'
+import { wordTurnsGate } from '../../session/world/slotWorld.fixture.ts'
+import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 test('the baked light module is on by default, with no part; the lightmap settings are its own', () => {
-  const { name, enabledByDefault, requires, parts } = BAKED_LIGHT_MODULE
-  assert.deepEqual([name, enabledByDefault, requires, parts], ['bakedLight', true, [], []])
+  assert.deepEqual(declared(BAKED_LIGHT_MODULE), ['bakedLight', true, [], []])
   assert.equal(MODULE_SETTING_FAMILIES.bakedLightVolume, 'bakedLight')
 })
 
-test("the baked light's word turns its world's gate and tells the world; a session opened while off is told too", (t) => {
-  const gate = createBakedLightGate()
-  const told: boolean[] = []
-  const life = createSlotLife(gate, (drawn) => void told.push(drawn))
-  const modules = createWorldModules({
-    canvas: {} as never,
-    changed: () => {},
-    lives: { bakedLight: life },
-  })
-  t.after(() => modules.dispose())
-  const { enabled, by } = modules.page.state('bakedLight')
-  assert.deepEqual([enabled, by, gate.drawn, told], [true, 'default', true, []])
-  modules.opened()
-  modules.page.set('bakedLight', false)
-  modules.opened()
-  assert.deepEqual([gate.drawn, told], [false, [false, false]])
-  modules.page.set('bakedLight', true)
-  assert.deepEqual([gate.drawn, told], [true, [false, false, true]])
-})
+test("the baked light's word turns its world's gate and tells the world; a session opened while off is told too", (t) =>
+  wordTurnsGate(t, 'bakedLight'))
 
 test('a session opens with the lightmap read while the module runs, and reads none while it is off', async () => {
   const gate = createBakedLightGate()

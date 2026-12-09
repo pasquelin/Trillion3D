@@ -13,6 +13,7 @@ import {
 import { REFLECTION_SURFACES_WGSL } from '../../lighting/reflections/surfacesWgsl.ts'
 import { REFLECTION_TOP_LOBE_WGSL } from '../../lighting/reflections/weight.ts'
 import { PHYSICAL_SURFACE_FLAG } from '../../materials/surface/physicalLobes.ts'
+import { near } from '../../../../math/src/float/near.fixture.ts'
 
 /** The shipped `reflectionTraceShare` run with a roughness bar of 0.4 for a lobe, 0.2 for a foliage pixel's (`reach.z`), a band of 0.1. */
 const traceShare = shaderRun<{ reflectionTraceShare: (alpha: number, flags: number) => number }>(
@@ -105,8 +106,6 @@ test('a lobe under the smooth bias keeps its shape: a round one stays round, a s
     }>(wgslModule(REFLECTION_TOP_LOBE_WGSL), ['reflectionTopLobe'], {
       lobes: state,
     }).reflectionTopLobe(rough)
-  const near = (a: number, b: number, what: string) =>
-    assert.ok(Math.abs(a - b) < 1e-9, `${what}: ${a}, not ${b}`)
   // The pixel's lobes carry its raw width 0.0025 (roughness 0.05); the rays' roughness is biased to 0.025, whose width is 0.000625.
   const round = top(
     { on: true, coat: 0, skewed: false, T: [0, 0, 0], at: 0.0025, ab: 0.0025 },

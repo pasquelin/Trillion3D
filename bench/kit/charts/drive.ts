@@ -6,7 +6,10 @@
  * world holds it, its pose not written again. Where that run puts the mover on its way: from one
  * end, a turn at each.
  */
-import type { ChartWorld } from './chart.ts'
+import type { Value } from '../controls.ts'
+import { turned, type ChartWorld } from './chart.ts'
+import { stand } from './ghost.ts'
+import { switchPasses } from './room.ts'
 
 /** Where a way run of `run` metres puts a mover driven to and fro `reach` either side of its
  *  way's middle: from −reach at the start, a turn at each end. */
@@ -38,4 +41,21 @@ export function wayRun(world: Pick<ChartWorld, 'beforeFrame'>, told: (run: numbe
     },
   }
   return drive
+}
+
+/** A page's change of a driven chart's panel (`GhostDressed.onChange`): the drive's speed, the
+ *  world's clock paused or frozen (`stand`), the shadows of `lights` and the passes switched
+ *  (`switchPasses`), and the drive started from the first change on — a proof that never calls this
+ *  places the movers itself. */
+export function drivenChange(
+  world: ChartWorld,
+  drive: ReturnType<typeof wayRun>,
+  lights: readonly { castShadow: boolean }[],
+  values: Readonly<Record<string, Value>>,
+  key?: string,
+) {
+  if (turned(key, 'speed')) drive.speed = Number(values.speed)
+  if (turned(key, 'pause', 'freeze')) stand(world, values)
+  switchPasses(world, lights, values, key)
+  drive.start()
 }

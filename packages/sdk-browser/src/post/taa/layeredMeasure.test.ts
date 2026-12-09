@@ -39,8 +39,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DISPLAY_STEP_ERROR } from './colorSpaceWgsl.ts'
 import { FILTERING_WEIGHT } from './rejectionShared.ts'
-import { LANE_ROWS_GUARANTEED, REJECT_SHADING_OVERSCAN } from './rejectionNetworkWgsl.ts'
-import { type HeldMeasure, measureProgramOf, NONE } from './rejectionField.fixture.ts'
+import { REJECT_SHADING_OVERSCAN } from './rejectionNetworkWgsl.ts'
+import { eachInner, type HeldMeasure, measureProgramOf, NONE } from './rejectionField.fixture.ts'
 import { columnOf, inLockstep, type Texel, TILE } from './rejectionNetwork.fixture.ts'
 
 /** What the measure reads beyond the lane's: no flicker measure, no analysis view, no store error. */
@@ -78,14 +78,7 @@ function blendsOf(input: (x: number) => number, history: (x: number) => number) 
         .blend,
   )
   const byColumn = new Map<number, number[]>()
-  const inner = (i: number) => i >= REJECT_SHADING_OVERSCAN && i < TILE - REJECT_SHADING_OVERSCAN
-  blends.forEach((column, lane) => {
-    const x = lane % TILE,
-      row = Math.floor(lane / TILE) * LANE_ROWS_GUARANTEED
-    column.forEach((blend, r) => {
-      if (inner(x) && inner(row + r)) byColumn.set(x, [...(byColumn.get(x) ?? []), blend])
-    })
-  })
+  eachInner(blends, (x, _, blend) => byColumn.set(x, [...(byColumn.get(x) ?? []), blend]))
   return (x: number) => {
     const all = byColumn.get(x)!
     for (const blend of all) assert.equal(blend, all[0], `column ${x}: every row alike`)

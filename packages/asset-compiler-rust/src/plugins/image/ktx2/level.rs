@@ -8,22 +8,63 @@
 use super::format;
 use super::header::{self, Surface};
 use super::{DATA_TRUNCATED, FORMAT_UNSUPPORTED, TOO_LARGE};
-use crate::plugins::image::DecodedImage;
 use crate::plugins::image::{surface_budget, RGBA8_PIXEL_BYTES};
+use crate::plugins::image::{DecodedImage, SourceBlocks};
 use std::borrow::Cow;
 use std::io::Read;
 
+/// Level 0's pixels, and when `with_blocks` asks for them its blocks as stored, from one undoing
+/// of its supercompression.
 pub(super) fn decode(
     surface: &Surface,
     bytes: &[u8],
     max_alloc: u64,
-) -> std::result::Result<DecodedImage, &'static str> {
+    with_blocks: bool,
+) -> std::result::Result<(DecodedImage, Option<SourceBlocks>), &'static str> {
     let layout = format::layout(surface.format).ok_or(FORMAT_UNSUPPORTED)?;
     let (width, height) = (surface.width, surface.height);
     surface_budget(width, height, RGBA8_PIXEL_BYTES, max_alloc, TOO_LARGE)?;
     let needed = layout.level_bytes(width, height);
     let level = plain(surface, bytes, needed, max_alloc)?;
-    layout.decode(&level, width, height, DATA_TRUNCATED)
+    let image = layout.decode(&level, width, height, DATA_TRUNCATED)?;
+    let blocks = with_blocks
+        .then(|| blocks(surface, level, needed))
+        .flatten();
+    Ok((image, blocks))
+}
+
+/// Level 0's blocks as stored, `level` its bytes once plain, when its codec is one a pool samples
+/// as is (`format::sampled_as_is`); `None` otherwise or where the level does not read whole. A
+/// supercompressed level is already owned: it is handed over, not copied, cut to its blocks; a plain one copies its
+/// level's bytes alone, and only once they read whole.
+fn blocks(surface: &Surface, level: Cow<'_, [u8]>, needed: u64) -> Option<SourceBlocks> {
+    let codec = format::sampled_as_is(surface.format)?;
+    let needed = usize::try_from(needed).ok()?;
+    let level = match level {
+        Cow::Borrowed(level) => level.get(..needed)?.to_vec(),
+        Cow::Owned(mut level) => {
+            // An inflated level longer than its blocks gives back what it held past them.
+            level.truncate(needed);
+            level.shrink_to_fit();
+            (level.len() == needed).then_some(level)?
+        }
+    };
+    Some(SourceBlocks {
+        codec,
+        levels: vec![level],
+    })
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Levels inflated from Zstandard on this thread (`inflations`).
+    static INFLATIONS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+/// Levels inflated from Zstandard on this thread so far.
+#[cfg(test)]
+pub(crate) fn inflations() -> u32 {
+    INFLATIONS.with(std::cell::Cell::get)
 }
 
 /// The level's bytes once its supercompression is undone. Without supercompression, they are
@@ -47,6 +88,8 @@ fn plain<'a>(
     if announced < needed {
         return Err(DATA_TRUNCATED);
     }
+    #[cfg(test)]
+    INFLATIONS.with(|count| count.set(count.get() + 1));
     let mut decoder = ruzstd::decoding::StreamingDecoder::new(level).map_err(|_| DATA_TRUNCATED)?;
     let mut out = Vec::with_capacity(surface.plain);
     decoder

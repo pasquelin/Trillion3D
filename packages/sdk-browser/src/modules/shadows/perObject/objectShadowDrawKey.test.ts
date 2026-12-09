@@ -9,7 +9,7 @@ import { objectShadowClocks } from '../../../blend/objectShadow/objectShadowCloc
 import { createWebgpuBlendPipelines } from '../../../blend/pipelines.ts'
 import type { BlendGpuItem } from '../../../blend/state.ts'
 import { WORLD_TIME } from '../../../materials/graph/clocks.ts'
-import { isProgram, programOf } from '../../../materials/graph/surfaceProgram.ts'
+import { compiledProgram } from '../../../materials/graph/compiledProgram.fixture.ts'
 import { surfaceOf } from '../../../geometry/pages/surface.ts'
 import { FULL_CONTRACT } from '../../../lighting/deferred/contractCuts.ts'
 import * as G from '../../../scene/host/graph/graph.fixture.ts'
@@ -59,9 +59,7 @@ test('an animated graph, a new pipeline, a moved water volume or any other input
 
 /** The program of a transparent surface wearing `graph`. */
 function programWearing(graph: MaterialGraph) {
-  const program = programOf({ graph, transparent: true })
-  assert.ok(isProgram(program))
-  return program
+  return compiledProgram({ graph, transparent: true })
 }
 
 /** A blended graph whose output `output` reads the world's time, the rest of it still: `opacity`, `worldPositionOffset`, `baseColor`
@@ -97,15 +95,26 @@ test('a blended graph whose opacity reads the world’s time moves the atlases w
   assert.equal(atlasGraphsMove(viewOf([], now)), false, 'no blended graph reads a clock')
 })
 
-test('each output the depth stage reads moves the atlases with its clock: the opacity (and the alpha test it cuts by), the vertex offset', () => {
-  for (const output of ['opacity', 'worldPositionOffset'] as const)
-    assert.equal(atlasGraphsMove(viewOf([clocked(output)], Float64Array.of(2.016))), true, output)
-})
-
-test('a clock a blended graph’s colour alone reads moves nothing in the atlases', () => {
-  for (const output of ['baseColor', 'emissive'] as const)
-    assert.equal(atlasGraphsMove(viewOf([clocked(output)], Float64Array.of(2.016))), false, output)
-})
+for (const { name, outputs, moves } of [
+  {
+    name: 'each output the depth stage reads moves the atlases with its clock: the opacity (and the alpha test it cuts by), the vertex offset',
+    outputs: ['opacity', 'worldPositionOffset'] as const,
+    moves: true,
+  },
+  {
+    name: 'a clock a blended graph’s colour alone reads moves nothing in the atlases',
+    outputs: ['baseColor', 'emissive'] as const,
+    moves: false,
+  },
+])
+  test(name, () => {
+    for (const output of outputs)
+      assert.equal(
+        atlasGraphsMove(viewOf([clocked(output)], Float64Array.of(2.016))),
+        moves,
+        output,
+      )
+  })
 
 test('the opaque classes’ clock moves nothing in the atlases, which hold the translucent casters alone', () => {
   const still = viewOf([clocked('baseColor')], Float64Array.of(2.016), WORLD_TIME)

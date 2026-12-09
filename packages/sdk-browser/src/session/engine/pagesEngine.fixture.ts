@@ -18,21 +18,29 @@ export function clusterSphere(page: { min: number[]; max: number[] }) {
   return [...c, Math.hypot(...[0, 1, 2].map((i) => page.max[i] - c[i])) || 1]
 }
 
+/** `page` as an exact level-0 cluster whose records start at `start`, replaced by a group of error
+ *  `parent.error` and sphere `parent.sphere` where it has one, a root of none otherwise. */
+const exactCluster = <T extends Cluster>(
+  page: T,
+  start: number,
+  parent?: { error: number; sphere: number[] },
+) => ({
+  ...page,
+  role: 'exact' as const,
+  start,
+  level: 0,
+  lodError: 0,
+  sphere: clusterSphere(page),
+  parentError: parent ? parent.error : null,
+  parentSphere: parent ? parent.sphere : null,
+  group: parent ? 0 : null,
+  source: null,
+})
+
 /** Level-0 clusters that nothing replaces, each one a root: the smallest legal DAG. A cluster keeps
  *  the fields it carries beyond the manifest's. */
 export function dagRoots<T extends Cluster>(pages: T[], starts?: number[]) {
-  const ranked = pages.map((page, index) => ({
-    ...page,
-    role: 'exact' as const,
-    start: starts?.[index] ?? index * 3,
-    level: 0,
-    lodError: 0,
-    sphere: clusterSphere(page),
-    parentError: null,
-    parentSphere: null,
-    group: null,
-    source: null,
-  }))
+  const ranked = pages.map((page, index) => exactCluster(page, starts?.[index] ?? index * 3))
   return {
     pages: ranked,
     structure: { version: 1, roots: pages.map((_, index) => index), groups: [] },
@@ -60,18 +68,7 @@ export function dagLevel<T extends Cluster>(
   const sphere = coarse.length ? clusterSphere(coarse[0]) : [0, 0, 0, 1]
   const byId = (page: T) => page.id
   const ranked = [
-    ...leaves.map((page) => ({
-      ...page,
-      role: 'exact' as const,
-      start: page.start ?? page.id * 3,
-      level: 0,
-      lodError: 0,
-      sphere: clusterSphere(page),
-      parentError: error,
-      parentSphere: sphere,
-      group: 0,
-      source: null,
-    })),
+    ...leaves.map((page) => exactCluster(page, page.start ?? page.id * 3, { error, sphere })),
     ...coarse.map((page) => ({
       ...page,
       role: 'coarse' as const,
@@ -84,18 +81,7 @@ export function dagLevel<T extends Cluster>(
       group: null,
       source: 0,
     })),
-    ...roots.map((page) => ({
-      ...page,
-      role: 'exact' as const,
-      start: page.start ?? page.id * 3,
-      level: 0,
-      lodError: 0,
-      sphere: clusterSphere(page),
-      parentError: null,
-      parentSphere: null,
-      group: null,
-      source: null,
-    })),
+    ...roots.map((page) => exactCluster(page, page.start ?? page.id * 3)),
   ].sort((a, b) => a.id - b.id)
   return {
     pages: ranked,

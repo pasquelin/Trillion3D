@@ -13,6 +13,7 @@ import { createRankList } from '../../geometry/cut/adoption/copyRanks.ts'
 import { arenaInts } from '../../wasm/arenaInts.ts'
 import { pendingUrls, retainedRanks } from './hostLists.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { pinnedUrls } from '../backend/settledImage.fixture.ts'
 
 const rec = (url: string, requestIndex: number, chargee = true) =>
   ({ url, requestIndex, array: chargee ? new Uint32Array(3) : undefined }) as unknown as PageRec
@@ -89,10 +90,7 @@ function banc() {
 }
 
 /** The addresses the host pins after the image, in the order the ranks were met. */
-const pageUrls = (rt: WebgpuPagesRuntime) => {
-  const { urls, held, heldCount } = retainedRanks(rt)
-  return Array.from(held.subarray(0, heldCount), (rank) => urls[rank])
-}
+const pageUrls = (rt: WebgpuPagesRuntime) => pinnedUrls(retainedRanks(rt))
 
 /** A string set, in encounter order. */
 const parEnsemble = (listes: readonly (readonly PageRec[])[]) => {

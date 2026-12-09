@@ -18,19 +18,12 @@ import {
   type PagedShadowProjectionFrame,
   type PagedShadowProjectionLight,
 } from './projectionPass.ts'
-import { camera, sun } from './projectionScene.fixture.ts'
+import { camera, point, sun } from './projectionScene.fixture.ts'
 import { projectionKit } from './projectionKit.fixture.ts'
 import { ComputeRun } from '../../../../gpu/core/lazyComputePass.ts'
 
 const view = {} as GPUTextureView
 const SOURCE = { depth: view, normalRough: view, flags: view, subsurface: view, lobes: view }
-const point = (z: number, radius = 2): PagedShadowProjectionLight => ({
-  type: 'point',
-  mapId: 8192,
-  direction: [0, -1, 0],
-  position: [0, 0, z],
-  radius,
-})
 
 /** The words the queue wrote into the records' buffer, each where it went: the upload sends only the words that changed
  *  (`writeChangedSlots`), so no one write holds them all. */

@@ -4,7 +4,7 @@
  * scatter, many copies of one shape as one node —, and the hall's shell: the floor, the walls, the
  * ceiling and its lamps, the opening at the far end and the bright towers far past it.
  */
-import { boxOfHalf, stage } from './room.ts'
+import { boxOfHalf, placed, stage } from './room.ts'
 import { span, type ChartEngine, type ChartNode, type ChartWorld, type Vec3 } from './chart.ts'
 
 /** A paint, a shape of the hall. */
@@ -74,12 +74,8 @@ function paintsOf({ meshStandard }: ChartEngine['material']) {
 /** The kit of `world`, built with the families of `engine`. */
 export function reflectionHallKit(world: ChartWorld, engine: ChartEngine): ReflectionHallKit {
   const { geometry, material, object } = engine
-  const put: ReflectionHallKit['put'] = (shape, paint, at, add = true) => {
-    const node = object.mesh(shape, paint)
-    node.position.set(...at)
-    if (add) world.scene.add(node)
-    return node
-  }
+  const put: ReflectionHallKit['put'] = (shape, paint, at, add = true) =>
+    placed(add ? world.scene : undefined, object.mesh(shape, paint), at)
   return {
     world,
     engine,

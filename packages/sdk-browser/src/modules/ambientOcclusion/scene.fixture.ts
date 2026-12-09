@@ -4,6 +4,7 @@
 // No GPU: `shaderRun` runs the shipped WGSL against them.
 import { hizCellSpan } from '../../../../sdk-core/src/hiz/oracles.fixture.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 import { perspectiveProjection } from '../../../../math/src/projection/camera.ts'
 import { AO_PARAMS } from './layout.ts'
 import { aoPasses } from './plan.ts'
@@ -21,6 +22,14 @@ const NEAR = 0.1
 const FOV_DEGREES = 60
 export const FOV_HALF_TAN = Math.tan((FOV_DEGREES / 2 / 180) * Math.PI)
 export const ASPECT = WIDTH / HEIGHT
+
+/** The values of a texture of `[w, h]` pixels, by row, filled by `texel`. */
+export const filled = ([w, h]: readonly number[], texel: (x: number, y: number) => number) =>
+  Array.from({ length: h }, (_, y) => Array.from({ length: w }, (_, x) => texel(x, y)))
+
+/** The largest difference between two textures of one size, texel by texel. */
+export const worstOf = (a: number[][], b: number[][]) =>
+  maxOf(a.flatMap((row, y) => row.map((v, x) => Math.abs(v - b[y][x]))))
 
 /** A device depth (near over distance) as centimetres ahead. */
 export const cm = (z: number) => Math.min(NEAR / Math.max(z, 1e-30), 1e7) * 100

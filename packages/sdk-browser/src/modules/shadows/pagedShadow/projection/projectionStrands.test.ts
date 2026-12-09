@@ -11,13 +11,14 @@ import { fakeHizDepth } from '../../../../lighting/shadows/pagedShadow/hizDepth.
 import { pagedShadowLayout } from '../../../../lighting/shadows/pagedShadow/layout.ts'
 import { encodePagedShadowHairProjection, pagedShadowHairMasks } from './hairProjectionPass.ts'
 import { projectionKit } from './projectionKit.fixture.ts'
+import { storageBufferCount } from '../../../../gpu/core/stageLimits.fixture.ts'
+import { functionBody } from '../../../../materials/texture/shaderRule.fixture.ts'
 import {
   writePagedShadowProjectionFrame,
   type PagedShadowProjectionFrame,
-  type PagedShadowProjectionLight,
 } from './projectionPass.ts'
 import { localsPipeline, passesOf, pipelinesFor } from './projectionPipelines.ts'
-import { camera, sun } from './projectionScene.fixture.ts'
+import { camera, point, sun } from './projectionScene.fixture.ts'
 import { pagedShadowLocalsProjectionWgsl, pagedShadowSunsProjectionWgsl } from './projectionWgsl.ts'
 
 const layoutOptions = { coverMode: 'suns', fullMapCapacity: 63, sunMapCapacity: 18 } as const
@@ -25,17 +26,13 @@ const layout = pagedShadowLayout(layoutOptions)
 const suns = pagedShadowSunsProjectionWgsl(layout, 'strands')
 const locals = pagedShadowLocalsProjectionWgsl(layout, 'rg32uint', 'strands')
 const opaqueSuns = pagedShadowSunsProjectionWgsl(layout)
-const pixelOf = (code: string) => {
-  const at = code.indexOf('fn pagedShadowPixelOf')
-  return code.slice(at, code.indexOf('\n}\n', at))
-}
 /** Whether `name` is called nowhere in `code` but declared (each name in its declaration alone). */
 const neverCalled = (code: string, name: string) =>
   code.split(`${name}(`).length === code.split(`fn ${name}(`).length
 
 test('a pixel is a tile’s of the list of all the tiles with strands, valid where a strand holds its depth', () => {
   for (const code of [suns, locals]) {
-    const pixel = pixelOf(code)
+    const pixel = functionBody(code, 'pagedShadowPixelOf')
     assert.ok(pixel.includes('let listed=rank<pagedShadowHairCounts[0];'))
     assert.ok(pixel.includes('let deviceZ=textureLoad(pagedShadowHairDepth,coord,0).x;'))
     assert.ok(pixel.includes('p.info.valid=p.inRect&&deviceZ>0.0;'))
@@ -45,7 +42,7 @@ test('a pixel is a tile’s of the list of all the tiles with strands, valid whe
 })
 
 test('a strand reads no surface: a hair whose shadow lets no light through', () => {
-  const pixel = pixelOf(suns)
+  const pixel = functionBody(suns, 'pagedShadowPixelOf')
   assert.ok(pixel.includes('p.info.hair=true;'), 'its receiver plane faces the light')
   assert.ok(pixel.includes('p.info.opacity=-1.0;'), 'it lets no light through')
   assert.ok(!pixel.includes('p.info.subsurface'), 'whatever surface lies under it')
@@ -89,11 +86,9 @@ test('no back face is culled: the region test is the light’s reach alone', () 
   assert.ok(!neverCalled(opaqueSuns, 'pagedShadowFacesAwayFromSun'), 'the surfaces cull theirs')
 })
 
-/** The storage buffers the layouts `groups` (the kit's descriptors) bind. */
-const storageBuffers = (...groups: GPUBindGroupLayout[]) =>
-  groups
-    .flatMap((g) => [...(g as unknown as GPUBindGroupLayoutDescriptor).entries])
-    .filter((e) => e.buffer && e.buffer.type !== 'uniform').length
+/** The storage buffers the layouts `bindGroupLayouts` bind in the compute stage. */
+const storageBuffers = (...bindGroupLayouts: GPUBindGroupLayout[]) =>
+  storageBufferCount({ bindGroupLayouts }) ?? 0
 
 test('each pass of the strands holds the eight storage buffers a stage is given at least, the counts a uniform', () => {
   const { device } = projectionKit()
@@ -114,14 +109,6 @@ test('each pass of the strands holds the eight storage buffers a stage is given 
     )
     assert.ok(sunsCount <= 8 && localsCount <= 8, `${sunsCount}, ${localsCount}`)
   }
-})
-
-const point = (z: number): PagedShadowProjectionLight => ({
-  type: 'point',
-  mapId: 8192,
-  direction: [0, -1, 0],
-  position: [0, 0, z],
-  radius: 2,
 })
 
 test('both passes dispatch over the list of all the tiles, into the strands’ masks; none for the strands of no view', async () => {

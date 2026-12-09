@@ -9,6 +9,7 @@ import {
   camera,
   quadBackend,
   quadScene,
+  disposeQuadRun,
 } from '../backend/testScenes.fixture.ts'
 import { graphDraws } from '../../geometry/selection/drawSource.ts'
 
@@ -110,7 +111,5 @@ test('the visibility-buffer path also clears with the host scene background', as
         JSON.stringify({ r: 0x2d / 255, g: 0x40 / 255, b: 0x59 / 255, a: 1 }),
     ),
   )
-  backend.dispose()
-  fixture.geometry.dispose()
-  fixture.material.dispose()
+  disposeQuadRun(backend, fixture)
 })

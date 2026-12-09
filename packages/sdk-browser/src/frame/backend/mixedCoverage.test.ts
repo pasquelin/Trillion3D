@@ -3,10 +3,16 @@ import assert from 'node:assert/strict'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
 import { collectClusterPages } from '../../geometry/selection/collect.ts'
 import { packDagSelection } from '../../geometry/dag/pack/pack.ts'
-import { installGpuGlobals, transparentDraws } from '../../../../../tests/kit/fakeDevice/globals.ts'
+import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { BACKEND, writtenBytes } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { backendOf, quadScene, camera } from './testScenes.fixture.ts'
+import {
+  backendOf,
+  camera,
+  imageAfterReadback,
+  quadScene,
+  transparentTriangles,
+} from './testScenes.fixture.ts'
 import { graphDraws } from '../../geometry/selection/drawSource.ts'
 import type { PageMesh } from '../../geometry/pages/pageMesh.ts'
 
@@ -118,20 +124,9 @@ test('cached clustered cuts keep visibility current and leave unchanged mesh ind
   })
   // Triangles the image drew: the instance count the cut writes falls to zero, the encode plan
   // never moves. A double-sided item draws its triangles twice, once per face pass.
-  const dessines = () =>
-    transparentDraws(draws.splice(0, draws.length)).reduce(
-      (sum, draw) => sum + (draw.vertexCount * (draw.instanceCount ?? 0)) / 3,
-      0,
-    )
+  const dessines = () => transparentTriangles(draws)
   const cam = camera()
-  /** One pose under the GPU cut (#1483): drawn and flushed — its readback, cut under the poses in
-   *  place, adopted —, then drawn again, the draws of that image alone counted. */
-  const image = async () => {
-    backend.render(cam)
-    await backend.flush()
-    draws.length = 0
-    backend.render(cam)
-  }
+  const image = () => imageAfterReadback(backend, cam, draws)
   try {
     await backend.prepare()
     await image()

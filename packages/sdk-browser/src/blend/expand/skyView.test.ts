@@ -2,10 +2,7 @@
 // alone is the sky view, with a block of the instance list of its own.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import * as G from '../../scene/host/graph/graph.fixture.ts'
-import { Matrix4 } from '../../../../sdk-core/src/world/math/matrix4.ts'
-import { surfaceOf } from '../../geometry/pages/surface.ts'
-import { blendSceneOf } from '../plan/plan.fixture.ts'
+import { blendSceneOf, boxItem } from '../plan/plan.fixture.ts'
 import { instanceBlocks } from './viewRoom.ts'
 import {
   FACE_SKY_VIEW,
@@ -16,23 +13,11 @@ import {
   planFrameViews,
   skyViewOf,
 } from './expansionViews.ts'
-import type { BlendGpuItem } from '../state.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-
-const item = (sky: boolean) =>
-  ({
-    surface: surfaceOf(G.basicSurface({ transparent: true, sky })),
-    geometry: { quantized: false },
-    matrix: new Matrix4(),
-    count: 3,
-    transmissive: false,
-    flags: 0,
-    bounds: new Float64Array([-1, -1, -1, 1, 1, 1]),
-  }) as unknown as BlendGpuItem
 
 /** A scene of one blend and one sky surface, the words and the capacity the records and the statics would give. */
 function scene() {
-  const items = [item(false), item(true)]
+  const items = [boxItem({ sky: false }), boxItem({ sky: true })]
   const blendState = blendSceneOf(items)
   blendState.instanceCapacity = 10
   blendState.drawsPacked = Uint32Array.from([

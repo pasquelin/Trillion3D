@@ -78,17 +78,17 @@ export const UNAIDED: Partial<VehicleOptions> = {
 export function machineOf(kind: VehicleKind) {
   const machine = MACHINES[kind]
   const body = new Mesh(box(...machine.size), new Material('meshStandard'))
-  const wheels = machine.wheels.map(([x, y, z]) => {
-    const wheel = new Mesh(
-      cylinder(machine.radius, machine.radius, machine.width),
-      new Material('meshStandard'),
-    )
-    wheel.position.set(x, y, z)
-    wheel.rotation.z = HALF_PI
-    body.add(wheel)
-    return wheel
-  })
+  const wheels = machine.wheels.map((at) => wheelOn(body, at, machine.radius, machine.width))
   return { body, wheels, machine, height: machine.radius - machine.wheels[0][1] }
+}
+
+/** A wheel of `radius` and `width` added to `body` at `at` from its centre, its axle across it. */
+export function wheelOn(body: Mesh, at: readonly number[], radius: number, width: number) {
+  const wheel = new Mesh(cylinder(radius, radius, width), new Material('meshStandard'))
+  wheel.position.set(at[0], at[1], at[2])
+  wheel.rotation.z = HALF_PI
+  body.add(wheel)
+  return wheel
 }
 
 /**
@@ -118,6 +118,18 @@ export interface Machine {
   wheels: readonly (readonly [number, number, number, number, number])[]
 }
 
+/** An axle of a machine's at `z`, a metre to either side, `height` from its body's centre, its
+ *  tyres of `radius` and `width` (`Machine.wheels`). */
+export const axle = (z: number, height: number, radius: number, width: number) =>
+  [-1, 1].map((x) => [x, height, z, radius, width] as const)
+/** A 4×2 rigid truck of 18 t laden, on 315/80 R22.5 tyres, 0.52 m rolling (the size's standard
+ *  dimensions), its wheelbase 4.8 m, singles in front and twin tyres at the driven rear. */
+export const TRUCK: Machine = {
+  size: [2.5, 1.2, 7],
+  mass: 18000,
+  wheels: [...axle(-2.4, -0.9, 0.52, 0.32), ...axle(2.4, -0.9, 0.52, 0.62)],
+}
+
 /**
  * A car of `machine` on `rig`, facing −z, its body placed at `x, z` resting on its first wheel's
  * radius on flat ground at `y`. `options` goes over its spec.
@@ -129,13 +141,9 @@ export function placeMachine(
   [x, y, z] = [0, 0, 0],
 ) {
   const body = new Mesh(box(...machine.size), new Material('meshStandard'))
-  const wheels = machine.wheels.map(([at, height, along, radius, width]) => {
-    const wheel = new Mesh(cylinder(radius, radius, width), new Material('meshStandard'))
-    wheel.position.set(at, height, along)
-    wheel.rotation.z = HALF_PI
-    body.add(wheel)
-    return wheel
-  })
+  const wheels = machine.wheels.map(([at, height, along, radius, width]) =>
+    wheelOn(body, [at, height, along], radius, width),
+  )
   const [, height, , radius] = machine.wheels[0]
   body.physics = { mass: machine.mass }
   body.position.set(x, y + radius - height, z)
@@ -143,6 +151,12 @@ export function placeMachine(
   const driven = vehicle.car(body, { wheels, ...options })
   rig.driven.add(driven)
   return { body, wheels, vehicle: driven }
+}
+
+/** `body`'s roll about its forward axis after `rig`'s last step, radians: its right side's rise. */
+export function rollOf(rig: Rig, body: Mesh) {
+  const [x, y, z, w] = rig.turn(body)
+  return Math.asin(2 * (x * y + w * z))
 }
 
 /** A rig on flat stone 2 km wide, its top at 0, stepped in fixed steps of `step` seconds. */
@@ -209,11 +223,8 @@ export async function vehicleRig(kind: VehicleKind, options: Partial<VehicleOpti
       driven.drive({ ...RELEASED, ...input })
       rig.run(Math.round(seconds * 60))
     },
-    /** The body's roll about its forward axis, radians: its right side's rise. */
-    roll() {
-      const [x, y, z, w] = rig.turn(body)
-      return Math.asin(2 * (x * y + w * z))
-    },
+    /** The body's roll about its forward axis, radians: its right side's rise (`rollOf`). */
+    roll: () => rollOf(rig, body),
     /** Steers with `input` for `seconds`: the turn's lateral acceleration `v × yaw rate` over g,
      *  as a lean `atan(a / g)`, radians. */
     turning(input: Partial<VehicleInput>, seconds: number) {

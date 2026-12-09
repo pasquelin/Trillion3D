@@ -8,9 +8,9 @@ import assert from 'node:assert/strict'
 import { setImmediate as tick } from 'node:timers/promises'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../../materials/texture/shaderRunMatrix.fixture.ts'
-import { drawScope } from './drawScope.fixture.ts'
+import { drawScope, rounded } from './drawScope.fixture.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { writtenBytes } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { writtenBytes, lastWrittenTo } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import {
   ParticleEmitter,
   type ParticleEmitterSpec,
@@ -20,16 +20,13 @@ import { particleDrawShader } from './particlesWgsl.ts'
 import { DRAW, DRAW_FLOATS, writeDrawWords } from '../drawWords.ts'
 import { structOf } from './stepRun.fixture.ts'
 import { createWebgpuParticles } from './webgpuParticles.ts'
+import { frame as drawn, IDENTITY } from './particleDraw.fixture.ts'
 import { NO_GATE } from '../../../lighting/deferred/gatedDevice.fixture.ts'
 import { destroyRetired } from '../../../gpu/core/frameRetire.ts'
 
-const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 /** A triangle in the xy plane, and its corners as the draw reads them. */
 const TRIANGLE = { positions: [1, 0, 0, 0, 1, 0, 0, 0, 0] }
 const CORNERS = [1, 0, 0, 1, 0, 1, 0, 1, 0, 0, 0, 1]
-const round = (x: number[]) => x.map((n) => Math.round(n * 1e5) / 1e5 + 0)
-/** The image's target and depth, the same at every image: a group is made again for its own causes. */
-const SCENE = {} as GPUTextureView
 
 type Program = {
   vs: (v: number, i: number) => { local: number[] }
@@ -60,13 +57,13 @@ function program(spec: Partial<ParticleEmitterSpec>, velocity: number[], rotatio
 
 test('a mesh stands at its particle, scaled by its size, its height by its aspect', () => {
   const p = program({}, [0, 0, 0])
-  assert.deepEqual(round(p.vs(0, 0).local), [5.5, 0, 0])
-  assert.deepEqual(round(p.vs(1, 0).local), [5, 1, 0])
+  assert.deepEqual(rounded(p.vs(0, 0).local), [5.5, 0, 0])
+  assert.deepEqual(rounded(p.vs(1, 0).local), [5, 1, 0])
 })
 
 test('it tumbles about an axis its birth draws, by its rotation', () => {
   const p = program({}, [0, 0, 0], Math.PI / 2)
-  const turns = [0, 1, 2, 3].map((slot) => round(p.meshTurn(slot, [0, 0, 0], Math.PI / 2)))
+  const turns = [0, 1, 2, 3].map((slot) => rounded(p.meshTurn(slot, [0, 0, 0], Math.PI / 2)))
   for (const q of turns) {
     assert.ok(Math.abs(Math.hypot(...q) - 1) < 1e-5, 'a unit turn')
     assert.ok(Math.abs(q[3] - Math.SQRT1_2) < 1e-5, 'a quarter turn')
@@ -75,17 +72,17 @@ test('it tumbles about an axis its birth draws, by its rotation', () => {
   // The corner's distance from the particle stays the scaled one.
   const offset = p.vs(0, 1).local.map((x, a) => x - [5, 0, 0][a])
   assert.ok(Math.abs(Math.hypot(...offset) - 0.5) < 1e-5)
-  assert.notDeepEqual(round(offset), [0.5, 0, 0], 'turned')
+  assert.notDeepEqual(rounded(offset), [0.5, 0, 0], 'turned')
 })
 
 test('along its velocity, its x axis heads where it goes', () => {
   const up = program({ mesh: { ...TRIANGLE, facing: 'velocity' } }, [0, 3, 0])
-  assert.deepEqual(round(up.vs(0, 0).local), [5, 0.5, 0])
+  assert.deepEqual(rounded(up.vs(0, 0).local), [5, 0.5, 0])
   const back = program({ mesh: { ...TRIANGLE, facing: 'velocity' } }, [-2, 0, 0])
-  assert.deepEqual(round(back.vs(0, 0).local), [4.5, 0, 0], 'heading back along x')
+  assert.deepEqual(rounded(back.vs(0, 0).local), [4.5, 0, 0], 'heading back along x')
   // Heading up, turned a quarter about it: its y, first laid along −x, then along +z.
   const turned = program({ mesh: { ...TRIANGLE, facing: 'velocity' } }, [0, 3, 0], Math.PI / 2)
-  assert.deepEqual(round(turned.vs(1, 0).local), [5, 0, 1])
+  assert.deepEqual(rounded(turned.vs(1, 0).local), [5, 0, 1])
 })
 
 test('a mesh is refused unless its triangles are whole and its facing named; a ribbon draws in its place', () => {
@@ -112,7 +109,7 @@ test('a mesh is refused unless its triangles are whole and its facing named; a r
 
 /** The floats last written into a buffer labelled with `suffix`. */
 function lastFloats(gpu: ReturnType<typeof fakeDevice>, suffix: string) {
-  const write = gpu.writes.filter(({ buffer }) => buffer.label?.endsWith(suffix)).at(-1)!
+  const write = lastWrittenTo(gpu, suffix)!
   return [...new Float32Array(writtenBytes(write).slice().buffer)]
 }
 
@@ -125,15 +122,7 @@ test('on the device its corners take rows of its arena’s tables, its heads hol
     const encoder = gpu.device.createCommandEncoder()
     pool.advance(0.01)
     step.run([pool], encoder)
-    const view = { encoder, target: SCENE, depth: SCENE }
-    return step.draw([pool], {
-      ...view,
-      size: [8, 8],
-      viewProj: IDENTITY,
-      world: IDENTITY,
-      eye: [0, 0, 0],
-      gate: NO_GATE,
-    })
+    return step.draw([pool], drawn(encoder))
   }
   let draws = 0
   for (let i = 0; i < 8 && !draws; i++, await tick()) draws = frame()
@@ -160,14 +149,14 @@ test('on the device its corners take rows of its arena’s tables, its heads hol
   // Its mesh gone, a disc's four.
   pool.respawn(new ParticleEmitter({ capacity: 8, lifetime: 2 }).pool.spawn, true)
   frame()
-  const last = gpu.writes.filter(({ buffer }) => buffer.label?.endsWith(' state')).at(-1)!
+  const last = lastWrittenTo(gpu, ' state')!
   assert.equal(new Uint32Array(writtenBytes(last).slice().buffer)[0], 4)
   // Given a mesh of indices, its corners read through them, in the rows the last gave back; the
   // pool gone, its arena goes with it.
   const mesh = { positions: [0, 0, 0, 1, 0, 0, 0, 1, 0], indices: [2, 1, 0] }
   pool.respawn(new ParticleEmitter({ capacity: 8, lifetime: 2, mesh }).pool.spawn, true)
   for (let i = 0; i < 6 && !frame(); i++) await tick()
-  const corners = gpu.writes.filter(({ buffer }) => buffer.label?.endsWith(' arena tables')).at(-1)!
+  const corners = lastWrittenTo(gpu, ' arena tables')!
   assert.deepEqual(
     [corners.offset, lastFloats(gpu, ' arena tables')],
     [0, [0, 1, 0, 1, 1, 0, 0, 1, 0, 0, 0, 1]],
@@ -191,6 +180,6 @@ test("a sorted mesh's list and an emptied window hold its corners a particle", a
   assert.equal(listWords[0], 3, 'its list draws three corners a particle')
   pool.restart()
   step.run([pool], gpu.device.createCommandEncoder(), seen)
-  const last = gpu.writes.filter(({ buffer }) => buffer.label?.endsWith(' state')).at(-1)!
+  const last = lastWrittenTo(gpu, ' state')!
   assert.deepEqual([...new Uint32Array(writtenBytes(last).slice().buffer)].slice(0, 2), [3, 0])
 })

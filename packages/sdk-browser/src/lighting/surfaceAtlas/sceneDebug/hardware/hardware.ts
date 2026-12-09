@@ -10,7 +10,7 @@ import {
   type WebgpuBindIdentity,
 } from '../../../../gpu/bind/bindIdentity.ts'
 import { retireOrDestroy } from '../../../../gpu/core/frameRetire.ts'
-import { startedComputeStages } from '../../../../gpu/core/computeStages.ts'
+import { startedComputeStagesOver } from '../../../../gpu/core/computeStages.ts'
 import { oncePerDevice, oncePerDeviceKey } from '../../../../gpu/core/oncePerDevice.ts'
 import type { LightAtlasFormat } from '../../../../gpu/core/lightAtlasFormat.ts'
 import { skyLightReadBindEntries } from '../../../../modules/sky/read/engine.ts'
@@ -77,11 +77,11 @@ const listStages = oncePerDevice((device: GPUDevice) => {
   })
   return {
     layout,
-    stages: startedComputeStages(
+    stages: startedComputeStagesOver(
       device,
       `${LABEL} lists`,
-      device.createPipelineLayout({ bindGroupLayouts: [layout] }),
-      device.createShaderModule({ label: `${LABEL} lists`, code: rayListWgsl }),
+      [layout],
+      rayListWgsl,
       RAY_LIST_ENTRIES,
     ),
   }
@@ -96,13 +96,9 @@ const traceStages = oncePerDeviceOverPrograms((device: GPUDevice, _key: 'trace',
   ]
   return {
     layouts,
-    stages: startedComputeStages(
-      device,
-      label,
-      device.createPipelineLayout({ bindGroupLayouts: layouts }),
-      device.createShaderModule({ label, code: hardwareTraceWgsl(programs) }),
-      [HARDWARE_TRACE_ENTRY],
-    ),
+    stages: startedComputeStagesOver(device, label, layouts, hardwareTraceWgsl(programs), [
+      HARDWARE_TRACE_ENTRY,
+    ]),
   }
 })
 
@@ -119,14 +115,11 @@ const answerStages = oncePerDeviceKey((device: GPUDevice, key: number) => {
   })
   return {
     layout,
-    stages: startedComputeStages(
+    stages: startedComputeStagesOver(
       device,
       label,
-      device.createPipelineLayout({ bindGroupLayouts: [layout] }),
-      device.createShaderModule({
-        label,
-        code: hardwareAnswerWgsl(light, mode, feedback, compressed),
-      }),
+      [layout],
+      hardwareAnswerWgsl(light, mode, feedback, compressed),
       [HARDWARE_ANSWER_ENTRY],
     ),
   }

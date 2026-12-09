@@ -1,7 +1,7 @@
 {
   "bench": 36,
-  "packages/asset-compiler-rust": 85,
-  "packages/sdk-browser": 157,
+  "packages/asset-compiler-rust": 80,
+  "packages/sdk-browser": 146,
   "packages/sdk-node": 4,
   "scripts": 4,
   "tests": 1

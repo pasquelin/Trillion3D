@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
 import { RAGDOLL_STATUS } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import { advanceMixers, Mixer } from '../../../../sdk-core/src/world/animation/index.ts'
-import { localOf, ragdollPage, ragdollWorld } from './ragdoll.fixture.ts'
+import { assertAnimated, localOf, ragdollPage, ragdollWorld } from './ragdoll.fixture.ts'
 import type { RagdollHandle } from './ragdoll.ts'
 import { heard, holdClip } from './ragdollReflexes.fixture.ts'
 import { madeIn } from './ragdollWords.fixture.ts'
@@ -41,9 +41,7 @@ test("a mode set during a recovery ends it: 'animated', its bones are the animat
   ragdoll.mode = 'animated'
   assert.ok(ragdoll.is('animated'), 'its mode set, the recovery is over')
   page.frame()
-  ragdoll.parts.forEach(({ bone }, k) =>
-    assert.deepEqual(localOf(model.bone(bone)!), animated[k], `bone ${bone} is the animation's`),
-  )
+  assertAnimated(model, ragdoll, animated)
 })
 
 test('recover blends the fallen pose back into the animation, which it is at the end exactly', async () => {
@@ -64,9 +62,7 @@ test('recover blends the fallen pose back into the animation, which it is at the
   assert.notDeepEqual(midway, animated, 'a quarter of a second in, it is still on its way')
   assert.notDeepEqual(midway, fallen, 'and no longer where it lay')
   world.run(20)
-  ragdoll.parts.forEach(({ bone }, k) =>
-    assert.deepEqual(localOf(model.bone(bone)!), animated[k], `bone ${bone} is the animation's`),
-  )
+  assertAnimated(model, ragdoll, animated)
   assert.ok(!ragdoll.fallen, 'animated, it has not fallen')
   assert.ok(ragdoll.is('animated'), 'its blend done, it is the animation’s alone')
 })

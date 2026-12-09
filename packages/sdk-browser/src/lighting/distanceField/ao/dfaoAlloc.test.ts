@@ -1,5 +1,6 @@
 // The allocation measure first, alone in its process: it sets the optimiser's flags before any code here is compiled.
 import { grown, SAMPLES } from '../../../../../math/src/heapGrowth.fixture.ts'
+import { IDENTITY_MATRIX4 } from '../../../../../math/src/matrix/matrix4.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -15,6 +16,7 @@ import { sceneBindEntries } from '../sceneBindings.ts'
 import { encodeFieldSkyOcclusion, type DfaoInputs } from './frame.ts'
 import type { DfaoState } from './state.ts'
 import type { DfaoImage } from './params.ts'
+import { textureView } from './textureView.fixture.ts'
 
 // An image of the field-sky occlusion — the global field's cones and the meshes' own, their
 // tiles listed, the history and the pack — is encoded allocating nothing once its view and groups
@@ -24,29 +26,16 @@ import type { DfaoImage } from './params.ts'
 // where each image made the passes' records, a closure, lists, an iterator, the sources spread and
 // the pack group's name.
 
-const identity = () => new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
-
 /** The inputs of an image of 64 × 48 pixels on `device`: its targets, the global field of none, one
  *  mesh's field, every resource made by the kit in the kinds the groups' layouts name. */
 function inputsOf(device: GPUDevice): DfaoInputs {
-  const texture = (format: GPUTextureFormat, layers = 1, dimension: GPUTextureDimension = '2d') =>
-    device
-      .createTexture({
-        size: [4, 4, layers],
-        format,
-        dimension,
-        usage: GPUTextureUsage.TEXTURE_BINDING,
-      })
-      .createView(
-        dimension === '3d' ? { dimension: '3d' } : layers > 1 ? { dimension: '2d-array' } : {},
-      )
   const buffer = (usage: GPUBufferUsageFlags) => device.createBuffer({ size: 4096, usage })
   const uniform = () => buffer(GPUBufferUsage.UNIFORM)
   const storage = () => buffer(GPUBufferUsage.STORAGE)
   const atlas = {
     sceneBuffer: uniform(),
     records: { assets: storage(), table: storage() },
-    brickView: texture('r16float', 4, '3d'),
+    brickView: textureView(device, 'r16float', 4, '3d'),
     sampler: device.createSampler({ magFilter: 'linear', minFilter: 'linear' }),
   }
   const placed = { bounds: storage(), data: storage() }
@@ -58,10 +47,10 @@ function inputsOf(device: GPUDevice): DfaoInputs {
   const image: DfaoImage = {
     view: [64, 48],
     extent: [64, 48],
-    viewProjection: identity(),
-    previousViewProjection: identity(),
-    world: identity(),
-    projection: identity(),
+    viewProjection: IDENTITY_MATRIX4.slice(),
+    previousViewProjection: IDENTITY_MATRIX4.slice(),
+    world: IDENTITY_MATRIX4.slice(),
+    projection: IDENTITY_MATRIX4.slice(),
     near: 0.1,
     far: 100,
     perspective: true,
@@ -71,9 +60,13 @@ function inputsOf(device: GPUDevice): DfaoInputs {
   }
   return {
     depth: {
-      resources: [texture('r32float', 2), texture('r32uint', 2), { buffer: uniform() }],
+      resources: [
+        textureView(device, 'r32float', 2),
+        textureView(device, 'r32uint', 2),
+        { buffer: uniform() },
+      ],
     } as unknown as HizDepth,
-    surfaceNormals: texture('rgba16float'),
+    surfaceNormals: textureView(device, 'rgba16float'),
     vectors: undefined,
     field: createNoFieldRead(device),
     objects,
