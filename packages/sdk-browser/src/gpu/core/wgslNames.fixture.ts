@@ -160,13 +160,19 @@ const TEMPLATED =
 export const strayTemplates = (source: string) =>
   templateOpeners(source).filter((name) => !TEMPLATED.test(name))
 
+/** Asserts the three checks of a WGSL text: every name it uses declared, none reserved, the
+ *  braces paired. `where` heads every failure. */
+export function valid(source: string, where?: string) {
+  assert.deepEqual(unresolvedNames(source), [], where)
+  assert.deepEqual(reservedNames(source), [], where)
+  assert.equal(unbalanced(source), '', where)
+}
+
 /** Asserts that `source` is a program a device takes as far as its names go: every name declared,
  *  none reserved, the braces paired, no top-level name twice and, where `entry` is given, that
  *  entry declared. `where` heads every failure. */
 export function assertProgramAssembles(source: string, entry?: string, where = 'the program') {
-  assert.deepEqual(unresolvedNames(source), [], where)
-  assert.deepEqual(reservedNames(source), [], where)
-  assert.equal(unbalanced(source), '', where)
+  valid(source, where)
   assert.deepEqual(strayTemplates(source), [], where)
   const names = topLevelNames(source)
   const seen = new Set<string>()

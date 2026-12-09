@@ -1,10 +1,8 @@
-// Shared by the surface closure tests: the program of a closure tree fitted to a limit, and the checks of a shader's text.
+// Shared by the surface closure tests: the program of a closure tree fitted to a limit, and of two emitting closures mixed.
 import '../graph/compilerHeld.fixture.ts'
-import assert from 'node:assert/strict'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { compiledProgram } from '../graph/compiledProgram.fixture.ts'
 import { slabOf } from '../graph/tinted.fixture.ts'
-import { reservedNames, unbalanced, unresolvedNames } from '../../gpu/core/wgslNames.fixture.ts'
 
 /** The program of a surface of closures, fitted to `limit`: `layers`, a mix of two slabs (one wiring a normal) over a third; `first`, the
  *  same with the mix blended from the start into the first closure; `second`, a slab over the mix, which a limit of two blends. */
@@ -26,10 +24,4 @@ export function emittingMix() {
   const dark = g.slab({ baseColor: g.constant(0, 1, 0), emissive: g.constant(0, 0, 3) })
   g.closures(g.horizontalMix(lit, dark, 0.25))
   return compiledProgram({ graph: g }, undefined, 8).compiled
-}
-
-export function valid(code: string) {
-  assert.deepEqual(unresolvedNames(code), [])
-  assert.deepEqual(reservedNames(code), [])
-  assert.equal(unbalanced(code), '')
 }
