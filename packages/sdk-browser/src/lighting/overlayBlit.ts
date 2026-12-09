@@ -1,6 +1,6 @@
 import { postSamplers } from '../gpu/core/postSamplers.ts'
 import { oncePerDevice } from '../gpu/core/oncePerDevice.ts'
-import { preparedPipeline } from './deferred/fullscreen.ts'
+import { fullscreenDescriptor, preparedPipeline } from './deferred/fullscreen.ts'
 import { DISPLAY_FORMAT } from '../scene/targetFormats.ts'
 import { BLIT_WGSL } from './overlayWgsl.ts'
 import { OVER_ALPHA_KEPT } from '../materials/surface/materialBlending.ts'
@@ -11,22 +11,17 @@ const OVERLAY_BLIT_LABEL = 'Trillion3D debug overlay blit'
  *  Its caller swaps it in (`../debugOverlay.ts`), drawing nothing until it lands. */
 export const overlayBlit = oncePerDevice((device: GPUDevice) => {
   const module = device.createShaderModule({ label: OVERLAY_BLIT_LABEL, code: BLIT_WGSL })
-  return preparedPipeline(device, {
-    label: OVERLAY_BLIT_LABEL,
-    layout: 'auto',
-    vertex: { module, entryPoint: 'fullscreen' },
-    fragment: {
+  return preparedPipeline(
+    device,
+    fullscreenDescriptor(
+      device,
       module,
-      entryPoint: 'blit',
-      targets: [
-        {
-          format: DISPLAY_FORMAT,
-          blend: OVER_ALPHA_KEPT,
-        },
-      ],
-    },
-    primitive: { topology: 'triangle-list' },
-  })
+      'auto',
+      'blit',
+      [{ format: DISPLAY_FORMAT, blend: OVER_ALPHA_KEPT }],
+      OVERLAY_BLIT_LABEL,
+    ),
+  )
 })
 
 /** A rectangle of display pixels: its corner and its size. */
