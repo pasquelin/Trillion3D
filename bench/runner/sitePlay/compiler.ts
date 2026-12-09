@@ -113,7 +113,8 @@ export function engineSources(
 }
 
 /** What the compiler module `module`, its shared memory of `limits`, writes out for `flag`: run
- *  under Node's WASI on one thread, every import it does not call a stub. */
+ *  under Node's WASI on one thread, every import it does not call a stub. Refused where it ends
+ *  with an exit code other than 0: a module that does not know the flag (an older build). */
 function ask(module: WebAssembly.Module, limits: MemoryPages, flag: string) {
   const dir = mkdtempSync(join(tmpdir(), 'site-play-compiler-'))
   const out = join(dir, 'out')
@@ -135,7 +136,8 @@ function ask(module: WebAssembly.Module, limits: MemoryPages, flag: string) {
           (imports[from] ??= {})[name] ??= () => {
             throw new Error(`the compiler called ${from}.${name}`)
           }
-      wasi.start(new WebAssembly.Instance(module, imports as WebAssembly.Imports))
+      const code = wasi.start(new WebAssembly.Instance(module, imports as WebAssembly.Imports))
+      if (code) throw new Error(`it does not answer ${flag} (exit ${code})`)
     } finally {
       closeSync(fd)
     }

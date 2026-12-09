@@ -2,13 +2,13 @@
 // test's own, two commits deep, git kept from the folders above it (`GIT_CEILING_DIRECTORIES`): a
 // repository's root read as its files stand, its physics engine's commit the one its tree pins; a
 // folder inside a repository, or out of any, read in the repository at the engine's commit; with no
-// commit, nothing read.
+// commit, nothing read. A compiler module that does not answer a flag it is asked is refused by it.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { engineSources } from './compiler.ts'
+import { compilerOf, engineSources } from './compiler.ts'
 import { git as gitIn } from '../../../scripts/git/git-paths.ts'
 
 const FILE = 'packages/asset-compiler-rust/src/lib.rs'
@@ -85,4 +85,48 @@ test('a folder git cannot read, with no commit, reads nothing and says so', (t) 
   assert.match(sources.where, /which git cannot read/)
   assert.deepEqual(sources.read([FILE]), [null])
   assert.equal(sources.jolt, null)
+})
+
+/**
+ * A compiler module older than `--build-inputs`: `--version` writes its implementation hash, any
+ * other flag ends it with exit code 2, writing nothing. From this source, through
+ * `wat2wasm --enable-threads`:
+ *
+ * (module
+ *   (import "env" "memory" (memory $memory 1 1 shared))
+ *   (import "wasi_snapshot_preview1" "args_get" (func $args (param i32 i32) (result i32)))
+ *   (import "wasi_snapshot_preview1" "fd_write" (func $write (param i32 i32 i32 i32) (result i32)))
+ *   (import "wasi_snapshot_preview1" "proc_exit" (func $exit (param i32)))
+ *   (export "memory" (memory $memory))
+ *   (data (i32.const 1024) "{\"implementationHash\":\"d94e46e045077f65fb5a59420a2a266c280bb75718aaf0e88f7fdbea7cc3939d\"}\n")
+ *   (func (export "_start")
+ *     (drop (call $args (i32.const 0) (i32.const 256)))
+ *     (if (i32.ne (i32.load8_u offset=2 (i32.load (i32.const 4))) (i32.const 118))
+ *       (then (call $exit (i32.const 2))))
+ *     (i32.store (i32.const 64) (i32.const 1024)) (i32.store (i32.const 68) (i32.const 90))
+ *     (drop (call $write (i32.const 1) (i32.const 64) (i32.const 1) (i32.const 72)))))
+ */
+const WITHOUT_INPUTS = Buffer.from(
+  'AGFzbQEAAAABFgRgAn9/AX9gBH9/f38Bf2ABfwBgAAACdwQDZW52Bm1lbW9yeQIDAQEWd2FzaV9zbmFwc2hvdF9wcmV2aWV3' +
+    'MQhhcmdzX2dldAAAFndhc2lfc25hcHNob3RfcHJldmlldzEIZmRfd3JpdGUAARZ3YXNpX3NuYXBzaG90X3ByZXZpZXcxCXBy' +
+    'b2NfZXhpdAACAwIBAwcTAgZtZW1vcnkCAAZfc3RhcnQAAwo+ATwAQQBBgAIQABpBBCgCAC0AAkH2AEcEQEECEAILQcAAQYAI' +
+    'NgIAQcQAQdoANgIAQQFBwABBAUHIABABGgsLYQEAQYAIC1p7ImltcGxlbWVudGF0aW9uSGFzaCI6ImQ5NGU0NmUwNDUwNzdm' +
+    'NjVmYjVhNTk0MjBhMmEyNjZjMjgwYmI3NTcxOGFhZjBlODhmN2ZkYmVhN2NjMzkzOWQifQo=',
+  'base64',
+)
+
+test('a compiler module that does not answer a flag is refused by that flag and its exit code', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'site-play-compiler-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const file = join(dir, 'old.wasm')
+  writeFileSync(file, WITHOUT_INPUTS)
+  const sources = {
+    where: dir,
+    read: (paths: readonly string[]) => paths.map(() => null),
+    jolt: JOLT,
+  }
+  await assert.rejects(
+    compilerOf('old.wasm', [{ from: 'an old build', file }], sources),
+    /an old build's: it cannot be read as a compiler \(it does not answer --build-inputs \(exit 2\)\)/,
+  )
 })
