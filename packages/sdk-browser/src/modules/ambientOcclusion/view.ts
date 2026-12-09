@@ -7,6 +7,7 @@ import {
 import { shapeView, type ShapeHolder, type ShapeMaker } from '../../gpu/core/shapeView.ts'
 import { createWebgpuBindIdentity, type WebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
 import { AMBIENT_OCCLUSION_PASS } from '../../diagnostic/time/stage/passLabels.ts'
+import { attachmentUsage } from '../../gpu/core/attachmentTexture.ts'
 
 /** A texture a method's passes draw into and read: its name, its size in texels and its format, and whether a compute pass
  *  writes it as a storage texture (`storage`) rather than a render pass drawing into it. */
@@ -65,7 +66,7 @@ const KEPT_INPUTS = 2
 
 /** The textures and the uniforms of `spec`, asked of `allocator`: the one list, made and counted. */
 function allocate(allocator: ResourceAllocator, spec: AoViewSpec) {
-  const drawn = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING
+  const drawn = attachmentUsage()
   const stored = GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING
   const textures: Record<string, GPUTextureView> = {}
   for (const { name, size, format, storage } of spec.textures)

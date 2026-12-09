@@ -3,6 +3,7 @@ import { retire } from '../../../../gpu/core/frameRetire.ts'
 import { BLOOM_PASS } from '../../../../diagnostic/time/stage/passLabels.ts'
 import { HDR_FORMAT } from '../../../../scene/targetFormats.ts'
 import { sizedImage } from '../../../../post/filters/sizedImage.ts'
+import { attachmentUsage } from '../../../../gpu/core/attachmentTexture.ts'
 
 /** The images and buffers every convolution of a chain draws through (`createConvolutionTargets`). */
 export type ConvolutionTargets = ReturnType<typeof createConvolutionTargets>
@@ -14,12 +15,7 @@ export type ConvolutionTargets = ReturnType<typeof createConvolutionTargets>
  * all, made when the first asks and again when the plan's sizes move, given back when none draws.
  */
 export function createConvolutionTargets(device: GPUDevice) {
-  const input = sizedImage(
-    device,
-    BLOOM_PASS,
-    HDR_FORMAT,
-    GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-  )
+  const input = sizedImage(device, BLOOM_PASS, HDR_FORMAT, attachmentUsage())
   const glow = sizedImage(device, BLOOM_PASS, HDR_FORMAT, GPUTextureUsage.STORAGE_BINDING)
   let planes: GPUBuffer | undefined
   return joined({

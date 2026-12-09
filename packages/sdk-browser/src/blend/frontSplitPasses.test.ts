@@ -13,6 +13,7 @@ import { FRONT_TILE_GROUP } from '../lighting/reflections/frontTiles.ts'
 import { HIZ_LEVEL0_FORMAT } from '../visibility/hiz/gpu/level0.ts'
 import { TRANSPARENT_FRONT_PASS } from '../diagnostic/time/stage/passLabels.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
+import { attachmentUsage } from '../gpu/core/attachmentTexture.ts'
 
 /** A frame's front runs on a kit device holding `bytes` colour bytes a sample: the lit layer's stages and
  *  layer made on it, two runs of the plan (two culls), the items group a stand-in; `image` draws one
@@ -25,7 +26,7 @@ function frontFrame(bytes: number) {
   const level0 = device.createTexture({
     size: [8, 8],
     format: HIZ_LEVEL0_FORMAT,
-    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+    usage: attachmentUsage(),
   })
   const hiz = level0.createView()
   const args = device.createBuffer({

@@ -12,6 +12,7 @@ import { landUntil } from '../../lighting/deferred/swapIn.fixture.ts'
 import { createCubeCaptures } from './capture.ts'
 import { changedAt, hall, run } from './captureRedo.fixture.ts'
 import { touch, untouched } from './reach.ts'
+import { attachmentUsage } from '../../gpu/core/attachmentTexture.ts'
 
 const only = { ...run, captures: [hall] }
 
@@ -32,7 +33,7 @@ async function drawn() {
         label,
         size: { width: 64, height: 64 },
         format: 'rgba16float',
-        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT,
+        usage: attachmentUsage(),
       })
       .createView()
   const lit = image('lit'),

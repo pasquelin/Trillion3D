@@ -47,6 +47,7 @@ import {
 } from './targetAllocation.ts'
 import { BUDGET_EXCEEDED, GpuBudgetExceeded } from '../../gpu/core/ledgerBooks.ts'
 import { ledgerRoom } from '../../gpu/core/deviceLedger.ts'
+import { attachmentUsage } from '../../gpu/core/attachmentTexture.ts'
 
 /** True when the drawn view's frame targets in place are those of `size`, both sizes alike, the
  *  layers' motion target among them exactly where their plan counts it (`programsMoved`): a need that
@@ -370,7 +371,7 @@ export function buildTargets(
 ) {
   const { gpu, vis } = rt,
     { renderWidth: width, renderHeight: height } = size
-  const sampled = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+  const sampled = attachmentUsage(),
     usage = sampled | GPUTextureUsage.COPY_SRC
   const target = targetMaker(device, width, height, usage)
   makeRenderTargets(rt, device, size, target, usage)
