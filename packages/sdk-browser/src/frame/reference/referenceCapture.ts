@@ -210,7 +210,8 @@ export const refusedWhileDrawing = <T>(
  * the mean: its image, read back, is the reference. The lighting's histories are not reset between
  * samples, the exposure the hold settled is kept, the noise turns one image a sample. Refused by
  * name where the device cannot hold the mean (`REFERENCE_TOO_LARGE`), while the view does not hold
- * (`REFERENCE_NOT_HELD`), while the shadows draw coarser than they ask (`REFERENCE_SHADOWS_REDUCED`),
+ * (`REFERENCE_NOT_HELD`; `reason: 'targetsAwaited'` where an image is drawn below render scale 1 while 1 is asked,
+ * its targets at 1 not granted yet, at the samples' start or at a sample), while the shadows draw coarser than they ask (`REFERENCE_SHADOWS_REDUCED`),
  * while a planar mirror is in view (`REFERENCE_PLANAR_MIRROR`), for an image sample drawn with the
  * temporal antialiasing on or a render scale other than 1, while the samples draw or from their start on (`REFERENCE_SETTINGS_CHANGED`), when a
  * sample draws no image or the samples run past `mode.samplesSeconds` (`REFERENCE_SAMPLE_NOT_DRAWN`),
