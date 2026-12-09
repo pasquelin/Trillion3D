@@ -37,11 +37,7 @@ test('over the backdrop, clouds that stand or that the capture keeps out are cap
       ['no wind axis', cloudsOf({ wind: [0, 0, 0, 0.333333] })],
       ['kept out of the capture', cloudsOf({ inSkyCapture: false })],
     ] as const
-    await stepUntil(
-      () => capture.ready,
-      40,
-      () => image(stills[0][1], true),
-    )
+    await stepUntil(() => capture.ready, 40, image, stills[0][1], true)
     for (const [name, part] of stills) {
       for (let at = 0; at < 60; at++) await image(part)
       assert.equal(capture.owed, false, `${name}: its cubes made whole as the clock runs`)
