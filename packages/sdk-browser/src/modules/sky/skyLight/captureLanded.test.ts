@@ -12,7 +12,7 @@ import { surfaceRewritePipeline } from '../../../lighting/deferred/surfaceOverri
 import { createSkyLightCapture } from './capture.ts'
 import { skyLightInput } from './skyLightInput.fixture.ts'
 import type { SkyLightBackdrop } from './captureInputs.ts'
-import { turns } from '../../../../../../tests/kit/turns.ts'
+import { stepUntil, turns } from '../../../../../../tests/kit/turns.ts'
 
 function capturing(sourceType: string, gpu = fakeDevice()) {
   const { device } = gpu
@@ -141,7 +141,11 @@ test('a captured scene is captured again for another backdrop picture alone, nev
     if (capture.sceneDue(seen)) await capture.captureScene(host as never, seen)
     await turns(1)
   }
-  for (let tries = 0; !drawn && tries < 20; tries++) await frame(at(0))
+  await stepUntil(
+    () => drawn,
+    20,
+    () => frame(at(0)),
+  )
   assert.equal(drawn, 1, 'the first look captures, once its programs are compiled')
   for (let n = 1; n <= 40; n++) await frame(at(n))
   assert.equal(drawn, 1, 'its writes, turns and intensities capture nothing')
@@ -167,7 +171,7 @@ test('a specified cubemap given no cube takes the backdrop’s picture: copied o
     capture.encode(device.createCommandEncoder(), { ...input, backdrop })
     await turns(1)
   }
-  for (let tries = 0; !landings() && tries < 20; tries++) await frame(shown)
+  await stepUntil(landings, 20, frame, shown)
   assert.equal(landings(), 1, 'its cube made once its copy is compiled')
   assert.equal(copies(), 6)
   for (let n = 0; n < 3; n++) await frame(shown)
@@ -208,7 +212,7 @@ test('a picture taken back in the image its cube is begun again for another side
     capture.encode(device.createCommandEncoder(), seen)
     await turns(1)
   }
-  for (let tries = 0; !landings() && tries < 20; tries++) await frame({ ...input, backdrop })
+  await stepUntil(landings, 20, () => frame({ ...input, backdrop }))
   assert.equal(landings(), 1, 'its cube made once its copy is compiled')
   await frame({ ...input, width: 32 })
   assert.equal(landings(), 2, 'taken back as its side changed: told')
