@@ -99,7 +99,6 @@ export function reducedResponsiveOf(
 const { target: responsiveOver, descriptor: DESCRIPTOR } = frameRecord(
   loadedColourTarget(TRANSPARENTS_PASS),
 )
-const overTarget = DESCRIPTOR.colorAttachments
 
 /** Lays the marks of `set` in `marks` over `target`, the attachment of the image's target of `size` pixels, with `made`'s pass. Nothing while the pipeline
  *  compiles (the marks are then lost for this image): swapped in, no frame held, its landing told `gate` (`programSwapped`). Returns the draws. */
@@ -123,7 +122,7 @@ function lay(
     set.drawn[1] - 1,
   )
   const group = pointGroup(device, made, marks, 'Trillion3D translucency marks')
-  overTarget[0] = target
+  DESCRIPTOR.colorAttachments[0] = target
   drawFullscreenTriangle(encoder, DESCRIPTOR, made.pipeline.get(), group, size[0], size[1])
   return 1
 }
