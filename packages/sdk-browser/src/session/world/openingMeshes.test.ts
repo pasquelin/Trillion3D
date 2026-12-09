@@ -12,7 +12,8 @@ import { families } from '../host/families.ts'
 import type { MeasuredWorldOptions } from '../options.ts'
 import { createWorldContents } from './contents.ts'
 import { createWorldNotices } from '../../diagnostic/world/worldNotices.ts'
-import { regrantedDevice, turns, until, worldOn } from './worldOpening.fixture.ts'
+import { until } from '../../geometry/streaming/eventually.fixture.ts'
+import { regrantedDevice, turns, worldOn } from './worldOpening.fixture.ts'
 
 test('a resolve counts the meshes it reads as each lands, forward only over the world’s life, to their total', async () => {
   // Mutant: `resolve` counts each pass from naught — a mesh read again would step the count back.
