@@ -11,7 +11,7 @@ import { VG_MARK_FRUSTUM_GRID_WGSL, VG_MARK_PARAMS_BYTES } from './markFrustumGr
 import { VG_TOP_LEVEL_VOXEL_SIZE_WGSL, VG_SIZE_PARAMS_BYTES } from './topLevelVoxelSizeWgsl.ts'
 import { VG_TYPES_WGSL } from './gridTypesWgsl.ts'
 import type { GridSettings, GridView } from './gridPlan.ts'
-import { wgslComputeEntries } from '../../../gpu/core/wgslBindings.fixture.ts'
+import { wgslBindingNumbers, wgslComputeEntries } from '../../../gpu/core/wgslBindings.fixture.ts'
 
 const SETTINGS = {
   minimumVoxelSizeInFrustum: 0.1,
@@ -123,13 +123,11 @@ test('each kernel text declares its entry points over the bindings its layout li
     'downsampleMajorantVoxelGrid',
     'copyMaximumIntoMajorantVoxelGrid',
   ])
-  const bindings = (text: string) =>
-    [...text.matchAll(/@binding\((\d+)\)/g)].map((m) => Number(m[1]))
-  assert.deepEqual(bindings(VG_CLEAR_TOP_LEVEL_WGSL), [0])
-  assert.deepEqual(bindings(VG_TOP_LEVEL_VOXEL_SIZE_WGSL), [0, 1])
-  assert.deepEqual(bindings(VG_MARK_FRUSTUM_GRID_WGSL), [0, 1])
-  assert.deepEqual(bindings(VG_TOP_LEVEL_BITMASK_WGSL), [0, 1, 2])
-  assert.deepEqual(bindings(VG_MAJORANT_WGSL), [0, 1, 2, 3, 4, 5])
+  assert.deepEqual(wgslBindingNumbers(VG_CLEAR_TOP_LEVEL_WGSL), [0])
+  assert.deepEqual(wgslBindingNumbers(VG_TOP_LEVEL_VOXEL_SIZE_WGSL), [0, 1])
+  assert.deepEqual(wgslBindingNumbers(VG_MARK_FRUSTUM_GRID_WGSL), [0, 1])
+  assert.deepEqual(wgslBindingNumbers(VG_TOP_LEVEL_BITMASK_WGSL), [0, 1, 2])
+  assert.deepEqual(wgslBindingNumbers(VG_MAJORANT_WGSL), [0, 1, 2, 3, 4, 5])
   for (const text of [
     VG_CLEAR_TOP_LEVEL_WGSL,
     VG_TOP_LEVEL_VOXEL_SIZE_WGSL,
