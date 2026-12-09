@@ -7,12 +7,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import {
-  runPageProof,
-  assertSoundProof,
-  type PageProofResult,
-  soundPageProof,
-} from '../../kit/device/enginePageProof.ts'
+import { type PageProofResult, soundPageProof } from '../../kit/device/enginePageProof.ts'
 import { appendCases, assertApart, type Apart } from './appendCases.ts'
 
 appendCases('appendModelsPage.ts', 'appendModels', [
@@ -48,7 +43,7 @@ test('a model the scene loses is parked, drawn again where the scene takes it ba
 })
 
 test('a model with its world DAG joins the session in place: its far cells are drawn by the DAG, as a fresh open draws them', async () => {
-  const result = (await runPageProof(
+  const result = (await soundPageProof(
     resolve(import.meta.dirname, 'appendModelsPage.ts'),
     'appendModels',
     'runWorldDag',
@@ -59,7 +54,6 @@ test('a model with its world DAG joins the session in place: its far cells are d
     sessions: number[]
     clusters: number[]
   }
-  assertSoundProof(result)
   assert.notEqual(result.after, result.before, 'the crowd appeared')
   assert.deepEqual(result.sessions, [1, 1], 'the session was never opened again')
   assert.equal(result.after, result.opened, 'the image is the fresh open’s')
