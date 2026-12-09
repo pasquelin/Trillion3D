@@ -11,6 +11,8 @@ import { uniformBlock, type UniformBlock } from '../../gpu/core/uniformBlock.ts'
 import { drawFullscreenTriangle } from '../../gpu/shader/fullscreenTriangle.ts'
 import {
   fullscreenDescriptor,
+  loadedAttachment,
+  loadedColourTarget,
   preparedPipeline,
   type PreparedPipeline,
 } from '../../lighting/deferred/fullscreen.ts'
@@ -217,12 +219,8 @@ export function postStates(device: GPUDevice, kit: PostKit) {
 /** What copies `source`, the image the display chain left, onto the display image and, where given,
  *  the canvas it was presented to, over the first `width × height` pixels. */
 export function postCopyOnto(device: GPUDevice, kit: PostKit) {
-  const copyTarget = { loadOp: 'load', storeOp: 'store' } as GPURenderPassColorAttachment
-  const copyCanvas = { loadOp: 'load', storeOp: 'store' } as GPURenderPassColorAttachment
-  const copyOnly: GPURenderPassDescriptor = {
-    label: POST_MATERIAL_PASS,
-    colorAttachments: [copyTarget],
-  }
+  const { target: copyTarget, descriptor: copyOnly } = loadedColourTarget(POST_MATERIAL_PASS)
+  const copyCanvas = loadedAttachment()
   const copyBoth: GPURenderPassDescriptor = {
     label: POST_MATERIAL_PASS,
     colorAttachments: [copyTarget, copyCanvas],

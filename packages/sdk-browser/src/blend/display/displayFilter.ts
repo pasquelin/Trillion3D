@@ -4,7 +4,13 @@ import { TONE_CHAIN_WGSL } from '../../lighting/toneBakeWgsl.ts'
 import type { Blending } from '../../../../sdk-core/src/world/constants/index.ts'
 import { ADD_EQUATIONS, TINT_EQUATIONS } from '../equations.ts'
 import { programOf } from './displayFilterProgram.ts'
-import { listSwapped } from '../../lighting/deferred/fullscreen.ts'
+import {
+  clearedView,
+  listSwapped,
+  loadedAttachment,
+  loadedColourTarget,
+  loadedView,
+} from '../../lighting/deferred/fullscreen.ts'
 import type { LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { texelBytesOf } from '../../gpu/core/textureBytes.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
@@ -77,13 +83,6 @@ fn maskAt(pixel:vec4f)->f32{return textureLoad(displayMask,vec2i(pixel.xy),0).r;
 /** The layout of the mask's bind group, the same for every pass that reads it. */
 export const displayMaskLayout = (device: GPUDevice) => programOf(device).mask
 
-const load = (view: GPUTextureView) => ({ view, loadOp: 'load', storeOp: 'store' }) as const
-const clear = (view: GPUTextureView, white = false): GPURenderPassColorAttachment => ({
-  ...load(view),
-  loadOp: 'clear',
-  clearValue: white ? [1, 1, 1, 1] : [0, 0, 0, 0],
-})
-
 /** The display layers of one image size: the tint, the added value and the mask, cleared by the
  *  first pass of the image that writes each, and what composes them. */
 export function createDisplayFilter(device: GPUDevice, width: number, height: number) {
@@ -99,9 +98,9 @@ export function createDisplayFilter(device: GPUDevice, width: number, height: nu
   const [tint, add, mask] = made.map(({ view }) => view)
   const views = [tint, add] as const
   // The layers' attachments, held: the first pass of an image clears them, the others load.
-  const clearing = [clear(tint, true), clear(add)]
-  const loading = views.map(load)
-  const masking = clear(mask)
+  const clearing = [clearedView(tint, [1, 1, 1, 1]), clearedView(add)]
+  const loading = views.map((view) => loadedView(view))
+  const masking = clearedView(mask)
   const program = programOf(device)
   // The share of the layers the image covers: a frame drawn below its targets fills their top-left.
   const drawn = uniformBuffer(device, `${DISPLAY_FILTER_PASS} drawn share`, 16)
@@ -160,14 +159,10 @@ function displayApply(
   const identity = createWebgpuBindIdentity(3),
     groups: GPUBindGroup[] = []
   // The pass over the target alone or with the canvas beside it, its attachments rewritten in place.
-  const onTarget = { loadOp: 'load', storeOp: 'store' } as GPURenderPassColorAttachment
-  const onCanvas = { loadOp: 'load', storeOp: 'store' } as GPURenderPassColorAttachment
-  const alone = [onTarget],
+  const { target: onTarget, descriptor } = loadedColourTarget(DISPLAY_FILTER_PASS)
+  const onCanvas = loadedAttachment()
+  const alone = descriptor.colorAttachments,
     both = [onTarget, onCanvas]
-  const descriptor: GPURenderPassDescriptor = {
-    label: DISPLAY_FILTER_PASS,
-    colorAttachments: alone,
-  }
   return (
     encoder: GPUCommandEncoder,
     gate: LandingGate,
