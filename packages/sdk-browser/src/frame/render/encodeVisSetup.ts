@@ -35,7 +35,6 @@ import { retire } from '../../gpu/core/frameRetire.ts'
 
 /** The clear of an image with no opaque page, held: its attachments are the image's. */
 const EMPTY: GPURenderPassDescriptor = frameRecord(depthOnlyPass(EMPTY_SURFACES_PASS, DEPTH_CLEAR))
-const emptyDepth = EMPTY.depthStencilAttachment!
 
 /** An image with no drawable row still clears the surfaces, lights them and presents the result. */
 export function encodeEmptySurfaces(
@@ -48,7 +47,7 @@ export function encodeEmptySurfaces(
   const [width, height] = gpu.targetSize
   if (!gpu.surfaces) throw new Error('SURFACE_UNAVAILABLE')
   withRenderEncoder(rt, device, (encoder) => {
-    emptyDepth.view = depthTarget
+    EMPTY.depthStencilAttachment!.view = depthTarget
     EMPTY.colorAttachments = surfaceColorAttachments(gpu.surfaces!)
     encoder.beginRenderPass(EMPTY).end()
     const presented = encodeSurfaceLighting(rt, device, encoder, cam)

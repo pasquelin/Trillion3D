@@ -53,7 +53,6 @@ export const translucencyDepthPipelines = (device: GPUDevice) => [downsample(dev
 
 /** The pass, held: it clears the target to the far depth and stores it. */
 const DESCRIPTOR = frameRecord(depthOnlyPass('Trillion3D translucency depth', DEPTH_CLEAR))
-const attachment = DESCRIPTOR.depthStencilAttachment
 
 /**
  * Makes the depth of the translucency targets `set` from `scene`, the opaque depth of the `source` pixels drawn: one full-screen pass over the
@@ -73,7 +72,7 @@ export function downsampleTranslucencyDepth(
   const [width, height] = set.drawn
   writePoint(device, made, source[0] / width, source[1] / height, source[0] - 1, source[1] - 1)
   const group = pointGroup(device, made, scene, 'Trillion3D translucency depth')
-  attachment.view = set.reduced!.depthView
+  DESCRIPTOR.depthStencilAttachment.view = set.reduced!.depthView
   drawFullscreenTriangle(encoder, DESCRIPTOR, made.pipeline.get(), group, width, height)
   return true
 }
