@@ -14,6 +14,7 @@ import { createGpuLines } from './gpuLines.ts'
 import { encodeTileQuads } from './tileQuads.ts'
 import { encodeProbePlacement } from './probePlacement.ts'
 import { createMaterialProperties } from './materialProperties.ts'
+import { turns } from '../../../../../../tests/kit/turns.ts'
 
 /** A device of the tests, a storage buffer of it and a view of a texture of it. */
 function kit() {
@@ -36,7 +37,7 @@ function kit() {
 async function groupsMade(gpu: ReturnType<typeof fakeDevice>, image: () => void, move: () => void) {
   for (let turn = 0; turn < 100 && gpu.bindGroups.length === 0; turn++) {
     image()
-    await new Promise((resolve) => setImmediate(resolve))
+    await turns(1)
   }
   assert.ok(gpu.bindGroups.length > 0, 'the kernel compiled and bound its group')
   const first = gpu.bindGroups.length

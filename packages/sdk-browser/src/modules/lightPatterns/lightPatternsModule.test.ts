@@ -26,6 +26,7 @@ import {
   wordTurnsGate,
 } from '../../session/world/slotWorld.fixture.ts'
 import { gcOf } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** A runtime whose one lamp wears a light pattern, its view drawing them, under the world's word
  *  `gate`; its atlas never made. The material is the runtime's own, held by the lamp alone, as a
@@ -56,7 +57,7 @@ test('off, no lamp wears its function: none evaluated apart from the atlas, no a
   const rt = runtime(gate)
   // A turn of its own, the collector run in it, as a busy machine's may: the lamp finds its
   // material while what wears it holds it, never for the test's own scope.
-  await new Promise((resolve) => setImmediate(resolve))
+  await turns(1)
   gcOf()()
   assert.equal(lightPatternsDrawn(rt), true)
   assert.equal(standaloneLightPatterns(rt).length, 1, 'on: the lamp evaluated apart')

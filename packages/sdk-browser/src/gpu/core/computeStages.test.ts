@@ -14,6 +14,7 @@ import {
 } from '../../lighting/deferred/swapIn.fixture.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { startedComputeStages } from './computeStages.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 installGpuGlobals()
 
@@ -47,7 +48,7 @@ test("started stages compiling after the first image hold no frame: a page's rea
   const landed = async (read: Promise<undefined>) => {
     let settled = false
     void read.then(() => (settled = true))
-    await new Promise((tick) => setImmediate(tick))
+    await turns(1)
     assert.equal(settled, false, 'the read does not end before they land')
     await landUntil(land, () => told.length > 0)
     assert.equal(settled, true, 'the read ends once they landed')

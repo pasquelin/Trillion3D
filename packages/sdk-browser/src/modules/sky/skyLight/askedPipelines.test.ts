@@ -23,6 +23,7 @@ import type { PreparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
 import { DEFAULT_AIR_SHAPE } from '../../../lighting/atmosphere/shape.ts'
 import { askedPipelines } from '../../../lighting/deferred/askedPipelines.ts'
 import { createSkyLightCapture } from './capture.ts'
+import { turns } from '../../../../../../tests/kit/turns.ts'
 
 /** A program started after the first image, compiling until `landed` or `refused` says, that
  *  counts the looks at it. */
@@ -93,8 +94,6 @@ function compile() {
   return { pipeline, land, refuse }
 }
 
-const settled = () => new Promise((resolve) => setImmediate(resolve))
-
 /** Programs asked on a gated device by a caller told of their settling, the times it was told. */
 function telling() {
   const { device } = gatedDevice()
@@ -118,15 +117,15 @@ test('the programs started after the first image are told once they all settled,
   made.compiled(second.pipeline)
   asked.land()
   first.land()
-  await settled()
+  await turns(1)
   assert.equal(told.count, 0, 'one still compiles: no view drawn for them yet')
   second.refuse()
-  await settled()
+  await turns(1)
   assert.equal(told.count, 1, 'all settled: told once, every view drawn again')
   const later = compile()
   made.compiled(later.pipeline)
   later.land()
-  await settled()
+  await turns(1)
   assert.equal(told.count, 2, 'one started later: told as it lands')
 })
 
@@ -138,12 +137,12 @@ test('a group of programs wholly refused tells nothing — its passes draw on as
   made.compiled(second.pipeline)
   first.refuse()
   second.refuse()
-  await settled()
+  await turns(1)
   assert.equal(told.count, 0, 'refused, all: no view drawn for nothing')
   const later = compile()
   made.compiled(later.pipeline)
   later.land()
-  await settled()
+  await turns(1)
   assert.equal(told.count, 1, 'a landing is told')
 })
 
@@ -159,10 +158,10 @@ test("a program started after the first image holds no frame, and a page's read 
     assert.ok(read, `a page's read waits for it (${told ? 'told' : 'read'} by its caller)`)
     let readDone = false
     void read.then(() => (readDone = true))
-    await settled()
+    await turns(1)
     assert.equal(readDone, false, 'not before it lands')
     started.land()
-    await settled()
+    await turns(1)
     assert.equal(readDone, true, 'once it landed')
     assert.equal(swapsSettled(device), undefined, 'nothing left to wait for')
   }
