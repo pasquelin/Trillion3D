@@ -157,7 +157,7 @@ function readBounce(
 export async function openBouncePixel(ask: InstrumentAsk, root: string, rig: InstrumentRig) {
   const engine = await loadEngine(root)
   const io = { gpu: rig.gpu, device: rig.device }
-  return pixelImages(rig, 'bounce-pixel', ask.at, root, (rt, head, canvas) => {
+  return pixelImages(rig, 'bounce-pixel', ask.at, engine.slot, (rt, head, canvas) => {
     const read = readBounce(io, engine, rt, ask.pixel, canvas)
     return typeof read === 'string'
       ? read
