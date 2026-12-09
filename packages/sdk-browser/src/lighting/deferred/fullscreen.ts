@@ -498,10 +498,13 @@ export function makeFullscreenPipeline(
   )
 }
 
+/** Transparent black: the clear a colour attachment takes when none is given, one value for all. */
+const TRANSPARENT: GPUColor = [0, 0, 0, 0]
+
 /** The colour attachment of `view` cleared to `clearValue` and stored. */
 export const clearedView = (
   view: GPUTextureView,
-  clearValue: GPUColor = [0, 0, 0, 0],
+  clearValue: GPUColor = TRANSPARENT,
 ): GPURenderPassColorAttachment => ({ view, loadOp: 'clear', storeOp: 'store', clearValue })
 
 /** A colour attachment cleared to `clearValue`, its view set at each draw. */
