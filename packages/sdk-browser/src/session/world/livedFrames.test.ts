@@ -7,7 +7,6 @@
 // mock device (`engineWorld`).
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { setTimeout as pause } from 'node:timers/promises'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
@@ -17,9 +16,7 @@ import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { createWhyRecord } from '../../diagnostic/why/record.ts'
 import { openWhy } from '../../diagnostic/why/window.ts'
 import { engineWorld } from './engineWorld.fixture.ts'
-import { FRAME_MS } from './restyle.fixture.ts'
-
-type World = ReturnType<typeof engineWorld>
+import { ledImage } from './restyle.fixture.ts'
 
 /** The frames lived before the box's pages are in. */
 const SETTLE_LIVED = 8
@@ -36,12 +33,6 @@ async function livingWorld(t: TestContext, given: Partial<MeasuredWorldOptions> 
   return world
 }
 
-/** One frame `world`'s page asks, `ahead` stepping first, then the work it asked settled. */
-async function frame(world: World, ahead?: () => void) {
-  world.runtime.render(ahead)
-  await Promise.all([pause(FRAME_MS), world.runtime.settled()])
-}
-
 test('a session that does not draw lives the frames its page asks: each stepped, a mesh added seated, no image cut nor any pass of one encoded; the frame after it draws again draws', async (t) => {
   const world = await livingWorld(t)
   const { gpu, runtime } = world
@@ -55,7 +46,7 @@ test('a session that does not draw lives the frames its page asks: each stepped,
     stepped = 0
   const lived = () => {
     asked++
-    return frame(world, () => void stepped++)
+    return ledImage(world, () => void stepped++)
   }
   for (let at = 0; at < SETTLE_LIVED; at++) await lived()
   const submits = gpu.submits.length
@@ -80,7 +71,7 @@ test('a session that does not draw lives the frames its page asks: each stepped,
   session.setDrawing(true)
   const metrics = runtime.render() as FrameMetrics | null
   assert.ok(metrics?.frameVerdict, 'the next frame is drawn, its image the engine’s')
-  for (let at = 0; at < 10 && gpu.images.length === images; at++) await frame(world)
+  for (let at = 0; at < 10 && gpu.images.length === images; at++) await ledImage(world)
   assert.ok(gpu.images.length > images, 'an image cut')
   assert.deepEqual([world.said.refused, world.said.failed], [[], []], 'nothing refused')
 })
@@ -90,14 +81,14 @@ test('the record of why each image was drawn holds none of the frames lived, and
   const world = await livingWorld(t, { why })
   const reader = openWhy(why)
   t.after(() => reader.close())
-  for (let at = 0; at < SETTLE_LIVED; at++) await frame(world)
+  for (let at = 0; at < SETTLE_LIVED; at++) await ledImage(world)
   // A reader reads a window at every read, `null` only once closed: none of its images, no span.
   const lived = reader.read()
   assert.deepEqual([lived?.frames, lived?.images], [null, []], 'no image recorded while it lives')
   world.runtime.explorer!.setDrawing(true)
   const verdicts: string[] = []
   for (let at = 0; at < SETTLE_DRAWN && !verdicts.includes('still'); at++) {
-    await frame(world)
+    await ledImage(world)
     for (const image of reader.read()?.images ?? [])
       if (image.role === 'main') verdicts.push(image.verdict)
   }
