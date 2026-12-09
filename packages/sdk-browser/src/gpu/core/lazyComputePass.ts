@@ -94,8 +94,8 @@ export class ComputeRun {
     return this.open
   }
 
-  /** The step `descriptor` names over a `width` × `height` image: `pipeline` on its group 0 `group`, a workgroup a tile of
-   *  `tileX` × `tileY` texels. */
+  /** The step `descriptor` names over a `width` × `height` image: `pipeline` on its group 0 `group` — and its group 1 `second`
+   *  where one is given —, a workgroup a tile of `tileX` × `tileY` texels. */
   tiled(
     descriptor: GPUComputePassDescriptor,
     pipeline: GPUComputePipeline,
@@ -104,10 +104,12 @@ export class ComputeRun {
     height: number,
     tileX: number,
     tileY = tileX,
+    second?: GPUBindGroup,
   ) {
     const compute = this.pass(descriptor)
     compute.setPipeline(pipeline)
     compute.setBindGroup(0, group)
+    if (second) compute.setBindGroup(1, second)
     compute.dispatchWorkgroups(ceilDiv(width, tileX), ceilDiv(height, tileY))
   }
 
