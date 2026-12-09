@@ -10,7 +10,7 @@ import {
   SHAPE,
 } from '../../../sdk-core/src/physics/layout.ts'
 import { CommandWriter } from '../../../sdk-core/src/physics/commands.ts'
-import { events, hitCoordinate, startModule, type Module } from './module.fixture.ts'
+import { events, startModule, topAt, type Module } from './module.fixture.ts'
 import { body } from './records.fixture.ts'
 
 const id = (slot: number, generation: number) => slot | (generation << GENERATION_SHIFT)
@@ -44,16 +44,21 @@ test('a body removed for good wakes what rested on it asleep: a box asleep on a 
   const jolt = await startModule()
   pile(jolt, 2)
   // The top of the pile, from above: both boxes at rest on the floor, asleep once no pose is told.
-  const top = () => hitCoordinate(jolt, [0, 5, 0], [0, -10, 0])
   let awake = 1
   for (let s = 0; s < 600 && awake; s++) awake = step(jolt)
   assert.equal(awake, 0, 'the pile sleeps')
-  assert.ok(Math.abs(top() - 2) < 0.05, `two boxes of 1 m piled (${top().toFixed(3)} m)`)
+  assert.ok(
+    Math.abs(topAt(jolt) - 2) < 0.05,
+    `two boxes of 1 m piled (${topAt(jolt).toFixed(3)} m)`,
+  )
   const writer = new CommandWriter()
   writer.remove(1, true)
   step(jolt, writer)
   for (let s = 0; s < 120; s++) step(jolt)
-  assert.ok(Math.abs(top() - 1) < 0.05, `the upper box fell onto the floor (${top().toFixed(3)} m)`)
+  assert.ok(
+    Math.abs(topAt(jolt) - 1) < 0.05,
+    `the upper box fell onto the floor (${topAt(jolt).toFixed(3)} m)`,
+  )
 })
 
 // A tile or a cell streamed out leaves the simulation, not the world: what sleeps on it far from
@@ -61,11 +66,10 @@ test('a body removed for good wakes what rested on it asleep: a box asleep on a 
 test('a body that only leaves the simulation wakes nothing: a box asleep on a floor streamed out stays where it was, asleep, and rests on it once it is back', async () => {
   const jolt = await startModule()
   pile(jolt, 1)
-  const top = () => hitCoordinate(jolt, [0, 5, 0], [0, -10, 0])
   let awake = 1
   for (let s = 0; s < 600 && awake; s++) awake = step(jolt)
   assert.equal(awake, 0, 'the box sleeps')
-  const rested = top()
+  const rested = topAt(jolt)
   const writer = new CommandWriter()
   writer.remove(0)
   let woke = step(jolt, writer)
@@ -74,7 +78,7 @@ test('a body that only leaves the simulation wakes nothing: a box asleep on a fl
   woke += step(jolt, writer)
   for (let s = 0; s < 60; s++) woke += step(jolt)
   assert.equal(woke, 0, 'nothing woke')
-  assert.equal(top(), rested, `the box where it rested (${top().toFixed(3)} m)`)
+  assert.equal(topAt(jolt), rested, `the box where it rested (${topAt(jolt).toFixed(3)} m)`)
 })
 
 test('a body removed while touching sends its leave at once, under its own generation', async () => {

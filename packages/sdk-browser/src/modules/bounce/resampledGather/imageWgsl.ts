@@ -1,6 +1,7 @@
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { rand3dPcg16 } from '../../../../../math/src/wgsl/sampling.ts'
+import { GOLDEN_ANGLE } from '../../../../../math/src/wgsl/constants.ts'
 import {
   computeStorageTextureEntry,
   computeTextureEntry,
@@ -169,7 +170,7 @@ fn ${IMAGE_ENTRIES.upsample}(@builtin(global_invocation_id) id:vec3u){
   var weighted=vec3f(0.0);
   var weightedRest=vec3f(0.0);
   for(var i=0u;i<u32(rs.upsample.z);i++){
-   let angle=(f32(i)+noise)*2.3999632;
+   let angle=(f32(i)+noise)*GOLDEN_ANGLE;
    let radius=pow(f32(i),0.666)*scale;
    let offset=vec2i(floor(vec2f(cos(angle),sin(angle))*radius));
    let at=vec2u(clamp(vec2i(px/rs.size.z)+offset,vec2i(0),vec2i(rs.size.xy)-vec2i(1)));
@@ -339,4 +340,5 @@ export const imageProgram = () =>
     GIVE_WGSL,
     TAPS_WGSL,
     rand3dPcg16,
+    GOLDEN_ANGLE,
   ])

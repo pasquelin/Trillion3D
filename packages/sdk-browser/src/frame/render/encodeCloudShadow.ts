@@ -1,3 +1,4 @@
+import { entryOf } from '../../../../math/src/sequence/counts.ts'
 import type {
   CloudPart,
   CloudSkyOcclusionLight,
@@ -33,11 +34,8 @@ interface CloudShadowState {
 const states = new WeakMap<WebgpuPagesRuntime, CloudShadowState>()
 
 /** What `rt` holds of the clouds' shadow maps, made on the first ask. */
-export const cloudShadowStateOf = (rt: WebgpuPagesRuntime) => {
-  let state = states.get(rt)
-  if (!state) states.set(rt, (state = {}))
-  return state
-}
+export const cloudShadowStateOf = (rt: WebgpuPagesRuntime) => entryOf(states, rt, noState)
+const noState = (): CloudShadowState => ({})
 
 /** The shade the clouds cast this image, none while no map is built or the sky is not shown
  *  (`skyShown`). */

@@ -2,6 +2,7 @@ import { clampLowWins } from '../../../../../math/src/scalar/reals.ts'
 import { hypot3 } from '../../../../../math/src/float/hypot.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { CascadeSphere, cascadeSphere } from '../../../lighting/shadows/classic/cascadeSplits.ts'
+import { dotVector3 } from '../../../../../math/src/vector/vector.ts'
 
 /** The cascade's sphere a perspective slice's centre is read from (`frustumSliceSphere`), rewritten
  *  in place at each call. */
@@ -35,9 +36,6 @@ export interface SunFogCamera {
   readonly perspective: boolean
 }
 
-const dot = (a: ArrayLike<number>, b: ArrayLike<number>) =>
-  a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!
-
 /**
  * The side of the texture, in texels: the volume's `grid` cells along each of the camera's axes, weighed by how much the sun's
  * `direction` lies along that axis, the largest taken times `supersample`, whole, cut up to a multiple of 32. Past the device's largest
@@ -51,9 +49,9 @@ export function sunFogSide(
   maxSide: number,
 ) {
   const weight = Math.max(
-    Math.abs(dot(direction, camera.right)) * grid[0],
-    Math.abs(dot(direction, camera.up)) * grid[1],
-    Math.abs(dot(direction, camera.forward)) * grid[2],
+    Math.abs(dotVector3(direction, camera.right)) * grid[0],
+    Math.abs(dotVector3(direction, camera.up)) * grid[1],
+    Math.abs(dotVector3(direction, camera.forward)) * grid[2],
   )
   const estimate = Math.trunc(weight * supersample)
   const snapped = ceilDiv(estimate, SNAP) * SNAP

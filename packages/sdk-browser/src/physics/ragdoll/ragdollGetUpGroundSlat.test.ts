@@ -51,15 +51,24 @@ function slatOverHand(world: World, ragdoll: Ragdoll) {
   return boxAt(world, size, at, 'slat')
 }
 
-test('a slat over its hand, its underside a centimetre over the arm’s top: set on its ground, its targets still, the arm stays down — never raised onto the slat, no part of it in it', async () => {
+/** Asserts the laid arm, `over(world, ragdoll)` laid over its hand — `what` — and set on its
+ *  ground, its targets still for 30 steps, stays down: never raised toward its top, no part of it
+ *  in it. */
+async function staysUnder(
+  over: (world: World, ragdoll: Ragdoll) => ReturnType<typeof surfaceOf>,
+  what: string,
+) {
   const { world, ragdoll, arm, pose } = await laidArm()
-  const slat = slatOverHand(world, ragdoll)
+  const surface = over(world, ragdoll)
   setOnGround(world, arm)
-  const { written, most, deepest } = watchArm(world, ragdoll, pose, [slat.surface], 30)
+  const { written, most, deepest } = watchArm(world, ragdoll, pose, [surface], 30)
   assert.ok(written, 'its bodies are written, set on its ground')
-  assert.ok(most < SINK, `it rose ${mm(most)} mm, toward the slat's top over its hand`)
-  assert.ok(deepest < SINK, `a part of it went ${mm(deepest)} mm into the slat`)
-})
+  assert.ok(most < SINK, `it rose ${mm(most)} mm toward the top of the ${what} over its hand`)
+  assert.ok(deepest < SINK, `a part of it went ${mm(deepest)} mm into the ${what}`)
+}
+
+test('a slat over its hand, its underside a centimetre over the arm’s top: set on its ground, its targets still, the arm stays down — never raised onto the slat, no part of it in it', () =>
+  staysUnder((world, ragdoll) => slatOverHand(world, ragdoll).surface, 'slat'))
 
 /** Lays a static body of triangles made of the boxes `parts`, each its size and centre, m: one
  *  body, as a mesh's furniture is — a bench, a low table, a pallet, a bed's frame. */
@@ -100,18 +109,8 @@ function tableOverHand(world: World, ragdoll: Ragdoll) {
   return surfaceOf("table's top", top.size, top.at, 0)
 }
 
-test('leaning on the leg of a low table of one body, its top a slat over its hand a centimetre over the arm’s top: set on its ground, its targets still, the arm stays down — never raised onto the top, no part of it in it', async () => {
-  const { world, ragdoll, arm, pose } = await laidArm()
-  const top = tableOverHand(world, ragdoll)
-  setOnGround(world, arm)
-  const { written, most, deepest } = watchArm(world, ragdoll, pose, [top], 30)
-  assert.ok(written, 'its bodies are written, set on its ground')
-  assert.ok(
-    most < SINK,
-    `leaning on its leg, it rose ${mm(most)} mm toward the table's top over its hand`,
-  )
-  assert.ok(deepest < SINK, `a part of it went ${mm(deepest)} mm into the table's top`)
-})
+test('leaning on the leg of a low table of one body, its top a slat over its hand a centimetre over the arm’s top: set on its ground, its targets still, the arm stays down — never raised onto the top, no part of it in it', () =>
+  staysUnder(tableOverHand, 'low table leant on'))
 
 /** The arm carried along the ground under the edge of a slat `gap` past its hand's end, its
  *  underside `CLEAR` over the arm's top (`carriedInto`): it passes under it, never raised onto it,

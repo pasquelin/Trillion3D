@@ -10,6 +10,7 @@ import { markCasting, NO_DISTANCE_FIELD_ROOT } from '../../visibility/shader/cas
 import { createShadowMobility } from '../shadows/casters/mobility.ts'
 import { atlas, elementsOf, field, IDENTITY, rootAt, type Root } from './objectTracker.fixture.ts'
 import { createObjectTracker } from './objectTracker.ts'
+import { lcgRandom } from '../../../../math/src/sequence/random.ts'
 
 /** What a tracker has left: its table, then the records and regions it would hand on. */
 function leaves(tracker: ReturnType<typeof createObjectTracker>) {
@@ -51,9 +52,8 @@ function writeOne(
 }
 
 test('whatever the writes, a frame leaves what a poll of every placement leaves, bit for bit', () => {
-  let seed = 7
-  const int = (below: number) =>
-    Math.floor(((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296) * below)
+  const random = lcgRandom(7)
+  const int = (below: number) => Math.floor(random() * below)
   let walked = 0,
     whole = 0
   for (const count of [8, 21, 64, 200]) {

@@ -12,10 +12,14 @@ import { liveBuffer } from '../../gpu/bind/liveEntries.ts'
 import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { dispatchRows, WORKGROUP_THREADS } from '../../gpu/dispatch/grid.ts'
-import { drawFullscreenTriangle, FULLSCREEN_ENTRY } from '../../gpu/shader/fullscreenTriangle.ts'
-import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { drawFullscreenTriangle } from '../../gpu/shader/fullscreenTriangle.ts'
+import {
+  fullscreenDescriptor,
+  preparedPipeline,
+  UNCULLED_TRIANGLES,
+} from '../../lighting/deferred/fullscreen.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
-import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
+import { DEPTH_FORMAT, DEPTH_WRITTEN_WHOLE, sceneDepthState } from '../../scene/targetFormats.ts'
 import {
   BOX_VERTICES,
   MAX_QUERIES,
@@ -42,12 +46,8 @@ const boxPipeline = oncePerDevice((device: GPUDevice) =>
       }),
       entryPoint: OCCLUSION_BOX_ENTRY,
     },
-    primitive: { topology: 'triangle-list', cullMode: 'none' },
-    depthStencil: {
-      format: DEPTH_FORMAT,
-      depthWriteEnabled: false,
-      depthCompare: DEPTH_COMPARE_OR_EQUAL,
-    },
+    primitive: UNCULLED_TRIANGLES,
+    depthStencil: sceneDepthState(false, DEPTH_COMPARE_OR_EQUAL),
   }),
 )
 /** The image's depth reduced to its farthest square by square, into the smaller depth the boxes are tested against. */
@@ -57,12 +57,15 @@ const smallDepthPipeline = oncePerDevice((device: GPUDevice) => {
     code: SMALL_DEPTH_WGSL,
   })
   return preparedPipeline(device, {
-    label: HARDWARE_OCCLUSION_SMALL_DEPTH_PASS,
-    layout: 'auto',
-    vertex: { module, entryPoint: FULLSCREEN_ENTRY },
-    fragment: { module, entryPoint: SMALL_DEPTH_ENTRY, targets: [] },
-    primitive: { topology: 'triangle-list' },
-    depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'always' },
+    ...fullscreenDescriptor(
+      device,
+      module,
+      'auto',
+      SMALL_DEPTH_ENTRY,
+      [],
+      HARDWARE_OCCLUSION_SMALL_DEPTH_PASS,
+    ),
+    depthStencil: DEPTH_WRITTEN_WHOLE,
   })
 })
 const verdictKernel = autoKernel(

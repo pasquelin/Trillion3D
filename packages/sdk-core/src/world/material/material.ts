@@ -140,10 +140,7 @@ export function* materialParameters(material: Material): Generator<[name: string
  *  What its key and its save read: one made with `{ map: null }`, one made bare and one whose map
  *  was written `null` are one material. */
 export function* heldParameters(material: Material): Generator<[name: string, value: unknown]> {
-  for (const name of Object.keys(material)) {
-    const value = material[name]
-    if (value != null && name !== 'kind' && !MATERIAL_BOOKKEEPING.has(name)) yield [name, value]
-  }
+  for (const parameter of materialParameters(material)) if (parameter[1] != null) yield parameter
 }
 
 /**

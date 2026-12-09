@@ -4,16 +4,19 @@
  * eyes — bare, or holding a gun jointed fixed to the hand —, read frame by frame.
  */
 import { joint } from '../../../../sdk-core/src/physics/joint/joint.ts'
+import type { RagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
 import { RAGDOLL_STATUS as S } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
+import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
 import {
   angleOf,
   block,
   centreOf,
   dot,
   minus,
+  personJoints,
   pointOf,
   STEP,
   tipOf,
@@ -253,4 +256,33 @@ export function restCost({ world, ragdoll, run }: Pick<AimBody, 'world' | 'ragdo
   const [r, d] = [reflexes(), drives()]
   run.run(WATCHED)
   return { slept, reflexes: reflexes() - r, drives: drives() - d, watched: WATCHED }
+}
+
+/** `asset` with a person's joints, its right shoulder's twist range the one `twist` makes of a
+ *  person's ends. */
+export const withRightShoulder =
+  (twist: (min: number, max: number) => readonly [number, number]) =>
+  (asset: RagdollAsset): RagdollAsset => ({
+    parts: personJoints(asset).parts.map((part) => {
+      if (part.role !== 'upperArm' || part.side < 0) return part
+      const [twistMin, twistMax] = twist(part.joint.twistMin, part.joint.twistMax)
+      return { ...part, joint: { ...part.joint, twistMin, twistMax } }
+    }),
+  })
+
+/** `ragdoll`'s trunk turned about up by `turnAt(frame)`, rad, at the reader's `frame`, its spine
+ *  and its chest each half of it, written on `model`'s bones as a clip writes them
+ *  (`armsForward`). */
+export function trunkTurning(
+  model: LoadedModel,
+  ragdoll: Ragdoll,
+  turnAt: (frame: number) => number,
+) {
+  const bones = (['spine', 'chest'] as const).map((role) =>
+    model.bone(ragdoll.asset.parts[rankOf(ragdoll, role)].bone)!,
+  )
+  return (frame: number) => {
+    const turn = turnAt(frame)
+    for (const bone of bones) bone.quaternion.setFromAxisAngle(UP, turn / bones.length)
+  }
 }

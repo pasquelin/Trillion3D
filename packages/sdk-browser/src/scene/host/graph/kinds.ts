@@ -17,22 +17,21 @@ import type { PageMesh, PageInstancedMesh } from '../../../geometry/pages/pageMe
 /** The nodes a draw submits: a mesh of the core's at one placement, or at several. */
 export const isDrawnNode = (node: object): node is PageMesh => node instanceof Mesh
 
-/** A mesh wearing a material of the volume domain (`material.volume`): it draws no surface, it is
- *  voxelised into the fog's volume, an instanced one at each of its placements. */
-export const isVolumeNode = (node: object): boolean => {
+/** A mesh whose first material is of the domain `domain`. */
+function wearsDomain(node: object, domain: Material['domain']) {
   if (!(node instanceof Mesh)) return false
   const material = firstMaterial(node.material as object)
-  return material instanceof Material && material.domain === 'volume'
+  return material instanceof Material && material.domain === domain
 }
+
+/** A mesh wearing a material of the volume domain (`material.volume`): it draws no surface, it is
+ *  voxelised into the fog's volume, an instanced one at each of its placements. */
+export const isVolumeNode = (node: object): boolean => wearsDomain(node, 'volume')
 
 /** A mesh wearing a material of the decal domain (`material.deferredDecal`): it draws no surface,
  *  the box of its geometry is projected onto the surfaces it holds, an instanced one at each of its
  *  placements. */
-export const isDecalNode = (node: object): boolean => {
-  if (!(node instanceof Mesh)) return false
-  const material = firstMaterial(node.material as object)
-  return material instanceof Material && material.domain === 'deferredDecal'
-}
+export const isDecalNode = (node: object): boolean => wearsDomain(node, 'deferredDecal')
 
 /** A mesh drawn at several placements. */
 export const isInstancedNode = (node: object): node is PageInstancedMesh =>

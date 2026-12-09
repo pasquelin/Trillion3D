@@ -14,7 +14,7 @@ import { sum } from '../../../packages/math/src/scalar/quantile.ts'
 import type { apartByRegion, leftOver } from './ghostReading.ts'
 import { coverAges, coverOf, framesOf, imageAt, shareAt, type Screen } from './wake.ts'
 import { edgeReach, storeBits, streakImages, type PassLaw } from './ghostPasses.ts'
-import { DITHER_LEVELS, residueLevels, toleranceOf } from './tolerance.ts'
+import { DITHER_LEVELS, residueLevels, toleranceOf, toleranceWords } from './tolerance.ts'
 import { playSheet, type Sheets } from './ghostSheet.ts'
 import type { Size } from './ghostWorld.ts'
 
@@ -142,6 +142,24 @@ export function boundsOf(
   }
 }
 export type Bounds = ReturnType<typeof boundsOf>
+
+/** What every play's reading opens with: its motion, speed, cadence and instants, its images, and its
+ *  bounds — the scale, the images its pass forgets in, the streak, the tolerance in words. */
+export const readingHead = (
+  ask: PlayAsk,
+  walk: Walk,
+  { scale, forget, streak, tolerance }: Bounds,
+) => ({
+  motion: ask.name,
+  speed: ask.speed,
+  cadence: ask.cadence,
+  instants: ask.instants,
+  frames: walk.frames,
+  scale,
+  forget,
+  streak,
+  tolerance: toleranceWords(tolerance),
+})
 
 /** Where a motion stopped: the screen the mover's boxes cover there, and the reach of the stop's
  *  image (`Bounds.reach`), the scale every image after it is drawn at. */

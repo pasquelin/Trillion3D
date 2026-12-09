@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { validateSceneAtmosphere } from '../../../../sdk-core/src/scene/core/atmosphere.ts'
 import { settingsWritten } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { cameraAt } from '../backend/twoPlaces.fixture.ts'
-import { draw, litSession, turn } from '../slots/passSlot.fixture.ts'
+import { draw, litSession, renderedUnheld, turn } from '../slots/passSlot.fixture.ts'
 import {
   programsHeld,
   skySession,
@@ -28,17 +28,8 @@ type Session = ReturnType<typeof litSession>
  *  held on the atmosphere's programs; how many of them built the air. */
 async function drawnWithout(session: Session, count: number) {
   const air = airBuilt(session)
-  for (let image = 0; image < count; image++) {
-    const drawn = session.drawnImages()
-    session.backend.render(cameraAt(0.1 + image * 0.01, 5))
-    await turn()
-    assert.equal(session.drawnImages(), drawn + 1, 'drawn, never held on the air')
-    assert.equal(
-      session.waitedFor().some((label) => AIR.test(label)),
-      false,
-      'no frame waits for its programs',
-    )
-  }
+  for (let image = 0; image < count; image++)
+    await renderedUnheld(session, 0.1 + image * 0.01, AIR, 'the air')
   return airBuilt(session) - air
 }
 

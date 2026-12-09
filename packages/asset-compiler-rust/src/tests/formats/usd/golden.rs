@@ -19,20 +19,14 @@ const RULE: &str = "The driver yields the composed scene and nothing else: polyg
 #[test]
 fn the_usd_fixture_compiles_to_its_golden_expected_json() {
     let dir = golden_dir("usd");
-    let run = compile_golden_source(&layer(&dir), "usd-tiny");
-    assert_eq!(
-        digest(&run),
-        golden_expected(&dir),
-        "fixture usd: compiled output diverges from expected.json"
-    );
+    assert_golden(&dir, compiled(&dir));
 }
 
 #[test]
 #[ignore = "writes into tests/fixtures/formats/; rerun by hand, and its diff is re-read"]
 fn regenerate_the_usd_fixture() {
     let dir = golden_dir("usd");
-    let run = compile_golden_source(&layer(&dir), "usd-tiny");
-    write_expected(&dir, digest(&run), CASE, RULE);
+    write_expected(&dir, compiled(&dir), CASE, RULE);
 }
 
 // Behaviour 28: the same scene written as text and as binary yields the same
@@ -61,9 +55,12 @@ fn the_text_and_binary_serialisations_of_one_scene_give_the_same_intermediate_sc
     );
 }
 
-/// The tiny fixture layer.
-fn layer(dir: &Path) -> PathBuf {
-    dir.join("tiny").join("scene.usda")
+/// What the golden fixes of the tiny fixture, compiled.
+fn compiled(dir: &Path) -> Value {
+    digest(&compile_golden_source(
+        &dir.join("tiny").join("scene.usda"),
+        "usd-tiny",
+    ))
 }
 
 /// What the corpus puts under watch: three cubes with the same three materials, six quads

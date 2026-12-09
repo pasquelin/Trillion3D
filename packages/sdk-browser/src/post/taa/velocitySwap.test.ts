@@ -3,6 +3,7 @@
 // it. The stage draws its vectors with the program it drew with until the flat one lands, which
 // then replaces it; where no program landed yet, it measures none (`velocityPass`).
 import test from 'node:test'
+import { pipelinesSetIn } from './device.fixture.ts'
 import assert from 'node:assert/strict'
 import {
   noteFirstImage,
@@ -14,31 +15,16 @@ import { NO_WPO } from '../../materials/graph/wpoProgram.ts'
 import { taaInputs } from './frame.fixture.ts'
 import { askVelocityProgram, createVelocity, velocityProgram } from './velocity.ts'
 
-/** The programs `encoder`'s passes set, in order: the displaced stage, the flat one. */
-function programsSet(encoder: GPUCommandEncoder) {
-  const seen: string[] = []
-  const begin = encoder.beginComputePass.bind(encoder)
-  encoder.beginComputePass = (descriptor) => {
-    const pass = begin(descriptor)
-    const set = pass.setPipeline.bind(pass)
-    pass.setPipeline = (pipeline) => {
-      const { constants } = pipeline as unknown as { constants?: Record<string, number> }
-      seen.push(constants?.DISPLACED ? 'displaced' : 'flat')
-      set(pipeline)
-    }
-    return pass
-  }
-  return seen
-}
-
 /** A stage of `device` over a 8 × 4 grid, and an image of it: whether it measured, by what. */
 function stageOf(device: GPUDevice) {
   const velocity = createVelocity(device)
   velocity.ensure(8, 4)
   return (tessellated: boolean) => {
     const encoder = device.createCommandEncoder()
-    const set = programsSet(encoder)
-    return { drawn: velocity.encode(encoder, taaInputs(), [8, 4], tessellated), set }
+    const set = pipelinesSetIn(encoder)
+    const drawn = velocity.encode(encoder, taaInputs(), [8, 4], tessellated)
+    // The programs set, in order: the displaced stage, the flat one.
+    return { drawn, set: set.map(({ constants }) => (constants?.DISPLACED ? 'displaced' : 'flat')) }
   }
 }
 

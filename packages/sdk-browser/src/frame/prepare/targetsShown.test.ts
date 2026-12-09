@@ -1,10 +1,8 @@
 // Targets made again keep the display holding the image the canvas shows (`keepShownDisplay`), read
 // in their place until a frame composes into them, where the budget holds both.
-import { runtime } from './targets.fixture.ts'
+import { madeAt, runtime, scaledAt } from './targets.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { makeTargets } from './targets.ts'
-import { frameTargetAllocation } from './targetAllocation.ts'
 import { shownDisplay } from '../io/displayRead.ts'
 import { installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
 
@@ -14,17 +12,7 @@ import { installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
 test('targets made again at the same display keep the display holding the image; another display keeps none', () => {
   const { rt } = runtime()
   Object.assign(rt, { vis: {}, capture: { capturing: false } })
-  const make = (width: number) => {
-    const at = {
-      width,
-      height: 32,
-      renderWidth: width / 2,
-      renderHeight: 16,
-      scale: 0.5,
-      apart: true,
-    }
-    makeTargets(rt, rt.gpu.device!, at, frameTargetAllocation(rt, at))
-  }
+  const make = (width: number) => madeAt(rt, scaledAt(width / 2, width))
   make(64)
   const shown = rt.gpu.displayTexture!
   // An image submitted into it.
@@ -49,8 +37,7 @@ test('a display kept for the image shown is let go where the budget has no room 
     // No total yet: the ledger counts, refusing nothing.
     box: { limit?: number } = {},
     ledger = installGpuDeviceLedger(device, { limit: () => box.limit })
-  const at = { width: 64, height: 32, renderWidth: 32, renderHeight: 16, scale: 0.5, apart: true }
-  const make = () => makeTargets(rt, device, at, frameTargetAllocation(rt, at))
+  const make = () => madeAt(rt, scaledAt(32))
   make()
   rt.gpu.composedDisplay = rt.gpu.displayTexture
   // A total that holds the targets in place and no more: made again at the display's size, they fit

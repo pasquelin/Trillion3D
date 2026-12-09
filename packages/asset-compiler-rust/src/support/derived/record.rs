@@ -4,6 +4,8 @@
 //! a length longer than what is left or a flag other than 0 or 1 reads as `None`, and the result
 //! is built again rather than read wrong.
 
+use crate::support::le::Cursor;
+
 /// The bytes of a result being written.
 #[derive(Default)]
 pub(crate) struct Record(Vec<u8>);
@@ -33,17 +35,19 @@ impl Record {
     pub(crate) fn f64(&mut self, value: f64) {
         self.u64(value.to_bits());
     }
-    pub(crate) fn f32s(&mut self, values: &[f32]) {
+    /// `values` led by their count, each written by `write` (`Fields::list` reads them back).
+    fn list<T: Copy>(&mut self, values: &[T], write: impl Fn(&mut Self, T)) {
         self.size(values.len());
-        values.iter().for_each(|&v| self.f32(v));
+        values.iter().for_each(|&v| write(self, v));
+    }
+    pub(crate) fn f32s(&mut self, values: &[f32]) {
+        self.list(values, Self::f32);
     }
     pub(crate) fn u32s(&mut self, values: &[u32]) {
-        self.size(values.len());
-        values.iter().for_each(|&v| self.u32(v));
+        self.list(values, Self::u32);
     }
     pub(crate) fn sizes(&mut self, values: &[usize]) {
-        self.size(values.len());
-        values.iter().for_each(|&v| self.size(v));
+        self.list(values, Self::size);
     }
     pub(crate) fn bytes(&mut self, bytes: &[u8]) {
         self.size(bytes.len());
@@ -61,30 +65,26 @@ impl Record {
     }
 }
 
-/// The fields of a result's bytes, read in the order they were written.
-pub(crate) struct Fields<'a> {
-    bytes: &'a [u8],
-    at: usize,
-}
+/// The fields of a result's bytes, read in the order they were written by the bounded cursor
+/// every little-endian reader walks.
+pub(crate) struct Fields<'a>(Cursor<'a>);
 
 impl<'a> Fields<'a> {
     pub(crate) fn new(bytes: &'a [u8]) -> Self {
-        Self { bytes, at: 0 }
+        Self(Cursor::new(bytes))
     }
     /// Whether every byte was read: a result read whole and no more.
     pub(crate) fn done(&self) -> bool {
-        self.at == self.bytes.len()
+        self.0.done()
     }
     fn take(&mut self, length: usize) -> Option<&'a [u8]> {
-        let slice = self.bytes.get(self.at..self.at.checked_add(length)?)?;
-        self.at += length;
-        Some(slice)
+        self.0.take(length)
     }
     fn word<const N: usize>(&mut self) -> Option<[u8; N]> {
         self.take(N)?.try_into().ok()
     }
     pub(crate) fn u8(&mut self) -> Option<u8> {
-        Some(self.take(1)?[0])
+        self.0.u8()
     }
     pub(crate) fn flag(&mut self) -> Option<bool> {
         match self.u8()? {
@@ -111,7 +111,7 @@ impl<'a> Fields<'a> {
     /// A list's length, refused when its items, `item` bytes each at least, would pass the end.
     pub(crate) fn count(&mut self, item: usize) -> Option<usize> {
         let count = self.size()?;
-        let left = self.bytes.len() - self.at;
+        let left = self.0.rest().len();
         (count.checked_mul(item.max(1))? <= left).then_some(count)
     }
     /// `count` items, each read by `read`.

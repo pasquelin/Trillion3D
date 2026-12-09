@@ -5,7 +5,14 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { CloudPart } from '../../../../../sdk-core/src/modules/sky/clouds.ts'
 import type { CubeBarrier } from './schedule.ts'
-import { TRACED, TWO_CUBES, capturing, cloudsOf, cloudsOver } from './captureParked.fixture.ts'
+import {
+  TRACED,
+  TWO_CUBES,
+  capturing,
+  cloudsOf,
+  cloudsOver,
+  drifting,
+} from './captureParked.fixture.ts'
 
 // The clouds' time moves the faces only where the capture draws the clouds and they drift or storm
 // (`capturedClouds`, `cloudMaterialReadsTime`): clouds that stand, or that the capture keeps out,
@@ -67,26 +74,16 @@ test('over the backdrop, clouds that stand or that the capture keeps out are cap
 // alone raises nothing a barrier draws for. Before, a move made while a debt was paid raised nothing,
 // and the drift never let the debt fall to none: the read ended on a cube of an earlier position.
 test('over drifting clouds, a page read after a drag waits for the cube that holds its last position, and no more', async () => {
-  const { kit, capture, frame, base } = capturing({ realTimeCapture: true })
-  const over = cloudsOver(kit.device, base)
-  const clouds = cloudsOf({})
-  let time = 0
-  /** An image of the drifting clouds, the world's clock moved by an image, the sun at `lit`. */
-  const image = (lit: number) =>
-    frame(undefined, { ...(over(clouds, (time += 1 / 60)) as object), lit })
-  for (let tries = 0; tries < 40 && !capture.ready; tries++) await image(1)
-  for (let at = 0; at < 120; at++) await image(1)
-  assert.equal(capture.owed, true, 'the drift owes the view at rest at each image')
-  assert.equal(capture.awaited(new Map()), false, 'the drift alone: no barrier image')
+  const { capture, image } = await drifting()
   // The drag: a sun moved at each image.
-  for (let at = 0; at < 5; at++) await image(2 + at)
+  for (let at = 0; at < 5; at++) await image(undefined, 2 + at)
   // Its last position, then the drag stopped, the clouds drifting on.
-  await image(7)
+  await image(undefined, 7)
   const last = capture.schedule.changes
   const read: CubeBarrier = new Map()
   assert.equal(capture.awaited(read), true, 'the last position awaited by a barrier')
   let images = 0
-  for (; capture.awaited(read) && images < 200; images++) await image(7)
+  for (; capture.awaited(read) && images < 200; images++) await image(undefined, 7)
   assert.equal(capture.awaited(read), false, `ended as the clouds drift: ${images} images`)
   const { stamps, ready, changes } = capture.schedule
   assert.ok(
@@ -128,17 +125,7 @@ test('a barrier under a sun moved or a film written at each image ends on the cu
 // owed: under drifting clouds the write raised nothing, and the read ended on a cube lit by the old
 // picture.
 test('over drifting clouds, a still picture written into the backdrop is awaited by a page read', async () => {
-  const { kit, capture, shown, frame, base } = capturing({ realTimeCapture: true })
-  const over = cloudsOver(kit.device, base)
-  const clouds = cloudsOf({})
-  let time = 0
-  /** An image of `backdrop` under the drifting clouds, the world's clock moved by an image. */
-  const image = (backdrop = shown) =>
-    frame(backdrop, { ...(over(clouds, (time += 1 / 60)) as object), lit: 1 })
-  for (let tries = 0; tries < 40 && !capture.ready; tries++) await image()
-  for (let at = 0; at < 120; at++) await image()
-  assert.equal(capture.owed, true, 'the drift owes the view at rest at each image')
-  assert.equal(capture.awaited(new Map()), false, 'the drift alone: no barrier image')
+  const { capture, shown, image } = await drifting()
   const written = { ...shown, version: 2 }
   await image(written)
   const read: CubeBarrier = new Map()

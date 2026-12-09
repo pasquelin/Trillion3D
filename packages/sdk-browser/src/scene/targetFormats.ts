@@ -17,6 +17,14 @@ const hdrUsage = () =>
   GPUTextureUsage.COPY_DST
 /** The scene's depth: every opaque raster's, and every copy made of it. */
 export const DEPTH_FORMAT: GPUTextureFormat = 'depth32float'
+/** The scene's depth unit: written where `depthWriteEnabled`, the fragments kept where `depthCompare` says. */
+export const sceneDepthState = (
+  depthWriteEnabled: boolean,
+  depthCompare: GPUCompareFunction,
+): GPUDepthStencilState => ({ format: DEPTH_FORMAT, depthWriteEnabled, depthCompare })
+/** The scene's depth written wherever a fragment is kept, no test: a pass that decided its pixels itself
+ *  (a fullscreen copy, a patch, an export). */
+export const DEPTH_WRITTEN_WHOLE = sceneDepthState(true, 'always')
 /** Display colour target, what the composition writes. */
 export const DISPLAY_FORMAT: GPUTextureFormat = 'rgba8unorm'
 /** Virtual-texture feedback target: the tile rank a pixel asks for, written by hardware

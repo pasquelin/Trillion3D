@@ -3,7 +3,6 @@ import '../../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
-import { material } from '../../../../../sdk-core/src/world/material/index.ts'
 import { graphRastersOf, NO_RASTERS } from '../../../materials/graph/graphRasters.ts'
 import { NO_SCENE_MASKS, sceneMaskKey, sceneMaskProgramsOf } from './sceneMaskPrograms.ts'
 import {
@@ -13,6 +12,7 @@ import {
   sceneMaskWgsl,
 } from './sceneMaskWgsl.ts'
 import { sceneTraceWgsl } from './sceneTraceWgsl.ts'
+import { cutting, maskedSurface } from './sceneMaskGraph.fixture.ts'
 import {
   TRACED_MASK_FLAGS,
   TRACED_MASK_SET_SHIFT,
@@ -92,10 +92,8 @@ test('a surface cut by its graph is kept whole by a test without the graph’s p
     new RegExp(`if\\(\\(bits&${TRACED_MASK_FLAGS.graph}u\\)!=0u\\)\\{return true;\\}`),
   )
   assert.doesNotMatch(none, /maskGraphValue/)
-  const graph = material.graph('surface')
-  graph.output('baseColor', graph.constant(1, 0, 0))
-  graph.output('opacityMask', graph.sine(graph.time(), 2))
-  const programs = sceneMaskProgramsOf(graphRastersOf([{ graph }]))
+  const surface = cutting(2)
+  const programs = sceneMaskProgramsOf(graphRastersOf([surface]))
   assert.equal(programs.length, 1)
   const text = wgslProgram('', [sceneTraceWgsl(1, 0), sceneMaskWgsl(1, 0, programs)])
   const b = sceneMaskBindings(0)
@@ -111,16 +109,13 @@ test('a surface cut by its graph is kept whole by a test without the graph’s p
     text,
     new RegExp(`@group\\(1\\) @binding\\(${b.frame}\\) var<uniform> graphFrame:GraphFrame;`),
   )
-  assert.equal(sceneMaskProgramsOf(graphRastersOf([{ graph }])).length, 1)
+  assert.equal(sceneMaskProgramsOf(graphRastersOf([surface])).length, 1)
 })
 
 test('the programs the rays cut by are the cutting ones of the session’s rasters, the same array for the same rasters', () => {
   assert.equal(sceneMaskProgramsOf(NO_RASTERS), NO_SCENE_MASKS)
-  const graph = material.graph('surface')
-  graph.output('baseColor', graph.constant(1, 0, 0))
-  graph.output('opacityMask', graph.constant(1))
   // Asked every frame of the same rasters, the set is found by the rasters' array, not filtered and sorted again.
-  const rasters = graphRastersOf([{ graph }])
+  const rasters = graphRastersOf([maskedSurface((graph) => graph.constant(1))])
   assert.equal(sceneMaskProgramsOf(rasters), sceneMaskProgramsOf(rasters))
 })
 
@@ -142,10 +137,7 @@ test('a session that draws copies reads whether a mask reads a copy once a set, 
 })
 
 test('rasters that made another array of programs cutting by the same ones give the set made before', () => {
-  const graph = material.graph('surface')
-  graph.output('baseColor', graph.constant(1, 0, 0))
-  graph.output('opacityMask', graph.constant(1))
-  const first = graphRastersOf([{ graph }])
+  const first = graphRastersOf([maskedSurface((graph) => graph.constant(1))])
   const set = sceneMaskProgramsOf(first)
   const again: typeof first = { ...first, pixelPrograms: [...first.pixelPrograms] }
   assert.equal(sceneMaskProgramsOf(again), set)
@@ -177,12 +169,7 @@ test('the triangles of an HLOD actor are tested with the actor’s own material 
 
 test('the programs the rays cut by are sorted by key, whatever order they joined the session in', () => {
   const programs = (order: number[]) => {
-    const graphs = [0.5, 1, 2].map((rate) => {
-      const graph = material.graph('surface')
-      graph.output('baseColor', graph.constant(1, 0, 0))
-      graph.output('opacityMask', graph.sine(graph.time(), rate))
-      return { graph }
-    })
+    const graphs = [0.5, 1, 2].map(cutting)
     return sceneMaskProgramsOf(graphRastersOf(order.map((k) => graphs[k]!)))
   }
   const [forward, backward] = [programs([0, 1, 2]), programs([2, 1, 0])]
@@ -206,12 +193,6 @@ test('the masked surface is decided once per instance: an opaque instance never 
 })
 
 test('a set that returns to the content of one still held is that very set, not the last one made', () => {
-  const cutting = (rate: number) => {
-    const graph = material.graph('surface')
-    graph.output('baseColor', graph.constant(1, 0, 0))
-    graph.output('opacityMask', graph.sine(graph.time(), rate))
-    return { graph }
-  }
   const [a, b] = [cutting(3), cutting(5)]
   const held = sceneMaskProgramsOf(graphRastersOf([a]))
   const joined = sceneMaskProgramsOf(graphRastersOf([a, b]))

@@ -1,49 +1,22 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { COUNTS, type Counts } from '../capture/captureGpu.ts'
 import type { FrameRecord } from '../capture/frames.ts'
 import { emptyWork } from '../passes/passWorkHooks.ts'
 import { benchPasses, droppedPasses, passTotals } from '../passes/benchPasses.ts'
 import type { NotWhole } from '../capture/frameGpu.ts'
 import { countsPerFrame, passKey, passTimes, roundNumbers, spread } from './summary.ts'
 import { heldCell, heldEmpty, heldOf, heldText, programsOf } from './reportText.ts'
+import { countsOf, drawnFrame } from './report.fixture.ts'
 
-const counts = (submits: number) =>
-  ({ ...Object.fromEntries(COUNTS.map((key) => [key, 0])), submits }) as Counts
-
-const frame = (gpuMs: number, sample: FrameRecord['sample'] = null): FrameRecord => ({
-  drawn: true,
-  frame: null,
-  gpu: {
-    passes: [
-      {
-        label: 'Trillion3D temporal antialiasing',
-        kind: 'render',
-        ms: gpuMs,
-        spanMs: gpuMs,
-        gapMs: 0,
-        beginMs: 0,
-        state: 'ok',
-        dropped: null,
-        work: emptyWork(),
-      },
-    ],
-    unionMs: gpuMs,
-    gapMs: 0,
-    windowMs: gpuMs,
-    notWhole: null,
-  },
-  cpuMs: 2,
-  wallMs: gpuMs,
-  loopMs: 1,
-  counts: counts(1),
-  engineCpuMs: 1,
-  engineGpuMs: gpuMs - 1,
-  sample,
-  counters: {},
-  heldOn: null,
-  programs: [],
-})
+const TAA = { label: 'Trillion3D temporal antialiasing', kind: 'render' } as const
+const frame = (gpuMs: number, sample: FrameRecord['sample'] = null) =>
+  drawnFrame(gpuMs, TAA, {
+    cpuMs: 2,
+    counts: countsOf(1),
+    engineCpuMs: 1,
+    engineGpuMs: gpuMs - 1,
+    sample,
+  })
 
 /** The engine's sample of image `frameNumber`: its passes' own times, and the device's idle before
  *  it the engine published with it. */

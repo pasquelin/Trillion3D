@@ -1,3 +1,4 @@
+import { KEEP_ALPHA } from '../materials/surface/materialBlending.ts'
 import { wgslBlock } from '../../../math/src/wgsl/decl.ts'
 import { oncePerDevice } from '../gpu/core/oncePerDevice.ts'
 import { worldTableWgsl } from '../geometry/dag/worlds/worldTable.ts'
@@ -29,7 +30,7 @@ export const LAYER_MOTION_TARGET: GPUColorTargetState = {
   format: LAYER_MOTION_FORMAT,
   blend: {
     color: { operation: 'add', srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' },
-    alpha: { operation: 'add', srcFactor: 'zero', dstFactor: 'one' },
+    alpha: KEEP_ALPHA,
   },
 }
 

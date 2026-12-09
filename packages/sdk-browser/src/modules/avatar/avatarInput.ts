@@ -1,11 +1,11 @@
 import {
   ADVANCE_ARROW_KEYS,
   axisOf,
-  heldAny,
   STRAFE_ARROW_KEYS,
   trackKeys,
 } from '../../camera/controls/input.ts'
 import type { ControlBase } from '../../camera/controls/base.ts'
+import { readPedals } from '../../camera/controls/vehicleControls.ts'
 import { finite, type CharacterControlInput } from '../../camera/controls/characterGiven.ts'
 import type { VehicleInput } from '../../../../sdk-core/src/physics/vehicle/engine.ts'
 import type { Report } from './pageCalls.ts'
@@ -21,16 +21,6 @@ const AVATAR_KEYS = [STRAFE_ARROW_KEYS, ADVANCE_ARROW_KEYS, [JUMP], [CROUCH]]
 
 /** Every pedal let go. */
 const RELEASED: Readonly<VehicleInput> = { throttle: 0, brake: 0, steer: 0, handbrake: false }
-
-/** The pedals and the wheel the keys held ask for, as the vehicle controls read them
- *  (`vehicleControls.ts`): W or the up arrow the accelerator, S or the down arrow the brake, the
- *  side keys the wheel, Space the handbrake. */
-function readPedals(input: VehicleInput, keys: Set<string>) {
-  input.throttle = heldAny(keys, ADVANCE_ARROW_KEYS[0]) ? 1 : 0
-  input.brake = heldAny(keys, ADVANCE_ARROW_KEYS[1]) ? 1 : 0
-  input.steer = axisOf(keys, STRAFE_ARROW_KEYS[0], STRAFE_ARROW_KEYS[1])
-  input.handbrake = keys.has(JUMP)
-}
 
 /**
  * How the player's input reaches an avatar (`Avatar`): the keys each time they change, the game's input

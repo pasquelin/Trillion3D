@@ -3,6 +3,7 @@
 // one spike of 40 or 100 ms, a step of +30 % or a drift of ±20 %, played through the loop
 // (`paceGrid.fixture.ts`) and held to the rule (`paceGridRule.fixture.ts`), one table a family of
 // rules (`paceGridTable.fixture.ts`).
+import { drifting, evenly } from './cadence.fixture.ts'
 import { play } from './paceGrid.fixture.ts'
 import { createStage, type Load } from './paceGridStage.fixture.ts'
 import { holdingSchedules, unpaced, type Holding } from './paceGridOracle.fixture.ts'
@@ -52,8 +53,6 @@ const WOBBLE = 0.05,
 
 type Variant = 'steady' | 'wobble' | 'drift' | 'step' | 'spike 40' | 'spike 100'
 
-/** −1 to 1, spread evenly over the images: the golden ratio's turns. */
-const evenly = (i: number) => 2 * ((i * 0.618034) % 1) - 1
 /** A spike's GPU time, ms. */
 const spikeOf = (variant: Variant) => (variant === 'spike 40' ? 40 : 100)
 
@@ -65,8 +64,8 @@ function loadOf(variant: Variant, cost: number, { mean, sway }: Lead): Load {
   if (variant === 'step')
     return { gpu: (_, t) => (t < EVENT_MS ? cost : STEP * cost), lead: behind }
   if (variant === 'drift') {
-    const turn = (t: number) => (2 * Math.PI * Math.max(0, t - SETTLE_MS)) / DRIFT_MS
-    return { gpu: (_, t) => cost * (1 + DRIFT * Math.sin(turn(t))), lead: behind }
+    const drift = drifting(cost, SETTLE_MS, DRIFT, DRIFT_MS)
+    return { gpu: (_, t) => drift(t), lead: behind }
   }
   // The first frame begun at the event costs the spike.
   const spike = spikeOf(variant),

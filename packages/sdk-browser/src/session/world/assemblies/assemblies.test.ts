@@ -37,6 +37,11 @@ const world = (t: TestContext, named?: () => readonly Object3D[]) => {
     assemblies,
     calls,
     seats,
+    /** `placed` seated on row 0 of `stone`, as the batches seat it, then told the assemblies. */
+    seat(placed: Mesh, stone: Batch) {
+      seats.set(placed, { batch: stone, row: 0 })
+      assemblies.seated(placed, stone)
+    },
     advance(ms: number) {
       clock += ms
       t.mock.timers.tick(ms)
@@ -67,12 +72,11 @@ test('a placement whose batch keeps its roots joins a group and a frame is asked
 })
 
 test('a session without sourceResident merges nothing, even with quiet placements in one cell', (t) => {
-  const { assemblies, calls, seats, advance } = world(t)
+  const { assemblies, calls, advance, seat } = world(t)
   const stone = batch()
   for (const x of [0, 1]) {
     const placed = mesh(x)
-    seats.set(placed, { batch: stone, row: 0 })
-    assemblies.seated(placed, stone)
+    seat(placed, stone)
   }
   advance(2000)
   assert.equal(assemblies.step(undefined), false)
@@ -100,11 +104,10 @@ test('a node that moves once a mesh named a group is walked', (t) => {
 })
 
 test('a placement still waiting only waits again when it moves, its group read once quiet', (t) => {
-  const { assemblies, calls, seats, advance } = world(t)
+  const { assemblies, calls, advance, seat } = world(t)
   const placed = mesh(0, { traverse: (visit: (node: unknown) => void) => visit(placed) })
   const stone = batch()
-  seats.set(placed, { batch: stone, row: 0 })
-  assemblies.seated(placed, stone)
+  seat(placed, stone)
   assert.equal(calls.shown, 1)
   for (let frame = 0; frame < 9; frame++) {
     advance(100)
@@ -121,14 +124,13 @@ test('a placement still waiting only waits again when it moves, its group read o
 })
 
 test('a placement that waits leaves its group once quiet if it no longer names it', (t) => {
-  const { assemblies, calls, seats, advance } = world(t)
+  const { assemblies, calls, advance, seat } = world(t)
   const placed = mesh(0, {
     physics: new ObjectPhysics('static'),
     traverse: (visit: (node: unknown) => void) => visit(placed),
   })
   const stone = batch()
-  seats.set(placed, { batch: stone, row: 0 })
-  assemblies.seated(placed, stone)
+  seat(placed, stone)
   assemblies.moved(placed as unknown as Object3D)
   ;(placed as unknown as { physics: unknown }).physics = new ObjectPhysics('dynamic')
   advance(500)
@@ -171,13 +173,12 @@ test('a mesh seated again in the same batch, now a body the simulation moves, le
 })
 
 test('a cell whose request throws gives up and frees its build', async (t) => {
-  const { assemblies, calls, seats, advance } = world(t)
+  const { assemblies, calls, advance, seat } = world(t)
   const stone = batch()
   // Both at the origin: one cell.
   for (const x of [0, 0]) {
     const placed = mesh(x)
-    seats.set(placed, { batch: stone, row: 0 })
-    assemblies.seated(placed, stone)
+    seat(placed, stone)
   }
   // Its roots gone once it joined: the request reads none and throws.
   ;(stone.cut.runtime as { roots: unknown }).roots = undefined
@@ -198,11 +199,10 @@ test('a cell whose request throws gives up and frees its build', async (t) => {
 })
 
 test('a switch written on a placement, which tells no link, moves it to the group it names', (t) => {
-  const { assemblies, calls, seats } = world(t)
+  const { assemblies, calls, seat } = world(t)
   const placed = mesh(0, { index: 0 })
   const stone = batch()
-  seats.set(placed, { batch: stone, row: 0 })
-  assemblies.seated(placed, stone)
+  seat(placed, stone)
   assemblies.step(sourceResident)
   assert.equal(calls.shown, 1)
   assignOffsetSwitches(placed as never, { renderMarkedDepth: true })
@@ -222,11 +222,10 @@ test('a disposed world asks no frame again', (t) => {
 
 test('an object an outline names draws itself: its placements leave their group, and come back', (t) => {
   let named: Mesh[] = []
-  const { assemblies, calls, seats } = world(t, () => named)
+  const { assemblies, calls, seat } = world(t, () => named)
   const placed = mesh(0, { traverse: (visit: (node: unknown) => void) => visit(placed) })
   const stone = batch()
-  seats.set(placed, { batch: stone, row: 0 })
-  assemblies.seated(placed, stone)
+  seat(placed, stone)
   assert.equal(calls.shown, 1)
   named = [placed]
   assemblies.step(sourceResident)
@@ -238,7 +237,7 @@ test('an object an outline names draws itself: its placements leave their group,
 
 test('an object named, then destroyed before the next image, is walked no more: its placements left with it', (t) => {
   let named: Mesh[] = []
-  const { assemblies, seats } = world(t, () => named)
+  const { assemblies, seat } = world(t, () => named)
   const placed = mesh(0, {
     _alive: true,
     traverse(visit: (node: unknown) => void) {
@@ -248,8 +247,7 @@ test('an object named, then destroyed before the next image, is walked no more: 
     },
   })
   const stone = batch()
-  seats.set(placed, { batch: stone, row: 0 })
-  assemblies.seated(placed, stone)
+  seat(placed, stone)
   named = [placed]
   assemblies.step(sourceResident)
   // Destroyed in the task the image after it was named, its holder already letting it go.

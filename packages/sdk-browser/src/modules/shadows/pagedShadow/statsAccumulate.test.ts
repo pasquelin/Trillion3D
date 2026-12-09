@@ -30,20 +30,31 @@ test('a negative setting goes on, 0 does nothing', () => {
   assert.deepEqual(run(0, 2), ['idle', 'idle'])
 })
 
-test('setting back to 0 finishes a running accumulation', () => {
-  const state: PagedShadowAccumulation = { asked: 0, left: 0 }
-  assert.equal(accumulateStep(state, -1, false), 'copy')
-  assert.equal(accumulateStep(state, 0, true), 'finish')
-  assert.equal(accumulateStep(state, 0, false), 'idle')
-})
-
-test('a new value restarts the count', () => {
-  const state: PagedShadowAccumulation = { asked: 0, left: 0 }
-  assert.equal(accumulateStep(state, 1, false), 'copy')
-  assert.equal(accumulateStep(state, 1, true), 'finish')
-  assert.equal(accumulateStep(state, 2, false), 'copy')
-  assert.equal(accumulateStep(state, 2, true), 'copy')
-})
+// Each case: the steps of one accumulation, each its setting, whether it was running, and the step.
+for (const { name, steps } of [
+  {
+    name: 'setting back to 0 finishes a running accumulation',
+    steps: [
+      [-1, false, 'copy'],
+      [0, true, 'finish'],
+      [0, false, 'idle'],
+    ],
+  },
+  {
+    name: 'a new value restarts the count',
+    steps: [
+      [1, false, 'copy'],
+      [1, true, 'finish'],
+      [2, false, 'copy'],
+      [2, true, 'copy'],
+    ],
+  },
+] as const)
+  test(name, () => {
+    const state: PagedShadowAccumulation = { asked: 0, left: 0 }
+    for (const [setting, running, step] of steps)
+      assert.equal(accumulateStep(state, setting, running), step, `${setting} ${running}`)
+  })
 
 test('the stats have one name a word, and the CSV holds a line a frame', () => {
   assert.equal(PAGED_SHADOW_STAT_NAMES.length, PAGED_SHADOW_STATS_WORDS)

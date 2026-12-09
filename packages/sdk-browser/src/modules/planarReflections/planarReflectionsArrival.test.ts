@@ -9,6 +9,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   draw,
+  drawnNeverLoading,
   preparationWaiting,
   readWaitsForCode,
   servedFamily,
@@ -57,17 +58,10 @@ test('a scene that comes to hold a planar reflection draws on without the code, 
 
 test('a scene with no planar reflection runs its frames and never loads their code', async () => {
   const served = servedFamily('planarReflections', loadPlanarReflectionsCode)
-  served.open()
   const session = planarSession(false)
-  try {
-    await session.backend.prepare()
-    await draw(session.backend, 3)
-    assert.equal(served.tries(), 0, 'its family never loaded')
-    assert.deepEqual([session.views(), session.alive(), session.prefiltered()], [0, 0, 0])
-  } finally {
-    await session.close()
-    served.restore()
-  }
+  await drawnNeverLoading(served, session, () =>
+    assert.deepEqual([session.views(), session.alive(), session.prefiltered()], [0, 0, 0]),
+  )
 })
 
 test("the code's release gives back every mirrored view and all it holds; the close too", async () => {

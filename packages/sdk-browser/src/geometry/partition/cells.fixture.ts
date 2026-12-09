@@ -135,6 +135,27 @@ export async function settled(
   }
 }
 
+/** Frames of `cells` at `eye` till its plan rests, then three still ones: a cell placed after a
+ *  frame's plan is drawn as the next plan says, and the update keeps its key. */
+export async function rested(cells: PartitionCells, eye: ArrayLike<number>, port: PartitionIo) {
+  await settled(cells, eye, port, noBudget)
+  for (let frame = 0; frame < 3; frame++) cells.frame(eye, port, noBudget)
+}
+
+/** A frame's io lent to `cells` at `between`, the near cell's file held, and given back by
+ *  `giveBack`, held by the test through a weak reference alone: what the cells keep of it is all
+ *  that could keep it. */
+export async function lentTo(
+  { cells, bytes }: Awaited<ReturnType<typeof sizedWhole>>,
+  giveBack: (port: ReturnType<typeof io>['port']) => void = () => {},
+) {
+  const { port, held } = io(bytes)
+  held.add(cellUrl('near.json'))
+  await settled(cells, between, port, noBudget)
+  giveBack(port)
+  return new WeakRef(port)
+}
+
 type PartitionIo = Parameters<PartitionCells['frame']>[1]
 
 /** `partition` opened with rows for every node, its first camera at `eye` — by default reaching nothing. */
@@ -187,6 +208,14 @@ export const between = [2600, 0, 0]
 export const noBudget = { admits: () => true, spend() {} }
 /** The address of the cell file `name`. */
 export const cellUrl = (name: string) => `${BASE}${name}`
+/** A world DAG's cells as a frame tells them, which draws nothing: the cut decides what draws.
+ *  `own` stands in for any of its members. */
+export const cutStandIn = (own: object = {}) =>
+  ({
+    ...{ activated() {}, hlodEnabled() {}, solo: () => false },
+    ...{ blockingLoad() {}, fileShown: () => false },
+    ...own,
+  }) as never
 
 /** A partition whose main grid reaches 1 000 and HLOD 0 grid 3 500, both cell files held, and the
  *  eye it is seen from at x = 2 000, looking ahead: both cells, 1 997 and 3 000 away, lie in the

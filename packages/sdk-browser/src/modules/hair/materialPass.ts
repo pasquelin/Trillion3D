@@ -1,5 +1,5 @@
+import { pipelineGroup } from '../../gpu/core/computeBindings.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
-import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
 import { MATERIAL_WGSL, SAMPLE_COVERAGE_WGSL } from './materialWgsl.ts'
 import { boundGroups } from '../../gpu/bind/boundGroups.ts'
@@ -33,30 +33,29 @@ export function materialPipelines(device: GPUDevice, sorted: boolean) {
 export function materialBinds(view: GPUBuffer, image: GPUBuffer) {
   return {
     nodes: boundGroups<HairNodes, undefined, undefined>(1, (device, pipeline, nodes) =>
-      device.createBindGroup({
-        layout: pipeline.getBindGroupLayout(1),
-        entries: sequentialEntries([
+      pipelineGroup(
+        device,
+        pipeline,
+        [
           { buffer: view },
           { buffer: nodes.nodeVis },
           { buffer: nodes.nodeCoord },
           { buffer: nodes.nodeCounter },
           { buffer: nodes.nodeData },
-        ]),
-      }),
+        ],
+        1,
+      ),
     ),
     coverage: boundGroups<HairTiles, GPUTextureView, HairNodes>(
       1,
       (device, pipeline, tiles, index, nodes) =>
-        device.createBindGroup({
-          layout: pipeline.getBindGroupLayout(0),
-          entries: sequentialEntries([
-            { buffer: image },
-            { buffer: tiles.counts },
-            { buffer: tiles.data },
-            index,
-            { buffer: nodes.nodeData },
-          ]),
-        }),
+        pipelineGroup(device, pipeline, [
+          { buffer: image },
+          { buffer: tiles.counts },
+          { buffer: tiles.data },
+          index,
+          { buffer: nodes.nodeData },
+        ]),
     ),
   }
 }

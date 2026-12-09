@@ -12,26 +12,10 @@ import {
   timerStep,
   weightedPerfIndex,
 } from './hardwareBenchmark.ts'
-import {
-  adapterKey,
-  keptRecord,
-  keptResult,
-  resultLevels,
-  type HardwareBenchmarkResult,
-} from './benchmarkResult.ts'
+import { adapterKey, keptRecord, keptResult, resultLevels } from './benchmarkResult.ts'
 import { runCpuMethod } from './benchmarkProcessor.ts'
 import { seriesValue } from './benchmarkSeries.ts'
-
-/** A result of indices `cpu` and `gpu`. */
-const benchmarkResult = (cpu: number | null, gpu: number | null): HardwareBenchmarkResult => ({
-  cpuIndex: cpu,
-  gpuIndex: gpu,
-  cpuSteps: [],
-  gpuSteps: [],
-  workScale: 10,
-  gpuWorkScale: 10,
-  gpuMultiplier: 1,
-})
+import { benchmarkResult } from './benchmarkResult.fixture.ts'
 
 const levelsAt = (gpu: number, cpu: number | null = 200) => resultLevels(benchmarkResult(cpu, gpu))!
 

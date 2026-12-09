@@ -14,13 +14,12 @@ import {
 } from '../../kit/device/enginePageProof.ts'
 import { SIZE, type Captured } from './worldReadyPage.ts'
 import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
+import { rgbAt } from '../rgba.fixture.ts'
 
 type Images = Record<'empty' | 'boxed' | 'joined' | 'beside', Captured>
 
 /** The pixel at `x`, `y` of an image of `SIZE`, its three colour channels. */
-const at = ({ body }: Captured, x: number, y: number) => [
-  ...body.subarray((y * SIZE.width + x) * 4, (y * SIZE.width + x) * 4 + 3),
-]
+const at = ({ body }: Captured, x: number, y: number) => rgbAt(body, SIZE.width, x, y)
 /** The largest channel gap between two pixels. */
 const apart = (a: number[], b: number[]) => maxOf(a.map((value, c) => Math.abs(value - b[c]!)))
 /** Where the box lies, in the middle, and the sphere, to its right. */

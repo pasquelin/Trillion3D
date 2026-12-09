@@ -1,32 +1,51 @@
 // A failed import of the engine's code judged as a read is: the network's waits at its origin's
 // gate, an origin that answers sends it again once, a module's own fault ends it at once, and each
 // browser's words for a failed fetch are told from a module's own error.
-import test from 'node:test'
+import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import type { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { onDemand } from './onDemand.ts'
 import { link } from '../../geometry/cluster/connectivity.ts'
 import { outcome, server } from '../../geometry/cluster/checked.fixture.ts'
 import { fetchFailed } from './onDemand.fixture.ts'
+import { hungAddress } from '../../geometry/cluster/hungAddress.fixture.ts'
 
-test('an import that fails once while its origin answers goes again at once, as a read does', async (t) => {
-  const url = 'https://blip.example/dist/trillion3d-effectCode-X.js'
-  const { run, probes } = server(t, [200])
-  let imports = 0
+/** The family `name` loaded over an origin answering `answers`, its import throwing what `fails`
+ *  gives its attempt, counted from 1 — its module where it gives nothing —, led `ms` till it is
+ *  done: the load's outcome, the imports tried, the probes sent and what the world was told. */
+async function loadedFamily(
+  t: TestContext,
+  name: string,
+  fails: (attempt: number) => unknown,
+  { answers = [200], ms = 1_000 }: { answers?: Parameters<typeof server>[1]; ms?: number } = {},
+) {
+  const { run, probes } = server(t, answers)
+  const imports = { count: 0 }
   const told: EngineError[] = []
   const code = onDemand(
-    'effects',
+    name,
     async () => {
-      if (++imports === 1) throw fetchFailed(url)
-      return { name: 'effects' }
+      const error = fails(++imports.count)
+      if (error) throw error
+      return { name }
     },
     (error) => told.push(error),
   )
   const loaded = outcome(code.load())
-  await run(1_000, () => loaded.done)
+  await run(ms, () => loaded.done)
+  return { code, loaded, imports, probes, told }
+}
+
+test('an import that fails once while its origin answers goes again at once, as a read does', async (t) => {
+  const url = 'https://blip.example/dist/trillion3d-effectCode-X.js'
+  const { code, loaded, imports, probes, told } = await loadedFamily(
+    t,
+    'effects',
+    (attempt) => attempt === 1 && fetchFailed(url),
+  )
   assert.deepEqual(loaded.value, { name: 'effects' })
   assert.deepEqual(
-    [imports, code.arrived, told, probes.length],
+    [imports.count, code.arrived, told, probes.length],
     [2, true, [], 2],
     'its address and its origin probed together',
   )
@@ -59,49 +78,70 @@ test('a chunk the network fails waits at its origin’s gate, the world told, an
 
 test('a chunk its origin serves but whose import fails again is FAMILY_LOAD_FAILED, never waited on', async (t) => {
   const url = 'https://absent.example/dist/trillion3d-guideCode-X.js'
-  const { run } = server(t, [404])
-  let imports = 0
-  const told: EngineError[] = []
-  const code = onDemand(
-    'guides',
-    () => (imports++, Promise.reject(fetchFailed(url))),
-    (error) => told.push(error),
-  )
-  const loaded = outcome(code.load())
-  await run(1_000, () => loaded.done)
+  const { loaded, imports, told } = await loadedFamily(t, 'guides', () => fetchFailed(url), {
+    answers: [404],
+  })
   assert.match(String(loaded.error), /T3D-E090 FAMILY_LOAD_FAILED: the guides family did not load/)
-  assert.deepEqual([imports, told.length, link.waits()], [2, 1, undefined])
+  assert.deepEqual([imports.count, told.length, link.waits()], [2, 1, undefined])
 })
 
-test('a module that fails as it evaluates is FAMILY_LOAD_FAILED at once, nothing probed', async (t) => {
-  const { run, probes } = server(t, [200])
-  let imports = 0
-  const code = onDemand(
-    'decals',
-    () => (imports++, Promise.reject(new SyntaxError('Unexpected token'))),
-    () => {},
-  )
-  const loaded = outcome(code.load())
-  await run(10, () => loaded.done)
-  assert.match(
-    String(loaded.error),
-    /FAMILY_LOAD_FAILED: the decals family did not load: SyntaxError/,
-  )
-  assert.deepEqual([imports, probes.length], [1, 0])
-})
+/** A module's own fault, thrown as it evaluates: its family, its error, how long it is led, and
+ *  how it is refused. */
+const OWN_FAULTS = [
+  {
+    name: 'a module that fails as it evaluates is FAMILY_LOAD_FAILED at once, nothing probed',
+    family: 'decals',
+    error: () => new SyntaxError('Unexpected token'),
+    ms: 10,
+    refused: /FAMILY_LOAD_FAILED: the decals family did not load: SyntaxError/,
+  },
+  {
+    name: 'a TypeError in other words than an import’s is the module’s own, thrown as it evaluates: refused at once, nothing probed',
+    family: 'cinematics',
+    error: () => new TypeError('camera.cine is not a function'),
+    ms: 1_000,
+    refused: /FAMILY_LOAD_FAILED: the cinematics family .*not a function/,
+  },
+]
+
+for (const { name, family, error, ms, refused } of OWN_FAULTS)
+  test(name, async (t) => {
+    const { loaded, imports, probes } = await loadedFamily(t, family, error, { ms })
+    assert.match(String(loaded.error), refused)
+    assert.deepEqual([imports.count, probes.length], [1, 0])
+  })
+
+/** Each browser's words for an import whose fetch failed, naming no address: judged at the chunks'
+ *  origin, which answers, so the import goes again. */
+const FAILED_FETCH_WORDS = [
+  {
+    name: 'Safari’s words for an import that failed name no address: judged at the chunks’ origin',
+    family: 'audio',
+    words: 'Importing a module script failed.',
+  },
+  {
+    name: 'Firefox’s words naming no address are an import’s failed fetch too',
+    family: 'page audio',
+    words: 'error loading dynamically imported module',
+  },
+]
+
+for (const { name, family, words } of FAILED_FETCH_WORDS)
+  test(name, async (t) => {
+    const { loaded, imports, probes } = await loadedFamily(
+      t,
+      family,
+      (attempt) => attempt === 1 && new TypeError(words),
+    )
+    assert.deepEqual([loaded.value, imports.count, probes.length], [{ name: family }, 2, 1])
+  })
 
 test(
   'a chunk whose address is silent while its origin answers is judged within a second, never after its probe’s whole wait',
   { timeout: 10_000 },
   async (t) => {
     const url = 'https://silent.example/dist/trillion3d-markCode-X.js'
-    t.mock.method(globalThis, 'fetch', (asked: string, init: RequestInit = {}) =>
-      String(asked).startsWith(url)
-        ? new Promise((_, reject) =>
-            init.signal?.addEventListener('abort', () => reject(new TypeError('Failed to fetch'))),
-          )
-        : Promise.resolve(new Response(null)),
-    )
+    hungAddress(t, url)
     let imports = 0
     const code = onDemand(
       'tyre marks',
@@ -116,49 +156,3 @@ test(
     assert.ok(performance.now() - began < 3_000, 'judged by its origin’s answer')
   },
 )
-
-test('a TypeError in other words than an import’s is the module’s own, thrown as it evaluates: refused at once, nothing probed', async (t) => {
-  const { run, probes } = server(t, [200])
-  let imports = 0
-  const code = onDemand(
-    'cinematics',
-    () => (imports++, Promise.reject(new TypeError('camera.cine is not a function'))),
-    () => {},
-  )
-  const loaded = outcome(code.load())
-  await run(1_000, () => loaded.done)
-  assert.match(String(loaded.error), /FAMILY_LOAD_FAILED: the cinematics family .*not a function/)
-  assert.deepEqual([imports, probes.length], [1, 0])
-})
-
-test('Safari’s words for an import that failed name no address: judged at the chunks’ origin', async (t) => {
-  const { run, probes } = server(t, [200])
-  let imports = 0
-  const code = onDemand(
-    'audio',
-    async () => {
-      if (++imports === 1) throw new TypeError('Importing a module script failed.')
-      return { name: 'audio' }
-    },
-    () => {},
-  )
-  const loaded = outcome(code.load())
-  await run(1_000, () => loaded.done)
-  assert.deepEqual([loaded.value, imports, probes.length], [{ name: 'audio' }, 2, 1])
-})
-
-test('Firefox’s words naming no address are an import’s failed fetch too', async (t) => {
-  const { run } = server(t, [200])
-  let imports = 0
-  const code = onDemand(
-    'page audio',
-    async () => {
-      if (++imports === 1) throw new TypeError('error loading dynamically imported module')
-      return { name: 'page audio' }
-    },
-    () => {},
-  )
-  const loaded = outcome(code.load())
-  await run(1_000, () => loaded.done)
-  assert.deepEqual([loaded.value, imports], [{ name: 'page audio' }, 2])
-})

@@ -11,12 +11,15 @@ import { VIRTUAL_TEXTURES_MODULE } from '../../../../sdk-core/src/modules/virtua
 import { MODULE_SETTING_FAMILIES } from '../../../../sdk-core/src/modules/settingFamilies.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { wantsFeedback } from '../../frame/prepare/feedbackVariant.ts'
-import { createWorldModules } from '../../session/world/worldModules.ts'
-import { createSlotLife } from '../../session/world/slotLife.ts'
-import { standInWorld } from '../../session/world/standInSession.fixture.ts'
 import { followVirtualTextures } from './follow/engine.ts'
 import { texturesStream } from './session/engine.ts'
 import { createVirtualTexturesGate } from './world/engine.ts'
+import {
+  openedOffFollowed,
+  wordFollowed,
+  wordTurnsGate,
+} from '../../session/world/slotWorld.fixture.ts'
+import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 /** A runtime under the world's word `gate` whose scene wears one colour texture, its seat letting go
  *  of what it asked (`held`) and its programs writing the feedback or not (`writes`). */
@@ -33,8 +36,7 @@ const runtime = (gate: { drawn: boolean } | undefined, held = false, writes = fa
   }) as unknown as WebgpuPagesRuntime
 
 test('the virtual textures module is on by default, with no part; the texture filtering is no module’s', () => {
-  const { name, enabledByDefault, requires, parts } = VIRTUAL_TEXTURES_MODULE
-  assert.deepEqual([name, enabledByDefault, requires, parts], ['virtualTextures', true, [], []])
+  assert.deepEqual(declared(VIRTUAL_TEXTURES_MODULE), ['virtualTextures', true, [], []])
   assert.equal(
     MODULE_SETTING_FAMILIES.textureFiltering,
     undefined,
@@ -42,25 +44,8 @@ test('the virtual textures module is on by default, with no part; the texture fi
   )
 })
 
-test("the virtual textures' word turns their world's gate and tells the world; a session opened while off is told too", (t) => {
-  const gate = createVirtualTexturesGate()
-  const told: boolean[] = []
-  const life = createSlotLife(gate, (drawn) => void told.push(drawn))
-  const modules = createWorldModules({
-    canvas: {} as never,
-    changed: () => {},
-    lives: { virtualTextures: life },
-  })
-  t.after(() => modules.dispose())
-  const { enabled, by } = modules.page.state('virtualTextures')
-  assert.deepEqual([enabled, by, gate.drawn, told], [true, 'default', true, []])
-  modules.opened()
-  modules.page.set('virtualTextures', false)
-  modules.opened()
-  assert.deepEqual([gate.drawn, told], [false, [false, false]])
-  modules.page.set('virtualTextures', true)
-  assert.deepEqual([gate.drawn, told], [true, [false, false, true]])
-})
+test("the virtual textures' word turns their world's gate and tells the world; a session opened while off is told too", (t) =>
+  wordTurnsGate(t, 'virtualTextures'))
 
 test('off, a textured scene asks the programs of a scene that wears none; on or with no world, those that write the feedback', () => {
   const gate = createVirtualTexturesGate()
@@ -99,26 +84,8 @@ test('the stop has the session let go of what its seat asked, and answers whethe
   )
 })
 
-test("a world's word on the virtual textures has its open session follow it, no other module's release", (t) => {
-  const { world, told } = standInWorld(t)
-  t.after(() => world.dispose())
-  const said = told.said.length
-  world.modules.set('virtualTextures', false)
-  assert.deepEqual(told.said.slice(said), ['virtualTextures'], 'the stop followed, nothing else')
-  const frames = told.frames
-  world.modules.set('virtualTextures', true)
-  assert.deepEqual(told.said.slice(said), ['virtualTextures', 'virtualTextures'], 'the start too')
-  assert.equal(told.frames, frames + 1, 'an image asked')
-})
+test("a world's word on the virtual textures has its open session follow it, no other module's release", (t) =>
+  wordFollowed(t, 'virtualTextures'))
 
-test('a session opened while the virtual textures are off and held nothing is asked no image', (t) => {
-  const { world, told, opened } = standInWorld(t, { open: false })
-  t.after(() => world.dispose())
-  told.held = false
-  const said = told.said.length
-  world.modules.set('virtualTextures', false)
-  opened()
-  // The modules off by default (the path tracing, the sampled lighting) are told as it opens too.
-  const followed = told.said.slice(said).filter((name) => name === 'virtualTextures')
-  assert.deepEqual([followed.length, told.frames], [1, 0])
-})
+test('a session opened while the virtual textures are off and held nothing is asked no image', (t) =>
+  openedOffFollowed(t, 'virtualTextures'))

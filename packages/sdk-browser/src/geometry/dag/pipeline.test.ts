@@ -6,6 +6,7 @@ import { dagWorkLayout } from './shader/floorWgsl.ts'
 import { validationScope } from '../../gpu/core/errorScope.ts'
 import type { CameraFrames, DagGroup } from './cameraFrames.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { layoutEntriesOf } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 
 test("the cut's pipeline is built with every creation under a scope, its groups included", async () => {
   const { device } = fakeDevice({ strictScopes: true })
@@ -24,9 +25,10 @@ test("the cut's pipeline is built with every creation under a scope, its groups 
     bindGroup: (layout: GPUBindGroupLayout) =>
       device.createBindGroup({
         layout,
-        entries: [...(layout as unknown as { entries: GPUBindGroupLayoutEntry[] }).entries].map(
-          ({ binding }) => ({ binding, resource: {} as GPUBindingResource }),
-        ),
+        entries: layoutEntriesOf(layout).map(({ binding }) => ({
+          binding,
+          resource: {} as GPUBindingResource,
+        })),
       }),
   } as unknown as CameraFrames
   const built = await createDagPipeline(

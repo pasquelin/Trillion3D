@@ -1,4 +1,20 @@
 use super::*;
+use trillion3d_math::scalar::real::Real;
+
+/// Whether `found` holds as many numbers as `wanted`, each nearer its own than `within`.
+pub(crate) fn close<T: Real + PartialOrd>(found: &[T], wanted: &[T], within: T) -> bool {
+    found.len() == wanted.len()
+        && found
+            .iter()
+            .zip(wanted)
+            .all(|(&a, &b)| (a - b).abs() < within)
+}
+
+/// Do two normals look alike to the millionth?
+pub(crate) fn alike_normals(found: [f32; 3], wanted: [f32; 3]) -> bool {
+    close(&found, &wanted, 1e-6)
+}
+
 pub(super) fn fixture() -> (PathBuf, Options) {
     fixture_named("mesh.gltf", "mesh.bin")
 }
@@ -214,6 +230,24 @@ pub(super) fn write_gltf(options: &Options, gltf: &Value, bin: Option<&[u8]>) ->
     let manifest_bytes = serde_json::to_vec(&manifest).expect("encode");
     fs::write(&manifest_path, &manifest_bytes).expect("write");
     manifest_bytes
+}
+/// `gltf` wearing `material` on its one primitive, its texture 0 the image file `image`.
+pub(super) fn wear(gltf: &mut Value, image: &str, material: Value) {
+    gltf["images"] = json!([{ "uri": image }]);
+    gltf["textures"] = json!([{"source":0}]);
+    gltf["materials"] = json!([material]);
+    gltf["meshes"][0]["primitives"][0]["material"] = json!(0);
+}
+/// The fixture, its glTF changed by `edit`, compiled: the answer, or the refusal. Its throwaway root
+/// is erased.
+pub(super) fn compile_edited(edit: impl FnOnce(&mut Value)) -> crate::Result<Value> {
+    let (root, options) = fixture();
+    let mut gltf = read_gltf(&options);
+    edit(&mut gltf);
+    write_gltf(&options, &gltf, None);
+    let compiled = compile(&options, |_| {});
+    fs::remove_dir_all(root).expect("cleanup");
+    compiled
 }
 /// The glTF the compiler copied into the cache slice it wrote under `key`.
 pub(super) fn written_gltf(options: &Options, key: &str) -> Value {

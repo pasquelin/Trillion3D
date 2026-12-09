@@ -132,22 +132,23 @@ mod tests {
         assert_ne!(laid[2], laid[4]);
     }
 
+    /// The square's texture coordinates changed by `change` lay out nothing.
+    fn lays_out_nothing(change: impl FnOnce(&mut Vec<[f32; 2]>)) {
+        let mut soup = square(0.0);
+        change(&mut soup.2);
+        assert!(lay_out(&view(&soup), 256).is_none());
+    }
+
     #[test]
     fn coordinates_without_area_give_no_layout() {
-        let mut soup = square(0.0);
-        soup.2 = vec![[0.0, 0.0]; 6];
-        let corners = view(&soup);
-        assert!(lay_out(&corners, 256).is_none());
+        lays_out_nothing(|uvs| *uvs = vec![[0.0, 0.0]; 6]);
     }
 
     #[test]
     fn an_area_that_is_not_a_number_gives_no_layout() {
         // A coordinate past the floats: the charts' lengths overflow, their area is no number,
         // and every chart would "fit" at the origin.
-        let mut soup = square(0.0);
-        soup.2[2] = [f32::INFINITY, 1.0];
-        let corners = view(&soup);
-        assert!(lay_out(&corners, 256).is_none());
+        lays_out_nothing(|uvs| uvs[2] = [f32::INFINITY, 1.0]);
     }
 
     #[test]
@@ -156,11 +157,6 @@ mod tests {
         // past the single-precision floats. Left to the search, its scale starts at zero, every
         // chart collapses to a point and "fits", and the first set is lost without a number
         // wrong in it.
-        let mut soup = square(0.0);
-        soup.2
-            .iter_mut()
-            .for_each(|uv| *uv = uv.map(|x| x * 1.0e20));
-        let corners = view(&soup);
-        assert!(lay_out(&corners, 256).is_none());
+        lays_out_nothing(|uvs| uvs.iter_mut().for_each(|uv| *uv = uv.map(|x| x * 1.0e20)));
     }
 }

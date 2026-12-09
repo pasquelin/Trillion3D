@@ -7,24 +7,20 @@
 //! the transform glTF's `KHR_texture_transform` names; its rows read from the last, as the plain
 //! material reads the image turned upside down; a normal map. What no plain material shows — a
 //! place in the world, a mask, an opacity — is held to what the runtime computes (`drawn`).
+use super::square::{laid, piece, square_at, CORNERS};
 use super::{baked, Baked, Read};
-use crate::hlod::flatten::bake::sources::{Library, Piece, Sources};
+use crate::hlod::flatten::bake::sources::{Library, Sources};
 use crate::hlod::flatten::bake::Maps;
 pub(super) use crate::tests::graphs::{apart, library, write};
 use crate::tests::graphs::{tinted, SIDE};
 use serde_json::{json, Value};
 use std::fs;
-use trillion3d_page_codec::encode::Attribute;
-use trillion3d_page_codec::{FLAG_NORMAL, FLAG_UV};
 mod drawn;
 
 /// The side of the entry's tile, in texels: an image's (`SIDE`) over the floor's two periods along
 /// `u` and one and a half along `v`, eight and six of its texels a tile's texel — minified, its
 /// levels read.
 pub(super) const SIZE: usize = 16;
-/// A floor, `x` along `u` and `y` along `v`: its corners and triangles, its normal up.
-const CORNERS: [[f32; 2]; 4] = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
-const INDICES: [u32; 6] = [0, 1, 2, 0, 2, 3];
 
 /// The normal map `bumps.png` at `x`, `y`: leaning along both axes, by turns.
 fn bumps(x: u32, y: u32) -> [u8; 4] {
@@ -40,35 +36,12 @@ pub(super) fn floor(
     (span, place): ([f32; 2], [f32; 3]),
     maps: Maps,
 ) -> Baked {
-    let positions: Vec<f32> = (CORNERS.iter())
-        .flat_map(|&[x, y]| [x + place[0], y + place[1], place[2]])
-        .collect();
-    let uv: Vec<f32> = (CORNERS.iter())
+    let uv = (CORNERS.iter())
         .flat_map(|&[u, v]| [u * span[0], v * span[1]])
         .collect();
-    let carried = [
-        Attribute {
-            flag: FLAG_UV,
-            width: 2,
-            values: uv,
-        },
-        Attribute {
-            flag: FLAG_NORMAL,
-            width: 3,
-            values: [0.0, 0.0, 1.0].repeat(4),
-        },
-    ];
-    let piece = Piece {
-        material: Some(material),
-        positions: &positions,
-        carried: &carried,
-        indices: &INDICES,
-    };
-    let laid: Vec<[[f64; 2]; 3]> = (INDICES.as_chunks::<3>().0.iter())
-        .map(|t| t.map(|v| CORNERS[v as usize].map(f64::from)))
-        .collect();
-    let sources = Sources::of(&[piece], library);
-    baked(Read::Own(&sources), &laid, (SIZE, maps), library).expect("the bake")
+    let floor = square_at(place, uv);
+    let sources = Sources::of(&[piece(material, &floor)], library);
+    baked(Read::Own(&sources), &laid(), (SIZE, maps), library).expect("the bake")
 }
 
 /// The images `b` holds of the four a merged entry bakes here: base colour, normal, metal-roughness,

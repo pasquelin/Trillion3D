@@ -4,12 +4,13 @@ import assert from 'node:assert/strict'
 // on the track's layer over the model's own animation, held still (`timeScale` 0), its time and
 // its weight written each frame; a paused sequence asks no frame, and its seek asks one.
 import { animation } from '../animation/family.ts'
-import { Mixer, advanceMixers, richUpdate } from '../animation/mixer.ts'
+import { Mixer, advanceMixers } from '../animation/mixer.ts'
 import { installRich } from '../animation/mixerRich.ts'
 import { viewScene } from '../animation/mixerHold.ts'
 import { advanceSequences } from '../animation/sequenceSteps.ts'
 import { Object3D } from '../object/object3d.ts'
 import { createSequence } from './sequenceTracks.ts'
+import { walkedBy } from '../animation/kit.fixture.ts'
 import type { AnimationSection } from './sequenceTypes.ts'
 
 installRich()
@@ -97,13 +98,7 @@ test('a sequence made again and again on one model, each disposed, leaves its mi
       tracks: [{ kind: 'animation', mixer, sections: [section] }],
     })
     sequence.seek(1)
-    const write = richUpdate.write!
-    richUpdate.write = (on, actions, ...rest) => (
-      walked.add(actions.length),
-      write(on, actions, ...rest)
-    )
-    mixer.update(0)
-    richUpdate.write = write
+    walkedBy(() => mixer.update(0), walked)
     sequence.dispose()
   }
   assert.deepEqual([...walked], [2], 'its own action and the one section, never more')

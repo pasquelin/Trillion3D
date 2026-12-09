@@ -12,11 +12,10 @@ import assert from 'node:assert/strict'
 import { AUTO_EXPOSURE_MODULE } from '../../../../sdk-core/src/modules/autoExposure/descriptor.ts'
 import { MODULE_SETTING_FAMILIES } from '../../../../sdk-core/src/modules/settingFamilies.ts'
 import { settingsWritten } from '../../../../sdk-core/src/contracts/settingRules.ts'
-import { createWorldModules } from '../../session/world/worldModules.ts'
-import { createSlotLife } from '../../session/world/slotLife.ts'
 import type { EngineContext } from '../../session/engine/types.ts'
 import {
   draw,
+  drawnAskingNone,
   litSession,
   preparationWaiting,
   servedFamily,
@@ -30,6 +29,9 @@ import { image, metersOf, readyDevice, viewOf } from '../../post/exposure/exposu
 import { AUTO_EXPOSURE_SLOT } from './engine.ts'
 import { loadAutoExposureCode } from './kit.fixture.ts'
 import { createAutoExposureGate } from './world/engine.ts'
+import { openedAfterStop, slotWorld, wordTurnsGate } from '../../session/world/slotWorld.fixture.ts'
+import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 type Session = ReturnType<typeof litSession>
 /** A buffer or a texture the device made, as its label and size tell it. */
@@ -39,84 +41,37 @@ type Made = { label?: string; size?: unknown }
  *  buffers and the readback's staging buffers (`Trillion3D exposure …`), the basic method's image
  *  and the mask's texture (`Trillion3D exposure`); not the meter's exposure buffer, which a held
  *  exposure writes and the composition copies from. */
-const measureHeld = ({ label, size }: Made) =>
+const measureHeld = (label: string | undefined, { size }: Made) =>
   !!label?.startsWith('Trillion3D exposure') && !(label === METER_LABEL && size === EXPOSURE_BYTES)
 
-/** The resources of `gpu`, made and not destroyed, that `kept` says. */
-const aliveOf = (
-  gpu: { buffers: readonly Made[]; textures: readonly Made[]; destroyed: readonly object[] },
-  kept: (made: Made) => boolean,
-) => [...gpu.buffers, ...gpu.textures].filter((made) => kept(made) && !gpu.destroyed.includes(made))
-
 /** The measure's resources `session`'s device holds. */
-const alive = ({ gpu }: Session) => aliveOf(gpu, measureHeld).length
+const alive = ({ gpu }: Session) => madeAlive(gpu, measureHeld).length
 
 /** The meter's exposure buffers `session`'s device holds. */
 const exposureBuffers = ({ gpu }: Session) =>
-  aliveOf(gpu, ({ label, size }) => label === METER_LABEL && size === EXPOSURE_BYTES).length
+  madeAlive(gpu, (label, { size }: Made) => label === METER_LABEL && size === EXPOSURE_BYTES).length
 
 /** The measure's compute passes `session` recorded: one a measured image. */
 const measures = ({ gpu }: Session) =>
   gpu.commands.filter((command) => command === 'compute Trillion3D exposure').length
 
-/** The lit quad opened with `context` under a world's gate on its exposure, its modules over the
- *  automatic exposure's life (`createSlotLife`) told as a world tells its open session — on, its
- *  views drawn again; off, what it holds given back —, the family served by the test, its gate
- *  open unless `closed`. */
+/** The lit quad opened with `context` under a world's gate on its exposure (`slotWorld`), the
+ *  family served by the test, its gate open unless `closed`. */
 function exposureWorld(t: TestContext, context: Partial<EngineContext> = {}, closed = false) {
   const served = servedFamily('autoExposure', loadAutoExposureCode)
   if (!closed) served.open()
-  const gate = createAutoExposureGate()
-  const released: boolean[] = []
-  let session: Session | undefined
-  const life = createSlotLife(gate, (on) => {
-    if (on) session?.backend.passSlotStarted()
-    else if (session) released.push(session.backend.releasePassSlot('autoExposure'))
-  })
-  const modules = createWorldModules({
-    canvas: {} as never,
-    changed: () => {},
-    lives: { autoExposure: life },
-  })
-  t.after(async () => {
-    modules.dispose()
-    await session?.close()
-    served.restore()
-  })
-  /** The session the world opens now, told it opened (`WorldModules.opened`). */
-  const open = () => {
-    const opened = (session = litSession({ ...context, autoExposureGate: gate }))
-    modules.opened()
-    return opened
-  }
-  return { served, gate, released, modules, open }
+  return slotWorld(t, 'autoExposure', served, (gate) =>
+    litSession({ ...context, autoExposureGate: gate }),
+  )
 }
 
 test('the automatic exposure module is on by default, with no part; the exposure settings are no module’s', () => {
-  const { name, enabledByDefault, requires, parts } = AUTO_EXPOSURE_MODULE
-  assert.deepEqual([name, enabledByDefault, requires, parts], ['autoExposure', true, [], []])
+  assert.deepEqual(declared(AUTO_EXPOSURE_MODULE), ['autoExposure', true, [], []])
   assert.equal(MODULE_SETTING_FAMILIES.exposure, undefined)
 })
 
-test('its word turns its world’s gate and tells the world; a session opened while off is told too', (t) => {
-  const gate = createAutoExposureGate()
-  const told: boolean[] = []
-  const life = createSlotLife(gate, (drawn) => void told.push(drawn))
-  const modules = createWorldModules({
-    canvas: {} as never,
-    changed: () => {},
-    lives: { autoExposure: life },
-  })
-  t.after(() => modules.dispose())
-  const { enabled, by } = modules.page.state('autoExposure')
-  assert.deepEqual([enabled, by, gate.drawn, told], [true, 'default', true, []])
-  modules.opened()
-  modules.page.set('autoExposure', false)
-  modules.opened()
-  assert.deepEqual([gate.drawn, told], [false, [false, false]])
-  modules.page.set('autoExposure', true)
-  assert.deepEqual([gate.drawn, told], [true, [false, false, true]])
-})
+test('its word turns its world’s gate and tells the world; a session opened while off is told too', (t) =>
+  wordTurnsGate(t, 'autoExposure'))
 
 test('off, an automatic exposure is held as the manual method holds it, to the word, and nothing is measured', async () => {
   const gate = createAutoExposureGate()
@@ -153,7 +108,7 @@ test('off, an automatic exposure is held as the manual method holds it, to the w
     return new Float32Array(view.data.buffer, view.data.byteOffset + EXPOSURE_AT, 1)[0]
   }
   assert.equal(scaleOf(turned), scaleOf(manual), 'the composition shows the same scale')
-  assert.equal(aliveOf(turned, measureHeld).length, 0, 'no measure made')
+  assert.equal(madeAlive(turned, measureHeld).length, 0, 'no measure made')
 })
 
 test('the row wants the measure of a view that may meter it: none of a raw view, nor of the unlit view a host asks', async () => {
@@ -208,12 +163,8 @@ test('on: measured; off: all its views hold given back, none measured, the expos
 
 test('a session opened after the stop is told so, asks no code and measures nothing from its first image', async (t) => {
   const world = exposureWorld(t)
-  world.modules.page.set('autoExposure', false)
-  const session = world.open()
-  assert.deepEqual(world.released, [false], 'told as it opened, holding nothing yet')
-  await session.backend.prepare()
-  await draw(session.backend, 3)
-  assert.equal(world.served.asked(), 0, 'its family never asked')
+  const session = openedAfterStop(world, 'autoExposure')
+  await drawnAskingNone(world.served, session)
   assert.deepEqual([measures(session), alive(session)], [0, 0])
   assert.ok(preExposureOf(session.rt).held, 'its exposure held from the first image')
 })
@@ -223,9 +174,7 @@ test('the module on, the manual method set: nothing asked nor measured; the sett
   const world = exposureWorld(t, { exposureMethod: 'manual' } as Partial<EngineContext>)
   const session = world.open()
   assert.equal(world.gate.drawn, true, 'the module runs')
-  await session.backend.prepare()
-  await draw(session.backend, 3)
-  assert.equal(world.served.asked(), 0, 'its family never asked')
+  await drawnAskingNone(world.served, session)
   assert.deepEqual([measures(session), alive(session)], [0, 0])
   // The setting written back to the histogram, as the world's registry writes a session's context.
   Object.assign(session.rt.context, { exposureMethod: 'histogram' })

@@ -52,9 +52,5 @@ pub(super) fn factors(material: &Value, path: &[&str]) -> Vec<f64> {
 }
 
 pub(super) fn close(found: &[f64], wanted: &[f64]) -> bool {
-    found.len() == wanted.len()
-        && found
-            .iter()
-            .zip(wanted)
-            .all(|(one, other)| (one - other).abs() < 1e-6)
+    crate::tests::base::close(found, wanted, 1e-6)
 }

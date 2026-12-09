@@ -8,6 +8,7 @@
 import type { WrapMode } from '../../../packages/sdk-core/src/texture/contract.ts'
 import { fromUnorm8 } from '../../../packages/math/src/color/color.ts'
 import { clamp, mix, wrap } from '../../../packages/math/src/scalar/reals.ts'
+import { patternBytes } from '../../kit/device/patternImage.ts'
 
 /** The three host wrap modes, by name. */
 const MODES: [string, WrapMode][] = [
@@ -99,13 +100,8 @@ export const SIZES: [number, number][] = [
 
 /** A texture's RGBA bytes, every component of every texel distinct: texel (x, y) is red 20 + 40x,
  *  green 20 + 40y, alpha 10 + 10·rank. */
-export function textureBytes(width: number, height: number) {
-  const data = new Uint8Array(width * height * 4)
-  for (let y = 0; y < height; y++)
-    for (let x = 0; x < width; x++)
-      data.set([20 + 40 * x, 20 + 40 * y, 0, 10 + 10 * (y * width + x)], (y * width + x) * 4)
-  return data
-}
+export const textureBytes = (width: number, height: number) =>
+  patternBytes(width, height, (x, y) => [20 + 40 * x, 20 + 40 * y, 0, 10 + 10 * (y * width + x)])
 
 /** One addressing case: a coordinate on the probed axis, the other fixed, and the rule's texel. */
 export interface AddressingCase {

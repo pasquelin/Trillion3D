@@ -16,7 +16,6 @@
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 import { grown, restRegions, wakeOf } from './wake.ts'
 import { apartByRegion, foldAfter, leftOver, type AfterFold } from './ghostReading.ts'
-import { toleranceWords } from './tolerance.ts'
 import {
   capture,
   drawFrame,
@@ -26,6 +25,7 @@ import {
   sequencesOf,
 } from './ghostWorld.ts'
 import {
+  readingHead,
   apartCount,
   boundsOf,
   HOLD_WITHIN,
@@ -108,19 +108,10 @@ async function playTwins(ask: PlayAsk, rt: WebgpuPagesRuntime, twins: Twins) {
   const { moving, stop } = await twinsInMotion(ask, twins, walk, bounds, worst)
   const stopped = await twinsAfter(ask, twins, walk, bounds, stop, worst)
   walk.written()
-  const { scale, forget, streak } = bounds
   return {
     reading: {
       law: 'twin' as const,
-      motion: ask.name,
-      speed: ask.speed,
-      cadence: ask.cadence,
-      instants: ask.instants,
-      frames: walk.frames,
-      scale,
-      forget,
-      streak,
-      tolerance: toleranceWords(bounds.tolerance),
+      ...readingHead(ask, walk, bounds),
       startHeld: bothRest.holds,
       parted: twins.parted(),
       moving,

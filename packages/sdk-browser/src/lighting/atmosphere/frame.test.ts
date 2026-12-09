@@ -2,6 +2,7 @@
 // above the air (the planet and its air are then seen from outside), not pulled under the top.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { near } from '../../../../math/src/float/near.fixture.ts'
 import { validateSceneAtmosphere } from '../../../../sdk-core/src/scene/core/atmosphere.ts'
 import { coefficientsOf } from '../../../../sdk-core/src/scene/core/atmosphereOptics.ts'
 import { AIR_RAY_WGSL } from './airRayWgsl.ts'
@@ -105,11 +106,9 @@ test('the frame holds half an orthographic view’s height as the raise of its p
     )
     return Array.from(out.slice(FRAME_LAYOUT.at.lift, FRAME_LAYOUT.at.lift + 4))
   }
-  const near = (got: number[], want: number[]) =>
-    got.forEach((c, i) => assert.ok(Math.abs(c - want[i]) < 1e-3, `${got} vs ${want}`))
-  near(lift(0, orthographicInverse(2000)), [0, 1000, 0, 0])
-  near(lift(0, orthographicInverse(2000, 0.7)), [0, 1000, 0, 0])
-  near(lift(1, orthographicInverse(2000)), [0, 0, 0, 0])
+  near(lift(0, orthographicInverse(2000)), [0, 1000, 0, 0], 'the raise of the first ray', 1e-3)
+  near(lift(0, orthographicInverse(2000, 0.7)), [0, 1000, 0, 0], 'the same, the view tilted', 1e-3)
+  near(lift(1, orthographicInverse(2000)), [0, 0, 0, 0], 'none for the second', 1e-3)
 })
 
 test('the programs add the frame’s raise to an orthographic ray, and unproject nothing to find it', () => {

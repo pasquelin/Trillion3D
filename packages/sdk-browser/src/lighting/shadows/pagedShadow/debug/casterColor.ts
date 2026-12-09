@@ -1,7 +1,7 @@
+import { pipelineGroup } from '../../../../gpu/core/computeBindings.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import {
   drawScreenPass,
-  screenPassGroup,
   screenPassPipeline,
   screenPassReady,
 } from '../../../../diagnostic/see/screenPass.ts'
@@ -56,7 +56,7 @@ export function encodeShadowCasterColor(
   if (!block) params.set(device, (block = uniformBuffer(device, PASS, 16)))
   device.queue.writeBuffer(block, 0, new Float32Array([...gpu.displaySize, 0, 0]))
   drawScreenPass(encoder, PASS, made, gpu.displayView, [
-    screenPassGroup(device, made, [
+    pipelineGroup(device, made, [
       { buffer: block },
       vis.visView,
       { buffer: vis.pageTable },

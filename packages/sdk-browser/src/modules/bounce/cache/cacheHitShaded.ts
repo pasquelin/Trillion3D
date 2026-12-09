@@ -38,7 +38,7 @@ import {
   cacheLitSceneLayout,
   type CacheLitKernels,
 } from './cacheHitShadedKernels.ts'
-import type { CacheWiring, Queued } from './cacheGroups.ts'
+import { cacheProbeInputs, type CacheWiring, type Queued } from './cacheGroups.ts'
 import type { CacheStorage, TraceAtlas } from './cacheStorage.ts'
 import { tracedCacheMaker } from './cacheKernels.ts'
 import { CACHE_TILE_SIDE } from '../../../lighting/bounce/cache/cacheLayout.ts'
@@ -203,14 +203,6 @@ const litLists = (lit: LitListResources) => ({
   litRadiance: wholeBuffer(lit.radiance),
 })
 
-/** The cache's grid, queue, table and parameters every pass of its hit shading binds. */
-const cacheProbes = (wiring: CacheWiring, s: CacheStorage) => ({
-  grid: wholeBuffer(wiring.grid),
-  queue: wholeBuffer(wiring.queue),
-  table: wiring.table,
-  params: wholeBuffer(s.params),
-})
-
 /** The groups of the probe cache's hit shading over the resources of an image, `scene` the scene trace's. */
 function cacheHitShadedGroups(
   device: GPUDevice,
@@ -227,7 +219,7 @@ function cacheHitShadedGroups(
   const group = (layout: GPUBindGroupLayout, entries: GPUBindGroupEntry[]) =>
     device.createBindGroup({ layout, entries })
   const lists = litLists(lit)
-  const probes = cacheProbes(wiring, s)
+  const probes = cacheProbeInputs(wiring, s)
   const ownBindings = { ...B, ...O }
   return {
     scene,

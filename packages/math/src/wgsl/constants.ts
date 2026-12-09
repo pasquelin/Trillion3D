@@ -6,6 +6,7 @@ import {
   FINITE_SENTINEL as FINITE,
   FLOAT32_MAX as F32_MAX,
   FLOAT32_MIN_NORMAL as F32_MIN_NORMAL,
+  GOLDEN_ANGLE as GOLDEN,
   HALF_MAX as HALF,
   PLASTIC_STEP_X,
   PLASTIC_STEP_Y,
@@ -38,6 +39,9 @@ export const INVERSE_TWO_PI = f32Const('INVERSE_TWO_PI', 1 / TAU)
 
 /** The uniform phase function's normalisation, 1/(4π): the light of a sphere's one steradian. */
 export const INVERSE_FOUR_PI = f32Const('INVERSE_FOUR_PI', 1 / (2 * TAU))
+
+/** The golden angle, the turn between two taps of a spiral (`GOLDEN_ANGLE`, `../constants.ts`). */
+export const GOLDEN_ANGLE = f32Const('GOLDEN_ANGLE', GOLDEN)
 
 /** The greatest finite `f32`: an empty range's low bound, a miss's distance. */
 export const FLOAT32_MAX = f32Const('FLOAT32_MAX', F32_MAX)

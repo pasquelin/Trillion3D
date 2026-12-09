@@ -5,6 +5,7 @@
 // from the side the image shows it on.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { halfView } from '../clouds/materialEntries.fixture.ts'
 import { gatedDevice } from '../../../lighting/deferred/gatedDevice.fixture.ts'
 import { COPY_CODE, COPY_LAYOUT, COPY_PANORAMA_ENTRY } from './copyWgsl.ts'
 import { createCopyWords } from './captureCopy.ts'
@@ -22,13 +23,9 @@ test('a picture turned about the up axis is copied turned: each face’s block c
   made.copyPanorama.ask()
   await land()
   const view = () =>
-    device
-      .createTexture({
-        size: { width: 4, height: 4 },
-        format: 'rgba16float',
-        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT,
-      })
-      .createView()
+    halfView(device, {
+      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT,
+    })
   const copy = device.createBuffer({
     size: BLOCK_STRIDE * CUBE_FACES,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,

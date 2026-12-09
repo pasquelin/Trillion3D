@@ -6,10 +6,10 @@ import {
   GLASS_STACK_WALL_Z,
   glassStackBlended,
   glassStackPlinth,
-  glassStackPut,
   glassStackTransmissive,
   type GlassStackKit,
 } from './glassStackGallery.ts'
+import { placed } from './room.ts'
 import { glassStackBottle } from './glassStackVessels.ts'
 
 /** A mirror's thickness, metres; the face of the wall's mirror along z, its slab's centre 5 cm off
@@ -31,26 +31,21 @@ const mirrorOf = ({ engine }: GlassStackKit, width: number, height: number) =>
 export function glassStackMirrors(kit: GlassStackKit, x: number) {
   const { geometry, material, object } = kit.engine
   const { scene } = kit.world
-  const wall = glassStackPut(scene, mirrorOf(kit, 3.4, 2.4), [x, 1.4, GLASS_STACK_WALL_Z + 0.05])
+  const wall = placed(scene, mirrorOf(kit, 3.4, 2.4), [x, 1.4, GLASS_STACK_WALL_Z + 0.05])
   wall.name = 'glassStack.mirror'
-  glassStackPut(scene, mirrorOf(kit, 1.2, 1.8), [x + 1.9, 0.95, 0.9], [0, -0.75, 0])
+  placed(scene, mirrorOf(kit, 1.2, 1.8), [x + 1.9, 0.95, 0.9], [0, -0.75, 0])
   glassStackPlinth(kit, x - 0.9, 0)
   const ball = glassStackTransmissive(material, { thickness: 0.5, inside: '#cfe8ff', reach: 1 })
-  glassStackPut(scene, object.mesh(geometry.sphere(0.25, 64, 32), ball), [x - 0.9, 0.75, 0])
+  placed(scene, object.mesh(geometry.sphere(0.25, 64, 32), ball), [x - 0.9, 0.75, 0])
   const pane = glassStackBlended(material, '#bf5af2', 0.4)
-  glassStackPut(
-    scene,
-    object.mesh(geometry.box(0.8, 1.1, 0.01), pane),
-    [x + 0.1, 0.6, 0.5],
-    [0, 0.5, 0],
-  )
+  placed(scene, object.mesh(geometry.box(0.8, 1.1, 0.01), pane), [x + 0.1, 0.6, 0.5], [0, 0.5, 0])
   const amber = glassStackTransmissive(material, {
     tint: '#ffd9a0',
     thickness: 0.2,
     inside: '#c06000',
     reach: 0.3,
   })
-  glassStackPut(scene, object.mesh(glassStackBottle(geometry, 2), amber), [x + 0.9, 0, 0.2])
+  placed(scene, object.mesh(glassStackBottle(geometry, 2), amber), [x + 0.9, 0, 0.2])
 }
 
 /** The glowing bars' colours and their strength: far over the white of the sunlit wall, so they
@@ -80,8 +75,8 @@ export function glassStackGlow(kit: GlassStackKit, x: number) {
       emissiveIntensity: GLOW_STRENGTH,
     })
     const at = x - 1.6 + k * 0.7
-    glassStackPut(scene, object.mesh(bar, glow), [at, 0.85, -0.9])
-    glassStackPut(scene, object.mesh(cover, covers[k]!), [at, 0.5, -0.4])
+    placed(scene, object.mesh(bar, glow), [at, 0.85, -0.9])
+    placed(scene, object.mesh(cover, covers[k]!), [at, 0.5, -0.4])
   }
   const lampAt = [x + 1.3, 1.0, -0.6] as const
   const bulb = material.meshStandard({
@@ -89,16 +84,14 @@ export function glassStackGlow(kit: GlassStackKit, x: number) {
     emissive: '#fff2d6',
     emissiveIntensity: 40,
   })
-  const filament = glassStackPut(scene, object.mesh(geometry.sphere(0.05, 24, 12), bulb), [
-    ...lampAt,
-  ])
+  const filament = placed(scene, object.mesh(geometry.sphere(0.05, 24, 12), bulb), [...lampAt])
   const globe = glassStackTransmissive(material, { thickness: 0.004, side: 'double' })
   globe.twoSidedPasses = true
-  const shell = glassStackPut(scene, object.mesh(geometry.sphere(0.2, 48, 24), globe), [...lampAt])
+  const shell = placed(scene, object.mesh(geometry.sphere(0.2, 48, 24), globe), [...lampAt])
   // The bulb and its globe stand in the lamp's light: they cast none, or the lamp lights nothing.
   filament.castShadow = shell.castShadow = false
   const clear = glassStackTransmissive(material, { thickness: 0.02 })
-  glassStackPut(scene, object.mesh(geometry.box(0.9, 1.1, 0.02), clear), [x + 1.3, 0.85, 0])
+  placed(scene, object.mesh(geometry.box(0.9, 1.1, 0.02), clear), [x + 1.3, 0.85, 0])
   const lamp = light.point({
     color: '#fff2d6',
     intensity: 30,

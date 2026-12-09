@@ -3,7 +3,6 @@
 // the view, the same for every pixel; a temporally jittered view's through the pixel the jitter moved,
 // which the temporal pass resolves as the surfaces'; a planar reflection's mirrored with its camera.
 import test from 'node:test'
-import assert from 'node:assert/strict'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../../materials/texture/shaderRunMatrix.fixture.ts'
 import { invertMatrix4 } from '../../../../../math/src/matrix/matrix4Inverse.ts'
@@ -13,6 +12,8 @@ import {
   perspectiveProjection,
 } from '../../../../../math/src/projection/camera.ts'
 import { BACKDROP_CODE } from './backdropWgsl.ts'
+import { near } from '../../../../../math/src/float/near.fixture.ts'
+import { translation } from '../../../../../math/src/matrix/matrix4.fixture.ts'
 
 /** A 4 × 4 image, the eye at the origin looking down −z through `viewProj`. */
 function rayOf(viewProj: Float64Array, perspective = true) {
@@ -32,19 +33,18 @@ function rayOf(viewProj: Float64Array, perspective = true) {
 }
 
 const perspective = () => perspectiveProjection(new Float64Array(16), 90, 1, 0.1, 1)
-const near = (got: number[], want: number[], what: string) =>
-  want.forEach((c, i) => assert.ok(Math.abs(got[i]! - c) < 1e-6, `${what}: ${got} vs ${want}`))
+const close = (got: number[], want: number[], what: string) => near(got, want, what, 1e-6)
 
 test('a perspective view’s pixel reads the picture along its own ray from the eye', () => {
   const { backdropDir, backdropUv } = rayOf(perspective())
-  near(backdropDir([2, 2]), [0, 0, -1], 'the centre looks down the view')
+  close(backdropDir([2, 2]), [0, 0, -1], 'the centre looks down the view')
   const corner = 1 / Math.sqrt(3)
-  near(backdropDir([0, 0]), [-corner, corner, -corner], 'the top left corner')
+  close(backdropDir([0, 0]), [-corner, corner, -corner], 'the top left corner')
   // The long-lat mapping: the centre ahead of a camera not turned (−z), u growing to its right.
-  near(backdropUv([0, 0, -1]), [0.5, 0.5], 'the centre, ahead')
-  near(backdropUv([1, 0, 0]), [0.75, 0.5], 'a quarter turn to the right')
+  close(backdropUv([0, 0, -1]), [0.5, 0.5], 'the centre, ahead')
+  close(backdropUv([1, 0, 0]), [0.75, 0.5], 'a quarter turn to the right')
   // Straight up is the picture's top row, whatever its column: every column meets at the pole.
-  near(backdropUv([0, 1, 0]).slice(1), [1], 'its top row straight up')
+  close(backdropUv([0, 1, 0]).slice(1), [1], 'its top row straight up')
 })
 
 test('an orthographic view’s pixels all read the picture along the view', () => {
@@ -55,14 +55,14 @@ test('an orthographic view’s pixels all read the picture along the view', () =
     [2, 2],
     [3.5, 0.5],
   ])
-    near(backdropDir(pixel), [0, 0, -1], `pixel ${pixel}`)
+    close(backdropDir(pixel), [0, 0, -1], `pixel ${pixel}`)
 })
 
 test('a jittered view reads at its pixel the ray the jitter moved it to', () => {
   // Half a pixel to the right, as the temporal pass offsets an image: x' = x + j·w in clip space.
-  const jitter = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0.25, 0, 0, 1])
+  const jitter = translation(0.25)
   const jittered = multiplyMatrix4(new Float64Array(16), jitter, perspective())
-  near(
+  close(
     rayOf(jittered).backdropDir([2, 2]),
     rayOf(perspective()).backdropDir([1.5, 2]),
     'a quarter of the device width is half a pixel of four',
@@ -74,5 +74,5 @@ test('a planar reflection’s view reads the picture mirrored with its camera', 
   const mirror = new Float64Array([1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
   const mirrored = multiplyMatrix4(new Float64Array(16), perspective(), mirror)
   const seen = rayOf(perspective()).backdropDir([0.5, 0.5])
-  near(rayOf(mirrored).backdropDir([0.5, 0.5]), [seen[0]!, -seen[1]!, seen[2]!], 'turned over')
+  close(rayOf(mirrored).backdropDir([0.5, 0.5]), [seen[0]!, -seen[1]!, seen[2]!], 'turned over')
 })

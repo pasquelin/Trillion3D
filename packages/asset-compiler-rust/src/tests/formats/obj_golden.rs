@@ -17,25 +17,22 @@ const RULE: &str = "The driver yields what the library declares and counts the r
 #[test]
 fn the_obj_fixture_compiles_to_its_golden_expected_json() {
     let dir = golden_dir("obj");
-    let run = compile_golden_source(&fixture(&dir), "obj-tiny");
-    assert_eq!(
-        digest(&run),
-        golden_expected(&dir),
-        "fixture obj: compiled output diverges from expected.json"
-    );
+    assert_golden(&dir, compiled(&dir));
 }
 
 #[test]
 #[ignore = "writes into tests/fixtures/formats/; rerun by hand, and its diff is re-read"]
 fn regenerate_the_obj_fixture() {
     let dir = golden_dir("obj");
-    let run = compile_golden_source(&fixture(&dir), "obj-tiny");
-    write_expected(&dir, digest(&run), CASE, RULE);
+    write_expected(&dir, compiled(&dir), CASE, RULE);
 }
 
-/// The tiny fixture file.
-fn fixture(dir: &Path) -> PathBuf {
-    dir.join("tiny").join("scene.obj")
+/// What the golden fixes of the tiny fixture, compiled.
+fn compiled(dir: &Path) -> Value {
+    digest(&compile_golden_source(
+        &dir.join("tiny").join("scene.obj"),
+        "obj-tiny",
+    ))
 }
 
 /// Per-file record, without its timings: a golden fixes a scene, never a clock.
