@@ -399,9 +399,16 @@ export function traceGroups(
   layouts: TraceLayouts,
   inputs: TraceInputs,
 ) {
-  const { device, targetView, resolvedView, depthView, grids, trace, front, census } = reflection
+  const { trace } = reflection
   recordGroupInputs(reflection, stages, inputs)
   if (!trace.identity.moved() && trace.groups) return trace.groups
+  return (trace.groups = buildTraceGroups(reflection, layouts, inputs))
+}
+
+/** The bind groups of `reflection`'s trace over `inputs` on `layouts`, made anew: the depth kept,
+ *  the opaque surface's, the front's and each closure's past the first. */
+function buildTraceGroups(reflection: TraceResources, layouts: TraceLayouts, inputs: TraceInputs) {
+  const { device, targetView, resolvedView, depthView, grids, front, census } = reflection
   // What a ray reads of the scene, the scene stage's; the movers' list, the meshes' fields stage's and the accumulation's.
   const scene: Named = {
     lights: { buffer: inputs.lights },
@@ -422,7 +429,7 @@ export function traceGroups(
     layerMotion: inputs.layerMotion,
     depth: depthView,
   }
-  return (trace.groups = {
+  return {
     // The kernel that keeps this image's depth for the next image's hits (`../../../lighting/reflections/past.ts`).
     keepDepth: device.createBindGroup({
       layout: layouts.keepDepth,
@@ -452,5 +459,5 @@ export function traceGroups(
         })
       )
     }),
-  })
+  }
 }
