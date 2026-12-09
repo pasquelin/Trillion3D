@@ -3,7 +3,7 @@ import {
   oncePerDeviceOverPrograms,
   sceneMaskKey,
 } from '../../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
-import { startedComputeStages } from '../../../gpu/core/computeStages.ts'
+import { startedComputeStagesOver } from '../../../gpu/core/computeStages.ts'
 import type { LandingGate } from '../../../lighting/deferred/compileLedger.ts'
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
@@ -26,13 +26,7 @@ function started<E extends string>(
   code: string,
   entries: readonly E[],
 ) {
-  const stages = startedComputeStages(
-    device,
-    label,
-    device.createPipelineLayout({ bindGroupLayouts: groups }),
-    device.createShaderModule({ label, code }),
-    entries,
-  )
+  const stages = startedComputeStagesOver(device, label, groups, code, entries)
   return {
     layouts: groups,
     get ready() {
