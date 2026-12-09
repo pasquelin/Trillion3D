@@ -10,7 +10,7 @@ import { geometry } from '../../../../../sdk-core/src/world/geometry/index.ts'
 import { fixtureDrag } from '../../../camera/controls/controls.fixture.ts'
 import { buildTransformHandles } from './transformHandles.ts'
 import type { TransformStyle } from './transformStyle.ts'
-import { colourOf, extent, hover, near, radius, rig, unit } from './transform.fixture.ts'
+import { colourOf, extent, hover, near, radius, rig, riggedBox, unit } from './transform.fixture.ts'
 
 /** The parts of handles built at `style`, by the mode and the handle they drag. */
 const handles = (style: TransformStyle) => {
@@ -23,9 +23,7 @@ const handles = (style: TransformStyle) => {
  *  px: its pose after, and whether the orbit heard the press instead. */
 function dragged(style: TransformStyle, mode: 'translate' | 'scale', x: number, y: number) {
   return (dx: number, dy: number) => {
-    const { surface, camera, gizmo } = rig({ x: 0, y: 0, z: 0 }, style)
-    const box = object.mesh(geometry.box(1, 1, 1))
-    gizmo.setMode(mode).attach(box)
+    const { surface, camera, box } = riggedBox(style, mode)
     fixtureDrag(surface, dx, dy, { clientX: x, clientY: y })
     return { box, orbited: camera.position.x !== 0 }
   }
@@ -111,11 +109,4 @@ test('a plane square lit lights itself and the two axes it moves along, never th
   assert.deepEqual(shown(), [0xffff00, 0xffff00, 0xffff00, 0x0000ff], 'xy, x and y lit; z not')
   hover(surface, 10, 10)
   assert.deepEqual(shown(), [0x0000ff, 0xff0000, 0x00ff00, 0x0000ff], 'each its own colour back')
-})
-
-test('a flag that is no boolean is refused by name', () => {
-  for (const style of [{ bothSides: 'true' }, { scalePlanes: 1 }])
-    assert.throws(() => buildTransformHandles(style as unknown as TransformStyle), {
-      code: 'INVALID_TRANSFORM_HANDLES',
-    })
 })

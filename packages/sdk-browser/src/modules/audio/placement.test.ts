@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import type { Sound } from '../../../../sdk-core/src/modules/audio/sound.ts'
-import { audioWorld, pageContext } from './audioWorld.fixture.ts'
+import { audioWorld, loopingAt, pageContext } from './audioWorld.fixture.ts'
 import { seconds, writes, type FakeContext } from './fakeAudio.fixture.ts'
 
 const close = (actual: number, expected: number, what: string) =>
@@ -49,11 +49,7 @@ test("a sound on a node is placed in the listener's frame at each frame, the pag
 
 test('a field written between two frames while the camera moved leaves every sound heard again at the frame', async () => {
   const world = audioWorld()
-  const [left, right] = [-4, 4].map((x) => {
-    const sound = object.sound(seconds(4), { loop: true })
-    sound.position.set(x, 0, 0)
-    return sound
-  })
+  const [left, right] = [-4, 4].map((x) => loopingAt([x, 0, 0]))
   world.add(left, right)
   await world.settled()
   world.frame()
@@ -78,8 +74,7 @@ test("the listener can be a node, the camera's place then not read", async () =>
 
 test('the level is the volume times what the shape and its falloff leave', async () => {
   const world = audioWorld()
-  const sound = object.sound(seconds(4), { loop: true, volume: 0.8 })
-  sound.position.set(0, 0, -22)
+  const sound = loopingAt([0, 0, -22], { volume: 0.8 })
   world.add(sound)
   await world.settled()
   world.frame()
@@ -100,11 +95,7 @@ test('a frame where nothing moved reads no settings and writes no parameter', as
     { falloffDistance: 50 },
     { get: (on, key) => (reads++, Reflect.get(on, key)) },
   )
-  const sounds = Array.from({ length: 8 }, (_, k) => {
-    const sound = object.sound(seconds(4), { loop: true, attenuation })
-    sound.position.set(k, 0, -10)
-    return sound
-  })
+  const sounds = Array.from({ length: 8 }, (_, k) => loopingAt([k, 0, -10], { attenuation }))
   for (const sound of sounds) world.add(sound)
   await world.settled()
   world.frame()
@@ -122,8 +113,7 @@ test('a frame where nothing moved reads no settings and writes no parameter', as
 
 test('a sound coming at the listener sounds higher, and back at its own pitch once still', async () => {
   const world = audioWorld()
-  const sound = object.sound(seconds(4), { loop: true, doppler: 1 })
-  sound.position.set(0, 0, -20)
+  const sound = loopingAt([0, 0, -20], { doppler: 1 })
   world.add(sound)
   await world.settled()
   const context = await pageContext()
@@ -142,8 +132,7 @@ test('a sound coming at the listener sounds higher, and back at its own pitch on
 test("a sound in the listener's focus is heard at its focus distance scale", async () => {
   const world = audioWorld()
   const focus = { radius: 0, falloffDistance: 20, focus: true, focusDistanceScale: 0.5 }
-  const sound = object.sound(seconds(4), { loop: true, attenuation: focus })
-  sound.position.set(0, 0, -10)
+  const sound = loopingAt([0, 0, -10], { attenuation: focus })
   world.add(sound)
   await world.settled()
   world.frame()

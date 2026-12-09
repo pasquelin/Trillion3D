@@ -4,13 +4,15 @@
 // (`fogArrival.test.ts`, `fogRelease.test.ts`, `fogModule.test.ts`).
 import { createSceneFogSphereStore } from '../../../../sdk-core/src/scene/fogSphere/store.ts'
 import type { SceneEnvironment } from '../../../../sdk-core/src/scene/core/environment.ts'
-import { draw, litSession } from '../../frame/slots/passSlot.fixture.ts'
+import { drawnUntil as sessionDrawnUntil, litSession } from '../../frame/slots/passSlot.fixture.ts'
 import { LIGHT_BUFFER_AT } from '../../frame/backend/state/lightBufferLayout.ts'
 import { FOG_SPHERE_SLOT } from '../../lighting/fog/localLayout.ts'
 import { HEIGHT_FOG_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import type { EngineContext } from '../../session/engine/types.ts'
 import type { FakeBuffer } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import { at, later } from './fogSphereView.fixture.ts'
+import { later } from './fogSphereView.fixture.ts'
+import { translationList } from '../../../../math/src/matrix/matrix4.fixture.ts'
+import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 
 /** The label of the buffer of the local volumes' lists over each tile (`useFogSphereTiles`), written
  *  here: an export of the renderer's that a fixture alone reads is dead (`check:unused`). */
@@ -37,7 +39,7 @@ export function fogSession(
   const volumes = createSceneFogSphereStore()
   const session = litSession({ ...context, sceneFogSphere: volumes })
   if (fog) session.rt.context.sceneLights!.setEnvironment({ exposure: 1, fog })
-  const add = () => void volumes.add({ id: 'a', matrix: at(0, 2, -12) })
+  const add = () => void volumes.add({ id: 'a', matrix: translationList(0, 2, -12) })
   if (volume) add()
   const { gpu } = session
   return {
@@ -47,14 +49,9 @@ export function fogSession(
      *  fog's code made the view's state, which only it makes. */
     published: () => session.rt.gpu.fogSphere?.plan.count,
     /** The buffers of the lists the device made and has not destroyed. */
-    liveTiles: () =>
-      gpu.buffers.filter((buffer) => buffer.label === TILES && !gpu.destroyed.includes(buffer))
-        .length,
+    liveTiles: () => madeAlive(gpu, TILES, gpu.buffers).length,
     /** The buffers and textures of the fog's code the device made and has not destroyed. */
-    held: () =>
-      [...gpu.buffers, ...gpu.textures].filter(
-        (made) => heldLabel(made.label) && !gpu.destroyed.includes(made),
-      ).length,
+    held: () => madeAlive(gpu, heldLabel).length,
     /** How many local volumes the light buffer's block holds (`FOG_SPHERE_SLOT.header`'s count),
      *  what the fog-laying programs walk; none before a buffer is made. */
     inBlock: () => {
@@ -69,12 +66,7 @@ export function fogSession(
   }
 }
 
-/** Images of `fog`'s session drawn, apart enough for what the frame asked off it to land, until
- *  `done` or fifty of them: whether `done` holds. */
-export async function drawnUntil(fog: ReturnType<typeof fogSession>, done: () => boolean) {
-  for (let image = 0; image < 50 && !done(); image++) {
-    await draw(fog.session.backend, 1)
-    await later()
-  }
-  return done()
-}
+/** Images of `fog`'s session drawn, apart enough (`later`) for what the frame asked off it to land,
+ *  until `done` or fifty of them: whether `done` holds. */
+export const drawnUntil = (fog: ReturnType<typeof fogSession>, done: () => boolean) =>
+  sessionDrawnUntil(fog.session, done, 50, later)

@@ -18,6 +18,7 @@ import {
   writeHairRasterParams,
 } from './rasterModes.ts'
 import { HAIR_THREADS_PER_SEGMENT, HAIR_TILE_CHUNK, hairThreadsPerSegment } from './rasterLimits.ts'
+import { lcgRandom } from '../../../../math/src/sequence/random.ts'
 
 const settings = (over: Partial<typeof HAIR_RASTER_DEFAULTS>) => ({
   ...HAIR_RASTER_DEFAULTS,
@@ -145,9 +146,6 @@ test('a group shares its threads among the segments of a tile scaled to the chun
     assert.ok(code.includes(`if(count<=${Math.floor(HAIR_TILE_CHUNK / t)}u){threads=${t}u;}`))
 })
 
-/** A pseudo-random generator, so a failure repeats. */
-const lcg = (seed: number) => () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32
-
 /** Whether every segment landed in each cell it reaches exactly once, and nowhere else, in tiles whose counts match their segments. */
 function assertBinned(
   segments: readonly BinSegment[],
@@ -176,7 +174,7 @@ function assertBinned(
 }
 
 test('the binning puts each segment in each cell it reaches, through batches, binners and chunk edges', () => {
-  const random = lcg(7)
+  const random = lcgRandom(7)
   const cellCount = 6
   // Many segments over few cells: a cell reaches several chunks, per binner.
   const segments = Array.from({ length: 1500 }, (_, id): BinSegment => ({
@@ -213,7 +211,7 @@ test('a tile past the room is dropped, with the segments bound for it, and nothi
 })
 
 test('the compaction merges the tiles of a cell into full ones without losing a segment', () => {
-  const random = lcg(11)
+  const random = lcgRandom(11)
   const segments = Array.from({ length: 2000 }, (_, id): BinSegment => ({
     id,
     cells: [Math.floor(random() * 3)],

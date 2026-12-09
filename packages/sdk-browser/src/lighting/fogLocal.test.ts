@@ -7,18 +7,15 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { near } from '../../../math/src/float/near.fixture.ts'
 import {
-  EYE,
   coverageOracle,
   localSlots,
   mediumOf,
   overOf,
   placed,
   planSettings,
+  toward,
 } from './fogLocalRun.fixture.ts'
 import type { Vec3 as V3 } from '../../../math/src/vector/vectorTuple.ts'
-
-/** The ray from the eye to the point `to`. */
-const toward = (to: V3): V3 => [to[0] - EYE[0], to[1] - EYE[1], to[2] - EYE[2]]
 
 test('the coverage of a volume along a ray: its radial and its height integrals, combined, over the stretch the sphere leaves', () => {
   const at: V3 = [0, 2, -10]

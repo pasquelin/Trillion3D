@@ -1,11 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { ownNameHits } from './check-own-names.ts'
-
-/** Each hit of `text` as its line and its term. */
-const found = (text: string) => ownNameHits('a.ts', text).map((hit) => [hit.line, hit.term])
-/** The terms of `text`'s hits, in order. */
-const termsOf = (text: string) => ownNameHits('a.ts', text).map((hit) => hit.term)
+import { found, termsOf } from './check-own-names.fixture.ts'
 
 test('a word is made of the letters of any script with case, a letter without case parts words', () => {
   // Cut at their accent, `reçue` and `conçue` read `ue`, the initials of a product.

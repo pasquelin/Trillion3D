@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { WaterExclusionVolume } from '../../../../sdk-core/src/world/object/waterExclusionVolume.ts'
 import { classifyWaterView, nearCornerDistance, type WaterFacts } from './waterView.ts'
+import { linked } from '../../session/world/linkedNode.fixture.ts'
 
 const underWater = (v: WaterFacts) => v.depth > 0
 
@@ -101,11 +102,7 @@ test('the near plane corner of a perspective camera', () => {
 
 // The exclusion volumes (`WaterExclusionVolume`): inside one that excludes a body, the camera is out of that body.
 /** A world: a root node with a link that hears everything and does nothing. */
-const world = () => {
-  const root = new Object3D()
-  root._link = { pose() {}, structure() {}, content() {}, posed() {} }
-  return root
-}
+const world = () => linked()
 /** The sea, hung under `root`. */
 const inSea = (root: Object3D) => {
   const body = sea()

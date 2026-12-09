@@ -1,6 +1,7 @@
 // The machines a bench run stands for. The GPU's speed stays this machine's: a profile sets what a
 // device grants — its display, its limits, its features — so a run shows what the engine does, and
 // whether it opens at all, on a device that grants no more than that.
+import { overridden } from '../../../tests/kit/device/reportingDevice.ts'
 import type { BenchDisplay } from '../page/dom.ts'
 
 /** The limits the WebGPU specification gives every device: what the most modest adapter grants. */
@@ -87,13 +88,5 @@ export function profiledAdapter(
       return Promise.reject(new TypeError(`features ${missing.join(', ')} off in the profile`))
     return adapter.requestDevice(descriptor).then((device) => (opened(device), device))
   }
-  return new Proxy(adapter, {
-    get(target, key) {
-      if (key === 'limits') return clamped
-      if (key === 'features') return features
-      if (key === 'requestDevice') return requestDevice
-      const value = Reflect.get(target, key, target)
-      return typeof value === 'function' ? value.bind(target) : value
-    },
-  })
+  return overridden(adapter, { limits: clamped, features, requestDevice })
 }

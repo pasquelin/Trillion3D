@@ -1,11 +1,10 @@
 // A world whose bounce module a test turns, the lit quad's session it opens with the bounce asked,
 // and what the session holds of the bounce: read by the module's test (`bounceModule.test.ts`).
 import type { TestContext } from 'node:test'
-import { createWorldModules } from '../../session/world/worldModules.ts'
-import { createSlotLife } from '../../session/world/slotLife.ts'
 import { draw, litSession, servedFamily, settleImages } from '../../frame/slots/passSlot.fixture.ts'
-import { createBounceGate } from './world/engine.ts'
+import { slotWorld } from '../../session/world/slotWorld.fixture.ts'
 import { loadBounceCode } from './kit.fixture.ts'
+import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 
 export type Session = ReturnType<typeof litSession>
 
@@ -29,51 +28,23 @@ const LABELS = [
 ]
 
 /** The lit quad's session opened with the bounce asked and `settings` over it, under a world's gate
- *  on its bounce, its modules over the bounce's life (`createSlotLife`) told as a world tells its open
- *  session — `session`, once opened: on, its views drawn again; off, what it holds given back —, the
- *  family served by the test behind its gate, `refusals` loads refused first (`servedFamily`). */
-export function bouncedWorld(t: TestContext, settings: Record<string, unknown> = {}, refusals = 0) {
-  const served = servedFamily('bounce', loadBounceCode, refusals)
-  const gate = createBounceGate()
-  const released: boolean[] = []
-  let session: Session | undefined
-  const life = createSlotLife(gate, (on) => {
-    if (on) session?.backend.passSlotStarted()
-    else if (session) released.push(session.backend.releasePassSlot('bounce'))
-  })
-  const modules = createWorldModules({
-    canvas: {} as never,
-    changed: () => {},
-    lives: { bounce: life },
-  })
-  t.after(() => {
-    modules.dispose()
-    session?.close()
-    served.restore()
-  })
-  /** The session the world opens now, told it opened (`WorldModules.opened`). */
-  const open = () => {
-    const opened = (session = litSession(
-      { bounce: true, ...settings, bounceGate: gate },
-      undefined,
-      ROOM,
-    ))
-    modules.opened()
-    return opened
-  }
-  return { served, gate, released, modules, open }
-}
+ *  on its bounce (`slotWorld`), the family served by the test behind its gate, `refusals` loads
+ *  refused first (`servedFamily`). */
+export const bouncedWorld = (
+  t: TestContext,
+  settings: Record<string, unknown> = {},
+  refusals = 0,
+) =>
+  slotWorld(t, 'bounce', servedFamily('bounce', loadBounceCode, refusals), (gate) =>
+    litSession({ bounce: true, ...settings, bounceGate: gate }, undefined, ROOM),
+  )
 
 /** What `session` holds of the bounce: its buffers and textures the bounce's code made and not
  *  destroyed, whether its probes are rigged, its view's view probes made, and its word on the
  *  bounce as its images read it. */
 export function held({ rt, gpu }: Session) {
   const alive = (made: readonly { label?: string }[]) =>
-    made.filter(
-      (resource) =>
-        LABELS.some((label) => resource.label?.startsWith(label)) &&
-        !gpu.destroyed.includes(resource),
-    ).length
+    madeAlive(gpu, (label) => LABELS.some((part) => label?.startsWith(part)), made).length
   return {
     resources: alive(gpu.buffers) + alive(gpu.textures),
     rigged: !!rt.bounce.probes,

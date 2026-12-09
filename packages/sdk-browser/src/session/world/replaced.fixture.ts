@@ -4,7 +4,7 @@
 // once it draws, never both, never neither.
 import type { TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { setImmediate as task } from 'node:timers/promises'
+import { setImmediate as task, setTimeout as pause } from 'node:timers/promises'
 import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
@@ -19,8 +19,6 @@ import { running, type World } from './restyle.fixture.ts'
 
 /** Frames led while the copy's work runs: far past a cut and a join on the mock device. */
 const FRAMES = 30
-
-const pause = (ms: number) => new Promise((settle) => setTimeout(settle, ms))
 
 /** How a frame draws a node: whole — every row of it live, every page resident —, in part — a row
  *  live, a page missing —, or not at all (`false`). */
@@ -266,4 +264,13 @@ export function slowRead(
     return held()
   }
   return { held, begun }
+}
+
+/** A page replacing `model` by `copy` one change a resolution: the copy added — as `scene.load`
+ *  adds the model it read —, the old one removed once that resolved, each read apart. */
+export async function eachReadApart(world: World, model: Object3D, copy: Object3D) {
+  world.scene.add(copy)
+  await task()
+  world.scene.remove(model)
+  await task()
 }

@@ -107,7 +107,7 @@ impl<'a> Carrying<'a> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use trillion3d_math::matrix::IDENTITY;
     use trillion3d_page_codec::FLAG_NORMAL;
@@ -133,7 +133,7 @@ mod tests {
     }
 
     /// A plan where the carrier (1, 0) takes one instance of each of the part primitives `parts`.
-    fn plan(parts: &[(usize, usize)]) -> AssemblyPlan {
+    pub(crate) fn plan(parts: &[(usize, usize)]) -> AssemblyPlan {
         let uses = (parts.iter().enumerate()).map(|(at, &part)| Use {
             at,
             part,

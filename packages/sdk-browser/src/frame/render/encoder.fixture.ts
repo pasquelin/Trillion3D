@@ -58,6 +58,20 @@ export function makerDevice(queue: 'takes' | 'refuses' | 'throws') {
   } as unknown as GPUDevice
 }
 
+/** A timer that counts the images it cancelled (`cancelled`), none of whose parts reached the
+ *  queue, every encoder sampled: `more` over its calls. */
+export function cancellingTimer(rt: ReturnType<typeof submitting>, more: object = {}) {
+  const count = { cancelled: 0 }
+  ;(rt.timing as { gpuTiming?: unknown }).gpuTiming = {
+    isSampled: () => true,
+    cancelUnsubmitted: () => void count.cancelled++,
+    markSubmitted: () => undefined,
+    hasSubmittedPart: () => false,
+    ...more,
+  }
+  return count
+}
+
 /** A timer whose calls are listed in `calls`; an encoder is sampled until the image is cancelled or closed. */
 export function listedTimer(
   rt: ReturnType<typeof submitting>,

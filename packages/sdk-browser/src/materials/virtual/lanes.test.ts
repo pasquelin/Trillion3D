@@ -5,14 +5,12 @@ import { PAGE_HEADER_WORDS, PAGE_SLOT_WORDS } from './page/pageTable.ts'
 import { tileLayout } from '../texture/tiles.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { poolEncoding } from '../texture/blockFormats.ts'
-import { textureDevice } from './textureDevice.fixture.ts'
+import { bytesTexture, textureDevice } from './textureDevice.fixture.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
 import { dictionaries } from '../../../../math/src/fastProperties.fixture.ts'
 
 installGpuGlobals()
-
-const empty = { levels: [], blocks: { bc7: [], astc: [], etc2: [] } }
 
 // Behaviour: an atlas opens one pool per lane its textures take, each texture's tiles and tail
 // in its lane's pool — a lossless chain beside a block one never shares a texture —, the tap of
@@ -24,10 +22,7 @@ test('each texture lives in the pool of its lane, and an empty lane has a stand-
   const { gpu, destroyed } = textureDevice()
   const layout = tileLayout(4096, 4096)
   const encoding = poolEncoding('bc7')
-  const textures = [
-    { layout, lane: 'rgba' as const, tap: 1, source: { kind: 'bytes' as const, tail: empty } },
-    { layout, lane: 'lossless' as const, tap: 0, source: { kind: 'bytes' as const, tail: empty } },
-  ]
+  const textures = [bytesTexture(layout, 'rgba' as const, 1), bytesTexture(layout)]
   const atlas = createWebgpuTileAtlas(gpu, {
     kind: 'data',
     encoding,
@@ -67,12 +62,8 @@ test('an appended texture opens its lane, pins its tail there and hands out new 
   const { gpu } = textureDevice()
   const layout = tileLayout(4096, 4096),
     queue = { writeTexture() {} } as never
-  const texture = (lane: 'rgba' | 'two-channel') => ({
-    layout,
-    lane,
-    tap: lane === 'rgba' ? 1 : 2,
-    source: { kind: 'bytes' as const, tail: empty },
-  })
+  const texture = (lane: 'rgba' | 'two-channel') =>
+    bytesTexture(layout, lane, lane === 'rgba' ? 1 : 2)
   const atlas = createWebgpuTileAtlas(gpu, {
     kind: 'data',
     encoding: poolEncoding('bc7'),
@@ -139,8 +130,8 @@ test('the colour atlas holds its half-float lane in its third binding', () => {
   const layout = tileLayout(4096, 4096)
   const encoding = poolEncoding('bc7')
   const textures = [
-    { layout, lane: 'hdr' as const, tap: 4, source: { kind: 'bytes' as const, tail: empty } },
-    { layout, lane: 'rgba' as const, tap: 1, source: { kind: 'bytes' as const, tail: empty } },
+    bytesTexture(layout, 'hdr' as const, 4),
+    bytesTexture(layout, 'rgba' as const, 1),
   ]
   const atlas = createWebgpuTileAtlas(gpu, {
     kind: 'color',

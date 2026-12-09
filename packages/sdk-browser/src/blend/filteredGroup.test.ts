@@ -4,7 +4,7 @@
 // object shadow's read and the sorting's verdict both —, never on one the device would refuse at the draw of a display-filtered layer.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { BACKEND } from '../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { BACKEND, layoutEntriesOf } from '../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuGlobals } from '../../../../tests/kit/fakeDevice/globals.ts'
 import { blendLayoutsFor } from './groupLayouts.ts'
@@ -28,7 +28,7 @@ test('a sixteen-texture device that sorts through the object shadow’s fold bin
     vis: { blendPipelines: { world: { exclusion: false, objectShadow: true, oit: true } } },
   } as unknown as WebgpuPagesRuntime
   // The entries every item shares (`blendEntries`), one a binding of the full layout: the group is read for its layout alone.
-  const full = (own.full as unknown as { entries: GPUBindGroupLayoutEntry[] }).entries
+  const full = layoutEntriesOf(own.full)
   blendGroupsOf(rt).identity.entries[0] = full.map(({ binding }) => ({
     binding,
     resource: {} as GPUBindingResource,

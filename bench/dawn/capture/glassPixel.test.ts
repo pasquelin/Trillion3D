@@ -21,15 +21,16 @@ import {
   surfaceLines,
   type Gate,
 } from './glassPixelReport.ts'
+import { asksPixel } from './instrument.fixture.ts'
 
 test('the glass pixel is asked by its display pixel, at the segments named', () => {
-  assert.deepEqual(readInstrument('glass-pixel:1745,210', 'still 00, still 03'), {
-    kind: 'glass-pixel',
-    pixel: [1745, 210],
-    at: ['still 00', 'still 03'],
-  })
-  for (const kind of ['glass-pixel', 'glass-pixel:1745', 'glass-pixel:1,2:3', 'glass-pixel:-1,2'])
-    assert.throws(() => readInstrument(kind, 'a'), /BENCH_INSTRUMENT/, kind)
+  asksPixel(
+    'glass-pixel',
+    [1745, 210],
+    'still 00, still 03',
+    ['still 00', 'still 03'],
+    ['glass-pixel', 'glass-pixel:1745', 'glass-pixel:1,2:3', 'glass-pixel:-1,2'],
+  )
   assert.throws(() => readInstrument('glass-pixel:1,2'), /--instrument glass-pixel reads at/)
   assert.equal(readInstrument('van-pose', 'a')?.kind, 'van-pose')
 })

@@ -4,8 +4,8 @@
 // has, no pictures made by code and no compiler run in the page.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { controls, pressControl } from '../controls.ts'
-import { dressed, freshPanels } from './charts.fixture.ts'
+import { pressControl } from '../controls.ts'
+import { panelled } from './charts.fixture.ts'
 import type { ChartWorld } from './chart.ts'
 import { fogShafts } from './fog-shafts.ts'
 import { FOG_SHAFTS_LAMPS_A_STEP, fogShaftsHash, fogShaftsHue } from './fogShaftsLamps.ts'
@@ -25,10 +25,8 @@ function countsOf(world: ChartWorld) {
 }
 
 /** The hall dressed, its controls told, the tour off at its first station. */
-async function hall(t: Parameters<typeof dressed>[0]) {
-  freshPanels(t)
-  const { world, dressed: chart } = await dressed(t, fogShafts)
-  controls(fogShafts.controls!, chart.onChange)
+async function hall(t: Parameters<typeof panelled>[0]) {
+  const { world } = await panelled(t, fogShafts)
   pressControl('tour', false)
   return world
 }

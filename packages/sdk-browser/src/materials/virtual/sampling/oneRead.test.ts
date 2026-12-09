@@ -4,6 +4,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { Texture } from '../../../../../sdk-core/src/texture/contract.ts'
+import { textureRecord } from './textureRecord.fixture.ts'
 import {
   SAMPLE_ANISOTROPY_SHIFT,
   SAMPLE_ONE_READ,
@@ -18,15 +19,7 @@ import { wgslConstants } from '../../texture/shaderRule.fixture.ts'
 
 const FOOTPRINT = wgslSource(TILE_POOL_WGSL)
 const record = (fields: Partial<Texture> = {}) =>
-  ({
-    wrapS: 'repeat',
-    wrapT: 'repeat',
-    magFilter: 'linear',
-    minFilter: 'linearMipLinear',
-    anisotropy: 8,
-    transform: [1, 0, 0, 0, 1, 0, 0, 0, 1],
-    ...fields,
-  }) as Texture
+  textureRecord({ wrapS: 'repeat', wrapT: 'repeat', anisotropy: 8, ...fields })
 
 /** The shader's own lines of `tileRead` for the one read, run on the CPU from `raw` = 5, the level
  *  of the longer axis: WGSL's calls read as `Math`'s, `firstLeadingBit` as the top bit's index. */

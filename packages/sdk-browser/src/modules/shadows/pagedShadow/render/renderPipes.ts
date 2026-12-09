@@ -206,6 +206,24 @@ interface RasterSource {
   pageLayout: GPUBindGroupLayout
 }
 
+/** The stages of caster tier `t`'s raster over the module `stages` (`pagedShadowRenderVs` at the
+ *  tier's corners, `pagedShadowRenderFs`), `cullMode` culled: each vertex emits its triangle
+ *  light-facing counter-clockwise (`pagedShadowRenderSwapped`), a two-sided row's tier culls none.
+ *  The pool's raster and the classic atlas's draw by them. */
+export const rasterTierStages = (
+  t: number,
+  stages: GPUShaderModule,
+  cullMode: GPUCullMode,
+): Pick<GPURenderPipelineDescriptor, 'vertex' | 'fragment' | 'primitive'> => ({
+  vertex: {
+    module: stages,
+    entryPoint: 'pagedShadowRenderVs',
+    constants: { PAGED_SHADOW_RENDER_CORNERS: pagedShadowRenderTierCorners(t) },
+  },
+  fragment: { module: stages, entryPoint: 'pagedShadowRenderFs', targets: [] },
+  primitive: { topology: 'triangle-list', frontFace: 'ccw', cullMode },
+})
+
 /** `make`'s pipeline, made — and its module with it — only when first prepared, asked or got: a
  *  scene that never holds a voxel row compiles none of its tiers. */
 export function madeLater(
@@ -283,15 +301,7 @@ function makeRaster(
     preparedPipeline(device, {
       label: `${RENDER_LABEL}.raster${t}`,
       layout: pipelineLayout,
-      vertex: {
-        module: stages,
-        entryPoint: 'pagedShadowRenderVs',
-        constants: { PAGED_SHADOW_RENDER_CORNERS: pagedShadowRenderTierCorners(t) },
-      },
-      fragment: { module: stages, entryPoint: 'pagedShadowRenderFs', targets: [] },
-      // Each vertex emits its triangle light-facing counter-clockwise (`pagedShadowRenderSwapped`); a
-      // two-sided row's tier culls none.
-      primitive: { topology: 'triangle-list', frontFace: 'ccw', cullMode },
+      ...rasterTierStages(t, stages, cullMode),
       depthStencil: {
         format: PAGED_SHADOW_RENDER_TARGET_FORMAT,
         depthWriteEnabled: false,

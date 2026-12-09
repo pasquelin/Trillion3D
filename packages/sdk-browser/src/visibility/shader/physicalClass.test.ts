@@ -18,7 +18,8 @@ import { COTANGENT_FRAME_WGSL } from '../../geometry/cluster/cotangentFrameWgsl.
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { Texture as WorldTexture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import type { MaterialGraph } from '../../../../sdk-core/src/world/material/graph/api.ts'
-import { isProgram, programOf, type GraphSurface } from '../../materials/graph/surfaceProgram.ts'
+import type { GraphSurface } from '../../materials/graph/surfaceProgram.ts'
+import { compiledProgram } from '../../materials/graph/compiledProgram.fixture.ts'
 
 /** `physicalUvRead` with no graph's sets. */
 const PHYSICAL_UV_READ = physicalUvRead()
@@ -60,8 +61,7 @@ test('the resolve reads the record before its request and the lobes once its nor
 function graphText(wire: (g: MaterialGraph) => void, surface: Omit<GraphSurface, 'graph'> = {}) {
   const graph = material.graph('surface')
   wire(graph)
-  const program = programOf({ graph, ...surface })
-  assert.ok(isProgram(program), 'the graph compiles')
+  const program = compiledProgram({ graph, ...surface })
   return shadeShader({ graph: program.compiled })
 }
 
@@ -153,8 +153,7 @@ test('a graph that wires an opacityMask is read as masked: the mask is compiled,
   const wave = graph.textureSample(new WorldTexture(), { uv: graph.texCoord(0) })
   graph.output('baseColor', graph.constant(1, 0, 0))
   graph.output('opacityMask', graph.channel(wave, 'a'))
-  const program = programOf({ graph })
-  assert.ok(isProgram(program))
+  const program = compiledProgram({ graph })
   assert.ok(program.compiled.functions.opacityMask, 'the mask is compiled with the surface')
   assert.equal(program.compiled.reads, 1, 'its texture is one of the program’s reads')
   const text = shadeShader({ graph: program.compiled })
@@ -165,8 +164,8 @@ test('a graph that wires an opacityMask is read as masked: the mask is compiled,
   // A graph that wires none compiles none.
   const none = material.graph('surface')
   none.output('baseColor', none.constant(1, 0, 0))
-  const plain = programOf({ graph: none })
-  assert.ok(isProgram(plain) && !plain.compiled.functions.opacityMask)
+  const plain = compiledProgram({ graph: none })
+  assert.ok(!plain.compiled.functions.opacityMask)
 })
 
 test('a graph that wires its shading model picks the model per pixel: unlit leaves unlit, the coat and the thin subsurface are their models’ own', () => {
@@ -193,15 +192,15 @@ test('a graph that wires its shading model picks the model per pixel: unlit leav
 test('a surface the transparent pass shades compiles its shading model for the blend program, which lights and reflects by it', () => {
   const graph = material.graph('surface')
   graph.output('shadingModel', graph.constant(0))
-  const program = programOf({ graph, transparent: true })
-  assert.ok(isProgram(program) && program.kind === 'blend')
+  const program = compiledProgram({ graph, transparent: true })
+  assert.equal(program.kind, 'blend')
   assert.ok(
     program.compiled.functions.shadingModel,
     'the output is compiled for the transparent pass',
   )
   // A material that names its model itself leaves the output out (`modelFromGraph`).
-  const named = programOf({ graph, transparent: true, modelFromGraph: false })
-  assert.ok(isProgram(named) && !named.compiled.functions.shadingModel)
+  const named = compiledProgram({ graph, transparent: true, modelFromGraph: false })
+  assert.ok(!named.compiled.functions.shadingModel)
 })
 
 test('a graph that wires a cloth gives the lobes the fuzz colour of its subsurfaceColor and the amount of its cloth, and no thin transmission', () => {

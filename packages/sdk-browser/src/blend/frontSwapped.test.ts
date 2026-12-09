@@ -14,17 +14,7 @@ import { triangle } from '../lighting/deferred/fullscreen.fixture.ts'
 import { stageOfCulls } from './radianceMarkStage.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { encodeFrontPass } from './frontPass.ts'
-
-/** An encoder any use of which throws: no front pass is encoded while its stage compiles. */
-const unusedEncoder = () =>
-  new Proxy(
-    {},
-    {
-      get: () => {
-        throw new Error('the encoder is used')
-      },
-    },
-  ) as GPUCommandEncoder
+import { unusedEncoder } from './blendItems.fixture.ts'
 
 /** A front stage that compiles until `land` is called: its asks and starts counted. */
 function compilingSet() {

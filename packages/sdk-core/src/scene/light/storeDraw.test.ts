@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { DRAW_FARTHEST, DRAW_LANES, DRAW_SHARE, LIGHT_FIELD, baseOf } from './fields.ts'
 import { createSceneLightStore } from './store.ts'
 import { LIGHT_FLAG, LIGHT_KIND, LIGHT_UNDRAWN_SHIFT, type SceneLight } from './contracts.ts'
-import { kindWord, rankAndFlags, LIGHT } from './store.fixture.ts'
+import { kindWord, rankAndFlags, LIGHT, sunLight } from './store.fixture.ts'
 
 test('a rectangle’s sides are held to 1 cm where the lighting reads them, the light as declared', () => {
   const store = createSceneLightStore()
@@ -58,15 +58,7 @@ test('a sun’s source term holds the sine of its angular radius, a point’s th
   const store = createSceneLightStore()
   const term = (id: string) => store.packed[baseOf(store.slotOf(id)) + LIGHT_FIELD.sourceTerm]
   store.add({ ...LIGHT })
-  store.add({
-    id: 'sun',
-    kind: 'directional',
-    direction: [0, -1, 0],
-    color: [1, 1, 1],
-    intensity: 1,
-    castsShadow: true,
-    angularRadius: 0.01,
-  })
+  store.add(sunLight({ castsShadow: true, angularRadius: 0.01 }))
   assert.equal(term('l0'), 1, 'a point: a full weight')
   assert.equal(term('sun'), Math.fround(Math.sin(Math.fround(0.01))))
   store.set('sun', { angularRadius: 0.02 })
@@ -85,14 +77,7 @@ test('a light’s draw range sits in the store’s draw lanes, the CPU’s alone
     store.draw[store.slotOf(id) * DRAW_LANES + (field === 'drawShare' ? DRAW_SHARE : DRAW_FARTHEST)]
   store.add({ ...LIGHT, id: 'small', range: 1 })
   store.add({ ...LIGHT, id: 'large', range: 10, maxDrawDistance: 20 })
-  store.add({
-    id: 'sun',
-    kind: 'directional',
-    direction: [0, -1, 0],
-    color: [1, 1, 1],
-    intensity: 1,
-    castsShadow: false,
-  })
+  store.add(sunLight())
   const share = (id: string) => lane(id, 'drawShare')
   assert.equal(
     share('small'),

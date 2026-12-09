@@ -29,19 +29,12 @@ import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { LIGHT_BUFFER_AT } from '../frame/backend/state/lightBufferLayout.ts'
 import { createDrawnLights, drawLights, lightDrawViewOf, lightDrawn } from './lightDrawRange.ts'
 import { pagedShadowLightSeen, pagedShadowSeenPlanes } from './shadows/pagedShadow/seenLights.ts'
+import { pointLight } from '../../../sdk-core/src/scene/light/store.fixture.ts'
 
 const SETTINGS: LightRangeView = { lightMinScreenRadius: 0.03, lightCutoffDistanceScale: 1 }
 const eye = new Float64Array(3)
-const lamp = (z: number, range: number, more: Partial<SceneLight> = {}): SceneLight => ({
-  id: 'lamp',
-  kind: 'point',
-  position: [0, 0, z],
-  range,
-  color: [1, 1, 1],
-  intensity: 1,
-  castsShadow: true,
-  ...more,
-})
+const lamp = (z: number, range: number, more: Partial<SceneLight> = {}) =>
+  pointLight({ position: [0, 0, z], range, castsShadow: true, ...more })
 /** The store that holds `light` under the settings `settings`, its slot and a view of it from the origin at the factor `factor`. */
 function held(light: SceneLight, settings: Partial<LightRangeView> = {}, factor = 1) {
   const lights = createSceneLightStore()

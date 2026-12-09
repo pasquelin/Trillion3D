@@ -1,8 +1,8 @@
-import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
-import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { DEPTH_WRITTEN_WHOLE } from '../../scene/targetFormats.ts'
+import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
 import { preparedPipelines } from '../../gpu/core/preparedPipelines.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
-import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
+import { sequentialEntries, pipelineGroup } from '../../gpu/core/computeBindings.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
 import {
@@ -53,8 +53,8 @@ const depthPipeline = oncePerDevice((device) => {
     layout: device.createPipelineLayout({ bindGroupLayouts: [depthLayout(device)] }),
     vertex: { module, entryPoint: 'hairTileQuadVs' },
     fragment: { module, entryPoint: 'hairDepthOverrideFs', targets: [] },
-    primitive: { topology: 'triangle-list', cullMode: 'none' },
-    depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'always' },
+    primitive: UNCULLED_TRIANGLES,
+    depthStencil: DEPTH_WRITTEN_WHOLE,
   })
 })
 
@@ -104,19 +104,16 @@ function groupsOf(
   const image = { buffer: view.imageBlock.buffer }
   const made: OverrideGroups = {
     held,
-    compute: device.createBindGroup({
-      layout: pipeline.getBindGroupLayout(0),
-      entries: sequentialEntries([
-        image,
-        { buffer: tiles.counts },
-        { buffer: tiles.data },
-        targets.nodeIndexView,
-        { buffer: nodes.nodeData },
-        targets.hairOnlyDepthView,
-        inputs.surfaces![0],
-        inputs.surfaces![1],
-      ]),
-    }),
+    compute: pipelineGroup(device, pipeline, [
+      image,
+      { buffer: tiles.counts },
+      { buffer: tiles.data },
+      targets.nodeIndexView,
+      { buffer: nodes.nodeData },
+      targets.hairOnlyDepthView,
+      inputs.surfaces![0],
+      inputs.surfaces![1],
+    ]),
     depth: withDepth
       ? device.createBindGroup({
           layout: depthLayout(device),

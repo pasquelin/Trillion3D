@@ -101,54 +101,44 @@ test('a set the device refuses in its verdict alone is held until it comes, then
   }
 })
 
-test('the most pool pages the setting names is the pool, rounded up to a whole row of 128 pages', async () => {
-  const pool = async (settings: ShadowOptions, limits = ROOMY_LIMITS) => {
-    installGpuGlobals()
-    const gpu = fakeDevice({ ...BACKEND, limits })
-    const sceneLights = createSceneLightStore()
-    sceneLights.add(SUN)
-    const options = { sceneLights, viewport: [2048, 2048] as [number, number], renderScale: 1 }
-    const { fixture, backend } = quadBackend(gpu.device, { ...options, ...settings })
-    try {
-      await backend.prepare()
-      backend.render(camera())
-      await backend.flush()
-      return gpu.buffers.find((buffer) => buffer.label?.startsWith(POOL))!.size
-    } finally {
-      disposeQuadRun(backend, fixture)
-    }
+/** The first pool slice's bytes a frame of a sun over a 2048-pixel view makes under `settings` on a
+ *  device of `limits`, and whether the sun casts. */
+async function pool(settings: ShadowOptions, limits = ROOMY_LIMITS) {
+  installGpuGlobals()
+  const gpu = fakeDevice({ ...BACKEND, limits })
+  const sceneLights = createSceneLightStore()
+  sceneLights.add(SUN)
+  const options = { sceneLights, viewport: [2048, 2048] as [number, number], renderScale: 1 }
+  const { fixture, backend } = quadBackend(gpu.device, { ...options, ...settings })
+  try {
+    await backend.prepare()
+    backend.render(camera())
+    await backend.flush()
+    const size = gpu.buffers.find((buffer) => buffer.label?.startsWith(POOL))!.size
+    return { size, casts: !!backend.metrics().shadowPagedMapLights }
+  } finally {
+    disposeQuadRun(backend, fixture)
   }
-  const asked = await pool({})
+}
+
+test('the most pool pages the setting names is the pool, rounded up to a whole row of 128 pages', async () => {
+  const pages = async (settings: ShadowOptions) => (await pool(settings)).size
+  const asked = await pages({})
   assert.equal(asked, 256 * MIB, 'the default level: 4096 pages, 256 MiB a slice')
-  assert.equal(await pool({ shadowMaxPoolPages: 4096 }), asked, 'the default is the most')
-  const capped = await pool({ shadowMaxPoolPages: 512 })
+  assert.equal(await pages({ shadowMaxPoolPages: 4096 }), asked, 'the default is the most')
+  const capped = await pages({ shadowMaxPoolPages: 512 })
   assert.equal(capped, 32 * MIB, '512 pages')
-  assert.equal(await pool({ shadowMaxPoolPages: 700 }), 48 * MIB, '700 reads as 768: six rows')
+  assert.equal(await pages({ shadowMaxPoolPages: 700 }), 48 * MIB, '700 reads as 768: six rows')
 })
 
 // The pool is the setting's, whatever the view: a device holds the pages its binding allows, no
 // more.
 test('a device whose binding holds fewer pages than the setting names holds the largest pool that fits', async () => {
-  installGpuGlobals()
   const sizes: number[] = []
   for (const limits of [SHADOW_LIMITS, ROOMY_LIMITS]) {
-    const gpu = fakeDevice({ ...BACKEND, limits })
-    const sceneLights = createSceneLightStore()
-    sceneLights.add(SUN)
-    const options = { sceneLights, viewport: [2048, 2048] as [number, number], renderScale: 1 }
-    const { fixture, backend } = quadBackend(gpu.device, {
-      ...options,
-      shadowMaxPoolPages: 8192,
-    })
-    try {
-      await backend.prepare()
-      backend.render(camera())
-      await backend.flush()
-      sizes.push(gpu.buffers.find((buffer) => buffer.label?.startsWith(POOL))!.size)
-      assert.ok(backend.metrics().shadowPagedMapLights, 'the sun casts')
-    } finally {
-      disposeQuadRun(backend, fixture)
-    }
+    const { size, casts } = await pool({ shadowMaxPoolPages: 8192 }, limits)
+    sizes.push(size)
+    assert.ok(casts, 'the sun casts')
   }
   assert.deepEqual(
     sizes,

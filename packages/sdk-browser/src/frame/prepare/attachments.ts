@@ -1,4 +1,5 @@
 import type { SurfaceBuffer } from '../../materials/surface/surfaceBuffer.ts'
+import { clearedSurface } from '../../materials/surface/closureClear.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { frameRecord } from '../frameRecord.ts'
 
@@ -59,12 +60,7 @@ export function feedbackAttachment(rt: WebgpuPagesRuntime) {
 
 /** The surfaces cleared: rebuilding them every image allocated five objects to write the same
  *  fields. */
-const cleared = attachmentMemo((view) => ({
-  view,
-  loadOp: 'clear' as const,
-  storeOp: 'store' as const,
-  clearValue: [0, 0, 0, 0],
-}))
+const cleared = attachmentMemo(clearedSurface)
 
 /** Surface colour attachments, cleared. */
 export const surfaceColorAttachments = cleared.of

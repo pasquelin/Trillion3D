@@ -32,6 +32,7 @@ import {
   FIELD_SHADOW_UPSAMPLE_ENTRY,
   fieldShadowTraceProgram,
   fieldShadowUpsampleProgram,
+  type FieldShadowSource,
 } from './fieldShadowWgsl.ts'
 
 const TRACE_LABEL = `${LABEL} trace`
@@ -51,25 +52,37 @@ export function stagesOf(kit: FieldKit, device: GPUDevice, rt: WebgpuPagesRuntim
   return programSwapped(device, kit.upsample!, gate) && trace
 }
 
-/** The trace's and the upsample's stages started on the device (`stagesOf`). A function of its own: the closure that tells a refusal
- *  reads `rt`, which would put it in a context `stagesOf` made at every image. */
-function startStages(kit: FieldKit, device: GPUDevice, rt: WebgpuPagesRuntime) {
+/** The trace's and the upsample's stages over `source` started on the device, once, off the frame (`stagesOf`, the water's
+ *  `forwardFieldSun`). A function of its own: the closure that tells a refusal reads `rt`, which would put it in a context its
+ *  callers made at every image. */
+export function startStages(
+  kit: FieldKit,
+  device: GPUDevice,
+  rt: WebgpuPagesRuntime,
+  source: FieldShadowSource = 'scene',
+) {
+  const water = source === 'water',
+    of = water ? ' water' : ''
   const refused = (error: unknown) =>
-    rt.diag.engineDiagnostic('field-shadow-cascade', String(error), {})
-  kit.trace ??= startedComputeStage(
+    rt.diag.engineDiagnostic(
+      water ? 'field-shadow-water' : 'field-shadow-cascade',
+      String(error),
+      {},
+    )
+  kit[water ? 'traceWater' : 'trace'] ??= startedComputeStage(
     device,
-    [kit.traceGroup, reflectionLayout(device), kit.lists],
-    fieldShadowTraceProgram(),
+    [water ? kit.traceWaterGroup : kit.traceGroup, reflectionLayout(device), kit.lists],
+    fieldShadowTraceProgram(source),
     FIELD_SHADOW_TRACE_ENTRY,
-    TRACE_LABEL,
+    `${TRACE_LABEL}${of}`,
     refused,
   )
-  kit.upsample ??= startedComputeStage(
+  kit[water ? 'upsampleWater' : 'upsample'] ??= startedComputeStage(
     device,
-    [kit.upsampleGroup, reflectionLayout(device)],
-    fieldShadowUpsampleProgram(),
+    [water ? kit.upsampleWaterGroup : kit.upsampleGroup, reflectionLayout(device)],
+    fieldShadowUpsampleProgram(source),
     FIELD_SHADOW_UPSAMPLE_ENTRY,
-    UPSAMPLE_LABEL,
+    `${UPSAMPLE_LABEL}${of}`,
     refused,
   )
 }

@@ -20,6 +20,7 @@ use crate::compiler::accessor::create::accessor;
 use crate::compiler::primitive::triangles::{mesh_primitives, read};
 use crate::compiler::validate::required_index;
 use std::collections::{BTreeMap, BTreeSet};
+use trillion3d_math::vector::vec2::double_area;
 use trillion3d_math::vector::vec3::cross;
 use trillion3d_math::vector::vecn::{length, sub};
 
@@ -52,7 +53,7 @@ fn surface_area(a: [f32; 3], b: [f32; 3], c: [f32; 3]) -> f32 {
 
 /// The absolute cross product of the edges `ab` and `ac` in the coordinate: twice its area.
 fn coordinate_area(a: [f32; 2], b: [f32; 2], c: [f32; 2]) -> f32 {
-    ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])).abs()
+    double_area(a, b, c).abs()
 }
 
 impl Density {

@@ -94,18 +94,26 @@ function lathe({ geometry }: ChartEngine, v: number) {
   return geometry.lathe(profile, 144)
 }
 
+/** A relief of `size` metres cut `cuts` times, raised by `rise`, its face +z, on a slab `depth`
+ *  thick that closes its back. */
+function backedRelief(
+  engine: ChartEngine,
+  size: readonly [number, number],
+  cuts: readonly [number, number],
+  rise: (x: number, y: number) => number,
+  depth: number,
+) {
+  const face = denseGeometryRelief(engine, size, cuts, rise)
+  const back = engine.geometry.box(size[0], size[1], depth).translate(0, 0, -depth / 2)
+  return denseGeometryMerge(engine, [{ shape: face }, { shape: back }])
+}
+
 /** The relief wall of variant `v`: 3 by 2.4 m of sharp ridges up to 12 cm deep, 420 by 336 cuts —
  *  about 280 000 triangles —, on a slab that closes its back. */
 function reliefWall(engine: ChartEngine, v: number) {
   const ridges = denseGeometryRidges(31 + v, 5)
-  const face = denseGeometryRelief(
-    engine,
-    [3, 2.4],
-    [420, 336],
-    (x, y) => 0.12 * ridges(x * 1.3 + 5, y * 1.3 + 5, v),
-  )
-  const back = engine.geometry.box(3, 2.4, 0.06).translate(0, 0, -0.03)
-  return denseGeometryMerge(engine, [{ shape: face }, { shape: back }])
+  const rise = (x: number, y: number) => 0.12 * ridges(x * 1.3 + 5, y * 1.3 + 5, v)
+  return backedRelief(engine, [3, 2.4], [420, 336], rise, 0.06)
 }
 
 /** The avenue's kinds, a row each. */
@@ -152,14 +160,8 @@ export const denseGeometryFacetedBox = ({ geometry }: ChartEngine) =>
  *  face +z, on a slab that closes its back. */
 export function denseGeometryLongWall(engine: ChartEngine) {
   const ridges = denseGeometryRidges(61, 4)
-  const face = denseGeometryRelief(
-    engine,
-    [1000, 12],
-    [2000, 24],
-    (x, y) => 0.4 * ridges(x * 0.05, y * 0.05, 3),
-  )
-  const back = engine.geometry.box(1000, 12, 0.5).translate(0, 0, -0.25)
-  return denseGeometryMerge(engine, [{ shape: face }, { shape: back }])
+  const rise = (x: number, y: number) => 0.4 * ridges(x * 0.05, y * 0.05, 3)
+  return backedRelief(engine, [1000, 12], [2000, 24], rise, 0.5)
 }
 
 /** The fine ground's height at its own `x` and `z`, metres: ridges of 6 cm over a roll of 3 cm,

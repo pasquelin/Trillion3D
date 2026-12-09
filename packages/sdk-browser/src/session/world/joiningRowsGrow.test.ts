@@ -8,20 +8,17 @@
 // the mock device (`engineWorld`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { setTimeout as pause } from 'node:timers/promises'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { engineWorld } from './engineWorld.fixture.ts'
-import { running, type World } from './restyle.fixture.ts'
+import { FRAME_MS, running, type World } from './restyle.fixture.ts'
 
-/** A display frame's span. */
-const FRAME_MS = 16
 /** The frames the material is waited for. */
 const FRAMES = 6
 const WORN = '2a4a1a'
-
-const pause = (ms: number) => new Promise((settle) => setTimeout(settle, ms))
 
 /** The frame from which each of `meshes` draws from a row worn in `WORN` — live, every page
  *  resident —, -1 none within `FRAMES`. */

@@ -18,11 +18,7 @@ fn fixture() -> PathBuf {
 #[test]
 fn the_unity_scene_matches_its_golden_expected_json() {
     let run = compile_golden_source(&fixture(), "unity");
-    assert_eq!(
-        unity_digest(&run),
-        golden_expected(&golden_dir("unity/cc0-import-project")),
-        "fixture unity: the intermediate scene diverges from expected.json"
-    );
+    assert_golden(&golden_dir("unity/cc0-import-project"), unity_digest(&run));
 }
 
 /// What the golden fixes: the driver report, then the intermediate scene itself

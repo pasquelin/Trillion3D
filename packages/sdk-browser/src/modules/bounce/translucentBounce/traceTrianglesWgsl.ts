@@ -3,7 +3,6 @@ import {
   sceneMaskKey,
   type SceneMaskPrograms,
 } from '../../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
-import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { equalAreaDecode } from '../../../../../math/src/wgsl/octahedral.ts'
 import { dagReadLayoutEntries } from '../../../geometry/dag/shader/bindings.ts'
@@ -13,12 +12,7 @@ import {
   withLightAtlasEntry,
   type LightAtlasFormat,
 } from '../../../gpu/core/lightAtlasFormat.ts'
-import { blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
 import { atlasEntry } from '../../../lighting/bounce/atlas.ts'
-import { bounceBindingsWgsl } from '../../../lighting/bounce/gridWgsl.ts'
-import { spCacheRead } from '../../../lighting/bounce/screen/cacheReadWgsl.ts'
-import { spCommon } from '../../../lighting/bounce/screen/commonWgsl.ts'
-import { spReach } from '../viewProbes/probesWgsl.ts'
 import { bindingTable } from '../../../lighting/bounce/screen/viewProbeLayout.ts'
 import {
   TRACE_TRACED_HIT,
@@ -28,13 +22,9 @@ import { tracedHitLightWgsl } from '../../../lighting/bounce/tracedHitWgsl.ts'
 import { sceneTraceAvoidWgsl } from '../../../lighting/rays/sceneTrace/avoidWgsl.ts'
 import { sceneMaskedLayoutEntries } from '../../../lighting/rays/sceneTrace/sceneMaskWgsl.ts'
 import { surfaceHitImprintsLayoutEntries } from '../../../lighting/surfaceAtlas/hitWgsl.ts'
-import {
-  giFormatWgsl,
-  giQuantizeWgsl,
-  GI_VISIBLE_WGSL,
-} from '../../../lighting/translucentBounce/frameWgsl.ts'
+import { giFormatWgsl, giQuantizeWgsl } from '../../../lighting/translucentBounce/frameWgsl.ts'
 import { TRANSLUCENT_BOUNCE_GROUP } from '../../../lighting/translucentBounce/layout.ts'
-import { GI_PARAMS_WGSL, GI_SHARED_WGSL, TRACE_GI_LIGHT } from './traceWgsl.ts'
+import { giConesProgram, GI_PARAMS_WGSL, GI_SHARED_WGSL, TRACE_GI_LIGHT } from './traceWgsl.ts'
 
 /**
  * The bindings of the cones' trace through the scene's triangles in group 0, clear of those the cut's tables (1, 6, 7, 9) and the surface atlas's
@@ -129,18 +119,4 @@ export const traceGiTrianglesProgram = (
   format: GPUTextureFormat,
   light: LightAtlasFormat = WORD_LIGHT_FORMAT,
   programs: SceneMaskPrograms = NO_SCENE_MASKS,
-) =>
-  wgslProgram(
-    `@group(0) @binding(${C.params}) var<uniform> spBase:ViewProbeParams;
-var<private> sp:ViewProbeParams;
-@group(0) @binding(${C.frame}) var<uniform> gi:TranslucentBounceFrame;`,
-    [
-      spCommon([1, 1]),
-      bounceBindingsWgsl(0, C.bounceGrid, TRIANGLES_CELL_TABLE),
-      spReach,
-      spCacheRead(C.cacheFinal, C.cacheRaw, C.cacheSky, 'private', light),
-      blueNoiseWgsl(0, C.blue),
-      GI_VISIBLE_WGSL,
-      giTrianglesEntry(format, light, programs),
-    ],
-  )
+) => giConesProgram(C, TRIANGLES_CELL_TABLE, light, giTrianglesEntry(format, light, programs))

@@ -3,6 +3,7 @@ import { ceilDiv, nextPow2 } from '../../../../math/src/scalar/integers.ts'
 import { createCachedGroup } from '../../gpu/bind/cachedGroup.ts'
 import { ledgerAdmitted } from '../../gpu/core/deviceLedger.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
+import { destroyAll } from '../../gpu/core/errorScope.ts'
 import { varianceLevels } from './framePlan.ts'
 import { PT_AIR_BYTES, PT_AIR_DEPTH_FORMAT } from './airMediumWgsl.ts'
 import { airParameterBytes } from './airDepth.ts'
@@ -446,7 +447,7 @@ export class PathTracingGpu {
   }
 
   destroy() {
-    for (const resource of this.made) resource.destroy()
+    destroyAll(this.made)
     this.made.length = 0
   }
 }

@@ -93,20 +93,22 @@ function mirrorDropped(planned: boolean) {
   }
 }
 
-test("a mirrored view's image that throws between its shadow plan and its frame end, caught and dropped, leaves no frame the GPU never ran: its plan and every view's pages are forgotten", () => {
-  assert.deepEqual(mirrorDropped(true), {
-    previous: [null, false, false],
-    uncached: [true, true, true],
-    kept: [false, false],
-    plan: [undefined, 0, false],
+for (const { name, planned, left } of [
+  {
+    name: "a mirrored view's image that throws between its shadow plan and its frame end, caught and dropped, leaves no frame the GPU never ran: its plan and every view's pages are forgotten",
+    planned: true,
+    left: { previous: [null, false, false], uncached: [true, true, true], kept: [false, false] },
+  },
+  {
+    name: 'an image dropped before it plans leaves the shadows’ cache its frame',
+    planned: false,
+    left: {
+      previous: [{ mapCount: 7, sunBase: 6 }, true, false],
+      uncached: [false, false, false],
+      kept: [true, true],
+    },
+  },
+])
+  test(name, () => {
+    assert.deepEqual(mirrorDropped(planned), { ...left, plan: [undefined, 0, false] })
   })
-})
-
-test('an image dropped before it plans leaves the shadows’ cache its frame', () => {
-  assert.deepEqual(mirrorDropped(false), {
-    previous: [{ mapCount: 7, sunBase: 6 }, true, false],
-    uncached: [false, false, false],
-    kept: [true, true],
-    plan: [undefined, 0, false],
-  })
-})

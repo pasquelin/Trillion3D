@@ -24,43 +24,23 @@ test('a copy takes the switches, the one turned off first', () => {
   assert.deepEqual([other.firstPerson, other.firstPersonWorldSpaceRepresentation], [false, true])
 })
 
-// The switch that lets the contact shadow rays through an object (`Object3D.castContactShadow`).
-test('the contact shadow switch is on by default, a boolean, and copied with the node', () => {
-  const wall = object.mesh(geometry.box(1, 1, 1))
-  assert.equal(wall.castContactShadow, true)
-  assert.throws(() => (wall.castContactShadow = 0 as never), TypeError)
-  assert.equal(wall.castContactShadow, true, 'a refused write changes nothing')
-  wall.castContactShadow = false
-  const other = object.mesh(geometry.box(1, 1, 1))
-  other.copy(wall)
-  assert.equal(other.castContactShadow, false)
-  other.copy(object.mesh(geometry.box(1, 1, 1)))
-  assert.equal(other.castContactShadow, true, 'a copy of a default node is on again')
-})
-
-// The switch that takes an object out of the distance fields' scene (`Object3D.affectDistanceFieldLighting`).
-test('the distance-field switch is on by default, a boolean, and copied with the node', () => {
-  const wall = object.mesh(geometry.box(1, 1, 1))
-  assert.equal(wall.affectDistanceFieldLighting, true)
-  assert.throws(() => (wall.affectDistanceFieldLighting = 0 as never), TypeError)
-  assert.equal(wall.affectDistanceFieldLighting, true, 'a refused write changes nothing')
-  wall.affectDistanceFieldLighting = false
-  const other = object.mesh(geometry.box(1, 1, 1))
-  other.copy(wall)
-  assert.equal(other.affectDistanceFieldLighting, false)
-  other.copy(object.mesh(geometry.box(1, 1, 1)))
-  assert.equal(other.affectDistanceFieldLighting, true, 'a copy of a default node is on again')
-})
-
-// The switch beside them that holds an object out of the image's alpha (`Object3D.holdout`).
-test('the holdout switch is off by default, a boolean, and copied with the node', () => {
-  const wall = object.mesh(geometry.box(1, 1, 1))
-  assert.equal(wall.holdout, false)
-  assert.throws(() => (wall.holdout = 1 as never), TypeError)
-  wall.holdout = true
-  const other = object.mesh(geometry.box(1, 1, 1))
-  other.copy(wall)
-  assert.equal(other.holdout, true)
-  other.copy(object.mesh(geometry.box(1, 1, 1)))
-  assert.equal(other.holdout, false)
-})
+// The switches beside them, each a boolean copied with the node: the contact shadow rays let through an
+// object (`Object3D.castContactShadow`), the object taken out of the distance fields' scene
+// (`Object3D.affectDistanceFieldLighting`), and held out of the image's alpha (`Object3D.holdout`).
+for (const [name, on] of [
+  ['castContactShadow', true],
+  ['affectDistanceFieldLighting', true],
+  ['holdout', false],
+] as const)
+  test(`the ${name} switch is ${on ? 'on' : 'off'} by default, a boolean, and copied with the node`, () => {
+    const wall = object.mesh(geometry.box(1, 1, 1))
+    assert.equal(wall[name], on)
+    assert.throws(() => (wall[name] = Number(!on) as never), TypeError)
+    assert.equal(wall[name], on, 'a refused write changes nothing')
+    wall[name] = !on
+    const other = object.mesh(geometry.box(1, 1, 1))
+    other.copy(wall)
+    assert.equal(other[name], !on)
+    other.copy(object.mesh(geometry.box(1, 1, 1)))
+    assert.equal(other[name], on, 'a copy of a default node is the default again')
+  })

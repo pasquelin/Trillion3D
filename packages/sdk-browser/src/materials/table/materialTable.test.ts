@@ -105,16 +105,21 @@ test('a record holds the factors, the cut, both normal factors, the slots and th
   assert.ok(floats[F.attenuation + 2] < -1e18)
 })
 
-test('a record holds how its surface reads the shadows of the lights, a mark each, a quality above 0 asking the trace', () => {
+/** Word `at` of the record a fresh table uploads for a lit surface with `asked` over it. */
+function recordWord() {
   const { device, textureWrites } = fakeDevice()
   const table = createMaterialTable()
   const l = layers()
-  const marks = (asked: object) => {
+  return (asked: object, at: number) => {
     const { rank } = table.surface({ ...lit(), ...asked }, l)
     table.viewFor(device)
-    const word = sentWords(textureWrites)[rank * MATERIAL_RECORD_WORDS + F.model]
-    return (word >>> TRANSLUCENT_SHADOW_MODEL_SHIFT) & 7
+    return sentWords(textureWrites)[rank * MATERIAL_RECORD_WORDS + at]
   }
+}
+
+test('a record holds how its surface reads the shadows of the lights, a mark each, a quality above 0 asking the trace', () => {
+  const word = recordWord()
+  const marks = (asked: object) => (word(asked, F.model) >>> TRANSLUCENT_SHADOW_MODEL_SHIFT) & 7
   const { local, localTrace, directionalTrace } = TRANSLUCENT_SHADOW_MARK
   assert.equal(marks({}), 0, 'a surface that asks nothing')
   assert.equal(marks({ translucentLocalLightShadow: true }), local)
@@ -131,17 +136,8 @@ test('a record holds how its surface reads the shadows of the lights, a mark eac
 })
 
 test("a record holds, in its flags, whether the lights cast contact shadows on its surface, never a water's", () => {
-  const { device, textureWrites } = fakeDevice()
-  const table = createMaterialTable()
-  const l = layers()
-  const asked = (declared: object) => {
-    const { rank } = table.surface({ ...lit(), ...declared }, l)
-    table.viewFor(device)
-    return (
-      sentWords(textureWrites)[rank * MATERIAL_RECORD_WORDS + F.flags] &
-      MATERIAL_FLAG.contactShadows
-    )
-  }
+  const word = recordWord()
+  const asked = (declared: object) => word(declared, F.flags) & MATERIAL_FLAG.contactShadows
   assert.equal(asked({}), 0, 'a surface that asks nothing')
   assert.equal(asked({ contactShadows: false }), 0)
   assert.equal(asked({ contactShadows: true }), MATERIAL_FLAG.contactShadows)
@@ -153,14 +149,8 @@ test("a record holds, in its flags, whether the lights cast contact shadows on i
 })
 
 test('a record holds the lightless rank in its model lane for a standard surface of a shading model the volume does not light, in a volume mode', () => {
-  const { device, textureWrites } = fakeDevice()
-  const table = createMaterialTable()
-  const l = layers()
-  const lane = (asked: object) => {
-    const { rank } = table.surface({ ...lit(), ...asked }, l)
-    table.viewFor(device)
-    return sentWords(textureWrites)[rank * MATERIAL_RECORD_WORDS + F.model] & SURFACE_MODEL_MASK
-  }
+  const word = recordWord()
+  const lane = (asked: object) => word(asked, F.model) & SURFACE_MODEL_MASK
   const hair = PIXEL_MODEL.hair
   assert.equal(lane({ shadingModel: hair }), LIGHTLESS_MODEL, 'hair in the default volume mode')
   assert.equal(lane({ shadingModel: hair, litFrom: 'volumeSurface' }), LIGHTLESS_MODEL)

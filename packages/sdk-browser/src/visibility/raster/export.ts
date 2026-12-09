@@ -20,7 +20,7 @@ import {
   RASTER_OCCLUDER_HIZ_PASS,
   RASTER_RESOLVE_PASS,
 } from '../../diagnostic/time/stage/passLabels.ts'
-import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
+import { DEPTH_WRITTEN_WHOLE } from '../../scene/targetFormats.ts'
 import {
   computeBufferEntry,
   computeStorageTextureEntry,
@@ -33,13 +33,6 @@ import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 
 /** The threads a side of the export's workgroup (`exportWgsl.ts`). */
 const EXPORT_SIDE = 8
-
-/** The scene's depth is written whole, no test: the export decided every pixel. */
-const EXPORT_DEPTH_STATE: GPUDepthStencilState = {
-  format: DEPTH_FORMAT,
-  depthWriteEnabled: true,
-  depthCompare: 'always',
-}
 
 /** The resources the export's group names, in the identity that tells when one moved. */
 function followExport(
@@ -110,6 +103,15 @@ const dispatchExport = (
   compute.dispatchWorkgroups(ceilDiv(width, EXPORT_SIDE), ceilDiv(height, EXPORT_SIDE))
 }
 
+/** The shading masks, written with the identifiers at the image's allocated size. */
+const createShadingMasks = (device: GPUDevice, width: number, height: number) =>
+  device.createTexture({
+    label: 'Trillion3D shading masks',
+    size: [width, height],
+    format: 'r32uint',
+    usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
+  })
+
 const DEPTH_PASS: GPUComputePassDescriptor = { label: RASTER_OCCLUDER_HIZ_PASS }
 const RESOLVE_PASS: GPUComputePassDescriptor = { label: RASTER_RESOLVE_PASS }
 
@@ -138,13 +140,7 @@ export function createRasterExport(
 ) {
   const z = exportPipelines(device),
     wide = hasWideAtomics(device)
-  // The shading masks, written with the identifiers at the image's allocated size.
-  const maskTexture = device.createTexture({
-    label: 'Trillion3D shading masks',
-    size: [width, height],
-    format: 'r32uint',
-    usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-  })
+  const maskTexture = createShadingMasks(device, width, height)
   const maskView = maskTexture.createView()
   const identity = createWebgpuBindIdentity(),
     sceneDepth = sceneDepthOf(device, z, work, wide)
@@ -159,15 +155,24 @@ export function createRasterExport(
       })
     return group!
   }
+  /** The export's kernel `stage` over the image, in a pass of its own (`descriptor`). */
+  const exported = (
+    steps: ComputeRun,
+    descriptor: GPUComputePassDescriptor,
+    stage: { get(): GPUComputePipeline | undefined },
+    input: GpuRasterInput,
+  ) => {
+    const compute = steps.pass(descriptor)
+    compute.setBindGroup(0, grouped(input))
+    dispatchExport(compute, stage, width, height)
+  }
   return {
     /** The shading masks of the closed image (`packShadingMask`), the bins' kernels' input. */
     mask: maskView,
     dispose: () => maskTexture.destroy(),
     /** The depth of the buffer, into the level zero the pyramid reduces; no identifier. */
     encodeDepth(steps: ComputeRun, input: GpuRasterInput) {
-      const compute = steps.pass(DEPTH_PASS)
-      compute.setBindGroup(0, grouped(input))
-      dispatchExport(compute, z.depth, width, height)
+      exported(steps, DEPTH_PASS, z.depth, input)
     },
     /** The closed image: the identifiers, then the scene's depth over the viewport `[w, h]`. */
     encodeClose(
@@ -176,9 +181,7 @@ export function createRasterExport(
       viewportWidth: number,
       viewportHeight: number,
     ) {
-      const compute = steps.pass(RESOLVE_PASS)
-      compute.setBindGroup(0, grouped(input))
-      dispatchExport(compute, z.ids, width, height)
+      exported(steps, RESOLVE_PASS, z.ids, input)
       sceneDepth(steps, input, viewportWidth, viewportHeight)
     },
   }
@@ -259,7 +262,8 @@ function exportPipelinesOf(device: GPUDevice) {
       EXPORT_SCENE_DEPTH,
       [],
     ),
-    depthStencil: EXPORT_DEPTH_STATE,
+    // The export decided every pixel.
+    depthStencil: DEPTH_WRITTEN_WHOLE,
   }).ask()
   return {
     layout,

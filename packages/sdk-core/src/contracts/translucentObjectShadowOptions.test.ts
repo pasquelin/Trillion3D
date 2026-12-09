@@ -10,13 +10,14 @@ import {
   TRANSLUCENT_OBJECT_SHADOW_RULES,
 } from './translucentObjectShadowOptions.ts'
 import { SHADOW_RULES } from './shadowOptions.ts'
+import { assertMeanings } from './shadowOptions.fixture.ts'
 
 test('the project switch is off and part of the view shadow settings', () => {
   assert.equal(SHADOW_RULES.translucentObjectShadows.default, false)
-  for (const { field } of Object.values(TRANSLUCENT_OBJECT_SHADOW_RULES)) {
-    assert.ok(TRANSLUCENT_OBJECT_SHADOW_MEANINGS[field].length > 20, field)
-    assert.doesNotMatch(TRANSLUCENT_OBJECT_SHADOW_MEANINGS[field], /reference/i, field)
-  }
+  assertMeanings(
+    TRANSLUCENT_OBJECT_SHADOW_MEANINGS,
+    Object.values(TRANSLUCENT_OBJECT_SHADOW_RULES).map(({ field }) => field),
+  )
 })
 
 test('a light lets translucent surfaces cast, an object does not until it asks, a material is half as dense', () => {

@@ -1,8 +1,8 @@
+import { pipelineGroup } from '../../gpu/core/computeBindings.ts'
 import { DEPTH_COMPARE_OR_EQUAL } from '../../camera/depthConvention.ts'
-import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
-import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { DEPTH_WRITTEN_WHOLE, sceneDepthState } from '../../scene/targetFormats.ts'
+import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
-import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { preparedPipelines } from '../../gpu/core/preparedPipelines.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
@@ -17,9 +17,8 @@ import {
 } from './msaaWgsl.ts'
 import { clearSamplesPipeline, type HairBandBuffers } from './rasterPass.ts'
 import { boundGroups } from '../../gpu/bind/boundGroups.ts'
-import type { DrawnInstance } from './ribbonBinds.ts'
+import { drawRibbons, type DrawnInstance } from './ribbonBinds.ts'
 import type { HairTiles } from './tilesPass.ts'
-import { SEGMENT_VERTICES } from './transmittanceWgsl.ts'
 import {
   HAIR_ALL_TILES_DISPATCH,
   HAIR_ALL_TILES_DRAW,
@@ -29,7 +28,6 @@ import {
 const shaderModule = oncePerDevice((device) => device.createShaderModule({ code: MSAA_WGSL }))
 const fillModule = oncePerDevice((device) => device.createShaderModule({ code: MSAA_FILL_WGSL }))
 
-const TRIANGLES: GPUPrimitiveState = { topology: 'triangle-list', cullMode: 'none' }
 /** The pass that resolves the samples of each band. */
 const RESOLVE_PASS: GPUComputePassDescriptor = {
   label: `${HAIR_STRANDS_PASS_PREFIX}visibility resolve`,
@@ -54,12 +52,8 @@ const drawPipelines = oncePerDevice((device) =>
         entryPoint: 'hairVisibilityFs',
         targets: [{ format: HAIR_MSAA_VIS_FORMAT }],
       },
-      primitive: TRIANGLES,
-      depthStencil: {
-        format: DEPTH_FORMAT,
-        depthWriteEnabled: true,
-        depthCompare: DEPTH_COMPARE_OR_EQUAL,
-      },
+      primitive: UNCULLED_TRIANGLES,
+      depthStencil: sceneDepthState(true, DEPTH_COMPARE_OR_EQUAL),
       multisample: MULTISAMPLE,
     })
   }),
@@ -73,8 +67,8 @@ const fillPipeline = oncePerDevice((device) => {
     layout: 'auto',
     vertex: { module, entryPoint: 'hairTileQuadVs' },
     fragment: { module, entryPoint: 'hairFillFs', targets: [{ format: HAIR_MSAA_VIS_FORMAT }] },
-    primitive: TRIANGLES,
-    depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'always' },
+    primitive: UNCULLED_TRIANGLES,
+    depthStencil: DEPTH_WRITTEN_WHOLE,
     multisample: MULTISAMPLE,
   })
 })
@@ -146,22 +140,12 @@ export const hairMsaaPass = (
 export function msaaBinds() {
   return {
     draw: boundGroups<GPUBuffer, undefined, undefined>(2, (device, pipeline, view) =>
-      device.createBindGroup({
-        layout: pipeline.getBindGroupLayout(1),
-        entries: sequentialEntries([{ buffer: view }]),
-      }),
+      pipelineGroup(device, pipeline, [{ buffer: view }], 1),
     ),
     fill: boundGroups<GPUBuffer, HairTiles, GPUTextureView>(
       1,
       (device, pipeline, image, tiles, depth) =>
-        device.createBindGroup({
-          layout: pipeline.getBindGroupLayout(0),
-          entries: [
-            { binding: 0, resource: { buffer: image } },
-            { binding: 1, resource: { buffer: tiles.data } },
-            { binding: 2, resource: depth },
-          ],
-        }),
+        pipelineGroup(device, pipeline, [{ buffer: image }, { buffer: tiles.data }, depth]),
     ),
   }
 }
@@ -174,18 +158,15 @@ export function msaaResolveBinds() {
     Pick<HairMsaaTargets, 'msaaDepthView' | 'msaaVisView'>,
     GPUBuffer
   >(2, (device, pipeline, tiles, band, targets, image) =>
-    device.createBindGroup({
-      layout: pipeline.getBindGroupLayout(0),
-      entries: sequentialEntries([
-        { buffer: image },
-        { buffer: tiles.counts },
-        { buffer: tiles.data },
-        { buffer: band.samples },
-        { buffer: band.window },
-        targets.msaaDepthView,
-        targets.msaaVisView,
-      ]),
-    }),
+    pipelineGroup(device, pipeline, [
+      { buffer: image },
+      { buffer: tiles.counts },
+      { buffer: tiles.data },
+      { buffer: band.samples },
+      { buffer: band.window },
+      targets.msaaDepthView,
+      targets.msaaVisView,
+    ]),
   )
 }
 
@@ -236,10 +217,7 @@ export function encodeHairMsaa(
       1,
       targets.msaaBinds.draw(device, draw, frame.viewBuffer, undefined, undefined),
     )
-    for (const instance of drawn) {
-      render.setBindGroup(0, instance.group(draw))
-      render.draw(instance.pointCount * SEGMENT_VERTICES)
-    }
+    drawRibbons(render, draw, drawn)
     render.end()
     const compute = encoder.beginComputePass(RESOLVE_PASS)
     compute.setPipeline(resolve)

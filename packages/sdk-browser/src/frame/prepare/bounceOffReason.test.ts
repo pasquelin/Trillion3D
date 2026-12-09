@@ -5,8 +5,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { ensureBounce } from './bounce.ts'
+import { bounceSession } from './bounce.fixture.ts'
 
 /** The reason the host's word off gives. */
 const OFF = 'the bounce is switched off; create the explorer with bounce: true'
@@ -15,15 +15,7 @@ const OFF = 'the bounce is switched off; create the explorer with bounce: true'
  *  its buffer yet; its bounce's reason once asked to rig. */
 function reasonOf(asked: boolean, diagnostic: string) {
   const device = fakeDevice().device as unknown as GPUDevice
-  const rt = {
-    bounce: { asked, wanted: asked, reason: null, passMs: 0, sceneEpoch: -1 },
-    lights: {},
-    gpu: { device, deferred: {} },
-    run: { gate: { resourcesChanged() {}, revisions: { scene: 0 } }, diagnostic },
-    capabilities: { unsupported: [] },
-    context: {},
-    diag: { engineDiagnostic() {}, diagnosticFailure() {} },
-  } as unknown as WebgpuPagesRuntime
+  const rt = bounceSession(device, { asked, diagnostic })
   ensureBounce(rt, device)
   return rt.bounce.reason
 }

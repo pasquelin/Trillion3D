@@ -2,8 +2,7 @@
 // repository's own configuration: refused outside `packages/math`, passed inside it and in the
 // declared oracles.
 import test from 'node:test'
-import assert from 'node:assert/strict'
-import { findings } from './lintText.fixture.ts'
+import { assertFound } from './lintText.fixture.ts'
 
 /** One planted module per form, each a declaration the lint has nothing else to say about. */
 const FORMS: Record<string, string> = {
@@ -30,21 +29,24 @@ const FORMS: Record<string, string> = {
 }
 
 test('each form is refused outside packages/math, in a package, the bench, a test and a tool', async () => {
-  for (const [form, code] of Object.entries(FORMS))
-    for (const path of [
+  await assertFound(
+    FORMS,
+    [
       'packages/sdk-core/src/planted.ts',
       'packages/sdk-node/src/planted.mts',
       'packages/sdk-core/src/scene/light/shadow/planted.ts',
       'bench/runner/planted.ts',
       'scripts/planted.ts',
       'tests/gpu/planted.ts',
-    ])
-      assert.equal((await findings(code, path)).length, 1, `${form} in ${path}`)
+    ],
+    true,
+  )
 })
 
 test('the same forms pass inside packages/math and in the declared oracles', async () => {
-  for (const [form, code] of Object.entries(FORMS))
-    for (const path of [
+  await assertFound(
+    FORMS,
+    [
       'packages/math/src/scalar/planted.ts',
       'bench/oracles/core/planted.ts',
       'bench/witnesses/planted.ts',
@@ -53,8 +55,9 @@ test('the same forms pass inside packages/math and in the declared oracles', asy
       'packages/sdk-core/src/planted.test.ts',
       'packages/sdk-browser/src/planted.fixture.ts',
       'tests/gpu/planted.gpu.ts',
-    ])
-      assert.deepEqual(await findings(code, path), [], `${form} in ${path}`)
+    ],
+    false,
+  )
 })
 
 test('what the maths do not hold passes: π times variables, a negated variable, a three-way bound, a loop of nine', async () => {
@@ -66,5 +69,5 @@ test('what the maths do not hold passes: π times variables, a negated variable,
     'export function d(o: number[], m: number[]) {\n  for (let i = 0; i < 9; i++) o[i] = m[i]\n}',
     '',
   ].join('\n')
-  assert.deepEqual(await findings(code, 'packages/sdk-core/src/planted.ts'), [])
+  await assertFound({ passing: code }, ['packages/sdk-core/src/planted.ts'], false)
 })

@@ -10,24 +10,14 @@ use super::*;
 #[test]
 fn a_zipped_scene_compiles_to_the_same_thing_as_the_scene_outside_the_archive() {
     let dir = golden_dir("zip");
-    let inside = compile_golden_source(&dir.join("scene.zip"), "zip-archive");
-    let outside = compile_golden_source(
-        &dir.join("outside-archive").join("scene.gltf"),
-        "zip-direct",
-    );
-    assert_eq!(
-        scene_digest(&inside),
-        scene_digest(&outside),
-        "the scene extracted from the ZIP diverges from the same scene outside the archive"
-    );
-    assert_eq!(
-        archive_digest(&dir, &inside),
-        golden_expected(&dir),
-        "fixture zip: compiled output diverges from expected.json"
-    );
-    assert_eq!(
-        outside.result["scenePlugin"]["name"], "gltf",
-        "outside the archive, it is the glTF driver that answers"
+    let outside = dir.join("outside-archive").join("scene.gltf");
+    assert_container_golden(
+        &dir,
+        "scene.zip",
+        &outside,
+        "gltf",
+        scene_digest,
+        archive_digest,
     );
 }
 
@@ -39,16 +29,7 @@ fn archive_digest(dir: &Path, run: &GoldenRun) -> Value {
     // would shift it and fail tests.
     let mut scene = scene_digest(run);
     scene.as_object_mut().expect("scene").remove("key");
-    json!({
-      "scenePlugin": run.result["scenePlugin"],
-      "chain": chain_report(run),
-      "refus": {
-        "sortieDeDossier": refused_golden_source(&dir.join("folder-escape.zip"), "zip-slip"),
-        "truncated": refused_golden_source(&dir.join("truncated.zip"), "zip-truncated"),
-        "empty": refused_golden_source(&dir.join("empty.zip"), "zip-empty"),
-      },
-      "scene": scene,
-    })
+    container_digest(run, trapped_refusals(dir, "zip"), scene)
 }
 
 /// Compiled scene identity: cache key holds source manifest fingerprint and
@@ -64,6 +45,6 @@ fn scene_digest(run: &GoldenRun) -> Value {
 #[ignore = "writes into tests/fixtures/formats/; rerun by hand, and its diff is re-read"]
 fn regenerate_the_zip_fixture() {
     let dir = golden_dir("zip");
-    let inside = compile_golden_source(&dir.join("scene.zip"), "zip-archive");
+    let inside = compile_golden_source(&dir.join("scene.zip"), "scene.zip");
     write_expected(&dir, archive_digest(&dir, &inside), "", "");
 }

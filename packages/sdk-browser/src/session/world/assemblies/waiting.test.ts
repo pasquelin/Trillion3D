@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import type { Joined } from './cells.ts'
 import { Waiting } from './waiting.ts'
 import { sameNodes } from '../../../scene/host/world/sameNodes.fixture.ts'
+import { lcgRandom } from '../../../../../math/src/sequence/random.ts'
 
 const record = () => ({ before: null, after: null }) as unknown as Joined
 
@@ -69,8 +70,7 @@ test('one put before the others of an empty list is its first and its last', () 
 })
 
 test('seeded moves answer as a Set deleted from and added to does', () => {
-  let seed = 11
-  const random = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296
+  const random = lcgRandom(11)
   const records = Array.from({ length: 9 }, record),
     list = new Waiting()
   let truth = new Set<Joined>()
