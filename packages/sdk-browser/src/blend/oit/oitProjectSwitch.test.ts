@@ -14,6 +14,7 @@ import { buildBlendPipelines } from '../../frame/prepare/visibilitySteps.ts'
 import { gateCompiles } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { paneScene } from '../blendItems.fixture.ts'
 import { warningsAbout } from '../../../../../tests/kit/assert/warnings.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** The kit's device binding the ten storage buffers a fragment stage the collect asks, and WebGPU's sixteen sampled textures: the blends'
  *  group holds sixteen, the collect's depth would be a seventeenth (`grantsOit`). */
@@ -87,7 +88,7 @@ test('a barrier after the switch is written waits for the programs built for it:
   Object.assign(rt.context, { sortedTranslucentPixels: true })
   let atEnd: unknown = 'not ended'
   const flushed = flushWebgpuPages(rt).then(() => void (atEnd = rt.vis.blendPipelines?.oit))
-  for (let turn = 0; turn < 10; turn++) await new Promise((next) => setImmediate(next))
+  await turns(10)
   assert.ok(blendCompiles.length > 0, 'the programs built for the switch compile through the gate')
   assert.equal(rt.vis.blendPipelines, opened, 'held: the programs in place draw meanwhile')
   assert.equal(atEnd, 'not ended', 'held while the programs compile')

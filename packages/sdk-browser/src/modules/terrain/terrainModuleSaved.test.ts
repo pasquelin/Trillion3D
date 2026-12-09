@@ -18,6 +18,7 @@ import {
   familyLoads,
   savedLand,
 } from './terrainModule.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 // The terrain's family, as a page that made a terrain holds it: what grows on it reads its state
 // there (`createGrass`), and a terrain declared while the module was off is built in the turn its
@@ -153,7 +154,7 @@ test('a terrain declared by a read still under way as its module starts is built
   assert.equal(asked.mock.callCount(), 1, 'the read under way')
   reader.modules.page.set('terrain', true)
   // The family arrives before the read adds the terrain.
-  for (let k = 0; k < 4; k++) await new Promise((wake) => setImmediate(wake))
+  await turns(4)
   arrive()
   await reading
   await new Promise((wake) => setImmediate(wake))

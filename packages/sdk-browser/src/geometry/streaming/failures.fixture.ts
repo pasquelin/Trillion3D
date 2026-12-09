@@ -4,6 +4,7 @@ import type { TestContext } from 'node:test'
 import { createPageStreamer, type PageStreaming } from './pageStreamer.ts'
 import { createPageCache } from './pageCache.ts'
 import { eventually } from './eventually.fixture.ts'
+import { turns as loopTurns } from '../../../../../tests/kit/turns.ts'
 
 /** The clock and its `setTimeout` timers in the test's hands, `Math.random` at 0: each long wait of
  *  the failure policy three quarters of its step. */
@@ -16,9 +17,7 @@ export function handClock(t: TestContext) {
 }
 
 /** Eight turns of the event loop: the reads a step of the clock let go run their course. */
-export async function turns() {
-  for (let turn = 0; turn < 8; turn++) await new Promise(setImmediate)
-}
+export const turns = () => loopTurns(8)
 
 /** The clock moved to `end` in steps of `step` ms, the timers with it, each step followed by
  *  `turns` but never waiting for the streamer to be idle; it stops early once `stop` holds. */

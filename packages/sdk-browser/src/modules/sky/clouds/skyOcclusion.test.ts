@@ -27,6 +27,7 @@ import { CLOUD_SHADOW_LAYOUT } from './shadowLayout.ts'
 import { skyOcclusionPlan } from './skyOcclusionFrame.ts'
 import { writeSkyOcclusionFilter, writeSkyOcclusionTrace } from './skyOcclusionLayout.ts'
 import { SKY_OCCLUSION_FILTER_LAYOUT } from './skyOcclusionWgsl.ts'
+import { turns } from '../../../../../../tests/kit/turns.ts'
 
 const sky = resolveSky(
   mergeModuleParts(SKY_MODULE, [resolveModuleOption(SKY_MODULE, true) as never]),
@@ -197,7 +198,7 @@ test('without the filter the trace’s map is the one read, and a light that doe
   const { kit, run, input } = await runOver({ cloudSkyAOFiltering: false })
   const encoder = kit.device.createCommandEncoder()
   run.encode(encoder, input(light()))
-  for (let tick = 0; tick < 5; tick++) await new Promise((done) => setImmediate(done))
+  await turns(5)
   const before = kit.dispatches.length
   const set = run.encode(encoder, input(light()))
   assert.deepEqual(

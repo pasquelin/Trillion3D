@@ -18,10 +18,7 @@ import { grantSubgroups, refusePipelines } from './programVariants.fixture.ts'
 import { frameMadeBytes } from '../../frame/prepare/targetFunding.ts'
 import { taaTargetBytes } from './historyTargets.ts'
 import { wantedShapeOf } from './historyShape.ts'
-
-const turns = async (count: number) => {
-  for (let i = 0; i < count; i++) await new Promise((done) => setImmediate(done))
-}
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** A frame drawn at its display's own 64×32. */
 const SIZE: FrameSize = {

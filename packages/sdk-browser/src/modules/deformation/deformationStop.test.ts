@@ -14,11 +14,7 @@ import { joinDeformation, prepareDeformationGrowth, restartUnderWay } from './gr
 import { deformationAhead, remakeDeformation } from './prepare.ts'
 import { deformationStages } from './stages.ts'
 import { follow, joiningRoot, morphed, sessionOf, still } from './deformationSession.fixture.ts'
-
-/** Some turns of the event loop: what the awaits under way take. */
-const turns = async () => {
-  for (let i = 0; i < 20; i++) await new Promise((resolve) => setImmediate(resolve))
-}
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** `device`'s compute pipelines held until `land` is called: a compute made meanwhile waits. */
 function holdPipelines(device: GPUDevice) {
@@ -39,7 +35,7 @@ test('a stop while a growth makes the compute leaves the session nothing; the st
   const land = holdPipelines(gpu.device)
   const joining = joiningRoot()
   const growing = prepareDeformationGrowth(rt as never, gpu.device, [joining] as never, [])
-  await turns()
+  await turns(20)
   gate.drawn = false
   follow(rt)
   const destroyed = gpu.destroyed.length
@@ -67,7 +63,7 @@ test('a compute that lands after a stop no session heard lets go of its stage', 
   const land = holdPipelines(gpu.device)
   const joining = joiningRoot()
   const growing = prepareDeformationGrowth(session.rt as never, gpu.device, [joining] as never, [])
-  await turns()
+  await turns(20)
   gate.drawn = false
   land()
   await growing
@@ -87,11 +83,11 @@ test('a stage asked ahead is built only while the module runs, and goes with its
   gate.drawn = true
   deformationAhead(session.rt as never, gpu.device, true)
   gate.drawn = false
-  await turns()
+  await turns(20)
   assert.equal(deformationStages.known(gpu.device), undefined, 'stopped before the code came')
   gate.drawn = true
   deformationAhead(session.rt as never, gpu.device, true)
-  await turns()
+  await turns(20)
   assert.ok(deformationStages.known(gpu.device), 'built ahead')
   gate.drawn = false
   follow(session.rt)
@@ -164,7 +160,7 @@ test('a start whose code was refused once is asked again after the families’ p
   // What landed before the start taken, as an image entered takes it.
   swapsLanded(gpu.device)
   assert.equal(follow(rt), true, 'the start asks the code')
-  await turns()
+  await turns(20)
   assert.deepEqual(session.failed, ['deformation-unavailable'], 'the refusal said')
   assert.equal(rt.vis.deformationCompute, undefined, 'at rest meanwhile')
   // Was: the ledger followed the restart with its refusal handled, settled as landed, and a page's
@@ -172,7 +168,7 @@ test('a start whose code was refused once is asked again after the families’ p
   assert.equal(swapsLanded(gpu.device), undefined, 'a refused start is no landing')
   // Was: left at rest, nothing asking again until the module's word moved.
   t.mock.timers.tick(RETRY_AFTER_CAP_MS)
-  await turns()
+  await turns(20)
   await swapsSettled(gpu.device)
   assert.ok(rt.vis.deformationCompute, 'asked again: the compute made')
   assert.ok(roots[0].deformationOutputs?.[0], 'its page deforms')
@@ -201,11 +197,11 @@ test('a refused start is over and asked again before it is said', async (t) => {
   }
   gate.drawn = true
   assert.equal(follow(rt), true, 'the start asks the code')
-  await turns()
+  await turns(20)
   assert.deepEqual(said, [false], 'over when said')
   const asked = load.mock.callCount()
   t.mock.timers.tick(RETRY_AFTER_CAP_MS)
-  await turns()
+  await turns(20)
   assert.ok(load.mock.callCount() > asked, 'the pause passed, the deformation asked again')
 })
 

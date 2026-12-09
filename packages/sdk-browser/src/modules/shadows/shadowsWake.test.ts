@@ -20,6 +20,7 @@ import {
   shadowedWorld,
   type Session,
 } from './shadowedWorld.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** Whether the shadows' code's ask of the maps' programs of `session` is under way. */
 const asksPrograms = (session: Session) => session.waitedFor().includes('shadows maps programs')
@@ -97,7 +98,7 @@ test("an ask under way when the preparation lands the maps' programs lands nothi
   landShadows(session.rt.lights)
   const causes = heard(session)
   land()
-  for (let waited = 0; waited < 20; waited++) await turn()
+  await turns(20)
   assert.equal(causes.includes(CAUSE.programLanded), false, 'no second landing told')
   assert.equal(shadowsLanded(session.rt.lights), true)
 })

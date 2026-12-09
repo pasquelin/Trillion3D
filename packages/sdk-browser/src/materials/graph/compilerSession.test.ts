@@ -10,16 +10,11 @@ import { tinted } from './tinted.fixture.ts'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
 import type { PageSurface } from '../../geometry/pages/surface.ts'
 import { RETRY_AFTER_CAP_MS } from '../../geometry/cluster/retryCap.ts'
-import {
-  draw,
-  litSession,
-  servedFamily,
-  settleImages,
-  turn,
-} from '../../frame/slots/passSlot.fixture.ts'
+import { draw, litSession, servedFamily, settleImages } from '../../frame/slots/passSlot.fixture.ts'
 import { stillClock } from '../../frame/slots/censusHold.fixture.ts'
 import { isProgram, programOf } from './surfaceProgram.ts'
 import { preparedPastCompiler } from './compilerWait.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** The code the test serves for the family: the engine's own. */
 const graphCode = () => import('./graphCode.ts')
@@ -57,15 +52,15 @@ test('a session closed while its preparation waits for the compiler: the prepara
   try {
     let stopped: unknown
     const preparing = session.backend.prepare().catch((error: unknown) => void (stopped = error))
-    for (let waited = 0; waited < 50; waited++) await turn()
+    await turns(50)
     assert.equal(served.asked(), 1, 'its round started with the preparation')
     session.close()
-    for (let waited = 0; waited < 50; waited++) await turn()
+    await turns(50)
     assert.equal((stopped as Error | undefined)?.name, 'AbortError', 'stopped, its round under way')
     served.open()
     await served.demand.settled()
     await preparing
-    for (let waited = 0; waited < 50; waited++) await turn()
+    await turns(50)
     assert.equal(session.rt.lights.buffer, undefined, 'no program asked after the wait')
   } finally {
     served.open()
