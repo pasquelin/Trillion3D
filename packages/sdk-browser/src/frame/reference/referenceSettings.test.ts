@@ -50,7 +50,7 @@ test('a page that sets render scale 1 and the temporal antialiasing off while th
 })
 
 test('a page that writes the temporal antialiasing off while the samples draw is not refused: its samples are drawn as the stand draws them', async () => {
-  const { rt } = runtime({ auto: false, min: 1, max: 1 }, undefined, 'max')
+  const { rt } = runtime(undefined, undefined, 'max')
   const stand = standReference(rt, meanOf)
   await stand.beginSamples()
   setWebgpuTemporalAntialiasing(rt, 'off')
@@ -60,7 +60,7 @@ test('a page that writes the temporal antialiasing off while the samples draw is
 })
 
 test('a sample drawn with the temporal antialiasing on, turned on again by the page, refuses the reference by name', async () => {
-  const { rt } = runtime({ auto: false, min: 1, max: 1 }, undefined, 'max')
+  const { rt } = runtime(undefined, undefined, 'max')
   const stand = standReference(rt, meanOf)
   await stand.beginSamples()
   stand.sample({ x: 0.25, y: 0.25 })
@@ -76,7 +76,7 @@ test('a sample drawn with the temporal antialiasing on, turned on again by the p
 })
 
 test('a sample drawn at a render scale other than 1, written by the page, refuses the reference by name', async () => {
-  const { rt, main } = runtime({ auto: false, min: 1, max: 1 }, undefined, 'off')
+  const { rt, main } = runtime(undefined, undefined, 'off')
   const stand = standReference(rt, meanOf)
   await stand.beginSamples()
   setMainRenderScale(rt, 0.5)
@@ -91,7 +91,7 @@ test('a sample drawn at a render scale other than 1, written by the page, refuse
 })
 
 test('a render scale the page asks after a sample drawn at 1 does not refuse it: the scale read is the one drawn', async () => {
-  const { rt } = runtime({ auto: false, min: 1, max: 1 }, undefined, 'off')
+  const { rt } = runtime(undefined, undefined, 'off')
   const stand = standReference(rt, meanOf)
   await stand.beginSamples()
   stand.sample({ x: 0.25, y: 0.25 })
@@ -101,7 +101,7 @@ test('a render scale the page asks after a sample drawn at 1 does not refuse it:
 })
 
 test('the temporal antialiasing turned on again during the hold refuses the reference at the samples’ start', async () => {
-  const { rt } = runtime({ auto: false, min: 1, max: 1 }, undefined, 'max')
+  const { rt } = runtime(undefined, undefined, 'max')
   const stand = standReference(rt, meanOf)
   setWebgpuTemporalAntialiasing(rt, 'max')
   await assert.rejects(stand.beginSamples(), { code: 'REFERENCE_SETTINGS_CHANGED' })
