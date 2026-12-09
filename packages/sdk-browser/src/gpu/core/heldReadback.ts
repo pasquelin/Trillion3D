@@ -58,7 +58,9 @@ function rest(device: GPUDevice, hold: Held) {
  * THE explicit capture, never a frame's: `bytes` taken from the device's capture ring, `encode`
  * copying into it, submitted, mapped, `read` from its mapped range (`bytes` long at least), given
  * back. `signal` is checked once mapped. The proof tools, an explicit capture and the hardware
- * benchmark the page asks (`../../modules/benchmark/gpu/gpuBenchmark.ts`) read through it.
+ * benchmark the page asks (`../../modules/benchmark/gpu/gpuBenchmark.ts`) read through it. Its
+ * ring let go while it mapped (`dropCaptureRing`, a session that closes), nothing was read: it
+ * rejects with `ReadbackRefused`, `READBACK_CUT_SHORT`, never resolves with nothing.
  */
 export async function captureRead<T>(
   device: GPUDevice,
@@ -69,8 +71,14 @@ export async function captureRead<T>(
   signal?: AbortSignal,
 ): Promise<T> {
   const hold = captureRing(device)
-  let value: T | undefined
-  const capture: Capture = { read: (mapped) => void (value = read(mapped)) }
+  let value: T | undefined,
+    landed = false
+  const capture: Capture = {
+    read(mapped) {
+      value = read(mapped)
+      landed = true
+    },
+  }
   let staging = hold.ring.take(capture, bytes)
   // Every buffer in flight: wait for one to land. None in flight: the device refused the buffer.
   while (!staging) {
@@ -97,5 +105,9 @@ export async function captureRead<T>(
     rest(device, hold)
   }
   signal?.throwIfAborted()
+  if (!landed)
+    throw new ReadbackRefused(
+      `READBACK_CUT_SHORT: ${label} was cut short, its device's capture ring let go before it mapped`,
+    )
   return value as T
 }
