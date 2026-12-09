@@ -22,6 +22,7 @@ import {
   slowPages,
   SLOWLY,
 } from './replaced.fixture.ts'
+import { stepUntil } from '../../../../../tests/kit/turns.ts'
 
 /** A world drawing a placement of the garden's record past its first (`model`), and that first:
  *  the placement's rank is the next one's once it is let go. */
@@ -103,8 +104,11 @@ test('a copy held hidden, destroyed once it joined, throws nothing: the model it
   slowPages(t, world, sources)
   world.scene.remove(model)
   world.scene.add(copy)
-  for (let k = 0; k < 60 && !joinedIn(sources, copy); k++)
-    await pageFrames(world, () => [model, copy], draws, { ...SLOWLY, frames: 1 })
+  await stepUntil(
+    () => joinedIn(sources, copy),
+    60,
+    () => pageFrames(world, () => [model, copy], draws, { ...SLOWLY, frames: 1 }),
+  )
   assert.ok(joinedIn(sources, copy), 'joined, held hidden')
   copy.destroy()
   assert.doesNotThrow(() => world.runtime.render())

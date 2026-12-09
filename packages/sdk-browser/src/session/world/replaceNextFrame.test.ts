@@ -19,6 +19,7 @@ import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { engineWorld } from './engineWorld.fixture.ts'
 import { running, type World } from './restyle.fixture.ts'
 import { askedOn, drawnIn, handedOn, imagesOf, meshSeen, pageFrames } from './replaced.fixture.ts'
+import { stepUntil } from '../../../../../tests/kit/turns.ts'
 
 /** `world` drawing a mesh of `shape`. */
 async function drawing(world: World, shape: Geometry) {
@@ -104,7 +105,7 @@ test('a mesh added and taken away before a frame draws in no image, its row let 
   // taken away before the next.
   const flash = object.mesh(geometry.box(1, 1, 1), material.meshStandard())
   world.scene.add(flash)
-  for (let k = 0; k < 400 && !world.seatOf(flash); k++) await pause(5)
+  await stepUntil(() => world.seatOf(flash), 400, pause, 5)
   assert.ok(world.seatOf(flash), 'seated')
   world.scene.remove(flash)
   const led = await framesOf(world, () => [mesh, flash])
