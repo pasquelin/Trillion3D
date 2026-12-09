@@ -21,7 +21,7 @@ import {
   worstOf,
 } from './scene.fixture.ts'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
-import { turns } from '../../../../../tests/kit/turns.ts'
+import { stepUntil, turns } from '../../../../../tests/kit/turns.ts'
 
 const GEOMETRY = { floor: 1.5, wall: 6, box: 3.5 }
 const history = (x: number, y: number) => 0.5 + 0.3 * Math.sin(x * 0.7 + y * 0.3)
@@ -99,10 +99,14 @@ test('a budget that leaves no room refuses the view once, says why in the metric
   let limit = 100
   installGpuDeviceLedger(run.h.device, { limit: () => limit })
   const state = () => occlusions.get(run.rt.gpu)
-  for (let waited = 0; waited < 100 && !state()?.refusal; waited++) {
-    encodeAmbientOcclusion(run.rt, run.h.encoder, run.camera)
-    await turns(1)
-  }
+  await stepUntil(
+    () => state()?.refusal,
+    100,
+    async () => {
+      encodeAmbientOcclusion(run.rt, run.h.encoder, run.camera)
+      await turns(1)
+    },
+  )
   const metrics = ambientOcclusionMetrics(state())
   assert.equal(metrics?.drawn, false)
   assert.match(metrics?.why ?? '', /no room for the ambient occlusion/)
