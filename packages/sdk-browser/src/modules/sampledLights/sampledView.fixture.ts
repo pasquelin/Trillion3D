@@ -5,6 +5,7 @@ import { SAMPLED_LIGHTS_RULES } from '../../../../sdk-core/src/contracts/sampled
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { FULL_CONTRACT } from '../../lighting/deferred/contractCuts.ts'
 import { createSampledLights, type SampledLightsInputs } from './sampledLights.ts'
+import { idleEncoder } from '../../../../../tests/kit/fakeDevice/fakeStandIns.ts'
 
 const IDENTITY = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
 
@@ -85,18 +86,7 @@ export function sampledView(held?: string) {
     liveLights: 4,
     gate: { resourcesChanged: (cause) => void told.push(cause) },
   }
-  const pass = {
-    setPipeline() {},
-    setBindGroup() {},
-    dispatchWorkgroups() {},
-    dispatchWorkgroupsIndirect() {},
-    end() {},
-  }
-  const encoder = {
-    beginComputePass: () => pass,
-    copyBufferToBuffer() {},
-    clearBuffer() {},
-  } as unknown as GPUCommandEncoder
+  const encoder = idleEncoder()
   const whole = kit.newState(),
     split = kit.newState()
   /** Image `i`: one view encoded in one phase, the other in its samples phase then its traces;

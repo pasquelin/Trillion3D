@@ -4,7 +4,7 @@
 // asked, an image that patches the strands dispatches the pipeline their type names after the
 // surfaces' own vectors, as it did when every page made it.
 import test from 'node:test'
-import { pipelinesSetIn } from './device.fixture.ts'
+import { pipelinesSetIn } from '../../../../../tests/kit/fakeDevice/fakeStandIns.ts'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'

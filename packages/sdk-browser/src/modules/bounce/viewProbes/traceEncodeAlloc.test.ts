@@ -9,23 +9,14 @@ import assert from 'node:assert/strict'
 import { probesRuntime } from '../../../lighting/deferred/viewProbesRuntime.fixture.ts'
 import { encodeProbeTrace } from './encode.ts'
 import { placeViewProbes } from './frame.ts'
+import { idleEncoder } from '../../../../../../tests/kit/fakeDevice/fakeStandIns.ts'
 
 test('an image of the trace, its occlusion and its pixels, creates nothing', async () => {
   const { h, rt, encode } = await probesRuntime()
   await encode()
   const placed = placeViewProbes(rt, h.encoder)
   assert.ok(placed, 'the probes placed')
-  const pass = {
-    setPipeline() {},
-    setBindGroup() {},
-    dispatchWorkgroups() {},
-    dispatchWorkgroupsIndirect() {},
-    end() {},
-  }
-  const encoder = {
-    beginComputePass: () => pass,
-    copyBufferToBuffer() {},
-  } as unknown as GPUCommandEncoder
+  const encoder = idleEncoder()
   const { run, cast } = placed
   const image = () => encodeProbeTrace(encoder, run, cast)
   image()
