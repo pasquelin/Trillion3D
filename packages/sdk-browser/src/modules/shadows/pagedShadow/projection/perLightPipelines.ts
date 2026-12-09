@@ -17,7 +17,7 @@ import { PER_LIGHT_RECORD_BINDING_BYTES } from '../../../../lighting/shadows/pag
 import { PAGED_SHADOW_PROJECTION_PASS } from '../../../../diagnostic/time/stage/passLabels.ts'
 import { hairShadowEntry, sharedEntries, type Pipelines } from './projectionPipelines.ts'
 import { PAGED_SHADOW_PROJECTION_BINDING } from './projectionWgsl.ts'
-import { preparedComputeStage } from '../../../../gpu/core/computeStages.ts'
+import { moduleStageOver } from '../../../../gpu/core/computeStages.ts'
 
 /** The per-light path's pipeline for one pool layout. */
 export interface PerLightPipelines {
@@ -51,12 +51,11 @@ export function perLightPipelinesOf(p: Pipelines, hair = false): PerLightPipelin
   const label = `pagedShadow.projection.perLight${hair ? '.hair' : ''}`
   const made = {
     projectionLayout,
-    projection: preparedComputeStage(
+    projection: moduleStageOver(
       device,
-      device.createPipelineLayout({ bindGroupLayouts: [p.pagedShadowLayout, projectionLayout] }),
+      [p.pagedShadowLayout, projectionLayout],
       device.createShaderModule({ label, code: pagedShadowPerLightProjectionWgsl(p.layout, hair) }),
       PAGED_SHADOW_PER_LIGHT_ENTRY,
-      undefined,
       PAGED_SHADOW_PROJECTION_PASS,
     ),
   }
