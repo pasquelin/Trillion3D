@@ -45,7 +45,7 @@ test("the radiosity's spheres compiling hold no frame: drawn without them, a pag
     )
   assert.equal(encode(), false, 'compiling: the view drawn without the spheres')
   await swappedAfterFirstImage(device, gate.told, async () => {
-    askedAgain(device, encode())
+    askedAgain(device, encode(), false)
     await landUntil(land, () => !swapsSettled(device))
   })
 })
