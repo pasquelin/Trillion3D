@@ -6,7 +6,7 @@ import { settleDevice } from './settleDevice.ts'
 import { fixedStep, settleBefore } from './stand.ts'
 import { REFRESH_MS, tickClock, type BenchClock } from './clock.ts'
 import type { FrameRig } from './frames.ts'
-import { turns } from '../../../tests/kit/turns.ts'
+import { stepUntil, turns } from '../../../tests/kit/turns.ts'
 
 /** The page's answers as a frame waits for them (`settleBefore`). */
 export const PAGE = {
@@ -39,9 +39,9 @@ export async function drawFrame(
   }
   for (let given = 1; ; given++) {
     rig.browser.frame(clock.time)
-    for (let wait = 0; !image.drew && wait < 64; wait++) await turn()
-    while (!image.drew && fixedStep() && (await moved()))
-      for (let wait = 0; !image.drew && wait < 64; wait++) await turn()
+    const drawn = () => stepUntil(() => image.drew, 64, turn)
+    await drawn()
+    while (!image.drew && fixedStep() && (await moved())) await drawn()
     if (image.drew || !fixedStep() || fed || clock.frozen || given >= LEFT_OUT_MOST) return
     tickClock(clock)
   }
