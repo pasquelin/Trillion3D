@@ -1,5 +1,4 @@
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
-import { preparedComputePipeline } from '../deferred/fullscreen.ts'
 import {
   computeBufferEntry,
   computeStorageTextureEntry,
@@ -25,6 +24,7 @@ import {
   closureRegionOf,
   overflowTilesBlock,
 } from '../../visibility/closureTiles/closureTilesWgsl.ts'
+import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
 
 /**
  * @internal THE SURFACE FLAGS OF A CLOSURE PAST THE FIRST, the pixel data the reflections read of it: a kernel over the overflow
@@ -98,10 +98,12 @@ const programOf = oncePerDevice((device: GPUDevice) => {
   const module = device.createShaderModule({ label: LABEL, code: closureFlagsWgsl() })
   return {
     layout,
-    kernel: preparedComputePipeline(device, {
-      layout: device.createPipelineLayout({ label: LABEL, bindGroupLayouts: [layout] }),
-      compute: { module, entryPoint: CLOSURE_FLAGS_ENTRY },
-    }),
+    kernel: preparedComputeStage(
+      device,
+      device.createPipelineLayout({ label: LABEL, bindGroupLayouts: [layout] }),
+      module,
+      CLOSURE_FLAGS_ENTRY,
+    ),
   }
 })
 
