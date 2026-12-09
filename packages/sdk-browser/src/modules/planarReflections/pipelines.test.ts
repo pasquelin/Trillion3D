@@ -71,7 +71,8 @@ test('a mirror added after the first image holds no frame: its passes skipped wh
 
 test('made while the session loads, its programs are asked: the first image waits for them', async () => {
   const { device, land } = gatedDevice()
-  // What the mirror tells the view as its programs landed: its cause, as the module tells it.
+  // What the mirror tells the view as its programs landed: written as the cause its frame passes the
+  // gate with that word (`encodePlanarReflection.ts`); the pipelines name none.
   const told: number[] = []
   createPlanarPipelines(
     device,
