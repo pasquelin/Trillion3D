@@ -1,28 +1,8 @@
 import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
+import { attachmentTexture, type AttachmentTexture } from '../../gpu/core/attachmentTexture.ts'
 import { MARKED_DEPTH_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { CUSTOM_STENCIL_FORMAT } from './markedDepthWgsl.ts'
-
-/** A target and its view. */
-interface Target {
-  readonly texture: GPUTexture
-  readonly view: GPUTextureView
-}
-
-const target = (
-  device: GPUDevice,
-  label: string,
-  format: GPUTextureFormat,
-  size: readonly [number, number],
-): Target => {
-  const texture = device.createTexture({
-    label,
-    size: { width: size[0], height: size[1] },
-    format,
-    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-  })
-  return { texture, view: texture.createView() }
-}
 
 /**
  * THE MARKED DEPTH OF A VIEW: a depth target, cleared to the far (0, the depth being reversed), and beside it, where the mode writes the
@@ -32,8 +12,8 @@ const target = (
  * the views, none while they are not made.
  */
 export function createMarkedDepthTargets() {
-  let depth: Target | undefined
-  let stencil: Target | undefined
+  let depth: AttachmentTexture | undefined
+  let stencil: AttachmentTexture | undefined
   let size: readonly [number, number] = [0, 0]
   const drop = (device: GPUDevice) => {
     if (depth) retire(device, depth.texture)
@@ -56,9 +36,16 @@ export function createMarkedDepthTargets() {
         return false
       drop(device)
       size = [width, height]
-      depth = target(device, `${MARKED_DEPTH_PASS} depth`, DEPTH_FORMAT, size)
+      const label = MARKED_DEPTH_PASS
+      depth = attachmentTexture(device, `${label} depth`, DEPTH_FORMAT, width, height)
       if (withStencil)
-        stencil = target(device, `${MARKED_DEPTH_PASS} stencil`, CUSTOM_STENCIL_FORMAT, size)
+        stencil = attachmentTexture(
+          device,
+          `${label} stencil`,
+          CUSTOM_STENCIL_FORMAT,
+          width,
+          height,
+        )
       return true
     },
     /** Gives the targets back. */
