@@ -6,7 +6,8 @@ import assert from 'node:assert/strict'
 import { createGuideSet } from './guideSet.ts'
 import { createWebgpuGuidePass } from './guidePass.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { holdWebgpuFrame, keepWebgpuFrame } from '../../frame/loop/hold.ts'
+import { holdWebgpuFrame } from '../../frame/loop/hold.ts'
+import { heldImage } from '../../frame/loop/holdFrame.fixture.ts'
 import { unsettledMask } from '../../frame/loop/unsettled.ts'
 import { drawFinalImage, settledRt } from '../../frame/loop/hold.fixture.ts'
 import { GUIDE_UNIFORM_FLOATS, writeGuideView } from './guideShaders.ts'
@@ -244,12 +245,8 @@ test('a guide changed on a held image releases it, and leaves the accumulation s
   const rt = settledRt()
   const guides = createGuideSet()
   rt.context.guides = guides
-  for (let i = 0; i < 2; i++) {
-    rt.run.frame++
-    keepWebgpuFrame(rt)
-  }
   const device = {} as GPUDevice
-  drawFinalImage(rt, device)
+  heldImage(rt, device)
   assert.equal(holdWebgpuFrame(rt, device), true, 'no guide yet: the image is held')
   guides.lines({ positions: [0, 0, 0, 1, 0, 0] })
   assert.equal(unsettledMask(rt), 0, 'a guide moves nothing temporal accumulation reads')
