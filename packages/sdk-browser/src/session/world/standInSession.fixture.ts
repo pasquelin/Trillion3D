@@ -16,12 +16,14 @@ import { worldPartsOf } from './session.ts'
  *  nothing, and it is no promise. `open` false: no session is open — an opening under way — until
  *  `opened` puts the stand-in in and tells the world's modules, as a session the world opened does
  *  (`WorldModules.opened`).
- *  `options`: what else the world is made with. */
+ *  `options`: what else the world is made with. Disposed once the test `t` ends. */
 export function standInWorld(
   t: TestContext,
   { open = true, options = {} }: { open?: boolean; options?: PageWorldOptions } = {},
 ) {
   const world = pageWorld(quietPage(t), options)
+  // Disposed once the test ends: a test that disposes it itself is answered nothing more.
+  t.after(() => world.dispose())
   // `absent`: the rows whose code never arrived in the session, whose release holds nothing.
   const told = {
     held: true,
