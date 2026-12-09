@@ -13,6 +13,7 @@ import { link } from './connectivity.ts'
 import { checked } from './checked.ts'
 import { LINK_REPORT, reportTo, type LinkReport } from './linkReport.ts'
 import { outcome, platform, server, violation } from './checked.fixture.ts'
+import { pageLocation } from '../../../../../tests/kit/pageLocation.ts'
 
 /** A worker the page starts, as the platform makes it: an event target, its messages fired at it. */
 class FakeWorker extends EventTarget {
@@ -33,14 +34,10 @@ function started(t: TestContext, url = 'https://site.test/pageWorker.js') {
   const scope = globalThis as unknown as { Worker?: unknown }
   const original = scope.Worker
   scope.Worker = FakeWorker
-  Object.defineProperty(globalThis, 'location', {
-    configurable: true,
-    value: { origin: 'https://site.test', href: 'https://site.test/', protocol: 'https:' },
-  })
-  t.after(() => {
-    scope.Worker = original
-    Reflect.deleteProperty(globalThis, 'location')
-  })
+  t.after(
+    pageLocation({ origin: 'https://site.test', href: 'https://site.test/', protocol: 'https:' }),
+  )
+  t.after(() => void (scope.Worker = original))
   return startModuleWorker(url) as unknown as FakeWorker
 }
 
