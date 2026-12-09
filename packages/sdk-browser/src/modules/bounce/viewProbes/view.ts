@@ -106,16 +106,23 @@ function settingsKeyOf(settings: ViewProbeSettings) {
   return key
 }
 
+/** `held` where it is the geometry of an image of `size`, else that geometry, of a tile of `tile` pixels at `settings`. */
+export const geometryAt = (
+  held: ViewProbeGeometry | undefined,
+  size: readonly [number, number],
+  tile: number,
+  settings: ViewProbeSettings,
+) =>
+  held && held.width === size[0] && held.height === size[1]
+    ? held
+    : geometryOfTile(size[0], size[1], tile, settings)
+
 /** The geometry of an image drawn at `size` in the targets of `view`: the capacity's tile, remade where the size moved. */
-export function imageGeometry(
+export const imageGeometry = (
   view: ViewProbeView,
   size: readonly [number, number],
   settings: ViewProbeSettings,
-) {
-  const held = view.image
-  if (held && held.width === size[0] && held.height === size[1]) return held
-  return (view.image = geometryOfTile(size[0], size[1], view.resources.geometry.tile, settings))
-}
+) => (view.image = geometryAt(view.image, size, view.resources.geometry.tile, settings))
 
 /** The probes the records of the turn `turn` of `resources` hold, their counts written at each ask (`probesOf`, `frame.ts`). */
 const marksOf = (resources: ViewProbeResources, turn: 0 | 1): MarkProbes => ({
