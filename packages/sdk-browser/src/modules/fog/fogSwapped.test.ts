@@ -9,7 +9,11 @@ import { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import { gatedDevice, tellingGate } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { noteFirstImage, swapsSettled } from '../../lighting/deferred/compileLedger.ts'
-import { firstImageWaits, swappedAfterFirstImage } from '../../lighting/deferred/swapIn.fixture.ts'
+import {
+  firstImageWaits,
+  landUntil,
+  swappedAfterFirstImage,
+} from '../../lighting/deferred/swapIn.fixture.ts'
 import { createFogStandIns } from '../../lighting/fog/read.ts'
 import { createFogVolumeGpu } from './gpu.ts'
 import { localCullOf } from './localCull.ts'
@@ -33,7 +37,7 @@ test("the volume's programs made after the session's first image hold no frame: 
   // Was: every program asked at its making, the frames held on them.
   assert.equal(volume.ready, false, 'compiling: the image builds no volume')
   await swappedAfterFirstImage(device, told, async () => {
-    for (let tries = 0; tries < 5 && !volume.ready; tries++) await land()
+    await landUntil(land, () => volume.ready)
     await land()
     assert.equal(volume.ready, true, 'landed: the volume is built')
     assert.deepEqual(failed, [])
@@ -46,7 +50,7 @@ test("the session's first image waits for the volume's programs", async () => {
   const { told } = gate
   const volume = createFogVolumeGpu(device, () => {}, createFogStandIns(device).read, gate)
   await firstImageWaits(device, told, async () => {
-    for (let tries = 0; tries < 5 && !volume.ready; tries++) await land()
+    await landUntil(land, () => volume.ready)
   })
 })
 
@@ -64,7 +68,7 @@ test("the fog spheres' kernels made after the session's first image hold no fram
   const steps = new ComputeRun().begin(device.createCommandEncoder())
   sky.encode(steps, gate, undefined as never, undefined as never)
   const landed = async () => {
-    for (let tries = 0; tries < 5 && !cull.ready(gate); tries++) await land()
+    await landUntil(land, () => cull.ready(gate))
     await land()
     assert.equal(cull.ready(gate), true, 'landed: the spheres are tiled')
     assert.deepEqual(failures, [])

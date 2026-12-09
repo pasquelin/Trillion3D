@@ -1,9 +1,27 @@
 // The steps of a swap-in proof (`compileLedger.ts`), shared by the tests of every program swapped in
 // after the session's first image and waited for before it: each test keeps its own subject — what
-// its image draws compiling, and once landed —, these the ledger's and the gate's part.
+// its image draws compiling, and once landed —, these the ledger's and the gate's part, and the
+// landing of a gated device's compiles until what a test waits for holds (`landUntil`).
 import assert from 'node:assert/strict'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { pipelinesCompiling, swapsSettled } from './compileLedger.ts'
+
+/** Lands the compiles asked so far (`land`, a gated device's) until `done` holds, at most `tries`
+ *  times: a program compiled in several rounds lands in as many. */
+export async function landUntil(land: () => Promise<unknown>, done: () => unknown, tries = 5) {
+  for (let at = 0; at < tries && !done(); at++) await land()
+}
+
+/** A program still compiling asked again by the next image: drawn without it again (`drawn` what
+ *  that image's ask gave, `without` what an image without it gives), and still no frame waits. */
+export function askedAgain(device: GPUDevice, drawn: unknown, without: unknown = false) {
+  assert.equal(drawn, without, 'asked again by the next image: drawn without it')
+  assert.equal(
+    pipelinesCompiling(device),
+    false,
+    'asked again by the next image: still no frame held',
+  )
+}
 
 /**
  * A program asked after the session's first image (`noteFirstImage`), the image drawn without it:

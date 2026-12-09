@@ -9,6 +9,7 @@ import type { SceneCaptureHost } from '../sky/kit.fixture.ts'
 import { faceViewCamera } from '../sky/skyLight/engine.ts'
 import { gatedDevice } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
+import { landUntil } from '../../lighting/deferred/swapIn.fixture.ts'
 import { createCubeCaptures, type CaptureRun } from './capture.ts'
 import { touch, untouched } from './reach.ts'
 
@@ -41,7 +42,7 @@ export async function madeCaptures() {
     captured: () => void told.push('captured'),
     due: () => void told.push('due'),
   })
-  for (let tries = 0; tries < 5 && pipelinesCompiling(gpu.device); tries++) await gpu.land()
+  await landUntil(gpu.land, () => !pipelinesCompiling(gpu.device))
   const asked: Array<ReturnType<typeof faceViewCamera>[]> = []
   /** What the host refuses the next face with, none where it draws it. */
   const refuse = { next: undefined as string | undefined }

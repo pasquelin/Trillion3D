@@ -7,6 +7,7 @@ import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts
 import { DEFAULT_AIR_SHAPE } from '../../../lighting/atmosphere/shape.ts'
 import { gatedDevice, holdApart } from '../../../lighting/deferred/gatedDevice.fixture.ts'
 import { noteFirstImage, pipelinesCompiling } from '../../../lighting/deferred/compileLedger.ts'
+import { landUntil } from '../../../lighting/deferred/swapIn.fixture.ts'
 import { surfaceRewritePipeline } from '../../../lighting/deferred/surfaceOverride.ts'
 import { createSkyLightCapture } from './capture.ts'
 import { skyLightInput } from './skyLightInput.fixture.ts'
@@ -92,7 +93,7 @@ test('a captured scene is not due while the surface rewrite its faces draw with 
   const kit = gatedDevice()
   const release = holdApart(kit.device, 'Trillion3D surface rewrite')
   const { device, capture, input } = capturing('capturedScene', kit)
-  for (let tries = 0; tries < 5 && !capture.ready; tries++) await kit.land()
+  await landUntil(kit.land, () => capture.ready)
   await kit.land()
   noteFirstImage(device)
   assert.equal(capture.sceneDue(input), false, 'its programs asked at this look: not due yet')
@@ -101,7 +102,7 @@ test('a captured scene is not due while the surface rewrite its faces draw with 
   for (let tries = 0; tries < 5; tries++) await kit.land()
   assert.equal(capture.sceneDue(input), false, 'its copy landed, the rewrite not: not due')
   release()
-  for (let tries = 0; tries < 5 && !capture.sceneDue(input); tries++) await kit.land()
+  await landUntil(kit.land, () => capture.sceneDue(input))
   assert.equal(capture.sceneDue(input), true, 'due once the rewrite landed')
   capture.dispose()
 })

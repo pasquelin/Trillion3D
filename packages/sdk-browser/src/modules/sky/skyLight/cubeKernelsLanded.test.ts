@@ -16,7 +16,7 @@ import {
   swapsSettled,
 } from '../../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../../diagnostic/why/names.ts'
-import { swappedAfterFirstImage } from '../../../lighting/deferred/swapIn.fixture.ts'
+import { landUntil, swappedAfterFirstImage } from '../../../lighting/deferred/swapIn.fixture.ts'
 import { convertCubeHalf } from './cubeHalf.ts'
 import { cubePeak } from './cubePeak.ts'
 import { cubePeakKernel } from './cubePeak.fixture.ts'
@@ -47,14 +47,7 @@ test("the cube peak's kernels, compiling after the first image, hold no frame: a
   for (let image = 0; image < CUBE_FACES; image++)
     assert.equal(cubePeak(device, gate, cube, OWNER), undefined, 'compiling: no peak yet')
   // The landing of each of its two kernels, once.
-  await swappedAfterFirstImage(
-    device,
-    told,
-    async () => {
-      for (let tries = 0; tries < 5 && told.length < 2; tries++) await land()
-    },
-    2,
-  )
+  await swappedAfterFirstImage(device, told, () => landUntil(land, () => told.length >= 2), 2)
   let peak: number | undefined
   for (let image = 0; image < 100 && peak === undefined; image++) {
     peak = cubePeak(device, gate, cube, OWNER)
@@ -106,14 +99,7 @@ test("the half cube's kernel, compiling after the first image, holds no frame: a
     false,
     'compiling: the cube written from the CPU meanwhile',
   )
-  await swappedAfterFirstImage(
-    device,
-    told,
-    async () => {
-      for (let tries = 0; tries < 5 && told.length === 0; tries++) await land()
-    },
-    1,
-  )
+  await swappedAfterFirstImage(device, told, () => landUntil(land, () => told.length > 0), 1)
   assert.equal(convertCubeHalf(device, floats, half, cube, 1, gate), true, 'landed: converted')
   assert.deepEqual(told, [CAUSE.programLanded], 'a compiled kernel tells nothing more')
 })
