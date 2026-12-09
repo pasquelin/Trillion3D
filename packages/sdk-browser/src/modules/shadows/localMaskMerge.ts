@@ -6,7 +6,7 @@ import { oncePerDevice, oncePerDeviceKey } from '../../gpu/core/oncePerDevice.ts
 import { arrayView, layerView } from '../../gpu/core/textureViews.ts'
 import { CAPSULE_BLENDS } from './bodyShadows/frame.ts'
 import type { SelfShadowRect } from './firstPerson/selfShadowWindow.ts'
-import { fullscreenDescriptor, preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { preparedFullscreen } from '../../lighting/deferred/fullscreen.ts'
 import { loadedColourTarget } from '../../gpu/core/passTargets.ts'
 import { viewKey } from '../../frame/backend/state/viewKey.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
@@ -124,17 +124,9 @@ function mergeShader(spec: LocalMaskMergeSpec) {
 function mergePipelines(spec: LocalMaskMergeSpec, shader: ReturnType<typeof mergeShader>) {
   return oncePerDeviceKey((device: GPUDevice, format: LocalMaskFormat) => {
     const { layout, module } = shader(device)
-    return preparedPipeline(
-      device,
-      fullscreenDescriptor(
-        device,
-        module,
-        layout,
-        spec.entry,
-        [{ format, blend: CAPSULE_BLENDS.attenuation }],
-        `${spec.label} ${format}`,
-      ),
-    ).ask()
+    return preparedFullscreen(device, `${spec.label} ${format}`, module, layout, spec.entry, [
+      { format, blend: CAPSULE_BLENDS.attenuation },
+    ]).ask()
   })
 }
 
