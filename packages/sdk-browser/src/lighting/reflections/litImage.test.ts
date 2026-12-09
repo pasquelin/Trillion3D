@@ -3,16 +3,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { NEVER_SEEN } from '../../frame/backend/state/previousCamera.ts'
-import { screenTraceable, type HeldImage } from './litImage.ts'
+import { screenTraceable } from './litImage.ts'
+import { heldImage } from './heldImage.fixture.ts'
 
-const held = (valid: boolean): HeldImage => ({
-  valid,
-  viewProjection: new Float64Array(16),
-  size: [8, 4],
-  preExposure: 1,
-  jitter: [0, 0],
-  image: valid ? 3 : NEVER_SEEN,
-})
+const held = (valid: boolean) => heldImage({ valid, size: [8, 4], image: valid ? 3 : NEVER_SEEN })
 
 test('a ray reads the last lit image where the depth is drawn and an image of this view is held, never across a cut', () => {
   assert.equal(screenTraceable({ depthDrawn: true }, held(true)), true)

@@ -90,22 +90,26 @@ fn baking(options: Options) -> Options {
 // Behaviour: a two-triangle plane with a height texture compiles at the default budget, tessellated
 // where the bump bends it. The charge of its bake follows the room: it is not that of the most
 // triangles a tessellation may make, which no budget the job is given holds beside its textures.
+/// The triangles each primitive of a mesh of `quads` primitives, compiled `baking`, was compiled
+/// from (`triangles`).
+fn baked(tag: &str, quads: usize) -> Vec<u64> {
+    let (root, options) = quads_fixture(tag, quads);
+    let result = compile(&baking(options), |_| {}).expect("the mesh compiles");
+    fs::remove_dir_all(root).expect("cleanup");
+    triangles(&result)
+}
+
 #[test]
 fn a_displaced_plane_compiles_at_the_default_budget() {
-    let (root, options) = quads_fixture("displaced-plane", 1);
-    let result = compile(&baking(options), |_| {}).expect("the plane compiles");
-    assert!(triangles(&result)[0] > 2, "{:?}", triangles(&result));
-    fs::remove_dir_all(root).expect("cleanup");
+    let counts = baked("displaced-plane", 1);
+    assert!(counts[0] > 2, "{counts:?}");
 }
 
 // Behaviour: a mesh of two primitives bakes as well, each by the map of its rank: the first is
 // tessellated by the bump, the second, whose map displaces nothing, keeps its two triangles.
 #[test]
 fn each_primitive_of_a_mesh_is_baked_by_the_map_of_its_rank() {
-    let (root, options) = quads_fixture("displaced-pair", 2);
-    let result = compile(&baking(options), |_| {}).expect("the pair compiles");
-    let counts = triangles(&result);
+    let counts = baked("displaced-pair", 2);
     assert!(counts[0] > 2, "{counts:?}");
     assert_eq!(counts[1], 2, "{counts:?}");
-    fs::remove_dir_all(root).expect("cleanup");
 }

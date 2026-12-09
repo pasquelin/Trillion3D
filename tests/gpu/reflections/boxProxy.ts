@@ -3,39 +3,13 @@
 import type { Box } from '../../../packages/sdk-browser/src/lighting/reflections/boxes.fixture.ts'
 import type { Block } from './boxFrame.ts'
 import type { RigFace } from './rigRuntime.ts'
-import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
+import { box, type Vec } from '../world/generatedShapes.ts'
 
-/** The four corners of the face of `box` that looks along `axis`, on its high side or its low one, wound around. */
-function corners(box: Box, axis: number, high: boolean) {
-  const [u, v] = [0, 1, 2].filter((a) => a !== axis)
-  return [
-    [box.low[u], box.low[v]],
-    [box.high[u], box.low[v]],
-    [box.high[u], box.high[v]],
-    [box.low[u], box.high[v]],
-  ].map(([cu, cv]) => {
-    const point = [0, 0, 0]
-    point[axis] = high ? box.high[axis] : box.low[axis]
-    point[u] = cu
-    point[v] = cv
-    return point
-  })
-}
-
-/** The twelve triangles of the surface of `box`, nine floats each, in metres. */
-export function boxTriangles(box: Box) {
-  const triangles: number[] = []
-  for (let axis = 0; axis < 3; axis++)
-    for (const high of [false, true]) {
-      const [a, b, c, d] = corners(box, axis, high)
-      appendAll(triangles, a)
-      appendAll(triangles, b)
-      appendAll(triangles, c)
-      appendAll(triangles, a)
-      appendAll(triangles, c)
-      appendAll(triangles, d)
-    }
-  return Float32Array.from(triangles)
+/** The twelve triangles of the surface of `box`, nine floats each, in metres (`box` of the
+ *  generated shapes, its corners named by rank). */
+export function boxTriangles({ low, high }: Box) {
+  const { positions, indices } = box(low as Vec, high as Vec)
+  return Float32Array.from(indices.flatMap((i) => positions.slice(3 * i, 3 * i + 3)))
 }
 
 /** The faces of `blocks` that are not mirrors, in their order, each giving its colour. */

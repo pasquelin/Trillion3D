@@ -13,15 +13,10 @@ import type { RecordLayout } from '../../../packages/sdk-browser/src/gpu/core/re
 import { words } from './fakeBuffers.ts'
 import type { FakeTexture } from './fakeRecords.ts'
 import { textureWords } from './fakeResources.ts'
+import { fromF64Words } from '../../../packages/math/src/float/bits.ts'
 
-const bits = new Float64Array(1),
-  halves = new Uint32Array(bits.buffer)
 /** The double whose words, high then low, are `held[at]`, `held[at + 1]`. */
-function double(held: Uint32Array, at: number) {
-  halves[1] = held[at]
-  halves[0] = held[at + 1]
-  return bits[0]
-}
+const double = (held: Uint32Array, at: number) => fromF64Words(held[at], held[at + 1])
 
 /** The texture a bound view names (`fakeResources.ts`, `createView`). */
 export const viewTexture = (view: unknown) => (view as { texture: FakeTexture }).texture

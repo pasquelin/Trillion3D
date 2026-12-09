@@ -50,25 +50,25 @@ test('the lighting sample advances once, at the image’s entry, the pass on or 
   assert.equal(temporal.frame.stochasticSample, 2)
 })
 
-test('the accumulated images meet the phases 1, 2, 3 in turn', () => {
-  const { temporal, frame } = runtime()
+/** The phases three images drawn by `run` meet, `each` told after every image. */
+function threePhases({ temporal, frame }: ReturnType<typeof runtime>, each = () => {}) {
   const phases = []
   for (let image = 0; image < 3; image++) {
     frame(true)
+    each()
     phases.push(stochasticPhase(temporal.frame))
   }
-  assert.deepEqual(phases, [1, 2, 3])
+  return phases
+}
+
+test('the accumulated images meet the phases 1, 2, 3 in turn', () => {
+  assert.deepEqual(threePhases(runtime()), [1, 2, 3])
 })
 
 test('without temporal accumulation each image drawn meets another phase', () => {
-  const { rt, temporal, frame } = runtime()
-  rt.gpu.temporalLevel = 'off'
-  const phases = []
-  for (let image = 0; image < 3; image++) {
-    frame(true)
-    assert.equal(temporal.frame.active, false)
-    phases.push(stochasticPhase(temporal.frame))
-  }
+  const run = runtime()
+  run.rt.gpu.temporalLevel = 'off'
+  const phases = threePhases(run, () => assert.equal(run.temporal.frame.active, false))
   assert.equal(new Set(phases).size, 3)
   assert.deepEqual(phases, [1, 2, 3])
 })

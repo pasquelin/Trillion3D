@@ -13,6 +13,7 @@ import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
 import { object } from '../../../packages/sdk-browser/src/api/objectFamily.ts'
 import { pressControl } from '../controls.ts'
 import { ALONG, colourOf, MOST_ROWS } from './farDistrictCells.ts'
+import { movesOnItsClock } from './charts.fixture.ts'
 import { district, meshesUnder, trianglesUnder } from './farDistrict.fixture.ts'
 
 /** The meshes a load lays: the ends' 28, the cars' 28, and per cell its ground's 6, its house's 3
@@ -51,20 +52,7 @@ const carsAt = (world: Awaited<ReturnType<typeof district>>) =>
 // on the moving one.
 test('the cars drive on the world’s clock and stand on a paused one', async (t) => {
   const world = await district(t)
-  world.render()
-  const first = carsAt(world)
-  assert.equal(first.length, 4, 'four cars')
-  for (let tick = 0; tick < 6; tick++) world.render()
-  const moved = carsAt(world)
-  assert.ok(
-    moved.every((x, k) => x !== first[k]),
-    'every car moved',
-  )
-  pressControl('pause', true)
-  world.render()
-  const paused = carsAt(world)
-  for (let tick = 0; tick < 6; tick++) world.render()
-  assert.deepEqual(carsAt(world), paused, 'paused, they stand')
+  assert.equal(movesOnItsClock(world, () => carsAt(world)).length, 4, 'four cars')
 })
 
 // Mutant: the vertex lists written whatever the engine hands, red where it hands none.

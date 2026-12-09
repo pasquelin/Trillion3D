@@ -20,12 +20,13 @@ import {
   ptFinishProgram,
   ptTraceProgram,
 } from './traceProgram.ts'
+import { storageNames } from './programText.fixture.ts'
 
 test('the trace program has every entry and binds eight storage buffers at most: the paths, the queue and the scene trace’s geometry and table, the colour atlas’s page table, the placements and the hits', () => {
   const text = ptTraceProgram()
   for (const entry of Object.values(PT_TRACE_ENTRIES))
     assertProgramAssembles(text, entry, `the trace ${entry}`)
-  const storage = [...text.matchAll(/var<storage[^>]*>\s*(\w+)/g)].map((m) => m[1])
+  const storage = storageNames(text)
   assert.deepEqual([...new Set(storage)].sort(), [
     'colorPages',
     'ptHits',
@@ -47,13 +48,13 @@ test('the trace reads the samples a pixel has gathered from the error chain, not
 test('the finish program has its entry and binds eight storage buffers: the paths, the queue, the lights, the scene trace’s three, the hits and the materials', () => {
   const text = ptFinishProgram()
   assertProgramAssembles(text, PT_FINISH_ENTRY, 'the finish')
-  const storage = [...text.matchAll(/var<storage[^>]*>\s*(\w+)/g)].map((m) => m[1])
+  const storage = storageNames(text)
   assert.equal(new Set(storage).size, 8)
 })
 
 test('the arguments program has its entry and binds two storage buffers, the queue it reads and the arguments it writes', () => {
   assertProgramAssembles(PT_ARGS_WGSL, PT_ARGS_ENTRY, 'the arguments')
-  const storage = [...PT_ARGS_WGSL.matchAll(/var<storage[^>]*>\s*(\w+)/g)].map((m) => m[1])
+  const storage = storageNames(PT_ARGS_WGSL)
   assert.deepEqual(storage.sort(), ['ptArgsOut', 'ptQueue'])
 })
 

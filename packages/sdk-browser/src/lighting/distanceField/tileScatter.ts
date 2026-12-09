@@ -90,3 +90,34 @@ export function encodeTileScatter(
   pass.end()
   return true
 }
+
+/** The count pass or the write pass (`which`) of a scatter held in `targets`: the stand-in of `view` set as the target, the
+ *  culled meshes of its arguments drawn by `programs`' pipeline of that pass (`encodeTileScatter`). */
+export function encodeTileScatterPass(
+  encoder: GPUCommandEncoder,
+  targets: ReturnType<typeof tileScatterTargets>,
+  which: 'count' | 'write',
+  programs: {
+    countTiles: PreparedPipeline<GPURenderPipeline>
+    writeTiles: PreparedPipeline<GPURenderPipeline>
+  },
+  view: { standIn: { view: GPUTextureView }; objectArgs: GPUBuffer },
+  group: GPUBindGroup,
+  width: number,
+  height: number,
+  sphere?: BoundingSphere,
+  offset?: number,
+) {
+  targets.target.view = view.standIn.view
+  return encodeTileScatter(
+    encoder,
+    targets[which],
+    which === 'count' ? programs.countTiles : programs.writeTiles,
+    group,
+    width,
+    height,
+    view.objectArgs,
+    sphere,
+    offset,
+  )
+}

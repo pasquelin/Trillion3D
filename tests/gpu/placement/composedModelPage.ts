@@ -4,32 +4,18 @@
 // the model already there. The models are generated and compiled: a dense sphere cooked with levels
 // of detail (the stretch of its placement decides what it draws), a skinned tube whose bones stand
 // in its graph, a crowd cut in cells; none is a file of the site.
-import { apartOf, changed, open, type World } from '../world/appendProof.ts'
+import { apartOf, changed, open, pose, type Pose, type World } from '../world/appendProof.ts'
 import { crowdModel } from '../world/generatedModels.ts'
 import { skinnedModel } from '../world/generatedSkin.ts'
 import { sphereModel } from '../world/generatedShapes.ts'
 
-/** Where the model stands: its position, its turn, its scale. */
-type Pose = {
-  position: [number, number, number]
-  rotation: [number, number, number]
-  scale: number | [number, number, number]
-}
-
-const at = (p: Pose, model: Awaited<ReturnType<World['scene']['load']>>) => {
-  model.position.set(...p.position)
-  model.rotation.set(...p.rotation)
-  if (typeof p.scale === 'number') model.scale.setScalar(p.scale)
-  else model.scale.set(...p.scale)
-}
-
 /** A world whose model goes from pose to pose while it runs — `bend` the angle its knee is turned
  *  to before the last, if it has one —, against a world opened with it at the last. */
 async function moved(url: () => string, poses: readonly Pose[], bend?: number) {
-  const place = async (world: World, pose: Pose) => {
+  const place = async (world: World, at: Pose) => {
     world.pixelError = 3
     const model = await world.scene.load(url())
-    at(pose, model)
+    pose(model, at)
     if (bend !== undefined) model.getObjectByName('knee')!.rotation.z = bend
     return model
   }
@@ -40,8 +26,8 @@ async function moved(url: () => string, poses: readonly Pose[], bend?: number) {
     if (bend !== undefined) model.getObjectByName('knee')!.rotation.z = 0
     let before = await changed(grown.world, '')
     const sessions = grown.world.diagnostic.sessions
-    for (const [k, pose] of poses.slice(1).entries()) {
-      at(pose, model)
+    for (const [k, step] of poses.slice(1).entries()) {
+      pose(model, step)
       if (bend !== undefined && k === poses.length - 2)
         model.getObjectByName('knee')!.rotation.z = bend
       before = await changed(grown.world, before)

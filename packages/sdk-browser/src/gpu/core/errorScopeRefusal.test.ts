@@ -5,14 +5,11 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 
 test('a resource refused by its out-of-memory scope keeps its own error type, only a pipeline is mapped to GPUPipelineError', async () => {
   const gpu = fakeDevice()
-  const refusing = validationScope(
-    gpu.device,
-    async () => {
-      gpu.raise('[Device] out of memory', new GPUOutOfMemoryError('[Device] out of memory'))
-      throw new Error('the build failed')
-    },
-    'out-of-memory',
-  )
+  const build = async () => {
+    gpu.raise('[Device] out of memory', new GPUOutOfMemoryError('[Device] out of memory'))
+    throw new Error('the build failed')
+  }
+  const refusing = validationScope(gpu.device, build, 'out-of-memory')
   await assert.rejects(refusing, (error: unknown) => {
     assert.ok(error instanceof GPUOutOfMemoryError)
     assert.ok(!(error instanceof GPUPipelineError))
@@ -20,14 +17,7 @@ test('a resource refused by its out-of-memory scope keeps its own error type, on
     return true
   })
   assert.deepEqual(
-    await validatedOrWhy(
-      gpu.device,
-      async () => {
-        gpu.raise('[Device] out of memory', new GPUOutOfMemoryError('[Device] out of memory'))
-        throw new Error('the build failed')
-      },
-      'out-of-memory',
-    ),
+    await validatedOrWhy(gpu.device, build, 'out-of-memory'),
     { refused: '[Device] out of memory' },
     'still a refusal for the caller that asks why',
   )

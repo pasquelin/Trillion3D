@@ -8,12 +8,11 @@
 import { length2 } from '../../../packages/math/src/vector/vector.ts'
 import { REPROJECT_BITS } from '../../../packages/sdk-browser/src/post/taa/reprojectWgsl.ts'
 import { REJECTION_BITS } from '../../../packages/sdk-browser/src/post/taa/rejectionBits.ts'
-import { f32 } from './vanProbesReport.ts'
+import { f32, numberText, yes } from './vanProbesReport.ts'
 import { R, U, UPDATE_WORDS } from './taaPixelText.ts'
 
 const xy = (word: number) => [word & 0xffff, word >>> 16]
-const n = (v: number, digits = 3) => (Number.isFinite(v) ? v.toFixed(digits) : String(v))
-const yes = (on: boolean, said: string, not: string) => (on ? said : not)
+const n = numberText(3)
 
 /** The view's words from `at`: params, layers, rates, the grid's step, the field, the jitter. */
 function viewOf(words: Uint32Array, at: number) {

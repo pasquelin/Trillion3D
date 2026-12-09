@@ -75,12 +75,9 @@ function recordingDevice() {
   }
   /** The images it takes for the peaks to be back and the first faces written, the compile and readbacks awaited between two. */
   async function follow(held: SkyCubemaps, part: SkyLightPart) {
-    for (let image = 0; image < 10_000; image++) {
-      const cubes = followSkyCubemaps(device, NO_GATE, held, part)
-      if (held.source) return cubes
-      await new Promise((resolve) => setTimeout(resolve))
-    }
-    throw new Error('the peak never came back')
+    let cubes: ReturnType<typeof followSkyCubemaps>
+    await peakBack(() => ((cubes = followSkyCubemaps(device, NO_GATE, held, part)), !!held.source))
+    return cubes!
   }
   const cubeTextures = () => gpu.textures.filter((texture) => texture.format === 'rgba16float')
   return { gpu, device, written, follow, cubeTextures }
@@ -94,9 +91,15 @@ const converted = (gpu: ReturnType<typeof fakeDevice>) =>
 
 /** Takes the float cube of `cube` away as the ambient cubemap does, once its peak is back: the light has to write the cube from the CPU. */
 async function takeFloats(device: GPUDevice, cube: SkyLightCubemap) {
+  await peakBack(() => cubePeak(device, NO_GATE, cube, TAKER, true) !== undefined)
+  return takeFloatCube(device, cube)
+}
+
+/** An image after another, the compile and readbacks awaited between two, till `back` says the
+ *  peak is back. */
+async function peakBack(back: () => boolean) {
   for (let image = 0; image < 10_000; image++) {
-    if (cubePeak(device, NO_GATE, cube, TAKER, true) !== undefined)
-      return takeFloatCube(device, cube)
+    if (back()) return
     await new Promise((resolve) => setTimeout(resolve))
   }
   throw new Error('the peak never came back')

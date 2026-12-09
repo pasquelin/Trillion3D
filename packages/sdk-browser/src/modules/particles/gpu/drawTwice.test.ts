@@ -9,21 +9,20 @@ import { leastHeapGrowth } from '../../../../../sdk-core/src/runtime/collect.fix
 import { writtenBytes } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { ParticleEmitter } from '../../../../../sdk-core/src/modules/particles/emitter.ts'
 import { createWebgpuParticles } from './webgpuParticles.ts'
-import { NO_GATE } from '../../../lighting/deferred/gatedDevice.fixture.ts'
+import { frame, view, IDENTITY } from './particleDraw.fixture.ts'
 import { DRAW, poolClip } from '../drawWords.ts'
-
-const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 
 /** Smoke stepped on the fake device, its draw's and its holdout's programs landed. */
 async function smoke() {
   const gpu = fakeDevice()
   const particles = createWebgpuParticles(gpu.device, (error) => assert.fail(String(error)))
   const { pool } = new ParticleEmitter({ capacity: 8, rate: 60, blend: 'premultiplied' })
-  const view = {} as GPUTextureView
   const draw = (size: number[], holdout?: GPUTextureView) =>
     particles.draw([pool], {
-      ...{ encoder: gpu.device.createCommandEncoder(), target: view, depth: view, size },
-      ...{ viewProj: IDENTITY, world: IDENTITY, eye: [0, 0, 1], holdout, gate: NO_GATE },
+      ...frame(gpu.device.createCommandEncoder()),
+      size,
+      eye: [0, 0, 1],
+      holdout,
     })
   for (let i = 0; i < 4; i++, await tick()) {
     pool.advance(1 / 60)

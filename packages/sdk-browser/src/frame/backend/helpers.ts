@@ -16,14 +16,24 @@ interface CameraWords {
   perspective: boolean
 }
 
-/** Writes into `image` the camera and targets words the passes of a view share: the drawn size, the size of the buffers, the
- *  camera's matrices and range; the image keeps its own words beside them. */
-export function describeImage(image: CameraWords, rt: WebgpuPagesRuntime, cam: EngineCamera) {
+/** Writes into `image` the drawn size and the camera's matrices and range: what an image that
+ *  reads the depth of the view knows of it. */
+export function describeCamera(
+  image: Omit<CameraWords, 'extent'>,
+  rt: WebgpuPagesRuntime,
+  cam: EngineCamera,
+) {
   image.view = rt.gpu.targetSize
-  image.extent = rt.gpu.allocatedSize
   image.world = cam.world
   image.projection = cam.projection
   image.near = cam.near
   image.far = cam.far
   image.perspective = cam.perspective > 0.5
+}
+
+/** Writes into `image` the camera and targets words the passes of a view share: the camera's
+ *  (`describeCamera`) and the size of the buffers; the image keeps its own words beside them. */
+export function describeImage(image: CameraWords, rt: WebgpuPagesRuntime, cam: EngineCamera) {
+  describeCamera(image, rt, cam)
+  image.extent = rt.gpu.allocatedSize
 }

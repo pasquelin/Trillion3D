@@ -54,7 +54,7 @@ function makeStopper() {
 }
 type Stopper = ReturnType<typeof makeStopper>
 
-/** What a play gives back: the page's address, Chrome's version, each path read in its order, why
+/** What a play gives back: the page's address, Chrome's name and version, each path read in its order, why
  *  it stopped early (`null`: it played to its end), the page's console errors and warnings. */
 export interface PlayResult {
   url: string
@@ -66,8 +66,8 @@ export interface PlayResult {
 
 /** Hears the page and its browser before it loads: a device lost, a crash or Chrome gone stops
  *  the play; errors and warnings are kept (`CONSOLE_KEPT`). */
-function watch(page: Page, browser: Browser, { stop }: Stopper, result: PlayResult) {
-  result.chrome = browser.version()
+function watch(page: Page, browser: Browser, name: string, { stop }: Stopper, result: PlayResult) {
+  result.chrome = name
   const keep = (line: string) => {
     if (result.console.length < CONSOLE_KEPT) result.console.push(line)
   }
@@ -196,8 +196,8 @@ export async function playPage(
   }
   try {
     const view = { url: blank, ...options.display }
-    await onFreshPage({ headless: false }, view, run, (page, browser) =>
-      watch(page, browser, stopper, result),
+    await onFreshPage({ headless: false }, view, run, (page, browser, name) =>
+      watch(page, browser, name, stopper, result),
     )
   } finally {
     clearTimeout(bound)

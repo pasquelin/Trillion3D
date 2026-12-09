@@ -9,20 +9,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { EVENT } from '../../../../sdk-core/src/physics/layout.ts'
 import { ObjectPhysics } from '../../../../sdk-core/src/physics/objectPhysics.ts'
-import { box } from '../../../../sdk-core/src/world/geometry/basic.ts'
-import { Material } from '../../../../sdk-core/src/world/material/material.ts'
-import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
-import { liveOptions } from './liveOptions.fixture.ts'
+import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
+import { crate, liveOptions } from './liveOptions.fixture.ts'
 
 type World = Awaited<ReturnType<typeof liveOptions>>
-
-/** A dynamic crate added to `world`'s scene, made by its next frame. */
-function crate(world: World) {
-  const mesh = new Mesh(box(1, 1, 1), new Material('meshStandard'))
-  mesh.physics = { type: 'dynamic', gravityScale: 0 }
-  world.scene.add(mesh)
-  return mesh
-}
 
 /** A tick of the running session's worker telling `records` in order: each a contact's kind
  *  (`EVENT`) and its two bodies, named by their engine ids as they stand before the tick. */

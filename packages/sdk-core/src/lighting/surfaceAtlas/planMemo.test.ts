@@ -11,6 +11,7 @@ import { imprintLimits, imprintResLevel, viewerDistance } from './imprintResolut
 import type { Vec3 } from './imprintTypes.ts'
 import { sameDecisions } from './fullWalk.fixture.ts'
 import { lawSlack } from './planMemo.ts'
+import { scatterBoxes } from './placement.fixture.ts'
 import { setPlacement } from './placements.ts'
 import { createSurfaceAtlas, type SurfaceAtlas } from './state.ts'
 import { updateSurfaceAtlas } from './update.ts'
@@ -22,23 +23,14 @@ resolveSettingsInto(SURFACE_ATLAS_RULES, {}, settings)
 const UNIT_IMPRINTS = meshImprintsFromBounds(0, [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5])
 
 /** `count` boxes of 2 to 12 metres scattered over 300 metres, each a placement of the same six imprints. */
-function scene(count: number) {
-  const random = lcgRandom(7)
-  const cache = createSurfaceAtlas(settings)
-  for (let id = 0; id < count; id++) {
-    const [k, x, y, z] = [
-      2 + random() * 10,
-      (random() - 0.5) * 300,
-      random() * 4,
-      (random() - 0.5) * 300,
-    ]
-    setPlacement(cache, id, {
-      world: [k, 0, 0, 0, 0, k, 0, 0, 0, 0, k, 0, x, y, z, 1],
-      imprints: UNIT_IMPRINTS,
-    })
-  }
-  return cache
-}
+const scene = (count: number) =>
+  scatterBoxes(
+    createSurfaceAtlas(settings),
+    count,
+    7,
+    { least: 2, spread: 10, across: 300, rise: 4 },
+    () => ({ imprints: UNIT_IMPRINTS }),
+  )
 
 /** The eyes of image `i`, centimetres: a slow walk in, a sway, a stop, a second eye, a jump. */
 function eyesAt(i: number): Vec3[] {

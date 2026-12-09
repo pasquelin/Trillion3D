@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import type { Sound } from '../../../../sdk-core/src/modules/audio/sound.ts'
-import { audioWorld, pageContext } from './audioWorld.fixture.ts'
+import { playing } from './audioWorld.fixture.ts'
 import { seconds } from './fakeAudio.fixture.ts'
 
 type Call = { kind: string; value: number; at: number }
@@ -14,15 +14,10 @@ const faderCalls = (sound: Sound) =>
 const close = (actual: number, expected: number, what: string) =>
   assert.ok(Math.abs(actual - expected) < 1e-9, `${what}: ${actual} ≠ ${expected}`)
 
-/** A world holding `sound`, which waits for a start, and the audio time then. */
-async function waiting(sound: Sound) {
-  const world = audioWorld()
-  world.add(sound)
-  world.add(object.sound(seconds(10), { loop: true, attenuation: null })) // the world's sound made
-  await world.settled()
-  const context = await pageContext()
-  return { world, context, start: context.currentTime }
-}
+/** A world holding `sound`, which waits for a start, and the audio time then: the world's sound
+ *  made. */
+const waiting = (sound: Sound) =>
+  playing(sound, object.sound(seconds(10), { loop: true, attenuation: null }))
 
 test('a fade out asked during a fade in starts where the fade in stands', async () => {
   const sound = object.sound(seconds(10), { loop: true, autoplay: false })

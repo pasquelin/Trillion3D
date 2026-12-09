@@ -11,16 +11,7 @@ import { validateSceneAtmosphere } from '../core/atmosphere.ts'
 import { ENVIRONMENT_COEFFICIENTS } from '../core/environment.ts'
 import { FOG_SLOT } from '../core/fog.ts'
 import { near } from '../../../../math/src/float/near.fixture.ts'
-
-const LIGHT: SceneLight = {
-  id: 'l0',
-  kind: 'point',
-  position: [1, 2, 3],
-  color: [1, 0.5, 0.25],
-  intensity: 4,
-  range: 10,
-  castsShadow: true,
-}
+import { LIGHT, sunLight } from './store.fixture.ts'
 
 test('the sun the analytic fog scatters follows the store’s held sun: the brightest, then the next, none without', () => {
   const store = createSceneLightStore()
@@ -29,15 +20,7 @@ test('the sun the analytic fog scatters follows the store’s held sun: the brig
     intensity: number,
     direction: [number, number, number],
     extra: Partial<SceneLight> = {},
-  ): SceneLight => ({
-    id,
-    kind: 'directional',
-    direction,
-    color: [1, 1, 1],
-    intensity,
-    castsShadow: false,
-    ...extra,
-  })
+  ) => sunLight({ id, intensity, direction, ...extra })
   const at = ENVIRONMENT_COEFFICIENTS * 4 + FOG_SLOT.sun * 4
   const fog = () => Array.from(store.environmentPacked.subarray(at, at + 3))
   store.setEnvironment({ exposure: 1, fog: {} })
@@ -63,15 +46,8 @@ test('the sun the analytic fog scatters follows the store’s held sun: the brig
 
 test('the forward directional light is the highest priority, then the greatest declared colour times intensity, the first added of equals; the buffer’s header names its rank plus one', () => {
   const store = createSceneLightStore()
-  const sun = (id: string, intensity: number, extra: Partial<SceneLight> = {}): SceneLight => ({
-    id,
-    kind: 'directional',
-    direction: [0, -1, 0],
-    color: [1, 1, 1],
-    intensity,
-    castsShadow: false,
-    ...extra,
-  })
+  const sun = (id: string, intensity: number, extra: Partial<SceneLight> = {}) =>
+    sunLight({ id, intensity, ...extra })
   const forwardIs = (id: string | undefined, why: string) => {
     const slot = id === undefined ? -1 : store.slotOf(id)
     assert.equal(store.forwardDirectionalSlot, slot, why)
@@ -121,15 +97,7 @@ test('the forward directional light is the highest priority, then the greatest d
 
 test('the priority of a light for the forward light is a whole number of at least 0, a directional light’s alone', () => {
   const store = createSceneLightStore()
-  const sun = (forwardShadingPriority: number): SceneLight => ({
-    id: 's',
-    kind: 'directional',
-    direction: [0, -1, 0],
-    color: [1, 1, 1],
-    intensity: 1,
-    castsShadow: false,
-    forwardShadingPriority,
-  })
+  const sun = (forwardShadingPriority: number) => sunLight({ id: 's', forwardShadingPriority })
   for (const bad of [-1, 1.5, Number.NaN, Infinity])
     assert.throws(
       () => store.add(sun(bad)),
@@ -144,14 +112,7 @@ test('the priority of a light for the forward light is a whole number of at leas
 })
 
 test('the forward light’s header word is its slot plus one, 0 for none; the slots moving writes it again, the choice staying', () => {
-  const sun = (id: string, intensity: number): SceneLight => ({
-    id,
-    kind: 'directional',
-    direction: [0, -1, 0],
-    color: [1, 1, 1],
-    intensity,
-    castsShadow: false,
-  })
+  const sun = (id: string, intensity: number) => sunLight({ id, intensity })
   const ids = ['a', 'b']
   const records = new Map([sun('a', 1), sun('b', 3)].map((light) => [light.id, light]))
   const indexOf = new Map([

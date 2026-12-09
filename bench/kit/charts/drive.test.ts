@@ -5,7 +5,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { controls, pressControl } from '../controls.ts'
 import { toAndFro, wayRun } from './drive.ts'
-import { COLOUR_BOUNCES, dressed, freshPanels, headlessWorld, STEP_MS } from './charts.fixture.ts'
+import { freshPanels } from '../controls.fixture.ts'
+import { COLOUR_BOUNCES, dressed, headlessWorld, STEP_MS } from './charts.fixture.ts'
 
 test('a way to and fro starts at one end and turns at each', () => {
   assert.deepEqual(

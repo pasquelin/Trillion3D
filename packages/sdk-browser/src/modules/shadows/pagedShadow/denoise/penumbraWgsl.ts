@@ -24,6 +24,7 @@
  * and normals.
  */
 import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
+import { GOLDEN_ANGLE } from '../../../../../../math/src/wgsl/constants.ts'
 import {
   DENOISE_GEOMETRY_WGSL,
   DENOISE_LIST_WGSL,
@@ -42,8 +43,6 @@ const PENUMBRA_WGSL = /* wgsl */ `
 const PN_SEARCH:u32=${PN_SEARCH}u;
 const PN_TAPS:u32=${PN_TAPS}u;
 const PN_SUNS:i32=${PENUMBRA_SUNS};
-/** The turn between two taps of a spiral: the golden angle. */
-const PN_TURN:f32=2.39996323;
 /** The least cosine of the light on the receiver the screen's reach is widened by: the disk across the light lies on the
  *  receiver's plane stretched by the inverse of the cosine. */
 const PN_LEAST_COSINE:f32=0.25;
@@ -64,7 +63,7 @@ fn pnAcross(a:vec3f,b:vec3f,l:vec3f)->f32{
  *  the near pixels read first), or at the square root of (i+½)/n of r, each tap an equal share of the disk (the filter). */
 fn pnSpiral(i:u32,n:u32,r:f32,dense:bool)->vec2i{
  let t=(f32(i)+select(0.5,1.0,dense))/f32(n);
- let a=f32(i)*PN_TURN;
+ let a=f32(i)*GOLDEN_ANGLE;
  return vec2i(round(vec2f(cos(a),sin(a))*r*select(sqrt(t),t*t,dense)));
 }
 /** The weight of the plane and the normal of the pixel (plane offset \`plane\`, depth z, view normal n) for the tap q at view
@@ -133,4 +132,9 @@ fn pagedShadowDenoise(@builtin(workgroup_id) wid:vec3u,@builtin(local_invocation
 
 /** The program of the suns' penumbra (`PENUMBRA_WGSL`), on the denoise's bindings of a suns' array (`denoisePass.ts`). */
 export const pagedShadowPenumbraWgsl = () =>
-  wgslProgram(PENUMBRA_WGSL, [DENOISE_GEOMETRY_WGSL, DENOISE_LIST_WGSL, SUN_TEXELS_WGSL])
+  wgslProgram(PENUMBRA_WGSL, [
+    DENOISE_GEOMETRY_WGSL,
+    DENOISE_LIST_WGSL,
+    SUN_TEXELS_WGSL,
+    GOLDEN_ANGLE,
+  ])

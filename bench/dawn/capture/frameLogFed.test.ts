@@ -1,7 +1,6 @@
 // Frames in flight together (`BENCH_FED`) and `runFrames` writing the play's log (`frameLog.ts`, `frameLog.test.ts`).
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { createFrameLog } from './frameLog.ts'
@@ -10,6 +9,8 @@ import { idleGpu } from './idleGpu.fixture.ts'
 import { frameWorld } from './frameWorld.fixture.ts'
 import { listSink, frameGpu, record } from './frameLog.fixture.ts'
 import type { FrameGpu } from './frameGpu.ts'
+import { envFor } from '../env.fixture.ts'
+import { plantedTree } from '../../../scripts/build/plantedPackage.fixture.ts'
 
 /** A world and a browser whose every `frame()` draws one frame, its metrics holding `extra`. */
 function drawingWorld(extra: Record<string, unknown>) {
@@ -26,13 +27,8 @@ function drawingWorld(extra: Record<string, unknown>) {
 }
 
 test('runFrames writes each frame to the file as it ends, the play still under way', async (t) => {
-  const dir = mkdtempSync(join(tmpdir(), 'frame-log-'))
-  t.after(() => rmSync(dir, { recursive: true, force: true }))
-  const kept = process.env.BENCH_FIXED_STEP_MS
-  delete process.env.BENCH_FIXED_STEP_MS
-  t.after(() => {
-    if (kept !== undefined) process.env.BENCH_FIXED_STEP_MS = kept
-  })
+  const dir = plantedTree(t, 'frame-log-', {})
+  envFor(t, 'BENCH_FIXED_STEP_MS', undefined)
   const { world, browser } = drawingWorld({ renderWidth: 750, renderHeight: 400 })
   const gpu = { ...idleGpu(), timer: { open() {}, close: async () => frameGpu(['sky', 1.5]) } }
   const path = join(dir, 'play1-frames.ndjson')
@@ -102,17 +98,8 @@ function fedPlay(close: (rank: number) => Promise<FrameGpu>) {
   return { lines, log, run }
 }
 
-/** Plays with no fixed time step, the setting given back after `t`. */
-function freeStep(t: { after(done: () => void): void }) {
-  const kept = process.env.BENCH_FIXED_STEP_MS
-  delete process.env.BENCH_FIXED_STEP_MS
-  t.after(() => {
-    if (kept !== undefined) process.env.BENCH_FIXED_STEP_MS = kept
-  })
-}
-
 test('a fed play that throws writes the frames read back after the one that never came back', async (t) => {
-  freeStep(t)
+  envFor(t, 'BENCH_FIXED_STEP_MS', undefined)
   // The second frame's GPU work never comes back: its read fails.
   const { lines, log, run } = fedPlay(async (rank) => {
     if (rank === 2) throw new Error('device lost')
@@ -130,7 +117,7 @@ test('a fed play that throws writes the frames read back after the one that neve
 })
 
 test('a device lost while a fed frame is out writes the frames read back behind it', async (t) => {
-  freeStep(t)
+  envFor(t, 'BENCH_FIXED_STEP_MS', undefined)
   /** The third frame's read, landed. */
   let third: () => void = () => {}
   const landed = new Promise<void>((done) => (third = done))

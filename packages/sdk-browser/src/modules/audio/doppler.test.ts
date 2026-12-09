@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import type { Sound } from '../../../../sdk-core/src/modules/audio/sound.ts'
-import { audioWorld, pageContext } from './audioWorld.fixture.ts'
+import { audioWorld, loopingAt, pageContext } from './audioWorld.fixture.ts'
 import { seconds } from './fakeAudio.fixture.ts'
 
 /** A tenth of the speed of sound towards the listener: the pitch's multiplier. */
@@ -15,8 +15,7 @@ const close = (actual: number, expected: number, what: string) =>
 /** A horn 30 m ahead with a Doppler, and music beside it: a world of the two, its first frame drawn. */
 async function horn() {
   const world = audioWorld()
-  const sound = object.sound(seconds(10), { loop: true, doppler: 1 })
-  sound.position.set(0, 0, -30)
+  const sound = loopingAt([0, 0, -30], { doppler: 1 }, 10)
   const music = object.sound(seconds(10), { loop: true, attenuation: null })
   world.add(sound, music)
   await world.settled()

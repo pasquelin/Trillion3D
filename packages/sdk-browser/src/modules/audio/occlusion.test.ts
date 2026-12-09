@@ -14,7 +14,7 @@ import { writeCastChannel } from '../../physics/engine.ts'
 import type { PhysicsSession } from '../../physics/session/engine.ts'
 import type { Engine } from '../../session/engine/types.ts'
 import type { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
-import { audioWorld } from './audioWorld.fixture.ts'
+import { audioWorld, loopingAt } from './audioWorld.fixture.ts'
 import { seconds } from './fakeAudio.fixture.ts'
 
 type Param = { value: number; calls: { seconds?: number }[] }
@@ -50,8 +50,7 @@ const muffled = {
 /** A world on `engine` with a looping muffled sound 10 m ahead, its first frame lived. */
 async function firstFrame(engine: Engine) {
   const world = audioWorld({ engine })
-  const sound = object.sound(seconds(4), { loop: true, attenuation: muffled })
-  sound.position.set(0, 0, -10)
+  const sound = loopingAt([0, 0, -10], { attenuation: muffled })
   world.add(sound)
   await world.settled()
   world.frame()
@@ -87,11 +86,9 @@ test('the traces of a frame stay within the budget, the sounds due taken in turn
   const { engine, rays } = engineAnswering()
   const world = audioWorld({ engine })
   world.listener.occlusionTraces = 3
-  const sounds = Array.from({ length: 10 }, (_, k) => {
-    const sound = object.sound(seconds(4), { loop: true, attenuation: muffled })
-    sound.position.set(k, 0, -5)
-    return sound
-  })
+  const sounds = Array.from({ length: 10 }, (_, k) =>
+    loopingAt([k, 0, -5], { attenuation: muffled }),
+  )
   for (const sound of sounds) world.add(sound)
   await world.settled()
   const traced = [3, 6, 9, 10]
@@ -104,24 +101,30 @@ test('the traces of a frame stay within the budget, the sounds due taken in turn
   assert.equal(origins.size, 10, 'every sound traced once')
 })
 
-test('on the physics, every line of a tick goes in one query on the sight channel, past the owner', async () => {
+/** A physics session whose casts are kept in `asked`, the first line of each met by the wall where
+ *  `walled`, the others by nothing; the body of `radio` numbered 3, every other node none. */
+function castingPhysics(radio: Object3D, walled: boolean) {
   const asked: Uint32Array[] = []
-  const radio = object.group()
   const session = {
     cast: async (words: Uint32Array) => {
       asked.push(words.slice())
       const hits = new Uint32Array(HIT_WORDS * (words.length / CAST_WORDS)).fill(NO_INDEX)
-      hits[0] = 7
+      if (walled) hits[0] = 7
       return hits
     },
     objectOf: (id: number) => (id === 7 ? wall : null),
     engineIdOf: (node: Object3D) => (node === radio ? 3 : -1),
   } as unknown as PhysicsSession
+  return { asked, session }
+}
+
+test('on the physics, every line of a tick goes in one query on the sight channel, past the owner', async () => {
+  const radio = object.group()
+  const { asked, session } = castingPhysics(radio, true)
   const world = audioWorld({ physics: session })
   world.add(radio)
   const sounds = [0, 1, 2].map((k) => {
-    const sound = object.sound(seconds(4), { loop: true, attenuation: muffled })
-    sound.position.set(k, 0, -5)
+    const sound = loopingAt([k, 0, -5], { attenuation: muffled })
     ;(k === 0 ? radio : world.scene).add(sound)
     return sound
   })
@@ -153,18 +156,10 @@ test("the listener's line-of-sight query names what blocks, and how far along", 
 })
 
 test("on the physics, a sound on a part of a body's mesh passes through that body, its owner's", async () => {
-  const asked: Uint32Array[] = []
   const radio = object.group()
   const knob = object.group()
   radio.add(knob)
-  const session = {
-    cast: async (words: Uint32Array) => {
-      asked.push(words.slice())
-      return new Uint32Array(HIT_WORDS * (words.length / CAST_WORDS)).fill(NO_INDEX)
-    },
-    objectOf: () => null,
-    engineIdOf: (node: Object3D) => (node === radio ? 3 : -1),
-  } as unknown as PhysicsSession
+  const { asked, session } = castingPhysics(radio, false)
   const world = audioWorld({ physics: session })
   world.add(radio)
   knob.add(object.sound(seconds(4), { loop: true, attenuation: muffled }))
@@ -177,8 +172,7 @@ test("on the physics, a sound on a part of a body's mesh passes through that bod
 test('frame after frame on the audio clock, a sound is traced again each of its intervals', async () => {
   const { engine, rays } = engineAnswering()
   const world = audioWorld({ engine })
-  const sound = object.sound(seconds(4), { loop: true, attenuation: muffled })
-  sound.position.set(0, 0, -5)
+  const sound = loopingAt([0, 0, -5], { attenuation: muffled })
   world.add(sound)
   await world.settled()
   for (let frame = 0; frame < 9; frame++) {

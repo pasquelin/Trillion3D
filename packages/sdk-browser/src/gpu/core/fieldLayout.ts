@@ -99,3 +99,24 @@ export function arrayOf(
 ): FieldType {
   return { wgsl: `array<${of.name},${count}>`, words: of.words * count, align: of.align }
 }
+
+type Extent = { readonly width: number; readonly height: number }
+
+/** The UV box of the drawn part of `image` within its texture, `inset` texels in from each edge,
+ *  written as four floats at `at` of `out`: the box a filtered read stays within. */
+export function writeInsetBounds(
+  out: Float32Array,
+  at: number,
+  image: { readonly texture: Extent; readonly view: Extent },
+  inset: number,
+) {
+  const { texture, view } = image
+  putVec4(
+    out,
+    at,
+    inset / texture.width,
+    inset / texture.height,
+    (view.width - inset) / texture.width,
+    (view.height - inset) / texture.height,
+  )
+}

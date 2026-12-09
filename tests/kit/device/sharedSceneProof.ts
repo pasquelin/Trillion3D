@@ -145,11 +145,7 @@ export const toApiMatrix = (matrix: Matrix4): Float32Array => new Float32Array(m
 /** The proofs camera: face-on, translated on `x` without changing the optical axis — a pure
  *  slide, where parallax alone separates near from far. */
 export function cameraFace(x = 0): Camera {
-  const camera = G.perspectiveCamera(55, 1, 0.1, 100)
-  camera.position.set(x, 0, 3)
-  camera.lookAt(x, 0, 0)
-  camera.updateMatrixWorld(true)
-  return camera
+  return G.aimed(G.perspectiveCamera(55, 1, 0.1, 100), [x, 0, 3], [x, 0, 0])
 }
 
 /** The real WebGPU engine mounted on a built scene, with its own canvas. `options` completes the

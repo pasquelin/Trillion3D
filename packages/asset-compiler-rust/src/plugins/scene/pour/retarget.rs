@@ -179,11 +179,17 @@ fn members(value: &mut Value, map: &[usize]) -> bool {
 /// `false` when it names a row its table does not hold.
 #[must_use]
 pub(super) fn shift_at(value: &mut Value, pointer: &str, map: &[usize]) -> bool {
-    let Some((parent, key)) = pointer.rsplit_once('/') else {
-        return true;
-    };
-    (value.pointer_mut(parent).and_then(Value::as_object_mut))
-        .is_none_or(|fields| shift(fields, key, map))
+    parent_fields(value, pointer).is_none_or(|(fields, key)| shift(fields, key, map))
+}
+
+/// The object that holds the field `pointer` names in `value`, with the field's key; `None` when
+/// the pointer names no field of an object `value` holds.
+pub(super) fn parent_fields<'v, 'p>(
+    value: &'v mut Value,
+    pointer: &'p str,
+) -> Option<(&'v mut serde_json::Map<String, Value>, &'p str)> {
+    let (parent, key) = pointer.rsplit_once('/')?;
+    Some((value.pointer_mut(parent)?.as_object_mut()?, key))
 }
 
 /// Shifts each rank of the list at `pointer` in `value` by `map`, the list read by position: a

@@ -3,9 +3,6 @@
 // the verdict reads moving brings it back at once.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import * as G from '../../scene/host/graph/graph.fixture.ts'
-import { Matrix4 } from '../../../../sdk-core/src/world/math/matrix4.ts'
-import { surfaceOf } from '../../geometry/pages/surface.ts'
 import { encodeBlendExpansion, noTransmissiveInView } from './expansionFrame.ts'
 import { viewKey } from '../../frame/backend/state/viewKey.ts'
 import type { ViewVerdict } from '../verdict/verdictRead.ts'
@@ -13,8 +10,7 @@ import { noteKeyRecord } from '../keyRecords.ts'
 
 import { KEY_RECORD_WORDS } from '../keyLayout.ts'
 import { orderBlendPasses } from '../order/order.ts'
-import { blendSceneOf } from '../plan/plan.fixture.ts'
-import type { BlendGpuItem } from '../state.ts'
+import { blendSceneOf, boxItem } from '../plan/plan.fixture.ts'
 
 /** The kind of view an image is for: the main image, a planar view, a face of the sky meshes' capture. */
 type BlendViewKind = 'main' | 'planar' | 'face'
@@ -22,17 +18,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 
 /** A scene of one blend and one transmissive item, its kernels stood in by a recorder. */
 function waterScene() {
-  const item = (water: number) =>
-    ({
-      surface: surfaceOf(G.basicSurface({ transparent: true })),
-      geometry: { quantized: false },
-      matrix: new Matrix4(),
-      count: 3,
-      transmissive: water > 0,
-      flags: 0,
-      bounds: new Float64Array([-1, -1, -1, 1, 1, 1]),
-    }) as unknown as BlendGpuItem
-  const blendState = blendSceneOf([item(0), item(1)])
+  const blendState = blendSceneOf([boxItem({}), boxItem({}, true)])
   blendState.transmissive = 1
   const keys: number[] = [],
     reads: string[] = []

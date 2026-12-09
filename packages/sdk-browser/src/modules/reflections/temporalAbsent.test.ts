@@ -11,14 +11,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { NO_LAYER_MOTION } from '../../blend/responsive.ts'
 import { type Stored, temporalPixelOf } from './temporalPixel.fixture.ts'
-import { orthoView, runScope } from './temporalRun.fixture.ts'
-import { filtered, history, near } from './bilateralTop.fixture.ts'
+import { hitScope, orthoView, runScope, windowOf } from './temporalRun.fixture.ts'
+import { filtered, history } from './bilateralTop.fixture.ts'
+import { near } from '../../../../math/src/float/near.fixture.ts'
 
 const DEPTH = 10
 /** A texel that holds no history. */
 const NONE = [0, 0, 0, 0, 0, false]
-/** The layers' motion the last image drew (`frontMotion`). */
-const MOTION = {}
 /** The front layer's point and the opaque one's at the pixel: the front layer holds none where no front surface covers it. */
 const FRONT_POINT = [0, 0, 0]
 const OPAQUE_POINT = [0, 0, 0.001]
@@ -43,11 +42,9 @@ function images(run: Run): Written[] {
   const written: Written[] = []
   let texel: unknown[] = NONE
   for (let k = 0; k < run.images; k++) {
-    const HISTORY = {}
     const on = present(k)
     const scope = {
-      ...runScope(HISTORY, orthoView(run.moved ?? false, DEPTH), run.word),
-      frontMotion: MOTION,
+      ...runScope(texel, orthoView(run.moved ?? false, DEPTH), { word: run.word, drawn }),
       // Absent, the surface resolves nothing and reflects nothing.
       temporalShare: () => (on ? [0.5, 0, 0, 1] : [0, 0, 0, 0]),
       surfaceReflects: () => on,
@@ -55,19 +52,8 @@ function images(run: Run): Written[] {
         surface === 0 ? OPAQUE_POINT : on ? FRONT_POINT : ABSENT_POINT,
       temporalVectorsAt: () => [0, 0, 0, 0],
       hasOwnMotion: () => false,
-      textureLoad: (texture: object) => {
-        if (texture === MOTION) return [...drawn, 0, 1]
-        return texture === HISTORY ? texel : [0, 0, 0, 0]
-      },
-      historyMover: (t: unknown[]) => t[5],
-      freshHit: () => 20,
-      temporalHitMotion: () => ({ known: true, shift: [0, 0, 0], moves: false }),
-      temporalWindow: () => ({
-        centre: [0.5, 0, 0],
-        extent: [0.2, 0.1, 0.1],
-        low: [0.3, -0.1, -0.1],
-        high: [0.7, 0.1, 0.1],
-      }),
+      ...hitScope(),
+      temporalWindow: windowOf(0.5, 0.2, 0.1),
     }
     const out = temporalPixelOf(0, scope, layer) as Stored | unknown[]
     if (!Array.isArray(out)) {
@@ -134,5 +120,5 @@ test('the last pass reads no history of a neighbour with no surface’s normal, 
   const field = { own: history(0.5, 0.4, 12), other: history(2, 0, 12) }
   assert.ok(filtered(field) > 0.55)
   const absent = filtered({ ...field, normal: [0, 0, 0] })
-  near(absent, 0.5, 'its own history alone')
+  near(absent, 0.5, 'its own history alone', 1e-4)
 })

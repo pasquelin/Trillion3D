@@ -20,7 +20,7 @@ import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { hookAfter, type Proto } from '../../../bench/dawn/page/hook.ts'
 import { heldTargets, inWorld, raised, type CutReading } from './ownDepthPage.ts'
-import { mosaic, place, pushed, strip, surface } from './ownDepthScene.ts'
+import { mosaic, place, pushed, strip, stripes, surface } from './ownDepthScene.ts'
 import type { TargetReading } from './readings.ts'
 import { restTerms, type RestTerms } from './restTerms.ts'
 import { SEAM_AT, seamBox, seamCounts, seamSheet, type SeamCounts } from './seamSheet.ts'
@@ -113,15 +113,6 @@ hookAfter(GPUComputePassEncoder.prototype as unknown as Proto, 'setPipeline', (_
     return original.call(this, { ...descriptor, code } as never)
   }
 }
-
-/** Stripes along the first texture axis, `count` of them, a third of each cut away. */
-const stripes = (count: number) =>
-  surface('#e0e040', (g) =>
-    g.output(
-      'opacityMask',
-      g.frac(g.multiply(g.componentMask(g.texCoord(), 'r'), g.constant(count))),
-    ),
-  )
 
 /** The cutout sheets one before the other: where, turned how far about the vertical, how many stripes. */
 const SHEETS: [number, number, number, number, number][] = [

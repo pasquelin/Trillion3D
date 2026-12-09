@@ -5,10 +5,12 @@
 // (`batched-step.gpu.ts`); the bytes a pool holds in its arena; the entries of the last image's
 // step words, a pool's found by its seed; and the draws of its last draw pass.
 import assert from 'node:assert/strict'
+import { setImmediate as tick } from 'node:timers/promises'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import {
   writtenBytes,
   type FakeDeviceOptions,
+  lastWrittenTo,
 } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { particleKernel } from '../../../../../../tests/kit/fakeDevice/fakeParticleStep.ts'
 import {
@@ -121,10 +123,28 @@ export const placeOf = (
 export const instancesOf = (window: readonly number[]) =>
   new Uint32Array(Uint8Array.from(window).buffer)[1]
 
+/** Asserts that the place `got` holds what `want` holds, window and slots, and that it lives
+ *  unless it `mayDie`; `what` names it. */
+export function samePlace(
+  got: ReturnType<typeof placeOf>,
+  want: ReturnType<typeof placeOf>,
+  what: string,
+  mayDie = false,
+) {
+  assert.deepEqual(got.window, want.window, `${what}'s window`)
+  assert.ok(instancesOf(got.window) > 0 || mayDie, `${what} lives`)
+  assert.deepEqual(got.slots, want.slots, `${what}'s slots`)
+}
+
+/** Lands the programs of `worlds`, `born` born in each pool of no rate at the first image. */
+export async function land(worlds: readonly World[], born = 0) {
+  for (let i = 0; i < 4; i++, await tick()) for (const made of worlds) made.frame(i ? 0 : born)
+}
+
 /** The words of the last image's steps on `gpu` past its first round's sets' heads: each pool's
  *  entry, `STEP.words` apart. */
 export function lastEntries(gpu: ReturnType<typeof fakeDevice>) {
-  const steps = gpu.writes.filter(({ buffer }) => buffer.label?.endsWith(' steps')).at(-1)!
+  const steps = lastWrittenTo(gpu, ' steps')!
   return new Uint32Array(writtenBytes(steps).slice().buffer).subarray(STEP.words)
 }
 

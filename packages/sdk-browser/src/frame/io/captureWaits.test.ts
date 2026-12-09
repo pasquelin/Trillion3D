@@ -18,7 +18,7 @@ import { captureDrawing, waitOutCaptures } from './captureSlot.ts'
 import { captureColorView } from './colorCapture.ts'
 import { captureImage } from './hostApi.ts'
 import { captureSurfaceView } from './surfaceCapture.ts'
-import { quadAsked } from './captureQuad.fixture.ts'
+import { quadAsked, settles, turns } from './captureQuad.fixture.ts'
 
 const SIZE = { width: 16, height: 16 }
 
@@ -27,19 +27,6 @@ function holdCapture(rt: WebgpuPagesRuntime, order: string[] = []) {
   const gate = createDeferred<void>()
   const drawing = captureAside(rt, SIZE, () => gate.promise)
   return { drawing, end: () => (order.push('ended'), gate.resolve()) }
-}
-
-/** Each settle of a flush written in `order` (`settled`), at its step after the pose's
- *  (`bootstrapState.ensure`, which only a flush's settle asks once the session is open). */
-function settles(t: TestContext, rt: WebgpuPagesRuntime, order: string[]) {
-  const { bootstrapState } = rt.services
-  const ensure = bootstrapState.ensure.bind(bootstrapState)
-  t.mock.method(bootstrapState, 'ensure', () => (order.push('settled'), ensure()))
-}
-
-/** A few turns of the event loop: what does not wait for the capture settles meanwhile. */
-async function turns() {
-  for (let k = 0; k < 20; k++) await new Promise((done) => setImmediate(done))
 }
 
 test('a capture drawing aside is what is asked of the engine waits for: settled as it lets go, the views asked again first; none before nor after', async () => {
