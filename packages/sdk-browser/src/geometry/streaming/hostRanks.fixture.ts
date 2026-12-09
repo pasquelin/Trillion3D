@@ -13,6 +13,7 @@ import { createCutDelta } from '../cut/adoption/delta.ts'
 import { createMarkedList } from '../../../../math/src/sequence/markedList.ts'
 import { arenaInts, heapInts } from '../../wasm/arenaInts.ts'
 import { countedList } from '../../gpu/core/selection.fixture.ts'
+import { countedProperty } from '../../../../../tests/kit/assert/counted.ts'
 // The kernel's lists live in the module's arena: the module the tests ship is loaded first.
 import '../../wasm/sdkWasm.fixture.ts'
 
@@ -24,17 +25,8 @@ export type PackedLists = { shown: readonly number[]; cut: readonly number[] }
 
 /** `records`' bundles read from now on through a getter that counts each read: a moved frame closes
  *  a tabled rank over integers, and reads none (#1569). */
-export function countBundleReads(records: readonly Ranked[]) {
-  const reads = { count: 0 }
-  for (const rec of records) {
-    const dependencies = rec.dependencies
-    Object.defineProperty(rec, 'dependencies', {
-      get: () => (reads.count++, dependencies),
-      configurable: true,
-    })
-  }
-  return reads
-}
+export const countBundleReads = (records: readonly Ranked[]) =>
+  countedProperty(records, 'dependencies')
 
 const TYPED = ['Int32Array', 'Uint32Array', 'Uint8Array'] as const
 
