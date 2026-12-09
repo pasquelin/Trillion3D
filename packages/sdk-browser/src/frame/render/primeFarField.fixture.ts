@@ -52,11 +52,9 @@ export function oracle(rt: WebgpuPagesRuntime): FarField {
     count++
   }
   const before = oracleReads.get(rt)
-  const same =
-    before &&
-    before.count === count &&
-    sameOptionalValues(before.bits, count > 0 ? bits : undefined)
-  const held: FarField = same ? before : { bits: count > 0 ? bits : undefined, count }
+  const kept = count > 0 ? bits : undefined
+  const same = before && before.count === count && sameOptionalValues(before.bits, kept)
+  const held: FarField = same ? before : { bits: kept, count }
   oracleReads.set(rt, held)
   return held
 }
