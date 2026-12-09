@@ -51,12 +51,14 @@ test('a height field of no materials has one, the body’s own, and every quad o
   assert.deepEqual([...words.subarray(4 + 9)], [0, 0, 0, 0])
 })
 
+/** That `shape`, on a body of `type` scaled by `s`, is refused by the name of its object. */
+const refused = (shape: PhysicsHeightField, type: 'static' | 'dynamic' = 'static', s = unit) =>
+  assert.throws(() => resolveShape(box(), s, type, shape, 'ground'), {
+    code: 'PHYSICS_FAILED',
+    message: /"ground"/,
+  })
+
 test('a height field that moves, or whose sizes disagree, is refused', () => {
-  const refused = (shape: PhysicsHeightField, type: 'static' | 'dynamic' = 'static', s = unit) =>
-    assert.throws(() => resolveShape(box(), s, type, shape, 'ground'), {
-      code: 'PHYSICS_FAILED',
-      message: /"ground"/,
-    })
   refused(field(), 'dynamic')
   refused({ ...field(), sampleCount: 1, heights: [0] })
   refused({ ...field(), sampleCount: 2.5 })
@@ -72,11 +74,6 @@ test('a height field that moves, or whose sizes disagree, is refused', () => {
 })
 
 test('a height field of under 3 samples, a height not finite or a rank of no material is refused', () => {
-  const refused = (shape: PhysicsHeightField) =>
-    assert.throws(() => resolveShape(box(), unit, 'static', shape, 'ground'), {
-      code: 'PHYSICS_FAILED',
-      message: /"ground"/,
-    })
   // Two samples a side are one block of Jolt's: it makes none.
   refused({ ...field(), sampleCount: 2, heights: [0, 0, 0, 0], quadMaterials: [0] })
   for (const height of [NaN, Infinity, -Infinity, 1e39])

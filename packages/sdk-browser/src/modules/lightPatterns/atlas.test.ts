@@ -12,6 +12,7 @@ import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { STANDING_ASKS } from '../../diagnostic/why/names.ts'
 import { WORLD_TIME, newGraphClocks } from '../../materials/graph/clocks.ts'
 import { clockedView } from '../../materials/graph/clocks.fixture.ts'
+import { constantGraph } from '../../materials/graph/tinted.fixture.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { createLightPatternAtlas } from './atlas.ts'
 import { lightPatternsWaiting } from './frame.ts'
@@ -29,9 +30,9 @@ test('a slot whose graph reads the world’s time draws the view again while it 
   const graph = material.graph('lightPattern')
   graph.output('emissive', graph.multiply(graph.constant(1, 1, 1), graph.time()))
   const pulse = material.lightPattern({ graph })
-  const flat = material.graph('lightPattern')
-  flat.output('emissive', flat.constant(1, 1, 1))
-  const still = material.lightPattern({ graph: flat })
+  const still = material.lightPattern({
+    graph: constantGraph('lightPattern', 'emissive', [1, 1, 1]),
+  })
   /** A plan of one slot, worn by `worn`. */
   const planOf = (worn: typeof pulse) =>
     ({
@@ -93,11 +94,11 @@ test('a slot whose graph reads the world’s time draws the view again while it 
 
 test('a material that left the plan is let go of: back in its cell, it is drawn anew', async () => {
   const at: AtlasShape = { edge: 2, slot: 8, side: 16 }
-  const worn = [0.5, 1].map((level) => {
-    const graph = material.graph('lightPattern')
-    graph.output('emissive', graph.constant(level, level, level))
-    return material.lightPattern({ graph })
-  })
+  const worn = [0.5, 1].map((level) =>
+    material.lightPattern({
+      graph: constantGraph('lightPattern', 'emissive', [level, level, level]),
+    }),
+  )
   /** A plan holding `materials`, each in the cell of its rank in `worn`. */
   const planOf = (...materials: typeof worn) =>
     ({

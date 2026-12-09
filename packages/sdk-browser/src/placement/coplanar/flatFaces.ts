@@ -1,7 +1,7 @@
 import type { Geometry } from '../../../../sdk-core/src/world/geometry/geometry.ts'
 import { readPoints } from '../../../../sdk-core/src/world/geometry/bounds.ts'
 import { everyTriangle } from '../../../../sdk-core/src/world/geometry/corners.ts'
-import { length3 } from '../../../../math/src/vector/vector.ts'
+import { cross2, length3 } from '../../../../math/src/vector/vector.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 
 /**
@@ -181,7 +181,7 @@ function lay(
 /** Sets in the mask at `base` the cells whose centre the triangle `p` (in cells) covers, its edges included. */
 function cover(p: readonly (readonly [number, number])[], masks: Uint32Array, base: number) {
   const edge = (a: readonly number[], b: readonly number[], x: number, y: number) =>
-    (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0])
+    cross2(b[0] - a[0], b[1] - a[1], x - a[0], y - a[1])
   const turn = Math.sign(edge(p[0], p[1], p[2][0], p[2][1]))
   const clampCell = (v: number) => clamp(v, 0, MASK_SIDE - 1)
   const i0 = clampCell(Math.floor(Math.min(p[0][0], p[1][0], p[2][0]) - 0.5)),

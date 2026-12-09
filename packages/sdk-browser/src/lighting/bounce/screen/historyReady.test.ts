@@ -4,19 +4,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DISPLAY_STEPS, followHistory, imagesToForget, probeInputsReady } from './historyReady.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import { inputsWorld } from '../../lightInputs.fixture.ts'
 
 const world = (over: { pending?: number; begun?: boolean; converging?: boolean } = {}) =>
   ({
-    lights: {
-      store: { count: 0, unlit: false, shadowedSuns: 0, shadowedLocals: 0 },
-      pagedShadow: undefined,
-    },
-    vis: {
-      textures: { counters: { pending: over.pending ?? 0, pendingCoarse: over.pending ?? 0 } },
-    },
-    run: { textureConverging: over.converging ?? false },
-    context: {},
-    gpu: {},
+    ...inputsWorld(over.pending, over.converging),
     // A cache still busy or settling is no input: only its lighting's latch is (`begun`).
     surfaceAtlas: { busy: true, lighting: { begun: over.begun ?? true, settle: 40 } },
   }) as unknown as WebgpuPagesRuntime

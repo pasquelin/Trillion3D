@@ -88,6 +88,13 @@ export async function spentOn(
   return { body, tips: tipsFalling(body, stood) }
 }
 
+/** The spent body and its twin with no muscle (`spentOn` not slack, then slack), asked alike. */
+export async function spentTwins(
+  ...asked: Parameters<typeof spentOn> extends [boolean, ...infer A] ? A : never
+) {
+  return [await spentOn(false, ...asked), await spentOn(true, ...asked)] as const
+}
+
 /** Asserts the forearms' tips of a spent body (`spent`) stood within `LET_GO` of its twin's with
  *  no muscle (`slack`), frame by frame. */
 export function asTwins(spent: Vector3[][], slack: Vector3[][]) {

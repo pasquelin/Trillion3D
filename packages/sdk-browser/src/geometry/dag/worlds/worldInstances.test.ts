@@ -4,13 +4,14 @@
 // 1 000 units past it: the near instance's cells draw their placements, the far one's their HLOD 1,
 // each object of each drawn exactly once, and one instance's states never switch the other's. One
 // cell only loaded draws nothing of its own (`CELL_TOLD.dormant`).
+import { translation } from '../../../../../math/src/matrix/matrix4.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { worldDag } from '../../hlod/worldHlod.fixture.ts'
 import { packDagSelection } from '../pack/pack.ts'
 import { stripCamera } from '../../cut/cutRuleBackends.fixture.ts'
 import { packedWorldsToRenderOrigin } from '../pack/pack.fixture.ts'
-import { followedScene, objectPlacements, translated } from './worldScene.fixture.ts'
+import { followedScene, objectPlacements } from './worldScene.fixture.ts'
 import type { DagRoot } from '../types.ts'
 import { CELL_DRAW, setLink } from './worldLinks.ts'
 import { CELL_TOLD } from './worldFollow.ts'
@@ -29,7 +30,7 @@ function placedTwice(offsets: readonly number[]) {
     (offset, index) =>
       ({
         ...world,
-        world: { elements: translated(offset) },
+        world: { elements: translation(offset) },
         placement: { rows: pose, index },
       }) as unknown as DagRoot,
   )
@@ -106,9 +107,7 @@ test("one instance's states switch none of the other's: past its range, an insta
 test('a world only loaded stays placed and switched as ever: its cells and files draw nothing, the actors always loaded draw over them', () => {
   // The first cell wished and placed; the others not wished, the second one's actor held by no
   // cell (always loaded), the last one's held by the first.
-  const { placed: world, follower, ...s } = followedScene()
-  const leaves = s.world.leaves
-  const drawn = () => [[...world.states.slice(0, leaves)], [...world.files.slice(0, leaves)]]
+  const { follower, drawn } = followedScene()
   const { placements, hlod } = CELL_DRAW
   assert.deepEqual(drawn(), [
     [placements, hlod, hlod],
@@ -154,9 +153,7 @@ test('a world only loaded stays placed and switched as ever: its cells and files
 
 test('one cell only loaded while others are activated: it switches as ever, draws nothing of its own, nor the actors in it', () => {
   // The first cell wished and placed, its actor always loaded; the last one's actor held by it.
-  const { placed: world, follower, ...s } = followedScene()
-  const leaves = s.world.leaves
-  const drawn = () => [[...world.states.slice(0, leaves)], [...world.files.slice(0, leaves)]]
+  const { follower, drawn } = followedScene()
   const { placements, hlod } = CELL_DRAW
   const word = CELL_TOLD.wished | CELL_TOLD.placed
   follower.show(0, 0, word | CELL_TOLD.dormant)

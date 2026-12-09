@@ -25,6 +25,7 @@ import { refuseModuleOff } from '../../session/world/liveModuleState.ts'
 import { heldSurface, modelSurface } from './modelSurface.ts'
 import { copiesOf } from './surfaceCopies.fixture.ts'
 import { queriesOver, served } from './surface.fixture.ts'
+import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 await families.modelCopies.load()
 
@@ -54,8 +55,7 @@ function foliageWorld(t: TestContext, scene: object) {
 }
 
 test('the foliage module is on by default, with no part; the foliage’s settings are no module’s', () => {
-  const { name, enabledByDefault, requires, parts } = FOLIAGE_MODULE
-  assert.deepEqual([name, enabledByDefault, requires, parts], ['foliage', true, [], []])
+  assert.deepEqual(declared(FOLIAGE_MODULE), ['foliage', true, [], []])
   assert.equal(MODULE_SETTING_FAMILIES.foliage, undefined, 'the grass grows by the family too')
 })
 

@@ -267,12 +267,7 @@ const resolvedTexture = (device: GPUDevice, label: string, size: readonly [numbe
 /** The temporal filter's history: the diffuse and specular light (the confidence in the alpha), the moments, and the frames with the depth; two sets, taking turns. */
 const historySet = (device: GPUDevice, size: readonly [number, number], at: number) => {
   const make = (label: string, format: GPUTextureFormat) =>
-    device.createTexture({
-      label: `Trillion3D sampled ${label} ${at}`,
-      size: [Math.max(1, size[0]), Math.max(1, size[1])],
-      format,
-      usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-    })
+    texture(device, `Trillion3D sampled ${label} ${at}`, size, format)
   const textures = {
     diffuse: make('filtered diffuse', 'rgba16float'),
     specular: make('filtered specular', 'rgba16float'),
@@ -1413,6 +1408,18 @@ function downSampleEntries(r: Resources): GPUBindGroupEntry[] {
   ]
 }
 
+/** The bindings of the uniform, the view's list of tiles and the resolved light written over them:
+ *  what the clear of the resolved light binds, and the shading among the rest. */
+function resolvedEntries(r: Resources): GPUBindGroupEntry[] {
+  return [
+    { binding: B.params, resource: { buffer: r.params } },
+    { binding: B.tileAllocator, resource: { buffer: r.allocator } },
+    { binding: B.tileData, resource: { buffer: r.data } },
+    { binding: B.resolvedDiffuse, resource: r.resolvedDiffuseView },
+    { binding: B.resolvedSpecular, resource: r.resolvedSpecularView },
+  ]
+}
+
 /** The bindings of the filtered light: what the temporal pass writes and the spatial pass reads. */
 function filteredEntries(views: {
   diffuse: GPUTextureView
@@ -1428,43 +1435,17 @@ function filteredEntries(views: {
   ]
 }
 
-/** Each group's names and entries over the view's context `c`, made once with it: the entries read `c` when a group is made. */
-function bindsOf(c: EncodeContext): Binds {
-  /** The list and the arguments of the view's tiles, or of the downsampled view's. */
-  const listEntries =
-    (allocator: () => GPUBuffer, data: () => GPUBuffer) => (): GPUBindGroupEntry[] => [
-      { binding: B.params, resource: { buffer: c.r.params } },
-      { binding: B.tileBitmask, resource: c.r.bitmaskView },
-      { binding: B.tileAllocator, resource: { buffer: allocator() } },
-      { binding: B.tileData, resource: { buffer: data() } },
-    ]
-  const argsEntries =
-    (allocator: () => GPUBuffer, args: () => GPUBuffer) => (): GPUBindGroupEntry[] => [
-      { binding: B.tileAllocator, resource: { buffer: allocator() } },
-      { binding: B.tileArgs, resource: { buffer: args() } },
-    ]
-  /** A tile class's sampling and shading entries, a class a closure. */
-  const sampleEntries = (tileClass: TileClass) => (): GPUBindGroupEntry[] => [
-    ...pixelEntries(c),
-    ...lightGridEntries(c),
-    ...downSampleEntries(c.r),
-    { binding: B.guideHistory, resource: { buffer: c.history } },
-    { binding: B.blue, resource: c.inputs.noise },
-    { binding: B.vectors, resource: c.vectors },
-    ...classTargetEntries(c, tileClass),
+/** The arguments of a list of tiles: its allocator and the dispatch arguments made from it. */
+const argsEntries =
+  (allocator: () => GPUBuffer, args: () => GPUBuffer) => (): GPUBindGroupEntry[] => [
+    { binding: B.tileAllocator, resource: { buffer: allocator() } },
+    { binding: B.tileArgs, resource: { buffer: args() } },
   ]
-  const shadeEntries = (tileClass: TileClass) => (): GPUBindGroupEntry[] => [
-    ...pixelEntries(c),
-    ...lightGridEntries(c),
-    { binding: B.params, resource: { buffer: c.r.params } },
-    { binding: B.tileAllocator, resource: { buffer: c.r.allocator } },
-    { binding: B.tileData, resource: { buffer: c.r.data } },
-    { binding: B.samples, resource: c.r.samplesView },
-    { binding: B.resolvedDiffuse, resource: c.r.resolvedDiffuseView },
-    { binding: B.resolvedSpecular, resource: c.r.resolvedSpecularView },
-    { binding: B.blue, resource: c.inputs.noise },
-    ...classTargetEntries(c, tileClass),
-  ]
+
+/** The groups of the tiles' bitmask and of the front's tiles: its list, its arguments and the bitmask's listed tiles. */
+function frontListBinds(
+  c: EncodeContext,
+): Pick<Binds, 'bitmask' | 'frontList' | 'frontArgs' | 'bitmaskListed'> {
   return {
     bitmask: bound(6, () => bitmaskEntries(c)),
     frontList: bound(5, () => [
@@ -1474,15 +1455,34 @@ function bindsOf(c: EncodeContext): Binds {
       { binding: B.tileAllocator, resource: { buffer: c.frontTiles.allocator } },
       { binding: B.tileData, resource: { buffer: c.frontTiles.data } },
     ]),
-    frontArgs: bound(2, () => [
-      { binding: B.tileAllocator, resource: { buffer: c.frontTiles.allocator } },
-      { binding: B.tileArgs, resource: { buffer: c.frontTiles.args } },
-    ]),
+    frontArgs: bound(
+      2,
+      argsEntries(
+        () => c.frontTiles.allocator,
+        () => c.frontTiles.args,
+      ),
+    ),
     bitmaskListed: bound(8, () => [
       ...bitmaskEntries(c),
       { binding: B.tileAllocator, resource: { buffer: c.frontTiles.allocator } },
       { binding: B.tileData, resource: { buffer: c.frontTiles.data } },
     ]),
+  }
+}
+
+/** The groups of the lists of tiles and their arguments, the view's and the downsampled view's. */
+function viewListBinds(
+  c: EncodeContext,
+): Pick<Binds, 'listView' | 'listDown' | 'argsView' | 'argsDown'> {
+  /** The list of the view's tiles, or of the downsampled view's. */
+  const listEntries =
+    (allocator: () => GPUBuffer, data: () => GPUBuffer) => (): GPUBindGroupEntry[] => [
+      { binding: B.params, resource: { buffer: c.r.params } },
+      { binding: B.tileBitmask, resource: c.r.bitmaskView },
+      { binding: B.tileAllocator, resource: { buffer: allocator() } },
+      { binding: B.tileData, resource: { buffer: data() } },
+    ]
+  return {
     listView: bound(
       4,
       listEntries(
@@ -1511,6 +1511,24 @@ function bindsOf(c: EncodeContext): Binds {
         () => c.r.downArgs,
       ),
     ),
+  }
+}
+
+/** The groups of the sampling: the clear of the samples, each tile class's sampling and the compaction of its rays. */
+function sampleBinds(
+  c: EncodeContext,
+): Pick<Binds, 'clear' | 'sample' | 'sampleBy' | 'compact' | 'compactArgs'> {
+  /** A tile class's sampling entries, a class a closure. */
+  const sampleEntries = (tileClass: TileClass) => (): GPUBindGroupEntry[] => [
+    ...pixelEntries(c),
+    ...lightGridEntries(c),
+    ...downSampleEntries(c.r),
+    { binding: B.guideHistory, resource: { buffer: c.history } },
+    { binding: B.blue, resource: c.inputs.noise },
+    { binding: B.vectors, resource: c.vectors },
+    ...classTargetEntries(c, tileClass),
+  ]
+  return {
     clear: bound(5, () => downSampleEntries(c.r)),
     sample: Array.from({ length: 22 }),
     sampleBy: TILE_CLASSES.map(sampleEntries),
@@ -1526,6 +1544,14 @@ function bindsOf(c: EncodeContext): Binds {
       { binding: B.compactCount, resource: { buffer: c.r.compactCount } },
       { binding: B.compactArgs, resource: { buffer: c.r.compactArgs } },
     ]),
+  }
+}
+
+/** The groups of the rays' traces: through the shadow maps' pages, the screen, the distance field and the hair strands. */
+function traceBinds(
+  c: EncodeContext,
+): Pick<Binds, 'pagedShadow' | 'trace' | 'software' | 'hairTrace'> {
+  return {
     pagedShadow: bound(14, () => {
       const m = c.inputs.pagedShadow!
       return [
@@ -1571,6 +1597,12 @@ function bindsOf(c: EncodeContext): Binds {
         ...rayEntries(c.r),
       ]
     }),
+  }
+}
+
+/** The groups of the guide's hash: the samples hashed, then the hash filtered into the current guide. */
+function hashBinds(c: EncodeContext): Pick<Binds, 'hash' | 'filterHash'> {
+  return {
     hash: bound(3, () => [
       { binding: B.params, resource: { buffer: c.r.params } },
       { binding: B.samples, resource: c.r.samplesView },
@@ -1581,15 +1613,30 @@ function bindsOf(c: EncodeContext): Binds {
       { binding: B.hashRaw, resource: { buffer: c.r.hashRaw } },
       { binding: B.guideCurrent, resource: { buffer: c.current } },
     ]),
-    clearResolved: bound(5, () => [
-      { binding: B.params, resource: { buffer: c.r.params } },
-      { binding: B.tileAllocator, resource: { buffer: c.r.allocator } },
-      { binding: B.tileData, resource: { buffer: c.r.data } },
-      { binding: B.resolvedDiffuse, resource: c.r.resolvedDiffuseView },
-      { binding: B.resolvedSpecular, resource: c.r.resolvedSpecularView },
-    ]),
+  }
+}
+
+/** The groups of the shading: the clear of the resolved light and each tile class's shading. */
+function shadeBinds(c: EncodeContext): Pick<Binds, 'clearResolved' | 'shade' | 'shadeBy'> {
+  /** A tile class's shading entries, a class a closure. */
+  const shadeEntries = (tileClass: TileClass) => (): GPUBindGroupEntry[] => [
+    ...pixelEntries(c),
+    ...lightGridEntries(c),
+    ...resolvedEntries(c.r),
+    { binding: B.samples, resource: c.r.samplesView },
+    { binding: B.blue, resource: c.inputs.noise },
+    ...classTargetEntries(c, tileClass),
+  ]
+  return {
+    clearResolved: bound(5, () => resolvedEntries(c.r)),
     shade: Array.from({ length: 21 }),
     shadeBy: TILE_CLASSES.map(shadeEntries),
+  }
+}
+
+/** The groups of the denoiser: the temporal pass and the spatial pass. */
+function filterBinds(c: EncodeContext): Pick<Binds, 'temporal' | 'spatial'> {
+  return {
     temporal: bound(16, () => {
       const { read, written, r } = c
       return [
@@ -1625,6 +1672,19 @@ function bindsOf(c: EncodeContext): Binds {
         ...(debugPixels ? [{ binding: B.debugPixels, resource: debugPixels }] : []),
       ]
     }),
+  }
+}
+
+/** Each group's names and entries over the view's context `c`, made once with it: the entries read `c` when a group is made. */
+function bindsOf(c: EncodeContext): Binds {
+  return {
+    ...frontListBinds(c),
+    ...viewListBinds(c),
+    ...sampleBinds(c),
+    ...traceBinds(c),
+    ...hashBinds(c),
+    ...shadeBinds(c),
+    ...filterBinds(c),
   }
 }
 

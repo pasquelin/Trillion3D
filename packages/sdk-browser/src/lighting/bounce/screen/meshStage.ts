@@ -88,6 +88,13 @@ export interface MeshStageKernel {
   swapped(gate: LandingGate): boolean
 }
 
+/** The compaction's and the trace's list groups over the rays buffer `rays`: what a ray list is
+ *  read and written through by both stages. */
+export const rayListGroups = (device: GPUDevice, kernel: MeshStageKernel, rays: GPUBuffer) =>
+  [kernel.compact, kernel.trace].map(({ list }) =>
+    device.createBindGroup({ layout: list, entries: [{ binding: 0, resource: { buffer: rays } }] }),
+  ) as [GPUBindGroup, GPUBindGroup]
+
 /** One stage of the meshes' kernels: the layout of its list of the rays traced and its pipeline,
  *  compiled off the frame and read once `swapped`. */
 interface MeshStageHalf {
@@ -224,12 +231,7 @@ export function meshStageOf(
       layout: kernel.paramsGroup,
       entries: [{ binding: MESH_TRACE_BINDING.params, resource: { buffer: lists.params } }],
     })
-    state.lists = [kernel.compact, kernel.trace].map(({ list }) =>
-      device.createBindGroup({
-        layout: list,
-        entries: [{ binding: 0, resource: { buffer: rays } }],
-      }),
-    ) as [GPUBindGroup, GPUBindGroup]
+    state.lists = rayListGroups(device, kernel, rays)
     state.group = device.createBindGroup({
       layout: kernel.group,
       entries: [

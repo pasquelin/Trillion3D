@@ -16,6 +16,7 @@ import type { EngineCamera } from '../../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { pagedShadowLayout } from '../../../lighting/shadows/pagedShadow/layout.ts'
 import { AS_IS_FLAG, UNLIT_FLAG } from '../../../materials/surface/surfaceModelWord.ts'
+import { translation } from '../../../../../math/src/matrix/matrix4.fixture.ts'
 
 test('the pixel pass marks the translucent front layer in a program of its own, before an unlit pixel leaves', () => {
   const layout = pagedShadowLayout({ coverMode: 'suns', fullMapCapacity: 63, sunMapCapacity: 18 })
@@ -130,7 +131,7 @@ test('the marking reads the front layer of the image drawn just before it, and o
     held = newMarkingFront()
   const camera = (x: number) =>
     ({
-      viewProjection: Float64Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1]),
+      viewProjection: translation(x),
       eye: Float64Array.from([10, 0, 0]),
     }) as unknown as EngineCamera
   /** One image drawn: its camera begun, the marking run for it unless `skipped`. */

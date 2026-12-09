@@ -7,12 +7,8 @@ import { appendAll } from '../../../../../math/src/sequence/lists.ts'
 import { CAST_STATE_WORDS, ROOT_SECTION, rootWordsLength } from './rowBuffers.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { wgslConstants } from '../../../materials/texture/shaderRule.fixture.ts'
+import { doubleWords } from '../../../geometry/dag/worlds/worldPoses.fixture.ts'
 
-/** A double as the GPU holds it: its high word, then its low. */
-const double = (x: number) => {
-  const words = new Uint32Array(new Float64Array([x]).buffer)
-  return [words[1], words[0]]
-}
 const bits = new Float32Array(1),
   asBits = new Uint32Array(bits.buffer)
 const floatOf = (word: number) => ((asBits[0] = word), bits[0])
@@ -38,8 +34,10 @@ export function boxWords(box: number[] | null) {
  *  box widening is left out (the interpreter rounds nothing to single precision, so a widened box
  *  would differ from its stored one by the last bits): the boxes are dyadic, exact. */
 export function diffKernel(roots: number, records = 16, room = roots) {
-  const rootBoxes: number[][] = Array.from({ length: roots * ROOT_BOX_DOUBLES }, () => double(0))
-  const rootWorlds: number[][] = Array.from({ length: roots * 16 }, () => double(0))
+  const rootBoxes: number[][] = Array.from({ length: roots * ROOT_BOX_DOUBLES }, () =>
+    doubleWords(0),
+  )
+  const rootWorlds: number[][] = Array.from({ length: roots * 16 }, () => doubleWords(0))
   // The words, the instances' state, the squares of the offsets' distances, the reach, the posed box's
   // six planes (`ROOT_SECTION`), then their count.
   const rootWords = new Array<number>(rootWordsLength(room)).fill(0)
@@ -102,7 +100,7 @@ export function diffKernel(roots: number, records = 16, room = roots) {
     rootWords,
     /** Placement `r`'s world turned to `x` along one of its doubles, its box as it was. */
     world(r: number, x: number) {
-      rootWorlds[r * 16 + 12] = double(x)
+      rootWorlds[r * 16 + 12] = doubleWords(x)
     },
     /** The placements the words hold (`pagedShadowRootCount`): past them a placement reads no word. */
     count(n: number) {

@@ -10,22 +10,17 @@ import { reportsIn } from '../../session/thrown.fixture.ts'
 import assert from 'node:assert/strict'
 import { ASLEEP_BIT, EVENT } from '../../../../sdk-core/src/physics/layout.ts'
 import { joint } from '../../../../sdk-core/src/physics/joint/joint.ts'
-import { box } from '../../../../sdk-core/src/world/geometry/basic.ts'
-import { Material } from '../../../../sdk-core/src/world/material/material.ts'
-import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
+import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { poseRecord } from '../worker.fixture.ts'
-import { liveOptions } from './liveOptions.fixture.ts'
+import { crate, liveOptions } from './liveOptions.fixture.ts'
 
 type World = Awaited<ReturnType<typeof liveOptions>>
 
 /** `count` crates added to `world`'s scene, made by its next frame; decorative debris if asked. */
 function crates(world: World, count: number, decorative = false) {
-  return Array.from({ length: count }, () => {
-    const mesh = new Mesh(box(1, 1, 1), new Material('meshStandard'))
-    mesh.physics = { type: 'dynamic', gravityScale: 0, decorative }
-    world.scene.add(mesh)
-    return mesh
-  })
+  return Array.from({ length: count }, () =>
+    crate(world, { type: 'dynamic', gravityScale: 0, decorative }),
+  )
 }
 
 /** The engine ids `meshes`' bodies stand at now. */

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import type { Sound } from '../../../../sdk-core/src/modules/audio/sound.ts'
-import { audioWorld, pageContext } from './audioWorld.fixture.ts'
+import { playing } from './audioWorld.fixture.ts'
 import { seconds, type FakeContext, type FakeNode, type FakeSource } from './fakeAudio.fixture.ts'
 
 type Param = {
@@ -29,14 +29,6 @@ function easedOut(source: FakeSource, now: number, what: string) {
     what,
   )
   assert.equal(source.stopAt, now + 0.012, `${what}: stopped once silent`)
-}
-
-async function playing(...sounds: Sound[]) {
-  const world = audioWorld()
-  for (const sound of sounds) world.add(sound)
-  await world.settled()
-  const context = await pageContext()
-  return { world, context, start: context.currentTime }
 }
 
 test('a source runs through a gain of its own into the fader; from its start it is not eased in', async () => {

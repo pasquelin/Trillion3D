@@ -2,10 +2,10 @@
 // `wheelRadius`, `wheelWidth`), as the VEHICLE command carries them.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Group, type Object3D } from '../../world/object/object3d.ts'
+import type { Object3D } from '../../world/object/object3d.ts'
 import { vehicle, type VehicleOptions } from './vehicle.ts'
 import { VEHICLE_AT, WHEEL_AT } from './vehicleLayout.ts'
-import { FOUR, rig, vehicleWords } from './vehicle.fixture.ts'
+import { bareRig, FOUR, rig, vehicleWords } from './vehicle.fixture.ts'
 
 /** The absolute peak torque's word. */
 const MAX_TORQUE_WORD = VEHICLE_AT.maxTorque
@@ -35,13 +35,7 @@ test('wheelRadius and wheelWidth size every wheel in place of its bounds', () =>
 })
 
 test('a wheel with no geometry is a wheel once both its sizes are given', () => {
-  const { body, wheels } = rig(FOUR)
-  const hubs = wheels.map((wheel) => {
-    const hub = new Group()
-    hub.position.copy(wheel.position)
-    body.add(hub)
-    return hub
-  })
+  const { body, hubs } = bareRig(FOUR)
   const make = (options: Partial<VehicleOptions>) => () =>
     vehicle.car(body, { wheels: hubs, ...options })
   assert.throws(make({}), /no bounds/)

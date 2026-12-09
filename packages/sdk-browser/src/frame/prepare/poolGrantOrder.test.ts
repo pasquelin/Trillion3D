@@ -1,7 +1,7 @@
 // The prepare grants of the geometry pool (`cache.ts`) and of the texture pools (`textures.ts`)
 // are answered asynchronously: what reads a pool, and what sets it meanwhile, must see the pool
 // the device granted, never the one asked.
-import { backendOf } from '../backend/testScenes.fixture.ts'
+import { backendOf, disposeQuadRun } from '../backend/testScenes.fixture.ts'
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
@@ -40,11 +40,7 @@ function granting(
     gpuDevice: gpu.device,
     onDiagnostic: (event: EngineDiagnostic) => events.push(event),
   })
-  t.after(() => {
-    backend.dispose()
-    fixture.geometry.dispose()
-    fixture.material.dispose()
-  })
+  t.after(() => disposeQuadRun(backend, fixture))
   return { backend, events }
 }
 

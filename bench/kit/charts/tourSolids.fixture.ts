@@ -10,6 +10,8 @@ import { boxTransform } from '../../../packages/math/src/geometry/box.ts'
 import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
 import type { ChartWorld, Vec3 } from './chart.ts'
 import type { Station } from './hard.ts'
+import { dotVector3 } from '../../../packages/math/src/vector/vector.ts'
+import { lerp } from '../../../packages/math/src/scalar/reals.ts'
 
 export type Matrix = ReturnType<typeof math.matrix4>
 export type Node = ChartWorld['scene']['children'][number]
@@ -157,7 +159,6 @@ function toTriangle(p: Vec3, t: Float64Array, o: number) {
     t[o + i + 1]! - t[o + j + 1]!,
     t[o + i + 2]! - t[o + j + 2]!,
   ]
-  const dot = (u: number[], v: number[]) => u[0]! * v[0]! + u[1]! * v[1]! + u[2]! * v[2]!
   const ab = sub(3, 0),
     ac = sub(6, 0)
   const ap = [p[0] - t[o]!, p[1] - t[o + 1]!, p[2] - t[o + 2]!]
@@ -165,18 +166,18 @@ function toTriangle(p: Vec3, t: Float64Array, o: number) {
     const q = [0, 1, 2].map((i) => t[o + i]! + s * ab[i]! + u * ac[i]!)
     return Math.hypot(p[0] - q[0]!, p[1] - q[1]!, p[2] - q[2]!)
   }
-  const d1 = dot(ab, ap),
-    d2 = dot(ac, ap)
+  const d1 = dotVector3(ab, ap),
+    d2 = dotVector3(ac, ap)
   if (d1 <= 0 && d2 <= 0) return at(0, 0)
   const bp = [ap[0]! - ab[0]!, ap[1]! - ab[1]!, ap[2]! - ab[2]!]
-  const d3 = dot(ab, bp),
-    d4 = dot(ac, bp)
+  const d3 = dotVector3(ab, bp),
+    d4 = dotVector3(ac, bp)
   if (d3 >= 0 && d4 <= d3) return at(1, 0)
   const vc = d1 * d4 - d3 * d2
   if (vc <= 0 && d1 >= 0 && d3 <= 0) return at(d1 / (d1 - d3), 0)
   const cp = [ap[0]! - ac[0]!, ap[1]! - ac[1]!, ap[2]! - ac[2]!]
-  const d5 = dot(ab, cp),
-    d6 = dot(ac, cp)
+  const d5 = dotVector3(ab, cp),
+    d6 = dotVector3(ac, cp)
   if (d6 >= 0 && d5 <= d6) return at(0, 1)
   const vb = d5 * d2 - d1 * d6
   if (vb <= 0 && d2 >= 0 && d6 <= 0) return at(0, d2 / (d2 - d6))
@@ -198,11 +199,7 @@ function crossingsOf(stations: readonly Station[], k: number, solids: readonly S
   const a = station.eye,
     b = stations[(k + 1) % stations.length]!.eye
   const length = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])
-  const along = (t: number): Vec3 => [
-    a[0] + (b[0] - a[0]) * t,
-    a[1] + (b[1] - a[1]) * t,
-    a[2] + (b[2] - a[2]) * t,
-  ]
+  const along = (t: number): Vec3 => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)]
   const met: { t: number; name: string; at: string }[] = []
   for (const solid of solids) {
     const span = within(a, b, solid.min, solid.max, DEFAULT_NEAR)

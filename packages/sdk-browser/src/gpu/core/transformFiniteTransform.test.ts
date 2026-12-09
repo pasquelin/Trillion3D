@@ -10,27 +10,27 @@ import { cisaillee, runtime, scene, versGpu } from './transformShear.fixture.ts'
 test('setWebgpuTransform refuses a NaN or infinite matrix (NON_FINITE_TRANSFORM), the node stays unchanged', () => {
   const { source, mesh, worlds } = scene(),
     { rt } = runtime(source, [], worlds),
-    monde = worlds.of(mesh),
-    intacte = Array.from(monde.elements)
-  for (const [index, valeur] of [
+    world = worlds.of(mesh),
+    untouched = Array.from(world.elements)
+  for (const [index, value] of [
     [0, NaN],
     [15, Infinity],
     [7, -Infinity],
   ] as const) {
-    const demandee = versGpu(cisaillee(3, 6))
-    demandee[index] = valeur
+    const asked = versGpu(cisaillee(3, 6))
+    asked[index] = value
     assert.throws(
-      () => setWebgpuTransform(rt, 'target', demandee),
-      (erreur: unknown) =>
-        erreur instanceof EngineError &&
-        erreur.code === 'NON_FINITE_TRANSFORM' &&
-        erreur.details.nodeName === 'target' &&
-        erreur.details.index === index,
-      `index ${index}=${valeur} not refused`,
+      () => setWebgpuTransform(rt, 'target', asked),
+      (error: unknown) =>
+        error instanceof EngineError &&
+        error.code === 'NON_FINITE_TRANSFORM' &&
+        error.details.nodeName === 'target' &&
+        error.details.index === index,
+      `index ${index}=${value} not refused`,
     )
     assert.deepEqual(
-      Array.from(monde.elements),
-      Array.from(intacte),
+      Array.from(world.elements),
+      Array.from(untouched),
       'a refused pose must leave no trace on the node',
     )
   }

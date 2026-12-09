@@ -122,13 +122,7 @@ test('a deferred remainder is offered again until fresh feedback replaces it', (
 })
 
 test('feedback from an image before a drop never requests retired texture tiles', () => {
-  const counters = createTileCounters()
-  const queue = createTileRequests({
-    feedback: { take: () => [hits([9, 3])] } as never,
-    color: atlas(1, true),
-    data: atlas(1),
-    counters,
-  })
+  const { queue, counters } = requests([hits([9, 3])], atlas(1, true))
   assert.deepEqual(
     served(queue.take(1)).map((request) => request.weight),
     [3],

@@ -41,6 +41,8 @@ mod glass;
 mod graphs;
 #[cfg(test)]
 mod sets;
+#[cfg(test)]
+mod square;
 mod targets;
 #[cfg(test)]
 mod tests;

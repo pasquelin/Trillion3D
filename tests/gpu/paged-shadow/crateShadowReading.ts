@@ -8,6 +8,7 @@ import { perspectiveSlope } from '../../../packages/math/src/projection/camera.t
 import { Vector3 } from '../../../packages/sdk-core/src/world/math/vector3.ts'
 import { pixelLuminance } from './shadowScene.ts'
 import { crateCamera, firstHit, SIZE, type Box } from './crateScene.ts'
+import { anyWithin } from '../../kit/device/imageShift.ts'
 
 type Camera = ReturnType<typeof crateCamera>
 /** A view's two images, bottom row first (`Engine.capture`): the sun casting, and not. */
@@ -36,14 +37,7 @@ function nearEdge(view: ViewImages, i: number) {
     x = i % width,
     y = (i - x) / width,
     own = shaded(view, i)
-  for (let dy = -EDGE; dy <= EDGE; dy++)
-    for (let dx = -EDGE; dx <= EDGE; dx++) {
-      const nx = x + dx,
-        ny = y + dy
-      if (nx >= 0 && ny >= 0 && nx < width && ny < height && shaded(view, ny * width + nx) !== own)
-        return true
-    }
-  return false
+  return anyWithin(x, y, width, height, EDGE, (near) => shaded(view, near) !== own)
 }
 
 /** The points of the crate `camera` shows at every `STRIDE`th pixel. */

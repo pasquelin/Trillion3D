@@ -48,14 +48,22 @@ test('the engine’s own fraction is guarded from it down to the floor of ’aut
   assert.deepEqual(renderScaleBounds(0.5, pixels), { auto: false, min: 0.5, max: 0.5 })
 })
 
-test('an image that holds 30 a second keeps the fraction: the image is the same moving or still', () => {
-  const control = standard(),
-    { scales } = simulate(control, RUN, { gpu: costing(20) })
-  assert.ok(
-    scales.every((s) => s === FRACTION),
-    `${[...new Set(scales)]}`,
-  )
-})
+for (const [name, governs, cost] of [
+  [
+    'an image that holds 30 a second keeps the fraction: the image is the same moving or still',
+    true,
+    20,
+  ],
+  ['a world on its own clock keeps the fraction whatever the cost', false, 40],
+] as const)
+  test(name, () => {
+    const control = standard(governs),
+      { scales } = simulate(control, RUN, { gpu: costing(cost) })
+    assert.ok(
+      scales.every((s) => s === FRACTION),
+      `${[...new Set(scales)]}`,
+    )
+  })
 
 test('a 40 ms image at 120 Hz: the scale comes down until its images fit four refreshes, never under the floor', () => {
   const control = standard(),
@@ -78,12 +86,6 @@ test('the cost falls back: the fraction is given back', () => {
   assert.ok(control.wanted() < FRACTION)
   simulate(control, RUN, { gpu: costing(20) }, clock)
   assert.equal(control.wanted(), FRACTION)
-})
-
-test('a world on its own clock keeps the fraction whatever the cost', () => {
-  const control = standard(false),
-    { scales } = simulate(control, RUN, { gpu: costing(40) })
-  assert.ok(scales.every((s) => s === FRACTION))
 })
 
 test('a scene too heavy for the floor: the scale rests at the floor and the pace takes the refreshes', () => {

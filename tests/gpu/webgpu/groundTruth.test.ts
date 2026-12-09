@@ -10,6 +10,7 @@ import { linearToSrgb8 } from '../../../packages/math/src/color/color.ts'
 import { groundTruth, truthGap, type TruthView } from './groundTruth.ts'
 import { DEG2RAD } from '../../../packages/math/src/constants.ts'
 import { wrap } from '../../../packages/math/src/scalar/reals.ts'
+import { rgbAt } from '../rgba.fixture.ts'
 
 const SIZE = 24
 const CLEAR = 0x2a303c,
@@ -32,8 +33,7 @@ const view = (texels: number[][], extra: Partial<TruthView> = {}, repeat = 1): T
   clear: CLEAR,
   ...extra,
 })
-const rgb = (image: Uint8Array, x: number, y: number, size = SIZE) =>
-  Array.from(image.subarray((y * size + x) * 4, (y * size + x) * 4 + 3))
+const rgb = (image: Uint8Array, x: number, y: number, size = SIZE) => rgbAt(image, size, x, y)
 const CENTRE = SIZE >> 1
 
 test('the square shows its texel, the clear colour lies around it, a silhouette is an edge', () => {

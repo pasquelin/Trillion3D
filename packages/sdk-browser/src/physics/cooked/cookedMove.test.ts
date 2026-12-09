@@ -10,7 +10,7 @@ import {
 } from '../../../../sdk-core/src/physics/layout.ts'
 import { PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
-import { hitCoordinate, startModule } from '../module.fixture.ts'
+import { startModule, topAt } from '../module.fixture.ts'
 import { body } from '../records.fixture.ts'
 import { createCookedBodies } from './cookedBodies.ts'
 import { createNodeFollower } from '../followNode.ts'
@@ -148,54 +148,50 @@ test('a body inside a dynamic body’s subtree keeps its node’s tile out when 
   assert.deepEqual(holds(), [false, false, true], 'the inner body still stands for its node')
 })
 
-test('a kinematic body driven to its node reaches it over its frame’s fixed steps and stops there: never past it, never drifting on, nor launched by a move back', async () => {
-  const jolt = await startModule()
-  const writer = new CommandWriter()
-  // A kinematic box of 1 m in slot 0, its top 0.5 m up; a ray down on it reads its top.
-  writer.add(body(1 << GENERATION_SHIFT, MOTION.kinematic, 0, 0.5))
-  jolt.step(writer.take(), 0)
-  const top = () => hitCoordinate(jolt, [0, 5, 0], [0, -10, 0])
-  const frame = (y: number, steps: number) => {
-    writer.moveKinematic(0, [0, y, 0], [0, 0, 0, 1])
-    const words = writer.take()
-    jolt.step(words, PHYSICS_STEP, words.length, steps)
-  }
-  // Its node 1 m up in a frame of two fixed steps: half-way after the first, there after the second.
-  frame(1, 2)
-  const half = top()
-  jolt.step(null, PHYSICS_STEP)
-  const there = top()
-  for (let s = 0; s < 60; s++) jolt.step(null, PHYSICS_STEP)
-  const still = top()
-  assert.ok(Math.abs(half - 1) < 1e-3, `half-way after the frame's first step (top ${half} m)`)
-  assert.ok(Math.abs(there - 1.5) < 1e-3, `at its node after the second (top ${there} m)`)
-  assert.ok(Math.abs(still - 1.5) < 1e-3, `its node still, it stays (top ${still} m)`)
-  // Its node back down at once, in a frame of one step: there, and stopped.
-  frame(0, 1)
-  for (let s = 0; s < 60; s++) jolt.step(null, PHYSICS_STEP)
-  const back = top()
-  assert.ok(Math.abs(back - 0.5) < 1e-3, `back at its node and stopped (top ${back} m)`)
-})
-
-test('a kinematic body moved in a frame of no step, then again in a frame of two, runs the last move over both its steps: one count a body, never cut short by the move it replaced', async () => {
+/** A committed module holding a kinematic box of 1 m in slot 0, its top 0.5 m up. `move(y, steps,
+ *  dt)` drives it to `y` in a frame of `steps` fixed steps of `dt`; `climb(settle)` reads its top by
+ *  a ray down (`topAt`) after the frame's first step, after its second, and `settle` steps on. */
+async function kinematicBox() {
   const jolt = await startModule()
   const writer = new CommandWriter()
   writer.add(body(1 << GENERATION_SHIFT, MOTION.kinematic, 0, 0.5))
   jolt.step(writer.take(), 0)
-  const top = () => hitCoordinate(jolt, [0, 5, 0], [0, -10, 0])
-  const move = (y: number, dt: number, steps: number) => {
+  const move = (y: number, steps: number, dt = PHYSICS_STEP) => {
     writer.moveKinematic(0, [0, y, 0], [0, 0, 0, 1])
     const words = writer.take()
     jolt.step(words, dt, words.length, steps)
   }
+  const climb = (settle: number) => {
+    const half = topAt(jolt)
+    jolt.step(null, PHYSICS_STEP)
+    const there = topAt(jolt)
+    for (let s = 0; s < settle; s++) jolt.step(null, PHYSICS_STEP)
+    return { half, there, still: topAt(jolt) }
+  }
+  return { jolt, move, climb }
+}
+
+test('a kinematic body driven to its node reaches it over its frame’s fixed steps and stops there: never past it, never drifting on, nor launched by a move back', async () => {
+  const { jolt, move, climb } = await kinematicBox()
+  // Its node 1 m up in a frame of two fixed steps: half-way after the first, there after the second.
+  move(1, 2)
+  const { half, there, still } = climb(60)
+  assert.ok(Math.abs(half - 1) < 1e-3, `half-way after the frame's first step (top ${half} m)`)
+  assert.ok(Math.abs(there - 1.5) < 1e-3, `at its node after the second (top ${there} m)`)
+  assert.ok(Math.abs(still - 1.5) < 1e-3, `its node still, it stays (top ${still} m)`)
+  // Its node back down at once, in a frame of one step: there, and stopped.
+  move(0, 1)
+  for (let s = 0; s < 60; s++) jolt.step(null, PHYSICS_STEP)
+  const back = topAt(jolt)
+  assert.ok(Math.abs(back - 0.5) < 1e-3, `back at its node and stopped (top ${back} m)`)
+})
+
+test('a kinematic body moved in a frame of no step, then again in a frame of two, runs the last move over both its steps: one count a body, never cut short by the move it replaced', async () => {
+  const { move, climb } = await kinematicBox()
   // Its node 1 m up in a frame of no step, then 2 m up in a frame of two.
-  move(1, 0, 1)
-  move(2, PHYSICS_STEP, 2)
-  const half = top()
-  jolt.step(null, PHYSICS_STEP)
-  const there = top()
-  for (let s = 0; s < 30; s++) jolt.step(null, PHYSICS_STEP)
-  const still = top()
+  move(1, 1, 0)
+  move(2, 2)
+  const { half, there, still } = climb(30)
   assert.ok(Math.abs(half - 1.5) < 1e-3, `half-way after the frame's first step (top ${half} m)`)
   assert.ok(Math.abs(there - 2.5) < 1e-3, `at its node after the second (top ${there} m)`)
   assert.ok(Math.abs(still - 2.5) < 1e-3, `its node still, it stays (top ${still} m)`)

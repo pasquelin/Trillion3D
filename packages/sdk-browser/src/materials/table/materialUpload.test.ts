@@ -3,16 +3,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createMaterialTable } from './materialTable.ts'
+import { layers, lit } from './materialTable.fixture.ts'
 import { MATERIAL_RECORD_TEXELS } from './materialLayout.ts'
-import { surfaceOf } from '../../geometry/pages/surface.ts'
-import type { Texture } from '../../../../sdk-core/src/texture/contract.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-
-const lit = () => ({ ...surfaceOf([]), lit: true })
-const layers = () => ({
-  mapLayer: new Map<Texture, number>(),
-  dataLayer: new Map<Texture, number>(),
-})
 
 test('two records far apart are sent apart, never the records between them', () => {
   const { device, textureWrites } = fakeDevice()

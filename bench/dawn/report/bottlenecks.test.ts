@@ -4,20 +4,12 @@ import type { BenchPass } from '../passes/benchPasses.ts'
 import { floorsOf, rankBottlenecks, topGains } from './bottlenecks.ts'
 import { TEST_MACHINE } from '../machine/machine.fixture.ts'
 import { emptyWork } from '../passes/passWorkHooks.ts'
+import { benchPass as pass } from './report.fixture.ts'
 
 const machine = TEST_MACHINE
-const pass = (name: string, median: number, extra: Partial<BenchPass> & { work?: object } = {}) =>
-  ({
-    name,
-    stage: 'other',
-    kind: 'compute',
-    median,
-    mean: median,
-    waitMs: 0,
-    share: 0.1,
-    encoded: { ...emptyWork(), calls: 1, groups: 1000, invocations: 256_000, ...extra.work },
-    ...extra,
-  }) as BenchPass
+
+/** The bottleneck row of the lone pass `one`: no counters, no timers. */
+const rowOf = (one: BenchPass) => rankBottlenecks([one], machine, {}, new Map())[0]!
 
 test('a floor is the larger of a pass’s fixed cost, its launch and its stores; the max moves every byte', () => {
   const f = floorsOf(
@@ -82,18 +74,13 @@ test('a pass drawing nothing the engine counts is wasted work; the top gains put
 })
 
 test('a pass that took no time is never bound by anything', () => {
-  const [row] = rankBottlenecks([pass('nothing', 0)], machine, {}, new Map())
+  const row = rowOf(pass('nothing', 0))
   assert.equal(row.cause, 'unproven')
   assert.match(row.evidence, /nothing to gain/)
 })
 
 test('an encoding the bench cannot size rules nothing out and explains nothing', () => {
-  const [row] = rankBottlenecks(
-    [pass('driven', 3, { work: { unsized: 4, invocations: 0, groups: 0 } })],
-    machine,
-    {},
-    new Map(),
-  )
+  const row = rowOf(pass('driven', 3, { work: { unsized: 4, invocations: 0, groups: 0 } }))
   assert.equal(row.cause, 'unproven')
   assert.match(row.evidence, /cannot size/)
   assert.doesNotMatch(row.evidence, /ruled out:/)
@@ -150,11 +137,8 @@ test('a render pass pays no dispatch cost in its floor', () => {
 })
 
 test('indirect work beside a few direct groups is no proof of occupancy', () => {
-  const [row] = rankBottlenecks(
-    [pass('culls', 2, { work: { groups: 4, invocations: 1024, indirect: 3, unsized: 3 } })],
-    machine,
-    {},
-    new Map(),
+  const row = rowOf(
+    pass('culls', 2, { work: { groups: 4, invocations: 1024, indirect: 3, unsized: 3 } }),
   )
   assert.notEqual(row.cause, 'occupancy')
 })
@@ -178,18 +162,13 @@ test('a counter never seen says nothing: a pass is wasted only when its counter 
 })
 
 test('a pass of many batches pays the fixed cost of each', () => {
-  const [row] = rankBottlenecks(
-    [pass('batched', 1, { work: { batches: 40, calls: 40 } })],
-    machine,
-    {},
-    new Map(),
-  )
+  const row = rowOf(pass('batched', 1, { work: { batches: 40, calls: 40 } }))
   assert.ok(row.floorMs >= 40 * machine.passMs, `${row.floorMs}`)
 })
 
 test('a pass that runs on some frames only costs its mean, not the zero of its median', () => {
   const sometimes = { ...pass('sometimes', 0), mean: 1.5 } as BenchPass
-  const [row] = rankBottlenecks([sometimes], machine, {}, new Map())
+  const row = rowOf(sometimes)
   assert.equal(row.workMs, 1.5)
   assert.notEqual(row.evidence, 'under 1 µs measured: nothing to gain')
 })

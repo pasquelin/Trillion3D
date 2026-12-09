@@ -7,6 +7,7 @@ import {
   between,
   cellUrl,
   io,
+  lentTo,
   noBudget,
   opened,
   primeIo,
@@ -20,14 +21,9 @@ import type { WorldCells } from '../dag/worlds/worldCells.ts'
 import type { PlacementRows } from '../../placement/rows/rows.ts'
 
 test('a partition framed keeps nothing of the frame once it is over: its io is collected', async () => {
-  const { cells, bytes } = await sizedWhole(world())
-  const framed = async () => {
-    const { port, held } = io(bytes)
-    held.add(cellUrl('near.json'))
-    await settled(cells, between, port, noBudget)
-    return new WeakRef(port)
-  }
-  const gone = await framed()
+  const whole = await sizedWhole(world())
+  const { cells } = whole
+  const gone = await lentTo(whole)
   assert.equal(cells.stats().held, 1, 'its cell placed')
   assert.ok(await collectUntil(() => gone.deref() === undefined), 'its session is gone')
 })

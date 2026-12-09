@@ -12,40 +12,25 @@ use super::*;
 #[test]
 fn a_packaged_unity_project_compiles_to_the_same_scene_as_the_project_on_disk() {
     let dir = golden_dir("unitypackage");
-    let inside = compile_golden_source(&dir.join("test.unitypackage"), "unitypackage-paquet");
-    let outside = compile_golden_source(
-        &dir.join("outside-package").join("Assets"),
-        "unitypackage-plat",
-    );
-    assert_eq!(
-        scene_digest(&inside),
-        scene_digest(&outside),
-        "the project rebuilt from the package diverges from the same project on disk"
-    );
-    assert_eq!(
-        package_digest(&dir, &inside),
-        golden_expected(&dir),
-        "fixture unitypackage: compiled output diverges from expected.json"
-    );
-    assert_eq!(
-        outside.result["scenePlugin"]["name"], "unity",
-        "outside the package, it is the Unity driver that answers"
+    let outside = dir.join("outside-package").join("Assets");
+    assert_container_golden(
+        &dir,
+        "test.unitypackage",
+        &outside,
+        "unity",
+        scene_digest,
+        package_digest,
     );
 }
 
 /// What the golden fixes: the retained driver, the chain published in the report,
 /// the refusal codes of the trapped packages, and the scene itself.
 fn package_digest(dir: &Path, run: &GoldenRun) -> Value {
-    json!({
-      "scenePlugin": run.result["scenePlugin"],
-      "chain": chain_report(run),
-      "refus": {
-        "sortieDeDossier": refused_golden_source(&dir.join("folder-escape.unitypackage"), "up-slip"),
-        "truncated": refused_golden_source(&dir.join("truncated.unitypackage"), "up-truncated"),
-        "empty": refused_golden_source(&dir.join("empty.unitypackage"), "up-empty"),
-      },
-      "scene": scene_digest(run),
-    })
+    container_digest(
+        run,
+        trapped_refusals(dir, "unitypackage"),
+        scene_digest(run),
+    )
 }
 
 /// Identity of the compiled project. `files` is the very matter of the
@@ -73,6 +58,6 @@ fn scene_digest(run: &GoldenRun) -> Value {
 #[ignore = "writes into tests/fixtures/formats/; rerun by hand, and its diff is re-read"]
 fn regenerate_the_unitypackage_fixture() {
     let dir = golden_dir("unitypackage");
-    let inside = compile_golden_source(&dir.join("test.unitypackage"), "unitypackage-paquet");
+    let inside = compile_golden_source(&dir.join("test.unitypackage"), "test.unitypackage");
     write_expected(&dir, package_digest(&dir, &inside), "", "");
 }

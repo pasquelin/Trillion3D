@@ -8,6 +8,7 @@ import { spCacheRead } from './screen/cacheReadWgsl.ts'
 import { VIEW_PROBE_FLAGS } from './screen/viewProbeLayout.ts'
 import { cross } from '../../../../math/src/vector/vectorTuple.ts'
 import { GOLDEN_ANGLE } from '../../../../math/src/constants.ts'
+import { goldenSpiral } from '../../../../math/src/vector/goldenSpiral.fixture.ts'
 
 test('a ray reads the cache by the eight probes round its point, each at its trilinear share, the others taking the share of one the table does not publish, the level of detail its cone asks, and the sky where it is kept apart', () => {
   const whole = cacheScene(Array(8).fill(true), 1).run(0, 16).sample
@@ -133,18 +134,14 @@ test('the read has no per-probe tag: a probe is read by the slot the table publi
 })
 
 test('a read stays inside the probe’s square of the final atlas: the border the atlas keeps is read at the map’s edge, at every level of detail, never a neighbour’s texels', () => {
-  const direction = (i: number) => {
-    // A spiral over the sphere, to reach the map's edge and corners.
-    const z = 1 - (2 * (i + 0.5)) / 200
-    const r = Math.sqrt(1 - z * z)
-    return [r * Math.cos(i * 2.399963), r * Math.sin(i * 2.399963), z]
-  }
+  // A spiral over the sphere, to reach the map's edge and corners.
+  const directions = goldenSpiral(200)
   for (const mips of [1, 2, 3])
     for (const size of [16, 8, 4]) {
       // One probe alone is published, slot zero (the table names it one, zero naming none): every texel read is in its square.
       const scene = cacheScene([true, ...Array(7).fill(false)], mips, 0.5, 'private')
       for (let i = 0; i < 200; i++) {
-        const { slots } = scene.run(VIEW_PROBE_FLAGS.cacheSky, size, false, 0, direction(i))
+        const { slots } = scene.run(VIEW_PROBE_FLAGS.cacheSky, size, false, 0, directions[i]!)
         assert.ok(slots.length > 0)
         assert.ok(
           slots.every((slot) => slot === 0),

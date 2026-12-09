@@ -8,6 +8,7 @@ import {
   placedMesh,
   sizeRows,
   takeRow,
+  type PlacedMesh,
   type RowLink,
 } from '../../../packages/sdk-browser/src/geometry/partition/rows.ts'
 import type { Engine } from '../../../packages/sdk-browser/src/session/engine/types.ts'
@@ -20,20 +21,36 @@ import { animationFrame } from '../../kit/device/frame.ts'
 /** Half-width of the quad. */
 export const HALF = 0.4
 
-/** A red ground, and a quad in `surface` drawn by one row of a placed mesh. */
-export function quadScene(surface: PageSurface) {
+/** A scene of `ground`, 4 m a side 2 m behind, and a quad of `surface`, `half` a side, drawn by the
+ *  rows of one placed mesh sized for `rows`: the scene, the mesh and its rows' link. */
+export function rowScene(ground: PageSurface, surface: PageSurface, half: number, rows: number) {
   const builder = batisseur()
-  const ground = G.basicSurface({ color: 0xff2020, side: G.DOUBLE_SIDE })
   builder.place(ground, 'exact-clusters', 4, [0, 0, -2])
-  const quad = builder.place(surface, 'exact-clusters', HALF)
+  const quad = builder.place(surface, 'exact-clusters', half)
   const scene = builder.fini()
   const link = scene.associations.get(quad) as RowLink
   const mesh = placedMesh([link], [quad])
-  sizeRows(new Map([[0, mesh]]), new Map([[0, 1]]))
+  sizeRows(new Map([[0, mesh]]), new Map([[0, rows]]))
+  return { scene, mesh, link }
+}
+
+/** A row of `mesh` taken and placed at `matrix`, written as a partition writes a node: its rank. */
+export function placeRow(
+  { mesh, link }: { mesh: PlacedMesh; link: RowLink },
+  matrix: ArrayLike<number>,
+) {
   const row = takeRow(mesh),
     rows = link.placements!
-  rows.matrices.set(new Matrix4().elements, row * 16)
+  rows.matrices.set(matrix, row * 16)
   rows.live[row] = 1
+  return row
+}
+
+/** A red ground, and a quad in `surface` drawn by one row of a placed mesh. */
+export function quadScene(surface: PageSurface) {
+  const ground = G.basicSurface({ color: 0xff2020, side: G.DOUBLE_SIDE })
+  const { scene, ...placed } = rowScene(ground, surface, HALF, 1)
+  placeRow(placed, new Matrix4().elements)
   return { scene, surface }
 }
 

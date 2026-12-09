@@ -6,6 +6,7 @@
  */
 import type { BufferAttribute } from '../../../packages/sdk-core/src/world/buffer/attribute.ts'
 import { madeOnce, type ChartEngine, type ChartNode, type ChartWorld, type Vec3 } from './chart.ts'
+import { placed } from './room.ts'
 import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 
 /** A shape the chart makes. */
@@ -166,11 +167,8 @@ export function denseGeometryKit(engine: ChartEngine) {
     turn: Vec3 = [0, 0, 0],
     size = 1,
   ): ChartNode => {
-    const node = object.mesh(shape, look)
-    node.position.set(...at)
-    node.rotation.set(...turn)
+    const node = placed(parent, object.mesh(shape, look), at, turn)
     node.scale.setScalar(size)
-    parent.add(node)
     return node
   }
   return { engine, paint, put }

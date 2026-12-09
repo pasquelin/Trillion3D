@@ -3,6 +3,7 @@
 // (`envBrdfF90`); the lights' own grazing value is the greatest channel's (`slabF90`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { near } from '../../../../math/src/float/near.fixture.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { envBrdfF90, slabF90 } from '../../../../math/src/wgsl/lighting.ts'
@@ -10,8 +11,6 @@ import { ENVIRONMENT_BRDF_WGSL } from './environmentBrdfWgsl.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 type Vec3 = [number, number, number]
-const near = (got: number[], want: number[], what: string) =>
-  want.forEach((w, k) => assert.ok(Math.abs(got[k]! - w) < 1e-6, `${what}: ${got} against ${want}`))
 
 /** `environmentBrdf` on a table that answers the shares `pair` everywhere. */
 const weighed = (f0: Vec3, pair: [number, number], grazing: (f0: Vec3) => number = green) =>
@@ -27,14 +26,19 @@ const greatest = (f0: Vec3) => Math.min(Math.max(50 * maxOf(f0), 0), 1)
 
 test('the grazing value of the environment BRDF is the green channel’s, held to one: a reflectance whose green is low is dimmed, whatever its red', () => {
   // Red 0.5, green 0.01: the green channel says 0.5 of a grazing value, the greatest channel would say 1.
-  near(weighed([0.5, 0.01, 0.01], [0.5, 0.25]), [0.375, 0.13, 0.13], 'green')
-  near(weighed([0.04, 0.04, 0.04], [1, 1]), [1.04, 1.04, 1.04], 'a dielectric: green saturates')
+  near(weighed([0.5, 0.01, 0.01], [0.5, 0.25]), [0.375, 0.13, 0.13], 'green', 1e-6)
+  near(
+    weighed([0.04, 0.04, 0.04], [1, 1]),
+    [1.04, 1.04, 1.04],
+    'a dielectric: green saturates',
+    1e-6,
+  )
 })
 
 test('the grazing value is the caller’s: the slab’s composite gives the greatest channel’s', () => {
   // The same reflectance and table: the grazing value of one says 0.5, the other 1.
-  near(weighed([0.5, 0.01, 0.01], [0.5, 0.25], greatest), [0.5, 0.255, 0.255], 'greatest')
-  near(weighed([0.5, 0.01, 0.01], [0.5, 0.25], green), [0.375, 0.13, 0.13], 'green')
+  near(weighed([0.5, 0.01, 0.01], [0.5, 0.25], greatest), [0.5, 0.255, 0.255], 'greatest', 1e-6)
+  near(weighed([0.5, 0.01, 0.01], [0.5, 0.25], green), [0.375, 0.13, 0.13], 'green', 1e-6)
 })
 
 test('the lights’ grazing value is the greatest channel’s, the environment’s the green’s: two rules, two functions', () => {

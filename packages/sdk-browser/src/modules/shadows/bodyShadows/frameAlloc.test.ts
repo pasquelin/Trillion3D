@@ -1,5 +1,6 @@
 // The allocation measure first, alone in its process: it sets the optimiser's flags before any code here is compiled.
 import { grown, SAMPLES } from '../../../../../math/src/heapGrowth.fixture.ts'
+import { IDENTITY_MATRIX4 } from '../../../../../math/src/matrix/matrix4.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -24,8 +25,6 @@ import type { CapsuleLight } from './plan.ts'
 // targets — where each pass made the pass's record, a key, a key's name, texts and lists of values
 // to compare the groups by, offsets, a grid, the uniforms' lists and the composition's group.
 
-const identity = () => new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
-
 /** A view's image, its sources — read by no check of the kit's: made by none of its devices —, a
  *  light and a shape to trace, and an encoder whose passes do nothing. */
 function frameOf() {
@@ -33,8 +32,8 @@ function frameOf() {
   const image: CapsuleImage = {
     view: [64, 64],
     extent: [64, 64],
-    projection: identity(),
-    world: identity(),
+    projection: IDENTITY_MATRIX4.slice(),
+    world: IDENTITY_MATRIX4.slice(),
     perspective: true,
     near: 0.1,
     far: 100,

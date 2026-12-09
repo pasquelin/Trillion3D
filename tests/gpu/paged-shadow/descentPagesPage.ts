@@ -145,7 +145,7 @@ type DescentEngine = {
  *  counts the cells alone (`COUNTED`) unless a proof counts its own; its descent's readout kept as
  *  it is made, known by its label without the session's tag (`sessionHandle.ts` joins it to every
  *  label the engine writes). */
-export function patchDevice(
+function patchDevice(
   device: GPUDevice,
   variant?: DescentEngine['variant'],
   rewrite = countCells,
@@ -168,7 +168,7 @@ export function patchDevice(
 
 /** One play on `device` (`engine`): the view held, a slide that asks pages beside the cached ones,
  *  the mover's frames and those after it stops, the view held again. */
-export async function play(device: GPUDevice, events: unknown[], engine: DescentEngine) {
+async function play(device: GPUDevice, events: unknown[], engine: DescentEngine) {
   engine.out = undefined
   const prepared = scene()
   const sceneLights = createSceneLightStore()
@@ -260,17 +260,30 @@ export type DescentPagesProof = {
   untested: DescentPlay
 }
 
-/** Both engines, each on a device of its own: a compiled kernel is the device's. */
+/** The patch of a device (`patchDevice`'s arguments past the device): its variant, its rewrite. */
+type Patch = [variant?: DescentEngine['variant'], rewrite?: (code: string) => string]
+
+/** The play on two engines, each on a device of its own (a compiled kernel is the device's), the
+ *  first on `device` patched by `first`, the second patched by `second`. */
+export async function playBoth(device: GPUDevice, events: unknown[], first: Patch, second: Patch) {
+  const shipped = patchDevice(device, ...first)
+  const other = await openGpuDevice()
+  if (!other) throw new Error('no second device')
+  try {
+    const before = patchDevice(other.device, ...second)
+    return [await play(device, events, shipped), await play(other.device, events, before)] as const
+  } finally {
+    await other.fermer()
+  }
+}
+
+/** Both engines, the second's class kernels never dispatched. */
 export const run = () =>
   runOnDevice<DescentPagesProof>(async (device, events, result) => {
-    const shipped = patchDevice(device)
-    const other = await openGpuDevice()
-    if (!other) throw new Error('no second device')
-    try {
-      const untested = patchDevice(other.device, 'descent-cells-untested')
-      result.cells = await play(device, events, shipped)
-      result.untested = await play(other.device, events, untested)
-    } finally {
-      await other.fermer()
-    }
+    ;[result.cells, result.untested] = await playBoth(
+      device,
+      events,
+      [],
+      ['descent-cells-untested'],
+    )
   })

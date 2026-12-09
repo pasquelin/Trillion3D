@@ -9,6 +9,7 @@ import {
   referenceRequests,
   requestFrames,
   requestWorld,
+  requestedOf,
   type RequestWorld,
 } from './pageRequests.fixture.ts'
 import { postPackedBases } from '../selection/placements.ts'
@@ -19,10 +20,6 @@ import {
   renumberingOf,
   type RankMap,
 } from '../../placement/ranks/rankMap.ts'
-
-/** The streaming pages a table requests, in increasing order. */
-const requestedOf = (table: { keys: ArrayLike<number>; count: number }) =>
-  Array.from({ length: table.count }, (_, at) => table.keys[at]).sort((a, b) => a - b)
 
 /** The placements of the second primitive let go: the map a compaction gives `world`'s ranks. */
 function secondPrimitiveLetGo({ roots, placement }: RequestWorld): RankMap {

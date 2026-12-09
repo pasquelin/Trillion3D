@@ -27,7 +27,7 @@ import {
 } from './contracts.ts'
 import { LIGHT_GROUP_COUNT } from '../../contracts/lightGroupsAbi.ts'
 import { NO_LIGHT_SHADOW_VIEW } from './shadowedBits.ts'
-import { kindWord, rankAndFlags, LIGHT } from './store.fixture.ts'
+import { kindWord, rankAndFlags, LIGHT, sunLight } from './store.fixture.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 test('a light’s kind word holds its shadowed bits: 3 casting, 1 casting without the dynamic shadows or wearing a function with no slot, else 0', () => {
@@ -170,14 +170,7 @@ test('a light’s kind word carries its rank and its flags, and lane 14 the shar
   store.add({ ...LIGHT, id: 'cast' })
   store.add({ ...LIGHT, id: 'dark', castsShadow: false, fogScattering: 0.25 })
   store.add({ ...LIGHT, id: 'fog', shadowsFog: true })
-  store.add({
-    id: 'sun',
-    kind: 'directional',
-    direction: [0, -1, 0],
-    color: [1, 1, 1],
-    intensity: 1,
-    castsShadow: true,
-  })
+  store.add(sunLight({ castsShadow: true }))
   assert.equal(word('cast'), LIGHT_KIND.point + LIGHT_FLAG.castsShadow)
   assert.equal(word('dark'), LIGHT_KIND.point)
   assert.equal(word('fog'), LIGHT_KIND.point + LIGHT_FLAG.castsShadow + LIGHT_FLAG.shadowsFog)

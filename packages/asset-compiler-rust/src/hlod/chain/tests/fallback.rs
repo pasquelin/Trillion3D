@@ -4,8 +4,7 @@
 //! generated plates and a district's facade.
 use super::super::builds::world_dag;
 use super::attributes::plate_attributes;
-use super::{built_with, merged_levels, plate, prepared, tree};
-use crate::dag::{build_dag, DagAttributes, DagStrategy, Grown};
+use super::{built_with, grown_cover, merged_levels, plate, prepared, tree};
 use crate::hlod::chain::{Instance, SourceCover};
 use crate::hlod::flatten::merge::{merged, Taken};
 use crate::physics_cook::hausdorff::reference::distance;
@@ -23,17 +22,15 @@ use trillion3d_page_codec::{FLAG_NORMAL, FLAG_UV};
 /// The cover of `positions` and `indices` carrying `carried`, its fallback asked for.
 fn cover(positions: &[f32], indices: &[u32], carried: &[Attribute]) -> SourceCover {
     let refs: Vec<&Attribute> = carried.iter().collect();
-    let attributes = DagAttributes { carried: &refs };
-    let strategy = DagStrategy::QemEndpoints;
-    let built = build_dag(positions, attributes, indices, strategy, &|| Ok(())).expect("dag");
-    let (dag, grown) = ((&built.clusters[..], &built.groups[..]), built.grown);
-    let (pos, carried) = Grown::arrays(&grown, positions, attributes);
     let taken = Taken {
         calculate: None,
         lowest: true,
     };
-    let asked = Some((taken, SolveRules::default()));
-    SourceCover::of(dag, (pos, &carried), asked).expect("cover")
+    grown_cover(
+        (positions, indices),
+        &refs,
+        Some((taken, SolveRules::default())),
+    )
 }
 
 /// The geometry a merged layer takes of `cover` at its `lowest` LOD, placed where it lies.

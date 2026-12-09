@@ -1,5 +1,6 @@
 // Pixel classes for the temporal antialiasing proof: which pixels of an image moved once
 // accumulation is on, at an edge or inside a surface.
+import { anyWithin } from '../../kit/device/imageShift.ts'
 
 /** Reach of accumulation round an edge, in pixels: half a jitter and the current image's 3×3
  *  filter cover one and a half pixels, hence two whole pixels. */
@@ -8,20 +9,12 @@ const REACH = 2
 /** Whether, in `pixels`, a pixel within `REACH` of `(x, y)` has another colour: an edge. */
 export function nearEdge(pixels: number[], x: number, y: number, width: number, height: number) {
   const i = (y * width + x) * 4
-  for (let dy = -REACH; dy <= REACH; dy++)
-    for (let dx = -REACH; dx <= REACH; dx++) {
-      const px = x + dx,
-        py = y + dy
-      if (px < 0 || py < 0 || px >= width || py >= height) continue
-      const j = (py * width + px) * 4
-      if (
-        pixels[i] !== pixels[j] ||
-        pixels[i + 1] !== pixels[j + 1] ||
-        pixels[i + 2] !== pixels[j + 2]
-      )
-        return true
-    }
-  return false
+  return anyWithin(x, y, width, height, REACH, (near) => {
+    const j = near * 4
+    return (
+      pixels[i] !== pixels[j] || pixels[i + 1] !== pixels[j + 1] || pixels[i + 2] !== pixels[j + 2]
+    )
+  })
 }
 
 /** Pixels where `a` and `b` differ by more than `tolerance` on a channel, sorted into edge and

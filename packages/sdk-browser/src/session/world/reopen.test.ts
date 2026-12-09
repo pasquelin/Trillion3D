@@ -58,10 +58,13 @@ test('a lost device reopens the session, every frame between shows the last imag
   const { device } = fakeDevice()
   let opened = 0,
     redrawn = 0, // frames of the session opened after the loss
-    grant = Promise.resolve()
+    grant = Promise.resolve(),
+    built = 0, // session options built: once a session opens, never to count its pages
+    builtAtOpen = 0
   const lost: Array<() => void> = []
   const open = (async (on: HTMLCanvasElement) => {
     const label = `session ${++opened}`
+    builtAtOpen = built
     const presenter = createGpuPresenter(device, on) // created at once, drawn later
     await grant
     const rt = { run: { lost: false }, gpu: { presenter }, diag: { engineDiagnostic() {} } }
@@ -84,6 +87,8 @@ test('a lost device reopens the session, every frame between shows the last imag
     open,
     undefined,
     canvas,
+    // The pages the world's cache keeps, read where the reopen counts them.
+    { options: () => (built++, { manifestUrl: '' }), cachedPages: () => 7 },
   )
   scene.add(object.mesh(geometry.box()))
   await runtime.settled()
@@ -112,8 +117,12 @@ test('a lost device reopens the session, every frame between shows the last imag
   reopens.stop()
   assert.equal(seen.shown, 'blank', 'a disposed world withdraws its image')
   assert.equal(reopens.heard.length, 1)
-  const [{ cause, kind, drawn, durationMs, framesWithoutImage }] = reopens.heard
+  const [{ cause, kind, drawn, durationMs, framesWithoutImage, keptPages }] = reopens.heard
   assert.deepEqual([cause, kind, drawn, framesWithoutImage], ['device-lost', 'lifecycle', true, 3])
+  // Counted from the world's cache, never by building a session's options again: that building
+  // forgets what the session opened holds.
+  assert.equal(keptPages, 7)
+  assert.equal(built, builtAtOpen, 'no session options built once the session opened')
   assert.ok(Number(durationMs) >= 0)
 })
 
