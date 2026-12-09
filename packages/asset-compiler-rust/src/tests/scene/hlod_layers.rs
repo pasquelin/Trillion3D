@@ -3,7 +3,7 @@
 //! sources' own materials let go and told, the distance field and the cluster DAG of the mesh a
 //! layer builds.
 use super::*;
-use crate::hlod::chain::tests::top_layer as top;
+use crate::hlod::chain::tests::top_layer;
 use crate::hlod::options::HlodLayer;
 
 /// The one layer of a chain, named `only`, of `builder` with the fields `extra` names over it: the
@@ -28,7 +28,7 @@ fn a_layer_names_the_unwrap_of_its_mesh() {
     let merged = |word: &str| {
         let layer = json!({"name": "top", "builder": "merge", "spatiallyLoaded": false,
             "mergeMaterials": true, "uvMethod": word});
-        top(layer).map(|layer| layer.merging.uv_method)
+        top_layer(layer).map(|layer| layer.merging.uv_method)
     };
     for (word, method) in [
         ("default", HlodUvMethod::Patches),
@@ -43,7 +43,7 @@ fn a_layer_names_the_unwrap_of_its_mesh() {
     let approximated = |settings: Value| {
         let layer = json!({"name": "top", "builder": "approximate", "spatiallyLoaded": false,
             "approximation": settings});
-        top(layer).map(|layer| layer.approximation)
+        top_layer(layer).map(|layer| layer.approximation)
     };
     let shell = approximated(json!({"uvMethod": "uvAtlas", "uvAtlasStretch": 0.25}));
     let shell = shell.expect("a shell unwrapped by the spectral charts");
@@ -65,7 +65,7 @@ fn a_voxel_layer_names_how_its_voxels_are_sampled() {
     let voxel = |build: Option<Value>| {
         let mut layer = json!({"name": "top", "builder": "voxel", "spatiallyLoaded": false});
         layer["meshBuild"] = build.unwrap_or(Value::Null);
-        top(layer)
+        top_layer(layer)
     };
     let named = json!({"voxelRays": 16, "voxelBackUp": 0.5, "voxelNdf": false});
     let sampled = voxel(Some(named))
@@ -81,7 +81,7 @@ fn a_voxel_layer_names_how_its_voxels_are_sampled() {
     assert!(voxel(Some(json!({"keptTriangles": 0.5}))).is_err());
     let merged = json!({"name": "top", "builder": "merge", "spatiallyLoaded": false,
         "mergeMaterials": true, "meshBuild": {"voxelRays": 16}});
-    assert!(top(merged).is_err());
+    assert!(top_layer(merged).is_err());
 }
 
 // Behaviour: a layer whose parent closes a cycle, or wears its sources' own materials above a layer
