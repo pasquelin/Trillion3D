@@ -4,7 +4,7 @@
 import {
   MAIN_KEY,
   lastChanges,
-  openGrid,
+  onGrid,
   sideKey,
   tick,
   type Grid,
@@ -86,14 +86,11 @@ export async function clockedRows(
   [last, apply]: readonly [string, (grid: Grid) => unknown],
 ) {
   const members = [MEMBERS.floor(), MEMBERS.caster(), MEMBERS.clocked(output)]
-  const grid = await openGrid(gridScene(members), options)
-  try {
+  await onGrid(gridScene(members), options, async (grid) => {
     await openedRow(rows, grid, `${name}: opened, clock standing`, distant)
     await runningRow(rows, grid, `${name}: clock running`)
     await stoodRow(rows, grid, `${name}: ${last}`, () => apply(grid), distant)
-  } finally {
-    await grid.engine.dispose()
-  }
+  })
 }
 
 /** R1 with the world's clock set running at rest, nothing in view reading it: no image for
