@@ -1,4 +1,4 @@
-import { clearedAttachment, loadedAttachment } from '../lighting/deferred/fullscreen.ts'
+import { clearedAttachment, loadedAttachment } from '../gpu/core/passTargets.ts'
 import { feedbackAttachment } from '../frame/prepare/attachments.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import type { BlendRuns } from './draw.ts'

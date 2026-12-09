@@ -1,9 +1,6 @@
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
-import {
-  clearedAttachment,
-  listSwapped,
-  loadedColourTarget,
-} from '../lighting/deferred/fullscreen.ts'
+import { listSwapped } from '../lighting/deferred/fullscreen.ts'
+import { clearedAttachment, loadedColourTarget } from '../gpu/core/passTargets.ts'
 import { drawBlendRuns } from './draw.ts'
 import { DISTORTION_APPLY_PASS, DISTORTION_PASS } from '../diagnostic/time/stage/passLabels.ts'
 import { DISTORTION_GROUP, type TransmitPipelines } from './stagePipelines.ts'

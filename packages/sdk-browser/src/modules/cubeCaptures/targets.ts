@@ -25,7 +25,7 @@ import {
 import type { CubeCapturePipelines } from './pipelines.ts'
 import { CAPTURE_COPY_LAYOUT } from './captureWgsl.ts'
 import { distanceTargets } from './distances.ts'
-import { clearedView } from '../../lighting/deferred/fullscreen.ts'
+import { clearedView } from '../../gpu/core/passTargets.ts'
 import { createSeenFold } from './seenRead.ts'
 import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 import { sequentialGroup } from '../../gpu/core/computeBindings.ts'

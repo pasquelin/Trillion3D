@@ -6,7 +6,7 @@ import { BLOCK_STRIDE } from './layout.ts'
 import type { SkyLightTargets } from './targets.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
 import { wordViews } from '../../../gpu/core/wordViews.ts'
-import { clearedColourTarget } from '../../../lighting/deferred/fullscreen.ts'
+import { clearedColourTarget } from '../../../gpu/core/passTargets.ts'
 
 /** The words of the copy's block, read as floats and as unsigned integers (`wordViews`). */
 export const createCopyWords = () => wordViews(new ArrayBuffer(COPY_LAYOUT.words * 4))

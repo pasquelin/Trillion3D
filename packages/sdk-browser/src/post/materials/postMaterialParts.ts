@@ -11,11 +11,10 @@ import { uniformBlock, type UniformBlock } from '../../gpu/core/uniformBlock.ts'
 import { drawFullscreenTriangle } from '../../gpu/shader/fullscreenTriangle.ts'
 import {
   fullscreenDescriptor,
-  loadedAttachment,
-  loadedColourTarget,
   preparedPipeline,
   type PreparedPipeline,
 } from '../../lighting/deferred/fullscreen.ts'
+import { loadedAttachment, loadedColourTarget } from '../../gpu/core/passTargets.ts'
 import { POST_MATERIAL_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { sizedImage } from '../filters/sizedImage.ts'
 import { POST_VIEW } from './postLayout.ts'

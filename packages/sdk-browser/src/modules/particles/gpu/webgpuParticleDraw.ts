@@ -26,7 +26,7 @@ import type { Range } from './arenaSpace.ts'
 import { headAt } from './arena.ts'
 import { drawGroup, drawLayout } from './drawGroups.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
-import { loadedColourTarget } from '../../../lighting/deferred/fullscreen.ts'
+import { loadedColourTarget } from '../../../gpu/core/passTargets.ts'
 import {
   askedWhileLoading,
   swappedPipeline,

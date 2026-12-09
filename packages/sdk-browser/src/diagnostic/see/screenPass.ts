@@ -1,9 +1,6 @@
 import { DISPLAY_FORMAT } from '../../scene/targetFormats.ts'
-import {
-  loadedColourTarget,
-  preparedFullscreen,
-  type PreparedPipeline,
-} from '../../lighting/deferred/fullscreen.ts'
+import { preparedFullscreen, type PreparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { loadedColourTarget } from '../../gpu/core/passTargets.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
 import { followLanding, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../why/names.ts'

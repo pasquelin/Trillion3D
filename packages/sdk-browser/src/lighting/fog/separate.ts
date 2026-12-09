@@ -18,12 +18,11 @@ import { KEEP_ALPHA, LIGHT_THROUGH } from '../../materials/surface/materialBlend
 import { primedExtent as mipSide } from '../../frame/render/primedExtent.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import {
-  clearedAttachment,
   listSwapped,
-  loadedColourTarget,
   type PreparedPipeline,
   startedFullscreenPipeline,
 } from '../deferred/fullscreen.ts'
+import { clearedAttachment, loadedColourTarget } from '../../gpu/core/passTargets.ts'
 import { programSwapped, type LandingGate } from '../deferred/compileLedger.ts'
 import { blurMipCount } from './separatePlan.ts'
 import { createFogTemporalGpu, type TemporalInput } from './separateTemporal.ts'

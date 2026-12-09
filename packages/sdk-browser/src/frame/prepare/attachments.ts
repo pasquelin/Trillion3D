@@ -1,7 +1,7 @@
 import type { SurfaceBuffer } from '../../materials/surface/surfaceBuffer.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { frameRecord } from '../frameRecord.ts'
-import { clearedAttachment, clearedView } from '../../lighting/deferred/fullscreen.ts'
+import { clearedAttachment, clearedView } from '../../gpu/core/passTargets.ts'
 
 type Attachments = Array<GPURenderPassColorAttachment | null>
 

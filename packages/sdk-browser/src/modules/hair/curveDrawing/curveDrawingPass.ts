@@ -40,7 +40,7 @@ import {
   CURVE_DRAWING_SCENE_TILE_DEPTH_WGSL,
   CURVE_DRAWING_TILE_DEPTH_FORMAT,
 } from './sceneTileDepthWgsl.ts'
-import { clearedView } from '../../../lighting/deferred/fullscreen.ts'
+import { clearedView } from '../../../gpu/core/passTargets.ts'
 
 const PREFIX = `${HAIR_STRANDS_PASS_PREFIX}curve raster `
 const kernel = (name: string, code: string, entry: string) =>

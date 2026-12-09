@@ -1,6 +1,6 @@
 import { drawFullscreenTriangle } from '../../gpu/shader/fullscreenTriangle.ts'
 import type { Size } from '../../modules/sky/read/engine.ts'
-import { clearedColourTarget } from '../deferred/fullscreen.ts'
+import { clearedColourTarget } from '../../gpu/core/passTargets.ts'
 
 /** The slot of a draw's uniform in the buffer the targets hold (`LightShaftTargets.slot`). */
 interface LightShaftSlot {

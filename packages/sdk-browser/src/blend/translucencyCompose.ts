@@ -3,12 +3,11 @@ import { HDR_FORMAT } from '../scene/targetFormats.ts'
 import { oncePerDevice } from '../gpu/core/oncePerDevice.ts'
 import { computeTextureEntry, computeUniformEntry } from '../gpu/core/computeBindings.ts'
 import {
-  clearedColourTarget,
   fullscreenDescriptor,
-  loadedAttachment,
   preparedPipeline,
   stageSwapped,
 } from '../lighting/deferred/fullscreen.ts'
+import { clearedColourTarget, loadedAttachment } from '../gpu/core/passTargets.ts'
 import { programSwapped } from '../lighting/deferred/compileLedger.ts'
 import { TRANSLUCENCY_COMPOSE_PASS } from '../diagnostic/time/stage/passLabels.ts'
 import {

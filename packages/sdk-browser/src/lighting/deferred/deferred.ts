@@ -19,7 +19,7 @@ import { createToonDataTargets, type ToonDataViews } from './toonData.ts'
 import { HDR_COMPOSITION_PASS, HDR_PRESENT_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { onRetryLanded, type LandingGate } from './compileLedger.ts'
 import { createRestingPrograms, type RestingPrograms } from './restingPrograms.ts'
-import { clearedAttachment } from './fullscreen.ts'
+import { clearedAttachment } from '../../gpu/core/passTargets.ts'
 
 /** Whether these resources light with the bounce program. */
 const bounceOf = ({ bounceGrid }: DirectLightResources) => !!bounceGrid

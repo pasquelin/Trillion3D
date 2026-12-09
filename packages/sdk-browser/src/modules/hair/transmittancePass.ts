@@ -2,11 +2,11 @@ import { pipelineGroup } from '../../gpu/core/computeBindings.ts'
 import { DEPTH_COMPARE_OR_EQUAL } from '../../camera/depthConvention.ts'
 import { DEPTH_FORMAT, sceneDepthState } from '../../scene/targetFormats.ts'
 import {
-  clearedView,
   fullscreenDescriptor,
   preparedPipeline,
   UNCULLED_TRIANGLES,
 } from '../../lighting/deferred/fullscreen.ts'
+import { clearedView } from '../../gpu/core/passTargets.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import type { ResourceAllocator } from '../../gpu/core/resourceAllocator.ts'

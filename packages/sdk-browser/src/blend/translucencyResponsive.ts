@@ -14,7 +14,7 @@ import {
   type PointPass,
 } from './translucencyPoint.ts'
 import { frameRecord } from '../frame/frameRecord.ts'
-import { loadedColourTarget } from '../lighting/deferred/fullscreen.ts'
+import { loadedColourTarget } from '../gpu/core/passTargets.ts'
 import { drawFullscreenTriangle } from '../gpu/shader/fullscreenTriangle.ts'
 
 /**

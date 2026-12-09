@@ -46,9 +46,9 @@ import {
 import {
   fullscreenDescriptor,
   listSwapped,
-  loadedView,
   preparedPipeline,
 } from '../../../lighting/deferred/fullscreen.ts'
+import { loadedView } from '../../../gpu/core/passTargets.ts'
 import { sceneTraceGroupBinder } from '../../../lighting/rays/sceneTrace/sceneTraceGroup.ts'
 import { surfaceHitReads } from '../../../lighting/surfaceAtlas/frame.ts'
 import { surfaceHitImprintsEntries } from '../../../lighting/surfaceAtlas/hitWgsl.ts'

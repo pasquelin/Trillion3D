@@ -2,7 +2,7 @@ import { wordViews } from '../../gpu/core/wordViews.ts'
 import type { PathTracingGpu } from './gpuState.ts'
 import type { PathTracingSettings } from './framePlan.ts'
 import type { PathTracingPipelines } from './pipelines.ts'
-import { clearedAttachment } from '../../lighting/deferred/fullscreen.ts'
+import { clearedAttachment } from '../../gpu/core/passTargets.ts'
 
 /** What the display of an image reads: the sample it is at, the pre-exposure of the run and of the image, the image of the ping-pong that holds the accumulation. */
 export interface PathTracingDisplay {

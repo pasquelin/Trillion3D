@@ -1,9 +1,6 @@
 import { DEPTH_WRITTEN_WHOLE } from '../../scene/targetFormats.ts'
-import {
-  depthOnlyPass,
-  preparedPipeline,
-  UNCULLED_TRIANGLES,
-} from '../../lighting/deferred/fullscreen.ts'
+import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
+import { depthOnlyPass } from '../../gpu/core/passTargets.ts'
 import { preparedPipelines } from '../../gpu/core/preparedPipelines.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { sequentialEntries, pipelineGroup } from '../../gpu/core/computeBindings.ts'

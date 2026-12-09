@@ -1,6 +1,6 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { MOTION_BLUR_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
-import { clearedAttachment } from '../../../lighting/deferred/fullscreen.ts'
+import { clearedAttachment } from '../../../gpu/core/passTargets.ts'
 import { LazyComputePass } from '../../../gpu/core/lazyComputePass.ts'
 import { resetListIn } from '../../../gpu/dispatch/list.ts'
 import { SCATTER_QUADS, SCATTER_VERTICES } from './dilateWgsl.ts'

@@ -1,6 +1,6 @@
 import { LIGHT_PATTERN_ATLAS_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
-import { loadedView } from '../../lighting/deferred/fullscreen.ts'
+import { loadedView } from '../../gpu/core/passTargets.ts'
 import { alignUp } from '../../../../math/src/scalar/integers.ts'
 import { copyInto, sameValues } from '../../../../math/src/matrix/matrixElements.ts'
 import type { Material } from '../../../../sdk-core/src/world/material/material.ts'

@@ -10,11 +10,8 @@ import { retire } from '../../gpu/core/frameRetire.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { releasePipelines } from '../../gpu/core/pipelineCache.ts'
 import { uniformBlock } from '../../gpu/core/uniformBlock.ts'
-import {
-  loadedAttachment,
-  pipelineLayoutOf,
-  preparedPipeline,
-} from '../../lighting/deferred/fullscreen.ts'
+import { pipelineLayoutOf, preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { loadedAttachment } from '../../gpu/core/passTargets.ts'
 import {
   askedWhileLoading,
   swappedPipeline,

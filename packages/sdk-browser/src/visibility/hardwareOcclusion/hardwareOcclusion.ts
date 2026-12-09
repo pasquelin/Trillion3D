@@ -14,11 +14,11 @@ import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { dispatchRows, WORKGROUP_THREADS } from '../../gpu/dispatch/grid.ts'
 import { drawFullscreenTriangle } from '../../gpu/shader/fullscreenTriangle.ts'
 import {
-  depthOnlyPass,
   fullscreenDescriptor,
   preparedPipeline,
   UNCULLED_TRIANGLES,
 } from '../../lighting/deferred/fullscreen.ts'
+import { depthOnlyPass } from '../../gpu/core/passTargets.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { DEPTH_FORMAT, DEPTH_WRITTEN_WHOLE, sceneDepthState } from '../../scene/targetFormats.ts'

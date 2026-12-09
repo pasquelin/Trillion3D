@@ -7,11 +7,8 @@ import {
   type GuidePacking,
 } from './guidePack.ts'
 import { GUIDE_UNIFORM_FLOATS, GUIDE_WGSL, writeGuideView } from './guideShaders.ts'
-import {
-  loadedColourTarget,
-  preparedPipeline,
-  UNCULLED_TRIANGLES,
-} from '../../lighting/deferred/fullscreen.ts'
+import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
+import { loadedColourTarget } from '../../gpu/core/passTargets.ts'
 import {
   askedWhileLoading,
   swappedPipeline,

@@ -1,10 +1,10 @@
 import { STRAIGHT_OVER_ALPHA_KEPT } from '../../materials/surface/materialBlending.ts'
 import {
-  loadedColourTarget,
   preparedPipeline,
   type PreparedPipeline,
   UNCULLED_TRIANGLES,
 } from '../../lighting/deferred/fullscreen.ts'
+import { loadedColourTarget } from '../../gpu/core/passTargets.ts'
 import { MESH_EDGES_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { uniformBlock, type UniformBlock } from '../../gpu/core/uniformBlock.ts'

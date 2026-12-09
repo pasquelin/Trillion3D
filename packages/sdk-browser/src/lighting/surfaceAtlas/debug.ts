@@ -5,11 +5,8 @@ import {
 } from '../../../../sdk-core/src/lighting/surfaceAtlas/state.ts'
 import { computeTextureEntry, computeUniformEntry } from '../../gpu/core/computeBindings.ts'
 import { computeBufferEntry } from '../../gpu/core/computeBindings.ts'
-import {
-  clearedAttachment,
-  fullscreenDescriptor,
-  preparedPipeline,
-} from '../deferred/fullscreen.ts'
+import { fullscreenDescriptor, preparedPipeline } from '../deferred/fullscreen.ts'
+import { clearedAttachment } from '../../gpu/core/passTargets.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { CANVAS_FORMAT } from '../../gpu/core/canvasFormat.ts'
 import type { SurfaceAtlases } from './atlases.ts'

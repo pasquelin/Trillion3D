@@ -24,7 +24,7 @@ import { captureSlotFreed, waitForSlot } from './captureSlot.ts'
 import { BEAUTY_OVERRIDES } from '../backend/state/viewOverrides.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { CAPTURE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
-import { clearView } from '../../lighting/deferred/fullscreen.ts'
+import { clearView } from '../../gpu/core/passTargets.ts'
 
 type CaptureOptions = { width: number; height: number; signal?: AbortSignal }
 

@@ -45,7 +45,7 @@ import { pipelinesFor, tablesGroup } from './projectionPipelines.ts'
 import { pagedShadowPerLightState, pagedShadowProjectionReserve } from './projectionStore.ts'
 import { PAGED_SHADOW_PASS_PREFIX } from '../../../../diagnostic/time/stage/passLabels.ts'
 import { frameRecord } from '../../../../frame/frameRecord.ts'
-import { clearedColourTarget } from '../../../../lighting/deferred/fullscreen.ts'
+import { clearedColourTarget } from '../../../../gpu/core/passTargets.ts'
 
 const PASS = `${PAGED_SHADOW_PASS_PREFIX}projection.perLight`
 const { target: CLEAR_LAYER, descriptor: CLEAR } = frameRecord(clearedColourTarget(`${PASS}.clear`))

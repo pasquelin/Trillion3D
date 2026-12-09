@@ -1,11 +1,8 @@
 import { pipelineGroup } from '../../gpu/core/computeBindings.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
-import {
-  loadedColourTarget,
-  preparedPipeline,
-  UNCULLED_TRIANGLES,
-} from '../../lighting/deferred/fullscreen.ts'
+import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
+import { loadedColourTarget } from '../../gpu/core/passTargets.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
 import { HAIR_COMPOSE_GROUP, hairComposeWgsl } from './compositionWgsl.ts'

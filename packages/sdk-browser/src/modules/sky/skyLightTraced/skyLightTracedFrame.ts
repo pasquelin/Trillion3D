@@ -67,7 +67,7 @@ import {
   SKY_TRACE_SCENE,
 } from './skyLightTracedWgsl.ts'
 import { SKY_MODEL_BINDINGS as M } from './skyLightTracedModelWgsl.ts'
-import { loadedView } from '../../../lighting/deferred/fullscreen.ts'
+import { loadedView } from '../../../gpu/core/passTargets.ts'
 
 /** Centimetres in a metre: the settings are in centimetres, the scene's lengths in metres. */
 const CM = 0.01

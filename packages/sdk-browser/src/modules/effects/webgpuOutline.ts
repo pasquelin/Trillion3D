@@ -7,7 +7,7 @@ import {
   clearedColourTarget,
   loadedAttachment,
   loadedColourTarget,
-} from '../../lighting/deferred/fullscreen.ts'
+} from '../../gpu/core/passTargets.ts'
 import { OUTLINE_FORMAT, outlineBytes } from './outline/outlineTarget.ts'
 import {
   boundRect,

@@ -17,7 +17,7 @@ import {
   UNIFORM_STRIDE,
   type BenchmarkTargets,
 } from './benchmarkTargets.ts'
-import { clearedView, loadedView } from '../../../lighting/deferred/fullscreen.ts'
+import { clearedView, loadedView } from '../../../gpu/core/passTargets.ts'
 
 /** Strips the long pass's length is measured over, the milliseconds it is then sized to — one
  *  pass, which the frames drawn beside it wait for —, and the most strips it draws. */

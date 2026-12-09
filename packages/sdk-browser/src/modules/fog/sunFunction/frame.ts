@@ -15,11 +15,11 @@ import { oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
 import { oncePerSharedDevice } from '../../../gpu/core/deviceTenure.ts'
 import { standInTexture } from '../../../gpu/core/standIns.ts'
 import {
-  clearedColourTarget,
   fullscreenDescriptor,
   preparedPipeline,
   type PreparedPipeline,
 } from '../../../lighting/deferred/fullscreen.ts'
+import { clearedColourTarget } from '../../../gpu/core/passTargets.ts'
 import { programSwapped } from '../../../lighting/deferred/compileLedger.ts'
 import {
   lightPatternDisabledOf,
