@@ -6,7 +6,10 @@ export interface AttachmentTexture {
 
 /** A texture of `width` × `height` texels in `format`, labelled `label`, that a pass draws into and a
  *  later one binds (`RENDER_ATTACHMENT | TEXTURE_BINDING`), with its view: the one maker of the
- *  targets the engine draws then reads. */
+ *  engine's single-layer targets it draws then reads. A target of several layers (a cube, an
+ *  atlas's array), one a resource allocator counts (`resourceAllocator.ts`), one kept for a size
+ *  from its spec (`sizedTexture.ts`) and one a sized image resizes from its descriptor
+ *  (`post/filters/sizedImage.ts`) are made where those are. */
 export function attachmentTexture(
   device: GPUDevice,
   label: string,

@@ -97,10 +97,10 @@ test('the toon data targets are made at the size of the lit image’s target, an
     TEXTURE_BINDING: 4,
   }
   const device = {
-    createTexture: ({ size, format }: { size: number[]; format: string }) => {
+    createTexture: ({ size, format }: { size: GPUExtent3DDict; format: string }) => {
       const texture = {
-        width: size[0],
-        height: size[1],
+        width: size.width,
+        height: size.height ?? 1,
         format,
         destroy() {},
         createView: () => ({}),
