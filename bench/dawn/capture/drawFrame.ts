@@ -37,9 +37,9 @@ export async function drawFrame(
     await settleBefore(answers, true, PAGE, settleDevice)
     return answerActivity() + (answers.asked?.() ?? 0) !== before
   }
+  const drawn = () => stepUntil(() => image.drew, 64, turn)
   for (let given = 1; ; given++) {
     rig.browser.frame(clock.time)
-    const drawn = () => stepUntil(() => image.drew, 64, turn)
     await drawn()
     while (!image.drew && fixedStep() && (await moved())) await drawn()
     if (image.drew || !fixedStep() || fed || clock.frozen || given >= LEFT_OUT_MOST) return
