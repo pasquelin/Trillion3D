@@ -21,6 +21,7 @@ import type { DeferredPlaceholders } from '../../../packages/sdk-browser/src/lig
 import type { RigFace } from './rigRuntime.ts'
 import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
 import { subtract } from '../../../packages/math/src/vector/vectorTuple.ts'
+import { filledTexture } from '../../kit/device/computeReadback.ts'
 import { writtenStorage } from '../../../packages/sdk-browser/src/gpu/core/storageBuffer.ts'
 
 export const CENTIMETRES = 100
@@ -184,20 +185,7 @@ export function rigField(
     words: Uint32Array<ArrayBuffer> | Float32Array<ArrayBuffer>,
     format: GPUTextureFormat,
     side: number,
-  ) => {
-    const texture = device.createTexture({
-      size: [side, side, side * count],
-      dimension: '3d',
-      format,
-      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
-    })
-    device.queue.writeTexture({ texture }, words, { bytesPerRow: side * 4, rowsPerImage: side }, [
-      side,
-      side,
-      side * count,
-    ])
-    return texture
-  }
+  ) => filledTexture(device, format, [side, side, side * count], words, 4, { dimension: '3d' })
   const read = volume(table, 'r32uint', pages)
   const mips = volume(mip, 'r32float', mipSide)
   const pagesBuffer = writtenStorage(device, 'page atlas', atlas)

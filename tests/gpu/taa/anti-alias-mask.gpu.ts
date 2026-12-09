@@ -26,7 +26,8 @@ import {
 } from '../../../packages/sdk-browser/src/gpu/core/computeBindings.ts'
 import { runOnDawn } from '../../kit/device/onDawn.ts'
 import { runOnDevice } from '../../kit/device/deviceProof.ts'
-import { bufferWords, dispatchOnce, filledTexture, viewWords } from './analysisGridKit.ts'
+import { bufferWords, dispatchOnce, viewWords } from './analysisGridKit.ts'
+import { filledTexture } from '../../kit/device/computeReadback.ts'
 
 /** The render texels and the grid of 2×2 over them. */
 const [W, H] = [16, 12]
@@ -124,9 +125,9 @@ async function mask(device: GPUDevice, name: string, asked: string) {
     device.createBindGroupLayout({ entries: ENTRIES }),
     sequentialEntries([
       { buffer: uniform },
-      filledTexture(device, 'r8unorm', W, H, luma, 1).createView(),
-      filledTexture(device, 'rgba8unorm', GW, GH, rejection, 4).createView(),
-      filledTexture(device, 'r32uint', W, H, new Uint8Array(reprojected.buffer), 4).createView(),
+      filledTexture(device, 'r8unorm', [W, H], luma, 1).createView(),
+      filledTexture(device, 'rgba8unorm', [GW, GH], rejection, 4).createView(),
+      filledTexture(device, 'r32uint', [W, H], new Uint8Array(reprojected.buffer), 4).createView(),
       { buffer: out },
     ]),
     [W / 8, Math.ceil(H / 8)],
