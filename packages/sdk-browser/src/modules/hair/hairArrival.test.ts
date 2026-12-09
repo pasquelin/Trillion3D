@@ -10,13 +10,15 @@ import assert from 'node:assert/strict'
 import {
   draw,
   drawnAskingNone,
-  drawsOnRefused,
   litSession,
+  servedFamily,
+} from '../../frame/slots/passSlot.fixture.ts'
+import {
+  drawsOnRefused,
   preparationWaiting,
   readWaitsForCode,
   refusedRound,
-  servedFamily,
-} from '../../frame/slots/passSlot.fixture.ts'
+} from '../../frame/slots/slotArrival.fixture.ts'
 import { stillClock } from '../../frame/slots/censusHold.fixture.ts'
 import { loadHairCode } from './kit.fixture.ts'
 import { groomSession } from './hairSession.fixture.ts'

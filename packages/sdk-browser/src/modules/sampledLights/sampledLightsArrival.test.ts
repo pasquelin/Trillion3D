@@ -18,13 +18,15 @@ import {
   draw,
   drawnNeverLoading,
   drawnUntil,
-  drawsOnRefused,
   litSession,
+  servedFamily,
+} from '../../frame/slots/passSlot.fixture.ts'
+import {
+  drawsOnRefused,
   preparationWaiting,
   readWaitsForCode,
   refusedRound,
-  servedFamily,
-} from '../../frame/slots/passSlot.fixture.ts'
+} from '../../frame/slots/slotArrival.fixture.ts'
 import { stillClock } from '../../frame/slots/censusHold.fixture.ts'
 import { pipelineLabel } from '../../lighting/deferred/compileLedger.ts'
 import { loadSampledLightsCode } from './kit.fixture.ts'

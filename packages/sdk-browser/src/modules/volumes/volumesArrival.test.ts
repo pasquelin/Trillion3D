@@ -7,15 +7,13 @@
 // session's own handle of the device (`claimGpuDevice`), the one its frame gate reads.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { draw, drawnNeverLoading, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 import {
-  draw,
-  drawnNeverLoading,
   drawsOnRefused,
   preparationWaiting,
   readWaitsForCode,
   refusedRound,
-  servedFamily,
-} from '../../frame/slots/passSlot.fixture.ts'
+} from '../../frame/slots/slotArrival.fixture.ts'
 import { stillClock } from '../../frame/slots/censusHold.fixture.ts'
 import { IMAGE_POINTS, SMOKE, servedVolumes, volumesSession } from './session.fixture.ts'
 
