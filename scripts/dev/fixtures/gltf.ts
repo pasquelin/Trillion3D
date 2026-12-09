@@ -2,6 +2,8 @@
 // every scene the scripts and the bench write as glTF — the committed fixtures and the generated
 // bench scenes alike.
 
+import { componentBounds } from '../../../packages/math/src/geometry/componentBounds.ts'
+
 interface BufferView {
   buffer: number
   byteOffset: number
@@ -16,18 +18,6 @@ interface Accessor {
   type: string
   min?: number[]
   max?: number[]
-}
-
-/** Bounds of flat `values` of `size` components, as an accessor of a vertex attribute names them:
- *  read from the stored values, so they are the very numbers the accessor holds. */
-function bounds(values: ArrayLike<number>, size: number) {
-  const min: number[] = Array(size).fill(Infinity),
-    max: number[] = Array(size).fill(-Infinity)
-  for (let index = 0; index < values.length; index++) {
-    min[index % size] = Math.min(min[index % size], values[index])
-    max[index % size] = Math.max(max[index % size], values[index])
-  }
-  return { min, max }
 }
 
 /** `values` as stored: 32-bit unsigned indices, or 32-bit floats; an array already of that type is
@@ -64,7 +54,8 @@ export function bufferPacker(buffer: number, firstView = 0, firstAccessor = 0) {
       type: indices ? 'SCALAR' : `VEC${size}`,
     }
     if (!indices && !instanced) {
-      const { min, max } = bounds(data, size)
+      // Read from the stored values, so they are the very numbers the accessor holds.
+      const { min, max } = componentBounds(data, size)
       entry.min = min
       entry.max = max
     }

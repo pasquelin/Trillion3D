@@ -13,6 +13,7 @@ import { weigh } from '../../scene/host/prepared/nodes.ts'
 import { rangesOf } from '../../scene/host/prepared/binary.fixture.ts'
 import { ARRAY_BUFFER, type GltfDocument } from './document.ts'
 import { accessorValues, asFloats, readGlb, restQuad } from './glb.fixture.ts'
+import { componentBounds } from '../../../../math/src/geometry/componentBounds.ts'
 
 const list = (values: number[], width: number, name = '') => {
   const attribute = new BufferAttribute(new Float32Array(values), width)
@@ -22,16 +23,6 @@ const list = (values: number[], width: number, name = '') => {
 /** `values` less `rest`, element by element, as a float list holds the difference. */
 const less = (values: ArrayLike<number>, rest: ArrayLike<number>) =>
   asFloats(Array.from(values, (value, i) => value - rest[i]))
-/** The lowest and highest of each of three components over `values`. */
-function bounds(values: number[]) {
-  const min = values.slice(0, 3),
-    max = values.slice(0, 3)
-  for (let i = 3; i < values.length; i++) {
-    min[i % 3] = Math.min(min[i % 3], values[i])
-    max[i % 3] = Math.max(max[i % 3], values[i])
-  }
-  return { min, max }
-}
 
 /** The scene tables' layout of an exported document, field by field as the compiler copies a
  *  glTF's (`compiler/tables/documents.rs`): what the loader reads. */
@@ -103,7 +94,7 @@ test('absolute targets are written as displacements the loader reads back exactl
     const turned = accessorValues(json, bin, target.NORMAL)
     assert.deepEqual(turned, less(g.morphAttributes.normal[t].array, up), `target ${t} turns`)
     const { min, max } = json.accessors![target.POSITION]
-    assert.deepEqual({ min, max }, bounds(moved), `target ${t}'s POSITION is bounded`)
+    assert.deepEqual({ min, max }, componentBounds(moved, 3), `target ${t}'s POSITION is bounded`)
     assert.equal(json.accessors![target.NORMAL].min, undefined)
     assert.equal(json.bufferViews![json.accessors![target.NORMAL].bufferView].target, ARRAY_BUFFER)
   })
