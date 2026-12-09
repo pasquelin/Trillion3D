@@ -6,6 +6,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { clusterErrorPixels, clusterErrorAtDepth, screenErrorBound } from './screenErrorBound.ts'
+import { goldenSpiral } from '../../../math/src/vector/goldenSpiral.fixture.ts'
 
 const FOCALE = 640,
   NEAR = 0.25
@@ -14,19 +15,14 @@ const pixel = (p: number[]) => [(FOCALE * p[0]) / -p[2], (FOCALE * p[1]) / -p[2]
 
 /** Points spread on the sphere (Fibonacci spiral), centre included. */
 function surface(centre: number[], radius: number, n = 240) {
-  const points = [centre.slice()],
-    or = Math.PI * (3 - Math.sqrt(5))
-  for (let i = 0; i < n; i++) {
-    const z = 1 - (2 * i + 1) / n,
-      r = Math.sqrt(Math.max(0, 1 - z * z)),
-      a = or * i
-    points.push([
-      centre[0] + radius * r * Math.cos(a),
-      centre[1] + radius * r * Math.sin(a),
-      centre[2] + radius * z,
-    ])
-  }
-  return points
+  return [
+    centre.slice(),
+    ...goldenSpiral(n).map((d) => [
+      centre[0] + radius * d[0],
+      centre[1] + radius * d[1],
+      centre[2] + radius * d[2],
+    ]),
+  ]
 }
 
 /** Unit directions: the six axes, the diagonals, and the spiral, for the worst displacement. */
@@ -38,13 +34,7 @@ function directions(n = 120) {
       v[axe] = signe
       list.push(v)
     }
-  const or = Math.PI * (3 - Math.sqrt(5))
-  for (let i = 0; i < n; i++) {
-    const z = 1 - (2 * i + 1) / n,
-      r = Math.sqrt(Math.max(0, 1 - z * z)),
-      a = or * i
-    list.push([r * Math.cos(a), r * Math.sin(a), z])
-  }
+  for (const d of goldenSpiral(n)) list.push(d)
   return list
 }
 

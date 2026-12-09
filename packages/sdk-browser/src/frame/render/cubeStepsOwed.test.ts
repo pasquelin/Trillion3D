@@ -33,14 +33,9 @@ import {
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { cubeStepsOwed } from './cubeStepsOwed.ts'
 import { NO_GATE } from '../../lighting/deferred/gatedDevice.fixture.ts'
+import { uniformCube } from '../../../../sdk-core/src/contracts/ambientCubemapOptions.fixture.ts'
 
 installGpuGlobals()
-
-/** A cube of `size` texels a side, every channel `value`. */
-const cubeOf = (size: number, value = 0.5) => ({
-  size,
-  texels: new Float32Array(6 * size * size * 3).fill(value),
-})
 
 /** A device whose last-mip kernel answers the cube peak, its compiles async where `async`, its first image shown: what an
  *  image asks after it is swapped in, no frame held. */
@@ -55,7 +50,7 @@ function shownDevice(async = false) {
 }
 
 /** A runtime of the parts the ambient chain and the barrier read, lit by `data`. */
-function ambientRuntime(device: GPUDevice, data: ReturnType<typeof cubeOf>) {
+function ambientRuntime(device: GPUDevice, data: ReturnType<typeof uniformCube>) {
   return {
     context: { ...resolveSettings(AMBIENT_CUBEMAP_RULES, {}), ambientCubemap: data },
     lights: {},
@@ -80,7 +75,7 @@ async function flushed(rt: WebgpuPagesRuntime, pending: () => boolean, redraw: (
 test('a flush over a big cube ends on its ambient chain whole: the images that filter its levels are drawn on', async () => {
   // A side whose first level alone passes what an image filters: the chain takes images after its kernels land.
   const { device } = shownDevice()
-  const rt = ambientRuntime(device, cubeOf(256))
+  const rt = ambientRuntime(device, uniformCube(256))
   const redraw = () => void ambientCubemapResources(rt, true)
   // The interactive image before the flush.
   redraw()
@@ -101,7 +96,7 @@ test('a flush over a big specified cubemap ends on the sky light holding it whol
         skyLight: {
           realTimeCapture: false,
           sourceType: 'specifiedCubemap',
-          cubemap: cubeOf(512),
+          cubemap: uniformCube(512),
         },
       }) as never,
     ]),
@@ -127,7 +122,7 @@ test('a flush whose ambient filter kernel is refused ends within an image: no im
       throw new Error('refused')
     return compile(descriptor)
   }
-  const rt = ambientRuntime(device, cubeOf(64))
+  const rt = ambientRuntime(device, uniformCube(64))
   const redraw = () => void ambientCubemapResources(rt, true)
   redraw()
   const images = await flushed(rt, () => ambientCubemapPending(rt), redraw)

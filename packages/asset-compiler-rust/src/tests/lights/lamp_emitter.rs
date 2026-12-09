@@ -36,11 +36,7 @@ pub(super) fn scene(material: Value, light: Value, nodes: Value) -> (PathBuf, Op
 }
 /// The `lights.json` product of a compilation, as a host will read it.
 pub(super) fn lights_of(options: &Options) -> Value {
-    let result = compile(options, |_| {}).expect("compile");
-    let directory = options
-        .cache
-        .join("native/full")
-        .join(result["key"].as_str().expect("key"));
+    let (_, directory) = compiled_folder(options);
     read_json(&directory.join("lights.json"))
 }
 /// Radius written on the first light, and the codes the stage counted.
@@ -56,6 +52,13 @@ fn radius_and_counts(options: &Options) -> (Option<f64>, Value) {
 }
 fn lamp_node_beside() -> Value {
     json!({"name":"lampe","translation":[0.5,0.5,0.0],"extensions":{"KHR_lights_punctual":{"light":0}}})
+}
+/// `radius_and_counts` of `light` beside an emissive body.
+fn radius_beside_emissive(light: Value) -> (Option<f64>, Value) {
+    let (root, options) = scene(emissive(true), light, beside(lamp_node_beside()));
+    let measured = radius_and_counts(&options);
+    fs::remove_dir_all(root).expect("cleanup");
+    measured
 }
 
 // Behaviour: a light that declares no radius carries none, whatever emissive body sits beside or
@@ -82,11 +85,7 @@ fn a_light_declaring_no_radius_carries_none() {
 fn the_source_declared_radius_is_written() {
     let mut light = point_lamp(3.0);
     light["extras"] = json!({"emitterRadius":0.25});
-    let (root, options) = scene(emissive(true), light, beside(lamp_node_beside()));
-    let (radius, counts) = radius_and_counts(&options);
-    assert_eq!(radius, Some(0.25));
-    assert_eq!(counts, json!({}));
-    fs::remove_dir_all(root).expect("cleanup");
+    assert_eq!(radius_beside_emissive(light), (Some(0.25), json!({})));
 }
 
 // Behaviour: a directional has no centre; the contract refuses it the field,
@@ -96,11 +95,7 @@ fn a_directional_never_receives_a_radius() {
     let mut light = point_lamp(3.0);
     light["type"] = json!("directional");
     light["extras"] = json!({"emitterRadius":0.25});
-    let (root, options) = scene(emissive(true), light, beside(lamp_node_beside()));
-    let (radius, counts) = radius_and_counts(&options);
-    assert_eq!(radius, None);
-    assert_eq!(counts, json!({}));
-    fs::remove_dir_all(root).expect("cleanup");
+    assert_eq!(radius_beside_emissive(light), (None, json!({})));
 }
 
 // Behaviour: a declared radius as wide as the range is not an envelope. The radius is
@@ -110,11 +105,9 @@ fn a_directional_never_receives_a_radius() {
 fn a_radius_beyond_the_range_is_counted_and_omitted() {
     let mut light = point_lamp(0.5);
     light["extras"] = json!({"emitterRadius":0.5});
-    let (root, options) = scene(emissive(true), light, beside(lamp_node_beside()));
-    let (radius, counts) = radius_and_counts(&options);
+    let (radius, counts) = radius_beside_emissive(light);
     assert_eq!(radius, None);
     assert_eq!(counts["light-emitter-radius-invalid"], json!(1));
-    fs::remove_dir_all(root).expect("cleanup");
 }
 
 // A lamp a hidden node hides (`KHR_node_visibility`) is off: it is not in `lights.json`.

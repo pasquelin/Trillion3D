@@ -32,7 +32,6 @@ import {
   type World,
 } from './ragdollBehaviour.fixture.ts'
 import { frames, rankOf, trunkOf } from './ragdollBehaviourBody.fixture.ts'
-import { massOf } from './ragdollBehaviourObjects.fixture.ts'
 import { centresOf, linesOf, noteOthers } from './ragdollBehaviourBodies.fixture.ts'
 import { contactsOf, tellContacts } from './ragdollContacts.fixture.ts'
 import { quadruped } from './ragdollCreature.fixture.ts'
@@ -142,8 +141,6 @@ export const tiltOf = (ragdoll: Ragdoll, k: number) =>
 /** The distance between `a` and `b` across up, metres. */
 export const flatGap = (a: XYZLike, b: XYZLike) => Math.hypot(a.x - b.x, a.z - b.z)
 
-export { massOf }
-
 /** Each test world's staging, the last (`staged`). */
 const stagings = new WeakMap<World, ReturnType<typeof stageBehaviour>>()
 /** What `world`'s row was staged with: its scene's nodes by need, its other bodies. */
@@ -157,6 +154,13 @@ export function wallFace(world: World) {
   const [wall] = s.nodes.get('wall')!
   const side = Math.sign(s.at.z - wall.position.z)
   return { face: wall.position.z + (side * s.values.ground.wallThick * s.body.leg) / 2, side }
+}
+
+/** A reader of how far part `k`'s surface stands off the wall staged in `world` (`wallFace`) now,
+ *  m: below 0 into it. */
+export function offWall(world: World, ragdoll: Ragdoll) {
+  const { face, side } = wallFace(world)
+  return (k: number) => (centreOf(ragdoll, k).z - face) * side - ragdoll.asset.parts[k].radius
 }
 
 /** How upright its trunk stands now (`trunkOf`): the cosine of its tilt from up, which the

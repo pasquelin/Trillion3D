@@ -27,7 +27,11 @@ import { IMPRINT_DESCENT_SHAPE } from './imprintDescentWgsl.ts'
 import { entryWords } from '../../../geometry/dag/shader/descentShape.ts'
 import { flagShapeWords, VIEWS_NODE_ROOM } from '../../../geometry/dag/flagSections.ts'
 import { viewWord } from '../../../geometry/dag/viewLayout.ts'
-import { writtenBytes, type FakeWrite } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import {
+  writtenBytes,
+  type FakeWrite,
+  layoutEntriesOf,
+} from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import '../../../wasm/sdkWasm.fixture.ts'
 
 /** One page of the capture atlas, drawn whole from the identity's view of placement 0. */
@@ -113,7 +117,7 @@ test('an imprint capture draws through the engine’s path, each group binding w
   const layout = imprintRasterPipes(gpu.device).depth.groups[0]!
   const group = gpu.bindGroups.find((made) => made.layout === layout)
   assert.ok(group, 'the raster’s group is made')
-  const held = (layout as unknown as { entries: GPUBindGroupLayoutEntry[] }).entries
+  const held = layoutEntriesOf(layout)
   assert.deepEqual(bindingsOf(group.entries), bindingsOf(held))
   // Both phases ran over it, in the raster's pass.
   const rasterPass = gpu.passDescriptors.findIndex(

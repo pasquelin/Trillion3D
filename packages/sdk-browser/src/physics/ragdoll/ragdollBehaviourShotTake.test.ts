@@ -13,7 +13,6 @@ import {
   made,
   minus,
   pointOf,
-  shoot,
   statusOf,
   STEP,
   tipOf,
@@ -40,6 +39,7 @@ import {
   fire,
   FROM_FRONT,
   shotBody,
+  shoot,
 } from './ragdollBehaviourShot.fixture.ts'
 import { massCentre, NO_REFLEXES } from './ragdollReflexes.fixture.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'

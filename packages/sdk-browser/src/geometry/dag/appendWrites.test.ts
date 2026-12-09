@@ -15,7 +15,11 @@ import { wideCamera } from '../selection/dag.fixture.ts'
 import { recordWordAt } from '../../gpu/core/recordTexture.fixture.ts'
 import { WORLD_TABLE } from './worlds/worldTable.ts'
 
-import { BACKEND, type FakeTexture } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import {
+  BACKEND,
+  type FakeTexture,
+  texelsWritten,
+} from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { viewTexture } from '../../../../../tests/kit/fakeDevice/fakeWorldPose.ts'
@@ -38,16 +42,8 @@ test('an append sends the worlds it added, not the room’s', async () => {
   const { roots, capacity, gpu, selection } = await roomOf1200()
   const before = gpu.textureWrites.length
   assert.equal(selection.appendRoots(roots.slice(1200)), true)
-  const into = (label: string) =>
-    gpu.textureWrites
-      .slice(before)
-      .filter(({ destination }) => (destination.texture as { label?: string }).label === label)
-  const texels = (label: string) =>
-    into(label).reduce((sum, { size }) => {
-      // The record tables write `[texels, rows, 1]` (`recordTexture.ts`).
-      const [w = 1, h = 1, d = 1] = size as number[]
-      return sum + w * h * d
-    }, 0)
+  // The record tables write `[texels, rows, 1]` (`recordTexture.ts`).
+  const texels = (label: string) => texelsWritten(gpu.textureWrites.slice(before), label)
   // 400 worlds of four texels and their translations of two, joined into a few writes.
   const sent = texels('Trillion3D DAG worlds')
   assert.ok(sent > 0 && sent <= 400 * 6 + 2 * 16, `${sent} texels, the room ${capacity.worlds * 6}`)

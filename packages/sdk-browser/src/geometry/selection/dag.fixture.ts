@@ -137,7 +137,7 @@ export function dagFixture() {
 
 /** The pages the collector reads of `fixture`'s scene under `options`: its roots, its pages. */
 export const collectFixture = (
-  fixture: ReturnType<typeof dagFixture>,
+  fixture: Pick<ReturnType<typeof dagFixture>, 'source' | 'associations' | 'metadata' | 'indices'>,
   options?: Parameters<typeof collectClusterPages>[4],
 ) =>
   collectClusterPages(
@@ -148,24 +148,19 @@ export const collectFixture = (
     options,
   )
 
-/** A view of the origin down -z from (0, 0, `z`). */
-export function frontCamera(z: number, far = 1000) {
-  const cam = G.perspectiveCamera(55, 16 / 9, 0.1, far)
-  cam.position.set(0, 0, z)
-  cam.lookAt(0, 0, 0)
-  cam.updateMatrixWorld()
-  return cam
+/** A view of `at` from `eye`, seeing as far as `far`. */
+export function lookingAt(eye: readonly number[], at: readonly number[], far = 1000) {
+  return G.aimed(G.perspectiveCamera(55, 16 / 9, 0.1, far), eye, at)
 }
+
+/** A view of the origin down -z from (0, 0, `z`). */
+export const frontCamera = (z: number, far = 1000) => lookingAt([0, 0, z], [0, 0, 0], far)
 
 export const wideCamera = () => frontCamera(5)
 
 /** An oblique view of the origin from (3, 2, 9), as the zero-threshold cut tests decide under. */
 export function obliqueCamera() {
-  const cam = G.perspectiveCamera(55, 16 / 9, 0.25, 500)
-  cam.position.set(3, 2, 9)
-  cam.lookAt(0, 0, 0)
-  cam.updateMatrixWorld()
-  return cam
+  return G.aimed(G.perspectiveCamera(55, 16 / 9, 0.25, 500), [3, 2, 9])
 }
 
 const fixtureCam = createEngineCamera()

@@ -24,17 +24,10 @@ import { isProgram, programOf } from './surfaceProgram.ts'
 import { compileKept, takeGraphRefusals } from './kept.ts'
 import { heldCompiles } from '../../lighting/deferred/compileLedger.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { tinted } from './tinted.fixture.ts'
+import { constantGraph, tinted } from './tinted.fixture.ts'
 
 /** The code the test serves for the family: the engine's own. */
 const graphCode = () => import('./graphCode.ts')
-
-/** A post-process material whose graph gives a constant colour. */
-function postMaterial() {
-  const graph = material.graph('postProcess')
-  graph.output('emissive', graph.constant(1, 0, 0))
-  return material.postProcess({ graph })
-}
 
 test('a compiler that came in through a check, no pass asking it, tells no runtime it arrived', async () => {
   const served = servedFamily('materialGraph', graphCode)
@@ -110,7 +103,7 @@ test('the compiler refused: within its pause no compile is reached, no round ask
   served.open()
   const before = stillClock(1000)
   const surface = { graph: tinted() }
-  const post = postMaterial()
+  const post = material.postProcess({ graph: constantGraph('postProcess', 'emissive', [1, 0, 0]) })
   try {
     assert.equal(programOf(surface), undefined, 'no program while the compiler is on its way')
     await served.demand.settled()

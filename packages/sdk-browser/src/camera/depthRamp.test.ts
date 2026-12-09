@@ -53,27 +53,29 @@ function resolveRamp(weights: Float32Array, clip: { z: number; w: number }) {
   return saturate(resolveOf({ x, y, z }, clip.w, clip.z))
 }
 
-test('WebGPU, perspective: the reversed depth still shows white near, black far', () => {
-  const projection = perspectiveProjection(new Float64Array(16), 50, 1, NEAR, 1)
-  const weights = writeDepthRamp(new Float32Array(3), 0, NEAR, FAR, 1)
-  near(
-    DISTANCES.map((d) => resolveRamp(weights, clipOf(projection, d))),
-    EXPECTED,
+for (const [name, mode, perspective, projection] of [
+  [
+    'WebGPU, perspective: the reversed depth still shows white near, black far',
     'perspective',
-    1e-5,
-  )
-})
-
-test('WebGPU, orthographic: the same ramp from the affine depth', () => {
-  const projection = orthographicProjection(new Float64Array(16), -1, 1, -1, 1, NEAR, FAR)
-  const weights = writeDepthRamp(new Float32Array(3), 0, NEAR, FAR, 0)
-  near(
-    DISTANCES.map((d) => resolveRamp(weights, clipOf(projection, d))),
-    EXPECTED,
+    1,
+    perspectiveProjection(new Float64Array(16), 50, 1, NEAR, 1),
+  ],
+  [
+    'WebGPU, orthographic: the same ramp from the affine depth',
     'orthographic',
-    1e-5,
-  )
-})
+    0,
+    orthographicProjection(new Float64Array(16), -1, 1, -1, 1, NEAR, FAR),
+  ],
+] as const)
+  test(name, () => {
+    const weights = writeDepthRamp(new Float32Array(3), 0, NEAR, FAR, perspective)
+    near(
+      DISTANCES.map((d) => resolveRamp(weights, clipOf(projection, d))),
+      EXPECTED,
+      mode,
+      1e-5,
+    )
+  })
 
 test('The weights land at the offset they are given, nothing around them', () => {
   const words = new Float32Array(6).fill(7)

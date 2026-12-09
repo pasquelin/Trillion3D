@@ -2,6 +2,7 @@
 // each stage's text between two barriers is a function of its own, run for every lane before the
 // next part starts, the workgroups and the lanes in an order `shuffle` draws — as a GPU may run
 // them. Only the glue of each entry point is written here: who calls the parts, and the lane scan.
+import { shuffleInPlace } from '../../../../math/src/sequence/seeded.fixture.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import type { WgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
 import { POOL_RANKS } from './rank.ts'
@@ -13,16 +14,11 @@ const LANES = 256,
 const BARRIER = Symbol('barrier')
 
 /** `0 … count − 1` in an order `random` draws. */
-function order(count: number, random: () => number) {
-  const out = Array.from({ length: count }, (_, i) => i)
-  for (let i = count - 1; i > 0; i--) {
-    const k = Math.floor(random() * (i + 1))
-    const kept = out[i]
-    out[i] = out[k]
-    out[k] = kept
-  }
-  return out
-}
+const order = (count: number, random: () => number) =>
+  shuffleInPlace(
+    Array.from({ length: count }, (_, i) => i),
+    random,
+  )
 
 /** The exclusive prefix of `values` and their total: what the lane scan gives each lane. */
 function scan(values: number[]) {

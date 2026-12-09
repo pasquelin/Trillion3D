@@ -1,5 +1,11 @@
 import { colorBytesPerSample } from '../../../packages/sdk-browser/src/gpu/core/colorBytes.ts'
-import { fragmentInputs, vertexOutputs, workgroupSize } from './entryPointText.ts'
+import {
+  fragmentInputs,
+  textOf,
+  vertexOutputs,
+  workgroupSize,
+  type StageText,
+} from './entryPointText.ts'
 import { limitOf, type CountedLimit } from './limitRules.ts'
 
 /**
@@ -13,7 +19,7 @@ import { limitOf, type CountedLimit } from './limitRules.ts'
  */
 
 type Limits = Record<string, number> | undefined
-type Stage = { module?: { code?: string }; entryPoint?: string; constants?: Record<string, number> }
+type Stage = StageText & { constants?: Record<string, number> }
 
 /** `count` of `what` within `limit` of `limits`, or refused. */
 function within(where: string, what: string, count: number, limit: CountedLimit, limits: Limits) {
@@ -39,12 +45,6 @@ export function checkColorTargets(
     limits,
   )
 }
-
-/** The code and entry point of a stage whose text the kit holds, none else. */
-const textOf = (stage: Stage | undefined) =>
-  typeof stage?.module?.code === 'string' && stage.entryPoint
-    ? { code: stage.module.code, entryPoint: stage.entryPoint }
-    : undefined
 
 /** What a device checks of render pipeline `d` past its layout: its colour targets, its vertex buffers,
  *  and the inter-stage variables of its two stages — a point list takes one of the vertex stage's. */

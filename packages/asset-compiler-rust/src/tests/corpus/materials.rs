@@ -1,14 +1,11 @@
 //! Materials: how many a mesh declares and how each is drawn, which the DAG must not care about.
-use super::shapes::Sheet;
+use super::shapes::{plain_sheet, NX, NY};
 use super::*;
 
 fn sheet_case(seed: u64, name: &'static str, materials: Vec<Material>) -> Case {
-    let mut rng = seeded(seed);
-    let amplitude = shapes::amplitude(&mut rng);
-    let sheet = Sheet::new(&mut rng, shapes::NX, shapes::NY, amplitude);
+    let mut case = plain_sheet(seed, name, NX, NY);
     let slots = materials.len() as u32;
-    let triangles = sheet.indices.len() / 3;
-    let mut case = Case::new(name, sheet.positions, sheet.indices);
+    let triangles = case.indices.len() / 3;
     // Bands of triangles, one per material, in draw order.
     case.slot_of = (0..triangles)
         .map(|t| (t as u32 * slots) / triangles as u32)

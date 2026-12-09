@@ -7,18 +7,10 @@
  * The shading reads a texel at the roughness and anisotropy, bilinearly, and blends the four values by the view cosine's distance to each
  * (`GGX_MAX_VIEW_COSINES`, over `GGX_MAX_VIEW_STEP`), times π (`ggxMaxEnergy` of the fixture is the CPU twin of that read).
  */
-import { unorm16 } from './environmentBrdf.ts'
+import { unorm16Words } from '../../../math/src/color/color.ts'
 import { GGX_MAX_SPEC_TABLE } from './ggxMaxSpecTable.ts'
-import { GGX_MAX_SIZE } from './ggxMaxSpecLayout.ts'
 
 let words: Uint32Array<ArrayBuffer> | null = null
 
 /** The table's words for the light buffer, two a texel (the four values as 16-bit unsigned integers, the first in the low half of the first word), built once. */
-export function ggxMaxSpecWords() {
-  if (words) return words
-  const packed = new Uint32Array(GGX_MAX_SIZE * GGX_MAX_SIZE * 2)
-  for (let i = 0; i < packed.length; i++)
-    packed[i] =
-      (unorm16(GGX_MAX_SPEC_TABLE[i * 2]) | (unorm16(GGX_MAX_SPEC_TABLE[i * 2 + 1]) << 16)) >>> 0
-  return (words = packed)
-}
+export const ggxMaxSpecWords = () => (words ??= unorm16Words(GGX_MAX_SPEC_TABLE))

@@ -3,12 +3,13 @@
 // sources import (`#engine/…`) the measured checkout's, never the site's pinned one.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { pageFile, pageModules } from './page.ts'
 import { engineImport, readSiteOnEngine, siteOf, siteRuntime } from './sitePage.ts'
+import { plantedTree } from '../../../scripts/build/plantedPackage.fixture.ts'
+import { envFor } from '../env.fixture.ts'
 
 /** The site's runtime build, as the site writes its list. */
 const BUILD = `import { build } from 'esbuild'
@@ -28,20 +29,9 @@ const COMMON = { bundle: true }
 /** The address of the file at `path`. */
 const href = (path: string) => pathToFileURL(path).href
 
-/** Writes `files` under a fresh folder, removed after the test; the folder. */
-function tree(t: TestContext, files: Record<string, string>) {
-  const root = mkdtempSync(join(tmpdir(), 'bench-site-'))
-  t.after(() => rmSync(root, { recursive: true, force: true }))
-  for (const [path, text] of Object.entries(files)) {
-    mkdirSync(dirname(join(root, path)), { recursive: true })
-    writeFileSync(join(root, path), text)
-  }
-  return root
-}
-
 /** A site's tree beside an engine's: its page, its build's list, its pinned engine. */
 function sites(t: TestContext) {
-  const root = tree(t, {
+  const root = plantedTree(t, 'bench-tree-', {
     'site/scripts/docs/build-runtime.ts': BUILD,
     'site/site/examples/a-chase.html': '<script type="module"></script>',
     'site/site/examples/kit/index.ts': "export { made } from '#engine/packages/probe.ts'\n",
@@ -56,24 +46,14 @@ function sites(t: TestContext) {
   return { site: join(root, 'site'), engine: join(root, 'engine') }
 }
 
-/** `TRILLION3D_SITE` set to `site` for the test. */
-function siteEnv(t: TestContext, site: string | undefined) {
-  const kept = process.env.TRILLION3D_SITE
-  if (site === undefined) delete process.env.TRILLION3D_SITE
-  else process.env.TRILLION3D_SITE = site
-  t.after(() =>
-    kept === undefined ? delete process.env.TRILLION3D_SITE : (process.env.TRILLION3D_SITE = kept),
-  )
-}
-
 test("a site's page is found by its path, or by its name under TRILLION3D_SITE", (t) => {
   const { site, engine } = sites(t)
   const page = join(site, 'site', 'examples', 'a-chase.html')
-  siteEnv(t, undefined)
+  envFor(t, 'TRILLION3D_SITE', undefined)
   assert.equal(siteOf(page), site, 'the tree holding its site/examples/')
   assert.equal(siteOf(join(engine, 'bench', 'kit', 'scenes', 'a-scene.html')), null)
   assert.throws(() => pageFile('a-chase', engine), /BENCH_PAGE: no page a-chase/)
-  siteEnv(t, site)
+  envFor(t, 'TRILLION3D_SITE', site)
   assert.equal(pageFile('a-chase', engine), page)
   assert.equal(pageFile('a-chase.html', engine), page)
   assert.equal(siteOf(page), site)
@@ -86,7 +66,7 @@ test("a site's page is found by its path, or by its name under TRILLION3D_SITE",
 
 test("a site's page reads each runtime module its site builds, the engine's measured", (t) => {
   const { site, engine } = sites(t)
-  siteEnv(t, undefined)
+  envFor(t, 'TRILLION3D_SITE', undefined)
   const page = join(site, 'site', 'examples', 'a-chase.html')
   assert.deepEqual(pageModules(engine, 'bench-engine.mjs', page), {
     '../runtime/engine.js': 'bench-engine.mjs',

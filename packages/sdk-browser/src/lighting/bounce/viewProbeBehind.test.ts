@@ -9,6 +9,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { integrateShader } from '../../modules/bounce/kit.fixture.ts'
+import { pointAt } from './screenPoint.fixture.ts'
 
 /** The weights before the term, as they were written (`spInterpolation`, `spAdaptiveWeight`). */
 const OLD = `fn spInterpolationOld(pixel:vec2u,P:vec3f,N:vec3f,depth:f32,foliage:bool)->SpWeights{
@@ -254,7 +255,6 @@ test('the pick reads the image’s normal turned to the eye for every probe it w
 })
 
 test('the image’s normal is turned to the eye: a shading normal facing away gives the side the image shows', () => {
-  const pointAt = (at: number[], z: number) => [(at[0]! * 0.005) / z, (at[1]! * 0.005) / z, -1 / z]
   const { spEyeNormal } = shaderRun<{ spEyeNormal: (...args: unknown[]) => number[] }>(
     integrateShader(1, 1, 0, [4, 2], false, false, 1, true),
     ['spEyeNormal'],

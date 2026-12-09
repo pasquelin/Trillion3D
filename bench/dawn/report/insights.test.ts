@@ -3,20 +3,11 @@ import { test } from 'node:test'
 import type { BenchPass } from '../passes/benchPasses.ts'
 import { buildInsights } from './insights.ts'
 import { TEST_MACHINE } from '../machine/machine.fixture.ts'
-import { emptyWork } from '../passes/passWorkHooks.ts'
+import { benchPass } from './report.fixture.ts'
 
 const machine = TEST_MACHINE
 const pass = (name: string, median: number, waitMs = 0, stage = 'other') =>
-  ({
-    name,
-    stage,
-    kind: 'compute',
-    median,
-    mean: median,
-    waitMs,
-    share: 0.1,
-    encoded: { ...emptyWork(), calls: 1, groups: 1000, invocations: 1e5 },
-  }) as BenchPass
+  benchPass(name, median, { waitMs, stage, work: { invocations: 1e5 } })
 const segment = (name: string, benchPasses: BenchPass[], counterMax = {}) =>
   ({ name, measured: true, benchPasses, counterMax }) as never
 

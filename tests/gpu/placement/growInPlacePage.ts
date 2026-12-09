@@ -5,15 +5,10 @@
 // session opened on the three placements at once.
 import * as G from '../../../packages/sdk-browser/src/scene/host/graph/graph.fixture.ts'
 import { Matrix4 } from '../../../packages/sdk-core/src/world/math/matrix4.ts'
-import {
-  placedMesh,
-  sizeRows,
-  takeRow,
-  type PlacedMesh,
-  type RowLink,
-} from '../../../packages/sdk-browser/src/geometry/partition/rows.ts'
+import { placeRow, rowScene } from '../blend/classMoveScene.ts'
 import type { Engine } from '../../../packages/sdk-browser/src/session/engine/types.ts'
-import { batisseur, cameraFace, engine, release } from '../../kit/device/sharedSceneProof.ts'
+import { cameraFace, engine, release } from '../../kit/device/sharedSceneProof.ts'
+import { sizeRows } from '../../../packages/sdk-browser/src/geometry/partition/rows.ts'
 import { drawnPixels, untilHeld } from '../../kit/device/sceneImageProof.ts'
 import { runOnDevice } from '../../kit/device/deviceProof.ts'
 import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
@@ -24,30 +19,20 @@ const HALF = 0.3,
 
 /** A background, and a tile drawn by rows of one placed mesh, its rows sized for `rows`. */
 function placedScene(rows: number) {
-  const builder = batisseur()
   const flat = (color: number) => G.basicSurface({ color, side: G.DOUBLE_SIDE })
-  builder.place(flat(0x1b3a5c), 'exact-clusters', 4, [0, 0, -2])
-  const tile = builder.place(flat(0xff2020), 'exact-clusters', HALF)
-  const scene = builder.fini()
-  const link = scene.associations.get(tile) as RowLink
-  const mesh = placedMesh([link], [tile])
-  sizeRows(new Map([[0, mesh]]), new Map([[0, rows]]))
-  return { scene, mesh, link }
+  return rowScene(flat(0x1b3a5c), flat(0xff2020), HALF, rows)
 }
 
-/** Takes a row of `mesh` at each of `places`, written as a partition writes a node, and tells
- *  `update` — the session's `updatePlacements` once it runs. */
+/** Takes a row of `mesh` at each of `places` (`placeRow`), and tells `update` — the session's
+ *  `updatePlacements` once it runs. */
 function place(
-  { mesh, link }: { mesh: PlacedMesh; link: RowLink },
+  placed: ReturnType<typeof placedScene>,
   places: number[],
   update?: Engine['updatePlacements'],
 ) {
   for (const x of places) {
-    const row = takeRow(mesh),
-      rows = link.placements!
-    rows.matrices.set(new Matrix4().makeTranslation(x, 0, 0).elements, row * 16)
-    rows.live[row] = 1
-    update?.(rows, row, row)
+    const row = placeRow(placed, new Matrix4().makeTranslation(x, 0, 0).elements)
+    update?.(placed.link.placements!, row, row)
   }
 }
 

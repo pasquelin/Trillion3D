@@ -9,8 +9,8 @@ import { denoiseSpatialWgsl } from './spatialWgsl.ts'
 import { denoiseAccumulationWgsl } from './accumulationWgsl.ts'
 import { keepWgsl } from './keepWgsl.ts'
 import { STACKOWIAK_OFFSETS, STACKOWIAK_SET_COUNT } from './stackowiakSet.ts'
+import { wgslComputeEntries } from '../../../gpu/core/wgslBindings.fixture.ts'
 
-const entries = (code: string) => [...code.matchAll(/@compute[^{]*?\bfn (\w+)/g)].map((m) => m[1])
 const bindings = (code: string) => [...code.matchAll(/@binding\((\d+)\)/g)].map((m) => Number(m[1]))
 
 const programs = {
@@ -24,7 +24,11 @@ const programs = {
 
 test('every program has its one compute entry and each binding once', () => {
   for (const [name, text] of Object.entries(programs)) {
-    assert.deepEqual(entries(text), [name === 'keep' ? 'keepCompute' : 'denoiseCompute'], name)
+    assert.deepEqual(
+      wgslComputeEntries(text),
+      [name === 'keep' ? 'keepCompute' : 'denoiseCompute'],
+      name,
+    )
     const all = bindings(text)
     assert.equal(new Set(all).size, all.length, name)
     assert.ok(!text.includes('`'), name)

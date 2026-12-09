@@ -1,5 +1,5 @@
-// The preview tests' sidecar bench: a manifest of previews encoded, its preview words reachable on
-// the finished buffer, and the refusal a lying sidecar must meet.
+// The sidecar tests' bench: a manifest encoded — one of previews for the preview tests —, its
+// preview words reachable on the finished buffer, and the refusal a lying sidecar must meet.
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { BINARY, sha } from './manifestBinary.ts'
@@ -27,11 +27,17 @@ function manifestWith(previews: TexturePreview[]): ClusterManifest {
     texturePreviews: previews,
   } as ClusterManifest
 }
-/** `previews` encoded into a slim manifest and its sidecar buffer, at `version` when given. */
-export function encode(previews: TexturePreview[], version?: number) {
-  const { manifest: slim, binary } = encodeManifestBinary(manifestWith(previews), {
+/** `manifest` encoded into a slim manifest (its sidecar's fingerprint filled), its sidecar buffer
+ *  and the pixel column's own file where `pixelsUrl` names one, at `version` when given. */
+export function encodedManifest(manifest: ClusterManifest, version?: number, pixelsUrl?: string) {
+  const {
+    manifest: slim,
+    binary,
+    pixels,
+  } = encodeManifestBinary(manifest, {
     ...BINARY,
     version,
+    ...(pixelsUrl === undefined ? {} : { pixelsUrl }),
   })
   slim.binary.sha256 = sha('f')
   // `encodeManifestBinary` always backs the view with a plain `ArrayBuffer`; `.buffer` types as
@@ -40,27 +46,23 @@ export function encode(previews: TexturePreview[], version?: number) {
     binary.byteOffset,
     binary.byteOffset + binary.byteLength,
   ) as ArrayBuffer
+  return { slim, buffer, pixels }
+}
+/** `previews` encoded into a slim manifest and its sidecar buffer, at `version` when given. */
+export function encode(previews: TexturePreview[], version?: number) {
+  const { slim, buffer } = encodedManifest(manifestWith(previews), version)
   return { slim, buffer }
 }
 /** `previews` encoded with the pixel column in its own file: the slim manifest naming it (its
  *  fingerprint filled), the sidecar buffer with an empty column, and the file's bytes. */
 export function encodeExternal(previews: TexturePreview[], version?: number) {
-  const {
-    manifest: slim,
-    binary,
-    pixels,
-  } = encodeManifestBinary(manifestWith(previews), {
-    ...BINARY,
+  const { slim, buffer, pixels } = encodedManifest(
+    manifestWith(previews),
     version,
-    pixelsUrl: 'preview-pixels.bin',
-  })
-  slim.binary.sha256 = sha('f')
+    'preview-pixels.bin',
+  )
   const file = slim.binary.texturePreviewPixels
   if (file) file.sha256 = createHash('sha256').update(pixels!).digest('hex')
-  const buffer = binary.buffer.slice(
-    binary.byteOffset,
-    binary.byteOffset + binary.byteLength,
-  ) as ArrayBuffer
   return { slim, buffer, pixels: pixels! }
 }
 /** The `texturePreviewU32` words of entry `entry`, on the finished buffer: the only way to

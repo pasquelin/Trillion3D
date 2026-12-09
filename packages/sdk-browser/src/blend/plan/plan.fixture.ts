@@ -12,6 +12,22 @@ import { BLEND_ITEM_WORDS } from '../items.ts'
 import { createWebgpuBlendState, type BlendGpuItem } from '../state.ts'
 import { uniformStride } from '../../session/memory/pools.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
+import * as G from '../../scene/host/graph/graph.fixture.ts'
+import { Matrix4 } from '../../../../sdk-core/src/world/math/matrix4.ts'
+import { surfaceOf } from '../../geometry/pages/surface.ts'
+
+/** A translucent item of the unit box at the origin, as a frame holds it: a basic surface with `fields`, transmissive where
+ *  `transmissive`. */
+export const boxItem = (fields: object, transmissive = false) =>
+  ({
+    surface: surfaceOf(G.basicSurface({ transparent: true, ...fields })),
+    geometry: { quantized: false },
+    matrix: new Matrix4(),
+    count: 3,
+    transmissive,
+    flags: 0,
+    bounds: new Float64Array([-1, -1, -1, 1, 1, 1]),
+  }) as unknown as BlendGpuItem
 
 /** A blend state holding `items`, its statics and encoding plan built as a frame would, its uniform
  *  slots at the alignment of a device of `limits` (`prepareBlendResources`). */

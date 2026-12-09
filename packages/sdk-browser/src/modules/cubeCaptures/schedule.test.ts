@@ -14,10 +14,10 @@ import {
   type CaptureHeld,
 } from './schedule.ts'
 import { touch, untouched } from './reach.ts'
+import { translationList } from '../../../../math/src/matrix/matrix4.fixture.ts'
 
 const settings = resolveSettings(CUBE_CAPTURE_RULES, {})
 const R = resolveCubeCapture
-const at = (x: number) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1]
 const done = (held: Map<string, CaptureHeld>, key: (id: string) => string) => {
   for (const [id, h] of held) {
     h.key = key(id)
@@ -52,18 +52,22 @@ test('a capture past the capacity is not held', () => {
 
 test('a moved point or another face setting asks a capture again; a brightness asks none', () => {
   const held = new Map<string, CaptureHeld>()
-  const a = R({ id: 'a', matrix: at(0) })
+  const a = R({ id: 'a', matrix: translationList(0) })
   lookAtCaptures(held, [a], settings, 2)
   done(held, () => captureKey(a, settings))
   const due = (c: typeof a, s = settings) => lookAtCaptures(held, [c], s, 2).length
   assert.equal(due(a), 0)
   assert.equal(
-    due(R({ id: 'a', matrix: at(0), brightness: 3, influenceRadius: 5 })),
+    due(R({ id: 'a', matrix: translationList(0), brightness: 3, influenceRadius: 5 })),
     0,
     'the records only',
   )
-  assert.equal(due(R({ id: 'a', matrix: at(2) })), 1, 'moved')
-  assert.equal(due(R({ id: 'a', matrix: at(0), captureOffset: [0, 1, 0] })), 1, 'offset')
+  assert.equal(due(R({ id: 'a', matrix: translationList(2) })), 1, 'moved')
+  assert.equal(
+    due(R({ id: 'a', matrix: translationList(0), captureOffset: [0, 1, 0] })),
+    1,
+    'offset',
+  )
   assert.equal(
     due(a, resolveSettings(CUBE_CAPTURE_RULES, { cubeCaptureResolution: 64 })),
     1,

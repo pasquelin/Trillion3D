@@ -10,7 +10,7 @@ import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { helper } from '../../api/helperFamily.ts'
 import { ragdoll as ragdolls } from '../../api/ragdollFamily.ts'
 import { families } from '../../session/host/families.ts'
-import { gap, localOf, ragdollWorld } from './ragdoll.fixture.ts'
+import { assertMarksOnParts, gap, localOf, ragdollWorld } from './ragdoll.fixture.ts'
 import { centreOf } from './ragdollBehaviour.fixture.ts'
 import { assertStandsActive, heard } from './ragdollReflexes.fixture.ts'
 import { compiledFigure, rawFigure } from './ragdollRaw.fixture.ts'
@@ -118,9 +118,7 @@ test("its guides stand where a raw ragdoll's parts do, and a ray picks them", as
   world.run(60)
   guides.update()
   assert.equal(guides.children.length, ragdoll.parts.length, 'a mark a part')
-  guides.children.forEach((mark, k) =>
-    assert.deepEqual([...mark.position.elements], [...ragdoll.parts[k].position.elements]),
-  )
+  assertMarksOnParts(guides, ragdoll)
   // Lying, its head is picked along its own line from beyond its crown, where nothing else stands:
   // straight down at its joint, a ray meets first the cones drawn there.
   const head = ragdoll.part('head')

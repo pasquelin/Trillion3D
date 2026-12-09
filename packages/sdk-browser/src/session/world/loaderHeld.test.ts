@@ -8,9 +8,6 @@
 import '../../wasm/sdkWasm.fixture.ts'
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { readdir, readFile } from 'node:fs/promises'
-import { join, relative } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { headless } from '../../api/headlessFamily.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { createPageCache } from '../../geometry/streaming/pageCache.ts'
@@ -18,22 +15,10 @@ import { heldFolders } from '../../geometry/streaming/heldFolders.ts'
 import { decodingImages } from '../../scene/host/prepared/decodedImages.fixture.ts'
 import { LoadedModel } from './models/loadedModel.ts'
 import { worldModelLoader } from './loader.ts'
-import { Scene, type CompiledInPage } from './scene.ts'
+import { Scene } from './scene.ts'
+import { compiledInPage } from './sceneCache.fixture.ts'
 
 const repository = new URL('../../../../../', import.meta.url)
-
-/** The compiled folder of test scene `scene`, file by file by its path from the folder's root, as
- *  `prepareInBrowser` hands it back. */
-async function compiledInPage(scene: string): Promise<CompiledInPage> {
-  const root = fileURLToPath(new URL(`tests/fixtures/scenes/${scene}/cache/`, repository))
-  const files = new Map<string, Uint8Array>()
-  for (const entry of await readdir(root, { recursive: true, withFileTypes: true })) {
-    if (!entry.isFile()) continue
-    const path = join(entry.parentPath, entry.name)
-    files.set(relative(root, path).split('\\').join('/'), new Uint8Array(await readFile(path)))
-  }
-  return { files, scope: 'full' }
-}
 
 /** A scene whose world reads with `fetch` refused for the test `t`: no read may leave the page. */
 function sceneWithoutNetwork(t: TestContext) {

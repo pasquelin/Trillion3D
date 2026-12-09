@@ -169,11 +169,13 @@ test('check-pr-body: a "Generated with" footer or a tool session link is refused
   )
 })
 
+/** The workflow that runs the body check, as written. */
+const workflow = readFileSync(
+  new URL('../../.github/workflows/pr-body.yml', import.meta.url),
+  'utf8',
+)
+
 test('pr-body.yml gives the check the token that reads the closed issue', () => {
-  const workflow = readFileSync(
-    new URL('../../.github/workflows/pr-body.yml', import.meta.url),
-    'utf8',
-  )
   assert.match(workflow, /^ {2}issues: read$/m)
   assert.match(
     workflow,
@@ -182,10 +184,6 @@ test('pr-body.yml gives the check the token that reads the closed issue', () => 
 })
 
 test('pr-body.yml enforces the commit identity check beside the body check', () => {
-  const workflow = readFileSync(
-    new URL('../../.github/workflows/pr-body.yml', import.meta.url),
-    'utf8',
-  )
   assert.match(workflow, /^ {2}pull-requests: read$/m)
   assert.match(workflow, /PR_NUMBER: \$\{\{ github\.event\.pull_request\.number \}\}/)
   assert.match(workflow, /node scripts\/git\/check-commit-identity\.ts/)

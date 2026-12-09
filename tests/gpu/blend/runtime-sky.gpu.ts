@@ -13,13 +13,12 @@ import {
 } from '../../kit/device/enginePageProof.ts'
 import { GREEN, MAGENTA, type runAfterLamp } from './runtimeSkyPage.ts'
 import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
+import { rgbAt } from '../rgba.fixture.ts'
 
 type Image = { body: Uint8Array; w: number; h: number }
 type Images = Record<'plain' | 'rewritten' | 'moduleMagenta' | 'moduleGreen', Image>
 
-const at = ({ body, w }: Image, x: number, y: number) => [
-  ...body.subarray((y * w + x) * 4, (y * w + x) * 4 + 3),
-]
+const at = ({ body, w }: Image, x: number, y: number) => rgbAt(body, w, x, y)
 const middle = (image: Image) => at(image, image.w >> 1, image.h >> 1)
 /** A floor under the roof reads `what`, less than in the open: it reaches it through the probes. */
 const throughProbes = (roofed: number[], open: number[], what: string) => {

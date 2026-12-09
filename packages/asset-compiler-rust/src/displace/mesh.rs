@@ -150,9 +150,7 @@ impl Soup {
 
     /// The triangle across edge `edge` of `triangle`, none on a border.
     pub(super) fn across(&self, triangle: usize, edge: usize) -> Option<usize> {
-        usize::try_from(self.adjacent[triangle * 3 + edge])
-            .ok()
-            .map(|half| half / 3)
+        self.across_edge(triangle, edge).map(|(across, _)| across)
     }
 
     /// The triangle and the edge across edge `edge` of `triangle`, none on a border.

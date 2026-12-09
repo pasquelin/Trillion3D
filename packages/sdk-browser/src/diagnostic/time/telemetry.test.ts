@@ -84,12 +84,16 @@ test('the frame report diagnoses CPU bound state when cpuFrameMs exceeds budget'
   assert.ok(report.bottleneckMessage.includes('CPU thread choke'))
 })
 
+/** The bottleneck a profiler reports after its one frame `frame`. */
+function bottleneckOf(frame: Partial<FrameMetrics>) {
+  const profiler = new EngineProfiler()
+  profiler.record(frame as FrameMetrics)
+  return profiler.getReport().bottleneck
+}
+
 test('the main thread chokes once it holds the frame past a refresh of a 60 Hz display, the engine one', () => {
-  const bottleneck = (cpuFrameMs: number, refreshes: number) => {
-    const profiler = new EngineProfiler()
-    profiler.record({ cpuFrameMs, rafIntervalMs: refreshes * FALLBACK_REFRESH_MS } as FrameMetrics)
-    return profiler.getReport().bottleneck
-  }
+  const bottleneck = (cpuFrameMs: number, refreshes: number) =>
+    bottleneckOf({ cpuFrameMs, rafIntervalMs: refreshes * FALLBACK_REFRESH_MS })
   assert.equal(bottleneck(16.65, 1), 'healthy', 'within 1000 / 60 ms: no hand-rounded 16.6')
   assert.equal(bottleneck(FALLBACK_REFRESH_MS + 0.01, 2), 'cpu_bound', 'one refresh more: its own')
 })
@@ -128,11 +132,8 @@ test('the profiler reports from its first frame, no code to wait for', () => {
 })
 
 test('with no interval measured yet, a processor past one refresh bounds the frame all the same', () => {
-  const bottleneck = (cpuFrameMs: number, gpuFrameMs: number) => {
-    const profiler = new EngineProfiler()
-    profiler.record({ cpuFrameMs, gpuFrameMs, rafIntervalMs: null } as unknown as FrameMetrics)
-    return profiler.getReport().bottleneck
-  }
+  const bottleneck = (cpuFrameMs: number, gpuFrameMs: number) =>
+    bottleneckOf({ cpuFrameMs, gpuFrameMs, rafIntervalMs: null } as unknown as FrameMetrics)
   assert.equal(bottleneck(2, 60), 'gpu_bound', 'a 60 ms GPU never reads healthy')
   assert.equal(bottleneck(60, 2), 'cpu_bound')
   assert.equal(bottleneck(2, 3), 'healthy', 'both inside the refresh')

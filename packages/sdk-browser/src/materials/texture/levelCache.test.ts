@@ -15,7 +15,7 @@ import { tilesAt } from './tiles.ts'
 import { createPageCache, type PageCache } from '../../geometry/streaming/pageCache.ts'
 import { manifestTableBytes } from '../../geometry/streaming/manifestTables.ts'
 import { createPageStreamer } from '../../geometry/streaming/pageStreamer.ts'
-import { servedPages } from '../../geometry/streaming/servedPages.fixture.ts'
+import { rangeAnswer, servedPages } from '../../geometry/streaming/servedPages.fixture.ts'
 import { retained } from '../../geometry/streaming/retained.fixture.ts'
 import { worldBudget, worldPools } from '../../session/world/budget.ts'
 import { DEFAULT_PHYSICS_BUDGET } from '../../../../sdk-core/src/physics/index.ts'
@@ -44,10 +44,7 @@ function session(cache: PageCache, key = 'k1', side = 1024, rgba = false) {
   const { file } = tiledLevelFile(side, side)
   globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
     fetched.push(String(url))
-    const range = new Headers(init?.headers).get('range')
-    if (!range) return new Response(file)
-    const [from, to] = range.slice(6).split('-').map(Number)
-    return new Response(file.slice(from, to + 1), { status: 206 })
+    return rangeAnswer(file, new Headers(init?.headers).get('range'))
   }) as typeof fetch
   const levels = heldLevelsOf(createTextureLevelReader({ textures, key }, BASE, cache)!)
   /** Asks tile (0, 0) of `level`, and waits for what it read. */

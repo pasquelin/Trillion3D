@@ -82,25 +82,7 @@ fn a_view_never_reads_past_the_end_of_its_block() {
 // single object of a million faces posed that million before stopping.
 #[test]
 fn a_raised_token_stops_a_mesh_before_its_last_face() {
-    let geometry = Geometry {
-        positions: vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0],
-        corners: vec![0, 1, 2],
-        offsets: vec![0, 3],
-        uv: Vec::new(),
-        material: vec![0],
-        sharp: vec![true],
-        sharp_corners: Vec::new(),
-    };
-    let normals = computed_normals(&geometry).normals;
-    let mut out = Out::default();
-    let refusal = build::mesh_json(
-        &geometry,
-        &normals,
-        &[None],
-        "M",
-        &mut out,
-        &AtomicBool::new(true),
-    )
-    .expect_err("the mesh was expected to be abandoned");
+    let (mesh, _) = one_face_mesh(TRIANGLE.to_vec(), Vec::new(), "M", true);
+    let refusal = mesh.expect_err("the mesh was expected to be abandoned");
     assert_eq!(refusal.code, "CANCELLED");
 }

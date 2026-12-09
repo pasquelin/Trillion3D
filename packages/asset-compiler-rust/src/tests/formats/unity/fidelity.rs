@@ -3,7 +3,7 @@
 //! at, a material's alpha mode, and the sixty-four-bit `fileID` that names a mesh.
 //!
 //! The driver's golden is in `golden.rs`, its refusals in `driver.rs`.
-use super::project::{cube, instance_of, material_named, node_named, white_mat, UnityProject};
+use super::project::{cube, instance_of, node_named, white_mat, UnityProject};
 use super::*;
 
 /// GUID of each case's model, and that of the scene that cites it.
@@ -132,14 +132,14 @@ fn a_material_that_is_both_transparent_and_cut_out_stays_blended() {
     ));
     let run = project.compile("unity-alpha");
     let (manifest, gltf) = run.prepared("unity");
-    let fondu = material_named(&gltf, "Melange");
+    let fondu = material(&gltf, "Melange");
     assert_eq!(fondu["alphaMode"], "BLEND", "transparent wins over cutout");
     assert_eq!(
         fondu["alphaCutoff"],
         Value::Null,
         "glTF does not cut out a blended material"
     );
-    let masque = material_named(&gltf, "Decoupe");
+    let masque = material(&gltf, "Decoupe");
     assert_eq!(masque["alphaMode"], "MASK", "cutout alone stays masked");
     assert_eq!(masque["alphaCutoff"], 0.25);
     assert_eq!(manifest["unsupported"]["unity-material-clip-and-blend"], 1);

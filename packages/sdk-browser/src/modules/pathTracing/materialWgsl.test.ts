@@ -2,7 +2,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  hemisphere,
+  albedo,
+  eachDrawn,
   material,
   surface,
   type Vec3,
@@ -45,20 +46,16 @@ test('a light’s share of the diffuse lobe scales it', () => {
 })
 
 test('a smooth mirror-like metal keeps (about) all it receives, a rough one too: the lobes, with the energy restored, integrate to one', () => {
-  const { ptPrepareBsdf, ptEvalMaterial } = material()
+  const m = material()
   for (const roughness of [0.3, 0.6, 0.9]) {
     const s = surface(0, 1, roughness)
-    const b = ptPrepareBsdf(s, [0.0, 0.0, 1.0])
-    const albedo = hemisphere((l) => {
-      const e = ptEvalMaterial(s, b, l, [1, 1])
-      return e.weight[0] * e.pdf
-    })
-    assert.ok(albedo > 0.85 && albedo < 1.05, `roughness ${roughness}: ${albedo}`)
+    const sent = albedo(m, s, m.ptPrepareBsdf(s, [0.0, 0.0, 1.0]))
+    assert.ok(sent > 0.85 && sent < 1.05, `roughness ${roughness}: ${sent}`)
   }
 })
 
 test('a surface never sends back more than it receives', () => {
-  const { ptPrepareBsdf, ptEvalMaterial } = material()
+  const m = material()
   for (const [diffuse, f0, roughness] of [
     [0.9, 0.04, 0.5],
     [1, 0.08, 0.2],
@@ -70,38 +67,22 @@ test('a surface never sends back more than it receives', () => {
       [0.6, 0, 0.8],
       [0.9, 0, Math.sqrt(1 - 0.81)],
     ] as Vec3[]) {
-      const b = ptPrepareBsdf(s, v)
-      const albedo = hemisphere((l) => {
-        const e = ptEvalMaterial(s, b, l, [1, 1])
-        return e.weight[0] * e.pdf
-      })
-      assert.ok(albedo <= 1.02, `${diffuse} ${f0} ${roughness} ${v}: ${albedo}`)
+      const sent = albedo(m, s, m.ptPrepareBsdf(s, v))
+      assert.ok(sent <= 1.02, `${diffuse} ${f0} ${roughness} ${v}: ${sent}`)
     }
   }
 })
 
 test('a direction drawn from the surface has the density the evaluation gives it, and the mean of the weights drawn is the albedo the evaluation integrates to', () => {
-  const { ptPrepareBsdf, ptEvalMaterial, ptSampleMaterial } = material()
+  const m = material()
   const s = surface(0.6, 0.04, 0.5)
-  const b = ptPrepareBsdf(s, [0.3, 0.1, Math.sqrt(1 - 0.1)])
-  const albedo = hemisphere((l) => {
-    const e = ptEvalMaterial(s, b, l, [1, 1])
-    return e.weight[0] * e.pdf
-  })
+  const b = m.ptPrepareBsdf(s, [0.3, 0.1, Math.sqrt(1 - 0.1)])
+  const sent = albedo(m, s, b)
   let total = 0
   const n = 48
-  for (let i = 0; i < n; i++)
-    for (let j = 0; j < n; j++)
-      for (const k of [0.2, 0.7]) {
-        const sample = ptSampleMaterial(s, b, [(i + 0.5) / n, (j + 0.5) / n, k])
-        if (sample.pdf > 0) {
-          total += sample.weight[0]
-          const evaluated = ptEvalMaterial(s, b, sample.direction, [1, 1])
-          assert.ok(Math.abs(evaluated.pdf - sample.pdf) <= sample.pdf * 1e-3)
-        }
-      }
+  eachDrawn(m, s, b, [n, [0.2, 0.7], 1e-3], (sample) => (total += sample.weight[0]))
   const mean = total / (n * n * 2)
-  assert.ok(Math.abs(mean - albedo) < 0.05 * albedo, `${mean} against ${albedo}`)
+  assert.ok(Math.abs(mean - sent) < 0.05 * sent, `${mean} against ${sent}`)
 })
 
 test('a cloth’s fuzz takes a share of the lobes by its colour, and the lobes under it keep what it leaves', () => {
@@ -117,18 +98,14 @@ test('a cloth’s fuzz takes a share of the lobes by its colour, and the lobes u
 })
 
 test('a cloth never sends back more than it receives, fuzz included', () => {
-  const { ptPrepareBsdf, ptEvalMaterial } = material()
+  const m = material()
   const s = { ...surface(0.7, 0.04, 0.6), fuzz: 1, fuzzColor: [1, 1, 1] as Vec3 }
   for (const v of [
     [0, 0, 1],
     [0.6, 0, 0.8],
   ] as Vec3[]) {
-    const b = ptPrepareBsdf(s, v)
-    const albedo = hemisphere((l) => {
-      const e = ptEvalMaterial(s, b, l, [1, 1])
-      return e.weight[0] * e.pdf
-    })
-    assert.ok(albedo <= 1.05 && albedo > 0.5, `${v}: ${albedo}`)
+    const sent = albedo(m, s, m.ptPrepareBsdf(s, v))
+    assert.ok(sent <= 1.05 && sent > 0.5, `${v}: ${sent}`)
   }
 })
 
@@ -140,26 +117,17 @@ test('a surface picked among others carries the weight of the pick', () => {
 })
 
 test('a two-sided leaf sends light through: the evaluation of the far side has the density the sample gives, and the transmitted share of the albedo is its colour', () => {
-  const { ptPrepareBsdf, ptSampleMaterial, ptEvalMaterial } = material()
+  const m = material()
   const s = { ...surface(0.3, 0, 1), transmit: [0.5, 0.5, 0.5] as Vec3 }
-  const b = ptPrepareBsdf(s, [0, 0, 1])
+  const b = m.ptPrepareBsdf(s, [0, 0, 1])
   assert.ok(Math.abs((b as Bsdf & { transmitProb: number }).transmitProb - 0.625) < 1e-6)
   let through = 0
   let front = 0
   const n = 48
-  for (let i = 0; i < n; i++)
-    for (let j = 0; j < n; j++)
-      for (const k of [0.2, 0.7]) {
-        const sample = ptSampleMaterial(s, b, [(i + 0.5) / n, (j + 0.5) / n, k])
-        if (!(sample.pdf > 0)) continue
-        const evaluated = ptEvalMaterial(s, b, sample.direction, [1, 1])
-        assert.ok(
-          Math.abs(evaluated.pdf - sample.pdf) <= sample.pdf * 1e-3,
-          `${evaluated.pdf} ${sample.pdf}`,
-        )
-        if (sample.direction[2] < 0) through += sample.weight[0]
-        else front += sample.weight[0]
-      }
+  eachDrawn(m, s, b, [n, [0.2, 0.7], 1e-3], (sample) => {
+    if (sample.direction[2] < 0) through += sample.weight[0]
+    else front += sample.weight[0]
+  })
   assert.ok(Math.abs(through / (n * n * 2) - 0.5) < 0.03, String(through / (n * n * 2)))
   assert.ok(Math.abs(front / (n * n * 2) - 0.3) < 0.03, String(front / (n * n * 2)))
 })

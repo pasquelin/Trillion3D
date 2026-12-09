@@ -53,16 +53,23 @@ test('a module set to a new fixed step steps as one made at it, bit for bit', as
   assert.notDeepEqual(await driven(1 / 60), made, 'the step matters to the scene')
 })
 
-test('a volume set to a coarser step is held to what its skin holds there, as one made at it', async () => {
-  const made = await driven(1 / 30)
-  assert.deepEqual(await driven(1 / 60, 1 / 30), made)
-})
-
-test('a volume set to a finer step holds the pressure it asks again, as one made at it', async () => {
-  // Made at 1/30 its skin held it near 9 Pa; at 1/60 it holds the 31 asked.
-  const made = await driven(1 / 60)
-  assert.deepEqual(await driven(1 / 30, 1 / 60), made)
-})
+// Made at 1/30 a volume's skin held it near 9 Pa; at 1/60 it holds the 31 asked.
+for (const [title, from, to] of [
+  [
+    'a volume set to a coarser step is held to what its skin holds there, as one made at it',
+    1 / 60,
+    1 / 30,
+  ],
+  [
+    'a volume set to a finer step holds the pressure it asks again, as one made at it',
+    1 / 30,
+    1 / 60,
+  ],
+] as const)
+  test(title, async () => {
+    const made = await driven(to)
+    assert.deepEqual(await driven(from, to), made)
+  })
 
 test('a fixed step the module cannot take is refused, nothing changed: a fall goes on at its own', async () => {
   /** A cube let fall from 3 m, `wrong` steps written before its first step: where it fell to. */

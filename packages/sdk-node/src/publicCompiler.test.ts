@@ -20,6 +20,27 @@ async function fakeCompiler(root: string, body: string): Promise<string> {
   await chmod(executable, 0o755)
   return executable
 }
+/** `run` in a temporary folder of its own named from `prefix`, removed after whatever it did. */
+async function inFolder(prefix: string, run: (root: string) => Promise<void>) {
+  const root = await mkdtemp(join(tmpdir(), prefix))
+  try {
+    await run(root)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+}
+/** `prepare` of a slice by the stand-in running `body`, refused with an error naming `code`. */
+const preparedRefusing = (body: string, code: string) =>
+  inFolder('trillion3d-refused-', async (root) => {
+    const executable = await fakeCompiler(root, body)
+    await assert.rejects(
+      prepare(join(root, 'in'), join(root, 'out'), 'slice', 1, {
+        executable,
+        resourceBaseUrl: '/assets/',
+      }),
+      (error) => String(error).includes(code),
+    )
+  })
 /** The cache the stand-in names, `k1` of both scopes: a paged manifest of seven triangles. */
 async function writeCache(output: string) {
   const seven = { ...manifest(), selectedTriangles: 7, primitives: [] }
@@ -34,9 +55,8 @@ process.stderr.write(JSON.stringify({event:'progress',job:'job',phase:'import',c
 process.stderr.write(JSON.stringify({event:'complete',job:'job'})+'\\n');
 process.stdout.write(JSON.stringify({status:'ready',key:'k1',scope,url:'k1/clusters.json',pointer:path.join(output,'native',scope,'manifest.json'),cache:output})+'\\n');
 `
-test('prepare relays events, reads the pointer from stdout and the manifest from disk', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'trillion3d-prepare-'))
-  try {
+test('prepare relays events, reads the pointer from stdout and the manifest from disk', () =>
+  inFolder('trillion3d-prepare-', async (root) => {
     const executable = await fakeCompiler(root, readyCompiler)
     await writeCache(join(root, 'out'))
     const events: string[] = []
@@ -50,10 +70,7 @@ test('prepare relays events, reads the pointer from stdout and the manifest from
     assert.equal(result.selectedTriangles, 7)
     assert.equal(result.url, 'k1/clusters.json')
     assert.equal(result.cache, join(root, 'out'))
-  } finally {
-    await rm(root, { recursive: true, force: true })
-  }
-})
+  }))
 /** A node list as the compiler prints it: a group, an object whose settings read, and one whose own
  *  `extras` setting does not. */
 const listed: CompiledNodeList = {
@@ -99,9 +116,8 @@ const listed: CompiledNodeList = {
 // the job's object settings, in a temporary cache it removes when none is named, and hands back the
 // tree the compiler printed — each node's mesh, materials, `extras` and settings, or the refusal of
 // its settings —; a refusal of the list rejects with its code.
-test('listNodes asks the compiler for the tree and hands it back, its scratch cache removed', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'trillion3d-list-'))
-  try {
+test('listNodes asks the compiler for the tree and hands it back, its scratch cache removed', () =>
+  inFolder('trillion3d-list-', async (root) => {
     const listing = `
 const [flag,input,cache]=process.argv.slice(2);
 const fs=require('node:fs');
@@ -124,13 +140,9 @@ process.stdout.write(${JSON.stringify(JSON.stringify(listed))}+'\\n');
       listNodes(join(root, 'bad'), join(root, 'cache'), { executable }),
       (error: Error & { code?: string }) => error.code === 'UNSUPPORTED_EXTENSION',
     )
-  } finally {
-    await rm(root, { recursive: true, force: true })
-  }
-})
-test('compilation job progress always has a phase, including compiler lifecycle events', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'trillion3d-job-progress-'))
-  try {
+  }))
+test('compilation job progress always has a phase, including compiler lifecycle events', () =>
+  inFolder('trillion3d-job-progress-', async (root) => {
     const executable = await fakeCompiler(root, readyCompiler)
     await writeCache(join(root, 'out'))
     const phases: string[] = []
@@ -143,49 +155,19 @@ test('compilation job progress always has a phase, including compiler lifecycle 
     })
     await job.promise
     assert.deepEqual(phases, ['accepted', 'import', 'complete', 'complete'])
-  } finally {
-    await rm(root, { recursive: true, force: true })
-  }
-})
-test('prepare reports the compiler error code instead of a generic exit code', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'trillion3d-error-'))
-  try {
-    const executable = await fakeCompiler(
-      root,
-      `process.stderr.write(JSON.stringify({event:'error',status:'error',job:'job',code:'IMPORT_EMPTY',message:'x'})+'\\n');process.stdout.write(JSON.stringify({status:'error',code:'IMPORT_EMPTY',message:'x'})+'\\n');process.exit(2);`,
-    )
-    await assert.rejects(
-      prepare(join(root, 'in'), join(root, 'out'), 'slice', 1, {
-        executable,
-        resourceBaseUrl: '/assets/',
-      }),
-      (error) => String(error).includes('IMPORT_EMPTY'),
-    )
-  } finally {
-    await rm(root, { recursive: true, force: true })
-  }
-})
-test('prepare rejects a compiler line that never ends', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'trillion3d-line-'))
-  try {
-    const executable = await fakeCompiler(
-      root,
-      `process.stderr.write('x'.repeat(${COMPILER_LINE_LIMIT}+1));`,
-    )
-    await assert.rejects(
-      prepare(join(root, 'in'), join(root, 'out'), 'slice', 1, {
-        executable,
-        resourceBaseUrl: '/assets/',
-      }),
-      (error) => String(error).includes('COMPILER_LINE_LIMIT'),
-    )
-  } finally {
-    await rm(root, { recursive: true, force: true })
-  }
-})
-test('prepare writes a cancel line on stdin when the signal aborts, then kills after the grace period', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'trillion3d-cancel-'))
-  try {
+  }))
+test('prepare reports the compiler error code instead of a generic exit code', () =>
+  preparedRefusing(
+    `process.stderr.write(JSON.stringify({event:'error',status:'error',job:'job',code:'IMPORT_EMPTY',message:'x'})+'\\n');process.stdout.write(JSON.stringify({status:'error',code:'IMPORT_EMPTY',message:'x'})+'\\n');process.exit(2);`,
+    'IMPORT_EMPTY',
+  ))
+test('prepare rejects a compiler line that never ends', () =>
+  preparedRefusing(
+    `process.stderr.write('x'.repeat(${COMPILER_LINE_LIMIT}+1));`,
+    'COMPILER_LINE_LIMIT',
+  ))
+test('prepare writes a cancel line on stdin when the signal aborts, then kills after the grace period', () =>
+  inFolder('trillion3d-cancel-', async (root) => {
     const seen = join(root, 'stdin.txt')
     const executable = await fakeCompiler(
       root,
@@ -202,13 +184,9 @@ test('prepare writes a cancel line on stdin when the signal aborts, then kills a
     })
     await assert.rejects(promise, (error) => String(error).includes('CANCELLED'))
     assert.equal((await readFile(seen, 'utf8')).trim(), '{"cancel":"*"}')
-  } finally {
-    await rm(root, { recursive: true, force: true })
-  }
-})
-test('prepareMany hands the compiler one batch file and returns its summary', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'trillion3d-batch-'))
-  try {
+  }))
+test('prepareMany hands the compiler one batch file and returns its summary', () =>
+  inFolder('trillion3d-batch-', async (root) => {
     const executable = await fakeCompiler(
       root,
       `
@@ -231,7 +209,4 @@ process.stdout.write(JSON.stringify({status:'ready',completed:spec.jobs.length,f
     // it, since callers of the typed API never need to read it back.
     assert.equal((summary as BatchSummary & { workers: number }).workers, 2)
     assert.equal(summary.jobs.length, 2)
-  } finally {
-    await rm(root, { recursive: true, force: true })
-  }
-})
+  }))

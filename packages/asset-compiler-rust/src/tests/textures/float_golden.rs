@@ -12,19 +12,15 @@ use super::*;
 #[test]
 fn a_float_texture_is_baked_in_half_floats_rather_than_reduced_to_eight_bits() {
     for format in ["exr", "hdr"] {
-        let fixture_dir = golden_dir(format);
-        let run = compile_golden(&fixture_dir, "scene");
-        assert_eq!(
-            float_digest(&run),
-            golden_expected(&fixture_dir),
-            "fixture {format}: compiled output diverges from expected.json"
-        );
+        let dir = golden_dir(format);
+        assert_golden(&dir, float_digest(&dir));
     }
 }
 
-/// Golden comparison: image contract binary publishes, driver claiming
-/// texture, preview report — the baked levels —, and scene.
-fn float_digest(run: &GoldenRun) -> Value {
+/// Golden comparison of the scene in `dir`, compiled: image contract binary publishes, driver
+/// claiming texture, preview report — the baked levels —, and scene.
+fn float_digest(dir: &Path) -> Value {
+    let run = compile_golden(dir, "scene");
     json!({
       "imageContract": plugins::image::VERSION,
       "report": run.result["texturePreviews"],
@@ -45,7 +41,6 @@ fn float_digest(run: &GoldenRun) -> Value {
 fn regenerate_the_float_fixtures() {
     for format in ["exr", "hdr"] {
         let dir = golden_dir(format);
-        let run = compile_golden(&dir, "scene");
-        write_expected(&dir, float_digest(&run), "", "");
+        write_expected(&dir, float_digest(&dir), "", "");
     }
 }

@@ -8,12 +8,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { type Stored, temporalPixelOf } from './temporalPixel.fixture.ts'
-import { hitScope, orthoView, runScope } from './temporalRun.fixture.ts'
-import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
+import { hitScope, mostImages, orthoView, runScope } from './temporalRun.fixture.ts'
 import { wgslF32 } from '../../../../math/src/wgsl/number.ts'
 import { REFLECTION_CONSTANTS } from '../../lighting/reflections/constants.ts'
-import { REFLECTION_TEMPORAL_WGSL } from './temporalWgsl.ts'
+import { near } from '../../../../math/src/float/near.fixture.ts'
 
 /** The depth of the mirror, a plane z = 0 facing +z, in the last view. */
 const DEPTH = 10
@@ -42,17 +40,12 @@ function stored({
   moved = false,
   texel = [0.45, 1, 0, 11, DEPTH, true],
 }: Run): Stored {
-  const HISTORY = {}
   return temporalPixelOf(rough, {
-    ...runScope(HISTORY, orthoView(moved, DEPTH), word),
-    textureLoad: (texture: object) => (texture === HISTORY ? texel : [0, 0, 0, 0]),
+    ...runScope(texel, orthoView(moved, DEPTH), { word }),
     ...hitScope(STILL),
     freshMoves: () => fresh,
   })
 }
-
-const near = (a: number, b: number, what: string) =>
-  assert.ok(Math.abs(a - b) < 1e-9, `${what}: ${a} against ${b}`)
 
 /** Half a mirror's roughness as the program declares it (`REFLECTION_CONSTANTS_WGSL`: the nine digits that name the f32 of 0.05,
  *  `0.0500000007`, which the runner reads as that decimal): the f32 the device holds for 0.025, exactly half the device's threshold
@@ -89,14 +82,8 @@ test('the image after a mover stops reads its reflection in a true mirror as at 
 })
 
 test('the images a history holds at most: a mirror’s mover’s light its own image at full resolution, a block of pixels a ray the setting’s whatever its light', () => {
-  const most = (rough: number, mover: boolean, block: number[]) =>
-    shaderRun<{ temporalMostImages: (rough: number, still: boolean, mover: boolean) => number }>(
-      wgslModule(REFLECTION_TEMPORAL_WGSL),
-      ['temporalMostImages'],
-      { reflectionView: { denoise: [12, 1, 0.03, 10] }, reflectionBlock: () => block },
-    ).temporalMostImages(rough, false, mover)
-  assert.equal(most(0, true, [1, 1]), 1)
-  assert.equal(most(0, false, [1, 1]), 2, 'the short law')
-  assert.equal(most(0, true, [2, 2]), 12, 'a block of 2 × 2 pixels')
-  assert.equal(most(Math.fround(0.05), true, [1, 1]), 12, 'the mirror’s roughness')
+  assert.equal(mostImages(0, [1, 1], false, true), 1)
+  assert.equal(mostImages(0, [1, 1], false, false), 2, 'the short law')
+  assert.equal(mostImages(0, [2, 2], false, true), 12, 'a block of 2 × 2 pixels')
+  assert.equal(mostImages(Math.fround(0.05), [1, 1], false, true), 12, 'the mirror’s roughness')
 })

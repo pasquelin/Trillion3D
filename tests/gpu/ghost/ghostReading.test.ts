@@ -18,10 +18,10 @@ import {
 } from './ghostReading.ts'
 import { residueLevels, toleranceOf } from './tolerance.ts'
 import { coverAges, MOVER, ROOM, WAKE } from './wake.ts'
+import { opaque } from '../rgba.fixture.ts'
 
 /** Pixels, RGBA, each `[r, g, b]`. */
-const image = (...pixels: [number, number, number][]) =>
-  Uint8Array.from(pixels.flatMap((rgb) => [...rgb, 255]))
+const image = opaque
 
 const GREEN = [-0.5, 1, -0.5] as const
 

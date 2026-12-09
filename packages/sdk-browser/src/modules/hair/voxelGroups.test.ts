@@ -14,25 +14,15 @@ import {
   type HairVoxelState,
 } from './voxelPass.ts'
 import { macroGroups, settings } from './voxelFrame.fixture.ts'
+import { boundFor } from './boundGroup.fixture.ts'
 
 const fail = (error: unknown) => {
   throw error
 }
 
-/** The buffers `group` binds, in the order of its entries. */
-const buffersOf = (group: unknown) =>
-  [...(group as GPUBindGroupDescriptor).entries].map(
-    (entry) => (entry.resource as GPUBufferBinding).buffer,
-  )
-
-/** The buffers of the group set for the pipeline of `entryPoint` in a compute pass's `commands`. */
-function boundFor(commands: PassCommands, entryPoint: string) {
-  let current: string | undefined
-  for (const [name, args] of commands)
-    if (name === 'setPipeline') current = (args[0] as { entryPoint?: string }).entryPoint
-    else if (name === 'setBindGroup' && current === entryPoint) return buffersOf(args[1])
-  return assert.fail(`no group set for ${entryPoint}`)
-}
+/** The buffers the group set for the pipeline of `entryPoint` in `commands` binds, in order. */
+const buffersFor = (commands: PassCommands, entryPoint: string) =>
+  boundFor(commands, entryPoint).map((resource) => (resource as GPUBufferBinding).buffer)
 
 test("after the instances' count changed, the pass that marks their pages valid binds the bounds made for that count", async () => {
   const gpu = fakeDevice()
@@ -67,10 +57,10 @@ test("after the instances' count changed, the pass that marks their pages valid 
     return assert.fail('the voxelization never compiled')
   }
   const before = boundsOf(2)
-  const first = boundFor(await voxelized(state, before), 'hairVoxelMarkValid')
+  const first = buffersFor(await voxelized(state, before), 'hairVoxelMarkValid')
   assert.ok(first.includes(before.groupAabb), 'the first image binds the bounds it was given')
   const after = boundsOf(5)
-  const bound = boundFor(await voxelized(state, after), 'hairVoxelMarkValid')
+  const bound = buffersFor(await voxelized(state, after), 'hairVoxelMarkValid')
   for (const name of ['groupAabb', 'entries', 'registered'] as const) {
     assert.ok(bound.includes(after[name]), `the new bounds' ${name} bound`)
     assert.ok(!bound.includes(before[name]), `the old bounds' ${name} no more`)

@@ -2,7 +2,7 @@
 // as a read while it runs does, is written back as read and is built at the module's start — once
 // the read adds it, its body and the read's volumes following —; a declared terrain leaves its
 // world as a terrain does, and a read again ends the terrains it takes out.
-import test from 'node:test'
+import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { WaterExclusionVolume } from '../../../../sdk-core/src/world/object/waterExclusionVolume.ts'
@@ -126,19 +126,30 @@ test('a terrain declared while it is off leaves with a read that fails and with 
   ;(reader.scene.children[0] as Terrain).dispose()
 })
 
+/** `reader`'s scene reading `saved`, the load of its model held open until `arrive`: returned once
+ *  the load is asked (`asked`), the read under way (`reading`). */
+async function heldRead(
+  t: TestContext,
+  reader: ReturnType<typeof moduleWorld>,
+  saved: ReturnType<typeof savedLand>,
+) {
+  let arrive = () => {}
+  const late = () => new Promise((wake) => (arrive = () => wake(new Group())))
+  const asked = t.mock.method(reader.scene, 'load', late as never)
+  const reading = reader.scene.fromJSON(saved)
+  for (let k = 0; k < 100 && !asked.mock.callCount(); k++)
+    await new Promise((wake) => setImmediate(wake))
+  return { asked, reading, arrive: () => arrive() }
+}
+
 test('a terrain declared by a read still under way as its module starts is built once the read adds it', async (t) => {
   const saved = savedLand()
   // The group a model the test lets arrive: the read adds its nodes once it has.
   Object.assign(saved.children[1], { kind: 'model', model: { url: 'late.json' } })
   const reader = moduleWorld()
   reader.modules.page.set('terrain', false)
-  let arrive = () => {}
-  const late = () => new Promise((wake) => (arrive = () => wake(new Group())))
-  const asked = t.mock.method(reader.scene, 'load', late as never)
-  const reading = reader.scene.fromJSON(saved)
   // The terrain declared before the model is asked.
-  for (let k = 0; k < 100 && !asked.mock.callCount(); k++)
-    await new Promise((wake) => setImmediate(wake))
+  const { asked, reading, arrive } = await heldRead(t, reader, saved)
   assert.equal(asked.mock.callCount(), 1, 'the read under way')
   reader.modules.page.set('terrain', true)
   // The family arrives before the read adds the terrain.
@@ -211,12 +222,7 @@ test('a terrain declared, then built while a read again is under way, leaves wit
   // A scene of one model, whose load the test holds open.
   const next = savedLand()
   next.children = [Object.assign(next.children[1], { kind: 'model', model: { url: 'b.json' } })]
-  let arrive = () => {}
-  const late = () => new Promise((wake) => (arrive = () => wake(new Group())))
-  const asked = t.mock.method(reader.scene, 'load', late as never)
-  const reading = reader.scene.fromJSON(next)
-  for (let k = 0; k < 100 && !asked.mock.callCount(); k++)
-    await new Promise((wake) => setImmediate(wake))
+  const { reading, arrive } = await heldRead(t, reader, next)
   reader.modules.page.set('terrain', true)
   await new Promise((wake) => setImmediate(wake))
   const land = reader.scene.children[0] as Terrain
