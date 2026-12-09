@@ -4,6 +4,7 @@ import { uniformBlock } from '../../gpu/core/uniformBlock.ts'
 import { groupFor } from '../../gpu/bind/cachedGroup.ts'
 import { namedGroups } from '../../gpu/core/encoderUniforms.ts'
 import { commitOnSubmit, retire } from '../../gpu/core/frameRetire.ts'
+import { attachmentTexture } from '../../gpu/core/attachmentTexture.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import type { ResolvedPlanarReflection } from '../../../../sdk-core/src/scene/planarReflection/contracts.ts'
 import {
@@ -116,14 +117,15 @@ const landedOf = <P>(pipeline: PreparedPipeline<P>) => (pipeline.ready ? pipelin
 function imageOf(device: GPUDevice, gpu: PlanarGpu, width: number, height: number) {
   if (gpu.image?.size[0] === width && gpu.image.size[1] === height) return gpu.image
   if (gpu.image) retire(device, gpu.image.texture)
-  const texture = device.createTexture({
-    label: 'Trillion3D planar reflection image',
-    size: [width, height],
-    format: HDR_FORMAT,
-    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-  })
+  const { texture, view } = attachmentTexture(
+    device,
+    'Trillion3D planar reflection image',
+    HDR_FORMAT,
+    width,
+    height,
+  )
   gpu.drawn = false
-  return (gpu.image = { texture, view: texture.createView(), size: [width, height] })
+  return (gpu.image = { texture, view, size: [width, height] })
 }
 
 /**
