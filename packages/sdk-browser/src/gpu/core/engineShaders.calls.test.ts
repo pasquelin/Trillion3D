@@ -43,9 +43,9 @@ const pathOf = (href: string) => href.slice(SOURCE.href.length)
  *  layout, and every generator they import must be. The page's compiler compiles the WGSL its
  *  module hands it, the native compiler's, which naga validates in the compiler's own tests
  *  (`asset-compiler-rust`). A graph's preview compiles the program `previewProgram` builds for its
- *  node (`engineShaders.preview.fixture.ts`). The sampled lights' stage maker (`stageMaker.ts`)
- *  compiles the texts its returned maker is handed. A function that compiles a text it is handed
- *  as a parameter needs no place here: it is a way, read at its calls. */
+ *  node (`engineShaders.preview.fixture.ts`). A function that compiles a text it is handed as a
+ *  parameter, or returns one that does (`stageMakerOf`), needs no place here: it is a way, read at
+ *  its calls. */
 const HANDED_IN = new Set([
   'gpu/core/shaderModule.ts',
   'compiler/wasi/gpuHost.ts',
@@ -87,13 +87,6 @@ const HANDED_IN = new Set([
   'modules/shadows/pagedShadow/render/renderPipes.ts',
   'modules/displacement/shadows/shadowPrograms.ts',
   'modules/particles/gpu/particleStep.ts',
-  'modules/sampledLights/stageMaker.ts',
-])
-/** The files that hand texts to a maker value (`stageMakerOf`'s), which the reader does not follow
- *  to its calls: every generator they import must be on the list, their other calls read as any. */
-const FEEDS_A_MAKER = new Set([
-  'modules/sampledLights/sampledLights.ts',
-  'modules/sampledLights/kitStages.ts',
 ])
 
 test('the list holds the text of every call that compiles a module', () => {
@@ -104,13 +97,12 @@ test('the list holds the text of every call that compiles a module', () => {
   for (const file of FILES) {
     const path = pathOf(file),
       text = read(file)
-    const handedIn = HANDED_IN.has(path)
-    if (handedIn || FEEDS_A_MAKER.has(path)) {
+    if (HANDED_IN.has(path)) {
       // Its texts come from generators: each one it imports from a WGSL module is on the list.
       for (const [, list] of text.matchAll(/import\s*\{([^}]*)\}\s*from\s*'[^']*Wgsl\.ts'/g))
         for (const name of list.match(/\w+(?:Wgsl|_WGSL|Kernels)\b/g) ?? [])
           if (!LISTED.has(reader.bindingOf(file, name))) unlisted.push(`${path}: ${name}`)
-      if (handedIn) continue
+      continue
     }
     for (const call of reader.callsOf(file, WAYS)) {
       const handed = textOf(call)
@@ -174,6 +166,8 @@ test('the engine’s ways to compile are its helpers handed a text, each read at
   // A helper handed the program that builds its text, and a pass's own wrapper.
   assert.deepEqual(way('lighting/rays/sceneTrace/sceneMaskStage.ts', 'sceneMaskStageOf'), [2, 3])
   assert.deepEqual(way('modules/hair/voxelPass.ts', 'kernel'), [1, 0])
+  // A maker of a way, read at the calls of what it makes (`stage(…)` in `sampledLights.ts`).
+  assert.deepEqual(way('modules/sampledLights/stageMaker.ts', 'stageMakerOf'), [1, 2])
 })
 
 test('a function handed the text it compiles is a way, its calls read by binding, value and entry', () => {
@@ -182,6 +176,10 @@ test('a function handed the text it compiles is a way, its calls read by binding
       'file:///s/kit.ts',
       'export const kernel = (label: string, code: string, entry: string) =>\n  device.createShaderModule({ label, code })',
     ],
+    [
+      'file:///s/maker.ts',
+      "import { kernel } from './kit.ts'\nexport type Maker = (code: string, entry: string) => void\nexport const makerOf = (device: D): Maker => (code, entry) => kernel('m', code, entry)",
+    ],
     ['file:///s/aWgsl.ts', "export const A_WGSL = `fn main(){}`\nexport const ENTRY = 'main'"],
     ['file:///s/again.ts', "export { A_WGSL as AGAIN_WGSL } from './aWgsl.ts'"],
     [
@@ -189,12 +187,16 @@ test('a function handed the text it compiles is a way, its calls read by binding
       `import { kernel as k } from './kit.ts'
 import { A_WGSL, ENTRY } from './aWgsl.ts'
 import { AGAIN_WGSL } from './again.ts'
+import { makerOf, type Maker } from './maker.ts'
 const B_WGSL = \`fn main(){}\`
 const code = AGAIN_WGSL
 // k('a comment', GONE, 'x')
 export const a = k('a', A_WGSL, ENTRY)
 export const b = k('b', code, ['main', ENTRY])
 export const c = k(\`c \${B_WGSL}\`, B_WGSL, 'main')
+const make = makerOf(device)
+export const e = make(A_WGSL, ENTRY)
+export const f = (made: Maker) => made(B_WGSL, 'main')
 export const d = k('d', [`,
     ],
     ['file:///s/list.fixture.ts', "import { A_WGSL } from './aWgsl.ts'"],
@@ -206,11 +208,13 @@ export const d = k('d', [`,
     [
       ['.createShaderModule', 0, undefined],
       ['kernel@file:///s/kit.ts', 1, 2],
+      ['makerOf@file:///s/maker.ts', 0, 1],
     ],
   )
   const pass = 'file:///s/pass.ts'
   const calls = own.callsOf(pass, ways)
-  assert.deepEqual(calls.map(textOf), ['A_WGSL', 'code', 'B_WGSL', undefined])
+  // A maker's calls are those of what it makes: by the name it is assigned, or by its type.
+  assert.deepEqual(calls.map(textOf), ['A_WGSL', 'code', 'B_WGSL', undefined, 'A_WGSL', 'B_WGSL'])
   const listed = own.listedOf('file:///s/list.fixture.ts')
   // A re-export is the text it re-exports; a name the pass declares is its own text.
   assert.ok(listed.has(own.bindingOf(pass, 'AGAIN_WGSL')))
@@ -225,6 +229,7 @@ export const d = k('d', [`,
     { name: 'main' },
     { name: 'main', constant: 'ENTRY' },
   ])
+  assert.deepEqual(own.entriesOf(pass, calls[4]), [{ name: 'main', constant: 'ENTRY' }])
 })
 
 test('a handed text is listed by its name, read through no further than a listed one, else said once', () => {
