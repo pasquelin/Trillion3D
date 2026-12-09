@@ -81,6 +81,19 @@ pub(super) fn merged_levels(layer: impl Fn(usize) -> Value) -> crate::Hlod {
     crate::Hlod::read(Some(&chain)).expect("the chain reads")
 }
 
+/// `layer`, named `top`, read in a chain where it stands above an instanced HLOD 0 layer (`hlod0`,
+/// the default): the layer as a compile reads it, or the chain's refusal.
+pub(crate) fn top_layer(layer: Value) -> std::result::Result<crate::HlodLayer, String> {
+    let chain = json!({
+        "layers": [{"name": "hlod0", "builder": "instanced", "parent": "top"}, layer],
+        "default": "hlod0"
+    });
+    crate::Hlod::read(Some(&chain)).map(|hlod| {
+        let found = hlod.layers.into_iter().find(|l| l.name == "top");
+        found.expect("the layer")
+    })
+}
+
 /// A plate of `n` × `n` quads, `size` metres across, bumped, standing when `upright`.
 pub(super) fn plate(n: usize, size: f32, upright: bool) -> (Vec<f32>, Vec<u32>) {
     // Lying, the tile of the geometry's tests from the origin; standing, its heights along z.
