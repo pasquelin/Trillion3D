@@ -9,14 +9,10 @@
 // history read, the weights and the reach, the box, the clamp and the blend (`taaPixelReport.ts`).
 // The programs are watched from before the page opens (`armTaaPixel`).
 import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
-import type * as Slot from '../../../packages/sdk-browser/src/frame/loop/slot.ts'
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 import { STILL_SLIDE } from '../../../packages/sdk-browser/src/post/taa/historyWgsl.ts'
-import { seenRuntime } from './instrumentSegments.ts'
 import { pixelImages } from './pixelImages.ts'
-import { watched } from './vanPose.ts'
 import type { InstrumentRig } from './vanLock.ts'
-import { engineModule } from './vanPoseProbe.ts'
 import type { InstrumentAsk } from './vanPoseReport.ts'
 import { prepareTaa, readTaa, type TaaWords } from './taaPixelGpu.ts'
 import { rejectionLines, rejectionOf, updateLines, updateOf } from './taaPixelReport.ts'
@@ -50,16 +46,14 @@ function readLines(head: string, { words, said, error }: TaaWords) {
 
 /** The TAA pixel read at each image of the segments `ask` names (`armInstrument`, `armTaaPixel` before the page opened): `segment` says
  *  the segment that plays, `null` between two; `done` waits for the reads still landing and stops. */
-export async function openTaaPixel(ask: InstrumentAsk, root: string, rig: InstrumentRig) {
-  const rt = seenRuntime(watched.runtime)
-  const slot = await engineModule<typeof Slot>(root, 'packages/sdk-browser/src/frame/loop/slot.ts')
+export function openTaaPixel(ask: InstrumentAsk, root: string, rig: InstrumentRig) {
   const io = { gpu: rig.gpu, device: rig.device }
   return pixelImages(
     rig,
     'taa-pixel',
     ask.at,
-    () => slot.releaseHeld(rt),
-    (head, canvas) => {
+    root,
+    (rt, head, canvas) => {
       const where = `${head}: display (${ask.pixel.join(', ')}) of ${canvas.join('×')}`
       const cpu = cpuLine(rt)
       return readTaa(io, ask.pixel, canvas).then((read) =>
