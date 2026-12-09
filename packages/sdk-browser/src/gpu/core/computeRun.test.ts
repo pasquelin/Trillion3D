@@ -57,3 +57,26 @@ test('on a sampled frame a step of another stage of the profile is a pass of its
     'the geometry steps share a pass, the pyramid’s is its own',
   )
 })
+
+test('a tiled step binds its pipeline and group 0 in the run’s pass and dispatches a workgroup per tile, a partial tile counted whole', () => {
+  const calls: unknown[][] = []
+  const compute = {
+    setPipeline: (pipeline: unknown) => calls.push(['pipeline', pipeline]),
+    setBindGroup: (at: number, group: unknown) => calls.push(['group', at, group]),
+    dispatchWorkgroups: (x: number, y: number) => calls.push(['dispatch', x, y]),
+  }
+  const encoder = { beginComputePass: () => compute } as unknown as GPUCommandEncoder
+  const run = new ComputeRun().begin(encoder)
+  const pipeline = {} as GPUComputePipeline,
+    group = {} as GPUBindGroup
+  run.tiled({ label: 'a' }, pipeline, group, 17, 8, 8)
+  run.tiled({ label: 'a' }, pipeline, group, 17, 9, 16, 4)
+  assert.deepEqual(calls, [
+    ['pipeline', pipeline],
+    ['group', 0, group],
+    ['dispatch', 3, 1],
+    ['pipeline', pipeline],
+    ['group', 0, group],
+    ['dispatch', 2, 3],
+  ])
+})
