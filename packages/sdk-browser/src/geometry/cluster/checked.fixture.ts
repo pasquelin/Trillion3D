@@ -5,6 +5,7 @@
 // `../../session/host/onDemandPolicy.test.ts`, `../../session/host/onDemandOwnAddress.test.ts`,
 // `../../session/host/onDemandKept.test.ts`).
 import type { TestContext } from 'node:test'
+import { turns } from '../../../../../tests/kit/turns.ts'
 import { forgetPolicy } from './policyRefusals.ts'
 
 /** An answer: a status, the network's failure, or a whole answer made from the request. */
@@ -49,15 +50,12 @@ export function server(t: TestContext, answers: Answer[], random = 0.5) {
       return new Response(answer === 200 ? new Uint8Array([1, 2, 3, 4]) : '', { status: answer })
     },
   )
-  const turns = async () => {
-    for (let i = 0; i < 6; i++) await new Promise(setImmediate)
-  }
   const run = async (ms: number, done: () => boolean = () => false) => {
-    await turns()
+    await turns(6)
     for (let at = 0; at < ms && !done(); at++) {
       clock.now++
       t.mock.timers.tick(1)
-      await turns()
+      await turns(6)
     }
   }
   return { sent, probes, asked, run, fetched, answers, clock, reachable }

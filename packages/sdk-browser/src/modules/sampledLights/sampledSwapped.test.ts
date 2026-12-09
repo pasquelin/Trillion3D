@@ -13,11 +13,7 @@ import { firstImageWaits, swappedAfterFirstImage } from '../../lighting/deferred
 import { createLightPower, type LightPowerImage } from './lightPower.ts'
 import { createVolumePrograms, volumePassReady, type VolumePassInputs } from './volumeProgram.ts'
 import { createSampledLights } from './sampledLights.ts'
-
-/** Some turns of the event loop: the compiles not held land in them. */
-async function turns() {
-  for (let k = 0; k < 20; k++) await new Promise((resolve) => setImmediate(resolve))
-}
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 test("the kit's kernels made after the session's first image hold no frame: no sampled light until they land, a page's read waiting for them and their landing drawing the view again", async () => {
   const { device, image, land, told } = sampledView(CLEAR_RESOLVED_ENTRY)
@@ -25,10 +21,10 @@ test("the kit's kernels made after the session's first image hold no frame: no s
   // Was: each kernel asked by `get` at every image, the frames held on them.
   assert.equal(image(2), false, 'compiling: the image is lit without the sampled lighting')
   await swappedAfterFirstImage(device, told, async () => {
-    await turns()
+    await turns(20)
     assert.equal(image(3), false, 'the held kernel still compiles')
     land()
-    await turns()
+    await turns(20)
     assert.equal(image(4), true, 'landed: the image is lit by the sampled lighting')
   })
 })

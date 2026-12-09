@@ -7,6 +7,7 @@ import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import { EffectChain } from '../../../../sdk-core/src/world/effect/chain.ts'
 import { createWorldNotices } from '../../diagnostic/world/worldNotices.ts'
 import { until } from '../../geometry/streaming/eventually.fixture.ts'
+import { turns as loopTurns } from '../../../../../tests/kit/turns.ts'
 import { families } from '../host/families.ts'
 import type { MeasuredWorldOptions } from '../options.ts'
 import type { OpeningHeard } from '../openWatch.ts'
@@ -19,9 +20,7 @@ import { worldSwitches } from './switches.ts'
 import { worldPools } from './budget.ts'
 
 /** A hundred turns of the event loop: what a test that something does NOT come waits out. */
-export async function turns() {
-  for (let turn = 0; turn < 100; turn++) await new Promise(setImmediate)
-}
+export const turns = () => loopTurns(100)
 
 /** A world's device the test loses (`lose`: none held, the next asked) and grants again. */
 export function regrantedDevice() {

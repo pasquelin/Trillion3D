@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict'
 import { cameraAt } from '../backend/twoPlaces.fixture.ts'
 import { stillClock } from './censusHold.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 import {
   drawImages,
   turn,
@@ -27,7 +28,7 @@ export async function preparedOnArrival(
   const asked = () => session.waitedFor().includes(code)
   for (let waited = 0; waited < 2000 && !asked(); waited++) await turn()
   assert.ok(asked(), 'the frames wait for the code')
-  for (let waited = 0; waited < 50; waited++) await turn()
+  await turns(50)
   assert.equal(prepared, false, 'the preparation waits for the code')
   absent()
   served.open()
@@ -90,7 +91,7 @@ export async function readWaitsForCode(
   assert.equal(session.waitedFor().includes(code), false, 'no frame waits')
   let read = false
   const reading = session.backend.flush().then(() => void (read = true))
-  for (let waited = 0; waited < 50; waited++) await turn()
+  await turns(50)
   assert.equal(read, false, 'the read waits for the code')
   served.open()
   await reading
