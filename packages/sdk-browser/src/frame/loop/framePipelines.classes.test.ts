@@ -17,7 +17,14 @@ import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { families } from '../../session/host/families.ts'
 import { tessellationPrograms } from '../../modules/displacement/engine.ts'
 import { drawFinalImage } from './hold.fixture.ts'
-import { armed, census, classes, preparedAhead, stageOf } from './framePipelines.fixture.ts'
+import {
+  armed,
+  census,
+  classes,
+  preparedAhead,
+  rebuilt,
+  stageOf,
+} from './framePipelines.fixture.ts'
 
 await families.guides.load()
 // The displacement's code, which lends the renderer the tessellation the displaced classes are
@@ -83,7 +90,7 @@ test('a graph whose mask or offset joined the session before its first image joi
   assert.deepEqual(told, ['material-graph-rasters-late'])
   assert.equal(holdWebgpuFrame(rt, device), true, 'held while the modules are made')
   // Each compile it asks lands when the test says: the rebuild asks them one after the other.
-  for (let round = 0; round < 20 && rt.vis.rasterRebuild; round++) await armedRt.land()
+  await rebuilt(armedRt)
   assert.equal(rt.vis.rasterRebuild, undefined)
   assert.deepEqual(rt.vis.rasters.pixelPrograms, joined.pixelPrograms, 'swapped in')
   assert.deepEqual(rt.vis.rasters.offsets, joined.offsets)
