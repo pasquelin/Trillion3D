@@ -4,6 +4,12 @@ export async function turns(count: number) {
   for (let turn = 0; turn < count; turn++) await new Promise<void>((next) => setImmediate(next))
 }
 
+/** `count` microtask turns, none of the event loop's tasks: what a chain of promises a step started
+ *  settles within as many awaits runs, while its immediates and timers wait. */
+export async function microtaskTurns(count: number) {
+  for (let turn = 0; turn < count; turn++) await Promise.resolve()
+}
+
 /** `f` on each item of `items`, one after the other: each awaited before the next starts (one GPU
  *  world at a time), its results in the items' order. */
 export async function inTurn<T, R>(items: readonly T[], f: (item: T) => Promise<R>) {
