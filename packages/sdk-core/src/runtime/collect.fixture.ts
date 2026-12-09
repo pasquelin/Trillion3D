@@ -2,7 +2,8 @@
 // helper each, whatever the package; the collector itself (`gcOf`) read in the maths, whose tests
 // import nothing outside the package, and handed on from here.
 import { PerformanceObserver } from 'node:perf_hooks'
-import { allocatedBy, gcOf } from '../../../math/src/collector.fixture.ts'
+import { minOf } from '../../../math/src/sequence/lists.ts'
+import { allocatedBy, gcOf, settled } from '../../../math/src/collector.fixture.ts'
 
 export { allocatedBy, gcOf }
 
@@ -25,30 +26,23 @@ export async function collectUntil(gone: () => boolean, turns = 20, ms = 0) {
   return false
 }
 
-/** Rounds a measure goes on past its first ones until the last two read alike, and how far
- *  apart two rounds that read alike lie, in bytes: the heap's own accounting noise. */
-const MOST_ROUNDS = 20,
-  ALIKE = 1024
+/** Rounds a measure goes on to at most. */
+const MOST_ROUNDS = 20
 
 /** The least bytes a round of `measured` calls of `run` allocates (`allocatedBy`), each round after
  *  `warm` calls and a collection: what a path run each frame allocates, every byte of a round
  *  counted, a collection in it or not. A round counts once the optimiser settled: the rounds go
- *  on past the first `rounds` until the last two read alike — within `ALIKE` bytes —,
- *  `MOST_ROUNDS` at most; a round it was still compiling in only adds, and the least is read.
- *  The stop reads the rounds alone, never the bound a test asserts. */
+ *  on past the first `rounds` until the last two read alike (`settled`), `MOST_ROUNDS` at most; a
+ *  round it was still compiling in only adds, and the least is read. */
 export function leastHeapGrowth(run: () => void, measured = 10_000, warm = 20_000, rounds = 5) {
   collector ??= gcOf()
-  let least = Infinity,
-    previous = NaN
-  for (let round = 0; round < MOST_ROUNDS; round++) {
+  const bytes: number[] = []
+  while (bytes.length < MOST_ROUNDS && !settled(bytes, { first: rounds, last: 2 })) {
     for (let at = 0; at < warm; at++) run()
     collector()
-    const bytes = allocatedBy(run, measured)
-    least = Math.min(least, bytes)
-    if (round + 1 >= rounds && Math.abs(bytes - previous) <= ALIKE) break
-    previous = bytes
+    bytes.push(allocatedBy(run, measured))
   }
-  return least
+  return minOf(bytes)
 }
 
 /** The bytes the heap grew by over `frames` runs of `frame`, and the collections that started while
