@@ -17,7 +17,7 @@ import type { WebgpuTileAtlas } from '../../materials/virtual/atlas/atlasTypes.t
 import { GATHER_WGSL, REDUCE_WGSL, REDUCE_WORKGROUP } from './reduceWgsl.ts'
 import { listSwapped, started } from '../../lighting/deferred/fullscreen.ts'
 import type { LandingGate } from '../../lighting/deferred/compileLedger.ts'
-import { moduleStageOver } from '../../gpu/core/computeStages.ts'
+import { stageOver } from '../../gpu/core/computeStages.ts'
 import { TEXTURE_FEEDBACK_REDUCE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
 import {
@@ -84,14 +84,14 @@ const gatherLayoutOf = (device: GPUDevice) =>
     ],
   })
 
-/** A compute stage over `bound` alone, started. */
+/** A compute stage of `code` over `bound` alone, started. */
 const reduceStageOf = (
   device: GPUDevice,
   bound: GPUBindGroupLayout,
-  module: GPUShaderModule,
+  code: string,
   entry: string,
   label: string,
-) => started(moduleStageOver(device, [bound], module, entry, label))
+) => started(stageOver(device, [bound], code, entry, label))
 
 /** The reduction's layouts, pipelines, buffers and the groups that follow the target. */
 function createReduceState(device: GPUDevice) {
@@ -104,14 +104,14 @@ function createReduceState(device: GPUDevice) {
     pipeline: reduceStageOf(
       device,
       layout,
-      device.createShaderModule({ code: REDUCE_WGSL }),
+      REDUCE_WGSL,
       'reduce',
       'Trillion3D texture feedback reduce',
     ),
     gathering: reduceStageOf(
       device,
       gatherLayout,
-      device.createShaderModule({ code: GATHER_WGSL }),
+      GATHER_WGSL,
       'gather',
       'Trillion3D texture feedback gather',
     ),
