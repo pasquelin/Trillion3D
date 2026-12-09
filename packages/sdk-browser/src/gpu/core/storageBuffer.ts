@@ -1,7 +1,7 @@
 /** A buffer of `bytes` bytes for `usage`, never smaller than 16 bytes: a list of nothing still
  *  binds as a buffer the shader may name. */
 export const bindableBuffer = (
-  device: GPUDevice,
+  device: Pick<GPUDevice, 'createBuffer'>,
   label: string,
   bytes: number,
   usage: GPUBufferUsageFlags,
@@ -9,8 +9,12 @@ export const bindableBuffer = (
 
 /** A storage buffer (`bindableBuffer`), written from the CPU. `also` adds usage flags to its own
  *  (`INDIRECT` for arguments, `COPY_SRC` for one read back). */
-export const storageBuffer = (device: GPUDevice, label: string, bytes: number, also = 0) =>
-  bindableBuffer(device, label, bytes, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | also)
+export const storageBuffer = (
+  device: Pick<GPUDevice, 'createBuffer'>,
+  label: string,
+  bytes: number,
+  also = 0,
+) => bindableBuffer(device, label, bytes, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | also)
 
 /** A storage buffer (`storageBuffer`) holding `data`, written at once. */
 export function writtenStorage(device: GPUDevice, label: string, data: BufferSource) {
