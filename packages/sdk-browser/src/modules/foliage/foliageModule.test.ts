@@ -6,8 +6,6 @@
 // none, and a model under no world's scene, are no part of it.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { FOLIAGE_MODULE } from '../../../../sdk-core/src/modules/foliage/descriptor.ts'
-import { MODULE_SETTING_FAMILIES } from '../../../../sdk-core/src/modules/settingFamilies.ts'
 import { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
@@ -24,7 +22,6 @@ import { refuseModuleOff } from '../../session/world/liveModuleState.ts'
 import { heldSurface, modelSurface } from './modelSurface.ts'
 import { copiesOf } from './surfaceCopies.fixture.ts'
 import { queriesOver, served } from './surface.fixture.ts'
-import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 await families.modelCopies.load()
 
@@ -44,11 +41,6 @@ function foliageWorld(t: TestContext, scene: object) {
   const modules = registeredWorld(t, scene, { lives: { foliage: life }, parts })
   return { settings, held, modules }
 }
-
-test('the foliage module is on by default, with no part; the foliage’s settings are no module’s', () => {
-  assert.deepEqual(declared(FOLIAGE_MODULE), ['foliage', true, [], []])
-  assert.equal(MODULE_SETTING_FAMILIES.foliage, undefined, 'the grass grows by the family too')
-})
 
 test('a call that needs the foliage is refused while it is off, naming how to switch it on', () => {
   assert.doesNotThrow(() => refuseModuleOff('model.surface()', 'foliage', undefined), 'no world')

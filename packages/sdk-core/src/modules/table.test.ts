@@ -1,12 +1,15 @@
 // A module says what it is, in one sentence an editor's list shows: a descriptor with none, or a
 // blank one, is refused where it is declared. The engine's table of modules is the one list its
 // worlds, an editor and the docs read: its names unique, each module it requires one of its own,
-// each module's part names unique. The settings a module is a switch over and its views are
+// each module's part names unique. Each module runs by default but those named off, requires none
+// and has the parts it names, and a settings family is one module's whole or none: the one table
+// every module's declaration is read in. The settings a module is a switch over and its views are
 // frozen with it, none where it names none.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { defineModule, type ModuleDescriptor, type ModuleSwitches } from './descriptor.ts'
-import { ENGINE_MODULES } from './table.ts'
+import { ENGINE_MODULES, type EngineModuleName } from './table.ts'
+import { MODULE_SETTING_FAMILIES } from './settingFamilies.ts'
 
 test('a module with no summary, or a blank one, is refused', () => {
   const declared = (summary: string) =>
@@ -78,6 +81,49 @@ test('the table names each module once, requires only its own, and each module i
     assert.ok(summary.trim(), `${name} says what it is`)
   }
   assert.ok(Object.isFrozen(ENGINE_MODULES), 'the table is not written')
+})
+
+test('each module runs by default but those named off, requires none and has no part but those named', () => {
+  const off: readonly string[] = ['sky', 'stats', 'physics', 'pathTracing', 'sampledLights']
+  const named: Partial<Record<EngineModuleName, readonly string[]>> = {
+    sky: ['atmosphere', 'sun', 'skyLight', 'heightFog', 'clouds', 'backdrop'],
+    stats: ['page', 'gpu', 'cpu', 'shadows', 'memory', 'scene', 'why', 'panel'],
+    terrain: ['grass'],
+    animation: ['cinematics'],
+    effects: ['bloom', 'depthOfField', 'motionBlur', 'outline'],
+    guides: ['transform'],
+    worldGrid: ['hlod'],
+  }
+  for (const { name, enabledByDefault, requires, parts } of ENGINE_MODULES)
+    assert.deepEqual(
+      [enabledByDefault, requires, parts],
+      [!off.includes(name), [], named[name] ?? []],
+      name,
+    )
+})
+
+test("the settings families of one module's alone, each with it; the others no module's", () => {
+  // No module's, among others: the exposure, the volumetric fog, the foliage, the light patterns,
+  // the texture filtering, the rect light atlas and the view probes' light (`indirectLight`); and
+  // none is the instruments', the avatar's, the glTF export's nor the world grid's.
+  assert.deepEqual(MODULE_SETTING_FAMILIES, {
+    skyQuality: 'sky',
+    motionBlur: 'effects',
+    depthOfField: 'effects',
+    bloom: 'effects',
+    pathTracing: 'pathTracing',
+    densityVolumeRendering: 'volumes',
+    animation: 'deformation',
+    ambientOcclusion: 'ambientOcclusion',
+    hairStrands: 'hair',
+    lightProfile: 'lightProfiles',
+    tessellation: 'displacement',
+    bakedLightVolume: 'bakedLight',
+    cubeCapture: 'cubeCaptures',
+    translucentBounce: 'bounce',
+    marks: 'marks',
+    vehicleSounds: 'vehicleSounds',
+  })
 })
 
 test('a module holds the settings it is a switch over and its views frozen, none where it names none', () => {

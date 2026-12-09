@@ -9,8 +9,6 @@
 // while the module is off is told so, as a stop is, and draws none.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { AMBIENT_OCCLUSION_MODULE } from '../../../../sdk-core/src/modules/ambientOcclusion/descriptor.ts'
-import { MODULE_SETTING_FAMILIES } from '../../../../sdk-core/src/modules/settingFamilies.ts'
 import { settingsWritten } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
@@ -36,7 +34,6 @@ import {
   wordTurnsGate,
 } from '../../session/world/slotWorld.fixture.ts'
 import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 /** The occlusion's code, as its family loads it. */
 const loadCode = () => import('./aoCode.ts')
@@ -94,11 +91,6 @@ const rowRuntime = (gate: { drawn: boolean }, context: Record<string, unknown> =
     lights: { store: { unlit: false } },
     views: { active: { overrides: { lighting: true } } },
   }) as unknown as WebgpuPagesRuntime
-
-test('the ambient occlusion module is on by default, with no part; its settings are its own', () => {
-  assert.deepEqual(declared(AMBIENT_OCCLUSION_MODULE), ['ambientOcclusion', true, [], []])
-  assert.equal(MODULE_SETTING_FAMILIES.ambientOcclusion, 'ambientOcclusion')
-})
 
 test("the occlusion's word turns its world's gate and tells the world; a session opened while off is told too", (t) =>
   wordTurnsGate(t, 'ambientOcclusion'))
