@@ -194,8 +194,7 @@ test("turned on after the first image, its code here: no frame held, its program
   world.served.open()
   // The code here before: its arrival tells nothing, so what draws the view again is the landing.
   await world.served.demand.load()
-  world.modules.page.set('translucentLightVolume', false)
-  const session = world.open()
+  const session = openedAfterStop(world, 'translucentLightVolume')
   await session.backend.prepare()
   await session.draw(2)
   // The view probes' own ramp, which reads nothing of the volume: the world's probes rigged, their
