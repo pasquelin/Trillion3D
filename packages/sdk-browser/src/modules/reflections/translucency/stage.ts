@@ -46,6 +46,7 @@ import {
 import {
   fullscreenDescriptor,
   listSwapped,
+  loadedView,
   preparedPipeline,
 } from '../../../lighting/deferred/fullscreen.ts'
 import { sceneTraceGroupBinder } from '../../../lighting/rays/sceneTrace/sceneTraceGroup.ts'
@@ -561,7 +562,7 @@ function encodeCompose(
     })
   const pass = encoder.beginRenderPass({
     label: TRACED_TRANSLUCENCY_COMPOSE_PASS,
-    colorAttachments: [{ view: colour, loadOp: 'load', storeOp: 'store' }],
+    colorAttachments: [loadedView(colour)],
   })
   pass.setViewport(0, 0, size[0], size[1], 0, 1)
   pass.setBindGroup(0, state.composeGroup!)
