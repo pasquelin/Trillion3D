@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { boundedShot } from '../../../../sdk-core/src/physics/ragdoll/ragdollSpec.ts'
-import { allocatedBy, gcOf } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
+import { leastBytesPerCall as read } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { Group, Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { ragdollPage } from './ragdoll.fixture.ts'
@@ -14,32 +14,20 @@ import { placed } from './ragdollReach.fixture.ts'
 import { nearestPart, STRIKES_UNMADE } from './ragdollStrikes.ts'
 import type { RagdollGuides } from './ragdollTypes.ts'
 
-const gc = gcOf()
-
 /** The bytes `run` makes a call, warmed as a page that ran a while has it, read over windows of
- *  200 calls, each counting every byte made, a collection in it or not (`allocatedBy`): the
- *  middle of five. */
-function bytesPerCall(run: () => void) {
-  for (let i = 0; i < 20_000; i++) run()
-  const read: number[] = []
-  for (let w = 0; w < 5; w++) {
-    gc()
-    read.push(allocatedBy(run, 200) / 200)
-  }
-  return read.sort((a, b) => a - b)[2]
-}
+ *  200 calls (`leastBytesPerCall`): the middle of five. */
+const bytesPerCall = (run: () => void) =>
+  read(run, {
+    warm: 20_000,
+    calls: 200,
+    windows: 5,
+    pick: (bytes) => bytes.sort((a, b) => a - b)[2]!,
+  }).bytes
 
 /** The bytes a call that should make nothing makes, warmed ten times longer: the least of twenty
  *  such windows. What the VM compiles in a window only adds to it. */
-function leastBytesPerCall(run: () => void) {
-  for (let i = 0; i < 200_000; i++) run()
-  let least = Infinity
-  for (let w = 0; w < 20; w++) {
-    gc()
-    least = Math.min(least, allocatedBy(run, 200) / 200)
-  }
-  return least
-}
+const leastBytesPerCall = (run: () => void) =>
+  read(run, { warm: 200_000, calls: 200, windows: 20 }).bytes
 
 test('a hit finds the part it strikes making no vector (no module)', () => {
   // Made: its parts framed where they stand.

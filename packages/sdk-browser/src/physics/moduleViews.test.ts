@@ -6,10 +6,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DEFAULT_PHYSICS_BUDGET } from '../../../sdk-core/src/physics/options.ts'
-import { allocatedBy, gcOf } from '../../../sdk-core/src/runtime/collect.fixture.ts'
+import { leastBytesPerCall } from '../../../sdk-core/src/runtime/collect.fixture.ts'
 import { startJolt } from './joltModule.ts'
-
-const gc = gcOf()
 
 /** Where the fake module keeps the ragdolls' words, the vehicles', the soft bodies' and the
  *  character's state, and the words each of the first three holds. */
@@ -39,17 +37,9 @@ function fixed() {
   return { jolt, memory, words }
 }
 
-/** The bytes `read` makes a call, warmed first: the least of twenty windows of 200 calls, each
- *  after a collection, each counting every byte made, a collection in it or not (`allocatedBy`). */
-function bytesPerRead(read: () => unknown) {
-  for (let i = 0; i < 20_000; i++) read()
-  let least = Infinity
-  for (let w = 0; w < 20; w++) {
-    gc()
-    least = Math.min(least, allocatedBy(read, 200) / 200)
-  }
-  return least
-}
+/** The bytes `read` makes a call, warmed first: the least of twenty windows of 200 calls. */
+const bytesPerRead = (read: () => unknown) =>
+  leastBytesPerCall(read, { warm: 20_000, calls: 200, windows: 20 }).bytes
 
 test('the records a step leaves, read after every step, make no view of the module memory', () => {
   const { jolt } = fixed()
