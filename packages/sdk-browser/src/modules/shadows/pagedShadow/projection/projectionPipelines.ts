@@ -37,7 +37,7 @@ import type { PagedShadowLayout } from '../../../../lighting/shadows/pagedShadow
 import type { PagedShadowInputType } from '../../../../lighting/shadows/pagedShadow/inputType.ts'
 import type { PerLightPipelines } from './perLightPipelines.ts'
 import { PAGED_SHADOW_PROJECTION_PASS } from '../../../../diagnostic/time/stage/passLabels.ts'
-import { preparedComputeStage } from '../../../../gpu/core/computeStages.ts'
+import { moduleStageOver, preparedComputeStage } from '../../../../gpu/core/computeStages.ts'
 
 type MaskFormat = ReturnType<typeof onePassMaskFormat>
 
@@ -247,15 +247,14 @@ export function sunsHairPass(p: Pipelines, input: PagedShadowInputType = 'gbuffe
   const label = `${inputLabel('pagedShadow.projection.suns.hair', input)}`
   return (passes.sunsHair = {
     groupLayout,
-    pipeline: preparedComputeStage(
+    pipeline: moduleStageOver(
       p.device,
-      p.device.createPipelineLayout({ bindGroupLayouts: [p.pagedShadowLayout, groupLayout] }),
+      [p.pagedShadowLayout, groupLayout],
       p.device.createShaderModule({
         label,
         code: pagedShadowSunsProjectionWgsl(p.layout, input, true),
       }),
       'pagedShadowProjectSuns',
-      undefined,
       PAGED_SHADOW_PROJECTION_PASS,
     ),
   })
