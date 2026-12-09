@@ -31,7 +31,7 @@ import type { LandingGate } from '../../../lighting/deferred/compileLedger.ts'
 import { computeTextureEntry } from '../../../gpu/core/computeBindings.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
-import { HDR_FORMAT } from '../../../scene/targetFormats.ts'
+import { hdrTarget } from '../../../scene/targetFormats.ts'
 import {
   BLEND_EQUATIONS,
   COLOUR_ONLY,
@@ -43,11 +43,7 @@ import {
   TRACE_TRACED_HIT,
   TRACE_TRACED_SCENE,
 } from '../../../lighting/rays/sceneTrace/tracedBindings.ts'
-import {
-  fullscreenDescriptor,
-  listSwapped,
-  preparedPipeline,
-} from '../../../lighting/deferred/fullscreen.ts'
+import { listSwapped, preparedFullscreen } from '../../../lighting/deferred/fullscreen.ts'
 import { loadedView } from '../../../gpu/core/passTargets.ts'
 import { sceneTraceGroupBinder } from '../../../lighting/rays/sceneTrace/sceneTraceGroup.ts'
 import { surfaceHitReads } from '../../../lighting/surfaceAtlas/frame.ts'
@@ -114,16 +110,13 @@ const composePipelines = oncePerDevice((device: GPUDevice) => {
     code: TRACED_TRANSLUCENCY_COMPOSE_WGSL,
   })
   const draw = (entry: string, blend: GPUBlendState, writeMask?: number) =>
-    preparedPipeline(
+    preparedFullscreen(
       device,
-      fullscreenDescriptor(
-        device,
-        module,
-        composeLayout(device),
-        entry,
-        [{ format: HDR_FORMAT, blend, ...(writeMask !== undefined && { writeMask }) }],
-        'Trillion3D traced translucency compose',
-      ),
+      'Trillion3D traced translucency compose',
+      module,
+      composeLayout(device),
+      entry,
+      [hdrTarget(blend, writeMask)],
     )
   return [
     draw('scale', { color: BLEND_EQUATIONS.multiply.color, alpha: SCALED_BY_ALPHA }),

@@ -462,12 +462,13 @@ export function fullscreenDescriptor(
   }
 }
 
-/** The fullscreen pipeline (`fullscreenDescriptor`) of the fragment stage `entryPoint` of `code`, its module and pipeline named `label`,
- *  prepared off the frame (`preparedPipeline`): the pass's owner asks or starts it. */
+/** The fullscreen pipeline (`fullscreenDescriptor`) named `label` of the fragment stage `entryPoint` of `source`: a module several
+ *  pipelines share, or the code of one made here under that name. Prepared off the frame (`preparedPipeline`): the pass's owner asks
+ *  or starts it. */
 export const preparedFullscreen = (
   device: GPUDevice,
   label: string,
-  code: string,
+  source: GPUShaderModule | string,
   bind: GPUBindGroupLayout | readonly GPUBindGroupLayout[] | 'auto',
   entryPoint: string,
   targets: GPUColorTargetState[],
@@ -476,7 +477,7 @@ export const preparedFullscreen = (
     device,
     fullscreenDescriptor(
       device,
-      device.createShaderModule({ label, code }),
+      typeof source === 'string' ? device.createShaderModule({ label, code: source }) : source,
       bind,
       entryPoint,
       targets,
