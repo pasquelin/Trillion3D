@@ -19,6 +19,7 @@ import {
 } from './cubePeakWgsl.ts'
 import { maxOf } from '../../../../../math/src/sequence/lists.ts'
 import { NO_GATE } from '../../../lighting/deferred/gatedDevice.fixture.ts'
+import { until } from '../../../geometry/streaming/eventually.fixture.ts'
 import { uniformCube } from '../../../../../sdk-core/src/contracts/ambientCubemapOptions.fixture.ts'
 
 /** A mip of `side` texels a face: four channels a texel, six faces, row by row. */
@@ -102,12 +103,9 @@ async function peakOf(
   owner: object = OWNER,
   keep = false,
 ) {
-  for (let image = 0; image < 10_000; image++) {
-    const peak = cubePeak(device, NO_GATE, cube, owner, keep)
-    if (peak !== undefined) return peak
-    await new Promise((resolve) => setTimeout(resolve))
-  }
-  throw new Error('the peak never came back')
+  const peak: { value?: number } = {}
+  await until(() => (peak.value = cubePeak(device, NO_GATE, cube, owner, keep)) !== undefined)
+  return peak.value
 }
 
 test('the peak is reduced on the GPU once for a cube’s texels: every mip, then the last, one float copied back', async () => {

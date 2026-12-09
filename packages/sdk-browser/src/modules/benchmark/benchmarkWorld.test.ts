@@ -21,7 +21,7 @@ import {
 } from '../../session/world/drawingWorld.fixture.ts'
 import { openWorld, type World } from '../../session/world/world.ts'
 import { worldPartsOf } from '../../session/world/session.ts'
-import { until } from '../../session/world/worldOpening.fixture.ts'
+import { until } from '../../geometry/streaming/eventually.fixture.ts'
 import { KEPT } from './benchmark.fixture.ts'
 import { benchmarkStandIn, levelsOf } from './benchmarkStandIn.fixture.ts'
 

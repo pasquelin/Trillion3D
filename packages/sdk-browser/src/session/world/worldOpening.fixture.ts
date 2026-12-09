@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import { EffectChain } from '../../../../sdk-core/src/world/effect/chain.ts'
 import { createWorldNotices } from '../../diagnostic/world/worldNotices.ts'
+import { until } from '../../geometry/streaming/eventually.fixture.ts'
 import { families } from '../host/families.ts'
 import type { MeasuredWorldOptions } from '../options.ts'
 import type { OpeningHeard } from '../openWatch.ts'
@@ -16,19 +17,6 @@ import { createWorldModules } from './worldModules.ts'
 import { worldRuntimeOf } from './worldRuntime.ts'
 import { worldSwitches } from './switches.ts'
 import { worldPools } from './budget.ts'
-
-/** How long a wait for what must come holds before it fails: the opening's work takes more turns of
- *  the event loop on a busy machine, never this long. */
-const UNTIL_MS = 10_000
-
-/** Turns of the event loop until `done`; refused past `UNTIL_MS`, never passed on silently. */
-export async function until(done: () => boolean) {
-  const end = performance.now() + UNTIL_MS
-  while (!done()) {
-    if (performance.now() > end) throw new Error(`waited ${UNTIL_MS} ms for ${done}`)
-    await new Promise(setImmediate)
-  }
-}
 
 /** A hundred turns of the event loop: what a test that something does NOT come waits out. */
 export async function turns() {
