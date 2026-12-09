@@ -17,7 +17,7 @@ import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
 import { boxOnFloor } from '../world/boxOnFloor.ts'
-import { openedDevice, settleBy } from '../world/proofWorld.ts'
+import { openedDevice, proofWorld, settleBy, type WorldSettings } from '../world/proofWorld.ts'
 
 /** The settings of the distant spot's worlds: its map one page, its shadow hard — one ray from one
  *  point, its mask not denoised — and nothing that keeps a history of its own beside the shadow (the
@@ -94,26 +94,16 @@ function furnish(world: World, lamp: 'sun' | 'spot', standIn: boolean, x = -1) {
 }
 
 /** A fresh world of `settings` in a canvas of its own, and what closes it. */
-function openWorld(settings: object) {
-  const canvas = document.createElement('canvas')
-  canvas.style.cssText = 'width:320px;height:180px;display:block'
-  document.body.append(canvas)
-  const world = createWorld(canvas, {
-    interactive: false,
-    pixelRatio: 1,
-    temporalAntialiasing: false,
-    renderScale: 1,
-    exposureMethod: 'manual',
-    exposureApplyPhysicalCamera: false,
-    freezeTemporalSequences: true,
-    ...settings,
-  } as Parameters<typeof createWorld>[1])
-  const close = () => {
-    world.dispose()
-    canvas.remove()
-  }
-  return { world, close }
-}
+const openWorld = (settings: object) =>
+  proofWorld(
+    {
+      exposureMethod: 'manual',
+      exposureApplyPhysicalCamera: false,
+      freezeTemporalSequences: true,
+      ...settings,
+    } as WorldSettings,
+    [320, 180],
+  )
 
 /** `world` drawn on `device` until its view holds or the proofs' settle budget is spent. */
 async function holding(world: World, device: GPUDevice): Promise<HoldReading> {
