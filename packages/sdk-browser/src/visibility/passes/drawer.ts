@@ -4,7 +4,7 @@ import { DEPTH_CLEAR } from '../../camera/depthConvention.ts'
 import { drawVis } from './drawVis.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
 
-const idsTarget = clearedAttachment({ r: 0, g: 0, b: 0, a: 0 })
+const idsTarget = clearedAttachment()
 const idsTargets = frameRecord([idsTarget])
 const NO_TARGETS: GPURenderPassColorAttachment[] = []
 const drawnDepth: GPURenderPassDepthStencilAttachment = frameRecord({

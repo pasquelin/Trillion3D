@@ -272,7 +272,7 @@ function writeUniform(
   block.send()
 }
 
-const maskTarget = clearedAttachment({ r: 0, g: 0, b: 0, a: 0 })
+const maskTarget = clearedAttachment()
 const maskDepth: GPURenderPassDepthStencilAttachment = {
   view: undefined as never,
   depthLoadOp: 'clear',
