@@ -129,7 +129,7 @@ export const hairMsaaPass = (
   vis: GPUTextureView,
 ): HairMsaaTargets['msaaPass'] => ({
   label: `${HAIR_STRANDS_PASS_PREFIX}visibility draw`,
-  colorAttachments: [clearedView(vis, { r: 0, g: 0, b: 0, a: 0 })],
+  colorAttachments: [clearedView(vis)],
   depthStencilAttachment: {
     view: depth,
     depthClearValue: 0,
