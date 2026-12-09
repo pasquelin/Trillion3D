@@ -5,6 +5,7 @@ import {
   clearedAttachment,
   fullscreenDescriptor,
   listSwapped,
+  preparedFullscreen,
   preparedPipeline,
   type PreparedPipeline,
 } from '../lighting/deferred/fullscreen.ts'
@@ -37,10 +38,12 @@ const passes = oncePerDevice((device: GPUDevice) => {
     label: string,
     targets: GPUColorTargetState[],
   ) => preparedPipeline(device, fullscreenDescriptor(device, module, layout, entry, targets, label))
-  const start = made(
-    device.createShaderModule({ label: HOLDOUT_START_PASS, code: HOLDOUT_START_WGSL }),
-    'holdoutStart',
+  const start = preparedFullscreen(
+    device,
     HOLDOUT_START_PASS,
+    HOLDOUT_START_WGSL,
+    layout,
+    'holdoutStart',
     [{ format: HOLDOUT_FORMAT }],
   )
   const { apply, applyCovered } = applies(
