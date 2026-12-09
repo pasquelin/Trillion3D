@@ -91,12 +91,17 @@ test('the sky meshes are laid over the backdrop in each face, letting through wh
   const { device } = kit
   const meshes = createSkyMeshes(device, 4, false)
   const lit = view()
-  for (let tries = 0; tries < 20 && !meshes.ready; tries++) {
-    const encoder = device.createCommandEncoder()
-    for (let face = 0; face < CUBE_FACES; face++) meshes.copyIn(encoder, face, lit, [4, 4], [4, 4])
-    commitSubmitted(encoder)
-    await turns(1)
-  }
+  await stepUntil(
+    () => meshes.ready,
+    20,
+    async () => {
+      const encoder = device.createCommandEncoder()
+      for (let face = 0; face < CUBE_FACES; face++)
+        meshes.copyIn(encoder, face, lit, [4, 4], [4, 4])
+      commitSubmitted(encoder)
+      await turns(1)
+    },
+  )
   assert.equal(meshes.ready, true, 'every face held, its draw compiled')
   const shown = picture(3)
   const meshed = (backdrop?: SkyLightBackdrop) =>
