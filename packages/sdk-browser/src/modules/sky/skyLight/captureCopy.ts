@@ -5,12 +5,10 @@ import { writeBlock, writeLowerHemisphere } from './captureInputs.ts'
 import { BLOCK_STRIDE } from './layout.ts'
 import type { SkyLightTargets } from './targets.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
+import { wordViews } from '../../../gpu/core/wordViews.ts'
 
-/** The words of the copy's block, read as floats and as unsigned integers. */
-export function createCopyWords() {
-  const words = new ArrayBuffer(COPY_LAYOUT.words * 4)
-  return { floats: new Float32Array(words), uints: new Uint32Array(words) }
-}
+/** The words of the copy's block, read as floats and as unsigned integers (`wordViews`). */
+export const createCopyWords = () => wordViews(new ArrayBuffer(COPY_LAYOUT.words * 4))
 
 /** The group of the copy's block over the targets' buffer, bound at a dynamic offset
  *  (`FaceCopy.block`). */
@@ -62,7 +60,7 @@ export function copyFacePass(
   copy: FaceCopy,
 ) {
   const { at } = COPY_LAYOUT,
-    { floats, uints } = words
+    { f: floats, u: uints } = words
   uints[at.face] = face
   uints[at.face + 1] = light.lowerHemisphereIsSolidColor ? 1 : 0
   uints[at.face + 2] = uints[at.face + 3] = 0
