@@ -18,10 +18,11 @@ import { KEEP_ALPHA, LIGHT_THROUGH } from '../../materials/surface/materialBlend
 import { primedExtent as mipSide } from '../../frame/render/primedExtent.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import {
+  clearedAttachment,
   listSwapped,
   loadedColourTarget,
-  startedFullscreenPipeline,
   type PreparedPipeline,
+  startedFullscreenPipeline,
 } from '../deferred/fullscreen.ts'
 import { programSwapped, type LandingGate } from '../deferred/compileLedger.ts'
 import { blurMipCount } from './separatePlan.ts'
@@ -167,20 +168,7 @@ function blurStages(device: GPUDevice, failed: (error: unknown) => void) {
 /** The composition's pass: the colour texture's first level cleared to no fog (nothing added, the
  *  image kept whole) and the side texture, their views set at each image. */
 function composePassOf() {
-  const composeAttachments: GPURenderPassColorAttachment[] = [
-    {
-      view: undefined as unknown as GPUTextureView,
-      loadOp: 'clear',
-      storeOp: 'store',
-      clearValue: [0, 0, 0, 1],
-    },
-    {
-      view: undefined as unknown as GPUTextureView,
-      loadOp: 'clear',
-      storeOp: 'store',
-      clearValue: [0, 1, 0, 0],
-    },
-  ]
+  const composeAttachments = [clearedAttachment([0, 0, 0, 1]), clearedAttachment([0, 1, 0, 0])]
   const composePass: GPURenderPassDescriptor = {
     label: FOG_SEPARATE_PASS,
     colorAttachments: composeAttachments,

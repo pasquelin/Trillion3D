@@ -8,7 +8,7 @@ import { writeChanged } from '../../gpu/core/writeChanged.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
-import { preparedFullscreen } from '../../lighting/deferred/fullscreen.ts'
+import { clearedAttachment, preparedFullscreen } from '../../lighting/deferred/fullscreen.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
 import { lightingPhase } from '../../lighting/surfaceAtlas/lighting/phase.ts'
@@ -90,7 +90,7 @@ function makeSkyAo(
       identity: createWebgpuBindIdentity(),
       descriptor: {
         label: `${HAIR_STRANDS_PASS_PREFIX}sky occlusion`,
-        colorAttachments: [{ view: undefined as never, loadOp: 'clear', storeOp: 'store' }],
+        colorAttachments: [clearedAttachment()],
       },
     }),
   )

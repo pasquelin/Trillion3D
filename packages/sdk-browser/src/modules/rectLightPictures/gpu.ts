@@ -8,6 +8,7 @@ import { gpuCapsOf } from '../../gpu/core/gpuCaps.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import type { LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import {
+  clearView,
   listSwapped,
   loadedColourTarget,
   preparedPipeline,
@@ -208,19 +209,12 @@ export function encodeClear(
       pass.end()
       continue
     }
-    encoder
-      .beginRenderPass({
-        label: RECT_ATLAS_CLEAR_PASS,
-        colorAttachments: [
-          {
-            view: target.levels[level]!,
-            loadOp: 'clear',
-            storeOp: 'store',
-            clearValue: debug ? { r: 1, g: 0, b: 1, a: 1 } : { r: 0, g: 0, b: 0, a: 0 },
-          },
-        ],
-      })
-      .end()
+    clearView(
+      encoder,
+      RECT_ATLAS_CLEAR_PASS,
+      target.levels[level]!,
+      debug ? { r: 1, g: 0, b: 1, a: 1 } : { r: 0, g: 0, b: 0, a: 0 },
+    )
   }
 }
 
