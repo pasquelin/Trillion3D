@@ -25,7 +25,7 @@ import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { skyLightReadOf } from '../../../frame/render/skyLightState.ts'
 import { dagReadGroupEntries } from '../../../geometry/dag/shader/bindings.ts'
 import { createWebgpuBindIdentity } from '../../../gpu/bind/bindIdentity.ts'
-import { startedComputeStagesOver } from '../../../gpu/core/computeStages.ts'
+import { startedComputeKernel } from '../../../gpu/core/computeStages.ts'
 import { storageTexture } from '../../../gpu/core/storageTexture.ts'
 import type { LandingGate } from '../../../lighting/deferred/compileLedger.ts'
 import { computeTextureEntry } from '../../../gpu/core/computeBindings.ts'
@@ -124,35 +124,21 @@ const composePipelines = oncePerDevice((device: GPUDevice) => {
   ] as const
 })
 
-/** A kernel of the trace or the denoising named `label`, compiled off the frame from `entry` of `code`: over its own group of
- *  `entries`, the reflections' group and, where given, a third of `scene`. */
-function kernelOver<E extends string>(
-  device: GPUDevice,
-  label: string,
-  entries: readonly GPUBindGroupLayoutEntry[],
-  code: string,
-  entry: E,
-  scene?: readonly GPUBindGroupLayoutEntry[],
-) {
-  const layouts = [
-    device.createBindGroupLayout({ label, entries }),
-    reflectionLayout(device),
-    ...(scene ? [device.createBindGroupLayout({ label, entries: scene })] : []),
-  ]
-  return { layouts, stages: startedComputeStagesOver(device, label, layouts, code, [entry]) }
-}
-
 /** The trace's kernel for the surface atlas's final light in `light`, over the graph masks `programs` its rays cut the surfaces by (the programs `maskHold.use` returns), compiled off the frame and not waited for: the raster draws the surfaces until it is. */
 const traceKernel = oncePerDeviceOverPrograms(
   (device: GPUDevice, light: LightAtlasFormat, programs) => {
     const label = `Trillion3D traced translucency trace ${light} ${sceneMaskKey(programs)}`
-    return kernelOver(
+    // Over its own group, the reflections' and the scene's.
+    return startedComputeKernel(
       device,
       label,
       tracedTranslucencyEntries(light),
       tracedTranslucencyProgram(light, programs),
-      RTT_TRACE_ENTRY,
-      tracedTranslucencySceneEntries(),
+      [RTT_TRACE_ENTRY],
+      [
+        reflectionLayout(device),
+        device.createBindGroupLayout({ label, entries: tracedTranslucencySceneEntries() }),
+      ],
     )
   },
 )
@@ -162,12 +148,14 @@ const traceMaker = heldMakerOf(traceKernel)
 const denoiseKernels = oncePerDevice((device: GPUDevice) =>
   ([RTT_RESOLVE_ENTRY, RTT_TEMPORAL_ENTRY, RTT_SPATIAL_ENTRY] as const).map((entry) => ({
     entry,
-    ...kernelOver(
+    // Over its own group and the reflections'.
+    ...startedComputeKernel(
       device,
       `Trillion3D traced translucency ${entry}`,
       RTT_PASS_ENTRIES[entry](),
       tracedTranslucencyDenoiseProgram(entry),
-      entry,
+      [entry],
+      [reflectionLayout(device)],
     ),
   })),
 )
