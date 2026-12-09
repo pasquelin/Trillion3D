@@ -1,4 +1,9 @@
+import {
+  CLOSURE_OUTPUTS,
+  type ClosureOutput,
+} from '../../../../sdk-core/src/world/material/graph/closures.ts'
 import type { GraphOutput } from '../../../../sdk-core/src/world/material/graph/outputs.ts'
+import { blendFieldOf } from './blendFields.ts'
 import type { CompiledGraph } from './compile.ts'
 import { fallbackOf } from './programText.ts'
 
@@ -18,6 +23,27 @@ export const outputCall =
     const fn = g.functions[name]
     return fn ? `${fn}(${args})` : fallbackOf(name).code
   }
+
+/** The code that calls the output `name` of a closure of `g` with `args`: for a closure blended
+ *  from several slabs, the field of the blend `blend` computed once (`blendFieldOf`); its other
+ *  outputs those of `slab`, its first slab's functions, or their fallback; the outputs no closure
+ *  carries (the model, the opacity, the mask) the graph's (`outputCall`). The bake's call and the
+ *  runtime's closures read it alike (`bakeProgram.ts`, `shadeClosuresWgsl.ts`). */
+export function closureOutputCall(
+  g: CompiledGraph,
+  slab: Partial<Record<ClosureOutput, string>>,
+  args: string,
+  blend?: string,
+): OutputCall {
+  const graphCall = outputCall(g, args)
+  return (name) => {
+    const field = blend ? blendFieldOf(name) : undefined
+    if (field) return `${blend}.${field}`
+    if (!(CLOSURE_OUTPUTS as readonly string[]).includes(name)) return graphCall(name)
+    const fn = slab[name as ClosureOutput]
+    return fn ? `${fn}(${args})` : fallbackOf(name).code
+  }
+}
 
 /**
  * The outputs of a surface, held as a shader holds them: the base colour, the opacity, the
