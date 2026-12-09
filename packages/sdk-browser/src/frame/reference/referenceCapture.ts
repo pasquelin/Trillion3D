@@ -209,10 +209,13 @@ export const refusedWhileDrawing = <T>(
  * light summed in the frame before the display (`ViewOverrides.mean`), which the last one draws on
  * the mean: its image, read back, is the reference. The lighting's histories are not reset between
  * samples, the exposure the hold settled is kept, the noise turns one image a sample. Refused by
- * name where the device cannot hold the mean (`REFERENCE_TOO_LARGE`), while the
- * view does not hold, while the shadows draw coarser than they ask, when a sample draws no image or
- * the samples run past `mode.samplesSeconds`,
- * when the canvas changes size, while another capture of the session runs (`REFERENCE_CAPTURE_BUSY`), and
+ * name where the device cannot hold the mean (`REFERENCE_TOO_LARGE`), while the view does not hold
+ * (`REFERENCE_NOT_HELD`; `reason: 'targetsAwaited'` where an image is drawn below render scale 1 while 1 is asked,
+ * its targets at 1 not granted yet, at the samples' start or at a sample), while the shadows draw coarser than they ask (`REFERENCE_SHADOWS_REDUCED`),
+ * while a planar mirror is in view (`REFERENCE_PLANAR_MIRROR`), for an image sample drawn with the
+ * temporal antialiasing on or a render scale other than 1, while the samples draw or from their start on (`REFERENCE_SETTINGS_CHANGED`), when a
+ * sample draws no image or the samples run past `mode.samplesSeconds` (`REFERENCE_SAMPLE_NOT_DRAWN`),
+ * when the canvas changes size (`REFERENCE_CANVAS_RESIZED`), while another capture of the session runs (`REFERENCE_CAPTURE_BUSY`), and
  * where `asked` is not the size the view holds, before any sample (`CAPTURE_SIZE`). Records what it
  * drew (`ExactMode.last`).
  */
