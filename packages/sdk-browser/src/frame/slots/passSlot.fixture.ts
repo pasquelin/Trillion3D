@@ -32,9 +32,10 @@ import { createWebgpuPagesRuntime } from '../backend/runtime.ts'
 import { webgpuPagesEngine } from '../backend/pages.ts'
 import type { PassSlotCode } from './passSlot.ts'
 import type { PageSurface } from '../../geometry/pages/surface.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** One turn of the event loop. */
-export const turn = () => new Promise<void>((done) => setImmediate(done))
+export const turn = () => turns(1)
 
 /** A store of the scene's lights: the sun the lit quad stands under, then `lights`, in that order. */
 export function sunAnd(...lights: SceneLight[]) {
