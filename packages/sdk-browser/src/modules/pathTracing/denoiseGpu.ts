@@ -190,7 +190,7 @@ export class DenoiseGpu {
     this.frames = Array.from({ length: needs.temporal ? 3 : 2 }, (_, at) =>
       this.make.texture(`image ${at}`, F32),
     )
-    this.empty = this.make.texture('empty', F32, 1, 1, 1)
+    this.empty = this.make.texture('empty', F32, { size: [1, 1] })
     this.history = needs.feature
       ? {
           radiance: this.make.texture('last radiance', F32),
@@ -226,15 +226,14 @@ export class DenoiseGpu {
 
   /** The motion's textures at `mips` levels, with their views. */
   private motionTextures(mips: number, needs: DenoiseNeeds) {
-    const [width, height] = this.size
     return withViews({
-      offsets: this.make.texture('motion', F32, mips),
-      merged: this.make.texture('merged motion', F32, mips),
-      own: this.make.texture('own motion', F32, mips),
-      older: this.make.texture('older pyramid', F32, mips),
-      newer: this.make.texture('newer pyramid', F32, mips),
-      distances: this.make.texture('distances', F32, mips, width, height, DN_SLICES),
-      blur: this.make.texture('blur', F32, mips),
+      offsets: this.make.texture('motion', F32, { mips }),
+      merged: this.make.texture('merged motion', F32, { mips }),
+      own: this.make.texture('own motion', F32, { mips }),
+      older: this.make.texture('older pyramid', F32, { mips }),
+      newer: this.make.texture('newer pyramid', F32, { mips }),
+      distances: this.make.texture('distances', F32, { mips, layers: DN_SLICES }),
+      blur: this.make.texture('blur', F32, { mips }),
       reject: this.make.texture('rejection', F32),
       sums: Array.from({ length: Math.min(needs.patches - 1, 2) }, (_, at) =>
         this.make.texture(`patch sum ${at}`, F32),
