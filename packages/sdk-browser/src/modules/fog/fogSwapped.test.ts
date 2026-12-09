@@ -18,6 +18,7 @@ import { createFogStandIns } from '../../lighting/fog/read.ts'
 import { createFogVolumeGpu } from './gpu.ts'
 import { localCullOf } from './localCull.ts'
 import { localSkyOf } from './localSky.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** Diagnostics that keep the refusals said. */
 const said = () => {
@@ -77,9 +78,6 @@ test("the fog spheres' kernels made after the session's first image hold no fram
   await swappedAfterFirstImage(device, told, landed, 2)
 })
 
-/** A turn of the loop the compiles settle in. */
-const settle = () => new Promise((done) => setImmediate(done))
-
 // The culling's two kernels over the depth pyramid are swapped in together: both followed at the
 // image that first asks them, whatever the first answers, so a page's read waits for both and they
 // land in one round. Before, the second was not followed while the first compiled: a read ended as
@@ -97,10 +95,10 @@ test("the fog spheres' kernels over the depth pyramid are followed together: a p
   noteFirstImage(device)
   const cull = localCullOf(device, diag)
   // Started in turn at the making: the plain kernel, then the pyramid's tiles' and volumes'.
-  for (let tries = 0; tries < 20 && held.length < 3; tries++) await settle()
+  for (let tries = 0; tries < 20 && held.length < 3; tries++) await turns(1)
   assert.equal(held.length, 3, 'the three kernels started')
   held[0]!()
-  for (let tries = 0; tries < 20 && !cull.ready(gate); tries++) await settle()
+  for (let tries = 0; tries < 20 && !cull.ready(gate); tries++) await turns(1)
   assert.equal(cull.ready(gate), true, 'the plain kernel landed')
   const buffer = () => device.createBuffer({ size: 256, usage: GPUBufferUsage.STORAGE })
   const steps = new ComputeRun().begin(device.createCommandEncoder())
@@ -109,7 +107,7 @@ test("the fog spheres' kernels over the depth pyramid are followed together: a p
   cull.encode(steps, gate, buffer(), buffer(), tiling, 1, hiz)
   // The tiles' kernel over the pyramid lands; the volumes' compiles on.
   held[1]!()
-  await settle()
+  await turns(1)
   const read = swapsSettled(device)
   assert.ok(read, "a page's read waits for the volumes' kernel too")
   held[2]!()
