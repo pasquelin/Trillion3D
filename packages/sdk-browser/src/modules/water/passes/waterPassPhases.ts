@@ -24,6 +24,7 @@ import type { WaterFrame } from './waterFrame.ts'
 import { waterViewOf } from '../waterView.ts'
 import { waterCompositeGroup, waterIdsGroup, waterSunShadowGroup } from './waterGroups.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
+import { depthOnlyPass } from '../../../lighting/deferred/fullscreen.ts'
 
 const WATER_VELOCITY_PASS_DESCRIPTOR: GPUComputePassDescriptor = { label: WATER_VELOCITY_PASS }
 const WATER_TILES_PASS_DESCRIPTOR: GPUComputePassDescriptor = { label: WATER_TILES_PASS }
@@ -70,20 +71,16 @@ function encodeVelocity(f: WaterFrame) {
 const velocityInPrepass = (f: WaterFrame) =>
   f.prepass && f.settings.thinWaterVelocityOutputPass === 'depthPrepass'
 
+/** The depth pass's descriptor, held: the copy of the scene's depth loaded and stored, its view the image's. */
+const DEPTH_PREPASS = frameRecord(depthOnlyPass(WATER_DEPTH_PASS))
+
 /** The water's depth: the scene's copied, the water drawn into the copy. Returns the draws encoded. */
 export function encodeDepthPrepass(f: WaterFrame) {
   if (!f.prepass) return 0
   const { encoder, rt, device, width, height } = f
   copySceneDepth(f)
-  const pass = encoder.beginRenderPass({
-    label: WATER_DEPTH_PASS,
-    colorAttachments: [],
-    depthStencilAttachment: {
-      view: f.targets.views.waterDepth,
-      depthLoadOp: 'load',
-      depthStoreOp: 'store',
-    },
-  })
+  DEPTH_PREPASS.depthStencilAttachment.view = f.targets.views.waterDepth
+  const pass = encoder.beginRenderPass(DEPTH_PREPASS)
   pass.setViewport(0, 0, width, height, 0, 1)
   // The variant for a world with exclusion volumes reads the table in the depth pass: the table's group alone at the water's place, an
   // empty one at the reflection's (the depth runs before the lights, the reflection may not be made).
