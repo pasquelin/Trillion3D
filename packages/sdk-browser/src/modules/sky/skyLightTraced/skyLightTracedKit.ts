@@ -11,11 +11,7 @@ import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { skyTableStagesOf } from '../../../lighting/skyTable/skyTableStages.ts'
 import { HDR_FORMAT } from '../../../scene/targetFormats.ts'
 import type { LandingGate } from '../../../lighting/deferred/compileLedger.ts'
-import {
-  fullscreenDescriptor,
-  listSwapped,
-  preparedPipeline,
-} from '../../../lighting/deferred/fullscreen.ts'
+import { listSwapped, preparedFullscreen } from '../../../lighting/deferred/fullscreen.ts'
 import { SUBSURFACE_FORMAT } from '../../../materials/surface/subsurface.ts'
 import { hizLevelZeroEntries } from '../../../visibility/hiz/gpu/pyramidTexture.ts'
 import { skyLightDiffuseLayoutEntries } from '../skyLight/read.ts'
@@ -124,19 +120,13 @@ export const skyLightTracedKit = oncePerDevice((device: GPUDevice) => {
     SKY_RAYS_ENTRY,
     'Trillion3D sky light directions',
   )
-  const additive = preparedPipeline(
+  const additive = preparedFullscreen(
     device,
-    fullscreenDescriptor(
-      device,
-      device.createShaderModule({
-        label: 'Trillion3D sky light composite',
-        code: skyCompositeProgram(),
-      }),
-      composite,
-      SKY_COMPOSITE_ENTRY,
-      [{ format: HDR_FORMAT, blend: ADDITIVE }],
-      'Trillion3D sky light composite',
-    ),
+    'Trillion3D sky light composite',
+    skyCompositeProgram(),
+    composite,
+    SKY_COMPOSITE_ENTRY,
+    [{ format: HDR_FORMAT, blend: ADDITIVE }],
   ).start()
   // The strands' voxels, bound by the variant of the trace that marches through them (the group after the scene trace's).
   const voxels = device.createBindGroupLayout({

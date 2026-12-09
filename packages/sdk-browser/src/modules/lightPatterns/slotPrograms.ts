@@ -1,8 +1,4 @@
-import {
-  fullscreenDescriptor,
-  preparedPipeline,
-  type PreparedPipeline,
-} from '../../lighting/deferred/fullscreen.ts'
+import { preparedFullscreen, type PreparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import { computeUniformEntry } from '../../gpu/core/computeBindings.ts'
 import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { lightPatternRenderWgsl, type AtlasFormat } from '../../lighting/lightPattern/renderWgsl.ts'
@@ -77,10 +73,7 @@ export function programOf(
     })
     const layout = layoutOf(set, graph?.bytes ?? GIVEN_BYTES, mapped)
     const targets = [{ format: ATLAS_TEXTURE_FORMAT }]
-    program = preparedPipeline(
-      device,
-      fullscreenDescriptor(device, module, layout, 'slotTexel', targets, label),
-    )
+    program = preparedFullscreen(device, label, module, layout, 'slotTexel', targets)
     programs.set(key, program)
   }
   return program
