@@ -10,6 +10,7 @@ import { compiled as volumeGraph } from '../../gpu/core/engineShaders.densityVol
 import { composeOf, programOf, type SceneState, type State } from './liveShadingState.ts'
 import { pipelinesSettled, takeRefusals } from '../../lighting/deferred/compileLedger.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 // The layouts and the composition read the stage, usage and colour-write words a page gets from
 // the browser.
@@ -51,7 +52,7 @@ function landingWorld(refused = false) {
   const held = { scene } as unknown as State
   const program = programOf(held, rt, device, volumeGraph, 'rgba16float', false)
   const compose = composeOf(held, rt, device, 'rgba16float')
-  const settle = () => new Promise<void>((done) => setImmediate(done))
+  const settle = () => turns(1)
   const landAll = () => {
     for (const land of landings) land({})
     return settle()

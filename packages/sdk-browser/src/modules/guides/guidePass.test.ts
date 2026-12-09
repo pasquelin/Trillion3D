@@ -22,9 +22,8 @@ import {
   noteFirstImage,
   pipelinesCompiling,
   pipelinesSettled,
-  swapsSettled,
 } from '../../lighting/deferred/compileLedger.ts'
-import { CAUSE } from '../../diagnostic/why/names.ts'
+import { swappedAfterFirstImage } from '../../lighting/deferred/swapIn.fixture.ts'
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
@@ -110,11 +109,7 @@ test("a guide shown after the session's first image holds no frame while its pro
   pass.askShown()
   const encode = () => encodeImage(pass, encoder, guides)
   assert.equal(encode(), false, 'compiling: the image drawn without the guides')
-  assert.equal(pipelinesCompiling(device), false, 'no frame waits for it')
-  const read = swapsSettled(device)
-  assert.ok(read, "a page's read waits for it")
-  await read
-  assert.deepEqual(told, [CAUSE.programLanded], 'its landing draws the view again, once')
+  await swappedAfterFirstImage(device, told, (read) => read, 1)
   assert.equal(encode(), true, 'drawn with it')
   assert.equal(told.length, 1, 'a compiled program is only read')
 })
