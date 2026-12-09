@@ -49,12 +49,13 @@ export async function run(kase: TileEvictCase) {
   await pipelinesSettled(device)
   for (const each of [color, data]) each.pinTails(device.queue, () => {})
   const ancestor = { slot: 0, level: 1, tx: 0, ty: 0 },
-    child = level0(0)
+    child = levelZeroTile(0)
   color.place(ancestor)
   const pool = color.pools[0]
-  for (let i = 1; pool.resident < pool.tiles; i++) color.place(level0(i))
+  for (let i = 1; pool.resident < pool.tiles; i++) color.place(levelZeroTile(i))
   const { width, height } = kase
-  const rankOf = (n: number) => color.pages.feedbackIndexOf(n < kase.read ? level0(1 + n) : child)
+  const rankOf = (n: number) =>
+    color.pages.feedbackIndexOf(n < kase.read ? levelZeroTile(1 + n) : child)
   const target = device.createTexture({
     size: [width, height],
     format: 'r32uint',
