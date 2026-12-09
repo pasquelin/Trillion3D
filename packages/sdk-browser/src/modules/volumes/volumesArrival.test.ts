@@ -10,6 +10,7 @@ import assert from 'node:assert/strict'
 import {
   draw,
   drawnNeverLoading,
+  drawsOnRefused,
   preparationWaiting,
   readWaitsForCode,
   refusedRound,
@@ -84,13 +85,9 @@ test('a code refused keeps the view drawing without it, told once per round, no 
   try {
     // The first frame that wants the code asks its first round, refused whole.
     const drawn = await refusedRound(session, served, () => session.store.add(SMOKE))
-    await draw(session.backend, 3)
-    assert.equal(served.demand.arrived, false)
-    assert.equal(served.tries(), 1, 'no round asked while its pause runs')
-    assert.equal(served.refusals(), 1, 'told once for its round, not at each frame')
-    assert.equal(session.waitedFor().includes(CODE), false, 'no frame waits')
-    assert.deepEqual([session.viewHeld(), session.file.reads()], [false, 0])
-    assert.ok(session.drawnImages() > drawn, 'the view draws on after the refusal')
+    await drawsOnRefused(session, served, CODE, drawn, () =>
+      assert.deepEqual([session.viewHeld(), session.file.reads()], [false, 0]),
+    )
   } finally {
     before()
     session.close()
