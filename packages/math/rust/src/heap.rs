@@ -66,6 +66,7 @@ fn sink_weighing_left<K: Copy>(
     }
 }
 
+#[derive(Clone, Copy)]
 pub struct LeastRightUnlessLeftLess;
 impl Order for LeastRightUnlessLeftLess {
     fn before(a: f32, b: f32) -> bool {
@@ -80,6 +81,7 @@ impl Order for LeastRightUnlessLeftLess {
     }
 }
 
+#[derive(Clone, Copy)]
 pub struct Greatest;
 impl Order for Greatest {
     fn before(a: f32, b: f32) -> bool {
@@ -94,6 +96,7 @@ impl Order for Greatest {
     }
 }
 
+#[derive(Clone, Copy)]
 pub struct LeastRisingOnTie;
 impl Order for LeastRisingOnTie {
     const READS_PARENT: bool = true;
@@ -108,6 +111,7 @@ impl Order for LeastRisingOnTie {
     }
 }
 
+#[derive(Clone, Copy)]
 pub struct GreatestWeighingLeft;
 impl<K: Copy + PartialOrd> Order<K> for GreatestWeighingLeft {
     fn before(a: K, b: K) -> bool {
@@ -121,6 +125,7 @@ impl<K: Copy + PartialOrd> Order<K> for GreatestWeighingLeft {
     }
 }
 
+#[derive(Clone)]
 pub struct IndexedHeap<O: Order<K>, K = f32> {
     /// The heap: ids, an entry's key never after its children's.
     order: Vec<u32>,
@@ -129,17 +134,6 @@ pub struct IndexedHeap<O: Order<K>, K = f32> {
     /// Each id's slot in `order`, `OUT` when not held.
     slots: Vec<u32>,
     rule: PhantomData<O>,
-}
-
-impl<O: Order<K>, K: Clone> Clone for IndexedHeap<O, K> {
-    fn clone(&self) -> Self {
-        Self {
-            order: self.order.clone(),
-            keys: self.keys.clone(),
-            slots: self.slots.clone(),
-            rule: PhantomData,
-        }
-    }
 }
 
 impl<O: Order<K>, K: Copy + Default> Default for IndexedHeap<O, K> {
