@@ -2,7 +2,8 @@
 // or read back through a buffer larger than one it makes, is refused by name (`INVALID_CAPTURE`),
 // before a view is made or anything drawn: never a raw validation error of the device, nor an
 // allocation of the size asked. A session closed while it reads back ends it as it ends a read of
-// the image (`captureImage`); closed while a capture aside waits to draw, it ends it abandoned.
+// the image (`captureImage`); closed while a capture aside waits to draw — for the device, or for a
+// code its view wants —, it ends it abandoned at once.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -15,6 +16,7 @@ import { renderWebgpuPages } from '../render/render.ts'
 import { ABANDONED } from '../../../../sdk-core/src/runtime/abandoned.ts'
 import { captureAside } from './captureAside.ts'
 import { captureSurfaceView } from './surfaceCapture.ts'
+import { servedFamily, turn } from '../slots/passSlot.fixture.ts'
 
 const SIZE = { width: 16, height: 16 }
 
@@ -102,7 +104,33 @@ test('a capture aside whose session closes while it waits to draw ends abandoned
       (error: unknown) => error,
     )
     // The close lands as the capture waits for the device: its first wait.
-    void disposeSession(rt, {}).catch(() => undefined)
+    const closed = disposeSession(rt, {})
     assert.equal(await ended, ABANDONED, 'refused as a closed read of the image is')
+    await closed
+  }
+})
+
+test('a capture aside whose session closes while a code its view wants still loads ends abandoned at once', async () => {
+  const { rt } = await drawnQuad()
+  // The automatic exposure's code, which the lit quad's view wants, loading again and never served.
+  const served = servedFamily('autoExposure', () => new Promise(() => {}))
+  try {
+    const ended = captureAside(rt, SIZE, async () => 'drawn').then(
+      () => 'drawn',
+      (error: unknown) => error,
+    )
+    // The capture's view made active: it waits for the code, its last wait before drawing.
+    while (rt.views.active === rt.views.main) await turn()
+    const closed = disposeSession(rt, {})
+    let stall: ReturnType<typeof setTimeout> | undefined
+    const late = new Promise((still) => (stall = setTimeout(() => still('still waiting'), 1000)))
+    try {
+      assert.equal(await Promise.race([ended, late]), ABANDONED, 'its slot let go at the close')
+    } finally {
+      clearTimeout(stall)
+    }
+    await closed
+  } finally {
+    served.restore()
   }
 })

@@ -84,7 +84,7 @@ test('a capture waits for no code refused within its pause, and leaves its wait 
   const waiting = servedOcclusion(async () => ({ passSlot: recordingCode([]) }))
   const closing = new AbortController()
   try {
-    const capture = passSlotsArrived(runtime(true, { signal: closing.signal }))
+    const capture = passSlotsArrived(Object.assign(runtime(), { signal: closing.signal }))
     assert.ok(capture, 'the code on its way: the capture waits')
     closing.abort(new Error('SESSION_CLOSED'))
     await assert.rejects(capture, /SESSION_CLOSED/)
