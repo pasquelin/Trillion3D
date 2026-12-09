@@ -10,6 +10,7 @@ import {
   type SizedTextureSpec,
 } from '../../gpu/core/sizedTexture.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
+import { attachmentUsage } from '../../gpu/core/attachmentTexture.ts'
 import type { ResolvedPlanarReflection } from '../../../../sdk-core/src/scene/planarReflection/contracts.ts'
 import {
   inputDepsInto,
@@ -121,7 +122,7 @@ const planarImageSpec = () =>
   (imageSpec ??= {
     label: 'Trillion3D planar reflection image',
     format: HDR_FORMAT,
-    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+    usage: attachmentUsage(),
   })
 
 /** The reflection image of `gpu` at `size` pixels, made again where it is not that size (`sizedTexture`); a new image holds nothing
