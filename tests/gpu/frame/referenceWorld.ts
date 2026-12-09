@@ -2,7 +2,7 @@
 // code, small, opened by `createWorld` on Dawn with the engine's runtime kept, and what each frame
 // left in it — the noise's index, the view's revision and camera, the jitter lent, the motion — read
 // after the frame, so the proof sees every sample the capture draws.
-import { cross2 } from '../../../packages/math/src/vector/vector.ts'
+import { orient2 } from '../../../packages/math/src/vector/vector.ts'
 import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import type { WorldOptions } from '../../../packages/sdk-browser/src/session/world/options.ts'
 import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
@@ -253,8 +253,8 @@ export function covered(corners: (readonly [number, number])[], px: number, py: 
   ]
   for (let i = 0; i < corners.length; i++) {
     const [a, b] = [corners[i]!, corners[(i + 1) % corners.length]!]
-    const side = (p: number[]) => cross2(b[0] - a[0], b[1] - a[1], p[0]! - a[0], p[1]! - a[1])
-    const sign = Math.sign(side(corners[(i + 2) % corners.length]! as unknown as number[]))
+    const side = (p: readonly number[]) => orient2(a, b, p[0]!, p[1]!)
+    const sign = Math.sign(side(corners[(i + 2) % corners.length]!))
     const next: number[][] = []
     for (let k = 0; k < poly.length; k++) {
       const [p, q] = [poly[k]!, poly[(k + 1) % poly.length]!]
