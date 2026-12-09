@@ -1,9 +1,22 @@
 import { terrainGrid } from './grid.ts'
 import { terrainSamples, type TerrainSamples } from './samples.ts'
+import type { TerrainOptions } from './terrain.ts'
 
 /** A height a sample of `(i, j)` stands at: hills of a few metres, distinct at every sample. */
 export const hills = (i: number, j: number) =>
   3 * Math.sin(i * 0.37) * Math.cos(j * 0.23) + 0.01 * ((i * 7 + j * 13) % 11)
+
+/** The sides of `HILLS_TERRAIN`, in samples: four components of 32 quads, and the closing one. */
+const HILLS_SIDE = 4 * 32 + 1
+
+/** A terrain of 4 × 4 components of 32 quads over `hills`: what the module's tests stream. */
+export const HILLS_TERRAIN: TerrainOptions = {
+  components: [4, 4],
+  grain: 32,
+  heights: Float32Array.from({ length: HILLS_SIDE * HILLS_SIDE }, (_, k) =>
+    hills(k % HILLS_SIDE, Math.floor(k / HILLS_SIDE)),
+  ),
+}
 
 /** Samples of a terrain of `components` of `grain` quads, `quad` metres a quad, at `height`. */
 export function samplesOf(

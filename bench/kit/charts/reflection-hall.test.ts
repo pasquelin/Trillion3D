@@ -4,8 +4,8 @@
 // never cutting; every lamp that moves `movable`.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { controls, pressControl } from '../controls.ts'
-import { dressed, freshPanels } from './charts.fixture.ts'
+import { pressControl } from '../controls.ts'
+import { panelled } from './charts.fixture.ts'
 import { REFLECTION_HALL_STATIONS, reflectionHall } from './reflection-hall.ts'
 import { cutsOf, stillLampsThatMove, tourThroughSolids } from './tourCheck.fixture.ts'
 import { REFLECTION_HALL_LOAD, reflectionHallCounts } from './reflectionHallKit.ts'
@@ -17,9 +17,7 @@ const NODES_A_LOAD = 3 + 3 * 4 + 2
 
 /** The hall dressed in a headless world, its panel told, at the load a page opens at. */
 async function hall(t: TestContext) {
-  freshPanels(t)
-  const { world, dressed: chart } = await dressed(t, reflectionHall)
-  controls(reflectionHall.controls!, chart.onChange)
+  const { world } = await panelled(t, reflectionHall)
   return world
 }
 

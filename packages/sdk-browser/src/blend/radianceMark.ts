@@ -1,6 +1,7 @@
 import type { TranslucentMarkSettings } from '../../../sdk-core/src/bounce/viewProbeOptions.ts'
 import { translucentMarkSettings } from '../../../sdk-core/src/bounce/viewProbeResolve.ts'
 import { standInBuffer, standInTexture } from '../gpu/core/standIns.ts'
+import { runAll } from '../gpu/core/frameRetire.ts'
 import { createWebgpuBindIdentity } from '../gpu/bind/bindIdentity.ts'
 import { sizedImage } from '../post/filters/sizedImage.ts'
 import { hizDepthBindEntries } from '../visibility/hiz/gpu/pyramidTexture.ts'
@@ -79,15 +80,18 @@ function keep(device: GPUDevice) {
 const kept = new WeakMap<WebgpuPagesRuntime, ReturnType<typeof keep>>()
 
 /** What the mark keeps for `rt` given back, at its session's teardown (`disposeBlend`): the
- *  parameters, the target and the stand-ins its pass binds where it marks none. */
+ *  parameters, the target and the stand-ins its pass binds where it marks none, each though
+ *  another's release threw. */
 export function releaseRadianceMark(rt: WebgpuPagesRuntime) {
   const state = kept.get(rt)
   if (!state) return
   kept.delete(rt)
-  state.params.destroy()
-  state.target.release()
-  state.noVolume.frame.destroy()
-  state.noMarks.destroy()
+  runAll([
+    () => state.params.destroy(),
+    () => state.target.release(),
+    () => state.noVolume.frame.destroy(),
+    () => state.noMarks.destroy(),
+  ])
 }
 const stateOf = (rt: WebgpuPagesRuntime, device: GPUDevice) => {
   let state = kept.get(rt)

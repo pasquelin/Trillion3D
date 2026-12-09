@@ -11,12 +11,18 @@ import { canvasOf, engineWorld } from './engineWorld.fixture.ts'
 import { running } from './restyle.fixture.ts'
 import { gpuDeviceLedgerOf } from '../../gpu/core/deviceLedger.ts'
 
-test('the frames a world draws leave the device ledger holding what it held', async (t) => {
+/** The engine's world over the mock device once a floor draws, and how many resources its
+ *  device's ledger holds live. */
+async function drawnFloor(t: Parameters<typeof engineWorld>[0]) {
   const world = engineWorld(t)
   const floor = object.mesh(geometry.box(4, 0.1, 4), material.meshStandard())
   world.scene.add(floor)
   await running(world, () => world.draws(floor))
-  const live = () => gpuDeviceLedgerOf(world.gpu.device)!.snapshot().live
+  return { world, live: () => gpuDeviceLedgerOf(world.gpu.device)!.snapshot().live }
+}
+
+test('the frames a world draws leave the device ledger holding what it held', async (t) => {
+  const { world, live } = await drawnFloor(t)
   const before = live()
   let frames = 0
   await running(world, () => ++frames >= 30)
@@ -24,11 +30,7 @@ test('the frames a world draws leave the device ledger holding what it held', as
 })
 
 test('a canvas made once the session opened hands no texture the ledger follows', async (t) => {
-  const world = engineWorld(t)
-  const floor = object.mesh(geometry.box(4, 0.1, 4), material.meshStandard())
-  world.scene.add(floor)
-  await running(world, () => world.draws(floor))
-  const live = () => gpuDeviceLedgerOf(world.gpu.device)!.snapshot().live
+  const { world, live } = await drawnFloor(t)
   const before = live()
   const context = canvasOf(world.gpu.device).getContext('webgpu')!
   for (let frame = 0; frame < 10; frame++) context.getCurrentTexture()

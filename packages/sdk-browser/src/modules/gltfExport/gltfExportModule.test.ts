@@ -9,25 +9,15 @@ import { MODULE_SETTING_FAMILIES } from '../../../../sdk-core/src/modules/settin
 import { families } from '../../session/host/families.ts'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { Scene } from '../../session/world/scene.ts'
-import { registerWorld } from '../../session/world/session.ts'
-import { createWorldModules } from '../../session/world/worldModules.ts'
-import type { WorldParts } from '../../session/world/worldParts.ts'
+import { registeredWorld } from '../../session/world/registeredWorld.fixture.ts'
 import { readGlb } from './kit.fixture.ts'
+import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
-/** A world over `scene`, registered as a world is: its scene names it, and its word is its
- *  modules' (`world.modules`). */
-function exportWorld(t: TestContext, scene: Scene) {
-  const modules = createWorldModules({ canvas: {} as never, changed: () => {} })
-  t.after(() => modules.dispose())
-  const parts = {} as WorldParts
-  const access = { session: () => null, last: () => null, awaitPages: async () => {}, parts }
-  registerWorld({ scene, modules: modules.page }, access)
-  return modules.page
-}
+/** The word of a world over `scene` (`registeredWorld`). */
+const exportWorld = (t: TestContext, scene: Scene) => registeredWorld(t, scene).page
 
 test('the glTF export module is on by default, with no part nor settings family', () => {
-  const { name, enabledByDefault, requires, parts } = GLTF_EXPORT_MODULE
-  assert.deepEqual([name, enabledByDefault, requires, parts], ['gltfExport', true, [], []])
+  assert.deepEqual(declared(GLTF_EXPORT_MODULE), ['gltfExport', true, [], []])
   const owned = Object.values(MODULE_SETTING_FAMILIES).filter((owner) => owner === 'gltfExport')
   assert.deepEqual(owned, [])
 })
@@ -36,12 +26,9 @@ test('off, an export of a world’s scene is refused before the writer is fetche
   const scene = new Scene()
   const modules = exportWorld(t, scene)
   modules.set('gltfExport', false)
-  await assert.rejects(scene.exportGlb(), (error: unknown) => {
-    const { code, message } = error as { code: string; message: string }
-    assert.equal(code, 'MODULE_OFF')
-    assert.match(message, /scene\.exportGlb/)
-    assert.match(message, /world\.modules\.set\('gltfExport', true\)/)
-    return true
+  await assert.rejects(scene.exportGlb(), {
+    code: 'MODULE_OFF',
+    message: /scene\.exportGlb.*world\.modules\.set\('gltfExport', true\)/,
   })
   await assert.rejects(scene.exportGltf(), { code: 'MODULE_OFF' })
   assert.equal(families.gltfExport.arrived, false, 'the writer never fetched')

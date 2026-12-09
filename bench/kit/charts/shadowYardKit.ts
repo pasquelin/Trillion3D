@@ -4,6 +4,7 @@
  * shows, and what a bay hands the chart back.
  */
 import type { ChartEngine, ChartMover, ChartWorld, Vec3 } from './chart.ts'
+import { placed } from './room.ts'
 import { clamp } from '../../../packages/math/src/scalar/reals.ts'
 import { hypot2 } from '../../../packages/math/src/float/hypot.ts'
 
@@ -52,13 +53,8 @@ export function shadowYardKit(world: ChartWorld, engine: ChartEngine) {
     return made
   }
   /** `node` placed at `at`, turned by `turn`, added under `parent` or to the scene. */
-  const place = <N extends YardNode>(node: N, at: Vec3, turn = NO_TURN, parent?: YardNode) => {
-    node.position.set(...at)
-    node.rotation.set(...turn)
-    if (parent) parent.add(node)
-    else world.scene.add(node)
-    return node
-  }
+  const place = <N extends YardNode>(node: N, at: Vec3, turn = NO_TURN, parent?: YardNode) =>
+    placed(parent ?? world.scene, node, at, turn)
   /** A mesh of `shape` in `look`, placed (`place`). */
   const put = (shape: YardShape, look: YardPaint, at: Vec3, turn = NO_TURN, parent?: YardNode) =>
     place(object.mesh(shape, look), at, turn, parent)

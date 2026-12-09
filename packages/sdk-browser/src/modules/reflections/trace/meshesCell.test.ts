@@ -8,7 +8,15 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { MESH_GRID_SCATTER_WGSL } from '../../../lighting/rays/meshTrace/cullWgsl.ts'
-import { MESHES_PROGRAM, MSDF, NEAR, bitsOf, meshRayRun } from './meshesRun.fixture.ts'
+import {
+  BAND,
+  MESHES_PROGRAM,
+  MSDF,
+  NEAR,
+  bitsOf,
+  meshRayRun,
+  toward,
+} from './meshesRun.fixture.ts'
 
 /** The grid of a 4160 × 2304 view (cells of 64 pixels, 22 slices, the default law), as the scatter and the stage read it, its slices on. */
 const GRID = {
@@ -40,12 +48,6 @@ function scattered(msdf: object, near: number, far: number) {
   })
   return run.msdfSliceSpan([PIXEL[0] >> 6, PIXEL[1] >> 6], 0, 1e9)
 }
-
-const toward = (degrees: number) => {
-  const a = (degrees * Math.PI) / 180
-  return [Math.cos(a), 0, Math.sin(a)]
-}
-const BAND = { fieldVoxel: 25 / 140, fieldSlope: 2 / 140 }
 
 test('a pixel 7.5 m along a perspective view reads the cell of its depth’s slice, the one the scatter fills for its column (kills: the device depth read as centimetres, the near plane’s slice, empty)', () => {
   const { cell } = meshRayRun({

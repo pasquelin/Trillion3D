@@ -8,32 +8,24 @@ import { createJobHeap, takeAdmissible } from './queueOrder.ts'
 import { referenceAdmission } from '../../../../../bench/oracles/browser/arrival-admission.ts'
 import { referenceRetireDeLaFile } from '../../../../../bench/oracles/browser/streaming-lookups.ts'
 import type { Job } from './types.ts'
+import { heapAdmission } from './admission.fixture.ts'
 
 const LIMIT = 6,
   BUDGET = 2 * 1024 * 1024
 
 type Plain = { url: string; priority: number; order: number; consumers: number }
-type Queued = Plain & { bytes: number; slot: number }
 
-/** The engine's admission of `jobs`, as `createPump` runs it on the heap. */
-function heapAdmission(jobs: readonly Plain[], bytesOf: (url: string) => number) {
-  const heap = createJobHeap<Queued>()
-  for (const job of jobs) heap.push({ ...job, bytes: bytesOf(job.url), slot: -1 })
-  const admitted: string[] = []
-  let active = 0,
-    activeBytes = 0
-  for (let job; active < LIMIT && (job = takeAdmissible(heap, active, activeBytes, BUDGET));) {
-    if (job.consumers === 0) continue
-    active++
-    activeBytes += job.bytes
-    admitted.push(job.url)
-  }
-  return admitted
-}
+/** The engine's admission of `jobs`, each `bytesOf` its page long (`admission.fixture.ts`). */
+const admitted = (jobs: readonly Plain[], bytesOf: (url: string) => number) =>
+  heapAdmission(
+    jobs.map((job) => ({ ...job, bytes: bytesOf(job.url), slot: -1 })),
+    LIMIT,
+    BUDGET,
+  )
 
 /** Both admissions of `jobs`, the heap's and the oracle's. */
 const both = (jobs: Plain[], bytesOf: (url: string) => number) => [
-  heapAdmission(jobs, bytesOf),
+  admitted(jobs, bytesOf),
   referenceAdmission(jobs.slice(), bytesOf),
 ]
 

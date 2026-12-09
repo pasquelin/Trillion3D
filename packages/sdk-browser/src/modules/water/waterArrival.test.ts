@@ -7,12 +7,13 @@
 // compile ledger of the session's own handle of the device, the one its frame gate reads.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { drawnNeverLoading, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 import {
+  drawsOnRefused,
   preparationWaiting,
   readWaitsForCode,
   refusedRound,
-  servedFamily,
-} from '../../frame/slots/passSlot.fixture.ts'
+} from '../../frame/slots/slotArrival.fixture.ts'
 import { stillClock } from '../../frame/slots/censusHold.fixture.ts'
 import { loadWaterCode } from './kit.fixture.ts'
 import { waterSession } from './waterSession.fixture.ts'
@@ -68,13 +69,9 @@ test('a code refused keeps the world drawing without the water, the refusal told
   const before = stillClock(1000)
   try {
     const drawn = await refusedRound(session, served, () => session.switchWater(true))
-    await session.draw(3)
-    assert.equal(served.demand.arrived, false)
-    assert.equal(served.tries(), 1, 'no round asked while its pause runs')
-    assert.equal(served.refusals(), 1, 'told once for its round, not at each frame')
-    assert.equal(session.waitedFor().includes(CODE), false, 'no frame waits')
-    assert.equal(session.waterCommands(), 0)
-    assert.ok(session.drawnImages() > drawn, 'the world draws on after the refusal')
+    await drawsOnRefused(session, served, CODE, drawn, () =>
+      assert.equal(session.waterCommands(), 0),
+    )
   } finally {
     before()
     await session.close()
@@ -84,16 +81,6 @@ test('a code refused keeps the world drawing without the water, the refusal told
 
 test("a scene without water runs its frames and never loads the water's code", async () => {
   const served = servedFamily('water', loadWaterCode)
-  served.open()
   const session = waterSession({}, false)
-  try {
-    await session.backend.prepare()
-    await session.draw(3)
-    assert.equal(served.tries(), 0, 'its family never loaded')
-    assert.equal(served.demand.arrived, false)
-    assert.equal(session.waterCommands(), 0)
-  } finally {
-    await session.close()
-    served.restore()
-  }
+  await drawnNeverLoading(served, session, () => assert.equal(session.waterCommands(), 0))
 })

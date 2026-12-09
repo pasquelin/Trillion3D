@@ -1,14 +1,8 @@
 import { cross2 } from '../../../../math/src/vector/vector.ts'
 import { maxOf, spliceAll } from '../../../../math/src/sequence/lists.ts'
+import { ringArea2 } from '../../../../math/src/geometry/ring.ts'
 
 type P = readonly [number, number]
-
-/** Twice the signed area: positive for a counter-clockwise outline. */
-const signedArea = (ring: readonly P[]) =>
-  ring.reduce((sum, [x, y], i) => {
-    const [nx, ny] = ring[(i + 1) % ring.length]
-    return sum + x * ny - nx * y
-  }, 0)
 
 const orient = (a: P, b: P, c: P) => cross2(b[0] - a[0], b[1] - a[1], c[0] - a[0], c[1] - a[1])
 const same = (a: P, b: P) => a[0] === b[0] && a[1] === b[1]
@@ -31,9 +25,9 @@ function crosses(a: P, b: P, c: P, d: P) {
  */
 export function wind(outline: P[], holes: readonly P[][]) {
   // Stryker disable next-line EqualityOperator: a flat outline encloses nothing either way round
-  if (signedArea(outline) < 0) outline.reverse()
+  if (ringArea2(outline) < 0) outline.reverse()
   // Stryker disable next-line EqualityOperator: a flat hole takes nothing, either way round
-  for (const hole of holes) if (signedArea(hole) > 0) hole.reverse()
+  for (const hole of holes) if (ringArea2(hole) > 0) hole.reverse()
 }
 
 /**

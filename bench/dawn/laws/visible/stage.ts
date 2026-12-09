@@ -1,6 +1,7 @@
 // How the visible law stages its scene in the engine (#1618): the shared unlit materials and the
 // meshes of the boxes, the view made an object-ID view by the engine's own switches, and the page
 // hidden long enough for the session to open again. `play.ts` plays the path on it.
+import { showPage } from '../../page/dom.ts'
 import type { World } from '../../../../packages/sdk-browser/src/session/world/world.ts'
 import { HIDDEN_RELEASE_MS } from '../../../../packages/sdk-browser/src/session/world/pageLeave.ts'
 import { MATERIALS, boxMesh, centreOf, type SceneBox } from './scene.ts'
@@ -88,12 +89,7 @@ export function neutralView(world: World, canvas: { width: number; height: numbe
 /** The page hidden past `HIDDEN_RELEASE_MS` and shown again: its session given back and opened
  *  anew, every merged cell waiting again on its mesh (`assemblies.ts`, `reopen`). */
 export async function hideAndShow() {
-  const document = globalThis.document as unknown as Record<string, unknown> & EventTarget
-  const show = (hidden: boolean) => {
-    Object.assign(document, { hidden, visibilityState: hidden ? 'hidden' : 'visible' })
-    document.dispatchEvent(new Event('visibilitychange'))
-  }
-  show(true)
+  showPage(false)
   await new Promise((done) => setTimeout(done, HIDDEN_RELEASE_MS + 1000))
-  show(false)
+  showPage(true)
 }

@@ -10,6 +10,7 @@ import { aoPasses, aoTargetExtent, aoTargetRect, type AoPass, type AoTarget } fr
 import { searchOf, setupTexel, smoothOf, type RunSpec } from './reference.fixture.ts'
 import {
   createScene,
+  filled,
   HEIGHT,
   imageOf,
   sceneScope,
@@ -21,10 +22,6 @@ import {
 
 type Texels = number[][]
 type Search = (p: [number, number]) => { value: number }
-
-/** The values of a texture of `[w, h]` pixels, by row, filled by `texel`. */
-const filled = ([w, h]: readonly [number, number], texel: (x: number, y: number) => number) =>
-  Array.from({ length: h }, (_, y) => Array.from({ length: w }, (_, x) => texel(x, y)))
 
 /** The textures the chain holds so far, by target: the WGSL's and the search apart's. */
 interface Held {

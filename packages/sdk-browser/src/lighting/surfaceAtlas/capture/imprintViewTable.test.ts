@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { transformPointRow } from '../../../../../math/src/vector/vector.ts'
 import {
   IMPRINT_TABLE_HEAD,
   IMPRINT_VIEW,
@@ -52,8 +53,8 @@ test('an imprint view takes a point of the decoded rows’ world to its page wit
     const p = offset.map((o, k) => anchor[k]! + o)
     const clip = clipOf(image.f, p)
     const m = view.viewProjection
-    const expected = [0, 1, 2].map(
-      (r) => m[12 + r]! + m[r]! * offset[0]! + m[4 + r]! * offset[1]! + m[8 + r]! * offset[2]!,
+    const expected = [0, 1, 2].map((r) =>
+      transformPointRow(m, r, offset[0]!, offset[1]!, offset[2]!),
     )
     for (let r = 0; r < 3; r++)
       assert.ok(

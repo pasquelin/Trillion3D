@@ -1,7 +1,7 @@
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { autoKernel } from '../../../gpu/core/computeStages.ts'
-import { retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
-import { heldTable, tableMoved, type HeldTable } from './heldTable.ts'
+import { tableMoved, type HeldTable } from './heldTable.ts'
+import { createCursorProbe } from './cursorProbe.ts'
 import { createGpuPeriodicReadback } from '../../../gpu/core/periodicReadback.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { REFLECTION_SURFACES_WGSL } from '../../reflections/surfacesWgsl.ts'
@@ -21,7 +21,6 @@ import {
   type GpuLines,
   type HeldBindings,
 } from './gpuLines.ts'
-import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
 /**
  * THE REFLECTION RAY UNDER THE CURSOR over the image (`reflectionVisualizeTraces`). One thread finds the grid texel the cursor falls in, reads the ray its pixel cast this image (the depth
@@ -143,24 +142,17 @@ function reflectionTraceText(
 
 /** What the reflection ray view keeps between images: the cursor's uniform, the kernel's result and its readback, made at the first image the view is shown. */
 export function createReflectionTraces(device: GPUDevice) {
-  const query = uniformBuffer(device, 'Trillion3D debug reflection trace query', 16)
-  const found = device.createBuffer({
-    label: 'Trillion3D debug reflection trace result',
-    size: FOUND_BYTES,
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
-  })
-  const words = new Float32Array(FOUND_BYTES / 4)
-  const table = heldTable()
-  const reader = createGpuPeriodicReadback(
+  const { query, cursor, found, words, table, reader, submitted, dispose } = createCursorProbe(
     device,
-    { label: 'Trillion3D debug reflection trace readback', bytes: FOUND_BYTES, eager: true },
-    (mapped) => words.set(new Float32Array(mapped, 0, words.length)),
+    'reflection trace',
+    FOUND_BYTES,
+    FOUND_BYTES / 4,
   )
   const kept: ReflectionKept = {
     query,
     found,
     reader,
-    cursor: new Float32Array(4),
+    cursor,
     surfaces: heldBindings(),
     views: heldBindings(),
   }
@@ -175,16 +167,9 @@ export function createReflectionTraces(device: GPUDevice) {
     ) => encodeReflectionTraces(device, kept, rt, encoder, sink, cursorAt, size),
     /** The text of the view, from the result as last read back (`reflectionTraceText`). */
     text: (): readonly string[] => reflectionTraceText(reader, words, table),
-    /** After the image's submit: the readback's copy maps. */
-    submitted: () => reader.submitted(),
-    /** Gives the query and the found words back, each retired on `on` — the device the owner holds
-     *  now — with the image that may still name it, destroyed at once where it holds none —, and the
-     *  readback. */
-    dispose(on: GPUDevice | undefined) {
-      retireOrDestroy(on, query)
-      retireOrDestroy(on, found)
-      reader.dispose()
-    },
+    /** After the image's submit and at the view's end (`createCursorProbe`). */
+    submitted,
+    dispose,
   }
 }
 

@@ -1,5 +1,6 @@
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
+import { GOLDEN_ANGLE } from '../../../../../math/src/wgsl/constants.ts'
 import { computeTextureEntry } from '../../../gpu/core/computeBindings.ts'
 import {
   RESERVOIR_BINDINGS,
@@ -138,7 +139,7 @@ fn ${RESAMPLE_ENTRIES.spatial}(@builtin(global_invocation_id) id:vec3u){
  let noise=blueNoiseScalar(c,rs.size.w);
  let samples=u32(rs.spatial.z);
  for(var i=0u;i<samples;i++){
-  let angle=(f32(i)+noise+0.3*rs.spatial.w)*2.3999632;
+  let angle=(f32(i)+noise+0.3*rs.spatial.w)*GOLDEN_ANGLE;
   let radius=pow(f32(i+1u),0.666)*rs.spatial.x/f32(samples);
   let offset=vec2i(floor(vec2f(cos(angle),sin(angle))*radius+vec2f(0.5)));
   let at=vec2u(clamp(vec2i(c)+offset,vec2i(0),vec2i(rs.size.xy)-vec2i(1)));
@@ -168,4 +169,5 @@ export const resampleProgram = () =>
     RESERVOIR_PAST_WGSL,
     JACOBIAN_WGSL,
     SCREEN_CAST_WGSL,
+    GOLDEN_ANGLE,
   ])

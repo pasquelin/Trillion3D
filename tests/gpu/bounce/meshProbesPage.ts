@@ -2,7 +2,7 @@
 // a pose that sees the ground under the overhanging block, its image captured and, from the runtime the engine kept, the lists of the rays the
 // view probes left to the scene stage and of those the meshes' fields stage traced, counted by the GPU (the lists are storage buffers, not copy sources).
 import { SUN } from '../../../bench/runner/lighting/lamps.ts'
-import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
+import { autoKernel, computeReadback } from '../../kit/device/computeReadback.ts'
 import type { CameraPose } from '../../../packages/sdk-core/src/contracts/base.ts'
 import { runtimeKeepingEngine } from '../../kit/device/pagesRuntime.ts'
 import { measurementSdk, proofCanvas } from '../../kit/device/renderHarness.ts'
@@ -49,36 +49,13 @@ export type MeshProbesReading = {
 
 /** The word at `index` of `buffer`, read by a compute pass into a buffer that can be copied from. */
 async function wordOf(device: GPUDevice, buffer: GPUBuffer, index: number) {
-  const out = device.createBuffer({
-    size: 4,
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
-  })
   const module = device.createShaderModule({
     code: `@group(0) @binding(0) var<storage,read> list:array<u32>;
 @group(0) @binding(1) var<storage,read_write> word:array<u32>;
 @compute @workgroup_size(1) fn main(){word[0]=list[${index}];}`,
   })
-  const pipeline = await device.createComputePipelineAsync({
-    layout: 'auto',
-    compute: { module, entryPoint: 'main' },
-  })
-  const group = device.createBindGroup({
-    layout: pipeline.getBindGroupLayout(0),
-    entries: [
-      { binding: 0, resource: { buffer } },
-      { binding: 1, resource: { buffer: out } },
-    ],
-  })
-  const encoder = device.createCommandEncoder()
-  const pass = encoder.beginComputePass()
-  pass.setPipeline(pipeline)
-  pass.setBindGroup(0, group)
-  pass.dispatchWorkgroups(1)
-  pass.end()
-  device.queue.submit([encoder.finish()])
-  const read = await readGpuBuffer(device, out, 4)
-  out.destroy()
-  return read![0]
+  const pipeline = await device.createComputePipelineAsync(autoKernel(module))
+  return (await computeReadback(device, pipeline, 4, 1, { inputs: [{ buffer }], words: 'u32' }))[0]!
 }
 
 /** The world of `kind` opened, held at `POSE` and read. */

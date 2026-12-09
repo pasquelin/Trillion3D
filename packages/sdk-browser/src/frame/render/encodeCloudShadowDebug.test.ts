@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { CLOUD_SHADOW_DEBUG_WGSL } from '../../modules/sky/kit.fixture.ts'
 import { worldFromClip } from './encodeCloudShadowDebug.ts'
+import { transformAffinePoint } from '../../../../math/src/vector/vector.ts'
 
 test('a clip point goes to centimetres from the camera, then to metres from the scene origin', () => {
   // A map that takes clip (x, y, z) to (100 x, 200 y, 300 z) centimetres from the camera.
@@ -11,8 +12,7 @@ test('a clip point goes to centimetres from the camera, then to metres from the 
   back[10] = 300
   back[15] = 1
   const m = worldFromClip(back, [10, 20, 30])
-  const at = (x: number, y: number, z: number) =>
-    [0, 1, 2].map((r) => m[r]! * x + m[4 + r]! * y + m[8 + r]! * z + m[12 + r]!)
+  const at = (x: number, y: number, z: number) => transformAffinePoint([0, 0, 0], m, x, y, z)
   assert.deepEqual(at(1, 1, 1), [11, 22, 33])
   assert.deepEqual(at(0, 0, 0), [10, 20, 30])
 })

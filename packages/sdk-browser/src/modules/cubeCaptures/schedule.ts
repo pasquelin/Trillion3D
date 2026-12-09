@@ -8,6 +8,7 @@ import { reaches, type Touched } from './reach.ts'
 import { keepUnseen, markStale } from './drawings.ts'
 
 import type { Seen } from './seen.ts'
+import { addVector3 } from '../../../../math/src/vector/vector.ts'
 
 export {
   beginDrawing,
@@ -57,14 +58,8 @@ export interface CaptureHeld {
 const UNTOUCHED = { stale: false, staleSince: 0, touchedAt: 0, seenAsked: 0, drawing: 0 }
 
 /** The point a capture is captured from, metres. */
-export const captureEye = (capture: ResolvedCubeCapture) => {
-  const c = cubeCaptureCentre(capture)
-  return [
-    c[0] + capture.captureOffset[0],
-    c[1] + capture.captureOffset[1],
-    c[2] + capture.captureOffset[2],
-  ] as const
-}
+export const captureEye = (capture: ResolvedCubeCapture): readonly [number, number, number] =>
+  addVector3<[number, number, number]>([0, 0, 0], cubeCaptureCentre(capture), capture.captureOffset)
 
 /** What a change of asks a capture of `capture` under `settings`. */
 export const captureKey = (

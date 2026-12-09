@@ -8,7 +8,7 @@ import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
-import { apartOf, changed, open, type World } from '../world/appendProof.ts'
+import { apartOf, changed, open, pose, type Pose, type World } from '../world/appendProof.ts'
 
 const crate = geometry.box(0.8, 0.8, 0.8)
 const ball = geometry.sphere(0.5, 64, 48)
@@ -17,21 +17,7 @@ const paints = [0xb04a3a, 0x3a7ab0, 0x7ab03a].map((color) =>
   material.meshStandard({ color, roughness: 0.7 }),
 )
 
-/** Where the rig stands: its position, its turn, its scale. */
-type Pose = {
-  position: [number, number, number]
-  rotation: [number, number, number]
-  scale: [number, number, number]
-}
-
 const AT_REST: Pose = { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] }
-
-/** Writes `pose` on the rig. */
-function pose(rig: ReturnType<typeof object.group>, p: Pose) {
-  rig.position.set(...p.position)
-  rig.rotation.set(...p.rotation)
-  rig.scale.set(...p.scale)
-}
 
 /** The scene every case starts from: a rig of crates and balls in a grid, a wall across the
  *  middle of the view, and, with `shadows`, a light that casts. The rig is returned, at `at`. */

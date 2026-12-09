@@ -10,12 +10,12 @@
 // the session's own handle of the device, the one its frame gate reads.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { draw, drawnNeverLoading, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 import {
-  draw,
+  drawsOnRefused,
   readWaitsForCode,
   refusedRound,
-  servedFamily,
-} from '../../frame/slots/passSlot.fixture.ts'
+} from '../../frame/slots/slotArrival.fixture.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { stillClock } from '../../frame/slots/censusHold.fixture.ts'
 import {
@@ -78,13 +78,7 @@ test('a code refused keeps the view drawing without it, the refusal told once fo
       session.backend.render(cameraAt(0.05, 5))
       gate.drawn = true
     })
-    await draw(session.backend, 3)
-    assert.equal(served.demand.arrived, false)
-    assert.equal(served.tries(), 1, 'no round asked while its pause runs')
-    assert.equal(served.refusals(), 1, 'told once for its round, not at each frame')
-    assert.equal(session.waitedFor().includes(CODE), false, 'no frame waits')
-    assert.equal(scatterings(session), 0)
-    assert.ok(session.drawnImages() > drawn, 'the view draws on after the refusal')
+    await drawsOnRefused(session, served, CODE, drawn, () => assert.equal(scatterings(session), 0))
   } finally {
     before()
     session.close()
@@ -94,17 +88,9 @@ test('a code refused keeps the view drawing without it, the refusal told once fo
 
 test('a world whose subsurface module is off runs its frames and never loads its code', async () => {
   const served = servedFamily('subsurface', loadSubsurfaceCode)
-  served.open()
   const { session } = sheetSessionOff()
-  try {
-    await session.backend.prepare()
-    await draw(session.backend, 3)
-    assert.equal(served.tries(), 0, 'its family never loaded')
-    assert.equal(served.demand.arrived, false)
+  await drawnNeverLoading(served, session, () => {
     assert.equal(scatterings(session), 0)
     assert.ok(session.drawnImages() > 0, 'the view is drawn')
-  } finally {
-    session.close()
-    served.restore()
-  }
+  })
 })

@@ -24,19 +24,29 @@ export function reads(kind: string, name: string, model = '', blend = 'opaque', 
 
 /** The facts `[kind, reads, leaves, model?, blend?, worn?]` said as `reads` says them. */
 export function holds(facts: readonly [string, string[], string[], string?, string?, boolean?][]) {
-  for (const [kind, read, unread, model, blend, worn] of facts) {
-    const label = `${kind}(${model ?? ''}, ${blend ?? 'opaque'}${worn ? ', worn' : ''})`
-    const said = (names: string[]) =>
-      names.map(
-        (name) => `${label} ${reads(kind, name, model, blend, worn) ? 'reads' : 'leaves'} ${name}`,
-      )
-    assert.deepEqual(
-      said(read),
-      read.map((name) => `${label} reads ${name}`),
+  for (const [kind, read, unread, model, blend, worn] of facts)
+    assertSaid(
+      `${kind}(${model ?? ''}, ${blend ?? 'opaque'}${worn ? ', worn' : ''})`,
+      [read, unread],
+      (name) => reads(kind, name, model, blend, worn),
     )
-    assert.deepEqual(
-      said(unread),
-      unread.map((name) => `${label} leaves ${name}`),
-    )
-  }
+}
+
+/** That `labelled` reads each name of `read` and leaves each of `unread`, as `reading` says, every
+ *  fact said by its label so a failure names the material it fails. */
+export function assertSaid(
+  labelled: string,
+  [read, unread]: readonly [string[], string[]],
+  reading: (name: string) => boolean,
+) {
+  const said = (names: string[]) =>
+    names.map((name) => `${labelled} ${reading(name) ? 'reads' : 'leaves'} ${name}`)
+  assert.deepEqual(
+    said(read),
+    read.map((name) => `${labelled} reads ${name}`),
+  )
+  assert.deepEqual(
+    said(unread),
+    unread.map((name) => `${labelled} leaves ${name}`),
+  )
 }

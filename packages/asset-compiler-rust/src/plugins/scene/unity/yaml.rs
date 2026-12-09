@@ -135,20 +135,16 @@ pub(super) fn number_at(value: &Yaml, key: &str, default: f64) -> f64 {
 }
 /// `{x: .., y: .., z: ..}`.
 pub(super) fn vec3(value: &Yaml, default: [f64; 3]) -> [f64; 3] {
-    [
-        number_at(value, "x", default[0]),
-        number_at(value, "y", default[1]),
-        number_at(value, "z", default[2]),
-    ]
+    named_numbers(value, ["x", "y", "z"], default)
 }
-/// `{x, y, z, w}` of a Unity quaternion, or `{r, g, b, a}` of a colour.
-pub(super) fn vec4(value: &Yaml, keys: [&str; 4], default: [f64; 4]) -> [f64; 4] {
-    [
-        number_at(value, keys[0], default[0]),
-        number_at(value, keys[1], default[1]),
-        number_at(value, keys[2], default[2]),
-        number_at(value, keys[3], default[3]),
-    ]
+/// The numbers named `keys`, each its default when not written: `{x, y, z, w}` of a Unity
+/// quaternion, or `{r, g, b, a}` of a colour.
+pub(super) fn named_numbers<const N: usize>(
+    value: &Yaml,
+    keys: [&str; N],
+    default: [f64; N],
+) -> [f64; N] {
+    std::array::from_fn(|at| number_at(value, keys[at], default[at]))
 }
 /// Text of a scalar, whatever way the parser stored it. A Unity GUID is a sequence of
 /// thirty-two hexadecimal digits: `0000000000000000e000000000000000` looks like a number in

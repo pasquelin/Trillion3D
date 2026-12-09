@@ -11,6 +11,7 @@ import {
   listSwapped,
   preparedComputePipeline,
   preparedPipeline,
+  UNCULLED_TRIANGLES,
 } from '../../lighting/deferred/fullscreen.ts'
 import {
   RECT_ATLAS_ADD_PASS,
@@ -98,7 +99,7 @@ const programs = oncePerDeviceKey((device: GPUDevice, format: GPUTextureFormat) 
       layout: device.createPipelineLayout({ bindGroupLayouts: [layouts.figures, second] }),
       vertex: { module, entryPoint: 'mainVs' },
       fragment: { module, entryPoint: 'mainPs', targets: [{ format }] },
-      primitive: { topology: 'triangle-list', cullMode: 'none' },
+      primitive: UNCULLED_TRIANGLES,
     })
   }
   return {

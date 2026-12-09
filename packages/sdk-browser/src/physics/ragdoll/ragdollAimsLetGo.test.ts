@@ -6,14 +6,10 @@ import assert from 'node:assert/strict'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { ragdollWorld } from './ragdoll.fixture.ts'
 import { tipOf } from './ragdollBehaviour.fixture.ts'
-import { faceBlow, wideArms } from './ragdollReflexes.fixture.ts'
+import { ASIDE, carryAside, faceBlow, wideArms } from './ragdollReflexes.fixture.ts'
 
 type World = Awaited<ReturnType<typeof ragdollWorld>>
 
-/** How far the animation is carried aside while its balance holds it (`+x`), metres, over how
- *  many frames. */
-const ASIDE = 0.3
-const CARRIED = 15
 /** How far from the animation's target a part the animation moves may stand once no aim moves
  *  it, metres: a kinematic part reaches its target exactly. */
 const ON = 0.005
@@ -67,7 +63,7 @@ test('its balance let go of, a head the animation moves stands back on the anima
   ragdoll.mode = 'active'
   world.run(30)
   // The animation goes aside; the balance holds the body, its head aimed with it, over its feet.
-  world.run(CARRIED, (f) => void (model.position.x = (ASIDE * (f + 1)) / CARRIED))
+  carryAside(world, model)
   world.run(30)
   const animated = placed.clone().add(new Vector3(ASIDE, 0, 0))
   const aimed = head.position.distanceTo(animated)

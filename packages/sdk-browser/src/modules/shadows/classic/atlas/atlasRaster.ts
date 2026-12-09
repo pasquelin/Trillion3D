@@ -27,11 +27,10 @@ import {
   PAGED_SHADOW_RENDER_RASTER_VERTEX_SPECS,
 } from '../../pagedShadow/render/renderRasterWgsl.ts'
 import { RENDER_LABEL } from '../../../../diagnostic/time/stage/passLabels.ts'
-import { TIERS, madeLater } from '../../pagedShadow/render/renderPipes.ts'
+import { TIERS, madeLater, rasterTierStages } from '../../pagedShadow/render/renderPipes.ts'
 import {
   PAGED_SHADOW_RENDER_ARGS_BIN,
   PAGED_SHADOW_RENDER_FAMILY,
-  pagedShadowRenderTierCorners,
   pagedShadowRenderTierFamily,
 } from '../../../../lighting/shadows/pagedShadow/bytes/renderBytes.ts'
 import type { PagedShadowLayout } from '../../../../lighting/shadows/pagedShadow/layout.ts'
@@ -172,17 +171,11 @@ function casterTiers(device: GPUDevice, module: GPUShaderModule, layout: GPUPipe
       preparedPipeline(device, {
         label: `${LABEL}.raster.${t}`,
         layout,
-        vertex: {
+        ...rasterTierStages(
+          t,
           module,
-          entryPoint: 'pagedShadowRenderVs',
-          constants: { PAGED_SHADOW_RENDER_CORNERS: pagedShadowRenderTierCorners(t) },
-        },
-        fragment: { module, entryPoint: 'pagedShadowRenderFs', targets: [] },
-        primitive: {
-          topology: 'triangle-list',
-          frontFace: 'ccw',
-          cullMode: family === PAGED_SHADOW_RENDER_FAMILY.twoSided ? 'none' : 'back',
-        },
+          family === PAGED_SHADOW_RENDER_FAMILY.twoSided ? 'none' : 'back',
+        ),
         depthStencil: {
           format: ATLAS_DEPTH_FORMAT,
           depthWriteEnabled: true,

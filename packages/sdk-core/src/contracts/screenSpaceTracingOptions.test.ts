@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { resolveSetting } from './settingRules.ts'
+import { resolveSetting, resolveSettings } from './settingRules.ts'
 import {
   SCREEN_SPACE_TRACING_RULES as RULES,
   resolveScreenSpaceMethod,
@@ -10,10 +10,7 @@ import {
   type ScreenSpaceTracingValues,
 } from './screenSpaceTracingOptions.ts'
 
-const defaults = () =>
-  Object.fromEntries(
-    Object.values(RULES).map((rule) => [rule.field, rule.default]),
-  ) as unknown as ScreenSpaceTracingValues
+const defaults = (): ScreenSpaceTracingValues => resolveSettings(RULES, {})
 
 test('the defaults are: the scene answers, the screen traces are off', () => {
   const values = defaults()

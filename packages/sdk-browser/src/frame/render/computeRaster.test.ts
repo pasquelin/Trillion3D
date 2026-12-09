@@ -8,7 +8,10 @@ import {
   disposeQuadRun,
   flushedGpuScene,
 } from '../backend/testScenes.fixture.ts'
-import { dispatchedEntries } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import {
+  dispatchedEntries,
+  layoutEntriesOf,
+} from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import { rasterOf } from '../../visibility/raster/rasterFrame.fixture.ts'
 import { TESS_BINDINGS } from '../../visibility/tessellation/bindings.ts'
@@ -194,9 +197,7 @@ test('a cut in two passes tests the patches against the pyramids: the main pass 
     'the post pass reads the main pass’s count',
   )
   const splits = f.bindGroups.filter((g) =>
-    (g.layout as unknown as { entries: { binding: number }[] }).entries.some(
-      (e) => e.binding === TESS_BINDINGS.pyramid,
-    ),
+    layoutEntriesOf(g.layout).some((e) => e.binding === TESS_BINDINGS.pyramid),
   )
   const read = (group: (typeof splits)[number], binding: number) =>
     [...group.entries].find((e) => e.binding === binding)!.resource

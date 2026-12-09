@@ -9,7 +9,7 @@ import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { camera, quadBackend } from '../backend/testScenes.fixture.ts'
+import { camera, quadBackend, disposeQuadRun } from '../backend/testScenes.fixture.ts'
 
 test("captureSurfaceView: cameraWorld is the world pose under a rig, not the host camera's local pose", async () => {
   installGpuGlobals()
@@ -40,8 +40,6 @@ test("captureSurfaceView: cameraWorld is the world pose under a rig, not the hos
     assert.deepEqual(surface.cameraWorld, attendu)
     surface.dispose()
   } finally {
-    backend.dispose()
-    fixture.geometry.dispose()
-    fixture.material.dispose()
+    disposeQuadRun(backend, fixture)
   }
 })

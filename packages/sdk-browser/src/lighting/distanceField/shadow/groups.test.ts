@@ -5,7 +5,7 @@
 // the same count.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { MeshFieldScene } from '../meshFieldScene.ts'
+import { sceneStandIn as scene } from '../meshFieldScene.fixture.ts'
 import { createDfshState } from './frame.ts'
 import { dfshLightGroups, releaseDfshGroups } from './groups.ts'
 import type { DfshPrograms } from './pipelines.ts'
@@ -31,17 +31,6 @@ const buffers = () =>
     tileData: {},
     nextOffset: {},
   }) as unknown as DfshView
-
-/** A mesh scene at `generation`, its fields' entries its own buffers. */
-const scene = (generation: number) => {
-  const fields = [{}, {}, {}]
-  return {
-    generation,
-    count: 1,
-    bindEntries: (first: number) =>
-      fields.map((buffer, k) => ({ binding: first + k, resource: { buffer } })),
-  } as unknown as MeshFieldScene
-}
 
 test('the same programs, view and mesh scene keep the groups: asked again, they make none', () => {
   const { counted, device } = countingDevice()

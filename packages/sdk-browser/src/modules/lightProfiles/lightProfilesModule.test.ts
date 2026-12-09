@@ -11,15 +11,20 @@ import { LIGHT_PROFILES_MODULE } from '../../../../sdk-core/src/modules/lightPro
 import { MODULE_SETTING_FAMILIES } from '../../../../sdk-core/src/modules/settingFamilies.ts'
 import type { SceneLight } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { createWorldModules } from '../../session/world/worldModules.ts'
-import { createSlotLife } from '../../session/world/slotLife.ts'
 import { litSession, settleImages, sunAnd } from '../../frame/slots/passSlot.fixture.ts'
-import { standInWorld } from '../../session/world/standInSession.fixture.ts'
 import { pickKeyOf } from '../../frame/prepare/contractLight.ts'
 import { followLightProfiles, profiledLights } from './frame.ts'
 import { PROFILE_SIDE } from './profileCodec.ts'
 import { createLightProfilesGate } from './world/engine.ts'
 import type { LightProfileReader } from './file/engine.ts'
+import {
+  followedWorld,
+  openedOffFollowed,
+  wordFollowed,
+  wordTurnsGate,
+} from '../../session/world/slotWorld.fixture.ts'
+import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 /** A spot that names the profile `lamp-profile`, as a cache's record names one. */
 const PROFILED: SceneLight = {
@@ -38,10 +43,7 @@ const PROFILED: SceneLight = {
 type Session = ReturnType<typeof litSession>
 
 /** The atlases `session`'s device made and has not destroyed. */
-const atlases = ({ gpu }: Session) =>
-  gpu.textures.filter(
-    (made) => made.label === 'light profile atlas' && !gpu.destroyed.includes(made),
-  ).length
+const atlases = ({ gpu }: Session) => madeAlive(gpu, 'light profile atlas', gpu.textures).length
 
 /** The slice the profiled spot of `session` holds in the atlas, −1 for none. */
 const sliceOf = ({ rt }: Session) => {
@@ -53,67 +55,30 @@ const sliceOf = ({ rt }: Session) => {
 const ANSWERED: LightProfileReader = () =>
   Promise.resolve({ texels: new Uint16Array(PROFILE_SIDE * PROFILE_SIDE) })
 
-/** The lit quad under the sun with the profiled spot, its world's modules over the profiles' life
- *  (`createSlotLife`), told as a world tells its open session — `session`, once opened — to follow
- *  the word; the cache's reader, `read`, counts the profiles it is asked (`reads`). */
+/** The lit quad's session over a profiled lamp, its profile read by `read` (counted, `reads`),
+ *  opened under a world's gate on the light profiles (`followedWorld`). */
 function profiledWorld(t: TestContext, read = ANSWERED) {
-  const gate = createLightProfilesGate()
-  const followed: boolean[] = []
   let reads = 0
-  let session: Session | undefined
-  const life = createSlotLife(gate, () => {
-    if (session) followed.push(session.backend.followModule('lightProfiles'))
-  })
-  const modules = createWorldModules({
-    canvas: {} as never,
-    changed: () => {},
-    lives: { lightProfiles: life },
-  })
-  t.after(async () => {
-    modules.dispose()
-    await session?.close()
-  })
-  /** The session the world opens now, told it opened (`WorldModules.opened`). */
-  const open = () => {
-    session = litSession({
+  const world = followedWorld(t, 'lightProfiles', (gate) =>
+    litSession({
       sceneLights: sunAnd(PROFILED),
       lightProfilesGate: gate,
       lightProfileFile: (id, signal) => {
         reads++
         return read(id, signal)
       },
-    })
-    modules.opened()
-    return session
-  }
-  return { gate, followed, modules, open, reads: () => reads }
+    }),
+  )
+  return { ...world, reads: () => reads }
 }
 
 test('the light profiles module is on by default, with no part; their settings are its own', () => {
-  const { name, enabledByDefault, requires, parts } = LIGHT_PROFILES_MODULE
-  assert.deepEqual([name, enabledByDefault, requires, parts], ['lightProfiles', true, [], []])
+  assert.deepEqual(declared(LIGHT_PROFILES_MODULE), ['lightProfiles', true, [], []])
   assert.equal(MODULE_SETTING_FAMILIES.lightProfile, 'lightProfiles')
 })
 
-test("the profiles' word turns their world's gate and tells the world; a session opened while off is told too", (t) => {
-  const gate = createLightProfilesGate()
-  const told: boolean[] = []
-  const life = createSlotLife(gate, (drawn) => void told.push(drawn))
-  const modules = createWorldModules({
-    canvas: {} as never,
-    changed: () => {},
-    lives: { lightProfiles: life },
-  })
-  t.after(() => modules.dispose())
-  const { enabled, by } = modules.page.state('lightProfiles')
-  assert.deepEqual([enabled, by, gate.drawn, told], [true, 'default', true, []])
-  modules.opened()
-  modules.page.set('lightProfiles', false)
-  modules.opened()
-  assert.deepEqual([gate.drawn, told], [false, [false, false]])
-  modules.page.set('lightProfiles', true)
-  assert.deepEqual([gate.drawn, told], [true, [false, false, true]])
-})
+test("the profiles' word turns their world's gate and tells the world; a session opened while off is told too", (t) =>
+  wordTurnsGate(t, 'lightProfiles'))
 
 test('off, the lit programs count no profiled lamp', () => {
   const gate = createLightProfilesGate()
@@ -197,26 +162,8 @@ test('a session opened after the stop honours it from its first image: nothing a
   assert.equal(profiledLights(session.rt), 0, 'its programs asked as for a scene that names none')
 })
 
-test("a world's word on the light profiles has its open session follow it, no other module's release", (t) => {
-  const { world, told } = standInWorld(t)
-  t.after(() => world.dispose())
-  const said = told.said.length
-  world.modules.set('lightProfiles', false)
-  assert.deepEqual(told.said.slice(said), ['lightProfiles'], 'the stop followed, nothing else')
-  const frames = told.frames
-  world.modules.set('lightProfiles', true)
-  assert.deepEqual(told.said.slice(said), ['lightProfiles', 'lightProfiles'], 'the start too')
-  assert.equal(told.frames, frames + 1, 'an image asked')
-})
+test("a world's word on the light profiles has its open session follow it, no other module's release", (t) =>
+  wordFollowed(t, 'lightProfiles'))
 
-test('a session opened while the light profiles are off and held nothing is asked no image', (t) => {
-  const { world, told, opened } = standInWorld(t, { open: false })
-  t.after(() => world.dispose())
-  told.held = false
-  const said = told.said.length
-  world.modules.set('lightProfiles', false)
-  opened()
-  // The modules off by default (the path tracing, the sampled lighting) are told as it opens too.
-  const followed = told.said.slice(said).filter((name) => name === 'lightProfiles')
-  assert.deepEqual([followed.length, told.frames], [1, 0])
-})
+test('a session opened while the light profiles are off and held nothing is asked no image', (t) =>
+  openedOffFollowed(t, 'lightProfiles'))

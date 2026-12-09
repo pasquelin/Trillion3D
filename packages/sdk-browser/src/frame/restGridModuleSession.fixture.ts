@@ -12,6 +12,7 @@ import { installGpuGlobals } from '../../../../tests/kit/fakeDevice/globals.ts'
 import { gridDevice } from './restGridPool.fixture.ts'
 import { SUN, gridScene, type GridMember } from './restGridScenes.fixture.ts'
 import { camera } from './backend/testScenes.fixture.ts'
+import { drawnUnder } from './slots/passSlot.fixture.ts'
 import { createWebgpuPagesRuntime } from './backend/runtime.ts'
 import { webgpuPagesEngine } from './backend/pages.ts'
 import { resolvedFamilies } from '../session/engine/familySettings.ts'
@@ -64,12 +65,7 @@ export function gridModuleSession(
     /** The compiles the frames wait for, by label, on the session's own handle of the device. */
     waitedFor: () => heldCompiles(rt.gpu.device),
     /** `count` images drawn and flushed under the main camera. */
-    async draw(count: number) {
-      for (let image = 0; image < count; image++) {
-        backend.render(eye)
-        await backend.flush()
-      }
-    },
+    draw: (count: number) => drawnUnder(backend, count, () => eye),
     close: () => backend.dispose(),
   }
 }

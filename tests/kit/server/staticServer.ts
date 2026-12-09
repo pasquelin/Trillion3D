@@ -24,10 +24,18 @@ const page = (imports: Record<string, string>) =>
 <style>html,body{margin:0;background:#2a303c}</style>
 `
 
-/** `source`, the TypeScript module read from `file`, as the ES module a browser runs. */
+/** `source`, the TypeScript module read from `file`, as the ES module a browser runs. Its import
+ *  attributes are kept — esbuild drops them below ES2025 —: a JSON module the engine imports
+ *  (`with { type: 'json' }`, its package's manifest) would else be refused as a script, and every
+ *  module that reaches it with it. */
 function stripTypes(source: string, file: string): string {
-  return transformSync(source, { loader: 'ts', format: 'esm', target: 'es2022', sourcefile: file })
-    .code
+  return transformSync(source, {
+    loader: 'ts',
+    format: 'esm',
+    target: 'es2022',
+    supported: { 'import-attributes': true },
+    sourcefile: file,
+  }).code
 }
 
 function takeCapture(

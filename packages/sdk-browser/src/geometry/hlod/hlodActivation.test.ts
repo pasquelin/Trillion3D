@@ -16,17 +16,12 @@ import { createCoarserPulls } from '../partition/coarser.ts'
 import { createLoadSlots } from '../partition/loadSlots.ts'
 import { createStreamingSource } from '../partition/source.ts'
 import { createSourceSet } from '../partition/sourceSet.ts'
-import { sourceAt } from '../partition/sourceAt.fixture.ts'
+import { looseGrid, sourceAlong } from '../partition/sourceSet.fixture.ts'
 import type { LeafWish } from '../partition/plan.ts'
 import type { SourceRecord } from '../partition/sourceFeed.ts'
 import { CELL_TOLD } from '../dag/worlds/worldFollow.ts'
 import type { WorldCells } from '../dag/worlds/worldCells.ts'
 
-/** A flat grid of loading range `range` at HLOD level `level` (-1: the main grid). */
-const grid = (range: number, level: number) => ({
-  ...{ cell: 10, range, priority: 0, level, blocks: false },
-  ...{ files: level < 0, main: level < 0, flat: true },
-})
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 /** An eye far from every cell. */
 const FAR = [1e6, 0, 0]
@@ -34,7 +29,7 @@ const FAR = [1e6, 0, 0]
 /** The camera at `eye`, asking `view` — or under the settings `view` —, and the page's `sources`:
  *  their set, posed. */
 function sourcesOf(
-  grids: readonly ReturnType<typeof grid>[],
+  grids: readonly ReturnType<typeof looseGrid>[],
   sources: SourceRecord[],
   view: SourceRecord['targetState'] | WorldStreaming = 'activated',
   eye = FAR,
@@ -67,7 +62,7 @@ function chainOf(
   }
   const world = { table: { chain } as never, hold: async () => {}, release() {} }
   const follow = (
-    grids: ReturnType<typeof grid>[],
+    grids: ReturnType<typeof looseGrid>[],
     set: ReturnType<typeof sourcesOf>,
     pulls?: HlodPulls,
     rows?: ActorRows,
@@ -96,22 +91,22 @@ test('an HLOD cell only loaded is told so; activated, it is told without it; wis
     { parent: [1, -1], level: [0, 1], rung: [0, 0], grid: [1, 2] },
     Float64Array.of(0, -1, -1, 1, 1, 1, -2, -1, -2, 2, 1, 2),
   )
-  const grids = [grid(5, -1), grid(5, 0), grid(5, 1)]
+  const grids = [looseGrid(10, 5, -1), looseGrid(10, 5, 0), looseGrid(10, 5, 1)]
   const frame = (sources: SourceRecord[]) => follow(grids, sourcesOf(grids, sources))
   const leaf = { wished: true, placed: false, lost: false }
   const gone = { ...leaf, wished: false, activated: false }
   // A source that only loads by them, the camera activating far off: both only loaded.
-  const loading = frame([sourceAt(0, 'loaded')])
+  const loading = frame([sourceAlong(0, 'loaded')])
   assert.deepEqual(loading({ ...leaf, activated: false }), [true, true])
   assert.deepEqual(loading(gone)[0], true, 'wished no more: only loaded still')
   // One that activates them: neither.
-  const lit = frame([sourceAt(0, 'activated')])
+  const lit = frame([sourceAlong(0, 'activated')])
   assert.deepEqual(lit({ ...leaf, activated: true }), [false, false])
   assert.deepEqual(lit(gone)[0], false, 'wished no more: activated still')
   // The sources do not split: every wished cell in the one state they ask — every one only loaded
   // told so to the cut at once (`WorldCells.activated`), none apart.
   assert.deepEqual(frame([])({ ...leaf, activated: true }), [false, false])
-  const quiet = follow(grids, sourcesOf(grids, [sourceAt(0, 'loaded')], 'loaded'))
+  const quiet = follow(grids, sourcesOf(grids, [sourceAlong(0, 'loaded')], 'loaded'))
   assert.deepEqual(quiet({ ...leaf, activated: true }), [false, false])
 })
 
@@ -124,7 +119,7 @@ test('an HLOD cell whose actor’s rows wait for room the session refused is tol
     { parent: [1, -1], level: [0, 1], rung: [0, 0], grid: [1, 2] },
     Float64Array.of(0, -1, -1, 1, 1, 1, -2, -1, -2, 2, 1, 2),
   )
-  const grids = [grid(5, -1), grid(5, 0), grid(5, 1)]
+  const grids = [looseGrid(10, 5, -1), looseGrid(10, 5, 0), looseGrid(10, 5, 1)]
   const rows = {
     ...{ roomless: (cell: number) => cell === 0, seated: () => false },
     ...{ turn() {}, place() {}, hold() {}, release() {} },
@@ -139,12 +134,12 @@ test('an HLOD cell above HLOD 0 takes the state the camera asks once it is writt
     { parent: [1, -1], level: [0, 1], rung: [0, 0], grid: [1, 2] },
     Float64Array.of(0, -1, -1, 1, 1, 1, -2, -1, -2, 2, 1, 2),
   )
-  const grids = [grid(5, -1), grid(5, 0), grid(5, 1)]
+  const grids = [looseGrid(10, 5, -1), looseGrid(10, 5, 0), looseGrid(10, 5, 1)]
   const eye = [0, 0, 0]
   // A far source that activates: the camera's state alone splits the sources or not. One that
   // only loads beside it: they split whatever the camera asks.
-  const far = sourceAt(1e9, 'activated')
-  for (const sources of [[far], [far, sourceAt(1e9, 'loaded')]])
+  const far = sourceAlong(1e9, 'activated')
+  for (const sources of [[far], [far, sourceAlong(1e9, 'loaded')]])
     for (const [from, to] of [
       ['loaded', 'activated'],
       ['activated', 'loaded'],
@@ -169,10 +164,10 @@ test('an HLOD cell above HLOD 0 an activated cell pulls in is activated; one a l
     { parent: [-1, -1], level: [1, 1], rung: [0, 1], grid: [1, 1] },
     bounds,
   )
-  const grids = [grid(5, -1), grid(5, 1)]
+  const grids = [looseGrid(10, 5, -1), looseGrid(10, 5, 1)]
   const pulls = createCoarserPulls({ grids, coarser: [null, { x: 0, z: 0, cells: 4 }] })
   for (const state of ['activated', 'loaded'] as const) {
-    const set = sourcesOf(grids, [sourceAt(4, state), sourceAt(1e5, 'loaded')])
+    const set = sourcesOf(grids, [sourceAlong(4, state), sourceAlong(1e5, 'loaded')])
     const pulled = createHlodPulls(chain as never, grids, pulls, set)
     const words = follow(grids, set, pulled)()
     assert.equal(pulled.pulled(1), true, `${state}: pulled in`)
@@ -188,10 +183,10 @@ test('an HLOD cell an activated cell pulls in is activated; one a loaded cell pu
     ...{ parent: Int32Array.of(-1, -1), grid: Uint16Array.of(1, 1), rung: Uint8Array.of(0, 1) },
     bounds,
   }
-  const grids = [grid(5, -1), grid(5, 0)]
+  const grids = [looseGrid(10, 5, -1), looseGrid(10, 5, 0)]
   const pulls = createCoarserPulls({ grids, coarser: [null, { x: 0, z: 0, cells: 4 }] })
   for (const state of ['activated', 'loaded'] as const) {
-    const set = sourcesOf(grids, [sourceAt(4, state), sourceAt(1e5, 'loaded')])
+    const set = sourcesOf(grids, [sourceAlong(4, state), sourceAlong(1e5, 'loaded')])
     const pulled = createHlodPulls(chain as never, grids, pulls, set)
     pulled.update()
     assert.deepEqual([pulled.pulled(1), pulled.lit(1)], [true, state === 'activated'], state)
@@ -207,9 +202,9 @@ test('an HLOD cell an activated cell and a loaded one both pull in is activated'
     ...{ parent: Int32Array.of(-1, -1, -1), grid: Uint16Array.of(1, 1, 1) },
     ...{ rung: Uint8Array.of(0, 1, 0), bounds },
   }
-  const grids = [grid(5, -1), grid(5, 0)]
+  const grids = [looseGrid(10, 5, -1), looseGrid(10, 5, 0)]
   const pulls = createCoarserPulls({ grids, coarser: [null, { x: 0, z: 0, cells: 4 }] })
-  const set = sourcesOf(grids, [sourceAt(4, 'activated'), sourceAt(-12, 'loaded')])
+  const set = sourcesOf(grids, [sourceAlong(4, 'activated'), sourceAlong(-12, 'loaded')])
   const pulled = createHlodPulls(chain as never, grids, pulls, set)
   pulled.update()
   assert.deepEqual([pulled.pulled(1), pulled.lit(1)], [true, true])

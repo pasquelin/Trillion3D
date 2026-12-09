@@ -11,11 +11,14 @@ import {
   createWebgpuBindIdentity,
   type WebgpuBindIdentity,
 } from '../../../gpu/bind/bindIdentity.ts'
-import { computeTextureEntry, computeUniformEntry } from '../../../gpu/core/computeBindings.ts'
+import {
+  computeTextureEntry,
+  computeUniformEntry,
+  pipelineGroup,
+} from '../../../gpu/core/computeBindings.ts'
 import { createGpuPeriodicReadback } from '../../../gpu/core/periodicReadback.ts'
 import {
   drawScreenPass,
-  screenPassGroup,
   screenPassPipeline,
   screenPassReady,
 } from '../../../diagnostic/see/screenPass.ts'
@@ -56,22 +59,25 @@ const MAX_TILES = 16
 const COUNT_BYTES = 16
 const TILE_COUNT_BYTES = SAMPLED_TILE_MODES * 4
 
+/** What the numbered views keep from one image to the next. */
+interface Visualize {
+  pipeline: ReturnType<typeof screenPassPipeline>
+  block: GPUBuffer
+  /** Bound for the rays' hits where the image casts none (the views then paint the surface alone). */
+  idleHits: GPUTexture
+  idleHitsView: GPUTextureView
+  /** The words of a tile's block, written in place for each tile. */
+  words: Float32Array<ArrayBuffer>
+  flags: Uint32Array<ArrayBuffer>
+  /** The rectangle of a tile, written in place for each tile, the size of the casters' rays and each tile's group by slot. */
+  rect: [number, number, number, number]
+  castersSize: [number, number]
+  tiles: TileGroup[]
+}
+
 interface DebugState {
   readonly text: ReturnType<typeof createTextOverlay>
-  visualize?: {
-    pipeline: ReturnType<typeof screenPassPipeline>
-    block: GPUBuffer
-    /** Bound for the rays' hits where the image casts none (the views then paint the surface alone). */
-    idleHits: GPUTexture
-    idleHitsView: GPUTextureView
-    /** The words of a tile's block, written in place for each tile. */
-    words: Float32Array<ArrayBuffer>
-    flags: Uint32Array<ArrayBuffer>
-    /** The rectangle of a tile, written in place for each tile, the size of the casters' rays and each tile's group by slot. */
-    rect: [number, number, number, number]
-    castersSize: [number, number]
-    tiles: TileGroup[]
-  }
+  visualize?: Visualize
   tiles?: ReturnType<typeof createTileOverlay>
   reader?: ReturnType<typeof createGpuPeriodicReadback>
   /** The last counts read back: the rays of the screen, the distance field and the shadow maps, then the tiles of the view and of the downsampled view by mode. */
@@ -159,6 +165,27 @@ function idleHitsOf(device: GPUDevice) {
   return { idleHits, idleHitsView: idleHits.createView() }
 }
 
+/** The numbered views' pipeline, tiles' blocks, stand-in and words, made when the views first show. */
+const createVisualize = (device: GPUDevice): Visualize => ({
+  pipeline: screenPassPipeline(
+    device,
+    'Trillion3D sampled visualize',
+    VISUALIZE_WGSL,
+    VISUALIZE_ENTRY,
+    device.createPipelineLayout({ bindGroupLayouts: [visualizeLayout(device)] }),
+  ),
+  block: device.createBuffer({
+    label: 'Trillion3D sampled visualize block',
+    size: BLOCK_STRIDE * MAX_TILES,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  }),
+  ...idleHitsOf(device),
+  ...blockOf(),
+  rect: [0, 0, 0, 0],
+  castersSize: [0, 0],
+  tiles: [],
+})
+
 /** What a runtime's debug views made on the GPU, let go, each buffer and texture retired on `device`
  *  with the image that may still name it (destroyed at once where there is none): their text, the
  *  views' block and stand-in, the tiles' overlay and the counts' readback. */
@@ -202,25 +229,7 @@ function drawVisualize(
   const target = gpu.displayView
   if (!samples || !target) return
   const values = followSampledLights(rt)
-  const visualize = (state.visualize ??= {
-    pipeline: screenPassPipeline(
-      device,
-      'Trillion3D sampled visualize',
-      VISUALIZE_WGSL,
-      VISUALIZE_ENTRY,
-      device.createPipelineLayout({ bindGroupLayouts: [visualizeLayout(device)] }),
-    ),
-    block: device.createBuffer({
-      label: 'Trillion3D sampled visualize block',
-      size: BLOCK_STRIDE * MAX_TILES,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    }),
-    ...idleHitsOf(device),
-    ...blockOf(),
-    rect: [0, 0, 0, 0],
-    castersSize: [0, 0],
-    tiles: [],
-  })
+  const visualize = (state.visualize ??= createVisualize(device))
   const debugPixels = debugPixelsOf(rt)
   const pipeline = screenPassReady(device, visualize.pipeline, rt.run.gate)
   if (!pipeline || !debugPixels) return
@@ -285,7 +294,7 @@ function drawVisualize(
     next[0] = pipeline
     for (let k = 0; k < bound.length; k++) next[k + 1] = bound[k]
     next.length = bound.length + 1
-    if (held.identity.moved()) held.groups[0] = screenPassGroup(device, pipeline, bound)
+    if (held.identity.moved()) held.groups[0] = pipelineGroup(device, pipeline, bound)
     drawScreenPass(encoder, 'Trillion3D sampled visualize', pipeline, target, held.groups, rect)
     if (label)
       state.text.lines.text(label, rect[0] + 8, rect[1] + rect[3] - 20, DEBUG_COLORS.yellow)

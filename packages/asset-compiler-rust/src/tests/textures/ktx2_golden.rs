@@ -39,12 +39,7 @@ const RULE: &str = "Each colour texture carries the lossless tail of its mip cha
 #[test]
 fn ktx2_texture_previews_match_their_golden_expected_json() {
     let dir = golden_dir("ktx2");
-    let run = compile_golden(&dir, "scene");
-    assert_eq!(
-        previews_digest(&run),
-        golden_expected(&dir),
-        "fixture ktx2: texture previews diverge from expected.json"
-    );
+    assert_golden(&dir, previews_digest(&dir, "scene"));
 }
 
 #[test]
@@ -52,11 +47,8 @@ fn ktx2_texture_previews_match_their_golden_expected_json() {
 fn regenerate_the_ktx2_fixture() {
     let dir = golden_dir("ktx2");
     let bin = scene_bytes();
-    fs::write(dir.join("scene.bin"), &bin).expect("binary");
-    let gltf = serde_json::to_vec_pretty(&scene(bin.len())).expect("glTF");
-    fs::write(dir.join("scene.gltf"), &gltf).expect("scene");
-    let run = compile_golden(&dir, "scene");
-    write_expected(&dir, previews_digest(&run), CASE, RULE);
+    write_scene(&dir, "scene", &bin, &scene(bin.len()));
+    write_expected(&dir, previews_digest(&dir, "scene"), CASE, RULE);
 }
 
 /// Positions, texture coordinates then indices: the three binary views, in that order.

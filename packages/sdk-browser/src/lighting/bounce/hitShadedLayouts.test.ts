@@ -5,9 +5,9 @@ import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { layoutProblems } from '../../gpu/core/wgslLayoutMatch.fixture.ts'
 import type { LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
-import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { graphRastersOf } from '../../materials/graph/graphRasters.ts'
 import { NO_SCENE_MASKS, sceneMaskProgramsOf } from '../rays/sceneTrace/sceneMaskPrograms.ts'
+import { cutting } from '../rays/sceneTrace/sceneMaskGraph.fixture.ts'
 import {
   reflectionHitLayout,
   reflectionLayout,
@@ -52,22 +52,16 @@ import {
 import { litCompactProgram } from '../reflections/hitShading/litWgsl.ts'
 import { SORT_TRACES_WGSL } from '../reflections/translucency/sortWgsl.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
+import { layoutEntriesOf } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 
 const LIGHTS: LightAtlasFormat[] = ['r32uint', 'rg11b10ufloat', 'rgba16float', 'rgba32float']
 /** A set of graph masks the any-hit test evaluates: its text reaches the material table and the graph frame beside the trace's bindings. */
-const MASKED = (() => {
-  const graph = material.graph('surface')
-  graph.output('baseColor', graph.constant(1, 0, 0))
-  graph.output('opacityMask', graph.sine(graph.time(), 2))
-  return sceneMaskProgramsOf(graphRastersOf([{ graph }]))
-})()
+const MASKED = sceneMaskProgramsOf(graphRastersOf([cutting(2)]))
 const SETS = [NO_SCENE_MASKS, MASKED]
 const { device } = fakeDevice()
 /** The entries a layout the device made holds. */
-const entriesOf = (layout: GPUBindGroupLayout) =>
-  (layout as unknown as { entries: GPUBindGroupLayoutEntry[] }).entries
 const problemsOf = (what: string, text: string, layouts: GPUBindGroupLayout[], only?: string) =>
-  layoutProblems(text, layouts.map(entriesOf), only).map((line) => `${what}: ${line}`)
+  layoutProblems(text, layouts.map(layoutEntriesOf), only).map((line) => `${what}: ${line}`)
 
 test('the reflections’ passes over the list of the hits to light bind what their text declares', () => {
   const problems = [

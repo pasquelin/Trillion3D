@@ -9,13 +9,9 @@ import { drawnQuad } from '../backend/drawnQuad.fixture.ts'
 import { camera } from '../backend/testScenes.fixture.ts'
 import { renderWebgpuPages } from '../render/render.ts'
 import { captureAside, renderForCapture } from './captureAside.ts'
+import { turns } from './captureQuad.fixture.ts'
 
 const SIZE = { width: 16, height: 16 }
-
-/** A few turns of the event loop: the capture's prologue and its first image meanwhile. */
-async function turns() {
-  for (let k = 0; k < 20; k++) await new Promise((done) => setImmediate(done))
-}
 
 test('an image asked between two of a capture’s own images draws nothing, never into the capture’s view', async () => {
   const { rt } = await drawnQuad()

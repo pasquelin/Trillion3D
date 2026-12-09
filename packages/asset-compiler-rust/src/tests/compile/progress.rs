@@ -158,16 +158,6 @@ fn assembly_scene(tag: &str, shared_key: bool) -> (std::path::PathBuf, Options) 
     )
 }
 
-/// The compile of `options`: its result and every event it announced.
-fn announced(options: &Options) -> (Value, Vec<Value>) {
-    let events = std::sync::Mutex::new(Vec::new());
-    let result = compile(options, |event| events.lock().expect("events").push(event));
-    (
-        result.expect("compile"),
-        events.into_inner().expect("events"),
-    )
-}
-
 /// The instances left out of the climb, as a primitive tells them.
 fn left_out(instances: usize) -> Value {
     json!({"code": "assembly-group-not-merged", "instances": instances})

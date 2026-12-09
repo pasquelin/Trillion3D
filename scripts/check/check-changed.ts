@@ -57,9 +57,10 @@ async function main(): Promise<void> {
     (changed.has(MATERIAL_READS_TABLE) || reachesChanged(files, changed, MATERIAL_READS_SCRIPT))
   for (const step of changedSteps([...changed], existing, testFiles.length, probed))
     switch (step) {
-      // The tests read these untracked files; without a compiler, the caches only warn.
+      // The tests read these untracked files: without a compiler the gate stops here, with its
+      // message, as `pnpm test` does (`unit.ts`), rather than run tests that fail on the caches.
       case 'compile:caches':
-        if (withTests) compileCaches(false)
+        compileCaches()
         break
       case 'check:lines':
         run('node', ['scripts/check/check-file-lines.ts', '--changed'])

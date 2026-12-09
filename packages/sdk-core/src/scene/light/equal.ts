@@ -1,4 +1,4 @@
-import { sameValues } from '../../../../math/src/matrix/matrixElements.ts'
+import { sameOptionalValues } from '../../../../math/src/matrix/optionalValues.ts'
 import type { SceneEnvironment } from '../core/environment.ts'
 import type { SceneLight } from './contracts.ts'
 import {
@@ -35,10 +35,6 @@ import { sameLightProfile } from './lightProfile.ts'
 import { sameSourceTexture } from './lightSourceTexture.ts'
 import { sameBarnDoor } from './lightBarnDoor.ts'
 
-/** Two optional contract vectors: both absent, or identical component by component. */
-const sameVector = (a: readonly number[] | undefined, b: readonly number[] | undefined) =>
-  a === b || (!!a && !!b && sameValues(a, b))
-
 /** Two lights' colour follows the same temperature, and they ask the same of the air: the shade
  *  on it, the transmittance per surface point, the tint of the sun's disk. */
 function sameColourAndAir(a: SceneLight, b: SceneLight) {
@@ -48,7 +44,7 @@ function sameColourAndAir(a: SceneLight, b: SceneLight) {
       (b.temperatureKelvin ?? DEFAULT_TEMPERATURE_KELVIN) &&
     (a.shadowsAir === true) === (b.shadowsAir === true) &&
     (a.transmittancePerPixel === true) === (b.transmittancePerPixel === true) &&
-    sameVector(sunDiskTintOf(a), sunDiskTintOf(b))
+    sameOptionalValues(sunDiskTintOf(a), sunDiskTintOf(b))
   )
 }
 
@@ -98,7 +94,7 @@ function sameKindAndShares(a: SceneLight, b: SceneLight) {
     inverseExposureBlendOf(a) === inverseExposureBlendOf(b) &&
     maxDrawDistanceOf(a) === maxDrawDistanceOf(b) &&
     maxDistanceFadeRangeOf(a) === maxDistanceFadeRangeOf(b) &&
-    sameVector(a.color, b.color)
+    sameOptionalValues(a.color, b.color)
   )
 }
 
@@ -132,7 +128,7 @@ function sameAirAndFunction(a: SceneLight, b: SceneLight) {
     lightPatternFadeOf(a) === lightPatternFadeOf(b) &&
     lightPatternDisabledOf(a) === lightPatternDisabledOf(b) &&
     (a.lightPatternConeAngle ?? 0) === (b.lightPatternConeAngle ?? 0) &&
-    sameVector(lightPatternScaleOf(a), lightPatternScaleOf(b))
+    sameOptionalValues(lightPatternScaleOf(a), lightPatternScaleOf(b))
   )
 }
 
@@ -148,11 +144,11 @@ function sameShape(a: SceneLight, b: SceneLight) {
     a.emitterSoftRadius === b.emitterSoftRadius &&
     inverseSquaredOf(a) === inverseSquaredOf(b) &&
     radialExponentOf(a) === radialExponentOf(b) &&
-    sameVector(a.position, b.position) &&
-    sameVector(a.direction, b.direction) &&
-    sameVector(a.right, b.right) &&
-    sameVector(a.emitterAxis, b.emitterAxis) &&
-    sameVector(a.size, b.size) &&
+    sameOptionalValues(a.position, b.position) &&
+    sameOptionalValues(a.direction, b.direction) &&
+    sameOptionalValues(a.right, b.right) &&
+    sameOptionalValues(a.emitterAxis, b.emitterAxis) &&
+    sameOptionalValues(a.size, b.size) &&
     sameBarnDoor(a, b)
   )
 }
@@ -164,7 +160,7 @@ export function sameSceneEnvironment(a: SceneEnvironment, b: SceneEnvironment) {
     a.toneMapping === b.toneMapping &&
     a.sharpness === b.sharpness &&
     a.vignette === b.vignette &&
-    sameVector(a.irradiance, b.irradiance) &&
+    sameOptionalValues(a.irradiance, b.irradiance) &&
     sameSceneFog(a.fog, b.fog) &&
     sameSceneAtmosphere(a.atmosphere, b.atmosphere)
   )

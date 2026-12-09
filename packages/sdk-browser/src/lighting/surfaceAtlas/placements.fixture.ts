@@ -5,6 +5,7 @@ import { SURFACE_ATLAS_RULES } from '../../../../sdk-core/src/contracts/surfaceA
 import { createSurfaceAtlas } from '../../../../sdk-core/src/lighting/surfaceAtlas/state.ts'
 import type { MeshImprints } from '../../../../sdk-core/src/lighting/meshImprintsFile.ts'
 import { createImprintPlacements, type ImprintRoot } from './placements.ts'
+import { translationList } from '../../../../math/src/matrix/matrix4.fixture.ts'
 
 /** The placements each test made: each stops hearing the surfaces' writes once its test ends (`disposeMade`). */
 const made: ReturnType<typeof createImprintPlacements>[] = []
@@ -20,12 +21,11 @@ export const disposeMade = () => {
 /** An empty cache under the default settings. */
 export const cacheOf = () => createSurfaceAtlas(resolveSettings(SURFACE_ATLAS_RULES, {}))
 
-export const identity = (x = 0) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1]
 /** A box of two metres a side, shared by every placement of a primitive. */
 const BOX = Float64Array.of(-1, -1, -1, 1, 1, 1)
 /** A root at `x` metres along, of mesh 0, cut at run time where `runtime` says so. */
 export const root = (x: number, runtime: boolean): ImprintRoot => ({
-  world: { elements: identity(x) },
+  world: { elements: translationList(x) },
   mesh: 0,
   runtime,
   localBox: BOX,

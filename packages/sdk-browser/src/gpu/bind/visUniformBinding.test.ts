@@ -10,6 +10,7 @@ import { VIS_UNIFORMS_WGSL } from '../../visibility/shader/pageWgsl.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import type { WebgpuTileStreamer } from '../../materials/virtual/streamer/streamer.ts'
 import { wgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
+import { layoutEntriesOf } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 
 const buffer = {} as GPUBuffer
 const textures = {
@@ -54,9 +55,9 @@ test('every group that binds the visibility uniform spans the whole struct', () 
 test('both stages read the visibility uniform, at the size of its struct', async () => {
   const { device } = fakeDevice()
   const { visBindGroupLayout } = await createWebgpuVisibilityShaders(device, 8)
-  const entry = (
-    visBindGroupLayout as unknown as { entries: GPUBindGroupLayoutEntry[] }
-  ).entries.find((candidate) => candidate.binding === VIS_BINDINGS.uniform)!
+  const entry = layoutEntriesOf(visBindGroupLayout).find(
+    (candidate) => candidate.binding === VIS_BINDINGS.uniform,
+  )!
   // The fragment reads its texture level bias.
   assert.equal(entry.visibility, GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT)
   assert.equal(entry.buffer?.minBindingSize, VIS_UNIFORM_BYTES)

@@ -2,6 +2,8 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { createShapeMemo } from '../../post/taa/historyShape.ts'
 import { createFrameRing } from '../../post/taa/historyFrames.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { makeTargets } from './targets.ts'
+import { frameTargetAllocation } from './targetAllocation.ts'
 import { createResidentSurfaces } from '../../geometry/cluster/surfaces.ts'
 import { surfaceOf } from '../../geometry/pages/surface.ts'
 import { standardSurface } from '../../scene/host/graph/graph.fixture.ts'
@@ -52,6 +54,21 @@ export const native = (width: number, height: number) => ({
   scale: 1,
   apart: false,
 })
+
+/** Both sizes of a frame drawn at `renderWidth` × 16 on a display `width` × 32, apart from it. */
+export const scaledAt = (renderWidth: number, width = 64) => ({
+  width,
+  height: 32,
+  renderWidth,
+  renderHeight: 16,
+  scale: renderWidth / width,
+  apart: true,
+})
+
+/** `rt`'s targets made at `at`, of the bytes it asks (`frameTargetAllocation`). */
+export function madeAt(rt: WebgpuPagesRuntime, at: ReturnType<typeof scaledAt>) {
+  makeTargets(rt, rt.gpu.device!, at, frameTargetAllocation(rt, at))
+}
 
 /** `rt`'s scene as one blended glass of `roughness` and no debug view shown. */
 export function glassScene(rt: WebgpuPagesRuntime, roughness: number) {

@@ -7,7 +7,8 @@ import { tailId, tileId } from '../ids.ts'
 import { tileLayout, TILE_PITCH, TILES_PER_LAYER, POOL_LAYER_SIDE } from '../../texture/tiles.ts'
 import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/globals.ts'
 import { poolEncoding } from '../../texture/blockFormats.ts'
-import { textureDevice } from '../textureDevice.fixture.ts'
+import { bytesTexture, textureDevice } from '../textureDevice.fixture.ts'
+import { levelZeroTile } from '../levelZeroTile.fixture.ts'
 import { destroyRetired } from '../../../gpu/core/frameRetire.ts'
 
 installGpuGlobals()
@@ -18,7 +19,6 @@ const options: Omit<TilePoolOptions, 'layers'> = {
   format: 'rgba8unorm',
   texelBytes: 4,
 }
-const empty = { levels: [], blocks: { bc7: [], astc: [], etc2: [] } }
 const atlasOptions = { kind: 'color' as const, encoding: poolEncoding(undefined) }
 /** Layers of the lossless lane alone: what a session without a block family opens. */
 const lossless = (layers: number) => ({
@@ -27,17 +27,11 @@ const lossless = (layers: number) => ({
   'two-channel': 0,
   hdr: 0,
 })
-const raw = (layout: ReturnType<typeof tileLayout>) => ({
-  layout,
-  lane: 'lossless' as const,
-  tap: 0,
-  source: { kind: 'bytes' as const, tail: empty },
-})
 
 test('shrinking the pool keeps surviving layers in one copy, slot for slot, and evicts the rest', () => {
   const { gpu, copies, destroyed } = textureDevice()
   const layout = tileLayout(4096, 4096)
-  const textures = [raw(layout), raw(layout)]
+  const textures = [bytesTexture(layout), bytesTexture(layout)]
   const atlas = createWebgpuTileAtlas(gpu, {
     ...atlasOptions,
     layers: lossless(2),
@@ -48,7 +42,7 @@ test('shrinking the pool keeps surviving layers in one copy, slot for slot, and 
   atlas.pinTails({ writeTexture() {} } as never, () => {})
   // The whole of layer 0, then five tiles in layer 1: 2 queues + 903 tiles.
   for (let i = 0, placed = 0; placed < TILES_PER_LAYER + 3; i++)
-    if (atlas.place({ slot: 0, level: 0, tx: i % 32, ty: Math.floor(i / 32) })) placed++
+    if (atlas.place(levelZeroTile(i))) placed++
   assert.equal(atlas.pools[0].resident, TILES_PER_LAYER + 5)
   const views = atlas.views
   const { evicted } = atlas.resize(gpu, lossless(1))
@@ -116,7 +110,7 @@ test('a tile from a vanished layer is moved into a free slot — queues first �
 test('growing the pool keeps the resident count, and a pool full for the view refuses before any read', () => {
   const { gpu, copies } = textureDevice()
   const layout = tileLayout(4096, 4096)
-  const textures = [raw(layout)]
+  const textures = [bytesTexture(layout)]
   const atlas = createWebgpuTileAtlas(gpu, {
     ...atlasOptions,
     layers: lossless(1),
@@ -125,8 +119,7 @@ test('growing the pool keeps the resident count, and a pool full for the view re
     textures,
   })
   atlas.pinTails({ writeTexture() {} } as never, () => {})
-  for (let i = 0; i < TILES_PER_LAYER - 1; i++)
-    atlas.place({ slot: 0, level: 0, tx: i % 32, ty: Math.floor(i / 32) })
+  for (let i = 0; i < TILES_PER_LAYER - 1; i++) atlas.place(levelZeroTile(i))
   assert.equal(atlas.pools[0].resident, TILES_PER_LAYER, 'full: one tail and 899 tiles')
   // No queue came back: every place was read of late — refusal counted, no slot taken, the lane
   // named once as short of places, until it is read.

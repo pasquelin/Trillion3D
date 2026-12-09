@@ -11,9 +11,9 @@ import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame
 import type { CaptureGpu } from './captureGpu.ts'
 import { BOUNCE_WORDS, bounceLines, type BounceRead } from './bouncePixelReport.ts'
 import { PICK_WGSL, historyWgsl } from './bouncePixelWgsl.ts'
-import { imageNumber } from './imageNumbers.ts'
-import { segmentsOf } from './instrumentSegments.ts'
-import { imageGroupsOf, integrationOf, pickLayouts } from './vanPick.ts'
+import { seenRuntime } from './instrumentSegments.ts'
+import { pixelImages } from './pixelImages.ts'
+import { imageGroupsOf, integrationOf, pickOver } from './vanPick.ts'
 import { watched } from './vanPose.ts'
 import type { InstrumentRig } from './vanLock.ts'
 import { loadEngine, type Engine } from './vanPoseProbe.ts'
@@ -37,19 +37,23 @@ function pipelines(engine: Engine, device: GPUDevice, rt: WebgpuPagesRuntime): M
   if (typeof integration === 'string') return integration
   if (made?.of === integration.layout) return made
   const { code } = integration
-  const { own, layouts } = pickLayouts(engine, device, integration.layout, LABEL)
+  const { own, pipeline: pick } = pickOver(
+    engine,
+    device,
+    integration,
+    LABEL,
+    PICK_WGSL,
+    'bouncePick',
+  )
   // The occlusion the integration reads with the bent normal is a word (`spOcclusionLoad`).
   const bent = code.includes('var occlusionIn:texture_2d<u32>')
-  const module = (wgsl: string) => device.createShaderModule({ label: LABEL, code: wgsl })
-  const pick = device.createComputePipeline({
-    label: LABEL,
-    layout: device.createPipelineLayout({ bindGroupLayouts: layouts }),
-    compute: { module: module(`${code}\n${PICK_WGSL}`), entryPoint: 'bouncePick' },
-  })
   const history = device.createComputePipeline({
     label: LABEL,
     layout: 'auto',
-    compute: { module: module(historyWgsl(bent)), entryPoint: 'bounceHistory' },
+    compute: {
+      module: device.createShaderModule({ label: LABEL, code: historyWgsl(bent) }),
+      entryPoint: 'bounceHistory',
+    },
   })
   return (made = { of: integration.layout, pick, own, history })
 }
@@ -153,34 +157,19 @@ function readBounce(
 /** The bounce pixel read at each image of the segments `ask` names (`armInstrument` before the page opened): `segment` says the segment
  *  that plays, `null` between two; `done` waits for the reads still landing and stops. */
 export async function openBouncePixel(ask: InstrumentAsk, root: string, rig: InstrumentRig) {
-  const rt = watched.runtime
-  if (!rt) throw new Error('BENCH_INSTRUMENT: no runtime of the engine was seen; armed too late?')
+  const rt = seenRuntime(watched.runtime)
   const engine = await loadEngine(root)
   const io = { gpu: rig.gpu, device: rig.device }
-  const pending: Promise<void>[] = []
-  const segments = segmentsOf(ask.at)
-  const { playing } = segments
-  const stop = rig.world.onFrame(({ metrics }) => {
-    if (playing.label === null) return
-    const frame = imageNumber(metrics)
-    const head = `[bench] bounce-pixel ${playing.label} image ${++playing.index} (frame ${frame ?? 'held'})`
-    // An error of the instrument is said, never thrown into the engine's frame.
-    try {
-      if (frame === null) return void console.error(`${head}: held, nothing read`)
-      const canvas = rig.canvas()
-      if (!canvas) return void console.error(`${head}: no image drawn yet`)
-      engine.slot.releaseHeld(rt)
-      const read = readBounce(io, engine, rt, ask.pixel, [canvas.width, canvas.height])
-      if (typeof read === 'string') return void console.error(`${head}: ${read}`)
-      pending.push(
-        read.then(
-          (words) => console.error(bounceLines(head, ask.pixel, words).join('\n')),
-          (error) => console.error(`${head}: the read failed: ${error}`),
-        ),
-      )
-    } catch (error) {
-      console.error(`${head}: the instrument failed: ${(error as Error).stack ?? error}`)
-    }
-  })
-  return segments.handle(stop, pending)
+  return pixelImages(
+    rig,
+    'bounce-pixel',
+    ask.at,
+    () => engine.slot.releaseHeld(rt),
+    (head, canvas) => {
+      const read = readBounce(io, engine, rt, ask.pixel, canvas)
+      return typeof read === 'string'
+        ? read
+        : read.then((words) => bounceLines(head, ask.pixel, words).join('\n'))
+    },
+  )
 }

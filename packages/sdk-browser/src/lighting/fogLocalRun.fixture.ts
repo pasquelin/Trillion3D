@@ -23,10 +23,13 @@ import type { FogSphereTiling } from './fog/localTiling.ts'
 import { fogTilesWgsl } from './fog/localWgsl.ts'
 import type { Vec3 as V3 } from '../../../math/src/vector/vectorTuple.ts'
 import { maxOf } from '../../../math/src/sequence/lists.ts'
+import { subVector3 } from '../../../math/src/vector/vector.ts'
 
 /** The view of the tests: a camera at the origin's height 2, looking down −z. */
 export const VIEW = camera([0, 2, 0])
 export const EYE = VIEW.eye as V3
+/** The ray from the eye to the point `to`. */
+export const toward = (to: V3) => subVector3([0, 0, 0] as V3, to, EYE)
 const LOOKING: FogSphereView = {
   eye: VIEW.eye,
   viewProj: VIEW.viewProj,

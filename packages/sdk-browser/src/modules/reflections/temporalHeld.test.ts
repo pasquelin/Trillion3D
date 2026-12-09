@@ -7,7 +7,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
+import { orthoView } from './temporalRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { REFLECTION_TEMPORAL_WGSL } from './temporalWgsl.ts'
 import { REFLECTION_BILATERAL_WGSL } from './bilateralWgsl.ts'
@@ -21,13 +21,6 @@ const MARKED = [7, 8, 9, 10 | 0x8000]
 const NONE = [0, 0, 0, 0]
 /** The layers' motion the last image drew (`frontMotion`), loaded as the run says it was drawn at the pixel. */
 const MOTION = {}
-
-/** The last view, orthographic, looking along −z as this one: the pixel's point, the origin, at the centre of texel (20, 10) — or half a
- *  texel right of it where the view `moved`. */
-function lastView(moved: boolean) {
-  const bx = 20.5 / 32 - 1 + (moved ? 1 / 64 : 0)
-  return new Mat([0.25, 0, 0, 0, 0, 0.25, 0, 0, 0, 0, -1, 0, bx, 1 - 10.5 / 16, 10, 1])
-}
 
 /** How the pixel (20, 10) runs: its view `moved` half a texel since the last image, its surface moving by itself (`own`), whether it
  *  reflects at all, whether the history is read (`traced`), on the surface `layer`, on an image where something moves by itself
@@ -71,7 +64,7 @@ function written(run: Run = {}) {
       temporal: [0, 0, 0, word],
       radiance: [...SIZE, 0, 0],
       jitter: [0, 0, 0, 0],
-      radianceViewProj: lastView(moved),
+      radianceViewProj: orthoView(moved, 10).radianceViewProj,
     },
     reflectionDone: () => true,
     temporalShare: () => [0, 0, 0, 0],

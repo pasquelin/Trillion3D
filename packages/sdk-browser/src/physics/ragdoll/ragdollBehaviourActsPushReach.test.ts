@@ -23,8 +23,9 @@ import { ragdollBehaviour } from '../../../../sdk-core/src/physics/ragdoll/ragdo
 import { block } from './ragdollBehaviour.fixture.ts'
 import { frames, jointOf, n, rankOf, reader, tuned } from './ragdollBehaviourBody.fixture.ts'
 import { massCentre } from './ragdollReflexes.fixture.ts'
-import { flatGap, massOf, needOf, staged } from './ragdollBehaviourStand.fixture.ts'
+import { flatGap, needOf, staged } from './ragdollBehaviourStand.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
+import { massOf } from './ragdollBehaviourObjects.fixture.ts'
 
 /** How far under where its shoulders reach down to (`carry.reach` under them) its hands' place on
  *  the crate stands, a share of `carry.squat`: a quarter — its knees bent a little, its trunk

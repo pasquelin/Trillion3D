@@ -7,7 +7,7 @@ import {
   type LightShaftLight,
 } from '../../../../sdk-core/src/scene/light/lightShaftRules.ts'
 import type { ImageSize, Size } from '../../modules/sky/read/engine.ts'
-import { putVec4 } from '../../gpu/core/fieldLayout.ts'
+import { putVec4, writeInsetBounds } from '../../gpu/core/fieldLayout.ts'
 
 /**
  * WHAT THE LIGHT SHAFTS ARE MADE OF, the one table every pass reads: the shafts are drawn in a
@@ -143,17 +143,8 @@ export const lightShaftAspectY = (shaft: ImageSize) =>
 
 /** The bounds of the reads of the shafts' image, in texture coordinates, half a texel inside the
  *  view's edge: `(minX, minY, maxX, maxY)`, written at `out[at..at + 4]`. */
-export function writeLightShaftBounds(out: Float32Array, at: number, shaft: ImageSize) {
-  const { texture, view } = shaft
-  putVec4(
-    out,
-    at,
-    0.5 / texture.width,
-    0.5 / texture.height,
-    (view.width - 0.5) / texture.width,
-    (view.height - 0.5) / texture.height,
-  )
-}
+export const writeLightShaftBounds = (out: Float32Array, at: number, shaft: ImageSize) =>
+  writeInsetBounds(out, at, shaft, 0.5)
 
 /** The texture coordinates of a pass's pixel are its pixel centre times these two numbers, written
  *  at `out[at..at + 2]`, zeros after: the input's view over the pixels the pass writes, over the

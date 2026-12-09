@@ -1,6 +1,6 @@
 // A partition's sources (`sourceSet.ts`) as their tests make them: two flat grids named as the
-// compile names them and one of a root before names, a page's source at a point, its shapes, and a
-// frame of the set.
+// compile names them and one of a root before names, a loose grid of a chain, a page's source at a
+// point, its shapes, and a frame of the set.
 import { resolveWorldStreaming } from '../../../../sdk-core/src/contracts/worldStreamingOptions.ts'
 import { STREAMING_SHAPE_RULES } from '../../../../sdk-core/src/contracts/streamingSourceOptions.ts'
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
@@ -10,6 +10,7 @@ import { createStreamingSource } from './source.ts'
 import { createSourceSet } from './sourceSet.ts'
 import type { LoadingCell } from './loadOrder.ts'
 import type { PartitionFeed, SourceRecord } from './sourceFeed.ts'
+import { flatMainGrid } from './flatGrid.fixture.ts'
 
 /** A main grid loading within 100 m and an HLOD grid within 50 m, both flat, named as the compile
  *  names them; and a grid of a root compiled before grids were named. */
@@ -18,6 +19,12 @@ export const grids = [
   { range: 50, level: 1, main: false, flat: true, name: 'MainPartition:far' },
 ]
 export const unnamed = { range: 100, level: 0, main: true, flat: true }
+/** A flat loose grid of `cell` metres at HLOD level `level` (-1: the main grid) streamed within
+ *  `range` metres. */
+export const looseGrid = (cell: number, range: number, level: number) => ({
+  ...flatMainGrid(cell, range),
+  ...{ level, files: level < 0, main: level < 0 },
+})
 const IDENTITY = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
 /** A box 1 m wide at `(x, z)` on the ground. */
 export const box = (x: number, z = 0) => [x, 0, z, x + 1, 1, z + 1]
@@ -52,6 +59,9 @@ export function sourceAt(x: number, y: number, z: number, own: Partial<SourceRec
     ...own,
   }
 }
+/** A page's source at `(x, 0, 0)` asking the cells `targetState`. */
+export const sourceAlong = (x: number, targetState: SourceRecord['targetState']) =>
+  sourceAt(x, 0, 0, { targetState })
 export const shape = (options: StreamingSourceShape) =>
   resolveSettings(STREAMING_SHAPE_RULES, options)
 

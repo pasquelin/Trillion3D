@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import { createTileEvictions } from './evictSort.ts'
 import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import { losslessAtlas } from './losslessAtlas.fixture.ts'
+import { levelZeroTile } from './levelZeroTile.fixture.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { words } from '../../../../../tests/kit/fakeDevice/fakeBuffers.ts'
 import { TILE_PROTECTED } from './evictSortWgsl.ts'
@@ -20,8 +21,7 @@ test('a queue that still holds victims and saw nothing move is not cut again', a
   const { device } = fakeDevice()
   const atlas = losslessAtlas(device, () => 1)
   const pool = atlas.pools[0]
-  for (let i = 0; pool.resident < pool.tiles; i++)
-    atlas.place({ slot: 0, level: 0, tx: i % 32, ty: Math.floor(i / 32) })
+  for (let i = 0; pool.resident < pool.tiles; i++) atlas.place(levelZeroTile(i))
   atlas.flush(device)
   const evictions = createTileEvictions(device)
   await pipelinesSettled(device) // the sort's stages, asked as the evictions are made

@@ -6,7 +6,7 @@
 // targets (`tests/gpu/visibility/ownDepthPage.ts`). Made with `COPY_SRC` by the engine itself
 // (`frame/prepare/targets.ts`): nothing of the target is changed by the read.
 import { hookAfter, type Proto } from '../page/hook.ts'
-import { alignUp } from '../../../packages/math/src/scalar/integers.ts'
+import { readTexture } from '../../../tests/kit/device/computeReadback.ts'
 import type { CaptureGpu } from './captureGpu.ts'
 
 /** The label of the engine's opaque depth target, before its session's mark (`@t3d:n`). */
@@ -41,30 +41,9 @@ export async function readDepth(gpu: CaptureGpu, device: GPUDevice, width: numbe
     throw new Error(
       `BENCH_GHOST_DEPTH: no ${DEPTH_LABEL} of ${width}×${height} (made: ${made?.map((each) => `${each.width}×${each.height}`).join(', ') || 'none watched'})`,
     )
-  const row = width * 4,
-    pitch = alignUp(row, 256)
-  const target = device.createBuffer({
-    size: pitch * height,
-    usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
-  })
-  try {
-    // The copy is encoded in the call's synchronous part, so `quiet` keeps it uncounted.
-    gpu.quiet(() => {
-      const encoder = device.createCommandEncoder()
-      encoder.copyTextureToBuffer(
-        { texture, aspect: 'depth-only' },
-        { buffer: target, bytesPerRow: pitch, rowsPerImage: height },
-        [width, height],
-      )
-      device.queue.submit([encoder.finish()])
-    })
-    await target.mapAsync(GPUMapMode.READ)
-    const mapped = new Uint8Array(target.getMappedRange())
-    const depth = new Float32Array(width * height)
-    const rows = new Uint8Array(depth.buffer)
-    for (let y = 0; y < height; y++) rows.set(mapped.subarray(y * pitch, y * pitch + row), y * row)
-    return depth
-  } finally {
-    target.destroy()
-  }
+  // The copy is encoded in the read's synchronous part, so `quiet` keeps it uncounted.
+  const rows = gpu.quiet(() =>
+    readTexture(device, texture, 4, { width, height, aspect: 'depth-only' }),
+  )
+  return new Float32Array((await rows).buffer)
 }

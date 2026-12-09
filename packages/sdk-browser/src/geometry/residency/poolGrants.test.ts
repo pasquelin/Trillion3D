@@ -2,6 +2,7 @@ import { MIB } from '../../../../math/src/constants.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { lanedTexturePools, refusingDevice } from './texturePools.fixture.ts'
 import { installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
 import { geometryPoolFor } from '../../session/memory/pools.ts'
 import { texturePoolFor } from './memoryBudgets.ts'
@@ -16,25 +17,6 @@ import {
   grantedTexturePool,
   textureProbe,
 } from './poolGrants.ts'
-
-/** A device that refuses, as out of memory, every buffer or texture past `limit` bytes. */
-function refusingDevice(limit: number) {
-  const bytes = ({ size }: GPUBufferDescriptor | GPUTextureDescriptor) => {
-    if (typeof size === 'number') return size
-    const { width, height = 1, depthOrArrayLayers = 1 } = size as GPUExtent3DDict
-    return width * height * depthOrArrayLayers * 4
-  }
-  const gpu = fakeDevice({
-    limits: {},
-    refuse: (descriptor) => (bytes(descriptor) > limit ? 'oom' : undefined),
-  })
-  const made = () =>
-    [...gpu.buffers, ...gpu.textures].map((resource) => ({
-      bytes: bytes(resource as GPUBufferDescriptor | GPUTextureDescriptor),
-      destroyed: gpu.destroyed.includes(resource),
-    }))
-  return { ...gpu, made }
-}
 
 const diagnostics = () => {
   const seen: Array<Record<string, unknown>> = []
@@ -141,10 +123,7 @@ test('a pool refused even at its floor is not drawn: the caller keeps what it ho
 })
 
 test('a texture pool the device refuses is drawn with fewer layers, down to one per lane', async () => {
-  const encoding = poolEncoding(undefined)
-  const lanes = { ...laneCounts(), lossless: 20_000 }
-  const poolFor = (bytes: number) =>
-    texturePoolFor(bytes, undefined, { color: lanes, data: lanes }, encoding.texelBytes, noTails)
+  const { encoding, poolFor } = lanedTexturePools()
   const asked = poolFor(512 * MIB)
   const layerBytes = asked.allocatedBytes / (2 * asked.layers.color.lossless)
   // Room for two layers per atlas, not for what the budget asked.

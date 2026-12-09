@@ -1,9 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { resolve } from 'node:path'
-import { REPOSITORY_ROOT } from '../git/repository-files.ts'
 import { heldVerdict, heldWritesIn } from './check-held.ts'
-import { parseProject, projectProgram } from './ts-projects.ts'
+import { plantedProgram } from './ts-projects.fixture.ts'
 
 // Each module state a line names ending `// held` must be reported, with its kind, and no other:
 // a binding, a record and a list a function writes an object to, a table it fills with one; never
@@ -39,10 +37,7 @@ const FILE = 'packages/sdk-browser/src/planted-held.ts'
 
 /** What the check reports of `source`, planted among the engine's sources: `name kind`. */
 function reported(source: string) {
-  const file = resolve(REPOSITORY_ROOT, FILE)
-  const browser = parseProject(resolve(REPOSITORY_ROOT, 'tsconfig.browser.json'))
-  const program = projectProgram(browser, [file], new Map([[file, source]]))
-  return [...heldWritesIn(program).values()]
+  return [...heldWritesIn(plantedProgram('tsconfig.browser.json', FILE, source)).values()]
     .filter((write) => write.key.startsWith(`${FILE}:`))
     .map((write) => `${write.key.slice(FILE.length + 1)} ${write.kind}`)
     .sort()
@@ -60,6 +55,27 @@ const marked = (source: string) =>
 
 test('every module state a function writes an object to is reported by name and kind, and nothing else', () => {
   assert.deepEqual(reported(planted), marked(planted))
+})
+
+// A module table the maths' fillers fill (`entryOf`, `appendTo`) is written as one its own `set`
+// fills: reported when what it holds can keep an object, never a weak table nor one of numbers.
+const filled = `import { appendTo, entryOf } from '../../math/src/sequence/counts.ts'
+const made = new Map<boolean, object>() // held table
+const lists = new Map<string, object[]>() // held table
+const weakMade = new WeakMap<object, object>()
+const counts = new Map<string, number>()
+const one = () => ({}),
+  zero = () => 0
+export function ask(key: boolean, item: object) {
+  entryOf(made, key, one)
+  appendTo(lists, 'a', item)
+  entryOf(weakMade, item, one)
+  entryOf(counts, 'a', zero)
+}
+`
+
+test("a module table the maths' fillers fill is reported as one its own set fills", () => {
+  assert.deepEqual(reported(filled), marked(filled))
 })
 
 // A table a module state holds is filled as the state is: one read from a table by its key

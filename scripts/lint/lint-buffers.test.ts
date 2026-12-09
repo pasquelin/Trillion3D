@@ -4,8 +4,7 @@
 // its bytes, and a read of a buffer's cap, pass. A WebAssembly memory is made at its doors alone,
 // a test module's own apart.
 import test from 'node:test'
-import assert from 'node:assert/strict'
-import { findings } from './lintText.fixture.ts'
+import { assertFound } from './lintText.fixture.ts'
 import { MEMORY_DOORS } from './lint-buffers.ts'
 
 /** One planted module per form, each a declaration the lint has nothing else to say about. */
@@ -27,8 +26,9 @@ const CAPPED: Record<string, string> = {
 }
 
 test('each capped buffer is refused in a package, the maths, a test, the bench and a tool', async () => {
-  for (const [form, code] of Object.entries(CAPPED))
-    for (const path of [
+  await assertFound(
+    CAPPED,
+    [
       'packages/sdk-browser/src/planted.ts',
       'packages/sdk-core/src/scene/light/shadow/planted.ts',
       'packages/math/src/sequence/planted.ts',
@@ -36,8 +36,9 @@ test('each capped buffer is refused in a package, the maths, a test, the bench a
       'bench/runner/planted.ts',
       'scripts/planted.ts',
       'tests/gpu/planted.gpu.ts',
-    ])
-      assert.equal((await findings(code, path)).length, 1, `${form} in ${path}`)
+    ],
+    true,
+  )
 })
 
 test("a buffer of its bytes and a read of a buffer's cap pass", async () => {
@@ -47,22 +48,23 @@ test("a buffer of its bytes and a read of a buffer's cap pass", async () => {
     'export const c = (x: { maxByteLength: number }) => x.maxByteLength',
     '',
   ].join('\n')
-  for (const path of ['packages/sdk-browser/src/planted.ts', 'packages/math/src/planted.ts'])
-    assert.deepEqual(await findings(code, path), [], path)
+  await assertFound(
+    { passing: code },
+    ['packages/sdk-browser/src/planted.ts', 'packages/math/src/planted.ts'],
+    false,
+  )
 })
 
 test('a WebAssembly memory is made at its doors alone, a test module its own', async () => {
   const made = 'export const m = new WebAssembly.Memory({ initial: 1, shared: true })\n'
   const aliased = 'const { Memory } = WebAssembly\nexport const m = new Memory({ initial: 1 })\n'
   const rule = 'no-restricted-properties'
-  for (const code of [made, aliased])
-    for (const path of ['packages/sdk-browser/src/planted.ts', 'packages/sdk-core/src/planted.ts'])
-      assert.equal((await findings(code, path, rule)).length, 1, `${code} in ${path}`)
+  const paths = ['packages/sdk-browser/src/planted.ts', 'packages/sdk-core/src/planted.ts']
+  await assertFound({ made, aliased }, paths, true, rule)
   // Every kind of test module the repository names (`isTestModule`): a test, a fixture, a measure,
   // a GPU proof.
   const own = ['test', 'fixture', 'perf', 'gpu'].map(
     (kind) => `packages/sdk-browser/src/compiler/planted.${kind}.ts`,
   )
-  for (const path of [...MEMORY_DOORS, ...own])
-    assert.deepEqual(await findings(made, path, rule), [], path)
+  await assertFound({ made }, [...MEMORY_DOORS, ...own], false, rule)
 })
