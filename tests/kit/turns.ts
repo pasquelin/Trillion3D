@@ -4,6 +4,12 @@ export async function turns(count: number) {
   for (let turn = 0; turn < count; turn++) await new Promise<void>((next) => setImmediate(next))
 }
 
+/** `step` awaited until `done` holds, `tries` times at most: `done` read before each step, never
+ *  after the last try. */
+export async function until(step: () => unknown, done: () => unknown, tries: number) {
+  for (let at = 0; at < tries && !done(); at++) await step()
+}
+
 /** `count` microtask turns, none of the event loop's tasks: what a chain of promises a step started
  *  settles within as many awaits runs, while its immediates and timers wait. */
 export async function microtaskTurns(count: number) {
