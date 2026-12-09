@@ -12,26 +12,22 @@
 import test, { before } from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import { loadPage, runOnDawn } from '../../kit/device/onDawn.ts'
+import { runPageOnDawn } from '../../kit/device/onDawn.ts'
 
-type Run = Awaited<ReturnType<typeof import('./contactWavefrontPage.ts').run>>
-let run: Run
+type Page = typeof import('./contactWavefrontPage.ts')
+let run: Exclude<Awaited<ReturnType<Page['run']>>, { unavailable: unknown }>
 before(async () => {
-  const page = (await loadPage(
+  run = await runPageOnDawn(
     resolve(import.meta.dirname, 'contactWavefrontPage.ts'),
     'contactWavefrontPage',
-  )) as typeof import('./contactWavefrontPage.ts')
-  const pageErrors: string[] = []
-  run = await runOnDawn(page.run, undefined, pageErrors)
-  assert.deepEqual(pageErrors, [])
+    (page: Page) => page.run(),
+    undefined,
+  )
 })
 
 test('the wavefront kernels compile in the three modes, run on the views the frame binds and write every texel', () => {
-  assert.ok(!('unavailable' in run), 'WebGPU must be available')
-  if ('unavailable' in run) return
   assert.deepEqual(run.compiled, [true, true, true], 'each mode compiles')
   assert.deepEqual(run.encoded, [true, true, true], 'each mode is encoded')
   assert.equal(run.validation, '', 'no bind group or dispatch is refused')
-  assert.deepEqual(run.errors, [])
   assert.deepEqual(run.wrong, [0, 0, 0], 'every texel written, the flat surface lit')
 })
