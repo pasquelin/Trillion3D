@@ -1,3 +1,5 @@
+import { loadOnlyUsage } from './loadOnlyTarget.ts'
+
 /** What a storage texture asks beyond its label, size and format: `also` adds usage flags to its
  *  own (`COPY_SRC` for one copied out, `RENDER_ATTACHMENT` for one cleared or drawn by a render
  *  pass), `dimension` is a volume's `'3d'`, and `mips` its levels. Each one left out stays out of
@@ -22,7 +24,7 @@ export function storageTextureDescriptor(
     label,
     size,
     format,
-    usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING | (options.also ?? 0),
+    usage: loadOnlyUsage() | (options.also ?? 0),
   }
   if (options.dimension !== undefined) descriptor.dimension = options.dimension
   if (options.mips !== undefined) descriptor.mipLevelCount = options.mips
