@@ -57,6 +57,27 @@ test('every module state a function writes an object to is reported by name and 
   assert.deepEqual(reported(planted), marked(planted))
 })
 
+// A module table the maths' fillers fill (`entryOf`, `appendTo`) is written as one its own `set`
+// fills: reported when what it holds can keep an object, never a weak table nor one of numbers.
+const filled = `import { appendTo, entryOf } from '../../math/src/sequence/counts.ts'
+const made = new Map<boolean, object>() // held table
+const lists = new Map<string, object[]>() // held table
+const weakMade = new WeakMap<object, object>()
+const counts = new Map<string, number>()
+const one = () => ({}),
+  zero = () => 0
+export function ask(key: boolean, item: object) {
+  entryOf(made, key, one)
+  appendTo(lists, 'a', item)
+  entryOf(weakMade, item, one)
+  entryOf(counts, 'a', zero)
+}
+`
+
+test("a module table the maths' fillers fill is reported as one its own set fills", () => {
+  assert.deepEqual(reported(filled), marked(filled))
+})
+
 // A table a module state holds is filled as the state is: one read from a table by its key
 // (`map.get(key)!.add`), one a module object holds (`state.byKey.set`), a list of its own class, a
 // table written through a local; a value of a type
