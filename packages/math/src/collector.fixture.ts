@@ -46,12 +46,17 @@ export function allocatedBy(run: (i: number) => void, runs: number) {
 
 /** How far apart, in bytes, two rounds of a measure that read alike may lie: the heap's own
  *  accounting, read at the granularity of its allocation buffers, a few kilobytes either way on a
- *  loaded machine — while one object a call over a round's calls weighs far more. */
+ *  loaded machine. It only stops the rounds, never sets a bound: a measure of few calls, where one
+ *  object a call stays under it, is held by its test's own bound. */
 export const NOISE = 4096
 
 /** When the rounds of a measure settled (`settled`): `first` rounds read at least, and the last
  *  `last` of them within `within` bytes of one another (`NOISE` by default). */
 export type Settling = { first: number; last: number; within?: number }
+
+/** When the rounds of the per-run measure (`heapGrowth.fixture.ts`) settled: five read at least,
+ *  the last three alike within the heap's noise. Kept here, where loading sets no flag. */
+export const RUN_SETTLING = { first: 5, last: 3, within: NOISE } as const satisfies Settling
 
 /** Whether the rounds `bytes` of a measure settled as `rule` says: the optimiser done compiling
  *  what the rounds run — a round it still compiled in reads its work, never a run's garbage, and

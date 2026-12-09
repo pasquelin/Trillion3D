@@ -1,5 +1,5 @@
 import v8 from 'node:v8'
-import { allocatedBy, gcOf, settled, type Settling } from './collector.fixture.ts'
+import { allocatedBy, gcOf, RUN_SETTLING, settled } from './collector.fixture.ts'
 import { summaryOf } from './scalar/quantile.ts'
 
 /**
@@ -45,8 +45,7 @@ const installCompiles = new Function(
   '%WaitForBackgroundOptimization(); %FinalizeOptimization();',
 ) as () => void
 
-/** Runs a measure counts: enough that the heap's own accounting — read at the granularity of its
- *  allocation buffers, a few kilobytes either way on a loaded machine — weighs under a byte a run,
+/** Runs a measure counts: enough that the heap's own noise (`NOISE`) weighs under a byte a run,
  *  while one object a run weighs sixteen at least. */
 export const SAMPLES = 10_000
 /** Runs before a measure: enough for the optimiser to take the functions the run calls, as an
@@ -55,14 +54,12 @@ const WARM = 30_000
 
 /** Rounds a measure takes, and the middle one: a round may also hold what a lower tier boxes,
  *  which only adds; the median is not that round. A compile asked for while a round runs may
- *  leave its code in a lower tier: the rounds go on until they settled (`settled`, `SETTLING`),
+ *  leave its code in a lower tier: the rounds go on until they settled (`settled`, `RUN_SETTLING`),
  *  `MOST_ROUNDS` at most, and the last `ROUNDS` are read, once. A run that creates an object a
  *  frame weighs sixteen bytes a run at least, settled or not: over `SAMPLES` runs, far past the
  *  heap's noise (`NOISE`), which the test's bound of a byte a run sits between. */
-const ROUNDS = 5,
+const ROUNDS = RUN_SETTLING.first,
   MOST_ROUNDS = 25
-/** When the rounds settled: `ROUNDS` read, the last three alike. */
-export const SETTLING: Settling = { first: ROUNDS, last: 3 }
 const median = (bytes: number[]) => summaryOf(bytes)!.p50
 
 /** Bytes `run` allocates over `SAMPLES` runs (`allocatedBy`), less an empty run's, each compiled
@@ -77,7 +74,7 @@ export function grown(
 ) {
   const measure = (body: (i: number) => void) => {
     const bytes: number[] = []
-    while (bytes.length < MOST_ROUNDS && !settled(bytes, SETTLING)) {
+    while (bytes.length < MOST_ROUNDS && !settled(bytes, RUN_SETTLING)) {
       for (let i = 0; i < WARM; i++) {
         body(i)
         installCompiles()
