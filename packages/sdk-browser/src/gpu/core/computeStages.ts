@@ -60,9 +60,27 @@ export const layoutStagesOf =
     }
   }
 
-/** The stage `entry` of `code` on the bind-group layouts `layouts`, group by group, labelled
+/** The stage `entry` of `module` on the bind-group layouts `layouts`, group by group, labelled
  *  `label`, its overrides `constants`, prepared off the frame and not yet started: its owner asks
  *  or starts it. */
+export const moduleStageOver = (
+  device: GPUDevice,
+  layouts: readonly GPUBindGroupLayout[],
+  module: GPUShaderModule,
+  entry: string,
+  label: string,
+  constants?: Record<string, number>,
+) =>
+  preparedComputeStage(
+    device,
+    device.createPipelineLayout({ bindGroupLayouts: layouts }),
+    module,
+    entry,
+    constants,
+    label,
+  )
+
+/** `moduleStageOver` of the module of `code`, labelled `label`. */
 export const stageOver = (
   device: GPUDevice,
   layouts: readonly GPUBindGroupLayout[],
@@ -71,13 +89,13 @@ export const stageOver = (
   label: string,
   constants?: Record<string, number>,
 ) =>
-  preparedComputeStage(
+  moduleStageOver(
     device,
-    device.createPipelineLayout({ bindGroupLayouts: layouts }),
+    layouts,
     device.createShaderModule({ label, code }),
     entry,
-    constants,
     label,
+    constants,
   )
 
 /**
