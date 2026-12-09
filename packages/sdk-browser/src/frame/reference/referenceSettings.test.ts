@@ -17,15 +17,25 @@ test('the render scale is set to 1 wherever the page has not asked it already, w
     [{ auto: true, min: 1, max: 1 }, undefined],
     [{ auto: true, min: 0.5, max: 1 }, 'auto'],
     [{ auto: false, min: 0.5, max: 0.5 }, 0.5],
+    // Bounds whose least is the engine's floor: at 1 on this canvas only.
+    [{ auto: true, min: 1, max: 1 }, { max: 1 }],
   ] as const) {
     const { rt, asked } = runtime(bounds, scale)
     standReference(rt, meanOf)
-    assert.deepEqual(asked, [1], `${scale}`)
+    assert.deepEqual(asked, [1], JSON.stringify(scale))
   }
-  const kept = runtime(undefined, 1)
-  standReference(kept.rt, meanOf)
-  assert.deepEqual(kept.asked, [], 'a view the page asked at 1 keeps its hold')
+  // Every form that asks 1 whatever the canvas, a scale above 1 kept at 1 (`renderScaleBounds`).
+  for (const scale of [1, 2, { min: 1, max: 1 }, { min: 1.5, max: 1 }]) {
+    const kept = runtime(undefined, scale)
+    standReference(kept.rt, meanOf)
+    assert.deepEqual(
+      kept.asked,
+      [],
+      `${JSON.stringify(scale)}: a view the page asked at 1 keeps its hold`,
+    )
+  }
 })
+
 test('the release gives back every value the stand changed: the render scale the page asked, the temporal antialiasing, the terms the hold asks', async () => {
   const { rt, main } = runtime({ auto: true, min: 0.5, max: 1 }, 'auto', 'max')
   const values = () => [main.scale.asked, rt.gpu.temporalLevel, rt.run.gate.hold.asks]

@@ -1,6 +1,7 @@
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { createLentJitter, type ViewOverrides } from '../backend/state/viewOverrides.ts'
 import { scalesTargets, setMainRenderScale, taaDraws } from '../backend/state/renderScale.ts'
+import { asksScaleOne } from '../scale/renderScaleOption.ts'
 import { setWebgpuTemporalAntialiasing } from '../../post/taa/prepare.ts'
 import { CAUSE, STANDING_ASKS } from '../../diagnostic/why/names.ts'
 import { breakHeldFrame, viewGpu } from '../backend/state/view.ts'
@@ -93,13 +94,14 @@ function refuseTemporal(rt: WebgpuPagesRuntime) {
   if (temporalDrawn(rt)) throw settingsChanged('temporalAntialiasing', 'temporal antialiasing')
 }
 
-/** Stands the main view at render scale 1 — asked wherever the page has not asked 1 itself: bounds at 1 now may fall
- *  below it as the canvas grows — with no temporal antialiasing. Returns what gives each back where the page wrote
- *  nothing since (`mainWrites`): a scale or a level it wrote meanwhile stays, the very value the stand set included. */
+/** Stands the main view at render scale 1 — asked wherever the page has not asked 1 itself, in any form (`asksScaleOne`):
+ *  bounds at 1 now may fall below it as the canvas grows — with no temporal antialiasing. Returns what gives each back
+ *  where the page wrote nothing since (`mainWrites`): a scale or a level it wrote meanwhile stays, the very value the
+ *  stand set included. */
 function standSettings(rt: WebgpuPagesRuntime) {
   const { main } = rt.views
   const scale = main.scale.asked
-  const scaled = scale !== 1
+  const scaled = !asksScaleOne(scale)
   if (scaled) setMainRenderScale(rt, 1)
   const level = viewGpu(rt, main).temporalLevel
   setWebgpuTemporalAntialiasing(rt, 'off')
