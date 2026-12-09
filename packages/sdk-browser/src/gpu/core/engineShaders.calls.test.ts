@@ -91,7 +91,10 @@ const HANDED_IN = new Set([
 ])
 /** The files that hand texts to a maker value (`stageMakerOf`'s), which the reader does not follow
  *  to its calls: every generator they import must be on the list, their other calls read as any. */
-const FEEDS_A_MAKER = new Set(['modules/sampledLights/sampledLights.ts'])
+const FEEDS_A_MAKER = new Set([
+  'modules/sampledLights/sampledLights.ts',
+  'modules/sampledLights/kitStages.ts',
+])
 
 test('the list holds the text of every call that compiles a module', () => {
   // A pass added without its text on the list would escape the sweep without a word. What a call
