@@ -15,7 +15,7 @@ import {
   computeTextureEntry,
   COMPUTE,
 } from '../../gpu/core/computeBindings.ts'
-import { preparedComputeStage, startedComputeStage } from '../../gpu/core/computeStages.ts'
+import { moduleStageOver, startedComputeStage } from '../../gpu/core/computeStages.ts'
 import { swappedPipeline, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { hasFloat32Filterable } from '../../gpu/core/float32Filterable.ts'
@@ -2455,14 +2455,7 @@ function encodeImage(
 const stageMakerOf =
   (device: GPUDevice, failed: (error: unknown) => void): StageMaker =>
   (layout, module, entry, label, constants) => {
-    const made = preparedComputeStage(
-      device,
-      device.createPipelineLayout({ bindGroupLayouts: [layout] }),
-      module,
-      entry,
-      constants,
-      label,
-    )
+    const made = moduleStageOver(device, [layout], module, entry, label, constants)
     made.prepare().catch(failed)
     return made
   }
