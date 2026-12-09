@@ -17,6 +17,7 @@ import { beginTaaFrame } from './frame.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { createScaleControl } from '../../frame/scale/scaleControl.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 function runtime(temporalAntialiasing: boolean) {
   let changed = 0,
@@ -69,7 +70,7 @@ test('temporal antialiasing is switched during the session', async () => {
   assert.equal(rt.gpu.temporal, undefined, 'refused at opening: nothing created')
   setWebgpuTemporalAntialiasing(rt, 'max')
   assert.equal(served(rt), false, 'not drawn while the program compiles')
-  for (let turn = 0; turn < 5; turn++) await new Promise(setImmediate)
+  await turns(5)
   const temporal = rt.gpu.temporal!
   assert.ok(temporal && served(rt), 'rigged in place')
   assert.equal(changed(), 1, 'a frame of every view at the switch')
@@ -124,7 +125,7 @@ test('a pass switched off while it compiles is not kept', async () => {
   await prepareTemporalAntialiasing(rt, rt.gpu.device!)
   setWebgpuTemporalAntialiasing(rt, 'max')
   setWebgpuTemporalAntialiasing(rt, 'off')
-  for (let turn = 0; turn < 5; turn++) await new Promise(setImmediate)
+  await turns(5)
   assert.equal(rt.gpu.temporal, undefined)
   assert.equal(served(rt), false)
 })
@@ -160,7 +161,7 @@ test('a pass rigged during a capture gets its history targets', async () => {
   })
   rt.capture.capturing = true
   setWebgpuTemporalAntialiasing(rt, 'max')
-  for (let turn = 0; turn < 5; turn++) await new Promise(setImmediate)
+  await turns(5)
   const bytes = rt.gpu.temporal!.historyBytes
   assert.ok(bytes > 0)
   assert.equal(rt.gpu.targetBytes, bytes, 'counted with the targets')
@@ -174,7 +175,7 @@ test('temporal antialiasing rigged during a capture lands on the main view', asy
   const main = { gpu: { temporal: undefined, temporalLevel: 'off', targetBytes: 0 } }
   Object.assign(rt, { views: { main, active: { scale: rt.views.main.scale }, persistent: [] } })
   setWebgpuTemporalAntialiasing(rt, 'max')
-  for (let turn = 0; turn < 5; turn++) await new Promise(setImmediate)
+  await turns(5)
   assert.ok(main.gpu.temporal, 'held by the main view')
   assert.equal(rt.gpu.temporal, undefined, 'the capture view holds none')
 })

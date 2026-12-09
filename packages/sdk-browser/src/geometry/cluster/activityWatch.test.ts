@@ -10,15 +10,15 @@ import { QUICK_TRIES } from './readBackoff.ts'
 import { activityWaits, silentFetch } from './activityWatch.fixture.ts'
 import { outcome } from './checked.fixture.ts'
 import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 const URL_ = 'http://cache/pages/0003.bin'
 /** Of another origin: the first test leaves its own gate closed, its server answering nothing. */
 const BODY_URL = 'http://body/pages/0003.bin'
-const turn = () => new Promise((wake) => setImmediate(wake))
 /** The reads settle: a quick wait of 0 (`Math.random` at 0) ran out, and the turns after it. */
 const settle = async () => {
   await new Promise((wake) => setTimeout(wake, 5))
-  for (let i = 0; i < 8; i++) await turn()
+  await turns(8)
 }
 
 test('a server that answers nothing is given up after each wait, as the network fails, asked again, then waited on at its gate: never refused', async (t) => {
@@ -30,7 +30,7 @@ test('a server that answers nothing is given up after each wait, as the network 
   const leave = new AbortController()
   t.after(() => leave.abort()) // a read waiting on the network for good: let go as the test ends
   const read = outcome(checked(URL_, leave.signal))
-  await turn()
+  await turns(1)
   assert.equal(read.done, false, 'waited for while the wait runs')
   for (let wait = 1; wait < QUICK_TRIES; wait++) {
     await time.elapse()
