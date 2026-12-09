@@ -6,7 +6,7 @@ import {
   computeTextureEntry,
   computeUniformEntry,
 } from '../../gpu/core/computeBindings.ts'
-import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
+import { stageOver } from '../../gpu/core/computeStages.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { opensDisplayFilter } from '../../frame/render/encodeDisplayFilter.ts'
 import { oitAsked } from '../../modules/sortedTranslucency/world/engine.ts'
@@ -71,15 +71,11 @@ const stage = oncePerDevice((device: GPUDevice) => {
   })
   return {
     layout,
-    pipeline: preparedComputeStage(
+    pipeline: stageOver(
       device,
-      device.createPipelineLayout({ bindGroupLayouts: [layout] }),
-      device.createShaderModule({
-        label: 'Trillion3D translucent object shadow depth fold',
-        code: OBJECT_SHADOW_DEPTH_FOLD_WGSL,
-      }),
+      [layout],
+      OBJECT_SHADOW_DEPTH_FOLD_WGSL,
       'depthFold',
-      undefined,
       'Trillion3D translucent object shadow depth fold',
     ),
   }
