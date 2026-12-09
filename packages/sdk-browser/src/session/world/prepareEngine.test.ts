@@ -20,6 +20,7 @@ import {
 } from './prepareEngine.fixture.ts'
 import { DEVICE_REST_MS, heldUntilOpened } from './sharedDevice.ts'
 import { prepareEngine } from './prepareEngine.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 for (const [when, waitMs] of [
   ['once the engine is prepared', 0],
@@ -133,7 +134,7 @@ test('a preparation in flight holds the device: the last world disposed meanwhil
   assert.ok(!settled, 'the preparation still runs')
   for (let turn = 0; !settled && turn < 10_000; turn++) {
     t.mock.timers.tick(ANSWER_MS)
-    await new Promise(setImmediate)
+    await turns(1)
   }
   assert.ok(settled, 'the preparation ended')
   t.mock.timers.tick(DEVICE_REST_MS * 6)

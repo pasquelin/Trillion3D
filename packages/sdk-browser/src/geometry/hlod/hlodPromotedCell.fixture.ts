@@ -25,6 +25,7 @@ import { packDagSelection } from '../dag/pack/pack.ts'
 import { createLinkFollower } from '../dag/worlds/worldFollow.ts'
 import { CELL_DRAW } from '../dag/worlds/worldLinks.ts'
 import type { DagRoot } from '../dag/types.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** The main grid, then HLOD 0 to HLOD 4: each twice as coarse, drawn twice as far. */
 const GRIDS = [
@@ -205,7 +206,7 @@ export function followed(reach: Reach = {}) {
     follower.residency(residency)
     follower.sync()
     now++
-    await new Promise((resolve) => setImmediate(resolve))
+    await turns(1)
   }
   /** Per point of the tile, how many drawn actors carry its ground, and how many its trees: an
    *  actor counts where its word says it draws and its root page was resident at the last frame. */

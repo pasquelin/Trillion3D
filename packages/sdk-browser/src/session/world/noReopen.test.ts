@@ -14,6 +14,7 @@ import { changingRuntime } from './changingRuntime.fixture.ts'
 import { Scene } from './scene.ts'
 import { loadedModel, meshLinks } from './models/models.fixture.ts'
 import { runtimeOf, sessionStandIn, type Open } from './runtime.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** Every cause of a reopen: adding one to the type breaks this table, and the proof with it. */
 const CAUSES: Record<ReopenCause, true> = { 'device-lost': true, option: true, hidden: true }
@@ -89,7 +90,7 @@ test('what the scene gains while the session opens joins it once opened, the ses
   const open = (async () => {
     opened++
     scene.add(model(1), object.mesh(geometry.sphere()))
-    await new Promise(setImmediate)
+    await turns(1)
     runtime.beforeFrame()
     return session
   }) as unknown as Open
