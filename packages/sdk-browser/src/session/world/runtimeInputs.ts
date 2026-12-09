@@ -29,6 +29,10 @@ export type WorldRuntimeInputs = {
   /** The session options of the moment: pools, loop and hooks — built anew at each read, a
    *  session's to open with (`../world/budget.ts`, `sessionPools`). */
   options: () => MeasuredWorldOptions
+  /** The pages the world's decoded-page cache holds, read in place: what a reopen kept
+   *  (`session-reopen`, `keptPages`). Never counted through `options`, whose building is a
+   *  session's to open with. */
+  cachedPages?: () => number
   /** Whether the world draws its frames (`world.drawing`): its held switch, read in place. */
   drawing: () => boolean
   /** Runs on every new session, before its first frame: diagnostic mode, pools, the switches

@@ -104,8 +104,24 @@ export const checkBudget = (bytes: number, name: string) => {
 export const checkTexturePoolBudget = (bytes: number) =>
   checkBudget(bytes, 'INVALID_TEXTURE_POOL_BUDGET')
 /** A geometry budget refused by name before any pool is drawn from it. */
-const checkGeometryPoolBudget = (bytes: number) =>
+export const checkGeometryPoolBudget = (bytes: number) =>
   checkBudget(bytes, 'INVALID_GEOMETRY_POOL_BUDGET')
+
+/**
+ * The largest budget a geometry pool of `shape` takes whole on a device of `limits`: what one storage
+ * buffer holds (`storageBufferCap`) past the root region laid beside the streaming slots, in whole
+ * slots; 0 where the roots alone pass it, `Infinity` with no device known. The one rule of the
+ * device's ceiling: the pool is drawn within it (`geometryPoolFor`), and a world's budget reads it
+ * (`world.budget.geometryPoolCeiling`).
+ */
+export function geometryBudgetCeiling(
+  { pageBytes, roots }: { pageBytes: number; roots: RootSlots },
+  limits?: Parameters<typeof storageBufferCap>[0],
+) {
+  const deviceBytes = storageBufferCap(limits),
+    rootBytes = roots.slots * roots.bytes
+  return deviceBytes < rootBytes ? 0 : Math.floor((deviceBytes - rootBytes) / pageBytes) * pageBytes
+}
 
 /**
  * Geometry page-pool slots for a budget in bytes, 512 MB by default: the STREAMING POOL, the slots
@@ -162,7 +178,9 @@ export function geometryPoolFor(options: {
       : poolBytes(pageBytes, n, undefined, roots)
   const deviceBytes = storageBufferCap(limits)
   const deviceSlots =
-    deviceBytes < rootBytes ? 0 : roots.slots + Math.floor((deviceBytes - rootBytes) / pageBytes)
+    deviceBytes < rootBytes
+      ? 0
+      : roots.slots + geometryBudgetCeiling({ pageBytes, roots }, limits) / pageBytes
   if (held(slots) > deviceBytes) {
     if (deviceSlots >= floor) slots = deviceSlots
     else if (held(uniquePages) <= deviceBytes) slots = uniquePages
