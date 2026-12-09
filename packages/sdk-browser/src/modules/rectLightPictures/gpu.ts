@@ -46,6 +46,9 @@ import { stageOver } from '../../gpu/core/computeStages.ts'
 /** The pictures drawn into the atlas in one pass at most: eight bound textures. */
 const SLOTS_PER_ADD_PASS = 8
 
+/** The clear of the atlas's levels in the debug view, where no picture is drawn. */
+const MAGENTA: GPUColor = [1, 0, 1, 1]
+
 const VERTEX = 1
 const FRAGMENT = 2
 
@@ -209,12 +212,7 @@ export function encodeClear(
       pass.end()
       continue
     }
-    clearView(
-      encoder,
-      RECT_ATLAS_CLEAR_PASS,
-      target.levels[level]!,
-      debug ? { r: 1, g: 0, b: 1, a: 1 } : { r: 0, g: 0, b: 0, a: 0 },
-    )
+    clearView(encoder, RECT_ATLAS_CLEAR_PASS, target.levels[level]!, debug ? MAGENTA : undefined)
   }
 }
 

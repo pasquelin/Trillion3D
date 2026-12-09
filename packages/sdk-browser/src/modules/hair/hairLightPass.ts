@@ -17,7 +17,7 @@ import { frameRecord } from '../../frame/frameRecord.ts'
 
 /** The grid the light is drawn into, cleared or added to, and the light's pass: written in place by each draw. */
 const { target: lightTarget, descriptor: LIGHT_PASS } = frameRecord(
-  clearedColourTarget(`${HAIR_STRANDS_PASS_PREFIX}light`, { r: 0, g: 0, b: 0, a: 0 }),
+  clearedColourTarget(`${HAIR_STRANDS_PASS_PREFIX}light`),
 )
 
 /** The format of the strands' light: the rgb of each sample, multiplied by its coverage, and the coverage. */
