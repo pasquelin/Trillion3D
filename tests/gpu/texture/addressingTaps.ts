@@ -3,7 +3,7 @@
 import { WRAP_COORD_WGSL } from '../../../packages/sdk-browser/src/visibility/wrapModes.ts'
 import { COLOR_SAMPLE_WGSL } from '../../../packages/sdk-browser/src/materials/virtual/wgsl.ts'
 import { functionBody } from '../../../packages/sdk-browser/src/materials/texture/shaderRule.fixture.ts'
-import { readTexture } from '../../kit/device/computeReadback.ts'
+import { filledTexture, readTexture } from '../../kit/device/computeReadback.ts'
 import { runOnDawn } from '../../kit/device/onDawn.ts'
 import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
 import { wgslProgram } from '../../../packages/math/src/wgsl/assemble.ts'
@@ -84,15 +84,11 @@ async function sample({ code, textures, batches }: Input) {
     vertex: { module },
     fragment: { module, targets: [target, target] },
   })
-  const views = textures.map(({ width, height, bytes }) => {
-    const texture = device.createTexture({
-      size: [width, height, 1],
-      format: 'rgba8unorm',
-      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
-    })
-    device.queue.writeTexture({ texture }, bytes, { bytesPerRow: width * 4 }, [width, height])
-    return texture.createView({ dimension: '2d-array' })
-  })
+  const views = textures.map(({ width, height, bytes }) =>
+    filledTexture(device, 'rgba8unorm', [width, height], bytes, 4).createView({
+      dimension: '2d-array',
+    }),
+  )
   const reads: { engine: number[]; sampler: number[] }[] = []
   for (const batch of batches) {
     const n = batch.uv.length / 2

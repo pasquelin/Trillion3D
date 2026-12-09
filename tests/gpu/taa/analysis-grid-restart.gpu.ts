@@ -33,8 +33,8 @@ import { TEMPORAL_DEFAULTS } from '../../../packages/sdk-core/src/contracts/temp
 import type { EngineCamera } from '../../../packages/sdk-browser/src/camera/engineCamera.ts'
 import { runOnDawn } from '../../kit/device/onDawn.ts'
 import { runOnDevice } from '../../kit/device/deviceProof.ts'
-import { readTexture } from '../../kit/device/computeReadback.ts'
-import { dispatchOnce, filledTexture } from './analysisGridKit.ts'
+import { filledTexture, readTexture } from '../../kit/device/computeReadback.ts'
+import { dispatchOnce } from './analysisGridKit.ts'
 import { writtenStorage } from '../../../packages/sdk-browser/src/gpu/core/storageBuffer.ts'
 
 /** The render grid, the history at twice it, and the texel disoccluded: not its quad's first. */
@@ -130,24 +130,21 @@ async function update(
   const history = filledTexture(
     device,
     'rgba16float',
-    HISTORY,
-    HISTORY,
+    [HISTORY, HISTORY],
     bytes(filled(HISTORY * HISTORY * 2, 0).map((_, k) => (k % 2 ? 0x3c000000 : 0x30003c00))),
     8,
   )
   const validity = filledTexture(
     device,
     'rgba8unorm',
-    HISTORY,
-    HISTORY,
+    [HISTORY, HISTORY],
     bytes(filled(HISTORY * HISTORY, 0xffffffff)),
     4,
   )
   const past = filledTexture(
     device,
     'rgba16float',
-    HISTORY,
-    HISTORY,
+    [HISTORY, HISTORY],
     bytes(filled(HISTORY * HISTORY * 2, 0x3c003c00)),
     8,
   )
@@ -155,13 +152,12 @@ async function update(
   // resurrected one's.
   const kept = filled(grid * grid, 0x0000ffff)
   if (resurrect >= 0) kept[resurrect] |= REJECTION_BITS.resurrected << 24
-  const rejection = filledTexture(device, 'rgba8unorm', grid, grid, bytes(kept), 4)
+  const rejection = filledTexture(device, 'rgba8unorm', [grid, grid], bytes(kept), 4)
   const render = (value: number, format: GPUTextureFormat = 'r32uint') =>
     filledTexture(
       device,
       format,
-      RENDER,
-      RENDER,
+      [RENDER, RENDER],
       bytes(filled(RENDER * RENDER, value)),
       4,
     ).createView()
@@ -192,7 +188,7 @@ async function update(
     historyResurrected: past.createView(),
     validityResurrected: validity.createView(),
     jacobian: render(ZERO_JACOBIAN),
-    boundary: filledTexture(device, 'r32uint', RENDER, RENDER, bytes(boundaries), 4).createView(),
+    boundary: filledTexture(device, 'r32uint', [RENDER, RENDER], bytes(boundaries), 4).createView(),
     historyOut: colorOut.createView(),
     validityOut: validityOut.createView(),
   })
