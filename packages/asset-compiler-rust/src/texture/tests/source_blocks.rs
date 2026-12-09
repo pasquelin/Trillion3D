@@ -2,6 +2,7 @@
 //! and the tail hold the file's own bytes, level by level — level 0 and the levels it stores below
 //! it —, never a second encode of their decoded texels (#51).
 use super::gate::scene_of;
+use super::gate_setting::with_setting;
 use super::*;
 
 /// A DX10 DDS of `side` × `side`, `levels` levels, its codec named by `dxgi`, `payload` its blocks.
@@ -139,8 +140,10 @@ fn a_bc4_texture_set_to_alpha_keeps_its_blocks_in_its_level_file() {
     // 32 × 32 blocks of eight bytes: two to each sixteen bytes of noise.
     let blocks = noise(32 * 32 / 2, 17, false);
     fs::write(dir.join("mask.dds"), dds(80, 128, 1, &blocks)).expect("write");
-    let mut g = scene_of(json!({"occlusionTexture": {"index": 0}}), "mask.dds");
-    g["textures"][0]["extras"] = json!({"compression": "alpha"});
+    let g = with_setting(
+        scene_of(json!({"occlusionTexture": {"index": 0}}), "mask.dds"),
+        "alpha",
+    );
     let (previews, _) = stage_scene(&dir, &g);
     assert_eq!(previews[0].layouts[0], Some(Layout::OneChannel));
     let written = level_file(&dir, &previews[0].sha256, AtlasKind::Data, 0, "bc4");
