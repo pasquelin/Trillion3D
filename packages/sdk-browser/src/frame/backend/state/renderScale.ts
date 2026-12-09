@@ -12,10 +12,12 @@ import { imageTimeMs } from '../../../materials/graph/clocks.ts'
 import { drawsLit } from '../../../visibility/shader/shadeMode.ts'
 import { taaWanted } from './gpu.ts'
 import { replacesStages } from '../../../diagnostic/experiments/gpuVariant.ts'
+import { mainWrites } from './mainWrites.ts'
 
 /** The main view's render scale, asked from its next image (`Engine.setRenderScale`): its bounds,
- *  and the resources the image reads moved. */
+ *  and the resources the image reads moved; the write counted (`mainWrites`). */
 export function setMainRenderScale(rt: WebgpuPagesRuntime, scale: RenderScale | undefined) {
+  mainWrites(rt).scale++
   rt.views.main.scale.set(scale)
   rt.run.gate.resourcesChanged(CAUSE.renderScale)
 }
@@ -40,11 +42,12 @@ function scaledBounds(rt: WebgpuPagesRuntime): RenderScaleBounds | undefined {
  *  runs on every image until its history is whole, then the still view is held on its converged
  *  image (`taaConverging`, `holdWebgpuFrame`). A capture holds a pass only for the images that
  *  accumulate (`startCaptureAccumulation`): the others hold none, or have it off, and run none. */
-export const taaRuns = (rt: WebgpuPagesRuntime) =>
-  !!rt.gpu.temporal &&
-  taaWanted(rt.gpu) &&
-  drawsLit(rt.run.diagnostic) &&
-  rt.run.diagnostic !== 'no-temporal-aa'
+export const taaRuns = (rt: WebgpuPagesRuntime) => !!rt.gpu.temporal && taaDraws(rt, rt.gpu)
+
+/** Whether a view's temporal pass, rigged or not, draws: its level switched on, in a lit image other than the view that
+ *  bypasses it (`no-temporal-aa`) — what the pass does, never the level alone (`taaRuns`, the reference's stand). */
+export const taaDraws = (rt: WebgpuPagesRuntime, gpu: Parameters<typeof taaWanted>[0]) =>
+  taaWanted(gpu) && drawsLit(rt.run.diagnostic) && rt.run.diagnostic !== 'no-temporal-aa'
 
 /** Render pixels per CSS pixel: the host's ratio times the render-to-display one, so a line drawn
  *  below the display keeps its display width. The host's own at native size. */
