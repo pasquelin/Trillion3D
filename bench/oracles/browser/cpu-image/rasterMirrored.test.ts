@@ -10,33 +10,26 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as G from '../../../../packages/sdk-browser/src/scene/host/graph/graph.fixture.ts'
-import { Geometry } from '../../../../packages/sdk-core/src/world/geometry/geometry.ts'
 import { Matrix4 } from '../../../../packages/sdk-core/src/world/math/matrix4.ts'
-import type { VisPage } from '../../../../packages/sdk-browser/src/visibility/types.ts'
 import { matrixWindingCw } from '../../../../packages/math/src/matrix/orientation.ts'
 import type { Side } from '../../../../packages/sdk-core/src/contracts/material.ts'
-import { surfaceOf } from '../../../../packages/sdk-browser/src/geometry/pages/surface.ts'
 import { locatedBy } from '../../../../packages/sdk-browser/src/geometry/selection/placements.fixture.ts'
 import { rasterVisibility } from './raster.ts'
 import { VIEW, camera } from './raster.fixture.ts'
 import { unpackVisibilityId } from './ids.ts'
+import { visPage } from './visPage.fixture.ts'
 
 // Left: front winding. Right: reverse winding. Same area, same height, no overlap.
 const POSITIONS = [-2, -1, 0, -0.5, -1, 0, -1.25, 1, 0, 0.5, -1, 0, 1.25, 1, 0, 2, -1, 0]
 
-function page(side: Side): VisPage {
-  const geometry = new Geometry()
-  geometry.setAttribute('position', G.floatAttribute(POSITIONS, 3))
-  return {
-    array: new Uint32Array([0, 1, 2, 3, 4, 5]),
-    attributes: geometry.attributes,
-    material: surfaceOf(G.basicSurface({ side })),
-  }
-}
-
 /** Triangles actually written into the buffer, and how many pixels each covers. */
 function drawnTriangles(matrix: Matrix4, side: Side) {
-  const { ids } = rasterVisibility([page(side)], locatedBy([{ world: matrix }]), camera(), VIEW)
+  const { ids } = rasterVisibility(
+    [visPage(POSITIONS, side)],
+    locatedBy([{ world: matrix }]),
+    camera(),
+    VIEW,
+  )
   const pixels = new Map<number, number>()
   for (const id of ids) {
     const unpacked = unpackVisibilityId(id)

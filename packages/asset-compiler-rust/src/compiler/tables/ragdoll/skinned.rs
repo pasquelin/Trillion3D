@@ -13,7 +13,7 @@ use super::*;
 use crate::compiler::accessor::types::reserve_more;
 use crate::compiler::source::node_transform::Mat4;
 use trillion3d_math::matrix::{multiply_matrix4_from_zero, transform_point, IDENTITY};
-use trillion3d_math::vector::vecn::{dot, length, sub};
+use trillion3d_math::vector::vecn::{dot, length, sub, weighted_sum};
 
 /// The weight sets a vertex may carry, `JOINTS_k` and `WEIGHTS_k`, read until one is missing.
 const MAX_WEIGHT_SETS: usize = 8;
@@ -54,8 +54,7 @@ impl Bone {
 
     /// This bone's direction `v` in the model.
     pub(super) fn in_model(&self, v: [f64; 3]) -> [f64; 3] {
-        let [x, y, z] = self.axes;
-        std::array::from_fn(|e| x[e] * v[0] + y[e] * v[1] + z[e] * v[2])
+        weighted_sum(self.axes, v)
     }
 }
 

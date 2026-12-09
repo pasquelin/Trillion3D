@@ -30,12 +30,9 @@ test('the world grid module is on by default, with its part hlod and no settings
 test('off, world.partition() is refused before its family is fetched', async (t) => {
   const { parts, modules } = partitionWorld(t)
   modules.set('worldGrid', false)
-  await assert.rejects(worldGrid(parts), (error: unknown) => {
-    const { code, message } = error as { code: string; message: string }
-    assert.equal(code, 'MODULE_OFF')
-    assert.match(message, /world\.partition\(\)/)
-    assert.match(message, /world\.modules\.set\('worldGrid', true\)/)
-    return true
+  await assert.rejects(worldGrid(parts), {
+    code: 'MODULE_OFF',
+    message: /world\.partition\(\).*world\.modules\.set\('worldGrid', true\)/,
   })
   assert.equal(families.partition.arrived, false, 'the family never fetched')
 })

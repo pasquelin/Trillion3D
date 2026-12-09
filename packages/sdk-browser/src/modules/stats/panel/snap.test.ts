@@ -11,6 +11,7 @@ import { whyImage } from '../stats.fixture.ts'
 import { pictureOfCanvas } from './capture.ts'
 import { drawnWorld, pictureStandIns, settle, shownCanvas, shownIn } from './capture.fixture.ts'
 import { snap } from './snap.ts'
+import { pageTurns } from './pageTurns.fixture.ts'
 
 test('a picture keeps the view’s aspect at its height, never past the canvas', () => {
   assert.deepEqual(pictureOfCanvas(720, { width: 3531, height: 2338 } as HTMLCanvasElement), {
@@ -131,13 +132,10 @@ test('a snap of a world drawing three images a second takes its picture at that 
   pictureStandIns(t)
   const { world, draw } = drawnWorld({ paced: true, intervalMs: 333 })
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
-  const turn = async () => {
-    for (let k = 0; k < 10; k++) await new Promise((done) => setImmediate(done))
-  }
   const taken = snap(world, 720, () => null)
-  await turn()
+  await pageTurns()
   draw(42, 0)
-  await turn()
+  await pageTurns()
   // The next image, at whose tick image 42 goes on the canvas.
   t.mock.timers.tick(333)
   draw(43, 333)

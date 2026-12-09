@@ -1,7 +1,7 @@
 import { pipelineGroup } from '../../../gpu/core/computeBindings.ts'
 import { OVER } from '../../../materials/surface/materialBlending.ts'
 import { HDR_FORMAT } from '../../../scene/targetFormats.ts'
-import { preparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
+import { fullscreenDescriptor, preparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { boundGroups } from '../../../gpu/bind/boundGroups.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
@@ -12,17 +12,17 @@ const LABEL = `${HAIR_STRANDS_PASS_PREFIX}curve raster compose`
 
 const pipeline = oncePerDevice((device) => {
   const module = device.createShaderModule({ label: LABEL, code: CURVE_DRAWING_COMPOSE_WGSL })
-  return preparedPipeline(device, {
-    label: LABEL,
-    layout: 'auto',
-    vertex: { module, entryPoint: 'fullscreen' },
-    fragment: {
+  return preparedPipeline(
+    device,
+    fullscreenDescriptor(
+      device,
       module,
-      entryPoint: 'composeCurves',
-      targets: [{ format: HDR_FORMAT, blend: { color: OVER, alpha: OVER } }],
-    },
-    primitive: { topology: 'triangle-list' },
-  })
+      'auto',
+      'composeCurves',
+      [{ format: HDR_FORMAT, blend: { color: OVER, alpha: OVER } }],
+      LABEL,
+    ),
+  )
 })
 
 /** The lit image the pass lays the curves on, written in place by each image and let go once its

@@ -14,19 +14,35 @@ fn noise(count: usize, seed: u32) -> Vec<u8> {
         .collect()
 }
 
+/// The `side` × `side` level `stored` decodes to on `layout`, the channel `ignored` of every texel
+/// written `value`: read back as the level, and not once the byte `flipped` moves by one; the
+/// pixels, flipped.
+fn read_back_ignoring(
+    stored: &[u8],
+    side: u32,
+    layout: Layout,
+    (ignored, value): (usize, u8),
+    flipped: usize,
+) -> Vec<u8> {
+    let size = (side, side);
+    let mut pixels =
+        decode::decode_level(stored, side, side, BlockFormat::Bc7, layout).expect("decodable");
+    for texel in pixels.as_chunks_mut::<4>().0 {
+        texel[ignored] = value;
+    }
+    assert!(reads_back_exactly(stored, &pixels, size, layout));
+    pixels[flipped] ^= 1;
+    assert!(!reads_back_exactly(stored, &pixels, size, layout));
+    pixels
+}
+
 // Behaviour: BC4 blocks read back as a level when its red is theirs, whatever its other channels
 // hold — the BC4 lane samples red alone —, and not when one red texel moves by one level.
 #[test]
 fn bc4_blocks_read_back_on_red_alone() {
     let stored = noise(4, 3);
-    let (format, layout) = (BlockFormat::Bc7, Layout::OneChannel);
-    let mut pixels = decode::decode_level(&stored, 8, 8, format, layout).expect("decodable");
-    for texel in pixels.as_chunks_mut::<4>().0 {
-        texel[1] = 9;
-    }
-    assert!(reads_back_exactly(&stored, &pixels, (8, 8), layout));
-    pixels[4 * 9] ^= 1;
-    assert!(!reads_back_exactly(&stored, &pixels, (8, 8), layout));
+    let layout = Layout::OneChannel;
+    let pixels = read_back_ignoring(&stored, 8, layout, (1, 9), 4 * 9);
     // A level of partial blocks is never taken: a file pads them as it likes.
     assert!(!reads_back_exactly(
         &stored[..8],
@@ -40,15 +56,7 @@ fn bc4_blocks_read_back_on_red_alone() {
 // compared (a BC5 file decodes to Z = 0).
 #[test]
 fn bc5_blocks_read_back_on_x_and_y() {
-    let stored = noise(2, 5);
-    let (format, layout) = (BlockFormat::Bc7, Layout::TwoChannel);
-    let mut pixels = decode::decode_level(&stored, 4, 4, format, layout).expect("decodable");
-    for texel in pixels.as_chunks_mut::<4>().0 {
-        texel[2] = 0;
-    }
-    assert!(reads_back_exactly(&stored, &pixels, (4, 4), layout));
-    pixels[1] ^= 1;
-    assert!(!reads_back_exactly(&stored, &pixels, (4, 4), layout));
+    read_back_ignoring(&noise(2, 5), 4, Layout::TwoChannel, (2, 0), 1);
 }
 
 // Behaviour: a two-channel chain is measured on what the shader shows — X, Y and the Z it rebuilds

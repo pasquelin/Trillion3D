@@ -4,6 +4,7 @@ use super::build::{humanoid_wearing, rotate};
 use super::*;
 use crate::compiler::source::node_transform::world_matrices;
 use trillion3d_math::vector::vec3::{cross, normalize};
+use trillion3d_math::vector::vecn::weighted_sum;
 
 /// The frame of `node` at rest: its origin and its unit axes, its scale left out.
 pub(super) fn frame(gltf: &Value, node: usize) -> ([f64; 3], [[f64; 3]; 3]) {
@@ -15,7 +16,7 @@ pub(super) fn frame(gltf: &Value, node: usize) -> ([f64; 3], [[f64; 3]; 3]) {
 
 /// The direction `v` of the bone frame `frame`, in the model.
 pub(super) fn in_model((_, axes): ([f64; 3], [[f64; 3]; 3]), v: [f64; 3]) -> [f64; 3] {
-    std::array::from_fn(|e| axes[0][e] * v[0] + axes[1][e] * v[1] + axes[2][e] * v[2])
+    weighted_sum(axes, v)
 }
 
 /// Whether the model's point `p` lies in `part`'s capsule, its bone's frame `frame`.
