@@ -2,7 +2,11 @@ import { pipelineGroup } from '../../gpu/core/computeBindings.ts'
 import { STRAIGHT_OVER_ALPHA_KEPT } from '../../materials/surface/materialBlending.ts'
 import { DISPLAY_FORMAT } from '../../scene/targetFormats.ts'
 import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
-import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
+import {
+  loadedColourTarget,
+  preparedPipeline,
+  UNCULLED_TRIANGLES,
+} from '../../lighting/deferred/fullscreen.ts'
 import { screenPassReady } from '../../diagnostic/see/screenPass.ts'
 import { swappedPipeline, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
@@ -142,8 +146,7 @@ export function createDebugLinesGpu(device: GPUDevice, gate: LandingGate) {
   const groupOf = lineGroups()
   const boxes = boxGroups()
   // The pass over the display, its target written in place by each image.
-  const target = { loadOp: 'load', storeOp: 'store' } as GPURenderPassColorAttachment
-  const over: GPURenderPassDescriptor = { label: LABEL, colorAttachments: [target] }
+  const { target, descriptor: over } = loadedColourTarget(LABEL)
   return {
     /**
      * Draws over `target` (`size` display pixels) the lines of `drawn` and the boxes of `boxes`, seen through `viewProjection`
