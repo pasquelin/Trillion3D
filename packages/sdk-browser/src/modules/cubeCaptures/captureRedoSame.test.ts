@@ -8,6 +8,7 @@ import assert from 'node:assert/strict'
 import type { SceneCaptureHost } from '../sky/kit.fixture.ts'
 import { gatedDevice } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
+import { landUntil } from '../../lighting/deferred/swapIn.fixture.ts'
 import { createCubeCaptures } from './capture.ts'
 import { changedAt, hall, run } from './captureRedo.fixture.ts'
 import { touch, untouched } from './reach.ts'
@@ -24,7 +25,7 @@ async function drawn() {
     captured: () => {},
     due: () => {},
   })
-  for (let tries = 0; tries < 5 && pipelinesCompiling(gpu.device); tries++) await gpu.land()
+  await landUntil(gpu.land, () => !pipelinesCompiling(gpu.device))
   const image = (label: string) =>
     gpu.device
       .createTexture({
