@@ -127,13 +127,24 @@ export function litSession(
   }
 }
 
-/** `count` images drawn and flushed, the camera sliding along X: none of them a still view's. */
-export async function draw(backend: ReturnType<typeof litSession>['backend'], count: number) {
+/** What of a session's backend draws an image: its `render` and its `flush`. */
+type Drawer = Pick<ReturnType<typeof webgpuPagesEngine>, 'render' | 'flush'>
+
+/** `count` images of `backend` drawn and flushed, the `image`-th under the camera `eye(image)`. */
+export async function drawnUnder(
+  backend: Drawer,
+  count: number,
+  eye: (image: number) => Parameters<Drawer['render']>[0],
+) {
   for (let image = 0; image < count; image++) {
-    backend.render(cameraAt(image * 0.02, 5))
+    backend.render(eye(image))
     await backend.flush()
   }
 }
+
+/** `count` images drawn and flushed, the camera sliding along X: none of them a still view's. */
+export const draw = (backend: Drawer, count: number) =>
+  drawnUnder(backend, count, (image) => cameraAt(image * 0.02, 5))
 
 /** A session that draws its own images (`draw`, under its own camera: the rest grid's, the sorted
  *  layers'), or one of the lit quad, whose images `draw` draws, the camera sliding. */
@@ -200,15 +211,8 @@ export async function drawnNeverLoading(
 }
 
 /** `count` images of `backend` drawn and flushed under the still main camera (`camera`). */
-export async function drawStill(
-  backend: Pick<ReturnType<typeof litSession>['backend'], 'render' | 'flush'>,
-  count: number,
-) {
-  for (let image = 0; image < count; image++) {
-    backend.render(camera())
-    await backend.flush()
-  }
-}
+export const drawStill = (backend: Drawer, count: number) =>
+  drawnUnder(backend, count, () => camera())
 
 /** One image of `session` rendered at `at` along X, never flushed — a flush waits for what is
  *  swapped in —, a turn after it: asserted drawn, no frame held on a program whose label `held`
