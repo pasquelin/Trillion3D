@@ -10,8 +10,7 @@ import { worldModelLoader } from './loader.ts'
 import { createPageCache } from '../../geometry/streaming/pageCache.ts'
 import { Scene } from './scene.ts'
 import { runtimeOf, sessionStandIn, type Open } from './runtime.fixture.ts'
-
-const turn = () => new Promise((wake) => setImmediate(wake))
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 test('a host-led frame waits for a family on its way: nothing steps nor draws, then it draws once', async () => {
   const ready = Promise.resolve()
@@ -46,7 +45,7 @@ test('a host-led frame waits for a family on its way: nothing steps nor draws, t
   )
   assert.deepEqual([stepped, drawn], [0, 0], 'nothing steps ahead of the frame that waits')
   await runtime.settled() // which waits for a family on its way too
-  await turn()
+  await turns(1)
   assert.equal(families.effects.arrived, true)
   assert.deepEqual([stepped, drawn, failures], [1, 1, []], 'drawn once on arrival, stepped first')
   assert.ok(runtime.render(() => stepped++))

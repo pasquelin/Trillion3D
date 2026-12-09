@@ -14,6 +14,7 @@ import {
   device as layoutDevice,
   reached,
 } from '../../../lighting/reflections/trace/traceLayouts.fixture.ts'
+import { turns } from '../../../../../../tests/kit/turns.ts'
 
 for (const compaction of ['native', 'polyfill'] as const) {
   test(`the reflection program with the meshes' fields stage (${compaction}) declares what it uses`, () => {
@@ -52,8 +53,7 @@ test('the stage’s kernels are ready once compiled, and say so live', async () 
   const device = gpu.device as GPUDevice
   const kernel = reflectionMeshKernel(device, traceLayouts(device, false), WORD_LIGHT_FORMAT)
   assert.equal(kernel.swapped(NO_GATE), false, 'nothing is compiled at the call')
-  for (let turn = 0; turn < 20 && !kernel.swapped(NO_GATE); turn++)
-    await new Promise((done) => setImmediate(done))
+  for (let turn = 0; turn < 20 && !kernel.swapped(NO_GATE); turn++) await turns(1)
   assert.equal(kernel.compact.swapped(NO_GATE) && kernel.trace.swapped(NO_GATE), true)
   assert.equal(kernel.swapped(NO_GATE), true)
   assert.ok(kernel.compact.pipeline() && kernel.trace.pipeline())

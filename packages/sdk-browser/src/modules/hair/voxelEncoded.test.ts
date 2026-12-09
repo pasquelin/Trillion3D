@@ -9,6 +9,7 @@ import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import { createHairBounds } from './boundsPass.ts'
 import { createHairVoxelState, encodeHairVoxels, type HairVoxelFrame } from './voxelPass.ts'
 import { macroGroups, settings } from './voxelFrame.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 test('an image whose kernels compile leaves its light no volume of an image before', async () => {
   const gpu = fakeDevice()
@@ -34,7 +35,7 @@ test('an image whose kernels compile leaves its light no volume of an image befo
   let set = image(frame)
   for (let round = 0; !set && round < 8; round++) {
     await pipelinesSettled(device)
-    await new Promise((resolve) => setImmediate(resolve))
+    await turns(1)
     set = image(frame)
   }
   assert.ok(set, 'voxelized once its kernels compiled')

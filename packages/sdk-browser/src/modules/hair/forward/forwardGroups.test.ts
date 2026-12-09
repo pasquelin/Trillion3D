@@ -14,6 +14,7 @@ import { encodeForwardVisibility, forwardPipelines, type Sources } from './forwa
 import { forwardLayout } from './forwardMath.ts'
 import { forwardSetOf } from './forwardVisibility.ts'
 import { boundFor } from '../boundGroup.fixture.ts'
+import { turns } from '../../../../../../tests/kit/turns.ts'
 
 const size = [256, 128] as const
 
@@ -50,7 +51,7 @@ test("the forward raster's groups are kept by what they name, made again for the
   let pipelines = forwardPipelines(device)
   for (let round = 0; !pipelines && round < 8; round++) {
     await pipelinesSettled(device)
-    await new Promise((resolve) => setImmediate(resolve))
+    await turns(1)
     pipelines = forwardPipelines(device)
   }
   if (!pipelines) return assert.fail('the forward raster never compiled')

@@ -42,6 +42,7 @@ import { capsulePart } from './ragdollModel.fixture.ts'
 import { personJoints } from './ragdollPerson.fixture.ts'
 import { commandsOf, type Written } from './ragdollWords.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 export type World = Awaited<ReturnType<typeof ragdollWorld>>
 /** Seconds of a frame. */
@@ -197,7 +198,7 @@ export function until(world: World, done: () => boolean, most: number) {
 export async function waitUntil(world: World, done: () => boolean, most: number) {
   for (let f = 0; f < most / STEP && !done(); f++) {
     world.run(1)
-    await new Promise((resolve) => setImmediate(resolve))
+    await turns(1)
   }
   return done()
 }

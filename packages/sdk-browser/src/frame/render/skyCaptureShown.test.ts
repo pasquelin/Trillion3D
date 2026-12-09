@@ -13,6 +13,7 @@ import type { SkyLightBackdrop } from '../../modules/sky/kit.fixture.ts'
 import { airShapeOfRuntime } from './airState.ts'
 import { encodeSkyCapture } from '../../modules/sky/kit.fixture.ts'
 import { readyLight } from './skyFollow.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** The light of `readyLight`, captured in real time or taken from a specified cubemap, the frame's
  *  gate recording what it is asked: the causes of the views drawn again, `drawn`. */
@@ -83,7 +84,7 @@ test('a backdrop picture written again begins the bounce’s light once, as its 
   const frame = async (backdrop?: SkyLightBackdrop) => {
     state.source = { ...state.source!, backdrop }
     encodeSkyCapture(rt, device, device.createCommandEncoder())
-    await new Promise((done) => setImmediate(done))
+    await turns(1)
   }
   /** Forty images at rest on the picture of `version`, or on none, each handed a copy of it — the
    *  cube reads its fields, never the object —: the bounce's light begun again at none. */

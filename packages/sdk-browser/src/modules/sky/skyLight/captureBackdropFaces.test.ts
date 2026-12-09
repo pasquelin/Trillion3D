@@ -21,9 +21,7 @@ import { commitSubmitted } from '../../../gpu/core/frameRetire.ts'
 import { KEEP_ALPHA, LIGHT_THROUGH } from '../../../materials/surface/materialBlending.ts'
 import { skyLightInput } from './skyLightInput.fixture.ts'
 import type { SkyLightTargets } from './targets.ts'
-
-/** A turn of the loop the programs compile in. */
-const settle = () => new Promise((done) => setImmediate(done))
+import { turns } from '../../../../../../tests/kit/turns.ts'
 
 function setUp() {
   const kit = fakeDevice()
@@ -67,7 +65,7 @@ test('a backdrop handed is the sky of every face, its turn and intensity in the 
   const shown = picture(3)
   const encoder = () => kit.device.createCommandEncoder()
   assert.equal(skyCompiled(made, input(shown)), false, 'its program asked: the capture waits')
-  for (let tries = 0; tries < 20 && !skyCompiled(made, input(shown)); tries++) await settle()
+  for (let tries = 0; tries < 20 && !skyCompiled(made, input(shown)); tries++) await turns(1)
   assert.equal(skyCompiled(made, input(shown)), true)
   kit.draws.length = 0
   faces.draw(encoder(), t, 0, CUBE_FACES, true, true, input(shown))
@@ -97,13 +95,13 @@ test('the sky meshes are laid over the backdrop in each face, letting through wh
     const encoder = device.createCommandEncoder()
     for (let face = 0; face < CUBE_FACES; face++) meshes.copyIn(encoder, face, lit, [4, 4], [4, 4])
     commitSubmitted(encoder)
-    await settle()
+    await turns(1)
   }
   assert.equal(meshes.ready, true, 'every face held, its draw compiled')
   const shown = picture(3)
   const meshed = (backdrop?: SkyLightBackdrop) =>
     ({ ...input(backdrop), skyMeshes: meshes }) as unknown as SkyLightInputs
-  for (let tries = 0; tries < 20 && !skyCompiled(made, meshed(shown)); tries++) await settle()
+  for (let tries = 0; tries < 20 && !skyCompiled(made, meshed(shown)); tries++) await turns(1)
   /** Each face's pass: its load and the programs it draws, in order. */
   const facePasses = (backdrop?: SkyLightBackdrop) => {
     kit.draws.length = 0

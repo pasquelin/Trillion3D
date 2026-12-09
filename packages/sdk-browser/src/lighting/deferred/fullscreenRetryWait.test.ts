@@ -16,6 +16,7 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { deviceOwner } from '../../../../../tests/kit/fakeDevice/fakeWebgpuDevice.ts'
 import { claimGpuDevice } from '../../gpu/core/deviceOwners.ts'
 import { computeDescriptor, fakeClock, refusingDevice } from './fullscreen.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 test('the wait of a refused compile is time, not frames: frames entering retry nothing, a still view is retried by the timer alone', async (t) => {
   const tick = fakeClock(t)
@@ -81,7 +82,7 @@ test('a stage waiting for its retry is no compile asked ahead: a set move tracke
   )
   let settled = false
   void swapsSettled(device)?.then(() => (settled = true))
-  await new Promise((resolve) => setImmediate(resolve))
+  await turns(1)
   assert.equal(settled, true, 'a page’s read waits for no retry')
   assert.equal(landed, 1, 'the move lands with the compile it asked')
   assert.equal(compileOf(waiting), undefined, 'the stage waiting asks nothing')

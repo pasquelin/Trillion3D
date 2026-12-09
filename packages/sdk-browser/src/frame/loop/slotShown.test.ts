@@ -38,10 +38,7 @@ import { NO_IMAGE } from '../../gpu/core/canvasRecord.ts'
 import type { WebgpuRunState } from '../backend/state/run.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { WhyCountsByName } from '../../diagnostic/why/types.ts'
-
-/** The device's answers land (the kit's device answers at once): the loop draws at the next tick
- *  it does not leave out (`../framePaceFlight.ts` `behind`). */
-const answered = () => new Promise((done) => setImmediate(done))
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** The unsettled bit of an image asked and not drawn. */
 const NOT_DRAWN_BIT = 1 << UNSETTLED_REASONS.indexOf('notDrawn')
@@ -99,7 +96,7 @@ test('an image put on at a refresh no frame is drawn at is told by the next fram
     1,
     'on the canvas at refresh 1, a refresh no frame is drawn at',
   )
-  await answered()
+  await turns(1)
   tick(2, false)
   const second = frame(camera)
   assert.deepEqual([second.told, second.as], [first.image, 'drawn'], 'told by the next frame')
@@ -126,7 +123,7 @@ test('a frame held for an owed image: each told at its present, its rows and cou
   assert.deepEqual(counted, {}, 'counted in no verdict till settled')
   assert.equal(tick(2, true).length, 1, 'the owed image on the canvas at refresh 2')
   assert.equal(pyramidSources.get(rt.gpu)?.drawn, true, 'sent behind it: its pyramid stands')
-  await answered()
+  await turns(1)
   tick(3, false)
   const third = frame(awayCamera)
   assert.deepEqual([third.told, third.as], [second.image, 'drawn'], 'the newest put on, told')
@@ -170,7 +167,7 @@ test('an image due at its slot the canvas already holds is shown there, never dr
   } finally {
     presenter.holds = holds
   }
-  await answered()
+  await turns(1)
   tick(2, false)
   assert.equal(frame(camera).told, first.image, 'told shown')
   assert.deepEqual(read()[0], ['drawn', null], 'its row says it drawn')
@@ -190,7 +187,7 @@ test('an image due at its slot is not shown by a canvas that holds another image
   } finally {
     presenter.holds = holds
   }
-  await answered()
+  await turns(1)
   tick(2, false)
   assert.equal(frame(camera).told, null, 'never told shown')
   assert.deepEqual(read()[0], ['notDrawn', 'owedDropped'], 'dropped')
@@ -201,7 +198,7 @@ test('what a frame tells shown is read alike by every reader of its metrics, at 
   tick(0, false)
   const first = frame(awayCamera)
   tick(1, true)
-  await answered()
+  await turns(1)
   tick(2, false)
   assert.equal(frame(camera).told, first.image)
   assert.equal(metricsOf(rt).owedShown, first.image, 'a second reader reads it too')
@@ -213,7 +210,7 @@ test('a frame a capture holds tells nothing it told before: once a frame, whatev
   tick(0, false)
   const first = frame(awayCamera)
   tick(1, true)
-  await answered()
+  await turns(1)
   tick(2, false)
   assert.equal(frame(camera).told, first.image)
   // A capture draws aside: the frame the loop asks is not drawn, and published all the same.

@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { modelPartitions, placeModel, placementIndex, type LoadedModel } from './loadedModel.ts'
 import { cells, joined, joinedTwice, joinSecond, joinWorld, openedOn } from './modelJoin.fixture.ts'
 import { loadedModel, meshLinks } from './models.fixture.ts'
+import { turns } from '../../../../../../tests/kit/turns.ts'
 
 test('a placement destroyed while it joins writes nothing, and is forgotten by the next reconcile', async () => {
   const world = await joined()
@@ -43,7 +44,7 @@ async function primingJoin(world: ReturnType<typeof joinWorld>, model: LoadedMod
   world.session.preparePartitions = () => new Promise<void>((done) => (prime.done = done))
   world.add(model)
   world.joins.reconcile(world.members, world.session)
-  await new Promise((done) => setImmediate(done))
+  await turns(1)
   return () => prime.done()
 }
 
@@ -90,7 +91,7 @@ test('a join ending while a session opens hands its cells to that session, the r
   const second = placeModel(first)
   add(second)
   joins.reconcile(members, older)
-  await new Promise((done) => setImmediate(done))
+  await turns(1)
   // The world opens again on another session; the placement is destroyed, and its old join ends
   // before the next session reconciles.
   joins.opened(members)
@@ -115,15 +116,15 @@ test('two joins of a placement across an opening hold its rank until both end', 
   const second = placeModel(first)
   add(second)
   joins.reconcile(members, session)
-  await new Promise((done) => setImmediate(done))
+  await turns(1)
   // It leaves, the world opens again without it, and it comes back: a second join begins.
   members.delete(second)
   joins.opened(members)
   members.add(second)
   joins.reconcile(members, session)
-  await new Promise((done) => setImmediate(done))
+  await turns(1)
   gates.shift()!()
-  await new Promise((done) => setImmediate(done))
+  await turns(1)
   second.destroy()
   joins.reconcile(members, session)
   assert.equal(placementIndex(placeModel(first)), 2, 'a join still primes at its rank')
