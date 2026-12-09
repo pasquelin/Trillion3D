@@ -21,6 +21,7 @@ import { maskOf } from './maskProgram.ts'
 import { isRefusal, takeGraphRefusals } from './kept.ts'
 import { hearGraphs, sayRefusal, type GraphSaid } from './graphSaid.ts'
 import { mismatchedGraph } from './graphBody.fixture.ts'
+import { warningsAbout } from '../../../../../tests/kit/assert/warnings.ts'
 
 const turn = () => new Promise((wake) => setTimeout(wake, 10))
 
@@ -57,12 +58,6 @@ function named(name: string, graph: ReturnType<typeof material.graph>, transpare
   return { worn, copy: () => heldMaterialCopy(worn).graph! }
 }
 
-/** The console's warnings from now on, read as they are asked. */
-function warnings(t: TestContext) {
-  const warn = t.mock.method(console, 'warn', () => {})
-  return () => warn.mock.calls.map((call) => String(call.arguments[0]))
-}
-
 /** A world open for the test, whose channel a page hears: what it says under `phase`. */
 function openWorld(t: TestContext, ...phases: string[]) {
   const diagnostic = worldDiagnostic(() => null)
@@ -89,7 +84,7 @@ async function drawnIn(notices: WorldNotices, worn: Material) {
 }
 
 test('a refused graph is said once by its material’s name, the node and the words; the material is drawn from its parameters', async (t) => {
-  const warned = warnings(t)
+  const warned = warningsAbout(t)
   const [refused] = openWorld(t, 'material-graph-refused')
   const { g, node } = masked()
   const { copy } = named('Terrain', g)
@@ -110,7 +105,7 @@ test('a refused graph is said once by its material’s name, the node and the wo
 })
 
 test('a graph that compiles again clears its refusal, and a refusal after is said anew', async (t) => {
-  const warned = warnings(t)
+  const warned = warningsAbout(t)
   const [refused, compiled] = openWorld(t, 'material-graph-refused', 'material-graph-compiled')
   const rock = material.meshStandard({ graph: masked().g })
   rock.name = 'Rock'
@@ -136,7 +131,7 @@ test('a graph that compiles again clears its refusal, and a refusal after is sai
 })
 
 test('a graph refused in its transparent pass and compiled in its opaque pass says one refusal, and never that it compiles', async (t) => {
-  const warned = warnings(t)
+  const warned = warningsAbout(t)
   const [refused, compiled] = openWorld(t, 'material-graph-refused', 'material-graph-compiled')
   const g = material.graph('surface')
   g.output('emissive', g.constant(1, 0, 0))
@@ -152,7 +147,7 @@ test('a graph refused in its transparent pass and compiled in its opaque pass sa
 })
 
 test('a raster output refused alone names the output dropped: the rest of the graph is drawn', async (t) => {
-  const warned = warnings(t)
+  const warned = warningsAbout(t)
   const [refused] = openWorld(t, 'material-graph-refused')
   const program = programOf({ graph: named('Leaf', cutout()).copy() })
   assert.ok(isProgram(program), 'its program compiles')
@@ -166,7 +161,7 @@ test('a raster output refused alone names the output dropped: the rest of the gr
 })
 
 test('a refusal is said by the world whose table copied the material, once; a world opened after says it too', async (t) => {
-  const warned = warnings(t)
+  const warned = warningsAbout(t)
   const { heard, stop } = heardOn('material-graph-refused')
   const drawing = worldDiagnostic(() => null)
   const aside = worldDiagnostic(() => null)
@@ -193,7 +188,7 @@ test('a refusal is said by the world whose table copied the material, once; a wo
 })
 
 test('a raster output dropped is said by each world that draws the material, and by a world opened after', async (t) => {
-  const warned = warnings(t)
+  const warned = warningsAbout(t)
   const { heard, stop } = heardOn('material-graph-refused')
   const first = worldDiagnostic(() => null)
   const second = worldDiagnostic(() => null)
@@ -226,7 +221,7 @@ test('a raster output dropped is said by each world that draws the material, and
 })
 
 test('an ear let go, and a world closed, hear nothing more', (t) => {
-  warnings(t)
+  warningsAbout(t)
   const heard: GraphSaid[] = []
   hearGraphs({}, (said) => void heard.push(said))()
   const world = worldDiagnostic(() => null)
@@ -239,7 +234,7 @@ test('an ear let go, and a world closed, hear nothing more', (t) => {
 })
 
 test('a graph two materials wear is said, for each copy, as the material the copy is of', (t) => {
-  const warned = warnings(t)
+  const warned = warningsAbout(t)
   const shared = masked().g
   const moss = named('Moss', shared)
   named('Lichen', shared)
@@ -249,7 +244,7 @@ test('a graph two materials wear is said, for each copy, as the material the cop
 })
 
 test('a material with no name is named by its kind; a world closed says nothing', async (t) => {
-  const warned = warnings(t)
+  const warned = warningsAbout(t)
   const closed = worldDiagnostic(() => null)
   closed.close()
   const { heard, stop } = heardOn('material-graph-refused')
