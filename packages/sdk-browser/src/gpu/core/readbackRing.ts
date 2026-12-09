@@ -22,8 +22,7 @@ const createStaging = (device: Pick<GPUDevice, 'createBuffer'>, label: string, b
   })
 
 /** A chained read's mapping the device refused, or `destroy` cut short: the one failure such a
- *  read meets quietly — a device lost says so on its own (`device.lost`). Any other is the
- *  caller's. */
+ *  read meets quietly — a device lost says so itself (`device.lost`); any other is the caller's. */
 export class ReadbackRefused extends Error {}
 
 /** A chained read's failure: nothing when its mapping was refused, thrown again otherwise. */
@@ -243,6 +242,7 @@ async function mapThenRead<T>(
     await mapStaging(staging.buffer, 0, staging.range)
   } catch (cause) {
     staging.failed()
+    if (state.destroyed) return
     throw new ReadbackRefused('READBACK_MAP_REFUSED', { cause })
   }
   staging.mapped()
