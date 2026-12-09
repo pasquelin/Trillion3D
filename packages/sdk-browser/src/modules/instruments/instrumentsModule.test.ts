@@ -2,9 +2,10 @@
 // settings: a world that says nothing draws the debug views over its image as it always did. Off,
 // none is drawn whatever they say: the views' row wants no image, so their code is never asked, a
 // code that arrived draws nothing at its head, and the stop gives back what the views hold of the
-// session (the row's release), destroyed at once outside a frame; the read sides that work for the
-// views alone — the sorted pass's copy of the cursor's pixel among them — work no more. The start
-// draws them again. A session opened while the module is off draws none and fetches nothing.
+// session (the row's release, its row alone: `session/world/slotStarted.test.ts`), destroyed at once
+// outside a frame; the read sides that work for the views alone — the sorted pass's copy of the
+// cursor's pixel among them — work no more. The start draws them again. A session opened while the
+// module is off draws none and fetches nothing.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { INSTRUMENTS_MODULE } from '../../../../sdk-core/src/modules/instruments/descriptor.ts'
@@ -12,7 +13,6 @@ import { MODULE_SETTING_FAMILIES } from '../../../../sdk-core/src/modules/settin
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { drawnUntil, litSession, servedFamily, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { oitDebugAsked } from '../../blend/oit/oitDebug.ts'
-import { standInWorld } from '../../session/world/standInSession.fixture.ts'
 import { DEBUG_VIEWS_SLOT } from './engine.ts'
 import { createInstrumentsGate } from './world/engine.ts'
 import { slotWorld } from '../../session/world/slotWorld.fixture.ts'
@@ -98,15 +98,4 @@ test('a session opened after the stop honours it from its first image: no code f
   await drawUntil(session, () => false)
   assert.deepEqual([world.served.tries(), views(session)], [0, 0])
   assert.equal(world.served.demand.arrived, false, 'its family never loaded')
-})
-
-test("a world's word on the instruments gives back the views' row alone", (t) => {
-  const { world, told } = standInWorld(t)
-  t.after(() => world.dispose())
-  const said = told.said.length
-  world.modules.set('instruments', false)
-  assert.deepEqual(told.said.slice(said), ['debugViews'], 'the stop released the row, nothing else')
-  const started = told.started
-  world.modules.set('instruments', true)
-  assert.equal(told.started, started + 1, 'the start drew the views again')
 })
