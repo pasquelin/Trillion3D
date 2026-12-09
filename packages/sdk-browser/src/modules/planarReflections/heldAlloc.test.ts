@@ -7,6 +7,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolvePlanarReflection } from '../../../../sdk-core/src/scene/planarReflection/contracts.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
+import { deviceLimits } from '../../../../../tests/kit/fakeDevice/limitRules.ts'
 import type { ScreenSpaceInputs } from '../../lighting/screenSpaceTracing/frame.ts'
 import { commitSubmitted } from '../../gpu/core/frameRetire.ts'
 import { createPlanarGpu, encodePlanarComposite, encodePlanarPrefilter } from './held.ts'
@@ -16,7 +17,9 @@ import type { PlanarPipelines } from './pipelines.ts'
 test('a composite over the views it bound the image before creates nothing', () => {
   installGpuGlobals()
   let groups = 0
+  // The kit's device limits, which the reflection's image is held to (`sizedTexture`).
   const device = {
+    limits: deviceLimits(),
     createBuffer: ({ size }: GPUBufferDescriptor) => ({ size, destroy() {} }),
     createTexture: () => ({ createView: () => ({}), destroy() {} }),
     createSampler: () => ({}),
