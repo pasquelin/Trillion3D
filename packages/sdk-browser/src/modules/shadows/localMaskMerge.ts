@@ -1,3 +1,4 @@
+import { storageTexture } from '../../gpu/core/storageTexture.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { perViewLayers, type LayerRoom } from '../../gpu/core/layerRoom.ts'
@@ -90,12 +91,7 @@ export function localMaskMerge(spec: LocalMaskMergeSpec) {
     height: number,
     count: number,
   ) => {
-    const texture = device.createTexture({
-      label,
-      size: [width, height, count],
-      format: 'r32float',
-      usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-    })
+    const texture = storageTexture(device, label, [width, height, count], 'r32float')
     return {
       texture,
       storage: arrayView(texture),
