@@ -1,3 +1,4 @@
+import { storageTexture } from '../../gpu/core/storageTexture.ts'
 import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 import {
@@ -70,30 +71,24 @@ export function createSeparateTargets(
 ): Targets {
   const { stages, upsampleLayout, sampler } = kit
   const size = [width, height] as const
-  const make = (label: string, format: GPUTextureFormat, levels: number, usage: number) =>
-    device.createTexture({ label, size, format, mipLevelCount: levels, usage })
-  const sampled = GPUTextureUsage.TEXTURE_BINDING
-  const colour = make(
-    FOG_SEPARATE_PASS,
-    HDR_FORMAT,
+  const colour = storageTexture(device, FOG_SEPARATE_PASS, size, HDR_FORMAT, {
+    also: GPUTextureUsage.RENDER_ATTACHMENT,
     mips,
-    sampled | GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.STORAGE_BINDING,
-  )
-  const side = make(
-    FOG_SEPARATE_PASS,
-    SEPARATE_SIDE_FORMAT,
-    1,
-    sampled | GPUTextureUsage.RENDER_ATTACHMENT,
-  )
+  })
+  const side = device.createTexture({
+    label: FOG_SEPARATE_PASS,
+    size,
+    format: SEPARATE_SIDE_FORMAT,
+    mipLevelCount: 1,
+    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT,
+  })
   const textures = [colour, side]
   const level = (texture: GPUTexture, at: number) =>
     texture.createView({ dimension: '2d', baseMipLevel: at, mipLevelCount: 1 })
   const steps = blurSteps(mips)
   const stepBuffer = uniformBuffer(device, FOG_BLUR_PASS, Math.max(1, steps.length) * STEP_STRIDE)
   const blurred =
-    mips > 1
-      ? make(FOG_BLUR_PASS, HDR_FORMAT, mips, sampled | GPUTextureUsage.STORAGE_BINDING)
-      : undefined
+    mips > 1 ? storageTexture(device, FOG_BLUR_PASS, size, HDR_FORMAT, { mips }) : undefined
   if (blurred) textures.push(blurred)
   const wholeBlurred = blurred?.createView({ dimension: '2d' })
   const upsampleLook = uniformBuffer(device, FOG_UPSAMPLE_PASS, 16)

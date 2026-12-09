@@ -1,3 +1,4 @@
+import { storageTexture } from '../gpu/core/storageTexture.ts'
 import { joined } from '../../../sdk-core/src/runtime/joined.ts'
 import { postSamplers } from '../gpu/core/postSamplers.ts'
 import { ceilDiv } from '../../../math/src/scalar/integers.ts'
@@ -105,13 +106,13 @@ function makeTable(
   size: number,
   format: ToneTableFormat,
 ) {
-  const texture = device.createTexture({
-    label: TONE_TABLE_PASS,
-    size: { width: size, height: size, depthOrArrayLayers: size },
-    dimension: '3d',
+  const texture = storageTexture(
+    device,
+    TONE_TABLE_PASS,
+    { width: size, height: size, depthOrArrayLayers: size },
     format,
-    usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-  })
+    { dimension: '3d' },
+  )
   const view = texture.createView({ dimension: '3d' })
   const group = device.createBindGroup({
     layout: programs.layout,
