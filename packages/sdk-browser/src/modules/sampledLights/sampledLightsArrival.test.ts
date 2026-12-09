@@ -14,7 +14,9 @@ import {
   heldDirectLightResources,
 } from '../../frame/prepare/contractLight.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 import {
+  aMillisecond,
   draw,
   drawnNeverLoading,
   drawnUntil,
@@ -167,7 +169,7 @@ test('the image after the first one the sampled lighting lit walks its lights wh
       const firstLit = () => drawn.findIndex(({ light }) => light)
       for (let at = 0; at < 40 && (firstLit() < 0 || drawn.length - firstLit() < 3); at++) {
         backend.render(cameraAt(at * 0.02, 5))
-        await new Promise((land) => setTimeout(land, 1))
+        await aMillisecond()
       }
       assert.ok(firstLit() >= 0, 'the sampled lighting lit an image')
       assert.ok(drawn.length - firstLit() >= 3, 'images drawn after it')
@@ -180,8 +182,7 @@ test('the image after the first one the sampled lighting lit walks its lights wh
       // A page's read waits for it, and ends on the image lit with it.
       let ended = false
       const read = backend.flush().then(() => void (ended = true))
-      for (let turn = 0; turn < 100 && !ended; turn++)
-        await new Promise((next) => setImmediate(next))
+      await turns(100)
       assert.equal(ended, false, 'the read waits for the program with the cut')
       release()
       await read

@@ -54,7 +54,7 @@ test('a saved scene read while it is off fetches nothing, is written back as rea
 
   off.modules.page.set('terrain', true)
   // Its family arrives, then the terrain stands in for the declared node.
-  await new Promise((wake) => setImmediate(wake))
+  await turns(1)
   assert.equal(loads.terrain.mock.callCount(), 1, 'its family asked at the start')
   const read = off.scene.children[0] as Terrain
   assert.equal(read.isTerrain, true, 'built')
@@ -121,7 +121,7 @@ test('a terrain declared while it is off leaves with a read that fails and with 
   await reader.scene.fromJSON(saved)
   const loads = familyLoads(t)
   reader.modules.page.set('terrain', true)
-  await new Promise((wake) => setImmediate(wake))
+  await turns(1)
   assert.equal(loads.terrain.mock.callCount(), 1, 'the family asked for the terrain held alone')
   assert.equal((reader.scene.children[0] as Terrain).isTerrain, true, 'and it built')
   ;(reader.scene.children[0] as Terrain).dispose()
@@ -138,8 +138,7 @@ async function heldRead(
   const late = () => new Promise((wake) => (arrive = () => wake(new Group())))
   const asked = t.mock.method(reader.scene, 'load', late as never)
   const reading = reader.scene.fromJSON(saved)
-  for (let k = 0; k < 100 && !asked.mock.callCount(); k++)
-    await new Promise((wake) => setImmediate(wake))
+  for (let k = 0; k < 100 && !asked.mock.callCount(); k++) await turns(1)
   return { asked, reading, arrive: () => arrive() }
 }
 
@@ -157,7 +156,7 @@ test('a terrain declared by a read still under way as its module starts is built
   await turns(4)
   arrive()
   await reading
-  await new Promise((wake) => setImmediate(wake))
+  await turns(1)
   const land = reader.scene.children[0] as Terrain
   assert.equal(land.isTerrain, true, 'built once added')
   land.dispose()
@@ -179,7 +178,7 @@ test('a terrain built from one declared while it is off takes its body, and the 
   assert.equal(typeof declared._stood, 'function', 'declared, it follows the volume naming it')
   const loads = familyLoads(t)
   reader.modules.page.set('terrain', true)
-  await new Promise((wake) => setImmediate(wake))
+  await turns(1)
   assert.equal(loads.terrain.mock.callCount(), 1)
   assert.equal(declared._stood, null, 'told once, its follower and the volumes it held are let go')
   const [read, named] = reader.scene.children as [Terrain, WaterExclusionVolume]
@@ -201,7 +200,7 @@ test('a terrain declared while it is off and destroyed is forgotten: its start a
   reader.scene.children[0].destroy()
   const loads = familyLoads(t)
   reader.modules.page.set('terrain', true)
-  await new Promise((wake) => setImmediate(wake))
+  await turns(1)
   assert.equal(loads.terrain.mock.callCount(), 0)
 })
 
@@ -225,7 +224,7 @@ test('a terrain declared, then built while a read again is under way, leaves wit
   next.children = [Object.assign(next.children[1], { kind: 'model', model: { url: 'b.json' } })]
   const { reading, arrive } = await heldRead(t, reader, next)
   reader.modules.page.set('terrain', true)
-  await new Promise((wake) => setImmediate(wake))
+  await turns(1)
   const land = reader.scene.children[0] as Terrain
   assert.equal(land.isTerrain, true, 'built in its place while the read waits')
   arrive()
@@ -263,7 +262,7 @@ test('a saved terrain whose loading range JSON wrote as null reads as one with n
     reader.modules.page.set('terrain', on)
     await reader.scene.fromJSON(saved)
     reader.modules.page.set('terrain', true)
-    await new Promise((wake) => setImmediate(wake))
+    await turns(1)
     const land = reader.scene.children[0] as Terrain
     assert.equal(land.isTerrain, true, on ? 'read' : 'declared, then built')
     assert.equal(land.loadingRange, Infinity)
