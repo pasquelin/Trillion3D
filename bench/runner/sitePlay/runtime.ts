@@ -186,7 +186,8 @@ function servedCompilers(built: readonly string[], siteRuntime: string, sources:
  * (`buildPortal`) — three builds into one flat folder —, then its resources and the third parties'
  * notices copied beside, and the compiler built from the engine's `sources`, its own or the built
  * site's runtime's (`servedCompilers`), checked before any build — none where neither is: the
- * pages that do not compile play. Every build ends before a failure goes on: the tree is removed
+ * page that compiles gets the engine's named refusal, kept with its console; every page plays.
+ * Every build ends before a failure goes on: the tree is removed
  * then, with nothing writing in it. Returns what it says of each compiler: served, where it was
  * taken and its implementation hash; or withheld, and why.
  */
