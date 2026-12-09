@@ -3,11 +3,10 @@
 // rounds of a settled and an unsettled code.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { settled } from '../../../../math/src/collector.fixture.ts'
-import { SETTLING } from '../../../../math/src/heapGrowth.fixture.ts'
+import { RUN_SETTLING, settled } from '../../../../math/src/collector.fixture.ts'
 
 test('rounds a few hundred bytes apart are settled; one a lower tier boxes in is not', () => {
-  assert.equal(settled([17856, 384, 656, 400, 384], SETTLING), true, 'noise alone')
-  assert.equal(settled([27840, 28192, 17856, 384, 384], SETTLING), false, 'still settling')
-  assert.equal(settled([384, 384, 384], SETTLING), false, 'too few rounds')
+  assert.equal(settled([17856, 384, 656, 400, 384], RUN_SETTLING), true, 'noise alone')
+  assert.equal(settled([27840, 28192, 17856, 384, 384], RUN_SETTLING), false, 'still settling')
+  assert.equal(settled([384, 384, 384], RUN_SETTLING), false, 'too few rounds')
 })
