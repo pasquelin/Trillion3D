@@ -2,7 +2,7 @@
 // `analysis-grid-restart.gpu.ts`): a texture filled from bytes, a storage buffer read back, a
 // program compiled on an explicit layout and dispatched once, the pass uniform's words. A texture
 // is read back by the kit's `readTexture` (`computeReadback.ts`).
-import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
+import { readWords } from '../../kit/device/computeReadback.ts'
 import {
   TAA_VIEW,
   TAA_VIEW_BYTES,
@@ -29,7 +29,7 @@ export function filledTexture(
 
 /** The words of a storage buffer of `bytes`, as floats or unsigned words. */
 export async function bufferWords(device: GPUDevice, buffer: GPUBuffer, bytes: number) {
-  const read = (await readGpuBuffer(device, buffer, bytes))!
+  const read = await readWords(device, buffer, bytes)
   return { f32: new Float32Array(read.buffer), u32: new Uint32Array(read.buffer) }
 }
 

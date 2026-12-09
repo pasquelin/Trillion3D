@@ -18,7 +18,7 @@
 // `carry + inclusive` for `carry + inclusive - groups` — the pool's start then its own window's
 // workgroups, past every workgroup `main` runs, so its live particles neither age nor move from
 // the second image on.
-import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
+import { readWords } from '../../kit/device/computeReadback.ts'
 import { sequentialEntries } from '../../../packages/sdk-browser/src/gpu/core/computeBindings.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -172,7 +172,7 @@ async function step({ programs, capacity, images }: Steps) {
       }
       pass.end()
       device.queue.submit([encoder.finish()])
-      const range = (await readGpuBuffer(device, state, stateBytes))!.buffer
+      const range = (await readWords(device, state, stateBytes)).buffer
       read.push({
         window: Array.from(new Uint32Array(range, 0, 8)),
         particles: Array.from(new Float32Array(range, ARENA_HEAD_BYTES)),

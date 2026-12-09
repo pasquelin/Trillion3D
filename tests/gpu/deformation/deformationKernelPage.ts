@@ -3,7 +3,7 @@
 // it applies the proof's writes, stamps the image number, dispatches one group and reads back the
 // three vertex records the frame names. Each buffer lands at the binding its shader name has in
 // the stage's own text.
-import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
+import { readWords } from '../../kit/device/computeReadback.ts'
 import {
   DEFORMATION_COMPUTE_WGSL,
   deformationBindings,
@@ -93,7 +93,7 @@ export async function run({
     device.queue.submit([encoder.finish()])
     records.push([
       ...new Float32Array(
-        (await readGpuBuffer(device, named[from.buffer], READ_BYTES, from.at * 4))!.buffer,
+        (await readWords(device, named[from.buffer], READ_BYTES, from.at * 4)).buffer,
       ),
     ])
   }

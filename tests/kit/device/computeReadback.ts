@@ -21,6 +21,14 @@ export function bufferHolding(
   return made
 }
 
+/** `bytes` bytes of `source` from byte `offset`, read back as words (`readGpuBuffer`): a read that
+ *  brings nothing back (under four bytes) fails naming it, never as a `TypeError` on the words. */
+export async function readWords(device: GPUDevice, source: GPUBuffer, bytes: number, offset = 0) {
+  const read = await readGpuBuffer(device, source, bytes, offset)
+  if (!read) throw new Error('the output was not read back')
+  return read
+}
+
 export interface ComputeReadbackOptions {
   /** Bound in order in group 0, around the output's binding. */
   inputs?: ComputeInput[]
@@ -67,8 +75,7 @@ export async function computeReadback(
     pass.dispatchWorkgroups(x, y)
     pass.end()
     device.queue.submit([encoder.finish()])
-    const read = await readGpuBuffer(device, output, bytes)
-    if (!read) throw new Error('the output was not read back')
+    const read = await readWords(device, output, bytes)
     return Array.from(words === 'u32' ? read : new Float32Array(read.buffer))
   } finally {
     for (const created of made) created.destroy()

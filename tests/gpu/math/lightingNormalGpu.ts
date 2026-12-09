@@ -11,12 +11,11 @@ import {
 } from '../../../packages/sdk-browser/src/lighting/standardLighting.ts'
 import { LOBELESS_LIGHTING_WGSL } from '../../../packages/sdk-browser/src/lighting/direct/lobesWgsl.ts'
 import { DIRECT_LIGHT_WGSL } from '../../../packages/sdk-browser/src/lighting/direct/lightWgsl.ts'
-import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
 import { wgslProgram } from '../../../packages/math/src/wgsl/assemble.ts'
 import { unitOrZero } from '../../../packages/math/src/wgsl/inverseTranspose.ts'
 import { runOnDawn } from '../../kit/device/onDawn.ts'
 import { openGpuModule } from '../../kit/device/webgpuDevice.ts'
-import { autoKernel, groupZero } from '../../kit/device/computeReadback.ts'
+import { autoKernel, groupZero, readWords } from '../../kit/device/computeReadback.ts'
 import type { GpuRow, LitCase } from './lightingNormalCases.ts'
 import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 
@@ -95,7 +94,7 @@ async function run({ shader, data, count }: Input) {
   pass.dispatchWorkgroups(ceilDiv(count, WORKGROUP))
   pass.end()
   device.queue.submit([encoder.finish()])
-  const values = Array.from(new Float32Array((await readGpuBuffer(device, output, bytes))!.buffer))
+  const values = Array.from(new Float32Array((await readWords(device, output, bytes)).buffer))
   const adapter = (await gpu.fermer()).court
   return { adapter, values, errors }
 }
