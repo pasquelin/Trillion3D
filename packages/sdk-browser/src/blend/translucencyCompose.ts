@@ -3,7 +3,7 @@ import { HDR_FORMAT } from '../scene/targetFormats.ts'
 import { oncePerDevice } from '../gpu/core/oncePerDevice.ts'
 import { computeTextureEntry, computeUniformEntry } from '../gpu/core/computeBindings.ts'
 import {
-  clearedAttachment,
+  clearedColourTarget,
   fullscreenDescriptor,
   loadedAttachment,
   preparedPipeline,
@@ -256,11 +256,9 @@ const COMPOSE: GPURenderPassDescriptor = frameRecord({
   colorAttachments: [],
 })
 /** The late composition's, over a cleared image of its own. */
-const lateTarget = clearedAttachment()
-const LATE: GPURenderPassDescriptor = frameRecord({
-  label: TRANSLUCENCY_COMPOSE_PASS,
-  colorAttachments: [lateTarget],
-})
+const { target: lateTarget, descriptor: LATE } = frameRecord(
+  clearedColourTarget(TRANSLUCENCY_COMPOSE_PASS),
+)
 
 /** Composes the layers `set` drew onto the first `count` views of `onto`, in place:
  *  `colour·modulation·transmittance + light`, and the image's alpha times both — in one dual-source
