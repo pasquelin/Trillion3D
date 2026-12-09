@@ -4,7 +4,7 @@ import { arrayView, layerView } from '../../gpu/core/textureViews.ts'
 import { FLAGS_VIEW, SURFACE_COLOURS_FORMAT } from '../../materials/surface/surfaceOutputs.ts'
 import type { SurfaceBuffer } from '../../materials/surface/surfaceBuffer.ts'
 import type { ViewOverrides } from '../../frame/backend/state/viewOverrides.ts'
-import { fullscreenDescriptor, preparedPipeline } from './fullscreen.ts'
+import { fullscreenDescriptor, loadedView, preparedPipeline } from './fullscreen.ts'
 import { REWRITE_CODE } from './surfaceRewriteWgsl.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
 import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
@@ -138,7 +138,7 @@ function heldOf(device: GPUDevice, made: Rewriter, surfaces: SurfaceBuffer) {
         { binding: 2, resource: { buffer: made.block } },
       ],
     }),
-    targets: [0, 1].map((at) => ({ view: layer(at), loadOp: 'load', storeOp: 'store' })),
+    targets: [0, 1].map((at) => loadedView(layer(at))),
   })
 }
 

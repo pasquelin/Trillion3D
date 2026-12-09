@@ -17,6 +17,7 @@ import {
   UNIFORM_STRIDE,
   type BenchmarkTargets,
 } from './benchmarkTargets.ts'
+import { loadedView } from '../../../lighting/deferred/fullscreen.ts'
 
 /** Strips the long pass's length is measured over, the milliseconds it is then sized to — one
  *  pass, which the frames drawn beside it wait for —, and the most strips it draws. */
@@ -129,7 +130,7 @@ async function submitIteration(
     const encoder = device.createCommandEncoder({ label: 'Trillion3D benchmark' })
     const pass = encoder.beginRenderPass({
       label: `Trillion3D benchmark ${GPU_METHODS[method].name}`,
-      colorAttachments: [{ view: targets.writes[write], loadOp: 'load', storeOp: 'store' }],
+      colorAttachments: [loadedView(targets.writes[write])],
       timestampWrites: {
         querySet,
         beginningOfPassWriteIndex: 1 + 2 * (iteration * GPU_METHODS.length + method),

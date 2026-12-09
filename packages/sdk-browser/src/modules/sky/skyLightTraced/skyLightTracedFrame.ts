@@ -67,6 +67,7 @@ import {
   SKY_TRACE_SCENE,
 } from './skyLightTracedWgsl.ts'
 import { SKY_MODEL_BINDINGS as M } from './skyLightTracedModelWgsl.ts'
+import { loadedView } from '../../../lighting/deferred/fullscreen.ts'
 
 /** Centimetres in a metre: the settings are in centimetres, the scene's lengths in metres. */
 const CM = 0.01
@@ -433,7 +434,7 @@ function encodeSkyComposite(passes: SkyLightPasses, sky: GPUTextureView, scale: 
   )
   const draw = encoder.beginRenderPass({
     label: 'Trillion3D sky light composite',
-    colorAttachments: [{ view: plan.hdrView, loadOp: 'load', storeOp: 'store' }],
+    colorAttachments: [loadedView(plan.hdrView)],
   })
   draw.setPipeline(kit.additive.get()!)
   draw.setBindGroup(0, composite)
