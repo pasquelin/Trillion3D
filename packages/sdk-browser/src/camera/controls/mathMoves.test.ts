@@ -19,7 +19,8 @@ import {
 import { dollyDistance, panOffset, screenWorldLength } from './math.ts'
 import { createPanZoomCameraControls } from './panZoomControls.ts'
 import { fixtureCamera, fixturePinch, fixtureSurface } from './controls.fixture.ts'
-import { NEW, OLD, quaternion, type Lengths } from './mathMoves.fixture.ts'
+import { NEW, OLD, type Lengths } from './mathMoves.fixture.ts'
+import { haltonQuaternion } from '../../../../math/src/quaternion/quaternion.fixture.ts'
 
 /** The pivot's state: eye, pivot and the camera's fixed orientation. */
 type Pivot = {
@@ -85,7 +86,7 @@ const finger = (i: number, a: number, b: number) => ({
 
 /** Sweep point `i`'s pivot controller, its pose and limits, with two oracles of its state. */
 function pivotCase(i: number) {
-  const q = quaternion(i),
+  const q = haltonQuaternion(i),
     eye = [0, 1, 2].map((k) => haltonSpan(i, [11, 13, 17][k], -1e3, 1e3)),
     center = [0, 1, 2].map((k) => haltonSpan(i, [19, 23, 29][k], -10, 10)),
     min = i % 3 ? 0 : haltonSpan(i, 31, 0, 50),
