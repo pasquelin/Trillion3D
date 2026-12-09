@@ -42,9 +42,8 @@ export const attachmentDescriptor = (
 
 /** A texture of `width` × `height` texels in `format`, labelled `label`, that a pass draws into and a
  *  later one binds (`attachmentUsage`), with its view: the one maker of the engine's single-layer
- *  targets it draws then reads. A target of several layers, one a resource allocator counts, one kept
- *  or resized from its spec or descriptor, and one a module's own maker makes as a bare texture beside
- *  targets of other usages are made by those makers. */
+ *  targets it draws then reads. A target of several layers, or one a maker keeps and makes again, takes
+ *  `attachmentDescriptor`. */
 export const attachmentTexture = (
   device: GPUDevice,
   label: string,
