@@ -1,7 +1,8 @@
 // The cube captures' tests' shared pieces (`captureRedo.test.ts`, `captureRedoTurns.test.ts`,
-// `captureMade.test.ts`, `captureCopyGroups.test.ts`, `capturePrograms.test.ts`): a run of one hall,
-// captures landed on a gated device, two made, the cameras each run asks, the times the cube the
-// lighting reads was written, and an image drawn under a given look.
+// `captureMade.test.ts`, `captureCopyGroups.test.ts`, `capturePrograms.test.ts`,
+// `captureRedoSame.test.ts`): a run of one hall, captures landed on a gated device, two made, the
+// cameras each run asks, the times the cube the lighting reads was written, and an image drawn
+// under a given look.
 import assert from 'node:assert/strict'
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { CUBE_CAPTURE_RULES } from '../../../../sdk-core/src/contracts/cubeCaptureOptions.ts'
