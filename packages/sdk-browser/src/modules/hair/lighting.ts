@@ -68,6 +68,7 @@ import {
   writeTransmittanceLight,
   type VoxelTransmittanceTarget,
 } from './voxelTransmittancePass.ts'
+import { attachmentUsage } from '../../gpu/core/attachmentTexture.ts'
 
 /** The words of a voxel transmittance's light block (`TransmittanceLight`). */
 const LIGHT_BLOCK_WORDS = 12
@@ -98,7 +99,7 @@ function allocateLighting(
   ranks: number,
   side: number,
 ) {
-  const attached = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING
+  const attached = attachmentUsage()
   return {
     masks: allocator.buffer('masks', stride * perBatch, 'storage'),
     slotTable: allocator.buffer('slots', ranks, 'storage'),

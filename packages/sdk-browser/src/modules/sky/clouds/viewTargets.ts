@@ -1,5 +1,6 @@
 import { retire } from '../../../gpu/core/frameRetire.ts'
-import { DEPTH_RANGE_USAGE, depthRangeSizes } from './depthRange.ts'
+import { attachmentUsage } from '../../../gpu/core/attachmentTexture.ts'
+import { depthRangeSizes } from './depthRange.ts'
 import { emptySpaceTableSlot } from './emptySpace.ts'
 import { CLOUD_FORMAT, type ImageSize, type Size } from './reconstructLayout.ts'
 import { createCloudViewState } from './reconstruct.ts'
@@ -20,8 +21,7 @@ import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
 /** `GPUTextureUsage`'s flags, written in the clear. */
 const TEXTURE_BINDING = 4,
-  STORAGE_BINDING = 8,
-  RENDER_ATTACHMENT = 16
+  STORAGE_BINDING = 8
 
 /** Bytes of a texel of the cloud images (four half floats) and of the depth range (two). */
 const IMAGE_TEXEL_BYTES = 8,
@@ -182,7 +182,8 @@ function rangeSlot(device: GPUDevice) {
       label: `Trillion3D cloud depth range ${name}`,
       size: image.texture,
       format: CLOUD_DEPTH_RANGE_FORMAT,
-      usage: DEPTH_RANGE_USAGE,
+      // Both textures are drawn by a pass and read by the next.
+      usage: attachmentUsage(),
     })
   const slot = {
     get(allocated: Size, view: Size, quarter: boolean): CloudDepthRange {
@@ -292,9 +293,9 @@ export function createCloudViewGpu(device: GPUDevice) {
   const traced = imageSlot(device, 'traced', STORAGE_BINDING | TEXTURE_BINDING, true)
   const raw = imageSlot(device, 'unhazed', STORAGE_BINDING | TEXTURE_BINDING, 'withSecondary')
   const rebuilt = [0, 1].map((slot) =>
-    imageSlot(device, `reconstructed ${slot}`, RENDER_ATTACHMENT | TEXTURE_BINDING, true),
+    imageSlot(device, `reconstructed ${slot}`, attachmentUsage(), true),
   )
-  const fogged = imageSlot(device, 'fogged', RENDER_ATTACHMENT | TEXTURE_BINDING, false)
+  const fogged = imageSlot(device, 'fogged', attachmentUsage(), false)
   const holdout = imageSlot(device, 'holdout', STORAGE_BINDING | TEXTURE_BINDING, false)
   const table = emptySpaceTableSlot(device)
   const all = [range, traced, raw, ...rebuilt, fogged, holdout, table]

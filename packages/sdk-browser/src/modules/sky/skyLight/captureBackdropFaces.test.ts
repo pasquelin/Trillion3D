@@ -22,13 +22,13 @@ import { KEEP_ALPHA, LIGHT_THROUGH } from '../../../materials/surface/materialBl
 import { skyLightInput } from './skyLightInput.fixture.ts'
 import type { SkyLightTargets } from './targets.ts'
 import { turns, stepUntil } from '../../../../../../tests/kit/turns.ts'
+import { attachmentUsage } from '../../../gpu/core/attachmentTexture.ts'
 
 function setUp() {
   const kit = fakeDevice()
   const { device } = kit
   const made = createSkyLightPipelines(device, () => {}, DEFAULT_AIR_SHAPE)
-  const view = (usage = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT) =>
-    halfView(device, { width: 8, usage })
+  const view = (usage = attachmentUsage()) => halfView(device, { width: 8, usage })
   const UNIFORM = GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
   const face = device.createBuffer({ size: BLOCK_STRIDE * CUBE_FACES, usage: UNIFORM })
   const t = {
