@@ -7,6 +7,7 @@ import type { Texture } from '../../../../../sdk-core/src/world/texture/texture.
 import { buildComputePipeline } from '../../../lighting/deferred/fullscreen.ts'
 import { noteCreated, ownerUntilCollected } from '../../../gpu/core/pipelineCache.ts'
 import { readGpuBuffer } from '../../../gpu/core/readback.ts'
+import { ReadbackRefused } from '../../../gpu/core/readbackRing.ts'
 import { gpuOf } from '../../../api/capability/capabilities.ts'
 import { createTileScratch, type TileScratch } from '../../virtual/scratch.ts'
 import { prepareHostReductions } from '../../texture/mips.ts'
@@ -218,7 +219,12 @@ export async function previewGraphNode(
   device.queue.submit([encoder.finish()])
   try {
     // Read back through the device's capture ring (`readGpuBuffer`): no staging buffer of its own.
-    const read = (await readGpuBuffer(device, out, bytes))!
+    const read = await readGpuBuffer(device, out, bytes)
+    // Its device's capture ring let go while it mapped — the session closed —: nothing was read.
+    if (!read)
+      throw new ReadbackRefused(
+        'READBACK_CUT_SHORT: the preview’s read was cut short, its device’s capture ring let go before it mapped',
+      )
     const computed = new Float32Array(read.buffer, read.byteOffset, bytes / 4)
     return { width, height, values: computed, data: displayBytes(computed) }
   } finally {
