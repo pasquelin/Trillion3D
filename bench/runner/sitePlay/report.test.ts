@@ -168,7 +168,7 @@ test('a play’s folder is made for it, and removed again where the play throws'
   assert.ok(existsSync(files), 'kept with what the play wrote')
 })
 
-// Mutant: the compiler served left unsaid, red on the engine's line.
+// Mutant: the compiler served, or the reason none is, left unsaid, red on the engine's line.
 test('the compiler served is said on the engine’s line: where it was taken, and its hash', (t) => {
   const compiler = { name: 'trillion3d-compiler.wasm', from: "the built site's runtime" }
   const engine = { ...SETUP.engine, compilers: [{ ...compiler, hash: 'd94e46e0' }] }
@@ -179,4 +179,10 @@ test('the compiler served is said on the engine’s line: where it was taken, an
     /^- engine: .*; trillion3d-compiler\.wasm d94e46e0 from the built site's runtime$/m,
   )
   assert.doesNotMatch(reportOf(t, reads).text, /trillion3d-compiler/)
+  const why = 'no trillion3d-compiler.wasm built from the engine at /engine: …'
+  const none = { ...SETUP.engine, compilers: [{ name: compiler.name, withheld: why }] }
+  assert.match(
+    reportOf(t, reads, { ...SETUP, engine: none }).text,
+    /^- engine: .*; trillion3d-compiler\.wasm not served: no trillion3d-compiler\.wasm built from the engine at \/engine: …$/m,
+  )
 })
