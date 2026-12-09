@@ -12,9 +12,14 @@ import { copyVector3, copyVector4 } from '../../../../math/src/vector/vector.ts'
  * plane, which the programs made for the switch keep whole.
  */
 function viewClips(rt: WebgpuPagesRuntime, cam: EngineCamera) {
+  return viewHasPlane(cam) && !!rt.setup.clipping
+}
+
+/** Whether the view's camera has a plane (`Camera.clipPlane`), whatever the project switch: what its cut culls by. */
+function viewHasPlane(cam: EngineCamera) {
   // A stand-in camera no frame entry made (a bench's) carries no set, hence no plane.
   const set = cam.viewSet as EngineCamera['viewSet'] | undefined
-  return !!set && hasClipPlane(set.clipPlane) && !!rt.setup.clipping
+  return !!set && hasClipPlane(set.clipPlane)
 }
 
 /** Whether the cut culls by the view's plane (`cutClipPlaneCulling`) while it clips: the cut's cull then
@@ -26,17 +31,17 @@ export const viewClipRoutes = (rt: WebgpuPagesRuntime, cam: EngineCamera) =>
 /**
  * The view's plane written as four words at `at` of `out`, in the world, for a shader that keeps
  * what `dot(xyz, p) + w` leaves at least 0: the unit normal, then the offset the other way round
- * (`ClipPlaneValues` keeps `n · p - w`). Four zeros for a view that does not clip: a shader then
- * clips nothing, a distance of zero being kept. Returns whether the view clips.
+ * (`ClipPlaneValues` keeps `n · p - w`). Four zeros for a view that does not clip (`clips`, by default whether it
+ * does): a shader then clips nothing, a distance of zero being kept. Returns whether the view clips.
  */
 export function writeViewClipPlane(
   rt: WebgpuPagesRuntime,
   cam: EngineCamera,
   out: { [index: number]: number },
   at: number,
+  clips = viewClips(rt, cam),
 ) {
-  const clips = viewClips(rt, cam),
-    plane = clips ? cam.viewSet.clipPlane : NO_CLIP_PLANE
+  const plane = clips ? cam.viewSet.clipPlane : NO_CLIP_PLANE
   copyVector3(out, plane, at)
   out[at + 3] = 0 - plane[3]
   return clips
@@ -60,11 +65,22 @@ export function writeViewClipPlaneAtEye(
   cam: EngineCamera,
   out: { [index: number]: number },
   at: number,
+  clips = viewClips(rt, cam),
 ) {
   // In double precision whatever `out` holds, rounded once on the way out.
-  const clips = writeViewClipPlane(rt, cam, scratch, 0),
-    { eye } = cam
+  writeViewClipPlane(rt, cam, scratch, 0, clips)
+  const { eye } = cam
   scratch[3] += scratch[0] * eye[0] + scratch[1] * eye[1] + scratch[2] * eye[2]
   copyVector4(out, scratch, at)
   return clips
 }
+
+/** The plane the view's cut culls by, as `writeViewClipPlaneAtEye` writes it, written wherever the camera has one, the
+ *  project switch on or off: a planar mirror's view culls what lies under its plane even where the raster cuts nothing
+ *  (`../../geometry/dag/shader/clipPlaneWgsl.ts`). Returns whether the view has a plane. */
+export const writeCutPlaneAtEye = (
+  rt: WebgpuPagesRuntime,
+  cam: EngineCamera,
+  out: { [index: number]: number },
+  at: number,
+) => writeViewClipPlaneAtEye(rt, cam, out, at, viewHasPlane(cam))

@@ -101,8 +101,9 @@ test('a box is out of the plane where every corner lies behind it, whatever its 
       hi = lo.map((v) => v + range(0, 20))
     const kernel = clipKernel(pose, { clipPlane: plane, occlusion: 0, cullOff: 0 })
     const reach = cornersBehind(plane, pose, lo, hi)
-    // A corner within a hair of the plane could go either way in single precision: not judged.
-    if (Math.abs(reach) < 1e-3) continue
+    // A corner within a hair of the plane, or of the margin a box resting on it is culled within
+    // (`CLIP_PLANE_REST_METRES`), could go either way in single precision: not judged.
+    if (reach > -1e-3 && reach < 2e-3) continue
     assert.equal(kernel.outsideClipPlane(3, lo, hi), reach < 0, `case ${n}`)
     if (reach < 0) culled++
     else kept++
@@ -207,17 +208,19 @@ test('a placement no camera culls is never culled, one that deforms is judged by
   assert.equal(deformed.outsideClipPlane(3, box[0], box[1]), false, 'its reach crosses z = 100')
 })
 
-test('the project switch picks the cut’s text once: none of the plane’s code without it, its tests at every level with it', () => {
+test('the project switch picks the cut’s text once: its cull by the plane at every level either way, what straddles the plane sent to the raster with it alone', () => {
   const on = dagSelectionShader(true)
-  // Both texts hold the same calls, which answer false without the plane.
-  for (const call of ['outsideClipPlane(w,', 'outsideGroupClipPlane(t,'])
+  // Both texts hold the same calls, and the cull's code: a view with no plane answers false.
+  for (const call of ['outsideClipPlane(w,', 'outsideGroupClipPlane(t,', 'fn clipPlaneOn()'])
     assert.ok(DAG_SELECTION_SHADER.includes(call) && on.includes(call), call)
-  for (const code of ['clipPlaneOn', 'placedPlane(w,cutView.clipPlane)', 'cutView.clipPlane'])
-    assert.ok(!DAG_SELECTION_SHADER.includes(code), `${code} is not in the cut without the switch`)
-  assert.ok(on.includes('fn clipPlaneOn()') && on.includes('placedPlane(w,cutView.clipPlane)'))
+  for (const code of [DAG_SELECTION_SHADER, on])
+    assert.ok(code.includes('placedPlane(w,cutView.clipPlane)'))
+  // What straddles the plane goes to the hardware raster only where the raster clips.
+  assert.ok(on.includes('let p=placedT*cutView.clipPlane;'))
+  assert.ok(!DAG_SELECTION_SHADER.includes('let p=placedT*cutView.clipPlane;'))
   assert.ok(
     DAG_SELECTION_SHADER.includes(
-      'fn outsideClipPlane(w:u32,lo:vec3f,hi:vec3f)->bool{return false;}',
+      'fn straddlesClipPlane(w:u32,c:vec3f,e:vec3f)->bool{return false;}',
     ),
   )
 })
