@@ -24,6 +24,7 @@ import { fogTilesWgsl } from './fog/localWgsl.ts'
 import type { Vec3 as V3 } from '../../../math/src/vector/vectorTuple.ts'
 import { maxOf } from '../../../math/src/sequence/lists.ts'
 import { subVector3 } from '../../../math/src/vector/vector.ts'
+import { quadsOf } from '../../../math/src/sequence/lists.fixture.ts'
 
 /** The view of the tests: a camera at the origin's height 2, looking down −z. */
 export const VIEW = camera([0, 2, 0])
@@ -90,9 +91,7 @@ export function localSlots(
   sky.forEach((row, k) => out.set(row, (FOG_SPHERE_SLOT.sky + k) * 4))
   return {
     count,
-    slots: Array.from({ length: FOG_SPHERE_FLOATS / 4 }, (_, i) =>
-      Array.from(out.subarray(4 * i, 4 * i + 4)),
-    ),
+    slots: quadsOf(out),
   }
 }
 
