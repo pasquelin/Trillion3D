@@ -174,8 +174,8 @@ function createTargets(
   const size = { width: active ? width : 1, height: active ? height : 1 }
   const made = (label: string) =>
     attachmentTexture(device, label, HDR_FORMAT, size.width, size.height)
-  const { texture: color, view: colorView } = made('Trillion3D translucency'),
-    { texture: modulation, view: modulationView } = made('Trillion3D translucency modulation')
+  const { texture: color, view: colorView } = made('Trillion3D translucency')
+  const { texture: modulation, view: modulationView } = made('Trillion3D translucency modulation')
   return {
     color,
     colorView,
