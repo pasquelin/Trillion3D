@@ -20,7 +20,7 @@ import {
   probesRuntime,
 } from '../../../lighting/deferred/viewProbesRuntime.fixture.ts'
 import { createGpuBounceProbes } from '../probes/probes.ts'
-import { turns } from '../../../../../../tests/kit/turns.ts'
+import { stepUntil, turns } from '../../../../../../tests/kit/turns.ts'
 
 /** A dispatch of an image: its kernel's entry point, its key — the entry point and a digest of its
  *  grid or arguments and of every resource its groups bind, with how —, and the resources it reads
@@ -152,10 +152,14 @@ export async function threeClosures({ h, rt }: Made) {
     most: 3,
     max: 3,
   })
-  for (let waited = 0; waited < 100 && !closureTilesOf(rt); waited++) {
-    encodeClosureTiles(rt, h.encoder)
-    await turns(1)
-  }
+  await stepUntil(
+    () => closureTilesOf(rt),
+    100,
+    async () => {
+      encodeClosureTiles(rt, h.encoder)
+      await turns(1)
+    },
+  )
 }
 
 /** The room the world's probes take on the kit's device (`ensureBounceFits`). */
