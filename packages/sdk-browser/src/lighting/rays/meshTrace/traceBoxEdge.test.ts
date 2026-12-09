@@ -15,7 +15,7 @@ import { gridOf, quantise } from '../../../../../sdk-core/src/lighting/distanceF
 import { DISTANCE_FIELD_RULES } from '../../../../../sdk-core/src/contracts/distanceFieldAbi.ts'
 import { WORLD_FIELD_RULES } from '../../../../../sdk-core/src/contracts/worldFieldOptions.ts'
 import { resolveSettings } from '../../../../../sdk-core/src/contracts/settingRules.ts'
-import { maxOf } from '../../../../../math/src/sequence/lists.ts'
+import { signedBoxDistance } from '../../../../../math/src/geometry/signedBoxDistance.fixture.ts'
 
 type Vec3 = [number, number, number]
 
@@ -41,10 +41,7 @@ const voxel = finest.brickSize.map((side) => side / UNIQUE_BRICK)
 const samples = finest.bricks.map((bricks) => bricks * UNIQUE_BRICK + 1)
 
 /** The signed distance to the block of a point about its centre, centimetres. */
-function blockDistance(p: readonly number[]) {
-  const q = p.map((c) => Math.abs(c) - HALF)
-  return Math.hypot(...q.map((c) => Math.max(c, 0))) + Math.min(maxOf(q), 0)
-}
+const blockDistance = (p: readonly number[]) => signedBoxDistance(p, [0, 0, 0], [HALF, HALF, HALF])
 
 /** The distance the field stores at a sample `cm` centimetres off the surface, in the volume's units: its byte over the band, read back. */
 const stored = (cm: number) => (quantise(finest, cm) / 255) * 2 * finest.band - finest.band
