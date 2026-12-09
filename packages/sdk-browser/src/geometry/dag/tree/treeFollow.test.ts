@@ -1,9 +1,8 @@
 // The placement tree followed by the cut's run: whatever moved since it was last read — a pose a
 // send moved, a park, a mark, a composition, an append — is refitted by the one GPU pass before the
 // next cut reads it, over the groups it touched alone, its leaves named to the GPU's one writer of
-// them. The pass's words are proven bitwise against the CPU fit in `treeRefitWgsl.test.ts`, the
-// leaves' in `../../../placement/tree/treeLeavesWgsl.test.ts`; here, what is named and encoded, and that no
-// leaf is ever taken on the CPU. On a generated field.
+// them, proven bitwise against the CPU fit in `treeRefitWgsl.test.ts` and `treeLeavesWgsl.test.ts`.
+// Here, on a generated field: what is named and encoded, and that no leaf is ever taken on the CPU.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { placementField } from '../placement/placementTree.fixture.ts'
