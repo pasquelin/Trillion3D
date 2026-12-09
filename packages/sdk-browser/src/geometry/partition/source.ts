@@ -34,7 +34,7 @@ import type {
   TablePartition,
 } from '../../../../sdk-core/src/scene/core/tablePartition.ts'
 import type { LoadingCell } from './loadOrder.ts'
-import { createSourceRank } from './sourceRank.ts'
+import { createSourceRank, type CellRanked } from './sourceRank.ts'
 import { createSourceShape, NO_HEADING, type ViewPose } from './sourceShape.ts'
 import { watchSourceSettings } from './sourceSettings.ts'
 
@@ -121,12 +121,7 @@ function createMeets(
  */
 export function createStreamingSource(streaming: WorldStreaming, { scheme, hlod }: Streamed) {
   const loose = scheme === 'hashSet'
-  /** Whether the cells of a loose grid that lies `flat` or not are wished in 3D, by a sphere: it
-   *  does not lie flat and the settings do not force the ground. */
-  const solid = (flat: boolean) => loose && !flat && !streaming.force2D
-  /** Whether the cells of `grid` — of every grid, none named — are wished and ranked on the ground. */
-  const ground = (grid?: Pick<PartitionGrid, 'flat'>) =>
-    grid ? !solid(grid.flat) : !hlod.grids.some(({ flat }) => solid(flat))
+  const { solid, ground } = createGround(streaming, loose, hlod)
   const pose = restingPose()
   const shape = createSourceShape(streaming, loose, pose)
   const radiusOf = (range: number) => radiusIn(streaming, range)
@@ -168,12 +163,33 @@ export function createStreamingSource(streaming: WorldStreaming, { scheme, hlod 
     meets,
     /** What ranks the bounds `bounds` at `at` stream by, of a grid of loading range `range` —
      *  `grid`, if named —, by distance (`LoadingCell`), as the scheme says (`sourceRank.ts`): a
-     *  loose cell measured as it is wished (`ground`). */
-    ranked: (...[bounds, at, range, out, grid]: RankedArgs) =>
+     *  loose cell measured as it is wished (`ground`); its arguments named, never a rest. */
+    ranked: (
+      bounds: ArrayLike<number>,
+      at: number,
+      range: number,
+      out: LoadingCell,
+      grid?: Pick<PartitionGrid, 'flat'>,
+    ) =>
       loose
         ? rank.loose(bounds, at, range, out, ground(grid))
         : rank.square(bounds, at, range, out),
   }
+}
+
+/** How the cells of a partition (`hlod`'s grids, read at each ask) are wished: in 3D by a sphere
+ *  (`solid`: a loose grid that does not lie `flat`, the settings not forcing the ground), or on the
+ *  ground (`ground`, of `grid`, or of every grid, none named). A loop, not a callback: a turn and a
+ *  rank ask it each frame, and make nothing. */
+const createGround = (streaming: WorldStreaming, loose: boolean, hlod: Streamed['hlod']) => {
+  const solid = (flat: boolean) => loose && !flat && !streaming.force2D
+  const ground = (grid?: Pick<PartitionGrid, 'flat'>) => {
+    if (grid) return !solid(grid.flat)
+    const { grids } = hlod
+    for (let at = 0; at < grids.length; at++) if (solid(grids[at].flat)) return false
+    return true
+  }
+  return { solid, ground }
 }
 
 /** What the view streams (`createStreamingSource`): the partition's scheme, and its grids, each
@@ -181,16 +197,6 @@ export function createStreamingSource(streaming: WorldStreaming, { scheme, hlod 
 type Streamed = Pick<TablePartition, 'scheme'> & {
   hlod: { grids: readonly (Reached & Pick<PartitionGrid, 'flat'>)[] }
 }
-
-/** What a cell is ranked by (`ranked`): the bounds `bounds` at `at` it streams by, its grid's
- *  loading range, the record ranked, and the grid, if named. */
-type RankedArgs = [
-  bounds: ArrayLike<number>,
-  at: number,
-  range: number,
-  out: LoadingCell,
-  grid?: Pick<PartitionGrid, 'flat'>,
-]
 
 /** A view standing nowhere yet, its eye and axis set at its first frame. */
 const restingPose = (): ViewPose => ({
@@ -241,13 +247,7 @@ export type SourceEyes = { view: boolean; eyes: Float64Array; count: number }
  *  whether some ask the cells activated and some only loaded (`splits`) — each cell then activated
  *  by those that meet it (`activates`); none, every cell is in the one state they ask. */
 export type StreamingSource = Omit<ReturnType<typeof createStreamingSource>, 'ranked'> & {
-  ranked(
-    bounds: ArrayLike<number>,
-    at: number,
-    range: number,
-    out: LoadingCell,
-    grid: Reached & Pick<PartitionGrid, 'flat' | 'name'>,
-  ): LoadingCell
+  ranked: CellRanked<Reached & Pick<PartitionGrid, 'flat' | 'name'>>
   readonly others?: SourceEyes
   readonly splits?: boolean
   activates?: ReturnType<typeof createStreamingSource>['meets']

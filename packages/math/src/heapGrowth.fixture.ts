@@ -1,5 +1,5 @@
 import v8 from 'node:v8'
-import { gcOf } from './collector.fixture.ts'
+import { allocatedBy, gcOf } from './collector.fixture.ts'
 import { summaryOf } from './scalar/quantile.ts'
 import { maxOf, minOf } from './sequence/lists.ts'
 
@@ -55,14 +55,13 @@ export const SAMPLES = 10_000
 const WARM = 30_000
 
 /** Rounds a measure takes, and the middle one: a round may also hold what a lower tier boxes,
- *  which only adds, or a collection, which only takes away; the median is neither. A compile
- *  asked for while a round runs may leave its code in a lower tier: the rounds go on until the
- *  last `SETTLED` read alike — within `SETTLE_BYTES` of one another, the heap's own accounting
- *  noise —, `MOST_ROUNDS` at most, and the last `ROUNDS` are read, once. The stop reads the
- *  rounds' stability alone, never the bound the test asserts: a measure is never taken again
- *  until it passes. A run that creates an object a frame weighs sixteen bytes a run at least,
- *  settled or not: over `SAMPLES` runs, far past the heap's noise, which the test's bound of a
- *  byte a run sits between. */
+ *  which only adds; the median is not that round. A compile asked for while a round runs may
+ *  leave its code in a lower tier: the rounds go on until the last `SETTLED` read alike — within
+ *  `SETTLE_BYTES` of one another, the heap's own accounting noise —, `MOST_ROUNDS` at most, and
+ *  the last `ROUNDS` are read, once. The stop reads the rounds' stability alone, never the bound
+ *  the test asserts: a measure is never taken again until it passes. A run that creates an
+ *  object a frame weighs sixteen bytes a run at least, settled or not: over `SAMPLES` runs, far
+ *  past the heap's noise, which the test's bound of a byte a run sits between. */
 const ROUNDS = 5,
   SETTLED = 3,
   MOST_ROUNDS = 25,
@@ -76,10 +75,10 @@ export function settled(bytes: readonly number[]) {
   return maxOf(last) - minOf(last) <= SETTLE_BYTES
 }
 
-/** Bytes the heap grew by over `SAMPLES` runs of `run`, less an empty run's, each compiled by the
- *  optimiser after a collection — a collection after it would drop code that holds objects the
- *  warm-up left —, with `hot`, the functions it calls, as an engine that ran for a while has
- *  them, and the background's compiles waited for and installed after each warm-up run
+/** Bytes `run` allocates over `SAMPLES` runs (`allocatedBy`), less an empty run's, each compiled
+ *  by the optimiser after a collection — a collection after it would drop code that holds
+ *  objects the warm-up left —, with `hot`, the functions it calls, as an engine that ran for a
+ *  while has them, and the background's compiles waited for and installed after each warm-up run
  *  (`installCompiles`). `pick`: what the rounds give, their median by default. */
 export function grown(
   run: (i: number) => void,
@@ -96,9 +95,7 @@ export function grown(
       gc()
       for (const f of hot) prepare(f)
       optimize(body)
-      const before = v8.getHeapStatistics().used_heap_size
-      for (let i = 0; i < SAMPLES; i++) body(i)
-      bytes.push(v8.getHeapStatistics().used_heap_size - before)
+      bytes.push(allocatedBy(body, SAMPLES))
     }
     return pick(bytes.slice(-ROUNDS))
   }
