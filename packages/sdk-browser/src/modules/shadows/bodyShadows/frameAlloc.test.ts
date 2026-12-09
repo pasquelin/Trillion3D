@@ -17,6 +17,7 @@ import {
   type CapsuleSources,
 } from './frame.ts'
 import type { CapsuleLight } from './plan.ts'
+import { idleEncoder } from '../../../../../../tests/kit/fakeDevice/fakeStandIns.ts'
 
 // The passes of an image's body shadows — a light's and the indirect one, each in its slot of the
 // view — are encoded allocating nothing once the view's groups stand: the pass, its program's key,
@@ -76,20 +77,7 @@ function frameOf() {
       attachments,
     },
   }
-  const pass = {
-    setPipeline() {},
-    setBindGroup() {},
-    dispatchWorkgroups() {},
-    setViewport() {},
-    setScissorRect() {},
-    draw() {},
-    end() {},
-  }
-  const encoder = {
-    beginComputePass: () => pass,
-    beginRenderPass: () => pass,
-    clearBuffer() {},
-  } as unknown as GPUCommandEncoder
+  const encoder = idleEncoder()
   const state = createCapsuleState()
   /** An image: the light's pass, then the indirect one; whether both were drawn. */
   const drawImage = () => {
