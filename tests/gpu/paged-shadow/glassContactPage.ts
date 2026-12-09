@@ -3,7 +3,6 @@
 // level 0 and does not darken the floor behind it — a pane's shadow is the maps' transmission
 // (`glass-contact.gpu.ts`). The depth is generated: a floor, then once an opaque wall and once a
 // transparent pane in the same place; the view is orthographic, its world its NDC.
-import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
 import { standaloneHiz } from '../../kit/device/standaloneHiz.ts'
 import type { Pyramid } from '../../../packages/sdk-browser/src/visibility/hiz/gpu/pyramid.ts'
 import {
@@ -24,7 +23,7 @@ import { wgslProgram } from '../../../packages/math/src/wgsl/assemble.ts'
 import { REFLECTION_RULES } from '../../../packages/sdk-core/src/contracts/reflectionOptions.ts'
 import { wgslF32 } from '../../../packages/math/src/wgsl/number.ts'
 import { clipToFramebuffer } from '../../../packages/math/src/wgsl/projection.ts'
-import { bufferHolding } from '../../kit/device/computeReadback.ts'
+import { bufferHolding, readWords } from '../../kit/device/computeReadback.ts'
 import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
 
 const WIDTH = 64,
@@ -158,7 +157,7 @@ export async function testGlassContact(): Promise<GlassContact> {
     run.dispatchWorkgroups(1)
     run.end()
     device.queue.submit([encoder.finish()])
-    return Array.from(new Float32Array((await readGpuBuffer(device, result, 32))!.buffer))
+    return Array.from(new Float32Array((await readWords(device, result, 32)).buffer))
   }
   const floor = await cast('floor'),
     wall = await cast('wall'),

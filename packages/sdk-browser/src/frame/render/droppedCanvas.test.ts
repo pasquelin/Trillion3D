@@ -8,8 +8,9 @@
 // followed skipped presenting it, the canvas black while the table was awaited.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { drawFinalImage, settledRt } from '../loop/hold.fixture.ts'
-import { holdWebgpuFrame, keepWebgpuFrame } from '../loop/hold.ts'
+import { settledRt } from '../loop/hold.fixture.ts'
+import { holdWebgpuFrame } from '../loop/hold.ts'
+import { heldImage } from '../loop/holdFrame.fixture.ts'
 import { createGpuPresenter } from '../../gpu/core/presentation.ts'
 import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -49,12 +50,7 @@ async function shown(held = true) {
   const presenter = createGpuPresenter(device, canvas)
   await pipelinesSettled(device)
   Object.assign(rt.gpu, { device, presenter, displayTexture: image, displaySize: [4, 4] })
-  // Two identical frames arm the hold, and the establishment ends on its final image.
-  for (let i = 0; i < 2; i++) {
-    rt.run.frame++
-    keepWebgpuFrame(rt)
-  }
-  drawFinalImage(rt, device)
+  heldImage(rt, device)
   if (held) rt.gpu.composedDisplay = image
   presenter.present(device.createCommandEncoder(), image, 4, 4)
   presenter.submitted()

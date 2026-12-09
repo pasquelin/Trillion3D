@@ -1,3 +1,4 @@
+import { storageTexture } from '../../gpu/core/storageTexture.ts'
 import { wantsSubsurface } from '../../materials/surface/subsurface.ts'
 import { forgetCapturedImage } from '../backend/state/capture.ts'
 import { dropShownDisplay, keepShownDisplay } from '../io/displayRead.ts'
@@ -115,16 +116,17 @@ export function makeFeedbackTarget(
   width: number,
   height: number,
 ) {
-  rt.gpu.feedbackTexture = device.createTexture({
-    label: 'Trillion3D texture feedback target',
-    size: { width, height },
-    format: FEEDBACK_FORMAT,
-    usage:
-      GPUTextureUsage.RENDER_ATTACHMENT |
-      GPUTextureUsage.STORAGE_BINDING |
-      GPUTextureUsage.TEXTURE_BINDING |
-      (rt.context.feedbackTargetAB ? GPUTextureUsage.COPY_SRC : 0),
-  })
+  rt.gpu.feedbackTexture = storageTexture(
+    device,
+    'Trillion3D texture feedback target',
+    { width, height },
+    FEEDBACK_FORMAT,
+    {
+      also:
+        GPUTextureUsage.RENDER_ATTACHMENT |
+        (rt.context.feedbackTargetAB ? GPUTextureUsage.COPY_SRC : 0),
+    },
+  )
   rt.gpu.feedbackView = rt.gpu.feedbackTexture.createView()
 }
 

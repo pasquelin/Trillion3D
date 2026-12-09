@@ -27,6 +27,7 @@ import {
 import { hookAfter, type Proto } from '../../../bench/dawn/page/hook.ts'
 import { openedSession, settleBy } from '../world/proofWorld.ts'
 import { populate, type OwnDepthScene } from './ownDepthScene.ts'
+import { inTurn } from '../../kit/turns.ts'
 
 /** The longest a world's cut is given to come to rest (`cutAtRest`), in milliseconds. */
 const REST_MS = 120_000
@@ -249,8 +250,4 @@ export async function shot({ scene, kept }: OwnDepthCase): Promise<OwnDepthReadi
 }
 
 /** Every case of `cases`, one world after the other. */
-export async function run(cases: OwnDepthCase[]) {
-  const readings: OwnDepthReading[] = []
-  for (const kind of cases) readings.push(await shot(kind))
-  return readings
-}
+export const run = (cases: OwnDepthCase[]) => inTurn(cases, shot)

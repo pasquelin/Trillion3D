@@ -7,7 +7,7 @@ import { FIELD_OFF, passView } from './passView.fixture.ts'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
-import type { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
+import { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { TAA_BINDINGS } from './bindingsWgsl.ts'
 import { HALF_PRECISION } from './colorSpaceWgsl.ts'
@@ -180,13 +180,15 @@ test("the beauty's group is the one it was; a shown view's binds the view's targ
     uniform: {},
   } as unknown as HistoryUpdateParts)
   const set: GPUBindGroupDescriptor[] = []
-  const steps = {
-    pass: () => ({
-      setPipeline() {},
-      setBindGroup: (_: number, group: GPUBindGroupDescriptor) => void set.push(group),
-      dispatchWorkgroups() {},
-    }),
-  } as unknown as ComputeRun
+  // A run whose every step's pass keeps the groups bound: its own dispatches (`tiled`) as they are.
+  const steps = Object.assign(new ComputeRun(), {
+    pass: () =>
+      ({
+        setPipeline() {},
+        setBindGroup: (_: number, group: GPUBindGroupDescriptor) => void set.push(group),
+        dispatchWorkgroups() {},
+      }) as unknown as GPUComputePassEncoder,
+  })
   const inputs = { current: {} } as TaaInputs
   const slices = { current: 1, previous: 0, resurrection: 0, rolling: 0, resurrects: false }
   const encode = (viewed: boolean) => update.encode(steps, inputs, slices, true, execution, viewed)

@@ -18,6 +18,7 @@ import { HIDDEN_LEASE_MS, HIDDEN_RELEASE_MS } from '../session/world/pageLeave.t
 import { worldPartsOf } from '../session/world/session.ts'
 import { pose } from './poseFamily.ts'
 import type { PathRun } from '../camera/path.ts'
+import { turns } from '../../../../tests/kit/turns.ts'
 
 /** Display frames the test hands out one at a time (`pump`), 16 ms apart, given back after `t`. */
 function pumpedFrames(t: TestContext) {
@@ -35,7 +36,7 @@ function pumpedFrames(t: TestContext) {
     for (let frame = 0; frame < count; frame++) {
       time += 16
       for (const callback of waiting.splice(0)) callback(time)
-      for (let turn = 0; turn < 20; turn++) await new Promise(setImmediate)
+      await turns(20)
     }
   }
 }

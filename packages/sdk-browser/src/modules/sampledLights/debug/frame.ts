@@ -172,7 +172,7 @@ const createVisualize = (device: GPUDevice): Visualize => ({
     'Trillion3D sampled visualize',
     VISUALIZE_WGSL,
     VISUALIZE_ENTRY,
-    device.createPipelineLayout({ bindGroupLayouts: [visualizeLayout(device)] }),
+    [visualizeLayout(device)],
   ),
   block: device.createBuffer({
     label: 'Trillion3D sampled visualize block',

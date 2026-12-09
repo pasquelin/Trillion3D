@@ -24,12 +24,12 @@ import {
   noteFirstImage,
   pipelinesCompiling,
   pipelinesSettled,
-  swapsSettled,
 } from '../../lighting/deferred/compileLedger.ts'
+import { swappedAfterFirstImage } from '../../lighting/deferred/swapIn.fixture.ts'
 import { createDecalGpu } from './decalGpu.ts'
 import { decalProgramOf, usableDecalProgram } from './kit.fixture.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
-import { CAUSE, STANDING_ASKS } from '../../diagnostic/why/names.ts'
+import { STANDING_ASKS } from '../../diagnostic/why/names.ts'
 import { clockedView } from '../../materials/graph/clocks.fixture.ts'
 import { decalImage, decalRuntime, decalsLaid, landed } from './decalRuntime.fixture.ts'
 
@@ -131,16 +131,9 @@ test("a decal's program compiling after the session's first image holds no frame
   assert.equal(pipelinesCompiling(device), false, "the entry's ask holds no frame")
   const encode = () => decalsLaid({ device, rt, cam })
   assert.equal(encode(), 0, 'compiling: the decal left out of the image')
-  assert.equal(pipelinesCompiling(device), false, 'no frame waits for it')
   assert.equal(decalsWaiting(rt), false, 'nothing beside the gate draws the view again')
-  const read = swapsSettled(device)
-  assert.ok(read, "a page's read waits for it")
-  await read
-  assert.deepEqual(
-    told,
-    [CAUSE.programLanded, CAUSE.programLanded],
-    'the landing of its fade and its lay draws the view again, each once',
-  )
+  // The landing of its fade and its lay, each once.
+  await swappedAfterFirstImage(device, told, (read) => read, 2)
   assert.equal(encode(), 2, 'faded then laid')
   assert.equal(told.length, 2, 'a compiled program is only read')
 })

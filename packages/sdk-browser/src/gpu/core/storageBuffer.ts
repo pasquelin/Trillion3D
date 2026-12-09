@@ -7,3 +7,10 @@ export const storageBuffer = (device: GPUDevice, label: string, bytes: number, a
     size: Math.max(16, bytes),
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | also,
   })
+
+/** A storage buffer (`storageBuffer`) holding `data`, written at once. */
+export function writtenStorage(device: GPUDevice, label: string, data: BufferSource) {
+  const buffer = storageBuffer(device, label, data.byteLength)
+  device.queue.writeBuffer(buffer, 0, data)
+  return buffer
+}

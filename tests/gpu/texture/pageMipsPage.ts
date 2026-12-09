@@ -13,6 +13,7 @@ import { mipLevelCountFor } from '../../../packages/sdk-browser/src/materials/te
 import { lcgRandom } from '../../../packages/math/src/sequence/random.ts'
 import { readGpuImage } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
 import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
+import { filledTexture } from '../../kit/device/computeReadback.ts'
 import { checkView } from '../../kit/fakeDevice/textureRules.ts'
 import { encodeReferenceChain, type ChainCase } from './pageMipsReference.ts'
 
@@ -68,14 +69,10 @@ export function chainTexture(
   descriptor: Partial<GPUTextureDescriptor> & { usage: number },
 ) {
   const { width, height, format } = chain
-  const texture = device.createTexture({
-    size: [width, height],
-    format,
+  return filledTexture(device, format, [width, height], chain.texels, 4, {
     mipLevelCount: mipLevelCountFor(width, height),
     ...descriptor,
   })
-  device.queue.writeTexture({ texture }, chain.texels, { bytesPerRow: width * 4 }, [width, height])
-  return texture
 }
 
 /** Each case's levels, the engine's (through the pool format) then the reference's. */

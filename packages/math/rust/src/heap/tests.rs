@@ -46,3 +46,29 @@ fn greatest_weighing_left_pops_in_a_fixed_order() {
     });
     assert_eq!(removed, expected);
 }
+
+// Behaviour: a NaN key on top is where a pop and a removal of the top part: a pop sinks the last
+// entry put on top past a child greater than it, a removal sinks it only when the key taken comes
+// strictly before its own — never after a NaN — and leaves it on top. The spectral charts' queues
+// (`ranked.rs` of the compiler) pop by removal and keep that order.
+#[test]
+fn a_nan_on_top_parts_a_pop_from_a_removal_of_the_top() {
+    let run = || {
+        let mut heap = IndexedHeap::<GreatestWeighingLeft, f64>::new(3);
+        for (id, key) in [f64::NAN, 5.0, 1.0].into_iter().enumerate() {
+            heap.insert(id as u32, key);
+        }
+        heap
+    };
+    let mut popped = run();
+    let popped: Vec<u32> = std::iter::from_fn(|| popped.pop()).collect();
+    assert_eq!(popped, [0, 1, 2]);
+    let mut removed = run();
+    let removed: Vec<u32> = std::iter::from_fn(|| {
+        let top = removed.top()?;
+        removed.remove(top);
+        Some(top)
+    })
+    .collect();
+    assert_eq!(removed, [0, 2, 1]);
+}

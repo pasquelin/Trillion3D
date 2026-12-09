@@ -86,6 +86,29 @@ export function servedFamily<N extends FamilyName>(
   }
 }
 
+/** The family `name` served as a refused round (`servedFamily`), its gate open: every load of its
+ *  first round refused — its one import —, the rounds after never answered. */
+export function refusedFamily(name: FamilyName) {
+  const served = servedFamily(name, () => new Promise(() => {}), 1)
+  served.open()
+  return served
+}
+
+/** `body` run over `session` and its family `served`: the session closed and the family put back
+ *  whatever happens. */
+export async function servedRun(
+  served: ReturnType<typeof servedFamily>,
+  session: { close(): unknown },
+  body: () => Promise<unknown>,
+) {
+  try {
+    await body()
+  } finally {
+    await session.close()
+    served.restore()
+  }
+}
+
 /** The occlusion's family as the test serves it (`servedFamily`). */
 export const servedOcclusion = (code: () => Promise<{ passSlot: PassSlotCode }>, refusals = 0) =>
   servedFamily('ambientOcclusion', code, refusals)
@@ -204,13 +227,10 @@ export async function drawnNeverLoading(
   session: Parameters<typeof drawnAskingNone>[1] & { close(): unknown },
   absent: () => void = () => {},
 ) {
-  try {
+  await servedRun(served, session, async () => {
     await drawnAskingNone(served, session)
     absent()
-  } finally {
-    await session.close()
-    served.restore()
-  }
+  })
 }
 
 /** `count` images of `backend` drawn and flushed under the still main camera (`camera`). */

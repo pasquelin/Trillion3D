@@ -6,6 +6,7 @@ import { shadingEnergyWords } from '../../../../sdk-core/src/lighting/shadingEne
 import { sheenLtcHalves, SHEEN_LTC_SIZE } from '../../../../sdk-core/src/lighting/sheenLtc.ts'
 import { fromHalf } from '../../../../math/src/float/half.ts'
 import { normalizeVector3OrZero } from '../../../../math/src/vector/vector.ts'
+import { sphereAt } from '../../../../math/src/vector/goldenSpiral.fixture.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { PT_MATERIAL_WGSL } from './materialWgsl.ts'
 
@@ -93,9 +94,8 @@ function hemisphere(f: (l: Vec3) => number, n = 96) {
     for (let j = 0; j < n; j++) {
       const z = (i + 0.5) / n
       const phi = (2 * Math.PI * (j + 0.5)) / n
-      const r = Math.sqrt(1 - z * z)
       // the grid is uniform in z (= cos θ): a solid angle of 2π / n² per cell
-      sum += f([r * Math.cos(phi), r * Math.sin(phi), z]) * ((2 * Math.PI) / (n * n))
+      sum += f(sphereAt(z, phi)) * ((2 * Math.PI) / (n * n))
     }
   return sum
 }

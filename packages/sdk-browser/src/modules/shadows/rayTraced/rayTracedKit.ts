@@ -23,11 +23,8 @@ import { frameRecord } from '../../../frame/frameRecord.ts'
 import { groupFor, type GroupCache } from '../../../gpu/bind/cachedGroup.ts'
 import { FLAGS_VIEW, viewOf } from '../../../materials/surface/surfaceOutputs.ts'
 import { reflectionGroup, reflectionLightView } from '../../../lighting/rays/view/group.ts'
-import { reflectionLayout } from '../../../lighting/rays/view/layouts.ts'
 import { isPending, isSwapped } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
-import { sceneMaskStageOf } from '../../../lighting/rays/sceneTrace/sceneMaskStage.ts'
-import { sceneMaskedLayoutEntries } from '../../../lighting/rays/sceneTrace/sceneMaskWgsl.ts'
-import { sceneTraceGroupBinder } from '../../../lighting/rays/sceneTrace/sceneTraceGroup.ts'
+import { sceneTracedKit } from '../../../lighting/rays/sceneTrace/sceneMaskStage.ts'
 import type { SceneRays } from '../../../lighting/surfaceAtlas/lighting/surfaceLighting.ts'
 import type { SelfShadowRect } from '../firstPerson/selfShadowWindow.ts'
 import {
@@ -63,10 +60,16 @@ const kitOf = oncePerDevice((device: GPUDevice) => {
       ...dagReadLayoutEntries(),
     ],
   })
-  const scene = device.createBindGroupLayout({
-    label: 'Trillion3D ray traced shadow scene trace',
-    entries: sceneMaskedLayoutEntries(RAY_TRACED_SCENE.first),
-  })
+  // The stage of each set of graph masks the rays cut by (the programs `maskHold.use` returns), started once: two sessions of a device with different sets each find their own, none is started again at every call. Swapped in as the hold asks (`isSwapped`): no frame waits for it after the session's first image.
+  const kit = sceneTracedKit(
+    device,
+    'Trillion3D ray traced shadow',
+    layout,
+    RAY_TRACED_SCENE.first,
+    rayTracedProgram,
+    RAY_TRACED_ENTRY,
+    PARAM_WORDS,
+  )
   // Bound for the hits where the run has none to write (nothing writes it then).
   const idle = device.createTexture({
     label: 'Trillion3D ray traced shadow idle hits',
@@ -74,26 +77,7 @@ const kitOf = oncePerDevice((device: GPUDevice) => {
     format: 'r32float',
     usage: GPUTextureUsage.STORAGE_BINDING,
   })
-  const words = new ArrayBuffer(PARAM_WORDS * 4)
-  /** The stage of each set of graph masks the rays cut by (the programs `maskHold.use` returns), started once: two sessions of a device with different sets each find their own, none is started again at every call. Swapped in as the hold asks (`isSwapped`): no frame waits for it after the session's first image. */
-  const stageOf = sceneMaskStageOf(
-    device,
-    () => [layout, reflectionLayout(device), scene],
-    rayTracedProgram,
-    RAY_TRACED_ENTRY,
-    'Trillion3D ray traced shadow',
-  )
-  return {
-    layout,
-    idle: arrayView(idle),
-    scene,
-    sceneGroup: sceneTraceGroupBinder(device),
-    words,
-    /** The typed views of `words`, every one of whose fields a run writes. */
-    ints: new Uint32Array(words),
-    floats: new Float32Array(words),
-    stageOf,
-  }
+  return { ...kit, idle: arrayView(idle) }
 })
 
 /** What a run's group binds, refilled at each run (`runGroup`) and let go once the group is found: the group's entries are read

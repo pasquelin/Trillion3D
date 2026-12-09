@@ -3,7 +3,10 @@
 // tests of what the host sends read.
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { replayWrites, type FakeWrite } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import {
+  replayIntoCopies,
+  type FakeWrite,
+} from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { createShadowMobility, type ShadowMobility } from './mobility.ts'
 import { uploadRootWords } from './rootWords.ts'
 import { ROOT_SECTION } from './rowBuffers.ts'
@@ -37,10 +40,7 @@ export function rootWordsTwin(count: number, pages = 1) {
   /** The words written since the last call (a write's `size` counts words), held on the GPU's copy. */
   const sent = () => {
     const words = writes.filter(inWords).reduce((sum, { size }) => sum + size!, 0)
-    for (const write of writes.splice(0)) {
-      if (!copies.has(write.buffer)) copies.set(write.buffer, new ArrayBuffer(write.buffer.size))
-      replayWrites(copies.get(write.buffer)!, [write])
-    }
+    replayIntoCopies(copies, writes)
     return words
   }
   /** The GPU's copy of the buffer the runtime holds now, as words. */

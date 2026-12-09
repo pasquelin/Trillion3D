@@ -62,6 +62,14 @@ export function assertSoundProof(result: PageProofResult): void {
   assert.ok(!(result.events ?? []).some(failedEvent), JSON.stringify(result.events))
 }
 
+/** The page result of `runPageProof`, once it passed the checks every proof of this kind passes
+ *  (`assertSoundProof`). */
+export async function soundPageProof(page: string, name: string, method?: string) {
+  const result = await runPageProof(page, name, method)
+  assertSoundProof(result)
+  return result
+}
+
 /** Prints the adapter, the passes and the errors of a result that reports per-pass readings, then
  *  runs the checks every proof of this kind passes (`assertSoundProof`). */
 export function publishAndVerify(
@@ -81,11 +89,9 @@ export function publishAndVerify(
   assertSoundProof(result)
 }
 
-/** Runs `method` of a lobes page (`runPageProof`), checks the run sound, and returns the page's
- *  readings by case. */
+/** Runs `method` of a lobes page (`soundPageProof`) and returns its readings by case. */
 export async function lobeReadings(page: string, name: string, method: string) {
-  const result = await runPageProof(page, name, method)
-  assertSoundProof(result)
+  const result = await soundPageProof(page, name, method)
   return (result as PageProofResult & { readings: Record<string, LobeReading> }).readings
 }
 

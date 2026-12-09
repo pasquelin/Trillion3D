@@ -3,11 +3,12 @@
  * colour of its type — simple green, single yellow, complex red, empty none —, a rectangle light's or a textured one's tile pushed a fifth toward red, with a white outline;
  * and a table of the count of tiles of each type, in the colour of the type. The view's tiles (odd values 1, 3, 5) or the downsampled view's (even values).
  */
-import { KEEP_ALPHA } from '../../../materials/surface/materialBlending.ts'
+import { STRAIGHT_OVER_ALPHA_KEPT } from '../../../materials/surface/materialBlending.ts'
 import { DISPLAY_FORMAT } from '../../../scene/targetFormats.ts'
 import { retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
 import { pipelineGroup } from '../../../gpu/core/computeBindings.ts'
 import { preparedPipeline, UNCULLED_TRIANGLES } from '../../../lighting/deferred/fullscreen.ts'
+import { loadedColourTarget } from '../../../gpu/core/passTargets.ts'
 import {
   SAMPLED_TILE,
   SAMPLED_TILE_MODES,
@@ -119,15 +120,7 @@ function tileOverlayPipeline(device: GPUDevice) {
     fragment: {
       module,
       entryPoint: 'tileFs',
-      targets: [
-        {
-          format: DISPLAY_FORMAT,
-          blend: {
-            color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha', operation: 'add' },
-            alpha: KEEP_ALPHA,
-          },
-        },
-      ],
+      targets: [{ format: DISPLAY_FORMAT, blend: STRAIGHT_OVER_ALPHA_KEPT }],
     },
     primitive: UNCULLED_TRIANGLES,
   }).ask()
@@ -172,18 +165,7 @@ const tileOverlayBlocks = (device: GPUDevice) => ({
 })
 
 /** The overlay's render pass over the image it loads and keeps, its target set at each draw. */
-function tileOverlayPass() {
-  const attachment: GPURenderPassColorAttachment = {
-    view: undefined as unknown as GPUTextureView,
-    loadOp: 'load',
-    storeOp: 'store',
-  }
-  const passDescriptor: GPURenderPassDescriptor = {
-    label: 'Trillion3D sampled tile overlay',
-    colorAttachments: [attachment],
-  }
-  return { attachment, passDescriptor }
-}
+const OVERLAY_PASS = 'Trillion3D sampled tile overlay'
 
 /** The overlay's pipeline and block, made when the view first shows. */
 export function createTileOverlay(device: GPUDevice) {
@@ -194,7 +176,7 @@ export function createTileOverlay(device: GPUDevice) {
   const floats = new Float32Array(BLOCK_WORDS)
   const uints = new Uint32Array(floats.buffer)
   const displayWords = new Float32Array(DISPLAY_WORDS)
-  const { attachment, passDescriptor } = tileOverlayPass()
+  const { target: attachment, descriptor: passDescriptor } = loadedColourTarget(OVERLAY_PASS)
   let held: TileOverlayGroup | undefined
   return {
     /**

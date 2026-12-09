@@ -7,6 +7,8 @@ import {
 import { createWebgpuTileReduce } from '../../../packages/sdk-browser/src/modules/virtualTextures/kit.fixture.ts'
 import { pipelinesSettled } from '../../../packages/sdk-browser/src/lighting/deferred/compileLedger.ts'
 import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
+import { filledTexture } from '../../kit/device/computeReadback.ts'
+import { writtenStorage } from '../../../packages/sdk-browser/src/gpu/core/storageBuffer.ts'
 
 /** The frame gate the reduction's programs tell as they land: no view here to draw again. */
 const NO_GATE = { resourcesChanged() {} }
@@ -35,27 +37,17 @@ export async function run(kase: FeedbackCase) {
   // The frame encodes the reduction only once its pipelines are compiled (`modules/virtualTextures/publish.ts`).
   if (!reduce.ready(NO_GATE)) await pipelinesSettled(device)
   if (!reduce.ready(NO_GATE)) throw new Error('the reduction did not compile')
-  const target = device.createTexture({
-    size: [width, height],
-    format: 'r32uint',
-    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
-  })
-  device.queue.writeTexture(
-    { texture: target },
-    Uint32Array.from(kase.requests),
-    { bytesPerRow: width * 4 },
+  const target = filledTexture(
+    device,
+    'r32uint',
     [width, height],
+    Uint32Array.from(kase.requests),
+    4,
   )
   const view = target.createView()
   // No texture behind the ranks: tables of no slot, whose stamps read nothing (`stampWgsl.ts`).
-  const storage = (words: number[]) => {
-    const buffer = device.createBuffer({
-      size: 16,
-      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-    })
-    device.queue.writeBuffer(buffer, 0, Uint32Array.from(words))
-    return buffer
-  }
+  const storage = (words: number[]) =>
+    writtenStorage(device, 'atlas table', Uint32Array.from(words))
   const atlas = () => ({
     pages: { buffer: storage([0, 0, 4, 4]) },
     slotUse: { buffer: storage([0, 0, 0, 0]) },

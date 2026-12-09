@@ -26,6 +26,7 @@ import type { Range } from './arenaSpace.ts'
 import { headAt } from './arena.ts'
 import { drawGroup, drawLayout } from './drawGroups.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
+import { loadedColourTarget } from '../../../gpu/core/passTargets.ts'
 import {
   askedWhileLoading,
   swappedPipeline,
@@ -56,12 +57,10 @@ export type DrawState = PictureHold &
     vertices: number
   }
 
-const drawTarget = frameRecord({ loadOp: 'load', storeOp: 'store' } as GPURenderPassColorAttachment)
-const drawTargets: GPURenderPassColorAttachment[] = frameRecord([drawTarget])
-const DRAW_PASS: GPURenderPassDescriptor = {
-  label: PARTICLE_DRAW_PASS,
-  colorAttachments: drawTargets,
-}
+const { target: drawTarget, descriptor: DRAW_PASS } = frameRecord(
+  loadedColourTarget(PARTICLE_DRAW_PASS),
+)
+const drawTargets = DRAW_PASS.colorAttachments
 
 /** The draw's pass over `target` and the display layers' targets when `filter` routes, all loaded; its viewport the
  *  `width × height` the image draws in, set once for every pool. */

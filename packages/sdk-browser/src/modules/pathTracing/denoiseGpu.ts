@@ -1,3 +1,4 @@
+import { storageTexture } from '../../gpu/core/storageTexture.ts'
 import { DN_FINGERPRINT_BYTES } from './denoiseResolveWgsl.ts'
 import { destroyAll } from '../../gpu/core/errorScope.ts'
 import { DN_MIPS, DN_SLICES, denoiseMips } from './denoiseParams.ts'
@@ -177,54 +178,22 @@ export class DenoiseGpu {
     this.key = denoiseKey(size, needs)
     this.needs = needs
     const [width, height] = size
-    const usage =
-      GPUTextureUsage.TEXTURE_BINDING |
-      GPUTextureUsage.STORAGE_BINDING |
-      GPUTextureUsage.COPY_SRC |
-      GPUTextureUsage.COPY_DST
-    const texture = (
-      label: string,
-      format: GPUTextureFormat,
-      mips = 1,
-      layers = 1,
-      w = width,
-      h = height,
-    ) => {
-      const made = device.createTexture({
-        label: `Trillion3D path tracer denoiser ${label}`,
-        size: [w, h, layers],
-        format,
-        mipLevelCount: mips,
-        usage,
-      })
-      this.made.push(made)
-      return made
-    }
-    const buffer = (label: string, bytes: number, usage: GPUBufferUsageFlags) => {
-      const made = device.createBuffer({
-        label: `Trillion3D path tracer denoiser ${label}`,
-        size: Math.max(16, bytes),
-        usage,
-      })
-      this.made.push(made)
-      return made
-    }
     const storage = GPUBufferUsage.STORAGE
     this.varianceMaps = [
-      buffer('variance 0', width * height * DN_FINGERPRINT_BYTES, storage),
-      buffer('variance 1', width * height * DN_FINGERPRINT_BYTES, storage),
+      this.buffer('variance 0', width * height * DN_FINGERPRINT_BYTES, storage),
+      this.buffer('variance 1', width * height * DN_FINGERPRINT_BYTES, storage),
     ]
-    this.varianceTexture = texture('variance', F32)
-    this.scratch = texture('spatial scratch', F32)
+    this.varianceTexture = this.texture('variance', F32)
+    this.scratch = this.texture('spatial scratch', F32)
     this.frames = Array.from({ length: needs.temporal ? 3 : 2 }, (_, at) =>
-      texture(`image ${at}`, F32),
+      this.texture(`image ${at}`, F32),
     )
-    this.empty = texture('empty', F32, 1, 1, 1, 1)
+    this.empty = this.texture('empty', F32, 1, 1, 1, 1)
     this.history = needs.feature
       ? {
-          radiance: texture('last radiance', F32),
-          albedo: texture('last albedo', H16),
-          normal: texture('last normal', H16),
+          radiance: this.texture('last radiance', F32),
+          albedo: this.texture('last albedo', H16),
+          normal: this.texture('last normal', H16),
         }
       : undefined
     this.varianceView = this.varianceTexture.createView()
@@ -243,34 +212,71 @@ export class DenoiseGpu {
       albedo: { texture: this.history.albedo },
       normal: { texture: this.history.normal },
     }
-    this.view = buffer('views', 32, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST)
+    this.view = this.buffer('views', 32, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST)
     const mips = denoiseMips(size)
     this.slotBytes = slotBytesOf(device)
     const motionOn = needs.temporal && mips === DN_MIPS
     this.slots = SLOTS_FIXED + (motionOn ? SLOTS_PER_PATCH * needs.patches : 0)
     this.words = new ArrayBuffer(this.slots * this.slotBytes)
-    this.params = buffer(
+    this.params = this.buffer(
       'parameters',
       this.slots * this.slotBytes,
       GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     )
-    this.motion = motionOn
-      ? withViews({
-          offsets: texture('motion', F32, mips),
-          merged: texture('merged motion', F32, mips),
-          own: texture('own motion', F32, mips),
-          older: texture('older pyramid', F32, mips),
-          newer: texture('newer pyramid', F32, mips),
-          distances: texture('distances', F32, mips, DN_SLICES),
-          blur: texture('blur', F32, mips),
-          reject: texture('rejection', F32),
-          sums: Array.from({ length: Math.min(needs.patches - 1, 2) }, (_, at) =>
-            texture(`patch sum ${at}`, F32),
-          ),
-          fusedOlder: needs.fusion ? texture('fused older', F32) : undefined,
-          fusedNewer: needs.fusion ? texture('fused newer', F32) : undefined,
-        })
-      : undefined
+    this.motion = motionOn ? this.motionTextures(mips, needs) : undefined
+  }
+
+  /** The motion's textures at `mips` levels, with their views. */
+  private motionTextures(mips: number, needs: DenoiseNeeds) {
+    return withViews({
+      offsets: this.texture('motion', F32, mips),
+      merged: this.texture('merged motion', F32, mips),
+      own: this.texture('own motion', F32, mips),
+      older: this.texture('older pyramid', F32, mips),
+      newer: this.texture('newer pyramid', F32, mips),
+      distances: this.texture('distances', F32, mips, DN_SLICES),
+      blur: this.texture('blur', F32, mips),
+      reject: this.texture('rejection', F32),
+      sums: Array.from({ length: Math.min(needs.patches - 1, 2) }, (_, at) =>
+        this.texture(`patch sum ${at}`, F32),
+      ),
+      fusedOlder: needs.fusion ? this.texture('fused older', F32) : undefined,
+      fusedNewer: needs.fusion ? this.texture('fused newer', F32) : undefined,
+    })
+  }
+
+  /** A storage texture of the denoiser, of the view's size unless told, kept to be let go. */
+  private texture(
+    label: string,
+    format: GPUTextureFormat,
+    mips = 1,
+    layers = 1,
+    w = this.size[0],
+    h = this.size[1],
+  ) {
+    const made = storageTexture(
+      this.device,
+      `Trillion3D path tracer denoiser ${label}`,
+      [w, h, layers],
+      format,
+      {
+        also: GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST,
+        mips,
+      },
+    )
+    this.made.push(made)
+    return made
+  }
+
+  /** A buffer of the denoiser of `bytes` (sixteen at least), kept to be let go. */
+  private buffer(label: string, bytes: number, usage: GPUBufferUsageFlags) {
+    const made = this.device.createBuffer({
+      label: `Trillion3D path tracer denoiser ${label}`,
+      size: Math.max(16, bytes),
+      usage,
+    })
+    this.made.push(made)
+    return made
   }
 
   destroy() {

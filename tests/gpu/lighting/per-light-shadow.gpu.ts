@@ -32,21 +32,20 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import { loadPage, runOnDawn } from '../../kit/device/onDawn.ts'
+import { runPageOnDawn } from '../../kit/device/onDawn.ts'
 import { NOISE_LEVELS } from './perLightShadowReading.ts'
 
 /** Levels two images of hard shadows may differ by: the order of the sums, over the worlds' own noise. */
 const BOUND_LEVELS = 1 + NOISE_LEVELS
 
 test('a shadowed spot lit by its own draw is the image the one-pass projection draws', async () => {
-  const page = (await loadPage(
+  const read = await runPageOnDawn(
     resolve(import.meta.dirname, 'perLightShadowPage.ts'),
     'perLightShadow',
-  )) as typeof import('./perLightShadowPage.ts')
-  const pageErrors: string[] = []
-  const read = await runOnDawn(page.run, undefined, pageErrors)
+    (page: typeof import('./perLightShadowPage.ts')) => page.run(),
+    undefined,
+  )
   console.log(JSON.stringify(read))
-  assert.deepEqual([...(read.errors ?? []), ...pageErrors], [])
   // The shadow is there on both paths, and no pixel lies in one path's shadow alone: darkened past the threshold by one, left lit by
   // the other (`darkenedApartOf`). A pixel both darken, on either side of the threshold, is the light's term, held below.
   assert.ok(

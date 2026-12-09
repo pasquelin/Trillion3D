@@ -18,7 +18,11 @@ import {
   type ParticleEmitterSpec,
 } from '../../../../../sdk-core/src/modules/particles/emitter.ts'
 import { depthSortWgsl, SORT_STEP, SORTED_HEAD, SORTED_START } from './depthSortWgsl.ts'
-import { writtenBytes, lastWrittenTo } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import {
+  entryPointsSet,
+  lastWrittenTo,
+  writtenBytes,
+} from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { drawModules } from './moduleSet.ts'
 import { particleDrawShader } from './particlesWgsl.ts'
 import { DRAW, DRAW_FLOATS, writeDrawWords } from '../drawWords.ts'
@@ -143,11 +147,7 @@ test('on the device a ribbon is ordered after the steps, by birth, and drawn fro
     { dispatches: 3 + 6, draws: 1 },
     'its plan, window and bound, its order',
   )
-  const pass = gpu.computePasses
-    .at(-1)!
-    .commands.flatMap(([name, [x]]) =>
-      name === 'setPipeline' ? [(x as { entryPoint: string }).entryPoint] : [],
-    )
+  const pass = entryPointsSet([gpu.computePasses.at(-1)!])
   assert.ok(!pass.includes('sortRange'), 'no range: an order by birth')
   const [drawIndirect] = gpu.passes.at(-1)!.commands.filter(([name]) => name === 'drawIndirect')
   assert.ok((drawIndirect[1][0] as GPUBuffer).label?.endsWith(' sorted'))

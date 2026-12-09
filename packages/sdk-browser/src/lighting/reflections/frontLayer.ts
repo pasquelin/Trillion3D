@@ -40,6 +40,7 @@
  * a texel and the history's 16 a pixel, a word a tile, `gridBytes`) once a transparent reflects, the
  * lobes target's once one carries a lobe.
  */
+import { storageTexture } from '../../gpu/core/storageTexture.ts'
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
 import { SURFACE_FORMATS, holds } from '../../materials/surface/surfaceBuffer.ts'
@@ -51,17 +52,11 @@ import { texelBytesOf } from '../../gpu/core/textureBytes.ts'
 import { HIZ_LEVEL0_FORMAT } from '../../visibility/hiz/gpu/level0.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { TRANSPARENT_FRONT_PASS } from '../../diagnostic/time/stage/passLabels.ts'
-import {
-  REFLECTION_GRID_FORMAT,
-  createKernelTexture,
-  createReflectionGrids,
-  gridBytes,
-  resolvedBytes,
-} from './grids.ts'
+import { REFLECTION_GRID_FORMAT, createReflectionGrids, gridBytes, resolvedBytes } from './grids.ts'
 import { storageTextureLayout } from '../../gpu/core/computeBindings.ts'
 import { arrayView, layerView } from '../../gpu/core/textureViews.ts'
 import { createFrontTiles, frontTileBytes, type FrontTiles } from './frontTiles.ts'
-import { clearedAttachment } from '../deferred/fullscreen.ts'
+import { clearedAttachment } from '../../gpu/core/passTargets.ts'
 
 /** The format of the front's traced radiance: the base's and the coat's words, then the bits of the front pass's depth at the pixel (`z`, written by
  *  the last pass, which the forward programs match a fragment's depth against: the front depth needs no texture of its own in their group), a word spare. */
@@ -98,7 +93,7 @@ const LABEL = 'Trillion3D reflection front layer'
 
 /** The traced radiance's texture at `size`: written by the accumulation, read by the forward programs; labelled apart from the layer's history, which has its format. */
 const createFrontTraced = (device: GPUDevice, size: GPUExtent3D) =>
-  createKernelTexture(device, `${LABEL} traced`, size, FRONT_TRACED_FORMAT)
+  storageTexture(device, `${LABEL} traced`, size, FRONT_TRACED_FORMAT)
 
 /** Bytes of the front layer of a view at `width × height` as it is made: its depth and flags at that
  *  size where the scene has `blends`, a texel without; its normals, grids, radiance and lobes a texel. */
@@ -257,7 +252,7 @@ function growFrontHeld(
         createFrontTraced(device, [tracedSize.width, tracedSize.height]),
       )
     if (!held.resolved) {
-      held.resolved = createKernelTexture(device, LABEL, [width, height], REFLECTION_GRID_FORMAT)
+      held.resolved = storageTexture(device, LABEL, [width, height], REFLECTION_GRID_FORMAT)
       views.resolved = held.resolved.createView()
       bytes.targetBytes += resolvedBytes(width, height)
     }

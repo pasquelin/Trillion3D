@@ -11,11 +11,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import {
-  runPageProof,
-  assertSoundProof,
-  type PageProofResult,
-} from '../../kit/device/enginePageProof.ts'
+import { type PageProofResult, soundPageProof } from '../../kit/device/enginePageProof.ts'
 import { linearToSrgb8, srgbToLinear } from '../../../packages/math/src/color/color.ts'
 import { BACKGROUND, CASES, GROUND, WATER, type WaterCase } from './waterPassCases.ts'
 
@@ -65,12 +61,11 @@ const EXPECTED = Object.fromEntries(CASES.map((kase) => [kase.name, composed(kas
 const TOLERANCE = 3
 
 test('the water pass composes the predicted image and holds it', async () => {
-  const result = (await runPageProof(
+  const result = (await soundPageProof(
     resolve(import.meta.dirname, 'waterPassPage.ts'),
     'waterPass',
     'run',
   )) as Result
-  assertSoundProof(result)
   const cases = result.cases ?? []
   assert.equal(cases.length, 4, 'four cases')
   for (const c of cases) {

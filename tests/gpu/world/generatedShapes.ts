@@ -5,7 +5,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { compileModel, type CompileOptions } from '../../kit/device/renderHarness.ts'
 import { measureOutput } from '../../../bench/core/paths.ts'
-import { bufferPacker } from '../../../scripts/dev/fixtures/gltf.ts'
+import { bufferPacker, shapeMeshes } from '../../../scripts/dev/fixtures/gltf.ts'
 import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 import { PI, TAU } from '../../../packages/math/src/constants.ts'
 import { appendAll, maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
@@ -167,15 +167,10 @@ export function quad(c: Vec[], n: Vec, shape: Shape = { positions: [], normals: 
 /** The glTF buffer views and accessors of `shapes`, and one mesh of one primitive for each, wearing the material of its rank. */
 function packShapes(shapes: Shape[]) {
   const { views, accessors, chunks, accessor, byteLength } = bufferPacker(0)
-  const meshes = shapes.map((shape, material) => ({
-    primitives: [
-      {
-        attributes: { POSITION: accessor(shape.positions, 3), NORMAL: accessor(shape.normals, 3) },
-        indices: accessor(shape.indices, 1),
-        material,
-      },
-    ],
-  }))
+  const meshes = shapeMeshes(
+    accessor,
+    shapes.map((shape, material) => ({ material, shape })),
+  )
   return { views, accessors, chunks, byteLength, meshes }
 }
 

@@ -11,11 +11,11 @@ import {
   namedEntries,
 } from '../../gpu/core/computeBindings.ts'
 import { stageOver } from '../../gpu/core/computeStages.ts'
+import { loadOnlyUsage } from '../../gpu/core/loadOnlyTarget.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import type { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import { texelBytesOf } from '../../gpu/core/textureBytes.ts'
 import { entryOf } from '../../../../math/src/sequence/counts.ts'
-import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import {
   RESOLVE_BINDINGS,
   RESOLVE_LAYER_BINDINGS,
@@ -54,10 +54,7 @@ export const resolveTarget = (
   format: GPUTextureFormat,
   width: number,
   height: number,
-) => {
-  const usage = GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING
-  return keptView(device, kept, label, format, width, height, usage)
-}
+) => keptView(device, kept, label, format, width, height, loadOnlyUsage())
 
 /** The colour's bind group layout for a colour format. */
 const colourLayoutOf = (device: GPUDevice, colorFormat: GPUTextureFormat) =>
@@ -80,11 +77,7 @@ const dispatchResolve = (
   group: GPUBindGroup,
   size: DisplaySize,
 ) => {
-  if (!pipeline) return
-  const compute = steps.pass(pass)
-  compute.setPipeline(pipeline)
-  compute.setBindGroup(0, group)
-  compute.dispatchWorkgroups(ceilDiv(size.width, RESOLVE_TILE), ceilDiv(size.height, RESOLVE_TILE))
+  if (pipeline) steps.tiled(pass, pipeline, group, size.width, size.height, RESOLVE_TILE)
 }
 
 /**

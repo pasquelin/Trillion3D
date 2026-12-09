@@ -7,11 +7,7 @@ import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts
 import { BACKEND } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { sessionHandle } from '../../../gpu/core/sessionHandle.ts'
 import { startVoxelKernel } from './voxelKernel.ts'
-
-/** A few turns of the event loop: a compile asked has landed. */
-async function turns() {
-  for (let turn = 0; turn < 5; turn++) await new Promise(setImmediate)
-}
+import { turns } from '../../../../../../tests/kit/turns.ts'
 
 test('two sessions on one device compile the distance-field kernel once', async () => {
   const gpu = fakeDevice({ ...BACKEND, asyncPipelines: true })
@@ -19,10 +15,10 @@ test('two sessions on one device compile the distance-field kernel once', async 
     gpu.computePipelines.filter(({ label }) => label?.includes('distance field kernel')).length
   const first = sessionHandle(gpu.device, '@t3d:1')
   startVoxelKernel(first.device)
-  await turns()
+  await turns(5)
   assert.equal(kernels(), 1, 'the first session compiles it')
   first.release()
   startVoxelKernel(sessionHandle(gpu.device, '@t3d:2').device)
-  await turns()
+  await turns(5)
   assert.equal(kernels(), 1, 'the next one finds it made')
 })

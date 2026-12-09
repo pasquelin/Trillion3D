@@ -11,6 +11,7 @@ import { retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { DISPLAY_FORMAT } from '../../../scene/targetFormats.ts'
 import { preparedPipeline } from '../../deferred/fullscreen.ts'
+import { loadedColourTarget } from '../../../gpu/core/passTargets.ts'
 import {
   surfaceHitImprintsEntries,
   surfaceHitImprintsLayoutEntries,
@@ -158,15 +159,9 @@ interface ImprintKept {
 
 /** The passes of the view: their descriptors, the preview's attachment rewritten at each image. */
 const PICK_PASS: GPUComputePassDescriptor = { label: LABEL }
-const previewAttachment: GPURenderPassColorAttachment = {
-  view: undefined as unknown as GPUTextureView,
-  loadOp: 'load',
-  storeOp: 'store',
-}
-const PREVIEW_PASS: GPURenderPassDescriptor = {
-  label: `${LABEL} preview`,
-  colorAttachments: [previewAttachment],
-}
+const { target: previewAttachment, descriptor: PREVIEW_PASS } = loadedColourTarget(
+  `${LABEL} preview`,
+)
 
 /** Draws the preview of the imprint's layer `kept.previewed` names, with `draw`, over the bottom left
  *  of `target` (`size` pixels). */

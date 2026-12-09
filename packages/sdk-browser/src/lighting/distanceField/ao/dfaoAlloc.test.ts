@@ -17,6 +17,7 @@ import { encodeFieldSkyOcclusion, type DfaoInputs } from './frame.ts'
 import type { DfaoState } from './state.ts'
 import type { DfaoImage } from './params.ts'
 import { textureView } from './textureView.fixture.ts'
+import { idleEncoder } from '../../../../../../tests/kit/fakeDevice/fakeStandIns.ts'
 
 // An image of the field-sky occlusion — the global field's cones and the meshes' own, their
 // tiles listed, the history and the pack — is encoded allocating nothing once its view and groups
@@ -75,27 +76,6 @@ function inputsOf(device: GPUDevice): DfaoInputs {
     distances: { object: 100, global: 1000 },
     historyCut: false,
   }
-}
-
-/** An encoder whose passes do nothing. */
-function idleEncoder() {
-  const pass = {
-    setPipeline() {},
-    setBindGroup() {},
-    dispatchWorkgroups() {},
-    dispatchWorkgroupsIndirect() {},
-    setViewport() {},
-    setVertexBuffer() {},
-    setIndexBuffer() {},
-    drawIndexedIndirect() {},
-    drawIndirect() {},
-    end() {},
-  }
-  return {
-    beginComputePass: () => pass,
-    beginRenderPass: () => pass,
-    clearBuffer() {},
-  } as unknown as GPUCommandEncoder
 }
 
 test('an image of the field-sky occlusion is encoded allocating nothing once its view and groups stand', async () => {

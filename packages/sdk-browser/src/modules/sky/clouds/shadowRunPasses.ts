@@ -1,7 +1,7 @@
+import { storageTexture } from '../../../gpu/core/storageTexture.ts'
 import { AIR_BINDING } from '../../../lighting/atmosphere/binding.ts'
 import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
-import { loadOnlyUsage } from '../../../gpu/core/loadOnlyTarget.ts'
 import { cloudShadowDispatch, type createCloudShadowPasses } from './shadow.ts'
 import { createCloudShadowHistory, type CloudShadowHistory } from './shadowHistory.ts'
 import {
@@ -214,7 +214,7 @@ export function createCloudShadowSlots(device: GPUDevice) {
       if (held?.key === key) return held
       release(k)
       const texture = (label: string, size: Size) =>
-        device.createTexture({ label, size, format: CLOUD_SHADOW_FORMAT, usage: loadOnlyUsage() })
+        storageTexture(device, label, size, CLOUD_SHADOW_FORMAT)
       const textures = sizes.map((size, i) => texture(`Trillion3D cloud shadow ${k}.${i}`, size))
       const whole = filtered
         ? [textures[1], texture(`Trillion3D cloud shadow ${k}.past`, sizes[1])]

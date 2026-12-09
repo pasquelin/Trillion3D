@@ -14,6 +14,7 @@ import { drawingWorld, framed } from './drawingWorld.fixture.ts'
 import { fakePage } from './fakePage.fixture.ts'
 import { HIDDEN_RELEASE_MS } from './pageLeave.ts'
 import { sessionOf, worldPartsOf } from './session.ts'
+import { warningsAbout } from '../../../../../tests/kit/assert/warnings.ts'
 
 /** A millisecond of the test's wait: what an opening runs meanwhile. */
 const pause = () => new Promise((next) => setTimeout(next, 1))
@@ -64,11 +65,9 @@ test('a world told not to draw says nothing of the frames it does not draw; one 
   const told = heardWorld(t).world
   heardWorld(t)
   told.drawing = false
-  const warned = t.mock.method(console, 'warn', () => {})
+  const warned = warningsAbout(t, 'no frame drawn')
   t.mock.timers.tick(60_000) // past the first frame's watch, both scenes holding a box
-  const said = warned.mock.calls
-    .map(({ arguments: [text] }) => String(text))
-    .filter((text) => text.includes('no frame drawn'))
+  const said = warned()
   assert.equal(said.length, 1, `the world that draws alone says it: ${said.join(' | ')}`)
 })
 

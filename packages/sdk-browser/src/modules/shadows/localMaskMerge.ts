@@ -1,3 +1,4 @@
+import { storageTexture } from '../../gpu/core/storageTexture.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { perViewLayers, type LayerRoom } from '../../gpu/core/layerRoom.ts'
@@ -6,6 +7,7 @@ import { arrayView, layerView } from '../../gpu/core/textureViews.ts'
 import { CAPSULE_BLENDS } from './bodyShadows/frame.ts'
 import type { SelfShadowRect } from './firstPerson/selfShadowWindow.ts'
 import { fullscreenDescriptor, preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { loadedColourTarget } from '../../gpu/core/passTargets.ts'
 import { viewKey } from '../../frame/backend/state/viewKey.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
 
@@ -37,84 +39,15 @@ export interface LocalMaskLayers extends LayerRoom {
  * keeps the minimum of that and what the mask holds, over a rectangle.
  */
 export function localMaskMerge(spec: LocalMaskMergeSpec) {
-  const shader = oncePerDevice((device: GPUDevice) => {
-    const entries: GPUBindGroupLayoutEntry[] = [
-      {
-        binding: 0,
-        visibility: GPUShaderStage.FRAGMENT,
-        texture: { sampleType: 'unfilterable-float' },
-      },
-    ]
-    if (spec.flagsBinding !== undefined)
-      entries.push({
-        binding: spec.flagsBinding,
-        visibility: GPUShaderStage.FRAGMENT,
-        texture: { sampleType: 'uint' },
-      })
-    return {
-      layout: device.createBindGroupLayout({ label: spec.label, entries }),
-      module: spec.module(device),
-    }
-  })
-  const pipelineOf = oncePerDeviceKey((device: GPUDevice, format: LocalMaskFormat) => {
-    const { layout, module } = shader(device)
-    return preparedPipeline(
-      device,
-      fullscreenDescriptor(
-        device,
-        module,
-        layout,
-        spec.entry,
-        [{ format, blend: CAPSULE_BLENDS.attenuation }],
-        `${spec.label} ${format}`,
-      ),
-    ).ask()
-  })
+  const shader = mergeShader(spec)
+  const pipelineOf = mergePipelines(spec, shader)
   /** The merge's bind group of each layer view (it goes with the layer), kept while the flags view it reads is the same. */
   const groups = new WeakMap<GPUTextureView, { flags?: GPUTextureView; bind: GPUBindGroup }>()
-  const attachment: GPURenderPassColorAttachment = {
-    view: undefined as never,
-    loadOp: 'load',
-    storeOp: 'store',
-  }
   // Its target is the last session's between two merges: put back at every close.
-  const passDescriptor: GPURenderPassDescriptor = frameRecord({
-    label: spec.passLabel,
-    colorAttachments: [attachment],
-  })
-
-  const layersOf = (
-    device: GPUDevice,
-    label: string,
-    width: number,
-    height: number,
-    count: number,
-  ) => {
-    const texture = device.createTexture({
-      label,
-      size: [width, height, count],
-      format: 'r32float',
-      usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-    })
-    return {
-      texture,
-      storage: arrayView(texture),
-      layers: Array.from({ length: count }, (_, layer) => layerView(texture, layer)),
-    }
-  }
-  const hitsLabel = `${spec.label} hits`
-
-  const views = perViewLayers<LocalMaskLayers>({
-    make: (room, hits, device, width, height) => ({
-      ...layersOf(device, spec.label, width, height, room),
-      ...(hits && { hits: layersOf(device, hitsLabel, width, height, room) }),
-    }),
-    lacks: (have, hits) => hits !== !!have.hits,
-    retire(old, replaced) {
-      retire(old.device, old.texture, replaced)
-      if (old.hits) retire(old.device, old.hits.texture, replaced)
-    },
-  })
+  const { target: attachment, descriptor: passDescriptor } = frameRecord(
+    loadedColourTarget(spec.passLabel),
+  )
+  const views = maskLayerViews(spec)
   const release = (gpu: { viewKey?: object }, replaced = false) =>
     views.release(viewKey(gpu), replaced)
   /** Image `frame` is over: the keeping window folds it where no `layersFor` did. */
@@ -162,4 +95,71 @@ export function localMaskMerge(spec: LocalMaskMergeSpec) {
   }
 
   return { release, keep, layersFor, merge }
+}
+
+/** The merge's group layout, a layer and the spec's flags if it names them, and its fragment module, made once a device. */
+function mergeShader(spec: LocalMaskMergeSpec) {
+  return oncePerDevice((device: GPUDevice) => {
+    const entries: GPUBindGroupLayoutEntry[] = [
+      {
+        binding: 0,
+        visibility: GPUShaderStage.FRAGMENT,
+        texture: { sampleType: 'unfilterable-float' },
+      },
+    ]
+    if (spec.flagsBinding !== undefined)
+      entries.push({
+        binding: spec.flagsBinding,
+        visibility: GPUShaderStage.FRAGMENT,
+        texture: { sampleType: 'uint' },
+      })
+    return {
+      layout: device.createBindGroupLayout({ label: spec.label, entries }),
+      module: spec.module(device),
+    }
+  })
+}
+
+/** The merge's pipeline of each mask format, its blend keeping the minimum of the shadow and the mask. */
+function mergePipelines(spec: LocalMaskMergeSpec, shader: ReturnType<typeof mergeShader>) {
+  return oncePerDeviceKey((device: GPUDevice, format: LocalMaskFormat) => {
+    const { layout, module } = shader(device)
+    return preparedPipeline(
+      device,
+      fullscreenDescriptor(
+        device,
+        module,
+        layout,
+        spec.entry,
+        [{ format, blend: CAPSULE_BLENDS.attenuation }],
+        `${spec.label} ${format}`,
+      ),
+    ).ask()
+  })
+}
+
+/** The layers of each view, with the blockers' distances where asked, retired when they are made again. */
+function maskLayerViews(spec: LocalMaskMergeSpec) {
+  const hitsLabel = `${spec.label} hits`
+  return perViewLayers<LocalMaskLayers>({
+    make: (room, hits, device, width, height) => ({
+      ...layersOf(device, spec.label, width, height, room),
+      ...(hits && { hits: layersOf(device, hitsLabel, width, height, room) }),
+    }),
+    lacks: (have, hits) => hits !== !!have.hits,
+    retire(old, replaced) {
+      retire(old.device, old.texture, replaced)
+      if (old.hits) retire(old.device, old.hits.texture, replaced)
+    },
+  })
+}
+
+/** `count` layers of `width` by `height`: the texture, its storage view and a view of each layer. */
+function layersOf(device: GPUDevice, label: string, width: number, height: number, count: number) {
+  const texture = storageTexture(device, label, [width, height, count], 'r32float')
+  return {
+    texture,
+    storage: arrayView(texture),
+    layers: Array.from({ length: count }, (_, layer) => layerView(texture, layer)),
+  }
 }

@@ -17,6 +17,7 @@ import { passSlot } from './waterCode.ts'
 import { litBlendPipelines } from '../../../blend/draw.ts'
 import { waterProgramsLanded } from './waterProgramSet.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import { pipelinesSetIn } from '../../../../../../tests/kit/fakeDevice/fakeStandIns.ts'
 
 /** What a program's landing tells: the count of the times the view was drawn again. */
 const landings = { told: 0, resourcesChanged: () => void landings.told++ }
@@ -61,15 +62,8 @@ test('a frame lists the tiles with the plain list while the subgroup one compile
     [stages.marks, stages.lists, stages.dispatch].map((stage) => stage.prepare()),
   ).then(() => (landed = true))
   while (!landed) await gpu.land()
-  const set: GPUComputePipeline[] = []
   const encoder = gpu.device.createCommandEncoder()
-  const begin = encoder.beginComputePass.bind(encoder)
-  encoder.beginComputePass = (descriptor) => {
-    const pass = begin(descriptor)
-    const setPipeline = pass.setPipeline.bind(pass)
-    pass.setPipeline = (pipeline) => (set.push(pipeline), setPipeline(pipeline))
-    return pass
-  }
+  const set = pipelinesSetIn<GPUComputePipeline>(encoder)
   const buffer = gpu.device.createBuffer({ size: 64, usage: 0x88 })
   const frame = {
     encoder,

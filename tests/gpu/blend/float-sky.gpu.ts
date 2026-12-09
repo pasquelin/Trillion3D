@@ -7,11 +7,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import {
-  assertSoundProof,
-  runPageProof,
-  type PageProofResult,
-} from '../../kit/device/enginePageProof.ts'
+import { type PageProofResult, soundPageProof } from '../../kit/device/enginePageProof.ts'
 import type { Image } from '../world/appendProof.ts'
 import { EXPOSURE, LIGHT } from './floatSkyPage.ts'
 import { assertNear as near, rgbAt, shownAt } from '../rgba.fixture.ts'
@@ -32,8 +28,7 @@ const seen = (rgb: readonly number[]) => shownAt(rgb, EXPOSURE)
 
 test('the editor’s float sky passes white to the exposure and the curve, rewritten in place by rows and whole', async () => {
   const page = resolve(import.meta.dirname, 'floatSkyPage.ts')
-  const result = (await runPageProof(page, 'floatSky')) as PageProofResult & { images: Images }
-  assertSoundProof(result)
+  const result = (await soundPageProof(page, 'floatSky')) as PageProofResult & { images: Images }
   const { images } = result
   const report = Object.entries(images).map(([name, image]) => [name, first(image), last(image)])
   console.log(JSON.stringify(report))

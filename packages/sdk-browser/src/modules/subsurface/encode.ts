@@ -6,11 +6,11 @@ import type { SubsurfaceImage } from './params.ts'
 import type { ShapePipelines as Pipelines } from './pipelines.ts'
 import type { SubsurfaceView } from './view.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
+import { loadedColourTarget } from '../../gpu/core/passTargets.ts'
 
 const PASS: GPUComputePassDescriptor = { label: SUBSURFACE_PASS }
 /** The tile draws' descriptor, held: the target they draw into is rewritten in place. */
-const drawTarget = frameRecord({ loadOp: 'load', storeOp: 'store' } as GPURenderPassColorAttachment)
-const DRAW: GPURenderPassDescriptor = { label: SUBSURFACE_PASS, colorAttachments: [drawTarget] }
+const { target: drawTarget, descriptor: DRAW } = frameRecord(loadedColourTarget(SUBSURFACE_PASS))
 
 /** A kernel's stage, its pipeline once compiled. */
 type Stage = { get(): GPUComputePipeline | undefined }

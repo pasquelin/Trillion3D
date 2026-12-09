@@ -8,13 +8,9 @@ import assert from 'node:assert/strict'
 import { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import { gatedDevice, tellingGate } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import {
-  noteFirstImage,
-  pipelinesCompiling,
-  swapsSettled,
-} from '../../lighting/deferred/compileLedger.ts'
+import { noteFirstImage, swapsSettled } from '../../lighting/deferred/compileLedger.ts'
+import { firstImageWaits, swappedAfterFirstImage } from '../../lighting/deferred/swapIn.fixture.ts'
 import { createFogStandIns } from '../../lighting/fog/read.ts'
-import { CAUSE } from '../../diagnostic/why/names.ts'
 import { createFogVolumeGpu } from './gpu.ts'
 import { localCullOf } from './localCull.ts'
 import { localSkyOf } from './localSky.ts'
@@ -35,19 +31,13 @@ test("the volume's programs made after the session's first image hold no frame: 
   const none = createFogStandIns(device).read
   const volume = createFogVolumeGpu(device, (e) => failed.push(e), none, gate)
   // Was: every program asked at its making, the frames held on them.
-  assert.equal(pipelinesCompiling(device), false, 'no frame waits for them')
   assert.equal(volume.ready, false, 'compiling: the image builds no volume')
-  assert.ok(swapsSettled(device), "a page's read waits for them")
-  for (let tries = 0; tries < 5 && !volume.ready; tries++) await land()
-  await land()
-  assert.equal(volume.ready, true, 'landed: the volume is built')
-  assert.deepEqual(failed, [])
-  assert.ok(told.length > 0, 'their landing draws the view again')
-  assert.ok(
-    told.every((cause) => cause === CAUSE.programLanded),
-    'told as programs landed',
-  )
-  assert.equal(swapsSettled(device), undefined, 'nothing left for a read to wait for')
+  await swappedAfterFirstImage(device, told, async () => {
+    for (let tries = 0; tries < 5 && !volume.ready; tries++) await land()
+    await land()
+    assert.equal(volume.ready, true, 'landed: the volume is built')
+    assert.deepEqual(failed, [])
+  })
 })
 
 test("the session's first image waits for the volume's programs", async () => {
@@ -55,10 +45,9 @@ test("the session's first image waits for the volume's programs", async () => {
   const gate = tellingGate()
   const { told } = gate
   const volume = createFogVolumeGpu(device, () => {}, createFogStandIns(device).read, gate)
-  assert.equal(pipelinesCompiling(device), true, 'the first image is built with the volume')
-  for (let tries = 0; tries < 5 && !volume.ready; tries++) await land()
-  assert.equal(pipelinesCompiling(device), false)
-  assert.equal(told.length, 0, 'no image drew without them: nothing to draw again')
+  await firstImageWaits(device, told, async () => {
+    for (let tries = 0; tries < 5 && !volume.ready; tries++) await land()
+  })
 })
 
 test("the fog spheres' kernels made after the session's first image hold no frame: the spheres untiled and unlit by the sky until they land, a page's read waiting for them and their landing drawing the view again", async () => {
@@ -74,18 +63,14 @@ test("the fog spheres' kernels made after the session's first image hold no fram
   // Compiling, the sky's term is written into nothing: the run returns before it reads a buffer.
   const steps = new ComputeRun().begin(device.createCommandEncoder())
   sky.encode(steps, gate, undefined as never, undefined as never)
-  assert.equal(pipelinesCompiling(device), false, 'no frame waits for them')
-  assert.ok(swapsSettled(device), "a page's read waits for them")
-  for (let tries = 0; tries < 5 && !cull.ready(gate); tries++) await land()
-  await land()
-  assert.equal(cull.ready(gate), true, 'landed: the spheres are tiled')
-  assert.deepEqual(failures, [])
-  assert.deepEqual(
-    told,
-    [CAUSE.programLanded, CAUSE.programLanded],
-    "the cull's and the sky's landing each draw the view again, once",
-  )
-  assert.equal(swapsSettled(device), undefined, 'nothing left for a read to wait for')
+  const landed = async () => {
+    for (let tries = 0; tries < 5 && !cull.ready(gate); tries++) await land()
+    await land()
+    assert.equal(cull.ready(gate), true, 'landed: the spheres are tiled')
+    assert.deepEqual(failures, [])
+  }
+  // The cull's and the sky's landing, each once.
+  await swappedAfterFirstImage(device, told, landed, 2)
 })
 
 /** A turn of the loop the compiles settle in. */

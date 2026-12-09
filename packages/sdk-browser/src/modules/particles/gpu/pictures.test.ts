@@ -21,12 +21,8 @@ import {
   NO_GATE,
   tellingGate,
 } from '../../../lighting/deferred/gatedDevice.fixture.ts'
-import {
-  noteFirstImage,
-  pipelinesCompiling,
-  swapsSettled,
-} from '../../../lighting/deferred/compileLedger.ts'
-import { CAUSE } from '../../../diagnostic/why/names.ts'
+import { noteFirstImage, pipelinesCompiling } from '../../../lighting/deferred/compileLedger.ts'
+import { swappedAfterFirstImage } from '../../../lighting/deferred/swapIn.fixture.ts'
 import { askParticles } from './webgpuParticleFrame.ts'
 import { writtenBytes, lastWrittenTo } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { DRAW } from '../drawWords.ts'
@@ -153,11 +149,7 @@ test("the levels' program compiling after the session's first image holds no fra
   const encoder = gpu.device.createCommandEncoder()
   const levelled = () => pictures.of(pictured, kept, encoder, gate)
   assert.equal(levelled(), undefined, 'compiling: its pool left out')
-  assert.equal(pipelinesCompiling(gpu.device), false, 'no frame waits for it')
-  const read = swapsSettled(gpu.device)
-  assert.ok(read, "a page's read waits for it")
-  await read
-  assert.deepEqual(told, [CAUSE.programLanded], 'its landing draws the view again, once')
+  await swappedAfterFirstImage(gpu.device, told, (read) => read, 1)
   assert.ok(levelled(), 'its levels drawn: its picture given')
   assert.equal(told.length, 1, 'a compiled program is only read')
   pictures.dispose()

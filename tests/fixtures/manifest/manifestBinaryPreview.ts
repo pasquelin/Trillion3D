@@ -42,3 +42,15 @@ export function hdrPreview(
     blocks: { bc7: [], astc: [], etc2: [] },
   }
 }
+/** A whole chain of `width` × `height` in the colour atlas, its `baked` finest levels filed past
+ *  its tail (none: the sidecar holds it whole), its levels drawn from `seed`. */
+export const bakedPreview = (
+  width: number,
+  height: number,
+  baked: number,
+  seed: number,
+): TexturePreview => ({
+  ...preview(0, width, height, seed),
+  firstLevel: baked,
+  bakedLevels: baked,
+})

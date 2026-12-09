@@ -7,8 +7,13 @@
 // that need it absent come first.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { draw, drawnNeverLoading, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
-import { preparationWaiting, readWaitsForCode } from '../../frame/slots/slotArrival.fixture.ts'
+import {
+  draw,
+  drawnNeverLoading,
+  servedFamily,
+  servedRun,
+} from '../../frame/slots/passSlot.fixture.ts'
+import { preparedOnArrival, readWaitsForCode } from '../../frame/slots/slotArrival.fixture.ts'
 import { tessellationWanted } from '../../visibility/tessellation/wanted.ts'
 import { swapsSettled } from '../../lighting/deferred/compileLedger.ts'
 import { displacedSession } from './displacedSession.fixture.ts'
@@ -29,7 +34,7 @@ test("a session whose scene displaces nothing asks none of the displacement's co
 test('a view that comes to hold a displaced surface draws it flat while the code is on its way, then tessellates', async () => {
   const served = servedFamily('displacement', code)
   const { session, displace, held, live } = displacedSession(false)
-  try {
+  await servedRun(served, session, async () => {
     await session.backend.prepare()
     displace()
     await readWaitsForCode(session, served, CODE, () => {
@@ -47,27 +52,19 @@ test('a view that comes to hold a displaced surface draws it flat while the code
     assert.equal(tessellationWanted(session.rt), true, 'the code arrived: the image tessellates')
     assert.ok(held(), 'the raster holds the instance')
     assert.ok(live() > 0, 'its buffers made')
-  } finally {
-    session.close()
-    served.restore()
-  }
+  })
 })
 
 test('a session whose scene holds a displaced surface waits at its preparation for the code, and its first image tessellates', async () => {
   const served = servedFamily('displacement', code)
   const { session, held } = displacedSession(true)
-  try {
-    const { preparing } = await preparationWaiting(session, CODE)
-    served.open()
-    await preparing
+  await servedRun(served, session, async () => {
+    await preparedOnArrival(session, served, CODE)
     await draw(session.backend, 1)
     assert.equal(
       held()?.asked.candidate,
       1024,
       'the instance made at the capacity the settings name',
     )
-  } finally {
-    session.close()
-    served.restore()
-  }
+  })
 })

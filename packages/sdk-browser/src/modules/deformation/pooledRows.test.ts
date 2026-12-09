@@ -7,7 +7,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { replayWrites } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { replayIntoCopies } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { WORKGROUP_THREADS } from '../../gpu/dispatch/grid.ts'
 import { ROW_WORDS } from '../../visibility/types.ts'
 import { PAGE_INFO } from '../../visibility/pageInfo.ts'
@@ -46,21 +46,16 @@ function twin() {
   const { device, buffers, writes } = fakeDevice()
   const copies = new Map<GPUBuffer, ArrayBuffer>()
   const upload = (list: DeformationOutput[], held?: PooledTable, base = 0) => {
-    const sent = writes.splice(0)
-    for (const write of sent) {
-      if (!copies.has(write.buffer)) copies.set(write.buffer, new ArrayBuffer(write.buffer.size))
-      replayWrites(copies.get(write.buffer)!, [write])
-    }
+    replayIntoCopies(copies, writes)
     return pooledDeformationRows(session, list).upload(device, base, blockOf, held)!
   }
   /** The rows the last upload wrote, as the runs of its writes, and the first vertex of each row the
    *  GPU holds. */
   const read = (table: PooledTable) => {
-    const runs = writes.map(({ offset, data }) => [offset / rowBytes, data.byteLength / rowBytes])
-    for (const write of writes.splice(0)) {
-      if (!copies.has(write.buffer)) copies.set(write.buffer, new ArrayBuffer(write.buffer.size))
-      replayWrites(copies.get(write.buffer)!, [write])
-    }
+    const runs = replayIntoCopies(copies, writes).map(({ offset, data }) => [
+      offset / rowBytes,
+      data.byteLength / rowBytes,
+    ])
     const words = new Uint32Array(copies.get(table.table)!)
     const vertices = Array.from(
       { length: table.count },

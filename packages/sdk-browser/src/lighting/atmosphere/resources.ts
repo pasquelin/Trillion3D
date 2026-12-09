@@ -11,18 +11,14 @@ import { volumesBytes } from './separatedWgsl.ts'
 import { AIR_PROGRAM_MAKERS, type AirProgramName } from './shaders.ts'
 import { HAZE_VOLUME_FORMAT, type AirShape } from './shape.ts'
 import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
+import { storageTexture } from '../../gpu/core/storageTexture.ts'
 
 /** The tables the air's passes build, each a storage texture with its view, and the sampler they
  *  are read through. The transmittance table is four bytes a texel where the shape asks for the
  *  small format; the others four half floats. */
 function createAirTables(device: GPUDevice, shape: AirShape) {
   const texture = (label: string, width: number, height: number, format: GPUTextureFormat) => {
-    const made = device.createTexture({
-      label,
-      size: { width, height },
-      format,
-      usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-    })
+    const made = storageTexture(device, label, { width, height }, format)
     return { made, view: made.createView() }
   }
   const { transmittance, multiScatter, skyView } = shape
@@ -159,13 +155,13 @@ export function createAirResources(
   // The haze's volume as a 3D texture: what the haze pass writes beside the light buffer's region and
   // the fog pass samples (`HAZE_VOLUME_FORMAT`).
   const { aerial } = shape
-  const hazeTexture = device.createTexture({
-    label: 'Trillion3D air haze volume',
-    dimension: '3d',
-    size: { width: aerial.width, height: aerial.width, depthOrArrayLayers: aerial.slices },
-    format: HAZE_VOLUME_FORMAT,
-    usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-  })
+  const hazeTexture = storageTexture(
+    device,
+    'Trillion3D air haze volume',
+    { width: aerial.width, height: aerial.width, depthOrArrayLayers: aerial.slices },
+    HAZE_VOLUME_FORMAT,
+    { dimension: '3d' },
+  )
   const frameBuffer = uniformBuffer(device, 'Trillion3D air frame', FRAME_FLOATS * 4)
   const pass = createAirPasses(device, shape, failed)
   const volumes = lazyVolumes(device, shape)

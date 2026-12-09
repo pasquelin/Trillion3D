@@ -10,7 +10,7 @@ import test from 'node:test'
 import {
   MAIN_KEY,
   addSide,
-  openGrid,
+  onGrid,
   removeSide,
   sideKey,
   type Grid,
@@ -25,8 +25,8 @@ import { TWO_HALVES, gridDevice, judgePool } from './restGridPool.fixture.ts'
 import { MEMBERS, SUN, backCamera, gridScene, memberOf } from './restGridScenes.fixture.ts'
 
 /** The world every layout opens on: the floor, the caster, a member behind the main view. */
-const opened = () =>
-  openGrid(gridScene([MEMBERS.floor(), MEMBERS.caster(), MEMBERS.behind()]), { lights: [SUN] })
+const onOpened = (play: (grid: Grid) => Promise<void>) =>
+  onGrid(gridScene([MEMBERS.floor(), MEMBERS.caster(), MEMBERS.behind()]), { lights: [SUN] }, play)
 
 /** A camera write, as a page writes one. */
 const nudged = (side: { camera: GridSide['camera'] }, x: number) => () => {
@@ -47,8 +47,7 @@ const LAYOUTS: Record<string, { side: Parameters<typeof addSide>[1]; seeCaster: 
  *  stands, the main camera moved, the page view's camera moved, the member behind moved. */
 async function layoutRows(rows: GridRow[], name: string) {
   const { side: options, seeCaster } = LAYOUTS[name]
-  const grid = await opened()
-  try {
+  await onOpened(async (grid) => {
     const side = await addSide(grid, options)
     await openedRow(rows, grid, `${name}: opened, clock standing`)
     await clockRow(rows, grid, `${name}: clock running, nothing in view reads it`)
@@ -66,9 +65,7 @@ async function layoutRows(rows: GridRow[], name: string) {
     const move = () => (behind.x += 0.1)
     // A scene change no view may show: a view drawn for it is listed with what it paid.
     await changeRow(rows, grid, `${name}: the member behind the main view moved`, move, seeBehind)
-  } finally {
-    await grid.engine.dispose()
-  }
+  })
 }
 
 /** A page view's life in a world at rest, the main view drawing nothing for any of it. */
@@ -105,9 +102,8 @@ const SMALL_POOL = { shadowMaxPoolPages: 1 }
 async function smallPoolRows(rows: GridRow[]) {
   const scene = gridScene([MEMBERS.floor(), MEMBERS.caster(), MEMBERS.behind()])
   const pool = gridDevice(scene, TWO_HALVES)
-  const grid = await openGrid(scene, { lights: [SUN], settings: SMALL_POOL, device: pool })
-  const name = "the smallest pool (its feedback the device double's, on a model of the asks)"
-  try {
+  await onGrid(scene, { lights: [SUN], settings: SMALL_POOL, device: pool }, async (grid) => {
+    const name = "the smallest pool (its feedback the device double's, on a model of the asks)"
     await openedRow(rows, grid, `${name}: one view opened, its shadows under the load`)
     const id = `${name}: a page view on the other half added, the two views' shadows past the pool`
     let from = 0
@@ -124,22 +120,17 @@ async function smallPoolRows(rows: GridRow[]) {
       },
       grid,
     )
-  } finally {
-    await grid.engine.dispose()
-  }
+  })
 }
 
 test('the rest grid, R4: R1 to R3 hold with two views of two sizes, a parked view, a view on its own canvas and one looking elsewhere; a page view added, resized, parked and removed at rest; two views past the smallest pool rest, the resolution bias stepping once', async (t) => {
   gridTest(t)
   const rows: GridRow[] = []
   for (const name of Object.keys(LAYOUTS)) await layoutRows(rows, name)
-  const grid = await opened()
-  try {
+  await onOpened(async (grid) => {
     await openedRow(rows, grid, 'one view: opened, clock standing')
     await lifeRows(rows, grid)
-  } finally {
-    await grid.engine.dispose()
-  }
+  })
   await smallPoolRows(rows)
   assertGrid('restGridViews: R4, views', rows)
 })

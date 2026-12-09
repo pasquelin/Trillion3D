@@ -1,3 +1,4 @@
+import { storageTexture } from '../../../gpu/core/storageTexture.ts'
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import type { ViewProbeSettings } from '../../../../../sdk-core/src/bounce/viewProbeOptions.ts'
@@ -113,15 +114,15 @@ function newFieldOcclusion(
     'Trillion3D diffuse grid occlusion parameters',
     VIEW_PROBE_PARAMS_BYTES,
   )
-  const texture = device.createTexture({
-    label: 'Trillion3D diffuse grid occlusion',
-    size: [
+  const texture = storageTexture(
+    device,
+    'Trillion3D diffuse grid occlusion',
+    [
       ceilDiv(size[0], settings.occlusionDownsample),
       ceilDiv(size[1], settings.occlusionDownsample),
     ],
-    format: settings.bentNormal ? F.bentOcclusion : F.occlusion,
-    usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-  })
+    settings.bentNormal ? F.bentOcclusion : F.occlusion,
+  )
   const view = texture.createView()
   const run: FieldOcclusion = {
     width: size[0],

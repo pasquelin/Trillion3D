@@ -195,7 +195,6 @@ export function followedWorld<S extends Opened>(
  *  stand-in, `standInWorld`) follow it, no other module's release; the start asks an image. */
 export function wordFollowed(t: TestContext, name: FilledModule) {
   const { world, told } = standInWorld(t)
-  t.after(() => world.dispose())
   const said = told.said.length
   world.modules.set(name, false)
   assert.deepEqual(told.said.slice(said), [name], 'the stop followed, nothing else')
@@ -209,7 +208,6 @@ export function wordFollowed(t: TestContext, name: FilledModule) {
  *  nothing follows it once and is asked no image. */
 export function openedOffFollowed(t: TestContext, name: FilledModule) {
   const { world, told, opened } = standInWorld(t, { open: false })
-  t.after(() => world.dispose())
   told.held = false
   const said = told.said.length
   world.modules.set(name, false)
@@ -223,7 +221,6 @@ export function openedOffFollowed(t: TestContext, name: FilledModule) {
  *  back what it holds of it, and asks it an image only where it held some. */
 export function stopAsksImageWhereHeld(t: TestContext, name: ModuleName) {
   const { world, told } = standInWorld(t)
-  t.after(() => world.dispose())
   world.modules.set(name, false)
   assert.deepEqual([told.released, told.frames], [1, 1], 'given back, and an image asked')
   world.modules.set(name, true)

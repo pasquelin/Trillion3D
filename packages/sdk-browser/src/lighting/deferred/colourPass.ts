@@ -12,7 +12,8 @@ import {
   UNLIT_SURFACE_ENTRY,
   UNLIT_SURFACE_WGSL,
 } from './colourPassWgsl.ts'
-import { clearedColourTarget, makeFullscreenPipeline } from './fullscreen.ts'
+import { makeFullscreenPipeline } from './fullscreen.ts'
+import { clearedColourTarget } from '../../gpu/core/passTargets.ts'
 import { TOON_DATA_FORMATS } from './tilePass.ts'
 import type { ToonDataViews } from './toonData.ts'
 import { colourLayoutEntries, unlitLayoutEntries } from './layoutEntries.ts'

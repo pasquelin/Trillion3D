@@ -9,6 +9,7 @@ import type { Object3D } from '../../../packages/sdk-core/src/world/object/objec
 import type { ChartEngine } from './chart.ts'
 import { ENGINE, headlessWorld, panelled } from './charts.fixture.ts'
 import { farDistrict } from './far-district.ts'
+import { pageLocation } from '../../../tests/kit/pageLocation.ts'
 import { compiledInPage } from '../../../packages/sdk-browser/src/session/world/sceneCache.fixture.ts'
 
 /** A headless world dressed by the far district with `engine`, its panel declared; `before` told
@@ -40,11 +41,7 @@ export async function figureCompile(t: TestContext, handed: (source: BrowserSour
   const compiled = await compiledInPage('skinned-figure')
   // The images decoded to stand-ins, and a page for the addresses read against it.
   decodingImages(t)
-  Object.defineProperty(globalThis, 'location', {
-    value: new URL(import.meta.url),
-    configurable: true,
-  })
-  t.after(() => Reflect.deleteProperty(globalThis, 'location'))
+  t.after(pageLocation(new URL(import.meta.url)))
   return {
     ...ENGINE,
     prepareInBrowser: (async (source: BrowserSource) => (

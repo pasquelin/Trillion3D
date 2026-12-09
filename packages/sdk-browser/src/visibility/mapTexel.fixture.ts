@@ -1,6 +1,7 @@
 // The texel rule the CPU oracles of texture sampling read by: the GPU samples, the engine has no twin.
 import { clamp, saturate } from '../../../math/src/scalar/reals.ts'
 import { floorMod } from '../../../math/src/scalar/reals.fixture.ts'
+import { affinePoint } from '../../../math/src/matrix/matrix3.fixture.ts'
 import type { Texture, WrapMode } from '../../../sdk-core/src/texture/contract.ts'
 import { uvTransformed } from '../../../sdk-core/src/texture/contract.ts'
 
@@ -22,9 +23,7 @@ export function mapTexel(
   v: number,
   transformed = uvTransformed(map.transform),
 ) {
-  const m = map.transform
-  const u2 = transformed ? m[0] * u + m[3] * v + m[6] : u,
-    v2 = transformed ? m[1] * u + m[4] * v + m[7] : v
+  const [u2 = u, v2 = v] = transformed ? affinePoint(map.transform, u, v) : []
   const x = wrapTexel(u2, image.width, map.wrapS),
     row = wrapTexel(v2, image.height, map.wrapT),
     y = map.flipY ? image.height - 1 - row : row

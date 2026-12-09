@@ -1,6 +1,7 @@
 import { OVER, TRANSMIT } from '../../materials/surface/materialBlending.ts'
 import { drawFullscreenTriangle } from '../../gpu/shader/fullscreenTriangle.ts'
 import { startedFullscreenPipeline } from '../deferred/fullscreen.ts'
+import { loadedColourTarget } from '../../gpu/core/passTargets.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import {
   cloudShadeResources,
@@ -104,15 +105,7 @@ export function createOpaqueHazeDraw(
   const pipeline = opaqueHazePipeline(device, program.code, layout, failed)
   let held: HeldHaze | undefined
   let bound: GPUBindGroup | undefined
-  const attachment: GPURenderPassColorAttachment = {
-    view: undefined as unknown as GPUTextureView,
-    loadOp: 'load',
-    storeOp: 'store',
-  }
-  const descriptor: GPURenderPassDescriptor = {
-    label: 'Trillion3D opaque haze',
-    colorAttachments: [attachment],
-  }
+  const { target: attachment, descriptor } = loadedColourTarget('Trillion3D opaque haze')
   return {
     /** Its pipeline, which the atmosphere's work swaps in with its others (`AtmosphereGpu.swapped`). */
     pipeline,

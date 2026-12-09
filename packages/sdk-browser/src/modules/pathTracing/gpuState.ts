@@ -1,3 +1,4 @@
+import { storageTexture } from '../../gpu/core/storageTexture.ts'
 import { clamp, clampLowWins } from '../../../../math/src/scalar/reals.ts'
 import { ceilDiv, nextPow2 } from '../../../../math/src/scalar/integers.ts'
 import { createCachedGroup } from '../../gpu/bind/cachedGroup.ts'
@@ -52,13 +53,6 @@ export interface PathTracingImages {
   readonly copies: readonly GPUTexelCopyTextureInfo[]
 }
 
-/** The usage of the accumulated images, read where the first view is made: no GPU global is read at load. */
-const storageTexture = () =>
-  GPUTextureUsage.TEXTURE_BINDING |
-  GPUTextureUsage.STORAGE_BINDING |
-  GPUTextureUsage.COPY_SRC |
-  GPUTextureUsage.COPY_DST
-
 /** The side of the tiles a view is traced in: `dispatchSize` (at least 64), less where the paths of a tile would not fit one storage binding (`PT_STATE_BYTES` each), a multiple of 8. */
 export function tileSideOf(device: GPUDevice, dispatchSize: number) {
   const bytes = Math.min(device.limits.maxStorageBufferBindingSize, device.limits.maxBufferSize)
@@ -112,12 +106,9 @@ function pathTracingMakers(
     kept,
     texture: (label: string, format: GPUTextureFormat, mips = 1, w = width, h = height) =>
       kept(
-        device.createTexture({
-          label: `Trillion3D path tracer ${label}`,
-          size: [w, h],
-          format,
-          mipLevelCount: mips,
-          usage: storageTexture(),
+        storageTexture(device, `Trillion3D path tracer ${label}`, [w, h], format, {
+          also: GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST,
+          mips,
         }),
       ),
     storage: (label: string, bytes: number) => buffer(label, bytes, GPUBufferUsage.STORAGE),
@@ -165,12 +156,12 @@ function imageSet(make: PathTracingMakers, parity: number, levels: number): Path
 
 /** The light grid's cells, `resolution` a side in three layers, which the finish of a bounce reads its lights from. */
 const lightGridCells = (device: GPUDevice, resolution: number) =>
-  device.createTexture({
-    label: 'Trillion3D path tracer light grid',
-    size: [resolution, resolution, 3],
-    format: PT_GRID_FORMAT,
-    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING,
-  })
+  storageTexture(
+    device,
+    'Trillion3D path tracer light grid',
+    [resolution, resolution, 3],
+    PT_GRID_FORMAT,
+  )
 
 /** The light grid's lists: room for `capacity` lights in each cell of a grid `resolution` a side in three layers, in rows of
  *  `PT_GRID_DATA_WIDTH`. */
@@ -380,12 +371,12 @@ export class PathTracingGpu {
     if (this.cloudMaps[0]?.width === side) return
     // The new images are made before the old ones go: a refusal of the budget leaves the old ones whole.
     const maps = [0, 1].map((at) =>
-      this.device.createTexture({
-        label: `Trillion3D path tracer cloud acceleration map ${at}`,
-        size: [side, side],
-        format: PT_CLOUD_MAP_FORMAT,
-        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING,
-      }),
+      storageTexture(
+        this.device,
+        `Trillion3D path tracer cloud acceleration map ${at}`,
+        [side, side],
+        PT_CLOUD_MAP_FORMAT,
+      ),
     )
     this.releaseCloudMap()
     this.cloudMaps = maps

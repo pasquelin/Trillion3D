@@ -50,7 +50,7 @@ test('a module linked to the core keeps every line in its place', () => {
 })
 
 test('the core is one chunk whichever families share its modules, and nothing warns', async (t) => {
-  const root = plantedTree(t, 't3d-fold-', {})
+  const root = plantedTree(t, 't3d-fold-')
   const [webgpu] = FAMILY_MODULES.webgpu,
     [physics] = FAMILY_MODULES.physics
   // The core holds `a` and `b`, each shared with one family; `c` is the two families' alone.

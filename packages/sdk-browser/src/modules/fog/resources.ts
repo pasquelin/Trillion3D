@@ -3,8 +3,11 @@ import { programSwapped, type LandingGate } from '../../lighting/deferred/compil
 import { heldBuffers } from '../../gpu/core/heldBuffers.ts'
 import { writeChanged } from '../../gpu/core/writeChanged.ts'
 import { uniformBlock } from '../../gpu/core/uniformBlock.ts'
-import { createHeldTextures, type AllocatedTextures } from '../../gpu/core/heldTextures.ts'
-import { textureRequest } from '../../gpu/core/textureRequest.ts'
+import {
+  createHeldTextures,
+  textureRequest,
+  type AllocatedTextures,
+} from '../../gpu/core/heldTextures.ts'
 import type { ResourceAllocator } from '../../gpu/core/resourceAllocator.ts'
 import { standInTexture } from '../../gpu/core/standIns.ts'
 import { madeTextureBytes } from '../../gpu/core/textureBytes.ts'

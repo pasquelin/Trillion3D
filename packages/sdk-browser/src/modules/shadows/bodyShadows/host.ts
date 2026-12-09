@@ -37,6 +37,7 @@ import {
 } from '../../../lighting/bodyShadows/shapes.ts'
 import { arrayView, eachLayerView } from '../../../gpu/core/textureViews.ts'
 import { frameRecord, type Written } from '../../../frame/frameRecord.ts'
+import { clearedColourTarget, loadedAttachment } from '../../../gpu/core/passTargets.ts'
 import { drawn } from '../../../lighting/bodyShadows/indirectRead.ts'
 import {
   capsuleCasts,
@@ -368,11 +369,7 @@ function drawSkyPass(
   return encodeCapsuleSkyShadows(h.state, rt.gpu.device!, encoder, job)
 }
 
-const layerTarget: GPURenderPassColorAttachment = frameRecord({
-  view: undefined as never,
-  loadOp: 'load',
-  storeOp: 'store',
-})
+const layerTarget = frameRecord(loadedAttachment())
 const maskTargets: GPUColorTargetState[] = [
   { format: PER_LIGHT_MASK_FORMAT, blend: CAPSULE_BLENDS.attenuation },
 ]
@@ -540,16 +537,9 @@ export const capsuleCastsDirect = (rt: WebgpuPagesRuntime) =>
   capsuleDirectOn(capsuleSettingsOf(rt)) && capsuleCasts(rt, 'direct') && capsuleSourcesPlanned(rt)
 
 const LAYER_FORMAT: GPUTextureFormat = 'r8unorm'
-const clearLayer: GPURenderPassColorAttachment = frameRecord({
-  view: undefined as never,
-  loadOp: 'clear',
-  storeOp: 'store',
-  clearValue: [1, 1, 1, 1],
-})
-const CLEAR_LAYER: GPURenderPassDescriptor = {
-  label: 'Trillion3D body shadows local layers',
-  colorAttachments: [clearLayer],
-}
+const { target: clearLayer, descriptor: CLEAR_LAYER } = frameRecord(
+  clearedColourTarget('Trillion3D body shadows local layers', [1, 1, 1, 1]),
+)
 const localTargets: GPUColorTargetState[] = [
   { format: LAYER_FORMAT, blend: CAPSULE_BLENDS.attenuation },
 ]
@@ -622,21 +612,10 @@ export function capsuleLocalLayers(
 const FACTORS_FORMAT: GPUTextureFormat = 'r8unorm'
 /** Where the pixels of the factors buffer begin: a row's bytes in the first word, the pixels from here (`capsuleIndirectAt`). */
 const FACTORS_OFFSET = 256
-const factorsClear: GPURenderPassColorAttachment = frameRecord({
-  view: undefined as never,
-  loadOp: 'clear',
-  storeOp: 'store',
-  clearValue: [1, 1, 1, 1],
-})
-const FACTORS_CLEAR: GPURenderPassDescriptor = {
-  label: 'Trillion3D indirect body shadows clear',
-  colorAttachments: [factorsClear],
-}
-const factorsTarget: GPURenderPassColorAttachment = frameRecord({
-  view: undefined as never,
-  loadOp: 'load',
-  storeOp: 'store',
-})
+const { target: factorsClear, descriptor: FACTORS_CLEAR } = frameRecord(
+  clearedColourTarget('Trillion3D indirect body shadows clear', [1, 1, 1, 1]),
+)
+const factorsTarget = frameRecord(loadedAttachment())
 const factorsOutput = {
   targets: [{ format: FACTORS_FORMAT }] as GPUColorTargetState[],
   attachments: [factorsTarget],

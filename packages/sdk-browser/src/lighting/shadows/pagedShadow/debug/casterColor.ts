@@ -7,12 +7,13 @@ import {
 } from '../../../../diagnostic/see/screenPass.ts'
 import { CASTER_COLOR_WGSL } from './casterColorWgsl.ts'
 import { retireOrDestroy } from '../../../../gpu/core/frameRetire.ts'
-import { uniformBuffer } from '../../../../gpu/core/uniformBlock.ts'
+import { uniformBlock, type UniformBlock } from '../../../../gpu/core/uniformBlock.ts'
 
 const PASS = 'Trillion3D shadow caster colours'
 
 const pipelines = new WeakMap<GPUDevice, ReturnType<typeof screenPassPipeline>>()
-const params = new WeakMap<GPUDevice, GPUBuffer>()
+/** The uniform of each device: the display's size, then two words of padding. */
+const params = new WeakMap<GPUDevice, UniformBlock>()
 
 /** Gives back what the false colour holds on the device of `rt` — its uniform, retired with the
  *  image that may still name it, and its pipeline —, made again at its next image; whether it held
@@ -20,7 +21,7 @@ const params = new WeakMap<GPUDevice, GPUBuffer>()
 export function releaseShadowCasterColor(rt: Pick<WebgpuPagesRuntime, 'gpu'>) {
   const { device } = rt.gpu
   if (!device) return false
-  retireOrDestroy(device, params.get(device))
+  retireOrDestroy(device, params.get(device)?.buffer)
   const piped = pipelines.delete(device)
   return params.delete(device) || piped
 }
@@ -53,11 +54,13 @@ export function encodeShadowCasterColor(
   const made = screenPassReady(device, pipeline, rt.run.gate)
   if (!made) return
   let block = params.get(device)
-  if (!block) params.set(device, (block = uniformBuffer(device, PASS, 16)))
-  device.queue.writeBuffer(block, 0, new Float32Array([...gpu.displaySize, 0, 0]))
+  if (!block) params.set(device, (block = uniformBlock(device, PASS, 16)))
+  block.words.f[0] = gpu.displaySize[0]
+  block.words.f[1] = gpu.displaySize[1]
+  block.send()
   drawScreenPass(encoder, PASS, made, gpu.displayView, [
     pipelineGroup(device, made, [
-      { buffer: block },
+      { buffer: block.buffer },
       vis.visView,
       { buffer: vis.pageTable },
       { buffer: roots },

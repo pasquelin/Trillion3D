@@ -26,6 +26,7 @@ import { skyLightReadOf } from '../../../frame/render/skyLightState.ts'
 import { dagReadGroupEntries } from '../../../geometry/dag/shader/bindings.ts'
 import { createWebgpuBindIdentity } from '../../../gpu/bind/bindIdentity.ts'
 import { startedComputeStagesOver } from '../../../gpu/core/computeStages.ts'
+import { storageTexture } from '../../../gpu/core/storageTexture.ts'
 import type { LandingGate } from '../../../lighting/deferred/compileLedger.ts'
 import { computeTextureEntry } from '../../../gpu/core/computeBindings.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
@@ -47,6 +48,7 @@ import {
   listSwapped,
   preparedPipeline,
 } from '../../../lighting/deferred/fullscreen.ts'
+import { loadedView } from '../../../gpu/core/passTargets.ts'
 import { sceneTraceGroupBinder } from '../../../lighting/rays/sceneTrace/sceneTraceGroup.ts'
 import { surfaceHitReads } from '../../../lighting/surfaceAtlas/frame.ts'
 import { surfaceHitImprintsEntries } from '../../../lighting/surfaceAtlas/hitWgsl.ts'
@@ -172,12 +174,7 @@ const denoiseKernels = oncePerDevice((device: GPUDevice) =>
 /** The textures of one size: the trace's three (a texel a block of pixels), the resolved radiance, the history and its past, two each that take turns, and the radiance and throughput the composition reads. */
 function createTextures(device: GPUDevice, size: readonly [number, number], block: number) {
   const make = (label: string, format: GPUTextureFormat, [w, h]: readonly [number, number]) =>
-    device.createTexture({
-      label: `Trillion3D traced translucency ${label}`,
-      size: [w, h],
-      format,
-      usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-    })
+    storageTexture(device, `Trillion3D traced translucency ${label}`, [w, h], format)
   const trace: [number, number] = [ceilDiv(size[0], block), ceilDiv(size[1], block)]
   return {
     size: [size[0], size[1]] as const,
@@ -565,7 +562,7 @@ function encodeCompose(
     })
   const pass = encoder.beginRenderPass({
     label: TRACED_TRANSLUCENCY_COMPOSE_PASS,
-    colorAttachments: [{ view: colour, loadOp: 'load', storeOp: 'store' }],
+    colorAttachments: [loadedView(colour)],
   })
   pass.setViewport(0, 0, size[0], size[1], 0, 1)
   pass.setBindGroup(0, state.composeGroup!)

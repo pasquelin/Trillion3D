@@ -35,6 +35,7 @@ import { resourcesOn } from '../../rays/meshTrace/bindResources.fixture.ts'
 import { fieldShadowMeshKernel } from './kernels.ts'
 import { createMeshShadowState, encodeMeshShadow } from './meshShadow.ts'
 import { createSurfaceLighting, meshShadowOf, type LightingInputs } from './surfaceLighting.ts'
+import { idleEncoder } from '../../../../../../tests/kit/fakeDevice/fakeStandIns.ts'
 
 const LIMITS = {
   maxStorageBuffersPerShaderStage: 64,
@@ -78,25 +79,6 @@ async function settle(device: GPUDevice, image: (encoder: GPUCommandEncoder) => 
   }
 }
 
-/** An encoder whose commands are dropped, `device`'s writes dropped too: the images measured. */
-function droppedEncoder(device: GPUDevice) {
-  device.queue.writeBuffer = () => {}
-  const pass = {
-    setPipeline() {},
-    setBindGroup() {},
-    setViewport() {},
-    dispatchWorkgroups() {},
-    drawIndirect() {},
-    end() {},
-  }
-  return {
-    beginComputePass: () => pass,
-    beginRenderPass: () => pass,
-    clearBuffer() {},
-    copyBufferToBuffer() {},
-  } as unknown as GPUCommandEncoder
-}
-
 test('an image that lists the suns’ meshes again allocates nothing', async () => {
   const { device, rt } = sunsOverMeshes()
   const state = createMeshShadowState()
@@ -107,7 +89,7 @@ test('an image that lists the suns’ meshes again allocates nothing', async () 
   const lists = encode(device.createCommandEncoder())
   assert.ok(lists, 'the suns’ lists are made')
   assert.equal(lists.identity[0], state.store!.params, 'the group names the store')
-  const encoder = droppedEncoder(device)
+  const encoder = idleEncoder(device)
   let other = 0
   const bytes = grown(() => {
     if (encode(encoder) !== lists) other++
@@ -128,7 +110,7 @@ test('an image whose imprints are lit through the suns’ meshes hands its passe
   const mesh = image(device.createCommandEncoder())
   assert.ok(mesh, 'the suns’ lists are made and their program compiled')
   assert.equal(mesh.lists, state.meshShadow.group, 'the passes read the state’s group')
-  const encoder = droppedEncoder(device)
+  const encoder = idleEncoder(device)
   let other = 0
   const bytes = grown(() => {
     if (image(encoder) !== mesh) other++

@@ -1,6 +1,6 @@
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { holdWebgpuFrame, imageDrawn, keepWebgpuFrame } from './hold.ts'
-import { settledRt } from './hold.fixture.ts'
+import { drawFinalImage, settledRt } from './hold.fixture.ts'
 import { WORLD_TIME } from '../../materials/graph/clocks.ts'
 
 /** The hold of a frame whose image, where it asks one, is submitted: recorded as the frame entry
@@ -27,6 +27,14 @@ export function keptTwice(rt: WebgpuPagesRuntime) {
     rt.run.frame++
     keepWebgpuFrame(rt)
   }
+  return rt
+}
+
+/** The hold armed (`keptTwice`) and the establishment ended on its final image (`drawFinalImage`):
+ *  the image the next frame holds, if nothing moved. */
+export function heldImage(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  keptTwice(rt)
+  drawFinalImage(rt, device)
   return rt
 }
 

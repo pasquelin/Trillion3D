@@ -4,6 +4,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createFrameBudget, createFrameGate, sessionFrameBudget } from './frameBudget.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** A stage on `clock` that spends pieces of `cost` ms while admitted; returns the pieces it ran. */
 function runStage(
@@ -126,9 +127,6 @@ test("a standing session's frame gate counts a wait as a frame at once; a visibl
   t.after(() => Object.assign(page, { document, requestAnimationFrame }))
   // The wall clock is the test's: a loaded machine's turns must not reach its 100 ms.
   t.mock.timers.enable({ apis: ['setTimeout'] })
-  const turns = async (count: number) => {
-    for (let i = 0; i < count; i++) await new Promise((done) => setImmediate(done))
-  }
   const standing = createFrameGate(true)
   let ended = false
   void standing.next().then(() => (ended = true))

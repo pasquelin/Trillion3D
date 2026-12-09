@@ -1,4 +1,4 @@
-import { OVER } from '../../materials/surface/materialBlending.ts'
+import { OVER, STRAIGHT_OVER } from '../../materials/surface/materialBlending.ts'
 import type { GuideSet } from './guideSet.ts'
 import {
   GUIDE_CORNER_FLOATS,
@@ -8,6 +8,7 @@ import {
 } from './guidePack.ts'
 import { GUIDE_UNIFORM_FLOATS, GUIDE_WGSL, writeGuideView } from './guideShaders.ts'
 import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
+import { loadedColourTarget } from '../../gpu/core/passTargets.ts'
 import {
   askedWhileLoading,
   swappedPipeline,
@@ -54,10 +55,7 @@ const CORNERS: GPUVertexBufferLayout = {
   ],
 }
 /** Over what is drawn, by its alpha: a translucent face. */
-const FACE_OVER: GPUBlendState = {
-  color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha', operation: 'add' },
-  alpha: OVER,
-}
+const FACE_OVER: GPUBlendState = { color: STRAIGHT_OVER, alpha: OVER }
 
 /** A way a guide is drawn: segments or `faces`, in the scene or in the `front`, opaque or
  *  `blend`ed — a translucent face, tested against the foreground's depth and writing none. */
@@ -130,8 +128,7 @@ function createGuidePrograms(device: GPUDevice, gate: LandingGate) {
   return { layout, program, segments }
 }
 
-const guideTarget = { loadOp: 'load', storeOp: 'store' } as GPURenderPassColorAttachment
-const GUIDE: GPURenderPassDescriptor = { label: GUIDE_PASS, colorAttachments: [guideTarget] }
+const { target: guideTarget, descriptor: GUIDE } = loadedColourTarget(GUIDE_PASS)
 const frontDepth: GPURenderPassDepthStencilAttachment = {
   view: undefined as never,
   depthLoadOp: 'clear',
