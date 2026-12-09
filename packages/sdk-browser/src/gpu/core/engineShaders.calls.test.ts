@@ -43,8 +43,10 @@ const pathOf = (href: string) => href.slice(SOURCE.href.length)
  *  layout, and every generator they import must be. The page's compiler compiles the WGSL its
  *  module hands it, the native compiler's, which naga validates in the compiler's own tests
  *  (`asset-compiler-rust`). A graph's preview compiles the program `previewProgram` builds for its
- *  node (`engineShaders.preview.fixture.ts`). A function that compiles a text it is handed as a
- *  parameter needs no place here: it is a way, read at its calls. */
+ *  node (`engineShaders.preview.fixture.ts`). The sampled lights hand their stages' texts to the
+ *  maker `stageMakerOf` returns for a device, a value the reader does not follow to its calls:
+ *  every generator they import must be on the list. A function that compiles a text it is handed
+ *  as a parameter needs no place here: it is a way, read at its calls. */
 const HANDED_IN = new Set([
   'gpu/core/shaderModule.ts',
   'compiler/wasi/gpuHost.ts',
@@ -86,6 +88,7 @@ const HANDED_IN = new Set([
   'modules/shadows/pagedShadow/render/renderPipes.ts',
   'modules/displacement/shadows/shadowPrograms.ts',
   'modules/particles/gpu/particleStep.ts',
+  'modules/sampledLights/sampledLights.ts',
 ])
 
 test('the list holds the text of every call that compiles a module', () => {
