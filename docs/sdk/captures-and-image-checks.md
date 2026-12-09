@@ -48,9 +48,17 @@ world.cut = { cutViewCaptureDelay: 1 } // one image, no temporal antialiasing in
 
 A world created with `reference` (`createWorld(canvas, { reference: { factor: 4 } })`) is in the
 engine's reference mode: render scale 1, no temporal antialiasing, and its capture is the reference
-image, at the canvas's size (another size is refused, `CAPTURE_SIZE`). The capture holds the view on
-its converged image — lighting histories ready, nothing loading, shadows at the detail they ask, the
-exposure settled — with the world's clock standing, then draws `factor²` new images of the still view,
+image, at the canvas's size (another size is refused, `CAPTURE_SIZE`). A reference world opens at
+scale 1; a scale the page writes after it opens (`world.renderScale = …`) that asks 1 whatever the
+canvas — a number from 1 up, or `{ min, max }` both named from 1 up — keeps its hold through a
+capture, and any other (`{ max: 1 }` or `{ min: 1 }` alone, `'auto'`, none) is set to 1 for it.
+After a capture the render scale and the temporal antialiasing go back to what they were, unless
+the page wrote them while it drew: then the page's stay. A write counts where it changes what the
+page asked before, the capture's own value included (scale 1 or the antialiasing off, asked by a
+page that had asked another); a page that writes again what it had asked changes nothing, and
+that value comes back. The capture holds the view on its converged image — lighting histories
+ready, nothing loading, shadows at the detail they ask, the exposure settled — with the world's
+clock standing, then draws `factor²` new images of the still view,
 each with a sub-pixel jitter of the Hammersley set and its own noise, and sums their light in 32-bit
 floats before any display pass; the last sample's frame draws the display — the exposure fixed when
 the samples began, the bloom, the tone curve — once, on the mean, and that image is the reference. So
@@ -68,8 +76,11 @@ proof's mirror world draws no reflection yet; #1565 lifts the refusal. The captu
 waits for each mirror's own hold, and a mirror follows each sample's jitter in its own pixels. `world.reference` says what it
 draws and what the last capture took (`last`). It is refused by name: `REFERENCE_NOT_HELD` (the view
 not held within `holdFrames` and `holdSeconds`, with the reason it was still drawn for, or a sample's
-image withheld from the screen, a load blocking),
-`REFERENCE_SHADOWS_REDUCED`, `REFERENCE_PLANAR_MIRROR`, `REFERENCE_SAMPLE_NOT_DRAWN` (a sample that draws no image, or the samples
+image withheld from the screen, a load blocking; or, with `reason: 'targetsAwaited'` and the scale
+`drawn`, an image drawn below scale 1 while 1 is asked, its targets at 1 not granted yet, at the
+samples' start or at a sample),
+`REFERENCE_SHADOWS_REDUCED`, `REFERENCE_PLANAR_MIRROR`, `REFERENCE_SETTINGS_CHANGED` (an image sample drawn with the
+temporal antialiasing on or a render scale other than 1, while the samples draw or from their start on), `REFERENCE_SAMPLE_NOT_DRAWN` (a sample that draws no image, or the samples
 past `samplesSeconds`), `REFERENCE_CANVAS_RESIZED`, and
 `REFERENCE_CAPTURE_BUSY` for a capture asked while one draws; an option outside its range — a `factor`
 not a power of two, a count below 1, seconds not above 0 — is refused when the world opens

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { dropTaaHistory, taaConverged } from './landing.ts'
 import { historySampleLaws } from './historyWgsl.ts'
 import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
-import { taaRenderJitter, taaRenderMatrix } from './frame.ts'
+import { taaDrawnJitter, taaRenderJitter, taaRenderMatrix } from './frame.ts'
 import { runtime } from './frame.fixture.ts'
 import { jitterViewProjection, TAA_SAMPLES } from './jitter.ts'
 import type { TaaInputs } from './inputs.ts'
@@ -193,4 +193,35 @@ test('the shading history draws by the noise clock’s index word for word, and 
     assert.equal(u[NOISE], 0, 'the clock stands')
     assert.equal(drawOf(u), ++last, `frozen image ${i}: the draw index runs on`)
   }
+})
+
+test('the jitter the lighting is handed is none where the image is drawn steady, the render jitter where it is jittered, the lent one where a reference lends it', () => {
+  const { rt, frame } = runtime()
+  const into = new Float64Array(2)
+  rt.capture.capturing = true
+  rt.gpu.temporalLevel = 'off'
+  frame(false)
+  assert.equal(taaDrawnJitter(rt, into), null, 'drawn steady: none, whose words are +0')
+  rt.capture.capturing = false
+  rt.gpu.temporalLevel = 'max'
+  frame(false)
+  assert.deepEqual([...taaDrawnJitter(rt, into)!], [...taaRenderJitter(rt, new Float64Array(2))])
+  // A reference of `factor: 1`, the pass off, lends its one sample at the pixel's centre: a jitter lent, of y 0.
+  rt.capture.capturing = true
+  rt.gpu.temporalLevel = 'off'
+  frame(false)
+  Object.assign(rt.views.active, {
+    overrides: {
+      jitter: {
+        offset: Float64Array.of(0, 0),
+        grid: Float64Array.of(64, 32),
+        matrix: new Float64Array(16),
+      },
+    },
+  })
+  const lent = taaDrawnJitter(rt, into)
+  assert.ok(
+    lent && Object.is(lent[1], 0),
+    'a jitter lent with a y offset of 0 is handed, never none',
+  )
 })
