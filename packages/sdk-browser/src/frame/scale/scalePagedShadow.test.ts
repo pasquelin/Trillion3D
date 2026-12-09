@@ -4,21 +4,12 @@
 // what it gives up (`modules/shadows/pagedShadow/throttle.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { drawnImage, measured, refreshControl } from './scaleFit.fixture.ts'
-import { NO_TIMING } from './dynamicResolution.ts'
+import { assertLeftOutThenMost, budgetedImages } from './scaleFit.fixture.ts'
+import type { ScaleControl } from './scaleControl.ts'
 
-/** An 'auto' control past its refresh measure, the shadow raster's budget 4 ms, and its images: each
- *  takes 1 ms on the GPU in all, `pagedShadowMs` for the shadow raster, drawn at the fractions in force. */
-function budgeted() {
-  const control = refreshControl('auto')
-  const clock = measured(control)
-  control.pagedShadow.ask(4)
-  const image = (pagedShadowMs: number, steered = true) => {
-    drawnImage(control, clock, 1, steered, NO_TIMING, pagedShadowMs)
-    return control.pagedShadow.now
-  }
-  return { control, image }
-}
+/** The shadow raster's budget 4 ms, asked of an 'auto' control (`budgetedImages`). */
+const askShadow = (control: ScaleControl) => void control.pagedShadow.ask(4)
+const budgeted = () => budgetedImages('pagedShadow', askShadow)
 
 test('the shadow raster’s fraction moves as the edge scale does, on a linear model, from 0 to 1', () => {
   const { control, image } = budgeted(),
@@ -36,7 +27,7 @@ test('the shadow raster’s fraction moves as the edge scale does, on a linear m
   assert.equal(control.pagedShadow.ask(0), 1, 'a budget of 0 or less: none, what it learnt kept')
   assert.equal(control.pagedShadow.ask(4), pagedShadow[17])
   assert.equal(
-    image(8, false),
+    image(8, 1, false),
     pagedShadow[17],
     'an image off the controller’s scale is not recorded',
   )
@@ -46,18 +37,7 @@ test('a budget not named fits nothing, a time of no timing is left out, a time o
   const none = budgeted()
   none.control.pagedShadow.ask(0)
   for (let i = 0; i < 12; i++) assert.equal(none.image(8), 1, 'no budget: the fraction stays 1')
-  const lowered = () => {
-    const b = budgeted()
-    for (let i = 0; i < 9; i++) b.image(8)
-    assert.ok(b.control.pagedShadow.now < 1)
-    return b
-  }
-  const unmeasured = lowered()
-  const low = unmeasured.control.pagedShadow.now
-  for (let i = 0; i < 12; i++) assert.equal(unmeasured.image(NO_TIMING), low, 'left out')
-  const zero = lowered()
-  for (let i = 0; i < 12; i++) zero.image(0)
-  assert.equal(zero.control.pagedShadow.now, 1, 'a time of 0: the most')
+  assertLeftOutThenMost('pagedShadow', askShadow, 8)
 })
 
 test('whatever the time, a fraction stays within the range any budget keeps: 0.01 at the least', () => {

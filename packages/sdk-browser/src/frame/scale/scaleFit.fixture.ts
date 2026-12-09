@@ -1,4 +1,5 @@
 // A device drawing on a display, for the render-scale controller's tests (`scaleFit.test.ts`).
+import assert from 'node:assert/strict'
 import { mulberry32 } from '../../../../math/src/sequence/random.ts'
 import { createScaleControl, type ScaleControl } from './scaleControl.ts'
 import {
@@ -166,6 +167,46 @@ export function drawnImage(
   control.tick((clock.now += HZ120), true)
   control.drew(control.wanted(), true)
   control.observe(gpuMs, control.wanted(), steered, edgeMs, pagedShadowMs)
+}
+
+/** A budget of the render scale's heuristic beside the render scale's own: the cut's edge scale,
+ *  the shadow raster's fraction. */
+type Budget = 'edge' | 'pagedShadow'
+
+/** An 'auto' control past its refresh measure, its `budget` asked (`ask`), and its images: each
+ *  takes `ms` on the GPU in all, `budgetMs` for that budget's passes, drawn at the fractions in
+ *  force; an image returns the budget's fraction after it. */
+export function budgetedImages(budget: Budget, ask: (control: ScaleControl) => void) {
+  const control = refreshControl('auto')
+  const clock = measured(control)
+  ask(control)
+  const image = (budgetMs: number, ms = 1, steered = true) => {
+    const edgeMs = budget === 'edge' ? budgetMs : NO_TIMING
+    drawnImage(control, clock, ms, steered, edgeMs, budget === 'pagedShadow' ? budgetMs : NO_TIMING)
+    return control[budget].now
+  }
+  return { control, image }
+}
+
+/** `budgetedImages` lowered by nine images of `budgetMs`, then: a time of no timing left out, a
+ *  time of 0 asking for the most a fraction may be. */
+export function assertLeftOutThenMost(
+  budget: Budget,
+  ask: (control: ScaleControl) => void,
+  budgetMs: number,
+) {
+  const lowered = () => {
+    const images = budgetedImages(budget, ask)
+    for (let i = 0; i < 9; i++) images.image(budgetMs)
+    assert.ok(images.control[budget].now < 1)
+    return images
+  }
+  const unmeasured = lowered()
+  const low = unmeasured.control[budget].now
+  for (let i = 0; i < 12; i++) assert.equal(unmeasured.image(NO_TIMING), low, 'left out')
+  const zero = lowered()
+  for (let i = 0; i < 12; i++) zero.image(0)
+  assert.equal(zero.control[budget].now, 1, 'a time of 0: the most')
 }
 
 /** Ticks `control` at 120 Hz from `clock.now`, each image costing `gpuMs` on the GPU at the
