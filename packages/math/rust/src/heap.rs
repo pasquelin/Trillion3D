@@ -39,6 +39,8 @@ pub trait Order<K = f32> {
     /// Where a sift down moves an entry of `key` whose children hold `left` and, when there is
     /// one, `right`: `Some(0)` to the left child, `Some(1)` to the right one, `None` nowhere.
     fn sink(key: K, left: K, right: Option<K>) -> Option<usize>;
+    /// Whether `rises` reads its `parent`: the update reads the parent's key only then.
+    const READS_PARENT: bool = false;
     /// Whether an entry given `key` in place of `old` rises rather than sinks, `parent` the key of
     /// the entry above it, none at the top: by default when the new key comes before the old.
     fn rises(key: K, old: K, _parent: Option<K>) -> bool {
@@ -94,6 +96,7 @@ impl Order for Greatest {
 
 pub struct LeastRisingOnTie;
 impl Order for LeastRisingOnTie {
+    const READS_PARENT: bool = true;
     fn before(a: f32, b: f32) -> bool {
         not_below(b, a)
     }
@@ -204,7 +207,8 @@ impl<O: Order<K>, K: Copy + Default> IndexedHeap<O, K> {
         let old = self.keys[id as usize];
         let at = self.slots[id as usize] as usize;
         self.keys[id as usize] = key;
-        let parent = (at > 0).then(|| self.keys[self.order[(at - 1) / 2] as usize]);
+        let parent =
+            (O::READS_PARENT && at > 0).then(|| self.keys[self.order[(at - 1) / 2] as usize]);
         if O::rises(key, old, parent) {
             self.up(at);
         } else {
