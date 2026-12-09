@@ -5,18 +5,17 @@ import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame
 import { instrumentImages, seenRuntime } from './instrumentSegments.ts'
 import type { InstrumentRig } from './vanLock.ts'
 import { watched } from './vanPose.ts'
-import { engineModule } from './vanPoseProbe.ts'
 
-/** `instrumentImages` for an instrument reading a display pixel over the engine's runtime the page opened (`watched`), its slot
- *  loaded from the engine's own tree at `root`: `before` is told at every image (what is made off the frame); in a segment, a held
+/** `instrumentImages` for an instrument reading a display pixel over the engine's runtime the page opened (`watched`), `slot`
+ *  the engine's own slot module (`engineModule`): `before` is told at every image (what is made off the frame); in a segment, a held
  *  image and an image not drawn yet are said and not read; else the held image is released (`releaseHeld`) and `read` is told the
  *  runtime, the head line and the canvas's size: it gives the promise of the text to say, or the words that refuse the read, said
  *  at once. A read that fails is said; the handle waits for the reads still landing. */
-export async function pixelImages(
+export function pixelImages(
   rig: Pick<InstrumentRig, 'world' | 'canvas'>,
   name: string,
   at: readonly string[],
-  root: string,
+  slot: Pick<typeof Slot, 'releaseHeld'>,
   read: (
     rt: WebgpuPagesRuntime,
     head: string,
@@ -25,7 +24,6 @@ export async function pixelImages(
   before?: () => void,
 ) {
   const rt = seenRuntime(watched.runtime)
-  const slot = await engineModule<typeof Slot>(root, 'packages/sdk-browser/src/frame/loop/slot.ts')
   const pending: Promise<void>[] = []
   return instrumentImages(rig, name, at, pending, (head, frame, playing) => {
     before?.()
