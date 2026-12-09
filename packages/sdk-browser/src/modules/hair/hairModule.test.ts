@@ -32,6 +32,7 @@ import {
   wordTurnsGate,
 } from '../../session/world/slotWorld.fixture.ts'
 import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { stepUntil } from '../../../../../tests/kit/turns.ts'
 
 /** One group of one strand of three points along y, about the lit quad's middle. */
 const STRANDS = parseHairStrands(
@@ -148,7 +149,11 @@ test('a stop while their file is read tells no failure of the read it let go, an
   const pending = () => new Promise<never>((_, reject) => (abandon = reject))
   const world = hairWorld(t, true, {}, pending)
   const groom = await preparedGroom(world)
-  for (let image = 0; image < 50 && !groom.reads(); image++) await draw(groom.session.backend, 1)
+  await stepUntil(
+    () => groom.reads(),
+    50,
+    () => draw(groom.session.backend, 1),
+  )
   assert.equal(groom.reads(), 1, 'their file asked')
   const failed = t.mock.method(groom.session.rt.diag, 'diagnosticFailure', () => {})
   world.modules.page.set('hair', false)

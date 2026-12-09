@@ -7,7 +7,7 @@ import { resetRayLists } from './encode.ts'
 import { meshStageKernel } from './meshStageKernel.ts'
 import { traceSceneEntries } from './traceSceneWgsl.ts'
 import { NO_GATE } from '../../../lighting/deferred/gatedDevice.fixture.ts'
-import { turns } from '../../../../../../tests/kit/turns.ts'
+import { turns, stepUntil } from '../../../../../../tests/kit/turns.ts'
 
 test('the meshes’ stage kernel is ready when its compaction and its trace are compiled, and says so live', async () => {
   // The trace reads the meshes' fields: more storage buffers than WebGPU's default, as the engine's device is granted.
@@ -20,7 +20,7 @@ test('the meshes’ stage kernel is ready when its compaction and its trace are 
   })
   const kernel = meshStageKernel(device, shape, { traceScene: { layout } } as never)
   assert.equal(kernel.swapped(NO_GATE), false, 'nothing is compiled at the call')
-  for (let turn = 0; turn < 20 && !kernel.swapped(NO_GATE); turn++) await turns(1)
+  await stepUntil(() => kernel.swapped(NO_GATE), 20, turns, 1)
   assert.equal(kernel.compact.swapped(NO_GATE), true)
   assert.equal(kernel.trace.swapped(NO_GATE), true)
   assert.equal(

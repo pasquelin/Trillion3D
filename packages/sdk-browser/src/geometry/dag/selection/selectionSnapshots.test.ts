@@ -15,7 +15,7 @@ import { followNoResidency, gatedDag, kernelUniforms, packed } from './selection
 import { moveRoot } from '../pack/pack.fixture.ts'
 import { pageResidency } from '../readiness.fixture.ts'
 import { hostStretches } from '../hostStretches.fixture.ts'
-import { turns } from '../../../../../../tests/kit/turns.ts'
+import { turns, stepUntil } from '../../../../../../tests/kit/turns.ts'
 
 test('an in-flight snapshot that a world change crosses is never drained as the current cut', async () => {
   const { release, fixture, dag, uniforms, device } = gatedDag()
@@ -28,7 +28,7 @@ test('an in-flight snapshot that a world change crosses is never drained as the 
   // never hands it back as the cut of the poses in place.
   assert.deepEqual([...selection.updateWorlds(moveRoot(dag, 0, 1000))], [0])
   release()
-  for (let turn = 0; turn < 16 && !selection.peek(); turn++) await turns(1)
+  await stepUntil(() => selection.peek(), 16, turns, 1)
   assert.equal(selection.peek()?.result.pageCount, 7)
   assert.notEqual(selection.peek()?.worldRevision, selection.worldRevision)
   // The cut is always resident (#1483): the drain cuts again under the poses in place and hands
