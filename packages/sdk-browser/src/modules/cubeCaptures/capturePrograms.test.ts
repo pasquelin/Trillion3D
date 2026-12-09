@@ -10,7 +10,7 @@ import { CUBE_CAPTURE_RULES } from '../../../../sdk-core/src/contracts/cubeCaptu
 import { resolveCubeCapture } from '../../../../sdk-core/src/scene/cubeCapture/contracts.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { gatedDevice, holdApart } from '../../lighting/deferred/gatedDevice.fixture.ts'
-import { firstImageWaits } from '../../lighting/deferred/swapIn.fixture.ts'
+import { firstImageWaits, landUntil } from '../../lighting/deferred/swapIn.fixture.ts'
 import { noteFirstImage, pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
 import { surfaceRewritePipeline } from '../../lighting/deferred/surfaceOverride.ts'
 import { createCubeCaptures } from './capture.ts'
@@ -40,7 +40,7 @@ async function landedOnce(
   land: () => Promise<unknown>,
   why: string,
 ) {
-  for (let tries = 0; tries < 5 && said.told.length === 0; tries++) await land()
+  await landUntil(land, () => said.told.length !== 0)
   assert.equal(said.told.length, 1, why)
   assert.equal(captures.due(run), true, 'due once they landed')
 }
@@ -60,9 +60,7 @@ test('a capture added after the first image holds no frame: none drawn while its
 test('made while the session loads, a capture’s programs are asked: the first image waits for them', async () => {
   const { device, land } = gatedDevice()
   const { captures, said } = telling(device)
-  await firstImageWaits(device, said.told, async () => {
-    for (let tries = 0; tries < 5 && pipelinesCompiling(device); tries++) await land()
-  })
+  await firstImageWaits(device, said.told, () => landUntil(land, () => !pipelinesCompiling(device)))
   captures.dispose((held) => held.destroy())
 })
 

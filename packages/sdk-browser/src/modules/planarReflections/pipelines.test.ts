@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { resolvePlanarReflection } from '../../../../sdk-core/src/scene/planarReflection/contracts.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { gatedDevice } from '../../lighting/deferred/gatedDevice.fixture.ts'
-import { firstImageWaits } from '../../lighting/deferred/swapIn.fixture.ts'
+import { firstImageWaits, landUntil } from '../../lighting/deferred/swapIn.fixture.ts'
 import { noteFirstImage, pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
 import { createPlanarGpu, encodePlanarComposite, encodePlanarPrefilter } from './held.ts'
 import { planarPlane } from './mirror.ts'
@@ -62,7 +62,7 @@ test('a mirror added after the first image holds no frame: its passes skipped wh
   assert.equal(pipelinesCompiling(device), false, 'its passes ask nothing')
   assert.equal(planar.image, undefined, 'no image made meanwhile')
   assert.equal(told, 0)
-  for (let tries = 0; tries < 5 && told === 0; tries++) await land()
+  await landUntil(land, () => told !== 0)
   assert.equal(told, 1, 'told once, all landed')
   prefilter(device, pipelines, planar)
   assert.ok(planar.image, 'the prefilter draws once they landed')
@@ -78,7 +78,5 @@ test('made while the session loads, its programs are asked: the first image wait
     () => {},
     () => told.push(CAUSE.reflectionPrograms),
   )
-  await firstImageWaits(device, told, async () => {
-    for (let tries = 0; tries < 5 && pipelinesCompiling(device); tries++) await land()
-  })
+  await firstImageWaits(device, told, () => landUntil(land, () => !pipelinesCompiling(device)))
 })
