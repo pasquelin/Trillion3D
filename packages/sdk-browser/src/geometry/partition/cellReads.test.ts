@@ -15,20 +15,19 @@ import { createCellHolds } from './cellHolds.ts'
 import { cellPriority, PRIORITY_VISIBLE } from '../streaming/priority.ts'
 import { paged } from './paged.fixture.ts'
 import { resolveWorldStreaming } from '../../../../sdk-core/src/contracts/worldStreamingOptions.ts'
+import { turns as loopTurns } from '../../../../../tests/kit/turns.ts'
 
 const SIDE = 100,
   CELLS = SIDE * SIDE,
   /** The queue's transfers. */ K = 6,
   PAGE = worldPage(0).bytes.byteLength
-/** A turn of the event loop: what a read takes, and every promise it settles. */
-const turn = () => new Promise(setImmediate)
 
 /** A frame of `world` from the corner, after every read it queued is answered or waits. */
 async function frame(world: Awaited<ReturnType<typeof gridWorld>>) {
   world.cells.frame([0, 0, 0], world.port, noBudget)
-  await turn()
+  await loopTurns(1)
   const busy = () => world.streamer.stats().loading + world.streamer.stats().queued > 0
-  while (busy()) await turn()
+  while (busy()) await loopTurns(1)
 }
 
 /** The cells whose bundles the range `[from, to]` reads. */
@@ -48,7 +47,7 @@ test('a world of 100 × 100 cells in reach reads K at a time, each bundle once, 
       started.push(cellAt(from, PAGE))
       if (cellAt(from, PAGE) >= 0) bytes += to + 1 - from
       most = Math.max(most, ++flying)
-      await turn()
+      await loopTurns(1)
       flying--
       return respond()
     },
@@ -141,8 +140,8 @@ test('the actors always loaded count among the cells loading while their reads w
   assert.deepEqual(files(), [], 'in flight, they leave no room: no cell file is asked')
   // Landed, they free it: the cells load one at a time, a file asked once the one before is placed.
   open()
-  await turn()
-  while (world.streamer.stats().loading + world.streamer.stats().queued > 0) await turn()
+  await loopTurns(1)
+  while (world.streamer.stats().loading + world.streamer.stats().queued > 0) await loopTurns(1)
   for (let step = 0; step < 16 && world.cells.stats().held < 4; step++) {
     await settled(world.cells, [0, 0, 0], port, noBudget)
     assert.ok(files().length - world.cells.stats().held <= 1, 'one cell loads at a time')
@@ -179,7 +178,7 @@ async function refusedTwice(t: TestContext, refuse: () => Response, firstRun: bo
       const first = cellAt(from, PAGE)
       for (const cell of cellsIn(from, to)) asked.set(cell, (asked.get(cell) ?? 0) + 1)
       if (asked.get(first)! <= 2 && (!firstRun || refused < 2)) return (refused++, refuse())
-      await turn()
+      await loopTurns(1)
       return respond()
     },
     ({ key }) => void said.push(key),

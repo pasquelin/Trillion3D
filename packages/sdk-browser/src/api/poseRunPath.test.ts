@@ -94,7 +94,7 @@ async function hiddenFor(t: TestContext, made: PathWorld, hidden: number) {
   const { page, world, pump, runtime } = made
   const session = runtime.explorer
   const run = pose.runPath(world, VIEWS, { images: 8 })
-  await new Promise(setImmediate) // its first session read, its first frame asked
+  await turns(1) // its first session read, its first frame asked
   await pump(6) // its warmup and two poses
   t.mock.timers.enable({ apis: ['setTimeout'] })
   page.show('hidden')
@@ -127,7 +127,7 @@ test('a lost device mid-path: the run carries on with the next session, the reop
   onPathWorld(t, async ({ world, pump, runtime }) => {
     const session = runtime.explorer
     const run = pose.runPath(world, VIEWS, { images: 8 })
-    await new Promise(setImmediate) // its first session read, its first frame asked
+    await turns(1) // its first session read, its first frame asked
     await pump(6)
     runtime.renew('device-lost')
     const done = await settled(run, pump)
@@ -140,7 +140,7 @@ test('a lost device mid-path: the run carries on with the next session, the reop
 test('a world disposed mid-path ends the run, said, never "disposed" thrown', (t) =>
   onPathWorld(t, async ({ world, pump }) => {
     const run = pose.runPath(world, VIEWS, { images: 8 })
-    await new Promise(setImmediate) // its first session read, its first frame asked
+    await turns(1) // its first session read, its first frame asked
     await pump(6)
     world.dispose()
     const done = await settled(run, pump)
@@ -162,7 +162,7 @@ test('a world with nothing to draw is refused by name; one whose session is open
   opening.scene.add(object.mesh(geometry.box(1, 1, 1), material.meshStandard()))
   opening.render() // asks its first opening
   const { runtime } = worldPartsOf(opening)!
-  for (let turn = 0; !runtime.holdsSession && turn < 5000; turn++) await new Promise(setImmediate)
+  for (let turn = 0; !runtime.holdsSession && turn < 5000; turn++) await turns(1)
   assert.ok(runtime.holdsSession && !runtime.explorer, 'its session opening')
   const done = await settled(pose.runPath(opening, VIEWS, { images: 4 }), pump)
   assert.deepEqual([done.outcome, done.frames.length], ['complete', 4])
