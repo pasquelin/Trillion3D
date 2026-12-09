@@ -290,10 +290,7 @@ export function startedFullscreenPipeline(
   failed: (error: unknown) => void,
   asked = false,
 ) {
-  const made = preparedPipeline(
-    device,
-    fullscreenDescriptor(device, module, bind, entryPoint, targets, label),
-  )
+  const made = preparedFullscreen(device, label, module, bind, entryPoint, targets)
   if (asked) made.ask()
   made.prepare().catch(failed)
   return made
