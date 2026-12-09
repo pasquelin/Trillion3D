@@ -27,6 +27,9 @@ export interface ActiveGpuMemory {
    *  (`../../geometry/dag/resources.ts`): funded before the pools, as the frame's share is, at most
    *  `CUT_TABLE_BYTES` (`cutTableBytes.ts`). */
   cutTables?: number
+  /** The largest geometry budget the device holds whole, past the pool's root region
+   *  (`geometryBudgetCeiling`); absent where the device names no limit. */
+  geometryCeiling?: number
 }
 
 /** The world's existing budget supplies this transaction to its rendering session. */
