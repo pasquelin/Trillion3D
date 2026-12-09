@@ -12,9 +12,22 @@ import { BOUNCE_PROBE_BYTES } from '../memory/shadowBudgetBytes.ts'
 import { NOTHING_HELD } from '../memory/budget.fixture.ts'
 import { budget, FIXED, GIB } from './budget.fixture.ts'
 
-test('the geometry pool asked is funded past the default, and held to what a set total leaves', () => {
+/** A world's pools and the budget's handle over them. */
+function pooled() {
   const pools = worldPools()
-  const handle = budget(null, {}, pools)
+  return { pools, handle: budget(null, {}, pools) }
+}
+
+/** The handle of a world (`pooled`) whose session said the device's ceiling `geometryCeiling`
+ *  with nothing held, and what that session was granted. */
+function ceiled(geometryCeiling: number) {
+  const { pools, handle } = pooled()
+  const granted = sessionPools(pools).admitGpuMemory({ ...NOTHING_HELD, geometryCeiling })
+  return { handle, granted }
+}
+
+test('the geometry pool asked is funded past the default, and held to what a set total leaves', () => {
+  const { pools, handle } = pooled()
   // Under the default total, a pool past the default is funded, not clamped to it.
   handle.geometryPool = GIB
   assert.equal(handle.geometryPool, GIB)
@@ -30,8 +43,7 @@ test('the geometry pool asked is funded past the default, and held to what a set
 
 test('the split never caps the geometry pool by what it gave before', () => {
   // Nothing asked: a small total, then a large one, gives the default again, never the small share.
-  const pools = worldPools()
-  const handle = budget(null, {}, pools)
+  const { handle } = pooled()
   handle.gpu = FIXED + 200 * MIB
   assert.ok(handle.split.geometryPool < 200 * MIB)
   handle.gpu = FIXED + 4 * GIB
@@ -57,8 +69,7 @@ test('the split never caps the geometry pool by what it gave before', () => {
 })
 
 test('a geometry pool is whole bytes above zero, written or given at the world’s creation', () => {
-  const pools = worldPools()
-  const handle = budget(null, {}, pools)
+  const { handle } = pooled()
   handle.geometryPool = GIB
   for (const bytes of [0, -5, 1.5, Number.NaN, Infinity]) {
     assert.throws(() => (handle.geometryPool = bytes), /INVALID_GEOMETRY_POOL_BUDGET/, `${bytes}`)
@@ -76,8 +87,7 @@ test('a geometry pool is whole bytes above zero, written or given at the world�
 })
 
 test('the device’s ceiling, once a session says it, holds the pool asked and is the ceiling read', () => {
-  const pools = worldPools()
-  const handle = budget(null, {}, pools)
+  const { pools, handle } = pooled()
   assert.equal(handle.geometryPoolCeiling, Infinity, 'no device yet: none known')
   // Asked before any device: kept as asked, the device unknown.
   handle.geometryPool = 64 * GIB
@@ -124,8 +134,7 @@ test('a pool written takes the room the other pool is drawn at, not the one it w
 })
 
 test('under a total the page set, a session opens on the pools as drawn, never past their share', () => {
-  const pools = worldPools()
-  const handle = budget(null, {}, pools)
+  const { pools, handle } = pooled()
   handle.gpu = FIXED + 200 * MIB
   // Nothing asked: the shares, not the defaults the session would take of itself.
   const opened = sessionPools(pools)
@@ -156,8 +165,7 @@ test('a session reopens on a total the page set against what the last session he
     bounceProbes: BOUNCE_PROBE_BYTES,
     effectTargets: 10 * MIB,
   }
-  const pools = worldPools()
-  const handle = budget(null, {}, pools)
+  const { pools, handle } = pooled()
   sessionPools(pools).admitGpuMemory(held)
   const total = 100 * MIB + BOUNCE_PROBE_BYTES + 10 * MIB + 200 * MIB
   assert.ok(total < FIXED, 'under the shares a split reserves')
@@ -172,21 +180,14 @@ test('a session reopens on a total the page set against what the last session he
 })
 
 test('a device whose roots fill its binding says a ceiling of a byte, which a write takes', () => {
-  const pools = worldPools()
-  const handle = budget(null, {}, pools)
-  sessionPools(pools).admitGpuMemory({ ...NOTHING_HELD, geometryCeiling: 0 })
+  const { handle } = ceiled(0)
   assert.equal(handle.geometryPoolCeiling, 1)
   handle.geometryPool = handle.geometryPoolCeiling
   assert.equal(handle.geometryPool, 1)
 })
 
 test('a known ceiling holds the default geometry pool too, when none is asked', () => {
-  const pools = worldPools()
-  const handle = budget(null, {}, pools)
-  const granted = sessionPools(pools).admitGpuMemory({
-    ...NOTHING_HELD,
-    geometryCeiling: 256 * MIB,
-  })
+  const { handle, granted } = ceiled(256 * MIB)
   assert.equal(granted.geometryPoolBytes, 256 * MIB)
   assert.equal(handle.split.geometryPool, 256 * MIB)
   assert.equal(handle.geometryPool, 256 * MIB)
