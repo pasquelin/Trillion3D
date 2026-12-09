@@ -64,3 +64,28 @@ export function bufferPacker(buffer: number, firstView = 0, firstAccessor = 0) {
   }
   return { views, accessors, chunks, accessor, byteLength: () => byteLength }
 }
+
+/** A mesh's flat arrays: positions and normals of three floats a vertex, and its index list. */
+interface ShapeArrays {
+  positions: ArrayLike<number>
+  normals: ArrayLike<number>
+  indices: ArrayLike<number>
+}
+
+/** One glTF mesh of one primitive for each of `shapes`, wearing its `material`: its positions,
+ *  normals then indices packed by `accessor` (a `bufferPacker`'s), in that order. */
+export function shapeMeshes(
+  accessor: ReturnType<typeof bufferPacker>['accessor'],
+  shapes: readonly { name?: string; material: number; shape: ShapeArrays }[],
+) {
+  return shapes.map(({ name, material, shape }) => ({
+    name,
+    primitives: [
+      {
+        attributes: { POSITION: accessor(shape.positions, 3), NORMAL: accessor(shape.normals, 3) },
+        indices: accessor(shape.indices, 1),
+        material,
+      },
+    ],
+  }))
+}
