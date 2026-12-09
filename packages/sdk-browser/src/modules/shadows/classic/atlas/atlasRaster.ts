@@ -486,13 +486,6 @@ export interface AtlasPasses {
   out: GPUComputePipeline
 }
 
-/** The clear's render pass of layer `at`, its view set at each frame. */
-const clearPass = (at: number): GPURenderPassDescriptor => depthOnlyPass(`${LABEL}.clear ${at}`, 0)
-
-/** A raster call's render pass of layer `at`, labelled `label`, its view set at each frame. */
-const rasterPass = (label: string, at: number): GPURenderPassDescriptor =>
-  depthOnlyPass(`${label} ${at}`)
-
 /** Each of the atlas's layers (`layers` a page) cleared to zero in a render pass of its own, and a
  *  triangle drawn over each tile of its page the plan placed by its copy pipeline (the cached depths
  *  copied in). */
@@ -501,7 +494,7 @@ function clearAtlas(encoder: GPUCommandEncoder, passes: AtlasPasses) {
   const { words } = frame.plan
   for (let at = 0; at < texture.layers.length; at++) {
     const page = Math.floor(at / layers)
-    const descriptor = (atlas.descriptors.clear[at] ??= clearPass(at))
+    const descriptor = (atlas.descriptors.clear[at] ??= depthOnlyPass(`${LABEL}.clear ${at}`, 0))
     descriptor.depthStencilAttachment!.view = texture.layers[at]!
     const pass = encoder.beginRenderPass(descriptor)
     pass.setPipeline(atlas.copyIn[at % layers]!.get()!)
@@ -652,7 +645,7 @@ export function drawAtlas(
   const { atlas, frame, texture, sort } = passes
   sortRecords(encoder, passes, call)
   for (let at = 0; at < texture.layers.length; at++) {
-    const descriptor = (atlas.descriptors[call][at] ??= rasterPass(CALLS[call], at))
+    const descriptor = (atlas.descriptors[call][at] ??= depthOnlyPass(`${CALLS[call]} ${at}`))
     descriptor.depthStencilAttachment!.view = texture.layers[at]!
     const pass = encoder.beginRenderPass(descriptor)
     pass.setViewport(0, 0, frame.plan.width, frame.plan.height, 0, 1)
