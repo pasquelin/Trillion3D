@@ -2,7 +2,7 @@
 // or read back through a buffer larger than one it makes, is refused by name (`INVALID_CAPTURE`),
 // before a view is made or anything drawn: never a raw validation error of the device, nor an
 // allocation of the size asked. A session closed while it reads back ends it as it ends a read of
-// the image (`captureImage`).
+// the image (`captureImage`); closed while a capture aside waits to draw, it ends it abandoned.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -12,6 +12,11 @@ import { captureImage } from './hostApi.ts'
 import { drawnQuad } from '../backend/drawnQuad.fixture.ts'
 import { disposeSession } from '../backend/backendApi.ts'
 import { renderWebgpuPages } from '../render/render.ts'
+import { ABANDONED } from '../../../../sdk-core/src/runtime/abandoned.ts'
+import { captureAside } from './captureAside.ts'
+import { captureSurfaceView } from './surfaceCapture.ts'
+
+const SIZE = { width: 16, height: 16 }
 
 /** A runtime ready to capture — its main view drew an image, no capture under way — on a device
  *  whose textures are at most 8192 a side and whose buffers at most `maxBufferSize` bytes:
@@ -81,9 +86,23 @@ async function closedWhileRead(read: (rt: WebgpuPagesRuntime) => Promise<unknown
 
 test('a capture of a view closed with its session as it reads back ends as a read of the image does', async () => {
   const image = await closedWhileRead((rt) => captureImage(rt, (at) => renderWebgpuPages(rt, at)))
-  const view = await closedWhileRead((rt) =>
-    captureColorView(rt, camera(), { width: 16, height: 16 }),
-  )
+  const view = await closedWhileRead((rt) => captureColorView(rt, camera(), SIZE))
   assert.ok(image, 'the read of the image is refused')
   assert.equal(view, image, 'the same refusal')
+})
+
+test('a capture aside whose session closes while it waits to draw ends abandoned, nothing drawn', async () => {
+  for (const capture of [
+    (rt: WebgpuPagesRuntime) => captureAside(rt, SIZE, async () => 'drawn'),
+    (rt: WebgpuPagesRuntime) => captureSurfaceView(rt, camera(), SIZE),
+  ]) {
+    const { rt } = await drawnQuad()
+    const ended = capture(rt).then(
+      () => 'drawn',
+      (error: unknown) => error,
+    )
+    // The close lands as the capture waits for the device: its first wait.
+    void disposeSession(rt, {}).catch(() => undefined)
+    assert.equal(await ended, ABANDONED, 'refused as a closed read of the image is')
+  }
 })
