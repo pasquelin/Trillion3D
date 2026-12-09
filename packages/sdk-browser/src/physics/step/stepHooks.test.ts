@@ -15,7 +15,7 @@ import { fakePhysicsWorld, idleTick, loaded } from '../worker.fixture.ts'
  *  advances the page sent since the last call. */
 async function world() {
   const sent: { type: string; to?: number; steps?: number; apart?: boolean }[] = []
-  const { scene, physics, worker, workers, restore } = await fakePhysicsWorld((message) =>
+  const { scene, physics, worker, workers, ready, restore } = await fakePhysicsWorld((message) =>
     sent.push(message as never),
   )
   const crate = new Mesh(box(), new Material('meshStandard'))
@@ -40,7 +40,7 @@ async function world() {
   }
   /** A frame `count` fixed steps after the last: its time set, then run (`frames/frames.ts`). */
   const frame = (count: number) => (physics.time(count * PHYSICS_STEP), physics.frame())
-  return { physics, worker, workers, told, steps, pushed, hook, frame, restore }
+  return { physics, worker, workers, ready, told, steps, pushed, hook, frame, restore }
 }
 
 test('with no hook a frame sends its steps in one advance; with one, each step apart after the hooks told it, their writes with it', async () => {
@@ -103,7 +103,7 @@ test('a world at rest runs its hooks each step, sent nothing until they wake it,
 })
 
 test('the world’s disposal removes its hooks; a hook that is no function is refused', async () => {
-  const { physics, workers, steps, hook, frame, restore } = await world()
+  const { physics, ready, steps, hook, frame, restore } = await world()
   try {
     assert.throws(() => physics.handle.onStep(3 as never), /^TypeError: physics\.onStep takes/)
     physics.handle.onStep(hook)
@@ -112,7 +112,7 @@ test('the world’s disposal removes its hooks; a hook that is no function is re
     physics.dispose()
     physics.handle.enabled = true
     await loaded()
-    workers.at(-1)!.onmessage({ data: { type: 'ready' } })
+    ready()
     frame(2)
     assert.equal(steps.length, 1, 'the hook went with the world')
   } finally {
