@@ -65,7 +65,8 @@ export interface FieldOcclusion {
   readonly write: ReturnType<typeof createViewProbeParams>
   readonly previousInverse: Float64Array
   readonly view: GPUTextureView
-  /** The geometry of the last image (`geometryAt`, which makes it again where the settings it reads moved). */
+  /** The geometry of the last image (`geometryAt`, which makes it again where the image's size, the tile or the view's
+   *  settings key (`settingsKeyOf`) moved). */
   geometry: ViewProbeGeometry | undefined
   /** The pass's bind group and the identity of what it names (the surfaces' normals and flags, the noise, the layout). */
   group: GPUBindGroup | undefined
