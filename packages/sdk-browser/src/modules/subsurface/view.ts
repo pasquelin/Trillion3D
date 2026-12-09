@@ -1,5 +1,9 @@
 import { shapeView, type ShapeHolder, type ShapeMaker } from '../../gpu/core/shapeView.ts'
-import { viewResources, type ViewTexture } from '../../lighting/distanceField/viewResources.ts'
+import {
+  buffersBytes,
+  viewResources,
+  type ViewTexture,
+} from '../../lighting/distanceField/viewResources.ts'
 import { textureBytesOf } from '../../gpu/core/textureBytes.ts'
 import { loadOnlyUsage } from '../../gpu/core/loadOnlyTarget.ts'
 import { createWebgpuBindIdentity, type WebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
@@ -93,28 +97,27 @@ export function subsurfaceViewBytes(spec: SubsurfaceViewSpec) {
     bytes += textureBytesOf({ size: [...size], format, mipLevelCount: mips }) ?? 0
     return { texture: { createView: () => undefined } } as unknown as ViewTexture
   })
-  return bytes + buffersBytes(spec)
+  return bytes + buffersBytes(bufferSizes(spec))
 }
 
-const buffersWords = (spec: SubsurfaceViewSpec) => ({
-  counts: 4 * 2,
-  lists: SSS_TILE_TYPES * spec.capacity,
-  masks: 3 * ceilDiv(spec.capacity, 32),
-  dispatch: SSS_ARGS.entries * 3,
-  draw: SSS_TILE_TYPES * 4,
-  params: SSS_PARAMS_BYTES / 4,
+/** The buffers' bytes, never under a vector's: as `viewResources` makes them. */
+const bufferSizes = (spec: SubsurfaceViewSpec) => ({
+  counts: 4 * 2 * 4,
+  lists: Math.max(16, SSS_TILE_TYPES * spec.capacity * 4),
+  masks: Math.max(16, 3 * ceilDiv(spec.capacity, 32) * 4),
+  dispatch: SSS_ARGS.entries * 3 * 4,
+  draw: SSS_TILE_TYPES * 4 * 4,
+  params: SSS_PARAMS_BYTES,
 })
-const buffersBytes = (spec: SubsurfaceViewSpec) =>
-  Object.values(buffersWords(spec)).reduce((sum, words) => sum + Math.max(16, words * 4), 0)
 
 /** The view of `spec`, made on `device`: its textures and buffers named after the pass, each given
  *  back with its own bytes (`viewResources`). */
 function makeView(device: GPUDevice, spec: SubsurfaceViewSpec, bytes: number): SubsurfaceView {
-  const words = buffersWords(spec)
-  const sizes = Object.fromEntries(
-    Object.entries(words).map(([name, count]) => [name, count * 4]),
-  ) as Record<keyof typeof words, number>
-  const { sized: buffer, texture, dispose } = viewResources(device, SUBSURFACE_PASS, sizes)
+  const {
+    sized: buffer,
+    texture,
+    dispose,
+  } = viewResources(device, SUBSURFACE_PASS, bufferSizes(spec))
   const { STORAGE, COPY_DST, INDIRECT, UNIFORM } = GPUBufferUsage
   const textures = texturesOf(spec, texture)
   const buffers: SubsurfaceBuffers = {
