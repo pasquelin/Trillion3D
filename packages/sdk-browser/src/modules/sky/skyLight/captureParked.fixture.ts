@@ -12,9 +12,7 @@ import { createSkyLightCapture } from './capture.ts'
 import type { SkyLightBackdrop, SkyLightInputs } from './captureInputs.ts'
 import { skyLightInput } from './skyLightInput.fixture.ts'
 import { CUBE_FACES, TIME_SLICE_COUNT } from './layout.ts'
-
-/** A turn of the loop the programs compile in. */
-const settle = () => new Promise((done) => setImmediate(done))
+import { turns } from '../../../../../../tests/kit/turns.ts'
 
 /** A capture of a light of `light` over the backdrop, sliced a face a frame (or whole at each,
  *  `sliced` false; `quality`'s settings over these), on a recording device; `landed` hears the
@@ -54,7 +52,7 @@ export function capturing(
       backdrop,
       ...over,
     } as unknown as SkyLightInputs)
-    await settle()
+    await turns(1)
   }
   /** What the device was asked to do: draws and dispatches. */
   const work = () => kit.draws.length + kit.dispatches.length
