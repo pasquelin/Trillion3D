@@ -19,8 +19,9 @@ import { projectBoxesFlat } from '../../packages/sdk-browser/src/visibility/hiz/
 import { rasterVisibilityIds } from '../../bench/oracles/browser/cpu-image/raster.ts'
 import { boxCenter } from '../../packages/math/src/geometry/box.ts'
 
-export function cameraAt(z = 5, near = 0.1) {
-  return G.aimed(G.perspectiveCamera(55, 1, near, 100), [0, 0, z])
+/** A square view of `fov` degrees from (0, 0, `z`) toward the origin, its near plane at `near`. */
+export function cameraAt(z = 5, near = 0.1, fov = 55) {
+  return G.aimed(G.perspectiveCamera(fov, 1, near, 100), [0, 0, z])
 }
 
 export function quad(
