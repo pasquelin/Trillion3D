@@ -457,13 +457,11 @@ const kernelsOf = (variant: DensityVolumeVariant): readonly (readonly [PipelineS
         ['bake', 'dvBakeMain'],
       ]
 
-/**
- * A volume pipeline `stage`, compiled off the frame by the engine's one way (`PreparedPipeline.prepare`: the compile ledger, its
- * refusals said and those that may pass tried again), no frame waiting for it: handed to `into` once it lands — on the retry that
- * lands a refusal that may pass too — and the image drawn again, a held one included; none handed once `scene`, the part that holds
- * it, was dropped (a stop, a device replaced): written nowhere, it draws nothing, and a refusal heard then is tried no more. Its first refusal is said as the volumes'
- * (`density-volume-program-failed`); a retry refused again is the same refusal.
- */
+/** A volume pipeline `stage`, compiled off the frame by the engine's one way (`PreparedPipeline`'s
+ *  `prepare`: the compile ledger, its refusals said, those that may pass tried again): handed to
+ *  `into` as it lands, on a retry too, the image drawn again, a held one included; none once
+ *  `scene`, the part holding it, was dropped (a stop, a device replaced), and a refusal heard then
+ *  is tried no more. Only its first refusal is said (`density-volume-program-failed`). */
 export function landedInto<P>(
   rt: WebgpuPagesRuntime,
   scene: Pick<SceneState, 'closed'> | undefined,
@@ -479,7 +477,8 @@ export function landedInto<P>(
       },
       (error: unknown) => {
         if (!told) rt.diag.diagnosticFailure('density-volume-program-failed', error)
-        // Within the wait of a refusal that may pass, `prepare` holds the retry the stage scheduled; none for a dropped scene.
+        // Within the wait of a refusal that may pass, `prepare` holds the retry the stage
+        // scheduled; none for a dropped scene.
         if (!stage.unavailable && !scene?.closed) attempt(true)
       },
     )
