@@ -5,12 +5,7 @@ import { linearPartDeterminant } from './matrix4.ts'
 import { lcgRandom } from '../sequence/random.ts'
 import { applyMatrix3Vector3, dotVector3 } from '../vector/vector.ts'
 import { near } from '../float/near.fixture.ts'
-
-/** The point `(u, v)` through the column-major 2D affine `m`. */
-const affinePoint = (m: ArrayLike<number>, u: number, v: number) => [
-  m[0] * u + m[3] * v + m[6],
-  m[1] * u + m[4] * v + m[7],
-]
+import { affinePoint } from './matrix3.fixture.ts'
 
 test('normalMatrix3: affine identity block yields the 3×3 identity', () => {
   const m = Float64Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 5, 6, 7, 1])

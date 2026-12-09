@@ -5,7 +5,7 @@ import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { createSceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
-import { LIGHT_FIELD, baseOf } from '../../../../sdk-core/src/scene/light/fields.ts'
+import { contactLanes } from '../../../../sdk-core/src/scene/light/store.fixture.ts'
 import { IRRADIANCE_BAND } from '../../../../sdk-core/src/scene/core/environment.ts'
 import {
   boxReads,
@@ -221,10 +221,7 @@ test('a world light’s contact shadow edits reach the store, whether the record
     setLight: store.set,
     removeLight: store.remove,
   }
-  const lanes = () => {
-    const at = baseOf(store.slotOf('world-light-1')) + LIGHT_FIELD.contactGi
-    return [...store.packed.slice(at, at + 4)]
-  }
+  const lanes = () => contactLanes(store, 'world-light-1')
   lights.sync(api)
   assert.deepEqual(lanes(), [0, 1, 0, 1])
   // Default to non-default: the record gains a key, so it is written anew.

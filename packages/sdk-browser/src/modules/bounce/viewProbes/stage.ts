@@ -1,5 +1,5 @@
 import type { WgslDecl } from '../../../../../math/src/wgsl/decl.ts'
-import { startedComputeStages } from '../../../gpu/core/computeStages.ts'
+import { startedComputeStagesOver } from '../../../gpu/core/computeStages.ts'
 import type { LandingGate } from '../../../lighting/deferred/compileLedger.ts'
 import { reflectionLayout } from '../../../lighting/rays/view/layouts.ts'
 import type { CastKernels, KernelShape } from './kernels.ts'
@@ -28,13 +28,11 @@ export function startedScreenStage(
   stage: ViewProbeStage,
 ) {
   const label = `Trillion3D VIEW_PROBE_STAGE ${stage.key}`
-  const stages = startedComputeStages(
+  const stages = startedComputeStagesOver(
     device,
     label,
-    device.createPipelineLayout({
-      bindGroupLayouts: [kernels.traceScene.layout, reflectionLayout(device), stage.layout(device)],
-    }),
-    device.createShaderModule({ label, code: screenStageShader(shape, stage.block) }),
+    [kernels.traceScene.layout, reflectionLayout(device), stage.layout(device)],
+    screenStageShader(shape, stage.block),
     [stage.entry],
   )
   return {

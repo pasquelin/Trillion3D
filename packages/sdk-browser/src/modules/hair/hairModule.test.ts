@@ -26,7 +26,13 @@ import { HAIR_SLOT } from './engine.ts'
 import { createHairGate } from './world/engine.ts'
 import { loadHairCode } from './kit.fixture.ts'
 import { groomSession } from './hairSession.fixture.ts'
-import { openedAfterStop, slotWorld, wordTurnsGate } from '../../session/world/slotWorld.fixture.ts'
+import {
+  openedAfterStop,
+  openedRunning,
+  prepared,
+  slotWorld,
+  wordTurnsGate,
+} from '../../session/world/slotWorld.fixture.ts'
 import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
@@ -79,11 +85,10 @@ const hairWorld = (
 
 type HairWorld = ReturnType<typeof hairWorld>
 
-/** The session `world` opens now, its family served and its preparation ended. */
+/** The session `world` opens now, its family served and its preparation ended (`prepared`). */
 async function preparedGroom(world: HairWorld) {
   const groom = world.open()
-  world.served.open()
-  await groom.session.backend.prepare()
+  await prepared(world, groom.session)
   return groom
 }
 
@@ -171,8 +176,7 @@ test('a session opened after the stop is told so, asks no code, reads no file an
 
 test('the module on, the strands switched off by their setting — as a saved scene or the page writes it: none asked, read nor drawn, as before the module', async (t) => {
   const world = hairWorld(t, false)
-  const groom = world.open()
-  assert.equal(world.gate.drawn, true, 'the module runs')
+  const groom = openedRunning(world)
   await drawsNoStrand(world, groom)
 })
 

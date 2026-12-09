@@ -12,11 +12,7 @@ import { canvasFollowed, drawnWorld, pictureStandIns, settle, shownIn } from './
 import { IMAGE_WAIT_MS } from './capture.ts'
 import { series } from './series.ts'
 import { snap } from './snap.ts'
-
-/** A few turns of the page with its timers stood in for: the promises and the immediates run. */
-const turn = async () => {
-  for (let k = 0; k < 10; k++) await new Promise((done) => setImmediate(done))
-}
+import { pageTurns } from './pageTurns.fixture.ts'
 
 test('an image put on the canvas with its frame, or drawn there by it, is taken in its frame’s task; a paced one at its slot', async (t) => {
   pictureStandIns(t)
@@ -72,12 +68,12 @@ test('a series stopped between its choice of an image and that image’s slot en
   const running = series(world, { definition: 720, everyMs: 10, forMs: null }, () => null, {
     signal: stop.signal,
   })
-  await turn()
+  await pageTurns()
   draw(0, 0)
-  await turn()
+  await pageTurns()
   // Image 0 on the canvas at this tick, its picture taken; image 1 chosen, waiting for its slot.
   draw(1, 16)
-  await turn()
+  await pageTurns()
   stop.abort()
   // No frame after it, nor its slot, within the wait for the frame after the last.
   t.mock.timers.tick(250)
@@ -94,7 +90,7 @@ test('a series stopped between its choice of an image and that image’s slot en
   assert.equal(bitmaps, 1)
   // Image 1 goes on the canvas once the series ended.
   tick()
-  await turn()
+  await pageTurns()
   assert.equal(bitmaps, 1, 'no picture made once it ended: nothing of it hears the canvas')
 })
 
@@ -143,7 +139,7 @@ test('a capture whose world refuses its frame hook is refused with that refusal,
     series(world, { definition: 720, everyMs: 10, forMs: null }, () => null),
     /HOOK_REFUSED/,
   )
-  await turn()
+  await pageTurns()
   await refused
   assert.equal(canvasFollowed(shown), false, 'nothing of it hears the images put on the canvas')
   // Past the wait for an image: no watch of it is left to end it once more.
