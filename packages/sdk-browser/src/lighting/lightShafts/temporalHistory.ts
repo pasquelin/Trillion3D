@@ -17,6 +17,21 @@ const historyImage = (device: GPUDevice, size: Size, index: number) =>
     size.height,
   )
 
+/** Makes the history's two images at `texture` into `textures` and `views`: the bytes they hold. */
+function historyImagesInto(
+  device: GPUDevice,
+  texture: Size,
+  textures: GPUTexture[],
+  views: GPUTextureView[],
+) {
+  for (let i = 0; i < 2; i++) {
+    const image = historyImage(device, texture, i)
+    textures.push(image.texture)
+    views.push(image.view)
+  }
+  return 2 * (textureBytesOf({ size: texture, format: LIGHT_SHAFT_FORMAT }) ?? 0)
+}
+
 /** What the history keeps of the last image's pixels: see `createLightShaftHistory`. */
 function historyState() {
   return {
@@ -69,12 +84,7 @@ export function createLightShaftHistory(device: GPUDevice) {
     /** Makes both images at `texture`, the former ones retired, none valid. */
     allocate(texture: Size) {
       history.drop()
-      for (let i = 0; i < 2; i++) {
-        const image = historyImage(device, texture, i)
-        textures.push(image.texture)
-        views.push(image.view)
-      }
-      bytes = 2 * (textureBytesOf({ size: texture, format: LIGHT_SHAFT_FORMAT }) ?? 0)
+      bytes = historyImagesInto(device, texture, textures, views)
     },
     /** Keeps the images when they have the size of `texture`, else makes them. */
     fit(texture: Size) {
