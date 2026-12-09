@@ -14,8 +14,9 @@ import {
   drawnNeverLoading,
   litSession,
   servedFamily,
+  servedRun,
 } from '../../frame/slots/passSlot.fixture.ts'
-import { preparationWaiting, readWaitsForCode } from '../../frame/slots/slotArrival.fixture.ts'
+import { preparedOnArrival, wantedLater } from '../../frame/slots/slotArrival.fixture.ts'
 import { decalPasses, drawnUntil, firstImage, withSign } from './decalSession.fixture.ts'
 import { loadDecalCode } from './kit.fixture.ts'
 import { translationList } from '../../../../math/src/matrix/matrix4.fixture.ts'
@@ -26,47 +27,43 @@ const CODE = 'decals code'
 test('a session whose scene holds a decal ends its preparation once its code arrived, and draws it from its first image', async () => {
   const served = servedFamily('decals', loadDecalCode)
   const session = litSession({ sceneDecals: withSign() })
-  try {
-    const { preparing } = await preparationWaiting(session, CODE)
-    served.open()
-    await preparing
+  await servedRun(served, session, async () => {
+    await preparedOnArrival(session, served, CODE)
     const first = await firstImage(session)
     assert.equal(first.composed, true, 'an image drawn')
     assert.ok(first.laid > 0, 'the decal laid in the first image')
     assert.ok(first.emitted > 0, 'and its emission added')
-  } finally {
-    session.close()
-    served.restore()
-  }
+  })
 })
 
 test('a decal added once the frames run is drawn without its code, never held, and a read waits for its code and reads it drawn', async () => {
   const served = servedFamily('decals', loadDecalCode)
   const decals = createSceneDecalStore()
   const session = litSession({ sceneDecals: decals })
-  try {
-    await session.backend.prepare()
-    await draw(session.backend, 2)
-    assert.equal(served.asked(), 0, 'no decal: its code never asked')
-    decals.add({ id: 'sign', emissive: [1, 1, 1] })
-    session.backend.refreshFogVolumes()
-    const drawn = session.drawnImages()
-    await readWaitsForCode(session, served, CODE, () =>
-      assert.equal(
-        decalPasses(session).laid,
-        0,
-        'drawn without the decal while its code is on its way',
-      ),
+  await servedRun(served, session, async () => {
+    let drawn = 0
+    await wantedLater(
+      session,
+      served,
+      CODE,
+      () => {
+        decals.add({ id: 'sign', emissive: [1, 1, 1] })
+        session.backend.refreshFogVolumes()
+        drawn = session.drawnImages()
+      },
+      () =>
+        assert.equal(
+          decalPasses(session).laid,
+          0,
+          'drawn without the decal while its code is on its way',
+        ),
     )
     assert.ok(served.asked() > 0, 'its code asked')
     assert.ok(session.drawnImages() > drawn, 'the frames went on')
     await drawnUntil(session, () => decalPasses(session).emitted > 0)
     assert.ok(decalPasses(session).laid > 0, 'laid once its code arrived')
     assert.ok(decalPasses(session).emitted > 0, 'and its emission added')
-  } finally {
-    session.close()
-    served.restore()
-  }
+  })
 })
 
 test('a session whose scene never holds a decal runs its frames and never loads their code', async () => {
@@ -86,7 +83,7 @@ test("a decal out of view, added once the code arrived after the preparation, ha
   /** The decals' pipelines the session's device made: its fade, lay and emission (`decalGpu.ts`). */
   const programs = () =>
     session.gpu.renderPipelines.filter(({ label }) => label?.includes('Trillion3D decals ')).length
-  try {
+  await servedRun(served, session, async () => {
     await session.backend.prepare()
     await draw(session.backend, 2)
     // Far beside the view: no image lays it, so no encode asks its programs (`drawOf`).
@@ -96,8 +93,5 @@ test("a decal out of view, added once the code arrived after the preparation, ha
     assert.ok(served.demand.arrived, 'its code arrived after the preparation')
     assert.equal(programs(), 3, 'its fade, lay and emission asked at the entry')
     assert.equal(decalPasses(session).laid, 0, 'none laid: out of view')
-  } finally {
-    session.close()
-    served.restore()
-  }
+  })
 })
