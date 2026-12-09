@@ -17,7 +17,10 @@ import { loadWaterCode } from './kit.fixture.ts'
 import { waterSession } from './waterSession.fixture.ts'
 import {
   openedAfterStop,
+  openedRunning,
+  prepared,
   slotWorld,
+  turnedOnAfterStop,
   turnedOnLater,
   wordTurnsGate,
 } from '../../session/world/slotWorld.fixture.ts'
@@ -55,9 +58,7 @@ test("the water's word turns its world's gate and tells the world; a session ope
 
 test('on: the water drawn; off: all its passes held given back, nothing drawn; on again: drawn', async (t) => {
   const world = waterWorld(t)
-  const session = world.open()
-  world.served.open()
-  await session.backend.prepare()
+  const session = await prepared(world, world.open())
   await session.draw(3)
   assert.ok(session.waterCommands() > 0, 'the water drawn')
   assert.ok(alive(session) > 0, 'its targets held')
@@ -82,9 +83,7 @@ test('on: the water drawn; off: all its passes held given back, nothing drawn; o
 // neither project switch on), the composite binding it in the sun's place (`waterGroups.ts`).
 test("where the programs keep no sun apart, the stop gives back the separated sun's stand-in", async (t) => {
   const world = waterWorld(t, { thinWaterShadersSupportFieldShadow: false })
-  const session = world.open()
-  world.served.open()
-  await session.backend.prepare()
+  const session = await prepared(world, world.open())
   await session.draw(3)
   const { gpu } = session
   const standIns = () => madeAlive(gpu, 'Trillion3D water stand-in', gpu.textures).length
@@ -104,8 +103,7 @@ test('a session opened after the stop, its setting on, is told so, asks no code 
 test("the module on, the water's setting off — as a saved scene, the page or the explorer wrote it: no water asked nor drawn, as before the module", async (t) => {
   // The session's setting is what the world's registry resolved from every layer.
   const world = waterWorld(t, { thinWater: false })
-  const session = world.open()
-  assert.equal(world.gate.drawn, true, 'the module runs')
+  const session = openedRunning(world)
   await drawnAskingNone(world.served, session)
   assert.deepEqual([session.waterCommands(), alive(session)], [0, 0])
   session.switchWater(true)
@@ -115,7 +113,7 @@ test("the module on, the water's setting off — as a saved scene, the page or t
 })
 
 /** Whether `session` drew its water. */
-const watered = (session: ReturnType<typeof waterSession>) => () => session.waterCommands() > 0
+const watered = (session: ReturnType<typeof waterSession>) => session.waterCommands() > 0
 
 test('opened with the water setting off, turned on after its first image: no frame held, the water drawn once its programs landed', async (t) => {
   const served = servedFamily('water', loadWaterCode)
@@ -124,14 +122,10 @@ test('opened with the water setting off, turned on after its first image: no fra
   const session = waterSession({ thinWater: false })
   t.after(() => session.close())
   const turn = () => session.switchWater(true)
-  assert.equal(await turnedOnLater(session, turn, watered(session)), true, 'drawn once they landed')
+  const landed = await turnedOnLater(session, turn, () => watered(session))
+  assert.equal(landed, true, 'drawn once they landed')
 })
 
 test('opened with the water module off, turned on after its first image: no frame held, the water drawn once its programs landed', async (t) => {
-  const world = waterWorld(t)
-  world.modules.page.set('water', false)
-  const session = world.open()
-  world.served.open()
-  const turn = () => world.modules.page.set('water', true)
-  assert.equal(await turnedOnLater(session, turn, watered(session)), true, 'drawn once they landed')
+  await turnedOnAfterStop(waterWorld(t), 'water', watered)
 })
